@@ -1,0 +1,293 @@
+/*
+ * Copies of data.json through the real loadSettings and saveSettings
+ * (settings/settingsSnapshots.ts; plan: Command Center/Agent Runs/2026-12-16
+ * Author vault safety plan.md): the first save of a day keeps the file it
+ * replaces, nothing is copied while saving is held, and Restore settings puts
+ * a copy back with this vault's Community settings and writing sessions kept.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const notices: string[] = [];
+
+vi.mock('../tests/mocks/obsidian.ts', async importOriginal => {
+    const actual = await importOriginal<Record<string, unknown>>();
+    class Notice {
+        constructor(public message: unknown, public timeout?: number) { notices.push(String(message)); }
+        hide(): void {}
+    }
+    // main.ts imports every view; what the shared mock lacks only needs to exist here.
+    const classes = ['BasesView', 'ButtonComponent', 'ColorComponent', 'DataAdapter', 'ExtraButtonComponent', 'Keymap', 'MarkdownRenderChild', 'MetadataCache', 'SliderComponent', 'TextAreaComponent', 'TextComponent', 'ToggleComponent', 'WorkspaceLeaf'];
+    const functions = ['addIcon', 'arrayBufferToBase64', 'debounce', 'getIcon', 'getIconIds', 'parsePropertyId', 'requireApiVersion'];
+    return {
+        ...Object.fromEntries(classes.map(name => [name, class {}])),
+        ...Object.fromEntries(functions.map(name => [name, () => undefined])),
+        editorInfoField: {},
+        ...actual,
+        Notice,
+    };
+});
+
+function fakeFragment() {
+    return {
+        createDiv: () => undefined,
+        createSpan: () => undefined,
+        createEl: () => ({ onClickEvent: () => undefined }),
+    };
+}
+
+import RadialTimelinePlugin from './main';
+import { SETTINGS_SNAPSHOT_FOLDER } from './settings/settingsSnapshots';
+
+const DATA = '.obsidian/plugins/radial-timeline/data.json';
+const COPY = `${SETTINGS_SNAPSHOT_FOLDER}/settings 2026-12-01.json`;
+
+/** `gone`: files a listing still names after Sync removed them, as when another computer trashed them. */
+function makePlugin(files: Map<string, string>, folders: Set<string>, { gone = [] as string[] } = {}) {
+    const childrenOf = (path: string) => [...files.keys(), ...gone].filter(file => file.startsWith(`${path}/`) && !file.slice(path.length + 1).includes('/'));
+    const adapter = {
+        exists: async (path: string) => files.has(path) || folders.has(path),
+        read: async (path: string) => {
+            const body = files.get(path);
+            if (body === undefined) throw new Error(`no file ${path}`);
+            return body;
+        },
+        write: async (path: string, body: string) => { files.set(path, body); },
+        // The missing-settings check lists the vault root; the copies list their own folder.
+        list: async (path: string) => ({ files: path === '/' ? [] : childrenOf(path), folders: [] }),
+        mkdir: async (path: string) => { folders.add(path); },
+        // As Obsidian's adapter: trashing a file that isn't there throws.
+        trashLocal: async (path: string) => {
+            if (!files.delete(path)) throw new Error(`ENOENT: ${path}`);
+        },
+        trashSystem: async () => false,
+    };
+    const plugin = new RadialTimelinePlugin(undefined as never, undefined as never);
+    Object.assign(plugin, {
+        app: {
+            vault: {
+                adapter,
+                configDir: '.obsidian',
+                getMarkdownFiles: () => [],
+                getFiles: () => [],
+                getAbstractFileByPath: () => null,
+                getFileByPath: () => null,
+                getRoot: () => ({ children: [] }),
+                getFolderByPath: () => null,
+                on: () => ({}),
+            },
+            metadataCache: { getFileCache: () => null, on: () => ({}) },
+            workspace: { getLeavesOfType: () => [], on: () => ({}) },
+        },
+        manifest: { id: 'radial-timeline', dir: '.obsidian/plugins/radial-timeline', version: '8.5.0' },
+    });
+    vi.spyOn(plugin, 'refreshTimelineIfNeeded').mockImplementation(() => undefined);
+    vi.spyOn(plugin, 'setCSSColorVariables').mockImplementation(() => undefined);
+    // Obsidian's saveData writes data.json as the plugin's own (pretty-printed) file.
+    vi.spyOn(plugin, 'saveData').mockImplementation(async (data: unknown) => {
+        files.set(DATA, JSON.stringify(data, null, 2));
+    });
+    return plugin;
+}
+
+function settingsFile(bookTitle: string, extra: Record<string, unknown> = {}): string {
+    return JSON.stringify({ books: [{ id: 'book-1', title: bookTitle, sourceFolder: 'Book' }], activeBookId: 'book-1', sourcePath: 'Book', ...extra }, null, 2);
+}
+
+const copiesIn = (files: Map<string, string>) => [...files.keys()].filter(path => path.startsWith(`${SETTINGS_SNAPSHOT_FOLDER}/`));
+const bookTitle = (text: string | undefined) => (JSON.parse(text ?? '{}') as { books?: Array<{ title: string }> }).books?.[0]?.title;
+
+beforeEach(() => {
+    notices.length = 0;
+    vi.stubGlobal('createFragment', fakeFragment);
+    vi.stubGlobal('__RT_DEV__', false);
+});
+
+describe('the daily copy of data.json', () => {
+    it('keeps the file as it was before the first save of the day', async () => {
+        const files = new Map([[DATA, settingsFile('Before today')]]);
+        const plugin = makePlugin(files, new Set());
+        await plugin.loadSettings();
+        plugin.settings.books[0].title = 'Changed today';
+        await plugin.saveSettings();
+        plugin.settings.books[0].title = 'Changed again';
+        await plugin.saveSettings();
+
+        const copies = copiesIn(files);
+        expect(copies).toHaveLength(1);
+        expect(bookTitle(files.get(copies[0]))).toBe('Before today');
+        expect(bookTitle(files.get(DATA))).toBe('Changed again');
+    });
+
+    it('trashes the oldest copies quietly, even one another computer has already removed', async () => {
+        const daily = (day: string) => `${SETTINGS_SNAPSHOT_FOLDER}/settings 2026-11-${day}.json`;
+        const files = new Map([[DATA, settingsFile('Today')]]);
+        for (const day of ['02', '03', '04', '05', '06', '07', '08']) files.set(daily(day), settingsFile(`November ${day}`));
+        const plugin = makePlugin(files, new Set([SETTINGS_SNAPSHOT_FOLDER]), { gone: [daily('01')] });
+        await plugin.loadSettings();
+        plugin.settings.books[0].title = 'Changed today';
+        await plugin.saveSettings();
+
+        expect(files.has(daily('02'))).toBe(false);
+        expect(copiesIn(files)).toHaveLength(7);
+        expect(notices.filter(message => message.includes('copy of its settings'))).toEqual([]);
+    });
+
+    it('tries again on the next save when data.json could not be read', async () => {
+        const files = new Map([[DATA, settingsFile('Before today')]]);
+        const plugin = makePlugin(files, new Set());
+        // Loading reads data.json, then its first save (updating the file's format) goes to take the day's copy.
+        // Sync is writing data.json just then: that second read finds it empty.
+        const adapter = plugin.app.vault.adapter as unknown as { read: (path: string) => Promise<string> }; // SAFE: the test's own fake adapter
+        const read = adapter.read;
+        let reads = 0;
+        adapter.read = async path => {
+            if (path === DATA && ++reads === 2) return '';
+            return read(path);
+        };
+        await plugin.loadSettings();
+        expect(copiesIn(files)).toEqual([]);
+        plugin.settings.books[0].title = 'Changed today';
+        await plugin.saveSettings();
+
+        const copies = copiesIn(files);
+        expect(copies).toHaveLength(1);
+        expect(bookTitle(files.get(copies[0]))).toBe('Before today');
+    });
+
+    it('is never taken while saving is held: the settings in memory are defaults', async () => {
+        // data.json has not arrived in a vault that has used Radial Timeline (missingSettingsGuard.ts).
+        const files = new Map<string, string>();
+        const plugin = makePlugin(files, new Set(['Radial Timeline']));
+        await plugin.loadSettings();
+        expect(plugin.isSettingsPersistenceBlocked()).toBe(true);
+        await plugin.saveSettings();
+
+        expect(copiesIn(files)).toEqual([]);
+        await expect(plugin.backUpSettingsNow()).rejects.toThrow();
+        expect(copiesIn(files)).toEqual([]);
+    });
+});
+
+describe('Back up settings', () => {
+    it('copies data.json as it is now', async () => {
+        const files = new Map([[DATA, settingsFile('Now')]]);
+        const plugin = makePlugin(files, new Set());
+        await plugin.loadSettings();
+        const path = await plugin.backUpSettingsNow();
+
+        expect(path).toMatch(/ by hand\.json$/);
+        expect(bookTitle(files.get(path))).toBe('Now');
+        expect((await plugin.listSettingsSnapshots()).map(copy => copy.path)).toContain(path);
+    });
+});
+
+describe('Restore settings', () => {
+    it('puts the copy back, keeping Community settings and writing sessions, and backs up what it replaces', async () => {
+        const community = (connectionId: string) => ({ communityShare: { connection: { connectionId } } });
+        const files = new Map([
+            [DATA, settingsFile('Now', { ...community('current'), writingSessions: { history: [{ id: 'new' }] } })],
+            [COPY, settingsFile('December', { ...community('old'), writingSessions: { history: [] } })],
+        ]);
+        const plugin = makePlugin(files, new Set([SETTINGS_SNAPSHOT_FOLDER]));
+        await plugin.loadSettings();
+        const { before, saved: written } = await plugin.restoreSettingsSnapshot(COPY);
+        expect(written).toBe(true);
+
+        const saved = JSON.parse(files.get(DATA)!) as Record<string, any>; // SAFE: test reads the written JSON
+        expect(saved.books[0].title).toBe('December');
+        expect(saved.communityShare.connection.connectionId).toBe('current');
+        expect(saved.writingSessions.history).toEqual([{ id: 'new' }]);
+        expect(plugin.settings.books[0].title).toBe('December');
+        expect(before).toMatch(/ before restore\.json$/);
+        expect(bookTitle(files.get(before))).toBe('Now');
+    });
+
+    it.each([['broken JSON', '[1, 2'], ['an empty object', '{}'], ['another plugin’s settings', '{"theme": "dark"}']])(
+        'leaves the settings alone when the copy is %s',
+        async (_what, body) => {
+            const files = new Map([[DATA, settingsFile('Now')], [COPY, body]]);
+            const plugin = makePlugin(files, new Set([SETTINGS_SNAPSHOT_FOLDER]));
+            await plugin.loadSettings();
+            const dataBefore = files.get(DATA);
+            await expect(plugin.restoreSettingsSnapshot(COPY)).rejects.toThrow('isn’t a copy of Radial Timeline settings');
+
+            expect(files.get(DATA)).toBe(dataBefore);
+            expect(plugin.settings.books[0].title).toBe('Now');
+        }
+    );
+
+    it('still saves a change made while a restore that fails was running', async () => {
+        const files = new Map([[DATA, settingsFile('Now')], [COPY, settingsFile('December')]]);
+        const plugin = makePlugin(files, new Set([SETTINGS_SNAPSHOT_FOLDER]));
+        await plugin.loadSettings();
+        // The copy of the current settings can't be written, so the restore fails part way.
+        const adapter = plugin.app.vault.adapter as unknown as { write: (path: string, body: string) => Promise<void> }; // SAFE: the test's own fake adapter
+        const write = adapter.write;
+        adapter.write = async (path, body) => {
+            if (path.endsWith('before restore.json')) {
+                // A change saved while the restore runs waits for it.
+                plugin.settings.books[0].title = 'Changed meanwhile';
+                void plugin.saveSettings();
+                throw new Error('disk full');
+            }
+            await write(path, body);
+        };
+        await expect(plugin.restoreSettingsSnapshot(COPY)).rejects.toThrow('disk full');
+
+        expect(bookTitle(files.get(DATA))).toBe('Changed meanwhile');
+    });
+
+    it('keeps the writing session as it is now, not as data.json last saved it', async () => {
+        const files = new Map([
+            [DATA, settingsFile('Now', { writingSessions: { history: [{ id: 'saved' }] } })],
+            [COPY, settingsFile('December', { writingSessions: { history: [] } })],
+        ]);
+        const plugin = makePlugin(files, new Set([SETTINGS_SNAPSHOT_FOLDER]));
+        await plugin.loadSettings();
+        // A running session saves its words every 30 seconds; these aren't in data.json yet.
+        plugin.settings.writingSessions = { history: [{ id: 'saved' }, { id: 'unsaved' }] } as never; // SAFE: test sets a minimal session history
+        await plugin.restoreSettingsSnapshot(COPY);
+
+        const saved = JSON.parse(files.get(DATA)!) as Record<string, any>; // SAFE: test reads the written JSON
+        expect(saved.books[0].title).toBe('December');
+        expect(saved.writingSessions.history).toEqual([{ id: 'saved' }, { id: 'unsaved' }]);
+    });
+
+    it('still saves a change made meanwhile when the copy fails to load', async () => {
+        const files = new Map([[DATA, settingsFile('Now')], [COPY, settingsFile('December')]]);
+        const plugin = makePlugin(files, new Set([SETTINGS_SNAPSHOT_FOLDER]));
+        await plugin.loadSettings();
+        vi.spyOn(plugin, 'loadSettings').mockImplementationOnce(async () => {
+            // A change saved while the restore runs waits for it; then the copy turns out not to load.
+            plugin.settings.books[0].title = 'Changed meanwhile';
+            void plugin.saveSettings();
+            throw new Error('copy will not load');
+        });
+        await expect(plugin.restoreSettingsSnapshot(COPY)).rejects.toThrow('copy will not load');
+
+        expect(bookTitle(files.get(DATA))).toBe('Changed meanwhile');
+    });
+
+    it('waits for settings arriving from another computer before it restores', async () => {
+        const files = new Map([[DATA, settingsFile('Now')], [COPY, settingsFile('December')]]);
+        const plugin = makePlugin(files, new Set([SETTINGS_SNAPSHOT_FOLDER]));
+        await plugin.loadSettings();
+        files.set(DATA, settingsFile('From the laptop'));
+        const arriving = plugin.onExternalSettingsChange();
+        const { before } = await plugin.restoreSettingsSnapshot(COPY);
+        await arriving;
+
+        // The laptop's settings loaded first, so the copy taken before the restore holds them.
+        expect(bookTitle(files.get(before))).toBe('From the laptop');
+        expect(bookTitle(files.get(DATA))).toBe('December');
+        expect(plugin.settings.books[0].title).toBe('December');
+    });
+
+    it('refuses while saving is held', async () => {
+        const files = new Map([[COPY, settingsFile('December')]]);
+        const plugin = makePlugin(files, new Set(['Radial Timeline', SETTINGS_SNAPSHOT_FOLDER]));
+        await plugin.loadSettings();
+        await expect(plugin.restoreSettingsSnapshot(COPY)).rejects.toThrow();
+        expect(files.has(DATA)).toBe(false);
+    });
+});

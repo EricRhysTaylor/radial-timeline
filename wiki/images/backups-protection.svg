@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="235 110 830 790" width="830" height="790">
+  <!-- Backups page diagram: three ways to protect a vault, each circle a light that adds to the others.
+       Screen blending makes the overlaps mix like coloured light: two together are brighter, all three are white.
+       No background: it sits on the dark wiki and on the Docs site's paper alike. Each circle's text sits on the line
+       from the middle out through that circle's centre, the same distance out, so the three read as one figure. -->
+  <style>
+    .t { font-family: Inter, "Helvetica Neue", Arial, sans-serif; fill: #0A0A0A; text-anchor: middle; }
+    .name { font-size: 28px; font-weight: 700; letter-spacing: -0.5px; }
+    .what { font-size: 18px; font-weight: 500; }
+    .yes, .no { font-size: 17px; font-weight: 600; }
+    .no { font-weight: 500; }
+    .centre { font-size: 46px; font-weight: 800; letter-spacing: -0.4px; }
+    .centreSub { font-size: 17px; font-weight: 600; }
+    .light { mix-blend-mode: screen; }
+  </style>
+
+  <g style="isolation: isolate">
+    <circle class="light" cx="650" cy="380" r="250" fill="#2F6BFF"/>
+    <circle class="light" cx="505" cy="630" r="250" fill="#14D957"/>
+    <circle class="light" cx="795" cy="630" r="250" fill="#FF2D6F"/>
+  </g>
+
+  <!-- Sync -->
+  <text class="t name" x="650" y="212">Sync</text>
+  <text class="t what" x="650" y="242">Obsidian Sync or iCloud</text>
+  <text class="t yes" x="650" y="286">Yes: a broken or lost computer</text>
+  <text class="t no" x="650" y="312">No: a mistake copies to every computer</text>
+
+  <!-- Backup at home -->
+  <text class="t name" x="400" y="652">Backup at home</text>
+  <text class="t what" x="400" y="682">A drive or Time Machine</text>
+  <text class="t yes" x="400" y="726">Yes: mistakes, deleted files</text>
+  <text class="t no" x="400" y="752">No: fire or theft</text>
+
+  <!-- Backup online -->
+  <text class="t name" x="900" y="652">Backup online</text>
+  <text class="t what" x="900" y="682">An online backup service</text>
+  <text class="t yes" x="900" y="726">Yes: fire, theft, flood</text>
+  <text class="t no" x="900" y="752">No: a quick restore</text>
+
+  <!-- All three -->
+  <text class="t centre" x="650" y="550">100%</text>
+  <text class="t centreSub" x="650" y="577">All three</text>
+</svg>

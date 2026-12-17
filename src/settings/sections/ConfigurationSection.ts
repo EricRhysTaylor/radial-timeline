@@ -1,9 +1,11 @@
-import { App, Setting as Settings, setIcon, type ButtonComponent, type DropdownComponent } from 'obsidian';
+import { App, Notice, Setting as Settings, setIcon, type ButtonComponent, type DropdownComponent } from 'obsidian';
 import { setAccessibleLabel } from '../../utils/domTooltip';
 import type RadialTimelinePlugin from '../../main';
 import type { ReadabilityScale } from '../../types/settings';
 import { clearFontMetricsCaches } from '../../renderer/utils/FontMetricsCache';
-import { t, tCount } from '../../i18n';
+import { getFormattingLocale, t, tCount } from '../../i18n';
+import { SETTINGS_SNAPSHOT_FOLDER, type SettingsSnapshot } from '../settingsSnapshots';
+import { confirmWithErtModal } from '../../modals/ErtConfirmModal';
 import { addPathChip } from '../pathChip';
 import { FolderLocationModal } from '../../modals/FolderLocationModal';
 import { DEFAULT_SETTINGS } from '../defaults';
@@ -484,6 +486,102 @@ export function renderConfigurationSection(params: {
     });
     const contentChip = addPathChip(apiLoggingSetting, app, outputFolder, { label: t('ui.configurationSection.contentLogsChip') });
 
+    // Copies of the settings file (settings/settingsSnapshots.ts): one by hand now, or one put back.
+    const copyLabel = (copy: SettingsSnapshot): string => {
+        const [year, month, day] = copy.day.split('-').map(Number);
+        const date = new Date(year, month - 1, day).toLocaleDateString(getFormattingLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
+        if (copy.kind === 'daily') return t('ui.configurationSection.settingsCopyDaily', { date });
+        const key = copy.kind === 'by-hand' ? 'settingsCopyByHand' : 'settingsCopyBeforeRestore';
+        return t(`ui.configurationSection.${key}`, { date, time: copy.time ?? '' });
+    };
+    let copies: SettingsSnapshot[] = [];
+    let copyDropdown: DropdownComponent | null = null;
+    let restoreButton: ButtonComponent | null = null;
+    const refreshCopies = async (): Promise<void> => {
+        const found = await plugin.listSettingsSnapshots().catch((error: unknown) => {
+            console.error('[Radial Timeline] Could not list settings copies:', error);
+            return [] as SettingsSnapshot[];
+        });
+        if (disposed || !copyDropdown) return;
+        copies = found;
+        const drop = copyDropdown;
+        drop.selectEl.empty();
+        if (copies.length === 0) drop.addOption('', t('ui.configurationSection.restoreSettingsNone'));
+        for (const copy of copies) drop.addOption(copy.path, copyLabel(copy));
+        drop.setValue(copies[0]?.path ?? '');
+        fitDropdown(drop, { maxPx: 320 });
+        restoreButton?.setDisabled(copies.length === 0);
+    };
+
+    const backUpRow = createDenseRow(filesLogsRows, {
+        title: t('ui.configurationSection.backUpSettingsName'),
+        description: t('ui.configurationSection.backUpSettingsDesc'),
+        control: (setting) => {
+            setting.addButton(button => {
+                button.buttonEl.addClass('ert-adv-action-btn');
+                button.setButtonText(t('ui.configurationSection.backUpSettingsButton'));
+                button.onClick(async () => {
+                    button.setDisabled(true);
+                    try {
+                        const path = await plugin.backUpSettingsNow();
+                        new Notice(t('ui.configurationSection.backUpSettingsDone', { path }));
+                    } catch (error) {
+                        const reason = error instanceof Error ? error.message : String(error);
+                        new Notice(t('ui.configurationSection.backUpSettingsFailed', { reason }), 0);
+                    } finally {
+                        if (!disposed) button.setDisabled(false);
+                        void refreshCopies();
+                    }
+                });
+            });
+        }
+    });
+    addPathChip(backUpRow, app, SETTINGS_SNAPSHOT_FOLDER);
+
+    createDenseRow(filesLogsRows, {
+        title: t('ui.configurationSection.restoreSettingsName'),
+        description: t('ui.configurationSection.restoreSettingsDesc'),
+        control: (setting) => {
+            setting.addDropdown(drop => {
+                copyDropdown = drop;
+                setAccessibleLabel(drop.selectEl, t('ui.configurationSection.restoreSettingsName'));
+                drop.addOption('', t('ui.configurationSection.restoreSettingsNone'));
+                fitDropdown(drop, { maxPx: 320 });
+                drop.onChange(() => fitDropdown(drop, { maxPx: 320 }));
+            });
+            setting.addButton(button => {
+                restoreButton = button;
+                button.buttonEl.addClass('ert-adv-action-btn');
+                button.setButtonText(t('ui.configurationSection.restoreSettingsButton')).setDisabled(true);
+                button.onClick(async () => {
+                    const copy = copies.find(item => item.path === copyDropdown?.getValue());
+                    if (!copy) return;
+                    const label = copyLabel(copy);
+                    const confirmed = await confirmWithErtModal(app, {
+                        title: t('ui.configurationSection.restoreSettingsConfirmTitle', { copy: label }),
+                        message: t('ui.configurationSection.restoreSettingsConfirmBody'),
+                        confirmText: t('ui.configurationSection.restoreSettingsButton'),
+                    });
+                    if (!confirmed) return;
+                    button.setDisabled(true);
+                    try {
+                        const { saved } = await plugin.restoreSettingsSnapshot(copy.path);
+                        new Notice(saved
+                            ? t('ui.configurationSection.restoreSettingsDone', { copy: label, folder: SETTINGS_SNAPSHOT_FOLDER })
+                            : t('ui.configurationSection.restoreSettingsNotSaved', { copy: label }), saved ? 10000 : 0);
+                    } catch (error) {
+                        const reason = error instanceof Error ? error.message : String(error);
+                        new Notice(t('ui.configurationSection.restoreSettingsFailed', { reason }), 0);
+                    } finally {
+                        // The settings window redraws after a restore; until then this row stays as it is.
+                        if (!disposed) button.setDisabled(false);
+                        void refreshCopies();
+                    }
+                });
+            });
+        }
+    });
+
     const scheduleLogCount = (): void => {
         const runCount = () => {
             pendingIdleHandle = null;
@@ -502,6 +600,7 @@ export function renderConfigurationSection(params: {
 
     runBookReads();
     scheduleLogCount();
+    void refreshCopies();
 
     return {
         refreshActiveBook: (): void => {

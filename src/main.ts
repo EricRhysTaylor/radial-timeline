@@ -109,6 +109,8 @@ import { warnIfCommunityNotConnectedHere } from './communityShare/connectionHere
 import { executeCommandById } from './utils/obsidianInternals';
 import { noticeFragment } from './utils/noticeFragment';
 import { changesAuthorSettings, isSameAsLastPersisted, persistedJson, replaceSettingsInPlace, sceneTimeSettingsKey, withViewStateOf } from './settings/externalSettingsChange';
+import { listSnapshots, readSnapshot, restoredSettings, snapshotDay, takeDailySnapshot, takeSnapshot, type SettingsSnapshot, type SnapshotFiles } from './settings/settingsSnapshots';
+import { useSystemTrash } from './utils/logVaultOps';
 import { DisposableRegistry } from './core/disposable';
 import { systemFolderPath } from './utils/systemFolder';
 import { syncMainPlotName, toSagaMainPlot } from './utils/mainPlot';
@@ -282,6 +284,9 @@ export default class RadialTimelinePlugin extends Plugin {
     private saveDeferredByReload = false;
     /** The arriving data.json being taken in, so a second one waits for it. */
     private externalSettingsChange: Promise<void> | null = null;
+    /** The day this session took, or tried, today's daily copy of data.json (settings/settingsSnapshots.ts). */
+    private settingsSnapshotDay: string | null = null;
+    private settingsSnapshotFailureShown = false;
     // Rate limiter for the centralized save-failure Notice. A burst of failing
     // saves (rapid toggling against a read-only vault or a full disk) must
     // produce one Notice, not one per attempt.
@@ -1614,6 +1619,136 @@ export default class RadialTimelinePlugin extends Plugin {
         new Notice(t('ui.main.settingsStartedNew'));
     }
 
+    /** What copies of data.json are written with (settings/settingsSnapshots.ts). */
+    private snapshotFiles(): SnapshotFiles {
+        const app = this.app;
+        const adapter = app.vault.adapter; // SAFE: a copy can be taken in onload, before the vault's file list is ready; only the adapter reaches the folder then
+        return {
+            exists: path => adapter.exists(path),
+            list: path => adapter.list(path),
+            read: path => adapter.read(path),
+            write: (path, data) => adapter.write(path, data),
+            mkdir: path => adapter.mkdir(path),
+            // An old daily copy goes where the author's Obsidian sends deleted files.
+            trash: async path => {
+                // Another computer may have removed it already, and Sync removed it here.
+                if (!(await adapter.exists(path))) return;
+                const file = app.vault.getFileByPath(path);
+                if (file) {
+                    await app.fileManager.trashFile(file);
+                    return;
+                }
+                if (useSystemTrash(app) && await adapter.trashSystem(path)) return;
+                await adapter.trashLocal(path);
+            },
+        };
+    }
+
+    /**
+     * Today's daily copy of data.json, taken before today's first change to it. `data` is the file as it is now;
+     * without it, the file is read from disk. Never while saving is held: the settings in memory are defaults then,
+     * and nothing will be written over the file.
+     */
+    private async snapshotSettingsIfDue(data?: Record<string, unknown>): Promise<void> {
+        const now = new Date();
+        const day = snapshotDay(now);
+        if (this.settingsSnapshotDay === day || this.settingsHold !== null) return;
+        // One try a day: a copy that fails is not tried again on every save.
+        this.settingsSnapshotDay = day;
+        try {
+            let current = data;
+            if (!current) {
+                const read = await this.readPersistedSettings();
+                // No file to copy yet (a vault's first save), or one Sync is writing just now: the next save tries again.
+                if (read.kind !== 'loaded') {
+                    this.settingsSnapshotDay = null;
+                    return;
+                }
+                current = read.data;
+            }
+            await takeDailySnapshot(this.snapshotFiles(), current, now);
+        } catch (error) {
+            // The copy is extra: the save itself goes ahead.
+            console.error('[Radial Timeline] Could not save a copy of the settings:', error);
+            if (this.settingsSnapshotFailureShown) return;
+            this.settingsSnapshotFailureShown = true;
+            const reason = error instanceof Error ? error.message : String(error);
+            new Notice(t('ui.main.settingsSnapshotFailed', { reason }), 0);
+        }
+    }
+
+    /** The copies of data.json in the vault, newest first, for Restore settings. */
+    async listSettingsSnapshots(): Promise<SettingsSnapshot[]> {
+        return listSnapshots(this.snapshotFiles());
+    }
+
+    /** Back up settings: a copy of data.json as it is now. Returns the copy's path. */
+    async backUpSettingsNow(): Promise<string> {
+        if (this.settingsHold !== null) throw new Error(t('ui.main.settingsSnapshotHeld'));
+        await this.saveInFlight?.catch(() => undefined); // SAFE: a failed save already raised its own Notice (notifySaveFailure)
+        const read = await this.readPersistedSettings();
+        if (read.kind !== 'loaded') throw new Error(t('ui.main.settingsSnapshotNoFile'));
+        return takeSnapshot(this.snapshotFiles(), 'by-hand', read.data, new Date());
+    }
+
+    /**
+     * Restore settings: the copy at `path` replaces the settings. This vault's Community settings and writing
+     * sessions stay as they are (settingsSnapshots.restoredSettings). A copy of the settings as they are now is
+     * taken first; its path is returned. The restored file reaches the other computers through Sync.
+     *
+     * Throws, with the settings as they were, when the copy can't be restored. `saved` is false when the copy is
+     * loaded here but data.json couldn't be written (notifySaveFailure has said why); the next save writes it.
+     */
+    async restoreSettingsSnapshot(path: string): Promise<{ before: string; saved: boolean }> {
+        if (this.settingsHold !== null) throw new Error(t('ui.main.settingsSnapshotHeld'));
+        const files = this.snapshotFiles();
+        const snapshot = await readSnapshot(files, path);
+        let before = '';
+        let fileBefore: Record<string, unknown> | null = null;
+        // One change of the whole settings at a time: a file arriving from another computer waits for the
+        // restore, and the restore waits for one being taken in (onExternalSettingsChange).
+        const previous = this.externalSettingsChange;
+        const run = (async () => {
+            await previous?.catch(() => undefined); // SAFE: the earlier run raised its own Notice
+            if (this.settingsHold !== null) throw new Error(t('ui.main.settingsSnapshotHeld'));
+            // As when another computer's file arrives: a save asked for meanwhile waits until the copy is in.
+            this.settingsReloading = true;
+            let loaded = false;
+            try {
+                await this.saveInFlight?.catch(() => undefined); // SAFE: a failed save already raised its own Notice (notifySaveFailure)
+                const read = await this.readPersistedSettings();
+                if (read.kind !== 'loaded') throw new Error(t('ui.main.settingsSnapshotNoFile'));
+                fileBefore = read.data;
+                before = await takeSnapshot(files, 'before-restore', read.data, new Date());
+                // Kept as they are in memory, not in data.json: a running writing session saves its words only
+                // every 30 seconds.
+                const current = JSON.parse(JSON.stringify({
+                    communityShare: this.settings.communityShare,
+                    writingSessions: this.settings.writingSessions,
+                })) as Record<string, unknown>; // SAFE: a plain copy of two settings objects
+                await this.loadSettingsFromAnotherComputer({ kind: 'loaded', data: restoredSettings(snapshot, current) }, 'restore');
+                loaded = true;
+            } finally {
+                this.settingsReloading = false;
+                const deferred = this.saveDeferredByReload;
+                this.saveDeferredByReload = false;
+                // A restore that loaded is saved below. One that didn't still saves a change made meanwhile.
+                if (!loaded && deferred) await this.saveSettings().catch(() => undefined); // SAFE: notifySaveFailure already told the author
+            }
+        })();
+        this.externalSettingsChange = run;
+        try {
+            await run;
+        } finally {
+            if (this.externalSettingsChange === run) this.externalSettingsChange = null;
+        }
+        // The restored settings are loaded; this writes them to data.json.
+        const saved = await this.saveSettings().then(() => true, () => false); // SAFE: notifySaveFailure already told the author why
+        // Not written: data.json still holds the settings from before the restore.
+        if (!saved && fileBefore) this.lastPersistedJson = persistedJson(fileBefore);
+        return { before, saved };
+    }
+
     /**
      * Obsidian calls this when data.json changes on disk from outside Obsidian,
      * usually Obsidian Sync bringing another computer's settings.
@@ -1697,10 +1832,18 @@ export default class RadialTimelinePlugin extends Plugin {
      * times load quietly. Runs while saves are held (takeExternalSettings): a
      * save asked for meanwhile runs once the new settings are in.
      */
-    private async loadSettingsFromAnotherComputer(read: { kind: 'loaded'; data: Record<string, unknown> }): Promise<void> {
+    private async loadSettingsFromAnotherComputer(
+        read: { kind: 'loaded'; data: Record<string, unknown> },
+        source: 'another-computer' | 'restore' = 'another-computer'
+    ): Promise<void> {
         const live = this.settings;
         const ownPersisted = this.lastPersistedJson;
-        const noticeable = changesAuthorSettings(ownPersisted, read.data);
+        const noticeable = source === 'restore' || changesAuthorSettings(ownPersisted, read.data);
+        // Sync has already written the other computer's file over this one's. What this computer last wrote is the
+        // file as it was: today's daily copy keeps it, in case the other computer's file is the older one.
+        if (source === 'another-computer' && noticeable && ownPersisted !== null) {
+            await this.snapshotSettingsIfDue(JSON.parse(ownPersisted) as Record<string, unknown>); // SAFE: persistedJson wrote this text from the settings object
+        }
         try {
             await this.loadSettings({ kind: 'loaded', data: withViewStateOf(live, read.data) });
             // What this computer last read is the other computer's file, as it arrived.
@@ -1710,6 +1853,9 @@ export default class RadialTimelinePlugin extends Plugin {
             // A half-loaded object must not be saved over the other computer's file.
             this.settings = live;
             this.lastPersistedJson = ownPersisted;
+            // Restore settings says why itself. data.json is still this computer's own, so a change made meanwhile is
+            // saved (restoreSettingsSnapshot).
+            if (source === 'restore') throw error;
             this.saveDeferredByReload = false;
             console.error('[Radial Timeline] Could not load settings changed on another computer:', error);
             new Notice(t('ui.main.settingsChangedElsewhereFailed'), 0);
@@ -1723,7 +1869,7 @@ export default class RadialTimelinePlugin extends Plugin {
         this.sceneTimeHeader?.settingsChanged();
         this.refreshTimelineIfNeeded(null);
         this.settingsTab?.redrawIfOpen();
-        new Notice(t('ui.main.settingsChangedElsewhere'), 8000);
+        if (source === 'another-computer') new Notice(t('ui.main.settingsChangedElsewhere'), 8000);
     }
 
     async saveSettings(): Promise<void> {
@@ -1832,6 +1978,8 @@ export default class RadialTimelinePlugin extends Plugin {
         // brief store has exactly one persisted home.
         const persistedSettings = { ...this.settings };
         delete persistedSettings.inquirySessionCache;
+        // The first save of the day keeps a copy of the file it is about to replace.
+        await this.snapshotSettingsIfDue();
         await saveSettingsVerified(persistedSettings, data => this.saveData(data),
             () => this.app.vault.adapter.read(this.getSettingsFilePath())); // SAFE: verify only this plugin's own settings file; Obsidian saveData suppresses write errors.
         this.lastPersistedJson = persistedJson(persistedSettings);

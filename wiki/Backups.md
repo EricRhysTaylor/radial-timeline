@@ -2,6 +2,14 @@ Back up your whole vault folder, not just your notes. Radial Timeline keeps part
 
 Radial Timeline is not a backup, and neither is Obsidian Sync or iCloud. A mistake on one computer travels to the others.
 
+<p align="center"><img src="images/backups-protection.webp" alt="Three overlapping circles: Sync covers a broken or lost computer, a backup at home covers mistakes and deleted files, a backup online covers fire, theft and flood. Where all three meet: 100%." width="640"></p>
+
+Each way of protecting your vault covers what the others miss. Use all three:
+
+*   **Sync** (Obsidian Sync or iCloud) keeps your vault on more than one computer. If one breaks, the others have your work. A mistake copies to every computer too.
+*   **A backup at home**, on a drive or with Time Machine, lets you go back to yesterday's vault after a mistake. A fire or a theft can take it along with the computer.
+*   **A backup online** keeps a copy far from your home. Getting your vault back from it takes longer.
+
 ## What Radial Timeline Keeps Outside Your Notes
 
 **Your settings file.** Radial Timeline saves its settings in `data.json`, inside the hidden `.obsidian` folder at `.obsidian/plugins/radial-timeline/`. It holds:
@@ -27,6 +35,14 @@ Obsidian's own guides explain how, and Obsidian keeps them up to date:
 *   [Back up your Obsidian files](https://help.obsidian.md/backup)
 *   [File recovery](https://help.obsidian.md/plugins/file-recovery), a core plugin that keeps snapshots on each computer
 *   [Version history](https://help.obsidian.md/sync/version-history), for earlier versions of files in Obsidian Sync
+
+## Radial Timeline's Copies Of Your Settings
+
+Radial Timeline keeps its own copies of your settings file in `Radial Timeline/Recover/Settings`. It saves one each day you change your settings and keeps the last 7. Click **Back up now** in **Settings → Advanced → Back up settings** to save one yourself.
+
+If your settings go wrong, for example when another computer's older settings arrive through Sync, choose a copy in **Settings → Advanced → Restore settings** and click **Restore**. See [Settings → Advanced](Settings-Advanced#files--logs).
+
+These copies live in your vault, so they are only as safe as your vault. Keep backing up the whole vault.
 
 ## If You Use Obsidian Sync
 

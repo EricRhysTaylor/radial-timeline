@@ -361,6 +361,56 @@ describe('Instrument Panel scope and page previews', () => {
         ]);
     });
 
+    it('keeps Sketch actions in Outline and uses a two-column bar only in the card', () => {
+        const drawer = (mode: string, part: string) => cascade([
+            cascadeNode('div', 'ert-timetable'),
+            cascadeNode('div', 'ert-timetable-panels', mode),
+            cascadeNode('div', 'ert-timetable-panels__panel', 'is-sketch', 'has-drawer'),
+            cascadeNode('div', 'ert-timetable__drawer-row'),
+            cascadeNode('div', 'ert-timetable__drawer'),
+            cascadeNode('div', 'ert-timetable__drawer-' + part),
+        ], ['display']).won.display;
+        expect(drawer('is-large', 'bar')).toBe('grid');
+        expect(drawer('is-large', 'actions')).toBe('none');
+        expect(drawer('is-outline', 'bar')).toBe('flex');
+        expect(drawer('is-outline', 'actions')).toBe('flex');
+    });
+
+    it('fills selected Sketch swatches while leaving planned rings hollow', () => {
+        const swatch = (...state: string[]) => cascade([
+            cascadeNode('button', 'ert-timetable__drawer-ring', ...state),
+            cascadeNode('span', 'ert-timetable__drawer-ring-swatch'),
+        ], ['background', 'box-shadow']).won;
+        const planned = cascade([cascadeNode('span', 'ert-timetable__ring', 'is-planned')],
+            ['background', 'box-shadow']).won;
+        expect(planned.background).toBe('transparent');
+        expect(swatch()).toEqual(planned);
+        expect(swatch('is-on').background).toBe('var(--ert-timetable-ring)');
+    });
+
+    it('uses the modal bar insets and keeps the Color Key list scrollable', () => {
+        const root = modalChain('theme-dark', ['ert-modal-shell--md'], ['ert-color-key-editor', 'ert-has-modal-bar']);
+        expect(cascade(root, ['padding', 'gap']).won).toEqual({
+            padding: '0 var(--ert-modal-inset)', gap: 'var(--ert-gap-md)',
+        });
+        const list = [...root, cascadeNode('div', 'ert-stack', 'ert-color-key-editor__form'),
+            cascadeNode('div', 'ert-color-key-editor__list')];
+        expect(cascade(list, ['overflow-y', 'border-left-color']).won).toEqual({
+            'overflow-y': 'auto', 'border-left-color': 'var(--ert-panel-border)',
+        });
+    });
+
+    it('aligns both Formatting Key grids to the legend icon while keeping different columns', () => {
+        const key = cascadeNode('div', 'ert-timeline-legend', 'ert-timetable-key', 'ert-format-key');
+        const grid = (row: typeof key) => cascade([key, row], ['display', 'grid-template-columns']).won;
+        expect(grid(cascadeNode('button', 'ert-format-key__row', 'clickable-icon'))).toEqual({
+            display: 'grid', 'grid-template-columns': 'var(--ert-iconBtn-size) minmax(0, 1fr) auto 76px',
+        });
+        expect(grid(cascadeNode('div', 'ert-format-key__choices'))).toEqual({
+            display: 'grid', 'grid-template-columns': 'var(--ert-iconBtn-size) auto minmax(0, 1fr)',
+        });
+    });
+
     it('provides the same small offsets on both card roots without the modal scope', () => {
         const steps = ['--ert-card-space-xs', '--ert-card-space-sm', '--ert-card-space-md'];
         for (const name of ['ert-timetable', 'ert-canvas-story-card']) {

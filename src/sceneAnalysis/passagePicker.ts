@@ -32,7 +32,8 @@ export function suggestedLinker(keys: Checked[]) {
 
 export function passagePicker(parent: HTMLElement, plugin: RadialTimelinePlugin,
     active: () => boolean, change: (choice: PassageChoice, local: boolean) => void) {
-    const select = new DropdownComponent(parent).selectEl;
+    const dropdown = new DropdownComponent(parent);
+    const select = dropdown.selectEl;
     const enabled = plugin.settings.enableAiSceneAnalysis;
     const settings = enabled ? getCanonicalAiSettings(plugin) : undefined;
     // A retired analysis model must not block an independent passage-only request.
@@ -46,7 +47,7 @@ export function passagePicker(parent: HTMLElement, plugin: RadialTimelinePlugin,
     let edited = false;
     let revision = 0;
     const apply = () => change(passageChoice(select.value), select.value === 'pulse' && local);
-    select.addEventListener('change', () => { edited = true; apply(); });
+    dropdown.onChange(() => { edited = true; apply(); });
     const render = (keys: Checked[]) => {
         const target = edited ? passageChoice(select.value) : preferred;
         select.empty();

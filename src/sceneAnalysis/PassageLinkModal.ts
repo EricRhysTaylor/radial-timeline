@@ -2,7 +2,7 @@ import { ButtonComponent, DropdownComponent, setIcon, type TFile } from 'obsidia
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { ErtModal } from '../ui/ErtModal';
-import { setTooltip } from '../utils/domTooltip';
+import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { getActiveBookTitle } from '../utils/books';
 import { locatePassages, locatingPassages } from './locatePassages';
 import { passagePicker } from './passagePicker';
@@ -108,7 +108,7 @@ export class PassageLinkModal extends ErtModal {
         const filter = new DropdownComponent(scope)
             .addOption('missing', t('sceneAnalysis.links.missing'))
             .addOption('all', t('sceneAnalysis.links.all'));
-        filter.selectEl.setAttribute('aria-label', t('sceneAnalysis.links.scope'));
+        setAccessibleLabel(filter.selectEl, t('sceneAnalysis.links.scope'));
         const missing = linkingScope(entries, false);
         const all = linkingScope(entries, true);
         filter.setValue(this.single && !missing.count ? 'all' : 'missing');
@@ -142,7 +142,7 @@ export class PassageLinkModal extends ErtModal {
             local = isLocal;
             refresh();
         });
-        picker.select.setAttribute('aria-label', t('sceneAnalysis.links.method'));
+        setAccessibleLabel(picker.select, t('sceneAnalysis.links.method'));
         picker.apply();
         filter.onChange(refresh);
         if (plugin.settings.enableAiSceneAnalysis) {

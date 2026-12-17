@@ -82,6 +82,23 @@ describe('Pulse passage sidecars', () => {
         await f.store.clear(f.current.path);
         expect(f.json()).toHaveLength(0);
     });
+    it('adds AI links to local links without enabling another plan to write stale results', async () => {
+        const f = fixture();
+        await f.run();
+        const snapshot = await f.read();
+        const plan = await f.store.prepare(snapshot);
+        const old = await f.store.prepare(snapshot);
+        const local = verifyPassages(plan.input, '{"F1":"C1","F2":"NONE","F2b":"NONE"}')!;
+        const extra = verifyPassages(plan.input, '{"F1":"NONE","F2":"N1","F2b":"NONE"}')!;
+        expect(await plan.commit(local, () => true)).toBe(true);
+        expect(await old.commit(extra, () => true)).toBe(false);
+        expect(await plan.guard()).toBe(true);
+        expect(await plan.commit(extra, () => true)).toBe(true);
+        expect(Object.values((await f.read()).record.links).flat().map(r => r.scene)).toEqual(['current', 'next']);
+        await f.run();
+        expect(await plan.guard()).toBe(false);
+    });
+
     it('rejects a changed note, withdrawn permission or superseding run before commit', async () => {
         const f = fixture();
         await f.run();

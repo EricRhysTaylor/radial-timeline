@@ -18,7 +18,7 @@ import {
     formatLogTimestamp, formatSummaryLogContent, resolveAvailableLogPath, sanitizeLogPayload
 } from '../ai/log';
 import { localPassages } from './localPassages';
-import { passageRequest, verifyPassages } from './passageLookup';
+import { passageRequest, verifyPassages, type PassageLinks } from './passageLookup';
 import type { SavedPassages } from './PulsePassageStore';
 
 const running = new WeakMap<TFile, AbortController>();
@@ -124,22 +124,26 @@ async function logLookup(plugin: RadialTimelinePlugin, estimate: AIRunPreparedEs
 type AutomaticLookup = {
     scenes: Triplet<SceneData>;
     modal: SceneAnalysisProcessingModal;
+    config?: string;
+    localCount: number;
 };
 
 /** Only runs after a successful write. Track missing links separately from the analysis outcome. */
 export async function linkSavedPulse(plugin: RadialTimelinePlugin, scenes: Triplet<SceneData>,
     lines: PulseLines, modal: SceneAnalysisProcessingModal) {
-    const choice = modal.passageLookup;
-    if (!choice || modal.isAborted()) return;
+    if (modal.isAborted()) return;
+    const choice = modal.passageLookup ?? { model: 'script' };
     const file = scenes.current.file;
-    const current = () => !modal.isAborted() && plugin.settings.enableAiSceneAnalysis &&
-        (choice.model === 'script' || choice.config === JSON.stringify(plugin.settings.aiSettings));
+    const current = () => !modal.isAborted() && plugin.settings.enableAiSceneAnalysis;
+    const auto: AutomaticLookup = {
+        scenes, modal, localCount: 0, config: choice.model === 'script' ? undefined : choice.config
+    };
     try {
         modal.showPassageProgress(file.basename);
         const saved = await plugin.pulsePassages.load(file, lines, true);
         if (saved.version && saved.files.current === file && saved.files.previous === scenes.prev?.file &&
             saved.files.next === scenes.next?.file && current()) {
-            const count = await runLookup(plugin, file, saved, false, current, () => {}, choice.model, { scenes, modal });
+            const count = await runLookup(plugin, file, saved, false, current, () => {}, choice.model, auto);
             if (count !== undefined) {
                 modal.recordPassageResult(file.basename, count);
                 return;
@@ -148,7 +152,7 @@ export async function linkSavedPulse(plugin: RadialTimelinePlugin, scenes: Tripl
     } catch {
         // A missing or stale passage record cannot invalidate the already saved analysis.
     }
-    if (!modal.isAborted()) modal.recordPassageResult(file.basename, undefined);
+    if (!modal.isAborted()) modal.recordPassageResult(file.basename, auto.localCount, true);
 }
 
 export async function locatePassages(plugin: RadialTimelinePlugin, file: TFile, saved: SavedPassages,
@@ -180,7 +184,7 @@ async function runLookup(plugin: RadialTimelinePlugin, file: TFile, saved: Saved
         if (problem) { new AiSetupModal(plugin, 'PulseAnalysis', problem).open(); return; }
         const prepared = await plugin.pulsePassages.prepare(saved);
         if (cancelled()) return;
-        const input = prepared.input;
+        const input = { ...prepared.input };
         if (!input.findings.length || !input.scenes.length) {
             notify(t('ui.sceneDetails.locateNone'));
             return 0;
@@ -189,18 +193,24 @@ async function runLookup(plugin: RadialTimelinePlugin, file: TFile, saved: Saved
             const scenes = { previous: auto.scenes.prev, current: auto.scenes.current, next: auto.scenes.next };
             if (input.scenes.some(s => cleanEvidenceBody(s.raw) !== scenes[s.scene]?.body) || cancelled()) return;
         }
-        if (mode === 'script') {
-            const links = localPassages(input);
-            const count = Object.keys(links).length;
-            if (!count) {
-                notify(t('ui.sceneDetails.locateNone'));
-                return 0;
-            }
-            if (!await prepared.commit(links, () => !cancelled())) {
+        let local: PassageLinks = {};
+        if (auto || mode === 'script') {
+            local = localPassages(input);
+            const count = Object.keys(local).length;
+            if (count && !await prepared.commit(local, () => !cancelled())) {
                 if (!cancelled()) notify(t('ui.sceneDetails.locateChanged'));
                 return;
             }
-            return count;
+            if (mode === 'script') {
+                if (!count) notify(t('ui.sceneDetails.locateNone'));
+                return count;
+            }
+            if (auto) {
+                auto.localCount = count;
+                input.findings = input.findings.filter(f => !local[f.key] || f.comparison);
+                if (!input.findings.length) return count;
+                if (cancelled() || auto.config !== JSON.stringify(plugin.settings.aiSettings)) return;
+            }
         }
         const settings = plugin.settings.aiSettings;
         if (!settings) return;
@@ -213,7 +223,7 @@ async function runLookup(plugin: RadialTimelinePlugin, file: TFile, saved: Saved
         if (cancelled()) return;
         if (!plan.ok) { notify(t('ui.sceneDetails.locateLimit')); return; }
         estimate = plan.estimate;
-        const config = JSON.stringify(plugin.settings.aiSettings);
+        const config = auto?.config ?? JSON.stringify(plugin.settings.aiSettings);
         const changed = () => cancelled() || config !== JSON.stringify(plugin.settings.aiSettings);
         if (haiku && (estimate.provider !== 'anthropic' || estimate.model.id !== 'claude-haiku-5-5')) return;
         const scenes = input.scenes.map(scene => saved.files[scene.scene]!.basename);
@@ -232,10 +242,14 @@ async function runLookup(plugin: RadialTimelinePlugin, file: TFile, saved: Saved
         if (result.aiStatus !== 'success' || !result.content) throw new Error('Lookup failed');
         const links = verifyPassages(input, extractJsonPayload(result.content));
         if (!links) throw new Error('Invalid passage response');
-        if (!Object.values(links).some(items => items.length)) {
+        // Keep a local comparison unless the model can supply both sides.
+        for (const [key, refs] of Object.entries(links)) {
+            if (refs.length <= (local[key]?.length ?? 0)) delete links[key];
+        }
+        if (!Object.keys(links).length) {
             status = 'complete';
             notify(t('ui.sceneDetails.locateNone'));
-            return 0;
+            return auto?.localCount ?? 0;
         }
         if (!await prepared.commit(links, () => !changed())) {
             status = 'superseded';
@@ -243,7 +257,7 @@ async function runLookup(plugin: RadialTimelinePlugin, file: TFile, saved: Saved
             return;
         }
         status = 'complete';
-        return Object.values(links).reduce((sum, refs) => sum + refs.length, 0);
+        return Object.values({ ...local, ...links }).reduce((sum, refs) => sum + refs.length, 0);
     } catch {
         if (cancelled()) status = 'cancelled';
         else notify(t(mode === 'script' ? 'ui.sceneDetails.localSearchFailed' : 'ui.sceneDetails.locateFailed'));

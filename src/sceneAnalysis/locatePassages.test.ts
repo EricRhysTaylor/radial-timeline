@@ -101,6 +101,12 @@ describe('passage lookup consent and isolation', () => {
 
 function automatic(model: 'haiku' | 'pulse' | 'script' = 'pulse') {
     const f = fixture();
+    const prep = (texts: string[]) => {
+        const data = passageInput(passageFindings(pulseLinesFrom({ currentSceneAnalysis: texts })), { current: quote });
+        Object.assign(f.plugin.pulsePassages, { prepare: async () => ({ input: data, commit: f.commit, guard: f.guard }) });
+        return data;
+    };
+    if (model !== 'script') prep(['Pin + / A vivid image.']);
     const load = vi.fn(async () => ({ ...saved, version: 'snapshot' }));
     Object.assign(f.plugin.pulsePassages, { load });
     const modal = {
@@ -109,7 +115,7 @@ function automatic(model: 'haiku' | 'pulse' | 'script' = 'pulse') {
     };
     const scenes = { prev: null, current: { file, body: quote, sceneNumber: 2, frontmatter: {} }, next: null };
     const link = () => linkSavedPulse(f.plugin, scenes, lines, modal as unknown as SceneAnalysisProcessingModal);
-    return { ...f, modal, link, load, scenes };
+    return { ...f, modal, link, load, scenes, prep };
 }
 
 describe('local lookup', () => {
@@ -148,6 +154,50 @@ describe('local lookup', () => {
 });
 
 describe('automatic second pass', () => {
+    it('saves local links first and asks only about remaining findings', async () => {
+        const f = automatic();
+        const data = f.prep(['Pin + / A vivid light.', 'Reflection + / A vivid image.']);
+        run.mockImplementationOnce(async req => {
+            expect(req.userInput).not.toContain('A vivid light.');
+            expect(req.userInput).toContain('Reflection + / A vivid image.');
+            expect(f.commit).toHaveBeenCalledOnce();
+            return { aiStatus: 'success', content: '{"F2":"C1"}' };
+        });
+        await f.link();
+        expect(f.commit).toHaveBeenCalledTimes(2);
+        expect(f.commit).toHaveBeenNthCalledWith(1, { [data.findings[0].key]: [expect.objectContaining({ quote })] }, expect.any(Function));
+        expect(f.commit).toHaveBeenNthCalledWith(2, { [data.findings[1].key]: [expect.objectContaining({ quote })] }, expect.any(Function));
+        expect(f.modal.recordPassageResult).toHaveBeenCalledWith(file.basename, 2);
+    });
+    it('skips the model when local search covers everything', async () => {
+        const f = automatic();
+        f.prep(['Pin + / A vivid light.']);
+        await f.link();
+        expect(f.commit).toHaveBeenCalledOnce();
+        expect(run).not.toHaveBeenCalled();
+        expect(estimate).not.toHaveBeenCalled();
+        expect(f.modal.recordPassageResult).toHaveBeenCalledWith(file.basename, 1);
+    });
+    it('preserves local links and reports the partial count on AI failure or changed settings', async () => {
+        const f = automatic();
+        f.prep(['Pin + / A vivid light.', 'Emotion + / A kind gesture.']);
+        run.mockRejectedValueOnce(new Error('offline'));
+        await f.link();
+        f.settings.aiSettings.provider = 'google';
+        await f.link();
+        expect(run).toHaveBeenCalledOnce();
+        expect(f.commit).toHaveBeenCalledTimes(2);
+        expect(f.modal.recordPassageResult).toHaveBeenCalledWith(file.basename, 1, true);
+    });
+    it('keeps a local comparison when the AI offers no evidence', async () => {
+        const f = automatic();
+        f.prep(['Compare + / The pin and light.']);
+        run.mockResolvedValueOnce({ aiStatus: 'success', content: '{"F1":"NONE","F1b":"NONE"}' });
+        await f.link();
+        expect(f.commit).toHaveBeenCalledOnce();
+        expect(run).toHaveBeenCalledOnce();
+        expect(f.modal.recordPassageResult).toHaveBeenCalledWith(file.basename, 1);
+    });
     it('uses the saved Pulse model without another prompt, records usage and accepts fenced JSON', async () => {
         const f = automatic();
         run.mockResolvedValueOnce({ aiStatus: 'success', content: '```json\n' + valid + '\n```' });

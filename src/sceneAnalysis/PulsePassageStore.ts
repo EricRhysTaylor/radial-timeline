@@ -98,6 +98,7 @@ export class PulsePassageStore {
             await this.vault.create(path, text);
         }
         this.unavailable.delete(record.sources.current.path);
+        return digest(text);
     }
 
     async recordRun(triplet: Triplet<SceneData>, lines: PulseLines, stamp: string) {
@@ -232,7 +233,11 @@ export class PulsePassageStore {
     }
 
     async prepare(saved: SavedPassages) {
-        const { files, findings, record, version } = saved;
+        const { files, findings, record } = saved;
+        // Advance only this plan after its own local write. Other plans still
+        // hold their original version and cannot overwrite a newer run.
+        let version = saved.version;
+        let committed = record.links;
         const bodies: Partial<Record<Role, string>> = {};
         const checks: (() => boolean)[] = [];
         for (const role of roles) {
@@ -263,14 +268,14 @@ export class PulsePassageStore {
             input: passageInput(findings, bodies), guard,
             commit: (links: PassageLinks, current: () => boolean) => this.queue(async () => {
                 if (!await guard() || !current()) return false;
-                const merged = { ...record.links };
+                const merged = { ...committed };
                 for (const finding of findings) {
                     // An invalid quotation does not invalidate a previous verified match.
                     const replacement = links[finding.key];
                     if (replacement?.length) merged[finding.key] = replacement;
-                    else if (replacement) delete merged[finding.key];
                 }
-                await this.save({ ...record, links: merged }, version, () => current() && checks.every(check => check()));
+                version = await this.save({ ...record, links: merged }, version, () => current() && checks.every(check => check()));
+                committed = merged;
                 return true;
             })
         };

@@ -128,7 +128,7 @@ export class SceneAnalysisProcessingModal extends Modal {
     private processedSynopsisResults: Map<string, string> = new Map(); // Optional staged Synopsis writes (legacy key).
     private hasPendingSynopsisResults: boolean = false; // Whether staged results are available to apply.
 
-    // An extra AI call requires an explicit choice for this run and its resumes.
+    // Shortcuts start locally. The confirmation dialog can add AI for this run and its resumes.
     public passageLookup?: { model: 'script' } | { model: 'pulse' | 'haiku'; config: string };
 
     private estimatedMinutes(count: number): number {
@@ -911,37 +911,45 @@ export class SceneAnalysisProcessingModal extends Modal {
     }
 
     private addPassageChoice(parent: HTMLElement, onChange: () => void): void {
-        this.passageLookup = { model: 'script' };
+        const preferred = this.plugin.settings.pulsePassageDefault;
         const config = JSON.stringify(getCanonicalAiSettings(this.plugin));
         const row = parent.createEl('label', { cls: 'ert-pulse-count-number' });
         row.createSpan({ cls: 'ert-pulse-mode-title', text: t('sceneAnalysis.processingModal.controls.passages') });
         const select = new DropdownComponent(row).selectEl;
         select.createEl('option', { value: 'script', text: t('sceneAnalysis.processingModal.controls.passagesScript') });
-        select.createEl('option', { value: 'pulse', text: this.getActiveModelDisplayName() });
-        select.createEl('option', { value: 'off', text: t('sceneAnalysis.processingModal.controls.passagesOff') });
-        select.value = 'script';
+        select.createEl('option', { value: 'pulse', text: t('sceneAnalysis.processingModal.controls.passagesPulse', {
+            model: this.getActiveModelDisplayName()
+        }) });
         const help = parent.createDiv({ cls: 'ert-pulse-mode-desc' });
-        help.setText(t('sceneAnalysis.processingModal.controls.scriptHelp'));
-        void getCredential(this.plugin, 'anthropic').then(key => {
-            if (key && select.isConnected && !this.isProcessing) {
-                const option = select.createEl('option', { value: 'haiku', text: t('sceneAnalysis.processingModal.controls.passagesHaiku') });
-                select.insertBefore(option, select.querySelector('option[value="off"]'));
-            }
-        }).catch(() => { /* The Pulse model remains available without a separate Anthropic key. */ });
+        const choose = (model: string) => {
+            this.passageLookup = model === 'pulse' || model === 'haiku' ? { model, config } : { model: 'script' };
+            select.value = this.passageLookup.model;
+            help.setText(t(this.passageLookup.model === 'script'
+                ? 'sceneAnalysis.processingModal.controls.scriptHelp' : 'sceneAnalysis.processingModal.controls.passagesHelp'));
+        };
+        choose(preferred === 'pulse' ? 'pulse' : 'script');
+        let edited = false;
         select.addEventListener('change', () => {
-            const model = select.value;
-            this.passageLookup = model === 'script' ? { model }
-                : model === 'pulse' || model === 'haiku' ? { model, config } : undefined;
-            help.setText(t(model === 'script' ? 'sceneAnalysis.processingModal.controls.scriptHelp'
-                : model === 'off' ? 'sceneAnalysis.processingModal.controls.offHelp'
-                    : 'sceneAnalysis.processingModal.controls.passagesHelp'));
+            edited = true;
+            choose(select.value);
+            onChange();
+        });
+        void getCredential(this.plugin, 'anthropic').catch(() => '').then(key => {
+            if (!select.isConnected || this.isProcessing) return;
+            if (key) select.createEl('option', { value: 'haiku', text: t('sceneAnalysis.processingModal.controls.passagesHaiku') });
+            if (edited || preferred !== 'haiku') return;
+            if (!key) {
+                help.setText(t('sceneAnalysis.processingModal.controls.haikuUnavailable'));
+                return;
+            }
+            choose('haiku');
             onChange();
         });
     }
 
-    public recordPassageResult(scene: string, linkCount: number | undefined): void {
-        if (linkCount === undefined) this.passageFailures.push(scene);
-        else this.passageLinkCount += linkCount;
+    public recordPassageResult(scene: string, linkCount: number | undefined, incomplete = false): void {
+        if (linkCount === undefined || incomplete) this.passageFailures.push(scene);
+        this.passageLinkCount += linkCount ?? 0;
     }
 
     public showPassageProgress(scene: string): void {

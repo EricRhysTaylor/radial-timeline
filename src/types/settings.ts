@@ -1487,6 +1487,8 @@ export interface RadialTimelineSettings {
     enableManuscriptRippleRename?: boolean;
     enableHoverDebugLogging?: boolean;
     showFullTripletAnalysis?: boolean;
+    /** Initial passage choice in the Pulse run dialog. Local search always runs. */
+    pulsePassageDefault?: 'script' | 'pulse' | 'haiku';
     sortByWhenDate?: boolean;
     /**
      * How subplot rings lay their scenes out against the all-scenes outer ring.

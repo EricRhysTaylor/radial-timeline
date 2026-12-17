@@ -201,7 +201,7 @@ async function applyTripletAnalysisResult(input: {
             // The note already has its Pulse: the scene succeeded. Only Resume loses this scene's time.
             console.warn('Failed to persist Pulse timestamp settings:', error);
         }
-        if (lines && input.modal.passageLookup) {
+        if (lines) {
             await linkSavedPulse(input.plugin, scenes, lines, input.modal);
         }
     }

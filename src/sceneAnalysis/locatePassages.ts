@@ -11,9 +11,7 @@ import type { PulseLines, SceneData } from './types';
 import type { Triplet } from './TripletBuilder';
 import { buildPulseUsageReport } from './usage';
 import { getAIClient } from '../ai/runtime/aiClient';
-import { CANONICAL_PROVIDER_LABELS, resolveConfiguredProvider } from '../ai/runtime/runtimeSelection';
-import { LOCAL_LLM_BACKEND_LABELS } from '../ai/localLlm/settings';
-import { formatTokenHeadline, tokenEstimateFromMethod } from '../ai/estimates';
+import { resolveConfiguredProvider } from '../ai/runtime/runtimeSelection';
 import type { AIRunPreparedEstimate, AIRunResult } from '../ai/types';
 import {
     ensurePulseContentLogsRoot, ensurePulseLogsRoot, extractTokenUsage, formatAiLogContent,
@@ -54,29 +52,30 @@ export function mountPassageLookup(heading: HTMLElement, plugin: RadialTimelineP
 
 class ConfirmPassages extends ErtModal {
     private accepted = false;
-    constructor(private plugin: RadialTimelinePlugin, private estimate: AIRunPreparedEstimate,
+    constructor(plugin: RadialTimelinePlugin, private estimate: AIRunPreparedEstimate,
         private scenes: string[], private count: number, private refresh: boolean, private finish: (ok: boolean) => void) {
         super(plugin.app);
     }
 
     onOpen() {
         this.applyShell({ size: 'sm', shellClasses: ['ert-modal--pulse-passages'] });
-        const { provider, model, tokenEstimateMethod, tokenEstimateInput, effectiveInputCeiling, maxOutputTokens } = this.estimate;
+        const { provider, tokenEstimateInput, effectiveInputCeiling } = this.estimate;
         const label = t(this.refresh ? 'ui.sceneDetails.refreshLinks' : 'ui.sceneDetails.locate');
-        const local = this.plugin.settings.aiSettings?.localLlm;
-        const name = provider === 'ollama' && local ? LOCAL_LLM_BACKEND_LABELS[local.backend] : CANONICAL_PROVIDER_LABELS[provider];
-        this.mountHeader({ title: label, subtitle: t('ui.sceneDetails.locatePurpose') });
-        const body = this.createBody();
-        const details = body.createDiv({ cls: 'ert-glass-card ert-stack' });
-        details.createEl('strong', { text: name + ' · ' + model.id });
-        const usage = formatTokenHeadline(tokenEstimateFromMethod(tokenEstimateMethod, tokenEstimateInput));
-        details.createDiv({ text: t('ui.sceneDetails.locateUsage', {
-            input: usage.numericText, output: maxOutputTokens.toLocaleString(), count: this.count
-        }) });
-        const list = details.createEl('ul');
-        for (const scene of this.scenes) list.createEl('li', { text: scene });
-        if (this.scenes.length === 1) body.createDiv({ text: t('ui.sceneDetails.locateScope') });
-        body.createDiv({ text: t(provider === 'ollama' ? 'ui.sceneDetails.locateLocal' : 'ui.sceneDetails.locateHosted') });
+        const header = this.mountHeader({ title: label });
+        const icon = header.createSpan({ cls: 'ert-passage-quote', attr: { 'aria-hidden': 'true' } });
+        setIcon(icon, 'quote');
+        header.prepend(icon);
+        const body = this.createBody('ert-passage-preview');
+        body.createEl('p', { text: this.count === 1 ? t('ui.sceneDetails.locateOne')
+            : t('ui.sceneDetails.locateMany', { count: this.count }) });
+        const list = body.createEl('ul', { cls: 'ert-passage-scenes' });
+        for (const scene of this.scenes) {
+            const row = list.createEl('li');
+            setIcon(row.createSpan({ attr: { 'aria-hidden': 'true' } }), 'file-text');
+            row.createSpan({ text: scene });
+        }
+        body.createEl('p', { cls: 'ert-passage-disclosure',
+            text: t(provider === 'ollama' ? 'ui.sceneDetails.locateLocal' : 'ui.sceneDetails.locateHosted') });
         const fits = tokenEstimateInput > 0 && tokenEstimateInput <= effectiveInputCeiling;
         if (!fits) body.createEl('strong', { text: t('ui.sceneDetails.locateLimit') });
         const actions = this.mountActions();

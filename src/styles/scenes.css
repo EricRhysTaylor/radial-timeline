@@ -1373,3 +1373,56 @@ a.ert-pending-source:hover {
 .radial-timeline-svg.scene-hover .rt-number-text.rt-non-selected {
   fill: var(--text-muted);
 }
+
+/* Passage lookup keeps the selected manuscript pages in view before the AI search. */
+.ert-modal--pulse-passages .ert-modal-header {
+    display: flex;
+    align-items: center;
+    gap: var(--size-4-3);
+}
+.ert-modal--pulse-passages .ert-passage-quote {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-m);
+    color: var(--text-accent);
+    background: var(--background-modifier-active-hover);
+}
+.ert-modal--pulse-passages .ert-passage-preview {
+    gap: var(--size-4-4);
+}
+.ert-modal--pulse-passages .ert-passage-preview p {
+    margin: 0;
+    line-height: 1.5;
+}
+.ert-modal--pulse-passages .ert-passage-scenes {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-radius: var(--radius-m);
+    background: var(--background-secondary);
+    border: 1px solid var(--background-modifier-border);
+}
+.ert-modal--pulse-passages .ert-passage-scenes li {
+    display: flex;
+    align-items: center;
+    gap: var(--size-4-3);
+    padding: 10px 14px;
+    font-size: var(--font-ui-medium);
+    font-weight: var(--font-medium);
+    overflow-wrap: anywhere;
+}
+.ert-modal--pulse-passages .ert-passage-scenes li + li {
+    border-top: 1px solid var(--background-modifier-border);
+}
+.ert-modal--pulse-passages .ert-passage-scenes svg {
+    display: block;
+    color: var(--text-muted);
+    width: 16px;
+    height: 16px;
+}
+.ert-modal--pulse-passages .ert-passage-disclosure {
+    font-size: var(--font-ui-small);
+    color: var(--text-muted);
+}

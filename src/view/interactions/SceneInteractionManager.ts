@@ -26,7 +26,7 @@ import { applySceneTitleGeometry } from '../../renderer/dom/SceneTitleOrientatio
 import { SCENE_TITLE_INSET } from '../../renderer/layout/LayoutConstants';
 import { beatStagePaths, type RingItem } from './beatStage';
 import { getOuterRingIndex } from './dragGeometry';
-import { sharesNarrativeHover, tracesHoveredScene } from '../../synopsis/previewSides';
+import { tracesHoveredScene } from '../../synopsis/previewSides';
 
 /** Clip ids are document-wide, and two timelines can be open at once. */
 let bandClipSeq = 0;
@@ -79,17 +79,25 @@ export class SceneInteractionManager {
         svg.appendChild(this.measurementText);
         
         // Register cleanup for animation frames and pin-state callback
-        const onPinStateChange = (state: 'pinned' | 'unpinned', hovered?: Element) => {
+        const onPinStateChange = (state: 'pinned' | 'unpinned' | 'stepped', hovered?: Element) => {
+            if (state === 'stepped') {
+                // The arrow keys moved the pin: light the new pinned scene and
+                // mute the old one around the scene still under the pointer.
+                if (this.currentGroup && tracesHoveredScene(this.view.currentMode)) {
+                    this.applySelection(this.currentGroup, this.currentSceneId ?? '');
+                }
+                return;
+            }
             if (state === 'pinned') {
                 if (this.originalAngles.size > 0 || this.hoverOutline) {
                     this.resetAngularRedistribution();
                 }
-                if (this.view.currentMode !== 'narrative') {
+                if (!tracesHoveredScene(this.view.currentMode)) {
                     this.clearSelection();
                 }
                 return;
             }
-            if (hovered && sharesNarrativeHover(this.view.currentMode)) {
+            if (hovered && tracesHoveredScene(this.view.currentMode)) {
                 if (this.originalAngles.size > 0 || this.hoverOutline) {
                     this.resetAngularRedistribution();
                 }
@@ -187,7 +195,7 @@ export class SceneInteractionManager {
         this.currentGroup = group;
         this.currentSceneId = sceneId;
         view.sceneDetails.hover(group, mouseEvent);
-        if (view.sceneDetails.pinned && view.currentMode !== 'narrative') return;
+        if (view.sceneDetails.pinned && !tracesHoveredScene(view.currentMode)) return;
         this.applySelection(group, sceneId);
 
         // Trace the final geometry even when the title already fits.
@@ -243,7 +251,7 @@ export class SceneInteractionManager {
             this.rafWin = null;
             
             const view = this.view;
-            if (!view || (view.sceneDetails.pinned && view.currentMode !== 'narrative')) return;
+            if (!view || (view.sceneDetails.pinned && !tracesHoveredScene(view.currentMode))) return;
 
             // Live-sync title expansion with current setting without requiring view reopen.
             const autoExpandEnabled = Boolean(view.plugin.settings.enableSceneTitleAutoExpand);
@@ -337,17 +345,21 @@ export class SceneInteractionManager {
         // Mute everything else
         const all = this.svg.querySelectorAll('.rt-scene-path, .rt-number-square, .rt-number-text, .rt-scene-title, .rt-discontinuity-marker');
         all.forEach(el => {
-            if (!el.classList.contains('rt-selected') && !related.has(el)) {
-                el.classList.add('rt-non-selected');
-            }
+            const lit = el.classList.contains('rt-selected') || related.has(el);
+            if (!lit) el.classList.add('rt-non-selected');
+            // A mode's own hover may have muted a scene that stays lit here,
+            // such as the pinned scene in Chronologue: light it again.
+            // Gossamer's muting is its own (clearSelection leaves it too).
+            else if (this.view.currentMode !== 'gossamer') el.classList.remove('rt-non-selected');
         });
         this.syncTitleCopies();
     }
 
     /**
      * Chronologue paints each title through an SVG <use> above the rings. The
-     * copy can't see classes on its hidden source, so it carries the muted mark
-     * itself and the stylesheet mutes it through --ert-scene-title-fill.
+     * copy can't see classes on its hidden source, so it carries the muted and
+     * selected marks itself: the stylesheet mutes it through
+     * --ert-scene-title-fill and, while a scene is pinned, bolds the selected copy.
      */
     private syncTitleCopies(): void {
         if (this.view.currentMode !== 'chronologue') return;
@@ -355,8 +367,10 @@ export class SceneInteractionManager {
         this.titleCopies ??= Array.from(this.svg.querySelectorAll('.rt-scene-title-use[data-scene-id]'), copy =>
             [copy, this.svg.getElementById(`scene-title-${copy.getAttribute('data-scene-id')}`)] as const);
         for (const [copy, title] of this.titleCopies) {
-            const muted = !!title?.classList.contains('rt-non-selected');
-            if (copy.classList.contains('rt-non-selected') !== muted) copy.classList.toggle('rt-non-selected', muted);
+            for (const mark of ['rt-non-selected', 'rt-selected']) {
+                const on = !!title?.classList.contains(mark);
+                if (copy.classList.contains(mark) !== on) copy.classList.toggle(mark, on);
+            }
         }
     }
     

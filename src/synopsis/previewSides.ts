@@ -20,6 +20,8 @@ export function sharesNarrativeHover(mode: string): boolean {
  * Narrative, Progress and Chronologue trace the hovered scene with an even
  * outline on every ring, so a neighbour can't paint over one of its edges.
  * Shift and Alt hide the outline (scenes.css): their own hover takes over.
+ * With a scene pinned, these modes still mute the rest and trace the hovered
+ * scene, the pinned one staying lit (Eric, 2026-12-16). Gossamer keeps its own.
  */
 export function tracesHoveredScene(mode: string): boolean {
     return sharesNarrativeHover(mode) || mode === 'chronologue';

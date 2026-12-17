@@ -1190,6 +1190,28 @@
 .ert-reference-notice-copy > span:only-child {
   color: var(--text-normal);
 }
+/* Pending Edits: each line is the edit itself. One from Inquiry starts with a
+   small Inquiry tag in place of the brief's link (Eric, 2026-12-16). */
+.ert-pending-edit ~ .ert-pending-edit {
+  display: block;
+  margin-block-start: 0.3em;
+}
+.ert-pending-source {
+  display: inline-block;
+  margin-inline-end: 0.45em;
+  padding: 0 0.4em;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.5;
+  text-decoration: none;
+  vertical-align: 0.08em;
+}
+a.ert-pending-source:hover {
+  color: var(--text-accent);
+  border-color: var(--text-accent);
+}
 .ert-reference-notice.is-fix :is(.ert-reference-notice-icon, strong) {
   color: var(--text-warning);
 }
@@ -1222,7 +1244,8 @@
   vector-effect: non-scaling-stroke;
 }
 .radial-timeline-container[data-ert-preview="pinned"] .rt-scene-group:hover .rt-scene-title,
-.radial-timeline-container[data-ert-preview="pinned"] [data-mode=narrative] .rt-scene-title.rt-selected {
+.radial-timeline-container[data-ert-preview="pinned"] :is([data-mode=narrative], [data-mode=progress]) .rt-scene-title.rt-selected,
+.radial-timeline-container[data-ert-preview="pinned"] [data-mode=chronologue] .rt-scene-title-use.rt-selected {
   font-weight: var(--font-bold);
 }
 .ert-scene-expansion-outline {

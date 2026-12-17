@@ -2289,6 +2289,9 @@ export const en = {
         },
     },
     designer: {
+        setup: 'Setup', echo: 'Echo', planned: 'Planned', payoff: 'Payoff', noPayoff: 'No payoff scene',
+        missingSetup: 'The original setup is unavailable. Check the source scene.',
+        missingPayoff: 'The payoff scene is unavailable.',
         volume: 'Book {{number}}', excluded: 'This book is outside the saga. Book Designer keeps excluded copies separate.',
         anchored: 'A passage marker still points here. Keep this note in its source book to preserve that link.',
         title: 'Book Designer', saga: 'Saga', table: 'Book', all: 'All', open: 'Open', resolved: 'Resolved', off: 'Off',

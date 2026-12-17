@@ -219,3 +219,92 @@ describe('reversible note identity', () => {
         expect(indexDesigner([...notes,note(marker.sourceSceneId)],[marker],data).rows.get(id)?.source).toBeUndefined();
     });
 });
+
+describe('Saga marker roles', () => {
+    const id = 'scn_34567890';
+    const note = (id: string, book: string, kind: Note['kind'] = 'Scene'): Note =>
+        ({ id, book, file: file(book+'/'+id+'.md'), kind, plots: [], synopsis: '', act: 1 });
+    const setup = note(marker.sourceSceneId, 'one');
+    const echo = note(marker.linkedSceneId!, 'two');
+    const sketch = note(id, 'three', 'Sketch');
+    const scene = note(id, 'three');
+    function saga() {
+        const data = emptyContinuity();
+        data.adoptions.push({ marker, id, path: 'First/key.md', markdown: '', complete: true });
+        data.threads.push({ ...threadFor(data,id), tracking: 'open', review: 'three' });
+        function show(notes: Note[]) {
+            const index = indexDesigner(notes,[marker],readContinuity(JSON.stringify(data)));
+            const entry = index.rows.get(id)!;
+            const trail = index.trail(entry);
+            return { index, entry, trail, roles: trail.appearances.map(a => a.role), review: index.review(entry,'three') };
+        }
+        return { data, show };
+    }
+    it('preserves the setup and clears only the matching review when developing the same file', () => {
+        const { data, show } = saga();
+        const before = JSON.stringify(data);
+        const working = note(id,'three','Marker');
+        expect(show([setup,echo,working]).review).toBe(true);
+        const planned = show([setup,echo,sketch]);
+        expect(planned.roles).toEqual(['setup','echo','planned']);
+        expect(planned.entry.source).toBe(setup);
+        expect(planned.entry.marker?.anchor).toEqual(marker.anchor);
+        expect(planned.review).toBe(false);
+        expect(planned.entry.thread.tracking).toBe('open');
+        expect(show([setup,echo,scene]).review).toBe(false);
+        expect(show([setup,echo,note(id,'four','Sketch')]).review).toBe(true);
+        expect(show([setup,echo,working]).review).toBe(true);
+        expect(JSON.stringify(data)).toBe(before);
+    });
+    it('keeps distinct roles in one book and chooses by manuscript order even when links were added backwards', () => {
+        const { data, show } = saga();
+        const next = note('scn_45678901','three');
+        const last = note('scn_56789012','three');
+        const notes = [setup,echo,scene,next,last];
+        data.threads[0].links = [last.id!,next.id!];
+        const open = show(notes);
+        expect(open.roles).toEqual(['setup','echo','echo','echo','echo']);
+        data.threads[0] = open.index.track(open.entry,'resolved');
+        expect(data.threads[0].payoff).toBe(last.id);
+        expect(show([setup,echo,scene,last,next]).roles).toEqual(['setup','echo','echo','payoff','echo']);
+        data.threads[0].payoff = scene.id;
+        const override = show(notes);
+        expect(override.roles).toEqual(['setup','echo','payoff','echo','echo']);
+        data.threads[0] = override.index.track(override.entry,'open');
+        expect(show(notes).roles).toEqual(open.roles);
+        expect(data.threads[0].payoff).toBeUndefined();
+    });
+    it('never resolves on the setup or a sketch and respects a resolution without a scene', () => {
+        const { data, show } = saga();
+        const open = show([setup,sketch]);
+        data.threads[0] = open.index.track(open.entry,'resolved');
+        expect(data.threads[0].payoff).toBeNull();
+        expect(show([setup,sketch]).roles).toEqual(['setup','planned']);
+        expect(show([setup,scene]).roles).toEqual(['setup','echo']);
+    });
+    it('does not silently substitute another scene for an unavailable or removed payoff', () => {
+        const { data, show } = saga();
+        data.threads[0].tracking = 'resolved';
+        data.threads[0].payoff = echo.id;
+        expect(show([setup,scene]).trail.payoff).toBeUndefined();
+        expect(show([setup,echo,{...echo},scene]).trail.payoff).toBeUndefined();
+        expect(show([setup,note(echo.id!,'two','Sketch'),scene]).roles).toEqual(['setup','planned','echo']);
+        data.threads[0] = toggleConnection(data.threads[0],echo.id!,true);
+        expect(show([setup,echo,scene]).roles).toEqual(['setup','echo']);
+        expect(data.threads[0].payoff).toBeNull();
+    });
+    it('reads older resolutions without rewriting them and rejects malformed payoff IDs', () => {
+        const { data, show } = saga();
+        data.threads[0].tracking = 'resolved';
+        expect(show([setup,echo,sketch]).roles).toEqual(['setup','payoff','planned']);
+        expect(data.threads[0]).not.toHaveProperty('payoff');
+        data.threads[0].payoff = 'draft.md';
+        expect(() => show([setup,scene])).toThrow();
+    });
+    it('never invents a passage for a standalone marker', () => {
+        const { data, show } = saga();
+        data.adoptions = [];
+        expect(show([sketch]).roles).toEqual(['planned']);
+        expect(show([scene]).roles).toEqual(['scene']);
+    });
+});

@@ -180,7 +180,13 @@ Open **Book Designer** in the Timetable toolbar. Table, Panels and Outline keep 
 
 Select a book ring to switch the manuscript below. The count includes scenes and sketches. **Hide books** makes room for drafting. **Saga** shows where each subplot or marker appears. A blank cell means there is no recorded appearance. With one book, choose **Show threads** instead.
 
-Suppose a clue appears in Book 1. Set its tracking to **Open** and **Review in** to Book 3. Choose **Review** in the Book 3 column and click the scene that picks up the clue, or use **Choose a note** to search. The prompt disappears, the question stays open and no scene is added. Remove the last link in Book 3 to bring the prompt back. To follow a link back, select the scene and look under **Also in the saga**.
+Suppose you mark a clue in Book 1 and want to revisit it in Book 3. Set **Tracking** to **Open** and **Review in** to Book 3. The original passage stays under **Setup** in Book 1.
+
+- If you're still planning the return, turn the marker into a sketch and move that note to Book 3. **Planned** replaces **Review**. The thread stays open.
+- If you've already written the return, choose **Review** and click the scene in the manuscript, or use **Choose a note** to search. Each scene that picks up the clue appears as an **Echo**, including a sketch you turn into a scene.
+- When the clue pays off, choose **Resolved**. The last connected scene in reading order becomes the **Payoff**. Choose a different scene or **No payoff scene** if you prefer. Setting tracking back to **Open** turns the payoff back into an echo.
+
+Moving the sketch away, turning it back into a marker or removing a link brings **Review** back if nothing else picks up the thread in that book. To follow a link back, select the scene and look under **Also in the saga**.
 
 Book Designer stores tracking, review books, extra links and hidden connections in `Radial Timeline/Book Designer/Continuity.json`. Removing an inherited connection here hides it from this view. The original subplot property or Markers sidebar link stays intact. Choose **Restore link** to show it again. Books excluded from the saga are left out to keep copies separate.
 

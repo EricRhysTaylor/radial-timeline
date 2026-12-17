@@ -105,3 +105,76 @@
 .ert-designer-grid.is-compact .ert-designer-inspector blockquote {
     flex: 1 1 240px;
 }
+
+/* Keep setup, continuations and the chosen payoff on one readable line across books. */
+.ert-designer-thread > .ert-designer-stop {
+    position: relative;
+    align-items: center;
+    padding: var(--size-4-1);
+    gap: var(--size-2-1);
+    isolation: isolate;
+}
+.ert-designer-stop.has-incoming::before, .ert-designer-stop.has-outgoing::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset-block-start: 50%;
+    width: 51%;
+    border-block-start: 1px solid var(--background-modifier-border-hover);
+}
+.ert-designer-stop.has-incoming::before {
+    inset-inline-start: 0;
+}
+.ert-designer-stop.has-outgoing::after {
+    inset-inline-end: 0;
+}
+.ert-designer-stop button.ert-designer-role,
+.ert-designer-stop button.ert-designer-occurrence {
+    background: var(--background-primary);
+    padding: 0;
+    border-radius: var(--radius-l);
+    max-width: 100%;
+}
+.ert-designer-stop .ert-designer-role {
+    --ert-role-color: var(--text-muted);
+}
+.ert-designer-role.is-setup {
+    --ert-role-color: var(--color-purple);
+}
+.ert-designer-role.is-echo {
+    --ert-role-color: var(--color-blue);
+}
+.ert-designer-role.is-payoff {
+    --ert-role-color: var(--color-green);
+}
+.ert-designer-role > span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--size-4-1);
+    border-radius: inherit;
+    padding: var(--size-2-1) var(--size-4-2);
+    background-color: color-mix(in srgb, var(--ert-role-color) 14%, transparent);
+    font-size: var(--font-ui-smaller);
+    overflow-wrap: anywhere;
+}
+.ert-designer-role > span::before {
+    content: "";
+    flex: none;
+    width: 7px;
+    height: 7px;
+    background: var(--ert-role-color);
+    border-radius: 50%;
+}
+.ert-designer-role.is-planned > span::before,
+.ert-designer-role.is-unavailable > span::before {
+    background: transparent;
+    border: 1px solid var(--ert-role-color);
+    border-radius: 1px;
+    transform: rotate(45deg);
+}
+.ert-designer-role.is-unavailable > span {
+    text-decoration: underline dotted;
+}
+.ert-designer-stop .ert-designer-role:is(:hover, :focus-visible) > span {
+    background-color: color-mix(in srgb, var(--ert-role-color) 26%, transparent);
+}

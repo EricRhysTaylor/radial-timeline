@@ -1,0 +1,163 @@
+import { describe, expect, it } from 'vitest';
+import type { TFile } from 'obsidian';
+import type RadialTimelinePlugin from '../main';
+import { type ManuscriptMarker } from '../markers/model';
+import { DesignerStore, continuityFile, ideasFile, type Note } from './DesignerStore';
+import { indexDesigner } from './designerIndex';
+import { addIdea, emptyContinuity, inbox, noteClasses, noteFields, readContinuity, removeIdea, reviseNote, threadFor, toggleConnection } from './designerModel';
+import { buildTableRow } from './timetableModel';
+
+const marker: ManuscriptMarker = {
+    schemaVersion: 1, id: 'mrk_0123abcd', bookFolder: 'First', sourceSceneId: 'scn_12345678',
+    linkedSceneId: 'scn_23456789', note: 'Remember the key', anchor: { excerpt: 'a key', prefix: '', suffix: '' },
+    createdAt: '2026-12-08T12:00:00.000Z', updatedAt: '2026-12-08T12:00:00.000Z'
+};
+const sourcePath = 'Radial Timeline/Markers/mrk_0123abcd.json';
+const source = JSON.stringify(marker, null, 2);
+const file = (path: string) => ({ path, basename: path.slice(path.lastIndexOf('/')+1,-3) }) as TFile;
+function fixture() {
+    const files = new Map([[sourcePath, source]]);
+    let fail = '';
+    const vault = {
+        getFolderByPath: () => true,
+        getFileByPath: (path: string) => files.has(path) ? file(path) : null,
+        getAllLoadedFiles: () => [...files.keys()].map(file),
+        getMarkdownFiles: () => [...files.keys()].filter(path => path.endsWith('.md')).map(file),
+        read: async (f: TFile) => files.get(f.path),
+        create: async (path: string, text: string) => {
+            if (files.has(path) || fail === 'create' && path.endsWith('.md')) throw Error('interrupted');
+            files.set(path,text);
+        },
+        process: async (f: TFile, change: (raw: string) => string) => {
+            if (fail === 'complete' && f.path === continuityFile) throw Error('interrupted');
+            files.set(f.path, change(files.get(f.path)!));
+        }
+    };
+    const plugin = { settings: { books: [{ id: 'one', title: 'First', sourceFolder: 'First' }] },
+        markerStore: { pendingSketchLink: () => undefined }, app: { vault, metadataCache: { getFileCache: () => null } }
+    } as unknown as RadialTimelinePlugin;
+    return { files, store: new DesignerStore(plugin), stop: (when: string) => { fail = when; }, reopen: () => new DesignerStore(plugin) };
+}
+describe('Book Designer migration', () => {
+    it('never writes on open, even with an existing passage and link', async () => {
+        const { files, store } = fixture();
+        await store.load();
+        expect([...files]).toEqual([[sourcePath,source]]);
+    });
+    it.each(['create','complete'])('resumes once after failure at %s and keeps original JSON', async stage => {
+        const f = fixture();
+        f.stop(stage);
+        await expect(f.store.adopt(marker)).rejects.toThrow();
+        const pending = (await f.store.load()).data.adoptions[0];
+        expect(pending.complete).toBe(false);
+        f.stop('');
+        const again = f.reopen();
+        const result = await Promise.all([again.adopt(marker), again.adopt(marker)]);
+        expect(result).toEqual([pending.id,pending.id]);
+        expect(f.files.get(sourcePath)).toEqual(source);
+        expect(f.files.size).toBe(3);
+        expect(noteFields(f.files.get(pending.path)!)).toMatchObject({ ID: pending.id, Class: 'Marker', Synopsis: marker.note });
+        expect((await again.load()).data.adoptions).toEqual([{...pending,complete:true}]);
+    });
+    it.each(['marker','note'])('blocks recovery if the %s changed', async changed => {
+        const f = fixture();
+        f.stop('complete');
+        await expect(f.store.adopt(marker)).rejects.toThrow();
+        const pending = (await f.store.load()).data.adoptions[0];
+        f.stop('');
+        if (changed === 'marker') f.files.set(sourcePath, JSON.stringify({...marker,note:'Another version'}));
+        else f.files.set(pending.path, pending.markdown+'An external edit');
+        const before = [...f.files];
+        await expect(f.reopen().adopt(marker)).rejects.toThrow();
+        expect([...f.files]).toEqual(before);
+    });
+    it('refuses stale tracking writes without touching unrelated links', async () => {
+        const f = fixture();
+        const old = threadFor(emptyContinuity(),marker.sourceSceneId);
+        await f.store.change(old,{...old,tracking:'open'});
+        await expect(f.store.change(old,{...old,tracking:'resolved'})).rejects.toThrow();
+        expect((await f.store.load()).data.threads[0].tracking).toBe('open');
+    });
+    it('rejects invalid continuity instead of replacing it', async () => {
+        const f = fixture();
+        f.files.set(continuityFile,'{}');
+        await expect(f.store.adopt(marker)).rejects.toThrow();
+        expect(f.files.size).toBe(2);
+        expect(f.files.get(continuityFile)).toBe('{}');
+    });
+    it('does not overwrite an unrelated note with the same title', async () => {
+        const f = fixture();
+        f.files.set('First/Remember the key.md','Unrelated');
+        await f.store.adopt(marker);
+        expect(f.files.get('First/Remember the key.md')).toBe('Unrelated');
+        expect(f.files.get('First/Remember the key 2.md')).toContain('Class: Marker');
+    });
+    it('keeps forty captures in one inbox, preserving unrelated text', async () => {
+        const f = fixture();
+        f.files.set(ideasFile,'# My thoughts\r\n');
+        await Promise.all(Array.from({length:40}, (_,i)=>f.store.capture('Idea '+i)));
+        const raw = f.files.get(ideasFile)!;
+        expect(f.files.size).toBe(2);
+        expect(inbox(raw)).toHaveLength(40);
+        expect(removeIdea(raw,inbox(raw)[0])).toMatch(/^# My thoughts\r\n- Idea 1 /);
+        expect(() => addIdea(raw,'Duplicate',inbox(raw)[0].id)).toThrow();
+    });
+});
+describe('reversible note identity', () => {
+    const id = 'scn_0123abcd';
+    for (const from of noteClasses) for (const to of noteClasses) if (from !== to) {
+        it(from + ' to ' + to + ' preserves every other byte', () => {
+            const raw = '---\r\nID: '+id+'\r\nClass: '+from+' # keep\r\nAct: 2\r\nCustom: [one, two]\r\n---\r\n'+'draft '.repeat(1200);
+            const result = reviseNote(raw,'Class',from,id,id,{kind:to});
+            expect(result).toEqual(raw.replace('Class: '+from,'Class: '+to));
+            const row = buildTableRow('A.md','A',noteFields(result),{} as RadialTimelinePlugin['settings']);
+            expect(row.kind).toBe(to === 'Marker' ? 'otherClass' : to.toLowerCase());
+        });
+    }
+    it('preserves mapped keys and refuses stale or structured act properties', () => {
+        const raw = '---\nScene ID: '+id+'\nType: Sketch\nPart: 2 # retained\n---\nDraft';
+        const act = { key: 'Part', value: 3, before: 2 };
+        expect(reviseNote(raw,'Type','Sketch',id,id,{act})).toBe(raw.replace('Part: 2','Part: 3'));
+        expect(() => reviseNote(raw.replace('Part: 2','Part: 1'),'Type','Sketch',id,id,{act})).toThrow();
+        expect(() => reviseNote(raw.replace('Part: 2','Part: [1, 2]'),'Type','Sketch',id,id,{act})).toThrow();
+        expect(() => reviseNote(raw.replace('Type:', 'ID: '+id+'\nType:'),'Type','Sketch',id,id,{act})).toThrow();
+    });
+    it('shows one recoverable marker when a write is interrupted or its note disappears', () => {
+        const data = emptyContinuity();
+        data.adoptions.push({ marker,id,path:'First/key.md',markdown:'',complete:false });
+        const draft: Note = {id, book:'one', file:file('First/key.md'), kind:'Marker', plots:[], synopsis:marker.note, act:null};
+        const pending = indexDesigner([draft], [marker], data);
+        expect(pending.threads).toHaveLength(1);
+        expect(pending.threads[0].legacy).toBe(true);
+        data.adoptions[0].complete = true;
+        const missing = indexDesigner([], [marker], data);
+        expect(missing.threads[0].marker?.anchor).toEqual(marker.anchor);
+        expect(missing.threads[0].missing).toEqual([marker.sourceSceneId,marker.linkedSceneId]);
+        expect(missing.adoptions.get(marker.id)?.complete).toBe(true);
+    });
+    it('refuses ambiguous IDs and stale class edits', () => {
+        const raw = '---\nID: '+id+'\nClass: Sketch\n---\n';
+        expect(() => reviseNote(raw,'Class','Marker',id,id,{kind:'Scene'})).toThrow();
+        expect(() => reviseNote(raw,'Class','Sketch',undefined,id,{kind:'Scene'})).toThrow();
+        expect(() => readContinuity(JSON.stringify({...emptyContinuity(),threads:[{},{}]}))).toThrow();
+    });
+    it('coalesces migration, preserves callback state and never guesses a duplicate', () => {
+        const data = emptyContinuity();
+        data.adoptions.push({ marker,id,path:'First/key.md',markdown:'',complete:true });
+        const note = (key: string, book = 'one'): Note => ({id:key,book,file:file(book+'/'+key+'.md'),kind:'Scene',plots:['Mystery'],synopsis:'',act:1});
+        const notes = [note(id),note(marker.sourceSceneId),note(marker.linkedSceneId!),note('scn_34567890','three')];
+        const row = {...threadFor(data,id),tracking:'open' as const,review:'three'};
+        data.threads.push(row);
+        const before = indexDesigner(notes,[marker],data);
+        expect(before.threads.filter(e=>e.marker)).toHaveLength(1);
+        expect(before.review(before.rows.get(id)!,'three')).toBe(true);
+        data.threads[0] = toggleConnection(row,notes[3].id!,false);
+        const after = indexDesigner(notes,[marker],data);
+        const entry = after.rows.get(id)!;
+        expect(entry.thread.tracking).toBe('open');
+        expect(after.review(entry,'three')).toBe(false);
+        expect(entry.targets).toEqual([notes[2],notes[3]]);
+        expect(after.rows.get('plot:Mystery')!.targets).toHaveLength(4);
+        expect(indexDesigner([...notes,note(marker.sourceSceneId)],[marker],data).rows.get(id)?.source).toBeUndefined();
+    });
+});

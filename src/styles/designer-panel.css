@@ -1,0 +1,107 @@
+/* Optional Book Designer companion. The native Bases view remains below it. */
+.ert-timetable button.ert-designer-toggle,
+.ert-designer button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--size-4-1);
+    color: var(--text-normal);
+    background: transparent;
+    font-size: var(--font-ui-small);
+    box-shadow: none;
+    min-width: 0;
+    height: auto;
+    padding: 5px 8px;
+    white-space: normal;
+    text-align: start;
+}
+.ert-timetable button.ert-designer-toggle { flex: none; }
+.ert-timetable button.ert-designer-toggle[aria-pressed=true],
+.ert-designer button[aria-pressed=true] {
+    background-color: var(--background-modifier-active-hover);
+    color: var(--text-accent);
+}
+.ert-timetable button.ert-designer-toggle:hover, .ert-designer button:hover { background-color: var(--background-modifier-hover); }
+.ert-designer {
+    container-type: inline-size;
+    color: var(--text-muted);
+    font-size: var(--font-ui-small);
+    border-block-end: 1px solid var(--background-modifier-border);
+    white-space: normal;
+    flex: none;
+    width: 100%;
+}
+.ert-designer-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 26%); }
+.ert-designer-grid > div { min-width: 0; }
+.ert-designer-list, .ert-designer-inspector { overflow: auto; max-height: 39vh; scrollbar-width: thin; }
+.ert-designer-inspector {
+    padding: 12px;
+    border-inline-start: 1px solid var(--background-modifier-border);
+    background: var(--background-secondary);
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    gap: 7px;
+    overflow-wrap: anywhere;
+}
+.ert-designer-inspector > * { flex: none; max-width: 100%; margin: 0; }
+.ert-designer strong { color: var(--text-normal); font-size: var(--font-ui-large); }
+.ert-designer-inspector blockquote { padding-inline-start: 10px; border-inline-start: 2px solid var(--text-accent); }
+.ert-designer-bar { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; padding: 6px 8px; }
+.ert-designer-inspector .ert-designer-bar { padding: 0; }
+.ert-designer-bar input { flex: 1 1 130px; min-width: 110px; }
+.ert-designer-bar select { min-width: 0; max-width: 100%; }
+.ert-designer-strip {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-columns: minmax(150px, 23%);
+    grid-auto-columns: minmax(85px, 1fr);
+    overflow-x: auto;
+    border-bottom: 1px solid var(--background-modifier-border);
+}
+.ert-designer-strip > * { border-inline-end: 1px solid var(--background-modifier-border); }
+.ert-designer-strip > button,.ert-designer-strip > div { display:flex; flex-direction:column; justify-content:center; padding: 10px; gap: 6px; }
+.ert-designer-strip > button > span { width: 100%; text-align:center; white-space: nowrap; text-overflow: ellipsis; overflow:hidden; }
+.ert-designer-strip small { color: var(--text-muted); }
+.ert-designer-ring { width: clamp(48px, 7cqw, 88px); aspect-ratio:1; background:var(--ert-designer-ring,var(--background-modifier-border)); border-radius:50%; display:grid; place-items:center; }
+.ert-designer-ring > span { display:grid; place-items:center; width:72%; aspect-ratio:1; border-radius:50%; background:var(--background-primary); font-size:var(--font-ui-large); color:var(--text-normal); }
+.ert-designer-thread > button { flex-direction:row; padding:6px; }
+.ert-designer-thread > button:first-child { justify-content:start; }
+.ert-designer-thread > button:first-child span { text-align:start; }
+.ert-designer-list > button { display:flex; width:100%; }
+.ert-designer-body:not(:empty) { padding-block:4px; }
+.ert-designer button svg,.ert-designer-toggle svg { display:block; width:15px; height:15px; }
+.ert-designer button span:has(svg) {
+    flex: none;
+    width: auto;
+}
+@container (max-width: 850px) {
+    .ert-designer-grid { grid-template-columns: minmax(0, 1fr); }
+    .ert-designer-inspector { max-height: 21vh; }
+    .ert-designer-list { max-height: 22vh; }
+}
+.ert-designer-thread button.ert-designer-occurrence > span {
+    color: var(--text-accent);
+    background-color: var(--background-modifier-active-hover);
+    padding: 2px 6px;
+    border-radius: 12px;
+    width: auto;
+}
+.ert-designer-strip > div > strong {
+    overflow-wrap: anywhere;
+}
+.ert-designer-thread {
+    scrollbar-width: none;
+}
+
+.ert-designer-grid.is-compact {
+    grid-template-columns: minmax(0, 1fr);
+}
+.ert-designer-grid.is-compact .ert-designer-inspector {
+    flex-flow: row wrap;
+    align-items: center;
+    max-height: 24vh;
+    border-inline-start: none;
+}
+.ert-designer-grid.is-compact .ert-designer-inspector blockquote {
+    flex: 1 1 240px;
+}

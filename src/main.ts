@@ -1,3 +1,5 @@
+import { DesignerStore } from './timetable/DesignerStore';
+import type { MarkerStore } from './markers/MarkerStore';
 import { registerMarkers } from './markers/registerMarkers';
 import { MARKERS_VIEW_TYPE, MarkersView } from './markers/MarkersView';
 import { registerTimeReferences } from './chronologue/timeReferences/editor';
@@ -304,6 +306,8 @@ export default class RadialTimelinePlugin extends Plugin {
     private sceneTimeSettingsDrawn: string | null = null;
     /** Scene time: time phrases, the author's decisions and the story clock. Writing Studio draws its strip from it. */
     sceneTime!: SceneTimeService;
+    designerStore!: DesignerStore;
+    markerStore!: MarkerStore;
     /** Where each sketch sits among the scenes (the placement sidecar). */
     sketchPlacements!: SketchPlacementStore;
     private searchService!: import('./services/SearchService').SearchService;
@@ -804,7 +808,8 @@ export default class RadialTimelinePlugin extends Plugin {
         void this.outputProfileStore.ensureLoaded();
         this.sceneDataService = new SceneDataService(this.app, this.settings);
         registerTimeReferences(this);
-        registerMarkers(this);
+        this.designerStore = new DesignerStore(this);
+        this.markerStore = registerMarkers(this);
         const sceneTimeService = this.addChild(new SceneTimeService(this));
         this.sceneTime = sceneTimeService;
         await sceneTimeService.initialize();

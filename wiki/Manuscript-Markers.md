@@ -91,3 +91,18 @@ Click **⋯** at the top of the sidebar and choose **Export Markdown**. Radial T
 ## Where markers are kept
 
 Radial Timeline saves your markers in the `Radial Timeline/Markers` folder of your vault. Your scene's text and properties stay as you wrote them.
+
+## Use an existing marker in Book Designer
+
+Open **Book Designer** in the Timetable and select **Saga** or **Show threads**. Older passage markers appear alongside new ones. Opening this view leaves the files alone.
+
+Select an older marker and choose **Create Markdown note** when you want to develop it. Radial Timeline adds one note with `Class: Marker` to the book folder. It keeps the original JSON record, excerpt, source and any existing sketch link. A linked sketch stays separate. Choosing **Sketch** on the new note would make it a sketch of its own.
+
+New passage captures also create a Markdown note. The sidebar manages the original annotation. The note starts with that annotation as its synopsis and can develop independently. Changing its class leaves the prose in place. A standalone marker made with **New marker** in Book Designer needs only its Markdown file.
+
+### Recovery and older versions
+
+- Back up the vault before switching versions. Include the book folders and both `Radial Timeline/Markers` and `Radial Timeline/Book Designer`.
+- If a write stops partway through, choose **Resume migration**. Radial Timeline reuses the reserved ID and destination. It stops if the source or the new note has changed. Keep both versions and check your backup or sync history before retrying.
+- If a completed note goes missing, restore the original note with its existing ID. If two copies share an ID, keep the correct original and give the copy its own ID. Book Designer does not choose a replacement by title.
+- To go back to an older plugin, retain the Markdown notes and Book Designer folder. The Markers sidebar can still read the original JSON. Older versions do not display Book Designer tracking or extra callbacks. Switching versions does not undo intentional class changes or book moves.

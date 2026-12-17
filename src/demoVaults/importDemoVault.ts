@@ -4,7 +4,7 @@ import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import type { BonusVaultDef } from '../settings/bonusVaults';
 import { demoBookDefinitions, demoProjectFolder, prepareDemoImport } from './demoImportPlan';
-import { readSampleVaultManifest, registerSampleBookProfiles } from '../utils/sampleVault';
+import { readSampleVaultManifest, registerSampleBookProfiles, addSampleWorlds } from '../utils/sampleVault';
 import { systemFolderPath } from '../utils/systemFolder';
 import { INQUIRY_SIDECAR_PATH } from '../inquiry/InquiryArtifactStore';
 import { parseSessionArtifact } from '../inquiry/sessionArtifact';
@@ -58,6 +58,8 @@ async function openDemo(plugin: RadialTimelinePlugin, demo: BonusVaultDef): Prom
         for (const book of registration.books) if (!currentIds.has(book.id)) book.includeInSaga = false;
     }
     plugin.settings.books = registration.books;
+    // The story's invented worlds, which its scenes name in their Time zone.
+    addSampleWorlds(plugin.settings, demo.worlds);
     for (const definition of definitions) {
         const book = registration.books.find(entry => entry.sourceFolder === definition.sourceFolder);
         if (!book || plugin.settings.timetableFiles?.[book.id]) continue;

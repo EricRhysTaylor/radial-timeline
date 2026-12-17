@@ -5,10 +5,12 @@ import * as importPlan from './demoImportPlan';
 import { strToU8 } from 'fflate';
 import { importDemoVault } from './importDemoVault';
 import type { BonusVaultDef } from '../settings/bonusVaults';
+import type { PlanetaryProfile } from '../types/settings';
 
 const mocks = { request: vi.fn(), prepare: vi.fn() };
 const demo: BonusVaultDef = { id: 'test', title: 'Test', author: 'Author', countLabel: '1 scene', status: 'available', books: [{ title: 'Book', sourceFolder: 'Book' }], archive: { url: 'https://example.com/demo.zip', downloadUrl: 'https://example.com/go/demo', sha256: 'hash', root: 'Demo', bytes: 1 } };
 const destination = 'Demo Projects/Test';
+const otherworld: PlanetaryProfile = { id: 'sample-world', label: 'The Otherworld', hoursPerDay: 24, daysPerWeek: 9, daysPerYear: 360, zones: [{ name: 'Aeaea', offsetMinutes: 50 }] };
 const scene = `${destination}/Book/1 Scene.md`;
 const sceneBody = '---\nClass: Scene\nID: unique-demo-id\n---\nDemo scene';
 const manifest = '---\nrt_sample_vault: true\nschema_version: 1\ndisplay_name: Test\nbook_folder: Demo Projects/Test/Book\n---';
@@ -21,7 +23,8 @@ function fixture(options?: { writeFailure?: boolean; idCollision?: boolean; rena
     texts.set(author.path, options?.idCollision ? sceneBody : '---\nID: author-id\nClass: Scene\n---\nAuthor scene');
     const authorBook = { id: 'author-book', title: 'Author', sourceFolder: 'Author', includeInSaga: true };
     const sources = { classes: [{ className: 'scene', enabled: false }], classScope: ['outline'], scanRoots: ['Author'] };
-    const settings = { books: [authorBook], activeBookId: authorBook.id, enableAiSceneAnalysis: false, anthropicApiKey: 'keep-local', inquirySources: sources };
+    const authorWorld = { id: 'mars', label: 'Mars', hoursPerDay: 24.66, daysPerWeek: 7, daysPerYear: 668 };
+    const settings = { books: [authorBook], activeBookId: authorBook.id, enableAiSceneAnalysis: false, anthropicApiKey: 'keep-local', inquirySources: sources, planetaryProfiles: [authorWorld] as PlanetaryProfile[] };
     const vault = {
         getAbstractFileByPath: (path: string) => entries.get(path) ?? null,
         getMarkdownFiles: () => Array.from(entries.values()).filter((entry): entry is TFile => entry instanceof TFile && entry.path.endsWith('.md')),
@@ -62,7 +65,7 @@ function fixture(options?: { writeFailure?: boolean; idCollision?: boolean; rena
         getInquiryService: () => ({ getInquiryViews: () => [{ onDemoProjectsChanged: refresh }] }),
         getTimelineService: () => ({ activateView: activate })
     };
-    return { plugin, entries, texts, refresh, activate, vault, fileManager, sources, authorBook, sceneTime };
+    return { plugin, entries, texts, refresh, activate, vault, fileManager, sources, authorBook, authorWorld, sceneTime };
 }
 
 beforeEach(() => {
@@ -145,12 +148,50 @@ describe('demo import orchestration', () => {
         expect(entries.has(scene)).toBe(true);
     });
     it('adds nothing, so Add story can run again, when the marks cannot be saved', async () => {
-        const { plugin, entries, sceneTime, fileManager } = fixture();
+        const { plugin, entries, sceneTime, fileManager, authorWorld } = fixture();
         sceneTime.addStoryMarks.mockRejectedValueOnce(new Error('Scene time could not load its saved choices.'));
-        await expect(importDemoVault(plugin as never, demo)).rejects.toThrow('could not load');
+        await expect(importDemoVault(plugin as never, { ...demo, worlds: [otherworld] })).rejects.toThrow('could not load');
         expect(entries.has(destination)).toBe(false);
         expect(fileManager.trashFile).toHaveBeenCalledOnce();
         expect(plugin.settings.books).toHaveLength(1);
+        expect(plugin.settings.planetaryProfiles).toEqual([authorWorld]);
+    });
+    it('adds the story\'s invented world to Planetary time after the author\'s worlds, and Open story adds no second copy', async () => {
+        const { plugin, authorWorld } = fixture();
+        const story = { ...demo, worlds: [otherworld] };
+        // An open Settings window holds this list; it must see the world too.
+        const heldBySettingsWindow = plugin.settings.planetaryProfiles;
+        await importDemoVault(plugin as never, story);
+        expect(plugin.settings.planetaryProfiles).toBe(heldBySettingsWindow);
+        expect(plugin.settings.planetaryProfiles).toEqual([authorWorld, otherworld]);
+        expect(plugin.settings.planetaryProfiles[0]).toBe(authorWorld);
+        expect(plugin.settings.planetaryProfiles[1]).not.toBe(otherworld);
+        expect(plugin.saveSettings).toHaveBeenCalled();
+        const originalParse = obsidian.parseYaml;
+        vi.spyOn(obsidian, 'parseYaml').mockImplementation(value => value.includes('rt_sample_vault')
+            ? { rt_sample_vault: true, schema_version: 1, display_name: 'Test', book_folder: `${destination}/Book`, books: [{ title: 'Book', source_folder: `${destination}/Book` }] }
+            : originalParse(value));
+        await importDemoVault(plugin as never, story);
+        expect(plugin.settings.planetaryProfiles).toHaveLength(2);
+    });
+    it('Open story adds the world to a vault that got the story before it had one', async () => {
+        const { plugin, authorWorld } = fixture();
+        await importDemoVault(plugin as never, demo);
+        expect(plugin.settings.planetaryProfiles).toEqual([authorWorld]);
+        const originalParse = obsidian.parseYaml;
+        vi.spyOn(obsidian, 'parseYaml').mockImplementation(value => value.includes('rt_sample_vault')
+            ? { rt_sample_vault: true, schema_version: 1, display_name: 'Test', book_folder: `${destination}/Book`, books: [{ title: 'Book', source_folder: `${destination}/Book` }] }
+            : originalParse(value));
+        await importDemoVault(plugin as never, { ...demo, worlds: [otherworld] });
+        expect(plugin.settings.planetaryProfiles).toEqual([authorWorld, otherworld]);
+        expect(mocks.request).toHaveBeenCalledOnce();
+    });
+    it('keeps the author\'s own world when it has the story world\'s name', async () => {
+        const { plugin } = fixture();
+        const mine = { id: 'mine', label: 'The Otherworld', hoursPerDay: 30, daysPerWeek: 5, daysPerYear: 400 };
+        plugin.settings.planetaryProfiles = [mine];
+        await importDemoVault(plugin as never, { ...demo, worlds: [otherworld] });
+        expect(plugin.settings.planetaryProfiles).toEqual([mine]);
     });
     it('opens an installed demo again without downloading, copying files or duplicating profiles', async () => {
         const { plugin, entries, texts } = fixture();

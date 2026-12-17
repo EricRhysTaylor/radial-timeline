@@ -56,4 +56,4 @@ The four modes in the Radial Timeline View — switch with `1`/`2`/`3`/`4` or th
 ---
 
 > [!IMPORTANT]
-> **Protect your work.** Keep regular vault backups alongside sync. See Obsidian's [backup guide](https://help.obsidian.md/backup). Obsidian's File recovery keeps snapshots of your notes, and [Obsidian Sync](https://obsidian.md/sync) or iCloud keeps a copy on your other devices. Writing on more than one computer? See [Writing on several computers](Writing-On-Several-Computers).
+> **Protect your work.** Back up your whole vault folder, not just your notes: Radial Timeline keeps your settings and markers outside your scene notes. See [Backups](Backups). Writing on more than one computer? See [Writing on several computers](Writing-On-Several-Computers).

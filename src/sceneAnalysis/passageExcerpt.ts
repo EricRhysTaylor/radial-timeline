@@ -20,6 +20,9 @@ function terms(text: string) {
     }));
 }
 
+// A rare pronoun or conjunction is poor evidence even in a short scene.
+const functionWords = new Set('about after again also before both from have into more only other over than that their them then there these they this those through what when where which while with would your'.split(' '));
+
 /** Prefer words that distinguish a few passages, especially literal language cited in a finding. */
 export function evidenceIndex(paragraphs: { id: string; text: string }[]) {
     const occurrences = new Map<string, string[]>();
@@ -35,7 +38,7 @@ export function evidenceIndex(paragraphs: { id: string; text: string }[]) {
         const hits = new Map<string, number>();
         for (const { key } of terms(finding)) {
             const ids = occurrences.get(key);
-            if (!ids || key.length < 3 || weights.has(key)) continue;
+            if (!ids || key.length < 3 || weights.has(key) || functionWords.has(key)) continue;
             weights.set(key, Math.log(1 + paragraphs.length / ids.length));
             if (key.length >= 4 && ids.length <= 3) {
                 for (const id of ids) hits.set(id, (hits.get(id) ?? 0) + 1);

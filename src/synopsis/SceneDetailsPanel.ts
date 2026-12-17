@@ -945,7 +945,9 @@ export class SceneDetails {
             setIcon(action, 'quote');
             const title = refs.length === 1 ? t('ui.sceneDetails.passage')
                 : t('ui.sceneDetails.pulseTarget', { index: index + 1, total: refs.length });
-            const quote = t('ui.sceneDetails.quoted', { text: ref.quote });
+            const quote = /^["“«「『]|["”»」』]$/u.test(ref.quote)
+                ? ref.quote
+                : t('ui.sceneDetails.quoted', { text: ref.quote });
             setTooltip(action, [title, '', file.basename, quote].join('\n'), { placement: 'top' });
             const current = () => revision === this.revision && action.isConnected &&
                 !!this.pinned && vault.getFileByPath(ref.path) === file;

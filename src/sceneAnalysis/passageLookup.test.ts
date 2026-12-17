@@ -81,6 +81,8 @@ describe('separate passage request', () => {
         const points = passageFindings(pulseLinesFrom({ currentSceneAnalysis: ['Mystery + / Crystal module.'] }));
         const data = passageInput(points, { current: body });
         expect(data.findings[0].clue).toBe('C2');
+        const vague = passageFindings(pulseLinesFrom({ currentSceneAnalysis: ['Mystery + / Their module.'] }));
+        expect(passageInput(vague, { current: 'Their module was gone.' }).findings[0].clue).toBeUndefined();
         expect(verifyPassages(data, '{"F1":"C2"}')![points[0].key][0].quote).toBe(sentence);
         expect(passageInput(points, { current: body + '\nAnother crystal module.' }).findings[0].clue).toBeUndefined();
     });

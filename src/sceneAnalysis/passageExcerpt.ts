@@ -15,9 +15,8 @@ function sentenceSpans(text: string) {
 }
 
 function terms(text: string) {
-    return [...words.segment(text)].filter(part => part.isWordLike).map(part => ({
-        key: part.segment.toLowerCase().replace(/[’']s$/u, ''), start: part.index, end: part.index + part.segment.length
-    }));
+    return [...words.segment(text)].filter(part => part.isWordLike)
+        .map(part => part.segment.toLowerCase().replace(/[’']s$/u, ''));
 }
 
 // A rare pronoun or conjunction is poor evidence even in a short scene.
@@ -27,19 +26,17 @@ const functionWords = new Set('about after again also before both from have into
 export function evidenceIndex(paragraphs: { id: string; text: string }[]) {
     const occurrences = new Map<string, string[]>();
     for (const { id, text } of paragraphs) {
-        for (const key of new Set(terms(text).map(token => token.key))) {
+        for (const key of new Set(terms(text))) {
             const ids = occurrences.get(key) ?? [];
             ids.push(id);
             occurrences.set(key, ids);
         }
     }
     return (finding: string) => {
-        const weights = new Map<string, number>();
         const hits = new Map<string, number>();
-        for (const { key } of terms(finding)) {
+        for (const key of new Set(terms(finding))) {
             const ids = occurrences.get(key);
-            if (!ids || key.length < 3 || weights.has(key) || functionWords.has(key)) continue;
-            weights.set(key, Math.log(1 + paragraphs.length / ids.length));
+            if (!ids || functionWords.has(key)) continue;
             if (key.length >= 4 && ids.length <= 3) {
                 for (const id of ids) hits.set(id, (hits.get(id) ?? 0) + 1);
             }
@@ -47,48 +44,70 @@ export function evidenceIndex(paragraphs: { id: string; text: string }[]) {
         // One isolated word can point to the wrong speaker or action. Only suggest
         // a unique paragraph with several distinct uncommon terms in common.
         const candidates = [...hits].filter(([, count]) => count >= 2);
-        return { weights, clue: candidates.length === 1 ? candidates[0][0] : undefined };
+        return { clue: candidates.length === 1 ? candidates[0][0] : undefined };
     };
 }
 
-/** Slide word boundaries once through a long sentence. Don't split a word or surrogate pair. */
-function addWindows(text: string, weights: Map<string, number>, candidates: Set<string>) {
-    const tokens = terms(text);
-    let left = 0, right = 0;
-    for (const token of tokens) {
-        if (token !== tokens[0] && !weights.has(token.key)) continue;
-        if (token.end - token.start > limit) continue;
-        const ideal = Math.min(token.start - limit / 2, text.length - limit);
-        while (tokens[left].start < ideal || tokens[left].start < token.end - limit) left++;
-        const start = left === 0 && token.end <= limit ? 0 : tokens[left].start;
-        while (right + 1 < tokens.length && tokens[right + 1].end <= start + limit) right++;
-        const end = text.length <= start + limit ? text.length : tokens[right].end;
-        candidates.add(text.slice(start, end).trim());
+/** Split only oversized sentences. Prefer a natural pause near the desired
+ * length, otherwise use a word boundary. Keep source indices in UTF-16. */
+function splitSentence(text: string, start: number): ProseSpan[] {
+    if (text.length <= limit) return [{ text, start }];
+    const parts: ProseSpan[] = [];
+    const boundaries = [...words.segment(text)].filter(w => w.isWordLike).map(w => {
+        // Keep the opening quotation mark with the speaker's words.
+        const at = w.index;
+        return at && /[“‘«「『"]/u.test(text[at - 1]) ? at - 1 : at;
+    });
+    let from = 0;
+    let cursor = 0;
+    while (text.length - from > limit) {
+        const ideal = Math.min(120, (text.length - from) / 2);
+        let best = -1;
+        let score = Infinity;
+        for (let i = cursor; i < boundaries.length && boundaries[i] <= from + limit; i++) {
+            const at = boundaries[i];
+            if (at <= from || text.length - at < 8) continue;
+            const pause = /[,;:!?—–，；：、]\s*$/u.test(text.slice(from, at));
+            const distance = Math.abs(at - from - ideal) - (pause ? 35 : 0);
+            if (distance < score) {
+                score = distance;
+                best = i;
+            }
+        }
+        // Skip an indivisible oversized word instead of cutting it in half.
+        if (best < 0) {
+            while (cursor < boundaries.length && boundaries[cursor] <= from) cursor++;
+            from = boundaries[cursor] ?? text.length;
+            continue;
+        }
+        parts.push({ text: text.slice(from, boundaries[best]).trimEnd(), start: start + from });
+        from = boundaries[best];
+        cursor = best + 1;
     }
+    if (from < text.length) parts.push({ text: text.slice(from), start: start + from });
+    return parts;
 }
 
-/** The model chooses a paragraph. Every character of the excerpt comes from the source. */
-export function extractPassage(raw: string, span: ProseSpan, weights: Map<string, number>) {
-    const { text } = span;
-    const candidates = new Set<string>();
-    if (text.length <= limit) candidates.add(text);
-    else {
-        for (const { segment, index } of sentenceSpans(text)) {
-            const sentence = text.slice(index, index + segment.length).trim();
-            if (sentence.length <= limit) candidates.add(sentence);
-            else addWindows(sentence, weights, candidates);
+/** Preserve short paragraphs and give each longer passage a temporary address.
+ * Offsets are relative to the original paragraph, never the masked text. */
+export function passageChoices(text: string, id: string) {
+    if (text.length <= limit) return [{ id, text, start: 0 }];
+    const spans: ProseSpan[] = [];
+    for (const { index, segment } of sentenceSpans(text)) {
+        const sentence = text.slice(index, index + segment.length).trimEnd();
+        for (const part of splitSentence(sentence, index)) {
+            const last = spans[spans.length - 1];
+            const end = part.start + part.text.length;
+            if (last && (last.text.length < 8 || part.text.length < 8) && end - last.start <= limit) {
+                last.text = text.slice(last.start, end);
+            } else spans.push(part);
         }
     }
-    const score = (quote: string) => {
-        const distinct = new Set(terms(quote).map(token => token.key));
-        const relevance = [...distinct].reduce((sum, key) => sum + (weights.get(key) ?? 0), 0);
-        return relevance + Math.min(quote.length, 100) / 200 + (/[.?!。？！][”’"']?$/u.test(quote) ? 0.25 : 0);
-    };
-    const ranked = [...candidates].filter(validPhrase).map(quote => ({ quote, score: score(quote) }));
-    for (const { quote } of ranked.sort((a, b) => b.score - a.score)) {
-        const index = text.indexOf(quote);
-        if (index < 0 || text.indexOf(quote, index + 1) >= 0) continue;
-        const context = quoteContext(text, index, quote.length);
-        if (pulseHighlight(raw, quote, context)?.target?.[0] === span.start + index) return { quote, context };
-    }
+    return spans.filter(part => validPhrase(part.text)).map((part, i) => ({ ...part, id: id + '.' + (i + 1) }));
+}
+
+export function extractPassage(raw: string, span: ProseSpan, choice: ProseSpan) {
+    const { text: quote, start } = choice;
+    const context = quoteContext(span.text, start, quote.length);
+    if (pulseHighlight(raw, quote, context)?.target?.[0] === span.start + start) return { quote, context };
 }

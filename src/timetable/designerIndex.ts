@@ -31,11 +31,40 @@ export function designerNotes(plugin: RadialTimelinePlugin, books: BookProfile[]
             const fm = normalizeFrontmatterKeys(frontmatter, mappings);
             const kind = row.kind === 'scene' ? 'Scene' : row.kind === 'sketch' ? 'Sketch' : 'Marker';
             notes.push({ book, kind, file, id: readSceneId(frontmatter), act: row.act, storedAct: fm.Act,
+                characters: (Array.isArray(fm.Character) ? fm.Character : [fm.Character])
+                    .filter((v): v is string => typeof v === 'string' && !!v.trim()),
                 plots: row.subplots.map(plot => plot === main ? getMainPlotName() : plot),
                 synopsis: typeof fm.Synopsis === 'string' ? fm.Synopsis : '' });
         }
     }
     return notes;
+}
+
+export interface DesignerCharacter {
+    key: string;
+    name: string;
+    notes: Set<Note>;
+}
+
+/** Resolve aliases to the same file. Only needed for a character selection or the full note picker. */
+export function designerCharacters(notes: Note[], resolve: (path: string, source: string) => string | undefined) {
+    const people = new Map<string, DesignerCharacter>();
+    for (const note of notes) {
+        if (note.kind === 'Marker') continue;
+        for (const raw of note.characters ?? []) {
+            const [path, alias] = raw.trim().replace(/^!?\[\[/, '').replace(/\]\]$/, '').split('|');
+            const link = path.trim();
+            if (!link) continue;
+            const key = 'character:' + (resolve(link, note.file.path) ?? link);
+            let person = people.get(key);
+            if (!person) {
+                person = { key, name: alias?.trim() || link, notes: new Set() };
+                people.set(key, person);
+            }
+            person.notes.add(note);
+        }
+    }
+    return people;
 }
 
 export interface Entry {

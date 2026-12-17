@@ -22,6 +22,10 @@
 }
 .ert-timetable button.ert-designer-toggle:hover, .ert-designer button:hover { background-color: var(--background-modifier-hover); }
 .ert-designer {
+    --ert-wheel-muted: color-mix(in srgb, var(--text-muted) 28%, var(--background-primary));
+    --ert-wheel-setup: var(--color-purple);
+    --ert-wheel-echo: var(--color-blue);
+    --ert-wheel-payoff: var(--color-green);
     container-type: inline-size;
     color: var(--text-muted);
     font-size: var(--font-ui-small);
@@ -61,6 +65,13 @@
 .ert-designer-strip > button,.ert-designer-strip > div { display:flex; flex-direction:column; justify-content:center; padding: calc(var(--size-4-2) + var(--size-2-1)); gap: var(--size-2-3); }
 .ert-designer-strip > button > span { width: 100%; text-align:center; white-space: nowrap; text-overflow: ellipsis; overflow:hidden; }
 .ert-designer-strip small { color: var(--text-muted); }
+.ert-designer-strip > button > .ert-wheel-caption {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text-normal);
+}
 .ert-designer-ring { width: clamp(48px, 7cqw, 88px); aspect-ratio:1; background:var(--ert-designer-ring,var(--background-modifier-border)); border-radius:50%; display:grid; place-items:center; }
 .ert-designer-thread > button:first-child svg { color: var(--ert-designer-plot, currentColor); }
 .ert-designer-ring > span { display:grid; place-items:center; width:72%; aspect-ratio:1; border-radius:50%; background:var(--background-primary); font-size:min(var(--font-ui-large), max(14px, 2cqw)); color:var(--text-normal); }
@@ -209,13 +220,13 @@
     --ert-role-color: var(--text-muted);
 }
 .ert-designer-role.is-setup {
-    --ert-role-color: var(--color-purple);
+    --ert-role-color: var(--ert-wheel-setup);
 }
 .ert-designer-role.is-echo {
-    --ert-role-color: var(--color-blue);
+    --ert-role-color: var(--ert-wheel-echo);
 }
 .ert-designer-role.is-payoff {
-    --ert-role-color: var(--color-green);
+    --ert-role-color: var(--ert-wheel-payoff);
 }
 .ert-designer-role > span {
     display: inline-flex;

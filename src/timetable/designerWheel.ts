@@ -1,4 +1,38 @@
 import { subplotColorCss, type SubplotColor } from '../renderer/utils/subplotColors';
+import type { Note } from './DesignerStore';
+import type { Appearance, AppearanceRole, Entry } from './designerIndex';
+
+export type WheelRole = AppearanceRole | 'match';
+export interface WheelFocus {
+    title: string;
+    hits: Map<Note, WheelRole>;
+    color?: string;
+    marker?: Entry;
+}
+
+/** Use the same resolved notes as Saga. Never infer a payoff or invent a slot for a missing setup. */
+export function threadFocus(entry: Entry, appearances: Appearance[], palette: ReadonlyMap<string, SubplotColor>): WheelFocus {
+    const hits = new Map<Note, WheelRole>();
+    if (entry.plot) {
+        const assigned = palette.get(entry.plot);
+        for (const note of entry.targets) hits.set(note, 'match');
+        return { title: entry.title, hits, color: assigned && subplotColorCss(assigned) };
+    }
+    for (const { note, role } of appearances) {
+        if (note.kind !== 'Marker') hits.set(note, role);
+    }
+    return { title: entry.title, hits, marker: entry.marker ? entry : undefined };
+}
+
+export function focusColors(entries: Note[], focus: WheelFocus) {
+    return entries.map(note => {
+        const role = focus.hits.get(note);
+        if (!role) return 'var(--ert-wheel-muted)';
+        if (role === 'match') return focus.color ?? 'var(--text-accent)';
+        if (role === 'setup' || role === 'echo' || role === 'payoff') return 'var(--ert-wheel-' + role + ')';
+        return 'var(--text-normal)';
+    });
+}
 
 /** Clockwise from twelve, matching the conic gradient. Offsets are relative to the center. */
 export function wheelIndex(x: number, y: number, count: number): number {
@@ -6,18 +40,18 @@ export function wheelIndex(x: number, y: number, count: number): number {
     return Math.floor((turn < 0 ? turn + 1 : turn) * count);
 }
 
-/** Both views use one equal share per scene or sketch, colored by its first subplot. */
-export function bookWheel(plots: readonly (string | undefined)[], palette: ReadonlyMap<string, SubplotColor>) {
+/** Both views keep equal shares. Selection colors only affect the manuscript view. */
+export function bookWheel(plots: readonly (string | undefined)[], palette: ReadonlyMap<string, SubplotColor>, highlights?: readonly string[]) {
     const counts = new Map<string | undefined, number>();
-    const section = (plot: string | undefined, start: number, end: number) => {
+    const section = (plot: string | undefined, start: number, end: number, highlight?: string) => {
         const assigned = plot && palette.get(plot);
         const color = assigned ? subplotColorCss(assigned) : 'var(--text-muted)';
-        return color + ' ' + start * 360 / plots.length + 'deg ' + end * 360 / plots.length + 'deg';
+        return (highlight ?? color) + ' ' + start * 360 / plots.length + 'deg ' + end * 360 / plots.length + 'deg';
     };
     const slices = plots.map((plot, i) => {
         const key = plot && palette.has(plot) ? plot : undefined;
         counts.set(key, (counts.get(key) ?? 0) + 1);
-        return section(key, i, i + 1);
+        return section(key, i, i + 1, highlights?.[i]);
     });
 
     // Keep the preview and its key in the same order across books, with unassigned sketches last.

@@ -2308,6 +2308,8 @@ export const en = {
         review: 'Review in', here: 'Review in this book', tracking: 'Tracking', none: 'Any book', notes: 'Choose a note', link: 'Link existing',
         remove: 'Remove link', original: 'Source', related: 'Also in the saga', cancel: 'Cancel', place: 'Move to book', act: 'Act',
         entries: '{{count}} entries',
+        character: 'Character', noteOrCharacter: 'Choose a note or character',
+        clearFocus: 'Press Esc to show all subplots.', noAppearances: 'No appearances',
         byPlot: 'Entries by primary subplot', noSubplot: 'No subplot',
         byScene: 'Point to a slice to see the entry or the center to compare subplots.',
         subplots: 'Subplots', empty: 'Nothing here yet.', search: 'Search…', edit: 'Open note', connect: 'Follow-up',

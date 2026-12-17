@@ -12,8 +12,8 @@ import { createMarkerId } from '../markers/model';
 import { SetupChecks, canMoveSetup, openSetupDialog, repairSetup } from './designerSetup';
 import { describeError } from '../markers/sceneContext';
 import { noteClasses, toggleConnection, type Idea, type NoteClass, type Thread } from './designerModel';
-import { bookWheel, wheelIndex } from './designerWheel';
-import { designerGroups, designerNotes, indexDesigner, type AppearanceRole, type Entry } from './designerIndex';
+import { bookWheel, focusColors, threadFocus, wheelIndex, type WheelFocus, type WheelRole } from './designerWheel';
+import { designerCharacters, designerGroups, designerNotes, indexDesigner, type DesignerCharacter, type AppearanceRole, type Entry } from './designerIndex';
 import { continuityFile, type Note } from './DesignerStore';
 import type { BookProfile } from '../types/settings';
 
@@ -63,17 +63,18 @@ function pick(el: HTMLElement, label: string, choices: [string,string][], value:
 function attempt(action: () => Promise<unknown>) {
     void action().catch(e => new Notice(describeError(e), 8000));
 }
-class NotePicker extends FuzzySuggestModal<Note> {
-    constructor(plugin: RadialTimelinePlugin, private notes: Note[], private books: BookProfile[], private chosen: (n: Note) => void) {
+class NotePicker<T extends Note | DesignerCharacter = Note> extends FuzzySuggestModal<T> {
+    constructor(plugin: RadialTimelinePlugin, private notes: T[], private books: BookProfile[], private chosen: (n: T) => void, placeholder = msg('notes')) {
         super(plugin.app);
-        this.setPlaceholder(msg('notes'));
+        this.setPlaceholder(placeholder);
     }
     getItems() { return this.notes; }
-    getItemText(n: Note) {
+    getItemText(n: T) {
+        if ('key' in n) return n.name + ' · ' + msg('character');
         const b = this.books.find(b => b.id === n.book);
         return (b ? bookName(b) + ' · ' : '') + n.file.basename + ' · ' + msg(n.kind.toLowerCase());
     }
-    onChooseItem(item: Note) { this.chosen(item); }
+    onChooseItem(item: T) { this.chosen(item); }
 }
 class MoveDialog extends ErtModal {
     constructor(private plugin: RadialTimelinePlugin, private note: Note, private book: string, private path: string) { super(plugin.app); }
@@ -103,6 +104,11 @@ export class DesignerPanel extends Component {
     private book = '';
     private epoch = 0;
     private timer?: number;
+    private people?: Map<string, DesignerCharacter>;
+    private characters() {
+        return this.people ??= designerCharacters(this.notes, (path, source) =>
+            this.plugin.app.metadataCache.getFirstLinkpathDest(path, source)?.path);
+    }
     private palette = new Map<string, SubplotColor>();
     private checks = new SetupChecks();
     private searching = false;
@@ -144,7 +150,14 @@ export class DesignerPanel extends Component {
         this.host.toggle(state.open);
         this.host.toggleClass('is-open', state.open);
         this.host.onclick = e => e.stopPropagation();
-        this.host.onkeydown = e => e.stopPropagation();
+        this.host.tabIndex = -1;
+        this.host.onkeydown = e => {
+            e.stopPropagation();
+            if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || state.pick || !state.selected) return;
+            const target = e.target as Node | null;
+            if (target?.instanceOf(Element) && target.closest('input, textarea, select, [contenteditable]')) return;
+            this.select(undefined);
+        };
         this.register(this.store.subscribe(() => this.schedule()));
         this.register(this.plugin.markerStore.subscribe(() => this.schedule()));
         this.registerEvent(this.plugin.app.vault.on('modify', file => {
@@ -155,6 +168,14 @@ export class DesignerPanel extends Component {
         this.registerDomEvent(this.root, 'click', e => {
             const target = e.target as Node | null;
             if (!state.open || !target?.instanceOf(Element)) return;
+            const character = target.closest<HTMLElement>('[data-ert-character]')?.dataset.ertCharacter;
+            if (character && !state.pick && this.books.length > 1) {
+                const key = 'character:' + character;
+                if (this.characters().has(key)) {
+                    this.select(state.selected === key ? undefined : key);
+                    return;
+                }
+            }
             const path = target.closest<HTMLElement>('[data-path]')?.dataset.path;
             const note = path && this.notes.find(n => n.file.path === path);
             if (!note) return;
@@ -199,6 +220,7 @@ export class DesignerPanel extends Component {
             this.book = active.id;
             this.ideas = ideas;
             this.notes = designerNotes(this.plugin, this.books);
+            this.people = undefined;
             const markers = this.plugin.markerStore.list().filter(m => this.books.some(b => b.sourceFolder === m.bookFolder));
             this.index = indexDesigner(this.notes, markers, data);
             if (this.state.pick) {
@@ -231,10 +253,11 @@ export class DesignerPanel extends Component {
         this.state.selected = [...this.index.rows.values()].find(e => e.note === note)?.key;
         this.draw();
     }
-    private select(key: string) {
+    private select(key: string | undefined) {
         this.state.selected = key;
         this.state.pick = undefined;
         this.draw();
+        this.host.focus({ preventScroll: true });
     }
     private switchBook(id: string) {
         if (this.editing()) return;
@@ -253,6 +276,8 @@ export class DesignerPanel extends Component {
         const grid = this.host.createDiv({ cls: 'ert-designer-grid' });
         grid.toggleClass('is-compact', !s.matrix && !multi);
         const left = grid.createDiv();
+        const entry = s.selected ? this.index.rows.get(s.selected) : undefined;
+        const person = multi && s.selected?.startsWith('character:') ? this.characters().get(s.selected) : undefined;
         this.controls(left, multi, groups);
         if (multi) {
             const strip = left.createDiv({ cls: 'ert-designer-strip' });
@@ -263,11 +288,18 @@ export class DesignerPanel extends Component {
             const shared = prefix && this.books.every(b => bookName(b).startsWith(prefix + ' — ')) ? prefix : '';
             title.createEl('strong', { text: shared || msg('saga') });
             this.palette = assignSubplotColors([...new Set(this.notes.flatMap(n => n.plots))], sharedOwnSubplotColors(this.books));
+            let focus: WheelFocus | undefined;
+            if (person) {
+                focus = { title: person.name, hits: new Map() };
+                for (const note of person.notes) focus.hits.set(note, 'match');
+            } else if (entry && this.index.threads.includes(entry)) {
+                focus = threadFocus(entry, entry.plot ? [] : this.index.trail(entry).appearances, this.palette);
+            }
             for (const [i, book] of this.books.entries()) {
                 const label = shared ? bookName(book).slice(shared.length + 3) : bookName(book);
                 const b = button(strip, label, () => this.switchBook(book.id), undefined, book.id === this.book);
                 if (!shared) b.prepend(b.createEl('small', { text: t('designer.volume', { number: i + 1 }) }));
-                this.drawWheel(b, book, this.notes.filter(n => n.book === book.id && n.kind !== 'Marker'));
+                this.drawWheel(b, book, this.notes.filter(n => n.book === book.id && n.kind !== 'Marker'), focus);
             }
         }
         this.body = left.createDiv({ cls: 'ert-designer-body' });
@@ -282,33 +314,33 @@ export class DesignerPanel extends Component {
             if (pending.length) this.body.createSpan({ text: msg('here') });
             for (const e of pending) button(this.body, e.title, () => this.select(e.key), 'flag');
         }
-        const entry = s.selected && this.index.rows.get(s.selected);
         const idea = this.ideas.find(i => 'idea:' + i.id === s.selected);
         const inspector = grid.createDiv({ cls: 'ert-designer-inspector' });
-        button(inspector, msg('notes'), () => this.picker(), 'search');
-        if (idea) this.ideaDetail(inspector, idea);
+        const browse = multi && !s.pick;
+        button(inspector, msg(browse ? 'noteOrCharacter' : 'notes'), () => this.picker(), 'search');
+        if (person) {
+            inspector.createEl('strong', { text: person.name });
+            inspector.createEl('small', { text: msg('clearFocus') });
+        } else if (idea) this.ideaDetail(inspector, idea);
         else if (entry) this.inspect(inspector, entry);
         else inspector.createEl('p', { text: msg('select') });
     }
 
-    private drawWheel(b: HTMLButtonElement, book: BookProfile, entries: Note[]) {
+    private drawWheel(b: HTMLButtonElement, book: BookProfile, entries: Note[], focus?: WheelFocus) {
         const ring = b.createDiv({ cls: 'ert-designer-ring' });
         const center = ring.createSpan({ text: String(entries.length) });
         const total = t('designer.entries', { count: entries.length });
-        b.createEl('small', { text: total });
-        const label = bookName(book) + ' · ' + total;
-        if (!entries.length) {
-            setAccessibleLabel(b, label);
-            return;
-        }
-
-        const wheel = bookWheel(entries.map(n => n.plots[0]), this.palette);
+        const caption = b.createEl('small', { text: total });
+        const wheel = bookWheel(entries.map(n => n.plots[0]), this.palette, focus && focusColors(entries, focus));
         const unassigned = msg('noSubplot');
         const key = wheel.shares.map(({ plot, count }) => (plot ?? unassigned) + ' · ' + count).join('\n');
-        setAccessibleLabel(b, label + ' · ' + key);
+        if (focus) this.describeFocus(b, caption, book, entries, focus);
+        else setAccessibleLabel(b, [bookName(book), total, key].filter(Boolean).join(' · '));
+        if (!entries.length) return;
+
         const paint = (fill: string) => ring.setCssProps({ '--ert-designer-ring': fill });
         paint(wheel.manuscript);
-        setTooltip(b, msg('byScene'));
+        if (!focus) setTooltip(b, msg('byScene'));
         let last = -1;
         center.onpointerenter = event => {
             if (event.pointerType === 'touch') return;
@@ -328,10 +360,44 @@ export class DesignerPanel extends Component {
             if (last === index) return;
             last = index;
             const note = entries[index];
-            setTooltip(ring, note.file.basename + ' · ' + (note.plots[0] ?? unassigned));
+            const role = focus?.hits.get(note);
+            const context = role === 'match' ? focus?.title : role && msg(role === 'setup' ? b.dataset.setupStatus ?? role : role);
+            setTooltip(ring, note.file.basename + ' · ' + (context ?? note.plots[0] ?? unassigned));
         };
         ring.onpointerover = identify;
         ring.onpointermove = identify;
+    }
+
+    private describeFocus(b: HTMLButtonElement, caption: HTMLElement, book: BookProfile,
+        entries: Note[], focus: WheelFocus) {
+        const counts = new Map<WheelRole, number>();
+        for (const note of entries) {
+            const role = focus.hits.get(note);
+            if (role) counts.set(role, (counts.get(role) ?? 0) + 1);
+        }
+        const marker = focus.marker;
+        const missing = marker?.marker && !marker.source && marker.marker.bookFolder === book.sourceFolder;
+        const describe = (setup: string) => {
+            const parts: string[] = [];
+            if (missing) parts.push(msg('setupMissing'));
+            for (const [role, count] of counts) {
+                if (role === 'match') parts.push(focus.title + ' · ' + count);
+                else parts.push(msg(role === 'setup' ? setup : role) + (count > 1 ? ' ×' + count : ''));
+            }
+            const text = parts.join(' · ');
+            caption.setText(text || '—');
+            caption.toggleClass('ert-wheel-caption', !!text);
+            const description = counts.has('match') ? text : focus.title + ' · ' + (text || msg('noAppearances'));
+            setAccessibleLabel(b, [bookName(book), t('designer.entries', { count: entries.length }), description].join(' · '));
+            setTooltip(b, description);
+        };
+        describe('setup');
+        if (marker && counts.has('setup')) void this.checks.check(this.plugin.app, marker).then(status => {
+            if (status === 'setup' || !b.isConnected) return;
+            b.dataset.setupStatus = status;
+            b.setCssProps({ '--ert-wheel-setup': 'var(--color-orange)' });
+            describe(status);
+        });
     }
 
     private controls(left: HTMLElement, multi: boolean, groups: ReturnType<typeof designerGroups>) {
@@ -448,7 +514,7 @@ export class DesignerPanel extends Component {
     private matrixRow(list: HTMLElement, e: Entry) {
         const row = list.createDiv({ cls: 'ert-designer-strip ert-designer-thread' });
         row.onscroll = () => this.syncColumns(row);
-        const name = button(row, e.title, () => this.select(e.key), e.plot ? 'git-branch' : 'flag', this.state.selected === e.key);
+        const name = button(row, e.title, () => this.select(this.state.selected === e.key ? undefined : e.key), e.plot ? 'git-branch' : 'flag', this.state.selected === e.key);
         if (e.plot) {
             const color = this.palette.get(e.plot);
             if (color) name.setCssProps({ '--ert-designer-plot': subplotColorCss(color) });
@@ -521,8 +587,16 @@ export class DesignerPanel extends Component {
         cell.addClass('ert-designer-occurrence');
         setAccessibleLabel(cell, bookName(book) + ' · ' + msg('reviewLink'));
     }
-    private picker(notes = this.notes) {
-        new NotePicker(this.plugin, notes, this.books, n => this.choose(n)).open();
+    private picker(notes?: Note[]) {
+        if (notes || this.state.pick || this.books.length < 2) {
+            new NotePicker(this.plugin, notes ?? this.notes, this.books, n => this.choose(n)).open();
+            return;
+        }
+        const items = [...this.characters().values(), ...this.notes];
+        new NotePicker(this.plugin, items, this.books, item => {
+            if ('key' in item) this.select(item.key);
+            else this.choose(item);
+        }, msg('noteOrCharacter')).open();
     }
     private ideaDetail(el: HTMLElement, idea: Idea) {
         el.createEl('p', { text: idea.text });

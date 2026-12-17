@@ -132,6 +132,28 @@ describe('the daily copy of data.json', () => {
         expect(notices.filter(message => message.includes('copy of its settings'))).toEqual([]);
     });
 
+    it('tries again on the next save when data.json could not be read', async () => {
+        const files = new Map([[DATA, settingsFile('Before today')]]);
+        const plugin = makePlugin(files, new Set());
+        // Loading reads data.json, then its first save (updating the file's format) goes to take the day's copy.
+        // Sync is writing data.json just then: that second read finds it empty.
+        const adapter = plugin.app.vault.adapter as unknown as { read: (path: string) => Promise<string> }; // SAFE: the test's own fake adapter
+        const read = adapter.read;
+        let reads = 0;
+        adapter.read = async path => {
+            if (path === DATA && ++reads === 2) return '';
+            return read(path);
+        };
+        await plugin.loadSettings();
+        expect(copiesIn(files)).toEqual([]);
+        plugin.settings.books[0].title = 'Changed today';
+        await plugin.saveSettings();
+
+        const copies = copiesIn(files);
+        expect(copies).toHaveLength(1);
+        expect(bookTitle(files.get(copies[0]))).toBe('Before today');
+    });
+
     it('is never taken while saving is held: the settings in memory are defaults', async () => {
         // data.json has not arrived in a vault that has used Radial Timeline (missingSettingsGuard.ts).
         const files = new Map<string, string>();
@@ -211,6 +233,37 @@ describe('Restore settings', () => {
             await write(path, body);
         };
         await expect(plugin.restoreSettingsSnapshot(COPY)).rejects.toThrow('disk full');
+
+        expect(bookTitle(files.get(DATA))).toBe('Changed meanwhile');
+    });
+
+    it('keeps the writing session as it is now, not as data.json last saved it', async () => {
+        const files = new Map([
+            [DATA, settingsFile('Now', { writingSessions: { history: [{ id: 'saved' }] } })],
+            [COPY, settingsFile('December', { writingSessions: { history: [] } })],
+        ]);
+        const plugin = makePlugin(files, new Set([SETTINGS_SNAPSHOT_FOLDER]));
+        await plugin.loadSettings();
+        // A running session saves its words every 30 seconds; these aren't in data.json yet.
+        plugin.settings.writingSessions = { history: [{ id: 'saved' }, { id: 'unsaved' }] } as never; // SAFE: test sets a minimal session history
+        await plugin.restoreSettingsSnapshot(COPY);
+
+        const saved = JSON.parse(files.get(DATA)!) as Record<string, any>; // SAFE: test reads the written JSON
+        expect(saved.books[0].title).toBe('December');
+        expect(saved.writingSessions.history).toEqual([{ id: 'saved' }, { id: 'unsaved' }]);
+    });
+
+    it('still saves a change made meanwhile when the copy fails to load', async () => {
+        const files = new Map([[DATA, settingsFile('Now')], [COPY, settingsFile('December')]]);
+        const plugin = makePlugin(files, new Set([SETTINGS_SNAPSHOT_FOLDER]));
+        await plugin.loadSettings();
+        vi.spyOn(plugin, 'loadSettings').mockImplementationOnce(async () => {
+            // A change saved while the restore runs waits for it; then the copy turns out not to load.
+            plugin.settings.books[0].title = 'Changed meanwhile';
+            void plugin.saveSettings();
+            throw new Error('copy will not load');
+        });
+        await expect(plugin.restoreSettingsSnapshot(COPY)).rejects.toThrow('copy will not load');
 
         expect(bookTitle(files.get(DATA))).toBe('Changed meanwhile');
     });

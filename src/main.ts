@@ -1659,8 +1659,11 @@ export default class RadialTimelinePlugin extends Plugin {
             let current = data;
             if (!current) {
                 const read = await this.readPersistedSettings();
-                // A vault's first save: there is no file to copy yet.
-                if (read.kind !== 'loaded') return;
+                // No file to copy yet (a vault's first save), or one Sync is writing just now: the next save tries again.
+                if (read.kind !== 'loaded') {
+                    this.settingsSnapshotDay = null;
+                    return;
+                }
                 current = read.data;
             }
             await takeDailySnapshot(this.snapshotFiles(), current, now);
@@ -1701,6 +1704,7 @@ export default class RadialTimelinePlugin extends Plugin {
         const files = this.snapshotFiles();
         const snapshot = await readSnapshot(files, path);
         let before = '';
+        let fileBefore: Record<string, unknown> | null = null;
         // One change of the whole settings at a time: a file arriving from another computer waits for the
         // restore, and the restore waits for one being taken in (onExternalSettingsChange).
         const previous = this.externalSettingsChange;
@@ -1714,8 +1718,15 @@ export default class RadialTimelinePlugin extends Plugin {
                 await this.saveInFlight?.catch(() => undefined); // SAFE: a failed save already raised its own Notice (notifySaveFailure)
                 const read = await this.readPersistedSettings();
                 if (read.kind !== 'loaded') throw new Error(t('ui.main.settingsSnapshotNoFile'));
+                fileBefore = read.data;
                 before = await takeSnapshot(files, 'before-restore', read.data, new Date());
-                await this.loadSettingsFromAnotherComputer({ kind: 'loaded', data: restoredSettings(snapshot, read.data) }, 'restore');
+                // Kept as they are in memory, not in data.json: a running writing session saves its words only
+                // every 30 seconds.
+                const current = JSON.parse(JSON.stringify({
+                    communityShare: this.settings.communityShare,
+                    writingSessions: this.settings.writingSessions,
+                })) as Record<string, unknown>; // SAFE: a plain copy of two settings objects
+                await this.loadSettingsFromAnotherComputer({ kind: 'loaded', data: restoredSettings(snapshot, current) }, 'restore');
                 loaded = true;
             } finally {
                 this.settingsReloading = false;
@@ -1733,6 +1744,8 @@ export default class RadialTimelinePlugin extends Plugin {
         }
         // The restored settings are loaded; this writes them to data.json.
         const saved = await this.saveSettings().then(() => true, () => false); // SAFE: notifySaveFailure already told the author why
+        // Not written: data.json still holds the settings from before the restore.
+        if (!saved && fileBefore) this.lastPersistedJson = persistedJson(fileBefore);
         return { before, saved };
     }
 
@@ -1840,9 +1853,10 @@ export default class RadialTimelinePlugin extends Plugin {
             // A half-loaded object must not be saved over the other computer's file.
             this.settings = live;
             this.lastPersistedJson = ownPersisted;
-            this.saveDeferredByReload = false;
-            // Restore settings says why itself, and nothing was written.
+            // Restore settings says why itself. data.json is still this computer's own, so a change made meanwhile is
+            // saved (restoreSettingsSnapshot).
             if (source === 'restore') throw error;
+            this.saveDeferredByReload = false;
             console.error('[Radial Timeline] Could not load settings changed on another computer:', error);
             new Notice(t('ui.main.settingsChangedElsewhereFailed'), 0);
             return;

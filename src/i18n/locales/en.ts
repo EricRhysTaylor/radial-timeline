@@ -947,6 +947,7 @@ export const en = {
             placeholder: 'Search timeline',
             searchAction: 'Search timeline',
             clearAction: 'Clear timeline search',
+            notInGossamer: 'Gossamer shows beats only. Search scenes in Progress, Narrative or Chronologue.',
             panelLabel: 'Search options',
             scopeLegend: 'Search in',
             scopeTimelineFields: {

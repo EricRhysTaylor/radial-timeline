@@ -1316,6 +1316,29 @@ a.ert-pending-source:hover {
   fill: var(--rt-color-search);
 }
 
+/* A search with matches (Eric, 2026-12-17): each matching number square is
+   a darker gold, with a pure yellow bold number and a pure yellow border, and
+   every other number square recedes. The yellow number replaces the Pulse
+   grade's colour, which was gold on yellow. No filter: this is the hover path (css-guidelines.md).
+   Chronologue's Shift and Alt views keep their own colours. While the pointer
+   is on a scene, hover's own muting takes over, so everything hover lights
+   stays lit. A drag, a Timetable lens and a time reference keep their own
+   outlines and fades. */
+.radial-timeline-svg[data-search-active="true"]:not([data-shift-mode="active"], [data-shift-mode="alien"]) .rt-number-text.rt-search-result:not(.rt-non-selected) {
+  fill: var(--rt-color-search-bright);
+  font-weight: var(--font-bold);
+}
+.radial-timeline-svg[data-search-active="true"]:not([data-shift-mode="active"], [data-shift-mode="alien"]) .rt-number-square.rt-search-result:not(.rt-non-selected) {
+  fill: var(--rt-color-search-fill);
+}
+.radial-timeline-svg[data-search-active="true"]:not([data-shift-mode="active"], [data-shift-mode="alien"], .rt-dragging-outer, .rt-dragging-subplot) .rt-number-square.rt-search-result:not(.rt-non-selected, .rt-selected) {
+  stroke: var(--rt-color-search-bright);
+  stroke-width: calc(2px * var(--rt-number-square-scale, 1));
+}
+.radial-timeline-svg[data-search-active="true"]:not([data-shift-mode="active"], [data-shift-mode="alien"], .scene-hover, .rt-dragging-outer, .rt-dragging-subplot, .ert-has-reference-selection, [data-timetable-overlay]) :is(.rt-number-square, .rt-number-text):not(.rt-search-result) {
+  opacity: 0.3;
+}
+
 .radial-timeline-svg.scene-hover .rt-void-cell {
   fill: var(--background-secondary);
   stroke: var(--background-modifier-border);

@@ -1,5 +1,6 @@
 import { getEmbeddedAssetDataUri } from '../utils/embeddedAssets';
 import type { SampleBookDefinition } from '../utils/sampleVault';
+import type { PlanetaryProfile } from '../types/settings';
 import { t } from '../i18n';
 
 export interface DemoArchive {
@@ -29,8 +30,39 @@ export interface BonusVaultDef {
     pageUrl?: string;
     description?: string;
     books?: readonly SampleBookDefinition[];
+    /** Invented worlds the story's scenes name in their Time zone. Setting up the sample adds them to Planetary time once. */
+    worlds?: readonly PlanetaryProfile[];
     archive?: DemoArchive;
 }
+
+/**
+ * The Odyssey's magic places as one invented world (Eric, 2026-12-17: "yes").
+ * Its days are Earth days, so each chapter's Duration reads the same; its year is
+ * twelve months of thirty days, named for the plants of the poem, and its week the
+ * nine Muses. Year 1 starts on January 1, 1184, Earth time. Each zone is ahead of the main
+ * clock by the local sun time of the place the chapters were read in before
+ * (Aeaea as Rome, Ogygia as Malta), so those chapters, written on this calendar, keep
+ * their hour. The House of Hades is half a day ahead of Athens; its chapters keep their
+ * Earth dates, read on the book's Athens clock, so their Athens times stay whole minutes.
+ */
+export const ODYSSEY_OTHERWORLD: PlanetaryProfile = {
+    id: 'odyssey-otherworld',
+    label: 'The Otherworld',
+    hoursPerDay: 24,
+    daysPerWeek: 9,
+    daysPerYear: 360,
+    epochOffsetDays: 287_081,
+    epochLabel: 'Myth',
+    monthNames: ['Asphodel', 'Moly', 'Lotus', 'Nectar', 'Ambrosia', 'Laurel', 'Hyacinth', 'Narcissus', 'Poppy', 'Cypress', 'Myrtle', 'Olive'],
+    weekdayNames: ['Calliope', 'Clio', 'Erato', 'Euterpe', 'Melpomene', 'Polyhymnia', 'Terpsichore', 'Thalia', 'Urania'],
+    zones: [
+        { name: 'Aeaea', offsetMinutes: 50 },
+        { name: 'Ogygia', offsetMinutes: 58 },
+        { name: 'House of Hades', offsetMinutes: 815 },
+    ],
+    looksLike: 'water',
+    worldSchemaVersion: 2,
+};
 
 export const BONUS_VAULTS: readonly BonusVaultDef[] = [
     {
@@ -64,13 +96,14 @@ export const BONUS_VAULTS: readonly BonusVaultDef[] = [
         get description() { return t('ui.bonusVaults.odysseyDescription'); },
         // Homer's narrator sees everything; the scenes Odysseus tells himself (Books 9 to 12) say first.
         books: [{ title: 'The Odyssey', sourceFolder: 'The Odyssey', narrationMode: 'omni', homeTimeZone: 'Europe/Athens' }],
+        worlds: [ODYSSEY_OTHERWORLD],
         archive: {
-            url: 'https://gjffqdfjcjdmqxuqlzsj.supabase.co/storage/v1/object/public/demo-vault/odyssey/2026-12-16/odyssey-demo-vault.zip',
+            url: 'https://gjffqdfjcjdmqxuqlzsj.supabase.co/storage/v1/object/public/demo-vault/odyssey/2026-12-17/odyssey-demo-vault.zip',
             downloadUrl: 'https://community.radialtimeline.com/go/rt-welcome-odyssey-download',
-            sha256: 'd94369db7ed7203510044dc31876d063f212ede1c29ba8d4530cc1def3f564ec',
-            bytes: 1107874,
+            sha256: '71dbe9ddf45f592c3bac66b390ec5bef02af74edb5d6197b30a8fa060f86778a',
+            bytes: 1108618,
             root: 'Obsidian Vault Odyssey Demo',
-            edition: '2026-12-16'
+            edition: '2026-12-17'
         }
     },
     {

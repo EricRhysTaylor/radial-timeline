@@ -1,5 +1,6 @@
-import type { BookProfile } from '../types/settings';
+import type { BookProfile, PlanetaryProfile } from '../types/settings';
 import { createBookId, normalizeBookProfile } from './books';
+import { findWorld } from './worldClock';
 import { isNarrationMode } from './pov';
 import { parseTimeZoneName, zoneName } from './timeZones';
 
@@ -77,6 +78,25 @@ export function readSampleVaultManifest(fm: Record<string, unknown>): SampleVaul
         throw new Error('The sample opening book must be listed in the collection.');
     }
     return config;
+}
+
+/**
+ * Add a sample's invented worlds to Planetary time once, after the author's own.
+ * A world the author already has, by name or by id, stays as it is: their
+ * settings win, and a renamed copy is never added a second time.
+ * Adds to the settings' own list, so an open Settings window, which holds that
+ * list, shows the world and saves it with its next edit. Returns how many it added.
+ */
+export function addSampleWorlds(
+    settings: { planetaryProfiles?: PlanetaryProfile[] },
+    worlds: readonly PlanetaryProfile[] | undefined
+): number {
+    const current = (settings.planetaryProfiles ??= []);
+    const added = (worlds ?? []) // SAFE: a sample with no worlds adds none
+        .filter(world => !findWorld(current, world.label) && !current.some(profile => profile.id === world.id))
+        .map(world => structuredClone(world));
+    current.push(...added);
+    return added.length;
 }
 
 /** Add missing books once, retaining the author's existing profiles and order. */

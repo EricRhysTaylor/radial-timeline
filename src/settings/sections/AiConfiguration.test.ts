@@ -58,8 +58,8 @@ vi.mock('../../../tests/mocks/obsidian.ts', async importOriginal => {
 function render(settings = {}) {
     const plugin = { settings, saveSettings: vi.fn(async () => {}) };
     const scope = new Component(); scope.load();
-    renderAiConfiguration(new ElementStub() as unknown as HTMLElement, plugin as unknown as RadialTimelinePlugin, scope);
-    return { plugin, scope };
+    const configuration = renderAiConfiguration(new ElementStub() as unknown as HTMLElement, plugin as unknown as RadialTimelinePlugin, scope);
+    return { plugin, scope, configuration };
 }
 beforeEach(() => { ui.rows = []; ui.notices = []; });
 describe('AI configuration behavior', () => {
@@ -87,6 +87,19 @@ describe('AI configuration behavior', () => {
         input.setValue('300'); input.inputEl.blur();
         expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
         expect(plugin.settings).toHaveProperty('synopsisTargetWords', 250);
+    });
+    it.each(['script', 'haiku'])('updates the Luna recommendation without changing %s', choice => {
+        const { plugin, scope, configuration } = render(choice === 'script' ? {} : { pulsePassageDefault: choice });
+        const row = ui.rows[1];
+        expect(row.desc).toBe('settings.ai.config.passageDefaultDesc');
+        configuration.setOpenAiReady(true);
+        expect(row.desc).toBe('settings.ai.config.passageLunaDesc');
+        expect(row.dropdown?.value).toBe(choice);
+        configuration.setOpenAiReady(false);
+        expect(row.desc).toBe('settings.ai.config.passageDefaultDesc');
+        expect(row.dropdown?.value).toBe(choice);
+        expect(plugin.saveSettings).not.toHaveBeenCalled();
+        scope.unload();
     });
     it.each(['haiku', 'luna', 'hydrogen'])('restores the independent %s lookup without changing Pulse', async model => {
         const aiSettings = { provider: 'ollama', modelPolicy: { type: 'latestStable' } };

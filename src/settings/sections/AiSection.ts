@@ -2573,6 +2573,7 @@ export function renderAiSection(params: {
     const credentialScope = new Component();
     credentialScope.load();
     let aiSectionMounted = false;
+    let configuration: ReturnType<typeof renderAiConfiguration> | undefined;
     const renderCredentialSettings = (options: {
         section: HTMLElement;
         provider: 'openai' | 'anthropic' | 'google';
@@ -2597,6 +2598,9 @@ export function renderAiSection(params: {
                 if (next !== 'checking') {
                     const prevKeyState = lastSettledKeyState;
                     lastSettledKeyState = next;
+                    if (options.provider === 'openai' && prevKeyState !== next) {
+                        configuration?.setOpenAiReady(next === 'ready');
+                    }
                     if (aiSectionMounted
                         && prevKeyState !== next
                         && ensureCanonicalAiSettings().provider === options.provider) {
@@ -3622,11 +3626,12 @@ export function renderAiSection(params: {
 
     const configurationScope = new Component();
     configurationScope.load();
-    renderAiConfiguration(aiConfigBody, plugin, configurationScope, {
+    configuration = renderAiConfiguration(aiConfigBody, plugin, configurationScope, {
         pulseParent: roleFold.body,
         summariesParent: summariesFold.body,
         onChange: syncDefaultsFoldSummaries
     });
+    configuration.setOpenAiReady(providerKeyStates.openai === 'ready');
     syncDefaultsFoldSummaries();
 
     // The AI tab, top to bottom: Engine, What gets sent to the AI, then

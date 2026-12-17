@@ -14,7 +14,7 @@ export function renderAiConfiguration(
         summariesParent?: HTMLElement;
         onChange?: () => void;
     }
-): void {
+): { setOpenAiReady: (ready: boolean) => void } {
     const pulseHost = options?.pulseParent ?? aiConfigBody;
     const summariesHost = options?.summariesParent ?? aiConfigBody;
     const notifyChanged = (): void => { options?.onChange?.(); };
@@ -93,7 +93,7 @@ export function renderAiConfiguration(
         }
     });
 
-    aiConfigCreateRow(pulseHost, {
+    const passageRow = aiConfigCreateRow(pulseHost, {
         title: t('settings.ai.config.passageDefaultName'),
         description: t('settings.ai.config.passageDefaultDesc'),
         control: setting => setting.addDropdown(dropdown => {
@@ -156,4 +156,10 @@ export function renderAiConfiguration(
     // replies). Inquiry's Sources list shows a quote for each finding instead,
     // so this is a note, not a switch that cannot be turned on.
     pulseHost.createDiv({ cls: 'ert-ai-zone__note', text: t('settings.ai.config.sourcesNote') });
+
+    return {
+        setOpenAiReady(ready) {
+            passageRow.setDesc(t(ready ? 'settings.ai.config.passageLunaDesc' : 'settings.ai.config.passageDefaultDesc'));
+        }
+    };
 }

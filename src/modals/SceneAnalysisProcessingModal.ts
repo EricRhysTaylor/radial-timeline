@@ -948,7 +948,9 @@ export class SceneAnalysisProcessingModal extends Modal {
             for (const { model, available } of results) {
                 if (available) select.createEl('option', {
                     value: model.choice,
-                    text: t('sceneAnalysis.processingModal.controls.passagesPinned', { model: getModelDisplayName(model.id) })
+                    text: t(model.choice === 'luna'
+                        ? 'sceneAnalysis.processingModal.controls.passagesRecommended'
+                        : 'sceneAnalysis.processingModal.controls.passagesPinned', { model: getModelDisplayName(model.id) })
                 });
                 if (edited || preferred !== model.choice) continue;
                 if (!available) {

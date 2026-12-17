@@ -1599,11 +1599,6 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 .rt-tooltip__name {
   margin-bottom: var(--size-2-1);
   font-weight: var(--font-semibold);
-  color: inherit;
-}
-
-.rt-tooltip__body {
-  color: inherit;
 }
 
 .rt-tooltip.rt-tooltip-tone-empty {
@@ -1616,10 +1611,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   position: absolute;
   width: 0;
   height: 0;
-  border: 5px solid transparent;
-}
-
-.rt-tooltip:is(.rt-placement-bottom, .rt-placement-top)::after {
+  border: var(--ert-card-space-sm) solid transparent;
   left: var(--rt-tooltip-arrow, 50%);
   transform: translateX(-50%);
 }
@@ -1635,6 +1627,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 }
 
 .rt-tooltip:is(.rt-placement-right, .rt-placement-left)::after {
+  left: auto;
   top: var(--rt-tooltip-arrow, 50%);
   transform: translateY(-50%);
 }

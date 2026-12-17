@@ -139,6 +139,35 @@ describe('Instrument Panel scope and page previews', () => {
         }
     });
 
+    it('shares control dimensions without giving the Welcome view the panel layout', () => {
+        const sizes = ['--ert-control-radius', '--ert-iconBtn-size', '--ert-gap-xs'];
+        const welcome = cascadeNode('div', 'radial-timeline-view', 'rt-welcome-view');
+        const defaults = cascade([cascadeNode('div', 'ert-ui')], sizes).won;
+        expect(cascade([welcome], sizes).won).toEqual(defaults);
+        expect(sizes.map(key => defaults[key])).toEqual(['8px', '28px', '4px']);
+        expect(cascade([welcome], ['--ert-iconbtn-size']).won).toEqual({});
+        const cta = cascadeNode('div', 'rt-welcome-card-cta');
+        const paint = (...states: string[]) => cascade([
+            welcome, cascadeNode('div', 'rt-welcome-card', 'rt-welcome-card-hero', ...states), cta,
+        ], ['background', 'border-radius']).won;
+        expect(paint()).toMatchObject({ background: 'var(--interactive-accent)', 'border-radius': 'var(--ert-control-radius)' });
+        expect(paint('rt-welcome-card-pending').background).toBe('var(--background-modifier-border)');
+    });
+
+    it.each([
+        ['', '180px'], ['--narrow', '120px'], ['--narrower', '88px'],
+    ])('keeps the book selector aligned with search at header size %s', (size, maxWidth) => {
+        const header = cascadeNode('div', 'view-header', 'ert-timeline-header', 'ert-timeline-header' + size);
+        const tools = cascadeNode('div', 'ert-timeline-tools');
+        const book = cascadeNode('select', 'ert-timeline-book__select');
+        const search = { ...cascadeNode('input', 'ert-timeline-search__input'), attributes: { type: 'search' } };
+        const keys = ['height', 'font-size', 'border-radius'];
+        const field = (name: string, el: typeof book) => cascade([header, tools, cascadeNode('div', name), el], keys).won;
+        expect(field('ert-timeline-book', book)).toEqual(field('ert-timeline-search', search));
+        expect(field('ert-timeline-book', book).height).toBe('24px');
+        expect(cascade([header, tools, book], ['max-width']).won['max-width']).toBe(maxWidth);
+    });
+
     it('shares fixed spacing with standalone views while compact Settings retains its own density', () => {
         const fixed = ['--ert-gap-cozy', '--ert-gap-loose', '--ert-gap-roomy'];
         for (const name of ['rt-welcome-cards', 'rt-gossamer-runs', 'ert-story-navigator', 'ert-briefing-theme-root']) {

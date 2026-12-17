@@ -637,66 +637,54 @@
   text-decoration: underline;
 }
 
-/* Book switcher (timeline header) */
-.rt-book-switcher {
+/* Timeline header tools */
+.ert-timeline-tools {
   position: relative;
   display: flex;
   align-items: center;
-  gap: var(--size-4-1);
-  padding-right: 4px;
+  padding-right: var(--ert-gap-xs);
 }
 
-.rt-book-switcher__select {
+/* Header fields share geometry. Each keeps its own padding and states. */
+.ert-timeline-book__select, .ert-timeline-search .ert-timeline-search__input[type="search"] {
+  height: 24px;
+  font-size: var(--font-ui-smaller);
+  border-radius: var(--radius-s);
+  background: var(--interactive-normal);
+}
+
+.ert-timeline-book__select {
   max-width: 180px;
   text-overflow: ellipsis;
-  font-size: var(--font-ui-smaller);
-  height: 24px;
   padding: 0 var(--size-4-5) 0 var(--size-2-3);
-  border-radius: var(--radius-s);
   border: thin solid var(--background-modifier-border);
-  background: var(--interactive-normal);
   color: var(--text-muted);
-  -webkit-appearance: none;
   appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23999' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 6px center;
+  background-position: right var(--ert-gap-tight) center;
   background-size: 10px 6px;
 }
 
-.rt-book-switcher__select:hover {
+.ert-timeline-book__select:hover {
   color: var(--text-normal);
   border-color: var(--interactive-accent);
 }
 
-.rt-book-switcher__select:disabled {
+.ert-timeline-book__select:disabled {
   opacity: 0.5;
   cursor: default;
 }
 
-/* Book selector badged with a leading book icon so it reads as "which book". */
-.rt-book-switcher__books {
+/* Both fields can shrink in narrow panes. */
+:is(.ert-timeline-book, .ert-timeline-search) {
   display: inline-flex;
   align-items: center;
-  gap: var(--size-4-1);
   min-width: 0;
 }
 
-.rt-book-switcher__icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-muted);
-  flex: 0 0 auto;
-}
-
-.rt-book-switcher__icon svg {
-  width: 15px;
-  height: 15px;
-}
-
-.rt-book-switcher__books:hover .rt-book-switcher__icon {
-  color: var(--text-normal);
+:is(.ert-timeline-tools, .ert-timeline-book) {
+  gap: var(--size-4-1);
 }
 
 /* Center mode navigation — compact text buttons replacing the view title.
@@ -1658,9 +1646,6 @@
 .ert-timeline-search {
   --ert-timeline-search-icon-slot: 22px;
   position: relative;
-  display: inline-flex;
-  align-items: center;
-  min-width: 0;
 }
 
 .ert-timeline-search__button.clickable-icon {
@@ -1671,35 +1656,17 @@
   width: 20px;
   height: 20px;
   padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   background: transparent;
-  color: var(--text-muted);
   z-index: 2;
-}
-
-.ert-timeline-search__button.clickable-icon svg {
-  width: 14px;
-  height: 14px;
-}
-
-.ert-timeline-search__button.clickable-icon:hover,
-.ert-timeline-search__button.clickable-icon.is-clear {
-  color: var(--text-normal);
 }
 
 .ert-timeline-search .ert-timeline-search__input[type="search"] {
   width: clamp(112px, 14vw, 180px);
-  height: 24px;
   min-width: 0;
   padding: 0 var(--ert-card-space-md) 0 var(--ert-timeline-search-icon-slot);
   box-sizing: border-box;
   border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-s);
-  background: var(--interactive-normal);
   color: var(--text-normal);
-  font-size: var(--font-ui-smaller);
   line-height: 22px;
 }
 
@@ -1870,50 +1837,44 @@
   display: none;
 }
 
-/* Fixed-size icons never shrink; only the search field and book selector
-   give up width on a tight bar. */
-.ert-timeline-title-action.clickable-icon,
-.ert-timeline-title-menu.clickable-icon {
-  flex: 0 0 auto;
-  width: 24px;
-  height: 24px;
-  padding: 0;
+.ert-timeline-tools > .clickable-icon,
+.ert-timeline-search__button.clickable-icon, .ert-timeline-book__icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   color: var(--text-muted);
 }
 
+/* Fixed-size icons never shrink; only the search field and book selector
+   give up width on a tight bar. */
+.ert-timeline-book__icon, .ert-timeline-tools > .clickable-icon {
+  flex: 0 0 auto;
+}
+
+.ert-timeline-tools > .clickable-icon {
+  padding: 0;
+  width: 24px;
+  height: 24px;
+}
+
+.ert-timeline-search__button.clickable-icon svg,
 .ert-timeline-title-action.clickable-icon svg,
 .ert-timeline-title-menu.clickable-icon svg {
   width: 14px;
   height: 14px;
 }
 
-.ert-timeline-title-action.clickable-icon:hover,
-.ert-timeline-title-menu.clickable-icon:hover {
+.ert-timeline-search__button.clickable-icon:is(:hover, .is-clear),
+.ert-timeline-book:hover .ert-timeline-book__icon,
+.ert-timeline-legend__trigger.clickable-icon[aria-expanded="true"],
+.ert-timeline-tools > .clickable-icon:hover {
   color: var(--text-normal);
 }
 
-.ert-timeline-legend__trigger.clickable-icon {
-  flex: 0 0 auto;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-muted);
-}
-
+.ert-timeline-book__icon svg,
 .ert-timeline-legend__trigger.clickable-icon svg {
   width: 15px;
   height: 15px;
-}
-
-.ert-timeline-legend__trigger.clickable-icon:hover,
-.ert-timeline-legend__trigger.clickable-icon[aria-expanded="true"] {
-  color: var(--text-normal);
 }
 
 .ert-timeline-legend__trigger[hidden] {
@@ -1951,7 +1912,7 @@
 }
 
 /* Three true clusters. Obsidian always wraps the left controls in
-   .view-header-left; grow it and the right cluster (.rt-book-switcher) by an
+   .view-header-left; grow it and the right cluster (.ert-timeline-tools) by an
    equal flex basis so the center mode nav lands at the real center of the bar
    rather than trailing the left cluster. Left stays left-justified (its own
    justify-content), the right cluster is right-justified against the native
@@ -1959,14 +1920,12 @@
    Neither side shrinks below its content: when one side needs more than half
    the spare room, the flex split gives it that and the mode nav slides toward
    the other side, instead of the squeezed side spilling over its neighbours. */
-.view-header.ert-timeline-header .view-header-left {
+.view-header.ert-timeline-header :is(.view-header-left, .ert-timeline-tools) {
   flex: 1 1 0;
   min-width: max-content;
 }
 
-.view-header.ert-timeline-header .rt-book-switcher {
-  flex: 1 1 0;
-  min-width: max-content;
+.view-header.ert-timeline-header .ert-timeline-tools {
   justify-content: flex-end;
 }
 
@@ -1997,7 +1956,7 @@
   width: 96px;
 }
 
-.view-header.ert-timeline-header--narrow .rt-book-switcher__select {
+.view-header.ert-timeline-header--narrow .ert-timeline-book__select {
   max-width: 120px;
 }
 
@@ -2005,7 +1964,7 @@
   width: 64px;
 }
 
-.view-header.ert-timeline-header--narrower .rt-book-switcher__select {
+.view-header.ert-timeline-header--narrower .ert-timeline-book__select {
   max-width: 88px;
 }
 

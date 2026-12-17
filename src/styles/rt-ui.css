@@ -1,8 +1,6 @@
 .ert-ui {
   /* Fixed spacing shared with standalone controls lives in base.css. */
   --ert-gap-2xs: 2px;
-  --ert-gap-tight: 6px;
-  --ert-gap-xs: 4px;
   --ert-gap-sm: 8px;
   --ert-gap-md: 12px;
   --ert-gap-lg: 16px;
@@ -95,7 +93,6 @@
   --ert-iconBtn-color: var(--text-muted);
   --ert-iconBtn-hover-bg: var(--interactive-hover);
   --ert-iconBtn-hover-color: var(--text-normal);
-  --ert-iconBtn-size: 28px;
   --ert-iconBtn-radius: var(--ert-control-radius);
   --ert-pill-bg: var(--interactive-normal);
   --ert-pill-border: var(--background-modifier-border);
@@ -129,7 +126,6 @@
   --ert-control-font-size: var(--font-ui-small, 13px);
   --ert-sup-font-size: 0.9em;
   --ert-sup-gap: 0.12em;
-  --ert-control-radius: 8px;
   --ert-control-bg: var(--background-modifier-form-field);
   --ert-control-border: var(--background-modifier-border);
   --ert-control-color: var(--text-normal);

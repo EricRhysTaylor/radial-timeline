@@ -1,15 +1,23 @@
 /* Fixed steps shared with surfaces that can render outside .ert-ui.
    Density-dependent spacing stays in rt-ui.css. */
-:is(.ert-ui, .rt-welcome-cards, .rt-gossamer-runs, .ert-story-navigator,
-    .ert-timetable, .ert-canvas-story-card, .ert-briefing-theme-root,
+:is(.ert-ui, .rt-welcome-view, .rt-welcome-cards, .ert-timeline-tools, .rt-tooltip,
+    .rt-gossamer-runs, .ert-story-navigator, .ert-timetable, .ert-canvas-story-card, .ert-briefing-theme-root,
     .rt-drag-membership-preview, .ert-scene-details, .ert-timeline-legend, .ert-timeline-search) {
   --ert-gap-3xs: 1px;
+  --ert-gap-xs: 4px;
+  --ert-gap-tight: 6px;
   --ert-card-space-xs: 3px;
   --ert-card-space-sm: 5px;
   --ert-card-space-md: 7px;
   --ert-gap-cozy: 10px;
   --ert-gap-loose: 14px;
   --ert-gap-roomy: 18px;
+}
+
+/* Welcome shares control dimensions with Instrument Panel. */
+:is(.ert-ui, .rt-welcome-view) {
+  --ert-control-radius: 8px;
+  --ert-iconBtn-size: 28px;
 }
 
 /* Readability scale presets (applied to the SVG root) */
@@ -26,20 +34,16 @@
 }
 
 /* ==========================================================================
-   WELCOME SCREEN STYLES (NEW)
+   WELCOME SCREEN
    ========================================================================== */
 
 .rt-welcome-view {
-  display: flex;
-  flex-direction: column;
   align-items: center;
   /* safe: a welcome taller than the view starts at its top (scrollable)
      instead of centring its title off the top edge, out of reach */
   justify-content: safe center;
-  height: 100%;
   text-align: center;
   position: relative;
-  overflow: hidden;
 }
 
 .ert-timeline-welcome-close {
@@ -160,7 +164,7 @@
 }
 .ert-timeline-zero__welcome:hover { color: var(--text-muted); text-decoration: underline; }
 
-/* Background shell icon - large and faint */
+/* Background logo */
 .rt-welcome-bg-icon {
   position: absolute;
   top: 50%;
@@ -173,13 +177,22 @@
   justify-content: center;
   pointer-events: none;
   z-index: 0;
-  opacity: 1;
+}
+
+:is(.rt-welcome-bg-icon, .rt-welcome-card-bg-icon, .rt-welcome-card-icon) svg {
+  width: 100%;
+  height: 100%;
 }
 
 .rt-welcome-bg-icon svg {
-  width: 100%;
-  height: 100%;
   overflow: visible;
+}
+
+/* Keep the content above the background logo and card decorations. */
+:is(.rt-welcome-title, .rt-welcome-body, .rt-welcome-card-icon, .rt-welcome-card-title,
+    .rt-welcome-card-desc, .rt-welcome-card-cta, .rt-welcome-card-secondary) {
+  position: relative;
+  z-index: 1;
 }
 
 .rt-welcome-title {
@@ -195,8 +208,6 @@
       rgba(255, 255, 255, 0.02) 100%);
   -webkit-background-clip: text;
   background-clip: text;
-  position: relative;
-  z-index: 1;
 }
 
 .rt-welcome-body {
@@ -207,14 +218,9 @@
   flex-direction: column;
   align-items: center;
   gap: var(--size-4-3);
-  position: relative;
-  z-index: 1;
 }
 
 .rt-welcome-body p {
-  font-size: 14px;
-  line-height: 1.45;
-  color: var(--text-muted);
   margin: 0;
   text-align: left;
   width: 100%;
@@ -231,7 +237,7 @@
   padding: var(--size-4-4);
   text-align: left;
   border: 1px solid color-mix(in srgb, var(--background-modifier-border) 70%, transparent);
-  border-radius: 8px;
+  border-radius: var(--ert-control-radius);
   background: color-mix(in srgb, var(--background-primary-alt) 50%, transparent);
 }
 
@@ -241,7 +247,7 @@
   height: auto;
   aspect-ratio: 1;
   object-fit: cover;
-  border-radius: 8px;
+  border-radius: var(--ert-control-radius);
   border: 1px solid color-mix(in srgb, var(--background-modifier-border) 60%, transparent);
 }
 
@@ -268,7 +274,7 @@
   gap: var(--size-4-2);
   padding: var(--size-4-3);
   border: 1px dashed color-mix(in srgb, var(--text-muted) 38%, transparent);
-  border-radius: 8px;
+  border-radius: var(--ert-control-radius);
 }
 
 .ert-welcome-workflow-step {
@@ -277,13 +283,16 @@
   gap: var(--size-4-3);
 }
 
-.ert-welcome-workflow-icon {
-  flex-shrink: 0;
+:is(.ert-welcome-workflow-icon, .rt-welcome-card-icon, .rt-welcome-backup-icon) {
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--interactive-accent);
-  margin-top: 1px;
+}
+
+.ert-welcome-workflow-icon {
+  flex-shrink: 0;
+  margin-top: var(--ert-gap-3xs);
 }
 
 .ert-welcome-workflow-icon svg {
@@ -291,6 +300,7 @@
   height: 18px;
 }
 
+.rt-welcome-body p,
 .ert-welcome-workflow-text {
   font-size: 14px;
   line-height: 1.45;
@@ -321,7 +331,7 @@
   white-space: nowrap;
 }
 
-/* Hero cards (3, or 4 when the dev-only onboard card is present) */
+/* Welcome actions */
 .rt-welcome-cards {
   width: 100%;
   display: grid;
@@ -344,7 +354,7 @@
       color-mix(in srgb, var(--background-primary-alt) 94%, white 6%),
       var(--background-primary-alt));
   border: 1px solid color-mix(in srgb, var(--background-modifier-border) 74%, white 12%);
-  border-radius: 8px;
+  border-radius: var(--ert-control-radius);
   cursor: pointer;
   transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
   box-shadow:
@@ -359,7 +369,7 @@
   outline: none;
 }
 
-/* Center card carries the strategic emphasis (Sample Vault) */
+/* The demo card is highlighted before detection completes. */
 .rt-welcome-card-hero {
   border-color: color-mix(in srgb, var(--interactive-accent) 55%, var(--background-modifier-border));
   background:
@@ -368,7 +378,7 @@
       color-mix(in srgb, var(--interactive-accent) 7%, var(--background-primary-alt)));
 }
 
-/* When a sample vault is detected on disk, lift the card further */
+/* Detected sample vault */
 .rt-welcome-card-detected {
   border-color: var(--interactive-accent);
   background:
@@ -380,7 +390,7 @@
 .rt-welcome-card::after {
   content: attr(data-card-number);
   position: absolute;
-  top: 0px;
+  top: 0;
   right: 16px;
   z-index: 0;
   font-size: 70px;
@@ -393,8 +403,6 @@
 
 .rt-welcome-card-bg-icon {
   position: absolute;
-  /* Tuck into the top-left corner so ~1/4 of the shape is clipped, sitting
-     behind the crisp foreground icon as a ghost. */
   left: -30px;
   top: -30px;
   z-index: 0;
@@ -405,32 +413,19 @@
 }
 
 .rt-welcome-card-bg-icon svg {
-  width: 100%;
-  height: 100%;
-  /* User units (24-wide viewBox scaled to 122px) → ~20px visual stroke. */
   stroke-width: 4;
 }
 
 .rt-welcome-card-icon {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  color: var(--interactive-accent);
+  width: var(--ert-iconBtn-size);
+  height: var(--ert-iconBtn-size);
 }
 
 .rt-welcome-card-icon svg {
-  width: 100%;
-  height: 100%;
   stroke-width: 1.6;
 }
 
 .rt-welcome-card-title {
-  position: relative;
-  z-index: 1;
   font-size: 15px;
   font-weight: 700;
   line-height: 1.2;
@@ -438,28 +433,22 @@
 }
 
 .rt-welcome-card-desc {
-  position: relative;
-  z-index: 1;
   font-size: 13.5px;
   line-height: 1.45;
   color: var(--text-muted);
   flex: 1 1 auto;
 }
 
-.rt-welcome-card-secondary-row {
+:is(.rt-welcome-card-secondary-row, .rt-welcome-card-edition) {
   margin-top: var(--ert-gap-cozy);
 }
 
-/* Quiet note on a detected sample when the catalog offers a newer edition */
-.rt-welcome-card-edition {
-  margin-top: var(--ert-gap-cozy);
+:is(.rt-welcome-card-edition, .rt-welcome-card-secondary) {
   font-size: 12.5px;
 }
 
 .rt-welcome-card-cta {
-  position: relative;
-  z-index: 1;
-  margin-top: 4px;
+  margin-top: var(--ert-gap-xs);
   align-self: stretch;
   text-align: center;
   font-size: 14px;
@@ -467,10 +456,10 @@
   color: var(--text-on-accent);
   background: var(--interactive-accent);
   padding: var(--ert-card-space-md) var(--ert-gap-cozy);
-  border-radius: 8px;
+  border-radius: var(--ert-control-radius);
 }
 
-.rt-welcome-card:is(:hover, :focus-visible) .rt-welcome-card-cta {
+.rt-welcome-card:not(.rt-welcome-card-pending):is(:hover, :focus-visible) .rt-welcome-card-cta {
   background: var(--interactive-accent-hover);
 }
 
@@ -478,28 +467,21 @@
   cursor: default;
 }
 
-.rt-welcome-card-pending .rt-welcome-card-cta,
-.rt-welcome-card-pending:is(:hover, :focus-visible) .rt-welcome-card-cta {
+.rt-welcome-card-pending .rt-welcome-card-cta {
   color: var(--text-muted);
   background: var(--background-modifier-border);
 }
 
 .rt-welcome-card-secondary {
-  position: relative;
-  z-index: 1;
   display: inline-block;
   width: fit-content;
-  font-size: 12.5px;
   color: var(--text-muted);
   text-decoration: none;
   border-bottom: 1px dashed color-mix(in srgb, currentColor 48%, transparent);
   transition: color 120ms ease, border-bottom-color 120ms ease;
 }
 
-/* On hover, the dashed affordance disappears (it's no longer needed — the
-   pointer indicates the link is active) and any inherited <a> underline
-   from Obsidian's defaults is explicitly suppressed so only the color
-   change communicates the hover state. */
+/* Keep host link underlines off on hover and keyboard focus. */
 .rt-welcome-card-secondary:is(:hover, :focus-visible) {
   color: var(--text-accent);
   border-bottom-color: transparent;
@@ -514,7 +496,6 @@
 
 .rt-welcome-links {
   display: flex;
-  flex-direction: row;
   align-items: flex-start;
   gap: var(--size-4-9);
 }
@@ -540,7 +521,7 @@
   display: flex;
   align-items: center;
   gap: var(--size-4-4);
-  margin-top: 4px;
+  margin-top: var(--ert-gap-xs);
   padding: var(--size-4-3) var(--size-4-4);
   border-left: 4px solid var(--interactive-accent);
   background: var(--background-primary-alt);
@@ -550,9 +531,6 @@
 }
 
 .rt-welcome-backup-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   color: var(--text-muted);
   flex-shrink: 0;
 }

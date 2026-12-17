@@ -34,8 +34,6 @@
         "src/view/TimeLineView.ts"
       ],
       "allowedRtClassPrefixes": [
-        "rt-book-switcher",
-        "rt-book-switcher__",
         "rt-loading-message",
         "rt-error-message",
         "rt-recent-moves",

@@ -20,7 +20,8 @@ export class MarkerStore extends Component {
     private queue: Promise<unknown> = Promise.resolve();
     private stopped = false;
 
-    constructor(private app: App, private onCaptureFailed: () => void, private onCaptured?: (marker: ManuscriptMarker) => Promise<unknown>) { super(); }
+    constructor(private app: App, private onCaptureFailed: () => void, private onCaptured?: (marker: ManuscriptMarker) => Promise<unknown>,
+        private onLoaded?: (markers: ManuscriptMarker[], stopped: () => boolean) => void) { super(); }
 
     onload(): void {
         const { vault, workspace } = this.app;
@@ -46,6 +47,7 @@ export class MarkerStore extends Component {
                 for (const file of vault.getFiles()) if (this.isMarkerPath(file.path)) await this.refresh(file.path, false);
                 this.changed();
                 if (this.failed.size) this.onCaptureFailed();
+                if (!this.stopped && this.records.size) this.onLoaded?.(this.list(), () => this.stopped);
             });
         });
     }

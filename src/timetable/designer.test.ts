@@ -39,10 +39,68 @@ function fixture() {
     return { files, store: new DesignerStore(plugin), stop: (when: string) => { fail = when; }, reopen: () => new DesignerStore(plugin) };
 }
 describe('Book Designer migration', () => {
-    it('never writes on open, even with an existing passage and link', async () => {
+    it('reads the index without triggering a write', async () => {
         const { files, store } = fixture();
         await store.load();
         expect([...files]).toEqual([[sourcePath,source]]);
+    });
+    it('creates no designer data without legacy markers or when unloading', async () => {
+        const f = fixture();
+        await f.store.migrateMarkers([]);
+        await f.store.migrateMarkers([marker], () => true);
+        expect([...f.files]).toEqual([[sourcePath, source]]);
+    });
+    it('migrates a mixed vault once and retains later edits and original annotations', async () => {
+        const f = fixture();
+        const second = { ...marker, id: 'mrk_'+'ab'.repeat(16) };
+        const extra = sourcePath.replace(marker.id,second.id);
+        f.files.set(extra,JSON.stringify(second));
+        f.files.set('First/Remember the key.md','unrelated');
+        expect(await f.store.migrateMarkers([second, marker])).toEqual([]);
+        const rows = (await f.store.load()).data.adoptions;
+        expect(rows).toHaveLength(2);
+        expect(rows[0].marker.linkedSceneId).toBe(marker.linkedSceneId);
+        expect(rows[0].marker.anchor).toEqual(marker.anchor);
+        expect(rows[0].id).not.toBe(rows[1].id);
+        expect(rows[0].path).not.toBe(rows[1].path);
+        expect(f.files.get('First/Remember the key.md')).toBe('unrelated');
+        expect(f.files.get(sourcePath)).toBe(source);
+        f.files.set(rows[0].path, rows[0].markdown.replace('Class: Marker', 'Class: Scene')+'A new draft');
+        f.files.delete(rows[1].path);
+        const after = [...f.files];
+        expect(await f.reopen().migrateMarkers([marker,second])).toEqual([]);
+        expect([...f.files]).toEqual(after);
+    });
+    it('independent clients produce identical files even with opposite discovery orders', async () => {
+        const a = fixture(), b = fixture();
+        const other = { ...marker, id:'mrk_33445566' };
+        for (const f of [a,b]) f.files.set(sourcePath.replace(marker.id,other.id),JSON.stringify(other));
+        await a.store.migrateMarkers([marker,other]);
+        await b.store.migrateMarkers([other,marker]);
+        expect([...b.files]).toEqual([...a.files]);
+        expect((await a.store.load()).data.adoptions).toHaveLength(2);
+    });
+    it('leaves a changed source alone while migrating other markers and retries after repair', async () => {
+        const f = fixture();
+        const late = {...marker,id:'mrk_789abcde',note:'Other detail'};
+        const path = sourcePath.replace(marker.id,late.id);
+        f.files.set(path,'broken');
+        expect(await f.store.migrateMarkers([late,marker])).toEqual([late.id]);
+        expect(f.files.get(path)).toBe('broken');
+        expect((await f.store.load()).data.adoptions).toHaveLength(1);
+        f.files.set(path,JSON.stringify(late));
+        expect(await f.reopen().migrateMarkers([late,marker])).toEqual([]);
+        expect((await f.store.load()).data.adoptions).toHaveLength(2);
+    });
+    it.each(['create','complete'])('automatically resumes a stopped migration at %s', async stage => {
+        const f = fixture();
+        f.stop(stage);
+        expect(await f.store.migrateMarkers([marker])).toEqual([marker.id]);
+        f.stop('');
+        expect(await f.reopen().migrateMarkers([marker])).toEqual([]);
+        expect((await f.store.load()).data.adoptions[0].complete).toBe(true);
+        expect(f.files.size).toBe(3);
+        expect(f.files.get(sourcePath)).toBe(source);
     });
     it.each(['create','complete'])('resumes once after failure at %s and keeps original JSON', async stage => {
         const f = fixture();

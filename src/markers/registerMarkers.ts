@@ -29,7 +29,13 @@ export function registerMarkers(plugin: RadialTimelinePlugin): MarkerStore {
         });
     }, marker => plugin.designerStore.adopt(marker).catch(error => {
         new Notice(t('designer.retry') + ' ' + describeError(error));
-    })));
+    }), (markers, stopped) => {
+        void plugin.designerStore.migrateMarkers(markers, stopped).then(blocked => {
+            if (blocked.length && !stopped()) new Notice(t('designer.retry'));
+        }).catch(() => {
+            if (!stopped()) new Notice(t('designer.retry'));
+        });
+    }));
     plugin.register(() => recoveryNotice?.hide());
     plugin.register(store.subscribe(() => {
         if (!store.failures().length) recoveryNotice?.hide();

@@ -119,6 +119,28 @@ export class DesignerStore {
             return id;
         });
     }
+    /** A completed reservation is the migration receipt. No vault-wide switch:
+     * a late synced record or interrupted write gets a chance on the next load. */
+    async migrateMarkers(markers: ManuscriptMarker[], stopped: () => boolean = () => false) {
+        if (!markers.length || stopped()) return [];
+        const raw = await this.read(continuityFile);
+        const done = new Set(raw === null ? [] : readContinuity(raw).adoptions
+            .filter(item => item.complete).map(item => item.marker.id));
+        const folders = new Set(getSagaBooks(this.plugin.settings).map(book => normalizePath(book.sourceFolder)));
+        const blocked: string[] = [];
+        for (const marker of [...markers].sort((a, b) => a.id.localeCompare(b.id))) {
+            if (stopped()) break;
+            if (done.has(marker.id) || !folders.has(marker.bookFolder)) continue;
+            try {
+                await this.adopt(marker);
+                done.add(marker.id);
+            } catch {
+                // One missing folder, changed note or pending sketch must not block the rest.
+                blocked.push(marker.id);
+            }
+        }
+        return blocked;
+    }
     /** Keep the v1 source record in place. Reserve one exact destination before creating its note.
      * An interrupted adoption can resume only with identical source and destination bytes. */
     adopt(marker: ManuscriptMarker) {
@@ -132,10 +154,14 @@ export class DesignerStore {
             const books = this.plugin.settings.books.filter(b => normalizePath(b.sourceFolder) === marker.bookFolder);
             requireCurrent(books.length === 1 && !this.plugin.markerStore.pendingSketchLink(marker.id));
             const book = books[0].id;
-            let item = (await this.load()).data.adoptions.find(a => a.marker.id === marker.id);
+            const raw = await this.read(continuityFile);
+            let item = raw === null ? undefined : readContinuity(raw).adoptions.find(a => a.marker.id === marker.id);
             if (item?.complete) return item.id;
             if (!item) {
-                const id = generateSceneId(10);
+                // Independent clients starting from the same legacy records must agree on identity.
+                // readMarker above verifies an 8- or 32-digit hexadecimal marker suffix.
+                const id = 'scn_' + marker.id.slice(4, 14);
+                requireCurrent(!this.matches(id).length);
                 const draft = { marker, id, path: this.path(book, marker.note), markdown: this.markdown('Marker', id, marker.note), complete: false };
                 await this.mutate(data => {
                     requireCurrent(!data.adoptions.some(a => a.marker.id === marker.id));

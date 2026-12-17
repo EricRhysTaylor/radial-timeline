@@ -126,7 +126,7 @@ export class DesignerPanel extends Component {
         this.host.toggle(state.open);
         this.host.onclick = e => e.stopPropagation();
         this.host.onkeydown = e => e.stopPropagation();
-        this.registerDomEvent(this.host, 'focusin', e => { this.draftFocused = e.target instanceof HTMLInputElement; });
+        this.registerDomEvent(this.host, 'focusin', e => { this.draftFocused = Boolean((e.target as Node | null)?.instanceOf(HTMLInputElement)); });
         this.registerDomEvent(this.host, 'focusout', () => { this.draftFocused = false; });
         this.register(this.store.subscribe(() => this.schedule()));
         this.register(this.plugin.markerStore.subscribe(() => this.schedule()));
@@ -135,8 +135,9 @@ export class DesignerPanel extends Component {
         }));
         this.registerEvent(this.plugin.app.metadataCache.on('changed', () => this.schedule()));
         this.registerDomEvent(this.root, 'click', e => {
-            if (!state.open || !(e.target instanceof Element)) return;
-            const path = e.target.closest<HTMLElement>('[data-path]')?.dataset.path;
+            const target = e.target as Node | null;
+            if (!state.open || !target?.instanceOf(Element)) return;
+            const path = target.closest<HTMLElement>('[data-path]')?.dataset.path;
             const note = path && this.notes.find(n => n.file.path === path);
             if (!note) return;
             if (state.pick) {
@@ -396,10 +397,7 @@ export class DesignerPanel extends Component {
         if (marker && e.legacy) {
             const adoption = this.index.adoptions.get(marker.id);
             if (adoption?.complete) el.createEl('p', { text: msg('unavailable') + ' · ' + adoption.id });
-            else button(el, msg(adoption ? 'pending' : 'adopt'), () => attempt(async () => {
-                s.selected = await this.store.adopt(marker);
-                this.schedule();
-            }), 'file-plus');
+            else el.createEl('p', { text: msg('waiting') });
             for (const n of e.targets) button(el, n.file.basename, () => this.choose(n), 'link');
             return;
         }

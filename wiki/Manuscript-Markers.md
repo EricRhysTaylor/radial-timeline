@@ -92,17 +92,16 @@ Click **⋯** at the top of the sidebar and choose **Export Markdown**. Radial T
 
 Radial Timeline saves your markers in the `Radial Timeline/Markers` folder of your vault. Your scene's text and properties stay as you wrote them.
 
-## Use an existing marker in Book Designer
+## Your markers in Book Designer
 
-Open **Book Designer** in the Timetable and select **Saga** or **Show threads**. Older passage markers appear alongside new ones. Opening this view leaves the files alone.
+The first time you open your vault after updating, Radial Timeline adds a note for each existing marker in your included books. You don’t need to move anything. The original passage, sidebar annotation and any linked sketch stay in place.
 
-Select an older marker and choose **Create Markdown note** when you want to develop it. Radial Timeline adds one note with `Class: Marker` to the book folder. It keeps the original JSON record, excerpt, source and any existing sketch link. A linked sketch stays separate. Choosing **Sketch** on the new note would make it a sketch of its own.
+In the Timetable, open **Book Designer** and choose **Saga** or **Show threads**. Select a marker to see its passage and links. You can turn its note into a sketch or scene and keep writing in the same file. An existing linked sketch remains a separate note.
 
-New passage captures also create a Markdown note. The sidebar manages the original annotation. The note starts with that annotation as its synopsis and can develop independently. Changing its class leaves the prose in place. A standalone marker made with **New marker** in Book Designer needs only its Markdown file.
+When you mark another passage, its new note starts with your annotation as the synopsis. You can change the synopsis independently. Use **New marker** for a standalone thought.
 
-### Recovery and older versions
+### If a note is missing
 
-- Back up the vault before switching versions. Include the book folders and both `Radial Timeline/Markers` and `Radial Timeline/Book Designer`.
-- If a write stops partway through, choose **Resume migration**. Radial Timeline reuses the reserved ID and destination. It stops if the source or the new note has changed. Keep both versions and check your backup or sync history before retrying.
-- If a completed note goes missing, restore the original note with its existing ID. If two copies share an ID, keep the correct original and give the copy its own ID. Book Designer does not choose a replacement by title.
-- To go back to an older plugin, retain the Markdown notes and Book Designer folder. The Markers sidebar can still read the original JSON. Older versions do not display Book Designer tracking or extra callbacks. Switching versions does not undo intentional class changes or book moves.
+Radial Timeline keeps the original marker records. If an update stops partway through, reopen the vault to let it finish. If you see a warning, keep both versions and check your sync history. A changed note will never be overwritten to complete the update.
+
+If you deleted a finished marker note, restore it from your backup. Radial Timeline won’t recreate a note you’ve already developed, moved or removed.

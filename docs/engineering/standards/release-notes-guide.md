@@ -4,9 +4,9 @@ The format for every Radial Timeline and Editorialist release. It follows the Ed
 
 The rules for versions, screenshots and approval are in [release-process.md](release-process.md), "Release notes". This guide is about what the notes say and how they look. Write every sentence with the `plain-writing` skill.
 
-## The release name (Eric, 15 December 2026)
+## The release name (Eric, 15 and 16 December 2026)
 
-From 9.0.0 on, every Radial Timeline release is named for a short story writer, favouring the less famous. Eric picks the writer.
+From 9.0.0 on, each major Radial Timeline release (`x.0.0`) is named for a short story writer, favouring the less famous. Eric picks the writer. Minor and patch releases get no writer (Eric, 16 December: "No new name for anything other than major x.0.0 releases"). Their title is the version and a few plain words, such as `9.0.1 — Hover fixes and sample story clocks`, with no italic line in the notes.
 - **Propose the writer:** choose one whose story fits what the release does, and say why in one sentence. For 9.0.0, Jewett's "A White Heron" climbs the tallest pine to see the whole world at once, which suits time zones and the map.
 - **The title:** the writer, a colon, then a few plain words that say what's inside: `9.0.0 — Jewett: scene details, time zones and other worlds`. `npm run release` titles the draft with only the version. Set the full title with `gh release edit <version> --title "…"` before publishing.
 - **The notes:** one italic line after the summary, saying who the release is named for and why.

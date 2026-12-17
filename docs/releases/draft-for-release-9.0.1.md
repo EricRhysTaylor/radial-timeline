@@ -1,7 +1,5 @@
 This update fixes the scene outline when you hover in Chronologue and Narrative. It also fixes Settings → Publish for a book whose Title is a number. And the sample stories now bring their own clocks.
 
-*9.0.1 is named for Kate Chopin, whose “The Story of an Hour” (1894) turns a whole life in sixty minutes.*
-
 ## What's new
 
 - **Sample stories keep their time.** **Add story to this vault** now brings the time phrases each story has already checked, so its chapters no longer show **Check timing**. They go into your vault's own Scene time file, and your scenes' entries stay as they are. Once that file holds a clock time, Radial Timeline 8.6.0 and earlier can't read it. Open a story from **Welcome → Choose a story**.

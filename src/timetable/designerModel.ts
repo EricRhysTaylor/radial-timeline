@@ -36,7 +36,9 @@ function distinct(ids: string[]): boolean {
     return new Set(ids).size === ids.length;
 }
 export function readContinuity(raw: string): Continuity {
-    const data: Continuity = JSON.parse(raw);
+    const parsed: unknown = JSON.parse(raw);
+    check(parsed && typeof parsed === 'object' && 'schemaVersion' in parsed && 'threads' in parsed && 'adoptions' in parsed);
+    const data = parsed as Continuity; // SAFE: validate the version, every entry and identity uniqueness before returning.
     check(data?.schemaVersion === 1 && Array.isArray(data.threads) && Array.isArray(data.adoptions));
     for (const row of data.threads) {
         check(typeof row?.key === 'string' && (isOpaqueSceneId(row.key) || /^plot:.+/.test(row.key)));

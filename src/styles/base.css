@@ -20,9 +20,30 @@
   --ert-iconBtn-size: 28px;
 }
 
-:is(.ert-ui, .ert-timeline-header) {
+/* These popovers can live outside .ert-ui. Share defaults without applying
+   the panel layout or the Settings density rules. */
+:is(.ert-ui, .ert-scene-details, .ert-timeline-subplot-key, .ert-timeline-session-panel) {
+  --ert-panel-border: var(--background-modifier-border);
+}
+
+:is(.ert-ui, .ert-timeline-session-panel, .ert-scene-details) {
+  --ert-control-font-size: var(--font-ui-small, 13px);
+}
+
+:is(.ert-ui, .ert-timeline-session-panel) {
+  --ert-input-width-md: 18ch;
+}
+
+:is(.ert-ui, .ert-timeline-header, .ert-timeline-session-panel, .ert-timeline-subplot-key) {
   --ert-iconBtn-color: var(--text-muted);
   --ert-iconBtn-hover-color: var(--text-normal);
+}
+
+/* The unpinned scene preview sits directly on the wheel. */
+.ert-scene-details.is-pinned,
+:is(.ert-timeline-session-panel, .ert-timeline-subplot-key__surface) {
+  border: 1px solid var(--ert-panel-border);
+  box-shadow: var(--shadow-s);
 }
 
 /* Readability scale presets (applied to the SVG root) */

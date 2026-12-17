@@ -69,22 +69,19 @@ describe('writing session timer font loading', () => {
         const titleButtonBlock = readRuleBlock(timelineCss, '.ert-timeline-session.clickable-icon:not(.is-icon-only)');
         const iconOnlyButtonBlock = readRuleBlock(timelineCss, '.ert-timeline-session.clickable-icon.is-icon-only');
         const titleCountBlock = readRuleBlock(timelineCss, '.ert-timeline-session__label {');
-        const clockValueBlock = readRuleBlock(timelineCss, '.ert-timeline-session-panel__clock-value');
+        const clockValueBlock = readRuleBlock(timelineCss, '.ert-timeline-session-panel__clock-value {');
         const beginBlock = readRuleBlock(timelineCss, 'button.ert-timeline-session-panel__begin {');
         const beginRowBlock = readRuleBlock(timelineCss, '.ert-timeline-session-panel__begin-row');
         const sectionBlock = readRuleBlock(timelineCss, '.ert-timeline-session-panel__section');
-        const buttonBlocks = [
-            '.ert-timeline-session-panel__primary',
-            '.ert-timeline-session-panel__secondary',
-            '.ert-timeline-session-panel__ghost',
-            '.ert-timeline-session-panel__chip',
-        ].map(selector => readRuleBlock(timelineCss, selector));
-        const hoverBlocks = [
-            '.ert-timeline-session-panel__primary:hover',
-            '.ert-timeline-session-panel__secondary:hover',
-            '.ert-timeline-session-panel__ghost:hover',
-            '.ert-timeline-session-panel__chip:hover',
-        ].map(selector => readRuleBlock(timelineCss, selector));
+        // Include shared rules and each button's own state overrides.
+        const buttonBlocks: string[] = [];
+        const hoverBlocks: string[] = [];
+        postcss.parse(timelineCss).walkRules(rule => {
+            if (!/\.ert-timeline-session-panel__(?:primary|secondary|ghost|icon-action)\b/.test(rule.selector)) return;
+            (rule.selector.includes(':hover') ? hoverBlocks : buttonBlocks).push(rule.toString());
+        });
+        expect(buttonBlocks.length).toBeGreaterThan(0);
+        expect(hoverBlocks.length).toBeGreaterThan(0);
 
         // Begin: the panel's one action — an accent-bordered text button at the
         // right of the countdown row, never a bare icon and never a moving one.
@@ -184,7 +181,9 @@ describe('writing session timer font loading', () => {
         expect(timelineViewSource).toContain('const countdownElapsedMs = this.getCountdownSegmentElapsedMs(active, elapsedMs)');
         expect(timelineViewSource).toContain('await service.continueCountdown()');
         expect(timelineViewSource).toContain('is-save-ready');
-        expect(timelineCss).toContain('.ert-timeline-session-panel__primary.is-save-ready');
+        const saveReady = readRuleBlock(timelineCss, '.ert-timeline-session-panel__primary.is-save-ready {');
+        expect(saveReady).toContain('color: var(--text-on-accent)');
+        expect(saveReady).toContain('background: var(--text-success)');
         expect(timelineCss).toContain('background: var(--text-success)');
         expect(timelineViewSource).not.toContain("button.setAttribute('title', label)");
         expect(timelineViewSource).not.toContain("settingsBtn.setAttribute('title'");

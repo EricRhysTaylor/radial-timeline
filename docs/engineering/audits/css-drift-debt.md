@@ -1,6 +1,6 @@
 # CSS Drift Debt
 
-Generated: 2026-12-17T19:51:28.480Z
+Generated: 2026-12-17T20:04:00.901Z
 
 Run `node scripts/css-drift-report.mjs` to refresh this list. It includes each source stylesheet under `src/styles` once.
 
@@ -52,13 +52,13 @@ src/styles/inquiry.css:3261: padding: 0 22px
 ### src/styles/rt-ui.css (1)
 
 ```
-src/styles/rt-ui.css:2262: padding: 0 var(--ert-pad-cozy) 0 9px
+src/styles/rt-ui.css:2259: padding: 0 var(--ert-pad-cozy) 0 9px
 ```
 
 ### src/styles/timeline.css (1)
 
 ```
-src/styles/timeline.css:1646: padding: var(--size-4-2) var(--ert-gap-cozy) 9px
+src/styles/timeline.css:1588: padding: var(--size-4-2) var(--ert-gap-cozy) 9px
 ```
 
 ## `raw-hex` (26)
@@ -223,83 +223,83 @@ src/styles/timeline.css:635: .rt-runtime-display.rt-runtime-missing:hover .rt-ru
 ```
 src/styles/base.css:3: :is(.ert-ui, .rt-welcome-view, .rt-welcome-cards, .ert-timeline-tools, .rt-tooltip, .rt-gossamer-runs, .ert-story-navigator, .ert-timetable, .ert-canvas-story-card, .ert-briefing-theme-root, .rt-drag-membership-preview, .ert-scene-details, .ert-timeline-legend, .ert-timeline-search)
 src/styles/base.css:18: :is(.ert-ui, .rt-welcome-view, .ert-timeline-legend)
-src/styles/base.css:29: .rt-font-scale-normal, .radial-timeline-svg[data-font-scale="normal"]
-src/styles/base.css:35: .rt-font-scale-large, .radial-timeline-svg[data-font-scale="large"]
-src/styles/base.css:45: .rt-welcome-view
-src/styles/base.css:173: .rt-welcome-bg-icon
-src/styles/base.css:187: :is(.rt-welcome-bg-icon, .rt-welcome-card-bg-icon, .rt-welcome-card-icon) svg
-src/styles/base.css:192: .rt-welcome-bg-icon svg
-src/styles/base.css:197: :is(.rt-welcome-title, .rt-welcome-body, .rt-welcome-card-icon, .rt-welcome-card-title, .rt-welcome-card-desc, .rt-welcome-card-cta, .rt-welcome-card-secondary)
-src/styles/base.css:203: .rt-welcome-title
-src/styles/base.css:218: .rt-welcome-body
-src/styles/base.css:228: .rt-welcome-body p
-src/styles/base.css:291: :is(.ert-welcome-workflow-icon, .rt-welcome-card-icon, .rt-welcome-backup-icon)
-src/styles/base.css:308: .rt-welcome-body p, .ert-welcome-workflow-text
-src/styles/base.css:340: .rt-welcome-cards
-src/styles/base.css:348: .rt-welcome-card
-src/styles/base.css:370: .rt-welcome-card:is(:hover, :focus-visible)
-src/styles/base.css:378: .rt-welcome-card-hero
-src/styles/base.css:387: .rt-welcome-card-detected
-src/styles/base.css:395: .rt-welcome-card::after
-src/styles/base.css:409: .rt-welcome-card-bg-icon
-src/styles/base.css:420: .rt-welcome-card-bg-icon svg
-src/styles/base.css:424: .rt-welcome-card-icon
-src/styles/base.css:429: .rt-welcome-card-icon svg
-src/styles/base.css:433: .rt-welcome-card-title
-src/styles/base.css:440: .rt-welcome-card-desc
-src/styles/base.css:447: :is(.rt-welcome-card-secondary-row, .rt-welcome-card-edition)
-src/styles/base.css:451: :is(.rt-welcome-card-edition, .rt-welcome-card-secondary)
-src/styles/base.css:455: .rt-welcome-card-cta
-src/styles/base.css:467: .rt-welcome-card:not(.rt-welcome-card-pending):is(:hover, :focus-visible) .rt-welcome-card-cta
-src/styles/base.css:471: .rt-welcome-card-pending
-src/styles/base.css:475: .rt-welcome-card-pending .rt-welcome-card-cta
-src/styles/base.css:480: .rt-welcome-card-secondary
-src/styles/base.css:490: .rt-welcome-card-secondary:is(:hover, :focus-visible)
-src/styles/base.css:496: .rt-welcome-links-wrapper
-src/styles/base.css:502: .rt-welcome-links
-src/styles/base.css:515: .rt-welcome-link-row
-src/styles/base.css:521: .rt-welcome-link-row::before
-src/styles/base.css:525: .rt-welcome-backup-notice
-src/styles/base.css:538: .rt-welcome-backup-icon
-src/styles/base.css:543: .rt-welcome-backup-icon .svg-icon
-src/styles/base.css:549: .rt-welcome-backup-text
-src/styles/base.css:555: .rt-welcome-backup-text strong
-src/styles/base.css:603: body.rt-modal-open .radial-timeline-container
-src/styles/base.css:608: body.rt-modal-open .radial-timeline-container *
-src/styles/base.css:613: .rt-loading-message
-src/styles/base.css:625: .rt-error-message
-src/styles/base.css:683: :is(.ert-recent-moves, .rt-gossamer-runs)
-src/styles/base.css:788: .rt-gossamer-runs-fo
-src/styles/base.css:792: .rt-gossamer-runs
-src/styles/base.css:810: .rt-gossamer-runs__controls
-src/styles/base.css:817: .rt-gossamer-runs .rt-gossamer-runs__button
-src/styles/base.css:849: .rt-gossamer-runs .rt-gossamer-runs__button > span
-src/styles/base.css:855: .rt-gossamer-runs .rt-gossamer-runs__button:hover
-src/styles/base.css:860: .rt-gossamer-runs .rt-gossamer-runs__button[data-state="latest"]
-src/styles/base.css:893: .rt-gossamer-runs__signals
-src/styles/base.css:900: .rt-gossamer-runs__signal
-src/styles/base.css:926: .rt-gossamer-runs__signal:is(:hover, :focus, :focus-visible)
-src/styles/base.css:936: .rt-gossamer-runs__signal:active
-src/styles/base.css:943: .rt-gossamer-runs__signal.is-active
-src/styles/base.css:952: .rt-gossamer-runs__signal.is-active:is(:hover, :focus, :focus-visible)
-src/styles/base.css:962: .rt-gossamer-runs .rt-gossamer-runs__controls .rt-gossamer-runs__signals .rt-gossamer-runs__signal[data-signal] > svg.rt-gossamer-runs__signal-icon, .rt-gossamer-runs .rt-gossamer-runs__controls .rt-gossamer-runs__signals .rt-gossamer-runs__signal[data-signal] > svg.svg-icon
-src/styles/base.css:980: .rt-gossamer-runs__empty
-src/styles/base.css:987: .rt-gossamer-runs__list
-src/styles/base.css:995: .rt-gossamer-runs__list--inline
-src/styles/base.css:999: .rt-gossamer-runs__divider
-src/styles/base.css:1006: .rt-gossamer-runs__checkbox-row
-src/styles/base.css:1016: .rt-gossamer-runs__checkbox-row > span
-src/styles/base.css:1022: .rt-gossamer-runs__checkbox-row input[type="checkbox"]
-src/styles/base.css:1034: .rt-measure-text
-src/styles/base.css:1044: .radial-timeline-container .rt-scene-path:not(.rt-backdrop-segment)
-src/styles/base.css:1052: .radial-timeline-container .rt-void-cell
-src/styles/base.css:1069: .radial-timeline-svg[data-subplot-alignment="sequence"] .rt-void-cell
-src/styles/base.css:1076: .rt-global-fade .rt-scene-path:not(.rt-selected):not(.rt-backdrop-segment)
-src/styles/base.css:1080: .rt-global-fade .rt-number-square:not(.rt-selected)
-src/styles/base.css:1086: .rt-global-fade .rt-number-text:not(.rt-selected)
-src/styles/base.css:1090: .radial-timeline-container .rt-scene-path.rt-non-selected:not(.rt-backdrop-segment)
-src/styles/base.css:1094: .radial-timeline-container .rt-scene-path.rt-scene-is-open.rt-non-selected:not(.rt-backdrop-segment)
-src/styles/base.css:1102: .rt-scene-title
+src/styles/base.css:50: .rt-font-scale-normal, .radial-timeline-svg[data-font-scale="normal"]
+src/styles/base.css:56: .rt-font-scale-large, .radial-timeline-svg[data-font-scale="large"]
+src/styles/base.css:66: .rt-welcome-view
+src/styles/base.css:194: .rt-welcome-bg-icon
+src/styles/base.css:208: :is(.rt-welcome-bg-icon, .rt-welcome-card-bg-icon, .rt-welcome-card-icon) svg
+src/styles/base.css:213: .rt-welcome-bg-icon svg
+src/styles/base.css:218: :is(.rt-welcome-title, .rt-welcome-body, .rt-welcome-card-icon, .rt-welcome-card-title, .rt-welcome-card-desc, .rt-welcome-card-cta, .rt-welcome-card-secondary)
+src/styles/base.css:224: .rt-welcome-title
+src/styles/base.css:239: .rt-welcome-body
+src/styles/base.css:249: .rt-welcome-body p
+src/styles/base.css:312: :is(.ert-welcome-workflow-icon, .rt-welcome-card-icon, .rt-welcome-backup-icon)
+src/styles/base.css:329: .rt-welcome-body p, .ert-welcome-workflow-text
+src/styles/base.css:361: .rt-welcome-cards
+src/styles/base.css:369: .rt-welcome-card
+src/styles/base.css:391: .rt-welcome-card:is(:hover, :focus-visible)
+src/styles/base.css:399: .rt-welcome-card-hero
+src/styles/base.css:408: .rt-welcome-card-detected
+src/styles/base.css:416: .rt-welcome-card::after
+src/styles/base.css:430: .rt-welcome-card-bg-icon
+src/styles/base.css:441: .rt-welcome-card-bg-icon svg
+src/styles/base.css:445: .rt-welcome-card-icon
+src/styles/base.css:450: .rt-welcome-card-icon svg
+src/styles/base.css:454: .rt-welcome-card-title
+src/styles/base.css:461: .rt-welcome-card-desc
+src/styles/base.css:468: :is(.rt-welcome-card-secondary-row, .rt-welcome-card-edition)
+src/styles/base.css:472: :is(.rt-welcome-card-edition, .rt-welcome-card-secondary)
+src/styles/base.css:476: .rt-welcome-card-cta
+src/styles/base.css:488: .rt-welcome-card:not(.rt-welcome-card-pending):is(:hover, :focus-visible) .rt-welcome-card-cta
+src/styles/base.css:492: .rt-welcome-card-pending
+src/styles/base.css:496: .rt-welcome-card-pending .rt-welcome-card-cta
+src/styles/base.css:501: .rt-welcome-card-secondary
+src/styles/base.css:511: .rt-welcome-card-secondary:is(:hover, :focus-visible)
+src/styles/base.css:517: .rt-welcome-links-wrapper
+src/styles/base.css:523: .rt-welcome-links
+src/styles/base.css:536: .rt-welcome-link-row
+src/styles/base.css:542: .rt-welcome-link-row::before
+src/styles/base.css:546: .rt-welcome-backup-notice
+src/styles/base.css:559: .rt-welcome-backup-icon
+src/styles/base.css:564: .rt-welcome-backup-icon .svg-icon
+src/styles/base.css:570: .rt-welcome-backup-text
+src/styles/base.css:576: .rt-welcome-backup-text strong
+src/styles/base.css:624: body.rt-modal-open .radial-timeline-container
+src/styles/base.css:629: body.rt-modal-open .radial-timeline-container *
+src/styles/base.css:634: .rt-loading-message
+src/styles/base.css:646: .rt-error-message
+src/styles/base.css:704: :is(.ert-recent-moves, .rt-gossamer-runs)
+src/styles/base.css:809: .rt-gossamer-runs-fo
+src/styles/base.css:813: .rt-gossamer-runs
+src/styles/base.css:831: .rt-gossamer-runs__controls
+src/styles/base.css:838: .rt-gossamer-runs .rt-gossamer-runs__button
+src/styles/base.css:870: .rt-gossamer-runs .rt-gossamer-runs__button > span
+src/styles/base.css:876: .rt-gossamer-runs .rt-gossamer-runs__button:hover
+src/styles/base.css:881: .rt-gossamer-runs .rt-gossamer-runs__button[data-state="latest"]
+src/styles/base.css:914: .rt-gossamer-runs__signals
+src/styles/base.css:921: .rt-gossamer-runs__signal
+src/styles/base.css:947: .rt-gossamer-runs__signal:is(:hover, :focus, :focus-visible)
+src/styles/base.css:957: .rt-gossamer-runs__signal:active
+src/styles/base.css:964: .rt-gossamer-runs__signal.is-active
+src/styles/base.css:973: .rt-gossamer-runs__signal.is-active:is(:hover, :focus, :focus-visible)
+src/styles/base.css:983: .rt-gossamer-runs .rt-gossamer-runs__controls .rt-gossamer-runs__signals .rt-gossamer-runs__signal[data-signal] > svg.rt-gossamer-runs__signal-icon, .rt-gossamer-runs .rt-gossamer-runs__controls .rt-gossamer-runs__signals .rt-gossamer-runs__signal[data-signal] > svg.svg-icon
+src/styles/base.css:1001: .rt-gossamer-runs__empty
+src/styles/base.css:1008: .rt-gossamer-runs__list
+src/styles/base.css:1016: .rt-gossamer-runs__list--inline
+src/styles/base.css:1020: .rt-gossamer-runs__divider
+src/styles/base.css:1027: .rt-gossamer-runs__checkbox-row
+src/styles/base.css:1037: .rt-gossamer-runs__checkbox-row > span
+src/styles/base.css:1043: .rt-gossamer-runs__checkbox-row input[type="checkbox"]
+src/styles/base.css:1055: .rt-measure-text
+src/styles/base.css:1065: .radial-timeline-container .rt-scene-path:not(.rt-backdrop-segment)
+src/styles/base.css:1073: .radial-timeline-container .rt-void-cell
+src/styles/base.css:1090: .radial-timeline-svg[data-subplot-alignment="sequence"] .rt-void-cell
+src/styles/base.css:1097: .rt-global-fade .rt-scene-path:not(.rt-selected):not(.rt-backdrop-segment)
+src/styles/base.css:1101: .rt-global-fade .rt-number-square:not(.rt-selected)
+src/styles/base.css:1107: .rt-global-fade .rt-number-text:not(.rt-selected)
+src/styles/base.css:1111: .radial-timeline-container .rt-scene-path.rt-non-selected:not(.rt-backdrop-segment)
+src/styles/base.css:1115: .radial-timeline-container .rt-scene-path.rt-scene-is-open.rt-non-selected:not(.rt-backdrop-segment)
+src/styles/base.css:1123: .rt-scene-title
 ```
 
 ### src/styles/scenes.css (68)
@@ -357,22 +357,22 @@ src/styles/scenes.css:379: .radial-timeline-svg[data-mode="chronologue"][data-sh
 src/styles/scenes.css:383: .rt-query-icon
 src/styles/scenes.css:388: .rt-query-icon > path:first-child
 src/styles/scenes.css:392: .rt-query-dot
-src/styles/scenes.css:1166: .radial-timeline-container[data-ert-preview="pinned"] .rt-scene-group:hover .rt-scene-title, .radial-timeline-container[data-ert-preview="pinned"] :is([data-mode=narrative], [data-mode=progress]) .rt-scene-title.rt-selected, .radial-timeline-container[data-ert-preview="pinned"] [data-mode=chronologue] .rt-scene-title-use.rt-selected
-src/styles/scenes.css:1202: .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-scene-path.rt-non-selected:not(.rt-backdrop-segment), .radial-timeline-svg.scene-hover.rt-global-fade .rt-scene-path:not(.rt-selected):not(.rt-backdrop-segment), .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-backdrop-segment:not(:hover)
-src/styles/scenes.css:1208: .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-backdrop-ring-background
-src/styles/scenes.css:1211: .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-backdrop-overlap
-src/styles/scenes.css:1214: .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-backdrop-border
-src/styles/scenes.css:1217: .radial-timeline-svg.scene-hover .rt-scene-title.rt-non-selected, .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-scene-group[data-item-type="Backdrop"]:not(:hover) .rt-backdrop-label
-src/styles/scenes.css:1224: .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-scene-title-use.rt-non-selected
-src/styles/scenes.css:1232: .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-scene-group[data-item-type="Backdrop"]:hover .rt-backdrop-label
-src/styles/scenes.css:1235: .radial-timeline-svg:not([data-shift-mode="active"]):not([data-shift-mode="alien"]) .rt-number-square.rt-search-result:not(.rt-non-selected)
-src/styles/scenes.css:1247: .radial-timeline-svg[data-search-active="true"]:not([data-shift-mode="active"], [data-shift-mode="alien"]) .rt-number-text.rt-search-result:not(.rt-non-selected)
-src/styles/scenes.css:1251: .radial-timeline-svg[data-search-active="true"]:not([data-shift-mode="active"], [data-shift-mode="alien"]) .rt-number-square.rt-search-result:not(.rt-non-selected)
-src/styles/scenes.css:1254: .radial-timeline-svg[data-search-active="true"]:not([data-shift-mode="active"], [data-shift-mode="alien"], .rt-dragging-outer, .rt-dragging-subplot) .rt-number-square.rt-search-result:not(.rt-non-selected, .rt-selected)
-src/styles/scenes.css:1258: .radial-timeline-svg[data-search-active="true"]:not([data-shift-mode="active"], [data-shift-mode="alien"], .scene-hover, .rt-dragging-outer, .rt-dragging-subplot, .ert-has-reference-selection, [data-timetable-overlay]) :is(.rt-number-square, .rt-number-text):not(.rt-search-result)
-src/styles/scenes.css:1262: .radial-timeline-svg.scene-hover .rt-void-cell
-src/styles/scenes.css:1266: .radial-timeline-svg.scene-hover .rt-number-square.rt-non-selected
-src/styles/scenes.css:1269: .radial-timeline-svg.scene-hover .rt-number-text.rt-non-selected
+src/styles/scenes.css:1146: .radial-timeline-container[data-ert-preview="pinned"] .rt-scene-group:hover .rt-scene-title, .radial-timeline-container[data-ert-preview="pinned"] :is([data-mode=narrative], [data-mode=progress]) .rt-scene-title.rt-selected, .radial-timeline-container[data-ert-preview="pinned"] [data-mode=chronologue] .rt-scene-title-use.rt-selected
+src/styles/scenes.css:1182: .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-scene-path.rt-non-selected:not(.rt-backdrop-segment), .radial-timeline-svg.scene-hover.rt-global-fade .rt-scene-path:not(.rt-selected):not(.rt-backdrop-segment), .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-backdrop-segment:not(:hover)
+src/styles/scenes.css:1188: .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-backdrop-ring-background
+src/styles/scenes.css:1191: .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-backdrop-overlap
+src/styles/scenes.css:1194: .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-backdrop-border
+src/styles/scenes.css:1197: .radial-timeline-svg.scene-hover .rt-scene-title.rt-non-selected, .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-scene-group[data-item-type="Backdrop"]:not(:hover) .rt-backdrop-label
+src/styles/scenes.css:1204: .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-scene-title-use.rt-non-selected
+src/styles/scenes.css:1212: .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-scene-group[data-item-type="Backdrop"]:hover .rt-backdrop-label
+src/styles/scenes.css:1215: .radial-timeline-svg:not([data-shift-mode="active"]):not([data-shift-mode="alien"]) .rt-number-square.rt-search-result:not(.rt-non-selected)
+src/styles/scenes.css:1227: .radial-timeline-svg[data-search-active="true"]:not([data-shift-mode="active"], [data-shift-mode="alien"]) .rt-number-text.rt-search-result:not(.rt-non-selected)
+src/styles/scenes.css:1231: .radial-timeline-svg[data-search-active="true"]:not([data-shift-mode="active"], [data-shift-mode="alien"]) .rt-number-square.rt-search-result:not(.rt-non-selected)
+src/styles/scenes.css:1234: .radial-timeline-svg[data-search-active="true"]:not([data-shift-mode="active"], [data-shift-mode="alien"], .rt-dragging-outer, .rt-dragging-subplot) .rt-number-square.rt-search-result:not(.rt-non-selected, .rt-selected)
+src/styles/scenes.css:1238: .radial-timeline-svg[data-search-active="true"]:not([data-shift-mode="active"], [data-shift-mode="alien"], .scene-hover, .rt-dragging-outer, .rt-dragging-subplot, .ert-has-reference-selection, [data-timetable-overlay]) :is(.rt-number-square, .rt-number-text):not(.rt-search-result)
+src/styles/scenes.css:1242: .radial-timeline-svg.scene-hover .rt-void-cell
+src/styles/scenes.css:1246: .radial-timeline-svg.scene-hover .rt-number-square.rt-non-selected
+src/styles/scenes.css:1249: .radial-timeline-svg.scene-hover .rt-number-text.rt-non-selected
 ```
 
 ### src/styles/grid.css (42)

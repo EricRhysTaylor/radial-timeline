@@ -82,7 +82,6 @@
   --rt-completion-bar-stalled: linear-gradient(90deg, var(--rt-completion-stalled), var(--rt-completion-stalled-soft));
   /* Book-complete is a final celebration surface, not a separate publish stage. */
   --ert-panel-bg: var(--background-primary);
-  --ert-panel-border: var(--background-modifier-border);
   --ert-panel-radius: 12px;
   --ert-panel-radius-lg: calc(var(--ert-panel-radius) + var(--ert-gap-xs));
   --ert-panel-pad: var(--ert-pad-md);
@@ -121,7 +120,6 @@
   --ert-control-pad-y: var(--ert-pad-tight);
   --ert-select-arrow-size: 14px;
   --ert-select-pad-end: 26px;  /* pad-x + arrow-size + 2px breathing room */
-  --ert-control-font-size: var(--font-ui-small, 13px);
   --ert-sup-font-size: 0.9em;
   --ert-sup-gap: 0.12em;
   --ert-control-bg: var(--background-modifier-form-field);
@@ -133,7 +131,6 @@
   --ert-input-width-2digit: 4.75ch;
   --ert-input-width-3digit: 5.75ch;
   --ert-input-width-sm: 10ch;
-  --ert-input-width-md: 18ch;
   --ert-input-width-lg: 24ch;
   --ert-input-width-xl: 48ch;
 

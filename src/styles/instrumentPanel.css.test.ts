@@ -168,6 +168,33 @@ describe('Instrument Panel scope and page previews', () => {
         expect(cascade([header, tools, book], ['max-width']).won['max-width']).toBe(maxWidth);
     });
 
+    it('keeps the shared panel border and shadow off unpinned scene previews', () => {
+        const session = cascadeNode('div', 'ert-timeline-session-panel');
+        const key = cascadeNode('div', 'ert-timeline-subplot-key');
+        const preview = cascadeNode('div', 'ert-scene-details');
+        const pinned = cascadeNode('div', 'ert-scene-details', 'is-pinned');
+        const frame = (...nodes: typeof key[]) => cascade(nodes, ['border-left-color', 'box-shadow']).won;
+        for (const root of [key, session, pinned]) {
+            expect(cascade([root], ['--ert-panel-border']).won['--ert-panel-border']).toBe('var(--background-modifier-border)');
+        }
+        expect(frame(session)).toEqual({ 'border-left-color': 'var(--ert-panel-border)', 'box-shadow': 'var(--shadow-s)' });
+        expect(frame(key, cascadeNode('div', 'ert-timeline-subplot-key__surface'))).toEqual(frame(session));
+        expect(frame(pinned)).toEqual(frame(session));
+        expect(frame(preview)).toEqual({});
+    });
+
+    it('keeps the detached session form on Instrument Panel control defaults', () => {
+        const session = cascadeNode('div', 'ert-timeline-session-panel');
+        const keys = ['--ert-input-width-md', '--ert-control-font-size', '--ert-iconBtn-color'];
+        const defaults = cascade([cascadeNode('div', 'ert-ui')], keys).won;
+        expect(cascade([session], keys).won).toEqual(defaults);
+        expect(defaults['--ert-input-width-md']).toBe('18ch');
+        const field = cascadeNode('select', 'ert-input', 'ert-input--md', 'ert-timeline-session-panel__select');
+        expect(cascade([session, field], ['width', 'min-width', 'font-size']).won).toEqual({
+            width: 'var(--ert-input-width-md)', 'min-width': '0', 'font-size': 'var(--ert-control-font-size)',
+        });
+    });
+
     it('shares fixed spacing with standalone views while compact Settings retains its own density', () => {
         const fixed = ['--ert-gap-cozy', '--ert-gap-loose', '--ert-gap-roomy'];
         for (const name of ['rt-welcome-cards', 'rt-gossamer-runs', 'ert-story-navigator', 'ert-briefing-theme-root']) {

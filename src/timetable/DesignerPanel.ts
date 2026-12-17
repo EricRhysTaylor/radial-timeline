@@ -12,7 +12,7 @@ import { createMarkerId } from '../markers/model';
 import { SetupChecks, canMoveSetup, openSetupDialog, repairSetup } from './designerSetup';
 import { describeError } from '../markers/sceneContext';
 import { noteClasses, toggleConnection, type Idea, type NoteClass, type Thread } from './designerModel';
-import { designerNotes, indexDesigner, type AppearanceRole, type Entry } from './designerIndex';
+import { designerGroups, designerNotes, indexDesigner, type AppearanceRole, type Entry } from './designerIndex';
 import { continuityFile, type Note } from './DesignerStore';
 import type { BookProfile } from '../types/settings';
 
@@ -24,6 +24,9 @@ interface Session {
     selected?: string;
     query: string;
     draft: string;
+    composing?: boolean;
+    focusIdea?: boolean;
+    saving?: boolean;
     pick?: string;
     reviewBook?: string;
     scroll: Map<string, number>;
@@ -41,6 +44,14 @@ function button(el: HTMLElement, label: string, click: () => void, icon?: string
     if (active !== undefined) b.setAttr('aria-pressed', String(active));
     b.onclick = click;
     return b;
+}
+function tool(el: HTMLElement, icon: string, label: string, click: () => void) {
+    const control = el.createEl('button', { attr: { type: 'button' } });
+    setIcon(control, icon);
+    setAccessibleLabel(control, label);
+    setTooltip(control, label);
+    control.onclick = click;
+    return control;
 }
 function pick(el: HTMLElement, label: string, choices: [string,string][], value: string, change?: (id: string) => void) {
     const s = setAccessibleLabel(el.createEl('select'), label);
@@ -93,7 +104,7 @@ export class DesignerPanel extends Component {
     private epoch = 0;
     private timer?: number;
     private checks = new SetupChecks();
-    private draftFocused = false;
+    private searching = false;
     private get store() { return this.plugin.designerStore; }
     constructor(private plugin: RadialTimelinePlugin, private root: HTMLElement, private layout: 'outline'|'panels'|'table',
         private shown: string | undefined, private editing: () => boolean) {
@@ -107,6 +118,7 @@ export class DesignerPanel extends Component {
         const toggle = button(toolbar, msg('title'), () => {
             if (this.editing()) return;
             state.open = !state.open;
+            this.host.toggleClass('is-open', state.open);
             toggle.setAttr('aria-pressed', String(state.open));
             const scroller = this.root.parentElement;
             if (state.open) {
@@ -117,6 +129,8 @@ export class DesignerPanel extends Component {
                 void this.refresh();
             } else {
                 state.pick = undefined;
+                state.composing = state.focusIdea = false;
+                this.searching = false;
                 const restore = state.returnTo;
                 const atTop = scroller && scroller.scrollTop < 1;
                 this.host.hide();
@@ -127,10 +141,9 @@ export class DesignerPanel extends Component {
         toggle.addClass('ert-designer-toggle');
         this.host = this.root.createDiv({ cls: 'ert-designer' });
         this.host.toggle(state.open);
+        this.host.toggleClass('is-open', state.open);
         this.host.onclick = e => e.stopPropagation();
         this.host.onkeydown = e => e.stopPropagation();
-        this.registerDomEvent(this.host, 'focusin', e => { this.draftFocused = Boolean((e.target as Node | null)?.instanceOf(HTMLInputElement)); });
-        this.registerDomEvent(this.host, 'focusout', () => { this.draftFocused = false; });
         this.register(this.store.subscribe(() => this.schedule()));
         this.register(this.plugin.markerStore.subscribe(() => this.schedule()));
         this.registerEvent(this.plugin.app.vault.on('modify', file => {
@@ -153,13 +166,19 @@ export class DesignerPanel extends Component {
         if (state.open) void this.refresh();
     }
     onunload() {
+        // Bases rebuilds the toolbar when saving the inbox changes the vault.
+        const input = this.host?.querySelector('.ert-designer-actions input');
+        if (input && input.ownerDocument.activeElement === input) this.state.focusIdea = true;
         ++this.epoch;
         window.clearTimeout(this.timer);
     }
     private schedule() {
         if (!this.state.open) return;
         window.clearTimeout(this.timer);
-        this.timer = window.setTimeout(() => { if (!this.draftFocused) void this.refresh(); }, 120);
+        this.timer = window.setTimeout(() => {
+            const active = this.host.ownerDocument.activeElement;
+            if (!active?.instanceOf(HTMLInputElement) || !this.host.contains(active)) void this.refresh();
+        }, 120);
     }
     private async refresh() {
         const stamp = ++this.epoch;
@@ -188,6 +207,10 @@ export class DesignerPanel extends Component {
                 }
             }
             this.draw();
+            if (this.state.focusIdea) {
+                this.state.focusIdea = false;
+                this.host.querySelector<HTMLInputElement>('.ert-designer-actions input')?.focus();
+            }
             const top = this.state.scroll.get(this.book);
             if (top !== undefined && this.root.parentElement) {
                 this.root.parentElement.scrollTop = top;
@@ -224,30 +247,34 @@ export class DesignerPanel extends Component {
         const s = this.state;
         if (!s.pick) s.reviewBook = undefined;
         const multi = this.books.length > 1;
-        const threads = this.index.threads;
-        const groups = {
-            all: threads, saved: threads.filter(e => e.thread.tracking === 'off'),
-            open: threads.filter(e => e.thread.tracking === 'open'), resolved: threads.filter(e => e.thread.tracking === 'resolved'),
-        };
+        const groups = designerGroups(this.index.threads, this.ideas);
         this.host.empty();
         const grid = this.host.createDiv({ cls: 'ert-designer-grid' });
         grid.toggleClass('is-compact', !s.matrix && (!multi || !s.strip));
         const left = grid.createDiv();
-        if (multi && s.strip) {
+        this.controls(left, multi, groups);
+        if (multi) {
             const strip = left.createDiv({ cls: 'ert-designer-strip' });
+            strip.toggleClass('is-folded', !s.strip);
             strip.onscroll = () => this.syncColumns(strip);
             const title = strip.createDiv();
-            title.createEl('small', { text: t('designer.count', { count: this.books.length }) });
+            const fold = title.createDiv({ cls: 'ert-designer-book-heading' });
+            const toggle = tool(fold, s.strip ? 'chevron-up' : 'chevron-down', msg(s.strip ? 'hide' : 'show'), () => {
+                s.strip = !s.strip;
+                this.draw();
+            });
+            toggle.setAttr('aria-expanded', String(s.strip));
+            fold.createEl('small', { text: t('designer.count', { count: this.books.length }) });
             const prefix = bookName(this.books[0]).split(' — ')[0];
             const shared = prefix && this.books.every(b => bookName(b).startsWith(prefix + ' — ')) ? prefix : '';
-            title.createEl('strong', { text: shared || msg('saga') });
+            if (s.strip) title.createEl('strong', { text: shared || msg('saga') });
             const palette = assignSubplotColors([...new Set(this.notes.flatMap(n => n.plots))], sharedOwnSubplotColors(this.books));
-            title.createSpan({ text: msg('open') + ' ' + groups.open.length + ' · ' + msg('resolved') + ' ' + groups.resolved.length });
             for (const [i, book] of this.books.entries()) {
                 const label = shared ? bookName(book).slice(shared.length + 3) : bookName(book);
                 const b = button(strip, label, () => this.switchBook(book.id), undefined, book.id === this.book);
                 if (!shared) b.prepend(b.createEl('small', { text: t('designer.volume', { number: i + 1 }) }));
                 setAccessibleLabel(b, bookName(book));
+                if (!s.strip) continue;
                 const entries = this.notes.filter(n => n.book === book.id && n.kind !== 'Marker');
                 const ring = b.createDiv({ cls: 'ert-designer-ring' });
                 const colors = entries.map(n => {
@@ -263,55 +290,15 @@ export class DesignerPanel extends Component {
                 b.createEl('small', { text: t('designer.entries', { count: entries.length }) });
             }
         }
-        const bar = left.createDiv({ cls: 'ert-designer-bar' });
-        if (multi) button(bar, msg(s.strip ? 'hide' : 'show'), () => { s.strip = !s.strip; this.draw(); }, s.strip ? 'chevron-up' : 'chevron-down');
-        button(bar, msg(s.matrix ? 'back' : multi ? 'saga' : 'showThreads'), () => { s.matrix = !s.matrix; this.draw(); }, 'list-tree', s.matrix);
-        const input = setAccessibleLabel(bar.createEl('input', { attr: { placeholder: msg('idea') }, value: s.draft }), msg('idea'));
-        input.oninput = () => { s.draft = input.value; };
-        const capture = () => attempt(async () => {
-            if (!s.draft.trim() || input.disabled) return;
-            input.disabled = true;
-            try {
-                await this.store.capture(s.draft);
-                s.draft = ''; s.pick = undefined; s.matrix = true; s.filter = 'ideas'; s.query = '';
-                await this.refresh();
-                this.host.querySelector<HTMLInputElement>('.ert-designer-bar input')?.focus();
-            } finally { input.disabled = false; }
-        });
-        input.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); capture(); } };
-        button(bar, msg('capture'), capture, 'corner-down-left');
-        button(bar, msg('add'), () => new MarkerNoteModal(this.plugin.app, '', async text => {
-            s.selected = await this.store.create(this.book, 'Marker', text);
-            s.pick = undefined; s.matrix = true; s.filter = 'all'; this.schedule();
-        }, msg('add')).open(), 'flag');
         this.body = left.createDiv({ cls: 'ert-designer-body' });
         if (s.pick) {
             this.body.createSpan({ text: msg('chooseLink') });
             button(this.body, msg('cancel'), () => { s.pick = undefined; this.draw(); });
         } else if (s.matrix) {
-            const tabs = this.body.createDiv({ cls: 'ert-designer-bar' });
-            for (const [filter,list] of Object.entries({ all: groups.all, ideas: this.ideas, saved: groups.saved, open: groups.open, resolved: groups.resolved })) {
-                button(tabs, msg(filter) + ' ' + (list.length + (filter === 'all' ? this.ideas.length : 0)), () => { s.filter = filter; this.draw(); }, undefined, s.filter === filter);
-            }
-            const search = setAccessibleLabel(tabs.createEl('input', { attr: { placeholder: msg('search') }, value: s.query }), msg('search'));
-            const list = this.body.createDiv({ cls: 'ert-designer-list' });
-            const render = () => {
-                list.empty();
-                const match = (text: string) => text.toLowerCase().includes(s.query.trim().toLowerCase());
-                if (s.filter === 'all' || s.filter === 'ideas') {
-                    for (const i of this.ideas.slice().reverse()) if (match(i.text)) button(list, i.text, () => this.select('idea:' + i.id), 'feather', s.selected === 'idea:' + i.id);
-                }
-                if (s.filter !== 'ideas') {
-                    for (const entry of groups[s.filter as keyof typeof groups]) {
-                        if (match([entry.title, entry.note?.synopsis, entry.marker?.note, entry.source?.file.basename].join(' '))) this.matrixRow(list, entry);
-                    }
-                }
-                if (!list.childElementCount) list.createSpan({ text: msg('empty') });
-            };
-            search.oninput = () => { s.query = search.value; render(); };
-            render();
+            this.body.createDiv({ cls: 'ert-designer-list' });
+            this.renderList(groups);
         } else {
-            const pending = groups.open.filter(e => this.index.review(e, this.book));
+            const pending = this.index.threads.filter(e => this.index.review(e, this.book));
             if (pending.length) this.body.createSpan({ text: msg('here') });
             for (const e of pending) button(this.body, e.title, () => this.select(e.key), 'flag');
         }
@@ -322,6 +309,112 @@ export class DesignerPanel extends Component {
         if (idea) this.ideaDetail(inspector, idea);
         else if (entry) this.inspect(inspector, entry);
         else inspector.createEl('p', { text: msg('select') });
+    }
+
+    private controls(left: HTMLElement, multi: boolean, groups: ReturnType<typeof designerGroups>) {
+        const s = this.state;
+        const bar = left.createDiv({ cls: 'ert-designer-controls' });
+        const views = bar.createDiv({ cls: 'ert-designer-views' });
+        for (const matrix of [false, true]) {
+            const name = matrix ? multi ? 'saga' : 'showThreads' : 'back';
+            button(views, msg(name), () => {
+                s.matrix = matrix;
+                s.pick = undefined;
+                this.draw();
+            }, undefined, !s.pick && s.matrix === matrix);
+        }
+        if (s.pick) return;
+        if (s.matrix) {
+            const filters = bar.createDiv({ cls: 'ert-designer-filters' });
+            const menu = filters.createDiv({ cls: 'ert-designer-filter-menu' });
+            setIcon(menu.createSpan({ attr: { 'aria-hidden': 'true' } }), 'list-filter');
+            const options: [string,string][] = groups.map(group => [group.key, msg(group.key) + ' (' + group.count + ')']);
+            const filter = pick(menu, msg('filter'), options, s.filter, value => {
+                s.filter = value;
+                this.draw();
+                this.host.querySelector<HTMLSelectElement>('.ert-designer-filters select')?.focus();
+            });
+            setIcon(menu.createSpan({ attr: { 'aria-hidden': 'true' } }), 'chevron-down');
+            setTooltip(filter, msg('filter'));
+            if (this.searching || s.query) {
+                const input = setAccessibleLabel(filters.createEl('input', {
+                    type: 'search', attr: { placeholder: msg('search') }, value: s.query,
+                }), msg('search'));
+                input.oninput = () => { s.query = input.value; this.renderList(groups); };
+                const close = () => {
+                    s.query = '';
+                    this.searching = false;
+                    this.draw();
+                    this.host.querySelector<HTMLButtonElement>('.ert-designer-filters button')?.focus();
+                };
+                input.onkeydown = e => { if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); close(); } };
+                tool(filters, 'x', msg('closeSearch'), close);
+            } else tool(filters, 'search', msg('search'), () => {
+                this.searching = true;
+                this.draw();
+                this.host.querySelector<HTMLInputElement>('.ert-designer-filters input')?.focus();
+            });
+        }
+        const actions = bar.createDiv({ cls: 'ert-designer-actions' });
+        if (!s.composing) {
+            button(actions, msg(s.draft ? 'resumeIdea' : 'jot'), () => {
+                s.composing = true;
+                this.draw();
+                this.host.querySelector<HTMLInputElement>('.ert-designer-actions input')?.focus();
+            }, 'feather');
+            button(actions, msg('add'), () => new MarkerNoteModal(this.plugin.app, '', async text => {
+                s.selected = await this.store.create(this.book, 'Marker', text);
+                s.matrix = true; s.filter = 'all'; s.query = ''; this.schedule();
+            }, msg('add')).open(), 'flag');
+            return;
+        }
+        const input = setAccessibleLabel(actions.createEl('input', { attr: { placeholder: msg('idea') }, value: s.draft }), msg('idea'));
+        const capture = () => attempt(async () => {
+            if (!s.draft.trim() || s.saving) return;
+            s.saving = input.readOnly = true;
+            try {
+                const id = await this.store.capture(s.draft);
+                s.selected = 'idea:' + id;
+                s.focusIdea = s.composing;
+                s.draft = ''; s.matrix = true; s.filter = 'ideas'; s.query = '';
+                this.searching = false;
+                if (this.host.isConnected) await this.refresh();
+            } finally { s.saving = input.readOnly = false; }
+        });
+        const close = () => {
+            s.composing = s.focusIdea = false;
+            this.draw();
+            this.host.querySelector<HTMLButtonElement>('.ert-designer-actions button')?.focus();
+        };
+        const save = tool(actions, 'corner-down-left', msg('capture'), capture);
+        save.disabled = !s.draft.trim();
+        tool(actions, 'x', msg('closeIdea'), close);
+        input.oninput = () => { s.draft = input.value; save.disabled = !s.draft.trim(); };
+        input.onkeydown = e => {
+            if (e.isComposing) return;
+            if (e.key === 'Enter') capture();
+            if (e.key === 'Escape') close();
+        };
+    }
+
+    private renderList(groups: ReturnType<typeof designerGroups>) {
+        const s = this.state;
+        const list = this.body.querySelector<HTMLElement>('.ert-designer-list');
+        if (!list) return;
+        list.empty();
+        const group = groups.find(g => g.key === s.filter) ?? groups[0];
+        const query = s.query.trim().toLowerCase();
+        for (const idea of group.ideas) {
+            if (!idea.text.toLowerCase().includes(query)) continue;
+            button(list, idea.text, () => this.select('idea:' + idea.id), 'feather', s.selected === 'idea:' + idea.id);
+        }
+        for (const e of group.threads) {
+            const text = [e.title, e.note?.synopsis, e.marker?.note, e.source?.file.basename].join(' ');
+            if (text.toLowerCase().includes(query)) this.matrixRow(list, e);
+        }
+        if (!list.childElementCount) list.createSpan({ text: msg(query ? 'noMatches' : 'empty') });
+        const header = this.host.querySelector<HTMLElement>('.ert-designer-strip');
+        if (header) this.syncColumns(header);
     }
 
     private syncColumns(source: HTMLElement) {

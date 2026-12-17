@@ -48,7 +48,6 @@
 .ert-designer-inspector blockquote { padding-inline-start: var(--size-4-3); border-inline-start: 2px solid var(--text-accent); }
 .ert-designer-bar { display: flex; gap: var(--size-4-1); align-items: center; flex-wrap: wrap; padding: var(--size-2-3) var(--size-4-2); }
 .ert-designer-inspector .ert-designer-bar { padding: 0; }
-.ert-designer-bar input { flex: 1 1 130px; min-width: 110px; }
 .ert-designer-bar select { min-width: 0; max-width: 100%; }
 .ert-designer-strip {
     display: grid;
@@ -67,8 +66,83 @@
 .ert-designer-thread > button { flex-direction:row; padding:var(--size-2-3); }
 .ert-designer-thread > button:first-child { justify-content:start; }
 .ert-designer-thread > button:first-child span { text-align:start; }
-.ert-designer-list > button { display:flex; width:100%; }
-.ert-designer-body:not(:empty) { padding-block:var(--size-4-1); }
+/* The Outline shelf keeps its document links and tools when the designer closes. */
+.ert-designer.is-open ~ .ert-outline-documents { display: none; }
+.ert-designer-controls, .ert-designer-views, .ert-designer-filters, .ert-designer-actions, .ert-designer-book-heading {
+    display: flex;
+    align-items: center;
+    gap: var(--size-4-1);
+}
+.ert-designer-controls {
+    flex-wrap: wrap;
+    padding: var(--size-4-2);
+    gap: var(--size-4-2);
+    border-block-end: 1px solid var(--background-modifier-border);
+}
+.ert-designer-controls button { color: var(--text-muted); }
+.ert-designer-views {
+    border-radius: var(--radius-m);
+    background: var(--background-secondary);
+    padding: var(--size-2-1);
+    gap: 0;
+}
+.ert-designer-views button {
+    font-weight: var(--font-medium);
+    padding: var(--size-4-1) var(--size-4-3);
+}
+.ert-designer-actions { margin-inline-start: auto; }
+.ert-designer-actions, .ert-designer-filters {
+    max-width: 100%;
+    min-width: 0;
+}
+.ert-designer-filters {
+    padding-inline-start: var(--size-4-2);
+    color: var(--text-muted);
+}
+.ert-designer-filter-menu {
+    display: flex;
+    align-items: center;
+    position: relative;
+    min-width: 0;
+}
+.ert-designer-filter-menu > span:not([hidden]) {
+    display: inline-flex;
+    position: absolute;
+    pointer-events: none;
+    color: var(--text-muted);
+}
+.ert-designer-filter-menu > span:first-child { inset-inline-start: var(--size-4-2); }
+.ert-designer-filter-menu > span:last-child { inset-inline-end: var(--size-4-2); }
+.ert-designer-filter-menu select {
+    appearance: none;
+    background: transparent;
+    box-shadow: none;
+    border: 1px solid var(--background-modifier-border);
+    padding-inline: 26px;
+    min-width: 0;
+    font-size: var(--font-ui-small);
+}
+.ert-designer-controls input {
+    min-width: 0;
+    height: var(--input-height);
+    font-size: var(--font-ui-small);
+}
+.ert-designer-filters input { width: min(16cqw, 160px); }
+.ert-designer-actions input { width: clamp(150px, 21cqw, 245px); }
+.ert-designer-book-heading button { padding: var(--size-2-1); color: var(--text-muted); }
+.ert-designer-strip.is-folded > button, .ert-designer-strip.is-folded > div {
+    padding-block: var(--size-4-1);
+    font-size: var(--font-ui-small);
+}
+.ert-designer-list > button {
+    width: 100%;
+    justify-content: flex-start;
+    padding: var(--size-4-2) var(--size-4-3);
+    border-block-end: 1px solid var(--background-modifier-border);
+    border-radius: 0;
+}
+.ert-designer-list > button svg { color: var(--color-orange); }
+.ert-designer-list > span { display: block; padding: var(--size-4-3); }
 .ert-designer button svg,.ert-designer-toggle svg { display:block; width:15px; height:15px; }
 .ert-designer button span:has(svg) {
     flex: none;

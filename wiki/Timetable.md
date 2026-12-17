@@ -169,16 +169,16 @@ The layout and panel size are saved with the view. The image choices (**Image**,
 
 ## Book Designer
 
-Open **Book Designer** in the Timetable toolbar. Table, Panels and Outline keep their usual controls. Close Book Designer with the same button. The standalone setup command is still available.
+Open **Book Designer** in the Timetable toolbar. Choose **Manuscript** to work in the current book or **Saga** to follow threads across books. The Outline documents tray stays hidden until you close Book Designer with the same toolbar button. Your attached documents stay in place. The standalone setup command is still available.
 
-- Type a thought in **Jot an idea** and press Enter. Ideas are lines in `Radial Timeline/Book Designer/Ideas.md`. Leave the block ID at the end of each line intact. Choose **Develop idea** to give it a note. Check **Keep the idea for reuse** to try another version later.
+- Choose **Jot idea**, type a thought and press Enter. Keep typing to capture another idea. Escape closes the field and keeps unfinished text in the current view. Ideas are lines in `Radial Timeline/Book Designer/Ideas.md`. Leave the block ID at the end of each line intact. Choose **Develop idea** to give it a note. Check **Keep the idea for reuse** to try another version later.
 - Choose a note or select its row to inspect it. **Marker**, **Sketch** and **Scene** change the class of that note. Its draft, ID and filename stay in place. Use the act selector to change its act. Choosing another book previews a file move. Check the destination before confirming. A note that a passage marker relies on must stay in its original book.
 - Choose **New marker** for a standalone detail or **Mark a detail** on a scene or sketch to keep a connection to it. See [Manuscript Markers](Manuscript-Markers) for passage selections and older markers.
-- **Saved** includes untracked markers and subplots. Change **Tracking** to **Open** for a question you want to revisit. Only you mark it **Resolved**.
+- In Saga, open **All items** to filter by **Ideas**, **Untracked**, **Open** or **Resolved**. The number next to each filter counts items in that group. Search narrows the selected group. **Untracked** includes markers and subplots with tracking turned off. Change **Tracking** to **Open** for a question you want to revisit. Only you mark it **Resolved**.
 
 ### Follow a thread across books
 
-Select a book ring to switch the manuscript below. The count includes scenes and sketches. **Hide books** makes room for drafting. **Saga** shows where each subplot or marker appears. A blank cell means there is no recorded appearance. With one book, choose **Show threads** instead.
+Select a book ring to switch the manuscript below. The count includes scenes and sketches. Use the chevron beside the book count to hide the rings and keep the column headings. **Saga** shows where each subplot or marker appears. A blank cell means there is no recorded appearance. With one book, choose **Threads** instead.
 
 Suppose you mark a clue in Book 1 and want to revisit it in Book 3. Set **Tracking** to **Open** and **Review in** to Book 3. The original passage stays under **Setup** in Book 1.
 

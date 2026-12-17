@@ -8,7 +8,7 @@ import { type ManuscriptMarker } from '../markers/model';
 import { buildTableRow } from './timetableModel';
 import { orderSketches, type PlacementItem } from './sketchPlacement';
 import { type Note } from './DesignerStore';
-import { type Continuity, type Thread, threadFor } from './designerModel';
+import { type Continuity, type Idea, type Thread, threadFor } from './designerModel';
 
 export function designerNotes(plugin: RadialTimelinePlugin, books: BookProfile[]): Note[] {
     const { app, settings } = plugin;
@@ -50,6 +50,19 @@ export interface Entry {
     missing: string[];
     source?: Note;
     legacy?: boolean;
+}
+
+export function designerGroups(threads: Entry[], inbox: Idea[]) {
+    const ideas = inbox.slice().reverse();
+    const group = (key: string, entries: Entry[], items: Idea[] = []) =>
+        ({ key, threads: entries, ideas: items, count: entries.length + items.length });
+    return [
+        group('all', threads, ideas),
+        group('ideas', [], ideas),
+        group('untracked', threads.filter(e => e.thread.tracking === 'off')),
+        group('open', threads.filter(e => e.thread.tracking === 'open')),
+        group('resolved', threads.filter(e => e.thread.tracking === 'resolved')),
+    ];
 }
 
 export type AppearanceRole = 'setup' | 'planned' | 'echo' | 'payoff' | 'marker' | 'scene';

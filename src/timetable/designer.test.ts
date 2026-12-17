@@ -3,7 +3,7 @@ import type { TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { type ManuscriptMarker } from '../markers/model';
 import { DesignerStore, continuityFile, ideasFile, type Note } from './DesignerStore';
-import { indexDesigner } from './designerIndex';
+import { designerGroups, indexDesigner } from './designerIndex';
 import { addIdea, emptyContinuity, inbox, noteClasses, noteFields, readContinuity, removeIdea, reviseNote, threadFor, toggleConnection } from './designerModel';
 import { buildTableRow } from './timetableModel';
 
@@ -153,10 +153,10 @@ describe('Book Designer migration', () => {
     it('keeps forty captures in one inbox, preserving unrelated text', async () => {
         const f = fixture();
         f.files.set(ideasFile,'# My thoughts\r\n');
-        await Promise.all(Array.from({length:40}, (_,i)=>f.store.capture('Idea '+i)));
+        const ids = await Promise.all(Array.from({length:40}, (_,i)=>f.store.capture('Idea '+i)));
         const raw = f.files.get(ideasFile)!;
         expect(f.files.size).toBe(2);
-        expect(inbox(raw)).toHaveLength(40);
+        expect(inbox(raw).map(i => i.id)).toEqual(ids);
         expect(removeIdea(raw,inbox(raw)[0])).toMatch(/^# My thoughts\r\n- Idea 1 /);
         expect(() => addIdea(raw,'Duplicate',inbox(raw)[0].id)).toThrow();
     });
@@ -306,5 +306,24 @@ describe('Saga marker roles', () => {
         data.adoptions = [];
         expect(show([sketch]).roles).toEqual(['planned']);
         expect(show([scene]).roles).toEqual(['scene']);
+    });
+});
+
+describe('Book Designer filters', () => {
+    it('counts each idea and thread once and keeps untracked items separate from open questions', () => {
+        const data = emptyContinuity();
+        const notes = ['scn_11111111','scn_22222222','scn_33333333'].map((id): Note =>
+            ({ id, book:'one', kind:'Marker', file:file(id+'.md'), act:null, synopsis:'', plots:['Mystery'] }));
+        data.threads.push({ ...threadFor(data,notes[0].id!), tracking:'open' },
+            { ...threadFor(data,notes[1].id!), tracking:'resolved' });
+        const { threads } = indexDesigner(notes,[],data);
+        const ideas = inbox(addIdea(addIdea('', 'First', 'first'), 'Second', 'second'));
+        const groups = designerGroups(threads,ideas);
+        expect(groups.map(g => [g.key,g.count])).toEqual([
+            ['all',6], ['ideas',2], ['untracked',2], ['open',1], ['resolved',1],
+        ]);
+        expect(groups[0].ideas.map(i => i.text)).toEqual(['Second','First']);
+        expect(groups[2].threads.map(e => e.key)).toEqual([notes[2].id,'plot:Mystery']);
+        expect(ideas[0].text).toBe('First');
     });
 });

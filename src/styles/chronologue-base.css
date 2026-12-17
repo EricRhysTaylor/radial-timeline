@@ -10,8 +10,6 @@
   stroke-width: 1;
 }
 
-/* Chronologue time labels */
-
 /* Chronologue warning for scenes without When field */
 .rt-chronologue-warning .rt-scene-path {
   stroke: var(--text-error);
@@ -52,18 +50,11 @@
 }
 
 .rt-chronologue-duration-ticks .rt-duration-arc-overlap {
-  stroke: #ff9900;
-  stroke-width: 6px;
+  stroke: var(--ert-color-amber);
 }
 
 .rt-chronologue-duration-ticks .rt-duration-arc-unparseable {
   stroke: var(--rt-color-due);
-  stroke-width: 6px;
-}
-
-.rt-chronologue-duration-ticks .rt-duration-arc-ongoing:not(.rt-duration-arc-overlap) {
-  stroke: var(--text-muted);
-  stroke-width: 6px;
 }
 
 /* Discontinuity marker text "∞" */

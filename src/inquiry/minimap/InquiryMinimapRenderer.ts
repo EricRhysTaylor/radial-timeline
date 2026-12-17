@@ -666,7 +666,6 @@ export class InquiryMinimapRenderer {
         this.minimapTokenCapStartCap?.classList.remove('is-warning-capacity', 'is-over-capacity');
         this.minimapTokenCapEndCap?.classList.remove('is-warning-capacity', 'is-over-capacity');
         this.minimapTokenCapCachedOverlay?.classList.add('ert-hidden');
-        this.minimapTokenCapCachedOverlay?.classList.remove('is-stub');
         this.minimapTokenCapCachedOverlay?.setAttribute('width', '0');
         this.minimapStagesGroup?.classList.add('ert-hidden');
         this.minimapPassLabel?.classList.add('ert-hidden');
@@ -787,7 +786,6 @@ export class InquiryMinimapRenderer {
         // and the overlay must stay hidden. See googleProvider.deriveCacheResult.
         if (reuseState !== 'warm') {
             this.minimapTokenCapCachedOverlay.classList.add('ert-hidden');
-            this.minimapTokenCapCachedOverlay.classList.remove('is-stub');
             this.minimapTokenCapCachedOverlay.setAttribute('width', '0');
             return;
         }
@@ -804,24 +802,15 @@ export class InquiryMinimapRenderer {
 
         if (!hasRealCacheMetric) {
             this.minimapTokenCapCachedOverlay.classList.add('ert-hidden');
-            this.minimapTokenCapCachedOverlay.classList.remove('is-stub');
             this.minimapTokenCapCachedOverlay.setAttribute('width', '0');
             return;
         }
         const barWidth = this.minimapLayout.length * Math.min(Math.max(fillRatio, 0), 1);
         const overlayWidth = barWidth * Math.min(cachedRatio, 1);
-        if (overlayWidth < 1) {
-            // Proven reuse but too thin to paint a proportional bar — a small
-            // marker is honest here because the payload DID confirm reuse.
-            this.minimapTokenCapCachedOverlay.classList.remove('ert-hidden');
-            this.minimapTokenCapCachedOverlay.classList.add('is-stub');
-            this.minimapTokenCapCachedOverlay.setAttribute('x', this.minimapLayout.startX.toFixed(2));
-            this.minimapTokenCapCachedOverlay.setAttribute('width', String(CACHE_STUB_PX));
-            return;
-        }
-        this.minimapTokenCapCachedOverlay.classList.remove('ert-hidden', 'is-stub');
+        // Show a compact marker when confirmed reuse is too small to paint to scale.
+        this.minimapTokenCapCachedOverlay.classList.remove('ert-hidden');
         this.minimapTokenCapCachedOverlay.setAttribute('x', this.minimapLayout.startX.toFixed(2));
-        this.minimapTokenCapCachedOverlay.setAttribute('width', overlayWidth.toFixed(2));
+        this.minimapTokenCapCachedOverlay.setAttribute('width', overlayWidth < 1 ? String(CACHE_STUB_PX) : overlayWidth.toFixed(2));
     }
 
     updateExecutionPassSegments(plan: PassPlanResult | null, progress: InquiryRunProgressEvent | null): void {

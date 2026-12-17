@@ -28,7 +28,6 @@
   /* Neutral defaults for surfaces; skins override as needed */
   --ert-accent: var(--interactive-accent);
   --ert-pro-accent-color: var(--rt-pro-color, #d946ef);
-  --ert-pro-accent-border: color-mix(in srgb, var(--ert-pro-accent-color) 35%, transparent);
   --ert-pro-gradient-primary: linear-gradient(135deg, #9333ea, #6366f1);
   --ert-alert-info-color: #3b82f6;
   --ert-alert-success-fallback: #22c55e;
@@ -2895,8 +2894,7 @@
   display: flex;
   flex-direction: column;
   max-height: 90vh;
-  /* Safety net: modals without an explicit size class must never span the viewport.
-     Modals pick one of the four canonical size tiers (--sm/--md/--lg/--xl). */
+  /* Keep unsized dialogs within the viewport. */
   width: min(580px, 92vw);
 }
 
@@ -2915,38 +2913,19 @@
   --ert-badgePill-shadow: none;
 }
 
-/* Four canonical Instrument Panel modal size tiers */
+/* Shared shell sizes and named dialog overrides. */
 .ert-ui.ert-modal-shell--sm.modal {
-  width: 440px;
-  max-width: 92vw;
   max-height: 85vh;
 }
 
-.ert-ui.ert-modal-shell--md.modal {
-  width: 580px;
-  max-width: 92vw;
-  max-height: 88vh;
-}
-
-.ert-ui.ert-modal-shell--lg.modal {
-  width: 780px;
-  max-width: 94vw;
-  max-height: 90vh;
-}
-
-.ert-ui.ert-modal-shell--xl.modal {
-  width: 960px;
-  max-width: 96vw;
-  max-height: 92vh;
-}
-
-/* Per-modal width mappings aligned to the 4 Instrument Panel tiers */
+.ert-ui.ert-modal-shell--sm.modal,
 .ert-ui.ert-modal--ensure-first-book.modal,
 .ert-ui.ert-modal--system-edit.modal {
   width: 440px;
   max-width: 92vw;
 }
 
+.ert-ui.ert-modal-shell--md.modal,
 .ert-ui.ert-modal--scene-analysis-confirm.modal,
 .ert-ui.ert-modal--book-setup.modal,
 .ert-ui.ert-modal--gossamer-normalize-confirm.modal,
@@ -2958,6 +2937,7 @@
   max-height: 88vh;
 }
 
+.ert-ui.ert-modal-shell--lg.modal,
 .ert-ui.ert-timeline-audit-modal-shell.modal,
 .ert-ui.ert-timeline-repair-modal-shell.modal,
 .ert-ui.ert-modal--scene-release-consent.modal,
@@ -3344,12 +3324,6 @@
 .ert-ui .ert-modal-tag__icon svg {
   width: 12px;
   height: 12px;
-}
-
-.ert-ui .ert-modal-tag--pro {
-  border-color: var(--ert-pro-accent-border);
-  background: color-mix(in srgb, var(--ert-pro-accent-color) 10%, var(--background-secondary));
-  color: var(--ert-pro-accent-color);
 }
 
 .ert-ui .ert-modal-tag--warn {

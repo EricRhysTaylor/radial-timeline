@@ -20,6 +20,7 @@ describe('Instrument Panel scope and page previews', () => {
             postcss.parse(css).walkRules(rule => {
                 for (const selector of rule.selectors) {
                     if (/\.ert-ui\.ert-scope--settings\s+\.ert-settings-root\b/.test(selector)
+                        || /\.ert-ui\s+\.ert-[\w-]+\.modal\b/.test(selector)
                         || /\.ert-ui\s+\.ert-(?:scope--modal|modal-shell)\b/.test(selector)
                         || /\.ert-scope--modal\s+\.ert-modal--template-pack\b/.test(selector)) {
                         stale.push(file + ' ' + selector);
@@ -150,14 +151,37 @@ describe('Instrument Panel scope and page previews', () => {
         });
     });
 
-    it('overrides stage colors on overdue targets without filling the marker', () => {
+    it('colors only incomplete focused targets with the warning ink', () => {
+        const target = (...states: string[]) => cascade([
+            cascadeNode('svg', 'ert-ui', 'ert-inquiry-svg'),
+            cascadeNode('g', 'ert-inquiry-minimap-tick', 'is-target', ...states),
+            cascadeNode('text', 'ert-inquiry-minimap-target-letter'),
+        ], ['display', 'fill']).won;
+        expect(target()).toEqual({ display: 'block', fill: 'var(--text-normal)' });
+        expect(target('is-target-role-validation-warning')).toEqual({ display: 'block', fill: 'var(--ert-inquiry-ai-warning)' });
+    });
+
+    it.each([
+        ['ert-modal-shell--sm', '', '440px', '92vw', '85vh'],
+        ['ert-modal-shell--md', '', '580px', '92vw', '88vh'],
+        ['ert-modal-shell--lg', '', '780px', '94vw', '90vh'],
+        ['ert-modal-shell--md', 'ert-modal--import-template', '780px', '94vw', '90vh'],
+        ['ert-modal--book-designer', '', '960px', '96vw', '92vh'],
+    ])('keeps shell dimensions for %s %s', (size, dialog, width, maxWidth, maxHeight) => {
+        const shell = cascadeNode('div', 'ert-ui', 'modal', 'ert-modal-shell', ...[size, dialog].filter(Boolean));
+        expect(cascade([shell], ['width', 'max-width', 'max-height']).won).toEqual({
+            width, 'max-width': maxWidth, 'max-height': maxHeight,
+        });
+    });
+
+    it.each(['Zero', 'Author', 'House', 'Press'])('overrides %s on overdue targets without filling the marker', stage => {
         for (const kind of ['tick', 'marker']) {
             const paint = (...states: string[]) => cascade([
                 cascadeNode('div', 'radial-timeline-container'),
                 cascadeNode('svg', 'radial-timeline-svg'),
-                cascadeNode(kind === 'tick' ? 'line' : 'rect', 'target-date-' + kind, 'target-stage-house', ...states),
+                cascadeNode(kind === 'tick' ? 'line' : 'rect', 'target-date-' + kind, 'target-stage-' + stage.toLowerCase(), ...states),
             ], ['stroke', 'fill']).won;
-            expect(paint().stroke).toBe('var(--rt-publishStageColors-House)');
+            expect(paint().stroke).toBe('var(--rt-publishStageColors-' + stage + ')');
             expect(paint('target-overdue').stroke).toBe('var(--rt-color-due)');
             if (kind === 'marker') expect(paint('target-overdue').fill).toBe('none');
         }

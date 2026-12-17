@@ -661,7 +661,7 @@
   height: 18px;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: #111;
+  background: var(--ert-color-near-black);
   border: 2px solid rgba(255, 255, 255, 0.75);
   box-shadow: 0 8px 18px color-mix(in srgb, var(--rt-legacy-black) 35%, transparent);
   cursor: grab;
@@ -986,7 +986,7 @@
 .ert-pulse-progress-bar {
   height: 100%;
   width: var(--progress-width, 0%);
-  --_progress-glow: #ff9900;
+  --_progress-glow: var(--ert-color-amber);
   background: linear-gradient(90deg, var(--_progress-glow), #ff5e00);
   border-radius: 4px;
   transition: width 0.3s ease-out;
@@ -2020,8 +2020,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
    on the right. Each column scrolls independently.
    ───────────────────────────────────────────────────────────────────── */
 
-.ert-ui.ert-style-wizard-modal.modal,
-.ert-ui .ert-style-wizard-modal.modal {
+.ert-ui.ert-style-wizard-modal.modal {
   width: min(1050px, 96vw);
   max-width: 96vw;
   height: min(700px, 92vh);
@@ -2586,8 +2585,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 }
 
 /* LatexPreviewModal — full-LaTeX viewer launched from the wizard footer. */
-.ert-ui.ert-latex-preview-modal.modal,
-.ert-ui .ert-latex-preview-modal.modal {
+.ert-ui.ert-latex-preview-modal.modal {
   width: min(820px, 94vw);
   max-width: 94vw;
   max-height: calc(100vh - var(--ert-pad-3xl) - var(--ert-pad-3xl) - var(--ert-pad-xl));

@@ -280,7 +280,6 @@
 }
 
 .radial-timeline-container :is(.target-date-tick, .target-date-marker) {
-  stroke: #00cc00;
   stroke-width: 2px;
 }
 

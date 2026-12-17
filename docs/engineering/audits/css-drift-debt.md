@@ -1,16 +1,16 @@
 # CSS Drift Debt
 
-Generated: 2026-12-17T07:45:45.507Z
+Generated: 2026-12-17T13:54:47.013Z
 
 Run `node scripts/css-drift-report.mjs` to refresh this list. It includes each source stylesheet under `src/styles` once.
 
 ## Totals
 
-- **Total WARN hits:** 486
+- **Total WARN hits:** 476
 - `spacing-px`: 7
-- `raw-hex`: 32
+- `raw-hex`: 26
 - `shadow-rgba`: 0
-- `rt-legacy`: 447
+- `rt-legacy`: 443
 
 ## How to work a rule
 
@@ -46,13 +46,13 @@ src/styles/features/onboarding.css:519: padding: var(--ert-gap-xs) var(--ert-pad
 ### src/styles/inquiry.css (1)
 
 ```
-src/styles/inquiry.css:3272: padding: 0 22px
+src/styles/inquiry.css:3261: padding: 0 22px
 ```
 
 ### src/styles/rt-ui.css (1)
 
 ```
-src/styles/rt-ui.css:2269: padding: 0 var(--ert-pad-cozy) 0 9px
+src/styles/rt-ui.css:2268: padding: 0 var(--ert-pad-cozy) 0 9px
 ```
 
 ### src/styles/timeline.css (1)
@@ -61,24 +61,23 @@ src/styles/rt-ui.css:2269: padding: 0 var(--ert-pad-cozy) 0 9px
 src/styles/timeline.css:1813: padding: var(--size-4-2) var(--ert-gap-cozy) 9px
 ```
 
-## `raw-hex` (32)
+## `raw-hex` (26)
 
 
-### src/styles/inquiry.css (12)
+### src/styles/inquiry.css (11)
 
 ```
 src/styles/inquiry.css:173: stroke: #ff3cff;
 src/styles/inquiry.css:287: fill: color-mix(in srgb, var(--ert-inquiry-ai-success) 96%, #f0fff4 4%);
-src/styles/inquiry.css:312: fill: color-mix(in srgb, var(--ert-inquiry-ai-success) 96%, #eaffef 4%);
-src/styles/inquiry.css:664: fill: var(--background-primary, #1e1e1e);
-src/styles/inquiry.css:986: stroke: var(--ert-inquiry-zone-stroke, #d6c3ad);
-src/styles/inquiry.css:1004: fill: #8a8a8a;
-src/styles/inquiry.css:1320: fill: color-mix(in srgb, var(--text-normal) 84%, #f1dcc2);
-src/styles/inquiry.css:1329: stroke: color-mix(in srgb, var(--text-muted) 66%, #e8c9a6);
-src/styles/inquiry.css:1337: fill: color-mix(in srgb, var(--text-normal) 72%, #d9b489);
-src/styles/inquiry.css:1350: fill: color-mix(in srgb, var(--text-muted) 72%, #d2ae87);
-src/styles/inquiry.css:1358: fill: color-mix(in srgb, var(--text-muted) 56%, #bf9b72);
-src/styles/inquiry.css:1600: fill: var(--text-error, #e06666);
+src/styles/inquiry.css:654: fill: var(--background-primary, #1e1e1e);
+src/styles/inquiry.css:976: stroke: var(--ert-inquiry-zone-stroke, #d6c3ad);
+src/styles/inquiry.css:994: fill: #8a8a8a;
+src/styles/inquiry.css:1310: fill: color-mix(in srgb, var(--text-normal) 84%, #f1dcc2);
+src/styles/inquiry.css:1319: stroke: color-mix(in srgb, var(--text-muted) 66%, #e8c9a6);
+src/styles/inquiry.css:1327: fill: color-mix(in srgb, var(--text-normal) 72%, #d9b489);
+src/styles/inquiry.css:1340: fill: color-mix(in srgb, var(--text-muted) 72%, #d2ae87);
+src/styles/inquiry.css:1348: fill: color-mix(in srgb, var(--text-muted) 56%, #bf9b72);
+src/styles/inquiry.css:1590: fill: var(--text-error, #e06666);
 ```
 
 ### src/styles/grid.css (7)
@@ -93,29 +92,26 @@ src/styles/grid.css:210: fill: #f5f5f5;
 src/styles/grid.css:304: color: var(--text-muted, #666666);
 ```
 
-### src/styles/pulse.css (5)
+### src/styles/pulse.css (4)
 
 ```
-src/styles/pulse.css:664: background: #111;
 src/styles/pulse.css:990: background: linear-gradient(90deg, var(--_progress-glow), #ff5e00);
 src/styles/pulse.css:998: background: linear-gradient(90deg, var(--_progress-glow), #0fb069);
 src/styles/pulse.css:1451: color: var(--text-error, var(--color-red, #ff6b6b));
 src/styles/pulse.css:1530: color: var(--text-success, var(--color-green, #6ddccf));
 ```
 
-### src/styles/briefing.css (3)
+### src/styles/briefing.css (2)
 
 ```
 src/styles/briefing.css:350: color: var(--ert-briefing-stale-fg, #9a3412);
 src/styles/briefing.css:358: color: #fbbf24;
-src/styles/briefing.css:775: color: #111;
 ```
 
-### src/styles/chronologue-base.css (2)
+### src/styles/chronologue-base.css (1)
 
 ```
-src/styles/chronologue-base.css:55: stroke: #ff9900;
-src/styles/chronologue-base.css:122: fill: #cccccc;
+src/styles/chronologue-base.css:113: fill: #cccccc;
 ```
 
 ### src/styles/drag.css (1)
@@ -124,23 +120,11 @@ src/styles/chronologue-base.css:122: fill: #cccccc;
 src/styles/drag.css:21: stroke: var(--interactive-accent, #5e81ff);
 ```
 
-### src/styles/indicators.css (1)
-
-```
-src/styles/indicators.css:283: stroke: #00cc00;
-```
-
-### src/styles/scenes.css (1)
-
-```
-src/styles/scenes.css:309: fill: #FFE5E5;
-```
-
 ## `shadow-rgba` (0)
 
 _No hits. 🎉_
 
-## `rt-legacy` (447)
+## `rt-legacy` (443)
 
 
 ### src/styles/timeline.css (106)
@@ -254,88 +238,6 @@ src/styles/timeline.css:2064: .view-header.ert-timeline-header--narrow .rt-book-
 src/styles/timeline.css:2072: .view-header.ert-timeline-header--narrower .rt-book-switcher__select
 ```
 
-### src/styles/scenes.css (77)
-
-```
-src/styles/scenes.css:1: .radial-timeline-container .rt-storybeat-title
-src/styles/scenes.css:14: .radial-timeline-svg.scene-hover .rt-storybeat-title, .radial-timeline-svg.ert-scene-spotlight .rt-storybeat-title
-src/styles/scenes.css:19: .radial-timeline-svg.ert-scene-spotlight .rt-storybeat-title.rt-selected
-src/styles/scenes.css:24: .radial-timeline-container .rt-storybeat-title:hover, .radial-timeline-container .rt-scene-group.beats:hover .rt-storybeat-title, .rt-scene-group.rt-gossamer-hover .rt-storybeat-title, .radial-timeline-svg[data-gossamer-mode="true"] .rt-scene-group.beats:hover .rt-storybeat-title, .radial-timeline-svg[data-gossamer-mode="true"] .rt-scene-group[data-item-type="Beat"]:hover .rt-storybeat-title
-src/styles/scenes.css:61: .rt-number-square
-src/styles/scenes.css:74: .number-square-group.rt-drag-source .rt-number-square
-src/styles/scenes.css:80: .number-square-group.rt-drop-target .rt-number-square
-src/styles/scenes.css:91: .radial-timeline-svg[data-mode="narrative"].rt-dragging-outer .rt-void-cell[data-act]
-src/styles/scenes.css:97: .radial-timeline-svg[data-mode="narrative"] .rt-void-cell.rt-drop-target
-src/styles/scenes.css:106: .radial-timeline-svg[data-mode="narrative"] .rt-scene-group.rt-drag-source .rt-scene-path
-src/styles/scenes.css:112: .radial-timeline-svg[data-mode="narrative"] .rt-scene-group[data-draggable="true"] .rt-scene-path
-src/styles/scenes.css:117: .radial-timeline-svg[data-mode="narrative"].rt-dragging-outer .rt-scene-group[data-draggable="true"] .rt-scene-path
-src/styles/scenes.css:126: .rt-drag-reorder-indicator
-src/styles/scenes.css:132: .rt-drag-reorder-indicator.rt-visible
-src/styles/scenes.css:136: .rt-drag-reorder-indicator path, .rt-drag-reorder-indicator line
-src/styles/scenes.css:148: .radial-timeline-svg.rt-dragging-outer .rt-drag-reorder-indicator, .radial-timeline-svg.rt-dragging-outer .rt-drag-reorder-indicator.rt-visible, .radial-timeline-svg[data-shift-mode] .rt-drag-reorder-indicator, .radial-timeline-svg[data-shift-mode] .rt-drag-reorder-indicator.rt-visible
-src/styles/scenes.css:156: .rt-subplot-dominance-flags
-src/styles/scenes.css:160: .rt-subplot-dominance-flag
-src/styles/scenes.css:164: .rt-subplot-dominance-flag path
-src/styles/scenes.css:170: .rt-number-text
-src/styles/scenes.css:181: .rt-number-square.rt-scene-is-open.rt-non-selected
-src/styles/scenes.css:187: .rt-number-text.rt-scene-is-open.rt-non-selected
-src/styles/scenes.css:192: .rt-number-square.rt-missing-when
-src/styles/scenes.css:198: .rt-number-text.rt-missing-when
-src/styles/scenes.css:203: .rt-number-square.rt-selected
-src/styles/scenes.css:208: .rt-number-square.rt-scene-is-open.rt-selected
-src/styles/scenes.css:214: .rt-number-square.rt-selected:not(.rt-scene-is-open)
-src/styles/scenes.css:218: .rt-number-square.rt-non-selected
-src/styles/scenes.css:224: .rt-number-text.rt-selected
-src/styles/scenes.css:228: .rt-number-text.rt-non-selected
-src/styles/scenes.css:232: .rt-number-square.rt-scene-is-open
-src/styles/scenes.css:236: .rt-number-text.rt-scene-is-open
-src/styles/scenes.css:241: .rt-number-text.rt-scene-is-open.rt-selected
-src/styles/scenes.css:246: .rt-number-square.rt-search-result
-src/styles/scenes.css:250: .rt-number-square.rt-search-result.rt-non-selected, .rt-number-square.rt-search-result.rt-scene-is-open.rt-non-selected
-src/styles/scenes.css:255: .rt-number-text.rt-search-result.rt-non-selected
-src/styles/scenes.css:259: .rt-number-text.rt-scene-is-open.rt-search-result.rt-non-selected
-src/styles/scenes.css:263: .rt-number-text.rt-scene-is-open.rt-search-result
-src/styles/scenes.css:268: .rt-number-square.rt-search-result.rt-selected
-src/styles/scenes.css:274: .rt-number-square.rt-has-edits
-src/styles/scenes.css:279: .rt-number-square.rt-has-edits.rt-search-result
-src/styles/scenes.css:283: .rt-number-square.rt-has-edits.rt-scene-is-open
-src/styles/scenes.css:287: .rt-number-square.rt-has-edits.rt-non-selected
-src/styles/scenes.css:291: .rt-number-square.rt-has-edits.rt-scene-is-open.rt-non-selected
-src/styles/scenes.css:295: .rt-number-text.rt-has-edits.rt-selected, .rt-number-text.rt-has-edits.rt-search-result.rt-selected
-src/styles/scenes.css:300: .rt-clear-search-btn
-src/styles/scenes.css:304: .rt-clear-search-btn:hover
-src/styles/scenes.css:308: .rt-clear-search-btn:hover circle
-src/styles/scenes.css:325: .rt-subplot-dominance-flag.is-shown path
-src/styles/scenes.css:331: .rt-subplot-dominance-flag.is-hidden path
-src/styles/scenes.css:336: .radial-timeline-svg[data-mode="progress"] .rt-subplot-dominance-flag, .radial-timeline-svg[data-gossamer-mode="true"] .rt-subplot-dominance-flag, .radial-timeline-svg[data-shift-mode="active"] .rt-subplot-dominance-flag, .radial-timeline-svg[data-shift-mode="alien"] .rt-subplot-dominance-flag, .radial-timeline-svg[data-runtime-view="true"] .rt-subplot-dominance-flag, .radial-timeline-svg.scene-hover .rt-subplot-dominance-flag
-src/styles/scenes.css:348: .rt-number-text.rt-grade-A:where(:not(.rt-scene-is-open))
-src/styles/scenes.css:352: .rt-number-text.rt-grade-B:where(:not(.rt-scene-is-open))
-src/styles/scenes.css:356: .rt-number-text.rt-grade-C:where(:not(.rt-scene-is-open))
-src/styles/scenes.css:361: .rt-number-text.rt-non-selected.rt-grade-A, .rt-number-text.rt-non-selected.rt-grade-B, .rt-number-text.rt-non-selected.rt-grade-C
-src/styles/scenes.css:372: .rt-number-square.rt-grade-A:where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected))
-src/styles/scenes.css:376: .rt-number-square.rt-grade-B:where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected))
-src/styles/scenes.css:380: .rt-number-square.rt-grade-C:where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected))
-src/styles/scenes.css:385: .rt-number-square:is(.rt-grade-A, .rt-grade-B, .rt-grade-C):where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected, .rt-selected))
-src/styles/scenes.css:390: .rt-number-text:is(.rt-grade-A, .rt-grade-B, .rt-grade-C):where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected))
-src/styles/scenes.css:440: .rt-query-mark
-src/styles/scenes.css:444: .radial-timeline-svg[data-mode="chronologue"][data-shift-mode] .rt-query-mark
-src/styles/scenes.css:448: .rt-query-icon
-src/styles/scenes.css:453: .rt-query-icon > path:first-child
-src/styles/scenes.css:457: .rt-query-dot
-src/styles/scenes.css:1162: .radial-timeline-container[data-ert-preview="pinned"] .rt-scene-group:hover .rt-scene-title, .radial-timeline-container[data-ert-preview="pinned"] [data-mode=narrative] .rt-scene-title.rt-selected
-src/styles/scenes.css:1197: .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-scene-path.rt-non-selected:not(.rt-backdrop-segment), .radial-timeline-svg.scene-hover.rt-global-fade .rt-scene-path:not(.rt-selected):not(.rt-backdrop-segment), .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-backdrop-segment:not(:hover)
-src/styles/scenes.css:1203: .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-backdrop-ring-background
-src/styles/scenes.css:1206: .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-backdrop-overlap
-src/styles/scenes.css:1209: .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-backdrop-border
-src/styles/scenes.css:1212: .radial-timeline-svg.scene-hover .rt-scene-title.rt-non-selected, .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-scene-group[data-item-type="Backdrop"]:not(:hover) .rt-backdrop-label
-src/styles/scenes.css:1219: .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-scene-title-use.rt-non-selected
-src/styles/scenes.css:1227: .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-scene-group[data-item-type="Backdrop"]:hover .rt-backdrop-label
-src/styles/scenes.css:1230: .radial-timeline-svg:not([data-shift-mode="active"]):not([data-shift-mode="alien"]) .rt-number-square.rt-search-result:not(.rt-non-selected)
-src/styles/scenes.css:1234: .radial-timeline-svg.scene-hover .rt-void-cell
-src/styles/scenes.css:1238: .radial-timeline-svg.scene-hover .rt-number-square.rt-non-selected
-src/styles/scenes.css:1241: .radial-timeline-svg.scene-hover .rt-number-text.rt-non-selected
-```
-
 ### src/styles/base.css (74)
 
 ```
@@ -415,6 +317,85 @@ src/styles/base.css:1111: .radial-timeline-container .rt-scene-path.rt-scene-is-
 src/styles/base.css:1119: .rt-scene-title
 ```
 
+### src/styles/scenes.css (74)
+
+```
+src/styles/scenes.css:1: .radial-timeline-container .rt-storybeat-title
+src/styles/scenes.css:14: .radial-timeline-svg.scene-hover .rt-storybeat-title, .radial-timeline-svg.ert-scene-spotlight .rt-storybeat-title
+src/styles/scenes.css:19: .radial-timeline-svg.ert-scene-spotlight .rt-storybeat-title.rt-selected
+src/styles/scenes.css:24: .radial-timeline-container .rt-storybeat-title:hover, .radial-timeline-container .rt-scene-group.beats:hover .rt-storybeat-title, .rt-scene-group.rt-gossamer-hover .rt-storybeat-title, .radial-timeline-svg[data-gossamer-mode="true"] .rt-scene-group.beats:hover .rt-storybeat-title, .radial-timeline-svg[data-gossamer-mode="true"] .rt-scene-group[data-item-type="Beat"]:hover .rt-storybeat-title
+src/styles/scenes.css:61: .rt-number-square
+src/styles/scenes.css:74: .number-square-group.rt-drag-source .rt-number-square
+src/styles/scenes.css:80: .number-square-group.rt-drop-target .rt-number-square
+src/styles/scenes.css:91: .radial-timeline-svg[data-mode="narrative"].rt-dragging-outer .rt-void-cell[data-act]
+src/styles/scenes.css:97: .radial-timeline-svg[data-mode="narrative"] .rt-void-cell.rt-drop-target
+src/styles/scenes.css:106: .radial-timeline-svg[data-mode="narrative"] .rt-scene-group.rt-drag-source .rt-scene-path
+src/styles/scenes.css:112: .radial-timeline-svg[data-mode="narrative"] .rt-scene-group[data-draggable="true"] .rt-scene-path
+src/styles/scenes.css:117: .radial-timeline-svg[data-mode="narrative"].rt-dragging-outer .rt-scene-group[data-draggable="true"] .rt-scene-path
+src/styles/scenes.css:126: .rt-drag-reorder-indicator
+src/styles/scenes.css:132: .rt-drag-reorder-indicator.rt-visible
+src/styles/scenes.css:136: .rt-drag-reorder-indicator path, .rt-drag-reorder-indicator line
+src/styles/scenes.css:148: .radial-timeline-svg.rt-dragging-outer .rt-drag-reorder-indicator, .radial-timeline-svg.rt-dragging-outer .rt-drag-reorder-indicator.rt-visible, .radial-timeline-svg[data-shift-mode] .rt-drag-reorder-indicator, .radial-timeline-svg[data-shift-mode] .rt-drag-reorder-indicator.rt-visible
+src/styles/scenes.css:156: .rt-subplot-dominance-flags
+src/styles/scenes.css:160: .rt-subplot-dominance-flag
+src/styles/scenes.css:164: .rt-subplot-dominance-flag path
+src/styles/scenes.css:170: .rt-number-text
+src/styles/scenes.css:181: .rt-number-square.rt-scene-is-open.rt-non-selected
+src/styles/scenes.css:187: .rt-number-text.rt-scene-is-open.rt-non-selected
+src/styles/scenes.css:192: .rt-number-square.rt-missing-when
+src/styles/scenes.css:198: .rt-number-text.rt-missing-when
+src/styles/scenes.css:203: .rt-number-square.rt-selected
+src/styles/scenes.css:208: .rt-number-square.rt-scene-is-open.rt-selected
+src/styles/scenes.css:214: .rt-number-square.rt-selected:not(.rt-scene-is-open)
+src/styles/scenes.css:218: .rt-number-square.rt-non-selected
+src/styles/scenes.css:224: .rt-number-text.rt-selected
+src/styles/scenes.css:228: .rt-number-text.rt-non-selected
+src/styles/scenes.css:232: .rt-number-square.rt-scene-is-open
+src/styles/scenes.css:236: .rt-number-text.rt-scene-is-open
+src/styles/scenes.css:241: .rt-number-text.rt-scene-is-open.rt-selected
+src/styles/scenes.css:246: .rt-number-square.rt-search-result
+src/styles/scenes.css:250: .rt-number-square.rt-search-result.rt-non-selected, .rt-number-square.rt-search-result.rt-scene-is-open.rt-non-selected
+src/styles/scenes.css:255: .rt-number-text.rt-search-result.rt-non-selected
+src/styles/scenes.css:259: .rt-number-text.rt-scene-is-open.rt-search-result.rt-non-selected
+src/styles/scenes.css:263: .rt-number-text.rt-scene-is-open.rt-search-result
+src/styles/scenes.css:268: .rt-number-square.rt-search-result.rt-selected
+src/styles/scenes.css:274: .rt-number-square.rt-has-edits
+src/styles/scenes.css:279: .rt-number-square.rt-has-edits.rt-search-result
+src/styles/scenes.css:283: .rt-number-square.rt-has-edits.rt-scene-is-open
+src/styles/scenes.css:287: .rt-number-square.rt-has-edits.rt-non-selected
+src/styles/scenes.css:291: .rt-number-square.rt-has-edits.rt-scene-is-open.rt-non-selected
+src/styles/scenes.css:295: .rt-number-text.rt-has-edits.rt-selected, .rt-number-text.rt-has-edits.rt-search-result.rt-selected
+src/styles/scenes.css:313: .rt-subplot-dominance-flag.is-shown path
+src/styles/scenes.css:319: .rt-subplot-dominance-flag.is-hidden path
+src/styles/scenes.css:324: .radial-timeline-svg[data-mode="progress"] .rt-subplot-dominance-flag, .radial-timeline-svg[data-gossamer-mode="true"] .rt-subplot-dominance-flag, .radial-timeline-svg[data-shift-mode="active"] .rt-subplot-dominance-flag, .radial-timeline-svg[data-shift-mode="alien"] .rt-subplot-dominance-flag, .radial-timeline-svg[data-runtime-view="true"] .rt-subplot-dominance-flag, .radial-timeline-svg.scene-hover .rt-subplot-dominance-flag
+src/styles/scenes.css:336: .rt-number-text.rt-grade-A:where(:not(.rt-scene-is-open))
+src/styles/scenes.css:340: .rt-number-text.rt-grade-B:where(:not(.rt-scene-is-open))
+src/styles/scenes.css:344: .rt-number-text.rt-grade-C:where(:not(.rt-scene-is-open))
+src/styles/scenes.css:349: .rt-number-text.rt-non-selected.rt-grade-A, .rt-number-text.rt-non-selected.rt-grade-B, .rt-number-text.rt-non-selected.rt-grade-C
+src/styles/scenes.css:360: .rt-number-square.rt-grade-A:where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected))
+src/styles/scenes.css:364: .rt-number-square.rt-grade-B:where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected))
+src/styles/scenes.css:368: .rt-number-square.rt-grade-C:where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected))
+src/styles/scenes.css:373: .rt-number-square:is(.rt-grade-A, .rt-grade-B, .rt-grade-C):where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected, .rt-selected))
+src/styles/scenes.css:378: .rt-number-text:is(.rt-grade-A, .rt-grade-B, .rt-grade-C):where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected))
+src/styles/scenes.css:428: .rt-query-mark
+src/styles/scenes.css:432: .radial-timeline-svg[data-mode="chronologue"][data-shift-mode] .rt-query-mark
+src/styles/scenes.css:436: .rt-query-icon
+src/styles/scenes.css:441: .rt-query-icon > path:first-child
+src/styles/scenes.css:445: .rt-query-dot
+src/styles/scenes.css:1150: .radial-timeline-container[data-ert-preview="pinned"] .rt-scene-group:hover .rt-scene-title, .radial-timeline-container[data-ert-preview="pinned"] [data-mode=narrative] .rt-scene-title.rt-selected
+src/styles/scenes.css:1185: .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-scene-path.rt-non-selected:not(.rt-backdrop-segment), .radial-timeline-svg.scene-hover.rt-global-fade .rt-scene-path:not(.rt-selected):not(.rt-backdrop-segment), .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-backdrop-segment:not(:hover)
+src/styles/scenes.css:1191: .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-backdrop-ring-background
+src/styles/scenes.css:1194: .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-backdrop-overlap
+src/styles/scenes.css:1197: .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-backdrop-border
+src/styles/scenes.css:1200: .radial-timeline-svg.scene-hover .rt-scene-title.rt-non-selected, .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-scene-group[data-item-type="Backdrop"]:not(:hover) .rt-backdrop-label
+src/styles/scenes.css:1207: .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-scene-title-use.rt-non-selected
+src/styles/scenes.css:1215: .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-scene-group[data-item-type="Backdrop"]:hover .rt-backdrop-label
+src/styles/scenes.css:1218: .radial-timeline-svg:not([data-shift-mode="active"]):not([data-shift-mode="alien"]) .rt-number-square.rt-search-result:not(.rt-non-selected)
+src/styles/scenes.css:1222: .radial-timeline-svg.scene-hover .rt-void-cell
+src/styles/scenes.css:1226: .radial-timeline-svg.scene-hover .rt-number-square.rt-non-selected
+src/styles/scenes.css:1229: .radial-timeline-svg.scene-hover .rt-number-text.rt-non-selected
+```
+
 ### src/styles/grid.css (42)
 
 ```
@@ -462,44 +443,6 @@ src/styles/grid.css:316: .rt-grid-arrow.rt-grid-arrow-complete[data-stage="house
 src/styles/grid.css:320: .rt-grid-arrow.rt-grid-arrow-complete[data-stage="press"]
 ```
 
-### src/styles/chronologue-base.css (33)
-
-```
-src/styles/chronologue-base.css:4: .rt-chronologue-timeline-arc
-src/styles/chronologue-base.css:8: .rt-chronologue-timeline-arc line:not(.rt-elapsed-endpoint-marker)
-src/styles/chronologue-base.css:16: .rt-chronologue-warning .rt-scene-path
-src/styles/chronologue-base.css:23: .rt-chronological-tick.rt-tick-hidden
-src/styles/chronologue-base.css:29: .rt-elapsed-time-group
-src/styles/chronologue-base.css:33: .rt-elapsed-time-label
-src/styles/chronologue-base.css:45: .rt-chronologue-duration-ticks
-src/styles/chronologue-base.css:49: .rt-chronologue-duration-ticks .rt-duration-arc
-src/styles/chronologue-base.css:54: .rt-chronologue-duration-ticks .rt-duration-arc-overlap
-src/styles/chronologue-base.css:59: .rt-chronologue-duration-ticks .rt-duration-arc-unparseable
-src/styles/chronologue-base.css:64: .rt-chronologue-duration-ticks .rt-duration-arc-ongoing:not(.rt-duration-arc-overlap)
-src/styles/chronologue-base.css:70: .rt-discontinuity-marker
-src/styles/chronologue-base.css:85: .rt-compressed-gap-marker
-src/styles/chronologue-base.css:90: .radial-timeline-svg[data-shift-mode="active"] .rt-discontinuity-marker
-src/styles/chronologue-base.css:96: .rt-backdrop-ring
-src/styles/chronologue-base.css:100: .rt-backdrop-ring-background
-src/styles/chronologue-base.css:106: .rt-backdrop-micro-ring-background
-src/styles/chronologue-base.css:113: .rt-backdrop-border
-src/styles/chronologue-base.css:121: .radial-timeline-container .rt-backdrop-segment
-src/styles/chronologue-base.css:130: .radial-timeline-container .rt-backdrop-segment:hover, .radial-timeline-container .rt-backdrop-segment.rt-selected
-src/styles/chronologue-base.css:143: .radial-timeline-container .rt-backdrop-overlap
-src/styles/chronologue-base.css:155: .radial-timeline-container .rt-scene-group[data-item-type="Backdrop"]:hover ~ .rt-backdrop-overlap, .radial-timeline-container .rt-scene-group[data-item-type="Backdrop"].rt-selected ~ .rt-backdrop-overlap, .radial-timeline-container .rt-backdrop-ring:hover .rt-backdrop-overlap
-src/styles/chronologue-base.css:162: .rt-backdrop-label
-src/styles/chronologue-base.css:176: .rt-backdrop-label textPath
-src/styles/chronologue-base.css:181: .rt-scene-group[data-item-type="Backdrop"] defs path
-src/styles/chronologue-base.css:186: .rt-scene-group[data-item-type="Backdrop"]:hover .rt-backdrop-label
-src/styles/chronologue-base.css:195: .rt-backdrop-micro-ring
-src/styles/chronologue-base.css:204: .rt-backdrop-micro-ring:hover, .rt-backdrop-micro-ring.rt-tooltip-active
-src/styles/chronologue-base.css:210: .rt-backdrop-micro-outer
-src/styles/chronologue-base.css:215: .rt-backdrop-micro-arc
-src/styles/chronologue-base.css:222: .rt-backdrop-micro-outer:hover .rt-backdrop-micro-arc
-src/styles/chronologue-base.css:226: .rt-backdrop-micro-outer.rt-tooltip-active .rt-backdrop-micro-arc
-src/styles/chronologue-base.css:230: .rt-backdrop-micro-tick
-```
-
 ### src/styles/indicators.css (33)
 
 ```
@@ -530,12 +473,49 @@ src/styles/indicators.css:127: .rt-update-settings:hover .rt-version-settings-ic
 src/styles/indicators.css:228: .radial-timeline-container .rt-estimate-tick-group
 src/styles/indicators.css:234: .radial-timeline-container .rt-estimate-hotspot, .radial-timeline-container .rt-target-hotspot
 src/styles/indicators.css:240: .radial-timeline-container .rt-estimate-tick-group:hover .estimated-date-tick, .radial-timeline-container .rt-estimate-tick-group:hover .estimated-date-dot
-src/styles/indicators.css:287: .radial-timeline-container .rt-target-tick-group
-src/styles/indicators.css:292: .radial-timeline-container .rt-target-tick-group:hover
-src/styles/indicators.css:322: .rt-apr-indicator
-src/styles/indicators.css:327: .rt-apr-indicator-text
-src/styles/indicators.css:340: .rt-apr-alert-icon
-src/styles/indicators.css:345: .rt-apr-indicator:hover .rt-apr-alert-icon
+src/styles/indicators.css:286: .radial-timeline-container .rt-target-tick-group
+src/styles/indicators.css:291: .radial-timeline-container .rt-target-tick-group:hover
+src/styles/indicators.css:321: .rt-apr-indicator
+src/styles/indicators.css:326: .rt-apr-indicator-text
+src/styles/indicators.css:339: .rt-apr-alert-icon
+src/styles/indicators.css:344: .rt-apr-indicator:hover .rt-apr-alert-icon
+```
+
+### src/styles/chronologue-base.css (32)
+
+```
+src/styles/chronologue-base.css:4: .rt-chronologue-timeline-arc
+src/styles/chronologue-base.css:8: .rt-chronologue-timeline-arc line:not(.rt-elapsed-endpoint-marker)
+src/styles/chronologue-base.css:14: .rt-chronologue-warning .rt-scene-path
+src/styles/chronologue-base.css:21: .rt-chronological-tick.rt-tick-hidden
+src/styles/chronologue-base.css:27: .rt-elapsed-time-group
+src/styles/chronologue-base.css:31: .rt-elapsed-time-label
+src/styles/chronologue-base.css:43: .rt-chronologue-duration-ticks
+src/styles/chronologue-base.css:47: .rt-chronologue-duration-ticks .rt-duration-arc
+src/styles/chronologue-base.css:52: .rt-chronologue-duration-ticks .rt-duration-arc-overlap
+src/styles/chronologue-base.css:56: .rt-chronologue-duration-ticks .rt-duration-arc-unparseable
+src/styles/chronologue-base.css:61: .rt-discontinuity-marker
+src/styles/chronologue-base.css:76: .rt-compressed-gap-marker
+src/styles/chronologue-base.css:81: .radial-timeline-svg[data-shift-mode="active"] .rt-discontinuity-marker
+src/styles/chronologue-base.css:87: .rt-backdrop-ring
+src/styles/chronologue-base.css:91: .rt-backdrop-ring-background
+src/styles/chronologue-base.css:97: .rt-backdrop-micro-ring-background
+src/styles/chronologue-base.css:104: .rt-backdrop-border
+src/styles/chronologue-base.css:112: .radial-timeline-container .rt-backdrop-segment
+src/styles/chronologue-base.css:121: .radial-timeline-container .rt-backdrop-segment:hover, .radial-timeline-container .rt-backdrop-segment.rt-selected
+src/styles/chronologue-base.css:134: .radial-timeline-container .rt-backdrop-overlap
+src/styles/chronologue-base.css:146: .radial-timeline-container .rt-scene-group[data-item-type="Backdrop"]:hover ~ .rt-backdrop-overlap, .radial-timeline-container .rt-scene-group[data-item-type="Backdrop"].rt-selected ~ .rt-backdrop-overlap, .radial-timeline-container .rt-backdrop-ring:hover .rt-backdrop-overlap
+src/styles/chronologue-base.css:153: .rt-backdrop-label
+src/styles/chronologue-base.css:167: .rt-backdrop-label textPath
+src/styles/chronologue-base.css:172: .rt-scene-group[data-item-type="Backdrop"] defs path
+src/styles/chronologue-base.css:177: .rt-scene-group[data-item-type="Backdrop"]:hover .rt-backdrop-label
+src/styles/chronologue-base.css:186: .rt-backdrop-micro-ring
+src/styles/chronologue-base.css:195: .rt-backdrop-micro-ring:hover, .rt-backdrop-micro-ring.rt-tooltip-active
+src/styles/chronologue-base.css:201: .rt-backdrop-micro-outer
+src/styles/chronologue-base.css:206: .rt-backdrop-micro-arc
+src/styles/chronologue-base.css:213: .rt-backdrop-micro-outer:hover .rt-backdrop-micro-arc
+src/styles/chronologue-base.css:217: .rt-backdrop-micro-outer.rt-tooltip-active .rt-backdrop-micro-arc
+src/styles/chronologue-base.css:221: .rt-backdrop-micro-tick
 ```
 
 ### src/styles/runtime-view.css (26)
@@ -657,5 +637,5 @@ src/styles/character-lanes.css:56: .ert-character-lane-name.rt-non-selected
 ### src/styles/inquiry.css (1)
 
 ```
-src/styles/inquiry.css:1715: body.rt-modal-open .ert-inquiry-root, body.rt-modal-open .ert-inquiry-svg
+src/styles/inquiry.css:1705: body.rt-modal-open .ert-inquiry-root, body.rt-modal-open .ert-inquiry-svg
 ```

@@ -306,13 +306,6 @@
   opacity: 0.75;
 }
 
-/* Stub state — honest compact marker only when the provider payload
-   PROVED reuse but the proportional bar is too thin to paint. */
-.ert-inquiry-minimap-tokencap-cached.is-stub {
-  fill: color-mix(in srgb, var(--ert-inquiry-ai-success) 96%, #eaffef 4%);
-  animation: none;
-}
-
 /* ── Reuse band ── */
 .ert-inquiry-minimap-ticks {
   pointer-events: auto;
@@ -321,7 +314,6 @@
 .ert-inquiry-minimap-tick {
   --ert-inquiry-minimap-tick-color: var(--icon-color, var(--text-normal));
   --ert-inquiry-minimap-tick-hover-color: var(--text-normal);
-  --ert-inquiry-minimap-target-letter-color: var(--ert-inquiry-target-color);
   opacity: 1;
   cursor: pointer;
 }
@@ -334,10 +326,6 @@
 .ert-inquiry-minimap-tick.is-excluded {
   opacity: 0.28;
   filter: saturate(0.35);
-}
-
-.ert-inquiry-minimap-tick.is-target.is-target-role-validation-warning {
-  --ert-inquiry-minimap-target-letter-color: var(--ert-inquiry-ai-warning);
 }
 
 .ert-inquiry-minimap-tick-base {
@@ -378,16 +366,18 @@
 
 .ert-inquiry-minimap-target-letter {
   display: none;
-  font-family: '04b03b', 'Monaco', 'Courier New', monospace;
   font-size: 10px;
   letter-spacing: 0;
-  fill: var(--ert-inquiry-minimap-target-letter-color);
   opacity: 0.98;
   pointer-events: none;
 }
 
 .ert-inquiry-minimap-tick.is-target:not(.is-empty) .ert-inquiry-minimap-target-letter {
   display: block;
+}
+
+.ert-inquiry-minimap-tick.is-target.is-target-role-validation-warning .ert-inquiry-minimap-target-letter {
+  fill: var(--ert-inquiry-ai-warning);
 }
 
 .ert-inquiry-minimap-tick.is-empty .ert-inquiry-minimap-tick-icon {
@@ -1708,7 +1698,7 @@
   position: relative;
   isolation: isolate;
   --rt-ai-success: var(--ert-alert-success-color, var(--text-success));
-  --rt-ai-warning: #ff9900;
+  --rt-ai-warning: var(--ert-color-amber);
   --rt-ai-error: var(--ert-alert-critical-color, var(--text-error));
 }
 
@@ -2475,18 +2465,17 @@ body.rt-modal-open .ert-inquiry-svg {
   flex-shrink: 0;
 }
 
-.ert-ui.ert-inquiry-modal-shell--compact.modal,
-.ert-ui .ert-inquiry-modal-shell--compact.modal {
-  width: 520px;
+.ert-ui.modal:is(.ert-inquiry-modal-shell--compact, .ert-inquiry-modal-shell--wide) {
   max-width: 92vw;
   max-height: 92vh;
 }
 
-.ert-ui.ert-inquiry-modal-shell--wide.modal,
-.ert-ui .ert-inquiry-modal-shell--wide.modal {
+.ert-ui.ert-inquiry-modal-shell--compact.modal {
+  width: 520px;
+}
+
+.ert-ui.ert-inquiry-modal-shell--wide.modal {
   width: 720px;
-  max-width: 92vw;
-  max-height: 92vh;
 }
 
 .ert-inquiry-cancel-modal .ert-modal-header {

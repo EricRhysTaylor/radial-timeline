@@ -772,7 +772,7 @@ a.ert-briefing-scene-ref {
 
   .ert-briefing-surface {
     background: var(--ert-color-white);
-    color: #111;
+    color: var(--ert-color-near-black);
   }
 
   .ert-briefing-actions,

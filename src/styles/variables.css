@@ -30,6 +30,8 @@
      black or white). */
   --ert-youtube-red: #FF0000;
   --ert-color-white: #ffffff;
+  --ert-color-near-black: #111;
+  --ert-color-amber: #ff9900;
   --rt-legacy-black: #000000;
   --rt-accent-fallback: #705DCF;
   --rt-legacy-warning: #ff9500;

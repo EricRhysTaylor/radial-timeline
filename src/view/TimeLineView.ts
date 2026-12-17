@@ -29,7 +29,7 @@ import { t, tCount } from '../i18n';
 import type { SubplotAlignment, TimelineItem } from '../types';
 import { renderSvgFromString } from '../utils/svgDom';
 import { openOrRevealFileByPath } from '../utils/fileUtils';
-import { setupSearchControls as setupSearchControlsExt, setupModeToggleController, setupVersionIndicatorController, setupTooltips, setupSubplotKeyController, setupBeatNameKeyController, setupTitleBarFit } from './interactions';
+import { setupModeToggleController, setupVersionIndicatorController, setupTooltips, setupSubplotKeyController, setupBeatNameKeyController, setupTitleBarFit } from './interactions';
 import { setupPlaceholderRingCreation } from './interactions/PlaceholderRingController';
 import { RendererService } from '../services/RendererService';
 import { openRuntimeEstimator } from '../RuntimeCommands';
@@ -3116,11 +3116,6 @@ export class RadialTimelineView extends ItemView {
         }
     }
 
-    // Add this method to handle search indicator clicks
-    private setupSearchControls(): void {
-        setupSearchControlsExt(this);
-    }
-    
     /**
      * Setup interactions based on the current mode
      */
@@ -3325,15 +3320,9 @@ export class RadialTimelineView extends ItemView {
                 // Update snapshot after a successful render only; a failed one is retried next refresh
                 this.lastSnapshot = drawn ? currentSnapshot : null;
 
-                // Re-wire search controls and highlights now that DOM is current
-                this.setupSearchControls();
                 if (this.plugin.searchState.active) {
-                    const containerEl = container;
-                    if (this.rendererService) {
-                         this.rendererService.updateSearchHighlights(containerEl);
-                    }
+                    this.rendererService?.updateSearchHighlights(container);
                 }
-
             })
             .catch(error => {
                 container.createDiv({
@@ -3772,9 +3761,6 @@ export class RadialTimelineView extends ItemView {
                 // Start processing scene groups in chunks
                 processSceneGroups(0);
                 
-        // Setup search controls after SVG is rendered
-        this.setupSearchControls();
-
                 // --- START: Add hover effect for scene paths to fade subplot labels ---
                 // Reuse the existing sceneGroups variable declared earlier
                 // const sceneGroups = svgElement.querySelectorAll('.scene-group'); // REMOVE this redeclaration

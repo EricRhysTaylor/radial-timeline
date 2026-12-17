@@ -108,6 +108,11 @@ export function changesAuthorSettings(lastPersisted: string | null, arriving: un
     return settingsPart(JSON.parse(lastPersisted)) !== settingsPart(arriving);
 }
 
+/** True when two settings files differ only in the view and the bookkeeping. */
+export function sameAuthorSettings(a: unknown, b: unknown): boolean {
+    return settingsPart(a) === settingsPart(b);
+}
+
 /** The text this computer last wrote to, or read from, data.json, for comparing. */
 export function persistedJson(data: unknown): string {
     return JSON.stringify(data);

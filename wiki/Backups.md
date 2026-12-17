@@ -28,6 +28,14 @@ Obsidian's own guides explain how, and Obsidian keeps them up to date:
 *   [File recovery](https://help.obsidian.md/plugins/file-recovery), a core plugin that keeps snapshots on each computer
 *   [Version history](https://help.obsidian.md/sync/version-history), for earlier versions of files in Obsidian Sync
 
+## Radial Timeline's Copies Of Your Settings
+
+Radial Timeline keeps its own copies of your settings file in `Radial Timeline/Recover/Settings`. It saves one each day you change your settings and keeps the last 7. Click **Back up now** in **Settings → Advanced → Back up settings** to save one yourself.
+
+If your settings go wrong, for example when another computer's older settings arrive through Sync, choose a copy in **Settings → Advanced → Restore settings** and click **Restore**. See [Settings → Advanced](Settings-Advanced#files--logs).
+
+These copies live in your vault, so they are only as safe as your vault. Keep backing up the whole vault.
+
 ## If You Use Obsidian Sync
 
 Sync can leave out plugin files and file types other than notes and pictures. Make sure it carries your community plugins and all other file types, so your settings file and markers reach your other computers. Obsidian's [Sync settings](https://help.obsidian.md/sync/settings) page lists the switches.

@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+import {
+    DAILY_SNAPSHOTS_KEPT,
+    SETTINGS_SNAPSHOT_FOLDER,
+    listSnapshots,
+    parseSnapshotPath,
+    restoredSettings,
+    snapshotFileName,
+    takeDailySnapshot,
+    takeSnapshot,
+    type SnapshotFiles,
+} from './settingsSnapshots';
+
+function fakeFiles(initial: Record<string, string> = {}) {
+    const files = new Map(Object.entries(initial));
+    const folders = new Set<string>(Object.keys(initial).length ? [SETTINGS_SNAPSHOT_FOLDER] : []);
+    const trashed: string[] = [];
+    const api: SnapshotFiles = {
+        exists: async path => files.has(path) || folders.has(path),
+        list: async path => ({
+            files: [...files.keys()].filter(file => file.startsWith(`${path}/`) && !file.slice(path.length + 1).includes('/')),
+            folders: [],
+        }),
+        read: async path => {
+            const body = files.get(path);
+            if (body === undefined) throw new Error(`no file ${path}`);
+            return body;
+        },
+        write: async (path, data) => { files.set(path, data); },
+        mkdir: async path => { folders.add(path); },
+        trash: async path => { trashed.push(path); files.delete(path); },
+    };
+    return { api, files, trashed };
+}
+
+const at = (day: string, time = '09:30:00'): Date => new Date(`${day}T${time}`);
+const settings = (title: string, extra: Record<string, unknown> = {}) => ({ books: [{ id: 'b1', title }], ...extra });
+const dailyPath = (day: string) => `${SETTINGS_SNAPSHOT_FOLDER}/settings ${day}.json`;
+
+describe('settings copy names', () => {
+    it('names a daily copy by its day, and others by day, time and why', () => {
+        expect(snapshotFileName('daily', at('2026-12-16'))).toBe('settings 2026-12-16.json');
+        expect(snapshotFileName('by-hand', at('2026-12-16', '14:05:09'))).toBe('settings 2026-12-16 14.05.09 by hand.json');
+        expect(snapshotFileName('before-restore', at('2026-12-16', '14:05:09'))).toBe('settings 2026-12-16 14.05.09 before restore.json');
+    });
+
+    it('reads its own names back and ignores any other file', () => {
+        expect(parseSnapshotPath('x/settings 2026-12-16.json')).toEqual({ path: 'x/settings 2026-12-16.json', kind: 'daily', day: '2026-12-16', time: null });
+        expect(parseSnapshotPath('x/settings 2026-12-16 14.05.09 by hand.json')?.kind).toBe('by-hand');
+        expect(parseSnapshotPath('x/settings 2026-12-16 14.05.09 before restore.json')?.time).toBe('14:05');
+        expect(parseSnapshotPath('x/my notes.json')).toBeNull();
+    });
+
+    it('lists the newest first', async () => {
+        const { api } = fakeFiles({
+            [dailyPath('2026-12-14')]: '{}',
+            [dailyPath('2026-12-16')]: '{}',
+            [`${SETTINGS_SNAPSHOT_FOLDER}/settings 2026-12-16 14.05.09 by hand.json`]: '{}',
+            [`${SETTINGS_SNAPSHOT_FOLDER}/notes.md`]: '',
+        });
+        const listed = (await listSnapshots(api)).map(copy => `${copy.day} ${copy.kind}`);
+        expect(listed).toEqual(['2026-12-16 by-hand', '2026-12-16 daily', '2026-12-14 daily']);
+    });
+
+    it('lists nothing before the folder exists', async () => {
+        expect(await listSnapshots(fakeFiles().api)).toEqual([]);
+    });
+});
+
+describe('the daily copy', () => {
+    it('is written once a day, as the file Obsidian writes', async () => {
+        const { api, files } = fakeFiles();
+        expect(await takeDailySnapshot(api, settings('Monday'), at('2026-12-14'))).toBe(dailyPath('2026-12-14'));
+        expect(JSON.parse(files.get(dailyPath('2026-12-14'))!)).toEqual(settings('Monday'));
+        expect(files.get(dailyPath('2026-12-14'))).toBe(JSON.stringify(settings('Monday'), null, 2));
+        // A second change the same day keeps the copy from before the first.
+        expect(await takeDailySnapshot(api, settings('Monday, later'), at('2026-12-14', '18:00:00'))).toBeNull();
+        expect(JSON.parse(files.get(dailyPath('2026-12-14'))!)).toEqual(settings('Monday'));
+    });
+
+    it('is skipped when the settings are the same as the last copy', async () => {
+        const { api, files } = fakeFiles();
+        await takeDailySnapshot(api, settings('Same', { writingSessions: { active: { words: 10 } } }), at('2026-12-14'));
+        // Only the view and a writing session's running times differ: not a change the author made.
+        const sameAgain = settings('Same', { currentMode: 'chronologue', writingSessions: { active: { words: 40 } } });
+        expect(await takeDailySnapshot(api, sameAgain, at('2026-12-15'))).toBeNull();
+        expect(files.has(dailyPath('2026-12-15'))).toBe(false);
+        expect(await takeDailySnapshot(api, settings('Changed'), at('2026-12-16'))).toBe(dailyPath('2026-12-16'));
+    });
+
+    it(`keeps the newest ${DAILY_SNAPSHOTS_KEPT}, and never a copy made by hand`, async () => {
+        const { api, files, trashed } = fakeFiles();
+        const byHand = await takeSnapshot(api, 'by-hand', settings('Kept'), at('2026-12-01'));
+        for (let day = 1; day <= 9; day++) {
+            const date = `2026-12-${String(day).padStart(2, '0')}`;
+            await takeDailySnapshot(api, settings(`Day ${day}`), at(date));
+        }
+        const dailies = (await listSnapshots(api)).filter(copy => copy.kind === 'daily').map(copy => copy.day);
+        expect(dailies).toEqual(['2026-12-09', '2026-12-08', '2026-12-07', '2026-12-06', '2026-12-05', '2026-12-04', '2026-12-03']);
+        expect(trashed).toEqual([dailyPath('2026-12-01'), dailyPath('2026-12-02')]);
+        expect(files.has(byHand)).toBe(true);
+    });
+});
+
+describe('a restored copy', () => {
+    it('keeps the current Community settings and writing sessions', () => {
+        const copy = settings('December', { communityShare: { connection: { connectionId: 'old' } }, writingSessions: { history: ['old'] } });
+        const current = settings('Now', { communityShare: { connection: { connectionId: 'new' } }, writingSessions: { history: ['old', 'new'] } });
+        expect(restoredSettings(copy, current)).toEqual(settings('December', {
+            communityShare: { connection: { connectionId: 'new' } },
+            writingSessions: { history: ['old', 'new'] },
+        }));
+    });
+
+    it('leaves out Community settings the vault does not have now', () => {
+        const copy = settings('December', { communityShare: { connection: { connectionId: 'old' } } });
+        expect(restoredSettings(copy, settings('Now'))).toEqual(settings('December'));
+    });
+});

@@ -43,6 +43,11 @@ vi.mock('../../ai/log', () => ({
     resolveLogsRoot: vi.fn(() => '_Radial Timeline/Logs'),
 }));
 
+const confirmMock = vi.fn(async () => true);
+vi.mock('../../modals/ErtConfirmModal', () => ({
+    confirmWithErtModal: (...args: unknown[]) => confirmMock(...args),
+}));
+
 vi.mock('../../writingStudio/openWritingStudio', () => ({
     refreshWritingStudios: vi.fn(),
 }));
@@ -86,6 +91,12 @@ function makePlugin(overrides: Record<string, unknown> = {}) {
         saveSettings: vi.fn(async () => {}),
         onSettingChanged: vi.fn(),
         registerDomEvent: vi.fn(),
+        listSettingsSnapshots: vi.fn(async () => [
+            { path: 'Radial Timeline/Recover/Settings/settings 2026-12-16 14.05.09 by hand.json', kind: 'by-hand', day: '2026-12-16', time: '14:05' },
+            { path: 'Radial Timeline/Recover/Settings/settings 2026-12-15.json', kind: 'daily', day: '2026-12-15', time: null },
+        ]),
+        backUpSettingsNow: vi.fn(async () => 'Radial Timeline/Recover/Settings/settings 2026-12-16 15.00.00 by hand.json'),
+        restoreSettingsSnapshot: vi.fn(async () => ({ before: 'Radial Timeline/Recover/Settings/settings 2026-12-16 15.01.00 before restore.json', saved: true })),
         ...overrides,
     };
     return plugin;
@@ -204,8 +215,57 @@ describe('Settings → Adv Instrument Panel', () => {
         expect(rippleRow!.settingEl.hasClass('ert-adv-row--select')).toBe(false);
         expect(rippleRow!.settingEl.hasClass('ert-setting--with-chips')).toBe(false);
 
-        // All 4 dropdowns use fitSelectToSelectedLabel (first render: 4 + 1 on choose; off render: 4)
-        expect(fitSelectMock).toHaveBeenCalledTimes(9);
+        // All 5 dropdowns use fitSelectToSelectedLabel (first render: 5 + 1 on choose + 1 when the
+        // settings copies arrive; off render: 5, disposed before its copies arrive)
+        expect(fitSelectMock).toHaveBeenCalledTimes(12);
+    });
+
+    it('backs up the settings, and restores a copy the author picks after asking', async () => {
+        const plugin = makePlugin();
+        const root = new FakeElement();
+        renderConfigurationSection({
+            app: {} as App,
+            plugin: plugin as unknown as RadialTimelinePlugin,
+            containerEl: root as unknown as HTMLElement,
+        });
+        const restoreRow = root.settings.find(s => s.name === 'Restore settings')!;
+        await vi.waitFor(() => expect(restoreRow.dropdown!.getValue()).toContain('by hand'));
+
+        // The copies are listed newest first, by date, time and why.
+        const labels = restoreRow.dropdown!.options.map(option => option.label);
+        // Dates follow the computer's own format ("16 December 2026" or "December 16, 2026").
+        expect(labels.slice(-2)).toEqual([
+            expect.stringMatching(/^(16 December 2026|December 16, 2026), 14:05, backed up by hand$/),
+            expect.stringMatching(/^(15 December 2026|December 15, 2026)$/),
+        ]);
+
+        const backUpRow = root.settings.find(s => s.name === 'Back up settings')!;
+        expect(backUpRow.settingEl.find('ert-path-chip')).toHaveLength(1);
+        await backUpRow.controlEl.find('ert-adv-action-btn')[0].button!.click();
+        expect(plugin.backUpSettingsNow).toHaveBeenCalledOnce();
+
+        await restoreRow.dropdown!.choose('Radial Timeline/Recover/Settings/settings 2026-12-15.json');
+        confirmMock.mockResolvedValueOnce(false);
+        const restore = restoreRow.controlEl.find('ert-adv-action-btn')[0].button!;
+        await restore.click();
+        expect(plugin.restoreSettingsSnapshot).not.toHaveBeenCalled();
+        await restore.click();
+        expect(confirmMock).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ title: expect.stringMatching(/^Restore settings from (15 December 2026|December 15, 2026)\?$/) }));
+        expect(plugin.restoreSettingsSnapshot).toHaveBeenCalledWith('Radial Timeline/Recover/Settings/settings 2026-12-15.json');
+    });
+
+    it('keeps Restore off until there is a copy', async () => {
+        const plugin = makePlugin({ listSettingsSnapshots: vi.fn(async () => []) });
+        const root = new FakeElement();
+        renderConfigurationSection({
+            app: {} as App,
+            plugin: plugin as unknown as RadialTimelinePlugin,
+            containerEl: root as unknown as HTMLElement,
+        });
+        await vi.waitFor(() => expect(plugin.listSettingsSnapshots).toHaveBeenCalled());
+        const restoreRow = root.settings.find(s => s.name === 'Restore settings')!;
+        expect(restoreRow.dropdown!.options.map(option => option.label)).toContain('No copies yet');
+        expect(restoreRow.controlEl.find('ert-adv-action-btn')[0].button!.disabled).toBe(true);
     });
 
     it('refreshes the title bar context, chapter source, and renumber count on active-book change without cross-cancelling independent tasks', async () => {

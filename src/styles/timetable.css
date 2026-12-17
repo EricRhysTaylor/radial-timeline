@@ -86,14 +86,12 @@
   touch-action: none;
 }
 
-.ert-timetable__resize:hover,
-.ert-timetable__resize:active {
+.ert-timetable__resize:is(:hover, :active) {
   background: var(--interactive-accent);
 }
 
-/* The corner: + New sketch, the lens toggle, and the mode the table follows.
-   Inline, so the number column can measure it. */
-.ert-timetable__corner {
+/* A leading icon must not lift a date or badge above the other cells. */
+:is(.ert-timetable__corner, .ert-timetable__due, .ert-timetable__badge) {
   display: inline-flex;
   align-items: center;
   gap: var(--size-2-1);
@@ -110,8 +108,7 @@
   vertical-align: middle;
 }
 
-.ert-timetable__prop-icon {
-  display: inline-flex;
+:is(.ert-timetable__prop-icon, .ert-timetable__prop-year) {
   flex: none;
   color: var(--text-faint);
 }
@@ -128,14 +125,7 @@
   text-overflow: ellipsis;
 }
 
-.ert-timetable__prop-year {
-  flex: none;
-  color: var(--text-faint);
-  font-weight: var(--font-normal);
-}
-
-.ert-timetable__prop-head.is-icon-only .ert-timetable__prop-label,
-.ert-timetable__prop-head.is-icon-only .ert-timetable__prop-year {
+.ert-timetable__prop-head.is-icon-only :is(.ert-timetable__prop-label, .ert-timetable__prop-year) {
   display: none;
 }
 
@@ -180,54 +170,45 @@
 
 .ert-timetable__name {
   font-weight: var(--font-medium);
-  white-space: nowrap;
 }
 
-.ert-timetable__when {
-  white-space: nowrap;
-}
-
-/* A When on another clock than its day heading: a small globe or orbit, its hover gives both times.
-   Centred on the middle of the When's capitals and digits (0.5cap), then 1px higher (Eric, 2026-12-14:
-   2px was "too high now. 1 px down?"). */
-.ert-timetable__when-clock {
+:is(.ert-timetable__when-clock, .ert-timetable__text-control) {
   display: inline-flex;
+  color: var(--ert-iconBtn-color);
+}
+
+/* Alternate clock icon, centered on the capitals and raised one pixel. */
+.ert-timetable__when-clock {
   margin-inline-start: var(--size-2-2);
-  vertical-align: calc(0.5cap - var(--icon-size) / 2 + 1px);
-  color: var(--text-muted);
+  vertical-align: calc(0.5cap - var(--icon-size) / 2 + var(--ert-gap-3xs));
   --icon-size: var(--icon-xs);
 }
-.ert-timetable__when-clock:hover { color: var(--text-normal); }
 
-/* When's Duration, quietly beside it. Its middle meets the When's capitals (a twentieth of its
-   text above the baseline), then 1px higher, as the clock icon is. */
-.ert-timetable__duration {
-  margin-inline-start: var(--size-2-3);
-  vertical-align: calc(0.05em + 1px);
-  padding: 0 var(--size-2-2);
-  border: var(--border-width) solid var(--background-modifier-border);
+/* Duration sits beside When. Raise its text 1px above the optical baseline, as for the clock. */
+:is(.ert-timetable__duration, .ert-timetable__badge) {
+  border: var(--border-width) solid var(--ert-panel-border);
   border-radius: var(--radius-l);
   color: var(--text-muted);
   font-size: var(--font-smallest);
 }
 
-/* Due as relative time: late, within a week, or done.
-   Middle-aligned: a leading check icon would otherwise set the baseline and lift the text. */
-.ert-timetable__due {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--size-2-1);
-  vertical-align: middle;
+.ert-timetable__duration {
+  margin-inline-start: var(--size-2-3);
+  vertical-align: calc(0.05em + var(--ert-gap-3xs));
+  padding: 0 var(--size-2-2);
 }
 
-.ert-timetable__due.is-late {
-  color: var(--text-error);
+:is(.ert-timetable__badge, .ert-timetable__gossamer) {
+  padding: 0 var(--size-2-3);
+}
+
+/* Due as relative time: late, within a week, or done. */
+.ert-timetable__due:is(.is-late, .is-soon) {
   font-weight: var(--font-medium);
 }
 
 .ert-timetable__due.is-soon {
   color: var(--color-orange);
-  font-weight: var(--font-medium);
 }
 
 .ert-timetable__due.is-done {
@@ -235,7 +216,6 @@
 }
 
 .ert-timetable__due-icon {
-  display: inline-flex;
   color: var(--color-green);
 }
 
@@ -244,7 +224,6 @@
   display: inline-flex;
   align-items: center;
   gap: var(--size-2-3);
-  font-variant-numeric: tabular-nums;
 }
 
 .ert-timetable__words-bar {
@@ -253,20 +232,21 @@
   width: 28px;
   height: 4px;
   border-radius: 2px;
-  background: var(--background-modifier-border);
+  background: var(--ert-panel-border);
 }
 
 .ert-timetable__words-fill {
   position: absolute;
   inset: 0 auto 0 0;
   width: var(--ert-timetable-words-fill, 0%);
-  border-radius: 2px;
-  background: var(--text-muted);
+  border-radius: inherit;
 }
 
-.ert-timetable__words-bar.is-over .ert-timetable__words-fill {
-  background: var(--text-normal);
-}
+/* Every bar has a draft-length tier, including bars over twice the median. */
+.ert-timetable__words-bar.is-tier-empty .ert-timetable__words-fill { background: var(--text-faint); }
+.ert-timetable__words-bar.is-tier-sketchy .ert-timetable__words-fill { background: var(--color-orange); }
+.ert-timetable__words-bar.is-tier-medium .ert-timetable__words-fill { background: var(--color-blue); }
+.ert-timetable__words-bar.is-tier-substantive .ert-timetable__words-fill { background: var(--color-green); }
 
 .ert-timetable__words-bar::after {
   content: "";
@@ -279,20 +259,16 @@
   opacity: 0.5;
 }
 
-/* Runtime and Iteration as small badges. */
-.ert-timetable__badge {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--size-2-1);
-  padding: 0 var(--size-2-3);
-  border: var(--border-width) solid var(--background-modifier-border);
-  border-radius: var(--radius-l);
-  color: var(--text-muted);
-  font-size: var(--font-smallest);
-  font-variant-numeric: tabular-nums;
-  vertical-align: middle;
+.ert-timetable__words-threshold {
+  position: absolute;
+  left: var(--ert-timetable-words-threshold);
+  top: -3px;
+  width: 2px;
+  height: 10px;
+  background: var(--color-green);
 }
 
+.ert-timetable__prop-icon, .ert-timetable__due-icon,
 .ert-timetable__badge-icon, .ert-timetable__chapter-read-icon, .ert-timetable__new-sketch-icon,
 .ert-timetable__queries-icon, .ert-timetable__drawer-icon, .ert-timetable__bulk-icon {
   display: inline-flex;
@@ -317,15 +293,12 @@
    chevron) and the checkbox share the first place, and the due dot and
    + / ++ share the last: stacked, so a place keeps its width when the
    other control takes over on hover. */
-.ert-timetable__slot,
-.ert-timetable__due-slot {
+:is(.ert-timetable__slot, .ert-timetable__due-slot) {
   display: inline-grid;
-  align-items: center;
-  justify-items: center;
+  place-items: center;
 }
 
-.ert-timetable__slot > *,
-.ert-timetable__due-slot > * {
+:is(.ert-timetable__slot, .ert-timetable__due-slot) > * {
   grid-area: 1 / 1;
 }
 
@@ -340,9 +313,7 @@
 /* The pencil (Pending Edits) and the Synopsis icon: hover either to read it in full.
    A row without one keeps the place empty. */
 .ert-timetable__text-control {
-  display: inline-flex;
   width: var(--icon-xs);
-  color: var(--text-muted);
   cursor: help;
 }
 
@@ -356,22 +327,14 @@
   opacity: 0.6;
 }
 
-.ert-timetable__text-control:hover {
-  color: var(--text-normal);
+:is(.ert-timetable__when-clock, .ert-timetable__text-control):hover {
+  color: var(--ert-iconBtn-hover-color);
 }
 
 /* + and ++: Due a day or a week later. They take the dot's place on hover. */
 .ert-timetable__due-steps {
   display: inline-flex;
   gap: var(--ert-gap-3xs);
-  visibility: hidden;
-}
-
-.ert-timetable__row:hover .ert-timetable__due-steps {
-  visibility: visible;
-}
-
-.ert-timetable__row:hover .ert-timetable__due-dot {
   visibility: hidden;
 }
 
@@ -409,7 +372,6 @@
 .ert-timetable__chip-wrap {
   position: relative;
   display: inline-flex;
-  flex: none;
 }
 
 .ert-timetable__chip {
@@ -428,15 +390,12 @@
   stroke: none;
 }
 
-.ert-timetable__row.is-sketch .ert-timetable__chip-cell,
-.ert-timetable__row.is-unclassed .ert-timetable__chip-cell,
-.ert-timetable__row.is-other-class .ert-timetable__chip-cell {
+.ert-timetable__row:is(.is-sketch, .is-unclassed, .is-other-class) .ert-timetable__chip-cell {
   fill: none;
 }
 
 .ert-timetable__row.is-beat .ert-timetable__chip-cell {
   fill: white;
-  stroke: var(--background-modifier-border-hover);
 }
 
 .ert-timetable__row.is-sketch .ert-timetable__chip-cell {
@@ -452,8 +411,8 @@
 
 .ert-timetable .ert-timetable__chip-drag {
   position: absolute;
-  top: 1px;
-  left: 1px;
+  top: var(--ert-gap-3xs);
+  left: var(--ert-gap-3xs);
   width: 14px;
   height: 20px;
   padding: var(--size-2-1);
@@ -464,11 +423,10 @@
 
 .ert-timetable__chip-drag .svg-icon { width: 10px; height: 14px; }
 .ert-timetable .ert-timetable__chip-drag:hover { background: rgb(0 0 0 / 12%); }
-.ert-timetable .ert-timetable__row.is-sketch .ert-timetable__chip-drag { color: var(--text-muted); }
+.ert-timetable .ert-timetable__row.is-sketch .ert-timetable__chip-drag { color: var(--ert-iconBtn-color); }
 
 /* On a status fill or a white beat cell, the number is black, as on the wheel. */
-.ert-timetable__row.is-scene .ert-timetable__chip-text,
-.ert-timetable__row.is-beat .ert-timetable__chip-text {
+.ert-timetable__row:is(.is-scene, .is-beat) .ert-timetable__chip-text {
   fill: var(--rt-legacy-black);
 }
 
@@ -510,12 +468,7 @@
   font-style: italic;
 }
 
-.ert-timetable__row.is-unclassed,
-.ert-timetable__row.is-other-class {
-  color: var(--text-muted);
-}
-
-/* Beats run across the table as quiet dividers. */
+.ert-timetable__row:is(.is-unclassed, .is-other-class),
 .ert-timetable__beat {
   color: var(--text-muted);
 }
@@ -525,22 +478,23 @@
   color: var(--text-normal);
 }
 
-.ert-timetable__beat-model,
-.ert-timetable__beat-purpose {
+:is(.ert-timetable__beat-model, .ert-timetable__beat-purpose, .ert-timetable__gossamer) {
   margin-inline-start: var(--size-4-3);
 }
 
-.ert-timetable__beat-model {
+.ert-timetable__beat-model,
+.ert-timetable__gossamer.is-empty,
+.ert-timetable__gossamer-range {
   color: var(--text-faint);
 }
 
 /* Group headers (Obsidian grouping) and act dividers within a group. */
 .ert-timetable__group-head td {
   background: var(--bases-table-group-background, var(--background-primary-alt));
-  padding: var(--size-4-2) var(--size-4-2);
+  padding: var(--size-4-2);
 }
 
-.ert-timetable__group-line {
+:is(.ert-timetable__group-line, .ert-timetable__chapter-line) {
   display: flex;
   align-items: center;
   min-width: 0;
@@ -559,9 +513,12 @@
   color: var(--text-muted);
 }
 
+:is(.ert-timetable__group-count, .ert-timetable__prop-year, .ert-timetable__progress) {
+  font-weight: var(--font-normal);
+}
+
 .ert-timetable__group-count {
   color: var(--text-faint);
-  font-weight: var(--font-normal);
 }
 
 /* Narrative outline: a chapter heading above its scenes, between the act divider and the rows.
@@ -572,10 +529,7 @@
 }
 
 .ert-timetable__chapter-line {
-  display: flex;
-  align-items: center;
   gap: var(--size-4-2);
-  min-width: 0;
 }
 
 /* Doubled class: outranks Obsidian's default button chrome. */
@@ -795,10 +749,6 @@
   cursor: pointer;
 }
 
-.ert-timetable .ert-timetable__table tbody > tr.ert-timetable__row > td.ert-timetable__pick:hover {
-  background: var(--background-modifier-active-hover);
-}
-
 .ert-timetable__pick-icon {
   display: none;
   margin-inline-start: var(--size-2-2);
@@ -810,7 +760,7 @@
   display: inline-flex;
 }
 
-.ert-timetable__row.is-scene .ert-timetable__chip.ert-timetable__pick:hover .ert-timetable__chip-cell {
+.ert-timetable__chip.ert-timetable__pick:hover .ert-timetable__chip-cell {
   stroke: var(--interactive-accent);
   stroke-width: 2;
 }
@@ -820,39 +770,44 @@
   box-shadow: inset 3px 0 0 var(--interactive-accent);
 }
 
-/* The subplot key spotlights a ring: rows outside it fade, as on the wheel. */
-.ert-timetable__row.is-out-of-ring,
-.ert-timetable__row.is-out-of-picks,
-.ert-timetable__row.is-receded {
+/* Filtered rows and non-beats in Gossamer recede equally. */
+.ert-timetable__row:is(.is-out-of-ring, .is-out-of-picks, .is-receded) {
   opacity: 0.38;
 }
 
-.ert-timetable__group-head,
-.ert-timetable__act {
+:is(.ert-timetable__group-head, .ert-timetable__act) {
   scroll-margin-top: 48px;
 }
 
-/* Chronologue: day dividers, and the Gap and Running time columns. */
+/* Chronologue uses mixed-case day headings. Gap and Narrative running time share numeric columns. */
 .ert-timetable__act.is-day td {
   text-transform: none;
   letter-spacing: normal;
 }
 
 .ert-timetable__prop-head.is-micro,
-.ert-timetable__micro {
+.ert-timetable__micro,
+.ert-timetable__progress {
   color: var(--text-muted);
+}
+
+.ert-timetable__prop-head.is-micro,
+:is(.ert-timetable__micro, .ert-timetable__words, .ert-timetable__badge) {
   font-variant-numeric: tabular-nums;
 }
 
-/* Progress: counts in each heading, and overdue dates. */
+/* Progress counts, overdue dates and declining beat scores. */
 .ert-timetable__progress {
   margin-inline-start: var(--size-4-4);
-  color: var(--text-muted);
-  font-weight: var(--font-normal);
 }
 
 .ert-timetable__progress-overdue {
   margin-inline-start: var(--size-4-2);
+}
+
+.ert-timetable__due.is-late,
+.ert-timetable__progress-overdue,
+.ert-timetable__gossamer-delta.is-down {
   color: var(--text-error);
 }
 
@@ -866,14 +821,8 @@
   display: inline-flex;
   align-items: baseline;
   gap: var(--size-2-2);
-  margin-inline-start: var(--size-4-3);
-  padding: 0 var(--size-2-3);
   border-radius: var(--radius-s);
   background: var(--background-modifier-hover);
-}
-
-.ert-timetable__gossamer.is-empty {
-  color: var(--text-faint);
 }
 
 .ert-timetable__gossamer.is-out-of-range {
@@ -889,12 +838,7 @@
   color: var(--text-success);
 }
 
-.ert-timetable__gossamer-delta.is-down {
-  color: var(--text-error);
-}
-
 .ert-timetable__gossamer-range {
-  color: var(--text-faint);
   font-size: var(--font-smallest);
 }
 
@@ -1168,24 +1112,27 @@
   visibility: hidden;
 }
 
+.ert-timetable__row:hover .ert-timetable__due-steps,
 .ert-timetable__row:hover .ert-timetable__select,
 .ert-timetable__table.has-selection .ert-timetable__select {
   visibility: visible;
 }
 
+.ert-timetable__row:hover .ert-timetable__due-dot,
 .ert-timetable__row:hover .ert-timetable__slot > :not(.ert-timetable__select),
 .ert-timetable__table.has-selection .ert-timetable__slot > :not(.ert-timetable__select) {
   visibility: hidden;
 }
 
+/* Match the row hover weight so the later linked-row highlight wins on every cell. */
+.ert-timetable .ert-timetable__table tbody > tr.ert-timetable__row > td.ert-timetable__pick:where(:hover),
 .ert-timetable .ert-timetable__table tbody > tr.ert-timetable__row.is-selected > td {
   background: var(--background-modifier-active-hover);
 }
 
 /* Hovering a scene on the wheel or in the table: a wash and a solid leading bar.
    After the open-note and picked-row rules, so a hover always shows. */
-.ert-timetable .ert-timetable__table tbody > tr.ert-timetable__row.is-linked > td,
-.ert-timetable .ert-timetable__table tbody > tr.ert-timetable__row.is-linked > td.ert-timetable__pick:hover {
+.ert-timetable .ert-timetable__table tbody > tr.ert-timetable__row.is-linked > td {
   background: color-mix(in srgb, var(--ert-timetable-link-color, var(--interactive-accent)) 30%, transparent);
 }
 
@@ -1823,9 +1770,3 @@
 .ert-timetable .ert-timetable-panels:not(.is-outline):not(.is-small) .is-scene .ert-timetable-panels__meta:not(.is-expanded) { flex-wrap: nowrap; overflow: hidden; }
 .ert-timetable .ert-timetable-panels__meta:not(.is-expanded) .ert-timetable-panels__subplot { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ert-timetable .ert-timetable-panels__subplots-more, .ert-timetable .ert-timetable-panels__act { flex-shrink: 0; }
-
-.ert-timetable__words-bar.is-tier-empty .ert-timetable__words-fill { background: var(--text-faint); }
-.ert-timetable__words-bar.is-tier-sketchy .ert-timetable__words-fill { background: var(--color-orange); }
-.ert-timetable__words-bar.is-tier-medium .ert-timetable__words-fill { background: var(--color-blue); }
-.ert-timetable__words-bar.is-tier-substantive .ert-timetable__words-fill { background: var(--color-green); }
-.ert-timetable__words-threshold { position: absolute; left: var(--ert-timetable-words-threshold); top: -3px; width: 2px; height: 10px; background: var(--color-green); }

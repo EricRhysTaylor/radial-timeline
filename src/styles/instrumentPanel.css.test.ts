@@ -361,6 +361,54 @@ describe('Instrument Panel scope and page previews', () => {
         ]);
     });
 
+    it('keeps the linked wash above selection and the closed pick arrow hidden', () => {
+        const pick = (states: string[]) => [
+            cascadeNode('div', 'ert-timetable'), cascadeNode('table', 'ert-timetable__table'),
+            cascadeNode('tbody'), cascadeNode('tr', 'ert-timetable__row', 'is-scene', ...states),
+            cascadeNode('td', 'ert-timetable__pick'),
+        ];
+        const selected = pick(['is-selected']);
+        expect(cascade(selected, ['background']).won.background).toBe('var(--background-modifier-active-hover)');
+        expect(cascade(pick(['is-selected', 'is-linked']), ['background']).won.background)
+            .toContain('var(--ert-timetable-link-color');
+        const arrow = cascadeNode('span', 'ert-timetable__pick-icon');
+        expect(cascade([...selected, arrow], ['display']).won.display).toBe('none');
+    });
+
+    it('keeps day headings in mixed case and aligns the Gap and running time digits', () => {
+        const table = [cascadeNode('div', 'ert-timetable'), cascadeNode('table', 'ert-timetable__table')];
+        const heading = (...flags: string[]) => cascade([...table, cascadeNode('tbody'),
+            cascadeNode('tr', 'ert-timetable__act', ...flags), cascadeNode('td')], ['text-transform']).won;
+        expect(heading()['text-transform']).toBe('uppercase');
+        expect(heading('is-day')['text-transform']).toBe('none');
+        const header = cascadeNode('th', 'ert-timetable__prop-head', 'is-micro');
+        const cell = cascadeNode('td', 'ert-timetable__micro');
+        for (const node of [header, cell]) {
+            expect(cascade([...table, node], ['color', 'font-variant-numeric']).won).toEqual({
+                color: 'var(--text-muted)', 'font-variant-numeric': 'tabular-nums',
+            });
+        }
+    });
+
+    it('keeps every word-count tier color even above twice the median', () => {
+        const colors = { empty: 'text-faint', sketchy: 'color-orange', medium: 'color-blue', substantive: 'color-green' };
+        for (const [tier, color] of Object.entries(colors)) {
+            const bar = cascadeNode('span', 'ert-timetable__words-bar', 'is-tier-' + tier, 'is-over');
+            const fill = cascadeNode('span', 'ert-timetable__words-fill');
+            expect(cascade([bar, fill], ['background']).won.background).toBe('var(--' + color + ')');
+        }
+    });
+
+    it('shares overdue and falling score ink without changing rising or unscored beats', () => {
+        const ink = (part: string, ...state: string[]) =>
+            cascade([cascadeNode('span', 'ert-timetable__' + part, ...state)], ['color']).won.color;
+        expect(ink('progress-overdue')).toBe('var(--text-error)');
+        expect(ink('due', 'is-late')).toBe(ink('progress-overdue'));
+        expect(ink('gossamer-delta', 'is-down')).toBe(ink('progress-overdue'));
+        expect(ink('gossamer-delta', 'is-up')).toBe('var(--text-success)');
+        expect(ink('gossamer', 'is-empty')).toBe('var(--text-faint)');
+    });
+
     it('keeps Sketch actions in Outline and uses a two-column bar only in the card', () => {
         const drawer = (mode: string, part: string) => cascade([
             cascadeNode('div', 'ert-timetable'),

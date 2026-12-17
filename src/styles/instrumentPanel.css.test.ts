@@ -361,6 +361,44 @@ describe('Instrument Panel scope and page previews', () => {
         ]);
     });
 
+    it('keeps rail caps widest and gives the current paragraph priority over hover', () => {
+        const tick = (...state: string[]) => cascade([
+            cascadeNode('div', 'ert-timetable'), cascadeNode('div', 'ert-timetable-panels__reader-rail'),
+            cascadeNode('div', 'ert-timetable-panels__reader-rail-tick', ...state),
+        ], ['width', 'height', 'background', 'opacity']).won;
+        expect(tick('is-dialogue')).toMatchObject({ width: '10px', opacity: '.6' });
+        expect(tick('is-long', 'is-read', 'is-hovered')).toMatchObject({
+            width: '14px', opacity: '1', background: 'var(--text-normal)',
+        });
+        const current = tick('is-dialogue', 'is-current', 'is-hovered');
+        expect(current).toEqual({ width: '14px', height: '3px', opacity: '1', background: 'var(--ert-reader-rail-color)' });
+        expect(tick('is-current', 'is-cap')).toEqual({ ...current, width: '18px' });
+    });
+
+    it('keeps the Outline act target larger than its icon without resizing the scene insert', () => {
+        const panels = [cascadeNode('div', 'ert-timetable'), cascadeNode('div', 'ert-timetable-panels', 'is-outline')];
+        const act = [...panels, cascadeNode('h3', 'ert-timetable-panels__group', 'is-act'),
+            cascadeNode('button', 'ert-outline-act-insert', 'clickable-icon')];
+        const size = ['width', 'height'];
+        expect(cascade(act, size).won).toEqual({ width: '36px', height: '36px' });
+        expect(cascade([...act, cascadeNode('svg', 'svg-icon')], size).won).toEqual({ width: '24px', height: '24px' });
+        expect(cascade([...panels, cascadeNode('button', 'ert-outline-insert', 'clickable-icon')], size).won).toEqual({});
+    });
+
+    it('keeps the Outline import list scrollable and preserves line breaks in its previews', () => {
+        const list = [...modalChain('theme-dark', [], []), cascadeNode('div', 'ert-stack', 'ert-outline-import-list')];
+        expect(cascade(list, ['flex-direction', 'max-height', 'overflow-y']).won).toEqual({
+            'flex-direction': 'column', 'max-height': '25vh', 'overflow-y': 'auto',
+        });
+        const row = [...list, cascadeNode('div', 'ert-outline-import-row')];
+        expect(cascade(row, ['border-left-color']).won['border-left-color']).toBe('var(--ert-panel-border)');
+        const details = [...row, cascadeNode('div', 'ert-outline-import-details')];
+        const preview = cascadeNode('div', 'ert-outline-import-preview');
+        expect(cascade([...details, preview], ['white-space']).won['white-space']).toBe('pre-wrap');
+        const editor = [...details, cascadeNode('details'), cascadeNode('textarea', 'ert-outline-import-editor')];
+        expect(cascade(editor, ['width', 'resize']).won).toEqual({ width: '100%', resize: 'vertical' });
+    });
+
     it('keeps the chapter toggle and Read button aligned with separate visibility', () => {
         const chapter = [cascadeNode('tr', 'ert-timetable__chapter'), cascadeNode('td'),
             cascadeNode('div', 'ert-timetable__chapter-line')];

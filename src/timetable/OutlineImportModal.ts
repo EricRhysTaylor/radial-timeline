@@ -37,14 +37,14 @@ export class OutlineImportModal extends ErtModal {
             subtitle: t('ui.timetable.outlineImportSubtitle', { source: this.source.basename, book: this.book.title }),
         });
         const controls = this.contentEl.createDiv({ cls: 'ert-outline-import-controls' });
-        const headingLabel = controls.createEl('label', { text: t('ui.timetable.outlineImportSketchLevel') });
+        const headingLabel = controls.createEl('label', { cls: 'ert-control', text: t('ui.timetable.outlineImportSketchLevel') });
         const heading = new DropdownComponent(headingLabel);
         for (let level = 1; level <= 6; level++) {
             const count = parseOutlineHeadings(this.snapshot, level, null, getConfiguredActCount(this.plugin.settings)).length;
             heading.addOption(String(level), t('ui.timetable.outlineImportHeadingCount', { level, count }));
         }
         heading.setValue(String(this.sketchLevel));
-        const actLabel = controls.createEl('label', { text: t('ui.timetable.outlineImportActLevel') });
+        const actLabel = controls.createEl('label', { cls: 'ert-control', text: t('ui.timetable.outlineImportActLevel') });
         const acts = new DropdownComponent(actLabel);
         acts.addOption('', t('ui.timetable.outlineImportNoActHeadings'));
         for (let level = 1; level <= 6; level++) acts.addOption(String(level), t('ui.timetable.outlineImportActHeading', { level }));
@@ -60,7 +60,7 @@ export class OutlineImportModal extends ErtModal {
         const selectAll = selectionTools.createEl('button', { text: t('ui.timetable.outlineImportSelectAll') });
         const selectNone = selectionTools.createEl('button', { text: t('ui.timetable.colorKey.clear') });
         const selectionCount = selectionTools.createSpan({ cls: 'ert-outline-import-hint' });
-        const list = this.contentEl.createDiv({ cls: 'ert-outline-import-list' });
+        const list = this.contentEl.createDiv({ cls: 'ert-stack ert-outline-import-list' });
         const actions = this.mountActions();
         const cancel = actions.createEl('button', { text: t('common.cancel') });
         const create = actions.createEl('button', { text: t('ui.canvasSketch.create'), cls: 'ert-outline-import-submit mod-cta' });

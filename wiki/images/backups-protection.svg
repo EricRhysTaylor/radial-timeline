@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 980" width="1300" height="980">
+  <!-- Backups page diagram: three ways to protect a vault, each circle a light that adds to the others.
+       Screen blending makes the overlaps mix like coloured light: two together are brighter, all three are white. -->
+  <style>
+    .t { font-family: Inter, "Helvetica Neue", Arial, sans-serif; fill: #0A0A0A; text-anchor: middle; }
+    .name { font-size: 26px; font-weight: 700; letter-spacing: -0.5px; }
+    .what { font-size: 17px; font-weight: 500; }
+    .yes, .no { font-size: 15px; font-weight: 600; }
+    .no { font-weight: 500; }
+    .centre { font-size: 44px; font-weight: 800; letter-spacing: -0.4px; }
+    .centreSub { font-size: 15px; font-weight: 600; }
+    .head { font-family: Inter, "Helvetica Neue", Arial, sans-serif; fill: #F5F5F5; font-size: 34px; font-weight: 700; letter-spacing: -0.8px; }
+    .foot { font-family: Inter, "Helvetica Neue", Arial, sans-serif; fill: #9A9A9A; font-size: 18px; text-anchor: middle; }
+    .light { mix-blend-mode: screen; }
+  </style>
+  <rect width="1300" height="980" rx="28" fill="#101010"/>
+  <text class="head" x="60" y="72">Each one covers what the others miss</text>
+
+  <g style="isolation: isolate">
+    <circle class="light" cx="650" cy="380" r="250" fill="#2F6BFF"/>
+    <circle class="light" cx="505" cy="630" r="250" fill="#14D957"/>
+    <circle class="light" cx="795" cy="630" r="250" fill="#FF2D6F"/>
+  </g>
+
+  <!-- Sync -->
+  <text class="t name" x="650" y="208">Sync</text>
+  <text class="t what" x="650" y="238">Obsidian Sync or iCloud</text>
+  <text class="t yes" x="650" y="284">Yes: a broken or lost computer</text>
+  <text class="t no" x="650" y="310">No: a mistake copies to every computer</text>
+
+  <!-- Backup at home -->
+  <text class="t name" x="445" y="700">Backup at home</text>
+  <text class="t what" x="445" y="728">A drive or Time Machine</text>
+  <text class="t yes" x="445" y="772">Yes: mistakes, deleted files</text>
+  <text class="t no" x="445" y="798">No: fire or theft</text>
+
+  <!-- Backup online -->
+  <text class="t name" x="855" y="700">Backup online</text>
+  <text class="t what" x="855" y="728">An online backup service</text>
+  <text class="t yes" x="855" y="772">Yes: fire, theft, flood</text>
+  <text class="t no" x="855" y="798">No: a quick restore</text>
+
+  <!-- All three -->
+  <text class="t centre" x="650" y="548">100%</text>
+  <text class="t centreSub" x="650" y="574">All three</text>
+
+  <text class="foot" x="650" y="940">Radial Timeline’s settings copies are in your vault, so all three keep them too.</text>
+</svg>

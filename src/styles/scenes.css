@@ -1408,7 +1408,7 @@ a.ert-pending-source:hover {
     display: flex;
     align-items: center;
     gap: var(--size-4-3);
-    padding: 10px 14px;
+    padding: calc(var(--size-4-2) + var(--size-2-1)) calc(var(--size-4-3) + var(--size-2-1));
     font-size: var(--font-ui-medium);
     font-weight: var(--font-medium);
     overflow-wrap: anywhere;

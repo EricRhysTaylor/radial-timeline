@@ -16,6 +16,18 @@ describe('locale placeholders', () => {
  * read as the computer's time zone. Chronologue's TZ choice is Setting (the
  * book's clock) or Scene (each scene's own clock).
  */
+const SETTING_CLOCK_KEYS = [
+    'modalSetup.home',
+    'ui.generalSection.homeTimeZoneName', 'ui.generalSection.homeTimeZoneDesc', 'ui.generalSection.homeTimeZoneNotSet',
+    'ui.generalSection.homeTimeZoneSuggest', 'ui.generalSection.homeTimeZoneUnknown', 'ui.generalSection.metadataTooltip',
+    'ui.planetTime.homeIn', 'ui.planetTime.home', 'ui.planetTime.sameTime', 'ui.planetTime.earthClockZone', 'ui.planetTime.earthClockNone',
+    'ui.sceneDetails.home', 'ui.sceneDetails.badHomeZone',
+    'ui.sceneWhen.sourceHome', 'ui.sceneWhen.isHome', 'ui.sceneWhen.noHome',
+    'ui.sceneClock.awayWhen', 'ui.sceneClock.homeDayClock', 'ui.sceneClock.unknownHomeZone',
+    'ui.timeLineView.clockSwitchAria', 'ui.timeLineView.clockHome', 'ui.timeLineView.clockHomeAria',
+    'ui.timeLineView.clockLocal', 'ui.timeLineView.clockLocalAria',
+];
+
 describe('the book’s Setting time zone', () => {
     it('names the TZ choice Setting and Scene', () => {
         expect(en.ui.timeLineView.clockHome).toBe('Setting');
@@ -24,8 +36,10 @@ describe('the book’s Setting time zone', () => {
     });
 
     it('never calls the book’s clock home', () => {
-        const source = readFileSync(resolve(process.cwd(), 'src/i18n/locales/en.ts'), 'utf8');
-        const home = source.split('\n').filter(line => /:\s*'[^']*\b(home time zone|at home|book’s home|same time as home)\b/i.test(line) || /\b(clockHome|home): 'Home'/.test(line));
+        const value = (key: string): unknown => key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], en);
+        const missing = SETTING_CLOCK_KEYS.filter(key => typeof value(key) !== 'string');
+        expect(missing).toEqual([]);
+        const home = SETTING_CLOCK_KEYS.filter(key => /\bhome\b/i.test(String(value(key)).replace(/\{\{\s*\w+\s*\}\}/g, ''))).map(key => `${key}: ${String(value(key))}`);
         expect(home).toEqual([]);
     });
 });

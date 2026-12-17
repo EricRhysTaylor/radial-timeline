@@ -764,7 +764,7 @@ export class SceneDetails {
                 const location = line.createSpan();
                 if (id === 'home') {
                     const home = location.createSpan();
-                    setIcon(home, 'house');
+                    setIcon(home, 'map');
                     setAccessibleLabel(home, t('ui.sceneDetails.home'));
                     if (file) setTooltip(home, t('ui.sceneDetails.home'));
                     location.appendText(' ');

@@ -155,7 +155,7 @@ The **Scene time** window sets when and where a scene happens. To open it, right
 
 **Save** writes **When** and **Time zone** in the scene's properties.
 
-**Time zone** is a scene property. A scene with an empty **Time zone** uses the **Time zone** of the Place note linked in its **Place** property. With neither, it uses the book's **Setting time zone**: where the book mostly takes place. Your computer's time zone is never used. A book with no **Setting time zone** reads each time as written, with no daylight saving. Set **Setting time zone** in **Book setup**: Settings → Core → Books, then the button on the book.
+**Time zone** is a scene property. A scene with an empty **Time zone** uses the **Time zone** of the Place note linked in its **Place** property. With neither, it uses the book's **Setting time zone**: where the book mostly takes place. Your computer's time zone is never used. A book with no **Setting time zone** reads each time as written, with no daylight saving. Choose the **Setting time zone** in **Book setup**: Settings → Core → Books, then the button on the book.
 
 **Setting** and **Scene** are the two choices of the **TZ** switch in Chronologue. **Setting** shows every scene's time on the book's **Setting time zone**. **Scene** shows each scene's time on the clock of the place it happens. Chronologue keeps scenes in the order they happen either way. See [Scenes in different time zones](Chronologue-Mode#scenes-in-different-time-zones).
 

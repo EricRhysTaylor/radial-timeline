@@ -541,8 +541,8 @@ export default class RadialTimelinePlugin extends Plugin {
     }
 
     /** Open (or focus) the Timetable for the timeline's current book or saga. */
-    public openTimetable(): Promise<void> {
-        return this.timetableService.open();
+    public openTimetable(destination: 'resume' | 'manuscript' = 'resume'): Promise<void> {
+        return this.timetableService.open(destination);
     }
 
     public restoreTimetableView(file: TFile): Promise<void> {

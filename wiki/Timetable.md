@@ -16,10 +16,11 @@ The `.base` file is yours to customize. Change its columns, filters, sorting, or
 Under Obsidian’s Bases toolbar, the Timetable has a row of its own:
 
 - **Quick Workspace** opens a reference document next to the table. Choose **Timetable and reference side by side**, **Timetable above reference**, **Timeline with timetable and reference**, or **Timetable above Canvas**. The reference is the first [outline document](#outline), or the first scene when the book has none. **Timetable above Canvas** opens the book’s [subplot branches](#canvas-subplot-branches), or offers to create them. Quick Workspace clears the main area for the Timetable and the views it opens. Pinned tabs stay open behind the Timetable, and your sidebars stay as they are.
-- **Radial Timetable** switches the layout: **Table** for rows, **[Panels](#panels)** for cards with images, and **[Outline](#outline)** for the book in reading order beside your planning documents.
-- **Canvas map** builds the book’s subplot branches on a Canvas. See [Canvas subplot branches](#canvas-subplot-branches).
+- The **layout menu** shows the current layout. Choose **Table** for rows, **[Panels](#panels)** for cards with images, **[Outline](#outline)** for reading order and planning documents, or **[Canvas map](#canvas-subplot-branches)** to open or create a map. **Book Designer** stays beside the menu in all three manuscript layouts.
 - The book button names the book the table shows (**Book: …**) and switches it. A table that spans several books shows **Choose book**.
 - **Mode** names the timeline mode the table follows. See [Follow the timeline’s mode](#follow-the-timelines-mode).
+
+The last layout you pick becomes the default for Timetables without a saved layout in this vault on this device. Saved layouts and explicit commands take precedence. Opening a Canvas map from the menu remembers it for that Timetable. **Timetable open** resumes the map from the timeline. From Canvas, **Timetable open** returns to the manuscript. Opening a Base directly always opens its own view.
 
 The **+**, lens and **✱** buttons below it add a sketch, light the table’s rows on the wheel, and open the Timetable keys.
 
@@ -240,7 +241,7 @@ Sketches have a grip too, in Narrative. Drop a sketch on a scene to place it aft
 
 ## Canvas subplot branches
 
-On a Canvas, each subplot becomes a branch. **Canvas map** in the Timetable toolbar, the Canvas icon in the timeline title bar, or **Radial Timeline: Canvas create subplot branches** opens **Create subplot branches**. Choose the **Book**, an **Act** or **All acts**, a **Subplot** or **All subplots**, and a **Layout**: **Horizontal lanes**, **Vertical lanes**, or **Single story line**. **Start focused on** picks the part of the book the Canvas opens on (**Entire selection**, or the beginning, middle or final third); every scene is on the Canvas either way. **Create Canvas** saves it in `Radial Timeline/Canvas/` under the book's name: *The Odyssey - Subplot Branches*, then *The Odyssey - Subplot Branches 2*. Canvases made before 8.2.0 keep their names in `Radial Timeline/Story Maps/` and still work.
+On a Canvas, each subplot becomes a branch. **Canvas map** in the Timetable layout menu, the Canvas icon in the timeline title bar, or **Radial Timeline: Canvas create subplot branches** opens **Create subplot branches**. Choose the **Book**, an **Act** or **All acts**, a **Subplot** or **All subplots**, and a **Layout**: **Horizontal lanes**, **Vertical lanes**, or **Single story line**. **Start focused on** picks the part of the book the Canvas opens on (**Entire selection**, or the beginning, middle or final third); every scene is on the Canvas either way. **Create Canvas** saves it in `Radial Timeline/Canvas/` under the book's name: *The Odyssey - Subplot Branches*, then *The Odyssey - Subplot Branches 2*. Canvases made before 8.2.0 keep their names in `Radial Timeline/Story Maps/` and still work.
 
 <p align="center"><img src="images/canvas-create-subplot-branches.webp" alt="The Create subplot branches dialog for The Odyssey: Book, Act All acts, Layout Horizontal lanes, Start focused on Beginning third, Subplot All subplots, 89 scenes and 165 card appearances, and Cancel and Create Canvas buttons" width="600"></p>
 

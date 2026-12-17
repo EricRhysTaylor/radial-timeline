@@ -47,7 +47,7 @@ describe('opening the first Timetable', () => {
     });
 
     it('opens the table after first-book setup succeeds', async () => {
-        const plugin = { settings: { books: [], timelineScope: 'book' }, registerBasesView: vi.fn(() => true) };
+        const plugin = { app: { loadLocalStorage: () => null }, settings: { books: [], timelineScope: 'book' }, registerBasesView: vi.fn(() => true) };
         const service = new TimetableService(plugin as never);
         const internals = service as unknown as { resolveTarget: ReturnType<typeof vi.fn>; ensureFile: ReturnType<typeof vi.fn>; show: ReturnType<typeof vi.fn> };
         internals.resolveTarget = vi.fn(() => ({ key: 'book' }));
@@ -56,6 +56,21 @@ describe('opening the first Timetable', () => {
         vi.mocked(ensureActiveBookFolder).mockResolvedValueOnce({ id: 'book' } as never);
         await service.open();
         expect(internals.show).toHaveBeenCalledWith({ path: 'book.base' });
+    });
+
+    it('honors Show in Timetable even when a Canvas map is remembered', async () => {
+        const plugin = {
+            settings: { books: [{ id: 'book', sourceFolder: 'Story' }], activeBookId: 'book' },
+            app: { loadLocalStorage: vi.fn() },
+            registerBasesView: () => true,
+        };
+        const service = new TimetableService(plugin as never);
+        const ensureFile = vi.fn().mockResolvedValue({ path: 'Story.base' });
+        const show = vi.fn();
+        Object.assign(service, { ensureFile, show });
+        await service.open('manuscript');
+        expect(show).toHaveBeenCalledWith({ path: 'Story.base' });
+        expect(plugin.app.loadLocalStorage).not.toHaveBeenCalled();
     });
 });
 

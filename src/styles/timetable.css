@@ -1485,7 +1485,7 @@
 }
 /* Panels retain the active Obsidian theme and the timeline's subplot colors. */
 .ert-timetable-panels__toolbar { flex-wrap: wrap; position: sticky; top: 0; left: 0; z-index: 10; display: flex; gap: var(--size-4-2); align-items: center; padding: var(--size-4-2); background: var(--background-primary); }
-.ert-timetable__layout-caption, .ert-timetable__bases-caption { color: var(--text-muted); font-size: var(--font-ui-small); white-space: nowrap; }
+.ert-timetable__bases-caption { color: var(--text-muted); font-size: var(--font-ui-small); white-space: nowrap; }
 .ert-timetable__bases-help { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; color: var(--text-muted); background: transparent; box-shadow: none; }
 .ert-timetable__bases-help:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
 .ert-timetable__bases-help .svg-icon { width: 16px; height: 16px; }
@@ -1497,7 +1497,6 @@
 .ert-outline-workspace-button__caret { display: inline-flex; margin-left: 3px; }
 .ert-timetable .ert-timetable-panels__mode-label { display: inline-flex; align-items: center; gap: 6px; background: transparent; box-shadow: none; color: var(--text-muted); }
 .ert-timetable-panels__mode-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--size-4-2); max-width: 100%; }
-.ert-timetable .ert-timetable__canvas-action { margin-left: var(--size-4-2); }
 .ert-timetable .ert-timetable__book-selector { display: inline-flex; align-items: center; gap: 4px; color: var(--text-muted); min-width: 0; }
 .ert-timetable__book-selector > span:not([hidden]) { display: inline-flex; }
 .ert-timetable__book-selector .svg-icon { width: 16px; height: 16px; }
@@ -1838,10 +1837,7 @@
 .ert-panel-focus-vertical input[type="range"]:hover::-webkit-slider-thumb { width: 18px; height: 30px; margin-left: -7px; border-radius: 999px; }
 
 /* Keep the writing area clear as the Timetable pane gets narrower. */
-.ert-timetable__compact-menu, .ert-timetable__panel-options-menu { display: none; }
-.ert-timetable--compact .ert-timetable__layout-caption,
-.ert-timetable--compact .ert-timetable-panels__view-switch { display: none; }
-.ert-timetable--compact .ert-timetable__compact-menu { display: inline-flex; align-items: center; }
+.ert-timetable__panel-options-menu { display: none; }
 .ert-timetable--compact-options .ert-timetable-panels__options { display: none; }
 .ert-timetable--compact-options .ert-timetable__panel-options-menu { display: inline-flex; align-items: center; margin-left: auto; }
 
@@ -1906,13 +1902,16 @@
 .ert-timetable .ert-timetable-panels:not(.is-outline) .is-sketch .ert-timetable__drawer-field select { flex: 1 1 0; width: 0; min-width: 0; }
 .ert-timetable .ert-timetable-panels:not(.is-outline) .is-sketch .ert-timetable__drawer-actions { display: none; }
 .ert-timetable .ert-timetable-panels:not(.is-outline) .is-sketch.has-drawer .ert-timetable-panels__watermark { display: none; }
-.ert-timetable__compact-menu { gap: 7px; }
 .ert-timetable .has-landscape-portrait .ert-timetable-panels__cover { flex-basis: 120px; width: 120px; }
 .ert-timetable button.ert-timetable-panels__place-focus { position: absolute; z-index: 3; top: 4px; right: 36px; width: 28px; height: 28px; padding: 5px; color: var(--text-muted); background: var(--background-primary); opacity: 0; }
 .ert-timetable .has-place-background:hover .ert-timetable-panels__place-focus,
 .ert-timetable .has-place-background:focus-within .ert-timetable-panels__place-focus { opacity: 1; }
 .ert-canvas-story-card.has-landscape-portrait .ert-canvas-story-card__art { width: 104px; flex-basis: 104px; }
-.ert-timetable--compact .ert-timetable-panels__toolbar { flex-wrap: nowrap; overflow-x: auto; }
+.ert-timetable--compact .ert-timetable-panels__toolbar { flex-wrap: nowrap; overflow-x: auto; gap: var(--size-4-1); }
+.ert-timetable--compact .ert-timetable-panels__mode-caption { display: none; }
+.ert-timetable--compact .ert-timetable-panels__toolbar > button { flex: none; padding-inline: var(--size-4-2); }
+.ert-timetable--compact .ert-timetable-panels__view-switch,
+.ert-timetable--compact .ert-outline-workspace-button { gap: var(--size-4-1); }
 .ert-timetable--compact .ert-timetable-panels__mode-group { flex-wrap: nowrap; flex: none; }
 
 /* Image choices remain close to the card and do not obscure its text. */

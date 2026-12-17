@@ -20,7 +20,7 @@ vi.mock('../ai/log', async original => ({
 
 const file = makeFile('Book/2.md');
 const quote = 'The pin caught the light.';
-const lines = pulseLinesFrom({ currentSceneAnalysis: ['A / Keep it.', 'Pin + / A vivid image.'] });
+const lines = pulseLinesFrom({ currentSceneAnalysis: ['A / Keep it.', 'Pin + / A vivid light.'] });
 const input = passageInput(passageFindings(lines), { current: quote });
 const valid = JSON.stringify({ F1: 'C1' });
 const saved = { files: { current: file } } as SavedPassages;
@@ -33,7 +33,7 @@ function fixture() {
     const plugin = { app: { vault: { create } }, settings,
         pulsePassages: { prepare: async () => ({ input, guard, commit }) }
     } as unknown as RadialTimelinePlugin;
-    const start = () => locatePassages(plugin, file, saved, false, () => true, vi.fn());
+    const start = () => locatePassages(plugin, file, saved, false, () => true, vi.fn(), 'pulse');
     return { commit, create, guard, settings, start, plugin };
 }
 
@@ -99,7 +99,7 @@ describe('passage lookup consent and isolation', () => {
     });
 });
 
-function automatic(model: 'haiku' | 'pulse' = 'pulse') {
+function automatic(model: 'haiku' | 'pulse' | 'script' = 'pulse') {
     const f = fixture();
     const load = vi.fn(async () => ({ ...saved, version: 'snapshot' }));
     Object.assign(f.plugin.pulsePassages, { load });
@@ -111,6 +111,41 @@ function automatic(model: 'haiku' | 'pulse' = 'pulse') {
     const link = () => linkSavedPulse(f.plugin, scenes, lines, modal as unknown as SceneAnalysisProcessingModal);
     return { ...f, modal, link, load, scenes };
 }
+
+describe('local lookup', () => {
+    it('locates saved findings by default without requiring AI setup, a provider or a usage log', async () => {
+        const f = fixture();
+        Object.assign(f.settings, { aiSettings: undefined });
+        await locatePassages(f.plugin, file, saved, false, () => true, vi.fn());
+        expect(setup).not.toHaveBeenCalled();
+        expect(estimate).not.toHaveBeenCalled();
+        expect(run).not.toHaveBeenCalled();
+        expect(f.create).not.toHaveBeenCalled();
+        expect(f.commit).toHaveBeenCalledWith({
+            [input.findings[0].key]: [expect.objectContaining({ quote, scene: 'current' })]
+        }, expect.any(Function));
+    });
+    it('links after save with no extra AI request and skips changed sources', async () => {
+        const f = automatic('script');
+        await f.link();
+        expect(f.modal.recordPassageResult).toHaveBeenCalledWith(file.basename, 1);
+        expect(f.modal.recordPulseUsage).not.toHaveBeenCalled();
+        f.scenes.current.body = 'A change after analysis.';
+        await f.link();
+        expect(f.commit).toHaveBeenCalledOnce();
+        expect(estimate).not.toHaveBeenCalled();
+        expect(run).not.toHaveBeenCalled();
+    });
+    it('leaves existing links alone when no local result is strong enough', async () => {
+        const f = automatic('script');
+        const weak = passageInput(passageFindings(pulseLinesFrom({ currentSceneAnalysis: ['Pin + / An image.'] })), { current: quote });
+        Object.assign(f.plugin.pulsePassages, { prepare: async () => ({ input: weak, commit: f.commit }) });
+        await f.link();
+        expect(f.modal.recordPassageResult).toHaveBeenCalledWith(file.basename, 0);
+        expect(f.commit).not.toHaveBeenCalled();
+        expect(run).not.toHaveBeenCalled();
+    });
+});
 
 describe('automatic second pass', () => {
     it('uses the saved Pulse model without another prompt, records usage and accepts fenced JSON', async () => {

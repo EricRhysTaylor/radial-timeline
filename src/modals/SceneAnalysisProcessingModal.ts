@@ -128,8 +128,13 @@ export class SceneAnalysisProcessingModal extends Modal {
     private processedSynopsisResults: Map<string, string> = new Map(); // Optional staged Synopsis writes (legacy key).
     private hasPendingSynopsisResults: boolean = false; // Whether staged results are available to apply.
 
-    // Consent lasts for this run and its resumes only. Commands that skip confirmation stay off.
-    public passageLookup?: { model: 'pulse' | 'haiku'; config: string };
+    // An extra AI call requires an explicit choice for this run and its resumes.
+    public passageLookup?: { model: 'script' } | { model: 'pulse' | 'haiku'; config: string };
+
+    private estimatedMinutes(count: number): number {
+        const extraCall = this.passageLookup && this.passageLookup.model !== 'script';
+        return Math.ceil(count * (extraCall ? 0.2 : 0.1));
+    }
 
     private selectedMode: ProcessingMode = 'flagged';
     public isProcessing: boolean = false;
@@ -197,6 +202,7 @@ export class SceneAnalysisProcessingModal extends Modal {
         this.subplotName = subplotName;
         this.isEntireSubplot = isEntireSubplot;
         this.taskType = taskType;
+        if (taskType === 'pulse') this.passageLookup = { model: 'script' };
 
         // Summary-refresh settings are persisted on plugin settings (legacy key names retained for compatibility).
         this.synopsisTargetWords = plugin.settings.synopsisTargetWords ?? 200;
@@ -753,7 +759,7 @@ export class SceneAnalysisProcessingModal extends Modal {
                 );
                 if (request !== revision) return;
                 // ~6 seconds per scene (1.5s delay + 3-5s API call) = 0.1 minutes
-                const estimatedMinutes = Math.ceil(count * (this.passageLookup ? 0.2 : 0.1));
+                const estimatedMinutes = this.estimatedMinutes(count);
                 countEl.empty();
 
                 const countText = countEl.createDiv({ cls: 'ert-pulse-count-text' });
@@ -833,7 +839,7 @@ export class SceneAnalysisProcessingModal extends Modal {
                     if (count > 50 || this.selectedMode === 'force-all' || this.selectedMode === 'unprocessed') {
                         const confirmModal = new ConfirmationModal(
                             this.app,
-                            t('sceneAnalysis.processingModal.confirmLargeBatch', { count, minutes: Math.ceil(count * (this.passageLookup ? 0.2 : 0.1)) }),
+                            t('sceneAnalysis.processingModal.confirmLargeBatch', { count, minutes: this.estimatedMinutes(count) }),
                             () => {
                                 void this.startProcessing();
                             }
@@ -905,23 +911,30 @@ export class SceneAnalysisProcessingModal extends Modal {
     }
 
     private addPassageChoice(parent: HTMLElement, onChange: () => void): void {
-        this.passageLookup = undefined;
+        this.passageLookup = { model: 'script' };
         const config = JSON.stringify(getCanonicalAiSettings(this.plugin));
         const row = parent.createEl('label', { cls: 'ert-pulse-count-number' });
         row.createSpan({ cls: 'ert-pulse-mode-title', text: t('sceneAnalysis.processingModal.controls.passages') });
         const select = new DropdownComponent(row).selectEl;
-        select.createEl('option', { value: 'off', text: t('sceneAnalysis.processingModal.controls.passagesOff') });
+        select.createEl('option', { value: 'script', text: t('sceneAnalysis.processingModal.controls.passagesScript') });
         select.createEl('option', { value: 'pulse', text: this.getActiveModelDisplayName() });
+        select.createEl('option', { value: 'off', text: t('sceneAnalysis.processingModal.controls.passagesOff') });
+        select.value = 'script';
         const help = parent.createDiv({ cls: 'ert-pulse-mode-desc' });
-        help.setText(t('sceneAnalysis.processingModal.controls.passagesHelp'));
+        help.setText(t('sceneAnalysis.processingModal.controls.scriptHelp'));
         void getCredential(this.plugin, 'anthropic').then(key => {
             if (key && select.isConnected && !this.isProcessing) {
-                select.createEl('option', { value: 'haiku', text: t('sceneAnalysis.processingModal.controls.passagesHaiku') });
+                const option = select.createEl('option', { value: 'haiku', text: t('sceneAnalysis.processingModal.controls.passagesHaiku') });
+                select.insertBefore(option, select.querySelector('option[value="off"]'));
             }
         }).catch(() => { /* The Pulse model remains available without a separate Anthropic key. */ });
         select.addEventListener('change', () => {
             const model = select.value;
-            this.passageLookup = model === 'pulse' || model === 'haiku' ? { model, config } : undefined;
+            this.passageLookup = model === 'script' ? { model }
+                : model === 'pulse' || model === 'haiku' ? { model, config } : undefined;
+            help.setText(t(model === 'script' ? 'sceneAnalysis.processingModal.controls.scriptHelp'
+                : model === 'off' ? 'sceneAnalysis.processingModal.controls.offHelp'
+                    : 'sceneAnalysis.processingModal.controls.passagesHelp'));
             onChange();
         });
     }

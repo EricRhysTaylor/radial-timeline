@@ -402,7 +402,7 @@ export class DesignerPanel extends Component {
             return;
         }
         if (note) {
-            button(el, msg('edit'), () => attempt(() => this.plugin.app.workspace.getLeaf('tab').openFile(note.file)), 'file-text');
+            button(el, msg('edit'), () => attempt(() => this.plugin.app.workspace.openLinkText(note.file.path, '', 'tab')), 'file-text');
             if (note.id && (!isOpaqueSceneId(note.id) || this.index.ids.get(note.id) !== note)) {
                 el.createEl('p', { text: msg('unavailable') }); return;
             }

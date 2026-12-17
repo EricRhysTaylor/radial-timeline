@@ -38,29 +38,58 @@ export function capturePassage(body: string, from: number, to: number): PassageA
     };
 }
 
+// Compare formatting variants without losing the original editor offsets.
+function passageText(text: string): string {
+    return text.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ');
+}
+
 export function locatePassage(body: string, anchor: PassageAnchor): [number, number] | null {
-    const lineBreaks: number[] = [];
-    const text = body.replace(/\r\n/g, (_newline: string, offset: number) => {
-        lineBreaks.push(offset - lineBreaks.length);
-        return '\n';
-    });
-    const excerpt = anchor.excerpt.replace(/\r\n/g, '\n');
-    const prefix = anchor.prefix.replace(/\r\n/g, '\n');
-    const suffix = anchor.suffix.replace(/\r\n/g, '\n');
-    let found: [number, number] | null = null;
-    let start = text.indexOf(excerpt);
-    while (start !== -1) {
+    const excerpt = passageText(anchor.excerpt);
+    if (!excerpt) return null;
+    const prefix = passageText(anchor.prefix);
+    const suffix = passageText(anchor.suffix);
+    const text = passageText(body);
+    let found: number | undefined;
+    let exactMatch: number | undefined;
+    let ambiguous = false;
+    let unique: number | undefined;
+    let count = 0;
+    for (let start = text.indexOf(excerpt); start !== -1; start = text.indexOf(excerpt, start + 1)) {
         const end = start + excerpt.length;
-        if (text.slice(Math.max(0, start - prefix.length), start) === prefix && text.startsWith(suffix, end)) {
-            if (found) return null;
-            found = [start, end];
+        // A changed word can still contain the old spelling ("key" in "keyhole").
+        const word = /[\p{L}\p{N}]/u;
+        if (word.test(excerpt[0]) && !word.test(prefix.slice(-1)) && word.test(text.charAt(start - 1))) continue;
+        if (word.test(excerpt.slice(-1)) && !word.test(suffix.charAt(0)) && word.test(text.charAt(end))) continue;
+        count++;
+        unique = start;
+        // A substantial unchanged flank can disambiguate a repeated quotation.
+        let left = 0, right = 0;
+        while (left < prefix.length && text[start - 1 - left] === prefix[prefix.length - 1 - left]) left++;
+        while (right < suffix.length && text[end + right] === suffix[right]) right++;
+        const exact = left === prefix.length && right === suffix.length;
+        if (exact) {
+            if (exactMatch !== undefined) return null;
+            exactMatch = start;
+        } else if (left >= 12 || right >= 12 || left + right >= 16) {
+            if (found !== undefined) ambiguous = true;
+            found = start;
         }
-        start = text.indexOf(excerpt, start + 1);
     }
-    if (!found || !lineBreaks.length) return found;
-    // Obsidian's match offsets address the original text, including carriage returns.
-    const originalOffset = (offset: number) => offset + lineBreaks.filter(start => start < offset).length;
-    return [originalOffset(found[0]), originalOffset(found[1])];
+    if (exactMatch !== undefined) found = exactMatch;
+    else if (ambiguous) return null;
+    // A lone short phrase could be a different occurrence left behind after a cut.
+    if (found === undefined && count === 1 && excerpt.replace(/\s/g, '').length >= 16) found = unique;
+    if (found === undefined) return null;
+    const end = found + excerpt.length;
+    if (text.length === body.length) return [found, end];
+    let startOffset = found, endOffset = end;
+    for (const run of body.matchAll(/\s{2,}/g)) {
+        if (run.index >= endOffset) break;
+        const extra = run[0].length - 1;
+        if (run.index < startOffset) startOffset += extra;
+        endOffset += extra;
+    }
+    return [startOffset, endOffset];
 }
 
 export function readMarker(raw: string, fileName: string): ManuscriptMarker {

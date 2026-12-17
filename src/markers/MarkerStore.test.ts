@@ -46,6 +46,19 @@ function fixture(initial: [string, string][] = [], storage = new Map<string, unk
 }
 
 describe('vault marker files', () => {
+    it('repairs the source without changing the callback or accepting a stale repair', async () => {
+        const { store } = fixture();
+        const original = { ...marker, linkedSceneId: 'scn_b' };
+        await store.capture(original);
+        const anchor = { excerpt: 'A new key', prefix: '', suffix: '' };
+        await store.update(original,{ bookFolder: 'Books/Second', sourceSceneId: 'scn_c', anchor });
+        await expect(store.update(original,{ anchor: undefined })).rejects.toThrow();
+        const moved = store.list()[0];
+        expect(moved).toMatchObject({ id: original.id, bookFolder: 'Books/Second', sourceSceneId: 'scn_c', linkedSceneId: 'scn_b', anchor });
+        await store.update(moved,{ anchor: undefined });
+        expect(store.list()[0]).not.toHaveProperty('anchor');
+        expect(store.list()[0]).toMatchObject({ note: original.note, sourceSceneId: 'scn_c', linkedSceneId: 'scn_b' });
+    });
     it('keeps a failed capture intact and retries with the same adjacent passage and ID', async () => {
         const { create, files, store } = fixture();
         create.mockRejectedValueOnce(new Error('disk full'));

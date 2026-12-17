@@ -169,18 +169,34 @@ The layout and panel size are saved with the view. The image choices (**Image**,
 
 ## Book Designer
 
-Open **Book Designer** in the Timetable toolbar. Table, Panels and Outline keep their usual controls. Close Book Designer with the same button. The standalone setup command is still available.
+Open **Book Designer** in the Timetable toolbar. Choose **Manuscript** to work in the current book or **Saga** to follow threads across books. The Outline documents tray stays hidden until you close Book Designer with the same toolbar button. Your attached documents stay in place. The standalone setup command is still available.
 
-- Type a thought in **Jot an idea** and press Enter. Ideas are lines in `Radial Timeline/Book Designer/Ideas.md`. Leave the block ID at the end of each line intact. Choose **Develop idea** to give it a note. Check **Keep the idea for reuse** to try another version later.
+- Choose **Jot idea**, type a thought and press Enter. Keep typing to capture another idea. Escape closes the field and keeps unfinished text in the current view. Ideas are lines in `Radial Timeline/Book Designer/Ideas.md`. Leave the block ID at the end of each line intact. Choose **Develop idea** to give it a note. Check **Keep the idea for reuse** to try another version later.
 - Choose a note or select its row to inspect it. **Marker**, **Sketch** and **Scene** change the class of that note. Its draft, ID and filename stay in place. Use the act selector to change its act. Choosing another book previews a file move. Check the destination before confirming. A note that a passage marker relies on must stay in its original book.
 - Choose **New marker** for a standalone detail or **Mark a detail** on a scene or sketch to keep a connection to it. See [Manuscript Markers](Manuscript-Markers) for passage selections and older markers.
-- **Saved** includes untracked markers and subplots. Change **Tracking** to **Open** for a question you want to revisit. Only you mark it **Resolved**.
+- In Saga, open **All items** to filter by **Ideas**, **Untracked**, **Open** or **Resolved**. The number next to each filter counts items in that group. Search narrows the selected group. **Untracked** includes markers and subplots with tracking turned off. Change **Tracking** to **Open** for a question you want to revisit. Only you mark it **Resolved**.
 
 ### Follow a thread across books
 
-Select a book ring to switch the manuscript below. The count includes scenes and sketches. **Hide books** makes room for drafting. **Saga** shows where each subplot or marker appears. A blank cell means there is no recorded appearance. With one book, choose **Show threads** instead.
+In a multi-book project, the book wheels stay visible in both **Manuscript** and **Saga**. Select a wheel to switch books. Its count includes scenes and sketches. **Saga** shows where each subplot or marker appears. A blank cell means there is no recorded appearance. With one book, choose **Threads** instead.
 
-Suppose a clue appears in Book 1. Set its tracking to **Open** and **Review in** to Book 3. Choose **Review** in the Book 3 column and click the scene that picks up the clue, or use **Choose a note** to search. The prompt disappears, the question stays open and no scene is added. Remove the last link in Book 3 to bring the prompt back. To follow a link back, select the scene and look under **Also in the saga**.
+Suppose you mark a clue in Book 1 and want to revisit it in Book 3. Set **Tracking** to **Open** and **Review in** to Book 3. The original passage stays under **Setup** in Book 1.
+
+- If you're still planning the return, turn the marker into a sketch and move that note to Book 3. **Planned** replaces **Review**. The thread stays open.
+- If you've already written the return, choose **Review** and click the scene in the manuscript, or use **Choose a note** to search. Each scene that picks up the clue appears as an **Echo**, including a sketch you turn into a scene.
+- When the clue pays off, choose **Resolved**. The last connected scene in reading order becomes the **Payoff**. Choose a different scene or **No payoff scene** if you prefer. Setting tracking back to **Open** turns the payoff back into an echo.
+
+Moving the sketch away, turning it back into a marker or removing a link brings **Review** back if nothing else picks up the thread in that book. To follow a link back, select the scene and look under **Also in the saga**.
+
+### Repair a setup
+
+If you rewrite or cut a marked passage, look for **Setup changed** in Saga. Select it to see the saved quotation.
+
+- **Re-anchor** lets you select the replacement words in a read-only view of the scene.
+- **Move setup** lets you choose another scene. If the passage is there, confirm the move. Otherwise, select new words or choose **Use whole scene**.
+- **Keep as scene marker** removes the quotation and keeps the marker on the current scene.
+
+**Setup missing** means the scene is gone or more than one note shares its identity. Restore the scene, resolve the duplicate or choose **Move setup**. These repairs leave the manuscript, echoes and payoff intact.
 
 Book Designer stores tracking, review books, extra links and hidden connections in `Radial Timeline/Book Designer/Continuity.json`. Removing an inherited connection here hides it from this view. The original subplot property or Markers sidebar link stays intact. Choose **Restore link** to show it again. Books excluded from the saga are left out to keep copies separate.
 

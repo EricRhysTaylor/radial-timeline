@@ -10,6 +10,8 @@ export interface Thread {
     key: string;
     tracking: Tracking;
     review?: string;
+    /** Scene chosen when resolving. Null means deliberately resolved without a payoff. */
+    payoff?: string | null;
     links: string[];
     excluded: string[];
 }
@@ -44,6 +46,7 @@ export function readContinuity(raw: string): Continuity {
         check(typeof row?.key === 'string' && (isOpaqueSceneId(row.key) || /^plot:.+/.test(row.key)));
         check(['off', 'open', 'resolved'].includes(row.tracking));
         check(row.review === undefined || typeof row.review === 'string');
+        check(row.payoff == null || (typeof row.payoff === 'string' && isOpaqueSceneId(row.payoff)));
         check(Array.isArray(row.links) && Array.isArray(row.excluded));
         const ids = [...row.links, ...row.excluded];
         check(ids.every(id => typeof id === 'string' && isOpaqueSceneId(id) && id !== row.key) && distinct(ids));
@@ -62,7 +65,9 @@ export function threadFor(data: Continuity, key: string): Thread {
 export function toggleConnection(thread: Thread, id: string, inherited: boolean): Thread {
     const field = inherited ? 'excluded' : 'links';
     const list = thread[field];
-    return { ...thread, [field]: list.includes(id) ? list.filter(x => x !== id) : [...list, id] };
+    const next = { ...thread, [field]: list.includes(id) ? list.filter(x => x !== id) : [...list, id] };
+    if (id === thread.payoff && (inherited ? !list.includes(id) : list.includes(id))) next.payoff = null;
+    return next;
 }
 
 export interface Idea { id: string; text: string; line: string }

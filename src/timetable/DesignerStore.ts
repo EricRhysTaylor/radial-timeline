@@ -78,7 +78,11 @@ export class DesignerStore {
         }));
     }
     capture(text: string) {
-        return this.run(() => this.write(ideasFile, raw => addIdea(raw ?? '# ' + t('designer.ideas') + '\n\n', text, crypto.randomUUID())));
+        return this.run(async () => {
+            const id = crypto.randomUUID();
+            await this.write(ideasFile, raw => addIdea(raw ?? '# ' + t('designer.ideas') + '\n\n', text, id));
+            return id;
+        });
     }
     private folder(bookId: string) {
         const book = this.plugin.settings.books.find(b => b.id === bookId);

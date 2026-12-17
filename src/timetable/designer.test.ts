@@ -3,7 +3,7 @@ import type { TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { type ManuscriptMarker } from '../markers/model';
 import { DesignerStore, continuityFile, ideasFile, type Note } from './DesignerStore';
-import { indexDesigner } from './designerIndex';
+import { designerGroups, indexDesigner } from './designerIndex';
 import { addIdea, emptyContinuity, inbox, noteClasses, noteFields, readContinuity, removeIdea, reviseNote, threadFor, toggleConnection } from './designerModel';
 import { buildTableRow } from './timetableModel';
 
@@ -153,10 +153,10 @@ describe('Book Designer migration', () => {
     it('keeps forty captures in one inbox, preserving unrelated text', async () => {
         const f = fixture();
         f.files.set(ideasFile,'# My thoughts\r\n');
-        await Promise.all(Array.from({length:40}, (_,i)=>f.store.capture('Idea '+i)));
+        const ids = await Promise.all(Array.from({length:40}, (_,i)=>f.store.capture('Idea '+i)));
         const raw = f.files.get(ideasFile)!;
         expect(f.files.size).toBe(2);
-        expect(inbox(raw)).toHaveLength(40);
+        expect(inbox(raw).map(i => i.id)).toEqual(ids);
         expect(removeIdea(raw,inbox(raw)[0])).toMatch(/^# My thoughts\r\n- Idea 1 /);
         expect(() => addIdea(raw,'Duplicate',inbox(raw)[0].id)).toThrow();
     });
@@ -217,5 +217,113 @@ describe('reversible note identity', () => {
         expect(entry.targets).toEqual([notes[2],notes[3]]);
         expect(after.rows.get('plot:Mystery')!.targets).toHaveLength(4);
         expect(indexDesigner([...notes,note(marker.sourceSceneId)],[marker],data).rows.get(id)?.source).toBeUndefined();
+    });
+});
+
+describe('Saga marker roles', () => {
+    const id = 'scn_34567890';
+    const note = (id: string, book: string, kind: Note['kind'] = 'Scene'): Note =>
+        ({ id, book, file: file(book+'/'+id+'.md'), kind, plots: [], synopsis: '', act: 1 });
+    const setup = note(marker.sourceSceneId, 'one');
+    const echo = note(marker.linkedSceneId!, 'two');
+    const sketch = note(id, 'three', 'Sketch');
+    const scene = note(id, 'three');
+    function saga() {
+        const data = emptyContinuity();
+        data.adoptions.push({ marker, id, path: 'First/key.md', markdown: '', complete: true });
+        data.threads.push({ ...threadFor(data,id), tracking: 'open', review: 'three' });
+        function show(notes: Note[]) {
+            const index = indexDesigner(notes,[marker],readContinuity(JSON.stringify(data)));
+            const entry = index.rows.get(id)!;
+            const trail = index.trail(entry);
+            return { index, entry, trail, roles: trail.appearances.map(a => a.role), review: index.review(entry,'three') };
+        }
+        return { data, show };
+    }
+    it('preserves the setup and clears only the matching review when developing the same file', () => {
+        const { data, show } = saga();
+        const before = JSON.stringify(data);
+        const working = note(id,'three','Marker');
+        expect(show([setup,echo,working]).review).toBe(true);
+        const planned = show([setup,echo,sketch]);
+        expect(planned.roles).toEqual(['setup','echo','planned']);
+        expect(planned.entry.source).toBe(setup);
+        expect(planned.entry.marker?.anchor).toEqual(marker.anchor);
+        expect(planned.review).toBe(false);
+        expect(planned.entry.thread.tracking).toBe('open');
+        expect(show([setup,echo,scene]).review).toBe(false);
+        expect(show([setup,echo,note(id,'four','Sketch')]).review).toBe(true);
+        expect(show([setup,echo,working]).review).toBe(true);
+        expect(JSON.stringify(data)).toBe(before);
+    });
+    it('keeps distinct roles in one book and chooses by manuscript order even when links were added backwards', () => {
+        const { data, show } = saga();
+        const next = note('scn_45678901','three');
+        const last = note('scn_56789012','three');
+        const notes = [setup,echo,scene,next,last];
+        data.threads[0].links = [last.id!,next.id!];
+        const open = show(notes);
+        expect(open.roles).toEqual(['setup','echo','echo','echo','echo']);
+        data.threads[0] = open.index.track(open.entry,'resolved');
+        expect(data.threads[0].payoff).toBe(last.id);
+        expect(show([setup,echo,scene,last,next]).roles).toEqual(['setup','echo','echo','payoff','echo']);
+        data.threads[0].payoff = scene.id;
+        const override = show(notes);
+        expect(override.roles).toEqual(['setup','echo','payoff','echo','echo']);
+        data.threads[0] = override.index.track(override.entry,'open');
+        expect(show(notes).roles).toEqual(open.roles);
+        expect(data.threads[0].payoff).toBeUndefined();
+    });
+    it('never resolves on the setup or a sketch and respects a resolution without a scene', () => {
+        const { data, show } = saga();
+        const open = show([setup,sketch]);
+        data.threads[0] = open.index.track(open.entry,'resolved');
+        expect(data.threads[0].payoff).toBeNull();
+        expect(show([setup,sketch]).roles).toEqual(['setup','planned']);
+        expect(show([setup,scene]).roles).toEqual(['setup','echo']);
+    });
+    it('does not silently substitute another scene for an unavailable or removed payoff', () => {
+        const { data, show } = saga();
+        data.threads[0].tracking = 'resolved';
+        data.threads[0].payoff = echo.id;
+        expect(show([setup,scene]).trail.payoff).toBeUndefined();
+        expect(show([setup,echo,{...echo},scene]).trail.payoff).toBeUndefined();
+        expect(show([setup,note(echo.id!,'two','Sketch'),scene]).roles).toEqual(['setup','planned','echo']);
+        data.threads[0] = toggleConnection(data.threads[0],echo.id!,true);
+        expect(show([setup,echo,scene]).roles).toEqual(['setup','echo']);
+        expect(data.threads[0].payoff).toBeNull();
+    });
+    it('reads older resolutions without rewriting them and rejects malformed payoff IDs', () => {
+        const { data, show } = saga();
+        data.threads[0].tracking = 'resolved';
+        expect(show([setup,echo,sketch]).roles).toEqual(['setup','payoff','planned']);
+        expect(data.threads[0]).not.toHaveProperty('payoff');
+        data.threads[0].payoff = 'draft.md';
+        expect(() => show([setup,scene])).toThrow();
+    });
+    it('never invents a passage for a standalone marker', () => {
+        const { data, show } = saga();
+        data.adoptions = [];
+        expect(show([sketch]).roles).toEqual(['planned']);
+        expect(show([scene]).roles).toEqual(['scene']);
+    });
+});
+
+describe('Book Designer filters', () => {
+    it('counts each idea and thread once and keeps untracked items separate from open questions', () => {
+        const data = emptyContinuity();
+        const notes = ['scn_11111111','scn_22222222','scn_33333333'].map((id): Note =>
+            ({ id, book:'one', kind:'Marker', file:file(id+'.md'), act:null, synopsis:'', plots:['Mystery'] }));
+        data.threads.push({ ...threadFor(data,notes[0].id!), tracking:'open' },
+            { ...threadFor(data,notes[1].id!), tracking:'resolved' });
+        const { threads } = indexDesigner(notes,[],data);
+        const ideas = inbox(addIdea(addIdea('', 'First', 'first'), 'Second', 'second'));
+        const groups = designerGroups(threads,ideas);
+        expect(groups.map(g => [g.key,g.count])).toEqual([
+            ['all',6], ['ideas',2], ['untracked',2], ['open',1], ['resolved',1],
+        ]);
+        expect(groups[0].ideas.map(i => i.text)).toEqual(['Second','First']);
+        expect(groups[2].threads.map(e => e.key)).toEqual([notes[2].id,'plot:Mystery']);
+        expect(ideas[0].text).toBe('First');
     });
 });

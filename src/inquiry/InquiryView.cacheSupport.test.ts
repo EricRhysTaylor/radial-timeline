@@ -24,7 +24,11 @@ describe('InquiryView OpenAI cache support', () => {
         const minimapSource = readFileSync(resolve(process.cwd(), 'src/inquiry/minimap/InquiryMinimapRenderer.ts'), 'utf8');
         const cssSource = readFileSync(resolve(process.cwd(), 'src/styles/inquiry.css'), 'utf8');
         expect(minimapSource.includes('const CACHE_STUB_PX = 8;')).toBe(true);
-        expect(cssSource.includes('fill: color-mix(in srgb, var(--ert-inquiry-ai-success) 92%, #dfffe7 8%);')).toBe(true);
-        expect(cssSource.includes('fill: url(#ert-inquiry-minimap-cached-hatch);')).toBe(false);
+        expect(cssSource).toContain('--ert-inquiry-cache-ink: color-mix(in srgb, var(--ert-inquiry-ai-success) 92%, #dfffe7 8%);');
+        expect(cssSource).toMatch(/\.ert-inquiry-minimap-tokencap-cached\s*\{[^}]*fill: var\(--ert-inquiry-cache-ink\)/);
+        const defs = readFileSync(resolve(process.cwd(), 'src/inquiry/render/inquirySvgDefs.ts'), 'utf8');
+        expect(defs).not.toContain('ert-inquiry-minimap-cached-hatch');
+        expect(cssSource).not.toContain('url(#ert-inquiry-minimap-cached-hatch)');
+        expect(minimapSource).toContain("classList.add('ert-inquiry-minimap-tokencap-cached')");
     });
 });

@@ -37,9 +37,8 @@
   height: 30px;
 }
 
-/* The same play button in a modal badge (PDF export) and the Community badge pill, sized to the badge. */
-.ert-ui .ert-modal-badge__wikiLink.ert-video-link,
-.ert-ui.ert-scope--settings .ert-badgePill__wikiLink.ert-video-link {
+/* Size the PDF export video link to its modal badge. */
+.ert-ui .ert-modal-badge__wikiLink.ert-video-link {
   color: var(--ert-youtube-red);
 }
 
@@ -47,8 +46,7 @@
   fill: var(--ert-color-white);
 }
 
-.ert-ui .ert-modal-badge__wikiLink.ert-video-link svg,
-.ert-ui.ert-scope--settings .ert-badgePill__wikiLink.ert-video-link svg {
+.ert-ui .ert-modal-badge__wikiLink.ert-video-link svg {
   width: 18px;
   height: 18px;
 }
@@ -79,8 +77,7 @@
   white-space: nowrap;
 }
 
-.ert-path-chip:hover,
-.ert-path-chip:focus-visible {
+.ert-path-chip:is(:hover, :focus-visible) {
   color: var(--text-accent);
   background: var(--background-modifier-active-hover);
   border-color: var(--interactive-accent);
@@ -119,8 +116,7 @@
   border-color: var(--background-modifier-border);
 }
 
-.ert-ui.ert-scope--settings .ert-settings-panel .ert-path-chip:hover,
-.ert-ui.ert-scope--settings .ert-settings-panel .ert-path-chip:focus-visible {
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-path-chip:is(:hover, :focus-visible) {
   background: var(--background-modifier-hover);
   color: var(--text-normal);
   border-color: var(--interactive-accent);

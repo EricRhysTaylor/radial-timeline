@@ -321,7 +321,7 @@
 }
 
 /* Book card: title + controls on row 1, source folder + trash on row 2, Home time zone on row 3 */
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-book-card.setting-item {
+.ert-ui.ert-scope--settings.ert-settings-root .ert-book-card.setting-item {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr) auto;
   grid-template-rows: auto auto auto;
@@ -339,21 +339,21 @@
 
 /* Obsidian's setting groups draw a divider along each row's top edge; on a
    bordered book card it covers the top border, including the active card's green. */
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-book-card.setting-item::before {
+.ert-ui.ert-scope--settings.ert-settings-root .ert-book-card.setting-item::before {
   content: none;
 }
 
 /* Override generic .is-inactive muting — book cards must stay interactive */
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-book-card.setting-item.is-inactive {
+.ert-ui.ert-scope--settings.ert-settings-root .ert-book-card.setting-item.is-inactive {
   opacity: 1;
   pointer-events: auto;
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-book-card.setting-item.is-active {
+.ert-ui.ert-scope--settings.ert-settings-root .ert-book-card.setting-item.is-active {
   border-color: color-mix(in srgb, var(--text-success) 50%, transparent);
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-book-card.setting-item.ert-book-card--autoloaded {
+.ert-ui.ert-scope--settings.ert-settings-root .ert-book-card.setting-item.ert-book-card--autoloaded {
   border-color: color-mix(in srgb, var(--text-success) 74%, var(--background-modifier-border));
   animation: ert-book-autoload-pulse 1.6s ease-in-out 3;
   box-shadow:
@@ -361,7 +361,7 @@
     0 0 24px color-mix(in srgb, var(--text-success) 16%, transparent);
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-book-card.setting-item.ert-book-card--link-broken {
+.ert-ui.ert-scope--settings.ert-settings-root .ert-book-card.setting-item.ert-book-card--link-broken {
   border-color: color-mix(in srgb, var(--text-error) 42%, var(--background-modifier-border));
   background: color-mix(in srgb, var(--text-error) 6%, var(--background-primary));
 }
@@ -374,13 +374,13 @@
   min-width: 0;
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-book-card.setting-item > .setting-item-info {
+.ert-ui.ert-scope--settings.ert-settings-root .ert-book-card.setting-item > .setting-item-info {
   grid-column: 2;
   grid-row: 1;
   min-width: 0;
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-book-card.setting-item > .setting-item-control {
+.ert-ui.ert-scope--settings.ert-settings-root .ert-book-card.setting-item > .setting-item-control {
   grid-column: 3;
   grid-row: 1;
   min-width: 0;
@@ -400,7 +400,7 @@
   min-width: 0;
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-book-card__folder input[type="text"] {
+.ert-ui.ert-scope--settings.ert-settings-root .ert-book-card__folder input[type="text"] {
   flex: 1 1 auto;
   width: 100%;
   min-width: 0;
@@ -422,7 +422,7 @@
   white-space: nowrap;
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-book-card__zone input[type="text"].ert-book-card__zone-input {
+.ert-ui.ert-scope--settings.ert-settings-root .ert-book-card__zone input[type="text"].ert-book-card__zone-input {
   flex: 0 1 220px;
   min-width: 0;
 }
@@ -444,11 +444,11 @@
 
 /* Narrow panes: controls drop to their own row so the title keeps its width */
 @container ert-books (max-width: 520px) {
-  :is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-book-card.setting-item {
+  .ert-ui.ert-scope--settings.ert-settings-root .ert-book-card.setting-item {
     grid-template-rows: auto auto auto auto;
   }
 
-  :is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-book-card.setting-item > .setting-item-control {
+  .ert-ui.ert-scope--settings.ert-settings-root .ert-book-card.setting-item > .setting-item-control {
     grid-column: 2 / span 2;
     grid-row: 2;
     justify-content: flex-start;
@@ -546,11 +546,6 @@
 
 .ert-book-card__stat--invalid {
   color: var(--text-error);
-}
-
-.ert-book-card__trash.is-disabled {
-  opacity: 0.3;
-  pointer-events: none;
 }
 
 .ert-books-panel--dragging .ert-book-card .setting-item-control,

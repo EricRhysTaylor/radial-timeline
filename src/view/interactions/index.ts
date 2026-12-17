@@ -1,4 +1,4 @@
-export { setupSearchControls, addHighlightRectangles } from './SearchInteractions';
+export { addHighlightRectangles } from './SearchInteractions';
 export { setupModeToggleController } from './ModeToggleController';
 export { setupChronologueShiftController } from './ChronologueShiftController';
 export { setupVersionIndicatorController } from './VersionIndicatorController';

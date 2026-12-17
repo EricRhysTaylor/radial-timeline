@@ -2,7 +2,7 @@ import { Modal, setIcon } from 'obsidian';
 import { setAccessibleLabel } from '../utils/domTooltip';
 import { createModalBar } from './modalBar';
 
-export type ErtModalSize = 'sm' | 'md' | 'lg' | 'xl';
+export type ErtModalSize = 'sm' | 'md' | 'lg';
 
 export interface ErtModalShellOptions {
     /** Standard size variant — adds `ert-modal-shell--{size}`. */
@@ -25,7 +25,7 @@ export interface ErtModalHeaderOptions {
     /** Optional subtle inline status/tier tag placed beside the title. */
     tag?: {
         text: string;
-        tone?: 'neutral' | 'pro' | 'warn' | 'ok';
+        tone?: 'neutral' | 'warn' | 'ok';
         icon?: string;
     };
     /** Optional wiki/docs link icon placed beside the context readout. */

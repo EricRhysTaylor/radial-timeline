@@ -1027,6 +1027,16 @@ export class DesignedStyleWizardModal extends Modal {
         ]);
     }
 
+    private renderPageDiagram(card: HTMLElement, value: PageFeel): void {
+        const diagram = card.createDiv({ cls: 'ert-style-wizard__preset-page' });
+        if (value === 'compact') diagram.addClass('ert-style-wizard__preset-page--compact');
+        if (value === 'airy') diagram.addClass('ert-style-wizard__preset-page--airy');
+        for (const side of ['top', 'right', 'bottom', 'left']) {
+            diagram.createDiv({ cls: `ert-style-wizard__preset-page-tick ert-style-wizard__preset-page-tick--${side}` });
+        }
+        diagram.createDiv({ cls: 'ert-style-wizard__preset-page-block' });
+    }
+
     /**
      * Page Feel quick-pick row. Three icon cards (Compact / Balanced / Airy)
      * snap all four margins to a uniform inch value. A fourth "Custom" card
@@ -1051,12 +1061,7 @@ export class DesignedStyleWizardModal extends Modal {
             // Mini page diagram: outer page rectangle (paper) + inner bordered
             // block (text frame). Four measurement ticks span each margin so the
             // card reads as a margin-width comparison, not line density.
-            const diagram = card.createDiv({ cls: `ert-style-wizard__preset-page ert-style-wizard__preset-page--${value}` });
-            diagram.createDiv({ cls: 'ert-style-wizard__preset-page-tick ert-style-wizard__preset-page-tick--top' });
-            diagram.createDiv({ cls: 'ert-style-wizard__preset-page-tick ert-style-wizard__preset-page-tick--right' });
-            diagram.createDiv({ cls: 'ert-style-wizard__preset-page-tick ert-style-wizard__preset-page-tick--bottom' });
-            diagram.createDiv({ cls: 'ert-style-wizard__preset-page-tick ert-style-wizard__preset-page-tick--left' });
-            diagram.createDiv({ cls: 'ert-style-wizard__preset-page-block' });
+            this.renderPageDiagram(card, value);
             card.createDiv({ cls: 'ert-style-wizard__preset-card-label', text: label });
             const apply = () => {
                 const inches = PAGE_FEEL_MARGIN_INCHES[value];
@@ -1079,13 +1084,17 @@ export class DesignedStyleWizardModal extends Modal {
         if (current === 'custom') {
             const card = row.createDiv({ cls: 'ert-style-wizard__preset-card is-active is-readonly' });
             card.setAttribute('aria-disabled', 'true');
-            const diagram = card.createDiv({ cls: 'ert-style-wizard__preset-page ert-style-wizard__preset-page--custom' });
-            diagram.createDiv({ cls: 'ert-style-wizard__preset-page-tick ert-style-wizard__preset-page-tick--top' });
-            diagram.createDiv({ cls: 'ert-style-wizard__preset-page-tick ert-style-wizard__preset-page-tick--right' });
-            diagram.createDiv({ cls: 'ert-style-wizard__preset-page-tick ert-style-wizard__preset-page-tick--bottom' });
-            diagram.createDiv({ cls: 'ert-style-wizard__preset-page-tick ert-style-wizard__preset-page-tick--left' });
-            diagram.createDiv({ cls: 'ert-style-wizard__preset-page-block' });
+            this.renderPageDiagram(card, 'custom');
             card.createDiv({ cls: 'ert-style-wizard__preset-card-label', text: t('ui.designedStyleWizardModal.custom') });
+        }
+    }
+
+    private renderLineStack(card: HTMLElement, value: LineSpacingPreset, lineCount: number): void {
+        const stack = card.createDiv({ cls: 'ert-style-wizard__preset-lines' });
+        if (value === 'tight') stack.addClass('ert-style-wizard__preset-lines--tight');
+        if (value === 'airy') stack.addClass('ert-style-wizard__preset-lines--airy');
+        for (let i = 0; i < lineCount; i += 1) {
+            stack.createDiv({ cls: 'ert-style-wizard__preset-line-bar' });
         }
     }
 
@@ -1108,10 +1117,7 @@ export class DesignedStyleWizardModal extends Modal {
             card.setAttribute('role', 'button');
             setAccessibleLabel(card, t('ui.designedStyleWizardModal.lineSpacingPresetAria', { preset: label }));
             if (current === value) card.addClass('is-active');
-            const stack = card.createDiv({ cls: `ert-style-wizard__preset-lines ert-style-wizard__preset-lines--${value}` });
-            for (let i = 0; i < lineCount; i += 1) {
-                stack.createDiv({ cls: 'ert-style-wizard__preset-line-bar' });
-            }
+            this.renderLineStack(card, value, lineCount);
             card.createDiv({ cls: 'ert-style-wizard__preset-card-label', text: label });
             const apply = () => {
                 const lineSpacing = LINE_SPACING_VALUES[value];
@@ -1135,10 +1141,7 @@ export class DesignedStyleWizardModal extends Modal {
         customCard.setAttribute('role', 'button');
         setAccessibleLabel(customCard, t('ui.designedStyleWizardModal.customLineSpacing'));
         if (current === 'custom') customCard.addClass('is-active');
-        const customStack = customCard.createDiv({ cls: 'ert-style-wizard__preset-lines ert-style-wizard__preset-lines--standard' });
-        for (let i = 0; i < 5; i += 1) {
-            customStack.createDiv({ cls: 'ert-style-wizard__preset-line-bar' });
-        }
+        this.renderLineStack(customCard, 'custom', 5);
         customCard.createDiv({ cls: 'ert-style-wizard__preset-card-label', text: t('ui.designedStyleWizardModal.custom') });
         const applyCustom = () => {
             // If we're already custom, no-op — the input below is the editor.
@@ -1672,7 +1675,7 @@ export class DesignedStyleWizardModal extends Modal {
                     card.createDiv({ cls: 'ert-style-wizard__preset-folio-strip' });
                     const stack = card.createDiv({ cls: 'ert-style-wizard__preset-folio-body' });
                     for (let i = 0; i < 4; i += 1) stack.createDiv({ cls: 'ert-style-wizard__preset-line-bar' });
-                    const footer = card.createDiv({ cls: 'ert-style-wizard__preset-folio-footer ert-style-wizard__preset-folio-footer--center' });
+                    const footer = card.createDiv({ cls: 'ert-style-wizard__preset-folio-footer' });
                     footer.createSpan({ cls: 'ert-style-wizard__preset-folio-num', text: '12' });
                 },
             },
@@ -1866,21 +1869,21 @@ export class DesignedStyleWizardModal extends Modal {
             {
                 value: 'numbered', label: t('ui.designedStyleWizardModal.chapterNumbered'),
                 render: (card) => {
-                    const stack = card.createDiv({ cls: 'ert-style-wizard__preset-chapter-body ert-style-wizard__preset-chapter-body--heading' });
+                    const stack = card.createDiv({ cls: 'ert-style-wizard__preset-chapter-body' });
                     stack.createSpan({ cls: 'ert-style-wizard__preset-chapter-num', text: t('ui.designedStyleWizardModal.sampleChapterNumber') });
                 },
             },
             {
                 value: 'titled', label: t('ui.designedStyleWizardModal.chapterTitled'),
                 render: (card) => {
-                    const stack = card.createDiv({ cls: 'ert-style-wizard__preset-chapter-body ert-style-wizard__preset-chapter-body--heading' });
+                    const stack = card.createDiv({ cls: 'ert-style-wizard__preset-chapter-body' });
                     stack.createSpan({ cls: 'ert-style-wizard__preset-chapter-title', text: t('ui.designedStyleWizardModal.sampleChapterTitle') });
                 },
             },
             {
                 value: 'numbered-titled', label: t('ui.designedStyleWizardModal.chapterNumberedTitled'),
                 render: (card) => {
-                    const stack = card.createDiv({ cls: 'ert-style-wizard__preset-chapter-body ert-style-wizard__preset-chapter-body--heading' });
+                    const stack = card.createDiv({ cls: 'ert-style-wizard__preset-chapter-body' });
                     stack.createSpan({ cls: 'ert-style-wizard__preset-chapter-num', text: t('ui.designedStyleWizardModal.sampleChapterNumber') });
                     stack.createSpan({ cls: 'ert-style-wizard__preset-chapter-title', text: t('ui.designedStyleWizardModal.sampleChapterTitle') });
                 },
@@ -2006,7 +2009,7 @@ export class DesignedStyleWizardModal extends Modal {
             {
                 value: 'dedicated-page', label: t('ui.designedStyleWizardModal.openerDedicatedPage'),
                 render: (card) => {
-                    const stack = card.createDiv({ cls: 'ert-style-wizard__preset-scene-body ert-style-wizard__preset-scene-body--heading' });
+                    const stack = card.createDiv({ cls: 'ert-style-wizard__preset-scene-body' });
                     stack.createSpan({ cls: 'ert-style-wizard__preset-scene-num', text: '3' });
                     const linesWrap = stack.createDiv({ cls: 'ert-style-wizard__preset-scene-lines' });
                     for (let i = 0; i < 2; i += 1) linesWrap.createDiv({ cls: 'ert-style-wizard__preset-line-bar' });
@@ -2054,14 +2057,14 @@ export class DesignedStyleWizardModal extends Modal {
             {
                 value: 'scene-number', label: t('ui.designedStyleWizardModal.headingNumberOnly'),
                 render: (card) => {
-                    const stack = card.createDiv({ cls: 'ert-style-wizard__preset-scene-body ert-style-wizard__preset-scene-body--heading' });
+                    const stack = card.createDiv({ cls: 'ert-style-wizard__preset-scene-body' });
                     stack.createSpan({ cls: 'ert-style-wizard__preset-scene-num', text: '3' });
                 },
             },
             {
                 value: 'scene-number-title', label: t('ui.designedStyleWizardModal.headingNumberTitle'),
                 render: (card) => {
-                    const stack = card.createDiv({ cls: 'ert-style-wizard__preset-scene-body ert-style-wizard__preset-scene-body--heading' });
+                    const stack = card.createDiv({ cls: 'ert-style-wizard__preset-scene-body' });
                     stack.createSpan({ cls: 'ert-style-wizard__preset-scene-num', text: '3' });
                     stack.createSpan({ cls: 'ert-style-wizard__preset-scene-title', text: t('ui.designedStyleWizardModal.sampleSceneTitleParen') });
                 },
@@ -2069,7 +2072,7 @@ export class DesignedStyleWizardModal extends Modal {
             {
                 value: 'title-only', label: t('ui.designedStyleWizardModal.headingTitleOnly'),
                 render: (card) => {
-                    const stack = card.createDiv({ cls: 'ert-style-wizard__preset-scene-body ert-style-wizard__preset-scene-body--heading' });
+                    const stack = card.createDiv({ cls: 'ert-style-wizard__preset-scene-body' });
                     stack.createSpan({ cls: 'ert-style-wizard__preset-scene-title', text: t('ui.designedStyleWizardModal.sampleSceneTitle') });
                 },
             },

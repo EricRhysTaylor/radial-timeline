@@ -14,6 +14,12 @@ describe('the images a card shows, one rule for Panels and Canvas', () => {
         expect(cardImages('place', 'scene', sources())).toMatchObject({ cover: place, companion: null, showCover: true, placeholderIcon: 'map-pin' });
         expect(cardImages('layered', 'scene', sources())).toMatchObject({ cover: character, backdrop: place });
     });
+    it('reserves place backdrops for layered scenes with a scene action menu', () => {
+        for (const mode of ['layered', 'character', 'combined', 'place', 'none'] as const) {
+            expect(cardImages(mode, 'sketch', sources({ chosen: true })).backdrop).toBeNull();
+            expect(cardImages(mode, 'scene', sources()).backdrop).toBe(mode === 'layered' ? place : null);
+        }
+    });
     it('puts the character beside its place in Place + character, the same size, and falls back when one is missing', () => {
         expect(cardImages('combined', 'scene', sources())).toMatchObject({ cover: place, companion: character });
         expect(cardImages('combined', 'scene', sources({ place: null }))).toMatchObject({ cover: character, companion: null });

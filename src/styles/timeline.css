@@ -1,21 +1,6 @@
 /* Timeline namespace rule:
    - New Timeline chrome (legend, trigger, tooltip, panel, badge, overlay) should use ert-timeline-*.
    - Existing SVG renderer primitives in this legacy island may remain rt-* until intentionally migrated. */
-.rt-scene-title-bold.rt-title-stage-zero {
-  fill: var(--ert-scene-title-fill, var(--rt-publishStageColors-Zero, var(--rt-color-zero)));
-}
-
-.rt-scene-title-bold.rt-title-stage-author {
-  fill: var(--ert-scene-title-fill, var(--rt-publishStageColors-Author, var(--rt-color-author)));
-}
-
-.rt-scene-title-bold.rt-title-stage-house {
-  fill: var(--ert-scene-title-fill, var(--rt-publishStageColors-House, var(--rt-color-house)));
-}
-
-.rt-scene-title-bold.rt-title-stage-press {
-  fill: var(--ert-scene-title-fill, var(--rt-publishStageColors-Press, var(--rt-color-press)));
-}
 
 .radial-timeline-container .rt-month-label {
   pointer-events: none;
@@ -156,7 +141,7 @@
 /* All spokes: soften on hover and shift modes */
 .radial-timeline-svg.scene-hover .act-border,
 .radial-timeline-svg.scene-hover .rt-month-spoke-line {
-  stroke: #ffffff;
+  stroke: var(--ert-color-white);
   opacity: 0.35;
 }
 
@@ -179,20 +164,8 @@
   display: none;
 }
 
-.rt-scene-title-small {
-  font-size: calc(9px * var(--rt-font-scale, 1));
-}
-
-.rt-scene-title-medium {
-  font-size: calc(16px * var(--rt-font-scale, 1));
-}
-
-.rt-scene-title-large {
-  font-size: calc(18px * var(--rt-font-scale, 1));
-}
-
 .rt-subplot-ring-label-text {
-  fill: color-mix(in srgb, var(--rt-max-publish-stage-color) 72%, #ffffff);
+  fill: color-mix(in srgb, var(--rt-max-publish-stage-color) 72%, var(--ert-color-white));
   opacity: .42;
   font-family: 'Asimovian', 'Impact', 'Arial Black', Arial, sans-serif;
   font-weight: 400;
@@ -212,26 +185,11 @@
 /* Use .non-selected class for faded state (consistent with other elements) */
 .rt-subplot-ring-label-text.rt-non-selected {
   opacity: .1;
-  /* Corrected opacity back to 30% */
 }
 
-/* Hide subplot ring labels in Gossamer mode AND on hover */
-.radial-timeline-svg[data-gossamer-mode="true"] .rt-subplot-ring-label-text {
-  opacity: 0;
-}
-
-.radial-timeline-svg.scene-hover .rt-subplot-ring-label-text,
-.radial-timeline-svg.ert-scene-spotlight .rt-subplot-ring-label-text {
-  opacity: 0;
-}
-
-/* Hide subplot ring labels in shift mode (top left quadrant) */
-.radial-timeline-svg[data-shift-mode="active"] .rt-subplot-ring-label-text {
-  opacity: 0;
-}
-
-/* Hide subplot ring labels in runtime mode (top left quadrant behavior) */
-.radial-timeline-svg[data-runtime-view="true"] .rt-subplot-ring-label-text {
+/* Keep ring labels out of the way while inspecting scenes or overlays. */
+.radial-timeline-svg:is([data-gossamer-mode="true"], .scene-hover, .ert-scene-spotlight,
+    [data-shift-mode="active"], [data-shift-mode="alien"], [data-runtime-view="true"]) .rt-subplot-ring-label-text {
   opacity: 0;
 }
 
@@ -260,8 +218,6 @@
 
 .rt-mode-option:hover .rt-document-bg {
   fill: var(--interactive-accent);
-  stroke: var(--text-normal);
-  stroke-width: 2px;
 }
 
 .rt-mode-option:hover .rt-mode-acronym-text {
@@ -309,12 +265,8 @@
 .rt-mode-option .rt-active.rt-mode-number-label {
   fill: var(--text-on-accent);
   stroke: none;
-  font-size: 10px;
   font-weight: 300;
-
 }
-
-/* Book title text above the mode title - uses Obsidian's text font setting */
 
 /* Mode title text — left-aligned with the leftmost button (x set dynamically) */
 .rt-mode-title-text {
@@ -360,54 +312,39 @@
   transition: fill 0.2s ease;
 }
 
-.rt-shift-mode-button:hover .rt-shift-button-bg {
+.rt-shift-mode-button:hover .rt-shift-button-bg,
+.rt-shift-mode-active:not(.rt-alt-button) .rt-shift-button-bg {
   fill: var(--interactive-accent);
-  stroke: var(--text-normal);
-  stroke-width: 2px;
 }
 
-.rt-shift-mode-button:hover .rt-shift-button-text {
+.rt-shift-mode-button:hover .rt-shift-button-text,
+.rt-shift-mode-active:not(.rt-alt-button) .rt-shift-button-text {
   fill: var(--text-on-accent);
 }
 
 /* Alt button hover/click styles - only fill changes to red, stroke/text stay normal */
 .rt-alt-button:hover .rt-shift-button-bg {
   fill: rgba(180, 60, 60, 0.8);
-  stroke: var(--text-normal);
-  stroke-width: 2px;
 }
 
-.rt-alt-button:hover .rt-shift-button-text {
+.rt-alt-button:is(:hover, :active) .rt-shift-button-text,
+.rt-alt-button.rt-shift-mode-active .rt-shift-button-text {
   fill: var(--text-normal);
 }
 
-.rt-alt-button:active .rt-shift-button-bg {
+.rt-alt-button:active .rt-shift-button-bg,
+.rt-alt-button.rt-shift-mode-active .rt-shift-button-bg {
   fill: rgba(180, 60, 60, 0.9);
-  stroke: var(--text-normal);
-  stroke-width: 2px;
 }
 
-.rt-alt-button:active .rt-shift-button-text {
-  fill: var(--text-normal);
-}
-
-/* Generic shift mode active state (excludes alt button which has its own red styling) */
-.rt-shift-mode-active:not(.rt-alt-button) .rt-shift-button-bg {
-  fill: var(--interactive-accent);
-  stroke: var(--text-normal);
-  stroke-width: 2px;
-}
-
-.rt-shift-mode-active:not(.rt-alt-button) .rt-shift-button-text {
-  fill: var(--text-on-accent);
-  font-size: 15px;
+.rt-shift-mode-active .rt-shift-button-text {
   font-weight: 600;
   letter-spacing: 0.1em;
 }
 
-/* Shift mode scene selection */
 /* Shift mode: All scene groups fade to low opacity by default */
-.radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Scene"] {
+.radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Scene"],
+.radial-timeline-svg[data-shift-mode="active"] .rt-scene-title-use {
   opacity: 0.15;
 }
 
@@ -426,67 +363,34 @@
   opacity: 0.15;
 }
 
-/* Shift mode: Style the number squares and text to match the grayed-out scenes */
-.radial-timeline-svg[data-shift-mode="active"] .rt-number-square {
+/* Match the open, edited and graded states at their existing specificity. */
+.radial-timeline-svg[data-shift-mode="active"] .rt-number-square,
+.radial-timeline-svg[data-shift-mode="active"] .rt-number-square:is(.rt-scene-is-open, .rt-has-edits):not(.rt-shift-active) {
   fill: var(--interactive-normal);
-  /* Dark gray background */
   stroke: none;
-  /* Remove any borders */
 }
 
-.radial-timeline-svg[data-shift-mode="active"] .rt-number-text {
+.radial-timeline-svg[data-shift-mode="active"] .rt-number-text,
+.radial-timeline-svg[data-shift-mode="active"] .rt-number-text:is(.rt-scene-is-open, .rt-has-edits, .rt-grade-A, .rt-grade-B, .rt-grade-C):not(.rt-shift-active) {
   fill: var(--text-muted);
-  /* Muted to the spoke lines' level, like the faded scenes */
   opacity: 0.25;
 }
 
-/* Chronologue paints scene titles above the rings through a <use> outside the
-   scene group, so the group's fade misses them; mute them here and bring back
-   the hovered and selected scenes' titles with their number squares. */
-.radial-timeline-svg[data-shift-mode="active"] .rt-scene-title-use {
-  opacity: 0.15;
-}
-
+/* Restore separately rendered scene titles. */
 .radial-timeline-svg[data-shift-mode="active"] .rt-scene-title-use.rt-shift-active {
   opacity: 1;
 }
 
-.radial-timeline-svg[data-shift-mode="active"] .rt-number-square.rt-scene-is-open:not(.rt-shift-active) {
-  fill: var(--interactive-normal);
-  stroke: none;
-}
-
-.radial-timeline-svg[data-shift-mode="active"] .rt-number-text.rt-scene-is-open:not(.rt-shift-active) {
-  fill: var(--text-muted);
-  opacity: 0.25;
-}
-
-/* Shift mode: Mute pending edits and grade colors when not active */
-.radial-timeline-svg[data-shift-mode="active"] .rt-number-square.rt-has-edits:not(.rt-shift-active) {
-  fill: var(--interactive-normal);
-  stroke: none;
-}
-
-.radial-timeline-svg[data-shift-mode="active"] .rt-number-text.rt-has-edits:not(.rt-shift-active),
-.radial-timeline-svg[data-shift-mode="active"] .rt-number-text.rt-grade-A:not(.rt-shift-active),
-.radial-timeline-svg[data-shift-mode="active"] .rt-number-text.rt-grade-B:not(.rt-shift-active),
-.radial-timeline-svg[data-shift-mode="active"] .rt-number-text.rt-grade-C:not(.rt-shift-active) {
-  fill: var(--text-muted);
-  opacity: 0.25;
-}
-
-/* Shift mode: Hover/selected scenes restore full opacity and disable transition */
+/* Shift restores the hovered or locked scene immediately. */
 .radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Scene"]:hover,
 .radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Scene"].rt-shift-hover,
 .radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Scene"].rt-shift-locked {
   opacity: 1;
   transition: none;
-  /* Override parent transition for instant hover */
 }
 
 /* Shift mode: Hover/selected scenes get accent color */
-.radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Scene"]:hover .rt-scene-path,
-.radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Scene"].rt-shift-hover .rt-scene-path,
+.radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Scene"]:is(:hover, .rt-shift-hover) .rt-scene-path,
 .radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Scene"] .rt-scene-path.rt-shift-locked {
   fill: var(--interactive-accent);
   stroke: var(--interactive-accent);
@@ -499,18 +403,10 @@
   fill: var(--rt-number-stroke-color, var(--rt-subplot-colors-0));
 }
 
-.radial-timeline-svg[data-shift-mode="active"] .rt-number-text.rt-shift-active {
-  fill: #000000;
-  /* Black text */
-  opacity: 1;
-  /* Full opacity when active */
-}
-
-/* Ensure active text wins over grade/non-selected rules */
+.radial-timeline-svg[data-shift-mode="active"] .rt-number-text.rt-shift-active,
 .radial-timeline-container .radial-timeline-svg[data-shift-mode="active"] .rt-number-text.rt-shift-active {
-  fill: #000000;
+  fill: var(--rt-legacy-black);
   opacity: 1;
-  /* Full opacity when active */
 }
 
 /* Legacy: Keep for backwards compatibility */
@@ -519,11 +415,13 @@
   stroke-width: 3;
 }
 
-/* Elapsed time arc (SHIFT mode) - uses Stage 1 Zero color */
-.rt-elapsed-time-arc {
+/* The arc and warning pass pointer events through to the wheel. */
+.rt-elapsed-time-arc,
+.rt-when-field-warning {
   pointer-events: none;
 }
 
+.rt-elapsed-endpoint-marker,
 .rt-elapsed-arc-path {
   fill: none;
   stroke: var(--rt-publishStageColors-Zero);
@@ -532,17 +430,10 @@
 }
 
 .rt-elapsed-endpoint-marker {
-  fill: none;
-  stroke: var(--rt-publishStageColors-Zero);
-  stroke-width: 3px;
   stroke-linecap: round;
-  pointer-events: none;
 }
 
 /* When field warning tooltip */
-.rt-when-field-warning {
-  pointer-events: none;
-}
 
 .rt-when-field-warning rect {
   fill: var(--background-primary);
@@ -551,7 +442,6 @@
 }
 
 .rt-when-field-warning text {
-
   font-size: 10px;
   font-weight: 600;
   fill: var(--text-error);
@@ -572,31 +462,18 @@
   stroke-width: 1px;
 }
 
-/* 2. Base State: Number Squares very muted (like shift mode but with slight red tint) */
-.radial-timeline-svg[data-shift-mode="alien"] .rt-number-square {
+/* Preserve the mode tint through selection, editing, grading and hover. */
+.radial-timeline-svg[data-shift-mode="alien"] .rt-number-square,
+.radial-timeline-svg[data-shift-mode="alien"] .rt-number-square:is(.rt-scene-is-open, .rt-has-edits):not(.rt-shift-active),
+.radial-timeline-svg[data-shift-mode="alien"].scene-hover .rt-number-square {
   fill: var(--interactive-normal);
   stroke: none;
   opacity: 0.5;
 }
 
-.radial-timeline-svg[data-shift-mode="alien"] .rt-number-text {
-  fill: rgba(200, 50, 50, 0.8);
-  opacity: 0.7;
-}
-
-/* Alien mode: Mute open scenes, pending edits, and grade colors when not active */
-.radial-timeline-svg[data-shift-mode="alien"] .rt-number-square.rt-scene-is-open:not(.rt-shift-active),
-.radial-timeline-svg[data-shift-mode="alien"] .rt-number-square.rt-has-edits:not(.rt-shift-active) {
-  fill: var(--interactive-normal);
-  stroke: none;
-  opacity: 0.5;
-}
-
-.radial-timeline-svg[data-shift-mode="alien"] .rt-number-text.rt-scene-is-open:not(.rt-shift-active),
-.radial-timeline-svg[data-shift-mode="alien"] .rt-number-text.rt-has-edits:not(.rt-shift-active),
-.radial-timeline-svg[data-shift-mode="alien"] .rt-number-text.rt-grade-A:not(.rt-shift-active),
-.radial-timeline-svg[data-shift-mode="alien"] .rt-number-text.rt-grade-B:not(.rt-shift-active),
-.radial-timeline-svg[data-shift-mode="alien"] .rt-number-text.rt-grade-C:not(.rt-shift-active) {
+.radial-timeline-svg[data-shift-mode="alien"] .rt-number-text,
+.radial-timeline-svg[data-shift-mode="alien"] .rt-number-text:is(.rt-scene-is-open, .rt-has-edits, .rt-grade-A, .rt-grade-B, .rt-grade-C):not(.rt-shift-active),
+.radial-timeline-svg[data-shift-mode="alien"].scene-hover .rt-number-text {
   fill: rgba(200, 50, 50, 0.8);
   opacity: 0.7;
 }
@@ -607,10 +484,8 @@
   --ert-scene-title-opacity: 0.7;
 }
 
-/* 4. Spokes/Radial Lines/Month Lines: Muted red tint (increased visibility to match SHIFT) */
-.radial-timeline-svg[data-shift-mode="alien"] .rt-ring,
-.radial-timeline-svg[data-shift-mode="alien"] .rt-radial-line,
-.radial-timeline-svg[data-shift-mode="alien"] .rt-month-spoke-line {
+/* 4. Month spokes: Muted red tint (increased visibility to match SHIFT) */
+.radial-timeline-svg[data-shift-mode="alien"] :is(.rt-month-spoke-line, .rt-chronological-tick-major, .rt-chronological-tick-minor) {
   stroke: rgba(180, 60, 60, 0.5);
 }
 
@@ -622,63 +497,22 @@
 /* Outer ring graduated dates (planetary calendar) bright red in alien mode */
 .radial-timeline-svg[data-shift-mode="alien"] .rt-month-label-outer:not(.rt-date-boundary) {
   fill: rgba(255, 40, 40, 1);
-  stroke: #000000;
+  stroke: var(--rt-legacy-black);
   stroke-width: 0.5px;
   paint-order: stroke fill;
 }
 
-.radial-timeline-svg[data-shift-mode="alien"] .rt-chronological-tick-major,
-.radial-timeline-svg[data-shift-mode="alien"] .rt-chronological-tick-minor {
-  stroke: rgba(180, 60, 60, 0.5);
-}
-
-/* 5. Subplot Headlines: Hidden in Alien Mode (like Shift mode) */
-.radial-timeline-svg[data-shift-mode="alien"] .rt-subplot-ring-label-text {
-  opacity: 0;
-}
-
-/* 6. Hover State: Full Opacity, Brighter Red */
-.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"]:hover,
-.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"].rt-shift-hover,
-.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"].rt-shift-locked {
+/* Alien and Runtime both restore the hovered or locked scene. */
+.radial-timeline-svg:is([data-shift-mode="alien"], [data-runtime-view="true"]) .rt-scene-group[data-item-type="Scene"]:is(:hover, .rt-shift-hover, .rt-shift-locked) {
   opacity: 1;
   transition: none;
 }
 
-.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"]:hover .rt-scene-path,
-.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"].rt-shift-hover .rt-scene-path,
+.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"]:is(:hover, .rt-shift-hover) .rt-scene-path,
 .radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"] .rt-scene-path.rt-shift-locked {
   fill: var(--text-error);
   stroke: var(--text-error);
   stroke-width: 2px;
-}
-
-/* Alien scene-hover (global .scene-hover flag): keep AI grade squares/text tinted */
-.radial-timeline-svg[data-shift-mode="alien"].scene-hover .rt-number-square {
-  fill: var(--interactive-normal);
-  stroke: none;
-  opacity: 0.5;
-}
-
-.radial-timeline-svg[data-shift-mode="alien"].scene-hover .rt-number-text {
-  fill: rgba(200, 50, 50, 0.8);
-  opacity: 0.7;
-}
-
-/* Alien hover: keep number squares/text tinted instead of turning white */
-.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"]:hover .rt-number-square,
-.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"].rt-shift-hover .rt-number-square,
-.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"] .rt-number-square.rt-shift-locked {
-  fill: var(--interactive-normal);
-  stroke: none;
-  opacity: 0.5;
-}
-
-.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"]:hover .rt-number-text,
-.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"].rt-shift-hover .rt-number-text,
-.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"] .rt-number-text.rt-shift-locked {
-  fill: rgba(200, 50, 50, 0.8);
-  opacity: 0.7;
 }
 
 /* 7. Active Number Square in Alien Mode */
@@ -691,20 +525,6 @@
 .radial-timeline-svg[data-shift-mode="alien"] .rt-number-text.rt-shift-active {
   fill: var(--background-primary);
   opacity: 1;
-}
-
-/* 8. ALT Button Active State - only fill is red, stroke/text stay normal */
-.rt-alt-button.rt-shift-mode-active .rt-shift-button-bg {
-  fill: rgba(180, 60, 60, 0.9);
-  stroke: var(--text-normal);
-  stroke-width: 2px;
-}
-
-.rt-alt-button.rt-shift-mode-active .rt-shift-button-text {
-  fill: var(--text-normal);
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -728,31 +548,18 @@
   stroke-width: 1px;
 }
 
-/* 3. Number Squares with blue-muted styling */
-.radial-timeline-svg[data-runtime-view="true"] .rt-number-square {
+/* Preserve the mode tint through selection, editing, grading and hover. */
+.radial-timeline-svg[data-runtime-view="true"] .rt-number-square,
+.radial-timeline-svg[data-runtime-view="true"] .rt-number-square:is(.rt-scene-is-open, .rt-has-edits),
+.radial-timeline-svg[data-runtime-view="true"].scene-hover .rt-number-square {
   fill: var(--interactive-normal);
   stroke: none;
   opacity: 0.6;
 }
 
-.radial-timeline-svg[data-runtime-view="true"] .rt-number-text {
-  fill: rgba(60, 140, 200, 0.9);
-  opacity: 0.8;
-}
-
-/* Runtime mode: Mute open scenes, pending edits, and grade colors */
-.radial-timeline-svg[data-runtime-view="true"] .rt-number-square.rt-scene-is-open,
-.radial-timeline-svg[data-runtime-view="true"] .rt-number-square.rt-has-edits {
-  fill: var(--interactive-normal);
-  stroke: none;
-  opacity: 0.6;
-}
-
-.radial-timeline-svg[data-runtime-view="true"] .rt-number-text.rt-scene-is-open,
-.radial-timeline-svg[data-runtime-view="true"] .rt-number-text.rt-has-edits,
-.radial-timeline-svg[data-runtime-view="true"] .rt-number-text.rt-grade-A,
-.radial-timeline-svg[data-runtime-view="true"] .rt-number-text.rt-grade-B,
-.radial-timeline-svg[data-runtime-view="true"] .rt-number-text.rt-grade-C {
+.radial-timeline-svg[data-runtime-view="true"] .rt-number-text,
+.radial-timeline-svg[data-runtime-view="true"] .rt-number-text:is(.rt-scene-is-open, .rt-has-edits, .rt-grade-A, .rt-grade-B, .rt-grade-C),
+.radial-timeline-svg[data-runtime-view="true"].scene-hover .rt-number-text {
   fill: rgba(60, 140, 200, 0.9);
   opacity: 0.8;
 }
@@ -763,10 +570,8 @@
   --ert-scene-title-opacity: 0.8;
 }
 
-/* 5. Spokes/Radial Lines/Month Lines: Blue tint */
-.radial-timeline-svg[data-runtime-view="true"] .rt-ring,
-.radial-timeline-svg[data-runtime-view="true"] .rt-radial-line,
-.radial-timeline-svg[data-runtime-view="true"] .rt-month-spoke-line {
+/* 5. Month spokes: Blue tint */
+.radial-timeline-svg[data-runtime-view="true"] :is(.rt-month-spoke-line, .rt-chronological-tick-major, .rt-chronological-tick-minor) {
   stroke: rgba(60, 120, 180, 0.5);
 }
 
@@ -778,29 +583,14 @@
 /* Exclude boundary labels which keep their Zero/Press stage colors */
 .radial-timeline-svg[data-runtime-view="true"] .rt-month-label-outer:not(.rt-date-boundary) {
   fill: rgba(80, 180, 255, 1);
-  stroke: #000000;
+  stroke: var(--rt-legacy-black);
   stroke-width: 0.5px;
   paint-order: stroke fill;
 }
 
-/* Runtime mode: boundary labels keep their Zero/Press stage colors */
-/* (No override needed - base styles apply) */
+/* Runtime hover and locked scenes */
 
-.radial-timeline-svg[data-runtime-view="true"] .rt-chronological-tick-major,
-.radial-timeline-svg[data-runtime-view="true"] .rt-chronological-tick-minor {
-  stroke: rgba(60, 120, 180, 0.5);
-}
-
-/* 6. Hover State: Full Opacity, Brighter Blue with glow (matches ALT red glow pattern) */
-.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"]:hover,
-.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"].rt-shift-hover,
-.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"].rt-shift-locked {
-  opacity: 1;
-  transition: none;
-}
-
-.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"]:hover .rt-scene-path,
-.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"].rt-shift-hover .rt-scene-path,
+.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"]:is(:hover, .rt-shift-hover) .rt-scene-path,
 .radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"] .rt-scene-path.rt-shift-locked {
   fill: rgba(80, 160, 255, 1);
   stroke: rgba(80, 160, 255, 1);
@@ -818,60 +608,18 @@
 }
 
 /* 8. RT Icon Button Styling - clean like SHIFT/ALT buttons */
-.rt-runtime-button {
-  cursor: pointer;
-}
 
 .rt-runtime-button .rt-runtime-lucide-icon {
   stroke: var(--text-normal);
   transition: fill 0.2s ease;
 }
 
-/* Hover state - Runtime blue fill */
-.rt-runtime-button:hover .rt-runtime-icon-bg {
+.rt-runtime-button:is(:hover, .rt-runtime-mode-active) .rt-runtime-icon-bg {
   fill: rgba(60, 140, 220, 0.85);
 }
 
-.rt-runtime-button:hover .rt-runtime-lucide-icon {
+.rt-runtime-button:is(:hover, .rt-runtime-mode-active) .rt-runtime-lucide-icon {
   stroke: var(--text-on-accent);
-}
-
-/* Active state - Runtime blue fill */
-.rt-runtime-button.rt-runtime-mode-active .rt-runtime-icon-bg {
-  fill: rgba(60, 140, 220, 0.85);
-}
-
-.rt-runtime-button.rt-runtime-mode-active .rt-runtime-lucide-icon {
-  stroke: var(--text-on-accent);
-}
-
-/* Runtime hover: keep number squares/text tinted instead of turning white */
-/* High specificity via attribute + attribute + class chain */
-.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"]:hover .rt-number-square,
-.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"].rt-shift-hover .rt-number-square,
-.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"] .rt-number-square.rt-shift-locked {
-  fill: var(--interactive-normal);
-  stroke: none;
-  opacity: 0.6;
-}
-
-.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"]:hover .rt-number-text,
-.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"].rt-shift-hover .rt-number-text,
-.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"] .rt-number-text.rt-shift-locked {
-  fill: rgba(60, 140, 200, 0.9);
-  opacity: 0.8;
-}
-
-/* Runtime scene-hover (global .scene-hover flag): keep AI grade squares/text tinted */
-.radial-timeline-svg[data-runtime-view="true"].scene-hover .rt-number-square {
-  fill: var(--interactive-normal);
-  stroke: none;
-  opacity: 0.6;
-}
-
-.radial-timeline-svg[data-runtime-view="true"].scene-hover .rt-number-text {
-  fill: rgba(60, 140, 200, 0.9);
-  opacity: 0.8;
 }
 
 /* 9. Runtime Total display in grid footer - matches center-key-text size (18px) */
@@ -889,70 +637,57 @@
   text-decoration: underline;
 }
 
-/* Book switcher (timeline header) */
-.rt-book-switcher {
+/* Timeline header tools */
+.ert-timeline-tools {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding-right: 4px;
+  padding-right: var(--ert-gap-xs);
 }
 
-.rt-book-switcher__select {
+/* Header fields share geometry. Each keeps its own padding and states. */
+.ert-timeline-book__select, .ert-timeline-search .ert-timeline-search__input[type="search"] {
+  height: 24px;
+  font-size: var(--font-ui-smaller);
+  border-radius: var(--radius-s);
+  background: var(--interactive-normal);
+}
+
+.ert-timeline-book__select {
   max-width: 180px;
   text-overflow: ellipsis;
-  font-size: var(--font-ui-smaller);
-  height: 24px;
-  padding: 0 20px 0 6px;
-  border-radius: var(--radius-s);
+  padding: 0 var(--size-4-5) 0 var(--size-2-3);
   border: thin solid var(--background-modifier-border);
-  background: var(--interactive-normal);
   color: var(--text-muted);
-  -webkit-appearance: none;
   appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23999' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 6px center;
+  background-position: right var(--ert-gap-tight) center;
   background-size: 10px 6px;
 }
 
-.rt-book-switcher__select:hover {
+.ert-timeline-book__select:hover {
   color: var(--text-normal);
   border-color: var(--interactive-accent);
 }
 
-.rt-book-switcher__select:disabled {
+.ert-timeline-book__select:disabled {
   opacity: 0.5;
   cursor: default;
 }
 
-/* Book selector badged with a leading book icon so it reads as "which book". */
-.rt-book-switcher__books {
+/* Both fields can shrink in narrow panes. */
+:is(.ert-timeline-book, .ert-timeline-search) {
   display: inline-flex;
   align-items: center;
-  gap: var(--size-4-1);
   min-width: 0;
 }
 
-.rt-book-switcher__icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-muted);
-  flex: 0 0 auto;
+:is(.ert-timeline-tools, .ert-timeline-book) {
+  gap: var(--size-4-1);
 }
 
-.rt-book-switcher__icon svg {
-  width: 15px;
-  height: 15px;
-}
-
-.rt-book-switcher__books:hover .rt-book-switcher__icon {
-  color: var(--text-normal);
-}
-
-/* Center mode navigation — compact text buttons replacing the view title.
-   Active mode uses the theme accent; everything else stays theme-muted. */
+/* Mode buttons and their smaller chips keep the same baseline and focus ring. */
 .ert-timeline-mode-nav {
   display: flex;
   align-items: center;
@@ -960,21 +695,32 @@
   min-width: 0;
 }
 
-.ert-timeline-mode-nav__btn {
+:is(.ert-timeline-mode-nav__btn, .ert-timeline-subnav__btn, .ert-timeline-tz-switch) {
   display: inline-flex;
+  border-radius: var(--radius-s);
+  font-size: var(--font-ui-smaller);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+:is(.ert-timeline-mode-nav__btn, .ert-timeline-subnav__btn) {
   align-items: center;
+  background: transparent;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+:is(.ert-timeline-mode-nav__btn, .ert-timeline-subnav__btn):focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ert-subnav-color, var(--interactive-accent)) 45%, transparent);
+}
+
+.ert-timeline-mode-nav__btn {
   gap: var(--size-2-2);
   height: 24px;
   padding: 0 var(--size-4-2);
   border: thin solid transparent;
-  border-radius: var(--radius-s);
-  background: transparent;
   color: var(--text-muted);
-  font-size: var(--font-ui-smaller);
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-  box-shadow: none;
 }
 
 /* Keyboard-hint numeral: mono + fainter than the name so it reads as a hint.
@@ -987,12 +733,7 @@
   top: calc(0.1em - 1px);
   font-family: var(--font-monospace);
   font-size: 0.85em;
-  line-height: 1;
   color: var(--text-faint);
-}
-
-.ert-timeline-mode-nav__label {
-  line-height: 1;
 }
 
 .ert-timeline-mode-nav__btn:hover .ert-timeline-mode-nav__num {
@@ -1014,20 +755,10 @@
 }
 
 .ert-timeline-mode-nav__btn.is-active:hover {
-  color: var(--text-on-accent);
   background: var(--interactive-accent-hover);
 }
 
-.ert-timeline-mode-nav__btn:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 45%, transparent);
-}
-
-/* Mode sub-nav — compact segmented chip group attached to a mode button and
-   shown only while that mode is active. Used by Chronologue (Shift / Alt /
-   Runtime) and by Narrative (Fill / Sequence subplot alignment). Fits the
-   fixed header height; for Chronologue it is an additional trigger surface for
-   the same sub-modes the keyboard and in-view keycaps drive. */
+/* Alignment and time scale lead the row. The active mode owns its nested chips. */
 .ert-timeline-subnav {
   display: inline-flex;
   align-items: center;
@@ -1039,44 +770,26 @@
   margin-inline-end: var(--size-4-3);
 }
 
-.ert-timeline-subnav[hidden] {
-  display: none;
-}
-
-/* The alignment toggle leads the row instead of nesting under a mode button:
-   it is a saved layout preference that applies to every mode with an
-   all-scenes outer ring, not a sub-mode of one. Mirror the nested group's
-   margins so it sits clear of "1 Progress" rather than reading as part of it. */
 .ert-timeline-alignment-toggle {
   margin-inline-start: 0;
-  margin-inline-end: var(--size-4-3);
 }
 
 .ert-timeline-time-scale-toggle {
   margin-inline-start: calc(-1 * var(--size-2-1));
 }
 
-/* TZ switch: one joined control beside Time scale, as tall as its chip. A
-   "TZ" tab names it (a label, not a button); Home and Local are its two
-   segments, and the one in use is lit with the same neutral fill as an
-   active Time scale chip. Its own group, so a group's gap from Time scale. */
-.ert-timeline-tz-switch {
-  --ert-tz-switch-line: color-mix(in srgb, var(--text-muted) 60%, var(--background-primary));
-  display: inline-flex;
-  align-items: stretch;
-  box-sizing: border-box;
+/* Time scale and its optional Home / Local switch share a height. */
+.ert-timeline-tz-switch, .ert-timeline-subnav__btn {
   height: 18px;
-  margin-inline-start: calc(var(--size-4-3) - var(--size-2-3));
-  border: 1px solid var(--ert-tz-switch-line);
-  border-radius: var(--radius-s);
-  overflow: hidden;
-  font-size: var(--font-ui-smaller);
-  line-height: 1;
-  white-space: nowrap;
 }
 
-.ert-timeline-tz-switch[hidden] {
-  display: none;
+.ert-timeline-tz-switch {
+  --ert-tz-switch-line: color-mix(in srgb, var(--text-muted) 60%, var(--background-primary));
+  align-items: stretch;
+  box-sizing: border-box;
+  margin-inline-start: calc(var(--size-4-3) - var(--size-2-3));
+  border: 1px solid var(--ert-tz-switch-line);
+  overflow: hidden;
 }
 
 .ert-timeline-tz-switch__tab {
@@ -1093,32 +806,31 @@
 .ert-timeline-tz-switch .ert-timeline-tz-switch__seg {
   display: inline-flex;
   align-items: center;
+  background: transparent;
+  cursor: pointer;
+  box-shadow: none;
   gap: 0 var(--size-2-2);
   height: auto;
   margin: 0;
   padding: 0 var(--size-2-3);
   border: 0;
   border-radius: 0;
-  background: transparent;
-  box-shadow: none;
   color: var(--text-muted);
   font-size: inherit;
   line-height: 1;
-  cursor: pointer;
 }
 
 .ert-timeline-tz-switch .ert-timeline-tz-switch__seg + .ert-timeline-tz-switch__seg {
   border-inline-start: 1px solid var(--ert-tz-switch-line);
 }
 
-.ert-timeline-tz-switch .ert-timeline-tz-switch__seg:hover {
+.ert-timeline-tz-switch .ert-timeline-tz-switch__seg:is(:hover, .is-active) {
   color: var(--text-normal);
 }
 
 .ert-timeline-tz-switch .ert-timeline-tz-switch__seg.is-active {
   /* Fill and colour only: a bolder weight would widen the segment and nudge the row. */
   background: color-mix(in srgb, var(--text-normal) 26%, var(--background-primary));
-  color: var(--text-normal);
 }
 
 .ert-timeline-tz-switch .ert-timeline-tz-switch__seg:focus-visible {
@@ -1126,29 +838,13 @@
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--text-muted) 45%, transparent);
 }
 
-/* Sub-modes read as tags/annotations, not buttons: shorter than the mode
-   buttons, thin dashed outline with a little padding, transparent fill. Each
-   sub-mode carries its own hue via --ert-subnav-color — Shift neutral, Runtime
-   blue, Alt/Alien red (tokens in variables.css). The glyph/label inherit that
-   colour, so the narrow-width glyphs keep their per-sub-mode colour too. */
+/* An opaque hairline keeps each chip crisp against the header. */
 .ert-timeline-subnav__btn {
   --ert-subnav-color: var(--text-muted);
-  display: inline-flex;
-  align-items: center;
   justify-content: center;
-  height: 18px;
   padding: 0 var(--size-2-2);
-  /* Opaque mix (not alpha) + explicit 1px: semi-transparent hairlines
-     anti-alias into the header and read as soft/blurry. */
   border: 1px dashed color-mix(in srgb, var(--ert-subnav-color) 60%, var(--background-primary));
-  border-radius: var(--radius-s);
-  background: transparent;
   color: var(--ert-subnav-color);
-  font-size: var(--font-ui-smaller);
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-  box-shadow: none;
 }
 
 .ert-timeline-subnav__btn[data-submode="runtime"] {
@@ -1159,35 +855,22 @@
   --ert-subnav-color: var(--rt-color-alt);
 }
 
-/* Center-align the label span so it never rides high in the chip. */
-.ert-timeline-subnav__label {
-  display: inline-flex;
-  align-items: center;
-  line-height: 1;
-}
-
+/* Only Runtime and Alt have a colored fill. Neutral chips keep theme contrast. */
 .ert-timeline-subnav__btn:hover {
   border-color: var(--ert-subnav-color);
 }
 
-/* Active: intensify with the sub-mode's own colour — solid outline + fill. */
 .ert-timeline-subnav__btn.is-active {
   border-style: solid;
-  border-color: var(--ert-subnav-color);
-  background: color-mix(in srgb, var(--ert-subnav-color) 85%, transparent);
-  color: var(--text-on-accent);
-}
-
-/* Neutral sub-modes (Shift, and both subplot alignments) carry no hue, so a
-   colour fill under white text would be low-contrast — intensify with theme
-   neutrals instead, still clearly on vs the dashed idle. */
-.ert-timeline-subnav__btn[data-submode="shift"].is-active,
-.ert-timeline-subnav__btn[data-alignment].is-active,
-.ert-timeline-subnav__btn[data-submode="time"].is-active,
-.ert-timeline-subnav__btn[data-submode="heatmap"].is-active {
   background: var(--background-modifier-hover);
   border-color: var(--text-normal);
   color: var(--text-normal);
+}
+
+.ert-timeline-subnav__btn:is([data-submode="runtime"], [data-submode="alt"]).is-active {
+  border-color: var(--ert-subnav-color);
+  background: color-mix(in srgb, var(--ert-subnav-color) 85%, transparent);
+  color: var(--text-on-accent);
 }
 
 /* Match the adjacent Fill/Sequence control while keeping the off state muted. */
@@ -1195,53 +878,62 @@
   border-style: solid;
 }
 
-/* No-data Runtime: keep the blue association but dim it to read "unavailable"
-   (mirrors the in-view keycap's no-data state); still clickable. */
-.ert-timeline-subnav__btn.is-no-data {
+/* Unavailable Runtime and a Heatmap obscured by Runtime remain clickable. */
+.ert-timeline-subnav__btn:is(.is-no-data, .is-under-runtime) {
   opacity: 0.5;
 }
 
-/* The Runtime view paints every wedge its own blue, so a chosen Heatmap
-   waits underneath: dim its chip while Runtime is on. */
-.ert-timeline-subnav__btn[data-submode="heatmap"].is-under-runtime {
-  opacity: 0.5;
-}
-
-.ert-timeline-subnav__btn[hidden] {
+:is(.ert-timeline-subnav, .ert-timeline-tz-switch, .ert-timeline-subnav__btn)[hidden] {
   display: none;
 }
 
-.ert-timeline-subnav__btn:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ert-subnav-color) 45%, transparent);
-}
-
-/* Glyph is the narrow-width fallback; the word label is the default. Carries
-   the same centering so it sits optically centered when it takes over. */
-.ert-timeline-subnav__glyph {
-  display: none;
+/* The label gives way to its glyph on narrow bars. Shift and Alt always show both when space allows. */
+:is(.ert-timeline-subnav__label, .ert-timeline-subnav__glyph) {
   align-items: center;
   line-height: 1;
 }
 
-/* Leave space between each mode symbol and its label. */
-.ert-timeline-subnav__btn[data-submode="alt"],
-.ert-timeline-subnav__btn[data-submode="time"],
-.ert-timeline-subnav__btn[data-submode="shift"] {
+.ert-timeline-subnav__glyph {
+  display: none;
+}
+
+.ert-timeline-subnav__btn:is([data-submode="alt"], [data-submode="time"], [data-submode="shift"]) {
   gap: 0 var(--size-2-2);
 }
 
-/* Chronologue modes keep their distinct symbols beside their labels. */
-.ert-timeline-subnav__btn[data-submode="shift"] .ert-timeline-subnav__glyph--icon,
-.ert-timeline-subnav__btn[data-submode="alt"] .ert-timeline-subnav__glyph--icon {
+.ert-timeline-subnav__label,
+.ert-timeline-subnav__btn:is([data-submode="shift"], [data-submode="alt"]) .ert-timeline-subnav__glyph--icon {
   display: inline-flex;
 }
 
-/* The alignment toggle's glyph is a drawn icon (a full ring for Fill, a
-   dashed one for Sequence), sized to fill the chip's height. */
-.ert-timeline-subnav__glyph--icon svg {
-  width: 14px;
-  height: 14px;
+/* The title timer, panel clock and SVG ring share the same five-point steps.
+   Keep the endpoints as theme colors without mixing them. */
+.ert-timeline-session,
+.ert-timeline-session-panel__clock,
+.ert-timeline-session-ring {
+  --ert-session-progress-color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)), var(--text-success) var(--ert-session-progress));
+
+  &.is-progress-0 { --ert-session-progress-color: var(--rt-max-publish-stage-color, var(--text-accent)); }
+  &.is-progress-5 { --ert-session-progress: 5%; }
+  &.is-progress-10 { --ert-session-progress: 10%; }
+  &.is-progress-15 { --ert-session-progress: 15%; }
+  &.is-progress-20 { --ert-session-progress: 20%; }
+  &.is-progress-25 { --ert-session-progress: 25%; }
+  &.is-progress-30 { --ert-session-progress: 30%; }
+  &.is-progress-35 { --ert-session-progress: 35%; }
+  &.is-progress-40 { --ert-session-progress: 40%; }
+  &.is-progress-45 { --ert-session-progress: 45%; }
+  &.is-progress-50 { --ert-session-progress: 50%; }
+  &.is-progress-55 { --ert-session-progress: 55%; }
+  &.is-progress-60 { --ert-session-progress: 60%; }
+  &.is-progress-65 { --ert-session-progress: 65%; }
+  &.is-progress-70 { --ert-session-progress: 70%; }
+  &.is-progress-75 { --ert-session-progress: 75%; }
+  &.is-progress-80 { --ert-session-progress: 80%; }
+  &.is-progress-85 { --ert-session-progress: 85%; }
+  &.is-progress-90 { --ert-session-progress: 90%; }
+  &.is-progress-95 { --ert-session-progress: 95%; }
+  &.is-progress-100 { --ert-session-progress-color: var(--text-success); }
 }
 
 .ert-timeline-session.clickable-icon {
@@ -1293,7 +985,7 @@
 }
 
 .ert-timeline-session.clickable-icon.is-active {
-  color: var(--rt-max-publish-stage-color, var(--text-accent));
+  color: var(--ert-session-progress-color, var(--rt-max-publish-stage-color, var(--text-accent)));
   background: color-mix(in srgb, currentColor 12%, var(--background-secondary));
 }
 
@@ -1311,109 +1003,13 @@
   background: color-mix(in srgb, var(--text-success) 10%, var(--background-secondary));
 }
 
-.ert-timeline-session.clickable-icon.is-active.is-progress-0,
-.ert-timeline-session-panel__clock.is-progress-0 {
-  color: var(--rt-max-publish-stage-color, var(--text-accent));
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-5,
-.ert-timeline-session-panel__clock.is-progress-5 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 95%, var(--text-success) 5%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-10,
-.ert-timeline-session-panel__clock.is-progress-10 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 90%, var(--text-success) 10%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-15,
-.ert-timeline-session-panel__clock.is-progress-15 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 85%, var(--text-success) 15%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-20,
-.ert-timeline-session-panel__clock.is-progress-20 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 80%, var(--text-success) 20%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-25,
-.ert-timeline-session-panel__clock.is-progress-25 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 75%, var(--text-success) 25%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-30,
-.ert-timeline-session-panel__clock.is-progress-30 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 70%, var(--text-success) 30%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-35,
-.ert-timeline-session-panel__clock.is-progress-35 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 65%, var(--text-success) 35%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-40,
-.ert-timeline-session-panel__clock.is-progress-40 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 60%, var(--text-success) 40%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-45,
-.ert-timeline-session-panel__clock.is-progress-45 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 55%, var(--text-success) 45%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-50,
-.ert-timeline-session-panel__clock.is-progress-50 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 50%, var(--text-success) 50%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-55,
-.ert-timeline-session-panel__clock.is-progress-55 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 45%, var(--text-success) 55%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-60,
-.ert-timeline-session-panel__clock.is-progress-60 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 40%, var(--text-success) 60%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-65,
-.ert-timeline-session-panel__clock.is-progress-65 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 35%, var(--text-success) 65%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-70,
-.ert-timeline-session-panel__clock.is-progress-70 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 30%, var(--text-success) 70%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-75,
-.ert-timeline-session-panel__clock.is-progress-75 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 25%, var(--text-success) 75%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-80,
-.ert-timeline-session-panel__clock.is-progress-80 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 20%, var(--text-success) 80%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-85,
-.ert-timeline-session-panel__clock.is-progress-85 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 15%, var(--text-success) 85%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-90,
-.ert-timeline-session-panel__clock.is-progress-90 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 10%, var(--text-success) 90%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-95,
-.ert-timeline-session-panel__clock.is-progress-95 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 5%, var(--text-success) 95%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-100,
-.ert-timeline-session-panel__clock.is-progress-100 {
-  color: var(--text-success);
+/* Keep elapsed time, goal inputs and the title counter on the same digits. */
+:is(.ert-timeline-session__label, .ert-timeline-session-panel__number, .ert-timeline-session-panel__clock-value) {
+  font-family: 'Radial Timeline JetBrains Mono', var(--font-monospace);
+  font-weight: 100;
+  font-synthesis: none;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'zero' 0, 'tnum' 1;
 }
 
 .ert-timeline-session__label {
@@ -1421,11 +1017,6 @@
   min-width: 4.5ch;
   padding-inline: 0.65rem;
   white-space: nowrap;
-  font-family: 'Radial Timeline JetBrains Mono', var(--font-monospace);
-  font-weight: 100;
-  font-synthesis: none;
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: 'zero' 0, 'tnum' 1;
   text-align: center;
   cursor: pointer;
 }
@@ -1464,6 +1055,12 @@
   justify-content: center;
 }
 
+:is(.ert-timeline-session-panel, .ert-timeline-session-panel__form, .ert-timeline-session-panel__recent) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+}
+
 .ert-timeline-session-panel {
   /* One accent for the whole panel: the theme's, or social yellow when shared. */
   --ert-session-accent: var(--interactive-accent);
@@ -1474,14 +1071,9 @@
   width: 18.75rem;
   max-width: calc(100vw - var(--size-4-6));
   max-height: calc(100vh - var(--size-4-9));
-  display: flex;
-  flex-direction: column;
-  gap: var(--size-4-2);
   padding: var(--size-4-3);
   background: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-l);
-  box-shadow: var(--shadow-s);
   z-index: var(--layer-popover, 1000);
   pointer-events: auto;
   opacity: 1;
@@ -1497,7 +1089,8 @@
   transform: translateY(calc(var(--size-2-2) * -1));
 }
 
-.ert-timeline-session-panel__header {
+:is(.ert-timeline-session-panel__header, .ert-timeline-session-panel__row,
+    .ert-timeline-session-panel__begin-row, .ert-timeline-subplot-key__group) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1552,26 +1145,18 @@
 
 .ert-timeline-session-panel__intro-title {
   color: var(--text-normal);
-  font-size: var(--font-ui-small);
+  font-size: var(--ert-control-font-size);
   font-weight: var(--font-semibold);
 }
 
+:is(.ert-timeline-search-panel__legend, .ert-timeline-search-panel__row-hint, .ert-timeline-search-panel__status,
+    .ert-timeline-session-panel__intro-time, .ert-timeline-session-panel__intro-meta, .ert-timeline-session-panel__lamp-status) {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
 .ert-timeline-session-panel__intro-time {
-  color: var(--text-muted);
-  font-size: var(--font-ui-smaller);
   font-variant-numeric: tabular-nums;
-}
-
-.ert-timeline-session-panel__intro-meta {
-  color: var(--text-muted);
-  font-size: var(--font-ui-smaller);
-}
-
-.ert-timeline-session-panel__row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--size-4-2);
 }
 
 .ert-timeline-session-panel__title {
@@ -1611,26 +1196,23 @@
 
 .ert-timeline-session-panel__icon.clickable-icon {
   flex: 0 0 auto;
-  color: var(--text-muted);
+  color: var(--ert-iconBtn-color);
 }
 
 .ert-timeline-session-panel__icon.clickable-icon:hover {
-  color: var(--text-normal);
+  color: var(--ert-iconBtn-hover-color);
 }
 
-.ert-timeline-session-panel__form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--size-4-2);
-}
-
-.ert-timeline-session-panel__section {
+:is(.ert-timeline-session-panel__section, .ert-timeline-session-panel__lamp-list) {
   display: flex;
   flex-direction: column;
   gap: var(--size-2-2);
+}
+
+.ert-timeline-session-panel__section {
   padding: var(--size-4-2);
   background: color-mix(in srgb, var(--background-secondary) 82%, var(--background-primary));
-  border: 1px solid var(--background-modifier-border);
+  border: 1px solid var(--ert-panel-border);
   border-radius: var(--radius-m);
 }
 
@@ -1651,41 +1233,38 @@
   text-transform: uppercase;
 }
 
-.ert-timeline-session-panel__section-icon {
+:is(.ert-timeline-session-panel__section-icon, .ert-timeline-session-panel__section-help),
+:is(.ert-timeline-session-panel__lamp-icon, .ert-timeline-session-panel__lamp-edit) svg {
   width: var(--font-ui-small);
   height: var(--font-ui-small);
+}
+
+:is(.ert-timeline-session-panel__section-icon, .ert-timeline-session-panel__section-help, .ert-timeline-session-panel__icon-action) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+.ert-timeline-session-panel__section-icon {
   color: var(--text-muted);
 }
 
 .ert-timeline-session-panel__label {
   color: var(--text-muted);
-  font-size: var(--font-ui-small);
+  font-size: var(--ert-control-font-size);
 }
 
-.ert-timeline-session-panel__number {
+:is(.ert-timeline-session-panel__number, .ert-timeline-session-panel__select) {
   box-sizing: border-box;
   max-width: 100%;
   flex: 0 0 auto;
-  font-family: 'Radial Timeline JetBrains Mono', var(--font-monospace);
-  font-size: var(--font-ui-small);
-  font-weight: 100;
-  font-synthesis: none;
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: 'zero' 0, 'tnum' 1;
+  font-size: var(--ert-control-font-size);
   line-height: normal;
 }
 
 .ert-timeline-session-panel__select {
-  box-sizing: border-box;
   min-width: 0;
-  max-width: 100%;
-  flex: 0 0 auto;
-  font-size: var(--font-ui-small);
-  line-height: normal;
-  width: var(--ert-input-width-md, 18ch);
+  width: var(--ert-input-width-md);
 }
 
 .ert-timeline-session-panel__toggle-label {
@@ -1693,15 +1272,12 @@
   align-items: center;
   gap: var(--size-2-2);
   color: var(--text-normal);
-  font-size: var(--font-ui-small);
+  font-size: var(--ert-control-font-size);
 }
 
 /* Desk Lamps in the Begin Session panel: one checkbox per friend,
    scrolling past eight rows (plan "Session panel"). */
 .ert-timeline-session-panel__lamp-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--size-2-2);
   max-height: calc(8 * 1.75em);
   overflow-y: auto;
   padding-inline-start: var(--size-4-4);
@@ -1716,11 +1292,6 @@
 
 /* "?" at the right end of a section title; hover explains the section. */
 .ert-timeline-session-panel__section-help {
-  width: var(--font-ui-small);
-  height: var(--font-ui-small);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   margin-inline-start: auto;
   color: var(--text-faint);
   cursor: help;
@@ -1735,8 +1306,6 @@
   display: flex;
   align-items: center;
   gap: var(--size-2-3);
-  color: var(--text-muted);
-  font-size: var(--font-ui-smaller);
 }
 
 .ert-timeline-session-panel__lamp-icon {
@@ -1744,22 +1313,10 @@
   color: var(--text-faint);
 }
 
-.ert-timeline-session-panel__lamp-icon svg {
-  width: var(--font-ui-small);
-  height: var(--font-ui-small);
-}
-
 .ert-timeline-session-panel__lamp-edit {
-  height: auto;
   margin-inline-start: auto;
-  padding: var(--size-2-1);
   display: inline-flex;
   align-items: center;
-}
-
-.ert-timeline-session-panel__lamp-edit svg {
-  width: var(--font-ui-small);
-  height: var(--font-ui-small);
 }
 
 /* Minutes and words side by side; a field alone spans the row. */
@@ -1785,20 +1342,14 @@
 /* Countdown sprint on the left, Begin on the right — the idle panel's single
    action, in the panel accent (social yellow whenever the session is shared). */
 .ert-timeline-session-panel__begin-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--size-4-2);
   margin-block-start: var(--size-2-1);
 }
 
-.ert-timeline-session-panel .ert-timeline-session-panel__begin,
 .ert-timeline-session-panel button.ert-timeline-session-panel__begin {
   /* explicit button reset (the 'all' property is flagged by the plugin scanner) */
   margin: 0;
   outline: none;
   appearance: none;
-  -webkit-appearance: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1810,29 +1361,25 @@
   border-radius: var(--radius-s);
   box-shadow: none;
   background: color-mix(in srgb, var(--ert-session-accent) 14%, transparent);
-  background-image: none;
   filter: none;
   text-shadow: none;
   transform: none;
   color: var(--ert-session-accent-text);
   cursor: pointer;
-  font-size: var(--font-ui-small);
+  font-size: var(--ert-control-font-size);
   font-weight: var(--font-semibold);
   line-height: 1;
   transition: background-color 120ms ease, border-color 120ms ease;
 }
 
-.ert-timeline-session-panel .ert-timeline-session-panel__begin:hover,
 .ert-timeline-session-panel button.ert-timeline-session-panel__begin:hover {
   border-color: var(--ert-session-accent);
   background: color-mix(in srgb, var(--ert-session-accent) 26%, transparent);
-  background-image: none;
   box-shadow: none;
   filter: none;
   transform: none;
 }
 
-.ert-timeline-session-panel .ert-timeline-session-panel__begin:focus-visible,
 .ert-timeline-session-panel button.ert-timeline-session-panel__begin:focus-visible {
   outline: thin solid currentColor;
   outline-offset: var(--size-2-1);
@@ -1845,51 +1392,43 @@
   gap: var(--size-4-2);
 }
 
-.ert-timeline-session-panel__primary {
-  width: auto;
+/* Running clock actions are icon buttons. The Desk Lamps edit button
+   shares the ghost treatment but keeps its natural width. */
+:is(.ert-timeline-session-panel__primary, .ert-timeline-session-panel__secondary, .ert-timeline-session-panel__ghost) {
   min-width: 0;
   height: var(--size-4-8);
-  padding: 0 var(--size-4-3);
   border-radius: var(--radius-s);
-  color: var(--text-on-accent);
-  font-size: var(--font-ui-small);
+  font-size: var(--ert-control-font-size);
   line-height: 1;
-  background: var(--interactive-accent);
-  transition: filter 120ms ease;
   transform: none;
 }
 
+.ert-timeline-session-panel__primary {
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+  transition: filter 120ms ease;
+}
+
+/* Repeat the foreground at state specificity to beat Obsidian's button color. */
 .ert-timeline-session-panel__primary.is-save-ready {
   color: var(--text-on-accent);
   background: var(--text-success);
 }
 
-.ert-timeline-session-panel__secondary {
-  width: auto;
-  min-width: 0;
-  height: var(--size-4-8);
-  padding: 0 var(--size-4-3);
-  border-radius: var(--radius-s);
-  color: var(--text-normal);
-  font-size: var(--font-ui-small);
-  line-height: 1;
-  background: var(--background-modifier-hover);
+:is(.ert-timeline-session-panel__secondary, .ert-timeline-session-panel__ghost) {
   transition: color 120ms ease, background-color 120ms ease;
-  transform: none;
+}
+
+.ert-timeline-session-panel__secondary {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
 }
 
 .ert-timeline-session-panel__ghost {
   width: auto;
-  min-width: 0;
-  height: var(--size-4-8);
   padding: 0 var(--size-4-2);
-  border-radius: var(--radius-s);
   color: var(--text-muted);
-  font-size: var(--font-ui-small);
-  line-height: 1;
   background: transparent;
-  transition: color 120ms ease, background-color 120ms ease;
-  transform: none;
 }
 
 .ert-timeline-session-panel__primary:hover {
@@ -1906,10 +1445,7 @@
 
 .ert-timeline-session-panel__icon-action {
   width: calc(var(--size-4-9) + var(--size-2-1));
-  padding-inline: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  padding: 0;
 }
 
 .ert-timeline-session-panel__icon-action svg {
@@ -1927,7 +1463,7 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: var(--rt-max-publish-stage-color, var(--text-accent));
+  color: var(--ert-session-progress-color, var(--rt-max-publish-stage-color, var(--text-accent)));
   font-family: 'Radial Timeline JetBrains Mono', var(--font-monospace);
   font-weight: 100;
   font-synthesis: none;
@@ -1941,12 +1477,7 @@
   max-width: 100%;
   padding-inline: 0.5rem;
   box-sizing: border-box;
-  font-family: 'Radial Timeline JetBrains Mono', var(--font-monospace);
   font-size: 2rem;
-  font-weight: 100;
-  font-synthesis: none;
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: 'zero' 0, 'tnum' 1;
   line-height: 1.12;
   overflow: visible;
   overflow-wrap: anywhere;
@@ -1971,7 +1502,6 @@
 .ert-timeline-session-panel__clock.is-paused .ert-timeline-session-panel__clock-value,
 .ert-timeline-session-panel__clock.is-complete .ert-timeline-session-panel__clock-value {
   font-size: 1.375rem;
-  line-height: 1.12;
 }
 
 .ert-timeline-session-panel__clock.is-paused {
@@ -1983,51 +1513,33 @@
 }
 
 .ert-timeline-search {
-  --ert-timeline-search-input-x: 7px;
   --ert-timeline-search-icon-slot: 22px;
   position: relative;
-  display: inline-flex;
-  align-items: center;
-  min-width: 0;
 }
 
 .ert-timeline-search__button.clickable-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ert-iconBtn-color);
   position: absolute;
-  left: 4px;
+  left: var(--ert-gap-xs);
   top: 50%;
   transform: translateY(-50%);
   width: 20px;
   height: 20px;
   padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   background: transparent;
-  color: var(--text-muted);
   z-index: 2;
-}
-
-.ert-timeline-search__button.clickable-icon svg {
-  width: 14px;
-  height: 14px;
-}
-
-.ert-timeline-search__button.clickable-icon:hover,
-.ert-timeline-search__button.clickable-icon.is-clear {
-  color: var(--text-normal);
 }
 
 .ert-timeline-search .ert-timeline-search__input[type="search"] {
   width: clamp(112px, 14vw, 180px);
-  height: 24px;
   min-width: 0;
-  padding: 0 var(--ert-timeline-search-input-x) 0 var(--ert-timeline-search-icon-slot);
+  padding: 0 var(--ert-card-space-md) 0 var(--ert-timeline-search-icon-slot);
   box-sizing: border-box;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-s);
-  background: var(--interactive-normal);
+  border: 1px solid var(--ert-panel-border);
   color: var(--text-normal);
-  font-size: var(--font-ui-smaller);
   line-height: 22px;
 }
 
@@ -2073,14 +1585,13 @@
   /* Wider than the input, which clamps to 180px — the option labels need room. */
   min-width: 232px;
   max-width: min(300px, calc(100vw - 32px));
-  /* 10px/9px are optical: the panel sits 1px under the input's border, so the
-     bottom pad is nudged to make the two read as one control. No token matches. */
-  padding: var(--size-4-2) 10px 9px;
+  /* The panel overlaps the input by 1px. Keep the 9px bottom inset. */
+  padding: var(--size-4-2) var(--ert-gap-cozy) 9px;
   display: flex;
   flex-direction: column;
   gap: var(--size-4-2);
   border: 1px solid var(--interactive-accent);
-  border-top-color: var(--background-modifier-border);
+  border-top-color: var(--ert-panel-border);
   border-radius: 0 var(--radius-s) var(--radius-s) var(--radius-s);
   background: var(--background-secondary);
   box-shadow: var(--shadow-s);
@@ -2094,10 +1605,6 @@
   border-radius: var(--radius-s) 0 var(--radius-s) var(--radius-s);
 }
 
-.ert-timeline-search-panel[hidden] {
-  display: none;
-}
-
 .ert-timeline-search-panel__scope {
   margin: 0;
   padding: 0;
@@ -2109,24 +1616,22 @@
 
 .ert-timeline-search-panel__legend {
   padding: 0;
-  margin-bottom: 2px;
-  font-size: var(--font-ui-smaller);
+  margin-bottom: var(--ert-gap-2xs);
   font-weight: var(--font-semibold);
-  color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
-.ert-timeline-search-panel__assist {
-  padding-top: 7px;
-  border-top: 1px solid var(--background-modifier-border);
+.ert-timeline-search-panel__assist, .ert-timeline-search-panel__status {
+  padding-top: var(--ert-card-space-md);
+  border-top: 1px solid var(--ert-panel-border);
 }
 
 .ert-timeline-search-panel__row {
   display: grid;
   grid-template-columns: auto 1fr;
   align-items: baseline;
-  gap: 1px 7px;
+  gap: var(--ert-gap-3xs) var(--ert-card-space-md);
   cursor: pointer;
 }
 
@@ -2141,7 +1646,7 @@
 
 .ert-timeline-search-panel__row-label {
   grid-row: 1;
-  font-size: var(--font-ui-small);
+  font-size: var(--ert-control-font-size);
   color: var(--text-normal);
 }
 
@@ -2159,19 +1664,13 @@
 .ert-timeline-search-panel__row-hint {
   grid-column: 2;
   grid-row: 2;
-  font-size: var(--font-ui-smaller);
   line-height: 1.3;
-  color: var(--text-muted);
 }
 
 .ert-timeline-search-panel__status {
-  padding-top: 7px;
-  border-top: 1px solid var(--background-modifier-border);
   display: flex;
   align-items: baseline;
   gap: var(--size-4-2);
-  font-size: var(--font-ui-smaller);
-  color: var(--text-muted);
 }
 
 /* Below the status line while the Local LLM rows are hidden: small and faint. */
@@ -2195,57 +1694,64 @@
   cursor: pointer;
 }
 
-.ert-timeline-search-panel__cancel[hidden] {
-  display: none;
-}
-
-/* Fixed-size icons never shrink; only the search field and book selector
-   give up width on a tight bar. */
-.ert-timeline-title-action.clickable-icon,
-.ert-timeline-title-menu.clickable-icon {
-  flex: 0 0 auto;
-  width: 24px;
-  height: 24px;
-  padding: 0;
+/* Left and right header controls use the Instrument Panel icon colors.
+   The timeline's 24px targets stay smaller than the panel default. */
+.ert-timeline-tools > .clickable-icon, .ert-timeline-book__icon,
+:is(.ert-timeline-subplot-key__trigger, .ert-scene-details-toggle, .ert-timeline-mailbox, .ert-timeline-desk-lamps).clickable-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--text-muted);
+  color: var(--ert-iconBtn-color);
+  flex: 0 0 auto;
 }
 
-.ert-timeline-title-action.clickable-icon svg,
-.ert-timeline-title-menu.clickable-icon svg {
+.ert-timeline-tools > .clickable-icon {
+  padding: 0;
+  width: 24px;
+  height: 24px;
+}
+
+:is(.ert-timeline-subplot-key__trigger, .ert-scene-details-toggle, .ert-timeline-desk-lamps).clickable-icon {
+  padding: 0;
+  width: 24px;
+  height: 24px;
+  margin-inline-end: var(--size-4-2);
+  border-radius: var(--radius-m);
+}
+
+.ert-timeline-subnav__glyph--icon svg,
+.ert-timeline-search__button.clickable-icon svg,
+:is(.ert-timeline-title-action, .ert-timeline-title-menu).clickable-icon svg {
   width: 14px;
   height: 14px;
 }
 
-.ert-timeline-title-action.clickable-icon:hover,
-.ert-timeline-title-menu.clickable-icon:hover {
-  color: var(--text-normal);
+.ert-timeline-search__button.clickable-icon:is(:hover, .is-clear),
+.ert-timeline-book:hover .ert-timeline-book__icon,
+.ert-timeline-tools > .clickable-icon:hover,
+.ert-timeline-subplot-key__trigger.clickable-icon:is(:hover, .is-pinned) {
+  color: var(--ert-iconBtn-hover-color);
 }
 
-.ert-timeline-legend__trigger.clickable-icon {
-  flex: 0 0 auto;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-muted);
+:is(.ert-scene-details-toggle, .ert-timeline-mailbox, .ert-timeline-desk-lamps).clickable-icon:hover {
+  color: var(--ert-iconBtn-hover-color);
+  background: var(--background-modifier-hover);
 }
 
-.ert-timeline-legend__trigger.clickable-icon svg {
-  width: 15px;
-  height: 15px;
-}
-
-.ert-timeline-legend__trigger.clickable-icon:hover,
+/* Timetable and Canvas can also open a legend outside the header. */
 .ert-timeline-legend__trigger.clickable-icon[aria-expanded="true"] {
   color: var(--text-normal);
 }
 
-.ert-timeline-legend__trigger[hidden] {
+.ert-timeline-book__icon svg,
+:is(.ert-timeline-legend__trigger, .ert-timeline-subplot-key__trigger, .ert-scene-details-toggle).clickable-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+:is(.ert-timeline-search-panel, .ert-timeline-search-panel__cancel, .ert-timeline-legend__trigger,
+    .ert-timeline-subplot-key__trigger, .ert-timeline-mailbox, .ert-timeline-desk-lamps)[hidden],
+.ert-timeline-legend.is-disabled {
   display: none;
 }
 
@@ -2259,7 +1765,7 @@
   overflow-y: auto;
   z-index: var(--layer-popover, 1000);
   opacity: 0;
-  transform: translateY(-4px);
+  transform: translateY(calc(-1 * var(--ert-gap-xs)));
   transform-origin: top right;
   pointer-events: none;
   transition: opacity 120ms ease, transform 120ms ease;
@@ -2280,7 +1786,7 @@
 }
 
 /* Three true clusters. Obsidian always wraps the left controls in
-   .view-header-left; grow it and the right cluster (.rt-book-switcher) by an
+   .view-header-left; grow it and the right cluster (.ert-timeline-tools) by an
    equal flex basis so the center mode nav lands at the real center of the bar
    rather than trailing the left cluster. Left stays left-justified (its own
    justify-content), the right cluster is right-justified against the native
@@ -2288,14 +1794,12 @@
    Neither side shrinks below its content: when one side needs more than half
    the spare room, the flex split gives it that and the mode nav slides toward
    the other side, instead of the squeezed side spilling over its neighbours. */
-.view-header.ert-timeline-header .view-header-left {
+.view-header.ert-timeline-header :is(.view-header-left, .ert-timeline-tools) {
   flex: 1 1 0;
   min-width: max-content;
 }
 
-.view-header.ert-timeline-header .rt-book-switcher {
-  flex: 1 1 0;
-  min-width: max-content;
+.view-header.ert-timeline-header .ert-timeline-tools {
   justify-content: flex-end;
 }
 
@@ -2314,10 +1818,7 @@
      --numerals  inactive modes show only their numeral
    Every step uses fixed sizes, so the row is always exactly as wide as its
    content and the fit check can see when a step is not enough. */
-.view-header.ert-timeline-header--menu .ert-timeline-title-action.clickable-icon {
-  display: none;
-}
-
+.view-header.ert-timeline-header--menu .ert-timeline-title-action.clickable-icon,
 .view-header:not(.ert-timeline-header--menu) .ert-timeline-title-menu.clickable-icon {
   display: none;
 }
@@ -2326,7 +1827,7 @@
   width: 96px;
 }
 
-.view-header.ert-timeline-header--narrow .rt-book-switcher__select {
+.view-header.ert-timeline-header--narrow .ert-timeline-book__select {
   max-width: 120px;
 }
 
@@ -2334,7 +1835,7 @@
   width: 64px;
 }
 
-.view-header.ert-timeline-header--narrower .rt-book-switcher__select {
+.view-header.ert-timeline-header--narrower .ert-timeline-book__select {
   max-width: 88px;
 }
 
@@ -2362,12 +1863,9 @@
   pointer-events: auto;
 }
 
-.ert-timeline-legend.is-disabled {
-  display: none;
-}
-
+/* Timeline, Timetable, Canvas and Formatting all render the compact key. */
 .ert-timeline-legend__surface {
-  padding: var(--size-4-3) var(--size-4-4) var(--size-4-4);
+  padding: var(--size-4-2) var(--size-4-3) var(--size-4-3);
   border: 2px dashed var(--text-faint);
   border-radius: 6px;
   background: color-mix(in srgb, var(--background-primary) 92%, transparent);
@@ -2381,15 +1879,18 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--size-4-2);
-  margin-bottom: var(--size-4-3);
+  margin-bottom: var(--size-4-2);
 }
 
-.ert-timeline-legend__title {
-  font-size: 12px;
+:is(.ert-timeline-legend__title, .ert-timeline-legend__section-title) {
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: 0;
   text-transform: uppercase;
+}
+
+.ert-timeline-legend__title {
+  font-size: 12px;
   color: var(--text-normal);
 }
 
@@ -2409,84 +1910,90 @@
 }
 
 .ert-timeline-legend__section {
-  padding-top: var(--size-4-3);
-  margin-top: var(--size-4-3);
+  padding-top: var(--size-4-2);
+  margin-top: var(--size-4-2);
   border-top: 1px solid var(--background-modifier-border);
 }
 
 .ert-timeline-legend__section:first-of-type {
-  padding-top: 0;
-  margin-top: 0;
   border-top: 0;
 }
 
 .ert-timeline-legend__section-title {
-  margin-bottom: var(--size-4-2);
-  font-size: 12px;
-  font-weight: 800;
-  line-height: 1.2;
-  letter-spacing: 0;
-  text-transform: uppercase;
+  margin-bottom: var(--size-2-2);
+  font-size: 11px;
   color: var(--text-muted);
+}
+
+.ert-timeline-legend__row,
+.ert-format-key__row.clickable-icon,
+.ert-format-key__choices {
+  display: grid;
+  align-items: center;
+  gap: 0 var(--size-4-2);
 }
 
 .ert-timeline-legend__row {
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr);
-  align-items: start;
-  gap: 0 var(--size-4-2);
-  min-height: 28px;
-  padding: var(--size-2-1) 0;
+  grid-template-columns: var(--ert-iconBtn-size) minmax(0, 1fr);
+  min-height: 22px;
+  padding: var(--ert-gap-3xs) 0;
 }
 
-.ert-timeline-legend__icon {
-  width: 28px;
-  height: 24px;
+:is(.ert-timeline-legend__icon, .ert-timeline-legend__detail-icon, .ert-timeline-legend__swatch) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+:is(.ert-timeline-legend__icon, .ert-timeline-legend__detail-icon) {
   color: var(--text-muted);
 }
 
+.ert-timeline-legend__icon {
+  width: var(--ert-iconBtn-size);
+  height: 20px;
+}
+
+.ert-timeline-legend__icon svg,
+.ert-timeline-legend__detail-icon {
+  width: 15px;
+  height: 15px;
+}
+
 .ert-timeline-legend__icon svg {
-  width: 18px;
-  height: 18px;
-  stroke-width: 2.2;
+  stroke-width: 2;
 }
 
 .ert-timeline-legend__copy {
   min-width: 0;
   display: flex;
-  flex-direction: column;
-  gap: var(--size-2-1);
+  flex-flow: row wrap;
+  align-items: baseline;
+  gap: 0 var(--size-4-2);
 }
 
-.ert-timeline-legend__label {
-  color: var(--text-normal);
-  font-size: 14px;
-  font-weight: 700;
+:is(.ert-timeline-legend__label, .ert-timeline-legend__detail) {
+  white-space: normal;
+}
+
+:is(.ert-timeline-legend__label, .ert-format-key__label) {
   line-height: 1.25;
-  white-space: nowrap;
+  color: var(--text-normal);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+:is(.ert-timeline-legend__detail, .ert-format-key__note) {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
 }
 
 .ert-timeline-legend__detail {
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 600;
   line-height: 1.25;
-  white-space: nowrap;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-}
-
-.ert-timeline-legend__detail-icon {
-  width: 15px;
-  height: 15px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-muted);
+  gap: var(--size-4-1);
 }
 
 .ert-timeline-legend__detail-icon svg {
@@ -2502,7 +2009,6 @@
 
 .ert-timeline-legend__icon--swatch {
   color: inherit;
-  width: 28px;
 }
 
 .ert-timeline-legend__swatch {
@@ -2512,9 +2018,6 @@
   background: var(--ert-legend-swatch-fill, var(--rt-color-empty));
   border: 1px solid var(--ert-legend-swatch-stroke, var(--background-modifier-border));
   box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   font-size: 12px;
   font-weight: normal;
   line-height: 1;
@@ -2527,20 +2030,19 @@
 }
 
 .ert-timeline-legend__icon--rings {
-  gap: 2px;
+  gap: var(--size-2-1);
 }
 
 /* Two icons share the 28px column: previous / next, left / right. */
 .ert-timeline-legend__icon--paired {
-  gap: 1px;
+  gap: var(--ert-gap-3xs);
 }
 
 .ert-timeline-legend__icon--paired > span {
   display: inline-flex;
 }
 
-/* Beats the compact key's 15px icon size. */
-.ert-timeline-legend .ert-timeline-legend__icon--paired > span > svg {
+.ert-timeline-legend__icon--paired > span > svg {
   width: 12px;
   height: 12px;
 }
@@ -2565,135 +2067,15 @@
 }
 
 /* Time reference marks as the timeline draws them: a hollow source circle, the line, hollow arrowheads. Wider than
-   an icon, and drawn at their own size in the full and compact keys alike. */
-.ert-timeline-legend__row .ert-timeline-legend__icon svg.ert-timeline-legend__reference {
-  width: 28px;
+   an icon, they span the entire icon column. */
+.ert-timeline-legend__icon svg.ert-timeline-legend__reference {
+  width: var(--ert-iconBtn-size);
   height: 12px;
   fill: none;
   stroke: var(--text-normal);
   stroke-width: 1.5px;
   stroke-linejoin: round;
   stroke-linecap: round;
-}
-
-/* Compact key (the Timetable's): one line per row, label then detail. */
-.ert-timeline-legend--compact .ert-timeline-legend__surface {
-  padding: var(--size-4-2) var(--size-4-3) var(--size-4-3);
-}
-
-.ert-timeline-legend--compact .ert-timeline-legend__header {
-  margin-bottom: var(--size-4-2);
-}
-
-.ert-timeline-legend--compact .ert-timeline-legend__section {
-  padding-top: var(--size-4-2);
-  margin-top: var(--size-4-2);
-}
-
-.ert-timeline-legend--compact .ert-timeline-legend__section-title {
-  margin-bottom: var(--size-2-2);
-  font-size: 11px;
-}
-
-.ert-timeline-legend--compact .ert-timeline-legend__row {
-  align-items: center;
-  min-height: 22px;
-  padding: 1px 0;
-}
-
-.ert-timeline-legend--compact .ert-timeline-legend__icon {
-  height: 20px;
-}
-
-.ert-timeline-legend--compact .ert-timeline-legend__icon svg {
-  width: 15px;
-  height: 15px;
-  stroke-width: 2;
-}
-
-.ert-timeline-legend--compact .ert-timeline-legend__copy {
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--size-4-2);
-}
-
-.ert-timeline-legend--compact .ert-timeline-legend__label {
-  font-size: 12px;
-  white-space: normal;
-}
-
-.ert-timeline-legend--compact .ert-timeline-legend__detail {
-  font-size: 11px;
-  font-weight: 500;
-  white-space: normal;
-}
-
-/* ============================================================
- * Subplot Ring Key
- * Rendered by src/view/interactions/SubplotKeyController.ts.
- * Compact overlay mapping ring order + subplot color to subplot
- * name, for books with many subplot rings. Trigger lives in the
- * view title bar (right of the session control); the panel overlays
- * the timeline's top-left. Shown on trigger hover, pinned by
- * click, or while Shift is held.
- * No backdrop-filter and no transitions here: blur or animation
- * anywhere near the scene-hover path measurably slows hover
- * (filter layers re-blur on every repaint; transitions fire on
- * every scene-hover toggle). Show/hide is instant by design.
- * ============================================================ */
-
-.ert-timeline-subplot-key__trigger.clickable-icon {
-  flex: 0 0 auto;
-  width: 24px;
-  height: 24px;
-  margin-inline-end: var(--size-4-2);
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-m);
-  color: var(--text-muted);
-}
-
-.ert-timeline-subplot-key__trigger.clickable-icon svg {
-  width: 15px;
-  height: 15px;
-}
-
-.ert-timeline-subplot-key__trigger.clickable-icon:hover,
-.ert-timeline-subplot-key__trigger.clickable-icon.is-pinned {
-  color: var(--text-normal);
-}
-
-.ert-timeline-subplot-key__trigger[hidden] {
-  display: none;
-}
-
-/* Scene details toggle — sits right of the Subplot Ring Key in the left
-   title-bar cluster so a split editor never clips it. Matches the adjacent
-   left-cluster icon buttons in size, radius and gap. */
-.ert-scene-details-toggle.clickable-icon {
-  flex: 0 0 auto;
-  width: 24px;
-  height: 24px;
-  margin-inline-end: var(--size-4-2);
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-m);
-  color: var(--text-muted);
-}
-
-.ert-scene-details-toggle.clickable-icon svg {
-  width: 15px;
-  height: 15px;
-}
-
-.ert-scene-details-toggle.clickable-icon:hover {
-  color: var(--text-normal);
-  background: var(--background-modifier-hover);
 }
 
 .ert-scene-details-toggle.clickable-icon[aria-pressed="true"] {
@@ -2708,23 +2090,18 @@
   margin-inline-start: var(--size-4-2);
 }
 
-/* Community mailbox: a labelled pill (mail icon + "Mailbox" in the
-   timeline's mono face) right of the writing-session control, sized and set
-   like the Discord pill it replaced. The badge on its corner works like the
-   website account chip's (.ert-mailbox-badge below). Static on purpose: no
-   transitions or animation near the scene-hover path. */
-.ert-timeline-mailbox.clickable-icon {
+/* Allow for corner badges on Mailbox and Desk Lamps. */
+:is(.ert-timeline-mailbox, .ert-timeline-desk-lamps).clickable-icon {
   position: relative;
-  flex: 0 0 auto;
+  margin-inline-start: var(--size-4-1);
+}
+
+.ert-timeline-mailbox.clickable-icon {
   width: auto;
   height: 24px;
   box-sizing: border-box;
-  margin-inline-start: var(--size-4-1);
   padding: 0 0.5rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
+  gap: var(--size-2-3);
   font-family: 'Radial Timeline JetBrains Mono', var(--font-monospace);
   font-size: var(--font-ui-smaller);
   font-weight: 100;
@@ -2732,28 +2109,15 @@
   line-height: 1;
   white-space: nowrap;
   border-radius: var(--radius-m);
-  color: var(--text-muted);
 }
 
-.ert-timeline-mailbox.clickable-icon svg {
+:is(.ert-timeline-mailbox, .ert-timeline-desk-lamps).clickable-icon svg {
   width: 16px;
   height: 16px;
 }
 
-.ert-timeline-mailbox.clickable-icon:hover {
-  color: var(--text-normal);
-  background: var(--background-modifier-hover);
-}
-
-/* The last check failed: the icon stays, dimmed; the tooltip says why.
-   Shared with the Desk Lamps button below. */
-.ert-timeline-mailbox.clickable-icon.is-stale svg,
-.ert-timeline-desk-lamps.clickable-icon.is-stale svg {
+:is(.ert-timeline-mailbox, .ert-timeline-desk-lamps).clickable-icon.is-stale svg {
   opacity: 0.45;
-}
-
-.ert-timeline-mailbox[hidden] {
-  display: none;
 }
 
 /* A mailbox count in the website account chip's colours and shape (tokens in
@@ -2765,7 +2129,7 @@
   place-items: center;
   min-width: 16px;
   height: 16px;
-  padding: 0 4px;
+  padding: 0 var(--size-4-1);
   box-sizing: border-box;
   border-radius: 99px;
   font-family: var(--font-interface);
@@ -2829,40 +2193,6 @@
   line-height: 1.4;
   white-space: normal;
 }
-/* Desk Lamps: an icon button right of the Mailbox, with the gold count of
-   friends at their desks on its corner (.ert-mailbox-badge.is-new). Static
-   like the Mailbox: no transitions or animation near the scene-hover path. */
-.ert-timeline-desk-lamps.clickable-icon {
-  position: relative;
-  flex: 0 0 auto;
-  width: 24px;
-  height: 24px;
-  margin-inline-start: var(--size-4-1);
-  /* Room before the next icon (and for the corner badge). */
-  margin-inline-end: var(--size-4-2);
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-m);
-  color: var(--text-muted);
-}
-
-.ert-timeline-desk-lamps.clickable-icon svg {
-  width: 16px;
-  height: 16px;
-}
-
-.ert-timeline-desk-lamps.clickable-icon:hover {
-  color: var(--text-normal);
-  background: var(--background-modifier-hover);
-}
-
-/* After the display rule above: equal specificity, so order decides. */
-.ert-timeline-desk-lamps[hidden] {
-  display: none;
-}
-
 
 /* The living list: a friend on a break is dimmed; a lamp-off bulletin is
    quieter still. */
@@ -2889,6 +2219,20 @@
   opacity: 1;
 }
 
+/* ============================================================
+ * Subplot Ring Key
+ * Rendered by src/view/interactions/SubplotKeyController.ts.
+ * Compact overlay mapping ring order + subplot color to subplot
+ * name, for books with many subplot rings. Trigger lives in the
+ * view title bar (right of the session control); the panel overlays
+ * the timeline's top-left. Shown on trigger hover, pinned by
+ * click, or while Shift is held.
+ * No backdrop-filter and no transitions here: blur or animation
+ * anywhere near the scene-hover path measurably slows hover
+ * (filter layers re-blur on every repaint; transitions fire on
+ * every scene-hover toggle). Show/hide is instant by design.
+ * ============================================================ */
+
 .ert-timeline-subplot-key {
   position: absolute;
   top: var(--size-4-3);
@@ -2913,11 +2257,9 @@
 
 .ert-timeline-subplot-key__surface {
   padding: var(--size-4-2) var(--size-4-3);
-  border: 1px solid var(--background-modifier-border);
   border-radius: 6px;
   background: color-mix(in srgb, var(--background-primary) 96%, transparent);
   color: var(--text-normal);
-  box-shadow: var(--shadow-s);
   max-height: min(70vh, 480px);
   overflow-y: auto;
 }
@@ -2935,18 +2277,25 @@
   color: var(--text-normal);
 }
 
-.ert-timeline-subplot-key__hint {
+:is(.ert-timeline-subplot-key__hint, .ert-timeline-subplot-key__group, .ert-timeline-subplot-key__num) {
   font-size: 10px;
+  color: var(--text-faint);
+}
+
+.ert-timeline-subplot-key__hint {
   font-weight: 600;
   text-transform: none;
-  color: var(--text-faint);
   white-space: nowrap;
 }
 
 /* Flat list: no per-row card/bevel. Rows sit back to back (no gap) so the
    pointer moves ring→ring with no dead zone; a thin dashed rule separates
    them. */
-.ert-timeline-subplot-key__rows {
+:is(.ert-timeline-subplot-key__group, .ert-timeline-subplot-key__row) {
+  border-bottom: 1px dashed var(--ert-panel-border);
+}
+
+:is(.ert-timeline-subplot-key__rows, .ert-timeline-subplot-key__lanes) {
   display: flex;
   flex-direction: column;
 }
@@ -2956,8 +2305,7 @@
   grid-template-columns: 16px 14px minmax(0, 1fr);
   align-items: center;
   gap: var(--size-4-2);
-  padding: var(--size-2-2) var(--size-2-2);
-  border-bottom: 1px dashed var(--background-modifier-border);
+  padding: var(--size-2-2);
   cursor: default;
   text-align: left;
 }
@@ -2972,32 +2320,21 @@
 
 /* "Character lanes": the lane rows, below the rings and set off by a rule. */
 .ert-timeline-subplot-key__lanes {
-  display: flex;
-  flex-direction: column;
   margin-top: var(--size-4-2);
   padding-top: var(--size-2-2);
   border-top: 1px solid var(--text-faint);
 }
 
 .ert-timeline-subplot-key__group {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--size-4-2);
   padding: var(--size-4-1) var(--size-2-2) var(--size-2-1);
-  border-bottom: 1px dashed var(--background-modifier-border);
-  font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
-  color: var(--text-faint);
 }
 
 .ert-timeline-subplot-key__num {
-  font-size: 10px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   text-align: right;
-  color: var(--text-faint);
 }
 
 .ert-timeline-subplot-key__swatch {
@@ -3005,7 +2342,7 @@
   height: 12px;
   border-radius: 3px;
   background: var(--ert-subplot-key-swatch, var(--rt-color-empty));
-  border: 1px solid var(--background-modifier-border);
+  border: 1px solid var(--ert-panel-border);
   box-sizing: border-box;
 }
 
@@ -3030,7 +2367,7 @@
 /* Shows or hides the character lanes. */
 .ert-timeline-subplot-key__toggle.clickable-icon {
   padding: var(--size-2-1);
-  color: var(--text-muted);
+  color: var(--ert-iconBtn-color);
 }
 
 .ert-timeline-subplot-key__toggle.clickable-icon[aria-pressed="false"] {
@@ -3123,7 +2460,6 @@
   padding: var(--size-4-1) var(--size-4-2);
   background: transparent;
   border: 0;
-  border-radius: var(--radius-s);
   font-size: 12px;
   line-height: 1.3;
   transition: background-color 100ms ease;
@@ -3133,8 +2469,7 @@
   cursor: pointer;
 }
 
-.ert-session-log-row--compact.ert-session-log-row--clickable:hover,
-.ert-session-log-row--compact.ert-session-log-row--clickable:focus-visible {
+.ert-session-log-row--compact.ert-session-log-row--clickable:is(:hover, :focus-visible) {
   background: color-mix(in srgb, var(--text-accent) 12%, transparent);
   outline: none;
 }
@@ -3159,25 +2494,27 @@
   color: var(--text-normal);
 }
 
-.ert-session-log-row__mode {
+/* Both log layouts already expose the writing mode on their row. */
+.ert-session-log-row[data-mode="drafting"] { --_session-ink: var(--color-blue); }
+.ert-session-log-row[data-mode="revising"] { --_session-ink: var(--color-purple); }
+.ert-session-log-row[data-mode="editing"]  { --_session-ink: var(--color-orange); }
+.ert-session-log-row[data-mode="planning"] { --_session-ink: var(--color-cyan); }
+
+:is(.ert-session-log-row__mode, .ert-session-log-row__stage) {
   font-size: 11px;
-  font-weight: 500;
   padding: var(--ert-gap-3xs) var(--ert-gap-tight);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--text-accent) 14%, transparent);
-  color: var(--text-accent);
 }
 
-.ert-session-log-row__mode--drafting { background: color-mix(in srgb, var(--color-blue) 16%, transparent); color: var(--color-blue); }
-.ert-session-log-row__mode--revising { background: color-mix(in srgb, var(--color-purple) 16%, transparent); color: var(--color-purple); }
-.ert-session-log-row__mode--editing  { background: color-mix(in srgb, var(--color-orange) 16%, transparent); color: var(--color-orange); }
-.ert-session-log-row__mode--planning { background: color-mix(in srgb, var(--color-cyan) 16%, transparent); color: var(--color-cyan); }
+.ert-session-log-row__mode {
+  --_mode-tint: color-mix(in srgb, var(--_session-ink) 16%, transparent);
+  font-weight: 500;
+  background: var(--_mode-tint, color-mix(in srgb, var(--text-accent) 14%, transparent));
+  color: var(--_session-ink, var(--text-accent));
+}
 
 .ert-session-log-row__stage {
-  font-size: 11px;
   font-weight: 600;
-  padding: var(--ert-gap-3xs) var(--ert-gap-tight);
-  border-radius: 999px;
   background: color-mix(in srgb, var(--text-normal) 8%, transparent);
   color: var(--text-normal);
 }
@@ -3193,14 +2530,9 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--text-faint);
+  background: var(--_session-ink, var(--text-faint));
   flex-shrink: 0;
 }
-
-.ert-session-log-row__mode-dot--drafting { background: var(--color-blue); }
-.ert-session-log-row__mode-dot--revising { background: var(--color-purple); }
-.ert-session-log-row__mode-dot--editing  { background: var(--color-orange); }
-.ert-session-log-row__mode-dot--planning { background: var(--color-cyan); }
 
 .ert-session-log-row__chips {
   display: flex;
@@ -3314,9 +2646,6 @@
   margin-top: var(--size-4-3);
   padding-top: var(--size-4-3);
   border-top: 1px solid var(--background-modifier-border);
-  display: flex;
-  flex-direction: column;
-  gap: var(--size-4-2);
 }
 
 .ert-timeline-session-panel__recent-header {

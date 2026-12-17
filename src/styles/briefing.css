@@ -8,44 +8,32 @@
   --ert-briefing-bg: var(--background-primary, #fcfcfc);
   --ert-briefing-bg-accent: var(--background-secondary, #f5f5f5);
   --ert-briefing-text: var(--text-normal, #222222);
-  --ert-briefing-body: var(--text-normal, #222222);
   --ert-briefing-title: color-mix(in srgb, var(--text-normal, #222222) 16%, var(--background-primary, #fcfcfc));
   --ert-briefing-muted: var(--text-muted, #6f6f6f);
   --ert-briefing-subtle: var(--text-faint, #8a8a8a);
   --ert-briefing-line: var(--background-modifier-border, rgba(0, 0, 0, 0.12));
   --ert-briefing-line-soft: var(--background-modifier-border-hover, rgba(0, 0, 0, 0.08));
   --ert-briefing-button-bg: var(--background-secondary, #f3f3f3);
-  --ert-briefing-button-text: var(--text-normal, #222222);
   --ert-briefing-button-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
-  --ert-briefing-raw-bg: var(--background-secondary, #f5f5f5);
-  --ert-briefing-scene-ref-bg: var(--background-secondary, #f3f3f3);
   --ert-briefing-scene-ref-border: var(--background-modifier-border, rgba(0, 0, 0, 0.14));
-  --ert-briefing-scene-ref-text: var(--text-normal, #222222);
   --ert-briefing-scene-ref-num-bg: color-mix(in srgb, var(--text-normal, #222222) 68%, var(--background-primary, #fcfcfc));
   --ert-briefing-scene-ref-num-text: var(--background-primary, #fcfcfc);
-  --ert-briefing-active-text: var(--text-normal, #222222);
 }
 
 .ert-briefing-theme-root[data-ert-briefing-theme="dark"] {
   --ert-briefing-bg: var(--background-primary, #202020);
   --ert-briefing-bg-accent: var(--background-secondary, #262626);
   --ert-briefing-text: var(--text-normal, #dcddde);
-  --ert-briefing-body: var(--text-normal, #dcddde);
   --ert-briefing-title: var(--text-normal, #dcddde);
   --ert-briefing-muted: var(--text-muted, #999999);
   --ert-briefing-subtle: var(--text-faint, #7a7a7a);
   --ert-briefing-line: var(--background-modifier-border, rgba(255, 255, 255, 0.12));
   --ert-briefing-line-soft: var(--background-modifier-border-hover, rgba(255, 255, 255, 0.08));
   --ert-briefing-button-bg: var(--background-secondary, #262626);
-  --ert-briefing-button-text: var(--text-normal, #dcddde);
   --ert-briefing-button-shadow: 0 8px 18px rgba(0, 0, 0, 0.18);
-  --ert-briefing-raw-bg: var(--background-secondary, #262626);
-  --ert-briefing-scene-ref-bg: var(--background-secondary, #262626);
   --ert-briefing-scene-ref-border: var(--background-modifier-border, rgba(255, 255, 255, 0.12));
-  --ert-briefing-scene-ref-text: var(--text-normal, #dcddde);
   --ert-briefing-scene-ref-num-bg: var(--interactive-accent, #7f6df2);
   --ert-briefing-scene-ref-num-text: var(--text-on-accent, #ffffff);
-  --ert-briefing-active-text: var(--text-normal, #dcddde);
 }
 
 .ert-briefing-modal .modal-content {
@@ -73,14 +61,14 @@
 .ert-briefing-pane-empty {
   display: grid;
   justify-items: start;
-  gap: 14px;
-  padding: 32px 24px;
+  gap: var(--ert-gap-loose);
+  padding: var(--size-4-8) var(--size-4-6);
   color: var(--ert-briefing-muted);
 }
 
 .ert-briefing-shell {
   min-height: min(88vh, 980px);
-  padding: 26px 40px 72px;
+  padding: 26px var(--size-4-10) var(--size-4-18);
   background:
     linear-gradient(180deg, var(--ert-briefing-bg-accent) 0%, rgba(255, 255, 255, 0) 180px),
     var(--ert-briefing-bg);
@@ -90,13 +78,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
+  gap: var(--size-4-6);
   padding-bottom: 18px;
   border-bottom: 1px solid var(--ert-briefing-line);
 }
 
 .ert-briefing-modal .ert-briefing-shell {
-  padding: 0 20px 48px;
+  padding: 0 var(--size-4-5) var(--size-4-12);
   background: var(--ert-briefing-bg);
 }
 
@@ -108,14 +96,14 @@
   flex-wrap: wrap;
   gap: var(--ert-gap-sm);
   margin-inline: -20px;
-  padding: 6px 48px 6px 20px;
+  padding: var(--size-2-3) var(--size-4-12) var(--size-2-3) var(--size-4-5);
   background: var(--ert-briefing-bg);
 }
 
 .ert-briefing-brand {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--size-4-3);
   min-width: 0;
 }
 
@@ -168,17 +156,17 @@
 .ert-briefing-actions {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--ert-gap-cozy);
   flex-wrap: wrap;
 }
 
 .ert-briefing-action {
   appearance: none;
-  padding: 14px 20px;
+  padding: var(--ert-gap-loose) var(--size-4-5);
   border: 0;
   border-radius: 14px;
   background: var(--ert-briefing-button-bg);
-  color: var(--ert-briefing-button-text);
+  color: var(--ert-briefing-text);
   font: 500 11px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -187,14 +175,14 @@
 }
 
 .ert-briefing-action:hover {
-  color: var(--ert-briefing-active-text);
+  color: var(--ert-briefing-text);
 }
 
 .ert-briefing-action--icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 12px 14px;
+  padding: var(--size-4-3) var(--ert-gap-loose);
 }
 
 .ert-briefing-action--icon .svg-icon {
@@ -204,28 +192,22 @@
 
 /* Previous and Next across the current briefs, under the header and at the end. */
 .ert-briefing-nav {
-  --ert-briefing-nav-space-xs: 4px;
-  --ert-briefing-nav-space-sm: 8px;
-  --ert-briefing-nav-space-md: 10px;
-  --ert-briefing-nav-space-lg: 16px;
-  --ert-briefing-nav-space-xl: 18px;
-  --ert-briefing-nav-space-2xl: 24px;
   --ert-briefing-nav-space-end: 56px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: var(--ert-briefing-nav-space-lg);
+  gap: var(--size-4-4);
   max-width: 700px;
   margin: 0 auto;
 }
 
 .ert-briefing-nav--top {
-  padding-top: var(--ert-briefing-nav-space-xl);
+  padding-top: var(--ert-gap-roomy);
 }
 
 .ert-briefing-nav--bottom {
   margin-top: var(--ert-briefing-nav-space-end);
-  padding-top: var(--ert-briefing-nav-space-2xl);
+  padding-top: var(--size-4-6);
   border-top: 1px solid var(--ert-briefing-line);
 }
 
@@ -240,7 +222,7 @@
 .ert-briefing-nav-link {
   display: flex;
   align-items: center;
-  gap: var(--ert-briefing-nav-space-sm);
+  gap: var(--size-4-2);
   min-width: 0;
 }
 
@@ -252,7 +234,7 @@
 button.ert-briefing-nav-link {
   appearance: none;
   height: auto;
-  padding: var(--ert-briefing-nav-space-sm) var(--ert-briefing-nav-space-md);
+  padding: var(--size-4-2) var(--ert-gap-cozy);
   border: 0;
   border-radius: 10px;
   background: transparent;
@@ -261,10 +243,9 @@ button.ert-briefing-nav-link {
   cursor: pointer;
 }
 
-button.ert-briefing-nav-link:hover,
-button.ert-briefing-nav-link:focus-visible {
+button.ert-briefing-nav-link:is(:hover, :focus-visible) {
   background: var(--ert-briefing-button-bg);
-  color: var(--ert-briefing-active-text);
+  color: var(--ert-briefing-text);
 }
 
 .ert-briefing-nav-link.is-setup { --ert-briefing-nav-zone: var(--ert-inquiry-zone-setup); }
@@ -285,7 +266,7 @@ button.ert-briefing-nav-link:focus-visible {
 .ert-briefing-nav-text {
   display: flex;
   flex-direction: column;
-  gap: var(--ert-briefing-nav-space-xs);
+  gap: var(--size-4-1);
   min-width: 0;
 }
 
@@ -329,7 +310,7 @@ button.ert-briefing-nav-link:focus-visible {
 }
 
 .ert-briefing-title {
-  margin: 12px 0 0;
+  margin: var(--size-4-3) 0 0;
   color: var(--ert-briefing-title);
   font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
   font-size: clamp(46px, 6.2cqi, 72px);
@@ -344,7 +325,7 @@ button.ert-briefing-nav-link:focus-visible {
 .ert-briefing-meta {
   margin-top: 22px;
   display: grid;
-  gap: 6px;
+  gap: var(--size-2-3);
 }
 
 .ert-briefing-meta-line {
@@ -361,7 +342,7 @@ button.ert-briefing-nav-link:focus-visible {
 
 .ert-briefing-stale-badge {
   display: inline-block;
-  padding: 1px 8px;
+  padding: var(--ert-gap-3xs) var(--size-4-2);
   border-radius: 999px;
   font-size: 10px;
   font-weight: 700;
@@ -400,7 +381,7 @@ button.ert-briefing-nav-link:focus-visible {
 }
 
 .ert-briefing-block {
-  padding: 24px 0;
+  padding: var(--size-4-6) 0;
 }
 
 .ert-briefing-block + .ert-briefing-block {
@@ -431,7 +412,7 @@ button.ert-briefing-nav-link:focus-visible {
 
 .ert-briefing-paragraph {
   margin: 0;
-  color: color-mix(in srgb, var(--ert-briefing-body) 94%, var(--ert-briefing-muted));
+  color: color-mix(in srgb, var(--ert-briefing-text) 94%, var(--ert-briefing-muted));
   font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
   font-size: 18px;
   font-weight: 400;
@@ -446,7 +427,7 @@ button.ert-briefing-nav-link:focus-visible {
 }
 
 .ert-briefing-summary-text {
-  color: color-mix(in srgb, var(--ert-briefing-body) 82%, var(--ert-briefing-muted));
+  color: color-mix(in srgb, var(--ert-briefing-text) 82%, var(--ert-briefing-muted));
   font-weight: 300;
   line-height: 2;
 }
@@ -454,13 +435,13 @@ button.ert-briefing-nav-link:focus-visible {
 .ert-briefing-scene-ref {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--size-4-2);
   margin: 0 0.14em;
   padding: 0.08em 0.48em 0.08em 0.12em;
   border: 1px solid var(--ert-briefing-scene-ref-border);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--ert-briefing-scene-ref-bg) 72%, var(--ert-briefing-bg));
-  color: var(--ert-briefing-scene-ref-text);
+  background: color-mix(in srgb, var(--ert-briefing-button-bg) 72%, var(--ert-briefing-bg));
+  color: var(--ert-briefing-text);
   box-shadow: none;
   font: 600 0.68em/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   letter-spacing: 0.03em;
@@ -495,7 +476,7 @@ button.ert-briefing-nav-link:focus-visible {
 }
 
 .ert-briefing-scene-inline--unresolved {
-  color: color-mix(in srgb, var(--ert-briefing-body) 72%, var(--ert-briefing-muted));
+  color: color-mix(in srgb, var(--ert-briefing-text) 72%, var(--ert-briefing-muted));
 }
 
 .ert-briefing-scene-ref--unresolved {
@@ -521,7 +502,7 @@ a.ert-briefing-scene-ref {
 
 .ert-briefing-scene-ref:hover {
   border-color: color-mix(in srgb, var(--ert-briefing-scene-ref-border) 72%, var(--ert-briefing-text));
-  background: color-mix(in srgb, var(--ert-briefing-scene-ref-bg) 82%, var(--ert-briefing-bg));
+  background: color-mix(in srgb, var(--ert-briefing-button-bg) 82%, var(--ert-briefing-bg));
 }
 
 .ert-briefing-quote {
@@ -529,7 +510,7 @@ a.ert-briefing-scene-ref {
 }
 
 .ert-briefing-quote--single {
-  color: color-mix(in srgb, var(--ert-briefing-body) 78%, var(--ert-briefing-muted));
+  color: color-mix(in srgb, var(--ert-briefing-text) 78%, var(--ert-briefing-muted));
   font-style: italic;
 }
 
@@ -592,7 +573,7 @@ a.ert-briefing-scene-ref {
 .ert-briefing-source-header {
   display: flex;
   align-items: baseline;
-  gap: 12px;
+  gap: var(--size-4-3);
 }
 
 .ert-briefing-source-title {
@@ -635,13 +616,13 @@ a.ert-briefing-scene-ref {
 
 .ert-briefing-source-excerpt {
   margin-top: 14px;
-  color: var(--ert-briefing-body);
+  color: var(--ert-briefing-text);
 }
 
 .ert-briefing-note-label-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--size-4-2);
   margin-bottom: 12px;
 }
 
@@ -665,7 +646,7 @@ a.ert-briefing-scene-ref {
   min-width: 0;
   min-height: 0;
   margin: 0;
-  padding: 0 0 0 2px;
+  padding: 0 0 0 var(--size-2-1);
   border: 0;
   border-radius: 0;
   background: none;
@@ -687,7 +668,7 @@ a.ert-briefing-scene-ref {
 }
 
 .ert-briefing-note-entry {
-  padding: 24px 0;
+  padding: var(--size-4-6) 0;
 }
 
 .ert-briefing-note-entry + .ert-briefing-note-entry {
@@ -696,14 +677,14 @@ a.ert-briefing-scene-ref {
 
 .ert-briefing-note.is-focus-target {
   scroll-margin-top: 24px;
-  background: var(--ert-briefing-raw-bg);
+  background: var(--ert-briefing-bg-accent);
 }
 
 .ert-briefing-action-list {
-  margin: 12px 0 0;
+  margin: var(--size-4-3) 0 0;
   padding-left: 0;
   list-style: none;
-  color: var(--ert-briefing-body);
+  color: var(--ert-briefing-text);
   font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
   font-size: 19px;
   line-height: 1.74;
@@ -739,11 +720,11 @@ a.ert-briefing-scene-ref {
 }
 
 .ert-briefing-raw {
-  margin: 12px 0 0;
-  padding: 18px 20px;
+  margin: var(--size-4-3) 0 0;
+  padding: var(--ert-gap-roomy) var(--size-4-5);
   overflow: auto;
   border: 1px solid var(--ert-briefing-line);
-  background: var(--ert-briefing-raw-bg);
+  background: var(--ert-briefing-bg-accent);
   color: var(--ert-briefing-text);
   font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   white-space: pre-wrap;
@@ -786,12 +767,12 @@ a.ert-briefing-scene-ref {
   .ert-briefing-shell {
     min-height: auto;
     padding: 0;
-    background: #fff;
+    background: var(--ert-color-white);
   }
 
   .ert-briefing-surface {
-    background: #fff;
-    color: #111;
+    background: var(--ert-color-white);
+    color: var(--ert-color-near-black);
   }
 
   .ert-briefing-actions,
@@ -826,7 +807,7 @@ a.ert-briefing-scene-ref {
 
 @container ert-briefing (max-width: 720px) {
   .ert-briefing-shell {
-    padding: 22px 20px 42px;
+    padding: 22px var(--size-4-5) 42px;
   }
 
   .ert-briefing-header {

@@ -1,29 +1,20 @@
 .ert-ui {
-  /* Spacing tokens */
-  --ert-gap-3xs: 1px;
-  --ert-gap-2xs: 2px;
-  --ert-gap-tight: 6px;
-  --ert-gap-xs: 4px;
-  --ert-gap-sm: 8px;
-  --ert-gap-cozy: 10px;
+  /* Fixed spacing shared with standalone controls lives in base.css. */
   --ert-gap-md: 12px;
-  --ert-gap-loose: 14px;
   --ert-gap-lg: 16px;
-  --ert-gap-roomy: 18px;
   --ert-gap-xl: 20px;
   --ert-row-gap: var(--ert-gap-sm);
   --ert-row-pad: var(--ert-pad-md);
   --ert-group-gap: var(--ert-row-gap);
-  /* Spacing between major containers */
+  /* Reuse fixed spacing steps. Compact mode overrides gap-sm, gap-md and pad-md. */
   --ert-pad-xs: 8px;
-  --ert-pad-tight: 6px;
-  --ert-pad-sm: 12px;
+  --ert-pad-tight: var(--ert-gap-tight);
   --ert-pad-comfy: 15px;
-  --ert-pad-cozy: 10px;
-  --ert-pad-md: 16px;
-  --ert-pad-loose: 14px;
-  --ert-pad-roomy: 18px;
-  --ert-pad-lg: 20px;
+  --ert-pad-cozy: var(--ert-gap-cozy);
+  --ert-pad-md: var(--ert-gap-lg);
+  --ert-pad-loose: var(--ert-gap-loose);
+  --ert-pad-roomy: var(--ert-gap-roomy);
+  --ert-pad-lg: var(--ert-gap-xl);
   --ert-pad-xl: 24px;
   --ert-pad-2xl: 30px;
   --ert-pad-3xl: 40px;
@@ -31,15 +22,11 @@
 
   /* Neutral defaults for surfaces; skins override as needed */
   --ert-accent: var(--interactive-accent);
-  --ert-accent-rgb: var(--interactive-accent-rgb, 0, 0, 0);
-  --ert-color-white: #ffffff;
-  --ert-color-error: var(--text-error, #ef4444);
   --ert-pro-accent-color: var(--rt-pro-color, #d946ef);
-  --ert-pro-accent-border: color-mix(in srgb, var(--ert-pro-accent-color) 35%, transparent);
-  --ert-pro-accent-border-strong: color-mix(in srgb, var(--ert-pro-accent-color) 60%, transparent);
   --ert-pro-gradient-primary: linear-gradient(135deg, #9333ea, #6366f1);
   --ert-alert-info-color: #3b82f6;
-  --ert-alert-success-color: var(--text-success, #22c55e);
+  --ert-alert-success-fallback: #22c55e;
+  --ert-alert-success-color: var(--text-success, var(--ert-alert-success-fallback));
   --ert-alert-warning-color: var(--text-warning, #f59e0b);
   --ert-alert-critical-color: var(--text-error, #ef4444);
   --ert-alert-info-bg: color-mix(in srgb, var(--ert-alert-info-color) 12%, transparent);
@@ -60,109 +47,47 @@
   --rt-ai-success: var(--ert-alert-success-color);
   --rt-ai-warning: var(--ert-alert-warning-color);
   --rt-ai-error: var(--ert-alert-critical-color);
-  --rt-ai-running: var(--interactive-accent);
-  --rt-ai-advisory: var(--text-muted);
-  --rt-ai-neutral: var(--text-normal);
-  --rt-ai-success-bg: color-mix(in srgb, var(--rt-ai-success) 12%, transparent);
-  --rt-ai-warning-bg: color-mix(in srgb, var(--rt-ai-warning) 12%, transparent);
-  --rt-ai-error-bg: color-mix(in srgb, var(--rt-ai-error) 12%, transparent);
-  --rt-ai-running-bg: color-mix(in srgb, var(--rt-ai-running) 14%, transparent);
-  --rt-ai-advisory-bg: color-mix(in srgb, var(--rt-ai-advisory) 10%, transparent);
-  --rt-ai-success-border: color-mix(in srgb, var(--rt-ai-success) 38%, transparent);
-  --rt-ai-warning-border: color-mix(in srgb, var(--rt-ai-warning) 42%, transparent);
-  --rt-ai-error-border: color-mix(in srgb, var(--rt-ai-error) 48%, transparent);
-  --rt-ai-running-border: color-mix(in srgb, var(--rt-ai-running) 42%, transparent);
-  --rt-ai-advisory-border: color-mix(in srgb, var(--rt-ai-advisory) 35%, transparent);
   /* ── Surface Treatment Doctrine ──────────────────────────────────────
      Glow is NOT a default surface treatment.
      Hierarchy comes from borders, contrast, spacing, and typography.
-     Only hero surfaces (.ert-card--hero, .ert-section--hero) may use
+     Only hero cards (.ert-card--hero) may use
      restrained atmospheric lift (--ert-shadow-hero, --ert-hero-grad).
      All other surfaces stay flat.
      See: docs/engineering/standards/css-guidelines.md § Surface Treatment
      ──────────────────────────────────────────────────────────────────── */
-  --ert-shadow-soft: 0 2px 6px color-mix(in srgb, var(--background-modifier-border) 22%, transparent);
+  --ert-page-shadow-ink: #0002;
   --ert-shadow-soft-tight: 0 1px 3px color-mix(in srgb, var(--background-modifier-border) 40%, transparent);
   --ert-shadow-soft-subtle: 0 1px 2px color-mix(in srgb, var(--background-modifier-border) 30%, transparent);
-  --ert-shadow-inset-highlight-subtle: inset 0 1px 0 color-mix(in srgb, var(--ert-color-white) 4%, transparent);
-  --ert-shadow-ring-accent: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 15%, transparent);
   --ert-shadow-ring-accent-strong: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 20%, transparent);
-  --ert-shadow-pro-glow-strong: 0 2px 6px color-mix(in srgb, var(--ert-pro-accent-color) 28%, transparent);
   --ert-flow-fallback: var(--text-muted);
   --ert-ai-cache-active-color: color-mix(in srgb, var(--text-success) 90%, #eaffef 10%);
   --ert-surface-hero: color-mix(in srgb, var(--background-primary) 92%, var(--interactive-accent) 4%);
   --ert-border-hero: color-mix(in srgb, var(--background-modifier-border) 90%, transparent);
   --ert-shadow-hero: 0 4px 12px color-mix(in srgb, var(--background-modifier-border) 20%, transparent);
   --ert-hero-grad: radial-gradient(circle at 10% 15%, color-mix(in srgb, var(--background-secondary) 20%, transparent) 0%, transparent 40%), linear-gradient(135deg, color-mix(in srgb, var(--background-secondary) 16%, transparent) 0%, color-mix(in srgb, var(--background-secondary) 8%, transparent) 100%);
-  --ert-iconBadge-bg: color-mix(in srgb, var(--background-secondary) 80%, var(--interactive-accent) 6%);
   --ert-chip-bg: color-mix(in srgb, var(--background-secondary) 88%, var(--interactive-accent) 4%);
   --ert-previewFrame-bg: color-mix(in srgb, var(--background-secondary) 90%, var(--interactive-accent) 2%);
   --ert-previewFrame-border: color-mix(in srgb, var(--background-modifier-border) 90%, transparent);
   --ert-previewFrame-title-size: 1rem;
   --ert-previewFrame-title-color: var(--text-muted);
-  --rt-completion-warn: #ff9a00;
   --rt-completion-warn-soft: #ffb347;
-  --rt-completion-late: #ff4d4f;
   --rt-completion-late-soft: #ff7875;
-  --rt-completion-stalled: #c1121f;
   --rt-completion-stalled-soft: #e63946;
-  --rt-completion-gold: var(--rt-color-search);
-  --rt-completion-green: var(--rt-color-press);
-  --rt-completion-zero-soft: color-mix(in srgb, var(--rt-color-zero) 45%, var(--text-on-accent, var(--text-normal)));
-  --rt-completion-author-soft: color-mix(in srgb, var(--rt-color-author) 45%, var(--text-on-accent, var(--text-normal)));
-  --rt-completion-house-soft: color-mix(in srgb, var(--rt-color-house) 45%, var(--text-on-accent, var(--text-normal)));
   --rt-completion-progress-grad: linear-gradient(90deg, var(--rt-color-author), var(--rt-color-press));
   --rt-completion-bar-warn: linear-gradient(90deg, var(--rt-completion-warn), var(--rt-completion-warn-soft));
   --rt-completion-bar-late: linear-gradient(90deg, var(--rt-completion-late), var(--rt-completion-late-soft));
   --rt-completion-bar-stalled: linear-gradient(90deg, var(--rt-completion-stalled), var(--rt-completion-stalled-soft));
-  --rt-completion-complete-grad: linear-gradient(135deg,
-      color-mix(in srgb, var(--rt-completion-green) 36%, var(--background-primary)) 0%,
-      color-mix(in srgb, var(--rt-completion-green) 52%, var(--background-primary)) 25%,
-      color-mix(in srgb, var(--rt-completion-green) 64%, var(--background-primary)) 50%,
-      color-mix(in srgb, var(--rt-completion-green) 52%, var(--background-primary)) 75%,
-      color-mix(in srgb, var(--rt-completion-green) 36%, var(--background-primary)) 100%);
-  --rt-completion-zero-grad: linear-gradient(135deg,
-      color-mix(in srgb, var(--rt-color-zero) 36%, var(--background-primary)) 0%,
-      color-mix(in srgb, var(--rt-color-zero) 52%, var(--background-primary)) 25%,
-      color-mix(in srgb, var(--rt-color-zero) 64%, var(--background-primary)) 50%,
-      color-mix(in srgb, var(--rt-color-zero) 52%, var(--background-primary)) 75%,
-      color-mix(in srgb, var(--rt-color-zero) 36%, var(--background-primary)) 100%);
-  --rt-completion-author-grad: linear-gradient(135deg,
-      color-mix(in srgb, var(--rt-color-author) 36%, var(--background-primary)) 0%,
-      color-mix(in srgb, var(--rt-color-author) 52%, var(--background-primary)) 25%,
-      color-mix(in srgb, var(--rt-color-author) 64%, var(--background-primary)) 50%,
-      color-mix(in srgb, var(--rt-color-author) 52%, var(--background-primary)) 75%,
-      color-mix(in srgb, var(--rt-color-author) 36%, var(--background-primary)) 100%);
-  --rt-completion-house-grad: linear-gradient(135deg,
-      color-mix(in srgb, var(--rt-color-house) 36%, var(--background-primary)) 0%,
-      color-mix(in srgb, var(--rt-color-house) 52%, var(--background-primary)) 25%,
-      color-mix(in srgb, var(--rt-color-house) 64%, var(--background-primary)) 50%,
-      color-mix(in srgb, var(--rt-color-house) 52%, var(--background-primary)) 75%,
-      color-mix(in srgb, var(--rt-color-house) 36%, var(--background-primary)) 100%);
-  --rt-completion-press-grad: linear-gradient(135deg,
-      color-mix(in srgb, var(--rt-completion-gold) 30%, var(--background-primary)) 0%,
-      color-mix(in srgb, var(--rt-completion-gold) 46%, var(--background-primary)) 25%,
-      color-mix(in srgb, var(--rt-completion-gold) 58%, var(--background-primary)) 50%,
-      color-mix(in srgb, var(--rt-completion-gold) 46%, var(--background-primary)) 75%,
-      color-mix(in srgb, var(--rt-completion-gold) 30%, var(--background-primary)) 100%);
   /* Book-complete is a final celebration surface, not a separate publish stage. */
-  --rt-completion-book-grad: var(--rt-completion-press-grad);
-  --rt-completion-title-grad: linear-gradient(180deg, var(--rt-color-empty) 0%, var(--rt-completion-gold) 100%);
   --ert-panel-bg: var(--background-primary);
-  --ert-panel-border: var(--background-modifier-border);
   --ert-panel-radius: 12px;
+  --ert-panel-radius-lg: calc(var(--ert-panel-radius) + var(--ert-gap-xs));
   --ert-panel-pad: var(--ert-pad-md);
   --ert-panel-shadow: none;
-  --ert-panel-shadow-elev: var(--ert-shadow-hero);
   --ert-panel-backdrop: none;
   --ert-iconBtn-bg: var(--interactive-normal);
   --ert-iconBtn-border: var(--background-modifier-border);
-  --ert-iconBtn-color: var(--text-muted);
   --ert-iconBtn-hover-bg: var(--interactive-hover);
-  --ert-iconBtn-hover-border: var(--background-modifier-border);
-  --ert-iconBtn-hover-color: var(--text-normal);
-  --ert-iconBtn-size: 28px;
-  --ert-iconBtn-radius: 8px;
+  --ert-iconBtn-radius: var(--ert-control-radius);
   --ert-pill-bg: var(--interactive-normal);
   --ert-pill-border: var(--background-modifier-border);
   --ert-pill-color: var(--text-normal);
@@ -172,7 +97,7 @@
      The class name stays for back-compat; only the visual shape changes. */
   --ert-pill-radius: var(--ert-control-radius);
   --ert-pill-pad-y: var(--ert-control-pad-y);
-  --ert-pill-pad-x: 14px;
+  --ert-pill-pad-x: var(--ert-pad-loose);
   --ert-pill-min-height: var(--ert-control-height);
   --ert-pill-font-size: 13px;
   --ert-pill-font-weight: 500;
@@ -188,29 +113,23 @@
   --ert-iconBtn-shadow: none;
   --ert-iconBtn-hover-ring: none;
   --ert-control-height: var(--input-height, 32px);
-  --ert-control-pad-x: 10px;
-  --ert-control-pad-y: 6px;
+  --ert-control-pad-x: var(--ert-pad-cozy);
+  --ert-control-pad-y: var(--ert-pad-tight);
   --ert-select-arrow-size: 14px;
   --ert-select-pad-end: 26px;  /* pad-x + arrow-size + 2px breathing room */
-  --ert-control-font-size: var(--font-ui-small, 13px);
   --ert-sup-font-size: 0.9em;
   --ert-sup-gap: 0.12em;
-  --ert-control-radius: 8px;
   --ert-control-bg: var(--background-modifier-form-field);
   --ert-control-border: var(--background-modifier-border);
   --ert-control-color: var(--text-normal);
   --ert-modal-bg: var(--background-primary);
   --ert-modal-border: var(--background-modifier-border);
-  --ert-modal-blur: none;
-  --ert-modal-tint: transparent;
   --ert-input-width-xs: 6ch;
   --ert-input-width-2digit: 4.75ch;
   --ert-input-width-3digit: 5.75ch;
   --ert-input-width-sm: 10ch;
-  --ert-input-width-md: 18ch;
   --ert-input-width-lg: 24ch;
   --ert-input-width-xl: 48ch;
-  --ert-settings-select-width-wide: 250px;
 
   /* Layout */
   display: flex;
@@ -221,10 +140,7 @@
 
 /* Utility: hidden (doubled specificity for override) */
 .ert-ui.ert-scope--settings .ert-hidden,
-.ert-ui.ert-scope--settings .ert-hidden.ert-hidden,
-.ert-ui.ert-scope--settings .ert-settings-hidden,
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-search-hidden,
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-search-section-hidden {
+.ert-ui.ert-scope--settings .ert-hidden.ert-hidden {
   display: none;
 }
 
@@ -253,13 +169,6 @@
   pointer-events: none;
 }
 
-.ert-ui.ert-scope--settings .ert-metrics-sample {
-  position: absolute;
-  visibility: hidden;
-  pointer-events: none;
-  white-space: nowrap;
-}
-
 .ert-ui.ert-scope--settings.ert-settings-root {
   container: ert-settings / inline-size;
   box-sizing: border-box;
@@ -277,9 +186,9 @@
 /* Density variants */
 .ert-ui.ert-scope--settings.ert-density--compact,
 .ert-ui.ert-scope--settings .ert-density--compact {
-  --ert-gap-sm: 6px;
-  --ert-gap-md: 10px;
-  --ert-pad-md: 14px;
+  --ert-gap-sm: var(--ert-gap-tight);
+  --ert-gap-md: var(--ert-gap-cozy);
+  --ert-pad-md: var(--ert-pad-loose);
 }
 
 /* Guard rails: reset margins that may leak in from themes */
@@ -367,21 +276,13 @@
 }
 
 .ert-ui.ert-scope--settings :is(input, select, button, .dropdown).ert-input,
-.ert-ui.ert-scope--settings :is(input, select, button, .dropdown).ert-input:hover,
-.ert-ui.ert-scope--settings :is(input, select, button, .dropdown).ert-input:focus,
-.ert-ui.ert-scope--settings :is(input, select, button, .dropdown).ert-input:focus-visible,
+.ert-ui.ert-scope--settings :is(input, select, button, .dropdown).ert-input:is(:hover, :focus, :focus-visible),
 .ert-ui.ert-scope--settings :is(select, .dropdown),
-.ert-ui.ert-scope--settings :is(select, .dropdown):hover,
-.ert-ui.ert-scope--settings :is(select, .dropdown):focus,
-.ert-ui.ert-scope--settings :is(select, .dropdown):focus-visible,
+.ert-ui.ert-scope--settings :is(select, .dropdown):is(:hover, :focus, :focus-visible),
 .ert-ui.ert-scope--settings :is(.ert-pillBtn, .ert-iconBtn, .ert-swatch),
-.ert-ui.ert-scope--settings :is(.ert-pillBtn, .ert-iconBtn, .ert-swatch):hover,
-.ert-ui.ert-scope--settings :is(.ert-pillBtn, .ert-iconBtn, .ert-swatch):focus,
-.ert-ui.ert-scope--settings :is(.ert-pillBtn, .ert-iconBtn, .ert-swatch):focus-visible,
+.ert-ui.ert-scope--settings :is(.ert-pillBtn, .ert-iconBtn, .ert-swatch):is(:hover, :focus, :focus-visible),
 .ert-ui.ert-scope--settings button:not(.clickable-icon),
-.ert-ui.ert-scope--settings button:not(.clickable-icon):hover,
-.ert-ui.ert-scope--settings button:not(.clickable-icon):focus,
-.ert-ui.ert-scope--settings button:not(.clickable-icon):focus-visible {
+.ert-ui.ert-scope--settings button:not(.clickable-icon):is(:hover, :focus, :focus-visible) {
   box-shadow: none;
 }
 
@@ -407,13 +308,6 @@
   --ert-control-width: min(100%, var(--ert-input-width-xl));
 }
 
-.ert-ui.ert-scope--settings textarea.ert-textarea--md {
-  width: var(--ert-input-width-md);
-  max-width: 100%;
-  resize: vertical;
-  --ert-control-width: var(--ert-input-width-md);
-}
-
 .ert-ui.ert-scope--settings textarea.ert-textarea--wide {
   width: var(--ert-input-width-xl);
   max-width: 100%;
@@ -437,11 +331,6 @@
   border-radius: 12px;
 }
 
-.ert-ui.ert-scope--settings .ert-section--tight {
-  padding: var(--ert-pad-sm);
-  gap: var(--ert-gap-xs);
-}
-
 .ert-ui .ert-section-title {
   font-weight: 700;
   font-size: 16px;
@@ -452,29 +341,6 @@
 .ert-ui .ert-hero-title {
   margin: 0 0 var(--ert-gap-xs) 0;
   font-size: 18px;
-  font-weight: 700;
-  color: var(--text-normal);
-}
-
-.ert-ui.ert-scope--settings .ert-hero-subtitle {
-  margin: var(--ert-gap-xs) 0 calc(var(--ert-gap-sm) + var(--ert-gap-xs) / 2) 0;
-  color: var(--text-muted);
-  line-height: 1.5;
-}
-
-.ert-ui.ert-scope--settings .ert-pro-status-inline {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ert-gap-sm);
-  flex-wrap: wrap;
-}
-
-.ert-ui.ert-scope--settings .ert-pro-status-label {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--ert-control-height);
-  font-size: 1rem;
   font-weight: 700;
   color: var(--text-normal);
 }
@@ -635,47 +501,6 @@
   }
 }
 
-.ert-ui.ert-scope--settings .ert-mono-inline {
-  font-family: var(--font-monospace);
-  font-size: 0.95em;
-  letter-spacing: -0.01em;
-  color: color-mix(in srgb, var(--text-normal) 88%, var(--text-muted));
-  background: color-mix(in srgb, var(--background-secondary) 70%, transparent);
-  padding: var(--ert-gap-3xs) var(--ert-gap-xs);
-  border-radius: 5px;
-}
-
-.ert-ui.ert-scope--settings .ert-kicker {
-  margin: 0;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ert-accent);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.ert-ui.ert-scope--settings .ert-feature-item {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  align-items: start;
-  font-size: 13px;
-  color: var(--text-muted);
-  padding: var(--ert-gap-2xs) 0;
-}
-
-.ert-ui.ert-scope--settings .ert-feature-icon {
-  display: inline-flex;
-  align-items: center;
-  color: var(--ert-accent);
-  padding-top: 2px;
-}
-
-.ert-ui.ert-scope--settings .ert-feature-icon svg {
-  width: 14px;
-  height: 14px;
-  display: block;
-}
-
 .ert-ui .ert-header {
   display: inline-flex;
   align-items: center;
@@ -711,12 +536,6 @@
 
 .ert-ui .ert-header--block {
   align-items: center;
-}
-
-.ert-ui .ert-header--section {
-  margin-top: 18px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--background-modifier-border);
 }
 
 .ert-ui .ert-header__left {
@@ -803,53 +622,12 @@
   grid-template-columns: minmax(var(--ert-label-w), 1fr) minmax(0, 2fr);
 }
 
-.ert-ui.ert-scope--settings .ert-row.ert-row--stack:not(.ert-settingRow) {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.ert-ui.ert-scope--settings .ert-row.ert-row--stack:not(.ert-settingRow) .ert-control {
-  justify-self: stretch;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--ert-gap-xs);
-}
-
 .ert-ui.ert-scope--settings .ert-row:not(.ert-settingRow) .setting-item-info {
   align-self: flex-start;
 }
 
 .ert-ui.ert-scope--settings .ert-row:not(.ert-settingRow) .setting-item-control {
   align-self: center;
-}
-
-.ert-ui.ert-scope--settings .ert-row--compact:not(.ert-settingRow) {
-  gap: var(--ert-gap-xs);
-}
-
-.ert-ui.ert-scope--settings .ert-row--tight:not(.ert-settingRow) {
-  margin-top: calc(-1 * var(--ert-gap-xs));
-}
-
-.ert-ui.ert-scope--settings .ert-row--middleAlign:not(.ert-settingRow) {
-  align-items: center;
-}
-
-.ert-ui.ert-scope--settings .ert-config-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
-  margin-bottom: 12px;
-}
-
-.ert-ui.ert-scope--settings .ert-config-group-title {
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  margin-inline-start: var(--ert-pad-md);
-  margin-bottom: 4px;
 }
 
 /* Lucide icon before a Configuration row's title */
@@ -878,11 +656,6 @@
   line-height: 1.5;
 }
 
-.ert-ui .ert-prompt-question {
-  font-size: 0.95em;
-  font-style: italic;
-}
-
 .ert-ui .ert-control {
   display: flex;
   flex-direction: column;
@@ -893,49 +666,6 @@
   display: grid;
   gap: var(--ert-gap-sm);
   width: 100%;
-}
-
-.ert-ui .ert-controlGroup--spaced {
-  margin: var(--ert-gap-sm) 0 var(--ert-gap-lg);
-}
-
-.ert-ui.ert-scope--settings .ert-preset-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ert-gap-sm);
-}
-
-.ert-ui.ert-scope--settings .ert-preset-pill {
-  border: 2px solid color-mix(in srgb, var(--background-modifier-border) 92%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--background-primary) 42%, transparent);
-}
-
-.ert-ui.ert-scope--settings .ert-preset-pill.ert-pillBtn--pro {
-  border-color: color-mix(in srgb, var(--ert-accent) 52%, var(--background-modifier-border));
-  color: color-mix(in srgb, var(--ert-accent) 72%, var(--text-normal));
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--background-primary) 42%, transparent),
-    0 0 0 1px color-mix(in srgb, var(--ert-accent) 18%, transparent);
-}
-
-.ert-ui.ert-scope--settings .ert-preset-pill.ert-pillBtn--pro .ert-pillBtn__icon svg {
-  color: color-mix(in srgb, var(--ert-accent) 82%, var(--text-normal));
-  opacity: 0.92;
-}
-
-.ert-ui.ert-scope--settings .ert-preset-pill.is-active {
-  border: 3px solid color-mix(in srgb, var(--interactive-accent) 85%, var(--background-modifier-border));
-  color: var(--text-normal);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 36%, transparent);
-}
-
-.ert-ui.ert-scope--settings .ert-controlGroup--scroll {
-  max-height: var(--ert-controlGroup-max-height, 220px);
-  overflow-y: auto;
-  padding-right: 6px;
-  scrollbar-gutter: stable;
-  overscroll-behavior: contain;
-  contain: paint;
 }
 
 .ert-ui .ert-stack {
@@ -962,16 +692,6 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--ert-gap-sm);
-}
-
-.ert-ui .ert-inline--end {
-  justify-content: flex-end;
-}
-
-.ert-ui .ert-inline--split {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: var(--ert-gap-sm);
 }
 
@@ -1005,14 +725,9 @@
   gap: var(--ert-gap-sm);
 }
 
-.ert-ui .ert-panel--elev {
-  box-shadow: var(--ert-panel-shadow-elev);
-}
-
 .ert-ui .ert-panel--glass {
   --ert-panel-bg: color-mix(in srgb, var(--background-primary) 90%, transparent);
   --ert-panel-border: color-mix(in srgb, var(--background-modifier-border) 70%, transparent);
-  --ert-panel-shadow: none;
   --ert-panel-backdrop: blur(16px);
 }
 
@@ -1057,49 +772,10 @@
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
 }
 
-.ert-ui .ert-gridForm--3 {
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-}
-
 .ert-ui.ert-scope--settings .ert-gridForm__cell {
   display: flex;
   flex-direction: column;
   gap: var(--ert-gap-xs);
-}
-
-.ert-ui.ert-scope--settings .ert-objectRow {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: var(--ert-gap-sm);
-  align-items: center;
-  border: var(--ert-gap-3xs) solid var(--background-modifier-border);
-  border-radius: 10px;
-  padding: var(--ert-pad-sm);
-  background: var(--background-primary);
-  transition: all 0.15s ease;
-}
-
-.ert-ui.ert-scope--settings .ert-objectRow.is-expanded {
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-objectRow__left {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
-}
-
-.ert-ui.ert-scope--settings .ert-objectRow__meta {
-  color: var(--text-muted);
-  font-size: 12px;
-}
-
-.ert-ui.ert-scope--settings .ert-objectRow__actions {
-  display: flex;
-  gap: var(--ert-gap-xs);
-  align-items: center;
-  justify-content: flex-end;
 }
 
 .ert-ui.ert-scope--settings .ert-iconBtnGroup {
@@ -1160,23 +836,6 @@
   align-items: flex-start;
 }
 
-.ert-ui .ert-iconBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ert-gap-xs);
-  padding: var(--ert-gap-xs) var(--ert-pad-cozy);
-  border-radius: 999px;
-  background: var(--ert-iconBadge-bg);
-  color: var(--text-normal);
-  font-weight: 600;
-  font-size: 12px;
-}
-
-.ert-ui .ert-iconBadge svg {
-  width: 16px;
-  height: 16px;
-}
-
 .ert-ui .ert-badgePill {
   display: inline-flex;
   align-self: flex-start;
@@ -1230,45 +889,6 @@
   border: none;
   color: var(--ert-color-white);
   box-shadow: none;
-}
-
-.ert-ui.ert-scope--settings .ert-badgePill__wikiLink {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  margin-left: 2px;
-  padding: 0;
-  border-radius: 50%;
-  color: var(--text-muted);
-  cursor: pointer;
-  background: transparent;
-  border: 1px solid transparent;
-  transition: all 0.2s ease;
-}
-
-.ert-ui.ert-scope--settings .ert-badgePill__wikiLink:hover {
-  background: var(--background-modifier-hover);
-  color: var(--text-normal);
-  border-color: var(--background-modifier-border);
-}
-
-.ert-ui.ert-scope--settings .ert-badgePill__wikiLink svg {
-  width: 12px;
-  height: 12px;
-}
-
-.ert-ui.ert-scope--settings .ert-badgePill--pro .ert-badgePill__wikiLink {
-  color: rgba(255, 255, 255, 0.7);
-  border-color: rgba(255, 255, 255, 0.2);
-}
-
-.ert-ui.ert-scope--settings .ert-badgePill--pro .ert-badgePill__wikiLink:hover {
-  background: rgba(255, 255, 255, 0.15);
-  color: var(--ert-color-white);
-  border-color: rgba(255, 255, 255, 0.4);
 }
 
 .ert-ui.ert-scope--settings .ert-chip {
@@ -1361,11 +981,6 @@
   color: var(--ert-previewFrame-title-color);
   text-align: center;
   width: 100%;
-}
-
-.ert-ui.ert-scope--settings .ert-communityPreviewDetails__privacy {
-  color: var(--text-muted);
-  font-size: var(--font-ui-small);
 }
 
 /* Review sharing details: a quiet link under Vault sharing, aligned flush inside Instrument Panels. */
@@ -1522,70 +1137,6 @@
   }
 }
 
-.ert-ui .ert-toggle-item {
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-xs);
-}
-
-.ert-ui.ert-scope--settings .ert-toggle-label {
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--text-muted);
-}
-
-.ert-ui.ert-scope--settings .ert-toggle-label.is-active {
-  color: var(--ert-accent);
-}
-
-.ert-ui.ert-scope--settings input[type="checkbox"].ert-toggle-input {
-  appearance: none;
-  -webkit-appearance: none;
-  width: 36px;
-  height: 20px;
-  background: var(--background-modifier-border);
-  background-image: none;
-  border-radius: 10px;
-  position: relative;
-  cursor: pointer;
-  transition: background 0.2s ease;
-  border: none;
-  margin: 0;
-  outline: none;
-  box-shadow: none;
-}
-
-.ert-ui.ert-scope--settings input[type="checkbox"].ert-toggle-input::before {
-  content: '';
-  position: absolute;
-  width: 16px;
-  height: 16px;
-  background: var(--background-primary);
-  border-radius: 50%;
-  top: 2px;
-  left: 2px;
-  transition: transform 0.2s ease;
-  box-shadow: var(--ert-shadow-soft-tight);
-}
-
-.ert-ui.ert-scope--settings input[type="checkbox"].ert-toggle-input::after {
-  content: none;
-  display: none;
-  width: 0;
-  height: 0;
-  opacity: 0;
-}
-
-.ert-ui.ert-scope--settings input[type="checkbox"].ert-toggle-input:checked {
-  background: var(--ert-accent);
-}
-
-.ert-ui.ert-scope--settings input[type="checkbox"].ert-toggle-input:checked::before {
-  transform: translateX(16px);
-}
-
 .ert-ui .ert-field-note {
   color: var(--text-muted);
   font-size: 12px;
@@ -1602,28 +1153,6 @@
   margin: var(--ert-gap-sm) 0;
 }
 
-.ert-ui .ert-divider--previewFrame {
-  border-bottom-color: var(--ert-previewFrame-border);
-}
-
-.ert-ui.ert-scope--settings .ert-divider--vertical {
-  width: 1px;
-  align-self: stretch;
-  justify-self: stretch;
-  background: var(--background-modifier-border);
-}
-
-.ert-ui .ert-section--hero {
-  background: var(--ert-surface-hero);
-  background-image: var(--ert-hero-grad);
-  border: 1px solid var(--ert-border-hero);
-  box-shadow: var(--ert-shadow-hero);
-}
-
-.ert-ui .ert-section--accent {
-  border-left: 3px solid var(--ert-border-hero);
-}
-
 .ert-ui .ert-heroLayout {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
@@ -1631,12 +1160,7 @@
   align-items: stretch;
 }
 
-.ert-ui .ert-heroLayout__right {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-sm);
-}
-
+.ert-ui .ert-heroLayout__right,
 .ert-ui .ert-heroLayout__left {
   display: flex;
   flex-direction: column;
@@ -1748,26 +1272,6 @@
   background: var(--ert-flow-color, var(--ert-flow-fallback));
 }
 
-.ert-ui .ert-apr-flow__legend-sep {
-  color: var(--text-faint);
-}
-
-.ert-ui.ert-scope--settings .ert-hero-features {
-  margin: 0 0 0 0;
-  padding: calc(var(--ert-gap-sm) + var(--ert-gap-xs) / 2) var(--ert-pad-sm);
-  background: rgba(var(--ert-accent-rgb), 0.06);
-  border-radius: var(--ert-control-radius);
-}
-
-.ert-ui.ert-scope--settings .ert-hero-features .ert-kicker {
-  margin-bottom: var(--ert-gap-sm);
-}
-
-.ert-ui.ert-scope--settings .ert-hero-features .ert-feature-icon svg {
-  width: 16px;
-  height: 16px;
-}
-
 .ert-ui.ert-scope--settings .ert-apr-preview-frame.ert-apr-preview--actual {
   margin: 0;
   padding: var(--ert-pad-sm);
@@ -1814,79 +1318,6 @@
   padding: calc(var(--ert-pad-md) + var(--ert-pad-md) + var(--ert-pad-md) / 2);
 }
 
-.ert-ui.ert-scope--settings .ert-apr-pro-teaser {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
-  padding: calc(var(--ert-gap-sm) + var(--ert-gap-xs) / 2) var(--ert-pad-sm);
-  background: rgba(var(--ert-accent-rgb), 0.08);
-  border: 1px dashed rgba(var(--ert-accent-rgb), 0.2);
-  border-radius: calc(var(--ert-control-radius) + var(--ert-gap-xs) / 2);
-}
-
-.ert-ui.ert-scope--settings .ert-apr-pro-teaser-header {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: var(--ert-gap-sm);
-}
-
-.ert-ui.ert-scope--settings .ert-apr-pro-teaser-heading {
-  font-weight: 600;
-  display: flex;
-  flex-direction: column;
-}
-
-.ert-ui.ert-scope--settings .ert-apr-pro-teaser-description {
-  color: var(--text-muted);
-  line-height: 1.4;
-  font-size: 0.95rem;
-}
-
-.ert-ui.ert-scope--settings .ert-apr-pro-teaser-header-label {
-  font-size: 0.8rem;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.ert-ui.ert-scope--settings .ert-apr-pro-teaser-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: calc(var(--ert-control-radius) + var(--ert-gap-xs) / 2);
-  background: rgba(var(--ert-accent-rgb), 0.12);
-  color: var(--ert-accent);
-}
-
-.ert-ui.ert-scope--settings .ert-apr-pro-teaser-icon svg {
-  width: 18px;
-  height: 18px;
-}
-
-.ert-ui .ert-apr-pro-teaser-text {
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--ert-gap-xs) / 2);
-  color: var(--text-muted);
-}
-
-.ert-ui .ert-apr-pro-teaser-text strong {
-  color: var(--text-normal);
-}
-
-.ert-ui.ert-scope--settings .ert-apr-pro-teaser-link {
-  color: var(--ert-accent);
-  font-weight: 600;
-}
-
-.ert-ui.ert-scope--settings .ert-apr-pro-teaser-link:hover {
-  text-decoration: underline;
-}
-
-.ert-ui.ert-scope--settings.ert-apr-section input[type="color"],
 .ert-ui.ert-scope--settings .ert-apr-section input[type="color"] {
   padding: 0;
   width: 60px;
@@ -1902,44 +1333,17 @@
   cursor: pointer;
 }
 
-.ert-ui.ert-scope--settings.ert-apr-section input[type="color"]::-webkit-color-swatch-wrapper,
 .ert-ui.ert-scope--settings .ert-apr-section input[type="color"]::-webkit-color-swatch-wrapper {
   padding: 0;
 }
 
-.ert-ui.ert-scope--settings.ert-apr-section input[type="color"]::-webkit-color-swatch,
 .ert-ui.ert-scope--settings .ert-apr-section input[type="color"]::-webkit-color-swatch {
   border: none;
   border-radius: 2px;
 }
 
-.ert-ui input[type="text"],
-.ert-ui input[type="number"],
-.ert-ui input[type="password"] {
-  height: var(--ert-control-height);
-  padding: var(--ert-control-pad-y) var(--ert-control-pad-x);
-  font-size: var(--ert-control-font-size);
-  border-radius: var(--ert-control-radius);
-  background-color: var(--ert-control-bg);
-  border: 1px solid var(--ert-control-border);
-  color: var(--ert-control-color);
-  line-height: 1.2;
-}
-
-.ert-ui select {
-  height: var(--ert-control-height);
-  padding: var(--ert-control-pad-y) var(--ert-select-pad-end) var(--ert-control-pad-y) var(--ert-control-pad-x);
-  font-size: var(--ert-control-font-size);
-  border-radius: var(--ert-control-radius);
-  background-color: var(--ert-control-bg);
-  border: 1px solid var(--ert-control-border);
-  color: var(--ert-control-color);
-  line-height: 1.2;
-  background-repeat: no-repeat;
-  background-position: right var(--ert-control-pad-x) center;
-  background-size: var(--ert-select-arrow-size) var(--ert-select-arrow-size);
-}
-
+.ert-ui input:is([type="text"], [type="number"], [type="password"]),
+.ert-ui select,
 .ert-ui textarea {
   padding: var(--ert-control-pad-y) var(--ert-control-pad-x);
   font-size: var(--ert-control-font-size);
@@ -1947,6 +1351,19 @@
   background-color: var(--ert-control-bg);
   border: 1px solid var(--ert-control-border);
   color: var(--ert-control-color);
+}
+
+.ert-ui select,
+.ert-ui input:is([type="text"], [type="number"], [type="password"]) {
+  height: var(--ert-control-height);
+  line-height: 1.2;
+}
+
+.ert-ui select {
+  padding-right: var(--ert-select-pad-end);
+  background-repeat: no-repeat;
+  background-position: right var(--ert-control-pad-x) center;
+  background-size: var(--ert-select-arrow-size) var(--ert-select-arrow-size);
 }
 
 .ert-ui.ert-scope--settings button:not(.ert-pillBtn):not(.ert-iconBtn):not(.ert-swatch) {
@@ -1996,11 +1413,6 @@
   box-shadow: none;
 }
 
-.ert-ui .ert-row--recommended {
-  --ert-row-pad: 12px 14px;
-  border-radius: 8px;
-}
-
 .ert-ui .setting-item.mod-toggle {
   display: grid;
   grid-template-columns: minmax(0, 1fr) max-content;
@@ -2008,19 +1420,19 @@
   align-items: center;
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-adv-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(.ert-setting-full-width-input) {
+.ert-ui.ert-scope--settings.ert-settings-root .setting-item:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-adv-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(.ert-setting-full-width-input) {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--ert-gap-sm) var(--ert-gap-lg);
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-adv-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(.ert-setting-full-width-input) .setting-item-info {
+.ert-ui.ert-scope--settings.ert-settings-root .setting-item:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-adv-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(.ert-setting-full-width-input) .setting-item-info {
   flex: 1 1 240px;
   min-width: 0;
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-adv-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(.ert-setting-full-width-input) .setting-item-control {
+.ert-ui.ert-scope--settings.ert-settings-root .setting-item:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-adv-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(.ert-setting-full-width-input) .setting-item-control {
   flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
@@ -2093,16 +1505,8 @@
   margin-bottom: var(--ert-row-gap);
 }
 
-.ert-ui.ert-scope--settings .ert-typography-stack>.setting-item {
+.ert-ui.ert-scope--settings .ert-typography-stack > .setting-item {
   margin-bottom: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-panel.ert-typography-stack {
-  margin-bottom: 0;
-}
-
-.ert-ui .ert-elementBlock__row {
-  width: 100%;
 }
 
 .ert-ui.ert-scope--settings .ert-elementBlock {
@@ -2116,10 +1520,6 @@
   align-items: center;
   gap: var(--ert-gap-sm);
   min-width: 0;
-}
-
-.ert-ui .ert-typography-controls--end {
-  justify-content: flex-end;
 }
 
 .ert-ui.ert-scope--settings .ert-typography-controls>* {
@@ -2180,35 +1580,14 @@
   border-top: 1px solid var(--background-modifier-border);
 }
 
-/* Settings row marked as "feature paused" — heavily muted so it reads as
-   inactive at a glance, not an active toggle the user might interact with.
-   Applied via .ert-settingRow--disabled-feature on the row element. */
-.ert-settingRow.ert-settingRow--disabled-feature {
-  opacity: 0.4;
-  pointer-events: none;
-  filter: grayscale(0.6);
-}
-
-.ert-settingRow.ert-settingRow--disabled-feature .setting-item-name,
-.ert-settingRow.ert-settingRow--disabled-feature .setting-item-description {
-  color: var(--text-faint);
-}
-
-.ert-ui.ert-modal--social,
-.ert-ui .ert-modal--social {
-  --ert-modal-tint: transparent;
-  --ert-modal-bg: var(--background-primary);
-  --ert-modal-border: var(--background-modifier-border);
+.ert-ui.ert-modal--social {
   --ert-panel-bg: var(--background-secondary);
   --ert-panel-border: var(--background-modifier-border);
-  --ert-panel-shadow: none;
 }
 
-.ert-ui.ert-modal--social .ert-panel--glass,
-.ert-ui .ert-modal--social .ert-panel--glass {
+.ert-ui.ert-modal--social .ert-panel--glass {
   --ert-panel-bg: var(--background-secondary);
   --ert-panel-border: var(--background-modifier-border);
-  --ert-panel-shadow: none;
   --ert-panel-backdrop: none;
 }
 
@@ -2299,12 +1678,7 @@
   scroll-padding-top: var(--size-4-12);
 }
 
-.ert-ui.ert-scope--settings .setting-item.is-attention-pulse {
-  border: 1px solid color-mix(in srgb, var(--text-warning) 40%, transparent);
-  border-radius: 10px;
-  animation: ert-settings-attention-pulse 1.8s ease-in-out 2;
-}
-
+.ert-ui.ert-scope--settings .setting-item.is-attention-pulse,
 .ert-ui.ert-scope--settings [data-ert-role^="ai-setting:"].is-attention-pulse:not(.setting-item) {
   border: 1px solid color-mix(in srgb, var(--text-warning) 40%, transparent);
   border-radius: 10px;
@@ -2352,20 +1726,6 @@
   flex-direction: column;
   gap: var(--ert-gap-2xs);
   min-width: 0;
-}
-
-/* The engine readout is a plain instrument: the state shows on its edge
-   and in its status line, never as a wash of colour over the frame. */
-.ert-ui.ert-scope--settings .ert-ai-resolved-preview-frame.ert-ai-resolved-preview-frame--success {
-  border-color: color-mix(in srgb, var(--text-success) 45%, var(--ert-previewFrame-border));
-}
-
-.ert-ui.ert-scope--settings .ert-ai-resolved-preview-frame.ert-ai-resolved-preview-frame--warning {
-  border-color: color-mix(in srgb, var(--text-warning) 55%, var(--ert-previewFrame-border));
-}
-
-.ert-ui.ert-scope--settings .ert-ai-resolved-preview-frame.ert-ai-resolved-preview-frame--error {
-  border-color: color-mix(in srgb, var(--text-error) 55%, var(--ert-previewFrame-border));
 }
 
 .ert-ui.ert-scope--settings .ert-ai-resolved-preview-model {
@@ -2531,17 +1891,11 @@
   color: var(--text-success);
 }
 
-/* A local model's tier chip takes its tier's colour, outlined. */
-.ert-ui.ert-scope--settings .ert-ai-resolved-preview-pills .ert-ai-resolved-preview-pill.ert-badgePill:is(.ert-ai-local-model-pill--tier0, .ert-ai-local-model-pill--tier1, .ert-ai-local-model-pill--tier2, .ert-ai-local-model-pill--tier3, .ert-ai-local-model-pill--tier4) {
-  border-color: color-mix(in srgb, var(--ert-ai-chip-tier) 60%, transparent);
-  color: var(--ert-ai-chip-tier);
+/* The resolved chip, model list and legend use the same tier colors. */
+.ert-ui.ert-scope--settings .ert-ai-resolved-preview-pills .ert-ai-resolved-preview-pill.ert-badgePill:is(.ert-ai-tier--0, .ert-ai-tier--1, .ert-ai-tier--2, .ert-ai-tier--3, .ert-ai-tier--4) {
+  border-color: color-mix(in srgb, var(--ert-local-llm-tier-accent) 60%, transparent);
+  color: var(--ert-local-llm-tier-accent);
 }
-
-.ert-ui.ert-scope--settings .ert-ai-resolved-preview-pills .ert-ai-resolved-preview-pill.ert-ai-local-model-pill--tier0 { --ert-ai-chip-tier: var(--ert-local-llm-tier0-accent); }
-.ert-ui.ert-scope--settings .ert-ai-resolved-preview-pills .ert-ai-resolved-preview-pill.ert-ai-local-model-pill--tier1 { --ert-ai-chip-tier: var(--ert-local-llm-tier1-accent); }
-.ert-ui.ert-scope--settings .ert-ai-resolved-preview-pills .ert-ai-resolved-preview-pill.ert-ai-local-model-pill--tier2 { --ert-ai-chip-tier: var(--ert-local-llm-tier2-accent); }
-.ert-ui.ert-scope--settings .ert-ai-resolved-preview-pills .ert-ai-resolved-preview-pill.ert-ai-local-model-pill--tier3 { --ert-ai-chip-tier: var(--ert-local-llm-tier3-accent); }
-.ert-ui.ert-scope--settings .ert-ai-resolved-preview-pills .ert-ai-resolved-preview-pill.ert-ai-local-model-pill--tier4 { --ert-ai-chip-tier: var(--ert-local-llm-tier4-accent); }
 
 .ert-ui.ert-scope--settings .ert-ai-pill--muted {
   opacity: 0.55;
@@ -2602,57 +1956,43 @@
 }
 
 .ert-ui.ert-scope--settings .ert-ai-local-model-pill {
+  color: var(--ert-local-llm-tier-accent);
   display: inline-flex;
   align-items: center;
   gap: var(--ert-gap-tight);
   transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
 }
 
-/* Canonical local-LLM tier accent colors — shared by model pills, the ACTIVE badge, and the legend swatches. */
-.ert-ui.ert-scope--settings {
-  --ert-local-llm-tier0-accent: color-mix(in srgb, var(--text-error) 68%, var(--text-normal));
-  --ert-local-llm-tier1-accent: color-mix(in srgb, var(--color-orange) 70%, var(--text-normal));
-  --ert-local-llm-tier2-accent: color-mix(in srgb, var(--color-yellow) 65%, var(--text-normal));
-  --ert-local-llm-tier3-accent: color-mix(in srgb, var(--color-green) 66%, var(--text-normal));
-  /* Inquiry-eligible is the Pro-tier rung, so it takes the canonical Pro magenta
-     rather than cyan: against tier3's green, cyan read as the same state at a
-     glance, and magenta already means Pro everywhere else in the plugin. */
-  --ert-local-llm-tier4-accent: color-mix(in srgb, var(--rt-pro-color-base) 72%, var(--text-normal));
-}
+/* Use violet for the top tier to distinguish it from green. */
+.ert-ui.ert-scope--settings .ert-ai-tier--0 { --ert-local-llm-tier-accent: color-mix(in srgb, var(--text-error) 68%, var(--text-normal)); }
+.ert-ui.ert-scope--settings .ert-ai-tier--1 { --ert-local-llm-tier-accent: color-mix(in srgb, var(--color-orange) 70%, var(--text-normal)); }
+.ert-ui.ert-scope--settings .ert-ai-tier--2 { --ert-local-llm-tier-accent: color-mix(in srgb, var(--color-yellow) 65%, var(--text-normal)); }
+.ert-ui.ert-scope--settings .ert-ai-tier--3 { --ert-local-llm-tier-accent: color-mix(in srgb, var(--color-green) 66%, var(--text-normal)); }
+.ert-ui.ert-scope--settings .ert-ai-tier--4 { --ert-local-llm-tier-accent: color-mix(in srgb, var(--rt-pro-color-base) 72%, var(--text-normal)); }
 
-.ert-ui.ert-scope--settings .ert-ai-local-model-pill.ert-ai-local-model-pill--tier0 {
-  --ert-local-llm-tier-accent: var(--ert-local-llm-tier0-accent);
+.ert-ui.ert-scope--settings .ert-ai-local-model-pill.ert-ai-tier--0 {
   border-color: color-mix(in srgb, var(--text-error) 75%, transparent);
   background: color-mix(in srgb, var(--text-error) 14%, transparent);
-  color: var(--ert-local-llm-tier0-accent);
 }
 
-.ert-ui.ert-scope--settings .ert-ai-local-model-pill.ert-ai-local-model-pill--tier1 {
-  --ert-local-llm-tier-accent: var(--ert-local-llm-tier1-accent);
+.ert-ui.ert-scope--settings .ert-ai-local-model-pill.ert-ai-tier--1 {
   border-color: color-mix(in srgb, var(--color-orange) 72%, transparent);
   background: color-mix(in srgb, var(--color-orange) 14%, transparent);
-  color: var(--ert-local-llm-tier1-accent);
 }
 
-.ert-ui.ert-scope--settings .ert-ai-local-model-pill.ert-ai-local-model-pill--tier2 {
-  --ert-local-llm-tier-accent: var(--ert-local-llm-tier2-accent);
+.ert-ui.ert-scope--settings .ert-ai-local-model-pill.ert-ai-tier--2 {
   border-color: color-mix(in srgb, var(--color-yellow) 70%, transparent);
   background: color-mix(in srgb, var(--color-yellow) 12%, transparent);
-  color: var(--ert-local-llm-tier2-accent);
 }
 
-.ert-ui.ert-scope--settings .ert-ai-local-model-pill.ert-ai-local-model-pill--tier3 {
-  --ert-local-llm-tier-accent: var(--ert-local-llm-tier3-accent);
+.ert-ui.ert-scope--settings .ert-ai-local-model-pill.ert-ai-tier--3 {
   border-color: color-mix(in srgb, var(--color-green) 74%, transparent);
   background: color-mix(in srgb, var(--color-green) 12%, transparent);
-  color: var(--ert-local-llm-tier3-accent);
 }
 
-.ert-ui.ert-scope--settings .ert-ai-local-model-pill.ert-ai-local-model-pill--tier4 {
-  --ert-local-llm-tier-accent: var(--ert-local-llm-tier4-accent);
+.ert-ui.ert-scope--settings .ert-ai-local-model-pill.ert-ai-tier--4 {
   border-color: color-mix(in srgb, var(--rt-pro-color-base) 78%, transparent);
   background: color-mix(in srgb, var(--rt-pro-color-base) 12%, transparent);
-  color: var(--ert-local-llm-tier4-accent);
 }
 
 .ert-ui.ert-scope--settings .ert-ai-local-model-pill.is-active {
@@ -2910,10 +2250,10 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 6px;
+  gap: var(--ert-gap-tight);
   height: 32px;
   box-sizing: border-box;
-  padding: 0 10px 0 9px;
+  padding: 0 var(--ert-pad-cozy) 0 9px;
   border: 1px solid var(--background-modifier-border);
   border-radius: 16px;
   background: transparent;
@@ -3108,26 +2448,11 @@
 }
 
 .ert-ui.ert-scope--settings .ert-ai-local-llm-legend-swatch {
+  background: var(--ert-local-llm-tier-accent);
   width: 9px;
   height: 9px;
   border-radius: 2px;
   flex-shrink: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-local-llm-legend-swatch--tier0 {
-  background: var(--ert-local-llm-tier0-accent);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-local-llm-legend-swatch--tier1 {
-  background: var(--ert-local-llm-tier1-accent);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-local-llm-legend-swatch--tier3 {
-  background: var(--ert-local-llm-tier3-accent);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-local-llm-legend-swatch--tier4 {
-  background: var(--ert-local-llm-tier4-accent);
 }
 
 /* Breakpoints measure the settings content (ert-settings), which is about
@@ -3143,54 +2468,6 @@
   .ert-ui.ert-scope--settings .ert-ai-local-llm-status-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-
-.ert-ui.ert-scope--settings .ert-ai-local-llm-warning-label .setting-item-name {
-  color: var(--text-error);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-resolved-preview-details {
-  width: min(860px, 100%);
-  text-align: left;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-resolved-preview-details > summary {
-  cursor: pointer;
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-resolved-preview-details-body {
-  margin-top: 6px;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-feature-grid {
-  grid-template-columns: repeat(3, minmax(220px, 1fr));
-  gap: var(--ert-gap-md);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-feature-card {
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--background-secondary) 78%, transparent);
-  padding: var(--ert-gap-md);
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-sm);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-feature-card-title {
-  font-weight: 700;
-  font-size: 16px;
-  line-height: 1.2;
-  color: var(--text-normal);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-feature-card-body {
-  font-size: 13px;
-  color: var(--text-muted);
-  line-height: 1.55;
 }
 
 .ert-ui.ert-scope--settings .ert-ai-large-handling {
@@ -3310,79 +2587,6 @@
   color: var(--text-muted);
 }
 
-/* ── Status grid (2-column: label + chip) ─────────────────────────── */
-.ert-ui.ert-scope--settings .ert-ai-status-grid {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-status-row {
-  display: grid;
-  grid-template-columns: 160px auto;
-  gap: var(--ert-gap-sm);
-  align-items: center;
-  padding: var(--ert-gap-xs) var(--ert-pad-cozy);
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--background-primary) 88%, transparent);
-  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 60%, transparent);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-status-label {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-normal);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-status-chip {
-  font-size: 11px;
-  padding: var(--ert-gap-2xs) var(--ert-gap-sm);
-  border-radius: 10px;
-  font-weight: 500;
-  white-space: nowrap;
-  width: fit-content;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-chip--success {
-  background: color-mix(in srgb, var(--ert-alert-success-color) 15%, transparent);
-  color: var(--ert-alert-success-color);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-chip--warning {
-  background: color-mix(in srgb, var(--ert-alert-warning-color) 15%, transparent);
-  color: var(--ert-alert-warning-color);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-chip--muted {
-  background: color-mix(in srgb, var(--text-muted) 10%, transparent);
-  color: var(--text-muted);
-}
-
-/* ── Near-limit indicator ─────────────────────────────────────────── */
-.ert-ui.ert-scope--settings .ert-ai-near-limit {
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-xs);
-  margin-top: -4px;
-  padding: var(--ert-pad-tight) var(--ert-pad-cozy);
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--ert-alert-warning-color) 10%, transparent);
-  border: 1px solid color-mix(in srgb, var(--ert-alert-warning-color) 25%, transparent);
-  font-size: 11px;
-  color: var(--ert-alert-warning-color);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-near-limit-icon {
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-near-limit-icon svg {
-  width: 14px;
-  height: 14px;
-}
-
 .ert-ui.ert-scope--settings .ert-ai-cost-freshness {
   font-size: 11px;
   font-weight: 500;
@@ -3393,13 +2597,6 @@
 .ert-ui.ert-scope--settings .ert-ai-cost-footnote {
   font-size: 11px;
   font-weight: 500;
-  color: var(--text-muted);
-  opacity: 0.85;
-  padding-top: 2px;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-cost-links {
-  font-size: 11px;
   color: var(--text-muted);
   opacity: 0.85;
   padding-top: 2px;
@@ -3490,49 +2687,6 @@
   font-style: italic;
 }
 
-.ert-ui.ert-scope--settings .ert-ai-fold {
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--background-secondary) 84%, transparent);
-  padding: var(--ert-pad-md);
-  position: relative;
-  overflow: visible;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-collapsible > summary {
-  cursor: pointer;
-  font-weight: 600;
-  color: var(--text-normal);
-  list-style: none;
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-sm);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-collapsible > summary::marker,
-.ert-ui.ert-scope--settings .ert-ai-collapsible > summary::-webkit-details-marker {
-  display: none;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-collapsible-summary-label {
-  min-width: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-fold-toggle {
-  margin-left: auto;
-  flex: 0 0 auto;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-fold[open] > summary {
-  margin-bottom: 10px;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-fold-heading {
-  font-weight: 600;
-  color: var(--text-normal);
-  margin-bottom: 10px;
-}
-
 @container ert-settings (max-width: 500px) {
   .ert-ui.ert-scope--settings .ert-ai-capacity-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -3544,8 +2698,7 @@
   margin-top: var(--ert-gap-xs);
 }
 
-.ert-ui.ert-scope--settings .ert-refactor-alert__review,
-.ert-ui.ert-scope--modal .ert-refactor-alert__review {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-refactor-alert__review {
   margin: 0;
   padding-left: 1.2em;
   max-height: 12em;
@@ -3622,46 +2775,27 @@
   margin-top: 24px;
 }
 
-.ert-ui.ert-scope--settings .ert-settings-release-notes-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--ert-gap-md);
-  margin-bottom: 8px;
-}
-
-.ert-ui.ert-scope--settings .ert-settings-release-notes-header span {
-  color: var(--text-muted);
-  font-size: 0.9em;
-}
-
-.ert-ui.ert-scope--settings .ert-settings-release-notes-preview {
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 8px;
-  padding: var(--ert-gap-md);
-  max-height: 260px;
-  overflow-y: auto;
-  margin-top: 8px;
-}
-
-.ert-ui.ert-scope--settings .ert-settings-release-notes-details {
+.ert-ui.ert-scope--settings .ert-release-notes-details {
   margin-top: var(--ert-gap-lg);
   border: 1px solid var(--background-modifier-border);
   border-radius: 12px;
   background-color: var(--background-secondary);
 }
 
-.ert-ui.ert-scope--settings .ert-settings-release-notes-details summary {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-release-notes-details summary {
   cursor: pointer;
   font-weight: 600;
-  padding: var(--ert-gap-md) var(--ert-pad-md);
   margin: 0;
   display: flex;
   align-items: center;
   gap: var(--ert-gap-sm);
 }
 
-.ert-ui.ert-scope--settings .ert-settings-release-notes-details summary::after {
+.ert-ui.ert-scope--settings .ert-release-notes-details summary {
+  padding: var(--ert-gap-md) var(--ert-pad-md);
+}
+
+.ert-ui.ert-scope--settings .ert-release-notes-details summary::after {
   content: '';
   border-style: solid;
   border-width: 4px 0 4px 6px;
@@ -3670,34 +2804,35 @@
   transition: transform 0.16s ease;
 }
 
-.ert-ui.ert-scope--settings .ert-settings-release-notes-details summary::marker,
-.ert-ui.ert-scope--settings .ert-settings-release-notes-details summary::-webkit-details-marker,
-.ert-ui.ert-scope--modal .ert-release-notes-details summary::marker,
-.ert-ui.ert-scope--modal .ert-release-notes-details summary::-webkit-details-marker {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-release-notes-details summary::marker,
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-release-notes-details summary::-webkit-details-marker {
   display: none;
 }
 
-.ert-ui.ert-scope--settings .ert-settings-release-notes-details[open] summary {
+.ert-ui.ert-scope--settings .ert-release-notes-details[open] summary {
   border-bottom: 1px solid var(--background-modifier-border);
   margin-bottom: var(--ert-gap-xs);
 }
 
-.ert-ui.ert-scope--settings .ert-settings-release-notes-details[open] summary::after {
+.ert-ui.ert-scope--settings .ert-release-notes-details[open] summary::after {
   transform: rotate(90deg);
   border-color: transparent transparent transparent var(--text-muted);
 }
 
-.ert-ui.ert-scope--settings .ert-settings-release-notes-details-summary-divider {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-release-notes-details-summary-divider {
   color: var(--text-faint);
 }
 
-.ert-ui.ert-scope--settings .ert-settings-release-notes-details-summary-date {
-  font-weight: 500;
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-release-notes-details-summary-date {
   font-size: 0.9em;
   color: var(--text-muted);
 }
 
-.ert-ui.ert-scope--settings .ert-settings-release-notes-details-summary-badge {
+.ert-ui.ert-scope--settings .ert-release-notes-details-summary-date {
+  font-weight: 500;
+}
+
+.ert-ui.ert-scope--settings .ert-release-notes-details-summary-badge {
   font-size: 0.7em;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -3708,46 +2843,34 @@
   background: var(--background-primary);
 }
 
-.ert-ui.ert-scope--settings .ert-settings-release-notes-details-major {
+.ert-ui.ert-scope--settings .ert-release-notes-details-major {
   border-color: var(--interactive-accent);
 }
 
-.ert-ui.ert-scope--settings .ert-settings-release-notes-details-body.markdown-preview-view {
+.ert-ui.ert-scope--settings .ert-release-notes-details-body.markdown-preview-view {
   padding: var(--ert-gap-sm) var(--ert-pad-md) var(--ert-pad-md);
   background: none;
 }
 
-.ert-ui.ert-scope--settings .ert-settings-release-notes-details-body.markdown-preview-view > :first-child,
-.ert-ui.ert-scope--modal .ert-release-notes-details-body.markdown-preview-view > :first-child {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-release-notes-details-body.markdown-preview-view > :first-child {
   margin-top: 0;
 }
 
-.ert-ui.ert-scope--settings .ert-settings-release-notes-details-body.markdown-preview-view :is(h1, h2, h3, h4, h5, h6),
-.ert-ui.ert-scope--modal .ert-release-notes-details-body.markdown-preview-view :is(h1, h2, h3, h4, h5, h6) {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-release-notes-details-body.markdown-preview-view :is(h1, h2, h3, h4, h5, h6) {
   margin-top: 1.4em;
   margin-bottom: 0.5em;
   line-height: 1.22;
 }
 
-.ert-ui.ert-scope--settings .ert-settings-release-notes-details-body.markdown-preview-view :is(h1, h2),
-.ert-ui.ert-scope--modal .ert-release-notes-details-body.markdown-preview-view :is(h1, h2) {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-release-notes-details-body.markdown-preview-view :is(h1, h2) {
   margin-top: 1.6em;
-}
-
-.ert-ui.ert-scope--settings .ert-settings-release-notes-details-body .ert-settings-release-notes-preview {
-  margin-top: var(--ert-gap-md);
-  padding: var(--ert-pad-md);
 }
 
 /* -------------------------------------------------------------------------- */
 /* ERT modal chrome — Instrument Panel single-frame shell                     */
 /* -------------------------------------------------------------------------- */
 
-.ert-ui.ert-modal-shell.modal,
-.ert-ui .ert-modal-shell.modal {
-  --ert-modal-bg: var(--background-primary);
-  --ert-modal-border: var(--background-modifier-border);
-  --ert-modal-blur: none;
+.ert-ui.ert-modal-shell.modal {
   background: var(--ert-modal-bg);
   border: 1px solid var(--ert-modal-border);
   border-radius: 10px;
@@ -3759,8 +2882,7 @@
   display: flex;
   flex-direction: column;
   max-height: 90vh;
-  /* Safety net: modals without an explicit size class must never span the viewport.
-     Modals pick one of the four canonical size tiers (--sm/--md/--lg/--xl). */
+  /* Keep unsized dialogs within the viewport. */
   width: min(580px, 92vw);
 }
 
@@ -3775,51 +2897,23 @@
   z-index: 3;
 }
 
-.ert-ui.ert-scope--modal,
-.ert-ui .ert-scope--modal {
-  --ert-panel-shadow: none;
-  --ert-panel-shadow-elev: none;
-  --ert-pill-shadow: none;
-  --ert-iconBtn-shadow: none;
+.ert-ui.ert-scope--modal {
   --ert-badgePill-shadow: none;
 }
 
-/* Four canonical Instrument Panel modal size tiers */
-.ert-ui.ert-modal-shell--sm.modal,
-.ert-ui .ert-modal-shell--sm.modal {
-  width: 440px;
-  max-width: 92vw;
+/* Shared shell sizes and named dialog overrides. */
+.ert-ui.ert-modal-shell--sm.modal {
   max-height: 85vh;
 }
 
-.ert-ui.ert-modal-shell--md.modal,
-.ert-ui .ert-modal-shell--md.modal {
-  width: 580px;
-  max-width: 92vw;
-  max-height: 88vh;
-}
-
-.ert-ui.ert-modal-shell--lg.modal,
-.ert-ui .ert-modal-shell--lg.modal {
-  width: 780px;
-  max-width: 94vw;
-  max-height: 90vh;
-}
-
-.ert-ui.ert-modal-shell--xl.modal,
-.ert-ui .ert-modal-shell--xl.modal {
-  width: 960px;
-  max-width: 96vw;
-  max-height: 92vh;
-}
-
-/* Per-modal width mappings aligned to the 4 Instrument Panel tiers */
+.ert-ui.ert-modal-shell--sm.modal,
 .ert-ui.ert-modal--ensure-first-book.modal,
 .ert-ui.ert-modal--system-edit.modal {
   width: 440px;
   max-width: 92vw;
 }
 
+.ert-ui.ert-modal-shell--md.modal,
 .ert-ui.ert-modal--scene-analysis-confirm.modal,
 .ert-ui.ert-modal--book-setup.modal,
 .ert-ui.ert-modal--gossamer-normalize-confirm.modal,
@@ -3831,6 +2925,7 @@
   max-height: 88vh;
 }
 
+.ert-ui.ert-modal-shell--lg.modal,
 .ert-ui.ert-timeline-audit-modal-shell.modal,
 .ert-ui.ert-timeline-repair-modal-shell.modal,
 .ert-ui.ert-modal--scene-release-consent.modal,
@@ -3844,9 +2939,7 @@
 .ert-ui.ert-modal--gossamer-processing.modal,
 .ert-ui.ert-modal--scene-analysis-purge-confirm.modal,
 .ert-ui.ert-modal--import-template.modal,
-.ert-ui .ert-modal--import-template.modal,
-.ert-ui.ert-modal--writing-session.modal,
-.ert-ui .ert-modal--writing-session.modal {
+.ert-ui.ert-modal--writing-session.modal {
   width: 780px;
   max-width: 94vw;
   max-height: 90vh;
@@ -3895,8 +2988,7 @@
 }
 
 /* Obsidian pads every modal setting after the first; these sit level in their row. */
-.ert-ui.ert-modal--writing-session .ert-writing-session-compact-setting.setting-item,
-.ert-ui .ert-modal--writing-session .ert-writing-session-compact-setting.setting-item {
+.ert-ui.ert-modal--writing-session .ert-writing-session-compact-setting.setting-item {
   border-top: none;
   padding: 0;
 }
@@ -4222,12 +3314,6 @@
   height: 12px;
 }
 
-.ert-ui .ert-modal-tag--pro {
-  border-color: var(--ert-pro-accent-border);
-  background: color-mix(in srgb, var(--ert-pro-accent-color) 10%, var(--background-secondary));
-  color: var(--ert-pro-accent-color);
-}
-
 .ert-ui .ert-modal-tag--warn {
   border-color: var(--ert-alert-warning-border);
   background: var(--ert-alert-warning-bg);
@@ -4238,42 +3324,6 @@
   border-color: var(--ert-alert-success-border);
   background: var(--ert-alert-success-bg);
   color: var(--ert-alert-success-color);
-}
-
-.ert-ui.ert-scope--modal .ert-panel--glass,
-.ert-ui .ert-scope--modal .ert-panel--glass {
-  --ert-panel-shadow: none;
-}
-
-.ert-ui .ert-modal-shell input[type="text"]:not([class*="rt-input-"]):not([class*="ert-input-"]),
-.ert-ui .ert-modal-shell input[type="number"]:not([class*="rt-input-"]):not([class*="ert-input-"]),
-.ert-ui .ert-modal-shell input[type="password"]:not([class*="rt-input-"]):not([class*="ert-input-"]) {
-  width: var(--ert-input-width-md);
-  max-width: 100%;
-}
-
-.ert-ui .ert-modal-shell input[type="text"].ert-input--full,
-.ert-ui .ert-modal-shell input[type="number"].ert-input--full,
-.ert-ui .ert-modal-shell input[type="password"].ert-input--full {
-  width: 100%;
-  min-width: min(100%, var(--ert-input-width-xl));
-}
-
-.ert-ui .ert-modal-shell textarea {
-  width: 100%;
-}
-
-.ert-ui .ert-modal-shell input[type="date"],
-.ert-ui .ert-modal-shell input[type="time"] {
-  background-color: var(--background-modifier-form-field);
-  border: 1px solid var(--background-modifier-border);
-  color: var(--text-normal);
-  font-family: var(--font-interface);
-  font-size: var(--font-ui-medium);
-  line-height: 1.3;
-  padding: var(--ert-gap-xs) var(--ert-pad-cozy);
-  border-radius: 8px;
-  height: auto;
 }
 
 /* Instrument Panel. Keep the existing content scroll owner for forms that
@@ -4309,7 +3359,7 @@
   flex-wrap: wrap;
   gap: var(--ert-gap-xs) var(--ert-gap-md);
   min-height: 48px;
-  padding: 6px 48px 6px 20px;
+  padding: var(--ert-pad-tight) var(--size-4-12) var(--ert-pad-tight) var(--ert-pad-lg);
   margin: 0 calc(-1 * var(--ert-modal-inset, 0px));
   border-bottom: 1px solid var(--background-modifier-border);
   background: var(--background-primary);
@@ -4346,7 +3396,7 @@
   z-index: 2;
   flex-shrink: 0;
   margin: auto calc(-1 * var(--ert-modal-inset, 0px)) 0;
-  padding: 12px 20px;
+  padding: var(--ert-pad-sm) var(--ert-pad-lg);
   border-top: 1px solid var(--background-modifier-border);
   background: var(--background-secondary);
 }
@@ -5060,7 +4110,6 @@
 }
 
 .ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-step {
-  --ert-import-step-accent: var(--text-faint);
   position: relative;
   display: flex;
   align-items: center;
@@ -5080,10 +4129,6 @@
   color: var(--text-normal);
 }
 
-.ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-step.is-ready {
-  --ert-import-step-accent: var(--text-success);
-}
-
 .ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-step.is-active.is-ready {
   border-color: var(--ert-alert-success-border);
   background: var(--ert-alert-success-bg);
@@ -5091,7 +4136,6 @@
 }
 
 .ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-step.is-complete {
-  --ert-import-step-accent: var(--text-success);
   border-color: transparent;
   background: transparent;
   color: var(--text-success);
@@ -5159,15 +4203,13 @@
   color: var(--text-normal);
 }
 
-.ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-picker:not(:disabled):hover,
-.ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-picker:not(:disabled):focus-visible {
+.ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-picker:not(:disabled):is(:hover, :focus-visible) {
   border-color: var(--interactive-accent);
   background: color-mix(in srgb, var(--interactive-accent) 6%, var(--background-secondary));
   color: var(--text-normal);
 }
 
-.ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-picker.is-selected:not(:disabled):hover,
-.ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-picker.is-selected:not(:disabled):focus-visible {
+.ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-picker.is-selected:not(:disabled):is(:hover, :focus-visible) {
   border-color: var(--text-success);
   background: var(--ert-alert-success-bg);
   color: var(--text-normal);
@@ -5351,15 +4393,6 @@
   resize: vertical;
 }
 
-.ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-selectedPath.is-empty {
-  color: var(--text-faint);
-}
-
-.ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-inlineActions {
-  display: flex;
-  justify-content: center;
-}
-
 .ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-nextBtn:not(.mod-cta) {
   background: var(--interactive-normal);
   border-color: var(--background-modifier-border);
@@ -5372,32 +4405,10 @@
   color: var(--text-on-accent);
 }
 
-.ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-nextBtn.is-ready:not(.mod-cta):not(:disabled):hover,
-.ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-nextBtn.is-ready:not(.mod-cta):not(:disabled):focus-visible {
+.ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-nextBtn.is-ready:not(.mod-cta):not(:disabled):is(:hover, :focus-visible) {
   background: var(--interactive-accent-hover);
   border-color: var(--interactive-accent-hover);
   color: var(--text-on-accent);
-}
-
-.ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-advanced {
-  border-top: 1px solid color-mix(in srgb, var(--background-modifier-border) 84%, transparent);
-  padding-top: var(--ert-pad-sm);
-}
-
-.ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-advanced-summary {
-  cursor: pointer;
-  list-style: none;
-  color: var(--text-muted);
-  font-size: 0.82rem;
-  font-weight: 600;
-}
-
-.ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-advanced-summary::-webkit-details-marker {
-  display: none;
-}
-
-.ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-advanced-card {
-  margin-top: var(--ert-gap-cozy);
 }
 
 .ert-ui.ert-scope--modal.ert-modal--import-template .ert-card .ert-field-note {
@@ -5458,8 +4469,6 @@
 }
 
 .ert-ui.ert-scope--modal.ert-modal--template-pack .ert-template-pack-modal {
-  --ert-panel-shadow: none;
-  --ert-pill-shadow: none;
   overflow-y: auto;
   overflow-x: hidden;
   max-height: calc(92vh - (var(--ert-gap-sm) * 2));
@@ -5521,7 +4530,7 @@
   line-height: 1.35;
   text-align: left;
   white-space: normal;
-  border-radius: calc(var(--ert-panel-radius) + var(--ert-gap-xs));
+  border-radius: var(--ert-panel-radius-lg);
   border: 1px solid var(--ert-panel-border);
   background: var(--ert-panel-bg);
   box-shadow: var(--ert-panel-shadow);
@@ -5547,18 +4556,9 @@
 .ert-ui.ert-modal-shell:not(.is-ui-settled) .ert-modal-choice,
 .ert-ui.ert-modal-shell:not(.is-ui-settled) .ert-import-template-picker,
 .ert-ui.ert-modal-shell:not(.is-ui-settled) .ert-import-template-step,
-.ert-ui.ert-modal-shell:not(.is-ui-settled) .suggestion-item,
-.ert-ui .ert-modal-shell:not(.is-ui-settled) .ert-modal-choice,
-.ert-ui .ert-modal-shell:not(.is-ui-settled) .ert-import-template-picker,
-.ert-ui .ert-modal-shell:not(.is-ui-settled) .ert-import-template-step,
-.ert-ui .ert-modal-shell:not(.is-ui-settled) .suggestion-item {
+.ert-ui.ert-modal-shell:not(.is-ui-settled) .suggestion-item {
   transition: none;
   animation: none;
-}
-
-.ert-ui.ert-scope--modal.ert-modal--note-creator .ert-note-creator-modal {
-  --ert-panel-shadow: none;
-  --ert-pill-shadow: none;
 }
 
 .ert-ui.ert-scope--modal.ert-modal--note-creator .ert-note-creator-groups {
@@ -5610,7 +4610,7 @@
 
 .ert-ui.ert-scope--modal.ert-modal--note-creator .ert-note-creator-option {
   min-height: 0;
-  padding: 10px 12px;
+  padding: var(--ert-pad-cozy) var(--ert-pad-sm);
   text-align: left;
   align-items: flex-start;
   justify-content: flex-start;
@@ -5624,7 +4624,7 @@
 .ert-ui.ert-scope--modal.ert-modal--note-creator .ert-note-creator-option__body {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: var(--ert-card-space-xs);
   min-width: 0;
   width: 100%;
   white-space: normal;
@@ -5634,7 +4634,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--ert-gap-sm);
 }
 
 .ert-ui.ert-scope--modal.ert-modal--note-creator .ert-note-creator-option__title {
@@ -5650,7 +4650,7 @@
   justify-content: center;
   min-width: 20px;
   height: 20px;
-  padding: 0 5px;
+  padding: 0 var(--ert-card-space-sm);
   border-radius: 4px;
   border: 1px solid var(--background-modifier-border);
   background: var(--background-primary);
@@ -5669,7 +4669,7 @@
 }
 
 .ert-ui.ert-scope--modal.ert-modal--note-creator .ert-note-creator-empty {
-  padding: 24px 12px;
+  padding: var(--ert-pad-xl) var(--ert-pad-sm);
   text-align: center;
   font-size: var(--font-ui-small);
   color: var(--text-muted);
@@ -5686,103 +4686,6 @@
   .ert-ui.ert-scope--modal.ert-modal--note-creator .ert-note-creator-grid {
     grid-template-columns: 1fr;
   }
-}
-
-.ert-ui.ert-scope--modal.ert-modal--template-pack .ert-template-pack-options {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-sm);
-}
-
-.ert-ui.ert-scope--modal.ert-modal--template-pack .ert-template-pack-option {
-  display: grid;
-  grid-template-columns: 20px minmax(0, 1fr);
-  gap: 0 var(--ert-gap-sm);
-  align-items: start;
-  min-height: 0;
-  line-height: 1.35;
-  white-space: normal;
-  width: 100%;
-  text-align: left;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 14px;
-  padding: var(--ert-pad-sm) var(--ert-pad-sm) var(--ert-pad-cozy);
-  background: color-mix(in srgb, var(--background-secondary) 58%, transparent);
-  box-shadow: none;
-  cursor: pointer;
-}
-
-.ert-ui.ert-scope--modal.ert-modal--template-pack .ert-template-pack-option.is-active {
-  border-color: color-mix(in srgb, var(--interactive-accent) 42%, var(--background-modifier-border));
-  background: color-mix(in srgb, var(--interactive-accent) 10%, var(--background-secondary));
-}
-
-.ert-ui.ert-scope--modal.ert-modal--template-pack .ert-template-pack-option:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--interactive-accent) 45%, transparent);
-  outline-offset: 1px;
-}
-
-.ert-ui.ert-scope--modal.ert-modal--template-pack .ert-template-pack-option-header {
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-sm);
-  min-width: 0;
-}
-
-.ert-ui.ert-scope--modal.ert-modal--template-pack .ert-template-pack-option-content {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
-  min-width: 0;
-}
-
-.ert-ui.ert-scope--modal.ert-modal--template-pack .ert-template-pack-option-radio-col {
-  display: inline-flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding-top: 2px;
-}
-
-.ert-ui.ert-scope--modal.ert-modal--template-pack .ert-template-pack-option-radio {
-  display: inline-flex;
-  width: 14px;
-  height: 14px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--text-muted) 60%, transparent);
-  background: color-mix(in srgb, var(--background-primary) 85%, transparent);
-  margin: var(--ert-gap-3xs) 0 0;
-  flex: 0 0 auto;
-}
-
-.ert-ui.ert-scope--modal.ert-modal--template-pack .ert-template-pack-option.is-active .ert-template-pack-option-radio {
-  border-color: color-mix(in srgb, var(--interactive-accent) 62%, transparent);
-  background: color-mix(in srgb, var(--interactive-accent) 78%, white 22%);
-  box-shadow: inset 0 0 0 3px var(--background-primary);
-}
-
-.ert-ui.ert-scope--modal.ert-modal--template-pack .ert-template-pack-option-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  color: var(--text-muted);
-}
-
-.ert-ui.ert-scope--modal.ert-modal--template-pack .ert-template-pack-option-title {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font-weight: 600;
-}
-
-.ert-ui.ert-scope--modal.ert-modal--template-pack .ert-template-pack-option-desc {
-  width: 100%;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  color: var(--text-muted);
-  font-size: 0.95rem;
-  line-height: 1.35;
-  margin: 0;
 }
 
 .ert-ui.ert-scope--modal.ert-modal--template-pack .ert-template-pack-list {
@@ -5858,30 +4761,25 @@
   contain: paint;
 }
 
-.ert-ui.ert-scope--modal.ert-modal--template-pack .ert-template-search-results .suggestion-item,
-.ert-ui.ert-scope--modal .ert-modal--template-pack .ert-template-search-results .suggestion-item {
+.ert-ui.ert-scope--modal.ert-modal--template-pack .ert-template-search-results .suggestion-item {
   margin: 0 0 var(--ert-gap-xs);
   padding: 0;
   border: 0;
-  border-radius: calc(var(--ert-panel-radius) + var(--ert-gap-xs));
+  border-radius: var(--ert-panel-radius-lg);
   background: transparent;
   contain: paint;
 }
 
-.ert-ui.ert-scope--modal.ert-modal--template-pack .ert-template-search-results .suggestion-item:last-child,
-.ert-ui.ert-scope--modal .ert-modal--template-pack .ert-template-search-results .suggestion-item:last-child {
+.ert-ui.ert-scope--modal.ert-modal--template-pack .ert-template-search-results .suggestion-item:last-child {
   margin-bottom: 0;
 }
 
-.ert-ui.ert-scope--modal.ert-modal--template-pack .ert-template-search-results .suggestion-item .ert-modal-choice,
-.ert-ui.ert-scope--modal .ert-modal--template-pack .ert-template-search-results .suggestion-item .ert-modal-choice {
+.ert-ui.ert-scope--modal.ert-modal--template-pack .ert-template-search-results .suggestion-item .ert-modal-choice {
   min-height: calc(var(--ert-control-height) + (var(--ert-gap-md) * 2));
 }
 
 .ert-ui.ert-scope--modal.ert-modal--template-pack .ert-template-search-results .suggestion-item:hover .ert-modal-choice,
-.ert-ui.ert-scope--modal.ert-modal--template-pack .ert-template-search-results .suggestion-item.is-selected .ert-modal-choice,
-.ert-ui.ert-scope--modal .ert-modal--template-pack .ert-template-search-results .suggestion-item:hover .ert-modal-choice,
-.ert-ui.ert-scope--modal .ert-modal--template-pack .ert-template-search-results .suggestion-item.is-selected .ert-modal-choice {
+.ert-ui.ert-scope--modal.ert-modal--template-pack .ert-template-search-results .suggestion-item.is-selected .ert-modal-choice {
   border-color: color-mix(in srgb, var(--ert-accent) 42%, var(--ert-panel-border));
   background: color-mix(in srgb, var(--ert-panel-bg) 84%, var(--ert-accent) 16%);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--ert-accent) 18%, transparent);
@@ -5901,20 +4799,9 @@
 /* Release Notes modal                                                        */
 /* -------------------------------------------------------------------------- */
 
-.ert-ui.ert-modal--release-notes.modal,
-.ert-ui .ert-modal--release-notes.modal {
+.ert-ui.ert-modal--release-notes.modal {
   width: min(70vw, 980px);
   max-height: 92vh;
-}
-
-.ert-ui.ert-modal--release-notes,
-.ert-ui .ert-modal--release-notes {
-  --ert-modal-tint: radial-gradient(circle at 12% 0%,
-      color-mix(in srgb, var(--background-primary) 20%, transparent) 0%,
-      transparent 60%),
-    radial-gradient(circle at 82% 20%,
-      color-mix(in srgb, var(--ert-accent) 24%, transparent) 0%,
-      transparent 60%);
 }
 
 .ert-ui.ert-scope--modal .ert-release-notes {
@@ -5925,7 +4812,7 @@
   --ert-group-gap: var(--ert-gap-sm);
   position: relative;
   overflow: hidden;
-  border-radius: calc(var(--ert-panel-radius) + var(--ert-gap-xs));
+  border-radius: var(--ert-panel-radius-lg);
   padding: calc(var(--ert-pad-md) + var(--ert-gap-xs)) calc(var(--ert-pad-md) + var(--ert-gap-sm));
 }
 
@@ -6019,12 +4906,8 @@
 .ert-ui.ert-scope--modal .ert-release-notes-details {
   --ert-panel-bg: color-mix(in srgb, var(--background-secondary) 88%, var(--background-primary) 12%);
   --ert-panel-border: color-mix(in srgb, var(--background-modifier-border) 70%, transparent);
-  --ert-panel-shadow: none;
-  --ert-panel-radius: calc(var(--ert-panel-radius) + var(--ert-gap-xs));
   --ert-panel-pad: calc(var(--ert-pad-md) + var(--ert-gap-xs));
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-sm);
+  border-radius: var(--ert-panel-radius-lg);
   position: relative;
   transition: border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
 }
@@ -6063,7 +4946,6 @@
 
 .ert-ui.ert-scope--modal .ert-release-notes-details-major {
   --ert-panel-border: var(--ert-accent);
-  --ert-panel-shadow: none;
 }
 
 .ert-ui.ert-scope--modal .ert-release-notes-details-major::before {
@@ -6075,13 +4957,7 @@
 }
 
 .ert-ui.ert-scope--modal .ert-release-notes-details summary {
-  cursor: pointer;
-  margin: 0;
-  display: flex;
-  align-items: center;
   flex-wrap: wrap;
-  gap: var(--ert-gap-sm);
-  font-weight: 600;
   padding-right: calc(var(--ert-gap-md) + var(--ert-gap-xs));
 }
 
@@ -6103,15 +4979,6 @@
 .ert-ui.ert-scope--modal .ert-release-notes-details-summary-label {
   font-size: 1.05em;
   letter-spacing: 0.01em;
-}
-
-.ert-ui.ert-scope--modal .ert-release-notes-details-summary-divider {
-  color: var(--text-faint);
-}
-
-.ert-ui.ert-scope--modal .ert-release-notes-details-summary-date {
-  font-size: 0.9em;
-  color: var(--text-muted);
 }
 
 .ert-ui.ert-scope--modal .ert-release-notes-details-summary-badge {
@@ -6136,8 +5003,7 @@
   line-height: 1.6;
 }
 
-.ert-ui.ert-scope--settings .ert-settings-release-notes-details-body.markdown-preview-view :is(p, ul, ol),
-.ert-ui.ert-scope--modal .ert-release-notes-details-body.markdown-preview-view :is(p, ul, ol) {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-release-notes-details-body.markdown-preview-view :is(p, ul, ol) {
   margin-top: 0.75em;
   margin-bottom: 0.75em;
 }
@@ -6177,10 +5043,9 @@
 
 .ert-ui.ert-scope--modal .ert-apr-palette-card {
   --ert-panel-pad: var(--ert-pad-sm);
-  --ert-panel-radius: calc(var(--ert-panel-radius) - var(--ert-gap-xs));
   --ert-panel-bg: var(--background-secondary);
   --ert-panel-border: var(--background-modifier-border);
-  --ert-panel-shadow: none;
+  border-radius: calc(var(--ert-panel-radius) - var(--ert-gap-xs));
   gap: var(--ert-gap-xs);
 }
 
@@ -6201,10 +5066,6 @@
   height: 24px;
   border-radius: 4px;
   border: 1px solid color-mix(in srgb, var(--text-normal) 12%, transparent);
-}
-
-.ert-ui.ert-scope--modal .ert-apr-palette-card .setting-item-control {
-  margin-top: 0;
 }
 
 .ert-ui.ert-scope--modal .ert-apr-palette-generate .ert-apr-palette-swatches {
@@ -6237,37 +5098,12 @@
   background: var(--background-modifier-form-field);
 }
 
-.ert-ui.ert-scope--modal .ert-search-input.ert-input-error {
-  border-color: var(--text-error);
-  background: var(--ert-alert-critical-bg);
-}
-
-.ert-ui .ert-prompt-header {
-  align-items: baseline;
-  gap: var(--ert-gap-xs);
-}
-
-.ert-ui .ert-prompt-header .ert-section-title {
-  margin: 0;
-}
-
-.ert-ui .ert-prompt-canonical-question {
-  font-size: 0.95rem;
-  font-style: italic;
-  color: var(--text-muted);
-}
-
 .ert-ui.ert-scope--settings .ert-runtime-patterns {
   padding: var(--ert-pad-sm);
-  border-radius: calc(var(--ert-panel-radius) + var(--ert-gap-xs));
+  border-radius: var(--ert-panel-radius-lg);
   background: color-mix(in srgb, var(--background-secondary) 88%, var(--background-primary) 12%);
   border: 1px solid var(--background-modifier-border);
   gap: var(--ert-gap-xs);
-}
-
-.ert-ui .ert-runtime-gate-note {
-  text-align: center;
-  font-size: var(--font-ui-small, 13px);
 }
 
 .ert-ui.ert-scope--settings .ert-runtime-patterns ul {
@@ -6328,22 +5164,9 @@
   animation: ert-flash-error 1.6s ease-out forwards;
 }
 
-.ert-ui.ert-scope--settings .ert-objectRow.is-needs-refresh {
-  border-left: 3px solid var(--ert-color-error);
-}
-
-.ert-ui.ert-scope--settings .ert-objectRow.is-inactive {
-  opacity: 0.5;
-}
-
 .ert-ui.ert-scope--settings .ert-campaign-card {
   position: relative;
   margin-top: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-campaign-title {
-  font-size: 15px;
-  font-weight: 600;
 }
 
 .ert-ui.ert-scope--settings .ert-iconBtn--danger:hover {
@@ -6770,7 +5593,7 @@
   cursor: zoom-in;
   overflow: hidden;
   border-radius: 3px;
-  box-shadow: 0 3px 9px #0002;
+  box-shadow: 0 3px 9px var(--ert-page-shadow-ink);
 }
 .ert-pub-spread img {
   display: block;
@@ -6852,45 +5675,6 @@
   display: flex;
   flex-direction: column;
   gap: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-layout-category {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
-}
-
-.ert-ui.ert-scope--settings .ert-layout-category--spaced {
-  margin-top: var(--ert-gap-md);
-}
-
-.ert-ui.ert-scope--settings .ert-layout-category-header {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ert-gap-xs);
-  min-height: 20px;
-}
-
-.ert-ui.ert-scope--settings .ert-layout-category-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  color: var(--text-muted);
-}
-
-.ert-ui.ert-scope--settings .ert-layout-category-title {
-  font-size: 0.92rem;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  color: var(--text-normal);
-}
-
-.ert-ui.ert-scope--settings .ert-layout-category-rows {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
 }
 
 .ert-ui.ert-scope--settings .ert-layout-row {
@@ -7023,8 +5807,7 @@
 
 /* Label / value rows for an imported template: the layout's row in Settings
    and the import dialog's Check and Save steps share them. */
-.ert-ui.ert-scope--settings .ert-layout-imported-row,
-.ert-ui.ert-scope--modal .ert-layout-imported-row {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-row {
   display: grid;
   grid-template-columns: 128px minmax(0, 1fr);
   gap: var(--ert-gap-xs);
@@ -7032,15 +5815,13 @@
   line-height: 1.3;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-imported-label,
-.ert-ui.ert-scope--modal .ert-layout-imported-label {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-label {
   font-size: 0.74rem;
   font-weight: 600;
   color: var(--text-muted);
 }
 
-.ert-ui.ert-scope--settings .ert-layout-imported-value,
-.ert-ui.ert-scope--modal .ert-layout-imported-value {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-value {
   min-width: 0;
   font-size: 0.74rem;
   line-height: 1.3;
@@ -7048,15 +5829,13 @@
   overflow-wrap: anywhere;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-imported-note,
-.ert-ui.ert-scope--modal .ert-layout-imported-note {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-note {
   margin-top: var(--ert-gap-3xs);
   color: var(--text-muted);
 }
 
 /* The Template file row: the file, its buttons and the info icon side by side. */
-.ert-ui.ert-scope--settings .ert-layout-imported-line.is-steps,
-.ert-ui.ert-scope--modal .ert-layout-imported-line.is-steps {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-line.is-steps {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -7064,14 +5843,12 @@
 }
 
 /* The value's last word and the info icon wrap together, never apart. */
-.ert-ui.ert-scope--settings .ert-layout-imported-tail,
-.ert-ui.ert-scope--modal .ert-layout-imported-tail {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-tail {
   white-space: nowrap;
 }
 
 /* The "i" square: the full explanation of a row is in its tooltip. */
-.ert-ui.ert-scope--settings .ert-layout-imported-info,
-.ert-ui.ert-scope--modal .ert-layout-imported-info {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-info {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -7084,23 +5861,18 @@
   cursor: help;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-imported-info:hover,
-.ert-ui.ert-scope--settings .ert-layout-imported-info:focus-visible,
-.ert-ui.ert-scope--modal .ert-layout-imported-info:hover,
-.ert-ui.ert-scope--modal .ert-layout-imported-info:focus-visible {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-info:is(:hover, :focus-visible) {
   color: var(--text-normal);
   border-color: var(--text-muted);
 }
 
-.ert-ui.ert-scope--settings .ert-layout-imported-info svg,
-.ert-ui.ert-scope--modal .ert-layout-imported-info svg {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-info svg {
   width: 0.95em;
   height: 0.95em;
 }
 
 /* Where to go next for a row: a settings location, the template file, a guide. */
-.ert-ui.ert-scope--settings .ert-layout-imported-next,
-.ert-ui.ert-scope--modal .ert-layout-imported-next {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-next {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -7108,23 +5880,26 @@
   margin-top: var(--ert-gap-xs);
 }
 
-/* A chip is a button when it opens something. The control sizes keep the
-   button the chip's shape; the selectors name the row so the rest outranks
-   Obsidian's own button look. */
-.ert-ui.ert-scope--settings .ert-layout-imported-row .ert-layout-imported-trail,
-.ert-ui.ert-scope--modal .ert-layout-imported-row .ert-layout-imported-trail,
-.ert-ui.ert-scope--settings .ert-layout-imported-row .ert-layout-imported-file,
-.ert-ui.ert-scope--modal .ert-layout-imported-row .ert-layout-imported-file {
+/* File chips and their adjacent actions share the same control size. */
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-row :is(.ert-layout-imported-trail, .ert-layout-imported-file),
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-fileAction {
   --ert-control-height: 20px;
   --ert-control-pad-x: var(--ert-gap-sm);
   --ert-control-font-size: 0.72rem;
+  height: auto;
+  line-height: 1.35;
+}
+
+/* A chip is a button when it opens something. The control sizes keep the
+   button the chip's shape; the selectors name the row so the rest outranks
+   Obsidian's own button look. */
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-row :is(.ert-layout-imported-trail, .ert-layout-imported-file) {
   --ert-control-radius: var(--radius-s);
   display: inline-flex;
   justify-content: flex-start;
   align-items: center;
   gap: var(--ert-gap-3xs);
   min-width: 0;
-  height: auto;
   padding: var(--ert-gap-3xs) var(--ert-gap-sm);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-s);
@@ -7132,72 +5907,43 @@
   box-shadow: none;
   color: var(--text-muted);
   font-size: 0.72rem;
-  line-height: 1.35;
   flex-wrap: wrap;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-imported-row .is-link,
-.ert-ui.ert-scope--modal .ert-layout-imported-row .is-link {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-row .is-link {
   cursor: pointer;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-imported-row .is-link:hover,
-.ert-ui.ert-scope--settings .ert-layout-imported-row .is-link:focus-visible,
-.ert-ui.ert-scope--modal .ert-layout-imported-row .is-link:hover,
-.ert-ui.ert-scope--modal .ert-layout-imported-row .is-link:focus-visible {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-row .is-link:is(:hover, :focus-visible) {
   border-color: var(--interactive-accent);
 }
 
-.ert-ui.ert-scope--settings .ert-layout-imported-trail-place.is-last,
-.ert-ui.ert-scope--modal .ert-layout-imported-trail-place.is-last {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-trail-place.is-last {
   color: var(--text-normal);
   font-weight: 600;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-imported-file-name,
-.ert-ui.ert-scope--modal .ert-layout-imported-file-name {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-file-name {
   color: var(--text-normal);
   font-weight: 600;
   white-space: nowrap;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-imported-trail-sep,
-.ert-ui.ert-scope--modal .ert-layout-imported-trail-sep,
-.ert-ui.ert-scope--settings .ert-layout-imported-file-icon,
-.ert-ui.ert-scope--modal .ert-layout-imported-file-icon,
-.ert-ui.ert-scope--settings .ert-layout-imported-guide-icon,
-.ert-ui.ert-scope--modal .ert-layout-imported-guide-icon {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) :is(.ert-layout-imported-trail-sep, .ert-layout-imported-file-icon, .ert-layout-imported-guide-icon) {
   display: inline-flex;
   color: var(--text-faint);
 }
 
-.ert-ui.ert-scope--settings .ert-layout-imported-trail-sep svg,
-.ert-ui.ert-scope--modal .ert-layout-imported-trail-sep svg,
-.ert-ui.ert-scope--settings .ert-layout-imported-file-icon svg,
-.ert-ui.ert-scope--modal .ert-layout-imported-file-icon svg,
-.ert-ui.ert-scope--settings .ert-layout-imported-guide-icon svg,
-.ert-ui.ert-scope--modal .ert-layout-imported-guide-icon svg {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) :is(.ert-layout-imported-trail-sep, .ert-layout-imported-file-icon, .ert-layout-imported-guide-icon) svg {
   width: 1em;
   height: 1em;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-imported-file-folder,
-.ert-ui.ert-scope--modal .ert-layout-imported-file-folder {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-file-folder {
   white-space: nowrap;
 }
 
-/* Open / Show in folder: ordinary buttons, sized to sit beside the file chip. */
-.ert-ui.ert-scope--settings .ert-layout-imported-fileAction,
-.ert-ui.ert-scope--modal .ert-layout-imported-fileAction {
-  --ert-control-height: 20px;
-  --ert-control-pad-x: var(--ert-gap-sm);
-  --ert-control-font-size: 0.72rem;
-  height: auto;
-  line-height: 1.35;
-}
-
-.ert-ui.ert-scope--settings .ert-layout-imported-guide,
-.ert-ui.ert-scope--modal .ert-layout-imported-guide {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-guide {
   display: inline-flex;
   align-items: center;
   gap: var(--ert-gap-3xs);
@@ -7257,8 +6003,7 @@
   box-shadow: none;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-row .extra-setting-button.ert-layout-imported-trash:hover,
-.ert-ui.ert-scope--settings .ert-layout-row .extra-setting-button.ert-layout-imported-trash:focus-visible {
+.ert-ui.ert-scope--settings .ert-layout-row .extra-setting-button.ert-layout-imported-trash:is(:hover, :focus-visible) {
   background: color-mix(in srgb, var(--ert-iconBtn-hover-bg) 82%, var(--background-primary));
   color: var(--ert-iconBtn-hover-color);
   border-color: var(--ert-accent);
@@ -7287,11 +6032,6 @@
   background: color-mix(in srgb, var(--background-secondary) 80%, color-mix(in srgb, var(--ert-accent) 24%, transparent) 0%);
   display: grid;
   gap: var(--ert-gap-tight);
-}
-
-.ert-ui.ert-scope--settings .ert-layout-special-divider {
-  margin: 0 0 var(--ert-gap-sm);
-  border-top: 1px solid color-mix(in srgb, var(--background-modifier-border) 88%, transparent);
 }
 
 .ert-ui.ert-scope--settings .ert-layout-special-title {
@@ -7342,43 +6082,36 @@
   resize: vertical;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-add-form {
-  margin-top: var(--ert-gap-sm);
-}
-
-.ert-ui.ert-scope--settings .ert-layout-add-form-setting {
-  padding: var(--ert-gap-sm) var(--ert-pad-md);
-}
-
-.ert-ui.ert-scope--settings .ert-layout-add-form-hint {
-  margin-top: var(--ert-gap-xs);
-  padding-left: 2px;
-}
-
 /* === Layout Visual: Two-Column Card Description (Feature List + Pictograms) === */
 
-.ert-ui.ert-scope--settings .ert-layout-visual {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-visual {
   width: 100%;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-visual-cols {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-visual-cols {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--ert-gap-md);
   align-items: flex-start;
 }
 
+.ert-ui.ert-scope--settings .ert-layout-visual-cols {
+  flex-wrap: wrap;
+}
+
 /* -- LEFT: Feature List -- */
 
-.ert-ui.ert-scope--settings .ert-layout-visual-features {
-  flex: 1 1 14rem;
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-visual-features {
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: var(--ert-gap-2xs);
 }
 
-.ert-ui.ert-scope--settings .ert-layout-feature-row {
+.ert-ui.ert-scope--settings .ert-layout-visual-features {
+  flex: 1 1 14rem;
+}
+
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-feature-row {
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr);
   gap: var(--ert-gap-xs);
@@ -7386,16 +6119,19 @@
   line-height: 1.3;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-feature-label {
-  font-size: 0.74rem;
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-feature-label {
   font-weight: 600;
   color: var(--text-muted);
   white-space: nowrap;
 }
 
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-feature-value {
+  color: var(--text-normal);
+}
+
+.ert-ui.ert-scope--settings .ert-layout-feature-label,
 .ert-ui.ert-scope--settings .ert-layout-feature-value {
   font-size: 0.74rem;
-  color: var(--text-normal);
 }
 
 .ert-ui.ert-scope--settings .ert-layout-feature-divider {
@@ -7461,9 +6197,9 @@
   min-height: 3em;
 }
 
-/* -- RIGHT: Pictogram Area -- */
+/* Page previews share one renderer in Publish settings and the manuscript dialog. */
 
-.ert-ui.ert-scope--settings .ert-layout-visual-pictograms {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-visual-pictograms {
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
@@ -7471,24 +6207,27 @@
   align-items: flex-end;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-picto-row {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-picto-row {
   display: flex;
-  flex-direction: row;
   gap: var(--ert-gap-sm);
   align-items: flex-start;
   justify-content: flex-end;
 }
 
+.ert-ui.ert-scope--settings .ert-layout-picto-row {
+  flex-direction: row;
+}
+
 /* -- Spread (label + page pair) -- */
 
-.ert-ui.ert-scope--settings .ert-layout-spread {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: calc(var(--ert-gap-2xs) + var(--ert-gap-3xs));
 }
 
-.ert-ui.ert-scope--settings .ert-layout-spread-label {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread-label {
   font-family: '04b03b', 'Monaco', 'Courier New', monospace;
   font-size: 10px; /* 04b03b base size — caption scale beneath pages */
   color: var(--text-muted);
@@ -7499,51 +6238,46 @@
 
 /* -- Scene Mode Highlight (Signature: active vs dimmed) -- */
 
-.ert-ui.ert-scope--settings .ert-layout-spread.is-scene-dimmed {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread.is-scene-dimmed {
   opacity: 0.3;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-spread.is-scene-active .ert-layout-spread-label {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread.is-scene-active .ert-layout-spread-label {
   color: var(--text-accent);
 }
 
-.ert-ui.ert-scope--settings .ert-layout-spread.is-scene-selectable {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread.is-scene-selectable {
   cursor: pointer;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-spread.is-scene-selectable .ert-layout-page {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread.is-scene-selectable .ert-layout-page {
   transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-spread.is-scene-selectable:hover {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread.is-scene-selectable:hover {
   opacity: 1;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-spread.is-scene-selectable:hover .ert-layout-page {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread.is-scene-selectable:is(:hover, :focus-visible) .ert-layout-page {
   border-color: color-mix(in srgb, var(--text-accent) 72%, var(--background-modifier-border));
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-accent) 20%, transparent);
 }
 
-.ert-ui.ert-scope--settings .ert-layout-spread.is-scene-selectable:focus-visible {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread.is-scene-selectable:focus-visible {
   opacity: 1;
   outline: 2px solid color-mix(in srgb, var(--text-accent) 55%, transparent);
   outline-offset: 4px;
   border-radius: calc(var(--ert-control-radius) + 2px);
 }
 
-.ert-ui.ert-scope--settings .ert-layout-spread.is-scene-selectable:focus-visible .ert-layout-page {
-  border-color: color-mix(in srgb, var(--text-accent) 72%, var(--background-modifier-border));
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-accent) 20%, transparent);
-}
-
-.ert-ui.ert-scope--settings .ert-layout-spread-pages {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread-pages {
   display: flex;
   align-items: stretch;
 }
 
 /* -- Individual Page -- */
 
-.ert-ui.ert-scope--settings .ert-layout-page {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page {
   --_picto-mono: 'SF Mono', 'Cascadia Mono', 'Menlo', 'Consolas', 'DejaVu Sans Mono', monospace;
   --_picto-font-size: 7.5px;
   width: 86px;
@@ -7558,24 +6292,27 @@
   overflow: hidden;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page.is-left {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page.is-left {
   border-radius: 3px 0 0 3px;
   border-right: none;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page.is-right {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page.is-right {
   border-radius: 0 3px 3px 0;
   border-left: none;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page.is-single {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page.is-single {
   border-radius: 3px;
+}
+
+.ert-ui.ert-scope--settings .ert-layout-page.is-single {
   border: 1px solid color-mix(in srgb, var(--background-modifier-border) 80%, transparent);
 }
 
 /* -- Spine / Gutter -- */
 
-.ert-ui.ert-scope--settings .ert-layout-spread-spine {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread-spine {
   width: 1px;
   background: color-mix(in srgb, var(--background-modifier-border) 80%, transparent);
   flex-shrink: 0;
@@ -7583,7 +6320,7 @@
 
 /* -- Page Header -- */
 
-.ert-ui.ert-scope--settings .ert-layout-page-header {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -7592,16 +6329,15 @@
   flex-shrink: 0;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page-header.is-centered {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-header.is-centered {
   justify-content: center;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page-header.is-suppressed {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-header.is-suppressed {
   visibility: hidden;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page-hdr-left,
-.ert-ui.ert-scope--settings .ert-layout-page-hdr-center {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) :is(.ert-layout-page-hdr-left, .ert-layout-page-hdr-center, .ert-layout-page-hdr-right) {
   font-family: var(--_picto-mono);
   font-size: var(--_picto-font-size);
   line-height: 1;
@@ -7610,45 +6346,26 @@
   overflow: hidden;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page-hdr-right {
-  font-family: var(--_picto-mono);
-  font-size: var(--_picto-font-size);
-  line-height: 1;
-  color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-hdr-right {
   margin-left: auto; /* push right even when no left sibling */
 }
 
 /* -- Page Body (text lines) -- */
 
-.ert-ui.ert-scope--settings .ert-layout-page-body {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-body {
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
   gap: var(--ert-gap-xs);
   padding-top: calc(var(--ert-gap-2xs) + var(--ert-gap-3xs));
-  /* Settings panel renders pictograms larger than the modal (118px vs 98px),
-     but with the same 14 line rows. Without min-height:0 the flex body refuses
-     to shrink, and flex-shrink on the children rounds some 1px lines up to 2px
-     and others down to 0/1px — visible as inconsistent line thickness. The
-     modal already has this rule. flex-shrink:0 on the lines keeps them at
-     exactly 1px; overflow:hidden clips trailing rows when the body is too
-     short, which is the correct visual trade-off. */
+  /* Clip overflow in the page body so the footer keeps its space. */
   min-height: 0;
   overflow: hidden;
 }
 
-/* Render line as a 1px box-shadow on a 0-height container instead of a
-   painted 1px-tall element. With flex-direction:column + 14 line rows the
-   browser sub-pixel rounding can paint adjacent 1px backgrounds at 0px or
-   2px depending on each child's rounded y-coordinate; the larger settings
-   card (118px tall) makes the distortion visible. Box-shadow draws at the
-   raster step so each line is exactly 1 device pixel regardless of layout.
-   We keep flex-basis:1px so the body still allocates one row of vertical
-   space per line, matching the previous geometry. */
-.ert-ui.ert-scope--settings .ert-layout-page-line {
+/* An inset shadow keeps each line sharp at fractional page coordinates. */
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-line {
   flex: 0 0 1px;
   height: 1px;
   min-height: 1px;
@@ -7658,19 +6375,18 @@
   box-shadow: inset 0 1px 0 0 color-mix(in srgb, var(--text-muted) 22%, transparent);
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page-line:last-child {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-line:last-child {
   width: 60%;
 }
 
 /* -- Page Body: Special (Part / Chapter / Scene opener) -- */
 
-.ert-ui.ert-scope--settings .ert-layout-page-body.is-special {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-body.is-special {
   justify-content: center;
   align-items: center;
-  gap: var(--ert-gap-xs);
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page-body.is-special.is-heading-offset {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-body.is-special.is-heading-offset {
   justify-content: flex-start;
   padding-top: var(--ert-layout-heading-top, 0);
 }
@@ -7679,25 +6395,25 @@
    below after a clear gap. The body-lines wrapper is a flex column with the
    same line-row gap as the default body so individual lines render distinctly
    rather than stacking into one thick stripe. */
-.ert-ui.ert-scope--settings .ert-layout-page-body.is-heading-top {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-body.is-heading-top {
   align-items: center;
   gap: var(--ert-gap-cozy);
   padding-top: var(--ert-gap-sm);
 }
-.ert-ui.ert-scope--settings .ert-layout-page-body.is-heading-top.is-heading-offset {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-body.is-heading-top.is-heading-offset {
   padding-top: var(--ert-layout-heading-top, var(--ert-gap-sm));
 }
-.ert-ui.ert-scope--settings .ert-layout-page-body.is-heading-top.is-heading-bottom-spaced {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-body.is-heading-top.is-heading-bottom-spaced {
   gap: var(--ert-layout-heading-bottom, var(--ert-gap-cozy));
 }
-.ert-ui.ert-scope--settings .ert-layout-page-lines-after-heading {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-lines-after-heading {
   display: flex;
   flex-direction: column;
   width: 100%;
   gap: var(--ert-gap-xs);
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page-special-text {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-special-text {
   font-family: var(--_picto-mono);
   font-size: var(--_picto-font-size);
   line-height: 1;
@@ -7706,7 +6422,7 @@
   white-space: nowrap;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page-special-subtext {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) :is(.ert-layout-page-special-subtext, .ert-layout-page-epigraph-text, .ert-layout-page-epigraph-attr) {
   font-family: var(--_picto-mono);
   font-size: var(--_picto-font-size);
   line-height: 1;
@@ -7717,7 +6433,7 @@
 
 /* -- Page Body: Scene separator (text + rule in flowing body) -- */
 
-.ert-ui.ert-scope--settings .ert-layout-page-separator {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-separator {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -7725,7 +6441,7 @@
   margin: calc(var(--ert-gap-2xs) + var(--ert-gap-3xs)) 0;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page-separator-text {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-separator-text {
   font-family: var(--_picto-mono);
   font-size: var(--_picto-font-size);
   line-height: 1;
@@ -7733,7 +6449,7 @@
   text-align: center;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page-separator-rule {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-separator-rule {
   width: 12px;
   height: 1px;
   background: color-mix(in srgb, var(--text-muted) 40%, transparent);
@@ -7741,34 +6457,22 @@
 
 /* -- Page Body: Epigraph (italic quote + attribution below Part) -- */
 
-.ert-ui.ert-scope--settings .ert-layout-page-epigraph-text {
-  font-family: var(--_picto-mono);
-  font-size: var(--_picto-font-size);
-  line-height: 1;
-  color: var(--text-muted);
-  text-align: center;
-  white-space: nowrap;
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-epigraph-text {
   margin-top: var(--ert-gap-xs);
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page-epigraph-text.is-italic {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-epigraph-text.is-italic {
   font-style: italic;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page-epigraph-attr {
-  font-family: var(--_picto-mono);
-  font-size: var(--_picto-font-size);
-  line-height: 1;
-  color: var(--text-muted);
-  text-align: center;
-  white-space: nowrap;
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-epigraph-attr {
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
 
 /* -- Page Footer -- */
 
-.ert-ui.ert-scope--settings .ert-layout-page-footer {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-footer {
   display: flex;
   justify-content: center;
   align-items: flex-end;
@@ -7777,26 +6481,15 @@
   flex-shrink: 0;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page-footer.is-suppressed {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-footer.is-suppressed {
   visibility: hidden;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page-folio {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-folio {
   font-family: var(--_picto-mono);
   font-size: var(--_picto-font-size);
   line-height: 1;
   color: var(--text-muted);
-}
-
-/* -- Secondary Pictograms in Special Panel -- */
-
-.ert-ui.ert-scope--settings .ert-layout-special-pictograms {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ert-gap-sm);
-  justify-content: flex-start;
-  align-items: flex-end;
-  padding-bottom: var(--ert-gap-xs);
 }
 
 /* -- Desc container tweaks when it hosts a layout visual or imported summary
@@ -7989,67 +6682,6 @@
   color: var(--text-muted);
   font-size: 0.85rem;
   line-height: 1.35;
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-row {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
-  align-items: start;
-  gap: 0 var(--ert-gap-sm);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 12px;
-  padding: var(--ert-pad-sm);
-  cursor: pointer;
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-row:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--interactive-accent) 48%, transparent);
-  outline-offset: 1px;
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-row.is-ready {
-  background: color-mix(in srgb, var(--background-secondary) 76%, transparent);
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-row.is-not-ready {
-  background: color-mix(in srgb, var(--background-secondary) 64%, transparent);
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  margin-top: 2px;
-  color: var(--text-muted);
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-row.is-ready .ert-publishing-status-icon {
-  color: var(--text-success);
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-row.is-not-ready .ert-publishing-status-icon {
-  color: var(--ert-alert-warning-color);
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-main {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
-  min-width: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-title {
-  font-weight: 600;
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-bullets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ert-gap-sm) var(--ert-gap-md);
-  color: var(--text-muted);
-  font-size: 0.9rem;
 }
 
 .ert-ui.ert-scope--settings .ert-bookmeta-primary-field,
@@ -8264,8 +6896,8 @@
 }
 
 .ert-ui.ert-scope--settings select.ert-typography-select.ert-typography-select--warning {
-  border-color: var(--ert-color-error);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ert-color-error) 35%, transparent);
+  border-color: var(--ert-alert-critical-color);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ert-alert-critical-color) 35%, transparent);
 }
 
 /* Hover state — standard */
@@ -8306,7 +6938,6 @@
 /* Pro variant */
 .ert-ui.ert-scope--settings .ert-pillBtn--pro {
   --ert-accent: var(--rt-pro-color, #d946ef);
-  --ert-accent-rgb: var(--rt-pro-color-rgb, 217, 70, 239);
   --ert-pill-hover-color: var(--ert-accent);
   --ert-pill-icon-hover-color: var(--ert-accent);
   --ert-pill-icon-active-color: var(--ert-accent);
@@ -8316,17 +6947,6 @@
 .ert-ui.ert-scope--settings .ert-pillBtn--pro.is-active {
   box-shadow: none;
   border-color: var(--ert-accent);
-}
-
-/* Muted variant — nothing left to configure */
-.ert-ui.ert-scope--settings .ert-pillBtn--muted {
-  opacity: 0.45;
-  pointer-events: auto;
-  cursor: pointer;
-}
-
-.ert-ui.ert-scope--settings .ert-pillBtn--muted:hover {
-  opacity: 0.7;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -8353,15 +6973,7 @@
   width: auto;
 }
 
-.ert-ui .ert-btn--lg {
-  width: auto;
-  min-width: 180px;
-  padding: var(--ert-pad-cozy) calc(var(--ert-pad-2xl) + var(--ert-pad-tight));
-  font-size: 14px;
-}
-
-.ert-ui.ert-scope--settings .ert-btn,
-.ert-ui.ert-scope--modal .ert-btn {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -8376,66 +6988,16 @@
   white-space: nowrap;
 }
 
-.ert-ui.ert-scope--settings .ert-btn--destructive,
-.ert-ui.ert-scope--modal .ert-btn--destructive {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-btn--destructive {
   color: var(--text-error);
   background: color-mix(in srgb, var(--text-error) 10%, var(--background-secondary));
   border: 1px solid color-mix(in srgb, var(--text-error) 35%, var(--background-modifier-border));
 }
 
-.ert-ui.ert-scope--settings .ert-btn--destructive:hover:not(:disabled),
-.ert-ui.ert-scope--modal .ert-btn--destructive:hover:not(:disabled) {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-btn--destructive:hover:not(:disabled) {
   color: var(--text-error);
   background: color-mix(in srgb, var(--text-error) 16%, var(--background-secondary));
   border-color: color-mix(in srgb, var(--text-error) 52%, var(--background-modifier-border));
-}
-
-/* =============================================================================
-   APR Teaser Stepper (Author Progress Modal)
-   ============================================================================= */
-
-.ert-ui.ert-scope--modal .ert-apr-stepper {
-  display: flex;
-  justify-content: space-around;
-}
-
-.ert-ui.ert-scope--modal .ert-apr-step {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--ert-gap-sm);
-  opacity: 0.4;
-  transition: opacity 0.2s ease;
-}
-
-.ert-ui.ert-scope--modal .ert-apr-step.is-active {
-  opacity: 1;
-}
-
-.ert-ui.ert-scope--modal .ert-apr-step-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background-color: var(--background-modifier-border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background-color 0.2s ease;
-}
-
-.ert-ui.ert-scope--modal .ert-apr-step.is-active .ert-apr-step-icon {
-  background-color: var(--interactive-accent);
-  color: var(--text-on-accent);
-}
-
-.ert-ui.ert-scope--modal .ert-apr-step-label {
-  font-size: var(--font-ui-small);
-  color: var(--text-muted);
-}
-
-.ert-ui.ert-scope--modal .ert-apr-step.is-active .ert-apr-step-label {
-  color: var(--text-normal);
-  font-weight: 600;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -8443,18 +7005,18 @@
    ═══════════════════════════════════════════════════════════════════════ */
 
 /* --- Audit setting row: wraps buttons below name/desc when too many --- */
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item.ert-audit-setting {
+.ert-ui.ert-scope--settings.ert-settings-root .setting-item.ert-audit-setting {
   flex-wrap: nowrap;
   align-items: flex-start;
   gap: var(--ert-gap-md);
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item.ert-audit-setting > .setting-item-info {
+.ert-ui.ert-scope--settings.ert-settings-root .setting-item.ert-audit-setting > .setting-item-info {
   flex: 1 1 auto;
   min-width: 0;
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item.ert-audit-setting > .setting-item-control {
+.ert-ui.ert-scope--settings.ert-settings-root .setting-item.ert-audit-setting > .setting-item-control {
   flex: 0 0 auto;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -8551,7 +7113,7 @@
   font-weight: 600;
 }
 
-.ert-ui.ert-scope--settings .ert-audit-chip--critical.is-active {
+.ert-ui.ert-scope--settings :is(.ert-audit-chip--critical.is-active, .ert-audit-chip--unsafe.is-active) {
   border-color: var(--text-error);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-error) 20%, transparent);
 }
@@ -8565,7 +7127,7 @@
   --ert-chip-bg: color-mix(in srgb, var(--text-warning) 12%, var(--background-secondary) 80%);
 }
 
-.ert-ui.ert-scope--settings .ert-audit-chip--extra.is-active {
+.ert-ui.ert-scope--settings :is(.ert-audit-chip--extra.is-active, .ert-audit-chip--warning.is-active) {
   border-color: var(--text-warning);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-warning) 15%, transparent);
 }
@@ -8581,11 +7143,6 @@
 
 .ert-ui.ert-scope--settings .ert-audit-chip--warning {
   --ert-chip-bg: color-mix(in srgb, var(--text-warning) 10%, var(--background-secondary) 80%);
-}
-
-.ert-ui.ert-scope--settings .ert-audit-chip--warning.is-active {
-  border-color: var(--text-warning);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-warning) 15%, transparent);
 }
 
 .ert-ui.ert-scope--settings .ert-audit-chip--clean {
@@ -8641,7 +7198,7 @@
   border-color: color-mix(in srgb, var(--text-error) 30%, var(--background-modifier-border));
 }
 
-.ert-ui.ert-scope--settings .ert-audit-note-pill--critical {
+.ert-ui.ert-scope--settings :is(.ert-audit-note-pill--critical, .ert-audit-note-pill--unsafe) {
   border-color: var(--text-error);
   background: color-mix(in srgb, var(--text-error) 6%, var(--background-secondary));
 }
@@ -8704,14 +7261,6 @@
   white-space: nowrap;
 }
 
-/* --- Backfill confirmation modal actions --- */
-.ert-ui.ert-scope--settings .ert-audit-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-sm);
-  flex-wrap: wrap;
-}
-
 /* ─── YAML Manager — Safety & Manager UI ─────────────────────────────── */
 
 /* Health status: unsafe level */
@@ -8757,11 +7306,6 @@
   font-weight: 600;
 }
 
-.ert-ui.ert-scope--settings .ert-audit-chip--unsafe.is-active {
-  border-color: var(--text-error);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-error) 20%, transparent);
-}
-
 .ert-ui.ert-scope--settings .ert-audit-chip--suspicious {
   --ert-chip-bg: color-mix(in srgb, var(--text-warning) 14%, var(--background-secondary) 80%);
 }
@@ -8772,11 +7316,6 @@
 }
 
 /* Safety pill variants */
-.ert-ui.ert-scope--settings .ert-audit-note-pill--unsafe {
-  border-color: var(--text-error);
-  background: color-mix(in srgb, var(--text-error) 6%, var(--background-secondary));
-}
-
 .ert-ui.ert-scope--settings .ert-audit-note-pill--suspicious {
   border-color: color-mix(in srgb, var(--text-warning) 40%, var(--background-modifier-border));
 }
@@ -8856,16 +7395,6 @@
 .ert-reorder-preview li.ert-reorder-preview-moved {
   color: var(--text-accent);
   font-weight: 500;
-}
-
-.ert-ui.ert-scope--settings .ert-settings-prompt-row--dragPreview {
-  width: var(--ert-inquiry-drag-preview-width, auto);
-  height: var(--ert-inquiry-drag-preview-height, auto);
-  position: fixed;
-  top: -10000px;
-  left: -10000px;
-  pointer-events: none;
-  margin: 0;
 }
 
 .ert-ui.ert-scope--settings .ert-goals-stats-details {
@@ -9027,11 +7556,11 @@
   border: 1px solid color-mix(in srgb, var(--ert-goals-stat-accent) 12%, transparent);
 }
 
-.ert-ui.ert-scope--settings .ert-goals-stat--time {
+.ert-ui.ert-scope--settings .ert-goals-stat--accent {
   --ert-goals-stat-accent: var(--text-accent);
 }
 
-.ert-ui.ert-scope--settings .ert-goals-stat--sessions {
+.ert-ui.ert-scope--settings .ert-goals-stat--interactive {
   --ert-goals-stat-accent: var(--interactive-accent);
 }
 
@@ -9041,18 +7570,6 @@
 
 .ert-ui.ert-scope--settings .ert-goals-stat--warning {
   --ert-goals-stat-accent: var(--ert-alert-warning-color);
-}
-
-.ert-ui.ert-scope--settings .ert-goals-stat--draft {
-  --ert-goals-stat-accent: var(--text-accent);
-}
-
-.ert-ui.ert-scope--settings .ert-goals-stat--fresh {
-  --ert-goals-stat-accent: var(--text-accent);
-}
-
-.ert-ui.ert-scope--settings .ert-goals-stat--revision {
-  --ert-goals-stat-accent: var(--interactive-accent);
 }
 
 .ert-ui.ert-scope--settings .ert-goals-stat__head {
@@ -9449,27 +7966,22 @@
   }
 }
 
-/* Story position on generated Canvas maps. */
-.ert-story-navigator { position: absolute; z-index: 10; left: 12px; top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; width: auto; max-width: 236px; padding: 8px 10px; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m); background: var(--background-secondary); box-shadow: var(--shadow-s); }
-.ert-story-navigator.is-story-map { left: 50%; transform: translateX(-50%); width: min(600px, calc(100% - 24px)); max-width: none; }
-/* The drag bar keeps one width while the scene label changes under a drag;
-   the label takes whatever room is left and truncates. */
-.ert-story-navigator.is-story-map .ert-story-navigator__label { flex: 1 1 0; }
-.ert-story-navigator.is-story-map .ert-story-navigator__slider { flex: 0 0 160px; }
-.ert-story-navigator:not(.is-story-map) { flex-wrap: nowrap; }
-.ert-story-navigator .ert-story-navigator__key { position: static; flex: none; }
-.ert-story-navigator__label { font-size: var(--font-ui-smaller); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 0 45%; min-width: 0; }
-.ert-story-navigator__slider { flex: 1; min-width: 50px; }
+/* Ordinary canvases mount only the key. Story Maps add navigation controls. */
+.ert-story-navigator { position: absolute; z-index: 10; left: var(--ert-pad-sm); top: var(--ert-pad-sm); display: flex; align-items: center; gap: var(--ert-gap-cozy); max-width: 236px; padding: var(--size-4-2) var(--ert-gap-cozy); border-radius: var(--radius-m); background: var(--background-secondary); }
+.ert-story-navigator.is-story-map { left: 50%; transform: translateX(-50%); width: min(600px, calc(100% - 2 * var(--ert-pad-sm))); max-width: none; flex-wrap: wrap; }
+.ert-story-navigator__key, .ert-story-navigator__fit { flex: none; }
+/* Keep the slider steady while long scene titles truncate during a drag. */
+.ert-story-navigator__label, .ert-story-navigator__review-text { font-size: var(--font-ui-smaller); }
+.ert-story-navigator__label { flex: 1 1 0; min-width: 0; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ert-story-navigator__slider { flex: 0 0 160px; min-width: 50px; }
 .ert-story-navigator input.ert-story-navigator__slider::-webkit-slider-thumb,
-.ert-story-navigator input.ert-story-navigator__slider:hover::-webkit-slider-thumb,
-.ert-story-navigator input.ert-story-navigator__slider:active::-webkit-slider-thumb { width: 30px; height: 18px; border-radius: 999px; top: var(--slider-thumb-y); }
-.ert-story-navigator__fit { flex: none; }
+.ert-story-navigator input.ert-story-navigator__slider:is(:hover, :active)::-webkit-slider-thumb { width: 30px; height: 18px; border-radius: 999px; top: var(--slider-thumb-y); }
 .ert-story-navigator__review.is-out-of-date { color: var(--text-accent); background: var(--background-modifier-hover); }
-.ert-story-navigator__review-text { margin-inline-start: 4px; font-size: var(--font-ui-smaller); }
+.ert-story-navigator__review-text { margin-inline-start: var(--ert-gap-xs); }
 [class~="canvas-node"].ert-story-act-heading:not([class~="is-selected"]):not(:hover):not(:focus-within) > [class~="canvas-node-container"] { background: transparent; border-color: transparent; box-shadow: none; }
 .ert-story-act-heading:not(:focus-within) > [class~="canvas-node-container"] > [class~="canvas-node-content"] { opacity: 0; }
-.ert-story-act-label { position: absolute; inset: 0; z-index: 2; padding: 16px; overflow: hidden; pointer-events: none; color: var(--text-normal); }
-.ert-story-act-label__heading { display: flex; align-items: flex-start; gap: 12px; font-size: 40px; line-height: 1; font-weight: 750; }
+.ert-story-act-label { position: absolute; inset: 0; z-index: 2; padding: var(--size-4-4); overflow: hidden; pointer-events: none; color: var(--text-normal); }
+.ert-story-act-label__heading { display: flex; align-items: flex-start; gap: var(--size-4-3); font-size: 40px; line-height: 1; font-weight: 750; }
 .ert-story-act-label__icon { display: inline-flex; flex: none; color: var(--text-accent); }
 .ert-story-act-label__icon .svg-icon { width: 29px; height: 29px; }
 .ert-story-act-label__description { margin-top: 2px; white-space: pre-wrap; font-size: 12px; line-height: 1.1; }
@@ -9479,7 +7991,7 @@
 .ert-story-act-heading .cm-content > .cm-line:first-child { margin: 0; font-size: 40px; line-height: 1; font-weight: 750; }
 .ert-story-act-heading .markdown-rendered h1::before,
 .ert-story-act-heading--bold .markdown-rendered p:first-child::before { content: ''; display: inline-block; width: 29px; height: 29px; margin-right: 12px; vertical-align: -2px; background: var(--text-accent); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 7v14M3 18V4.5A1.5 1.5 0 0 1 4.5 3H6a8 8 0 0 1 6 2.5A8 8 0 0 1 18 3h1.5A1.5 1.5 0 0 1 21 4.5V18a1 1 0 0 1-1 1h-2a8 8 0 0 0-6 2 8 8 0 0 0-6-2H4a1 1 0 0 1-1-1z'/%3E%3C/svg%3E") center / contain no-repeat; }
-.ert-story-act-heading:not(.ert-story-act-heading--bold) .markdown-rendered p { margin: 2px 0 0; font-size: 12px; line-height: 1.1; }
+.ert-story-act-heading:not(.ert-story-act-heading--bold) .markdown-rendered p { margin: var(--size-2-1) 0 0; font-size: 12px; line-height: 1.1; }
 
 /* -------------------------------------------------------------------------- */
 /* Community Instrument Panel: two distinct workspaces, one book/one wheel    */
@@ -9490,10 +8002,7 @@
   gap: var(--ert-gap-md);
 }
 
-.ert-ui.ert-scope--settings .ert-community-header-host .ert-modal-header__bar {
-  flex-wrap: wrap;
-}
-
+.ert-ui.ert-scope--settings .ert-community-header-host .ert-modal-header__bar,
 .ert-ui.ert-scope--settings .ert-community-header-host .ert-modal-header__left {
   flex-wrap: wrap;
 }
@@ -9651,7 +8160,7 @@
 .ert-ui.ert-scope--settings .ert-community-badge--warn {
   display: inline-flex;
   align-items: center;
-  padding: 1px 7px;
+  padding: var(--ert-gap-3xs) var(--ert-card-space-md);
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;

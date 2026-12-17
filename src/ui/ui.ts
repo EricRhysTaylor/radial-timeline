@@ -20,8 +20,6 @@ type ColorSwatchOpts = {
   ariaLabel?: string;
   /** Optional plugin reference for proper event lifecycle management via registerDomEvent */
   plugin?: { registerDomEvent: <K extends keyof HTMLElementEventMap>(el: HTMLElement, type: K, callback: (ev: HTMLElementEventMap[K]) => void) => void };
-  /** Additional CSS classes for the swatch button */
-  swatchClass?: string;
 };
 type BadgePillOpts = { icon: string; label: string; variant?: ErtVariant | ErtVariant[]; size?: ErtVariant };
 
@@ -213,10 +211,7 @@ export function colorSwatch(slot: HTMLElement, opts: ColorSwatchOpts = {}): Colo
     warnUnknownErtClasses([ERT_CLASSES.COLOR_INPUT_HIDDEN], inputEl);
   }
 
-  const swatchCls = opts.swatchClass
-    ? `${ERT_CLASSES.SWATCH} ${opts.swatchClass}`
-    : ERT_CLASSES.SWATCH;
-  const swatchEl = slot.createEl('button', { cls: swatchCls });
+  const swatchEl = slot.createEl('button', { cls: ERT_CLASSES.SWATCH });
   warnUnknownErtClasses([ERT_CLASSES.SWATCH], swatchEl);
   swatchEl.type = 'button';
   if (opts.ariaLabel) setAccessibleLabel(swatchEl, opts.ariaLabel);

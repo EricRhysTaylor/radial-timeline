@@ -36,10 +36,6 @@
   --apr-stage-letter-spacing: 0.06em;
 }
 
-.apr-svg.apr-thumb {
-  --apr-badge-letter-spacing: 0.08em;
-}
-
 .apr-svg.apr-small {
   --apr-badge-letter-spacing: 0.05em;
   --apr-stage-letter-spacing: 0em;
@@ -62,10 +58,6 @@
 .apr-svg .apr-branding,
 .apr-svg .apr-badges {
   shape-rendering: geometricPrecision;
-}
-
-.apr-svg .apr-timeline-hotspot {
-  cursor: pointer;
 }
 
 .apr-svg:not(.apr-portable) .apr-stage-badge__text {
@@ -91,6 +83,6 @@
 }
 
 .apr-svg:not(.apr-portable) .apr-rt-attribution:hover .apr-rt-attribution__logo {
-  fill: var(--rt-social-color, #ffd41d);
+  fill: var(--rt-social-color, var(--ert-social-accent-color-base));
   opacity: 1;
 }

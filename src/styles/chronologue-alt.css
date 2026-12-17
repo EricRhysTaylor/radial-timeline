@@ -1,12 +1,7 @@
 /* Chronologue: ALT (alien) mode */
 
 /* Base tinting */
-.radial-timeline-svg[data-shift-mode="alien"] .rt-backdrop-ring-background {
-  stroke: rgba(255, 0, 0, 0.5);
-  stroke-opacity: 0.15;
-}
-
-.radial-timeline-svg[data-shift-mode="alien"] .rt-backdrop-micro-ring-background {
+.radial-timeline-svg[data-shift-mode="alien"] :is(.rt-backdrop-ring-background, .rt-backdrop-micro-ring-background) {
   stroke: rgba(255, 0, 0, 0.5);
   stroke-opacity: 0.15;
 }

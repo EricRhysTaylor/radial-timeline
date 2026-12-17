@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { cascade, cascadeNode } from '../../../tests/helpers/cssCascade';
 import { fitTitleBar, TITLE_BAR_FIT_STEPS } from './TitleBarFit';
 
 const PADDING = 12;
@@ -100,7 +101,7 @@ describe('fitTitleBar', () => {
     });
 });
 
-describe('title bar left-cluster toggle spacing', () => {
+describe('title bar controls and legend', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/styles/timeline.css'), 'utf8');
     const ruleBlock = (selector: string): string => {
         const start = css.indexOf(`${selector} {`);
@@ -108,17 +109,50 @@ describe('title bar left-cluster toggle spacing', () => {
         return css.slice(start, css.indexOf('}', start));
     };
 
-    it('separates the subplot key and scene details toggle with matching size and spacing', () => {
-        const subplotKey = ruleBlock('.ert-timeline-subplot-key__trigger.clickable-icon');
-        const detailsToggle = ruleBlock('.ert-scene-details-toggle.clickable-icon');
-        const detailsIcon = ruleBlock('.ert-scene-details-toggle.clickable-icon svg');
+    const header = cascadeNode('div', 'view-header', 'ert-timeline-header');
+    it.each([
+        ['ert-timeline-subplot-key__trigger', '15px'],
+        ['ert-scene-details-toggle', '15px'],
+        ['ert-timeline-desk-lamps', '16px'],
+    ])('keeps the hit area, spacing and icon size for %s', (name, size) => {
+        const button = { ...cascadeNode('button', name, 'clickable-icon'), attributes: {} };
+        const chain = [header, cascadeNode('div', 'view-header-left'), button];
+        expect(cascade(chain, ['width', 'height', 'margin-inline-end', 'border-radius']).won).toEqual({
+            width: '24px', height: '24px', 'margin-inline-end': 'var(--size-4-2)', 'border-radius': 'var(--radius-m)',
+        });
+        expect(cascade([...chain, cascadeNode('svg')], ['width', 'height']).won).toEqual({ width: size, height: size });
+    });
 
-        expect(subplotKey).toContain('margin-inline-end: var(--size-4-2)');
-        expect(subplotKey).toContain('border-radius: var(--radius-m)');
-        expect(detailsToggle).toContain('margin-inline-end: var(--size-4-2)');
-        expect(detailsToggle).toContain('border-radius: var(--radius-m)');
-        expect(detailsIcon).toContain('width: 15px');
-        expect(detailsIcon).toContain('height: 15px');
+    it.each([['mode-nav', '24px'], ['subnav', '18px']])('keeps the %s buttons compact and centered', (group, height) => {
+        const button = cascadeNode('button', 'ert-timeline-' + group + '__btn');
+        expect(cascade([header, button], ['height', 'align-items', 'border-radius', 'box-shadow']).won).toEqual({
+            height, 'align-items': 'center', 'border-radius': 'var(--radius-s)', 'box-shadow': 'none',
+        });
+    });
+
+    it('hides inactive labels but keeps the selected name at the narrowest step', () => {
+        const narrow = cascadeNode('div', 'view-header', 'ert-timeline-header', ...TITLE_BAR_FIT_STEPS);
+        const label = (...classes: string[]) => cascade([
+            narrow, cascadeNode('button', 'ert-timeline-mode-nav__btn', ...classes),
+            cascadeNode('span', 'ert-timeline-mode-nav__label'),
+        ], ['display']).won.display;
+        expect(label()).toBe('none');
+        expect(label('is-active')).not.toBe('none');
+    });
+
+    it('keeps the shared legend compact, with distinct paired and reference symbols', () => {
+        const key = cascadeNode('div', 'ert-timeline-legend', 'ert-timeline-legend--compact');
+        const row = cascadeNode('div', 'ert-timeline-legend__row');
+        const icon = cascadeNode('span', 'ert-timeline-legend__icon');
+        const svg = cascadeNode('svg');
+        const dimensions = (...chain: typeof icon[]) => cascade([key, row, ...chain], ['width', 'height']).won;
+        expect(cascade([key], ['--ert-iconBtn-size']).won['--ert-iconBtn-size']).toBe('28px');
+        expect(cascade([key, row], ['min-height', 'align-items']).won).toEqual({ 'min-height': '22px', 'align-items': 'center' });
+        expect(dimensions(icon, svg)).toEqual({ width: '15px', height: '15px' });
+        expect(dimensions(cascadeNode('span', ...icon.classes, 'ert-timeline-legend__icon--paired'), cascadeNode('span'), svg))
+            .toEqual({ width: '12px', height: '12px' });
+        expect(dimensions(icon, cascadeNode('svg', 'ert-timeline-legend__reference')))
+            .toEqual({ width: 'var(--ert-iconBtn-size)', height: '12px' });
     });
 
     it('preserves spacing after Mailbox when Desk Lamps is hidden', () => {

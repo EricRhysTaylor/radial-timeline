@@ -86,14 +86,12 @@
   touch-action: none;
 }
 
-.ert-timetable__resize:hover,
-.ert-timetable__resize:active {
+.ert-timetable__resize:is(:hover, :active) {
   background: var(--interactive-accent);
 }
 
-/* The corner: + New sketch, the lens toggle, and the mode the table follows.
-   Inline, so the number column can measure it. */
-.ert-timetable__corner {
+/* A leading icon must not lift a date or badge above the other cells. */
+:is(.ert-timetable__corner, .ert-timetable__due, .ert-timetable__badge) {
   display: inline-flex;
   align-items: center;
   gap: var(--size-2-1);
@@ -110,13 +108,13 @@
   vertical-align: middle;
 }
 
-.ert-timetable__prop-icon {
-  display: inline-flex;
+:is(.ert-timetable__prop-icon, .ert-timetable__prop-year) {
   flex: none;
   color: var(--text-faint);
 }
 
-.ert-timetable__prop-icon svg {
+:is(.ert-timetable__prop-icon, .ert-timetable__due-icon, .ert-timetable__badge-icon, .ert-timetable__text-control,
+    .ert-timetable__queries-icon, .ert-timetable__pick-icon, .ert-timetable__bulk-icon, .ert-timetable__coloring-icon) svg {
   width: var(--icon-xs);
   height: var(--icon-xs);
 }
@@ -127,23 +125,17 @@
   text-overflow: ellipsis;
 }
 
-.ert-timetable__prop-year {
-  flex: none;
-  color: var(--text-faint);
-  font-weight: var(--font-normal);
-}
-
-.ert-timetable__prop-head.is-icon-only .ert-timetable__prop-label,
-.ert-timetable__prop-head.is-icon-only .ert-timetable__prop-year {
+.ert-timetable__prop-head.is-icon-only :is(.ert-timetable__prop-label, .ert-timetable__prop-year) {
   display: none;
 }
 
-.ert-timetable__corner .clickable-icon {
+.ert-timetable__corner .clickable-icon,
+.ert-timetable__promote,
+.ert-timetable__drawer-toggle {
   padding: var(--size-2-1);
 }
 
-.ert-timetable__lens-toggle.is-active,
-.ert-timetable__mode.is-pinned {
+.ert-timetable__lens-toggle.is-active {
   color: var(--interactive-accent);
   background: var(--background-modifier-hover);
 }
@@ -169,62 +161,55 @@
 }
 
 .ert-timetable .ert-timetable__table tbody > tr.ert-timetable__row > td.ert-timetable__characters { text-overflow: clip; }
-.ert-timetable__character { display: inline-flex; align-items: center; gap: var(--size-4-1); vertical-align: middle; }
-.ert-timetable__character-image { width: 20px; height: 20px; object-fit: cover; border-radius: var(--radius-s); flex: none; }
+:is(.ert-timetable__character, .ert-timetable-panels__character) { display: inline-flex; align-items: center; gap: var(--size-4-1); }
+.ert-timetable__character { vertical-align: middle; }
+.ert-timetable__character-image, .ert-timetable-panels__portrait { width: 20px; height: 20px; object-fit: cover; border-radius: var(--radius-s); }
+.ert-timetable__character-image { flex: none; }
 .ert-timetable__character-link { color: var(--link-color); text-decoration: none; cursor: pointer; }
 .ert-timetable__character-link:hover { color: var(--link-color-hover); text-decoration: underline; }
 .ert-timetable__character-separator { display: inline-block; padding: 0 var(--size-4-1); color: var(--text-faint); }
 
 .ert-timetable__name {
   font-weight: var(--font-medium);
-  white-space: nowrap;
 }
 
-.ert-timetable__when {
-  white-space: nowrap;
-}
-
-/* A When on another clock than its day heading: a small globe or orbit, its hover gives both times.
-   Centred on the middle of the When's capitals and digits (0.5cap), then 1px higher (Eric, 2026-12-14:
-   2px was "too high now. 1 px down?"). */
-.ert-timetable__when-clock {
+:is(.ert-timetable__when-clock, .ert-timetable__text-control) {
   display: inline-flex;
+  color: var(--ert-iconBtn-color);
+}
+
+/* Alternate clock icon, centered on the capitals and raised one pixel. */
+.ert-timetable__when-clock {
   margin-inline-start: var(--size-2-2);
-  vertical-align: calc(0.5cap - var(--icon-size) / 2 + 1px);
-  color: var(--text-muted);
+  vertical-align: calc(0.5cap - var(--icon-size) / 2 + var(--ert-gap-3xs));
   --icon-size: var(--icon-xs);
 }
-.ert-timetable__when-clock:hover { color: var(--text-normal); }
 
-/* When's Duration, quietly beside it. Its middle meets the When's capitals (a twentieth of its
-   text above the baseline), then 1px higher, as the clock icon is. */
-.ert-timetable__duration {
-  margin-inline-start: var(--size-2-3);
-  vertical-align: calc(0.05em + 1px);
-  padding: 0 var(--size-2-2);
-  border: var(--border-width) solid var(--background-modifier-border);
+/* Duration sits beside When. Raise its text 1px above the optical baseline, as for the clock. */
+:is(.ert-timetable__duration, .ert-timetable__badge) {
+  border: var(--border-width) solid var(--ert-panel-border);
   border-radius: var(--radius-l);
   color: var(--text-muted);
   font-size: var(--font-smallest);
 }
 
-/* Due as relative time: late, within a week, or done.
-   Middle-aligned: a leading check icon would otherwise set the baseline and lift the text. */
-.ert-timetable__due {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--size-2-1);
-  vertical-align: middle;
+.ert-timetable__duration {
+  margin-inline-start: var(--size-2-3);
+  vertical-align: calc(0.05em + var(--ert-gap-3xs));
+  padding: 0 var(--size-2-2);
 }
 
-.ert-timetable__due.is-late {
-  color: var(--text-error);
+:is(.ert-timetable__badge, .ert-timetable__gossamer) {
+  padding: 0 var(--size-2-3);
+}
+
+/* Due as relative time: late, within a week, or done. */
+.ert-timetable__due:is(.is-late, .is-soon) {
   font-weight: var(--font-medium);
 }
 
 .ert-timetable__due.is-soon {
   color: var(--color-orange);
-  font-weight: var(--font-medium);
 }
 
 .ert-timetable__due.is-done {
@@ -232,13 +217,7 @@
 }
 
 .ert-timetable__due-icon {
-  display: inline-flex;
   color: var(--color-green);
-}
-
-.ert-timetable__due-icon svg {
-  width: var(--icon-xs);
-  height: var(--icon-xs);
 }
 
 /* Words: the count, and a bar whose tick is the book's median scene. */
@@ -246,7 +225,6 @@
   display: inline-flex;
   align-items: center;
   gap: var(--size-2-3);
-  font-variant-numeric: tabular-nums;
 }
 
 .ert-timetable__words-bar {
@@ -255,20 +233,21 @@
   width: 28px;
   height: 4px;
   border-radius: 2px;
-  background: var(--background-modifier-border);
+  background: var(--ert-panel-border);
 }
 
 .ert-timetable__words-fill {
   position: absolute;
   inset: 0 auto 0 0;
   width: var(--ert-timetable-words-fill, 0%);
-  border-radius: 2px;
-  background: var(--text-muted);
+  border-radius: inherit;
 }
 
-.ert-timetable__words-bar.is-over .ert-timetable__words-fill {
-  background: var(--text-normal);
-}
+/* Every bar has a draft-length tier, including bars over twice the median. */
+.ert-timetable__words-bar.is-tier-empty .ert-timetable__words-fill { background: var(--text-faint); }
+.ert-timetable__words-bar.is-tier-sketchy .ert-timetable__words-fill { background: var(--color-orange); }
+.ert-timetable__words-bar.is-tier-medium .ert-timetable__words-fill { background: var(--color-blue); }
+.ert-timetable__words-bar.is-tier-substantive .ert-timetable__words-fill { background: var(--color-green); }
 
 .ert-timetable__words-bar::after {
   content: "";
@@ -281,27 +260,19 @@
   opacity: 0.5;
 }
 
-/* Runtime and Iteration as small badges. */
-.ert-timetable__badge {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--size-2-1);
-  padding: 0 var(--size-2-3);
-  border: var(--border-width) solid var(--background-modifier-border);
-  border-radius: var(--radius-l);
-  color: var(--text-muted);
-  font-size: var(--font-smallest);
-  font-variant-numeric: tabular-nums;
-  vertical-align: middle;
+.ert-timetable__words-threshold {
+  position: absolute;
+  left: var(--ert-timetable-words-threshold);
+  top: -3px;
+  width: 2px;
+  height: 10px;
+  background: var(--color-green);
 }
 
-.ert-timetable__badge-icon {
+.ert-timetable__prop-icon, .ert-timetable__due-icon,
+.ert-timetable__badge-icon, .ert-timetable__chapter-icon, .ert-timetable__chapter-read-icon, .ert-timetable__new-sketch-icon,
+.ert-timetable__queries-icon, .ert-timetable__drawer-icon, .ert-timetable__bulk-icon {
   display: inline-flex;
-}
-
-.ert-timetable__badge-icon svg {
-  width: var(--icon-xs);
-  height: var(--icon-xs);
 }
 
 /* Number cell: the scene number on the wheel's status fill, then its slot.
@@ -323,15 +294,12 @@
    chevron) and the checkbox share the first place, and the due dot and
    + / ++ share the last: stacked, so a place keeps its width when the
    other control takes over on hover. */
-.ert-timetable__slot,
-.ert-timetable__due-slot {
+:is(.ert-timetable__slot, .ert-timetable__due-slot) {
   display: inline-grid;
-  align-items: center;
-  justify-items: center;
+  place-items: center;
 }
 
-.ert-timetable__slot > *,
-.ert-timetable__due-slot > * {
+:is(.ert-timetable__slot, .ert-timetable__due-slot) > * {
   grid-area: 1 / 1;
 }
 
@@ -346,9 +314,7 @@
 /* The pencil (Pending Edits) and the Synopsis icon: hover either to read it in full.
    A row without one keeps the place empty. */
 .ert-timetable__text-control {
-  display: inline-flex;
   width: var(--icon-xs);
-  color: var(--text-muted);
   cursor: help;
 }
 
@@ -362,27 +328,14 @@
   opacity: 0.6;
 }
 
-.ert-timetable__text-control svg {
-  width: var(--icon-xs);
-  height: var(--icon-xs);
-}
-
-.ert-timetable__text-control:hover {
-  color: var(--text-normal);
+:is(.ert-timetable__when-clock, .ert-timetable__text-control):hover {
+  color: var(--ert-iconBtn-hover-color);
 }
 
 /* + and ++: Due a day or a week later. They take the dot's place on hover. */
 .ert-timetable__due-steps {
   display: inline-flex;
-  gap: 1px;
-  visibility: hidden;
-}
-
-.ert-timetable__row:hover .ert-timetable__due-steps {
-  visibility: visible;
-}
-
-.ert-timetable__row:hover .ert-timetable__due-dot {
+  gap: var(--ert-gap-3xs);
   visibility: hidden;
 }
 
@@ -420,7 +373,6 @@
 .ert-timetable__chip-wrap {
   position: relative;
   display: inline-flex;
-  flex: none;
 }
 
 .ert-timetable__chip {
@@ -439,15 +391,12 @@
   stroke: none;
 }
 
-.ert-timetable__row.is-sketch .ert-timetable__chip-cell,
-.ert-timetable__row.is-unclassed .ert-timetable__chip-cell,
-.ert-timetable__row.is-other-class .ert-timetable__chip-cell {
+.ert-timetable__row:is(.is-sketch, .is-unclassed, .is-other-class) .ert-timetable__chip-cell {
   fill: none;
 }
 
 .ert-timetable__row.is-beat .ert-timetable__chip-cell {
   fill: white;
-  stroke: var(--background-modifier-border-hover);
 }
 
 .ert-timetable__row.is-sketch .ert-timetable__chip-cell {
@@ -463,11 +412,11 @@
 
 .ert-timetable .ert-timetable__chip-drag {
   position: absolute;
-  top: 1px;
-  left: 1px;
+  top: var(--ert-gap-3xs);
+  left: var(--ert-gap-3xs);
   width: 14px;
   height: 20px;
-  padding: 2px;
+  padding: var(--size-2-1);
   color: var(--rt-legacy-black);
   background: transparent;
   box-shadow: none;
@@ -475,37 +424,40 @@
 
 .ert-timetable__chip-drag .svg-icon { width: 10px; height: 14px; }
 .ert-timetable .ert-timetable__chip-drag:hover { background: rgb(0 0 0 / 12%); }
-.ert-timetable .ert-timetable__row.is-sketch .ert-timetable__chip-drag { color: var(--text-muted); }
+.ert-timetable .ert-timetable__row.is-sketch .ert-timetable__chip-drag { color: var(--ert-iconBtn-color); }
 
 /* On a status fill or a white beat cell, the number is black, as on the wheel. */
-.ert-timetable__row.is-scene .ert-timetable__chip-text,
-.ert-timetable__row.is-beat .ert-timetable__chip-text {
+.ert-timetable__row:is(.is-scene, .is-beat) .ert-timetable__chip-text {
   fill: var(--rt-legacy-black);
-}
-
-.ert-timetable__promote {
-  padding: var(--size-2-1);
 }
 
 /* Rings column: one square per subplot ring, in the wheel's ring order. */
 .ert-timetable__ring-grid {
   display: grid;
   grid-template-columns: repeat(var(--ert-timetable-rings-per-line, 5), 10px);
-  gap: 2px;
+  gap: var(--size-2-1);
+}
+
+:is(.ert-timetable__ring, .ert-timetable__drawer-ring-swatch, .ert-canvas-story-card__subplot) {
+  width: 10px;
+  height: 10px;
+}
+
+:is(.ert-timetable__ring, .ert-timetable__drawer-ring-swatch) {
+  border-radius: 2px;
 }
 
 .ert-timetable__ring {
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
   background: var(--background-modifier-border);
 }
 
-.ert-timetable__ring.is-member {
+.ert-timetable__ring.is-member,
+.ert-timetable__drawer-ring.is-on .ert-timetable__drawer-ring-swatch {
   background: var(--ert-timetable-ring);
 }
 
-.ert-timetable__ring.is-planned {
+.ert-timetable__ring.is-planned,
+.ert-timetable__drawer-ring-swatch {
   background: transparent;
   box-shadow: inset 0 0 0 1.5px var(--ert-timetable-ring);
 }
@@ -520,12 +472,7 @@
   font-style: italic;
 }
 
-.ert-timetable__row.is-unclassed,
-.ert-timetable__row.is-other-class {
-  color: var(--text-muted);
-}
-
-/* Beats run across the table as quiet dividers. */
+.ert-timetable__row:is(.is-unclassed, .is-other-class),
 .ert-timetable__beat {
   color: var(--text-muted);
 }
@@ -535,22 +482,23 @@
   color: var(--text-normal);
 }
 
-.ert-timetable__beat-model,
-.ert-timetable__beat-purpose {
+:is(.ert-timetable__beat-model, .ert-timetable__beat-purpose, .ert-timetable__gossamer) {
   margin-inline-start: var(--size-4-3);
 }
 
-.ert-timetable__beat-model {
+.ert-timetable__beat-model,
+.ert-timetable__gossamer.is-empty,
+.ert-timetable__gossamer-range {
   color: var(--text-faint);
 }
 
 /* Group headers (Obsidian grouping) and act dividers within a group. */
 .ert-timetable__group-head td {
   background: var(--bases-table-group-background, var(--background-primary-alt));
-  padding: var(--size-4-2) var(--size-4-2);
+  padding: var(--size-4-2);
 }
 
-.ert-timetable__group-line {
+:is(.ert-timetable__group-line, .ert-timetable__chapter-line) {
   display: flex;
   align-items: center;
   min-width: 0;
@@ -569,73 +517,69 @@
   color: var(--text-muted);
 }
 
+:is(.ert-timetable__group-count, .ert-timetable__prop-year, .ert-timetable__progress) {
+  font-weight: var(--font-normal);
+}
+
 .ert-timetable__group-count {
   color: var(--text-faint);
-  font-weight: var(--font-normal);
 }
 
 /* Narrative outline: a chapter heading above its scenes, between the act divider and the rows.
    Quieter than a group header, louder than a row. Its color is the timeline's chapter-marker color. */
 .ert-timetable__chapter td {
   padding: var(--size-2-3) var(--size-4-2) var(--size-2-1);
-  border-top: 1px solid var(--background-modifier-border);
+  border-top: 1px solid var(--ert-panel-border);
 }
 
 .ert-timetable__chapter-line {
-  display: flex;
-  align-items: center;
   gap: var(--size-4-2);
-  min-width: 0;
 }
 
-/* Doubled class: outranks Obsidian's default button chrome. */
-.ert-timetable__chapter-toggle.ert-timetable__chapter-toggle {
+/* Keep two classes of specificity to outrank the host button styles. */
+.ert-timetable__chapter :is(.ert-timetable__chapter-toggle, .ert-timetable__chapter-read) {
   display: inline-flex;
   align-items: center;
-  gap: var(--size-2-3);
-  min-width: 0;
   height: auto;
-  padding: 0;
   border: none;
   background: transparent;
   box-shadow: none;
-  color: var(--text-normal);
-  font-weight: var(--font-semibold);
   cursor: var(--cursor);
 }
 
+.ert-timetable__chapter .ert-timetable__chapter-toggle {
+  gap: var(--size-2-3);
+  min-width: 0;
+  padding: 0;
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+
 .ert-timetable__chapter-icon {
-  display: inline-flex;
   color: var(--rt-max-publish-stage-color);
 }
 
-.ert-timetable__chapter-icon svg,
-.ert-timetable__chapter-read-icon svg {
+:is(.ert-timetable__chapter-icon, .ert-timetable__chapter-read-icon) svg,
+.ert-canvas-story-card__overdue .svg-icon {
   width: 13px;
   height: 13px;
 }
 
-.ert-timetable__chapter-title {
+:is(.ert-timetable__chapter-title, .ert-outline-documents__filename),
+.ert-timetable .ert-timetable-panels__reader-rail-label {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.ert-timetable__chapter-read.ert-timetable__chapter-read {
-  display: inline-flex;
-  align-items: center;
+.ert-timetable__chapter .ert-timetable__chapter-read {
   gap: var(--size-2-2);
   margin-inline-start: auto;
-  height: auto;
   padding: var(--size-2-1) var(--size-2-3);
-  border: none;
-  background: transparent;
-  box-shadow: none;
-  color: var(--text-muted);
+  color: var(--ert-iconBtn-color);
   font-size: var(--font-smallest);
   opacity: 0;
   transition: opacity 120ms ease;
-  cursor: var(--cursor);
 }
 
 .ert-timetable__chapter:hover .ert-timetable__chapter-read,
@@ -643,13 +587,9 @@
   opacity: 1;
 }
 
-.ert-timetable__chapter-read.ert-timetable__chapter-read:hover {
-  color: var(--text-normal);
+.ert-timetable__chapter .ert-timetable__chapter-read:hover {
+  color: var(--ert-iconBtn-hover-color);
   background: var(--background-modifier-hover);
-}
-
-.ert-timetable__chapter-read-icon {
-  display: inline-flex;
 }
 
 .ert-timetable__act td {
@@ -668,14 +608,11 @@
   padding: var(--size-4-2) var(--size-4-3) var(--size-4-1);
 }
 
-.ert-timetable__new-sketch {
+.ert-timetable__new-sketch, .ert-timetable__drawer-actions button, .ert-timetable__drawer-field,
+.ert-timetable-panels__image-choice, .ert-timetable-panels__size {
   display: inline-flex;
   align-items: center;
   gap: var(--size-4-1);
-}
-
-.ert-timetable__new-sketch-icon {
-  display: inline-flex;
 }
 
 .ert-timetable__new-sketch--inline {
@@ -690,10 +627,6 @@
   opacity: 1;
 }
 
-.ert-timetable__drawer-toggle {
-  padding: var(--size-2-1);
-}
-
 /* Open author queries (%%query: …%%) on a row. */
 .ert-timetable__queries {
   display: inline-flex;
@@ -701,15 +634,6 @@
   gap: var(--size-2-1);
   color: var(--text-accent);
   font-size: var(--font-smallest);
-}
-
-.ert-timetable__queries-icon {
-  display: inline-flex;
-}
-
-.ert-timetable__queries-icon svg {
-  width: var(--icon-xs);
-  height: var(--icon-xs);
 }
 
 .ert-timetable__table td.is-from-body {
@@ -724,10 +648,13 @@
   border-bottom-style: dashed;
 }
 
-.ert-timetable__drawer {
+:is(.ert-timetable__drawer, .ert-timetable__drawer-bar, .ert-timetable__drawer-actions, .ert-timetable__drawer-conflict) {
   display: flex;
-  flex-direction: column;
   gap: var(--size-4-2);
+}
+
+.ert-timetable__drawer {
+  flex-direction: column;
   padding: var(--size-4-3);
   border: var(--border-width) dashed var(--background-modifier-border-hover);
   border-radius: var(--radius-m);
@@ -735,17 +662,16 @@
   cursor: auto;
 }
 
-.ert-timetable__drawer-bar {
-  display: flex;
+:is(.ert-timetable__drawer-bar, .ert-timetable__drawer-conflict) {
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--size-4-2) var(--size-4-3);
 }
 
-.ert-timetable__drawer-field {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--size-4-1);
+.ert-timetable__drawer-bar {
+  column-gap: var(--size-4-3);
+}
+
+:is(.ert-timetable__drawer-field, .ert-timetable__drawer-ring) {
   color: var(--text-muted);
   font-size: var(--font-smaller);
 }
@@ -760,7 +686,7 @@
   font-weight: var(--font-medium);
 }
 
-.ert-timetable__drawer-rings {
+:is(.ert-timetable__drawer-rings, .ert-format-key__callouts) {
   display: flex;
   flex-wrap: wrap;
   gap: var(--size-2-2);
@@ -770,46 +696,17 @@
   display: inline-flex;
   align-items: center;
   gap: var(--size-2-2);
-  font-size: var(--font-smaller);
-  color: var(--text-muted);
 }
 
 .ert-timetable__drawer-ring.is-on {
   color: var(--text-normal);
 }
 
-.ert-timetable__drawer-ring-swatch {
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
-  box-shadow: inset 0 0 0 1.5px var(--ert-timetable-ring);
-}
-
-.ert-timetable__drawer-ring.is-on .ert-timetable__drawer-ring-swatch {
-  background: var(--ert-timetable-ring);
-}
-
 .ert-timetable__drawer-actions {
-  display: flex;
-  gap: var(--size-4-2);
   margin-inline-start: auto;
 }
 
-.ert-timetable__drawer-actions button {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--size-4-1);
-}
-
-.ert-timetable__drawer-icon {
-  display: inline-flex;
-}
-
 .ert-timetable__drawer-conflict {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--size-4-2);
   padding: var(--size-4-2) var(--size-4-3);
   border-radius: var(--radius-s);
   background: rgba(var(--color-orange-rgb), 0.12);
@@ -824,20 +721,21 @@
   width: 100%;
   min-height: 6em;
   height: var(--ert-timetable-editor-height, auto);
-  max-height: 60vh;
   resize: vertical;
   font-family: var(--font-text);
-  font-size: var(--font-text-size);
   line-height: var(--line-height-normal);
 }
 
-.ert-timetable__drawer-preview {
+:is(.ert-timetable__drawer-editor, .ert-timetable__drawer-preview) {
   max-height: 60vh;
+  font-size: var(--font-text-size);
+}
+
+.ert-timetable__drawer-preview {
   overflow-y: auto;
   padding: var(--size-2-2) var(--size-4-1);
   border-radius: var(--radius-s);
   cursor: text;
-  font-size: var(--font-text-size);
 }
 
 .ert-timetable__drawer-preview:hover {
@@ -849,10 +747,6 @@
   cursor: pointer;
 }
 
-.ert-timetable .ert-timetable__table tbody > tr.ert-timetable__row > td.ert-timetable__pick:hover {
-  background: var(--background-modifier-active-hover);
-}
-
 .ert-timetable__pick-icon {
   display: none;
   margin-inline-start: var(--size-2-2);
@@ -860,16 +754,11 @@
   vertical-align: middle;
 }
 
-.ert-timetable__pick-icon svg {
-  width: var(--icon-xs);
-  height: var(--icon-xs);
-}
-
 .ert-timetable__pick:hover .ert-timetable__pick-icon {
   display: inline-flex;
 }
 
-.ert-timetable__row.is-scene .ert-timetable__chip.ert-timetable__pick:hover .ert-timetable__chip-cell {
+.ert-timetable__chip.ert-timetable__pick:hover .ert-timetable__chip-cell {
   stroke: var(--interactive-accent);
   stroke-width: 2;
 }
@@ -879,39 +768,44 @@
   box-shadow: inset 3px 0 0 var(--interactive-accent);
 }
 
-/* The subplot key spotlights a ring: rows outside it fade, as on the wheel. */
-.ert-timetable__row.is-out-of-ring,
-.ert-timetable__row.is-out-of-picks,
-.ert-timetable__row.is-receded {
+/* Filtered rows and non-beats in Gossamer recede equally. */
+.ert-timetable__row:is(.is-out-of-ring, .is-out-of-picks, .is-receded) {
   opacity: 0.38;
 }
 
-.ert-timetable__group-head,
-.ert-timetable__act {
+:is(.ert-timetable__group-head, .ert-timetable__act) {
   scroll-margin-top: 48px;
 }
 
-/* Chronologue: day dividers, and the Gap and Running time columns. */
+/* Chronologue uses mixed-case day headings. Gap and Narrative running time share numeric columns. */
 .ert-timetable__act.is-day td {
   text-transform: none;
   letter-spacing: normal;
 }
 
 .ert-timetable__prop-head.is-micro,
-.ert-timetable__micro {
+.ert-timetable__micro,
+.ert-timetable__progress {
   color: var(--text-muted);
+}
+
+.ert-timetable__prop-head.is-micro,
+:is(.ert-timetable__micro, .ert-timetable__words, .ert-timetable__badge, .ert-time-reference-date) {
   font-variant-numeric: tabular-nums;
 }
 
-/* Progress: counts in each heading, and overdue dates. */
+/* Progress counts, overdue dates and declining beat scores. */
 .ert-timetable__progress {
   margin-inline-start: var(--size-4-4);
-  color: var(--text-muted);
-  font-weight: var(--font-normal);
 }
 
 .ert-timetable__progress-overdue {
   margin-inline-start: var(--size-4-2);
+}
+
+.ert-timetable__due.is-late,
+.ert-timetable__progress-overdue,
+.ert-timetable__gossamer-delta.is-down {
   color: var(--text-error);
 }
 
@@ -925,14 +819,8 @@
   display: inline-flex;
   align-items: baseline;
   gap: var(--size-2-2);
-  margin-inline-start: var(--size-4-3);
-  padding: 0 var(--size-2-3);
   border-radius: var(--radius-s);
   background: var(--background-modifier-hover);
-}
-
-.ert-timetable__gossamer.is-empty {
-  color: var(--text-faint);
 }
 
 .ert-timetable__gossamer.is-out-of-range {
@@ -948,12 +836,7 @@
   color: var(--text-success);
 }
 
-.ert-timetable__gossamer-delta.is-down {
-  color: var(--text-error);
-}
-
 .ert-timetable__gossamer-range {
-  color: var(--text-faint);
   font-size: var(--font-smallest);
 }
 
@@ -974,6 +857,12 @@
   transform: translateX(-50%);
 }
 
+/* Lens and selection bars follow the host's border width and radius. */
+:is(.ert-timeline-lens, .ert-timetable__bulk) {
+  border: var(--border-width) solid var(--ert-panel-border);
+  border-radius: var(--radius-l);
+}
+
 /* See-through, so the top of the timeline stays in view under it. */
 .ert-timeline-lens {
   display: flex;
@@ -982,19 +871,21 @@
   max-width: 100%;
   min-width: 0;
   padding: var(--size-4-2) var(--size-4-3);
-  border-radius: var(--radius-l);
   background: color-mix(in srgb, var(--background-secondary) 62%, transparent);
-  border: var(--border-width) solid var(--background-modifier-border);
   color: var(--text-normal);
-  font-size: var(--font-ui-small);
+  font-size: var(--ert-control-font-size);
 }
 
-.ert-timeline-lens__header {
+:is(.ert-timeline-lens__header, .ert-timeline-lens__tools, .ert-timeline-lens__summary,
+    .ert-timeline-lens__legend, .ert-timeline-lens__match) {
   display: flex;
   flex-wrap: wrap;
+  min-width: 0;
+}
+
+:is(.ert-timeline-lens__header, .ert-timeline-lens__tools, .ert-timeline-lens__summary, .ert-timetable__bulk) {
   align-items: center;
   gap: var(--size-4-2);
-  min-width: 0;
 }
 
 .ert-timeline-lens__label {
@@ -1006,25 +897,26 @@
 }
 
 .ert-timeline-lens__tools {
-  flex: 0 1 auto;
-  min-width: 0;
   max-width: 100%;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
   justify-content: flex-start;
-  gap: var(--size-4-2);
   margin-left: auto;
 }
 
-.ert-timeline-lens__tools button,
-.ert-timeline-lens__match button {
+:is(.ert-timeline-lens__tools, .ert-timeline-lens__match) button,
+.ert-timeline-lens button.ert-timeline-lens__item {
   height: auto;
+  box-shadow: none;
+  border: 1px solid var(--ert-panel-border);
+  border-radius: 999px;
+}
+
+:is(.ert-timeline-lens__tools, .ert-timeline-lens__match) button {
   padding: var(--size-2-1) var(--size-2-3);
   background: transparent;
-  box-shadow: none;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 999px;
+}
+
+:is(.ert-timeline-lens__tools, .ert-timeline-lens__match) button,
+:is(.ert-timeline-lens__status, .ert-timeline-lens__count) {
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
 }
@@ -1040,33 +932,20 @@
 }
 
 .ert-timeline-lens__summary {
-  display: flex;
   flex: 1 1 auto;
-  flex-wrap: wrap;
-  align-items: center;
   justify-content: space-between;
-  gap: var(--size-4-2);
-  min-width: 0;
 }
 
 .ert-timeline-lens__match {
-  display: flex;
-  flex-wrap: wrap;
   gap: var(--size-2-2);
-  min-width: 0;
 }
 
 .ert-timeline-lens__status {
-  color: var(--text-muted);
-  font-size: var(--font-ui-smaller);
   line-height: 1.4;
 }
 
 .ert-timeline-lens__legend {
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  min-width: 0;
   gap: var(--size-2-3);
 }
 
@@ -1080,12 +959,8 @@
   gap: var(--size-2-3);
   min-width: 0;
   max-width: 100%;
-  height: auto;
   padding: var(--size-2-2) var(--size-2-3);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 999px;
   background: color-mix(in srgb, var(--background-primary) 78%, transparent);
-  box-shadow: none;
   color: var(--text-normal);
   font-size: inherit;
   font-weight: inherit;
@@ -1103,8 +978,8 @@
 }
 
 .ert-timeline-lens button.ert-timeline-lens__item:focus-visible,
-.ert-timeline-lens__tools button:focus-visible,
-.ert-timeline-lens__match button:focus-visible {
+:is(.ert-timeline-lens__tools, .ert-timeline-lens__match) button:focus-visible,
+.ert-timetable-panels__cover:focus-visible {
   outline: 2px solid var(--interactive-accent);
   outline-offset: 2px;
 }
@@ -1119,8 +994,6 @@
 }
 
 .ert-timeline-lens__count {
-  color: var(--text-muted);
-  font-size: var(--font-ui-smaller);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1156,7 +1029,7 @@
 .ert-timeline-lens__icon {
   display: inline-flex;
   flex: none;
-  color: var(--text-muted);
+  color: var(--ert-iconBtn-color);
 }
 
 .ert-timeline-lens__close {
@@ -1170,19 +1043,11 @@
 }
 
 .ert-ui .ert-modal-container.ert-color-key-editor {
-  padding: var(--size-4-4) var(--size-4-4);
-  gap: var(--size-4-3);
   max-height: 80vh;
   overflow: hidden;
 }
 
-.ert-ui.ert-scope--modal .ert-color-key-editor .ert-modal-header {
-  margin-bottom: 0;
-  flex: none;
-}
-
 .ert-ui .ert-color-key-editor .ert-modal-title {
-  font-size: var(--font-ui-larger);
   line-height: 1.3;
 }
 
@@ -1195,10 +1060,6 @@
 .ert-ui .ert-color-key-editor__form .setting-item {
   padding: var(--size-4-2) 0;
   border-top: none;
-}
-
-.ert-ui .ert-color-key-editor .ert-modal-actions {
-  flex: none;
 }
 
 .ert-color-key-editor__range {
@@ -1215,7 +1076,7 @@
 .ert-color-key-editor__list {
   max-height: 35vh;
   overflow-y: auto;
-  border: 1px solid var(--background-modifier-border);
+  border: 1px solid var(--ert-panel-border);
   border-radius: var(--radius-m);
 }
 
@@ -1233,10 +1094,9 @@
   background: var(--background-modifier-hover);
 }
 
-.ert-color-key-editor__message,
-.ert-color-key-editor__count {
+:is(.ert-color-key-editor__message, .ert-color-key-editor__count) {
   color: var(--text-muted);
-  font-size: var(--font-ui-small);
+  font-size: var(--ert-control-font-size);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1250,24 +1110,27 @@
   visibility: hidden;
 }
 
+.ert-timetable__row:hover .ert-timetable__due-steps,
 .ert-timetable__row:hover .ert-timetable__select,
 .ert-timetable__table.has-selection .ert-timetable__select {
   visibility: visible;
 }
 
+.ert-timetable__row:hover .ert-timetable__due-dot,
 .ert-timetable__row:hover .ert-timetable__slot > :not(.ert-timetable__select),
 .ert-timetable__table.has-selection .ert-timetable__slot > :not(.ert-timetable__select) {
   visibility: hidden;
 }
 
+/* Match the row hover weight so the later linked-row highlight wins on every cell. */
+.ert-timetable .ert-timetable__table tbody > tr.ert-timetable__row > td.ert-timetable__pick:where(:hover),
 .ert-timetable .ert-timetable__table tbody > tr.ert-timetable__row.is-selected > td {
   background: var(--background-modifier-active-hover);
 }
 
 /* Hovering a scene on the wheel or in the table: a wash and a solid leading bar.
    After the open-note and picked-row rules, so a hover always shows. */
-.ert-timetable .ert-timetable__table tbody > tr.ert-timetable__row.is-linked > td,
-.ert-timetable .ert-timetable__table tbody > tr.ert-timetable__row.is-linked > td.ert-timetable__pick:hover {
+.ert-timetable .ert-timetable__table tbody > tr.ert-timetable__row.is-linked > td {
   background: color-mix(in srgb, var(--ert-timetable-link-color, var(--interactive-accent)) 30%, transparent);
 }
 
@@ -1281,13 +1144,9 @@
   z-index: 2;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--size-4-2);
   width: fit-content;
   margin: var(--size-4-3) auto 0;
   padding: var(--size-4-1) var(--size-4-2) var(--size-4-1) var(--size-4-3);
-  border: var(--border-width) solid var(--background-modifier-border);
-  border-radius: var(--radius-l);
   background: var(--background-secondary);
   box-shadow: var(--shadow-s);
 }
@@ -1302,15 +1161,6 @@
   gap: var(--size-2-2);
 }
 
-.ert-timetable__bulk-icon {
-  display: inline-flex;
-}
-
-.ert-timetable__bulk-icon svg {
-  width: var(--icon-xs);
-  height: var(--icon-xs);
-}
-
 /* The column the timeline is colored by. */
 .ert-timetable__coloring-icon {
   display: inline-flex;
@@ -1319,12 +1169,6 @@
   vertical-align: middle;
 }
 
-.ert-timetable__coloring-icon svg {
-  width: var(--icon-xs);
-  height: var(--icon-xs);
-}
-
-/* The ✱ key hangs from the window under its corner button, so a short table pane never clips it. */
 /* Shift-hover: a cut-off cell's full text, hanging from the window under the cell.
    On document.body, so it uses Obsidian's global tokens; it never takes a click. */
 .ert-timetable-peek {
@@ -1365,41 +1209,35 @@
 .ert-format-key__trigger.clickable-icon {
   color: var(--text-normal);
 }
-.ert-format-key__trigger.clickable-icon:hover,
-.ert-format-key__trigger.clickable-icon[aria-expanded="true"] {
+.ert-format-key__trigger.clickable-icon:is(:hover, [aria-expanded="true"]) {
   color: var(--interactive-accent);
 }
 .ert-timeline-legend.ert-format-key {
   width: var(--ert-format-key-width, 300px);
 }
-.ert-format-key__row.clickable-icon {
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) auto 76px;
-  align-items: center;
-  gap: 0 var(--size-4-2);
-  width: 100%;
-  height: auto;
+.ert-format-key__row.clickable-icon,
+.ert-format-key__choices {
   min-height: 24px;
   padding: 0 var(--size-2-1);
+}
+:is(.ert-format-key__row, .ert-format-key__callout).clickable-icon {
+  height: auto;
   border-radius: var(--radius-s);
+}
+.ert-format-key__row.clickable-icon {
+  grid-template-columns: var(--ert-iconBtn-size) minmax(0, 1fr) auto 76px;
+  width: 100%;
   color: var(--text-normal);
 }
 .ert-format-key__choices {
-  display: grid;
-  grid-template-columns: 28px auto minmax(0, 1fr);
-  align-items: center;
-  gap: 0 var(--size-4-2);
-  min-height: 24px;
-  padding: 0 var(--size-2-1);
+  grid-template-columns: var(--ert-iconBtn-size) auto minmax(0, 1fr);
+}
+:is(.ert-format-key__label, .ert-format-key__typed) {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .ert-format-key__label {
-  overflow: hidden;
-  color: var(--text-normal);
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1.25;
   text-align: left;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 .ert-format-key__hotkey {
@@ -1410,12 +1248,10 @@
   white-space: nowrap;
 }
 .ert-format-key__typed {
-  overflow: hidden;
   color: var(--text-faint);
   font-family: var(--font-monospace);
   font-size: 11px;
   text-align: right;
-  text-overflow: ellipsis;
   white-space: pre;
 }
 .ert-format-key__choice-list {
@@ -1423,35 +1259,21 @@
   justify-content: flex-end;
   gap: var(--size-2-1);
 }
-.ert-format-key__level.clickable-icon {
-  width: 26px;
-  height: 22px;
-  padding: 0;
-  color: var(--text-muted);
-  font-size: 11px;
-  font-weight: 700;
-}
-.ert-format-key__dot.clickable-icon {
+:is(.ert-format-key__level, .ert-format-key__dot).clickable-icon {
   width: 22px;
   height: 22px;
   padding: 0;
 }
+.ert-format-key__level.clickable-icon {
+  width: 26px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
 .ert-format-key__dot.clickable-icon::before {
   content: "";
-  width: 12px;
-  height: 12px;
   border-radius: 50%;
   background: var(--ert-format-dot);
-}
-.ert-format-key__callouts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--size-2-2);
-}
-.ert-format-key__callout.clickable-icon {
-  height: auto;
-  padding: 0;
-  border-radius: var(--radius-s);
 }
 .ert-format-key__callout .callout {
   display: inline-flex;
@@ -1460,22 +1282,23 @@
   border-radius: var(--radius-s);
   mix-blend-mode: normal;
 }
+.ert-format-key__callout.clickable-icon,
+.ert-format-key__callout .callout-title {
+  padding: 0;
+}
 .ert-format-key__callout .callout-title {
   gap: var(--size-2-2);
-  padding: 0;
   font-size: 11px;
   font-weight: 700;
   line-height: 1.3;
 }
+.ert-format-key__dot.clickable-icon::before,
 .ert-format-key__callout .callout-icon svg {
   width: 12px;
   height: 12px;
 }
 .ert-format-key__note {
   margin-top: var(--size-4-2);
-  color: var(--text-muted);
-  font-size: 11px;
-  font-weight: 500;
   line-height: 1.35;
 }
 .ert-format-key button:disabled,
@@ -1484,35 +1307,39 @@
   pointer-events: none;
 }
 /* Panels retain the active Obsidian theme and the timeline's subplot colors. */
-.ert-timetable-panels__toolbar { flex-wrap: wrap; position: sticky; top: 0; left: 0; z-index: 10; display: flex; gap: var(--size-4-2); align-items: center; padding: var(--size-4-2); background: var(--background-primary); }
-.ert-timetable__bases-caption { color: var(--text-muted); font-size: var(--font-ui-small); white-space: nowrap; }
-.ert-timetable__bases-help { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; color: var(--text-muted); background: transparent; box-shadow: none; }
-.ert-timetable__bases-help:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
-.ert-timetable__bases-help .svg-icon { width: 16px; height: 16px; }
+:is(.ert-timetable-panels__toolbar, .ert-timetable-panels__options, .ert-timetable-panels__mode-group) { flex-wrap: wrap; align-items: center; gap: var(--size-4-2); }
+.ert-timetable-panels__toolbar { display: flex; position: sticky; top: 0; left: 0; z-index: 10; padding: var(--size-4-2); background: var(--background-primary); }
+.ert-timetable-panels__options { display: flex; justify-content: flex-end; margin-left: auto; max-width: 100%; }
+.ert-timetable-panels__mode-group { display: inline-flex; max-width: 100%; }
 .ert-timetable-panels__toolbar button[aria-pressed="true"] { background: var(--interactive-accent); color: var(--text-on-accent); }
-.ert-timetable .ert-timetable-panels__view-switch, .ert-timetable .ert-outline-workspace-button { display: inline-flex; align-items: center; gap: 7px; }
-.ert-timetable-panels__view-switch > span, .ert-outline-workspace-button > span, .ert-timetable-panels__mode-label > span { display: inline-flex; align-items: center; }
-.ert-timetable .ert-timetable-panels__view-switch .svg-icon, .ert-timetable .ert-outline-workspace-button .svg-icon { width: 16px; height: 16px; }
+
+/* Bases can move the caption and help button out of the Timetable root. */
+:is(.ert-timetable__bases-caption, .ert-timetable-panels__image-choice, .ert-timetable-panels__size) { color: var(--text-muted); font-size: var(--ert-control-font-size); white-space: nowrap; }
+.ert-timetable__bases-help { display: inline-flex; align-items: center; justify-content: center; width: var(--ert-iconBtn-size); height: var(--ert-iconBtn-size); padding: 0; color: var(--ert-iconBtn-color); background: transparent; box-shadow: none; }
+.ert-timetable__bases-help:hover { color: var(--ert-iconBtn-hover-color); background: var(--background-modifier-hover); }
+:is(.ert-timetable__bases-help, .ert-timetable__book-selector) .svg-icon,
+.ert-timetable :is(.ert-timetable-panels__view-switch, .ert-outline-workspace-button) .svg-icon { width: 16px; height: 16px; }
+
+.ert-timetable :is(.ert-timetable-panels__view-switch, .ert-outline-workspace-button, .ert-timetable-panels__mode-label, .ert-timetable__book-selector),
+:is(.ert-timetable-panels__view-switch, .ert-outline-workspace-button, .ert-timetable-panels__mode-label) > span { display: inline-flex; align-items: center; }
+.ert-timetable :is(.ert-timetable-panels__view-switch, .ert-outline-workspace-button) { gap: var(--ert-card-space-md); }
 .ert-timetable .ert-outline-workspace-button { border: 1px solid var(--interactive-accent); color: var(--text-accent); background: var(--background-secondary); font-weight: var(--font-semibold); }
-.ert-outline-workspace-button__caret { display: inline-flex; margin-left: 3px; }
-.ert-timetable .ert-timetable-panels__mode-label { display: inline-flex; align-items: center; gap: 6px; background: transparent; box-shadow: none; color: var(--text-muted); }
-.ert-timetable-panels__mode-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--size-4-2); max-width: 100%; }
-.ert-timetable .ert-timetable__book-selector { display: inline-flex; align-items: center; gap: 4px; color: var(--text-muted); min-width: 0; }
+.ert-outline-workspace-button__caret { margin-left: var(--ert-card-space-xs); }
+.ert-timetable .ert-timetable__book-selector { gap: var(--size-4-1); color: var(--text-muted); min-width: 0; }
 .ert-timetable__book-selector > span:not([hidden]) { display: inline-flex; }
-.ert-timetable__book-selector .svg-icon { width: 16px; height: 16px; }
+.ert-timetable .ert-timetable-panels__mode-label { gap: var(--size-2-3); background: transparent; box-shadow: none; color: var(--text-muted); }
+.ert-timetable-panels__mode-label { font-size: var(--ert-control-font-size); line-height: 1.3; padding-inline: var(--size-4-1); }
 .ert-timetable-panels__mode-label .svg-icon { width: 15px; height: 15px; }
 .ert-timetable-panels__mode-caption { font-size: inherit; font-weight: var(--font-semibold); text-transform: uppercase; letter-spacing: .06em; }
-.ert-timetable-panels__mode-label { display: inline-flex; align-items: center; gap: var(--size-4-1); color: var(--text-muted); font-size: var(--font-ui-small); line-height: 1.3; padding-inline: var(--size-4-1); }
-.ert-timetable-panels__image-choice, .ert-timetable-panels__size { display: inline-flex; align-items: center; gap: var(--size-4-1); color: var(--text-muted); font-size: var(--font-ui-small); white-space: nowrap; }
-.ert-timetable-panels__options { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--size-4-2); margin-left: auto; max-width: 100%; }
 .ert-timetable-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-items: stretch; gap: var(--size-4-3); padding: var(--size-4-3); }
 .ert-timetable-panels.is-small { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
 .ert-timetable-panels.is-large { grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); }
 .ert-timetable-panels__group { grid-column: 1 / -1; margin: var(--size-4-3) 0 0; color: var(--text-muted); }
 .ert-timetable-panels__empty-act, .ert-timetable__empty-act td { color: var(--text-muted); border: 1px dashed var(--background-modifier-border); border-radius: var(--radius-m); padding: var(--size-4-4); }
+.ert-timetable-panels__editor .ert-timetable-panels__save,
 .ert-ui button.ert-sketch-move-primary { background: var(--interactive-accent); color: var(--text-on-accent); }
 .ert-ui button.ert-sketch-move-primary:hover { background: var(--interactive-accent-hover); }
-.ert-timetable-panels__panel { position: relative; display: flex; flex-direction: column; gap: var(--size-4-2); min-width: 0; padding: var(--size-4-5); border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m); background: var(--background-primary); }
+.ert-timetable-panels__panel { position: relative; display: flex; flex-direction: column; gap: var(--size-4-2); min-width: 0; padding: var(--size-4-5); border: 1px solid var(--ert-panel-border); border-radius: var(--radius-m); background: var(--background-primary); }
 .ert-timetable .ert-timetable-panels__reader { display: none; padding: var(--size-4-5); }
 /* Turned over, a panel hides its whole front in this one rule: every picture, title, overlay and gradient inside it,
    and its own outline, tint and drag marks. Only the back opts back in, laid over the card, so no size, image choice
@@ -1522,29 +1349,25 @@
 .ert-timetable .ert-timetable-panels__panel.is-reader-open > .ert-timetable-panels__reader {
     visibility: visible; position: absolute; inset: 0; box-sizing: border-box;
     display: flex; flex-direction: column; min-height: 0; gap: var(--size-4-2);
-    border: 1px solid var(--background-modifier-border); border-radius: calc(var(--radius-m) - 1px);
+    border: 1px solid var(--ert-panel-border); border-radius: calc(var(--radius-m) - var(--ert-gap-3xs));
     color: var(--text-normal); background: var(--background-primary);
 }
-/* A turned-over panel paints nothing of its own, so a drop on it marks its back: an accent border and a bar on the
-   side where the scene will land. */
-.ert-timetable .ert-timetable-panels__panel.is-reader-open.ert-timetable__drop-before > .ert-timetable-panels__reader { border-color: var(--interactive-accent); box-shadow: inset 5px 0 var(--interactive-accent); }
-.ert-timetable .ert-timetable-panels__panel.is-reader-open.ert-timetable__drop-after > .ert-timetable-panels__reader { border-color: var(--interactive-accent); box-shadow: inset -5px 0 var(--interactive-accent); }
 .ert-timetable .ert-timetable-panels__reader-bar { display: flex; justify-content: flex-end; align-items: center; gap: var(--size-4-2); }
 /* The paragraph rail sits left of the native scrollbar's lane, and the text stops before the rail. */
 .ert-timetable .ert-timetable-panels__reader-frame { --ert-reader-scrollbar-room: 14px; --ert-reader-rail-width: 20px; position: relative; flex: 1 1 auto; min-height: 0; }
 .ert-timetable .ert-timetable-panels__reader-text { position: relative; z-index: 1; height: 100%; min-height: 0; overflow: auto; overscroll-behavior: contain; padding-inline-end: calc(var(--ert-reader-scrollbar-room) + var(--ert-reader-rail-width) + var(--size-4-2)); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; cursor: text; }
 .ert-timetable .ert-timetable-panels__reader-rail { position: absolute; z-index: 2; inset: 0 var(--ert-reader-scrollbar-room) 0 auto; width: var(--ert-reader-rail-width); display: none; cursor: pointer; }
 .ert-timetable .ert-timetable-panels__reader-frame.is-scrollable .ert-timetable-panels__reader-rail { display: block; }
-/* Read paragraphs light, unread dim, the paragraph at the top of the view in the scene's subplot color. */
+/* Caps stay widest even at the current paragraph. Current color takes precedence over hover. */
 .ert-timetable .ert-timetable-panels__reader-rail-tick { position: absolute; left: 2px; top: var(--ert-reader-rail-at); width: 7px; height: 2px; border-radius: 1px; background: var(--text-faint); opacity: .6; pointer-events: none; }
 .ert-timetable .ert-timetable-panels__reader-rail-tick.is-dialogue { width: 10px; }
-.ert-timetable .ert-timetable-panels__reader-rail-tick.is-long { width: 14px; }
+.ert-timetable .ert-timetable-panels__reader-rail-tick:is(.is-long, .is-current) { width: 14px; }
 .ert-timetable .ert-timetable-panels__reader-rail-tick.is-cap { width: 18px; }
-.ert-timetable .ert-timetable-panels__reader-rail-tick.is-read { background: var(--text-muted); opacity: 1; }
-.ert-timetable .ert-timetable-panels__reader-rail-tick.is-hovered { background: var(--text-normal); opacity: 1; }
-.ert-timetable .ert-timetable-panels__reader-rail-tick.is-current { width: 14px; height: 3px; background: var(--ert-reader-rail-color); opacity: 1; }
-.ert-timetable .ert-timetable-panels__reader-rail-tick.is-current.is-cap { width: 18px; }
-.ert-timetable .ert-timetable-panels__reader-rail-label { position: absolute; z-index: 3; top: var(--ert-reader-rail-label-top); right: calc(var(--ert-reader-scrollbar-room) + var(--ert-reader-rail-width) + 4px); max-width: 70%; overflow: hidden; padding: 2px 6px; border-radius: var(--radius-s); color: var(--text-muted); background: var(--background-secondary); font-size: var(--font-ui-smaller); white-space: nowrap; text-overflow: ellipsis; transform: translateY(-50%); opacity: 0; pointer-events: none; }
+.ert-timetable .ert-timetable-panels__reader-rail-tick:is(.is-read, .is-hovered, .is-current) { opacity: 1; }
+.ert-timetable .ert-timetable-panels__reader-rail-tick.is-read { background: var(--text-muted); }
+.ert-timetable .ert-timetable-panels__reader-rail-tick.is-hovered { background: var(--text-normal); }
+.ert-timetable .ert-timetable-panels__reader-rail-tick.is-current { height: 3px; background: var(--ert-reader-rail-color); }
+.ert-timetable .ert-timetable-panels__reader-rail-label { position: absolute; z-index: 3; top: var(--ert-reader-rail-label-top); right: calc(var(--ert-reader-scrollbar-room) + var(--ert-reader-rail-width) + var(--ert-gap-xs)); max-width: 70%; padding: var(--size-2-1) var(--size-2-3); border-radius: var(--radius-s); color: var(--text-muted); background: var(--background-secondary); font-size: var(--font-ui-smaller); transform: translateY(-50%); opacity: 0; pointer-events: none; }
 .ert-timetable .ert-timetable-panels__reader-rail-label.is-visible { opacity: .95; }
 ::highlight(ert-reader-sentence) { background: color-mix(in srgb, var(--interactive-accent) 25%, transparent); }
 .ert-timetable .ert-timetable-panels.is-small .ert-timetable-panels__reader { padding: var(--size-4-3); }
@@ -1552,31 +1375,57 @@
 .ert-timetable .ert-timetable-panels__panel { height: auto; cursor: default; }
 .ert-timetable .ert-timetable-panels:not(.is-outline) .ert-timetable-panels__panel.is-sketch { border-style: dashed; }
 .ert-timetable .ert-timetable-panels:not(.is-outline) .ert-timetable-panels__panel.is-current { outline: 2px solid var(--interactive-accent); outline-offset: -2px; }
-.ert-timetable button.ert-timetable-panels__promote { position: absolute; z-index: 3; top: 4px; right: 36px; width: 28px; height: 28px; padding: 5px; color: var(--text-muted); background: transparent; box-shadow: none; opacity: 0; }
-.ert-timetable .ert-timetable-panels__panel:hover .ert-timetable-panels__promote,
-.ert-timetable .ert-timetable-panels__panel:focus-within .ert-timetable-panels__promote { opacity: 1; }
-.ert-timetable button.ert-timetable-panels__promote:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
+/* Sketch and Outline actions keep the standard Instrument Panel target. */
+.ert-timetable button:is(.ert-timetable-panels__promote, .ert-timetable-panels__open, .ert-timetable-panels__image-menu) {
+    position: absolute; width: var(--ert-iconBtn-size); height: var(--ert-iconBtn-size); color: var(--ert-iconBtn-color);
+}
+.ert-timetable button:is(.ert-timetable-panels__promote, .ert-timetable-panels__open) {
+    padding: var(--ert-card-space-sm); background: transparent; box-shadow: none;
+}
+.ert-timetable button.ert-timetable-panels__open { top: var(--size-4-3); right: var(--size-4-3); }
+.ert-timetable button.ert-timetable-panels__promote { z-index: 3; top: var(--size-4-1); right: var(--size-4-9); opacity: 0; }
+.ert-timetable button.ert-timetable-panels__image-menu,
+.ert-canvas-story-card__image-menu { padding: var(--size-4-1); opacity: 0; }
+.ert-timetable button.ert-timetable-panels__image-menu { z-index: 4; top: var(--size-4-1); right: 72px; }
+.ert-canvas-story-card__image-menu { position: absolute; z-index: 5; right: var(--size-4-2); bottom: var(--size-4-2); pointer-events: auto; }
+.ert-timetable .ert-timetable-panels__panel:is(:hover, :focus-within) :is(.ert-timetable-panels__promote, .ert-timetable-panels__image-menu),
+.ert-canvas-story-node:is(:hover, :focus-within) .ert-canvas-story-card__image-menu { opacity: 1; }
+.ert-timetable button:is(.ert-timetable-panels__promote, .ert-timetable-panels__open):hover,
+.ert-timetable .is-scene .ert-timetable-panels__scene-actions > button.clickable-icon:hover { color: var(--ert-iconBtn-hover-color); background: var(--background-modifier-hover); }
 .ert-timetable .ert-timetable-panels__panel.is-linked {
   background: color-mix(in srgb, var(--ert-timetable-link-color, var(--interactive-accent)) 30%, transparent);
   box-shadow: inset 4px 0 0 var(--ert-timetable-link-color, var(--interactive-accent));
 }
 .ert-timetable-panels__header, .ert-timetable-panels__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-4-2); }
 .ert-timetable-panels__header { padding-right: 24px; }
-.ert-timetable button.ert-timetable-panels__open { position: absolute; top: var(--size-4-3); right: var(--size-4-3); width: 28px; height: 28px; padding: 5px; color: var(--text-muted); background: transparent; box-shadow: none; }
-.ert-timetable button.ert-timetable-panels__open:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
-.ert-timetable .ert-timetable-panels__cover { position: relative; flex: 0 0 88px; width: 88px; height: 88px; padding: 0; overflow: hidden; border: 2px solid var(--ert-timetable-link-color, var(--ert-timetable-portrait-color, var(--background-modifier-border))); border-radius: var(--radius-s); background: var(--background-secondary); box-shadow: none; }
-.ert-timetable-panels__cover-image { width: 100%; height: 100%; object-fit: cover; object-position: var(--ert-image-x, 50%) var(--ert-image-y, 50%); display: block; }
+/* Timetable frames and Canvas art share the crop and clipping, with different borders and sizes. */
+.ert-timetable .ert-timetable-panels__cover,
+.ert-timetable button.ert-timetable-panels__inset,
+.ert-canvas-story-card__art { overflow: hidden; background: var(--background-secondary); }
+.ert-timetable .ert-timetable-panels__cover,
+.ert-timetable button.ert-timetable-panels__inset { padding: 0; border-radius: var(--radius-s); }
+.ert-timetable .ert-timetable-panels__cover {
+    position: relative; flex: 0 0 88px; width: 88px; height: 88px; box-shadow: none;
+    border: 2px solid var(--ert-timetable-link-color, var(--ert-timetable-portrait-color, var(--ert-panel-border)));
+}
+.ert-timetable .has-landscape-portrait .ert-timetable-panels__cover { flex-basis: 120px; width: 120px; }
+.ert-timetable button.ert-timetable-panels__inset,
+.ert-canvas-story-card__art { display: flex; align-items: center; justify-content: center; color: var(--text-muted); }
+.ert-timetable button.ert-timetable-panels__inset { width: 48px; height: 48px; border: 2px solid var(--background-primary); box-shadow: var(--shadow-s); }
+.ert-timetable-panels__cover-image, .ert-timetable-panels__inset img { display: block; }
+.ert-timetable-panels__cover-image, :is(.ert-timetable-panels__inset, .ert-canvas-story-card__art) img {
+    width: 100%; height: 100%; object-fit: cover; object-position: var(--ert-image-x, 50%) var(--ert-image-y, 50%);
+}
+.ert-timetable-panels__cover-image.is-fit, :is(.ert-timetable-panels__inset, .ert-canvas-story-card__art) img.is-fit { object-fit: contain; object-position: center; }
 .ert-timetable-panels__cover.is-missing .ert-timetable-panels__cover-image { visibility: hidden; }
-.ert-timetable-panels__cover > .svg-icon { position: absolute; top: 4px; left: 4px; z-index: 1; width: 22px; height: 22px; padding: 3px; border-radius: var(--radius-s); color: white; background: rgb(0 0 0 / 55%); }
+.ert-timetable-panels__cover > .svg-icon { position: absolute; top: var(--ert-gap-xs); left: var(--ert-gap-xs); z-index: 1; width: 22px; height: 22px; padding: var(--ert-card-space-xs); border-radius: var(--radius-s); color: white; background: rgb(0 0 0 / 55%); }
 .ert-timetable-panels__cover-placeholder { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; color: var(--text-faint); }
 .ert-timetable-panels__cover.is-missing .ert-timetable-panels__cover-placeholder { display: flex; }
 .ert-timetable-panels__cover-placeholder .svg-icon { width: 32px; height: 32px; }
-.ert-timetable-panels__cover-number { position: absolute; z-index: 2; left: 4px; bottom: 4px; padding: 1px 5px; border-radius: var(--radius-s); color: rgb(255 255 255 / 90%); background: rgb(0 0 0 / 55%); font-size: 1.25em; font-weight: 800; line-height: 1.1; pointer-events: none; }
-.ert-timetable-panels__cover:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 2px; }
+.ert-timetable-panels__cover-number { position: absolute; z-index: 2; left: var(--ert-gap-xs); bottom: var(--ert-gap-xs); padding: var(--ert-gap-3xs) var(--ert-card-space-sm); border-radius: var(--radius-s); color: rgb(255 255 255 / 90%); background: rgb(0 0 0 / 55%); font-size: 1.25em; font-weight: 800; line-height: 1.1; pointer-events: none; }
 .ert-timetable-panels__heading { flex: 1 1 120px; min-width: 0; display: flex; flex-direction: column; gap: var(--size-4-2); }
-.ert-timetable-panels__panel.is-sketch .ert-timetable-panels__header.has-sketch-actions { padding-right: 0; }
 .ert-timetable-panels__sketch-actions { display: flex; align-items: center; gap: var(--size-4-2); }
-.ert-timetable .ert-timetable-panels__sketch-actions button.ert-timetable-panels__open { position: static; flex: none; }
+.ert-timetable .ert-timetable-panels__sketch-actions button.ert-timetable-panels__open { flex: none; }
 .ert-timetable .ert-timetable-panels:not(.is-outline) .ert-timetable-panels__panel:not(.is-scene) { overflow: hidden; padding-top: calc(var(--size-4-6) + var(--size-4-2)); }
 .ert-timetable .ert-timetable-panels:not(.is-outline):not(.is-small) .ert-timetable-panels__panel { box-sizing: border-box; height: 280px; min-height: 0; overflow-x: hidden; overflow-y: auto; }
 .ert-timetable .ert-timetable-panels.is-large:not(.is-outline) .ert-timetable-panels__panel { height: 400px; }
@@ -1584,65 +1433,75 @@
 .ert-timetable .ert-timetable-panels:not(.is-outline) .ert-timetable-panels__panel > :not(.ert-timetable-panels__backdrop) { flex-shrink: 0; }
 .ert-timetable .ert-timetable-panels:not(.is-outline):not(.is-small) .ert-timetable-panels__panel.is-scene:not(.is-editing-synopsis) { overflow: hidden; }
 /* The scene's buttons stand in a column at the top right, so the header gives up one button's width, not a row's. */
-.ert-timetable .ert-timetable-panels:not(.is-outline):not(.is-small) .is-scene .ert-timetable-panels__header { max-height: 40%; overflow-y: auto; padding-right: 40px; }
+.ert-timetable .ert-timetable-panels:not(.is-outline):not(.is-small) .is-scene .ert-timetable-panels__header { align-items: flex-start; max-height: 40%; overflow-y: auto; padding-right: 40px; }
 .ert-timetable .ert-timetable-panels:not(.is-outline):not(.is-small) .is-scene .ert-timetable-panels__meta { max-height: 3em; overflow-y: auto; }
 .ert-timetable .ert-timetable-panels:not(.is-outline):not(.is-small) .is-scene .ert-timetable-panels__characters { max-height: 3.5em; overflow-y: auto; scrollbar-width: thin; }
 .ert-timetable .ert-timetable-panels:not(.is-outline):not(.is-small) .is-scene button.ert-timetable-panels__synopsis:not(.is-empty) { display: block; flex: 0 1 auto; min-height: 2.5em; overflow-y: auto; scrollbar-width: thin; }
 .ert-timetable .ert-timetable-panels:not(.is-outline) .ert-timetable-panels__panel:not(.is-scene):not(.is-linked) { background: var(--background-secondary); border-color: var(--background-modifier-border-hover); }
 .ert-timetable .ert-timetable-panels:not(.is-outline) .ert-timetable-panels__panel:not(.is-scene) .ert-timetable-panels__header { padding-right: 0; }
-.ert-timetable .ert-timetable-panels:not(.is-outline) .is-sketch .ert-timetable__drag { position: absolute; z-index: 2; top: 4px; left: 4px; }
-.ert-timetable .ert-timetable-panels:not(.is-outline) .ert-timetable-panels__panel:not(.is-scene) .ert-timetable-panels__open { position: absolute; z-index: 2; top: 4px; right: 4px; opacity: 0; }
-.ert-timetable .ert-timetable-panels:not(.is-outline) .ert-timetable-panels__panel:not(.is-scene):hover .ert-timetable-panels__open,
-.ert-timetable .ert-timetable-panels:not(.is-outline) .ert-timetable-panels__panel:not(.is-scene):focus-within .ert-timetable-panels__open { opacity: 1; }
+.ert-timetable .ert-timetable-panels:not(.is-outline) .is-sketch .ert-timetable__drag { position: absolute; z-index: 2; top: var(--ert-gap-xs); left: var(--ert-gap-xs); }
+/* Scene panels use the persistent Read and More buttons instead of Open. */
+.ert-timetable .ert-timetable-panels:not(.is-outline) .ert-timetable-panels__open { z-index: 2; top: var(--ert-gap-xs); right: var(--ert-gap-xs); opacity: 0; }
+.ert-timetable .ert-timetable-panels:not(.is-outline) .ert-timetable-panels__panel:is(:hover, :focus-within) .ert-timetable-panels__open { opacity: 1; }
 .ert-timetable-panels__watermark { position: absolute; right: var(--size-4-4); bottom: var(--size-4-4); color: var(--text-muted); opacity: 0.09; pointer-events: none; }
+.ert-timetable-panels__panel.has-drawer > .ert-timetable-panels__watermark { display: none; }
 .ert-timetable-panels__watermark .svg-icon { width: 64px; height: 64px; }
-.ert-timetable .ert-timetable-panels__image-insets { position: absolute; z-index: 2; top: 42px; right: 8px; display: flex; flex-direction: column; gap: 6px; }
-.ert-timetable .ert-timetable-panels:not(.is-small):not(.is-outline) .is-scene .ert-timetable-panels__header { align-items: flex-start; }
+.ert-timetable .ert-timetable-panels__image-insets { position: absolute; z-index: 2; top: 42px; right: 8px; display: flex; flex-direction: column; gap: var(--size-2-3); }
 .ert-timetable .ert-timetable-panels.is-small .ert-timetable-panels__panel.has-image-insets .ert-timetable-panels__heading { right: 72px; }
-.ert-timetable button.ert-timetable-panels__inset { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; overflow: hidden; border: 2px solid var(--background-primary); border-radius: var(--radius-s); background: var(--background-secondary); color: var(--text-muted); box-shadow: var(--shadow-s); }
-.ert-timetable-panels__inset img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: var(--ert-image-x, 50%) var(--ert-image-y, 50%); }
-.ert-timetable-panels__inset img.is-fit { object-fit: contain; object-position: center; }
 .ert-timetable-panels__inset.is-missing .svg-icon { width: 24px; height: 24px; }
 .ert-timetable-panels__title-line { display: flex; align-items: baseline; gap: var(--size-4-2); min-width: 0; }
 .ert-timetable-panels__title-line strong { min-width: 0; }
 .ert-timetable-panels__title { font-family: Inter, var(--font-interface), sans-serif; font-size: 1.45em; font-weight: 800; letter-spacing: -0.035em; line-height: 1.1; overflow-wrap: anywhere; }
-.ert-timetable-panels__date { display: flex; align-items: center; gap: var(--size-4-1); font-size: var(--font-ui-small); font-weight: 600; color: var(--text-muted); }
+:is(.ert-timetable-panels__date, .ert-timetable-panels__characters) { display: flex; align-items: center; gap: var(--size-4-1); }
+.ert-timetable-panels__date { font-weight: 600; }
 .ert-timetable-panels__date-icon { display: inline-flex; flex: none; }
 .ert-timetable-panels__date-icon .svg-icon { width: 14px; height: 14px; }
-.ert-timetable-panels__characters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-4-1); }
-.ert-timetable-panels__character { display: inline-flex; align-items: center; gap: var(--size-4-1); color: var(--text-muted); font-size: var(--font-ui-small); }
-.ert-timetable-panels__character[hidden] { display: none; }
-.ert-timetable-panels__character .ert-timetable__character-separator { color: var(--text-muted); font-size: 1.4em; font-weight: 700; line-height: 1; }
-.ert-timetable-panels__portrait { width: 20px; height: 20px; object-fit: cover; border-radius: var(--radius-s); }
-.ert-timetable button.ert-timetable-panels__characters-more { height: auto; min-height: 24px; padding: var(--size-4-1) var(--size-4-2); border-radius: var(--radius-s); background: var(--background-modifier-hover); color: var(--text-accent); box-shadow: none; font-size: var(--font-ui-small); }
-.ert-timetable-panels__act { color: var(--text-muted); }
-.ert-timetable-panels__number, .ert-timetable-panels__kind, .ert-timetable-panels__meta { color: var(--text-muted); font-size: var(--font-ui-small); }
+.ert-timetable-panels__characters { flex-wrap: wrap; }
+:is(.ert-timetable-panels__character, .ert-timetable-panels__subplot)[hidden] { display: none; }
+.ert-timetable-panels__character .ert-timetable__character-separator { color: inherit; font-size: 1.4em; font-weight: 700; line-height: 1; }
+.ert-timetable button:is(.ert-timetable-panels__characters-more, .ert-timetable-panels__synopsis) { height: auto; box-shadow: none; }
+.ert-timetable button.ert-timetable-panels__characters-more { min-height: 24px; padding: var(--size-4-1) var(--size-4-2); border-radius: var(--radius-s); background: var(--background-modifier-hover); color: var(--text-accent); font-size: var(--ert-control-font-size); }
+:is(.ert-timetable-panels__number, .ert-timetable-panels__kind, .ert-timetable-panels__meta, .ert-timetable-panels__date,
+    .ert-timetable-panels__character, .ert-outline-documents__label, .ert-outline-documents__position) {
+  color: var(--text-muted);
+  font-size: var(--ert-control-font-size);
+}
 .ert-timetable-panels__subplot { border-left: 3px solid var(--ert-timetable-panel-color, var(--background-modifier-border)); padding-left: var(--size-4-2); }
-.ert-timetable button.ert-timetable-panels__synopsis { height: auto; min-height: 3em; justify-content: flex-start; white-space: pre-wrap; text-align: left; line-height: 1.5; background: transparent; box-shadow: none; color: var(--text-normal); }
+.ert-timetable button.ert-timetable-panels__synopsis,
+.ert-timetable-panels__purpose { white-space: pre-wrap; line-height: 1.5; }
+.ert-timetable button.ert-timetable-panels__synopsis { min-height: 3em; justify-content: flex-start; text-align: left; background: transparent; color: var(--text-normal); }
 .ert-timetable button.ert-timetable-panels__synopsis.is-empty { align-self: flex-start; min-height: 0; padding: var(--size-4-1) var(--size-4-3); border-radius: 999px; background: var(--background-secondary); color: var(--text-muted); }
 .ert-timetable button.ert-timetable-panels__synopsis.is-empty:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
-.ert-timetable-panels__purpose { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
-.ert-timetable-panels__preview { white-space: pre-wrap; overflow: hidden; max-height: 5em; color: var(--text-muted); }
-.ert-timetable-panels__panel .ert-timetable__drawer-row, .ert-timetable-panels__panel .ert-timetable__drawer, .ert-timetable-panels__panel .ert-timetable__drawer-bar { min-width: 0; max-width: 100%; }
-.ert-timetable-panels__panel .ert-timetable__drawer-field { min-width: 0; max-width: 100%; }
+.ert-timetable-panels__purpose { overflow-wrap: anywhere; }
+:is(.ert-outline-import-preview, .ert-timetable-panels__preview) { white-space: pre-wrap; color: var(--text-muted); }
+.ert-timetable-panels__preview { overflow: hidden; max-height: 5em; }
+.ert-timetable-panels__panel :is(.ert-timetable__drawer-row, .ert-timetable__drawer, .ert-timetable__drawer-bar, .ert-timetable__drawer-field),
 .ert-timetable-panels__panel .ert-timetable__drawer-field input { min-width: 0; max-width: 100%; }
 .ert-timetable-panels__panel .ert-timetable__drawer-actions { max-width: 100%; flex-wrap: wrap; }
-.ert-timetable-panels__editor textarea { width: 100%; min-height: 7em; resize: vertical; }
+.ert-timetable-panels__editor textarea, .ert-outline-import-editor { width: 100%; resize: vertical; }
+.ert-timetable-panels__editor textarea { min-height: 7em; }
 .ert-timetable-panels__editor button { margin: var(--size-4-2) var(--size-4-2) 0 0; }
-.ert-timetable-panels__editor .ert-timetable-panels__save { background: var(--interactive-accent); color: var(--text-on-accent); }
 .ert-timetable__drag { cursor: grab; flex: none; }
 .ert-timetable .ert-timetable__drag[aria-disabled="true"] { opacity: 1; }
 .ert-timetable__drag.is-unavailable { cursor: not-allowed; }
 .ert-timetable__drag.is-unavailable .svg-icon { opacity: 0.55; }
 .ert-timetable__drag:active { cursor: grabbing; }
-.ert-timetable__drop-before { box-shadow: inset 0 3px var(--interactive-accent); }
-.ert-timetable__drop-after { box-shadow: inset 0 -3px var(--interactive-accent); }
-/* Dropping on a panel (Eric, 2026-12-01: "dragging should make it clear where the drop is taking place"): the scene
-   lands in the gap before the panel, a beat or sketch can land after it, and a solid bar fills that side of the gap.
-   It is the panel's own outer shadow, so the panel's clipping and its picture can't hide it. A panel the subplot key
-   has faded comes back to full strength while it is the target, so its bar is as clear as any other. */
-.ert-timetable .ert-timetable-panels:not(.is-outline) .ert-timetable-panels__panel.ert-timetable__drop-before { opacity: 1; box-shadow: -9px 0 0 -3px var(--interactive-accent); }
-.ert-timetable .ert-timetable-panels:not(.is-outline) .ert-timetable-panels__panel.ert-timetable__drop-after { opacity: 1; box-shadow: 9px 0 0 -3px var(--interactive-accent); }
+
+/* Rows and Outline mark the top or bottom. Cards mark the left or right gap.
+   A reader hides the card front, so its edge is painted inside the back instead. */
+.ert-timetable__drop-before { --_drop-side: -1; }
+.ert-timetable__drop-after { --_drop-side: 1; }
+:is(.ert-timetable__drop-before, .ert-timetable__drop-after) {
+    box-shadow: inset 0 calc(-3px * var(--_drop-side)) var(--interactive-accent);
+}
+.ert-timetable .ert-timetable-panels:not(.is-outline) .ert-timetable-panels__panel:is(.ert-timetable__drop-before, .ert-timetable__drop-after) {
+    opacity: 1;
+    box-shadow: calc(9px * var(--_drop-side)) 0 0 -3px var(--interactive-accent);
+}
+.ert-timetable .ert-timetable-panels__panel.is-reader-open:is(.ert-timetable__drop-before, .ert-timetable__drop-after) > .ert-timetable-panels__reader {
+    border-color: var(--interactive-accent);
+    box-shadow: inset calc(-5px * var(--_drop-side)) 0 var(--interactive-accent);
+}
 
 /* Optional story-focused presentation for native Canvas file nodes. */
 .ert-canvas-story-node:not(.is-editing) > [class~="canvas-node-container"] > [class~="canvas-node-content"],
@@ -1652,37 +1511,35 @@
 .ert-canvas-story-node.is-editing .ert-canvas-story-card { display: none; }
 .ert-canvas-story-card {
     border: 1px solid var(--background-modifier-border-hover);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 3%);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ert-color-white) 3%, transparent);
     box-sizing: border-box;
     position: absolute;
     inset: 0;
     z-index: 2;
     overflow: hidden;
-    padding: 16px 18px;
+    padding: var(--size-4-4) var(--ert-gap-roomy);
     pointer-events: none;
     color: var(--text-normal);
     background: color-mix(in srgb, var(--background-primary) 84%, var(--text-normal) 16%);
     border-radius: var(--radius-m);
 }
 .ert-canvas-story-card.is-sketch { border-style: dashed; border-color: var(--text-muted); }
-.ert-canvas-story-card.has-subplot { border-left: 5px solid var(--ert-canvas-subplot); }
-.ert-canvas-story-card.is-sketch.has-subplot { border-left-style: dashed; }
-.ert-canvas-story-card__meta { display: flex; align-items: center; gap: 7px; margin-bottom: 5px; min-width: 0; }
-.ert-canvas-story-card__subplots { display: flex; align-items: center; gap: 5px; flex: none; }
-.ert-canvas-story-card__subplot { width: 10px; height: 10px; border-radius: 50%; background: var(--ert-canvas-subplot); pointer-events: auto; }
-.ert-canvas-story-card__subplot-more { color: var(--text-muted); font-size: 10px; line-height: 1; pointer-events: auto; }
-.ert-canvas-story-card__overdue { position: absolute; top: 8px; right: 8px; display: flex; align-items: center; gap: 4px; padding: 3px 6px; border-radius: var(--radius-s); background: var(--background-secondary); color: var(--text-error); font-size: 10px; line-height: 1; pointer-events: auto; }
-.ert-canvas-story-card__overdue .svg-icon { width: 13px; height: 13px; }
-.ert-canvas-story-card__header { display: flex; gap: 16px; align-items: center; min-width: 0; }
+.ert-canvas-story-card.has-subplot { border-left-width: 5px; border-left-color: var(--ert-canvas-subplot); }
+:is(.ert-canvas-story-card__meta, .ert-canvas-story-card__subplots, .ert-canvas-story-card__overdue,
+    .ert-canvas-story-card__header) { display: flex; align-items: center; }
+.ert-canvas-story-card__meta { gap: var(--ert-card-space-md); margin-bottom: var(--ert-card-space-sm); min-width: 0; }
+.ert-canvas-story-card__subplots { gap: var(--ert-card-space-sm); flex: none; }
+.ert-canvas-story-card__subplot { border-radius: 50%; background: var(--ert-canvas-subplot); pointer-events: auto; }
+:is(.ert-canvas-story-card__subplot-more, .ert-canvas-story-card__overdue) { font-size: 10px; line-height: 1; pointer-events: auto; }
+.ert-canvas-story-card__subplot-more { color: var(--text-muted); }
+.ert-canvas-story-card__overdue { position: absolute; top: var(--ert-gap-sm); right: var(--ert-gap-sm); gap: var(--size-4-1); padding: var(--ert-card-space-xs) var(--size-2-3); border-radius: var(--radius-s); background: var(--background-secondary); color: var(--text-error); }
+.ert-canvas-story-card__header { gap: var(--size-4-4); min-width: 0; }
 .ert-canvas-story-card__art {
-    display: flex; align-items: center; justify-content: center;
-    flex: 0 0 64px; height: 64px; overflow: hidden;
-    color: var(--text-muted); background: var(--background-secondary);
-    border: 1px solid var(--background-modifier-border); border-radius: 8px;
+    flex: 0 0 64px; height: 64px;
+    border: 1px solid var(--ert-panel-border); border-radius: var(--ert-control-radius);
 }
+.ert-canvas-story-card.has-landscape-portrait .ert-canvas-story-card__art { width: 104px; flex-basis: 104px; }
 .ert-canvas-story-card__art svg { width: 27px; height: 27px; }
-.ert-canvas-story-card__art img { width: 100%; height: 100%; object-fit: cover; object-position: var(--ert-image-x, 50%) var(--ert-image-y, 50%); }
-.ert-canvas-story-card__art img.is-fit { object-fit: contain; object-position: center; }
 /* Place + character: the character tile sits close beside its place. */
 .ert-canvas-story-card__art + .ert-canvas-story-card__art { margin-inline-start: -8px; }
 .ert-canvas-story-card__heading { min-width: 0; }
@@ -1692,7 +1549,7 @@
 
 /* Keep Canvas selection and connection hit targets native. */
 .ert-canvas-story-node:not(.is-selected) {
-    box-shadow: 0 4px 14px rgb(0 0 0 / 18%);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--rt-legacy-black) 18%, transparent);
 }
 .ert-canvas-card-view [class~="canvas-display-path"],
 .ert-canvas-card-view [class~="canvas-arrow"] {
@@ -1713,128 +1570,123 @@
 
 /* Outline keeps the Timetable's shared editing and placement controls. */
 .ert-timetable-panels.is-outline { grid-template-columns: minmax(0, 1fr); gap: 0; }
-.ert-timetable .is-outline .ert-timetable-panels__panel { border: 0; border-bottom: 1px solid var(--background-modifier-border); border-radius: 0; padding: var(--size-4-3) 0; }
-.ert-timetable .is-outline .ert-timetable-panels__header { gap: 4px; padding-inline-start: 40px; }
-.ert-timetable .is-outline .ert-timetable__drag { position: absolute; left: 0; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; }
-.ert-timetable .is-outline .ert-timetable__drag .svg-icon { position: static; width: 36px; height: 36px; padding: 0; }
-.ert-timetable .is-outline .ert-timetable-panels__synopsis,
-.ert-timetable .is-outline .ert-timetable-panels__preview,
-.ert-timetable .is-outline .ert-timetable-panels__purpose,
-.ert-timetable .is-outline .ert-timetable__drawer-toggle,
-.ert-timetable .is-outline .ert-timetable__drawer-row { margin-inline-start: 40px; max-width: calc(100% - 40px); }
+.ert-timetable .is-outline .ert-timetable-panels__panel { border: 0; border-bottom: 1px solid var(--ert-panel-border); border-radius: 0; padding: var(--size-4-3) 0; }
+.ert-timetable .is-outline .ert-timetable-panels__header { gap: var(--size-4-1); padding-inline-start: 40px; }
+.ert-timetable button.ert-outline-documents__tool,
+.ert-timetable .is-outline :is(.ert-timetable__drag, .ert-timetable-panels__cover, .ert-outline-act-insert),
+.ert-timetable .is-outline .ert-timetable__drag .svg-icon { width: 36px; height: 36px; }
+.ert-timetable .is-outline :is(.ert-timetable__drag, .ert-outline-act-insert) { display: inline-flex; align-items: center; justify-content: center; }
+.ert-timetable .is-outline .ert-timetable__drag { position: absolute; left: 0; top: 50%; transform: translateY(-50%); padding: 0; }
+.ert-timetable .is-outline .ert-timetable__drag .svg-icon { position: static; padding: 0; }
+.ert-timetable .is-outline :is(.ert-timetable-panels__synopsis, .ert-timetable-panels__preview,
+    .ert-timetable-panels__purpose, .ert-timetable__drawer-toggle, .ert-timetable__drawer-row) { margin-inline-start: 40px; max-width: calc(100% - 40px); }
 .ert-timetable .is-outline .ert-timetable-panels__synopsis:not(.is-empty),
-.ert-timetable .is-outline .ert-timetable-panels__preview,
-.ert-timetable .is-outline .ert-timetable-panels__purpose { width: calc(100% - 40px); max-width: 75ch; align-self: flex-start; }
+.ert-timetable .is-outline :is(.ert-timetable-panels__preview, .ert-timetable-panels__purpose) { width: calc(100% - 40px); max-width: 75ch; align-self: flex-start; }
 .ert-timetable .is-outline .ert-timetable__drawer-toggle { align-self: flex-start; padding: var(--size-4-1) var(--size-4-3); }
-.ert-timetable .is-outline .ert-timetable-panels__cover { flex-basis: 36px; width: 36px; height: 36px; border: 0; background: transparent; }
-.ert-timetable .is-outline .ert-timetable-panels__cover-image, .ert-timetable .is-outline .ert-timetable-panels__cover-placeholder { display: none; }
+.ert-timetable .is-outline .ert-timetable-panels__cover { flex-basis: 36px; border: 0; background: transparent; }
+.ert-timetable .is-outline :is(.ert-timetable-panels__cover-image, .ert-timetable-panels__cover-placeholder) { display: none; }
 .ert-timetable .is-outline .ert-timetable-panels__cover > .svg-icon { inset: 0; color: var(--text-muted); background: transparent; }
 .ert-timetable .is-outline .ert-timetable-panels__title { font-size: var(--font-ui-medium); letter-spacing: normal; }
-.ert-timetable .is-outline .ert-timetable-panels__meta, .ert-timetable .is-outline .ert-timetable-panels__characters, .ert-timetable .is-outline .ert-timetable-panels__date { display: none; }
-.ert-timetable .is-outline .ert-timetable-panels__group button { color: var(--text-muted); background: transparent; box-shadow: none; font-weight: var(--font-semibold); }
-.ert-outline-documents { display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--size-4-2); padding: var(--size-4-3); border-bottom: 1px solid var(--background-modifier-border); }
-.ert-outline-documents__tray { flex: 1 1 280px; min-width: 0; min-height: 128px; display: flex; align-items: center; gap: 16px; padding: 12px 14px; border: 1px dashed var(--background-modifier-border-hover); border-radius: var(--radius-m); background: var(--background-secondary); cursor: pointer; }
+.ert-timetable .is-outline :is(.ert-timetable-panels__meta, .ert-timetable-panels__characters, .ert-timetable-panels__date) { display: none; }
+.ert-timetable .is-outline .ert-timetable-panels__group button { color: var(--ert-iconBtn-color); background: transparent; box-shadow: none; font-weight: var(--font-semibold); }
+:is(.ert-outline-documents, .ert-outline-documents__shelf) { display: flex; flex-wrap: wrap; gap: var(--size-4-2); }
+.ert-outline-documents { align-items: stretch; padding: var(--size-4-3); border-bottom: 1px solid var(--ert-panel-border); }
+:is(.ert-outline-documents__tray, .ert-text-sketch-drop) {
+    min-height: 128px; align-items: center; gap: var(--size-4-4); border-radius: var(--radius-m); background: var(--background-secondary);
+}
+.ert-outline-documents__tray { flex: 1 1 280px; min-width: 0; display: flex; padding: var(--size-4-3) var(--ert-gap-loose); border: 1px dashed var(--background-modifier-border-hover); cursor: pointer; }
 .ert-outline-documents__content { flex: 1 1 auto; min-width: 0; }
 .ert-outline-documents__drop-icon { display: inline-flex; align-self: center; color: var(--text-muted); }
-.ert-outline-documents__drop-icon .svg-icon { width: 24px; height: 24px; }
-.ert-outline-documents__tray:hover, .ert-outline-documents__tray:focus-visible { border-color: var(--interactive-accent); }
-.ert-outline-documents__heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
-.ert-outline-documents__heading .ert-outline-documents__label { color: var(--text-normal); font-weight: var(--font-semibold); }
-.ert-outline-documents__shelf { display: flex; flex-wrap: wrap; gap: 8px; }
-.ert-outline-documents__shelf:not(:empty) { margin-top: 10px; }
-.ert-outline-documents__tools { display: flex; flex: none; flex-direction: column; gap: 4px; align-items: center; }
-.ert-timetable-panels__outline-order { display: inline-flex; align-items: center; align-self: center; color: var(--text-muted); font-size: var(--font-ui-small); line-height: 1.3; }
+.ert-outline-documents__drop-icon .svg-icon,
+.ert-timetable .is-outline .ert-outline-act-insert .svg-icon { width: 24px; height: 24px; }
+.ert-outline-documents__tray:is(:hover, :focus-visible) { border-color: var(--interactive-accent); }
+.ert-outline-documents__heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--size-2-3) var(--size-4-3); }
+.ert-outline-documents__heading .ert-outline-documents__label,
+.ert-text-sketch-drop > span:last-child { color: var(--text-normal); font-weight: var(--font-semibold); }
+.ert-outline-documents__shelf:not(:empty) { margin-top: var(--ert-gap-cozy); }
+.ert-outline-documents__tools { display: flex; flex: none; flex-direction: column; gap: var(--size-4-1); align-items: center; }
+:is(.ert-timetable-panels__outline-order, .ert-timetable-panels__sort-notice) { display: inline-flex; align-items: center; align-self: center; font-size: var(--ert-control-font-size); line-height: 1.3; }
+.ert-timetable-panels__outline-order { color: var(--text-muted); }
 /* A Bases sort has taken over from the mode's order: say so beside Mode, with a way back. */
-.ert-timetable-panels__sort-notice { display: inline-flex; flex-wrap: wrap; align-items: center; align-self: center; gap: var(--size-4-1) var(--size-4-2); color: var(--text-warning); font-size: var(--font-ui-small); line-height: 1.3; }
+.ert-timetable-panels__sort-notice { flex-wrap: wrap; gap: var(--size-4-1) var(--size-4-2); color: var(--text-warning); }
 .ert-timetable-panels__sort-notice .svg-icon { width: 14px; height: 14px; }
-.ert-timetable button.ert-timetable-panels__sort-clear { height: auto; padding: var(--size-2-1) var(--size-4-2); font-size: var(--font-ui-small); }
-.ert-timetable button.ert-outline-documents__tool { width: 36px; height: 36px; padding: 8px; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-s); background: var(--background-secondary); }
-.ert-outline-documents__label { color: var(--text-muted); font-size: var(--font-ui-small); }
+.ert-timetable button.ert-timetable-panels__sort-clear { height: auto; padding: var(--size-2-1) var(--size-4-2); font-size: var(--ert-control-font-size); }
+.ert-timetable button.ert-outline-documents__tool { border-radius: var(--radius-s); padding: var(--size-4-2); border: 1px solid var(--ert-panel-border); background: var(--background-secondary); }
 
 /* Outline reference tray and insertion target */
-.ert-outline-documents__card { position: relative; display: inline-flex; align-items: center; max-width: 100%; min-width: 0; }
-.ert-outline-documents__file { width: 128px; max-width: 100%; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 84px; padding: 8px; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m); background: var(--background-primary); }
-.ert-outline-documents__filename { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ert-outline-documents__type { color: var(--text-muted); font-size: var(--font-ui-smaller); }
-.ert-outline-documents__card .ert-outline-documents__convert, .ert-outline-documents__card .ert-outline-documents__remove { position: absolute; top: 2px; z-index: 1; opacity: 0; }
-.ert-outline-documents__card .ert-outline-documents__convert { left: 2px; }
-.ert-outline-documents__card .ert-outline-documents__remove { right: 2px; }
-.ert-outline-documents__card:hover .ert-outline-documents__convert, .ert-outline-documents__card:hover .ert-outline-documents__remove,
-.ert-outline-documents__card:focus-within .ert-outline-documents__convert, .ert-outline-documents__card:focus-within .ert-outline-documents__remove { opacity: 1; }
+:is(.ert-outline-documents__card, .ert-outline-documents__file) { display: inline-flex; align-items: center; max-width: 100%; min-width: 0; }
+.ert-outline-documents__card { position: relative; }
+.ert-outline-documents__file { width: 128px; flex-direction: column; justify-content: center; gap: var(--ert-card-space-sm); min-height: 84px; padding: var(--size-4-2); border: 1px solid var(--ert-panel-border); border-radius: var(--radius-m); background: var(--background-primary); }
+.ert-outline-documents__filename { max-width: 100%; }
+:is(.ert-outline-documents__type, .ert-outline-documents__drop-hint) { font-size: var(--font-ui-smaller); }
+.ert-outline-documents__type { color: var(--text-muted); }
+/* A missing reference has a standalone Remove button that stays visible. */
+.ert-outline-documents__card :is(.ert-outline-documents__convert, .ert-outline-documents__remove) {
+    position: absolute; top: var(--ert-gap-2xs); z-index: 1; opacity: 0;
+}
+.ert-outline-documents__card .ert-outline-documents__convert { left: var(--ert-gap-2xs); }
+.ert-outline-documents__card .ert-outline-documents__remove { right: var(--ert-gap-2xs); }
+.ert-outline-documents__card:is(:hover, :focus-within) :is(.ert-outline-documents__convert, .ert-outline-documents__remove) { opacity: 1; }
 .ert-outline-documents__icon { display: inline-flex; color: var(--text-accent); }
 .ert-outline-documents__icon .svg-icon { width: 30px; height: 30px; }
-.ert-outline-documents__position { flex-basis: 100%; color: var(--text-muted); font-size: var(--font-ui-small); }
+.ert-outline-documents__position { flex-basis: 100%; }
 .ert-outline-documents__position-icon { display: none; }
 .ert-timetable .is-outline .is-outline-target { background: var(--background-modifier-hover); box-shadow: inset 3px 0 var(--interactive-accent); }
-.ert-outline-insert { color: var(--text-muted); }
-.ert-outline-insert[aria-pressed="true"] { color: var(--text-accent); }
-.ert-outline-documents__tray.is-drag-over { outline: 2px dashed var(--interactive-accent); outline-offset: -3px; background: var(--background-modifier-hover); }
-.ert-timetable .is-outline .ert-outline-text-drop { box-shadow: inset 0 -3px var(--interactive-accent); background: var(--background-modifier-hover); }
-.ert-outline-documents__drop-hint { color: var(--text-faint); font-size: var(--font-ui-smaller); }
+.ert-outline-documents__tray.is-drag-over { outline: 2px dashed var(--interactive-accent); outline-offset: calc(-1 * var(--ert-card-space-xs)); background: var(--background-modifier-hover); }
+.ert-timetable .is-outline .ert-outline-text-drop,
+.ert-timetable .is-outline :is(.ert-timetable-panels__group, .ert-timetable-panels__empty-act).ert-outline-text-drop { box-shadow: inset 0 -3px var(--interactive-accent); background: var(--background-modifier-hover); }
+.ert-outline-documents__drop-hint { color: var(--text-faint); }
 .ert-outline-documents__tray.is-empty .ert-outline-documents__heading { display: grid; grid-template-columns: auto minmax(0, auto); align-items: center; justify-content: center; gap: var(--size-2-1) var(--size-4-4); }
 .ert-outline-documents__tray.is-empty .ert-outline-documents__drop-icon { grid-row: span 2; }
-.ert-outline-documents__tray.is-empty .ert-outline-documents__drop-icon .svg-icon { width: 58px; height: 58px; }
-.ert-outline-documents__tray.is-empty .ert-outline-documents__heading .ert-outline-documents__label { font-size: clamp(22px, 2.3vw, 32px); line-height: 1.15; }
-.ert-outline-documents__tray.is-empty .ert-outline-documents__drop-hint { font-size: var(--font-ui-small); }
-.ert-outline-act-insert { color: var(--text-muted); margin-inline-start: var(--size-4-2); }
-.ert-outline-act-insert[aria-pressed="true"] { color: var(--text-accent); }
-.ert-timetable .is-outline .ert-timetable-panels__group.ert-outline-text-drop,
-.ert-timetable .is-outline .ert-timetable-panels__empty-act.ert-outline-text-drop { box-shadow: inset 0 -3px var(--interactive-accent); background: var(--background-modifier-hover); }
+.ert-outline-documents__tray.is-empty .ert-outline-documents__drop-hint { font-size: var(--ert-control-font-size); }
 
 .ert-timetable .is-outline .ert-timetable-panels__group { display: flex; align-items: center; gap: var(--size-4-1); }
-.ert-timetable .is-outline .ert-timetable-panels__group.is-act { margin: var(--size-4-4) 0 var(--size-4-2); padding: var(--size-4-2) var(--size-4-3); background: var(--background-secondary); border-bottom: 1px solid var(--background-modifier-border); color: var(--text-normal); font-size: 24px; line-height: 1.25; }
+.ert-timetable .is-outline .ert-timetable-panels__group.is-act { margin: var(--size-4-4) 0 var(--size-4-2); padding: var(--size-4-2) var(--size-4-3); background: var(--background-secondary); border-bottom: 1px solid var(--ert-panel-border); color: var(--text-normal); font-size: 24px; line-height: 1.25; }
 .ert-timetable .is-outline .ert-timetable-panels__group.is-act > button:first-child { color: inherit; font-size: inherit; line-height: inherit; }
-.ert-timetable .is-outline .ert-timetable-panels__group .ert-outline-act-insert { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 4px; border-radius: var(--radius-s); }
-.ert-timetable .is-outline .ert-timetable-panels__group .ert-outline-act-insert .svg-icon { width: 24px; height: 24px; }
-.ert-timetable .is-outline .ert-timetable-panels__group .ert-outline-act-insert:hover,
-.ert-timetable .is-outline .ert-timetable-panels__group .ert-outline-act-insert:focus-visible { color: var(--text-normal); background: var(--background-modifier-hover); }
-.ert-timetable .is-outline .ert-timetable-panels__group .ert-outline-act-insert[aria-pressed="true"] { color: var(--text-accent); }
-.ert-outline-import-controls { display: flex; flex-wrap: wrap; gap: var(--size-4-4); }
-.ert-outline-import-controls label { display: flex; flex-direction: column; gap: var(--size-4-1); color: var(--text-muted); }
-.ert-outline-import-list { display: flex; flex-direction: column; gap: var(--size-4-2); max-height: 25vh; overflow-y: auto; }
-.ert-outline-import-row { display: flex; align-items: flex-start; gap: var(--size-4-3); padding: var(--size-4-3); border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m); }
+.ert-outline-insert { color: var(--ert-iconBtn-color); }
+.ert-timetable .is-outline .ert-outline-act-insert { border-radius: var(--radius-s); margin-inline-start: var(--size-4-2); padding: var(--size-4-1); }
+.ert-timetable .is-outline .ert-outline-act-insert:is(:hover, :focus-visible) { color: var(--ert-iconBtn-hover-color); background: var(--background-modifier-hover); }
+.ert-outline-insert[aria-pressed="true"],
+.ert-timetable .is-outline .ert-outline-act-insert[aria-pressed="true"] { color: var(--text-accent); }
+.ert-outline-documents__file span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* Outline import */
+.ert-outline-import-controls { display: flex; flex-wrap: wrap; gap: var(--ert-gap-lg); }
+.ert-outline-import-controls label, .ert-outline-import-hint { color: var(--text-muted); }
+.ert-outline-import-hint { font-size: var(--ert-control-font-size); }
+.ert-outline-import-selection { display: flex; gap: var(--ert-gap-sm); }
+.ert-outline-import-list { max-height: 25vh; overflow-y: auto; }
+.ert-outline-import-row { display: flex; align-items: flex-start; gap: var(--ert-gap-md); padding: var(--ert-pad-sm); border: 1px solid var(--ert-panel-border); border-radius: var(--radius-m); }
 .ert-outline-import-details { flex: 1; min-width: 0; }
 .ert-outline-import-details input { width: 100%; }
-.ert-outline-import-preview { color: var(--text-muted); white-space: pre-wrap; margin-top: var(--size-4-2); }
-.ert-outline-import-hint { color: var(--text-muted); font-size: var(--font-ui-small); }
-.ert-outline-import-selection { display: flex; gap: var(--size-4-2); }
-
-.ert-outline-documents__file span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.ert-outline-import-editor { width: 100%; margin-top: var(--size-4-2); resize: vertical; }
+.ert-outline-import-preview, .ert-outline-import-editor { margin-top: var(--ert-gap-sm); }
 
 /* Small scene panels use the image as the card, with legible controls above it. */
 .ert-timetable .ert-timetable-panels.is-small .ert-timetable-panels__panel.is-scene { align-self: start; width: 100%; aspect-ratio: 1; min-height: 190px; padding: 0; overflow: hidden; background: var(--background-secondary); }
 .ert-timetable .ert-timetable-panels.is-small .is-scene .ert-timetable-panels__header { position: static; display: block; padding: 0; }
-.ert-timetable .ert-timetable-panels.is-small .is-scene .ert-timetable-panels__cover { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 0; }
+.ert-timetable .ert-timetable-panels.is-small .is-scene .ert-timetable-panels__cover { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 0; }
 .ert-timetable .ert-timetable-panels.is-small .is-scene .ert-timetable-panels__cover::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgb(0 0 0 / 90%), rgb(0 0 0 / 8%) 75%); }
 .ert-timetable .ert-timetable-panels.is-small .is-scene .ert-timetable-panels__cover > .svg-icon { top: 8px; left: 8px; z-index: 2; }
 .ert-timetable .ert-timetable-panels.is-small .is-scene .ert-timetable-panels__heading { position: absolute; z-index: 1; inset: auto var(--size-4-3) var(--size-4-3); pointer-events: none; }
 .ert-timetable .ert-timetable-panels.is-small .is-scene .ert-timetable-panels__title-line { align-items: baseline; color: white; }
 .ert-timetable .ert-timetable-panels.is-small .is-scene .ert-timetable-panels__number { color: rgb(255 255 255 / 85%); }
 .ert-timetable .ert-timetable-panels.is-small .is-scene .ert-timetable-panels__title { font-size: 1.1em; color: white; }
-.ert-timetable .ert-timetable-panels.is-small .is-scene .ert-timetable-panels__date,
-.ert-timetable .ert-timetable-panels.is-small .is-scene .ert-timetable-panels__meta,
-.ert-timetable .ert-timetable-panels.is-small .is-scene .ert-timetable-panels__characters,
-.ert-timetable .ert-timetable-panels.is-small .is-scene .ert-timetable-panels__synopsis { display: none; }
-.ert-timetable .ert-timetable-panels.is-small .is-scene .ert-timetable-panels__open { z-index: 2; top: 8px; right: 8px; color: white; background: rgb(0 0 0 / 55%); }
-.ert-timetable .ert-timetable-panels.is-small .is-scene .ert-timetable-panels__open:hover { color: white; background: rgb(0 0 0 / 75%); }
+.ert-timetable .ert-timetable-panels.is-small .is-scene :is(.ert-timetable-panels__date, .ert-timetable-panels__meta,
+    .ert-timetable-panels__characters, .ert-timetable-panels__synopsis) { display: none; }
 .ert-timetable .ert-timetable-panels.is-small .ert-timetable-panels__panel.is-scene.is-linked { outline: 3px solid var(--ert-timetable-link-color, var(--interactive-accent)); outline-offset: -3px; }
-
-.ert-timetable-panels__cover-image.is-fit { object-fit: contain; object-position: center; }
-.ert-panel-focus-frame { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; align-items: center; gap: var(--size-4-3); min-height: 100px; }
+.ert-panel-focus-frame { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--ert-gap-md); min-height: 100px; }
 .ert-panel-focus-image { position: relative; display: inline-flex; max-width: 100%; justify-self: center; }
 .ert-panel-focus-image img { display: block; max-width: 100%; max-height: 45vh; width: auto; height: auto; cursor: crosshair; }
 .ert-panel-focus-marker { position: absolute; left: var(--ert-focus-x, 50%); top: var(--ert-focus-y, 50%); width: 18px; height: 18px; border: 2px solid white; border-radius: 50%; box-shadow: 0 0 0 2px black; transform: translate(-50%, -50%); pointer-events: none; }
-.ert-panel-focus-horizontal { grid-column: 1; display: flex; flex-direction: column; align-items: center; gap: var(--size-4-3); }
+.ert-panel-focus-frame > label { display: flex; align-items: center; }
+.ert-panel-focus-horizontal { grid-column: 1; flex-direction: column; gap: inherit; }
 .ert-panel-focus-horizontal input { width: min(240px, 100%); }
-.ert-panel-focus-vertical { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: var(--size-4-1); }
+.ert-panel-focus-vertical { grid-area: 1 / 2; gap: var(--ert-gap-xs); }
 .ert-panel-focus-vertical span { writing-mode: vertical-rl; transform: rotate(180deg); }
 .ert-panel-focus-vertical input { writing-mode: vertical-lr; direction: ltr; width: 24px; height: min(180px, 30vh); padding: 0; background: transparent; box-shadow: none; }
-.ert-ui.ert-scope--modal .ert-modal-actions.ert-panel-focus-actions { margin-top: var(--size-4-8); }
 .ert-panel-focus-vertical input::-webkit-slider-runnable-track { width: 4px; height: 100%; border-radius: 999px; background: var(--background-modifier-border-hover); }
 .ert-panel-focus-vertical input[type="range"]::-webkit-slider-thumb,
-.ert-panel-focus-vertical input[type="range"]:active::-webkit-slider-thumb,
-.ert-panel-focus-vertical input[type="range"]:hover::-webkit-slider-thumb { width: 18px; height: 30px; margin-left: -7px; border-radius: 999px; }
+.ert-panel-focus-vertical input[type="range"]:is(:hover, :active)::-webkit-slider-thumb { width: 18px; height: 30px; margin-left: -7px; border-radius: 999px; }
 
 /* Keep the writing area clear as the Timetable pane gets narrower. */
 .ert-timetable__panel-options-menu { display: none; }
@@ -1865,48 +1717,37 @@
 .ert-timetable .has-place-background {
     --ert-place-text-surface: color-mix(in srgb, var(--background-primary) var(--ert-place-text-opacity, 78%), transparent);
 }
-.ert-timetable .has-place-background :is(.ert-timetable-panels__title-line, .ert-timetable-panels__date, .ert-timetable-panels__meta, .ert-timetable-panels__characters, .ert-timetable-panels__preview) {
-    width: fit-content; max-width: 100%; padding: 3px 6px;
+.ert-timetable .has-place-background :is(.ert-timetable-panels__title-line, .ert-timetable-panels__date, .ert-timetable-panels__meta, .ert-timetable-panels__characters, .ert-timetable-panels__preview),
+.ert-timetable .has-place-background button.ert-timetable-panels__synopsis:not(.is-empty) {
+    width: fit-content; max-width: 100%; padding: var(--ert-card-space-xs) var(--size-2-3);
     border: 0; border-radius: var(--radius-s); background: var(--ert-place-text-surface); color: var(--text-normal);
 }
-.ert-timetable .has-place-background :is(.ert-timetable-panels__act, .ert-timetable-panels__character, .ert-timetable__character-separator) { color: var(--text-normal); }
+.ert-timetable .has-place-background .ert-timetable-panels__character { color: inherit; }
 .ert-timetable .has-place-background button.ert-timetable-panels__synopsis:not(.is-empty) {
-    align-self: flex-start; width: fit-content; max-width: 100%; padding: 6px 8px;
-    border: 0; border-radius: var(--radius-s); background: var(--ert-place-text-surface); color: var(--text-normal);
+    align-self: flex-start; padding: var(--size-2-3) var(--size-4-2);
 }
 
-.ert-text-sketch-drop { display: none; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--size-4-4); min-height: 128px; margin: var(--size-4-2); padding: var(--size-4-4); border: 2px dashed var(--interactive-accent); border-radius: var(--radius-m); background: var(--background-secondary); color: var(--text-normal); box-shadow: var(--shadow-s); pointer-events: none; text-align: center; }
+.ert-text-sketch-drop { display: none; justify-content: center; flex-wrap: wrap; margin: var(--size-4-2); padding: var(--size-4-4); border: 2px dashed var(--interactive-accent); color: var(--text-normal); box-shadow: var(--shadow-s); pointer-events: none; text-align: center; }
 /* Note drop rows hidden by kind: [hidden] alone loses to .setting-item's display. */
 .ert-note-drop-row[hidden] { display: none; }
-.ert-timeline-note-drop { --ert-confirm-accent: var(--interactive-accent); }
-.ert-timeline-note-drop .ert-drag-confirm-impact-text { min-width: 0; }
-.ert-timeline-note-drop .ert-drag-confirm-impact-value { overflow-wrap: anywhere; }
 .ert-text-sketch-drop.is-visible { display: flex; position: sticky; top: var(--ert-timetable-switch-height, 0px); z-index: 8; }
-.radial-timeline-view > .ert-text-sketch-drop.is-visible { position: absolute; top: auto; right: var(--size-4-6); bottom: var(--size-4-6); max-width: 420px; }
+.radial-timeline-view > .ert-text-sketch-drop.is-visible,
 .ert-canvas-text-drop-host > .ert-text-sketch-drop.is-visible { position: absolute; top: auto; right: var(--size-4-6); bottom: var(--size-4-6); max-width: 420px; }
 .ert-canvas-text-drop-marker { position: absolute; left: var(--ert-drop-left); top: var(--ert-drop-top); width: var(--ert-drop-width); height: var(--ert-drop-height); z-index: 9; pointer-events: none; background: var(--interactive-accent); box-shadow: 0 0 0 2px var(--background-primary); border-radius: 2px; }
 /* Outline's rows say what they take. A banner here would push them out from under the drag. */
 .ert-timetable.is-outline-layout > .ert-text-sketch-drop.is-visible { display: none; }
+.ert-outline-documents__tray.is-empty .ert-outline-documents__drop-icon .svg-icon,
 .ert-text-sketch-drop .svg-icon { width: 58px; height: 58px; }
-.ert-text-sketch-drop > span:last-child { font-size: clamp(22px, 2.3vw, 32px); font-weight: var(--font-semibold); line-height: 1.15; }
+.ert-outline-documents__tray.is-empty .ert-outline-documents__label,
+.ert-text-sketch-drop > span:last-child { font-size: clamp(22px, 2.3vw, 32px); line-height: 1.15; }
 .radial-timeline-view > .ert-text-sketch-drop > span:last-child { text-wrap: balance; }
 .ert-timetable, .radial-timeline-view { position: relative; }
-.ert-text-sketch-drop > span { pointer-events: none; }
-.ert-timetable .ert-timetable-panels:not(.is-outline) .is-sketch .ert-timetable__drawer-toggle { align-self: flex-start; width: auto; height: auto; padding: var(--size-2-2) var(--size-4-2); font-size: var(--font-ui-small); }
-.ert-timetable .ert-timetable-panels:not(.is-outline) .is-sketch .ert-timetable__drawer { gap: var(--size-4-2); padding: var(--size-4-3); border: 0; background: var(--background-primary); }
-.ert-timetable .ert-timetable-panels:not(.is-outline) .is-sketch .ert-timetable__drawer-bar { display: grid; grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr); gap: var(--size-4-2); }
-.ert-timetable .ert-timetable-panels:not(.is-outline) .is-sketch .ert-timetable__drawer-field { display: flex; min-width: 0; }
-.ert-timetable .ert-timetable-panels:not(.is-outline) .is-sketch .ert-timetable__drawer-field.is-title,
-.ert-timetable .ert-timetable-panels:not(.is-outline) .is-sketch .ert-timetable__drawer-rings { grid-column: 1 / -1; }
-.ert-timetable .ert-timetable-panels:not(.is-outline) .is-sketch .ert-timetable__drawer-field input,
-.ert-timetable .ert-timetable-panels:not(.is-outline) .is-sketch .ert-timetable__drawer-field select { flex: 1 1 0; width: 0; min-width: 0; }
-.ert-timetable .ert-timetable-panels:not(.is-outline) .is-sketch .ert-timetable__drawer-actions { display: none; }
-.ert-timetable .ert-timetable-panels:not(.is-outline) .is-sketch.has-drawer .ert-timetable-panels__watermark { display: none; }
-.ert-timetable .has-landscape-portrait .ert-timetable-panels__cover { flex-basis: 120px; width: 120px; }
-.ert-timetable button.ert-timetable-panels__place-focus { position: absolute; z-index: 3; top: 4px; right: 36px; width: 28px; height: 28px; padding: 5px; color: var(--text-muted); background: var(--background-primary); opacity: 0; }
-.ert-timetable .has-place-background:hover .ert-timetable-panels__place-focus,
-.ert-timetable .has-place-background:focus-within .ert-timetable-panels__place-focus { opacity: 1; }
-.ert-canvas-story-card.has-landscape-portrait .ert-canvas-story-card__art { width: 104px; flex-basis: 104px; }
+.ert-timetable-panels:not(.is-outline) .ert-timetable__drawer-toggle { align-self: flex-start; width: auto; height: auto; padding: var(--size-2-2) var(--size-4-2); font-size: var(--ert-control-font-size); }
+.ert-timetable-panels:not(.is-outline) .ert-timetable__drawer { border: 0; }
+.ert-timetable-panels:not(.is-outline) .ert-timetable__drawer-bar { display: grid; grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr); column-gap: var(--size-4-2); }
+.ert-timetable-panels:not(.is-outline) :is(.ert-timetable__drawer-field.is-title, .ert-timetable__drawer-rings) { grid-column: 1 / -1; }
+.ert-timetable-panels:not(.is-outline) .ert-timetable__drawer-field :is(input, select) { flex: 1 1 0; width: 0; min-width: 0; }
+.ert-timetable-panels:not(.is-outline) .ert-timetable__drawer-actions { display: none; }
 .ert-timetable--compact .ert-timetable-panels__toolbar { flex-wrap: nowrap; overflow-x: auto; gap: var(--size-4-1); }
 .ert-timetable--compact .ert-timetable-panels__mode-caption { display: none; }
 .ert-timetable--compact .ert-timetable-panels__toolbar > button { flex: none; padding-inline: var(--size-4-2); }
@@ -1914,31 +1755,21 @@
 .ert-timetable--compact .ert-outline-workspace-button { gap: var(--size-4-1); }
 .ert-timetable--compact .ert-timetable-panels__mode-group { flex-wrap: nowrap; flex: none; }
 
-/* Image choices remain close to the card and do not obscure its text. */
-.ert-timetable button.ert-timetable-panels__image-menu { position: absolute; z-index: 4; top: var(--size-4-1); right: 72px; width: 28px; height: 28px; padding: var(--size-4-1); opacity: 0; color: var(--text-muted); }
-.ert-timetable .ert-timetable-panels__scene-actions { position: absolute; z-index: 4; top: var(--size-4-3); right: var(--size-4-3); display: flex; align-items: center; gap: var(--size-4-1); }
-.ert-timetable .ert-timetable-panels:not(.is-outline) .is-scene .ert-timetable-panels__scene-actions > button { position: static; flex: none; }
-.ert-timetable-panels__panel:hover .ert-timetable-panels__image-menu,
-.ert-timetable-panels__panel:focus-within .ert-timetable-panels__image-menu { opacity: 1; }
-.ert-canvas-story-card__image-menu { position: absolute; z-index: 5; right: var(--size-4-2); bottom: var(--size-4-2); width: 32px; height: 32px; padding: var(--size-4-1); pointer-events: auto; opacity: 0; }
-.ert-canvas-story-node:hover .ert-canvas-story-card__image-menu,
-.ert-canvas-story-node:focus-within .ert-canvas-story-card__image-menu { opacity: 1; }
-
-/* Keep scene controls aligned with the card's content inset. */
-.ert-timetable .ert-timetable-panels:not(.is-outline):not(.is-small) .is-scene .ert-timetable-panels__scene-actions { top: var(--size-4-5); right: var(--size-4-5); flex-direction: column; }
-/* A scene panel's two buttons: Read scene on top, the ⋯ menu below it. Always shown, so touch screens reach them too. */
-.ert-timetable .ert-timetable-panels:not(.is-outline) .is-scene .ert-timetable-panels__scene-actions > button.clickable-icon { width: 32px; height: 32px; padding: 6px; --icon-size: 20px; color: var(--text-muted); background: var(--background-secondary); box-shadow: none; }
-.ert-timetable .ert-timetable-panels:not(.is-outline) .is-scene .ert-timetable-panels__scene-actions > button.clickable-icon:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
-.ert-timetable .ert-timetable-panels:not(.is-outline) .has-place-background .ert-timetable-panels__scene-actions > button.clickable-icon { color: var(--text-normal); background: var(--ert-place-text-surface); }
-.ert-timetable .ert-timetable-panels.is-small .is-scene .ert-timetable-panels__scene-actions > button.clickable-icon { color: white; background: rgb(0 0 0 / 55%); }
-.ert-timetable .ert-timetable-panels.is-small .is-scene .ert-timetable-panels__scene-actions > button.clickable-icon:hover { color: white; background: rgb(0 0 0 / 75%); }
-.ert-timetable-panels__subplot[hidden] { display: none; }
+/* Only scene cards outside Outline create this action bar. Keep Read and More visible for touch. */
+.ert-timetable .ert-timetable-panels__scene-actions {
+    position: absolute; z-index: 4; top: var(--size-4-5); right: var(--size-4-5);
+    display: flex; flex-direction: column; align-items: center; gap: var(--size-4-1);
+}
+.ert-timetable .is-small .ert-timetable-panels__scene-actions { top: var(--size-4-3); right: var(--size-4-3); flex-direction: row; }
+.ert-canvas-story-card__image-menu,
+.ert-timetable .is-scene .ert-timetable-panels__scene-actions > button.clickable-icon { width: 32px; height: 32px; }
+.ert-timetable .is-scene .ert-timetable-panels__scene-actions > button.clickable-icon {
+    position: static; flex: none; padding: var(--size-2-3); --icon-size: 20px;
+    color: var(--ert-iconBtn-color); background: var(--background-secondary); box-shadow: none;
+}
+.ert-timetable .has-place-background .ert-timetable-panels__scene-actions > button.clickable-icon { color: var(--text-normal); background: var(--ert-place-text-surface); }
+.ert-timetable .is-small .ert-timetable-panels__scene-actions > button.clickable-icon { color: white; background: rgb(0 0 0 / 55%); }
+.ert-timetable .is-small .ert-timetable-panels__scene-actions > button.clickable-icon:hover { color: white; background: rgb(0 0 0 / 75%); }
 .ert-timetable .ert-timetable-panels:not(.is-outline):not(.is-small) .is-scene .ert-timetable-panels__meta:not(.is-expanded) { flex-wrap: nowrap; overflow: hidden; }
 .ert-timetable .ert-timetable-panels__meta:not(.is-expanded) .ert-timetable-panels__subplot { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ert-timetable .ert-timetable-panels__subplots-more, .ert-timetable .ert-timetable-panels__act { flex-shrink: 0; }
-
-.ert-timetable__words-bar.is-tier-empty .ert-timetable__words-fill { background: var(--text-faint); }
-.ert-timetable__words-bar.is-tier-sketchy .ert-timetable__words-fill { background: var(--color-orange); }
-.ert-timetable__words-bar.is-tier-medium .ert-timetable__words-fill { background: var(--color-blue); }
-.ert-timetable__words-bar.is-tier-substantive .ert-timetable__words-fill { background: var(--color-green); }
-.ert-timetable__words-threshold { position: absolute; left: var(--ert-timetable-words-threshold); top: -3px; width: 2px; height: 10px; background: var(--color-green); }

@@ -3111,7 +3111,7 @@ export class TimetableView extends BasesView {
                 // A scene panel shows two buttons: Read scene, and a ⋯ menu that holds these image-focus actions.
                 let frameCover: (() => void) | null = null;
                 let framePlace: (() => void) | null = null;
-                const backdropImage = !outline ? shown.backdrop : null;
+                const backdropImage = sceneActions ? shown.backdrop : null;
                 if (backdropImage) {
                     panel.addClass('has-place-background');
                     const backing = cardSettings.backing;
@@ -3122,14 +3122,7 @@ export class TimetableView extends BasesView {
                     backdropEl.setCssProps({ '--ert-place-focus-x': `${placeFocus.x * 100}%`, '--ert-place-focus-y': `${placeFocus.y * 100}%` });
                     this.panelEvents?.registerDomEvent(backdropEl, 'error', () => { backdrop.remove(); panel.removeClass('has-place-background'); });
                     const placePath = backdropImage.path;
-                    if (placePath && sceneActions) framePlace = () => editFocus(backdropImage.url, placePath, placeFocus);
-                    else if (placePath) {
-                        const adjust = panel.createEl('button', { cls: 'ert-timetable-panels__place-focus', attr: { type: 'button' } });
-                        setIcon(adjust, 'focus');
-                        setAccessibleLabel(adjust, t('ui.timetable.placeFocus'));
-                        setTooltip(adjust, t('ui.timetable.placeFocus'));
-                        this.panelEvents?.registerDomEvent(adjust, 'click', event => { event.stopPropagation(); editFocus(backdropImage.url, placePath, placeFocus); });
-                    }
+                    if (placePath) framePlace = () => editFocus(backdropImage.url, placePath, placeFocus);
                 }
                 if (!outline && cardSettings.portraitShape === 'landscape') panel.addClass('has-landscape-portrait');
                 const header = panel.createDiv({ cls: 'ert-timetable-panels__header' });

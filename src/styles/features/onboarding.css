@@ -39,7 +39,7 @@
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--ert-gap-2xs);
   min-width: 0;
 }
 
@@ -152,7 +152,7 @@
 .ert-ui .ert-onb-tip__marker {
   display: inline-block;
   margin-right: var(--ert-gap-xs);
-  padding: 1px 6px;
+  padding: var(--ert-gap-3xs) var(--ert-pad-tight);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--ert-radius-sm, 4px);
   background: var(--background-primary);
@@ -236,7 +236,7 @@
 
 .ert-ui .ert-onb-break__btn {
   font-size: 11px;
-  padding: 2px var(--ert-pad-sm);
+  padding: var(--ert-gap-2xs) var(--ert-pad-sm);
   border-radius: 999px;
   border: 1px dashed var(--background-modifier-border);
   background: transparent;
@@ -341,7 +341,7 @@
 .ert-ui .ert-onb-field {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--ert-gap-2xs);
 }
 
 /* Outline columns — column name and sample values | where it goes. */
@@ -390,7 +390,7 @@
 .ert-ui .ert-onb-scenelist {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--ert-gap-2xs);
   max-height: 260px;
   overflow-y: auto;
   margin-top: var(--ert-gap-xs);

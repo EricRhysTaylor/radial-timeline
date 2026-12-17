@@ -107,7 +107,9 @@ describe('Processing details: an issue shows its scene apart from what went wron
         expect(rule('.ert-scene-analysis-modal .ert-pulse-summary-item')).toMatch(/border-left: 3px solid var\(--ert-alert-critical-color\)/);
         expect(rule('.ert-scene-analysis-modal .ert-pulse-issue-title')).toMatch(/font-weight: 600/);
         expect(css).toMatch(/\.ert-pulse-warning-item \.ert-pulse-issue-detail \{\s*color: var\(--ert-alert-warning-color\)/);
-        const added = css.slice(css.indexOf('/* Processing details'), css.indexOf('.ert-pulse-modal-shell.modal'));
-        expect(added).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+        const start = css.indexOf('.ert-scene-analysis-modal .ert-pulse-summary {');
+        const end = css.indexOf('.ert-pulse-warning-item .ert-pulse-issue-detail {', start);
+        expect(end).toBeGreaterThan(start);
+        expect(css.slice(start, css.indexOf('}', end))).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     });
 });

@@ -6,7 +6,7 @@ import { isCompleteStatus } from '../progress/progressSnapshot';
  */
 import type { TimelineItem } from '../types';
 import type RadialTimelinePlugin from '../main';
-import { addHighlightRectangles as addHighlightRectanglesExt } from '../view/interactions';
+import { addHighlightRectangles } from '../view/interactions';
 import { renderGossamerLayer } from '../renderer/gossamerLayer';
 import { renderGossamerMonthSpokes } from '../renderer/components/MonthSpokes';
 import { renderProgressRing, resolveProgressEstimate, resolveProgressRingDate } from '../renderer/components/ProgressRing';
@@ -240,15 +240,7 @@ export class RendererService {
         if (!svg) return false;
 
         try {
-            // addHighlightRectangles expects a view-like object with contentEl + plugin
-            addHighlightRectanglesExt({
-                contentEl: container,
-                plugin: this.plugin,
-                renderScope: {
-                    register: () => { /* no-op: highlights don't attach events */ },
-                    registerDomEvent: () => { /* no-op: highlights don't attach events */ }
-                }
-            });
+            addHighlightRectangles(svg, this.plugin.searchState);
         } catch { /* highlight refresh is best-effort */ }
         return true;
     }

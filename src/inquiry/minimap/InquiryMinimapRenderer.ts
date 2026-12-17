@@ -37,10 +37,7 @@ export type RgbColor = {
     b: number;
 };
 
-export type BackboneColors = {
-    gradient: RgbColor[];
-    shine: RgbColor[];
-};
+type BackboneColors = [RgbColor, RgbColor, RgbColor];
 
 // ── Constants ────────────────────────────────────────────────────────
 
@@ -127,25 +124,7 @@ export function getProAccentColor(): RgbColor {
 
 export function getBackboneStartColors(styleSource: Element): BackboneColors {
     const warning = getExecutionColorRgb(styleSource, '--rt-ai-warning', { r: 255, g: 153, b: 0 });
-    return {
-        gradient: [warning, warning, warning],
-        shine: [warning, warning, warning, warning]
-    };
-}
-
-export function getBackboneTargetColors(): BackboneColors {
-    const base = getProAccentColor();
-    const bright = mixRgbColor(base, { r: 255, g: 255, b: 255 }, 0.55);
-    const deep = mixRgbColor(base, { r: 0, g: 0, b: 0 }, 0.12);
-    return {
-        gradient: [base, bright, deep],
-        shine: [
-            mixRgbColor(base, { r: 255, g: 255, b: 255 }, 0.85),
-            mixRgbColor(base, { r: 255, g: 255, b: 255 }, 0.95),
-            mixRgbColor(base, { r: 255, g: 255, b: 255 }, 0.45),
-            mixRgbColor(base, { r: 255, g: 255, b: 255 }, 0.85)
-        ]
-    };
+    return [warning, warning, warning];
 }
 
 export function getBackbonePressureColors(
@@ -157,37 +136,20 @@ export function getBackbonePressureColors(
     }
     if (tone === 'red') {
         const base = getExecutionColorRgb(styleSource, '--rt-ai-error', { r: 244, g: 76, b: 76 });
-        return {
-            gradient: [
-                base,
-                mixRgbColor(base, { r: 255, g: 255, b: 255 }, 0.35),
-                mixRgbColor(base, { r: 0, g: 0, b: 0 }, 0.18)
-            ],
-            shine: [
-                mixRgbColor(base, { r: 255, g: 255, b: 255 }, 0.68),
-                mixRgbColor(base, { r: 255, g: 255, b: 255 }, 0.9),
-                mixRgbColor(base, { r: 255, g: 255, b: 255 }, 0.4),
-                mixRgbColor(base, { r: 255, g: 255, b: 255 }, 0.68)
-            ]
-        };
+        return [
+            base,
+            mixRgbColor(base, { r: 255, g: 255, b: 255 }, 0.35),
+            mixRgbColor(base, { r: 0, g: 0, b: 0 }, 0.18)
+        ];
     }
 
     const themeBase = parseRgbColor(getComputedStyle(styleSource.ownerDocument.documentElement).getPropertyValue('--interactive-accent'))
-        ?? getBackboneTargetColors().gradient[0]
-        ?? { r: 87, g: 151, b: 245 };
-    return {
-        gradient: [
-            themeBase,
-            mixRgbColor(themeBase, { r: 255, g: 255, b: 255 }, 0.52),
-            mixRgbColor(themeBase, { r: 0, g: 0, b: 0 }, 0.14)
-        ],
-        shine: [
-            mixRgbColor(themeBase, { r: 255, g: 255, b: 255 }, 0.75),
-            mixRgbColor(themeBase, { r: 255, g: 255, b: 255 }, 0.92),
-            mixRgbColor(themeBase, { r: 255, g: 255, b: 255 }, 0.45),
-            mixRgbColor(themeBase, { r: 255, g: 255, b: 255 }, 0.75)
-        ]
-    };
+        ?? getProAccentColor();
+    return [
+        themeBase,
+        mixRgbColor(themeBase, { r: 255, g: 255, b: 255 }, 0.52),
+        mixRgbColor(themeBase, { r: 0, g: 0, b: 0 }, 0.14)
+    ];
 }
 
 function getMinimapIconName(item: InquiryCorpusItem, scope: InquiryScope): MinimapIconName {
@@ -259,7 +221,6 @@ export class InquiryMinimapRenderer {
 
     private minimapBackboneGroup?: SVGGElement;
     private minimapBackboneGlow?: SVGRectElement;
-    private minimapBackboneShine?: SVGRectElement;
     private minimapBackboneClip?: SVGClipPathElement;
     private minimapBackboneClipRect?: SVGRectElement;
     private minimapBackboneLayout?: {
@@ -267,11 +228,8 @@ export class InquiryMinimapRenderer {
         length: number;
         glowHeight: number;
         glowY: number;
-        shineHeight: number;
-        shineY: number;
     };
     private minimapBackboneGradientStops: SVGStopElement[] = [];
-    private minimapBackboneShineStops: SVGStopElement[] = [];
 
     // ── Pass indicator ────────────────────────────────────────────────
 
@@ -283,8 +241,6 @@ export class InquiryMinimapRenderer {
 
     // ── Color / animation state ──────────────────────────────────────
 
-    private backboneStartColors?: BackboneColors;
-    private backboneTargetColors?: BackboneColors;
     private backboneFadeTimer?: number;
     private backboneProgressRatio = 0;
     private runningStyleSource?: Element;
@@ -412,10 +368,6 @@ export class InquiryMinimapRenderer {
         this.minimapBackboneGradientStops = stops;
     }
 
-    setShineStops(stops: SVGStopElement[]): void {
-        this.minimapBackboneShineStops = stops;
-    }
-
     // ── Backbone rendering ───────────────────────────────────────────
 
     renderBackbone(baselineStart: number, length: number): void {
@@ -429,21 +381,17 @@ export class InquiryMinimapRenderer {
             }
         }
 
-        const barHeight = 3;
-        const barY = -1.5;
-        const glowHeight = barHeight;
-        const glowY = barY;
-        const shineHeight = barHeight;
-        const shineY = barY;
-        this.minimapBackboneLayout = { startX: baselineStart, length, glowHeight, glowY, shineHeight, shineY };
+        const glowHeight = 3;
+        const glowY = -1.5;
+        this.minimapBackboneLayout = { startX: baselineStart, length, glowHeight, glowY };
 
         if (this.minimapBackboneClipRect) {
             this.minimapBackboneClipRect.setAttribute('x', baselineStart.toFixed(2));
-            this.minimapBackboneClipRect.setAttribute('y', String(shineY));
+            this.minimapBackboneClipRect.setAttribute('y', String(glowY));
             this.minimapBackboneClipRect.setAttribute('width', length.toFixed(2));
-            this.minimapBackboneClipRect.setAttribute('height', String(shineHeight));
-            this.minimapBackboneClipRect.setAttribute('rx', String(Math.round(shineHeight / 2)));
-            this.minimapBackboneClipRect.setAttribute('ry', String(Math.round(shineHeight / 2)));
+            this.minimapBackboneClipRect.setAttribute('height', String(glowHeight));
+            this.minimapBackboneClipRect.setAttribute('rx', String(Math.round(glowHeight / 2)));
+            this.minimapBackboneClipRect.setAttribute('ry', String(Math.round(glowHeight / 2)));
         }
         if (!backboneGroup.getAttribute('clip-path')) {
             backboneGroup.setAttribute('clip-path', 'url(#ert-inquiry-minimap-backbone-clip)');
@@ -457,59 +405,27 @@ export class InquiryMinimapRenderer {
             this.minimapBackboneGlow = glow;
         }
 
-        let shine = this.minimapBackboneShine;
-        if (!shine) {
-            shine = createSvgElement('rect');
-            shine.classList.add('ert-inquiry-minimap-backbone-shine');
-            backboneGroup.appendChild(shine);
-            this.minimapBackboneShine = shine;
-        }
-
         glow.setAttribute('x', baselineStart.toFixed(2));
         glow.setAttribute('y', String(glowY));
         glow.setAttribute('width', length.toFixed(2));
         glow.setAttribute('height', String(glowHeight));
         glow.setAttribute('rx', String(Math.round(glowHeight / 2)));
         glow.setAttribute('ry', String(Math.round(glowHeight / 2)));
-
-        shine.setAttribute('x', baselineStart.toFixed(2));
-        shine.setAttribute('y', String(shineY));
-        shine.setAttribute('width', length.toFixed(2));
-        shine.setAttribute('height', String(shineHeight));
-        shine.setAttribute('rx', String(Math.round(shineHeight / 2)));
-        shine.setAttribute('ry', String(Math.round(shineHeight / 2)));
     }
 
     // ── Backbone stop colors ─────────────────────────────────────────
 
-    applyStopColors(gradientColors: RgbColor[], shineColors: RgbColor[]): void {
+    private applyStopColors(gradientColors: BackboneColors): void {
         gradientColors.forEach((color, idx) => {
             const stop = this.minimapBackboneGradientStops[idx];
             if (stop) stop.setAttribute('stop-color', toRgbString(color));
         });
-        shineColors.forEach((color, idx) => {
-            const stop = this.minimapBackboneShineStops[idx];
-            if (stop) stop.setAttribute('stop-color', toRgbString(color));
-        });
-    }
-
-    applyBackboneColors(progress: number): void {
-        if (!this.backboneStartColors || !this.backboneTargetColors) return;
-        const gradientColors = this.backboneStartColors.gradient.map((color, idx) => {
-            const target = this.backboneTargetColors?.gradient[idx] ?? color;
-            return mixRgbColor(color, target, progress);
-        });
-        const shineColors = this.backboneStartColors.shine.map((color, idx) => {
-            const target = this.backboneTargetColors?.shine[idx] ?? color;
-            return mixRgbColor(color, target, progress);
-        });
-        this.applyStopColors(gradientColors, shineColors);
     }
 
     // ── Fill progress ────────────────────────────────────────────────
 
     setFillProgress(progress: number): void {
-        if (!this.minimapBackboneLayout || !this.minimapBackboneGlow || !this.minimapBackboneShine) return;
+        if (!this.minimapBackboneLayout || !this.minimapBackboneGlow) return;
         const clamped = Math.min(Math.max(progress, 0), 1);
         const length = this.minimapBackboneLayout.length;
         const filledWidth = length * clamped;
@@ -518,11 +434,6 @@ export class InquiryMinimapRenderer {
         this.minimapBackboneGlow.setAttribute('width', filledWidth.toFixed(2));
         this.minimapBackboneGlow.setAttribute('rx', String(Math.round(glowRadius)));
         this.minimapBackboneGlow.setAttribute('ry', String(Math.round(glowRadius)));
-
-        this.minimapBackboneShine.setAttribute('x', this.minimapBackboneLayout.startX.toFixed(2));
-        this.minimapBackboneShine.setAttribute('width', '0');
-        this.minimapBackboneShine.setAttribute('rx', '0');
-        this.minimapBackboneShine.setAttribute('ry', '0');
     }
 
     private applyRunningBackboneColor(): void {
@@ -530,9 +441,6 @@ export class InquiryMinimapRenderer {
         const styleSource = this.runningStyleSource ?? activeDocument.documentElement;
         const color = getExecutionColorValue(styleSource, '--rt-ai-warning', '#ff9900');
         this.minimapBackboneGlow.style.fill = color;
-        if (this.minimapBackboneShine) {
-            this.minimapBackboneShine.style.fill = color;
-        }
     }
 
     /** Never moves backward within a run, even when a multi-pass run re-projects its total. */
@@ -692,8 +600,6 @@ export class InquiryMinimapRenderer {
         this.runningStyleSource = styleSource;
         this.backboneProgressRatio = 0;
         this.cancelFadeOut();
-        this.backboneStartColors = getBackboneStartColors(styleSource);
-        this.backboneTargetColors = getBackboneTargetColors();
         this.setRunningBackboneProgress(0);
         if (this.minimapBaseline) {
             this.minimapBaseline.style.removeProperty('stroke');
@@ -737,34 +643,21 @@ export class InquiryMinimapRenderer {
         this.sweepRandomCycle = -1;
         this.sweepRandomActive.clear();
         this.lastSweepUpdate = 0;
-        this.backboneStartColors = undefined;
-        this.backboneTargetColors = undefined;
         this.runningStyleSource = undefined;
         // Clear inline fill set by applyRunningBackboneColor() during the run
-        // so the glow/shine revert to their CSS-defined fill on next render.
+        // so the bar returns to its CSS gradient on the next render.
         this.minimapBackboneGlow?.style.removeProperty('fill');
-        this.minimapBackboneShine?.style.removeProperty('fill');
     }
 
     /** Show a full-width red error bar on the backbone after a failed run. */
     showErrorState(styleSource: Element): void {
         if (!this.minimapBackboneLayout || !this.minimapBackboneGlow) return;
-        const errorColors = getBackbonePressureColors(styleSource, 'red');
-        this.applyStopColors(errorColors.gradient, errorColors.shine);
+        this.applyStopColors(getBackbonePressureColors(styleSource, 'red'));
         this.setFillProgress(1);
-        this.minimapBackboneGroup?.classList.remove('is-pressure-normal', 'is-pressure-amber', 'is-pressure-red', 'is-pressure-over-budget');
-        this.minimapBackboneGroup?.classList.add('is-pressure-red');
     }
 
     resetPressureGauge(): void {
         this.minimapBackboneGlow?.setAttribute('width', '0');
-        this.minimapBackboneShine?.setAttribute('width', '0');
-        this.minimapBackboneGroup?.classList.remove(
-            'is-pressure-normal',
-            'is-pressure-amber',
-            'is-pressure-red',
-            'is-pressure-over-budget'
-        );
         if (this.minimapTokenCapBar) {
             this.minimapTokenCapBar.setAttribute('width', '0');
             this.minimapTokenCapBar.style.removeProperty('fill');
@@ -773,7 +666,6 @@ export class InquiryMinimapRenderer {
         this.minimapTokenCapStartCap?.classList.remove('is-warning-capacity', 'is-over-capacity');
         this.minimapTokenCapEndCap?.classList.remove('is-warning-capacity', 'is-over-capacity');
         this.minimapTokenCapCachedOverlay?.classList.add('ert-hidden');
-        this.minimapTokenCapCachedOverlay?.classList.remove('is-stub');
         this.minimapTokenCapCachedOverlay?.setAttribute('width', '0');
         this.minimapStagesGroup?.classList.add('ert-hidden');
         this.minimapPassLabel?.classList.add('ert-hidden');
@@ -894,7 +786,6 @@ export class InquiryMinimapRenderer {
         // and the overlay must stay hidden. See googleProvider.deriveCacheResult.
         if (reuseState !== 'warm') {
             this.minimapTokenCapCachedOverlay.classList.add('ert-hidden');
-            this.minimapTokenCapCachedOverlay.classList.remove('is-stub');
             this.minimapTokenCapCachedOverlay.setAttribute('width', '0');
             return;
         }
@@ -911,24 +802,15 @@ export class InquiryMinimapRenderer {
 
         if (!hasRealCacheMetric) {
             this.minimapTokenCapCachedOverlay.classList.add('ert-hidden');
-            this.minimapTokenCapCachedOverlay.classList.remove('is-stub');
             this.minimapTokenCapCachedOverlay.setAttribute('width', '0');
             return;
         }
         const barWidth = this.minimapLayout.length * Math.min(Math.max(fillRatio, 0), 1);
         const overlayWidth = barWidth * Math.min(cachedRatio, 1);
-        if (overlayWidth < 1) {
-            // Proven reuse but too thin to paint a proportional bar — a small
-            // marker is honest here because the payload DID confirm reuse.
-            this.minimapTokenCapCachedOverlay.classList.remove('ert-hidden');
-            this.minimapTokenCapCachedOverlay.classList.add('is-stub');
-            this.minimapTokenCapCachedOverlay.setAttribute('x', this.minimapLayout.startX.toFixed(2));
-            this.minimapTokenCapCachedOverlay.setAttribute('width', String(CACHE_STUB_PX));
-            return;
-        }
-        this.minimapTokenCapCachedOverlay.classList.remove('ert-hidden', 'is-stub');
+        // Show a compact marker when confirmed reuse is too small to paint to scale.
+        this.minimapTokenCapCachedOverlay.classList.remove('ert-hidden');
         this.minimapTokenCapCachedOverlay.setAttribute('x', this.minimapLayout.startX.toFixed(2));
-        this.minimapTokenCapCachedOverlay.setAttribute('width', overlayWidth.toFixed(2));
+        this.minimapTokenCapCachedOverlay.setAttribute('width', overlayWidth < 1 ? String(CACHE_STUB_PX) : overlayWidth.toFixed(2));
     }
 
     updateExecutionPassSegments(plan: PassPlanResult | null, progress: InquiryRunProgressEvent | null): void {
@@ -1017,7 +899,6 @@ export class InquiryMinimapRenderer {
         const clamped = Math.min(ratio, 1);
         if (!progress) {
             this.setFillProgress(0);
-            this.minimapBackboneShine?.setAttribute('width', '0');
             this.minimapBackboneGlow?.setAttribute('width', '0');
         }
 
@@ -1030,28 +911,9 @@ export class InquiryMinimapRenderer {
         this.minimapEndCapStart?.style.removeProperty('fill');
         this.minimapEndCapEnd?.style.removeProperty('fill');
 
-        if (isOverCapacity) {
-            const pressureColors = getBackbonePressureColors(styleSource, overCapacityTone);
-            this.applyStopColors(pressureColors.gradient, pressureColors.shine);
-        } else {
-            const pressureColors = getBackbonePressureColors(styleSource, readinessUi.readiness.pressureTone);
-            this.applyStopColors(pressureColors.gradient, pressureColors.shine);
-        }
+        const tone = isOverCapacity ? overCapacityTone : readinessUi.readiness.pressureTone;
+        this.applyStopColors(getBackbonePressureColors(styleSource, tone));
 
-        this.minimapBackboneGroup.classList.remove('is-pressure-normal', 'is-pressure-amber', 'is-pressure-red', 'is-pressure-over-budget');
-        this.minimapBackboneGroup.classList.add(
-            isOverCapacity
-                ? (overCapacityTone === 'amber' ? 'is-pressure-amber' : 'is-pressure-red')
-                : readinessUi.readiness.pressureTone === 'red'
-                    ? 'is-pressure-red'
-                    : readinessUi.readiness.pressureTone === 'amber'
-                        ? 'is-pressure-amber'
-                        : 'is-pressure-normal'
-        );
-        this.minimapBackboneGroup.classList.toggle(
-            'is-pressure-over-budget',
-            false
-        );
         // Visual disclosure: when the pressure number came from the
         // deterministic local chars/4 fallback (provider count
         // unavailable), tag the backbone group so CSS can apply a

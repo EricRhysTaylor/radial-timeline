@@ -1,0 +1,727 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import postcss from 'postcss';
+import { describe, expect, it } from 'vitest';
+import { bundleFiles, cascade, cascadeNode, modalChain } from '../../tests/helpers/cssCascade';
+
+const settings = [
+    cascadeNode('html'),
+    cascadeNode('body', 'theme-light'),
+    cascadeNode('div', 'ert-ui', 'ert-scope--settings', 'ert-settings-root'),
+    cascadeNode('div', 'ert-settings-panel'),
+];
+const manuscript = modalChain('theme-light', ['ert-modal--manuscript-options'], []);
+
+describe('Instrument Panel scope and page previews', () => {
+    it('keeps shell classes on the same element as their scope', () => {
+        const stale: string[] = [];
+        for (const file of bundleFiles()) {
+            const css = readFileSync(resolve(__dirname, file), 'utf8');
+            postcss.parse(css).walkRules(rule => {
+                for (const selector of rule.selectors) {
+                    if (/\.ert-ui\.ert-scope--settings\s+\.ert-settings-root\b/.test(selector)
+                        || /\.ert-ui\s+\.ert-[\w-]+\.modal\b/.test(selector)
+                        || /\.ert-ui\s+\.ert-(?:scope--modal|modal-shell)\b/.test(selector)
+                        || /\.ert-scope--modal\s+\.ert-modal--template-pack\b/.test(selector)) {
+                        stale.push(file + ' ' + selector);
+                    }
+                }
+            });
+        }
+        expect(stale).toEqual([]);
+    });
+
+    it('rejects direct custom property self-references', () => {
+        const cycles: string[] = [];
+        for (const file of bundleFiles()) {
+            const css = readFileSync(resolve(__dirname, file), 'utf8');
+            postcss.parse(css).walkDecls(/^--/, decl => {
+                for (const [, name] of decl.value.matchAll(/var\(\s*(--[\w-]+)/g)) {
+                    if (name === decl.prop) cycles.push(file + ' ' + name);
+                }
+            });
+        }
+        expect(cycles).toEqual([]);
+    });
+
+    it('sizes release details and palette cards independently of the default panel', () => {
+        const root = modalChain('theme-dark', [], []);
+        const radius = (tag: string, ...classes: string[]) =>
+            cascade([...root, cascadeNode(tag, 'ert-panel', ...classes)], ['border-radius']).won['border-radius'];
+        expect(radius('div')).toBe('var(--ert-panel-radius)');
+        expect(radius('details', 'ert-panel--glass', 'ert-release-notes-details')).toBe('var(--ert-panel-radius-lg)');
+        expect(radius('div', 'ert-apr-palette-card')).toBe('calc(var(--ert-panel-radius) - var(--ert-gap-xs))');
+    });
+
+    it('keeps release notes typography shared and panel geometry scoped', () => {
+        const details = cascadeNode('details', 'ert-release-notes-details');
+        for (const root of [settings, manuscript]) {
+            const row = [...root, details, cascadeNode('summary')];
+            expect(cascade(row, ['display', 'align-items', 'gap']).won).toMatchObject({
+                display: 'flex', 'align-items': 'center', gap: 'var(--ert-gap-sm)',
+            });
+            const date = [...row, cascadeNode('span', 'ert-release-notes-details-summary-date')];
+            expect(cascade(date, ['color', 'font-size']).won).toMatchObject({
+                color: 'var(--text-muted)', 'font-size': '0.9em',
+            });
+        }
+        expect(cascade([...settings, details], ['border-radius']).won['border-radius']).toBe('12px');
+    });
+
+    it('keeps scene Pulse errors solid while other processors retain their gradients', () => {
+        const scene = [...manuscript, cascadeNode('div', 'ert-scene-analysis-modal')];
+        const paint = (root: typeof settings, ...flags: string[]) =>
+            cascade([...root, cascadeNode('div', 'ert-pulse-progress-bar', ...flags)], ['background']).won.background;
+        expect(paint(scene)).toBe('var(--interactive-accent)');
+        expect(paint(scene, 'ert-progress-complete')).toBe('var(--rt-grade-a-color)');
+        expect(paint(scene, 'ert-progress-error')).toBe('var(--rt-grade-c-color)');
+        expect(paint(manuscript)).toContain('linear-gradient');
+        expect(paint(manuscript, 'ert-progress-complete')).toContain('linear-gradient');
+    });
+
+    it('preserves Inquiry context, target and compromised citation colors', () => {
+        const head = (...flags: string[]) => cascade([
+            cascadeNode('svg', 'ert-inquiry-svg'),
+            cascadeNode('text', 'ert-inquiry-finding-head', ...flags),
+        ], ['fill']).won.fill;
+        expect(head('is-role-context')).toBe('var(--text-normal)');
+        expect(head('is-role-target')).toBe('var(--ert-inquiry-target-color)');
+        expect(head('is-citation-evidence-compromised')).toBe('var(--text-error, #e06666)');
+    });
+
+    it('shares file chip sizing with the adjacent actions in both layouts', () => {
+        const dialog = modalChain('theme-light', ['ert-modal--import-template'], []);
+        for (const root of [settings, dialog]) {
+            const row = [...root, cascadeNode('div', 'ert-layout-imported-row')];
+            for (const name of ['trail', 'file', 'fileAction']) {
+                const chip = cascadeNode(name === 'file' ? 'span' : 'button', 'ert-layout-imported-' + name);
+                expect(cascade([...row, chip], ['--ert-control-height', 'line-height']).won).toEqual({
+                    '--ert-control-height': '20px', 'line-height': '1.35',
+                });
+            }
+        }
+    });
+
+    it('keeps the engine and briefing layouts separate from guidance lockout', () => {
+        const panel = (name: string, ...states: string[]) => cascade([
+            cascadeNode('div', 'ert-inquiry-root', ...states),
+            cascadeNode('div', 'ert-ui', 'ert-inquiry-' + name + '-panel'),
+        ], ['display', 'width', 'padding', 'box-shadow']).won;
+        const briefing = panel('briefing');
+        const engine = panel('engine');
+        expect(briefing).toMatchObject({ display: 'flex', width: '260px', padding: 'var(--ert-pad-sm)' });
+        expect(engine).toMatchObject({ display: 'flex', width: '320px', padding: 'var(--ert-gap-lg)' });
+        expect(engine['box-shadow']).toContain('var(--rt-legacy-black)');
+        expect(briefing['box-shadow']).toBe(engine['box-shadow']);
+        expect(panel('briefing', 'is-guidance-lockout').display).toBe('none');
+        expect(panel('engine', 'is-guidance-lockout').display).toBe('flex');
+    });
+
+    it.each(['warn', 'late', 'stalled'])('uses %s for the full projection and both estimate marks', state => {
+        const table = { ...cascadeNode('div', 'ert-completion-projection'), attributes: { 'data-staleness': state } };
+        const parent = [...settings, table, cascadeNode('div', 'ert-completion-projection-row')];
+        const color = 'var(--rt-completion-' + state + ')';
+        expect(cascade([...settings, table], ['--_pace-color', '--_pace-bar']).won).toEqual({
+            '--_pace-color': color, '--_pace-bar': 'var(--rt-completion-bar-' + state + ')',
+        });
+        const added = cascadeNode('span', 'ert-completion-projection-added');
+        const bar = cascadeNode('span', 'ert-completion-projection-bar');
+        expect(cascade([...parent, added], ['color']).won.color).toContain('var(--_pace-color,');
+        expect(cascade([...parent, bar], ['background']).won.background).toContain('var(--_pace-bar,');
+        for (const kind of ['tick', 'dot']) {
+            const mark = cascadeNode(kind === 'tick' ? 'line' : 'circle',
+                'estimated-date-' + kind, 'estimate-stage-House', 'estimate-' + state);
+            const wheel = cascadeNode('div', 'radial-timeline-container');
+            expect(cascade([wheel, mark], ['--_estimate-ink', 'stroke', 'fill', 'color']).won).toEqual({
+                '--_estimate-ink': color, stroke: 'var(--_estimate-ink)',
+                fill: 'var(--_estimate-ink)', color: 'var(--_estimate-ink)',
+            });
+        }
+    });
+
+    it('shares control dimensions without giving the Welcome view the panel layout', () => {
+        const sizes = ['--ert-control-radius', '--ert-iconBtn-size', '--ert-gap-xs'];
+        const welcome = cascadeNode('div', 'radial-timeline-view', 'rt-welcome-view');
+        const defaults = cascade([cascadeNode('div', 'ert-ui')], sizes).won;
+        expect(cascade([welcome], sizes).won).toEqual(defaults);
+        expect(sizes.map(key => defaults[key])).toEqual(['8px', '28px', '4px']);
+        expect(cascade([welcome], ['--ert-iconbtn-size']).won).toEqual({});
+        const cta = cascadeNode('div', 'rt-welcome-card-cta');
+        const paint = (...states: string[]) => cascade([
+            welcome, cascadeNode('div', 'rt-welcome-card', 'rt-welcome-card-hero', ...states), cta,
+        ], ['background', 'border-radius']).won;
+        expect(paint()).toMatchObject({ background: 'var(--interactive-accent)', 'border-radius': 'var(--ert-control-radius)' });
+        expect(paint('rt-welcome-card-pending').background).toBe('var(--background-modifier-border)');
+    });
+
+    it.each([
+        ['', '180px'], ['--narrow', '120px'], ['--narrower', '88px'],
+    ])('keeps the book selector aligned with search at header size %s', (size, maxWidth) => {
+        const header = cascadeNode('div', 'view-header', 'ert-timeline-header', 'ert-timeline-header' + size);
+        const tools = cascadeNode('div', 'ert-timeline-tools');
+        const book = cascadeNode('select', 'ert-timeline-book__select');
+        const search = { ...cascadeNode('input', 'ert-timeline-search__input'), attributes: { type: 'search' } };
+        const keys = ['height', 'font-size', 'border-radius'];
+        const field = (name: string, el: typeof book) => cascade([header, tools, cascadeNode('div', name), el], keys).won;
+        expect(field('ert-timeline-book', book)).toEqual(field('ert-timeline-search', search));
+        expect(field('ert-timeline-book', book).height).toBe('24px');
+        expect(cascade([header, tools, book], ['max-width']).won['max-width']).toBe(maxWidth);
+    });
+
+    it('keeps search options on the panel scale when rendered in the timeline header', () => {
+        const shell = cascadeNode('div', 'ert-timeline-search');
+        const panel = cascadeNode('div', 'ert-timeline-search-panel');
+        const steps = ['--ert-gap-2xs', '--ert-card-space-md', '--ert-panel-border', '--ert-control-font-size'];
+        expect(cascade([shell], steps).won).toEqual(cascade([cascadeNode('div', 'ert-ui')], steps).won);
+        const option = (part: string) => cascade([shell, panel, cascadeNode('div', 'ert-timeline-search-panel__' + part)],
+            ['margin-bottom', 'padding-top', 'border-top', 'font-size', 'color']).won;
+        expect(option('legend')).toMatchObject({ 'margin-bottom': 'var(--ert-gap-2xs)', color: 'var(--text-muted)' });
+        for (const section of ['assist', 'status']) {
+            expect(option(section)).toMatchObject({ 'padding-top': 'var(--ert-card-space-md)', 'border-top': '1px solid var(--ert-panel-border)' });
+        }
+        expect(cascade([shell, { ...panel, attributes: { hidden: '' } }], ['display']).won.display).toBe('none');
+    });
+
+    it('keeps Bases help sized outside Timetable and keeps the layout menu visible in compact mode', () => {
+        const help = cascadeNode('button', 'ert-timetable__bases-help');
+        expect(cascade([help], ['--ert-iconBtn-size', 'width', 'height', 'color']).won).toEqual({
+            '--ert-iconBtn-size': '28px', width: 'var(--ert-iconBtn-size)', height: 'var(--ert-iconBtn-size)', color: 'var(--ert-iconBtn-color)',
+        });
+        const viewSwitch = cascadeNode('button', 'ert-timetable-panels__view-switch');
+        const display = (...classes: string[]) => cascade([cascadeNode('div', 'ert-timetable', ...classes), viewSwitch], ['display']).won.display;
+        expect(display()).toBe('inline-flex');
+        expect(display('ert-timetable--compact')).toBe('inline-flex');
+        const caption = (...classes: string[]) => cascade([
+            cascadeNode('div', 'ert-timetable', ...classes),
+            cascadeNode('button', 'ert-timetable-panels__mode-label'),
+            cascadeNode('span', 'ert-timetable-panels__mode-caption'),
+        ], ['display']).won.display;
+        expect(caption()).toBe('inline-flex');
+        expect(caption('ert-timetable--compact')).toBe('none');
+    });
+
+    it('keeps Timetable action icons independent of the active lens and number cell', () => {
+        for (const part of ['promote', 'drawer-toggle']) {
+            const button = cascadeNode('button', 'ert-timetable__' + part);
+            expect(cascade([button], ['padding', 'color', 'background']).won).toEqual({ padding: 'var(--size-2-1)' });
+        }
+        for (const part of ['new-sketch', 'drawer', 'bulk', 'queries', 'badge', 'chapter-read']) {
+            const icon = cascadeNode('span', 'ert-timetable__' + part + '-icon');
+            expect(cascade([icon], ['display', 'gap', 'align-items']).won).toEqual({ display: 'inline-flex' });
+        }
+    });
+
+    it('keeps the sketch Open action fixed and the scene reader controls larger', () => {
+        const root = cascadeNode('div', 'ert-timetable');
+        const list = cascadeNode('div', 'ert-timetable-panels');
+        const open = cascadeNode('button', 'ert-timetable-panels__open', 'clickable-icon');
+        const sketch = [root, list, cascadeNode('div', 'ert-timetable-panels__panel', 'is-sketch'),
+            cascadeNode('div', 'ert-timetable-panels__sketch-actions'), open];
+        expect(cascade(sketch, ['width', 'position', 'flex', 'opacity']).won).toEqual({
+            width: 'var(--ert-iconBtn-size)', position: 'absolute', flex: 'none', opacity: '0',
+        });
+        const scene = [root, list, cascadeNode('div', 'ert-timetable-panels__panel', 'is-scene'),
+            cascadeNode('div', 'ert-timetable-panels__scene-actions'), cascadeNode('button', 'ert-timetable-panels__flip', 'clickable-icon')];
+        expect(cascade(scene, ['width', 'height', 'opacity']).won).toEqual({ width: '32px', height: '32px' });
+    });
+
+    it('shares Fill and Fit cropping across Timetable covers, insets and Canvas portraits', () => {
+        const props = ['object-fit', 'object-position', 'width', 'height'];
+        for (const fit of [false, true]) {
+            const state = fit ? ['is-fit'] : [];
+            const image = cascadeNode('img', ...state);
+            const frames = [
+                [cascadeNode('img', 'ert-timetable-panels__cover-image', ...state)],
+                [cascadeNode('button', 'ert-timetable-panels__inset'), image],
+                [cascadeNode('div', 'ert-canvas-story-card__art'), image],
+            ];
+            for (const frame of frames) {
+                expect(cascade(frame, props).won).toEqual({
+                    width: '100%', height: '100%', 'object-fit': fit ? 'contain' : 'cover',
+                    'object-position': fit ? 'center' : 'var(--ert-image-x, 50%) var(--ert-image-y, 50%)',
+                });
+            }
+        }
+    });
+
+    it('keeps scene actions horizontal and high contrast on small cards, including layered art', () => {
+        const controls = cascadeNode('div', 'ert-timetable-panels__scene-actions');
+        const more = cascadeNode('button', 'clickable-icon', 'ert-timetable-panels__more');
+        const actions = (size: string) => [cascadeNode('div', 'ert-timetable'),
+            cascadeNode('div', 'ert-timetable-panels', size),
+            cascadeNode('div', 'ert-timetable-panels__panel', 'is-scene', 'has-place-background'), controls];
+        const small = actions('is-small');
+        const large = actions('is-large');
+        expect(cascade(small, ['flex-direction']).won['flex-direction']).toBe('row');
+        expect(cascade(large, ['flex-direction']).won['flex-direction']).toBe('column');
+        expect(cascade([...small, more], ['background', 'color']).won)
+            .toEqual({ background: 'rgb(0 0 0 / 55%)', color: 'white' });
+        expect(cascade([...large, more], ['background']).won.background).toBe('var(--ert-place-text-surface)');
+    });
+
+    it('keeps the banner out of Outline and lets pointer events reach the drop target', () => {
+        const banner = cascadeNode('div', 'ert-text-sketch-drop', 'is-visible');
+        const drop = (...classes: string[]) => cascade([cascadeNode('div', ...classes), banner],
+            ['display', 'position', 'pointer-events']).won;
+        expect(drop('ert-timetable')).toEqual({ display: 'flex', position: 'sticky', 'pointer-events': 'none' });
+        expect(drop('ert-timetable', 'is-outline-layout').display).toBe('none');
+        for (const host of ['radial-timeline-view', 'ert-canvas-text-drop-host']) {
+            expect(drop(host).position).toBe('absolute');
+        }
+        const tray = cascadeNode('div', 'ert-outline-documents__tray', 'is-empty');
+        const surface = ['min-height', 'border-radius', 'background'];
+        expect(cascade([tray], surface).won).toEqual(cascade([banner], surface).won);
+    });
+
+    it('only hides the Remove action when the Outline reference has a card', () => {
+        const shelf = cascadeNode('div', 'ert-outline-documents__shelf');
+        const card = cascadeNode('div', 'ert-outline-documents__card');
+        const remove = cascadeNode('button', 'ert-outline-documents__remove', 'clickable-icon');
+        const keys = ['position', 'opacity', 'top', 'right'];
+        expect(cascade([shelf, remove], keys).won).toEqual({});
+        expect(cascade([shelf, card, remove], keys).won).toEqual({
+            position: 'absolute', opacity: '0', top: 'var(--ert-gap-2xs)', right: 'var(--ert-gap-2xs)',
+        });
+    });
+
+    it('shares standalone panel defaults without applying Timetable button sizes to Canvas', () => {
+        const table = cascadeNode('div', 'ert-timetable');
+        const canvas = cascadeNode('div', 'ert-canvas-story-card');
+        const lens = cascadeNode('div', 'ert-timeline-lens');
+        const bulk = cascadeNode('div', 'ert-timetable__bulk');
+        for (const root of [table, canvas, lens]) {
+            expect(cascade([root], ['--ert-panel-border']).won['--ert-panel-border']).toBe('var(--background-modifier-border)');
+        }
+        const keys = ['border-left-width', 'border-left-color', 'border-radius', 'gap'];
+        expect(cascade([table, bulk], keys).won).toEqual(cascade([lens], keys).won);
+        const menu = cascadeNode('button', 'ert-canvas-story-card__image-menu');
+        expect(cascade([canvas, menu], ['width', 'height', 'pointer-events']).won).toEqual({
+            width: '32px', height: '32px', 'pointer-events': 'auto',
+        });
+    });
+
+    it('lets long titles shrink without changing the Story Map slider or wrapping a key-only canvas', () => {
+        const key = cascadeNode('div', 'ert-story-navigator');
+        const map = cascadeNode('div', 'ert-story-navigator', 'is-story-map');
+        expect(cascade([key], ['--ert-pad-sm', 'flex-wrap', 'box-shadow']).won).toEqual({
+            '--ert-pad-sm': '12px', 'box-shadow': 'var(--shadow-s)',
+        });
+        expect(cascade([map], ['flex-wrap']).won['flex-wrap']).toBe('wrap');
+        const label = cascadeNode('div', 'ert-story-navigator__label');
+        const slider = cascadeNode('input', 'ert-story-navigator__slider');
+        expect(cascade([map, label], ['min-width', 'text-overflow']).won).toEqual({ 'min-width': '0', 'text-overflow': 'ellipsis' });
+        expect(cascade([map, slider], ['flex']).won.flex).toBe('0 0 160px');
+    });
+
+    it('keeps the shared panel border and shadow off unpinned scene previews', () => {
+        const session = cascadeNode('div', 'ert-timeline-session-panel');
+        const key = cascadeNode('div', 'ert-timeline-subplot-key');
+        const preview = cascadeNode('div', 'ert-scene-details');
+        const pinned = cascadeNode('div', 'ert-scene-details', 'is-pinned');
+        const frame = (...nodes: typeof key[]) => cascade(nodes, ['border-left-color', 'box-shadow']).won;
+        for (const root of [key, session, pinned]) {
+            expect(cascade([root], ['--ert-panel-border']).won['--ert-panel-border']).toBe('var(--background-modifier-border)');
+        }
+        expect(frame(session)).toEqual({ 'border-left-color': 'var(--ert-panel-border)', 'box-shadow': 'var(--shadow-s)' });
+        expect(frame(key, cascadeNode('div', 'ert-timeline-subplot-key__surface'))).toEqual(frame(session));
+        expect(frame(pinned)).toEqual(frame(session));
+        expect(frame(preview)).toEqual({});
+    });
+
+    it('keeps the detached session form on Instrument Panel control defaults', () => {
+        const session = cascadeNode('div', 'ert-timeline-session-panel');
+        const keys = ['--ert-input-width-md', '--ert-control-font-size', '--ert-iconBtn-color'];
+        const defaults = cascade([cascadeNode('div', 'ert-ui')], keys).won;
+        expect(cascade([session], keys).won).toEqual(defaults);
+        expect(defaults['--ert-input-width-md']).toBe('18ch');
+        const field = cascadeNode('select', 'ert-input', 'ert-input--md', 'ert-timeline-session-panel__select');
+        expect(cascade([session, field], ['width', 'min-width', 'font-size']).won).toEqual({
+            width: 'var(--ert-input-width-md)', 'min-width': '0', 'font-size': 'var(--ert-control-font-size)',
+        });
+    });
+
+    it('shares fixed spacing with standalone views while compact Settings retains its own density', () => {
+        const fixed = ['--ert-gap-cozy', '--ert-gap-loose', '--ert-gap-roomy'];
+        for (const name of ['rt-welcome-cards', 'rt-gossamer-runs', 'ert-story-navigator', 'ert-briefing-theme-root']) {
+            const values = cascade([cascadeNode('div', name)], fixed).won;
+            expect(fixed.map(step => values[step])).toEqual(['10px', '14px', '18px']);
+        }
+        const compact = cascadeNode('div', 'ert-ui', 'ert-scope--settings', 'ert-density--compact');
+        expect(cascade([compact], ['--ert-gap-md', '--ert-gap-cozy']).won).toEqual({
+            '--ert-gap-md': 'var(--ert-gap-cozy)', '--ert-gap-cozy': '10px',
+        });
+    });
+
+    it('colors only incomplete focused targets with the warning ink', () => {
+        const target = (...states: string[]) => cascade([
+            cascadeNode('svg', 'ert-ui', 'ert-inquiry-svg'),
+            cascadeNode('g', 'ert-inquiry-minimap-tick', 'is-target', ...states),
+            cascadeNode('text', 'ert-inquiry-minimap-target-letter'),
+        ], ['display', 'fill']).won;
+        expect(target()).toEqual({ display: 'block', fill: 'var(--text-normal)' });
+        expect(target('is-target-role-validation-warning')).toEqual({ display: 'block', fill: 'var(--ert-inquiry-ai-warning)' });
+    });
+
+    it.each([
+        ['ert-modal-shell--sm', '', '440px', '92vw', '85vh'],
+        ['ert-modal-shell--md', '', '580px', '92vw', '88vh'],
+        ['ert-modal-shell--lg', '', '780px', '94vw', '90vh'],
+        ['ert-modal-shell--md', 'ert-modal--import-template', '780px', '94vw', '90vh'],
+        ['ert-modal--book-designer', '', '960px', '96vw', '92vh'],
+    ])('keeps shell dimensions for %s %s', (size, dialog, width, maxWidth, maxHeight) => {
+        const shell = cascadeNode('div', 'ert-ui', 'modal', 'ert-modal-shell', ...[size, dialog].filter(Boolean));
+        expect(cascade([shell], ['width', 'max-width', 'max-height']).won).toEqual({
+            width, 'max-width': maxWidth, 'max-height': maxHeight,
+        });
+    });
+
+    it.each(['Zero', 'Author', 'House', 'Press'])('overrides %s on overdue targets without filling the marker', stage => {
+        for (const kind of ['tick', 'marker']) {
+            const paint = (...states: string[]) => cascade([
+                cascadeNode('div', 'radial-timeline-container'),
+                cascadeNode('svg', 'radial-timeline-svg'),
+                cascadeNode(kind === 'tick' ? 'line' : 'rect', 'target-date-' + kind, 'target-stage-' + stage.toLowerCase(), ...states),
+            ], ['stroke', 'fill']).won;
+            expect(paint().stroke).toBe('var(--rt-publishStageColors-' + stage + ')');
+            expect(paint('target-overdue').stroke).toBe('var(--rt-color-due)');
+            if (kind === 'marker') expect(paint('target-overdue').fill).toBe('none');
+        }
+    });
+
+    it('shares the session mode palette between preview labels and compact dots', () => {
+        const modes = { drafting: 'blue', revising: 'purple', editing: 'orange', planning: 'cyan' };
+        for (const [mode, color] of Object.entries(modes)) {
+            const row = { ...cascadeNode('div', 'ert-session-log-row'), attributes: { 'data-mode': mode } };
+            const ink = cascade([row], ['--_session-ink']).won['--_session-ink'];
+            expect(ink).toBe('var(--color-' + color + ')');
+        }
+        const label = cascadeNode('span', 'ert-session-log-row__mode');
+        const dot = cascadeNode('span', 'ert-session-log-row__mode-dot');
+        expect(cascade([label], ['color']).won.color).toBe('var(--_session-ink, var(--text-accent))');
+        expect(cascade([dot], ['background']).won.background).toBe('var(--_session-ink, var(--text-faint))');
+    });
+
+    it('keeps the default page margin and line gap on the preview itself', () => {
+        const preset = (kind: string, variant: string, property: string) => {
+            const base = 'ert-style-wizard__preset-' + kind;
+            const node = cascadeNode('div', base, ...(variant ? [base + '--' + variant] : []));
+            return cascade([...manuscript, node], [property]).won[property];
+        };
+        expect(preset('page', '', 'padding')).toBe('var(--_preset-margin)');
+        expect(['compact', '', 'airy'].map(v => preset('page', v, '--_preset-margin'))).toEqual([
+            'var(--ert-gap-2xs)', 'var(--ert-gap-tight)', 'var(--ert-gap-cozy)',
+        ]);
+        expect(['tight', '', 'airy'].map(v => preset('lines', v, 'gap'))).toEqual([
+            'var(--ert-gap-3xs)', 'var(--ert-gap-xs)', 'var(--ert-gap-cozy)',
+        ]);
+    });
+
+    it('hides overflow characters and subplots until their shared button reveals them', () => {
+        const panel = [cascadeNode('div', 'ert-timetable'), cascadeNode('div', 'ert-timetable-panels'),
+            cascadeNode('div', 'ert-timetable-panels__panel', 'is-scene')];
+        for (const part of ['character', 'subplot']) {
+            const chip = cascadeNode('span', 'ert-timetable-panels__' + part);
+            const hidden = { ...chip, attributes: { hidden: '' } };
+            expect(cascade([...panel, hidden], ['display']).won.display).toBe('none');
+            expect(cascade([...panel, { ...chip, attributes: {} }], ['display']).won.display).not.toBe('none');
+        }
+        const more = cascadeNode('button', 'ert-timetable-panels__characters-more');
+        expect(cascade([...panel, more], ['font-size', 'min-height', 'box-shadow']).won).toEqual({
+            'font-size': 'var(--ert-control-font-size)', 'min-height': '24px', 'box-shadow': 'none',
+        });
+    });
+
+    it('preserves scene line breaks, beat wrapping and the shorter sketch preview', () => {
+        const table = cascadeNode('div', 'ert-timetable');
+        const text = (tag: string, part: string) => cascade([table, cascadeNode(tag, 'ert-timetable-panels__' + part)],
+            ['white-space', 'line-height', 'max-height', 'overflow-wrap']).won;
+        const prose = { 'white-space': 'pre-wrap', 'line-height': '1.5' };
+        expect(text('button', 'synopsis')).toEqual(prose);
+        expect(text('div', 'purpose')).toEqual({ ...prose, 'overflow-wrap': 'anywhere' });
+        expect(text('div', 'preview')).toEqual({ 'white-space': 'pre-wrap', 'max-height': '5em' });
+    });
+
+    it('aligns the image focus sliders and keeps vertical input direction independent of locale', () => {
+        const frame = [...modalChain('theme-dark', [], []), cascadeNode('div', 'ert-panel-focus-frame')];
+        for (const axis of ['horizontal', 'vertical']) {
+            const label = cascadeNode('label', 'ert-panel-focus-' + axis);
+            expect(cascade([...frame, label], ['display', 'align-items']).won).toEqual({ display: 'flex', 'align-items': 'center' });
+        }
+        const vertical = [...frame, cascadeNode('label', 'ert-panel-focus-vertical'), cascadeNode('input')];
+        expect(cascade(vertical, ['writing-mode', 'direction']).won).toEqual({ 'writing-mode': 'vertical-lr', direction: 'ltr' });
+    });
+
+    it('keeps rail caps widest and gives the current paragraph priority over hover', () => {
+        const tick = (...state: string[]) => cascade([
+            cascadeNode('div', 'ert-timetable'), cascadeNode('div', 'ert-timetable-panels__reader-rail'),
+            cascadeNode('div', 'ert-timetable-panels__reader-rail-tick', ...state),
+        ], ['width', 'height', 'background', 'opacity']).won;
+        expect(tick('is-dialogue')).toMatchObject({ width: '10px', opacity: '.6' });
+        expect(tick('is-long', 'is-read', 'is-hovered')).toMatchObject({
+            width: '14px', opacity: '1', background: 'var(--text-normal)',
+        });
+        const current = tick('is-dialogue', 'is-current', 'is-hovered');
+        expect(current).toEqual({ width: '14px', height: '3px', opacity: '1', background: 'var(--ert-reader-rail-color)' });
+        expect(tick('is-current', 'is-cap')).toEqual({ ...current, width: '18px' });
+    });
+
+    it('keeps the Outline act target larger than its icon without resizing the scene insert', () => {
+        const panels = [cascadeNode('div', 'ert-timetable'), cascadeNode('div', 'ert-timetable-panels', 'is-outline')];
+        const act = [...panels, cascadeNode('h3', 'ert-timetable-panels__group', 'is-act'),
+            cascadeNode('button', 'ert-outline-act-insert', 'clickable-icon')];
+        const size = ['width', 'height'];
+        expect(cascade(act, size).won).toEqual({ width: '36px', height: '36px' });
+        expect(cascade([...act, cascadeNode('svg', 'svg-icon')], size).won).toEqual({ width: '24px', height: '24px' });
+        expect(cascade([...panels, cascadeNode('button', 'ert-outline-insert', 'clickable-icon')], size).won).toEqual({});
+    });
+
+    it('keeps the Outline import list scrollable and preserves line breaks in its previews', () => {
+        const list = [...modalChain('theme-dark', [], []), cascadeNode('div', 'ert-stack', 'ert-outline-import-list')];
+        expect(cascade(list, ['flex-direction', 'max-height', 'overflow-y']).won).toEqual({
+            'flex-direction': 'column', 'max-height': '25vh', 'overflow-y': 'auto',
+        });
+        const row = [...list, cascadeNode('div', 'ert-outline-import-row')];
+        expect(cascade(row, ['border-left-color']).won['border-left-color']).toBe('var(--ert-panel-border)');
+        const details = [...row, cascadeNode('div', 'ert-outline-import-details')];
+        const preview = cascadeNode('div', 'ert-outline-import-preview');
+        expect(cascade([...details, preview], ['white-space']).won['white-space']).toBe('pre-wrap');
+        const editor = [...details, cascadeNode('details'), cascadeNode('textarea', 'ert-outline-import-editor')];
+        expect(cascade(editor, ['width', 'resize']).won).toEqual({ width: '100%', resize: 'vertical' });
+    });
+
+    it('keeps the chapter toggle and Read button aligned with separate visibility', () => {
+        const chapter = [cascadeNode('tr', 'ert-timetable__chapter'), cascadeNode('td'),
+            cascadeNode('div', 'ert-timetable__chapter-line')];
+        const button = (part: string) => cascade([...chapter, cascadeNode('button', 'ert-timetable__chapter-' + part)],
+            ['display', 'height', 'opacity', 'background', 'color']).won;
+        const shared = { display: 'inline-flex', height: 'auto', background: 'transparent' };
+        expect(button('toggle')).toEqual({ ...shared, color: 'var(--text-normal)' });
+        expect(button('read')).toEqual({ ...shared, color: 'var(--ert-iconBtn-color)', opacity: '0' });
+    });
+
+    it('supplies panel tokens to both time-reference popovers outside the modal scope', () => {
+        const tokens = ['--ert-panel-border', '--ert-control-font-size'];
+        const panel = cascade([cascadeNode('div', 'ert-ui')], tokens).won;
+        for (const flags of [[], ['is-choosing']]) {
+            const popover = cascadeNode('div', 'ert-time-reference-popover', ...flags);
+            expect(cascade([popover], [...tokens, 'pointer-events', 'font-size']).won).toEqual({
+                ...panel, 'pointer-events': 'auto', 'font-size': 'var(--ert-control-font-size)',
+            });
+            const row = cascadeNode(flags.length ? 'button' : 'div', 'ert-time-reference-popover__row');
+            const passage = cascadeNode('div', 'ert-time-reference-popover__passage');
+            expect(cascade([popover, row, passage], ['white-space', '-webkit-line-clamp']).won)
+                .toEqual({ 'white-space': 'normal', '-webkit-line-clamp': '2' });
+        }
+    });
+
+    it('keeps time-reference dates tabular and highlights only the selected row', () => {
+        const row = (...state: string[]) => cascadeNode('tr', 'ert-time-reference-row', ...state);
+        expect(cascade([row()], ['background']).won).toEqual({});
+        expect(cascade([row('is-reference-selected')], ['background']).won.background)
+            .toBe('var(--background-modifier-hover)');
+        const date = [row(), cascadeNode('td'), cascadeNode('button', 'ert-time-reference-open'),
+            cascadeNode('span', 'ert-time-reference-date')];
+        expect(cascade(date, ['font-variant-numeric']).won['font-variant-numeric']).toBe('tabular-nums');
+    });
+
+    it('keeps the linked wash above selection and the closed pick arrow hidden', () => {
+        const pick = (states: string[]) => [
+            cascadeNode('div', 'ert-timetable'), cascadeNode('table', 'ert-timetable__table'),
+            cascadeNode('tbody'), cascadeNode('tr', 'ert-timetable__row', 'is-scene', ...states),
+            cascadeNode('td', 'ert-timetable__pick'),
+        ];
+        const selected = pick(['is-selected']);
+        expect(cascade(selected, ['background']).won.background).toBe('var(--background-modifier-active-hover)');
+        expect(cascade(pick(['is-selected', 'is-linked']), ['background']).won.background)
+            .toContain('var(--ert-timetable-link-color');
+        const arrow = cascadeNode('span', 'ert-timetable__pick-icon');
+        expect(cascade([...selected, arrow], ['display']).won.display).toBe('none');
+    });
+
+    it('keeps day headings in mixed case and aligns the Gap and running time digits', () => {
+        const table = [cascadeNode('div', 'ert-timetable'), cascadeNode('table', 'ert-timetable__table')];
+        const heading = (...flags: string[]) => cascade([...table, cascadeNode('tbody'),
+            cascadeNode('tr', 'ert-timetable__act', ...flags), cascadeNode('td')], ['text-transform']).won;
+        expect(heading()['text-transform']).toBe('uppercase');
+        expect(heading('is-day')['text-transform']).toBe('none');
+        const header = cascadeNode('th', 'ert-timetable__prop-head', 'is-micro');
+        const cell = cascadeNode('td', 'ert-timetable__micro');
+        for (const node of [header, cell]) {
+            expect(cascade([...table, node], ['color', 'font-variant-numeric']).won).toEqual({
+                color: 'var(--text-muted)', 'font-variant-numeric': 'tabular-nums',
+            });
+        }
+    });
+
+    it('keeps every word-count tier color even above twice the median', () => {
+        const colors = { empty: 'text-faint', sketchy: 'color-orange', medium: 'color-blue', substantive: 'color-green' };
+        for (const [tier, color] of Object.entries(colors)) {
+            const bar = cascadeNode('span', 'ert-timetable__words-bar', 'is-tier-' + tier, 'is-over');
+            const fill = cascadeNode('span', 'ert-timetable__words-fill');
+            expect(cascade([bar, fill], ['background']).won.background).toBe('var(--' + color + ')');
+        }
+    });
+
+    it('shares overdue and falling score ink without changing rising or unscored beats', () => {
+        const ink = (part: string, ...state: string[]) =>
+            cascade([cascadeNode('span', 'ert-timetable__' + part, ...state)], ['color']).won.color;
+        expect(ink('progress-overdue')).toBe('var(--text-error)');
+        expect(ink('due', 'is-late')).toBe(ink('progress-overdue'));
+        expect(ink('gossamer-delta', 'is-down')).toBe(ink('progress-overdue'));
+        expect(ink('gossamer-delta', 'is-up')).toBe('var(--text-success)');
+        expect(ink('gossamer', 'is-empty')).toBe('var(--text-faint)');
+    });
+
+    it('preserves the sketch stroke and tooltip targets on a Canvas card with subplots', () => {
+        const card = cascadeNode('div', 'ert-canvas-story-card', 'is-sketch', 'has-subplot');
+        expect(cascade([card], ['border-left-style', 'border-left-width', 'border-left-color', '--ert-gap-sm']).won).toEqual({
+            'border-left-style': 'dashed', 'border-left-width': '5px', 'border-left-color': 'var(--ert-canvas-subplot)', '--ert-gap-sm': '8px',
+        });
+        const marker = (part: string) => cascade([card, cascadeNode('span', 'ert-canvas-story-card__' + part)],
+            ['width', 'height', 'border-radius', 'pointer-events', 'top', 'right']).won;
+        expect(marker('subplot')).toMatchObject({ width: '10px', height: '10px', 'border-radius': '50%', 'pointer-events': 'auto' });
+        expect(marker('subplot-more')['pointer-events']).toBe('auto');
+        expect(marker('overdue')).toMatchObject({ top: 'var(--ert-gap-sm)', right: 'var(--ert-gap-sm)', 'pointer-events': 'auto' });
+    });
+
+    it('hides the decorative watermark only while the drawer is open', () => {
+        const mark = (...state: string[]) => cascade([
+            cascadeNode('div', 'ert-timetable'), cascadeNode('div', 'ert-timetable-panels'),
+            cascadeNode('div', 'ert-timetable-panels__panel', ...state),
+            cascadeNode('span', 'ert-timetable-panels__watermark'),
+        ], ['display', 'pointer-events']).won;
+        expect(mark('is-sketch')).toEqual({ 'pointer-events': 'none' });
+        expect(mark('is-beat')).toEqual(mark('is-sketch'));
+        expect(mark('is-sketch', 'has-drawer').display).toBe('none');
+    });
+
+    it('shares move and note surfaces while keeping long filenames and history arrows distinct', () => {
+        const note = modalChain('theme-light', [], ['ert-drag-confirm-modal', 'ert-timeline-note-drop']);
+        const move = modalChain('theme-dark', [], ['ert-drag-confirm-modal']);
+        const part = (name: string) => cascadeNode('div', 'ert-drag-confirm-' + name);
+        const paint = ['border-left-color', 'border-radius', 'background'];
+        const surface = cascade([...note, part('impact-card')], paint).won;
+        expect(surface).toEqual({
+            'border-left-color': 'var(--ert-panel-border)', 'border-radius': 'var(--ert-control-radius)', background: 'var(--background-secondary)',
+        });
+        expect(cascade([...move, part('history-item')], paint).won).toEqual(surface);
+        expect(cascade([...note, part('impact-text'), part('impact-value')], ['overflow-wrap']).won['overflow-wrap']).toBe('anywhere');
+        const arrow = (name: string) => cascade([...move, part(name), cascadeNode('span', 'ert-drag-confirm-inline-icon')], ['width']).won.width;
+        expect(arrow('history-summary')).toBe('14px');
+        expect(arrow('row-text')).toBe('20px');
+    });
+
+    it('keeps Sketch actions in Outline and uses a two-column bar only in the card', () => {
+        const drawer = (mode: string, part: string) => cascade([
+            cascadeNode('div', 'ert-timetable'),
+            cascadeNode('div', 'ert-timetable-panels', mode),
+            cascadeNode('div', 'ert-timetable-panels__panel', 'is-sketch', 'has-drawer'),
+            cascadeNode('div', 'ert-timetable__drawer-row'),
+            cascadeNode('div', 'ert-timetable__drawer'),
+            cascadeNode('div', 'ert-timetable__drawer-' + part),
+        ], ['display']).won.display;
+        expect(drawer('is-large', 'bar')).toBe('grid');
+        expect(drawer('is-large', 'actions')).toBe('none');
+        expect(drawer('is-outline', 'bar')).toBe('flex');
+        expect(drawer('is-outline', 'actions')).toBe('flex');
+    });
+
+    it('fills selected Sketch swatches while leaving planned rings hollow', () => {
+        const swatch = (...state: string[]) => cascade([
+            cascadeNode('button', 'ert-timetable__drawer-ring', ...state),
+            cascadeNode('span', 'ert-timetable__drawer-ring-swatch'),
+        ], ['background', 'box-shadow']).won;
+        const planned = cascade([cascadeNode('span', 'ert-timetable__ring', 'is-planned')],
+            ['background', 'box-shadow']).won;
+        expect(planned.background).toBe('transparent');
+        expect(swatch()).toEqual(planned);
+        expect(swatch('is-on').background).toBe('var(--ert-timetable-ring)');
+    });
+
+    it('uses the modal bar insets and keeps the Color Key list scrollable', () => {
+        const root = modalChain('theme-dark', ['ert-modal-shell--md'], ['ert-color-key-editor', 'ert-has-modal-bar']);
+        expect(cascade(root, ['padding', 'gap']).won).toEqual({
+            padding: '0 var(--ert-modal-inset)', gap: 'var(--ert-gap-md)',
+        });
+        const list = [...root, cascadeNode('div', 'ert-stack', 'ert-color-key-editor__form'),
+            cascadeNode('div', 'ert-color-key-editor__list')];
+        expect(cascade(list, ['overflow-y', 'border-left-color']).won).toEqual({
+            'overflow-y': 'auto', 'border-left-color': 'var(--ert-panel-border)',
+        });
+    });
+
+    it('aligns both Formatting Key grids to the legend icon while keeping different columns', () => {
+        const key = cascadeNode('div', 'ert-timeline-legend', 'ert-timetable-key', 'ert-format-key');
+        const grid = (row: typeof key) => cascade([key, row], ['display', 'grid-template-columns']).won;
+        expect(grid(cascadeNode('button', 'ert-format-key__row', 'clickable-icon'))).toEqual({
+            display: 'grid', 'grid-template-columns': 'var(--ert-iconBtn-size) minmax(0, 1fr) auto 76px',
+        });
+        expect(grid(cascadeNode('div', 'ert-format-key__choices'))).toEqual({
+            display: 'grid', 'grid-template-columns': 'var(--ert-iconBtn-size) auto minmax(0, 1fr)',
+        });
+    });
+
+    it('provides the same small offsets on both card roots without the modal scope', () => {
+        const steps = ['--ert-card-space-xs', '--ert-card-space-sm', '--ert-card-space-md'];
+        for (const name of ['ert-timetable', 'ert-canvas-story-card']) {
+            const root = cascadeNode('div', name);
+            const values = cascade([root], steps).won;
+            expect(steps.map(step => values[step])).toEqual(['3px', '5px', '7px']);
+        }
+    });
+
+    it('preserves the amber and red cache expiry states separately from fresh', () => {
+        const pill = (state: string) => cascade([
+            cascadeNode('span', 'ert-inquiry-engine-pill', 'is-' + state),
+        ], ['background', 'color', 'border-left-color']).won;
+        expect(pill('ttl-soon').color).toBe('rgb(196, 134, 21)');
+        expect(pill('ttl-soon')).toEqual(pill('primed'));
+        expect(pill('ttl-expiring').color).toBe('rgb(176, 30, 40)');
+        expect(pill('ttl-expiring')).toEqual(pill('miss'));
+        expect(pill('ttl-fresh').color).toBe('rgb(37, 99, 175)');
+    });
+
+    it('keeps chapter and scene preview geometry shared and their type sizes distinct', () => {
+        for (const [kind, size] of [['chapter', '0.62rem'], ['scene', '0.7rem']]) {
+            const prefix = 'ert-style-wizard__preset-' + kind;
+            const body = [...manuscript, cascadeNode('div', prefix + '-body')];
+            expect(cascade(body, ['width', 'min-height', 'justify-content']).won).toEqual({
+                width: '80px', 'min-height': '56px', 'justify-content': 'center',
+            });
+            expect(cascade([...body, cascadeNode('div', prefix + '-num')], ['font-size']).won['font-size']).toBe(size);
+        }
+    });
+
+    it('marks overdue dates under the single Settings root', () => {
+        const date = cascadeNode('input', 'ert-setting-input-overdue');
+        const result = cascade([...settings, date], ['border-left-color']);
+        expect(result.won['border-left-color']).toBe('var(--rt-color-due)');
+    });
+
+    it('keeps page geometry and type identical in both previews', () => {
+        for (const root of [settings, manuscript]) {
+            const page = [...root, cascadeNode('div', 'ert-layout-page', 'is-right')];
+            expect(cascade(page, ['width', 'height', '--_picto-font-size']).won).toEqual({
+                width: '86px', height: '118px', '--_picto-font-size': '7.5px',
+            });
+            const header = [...page, cascadeNode('div', 'ert-layout-page-header'),
+                cascadeNode('span', 'ert-layout-page-hdr-right')];
+            expect(cascade(header, ['font-size', 'margin-left']).won).toEqual({
+                'font-size': 'var(--_picto-font-size)', 'margin-left': 'auto',
+            });
+        }
+    });
+
+    it('keeps the smaller feature labels and warning border local to the dialog', () => {
+        const label = cascadeNode('span', 'ert-layout-feature-label');
+        const warning = cascadeNode('div', 'ert-layout-spread', 'ert-layout-spread--warning');
+        const page = cascadeNode('div', 'ert-layout-page');
+        const font = (root: typeof settings) => cascade([...root, label], ['font-size']).won['font-size'];
+        const border = (root: typeof settings) =>
+            cascade([...root, warning, page], ['border-left-color']).won['border-left-color'];
+        expect(font(settings)).toBe('0.74rem');
+        expect(font(manuscript)).toBe('0.72rem');
+        expect(border(settings)).toContain('var(--background-modifier-border)');
+        expect(border(manuscript)).toBe('var(--ert-spread-warning)');
+    });
+});

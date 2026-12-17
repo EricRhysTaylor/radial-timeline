@@ -106,7 +106,7 @@
   grid-template-columns: 184px minmax(0, 1fr);
   gap: var(--ert-gap-md);
   align-items: stretch;
-  padding: 24px 0 var(--ert-pad-md);
+  padding: var(--ert-pad-xl) 0 var(--ert-pad-md);
   border-bottom: 1px solid var(--background-modifier-border);
   background: var(--background-primary);
 }
@@ -164,7 +164,7 @@
 
 .ert-ui.ert-scope--settings .ert-apr-reportHero__pill {
   font-size: var(--font-ui-smaller);
-  padding: 2px 8px;
+  padding: var(--ert-gap-2xs) var(--ert-pad-xs);
   border-radius: var(--ert-control-radius);
   border: 1px solid var(--background-modifier-border);
   background: var(--background-secondary);
@@ -367,7 +367,7 @@
 .ert-ui.ert-scope--modal .ert-apr-publisherPill {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  padding: var(--ert-gap-2xs) var(--ert-pad-xs);
   border-radius: var(--ert-control-radius);
   border: 1px solid var(--background-modifier-border);
   background: var(--background-secondary);

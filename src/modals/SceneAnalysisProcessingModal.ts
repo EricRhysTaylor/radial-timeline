@@ -11,13 +11,14 @@ import type RadialTimelinePlugin from '../main';
 import { resolvePulseContentLogsRoot } from '../ai/log';
 import { formatExactUsdCost } from '../ai/cost/estimateCorpusCost';
 import { summarizePulseUsage, type PulseUsageReport } from '../sceneAnalysis/usage';
+import { passageChoice, passageModels, type PassageChoice } from '../sceneAnalysis/passageModels';
 import { getCredential } from '../ai/credentials/credentials';
 import { getModelDisplayName } from '../utils/modelResolver';
 import type { LlmTimingStats } from '../types/settings';
 import { getSynopsisGenerationWordLimit } from '../utils/synopsisLimits';
 import type { AIRunAdvancedContext } from '../ai/types';
 import { redactSensitiveValue } from '../ai/credentials/redactSensitive';
-import { getCanonicalAiSettings, resolveConfiguredProvider, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
+import { CANONICAL_PROVIDER_LABELS, getCanonicalAiSettings, resolveConfiguredProvider, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
 import { getLocalLlmSettings, LOCAL_LLM_BACKEND_LABELS } from '../ai/localLlm/settings';
 import { getActiveBookTitle } from '../utils/books';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
@@ -129,7 +130,7 @@ export class SceneAnalysisProcessingModal extends Modal {
     private hasPendingSynopsisResults: boolean = false; // Whether staged results are available to apply.
 
     // Shortcuts start locally. The confirmation dialog can add AI for this run and its resumes.
-    public passageLookup?: { model: 'script' } | { model: 'pulse' | 'haiku'; config: string };
+    public passageLookup?: { model: 'script' } | { model: Exclude<PassageChoice, 'script'>; config: string };
 
     private estimatedMinutes(count: number): number {
         const extraCall = this.passageLookup && this.passageLookup.model !== 'script';
@@ -911,7 +912,7 @@ export class SceneAnalysisProcessingModal extends Modal {
     }
 
     private addPassageChoice(parent: HTMLElement, onChange: () => void): void {
-        const preferred = this.plugin.settings.pulsePassageDefault;
+        const preferred = passageChoice(this.plugin.settings.pulsePassageDefault);
         const settings = getCanonicalAiSettings(this.plugin);
         const config = JSON.stringify(settings);
         const localAi = resolveConfiguredProvider(settings, 'PulseAnalysis') === 'ollama';
@@ -919,13 +920,12 @@ export class SceneAnalysisProcessingModal extends Modal {
         row.createSpan({ cls: 'ert-pulse-mode-title', text: t('sceneAnalysis.processingModal.controls.passages') });
         const select = new DropdownComponent(row).selectEl;
         select.createEl('option', { value: 'script', text: t('sceneAnalysis.processingModal.controls.passagesScript') });
-        const modelLabel = (model: string, local: boolean) => t(local
-            ? 'sceneAnalysis.processingModal.controls.passagesLocal'
-            : 'sceneAnalysis.processingModal.controls.passagesCloud', { model });
-        select.createEl('option', { value: 'pulse', text: modelLabel(this.getActiveModelDisplayName(), localAi) });
+        const pulseLabel = t(localAi ? 'sceneAnalysis.processingModal.controls.passagesLocal'
+            : 'sceneAnalysis.processingModal.controls.passagesCloud', { model: this.getActiveModelDisplayName() });
+        select.createEl('option', { value: 'pulse', text: pulseLabel });
         const help = parent.createDiv({ cls: 'ert-pulse-mode-desc' });
-        const choose = (model: string) => {
-            this.passageLookup = model === 'pulse' || model === 'haiku' ? { model, config } : { model: 'script' };
+        const choose = (model: PassageChoice) => {
+            this.passageLookup = model === 'script' ? { model } : { model, config };
             select.value = this.passageLookup.model;
             help.setText(t(this.passageLookup.model === 'script'
                 ? 'sceneAnalysis.processingModal.controls.scriptHelp'
@@ -936,21 +936,30 @@ export class SceneAnalysisProcessingModal extends Modal {
         let edited = false;
         select.addEventListener('change', () => {
             edited = true;
-            choose(select.value);
+            choose(passageChoice(select.value));
             onChange();
         });
-        void getCredential(this.plugin, 'anthropic').catch(() => '').then(key => {
+        // Collect availability only. Keep the order stable even when key checks finish out of order.
+        void Promise.all(passageModels.map(async model => {
+            const available = await getCredential(this.plugin, model.provider).then(Boolean, () => false);
+            return { model, available };
+        })).then(results => {
             if (!select.isConnected || this.isProcessing) return;
-            if (key) select.createEl('option', {
-                value: 'haiku', text: modelLabel(getModelDisplayName('claude-haiku-5-5'), false)
-            });
-            if (edited || preferred !== 'haiku') return;
-            if (!key) {
-                help.setText(t('sceneAnalysis.processingModal.controls.haikuUnavailable'));
-                return;
+            for (const { model, available } of results) {
+                if (available) select.createEl('option', {
+                    value: model.choice,
+                    text: t('sceneAnalysis.processingModal.controls.passagesPinned', { model: getModelDisplayName(model.id) })
+                });
+                if (edited || preferred !== model.choice) continue;
+                if (!available) {
+                    help.setText(t('sceneAnalysis.processingModal.controls.passageKeyMissing', {
+                        model: model.name, provider: CANONICAL_PROVIDER_LABELS[model.provider]
+                    }));
+                    continue;
+                }
+                choose(preferred);
+                onChange();
             }
-            choose('haiku');
-            onChange();
         });
     }
 

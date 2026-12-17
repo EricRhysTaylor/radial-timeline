@@ -4,6 +4,7 @@ import type { DesignedStyleSpec } from '../publishing/designedStyle';
 import type { ImportedTemplateCheckRecord } from '../publishing/importedTemplateCheck';
 import type { GossamerRunTiming } from '../gossamer/runTiming';
 import type { StoryMapProvenance } from '../timetable/storyMapProvenance';
+import type { PassageChoice } from '../sceneAnalysis/passageModels';
 import type { PlanetLook } from '../utils/planetLook';
 
 export type AiContextTemplate = AIRoleTemplate;
@@ -1488,7 +1489,7 @@ export interface RadialTimelineSettings {
     enableHoverDebugLogging?: boolean;
     showFullTripletAnalysis?: boolean;
     /** Initial passage choice in the Pulse run dialog. Local search always runs. */
-    pulsePassageDefault?: 'script' | 'pulse' | 'haiku';
+    pulsePassageDefault?: PassageChoice;
     sortByWhenDate?: boolean;
     /**
      * How subplot rings lay their scenes out against the all-scenes outer ring.

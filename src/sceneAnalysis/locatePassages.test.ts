@@ -3,6 +3,7 @@ import type RadialTimelinePlugin from '../main';
 import { makeFile } from '../../tests/helpers/obsidianFixtures';
 import { ErtModal } from '../ui/ErtModal';
 import type { SceneAnalysisProcessingModal } from '../modals/SceneAnalysisProcessingModal';
+import type { PassageChoice } from './passageModels';
 import { linkSavedPulse, locatePassages, locatingPassages } from './locatePassages';
 import { passageInput, passageFindings, pulseLinesFrom } from './passageLookup';
 import type { SavedPassages } from './PulsePassageStore';
@@ -99,7 +100,7 @@ describe('passage lookup consent and isolation', () => {
     });
 });
 
-function automatic(model: 'haiku' | 'pulse' | 'script' = 'pulse') {
+function automatic(model: PassageChoice = 'pulse') {
     const f = fixture();
     const prep = (texts: string[]) => {
         const data = passageInput(passageFindings(pulseLinesFrom({ currentSceneAnalysis: texts })), { current: quote });
@@ -209,18 +210,28 @@ describe('automatic second pass', () => {
         expect(f.commit).toHaveBeenCalledOnce();
         expect(f.modal.recordPassageResult).toHaveBeenCalledWith(file.basename, 1);
     });
-    it('only uses the explicitly chosen Haiku model and leaves the analysis provider unchanged', async () => {
-        const f = automatic('haiku');
+    it.each([
+        ['haiku', 'anthropic', 'claude-haiku-5-5'],
+        ['luna', 'openai', 'gpt-6-luna'],
+        ['hydrogen', 'google', 'gemini-4-hydrogen']
+    ] as const)('pins %s only for lookup and rejects provider or model substitutions', async (choice, provider, id) => {
+        const f = automatic(choice);
+        f.settings.aiSettings.provider = 'ollama';
+        f.modal.passageLookup.config = JSON.stringify(f.settings.aiSettings);
+        const target = { ...model, provider, model: { id } };
+        estimate.mockResolvedValueOnce({ ok: true, estimate: { ...target, provider: 'ollama' } });
+        await f.link();
+        estimate.mockResolvedValueOnce({ ok: true, estimate: { ...target, model: { id: 'other' } } });
         await f.link();
         expect(run).not.toHaveBeenCalled();
-        estimate.mockResolvedValueOnce({ ok: true, estimate: {
-            ...model, provider: 'anthropic', model: { id: 'claude-haiku-5-5' }
-        } });
+        estimate.mockResolvedValueOnce({ ok: true, estimate: target });
         await f.link();
+        const routing = { providerOverride: provider, policyOverride: { type: 'pinned', pinnedAlias: id } };
+        expect(estimate).toHaveBeenLastCalledWith(expect.objectContaining(routing));
         expect(run).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-            providerOverride: 'anthropic', policyOverride: { type: 'pinned', pinnedAlias: 'claude-haiku-5-5' }
+            ...routing, task: 'PulsePassageLookup', preparedEstimate: target
         }));
-        expect(f.settings.aiSettings.provider).toBe('openai');
+        expect(f.settings.aiSettings).toEqual({ provider: 'ollama' });
         expect(f.commit).toHaveBeenCalledOnce();
     });
     it('does not send a changed scene, provider or superseded triplet', async () => {

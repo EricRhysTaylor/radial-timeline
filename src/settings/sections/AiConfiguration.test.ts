@@ -88,6 +88,17 @@ describe('AI configuration behavior', () => {
         expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
         expect(plugin.settings).toHaveProperty('synopsisTargetWords', 250);
     });
+    it.each(['haiku', 'luna', 'hydrogen'])('restores the independent %s lookup without changing Pulse', async model => {
+        const aiSettings = { provider: 'ollama', modelPolicy: { type: 'latestStable' } };
+        const { plugin, scope } = render({ aiSettings });
+        await ui.rows[1].dropdown!.change(model);
+        expect(plugin.settings).toEqual({ aiSettings, pulsePassageDefault: model });
+        expect(plugin.saveSettings).toHaveBeenCalledOnce();
+        scope.unload();
+        ui.rows = [];
+        render(plugin.settings).scope.unload();
+        expect(ui.rows[1].dropdown?.value).toBe(model);
+    });
     it('starts locally, persists the passage preference and safely handles unknown values', async () => {
         const { plugin, scope } = render();
         const choice = ui.rows[1].dropdown!;

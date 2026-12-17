@@ -17,6 +17,7 @@ import {
     ensurePulseContentLogsRoot, ensurePulseLogsRoot, extractTokenUsage, formatAiLogContent,
     formatLogTimestamp, formatSummaryLogContent, resolveAvailableLogPath, sanitizeLogPayload
 } from '../ai/log';
+import { passageModels, type PassageChoice } from './passageModels';
 import { localPassages } from './localPassages';
 import { passageRequest, verifyPassages, type PassageLinks } from './passageLookup';
 import type { SavedPassages } from './PulsePassageStore';
@@ -164,7 +165,7 @@ export async function locatePassages(plugin: RadialTimelinePlugin, file: TFile, 
 
 async function runLookup(plugin: RadialTimelinePlugin, file: TFile, saved: SavedPassages,
     refresh: boolean, current: () => boolean, update: () => void,
-    mode: 'script' | 'pulse' | 'haiku', auto?: AutomaticLookup) {
+    mode: PassageChoice, auto?: AutomaticLookup) {
     const notify = (message: string) => { if (!auto) new Notice(message); };
     const pending = running.get(file);
     if (pending) { if (!auto) pending.abort(); return; }
@@ -217,9 +218,10 @@ async function runLookup(plugin: RadialTimelinePlugin, file: TFile, saved: Saved
         const settings = plugin.settings.aiSettings;
         if (!settings) return;
         const request = passageRequest(input);
-        const haiku = mode === 'haiku';
-        request.providerOverride = haiku ? 'anthropic' : resolveConfiguredProvider(settings, 'PulseAnalysis');
-        if (haiku) request.policyOverride = { type: 'pinned', pinnedAlias: 'claude-haiku-5-5' };
+        const pinned = passageModels.find(model => model.choice === mode);
+        if (!pinned && mode !== 'pulse') return;
+        request.providerOverride = pinned?.provider ?? resolveConfiguredProvider(settings, 'PulseAnalysis');
+        if (pinned) request.policyOverride = { type: 'pinned', pinnedAlias: pinned.id };
         const client = getAIClient(plugin);
         const plan = await client.prepareRunEstimate(request);
         if (cancelled()) return;
@@ -227,7 +229,7 @@ async function runLookup(plugin: RadialTimelinePlugin, file: TFile, saved: Saved
         estimate = plan.estimate;
         const config = auto?.config ?? JSON.stringify(plugin.settings.aiSettings);
         const changed = () => cancelled() || config !== JSON.stringify(plugin.settings.aiSettings);
-        if (haiku && (estimate.provider !== 'anthropic' || estimate.model.id !== 'claude-haiku-5-5')) return;
+        if (pinned && (estimate.provider !== pinned.provider || estimate.model.id !== pinned.id)) return;
         const scenes = input.scenes.map(scene => saved.files[scene.scene]!.basename);
         const accepted = auto || await new Promise<boolean>(resolve => {
             const modal = new ConfirmPassages(plugin, plan.estimate, scenes, input.findings.length, refresh, resolve);

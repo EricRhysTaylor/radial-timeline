@@ -1,6 +1,7 @@
 import { Component, Setting as Settings, Notice } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import { t } from '../../i18n';
+import { passageChoice, passageModels } from '../../sceneAnalysis/passageModels';
 import { getSynopsisGenerationWordLimit } from '../../utils/synopsisLimits';
 
 /** Configuration controls share the owning AI section lifetime. */
@@ -98,14 +99,15 @@ export function renderAiConfiguration(
         control: setting => setting.addDropdown(dropdown => {
             const initial = plugin.settings.pulsePassageDefault;
             dropdown.addOption('script', t('settings.ai.config.textOnly'))
-                .addOption('pulse', t('settings.ai.config.withPulse'))
-                .addOption('haiku', t('settings.ai.config.withHaiku'))
-                .setValue(initial === 'pulse' || initial === 'haiku' ? initial : 'script')
-                .onChange(async value => {
-                    plugin.settings.pulsePassageDefault = value === 'pulse' || value === 'haiku' ? value : 'script';
-                    await plugin.saveSettings();
-                    notifyChanged();
-                });
+                .addOption('pulse', t('settings.ai.config.withPulse'));
+            for (const model of passageModels) {
+                dropdown.addOption(model.choice, t('settings.ai.config.withModel', { model: model.name }));
+            }
+            dropdown.setValue(passageChoice(initial)).onChange(async value => {
+                plugin.settings.pulsePassageDefault = passageChoice(value);
+                await plugin.saveSettings();
+                notifyChanged();
+            });
         })
     });
 

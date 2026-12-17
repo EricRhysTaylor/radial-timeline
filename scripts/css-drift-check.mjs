@@ -382,9 +382,9 @@ for (const file of FILES.filter(exists)) {
       addWarn(
         file,
         "Legacy .rt-* selector (legacy warning).",
-        m[0].trim(),
+        sampleLine(m[0]),
         "rt-legacy",
-        getLineNumber(lineStarts, m.index)
+        getLineNumber(lineStarts, m.index + m[0].length - 1)
       );
     }
   }
@@ -470,7 +470,7 @@ const warnSummary = WARN.reduce(
     acc.byRule[rule] = (acc.byRule[rule] || 0) + 1;
     return acc;
   },
-  { total: 0, byRule: {} }
+  { total: 0, byRule: { "raw-hex": 0, "rt-legacy": 0, "spacing-px": 0, "shadow-rgba": 0 } }
 );
 
 const baselineStore = loadBaselineStore();

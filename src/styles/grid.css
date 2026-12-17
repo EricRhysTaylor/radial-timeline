@@ -54,7 +54,7 @@
 }
 
 .rt-gossamer-band {
-  /* Band showing min/max spread - color set inline (#f5f5f5) */
+  /* Band showing min/max spread - color set inline */
   stroke: none;
   pointer-events: none;
   /* Don't interfere with hover on dots/slices */
@@ -180,7 +180,7 @@
 }
 
 .radial-timeline-svg.scene-hover .rt-gossamer-grid-spoke {
-  stroke: #ffffff;
+  stroke: var(--ert-color-white);
   opacity: 0.35;
 }
 
@@ -305,14 +305,14 @@
 
 /* count inside any grid cell (bottom-right) */
 .radial-timeline-container .grid-cell-count {
-  fill: #000000;
+  fill: var(--rt-legacy-black);
   font-size: 14px;
   pointer-events: none;
 }
 
 /* icon color for Completed grid cells */
 .radial-timeline-container .completed-icon {
-  color: #000000;
+  color: var(--rt-legacy-black);
 }
 
 /* stage header hover effect */

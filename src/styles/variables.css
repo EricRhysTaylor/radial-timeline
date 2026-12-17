@@ -29,6 +29,7 @@
   /* YouTube's brand red, for the play button on workflow video links (YouTube allows its play button only in red,
      black or white). */
   --ert-youtube-red: #FF0000;
+  --ert-color-white: #ffffff;
   --rt-legacy-black: #000000;
   --rt-legacy-warning: #ff9500;
 
@@ -44,6 +45,10 @@
   /* Status Colors */
   --rt-color-due: #d05e5e;
   /* Red */
+  /* Completion colors shared by the timeline SVG and Instrument Panel. */
+  --rt-completion-warn: #ff9a00;
+  --rt-completion-late: #ff4d4f;
+  --rt-completion-stalled: #c1121f;
   --rt-color-empty: #ffffff;
   /* becomes gray when transparent added */
   --rt-color-empty-selected: #EFEFEF;
@@ -63,11 +68,11 @@
 
   /* Inquiry Zone Colors */
   --ert-inquiry-zone-setup: #2fbf6a;
-  --ert-inquiry-zone-setup-stroke: color-mix(in srgb, var(--ert-inquiry-zone-setup) 35%, #ffffff);
+  --ert-inquiry-zone-setup-stroke: color-mix(in srgb, var(--ert-inquiry-zone-setup) 35%, var(--ert-color-white));
   --ert-inquiry-zone-pressure: #3b7ddd;
-  --ert-inquiry-zone-pressure-stroke: color-mix(in srgb, var(--ert-inquiry-zone-pressure) 35%, #ffffff);
+  --ert-inquiry-zone-pressure-stroke: color-mix(in srgb, var(--ert-inquiry-zone-pressure) 35%, var(--ert-color-white));
   --ert-inquiry-zone-payoff: #d65252;
-  --ert-inquiry-zone-payoff-stroke: color-mix(in srgb, var(--ert-inquiry-zone-payoff) 35%, #ffffff);
+  --ert-inquiry-zone-payoff-stroke: color-mix(in srgb, var(--ert-inquiry-zone-payoff) 35%, var(--ert-color-white));
 
   /* Search and UI Colors */
   --rt-color-search: #ffd700;

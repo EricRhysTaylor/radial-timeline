@@ -10,7 +10,7 @@
   --ert-inquiry-corpus-mode-excluded: #ff4d4f;
   --ert-inquiry-corpus-mode-summary: #3b82ff;
   --ert-inquiry-corpus-mode-full: #00ff00;
-  --ert-inquiry-target-color: color-mix(in srgb, var(--interactive-accent) 84%, #ffffff 16%);
+  --ert-inquiry-target-color: color-mix(in srgb, var(--interactive-accent) 84%, var(--ert-color-white) 16%);
   --ert-inquiry-active-zone-color: var(--ert-inquiry-zone-setup);
   --ert-inquiry-finding-color: var(--ert-inquiry-zone-setup);
   --ert-inquiry-zone-inactive-fill: var(--interactive-normal);
@@ -40,9 +40,9 @@
   --ert-inquiry-zone-setup: var(--ert-inquiry-alert);
   --ert-inquiry-zone-pressure: var(--ert-inquiry-alert);
   --ert-inquiry-zone-payoff: var(--ert-inquiry-alert);
-  --ert-inquiry-zone-setup-stroke: color-mix(in srgb, var(--ert-inquiry-alert) 45%, #ffffff);
-  --ert-inquiry-zone-pressure-stroke: color-mix(in srgb, var(--ert-inquiry-alert) 45%, #ffffff);
-  --ert-inquiry-zone-payoff-stroke: color-mix(in srgb, var(--ert-inquiry-alert) 45%, #ffffff);
+  --ert-inquiry-zone-setup-stroke: color-mix(in srgb, var(--ert-inquiry-alert) 45%, var(--ert-color-white));
+  --ert-inquiry-zone-pressure-stroke: color-mix(in srgb, var(--ert-inquiry-alert) 45%, var(--ert-color-white));
+  --ert-inquiry-zone-payoff-stroke: color-mix(in srgb, var(--ert-inquiry-alert) 45%, var(--ert-color-white));
 }
 
 .ert-inquiry-svg.is-inquiry-blocked .ert-inquiry-ring-track {
@@ -1050,9 +1050,9 @@
    rules) so hover/processed specificity is untouched. The extra
    .inq-zone-dot outranks the later is-active fill: none. */
 .theme-dark .ert-inquiry-root.is-demo-browse .inq-zone-dot {
-  --ert-inquiry-dot-backing: #000000;
+  --ert-inquiry-dot-backing: var(--rt-legacy-black);
   --ert-inquiry-dot-muted-ring: var(--ert-inquiry-zone-color);
-  --ert-inquiry-dot-muted-text: color-mix(in srgb, var(--ert-inquiry-zone-color) 75%, #ffffff);
+  --ert-inquiry-dot-muted-text: color-mix(in srgb, var(--ert-inquiry-zone-color) 75%, var(--ert-color-white));
 }
 .theme-dark .ert-inquiry-root.is-demo-browse .inq-zone-dot .inq-zone-dot-circle {
   fill: var(--ert-inquiry-dot-backing);
@@ -1236,7 +1236,7 @@
 }
 
 .ert-inquiry-svg .ert-inquiry-ring-badge-text {
-  fill: var(--ert-inquiry-badge-text-color, var(--text-on-accent, #fff));
+  fill: var(--ert-inquiry-badge-text-color, var(--text-on-accent, var(--ert-color-white)));
   font-family: 'Inter', var(--font-ui), sans-serif;
   font-weight: 700;
   letter-spacing: -0.05em;
@@ -1245,7 +1245,7 @@
 
 .ert-inquiry-ring-badge-icon {
   pointer-events: none;
-  color: var(--ert-inquiry-badge-text-color, var(--text-on-accent, #fff));
+  color: var(--ert-inquiry-badge-text-color, var(--text-on-accent, var(--ert-color-white)));
 }
 
 .ert-inquiry-glyph-label {
@@ -1317,7 +1317,7 @@
 
 .ert-inquiry-scene-dossier-focus-outline {
   fill: none;
-  stroke: #fff;
+  stroke: var(--ert-color-white);
   stroke-width: 2;
   opacity: var(--ert-inquiry-texture-opacity);
 }
@@ -1579,7 +1579,7 @@
 }
 
 .ert-inquiry-preview.is-locked .ert-inquiry-preview-shimmer-group text {
-  fill: #fff;
+  fill: var(--ert-color-white);
   opacity: 1;
 }
 
@@ -1706,7 +1706,7 @@
 
 .ert-inquiry-engine-timer-icon.is-context-warm.is-context-countdown:hover,
 .ert-inquiry-engine-timer.is-context-warm.is-context-countdown:hover {
-  fill: color-mix(in srgb, var(--ert-inquiry-ai-success) 78%, #ffffff 22%);
+  fill: color-mix(in srgb, var(--ert-inquiry-ai-success) 78%, var(--ert-color-white) 22%);
 }
 
 .ert-inquiry-mobile {
@@ -1732,7 +1732,7 @@
 
 .ert-inquiry-mobile-actions {
   display: flex;
-  gap: 8px;
+  gap: var(--size-4-2);
   flex-wrap: wrap;
   justify-content: center;
 }
@@ -1741,7 +1741,7 @@
   border-radius: 8px;
   border: 1px solid var(--background-modifier-border);
   background: var(--background-secondary);
-  padding: 8px 12px;
+  padding: var(--size-4-2) var(--size-4-3);
 }
 
 /* Resolve each border where its status color is defined. Inquiry has its own warning color. */
@@ -1834,23 +1834,17 @@ body.rt-modal-open .ert-inquiry-svg {
   color: var(--text-muted);
 }
 
-.ert-inquiry-briefing-panel {
+:is(.ert-inquiry-briefing-panel, .ert-inquiry-engine-panel) {
   position: absolute;
   top: 18px;
-  right: auto;
-  width: 260px;
-  /* Cap against the Inquiry root (the positioned ancestor), not the window:
-     the leaf content is shorter than 100vh by Obsidian's tab/status chrome,
-     so a viewport cap still overflowed the view and forced it to scroll.
-     The 36px buffer covers the 18px top offset plus a small bottom gap. */
+  /* Reserve the top offset and a bottom gap inside the leaf, below the tab bar. */
   max-height: calc(100% - 36px);
   display: flex;
   flex-direction: column;
   background: var(--background-secondary);
   border: 1px solid var(--background-modifier-border);
   border-radius: 16px;
-  padding: 12px;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16);
+  box-shadow: 0 12px 28px color-mix(in srgb, var(--rt-legacy-black) 16%, transparent);
   z-index: 3;
   pointer-events: auto;
   opacity: 1;
@@ -1860,37 +1854,21 @@ body.rt-modal-open .ert-inquiry-svg {
   overscroll-behavior: contain;
 }
 
-.ert-inquiry-briefing-panel.ert-hidden {
-  opacity: 0;
-  pointer-events: none;
-  transform: translateY(-6px);
+.ert-inquiry-briefing-panel {
+  right: auto;
+  width: 260px;
+  padding: var(--ert-pad-sm);
 }
 
 .ert-inquiry-engine-panel {
-  position: absolute;
-  top: 18px;
   left: auto;
   width: 320px;
-  /* See .ert-inquiry-briefing-panel: cap against the view, not the window. */
-  max-height: calc(100% - 36px);
-  background: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 16px;
-  padding: 16px;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16);
-  z-index: 3;
-  pointer-events: auto;
-  opacity: 1;
-  transform: translateY(0);
-  transition: opacity 140ms ease, transform 140ms ease;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  padding: var(--ert-gap-lg);
+  gap: var(--ert-gap-tight);
   overflow-y: auto;
-  overscroll-behavior: contain;
-  will-change: transform, opacity;
 }
 
+.ert-inquiry-briefing-panel.ert-hidden,
 .ert-inquiry-engine-panel.ert-hidden {
   opacity: 0;
   pointer-events: none;
@@ -1901,7 +1879,7 @@ body.rt-modal-open .ert-inquiry-svg {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--ert-gap-sm);
 }
 
 .ert-inquiry-engine-title {
@@ -1916,13 +1894,13 @@ body.rt-modal-open .ert-inquiry-svg {
 }
 
 .ert-inquiry-engine-readiness {
-  padding: 10px;
+  padding: var(--ert-pad-cozy);
   border-radius: 12px;
   border: 1px solid color-mix(in srgb, var(--background-modifier-border) 70%, transparent);
   background: color-mix(in srgb, var(--background-primary) 72%, var(--background-secondary));
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--ert-gap-tight);
 }
 
 .ert-inquiry-engine-readiness.is-ready {
@@ -1985,23 +1963,23 @@ body.rt-modal-open .ert-inquiry-svg {
 .ert-inquiry-engine-readiness-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--ert-gap-tight);
 }
 
 .ert-inquiry-engine-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--ert-gap-tight);
 }
 
 .ert-inquiry-engine-guard {
   margin-top: 10px;
-  padding: 8px 10px;
+  padding: var(--ert-pad-xs) var(--ert-pad-cozy);
   border-radius: 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--ert-gap-sm);
   border: 1px solid var(--rt-ai-warning-border);
   background: color-mix(in srgb, var(--rt-ai-warning) 10%, var(--background-secondary));
 }
@@ -2037,13 +2015,13 @@ body.rt-modal-open .ert-inquiry-svg {
 }
 
 .ert-inquiry-engine-advisor-card {
-  padding: 10px 12px;
+  padding: var(--ert-pad-cozy) var(--ert-pad-sm);
   border-radius: 12px;
   border: 1px solid var(--rt-ai-advisory-border);
   background: color-mix(in srgb, var(--background-secondary) 82%, var(--background-primary));
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--ert-gap-tight);
 }
 
 .ert-inquiry-engine-advisor-title {
@@ -2069,7 +2047,7 @@ body.rt-modal-open .ert-inquiry-svg {
 .ert-inquiry-engine-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--ert-gap-sm);
 }
 
 /* ── Engine post-run pills (cache reuse, citations) ──────────────────── */
@@ -2078,14 +2056,14 @@ body.rt-modal-open .ert-inquiry-svg {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: var(--ert-gap-tight);
   margin-top: 6px;
 }
 
 .ert-inquiry-engine-pill {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  padding: var(--ert-gap-2xs) var(--ert-pad-xs);
   border-radius: 999px;
   font-size: 0.78em;
   font-weight: 600;
@@ -2125,12 +2103,10 @@ body.rt-modal-open .ert-inquiry-svg {
    toward a citation-capable provider. Distinct from "Citations missing"
    (red) so a structural limit doesn't read as a runtime failure. */
 .ert-inquiry-engine-pill.is-on-unavailable {
-  background-color: var(--background-modifier-border);
-  color: var(--text-muted);
-  border-color: var(--background-modifier-border);
   opacity: 0.85;
 }
 
+.ert-inquiry-engine-pill.is-on-unavailable,
 .ert-inquiry-engine-pill.is-off,
 .ert-inquiry-engine-pill.is-none {
   background-color: var(--background-modifier-border);
@@ -2163,7 +2139,7 @@ body.rt-modal-open .ert-inquiry-svg {
   border: 1px solid var(--background-modifier-border);
   background: color-mix(in srgb, var(--background-primary) 70%, transparent);
   border-radius: 999px;
-  padding: 6px 12px;
+  padding: var(--ert-pad-tight) var(--ert-pad-sm);
   font-size: 10px;
   font-weight: 600;
   color: var(--text-normal);
@@ -2192,7 +2168,7 @@ body.rt-modal-open .ert-inquiry-svg {
 .ert-inquiry-briefing-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--ert-gap-cozy);
   margin-top: 10px;
   /* Allow the recent-sessions list to scroll inside the panel rather than
      stretching the panel beyond the viewport. flex-1 + min-height:0 is the
@@ -2206,7 +2182,7 @@ body.rt-modal-open .ert-inquiry-svg {
 .ert-inquiry-briefing-group {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--ert-gap-tight);
 }
 
 .ert-inquiry-briefing-group-label {
@@ -2220,7 +2196,7 @@ body.rt-modal-open .ert-inquiry-svg {
 .ert-inquiry-briefing-group-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--ert-gap-sm);
 }
 
 .ert-inquiry-briefing-empty {
@@ -2233,8 +2209,8 @@ body.rt-modal-open .ert-inquiry-svg {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 6px;
-  padding: 8px 10px;
+  gap: var(--ert-gap-tight);
+  padding: var(--ert-pad-xs) var(--ert-pad-cozy);
   border-radius: 12px;
   background: color-mix(in srgb, var(--background-secondary) 82%, var(--background-primary));
   border: 1px solid transparent;
@@ -2272,7 +2248,7 @@ body.rt-modal-open .ert-inquiry-svg {
 .ert-inquiry-briefing-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--ert-gap-sm);
 }
 
 .ert-inquiry-briefing-row--text {
@@ -2288,7 +2264,7 @@ body.rt-modal-open .ert-inquiry-svg {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--ert-gap-2xs);
 }
 
 .ert-inquiry-briefing-title-row {
@@ -2308,7 +2284,7 @@ body.rt-modal-open .ert-inquiry-svg {
   font-size: 9px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  padding: 3px 6px;
+  padding: 3px var(--ert-pad-tight);
   border-radius: 999px;
   background: var(--background-modifier-hover);
   color: var(--text-muted);
@@ -2337,7 +2313,7 @@ body.rt-modal-open .ert-inquiry-svg {
 .ert-inquiry-briefing-actions {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--ert-gap-tight);
   margin-left: auto;
 }
 
@@ -2346,7 +2322,7 @@ body.rt-modal-open .ert-inquiry-svg {
   border: none;
   background: transparent;
   color: var(--text-muted);
-  padding: 4px;
+  padding: var(--ert-gap-xs);
   border-radius: 8px;
   cursor: pointer;
   display: inline-flex;
@@ -2358,24 +2334,17 @@ body.rt-modal-open .ert-inquiry-svg {
   background: var(--background-modifier-hover);
 }
 
-.ert-inquiry-briefing-update.is-applied {
+.ert-inquiry-briefing-update:is(.is-applied, .is-empty) {
   color: var(--text-faint);
   cursor: default;
   opacity: 0.7;
 }
 
-.ert-inquiry-briefing-update.is-applied:hover {
-  color: var(--text-faint);
-  background: transparent;
-}
-
 .ert-inquiry-briefing-update.is-empty {
-  color: var(--text-faint);
-  cursor: default;
   opacity: 0.45;
 }
 
-.ert-inquiry-briefing-update.is-empty:hover {
+.ert-inquiry-briefing-update:is(.is-applied, .is-empty):hover {
   color: var(--text-faint);
   background: transparent;
 }
@@ -2384,7 +2353,7 @@ body.rt-modal-open .ert-inquiry-svg {
   margin-top: 12px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--ert-gap-sm);
   /* Pin the footer: only the session list above shrinks and scrolls. */
   flex-shrink: 0;
 }
@@ -2393,88 +2362,58 @@ body.rt-modal-open .ert-inquiry-svg {
   display: none;
 }
 
-.ert-inquiry-briefing-clear {
+:is(.ert-inquiry-briefing-clear, .ert-inquiry-briefing-reset, .ert-inquiry-briefing-purge) {
   width: 100%;
-  border: 1px solid var(--background-modifier-border);
   border-radius: 12px;
-  padding: 8px 10px;
+  padding: var(--ert-pad-xs) var(--ert-pad-cozy);
   font-size: 12px;
   font-weight: 600;
+  cursor: pointer;
+}
+
+.ert-inquiry-briefing-clear {
+  border: 1px solid var(--background-modifier-border);
   color: var(--text-normal);
   background: var(--background-modifier-hover);
-  cursor: pointer;
   transition: border-color 120ms ease, transform 120ms ease, filter 120ms ease;
 }
 
-.ert-inquiry-briefing-clear:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--interactive-accent) 40%, var(--background-modifier-border));
+:is(.ert-inquiry-briefing-reset, .ert-inquiry-briefing-purge) {
+  border: 1px dashed var(--background-modifier-border);
+  color: var(--text-muted);
+  background: transparent;
+  transition: border-color 120ms ease, color 120ms ease, transform 120ms ease, filter 120ms ease;
+}
+
+.ert-inquiry-briefing-purge {
+  border-color: color-mix(in srgb, var(--rt-ai-error) 40%, var(--background-modifier-border));
+}
+
+:is(.ert-inquiry-briefing-clear, .ert-inquiry-briefing-reset, .ert-inquiry-briefing-purge):hover:not(:disabled) {
   filter: brightness(1.05);
   transform: translateY(-1px);
 }
 
-.ert-inquiry-briefing-clear.is-inert {
-  border-color: transparent;
-}
-
-.ert-inquiry-briefing-clear:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-  filter: none;
-  transform: none;
-}
-
-.ert-inquiry-briefing-reset {
-  width: 100%;
-  border: 1px dashed var(--background-modifier-border);
-  border-radius: 12px;
-  padding: 8px 10px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-muted);
-  background: transparent;
-  cursor: pointer;
-  transition: border-color 120ms ease, color 120ms ease, transform 120ms ease, filter 120ms ease;
+.ert-inquiry-briefing-clear:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--interactive-accent) 40%, var(--background-modifier-border));
 }
 
 .ert-inquiry-briefing-reset:hover:not(:disabled) {
   border-color: color-mix(in srgb, var(--interactive-accent) 35%, var(--background-modifier-border));
   color: var(--text-normal);
-  filter: brightness(1.05);
-  transform: translateY(-1px);
-}
-
-.ert-inquiry-briefing-reset:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-  filter: none;
-  transform: none;
-}
-
-.ert-inquiry-briefing-purge {
-  width: 100%;
-  border: 1px dashed color-mix(in srgb, var(--rt-ai-error) 40%, var(--background-modifier-border));
-  border-radius: 12px;
-  padding: 8px 10px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-muted);
-  background: transparent;
-  cursor: pointer;
-  transition: border-color 120ms ease, color 120ms ease, transform 120ms ease, filter 120ms ease;
 }
 
 .ert-inquiry-briefing-purge:hover:not(:disabled) {
   border-color: color-mix(in srgb, var(--rt-ai-error) 65%, var(--background-modifier-border));
   color: var(--text-normal);
-  filter: brightness(1.05);
-  transform: translateY(-1px);
 }
 
+.ert-inquiry-briefing-clear.is-inert,
 .ert-inquiry-briefing-purge.is-inert {
   border-color: transparent;
 }
 
-.ert-inquiry-briefing-purge:disabled {
+:is(.ert-inquiry-briefing-clear, .ert-inquiry-briefing-reset, .ert-inquiry-briefing-purge):disabled {
   opacity: 0.5;
   cursor: not-allowed;
   filter: none;
@@ -2575,7 +2514,7 @@ body.rt-modal-open .ert-inquiry-svg {
   max-height: 200px;
   overflow-y: auto;
   margin-top: 10px;
-  padding: 8px 12px;
+  padding: var(--ert-pad-xs) var(--ert-pad-sm);
   background: var(--background-secondary);
   border-radius: 8px;
   border: 1px solid var(--background-modifier-border);
@@ -2590,14 +2529,14 @@ body.rt-modal-open .ert-inquiry-svg {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--ert-gap-tight);
 }
 
 .ert-inquiry-purge-list-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--ert-gap-md);
   font-size: 12px;
   line-height: 1.4;
 }
@@ -2746,28 +2685,25 @@ body.rt-modal-open .ert-inquiry-svg {
   display: none;
 }
 
-.ert-ui .ert-settings-inquiry-tabCount {
+.ert-ui :is(.ert-settings-inquiry-tabCount, .ert-settings-inquiry-warning, .ert-settings-inquiry-badge, .ert-settings-inquiry-bookSeq) {
   display: inline-flex;
   align-items: center;
   padding: var(--size-2-1) var(--size-2-3);
   border-radius: var(--radius-s);
-  background: var(--background-secondary);
-  color: var(--text-muted);
   font-family: var(--font-monospace);
   font-size: var(--font-ui-smaller);
+}
+
+.ert-ui .ert-settings-inquiry-tabCount {
+  background: var(--background-secondary);
+  color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 
 .ert-ui .ert-settings-inquiry-warning {
-  display: inline-flex;
-  align-items: center;
   gap: var(--size-4-1);
-  padding: var(--size-2-1) var(--size-2-3);
-  border-radius: var(--radius-s);
   background: color-mix(in srgb, var(--text-warning) 14%, var(--background-secondary));
   color: var(--text-warning);
-  font-family: var(--font-monospace);
-  font-size: var(--font-ui-smaller);
 }
 
 .ert-ui .ert-settings-inquiry-warningIcon {
@@ -2822,12 +2758,6 @@ body.rt-modal-open .ert-inquiry-svg {
 }
 
 .ert-ui .ert-settings-inquiry-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: var(--size-2-1) var(--size-2-3);
-  border-radius: var(--radius-s);
-  font-family: var(--font-monospace);
-  font-size: var(--font-ui-smaller);
   font-weight: var(--font-medium);
   line-height: 1.35;
 }
@@ -3093,17 +3023,11 @@ body.rt-modal-open .ert-inquiry-svg {
 }
 
 .ert-ui .ert-settings-inquiry-bookSeq {
-  display: inline-flex;
-  align-items: center;
   justify-content: center;
   min-width: 28px;
-  padding: var(--size-2-1) var(--size-2-3);
-  border-radius: var(--radius-s);
   border: 1px solid var(--background-modifier-border);
   background: var(--background-secondary);
   color: var(--text-muted);
-  font-family: var(--font-monospace);
-  font-size: var(--font-ui-smaller);
   font-weight: var(--font-semibold);
   font-variant-numeric: tabular-nums;
   line-height: 1.3;
@@ -3117,7 +3041,7 @@ body.rt-modal-open .ert-inquiry-svg {
 
 .ert-ui .ert-settings-inquiry-bookMeta {
   display: grid;
-  gap: 2px;
+  gap: var(--ert-gap-2xs);
   min-width: 0;
 }
 
@@ -3441,7 +3365,7 @@ body.rt-modal-open .ert-inquiry-svg {
   min-width: 0;
   max-width: 100%;
   height: 26px;
-  padding: 0 22px 0 8px;
+  padding: 0 22px 0 var(--ert-pad-xs);
   font-size: var(--font-ui-smaller);
   text-align: left;
 }
@@ -3502,7 +3426,7 @@ body.rt-modal-open .ert-inquiry-svg {
   .ert-ui .ert-settings-inquiry-classCell--scope {
     flex-direction: column;
     align-items: flex-start;
-    gap: 2px;
+    gap: var(--ert-gap-2xs);
   }
 
   .ert-ui .ert-settings-inquiry-classCell--scope::before {
@@ -3559,7 +3483,7 @@ body.rt-modal-open .ert-inquiry-svg {
 
 .ert-ui .ert-settings-inquiry-tierMeta {
   display: grid;
-  gap: 1px;
+  gap: var(--ert-gap-3xs);
   min-width: 0;
 }
 

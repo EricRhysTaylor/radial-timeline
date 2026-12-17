@@ -65,6 +65,45 @@ describe('Instrument Panel scope and page previews', () => {
         }
     });
 
+    it('keeps the engine and briefing layouts separate from guidance lockout', () => {
+        const panel = (name: string, ...states: string[]) => cascade([
+            cascadeNode('div', 'ert-inquiry-root', ...states),
+            cascadeNode('div', 'ert-ui', 'ert-inquiry-' + name + '-panel'),
+        ], ['display', 'width', 'padding', 'box-shadow']).won;
+        const briefing = panel('briefing');
+        const engine = panel('engine');
+        expect(briefing).toMatchObject({ display: 'flex', width: '260px', padding: 'var(--ert-pad-sm)' });
+        expect(engine).toMatchObject({ display: 'flex', width: '320px', padding: 'var(--ert-gap-lg)' });
+        expect(engine['box-shadow']).toContain('var(--rt-legacy-black)');
+        expect(briefing['box-shadow']).toBe(engine['box-shadow']);
+        expect(panel('briefing', 'is-guidance-lockout').display).toBe('none');
+        expect(panel('engine', 'is-guidance-lockout').display).toBe('flex');
+    });
+
+    it('overrides stage colors on overdue targets without filling the marker', () => {
+        for (const kind of ['tick', 'marker']) {
+            const paint = (...states: string[]) => cascade([
+                cascadeNode('div', 'radial-timeline-container'),
+                cascadeNode('svg', 'radial-timeline-svg'),
+                cascadeNode(kind === 'tick' ? 'line' : 'rect', 'target-date-' + kind, 'target-stage-house', ...states),
+            ], ['stroke', 'fill']).won;
+            expect(paint().stroke).toBe('var(--rt-publishStageColors-House)');
+            expect(paint('target-overdue').stroke).toBe('var(--rt-color-due)');
+            if (kind === 'marker') expect(paint('target-overdue').fill).toBe('none');
+        }
+    });
+
+    it('keeps chapter and scene preview geometry shared and their type sizes distinct', () => {
+        for (const [kind, size] of [['chapter', '0.62rem'], ['scene', '0.7rem']]) {
+            const prefix = 'ert-style-wizard__preset-' + kind;
+            const body = [...manuscript, cascadeNode('div', prefix + '-body')];
+            expect(cascade(body, ['width', 'min-height', 'justify-content']).won).toEqual({
+                width: '80px', 'min-height': '56px', 'justify-content': 'center',
+            });
+            expect(cascade([...body, cascadeNode('div', prefix + '-num')], ['font-size']).won['font-size']).toBe(size);
+        }
+    });
+
     it('marks overdue dates under the single Settings root', () => {
         const date = cascadeNode('input', 'ert-setting-input-overdue');
         const result = cascade([...settings, date], ['border-left-color']);

@@ -83,6 +83,6 @@
 }
 
 .apr-svg:not(.apr-portable) .apr-rt-attribution:hover .apr-rt-attribution__logo {
-  fill: var(--rt-social-color, #ffd41d);
+  fill: var(--rt-social-color, var(--ert-social-accent-color-base));
   opacity: 1;
 }

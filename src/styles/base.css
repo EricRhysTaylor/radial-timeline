@@ -170,11 +170,11 @@
 
 .rt-welcome-title {
   font-size: clamp(48px, 8vw, 92px);
-  margin: 0 0 12px 0;
+  margin: 0 0 var(--size-4-3) 0;
   line-height: 0.85;
   font-weight: 900;
   letter-spacing: -0.05em;
-  padding: 0 12px;
+  padding: 0 var(--size-4-3);
   color: transparent;
   background: linear-gradient(180deg,
       rgba(255, 255, 255, 0.25) 0%,
@@ -188,11 +188,11 @@
 .rt-welcome-body {
   width: 100%;
   max-width: clamp(640px, 72vw, 980px);
-  margin: 0 auto 20px auto;
+  margin: 0 auto var(--size-4-5) auto;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: var(--size-4-3);
   position: relative;
   z-index: 1;
 }
@@ -313,7 +313,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
   gap: 10px;
-  margin: 8px 0;
+  margin: var(--size-4-2) 0;
 }
 
 .rt-welcome-card {
@@ -515,7 +515,7 @@
 .rt-welcome-link-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--size-2-3);
 }
 
 .rt-welcome-link-row::before {
@@ -525,9 +525,9 @@
 .rt-welcome-backup-notice {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: var(--size-4-4);
   margin-top: 4px;
-  padding: 12px 16px;
+  padding: var(--size-4-3) var(--size-4-4);
   border-left: 4px solid var(--interactive-accent);
   background: var(--background-primary-alt);
   border-radius: 0 4px 4px 0;
@@ -621,7 +621,7 @@ body.rt-modal-open .radial-timeline-container * {
   width: 100%;
   color: var(--text-muted);
   font-size: 1.2em;
-  padding: 20px;
+  padding: var(--size-4-5);
   text-align: center;
 }
 
@@ -633,7 +633,7 @@ body.rt-modal-open .radial-timeline-container * {
   width: 100%;
   color: var(--text-error);
   font-size: 1.2em;
-  padding: 20px;
+  padding: var(--size-4-5);
   text-align: center;
 }
 
@@ -821,7 +821,7 @@ body.rt-modal-open .radial-timeline-container * {
   pointer-events: auto;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--size-4-3);
 }
 
 .rt-gossamer-runs .rt-gossamer-runs__button {
@@ -835,7 +835,7 @@ body.rt-modal-open .radial-timeline-container * {
   display: inline-flex;
   align-items: center;
   min-height: 32px;
-  padding: 6px 14px;
+  padding: var(--size-2-3) 14px;
   border-width: 1px;
   border-style: solid;
   border-color: color-mix(in srgb, var(--interactive-accent) 58%, var(--background-modifier-border));
@@ -903,7 +903,7 @@ body.rt-modal-open .radial-timeline-container * {
 .rt-gossamer-runs__signals {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--size-4-3);
 }
 
 /* Inactive: same border as the pill, muted icon. */
@@ -991,14 +991,14 @@ body.rt-modal-open .radial-timeline-container * {
   font-family: var(--font-monospace);
   font-size: 14px;
   color: var(--text-faint);
-  padding: 6px 2px 0;
+  padding: var(--size-2-3) var(--size-2-1) 0;
 }
 
 .rt-gossamer-runs__list {
   pointer-events: auto;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--size-4-1);
   overflow: visible;
 }
 
@@ -1008,7 +1008,7 @@ body.rt-modal-open .radial-timeline-container * {
 
 .rt-gossamer-runs__divider {
   height: 1px;
-  margin: 4px 12px;
+  margin: var(--size-4-1) var(--size-4-3);
   background: color-mix(in srgb, var(--text-faint) 45%, transparent);
   opacity: 0.5;
 }
@@ -1016,7 +1016,7 @@ body.rt-modal-open .radial-timeline-container * {
 .rt-gossamer-runs__checkbox-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--size-4-2);
   font-family: var(--font-monospace);
   font-size: 15px;
   line-height: 16px;

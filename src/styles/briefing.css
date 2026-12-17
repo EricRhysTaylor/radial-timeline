@@ -74,13 +74,13 @@
   display: grid;
   justify-items: start;
   gap: 14px;
-  padding: 32px 24px;
+  padding: var(--size-4-8) var(--size-4-6);
   color: var(--ert-briefing-muted);
 }
 
 .ert-briefing-shell {
   min-height: min(88vh, 980px);
-  padding: 26px 40px 72px;
+  padding: 26px var(--size-4-10) var(--size-4-18);
   background:
     linear-gradient(180deg, var(--ert-briefing-bg-accent) 0%, rgba(255, 255, 255, 0) 180px),
     var(--ert-briefing-bg);
@@ -90,13 +90,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
+  gap: var(--size-4-6);
   padding-bottom: 18px;
   border-bottom: 1px solid var(--ert-briefing-line);
 }
 
 .ert-briefing-modal .ert-briefing-shell {
-  padding: 0 20px 48px;
+  padding: 0 var(--size-4-5) var(--size-4-12);
   background: var(--ert-briefing-bg);
 }
 
@@ -108,14 +108,14 @@
   flex-wrap: wrap;
   gap: var(--ert-gap-sm);
   margin-inline: -20px;
-  padding: 6px 48px 6px 20px;
+  padding: var(--size-2-3) var(--size-4-12) var(--size-2-3) var(--size-4-5);
   background: var(--ert-briefing-bg);
 }
 
 .ert-briefing-brand {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--size-4-3);
   min-width: 0;
 }
 
@@ -174,7 +174,7 @@
 
 .ert-briefing-action {
   appearance: none;
-  padding: 14px 20px;
+  padding: 14px var(--size-4-5);
   border: 0;
   border-radius: 14px;
   background: var(--ert-briefing-button-bg);
@@ -194,7 +194,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 12px 14px;
+  padding: var(--size-4-3) 14px;
 }
 
 .ert-briefing-action--icon .svg-icon {
@@ -328,7 +328,7 @@ button.ert-briefing-nav-link:is(:hover, :focus-visible) {
 }
 
 .ert-briefing-title {
-  margin: 12px 0 0;
+  margin: var(--size-4-3) 0 0;
   color: var(--ert-briefing-title);
   font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
   font-size: clamp(46px, 6.2cqi, 72px);
@@ -343,7 +343,7 @@ button.ert-briefing-nav-link:is(:hover, :focus-visible) {
 .ert-briefing-meta {
   margin-top: 22px;
   display: grid;
-  gap: 6px;
+  gap: var(--size-2-3);
 }
 
 .ert-briefing-meta-line {
@@ -360,7 +360,7 @@ button.ert-briefing-nav-link:is(:hover, :focus-visible) {
 
 .ert-briefing-stale-badge {
   display: inline-block;
-  padding: 1px 8px;
+  padding: 1px var(--size-4-2);
   border-radius: 999px;
   font-size: 10px;
   font-weight: 700;
@@ -399,7 +399,7 @@ button.ert-briefing-nav-link:is(:hover, :focus-visible) {
 }
 
 .ert-briefing-block {
-  padding: 24px 0;
+  padding: var(--size-4-6) 0;
 }
 
 .ert-briefing-block + .ert-briefing-block {
@@ -453,7 +453,7 @@ button.ert-briefing-nav-link:is(:hover, :focus-visible) {
 .ert-briefing-scene-ref {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--size-4-2);
   margin: 0 0.14em;
   padding: 0.08em 0.48em 0.08em 0.12em;
   border: 1px solid var(--ert-briefing-scene-ref-border);
@@ -591,7 +591,7 @@ a.ert-briefing-scene-ref {
 .ert-briefing-source-header {
   display: flex;
   align-items: baseline;
-  gap: 12px;
+  gap: var(--size-4-3);
 }
 
 .ert-briefing-source-title {
@@ -640,7 +640,7 @@ a.ert-briefing-scene-ref {
 .ert-briefing-note-label-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--size-4-2);
   margin-bottom: 12px;
 }
 
@@ -664,7 +664,7 @@ a.ert-briefing-scene-ref {
   min-width: 0;
   min-height: 0;
   margin: 0;
-  padding: 0 0 0 2px;
+  padding: 0 0 0 var(--size-2-1);
   border: 0;
   border-radius: 0;
   background: none;
@@ -686,7 +686,7 @@ a.ert-briefing-scene-ref {
 }
 
 .ert-briefing-note-entry {
-  padding: 24px 0;
+  padding: var(--size-4-6) 0;
 }
 
 .ert-briefing-note-entry + .ert-briefing-note-entry {
@@ -699,7 +699,7 @@ a.ert-briefing-scene-ref {
 }
 
 .ert-briefing-action-list {
-  margin: 12px 0 0;
+  margin: var(--size-4-3) 0 0;
   padding-left: 0;
   list-style: none;
   color: var(--ert-briefing-body);
@@ -738,8 +738,8 @@ a.ert-briefing-scene-ref {
 }
 
 .ert-briefing-raw {
-  margin: 12px 0 0;
-  padding: 18px 20px;
+  margin: var(--size-4-3) 0 0;
+  padding: 18px var(--size-4-5);
   overflow: auto;
   border: 1px solid var(--ert-briefing-line);
   background: var(--ert-briefing-raw-bg);
@@ -825,7 +825,7 @@ a.ert-briefing-scene-ref {
 
 @container ert-briefing (max-width: 720px) {
   .ert-briefing-shell {
-    padding: 22px 20px 42px;
+    padding: 22px var(--size-4-5) 42px;
   }
 
   .ert-briefing-header {

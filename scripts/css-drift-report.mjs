@@ -31,8 +31,8 @@ md += "2. Fix one file's hits at a time (files are grouped together in line orde
 md += "3. Rebuild and re-run `npm run css-drift -- --maintenance` to confirm the count dropped.\n";
 md += "4. When a batch is done, run `npm run css-drift -- --maintenance --update-baseline`.\n\n";
 md += "### Fix hints per rule\n\n";
-md += "- `spacing-px` — replace literal `padding/margin/gap: Npx` with `var(--ert-pad-*)` / `var(--ert-gap-*)` tokens. See `src/styles/variables.css` for the token table.\n";
-md += "- `raw-hex` — replace hex colors with theme vars (`var(--text-*)`, `var(--background-*)`) or ERT tokens. Hex is OK inside `--var:` declarations in `variables.css`.\n";
+md += "- `spacing-px` — use the spacing tokens in `src/styles/rt-ui.css` inside `.ert-ui`. Check compact density separately. For controls outside that scope, use Obsidian’s `--size-*` scale when it matches.\n";
+md += "- `raw-hex` — use matching theme or plugin colors. Check SVG paint, print colors and fallbacks before changing them.\n";
 md += "- `shadow-rgba` — replace raw `rgba(...)` in `box-shadow` with `color-mix(in srgb, var(--...) N%, transparent)` or an ERT shadow token.\n";
 md += "- `rt-legacy` includes supported SVG renderer names. Check `css-namespace-policy.md` before changing them.\n";
 

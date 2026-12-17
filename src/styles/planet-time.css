@@ -215,7 +215,7 @@
   z-index: 2;
   top: 50%;
   transform: translate(-50%, -10%);
-  padding: 1px var(--ert-gap-sm);
+  padding: var(--ert-gap-3xs) var(--ert-gap-sm);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-l);
   background: var(--background-primary);

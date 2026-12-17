@@ -419,10 +419,10 @@
 .ert-ui.ert-scope--settings .ert-prop-row__icon button.ert-prop-row__iconBtn:not(.ert-pillBtn):not(.ert-iconBtn):not(.ert-swatch) {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--ert-gap-2xs);
   height: 28px;
   min-height: 28px;
-  padding: 0 4px 0 7px;
+  padding: 0 var(--ert-gap-xs) 0 7px;
   border: 1px solid transparent;
   border-radius: var(--ert-control-radius);
   background: var(--interactive-normal);
@@ -462,7 +462,7 @@
   width: 100%;
   min-width: 0;
   height: 28px;
-  padding: 0 6px;
+  padding: 0 var(--ert-pad-tight);
   border: 1px solid transparent;
   border-radius: var(--ert-control-radius);
   background: transparent;
@@ -783,7 +783,7 @@
 
   .ert-ui.ert-scope--settings .ert-icon-picker__grid {
     grid-template-columns: repeat(7, 28px);
-    gap: 2px;
+    gap: var(--ert-gap-2xs);
   }
 
   .ert-ui.ert-scope--settings .ert-icon-picker__tile {

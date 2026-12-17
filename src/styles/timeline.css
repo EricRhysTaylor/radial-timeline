@@ -141,7 +141,7 @@
 /* All spokes: soften on hover and shift modes */
 .radial-timeline-svg.scene-hover .act-border,
 .radial-timeline-svg.scene-hover .rt-month-spoke-line {
-  stroke: #ffffff;
+  stroke: var(--ert-color-white);
   opacity: 0.35;
 }
 
@@ -165,7 +165,7 @@
 }
 
 .rt-subplot-ring-label-text {
-  fill: color-mix(in srgb, var(--rt-max-publish-stage-color) 72%, #ffffff);
+  fill: color-mix(in srgb, var(--rt-max-publish-stage-color) 72%, var(--ert-color-white));
   opacity: .42;
   font-family: 'Asimovian', 'Impact', 'Arial Black', Arial, sans-serif;
   font-weight: 400;
@@ -473,7 +473,7 @@
 }
 
 .radial-timeline-svg[data-shift-mode="active"] .rt-number-text.rt-shift-active {
-  fill: #000000;
+  fill: var(--rt-legacy-black);
   /* Black text */
   opacity: 1;
   /* Full opacity when active */
@@ -481,7 +481,7 @@
 
 /* Ensure active text wins over grade/non-selected rules */
 .radial-timeline-container .radial-timeline-svg[data-shift-mode="active"] .rt-number-text.rt-shift-active {
-  fill: #000000;
+  fill: var(--rt-legacy-black);
   opacity: 1;
   /* Full opacity when active */
 }
@@ -593,7 +593,7 @@
 /* Outer ring graduated dates (planetary calendar) bright red in alien mode */
 .radial-timeline-svg[data-shift-mode="alien"] .rt-month-label-outer:not(.rt-date-boundary) {
   fill: rgba(255, 40, 40, 1);
-  stroke: #000000;
+  stroke: var(--rt-legacy-black);
   stroke-width: 0.5px;
   paint-order: stroke fill;
 }
@@ -747,7 +747,7 @@
 /* Exclude boundary labels which keep their Zero/Press stage colors */
 .radial-timeline-svg[data-runtime-view="true"] .rt-month-label-outer:not(.rt-date-boundary) {
   fill: rgba(80, 180, 255, 1);
-  stroke: #000000;
+  stroke: var(--rt-legacy-black);
   stroke-width: 0.5px;
   paint-order: stroke fill;
 }
@@ -863,7 +863,7 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--size-4-1);
   padding-right: 4px;
 }
 
@@ -872,7 +872,7 @@
   text-overflow: ellipsis;
   font-size: var(--font-ui-smaller);
   height: 24px;
-  padding: 0 20px 0 6px;
+  padding: 0 var(--size-4-5) 0 var(--size-2-3);
   border-radius: var(--radius-s);
   border: thin solid var(--background-modifier-border);
   background: var(--interactive-normal);
@@ -2359,7 +2359,7 @@
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--size-4-1);
 }
 
 .ert-timeline-legend__detail-icon {
@@ -2409,7 +2409,7 @@
 }
 
 .ert-timeline-legend__icon--rings {
-  gap: 2px;
+  gap: var(--size-2-1);
 }
 
 /* Two icons share the 28px column: previous / next, left / right. */
@@ -2606,7 +2606,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--size-2-3);
   font-family: 'Radial Timeline JetBrains Mono', var(--font-monospace);
   font-size: var(--font-ui-smaller);
   font-weight: 100;
@@ -2647,7 +2647,7 @@
   place-items: center;
   min-width: 16px;
   height: 16px;
-  padding: 0 4px;
+  padding: 0 var(--size-4-1);
   box-sizing: border-box;
   border-radius: 99px;
   font-family: var(--font-interface);

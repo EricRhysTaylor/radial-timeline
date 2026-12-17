@@ -115,7 +115,7 @@
 .ert-gossamer-proc-stats {
   display: flex;
   flex-wrap: wrap;
-  gap: 1px;
+  gap: var(--ert-gap-3xs);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--ert-control-radius);
   background: var(--background-modifier-border);

@@ -73,26 +73,16 @@
   fill: var(--text-normal);
 }
 
-/* Version color: Orange when minor/patch update available */
-.rt-update-minor .rt-version-text {
-  fill: #fb923c;
-  /* Orange */
-}
+/* The version label and alert icon share one color for each update state. */
+.rt-update-minor { --_update-color: #fb923c; }
+.rt-update-minor:hover { --_update-color: #f97316; }
+.rt-update-major { --_update-color: #f87171; }
+.rt-update-major:hover { --_update-color: #ef4444; }
+.rt-update-settings { --_update-color: #f59e0b; }
+.rt-update-settings:hover { --_update-color: #d97706; }
 
-.rt-update-minor:hover .rt-version-text {
-  fill: #f97316;
-  /* Brighter orange on hover */
-}
-
-/* Version color: Red when major update available */
-.rt-update-major .rt-version-text {
-  fill: #f87171;
-  /* Red */
-}
-
-.rt-update-major:hover .rt-version-text {
-  fill: #ef4444;
-  /* Brighter red on hover */
+:is(.rt-update-minor, .rt-update-major, .rt-update-settings) .rt-version-text {
+  fill: var(--_update-color);
 }
 
 /* Bug icon (shown when no update available) */
@@ -119,51 +109,27 @@
   cursor: pointer;
 }
 
-/* Alert icon color matches severity */
-.rt-update-minor .rt-version-alert-icon {
-  stroke: #fb923c;
-  /* Orange */
+:is(.rt-update-minor, .rt-update-major) .rt-version-alert-icon {
+  stroke: var(--_update-color);
 }
 
-.rt-update-minor:hover .rt-version-alert-icon {
-  stroke: #f97316;
+:is(.rt-update-minor, .rt-update-major):hover .rt-version-alert-icon {
   stroke-width: 1.5px;
-}
-
-.rt-update-major .rt-version-alert-icon {
-  stroke: #f87171;
-  /* Red */
-}
-
-.rt-update-major:hover .rt-version-alert-icon {
-  stroke: #ef4444;
-  stroke-width: 1.5px;
-}
-
-/* Settings alert mode (orange/warning) */
-.rt-update-settings .rt-version-text {
-  fill: #f59e0b;
-}
-
-.rt-update-settings:hover .rt-version-text {
-  fill: #d97706;
 }
 
 .rt-update-settings .rt-version-settings-icon {
-  stroke: #f59e0b;
+  stroke: var(--_update-color);
   opacity: 0.85;
 }
 
 .rt-update-settings:hover .rt-version-settings-icon {
-  stroke: #d97706;
   opacity: 1;
 }
 
 /* Progress Ring Base (thin gray track underneath) */
 .radial-timeline-container .progress-ring-base {
   fill: none;
-  stroke: #000000;
-  /* Purple background to match estimation arc #5e0098*/
+  stroke: var(--rt-legacy-black);
   stroke-width: 11px;
   /* Base width */
 }
@@ -290,71 +256,53 @@
 }
 
 /* Stage-colored estimate ticks - uses publish stage colors */
-.radial-timeline-container .estimated-date-tick.estimate-stage-Zero,
-.radial-timeline-container .estimated-date-dot.estimate-stage-Zero {
-  stroke: var(--rt-publishStageColors-Zero, #9E70CF);
-  fill: var(--rt-publishStageColors-Zero, #9E70CF);
+.radial-timeline-container :is(.estimated-date-tick, .estimated-date-dot).estimate-stage-Zero {
+  stroke: var(--rt-publishStageColors-Zero);
+  fill: var(--rt-publishStageColors-Zero);
 }
 
-.radial-timeline-container .estimated-date-tick.estimate-stage-Author,
-.radial-timeline-container .estimated-date-dot.estimate-stage-Author {
-  stroke: var(--rt-publishStageColors-Author, #5E85CF);
-  fill: var(--rt-publishStageColors-Author, #5E85CF);
+.radial-timeline-container :is(.estimated-date-tick, .estimated-date-dot).estimate-stage-Author {
+  stroke: var(--rt-publishStageColors-Author);
+  fill: var(--rt-publishStageColors-Author);
 }
 
-.radial-timeline-container .estimated-date-tick.estimate-stage-House,
-.radial-timeline-container .estimated-date-dot.estimate-stage-House {
+.radial-timeline-container :is(.estimated-date-tick, .estimated-date-dot).estimate-stage-House {
   stroke: var(--rt-publishStageColors-House, #6FB971);
   fill: var(--rt-publishStageColors-House, #6FB971);
 }
 
-.radial-timeline-container .estimated-date-tick.estimate-stage-Press,
-.radial-timeline-container .estimated-date-dot.estimate-stage-Press {
+.radial-timeline-container :is(.estimated-date-tick, .estimated-date-dot).estimate-stage-Press {
   stroke: var(--rt-publishStageColors-Press, #E5A84B);
   fill: var(--rt-publishStageColors-Press, #E5A84B);
 }
 
-.radial-timeline-container .estimated-date-tick.estimate-warn,
-.radial-timeline-container .estimated-date-dot.estimate-warn {
-  stroke: #ff9a00;
-  fill: #ff9a00;
-  color: #ff9a00;
+.radial-timeline-container :is(.estimated-date-tick, .estimated-date-dot).estimate-warn {
+  stroke: var(--rt-completion-warn);
+  fill: var(--rt-completion-warn);
+  color: var(--rt-completion-warn);
 }
 
-.radial-timeline-container .estimated-date-tick.estimate-late,
-.radial-timeline-container .estimated-date-dot.estimate-late {
-  stroke: #ff4d4f;
-  fill: #ff4d4f;
-  color: #ff4d4f;
+.radial-timeline-container :is(.estimated-date-tick, .estimated-date-dot).estimate-late {
+  stroke: var(--rt-completion-late);
+  fill: var(--rt-completion-late);
+  color: var(--rt-completion-late);
 }
 
-.radial-timeline-container .estimated-date-tick.estimate-stalled,
-.radial-timeline-container .estimated-date-dot.estimate-stalled {
-  stroke: #c1121f;
-  fill: #c1121f;
-  color: #c1121f;
+.radial-timeline-container :is(.estimated-date-tick, .estimated-date-dot).estimate-stalled {
+  stroke: var(--rt-completion-stalled);
+  fill: var(--rt-completion-stalled);
+  color: var(--rt-completion-stalled);
 }
 
-/* Target Completion Date Marker Styles (Legacy - single green tick) */
-.radial-timeline-container .target-date-tick {
-  stroke: #00cc00;
-  /* Bright Green */
-  stroke-width: 2px;
-}
-
+/* Target ticks and hollow markers share stage colors. Overdue wins last. */
 .radial-timeline-container .target-date-marker {
   fill: none;
-  /* No fill */
-  stroke: #00cc00;
-  /* Bright Green */
-  stroke-width: 2px;
-  /* Outline width */
 }
 
-/* =============================================================================
-   STAGE TARGET DATE TICKS
-   Per-stage target dates with stage colors and overdue states
-   ============================================================================= */
+.radial-timeline-container :is(.target-date-tick, .target-date-marker) {
+  stroke: #00cc00;
+  stroke-width: 2px;
+}
 
 .radial-timeline-container .rt-target-tick-group {
   cursor: pointer;
@@ -365,58 +313,24 @@
   opacity: 1;
 }
 
-/* Stage-specific target tick colors */
-.radial-timeline-container .target-date-tick.target-stage-zero {
-  stroke: var(--rt-publishStageColors-Zero, #9E70CF);
+.radial-timeline-container :is(.target-date-tick, .target-date-marker).target-stage-zero {
+  stroke: var(--rt-publishStageColors-Zero);
 }
 
-.radial-timeline-container .target-date-tick.target-stage-author {
-  stroke: var(--rt-publishStageColors-Author, #5E85CF);
+.radial-timeline-container :is(.target-date-tick, .target-date-marker).target-stage-author {
+  stroke: var(--rt-publishStageColors-Author);
 }
 
-.radial-timeline-container .target-date-tick.target-stage-house {
-  stroke: var(--rt-publishStageColors-House, #DA7847);
+.radial-timeline-container :is(.target-date-tick, .target-date-marker).target-stage-house {
+  stroke: var(--rt-publishStageColors-House);
 }
 
-.radial-timeline-container .target-date-tick.target-stage-press {
-  stroke: var(--rt-publishStageColors-Press, #6FB971);
+.radial-timeline-container :is(.target-date-tick, .target-date-marker).target-stage-press {
+  stroke: var(--rt-publishStageColors-Press);
 }
 
-/* Overdue ticks - red */
-.radial-timeline-container .target-date-tick.target-overdue {
-  stroke: #d05e5e;
-}
-
-/* Stage target markers (unfilled squares with stage-colored stroke) */
-.radial-timeline-container .target-date-marker.target-stage-zero {
-  fill: none;
-  stroke-width: 2px;
-  stroke: var(--rt-publishStageColors-Zero, #9E70CF);
-}
-
-.radial-timeline-container .target-date-marker.target-stage-author {
-  fill: none;
-  stroke-width: 2px;
-  stroke: var(--rt-publishStageColors-Author, #5E85CF);
-}
-
-.radial-timeline-container .target-date-marker.target-stage-house {
-  fill: none;
-  stroke-width: 2px;
-  stroke: var(--rt-publishStageColors-House, #DA7847);
-}
-
-.radial-timeline-container .target-date-marker.target-stage-press {
-  fill: none;
-  stroke-width: 2px;
-  stroke: var(--rt-publishStageColors-Press, #6FB971);
-}
-
-/* Overdue markers - unfilled with red stroke */
-.radial-timeline-container .target-date-marker.target-overdue {
-  fill: none;
-  stroke-width: 2px;
-  stroke: #d05e5e;
+.radial-timeline-container :is(.target-date-tick, .target-date-marker).target-overdue {
+  stroke: var(--rt-color-due);
 }
 
 /* =============================================================================

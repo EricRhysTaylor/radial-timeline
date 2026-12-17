@@ -19,6 +19,20 @@ describe.each(['A', 'B', 'C'])('Pulse grade %s number square', grade => {
         }
     });
 
+    it('mutes open and edited search results when another scene is selected', () => {
+        for (const extra of [[], ['rt-scene-is-open'], ['rt-has-edits'], ['rt-scene-is-open', 'rt-has-edits']]) {
+            expect(numberPaint(token, 'rt-search-result', 'rt-non-selected', ...extra))
+                .toEqual(['var(--rt-color-empty-selected)', 'var(--rt-color-empty)']);
+        }
+    });
+
+    it('keeps a selected edit bold even when it is open and highlighted by search', () => {
+        const label = cascadeNode('text', 'rt-number-text', token, 'rt-selected',
+            'rt-has-edits', 'rt-search-result', 'rt-scene-is-open');
+        expect(cascade([cascadeNode('svg', 'radial-timeline-svg'), label], ['fill', 'font-weight']).won)
+            .toEqual({ fill: 'var(--rt-legacy-black)', 'font-weight': 'bold' });
+    });
+
     it('preserves ordinary graded squares and the search override', () => {
         expect(numberPaint(token)).toEqual(['var(--rt-grade-' + grade.toLowerCase() + '-color)', 'var(--rt-color-empty)']);
         expect(numberPaint(token, 'rt-scene-is-open', 'rt-search-result', 'rt-selected'))
@@ -27,6 +41,19 @@ describe.each(['A', 'B', 'C'])('Pulse grade %s number square', grade => {
 });
 
 describe('Timeline number colors', () => {
+    it.each([
+        ['data-shift-mode', 'active'],
+        ['data-shift-mode', 'alien'],
+        ['data-runtime-view', 'true'],
+    ])('restores hovered and locked scenes in %s=%s', (attr, value) => {
+        const svg = { ...cascadeNode('svg', 'radial-timeline-svg'), attributes: { [attr]: value } };
+        for (const state of ['rt-shift-hover', 'rt-shift-locked']) {
+            const group = { ...cascadeNode('g', 'rt-scene-group', state), attributes: { 'data-item-type': 'Scene' } };
+            expect(cascade([svg, group], ['opacity', 'transition']).won)
+                .toEqual({ opacity: '1', transition: 'none' });
+        }
+    });
+
     it('preserves the original accent fallback when the theme has no accent', () => {
         expect(cascade([cascadeNode('html')], ['--rt-accent-fallback']).won['--rt-accent-fallback']).toBe('#705DCF');
     });

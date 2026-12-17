@@ -218,8 +218,6 @@
 
 .rt-mode-option:hover .rt-document-bg {
   fill: var(--interactive-accent);
-  stroke: var(--text-normal);
-  stroke-width: 2px;
 }
 
 .rt-mode-option:hover .rt-mode-acronym-text {
@@ -267,12 +265,8 @@
 .rt-mode-option .rt-active.rt-mode-number-label {
   fill: var(--text-on-accent);
   stroke: none;
-  font-size: 10px;
   font-weight: 300;
-
 }
-
-/* Book title text above the mode title - uses Obsidian's text font setting */
 
 /* Mode title text — left-aligned with the leftmost button (x set dynamically) */
 .rt-mode-title-text {
@@ -318,54 +312,39 @@
   transition: fill 0.2s ease;
 }
 
-.rt-shift-mode-button:hover .rt-shift-button-bg {
+.rt-shift-mode-button:hover .rt-shift-button-bg,
+.rt-shift-mode-active:not(.rt-alt-button) .rt-shift-button-bg {
   fill: var(--interactive-accent);
-  stroke: var(--text-normal);
-  stroke-width: 2px;
 }
 
-.rt-shift-mode-button:hover .rt-shift-button-text {
+.rt-shift-mode-button:hover .rt-shift-button-text,
+.rt-shift-mode-active:not(.rt-alt-button) .rt-shift-button-text {
   fill: var(--text-on-accent);
 }
 
 /* Alt button hover/click styles - only fill changes to red, stroke/text stay normal */
 .rt-alt-button:hover .rt-shift-button-bg {
   fill: rgba(180, 60, 60, 0.8);
-  stroke: var(--text-normal);
-  stroke-width: 2px;
 }
 
-.rt-alt-button:hover .rt-shift-button-text {
+.rt-alt-button:is(:hover, :active) .rt-shift-button-text,
+.rt-alt-button.rt-shift-mode-active .rt-shift-button-text {
   fill: var(--text-normal);
 }
 
-.rt-alt-button:active .rt-shift-button-bg {
+.rt-alt-button:active .rt-shift-button-bg,
+.rt-alt-button.rt-shift-mode-active .rt-shift-button-bg {
   fill: rgba(180, 60, 60, 0.9);
-  stroke: var(--text-normal);
-  stroke-width: 2px;
 }
 
-.rt-alt-button:active .rt-shift-button-text {
-  fill: var(--text-normal);
-}
-
-/* Generic shift mode active state (excludes alt button which has its own red styling) */
-.rt-shift-mode-active:not(.rt-alt-button) .rt-shift-button-bg {
-  fill: var(--interactive-accent);
-  stroke: var(--text-normal);
-  stroke-width: 2px;
-}
-
-.rt-shift-mode-active:not(.rt-alt-button) .rt-shift-button-text {
-  fill: var(--text-on-accent);
-  font-size: 15px;
+.rt-shift-mode-active .rt-shift-button-text {
   font-weight: 600;
   letter-spacing: 0.1em;
 }
 
-/* Shift mode scene selection */
 /* Shift mode: All scene groups fade to low opacity by default */
-.radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Scene"] {
+.radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Scene"],
+.radial-timeline-svg[data-shift-mode="active"] .rt-scene-title-use {
   opacity: 0.15;
 }
 
@@ -397,29 +376,19 @@
   opacity: 0.25;
 }
 
-/* Chronologue paints scene titles above the rings through a <use> outside the
-   scene group, so the group's fade misses them; mute them here and bring back
-   the hovered and selected scenes' titles with their number squares. */
-.radial-timeline-svg[data-shift-mode="active"] .rt-scene-title-use {
-  opacity: 0.15;
-}
-
+/* Restore separately rendered scene titles. */
 .radial-timeline-svg[data-shift-mode="active"] .rt-scene-title-use.rt-shift-active {
   opacity: 1;
 }
 
-/* Shift mode: Hover/selected scenes restore full opacity and disable transition */
-.radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Scene"]:hover,
-.radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Scene"].rt-shift-hover,
-.radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Scene"].rt-shift-locked {
+/* Shift restores the hovered or locked scene immediately. */
+.radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Scene"]:is(:hover, .rt-shift-hover, .rt-shift-locked) {
   opacity: 1;
   transition: none;
-  /* Override parent transition for instant hover */
 }
 
 /* Shift mode: Hover/selected scenes get accent color */
-.radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Scene"]:hover .rt-scene-path,
-.radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Scene"].rt-shift-hover .rt-scene-path,
+.radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Scene"]:is(:hover, .rt-shift-hover) .rt-scene-path,
 .radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Scene"] .rt-scene-path.rt-shift-locked {
   fill: var(--interactive-accent);
   stroke: var(--interactive-accent);
@@ -432,18 +401,10 @@
   fill: var(--rt-number-stroke-color, var(--rt-subplot-colors-0));
 }
 
-.radial-timeline-svg[data-shift-mode="active"] .rt-number-text.rt-shift-active {
-  fill: var(--rt-legacy-black);
-  /* Black text */
-  opacity: 1;
-  /* Full opacity when active */
-}
-
-/* Ensure active text wins over grade/non-selected rules */
+.radial-timeline-svg[data-shift-mode="active"] .rt-number-text.rt-shift-active,
 .radial-timeline-container .radial-timeline-svg[data-shift-mode="active"] .rt-number-text.rt-shift-active {
   fill: var(--rt-legacy-black);
   opacity: 1;
-  /* Full opacity when active */
 }
 
 /* Legacy: Keep for backwards compatibility */
@@ -452,8 +413,9 @@
   stroke-width: 3;
 }
 
-/* Elapsed time arc (SHIFT mode) - uses Stage 1 Zero color */
-.rt-elapsed-time-arc {
+/* The arc and warning pass pointer events through to the wheel. */
+.rt-elapsed-time-arc,
+.rt-when-field-warning {
   pointer-events: none;
 }
 
@@ -470,9 +432,6 @@
 }
 
 /* When field warning tooltip */
-.rt-when-field-warning {
-  pointer-events: none;
-}
 
 .rt-when-field-warning rect {
   fill: var(--background-primary);
@@ -481,7 +440,6 @@
 }
 
 .rt-when-field-warning text {
-
   font-size: 10px;
   font-weight: 600;
   fill: var(--text-error);
@@ -505,9 +463,7 @@
 /* Preserve the mode tint through selection, editing, grading and hover. */
 .radial-timeline-svg[data-shift-mode="alien"] .rt-number-square,
 .radial-timeline-svg[data-shift-mode="alien"] .rt-number-square:is(.rt-scene-is-open, .rt-has-edits):not(.rt-shift-active),
-.radial-timeline-svg[data-shift-mode="alien"].scene-hover .rt-number-square,
-.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"]:is(:hover, .rt-shift-hover) .rt-number-square,
-.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"] .rt-number-square.rt-shift-locked {
+.radial-timeline-svg[data-shift-mode="alien"].scene-hover .rt-number-square {
   fill: var(--interactive-normal);
   stroke: none;
   opacity: 0.5;
@@ -515,9 +471,7 @@
 
 .radial-timeline-svg[data-shift-mode="alien"] .rt-number-text,
 .radial-timeline-svg[data-shift-mode="alien"] .rt-number-text:is(.rt-scene-is-open, .rt-has-edits, .rt-grade-A, .rt-grade-B, .rt-grade-C):not(.rt-shift-active),
-.radial-timeline-svg[data-shift-mode="alien"].scene-hover .rt-number-text,
-.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"]:is(:hover, .rt-shift-hover) .rt-number-text,
-.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"] .rt-number-text.rt-shift-locked {
+.radial-timeline-svg[data-shift-mode="alien"].scene-hover .rt-number-text {
   fill: rgba(200, 50, 50, 0.8);
   opacity: 0.7;
 }
@@ -546,10 +500,8 @@
   paint-order: stroke fill;
 }
 
-/* 6. Hover State: Full Opacity, Brighter Red */
-.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"]:hover,
-.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"].rt-shift-hover,
-.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"].rt-shift-locked {
+/* Alien and Runtime both restore the hovered or locked scene. */
+.radial-timeline-svg:is([data-shift-mode="alien"], [data-runtime-view="true"]) .rt-scene-group[data-item-type="Scene"]:is(:hover, .rt-shift-hover, .rt-shift-locked) {
   opacity: 1;
   transition: none;
 }
@@ -571,20 +523,6 @@
 .radial-timeline-svg[data-shift-mode="alien"] .rt-number-text.rt-shift-active {
   fill: var(--background-primary);
   opacity: 1;
-}
-
-/* 8. ALT Button Active State - only fill is red, stroke/text stay normal */
-.rt-alt-button.rt-shift-mode-active .rt-shift-button-bg {
-  fill: rgba(180, 60, 60, 0.9);
-  stroke: var(--text-normal);
-  stroke-width: 2px;
-}
-
-.rt-alt-button.rt-shift-mode-active .rt-shift-button-text {
-  fill: var(--text-normal);
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -611,9 +549,7 @@
 /* Preserve the mode tint through selection, editing, grading and hover. */
 .radial-timeline-svg[data-runtime-view="true"] .rt-number-square,
 .radial-timeline-svg[data-runtime-view="true"] .rt-number-square:is(.rt-scene-is-open, .rt-has-edits),
-.radial-timeline-svg[data-runtime-view="true"].scene-hover .rt-number-square,
-.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"]:is(:hover, .rt-shift-hover) .rt-number-square,
-.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"] .rt-number-square.rt-shift-locked {
+.radial-timeline-svg[data-runtime-view="true"].scene-hover .rt-number-square {
   fill: var(--interactive-normal);
   stroke: none;
   opacity: 0.6;
@@ -621,9 +557,7 @@
 
 .radial-timeline-svg[data-runtime-view="true"] .rt-number-text,
 .radial-timeline-svg[data-runtime-view="true"] .rt-number-text:is(.rt-scene-is-open, .rt-has-edits, .rt-grade-A, .rt-grade-B, .rt-grade-C),
-.radial-timeline-svg[data-runtime-view="true"].scene-hover .rt-number-text,
-.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"]:is(:hover, .rt-shift-hover) .rt-number-text,
-.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"] .rt-number-text.rt-shift-locked {
+.radial-timeline-svg[data-runtime-view="true"].scene-hover .rt-number-text {
   fill: rgba(60, 140, 200, 0.9);
   opacity: 0.8;
 }
@@ -652,16 +586,7 @@
   paint-order: stroke fill;
 }
 
-/* Runtime mode: boundary labels keep their Zero/Press stage colors */
-/* (No override needed - base styles apply) */
-
-/* 6. Hover State: Full Opacity, Brighter Blue with glow (matches ALT red glow pattern) */
-.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"]:hover,
-.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"].rt-shift-hover,
-.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"].rt-shift-locked {
-  opacity: 1;
-  transition: none;
-}
+/* Runtime hover and locked scenes */
 
 .radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"]:is(:hover, .rt-shift-hover) .rt-scene-path,
 .radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"] .rt-scene-path.rt-shift-locked {
@@ -681,9 +606,6 @@
 }
 
 /* 8. RT Icon Button Styling - clean like SHIFT/ALT buttons */
-.rt-runtime-button {
-  cursor: pointer;
-}
 
 .rt-runtime-button .rt-runtime-lucide-icon {
   stroke: var(--text-normal);

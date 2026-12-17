@@ -145,18 +145,12 @@
 /* Hide indicator during drag, and while a Chronologue sub-mode (Shift, Alien,
    Runtime) owns the pointer — there is no drag then. Higher specificity
    overrides .rt-visible. */
-.radial-timeline-svg.rt-dragging-outer .rt-drag-reorder-indicator,
-.radial-timeline-svg.rt-dragging-outer .rt-drag-reorder-indicator.rt-visible,
-.radial-timeline-svg[data-shift-mode] .rt-drag-reorder-indicator,
-.radial-timeline-svg[data-shift-mode] .rt-drag-reorder-indicator.rt-visible {
+.radial-timeline-svg:is(.rt-dragging-outer, [data-shift-mode]) .rt-drag-reorder-indicator {
   opacity: 0;
   visibility: hidden;
 }
 
-.rt-subplot-dominance-flags {
-  pointer-events: none;
-}
-
+.rt-subplot-dominance-flags,
 .rt-subplot-dominance-flag {
   pointer-events: none;
 }
@@ -177,14 +171,8 @@
 /* .rt-scene-title.rt-selected carries no halo and no filter: rt-selected is
    applied on every scene hover, and the title reads fine as it is. */
 
-/* Scene is open: non-selected state */
-.rt-number-square.rt-scene-is-open.rt-non-selected {
-  fill: var(--rt-color-empty-selected);
-  stroke: none;
-  stroke-width: 0;
-}
-
-.rt-number-text.rt-scene-is-open.rt-non-selected {
+.rt-number-text.rt-scene-is-open.rt-non-selected,
+.rt-number-text.rt-missing-when {
   fill: var(--rt-color-empty);
   opacity: 1;
 }
@@ -193,11 +181,6 @@
   fill: var(--rt-color-due);
   stroke: var(--rt-color-due);
   stroke-width: 2px;
-}
-
-.rt-number-text.rt-missing-when {
-  fill: var(--rt-color-empty);
-  opacity: 1;
 }
 
 .rt-number-square.rt-selected {
@@ -215,7 +198,8 @@
   stroke-width: 6px;
 }
 
-.rt-number-square.rt-non-selected {
+.rt-number-square.rt-non-selected,
+.rt-number-square.rt-scene-is-open.rt-non-selected {
   fill: var(--rt-color-empty-selected);
   stroke: none;
   stroke-width: 0;
@@ -247,15 +231,7 @@
   fill: var(--rt-color-search);
 }
 
-.rt-number-square.rt-search-result.rt-non-selected,
-.rt-number-square.rt-search-result.rt-scene-is-open.rt-non-selected {
-  fill: var(--rt-color-empty-selected);
-}
-
-.rt-number-text.rt-search-result.rt-non-selected {
-  fill: var(--rt-color-empty);
-}
-
+.rt-number-text.rt-search-result.rt-non-selected,
 .rt-number-text.rt-scene-is-open.rt-search-result.rt-non-selected {
   fill: var(--rt-color-empty);
 }
@@ -284,17 +260,9 @@
   fill: var(--interactive-accent, var(--rt-accent-fallback));
 }
 
-.rt-number-square.rt-has-edits.rt-non-selected {
+.rt-number-square:is(.rt-has-edits, .rt-search-result).rt-non-selected,
+.rt-number-square:is(.rt-has-edits, .rt-search-result).rt-scene-is-open.rt-non-selected {
   fill: var(--rt-color-empty-selected);
-}
-
-.rt-number-square.rt-has-edits.rt-scene-is-open.rt-non-selected {
-  fill: var(--rt-color-empty-selected);
-}
-
-.rt-number-text.rt-has-edits.rt-selected,
-.rt-number-text.rt-has-edits.rt-search-result.rt-selected {
-  font-weight: bold;
 }
 
 /* Dynamic color elements */
@@ -321,55 +289,34 @@
 }
 
 /* Hide triangles in most modes - only show in base narrative view */
-.radial-timeline-svg[data-mode="progress"] .rt-subplot-dominance-flag,
-/* Progress mode */
-.radial-timeline-svg[data-gossamer-mode="true"] .rt-subplot-dominance-flag,
-.radial-timeline-svg[data-shift-mode="active"] .rt-subplot-dominance-flag,
-.radial-timeline-svg[data-shift-mode="alien"] .rt-subplot-dominance-flag,
-.radial-timeline-svg[data-runtime-view="true"] .rt-subplot-dominance-flag,
-.radial-timeline-svg.scene-hover .rt-subplot-dominance-flag {
+.radial-timeline-svg:is([data-mode="progress"], [data-gossamer-mode="true"],
+    [data-shift-mode="active"], [data-shift-mode="alien"], [data-runtime-view="true"], .scene-hover) .rt-subplot-dominance-flag {
   display: none;
 }
 
-/* The open-tab accent always gets white ink, including on hover and
-   with pending edits. A search hit uses its own yellow square and dark ink. */
-.rt-number-text.rt-grade-A:where(:not(.rt-scene-is-open)) {
-  fill: var(--rt-grade-a-color);
-}
-
-.rt-number-text.rt-grade-B:where(:not(.rt-scene-is-open)) {
-  fill: var(--rt-grade-b-color);
-}
-
-.rt-number-text.rt-grade-C:where(:not(.rt-scene-is-open)) {
-  fill: var(--rt-grade-c-color);
-}
-
-/* Grade Non-Selected (Reset to white) */
-.rt-number-text.rt-non-selected.rt-grade-A,
-.rt-number-text.rt-non-selected.rt-grade-B,
-.rt-number-text.rt-non-selected.rt-grade-C {
-  fill: var(--rt-color-empty);
-}
-
-/* Graded number squares (Eric, 2026-12-06): the square takes its Pulse grade
-   colour, with a dark border and a white number. The open tab, search,
-   pending edits and missing When states keep their own fills.
-   :where() keeps these rules light, so the hover fade and the Shift, Alien
-   and Runtime views still mute them. */
+/* Keep the grade colors off open tabs. The square and numeral have
+   different exceptions for edits, search hits and missing dates. */
+.rt-number-text.rt-grade-A:where(:not(.rt-scene-is-open)),
 .rt-number-square.rt-grade-A:where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected)) {
   fill: var(--rt-grade-a-color);
 }
 
+.rt-number-text.rt-grade-B:where(:not(.rt-scene-is-open)),
 .rt-number-square.rt-grade-B:where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected)) {
   fill: var(--rt-grade-b-color);
 }
 
+.rt-number-text.rt-grade-C:where(:not(.rt-scene-is-open)),
 .rt-number-square.rt-grade-C:where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected)) {
   fill: var(--rt-grade-c-color);
 }
 
-/* The hovered square keeps its subplot outline instead of the border. */
+/* Grade Non-Selected (Reset to white) */
+.rt-number-text.rt-non-selected:is(.rt-grade-A, .rt-grade-B, .rt-grade-C) {
+  fill: var(--rt-color-empty);
+}
+
+/* Low specificity lets hover and comparison modes mute graded numbers. */
 .rt-number-square:is(.rt-grade-A, .rt-grade-B, .rt-grade-C):where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected, .rt-selected)) {
   stroke: var(--rt-number-grade-border);
   stroke-width: calc(2px * var(--rt-number-square-scale, 1));

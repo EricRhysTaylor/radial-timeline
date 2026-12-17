@@ -21,17 +21,18 @@
    ============================================================================= */
 
 /* =============================================================================
-   VERSION INDICATOR
-   Bottom-left corner version display with update alert
+   VERSION, REFRESH AND TARGET INDICATORS
    ============================================================================= */
 .rt-apr-indicator,
-.rt-version-indicator {
+.rt-version-indicator,
+.radial-timeline-container .rt-target-tick-group {
   cursor: pointer;
   opacity: 0.85;
 }
 
 .rt-apr-indicator:hover,
-.rt-version-indicator:hover {
+.rt-version-indicator:hover,
+.radial-timeline-container .rt-target-tick-group:hover {
   opacity: 1;
 }
 
@@ -39,10 +40,9 @@
   pointer-events: all;
 }
 
-.rt-version-text {
+:is(.rt-version-text, .rt-apr-indicator-text) {
   font-family: '04b03b', 'Monaco', 'Courier New', monospace;
   font-size: 20px;
-  /* 04b03b at 20px (2x PC-safe 10px) */
   text-anchor: middle;
   dominant-baseline: baseline;
   letter-spacing: 0;
@@ -50,20 +50,14 @@
   transition: fill 0.2s ease, opacity 0.2s ease;
 }
 
-.rt-version-text.rt-version-number {
-  opacity: 1;
-}
-
-.rt-version-indicator:hover .rt-version-text.rt-version-number {
-  opacity: 0;
-}
-
-.rt-version-text.rt-version-action {
-  opacity: 0;
-}
-
+.rt-version-text.rt-version-number,
 .rt-version-indicator:hover .rt-version-text.rt-version-action {
   opacity: 1;
+}
+
+.rt-version-indicator:hover .rt-version-text.rt-version-number,
+.rt-version-text.rt-version-action {
+  opacity: 0;
 }
 
 /* Version color: Default muted when up-to-date (no update available) */
@@ -115,7 +109,8 @@
   stroke: var(--_update-color);
 }
 
-:is(.rt-update-minor, .rt-update-major):hover .rt-version-alert-icon {
+:is(.rt-update-minor, .rt-update-major):hover .rt-version-alert-icon,
+.rt-apr-indicator:hover .rt-apr-alert-icon {
   stroke-width: 1.5px;
 }
 
@@ -283,15 +278,6 @@
   stroke-width: 2px;
 }
 
-.radial-timeline-container .rt-target-tick-group {
-  cursor: pointer;
-  opacity: 0.85;
-}
-
-.radial-timeline-container .rt-target-tick-group:hover {
-  opacity: 1;
-}
-
 .radial-timeline-container :is(.target-date-tick, .target-date-marker).target-stage-zero {
   stroke: var(--rt-publishStageColors-Zero);
 }
@@ -322,25 +308,14 @@
   --_refresh-color: var(--text-error, #ef4444);
 }
 
-/* Text styles - matches version text, pulses by default */
+/* The refresh label shares its typography with the version label. */
 .rt-apr-indicator-text {
-  font-family: '04b03b', 'Monaco', 'Courier New', monospace;
-  font-size: 20px;
-  text-anchor: middle;
-  dominant-baseline: baseline;
-  letter-spacing: 0;
-  pointer-events: none;
   fill: var(--_refresh-color);
   opacity: 1;
-  transition: opacity 0.2s ease, fill 0.2s ease;
 }
 
 /* Alert icon - pulsing like update indicator */
 .rt-apr-alert-icon {
   color: var(--_refresh-color);
   stroke: var(--_refresh-color);
-}
-
-.rt-apr-indicator:hover .rt-apr-alert-icon {
-  stroke-width: 1.5px;
 }

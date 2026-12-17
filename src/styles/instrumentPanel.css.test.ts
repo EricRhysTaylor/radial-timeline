@@ -204,6 +204,47 @@ describe('Instrument Panel scope and page previews', () => {
         }
     });
 
+    it('keeps the sketch Open action fixed and the scene reader controls larger', () => {
+        const root = cascadeNode('div', 'ert-timetable');
+        const list = cascadeNode('div', 'ert-timetable-panels');
+        const open = cascadeNode('button', 'ert-timetable-panels__open', 'clickable-icon');
+        const sketch = [root, list, cascadeNode('div', 'ert-timetable-panels__panel', 'is-sketch'),
+            cascadeNode('div', 'ert-timetable-panels__sketch-actions'), open];
+        expect(cascade(sketch, ['width', 'position', 'flex', 'opacity']).won).toEqual({
+            width: 'var(--ert-iconBtn-size)', position: 'absolute', flex: 'none', opacity: '0',
+        });
+        const scene = [root, list, cascadeNode('div', 'ert-timetable-panels__panel', 'is-scene'),
+            cascadeNode('div', 'ert-timetable-panels__scene-actions'), cascadeNode('button', 'ert-timetable-panels__flip', 'clickable-icon')];
+        expect(cascade(scene, ['width', 'height', 'opacity']).won).toEqual({ width: '32px', height: '32px' });
+    });
+
+    it('only hides the Remove action when the Outline reference has a card', () => {
+        const shelf = cascadeNode('div', 'ert-outline-documents__shelf');
+        const card = cascadeNode('div', 'ert-outline-documents__card');
+        const remove = cascadeNode('button', 'ert-outline-documents__remove', 'clickable-icon');
+        const keys = ['position', 'opacity', 'top', 'right'];
+        expect(cascade([shelf, remove], keys).won).toEqual({});
+        expect(cascade([shelf, card, remove], keys).won).toEqual({
+            position: 'absolute', opacity: '0', top: 'var(--ert-gap-2xs)', right: 'var(--ert-gap-2xs)',
+        });
+    });
+
+    it('shares standalone panel defaults without applying Timetable button sizes to Canvas', () => {
+        const table = cascadeNode('div', 'ert-timetable');
+        const canvas = cascadeNode('div', 'ert-canvas-story-card');
+        const lens = cascadeNode('div', 'ert-timeline-lens');
+        const bulk = cascadeNode('div', 'ert-timetable__bulk');
+        for (const root of [table, canvas, lens]) {
+            expect(cascade([root], ['--ert-panel-border']).won['--ert-panel-border']).toBe('var(--background-modifier-border)');
+        }
+        const keys = ['border-left-width', 'border-left-color', 'border-radius', 'gap'];
+        expect(cascade([table, bulk], keys).won).toEqual(cascade([lens], keys).won);
+        const menu = cascadeNode('button', 'ert-canvas-story-card__image-menu');
+        expect(cascade([canvas, menu], ['width', 'height', 'pointer-events']).won).toEqual({
+            width: '32px', height: '32px', 'pointer-events': 'auto',
+        });
+    });
+
     it('lets long titles shrink without changing the Story Map slider or wrapping a key-only canvas', () => {
         const key = cascadeNode('div', 'ert-story-navigator');
         const map = cascadeNode('div', 'ert-story-navigator', 'is-story-map');

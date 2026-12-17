@@ -1,6 +1,6 @@
 # CSS Drift Debt
 
-Generated: 2026-12-17T20:47:15.226Z
+Generated: 2026-12-17T21:12:40.716Z
 
 Run `node scripts/css-drift-report.mjs` to refresh this list. It includes each source stylesheet under `src/styles` once.
 
@@ -222,84 +222,84 @@ src/styles/timeline.css:635: .rt-runtime-display.rt-runtime-missing:hover .rt-ru
 
 ```
 src/styles/base.css:3: :is(.ert-ui, .rt-welcome-view, .rt-welcome-cards, .ert-timeline-tools, .rt-tooltip, .rt-gossamer-runs, .ert-story-navigator, .ert-timetable, .ert-canvas-story-card, .ert-briefing-theme-root, .rt-drag-membership-preview, .ert-scene-details, .ert-timeline-legend, .ert-timeline-search)
-src/styles/base.css:23: :is(.ert-ui, .rt-welcome-view, .ert-timeline-legend, .ert-timetable__bases-help)
-src/styles/base.css:57: .rt-font-scale-normal, .radial-timeline-svg[data-font-scale="normal"]
-src/styles/base.css:63: .rt-font-scale-large, .radial-timeline-svg[data-font-scale="large"]
-src/styles/base.css:73: .rt-welcome-view
-src/styles/base.css:201: .rt-welcome-bg-icon
-src/styles/base.css:215: :is(.rt-welcome-bg-icon, .rt-welcome-card-bg-icon, .rt-welcome-card-icon) svg
-src/styles/base.css:220: .rt-welcome-bg-icon svg
-src/styles/base.css:225: :is(.rt-welcome-title, .rt-welcome-body, .rt-welcome-card-icon, .rt-welcome-card-title, .rt-welcome-card-desc, .rt-welcome-card-cta, .rt-welcome-card-secondary)
-src/styles/base.css:231: .rt-welcome-title
-src/styles/base.css:246: .rt-welcome-body
-src/styles/base.css:256: .rt-welcome-body p
-src/styles/base.css:319: :is(.ert-welcome-workflow-icon, .rt-welcome-card-icon, .rt-welcome-backup-icon)
-src/styles/base.css:336: .rt-welcome-body p, .ert-welcome-workflow-text
-src/styles/base.css:368: .rt-welcome-cards
-src/styles/base.css:376: .rt-welcome-card
-src/styles/base.css:398: .rt-welcome-card:is(:hover, :focus-visible)
-src/styles/base.css:406: .rt-welcome-card-hero
-src/styles/base.css:415: .rt-welcome-card-detected
-src/styles/base.css:423: .rt-welcome-card::after
-src/styles/base.css:437: .rt-welcome-card-bg-icon
-src/styles/base.css:448: .rt-welcome-card-bg-icon svg
-src/styles/base.css:452: .rt-welcome-card-icon
-src/styles/base.css:457: .rt-welcome-card-icon svg
-src/styles/base.css:461: .rt-welcome-card-title
-src/styles/base.css:468: .rt-welcome-card-desc
-src/styles/base.css:475: :is(.rt-welcome-card-secondary-row, .rt-welcome-card-edition)
-src/styles/base.css:479: :is(.rt-welcome-card-edition, .rt-welcome-card-secondary)
-src/styles/base.css:483: .rt-welcome-card-cta
-src/styles/base.css:495: .rt-welcome-card:not(.rt-welcome-card-pending):is(:hover, :focus-visible) .rt-welcome-card-cta
-src/styles/base.css:499: .rt-welcome-card-pending
-src/styles/base.css:503: .rt-welcome-card-pending .rt-welcome-card-cta
-src/styles/base.css:508: .rt-welcome-card-secondary
-src/styles/base.css:518: .rt-welcome-card-secondary:is(:hover, :focus-visible)
-src/styles/base.css:524: .rt-welcome-links-wrapper
-src/styles/base.css:530: .rt-welcome-links
-src/styles/base.css:543: .rt-welcome-link-row
-src/styles/base.css:549: .rt-welcome-link-row::before
-src/styles/base.css:553: .rt-welcome-backup-notice
-src/styles/base.css:566: .rt-welcome-backup-icon
-src/styles/base.css:571: .rt-welcome-backup-icon .svg-icon
-src/styles/base.css:577: .rt-welcome-backup-text
-src/styles/base.css:583: .rt-welcome-backup-text strong
-src/styles/base.css:631: body.rt-modal-open .radial-timeline-container
-src/styles/base.css:636: body.rt-modal-open .radial-timeline-container *
-src/styles/base.css:641: .rt-loading-message
-src/styles/base.css:653: .rt-error-message
-src/styles/base.css:711: :is(.ert-recent-moves, .rt-gossamer-runs)
-src/styles/base.css:816: .rt-gossamer-runs-fo
-src/styles/base.css:820: .rt-gossamer-runs
-src/styles/base.css:838: .rt-gossamer-runs__controls
-src/styles/base.css:845: .rt-gossamer-runs .rt-gossamer-runs__button
-src/styles/base.css:877: .rt-gossamer-runs .rt-gossamer-runs__button > span
-src/styles/base.css:883: .rt-gossamer-runs .rt-gossamer-runs__button:hover
-src/styles/base.css:888: .rt-gossamer-runs .rt-gossamer-runs__button[data-state="latest"]
-src/styles/base.css:921: .rt-gossamer-runs__signals
-src/styles/base.css:928: .rt-gossamer-runs__signal
-src/styles/base.css:954: .rt-gossamer-runs__signal:is(:hover, :focus, :focus-visible)
-src/styles/base.css:964: .rt-gossamer-runs__signal:active
-src/styles/base.css:971: .rt-gossamer-runs__signal.is-active
-src/styles/base.css:980: .rt-gossamer-runs__signal.is-active:is(:hover, :focus, :focus-visible)
-src/styles/base.css:990: .rt-gossamer-runs .rt-gossamer-runs__controls .rt-gossamer-runs__signals .rt-gossamer-runs__signal[data-signal] > svg.rt-gossamer-runs__signal-icon, .rt-gossamer-runs .rt-gossamer-runs__controls .rt-gossamer-runs__signals .rt-gossamer-runs__signal[data-signal] > svg.svg-icon
-src/styles/base.css:1008: .rt-gossamer-runs__empty
-src/styles/base.css:1015: .rt-gossamer-runs__list
-src/styles/base.css:1023: .rt-gossamer-runs__list--inline
-src/styles/base.css:1027: .rt-gossamer-runs__divider
-src/styles/base.css:1034: .rt-gossamer-runs__checkbox-row
-src/styles/base.css:1044: .rt-gossamer-runs__checkbox-row > span
-src/styles/base.css:1050: .rt-gossamer-runs__checkbox-row input[type="checkbox"]
-src/styles/base.css:1062: .rt-measure-text
-src/styles/base.css:1072: .radial-timeline-container .rt-scene-path:not(.rt-backdrop-segment)
-src/styles/base.css:1080: .radial-timeline-container .rt-void-cell
-src/styles/base.css:1097: .radial-timeline-svg[data-subplot-alignment="sequence"] .rt-void-cell
-src/styles/base.css:1104: .rt-global-fade .rt-scene-path:not(.rt-selected):not(.rt-backdrop-segment)
-src/styles/base.css:1108: .rt-global-fade .rt-number-square:not(.rt-selected)
-src/styles/base.css:1114: .rt-global-fade .rt-number-text:not(.rt-selected)
-src/styles/base.css:1118: .radial-timeline-container .rt-scene-path.rt-non-selected:not(.rt-backdrop-segment)
-src/styles/base.css:1122: .radial-timeline-container .rt-scene-path.rt-scene-is-open.rt-non-selected:not(.rt-backdrop-segment)
-src/styles/base.css:1130: .rt-scene-title
+src/styles/base.css:23: :is(.ert-ui, .rt-welcome-view, .ert-timeline-legend, .ert-timetable__bases-help, .ert-timetable, .ert-canvas-story-card)
+src/styles/base.css:59: .rt-font-scale-normal, .radial-timeline-svg[data-font-scale="normal"]
+src/styles/base.css:65: .rt-font-scale-large, .radial-timeline-svg[data-font-scale="large"]
+src/styles/base.css:75: .rt-welcome-view
+src/styles/base.css:203: .rt-welcome-bg-icon
+src/styles/base.css:217: :is(.rt-welcome-bg-icon, .rt-welcome-card-bg-icon, .rt-welcome-card-icon) svg
+src/styles/base.css:222: .rt-welcome-bg-icon svg
+src/styles/base.css:227: :is(.rt-welcome-title, .rt-welcome-body, .rt-welcome-card-icon, .rt-welcome-card-title, .rt-welcome-card-desc, .rt-welcome-card-cta, .rt-welcome-card-secondary)
+src/styles/base.css:233: .rt-welcome-title
+src/styles/base.css:248: .rt-welcome-body
+src/styles/base.css:258: .rt-welcome-body p
+src/styles/base.css:321: :is(.ert-welcome-workflow-icon, .rt-welcome-card-icon, .rt-welcome-backup-icon)
+src/styles/base.css:338: .rt-welcome-body p, .ert-welcome-workflow-text
+src/styles/base.css:370: .rt-welcome-cards
+src/styles/base.css:378: .rt-welcome-card
+src/styles/base.css:400: .rt-welcome-card:is(:hover, :focus-visible)
+src/styles/base.css:408: .rt-welcome-card-hero
+src/styles/base.css:417: .rt-welcome-card-detected
+src/styles/base.css:425: .rt-welcome-card::after
+src/styles/base.css:439: .rt-welcome-card-bg-icon
+src/styles/base.css:450: .rt-welcome-card-bg-icon svg
+src/styles/base.css:454: .rt-welcome-card-icon
+src/styles/base.css:459: .rt-welcome-card-icon svg
+src/styles/base.css:463: .rt-welcome-card-title
+src/styles/base.css:470: .rt-welcome-card-desc
+src/styles/base.css:477: :is(.rt-welcome-card-secondary-row, .rt-welcome-card-edition)
+src/styles/base.css:481: :is(.rt-welcome-card-edition, .rt-welcome-card-secondary)
+src/styles/base.css:485: .rt-welcome-card-cta
+src/styles/base.css:497: .rt-welcome-card:not(.rt-welcome-card-pending):is(:hover, :focus-visible) .rt-welcome-card-cta
+src/styles/base.css:501: .rt-welcome-card-pending
+src/styles/base.css:505: .rt-welcome-card-pending .rt-welcome-card-cta
+src/styles/base.css:510: .rt-welcome-card-secondary
+src/styles/base.css:520: .rt-welcome-card-secondary:is(:hover, :focus-visible)
+src/styles/base.css:526: .rt-welcome-links-wrapper
+src/styles/base.css:532: .rt-welcome-links
+src/styles/base.css:545: .rt-welcome-link-row
+src/styles/base.css:551: .rt-welcome-link-row::before
+src/styles/base.css:555: .rt-welcome-backup-notice
+src/styles/base.css:568: .rt-welcome-backup-icon
+src/styles/base.css:573: .rt-welcome-backup-icon .svg-icon
+src/styles/base.css:579: .rt-welcome-backup-text
+src/styles/base.css:585: .rt-welcome-backup-text strong
+src/styles/base.css:633: body.rt-modal-open .radial-timeline-container
+src/styles/base.css:638: body.rt-modal-open .radial-timeline-container *
+src/styles/base.css:643: .rt-loading-message
+src/styles/base.css:655: .rt-error-message
+src/styles/base.css:713: :is(.ert-recent-moves, .rt-gossamer-runs)
+src/styles/base.css:818: .rt-gossamer-runs-fo
+src/styles/base.css:822: .rt-gossamer-runs
+src/styles/base.css:840: .rt-gossamer-runs__controls
+src/styles/base.css:847: .rt-gossamer-runs .rt-gossamer-runs__button
+src/styles/base.css:879: .rt-gossamer-runs .rt-gossamer-runs__button > span
+src/styles/base.css:885: .rt-gossamer-runs .rt-gossamer-runs__button:hover
+src/styles/base.css:890: .rt-gossamer-runs .rt-gossamer-runs__button[data-state="latest"]
+src/styles/base.css:923: .rt-gossamer-runs__signals
+src/styles/base.css:930: .rt-gossamer-runs__signal
+src/styles/base.css:956: .rt-gossamer-runs__signal:is(:hover, :focus, :focus-visible)
+src/styles/base.css:966: .rt-gossamer-runs__signal:active
+src/styles/base.css:973: .rt-gossamer-runs__signal.is-active
+src/styles/base.css:982: .rt-gossamer-runs__signal.is-active:is(:hover, :focus, :focus-visible)
+src/styles/base.css:992: .rt-gossamer-runs .rt-gossamer-runs__controls .rt-gossamer-runs__signals .rt-gossamer-runs__signal[data-signal] > svg.rt-gossamer-runs__signal-icon, .rt-gossamer-runs .rt-gossamer-runs__controls .rt-gossamer-runs__signals .rt-gossamer-runs__signal[data-signal] > svg.svg-icon
+src/styles/base.css:1010: .rt-gossamer-runs__empty
+src/styles/base.css:1017: .rt-gossamer-runs__list
+src/styles/base.css:1025: .rt-gossamer-runs__list--inline
+src/styles/base.css:1029: .rt-gossamer-runs__divider
+src/styles/base.css:1036: .rt-gossamer-runs__checkbox-row
+src/styles/base.css:1046: .rt-gossamer-runs__checkbox-row > span
+src/styles/base.css:1052: .rt-gossamer-runs__checkbox-row input[type="checkbox"]
+src/styles/base.css:1064: .rt-measure-text
+src/styles/base.css:1074: .radial-timeline-container .rt-scene-path:not(.rt-backdrop-segment)
+src/styles/base.css:1082: .radial-timeline-container .rt-void-cell
+src/styles/base.css:1099: .radial-timeline-svg[data-subplot-alignment="sequence"] .rt-void-cell
+src/styles/base.css:1106: .rt-global-fade .rt-scene-path:not(.rt-selected):not(.rt-backdrop-segment)
+src/styles/base.css:1110: .rt-global-fade .rt-number-square:not(.rt-selected)
+src/styles/base.css:1116: .rt-global-fade .rt-number-text:not(.rt-selected)
+src/styles/base.css:1120: .radial-timeline-container .rt-scene-path.rt-non-selected:not(.rt-backdrop-segment)
+src/styles/base.css:1124: .radial-timeline-container .rt-scene-path.rt-scene-is-open.rt-non-selected:not(.rt-backdrop-segment)
+src/styles/base.css:1132: .rt-scene-title
 ```
 
 ### src/styles/scenes.css (68)

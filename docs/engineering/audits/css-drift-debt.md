@@ -1,6 +1,6 @@
 # CSS Drift Debt
 
-Generated: 2026-12-17T21:12:40.716Z
+Generated: 2026-12-17T22:22:14.182Z
 
 Run `node scripts/css-drift-report.mjs` to refresh this list. It includes each source stylesheet under `src/styles` once.
 
@@ -585,7 +585,7 @@ src/styles/time-references.css:55: .ert-has-reference-selection .rt-scene-group.
 src/styles/time-references.css:58: .ert-has-reference-selection .rt-scene-group.ert-reference-destination-scene .rt-scene-path
 src/styles/time-references.css:62: .ert-time-reference-filtered, .ert-time-reference.rt-non-selected
 src/styles/time-references.css:64: .ert-time-reference-connector.ert-time-reference-filtered, .ert-time-reference-connector.rt-non-selected
-src/styles/time-references.css:66: .ert-time-reference-filtered .ert-time-reference-hit, .ert-time-reference-filtered .ert-time-reference-range, .ert-time-reference.rt-non-selected .ert-time-reference-hit, .ert-time-reference.rt-non-selected .ert-time-reference-range
+src/styles/time-references.css:66: .ert-time-reference-filtered :is(.ert-time-reference-hit, .ert-time-reference-range), .ert-time-reference.rt-non-selected :is(.ert-time-reference-hit, .ert-time-reference-range)
 ```
 
 ### src/styles/character-lanes.css (2)

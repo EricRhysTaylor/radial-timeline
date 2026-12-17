@@ -361,6 +361,41 @@ describe('Instrument Panel scope and page previews', () => {
         ]);
     });
 
+    it('keeps the chapter toggle and Read button aligned with separate visibility', () => {
+        const chapter = [cascadeNode('tr', 'ert-timetable__chapter'), cascadeNode('td'),
+            cascadeNode('div', 'ert-timetable__chapter-line')];
+        const button = (part: string) => cascade([...chapter, cascadeNode('button', 'ert-timetable__chapter-' + part)],
+            ['display', 'height', 'opacity', 'background', 'color']).won;
+        const shared = { display: 'inline-flex', height: 'auto', background: 'transparent' };
+        expect(button('toggle')).toEqual({ ...shared, color: 'var(--text-normal)' });
+        expect(button('read')).toEqual({ ...shared, color: 'var(--ert-iconBtn-color)', opacity: '0' });
+    });
+
+    it('supplies panel tokens to both time-reference popovers outside the modal scope', () => {
+        const tokens = ['--ert-panel-border', '--ert-control-font-size'];
+        const panel = cascade([cascadeNode('div', 'ert-ui')], tokens).won;
+        for (const flags of [[], ['is-choosing']]) {
+            const popover = cascadeNode('div', 'ert-time-reference-popover', ...flags);
+            expect(cascade([popover], [...tokens, 'pointer-events', 'font-size']).won).toEqual({
+                ...panel, 'pointer-events': 'auto', 'font-size': 'var(--ert-control-font-size)',
+            });
+            const row = cascadeNode(flags.length ? 'button' : 'div', 'ert-time-reference-popover__row');
+            const passage = cascadeNode('div', 'ert-time-reference-popover__passage');
+            expect(cascade([popover, row, passage], ['white-space', '-webkit-line-clamp']).won)
+                .toEqual({ 'white-space': 'normal', '-webkit-line-clamp': '2' });
+        }
+    });
+
+    it('keeps time-reference dates tabular and highlights only the selected row', () => {
+        const row = (...state: string[]) => cascadeNode('tr', 'ert-time-reference-row', ...state);
+        expect(cascade([row()], ['background']).won).toEqual({});
+        expect(cascade([row('is-reference-selected')], ['background']).won.background)
+            .toBe('var(--background-modifier-hover)');
+        const date = [row(), cascadeNode('td'), cascadeNode('button', 'ert-time-reference-open'),
+            cascadeNode('span', 'ert-time-reference-date')];
+        expect(cascade(date, ['font-variant-numeric']).won['font-variant-numeric']).toBe('tabular-nums');
+    });
+
     it('keeps the linked wash above selection and the closed pick arrow hidden', () => {
         const pick = (states: string[]) => [
             cascadeNode('div', 'ert-timetable'), cascadeNode('table', 'ert-timetable__table'),

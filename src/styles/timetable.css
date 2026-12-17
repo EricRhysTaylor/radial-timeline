@@ -269,7 +269,7 @@
 }
 
 .ert-timetable__prop-icon, .ert-timetable__due-icon,
-.ert-timetable__badge-icon, .ert-timetable__chapter-read-icon, .ert-timetable__new-sketch-icon,
+.ert-timetable__badge-icon, .ert-timetable__chapter-icon, .ert-timetable__chapter-read-icon, .ert-timetable__new-sketch-icon,
 .ert-timetable__queries-icon, .ert-timetable__drawer-icon, .ert-timetable__bulk-icon {
   display: inline-flex;
 }
@@ -525,61 +525,55 @@
    Quieter than a group header, louder than a row. Its color is the timeline's chapter-marker color. */
 .ert-timetable__chapter td {
   padding: var(--size-2-3) var(--size-4-2) var(--size-2-1);
-  border-top: 1px solid var(--background-modifier-border);
+  border-top: 1px solid var(--ert-panel-border);
 }
 
 .ert-timetable__chapter-line {
   gap: var(--size-4-2);
 }
 
-/* Doubled class: outranks Obsidian's default button chrome. */
-.ert-timetable__chapter-toggle.ert-timetable__chapter-toggle {
+/* Keep two classes of specificity to outrank the host button styles. */
+.ert-timetable__chapter :is(.ert-timetable__chapter-toggle, .ert-timetable__chapter-read) {
   display: inline-flex;
   align-items: center;
-  gap: var(--size-2-3);
-  min-width: 0;
   height: auto;
-  padding: 0;
   border: none;
   background: transparent;
   box-shadow: none;
-  color: var(--text-normal);
-  font-weight: var(--font-semibold);
   cursor: var(--cursor);
 }
 
+.ert-timetable__chapter .ert-timetable__chapter-toggle {
+  gap: var(--size-2-3);
+  min-width: 0;
+  padding: 0;
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+
 .ert-timetable__chapter-icon {
-  display: inline-flex;
   color: var(--rt-max-publish-stage-color);
 }
 
-.ert-timetable__chapter-icon svg,
-.ert-timetable__chapter-read-icon svg {
+:is(.ert-timetable__chapter-icon, .ert-timetable__chapter-read-icon) svg {
   width: 13px;
   height: 13px;
 }
 
-.ert-timetable__chapter-title {
+:is(.ert-timetable__chapter-title, .ert-outline-documents__filename) {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.ert-timetable__chapter-read.ert-timetable__chapter-read {
-  display: inline-flex;
-  align-items: center;
+.ert-timetable__chapter .ert-timetable__chapter-read {
   gap: var(--size-2-2);
   margin-inline-start: auto;
-  height: auto;
   padding: var(--size-2-1) var(--size-2-3);
-  border: none;
-  background: transparent;
-  box-shadow: none;
-  color: var(--text-muted);
+  color: var(--ert-iconBtn-color);
   font-size: var(--font-smallest);
   opacity: 0;
   transition: opacity 120ms ease;
-  cursor: var(--cursor);
 }
 
 .ert-timetable__chapter:hover .ert-timetable__chapter-read,
@@ -587,8 +581,8 @@
   opacity: 1;
 }
 
-.ert-timetable__chapter-read.ert-timetable__chapter-read:hover {
-  color: var(--text-normal);
+.ert-timetable__chapter .ert-timetable__chapter-read:hover {
+  color: var(--ert-iconBtn-hover-color);
   background: var(--background-modifier-hover);
 }
 
@@ -792,7 +786,7 @@
 }
 
 .ert-timetable__prop-head.is-micro,
-:is(.ert-timetable__micro, .ert-timetable__words, .ert-timetable__badge) {
+:is(.ert-timetable__micro, .ert-timetable__words, .ert-timetable__badge, .ert-time-reference-date) {
   font-variant-numeric: tabular-nums;
 }
 
@@ -1351,13 +1345,9 @@
 .ert-timetable .ert-timetable-panels__panel.is-reader-open > .ert-timetable-panels__reader {
     visibility: visible; position: absolute; inset: 0; box-sizing: border-box;
     display: flex; flex-direction: column; min-height: 0; gap: var(--size-4-2);
-    border: 1px solid var(--background-modifier-border); border-radius: calc(var(--radius-m) - 1px);
+    border: 1px solid var(--ert-panel-border); border-radius: calc(var(--radius-m) - var(--ert-gap-3xs));
     color: var(--text-normal); background: var(--background-primary);
 }
-/* A turned-over panel paints nothing of its own, so a drop on it marks its back: an accent border and a bar on the
-   side where the scene will land. */
-.ert-timetable .ert-timetable-panels__panel.is-reader-open.ert-timetable__drop-before > .ert-timetable-panels__reader { border-color: var(--interactive-accent); box-shadow: inset 5px 0 var(--interactive-accent); }
-.ert-timetable .ert-timetable-panels__panel.is-reader-open.ert-timetable__drop-after > .ert-timetable-panels__reader { border-color: var(--interactive-accent); box-shadow: inset -5px 0 var(--interactive-accent); }
 .ert-timetable .ert-timetable-panels__reader-bar { display: flex; justify-content: flex-end; align-items: center; gap: var(--size-4-2); }
 /* The paragraph rail sits left of the native scrollbar's lane, and the text stops before the rail. */
 .ert-timetable .ert-timetable-panels__reader-frame { --ert-reader-scrollbar-room: 14px; --ert-reader-rail-width: 20px; position: relative; flex: 1 1 auto; min-height: 0; }
@@ -1482,14 +1472,22 @@
 .ert-timetable__drag.is-unavailable { cursor: not-allowed; }
 .ert-timetable__drag.is-unavailable .svg-icon { opacity: 0.55; }
 .ert-timetable__drag:active { cursor: grabbing; }
-.ert-timetable__drop-before { box-shadow: inset 0 3px var(--interactive-accent); }
-.ert-timetable__drop-after { box-shadow: inset 0 -3px var(--interactive-accent); }
-/* Dropping on a panel (Eric, 2026-12-01: "dragging should make it clear where the drop is taking place"): the scene
-   lands in the gap before the panel, a beat or sketch can land after it, and a solid bar fills that side of the gap.
-   It is the panel's own outer shadow, so the panel's clipping and its picture can't hide it. A panel the subplot key
-   has faded comes back to full strength while it is the target, so its bar is as clear as any other. */
-.ert-timetable .ert-timetable-panels:not(.is-outline) .ert-timetable-panels__panel.ert-timetable__drop-before { opacity: 1; box-shadow: -9px 0 0 -3px var(--interactive-accent); }
-.ert-timetable .ert-timetable-panels:not(.is-outline) .ert-timetable-panels__panel.ert-timetable__drop-after { opacity: 1; box-shadow: 9px 0 0 -3px var(--interactive-accent); }
+
+/* Rows and Outline mark the top or bottom. Cards mark the left or right gap.
+   A reader hides the card front, so its edge is painted inside the back instead. */
+.ert-timetable__drop-before { --_drop-side: -1; }
+.ert-timetable__drop-after { --_drop-side: 1; }
+:is(.ert-timetable__drop-before, .ert-timetable__drop-after) {
+    box-shadow: inset 0 calc(-3px * var(--_drop-side)) var(--interactive-accent);
+}
+.ert-timetable .ert-timetable-panels:not(.is-outline) .ert-timetable-panels__panel:is(.ert-timetable__drop-before, .ert-timetable__drop-after) {
+    opacity: 1;
+    box-shadow: calc(9px * var(--_drop-side)) 0 0 -3px var(--interactive-accent);
+}
+.ert-timetable .ert-timetable-panels__panel.is-reader-open:is(.ert-timetable__drop-before, .ert-timetable__drop-after) > .ert-timetable-panels__reader {
+    border-color: var(--interactive-accent);
+    box-shadow: inset calc(-5px * var(--_drop-side)) 0 var(--interactive-accent);
+}
 
 /* Optional story-focused presentation for native Canvas file nodes. */
 .ert-canvas-story-node:not(.is-editing) > [class~="canvas-node-container"] > [class~="canvas-node-content"],
@@ -1563,8 +1561,10 @@
 .ert-timetable-panels.is-outline { grid-template-columns: minmax(0, 1fr); gap: 0; }
 .ert-timetable .is-outline .ert-timetable-panels__panel { border: 0; border-bottom: 1px solid var(--ert-panel-border); border-radius: 0; padding: var(--size-4-3) 0; }
 .ert-timetable .is-outline .ert-timetable-panels__header { gap: var(--size-4-1); padding-inline-start: 40px; }
-.ert-timetable .is-outline .ert-timetable__drag { position: absolute; left: 0; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; }
-.ert-timetable .is-outline .ert-timetable__drag .svg-icon { position: static; width: 36px; height: 36px; padding: 0; }
+.ert-timetable .is-outline .ert-timetable__drag { position: absolute; left: 0; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; }
+.ert-timetable .is-outline .ert-timetable__drag,
+.ert-timetable .is-outline .ert-timetable__drag .svg-icon { width: 36px; height: 36px; padding: 0; }
+.ert-timetable .is-outline .ert-timetable__drag .svg-icon { position: static; }
 .ert-timetable .is-outline .ert-timetable-panels__synopsis,
 .ert-timetable .is-outline .ert-timetable-panels__preview,
 .ert-timetable .is-outline .ert-timetable-panels__purpose,
@@ -1603,7 +1603,7 @@
 :is(.ert-outline-documents__card, .ert-outline-documents__file) { display: inline-flex; align-items: center; max-width: 100%; min-width: 0; }
 .ert-outline-documents__card { position: relative; }
 .ert-outline-documents__file { width: 128px; flex-direction: column; justify-content: center; gap: var(--ert-card-space-sm); min-height: 84px; padding: var(--size-4-2); border: 1px solid var(--ert-panel-border); border-radius: var(--radius-m); background: var(--background-primary); }
-.ert-outline-documents__filename { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ert-outline-documents__filename { max-width: 100%; }
 :is(.ert-outline-documents__type, .ert-outline-documents__drop-hint) { font-size: var(--font-ui-smaller); }
 .ert-outline-documents__type { color: var(--text-muted); }
 /* A missing reference has a standalone Remove button that stays visible. */
@@ -1621,14 +1621,12 @@
 .ert-outline-insert { color: var(--text-muted); }
 .ert-outline-insert[aria-pressed="true"],
 .ert-outline-act-insert[aria-pressed="true"] { color: var(--text-accent); }
-.ert-outline-documents__tray.is-drag-over { outline: 2px dashed var(--interactive-accent); outline-offset: -3px; background: var(--background-modifier-hover); }
+.ert-outline-documents__tray.is-drag-over { outline: 2px dashed var(--interactive-accent); outline-offset: calc(-1 * var(--ert-card-space-xs)); background: var(--background-modifier-hover); }
 .ert-timetable .is-outline .ert-outline-text-drop,
-.ert-timetable .is-outline .ert-timetable-panels__group.ert-outline-text-drop,
-.ert-timetable .is-outline .ert-timetable-panels__empty-act.ert-outline-text-drop { box-shadow: inset 0 -3px var(--interactive-accent); background: var(--background-modifier-hover); }
+.ert-timetable .is-outline :is(.ert-timetable-panels__group, .ert-timetable-panels__empty-act).ert-outline-text-drop { box-shadow: inset 0 -3px var(--interactive-accent); background: var(--background-modifier-hover); }
 .ert-outline-documents__drop-hint { color: var(--text-faint); }
 .ert-outline-documents__tray.is-empty .ert-outline-documents__heading { display: grid; grid-template-columns: auto minmax(0, auto); align-items: center; justify-content: center; gap: var(--size-2-1) var(--size-4-4); }
 .ert-outline-documents__tray.is-empty .ert-outline-documents__drop-icon { grid-row: span 2; }
-.ert-outline-documents__tray.is-empty .ert-outline-documents__drop-icon .svg-icon { width: 58px; height: 58px; }
 .ert-outline-documents__tray.is-empty .ert-outline-documents__heading .ert-outline-documents__label { font-size: clamp(22px, 2.3vw, 32px); line-height: 1.15; }
 .ert-outline-documents__tray.is-empty .ert-outline-documents__drop-hint { font-size: var(--ert-control-font-size); }
 .ert-outline-act-insert { color: var(--text-muted); margin-inline-start: var(--size-4-2); }
@@ -1735,6 +1733,7 @@
 .ert-canvas-text-drop-marker { position: absolute; left: var(--ert-drop-left); top: var(--ert-drop-top); width: var(--ert-drop-width); height: var(--ert-drop-height); z-index: 9; pointer-events: none; background: var(--interactive-accent); box-shadow: 0 0 0 2px var(--background-primary); border-radius: 2px; }
 /* Outline's rows say what they take. A banner here would push them out from under the drag. */
 .ert-timetable.is-outline-layout > .ert-text-sketch-drop.is-visible { display: none; }
+.ert-outline-documents__tray.is-empty .ert-outline-documents__drop-icon .svg-icon,
 .ert-text-sketch-drop .svg-icon { width: 58px; height: 58px; }
 .ert-text-sketch-drop > span:last-child { font-size: clamp(22px, 2.3vw, 32px); font-weight: var(--font-semibold); line-height: 1.15; }
 .radial-timeline-view > .ert-text-sketch-drop > span:last-child { text-wrap: balance; }

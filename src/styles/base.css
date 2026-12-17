@@ -4,6 +4,7 @@
     .rt-gossamer-runs, .ert-story-navigator, .ert-timetable, .ert-canvas-story-card, .ert-briefing-theme-root,
     .rt-drag-membership-preview, .ert-scene-details, .ert-timeline-legend, .ert-timeline-search) {
   --ert-gap-3xs: 1px;
+  --ert-gap-2xs: 2px;
   --ert-gap-xs: 4px;
   --ert-gap-tight: 6px;
   --ert-card-space-xs: 3px;
@@ -14,19 +15,25 @@
   --ert-gap-roomy: 18px;
 }
 
+:is(.ert-ui, .ert-story-navigator) {
+  --ert-pad-sm: 12px;
+}
+
 /* Shared control dimensions for standalone surfaces and Instrument Panel. */
-:is(.ert-ui, .rt-welcome-view, .ert-timeline-legend) {
+:is(.ert-ui, .rt-welcome-view, .ert-timeline-legend, .ert-timetable__bases-help) {
   --ert-control-radius: 8px;
   --ert-iconBtn-size: 28px;
 }
 
-/* These popovers can live outside .ert-ui. Share defaults without applying
+/* These controls can live outside .ert-ui. Share defaults without applying
    the panel layout or the Settings density rules. */
-:is(.ert-ui, .ert-scene-details, .ert-timeline-subplot-key, .ert-timeline-session-panel) {
+:is(.ert-ui, .ert-scene-details, .ert-timeline-subplot-key, .ert-timeline-session-panel,
+    .ert-timeline-search, .ert-story-navigator) {
   --ert-panel-border: var(--background-modifier-border);
 }
 
-:is(.ert-ui, .ert-timeline-session-panel, .ert-scene-details) {
+:is(.ert-ui, .ert-timeline-session-panel, .ert-scene-details, .ert-timeline-search,
+    .ert-timetable, .ert-timetable__bases-caption) {
   --ert-control-font-size: var(--font-ui-small, 13px);
 }
 
@@ -34,14 +41,14 @@
   --ert-input-width-md: 18ch;
 }
 
-:is(.ert-ui, .ert-timeline-header, .ert-timeline-session-panel, .ert-timeline-subplot-key) {
+:is(.ert-ui, .ert-timeline-header, .ert-timeline-session-panel, .ert-timeline-subplot-key, .ert-timetable__bases-help) {
   --ert-iconBtn-color: var(--text-muted);
   --ert-iconBtn-hover-color: var(--text-normal);
 }
 
 /* The unpinned scene preview sits directly on the wheel. */
 .ert-scene-details.is-pinned,
-:is(.ert-timeline-session-panel, .ert-timeline-subplot-key__surface) {
+:is(.ert-timeline-session-panel, .ert-timeline-subplot-key__surface, .ert-story-navigator) {
   border: 1px solid var(--ert-panel-border);
   box-shadow: var(--shadow-s);
 }

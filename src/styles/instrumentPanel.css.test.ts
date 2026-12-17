@@ -168,6 +168,55 @@ describe('Instrument Panel scope and page previews', () => {
         expect(cascade([header, tools, book], ['max-width']).won['max-width']).toBe(maxWidth);
     });
 
+    it('keeps search options on the panel scale when rendered in the timeline header', () => {
+        const shell = cascadeNode('div', 'ert-timeline-search');
+        const panel = cascadeNode('div', 'ert-timeline-search-panel');
+        const steps = ['--ert-gap-2xs', '--ert-card-space-md', '--ert-panel-border', '--ert-control-font-size'];
+        expect(cascade([shell], steps).won).toEqual(cascade([cascadeNode('div', 'ert-ui')], steps).won);
+        const option = (part: string) => cascade([shell, panel, cascadeNode('div', 'ert-timeline-search-panel__' + part)],
+            ['margin-bottom', 'padding-top', 'border-top', 'font-size', 'color']).won;
+        expect(option('legend')).toMatchObject({ 'margin-bottom': 'var(--ert-gap-2xs)', color: 'var(--text-muted)' });
+        for (const section of ['assist', 'status']) {
+            expect(option(section)).toMatchObject({ 'padding-top': 'var(--ert-card-space-md)', 'border-top': '1px solid var(--ert-panel-border)' });
+        }
+        expect(cascade([shell, { ...panel, attributes: { hidden: '' } }], ['display']).won.display).toBe('none');
+    });
+
+    it('keeps Bases help sized outside Timetable and hides full view switches in compact mode', () => {
+        const help = cascadeNode('button', 'ert-timetable__bases-help');
+        expect(cascade([help], ['--ert-iconBtn-size', 'width', 'height', 'color']).won).toEqual({
+            '--ert-iconBtn-size': '28px', width: 'var(--ert-iconBtn-size)', height: 'var(--ert-iconBtn-size)', color: 'var(--ert-iconBtn-color)',
+        });
+        const viewSwitch = cascadeNode('button', 'ert-timetable-panels__view-switch');
+        const display = (...classes: string[]) => cascade([cascadeNode('div', 'ert-timetable', ...classes), viewSwitch], ['display']).won.display;
+        expect(display()).toBe('inline-flex');
+        expect(display('ert-timetable--compact')).toBe('none');
+    });
+
+    it('keeps Timetable action icons independent of the active lens and number cell', () => {
+        for (const part of ['promote', 'drawer-toggle']) {
+            const button = cascadeNode('button', 'ert-timetable__' + part);
+            expect(cascade([button], ['padding', 'color', 'background']).won).toEqual({ padding: 'var(--size-2-1)' });
+        }
+        for (const part of ['new-sketch', 'drawer', 'bulk', 'queries', 'badge', 'chapter-read']) {
+            const icon = cascadeNode('span', 'ert-timetable__' + part + '-icon');
+            expect(cascade([icon], ['display', 'gap', 'align-items']).won).toEqual({ display: 'inline-flex' });
+        }
+    });
+
+    it('lets long titles shrink without changing the Story Map slider or wrapping a key-only canvas', () => {
+        const key = cascadeNode('div', 'ert-story-navigator');
+        const map = cascadeNode('div', 'ert-story-navigator', 'is-story-map');
+        expect(cascade([key], ['--ert-pad-sm', 'flex-wrap', 'box-shadow']).won).toEqual({
+            '--ert-pad-sm': '12px', 'box-shadow': 'var(--shadow-s)',
+        });
+        expect(cascade([map], ['flex-wrap']).won['flex-wrap']).toBe('wrap');
+        const label = cascadeNode('div', 'ert-story-navigator__label');
+        const slider = cascadeNode('input', 'ert-story-navigator__slider');
+        expect(cascade([map, label], ['min-width', 'text-overflow']).won).toEqual({ 'min-width': '0', 'text-overflow': 'ellipsis' });
+        expect(cascade([map, slider], ['flex']).won.flex).toBe('0 0 160px');
+    });
+
     it('keeps the shared panel border and shadow off unpinned scene previews', () => {
         const session = cascadeNode('div', 'ert-timeline-session-panel');
         const key = cascadeNode('div', 'ert-timeline-subplot-key');

@@ -200,6 +200,56 @@ describe('Instrument Panel scope and page previews', () => {
         expect(caption('ert-timetable--compact')).toBe('none');
     });
 
+    it('tightens the two layout controls together and leaves sort and drawer notices distinct', () => {
+        const toolbar = (part: string, ...classes: string[]) => cascade([
+            cascadeNode('div', 'ert-timetable', ...classes),
+            cascadeNode('div', 'ert-timetable-panels__toolbar'),
+            cascadeNode('button', part),
+        ], ['gap']).won.gap;
+        for (const part of ['ert-timetable-panels__view-switch', 'ert-outline-workspace-button']) {
+            expect(toolbar(part)).toBe('var(--ert-card-space-md)');
+            expect(toolbar(part, 'ert-timetable--compact')).toBe('var(--size-4-1)');
+        }
+        const sort = cascade([cascadeNode('span', 'ert-timetable-panels__sort-notice')], ['color', 'flex-wrap', 'font-size']).won;
+        expect(sort).toEqual({ color: 'var(--text-warning)', 'flex-wrap': 'wrap', 'font-size': 'var(--ert-control-font-size)' });
+        const conflict = (...classes: string[]) => cascade([cascadeNode('div', 'ert-timetable__drawer-conflict', ...classes)],
+            ['display', 'padding', 'flex-wrap', 'color']).won;
+        expect(conflict()).toEqual({ display: 'flex', padding: 'var(--size-4-2) var(--size-4-3)', 'flex-wrap': 'wrap', color: 'var(--text-normal)' });
+        expect(conflict('is-hidden').display).toBe('none');
+    });
+
+    it('keeps Canvas hints muted and blocked color counts visible as warnings', () => {
+        const modal = modalChain('theme-light', ['ert-canvas-convert'], []);
+        const label = (part: string, ...classes: string[]) => cascade([
+            ...modal, cascadeNode('div', 'ert-canvas-sketch-color', ...classes),
+            cascadeNode('span', 'ert-canvas-sketch-' + part),
+        ], ['font-size', 'color']).won;
+        const hint = label('order-hint');
+        expect(hint).toEqual({ 'font-size': 'var(--ert-control-font-size)', color: 'var(--text-muted)' });
+        expect(label('color-count')).toEqual(hint);
+        expect(label('color-count', 'is-blocked')).toEqual({ ...hint, color: 'var(--text-warning)' });
+    });
+
+    it('keeps the stronger live accent separate from completed and failed confirmations', () => {
+        const status = (state: string) => cascade([
+            ...modalChain('theme-dark', [], ['ert-drag-confirm-modal']),
+            cascadeNode('div', 'ert-drag-confirm-row', 'is-status-row', state),
+        ], ['display', 'border-left-style', 'border-left-color', 'background', '--_status-color', '--_status-edge']).won;
+        expect(status('is-hidden').display).toBe('none');
+        const live = status('is-live');
+        expect(live).toMatchObject({
+            '--_status-color': 'var(--ert-confirm-accent, var(--interactive-accent))',
+            '--_status-edge': '42%', 'border-left-style': 'dashed',
+        });
+        for (const [state, token] of [['is-complete', 'success'], ['is-error', 'critical']]) {
+            const result = status(state);
+            expect(result['--_status-color']).toBe(`var(--ert-alert-${token}-color)`);
+            expect(result['--_status-edge']).toBeUndefined();
+            expect(result['border-left-color']).toContain('var(--_status-edge, 38%)');
+            expect(result.background).toBe(live.background);
+        }
+    });
+
     it('keeps Timetable action icons independent of the active lens and number cell', () => {
         for (const part of ['promote', 'drawer-toggle']) {
             const button = cascadeNode('button', 'ert-timetable__' + part);

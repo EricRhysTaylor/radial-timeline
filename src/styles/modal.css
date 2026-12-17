@@ -840,18 +840,16 @@
 }
 
 .ert-drag-confirm-row.is-status-row.is-live {
-  border-color: color-mix(in srgb, var(--ert-confirm-accent, var(--interactive-accent)) 42%, var(--background-modifier-border));
-  background: color-mix(in srgb, var(--ert-confirm-accent, var(--interactive-accent)) 10%, var(--background-secondary));
+  --_status-color: var(--ert-confirm-accent, var(--interactive-accent));
+  --_status-edge: 42%;
 }
 
-.ert-drag-confirm-row.is-status-row.is-complete {
-  border-color: color-mix(in srgb, var(--text-success) 38%, var(--background-modifier-border));
-  background: color-mix(in srgb, var(--text-success) 10%, var(--background-secondary));
-}
+.ert-drag-confirm-row.is-status-row.is-complete { --_status-color: var(--ert-alert-success-color); }
+.ert-drag-confirm-row.is-status-row.is-error { --_status-color: var(--ert-alert-critical-color); }
 
-.ert-drag-confirm-row.is-status-row.is-error {
-  border-color: color-mix(in srgb, var(--text-error) 38%, var(--background-modifier-border));
-  background: color-mix(in srgb, var(--text-error) 10%, var(--background-secondary));
+.ert-drag-confirm-row.is-status-row:is(.is-live, .is-complete, .is-error) {
+  border-color: color-mix(in srgb, var(--_status-color) var(--_status-edge, 38%), var(--ert-panel-border));
+  background: color-mix(in srgb, var(--_status-color) 10%, var(--background-secondary));
 }
 
 .ert-drag-confirm-status-text {
@@ -2254,35 +2252,38 @@
 }
 
 /* Canvas cards selected for conversion to Timetable sketches. */
-.ert-canvas-sketch-list {
+:is(.ert-canvas-sketch-list, .ert-canvas-sketch-colors, .ert-canvas-sketch-order) {
     display: flex;
     flex-direction: column;
-    gap: var(--size-4-2);
-    max-height: 40vh;
-    overflow-y: auto;
 }
-.ert-canvas-sketch-card {
+:is(.ert-canvas-sketch-list, .ert-canvas-sketch-colors) { gap: var(--size-4-2); }
+.ert-canvas-sketch-list { max-height: 40vh; overflow-y: auto; }
+.ert-canvas-sketch-order { flex: none; }
+:is(.ert-canvas-sketch-card, .ert-canvas-sketch-choice, .ert-canvas-sketch-color) {
     display: flex;
     align-items: center;
     gap: var(--size-4-3);
+}
+.ert-canvas-sketch-card {
     padding: var(--size-4-3);
-    border: 1px solid var(--background-modifier-border);
+    border: 1px solid var(--ert-panel-border);
     border-radius: var(--radius-s);
 }
-.ert-canvas-sketch-choice { display: flex; align-items: center; gap: var(--size-4-3); flex: 1; min-width: 0; cursor: pointer; }
-.ert-canvas-sketch-order { display: flex; flex-direction: column; flex: none; }
+.ert-canvas-sketch-choice { flex: 1; min-width: 0; cursor: pointer; }
+:is(.ert-canvas-sketch-order-hint, .ert-canvas-sketch-act, .ert-canvas-sketch-preview,
+    .ert-canvas-sketch-color-count, .ert-canvas-subplot-used__item) {
+    color: var(--text-muted);
+    font-size: var(--ert-control-font-size);
+}
 .ert-canvas-sketch-number { color: var(--text-muted); min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; }
-.ert-canvas-sketch-order-hint { color: var(--text-muted); font-size: var(--font-ui-small); }
-.ert-canvas-sketch-colors { display: flex; flex-direction: column; gap: var(--size-4-2); }
 .ert-canvas-sketch-colors:empty { display: none; }
-.ert-canvas-sketch-color { display: flex; align-items: center; gap: var(--size-4-3); }
-.ert-canvas-sketch-color-count { flex: none; min-width: 7ch; color: var(--text-muted); font-size: var(--font-ui-small); font-variant-numeric: tabular-nums; }
+.ert-canvas-sketch-color-count { flex: none; min-width: 7ch; font-variant-numeric: tabular-nums; }
 .ert-canvas-sketch-color input { flex: 1; min-width: 0; }
-.ert-canvas-sketch-ring { display: flex; align-items: center; justify-content: flex-end; gap: var(--size-4-2); flex: none; min-width: 14px; }
+:is(.ert-canvas-sketch-ring, .ert-canvas-sketch-ring-option) { display: flex; align-items: center; gap: var(--size-4-2); }
+.ert-canvas-sketch-ring { justify-content: flex-end; flex: none; min-width: 14px; }
 .ert-canvas-sketch-swatch { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--ert-canvas-sketch-swatch); }
-.ert-canvas-sketch-ring-option { display: flex; align-items: center; gap: var(--size-4-2); }
 /* A card color outside the timeline's colors, and a row that waits for the author before Create. */
-.ert-canvas-sketch-outside { color: var(--text-warning); font-size: var(--font-ui-small); white-space: nowrap; }
+.ert-canvas-sketch-outside { color: var(--text-warning); font-size: var(--ert-control-font-size); white-space: nowrap; }
 .ert-canvas-sketch-color.is-blocked .ert-canvas-sketch-color-count { color: var(--text-warning); }
 .ert-canvas-subplot-menu__note { color: var(--text-muted); font-size: var(--font-ui-smaller); }
 /* New subplot: the free palette colors, then the ones in use with their subplots. */
@@ -2291,22 +2292,12 @@
 .ert-ui.ert-scope--modal .ert-canvas-subplot-palette button.ert-canvas-subplot-palette__swatch:hover,
 .ert-ui.ert-scope--modal .ert-canvas-subplot-palette button.ert-canvas-subplot-palette__swatch.is-active { box-shadow: 0 0 0 2px var(--ert-canvas-sketch-swatch); }
 .ert-canvas-subplot-used { display: flex; flex-direction: column; gap: var(--size-4-1); }
-.ert-canvas-subplot-used__item { color: var(--text-muted); font-size: var(--font-ui-small); }
 /* While Create runs: the dialog dims, its close button goes, and Create says it is at work. */
 .ert-ui.ert-scope--modal.ert-canvas-convert.is-busy { cursor: progress; }
 .ert-ui.ert-scope--modal.ert-canvas-convert.is-busy :is(.modal-header-button, .modal-close-button) { visibility: hidden; }
 .ert-ui.ert-scope--modal.ert-canvas-convert.is-busy .ert-modal-container > :not(.ert-modal-actions) { opacity: 0.5; }
-.ert-canvas-sketch-act { color: var(--text-muted); font-size: var(--font-ui-small); font-weight: var(--font-medium); }
-.ert-canvas-sketch-title {
-    overflow-wrap: anywhere;
-    font-weight: var(--font-medium);
-}
-
-.ert-canvas-sketch-preview {
-    color: var(--text-muted);
-    font-size: var(--font-ui-small);
-    overflow-wrap: anywhere;
-}
+:is(.ert-canvas-sketch-act, .ert-canvas-sketch-title) { font-weight: var(--font-medium); }
+:is(.ert-canvas-sketch-title, .ert-canvas-sketch-preview) { overflow-wrap: anywhere; }
 
 .ert-modal--writing-session .ert-writing-session-activity__list[hidden],
 .ert-modal--writing-session .ert-writing-session-activity .setting-item[hidden] { display: none; }

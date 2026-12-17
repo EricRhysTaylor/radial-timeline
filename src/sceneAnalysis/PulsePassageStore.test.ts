@@ -47,9 +47,8 @@ function fixture() {
     const run = () => store.recordRun(triplet, lines, stamp);
     const link = async () => {
         const plan = await store.prepare(await read());
-        const answers = plan.input.findings.map(f => ({ finding: f.id, passages: f.scene === 'current' ? [] :
-            [{ scene: 'next', paragraph: 'N1', quote: 'The module beeped.' }] }));
-        const links = verifyPassages(plan.input, JSON.stringify({ links: answers }));
+        const answers = { F1: 'NONE', F2: 'N1', F2b: 'NONE' };
+        const links = verifyPassages(plan.input, JSON.stringify(answers));
         expect(await plan.commit(links!, () => true)).toBe(true);
     };
     return { raw, add, handlers, current, next, lines, triplet, json, vault, plugin, store, read, run, link };

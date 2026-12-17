@@ -6,7 +6,8 @@ import { isPathInExplicitFolderScope, rebaseVaultPath } from '../utils/pathScope
 import { isSceneClassFrontmatter, readSceneId } from '../utils/sceneIds';
 import { systemFolderPath } from '../utils/systemFolder';
 import { getPulseUpdateFlag, sceneSourceRevision as digest } from './data';
-import { passageFindings, passageInput, pulseLinesFrom, roles, validPhrase, type PassageLinks, type Role } from './passageLookup';
+import { validPhrase } from './passageExcerpt';
+import { passageFindings, passageInput, pulseLinesFrom, roles, type PassageLinks, type Role } from './passageLookup';
 import type { PulseLines, SceneData } from './types';
 import type { Triplet } from './TripletBuilder';
 

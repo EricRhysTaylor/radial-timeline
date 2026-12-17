@@ -21,7 +21,7 @@ const file = makeFile('Book/2.md');
 const quote = 'The pin caught the light.';
 const lines = pulseLinesFrom({ currentSceneAnalysis: ['A / Keep it.', 'Pin + / A vivid image.'] });
 const input = passageInput(passageFindings(lines), { current: quote });
-const valid = JSON.stringify({ links: [{ finding: 'F1', passages: [{ scene: 'current', paragraph: 'C1', quote }] }] });
+const valid = JSON.stringify({ F1: 'C1' });
 const saved = { files: { current: file } } as SavedPassages;
 const model = { provider: 'openai', model: { id: 'test' }, tokenEstimateInput: 155, effectiveInputCeiling: 900 };
 function fixture() {
@@ -89,7 +89,7 @@ describe('passage lookup consent and isolation', () => {
         expect(locatingPassages(file)).toBe(false);
     });
     it.each([{ aiStatus: 'error', error: quote }, { aiStatus: 'success', content: 'malformed' },
-        { aiStatus: 'success', content: '{"links":[{"finding":"F1","passages":[]}]}' }])('preserves links on failures and empty results', async result => {
+        { aiStatus: 'success', content: '{"F1":"NONE"}' }])('preserves links on failures and empty results', async result => {
         const f = fixture();
         run.mockResolvedValueOnce(result);
         await f.start();

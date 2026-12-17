@@ -6,11 +6,12 @@
  * AI Scene Analysis Processing Modal
  * This processes scenes for LLM analysis, not story beats (timeline slices)
  */
-import { App, Modal, ButtonComponent, Notice, setIcon, TFile } from 'obsidian';
+import { App, Modal, ButtonComponent, DropdownComponent, Notice, setIcon, TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { resolvePulseContentLogsRoot } from '../ai/log';
 import { formatExactUsdCost } from '../ai/cost/estimateCorpusCost';
 import { summarizePulseUsage, type PulseUsageReport } from '../sceneAnalysis/usage';
+import { getCredential } from '../ai/credentials/credentials';
 import { getModelDisplayName } from '../utils/modelResolver';
 import type { LlmTimingStats } from '../types/settings';
 import { getSynopsisGenerationWordLimit } from '../utils/synopsisLimits';
@@ -127,6 +128,9 @@ export class SceneAnalysisProcessingModal extends Modal {
     private processedSynopsisResults: Map<string, string> = new Map(); // Optional staged Synopsis writes (legacy key).
     private hasPendingSynopsisResults: boolean = false; // Whether staged results are available to apply.
 
+    // Consent lasts for this run and its resumes only. Commands that skip confirmation stay off.
+    public passageLookup?: { model: 'pulse' | 'haiku'; config: string };
+
     private selectedMode: ProcessingMode = 'flagged';
     public isProcessing: boolean = false;
     private abortController: AbortController | null = null;
@@ -166,6 +170,8 @@ export class SceneAnalysisProcessingModal extends Modal {
     private totalCount: number = 0;
     private errorCount: number = 0;
     private warningCount: number = 0;
+    private readonly passageFailures: string[] = [];
+    private passageLinkCount = 0;
     private pendingRafId: number | null = null;
     private errorMessages: { message: string; hint?: string }[] = [];
     private warningMessages: string[] = [];
@@ -729,6 +735,8 @@ export class SceneAnalysisProcessingModal extends Modal {
         const countSection = contentEl.createDiv({ cls: 'ert-pulse-count ert-glass-card' });
         const countEl = countSection.createDiv({ cls: 'ert-pulse-count-number' });
 
+        if (this.taskType === 'pulse') this.addPassageChoice(countSection, () => { void updateCount(); });
+
         // Show loading state initially
         countEl.setText(t('sceneAnalysis.processingModal.count.calculating'));
 
@@ -745,7 +753,7 @@ export class SceneAnalysisProcessingModal extends Modal {
                 );
                 if (request !== revision) return;
                 // ~6 seconds per scene (1.5s delay + 3-5s API call) = 0.1 minutes
-                const estimatedMinutes = Math.ceil(count * 0.1);
+                const estimatedMinutes = Math.ceil(count * (this.passageLookup ? 0.2 : 0.1));
                 countEl.empty();
 
                 const countText = countEl.createDiv({ cls: 'ert-pulse-count-text' });
@@ -754,7 +762,7 @@ export class SceneAnalysisProcessingModal extends Modal {
 
                 const timeText = countEl.createDiv({ cls: 'ert-pulse-time-text' });
                 timeText.createSpan({ text: t('sceneAnalysis.processingModal.count.estimatedTimeLabel'), cls: 'ert-pulse-label' });
-                timeText.createSpan({ text: t('sceneAnalysis.processingModal.count.estimatedTimeValue', { minutes: estimatedMinutes }), cls: 'ert-pulse-number' });
+                timeText.createSpan({ text: estimatedMinutes === 1 ? t('sceneAnalysis.processingModal.count.oneMinute') : t('sceneAnalysis.processingModal.count.estimatedTimeValue', { minutes: estimatedMinutes }), cls: 'ert-pulse-number' });
 
                 if (count > 50) {
                     const warning = countEl.createDiv({ cls: 'ert-pulse-warning' });
@@ -825,7 +833,7 @@ export class SceneAnalysisProcessingModal extends Modal {
                     if (count > 50 || this.selectedMode === 'force-all' || this.selectedMode === 'unprocessed') {
                         const confirmModal = new ConfirmationModal(
                             this.app,
-                            t('sceneAnalysis.processingModal.confirmLargeBatch', { count, minutes: Math.ceil(count * 0.1) }),
+                            t('sceneAnalysis.processingModal.confirmLargeBatch', { count, minutes: Math.ceil(count * (this.passageLookup ? 0.2 : 0.1)) }),
                             () => {
                                 void this.startProcessing();
                             }
@@ -896,6 +904,38 @@ export class SceneAnalysisProcessingModal extends Modal {
         return radioEl;
     }
 
+    private addPassageChoice(parent: HTMLElement, onChange: () => void): void {
+        this.passageLookup = undefined;
+        const config = JSON.stringify(getCanonicalAiSettings(this.plugin));
+        const row = parent.createEl('label', { cls: 'ert-pulse-count-number' });
+        row.createSpan({ cls: 'ert-pulse-mode-title', text: t('sceneAnalysis.processingModal.controls.passages') });
+        const select = new DropdownComponent(row).selectEl;
+        select.createEl('option', { value: 'off', text: t('sceneAnalysis.processingModal.controls.passagesOff') });
+        select.createEl('option', { value: 'pulse', text: this.getActiveModelDisplayName() });
+        const help = parent.createDiv({ cls: 'ert-pulse-mode-desc' });
+        help.setText(t('sceneAnalysis.processingModal.controls.passagesHelp'));
+        void getCredential(this.plugin, 'anthropic').then(key => {
+            if (key && select.isConnected && !this.isProcessing) {
+                select.createEl('option', { value: 'haiku', text: t('sceneAnalysis.processingModal.controls.passagesHaiku') });
+            }
+        }).catch(() => { /* The Pulse model remains available without a separate Anthropic key. */ });
+        select.addEventListener('change', () => {
+            const model = select.value;
+            this.passageLookup = model === 'pulse' || model === 'haiku' ? { model, config } : undefined;
+            onChange();
+        });
+    }
+
+    public recordPassageResult(scene: string, linkCount: number | undefined): void {
+        if (linkCount === undefined) this.passageFailures.push(scene);
+        else this.passageLinkCount += linkCount;
+    }
+
+    public showPassageProgress(scene: string): void {
+        this.statusSnapshotText = t('sceneAnalysis.processingModal.progress.linking', { scene });
+        this.statusTextEl?.setText(this.statusSnapshotText);
+    }
+
     private async startProcessing(isResuming = false): Promise<void> {
         if (isResuming && this.bookChangedSinceRunStart()) {
             return;
@@ -906,6 +946,8 @@ export class SceneAnalysisProcessingModal extends Modal {
             this.runBookId = this.plugin.settings.activeBookId;
             this.runSourcePath = this.plugin.settings.sourcePath;
             this.completedInRun.clear();
+            this.passageFailures.length = 0;
+            this.passageLinkCount = 0;
             this.summaryWrittenInRun.clear();
         }
         // Progress and usage start fresh. Saved results belong to this run across stops.
@@ -1453,6 +1495,7 @@ export class SceneAnalysisProcessingModal extends Modal {
     private resolveCompletionStatusMessage(): string {
         const remainingScenes = this.queueData.filter(item => !this.completedSceneInRun(item.id)).length;
         if (this.errorCount === 0 && this.warningCount === 0 && remainingScenes === 0) {
+            if (this.passageLookup) return t('sceneAnalysis.processingModal.completion.pulseSaved');
             return t('sceneAnalysis.processingModal.completion.successMessage');
         }
         return this.processedCount > 0 || this.errorCount === 0
@@ -1485,7 +1528,7 @@ export class SceneAnalysisProcessingModal extends Modal {
         const successCount = Math.max(0, this.processedCount);
         const hasErrors = this.errorCount > 0;
         const hasWarnings = this.warningCount > 0;
-        const hasIssues = hasErrors || hasWarnings;
+        const hasIssues = hasErrors || hasWarnings || this.passageFailures.length > 0;
         const remainingScenes = this.queueData.filter(item => !this.completedSceneInRun(item.id)).length;
 
         if (this.progressBarEl) {
@@ -1509,6 +1552,7 @@ export class SceneAnalysisProcessingModal extends Modal {
         }
 
         const statusParts: string[] = [];
+        if (this.passageLookup) statusParts.push(t('sceneAnalysis.processingModal.progress.linkCount', { count: this.passageLinkCount }));
         if (hasErrors) statusParts.push(t('sceneAnalysis.processingModal.progress.failedCount', { count: this.errorCount }));
         if (hasWarnings) statusParts.push(t('sceneAnalysis.processingModal.progress.skippedCount', { count: this.warningCount }));
 
@@ -1517,7 +1561,7 @@ export class SceneAnalysisProcessingModal extends Modal {
             this.statusSnapshotText = statusText;
             this.statusTextEl.setText(this.statusSnapshotText);
             this.statusTextEl.removeClass('ert-error-text', 'ert-warning-text', 'ert-success-text');
-            if (statusText) {
+            if (statusText && hasIssues) {
                 if (hasErrors && successCount === 0) {
                     this.statusTextEl.addClass('ert-error-text');
                 } else {
@@ -1552,6 +1596,10 @@ export class SceneAnalysisProcessingModal extends Modal {
                 warningRow.createSpan({ text: t('sceneAnalysis.processingModal.completion.warningsCount', { count: this.warningCount }) });
             }
 
+            for (const scene of this.passageFailures) {
+                const item = summaryContainer.createDiv({ cls: 'ert-pulse-summary-item ert-pulse-summary-item-warning' });
+                renderIssueText(item, t('sceneAnalysis.processingModal.progress.linksFailed', { scene }));
+            }
             if (hasErrors && this.errorMessages.length > 0) {
                 const errorDetails = summaryContainer.createDiv({ cls: 'ert-pulse-summary-list' });
                 this.errorMessages.forEach(({ message, hint }) => {

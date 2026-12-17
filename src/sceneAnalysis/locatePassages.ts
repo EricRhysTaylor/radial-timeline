@@ -4,6 +4,12 @@ import { t } from '../i18n';
 import { setTooltip } from '../utils/domTooltip';
 import { aiSetupProblem, AiSetupModal } from '../ui/aiSetup';
 import { ErtModal } from '../ui/ErtModal';
+import { extractJsonPayload } from '../ai/runtime/jsonValidator';
+import { cleanEvidenceBody } from '../inquiry/utils/evidenceCleaning';
+import type { SceneAnalysisProcessingModal } from '../modals/SceneAnalysisProcessingModal';
+import type { PulseLines, SceneData } from './types';
+import type { Triplet } from './TripletBuilder';
+import { buildPulseUsageReport } from './usage';
 import { getAIClient } from '../ai/runtime/aiClient';
 import { CANONICAL_PROVIDER_LABELS, resolveConfiguredProvider } from '../ai/runtime/runtimeSelection';
 import { LOCAL_LLM_BACKEND_LABELS } from '../ai/localLlm/settings';
@@ -104,22 +110,60 @@ async function logLookup(plugin: RadialTimelinePlugin, estimate: AIRunPreparedEs
     }));
 }
 
-/** Invoked only by an explicit pinned-panel action. Opening a saved quote has no AI dependency. */
+type AutomaticLookup = {
+    model: 'haiku' | 'pulse';
+    scenes: Triplet<SceneData>;
+    modal: SceneAnalysisProcessingModal;
+};
+
+/** Only runs after a successful write. Track missing links separately from the analysis outcome. */
+export async function linkSavedPulse(plugin: RadialTimelinePlugin, scenes: Triplet<SceneData>,
+    lines: PulseLines, modal: SceneAnalysisProcessingModal) {
+    const choice = modal.passageLookup;
+    if (!choice || modal.isAborted()) return;
+    const file = scenes.current.file;
+    const current = () => !modal.isAborted() && plugin.settings.enableAiSceneAnalysis &&
+        choice.config === JSON.stringify(plugin.settings.aiSettings);
+    try {
+        modal.showPassageProgress(file.basename);
+        const saved = await plugin.pulsePassages.load(file, lines, true);
+        if (saved.version && saved.files.current === file && saved.files.previous === scenes.prev?.file &&
+            saved.files.next === scenes.next?.file && current()) {
+            const count = await runLookup(plugin, file, saved, false, current, () => {}, {
+                model: choice.model, scenes, modal
+            });
+            if (count !== undefined) {
+                modal.recordPassageResult(file.basename, count);
+                return;
+            }
+        }
+    } catch {
+        // A missing or stale passage record cannot invalidate the already saved analysis.
+    }
+    if (!modal.isAborted()) modal.recordPassageResult(file.basename, undefined);
+}
+
 export async function locatePassages(plugin: RadialTimelinePlugin, file: TFile, saved: SavedPassages,
     refresh: boolean, pinned: () => boolean, update: () => void) {
+    await runLookup(plugin, file, saved, refresh, pinned, update);
+}
+
+async function runLookup(plugin: RadialTimelinePlugin, file: TFile, saved: SavedPassages,
+    refresh: boolean, current: () => boolean, update: () => void, auto?: AutomaticLookup) {
+    const notify = (message: string) => { if (!auto) new Notice(message); };
     const pending = running.get(file);
-    if (pending) { pending.abort(); return; }
-    if (!plugin.settings.enableAiSceneAnalysis || !pinned()) return;
+    if (pending) { if (!auto) pending.abort(); return; }
+    if (!plugin.settings.enableAiSceneAnalysis || !current()) return;
     const controller = new AbortController();
     running.set(file, controller);
     let status: Parameters<typeof logLookup>[3] = 'failed';
     let result: AIRunResult | undefined;
     let start: Date | undefined;
     let estimate: AIRunPreparedEstimate | undefined;
-    const cancelled = () => controller.signal.aborted || !plugin.settings.enableAiSceneAnalysis || !pinned();
+    const cancelled = () => controller.signal.aborted || !plugin.settings.enableAiSceneAnalysis || !current();
     try {
         update();
-        const problem = await aiSetupProblem(plugin, 'PulseAnalysis');
+        const problem = auto ? null : await aiSetupProblem(plugin, 'PulseAnalysis');
         if (cancelled()) return;
         if (problem) { new AiSetupModal(plugin, 'PulseAnalysis', problem).open(); return; }
         const settings = plugin.settings.aiSettings;
@@ -127,23 +171,30 @@ export async function locatePassages(plugin: RadialTimelinePlugin, file: TFile, 
         const prepared = await plugin.pulsePassages.prepare(saved);
         const input = prepared.input;
         if (!input.findings.length || !input.scenes.length) {
-            new Notice(t('ui.sceneDetails.locateNone'));
-            return;
+            notify(t('ui.sceneDetails.locateNone'));
+            return 0;
+        }
+        if (auto) {
+            const scenes = { previous: auto.scenes.prev, current: auto.scenes.current, next: auto.scenes.next };
+            if (input.scenes.some(s => cleanEvidenceBody(s.raw) !== scenes[s.scene]?.body) || cancelled()) return;
         }
         const request = passageRequest(input);
-        request.providerOverride = resolveConfiguredProvider(settings, 'PulseAnalysis');
+        const haiku = auto?.model === 'haiku';
+        request.providerOverride = haiku ? 'anthropic' : resolveConfiguredProvider(settings, 'PulseAnalysis');
+        if (haiku) request.policyOverride = { type: 'pinned', pinnedAlias: 'claude-haiku-5-5' };
         const client = getAIClient(plugin);
         const plan = await client.prepareRunEstimate(request);
         if (cancelled()) return;
-        if (!plan.ok) { new Notice(t('ui.sceneDetails.locateLimit')); return; }
+        if (!plan.ok) { notify(t('ui.sceneDetails.locateLimit')); return; }
         estimate = plan.estimate;
         const config = JSON.stringify(plugin.settings.aiSettings);
         const book = plugin.settings.activeBookId;
         const path = plugin.settings.sourcePath;
         const changed = () => cancelled() || book !== plugin.settings.activeBookId || path !== plugin.settings.sourcePath ||
             config !== JSON.stringify(plugin.settings.aiSettings);
+        if (haiku && (estimate.provider !== 'anthropic' || estimate.model.id !== 'claude-haiku-5-5')) return;
         const scenes = input.scenes.map(scene => saved.files[scene.scene]!.basename);
-        const accepted = await new Promise<boolean>(resolve => {
+        const accepted = auto || await new Promise<boolean>(resolve => {
             const modal = new ConfirmPassages(plugin, plan.estimate, scenes, input.findings.length, refresh, resolve);
             controller.signal.onabort = () => modal.close();
             modal.open();
@@ -151,30 +202,33 @@ export async function locatePassages(plugin: RadialTimelinePlugin, file: TFile, 
         controller.signal.onabort = null;
         if (!accepted || cancelled()) return;
         if (!estimate.tokenEstimateInput || estimate.tokenEstimateInput > estimate.effectiveInputCeiling) return;
-        if (!await prepared.guard() || changed()) { new Notice(t('ui.sceneDetails.locateChanged')); return; }
+        if (!await prepared.guard() || changed()) { notify(t('ui.sceneDetails.locateChanged')); return; }
         start = new Date();
         result = await client.run({ ...request, preparedEstimate: estimate, shouldAbort: changed });
         if (changed()) { status = 'cancelled'; return; }
         if (result.aiStatus !== 'success' || !result.content) throw new Error('Lookup failed');
-        const links = verifyPassages(input, result.content);
+        const links = verifyPassages(input, extractJsonPayload(result.content));
         if (!links) throw new Error('Invalid passage response');
         if (!Object.values(links).some(items => items.length)) {
             status = 'complete';
-            new Notice(t('ui.sceneDetails.locateNone'));
-            return;
+            notify(t('ui.sceneDetails.locateNone'));
+            return 0;
         }
         if (!await prepared.commit(links, () => !changed())) {
             status = 'superseded';
-            if (!cancelled()) new Notice(t('ui.sceneDetails.locateChanged'));
+            if (!cancelled()) notify(t('ui.sceneDetails.locateChanged'));
             return;
         }
         status = 'complete';
+        return Object.values(links).reduce((sum, refs) => sum + refs.length, 0);
     } catch {
         if (cancelled()) status = 'cancelled';
-        else new Notice(t('ui.sceneDetails.locateFailed'));
+        else notify(t('ui.sceneDetails.locateFailed'));
     } finally {
         running.delete(file);
         update();
+        if (auto && start) auto.modal.recordPulseUsage(
+            t('sceneAnalysis.processingModal.progress.linking', { scene: file.basename }), buildPulseUsageReport(result ?? null));
         if (start && estimate) void logLookup(plugin, estimate, start, status, result).catch(() => {
             console.warn('[Pulse] Could not record passage lookup usage.');
         });

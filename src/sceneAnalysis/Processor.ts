@@ -26,6 +26,7 @@ import {
 import { normalizeBooleanValue } from '../utils/sceneHelpers';
 import { buildSceneAnalysisPrompt } from '../ai/prompts/sceneAnalysis';
 import { callAiProvider, PulseRunStoppedError } from './aiProvider';
+import { linkSavedPulse } from './locatePassages';
 import { formatPulseLines } from './pulseLines';
 import type { ScenePulse, SceneData } from './types';
 import { parseSceneTitle, decodeHtmlEntities } from '../utils/text';
@@ -167,6 +168,7 @@ export function isReviewableLocalOutputError(error: unknown): boolean {
 }
 
 async function applyTripletAnalysisResult(input: {
+    modal: SceneAnalysisProcessingModal;
     plugin: RadialTimelinePlugin;
     vault: Vault;
     triplet: SceneTriplet;
@@ -175,11 +177,13 @@ async function applyTripletAnalysisResult(input: {
     attribution: string | null;
 }): Promise<{ route: 'write' | 'warning' | 'skip'; success: boolean }> {
     const assertSourcesCurrent = await assertSceneSourcesUnchanged(input.vault, [input.triplet.prev, input.triplet.current, input.triplet.next].filter((scene): scene is SceneData => !!scene));
+    const scenes = pulseScenes(input.triplet);
+    const lines = input.parsedAnalysis && formatPulseLines(input.parsedAnalysis, scenes);
     const result = await applySceneAnalysisSafeWrite({
         provider: input.provider,
         parsedAnalysis: input.parsedAnalysis,
-        writeAnalysis: (pulse) =>
-            updateSceneAnalysis(input.vault, input.triplet.current.file, formatPulseLines(pulse, pulseScenes(input.triplet)), input.plugin, input.attribution, assertSourcesCurrent, pulseScenes(input.triplet)),
+        writeAnalysis: () =>
+            updateSceneAnalysis(input.vault, scenes.current.file, lines!, input.plugin, input.attribution, assertSourcesCurrent, scenes),
         writeWarning: (warning) =>
             setSceneAnalysisReviewWarning(input.vault, input.triplet.current.file, input.plugin, warning)
     });
@@ -196,6 +200,9 @@ async function applyTripletAnalysisResult(input: {
         } catch (error) {
             // The note already has its Pulse: the scene succeeded. Only Resume loses this scene's time.
             console.warn('Failed to persist Pulse timestamp settings:', error);
+        }
+        if (lines && input.modal.passageLookup) {
+            await linkSavedPulse(input.plugin, scenes, lines, input.modal);
         }
     }
     return result;
@@ -321,6 +328,7 @@ export async function processWithModal(
             if (aiResult.result) {
                 const parsedAnalysis = aiResult.parsedAnalysis ?? null;
                 const safeWrite = await applyTripletAnalysisResult({
+                    modal,
                     plugin,
                     vault,
                     triplet,
@@ -460,6 +468,7 @@ export async function processSubplotWithModal(
             if (aiResult.result) {
                 const parsedAnalysis = aiResult.parsedAnalysis ?? null;
                 const safeWrite = await applyTripletAnalysisResult({
+                    modal,
                     plugin,
                     vault,
                     triplet,
@@ -602,6 +611,7 @@ export async function processEntireSubplotWithModalInternal(
             if (aiResult.result) {
                 const parsedAnalysis = aiResult.parsedAnalysis ?? null;
                 const safeWrite = await applyTripletAnalysisResult({
+                    modal,
                     plugin,
                     vault,
                     triplet,

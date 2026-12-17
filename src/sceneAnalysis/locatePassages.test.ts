@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type RadialTimelinePlugin from '../main';
 import { makeFile } from '../../tests/helpers/obsidianFixtures';
 import { ErtModal } from '../ui/ErtModal';
-import { locatePassages, locatingPassages } from './locatePassages';
+import type { SceneAnalysisProcessingModal } from '../modals/SceneAnalysisProcessingModal';
+import { linkSavedPulse, locatePassages, locatingPassages } from './locatePassages';
 import { passageInput, passageFindings, pulseLinesFrom } from './passageLookup';
 import type { SavedPassages } from './PulsePassageStore';
 
@@ -33,7 +34,7 @@ function fixture() {
         pulsePassages: { prepare: async () => ({ input, guard, commit }) }
     } as unknown as RadialTimelinePlugin;
     const start = () => locatePassages(plugin, file, saved, false, () => true, vi.fn());
-    return { commit, create, guard, settings, start };
+    return { commit, create, guard, settings, start, plugin };
 }
 
 beforeEach(() => {
@@ -95,5 +96,74 @@ describe('passage lookup consent and isolation', () => {
         await f.start();
         expect(f.commit).not.toHaveBeenCalled();
         expect(f.create.mock.calls[0][1]).not.toContain(quote);
+    });
+});
+
+function automatic(model: 'haiku' | 'pulse' = 'pulse') {
+    const f = fixture();
+    const load = vi.fn(async () => ({ ...saved, version: 'snapshot' }));
+    Object.assign(f.plugin.pulsePassages, { load });
+    const modal = {
+        isAborted: vi.fn(() => false), recordPassageResult: vi.fn(), showPassageProgress: vi.fn(),
+        recordPulseUsage: vi.fn(), passageLookup: { model, config: JSON.stringify(f.settings.aiSettings) }
+    };
+    const scenes = { prev: null, current: { file, body: quote, sceneNumber: 2, frontmatter: {} }, next: null };
+    const link = () => linkSavedPulse(f.plugin, scenes, lines, modal as unknown as SceneAnalysisProcessingModal);
+    return { ...f, modal, link, load, scenes };
+}
+
+describe('automatic second pass', () => {
+    it('uses the saved Pulse model without another prompt, records usage and accepts fenced JSON', async () => {
+        const f = automatic();
+        run.mockResolvedValueOnce({ aiStatus: 'success', content: '```json\n' + valid + '\n```' });
+        await f.link();
+        expect(ErtModal.prototype.open).not.toHaveBeenCalled();
+        expect(f.load).toHaveBeenCalledWith(file, lines, true);
+        expect(run).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ providerOverride: 'openai' }));
+        expect(f.modal.recordPulseUsage).toHaveBeenCalledOnce();
+        expect(f.commit).toHaveBeenCalledOnce();
+        expect(f.modal.recordPassageResult).toHaveBeenCalledWith(file.basename, 1);
+    });
+    it('only uses the explicitly chosen Haiku model and leaves the analysis provider unchanged', async () => {
+        const f = automatic('haiku');
+        await f.link();
+        expect(run).not.toHaveBeenCalled();
+        estimate.mockResolvedValueOnce({ ok: true, estimate: {
+            ...model, provider: 'anthropic', model: { id: 'claude-haiku-5-5' }
+        } });
+        await f.link();
+        expect(run).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+            providerOverride: 'anthropic', policyOverride: { type: 'pinned', pinnedAlias: 'claude-haiku-5-5' }
+        }));
+        expect(f.settings.aiSettings.provider).toBe('openai');
+        expect(f.commit).toHaveBeenCalledOnce();
+    });
+    it('does not send a changed scene, provider or superseded triplet', async () => {
+        const f = automatic();
+        f.load.mockResolvedValueOnce({ ...saved, version: '' });
+        await f.link();
+        f.scenes.current.body = 'New text';
+        await f.link();
+        f.scenes.current.body = quote;
+        f.settings.aiSettings.provider = 'google';
+        await f.link();
+        expect(estimate).not.toHaveBeenCalled();
+        expect(run).not.toHaveBeenCalled();
+        expect(f.modal.recordPassageResult).toHaveBeenCalledTimes(3);
+    });
+    it('isolates lookup failures and discards results after Stop', async () => {
+        const f = automatic();
+        run.mockRejectedValueOnce(new Error('offline'));
+        await f.link();
+        expect(f.modal.recordPassageResult).toHaveBeenCalledOnce();
+        run.mockImplementationOnce(async request => {
+            f.modal.isAborted.mockReturnValue(true);
+            expect(request.shouldAbort()).toBe(true);
+            return { aiStatus: 'success', content: valid };
+        });
+        await f.link();
+        expect(f.commit).not.toHaveBeenCalled();
+        expect(f.modal.recordPassageResult).toHaveBeenCalledOnce();
+        expect(locatingPassages(file)).toBe(false);
     });
 });

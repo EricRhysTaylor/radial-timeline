@@ -90,9 +90,7 @@
   --ert-panel-backdrop: none;
   --ert-iconBtn-bg: var(--interactive-normal);
   --ert-iconBtn-border: var(--background-modifier-border);
-  --ert-iconBtn-color: var(--text-muted);
   --ert-iconBtn-hover-bg: var(--interactive-hover);
-  --ert-iconBtn-hover-color: var(--text-normal);
   --ert-iconBtn-radius: var(--ert-control-radius);
   --ert-pill-bg: var(--interactive-normal);
   --ert-pill-border: var(--background-modifier-border);

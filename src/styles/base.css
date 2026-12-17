@@ -14,10 +14,15 @@
   --ert-gap-roomy: 18px;
 }
 
-/* Welcome shares control dimensions with Instrument Panel. */
-:is(.ert-ui, .rt-welcome-view) {
+/* Shared control dimensions for standalone surfaces and Instrument Panel. */
+:is(.ert-ui, .rt-welcome-view, .ert-timeline-legend) {
   --ert-control-radius: 8px;
   --ert-iconBtn-size: 28px;
+}
+
+:is(.ert-ui, .ert-timeline-header) {
+  --ert-iconBtn-color: var(--text-muted);
+  --ert-iconBtn-hover-color: var(--text-normal);
 }
 
 /* Readability scale presets (applied to the SVG root) */

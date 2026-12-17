@@ -687,8 +687,7 @@
   gap: var(--size-4-1);
 }
 
-/* Center mode navigation — compact text buttons replacing the view title.
-   Active mode uses the theme accent; everything else stays theme-muted. */
+/* Mode buttons and their smaller chips keep the same baseline and focus ring. */
 .ert-timeline-mode-nav {
   display: flex;
   align-items: center;
@@ -696,21 +695,32 @@
   min-width: 0;
 }
 
-.ert-timeline-mode-nav__btn {
+:is(.ert-timeline-mode-nav__btn, .ert-timeline-subnav__btn, .ert-timeline-tz-switch) {
   display: inline-flex;
+  border-radius: var(--radius-s);
+  font-size: var(--font-ui-smaller);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+:is(.ert-timeline-mode-nav__btn, .ert-timeline-subnav__btn) {
   align-items: center;
+  background: transparent;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+:is(.ert-timeline-mode-nav__btn, .ert-timeline-subnav__btn):focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ert-subnav-color, var(--interactive-accent)) 45%, transparent);
+}
+
+.ert-timeline-mode-nav__btn {
   gap: var(--size-2-2);
   height: 24px;
   padding: 0 var(--size-4-2);
   border: thin solid transparent;
-  border-radius: var(--radius-s);
-  background: transparent;
   color: var(--text-muted);
-  font-size: var(--font-ui-smaller);
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-  box-shadow: none;
 }
 
 /* Keyboard-hint numeral: mono + fainter than the name so it reads as a hint.
@@ -723,12 +733,7 @@
   top: calc(0.1em - 1px);
   font-family: var(--font-monospace);
   font-size: 0.85em;
-  line-height: 1;
   color: var(--text-faint);
-}
-
-.ert-timeline-mode-nav__label {
-  line-height: 1;
 }
 
 .ert-timeline-mode-nav__btn:hover .ert-timeline-mode-nav__num {
@@ -750,20 +755,10 @@
 }
 
 .ert-timeline-mode-nav__btn.is-active:hover {
-  color: var(--text-on-accent);
   background: var(--interactive-accent-hover);
 }
 
-.ert-timeline-mode-nav__btn:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 45%, transparent);
-}
-
-/* Mode sub-nav — compact segmented chip group attached to a mode button and
-   shown only while that mode is active. Used by Chronologue (Shift / Alt /
-   Runtime) and by Narrative (Fill / Sequence subplot alignment). Fits the
-   fixed header height; for Chronologue it is an additional trigger surface for
-   the same sub-modes the keyboard and in-view keycaps drive. */
+/* Alignment and time scale lead the row. The active mode owns its nested chips. */
 .ert-timeline-subnav {
   display: inline-flex;
   align-items: center;
@@ -775,44 +770,26 @@
   margin-inline-end: var(--size-4-3);
 }
 
-.ert-timeline-subnav[hidden] {
-  display: none;
-}
-
-/* The alignment toggle leads the row instead of nesting under a mode button:
-   it is a saved layout preference that applies to every mode with an
-   all-scenes outer ring, not a sub-mode of one. Mirror the nested group's
-   margins so it sits clear of "1 Progress" rather than reading as part of it. */
 .ert-timeline-alignment-toggle {
   margin-inline-start: 0;
-  margin-inline-end: var(--size-4-3);
 }
 
 .ert-timeline-time-scale-toggle {
   margin-inline-start: calc(-1 * var(--size-2-1));
 }
 
-/* TZ switch: one joined control beside Time scale, as tall as its chip. A
-   "TZ" tab names it (a label, not a button); Home and Local are its two
-   segments, and the one in use is lit with the same neutral fill as an
-   active Time scale chip. Its own group, so a group's gap from Time scale. */
-.ert-timeline-tz-switch {
-  --ert-tz-switch-line: color-mix(in srgb, var(--text-muted) 60%, var(--background-primary));
-  display: inline-flex;
-  align-items: stretch;
-  box-sizing: border-box;
+/* Time scale and its optional Home / Local switch share a height. */
+.ert-timeline-tz-switch, .ert-timeline-subnav__btn {
   height: 18px;
-  margin-inline-start: calc(var(--size-4-3) - var(--size-2-3));
-  border: 1px solid var(--ert-tz-switch-line);
-  border-radius: var(--radius-s);
-  overflow: hidden;
-  font-size: var(--font-ui-smaller);
-  line-height: 1;
-  white-space: nowrap;
 }
 
-.ert-timeline-tz-switch[hidden] {
-  display: none;
+.ert-timeline-tz-switch {
+  --ert-tz-switch-line: color-mix(in srgb, var(--text-muted) 60%, var(--background-primary));
+  align-items: stretch;
+  box-sizing: border-box;
+  margin-inline-start: calc(var(--size-4-3) - var(--size-2-3));
+  border: 1px solid var(--ert-tz-switch-line);
+  overflow: hidden;
 }
 
 .ert-timeline-tz-switch__tab {
@@ -829,32 +806,31 @@
 .ert-timeline-tz-switch .ert-timeline-tz-switch__seg {
   display: inline-flex;
   align-items: center;
+  background: transparent;
+  cursor: pointer;
+  box-shadow: none;
   gap: 0 var(--size-2-2);
   height: auto;
   margin: 0;
   padding: 0 var(--size-2-3);
   border: 0;
   border-radius: 0;
-  background: transparent;
-  box-shadow: none;
   color: var(--text-muted);
   font-size: inherit;
   line-height: 1;
-  cursor: pointer;
 }
 
 .ert-timeline-tz-switch .ert-timeline-tz-switch__seg + .ert-timeline-tz-switch__seg {
   border-inline-start: 1px solid var(--ert-tz-switch-line);
 }
 
-.ert-timeline-tz-switch .ert-timeline-tz-switch__seg:hover {
+.ert-timeline-tz-switch .ert-timeline-tz-switch__seg:is(:hover, .is-active) {
   color: var(--text-normal);
 }
 
 .ert-timeline-tz-switch .ert-timeline-tz-switch__seg.is-active {
   /* Fill and colour only: a bolder weight would widen the segment and nudge the row. */
   background: color-mix(in srgb, var(--text-normal) 26%, var(--background-primary));
-  color: var(--text-normal);
 }
 
 .ert-timeline-tz-switch .ert-timeline-tz-switch__seg:focus-visible {
@@ -862,29 +838,13 @@
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--text-muted) 45%, transparent);
 }
 
-/* Sub-modes read as tags/annotations, not buttons: shorter than the mode
-   buttons, thin dashed outline with a little padding, transparent fill. Each
-   sub-mode carries its own hue via --ert-subnav-color — Shift neutral, Runtime
-   blue, Alt/Alien red (tokens in variables.css). The glyph/label inherit that
-   colour, so the narrow-width glyphs keep their per-sub-mode colour too. */
+/* An opaque hairline keeps each chip crisp against the header. */
 .ert-timeline-subnav__btn {
   --ert-subnav-color: var(--text-muted);
-  display: inline-flex;
-  align-items: center;
   justify-content: center;
-  height: 18px;
   padding: 0 var(--size-2-2);
-  /* Opaque mix (not alpha) + explicit 1px: semi-transparent hairlines
-     anti-alias into the header and read as soft/blurry. */
   border: 1px dashed color-mix(in srgb, var(--ert-subnav-color) 60%, var(--background-primary));
-  border-radius: var(--radius-s);
-  background: transparent;
   color: var(--ert-subnav-color);
-  font-size: var(--font-ui-smaller);
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-  box-shadow: none;
 }
 
 .ert-timeline-subnav__btn[data-submode="runtime"] {
@@ -895,35 +855,22 @@
   --ert-subnav-color: var(--rt-color-alt);
 }
 
-/* Center-align the label span so it never rides high in the chip. */
-.ert-timeline-subnav__label {
-  display: inline-flex;
-  align-items: center;
-  line-height: 1;
-}
-
+/* Only Runtime and Alt have a colored fill. Neutral chips keep theme contrast. */
 .ert-timeline-subnav__btn:hover {
   border-color: var(--ert-subnav-color);
 }
 
-/* Active: intensify with the sub-mode's own colour — solid outline + fill. */
 .ert-timeline-subnav__btn.is-active {
   border-style: solid;
-  border-color: var(--ert-subnav-color);
-  background: color-mix(in srgb, var(--ert-subnav-color) 85%, transparent);
-  color: var(--text-on-accent);
-}
-
-/* Neutral sub-modes (Shift, and both subplot alignments) carry no hue, so a
-   colour fill under white text would be low-contrast — intensify with theme
-   neutrals instead, still clearly on vs the dashed idle. */
-.ert-timeline-subnav__btn[data-submode="shift"].is-active,
-.ert-timeline-subnav__btn[data-alignment].is-active,
-.ert-timeline-subnav__btn[data-submode="time"].is-active,
-.ert-timeline-subnav__btn[data-submode="heatmap"].is-active {
   background: var(--background-modifier-hover);
   border-color: var(--text-normal);
   color: var(--text-normal);
+}
+
+.ert-timeline-subnav__btn:is([data-submode="runtime"], [data-submode="alt"]).is-active {
+  border-color: var(--ert-subnav-color);
+  background: color-mix(in srgb, var(--ert-subnav-color) 85%, transparent);
+  color: var(--text-on-accent);
 }
 
 /* Match the adjacent Fill/Sequence control while keeping the off state muted. */
@@ -931,53 +878,32 @@
   border-style: solid;
 }
 
-/* No-data Runtime: keep the blue association but dim it to read "unavailable"
-   (mirrors the in-view keycap's no-data state); still clickable. */
-.ert-timeline-subnav__btn.is-no-data {
+/* Unavailable Runtime and a Heatmap obscured by Runtime remain clickable. */
+.ert-timeline-subnav__btn:is(.is-no-data, .is-under-runtime) {
   opacity: 0.5;
 }
 
-/* The Runtime view paints every wedge its own blue, so a chosen Heatmap
-   waits underneath: dim its chip while Runtime is on. */
-.ert-timeline-subnav__btn[data-submode="heatmap"].is-under-runtime {
-  opacity: 0.5;
-}
-
-.ert-timeline-subnav__btn[hidden] {
+:is(.ert-timeline-subnav, .ert-timeline-tz-switch, .ert-timeline-subnav__btn)[hidden] {
   display: none;
 }
 
-.ert-timeline-subnav__btn:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ert-subnav-color) 45%, transparent);
-}
-
-/* Glyph is the narrow-width fallback; the word label is the default. Carries
-   the same centering so it sits optically centered when it takes over. */
-.ert-timeline-subnav__glyph {
-  display: none;
+/* The label gives way to its glyph on narrow bars. Shift and Alt always show both when space allows. */
+:is(.ert-timeline-subnav__label, .ert-timeline-subnav__glyph) {
   align-items: center;
   line-height: 1;
 }
 
-/* Leave space between each mode symbol and its label. */
-.ert-timeline-subnav__btn[data-submode="alt"],
-.ert-timeline-subnav__btn[data-submode="time"],
-.ert-timeline-subnav__btn[data-submode="shift"] {
+.ert-timeline-subnav__glyph {
+  display: none;
+}
+
+.ert-timeline-subnav__btn:is([data-submode="alt"], [data-submode="time"], [data-submode="shift"]) {
   gap: 0 var(--size-2-2);
 }
 
-/* Chronologue modes keep their distinct symbols beside their labels. */
-.ert-timeline-subnav__btn[data-submode="shift"] .ert-timeline-subnav__glyph--icon,
-.ert-timeline-subnav__btn[data-submode="alt"] .ert-timeline-subnav__glyph--icon {
+.ert-timeline-subnav__label,
+.ert-timeline-subnav__btn:is([data-submode="shift"], [data-submode="alt"]) .ert-timeline-subnav__glyph--icon {
   display: inline-flex;
-}
-
-/* The alignment toggle's glyph is a drawn icon (a full ring for Fill, a
-   dashed one for Sequence), sized to fill the chip's height. */
-.ert-timeline-subnav__glyph--icon svg {
-  width: 14px;
-  height: 14px;
 }
 
 /* The title timer, panel clock and SVG ring share the same five-point steps.
@@ -1649,6 +1575,10 @@
 }
 
 .ert-timeline-search__button.clickable-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ert-iconBtn-color);
   position: absolute;
   left: 4px;
   top: 50%;
@@ -1837,17 +1767,14 @@
   display: none;
 }
 
-.ert-timeline-tools > .clickable-icon,
-.ert-timeline-search__button.clickable-icon, .ert-timeline-book__icon {
+/* Left and right header controls use the Instrument Panel icon colors.
+   The timeline's 24px targets stay smaller than the panel default. */
+.ert-timeline-tools > .clickable-icon, .ert-timeline-book__icon,
+:is(.ert-timeline-subplot-key__trigger, .ert-scene-details-toggle, .ert-timeline-mailbox, .ert-timeline-desk-lamps).clickable-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--text-muted);
-}
-
-/* Fixed-size icons never shrink; only the search field and book selector
-   give up width on a tight bar. */
-.ert-timeline-book__icon, .ert-timeline-tools > .clickable-icon {
+  color: var(--ert-iconBtn-color);
   flex: 0 0 auto;
 }
 
@@ -1857,27 +1784,46 @@
   height: 24px;
 }
 
+:is(.ert-timeline-subplot-key__trigger, .ert-scene-details-toggle, .ert-timeline-desk-lamps).clickable-icon {
+  padding: 0;
+  width: 24px;
+  height: 24px;
+  margin-inline-end: var(--size-4-2);
+  border-radius: var(--radius-m);
+}
+
+.ert-timeline-subnav__glyph--icon svg,
 .ert-timeline-search__button.clickable-icon svg,
-.ert-timeline-title-action.clickable-icon svg,
-.ert-timeline-title-menu.clickable-icon svg {
+:is(.ert-timeline-title-action, .ert-timeline-title-menu).clickable-icon svg {
   width: 14px;
   height: 14px;
 }
 
 .ert-timeline-search__button.clickable-icon:is(:hover, .is-clear),
 .ert-timeline-book:hover .ert-timeline-book__icon,
-.ert-timeline-legend__trigger.clickable-icon[aria-expanded="true"],
-.ert-timeline-tools > .clickable-icon:hover {
+.ert-timeline-tools > .clickable-icon:hover,
+.ert-timeline-subplot-key__trigger.clickable-icon:is(:hover, .is-pinned) {
+  color: var(--ert-iconBtn-hover-color);
+}
+
+:is(.ert-scene-details-toggle, .ert-timeline-mailbox, .ert-timeline-desk-lamps).clickable-icon:hover {
+  color: var(--ert-iconBtn-hover-color);
+  background: var(--background-modifier-hover);
+}
+
+/* Timetable and Canvas can also open a legend outside the header. */
+.ert-timeline-legend__trigger.clickable-icon[aria-expanded="true"] {
   color: var(--text-normal);
 }
 
 .ert-timeline-book__icon svg,
-.ert-timeline-legend__trigger.clickable-icon svg {
+:is(.ert-timeline-legend__trigger, .ert-timeline-subplot-key__trigger, .ert-scene-details-toggle).clickable-icon svg {
   width: 15px;
   height: 15px;
 }
 
-.ert-timeline-legend__trigger[hidden] {
+:is(.ert-timeline-legend__trigger, .ert-timeline-subplot-key__trigger, .ert-timeline-mailbox, .ert-timeline-desk-lamps)[hidden],
+.ert-timeline-legend.is-disabled {
   display: none;
 }
 
@@ -1891,7 +1837,7 @@
   overflow-y: auto;
   z-index: var(--layer-popover, 1000);
   opacity: 0;
-  transform: translateY(-4px);
+  transform: translateY(calc(-1 * var(--ert-gap-xs)));
   transform-origin: top right;
   pointer-events: none;
   transition: opacity 120ms ease, transform 120ms ease;
@@ -1944,10 +1890,7 @@
      --numerals  inactive modes show only their numeral
    Every step uses fixed sizes, so the row is always exactly as wide as its
    content and the fit check can see when a step is not enough. */
-.view-header.ert-timeline-header--menu .ert-timeline-title-action.clickable-icon {
-  display: none;
-}
-
+.view-header.ert-timeline-header--menu .ert-timeline-title-action.clickable-icon,
 .view-header:not(.ert-timeline-header--menu) .ert-timeline-title-menu.clickable-icon {
   display: none;
 }
@@ -1992,12 +1935,9 @@
   pointer-events: auto;
 }
 
-.ert-timeline-legend.is-disabled {
-  display: none;
-}
-
+/* Timeline, Timetable, Canvas and Formatting all render the compact key. */
 .ert-timeline-legend__surface {
-  padding: var(--size-4-3) var(--size-4-4) var(--size-4-4);
+  padding: var(--size-4-2) var(--size-4-3) var(--size-4-3);
   border: 2px dashed var(--text-faint);
   border-radius: 6px;
   background: color-mix(in srgb, var(--background-primary) 92%, transparent);
@@ -2011,15 +1951,18 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--size-4-2);
-  margin-bottom: var(--size-4-3);
+  margin-bottom: var(--size-4-2);
 }
 
-.ert-timeline-legend__title {
-  font-size: 12px;
+:is(.ert-timeline-legend__title, .ert-timeline-legend__section-title) {
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: 0;
   text-transform: uppercase;
+}
+
+.ert-timeline-legend__title {
+  font-size: 12px;
   color: var(--text-normal);
 }
 
@@ -2039,84 +1982,81 @@
 }
 
 .ert-timeline-legend__section {
-  padding-top: var(--size-4-3);
-  margin-top: var(--size-4-3);
+  padding-top: var(--size-4-2);
+  margin-top: var(--size-4-2);
   border-top: 1px solid var(--background-modifier-border);
 }
 
 .ert-timeline-legend__section:first-of-type {
-  padding-top: 0;
-  margin-top: 0;
   border-top: 0;
 }
 
 .ert-timeline-legend__section-title {
-  margin-bottom: var(--size-4-2);
-  font-size: 12px;
-  font-weight: 800;
-  line-height: 1.2;
-  letter-spacing: 0;
-  text-transform: uppercase;
+  margin-bottom: var(--size-2-2);
+  font-size: 11px;
   color: var(--text-muted);
 }
 
 .ert-timeline-legend__row {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr);
-  align-items: start;
+  grid-template-columns: var(--ert-iconBtn-size) minmax(0, 1fr);
+  align-items: center;
   gap: 0 var(--size-4-2);
-  min-height: 28px;
-  padding: var(--size-2-1) 0;
+  min-height: 22px;
+  padding: var(--ert-gap-3xs) 0;
 }
 
-.ert-timeline-legend__icon {
-  width: 28px;
-  height: 24px;
+:is(.ert-timeline-legend__icon, .ert-timeline-legend__detail-icon, .ert-timeline-legend__swatch) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+:is(.ert-timeline-legend__icon, .ert-timeline-legend__detail-icon) {
   color: var(--text-muted);
 }
 
+.ert-timeline-legend__icon {
+  width: var(--ert-iconBtn-size);
+  height: 20px;
+}
+
+.ert-timeline-legend__icon svg,
+.ert-timeline-legend__detail-icon {
+  width: 15px;
+  height: 15px;
+}
+
 .ert-timeline-legend__icon svg {
-  width: 18px;
-  height: 18px;
-  stroke-width: 2.2;
+  stroke-width: 2;
 }
 
 .ert-timeline-legend__copy {
   min-width: 0;
   display: flex;
-  flex-direction: column;
-  gap: var(--size-2-1);
+  flex-flow: row wrap;
+  align-items: baseline;
+  gap: 0 var(--size-4-2);
+}
+
+:is(.ert-timeline-legend__label, .ert-timeline-legend__detail) {
+  line-height: 1.25;
+  white-space: normal;
 }
 
 .ert-timeline-legend__label {
   color: var(--text-normal);
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 700;
-  line-height: 1.25;
-  white-space: nowrap;
 }
 
 .ert-timeline-legend__detail {
   color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.25;
-  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: var(--size-4-1);
-}
-
-.ert-timeline-legend__detail-icon {
-  width: 15px;
-  height: 15px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-muted);
 }
 
 .ert-timeline-legend__detail-icon svg {
@@ -2132,7 +2072,6 @@
 
 .ert-timeline-legend__icon--swatch {
   color: inherit;
-  width: 28px;
 }
 
 .ert-timeline-legend__swatch {
@@ -2142,9 +2081,6 @@
   background: var(--ert-legend-swatch-fill, var(--rt-color-empty));
   border: 1px solid var(--ert-legend-swatch-stroke, var(--background-modifier-border));
   box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   font-size: 12px;
   font-weight: normal;
   line-height: 1;
@@ -2169,8 +2105,7 @@
   display: inline-flex;
 }
 
-/* Beats the compact key's 15px icon size. */
-.ert-timeline-legend .ert-timeline-legend__icon--paired > span > svg {
+.ert-timeline-legend__icon--paired > span > svg {
   width: 12px;
   height: 12px;
 }
@@ -2195,135 +2130,15 @@
 }
 
 /* Time reference marks as the timeline draws them: a hollow source circle, the line, hollow arrowheads. Wider than
-   an icon, and drawn at their own size in the full and compact keys alike. */
-.ert-timeline-legend__row .ert-timeline-legend__icon svg.ert-timeline-legend__reference {
-  width: 28px;
+   an icon, they span the entire icon column. */
+.ert-timeline-legend__icon svg.ert-timeline-legend__reference {
+  width: var(--ert-iconBtn-size);
   height: 12px;
   fill: none;
   stroke: var(--text-normal);
   stroke-width: 1.5px;
   stroke-linejoin: round;
   stroke-linecap: round;
-}
-
-/* Compact key (the Timetable's): one line per row, label then detail. */
-.ert-timeline-legend--compact .ert-timeline-legend__surface {
-  padding: var(--size-4-2) var(--size-4-3) var(--size-4-3);
-}
-
-.ert-timeline-legend--compact .ert-timeline-legend__header {
-  margin-bottom: var(--size-4-2);
-}
-
-.ert-timeline-legend--compact .ert-timeline-legend__section {
-  padding-top: var(--size-4-2);
-  margin-top: var(--size-4-2);
-}
-
-.ert-timeline-legend--compact .ert-timeline-legend__section-title {
-  margin-bottom: var(--size-2-2);
-  font-size: 11px;
-}
-
-.ert-timeline-legend--compact .ert-timeline-legend__row {
-  align-items: center;
-  min-height: 22px;
-  padding: var(--ert-gap-3xs) 0;
-}
-
-.ert-timeline-legend--compact .ert-timeline-legend__icon {
-  height: 20px;
-}
-
-.ert-timeline-legend--compact .ert-timeline-legend__icon svg {
-  width: 15px;
-  height: 15px;
-  stroke-width: 2;
-}
-
-.ert-timeline-legend--compact .ert-timeline-legend__copy {
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--size-4-2);
-}
-
-.ert-timeline-legend--compact .ert-timeline-legend__label {
-  font-size: 12px;
-  white-space: normal;
-}
-
-.ert-timeline-legend--compact .ert-timeline-legend__detail {
-  font-size: 11px;
-  font-weight: 500;
-  white-space: normal;
-}
-
-/* ============================================================
- * Subplot Ring Key
- * Rendered by src/view/interactions/SubplotKeyController.ts.
- * Compact overlay mapping ring order + subplot color to subplot
- * name, for books with many subplot rings. Trigger lives in the
- * view title bar (right of the session control); the panel overlays
- * the timeline's top-left. Shown on trigger hover, pinned by
- * click, or while Shift is held.
- * No backdrop-filter and no transitions here: blur or animation
- * anywhere near the scene-hover path measurably slows hover
- * (filter layers re-blur on every repaint; transitions fire on
- * every scene-hover toggle). Show/hide is instant by design.
- * ============================================================ */
-
-.ert-timeline-subplot-key__trigger.clickable-icon {
-  flex: 0 0 auto;
-  width: 24px;
-  height: 24px;
-  margin-inline-end: var(--size-4-2);
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-m);
-  color: var(--text-muted);
-}
-
-.ert-timeline-subplot-key__trigger.clickable-icon svg {
-  width: 15px;
-  height: 15px;
-}
-
-.ert-timeline-subplot-key__trigger.clickable-icon:hover,
-.ert-timeline-subplot-key__trigger.clickable-icon.is-pinned {
-  color: var(--text-normal);
-}
-
-.ert-timeline-subplot-key__trigger[hidden] {
-  display: none;
-}
-
-/* Scene details toggle — sits right of the Subplot Ring Key in the left
-   title-bar cluster so a split editor never clips it. Matches the adjacent
-   left-cluster icon buttons in size, radius and gap. */
-.ert-scene-details-toggle.clickable-icon {
-  flex: 0 0 auto;
-  width: 24px;
-  height: 24px;
-  margin-inline-end: var(--size-4-2);
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-m);
-  color: var(--text-muted);
-}
-
-.ert-scene-details-toggle.clickable-icon svg {
-  width: 15px;
-  height: 15px;
-}
-
-.ert-scene-details-toggle.clickable-icon:hover {
-  color: var(--text-normal);
-  background: var(--background-modifier-hover);
 }
 
 .ert-scene-details-toggle.clickable-icon[aria-pressed="true"] {
@@ -2338,22 +2153,17 @@
   margin-inline-start: var(--size-4-2);
 }
 
-/* Community mailbox: a labelled pill (mail icon + "Mailbox" in the
-   timeline's mono face) right of the writing-session control, sized and set
-   like the Discord pill it replaced. The badge on its corner works like the
-   website account chip's (.ert-mailbox-badge below). Static on purpose: no
-   transitions or animation near the scene-hover path. */
-.ert-timeline-mailbox.clickable-icon {
+/* Allow for corner badges on Mailbox and Desk Lamps. */
+:is(.ert-timeline-mailbox, .ert-timeline-desk-lamps).clickable-icon {
   position: relative;
-  flex: 0 0 auto;
+  margin-inline-start: var(--size-4-1);
+}
+
+.ert-timeline-mailbox.clickable-icon {
   width: auto;
   height: 24px;
   box-sizing: border-box;
-  margin-inline-start: var(--size-4-1);
   padding: 0 0.5rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   gap: var(--size-2-3);
   font-family: 'Radial Timeline JetBrains Mono', var(--font-monospace);
   font-size: var(--font-ui-smaller);
@@ -2362,28 +2172,15 @@
   line-height: 1;
   white-space: nowrap;
   border-radius: var(--radius-m);
-  color: var(--text-muted);
 }
 
-.ert-timeline-mailbox.clickable-icon svg {
+:is(.ert-timeline-mailbox, .ert-timeline-desk-lamps).clickable-icon svg {
   width: 16px;
   height: 16px;
 }
 
-.ert-timeline-mailbox.clickable-icon:hover {
-  color: var(--text-normal);
-  background: var(--background-modifier-hover);
-}
-
-/* The last check failed: the icon stays, dimmed; the tooltip says why.
-   Shared with the Desk Lamps button below. */
-.ert-timeline-mailbox.clickable-icon.is-stale svg,
-.ert-timeline-desk-lamps.clickable-icon.is-stale svg {
+:is(.ert-timeline-mailbox, .ert-timeline-desk-lamps).clickable-icon.is-stale svg {
   opacity: 0.45;
-}
-
-.ert-timeline-mailbox[hidden] {
-  display: none;
 }
 
 /* A mailbox count in the website account chip's colours and shape (tokens in
@@ -2459,39 +2256,6 @@
   line-height: 1.4;
   white-space: normal;
 }
-/* Desk Lamps: an icon button right of the Mailbox, with the gold count of
-   friends at their desks on its corner (.ert-mailbox-badge.is-new). Static
-   like the Mailbox: no transitions or animation near the scene-hover path. */
-.ert-timeline-desk-lamps.clickable-icon {
-  position: relative;
-  flex: 0 0 auto;
-  width: 24px;
-  height: 24px;
-  margin-inline-start: var(--size-4-1);
-  /* Room before the next icon (and for the corner badge). */
-  margin-inline-end: var(--size-4-2);
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-m);
-  color: var(--text-muted);
-}
-
-.ert-timeline-desk-lamps.clickable-icon svg {
-  width: 16px;
-  height: 16px;
-}
-
-.ert-timeline-desk-lamps.clickable-icon:hover {
-  color: var(--text-normal);
-  background: var(--background-modifier-hover);
-}
-
-/* After the display rule above: equal specificity, so order decides. */
-.ert-timeline-desk-lamps[hidden] {
-  display: none;
-}
 
 /* The living list: a friend on a break is dimmed; a lamp-off bulletin is
    quieter still. */
@@ -2517,6 +2281,20 @@
 .menu-item.is-disabled.ert-desk-lamps-item-lit {
   opacity: 1;
 }
+
+/* ============================================================
+ * Subplot Ring Key
+ * Rendered by src/view/interactions/SubplotKeyController.ts.
+ * Compact overlay mapping ring order + subplot color to subplot
+ * name, for books with many subplot rings. Trigger lives in the
+ * view title bar (right of the session control); the panel overlays
+ * the timeline's top-left. Shown on trigger hover, pinned by
+ * click, or while Shift is held.
+ * No backdrop-filter and no transitions here: blur or animation
+ * anywhere near the scene-hover path measurably slows hover
+ * (filter layers re-blur on every repaint; transitions fire on
+ * every scene-hover toggle). Show/hide is instant by design.
+ * ============================================================ */
 
 .ert-timeline-subplot-key {
   position: absolute;

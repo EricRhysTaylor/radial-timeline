@@ -130,6 +130,7 @@ export function verifyPassages(input: Input, content: string): PassageLinks | un
         });
         if (matches.length) links[finding.key] = matches;
     }
-    if (invalid && !Object.values(links).some(refs => refs.length)) return;
+    // An explicit NONE is a verified answer, even when another ID was invalid.
+    if (invalid && !Object.keys(links).length) return;
     return links;
 }

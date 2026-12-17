@@ -965,8 +965,9 @@ export class SceneAnalysisProcessingModal extends Modal {
         });
     }
 
-    public recordPassageResult(scene: string, linkCount: number | undefined, incomplete = false): void {
-        if (linkCount === undefined || incomplete) this.passageFailures.push(scene);
+    public recordPassageResult(scene: string, linkCount: number | undefined, usedTextFallback = false): void {
+        if (linkCount === undefined) this.passageFailures.push(t('sceneAnalysis.processingModal.progress.linksFailed', { scene }));
+        else if (usedTextFallback) this.passageFailures.push(t('sceneAnalysis.processingModal.progress.linksFallback', { scene, count: linkCount }));
         this.passageLinkCount += linkCount ?? 0;
     }
 
@@ -1635,9 +1636,9 @@ export class SceneAnalysisProcessingModal extends Modal {
                 warningRow.createSpan({ text: t('sceneAnalysis.processingModal.completion.warningsCount', { count: this.warningCount }) });
             }
 
-            for (const scene of this.passageFailures) {
+            for (const message of this.passageFailures) {
                 const item = summaryContainer.createDiv({ cls: 'ert-pulse-summary-item ert-pulse-summary-item-warning' });
-                renderIssueText(item, t('sceneAnalysis.processingModal.progress.linksFailed', { scene }));
+                renderIssueText(item, message);
             }
             if (hasErrors && this.errorMessages.length > 0) {
                 const errorDetails = summaryContainer.createDiv({ cls: 'ert-pulse-summary-list' });

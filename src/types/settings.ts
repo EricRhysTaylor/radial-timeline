@@ -1488,7 +1488,7 @@ export interface RadialTimelineSettings {
     enableManuscriptRippleRename?: boolean;
     enableHoverDebugLogging?: boolean;
     showFullTripletAnalysis?: boolean;
-    /** Initial passage choice in the Pulse run dialog. Local search always runs. */
+    /** Initial passage choice in the Pulse run dialog. Text search is the default and backs up failed AI lookups. */
     pulsePassageDefault?: PassageChoice;
     sortByWhenDate?: boolean;
     /**

@@ -311,6 +311,19 @@ export function buildBookPagesChecklist(params: {
     });
 }
 
+/**
+ * A Book Details property as text. YAML reads `Title: 1984`, `edition: 2` or an
+ * unhyphenated ISBN as a number: those read as their digits. A list, a map or a
+ * true/false is no value. YAML has already dropped a leading zero (`Title: 007`
+ * reads as 7); quoting the value keeps it.
+ */
+function bookMetaText(value: unknown): string | undefined {
+    if (typeof value === 'string') return value || undefined;
+    if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+    return undefined;
+}
+
+/** The one reading of a Book Details note: every reader of BookMeta goes through here. */
 export function parseBookMetaFromFrontmatter(frontmatter: Record<string, unknown>, sourcePath: string): BookMeta {
     const book = frontmatter.Book as Record<string, unknown> | undefined;
     const rights = frontmatter.Rights as Record<string, unknown> | undefined;
@@ -327,32 +340,32 @@ export function parseBookMetaFromFrontmatter(frontmatter: Record<string, unknown
             : NaN;
 
     return {
-        title: (book?.title as string) || undefined,
-        subtitle: (book?.subtitle as string) || undefined,
-        author: (book?.author as string) || undefined,
+        title: bookMetaText(book?.title),
+        subtitle: bookMetaText(book?.subtitle),
+        author: bookMetaText(book?.author),
         rights: rights ? {
-            copyright_holder: (rights.copyright_holder as string) || undefined,
+            copyright_holder: bookMetaText(rights.copyright_holder),
             year: Number.isFinite(year) ? year : undefined,
         } : undefined,
         identifiers: identifiers ? {
-            isbn_paperback: (identifiers.isbn_paperback as string) || undefined,
+            isbn_paperback: bookMetaText(identifiers.isbn_paperback),
         } : undefined,
         publisher: publisher ? {
-            name: (publisher.name as string) || undefined,
-            imprint: (publisher.imprint as string) || undefined,
-            edition: (publisher.edition as string) || undefined,
+            name: bookMetaText(publisher.name),
+            imprint: bookMetaText(publisher.imprint),
+            edition: bookMetaText(publisher.edition),
         } : undefined,
         frontmatter: frontmatterBlocks ? {
-            title_page_note: (frontmatterBlocks.title_page_note as string) || undefined,
-            dedication: (frontmatterBlocks.dedication as string) || undefined,
-            epigraph_quote: (frontmatterBlocks.epigraph_quote as string) || undefined,
-            epigraph_attribution: (frontmatterBlocks.epigraph_attribution as string) || undefined,
+            title_page_note: bookMetaText(frontmatterBlocks.title_page_note),
+            dedication: bookMetaText(frontmatterBlocks.dedication),
+            epigraph_quote: bookMetaText(frontmatterBlocks.epigraph_quote),
+            epigraph_attribution: bookMetaText(frontmatterBlocks.epigraph_attribution),
         } : undefined,
         backmatter: backmatterBlocks ? {
-            acknowledgments: (backmatterBlocks.acknowledgments as string) || undefined,
-            about_author: (backmatterBlocks.about_author as string) || undefined,
-            author_note: (backmatterBlocks.author_note as string) || undefined,
-            other_works: (backmatterBlocks.other_works as string) || undefined,
+            acknowledgments: bookMetaText(backmatterBlocks.acknowledgments),
+            about_author: bookMetaText(backmatterBlocks.about_author),
+            author_note: bookMetaText(backmatterBlocks.author_note),
+            other_works: bookMetaText(backmatterBlocks.other_works),
         } : undefined,
         sourcePath,
     };

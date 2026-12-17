@@ -131,6 +131,22 @@ describe('the Link panel in Planet time', () => {
         expect(panel.onLinked).toHaveBeenCalledOnce();
     });
 
+    it('settings that cannot be written keep the old link and leave Link Mars to press again', async () => {
+        const profile = linkedMars();
+        const before = structuredClone({ link: profile.link, offset: profile.epochOffsetDays, linked: profile.linkedToEarth, schema: profile.worldSchemaVersion });
+        const panel = openPanel(profile, hab.path);
+        await panel.relation.choose('after');
+        panel.plugin.saveSettings.mockRejectedValueOnce(new Error('disk full'));
+        await panel.root.buttonNamed('Link Mars').click();
+        expect({ link: profile.link, offset: profile.epochOffsetDays, linked: profile.linkedToEarth, schema: profile.worldSchemaVersion }).toEqual(before);
+        expect(panel.plugin.onSettingChanged).not.toHaveBeenCalled();
+        expect(panel.onLinked).not.toHaveBeenCalled();
+
+        await panel.root.buttonNamed('Link Mars').click();
+        expect(profile.link?.world.path).toBe(hab.path);
+        expect(panel.onLinked).toHaveBeenCalledOnce();
+    });
+
     it('Cancel keeps the old link', async () => {
         const profile = linkedMars();
         const before = structuredClone({ link: profile.link, offset: profile.epochOffsetDays });

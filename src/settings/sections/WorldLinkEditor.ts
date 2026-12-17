@@ -266,6 +266,7 @@ export function renderWorldLinkPanel(container: HTMLElement, options: WorldLinkP
         try {
             await saveWorldLink(plugin, current, made);
         } catch (error) {
+            // saveSettings has already told the author the settings weren't written.
             console.error('[Radial Timeline] Could not save the world link', error);
             linkButton.setDisabled(false);
             return;
@@ -365,8 +366,24 @@ export function renderWorldLinkCheck(container: HTMLElement, plugin: RadialTimel
     return true;
 }
 
-/** Save the link the sentence made on `profile`. */
+/**
+ * Save the link the sentence made on `profile`. If the settings can't be
+ * written, the world goes back to how it was, so a later save of other
+ * settings can't write a link the author was told wasn't saved.
+ */
 export async function saveWorldLink(plugin: RadialTimelinePlugin, profile: PlanetaryProfile, made: MadeWorldLink): Promise<void> {
+    const before = {
+        link: profile.link,
+        epochOffsetDays: profile.epochOffsetDays,
+        linkedToEarth: profile.linkedToEarth,
+        worldSchemaVersion: profile.worldSchemaVersion,
+    };
     applyWorldLink(profile, made);
-    await saveWorlds(plugin);
+    try {
+        await plugin.saveSettings();
+    } catch (error) {
+        Object.assign(profile, before);
+        throw error;
+    }
+    plugin.onSettingChanged(IMPACT_FULL);
 }

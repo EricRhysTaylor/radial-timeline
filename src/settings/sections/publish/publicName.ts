@@ -43,7 +43,7 @@ export function publicNameLine(book: Pick<BookProfile, 'title' | 'publicLabel'>,
 /** The old Public label to offer as Title: set, not the Books name, and no Title yet. */
 export function legacyLabelToOffer(book: Pick<BookProfile, 'title' | 'publicLabel'>, publishTitle: string | undefined): string | undefined {
     const label = book.publicLabel?.trim();
-    if (!label || (typeof publishTitle === 'string' && publishTitle.trim()) || label === book.title) return undefined;
+    if (!label || publishTitle?.trim() || label === book.title) return undefined;
     return label;
 }
 

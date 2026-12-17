@@ -11,7 +11,7 @@ const PUBLIC_NAME_MAX = 140;
  * its Books name.
  */
 export function chosenPublicName(book: Pick<BookProfile, 'publicLabel'>, publishTitle: string | undefined): string | undefined {
-    const name = (typeof publishTitle === 'string' ? publishTitle.trim() : '') || book.publicLabel?.trim();
+    const name = publishTitle?.trim() || book.publicLabel?.trim();
     return name ? name.slice(0, PUBLIC_NAME_MAX).trim() : undefined;
 }
 

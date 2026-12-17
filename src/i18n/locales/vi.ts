@@ -8222,7 +8222,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             home: 'Múi giờ nơi diễn ra truyện',
             pov: 'Điểm nhìn',
             pending: 'Chỉnh sửa đang chờ',
-            inquirySource: 'Inquiry',
             pulse: 'Pulse',
             passage: 'Mở đoạn văn',
             body: 'Kết quả khớp trong bản thảo',

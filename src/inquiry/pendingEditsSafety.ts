@@ -27,8 +27,11 @@ export function isInquiryLine(line: string): boolean {
     return line.includes(INQUIRY_BRIEF_LINK_TOKEN) || INQUIRY_BRIEF_ID_TOKEN_RE.test(line);
 }
 
+/** The brief a line written by Inquiry links to: an IB id or an "Inquiry Brief — …" note. */
+export const INQUIRY_BRIEF_TARGET = String.raw`IB-\d{6}-\d{4}(?:-[A-Za-z0-9]+)?|Inquiry Brief — [^\]|]+`;
+
 const INQUIRY_MARKER_REGEX =
-    /^(\[\[(?:IB-\d{6}-\d{4}(?:-[A-Za-z0-9]+)?|Inquiry Brief — [^\]|]+)(?:\|[^\]]+)?\]\])(?:\s+(?:—\s+)?.+)?$/;
+    new RegExp(String.raw`^(\[\[(?:${INQUIRY_BRIEF_TARGET})(?:\|[^\]]+)?\]\])(?:\s+(?:—\s+)?.+)?$`);
 
 function extractInquiryMarker(line: string): string | null {
     const normalized = normalizeInquiryLinkLine(line).trim();

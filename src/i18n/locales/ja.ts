@@ -8216,7 +8216,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             home: '舞台のタイムゾーン',
             pov: '視点',
             pending: '保留中の編集',
-            inquirySource: 'Inquiry',
             pulse: 'Pulse',
             passage: '該当箇所を開く',
             body: '原稿内の一致',

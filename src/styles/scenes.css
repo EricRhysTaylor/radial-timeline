@@ -1244,7 +1244,8 @@ a.ert-pending-source:hover {
   vector-effect: non-scaling-stroke;
 }
 .radial-timeline-container[data-ert-preview="pinned"] .rt-scene-group:hover .rt-scene-title,
-.radial-timeline-container[data-ert-preview="pinned"] :is([data-mode=narrative], [data-mode=progress], [data-mode=chronologue]) .rt-scene-title.rt-selected {
+.radial-timeline-container[data-ert-preview="pinned"] :is([data-mode=narrative], [data-mode=progress]) .rt-scene-title.rt-selected,
+.radial-timeline-container[data-ert-preview="pinned"] [data-mode=chronologue] .rt-scene-title-use.rt-selected {
   font-weight: var(--font-bold);
 }
 .ert-scene-expansion-outline {

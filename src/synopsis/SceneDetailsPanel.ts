@@ -25,7 +25,7 @@ import { latestGossamerScore } from '../utils/gossamer';
 import { pulseRow, selectSavedPulseBlocks, isOverdueAndIncomplete, type SavedPulseKey } from './SynopsisData';
 import { formatSceneDetailDate, numericDateMatches, planetaryLineFor, planetaryParts, sceneFields, type DetailField } from './sceneDetails';
 import { SCENE_PIN_SHAPE, chronologuePin, sceneNavigation, previewBox, previewHintArc, previewHintBacking, previewSection } from './sceneNavigation';
-import { hoversWhilePinned, markChronologueSides, markSceneBorderHover } from './previewSides';
+import { tracesHoveredScene, markChronologueSides, markSceneBorderHover } from './previewSides';
 import { pendingEditLines } from './pendingEdits';
 
 function button(parent: HTMLElement, icon: string, name: string, click: (event: MouseEvent) => void) {
@@ -152,7 +152,7 @@ export class SceneDetails {
     private modifyTimer: number | null = null;
     private keydownDoc?: Document;
     private keydownHandler?: (event: KeyboardEvent) => void;
-    onPinStateChange?: (state: 'pinned' | 'unpinned', hovered?: Element) => void;
+    onPinStateChange?: (state: 'pinned' | 'unpinned' | 'stepped', hovered?: Element) => void;
 
     constructor(private view: RadialTimelineView) {}
 
@@ -331,7 +331,7 @@ export class SceneDetails {
             this.right = Math.cos(angle) < 0;
         }
         this.pinned = file;
-        if (!hoversWhilePinned(this.view.currentMode)) this.hoverPath = undefined;
+        if (!tracesHoveredScene(this.view.currentMode)) this.hoverPath = undefined;
         this.svg?.classList.remove('rt-global-fade', 'scene-hover');
         if (this.view.currentMode !== 'gossamer') {
             this.svg?.querySelectorAll('.rt-non-selected, .rt-selected').forEach(el => el.classList.remove('rt-non-selected', 'rt-selected'));
@@ -343,7 +343,7 @@ export class SceneDetails {
     private close() {
         // Read the path back from the scene still under the pointer: a pin
         // can outlive the hovered path (step() forgets it).
-        const hoverPath = this.hovered && hoversWhilePinned(this.view.currentMode)
+        const hoverPath = this.hovered && tracesHoveredScene(this.view.currentMode)
             ? decodeURIComponent(this.hovered.getAttribute('data-path') || '') : undefined;
         const hovered = hoverPath && this.view.sceneData.some(scene => scene.path === hoverPath) ? this.hovered : undefined;
         const group = hovered ?? (this.pinned && this.groups.get(this.pinned.path)?.[0]);
@@ -385,6 +385,7 @@ export class SceneDetails {
         this.hoverPath = this.hovered = undefined;
         this.pinned = file;
         this.changeScene();
+        this.onPinStateChange?.('stepped');
     }
 
     private changeScene(focus = true) {
@@ -920,7 +921,7 @@ export class SceneDetails {
 
     private notes(body: HTMLElement, scene: TimelineItem, path: string, linked: boolean) {
         const notes = body.createDiv({ cls: 'ert-reference-notices' });
-        const edits = pendingEditLines(scene.pendingEdits);
+        const edits = pendingEditLines(scene.pendingEdits, path.split('/').pop()?.replace(/\.md$/i, ''));
         if (edits.length) {
             const line = notice(notes, 'pending', { icon: 'pencil', label: t('ui.sceneDetails.pending') });
             const copy = line.querySelector<HTMLElement>('.ert-reference-notice-copy');

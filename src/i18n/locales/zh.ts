@@ -8217,7 +8217,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             home: '故事发生地时区',
             pov: '视角',
             pending: '待处理编辑',
-            inquirySource: 'Inquiry',
             pulse: 'Pulse',
             passage: '打开段落',
             body: '手稿中的匹配项',

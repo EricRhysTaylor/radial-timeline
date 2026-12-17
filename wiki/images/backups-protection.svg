@@ -9,7 +9,7 @@
       .name { font-size: 33px; font-weight: 400; letter-spacing: -0.3px; }
       .what { font-size: 19px; font-style: italic; font-weight: 400; }
       .line { font-size: 18px; font-weight: 400; }
-      .label { font-family: "Geist Mono", ui-monospace, Menlo, monospace; font-size: 11.5px; font-weight: 500; letter-spacing: 1.6px; fill: #1C1914; fill-opacity: 0.72; }
+      .label { font-family: "Geist Mono", ui-monospace, Menlo, monospace; font-size: 14px; font-weight: 500; letter-spacing: 1.6px; fill: #1C1914; fill-opacity: 0.72; }
       .centre { font-size: 50px; font-weight: 400; letter-spacing: -0.8px; }
       .centreSub { font-size: 18px; font-style: italic; }
       .light { mix-blend-mode: screen; }
@@ -52,20 +52,20 @@
   <!-- Sync -->
   <text class="t name" x="650" y="214">Sync</text>
   <text class="t what" x="650" y="244">Obsidian Sync or iCloud</text>
-  <text class="t line" x="650" y="288"><tspan class="label">YES</tspan><tspan dx="9">a broken or lost computer</tspan></text>
-  <text class="t line" x="650" y="316"><tspan class="label">NO</tspan><tspan dx="9">a mistake copies everywhere</tspan></text>
+  <text class="t line" x="650" y="288"><tspan class="label">YES</tspan><tspan dx="10">a broken or lost computer</tspan></text>
+  <text class="t line" x="650" y="316"><tspan class="label">NO</tspan><tspan dx="10">a mistake copies everywhere</tspan></text>
 
   <!-- Backup at home -->
   <text class="t name" x="400" y="652">Backup at home</text>
   <text class="t what" x="400" y="682">a drive or Time Machine</text>
-  <text class="t line" x="400" y="726"><tspan class="label">YES</tspan><tspan dx="9">mistakes, deleted files</tspan></text>
-  <text class="t line" x="400" y="754"><tspan class="label">NO</tspan><tspan dx="9">fire or theft</tspan></text>
+  <text class="t line" x="400" y="726"><tspan class="label">YES</tspan><tspan dx="10">mistakes, deleted files</tspan></text>
+  <text class="t line" x="400" y="754"><tspan class="label">NO</tspan><tspan dx="10">fire or theft</tspan></text>
 
   <!-- Backup online -->
   <text class="t name" x="900" y="652">Backup online</text>
   <text class="t what" x="900" y="682">an online backup service</text>
-  <text class="t line" x="900" y="726"><tspan class="label">YES</tspan><tspan dx="9">fire, theft, flood</tspan></text>
-  <text class="t line" x="900" y="754"><tspan class="label">NO</tspan><tspan dx="9">a quick restore</tspan></text>
+  <text class="t line" x="900" y="726"><tspan class="label">YES</tspan><tspan dx="10">fire, theft, flood</tspan></text>
+  <text class="t line" x="900" y="754"><tspan class="label">NO</tspan><tspan dx="10">a quick restore</tspan></text>
 
   <!-- All three -->
   <text class="t centre" x="650" y="555">100%</text>

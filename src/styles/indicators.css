@@ -24,11 +24,13 @@
    VERSION INDICATOR
    Bottom-left corner version display with update alert
    ============================================================================= */
+.rt-apr-indicator,
 .rt-version-indicator {
   cursor: pointer;
   opacity: 0.85;
 }
 
+.rt-apr-indicator:hover,
 .rt-version-indicator:hover {
   opacity: 1;
 }
@@ -340,12 +342,7 @@
    Styled like update indicator - pulsing icon, text reveals on hover.
    ============================================================================= */
 .rt-apr-indicator {
-  cursor: pointer;
-  opacity: 0.85;
-}
-
-.rt-apr-indicator:hover {
-  opacity: 1;
+  --_refresh-color: var(--text-error, #ef4444);
 }
 
 /* Text styles - matches version text, pulses by default */
@@ -356,15 +353,15 @@
   dominant-baseline: baseline;
   letter-spacing: 0;
   pointer-events: none;
-  fill: var(--text-error, #ef4444);
+  fill: var(--_refresh-color);
   opacity: 1;
   transition: opacity 0.2s ease, fill 0.2s ease;
 }
 
 /* Alert icon - pulsing like update indicator */
 .rt-apr-alert-icon {
-  color: var(--text-error, #ef4444);
-  stroke: var(--text-error, #ef4444);
+  color: var(--_refresh-color);
+  stroke: var(--_refresh-color);
 }
 
 .rt-apr-indicator:hover .rt-apr-alert-icon {

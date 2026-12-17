@@ -31,6 +31,7 @@
   --ert-youtube-red: #FF0000;
   --ert-color-white: #ffffff;
   --rt-legacy-black: #000000;
+  --rt-accent-fallback: #705DCF;
   --rt-legacy-warning: #ff9500;
 
   /* Runtime colours – the plugin overwrites these on load */

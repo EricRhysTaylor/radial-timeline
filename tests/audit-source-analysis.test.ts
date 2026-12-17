@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cssClassNames, measureFunctions, dynamicClassPatterns } from '../scripts/audit/source-analysis.mjs';
+import { cssClassNames, legacyClassRules, measureFunctions, dynamicClassPatterns } from '../scripts/audit/source-analysis.mjs';
 
 describe('audit source analysis', () => {
     it('finds classes inside responsive rules without treating values as selectors', () => {
@@ -10,6 +10,21 @@ describe('audit source analysis', () => {
             '} }'
         ].join('\n');
         expect([...cssClassNames(css, 'nested.css')]).toEqual(['root', 'first', 'second']);
+    });
+
+    it('counts legacy rules once across lists and pseudo-classes, ignoring comments and attributes', () => {
+        const css = [
+            '/* See rt-ui.css and .rt-sample */ .ert-panel { color: var(--rt-text); }',
+            '.apr-rt-attribution[data-name=".rt-literal"] { fill: white; }',
+            '.rt-label, .ert-title { display: flex; }',
+            '@media screen { .ert-pane :is(.rt-active, .rt-hover) { opacity: 1; } }',
+            '.rt-card:is(:hover, :focus-visible) { color: red; }',
+        ].join('\n');
+        expect(legacyClassRules(css, 'sample.css')).toEqual([
+            { line: 3, selector: '.rt-label, .ert-title' },
+            { line: 4, selector: '.ert-pane :is(.rt-active, .rt-hover)' },
+            { line: 5, selector: '.rt-card:is(:hover, :focus-visible)' },
+        ]);
     });
 
     it('measures multiline destructured signatures and nested closures exactly', () => {

@@ -1,34 +1,28 @@
-.rt-drop-target-arc {
-  stroke: var(--rt-drag-stroke-color, var(--interactive-accent, #705DCF));
+:is(.rt-drop-target-arc, .rt-drop-target-tick) {
+  stroke: var(--rt-drag-stroke-color, var(--interactive-accent, var(--rt-accent-fallback)));
   stroke-width: 4px;
   stroke-linecap: round;
   fill: none;
+}
+
+.rt-drop-target-arc {
   opacity: 0.9;
 }
 
-/* Hide arc/tick when not in use - use visibility for SVG */
-.rt-drop-target-arc.ert-hidden,
-.rt-drop-target-tick.ert-hidden {
+:is(.rt-drop-target-arc, .rt-drop-target-tick).ert-hidden {
   visibility: hidden;
   stroke: none;
   opacity: 0;
 }
 
-.rt-drop-target-tick {
-  stroke: var(--rt-drag-stroke-color, var(--interactive-accent, #705DCF));
-  stroke-width: 4px;
-  stroke-linecap: round;
-  fill: none;
-}
-
 .rt-drop-target .rt-number-square,
+.rt-scene-path.rt-drop-target,
 .rt-number-square.rt-drop-target {
   stroke: var(--interactive-accent, #5e81ff);
   stroke-width: 2px;
 }
 
 .rt-scene-path.rt-drop-target {
-  stroke: var(--interactive-accent, #5e81ff);
   stroke-width: 3px;
 }
 
@@ -119,4 +113,4 @@
 }
 
 /* A note is inserted after this scene; outline only the target wedge. */
-.ert-note-drop-scene-outline { fill: none; stroke: var(--interactive-accent, #705dcf); stroke-width: 3px; vector-effect: non-scaling-stroke; stroke-linejoin: round; pointer-events: none; }
+.ert-note-drop-scene-outline { fill: none; stroke: var(--interactive-accent, var(--rt-accent-fallback)); stroke-width: 3px; vector-effect: non-scaling-stroke; stroke-linejoin: round; pointer-events: none; }

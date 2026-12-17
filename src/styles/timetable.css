@@ -1552,18 +1552,31 @@
 .ert-timetable .ert-timetable-panels__panel { height: auto; cursor: default; }
 .ert-timetable .ert-timetable-panels:not(.is-outline) .ert-timetable-panels__panel.is-sketch { border-style: dashed; }
 .ert-timetable .ert-timetable-panels:not(.is-outline) .ert-timetable-panels__panel.is-current { outline: 2px solid var(--interactive-accent); outline-offset: -2px; }
-.ert-timetable button.ert-timetable-panels__promote { position: absolute; z-index: 3; top: 4px; right: 36px; width: 28px; height: 28px; padding: 5px; color: var(--text-muted); background: transparent; box-shadow: none; opacity: 0; }
+.ert-timetable button:is(.ert-timetable-panels__promote, .ert-timetable-panels__open, .ert-timetable-panels__place-focus) {
+    position: absolute;
+    width: 28px;
+    height: 28px;
+    padding: 5px;
+    color: var(--text-muted);
+}
+.ert-timetable button:is(.ert-timetable-panels__promote, .ert-timetable-panels__place-focus) {
+    z-index: 3;
+    top: var(--size-4-1);
+    right: var(--size-4-9);
+    opacity: 0;
+}
+.ert-timetable button:is(.ert-timetable-panels__promote, .ert-timetable-panels__open) { background: transparent; box-shadow: none; }
+
 .ert-timetable .ert-timetable-panels__panel:hover .ert-timetable-panels__promote,
 .ert-timetable .ert-timetable-panels__panel:focus-within .ert-timetable-panels__promote { opacity: 1; }
-.ert-timetable button.ert-timetable-panels__promote:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
+.ert-timetable button:is(.ert-timetable-panels__promote, .ert-timetable-panels__open):hover { color: var(--text-normal); background: var(--background-modifier-hover); }
 .ert-timetable .ert-timetable-panels__panel.is-linked {
   background: color-mix(in srgb, var(--ert-timetable-link-color, var(--interactive-accent)) 30%, transparent);
   box-shadow: inset 4px 0 0 var(--ert-timetable-link-color, var(--interactive-accent));
 }
 .ert-timetable-panels__header, .ert-timetable-panels__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-4-2); }
 .ert-timetable-panels__header { padding-right: 24px; }
-.ert-timetable button.ert-timetable-panels__open { position: absolute; top: var(--size-4-3); right: var(--size-4-3); width: 28px; height: 28px; padding: 5px; color: var(--text-muted); background: transparent; box-shadow: none; }
-.ert-timetable button.ert-timetable-panels__open:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
+.ert-timetable button.ert-timetable-panels__open { top: var(--size-4-3); right: var(--size-4-3); }
 .ert-timetable .ert-timetable-panels__cover { position: relative; flex: 0 0 88px; width: 88px; height: 88px; padding: 0; overflow: hidden; border: 2px solid var(--ert-timetable-link-color, var(--ert-timetable-portrait-color, var(--background-modifier-border))); border-radius: var(--radius-s); background: var(--background-secondary); box-shadow: none; }
 .ert-timetable-panels__cover-image { width: 100%; height: 100%; object-fit: cover; object-position: var(--ert-image-x, 50%) var(--ert-image-y, 50%); display: block; }
 .ert-timetable-panels__cover.is-missing .ert-timetable-panels__cover-image { visibility: hidden; }
@@ -1906,7 +1919,7 @@
 .ert-timetable .ert-timetable-panels:not(.is-outline) .is-sketch.has-drawer .ert-timetable-panels__watermark { display: none; }
 .ert-timetable__compact-menu { gap: 7px; }
 .ert-timetable .has-landscape-portrait .ert-timetable-panels__cover { flex-basis: 120px; width: 120px; }
-.ert-timetable button.ert-timetable-panels__place-focus { position: absolute; z-index: 3; top: 4px; right: 36px; width: 28px; height: 28px; padding: 5px; color: var(--text-muted); background: var(--background-primary); opacity: 0; }
+.ert-timetable button.ert-timetable-panels__place-focus { background: var(--background-primary); }
 .ert-timetable .has-place-background:hover .ert-timetable-panels__place-focus,
 .ert-timetable .has-place-background:focus-within .ert-timetable-panels__place-focus { opacity: 1; }
 .ert-canvas-story-card.has-landscape-portrait .ert-canvas-story-card__art { width: 104px; flex-basis: 104px; }

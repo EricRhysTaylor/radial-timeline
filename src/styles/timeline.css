@@ -185,26 +185,11 @@
 /* Use .non-selected class for faded state (consistent with other elements) */
 .rt-subplot-ring-label-text.rt-non-selected {
   opacity: .1;
-  /* Corrected opacity back to 30% */
 }
 
-/* Hide subplot ring labels in Gossamer mode AND on hover */
-.radial-timeline-svg[data-gossamer-mode="true"] .rt-subplot-ring-label-text {
-  opacity: 0;
-}
-
-.radial-timeline-svg.scene-hover .rt-subplot-ring-label-text,
-.radial-timeline-svg.ert-scene-spotlight .rt-subplot-ring-label-text {
-  opacity: 0;
-}
-
-/* Hide subplot ring labels in shift mode (top left quadrant) */
-.radial-timeline-svg[data-shift-mode="active"] .rt-subplot-ring-label-text {
-  opacity: 0;
-}
-
-/* Hide subplot ring labels in runtime mode (top left quadrant behavior) */
-.radial-timeline-svg[data-runtime-view="true"] .rt-subplot-ring-label-text {
+/* Keep ring labels out of the way while inspecting scenes or overlays. */
+.radial-timeline-svg:is([data-gossamer-mode="true"], .scene-hover, .ert-scene-spotlight,
+    [data-shift-mode="active"], [data-shift-mode="alien"], [data-runtime-view="true"]) .rt-subplot-ring-label-text {
   opacity: 0;
 }
 
@@ -399,17 +384,16 @@
   opacity: 0.15;
 }
 
-/* Shift mode: Style the number squares and text to match the grayed-out scenes */
-.radial-timeline-svg[data-shift-mode="active"] .rt-number-square {
+/* Match the open, edited and graded states at their existing specificity. */
+.radial-timeline-svg[data-shift-mode="active"] .rt-number-square,
+.radial-timeline-svg[data-shift-mode="active"] .rt-number-square:is(.rt-scene-is-open, .rt-has-edits):not(.rt-shift-active) {
   fill: var(--interactive-normal);
-  /* Dark gray background */
   stroke: none;
-  /* Remove any borders */
 }
 
-.radial-timeline-svg[data-shift-mode="active"] .rt-number-text {
+.radial-timeline-svg[data-shift-mode="active"] .rt-number-text,
+.radial-timeline-svg[data-shift-mode="active"] .rt-number-text:is(.rt-scene-is-open, .rt-has-edits, .rt-grade-A, .rt-grade-B, .rt-grade-C):not(.rt-shift-active) {
   fill: var(--text-muted);
-  /* Muted to the spoke lines' level, like the faded scenes */
   opacity: 0.25;
 }
 
@@ -422,30 +406,6 @@
 
 .radial-timeline-svg[data-shift-mode="active"] .rt-scene-title-use.rt-shift-active {
   opacity: 1;
-}
-
-.radial-timeline-svg[data-shift-mode="active"] .rt-number-square.rt-scene-is-open:not(.rt-shift-active) {
-  fill: var(--interactive-normal);
-  stroke: none;
-}
-
-.radial-timeline-svg[data-shift-mode="active"] .rt-number-text.rt-scene-is-open:not(.rt-shift-active) {
-  fill: var(--text-muted);
-  opacity: 0.25;
-}
-
-/* Shift mode: Mute pending edits and grade colors when not active */
-.radial-timeline-svg[data-shift-mode="active"] .rt-number-square.rt-has-edits:not(.rt-shift-active) {
-  fill: var(--interactive-normal);
-  stroke: none;
-}
-
-.radial-timeline-svg[data-shift-mode="active"] .rt-number-text.rt-has-edits:not(.rt-shift-active),
-.radial-timeline-svg[data-shift-mode="active"] .rt-number-text.rt-grade-A:not(.rt-shift-active),
-.radial-timeline-svg[data-shift-mode="active"] .rt-number-text.rt-grade-B:not(.rt-shift-active),
-.radial-timeline-svg[data-shift-mode="active"] .rt-number-text.rt-grade-C:not(.rt-shift-active) {
-  fill: var(--text-muted);
-  opacity: 0.25;
 }
 
 /* Shift mode: Hover/selected scenes restore full opacity and disable transition */
@@ -497,6 +457,7 @@
   pointer-events: none;
 }
 
+.rt-elapsed-endpoint-marker,
 .rt-elapsed-arc-path {
   fill: none;
   stroke: var(--rt-publishStageColors-Zero);
@@ -505,11 +466,7 @@
 }
 
 .rt-elapsed-endpoint-marker {
-  fill: none;
-  stroke: var(--rt-publishStageColors-Zero);
-  stroke-width: 3px;
   stroke-linecap: round;
-  pointer-events: none;
 }
 
 /* When field warning tooltip */
@@ -545,31 +502,22 @@
   stroke-width: 1px;
 }
 
-/* 2. Base State: Number Squares very muted (like shift mode but with slight red tint) */
-.radial-timeline-svg[data-shift-mode="alien"] .rt-number-square {
+/* Preserve the mode tint through selection, editing, grading and hover. */
+.radial-timeline-svg[data-shift-mode="alien"] .rt-number-square,
+.radial-timeline-svg[data-shift-mode="alien"] .rt-number-square:is(.rt-scene-is-open, .rt-has-edits):not(.rt-shift-active),
+.radial-timeline-svg[data-shift-mode="alien"].scene-hover .rt-number-square,
+.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"]:is(:hover, .rt-shift-hover) .rt-number-square,
+.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"] .rt-number-square.rt-shift-locked {
   fill: var(--interactive-normal);
   stroke: none;
   opacity: 0.5;
 }
 
-.radial-timeline-svg[data-shift-mode="alien"] .rt-number-text {
-  fill: rgba(200, 50, 50, 0.8);
-  opacity: 0.7;
-}
-
-/* Alien mode: Mute open scenes, pending edits, and grade colors when not active */
-.radial-timeline-svg[data-shift-mode="alien"] .rt-number-square.rt-scene-is-open:not(.rt-shift-active),
-.radial-timeline-svg[data-shift-mode="alien"] .rt-number-square.rt-has-edits:not(.rt-shift-active) {
-  fill: var(--interactive-normal);
-  stroke: none;
-  opacity: 0.5;
-}
-
-.radial-timeline-svg[data-shift-mode="alien"] .rt-number-text.rt-scene-is-open:not(.rt-shift-active),
-.radial-timeline-svg[data-shift-mode="alien"] .rt-number-text.rt-has-edits:not(.rt-shift-active),
-.radial-timeline-svg[data-shift-mode="alien"] .rt-number-text.rt-grade-A:not(.rt-shift-active),
-.radial-timeline-svg[data-shift-mode="alien"] .rt-number-text.rt-grade-B:not(.rt-shift-active),
-.radial-timeline-svg[data-shift-mode="alien"] .rt-number-text.rt-grade-C:not(.rt-shift-active) {
+.radial-timeline-svg[data-shift-mode="alien"] .rt-number-text,
+.radial-timeline-svg[data-shift-mode="alien"] .rt-number-text:is(.rt-scene-is-open, .rt-has-edits, .rt-grade-A, .rt-grade-B, .rt-grade-C):not(.rt-shift-active),
+.radial-timeline-svg[data-shift-mode="alien"].scene-hover .rt-number-text,
+.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"]:is(:hover, .rt-shift-hover) .rt-number-text,
+.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"] .rt-number-text.rt-shift-locked {
   fill: rgba(200, 50, 50, 0.8);
   opacity: 0.7;
 }
@@ -581,7 +529,7 @@
 }
 
 /* 4. Month spokes: Muted red tint (increased visibility to match SHIFT) */
-.radial-timeline-svg[data-shift-mode="alien"] .rt-month-spoke-line {
+.radial-timeline-svg[data-shift-mode="alien"] :is(.rt-month-spoke-line, .rt-chronological-tick-major, .rt-chronological-tick-minor) {
   stroke: rgba(180, 60, 60, 0.5);
 }
 
@@ -598,16 +546,6 @@
   paint-order: stroke fill;
 }
 
-.radial-timeline-svg[data-shift-mode="alien"] .rt-chronological-tick-major,
-.radial-timeline-svg[data-shift-mode="alien"] .rt-chronological-tick-minor {
-  stroke: rgba(180, 60, 60, 0.5);
-}
-
-/* 5. Subplot Headlines: Hidden in Alien Mode (like Shift mode) */
-.radial-timeline-svg[data-shift-mode="alien"] .rt-subplot-ring-label-text {
-  opacity: 0;
-}
-
 /* 6. Hover State: Full Opacity, Brighter Red */
 .radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"]:hover,
 .radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"].rt-shift-hover,
@@ -616,40 +554,11 @@
   transition: none;
 }
 
-.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"]:hover .rt-scene-path,
-.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"].rt-shift-hover .rt-scene-path,
+.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"]:is(:hover, .rt-shift-hover) .rt-scene-path,
 .radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"] .rt-scene-path.rt-shift-locked {
   fill: var(--text-error);
   stroke: var(--text-error);
   stroke-width: 2px;
-}
-
-/* Alien scene-hover (global .scene-hover flag): keep AI grade squares/text tinted */
-.radial-timeline-svg[data-shift-mode="alien"].scene-hover .rt-number-square {
-  fill: var(--interactive-normal);
-  stroke: none;
-  opacity: 0.5;
-}
-
-.radial-timeline-svg[data-shift-mode="alien"].scene-hover .rt-number-text {
-  fill: rgba(200, 50, 50, 0.8);
-  opacity: 0.7;
-}
-
-/* Alien hover: keep number squares/text tinted instead of turning white */
-.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"]:hover .rt-number-square,
-.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"].rt-shift-hover .rt-number-square,
-.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"] .rt-number-square.rt-shift-locked {
-  fill: var(--interactive-normal);
-  stroke: none;
-  opacity: 0.5;
-}
-
-.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"]:hover .rt-number-text,
-.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"].rt-shift-hover .rt-number-text,
-.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"] .rt-number-text.rt-shift-locked {
-  fill: rgba(200, 50, 50, 0.8);
-  opacity: 0.7;
 }
 
 /* 7. Active Number Square in Alien Mode */
@@ -699,31 +608,22 @@
   stroke-width: 1px;
 }
 
-/* 3. Number Squares with blue-muted styling */
-.radial-timeline-svg[data-runtime-view="true"] .rt-number-square {
+/* Preserve the mode tint through selection, editing, grading and hover. */
+.radial-timeline-svg[data-runtime-view="true"] .rt-number-square,
+.radial-timeline-svg[data-runtime-view="true"] .rt-number-square:is(.rt-scene-is-open, .rt-has-edits),
+.radial-timeline-svg[data-runtime-view="true"].scene-hover .rt-number-square,
+.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"]:is(:hover, .rt-shift-hover) .rt-number-square,
+.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"] .rt-number-square.rt-shift-locked {
   fill: var(--interactive-normal);
   stroke: none;
   opacity: 0.6;
 }
 
-.radial-timeline-svg[data-runtime-view="true"] .rt-number-text {
-  fill: rgba(60, 140, 200, 0.9);
-  opacity: 0.8;
-}
-
-/* Runtime mode: Mute open scenes, pending edits, and grade colors */
-.radial-timeline-svg[data-runtime-view="true"] .rt-number-square.rt-scene-is-open,
-.radial-timeline-svg[data-runtime-view="true"] .rt-number-square.rt-has-edits {
-  fill: var(--interactive-normal);
-  stroke: none;
-  opacity: 0.6;
-}
-
-.radial-timeline-svg[data-runtime-view="true"] .rt-number-text.rt-scene-is-open,
-.radial-timeline-svg[data-runtime-view="true"] .rt-number-text.rt-has-edits,
-.radial-timeline-svg[data-runtime-view="true"] .rt-number-text.rt-grade-A,
-.radial-timeline-svg[data-runtime-view="true"] .rt-number-text.rt-grade-B,
-.radial-timeline-svg[data-runtime-view="true"] .rt-number-text.rt-grade-C {
+.radial-timeline-svg[data-runtime-view="true"] .rt-number-text,
+.radial-timeline-svg[data-runtime-view="true"] .rt-number-text:is(.rt-scene-is-open, .rt-has-edits, .rt-grade-A, .rt-grade-B, .rt-grade-C),
+.radial-timeline-svg[data-runtime-view="true"].scene-hover .rt-number-text,
+.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"]:is(:hover, .rt-shift-hover) .rt-number-text,
+.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"] .rt-number-text.rt-shift-locked {
   fill: rgba(60, 140, 200, 0.9);
   opacity: 0.8;
 }
@@ -735,7 +635,7 @@
 }
 
 /* 5. Month spokes: Blue tint */
-.radial-timeline-svg[data-runtime-view="true"] .rt-month-spoke-line {
+.radial-timeline-svg[data-runtime-view="true"] :is(.rt-month-spoke-line, .rt-chronological-tick-major, .rt-chronological-tick-minor) {
   stroke: rgba(60, 120, 180, 0.5);
 }
 
@@ -755,11 +655,6 @@
 /* Runtime mode: boundary labels keep their Zero/Press stage colors */
 /* (No override needed - base styles apply) */
 
-.radial-timeline-svg[data-runtime-view="true"] .rt-chronological-tick-major,
-.radial-timeline-svg[data-runtime-view="true"] .rt-chronological-tick-minor {
-  stroke: rgba(60, 120, 180, 0.5);
-}
-
 /* 6. Hover State: Full Opacity, Brighter Blue with glow (matches ALT red glow pattern) */
 .radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"]:hover,
 .radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"].rt-shift-hover,
@@ -768,8 +663,7 @@
   transition: none;
 }
 
-.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"]:hover .rt-scene-path,
-.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"].rt-shift-hover .rt-scene-path,
+.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"]:is(:hover, .rt-shift-hover) .rt-scene-path,
 .radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"] .rt-scene-path.rt-shift-locked {
   fill: rgba(80, 160, 255, 1);
   stroke: rgba(80, 160, 255, 1);
@@ -796,51 +690,12 @@
   transition: fill 0.2s ease;
 }
 
-/* Hover state - Runtime blue fill */
-.rt-runtime-button:hover .rt-runtime-icon-bg {
+.rt-runtime-button:is(:hover, .rt-runtime-mode-active) .rt-runtime-icon-bg {
   fill: rgba(60, 140, 220, 0.85);
 }
 
-.rt-runtime-button:hover .rt-runtime-lucide-icon {
+.rt-runtime-button:is(:hover, .rt-runtime-mode-active) .rt-runtime-lucide-icon {
   stroke: var(--text-on-accent);
-}
-
-/* Active state - Runtime blue fill */
-.rt-runtime-button.rt-runtime-mode-active .rt-runtime-icon-bg {
-  fill: rgba(60, 140, 220, 0.85);
-}
-
-.rt-runtime-button.rt-runtime-mode-active .rt-runtime-lucide-icon {
-  stroke: var(--text-on-accent);
-}
-
-/* Runtime hover: keep number squares/text tinted instead of turning white */
-/* High specificity via attribute + attribute + class chain */
-.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"]:hover .rt-number-square,
-.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"].rt-shift-hover .rt-number-square,
-.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"] .rt-number-square.rt-shift-locked {
-  fill: var(--interactive-normal);
-  stroke: none;
-  opacity: 0.6;
-}
-
-.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"]:hover .rt-number-text,
-.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"].rt-shift-hover .rt-number-text,
-.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"] .rt-number-text.rt-shift-locked {
-  fill: rgba(60, 140, 200, 0.9);
-  opacity: 0.8;
-}
-
-/* Runtime scene-hover (global .scene-hover flag): keep AI grade squares/text tinted */
-.radial-timeline-svg[data-runtime-view="true"].scene-hover .rt-number-square {
-  fill: var(--interactive-normal);
-  stroke: none;
-  opacity: 0.6;
-}
-
-.radial-timeline-svg[data-runtime-view="true"].scene-hover .rt-number-text {
-  fill: rgba(60, 140, 200, 0.9);
-  opacity: 0.8;
 }
 
 /* 9. Runtime Total display in grid footer - matches center-key-text size (18px) */
@@ -2744,7 +2599,6 @@
 .ert-timeline-desk-lamps[hidden] {
   display: none;
 }
-
 
 /* The living list: a friend on a break is dimmed; a lamp-off bulletin is
    quieter still. */

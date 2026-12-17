@@ -72,13 +72,13 @@
 
 /* Drag source outline */
 .number-square-group.rt-drag-source .rt-number-square {
-  stroke: var(--rt-number-stroke-color, var(--scene-color, #705DCF));
+  stroke: var(--rt-number-stroke-color, var(--scene-color, var(--rt-accent-fallback)));
   stroke-width: 10px;
 }
 
 /* Drop target outline - uses color from dragged source */
 .number-square-group.rt-drop-target .rt-number-square {
-  stroke: var(--rt-drag-stroke-color, var(--rt-number-stroke-color, var(--scene-color, #705DCF)));
+  stroke: var(--rt-drag-stroke-color, var(--rt-number-stroke-color, var(--scene-color, var(--rt-accent-fallback))));
   stroke-width: 10px;
 }
 
@@ -95,7 +95,7 @@
 
 /* Void cell drop target highlight - fill only, no stroke to avoid visual artifacts */
 .radial-timeline-svg[data-mode="narrative"] .rt-void-cell.rt-drop-target {
-  fill: var(--rt-drag-stroke-color, var(--interactive-accent, #705DCF));
+  fill: var(--rt-drag-stroke-color, var(--interactive-accent, var(--rt-accent-fallback)));
   fill-opacity: 0.35;
   stroke: none;
   stroke-width: 0;
@@ -104,7 +104,7 @@
 /* Scene group drag source styling - when dragging from scene cell */
 /* Fill with drag arc color instead of border to indicate drag source */
 .radial-timeline-svg[data-mode="narrative"] .rt-scene-group.rt-drag-source .rt-scene-path {
-  fill: var(--rt-drag-stroke-color, var(--interactive-accent, #705DCF));
+  fill: var(--rt-drag-stroke-color, var(--interactive-accent, var(--rt-accent-fallback)));
   fill-opacity: 1;
 }
 
@@ -202,13 +202,13 @@
 
 .rt-number-square.rt-selected {
   transform: none;
-  stroke: var(--rt-number-stroke-color, var(--scene-color, #705DCF));
+  stroke: var(--rt-number-stroke-color, var(--scene-color, var(--rt-accent-fallback)));
 }
 
 .rt-number-square.rt-scene-is-open.rt-selected {
-  stroke: var(--rt-number-stroke-color, var(--scene-color, #705DCF));
+  stroke: var(--rt-number-stroke-color, var(--scene-color, var(--rt-accent-fallback)));
   stroke-width: 6px;
-  fill: var(--interactive-accent, #705DCF);
+  fill: var(--interactive-accent, var(--rt-accent-fallback));
 }
 
 .rt-number-square.rt-selected:not(.rt-scene-is-open) {
@@ -230,7 +230,7 @@
 }
 
 .rt-number-square.rt-scene-is-open {
-  fill: var(--interactive-accent, #705DCF);
+  fill: var(--interactive-accent, var(--rt-accent-fallback));
 }
 
 .rt-number-text.rt-scene-is-open {
@@ -281,7 +281,7 @@
 }
 
 .rt-number-square.rt-has-edits.rt-scene-is-open {
-  fill: var(--interactive-accent, #705DCF);
+  fill: var(--interactive-accent, var(--rt-accent-fallback));
 }
 
 .rt-number-square.rt-has-edits.rt-non-selected {

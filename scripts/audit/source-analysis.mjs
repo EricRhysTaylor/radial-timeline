@@ -44,12 +44,30 @@ export function dynamicClassPatterns(text, filename = 'source.ts') {
     return [...patterns].map(pattern => new RegExp(pattern));
 }
 
-/** Include rules inside media queries and containers. Ignore declarations and attribute values. */
+/** Inspect each rule once, including grouped selectors and conditional blocks. */
+function visitClassRules(text, filename, visit) {
+    postcss.parse(text, { from: filename }).walkRules(rule => {
+        const selector = rule.selector.replace(/\/\*[\s\S]*?\*\/|\[[^\]]*\]/g, '');
+        const names = Array.from(selector.matchAll(/\.(-?[_a-zA-Z][\w-]*)/g), match => match[1]);
+        visit(rule, names);
+    });
+}
+
 export function cssClassNames(text, filename) {
     const classes = new Set();
-    postcss.parse(text, { from: filename }).walkRules(rule => {
-        const selector = rule.selector.replace(/\[[^\]]*\]/g, '');
-        for (const match of selector.matchAll(/\.(-?[_a-zA-Z][\w-]*)/g)) classes.add(match[1]);
+    visitClassRules(text, filename, (_, names) => {
+        for (const name of names) classes.add(name);
     });
     return classes;
+}
+
+/** One warning per legacy rule, even when several alternatives target the same class. */
+export function legacyClassRules(text, filename) {
+    const hits = [];
+    visitClassRules(text, filename, (rule, names) => {
+        if (names.some(name => name.startsWith('rt-'))) {
+            hits.push({ line: rule.source.start.line, selector: rule.selector.replace(/\s+/g, ' ') });
+        }
+    });
+    return hits;
 }

@@ -1372,14 +1372,16 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 }
 
 .ert-manuscript-template-warning.ert-warning-error {
+  --_summary-color: var(--text-error, #ff5757);
   background: rgba(255, 87, 87, 0.15);
   border: 1px solid rgba(255, 87, 87, 0.3);
-  color: var(--text-error, #ff5757);
+  color: var(--_summary-color);
 }
 
 .ert-manuscript-template-warning.ert-warning-warning {
-  background: color-mix(in srgb, var(--text-warning, #f5a97a) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--text-warning, #f5a97a) 35%, transparent);
+  --_summary-color: var(--text-warning, #f5a97a);
+  background: color-mix(in srgb, var(--_summary-color) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--_summary-color) 35%, transparent);
   color: var(--text-normal);
 }
 
@@ -1401,14 +1403,9 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   border-color: color-mix(in srgb, var(--text-success) 28%, var(--background-modifier-border));
 }
 
-.ert-manuscript-template-warning.ert-pdf-output-summary--compact.ert-warning-warning {
-  background: color-mix(in srgb, var(--text-warning, #f5a97a) 8%, var(--background-secondary));
-  border-color: color-mix(in srgb, var(--text-warning, #f5a97a) 38%, var(--background-modifier-border));
-}
-
-.ert-manuscript-template-warning.ert-pdf-output-summary--compact.ert-warning-error {
-  background: color-mix(in srgb, var(--text-error, #ff5757) 8%, var(--background-secondary));
-  border-color: color-mix(in srgb, var(--text-error, #ff5757) 38%, var(--background-modifier-border));
+.ert-manuscript-template-warning.ert-pdf-output-summary--compact:is(.ert-warning-warning, .ert-warning-error) {
+  background: color-mix(in srgb, var(--_summary-color) 8%, var(--background-secondary));
+  border-color: color-mix(in srgb, var(--_summary-color) 38%, var(--background-modifier-border));
 }
 
 /* Compact ready form: single line with no verbose ACCESS / COMPATIBILITY rows.
@@ -1610,6 +1607,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 }
 
 .rt-tooltip {
+  --_tooltip-bg: var(--tooltip-background, var(--background-modifier-message));
   position: fixed;
   /* The show logic clears left and top before it measures. */
   left: 0;
@@ -1621,7 +1619,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   max-width: var(--tooltip-max-width, 300px);
   padding: var(--tooltip-padding, var(--size-4-2) var(--size-4-3));
   border-radius: var(--tooltip-radius, var(--radius-l));
-  background-color: var(--tooltip-background, var(--background-modifier-message));
+  background-color: var(--_tooltip-bg);
   color: var(--tooltip-color, var(--text-on-accent));
   box-shadow: var(--tooltip-shadow, var(--shadow-s));
   font-family: var(--font-interface);
@@ -1674,36 +1672,34 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   border: 5px solid transparent;
 }
 
-/* Below the target (arrow on top) */
+.rt-tooltip:is(.rt-placement-bottom, .rt-placement-top)::after {
+  left: var(--rt-tooltip-arrow, 50%);
+  transform: translateX(-50%);
+}
+
 .rt-tooltip.rt-placement-bottom::after {
   bottom: 100%;
-  left: var(--rt-tooltip-arrow, 50%);
-  transform: translateX(-50%);
-  border-bottom-color: var(--tooltip-background, var(--background-modifier-message));
+  border-bottom-color: var(--_tooltip-bg);
 }
 
-/* Above the target (arrow on the bottom) */
 .rt-tooltip.rt-placement-top::after {
   top: 100%;
-  left: var(--rt-tooltip-arrow, 50%);
-  transform: translateX(-50%);
-  border-top-color: var(--tooltip-background, var(--background-modifier-message));
+  border-top-color: var(--_tooltip-bg);
 }
 
-/* Right of the target (arrow on the left) */
+.rt-tooltip:is(.rt-placement-right, .rt-placement-left)::after {
+  top: var(--rt-tooltip-arrow, 50%);
+  transform: translateY(-50%);
+}
+
 .rt-tooltip.rt-placement-right::after {
   right: 100%;
-  top: var(--rt-tooltip-arrow, 50%);
-  transform: translateY(-50%);
-  border-right-color: var(--tooltip-background, var(--background-modifier-message));
+  border-right-color: var(--_tooltip-bg);
 }
 
-/* Left of the target (arrow on the right) */
 .rt-tooltip.rt-placement-left::after {
   left: 100%;
-  top: var(--rt-tooltip-arrow, 50%);
-  transform: translateY(-50%);
-  border-left-color: var(--tooltip-background, var(--background-modifier-message));
+  border-left-color: var(--_tooltip-bg);
 }
 
 /* Gossamer Score Entry Styles - restored from Dec 26 backup */
@@ -1860,11 +1856,11 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 @keyframes ert-gossamer-paste-flash {
   0% {
     background-color: var(--interactive-accent);
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--_paste-color) 70%, transparent);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--_feedback-color) 70%, transparent);
   }
   40% {
-    background-color: var(--_paste-color);
-    box-shadow: 0 0 0 6px color-mix(in srgb, var(--_paste-color) 30%, transparent);
+    background-color: var(--_feedback-color);
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--_feedback-color) 30%, transparent);
   }
   100% {
     background-color: var(--interactive-accent);
@@ -1876,19 +1872,19 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   animation: ert-gossamer-paste-flash 1.5s ease-out;
 }
 
-.ert-gossamer-paste-success {
-  --_paste-color: var(--color-green, #6FB971);
+:is(.ert-gossamer-paste-success, .ert-gossamer-copy-success) {
+  --_feedback-color: var(--color-green, #6FB971);
 }
 
-.ert-gossamer-paste-error {
-  --_paste-color: var(--color-red, #E55353);
+:is(.ert-gossamer-paste-error, .ert-gossamer-btn-danger-outline) {
+  --_feedback-color: var(--color-red, #E55353);
 }
 
 /* Demoted danger button — red border is the ONLY override. Theme handles
  * background, text color, hover, and focus natively so this button looks
  * like a normal button with a red outline. */
 .ert-gossamer-btn-danger-outline {
-  border: 1px solid color-mix(in srgb, var(--color-red, #E55353) 60%, var(--background-modifier-border));
+  border: 1px solid color-mix(in srgb, var(--_feedback-color) 60%, var(--background-modifier-border));
 }
 
 /* Footer buttons — normalize height so CTA buttons don't tower over regular
@@ -1906,7 +1902,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
  * succeeds for this modal session. State clears when the modal closes. */
 .ert-gossamer-copy-success,
 .ert-gossamer-copy-success:is(:hover, :focus, :focus-visible) {
-  background-color: var(--color-green, #6FB971);
+  background-color: var(--_feedback-color);
   background-image: none;
   color: var(--text-on-accent);
   box-shadow: none;

@@ -1,3 +1,4 @@
+import { legacyClassRules } from "./audit/source-analysis.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { changedFiles, writeFullReport } from "./lib/step-runner.mjs";
@@ -45,13 +46,6 @@ const RT_CLEAN_FILES = (() => {
     return new Set();
   }
 })();
-
-// Matches an rt-* class token at the START of a class name (preceded by `.`,
-// whitespace, `,`, `>`, etc.) — NOT one embedded after a hyphen. This excludes
-// `apr-rt-attribution` (APR branding emitted into exported SVGs, never legacy
-// debt) and `--rt-*` custom-property references, while still catching real
-// legacy selectors like `.rt-foo` and compounds like `.rt-a.rt-b`.
-const RT_LEGACY_TOKEN = "(?<![\\w-])rt-[a-zA-Z0-9_-]+";
 
 const args = new Set(process.argv.slice(2));
 const MODE = args.has("--strict")
@@ -320,20 +314,6 @@ for (const file of FILES.filter(exists)) {
     }
   }
 
-  // 5) Legacy prefix usage inside rt-ui.css (fail)
-  if (file.endsWith("rt-ui.css")) {
-    const legacyMatch = css.match(/\.(rt-|rt-apr-)/);
-    if (legacyMatch) {
-      addFail(
-        file,
-        "Legacy .rt-* selectors detected in rt-ui.css (backslide).",
-        legacyMatch[0],
-        "rt-in-rt-ui",
-        getLineNumber(lineStarts, legacyMatch.index || 0)
-      );
-    }
-  }
-
   // 5a) Hover-path filters (fail) — a `filter` on a :hover / .rt-selected rule
   //     forces a per-frame raster pass while the pointer moves over the
   //     timeline, which makes scene hover sluggish. Use stroke / opacity /
@@ -358,34 +338,16 @@ for (const file of FILES.filter(exists)) {
     );
   }
 
-  // 5b) Backslide guard (fail) — rt-* selectors in files that have finished
-  //     migrating off rt-* are a hard FAIL. apr-rt-* branding is exempt via
-  //     RT_LEGACY_TOKEN. See scripts/css-namespace-allowlist.json → rtCleanFiles.
+  // Check the same parsed selectors for the hard guard and the warning budget.
+  // A comment about rt-ui.css is harmless. A class before a comma still counts.
   const relPath = path.relative(ROOT, file);
-  if (RT_CLEAN_FILES.has(relPath)) {
-    const cleanRe = new RegExp(`(^|\\n)\\s*[^@{]*${RT_LEGACY_TOKEN}[^,{]*\\{`, "g");
-    for (const m of findAll(cleanRe, css)) {
-      addFail(
-        file,
-        "Legacy rt-* selector in a migrated (rt-clean) file — backslide. Use ert-* or remove.",
-        m[0].trim(),
-        "rt-clean-backslide",
-        getLineNumber(lineStarts, m.index)
-      );
-    }
-  }
-
-  // 6) Legacy rt-* selectors outside rt-ui.css (warn in migration/maintenance)
-  if (!file.endsWith("rt-ui.css")) {
-    const rtSelectorRe = new RegExp(`(^|\\n)\\s*[^@{]*${RT_LEGACY_TOKEN}[^,{]*\\{`, "g");
-    for (const m of findAll(rtSelectorRe, css)) {
-      addWarn(
-        file,
-        "Legacy .rt-* selector (legacy warning).",
-        sampleLine(m[0]),
-        "rt-legacy",
-        getLineNumber(lineStarts, m.index + m[0].length - 1)
-      );
+  for (const { line, selector } of legacyClassRules(css, file)) {
+    if (relPath === "src/styles/rt-ui.css") {
+      addFail(file, "Legacy .rt-* selectors detected in rt-ui.css (backslide).", selector, "rt-in-rt-ui", line);
+    } else if (RT_CLEAN_FILES.has(relPath)) {
+      addFail(file, "Legacy rt-* selector in a migrated file. Use ert-* or remove.", selector, "rt-clean-backslide", line);
+    } else {
+      addWarn(file, "Legacy .rt-* selector (legacy warning).", selector, "rt-legacy", line);
     }
   }
 

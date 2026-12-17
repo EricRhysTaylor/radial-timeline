@@ -242,21 +242,67 @@ describe('search and Gossamer (Eric, 2026-12-17)', () => {
         expect(box.input.focus).toHaveBeenCalledOnce();
     });
 
-    it('marks the wheel while a search has matches, so the other squares can dim', () => {
+    it('turns search off when the mode changes through the view, not only when asked directly', () => {
+        const box = searchBox();
+        Object.assign(box.view, { modeNavButtons: new Map(), updateTimelineLegend: vi.fn(), publishModeToTimetables: vi.fn(),
+            hideChronologueSubNav: vi.fn(), hideNarrativeSubNav: vi.fn(), syncAlignmentToggle: vi.fn() });
+        box.view.currentMode = 'gossamer';
+        expect(box.input.disabled).toBe(true);
+        box.view.currentMode = 'chronologue';
+        expect(box.input.disabled).toBe(false);
+    });
+
+    /** A wheel with one scene and one beat; only the scene has a number square. */
+    function wheel(mode: string) {
+        const classes = (el: { cls: Set<string> }) => ({ add: (n: string) => el.cls.add(n), remove: (n: string) => el.cls.delete(n), contains: (n: string) => el.cls.has(n) });
+        const square = { cls: new Set<string>(['rt-number-square']) };
+        const text = { cls: new Set<string>(['rt-number-text']) };
+        const nodes = [square, text].map(el => Object.assign(el, { classList: classes(el) }));
+        const group = (path: string, id: string) => ({
+            getAttribute: (name: string) => name === 'data-path' ? encodeURIComponent(path) : null,
+            querySelector: () => ({ id })
+        });
         const svg = new TooltipElement();
-        Object.assign(svg, { querySelectorAll: () => [], querySelector: () => null });
-        const view = (searchState: ReturnType<typeof createSearchState>) => ({
+        svg.setAttribute('data-mode', mode);
+        Object.assign(svg, {
+            querySelectorAll: (sel: string) => sel === '.rt-scene-group'
+                ? [group('Scene.md', 'scene-1'), group('Beat.md', 'beat-1')]
+                : nodes.filter(el => el.cls.has('rt-search-result')),
+            querySelector: (sel: string) => sel.includes('"scene-1"') ? (sel.startsWith('.rt-number-square') ? square : text) : null
+        });
+        return { svg, square, text };
+    }
+    function mark(svg: TooltipElement, hits: string[], active = true) {
+        addHighlightRectangles({
             contentEl: { querySelector: () => svg } as unknown as HTMLElement, // SAFE: only the wheel lookup is used
-            plugin: { searchState, clearSearch: vi.fn() },
+            plugin: { searchState: { ...createSearchState(), active, term: 'x',
+                hits: new Map(hits.map(path => [path, { path, source: 'title', evidence: [] }])) } as never, clearSearch: vi.fn() },
             renderScope: { register: vi.fn(), registerDomEvent: vi.fn() }
         });
-        const hits = new Map([['Scene.md', { path: 'Scene.md', source: 'title', evidence: [] }]]);
-        addHighlightRectangles(view({ ...createSearchState(), active: true, term: 'Ravix', hits } as never));
-        expect(svg.getAttribute('data-search-active')).toBe('true');
-        addHighlightRectangles(view({ ...createSearchState(), active: true, term: 'nothing' }));
-        expect(svg.hasAttribute('data-search-active')).toBe(false);
-        addHighlightRectangles(view({ ...createSearchState(), active: true, term: 'Ravix', hits } as never));
-        addHighlightRectangles(view(createSearchState()));
-        expect(svg.hasAttribute('data-search-active')).toBe(false);
+    }
+
+    it('marks the wheel only when one of its squares lights up', () => {
+        const w = wheel('progress');
+        mark(w.svg, ['Scene.md']);
+        expect(w.square.cls.has('rt-search-result')).toBe(true);
+        expect(w.svg.getAttribute('data-search-active')).toBe('true');
+        // A match on a beat has no square: nothing lights, so nothing dims.
+        mark(w.svg, ['Beat.md']);
+        expect(w.square.cls.has('rt-search-result')).toBe(false);
+        expect(w.svg.hasAttribute('data-search-active')).toBe(false);
+        // Another book's matches, kept while a book switch re-runs the search.
+        mark(w.svg, ['Other book/Scene.md']);
+        expect(w.svg.hasAttribute('data-search-active')).toBe(false);
+        mark(w.svg, ['Scene.md']);
+        mark(w.svg, [], false);
+        expect(w.svg.hasAttribute('data-search-active')).toBe(false);
+    });
+
+    it('lights nothing on a wheel in Gossamer, even when another tab searches', () => {
+        const w = wheel('gossamer');
+        w.square.cls.add('rt-search-result'); // drawn by the renderer from the shared search
+        mark(w.svg, ['Scene.md']);
+        expect(w.square.cls.has('rt-search-result')).toBe(false);
+        expect(w.svg.hasAttribute('data-search-active')).toBe(false);
     });
 });

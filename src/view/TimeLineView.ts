@@ -3475,6 +3475,7 @@ export class RadialTimelineView extends ItemView {
         if (getTimelineScope(this.plugin.settings) === 'saga' && this._currentMode !== 'narrative') {
             this._currentMode = 'narrative';
             this.plugin.settings.currentMode = 'narrative';
+            this.syncModeNav();
             try { await this.plugin.saveSettings(); } catch { /* best effort */ }
         }
 
@@ -3493,6 +3494,9 @@ export class RadialTimelineView extends ItemView {
                     // Fallback to narrative mode if initialization fails
                     this._currentMode = 'narrative';
                     this.plugin.settings.currentMode = 'narrative';
+                    // The header was set up for Gossamer: bring the mode
+                    // buttons and the search box back for Narrative.
+                    this.syncModeNav();
                     try { await this.plugin.saveSettings(); } catch { /* best effort */ }
                     new Notice(t('ui.timeLineView.gossamerLoadFailed'), 6000);
                 }

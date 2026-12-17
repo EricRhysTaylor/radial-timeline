@@ -26,13 +26,16 @@ describe.each(['A', 'B', 'C'])('Pulse grade %s number square', grade => {
     });
 });
 
-/** A number square and its number on a wheel with a search, at rest or with matches. */
-function searchPaint(matches: boolean, properties: string[], ...classes: string[]) {
+interface Wheel { matches?: boolean; classes?: string[]; attributes?: Record<string, string> }
+
+/** A number square and its number on a wheel with a search. */
+function searchPaint(wheel: Wheel, properties: string[], ...classes: string[]) {
     const svg = {
-        ...cascadeNode('svg', 'radial-timeline-svg', ...(classes.includes('rt-selected') ? ['scene-hover'] : [])),
+        ...cascadeNode('svg', 'radial-timeline-svg', ...(wheel.classes ?? [])),
         attributes: {
             'data-mode': 'progress', 'data-shift-mode': '', 'data-runtime-view': 'false',
-            'data-search-active': matches ? 'true' : 'false'
+            'data-search-active': wheel.matches === false ? 'false' : 'true',
+            ...wheel.attributes
         }
     };
     const read = (tag: string, name: string) => {
@@ -46,35 +49,62 @@ function searchPaint(matches: boolean, properties: string[], ...classes: string[
 describe('search matches stand out on the wheel (Eric, 2026-12-17)', () => {
     it('gives a matching square a dark bold number, never its Pulse grade colour', () => {
         for (const grade of ['rt-grade-A', 'rt-grade-B', 'rt-grade-C', '']) {
-            const { square, text } = searchPaint(true, ['fill', 'font-weight'], ...[grade, 'rt-search-result'].filter(Boolean));
+            const { square, text } = searchPaint({}, ['fill', 'font-weight'], ...[grade, 'rt-search-result'].filter(Boolean));
             expect(square.fill).toBe('var(--rt-color-search)');
             expect(text.fill).toBe('var(--rt-legacy-black)');
             expect(text['font-weight']).toBe('var(--font-bold)');
         }
     });
 
-    it('outlines and lights a matching square', () => {
-        const { square } = searchPaint(true, ['stroke', 'filter'], 'rt-search-result');
+    it('outlines a matching square without a filter, which would slow hover', () => {
+        const { square } = searchPaint({}, ['stroke', 'filter'], 'rt-search-result');
         expect(square.stroke).toBe('var(--rt-legacy-black)');
-        expect(square.filter).toBe('drop-shadow(0 0 4px var(--rt-color-search))');
+        expect(square.filter).toBeUndefined();
     });
 
     it('dims every other square and number while there are matches', () => {
         for (const grade of ['', 'rt-grade-A', 'rt-scene-is-open', 'rt-has-edits']) {
-            const { square, text } = searchPaint(true, ['opacity'], ...[grade].filter(Boolean));
+            const { square, text } = searchPaint({}, ['opacity'], ...[grade].filter(Boolean));
             expect(square.opacity).toBe('0.3');
             expect(text.opacity).toBe('0.3');
         }
-        const hit = searchPaint(true, ['opacity'], 'rt-search-result');
+        const hit = searchPaint({}, ['opacity'], 'rt-search-result');
         expect(hit.square.opacity).toBeUndefined();
         expect(hit.text.opacity).toBeUndefined();
-    });
-
-    it('brings back the hovered scene and dims nothing without matches', () => {
-        const hovered = searchPaint(true, ['opacity'], 'rt-selected');
-        expect(hovered.square.opacity).toBeUndefined();
-        const none = searchPaint(false, ['opacity', 'stroke']);
+        const none = searchPaint({ matches: false }, ['opacity', 'stroke']);
         expect(none.square.opacity).toBeUndefined();
         expect(none.text.opacity).toBeUndefined();
+    });
+
+    it('lets hover take over: every square hover lights stays lit', () => {
+        // The hovered scene, its copy on another ring, and a beat's stage scenes carry no rt-non-selected.
+        for (const classes of [['rt-selected'], [], ['rt-grade-B']]) {
+            const lit = searchPaint({ classes: ['scene-hover'] }, ['opacity'], ...classes);
+            expect(lit.square.opacity).toBeUndefined();
+            expect(lit.text.opacity).toBeUndefined();
+        }
+        // The hovered match keeps hover's orange border.
+        const hovered = searchPaint({ classes: ['scene-hover'] }, ['stroke'], 'rt-search-result', 'rt-selected');
+        expect(hovered.square.stroke).toBe('var(--rt-legacy-warning)');
+    });
+
+    it("leaves Chronologue's Shift and Alt views their own number colours", () => {
+        for (const mode of ['active', 'alien']) {
+            const { square, text } = searchPaint({ attributes: { 'data-shift-mode': mode } }, ['fill', 'font-weight', 'opacity', 'stroke'], 'rt-search-result');
+            expect(text.fill).not.toBe('var(--rt-legacy-black)');
+            expect(text['font-weight']).toBeUndefined();
+            expect(square.stroke).not.toBe('var(--rt-legacy-black)');
+            expect(searchPaint({ attributes: { 'data-shift-mode': mode } }, ['opacity']).square.opacity).not.toBe('0.3');
+        }
+    });
+
+    it('leaves drags, Timetable lenses and time references their own outlines and fades', () => {
+        for (const wheel of [{ classes: ['rt-dragging-outer'] }, { classes: ['rt-dragging-subplot'] },
+            { classes: ['ert-has-reference-selection'] }, { attributes: { 'data-timetable-overlay': 'lens' } }]) {
+            expect(searchPaint(wheel, ['opacity']).square.opacity).not.toBe('0.3');
+        }
+        for (const wheel of [{ classes: ['rt-dragging-outer'] }, { classes: ['rt-dragging-subplot'] }]) {
+            expect(searchPaint(wheel, ['stroke'], 'rt-search-result').square.stroke).not.toBe('var(--rt-legacy-black)');
+        }
     });
 });

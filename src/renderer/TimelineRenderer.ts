@@ -84,7 +84,6 @@ import { getVersionCheckService } from '../services/VersionCheckService';
 import { hasActiveAlerts, type PendingNoteMigrations } from '../settings/refactorAlerts';
 import { buildTimelineSegments } from './utils/TimelineSegments';
 import { getActiveBook, getTimelineScope } from '../utils/books';
-import { hasSearchHits } from '../services/searchState';
 import {
     bookChapterContext,
     buildTimelineChapterResolverItems,
@@ -318,7 +317,7 @@ export function createTimelineSVG(
 
     // Create SVG root and expose the dominant publish-stage colour for CSS via a hidden <g> element
     let svg = `<svg width="${size}" height="${size}" viewBox="-${size / 2} -${size / 2} ${size} ${size}" 
-                       xmlns="http://www.w3.org/2000/svg" class="radial-timeline-svg ${readabilityClass}" data-font-scale="${readabilityScale}" data-num-acts="${numActs}" data-segment-count="${numActs}" data-segment-kind="${segmentKind}" data-subplot-alignment="${usesSequenceAlignment(plugin) ? 'sequence' : 'fill'}" data-line-inner-radius="${lineInnerRadius}"${isNarrativeRuntime ? ' data-runtime-view="true"' : ''}${hasSearchHits(plugin.searchState) ? ' data-search-active="true"' : ''}
+                       xmlns="http://www.w3.org/2000/svg" class="radial-timeline-svg ${readabilityClass}" data-font-scale="${readabilityScale}" data-num-acts="${numActs}" data-segment-count="${numActs}" data-segment-kind="${segmentKind}" data-subplot-alignment="${usesSequenceAlignment(plugin) ? 'sequence' : 'fill'}" data-line-inner-radius="${lineInnerRadius}"${isNarrativeRuntime ? ' data-runtime-view="true"' : ''}
                        preserveAspectRatio="xMidYMid meet">`;
 
 

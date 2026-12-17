@@ -1317,20 +1317,22 @@ a.ert-pending-source:hover {
 }
 
 /* A search with matches (Eric, 2026-12-17): each matching number square is
-   yellow, with a dark bold number, a dark border and a yellow glow. Every
-   other number square recedes; the scene under the pointer comes back.
-   The dark number beats the Pulse grade's colour, which was gold on yellow.
-   Chronologue's Shift and Alt views keep their own colours. */
-.rt-number-text.rt-search-result:not(.rt-non-selected) {
+   yellow, with a dark bold number and a dark border, and every other number
+   square recedes. The dark number beats the Pulse grade's colour, which was
+   gold on yellow. No filter: this is the hover path (css-guidelines.md).
+   Chronologue's Shift and Alt views keep their own colours. While the pointer
+   is on a scene, hover's own muting takes over, so everything hover lights
+   stays lit. A drag, a Timetable lens and a time reference keep their own
+   outlines and fades. */
+.radial-timeline-svg[data-search-active="true"]:not([data-shift-mode="active"], [data-shift-mode="alien"]) .rt-number-text.rt-search-result:not(.rt-non-selected) {
   fill: var(--rt-legacy-black);
   font-weight: var(--font-bold);
 }
-.radial-timeline-svg[data-search-active="true"]:not([data-shift-mode="active"], [data-shift-mode="alien"]) .rt-number-square.rt-search-result:not(.rt-non-selected) {
+.radial-timeline-svg[data-search-active="true"]:not([data-shift-mode="active"], [data-shift-mode="alien"], .rt-dragging-outer, .rt-dragging-subplot) .rt-number-square.rt-search-result:not(.rt-non-selected, .rt-selected) {
   stroke: var(--rt-legacy-black);
   stroke-width: calc(2px * var(--rt-number-square-scale, 1));
-  filter: drop-shadow(0 0 4px var(--rt-color-search));
 }
-.radial-timeline-svg[data-search-active="true"]:not([data-shift-mode="active"], [data-shift-mode="alien"]) :is(.rt-number-square, .rt-number-text):not(.rt-search-result, .rt-selected) {
+.radial-timeline-svg[data-search-active="true"]:not([data-shift-mode="active"], [data-shift-mode="alien"], .scene-hover, .rt-dragging-outer, .rt-dragging-subplot, .ert-has-reference-selection, [data-timetable-overlay]) :is(.rt-number-square, .rt-number-text):not(.rt-search-result) {
   opacity: 0.3;
 }
 

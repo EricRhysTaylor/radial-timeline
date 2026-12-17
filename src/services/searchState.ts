@@ -130,9 +130,9 @@ export function isSearchHit(state: TimelineSearchState, path: string | undefined
 }
 
 /**
- * True while a search has at least one match. The wheel then marks itself
- * (data-search-active) so the matching number squares stand out and the rest
- * recede (Eric, 2026-12-17).
+ * True while a search has at least one match. The wheel marks itself
+ * (data-search-active) once one of its number squares lights up, so the
+ * matches stand out and the rest recede (Eric, 2026-12-17).
  */
 export function hasSearchHits(state: TimelineSearchState): boolean {
     return state.active && state.hits.size > 0;

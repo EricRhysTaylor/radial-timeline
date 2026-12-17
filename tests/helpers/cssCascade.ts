@@ -137,6 +137,10 @@ function matchPart(part: Part, chain: CascadeNode[], at: number): Match {
         case 'id': return false;
         case 'element': return false;
         case 'attr': {
+            // [name] alone asks whether the attribute is there: a node described
+            // with attributes lists every attribute it has.
+            const present = /^\[([\w-]+)\]$/.exec(part.name);
+            if (present) return node.attributes ? present[1] in node.attributes : null;
             const pair = /^\[([\w-]+)="([^"]*)"\]$/.exec(part.name);
             if (!pair || !node.attributes || !(pair[1] in node.attributes)) return null;
             return node.attributes[pair[1]] === pair[2];

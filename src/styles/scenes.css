@@ -1428,6 +1428,11 @@ a.ert-pending-source:hover {
     border: 1px solid var(--background-modifier-border);
 }
 .ert-modal--pulse-passages .ert-passage-scenes li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--size-4-2);
     padding: calc(var(--size-4-2) + var(--size-2-1)) calc(var(--size-4-3) + var(--size-2-1));
     font-size: var(--font-ui-medium);
     font-weight: var(--font-medium);
@@ -1447,13 +1452,17 @@ a.ert-pending-source:hover {
     color: var(--text-muted);
 }
 
-.ert-modal--pulse-passages .ert-passage-scenes li,
-.ert-modal--pulse-passages .ert-passage-audit {
+.ert-modal--pulse-passages .ert-passage-picker {
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    flex-wrap: wrap;
-    gap: var(--size-4-2);
+    min-width: 0;
+    gap: var(--size-4-1);
+}
+.ert-modal--pulse-passages .ert-passage-picker select {
+    min-width: 0;
+}
+.ert-modal--pulse-passages .ert-passage-check {
+    flex-shrink: 0;
 }
 .ert-modal--pulse-passages .ert-passage-field {
     display: flex;

@@ -1,6 +1,6 @@
 import { ButtonComponent, DropdownComponent, setIcon, type TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
-import { t } from '../i18n';
+import { t, tCount } from '../i18n';
 import { ErtModal } from '../ui/ErtModal';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { getActiveBookTitle } from '../utils/books';
@@ -79,7 +79,8 @@ export class PassageLinkModal extends ErtModal {
         void scan.then(({ saved, skipped }) => {
             if (!this.current()) { state.setText(t('ui.sceneDetails.locateChanged')); return; }
             if (!saved.length) {
-                state.setText(t('sceneAnalysis.links.empty', { skipped }));
+                state.setText(t('sceneAnalysis.links.empty'));
+                if (skipped) state.createDiv({ text: t('sceneAnalysis.links.skipped', { count: skipped }) });
                 cancel.setButtonText(t('sceneAnalysis.links.close'));
                 return;
             }
@@ -90,7 +91,7 @@ export class PassageLinkModal extends ErtModal {
     private options(body: HTMLElement, state: HTMLElement, controls: HTMLElement, cancel: ButtonComponent,
         entries: SavedPassages[], skipped: number) {
         const plugin = this.plugin;
-        const models = [...new Set(entries.map(e => e.analysisModel || t('sceneAnalysis.links.unknown')))];
+        const models = [...new Set(entries.map(e => e.analysisModel?.replace(/\s+API$/, '') || t('sceneAnalysis.links.unknown')))];
         const list = body.createEl('ul', { cls: 'ert-passage-scenes' });
         const row = (label: string, symbol: string) => {
             const li = list.createEl('li');
@@ -100,9 +101,12 @@ export class PassageLinkModal extends ErtModal {
             return li;
         };
         const analysis = row(t('sceneAnalysis.links.analysis'), 'lock');
-        const authors = models.length <= 3 ? models.join(' · ') : t('sceneAnalysis.links.mixed', { count: models.length });
-        const source = analysis.createSpan({ text: authors, cls: 'ert-passage-source' });
-        if (models.length > 3) setTooltip(source, models.join('\n'));
+        const mixed = models.length > 2;
+        const source = analysis.createSpan({
+            text: mixed ? t('sceneAnalysis.links.mixed') : models.join(' · '),
+            cls: 'ert-passage-source'
+        });
+        if (mixed) setTooltip(source, models.join('\n'));
         const method = row(t('sceneAnalysis.links.method'), 'text-search');
         const scope = row(t('sceneAnalysis.links.scope'), 'list-filter');
         const filter = new DropdownComponent(scope)
@@ -113,31 +117,22 @@ export class PassageLinkModal extends ErtModal {
         const all = linkingScope(entries, true);
         filter.setValue(this.single && !missing.count ? 'all' : 'missing');
         const selection = () => filter.getValue() === 'all' ? all : missing;
-        body.createEl('p', { text: t('sceneAnalysis.links.unchanged') });
-        const details = body.createDiv({ cls: 'ert-passage-disclosure' });
-        if (this.single) {
-            const scenes = Object.values(this.single.saved.files).map(file => file.basename).join(' · ');
-            details.createDiv({ text: t('sceneAnalysis.links.sources', { scenes }) });
-        } else {
-            details.createDiv({ text: t('sceneAnalysis.links.folder', { path: plugin.settings.sourcePath }) });
-        }
-        if (entries.some(e => !e.record.sources.previous && !e.record.sources.next)) {
-            details.createDiv({ text: t('sceneAnalysis.links.legacy') });
-        }
-        if (skipped) details.createDiv({ text: t('sceneAnalysis.links.skipped', { count: skipped }) });
+        if (skipped) body.createDiv({ cls: 'ert-passage-disclosure', text: t('sceneAnalysis.links.skipped', { count: skipped }) });
         const disclosure = body.createEl('p', { cls: 'ert-passage-disclosure' });
+        const linking = method.createDiv({ cls: 'ert-passage-picker' });
         let choice: PassageChoice = 'script';
         let local = false;
         const start = new ButtonComponent(controls).setCta().setButtonText(t('sceneAnalysis.links.start'));
         const refresh = () => {
             const { jobs, count } = selection();
-            state.setText(count ? t('sceneAnalysis.links.count', { scenes: jobs.length, findings: count })
-                : t('sceneAnalysis.links.complete'));
+            const findings = tCount('finding', count);
+            const summary = this.single ? findings : t('sceneAnalysis.links.count', { scenes: tCount('scene', jobs.length), findings });
+            state.setText(count ? summary : t('sceneAnalysis.links.complete'));
             start.setDisabled(!count);
-            disclosure.setText(choice === 'script' ? t('sceneAnalysis.links.offline')
-                : t(local ? 'sceneAnalysis.links.local' : 'sceneAnalysis.links.cloud', { count: jobs.length }));
+            disclosure.hidden = !count || choice === 'script' || local;
+            disclosure.setText(disclosure.hidden ? '' : t('sceneAnalysis.processingModal.controls.passagesCloudHelp'));
         };
-        const picker = passagePicker(method, plugin, () => !this.running && this.current(), (model, isLocal) => {
+        const picker = passagePicker(linking, plugin, () => !this.running && this.current(), (model, isLocal) => {
             choice = model;
             local = isLocal;
             refresh();
@@ -146,26 +141,37 @@ export class PassageLinkModal extends ErtModal {
         picker.apply();
         filter.onChange(refresh);
         if (plugin.settings.enableAiSceneAnalysis) {
-            const audit = body.createDiv({ cls: 'ert-passage-audit' });
-            const status = audit.createDiv({ cls: 'ert-passage-disclosure', attr: { role: 'status' } });
-            const check = new ButtonComponent(audit).setButtonText(t('sceneAnalysis.links.check'));
-            setTooltip(check.buttonEl, t('sceneAnalysis.links.checkHelp'));
+            const status = body.createDiv({ cls: 'ert-passage-disclosure', attr: { role: 'status' } });
+            status.hidden = true;
+            const check = linking.createEl('button', { type: 'button', cls: 'clickable-icon ert-passage-check' });
+            setIcon(check, 'refresh-cw');
+            setTooltip(check, t('sceneAnalysis.links.checkHelp'));
             const keys = async (verify: boolean) => {
-                check.setDisabled(true);
-                status.setText(t('sceneAnalysis.links.checking'));
-                if (verify) { start.setDisabled(true); picker.select.disabled = true; filter.setDisabled(true); }
+                check.disabled = true;
+                if (verify) {
+                    status.hidden = false;
+                    status.setText(t('sceneAnalysis.links.checking'));
+                    start.setDisabled(true);
+                    picker.select.disabled = true;
+                    filter.setDisabled(true);
+                }
                 const results = await picker.load(verify);
                 if (!results) return;
-                const summary = results.providers.filter(r => r.state !== 'missing')
-                    .map(r => r.name + ' · ' + t(`sceneAnalysis.links.keys.${r.state}`));
-                status.setText(summary.join('   /   ') || t('sceneAnalysis.links.noKeys'));
-                if (results.unavailable) status.createDiv({ text: t('sceneAnalysis.links.unavailable') });
-                check.setDisabled(false);
+                if (verify) {
+                    const summary = results.providers.filter(r => r.state !== 'missing')
+                        .map(r => r.name + ' · ' + t(`sceneAnalysis.links.keys.${r.state}`));
+                    status.setText(summary.join('   /   ') || t('sceneAnalysis.links.noKeys'));
+                }
+                if (results.unavailable) {
+                    status.hidden = false;
+                    status.createDiv({ text: t('sceneAnalysis.links.unavailable') });
+                }
+                check.disabled = false;
                 picker.select.disabled = false;
                 filter.setDisabled(false);
                 refresh();
             };
-            check.onClick(() => { void keys(true); });
+            check.onclick = () => { void keys(true); };
             void keys(false);
         }
         const config = JSON.stringify(plugin.settings.aiSettings);
@@ -212,10 +218,9 @@ export class PassageLinkModal extends ErtModal {
             if (count) for (const view of this.plugin.getTimelineViews()) view.sceneDetails.refresh();
             if (!this.closed) {
                 status.setText(t(done === jobs.length ? 'sceneAnalysis.links.done' : 'sceneAnalysis.links.stopped',
-                    { done, total: jobs.length, count }));
-                if (fallback) body.createDiv({ text: t('sceneAnalysis.links.fallback', { count: fallback }) });
+                    { done, total: jobs.length, links: tCount('passageLink', count) }));
+                if (fallback) body.createDiv({ text: t('sceneAnalysis.links.fallback', { scenes: tCount('scene', fallback) }) });
                 if (failed) body.createDiv({ text: t('sceneAnalysis.links.skipped', { count: failed }) });
-                body.createDiv({ cls: 'ert-passage-disclosure', text: t('sceneAnalysis.links.unchanged') });
                 cancel.setDisabled(false).setButtonText(t('sceneAnalysis.links.close'));
             }
         }

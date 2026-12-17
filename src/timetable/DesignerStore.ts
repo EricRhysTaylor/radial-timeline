@@ -24,6 +24,8 @@ export interface Note {
     act: number | null;
     storedAct?: unknown;
     plots: string[];
+    characters?: string[];
+    narration?: string;
 }
 function requireCurrent(ok: unknown): asserts ok {
     if (!ok) throw new Error(t('designer.changed'));

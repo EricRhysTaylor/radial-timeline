@@ -3431,6 +3431,7 @@ export class TimetableView extends BasesView {
     }
 
     private renderCharacterName(host: HTMLElement, person: { name: string; file: TFile | null }, label: string): void {
+        host.dataset.ertCharacter = person.file?.path ?? person.name;
         if (!person.file) {
             host.createSpan({ text: label });
             return;

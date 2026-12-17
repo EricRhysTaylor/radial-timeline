@@ -3,7 +3,8 @@ import type { TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { type ManuscriptMarker } from '../markers/model';
 import { DesignerStore, continuityFile, ideasFile, type Note } from './DesignerStore';
-import { designerGroups, indexDesigner } from './designerIndex';
+import { bookWheel, characterFocus, focusColors, threadFocus } from './designerWheel';
+import { designerCharacters, designerGroups, indexDesigner, relatedCharacters } from './designerIndex';
 import { addIdea, emptyContinuity, inbox, noteClasses, noteFields, readContinuity, removeIdea, reviseNote, threadFor, toggleConnection } from './designerModel';
 import { buildTableRow } from './timetableModel';
 
@@ -240,6 +241,100 @@ describe('Saga marker roles', () => {
         }
         return { data, show };
     }
+    it('paints only saga roles in manuscript order and keeps the original center preview', () => {
+        const { data, show } = saga();
+        const end = note('scn_98989898', 'five');
+        const later = note('scn_98989897', 'five');
+        const other = note('scn_90909090', 'four');
+        const all = [setup, echo, sketch, other, end, later];
+        Object.assign(data.threads[0], { tracking: 'resolved', links: [end.id, later.id], payoff: end.id });
+        const { entry, trail } = show(all);
+        const colors = focusColors(all, threadFocus(entry, trail.appearances, new Map()));
+        expect(colors).toEqual(['var(--ert-wheel-setup)', 'var(--ert-wheel-echo)', 'var(--text-normal)',
+            'var(--ert-wheel-muted)', 'var(--ert-wheel-payoff)', 'var(--ert-wheel-echo)']);
+        const plots = all.map(n => n.plots[0]);
+        const wheel = bookWheel(plots, new Map(), colors);
+        expect(wheel.manuscript).toContain('var(--ert-wheel-payoff) 240deg 300deg');
+        expect(wheel.summary).toBe(bookWheel(plots, new Map()).summary);
+    });
+
+    it('leaves duplicate setup IDs dim and never promotes an open echo to payoff', () => {
+        const duplicate = note(marker.sourceSceneId, 'two');
+        const all = [setup, duplicate, echo, scene];
+        const { entry, trail } = saga().show(all);
+        const focus = threadFocus(entry, trail.appearances, new Map());
+        expect(focusColors(all, focus)).toEqual(['var(--ert-wheel-muted)', 'var(--ert-wheel-muted)',
+            'var(--ert-wheel-echo)', 'var(--ert-wheel-echo)']);
+    });
+
+    it('matches secondary subplot appearances and manual links while respecting exclusions', () => {
+        const data = emptyContinuity();
+        const secondary = { ...setup, plots: ['First', 'Shield'] };
+        const removed = { ...echo, plots: ['Shield'] };
+        data.threads.push({ ...threadFor(data, 'plot:Shield'), excluded: [marker.linkedSceneId!], links: [id] });
+        const all = [secondary, removed, sketch];
+        const entry = indexDesigner(all, [], data).rows.get('plot:Shield')!;
+        const focus = threadFocus(entry, [], new Map([['Shield', { kind: 'own', color: '#ffaa00' }]]));
+        expect(focusColors(all, focus)).toEqual(['#ffaa00', 'var(--ert-wheel-muted)', '#ffaa00']);
+    });
+
+    it('deduplicates character aliases within entries and keeps namesakes in separate notes distinct', () => {
+        const a = { ...setup, characters: ['[[Cast/Una|Queen]]', 'Una'] };
+        const b = { ...sketch, characters: ['[[Cast/Una]]'] };
+        const c = { ...echo, characters: ['[[Other/Una|Queen]]'] };
+        const people = designerCharacters([a, b, c, { ...a, kind: 'Marker' }], path =>
+            (path === 'Una' ? 'Cast/Una' : path) + '.md', { books: [] });
+        expect(people.get('character:Cast/Una.md')?.notes).toEqual(new Set([a, b]));
+        expect(people.get('character:Other/Una.md')?.notes).toEqual(new Set([c]));
+    });
+
+    it('follows each book’s narration, overrides, shared POV and aliases', () => {
+        const a = { ...setup, characters: ['Una', 'Arthur'] };
+        const b = { ...echo, characters: ['Arthur', 'Una'] };
+        const c = { ...scene, characters: ['Arthur', '[[Una|Queen]]', 'Una'], narration: 'two' };
+        const d = { ...sketch, characters: ['Una'], narration: 'objective' };
+        const people = designerCharacters([a, b, c, d], path => path + '.md', { books: [
+            { id: 'one', title: 'One', sourceFolder: 'First', narrationMode: 'third' },
+            { id: 'two', title: 'Two', sourceFolder: 'Second', narrationMode: 'omni' }
+        ] });
+        const una = people.get('character:Una.md')!;
+        const arthur = people.get('character:Arthur.md')!;
+        expect(una.notes.size).toBe(4);
+        expect(una.pov).toEqual(new Set([a, c]));
+        expect(arthur.pov).toEqual(new Set([c]));
+        expect(focusColors([a, b, c, d], characterFocus(una))).toEqual([
+            'var(--color-purple)', 'var(--ert-wheel-cast)', 'var(--color-purple)', 'var(--ert-wheel-cast)'
+        ]);
+    });
+
+    it('counts a shared entry once, even with a third person, and keeps all positions', () => {
+        const all = [{ ...setup, characters: ['Una'] }, { ...echo, characters: ['Arthur'] },
+            { ...scene, characters: ['Merlin', 'Arthur', 'Una'] }, { ...sketch, characters: ['Merlin'] }];
+        const people = designerCharacters(all, () => undefined, { books: [] });
+        const focus = characterFocus(people.get('character:Una')!, people.get('character:Arthur')!);
+        expect([...focus.hits.values()].sort()).toEqual(['first', 'second', 'together']);
+        const colors = focusColors(all, focus);
+        expect(colors).toEqual(['var(--color-purple)', 'var(--color-blue)', 'var(--color-yellow)', 'var(--ert-wheel-muted)']);
+        const wheel = bookWheel(all.map(() => 'Shield'), new Map(), colors);
+        expect(wheel.manuscript).toContain('var(--color-yellow) 180deg 270deg');
+        expect(wheel.summary).toBe('conic-gradient(var(--text-muted) 0deg 360deg)');
+    });
+
+    it('derives a marker’s cast from scene links without merging separate scenes or counting plans', () => {
+        const a = { ...setup, characters: ['Una'] };
+        const b = { ...echo, characters: ['Arthur'] };
+        const c = { ...sketch, characters: ['Merlin'] };
+        const all = [a, b, c];
+        const { show, data } = saga();
+        const before = JSON.stringify(data);
+        const people = designerCharacters(all, () => undefined, { books: [] });
+        const related = relatedCharacters(show(all).trail.appearances, people.values());
+        expect(related.map(person => person.name)).toEqual(['Una', 'Arthur']);
+        expect([...characterFocus(related[0], related[1]).hits.values()]).not.toContain('together');
+        expect(relatedCharacters(show([b, c]).trail.appearances, people.values())).toEqual([related[1]]);
+        expect(JSON.stringify(data)).toBe(before);
+    });
+
     it('preserves the setup and clears only the matching review when developing the same file', () => {
         const { data, show } = saga();
         const before = JSON.stringify(data);

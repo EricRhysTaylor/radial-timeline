@@ -178,7 +178,23 @@ Open **Book Designer** in the Timetable toolbar. Choose **Manuscript** to work i
 
 ### Follow a thread across books
 
-In a multi-book project, the book wheels stay visible in both **Manuscript** and **Saga**. Select a wheel to switch books. Its count includes scenes and sketches. **Saga** shows where each subplot or marker appears. A blank cell means there is no recorded appearance. With one book, choose **Threads** instead.
+In a multi-book project, the book wheels stay visible in both **Manuscript** and **Saga**. Select a wheel to switch books. Its count includes scenes and sketches.
+
+Read clockwise from the top. Each scene or sketch has an equal slice in manuscript order, even in a narrow pane. The color follows its first subplot. Scenes without a subplot use the main plot, and unassigned sketches are gray. The branch icons in **Saga** use the same colors.
+
+Point to the rim to identify an entry, even where adjacent entries share a color. Hover over the center count to compare each primary subplot’s share of that book. Move off the count to restore the current selection in manuscript order. The preview counts each entry once. A subplot row can also include secondary subplots and linked notes.
+
+**Saga** shows where each subplot or marker appears. A blank cell means there is no recorded appearance. With one book, choose **Threads** instead.
+
+Select a marker’s name in **Saga** to follow it across every book. Purple marks the setup, blue marks echoes, and green marks the payoff. A planned sketch uses a neutral highlight. The caption below each wheel names the roles, and a dash means the thread has no appearance in that book. Missing setups have a warning and no invented position.
+
+Select a subplot name to see all its appearances, including secondary subplots and linked scenes. Select the same row again or press **Esc** in Book Designer to clear the selection.
+
+**Follow a character.** Use **Choose a note or character**, or click a character’s name in Table or Panels. Bright purple shows their point of view and muted purple shows other appearances. The wheels follow the Character list and the same narration rules as the timeline, including scene overrides. Each caption shows appearances and POV counts, including sketches.
+
+**Compare two characters.** With one character selected, Shift-click another name in Table, Panels or the picker. Purple shows the first character without the second, blue shows the second without the first, and gold shows both in the same entry. Other cast members can be present. A dash means neither appears. Shift-click the second name again to return to one character.
+
+Markers show the cast of their linked scenes automatically. A highlighted flag in Saga means the selected character appears in a linked scene. When comparing two characters, a gold flag means they share a linked scene. Separate scenes on the same marker don’t count as a meeting. Planned sketches and missing scenes contribute no cast to a marker.
 
 Suppose you mark a clue in Book 1 and want to revisit it in Book 3. Set **Tracking** to **Open** and **Review in** to Book 3. The original passage stays under **Setup** in Book 1.
 

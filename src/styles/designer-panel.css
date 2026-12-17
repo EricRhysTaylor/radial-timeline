@@ -67,6 +67,11 @@
     background: var(--ert-wheel-key);
 }
 .ert-designer-inspector > * { flex: none; max-width: 100%; margin: 0; }
+.ert-designer-inspector button.ert-designer-keep {
+    color: var(--text-on-accent);
+    background: var(--interactive-accent);
+}
+.ert-designer-inspector button.ert-designer-keep:hover { background: var(--interactive-accent-hover); }
 .ert-designer strong { color: var(--text-normal); font-size: var(--font-ui-large); }
 .ert-designer-inspector blockquote { padding-inline-start: var(--size-4-3); border-inline-start: 2px solid var(--text-accent); }
 .ert-designer-bar { display: flex; gap: var(--size-4-1); align-items: center; flex-wrap: wrap; padding: var(--size-2-3) var(--size-4-2); }

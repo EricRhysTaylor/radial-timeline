@@ -213,6 +213,8 @@ If you rewrite or cut a marked passage, look for **Setup changed** in Saga. Sele
 - **Move setup** lets you choose another scene. If the passage is there, confirm the move. Otherwise, select new words or choose **Use whole scene**.
 - **Keep as scene marker** removes the quotation and keeps the marker on the current scene.
 
+**Choose a copy** means two devices may have created notes for the same marker. Let sync finish, then choose which note to keep on one device. [The other copy stays in your vault](Manuscript-Markers).
+
 **Setup missing** means the scene is gone or more than one note shares its identity. Restore the scene, resolve the duplicate or choose **Move setup**. These repairs leave the manuscript, echoes and payoff intact.
 
 Book Designer stores tracking, review books, extra links and hidden connections in `Radial Timeline/Book Designer/Continuity.json`. Removing an inherited connection here hides it from this view. The original subplot property or Markers sidebar link stays intact. Choose **Restore link** to show it again. Books excluded from the saga are left out to keep copies separate.

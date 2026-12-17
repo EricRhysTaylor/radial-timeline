@@ -18,12 +18,17 @@ const source = JSON.stringify(marker, null, 2);
 const file = (path: string) => ({ path, basename: path.slice(path.lastIndexOf('/')+1,-3) }) as TFile;
 function fixture() {
     const files = new Map([[sourcePath, source]]);
+    const handles = new Map<string, TFile>();
+    function handle(path: string) {
+        if (!handles.has(path)) handles.set(path, file(path));
+        return handles.get(path)!;
+    }
     let fail = '';
     const vault = {
         getFolderByPath: () => true,
-        getFileByPath: (path: string) => files.has(path) ? file(path) : null,
+        getFileByPath: (path: string) => files.has(path) ? handle(path) : null,
         getAllLoadedFiles: () => [...files.keys()].map(file),
-        getMarkdownFiles: () => [...files.keys()].filter(path => path.endsWith('.md')).map(file),
+        getMarkdownFiles: () => [...files.keys()].filter(path => path.endsWith('.md')).map(handle),
         read: async (f: TFile) => files.get(f.path),
         create: async (path: string, text: string) => {
             if (files.has(path) || fail === 'create' && path.endsWith('.md')) throw Error('interrupted');
@@ -35,9 +40,22 @@ function fixture() {
         }
     };
     const plugin = { settings: { books: [{ id: 'one', title: 'First', sourceFolder: 'First' }] },
-        markerStore: { pendingSketchLink: () => undefined }, app: { vault, metadataCache: { getFileCache: () => null } }
+        markerStore: { pendingSketchLink: () => undefined }, app: {
+            vault, metadataCache: { getFileCache: (f: TFile) => {
+                const raw = files.get(f.path);
+                return raw?.startsWith('---') ? { frontmatter: noteFields(raw) } : null;
+            } },
+            fileManager: { renameFile: async (f: TFile, path: string) => {
+                if (files.has(path) || fail === 'move') throw Error('interrupted');
+                files.set(path, files.get(f.path)!);
+                files.delete(f.path);
+                handles.delete(f.path);
+                f.path = path;
+                handles.set(path, f);
+            } }
+        }
     } as unknown as RadialTimelinePlugin;
-    return { files, store: new DesignerStore(plugin), stop: (when: string) => { fail = when; }, reopen: () => new DesignerStore(plugin) };
+    return { files, handle, store: new DesignerStore(plugin), stop: (when: string) => { fail = when; }, reopen: () => new DesignerStore(plugin) };
 }
 describe('Book Designer migration', () => {
     it('reads the index without triggering a write', async () => {
@@ -80,6 +98,18 @@ describe('Book Designer migration', () => {
         await b.store.migrateMarkers([other,marker]);
         expect([...b.files]).toEqual([...a.files]);
         expect((await a.store.load()).data.adoptions).toHaveLength(2);
+    });
+    it('accepts an exact note synced before its receipt but never silently adopts edits', async () => {
+        const a = fixture(), b = fixture(), c = fixture();
+        await a.store.adopt(marker);
+        const { path, markdown } = (await a.store.load()).data.adoptions[0];
+        b.files.set(path,markdown);
+        expect(await b.store.migrateMarkers([marker])).toEqual([]);
+        expect(b.files).toEqual(a.files);
+        c.files.set(path,markdown + 'My draft');
+        const before = [...c.files];
+        expect(await c.store.migrateMarkers([marker])).toEqual([marker.id]);
+        expect([...c.files]).toEqual(before);
     });
     it('leaves a changed source alone while migrating other markers and retries after repair', async () => {
         const f = fixture();
@@ -160,6 +190,81 @@ describe('Book Designer migration', () => {
         expect(inbox(raw).map(i => i.id)).toEqual(ids);
         expect(removeIdea(raw,inbox(raw)[0])).toMatch(/^# My thoughts\r\n- Idea 1 /);
         expect(() => addIdea(raw,'Duplicate',inbox(raw)[0].id)).toThrow();
+    });
+});
+describe('offline marker copies', () => {
+    const recovery = 'Radial Timeline/Book Designer/Recovered copies/Remember the key (recovered)';
+    const renamed = 'First/The hidden key.md';
+    async function conflict() {
+        const a = fixture(), b = fixture();
+        await Promise.all([a.store.migrateMarkers([marker]), b.store.migrateMarkers([marker])]);
+        const { id, path, markdown } = (await b.store.load()).data.adoptions[0];
+        const draft = markdown.replace('Marker', 'Sketch') + 'Una hides the key.';
+        b.files.delete(path);
+        b.files.set(renamed, draft);
+        b.files.set(path, a.files.get(path)!);
+        const notes = [path, renamed].map((p,i): Note => ({ file: b.handle(p), book: 'one', id,
+            kind: i ? 'Sketch' : 'Marker', act: null, synopsis: marker.note, plots: [] }));
+        return { ...b, notes, path, id, draft, markdown };
+    }
+    it('keeps one thread and an ambiguous ID until the writer chooses, then survives reopening', async () => {
+        const f = await conflict();
+        const data = (await f.store.load()).data;
+        const setup = { ...f.notes[0], id: marker.sourceSceneId, kind: 'Scene' as const };
+        const echo = { ...setup, id: marker.linkedSceneId, book: 'two' };
+        const saga = indexDesigner([...f.notes,setup,echo], [marker], data);
+        expect(saga.ids.get(f.id)).toBeNull();
+        expect(saga.threads).toHaveLength(1);
+        expect(saga.threads[0]).toMatchObject({ key:f.id, copies:f.notes, source:setup, targets:[echo] });
+        expect(saga.threads[0].note).toBeUndefined();
+        f.files.set(recovery+'.md','prior recovery');
+        const before = [...f.files];
+        const review = await f.store.previewCopies(f.id, f.notes);
+        expect([...f.files]).toEqual(before);
+        await f.store.keepCopy(review, review.copies[1]);
+        expect(f.files.get(renamed)).toBe(f.draft);
+        expect(f.files.get(recovery+'.md')).toBe('prior recovery');
+        expect(f.files.get(recovery+' 2.md')).toBe(f.markdown);
+        expect(f.files.get(sourcePath)).toBe(source);
+        const again = f.reopen();
+        expect(await again.migrateMarkers([marker])).toEqual([]);
+        expect(f.files.has(f.path)).toBe(false);
+        expect((await again.load()).data).toEqual(data);
+        const after = indexDesigner([f.notes[1],setup,echo], [marker], data);
+        expect(after.threads).toHaveLength(1);
+        expect(after.threads[0]).toMatchObject({ note:f.notes[1], source:setup, targets:[echo] });
+    });
+    it('allows either draft to survive when both changed and retries a failed move', async () => {
+        const f = await conflict();
+        f.files.set(f.path, f.markdown + 'Different ending');
+        const review = await f.store.previewCopies(f.id, f.notes);
+        f.stop('move');
+        await expect(f.store.keepCopy(review,review.copies[0])).rejects.toThrow();
+        expect(f.files.get(renamed)).toBe(f.draft);
+        f.stop('');
+        await f.store.keepCopy(review,review.copies[0]);
+        expect(f.files.get(f.path)).toContain('Different ending');
+        expect(f.files.get(recovery.replace('Remember the key','The hidden key')+'.md')).toBe(f.draft);
+    });
+    it.each(['kept','other','arrival','removed','receipt'])('stops if sync changes %s during review', async change => {
+        const f = await conflict();
+        const review = await f.store.previewCopies(f.id, f.notes);
+        if (change === 'removed') f.files.delete(renamed);
+        if (change === 'kept') f.files.set(renamed, f.draft+'!');
+        if (change === 'other') f.files.set(f.path, f.markdown+'!');
+        if (change === 'arrival') f.files.set('First/Third.md', f.markdown);
+        if (change === 'receipt') f.files.delete(continuityFile);
+        const before = [...f.files];
+        await expect(f.store.keepCopy(review,review.copies[1])).rejects.toThrow();
+        expect([...f.files]).toEqual(before);
+    });
+    it('does not offer migration repair for unrelated duplicates', async () => {
+        const f = await conflict();
+        f.files.delete(continuityFile);
+        const saga = indexDesigner(f.notes, [], emptyContinuity());
+        expect(saga.ids.get(f.id)).toBeNull();
+        expect(saga.threads.some(e => e.copies)).toBe(false);
+        await expect(f.store.previewCopies(f.id,f.notes)).rejects.toThrow();
     });
 });
 describe('reversible note identity', () => {

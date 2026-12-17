@@ -14,6 +14,7 @@ import { describeError } from '../markers/sceneContext';
 import { noteClasses, toggleConnection, type Idea, type NoteClass, type Thread } from './designerModel';
 import { bookWheel, characterColors, characterFocus, focusColors, threadFocus, wheelIndex, type CharacterFocus, type CharacterRole, type WheelFocus, type WheelRole } from './designerWheel';
 import { designerCharacters, designerGroups, designerNotes, indexDesigner, relatedCharacters, type DesignerCharacter, type AppearanceRole, type Entry } from './designerIndex';
+import { stripFrontmatter } from '../utils/frontmatterDocument';
 import { continuityFile, type Note } from './DesignerStore';
 import type { BookProfile } from '../types/settings';
 
@@ -233,7 +234,7 @@ export class DesignerPanel extends Component {
             this.index = indexDesigner(this.notes, markers, data);
             if (this.state.pick) {
                 const picked = this.index.rows.get(this.state.pick);
-                if (!picked || (this.state.reviewBook && !this.index.review(picked, this.state.reviewBook))) {
+                if (!picked || picked.copies || (this.state.reviewBook && !this.index.review(picked, this.state.reviewBook))) {
                     this.state.pick = undefined;
                 }
             }
@@ -258,7 +259,7 @@ export class DesignerPanel extends Component {
             if (entry && !entry.targets.includes(note)) this.connect(entry, note);
             return;
         }
-        this.state.selected = [...this.index.rows.values()].find(e => e.note === note)?.key;
+        this.state.selected = [...this.index.rows.values()].find(e => e.note === note || e.copies?.includes(note))?.key;
         this.draw();
     }
     private selectCharacter(key: string, shift: boolean) {
@@ -328,6 +329,11 @@ export class DesignerPanel extends Component {
             this.body.createDiv({ cls: 'ert-designer-list' });
             this.renderList(groups);
         } else {
+            for (const e of this.index.threads) {
+                if (e.copies?.some(n => n.book === this.book)) {
+                    button(this.body, msg('chooseCopy') + ' · ' + e.title, () => this.select(e.key), 'files');
+                }
+            }
             const pending = this.index.threads.filter(e => this.index.review(e, this.book));
             if (pending.length) this.body.createSpan({ text: msg('here') });
             for (const e of pending) button(this.body, e.title, () => this.select(e.key), 'flag');
@@ -560,7 +566,8 @@ export class DesignerPanel extends Component {
             button(list, idea.text, () => this.select('idea:' + idea.id), 'feather', s.selected === 'idea:' + idea.id);
         }
         for (const e of group.threads) {
-            const text = [e.title, e.note?.synopsis, e.marker?.note, e.source?.file.basename].join(' ');
+            const text = [e.title, e.note?.synopsis, e.marker?.note, e.source?.file.basename,
+                ...(e.copies?.map(n => n.file.basename) ?? [])].join(' ');
             if (text.toLowerCase().includes(query)) this.matrixRow(list, e);
         }
         if (!list.childElementCount) list.createSpan({ text: msg(query ? 'noMatches' : 'empty') });
@@ -576,7 +583,10 @@ export class DesignerPanel extends Component {
     private matrixRow(list: HTMLElement, e: Entry) {
         const row = list.createDiv({ cls: 'ert-designer-strip ert-designer-thread' });
         row.onscroll = () => this.syncColumns(row);
-        const name = button(row, e.title, () => this.select(this.state.selected === e.key ? undefined : e.key), e.plot ? 'git-branch' : 'flag', this.state.selected === e.key);
+        const title = e.copies ? msg('chooseCopy') + ' · ' + e.title : e.title;
+        const name = button(row, title, () => this.select(this.state.selected === e.key ? undefined : e.key),
+            e.copies ? 'files' : e.plot ? 'git-branch' : 'flag', this.state.selected === e.key);
+        if (e.copies) name.setCssProps({ '--ert-designer-plot': 'var(--color-orange)' });
         if (e.plot) {
             const color = this.palette.get(e.plot);
             if (color) name.setCssProps({ '--ert-designer-plot': subplotColorCss(color) });
@@ -694,11 +704,49 @@ export class DesignerPanel extends Component {
             this.schedule();
         });
     }
+    private async chooseCopy(el: HTMLElement, key: string, notes: Note[]) {
+        const review = await this.store.previewCopies(key, notes).catch(() => undefined);
+        if (!el.isConnected) return;
+        if (!review) {
+            el.createEl('p', { text: msg('copiesChanged') });
+            return;
+        }
+        el.createEl('p', { text: msg('copyHint') });
+        const edited = review.copies.filter(c => c.raw !== review.original);
+        const suggested = edited.length === 1 ? edited[0] : undefined;
+        for (const copy of [...edited, ...review.copies.filter(c => c.raw === review.original)]) {
+            const { note, path, raw } = copy;
+            const book = this.books.find(b => b.id === note.book);
+            const sameTitle = notes.some(n => n !== note && n.book === note.book && n.file.basename === note.file.basename);
+            const label = sameTitle || !book ? path : bookName(book) + ' · ' + note.file.basename;
+            button(el, label, () => attempt(() => this.plugin.app.workspace.openLinkText(path, '', 'tab')), 'file-text');
+            const text = (stripFrontmatter(raw).trim() || note.synopsis).replace(/\s+/g, ' ');
+            if (suggested && copy !== suggested) continue;
+            if (text) el.createEl('blockquote', { text: text.length > 160 ? text.slice(0, 160) + '…' : text });
+            const keep = button(el, msg(suggested ? 'keepEdited' : 'keepCopy'), () => attempt(async () => {
+                el.querySelectorAll('button').forEach(b => b.disabled = true);
+                try {
+                    await this.store.keepCopy(review, copy);
+                } catch (error) {
+                    if (error instanceof Error && error.message === msg('changed')) throw new Error(msg('copiesChanged'));
+                    throw error;
+                } finally {
+                    el.querySelectorAll('button').forEach(b => b.disabled = false);
+                }
+            }), 'check');
+            if (suggested) keep.addClass('ert-designer-keep');
+        }
+    }
+
     private inspect(el: HTMLElement, e: Entry) {
         const s = this.state;
         const { note, marker, thread } = e;
         const trail = e.plot ? undefined : this.index.trail(e);
         el.createEl('strong', { text: e.title });
+        if (e.copies) {
+            void this.chooseCopy(el, e.key, e.copies);
+            return;
+        }
         if (note?.synopsis && note.synopsis !== e.title) el.createEl('p', { text: note.synopsis });
         if (trail && (marker || note?.kind === 'Marker')) {
             const names = relatedCharacters(trail.appearances, this.characters().values()).map(person => person.name);

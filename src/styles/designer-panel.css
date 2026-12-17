@@ -62,6 +62,7 @@
 .ert-designer-strip > button > span { width: 100%; text-align:center; white-space: nowrap; text-overflow: ellipsis; overflow:hidden; }
 .ert-designer-strip small { color: var(--text-muted); }
 .ert-designer-ring { width: clamp(48px, 7cqw, 88px); aspect-ratio:1; background:var(--ert-designer-ring,var(--background-modifier-border)); border-radius:50%; display:grid; place-items:center; }
+.ert-designer-thread > button:first-child svg { color: var(--ert-designer-plot, currentColor); }
 .ert-designer-ring > span { display:grid; place-items:center; width:72%; aspect-ratio:1; border-radius:50%; background:var(--background-primary); font-size:min(var(--font-ui-large), max(14px, 2cqw)); color:var(--text-normal); }
 .ert-designer-thread > button { flex-direction:row; padding:var(--size-2-3); }
 .ert-designer-thread > button:first-child { justify-content:start; }

@@ -2,7 +2,7 @@ import { Component, FuzzySuggestModal, Notice, setIcon, type WorkspaceLeaf } fro
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { getActiveBook, getSagaBooks } from '../utils/books';
-import { assignSubplotColors, sharedOwnSubplotColors } from '../renderer/utils/subplotColors';
+import { assignSubplotColors, sharedOwnSubplotColors, subplotColorCss, type SubplotColor } from '../renderer/utils/subplotColors';
 import { getConfiguredActCount } from '../utils/acts';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { isOpaqueSceneId } from '../utils/sceneIds';
@@ -12,7 +12,7 @@ import { createMarkerId } from '../markers/model';
 import { SetupChecks, canMoveSetup, openSetupDialog, repairSetup } from './designerSetup';
 import { describeError } from '../markers/sceneContext';
 import { noteClasses, toggleConnection, type Idea, type NoteClass, type Thread } from './designerModel';
-import { bookWheelFill, usePlotSections } from './designerWheel';
+import { bookWheel, wheelIndex } from './designerWheel';
 import { designerGroups, designerNotes, indexDesigner, type AppearanceRole, type Entry } from './designerIndex';
 import { continuityFile, type Note } from './DesignerStore';
 import type { BookProfile } from '../types/settings';
@@ -103,7 +103,7 @@ export class DesignerPanel extends Component {
     private book = '';
     private epoch = 0;
     private timer?: number;
-    private wheelObserver?: ResizeObserver;
+    private palette = new Map<string, SubplotColor>();
     private checks = new SetupChecks();
     private searching = false;
     private get store() { return this.plugin.designerStore; }
@@ -170,7 +170,6 @@ export class DesignerPanel extends Component {
         // Bases rebuilds the toolbar when saving the inbox changes the vault.
         const input = this.host?.querySelector('.ert-designer-actions input');
         if (input && input.ownerDocument.activeElement === input) this.state.focusIdea = true;
-        this.wheelObserver?.disconnect();
         ++this.epoch;
         window.clearTimeout(this.timer);
     }
@@ -250,7 +249,6 @@ export class DesignerPanel extends Component {
         if (!s.pick) s.reviewBook = undefined;
         const multi = this.books.length > 1;
         const groups = designerGroups(this.index.threads, this.ideas);
-        this.wheelObserver?.disconnect();
         this.host.empty();
         const grid = this.host.createDiv({ cls: 'ert-designer-grid' });
         grid.toggleClass('is-compact', !s.matrix && !multi);
@@ -264,36 +262,12 @@ export class DesignerPanel extends Component {
             const prefix = bookName(this.books[0]).split(' — ')[0];
             const shared = prefix && this.books.every(b => bookName(b).startsWith(prefix + ' — ')) ? prefix : '';
             title.createEl('strong', { text: shared || msg('saga') });
-            const palette = assignSubplotColors([...new Set(this.notes.flatMap(n => n.plots))], sharedOwnSubplotColors(this.books));
-            const paint = new Map<Element, (diameter: number) => void>();
-            this.wheelObserver = new ResizeObserver(changes => {
-                for (const { target, contentRect } of changes) {
-                    if (contentRect.width > 0) paint.get(target)?.(contentRect.width);
-                }
-            });
+            this.palette = assignSubplotColors([...new Set(this.notes.flatMap(n => n.plots))], sharedOwnSubplotColors(this.books));
             for (const [i, book] of this.books.entries()) {
                 const label = shared ? bookName(book).slice(shared.length + 3) : bookName(book);
                 const b = button(strip, label, () => this.switchBook(book.id), undefined, book.id === this.book);
                 if (!shared) b.prepend(b.createEl('small', { text: t('designer.volume', { number: i + 1 }) }));
-                setAccessibleLabel(b, bookName(book));
-                const entries = this.notes.filter(n => n.book === book.id && n.kind !== 'Marker');
-                const ring = b.createDiv({ cls: 'ert-designer-ring' });
-                ring.createSpan({ text: String(entries.length) });
-                const total = t('designer.entries', { count: entries.length });
-                b.createEl('small', { text: total });
-                if (!entries.length) continue;
-                const plots = entries.map(n => n.plots[0]);
-                let grouped: boolean | undefined;
-                paint.set(ring, diameter => {
-                    const next = usePlotSections(plots.length, diameter);
-                    if (grouped === next) return;
-                    grouped = next;
-                    ring.setCssProps({ '--ert-designer-ring': bookWheelFill(plots, palette, grouped) });
-                    const hint = msg(grouped ? 'byPlot' : 'byScene');
-                    setAccessibleLabel(b, [bookName(book), total, hint].join(' · '));
-                    setTooltip(b, hint);
-                });
-                this.wheelObserver.observe(ring);
+                this.drawWheel(b, book, this.notes.filter(n => n.book === book.id && n.kind !== 'Marker'));
             }
         }
         this.body = left.createDiv({ cls: 'ert-designer-body' });
@@ -315,6 +289,49 @@ export class DesignerPanel extends Component {
         if (idea) this.ideaDetail(inspector, idea);
         else if (entry) this.inspect(inspector, entry);
         else inspector.createEl('p', { text: msg('select') });
+    }
+
+    private drawWheel(b: HTMLButtonElement, book: BookProfile, entries: Note[]) {
+        const ring = b.createDiv({ cls: 'ert-designer-ring' });
+        const center = ring.createSpan({ text: String(entries.length) });
+        const total = t('designer.entries', { count: entries.length });
+        b.createEl('small', { text: total });
+        const label = bookName(book) + ' · ' + total;
+        if (!entries.length) {
+            setAccessibleLabel(b, label);
+            return;
+        }
+
+        const wheel = bookWheel(entries.map(n => n.plots[0]), this.palette);
+        const unassigned = msg('noSubplot');
+        const key = wheel.shares.map(({ plot, count }) => (plot ?? unassigned) + ' · ' + count).join('\n');
+        setAccessibleLabel(b, label + ' · ' + key);
+        const paint = (fill: string) => ring.setCssProps({ '--ert-designer-ring': fill });
+        paint(wheel.manuscript);
+        setTooltip(b, msg('byScene'));
+        let last = -1;
+        center.onpointerenter = event => {
+            if (event.pointerType === 'touch') return;
+            last = -1;
+            paint(wheel.summary);
+            // Anchor to the outer rim so the key never obscures the preview.
+            setTooltip(ring, msg('byPlot') + '\n\n' + key);
+        };
+        center.onpointerleave = () => paint(wheel.manuscript);
+
+        // Resolve the entry by angle so even contiguous slices of the same color can be read.
+        const identify = (event: PointerEvent) => {
+            if (event.target !== ring || event.pointerType === 'touch') return;
+            const box = ring.getBoundingClientRect();
+            const index = wheelIndex(event.clientX - box.left - box.width / 2,
+                event.clientY - box.top - box.height / 2, entries.length);
+            if (last === index) return;
+            last = index;
+            const note = entries[index];
+            setTooltip(ring, note.file.basename + ' · ' + (note.plots[0] ?? unassigned));
+        };
+        ring.onpointerover = identify;
+        ring.onpointermove = identify;
     }
 
     private controls(left: HTMLElement, multi: boolean, groups: ReturnType<typeof designerGroups>) {
@@ -431,8 +448,10 @@ export class DesignerPanel extends Component {
     private matrixRow(list: HTMLElement, e: Entry) {
         const row = list.createDiv({ cls: 'ert-designer-strip ert-designer-thread' });
         row.onscroll = () => this.syncColumns(row);
-        button(row, e.title, () => this.select(e.key), e.plot ? 'git-branch' : 'flag', this.state.selected === e.key);
+        const name = button(row, e.title, () => this.select(e.key), e.plot ? 'git-branch' : 'flag', this.state.selected === e.key);
         if (e.plot) {
+            const color = this.palette.get(e.plot);
+            if (color) name.setCssProps({ '--ert-designer-plot': subplotColorCss(color) });
             for (const book of this.books) {
                 const notes = e.targets.filter(n => n.book === book.id);
                 if (this.index.review(e, book.id)) this.reviewButton(row, e, book);

@@ -180,7 +180,9 @@ Open **Book Designer** in the Timetable toolbar. Choose **Manuscript** to work i
 
 In a multi-book project, the book wheels stay visible in both **Manuscript** and **Saga**. Select a wheel to switch books. Its count includes scenes and sketches.
 
-When there’s room, each slice represents one entry in manuscript order. On a crowded wheel, the separators disappear and each solid section shows the share of entries with the same first subplot. Sketches without a subplot share a neutral section. Hover over a wheel to see which view it uses. Widening the pane can bring individual slices back.
+Read clockwise from the top. Each scene or sketch has an equal slice in manuscript order, even in a narrow pane. The color follows its first subplot. Scenes without a subplot use the main plot, and unassigned sketches are gray. The branch icons in **Saga** use the same colors.
+
+Point to the rim to identify an entry, even where adjacent entries share a color. Hover over the center count to compare each primary subplot’s share of that book. Move off the count to return to manuscript order. The preview counts each entry once. A subplot row can also include secondary subplots and linked notes.
 
 **Saga** shows where each subplot or marker appears. A blank cell means there is no recorded appearance. With one book, choose **Threads** instead.
 

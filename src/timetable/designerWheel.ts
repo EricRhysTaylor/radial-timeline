@@ -1,38 +1,36 @@
 import { subplotColorCss, type SubplotColor } from '../renderer/utils/subplotColors';
 
-// Measure the narrowest part of a slice. The inner circle is 72% of the diameter.
-export function usePlotSections(count: number, diameter: number): boolean {
-    return count > 0 && Math.PI * diameter * 0.72 / count < 5;
+/** Clockwise from twelve, matching the conic gradient. Offsets are relative to the center. */
+export function wheelIndex(x: number, y: number, count: number): number {
+    const turn = Math.atan2(x, -y) / (2 * Math.PI);
+    return Math.floor((turn < 0 ? turn + 1 : turn) * count);
 }
 
-/** Each scene or sketch contributes once, using the same first subplot as the Timetable. */
-export function bookWheelFill(plots: readonly (string | undefined)[], palette: ReadonlyMap<string, SubplotColor>, grouped: boolean) {
-    if (!plots.length) return '';
-    const color = (plot: string | undefined) => {
-        const assigned = plot && palette.get(plot);
-        return assigned ? subplotColorCss(assigned) : 'var(--text-muted)';
-    };
-    const step = 360 / plots.length;
-    if (!grouped) {
-        const slices = plots.map((plot, i) =>
-            color(plot) + ' ' + i * step + 'deg ' + (i + 0.94) * step + 'deg, transparent 0 ' + (i + 1) * step + 'deg');
-        return 'conic-gradient(' + slices.join(',') + ')';
-    }
-
-    // Keep the saga palette order across books. Unassigned sketches share one neutral section.
+/** Both views use one equal share per scene or sketch, colored by its first subplot. */
+export function bookWheel(plots: readonly (string | undefined)[], palette: ReadonlyMap<string, SubplotColor>) {
     const counts = new Map<string | undefined, number>();
-    for (const plot of plots) {
+    const section = (plot: string | undefined, start: number, end: number) => {
+        const assigned = plot && palette.get(plot);
+        const color = assigned ? subplotColorCss(assigned) : 'var(--text-muted)';
+        return color + ' ' + start * 360 / plots.length + 'deg ' + end * 360 / plots.length + 'deg';
+    };
+    const slices = plots.map((plot, i) => {
         const key = plot && palette.has(plot) ? plot : undefined;
         counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
+        return section(key, i, i + 1);
+    });
+
+    // Keep the preview and its key in the same order across books, with unassigned sketches last.
+    const shares: { plot: string | undefined; count: number }[] = [];
     const sections: string[] = [];
     let end = 0;
-    for (const key of [...palette.keys(), undefined]) {
-        const count = counts.get(key);
+    for (const plot of [...palette.keys(), undefined]) {
+        const count = counts.get(plot);
         if (!count) continue;
-        const start = end;
+        shares.push({ plot, count });
+        sections.push(section(plot, end, end + count));
         end += count;
-        sections.push(color(key) + ' ' + start * 360 / plots.length + 'deg ' + end * 360 / plots.length + 'deg');
     }
-    return 'conic-gradient(' + sections.join(',') + ')';
+    const fill = (parts: string[]) => parts.length ? 'conic-gradient(' + parts.join(',') + ')' : '';
+    return { manuscript: fill(slices), summary: fill(sections), shares };
 }

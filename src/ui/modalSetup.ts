@@ -14,14 +14,16 @@ const destinations = {
     ai: ['ai', 'ai'],
 } as const;
 
-export function openSetup(plugin: RadialTimelinePlugin, target: keyof typeof destinations, dialog?: Modal): void {
+/** Opens Settings at the place that fixes the problem. False when Settings could not open; a notice says so. */
+export function openSetup(plugin: RadialTimelinePlugin, target: keyof typeof destinations, dialog?: Modal): boolean {
     const [tab, section] = destinations[target];
-    if (dialog && plugin.settingsTab?.revealBehindDialog(tab, section, dialog)) return;
+    if (dialog && plugin.settingsTab?.revealBehindDialog(tab, section, dialog)) return true;
     if (!openSettingsTab(plugin.app) || !plugin.settingsTab) {
         new Notice(t('modalSetup.settingsUnavailable'));
-        return;
+        return false;
     }
     plugin.settingsTab.revealSettingsSection(tab, section, { force: true });
+    return true;
 }
 
 export function setupPanel(parent: HTMLElement, message: string, title?: string) {

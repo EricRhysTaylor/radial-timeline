@@ -89,8 +89,8 @@ describe('onboarding AI opt-in', () => {
       return null;
     });
     const activity = new AiActivity();
-    harness.plugin = { aiActivity: activity };
     Object.assign(harness, {
+      plugin: { aiActivity: activity },
       model: { chapters: [{ scenes: [{ rawText: 'A scene.' }] }] }, aiAvailable: true,
       service: { survey, extractScenes }, persistSession, renderMessage: vi.fn()
     });
@@ -100,6 +100,30 @@ describe('onboarding AI opt-in', () => {
     expect(persistSession).toHaveBeenCalledWith('confirm');
     // The status bar icon keeps why the survey stopped.
     expect(activity.unseen()).toMatchObject({ name: 'Manuscript import', outcome: 'stoppedItself', reason: 'spend_cap' });
+  });
+  it('Stop during the survey keeps the scenes an earlier run already read', async () => {
+    const harness = modal();
+    const extractScenes = vi.fn(async () => []);
+    const persistSession = vi.fn();
+    const read = [{ sourceRef: 'Book/1.md', title: 'One', frontmatter: { Class: 'Scene' } }];
+    // The author presses Stop while the survey is out.
+    const survey = vi.fn(async (_model, options: { signal: AbortSignal }) => {
+      (harness as unknown as { abortController: AbortController }).abortController.abort(); // SAFE: the window's own abort control, as its Stop button uses it
+      expect(options.signal.aborted).toBe(true);
+      return null;
+    });
+    const activity = new AiActivity();
+    Object.assign(harness, {
+      plugin: { aiActivity: activity },
+      model: { chapters: [{ scenes: [{ rawText: 'A scene.' }] }] }, aiAvailable: true, proposals: read,
+      service: { survey, extractScenes }, persistSession, renderMessage: vi.fn()
+    });
+    await harness.runExtraction();
+    // No scenes are sent after Stop, and the read scenes are still there to resume from.
+    expect(extractScenes).not.toHaveBeenCalled();
+    expect((harness as unknown as { proposals: unknown[] }).proposals).toBe(read); // SAFE: the window's kept scenes
+    expect(persistSession).toHaveBeenCalledWith('confirm');
+    expect(activity.last()?.outcome).toBe('stopped');
   });
   it('imports without probing AI or refreshing prompts even when providers are available', async () => {
     const harness = modal();

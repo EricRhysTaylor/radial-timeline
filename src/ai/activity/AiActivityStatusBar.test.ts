@@ -17,7 +17,7 @@ import { AiActivityStatusBar } from './AiActivityStatusBar';
 
 interface LogFile { path: string; stat: { mtime: number } }
 
-function setup(logs: LogFile[] = []) {
+function setup(logs: LogFile[] = [], settingsCanOpen = true) {
     let now = 10_000;
     const activity = new AiActivity(() => now);
     const body = new FakeElement('body');
@@ -34,7 +34,7 @@ function setup(logs: LogFile[] = []) {
         app: {
             vault: { getMarkdownFiles: () => logs },
             workspace: { openLinkText: async (path: string) => { opened.push(path); } },
-            setting: { open: () => settings.push('open'), openTabById: (id: string) => settings.push(id) }
+            setting: settingsCanOpen ? { open: () => settings.push('open'), openTabById: (id: string) => settings.push(id) } : undefined
         },
         settingsTab: { revealSettingsSection: (tab: string, section: string) => settings.push(`${tab}/${section}`) }
     } as unknown as RadialTimelinePlugin; // SAFE: only the seams the status bar reads
@@ -260,6 +260,18 @@ describe('AI activity icon in the status bar', () => {
         activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'], total: 14 }).end('stoppedItself', cap, 'spend_cap');
         bar.openPanel();
         expect(panel()?.content).toBe(`AI activity No AI job is running. Last: Runtime AI, just now. Stopped itself. ${cap} Open AI log`);
+    });
+
+    it('keeps the panel and the stopped icon when Settings cannot open', () => {
+        const { activity, chip, panel, settings } = setup([], false);
+        activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'], total: 14 }).end('stoppedItself', 'Stopped: the key was rejected.', 'auth');
+        chip.click();
+        panel()?.find('ert-ai-activity-panel__log')[0].dispatch('click');
+        expect(settings).toEqual([]);
+        expect(notices).toContain('Could not open Radial Timeline settings. Open them from Obsidian and check again here.');
+        // The reason has not been dealt with, so nothing is cleared.
+        expect(panel()).not.toBeNull();
+        expect(chip.hasClass('is-stopped')).toBe(true);
     });
 
     it('unload removes the icon and the panel', () => {

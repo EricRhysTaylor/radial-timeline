@@ -220,6 +220,8 @@ export interface ExtractOptions {
 
 export interface SplitOptions {
   signal?: AbortSignal;
+  /** The stage stopped itself: called once with the reason and the message shown. */
+  onBatchStop?: (stop: BatchStop) => void;
   onProgress?: (current: number, total: number, title: string) => void;
 }
 
@@ -232,6 +234,8 @@ export interface EnrichOptions {
    */
   generateSummaries: boolean;
   signal?: AbortSignal;
+  /** The stage stopped itself: called once with the reason and the message shown. */
+  onBatchStop?: (stop: BatchStop) => void;
   onProgress?: (current: number, total: number, name: string) => void;
 }
 
@@ -697,7 +701,7 @@ export class OnboardingService {
       const reason = batchGuard.recordFailure(failure);
       if (reason) {
         stopped = true;
-        announceBatchStop(reason);
+        options.onBatchStop?.({ reason, message: announceBatchStop(reason) });
       }
     };
     for (let i = 0; i < targets.length; i++) {
@@ -832,7 +836,7 @@ export class OnboardingService {
       const reason = batchGuard.recordFailure(failure);
       if (reason) {
         stopped = true;
-        announceBatchStop(reason);
+        options.onBatchStop?.({ reason, message: announceBatchStop(reason) });
       }
     };
 

@@ -1101,13 +1101,15 @@ export class OnboardingModal extends Modal {
     new ButtonComponent(actions).setButtonText(t('ui.onboardingModal.abort')).setDestructive().onClick(() => this.abortController?.abort());
 
     const signal = this.abortController.signal;
+    const batchStop: { stopped: BatchStop | null } = { stopped: null };
     this.splitOutcomes = await this.withAiJob(() => this.service.proposeSplits(plans, {
       signal,
+      onBatchStop: (stop) => { batchStop.stopped = stop; },
       onProgress: (current, total, title) => {
         statusEl.setText(t('ui.onboardingModal.splittingProgress', { current, total, title }));
         barFill.setCssStyles({ width: `${total > 0 ? Math.round((current / total) * 100) : 0}%` }); // SAFE: progress width
       },
-    }));
+    }), () => batchStop.stopped);
 
     this.showSplitCheckpoint();
   }
@@ -1162,8 +1164,10 @@ export class OnboardingModal extends Modal {
           .filter((proposal) => proposal.frontmatter)
           .map((proposal) => [proposal.sourceRef, proposal] as const)
       );
-      // A survey that stopped itself sends no scenes.
-      if (batchStop.stopped) return;
+      // A survey that stopped itself, or that the author stopped, sends no
+      // scenes. Reading on after Stop would return no scenes and replace the
+      // ones an earlier run already read and paid for.
+      if (batchStop.stopped || signal.aborted) return;
       this.proposals = await this.service.extractScenes(model, this.survey, {
         signal,
         publishStage: this.publishStage,
@@ -1453,15 +1457,17 @@ export class OnboardingModal extends Modal {
       new ButtonComponent(abortRow).setButtonText(t('ui.onboardingModal.abort')).setDestructive().onClick(() => this.abortController?.abort());
 
       const signal = this.abortController.signal;
+      const batchStop: { stopped: BatchStop | null } = { stopped: null };
       this.entityProposals = await this.withAiJob(() => this.service.enrichEntities(this.proposals, {
         kinds,
         generateSummaries: true,
         signal,
+        onBatchStop: (stop) => { batchStop.stopped = stop; },
         onProgress: (current, total, name) => {
           statusEl.setText(t('ui.onboardingModal.summarizingProgress', { current, total, name }));
           barFill.setCssStyles({ width: `${total > 0 ? Math.round((current / total) * 100) : 0}%` }); // SAFE: progress width
         },
-      }));
+      }), () => batchStop.stopped);
       if (this.abortController.signal.aborted) {
         this.showReviewCheckpoint();
         return;

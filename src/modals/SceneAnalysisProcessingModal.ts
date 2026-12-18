@@ -1095,17 +1095,18 @@ export class SceneAnalysisProcessingModal extends Modal {
         // Notify plugin that processing has started
         this.plugin.activeBeatsModal = this;
         this.stoppedItself = null;
-        const synopsis = this.taskType === 'synopsis';
-        this.aiJob = this.plugin.aiActivity.begin({
-            name: t(synopsis ? 'ui.aiActivity.jobNames.summary' : 'ui.aiActivity.jobNames.pulse'),
-            features: synopsis ? ['SummaryRefresh'] : ['PulseAnalysis', 'Pulse'],
-            unit: 'scene',
-            stop: () => this.abortProcessing(),
-            openWindow: () => this.open()
-        });
         let outcome: AiJobOutcome = 'finished';
 
         try {
+            // Inside the try, so a failure here still releases the run.
+            const synopsis = this.taskType === 'synopsis';
+            this.aiJob = this.plugin.aiActivity.begin({
+                name: t(synopsis ? 'ui.aiActivity.jobNames.summary' : 'ui.aiActivity.jobNames.pulse'),
+                features: synopsis ? ['SummaryRefresh'] : ['PulseAnalysis', 'Pulse'],
+                unit: 'scene',
+                stop: () => this.abortProcessing(),
+                openWindow: () => this.open()
+            });
             this.showProgressView();
             await this.onConfirm(
                 this.selectedMode,

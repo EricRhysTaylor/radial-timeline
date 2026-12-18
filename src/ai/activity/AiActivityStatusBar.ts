@@ -157,7 +157,8 @@ export class AiActivityStatusBar {
     private panelShape(): string {
         const jobs = this.activity.running().map(job => `${job.id}:${job.stopping}:${job.total !== null}`).join(',');
         const ended = this.endedToShow();
-        return `${jobs}|${ended ? `${ended.name}:${ended.endedAt}:${ended.outcome}` : ''}`;
+        // The reason picks the link, so it is part of what is drawn.
+        return `${jobs}|${ended ? `${ended.name}:${ended.endedAt}:${ended.outcome}:${ended.reason ?? ''}` : ''}`; // SAFE: only a run that stopped itself has a reason
     }
 
     /** Rewrites what changes while the same jobs run: clocks, progress lines and bars. */
@@ -239,9 +240,9 @@ export class AiActivityStatusBar {
         });
     }
 
+    /** The panel, and the stop it shows, stay if Settings could not open. */
     private openAiSettings(): void {
-        this.closePanel();
-        openSetup(this.plugin, 'ai');
+        if (openSetup(this.plugin, 'ai')) this.closePanel();
     }
 
     private renderJob(parent: HTMLElement, job: AiJobSnapshot): void {

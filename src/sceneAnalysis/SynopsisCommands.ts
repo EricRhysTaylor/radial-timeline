@@ -27,6 +27,7 @@ import type { SceneData } from './types';
 import { parseSceneTitle, decodeHtmlEntities } from '../utils/text';
 import { getSynopsisGenerationWordLimit } from '../utils/synopsisLimits';
 import { t } from '../i18n';
+import { AiBatchGuard, announceBatchStop, batchFailureFromError, type BatchFailure } from '../ai/runtime/batchGuard';
 
 /**
  * Check freshness: is the scene's Due/Completed date newer than the last AI update timestamp?
@@ -228,9 +229,19 @@ export async function runSynopsisBatch(
     if (modal.setProcessingQueue) modal.setProcessingQueue(queueItems);
 
     let processedCount = 0;
+    const batchGuard = new AiBatchGuard();
+    // True once the run stops itself; the reason is already on screen.
+    let batchStopped = false;
+    const recordFailure = (failure: BatchFailure): void => {
+        const reason = batchGuard.recordFailure(failure);
+        if (reason) {
+            batchStopped = true;
+            modal.addError(announceBatchStop(reason));
+        }
+    };
 
     for (const [index, scene] of scenesToProcess.entries()) {
-        if (modal.isAborted()) break;
+        if (modal.isAborted() || batchStopped) break;
 
         const sceneName = scene.file.basename;
         const currentSummary = (scene.frontmatter.Summary as string) || '';
@@ -261,8 +272,10 @@ export async function runSynopsisBatch(
                 if (!parsed.ok) {
                     modal.addError(t('sceneAnalysis.synopsis.aiErrors.replyRejected', { name: sceneName, problem: parsed.problem }));
                     if (modal.markQueueStatus) modal.markQueueStatus(scene.file.path, 'error');
+                    recordFailure({ aiStatus: 'rejected', aiReason: 'invalid_response' });
                     continue;
                 }
+                batchGuard.recordSuccess();
                 newSummary = parsed.text;
                 attribution = sent.attribution;
             }
@@ -335,6 +348,7 @@ export async function runSynopsisBatch(
             });
             modal.addError(t('sceneAnalysis.synopsis.aiErrors.summaryFailed', { name: sceneName, reason }));
             if (modal.markQueueStatus) modal.markQueueStatus(scene.file.path, 'error');
+            recordFailure(batchFailureFromError(err));
         }
 
         // Small delay to let UI render

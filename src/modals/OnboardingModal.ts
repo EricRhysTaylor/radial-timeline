@@ -1122,7 +1122,7 @@ export class OnboardingModal extends Modal {
     // (setDestructive is the Obsidian ButtonComponent API for the muted-danger style.)
 
     // Survey is skipped on resume when one already exists.
-    this.survey = this.survey ?? await this.service.survey(model);
+    this.survey = this.survey ?? await this.service.survey(model, { signal: this.abortController.signal });
 
     // Resume: scenes already extracted in an interrupted run are reused.
     const reuse = new Map(

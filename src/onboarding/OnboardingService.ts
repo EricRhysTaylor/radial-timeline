@@ -17,6 +17,7 @@ import { completeImportedScene } from '../timetable/sceneIntakeTemplate';
 import { normalizePath, TFile, TFolder } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { getAIClient } from '../ai/runtime/aiClient';
+import { AiBatchGuard, announceBatchStop, batchFailureFromError, type BatchFailure } from '../ai/runtime/batchGuard';
 import { validateAiSettings } from '../ai/settings/validateAiSettings';
 import { getCredential } from '../ai/credentials/credentials';
 import type { AIProviderId } from '../ai/types';
@@ -460,7 +461,7 @@ export class OnboardingService {
   }
 
   /** One structured survey call establishing acts, subplot vocabulary, and scene classification. */
-  async survey(model: ManuscriptModel): Promise<SurveyResult | null> {
+  async survey(model: ManuscriptModel, options: { signal?: AbortSignal } = {}): Promise<SurveyResult | null> {
     const scenes = flattenScenes(model);
     if (scenes.length === 0) return null;
     // Naming subplots is a whole-book gestalt task — a representative SAMPLE of
@@ -473,6 +474,7 @@ export class OnboardingService {
     try {
       const result = await getAIClient(this.plugin).run({
         feature: 'Onboarding',
+        shouldAbort: () => options.signal?.aborted === true,
         task: 'OnboardingSurvey',
         requiredCapabilities: ['jsonStrict'],
         featureModeInstructions: getOnboardingSurveyInstructions(),
@@ -541,6 +543,14 @@ export class OnboardingService {
     const subplotVocabulary = survey?.subplots ?? []; // SAFE: no survey answers yet means an empty vocabulary, which enforceSubplotVocabulary handles explicitly
     const aiClient = getAIClient(this.plugin);
     const proposals: SceneProposal[] = [];
+    const batchGuard = new AiBatchGuard();
+    let batchStop: string | null = null;
+    const recordFailure = (failure: BatchFailure): void => {
+      const reason = batchGuard.recordFailure(failure);
+      if (reason) {
+        batchStop = announceBatchStop(reason);
+      }
+    };
 
     for (let i = 0; i < scenes.length; i++) {
       if (options.signal?.aborted) break;
@@ -554,6 +564,12 @@ export class OnboardingService {
       const prior = options.reuse?.get(scene.sourceRef);
       if (prior?.frontmatter) {
         proposals.push(prior);
+        continue;
+      }
+      // The run stopped itself: the remaining scenes are listed as failed with
+      // the reason, so none goes missing from the review.
+      if (batchStop) {
+        proposals.push(this.failed(scene, title, batchStop));
         continue;
       }
 
@@ -577,13 +593,16 @@ export class OnboardingService {
         });
         if (result.aiStatus !== 'success' || !result.content) {
           proposals.push(this.failed(scene, title, result.error || 'No response from the local model.')); // SAFE: the proposal is marked failed either way; this text covers a transport failure that carried no message
+          recordFailure({ aiStatus: result.aiStatus, aiReason: result.aiReason });
           continue;
         }
         const parsed = parseSceneExtraction(result.content);
         if (!parsed.ok) {
           proposals.push(this.failed(scene, title, parsed.error));
+          recordFailure({ aiStatus: 'rejected', aiReason: 'invalid_response' });
           continue;
         }
+        batchGuard.recordSuccess();
         proposals.push({
           sourceRef: scene.sourceRef,
           // Best name wins: the model's short action title ("Leaving home"),
@@ -602,6 +621,8 @@ export class OnboardingService {
         });
       } catch (error) {
         proposals.push(this.failed(scene, title, error instanceof Error ? error.message : String(error)));
+        // A Stop is not a failure; the loop ends at the top.
+        if (!options.signal?.aborted) recordFailure(batchFailureFromError(error));
       }
     }
 
@@ -654,26 +675,43 @@ export class OnboardingService {
     );
     const outcomes = new Map<string, 'split' | 'failed' | 'fallback'>();
     const aiClient = getAIClient(this.plugin);
+    const batchGuard = new AiBatchGuard();
+    let stopped = false;
+    const recordFailure = (failure: BatchFailure): void => {
+      const reason = batchGuard.recordFailure(failure);
+      if (reason) {
+        stopped = true;
+        announceBatchStop(reason);
+      }
+    };
     for (let i = 0; i < targets.length; i++) {
       if (options.signal?.aborted) break;
       const plan = targets[i];
       options.onProgress?.(i + 1, targets.length, plan.baseTitle ?? plan.sourceRef);
       outcomes.set(plan.sourceRef, 'failed');
-      try {
-        const result = await aiClient.run({
-          feature: 'Onboarding',
-          task: 'OnboardingSplit',
-          requiredCapabilities: ['jsonStrict'],
-          featureModeInstructions: getOnboardingSplitInstructions(),
-          userInput: buildOnboardingSplitPrompt({ paragraphs: plan.paragraphs, labels: plan.labels }),
-          returnType: 'json',
-          responseSchema: getOnboardingSplitJsonSchema(),
-          providerOverride: this.engineOverride,
-          overrides: { ...OVERRIDES },
-        });
-        if (result.aiStatus === 'success' && result.content) {
-          const parsed = parseSplitProposal(result.content);
-          if (parsed.ok) {
+      // Once the run has stopped itself, the remaining files get the even
+      // split below without another AI call.
+      if (!stopped) {
+        try {
+          const result = await aiClient.run({
+            feature: 'Onboarding',
+            shouldAbort: () => options.signal?.aborted === true,
+            task: 'OnboardingSplit',
+            requiredCapabilities: ['jsonStrict'],
+            featureModeInstructions: getOnboardingSplitInstructions(),
+            userInput: buildOnboardingSplitPrompt({ paragraphs: plan.paragraphs, labels: plan.labels }),
+            returnType: 'json',
+            responseSchema: getOnboardingSplitJsonSchema(),
+            providerOverride: this.engineOverride,
+            overrides: { ...OVERRIDES },
+          });
+          const parsed = result.aiStatus === 'success' && result.content ? parseSplitProposal(result.content) : null;
+          if (!parsed) {
+            recordFailure({ aiStatus: result.aiStatus, aiReason: result.aiReason });
+          } else if (!parsed.ok) {
+            recordFailure({ aiStatus: 'rejected', aiReason: 'invalid_response' });
+          } else {
+            batchGuard.recordSuccess();
             let breaks = breaksFromStarts(parsed.value.starts, plan.paragraphs.length);
             // Hold the split to the file's own argument structure: N section
             // titles = N scenes. An eager model otherwise shatters a chapter
@@ -689,9 +727,10 @@ export class OnboardingService {
             }
             outcomes.set(plan.sourceRef, 'split');
           }
+        } catch (error) {
+          // Best-effort: this file's breaks stay unchanged. A Stop is not a failure.
+          if (!options.signal?.aborted) recordFailure(batchFailureFromError(error));
         }
-      } catch {
-        // best-effort — leave this file's breaks unchanged
       }
       // The AI couldn't place breaks — never leave a whole book as one scene for
       // the author to hand-break. Fall back to a deterministic even split so it
@@ -771,11 +810,20 @@ export class OnboardingService {
     const targetWords = Math.max(50, this.plugin.settings.synopsisTargetWords ?? 200); // SAFE: 200 words is the shipped synopsis target; the Math.max floor is the hard minimum
     const aiClient = getAIClient(this.plugin);
     const results: EntityProposal[] = [];
+    const batchGuard = new AiBatchGuard();
+    let stopped = false;
+    const recordFailure = (failure: BatchFailure): void => {
+      const reason = batchGuard.recordFailure(failure);
+      if (reason) {
+        stopped = true;
+        announceBatchStop(reason);
+      }
+    };
 
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
       const blank: EntityProposal = { kind: item.kind, name: item.name, sceneCount: item.sceneCount, role: '', summary: '' };
-      if (options.signal?.aborted) {
+      if (options.signal?.aborted || stopped) {
         // Remaining entities still get created — just as blank scaffolds.
         for (let j = i; j < items.length; j++) {
           const rest = items[j];
@@ -787,6 +835,7 @@ export class OnboardingService {
       try {
         const result = await aiClient.run({
           feature: 'Onboarding',
+          shouldAbort: () => options.signal?.aborted === true,
           task: 'OnboardingEntity',
           requiredCapabilities: ['jsonStrict'],
           featureModeInstructions: getOnboardingEntityInstructions(),
@@ -804,6 +853,7 @@ export class OnboardingService {
         if (result.aiStatus === 'success' && result.content) {
           const parsed = parseEntityEnrichment(result.content);
           if (parsed.ok) {
+            batchGuard.recordSuccess();
             results.push({
               ...blank,
               role: item.kind === 'character' ? parsed.value.role : '',
@@ -811,9 +861,13 @@ export class OnboardingService {
             });
             continue;
           }
+          recordFailure({ aiStatus: 'rejected', aiReason: 'invalid_response' });
+        } else {
+          recordFailure({ aiStatus: result.aiStatus, aiReason: result.aiReason });
         }
-      } catch {
-        // best-effort — fall through to the blank scaffold
+      } catch (error) {
+        // Best-effort: fall through to the blank scaffold. A Stop is not a failure.
+        if (!options.signal?.aborted) recordFailure(batchFailureFromError(error));
       }
       results.push(blank);
     }

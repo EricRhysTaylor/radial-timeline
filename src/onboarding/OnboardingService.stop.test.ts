@@ -1,0 +1,101 @@
+/*
+ * Every Onboarding AI stage honours Stop, and a stage that can only keep
+ * failing stops itself instead of sending the rest of the book.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type RadialTimelinePlugin from '../main';
+import type { AIRunRequest, AIRunResult } from '../ai/types';
+
+const { run, notices } = vi.hoisted(() => ({
+    run: vi.fn<(request: AIRunRequest) => Promise<AIRunResult>>(),
+    notices: [] as string[]
+}));
+vi.mock('../ai/runtime/aiClient', () => ({ getAIClient: () => ({ run }) }));
+vi.mock('../ai/runtime/batchGuard', async importOriginal => {
+    const original = await importOriginal<typeof import('../ai/runtime/batchGuard')>();
+    return {
+        ...original,
+        announceBatchStop: (reason: Parameters<typeof original.describeBatchStop>[0]) => {
+            const message = original.describeBatchStop(reason);
+            notices.push(message);
+            return message;
+        }
+    };
+});
+
+import { OnboardingService } from './OnboardingService';
+import type { ManuscriptModel } from './adapters/manuscriptModel';
+import type { ScenePlan } from './sceneSplitting';
+import { describeBatchStop } from '../ai/runtime/batchGuard';
+
+const service = () => new OnboardingService({
+    settings: { enableAiSceneAnalysis: true, actCount: 3, synopsisTargetWords: 200 }
+} as unknown as RadialTimelinePlugin); // SAFE: these stages read only these settings
+
+const scene = (n: number) => ({
+    title: `Scene ${n}`, rawText: `The tide turned at dusk in scene ${n}.`, knownMetadata: {},
+    knownSynopsis: null, sourceRef: `scene-${n}.md`
+});
+const model = (count: number): ManuscriptModel => ({
+    sourceKind: 'markdown-folder', customFields: [],
+    chapters: [{ title: null, scenes: Array.from({ length: count }, (_, i) => scene(i + 1)) }]
+} as unknown as ManuscriptModel); // SAFE: fixture carries only the fields the stages read
+const plan = (n: number): ScenePlan => ({
+    sourceRef: `chapter-${n}.md`, baseTitle: `Chapter ${n}`, labels: [], breaks: [],
+    knownMetadata: {}, knownSynopsis: null,
+    paragraphs: Array.from({ length: 12 }, (_, i) => `Paragraph ${i + 1} of chapter ${n}. `.repeat(40))
+});
+const failed = (aiStatus: string, aiReason?: string) =>
+    ({ aiStatus, aiReason, content: null, error: 'Provider said no.' } as unknown as AIRunResult); // SAFE: only the fields the stages read
+
+describe('Onboarding AI stages and Stop', () => {
+    beforeEach(() => { run.mockReset(); notices.length = 0; });
+
+    it('passes Stop to every AI call, the survey included', async () => {
+        const controller = new AbortController();
+        run.mockResolvedValue(failed('timeout'));
+        await service().survey(model(1), { signal: controller.signal });
+        await service().proposeSplits([plan(1)], { signal: controller.signal });
+        await service().enrichEntities(
+            [{ sourceRef: 's', title: 'S', frontmatter: {}, body: 'Ada walked.', flags: [], characters: ['Ada'], places: [] }],
+            { kinds: ['character'], generateSummaries: true, signal: controller.signal }
+        );
+        expect(run).toHaveBeenCalledTimes(3);
+        for (const [request] of run.mock.calls) {
+            expect(request.shouldAbort?.()).toBe(false);
+        }
+        controller.abort();
+        for (const [request] of run.mock.calls) {
+            expect(request.shouldAbort?.()).toBe(true);
+        }
+    });
+
+    it('stops reading scenes at a rejected key and lists the rest as failed, with the reason', async () => {
+        run.mockResolvedValue(failed('auth'));
+        const proposals = await service().extractScenes(model(5), null);
+        expect(run).toHaveBeenCalledTimes(1);
+        expect(proposals).toHaveLength(5);
+        expect(proposals.every(proposal => !proposal.frontmatter)).toBe(true);
+        expect(notices).toEqual([describeBatchStop('auth')]);
+    });
+
+    it('stops splitting after three failures in a row and still splits the rest evenly', async () => {
+        run.mockResolvedValue(failed('timeout'));
+        const outcomes = await service().proposeSplits([plan(1), plan(2), plan(3), plan(4), plan(5)]);
+        expect(run).toHaveBeenCalledTimes(3);
+        expect([...outcomes.values()]).toEqual(['fallback', 'fallback', 'fallback', 'fallback', 'fallback']);
+        expect(notices).toEqual([describeBatchStop('repeated_failures')]);
+    });
+
+    it('stops profile summaries at a spending cap and still makes every profile note', async () => {
+        run.mockResolvedValue(failed('rejected', 'spend_cap'));
+        const proposal = (name: string) => ({ sourceRef: name, title: name, frontmatter: {}, body: `${name} waited.`, flags: [], characters: [name], places: [] });
+        const entities = await service().enrichEntities(
+            [proposal('Ada'), proposal('Ben'), proposal('Cy')],
+            { kinds: ['character'], generateSummaries: true }
+        );
+        expect(run).toHaveBeenCalledTimes(1);
+        expect(entities.map(entity => entity.name)).toEqual(['Ada', 'Ben', 'Cy']);
+        expect(notices).toEqual([describeBatchStop('spend_cap')]);
+    });
+});

@@ -1868,7 +1868,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 }
 
 :is(.ert-style-wizard__meta-label, .ert-style-wizard__archetype-card-tagline,
-    .ert-style-wizard__slider-value, .ert-style-wizard__corner-editor-label) {
+    .ert-style-wizard__slider-value, .ert-style-wizard__corner-editor-label, .ert-style-wizard__preset-row-label) {
   font-size: 0.85rem;
   color: var(--text-muted);
 }
@@ -2082,11 +2082,13 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   width: 130px;
 }
 
-.ert-style-wizard__font-status {
+.ert-style-wizard__font-status,
+.ert-layout-font-status {
   font-size: 0.8rem;
 }
 
-.ert-style-wizard__font-status.is-missing {
+.ert-style-wizard__font-status.is-missing,
+.ert-layout-font-status--needs-system .ert-layout-font-status-badge {
   color: var(--ert-alert-warning-color);
   font-weight: 500;
 }
@@ -2109,36 +2111,23 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   align-items: center;
   gap: var(--ert-gap-tight);
   margin-top: var(--ert-gap-tight);
-  font-size: 0.8rem;
 }
 
-/* Bundled font not yet copied — a not-set-up state, kept quiet and muted so a
-   fresh vault does not read as a wall of errors. The same quiet treatment
-   for "uses a font from this computer": information, not a problem. */
-.ert-layout-font-status--pending .ert-layout-font-status-badge,
-.ert-layout-font-status--from-computer .ert-layout-font-status-badge {
+/* Setup and local availability are informational. Only a missing system
+   font needs an installation prompt. */
+:is(.ert-layout-font-status--pending, .ert-layout-font-status--from-computer) .ert-layout-font-status-badge {
   color: var(--text-muted);
   font-weight: 400;
 }
 
-/* System font the author must install on their OS — a real prompt, amber
-   (warning) rather than red (error). */
-.ert-layout-font-status--needs-system .ert-layout-font-status-badge {
-  color: var(--text-warning);
-  font-weight: 500;
-}
-
+/* The Settings button and accent link rules own sizing and text color. */
 .ert-layout-font-install {
   background: transparent;
-  border: 1px solid var(--text-warning);
-  color: var(--text-warning);
-  padding: var(--ert-gap-2xs) var(--ert-gap-sm);
-  font-size: 0.75rem;
-  border-radius: var(--radius-s, 4px);
-  cursor: pointer;
+  border: 1px solid var(--ert-alert-warning-color);
 }
 
-.ert-layout-font-install:hover {
+.ert-layout-font-install:hover,
+.ert-font-pill:hover {
   background: var(--background-modifier-hover);
 }
 
@@ -2158,7 +2147,6 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   align-items: baseline;
   gap: var(--size-2-2);
   max-width: 100%;
-  /* 2px 10px, composed from tokens (no 10px token exists). */
   padding: var(--size-2-1) calc(var(--size-4-2) + var(--size-2-1));
   background: var(--background-modifier-form-field, var(--background-secondary));
   border: 1px solid var(--background-modifier-border);
@@ -2169,25 +2157,28 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 }
 
 .ert-font-pill:hover {
-  background: var(--background-modifier-hover);
   border-color: var(--interactive-accent);
+}
+
+.ert-font-pill-name,
+.ert-font-pill-meta {
+  white-space: nowrap;
 }
 
 .ert-font-pill-name {
   font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
   max-width: 180px;
 }
 
 .ert-font-pill-meta {
   color: var(--text-muted);
-  white-space: nowrap;
 }
 
 .ert-style-wizard__toggle,
 .ert-style-wizard__slider,
+.ert-style-wizard__margin-icon,
 .ert-style-wizard__margin-cell {
   display: inline-flex;
   align-items: center;
@@ -2279,14 +2270,12 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   justify-content: flex-start;
 }
 
-/* Cross widget — Framer-style margin input grid. */
+/* Preserve the four input positions when left/right become inner/outer. */
 .ert-style-wizard__margin-cross {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
-  grid-template-rows: auto auto auto;
   gap: var(--ert-gap-xs);
-  align-items: center;
-  justify-items: center;
+  place-items: center;
   padding: var(--ert-pad-sm) 0;
 }
 
@@ -2294,34 +2283,34 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   gap: var(--ert-gap-xs);
 }
 
-.ert-style-wizard__margin-cell--top    { grid-column: 2; grid-row: 1; }
-.ert-style-wizard__margin-cell--left   { grid-column: 1; grid-row: 2; justify-self: end; }
-.ert-style-wizard__margin-cell--center { grid-column: 2; grid-row: 2; }
-.ert-style-wizard__margin-cell--right  { grid-column: 3; grid-row: 2; justify-self: start; }
-.ert-style-wizard__margin-cell--bottom { grid-column: 2; grid-row: 3; }
+.ert-style-wizard__margin-cell--top    { grid-area: 1 / 2; }
+.ert-style-wizard__margin-cell--left   { grid-area: 2 / 1; justify-self: end; }
+.ert-style-wizard__margin-cell--center { grid-area: 2 / 2; }
+.ert-style-wizard__margin-cell--right  { grid-area: 2 / 3; justify-self: start; }
+.ert-style-wizard__margin-cell--bottom { grid-area: 3 / 2; }
 
 .ert-style-wizard__margin-input {
   width: 70px;
 }
 
-.ert-style-wizard__margin-axis {
+.ert-style-wizard__margin-axis,
+.ert-style-wizard__preset-card-label {
   font-size: 0.75rem;
-  font-weight: 600;
   color: var(--text-muted);
+}
+
+.ert-style-wizard__margin-axis {
+  font-weight: 600;
   text-transform: uppercase;
 }
 
 .ert-style-wizard__margin-icon {
-  display: inline-flex;
-  align-items: center;
   justify-content: center;
   color: var(--text-muted);
   padding: var(--ert-pad-xs);
 }
 
-/* Visual preset rows (Wizard UX v1.2) — Page Feel, Line Spacing, Headers.
-   Token-only spacing; small DOM (no canvas, no SVG). */
-
+/* Visual preset cards */
 .ert-style-wizard__preset-row {
   display: flex;
   flex-wrap: wrap;
@@ -2356,12 +2345,10 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 }
 
 .ert-style-wizard__preset-card-label {
-  font-size: 0.75rem;
-  color: var(--text-muted);
   font-weight: 500;
 }
 
-.ert-style-wizard__preset-card.is-active .ert-style-wizard__preset-card-label {
+.ert-style-wizard__preset-card.is-active :is(.ert-style-wizard__preset-card-label, .ert-style-wizard__preset-folio-num) {
   color: var(--text-normal);
 }
 
@@ -2418,13 +2405,15 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 .ert-style-wizard__preset-page-tick--left { left: 0; }
 .ert-style-wizard__preset-page-tick--right { right: 0; }
 
-/* -- Line spacing line stack -- */
-
-.ert-style-wizard__preset-lines {
-  height: 56px;
+/* Line spacing and opener miniatures share a centered column. */
+:is(.ert-style-wizard__preset-lines, .ert-style-wizard__preset-chapter-body, .ert-style-wizard__preset-scene-body) {
   display: flex;
   flex-direction: column;
   justify-content: center;
+}
+
+.ert-style-wizard__preset-lines {
+  height: 56px;
   padding: var(--ert-gap-tight);
   gap: var(--ert-gap-xs);
 }
@@ -2432,20 +2421,19 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 .ert-style-wizard__preset-lines--tight    { gap: var(--ert-gap-3xs); }
 .ert-style-wizard__preset-lines--airy     { gap: var(--ert-gap-cozy); }
 
-.ert-style-wizard__preset-line-bar {
+.ert-style-wizard__preset-line-bar,
+.ert-style-wizard__preset-scene-sep-rule {
   --_line-ink: color-mix(in srgb, var(--text-muted) 45%, transparent);
   height: 1px;
   background: var(--_line-ink);
 }
 
-.ert-style-wizard__preset-line-bar:last-child {
+.ert-style-wizard__preset-line-bar:where(:last-child) {
   width: 60%;
 }
 
-/* Two-page split — applied only on the Literary header preset card body to
-   visually convey the spread (running heads sit on both odd/even pages). Each
-   line is a left-page segment + spine gap + right-page segment, drawn as a
-   single multi-stop linear-gradient so anchor points are precise. */
+/* Literary running heads span a spread. Keep the spine clear and
+   shorten both text columns on the last line of the paragraph. */
 .ert-style-wizard__preset-header-body--two-page > .ert-style-wizard__preset-line-bar {
   width: 100%;
   background: linear-gradient(
@@ -2456,12 +2444,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   );
 }
 
-/* Last line of a paragraph on each page ends before the right margin —
-   left-page segment ends at ~36% (truncated before the spine), right-page
-   segment starts at 54% and ends at ~86% (truncated before the outer edge).
-   So both pages show a paragraph-end on their right side. */
 .ert-style-wizard__preset-header-body--two-page > .ert-style-wizard__preset-line-bar:last-child {
-  width: 100%;
   background: linear-gradient(
     to right,
     var(--_line-ink) 0% 36%,
@@ -2471,15 +2454,19 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   );
 }
 
-/* -- Header strip preview -- */
+/* Common paper width for the header, folio and opener diagrams. */
+:is(.ert-style-wizard__preset-header-strip, .ert-style-wizard__preset-folio-strip, .ert-style-wizard__preset-folio-footer,
+    .ert-style-wizard__preset-header-body, .ert-style-wizard__preset-folio-body,
+    .ert-style-wizard__preset-chapter-body, .ert-style-wizard__preset-scene-body) {
+  width: 80px;
+  box-sizing: border-box;
+}
 
 :is(.ert-style-wizard__preset-header-strip, .ert-style-wizard__preset-folio-strip, .ert-style-wizard__preset-folio-footer) {
-  width: 80px;
   height: 12px;
   display: flex;
   align-items: center;
   padding: 0 var(--ert-gap-2xs);
-  box-sizing: border-box;
 }
 
 .ert-style-wizard__preset-header-strip {
@@ -2512,12 +2499,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 }
 
 :is(.ert-style-wizard__preset-header-body, .ert-style-wizard__preset-folio-body) {
-  width: 80px;
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
   padding: var(--ert-gap-xs) var(--ert-gap-2xs) 0;
-  box-sizing: border-box;
 }
 
 .ert-style-wizard__preset-header-body {
@@ -2539,30 +2521,23 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   justify-content: center;
 }
 
-.ert-style-wizard__preset-folio-num {
+/* Small type shared by folio numbers and scene separators. */
+:is(.ert-style-wizard__preset-folio-num, .ert-style-wizard__preset-scene-sep-glyph, .ert-style-wizard__preset-scene-sep-roman) {
   font-size: 0.55rem;
   line-height: 1;
   color: var(--text-muted);
+}
+
+.ert-style-wizard__preset-folio-num {
   letter-spacing: 0.04em;
 }
 
-.ert-style-wizard__preset-card.is-active .ert-style-wizard__preset-folio-num {
-  color: var(--text-normal);
-}
-
-/* Chapter and scene heading previews share a page layout. */
-
 .ert-style-wizard__preset-chapter-body,
 .ert-style-wizard__preset-scene-body {
-  width: 80px;
   min-height: 56px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
   align-items: center;
   gap: var(--ert-gap-2xs);
   padding: var(--ert-gap-sm) var(--ert-gap-2xs);
-  box-sizing: border-box;
 }
 
 :is(.ert-style-wizard__preset-chapter-num, .ert-style-wizard__preset-scene-num) {
@@ -2587,10 +2562,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 /* -- Scene opener / heading-mode presets -- */
 
 .ert-style-wizard__preset-row-label {
-  font-size: 0.85rem;
-  color: var(--text-muted);
-  margin-top: var(--ert-gap-sm);
-  margin-bottom: var(--ert-gap-2xs);
+  margin-block: var(--ert-gap-sm) var(--ert-gap-2xs);
 }
 
 /* Header-style preset heading: row label on the left, "modified" badge on
@@ -2630,30 +2602,19 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 }
 
 .ert-style-wizard__preset-scene-sep-glyph {
-  font-size: 0.55rem;
-  color: var(--text-muted);
   letter-spacing: 0.15em;
-  line-height: 1;
 }
 
 .ert-style-wizard__preset-scene-sep-roman {
-  font-size: 0.55rem;
   font-style: italic;
-  color: var(--text-muted);
-  line-height: 1;
 }
 
 .ert-style-wizard__preset-scene-sep-rule {
   width: 18px;
-  height: 1px;
-  background: color-mix(in srgb, var(--text-muted) 45%, transparent);
 }
 
 .ert-style-wizard__preset-scene-lines {
-  display: flex;
-  flex-direction: column;
   width: 100%;
-  gap: var(--ert-gap-xs);
   margin-top: var(--ert-gap-xs);
 }
 

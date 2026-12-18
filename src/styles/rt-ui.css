@@ -663,7 +663,8 @@
 .ert-ui .ert-control,
 .ert-ui.ert-scope--modal :is(.ert-manuscript-layout-summary, .ert-manuscript-split-preview, .ert-manuscript-range-card),
 .ert-ui.ert-scope--modal :is(.ert-style-wizard__meta, label.ert-style-wizard__meta-row, .ert-style-wizard__section-body,
-    .ert-style-wizard__archetype-card, .ert-style-wizard__preset-card, .ert-style-wizard__validation-list) {
+    .ert-style-wizard__archetype-card, .ert-style-wizard__preset-card, .ert-style-wizard__validation-list,
+    .ert-style-wizard__preset-header-body, .ert-style-wizard__preset-folio-body, .ert-style-wizard__preset-scene-lines) {
   display: flex;
   flex-direction: column;
   gap: var(--ert-gap-xs);

@@ -767,6 +767,44 @@ describe('Instrument Panel scope and page previews', () => {
             .toEqual({ overflow: 'auto', 'white-space': 'pre', 'font-family': 'var(--font-monospace)', 'max-height': '60vh' });
     });
 
+    it('keeps margin inputs in the four arms of the grid when the binding labels change', () => {
+        const grid = modalChain('theme-dark', ['ert-style-wizard-modal'], ['ert-style-wizard'], ['ert-style-wizard__margin-cross']);
+        const cell = (side: string) => [...grid, cascadeNode('div', 'ert-style-wizard__margin-cell', 'ert-style-wizard__margin-cell--' + side)];
+        expect(['top', 'left', 'center', 'right', 'bottom'].map(side => cascade(cell(side), ['grid-area']).won['grid-area']))
+            .toEqual(['1 / 2', '2 / 1', '2 / 2', '2 / 3', '3 / 2']);
+        const input = cascadeNode('input', 'ert-input', 'ert-style-wizard__margin-input');
+        expect(cascade([...cell('left'), input], ['width']).won.width).toBe('70px');
+    });
+
+    it('shares diagram stacks but preserves the spine and the shortened final lines of a spread', () => {
+        const wizard = modalChain('theme-light', ['ert-style-wizard-modal'], ['ert-style-wizard']);
+        const prefix = 'ert-style-wizard__preset-';
+        for (const kind of ['header-body', 'folio-body', 'scene-lines']) {
+            const body = [...wizard, cascadeNode('div', prefix + kind)];
+            expect(cascade(body, ['display', 'flex-direction', 'gap']).won)
+                .toEqual({ display: 'flex', 'flex-direction': 'column', gap: 'var(--ert-gap-xs)' });
+        }
+        const bar = cascadeNode('div', prefix + 'line-bar');
+        const spread = cascadeNode('div', prefix + 'header-body', prefix + 'header-body--two-page');
+        expect(cascade([...wizard, cascadeNode('div', prefix + 'lines'), bar], ['width']).won.width).toBe('60%');
+        const last = cascade([...wizard, spread, bar], ['width', 'height', 'background']).won;
+        expect(last).toMatchObject({ width: '100%', height: '1px' });
+        expect(last.background).toContain('transparent 36% 54%');
+    });
+
+    it('distinguishes font setup information from missing system fonts and keeps the Settings action styling', () => {
+        const row = (state: string) => [...settings, cascadeNode('div', 'ert-layout-font-status', 'ert-layout-font-status--' + state)];
+        const badge = cascadeNode('span', 'ert-layout-font-status-badge');
+        const color = (state: string) => cascade([...row(state), badge], ['color']).won.color;
+        expect(color('pending')).toBe('var(--text-muted)');
+        expect(color('from-computer')).toBe('var(--text-muted)');
+        expect(color('needs-system')).toBe('var(--ert-alert-warning-color)');
+        const install = [...row('needs-system'), cascadeNode('button', 'ert-layout-font-install', 'ert-link-accent')];
+        expect(cascade(install, ['font-size', 'border-radius', 'color']).won).toEqual({
+            'font-size': 'var(--ert-control-font-size)', 'border-radius': 'var(--ert-control-radius)', color: 'var(--ert-accent)',
+        });
+    });
+
     it('keeps the default page margin and line gap on the preview itself', () => {
         const preset = (kind: string, variant: string, property: string) => {
             const base = 'ert-style-wizard__preset-' + kind;

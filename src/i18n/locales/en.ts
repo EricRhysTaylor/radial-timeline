@@ -2290,6 +2290,7 @@ export const en = {
     },
     designer: {
         chooseCopy: 'Choose a copy',
+        missingMarkerNote: 'The marker note is missing. If you deleted it by mistake, restore it from the trash or a backup.',
         copyHint: 'Choose which copy to keep in your book. All other versions stay in Recovered copies.',
         keepEdited: 'Keep edited copy',
         keepCopy: 'Keep this copy',

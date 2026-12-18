@@ -727,9 +727,6 @@ export class DesignerPanel extends Component {
                 el.querySelectorAll('button').forEach(b => b.disabled = true);
                 try {
                     await this.store.keepCopy(review, copy);
-                } catch (error) {
-                    if (error instanceof Error && error.message === msg('changed')) throw new Error(msg('copiesChanged'));
-                    throw error;
                 } finally {
                     el.querySelectorAll('button').forEach(b => b.disabled = false);
                 }
@@ -781,7 +778,7 @@ export class DesignerPanel extends Component {
         if (missing.length) el.createEl('small', { text: msg('unavailable') + ' · ' + missing.join(', ') });
         if (marker && e.legacy) {
             const adoption = this.index.adoptions.get(marker.id);
-            if (adoption?.complete) el.createEl('p', { text: msg('unavailable') + ' · ' + adoption.id });
+            if (adoption?.complete) el.createEl('p', { text: msg('missingMarkerNote') });
             else el.createEl('p', { text: msg('waiting') });
             for (const n of e.targets) button(el, n.file.basename, () => this.choose(n), 'link');
             return;

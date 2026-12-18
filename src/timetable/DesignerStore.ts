@@ -254,9 +254,11 @@ export class DesignerStore {
             const remaining = [...copies];
             for (const other of copies) {
                 if (other === keep) continue;
-                const current = await this.previewCopies(id, remaining.map(c => c.note));
-                requireCurrent(current.original === review.original && current.copies.every((c, i) =>
-                    c.path === remaining[i].path && c.raw === remaining[i].raw));
+                const current = await this.previewCopies(id, remaining.map(c => c.note)).catch(() => undefined);
+                if (!current || current.original !== review.original || current.copies.some((c, i) =>
+                    c.path !== remaining[i].path || c.raw !== remaining[i].raw)) {
+                    throw new Error(t('designer.copiesChanged'));
+                }
                 const base = folder + '/' + other.note.file.basename.slice(0, 85) + ' (recovered)';
                 const path = this.unusedPath(base);
                 requireCurrent(!booksForFile(path, books).length);

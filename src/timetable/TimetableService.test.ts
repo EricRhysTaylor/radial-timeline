@@ -103,6 +103,35 @@ describe('selecting a book in a Timetable', () => {
         expect(setLayout).toHaveBeenCalledWith('outline');
     });
 
+    it('carries Book Designer’s temporary Outline to the next book without saving it there', async () => {
+        const container = { contains: vi.fn(() => true) } as unknown as HTMLElement;
+        let currentPath = 'book-one.base';
+        const leaf = {
+            view: { containerEl: container },
+            getViewState: () => ({ type: 'bases', state: { file: currentPath } }),
+            setViewState: vi.fn(async (state: { state: { file: string } }) => { currentPath = state.state.file; }),
+        };
+        // Book Designer opened Book One in Outline; Book Two's Timetable is saved as Table.
+        requestDesigner(leaf as never, 'book-one.base');
+        const plugin = {
+            app: { workspace: { getLeavesOfType: () => [leaf] }, vault: { getFileByPath: () => null } },
+            settings: { books: [], activeBookId: 'one', timelineScope: 'book' },
+            setActiveBookId: vi.fn().mockResolvedValue(undefined),
+        };
+        const service = new TimetableService(plugin as never);
+        const internals = service as unknown as { resolveTarget: ReturnType<typeof vi.fn>; ensureFile: ReturnType<typeof vi.fn>; timetableViewName: ReturnType<typeof vi.fn> };
+        internals.resolveTarget = vi.fn(() => ({ key: 'two' }));
+        internals.ensureFile = vi.fn().mockResolvedValue({ path: 'book-two.base' });
+        internals.timetableViewName = vi.fn().mockResolvedValue('Timetable');
+        const setLayout = vi.fn();
+        const refresh = vi.fn();
+        vi.mocked(timetableInElement).mockReturnValue({ setLayout, refresh } as never);
+        await service.selectBook('two', {} as HTMLElement, 'outline', 'one');
+        expect(setLayout).not.toHaveBeenCalled();
+        expect(designerSession(leaf as never).outlinePath).toBe('book-two.base');
+        expect(refresh).toHaveBeenCalled();
+    });
+
     it('does not switch the active book when table creation is cancelled', async () => {
         const leaf = { view: { containerEl: { contains: () => true } } };
         const plugin = { app: { workspace: { getLeavesOfType: () => [leaf] } }, settings: {}, setActiveBookId: vi.fn() };

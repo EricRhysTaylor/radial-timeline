@@ -79,29 +79,35 @@ function ranker<T extends { text: string }>(items: T[]) {
     });
     const average = docs.reduce((n, doc) => n + doc.length, 0) / docs.length;
     return (query: Map<string, number>, include?: (item: T) => boolean) => {
-        let best: T | undefined;
+        let best: (typeof docs)[number] | undefined;
         let high = 0;
-        let roots = 0;
+        let roots: string[] = [];
         for (const doc of docs) {
             if (include && !include(doc.item)) continue;
             const norm = 1.2 * (0.25 + 0.75 * doc.length / average);
             let score = 0;
-            let shared = 0;
+            const shared: string[] = [];
             for (const [term, count] of query) {
                 const hits = doc.hits.get(term);
                 if (!hits) continue;
-                if (!term.includes(' ')) shared++;
+                shared.push(term);
                 const df = frequency.get(term)!;
                 const weight = Math.max(1e-6, Math.log((docs.length - df + 0.5) / (df + 0.5)));
                 score += count * weight * hits * 2.2 / (hits + norm);
             }
             if (score > high) {
                 high = score;
-                best = doc.item;
+                best = doc;
                 roots = shared;
             }
         }
-        return { best, roots };
+        // Another paragraph with every root and phrase the winner shares is as good a match: Anna and Ben named in
+        // two paragraphs say nothing about which one the finding is about. A shared phrase ("silver lantern") that
+        // only the winner has settles it.
+        const ambiguous = !!best && docs.some(doc => doc !== best
+            && (!include || include(doc.item))
+            && roots.every(term => doc.hits.has(term)));
+        return { best: best?.item, roots: roots.filter(term => !term.includes(' ')).length, ambiguous };
     };
 }
 
@@ -116,8 +122,8 @@ export function localPassages(input: Input): PassageLinks {
         const excerpt = ranker(scene.paragraphs.flatMap(p => p.choices.map(c => ({ ...c, parent: p }))));
         for (const finding of findings) {
             const query = counts(terms(words(finding.text.replace(/['’]s\b/giu, '')), true));
-            const { best, roots } = paragraph(query);
-            if (!best || roots < 2) continue;
+            const { best, roots, ambiguous } = paragraph(query);
+            if (!best || roots < 2 || ambiguous) continue;
             const choice = excerpt(query, c => c.parent === best).best;
             if (!choice) continue;
             const verified = extractPassage(scene.raw, best, choice);

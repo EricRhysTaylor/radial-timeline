@@ -1,5 +1,5 @@
 import type { BookDesignerTemplate, BookDesignerSceneAssignment } from '../types/settings';
-import { safeTitle, splitNumberPrefix } from '../utils/noteTitle';
+import { safeTitle, shortTitle, splitNumberPrefix } from '../utils/noteTitle';
 import { splitTemplateFields } from '../utils/templateMerge';
 import { yamlScalar } from '../utils/frontmatterText';
 import { generateSceneContent } from '../utils/sceneGenerator';
@@ -41,7 +41,8 @@ export function planEntries(draft: BuilderDraft, names: Map<number,string>, exis
         const saved = overrides.get(sceneNumber);
         const act = saved && acts.includes(saved.act) ? saved.act : acts[Math.floor(i * acts.length / count)];
         const subplotIndex = saved && subplots[saved.subplotIndex] !== undefined ? saved.subplotIndex : i % subplots.length;
-        const name = safeTitle(names.get(sceneNumber) || '') || draft.entryKind;
+        // A file name past the disk's limit would fail partway through the batch: the same cap as a marker's note.
+        const name = shortTitle(safeTitle(names.get(sceneNumber) || '')).trim() || draft.entryKind;
         return { sceneNumber, act, subplotIndex, name, subplot: subplots[subplotIndex].trim() };
     });
     // Existing layouts bind absolute slot numbers to acts, including nonlinear orders.

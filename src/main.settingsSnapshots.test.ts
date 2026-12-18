@@ -132,6 +132,22 @@ describe('the daily copy of data.json', () => {
         expect(notices.filter(message => message.includes('copy of its settings'))).toEqual([]);
     });
 
+    it('keeps this computer’s settings when another computer’s arrive later the same day', async () => {
+        const files = new Map([[DATA, settingsFile('This morning')]]);
+        const plugin = makePlugin(files, new Set());
+        await plugin.loadSettings();
+        plugin.settings.books[0].title = 'Afternoon work';
+        await plugin.saveSettings();
+        // The laptop, a week behind, syncs its file over this one.
+        files.set(DATA, settingsFile('Last week on the laptop'));
+        await plugin.onExternalSettingsChange();
+
+        const kept = copiesIn(files).map(path => bookTitle(files.get(path)));
+        expect(kept).toContain('This morning');
+        expect(kept).toContain('Afternoon work');
+        expect(plugin.settings.books[0].title).toBe('Last week on the laptop');
+    });
+
     it('tries again on the next save when data.json could not be read', async () => {
         const files = new Map([[DATA, settingsFile('Before today')]]);
         const plugin = makePlugin(files, new Set());

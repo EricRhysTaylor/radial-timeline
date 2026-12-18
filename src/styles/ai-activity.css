@@ -184,14 +184,80 @@
   border-top: var(--border-width) solid var(--background-modifier-border);
 }
 
-/* No cloud call has cost anything today. */
-.ert-ai-activity-panel__today.is-empty {
+/* No cloud call has cost anything today, or there is no run to pick out. */
+.ert-ai-activity-panel__today.is-empty,
+.ert-ai-activity-panel__today .is-empty {
   display: none;
 }
 
+.ert-ai-activity-panel__today-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--size-4-2);
+}
+
+.ert-ai-activity-panel__today-label {
+  font-weight: var(--font-semibold);
+}
+
 .ert-ai-activity-panel__today-total {
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The day as one bar: what came earlier, then the run. */
+.ert-ai-activity-panel__today-bar {
+  display: flex;
+  gap: var(--size-2-1);
+  height: var(--size-4-2);
+  margin-top: var(--size-2-2);
+}
+
+.ert-ai-activity-panel__today-part {
+  min-width: 0;
+  border-radius: var(--radius-s);
+}
+
+.ert-ai-activity-panel__today-part.is-earlier {
+  flex: 1 1 0;
+  background: var(--text-faint);
+}
+
+.ert-ai-activity-panel__today-part.is-run {
+  flex: 0 0 var(--ert-ai-run-share, 100%);
+  background: var(--interactive-accent);
+  transition: flex-basis 0.3s ease-out;
+}
+
+.ert-ai-activity-panel__today-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--size-2-2) var(--size-4-3);
+  margin-bottom: var(--size-2-2);
+  color: var(--text-muted);
   font-size: var(--font-ui-smaller);
-  line-height: var(--line-height-tight);
+  font-variant-numeric: tabular-nums;
+}
+
+.ert-ai-activity-panel__today-key {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-2-3);
+}
+
+.ert-ai-activity-panel__today-key::before {
+  content: '';
+  width: var(--size-4-2);
+  height: var(--size-4-2);
+  border-radius: var(--radius-s);
+  background: var(--text-faint);
+}
+
+.ert-ai-activity-panel__today-key.is-run::before {
+  background: var(--interactive-accent);
 }
 
 .ert-ai-activity-panel__log {
@@ -200,7 +266,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ert-ai-activity-job__bar-fill {
+  .ert-ai-activity-job__bar-fill,
+  .ert-ai-activity-panel__today-part.is-run {
     transition: none;
   }
 }

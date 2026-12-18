@@ -10,7 +10,7 @@ import { t } from '../../i18n';
 import { openSetup } from '../../ui/modalSetup';
 import { isAiRunLogPath } from '../log';
 import type { AiActivity, AiEndedJob, AiJobSnapshot } from './aiActivity';
-import { buildChipView, describeJobLine, describeLastJob, describeToday, formatElapsed } from './aiActivityText';
+import { buildChipView, buildTodayView, describeJobLine, describeLastJob, formatElapsed } from './aiActivityText';
 
 const ELAPSED_TICK_MS = 1000;
 /** The arc never shrinks to a dot: a run on scene 1 of 200 still shows. */
@@ -20,6 +20,9 @@ const MIN_RING_FILL = 6;
 function barWidth(job: AiJobSnapshot): string {
     return `${job.total ? Math.round(Math.min(1, job.current / job.total) * 100) : 0}%`;
 }
+
+/** The parts of today's block that change as calls come back. */
+type TodayEls = Record<'block' | 'label' | 'total' | 'calls' | 'bar' | 'earlierPart' | 'legend' | 'earlierKey' | 'runKey' | 'caveat', HTMLElement>;
 
 /**
  * The status bar icon for running AI jobs, and the panel a click opens.
@@ -33,7 +36,7 @@ export class AiActivityStatusBar {
     /** The parts of each drawn job that change while it runs. */
     private jobEls = new Map<number, { elapsed: HTMLElement; line: HTMLElement; fill: HTMLElement | null }>();
     private lastLineEl: HTMLElement | null = null;
-    private todayEls: { block: HTMLElement; total: HTMLElement; caveat: HTMLElement } | null = null;
+    private todayEls: TodayEls | null = null;
     /** Which jobs, buttons, last-run line and today's total the panel is showing. */
     private drawnShape: string | null = null;
     private tickInterval: number | undefined;
@@ -186,10 +189,22 @@ export class AiActivityStatusBar {
     private updateToday(): void {
         const els = this.todayEls;
         if (!els) return;
-        const today = describeToday(this.activity.today());
-        els.block.toggleClass('is-empty', !today);
-        els.total.setText(today);
-        els.caveat.setText(today ? t('ui.aiActivity.spend.caveat') : '');
+        const view = buildTodayView(this.activity.today(), this.activity.running(), this.activity.last(), this.now());
+        els.block.toggleClass('is-empty', !view);
+        els.label.setText(view ? t('ui.aiActivity.spend.today.label') : '');
+        els.total.setText(view?.total ?? ''); // SAFE: no cost today means no text, and the block is hidden
+        els.calls.setText(view?.calls ?? ''); // SAFE: as above
+        els.caveat.setText(view ? t('ui.aiActivity.spend.caveat') : '');
+        // The bar shows a run as a part of the day. With no run to pick out it would be one plain block.
+        const run = view?.run ?? null; // SAFE: no cost today means no run to draw
+        const earlier = view?.earlier ?? null; // SAFE: as above
+        els.bar.toggleClass('is-empty', !run);
+        els.legend.toggleClass('is-empty', !run);
+        els.bar.setCssProps({ '--ert-ai-run-share': `${run ? run.percent : 100}%` });
+        els.earlierPart.toggleClass('is-empty', !earlier);
+        els.earlierKey.toggleClass('is-empty', !earlier);
+        els.earlierKey.setText(earlier ?? ''); // SAFE: no earlier part means no text
+        els.runKey.setText(run ? run.label : '');
     }
 
     private renderChip(): void {
@@ -244,12 +259,7 @@ export class AiActivityStatusBar {
             }
         }
 
-        const block = panel.createDiv({ cls: 'ert-ai-activity-panel__today' });
-        this.todayEls = {
-            block,
-            total: block.createDiv({ cls: 'ert-ai-activity-panel__today-total' }),
-            caveat: block.createDiv({ cls: 'ert-ai-activity-panel__note' })
-        };
+        this.todayEls = this.renderToday(panel);
         this.updateToday();
 
         // A rejected key is fixed in Settings; the log has nothing to add.
@@ -264,6 +274,24 @@ export class AiActivityStatusBar {
             if (keyRejected) this.openAiSettings();
             else void this.openLatestLog();
         });
+    }
+
+    /** Today's block, empty: the total, the bar with the run as a part of the day, and what each colour is. */
+    private renderToday(panel: HTMLElement): TodayEls {
+        const block = panel.createDiv({ cls: 'ert-ai-activity-panel__today' });
+        const head = block.createDiv({ cls: 'ert-ai-activity-panel__today-head' });
+        const label = head.createSpan({ cls: 'ert-ai-activity-panel__today-label' });
+        const total = head.createSpan({ cls: 'ert-ai-activity-panel__today-total' });
+        const calls = block.createDiv({ cls: 'ert-ai-activity-panel__note' });
+        // The words beside the bar say everything it shows.
+        const bar = block.createDiv({ cls: 'ert-ai-activity-panel__today-bar', attr: { 'aria-hidden': 'true' } });
+        const earlierPart = bar.createDiv({ cls: 'ert-ai-activity-panel__today-part is-earlier' });
+        bar.createDiv({ cls: 'ert-ai-activity-panel__today-part is-run' });
+        const legend = block.createDiv({ cls: 'ert-ai-activity-panel__today-legend' });
+        const earlierKey = legend.createSpan({ cls: 'ert-ai-activity-panel__today-key is-earlier' });
+        const runKey = legend.createSpan({ cls: 'ert-ai-activity-panel__today-key is-run' });
+        const caveat = block.createDiv({ cls: 'ert-ai-activity-panel__note' });
+        return { block, label, total, calls, bar, earlierPart, legend, earlierKey, runKey, caveat };
     }
 
     /** The panel, and the stop it shows, stay if Settings could not open. */

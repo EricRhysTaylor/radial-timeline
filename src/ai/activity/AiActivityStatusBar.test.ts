@@ -276,7 +276,7 @@ describe('AI activity icon in the status bar', () => {
         activity.noteCallFinished(sent, { kind: 'priced', costUSD: 0.021 });
         expect(panel()?.content).toBe(
             'AI activity Runtime AI 0:00 Scene 1 of 12. 1 call sent. $0.021 so far. Stop '
-            + 'Today in this vault, on this computer: $0.021 in 1 call. '
+            + 'Today $0.021 1 call in this vault, on this computer. This run $0.021 '
             + 'Worked out from token counts. Your provider\'s bill may differ. Open AI log'
         );
         expect(panel()?.find('ert-ai-activity-panel__today')[0].hasClass('is-empty')).toBe(false);
@@ -288,9 +288,53 @@ describe('AI activity icon in the status bar', () => {
         job.end('stopped');
         expect(panel()?.content).toBe(
             'AI activity No AI job is running. Last: Runtime AI, just now. Stopped. $0.021 in 1 call. The cost of 1 call is not known. '
-            + 'Today in this vault, on this computer: $0.021 in 1 call. The cost of 1 call is not known. '
+            + 'Today $0.021 1 call in this vault, on this computer. The cost of 1 call is not known. Last run $0.021 '
             + 'Worked out from token counts. Your provider\'s bill may differ. Open AI log'
         );
+    });
+
+    it('today\'s bar draws the run as its part of the day, and hides when there is no run to pick out', () => {
+        const { activity, chip, panel, plainButton } = setup();
+        const part = (name: string) => panel()!.find(`ert-ai-activity-panel__today-${name}`);
+        // A call from earlier today, sent by no run on the icon.
+        activity.noteCallFinished([], { kind: 'priced', costUSD: 0.0076 });
+        const job = activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'], total: 6, stop: vi.fn() });
+        chip.click();
+        // The day has a cost and the run has none yet: the total shows, the bar does not.
+        expect(panel()?.content).toBe(
+            'AI activity Runtime AI 0:00 Starting. Stop '
+            + 'Today $0.0076 1 call in this vault, on this computer. '
+            + 'Worked out from token counts. Your provider\'s bill may differ. Open AI log'
+        );
+        expect(part('bar')[0].hasClass('is-empty')).toBe(true);
+        expect(part('legend')[0].hasClass('is-empty')).toBe(true);
+        const stop = plainButton('Stop');
+
+        activity.noteCallFinished(activity.noteCallSent('RuntimeAI'), { kind: 'priced', costUSD: 0.0045 });
+        expect(part('bar')[0].hasClass('is-empty')).toBe(false);
+        expect(part('bar')[0].cssProps['--ert-ai-run-share']).toBe('37%');
+        expect(part('bar')[0].getAttribute('aria-hidden')).toBe('true');
+        expect(part('part').map(el => el.hasClass('is-empty'))).toEqual([false, false]);
+        expect(part('legend')[0].content).toBe('Earlier today $0.0076 This run $0.0045');
+        expect(part('total')[0].content).toBe('$0.012');
+        // The bar came in without rebuilding the Stop button under the pointer.
+        expect(plainButton('Stop')).toBe(stop);
+
+        job.end('finished');
+        expect(part('legend')[0].content).toBe('Earlier today $0.0076 Last run $0.0045');
+        expect(part('bar')[0].cssProps['--ert-ai-run-share']).toBe('37%');
+    });
+
+    it('the only run of the day fills the bar, with no earlier part', () => {
+        const { activity, chip, panel } = setup();
+        const part = (name: string) => panel()!.find(`ert-ai-activity-panel__today-${name}`);
+        activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'], total: 6 });
+        activity.noteCallFinished(activity.noteCallSent('RuntimeAI'), { kind: 'priced', costUSD: 0.0045 });
+        chip.click();
+        expect(part('bar')[0].cssProps['--ert-ai-run-share']).toBe('100%');
+        expect(part('part').map(el => el.hasClass('is-empty'))).toEqual([true, false]);
+        expect(part('key').map(el => el.hasClass('is-empty'))).toEqual([true, false]);
+        expect(part('legend')[0].content).toBe('This run $0.0045');
     });
 
     it('keeps the panel and the stopped icon when Settings cannot open', () => {

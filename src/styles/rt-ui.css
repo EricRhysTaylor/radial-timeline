@@ -660,7 +660,8 @@
   line-height: 1.5;
 }
 
-.ert-ui .ert-control {
+.ert-ui .ert-control,
+.ert-ui.ert-scope--modal .ert-manuscript-layout-summary {
   display: flex;
   flex-direction: column;
   gap: var(--ert-gap-xs);
@@ -696,7 +697,9 @@
   gap: var(--ert-gap-2xs);
 }
 
-.ert-ui .ert-inline {
+.ert-ui .ert-inline,
+.ert-ui.ert-scope--modal :is(.ert-manuscript-source-save, .ert-export-preset-toprow,
+    .ert-export-preset-summary, .ert-manuscript-layout-summary-titleRow) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -5666,7 +5669,8 @@
   min-width: 14ch;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-status-pill {
+.ert-ui.ert-scope--settings .ert-layout-status-pill,
+.ert-ui.ert-scope--modal .ert-manuscript-layout-originTag {
   display: inline-flex;
   align-items: center;
   padding: var(--ert-gap-3xs) var(--ert-gap-sm);
@@ -5691,7 +5695,8 @@
 
 /* "Imported template": the author's own LaTeX, set apart from built-in and
    wizard-made styles by a neutral outline rather than a status color. */
-.ert-ui.ert-scope--settings .ert-layout-status-pill.ert-layout-origin-pill {
+.ert-ui.ert-scope--settings .ert-layout-status-pill.ert-layout-origin-pill,
+.ert-ui.ert-scope--modal .ert-manuscript-layout-originTag {
   color: var(--text-normal);
   border-style: dashed;
   border-color: var(--text-faint);
@@ -7646,7 +7651,7 @@
   width: 1440px;
 }
 
-.ert-ui.ert-scope--modal .ert-manuscript-controls {
+.ert-ui.ert-scope--modal :is(.ert-manuscript-controls, .ert-delivery-signoff-body) {
   gap: var(--ert-gap-md);
 }
 
@@ -7667,11 +7672,11 @@
   overflow-wrap: anywhere;
 }
 
-.ert-ui.ert-scope--modal .ert-delivery-review-mark {
-  display: inline-flex;
+/* Keep the page buttons and review checkboxes aligned with their labels. */
+.ert-ui.ert-scope--modal :is(.ert-manuscript-proof-nav, .ert-delivery-review-mark) {
+  display: flex;
   align-items: center;
   gap: var(--ert-gap-sm);
-  min-width: 0;
 }
 
 .ert-ui.ert-scope--modal .ert-delivery-review-mark input[type="checkbox"] {
@@ -7686,7 +7691,6 @@
 }
 
 .ert-ui.ert-scope--modal .ert-delivery-signoff-body {
-  gap: var(--ert-gap-md);
   padding-top: var(--ert-pad-xs);
 }
 
@@ -7740,14 +7744,6 @@
 .ert-ui.ert-scope--modal .ert-manuscript-source-field input,
 .ert-ui.ert-scope--modal .ert-export-save-row select {
   width: 100%;
-}
-
-/* Both save rows wrap the actions together when the field runs out of room. */
-.ert-ui.ert-scope--modal :is(.ert-manuscript-source-save, .ert-export-preset-toprow, .ert-export-preset-summary) {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--ert-gap-sm);
 }
 
 .ert-ui.ert-scope--modal .ert-manuscript-source-save > .ert-manuscript-source-field {
@@ -7804,7 +7800,8 @@
   gap: var(--ert-gap-sm);
 }
 
-.ert-ui.ert-scope--modal :is(.ert-export-preset-summary-stack, .ert-export-preset-summary-text) {
+.ert-ui.ert-scope--modal :is(.ert-export-preset-summary-stack, .ert-export-preset-summary-text,
+    .ert-manuscript-proof-pane, .ert-delivery-review-mark) {
   min-width: 0;
 }
 
@@ -7839,7 +7836,6 @@
 }
 
 .ert-ui.ert-scope--modal .ert-manuscript-proof-pane {
-  min-width: 0;
   position: sticky;
   top: 0;
   align-self: start;
@@ -7850,10 +7846,7 @@
 }
 
 .ert-ui.ert-scope--modal .ert-manuscript-proof-nav {
-  display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: var(--ert-gap-sm);
 }
 
 .ert-ui.ert-scope--modal .ert-manuscript-proof-nav input {

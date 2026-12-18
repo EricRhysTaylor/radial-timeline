@@ -291,6 +291,48 @@ describe('Instrument Panel scope and page previews', () => {
         expect(choice('ert-modal--note-creator')).toEqual({ ...regular, padding: 'var(--ert-pad-cozy) var(--ert-pad-sm)' });
     });
 
+    it('hides PDF checks for non-PDF output without hiding the active checks', () => {
+        const status = (...classes: string[]) => cascade([
+            ...manuscript, cascadeNode('div', 'ert-manuscript-preset-col'),
+            cascadeNode('div', 'ert-manuscript-template-warning', 'ert-manuscript-preset-status', ...classes),
+        ], ['display', 'align-items', 'color']).won;
+        expect(status('ert-manuscript-preset-status--hidden').display).toBe('none');
+        expect(status('ert-pdf-output-summary--ready', 'ert-warning-info')).toMatchObject({
+            display: 'flex', 'align-items': 'center',
+        });
+        expect(status('ert-warning-error')).toMatchObject({ display: 'flex', color: 'var(--_summary-color)' });
+        const layout = [...manuscript, cascadeNode('div', 'ert-manuscript-preset-col', 'ert-manuscript-preset-col--hidden')];
+        expect(cascade(layout, ['display']).won.display).toBe('none');
+    });
+
+    it('uses the same imported layout badge in Settings and Manuscript', () => {
+        const props = ['display', 'padding', 'color', 'border-left-style', 'border-left-color', 'font-size'];
+        const badge = cascade([...manuscript, cascadeNode('span', 'ert-manuscript-layout-originTag')], props).won;
+        expect(badge).toMatchObject({ display: 'inline-flex', 'border-left-style': 'dashed', 'border-left-color': 'var(--text-faint)' });
+        expect(badge).toEqual(cascade([...settings, cascadeNode('span', 'ert-layout-status-pill', 'ert-layout-origin-pill')], props).won);
+    });
+
+    it('keeps the stale proof edge and the page controls in one row', () => {
+        const pane = [...manuscript, cascadeNode('div', 'ert-manuscript-proof-pane', 'is-stale')];
+        expect(cascade(pane, ['border-left-color']).won['border-left-color']).toBe('var(--text-warning)');
+        const nav = [...pane, cascadeNode('div', 'ert-manuscript-proof-nav')];
+        expect(cascade(nav, ['display', 'align-items', 'gap', 'justify-content']).won).toEqual({
+            display: 'flex', 'align-items': 'center', gap: 'var(--ert-gap-sm)', 'justify-content': 'space-between',
+        });
+        expect(cascade([...nav, cascadeNode('input')], ['width']).won.width).toBe('5em');
+    });
+
+    it('allows long delivery paths to wrap while preserving the sign-off checkbox', () => {
+        const body = modalChain('theme-dark', [], [], ['ert-stack', 'ert-delivery-signoff-body']);
+        expect(cascade(body, ['gap']).won.gap).toBe('var(--ert-gap-md)');
+        const label = [...body, cascadeNode('label', 'ert-delivery-review-mark')];
+        expect(cascade(label, ['display', 'min-width', 'gap']).won).toEqual({
+            display: 'flex', 'min-width': '0', gap: 'var(--ert-gap-sm)',
+        });
+        expect(cascade([...label, { ...cascadeNode('input'), attributes: { type: 'checkbox' } }], ['flex-shrink']).won['flex-shrink']).toBe('0');
+        expect(cascade([...label, cascadeNode('span', 'ert-delivery-file-path')], ['overflow-wrap']).won['overflow-wrap']).toBe('anywhere');
+    });
+
     it('wraps the manuscript save fields while keeping each set of actions together', () => {
         const strip = [...manuscript, cascadeNode('div', 'ert-manuscript-modal'), cascadeNode('div', 'ert-export-save-row')];
         for (const [row, buttons] of [

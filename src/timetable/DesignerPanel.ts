@@ -116,9 +116,10 @@ export class DesignerPanel extends Component {
     private palette = new Map<string, SubplotColor>();
     private checks = new SetupChecks();
     private searching = false;
+    private selectedRow?: HTMLElement;
     private get store() { return this.plugin.designerStore; }
     constructor(private plugin: RadialTimelinePlugin, private root: HTMLElement, private layout: 'outline'|'panels'|'table',
-        private shown: string | undefined, private editing: () => boolean) {
+        private rows: ReadonlyMap<string,HTMLElement>, private shown: string | undefined, private editing: () => boolean) {
         super();
         const leaf = plugin.app.workspace.getLeavesOfType('bases').find(l => l.view.containerEl.contains(root)) ?? root;
         this.state = designerSession(leaf);
@@ -138,6 +139,7 @@ export class DesignerPanel extends Component {
                 this.host.show();
                 void this.refresh();
             } else {
+                this.markSelection();
                 state.pick = undefined;
                 state.composing = state.focusIdea = false;
                 this.searching = false;
@@ -197,6 +199,7 @@ export class DesignerPanel extends Component {
         if (state.open) void this.refresh();
     }
     onunload() {
+        this.markSelection();
         // Bases rebuilds the toolbar when saving the inbox changes the vault.
         const input = this.host?.querySelector('.ert-designer-actions input');
         if (input && input.ownerDocument.activeElement === input) this.state.focusIdea = true;
@@ -302,6 +305,12 @@ export class DesignerPanel extends Component {
         if (id === this.shown) { this.draw(); return; }
         attempt(() => this.plugin.selectTimetableBook(id, this.root, this.layout, this.shown));
     }
+    // The selected entry survives pointer hovers and repaints of the outline.
+    private markSelection(path?: string) {
+        this.selectedRow?.removeClass('is-designer-selected');
+        this.selectedRow = this.layout === 'outline' && this.state.open && path ? this.rows.get(path) : undefined;
+        this.selectedRow?.addClass('is-designer-selected');
+    }
     private draw() {
         const s = this.state;
         if (!s.pick) s.reviewBook = undefined;
@@ -312,6 +321,7 @@ export class DesignerPanel extends Component {
         grid.toggleClass('is-compact', !s.matrix && !multi);
         const left = grid.createDiv();
         const entry = s.selected ? this.index.rows.get(s.selected) : undefined;
+        this.markSelection(entry?.note?.file.path);
         const person = multi && s.selected?.startsWith('character:') ? this.characters().get(s.selected) : undefined;
         const second = person && s.compare ? this.characters().get(s.compare) : undefined;
         if (!second) s.compare = undefined;

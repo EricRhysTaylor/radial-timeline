@@ -2052,9 +2052,10 @@ export class TimetableView extends BasesView {
             }
             this.renderPanels(groups, mode, allItems);
             if (scrollParent) scrollParent.scrollTop = scrollTop;
-            if (target && session && this.rowEls.has(target.row.path)) {
+            const panel = target && this.rowEls.get(target.row.path);
+            if (panel && session) {
                 session.revealOnOpen = undefined;
-                this.markLinkedRow(target.row.path,null);
+                this.revealRow(panel);
             }
             return;
         }
@@ -2551,7 +2552,7 @@ export class TimetableView extends BasesView {
         if (this.panelEvents && this.plugin.designerStore && this.plugin.markerStore) {
             const booksInTable = this.bookIdsInView();
             const panel = this.panelEvents.addChild(new DesignerPanel(this.plugin, this.rootEl,
-                current,
+                current, this.rowEls,
                 booksInTable.length === 1 ? booksInTable[0] : !booksInTable.length
                     ? Object.entries(this.plugin.settings.timetableFiles || {}).find(([,f]) => f.path === this.tableFile()?.path)?.[0]
                     : undefined,

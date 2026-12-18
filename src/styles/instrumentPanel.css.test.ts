@@ -291,6 +291,51 @@ describe('Instrument Panel scope and page previews', () => {
         expect(choice('ert-modal--note-creator')).toEqual({ ...regular, padding: 'var(--ert-pad-cozy) var(--ert-pad-sm)' });
     });
 
+    it('sizes the split count with the shared extra-small input and hides the single-file preview', () => {
+        const card = [...manuscript, cascadeNode('div', 'ert-glass-card', 'ert-sub-card')];
+        const option = [...card, cascadeNode('div', 'ert-manuscript-split-grid'),
+            cascadeNode('div', 'ert-manuscript-split-col', 'ert-manuscript-split-col--parts'),
+            cascadeNode('label', 'ert-manuscript-split-option', 'ert-manuscript-split-option--parts')];
+        const input = cascadeNode('input', 'ert-input', 'ert-input--xs', 'ert-manuscript-split-parts-input');
+        expect(cascade([...option, input], ['width', 'min-width', 'margin-left', 'flex']).won).toEqual({
+            width: 'var(--ert-input-width-xs)', 'min-width': 'var(--ert-input-width-xs)',
+            'margin-left': 'var(--ert-gap-tight)', flex: '0 0 auto',
+        });
+        const parts = (...state: string[]) => [...card, cascadeNode('div', 'ert-manuscript-split-parts', ...state)];
+        expect(cascade(parts('ert-hidden'), ['display']).won.display).toBe('none');
+        expect(cascade(parts(), ['display', 'grid-column']).won).toEqual({ display: 'flex' });
+        expect(cascade([...parts(), cascadeNode('div', 'ert-sub-card-note', 'ert-manuscript-split-error')], ['color']).won.color)
+            .toBe('var(--text-error)');
+    });
+
+    it('preserves the selected range edge and the separate muted states for cards and open scenes', () => {
+        const shell = [...manuscript, cascadeNode('div', 'ert-manuscript-range-shell')];
+        const card = (...state: string[]) => cascade([...shell, cascadeNode('div', 'ert-manuscript-range-cards'),
+            cascadeNode('div', 'ert-manuscript-range-card', ...state)], ['border-left-color', 'opacity', 'gap']).won;
+        expect(card()).toEqual({ 'border-left-color': 'var(--ert-panel-border)', gap: 'var(--ert-gap-xs)' });
+        expect(card('ert-manuscript-range-card-active', 'is-muted')).toMatchObject({
+            'border-left-color': 'var(--interactive-accent)', opacity: '0.55',
+        });
+        const chips = [...shell, cascadeNode('div', 'ert-manuscript-scene-chips')];
+        expect(cascade([...chips, cascadeNode('div', 'ert-manuscript-scene-chip', 'is-muted')], ['opacity']).won.opacity).toBe('0.4');
+        const track = [...shell, cascadeNode('div', 'ert-manuscript-range-track')];
+        expect(cascade([...track, cascadeNode('div', 'ert-manuscript-range-fill')], ['pointer-events', 'border-radius']).won)
+            .toEqual({ 'pointer-events': 'none', 'border-radius': 'inherit' });
+    });
+
+    it('keeps cleanup examples with their toggles and lets the modal hide unused rows and notes', () => {
+        const block = [...manuscript, cascadeNode('div', 'ert-manuscript-advanced-body'),
+            cascadeNode('div', 'ert-manuscript-rule-block', 'ert-manuscript-rule-block--separated')];
+        const note = [...block, cascadeNode('div', 'ert-sub-card-note', 'ert-manuscript-cleanup-example')];
+        expect(cascade(note, ['margin-top', 'margin-bottom', 'padding-left', 'color']).won).toEqual({
+            'margin-top': 'calc(-1 * var(--ert-gap-xs))', 'margin-bottom': 'var(--ert-gap-cozy)',
+            'padding-left': 'var(--ert-pad-loose)', color: 'var(--text-muted)',
+        });
+        for (const cls of ['ert-sub-card', 'ert-manuscript-toggle-row', 'ert-sub-card-note']) {
+            expect(cascade([...block, cascadeNode('div', cls, 'ert-hidden')], ['display']).won.display).toBe('none');
+        }
+    });
+
     it('hides PDF checks for non-PDF output without hiding the active checks', () => {
         const status = (...classes: string[]) => cascade([
             ...manuscript, cascadeNode('div', 'ert-manuscript-preset-col'),

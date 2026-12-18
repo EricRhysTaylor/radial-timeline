@@ -15,20 +15,21 @@
   margin-top: var(--ert-gap-sm);
 }
 
-.ert-sub-card {
+.ert-sub-card,
+.ert-manuscript-range-shell {
   display: flex;
   flex-direction: column;
   gap: var(--ert-gap-md);
-}
-
-.ert-sub-card.ert-hidden {
-  display: none;
 }
 
 .ert-sub-card-head {
   display: flex;
   align-items: center;
   gap: var(--ert-gap-sm);
+}
+
+.ert-sub-card-head,
+.ert-manuscript-range-title {
   font-weight: 700;
   letter-spacing: -0.01em;
 }
@@ -119,7 +120,8 @@
 }
 
 .ert-manuscript-output-grid,
-.ert-manuscript-preset-grid {
+.ert-manuscript-preset-grid,
+.ert-manuscript-split-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
@@ -130,6 +132,7 @@
 
 .ert-manuscript-output-col,
 .ert-manuscript-preset-col,
+.ert-manuscript-split-parts,
 .ert-ui.ert-scope--modal .ert-manuscript-layout-preview {
   display: flex;
   flex-direction: column;
@@ -183,19 +186,12 @@
   background: color-mix(in srgb, var(--text-error) 10%, var(--background-secondary));
 }
 
-/* Pro dropdown options (for Core users - shows magenta hint) */
-
 .ert-manuscript-toggle-row,
 .ert-manuscript-scope-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--ert-gap-md);
-}
-
-.ert-manuscript-toggle-row.ert-hidden,
-.ert-sub-card-note.ert-hidden {
-  display: none;
 }
 
 .ert-manuscript-toggle-label {
@@ -206,9 +202,9 @@
 /* Example line under each export-cleanup toggle: indented and tucked against
    its toggle row so the sample reads as belonging to the control above. */
 .ert-manuscript-cleanup-example {
-  margin-top: -4px;
-  margin-bottom: 10px;
-  padding-left: 14px;
+  margin-top: calc(-1 * var(--ert-gap-xs));
+  margin-bottom: var(--ert-gap-cozy);
+  padding-left: var(--ert-pad-loose);
 }
 
 .ert-manuscript-toggle-label code,
@@ -324,12 +320,7 @@
   color: var(--ert-spread-warning);
 }
 
-/* Export-checks panel lives inside the left preset column (alongside the
-   manuscript-preset dropdown), aligning vertically with the Layout column on
-   the right. No grid spanning required. */
 .ert-manuscript-split-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--ert-gap-md);
   align-items: center;
 }
@@ -338,72 +329,27 @@
   display: flex;
   align-items: center;
   min-height: 0;
-  align-self: center;
-  margin-top: 0;
-  padding-top: 0;
-}
-
-.ert-manuscript-split-col--single {
-  align-self: center;
 }
 
 .ert-manuscript-split-col--parts {
-  align-items: center;
-  flex-direction: row;
-  gap: 0;
-  align-self: center;
   justify-self: start;
-  justify-content: flex-start;
-  margin-top: 0;
-  padding-top: 0;
 }
 
 .ert-manuscript-split-option {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ert-gap-sm);
-  justify-content: flex-start;
-  width: auto;
   max-width: 100%;
-  margin: 0;
-  padding: 0;
-}
-
-.ert-manuscript-split-option input[type="radio"] {
-  margin: 0;
 }
 
 .ert-manuscript-split-option-label {
   line-height: 1.2;
 }
 
-.ert-manuscript-split-option--parts {
-  width: auto;
-  align-items: center;
-  align-self: center;
-}
-
 .ert-manuscript-split-parts {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-sm);
-  margin-top: 8px;
-  grid-column: 2;
+  margin-top: var(--ert-gap-sm);
 }
 
 .ert-manuscript-split-col--parts .ert-manuscript-split-parts-input {
-  margin-left: 6px;
-  margin-top: 0;
-  width: 72px;
-  min-width: 72px;
+  margin-left: var(--ert-gap-tight);
   flex: 0 0 auto;
-  align-self: center;
-}
-
-.ert-manuscript-split-preview {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
 }
 
 .ert-manuscript-split-error {
@@ -424,13 +370,10 @@
   .ert-manuscript-split-grid {
     gap: var(--ert-gap-sm);
   }
-
-  .ert-manuscript-split-parts {
-    grid-column: 1;
-  }
 }
 
-.ert-manuscript-rule-block {
+.ert-manuscript-rule-block,
+.ert-manuscript-advanced-body {
   display: flex;
   flex-direction: column;
   gap: var(--ert-gap-cozy);
@@ -439,28 +382,30 @@
 .ert-manuscript-rule-block--separated {
   margin-top: var(--ert-gap-sm);
   padding-top: var(--ert-pad-cozy);
-  border-top: 1px solid var(--background-modifier-border);
+  border-top: 1px solid var(--ert-panel-border);
 }
 
 .ert-manuscript-advanced-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-cozy);
-  margin-top: 10px;
+  margin-top: var(--ert-gap-cozy);
+}
+
+.ert-manuscript-output-status,
+.ert-manuscript-range-card,
+.ert-manuscript-scene-chip,
+.ert-manuscript-range-track {
+  background: var(--background-secondary);
+  border: 1px solid var(--ert-panel-border);
+}
+
+.ert-manuscript-output-status,
+.ert-manuscript-range-card,
+.ert-manuscript-scene-chip {
+  border-radius: var(--ert-control-radius);
 }
 
 .ert-manuscript-output-status {
   margin-top: var(--ert-gap-2xs);
   padding: var(--ert-pad-xs) var(--ert-pad-cozy);
-  border-radius: var(--ert-control-radius);
-  background: var(--background-secondary);
-  border: 1px solid var(--ert-panel-border);
-}
-
-.ert-manuscript-range-shell {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-md);
 }
 
 .ert-manuscript-range-cards {
@@ -471,12 +416,6 @@
 
 .ert-manuscript-range-card {
   padding: var(--ert-pad-cozy) var(--ert-pad-sm);
-  border-radius: var(--ert-control-radius);
-  border: 1px solid var(--background-modifier-border);
-  background: var(--background-secondary);
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
   min-height: 70px;
 }
 
@@ -490,27 +429,31 @@
   box-shadow: none;
 }
 
-.ert-manuscript-range-label {
+.ert-manuscript-range-label,
+.ert-manuscript-range-warning {
   font-size: 0.85rem;
+}
+
+.ert-manuscript-range-label,
+.ert-manuscript-range-status,
+.ert-manuscript-loading {
   color: var(--text-muted);
 }
 
-.ert-manuscript-range-title {
-  font-weight: 700;
-  letter-spacing: -0.01em;
+.ert-manuscript-range-status {
+  font-size: 0.95rem;
 }
 
 .ert-manuscript-scene-chip {
+  /* Four scenes per row, with three gaps shared between them. */
+  --_scene-width: calc((100% - 3 * var(--ert-gap-sm)) / 4);
   padding: var(--ert-pad-xs) var(--ert-pad-sm);
-  border-radius: var(--ert-control-radius);
-  border: 1px solid var(--background-modifier-border);
-  background: var(--background-secondary);
   display: flex;
   flex-direction: column;
   gap: var(--ert-gap-2xs);
   min-width: 0;
-  flex: 0 1 calc(25% - 6px);
-  max-width: calc(25% - 6px);
+  flex: 0 1 var(--_scene-width);
+  max-width: var(--_scene-width);
 }
 
 .ert-manuscript-scene-chip.is-muted {
@@ -534,22 +477,19 @@
 
 .ert-manuscript-range-track-wrap {
   position: relative;
-  padding: var(--ert-pad-tight) var(--ert-gap-2xs) var(--ert-gap-2xs) var(--ert-gap-2xs);
+  padding: var(--ert-pad-tight) var(--ert-gap-2xs) var(--ert-gap-2xs);
 }
 
 .ert-manuscript-range-track {
   position: relative;
   height: 12px;
   border-radius: 999px;
-  background: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
 }
 
 .ert-manuscript-range-fill {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  border-radius: 999px;
+  inset-block: 0;
+  border-radius: inherit;
   background: linear-gradient(90deg, rgba(255, 189, 105, 0.8), rgba(126, 196, 255, 0.85));
   pointer-events: none;
 }
@@ -565,24 +505,6 @@
   border: 2px solid rgba(255, 255, 255, 0.75);
   box-shadow: 0 8px 18px color-mix(in srgb, var(--rt-legacy-black) 35%, transparent);
   cursor: grab;
-}
-
-.ert-ui.ert-scope--modal .ert-manuscript-range-handle:focus-visible {
-  outline: 2px solid var(--interactive-accent);
-  outline-offset: 3px;
-}
-
-.ert-manuscript-range-status {
-  font-size: 0.95rem;
-  color: var(--text-muted);
-}
-
-.ert-manuscript-range-warning {
-  font-size: 0.85rem;
-}
-
-.ert-manuscript-loading {
-  color: var(--text-muted);
 }
 
 /* Manage Subplots Modal */

@@ -661,7 +661,7 @@
 }
 
 .ert-ui .ert-control,
-.ert-ui.ert-scope--modal .ert-manuscript-layout-summary {
+.ert-ui.ert-scope--modal :is(.ert-manuscript-layout-summary, .ert-manuscript-split-preview, .ert-manuscript-range-card) {
   display: flex;
   flex-direction: column;
   gap: var(--ert-gap-xs);
@@ -1018,7 +1018,10 @@
   padding: var(--ert-gap-xs) 0;
 }
 
-.ert-ui.ert-scope--settings .ert-communityPreviewDetails > summary:focus-visible {
+.ert-ui.ert-scope--modal .ert-manuscript-range-handle:focus-visible,
+.ert-ui.ert-scope--settings .ert-communityPreviewDetails > summary:focus-visible,
+.ert-ui.ert-scope--settings .ert-community-metadata__summary:focus-visible,
+.ert-ui.ert-scope--settings .ert-community-released__summary:focus-visible {
   outline: 2px solid var(--interactive-accent);
   outline-offset: 3px;
 }
@@ -7672,8 +7675,8 @@
   overflow-wrap: anywhere;
 }
 
-/* Keep the page buttons and review checkboxes aligned with their labels. */
-.ert-ui.ert-scope--modal :is(.ert-manuscript-proof-nav, .ert-delivery-review-mark) {
+/* Align the page buttons, split options and review checkboxes with their labels. */
+.ert-ui.ert-scope--modal :is(.ert-manuscript-proof-nav, .ert-manuscript-split-option, .ert-delivery-review-mark) {
   display: flex;
   align-items: center;
   gap: var(--ert-gap-sm);
@@ -8305,11 +8308,6 @@
   content: '';
 }
 
-.ert-ui.ert-scope--settings .ert-community-metadata__summary:focus-visible {
-  outline: 2px solid var(--interactive-accent);
-  outline-offset: 3px;
-}
-
 .ert-ui.ert-scope--settings .ert-community-metadata__label {
   font-size: var(--font-ui-small);
   font-weight: 600;
@@ -8424,11 +8422,6 @@
 .ert-ui.ert-scope--settings .ert-community-released__summary::-webkit-details-marker {
   display: none;
   content: '';
-}
-
-.ert-ui.ert-scope--settings .ert-community-released__summary:focus-visible {
-  outline: 2px solid var(--interactive-accent);
-  outline-offset: 3px;
 }
 
 .ert-ui.ert-scope--settings .ert-community-released__title::before {

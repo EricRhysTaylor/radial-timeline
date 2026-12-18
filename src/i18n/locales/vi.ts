@@ -1976,7 +1976,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "archivedSingleSnapshot": "Đã lưu trữ đã thay thế lịch sử Gossamer trong 1 ảnh chụp nhanh.",
             "noBeatsUpdated": "Không có nhịp nào được cập nhật."
         },
-        cacheCostHintTwoCalls: 'lần chạy trước {{cost}} cho 2 lần gọi (câu trả lời đầu bị cắt)',
     },
     "sceneAnalysis": {
         "confirm": {
@@ -4670,8 +4669,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "cacheConfirmed": "Bộ nhớ cache được xác nhận cho bản thảo này · {{clock}} - Đầu vào không thay đổi có thể sử dụng lại nó",
             "cacheConfirmedWithCost": "Bộ nhớ cache được xác nhận cho bản thảo này · {{clock}} - Đầu vào không thay đổi có thể sử dụng lại nó ({{costHint}})",
             "statusWithElapsed": "{{message}} ({{seconds}}S)",
-            cutOffAskedAgain: 'Câu trả lời đầu tiên bị cắt, nên Gossamer đã hỏi lại. Tổng cộng là 2 lần gọi tính phí, {{cost}}.',
-            cutOffAskedAgainNoCost: 'Câu trả lời đầu tiên bị cắt, nên Gossamer đã hỏi lại. Tổng cộng là 2 lần gọi tính phí.',
         },
         "gossamerScoreModal": {
             "noBeatSystemLabel": "Không có hệ thống nhịp hoạt động nào được chọn",

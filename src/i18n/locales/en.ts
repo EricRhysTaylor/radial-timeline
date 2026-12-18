@@ -1777,7 +1777,6 @@ export const en = {
             normalizeConfirmButton: 'Normalize',
             normalizeConfirmCancel: 'Cancel',
         },
-        cacheCostHintTwoCalls: 'last run {{cost}} for 2 calls (first answer cut off)',
         processingModal: {
             statusInitializing: 'Initializing...',
             badge: 'AI {{signal}} analysis',
@@ -4830,8 +4829,6 @@ export const en = {
         gossamerProcessingModal: {
             elapsedSeconds: '{{seconds}}s',
             cacheConfirmed: 'Cache confirmed for this manuscript · {{clock}} — unchanged input may reuse it',
-            cutOffAskedAgain: 'The first answer was cut off, so Gossamer asked again. That made 2 paid calls, {{cost}} together.',
-            cutOffAskedAgainNoCost: 'The first answer was cut off, so Gossamer asked again. That made 2 paid calls.',
             cacheConfirmedWithCost: 'Cache confirmed for this manuscript · {{clock}} — unchanged input may reuse it ({{costHint}})',
             statusWithElapsed: '{{message}} ({{seconds}}s)',
         },

@@ -67,6 +67,12 @@ function getAiSettings(settings: RadialTimelineSettings): AiSettingsV1 {
 
 // Third copy of chars/4 removed — see ai/estimates/tokenEstimate.ts.
 const estimateTokens = (text: string): number => estimateTokensFromChars(text?.length ?? 0);
+/**
+ * A reply that isn't the JSON asked for is asked again once, automatically,
+ * only when the request is about one long scene or smaller (~15,000 words).
+ * Above that, a cloud request is resent only when the author runs it again.
+ */
+export const MAX_INPUT_TOKENS_FOR_AUTOMATIC_JSON_RETRY = 20_000;
 
 function ensureJsonCapability(request: AIRunRequest): Capability[] {
     if (request.returnType !== 'json') return [...request.requiredCapabilities];
@@ -164,19 +170,6 @@ export class AiRunStoppedAfterPaidCallError extends Error {
         this.original = original;
         this.paidCall = paidCall;
     }
-}
-
-// The generic 'truncated' error also covers oversized inputs. Only a
-// provider's output stop signal warrants another paid Gossamer request.
-function hitOutputLimit(provider: AIProviderId, execution: ProviderExecutionResult): boolean {
-    if (execution.aiStatus !== 'rejected') return false;
-    const data = asRecord(execution.responseData);
-    if (provider === 'anthropic') return data?.stop_reason === 'max_tokens';
-    if (provider === 'openai') return data?.status === 'incomplete'
-        && asRecord(data.incomplete_details)?.reason === 'max_output_tokens';
-    return provider === 'google' && Array.isArray(data?.candidates)
-        && !asRecord(data.promptFeedback)?.blockReason
-        && asRecord(data.candidates[0])?.finishReason === 'MAX_TOKENS';
 }
 
 function extractAdapterNotes(diagnostics: unknown): string[] {
@@ -1160,42 +1153,8 @@ export class AIClient {
                 });
             }
         };
-        let execution = await dispatch(caps.maxOutputTokens);
+        const execution = await dispatch(caps.maxOutputTokens);
         stopIfInactive(execution);
-        if (request.feature === 'Gossamer' && request.returnType === 'json' && hitOutputLimit(provider, execution)) {
-            const model = modelSelection.model;
-            const ceiling = computeCaps({
-                provider, model, feature: request.feature, overrides: { forceMaxOutputCeiling: true }
-            }).maxOutputTokens;
-            if (ceiling > caps.maxOutputTokens && tokenEstimateInput + ceiling <= model.contextWindow) {
-                const cutOff = execution;
-                advancedContext.truncatedAttempt = {
-                    usage: extractTokenUsage(provider, cutOff.responseData),
-                    cacheStatus: cutOff.cacheStatus,
-                    durationMs: Date.now() - providerCallStartedAt.getTime()
-                };
-                advancedContext.maxOutputTokens = ceiling;
-                setLastRunAdvanced(this.plugin, request.feature, advancedContext);
-                const previousRetries = cutOff.retryCount ?? 0;
-                // Same request control, model, schema, cache prefix and permission checks.
-                try {
-                    execution = await dispatch(ceiling);
-                    stopIfInactive(execution);
-                } catch (error) {
-                    if (error instanceof AiRunStoppedAfterPaidCallError) throw error;
-                    // The first call was paid for; its usage goes to the log.
-                    throw new AiRunStoppedAfterPaidCallError(error, {
-                        provider,
-                        modelRequested: cutOff.aiModelRequested,
-                        modelResolved: cutOff.aiModelResolved,
-                        requestPayload: cutOff.requestPayload,
-                        advancedContext
-                    });
-                }
-                execution.retryCount = previousRetries + 1 + (execution.retryCount ?? 0);
-            }
-            if (hitOutputLimit(provider, execution)) execution.aiReason = 'truncated';
-        }
         let providerCallReturnedAt = new Date();
         recordResolvedAlias(execution.aiModelRequested, execution.aiModelResolved);
 
@@ -1320,7 +1279,16 @@ export class AIClient {
             const validationNotes = validation.normalizationWarnings ?? [];
             if (!validation.ok) {
                 let jsonRetryAttempts = 0;
-                if (!advancedContext.truncatedAttempt && caps.retryPolicy.retryMalformedJson && caps.retryPolicy.maxAttempts > 0) {
+                // A cloud request this large usually carries a whole manuscript:
+                // sending it again costs as much as the first call. The run
+                // fails instead, and the author decides whether to spend again.
+                const requestInputTokens = advancedContext.totalInputTokens ?? tokenEstimateInput;
+                const retryWouldResendLargeRequest = provider !== 'ollama'
+                    && requestInputTokens > MAX_INPUT_TOKENS_FOR_AUTOMATIC_JSON_RETRY;
+                if (retryWouldResendLargeRequest) {
+                    warnings.push('Not asked again automatically: the request was too large to resend without asking.');
+                }
+                if (!retryWouldResendLargeRequest && caps.retryPolicy.retryMalformedJson && caps.retryPolicy.maxAttempts > 0) {
                     jsonRetryAttempts = 1;
                     // Mirror the original dispatch so the retry sees the same corpus
                     // and capability flags. Stripping evidenceDocuments here once

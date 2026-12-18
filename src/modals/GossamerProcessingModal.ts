@@ -27,7 +27,6 @@ import { redactSensitiveValue } from '../ai/credentials/redactSensitive';
 import { getCanonicalAiSettings, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
 import { getActiveBookTitle } from '../utils/books';
 import { formatTokenShorthand, type TokenEstimate } from '../ai/estimates';
-import { formatExactUsdCost } from '../ai/cost/estimateCorpusCost';
 import { createModalBar } from '../ui/modalBar';
 
 export interface ManuscriptInfo {
@@ -515,12 +514,9 @@ export class GossamerProcessingModal extends ErtModal {
         const elapsedMs = this.apiCallStartTime ? Date.now() - this.apiCallStartTime : undefined;
         this.lastElapsedSeconds = elapsedMs !== undefined ? (elapsedMs / 1000).toFixed(1) : undefined;
 
-        // Every response updates the shared estimate for the next signal. A
-        // cut-off answer asked again made two calls; the next run's bar is
-        // timed for one.
-        const oneCallMs = this.aiAdvancedContext?.truncatedAttempt?.durationMs ?? elapsedMs;
-        if (oneCallMs !== undefined && oneCallMs > 0) {
-            void this.persistLastRunDuration(oneCallMs);
+        // Every response updates the shared estimate for the next signal.
+        if (elapsedMs !== undefined && elapsedMs > 0) {
+            void this.persistLastRunDuration(elapsedMs);
         }
 
         // Elapsed is now rolled into the combined success line in completeProcessing;
@@ -530,17 +526,6 @@ export class GossamerProcessingModal extends ErtModal {
         }
 
         // Completion status is set after validation and saving.
-    }
-
-    /**
-     * Say that a cut-off answer was asked for again: two paid calls, with
-     * their total when pricing is known. Shown where "Response received" was.
-     */
-    public noteCutOffAskedAgain(totalCostUSD: number | undefined): void {
-        if (!this.apiStatusEl) return;
-        this.apiStatusEl.setText(typeof totalCostUSD === 'number' && Number.isFinite(totalCostUSD)
-            ? t('ui.gossamerProcessingModal.cutOffAskedAgain', { cost: formatExactUsdCost(totalCostUSD) })
-            : t('ui.gossamerProcessingModal.cutOffAskedAgainNoCost'));
     }
 
     private async persistLastRunDuration(elapsedMs: number): Promise<void> {

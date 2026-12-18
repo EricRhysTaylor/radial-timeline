@@ -1976,7 +1976,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "archivedSingleSnapshot": "เก็บถาวรแทนที่ประวัติ Gossamer ใน 1 สแน็ปช็อต",
             "noBeatsUpdated": "ไม่มีการปรับปรุงบีท"
         },
-        cacheCostHintTwoCalls: 'ครั้งล่าสุด {{cost}} สำหรับการเรียก 2 ครั้ง (คำตอบแรกถูกตัด)',
     },
     "sceneAnalysis": {
         "confirm": {
@@ -4670,8 +4669,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "cacheConfirmed": "แคชยืนยันสำหรับต้นฉบับนี้ · {{clock}} — อินพุตที่ไม่เปลี่ยนแปลงอาจใช้ซ้ำได้",
             "cacheConfirmedWithCost": "แคชยืนยันสำหรับต้นฉบับนี้ · {{clock}} — อินพุตที่ไม่เปลี่ยนแปลงอาจใช้ซ้ำได้ ({{costHint}})",
             "statusWithElapsed": "{{message}} ({{seconds}}s)",
-            cutOffAskedAgain: 'คำตอบแรกถูกตัด Gossamer จึงถามอีกครั้ง รวมเป็นการเรียกแบบเสียเงิน 2 ครั้ง รวม {{cost}}',
-            cutOffAskedAgainNoCost: 'คำตอบแรกถูกตัด Gossamer จึงถามอีกครั้ง รวมเป็นการเรียกแบบเสียเงิน 2 ครั้ง',
         },
         "gossamerScoreModal": {
             "noBeatSystemLabel": "ไม่ได้เลือกระบบบีทที่ใช้งานอยู่",

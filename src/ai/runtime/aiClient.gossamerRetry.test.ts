@@ -4,7 +4,8 @@ import { DEFAULT_SETTINGS } from '../../settings/defaults';
 import { requestProvider } from '../../api/providerTransport';
 import { buildDefaultAiSettings } from '../settings/aiSettings';
 import type { AIRunRequest } from '../types';
-import { AIClient, AiRunStoppedAfterPaidCallError } from './aiClient';
+import { AIClient, MAX_INPUT_TOKENS_FOR_AUTOMATIC_JSON_RETRY } from './aiClient';
+import { buildGossamerRunRequest } from '../../GossamerCommands';
 
 vi.mock('../../api/providerTransport', async importOriginal => ({
     ...await importOriginal<typeof import('../../api/providerTransport')>(),
@@ -13,121 +14,77 @@ vi.mock('../../api/providerTransport', async importOriginal => ({
 
 const send = vi.mocked(requestProvider);
 const reply = (json: unknown, status = 200) => ({ status, json, text: '', headers: {}, retryCount: 0 });
-const request: AIRunRequest = {
-    feature: 'Gossamer', task: 'BeatMomentumAnalysis', requiredCapabilities: ['jsonStrict'],
-    userInput: 'Fixture manuscript.', userQuestion: 'Score the beats.', returnType: 'json',
-    responseSchema: { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'] },
-    overrides: { maxOutputMode: 'high', reasoningDepth: 'deep', jsonStrict: true },
-    bypassInMemoryCache: true, bypassRoleTemplate: true, placeUserQuestionLast: true
-};
 
-function makeClient(provider: 'anthropic' | 'openai' | 'google') {
+function makePlugin(provider: 'anthropic' | 'openai' | 'google') {
     const aiSettings = buildDefaultAiSettings();
     aiSettings.provider = provider;
-    const plugin = {
+    return {
         settings: { ...DEFAULT_SETTINGS, aiSettings, enableAiSceneAnalysis: true },
         app: { secretStorage: { getSecret: () => 'fixture-secret', setSecret: () => {} } },
         getActiveBookTitle: () => 'Fixture'
     } as unknown as RadialTimelinePlugin; // SAFE: transport is mocked, no vault or network
-    return new AIClient(plugin);
+}
+
+function gossamerRequest(plugin: RadialTimelinePlugin, manuscriptText = 'Fixture manuscript.'): AIRunRequest {
+    return buildGossamerRunRequest(plugin, {
+        beats: [{ beatName: 'Opening', beatNumber: 1, idealRange: '0-10' }],
+        beatSystem: 'Save The Cat',
+        signal: 'momentum',
+        manuscriptText
+    });
 }
 
 const cases = [
     {
-        provider: 'anthropic', first: 56_960, ceiling: 128_000,
-        truncated: { stop_reason: 'max_tokens', content: [], usage: { input_tokens: 80, output_tokens: 56_960 } },
-        success: { stop_reason: 'end_turn', content: [{ type: 'text', text: '{"ok":true}' }] }
+        provider: 'anthropic', ceiling: 128_000, limit: 'max_tokens',
+        cutOff: { stop_reason: 'max_tokens', content: [], usage: { input_tokens: 80, output_tokens: 128_000 } }
     },
     {
-        provider: 'google', first: 37_601, ceiling: 65_536,
-        truncated: { candidates: [{ finishReason: 'MAX_TOKENS' }] },
-        success: { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: '{"ok":true}' }] } }] }
+        provider: 'google', ceiling: 65_536, limit: 'maxOutputTokens',
+        cutOff: { candidates: [{ finishReason: 'MAX_TOKENS' }] }
     },
     {
-        provider: 'openai', first: 48_960, ceiling: 128_000,
-        truncated: { status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' } },
-        success: { status: 'completed', output_text: '{"ok":true}' }
+        provider: 'openai', ceiling: 128_000, limit: 'max_output_tokens',
+        cutOff: { status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' } }
     }
 ] as const;
 
-describe('Gossamer output recovery through the cloud adapters', () => {
+describe('Gossamer asks for the full answer length on its one call', () => {
     beforeEach(() => { send.mockReset(); });
 
-    it.each(cases)('repeats only the output budget at the $provider ceiling', async sample => {
-        const client = makeClient(sample.provider);
-        const prepared = await client.prepareRunEstimate(request);
-        if (!prepared.ok) throw new Error(prepared.result.error);
-        send.mockResolvedValueOnce(reply(sample.truncated)).mockResolvedValueOnce(reply(sample.success));
-        const result = await client.run({ ...request, preparedEstimate: prepared.estimate });
-        expect(send).toHaveBeenCalledTimes(2);
-        const [first, second] = send.mock.calls.map(([options]) => JSON.parse(String(options.body)));
-        const limit = sample.provider === 'google' ? 'maxOutputTokens'
-            : sample.provider === 'openai' ? 'max_output_tokens' : 'max_tokens';
-        const budget = first.generationConfig ?? first;
-        expect(budget[limit]).toBe(sample.first);
-        budget[limit] = sample.ceiling;
-        expect(second).toEqual(first);
-        expect(result.aiStatus).toBe('success');
-        expect(result.retryCount).toBe(1);
+    it.each(cases)('sends the $provider ceiling first and never a second call when cut off', async sample => {
+        const plugin = makePlugin(sample.provider);
+        send.mockResolvedValue(reply(sample.cutOff));
+        const result = await new AIClient(plugin).run(gossamerRequest(plugin));
+        expect(send).toHaveBeenCalledTimes(1);
+        const body = JSON.parse(String(send.mock.calls[0][0].body));
+        expect((body.generationConfig ?? body)[sample.limit]).toBe(sample.ceiling);
+        expect(result.aiStatus).not.toBe('success');
         expect(result.advancedContext?.maxOutputTokens).toBe(sample.ceiling);
-        if (sample.provider === 'anthropic') {
-            expect(result.advancedContext?.truncatedAttempt?.usage?.outputTokens).toBe(sample.first);
-        }
     });
+});
 
-    it('keeps the paid first call’s usage and time when the repeat stops', async () => {
-        // The author stops the run while the answer is being asked for again.
-        let stopRequested = false;
-        send.mockResolvedValueOnce(reply(cases[0].truncated))
-            .mockImplementationOnce(async () => {
-                stopRequested = true;
-                return reply(cases[0].success);
-            });
-        const failure = await makeClient('anthropic')
-            .run({ ...request, shouldAbort: () => stopRequested })
-            .catch((error: unknown) => error);
-        expect(send).toHaveBeenCalledTimes(2);
-        expect(failure).toBeInstanceOf(AiRunStoppedAfterPaidCallError);
-        const stopped = failure as AiRunStoppedAfterPaidCallError;
-        expect(stopped.message).toContain('the run was stopped');
-        expect(stopped.paidCall.provider).toBe('anthropic');
-        const truncatedAttempt = stopped.paidCall.advancedContext.truncatedAttempt;
-        expect(truncatedAttempt?.usage?.outputTokens).toBe(cases[0].first);
-        expect(typeof truncatedAttempt?.durationMs).toBe('number');
-    });
+describe('A reply that is not the JSON asked for', () => {
+    beforeEach(() => { send.mockReset(); });
+    const malformed = { stop_reason: 'end_turn', content: [{ type: 'text', text: '{' }] };
 
-    it('stops after a second cutoff and preserves the failure', async () => {
-        send.mockResolvedValue(reply(cases[1].truncated));
-        const result = await makeClient('google').run(request);
-        expect(send).toHaveBeenCalledTimes(2);
-        expect(result.aiReason).toBe('truncated');
-        expect(result.retryCount).toBe(1);
-    });
-
-    it('does not add a third call if the ceiling response is malformed', async () => {
-        send.mockResolvedValueOnce(reply(cases[0].truncated))
-            .mockResolvedValue(reply({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{' }] }));
-        const result = await makeClient('anthropic').run(request);
+    it('is asked again once when the request is small', async () => {
+        const plugin = makePlugin('anthropic');
+        send.mockResolvedValue(reply(malformed));
+        const result = await new AIClient(plugin).run(gossamerRequest(plugin));
         expect(send).toHaveBeenCalledTimes(2);
         expect(result.aiStatus).toBe('rejected');
     });
 
-    it('keeps refusals and non-Gossamer requests out of output recovery', async () => {
-        send.mockResolvedValueOnce(reply({ stop_reason: 'refusal', content: [] }))
-            .mockResolvedValue(reply(cases[0].truncated));
-        const client = makeClient('anthropic');
-        expect((await client.run(request)).aiReason).toBe('refusal');
-        await client.run({ ...request, feature: 'PulseAnalysis' });
-        expect(send).toHaveBeenCalledTimes(2);
-    });
-
-    it('does not spend another call on a context error or an already-maximal request', async () => {
-        const client = makeClient('anthropic');
-        send.mockResolvedValueOnce(reply({ error: { message: 'Maximum context length exceeded' } }, 400));
-        await client.run(request);
+    it('is not resent automatically when the request carries a manuscript', async () => {
+        const plugin = makePlugin('anthropic');
+        // About 4 characters a token: comfortably past the limit.
+        const manuscript = 'The rain came down on the harbour. '.repeat(Math.ceil(MAX_INPUT_TOKENS_FOR_AUTOMATIC_JSON_RETRY * 5 / 35));
+        send.mockResolvedValue(reply(malformed));
+        const result = await new AIClient(plugin).run(gossamerRequest(plugin, manuscript));
         expect(send).toHaveBeenCalledTimes(1);
-        send.mockResolvedValueOnce(reply(cases[0].truncated));
-        await client.run({ ...request, overrides: { forceMaxOutputCeiling: true } });
-        expect(send).toHaveBeenCalledTimes(2);
+        expect(result.aiStatus).toBe('rejected');
+        expect(result.retryCount).toBe(0);
+        expect(result.warnings).toContain('Not asked again automatically: the request was too large to resend without asking.');
     });
 });

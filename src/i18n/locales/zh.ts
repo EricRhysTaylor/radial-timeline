@@ -1993,7 +1993,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             archivedSingleSnapshot: '已将被替换的 Gossamer 历史归档到 1 个快照中。',
             noBeatsUpdated: '没有更新任何节拍。',
         },
-        cacheCostHintTwoCalls: '上次运行 2 次调用花费 {{cost}}（第一次回答被截断）',
     },
     sceneAnalysis: {
         confirm: {
@@ -4665,8 +4664,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             cacheConfirmed: '已确认此手稿的缓存 · {{clock}} — 未更改的输入可复用该缓存',
             cacheConfirmedWithCost: '已确认此手稿的缓存 · {{clock}} — 未更改的输入可复用该缓存（{{costHint}}）',
             statusWithElapsed: '{{message}}（{{seconds}} 秒）',
-            cutOffAskedAgain: '第一次回答被截断，因此 Gossamer 重新询问了一次。共产生 2 次付费调用，合计 {{cost}}。',
-            cutOffAskedAgainNoCost: '第一次回答被截断，因此 Gossamer 重新询问了一次。共产生 2 次付费调用。',
         },
         gossamerScoreModal: {
             noBeatSystemLabel: '未选择活动节拍系统',

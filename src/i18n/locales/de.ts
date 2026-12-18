@@ -1991,7 +1991,6 @@ export const de: DeepPartial<TranslationKeys> = {
             archivedSingleSnapshot: 'Ersetzten Gossamer-Verlauf in 1 Snapshot archiviert.',
             noBeatsUpdated: 'Keine Beats wurden aktualisiert.',
         },
-        cacheCostHintTwoCalls: 'letzter Lauf {{cost}} für 2 Aufrufe (erste Antwort abgeschnitten)',
     },
     sceneAnalysis: {
         confirm: {
@@ -4663,8 +4662,6 @@ export const de: DeepPartial<TranslationKeys> = {
             cacheConfirmed: 'Cache für dieses Manuskript bestätigt · {{clock}} — unveränderte Eingaben können ihn wiederverwenden',
             cacheConfirmedWithCost: 'Cache für dieses Manuskript bestätigt · {{clock}} — unveränderte Eingaben können ihn wiederverwenden ({{costHint}})',
             statusWithElapsed: '{{message}} ({{seconds}}s)',
-            cutOffAskedAgain: 'Die erste Antwort wurde abgeschnitten, daher hat Gossamer erneut gefragt. Das waren 2 kostenpflichtige Aufrufe, zusammen {{cost}}.',
-            cutOffAskedAgainNoCost: 'Die erste Antwort wurde abgeschnitten, daher hat Gossamer erneut gefragt. Das waren 2 kostenpflichtige Aufrufe.',
         },
         gossamerScoreModal: {
             noBeatSystemLabel: 'Kein aktives Beat-System ausgewählt',

@@ -128,7 +128,6 @@ export type SummaryLogEnvelope = {
     progressEstimate?: RunDurationEstimate;
     status: AiLogStatus;
     tokenUsage?: TokenUsage | null;
-    truncatedAttempt?: AIRunAdvancedContext['truncatedAttempt'];
     cacheStatus?: AIRunAdvancedContext['cacheStatus'];
     resultSummary?: string | null;
     errorReason?: string | null;
@@ -315,30 +314,23 @@ export function formatUsageCostBreakdownLines(
     return lines;
 }
 
-/** Each call has its own long-context pricing threshold and cache provenance. */
+/** One call's cost, priced with its own cache provenance. */
 export function runUsageCost(
     provider: string | null | undefined,
     modelId: string | null | undefined,
     usage?: TokenUsage | null,
-    cacheStatus?: AIRunAdvancedContext['cacheStatus'],
-    truncatedAttempt?: AIRunAdvancedContext['truncatedAttempt']
+    cacheStatus?: AIRunAdvancedContext['cacheStatus']
 ): number | undefined {
-    const last = buildUsageCostBreakdown(provider, modelId, usage, cacheStatus)?.totalCostUSD;
-    if (!truncatedAttempt) return last;
-    const first = buildUsageCostBreakdown(provider, modelId, truncatedAttempt.usage, truncatedAttempt.cacheStatus)?.totalCostUSD;
-    // The repeat stopped before it returned usage: only the first call was billed as far as we know.
-    if (!usage) return first;
-    return first === undefined || last === undefined ? undefined : first + last;
+    return buildUsageCostBreakdown(provider, modelId, usage, cacheStatus)?.totalCostUSD;
 }
 
 export function formatActualUsageCost(
     provider: string | null | undefined,
     modelId: string | null | undefined,
     usage?: TokenUsage | null,
-    cacheProvenance?: 'hit' | 'created',
-    truncatedAttempt?: AIRunAdvancedContext['truncatedAttempt']
+    cacheProvenance?: 'hit' | 'created'
 ): string {
-    const cost = runUsageCost(provider, modelId, usage, cacheProvenance, truncatedAttempt);
+    const cost = runUsageCost(provider, modelId, usage, cacheProvenance);
     return typeof cost === 'number' && Number.isFinite(cost)
         ? formatExactUsdCost(cost)
         : 'unavailable';
@@ -565,14 +557,9 @@ export function formatSummaryLogContent(envelope: SummaryLogEnvelope): string {
         lines.push(`- Progress bar timed for: ${formatProgressEstimate(envelope.progressEstimate)}`);
     }
     lines.push(`- Status: ${envelope.status}`);
-    if (envelope.truncatedAttempt) {
-        lines.push(`- Truncated attempt: ${formatUsage(envelope.truncatedAttempt.usage)}`);
-        lines.push(`- Retry token usage: ${formatUsage(envelope.tokenUsage)}`);
-    } else {
-        lines.push(`- Token usage: ${formatUsage(envelope.tokenUsage)}`);
-    }
+    lines.push(`- Token usage: ${formatUsage(envelope.tokenUsage)}`);
     lines.push(`- Cache: ${formatCacheStatusLine(envelope.tokenUsage)}`);
-    lines.push(`- Actual usage cost: ${formatActualUsageCost(envelope.provider, envelope.modelResolved ?? envelope.modelRequested, envelope.tokenUsage, envelope.cacheStatus, envelope.truncatedAttempt)}`);
+    lines.push(`- Actual usage cost: ${formatActualUsageCost(envelope.provider, envelope.modelResolved ?? envelope.modelRequested, envelope.tokenUsage, envelope.cacheStatus)}`);
     lines.push(`- Retry attempts: ${formatRetries(envelope.retryAttempts)}`);
     lines.push('');
 

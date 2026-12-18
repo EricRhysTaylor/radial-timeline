@@ -1169,6 +1169,12 @@ export const en = {
     notices: {
         aiTurnedOff: 'AI features are turned off. Turn on "Enable AI LLM features" in Settings → AI to use this.',
         retiredPinSwapped: 'Your pinned AI model "{{from}}" has retired. Radial Timeline switched the pin to its successor, {{to}}.',
+        aiBatchStopped: {
+            auth: 'Stopped: the AI provider did not accept your API key. Check it in Settings → AI. No more scenes were sent.',
+            spend_cap: 'Stopped: your AI account reached its spending limit. No more scenes were sent.',
+            quota_exceeded: 'Stopped: your AI account has no credit or quota left. No more scenes were sent.',
+            repeated_failures: 'Stopped after 3 scenes in a row failed. No more scenes were sent. The AI log has the details.',
+        },
     },
     manuscriptModal: {
         exportTypeManuscript: 'Manuscript',

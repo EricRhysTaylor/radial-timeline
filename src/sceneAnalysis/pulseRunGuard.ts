@@ -1,4 +1,19 @@
+import { AiBatchGuard, type BatchFailure } from '../ai/runtime/batchGuard';
 import type RadialTimelinePlugin from '../main';
+
+/** Linking failures are independent of successful analysis calls between scenes. */
+export class PassageBatch {
+    private readonly guard = new AiBatchGuard();
+    textOnly = false;
+
+    recordFailure(failure: BatchFailure): void {
+        if (this.guard.recordFailure(failure)) this.textOnly = true;
+    }
+
+    recordSuccess(): void {
+        this.guard.recordSuccess();
+    }
+}
 
 // Shared by the analysis window and stand-alone AI linking. Automatic linking
 // belongs to its analysis run. Offline text search needs no AI permission.

@@ -8,6 +8,8 @@ import type { SceneAnalysisProcessingModal } from '../modals/SceneAnalysisProces
 import type { PulseLines, SceneData } from './types';
 import type { Triplet } from './TripletBuilder';
 import { buildPulseUsageReport } from './usage';
+import { batchFailureFromError } from '../ai/runtime/batchGuard';
+import { PassageBatch } from './pulseRunGuard';
 import { getAIClient } from '../ai/runtime/aiClient';
 import { resolveConfiguredProvider } from '../ai/runtime/runtimeSelection';
 import type { AIRunPreparedEstimate, AIRunResult } from '../ai/types';
@@ -87,7 +89,7 @@ export async function linkSavedPulse(plugin: RadialTimelinePlugin, scenes: Tripl
         const saved = await plugin.pulsePassages.load(file, lines, true);
         if (saved.version && saved.files.current === file && saved.files.previous === scenes.prev?.file &&
             saved.files.next === scenes.next?.file && current()) {
-            const result = await runLookup(plugin, file, saved, current, choice.model, auto);
+            const result = await runLookup(plugin, file, saved, current, choice.model, modal.passageBatch, auto);
             if (modal.isAborted()) return;
             if (result?.fallback) modal.recordPassageResult(file.basename, result.count, true);
             else modal.recordPassageResult(file.basename, result?.count);
@@ -103,13 +105,13 @@ export type LookupResult = { count: number; fallback?: boolean };
 
 /** The caller has already shown the author the scope and linking model. */
 export async function locatePassages(plugin: RadialTimelinePlugin, saved: SavedPassages,
-    mode: PassageChoice, current: () => boolean): Promise<LookupResult | undefined> {
+    mode: PassageChoice, current: () => boolean, batch?: PassageBatch): Promise<LookupResult | undefined> {
     const file = saved.files.current;
-    if (file) return runLookup(plugin, file, saved, current, mode);
+    if (file) return runLookup(plugin, file, saved, current, mode, batch);
 }
 
 async function runLookup(plugin: RadialTimelinePlugin, file: TFile, saved: SavedPassages,
-    current: () => boolean, mode: PassageChoice, auto?: AutomaticLookup): Promise<LookupResult | undefined> {
+    current: () => boolean, mode: PassageChoice, batch?: PassageBatch, auto?: AutomaticLookup): Promise<LookupResult | undefined> {
     const enabled = () => mode === 'script' || plugin.settings.enableAiSceneAnalysis;
     if (running.has(file) || !enabled() || !current()) return;
     running.add(file);
@@ -123,7 +125,7 @@ async function runLookup(plugin: RadialTimelinePlugin, file: TFile, saved: Saved
     const cancelled = () => !enabled() || !current() ||
         book !== plugin.settings.activeBookId || path !== plugin.settings.sourcePath;
     try {
-        if (!auto && mode === 'pulse' && await aiSetupProblem(plugin, 'PulseAnalysis')) return;
+        if (!auto && !batch?.textOnly && mode === 'pulse' && await aiSetupProblem(plugin, 'PulseAnalysis')) return;
         if (cancelled()) return;
         const prepared = await plugin.pulsePassages.prepare(saved);
         if (cancelled()) return;
@@ -152,7 +154,7 @@ async function runLookup(plugin: RadialTimelinePlugin, file: TFile, saved: Saved
             }
             return { count, fallback: mode !== 'script' };
         };
-        if (mode === 'script') return await searchText();
+        if (mode === 'script' || batch?.textOnly) return await searchText();
         if (changed()) return;
         const pinned = passageModels.find(model => model.choice === mode);
         if (!pinned && mode !== 'pulse') return;
@@ -177,11 +179,16 @@ async function runLookup(plugin: RadialTimelinePlugin, file: TFile, saved: Saved
             if (result.aiStatus === 'success' && result.content) {
                 links = verifyPassages(input, extractJsonPayload(result.content));
             }
-        } catch {
-            // A failed request or unreadable response can still use the saved prose.
+        } catch (error) {
+            if (!changed()) batch?.recordFailure(batchFailureFromError(error));
+            return await searchText();
         }
         if (changed()) { status = 'cancelled'; return; }
-        if (!links) return await searchText();
+        if (!links) {
+            batch?.recordFailure(result);
+            return await searchText();
+        }
+        batch?.recordSuccess();
         // NONE is a valid decision. Never backfill it with a keyword match.
         const count = Object.values(links).reduce((sum, refs) => sum + refs.length, 0);
         if (!count) {

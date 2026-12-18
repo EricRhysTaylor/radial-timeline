@@ -6,7 +6,7 @@ import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { getActiveBookTitle } from '../utils/books';
 import { locatePassages, locatingPassages, watchPassageLookup } from './locatePassages';
 import { passagePicker } from './passagePicker';
-import { pulsePermission, reservePulseRun } from './pulseRunGuard';
+import { PassageBatch, pulsePermission, reservePulseRun } from './pulseRunGuard';
 import type { PassageChoice } from './passageModels';
 import { activeLinks, type SavedPassages } from './PulsePassageStore';
 import type { PulseLines } from './types';
@@ -246,12 +246,13 @@ export class PassageLinkModal extends ErtModal {
         const status = body.createDiv({ attr: { role: 'status' } });
         const valid = () => this.current() && (choice === 'script' ||
             (!permission.aborted && this.plugin.settings.enableAiSceneAnalysis && config === JSON.stringify(this.plugin.settings.aiSettings)));
+        const batch = new PassageBatch();
         let count = 0, failed = 0, fallback = 0, processed = 0, succeeded = 0;
         try {
             for (const saved of jobs) {
                 if (!valid()) break;
                 status.setText(t('sceneAnalysis.links.working', { index: processed + 1, total: jobs.length, scene: saved.files.current!.basename }));
-                const result = await locatePassages(this.plugin, saved, choice, valid).catch(() => undefined);
+                const result = await locatePassages(this.plugin, saved, choice, valid, batch).catch(() => undefined);
                 if (!valid() && !result) break;
                 if (!result) failed++;
                 else {

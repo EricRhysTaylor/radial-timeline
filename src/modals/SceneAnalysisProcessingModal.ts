@@ -13,8 +13,9 @@ import { formatExactUsdCost } from '../ai/cost/estimateCorpusCost';
 import { summarizePulseUsage, type PulseUsageReport } from '../sceneAnalysis/usage';
 import type { PassageChoice } from '../sceneAnalysis/passageModels';
 import { passagePicker } from '../sceneAnalysis/passagePicker';
-import { pulsePermission, reservePulseRun } from '../sceneAnalysis/pulseRunGuard';
+import { PassageBatch, pulsePermission, reservePulseRun } from '../sceneAnalysis/pulseRunGuard';
 import { PassageLinkModal } from '../sceneAnalysis/PassageLinkModal';
+import { featureRequiredCapabilities } from '../ai/runtime/featureCapabilities';
 import { getModelDisplayName } from '../utils/modelResolver';
 import type { LlmTimingStats } from '../types/settings';
 import { getSynopsisGenerationWordLimit } from '../utils/synopsisLimits';
@@ -122,7 +123,7 @@ class ConfirmationModal extends Modal {
 export class SceneAnalysisProcessingModal extends Modal {
     private readonly plugin: RadialTimelinePlugin;
     private readonly onConfirm: ProcessingRun;
-    private readonly getSceneCount: (mode: ProcessingMode, weakThreshold?: number) => Promise<number>;
+    private readonly getSceneCount: (mode: ProcessingMode, weakThreshold?: number) => Promise<number | string[]>;
     /** A run started from the mode choice: Resume reruns it in this window with the same choice. */
     private readonly resumable: boolean;
     private readonly subplotName?: string; // Optional subplot name for resume (subplot processing only)
@@ -140,6 +141,7 @@ export class SceneAnalysisProcessingModal extends Modal {
     private hasPendingSynopsisResults: boolean = false; // Whether staged results are available to apply.
 
     // Shortcuts start locally. The confirmation dialog can add AI for this run and its resumes.
+    public passageBatch = new PassageBatch();
     public passageLookup?: { model: 'script' } | { model: Exclude<PassageChoice, 'script'>; config: string };
 
     private estimatedMinutes(count: number): number {
@@ -203,7 +205,7 @@ export class SceneAnalysisProcessingModal extends Modal {
     constructor(
         app: App,
         plugin: RadialTimelinePlugin,
-        getSceneCount: (mode: ProcessingMode, weakThreshold?: number) => Promise<number>,
+        getSceneCount: (mode: ProcessingMode, weakThreshold?: number) => Promise<number | string[]>,
         onConfirm: ProcessingRun,
         resumable: boolean = false,
         subplotName?: string,
@@ -777,18 +779,27 @@ export class SceneAnalysisProcessingModal extends Modal {
         // Show loading state initially
         countEl.setText(t('sceneAnalysis.processingModal.count.calculating'));
 
+        const context = JSON.stringify(this.plugin.settings.aiSettings);
+        const book = this.plugin.settings.activeBookId;
+        const source = this.plugin.settings.sourcePath;
+        let displayed: number | string[] | undefined;
         let revision = 0;
         const updateCount = async () => {
             const request = ++revision;
+            displayed = undefined;
+            startButton.setDisabled(true);
             countEl.empty();
             countEl.setText(t('sceneAnalysis.processingModal.count.calculating'));
 
             try {
-                const count = await this.getSceneCount(
+                const scope = await this.getSceneCount(
                     this.selectedMode,
                     this.taskType === 'synopsis' ? this.synopsisWeakThreshold : undefined
                 );
                 if (request !== revision) return;
+                displayed = scope;
+                const count = typeof scope === 'number' ? scope : scope.length;
+                startButton.setDisabled(false);
                 // ~6 seconds per scene (1.5s delay + 3-5s API call) = 0.1 minutes
                 const estimatedMinutes = this.estimatedMinutes(count);
                 countEl.empty();
@@ -811,12 +822,6 @@ export class SceneAnalysisProcessingModal extends Modal {
                 countEl.setText(t('sceneAnalysis.processingModal.count.errorCalculating', { error: error instanceof Error ? error.message : String(error) }));
             }
         };
-
-        // Initial count (defer to next frame so modal paints immediately)
-        const rafId = window.requestAnimationFrame(() => {
-            void updateCount();
-        });
-        this.pendingRafId = rafId;
 
         // Update count when mode changes
         // Modal classes don't have registerDomEvent, use addEventListener
@@ -858,23 +863,36 @@ export class SceneAnalysisProcessingModal extends Modal {
             .setButtonText(t('sceneAnalysis.processingModal.buttons.cancel'))
             .onClick(() => this.close());
 
-        new ButtonComponent(buttonRow)
+        const startButton = new ButtonComponent(buttonRow)
             .setButtonText(t('sceneAnalysis.processingModal.buttons.start'))
             .setCta()
+            .setDisabled(true)
             .onClick(() => {
+                if (displayed === undefined) return;
+                if (context !== JSON.stringify(this.plugin.settings.aiSettings) || book !== this.plugin.settings.activeBookId ||
+                    source !== this.plugin.settings.sourcePath) {
+                    new Notice(t('sceneAnalysis.processingModal.scopeChanged'));
+                    return;
+                }
                 picker?.keepSelection();
-                return this.requestStart();
+                return this.requestStart(displayed);
             });
+        this.pendingRafId = window.requestAnimationFrame(() => { void updateCount(); });
     }
 
-    private async requestStart(): Promise<void> {
+    private runConfiguration(): string {
+        const { aiSettings, alsoUpdateSynopsis, synopsisGenerationMaxWords } = this.plugin.settings;
+        return JSON.stringify([aiSettings, alsoUpdateSynopsis, synopsisGenerationMaxWords]);
+    }
+
+    private async requestStart(displayed: number | string[]): Promise<void> {
         if (this.pendingStart || this.isProcessing) return;
         const token = Symbol();
         this.pendingStart = token;
         const permission = pulsePermission(this.plugin);
         const snapshot = () => JSON.stringify([
             this.plugin.settings.activeBookId, this.plugin.settings.sourcePath, this.plugin.settings.enableAiSceneAnalysis,
-            this.plugin.settings.aiSettings, this.selectedMode, this.passageLookup?.model,
+            this.runConfiguration(), this.selectedMode, this.passageLookup?.model,
             this.synopsisWeakThreshold, this.synopsisTargetWords
         ]);
         const selection = snapshot();
@@ -891,9 +909,16 @@ export class SceneAnalysisProcessingModal extends Modal {
             return false;
         };
         try {
-            const count = await this.getSceneCount(this.selectedMode,
+            const scope = await this.getSceneCount(this.selectedMode,
                 this.taskType === 'synopsis' ? this.synopsisWeakThreshold : undefined);
             if (!current()) return;
+            if (JSON.stringify(scope) !== JSON.stringify(displayed)) {
+                release();
+                new Notice(t('sceneAnalysis.processingModal.scopeChanged'));
+                this.showConfirmationView();
+                return;
+            }
+            const count = typeof scope === 'number' ? scope : scope.length;
             if (!Number.isSafeInteger(count) || count <= 0) {
                 release();
                 new Notice(t('sceneAnalysis.processingModal.noScenesSelected'));
@@ -902,7 +927,7 @@ export class SceneAnalysisProcessingModal extends Modal {
             const start = () => {
                 if (!current()) return;
                 release();
-                return this.startProcessing(false, count);
+                return this.startProcessing(false, scope);
             };
             if (count > 50 || this.selectedMode === 'force-all' || this.selectedMode === 'unprocessed') {
                 this.confirmation = new ConfirmationModal(
@@ -1014,9 +1039,9 @@ export class SceneAnalysisProcessingModal extends Modal {
         this.statusTextEl?.setText(this.statusSnapshotText);
     }
 
-    private async startProcessing(isResuming = false, count?: number): Promise<void> {
+    private async startProcessing(isResuming = false, scope?: number | string[]): Promise<void> {
         if (this.isProcessing || (isResuming && this.bookChangedSinceRunStart())) return;
-        const config = JSON.stringify(this.plugin.settings.aiSettings);
+        const config = this.runConfiguration();
         if (this.plugin.settings.enableAiSceneAnalysis === false ||
             (isResuming && this.runAiConfig !== undefined && this.runAiConfig !== config)) {
             new Notice(t('sceneAnalysis.processingModal.scopeChanged'));
@@ -1030,8 +1055,9 @@ export class SceneAnalysisProcessingModal extends Modal {
         this.isProcessing = true;
         this.abortController = new AbortController();
         if (!isResuming) {
-            this.approvedCount = count;
-            this.approvedScenes = undefined;
+            this.passageBatch = new PassageBatch();
+            this.approvedCount = typeof scope === 'number' ? scope : scope?.length;
+            this.approvedScenes = Array.isArray(scope) ? new Set(scope) : undefined;
             this.runAiConfig = config;
             this.runBookId = this.plugin.settings.activeBookId;
             this.runSourcePath = this.plugin.settings.sourcePath;
@@ -1780,7 +1806,7 @@ export class SceneAnalysisProcessingModal extends Modal {
     public isAborted(): boolean {
         // Latch lost permission so a later settings change cannot restart a stopped batch.
         if (this.isProcessing && (this.plugin.activeBeatsModal !== this || this.plugin.settings.enableAiSceneAnalysis === false
-            || this.bookChangedSinceRunStart() || (this.runAiConfig !== undefined && this.runAiConfig !== JSON.stringify(this.plugin.settings.aiSettings)))) {
+            || this.bookChangedSinceRunStart() || (this.runAiConfig !== undefined && this.runAiConfig !== this.runConfiguration()))) {
             this.abortController?.abort();
         }
         return (this.abortController?.signal.aborted ?? false) || this.bookChangedSinceRunStart();
@@ -1823,10 +1849,16 @@ export class SceneAnalysisProcessingModal extends Modal {
 
     private getActiveModelDisplayName(): string {
         const aiSettings = getCanonicalAiSettings(this.plugin);
-        const modelId = resolveConfiguredSelection(aiSettings, {
-            feature: this.taskType === 'synopsis' ? 'SummaryRefresh' : 'PulseAnalysis'
-        })?.model.id || 'unknown-model';
-        return getModelDisplayName(modelId);
+        const feature = this.taskType === 'synopsis' ? 'SummaryRefresh' : 'PulseAnalysis';
+        try {
+            const selection = resolveConfiguredSelection(aiSettings, {
+                feature, requiredCapabilities: featureRequiredCapabilities(feature)
+            });
+            if (selection) return getModelDisplayName(selection.model.id);
+        } catch {
+            // An incompatible pinned model must not be shown as the one that will run.
+        }
+        return t('sceneAnalysis.processingModal.usage.unavailable');
     }
 
     private deriveErrorHint(message: string): string | null {

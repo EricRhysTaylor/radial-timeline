@@ -8,7 +8,7 @@ import { Vault, Notice } from 'obsidian';
 import { SceneAnalysisProcessingModal, type ProcessingMode } from './modals/SceneAnalysisProcessingModal';
 import { normalizeBooleanValue } from './utils/sceneHelpers';
 import {
-    calculateSceneCount,
+    pulseScenePaths,
     getAllSceneData,
     getSubplotNamesFromFM,
     hasProcessableContent,
@@ -42,7 +42,7 @@ export async function processByManuscriptOrder(
     const modal = new SceneAnalysisProcessingModal(
         plugin.app,
         plugin,
-        (mode: ProcessingMode) => calculateSceneCount(plugin, vault, mode),
+        (mode: ProcessingMode) => pulseScenePaths(plugin, vault, mode),
         async (mode, _weakThreshold, _targetWords, isResuming) => {
             await processWithModal(plugin, vault, mode, modal, isResuming);
         },

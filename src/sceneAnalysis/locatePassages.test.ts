@@ -3,6 +3,7 @@ import type RadialTimelinePlugin from '../main';
 import { makeFile } from '../../tests/helpers/obsidianFixtures';
 import type { SceneAnalysisProcessingModal } from '../modals/SceneAnalysisProcessingModal';
 import type { PassageChoice } from './passageModels';
+import { PassageBatch } from './pulseRunGuard';
 import { linkSavedPulse, locatePassages, locatingPassages, watchPassageLookup } from './locatePassages';
 import { passageInput, passageFindings, pulseLinesFrom } from './passageLookup';
 import type { SavedPassages } from './PulsePassageStore';
@@ -50,6 +51,23 @@ beforeEach(() => {
 });
 
 describe('passage lookup consent and isolation', () => {
+    it.each([
+        { aiStatus: 'auth' }, { aiStatus: 'rejected', aiReason: 'spend_cap' },
+        { aiStatus: 'rejected', aiReason: 'quota_exceeded' }
+    ])('keeps the rest of the book offline after $aiStatus $aiReason', async failure => {
+        const f = fixture();
+        const batch = new PassageBatch();
+        run.mockResolvedValueOnce(failure);
+        for (let i = 0; i < 4; i++) {
+            expect(await locatePassages(f.plugin, saved, 'pulse', () => true, batch)).toMatchObject({ fallback: true });
+        }
+        expect(run).toHaveBeenCalledOnce();
+        expect(estimate).toHaveBeenCalledOnce();
+        expect(f.commit).toHaveBeenCalledTimes(4);
+        await locatePassages(f.plugin, saved, 'pulse', () => true, new PassageBatch());
+        expect(run).toHaveBeenCalledTimes(2);
+    });
+
     it('uses the independent linking model even without a configured primary provider', async () => {
         const f = fixture();
         f.settings.aiSettings.provider = 'none';
@@ -245,7 +263,7 @@ function automatic(model: PassageChoice = 'pulse') {
     Object.assign(f.plugin.pulsePassages, { load });
     const modal = {
         isAborted: vi.fn(() => false), recordPassageResult: vi.fn(), showPassageProgress: vi.fn(),
-        recordPulseUsage: vi.fn(), passageLookup: { model, config: JSON.stringify(f.settings.aiSettings) }
+        recordPulseUsage: vi.fn(), passageBatch: new PassageBatch(), passageLookup: { model, config: JSON.stringify(f.settings.aiSettings) }
     };
     const scenes = { prev: null, current: { file, body: quote, sceneNumber: 2, frontmatter: {} }, next: null };
     const link = () => linkSavedPulse(f.plugin, scenes, lines, modal as unknown as SceneAnalysisProcessingModal);
@@ -288,6 +306,25 @@ describe('local lookup', () => {
 });
 
 describe('automatic second pass', () => {
+    it('counts consecutive failed links independently of analysis and resets on a valid response', async () => {
+        const f = automatic();
+        run.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ aiStatus: 'timeout' })
+            .mockResolvedValueOnce({ aiStatus: 'success', content: valid }).mockResolvedValue({ aiStatus: 'timeout' });
+        for (let i = 0; i < 8; i++) await f.link();
+        expect(run).toHaveBeenCalledTimes(6);
+        expect(f.modal.recordPassageResult).toHaveBeenCalledTimes(8);
+        expect(f.modal.recordPassageResult).toHaveBeenLastCalledWith(file.basename, expect.any(Number), true);
+    });
+
+    it('stops further AI linking after a thrown authentication error', async () => {
+        const f = automatic();
+        run.mockRejectedValueOnce({ status: 401, error: 'invalid x-api-key' });
+        await f.link();
+        await f.link();
+        expect(run).toHaveBeenCalledOnce();
+        expect(f.modal.recordPassageResult).toHaveBeenCalledTimes(2);
+    });
+
     it('reviews every finding before any write and respects an explicit NONE', async () => {
         const f = automatic();
         const data = f.prep(['Pin + / A vivid light.', 'Reflection + / A vivid image.']);

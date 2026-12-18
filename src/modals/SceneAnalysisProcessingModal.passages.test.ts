@@ -81,10 +81,16 @@ beforeEach(() => {
     resetFakeDom();
     dom.selects = [];
     vi.mocked(getCredential).mockResolvedValue('');
-    vi.stubGlobal('window', { requestAnimationFrame: () => 1, cancelAnimationFrame: vi.fn() });
+    vi.stubGlobal('window', { requestAnimationFrame: (callback: () => void) => { callback(); return 1; }, cancelAnimationFrame: vi.fn() });
 });
 
 describe('SceneAnalysisProcessingModal passage routing', () => {
+    it('shows the schema-capable model for an OpenAI latestPro analysis', () => {
+        const plugin = { settings: { aiSettings: { provider: 'openai', modelPolicy: { type: 'latestPro' } } } } as RadialTimelinePlugin;
+        const modal = new SceneAnalysisProcessingModal({} as App, plugin, async () => 1, vi.fn());
+        expect(modal['getActiveModelDisplayName']()).toContain('Sol');
+    });
+
     it('snapshots normalized aiSettings so retired model migration does not silently cancel AI passage lookup', async () => {
         vi.mocked(getCredential).mockImplementation(async (_, provider) => provider === 'openai' ? 'sk-test' : '');
         const plugin = {
@@ -153,6 +159,7 @@ describe('SceneAnalysisProcessingModal passage routing', () => {
         Object.assign(modal, { contentEl: new ContentElement(), titleEl: new FakeElement() });
         modal.open();
         expect(modal.passageLookup?.model).toBe('script');
+        await Promise.resolve();
         await modal.contentEl.buttonNamed('Start processing').click();
         expect(FakeModal.opened).toHaveLength(2);
         release('sk-test');
@@ -161,7 +168,7 @@ describe('SceneAnalysisProcessingModal passage routing', () => {
     });
 });
 
-function startFixture(count: () => Promise<number>, key: () => Promise<string> = async () => '') {
+function startFixture(count: () => Promise<number | string[]>, key: () => Promise<string> = async () => '') {
     vi.mocked(getCredential).mockImplementation((_plugin, provider) => provider === 'openai' ? key() : Promise.resolve(''));
     const plugin = {
         settings: {
@@ -177,14 +184,48 @@ function startFixture(count: () => Promise<number>, key: () => Promise<string> =
         showProgressView: vi.fn(), showCompletionSummary: vi.fn()
     });
     modal.open();
-    return { modal, plugin, run, start: () => modal.contentEl.buttonNamed('Start processing').click() };
+    return { modal, plugin, run, start: async () => {
+        await Promise.resolve();
+        return modal.contentEl.buttonNamed('Start processing').click();
+    } };
 }
 
 describe('Pulse start authorization', () => {
+    it('does not approve a replacement scene or a larger scope than displayed', async () => {
+        for (const [shown, changed] of [[1, 20], [['a.md'], ['b.md']], [['a.md'], ['a.md', 'b.md']]]) {
+            const { start, run } = startFixture(vi.fn().mockResolvedValueOnce(shown).mockResolvedValue(changed));
+            await start();
+            expect(run).not.toHaveBeenCalled();
+        }
+    });
+    it('checks the actual processing queue against the preview, even at the same count', async () => {
+        const { start, run, modal } = startFixture(async () => ['a.md']);
+        const checked = vi.fn();
+        run.mockImplementationOnce(async () => {
+            expect(() => modal.setProcessingQueue([{ id: 'b.md', label: 'B' }])).toThrow();
+            checked();
+        });
+        await start();
+        expect(checked).toHaveBeenCalledOnce();
+    });
+    it('blocks provider drift before Start and synopsis changes during confirmation', async () => {
+        const first = startFixture(async () => 1);
+        first.plugin.settings.aiSettings!.provider = 'openai';
+        await first.start();
+        expect(first.run).not.toHaveBeenCalled();
+        const second = startFixture(async () => 60);
+        await second.start();
+        second.plugin.settings.alsoUpdateSynopsis = true;
+        await FakeModal.opened.at(-1)!.contentEl.buttonNamed('Continue').click();
+        expect(second.run).not.toHaveBeenCalled();
+    });
+
     it.each([1, 60])('discards a pending count of %i after Cancel, even if reopened', async count => {
         let resolve!: (value: number) => void;
-        const { modal, start, run } = startFixture(() => new Promise(done => { resolve = done; }));
+        const { modal, start, run } = startFixture(vi.fn<() => Promise<number>>()
+            .mockResolvedValueOnce(count).mockImplementationOnce(() => new Promise(done => { resolve = done; })).mockResolvedValue(count));
         const pending = start();
+        await Promise.resolve();
         await modal.contentEl.buttonNamed('Cancel').click();
         modal.open();
         resolve(count);

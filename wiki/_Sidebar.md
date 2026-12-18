@@ -49,6 +49,7 @@
     *   [Troubleshooting](Inquiry#troubleshooting)
 *   [Commands](Commands)
     *   [Book Designer](Book-Designer)
+    *   [Scene Builder](Scene-Builder)
     *   [Export to PDF, Word, Markdown](Manuscript-Export)
     *   [Author progress report (APR)](Author-Progress-Report)
 *   **Community website**

@@ -170,7 +170,7 @@ The layout and panel size are saved with the view. The image choices (**Image**,
 
 ## Book Designer
 
-Open **Book Designer** in the Timetable toolbar. Choose **Manuscript** to work in the current book or **Saga** to follow threads across books. The Outline documents tray stays hidden until you close Book Designer with the same toolbar button. Your attached documents stay in place. The standalone setup command is still available.
+Run **Radial timeline: Book Designer** or choose **Book Designer** in the Timetable toolbar. In an empty book, **Build a scene structure** opens [Scene Builder](Scene-Builder). Choose **Manuscript** to work in the current book or **Saga** to follow threads across books. The Outline documents tray stays hidden until you close Book Designer with the same toolbar button. Your attached documents stay in place. The standalone setup command is still available.
 
 - Choose **Jot idea**, type a thought and press Enter. Keep typing to capture another idea. Escape closes the field and keeps unfinished text in the current view. Ideas are lines in `Radial Timeline/Book Designer/Ideas.md`. Leave the block ID at the end of each line intact. Choose **Develop idea** to give it a note. Check **Keep the idea for reuse** to try another version later.
 - Choose a note or select its row to inspect it. **Marker**, **Sketch** and **Scene** change the class of that note. Its draft, ID and filename stay in place. Use the act selector to change its act. Choosing another book previews a file move. Check the destination before confirming. A note that a passage marker relies on must stay in its original book.

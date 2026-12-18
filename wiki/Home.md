@@ -21,7 +21,7 @@ Radial Timeline maps your manuscript in Obsidian. Explore scenes, subplots, stor
 | How-to | [Put Your Story's Beats on Your Timeline](https://radialtimeline.com/go/wiki-beat-manager-video) | [Story Beats System](Settings-Core#story-beats-system) |
 | Short | [Keep Your Story Beats in Order as Your Book Changes](https://radialtimeline.com/go/wiki-beats-update-short) | [Story Beats System](Settings-Core#story-beats-system) |
 | Short | [Watch a Novel Progress Across Scenes & Subplots](https://youtu.be/tBErpewO1wQ) | |
-| Short | [Build Your Novel Structure Instantly](https://youtu.be/0vkLaI_LewM) | [Book Designer](Book-Designer) |
+| Short | [Build Your Novel Structure Instantly](https://youtu.be/0vkLaI_LewM) | [Scene Builder](Scene-Builder) |
 
 ## What It Does
 Arrange scenes by act, subplot, and manuscript or chronological order. Hover for a synopsis and saved Pulse feedback; highlight a scene across its subplots to follow connected story threads. Press **P** to [pin Scene Details](Narrative-Mode#pin-scene-details) beside the wheel while you work on another scene.
@@ -67,7 +67,8 @@ Radial Timeline™ captures and visualizes all 4 critical timelines:
 ## Getting Started
 
 *   **[Getting Started](Getting-Started)** — fresh vault setup, existing vault setup, migrating from Scrivener, and the core workflow.
-*   **[Book Designer](Book-Designer)** — instantly generate a manuscript set with acts, subplots, and beats.
+*   **[Book Designer](Book-Designer)** — develop your outline and follow story threads across books.
+*   **[Scene Builder](Scene-Builder)** — plan sketches or scenes with acts, subplots and optional beats.
 *   **[Story Vaults](Sample-Vault)** — explore *Pride & Prejudice*, [*The Odyssey*](Odyssey-Demo-Vault), and *Sherlock Holmes*, fully analyzed, with no API key needed.
 *   **[Radial Timeline View](Radial-Timeline-View)** — the four modes at a glance: Progress, Narrative, Chronologue, Gossamer.
 *   **[Community](Settings-Community)** and **[Desk Lamps](Desk-Lamps)** — share your progress with other writers, and see when your writing friends are at their desks.

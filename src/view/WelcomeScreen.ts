@@ -64,7 +64,7 @@ const getWelcomeCopy = () => ({
             title: t('ui.welcomeScreen.designTitle'),
             desc: t('ui.welcomeScreen.designDesc'),
             cta: t('ui.welcomeScreen.designCta'),
-            secondary: t('ui.welcomeScreen.designSecondary')
+            secondary: t('sceneBuilder.welcome')
         },
         onboard: {
             title: t('ui.welcomeScreen.onboardTitle'),
@@ -76,7 +76,7 @@ const getWelcomeCopy = () => ({
         lead: t('ui.welcomeScreen.workflowLead'),
         steps: [
             { icon: 'compass', text: t('ui.welcomeScreen.workflowStepBookManager'), link: 'book-manager' },
-            { icon: 'file-plus', text: t('ui.welcomeScreen.workflowStepCreateNote') },
+            { icon: 'file-plus', text: t('sceneBuilder.start') },
             { icon: 'layers', text: t('ui.welcomeScreen.workflowStepPopulate') }
         ]
     },
@@ -395,6 +395,10 @@ const openBookManagerFromWelcome = async (plugin: RadialTimelinePlugin): Promise
             new Notice(error instanceof Error ? error.message : t('ui.welcomeScreen.unableToOpenSample'));
         }
     }
+    openBookManager(plugin);
+};
+
+export const openBookManager = (plugin: RadialTimelinePlugin): void => {
     openRadialTimelineSettings(plugin, 'core');
     // Settings render async after the tab opens; scroll the Books heading into
     // view once it exists so the link lands on the right section.

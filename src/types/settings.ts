@@ -28,6 +28,10 @@ export interface BookDesignerSceneAssignment {
 }
 
 export interface BookDesignerTemplate {
+    /** Layouts saved before Scene Builder always created scenes. */
+    entryKind?: 'Sketch' | 'Scene';
+    /** Older layouts may intentionally assign a low scene number to a later act. */
+    numberByAct?: boolean;
     id: string;
     name: string;
     templateType: 'base' | 'advanced';

@@ -324,6 +324,10 @@ async function findAvailableBeatNotePath(
  * Determine Act number based on beat position
  * Roughly: first third = Act 1, middle third = Act 2, final third = Act 3
  */
+export function beatActsForSystem(system: PlotSystemPreset): number[] {
+  return system.beatDetails.map((beat, i) => beat.act || getBeatAct(i, system.beats.length));
+}
+
 function getBeatAct(beatIndex: number, totalBeats: number): number {
   const position = beatIndex / totalBeats;
   if (position < 0.33) return 1;
@@ -487,9 +491,7 @@ export async function createBeatNotesFromSet(
   const actSceneNumbers = options?.actSceneNumbers;
   // Pre-compute beat filename prefixes per act using scene-aligned spread.
   // Scenes own integer slots; beats use decimal minors (e.g., 7.01, 7.02).
-  const beatActs = beatSystem.beatDetails.map((beatInfo, index) => (
-    beatInfo.act ? beatInfo.act : getBeatAct(index, beatSystem.beats.length)
-  ));
+  const beatActs = beatActsForSystem(beatSystem);
   const beatPrefixByIndex = buildBeatDecimalPrefixes(beatActs, actSceneNumbers, options?.explicitSceneNumbers);
 
   for (let i = 0; i < beatSystem.beats.length; i++) {

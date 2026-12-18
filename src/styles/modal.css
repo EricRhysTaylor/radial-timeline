@@ -266,8 +266,7 @@
 
 /* Height-safe shells for tall modals */
 .ert-manuscript-modal,
-.ert-gossamer-processing-modal,
-.ert-book-designer-modal {
+.ert-gossamer-processing-modal {
   display: flex;
   flex-direction: column;
   gap: var(--ert-gap-lg);
@@ -284,17 +283,6 @@
 }
 
 .ert-gossamer-processing-modal {
-  overflow-y: auto;
-  overflow-x: hidden;
-  overscroll-behavior: contain;
-  contain: paint;
-}
-
-.ert-book-designer-modal .ert-card-stack {
-  flex: 1 1 auto;
-  width: 100%;
-  align-self: stretch;
-  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;

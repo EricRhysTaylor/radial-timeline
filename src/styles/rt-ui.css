@@ -7084,8 +7084,10 @@
   cursor: pointer;
 }
 
-.ert-ui.ert-scope--settings :is(.ert-goals-stats-summary, .ert-community-metadata__summary, .ert-community-released__summary)::marker,
-.ert-ui.ert-scope--settings :is(.ert-goals-stats-summary, .ert-community-metadata__summary, .ert-community-released__summary)::-webkit-details-marker {
+.ert-ui.ert-scope--settings .ert-goals-stats-summary::marker,
+.ert-ui.ert-scope--settings :is(.ert-community-metadata__summary, .ert-community-released__summary)::marker,
+.ert-ui.ert-scope--settings .ert-goals-stats-summary::-webkit-details-marker,
+.ert-ui.ert-scope--settings :is(.ert-community-metadata__summary, .ert-community-released__summary)::-webkit-details-marker {
   display: none;
   content: '';
 }

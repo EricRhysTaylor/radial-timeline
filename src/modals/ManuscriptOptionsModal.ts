@@ -1213,7 +1213,7 @@ export class ManuscriptOptionsModal extends Modal {
         // The author's own presets, and saving the settings below as one.
         const presetTopRow = presetStrip.createDiv({ cls: 'ert-export-preset-toprow' });
         const dropdownRow = presetTopRow.createDiv({ cls: 'ert-template-dropdown-row' });
-        const templateSetting = new DropdownComponent(dropdownRow.createDiv({ cls: 'ert-manuscript-input-container' }));
+        const templateSetting = new DropdownComponent(dropdownRow);
         templateSetting.selectEl.addClass('ert-input', 'ert-input--lg');
         this.exportTemplateDropdown = templateSetting.selectEl;
         templateSetting.onChange((value) => {

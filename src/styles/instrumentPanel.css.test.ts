@@ -291,6 +291,45 @@ describe('Instrument Panel scope and page previews', () => {
         expect(choice('ert-modal--note-creator')).toEqual({ ...regular, padding: 'var(--ert-pad-cozy) var(--ert-pad-sm)' });
     });
 
+    it('wraps the manuscript save fields while keeping each set of actions together', () => {
+        const strip = [...manuscript, cascadeNode('div', 'ert-manuscript-modal'), cascadeNode('div', 'ert-export-save-row')];
+        for (const [row, buttons] of [
+            ['ert-manuscript-source-save', 'ert-manuscript-source-save-actions'],
+            ['ert-export-preset-toprow', 'ert-template-actions'],
+        ]) {
+            const group = [...strip, cascadeNode('div', row)];
+            expect(cascade(group, ['display', 'flex-wrap', 'gap', 'grid-template-columns']).won).toEqual({
+                display: 'flex', 'flex-wrap': 'wrap', gap: 'var(--ert-gap-sm)',
+            });
+            expect(cascade([...group, cascadeNode('div', buttons)], ['flex', 'flex-wrap']).won)
+                .toEqual({ flex: '0 0 auto', 'flex-wrap': 'nowrap' });
+        }
+        const picker = [...strip, cascadeNode('div', 'ert-export-preset-toprow'), cascadeNode('div', 'ert-template-dropdown-row')];
+        expect(cascade([...picker, cascadeNode('select', 'dropdown', 'ert-input', 'ert-input--lg')], ['width', 'min-width']).won)
+            .toEqual({ width: '100%', 'min-width': '0' });
+    });
+
+    it('keeps AI Context controls full width and wraps management buttons independently', () => {
+        const ai = modalChain('theme-light', ['ert-modal--ai-context'], [], ['ert-row']);
+        const control = [...ai, cascadeNode('div', 'ert-control')];
+        expect(cascade([...control, cascadeNode('select', 'dropdown', 'ert-input')], ['width', 'min-width']).won)
+            .toEqual({ width: '100%', 'min-width': '0' });
+        expect(cascade([...control, cascadeNode('textarea', 'ert-textarea')], ['width', 'resize']).won)
+            .toEqual({ width: '100%', resize: 'vertical' });
+        expect(cascade([...ai, cascadeNode('div', 'ert-control', 'ert-ai-context-button-row')], ['display', 'flex-flow', 'gap']).won)
+            .toEqual({ display: 'flex', 'flex-flow': 'row wrap', gap: 'var(--ert-gap-xs)' });
+    });
+
+    it('uses panel spacing above full-width name fields and Note Creator search', () => {
+        for (const shell of ['ert-modal--ensure-first-book', 'ert-modal-shell--sm', 'ert-modal--note-creator']) {
+            const container = modalChain('theme-dark', [shell], [], ['ert-search-input-container']);
+            expect(cascade(container, ['margin-top']).won['margin-top']).toBe('var(--ert-gap-xl)');
+            const input = shell === 'ert-modal--note-creator' ? cascadeNode('input', 'ert-search-input')
+                : cascadeNode('input', 'ert-input', 'ert-input--full');
+            expect(cascade([...container, input], ['width']).won.width).toBe('100%');
+        }
+    });
+
     it('highlights template files only in the pack search and preserves import step states', () => {
         const file = (classes: string[], ...state: string[]) => cascade([
             ...modalChain('theme-light', classes, [], ['ert-template-search-results'], ['suggestion-item', ...state]),

@@ -4666,23 +4666,14 @@
   box-shadow: none;
 }
 
-.ert-ui.ert-scope--modal .ert-ai-context-selector-row {
-  display: flex;
-  gap: var(--ert-gap-sm);
+/* Keep the template name inside the control even when it is long. */
+.ert-ui.ert-modal--ai-context select.ert-input {
   width: 100%;
-}
-
-.ert-ui.ert-scope--modal .ert-ai-context-selector-row .dropdown {
-  flex: 1 1 auto;
-  width: 100%;
-  max-width: 100%;
   min-width: 0;
 }
 
-.ert-ui.ert-scope--modal .ert-ai-context-button-row {
-  display: flex;
-  gap: var(--ert-gap-xs);
-  flex-wrap: wrap;
+.ert-ui .ert-control.ert-ai-context-button-row {
+  flex-flow: row wrap;
 }
 
 .ert-ui.ert-scope--modal.ert-modal-shell.ert-modal--search {
@@ -4736,13 +4727,8 @@
 }
 
 .ert-ui .ert-search-input-container {
-  margin-top: 20px;
-  width: 100%;
+  margin-top: var(--ert-gap-xl);
   display: flex;
-}
-
-.ert-ui .ert-search-input-container>* {
-  flex: 1;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -7751,18 +7737,17 @@
   overflow-wrap: anywhere;
 }
 
-.ert-ui.ert-scope--modal .ert-manuscript-source-field input {
+.ert-ui.ert-scope--modal .ert-manuscript-source-field input,
+.ert-ui.ert-scope--modal .ert-export-save-row select {
   width: 100%;
 }
 
-/* The name box and its save buttons share one line; the buttons wrap under
-   the box only when the modal is too narrow. */
-.ert-ui.ert-scope--modal .ert-manuscript-source-save {
+/* Both save rows wrap the actions together when the field runs out of room. */
+.ert-ui.ert-scope--modal :is(.ert-manuscript-source-save, .ert-export-preset-toprow, .ert-export-preset-summary) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--ert-gap-sm);
-  padding-top: var(--ert-pad-xs);
 }
 
 .ert-ui.ert-scope--modal .ert-manuscript-source-save > .ert-manuscript-source-field {
@@ -7770,7 +7755,8 @@
   min-width: 0;
 }
 
-.ert-ui.ert-scope--modal .ert-manuscript-source-save-actions {
+.ert-ui.ert-scope--modal .ert-manuscript-source-save-actions,
+.ert-ui.ert-scope--modal .ert-export-save-row .ert-template-actions {
   flex: 0 0 auto;
   flex-wrap: nowrap;
 }
@@ -7797,7 +7783,7 @@
   display: flex;
   align-items: center;
   gap: var(--ert-gap-xs);
-  font-size: var(--font-ui-small);
+  font-size: var(--ert-control-font-size);
   font-weight: 600;
   color: var(--text-normal);
 }
@@ -7812,49 +7798,30 @@
   height: var(--icon-s);
 }
 
-.ert-ui.ert-scope--modal .ert-export-save-row .ert-manuscript-source-save {
-  padding-top: 0;
-}
-
-/* Each text line gets its own room: the note under the starting-point pills,
-   and the draft status above its hint. */
-.ert-ui.ert-scope--modal .ert-export-save-row__purposes {
+.ert-ui.ert-scope--modal :is(.ert-export-save-row__purposes, .ert-export-preset-summary-stack) {
   display: flex;
   flex-direction: column;
   gap: var(--ert-gap-sm);
 }
 
-.ert-ui.ert-scope--modal .ert-export-save-row .ert-export-preset-summary-stack {
-  gap: var(--ert-gap-sm);
-}
-
-.ert-ui.ert-scope--modal .ert-export-save-row__picker select {
-  width: 100%;
-}
-
-.ert-ui.ert-scope--modal .ert-export-save-row .ert-export-preset-toprow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--ert-gap-sm);
-}
-
-/* The preset picker takes the room its buttons leave, and the buttons sit
-   beside it. They wrap under it only when the modal is too narrow. */
-.ert-ui.ert-scope--modal .ert-export-save-row .ert-template-dropdown-row {
-  flex: 1 1 var(--ert-input-width-lg);
-  width: auto;
+.ert-ui.ert-scope--modal :is(.ert-export-preset-summary-stack, .ert-export-preset-summary-text) {
   min-width: 0;
 }
 
-.ert-ui.ert-scope--modal .ert-export-save-row .ert-template-dropdown-row select {
+.ert-ui.ert-scope--modal .ert-export-save-row .ert-template-dropdown-row {
+  display: flex;
+  flex: 1 1 var(--ert-input-width-lg);
+  min-width: 0;
+}
+
+.ert-ui.ert-scope--modal .ert-template-dropdown-row select {
   min-width: 0;
 }
 
 .ert-ui.ert-scope--modal .ert-export-save-row .ert-template-actions {
-  flex: 0 0 auto;
-  margin-top: 0;
-  flex-wrap: nowrap;
+  display: flex;
+  gap: var(--ert-gap-sm);
+  justify-content: flex-end;
 }
 
 .ert-ui.ert-scope--modal .ert-manuscript-output-grid--format-only {

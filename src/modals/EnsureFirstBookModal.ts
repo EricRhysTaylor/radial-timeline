@@ -7,7 +7,7 @@ import { App, ButtonComponent, Notice, TFolder, normalizePath } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import type { BookProfile } from '../types/settings';
 import { DEFAULT_BOOK_TITLE, createBookId, getActiveBook, normalizeBookProfile } from '../utils/books';
-import { scheduleFocusAfterPaint } from '../utils/domFocus';
+import { createNameInput } from '../ui/NamePromptModal';
 import { thisComputerZoneName } from '../utils/timeZones';
 import { ErtModal } from '../ui/ErtModal';
 import { t } from '../i18n';
@@ -41,13 +41,7 @@ class FirstBookSetupModal extends ErtModal {
             text: t('ui.ensureFirstBookModal.subtitle')
         });
 
-        const inputContainer = contentEl.createDiv({ cls: 'ert-search-input-container' });
-        const inputEl = inputContainer.createEl('input', {
-            type: 'text',
-            value: this.initialName,
-            cls: 'ert-input ert-input--full'
-        });
-        inputEl.setAttr('placeholder', DEFAULT_BOOK_TITLE);
+        const inputEl = createNameInput(contentEl, this.initialName, DEFAULT_BOOK_TITLE);
 
         const preview = contentEl.createDiv({ cls: 'setting-item-description' });
         const updatePreview = () => {
@@ -56,8 +50,6 @@ class FirstBookSetupModal extends ErtModal {
         };
         updatePreview();
         inputEl.addEventListener('input', updatePreview); // SAFE: direct addEventListener; Modal lifecycle manages cleanup
-
-        scheduleFocusAfterPaint(inputEl, { selectText: true });
 
         const submit = async () => {
             const name = inputEl.value.trim();

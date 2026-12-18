@@ -65,11 +65,18 @@ export function renderIssueText(item: HTMLElement, message: string): void {
 class ConfirmationModal extends Modal {
     private readonly message: string;
     private readonly onConfirm: () => void;
+    private readonly onDismiss?: () => void;
+    private confirmed = false;
 
-    constructor(app: App, message: string, onConfirm: () => void) {
+    constructor(app: App, message: string, onConfirm: () => void, onDismiss?: () => void) {
         super(app);
         this.message = message;
         this.onConfirm = onConfirm;
+        this.onDismiss = onDismiss;
+    }
+
+    onClose(): void {
+        if (!this.confirmed) this.onDismiss?.();
     }
 
     onOpen(): void {
@@ -101,6 +108,7 @@ class ConfirmationModal extends Modal {
             .setButtonText(t('sceneAnalysis.confirm.continueButton'))
             .setCta()
             .onClick(() => {
+                this.confirmed = true;
                 this.close();
                 this.onConfirm();
             });
@@ -140,6 +148,7 @@ export class SceneAnalysisProcessingModal extends Modal {
 
     private selectedMode: ProcessingMode = 'flagged';
     public isProcessing: boolean = false;
+    private confirming: boolean = false;
     private abortController: AbortController | null = null;
     /** Set by openAndRun: the work to start as soon as the modal opens, skipping confirmation. */
     private skipConfirmation = false;
@@ -833,12 +842,15 @@ export class SceneAnalysisProcessingModal extends Modal {
             .setButtonText(t('sceneAnalysis.processingModal.buttons.start'))
             .setCta()
             .onClick(async () => {
+                if (this.confirming || this.isProcessing) return;
+                this.confirming = true;
                 try {
                     const count = await this.getSceneCount(
                         this.selectedMode,
                         this.taskType === 'synopsis' ? this.synopsisWeakThreshold : undefined
                     );
                     if (count === 0) {
+                        this.confirming = false;
                         new Notice(t('sceneAnalysis.processingModal.noScenesSelected'));
                         return;
                     }
@@ -850,6 +862,9 @@ export class SceneAnalysisProcessingModal extends Modal {
                             t('sceneAnalysis.processingModal.confirmLargeBatch', { count, minutes: this.estimatedMinutes(count) }),
                             () => {
                                 void this.startProcessing();
+                            },
+                            () => {
+                                this.confirming = false;
                             }
                         );
                         confirmModal.open();
@@ -858,6 +873,7 @@ export class SceneAnalysisProcessingModal extends Modal {
 
                     await this.startProcessing();
                 } catch (error) {
+                    this.confirming = false;
                     new Notice(t('sceneAnalysis.processingModal.errorPrefix', { error: error instanceof Error ? error.message : String(error) }));
                 }
             });
@@ -926,14 +942,16 @@ export class SceneAnalysisProcessingModal extends Modal {
         row.createSpan({ cls: 'ert-pulse-mode-title', text: t('sceneAnalysis.links.method') });
         const help = parent.createDiv({ cls: 'ert-pulse-mode-desc' });
         const config = JSON.stringify(this.plugin.settings.aiSettings);
-        const picker = passagePicker(row, this.plugin, () => !this.isProcessing, (model, local) => {
+        let initialized = false;
+        const picker = passagePicker(row, this.plugin, () => !this.isProcessing && !this.confirming, (model, local) => {
             this.passageLookup = model === 'script' ? { model } : { model, config };
             help.setText(t(model === 'script' ? 'sceneAnalysis.processingModal.controls.scriptHelp'
                 : local ? 'sceneAnalysis.processingModal.controls.passagesLocalHelp'
                     : 'sceneAnalysis.processingModal.controls.passagesCloudHelp'));
-            onChange();
+            if (initialized) onChange();
         });
-        help.setText(t('sceneAnalysis.processingModal.controls.scriptHelp'));
+        picker.apply();
+        initialized = true;
         void picker.load(false).then(keys => {
             if (keys?.unavailable) {
                 help.setText(t('sceneAnalysis.links.unavailable'));
@@ -956,6 +974,7 @@ export class SceneAnalysisProcessingModal extends Modal {
         if (isResuming && this.bookChangedSinceRunStart()) {
             return;
         }
+        this.confirming = false;
         this.isProcessing = true;
         this.abortController = new AbortController();
         if (!isResuming) {

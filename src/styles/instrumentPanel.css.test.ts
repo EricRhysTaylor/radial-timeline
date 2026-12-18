@@ -723,6 +723,50 @@ describe('Instrument Panel scope and page previews', () => {
         expect(cascade([dot], ['background']).won.background).toBe('var(--_session-ink, var(--text-faint))');
     });
 
+    it('shares wizard card spacing while keeping the layout grid adaptive and the chooser actions hidden', () => {
+        const root = modalChain('theme-light', ['ert-style-wizard-modal'], ['ert-style-wizard', 'is-choosing']);
+        const grid = [...root, cascadeNode('div', 'ert-style-wizard__archetype-grid')];
+        expect(cascade(grid, ['grid-template-columns']).won['grid-template-columns']).toBe('repeat(auto-fit, minmax(165px, 1fr))');
+        const card = [...grid, cascadeNode('button', 'ert-style-wizard__archetype-card')];
+        expect(cascade(card, ['display', 'flex-direction', 'gap', 'height']).won)
+            .toEqual({ display: 'flex', 'flex-direction': 'column', gap: 'var(--ert-gap-xs)', height: 'auto' });
+        for (const cls of ['ert-style-wizard__col-left', 'ert-style-wizard__actions-left', 'mod-cta']) {
+            expect(cascade([...root, cascadeNode('div', cls)], ['display']).won.display).toBe('none');
+        }
+    });
+
+    it('allows compact wizard fields to wrap but keeps the font menu together', () => {
+        const panel = modalChain('theme-dark', ['ert-style-wizard-modal'], ['ert-style-wizard'], ['ert-style-wizard__active-panel']);
+        const row = (kind: string) => [...panel, cascadeNode('div', 'ert-style-wizard__field-row', 'ert-style-wizard__field-row--' + kind)];
+        const value = cascadeNode('div', 'ert-style-wizard__field-value');
+        expect(cascade(row('compact'), ['flex-wrap', 'gap', 'justify-content']).won)
+            .toEqual({ 'flex-wrap': 'wrap', gap: 'var(--ert-gap-md)', 'justify-content': 'flex-start' });
+        expect(cascade([...row('compact'), value], ['flex-wrap']).won['flex-wrap']).toBe('wrap');
+        expect(cascade([...row('font'), value], ['flex-wrap', 'flex']).won).toEqual({ 'flex-wrap': 'nowrap', flex: '0 0 auto' });
+    });
+
+    it('stacks validation messages and distinguishes style errors from warnings', () => {
+        const list = modalChain('theme-light', ['ert-style-wizard-modal'], ['ert-style-wizard'],
+            ['ert-style-wizard__preview'], ['ert-style-wizard__validation'], ['ert-style-wizard__validation-list']);
+        expect(cascade(list, ['display', 'flex-direction', 'gap']).won)
+            .toEqual({ display: 'flex', 'flex-direction': 'column', gap: 'var(--ert-gap-xs)' });
+        const color = (kind: string) => cascade([...list, cascadeNode('div', 'ert-style-wizard__validation-' + kind)], ['color']).won.color;
+        expect(color('error')).toBe('var(--text-error)');
+        expect(color('warning')).toBe('var(--text-warning, var(--text-muted))');
+    });
+
+    it('keeps both PDF footers pinned and the LaTeX source independently scrollable', () => {
+        for (const name of ['ert-style-wizard', 'ert-latex-preview']) {
+            const root = modalChain('theme-dark', [name + '-modal'], [name, 'ert-has-modal-bar']);
+            const footer = [...root, cascadeNode('div', 'ert-modal-actions', name + '__actions')];
+            expect(cascade(footer, ['display', 'position', 'bottom', 'justify-content', 'gap']).won)
+                .toEqual({ display: 'flex', position: 'sticky', bottom: '0', 'justify-content': 'flex-end', gap: 'var(--ert-gap-sm)' });
+        }
+        const viewer = modalChain('theme-dark', ['ert-latex-preview-modal'], ['ert-latex-preview']);
+        expect(cascade([...viewer, cascadeNode('pre', 'ert-latex-preview__pre')], ['overflow', 'white-space', 'font-family', 'max-height']).won)
+            .toEqual({ overflow: 'auto', 'white-space': 'pre', 'font-family': 'var(--font-monospace)', 'max-height': '60vh' });
+    });
+
     it('keeps the default page margin and line gap on the preview itself', () => {
         const preset = (kind: string, variant: string, property: string) => {
             const base = 'ert-style-wizard__preset-' + kind;

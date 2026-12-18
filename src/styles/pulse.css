@@ -1784,17 +1784,8 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   border-color: var(--text-error);
 }
 
-/* ert-gossamer-actions-top and ert-gossamer-actions-bottom 
-   replaced by rt-row and rt-stack utilities in base.css */
-
-/* Checkbox toggle inline with buttons */
-
-/* ─────────────────────────────────────────────────────────────────────────
-   Designed Style Wizard (DesignedStyleWizardModal)
-   Two-column layout: configuration disclosures on the left, live preview
-   on the right. Each column scrolls independently.
-   ───────────────────────────────────────────────────────────────────── */
-
+/* PDF style wizard. The Instrument Panel shell owns the stack, insets
+   and sticky footer in both the editor and the LaTeX preview. */
 .ert-ui.ert-style-wizard-modal.modal {
   width: min(1050px, 96vw);
   max-width: 96vw;
@@ -1802,34 +1793,36 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   max-height: 94vh;
 }
 
-.ert-style-wizard {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-md);
-  padding: var(--ert-pad-md);
-}
-
-/* Wizard header spacing now lives on the canonical .ert-modal-header rule
-   (rt-ui.css), so every modal — not just this one — gets breathing room
-   between description and content. No wizard override needed. */
-
 /* Per-category action bar. Panel-injected titles (Page does this) stay on
    the left; reset + prev/next controls share the right-side cluster. */
-.ert-style-wizard__reset-bar {
+:is(.ert-style-wizard__reset-bar, .ert-style-wizard__field-row,
+    .ert-style-wizard__actions-left, .ert-style-wizard__actions-right) {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--ert-gap-sm);
-  padding: 0;
+}
+
+.ert-style-wizard__reset-bar,
+.ert-style-wizard__field-row {
+  justify-content: space-between;
+}
+
+.ert-style-wizard__reset-bar {
   margin-bottom: var(--ert-gap-xs);
 }
 
-.ert-style-wizard__category-nav {
+.ert-style-wizard__category-nav,
+.ert-style-wizard__field-value,
+.ert-style-wizard__corner-editor {
   display: flex;
   align-items: center;
   gap: var(--ert-gap-xs);
+}
+
+.ert-style-wizard__category-nav {
   margin-left: auto;
 }
+
 .ert-style-wizard__category-nav-btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
@@ -1874,22 +1867,16 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   text-transform: uppercase;
 }
 
-.ert-style-wizard__meta,
-.ert-style-wizard__meta-row,
-.ert-style-wizard__section-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
-}
-
-.ert-style-wizard__meta-label {
+:is(.ert-style-wizard__meta-label, .ert-style-wizard__archetype-card-tagline,
+    .ert-style-wizard__slider-value, .ert-style-wizard__corner-editor-label) {
   font-size: 0.85rem;
-  font-weight: 600;
   color: var(--text-muted);
 }
 
-.ert-style-wizard__meta-input {
-  width: 100%;
+.ert-style-wizard__meta-label,
+.ert-style-wizard__archetype-card-name,
+.ert-style-wizard__subsection-heading {
+  font-weight: 600;
 }
 
 .ert-style-wizard__meta-textarea {
@@ -1905,12 +1892,6 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   flex: 1;
   gap: var(--ert-gap-md);
   align-items: stretch;
-}
-
-@media (max-width: 900px) {
-  .ert-style-wizard__main {
-    grid-template-columns: 1fr;
-  }
 }
 
 .ert-style-wizard__col-left,
@@ -1935,9 +1916,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 .ert-style-wizard__category-row button {
   box-shadow: none;
   background: transparent;
-  border-radius: 0;
   height: auto;
-  padding: var(--ert-gap-sm) var(--ert-gap-2xs);
   border-bottom: 2px solid var(--background-modifier-border);
   color: var(--text-muted);
   white-space: normal;
@@ -1946,16 +1925,17 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   border-color: var(--interactive-accent);
   color: var(--text-normal);
 }
-.ert-style-wizard__category-row button:hover {
+.ert-style-wizard__category-row button:hover,
+.ert-style-wizard__radio-btn:hover {
   background: var(--background-modifier-hover);
 }
 .ert-style-wizard.is-choosing .ert-style-wizard__main {
   grid-template-columns: minmax(0, 1fr);
 }
-.ert-style-wizard.is-choosing :is(.ert-style-wizard__col-left, .ert-style-wizard__category-row,
-  .ert-style-wizard__actions-left, .mod-cta, .ert-style-wizard__archetype-subtitle) {
-    display: none;
-  }
+.ert-style-wizard.is-choosing :is(.ert-style-wizard__col-left, .ert-style-wizard__actions-left,
+    .mod-cta, .ert-style-wizard__archetype-subtitle) {
+  display: none;
+}
 .ert-style-page {
   display: block;
   margin-inline: auto;
@@ -1975,19 +1955,6 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   max-height: 37vh;
   object-fit: contain;
 }
-.ert-style-wizard .ert-style-wizard__archetype-card {
-  height: auto;
-  padding: var(--ert-pad-sm);
-  white-space: normal;
-  justify-content: flex-start;
-  text-align: left;
-}
-.ert-style-wizard .ert-style-wizard__archetype-grid {
-  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
-}
-.ert-style-wizard details.ert-style-wizard__meta-row, .ert-style-wizard details.ert-style-wizard__glossary {
-  display: block;
-}
 @media (max-width: 900px) {
   .ert-style-wizard__main {
     overflow-y: auto;
@@ -2001,10 +1968,13 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   }
 }
 
-:is(.ert-style-wizard__active-panel, .ert-style-wizard__preview) {
+:is(.ert-style-wizard__active-panel, .ert-style-wizard__preview, .ert-latex-preview__pre) {
   padding: var(--ert-pad-sm);
   border: 1px solid var(--ert-panel-border);
   border-radius: var(--ert-panel-radius);
+}
+
+:is(.ert-style-wizard__active-panel, .ert-style-wizard__preview) {
   background: var(--ert-panel-bg-soft, transparent);
 }
 
@@ -2013,7 +1983,8 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   max-height: calc(100vh - var(--ert-pad-3xl) - var(--ert-pad-3xl) - var(--ert-pad-3xl));
 }
 
-.ert-style-wizard__preview {
+.ert-style-wizard__preview,
+.ert-style-wizard__archetype {
   display: flex;
   flex-direction: column;
   gap: var(--ert-gap-sm);
@@ -2024,9 +1995,6 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 }
 
 .ert-style-wizard__archetype {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-sm);
   padding: var(--ert-pad-md);
 }
 
@@ -2035,26 +2003,19 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   font-weight: 600;
 }
 
-.ert-style-wizard__archetype-subtitle {
-  font-size: 0.9rem;
-  color: var(--text-muted);
-}
-
 .ert-style-wizard__archetype-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
   gap: var(--ert-gap-sm);
   margin-top: var(--ert-gap-xs);
 }
 
 .ert-style-wizard__archetype-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
-  padding: var(--ert-pad-sm);
+  height: auto;
+  white-space: normal;
+  justify-content: flex-start;
+  text-align: left;
   border: 1px solid var(--ert-panel-border);
-  border-radius: var(--ert-panel-radius);
-  cursor: pointer;
   transition: border-color 120ms ease, transform 120ms ease;
   background: var(--ert-panel-bg, transparent);
 }
@@ -2065,39 +2026,18 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   outline: none;
 }
 
-.ert-style-wizard__archetype-card-name {
-  font-weight: 600;
-}
-
-.ert-style-wizard__archetype-card-tagline {
-  font-size: 0.85rem;
-  color: var(--text-muted);
-}
-
-/* Body container for one category's controls, rendered into the active
-   panel. The category dropdown supplies the navigation; this container
-   just stacks the controls vertically. */
-
-/* The Headers section still uses a <details> "Customize per corner"
-   sub-disclosure, since per-corner editing is itself secondary to the
-   preset. */
+/* Header corner controls. */
 .ert-style-wizard__subsection {
   border: 1px dashed var(--ert-panel-border);
   border-radius: var(--ert-panel-radius);
   margin-top: var(--ert-gap-xs);
 }
 
-/* Always-visible subsection heading (no disclosure). */
 .ert-style-wizard__subsection-heading {
   padding: var(--ert-pad-sm) var(--ert-pad-md);
-  font-weight: 600;
 }
 
 .ert-style-wizard__field-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ert-gap-sm);
   padding: var(--ert-gap-xs) 0;
 }
 
@@ -2107,11 +2047,12 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   min-width: 50%;
 }
 
-.ert-style-wizard__field-value {
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-xs);
+.ert-style-wizard__field-value,
+.ert-style-wizard__corner-editor {
   flex-wrap: wrap;
+}
+
+.ert-style-wizard__field-value {
   justify-content: flex-end;
 }
 
@@ -2124,15 +2065,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 .ert-style-wizard__radio-btn {
   background: var(--background-modifier-hover, transparent);
   border: 1px solid var(--ert-panel-border);
-  border-radius: var(--ert-panel-radius);
-  padding: var(--ert-pad-tight) var(--ert-pad-md);
-  font-size: 0.85rem;
-  cursor: pointer;
   color: var(--text-normal);
-}
-
-.ert-style-wizard__radio-btn:hover {
-  background: var(--background-modifier-hover);
 }
 
 .ert-style-wizard__radio-btn.is-active {
@@ -2161,9 +2094,8 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 /* Font row: the label carries a variable-length "Missing — <font>" notice.
    The shared 50% label min-width wraps long font names onto a second line, so
    let the label shrink to its content and keep the menu on the same line. */
-.ert-style-wizard__field-row--font .ert-style-wizard__field-label {
+:is(.ert-style-wizard__field-row--font, .ert-style-wizard__field-row--compact) .ert-style-wizard__field-label {
   min-width: 0;
-  flex: 0 1 auto;
 }
 
 .ert-style-wizard__field-row--font .ert-style-wizard__field-value {
@@ -2254,21 +2186,19 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   white-space: nowrap;
 }
 
-.ert-style-wizard__toggle {
+.ert-style-wizard__toggle,
+.ert-style-wizard__slider,
+.ert-style-wizard__margin-cell {
   display: inline-flex;
   align-items: center;
 }
 
 .ert-style-wizard__slider {
-  display: inline-flex;
-  align-items: center;
   gap: var(--ert-gap-tight);
 }
 
 .ert-style-wizard__slider-value {
   font-variant-numeric: tabular-nums;
-  font-size: 0.85rem;
-  color: var(--text-muted);
   min-width: 36px;
   text-align: right;
 }
@@ -2282,16 +2212,10 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 }
 
 .ert-style-wizard__corner-editor {
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-xs);
   padding: 0 var(--ert-pad-md) var(--ert-pad-md);
-  flex-wrap: wrap;
 }
 
 .ert-style-wizard__corner-editor-label {
-  font-size: 0.85rem;
-  color: var(--text-muted);
   white-space: nowrap;
 }
 
@@ -2301,9 +2225,9 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   min-width: 120px;
 }
 
-.ert-style-wizard__preview-error {
+.ert-style-wizard__preview-error,
+.ert-style-wizard__validation {
   font-size: 0.85rem;
-  color: var(--text-error);
 }
 
 .ert-style-wizard__validation {
@@ -2312,16 +2236,13 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   gap: var(--ert-gap-xs);
   padding: var(--ert-pad-sm);
   border-radius: var(--ert-panel-radius);
-  font-size: 0.85rem;
 }
 
 .ert-style-wizard__validation-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
   flex: 1;
 }
 
+.ert-style-wizard__preview-error,
 .ert-style-wizard__validation-error {
   color: var(--text-error);
 }
@@ -2337,45 +2258,14 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   max-height: calc(100vh - var(--ert-pad-3xl) - var(--ert-pad-3xl) - var(--ert-pad-xl));
 }
 
-.ert-latex-preview {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-md);
-  padding: var(--ert-pad-md);
-}
-
 .ert-latex-preview__pre {
   max-height: 60vh;
   overflow: auto;
   margin: 0;
-  padding: var(--ert-pad-sm);
   font-family: var(--font-monospace);
   font-size: 0.8rem;
   white-space: pre;
   background: var(--background-primary-alt, transparent);
-  border: 1px solid var(--ert-panel-border);
-  border-radius: var(--ert-panel-radius);
-}
-
-.ert-latex-preview__actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--ert-gap-sm);
-}
-
-.ert-style-wizard__actions {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--ert-gap-sm);
-  padding: var(--ert-pad-sm) var(--ert-pad-xs);
-}
-
-.ert-style-wizard__actions-left,
-.ert-style-wizard__actions-right {
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-sm);
 }
 
 /* Compact horizontal field row — used when several short controls share a row. */
@@ -2383,10 +2273,6 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   flex-wrap: wrap;
   justify-content: flex-start;
   gap: var(--ert-gap-md);
-}
-
-.ert-style-wizard__field-row--compact .ert-style-wizard__field-label {
-  min-width: 0;
 }
 
 .ert-style-wizard__field-row--compact .ert-style-wizard__field-value {
@@ -2405,8 +2291,6 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 }
 
 .ert-style-wizard__margin-cell {
-  display: inline-flex;
-  align-items: center;
   gap: var(--ert-gap-xs);
 }
 
@@ -2447,13 +2331,10 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 }
 
 .ert-style-wizard__preset-card {
-  display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: var(--ert-gap-xs);
   padding: var(--ert-pad-xs) var(--ert-pad-tight);
   border: 1px solid color-mix(in srgb, var(--background-modifier-border) 80%, transparent);
-  border-radius: var(--ert-pad-xs);
+  border-radius: var(--ert-control-radius);
   background: var(--background-primary);
   cursor: pointer;
   transition: border-color 120ms ease, background 120ms ease, box-shadow 120ms ease;
@@ -2782,9 +2663,6 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   margin-top: var(--ert-gap-md);
   padding-top: var(--ert-gap-sm);
   border-top: 1px solid color-mix(in srgb, var(--background-modifier-border) 50%, transparent);
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-2xs);
 }
 
 .ert-style-wizard__glossary-row {

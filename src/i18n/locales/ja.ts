@@ -1992,7 +1992,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             archivedSingleSnapshot: '置き換えられた Gossamer 履歴をスナップショット 1 件にアーカイブしました。',
             noBeatsUpdated: '更新されたビートはありません。',
         },
-        cacheCostHintTwoCalls: '前回の実行：2 回の呼び出しで {{cost}}（最初の回答が途中で切れました）',
     },
     sceneAnalysis: {
         confirm: {
@@ -4664,8 +4663,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             cacheConfirmed: 'この原稿のキャッシュを確認済み · {{clock}} — 入力が変わらなければ再利用される可能性があります',
             cacheConfirmedWithCost: 'この原稿のキャッシュを確認済み · {{clock}} — 入力が変わらなければ再利用される可能性があります（{{costHint}}）',
             statusWithElapsed: '{{message}}（{{seconds}}秒）',
-            cutOffAskedAgain: '最初の回答が途中で切れたため、Gossamer がもう一度問い合わせました。有料の呼び出しは 2 回、合計 {{cost}} です。',
-            cutOffAskedAgainNoCost: '最初の回答が途中で切れたため、Gossamer がもう一度問い合わせました。有料の呼び出しは 2 回です。',
         },
         gossamerScoreModal: {
             noBeatSystemLabel: 'アクティブなビートシステムが選択されていません',

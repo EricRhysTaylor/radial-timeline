@@ -27,6 +27,7 @@ import type { SceneData } from './types';
 import { parseSceneTitle, decodeHtmlEntities } from '../utils/text';
 import { getSynopsisGenerationWordLimit } from '../utils/synopsisLimits';
 import { t } from '../i18n';
+import { AiBatchGuard, AiCallFailedError, announceBatchStop, batchFailureFromError, type BatchFailure } from '../ai/runtime/batchGuard';
 
 /**
  * Check freshness: is the scene's Due/Completed date newer than the last AI update timestamp?
@@ -228,9 +229,21 @@ export async function runSynopsisBatch(
     if (modal.setProcessingQueue) modal.setProcessingQueue(queueItems);
 
     let processedCount = 0;
+    const batchGuard = new AiBatchGuard();
+    const synopsisGuard = new AiBatchGuard();
+    let synopsisStopped = false;
+    // True once the run stops itself; the reason is already on screen.
+    let batchStopped = false;
+    const recordFailure = (failure: BatchFailure): void => {
+        const reason = batchGuard.recordFailure(failure);
+        if (reason) {
+            batchStopped = true;
+            modal.addError(announceBatchStop(reason));
+        }
+    };
 
     for (const [index, scene] of scenesToProcess.entries()) {
-        if (modal.isAborted()) break;
+        if (modal.isAborted() || batchStopped) break;
 
         const sceneName = scene.file.basename;
         const currentSummary = (scene.frontmatter.Summary as string) || '';
@@ -261,8 +274,10 @@ export async function runSynopsisBatch(
                 if (!parsed.ok) {
                     modal.addError(t('sceneAnalysis.synopsis.aiErrors.replyRejected', { name: sceneName, problem: parsed.problem }));
                     if (modal.markQueueStatus) modal.markQueueStatus(scene.file.path, 'error');
+                    recordFailure({ aiStatus: 'rejected', aiReason: 'invalid_response' });
                     continue;
                 }
+                batchGuard.recordSuccess();
                 newSummary = parsed.text;
                 attribution = sent.attribution;
             }
@@ -270,7 +285,7 @@ export async function runSynopsisBatch(
             let newSynopsis: string | undefined;
 
             // Generate the hover blurb from the newly generated Summary, not the full scene text.
-            if (alsoUpdateSynopsis) {
+            if (alsoUpdateSynopsis && !synopsisStopped) {
                 try {
                     let synopsisAttribution: string | null = null;
                     const parsed = await requestSynopsis(async request => {
@@ -279,12 +294,23 @@ export async function runSynopsisBatch(
                         synopsisAttribution = sent.attribution;
                         return sent.reply;
                     }, scene, newSummary, synopsisMaxWords);
-                    if (!parsed.ok) throw new Error(parsed.problem);
+                    if (!parsed.ok) throw new AiCallFailedError(parsed.problem, { aiStatus: 'rejected', aiReason: 'invalid_response' });
+                    synopsisGuard.recordSuccess();
                     newSynopsis = parsed.text;
                     attribution ??= synopsisAttribution;
                 } catch (synErr) {
                     // Stopped: the outer catch ends the run without a warning.
                     if (modal.isAborted()) throw synErr;
+                    // A successful Summary cannot reset the optional step's failures.
+                    // Account failures still stop both steps after saving this Summary.
+                    const stop = synopsisGuard.recordFailure(batchFailureFromError(synErr));
+                    if (stop === 'repeated_failures') {
+                        synopsisStopped = true;
+                        modal.addWarning(t('sceneAnalysis.synopsis.aiErrors.synopsisPaused'));
+                    } else if (stop) {
+                        batchStopped = true;
+                        modal.addError(announceBatchStop(stop));
+                    }
                     console.warn(`Synopsis generation failed for ${sceneName}:`, synErr);
                     const reason = explainSummaryRefreshFailure(synErr, {
                         sceneBody: newSummary,
@@ -335,6 +361,7 @@ export async function runSynopsisBatch(
             });
             modal.addError(t('sceneAnalysis.synopsis.aiErrors.summaryFailed', { name: sceneName, reason }));
             if (modal.markQueueStatus) modal.markQueueStatus(scene.file.path, 'error');
+            recordFailure(batchFailureFromError(err));
         }
 
         // Small delay to let UI render

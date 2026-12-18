@@ -15,6 +15,7 @@ import { normalizeStatus } from './utils/text';
 import type { TimelineItem } from './types';
 import { getAIClient } from './ai/runtime/aiClient';
 import { featureRequiredCapabilities } from './ai/runtime/featureCapabilities';
+import { AiBatchGuard, announceBatchStop, batchFailureFromError, type BatchFailure } from './ai/runtime/batchGuard';
 import type { AIRunAdvancedContext } from './ai/types';
 import { t } from './i18n';
 import { getMainPlotName } from './utils/mainPlot';
@@ -169,9 +170,9 @@ async function updateSceneRuntime(
 }
 
 /**
- * Process scenes for runtime estimation
+ * Process scenes for runtime estimation. Exported for its tests.
  */
-async function processScenes(
+export async function processScenes(
     plugin: RadialTimelinePlugin,
     scope: RuntimeScope,
     subplotFilter: string | undefined,
@@ -199,6 +200,8 @@ async function processScenes(
     let processed = 0;
     let totalRuntime = 0;
     let errors = 0;
+    const batchGuard = new AiBatchGuard();
+    let stopMessage: string | null = null;
 
     for (const scene of scenes) {
         if (modal.isAborted()) {
@@ -208,23 +211,33 @@ async function processScenes(
         try {
             const runtimeSettings = getRuntimeSettings(plugin.settings, scene.runtimeProfileId || defaultProfileId);
             const localResult = estimateRuntime(scene.body, runtimeSettings);
-            
+
             let runtimeSeconds: number;
-            
+
             if (mode === 'ai') {
                 // AI mode: send scene to AI for estimation
                 modal.setStatusMessage(t('sceneAnalysis.runtime.notices.aiAnalyzing', { title: scene.title }));
-                const aiResult = await estimateSceneWithAi(plugin, scene, localResult, runtimeSettings);
+                const aiResult = await estimateSceneWithAi(plugin, scene, localResult, runtimeSettings, () => modal.isAborted());
                 if (typeof modal.setAiAdvancedContext === 'function') {
                     modal.setAiAdvancedContext(aiResult.advancedContext ?? null);
                 }
-                
+                // Stopped while the AI was answering: nothing more is written.
+                if (modal.isAborted()) break;
+
                 if (aiResult.success && typeof aiResult.runtimeSeconds === 'number') {
+                    batchGuard.recordSuccess();
                     runtimeSeconds = aiResult.runtimeSeconds;
                 } else {
-                    // Fall back to local if AI fails
-                    runtimeSeconds = localResult.totalSeconds;
-                    console.warn(`AI estimation failed for ${scene.title}, using local estimate`);
+                    // An AI failure keeps the scene's current Runtime. A local
+                    // estimate written here would be reported as an AI result.
+                    console.warn(`AI estimation failed for ${scene.title}: ${aiResult.error ?? 'unknown error'}`);
+                    errors++;
+                    const stopReason = batchGuard.recordFailure(aiResult.failure ?? {});
+                    if (stopReason) {
+                        stopMessage = announceBatchStop(stopReason);
+                        break;
+                    }
+                    continue;
                 }
             } else {
                 // Local mode: use algorithmic estimation
@@ -250,11 +263,13 @@ async function processScenes(
     const modeLabel = mode === 'ai'
         ? t('sceneAnalysis.runtimeModal.modes.ai')
         : t('sceneAnalysis.runtimeModal.modes.local');
-    const message = errors > 0
+    const summary = errors > 0
         ? t('sceneAnalysis.runtime.notices.completeWithErrors', { mode: modeLabel, processed, errors })
         : t('sceneAnalysis.runtime.notices.completeSuccess', { mode: modeLabel, processed, total: formatRuntimeValue(totalRuntime) });
+    // The stop notice fades; the window keeps the reason the run stopped itself.
+    const message = stopMessage ? `${stopMessage} ${summary}` : summary;
 
-    new Notice(message);
+    new Notice(summary);
 
     // Refresh timeline after processing
     plugin.getTimelineViews().forEach(v => v.refreshTimeline());
@@ -293,6 +308,8 @@ interface SceneAiResult {
     success: boolean;
     runtimeSeconds?: number;
     error?: string;
+    /** Why the call failed, for deciding whether the run can go on. */
+    failure?: BatchFailure;
     advancedContext?: AIRunAdvancedContext;
 }
 
@@ -304,7 +321,8 @@ async function estimateSceneWithAi(
     plugin: RadialTimelinePlugin,
     scene: SceneToProcess,
     localResult: ReturnType<typeof estimateRuntime>,
-    settings: ReturnType<typeof getRuntimeSettings>
+    settings: ReturnType<typeof getRuntimeSettings>,
+    shouldAbort: () => boolean
 ): Promise<SceneAiResult> {
     const contentType = settings.contentType || 'novel';
     const isScreenplay = contentType === 'screenplay';
@@ -358,13 +376,16 @@ Return JSON only: {"runtimeSeconds": number, "reasoning": "brief explanation"}`;
                 maxOutputMode: 'auto',
                 reasoningDepth: 'standard',
                 jsonStrict: true
-            }
+            },
+            // Stop cuts the call off instead of waiting for the answer.
+            shouldAbort
         });
 
         if (run.aiStatus !== 'success' || !run.content) {
             return {
                 success: false,
                 error: run.error || 'AI request failed',
+                failure: { aiStatus: run.aiStatus, aiReason: run.aiReason },
                 advancedContext: run.advancedContext
             };
         }
@@ -386,10 +407,11 @@ Return JSON only: {"runtimeSeconds": number, "reasoning": "brief explanation"}`;
         return {
             success: false,
             error: 'AI response missing runtimeSeconds',
+            failure: { aiStatus: 'rejected', aiReason: 'invalid_response' },
             advancedContext: run.advancedContext
         };
     } catch (e) {
-        return { success: false, error: e instanceof Error ? e.message : 'Unknown error' };
+        return { success: false, error: e instanceof Error ? e.message : 'Unknown error', failure: batchFailureFromError(e) };
     }
 }
 

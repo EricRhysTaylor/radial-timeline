@@ -1991,7 +1991,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             archivedSingleSnapshot: '대체된 Gossamer 기록을 스냅샷 1개에 아카이브했습니다.',
             noBeatsUpdated: '업데이트된 비트가 없습니다.',
         },
-        cacheCostHintTwoCalls: '마지막 실행 {{cost}}, 호출 2회 (첫 답변이 잘림)',
     },
     sceneAnalysis: {
         confirm: {
@@ -4663,8 +4662,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             cacheConfirmed: '이 원고의 캐시 확인됨 · {{clock}} — 입력이 변경되지 않으면 재사용될 수 있습니다',
             cacheConfirmedWithCost: '이 원고의 캐시 확인됨 · {{clock}} — 입력이 변경되지 않으면 재사용될 수 있습니다 ({{costHint}})',
             statusWithElapsed: '{{message}} ({{seconds}}초)',
-            cutOffAskedAgain: '첫 답변이 잘려서 Gossamer가 다시 요청했습니다. 유료 호출이 2회, 합계 {{cost}}입니다.',
-            cutOffAskedAgainNoCost: '첫 답변이 잘려서 Gossamer가 다시 요청했습니다. 유료 호출이 2회 발생했습니다.',
         },
         gossamerScoreModal: {
             noBeatSystemLabel: '선택된 활성 비트 시스템 없음',

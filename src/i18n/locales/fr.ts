@@ -1976,7 +1976,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "archivedSingleSnapshot": "Archivé remplacé Gossamer Historique dans 1 instantané.",
             "noBeatsUpdated": "Aucun beat n'a été mis à jour."
         },
-        cacheCostHintTwoCalls: 'dernière exécution {{cost}} pour 2 appels (première réponse tronquée)',
     },
     "sceneAnalysis": {
         "confirm": {
@@ -4670,8 +4669,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "cacheConfirmed": "Le cache confirmé pour ce manuscrit · {{clock}} — une entrée inchangée peut le réutiliser",
             "cacheConfirmedWithCost": "Le cache confirmé pour ce manuscrit · {{clock}} — une entrée inchangée peut le réutiliser ({{costHint}})",
             "statusWithElapsed": "{{message}} ({{seconds}}S)",
-            cutOffAskedAgain: 'La première réponse a été tronquée, Gossamer a donc reposé la question. Cela fait 2 appels payants, {{cost}} au total.',
-            cutOffAskedAgainNoCost: 'La première réponse a été tronquée, Gossamer a donc reposé la question. Cela fait 2 appels payants.',
         },
         "gossamerScoreModal": {
             "noBeatSystemLabel": "Aucun système de beat actif sélectionné",

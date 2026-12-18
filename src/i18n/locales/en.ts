@@ -1161,6 +1161,12 @@ export const en = {
     notices: {
         aiTurnedOff: 'AI features are turned off. Turn on "Enable AI LLM features" in Settings → AI to use this.',
         retiredPinSwapped: 'Your pinned AI model "{{from}}" has retired. Radial Timeline switched the pin to its successor, {{to}}.',
+        aiBatchStopped: {
+            auth: 'Stopped: the AI provider did not accept your API key. Check it in Settings → AI. No more scenes were sent.',
+            spend_cap: 'Stopped: your AI account reached its spending limit. No more scenes were sent.',
+            quota_exceeded: 'Stopped: your AI account has no credit or quota left. No more scenes were sent.',
+            repeated_failures: 'Stopped after 3 scenes in a row failed. No more scenes were sent. The AI log has the details.',
+        },
     },
     manuscriptModal: {
         exportTypeManuscript: 'Manuscript',
@@ -1335,6 +1341,12 @@ export const en = {
             multiPassNotComplete: 'Automatic mode routed to multi-pass because estimated input {{inputTokens}} exceeded safe input budget {{safeInputTokens}}, but chunking/synthesis did not complete.',
             multiPassUnknownNotComplete: 'Automatic mode preferred multi-pass because one-pass fit was unknown, but chunking/synthesis did not complete.',
             multiPassNotCompleteFallback: 'Single-pass response was truncated, and fallback multi-pass analysis did not complete. {{reason}}',
+            chunkConfirmTitle: 'The answer was cut off',
+            chunkConfirmBody: 'The AI\'s answer was too long for one reply, and that call is already paid for. Inquiry can read the book again in {{passes}} smaller calls and combine them. Each call is billed.',
+            chunkConfirmButton: 'Send {{passes}} calls',
+            chunkConfirmCancel: 'Stop here',
+            extraSummaryNeeded: 'Summarizing these answers would take more calls than you approved. Inquiry stopped here.',
+            chunkDeclined: 'The answer was cut off. Inquiry did not send the {{passes}} smaller calls it would need.',
             executionPrecheckFailed: 'Unable to prepare an authoritative provider execution estimate. {{reason}}',
             multiPassFailureWithReason: 'The run stopped during multi-pass {{stageLabel}}. {{reason}}',
             multiPassFailureGeneric: 'The run failed during multi-pass {{stageLabel}}. RT did not receive valid structured output for a required pass. This is a multi-pass/parsing failure in the current Inquiry path. Open Inquiry Log for details.',
@@ -1813,7 +1825,6 @@ export const en = {
             normalizeConfirmButton: 'Normalize',
             normalizeConfirmCancel: 'Cancel',
         },
-        cacheCostHintTwoCalls: 'last run {{cost}} for 2 calls (first answer cut off)',
         processingModal: {
             statusInitializing: 'Initializing...',
             badge: 'AI {{signal}} analysis',
@@ -2266,6 +2277,7 @@ export const en = {
             },
             aiErrors: {
                 replyRejected: 'Summary reply for {{name}} was not accepted: {{problem}}',
+                synopsisPaused: 'Skipped the remaining synopses after three failures. Summaries will continue.',
                 synopsisFailed: 'Synopsis generation failed for {{name}}. Summary was saved and processing continued. {{reason}}',
                 saveError: 'Save error for {{name}}: {{message}}',
                 summaryFailed: 'Summary generation failed for {{name}}. Processing continued with remaining scenes. {{reason}}',
@@ -4866,8 +4878,6 @@ export const en = {
         gossamerProcessingModal: {
             elapsedSeconds: '{{seconds}}s',
             cacheConfirmed: 'Cache confirmed for this manuscript · {{clock}} — unchanged input may reuse it',
-            cutOffAskedAgain: 'The first answer was cut off, so Gossamer asked again. That made 2 paid calls, {{cost}} together.',
-            cutOffAskedAgainNoCost: 'The first answer was cut off, so Gossamer asked again. That made 2 paid calls.',
             cacheConfirmedWithCost: 'Cache confirmed for this manuscript · {{clock}} — unchanged input may reuse it ({{costHint}})',
             statusWithElapsed: '{{message}} ({{seconds}}s)',
         },
@@ -6088,6 +6098,8 @@ export const en = {
             extractingProgress: 'Extracting {{current}} / {{total}} — {{title}}',
             extractionPausedTitle: 'Extraction paused',
             extractionPausedBody: 'Progress is kept — run the onboarding command again to resume where you left off.',
+            extractionStoppedTitle: 'Extraction stopped',
+            extractionStoppedBody: '{{reason}} The scenes already read are kept. Run the onboarding command again to resume.',
             reviewTitle: 'Review',
             reviewSubtitle: '{{ready}} scenes ready. Expand a scene to see how it maps into the Radial Timeline template — Apply writes the book.',
             reviewSubtitleFlagged: '{{ready}} scenes ready, {{flagged}} with flagged guesses. Expand a scene to see how it maps into the Radial Timeline template — Apply writes the book.',

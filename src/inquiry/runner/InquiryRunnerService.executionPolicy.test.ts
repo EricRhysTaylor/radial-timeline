@@ -748,9 +748,123 @@ describe('InquiryRunnerService execution policy', () => {
         expect(result.tokenUsageKnown).toBe(true);
         expect(result.tokenUsageScope).toBe('full');
         expect(result.usage).toEqual({
+            calls: expect.any(Array),
             inputTokens: 210,
             outputTokens: 45,
             totalTokens: 255
+        });
+    });
+
+    describe('a cut-off one-pass answer', () => {
+        const chunkPlan = {
+            prompts: ['chunk-1', 'chunk-2'], maxChunkTokens: 12000, maxChunkChars: 48000,
+            evidenceChars: 96000, prefixChars: 2000, targetPasses: 2
+        };
+        const cutOff = buildRunResult({
+            aiStatus: 'rejected', aiReason: 'truncated', content: undefined,
+            responseData: { usage: { input_tokens: 900, output_tokens: 128 } }
+        });
+        const call = (service: Record<string, unknown>, options: Record<string, unknown>) =>
+            (service.callProvider as (...args: unknown[]) => Promise<Record<string, unknown>>)(
+                'system', EVIDENCE_PROMPT, TEST_AI, { type: 'object' }, 0.2, 4000, 'question', undefined, options
+            );
+        const setUp = () => {
+            const service = createService();
+            const runInquiryRequest = vi.fn().mockResolvedValueOnce(cutOff).mockResolvedValue(buildRunResult());
+            Object.assign(service, {
+                getExecutionPrecheck: vi.fn().mockResolvedValue(buildPrecheck({ onePassFit: 'fits' })),
+                prepareInquiryRunEstimate: vi.fn().mockResolvedValue({ tokenEstimateInput: 500 }),
+                buildEvidenceChunkPrompts: vi.fn().mockReturnValue(chunkPlan),
+                runInquiryRequest
+            });
+            return { service, runInquiryRequest };
+        };
+
+        it('asks before sending the smaller calls, naming how many', async () => {
+            const { service, runInquiryRequest } = setUp();
+            const confirmChunkedRun = vi.fn().mockResolvedValue(true);
+            const result = await call(service, { confirmChunkedRun });
+            expect(confirmChunkedRun).toHaveBeenCalledWith({ passCount: 3 });
+            expect(runInquiryRequest).toHaveBeenCalledTimes(4);
+            for (const [, request] of runInquiryRequest.mock.calls.slice(1)) expect(request.singleAttempt).toBe(true);
+            expect(result.success).toBe(true);
+        });
+
+        it('includes the original call, both chunks and the summary in usage', async () => {
+            const { service, runInquiryRequest } = setUp();
+            runInquiryRequest.mockResolvedValue({
+                ...buildChunkedSuccessRun(),
+                responseData: { usage: { input_tokens: 100, output_tokens: 20 } }
+            });
+            const result = await call(service, { confirmChunkedRun: async () => true });
+            expect(result.executionPassCount).toBe(4);
+            expect(result.usage).toHaveProperty('calls.length', 4);
+            expect(result.tokenUsageScope).toBe('full');
+            expect(result.usage).toMatchObject({ inputTokens: 1200, outputTokens: 188, totalTokens: 1388 });
+        });
+
+        it('counts uncached Gemini tokens when a zero cache counter is present', async () => {
+            const { service, runInquiryRequest } = setUp();
+            runInquiryRequest.mockReset().mockResolvedValue(buildRunResult({
+                provider: 'google',
+                responseData: { usageMetadata: { promptTokenCount: 100, cachedContentTokenCount: 0, candidatesTokenCount: 15 } }
+            }));
+            const result = await (service.runChunkedInquiry as (...args: unknown[]) => Promise<Record<string, unknown>>)({}, {
+                systemPrompt: 'system', userPrompt: EVIDENCE_PROMPT, ai: { provider: 'google', modelId: 'gemini-4-hydrogen' },
+                jsonSchema: { type: 'object' }, temperature: 0.2, maxTokens: 4000
+            });
+            expect(result.usage).toMatchObject({ inputTokens: 300, rawInputTokens: 300, cacheReadInputTokens: 0 });
+        });
+
+        it('stops before a summary that needs extra paid calls', async () => {
+            const { service, runInquiryRequest } = setUp();
+            service.getExecutionPrecheck = vi.fn().mockResolvedValue(buildPrecheck({ onePassFit: 'fits', safeInputTokens: 5000 }));
+            service.buildEvidenceChunkPrompts = () => ({ ...chunkPlan, prompts: ['a', 'b', 'c', 'd'] });
+            runInquiryRequest.mockResolvedValue(buildRunResult({
+                content: JSON.stringify({ findings: [{ headline: 'h'.repeat(7000) }] })
+            }));
+            const result = await call(service, { confirmChunkedRun: async () => true });
+            expect(runInquiryRequest).toHaveBeenCalledTimes(5);
+            expect(result.error).toContain('more calls than you approved');
+        });
+
+        it('sends nothing more on a no, and keeps the cut-off call’s cost', async () => {
+            const { service, runInquiryRequest } = setUp();
+            const result = await call(service, { confirmChunkedRun: vi.fn().mockResolvedValue(false) });
+            expect(runInquiryRequest).toHaveBeenCalledTimes(1);
+            expect(result.aiReason).toBe('multi_pass_failed');
+            expect(String(result.error)).toContain('did not send the 3 smaller calls');
+            expect(result.tokenUsageKnown).toBe(true);
+            expect(result.usage).toEqual(expect.objectContaining({ inputTokens: 900, outputTokens: 128 }));
+        });
+
+        it('sends nothing more when a caller gives no way to ask', async () => {
+            const { service, runInquiryRequest } = setUp();
+            await call(service, {});
+            expect(runInquiryRequest).toHaveBeenCalledTimes(1);
+        });
+
+        it('does not call the cut-off call the whole cost when a smaller call was sent and failed', async () => {
+            const { service, runInquiryRequest } = setUp();
+            runInquiryRequest.mockReset();
+            runInquiryRequest.mockResolvedValueOnce(cutOff).mockResolvedValue(buildRunResult({
+                aiStatus: 'timeout', content: undefined, responseData: null
+            }));
+            const result = await call(service, { confirmChunkedRun: vi.fn().mockResolvedValue(true) });
+            expect(runInquiryRequest).toHaveBeenCalledTimes(2);
+            expect(result.aiReason).toBe('multi_pass_failed');
+            expect(result.tokenUsageScope).toBe('partial');
+            expect(result.usage).toMatchObject({
+                inputTokens: undefined, outputTokens: undefined, totalTokens: undefined
+            });
+        });
+
+        it('every Inquiry run in the view passes the question, Omnibus included', () => {
+            const view = readFileSync(resolve(__dirname, '../InquiryView.ts'), 'utf8');
+            const runs = view.match(/this\.runner\.run(Omnibus)?WithTrace\(/g) ?? [];
+            const asks = view.match(/confirmChunkedRun: (?:this\.confirmChunkedRun|async details =>)/g) ?? [];
+            expect(runs.length).toBe(3);
+            expect(asks.length).toBe(runs.length);
         });
     });
 
@@ -838,6 +952,7 @@ describe('InquiryRunnerService execution policy', () => {
         expect(result.tokenUsageKnown).toBe(true);
         expect(result.tokenUsageScope).toBe('full');
         expect(result.usage).toEqual({
+            calls: expect.any(Array),
             inputTokens: 27120,
             outputTokens: 45,
             totalTokens: 27165,

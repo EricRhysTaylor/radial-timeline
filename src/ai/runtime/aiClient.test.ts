@@ -208,7 +208,7 @@ describe('AI client structured-output normalization', () => {
 
     it('normalizes after validation succeeds and before building the final result', () => {
         const validationIndex = code.indexOf('const validation = validateJsonResponse');
-        const rejectedIndex = code.indexOf("aiStatus: 'rejected'", validationIndex);
+        const rejectedIndex = code.indexOf("aiStatus: failedRetry?.aiStatus ?? 'rejected'", validationIndex);
         const normalizedIndex = code.indexOf('execution.content = validation.normalizedRaw', validationIndex);
         const resultIndex = code.indexOf('const result = withRunValidation', normalizedIndex);
         expect(validationIndex).toBeGreaterThan(-1);

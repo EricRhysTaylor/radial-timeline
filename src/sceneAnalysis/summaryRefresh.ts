@@ -20,6 +20,7 @@ import {
     getSynopsisJsonSchema
 } from '../ai/prompts/synopsis';
 import { getAIClient } from '../ai/runtime/aiClient';
+import { AiCallFailedError } from '../ai/runtime/batchGuard';
 import { extractJsonPayload } from '../ai/runtime/jsonValidator';
 import { getCanonicalAiSettings, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
 import { featureRequiredCapabilities } from '../ai/runtime/featureCapabilities';
@@ -181,7 +182,7 @@ export async function sendSummaryRefreshRequest(
     if (result.aiStatus !== 'success' || !result.content || result.provider === 'none') {
         const detail = result.error || t('sceneAnalysis.aiProvider.genericError', { provider: result.provider });
         new Notice(t('sceneAnalysis.aiProvider.callError', { provider, detail }), 8000);
-        throw new Error(detail);
+        throw new AiCallFailedError(detail, { aiStatus: result.aiStatus, aiReason: result.aiReason });
     }
     return {
         reply: result.content,

@@ -1122,7 +1122,9 @@ export class OnboardingModal extends Modal {
     // (setDestructive is the Obsidian ButtonComponent API for the muted-danger style.)
 
     // Survey is skipped on resume when one already exists.
-    this.survey = this.survey ?? await this.service.survey(model);
+    const batchStop: { message: string | null } = { message: null };
+    const onBatchStop = (message: string) => { batchStop.message = message; };
+    this.survey = this.survey ?? await this.service.survey(model, { signal: this.abortController.signal, onBatchStop });
 
     // Resume: scenes already extracted in an interrupted run are reused.
     const reuse = new Map(
@@ -1130,15 +1132,18 @@ export class OnboardingModal extends Modal {
         .filter((proposal) => proposal.frontmatter)
         .map((proposal) => [proposal.sourceRef, proposal] as const)
     );
-    this.proposals = await this.service.extractScenes(model, this.survey, {
-      signal: this.abortController.signal,
-      publishStage: this.publishStage,
-      reuse,
-      onProgress: (current, total, title) => {
-        statusEl.setText(t('ui.onboardingModal.extractingProgress', { current, total, title }));
-        barFill.setCssStyles({ width: `${total > 0 ? Math.round((current / total) * 100) : 0}%` }); // SAFE: progress width
-      },
-    });
+    if (!batchStop.message) {
+      this.proposals = await this.service.extractScenes(model, this.survey, {
+        signal: this.abortController.signal,
+        publishStage: this.publishStage,
+        reuse,
+        onBatchStop,
+        onProgress: (current, total, title) => {
+          statusEl.setText(t('ui.onboardingModal.extractingProgress', { current, total, title }));
+          barFill.setCssStyles({ width: `${total > 0 ? Math.round((current / total) * 100) : 0}%` }); // SAFE: progress width
+        },
+      });
+    }
 
     if (this.abortController.signal.aborted) {
       // Keep the partial work — reopening the command resumes from here.
@@ -1146,6 +1151,19 @@ export class OnboardingModal extends Modal {
       this.renderMessage(
         t('ui.onboardingModal.extractionPausedTitle'),
         t('ui.onboardingModal.extractionPausedBody'),
+        true
+      );
+      return;
+    }
+
+    if (batchStop.message) {
+      // The run stopped itself. Like Stop, the scenes already read are kept
+      // and the command resumes from them; Review would only offer importing
+      // part of the book or throwing the paid work away.
+      this.persistSession('confirm');
+      this.renderMessage(
+        t('ui.onboardingModal.extractionStoppedTitle'),
+        t('ui.onboardingModal.extractionStoppedBody', { reason: batchStop.message }),
         true
       );
       return;

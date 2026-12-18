@@ -110,6 +110,7 @@ import {
     InquiryGlyph,
 } from './components/InquiryGlyph';
 import { InquiryRunnerService } from './runner/InquiryRunnerService';
+import { confirmWithErtModal } from '../modals/ErtConfirmModal';
 import { getLastAiAdvancedContext } from '../ai/runtime/aiClient';
 // computeCaps, INPUT_TOKEN_GUARD_FACTOR: now used in inquiryReadinessBuilder.ts
 import { resolveCitationsEnabled } from '../ai/caps/computeCaps';
@@ -5890,7 +5891,8 @@ export class InquiryView extends ItemView {
                 const runOutput = await this.runner.runWithTrace(runnerInput, {
                     onProgress: progress => this.updateRunProgress(progress),
                     shouldAbort: () => this.shouldDiscardInquiryRunOutcome(runToken),
-                    forceFreshRun: !!options?.forceRerun
+                    forceFreshRun: !!options?.forceRerun,
+                    confirmChunkedRun: this.confirmChunkedRun
                 });
                 result = runOutput.result;
                 runTrace = runOutput.trace;
@@ -6439,6 +6441,19 @@ export class InquiryView extends ItemView {
     }
 
     /**
+     * Asked when an answer came back cut off and finishing it takes more
+     * calls, each billed. Every Inquiry run passes it: a run without it stops
+     * instead of sending them.
+     */
+    private confirmChunkedRun = ({ passCount }: { passCount: number }): Promise<boolean> =>
+        confirmWithErtModal(this.app, {
+            title: t('inquiry.runner.chunkConfirmTitle'),
+            message: t('inquiry.runner.chunkConfirmBody', { passes: passCount }),
+            confirmText: t('inquiry.runner.chunkConfirmButton', { passes: passCount }),
+            cancelText: t('inquiry.runner.chunkConfirmCancel')
+        });
+
+    /**
      * The end of every omnibus run, combined or sequential: show the last
      * session's result (or the cache-miss error, or idle when nothing ran),
      * then refresh the briefing controls.
@@ -6545,7 +6560,8 @@ export class InquiryView extends ItemView {
 
         try {
             const runOutput = await this.runner.runOmnibusWithTrace(omnibusInput, {
-                shouldAbort: () => this.isOmnibusStopRequested()
+                shouldAbort: () => this.isOmnibusStopRequested(),
+                confirmChunkedRun: this.confirmChunkedRun
             });
             // Stopped while the one request was open: it was closed, so there
             // are no answers to save. Answers that arrived whole just before
@@ -6768,9 +6784,15 @@ export class InquiryView extends ItemView {
                 const submittedAt = new Date();
                 let result: InquiryResult;
                 let trace: InquiryRunTrace;
+                let declinedSplit = false;
                 try {
                     const runOutput = await this.runner.runWithTrace(runnerInput, {
-                        shouldAbort: () => this.isOmnibusStopRequested()
+                        shouldAbort: () => this.isOmnibusStopRequested(),
+                        confirmChunkedRun: async details => {
+                            const confirmed = await this.confirmChunkedRun(details);
+                            declinedSplit = !confirmed;
+                            return confirmed;
+                        }
                     });
                     result = runOutput.result;
                     trace = runOutput.trace;
@@ -6823,6 +6845,12 @@ export class InquiryView extends ItemView {
                     modal.notePassResult(shownIndex, total, probe, cacheDecision.health);
                     modal.noteRunningCost(costAcc);
                     modal.updateProgress(shownIndex, total, zoneLabel, question.label, t('ui.inquiryView.writingBriefLog'));
+                }
+
+                // Count the paid cut-off call, but leave this question available on resume.
+                if (declinedSplit) {
+                    aborted = true;
+                    break;
                 }
 
                 const completedAt = new Date();

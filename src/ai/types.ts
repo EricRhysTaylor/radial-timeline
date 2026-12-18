@@ -1,5 +1,4 @@
 import type { AiStatus } from '../api/providerErrors';
-import type { TokenUsage } from './usage/providerUsage';
 
 export type AIProviderId = 'openai' | 'anthropic' | 'google' | 'ollama' | 'none';
 export type AnthropicCacheTtl = '5m' | '1h';
@@ -474,6 +473,8 @@ export interface ModelSelectionResult {
 }
 
 export interface AIRunRequest {
+    /** A counted call in an author-approved plan. Disable transport and JSON retries. */
+    singleAttempt?: boolean;
     /** Stop queued work, transport activity, and retries when the owning run is cancelled. */
     shouldAbort?: () => boolean;
     feature: string;
@@ -583,13 +584,6 @@ export type AIRunEstimateResult =
     | { ok: false; result: AIRunResult };
 
 export interface AIRunAdvancedContext {
-    /** Billing data only. Never keep the discarded partial manuscript response. */
-    truncatedAttempt?: {
-        usage: TokenUsage | null;
-        cacheStatus?: 'hit' | 'created';
-        /** How long the cut-off call took: one call's time, for the next run's progress bar. */
-        durationMs?: number;
-    };
     roleTemplateName: string;
     provider: AIProviderId;
     modelAlias: string;

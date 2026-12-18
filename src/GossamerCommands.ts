@@ -231,8 +231,7 @@ async function writeGossamerLog(
       suggestedFixes: failureNotes?.suggestedFixes,
       contentLogWritten,
       retryAttempts: payload.retryCount,
-      cacheStatus: payload.advancedContext?.cacheStatus,
-      truncatedAttempt: payload.advancedContext?.truncatedAttempt
+      cacheStatus: payload.advancedContext?.cacheStatus
     });
 
     // Append the full prompt envelope (sans manuscript body) so the summary log
@@ -410,7 +409,11 @@ export function buildGossamerRunRequest(
       temperature: 0.3,
       maxOutputMode: 'high',
       reasoningDepth: 'deep',
-      jsonStrict: true
+      jsonStrict: true,
+      // Ask for the model's full answer length on the one call. A lower limit
+      // saves nothing (only tokens written are billed) and could cut a long
+      // scoring answer short, which used to cost a second full-manuscript call.
+      forceMaxOutputCeiling: true
     }
   };
 }
@@ -946,8 +949,7 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
       });
     } catch (runError) {
       // The run stopped after a paid call: the author pressed Stop while the
-      // AI was answering, or a cut-off answer's repeat failed. Log the paid
-      // usage before reporting the stop.
+      // AI was answering. Log the paid usage before reporting the stop.
       const stopped = runError instanceof AiRunStoppedAfterPaidCallError ? runError : null;
       const paid = stopped?.paidCall;
       const paidProvider = paid?.provider;
@@ -964,7 +966,7 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
           manuscriptText: evidenceDocument.text,
           requestPayload: paid.requestPayload ?? null,
           responseData: paid.responseData,
-          retryCount: paid.advancedContext.truncatedAttempt ? 1 : 0,
+          retryCount: 0,
           advancedContext: paid.advancedContext,
           assistantContent: stopped.message,
           stoppedByAuthor: modal.isStopRequested(),
@@ -1054,19 +1056,14 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
         const usage = extractTokenUsage(result.provider, result.responseData);
         const modelId = result.modelResolved || result.modelRequested;
         if (usage && modelId) {
-          const cost = runUsageCost(result.provider, modelId, usage, result.advancedContext?.cacheStatus, result.advancedContext?.truncatedAttempt);
+          const cost = runUsageCost(result.provider, modelId, usage, result.advancedContext?.cacheStatus);
           if (typeof cost === 'number' && Number.isFinite(cost)) runCostUSD = cost;
         }
       } catch (e) {
         console.warn('[Gossamer] Run cost unavailable:', sanitizeLogPayload(e).sanitized);
       }
     }
-    const cutOffAskedAgain = Boolean(result.advancedContext?.truncatedAttempt);
-    if (cutOffAskedAgain) modal.noteCutOffAskedAgain(runCostUSD);
-    if (cacheWindow) {
-      if (runCostUSD !== undefined) cacheWindow.lastRunCostUSD = runCostUSD;
-      if (cutOffAskedAgain) cacheWindow.cutOffAskedAgain = true;
-    }
+    if (cacheWindow && runCostUSD !== undefined) cacheWindow.lastRunCostUSD = runCostUSD;
     if (cacheContext && result.provider !== 'none') {
       recordGossamerCacheWindow(plugin.gossamerCacheWindows, {
         ...cacheContext,

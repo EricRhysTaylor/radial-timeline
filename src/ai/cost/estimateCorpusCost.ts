@@ -252,6 +252,36 @@ export function estimateUsageCost(
     requestedCacheWriteTtl?: AnthropicCacheTtl
 ): UsageCostEstimate | null {
     if (!usage) return null;
+    if (usage.calls?.length) {
+        // Apply long-context tiers and cache rates separately before adding costs.
+        const costs = usage.calls.map(call => estimateUsageCost(
+            provider, modelId, call, call.cacheStatus, requestedCacheWriteTtl
+        ));
+        const sum = (key: keyof UsageCostEstimate): number | undefined => {
+            let total = 0;
+            for (const cost of costs) {
+                const value = cost?.[key];
+                if (value === undefined) return undefined;
+                total += value;
+            }
+            return total;
+        };
+        return {
+            inputTokens: usage.inputTokens,
+            outputTokens: sum('outputTokens'),
+            rawInputTokens: usage.rawInputTokens,
+            cacheReadInputTokens: usage.cacheReadInputTokens,
+            cacheCreationInputTokens: usage.cacheCreationInputTokens,
+            cacheCreation5mInputTokens: sum('cacheCreation5mInputTokens'),
+            cacheCreation1hInputTokens: sum('cacheCreation1hInputTokens'),
+            rawInputCostUSD: sum('rawInputCostUSD'),
+            cacheReadCostUSD: sum('cacheReadCostUSD'),
+            cacheCreationCostUSD: sum('cacheCreationCostUSD'),
+            inputCostUSD: sum('inputCostUSD'),
+            outputCostUSD: sum('outputCostUSD'),
+            totalCostUSD: sum('totalCostUSD')
+        };
+    }
     const totalInputTokens = typeof usage.inputTokens === 'number'
         ? usage.inputTokens
         : [usage.rawInputTokens, usage.cacheReadInputTokens, usage.cacheCreationInputTokens]

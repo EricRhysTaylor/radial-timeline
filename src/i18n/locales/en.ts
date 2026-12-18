@@ -2078,6 +2078,7 @@ export const en = {
                 temperatureDefault: 'This model only accepts its default temperature. Remove the custom temperature override in Settings → AI Providers.',
                 modelNotFound: 'Verify that the selected Local LLM model is available on the configured backend and update the Local LLM model ID in settings to match exactly.',
                 ollamaNotResponding: 'Launch the {{backend}} server and confirm the Local LLM base URL points to the running endpoint.',
+                cloudConnection: 'Check your internet connection or try again later.',
                 connectionRefused: 'The plugin could not contact the local server. Check that it is running and that Obsidian has network permission.',
                 schemaJson: 'The response was not valid JSON. Try switching to a larger or more instruction-following model.',
                 contextTooLong: 'This pass exceeded the model budget for that request. Summary scene refresh sends the full scene text, and optional Synopsis adds a second full-scene pass. Processing continues; only this scene/pass failed.',

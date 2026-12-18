@@ -309,6 +309,18 @@ describe('Pulse batch failure boundaries', () => {
     const batch = Array.from({ length: 7 }, (_, i) => ({
         ...scenes[0], file: { basename: String(i + 1), path: String(i + 1) + '.md' }, sceneNumber: i + 1
     }));
+    it('advances the scene position on failure without counting failed scenes as saved', async () => {
+        const s = setup();
+        const startSceneAnimation = vi.fn();
+        Object.assign(s.modal, { startSceneAnimation });
+        getAllSceneData.mockResolvedValue(batch);
+        provider.mockRejectedValue(new AiCallFailedError('Timed out.', { aiStatus: 'timeout' }));
+        await processWithModal(s.plugin, s.vault, 'force-all', s.typedModal);
+        expect(startSceneAnimation.mock.calls.map(([, index]) => index)).toEqual([0, 1, 2]);
+        expect(s.modal.updateProgress).not.toHaveBeenCalled();
+        expect(s.completed.size).toBe(0);
+    });
+
     it('starts a fresh failure count after success, then stops after three consecutive failures', async () => {
         const s = setup();
         getAllSceneData.mockResolvedValue(batch);

@@ -118,7 +118,9 @@ function buildQueueItem(scene: SceneData): SceneQueueItem {
         ? scene.frontmatter.Title
         : scene.file.basename.replace(/\.md$/i, '');
     const parsed = parseSceneTitle(rawTitle, scene.sceneNumber ?? undefined);
-    const label = scene.sceneNumberLabel || parsed.number || (scene.sceneNumber != null ? String(scene.sceneNumber) : '') || rawTitle;
+    // Preserve formatted prefixes (including leading zeroes) and numeric scene zero.
+    const number = scene.sceneNumberLabel || parsed.number;
+    const label = number || (scene.sceneNumber != null ? String(scene.sceneNumber) : rawTitle);
     const detail = decodeHtmlEntities(parsed.text || rawTitle);
     return {
         id: scene.file.path,

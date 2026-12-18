@@ -14,7 +14,7 @@ import { updateStoryMapSidecar } from './storyMapPortable';
 import { planCanvasTextDrop, type CanvasDropProblem } from './canvasTextDropPlan';
 import { CanvasLayoutError, insertCanvasSceneCard, type CanvasLayoutProblem } from './canvasTextDropLayout';
 import { registerTextSketchCapture, type DraggedSelection } from './TextSketchCapture';
-import { canvasNodeId, type StoryCanvasData } from './canvasSketches';
+import { canvasNodes, canvasNodeId, type StoryCanvasData } from './canvasSketches';
 import { isStoryMapPath } from './storyMapPaths';
 
 type CanvasNode = { nodeEl?: HTMLElement; getData?: () => { file?: string; x?: number; y?: number; width?: number; height?: number } };
@@ -163,7 +163,7 @@ class CanvasTextDropModal extends ErtModal {
             } else {
                 destination = normalizePath(`${book.sourceFolder}/${name}.md`);
                 for (let n = 2; this.app.vault.getAbstractFileByPath(destination); n++) destination = normalizePath(`${book.sourceFolder}/${name} ${n}.md`);
-                nextCanvas = { ...original, nodes: [...(original.nodes ?? []), { id: canvasNodeId(), type: 'file', file: destination, x: Math.round(this.point.x), y: Math.round(this.point.y), width: 300, height: 170 }] };
+                nextCanvas = { ...original, nodes: [...canvasNodes(original), { id: canvasNodeId(), type: 'file', file: destination, x: Math.round(this.point.x), y: Math.round(this.point.y), width: 300, height: 170 }] };
             }
             const raw = `---\n${stringifyYaml(fm)}---\n\n${body.value}\n`;
             const content = target.kind === 'scene' ? addSceneIntakeTemplate(raw, this.plugin.settings, { act: chosenAct }) : raw;

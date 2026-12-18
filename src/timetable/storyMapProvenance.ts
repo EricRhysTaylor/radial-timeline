@@ -1,4 +1,4 @@
-import type { StoryCanvasData } from './canvasSketches';
+import { canvasNodes, canvasEdges, type StoryCanvasData } from './canvasSketches';
 import type { StoryMapScene } from './storyMapDiff';
 import type { StoryRange } from './subplotCanvas';
 import { transposeStoryCanvas } from './canvasOrientation';
@@ -58,8 +58,8 @@ export function canvasChanges(baseline: StoryCanvasData, current: StoryCanvasDat
             changed: [...oldById].filter(([id, item]) => newById.has(id) && canonical(item) !== canonical(newById.get(id))).length,
         };
     };
-    const nodes = compare(baseline.nodes ?? [], current.nodes ?? []);
-    const edges = compare(baseline.edges ?? [], current.edges ?? []);
+    const nodes = compare(canvasNodes(baseline), canvasNodes(current));
+    const edges = compare(canvasEdges(baseline), canvasEdges(current));
     return { addedNodes: nodes.added, addedEdges: edges.added, changedNodes: nodes.changed, changedEdges: edges.changed, removedNodes: nodes.removed, removedEdges: edges.removed };
 }
 
@@ -77,24 +77,36 @@ export function matchingBaseline(baseline: StoryCanvasData, current: StoryCanvas
 /** Carry additions, edited generated elements, and the endpoints needed for
  * their connections into an updated copy. Never modify the original Canvas. */
 export function carryCanvasEdits(baseline: StoryCanvasData, current: StoryCanvasData, fresh: StoryCanvasData): { data: StoryCanvasData; nodes: number; edges: number } {
-    const oldNodes = new Map((baseline.nodes ?? []).map(node => [node.id, node]));
-    const oldEdges = new Map((baseline.edges ?? []).filter(edge => typeof edge.id === 'string').map(edge => [edge.id as string, edge]));
-    const allNodes = new Map((current.nodes ?? []).map(node => [node.id, node]));
+    const oldNodes = new Map(canvasNodes(baseline).map(node => [node.id, node]));
+    const oldEdges = new Map(canvasEdges(baseline).filter(edge => typeof edge.id === 'string').map(edge => [edge.id as string, edge]));
+    const currentNodes = canvasNodes(current);
+    const allNodes = new Map(currentNodes.map(node => [node.id, node]));
     const changed = (a: Record<string, unknown> | undefined, b: Record<string, unknown>): boolean => !a || canonical({ ...a, id: 'x' }) !== canonical({ ...b, id: 'x' });
-    const chosen = new Set((current.nodes ?? []).filter(node => changed(oldNodes.get(node.id), node)).map(node => node.id));
-    const carriedEdges = (current.edges ?? []).filter(edge => {
+    const chosen = new Set(currentNodes.filter(node => changed(oldNodes.get(node.id), node)).map(node => node.id));
+    const carriedEdges = canvasEdges(current).filter(edge => {
         const id = typeof edge.id === 'string' ? edge.id : '';
         return changed(oldEdges.get(id), edge) || chosen.has(edge.fromNode) || chosen.has(edge.toNode);
     });
     for (const edge of carriedEdges) { if (allNodes.has(edge.fromNode)) chosen.add(edge.fromNode); if (allNodes.has(edge.toNode)) chosen.add(edge.toNode); }
-    const nodes = (current.nodes ?? []).filter(node => chosen.has(node.id));
-    if (nodes.some(node => typeof node.x !== 'number' || !Number.isFinite(node.x) || typeof node.y !== 'number' || !Number.isFinite(node.y))) throw new Error('Cannot safely place an edited Canvas card with invalid coordinates.');
-    const freshIds = new Set((fresh.nodes ?? []).map(node => node.id));
+    const nodes = currentNodes.filter(node => chosen.has(node.id));
+    const positions = nodes.map(node => {
+        const { x, y } = node;
+        if (typeof x !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)) {
+            throw new Error('Cannot safely place an edited Canvas card with invalid coordinates.');
+        }
+        return { node, x };
+    });
+    const freshNodes = canvasNodes(fresh);
+    const freshIds = new Set(freshNodes.map(node => node.id));
     if (nodes.some(node => freshIds.has(node.id))) throw new Error('Cannot safely copy Canvas cards with conflicting IDs.');
-    const maxX = Math.max(0, ...(fresh.nodes ?? []).map(node => Number(node.x ?? 0) + Number(node.width ?? 0)));
-    const minX = Math.min(0, ...nodes.map(node => Number(node.x ?? 0)));
-    const shifted = nodes.map(node => ({ ...node, x: Number(node.x ?? 0) + maxX - minX + 180 }));
-    return { data: { ...current, nodes: [...(fresh.nodes ?? []), ...shifted], edges: [...(fresh.edges ?? []), ...carriedEdges] }, nodes: nodes.length, edges: carriedEdges.length };
+    const maxX = Math.max(0, ...freshNodes.map(({ x = 0, width = 0 }) => {
+        const right = Number(x) + Number(width);
+        if (!Number.isFinite(right)) throw new Error('Cannot safely place cards beside an invalid Canvas.');
+        return right;
+    }));
+    const minX = Math.min(0, ...positions.map(({ x }) => x));
+    const shifted = positions.map(({ node, x }) => ({ ...node, x: x + maxX - minX + 180 }));
+    return { data: { ...current, nodes: [...freshNodes, ...shifted], edges: [...canvasEdges(fresh), ...carriedEdges] }, nodes: nodes.length, edges: carriedEdges.length };
 }
 
 /** Follow Obsidian note, Canvas and folder renames without losing the baseline. */

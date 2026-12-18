@@ -374,14 +374,20 @@ export class BookDesignerModal extends Modal {
         }
     }
 
+    private noteClass(fm: Record<string, unknown> | undefined, classKey: string): unknown {
+        if (!fm) return undefined;
+        // Prefer the author's mapping, then the two historical spellings.
+        return fm[classKey] || fm.Class || fm.class;
+    }
+
     private planChapters(rows: BuilderEntry[], files: TFile[], classKey: string) {
         const starts = activeStarts(this.draft);
         if (!starts || !rows.length) return { chapters:[], existingTitles:[] };
         const context = bookChapterContext(this.getSelectedBook());
         const scenes = files.flatMap(file => {
             const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
-            const kind = String(fm?.[classKey] || fm?.Class || fm?.class || '').toLowerCase();
-            return kind === 'scene' ? [{ path:file.path, name:file.basename, rawFrontmatter:fm }] : [];
+            const kind = this.noteClass(fm, classKey);
+            return String(kind).toLowerCase() === 'scene' ? [{ path:file.path, name:file.basename, rawFrontmatter:fm }] : [];
         }).sort((a,b) => compareManuscriptTitles(a.name,b.name));
         const existing = resolveChapters(scenes,context).chapters;
         const existingTitles = existing.map(c => c.title);
@@ -465,8 +471,7 @@ export class BookDesignerModal extends Modal {
             && getBookIdForPath(settings.books,f.path) === this.targetBookId);
         const classKey = authorKeyFor('Class',settings);
         const hasBeats = files.some(f => {
-            const fm = this.app.metadataCache.getFileCache(f)?.frontmatter;
-            return isStoryBeat(fm?.[classKey] || fm?.Class || fm?.class);
+            return isStoryBeat(this.noteClass(this.app.metadataCache.getFileCache(f)?.frontmatter, classKey));
         });
         const system = resolveBeatModelForBook(book || null);
         const workspace = book?.beatWorkspace;

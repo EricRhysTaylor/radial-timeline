@@ -1724,7 +1724,7 @@ export default class RadialTimelinePlugin extends Plugin {
         const files = this.snapshotFiles();
         const snapshot = await readSnapshot(files, path);
         let before = '';
-        let fileBefore: Record<string, unknown> | null = null;
+        let saved = false;
         // One change of the whole settings at a time: a file arriving from another computer waits for the
         // restore, and the restore waits for one being taken in (onExternalSettingsChange).
         const previous = this.externalSettingsChange;
@@ -1738,8 +1738,27 @@ export default class RadialTimelinePlugin extends Plugin {
                 await this.saveInFlight?.catch(() => undefined); // SAFE: a failed save already raised its own Notice (notifySaveFailure)
                 const read = await this.readPersistedSettings();
                 if (read.kind !== 'loaded') throw new Error(t('ui.main.settingsSnapshotNoFile'));
-                fileBefore = read.data;
                 before = await takeSnapshot(files, 'before-restore', read.data, new Date());
+                // Sync can replace data.json while its callback waits behind this restore.
+                // Finish slow backup work first, then check the file again before saving.
+                await this.snapshotSettingsIfDue();
+                const guard = async (applied: boolean) => {
+                    const latest = await this.readPersistedSettings();
+                    if (latest.kind === 'loaded' && isSameAsLastPersisted(persistedJson(read.data), latest.data)) return;
+                    this.saveDeferredByReload = false;
+                    if (applied) {
+                        const rollback = restoredSettings(read.data, {
+                            communityShare: this.settings.communityShare,
+                            writingSessions: this.settings.writingSessions,
+                        });
+                        await this.loadSettingsFromAnotherComputer({ kind: 'loaded', data: rollback }, 'restore');
+                        this.lastPersistedJson = persistedJson(read.data);
+                    }
+                    if (latest.kind === 'loaded') await this.loadSettingsFromAnotherComputer(latest);
+                    this.saveDeferredByReload = false;
+                    throw new Error(t('ui.main.settingsRestoreChanged'));
+                };
+                await guard(false);
                 // Kept as they are in memory, not in data.json: a running writing session saves its words only
                 // every 30 seconds.
                 const current = JSON.parse(JSON.stringify({
@@ -1747,12 +1766,18 @@ export default class RadialTimelinePlugin extends Plugin {
                     writingSessions: this.settings.writingSessions,
                 })) as Record<string, unknown>; // SAFE: a plain copy of two settings objects
                 await this.loadSettingsFromAnotherComputer({ kind: 'loaded', data: restoredSettings(snapshot, current) }, 'restore');
+                await guard(true);
                 loaded = true;
+                this.settingsReloading = false;
+                this.saveDeferredByReload = false;
+                // Keep callbacks queued until the verified write finishes.
+                saved = await this.saveSettings().then(() => true, () => false); // SAFE: notifySaveFailure explains the failure
+                if (!saved) this.lastPersistedJson = persistedJson(read.data);
             } finally {
                 this.settingsReloading = false;
                 const deferred = this.saveDeferredByReload;
                 this.saveDeferredByReload = false;
-                // A restore that loaded is saved below. One that didn't still saves a change made meanwhile.
+                // A failed restore still saves a change made meanwhile unless Sync superseded it.
                 if (!loaded && deferred) await this.saveSettings().catch(() => undefined); // SAFE: notifySaveFailure already told the author
             }
         })();
@@ -1762,10 +1787,6 @@ export default class RadialTimelinePlugin extends Plugin {
         } finally {
             if (this.externalSettingsChange === run) this.externalSettingsChange = null;
         }
-        // The restored settings are loaded; this writes them to data.json.
-        const saved = await this.saveSettings().then(() => true, () => false); // SAFE: notifySaveFailure already told the author why
-        // Not written: data.json still holds the settings from before the restore.
-        if (!saved && fileBefore) this.lastPersistedJson = persistedJson(fileBefore);
         return { before, saved };
     }
 
@@ -1866,7 +1887,13 @@ export default class RadialTimelinePlugin extends Plugin {
             await this.snapshotSettingsBeforeSync(JSON.parse(ownPersisted) as Record<string, unknown>); // SAFE: persistedJson wrote this text from the settings object
         }
         try {
-            await this.loadSettings({ kind: 'loaded', data: withViewStateOf(live, read.data) });
+            const incoming = withViewStateOf(live, read.data);
+            // A stale view folder would otherwise seed a new book in an empty restore.
+            if (source === 'restore' && Array.isArray(read.data.books) && !read.data.books.length) {
+                incoming.sourcePath = '';
+                delete incoming.activeBookId;
+            }
+            await this.loadSettings({ kind: 'loaded', data: incoming });
             // What this computer last read is the other computer's file, as it arrived.
             this.lastPersistedJson = persistedJson(read.data);
             this.settings = replaceSettingsInPlace(live, this.settings);

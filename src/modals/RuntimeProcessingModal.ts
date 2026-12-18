@@ -60,6 +60,7 @@ export class RuntimeProcessingModal extends ErtModal {
     private selectedSubplot: string = '';
     private overrideExisting: boolean = false;
     private selectedMode: RuntimeMode = 'local';
+    private displayedProvider = '';
     // Todo is included: a Todo scene with text still has a runtime, and empty placeholders are skipped anyway
     private statusFilters: RuntimeStatusFilters = {
         includeTodo: true,
@@ -323,6 +324,11 @@ export class RuntimeProcessingModal extends ErtModal {
             .setButtonText(t('sceneAnalysis.runtimeModal.buttons.estimate'))
             .setCta()
             .onClick(async () => {
+                if (this.selectedMode === 'ai' && this.displayedProvider !== this.getProviderLabel()) {
+                    updateMode();
+                    new Notice(t('sceneAnalysis.runtime.notices.contextChanged'));
+                    return;
+                }
                 await this.startProcessing();
             });
 
@@ -464,6 +470,7 @@ export class RuntimeProcessingModal extends ErtModal {
                 break;
             case 'ai': {
                 const provider = this.getProviderLabel();
+                this.displayedProvider = provider;
                 description = provider ? t('sceneAnalysis.runtimeModal.modes.aiDesc', { provider }) : '';
                 break;
             }
@@ -692,7 +699,7 @@ export class RuntimeProcessingModal extends ErtModal {
         this.aiJob?.setProgress(position);
     }
 
-    private requestAbort(): void {
+    public requestAbort(): void {
         if (!this.abortController || this.abortController.signal.aborted) return;
         this.abortController.abort();
         this.aiJob?.markStopping();

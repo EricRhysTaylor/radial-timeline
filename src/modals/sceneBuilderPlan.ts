@@ -54,11 +54,15 @@ export function planEntries(draft: BuilderDraft, names: Map<number,string>, exis
     let offset = 0;
     if (grouped) for (const value of taken) offset = Math.max(offset, Math.floor(value));
     let next = 1;
-    return rows.map((row,i) => {
+    const planned: BuilderEntry[] = [];
+    for (const [i, row] of rows.entries()) {
         next = Math.max(next, offset + 1 + Math.round(i * span / Math.max(1,count - 1)));
-        while (taken.has(next)) next++;
-        return { ...row, number: next++ };
-    });
+        // A long numeric title can exceed the point where next++ advances.
+        while (Number.isSafeInteger(next) && taken.has(next)) next++;
+        if (!Number.isSafeInteger(next)) return [];
+        planned.push({ ...row, number: next++ });
+    }
+    return planned;
 }
 
 export function renderEntry(template: string, draft: BuilderDraft, row: BuilderEntry, when: string) {

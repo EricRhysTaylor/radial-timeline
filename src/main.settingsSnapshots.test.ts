@@ -42,7 +42,7 @@ const DATA = '.obsidian/plugins/radial-timeline/data.json';
 const COPY = `${SETTINGS_SNAPSHOT_FOLDER}/settings 2026-12-01.json`;
 
 /** `gone`: files a listing still names after Sync removed them, as when another computer trashed them. */
-function makePlugin(files: Map<string, string>, folders: Set<string>, { gone = [] as string[] } = {}) {
+function makePlugin(files: Map<string, string>, folders: Set<string>, { gone = [] as string[], afterWrite = (_path: string) => {} } = {}) {
     const childrenOf = (path: string) => [...files.keys(), ...gone].filter(file => file.startsWith(`${path}/`) && !file.slice(path.length + 1).includes('/'));
     const adapter = {
         exists: async (path: string) => files.has(path) || folders.has(path),
@@ -51,7 +51,7 @@ function makePlugin(files: Map<string, string>, folders: Set<string>, { gone = [
             if (body === undefined) throw new Error(`no file ${path}`);
             return body;
         },
-        write: async (path: string, body: string) => { files.set(path, body); },
+        write: async (path: string, body: string) => { files.set(path, body); afterWrite(path); },
         // The missing-settings check lists the vault root; the copies list their own folder.
         list: async (path: string) => ({ files: path === '/' ? [] : childrenOf(path), folders: [] }),
         mkdir: async (path: string) => { folders.add(path); },
@@ -282,6 +282,66 @@ describe('Restore settings', () => {
         await expect(plugin.restoreSettingsSnapshot(COPY)).rejects.toThrow('copy will not load');
 
         expect(bookTitle(files.get(DATA))).toBe('Changed meanwhile');
+    });
+
+    it('does not seed a book from the live folder when restoring an empty library', async () => {
+        const files = new Map([[DATA, settingsFile('Now')], [COPY, JSON.stringify({ books: [], sourcePath: '' })]]);
+        const plugin = makePlugin(files, new Set([SETTINGS_SNAPSHOT_FOLDER]));
+        await plugin.loadSettings();
+        await plugin.restoreSettingsSnapshot(COPY);
+        expect(plugin.settings.books).toEqual([]);
+        expect(JSON.parse(files.get(DATA)!).books).toEqual([]);
+    });
+
+    it('preserves unsaved session words when the file vanishes while applying a restore', async () => {
+        const files = new Map([[DATA, settingsFile('Now')], [COPY, settingsFile('December')]]);
+        const plugin = makePlugin(files, new Set([SETTINGS_SNAPSHOT_FOLDER]));
+        await plugin.loadSettings();
+        plugin.settings.writingSessions = { history: [{ id: 'unsaved' }] } as never; // SAFE: minimal session history
+        const load = plugin.loadSettings.bind(plugin);
+        vi.spyOn(plugin, 'loadSettings').mockImplementationOnce(async read => {
+            await load(read);
+            files.delete(DATA);
+        });
+        await expect(plugin.restoreSettingsSnapshot(COPY)).rejects.toThrow('changed');
+        expect(files.has(DATA)).toBe(false);
+        expect(plugin.settings.books[0].title).toBe('Now');
+        expect(plugin.settings.writingSessions?.history).toEqual([{ id: 'unsaved' }]);
+    });
+
+    it('reloads the incoming file if Sync arrives while applying the copy', async () => {
+        const files = new Map([[DATA, settingsFile('Now')], [COPY, settingsFile('December')]]);
+        const plugin = makePlugin(files, new Set([SETTINGS_SNAPSHOT_FOLDER]));
+        await plugin.loadSettings();
+        const load = plugin.loadSettings.bind(plugin);
+        vi.spyOn(plugin, 'loadSettings').mockImplementationOnce(async read => {
+            await load(read);
+            files.set(DATA, settingsFile('Laptop'));
+            void plugin.saveSettings();
+        });
+        await expect(plugin.restoreSettingsSnapshot(COPY)).rejects.toThrow('changed');
+        expect(bookTitle(files.get(DATA))).toBe('Laptop');
+        expect(plugin.settings.books[0].title).toBe('Laptop');
+        await plugin.saveSettings();
+        expect(bookTitle(files.get(DATA))).toBe('Laptop');
+    });
+
+    it('leaves an incoming Sync change intact when it arrives during the recovery copy', async () => {
+        const files = new Map([[DATA, settingsFile('Now')], [COPY, settingsFile('December')]]);
+        let arriving: Promise<void> | undefined;
+        const plugin = makePlugin(files, new Set([SETTINGS_SNAPSHOT_FOLDER]), {
+            afterWrite(path) {
+                if (path.endsWith('before restore.json')) {
+                    files.set(DATA, settingsFile('Laptop'));
+                    arriving = plugin.onExternalSettingsChange();
+                }
+            },
+        });
+        await plugin.loadSettings();
+        await expect(plugin.restoreSettingsSnapshot(COPY)).rejects.toThrow('changed');
+        await arriving;
+        expect(bookTitle(files.get(DATA))).toBe('Laptop');
+        expect(plugin.settings.books[0].title).toBe('Laptop');
     });
 
     it('waits for settings arriving from another computer before it restores', async () => {

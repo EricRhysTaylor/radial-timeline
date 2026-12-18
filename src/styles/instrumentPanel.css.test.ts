@@ -944,6 +944,52 @@ describe('Instrument Panel scope and page previews', () => {
     });
 
 
+    it('keeps the active book shortcut and wheel on the shared panel controls', () => {
+        const book = [...settings, cascadeNode('div', 'ert-community-book-header')];
+        const shortcut = cascadeNode('button', 'ert-community-book-header__shortcut');
+        expect(cascade([...book, shortcut], ['display', 'gap', 'font-size']).won).toEqual({
+            display: 'inline-flex', gap: 'var(--ert-gap-xs)', 'font-size': 'var(--ert-control-font-size)',
+        });
+        const wheel = [...settings, cascadeNode('div', 'ert-community-wheel-card')];
+        expect(cascade(wheel, ['border-radius', 'padding']).won)
+            .toEqual({ 'border-radius': 'var(--ert-panel-radius)', padding: 'var(--ert-pad-md)' });
+        expect(cascade([...wheel, cascadeNode('div', 'ert-community-wheel-card__text')], ['flex-direction', 'min-width']).won)
+            .toEqual({ 'flex-direction': 'column', 'min-width': '0' });
+    });
+
+    it('lets stacked Community rows size labels by content and keeps the default Settings basis', () => {
+        // The cascade helper includes the narrow container rule, but does not resolve inherited variables.
+        for (const section of ['ert-community-policy', 'ert-community-scene-text']) {
+            const root = [...settings, cascadeNode('div', 'ert-stack', section)];
+            expect(cascade(root, ['--ert-setting-info-basis']).won['--ert-setting-info-basis']).toBe('auto');
+        }
+        const info = [...settings, cascadeNode('div', 'setting-item'), cascadeNode('div', 'setting-item-info')];
+        expect(cascade(info, ['flex']).won.flex).toBe('1 1 var(--ert-setting-info-basis, 240px)');
+        expect(cascade(settings, ['--ert-setting-info-basis']).won['--ert-setting-info-basis']).toBeUndefined();
+    });
+
+    it('stacks the metadata label above its value and aligns the release count beside its title', () => {
+        const summary = (name: string) => cascade([...settings, cascadeNode('summary', 'ert-community-' + name + '__summary')],
+            ['display', 'gap', 'flex-direction', 'align-items', 'justify-content', 'list-style']).won;
+        expect(summary('metadata')).toMatchObject({
+            display: 'flex', 'flex-direction': 'column', gap: 'var(--ert-gap-2xs)', 'list-style': 'none',
+        });
+        expect(summary('released')).toMatchObject({
+            display: 'flex', 'align-items': 'center', 'justify-content': 'space-between', gap: 'var(--ert-gap-sm)', 'list-style': 'none',
+        });
+        const disabled = [...settings, cascadeNode('label', 'ert-community-checkbox', 'is-disabled')];
+        expect(cascade(disabled, ['cursor', 'opacity']).won).toEqual({ cursor: 'not-allowed', opacity: '0.55' });
+    });
+
+    it('reserves the Community warning edge for requests and waiting transfers', () => {
+        const edge = (...classes: string[]) => cascade([...settings, cascadeNode('div', 'setting-item', ...classes)],
+            ['border-left-width', 'border-left-color']).won;
+        const warning = { 'border-left-width': '3px', 'border-left-color': 'var(--ert-alert-warning-color)' };
+        expect(edge('ert-community-request')).toEqual(warning);
+        expect(edge('ert-community-transfer-card', 'ert-community-transfer-card--waiting')).toEqual(warning);
+        expect(edge('ert-community-released__item')).not.toMatchObject(warning);
+    });
+
     it('wraps the Writing Goals summary alongside the shared heading and chevron icons', () => {
         const summary = [...settings, cascadeNode('details', 'ert-goals-stats-details'), cascadeNode('summary', 'ert-goals-stats-summary')];
         expect(cascade([...summary, cascadeNode('span', 'ert-goals-stats-summary__copy')], ['flex-wrap', 'align-items']).won)

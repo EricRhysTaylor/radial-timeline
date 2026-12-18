@@ -142,4 +142,26 @@ describe('separate passage request', () => {
         expect(verifyPassages(data, response('C1.2', 'C1.1'))![key].map(r => r.quote)).toEqual([first, second]);
         expect(passageRequest(data).userInput).not.toContain('xxxx');
     });
+    it('omits findings whose scene has no searchable prose instead of mismatching a neighbor prefix', () => {
+        const points = passageFindings(pulseLinesFrom({
+            currentSceneAnalysis: ['Pin + / Notice the pin.'],
+            nextSceneAnalysis: ['Beep + / Module beeped.']
+        }));
+        const data = passageInput(points, {
+            current: '# Chapter 1\n<!-- comment only -->\n%%hidden%%',
+            next: 'The module beeped in the corridor.'
+        });
+        expect(data.scenes.map(s => s.scene)).toEqual(['next']);
+        expect(data.findings.map(f => f.scene)).toEqual(['next']);
+        expect(passageRequest(data).userInput).not.toContain('Notice the pin.');
+    });
+    it('preserves valid links on other findings when a comparison returns NONE with a stray companion ID', () => {
+        const points = passageFindings(pulseLinesFrom({
+            currentSceneAnalysis: ['Pin + / Notice the pin.', 'Continuity - / Compare pin and module.']
+        }));
+        const data = passageInput(points, { previous, current });
+        const links = verifyPassages(data, JSON.stringify({ F1: 'C2', F2: 'NONE', F2b: 'P1' }));
+        expect(links).toMatchObject({ [points[0].key]: [{ quote: second }] });
+        expect(links).not.toHaveProperty(points[1].key);
+    });
 });

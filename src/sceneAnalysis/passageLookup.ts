@@ -48,7 +48,12 @@ export function passageInput(findings: Finding[], bodies: Partial<Record<Role, s
         return paragraphs.length ? [{ scene, paragraphs, raw }] : [];
     });
     const evidence = new Map(scenes.map(s => [s.scene, evidenceIndex(s.paragraphs)]));
-    return { findings: findings.map(f => ({ ...f, ...evidence.get(f.scene)?.(f.text), comparison: comparison(f.text) })), scenes };
+    return {
+        findings: findings
+            .filter(f => evidence.has(f.scene))
+            .map(f => ({ ...f, ...evidence.get(f.scene)?.(f.text), comparison: comparison(f.text) })),
+        scenes
+    };
 }
 type Input = ReturnType<typeof passageInput>;
 
@@ -109,7 +114,10 @@ export function verifyPassages(input: Input, content: string): PassageLinks | un
         const companion = finding.comparison ? (answer as Record<string, unknown>)[finding.id + 'b'] : 'NONE';
         if (typeof selection !== 'string' || typeof companion !== 'string') return;
         if (selection === 'NONE') {
-            if (companion !== 'NONE') return;
+            if (companion !== 'NONE') {
+                invalid = true;
+                continue;
+            }
             links[finding.key] = [];
             continue;
         }

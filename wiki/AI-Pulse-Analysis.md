@@ -13,7 +13,7 @@ Pulse analyzes each scene with its previous and next scenes, then saves grades a
 
 ## AI activity and Stop
 
-Click the AI activity icon or run **Show AI activity** from the command palette. The panel shows active jobs, including Pulse, and the last run. Use **Open window** to return to a running job. **Stop** prevents further requests. Your provider may still charge for work already sent.
+Click the AI activity icon or run **Show AI activity** from the command palette. The panel shows active jobs, including Pulse, and the last run. When two jobs run at once, each counts only its own requests. Use **Open window** to return to a running job. **Stop** prevents further requests. Your provider may still charge for work already sent.
 
 If a run stops because the provider rejects a key, follow the link to AI settings and check the saved key before trying again. A series of failed calls can also stop a batch early. Read the reason in the panel before starting another run.
 

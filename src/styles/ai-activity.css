@@ -1,0 +1,187 @@
+/* AI activity: the status bar icon and its panel.
+   Both sit outside .ert-ui (the status bar, and a panel on the body), so
+   they use Obsidian's own tokens, not the --ert-* ones. */
+
+.status-bar-item.ert-ai-activity-chip {
+  display: none;
+  align-items: center;
+  gap: var(--size-2-3);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.status-bar-item.ert-ai-activity-chip.is-running,
+.status-bar-item.ert-ai-activity-chip.is-stopped {
+  display: inline-flex;
+}
+
+.status-bar-item.ert-ai-activity-chip.is-running {
+  color: var(--text-accent);
+  background: color-mix(in srgb, var(--interactive-accent) 18%, transparent);
+}
+
+.status-bar-item.ert-ai-activity-chip.is-stopped {
+  color: var(--text-warning);
+  background: color-mix(in srgb, var(--text-warning) 18%, transparent);
+}
+
+.status-bar-item.ert-ai-activity-chip.is-open,
+.status-bar-item.ert-ai-activity-chip:hover {
+  background: color-mix(in srgb, currentColor 26%, transparent);
+}
+
+.ert-ai-activity-ring {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.8;
+  stroke-linecap: round;
+}
+
+.ert-ai-activity-ring__track {
+  opacity: 0.28;
+}
+
+.ert-ai-activity-ring__arc {
+  transform-origin: 12px 12px;
+  transform: rotate(-90deg);
+  stroke-dasharray: var(--ert-ai-ring-fill, 22) 100;
+  transition: stroke-dasharray 0.4s ease-out;
+}
+
+/* A counted run: the arc is as long as the run has got, and breathes. */
+.ert-ai-activity-chip.is-running .ert-ai-activity-ring.is-fill .ert-ai-activity-ring__arc {
+  animation: ert-ai-ring-breathe 2s ease-in-out infinite;
+}
+
+/* A one-call run, or several runs: a short arc circles. */
+.ert-ai-activity-chip.is-running .ert-ai-activity-ring.is-circle .ert-ai-activity-ring__arc {
+  animation: ert-ai-ring-circle 2.4s linear infinite;
+}
+
+/* A stopped run: a full, still ring. */
+.ert-ai-activity-chip.is-stopped .ert-ai-activity-ring__arc {
+  stroke-dasharray: 100 100;
+}
+
+@keyframes ert-ai-ring-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+@keyframes ert-ai-ring-circle {
+  from { transform: rotate(-90deg); }
+  to { transform: rotate(270deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ert-ai-activity-chip .ert-ai-activity-ring .ert-ai-activity-ring__arc {
+    animation: none;
+    transition: none;
+  }
+}
+
+.ert-ai-activity-panel {
+  position: fixed;
+  right: var(--size-4-3);
+  bottom: var(--ert-ai-panel-bottom, var(--size-4-8));
+  /* Above an open window (modal), so the command can stop a run while its
+     window is open; below notices and menus. */
+  z-index: calc(var(--layer-modal) + 1);
+  width: min(330px, calc(100vw - var(--size-4-6)));
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-3);
+  padding: var(--size-4-3) var(--size-4-4);
+  background: var(--background-secondary);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-s);
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+}
+
+.ert-ai-activity-panel__title {
+  font-weight: var(--font-semibold);
+}
+
+.ert-ai-activity-job {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2-3);
+}
+
+.ert-ai-activity-job + .ert-ai-activity-job {
+  padding-top: var(--size-4-3);
+  border-top: var(--border-width) solid var(--background-modifier-border);
+}
+
+.ert-ai-activity-job__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--size-4-2);
+}
+
+.ert-ai-activity-job__name {
+  font-weight: var(--font-semibold);
+}
+
+.ert-ai-activity-job__elapsed,
+.ert-ai-activity-job__line,
+.ert-ai-activity-panel__note {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  line-height: var(--line-height-tight);
+}
+
+.ert-ai-activity-job__elapsed {
+  font-variant-numeric: tabular-nums;
+}
+
+.ert-ai-activity-job__bar {
+  height: var(--size-2-2);
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-border);
+  overflow: hidden;
+}
+
+.ert-ai-activity-job__bar-fill {
+  width: var(--ert-ai-bar-width, 0%);
+  height: 100%;
+  border-radius: var(--radius-s);
+  background: var(--interactive-accent);
+  transition: width 0.3s ease-out;
+}
+
+.ert-ai-activity-job__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--size-4-2);
+}
+
+.ert-ai-activity-panel__last {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2-2);
+}
+
+.ert-ai-activity-panel__stop-reason {
+  color: var(--text-warning);
+  font-size: var(--font-ui-smaller);
+  line-height: var(--line-height-tight);
+}
+
+.ert-ai-activity-panel__log {
+  align-self: flex-start;
+  font-size: var(--font-ui-smaller);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ert-ai-activity-job__bar-fill {
+    transition: none;
+  }
+}

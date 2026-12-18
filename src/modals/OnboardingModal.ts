@@ -50,6 +50,8 @@ import { countSceneNotes, discoverOnboardingCandidates, type OnboardingCandidate
 import { missingOutlineText, renderScrivenerExportHelp, renderScrivenerProblems, renderScrivenerReview, renderSourceParts, type ScrivenerReviewState } from './OnboardingScrivenerReview';
 import { STAGE_ORDER, type Stage } from '../utils/constants';
 import type { AIProviderId } from '../ai/types';
+import type { AiJobHandle } from '../ai/activity/aiActivity';
+import type { BatchStop } from '../ai/runtime/batchGuard';
 import { forecastOnboardingTokens, forecastOnboardingCost } from '../onboarding/costForecast';
 import { formatApproxUsdCost } from '../ai/cost/estimateCorpusCost';
 import {
@@ -1057,6 +1059,31 @@ export class OnboardingModal extends Modal {
     });
   }
 
+  /**
+   * One AI stage of the import, shown on the status bar icon while it runs.
+   * Closing this window ends its run, so the panel offers Stop and no window
+   * to reopen. Call it right after the stage makes its abort controller.
+   */
+  private async withAiJob<T>(work: (job: AiJobHandle) => Promise<T>, stoppedItself?: () => BatchStop | null): Promise<T> {
+    const controller = this.abortController;
+    const job = this.plugin.aiActivity.begin({
+      name: t('ui.aiActivity.jobNames.onboarding'),
+      features: ['Onboarding'],
+      stop: () => controller?.abort(),
+    });
+    controller?.signal.addEventListener('abort', () => job.markStopping());
+    let failed = true;
+    try {
+      const result = await work(job);
+      failed = false;
+      return result;
+    } finally {
+      const stop = stoppedItself?.() ?? null;
+      if (stop) job.end('stoppedItself', stop.message, stop.reason);
+      else job.end(controller?.signal.aborted ? 'stopped' : failed ? 'failed' : 'finished');
+    }
+  }
+
   /** AI auto-split: propose breaks for unmarked files, then return to Confirm scenes. */
   private async runSplitProposal(): Promise<void> {
     const plans = [...this.splitPlans.values()];
@@ -1073,13 +1100,16 @@ export class OnboardingModal extends Modal {
     const actions = contentEl.createDiv({ cls: 'ert-modal-actions' });
     new ButtonComponent(actions).setButtonText(t('ui.onboardingModal.abort')).setDestructive().onClick(() => this.abortController?.abort());
 
-    this.splitOutcomes = await this.service.proposeSplits(plans, {
-      signal: this.abortController.signal,
+    const signal = this.abortController.signal;
+    const batchStop: { stopped: BatchStop | null } = { stopped: null };
+    this.splitOutcomes = await this.withAiJob(() => this.service.proposeSplits(plans, {
+      signal,
+      onBatchStop: (stop) => { batchStop.stopped = stop; },
       onProgress: (current, total, title) => {
         statusEl.setText(t('ui.onboardingModal.splittingProgress', { current, total, title }));
         barFill.setCssStyles({ width: `${total > 0 ? Math.round((current / total) * 100) : 0}%` }); // SAFE: progress width
       },
-    });
+    }), () => batchStop.stopped);
 
     this.showSplitCheckpoint();
   }
@@ -1121,29 +1151,35 @@ export class OnboardingModal extends Modal {
     new ButtonComponent(actions).setButtonText(t('ui.onboardingModal.abort')).setDestructive().onClick(() => this.abortController?.abort());
     // (setDestructive is the Obsidian ButtonComponent API for the muted-danger style.)
 
-    // Survey is skipped on resume when one already exists.
-    const batchStop: { message: string | null } = { message: null };
-    const onBatchStop = (message: string) => { batchStop.message = message; };
-    this.survey = this.survey ?? await this.service.survey(model, { signal: this.abortController.signal, onBatchStop });
+    const signal = this.abortController.signal;
+    const batchStop: { stopped: BatchStop | null } = { stopped: null };
+    const onBatchStop = (stop: BatchStop) => { batchStop.stopped = stop; };
+    await this.withAiJob(async (job) => {
+      // Survey is skipped on resume when one already exists.
+      this.survey = this.survey ?? await this.service.survey(model, { signal, onBatchStop });
 
-    // Resume: scenes already extracted in an interrupted run are reused.
-    const reuse = new Map(
-      this.proposals
-        .filter((proposal) => proposal.frontmatter)
-        .map((proposal) => [proposal.sourceRef, proposal] as const)
-    );
-    if (!batchStop.message) {
+      // Resume: scenes already extracted in an interrupted run are reused.
+      const reuse = new Map(
+        this.proposals
+          .filter((proposal) => proposal.frontmatter)
+          .map((proposal) => [proposal.sourceRef, proposal] as const)
+      );
+      // A survey that stopped itself, or that the author stopped, sends no
+      // scenes. Reading on after Stop would return no scenes and replace the
+      // ones an earlier run already read and paid for.
+      if (batchStop.stopped || signal.aborted) return;
       this.proposals = await this.service.extractScenes(model, this.survey, {
-        signal: this.abortController.signal,
+        signal,
         publishStage: this.publishStage,
         reuse,
         onBatchStop,
         onProgress: (current, total, title) => {
+          job.setProgress(current, total);
           statusEl.setText(t('ui.onboardingModal.extractingProgress', { current, total, title }));
           barFill.setCssStyles({ width: `${total > 0 ? Math.round((current / total) * 100) : 0}%` }); // SAFE: progress width
         },
       });
-    }
+    }, () => batchStop.stopped);
 
     if (this.abortController.signal.aborted) {
       // Keep the partial work — reopening the command resumes from here.
@@ -1156,14 +1192,14 @@ export class OnboardingModal extends Modal {
       return;
     }
 
-    if (batchStop.message) {
+    if (batchStop.stopped) {
       // The run stopped itself. Like Stop, the scenes already read are kept
       // and the command resumes from them; Review would only offer importing
       // part of the book or throwing the paid work away.
       this.persistSession('confirm');
       this.renderMessage(
         t('ui.onboardingModal.extractionStoppedTitle'),
-        t('ui.onboardingModal.extractionStoppedBody', { reason: batchStop.message }),
+        t('ui.onboardingModal.extractionStoppedBody', { reason: batchStop.stopped.message }),
         true
       );
       return;
@@ -1420,15 +1456,18 @@ export class OnboardingModal extends Modal {
       const abortRow = contentEl.createDiv({ cls: 'ert-modal-actions' });
       new ButtonComponent(abortRow).setButtonText(t('ui.onboardingModal.abort')).setDestructive().onClick(() => this.abortController?.abort());
 
-      this.entityProposals = await this.service.enrichEntities(this.proposals, {
+      const signal = this.abortController.signal;
+      const batchStop: { stopped: BatchStop | null } = { stopped: null };
+      this.entityProposals = await this.withAiJob(() => this.service.enrichEntities(this.proposals, {
         kinds,
         generateSummaries: true,
-        signal: this.abortController.signal,
+        signal,
+        onBatchStop: (stop) => { batchStop.stopped = stop; },
         onProgress: (current, total, name) => {
           statusEl.setText(t('ui.onboardingModal.summarizingProgress', { current, total, name }));
           barFill.setCssStyles({ width: `${total > 0 ? Math.round((current / total) * 100) : 0}%` }); // SAFE: progress width
         },
-      });
+      }), () => batchStop.stopped);
       if (this.abortController.signal.aborted) {
         this.showReviewCheckpoint();
         return;

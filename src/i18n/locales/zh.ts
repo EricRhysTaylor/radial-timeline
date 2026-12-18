@@ -7409,10 +7409,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             sourceFolderNotSet: '未设置活动书籍的源文件夹。',
             bookMetaExists: '书籍详情已存在。',
         },
-        statusBarService: {
-            clickToViewProgress: '点击查看进度',
-            sceneBeatsProgress: '场景节拍：{{current}}/{{total}}（{{percentage}}%）',
-        },
         subplotKeyController: {
             ringKey: '环图例',
             outerToInner: '外 → 内',

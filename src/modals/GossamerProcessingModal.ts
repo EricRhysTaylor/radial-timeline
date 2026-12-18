@@ -16,6 +16,7 @@ import { checkAiAction } from '../ui/aiSetup';
 import { getModelDisplayName } from '../utils/modelResolver';
 import { SimulatedProgress } from '../utils/simulatedProgress';
 import type { AIRunAdvancedContext } from '../ai/types';
+import type { AiJobHandle } from '../ai/activity/aiActivity';
 import {
     type GossamerCacheWindow,
     formatGossamerCacheClock,
@@ -61,6 +62,8 @@ export class GossamerProcessingModal extends ErtModal {
     private readonly onConfirm: (options: AnalysisOptions) => Promise<void>;
 
     public isProcessing: boolean = false;
+    /** This run's entry in the AI activity record, from the moment its call starts. */
+    private aiJob: AiJobHandle | null = null;
     public analysisOptions: AnalysisOptions = {
         requestScores: true
     };
@@ -228,6 +231,8 @@ export class GossamerProcessingModal extends ErtModal {
             await this.onConfirm(this.analysisOptions);
         } catch (error) {
             console.error('[Gossamer AI] Processing error:', error);
+            this.aiJob?.end('failed');
+            this.aiJob = null;
         }
     }
 
@@ -325,6 +330,7 @@ export class GossamerProcessingModal extends ErtModal {
             return;
         }
         this.stopRequested = true;
+        this.aiJob?.markStopping();
         this.stopButtonEl?.setDisabled(true);
         this.setStatus(t('gossamer.processingModal.stopping'));
     }
@@ -458,6 +464,13 @@ export class GossamerProcessingModal extends ErtModal {
         this.timerInterval = undefined;
         this.lastElapsedSeconds = undefined;
         this.apiCallStartTime = Date.now();
+        // One call, so the status bar shows the run without a count. This
+        // window cannot be reopened on a run in progress, so the panel offers Stop only.
+        this.aiJob ??= this.plugin.aiActivity.begin({
+            name: t('ui.aiActivity.jobNames.gossamer'),
+            features: ['Gossamer'],
+            stop: () => { void this.requestStop(); }
+        });
 
         if (this.apiStatusEl) {
             this.apiStatusEl.empty();
@@ -687,6 +700,8 @@ export class GossamerProcessingModal extends ErtModal {
         if (this.timerInterval !== undefined) window.clearInterval(this.timerInterval);
         this.timerInterval = undefined;
         this.isProcessing = false;
+        this.aiJob?.end(success ? 'finished' : this.stopRequested ? 'stopped' : 'failed');
+        this.aiJob = null;
 
         if (this.statusTextEl) {
             this.statusTextEl.setText(success && this.lastElapsedSeconds

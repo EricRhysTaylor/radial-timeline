@@ -238,7 +238,9 @@ export async function runSynopsisBatch(
         const reason = batchGuard.recordFailure(failure);
         if (reason) {
             batchStopped = true;
-            modal.addError(announceBatchStop(reason));
+            const message = announceBatchStop(reason);
+            modal.addError(message);
+            modal.noteStoppedItself({ reason, message });
         }
     };
 
@@ -309,7 +311,9 @@ export async function runSynopsisBatch(
                         modal.addWarning(t('sceneAnalysis.synopsis.aiErrors.synopsisPaused'));
                     } else if (stop) {
                         batchStopped = true;
-                        modal.addError(announceBatchStop(stop));
+                        const message = announceBatchStop(stop);
+                        modal.addError(message);
+                        modal.noteStoppedItself({ reason: stop, message });
                     }
                     console.warn(`Synopsis generation failed for ${sceneName}:`, synErr);
                     const reason = explainSummaryRefreshFailure(synErr, {

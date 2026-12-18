@@ -17,7 +17,7 @@ import { completeImportedScene } from '../timetable/sceneIntakeTemplate';
 import { normalizePath, TFile, TFolder } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { getAIClient } from '../ai/runtime/aiClient';
-import { AiBatchGuard, announceBatchStop, batchFailureFromError, type BatchFailure } from '../ai/runtime/batchGuard';
+import { AiBatchGuard, announceBatchStop, batchFailureFromError, type BatchFailure, type BatchStop } from '../ai/runtime/batchGuard';
 import { validateAiSettings } from '../ai/settings/validateAiSettings';
 import { getCredential } from '../ai/credentials/credentials';
 import type { AIProviderId } from '../ai/types';
@@ -212,14 +212,16 @@ export interface ExtractOptions {
   reuse?: Map<string, SceneProposal>;
   /**
    * The run stopped itself (a rejected key, a spending cap, or failures in a
-   * row). Called once with the message the author was shown, so the caller
-   * can keep the session resumable instead of moving on to review.
+   * row). Called once with the reason and the message the author was shown,
+   * so the caller can keep the session resumable instead of moving on to review.
    */
-  onBatchStop?: (message: string) => void;
+  onBatchStop?: (stop: BatchStop) => void;
 }
 
 export interface SplitOptions {
   signal?: AbortSignal;
+  /** The stage stopped itself: called once with the reason and the message shown. */
+  onBatchStop?: (stop: BatchStop) => void;
   onProgress?: (current: number, total: number, title: string) => void;
 }
 
@@ -232,6 +234,8 @@ export interface EnrichOptions {
    */
   generateSummaries: boolean;
   signal?: AbortSignal;
+  /** The stage stopped itself: called once with the reason and the message shown. */
+  onBatchStop?: (stop: BatchStop) => void;
   onProgress?: (current: number, total: number, name: string) => void;
 }
 
@@ -477,7 +481,7 @@ export class OnboardingService {
     const checkFailure = (failure: BatchFailure): void => {
       if (options.signal?.aborted) return;
       const reason = new AiBatchGuard().recordFailure(failure);
-      if (reason) options.onBatchStop?.(announceBatchStop(reason));
+      if (reason) options.onBatchStop?.({ reason, message: announceBatchStop(reason) });
     };
     const surveyInput = sampled.map((scene) => ({
       opening: openingWords(scene.rawText, 40),
@@ -564,7 +568,7 @@ export class OnboardingService {
       const reason = batchGuard.recordFailure(failure);
       if (reason) {
         batchStop = announceBatchStop(reason);
-        options.onBatchStop?.(batchStop);
+        options.onBatchStop?.({ reason, message: batchStop });
       }
     };
 
@@ -697,7 +701,7 @@ export class OnboardingService {
       const reason = batchGuard.recordFailure(failure);
       if (reason) {
         stopped = true;
-        announceBatchStop(reason);
+        options.onBatchStop?.({ reason, message: announceBatchStop(reason) });
       }
     };
     for (let i = 0; i < targets.length; i++) {
@@ -832,7 +836,7 @@ export class OnboardingService {
       const reason = batchGuard.recordFailure(failure);
       if (reason) {
         stopped = true;
-        announceBatchStop(reason);
+        options.onBatchStop?.({ reason, message: announceBatchStop(reason) });
       }
     };
 

@@ -48,6 +48,9 @@ export class FakeElement {
     setting: FakeSetting | null = null;
     style: Record<string, string> = {};
     setCssStyles(styles: Record<string, string>): void { Object.assign(this.style, styles); }
+    /** Obsidian's `el.setCssProps`: the CSS custom properties set on the element. */
+    cssProps: Record<string, string> = {};
+    setCssProps(props: Record<string, string>): void { Object.assign(this.cssProps, props); }
     attributes: Record<string, string> = {};
     id = '';
     /** An `input`'s type, and a checkbox's state. */

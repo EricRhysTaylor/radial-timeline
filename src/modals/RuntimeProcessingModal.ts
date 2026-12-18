@@ -15,6 +15,8 @@ import type RadialTimelinePlugin from '../main';
 import { formatRuntimeValue, getRuntimeSettings } from '../utils/runtimeEstimator';
 import { isNonSceneItem } from '../utils/sceneHelpers';
 import type { AIRunAdvancedContext } from '../ai/types';
+import type { AiJobHandle, AiJobOutcome } from '../ai/activity/aiActivity';
+import type { BatchStop } from '../ai/runtime/batchGuard';
 import { redactSensitiveValue } from '../ai/credentials/redactSensitive';
 import { CANONICAL_PROVIDER_LABELS, getCanonicalAiSettings, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
 import { getLocalLlmSettings } from '../ai/localLlm/settings';
@@ -27,6 +29,8 @@ export type RuntimeMode = 'local' | 'ai';
 
 export interface RuntimeProcessResult {
     message?: string;
+    /** Why the run stopped itself (a rejected key, a spending cap, repeated failures). */
+    stoppedItself?: BatchStop;
     localTotalSeconds?: number;
     aiResult?: {
         success: boolean;
@@ -91,6 +95,12 @@ export class RuntimeProcessingModal extends ErtModal {
     private processedCount: number = 0;
     private runningTotalSeconds: number = 0;
     private abortController: AbortController | null = null;
+    /** This run's entry in the AI activity record, while an AI run is going. */
+    private aiJob: AiJobHandle | null = null;
+    /** What the progress view last showed: a window reopened mid-run shows the run where it is. */
+    private statusSnapshot: string | null = null;
+    private progressSnapshot: string | null = null;
+    private progressPercent = 0;
 
     constructor(
         app: App,
@@ -540,18 +550,25 @@ export class RuntimeProcessingModal extends ErtModal {
         this.processedCount = 0;
         this.runningTotalSeconds = 0;
         this.aiAdvancedContext = null;
+        this.statusSnapshot = null;
+        this.progressSnapshot = null;
+        this.progressPercent = 0;
 
         this.showProgressView();
 
         try {
             const subplotFilter = this.selectedScope === 'subplot' ? this.selectedSubplot : undefined;
             const result = await this.onProcess(this.selectedScope, subplotFilter, this.overrideExisting, this.statusFilters, this.selectedMode);
+            const stoppedItself = result && typeof result === 'object' ? result.stoppedItself : undefined;
+            if (stoppedItself) this.endAiJob('stoppedItself', stoppedItself);
+            else this.endAiJob(this.abortController?.signal.aborted ? 'stopped' : 'finished');
             if (result && typeof result === 'object') {
                 this.showCompletionSummary(result.message ?? t('sceneAnalysis.runtimeModal.completion.successMessage'), result.aiResult);
             } else {
                 this.showCompletionSummary(t('sceneAnalysis.runtimeModal.completion.successMessage'));
             }
         } catch (error) {
+            this.endAiJob(this.abortController?.signal.aborted ? 'stopped' : 'failed');
             if (this.abortController?.signal.aborted) {
                 this.showCompletionSummary(t('sceneAnalysis.runtimeModal.completion.aborted'));
             } else {
@@ -579,7 +596,7 @@ export class RuntimeProcessingModal extends ErtModal {
         header.createSpan({ cls: 'ert-modal-badge', text: t('sceneAnalysis.runtimeModal.badgeRuntimeEstimator', { mode: modeLabel }) });
         header.createDiv({ cls: 'ert-modal-title', text: t('sceneAnalysis.runtimeModal.titleProgress') });
         this.statusTextEl = contentEl.createDiv({ cls: 'ert-modal-subtitle' });
-        this.statusTextEl.setText(t('sceneAnalysis.runtimeModal.progress.initializing'));
+        this.statusTextEl.setText(this.statusSnapshot ?? t('sceneAnalysis.runtimeModal.progress.initializing'));
 
         // Progress card
         const progressCard = contentEl.createDiv({ cls: 'ert-panel ert-runtime-section' });
@@ -588,16 +605,19 @@ export class RuntimeProcessingModal extends ErtModal {
         const progressContainer = progressCard.createDiv({ cls: 'ert-pulse-progress-container' });
         const progressBg = progressContainer.createDiv({ cls: 'ert-pulse-progress-bg' });
         this.progressBarEl = progressBg.createDiv({ cls: 'ert-pulse-progress-bar' });
-        this.progressBarEl.setCssProps({ '--progress-width': '0%' });
+        this.progressBarEl.setCssProps({ '--progress-width': `${this.progressPercent}%` });
 
         this.progressTextEl = progressCard.createDiv({ cls: 'ert-pulse-progress-text' });
-        this.progressTextEl.setText(t('sceneAnalysis.runtimeModal.progress.sceneProgress', { current: 0, total: 0, percentage: 0 }));
+        this.progressTextEl.setText(this.progressSnapshot
+            ?? t('sceneAnalysis.runtimeModal.progress.sceneProgress', { current: 0, total: 0, percentage: 0 }));
 
         // Running total
         const totalSection = progressCard.createDiv({ cls: 'ert-runtime-running-total' });
         totalSection.createSpan({ text: t('sceneAnalysis.runtimeModal.progress.runningTotalLabel'), cls: 'ert-runtime-label' });
         this.runningTotalEl = totalSection.createSpan({ cls: 'ert-runtime-number' });
-        this.runningTotalEl.setText(t('sceneAnalysis.runtimeModal.progress.runningTotalDefault'));
+        this.runningTotalEl.setText(this.processedCount > 0
+            ? formatRuntimeValue(this.runningTotalSeconds)
+            : t('sceneAnalysis.runtimeModal.progress.runningTotalDefault'));
 
         // Queue container
         progressCard.createDiv({ cls: 'ert-runtime-queue' });
@@ -615,10 +635,7 @@ export class RuntimeProcessingModal extends ErtModal {
         new ButtonComponent(buttonRow)
             .setButtonText(t('sceneAnalysis.runtimeModal.buttons.abort'))
             .setDestructive()
-            .onClick(() => {
-                this.abortController?.abort();
-                new Notice(t('sceneAnalysis.runtimeModal.notices.aborting'));
-            });
+            .onClick(() => this.requestAbort());
 
         this.closeButton = new ButtonComponent(buttonRow)
             .setButtonText(t('sceneAnalysis.runtimeModal.buttons.close'))
@@ -631,17 +648,20 @@ export class RuntimeProcessingModal extends ErtModal {
         this.runningTotalSeconds += sceneRuntimeSeconds;
 
         const percentage = total > 0 ? Math.round((current / total) * 100) : 0;
+        this.progressPercent = percentage;
+        this.progressSnapshot = t('sceneAnalysis.runtimeModal.progress.sceneProgress', { current, total, percentage });
+        this.statusSnapshot = t('sceneAnalysis.runtimeModal.progress.processingScene', { sceneName });
 
         if (this.progressBarEl) {
             this.progressBarEl.style.setProperty('--progress-width', `${percentage}%`);
         }
 
         if (this.progressTextEl) {
-            this.progressTextEl.setText(t('sceneAnalysis.runtimeModal.progress.sceneProgress', { current, total, percentage }));
+            this.progressTextEl.setText(this.progressSnapshot);
         }
 
         if (this.statusTextEl) {
-            this.statusTextEl.setText(t('sceneAnalysis.runtimeModal.progress.processingScene', { sceneName }));
+            this.statusTextEl.setText(this.statusSnapshot);
         }
 
         if (this.runningTotalEl) {
@@ -650,12 +670,42 @@ export class RuntimeProcessingModal extends ErtModal {
     }
 
     public setTotalCount(total: number): void {
+        this.progressSnapshot = t('sceneAnalysis.runtimeModal.progress.initialProgress', { total });
         if (this.progressTextEl) {
-            this.progressTextEl.setText(t('sceneAnalysis.runtimeModal.progress.initialProgress', { total }));
+            this.progressTextEl.setText(this.progressSnapshot);
+        }
+        // An AI run shows in the status bar from here: it now has scenes to send.
+        if (this.selectedMode === 'ai' && this.isProcessing && !this.aiJob) {
+            this.aiJob = this.plugin.aiActivity.begin({
+                name: t('ui.aiActivity.jobNames.runtime'),
+                features: ['RuntimeAI'],
+                unit: 'scene',
+                total,
+                stop: () => this.requestAbort(),
+                openWindow: () => this.open()
+            });
         }
     }
 
+    /** The run is sending this scene (1-based). */
+    public startScene(position: number): void {
+        this.aiJob?.setProgress(position);
+    }
+
+    private requestAbort(): void {
+        if (!this.abortController || this.abortController.signal.aborted) return;
+        this.abortController.abort();
+        this.aiJob?.markStopping();
+        new Notice(t('sceneAnalysis.runtimeModal.notices.aborting'));
+    }
+
+    private endAiJob(outcome: AiJobOutcome, stop?: BatchStop): void {
+        this.aiJob?.end(outcome, stop?.message, stop?.reason);
+        this.aiJob = null;
+    }
+
     public setStatusMessage(message: string): void {
+        this.statusSnapshot = message;
         if (this.statusTextEl) {
             this.statusTextEl.setText(message);
         }

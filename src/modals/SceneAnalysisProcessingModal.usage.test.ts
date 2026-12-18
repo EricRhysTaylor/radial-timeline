@@ -3,6 +3,7 @@ import type { App } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { SceneAnalysisProcessingModal } from './SceneAnalysisProcessingModal';
 import type { PulseUsageReport } from '../sceneAnalysis/usage';
+import { AiActivity } from '../ai/activity/aiActivity';
 
 /** Minimal Obsidian element surface for rendering the real completion section. */
 class Element {
@@ -106,13 +107,17 @@ describe('Pulse completion note about logs', () => {
 });
 describe('Resume after a stopped run started from the mode choice', () => {
     /** A window whose run was started with `mode`, with its views stubbed out. */
-    function stoppedRun(mode: 'unprocessed' | 'synopsis-missing', task: 'pulse' | 'synopsis') {
-        const run = vi.fn(async () => undefined);
+    function stoppedRun(
+        mode: 'unprocessed' | 'synopsis-missing', task: 'pulse' | 'synopsis',
+        during?: (modal: SceneAnalysisProcessingModal) => void | Promise<void>
+    ) {
+        const run = vi.fn(async () => { await during?.(modal); });
+        const activity = new AiActivity();
         const plugin = {
             settings: { synopsisTargetWords: 150, synopsisWeakThreshold: 60 },
-            showBeatsStatusBar: vi.fn(), hideBeatsStatusBar: vi.fn()
+            aiActivity: activity
         } as unknown as RadialTimelinePlugin;
-        const modal = new SceneAnalysisProcessingModal({} as App, plugin, async () => 2, run, true, undefined, false, task);
+        const modal: SceneAnalysisProcessingModal = new SceneAnalysisProcessingModal({} as App, plugin, async () => 2, run, true, undefined, false, task);
         const inner = modal as unknown as {
             selectedMode: string; showProgressView(): void; showCompletionSummary(): void;
             startProcessing(isResuming?: boolean): Promise<void>;
@@ -120,7 +125,7 @@ describe('Resume after a stopped run started from the mode choice', () => {
         inner.selectedMode = mode;
         inner.showProgressView = vi.fn();
         inner.showCompletionSummary = vi.fn();
-        return { run, resume: () => inner.startProcessing(true), start: () => inner.startProcessing() };
+        return { run, activity, resume: () => inner.startProcessing(true), start: () => inner.startProcessing() };
     }
     it('reruns the stopped run\'s own mode, as a resume', async () => {
         const { run, resume } = stoppedRun('unprocessed', 'pulse');
@@ -136,6 +141,37 @@ describe('Resume after a stopped run started from the mode choice', () => {
         const { run, start } = stoppedRun('unprocessed', 'pulse');
         await start();
         expect(run).toHaveBeenCalledWith('unprocessed', undefined, undefined, false);
+    });
+    it('is on the AI activity record while it runs, by scene, and off it when it ends', async () => {
+        const seen: Array<[string, number, number | null]> = [];
+        const { activity, start } = stoppedRun('synopsis-missing', 'synopsis', (modal) => {
+            modal.startSceneAnimation(200, 2, 12, 'Scene 3');
+            seen.push(...activity.running().map((job): [string, number, number | null] => [job.name, job.current, job.total]));
+            // The record counts this run's calls and no other feature's.
+            activity.noteCallSent('SummaryRefresh');
+            activity.noteCallSent('PulseAnalysis');
+            expect(activity.running()[0].callsSent).toBe(1);
+        });
+        await start();
+        expect(seen).toEqual([['Summary refresh', 3, 12]]);
+        expect(activity.running()).toEqual([]);
+        expect(activity.last()).toMatchObject({ name: 'Summary refresh', outcome: 'finished' });
+    });
+    it('a Pulse run is named Pulse, and a run that stopped itself keeps its reason', async () => {
+        const reason = 'Stopped: the AI key was rejected. No more scenes were sent.';
+        const { activity, start } = stoppedRun('unprocessed', 'pulse', (modal) => {
+            expect(activity.running()[0].name).toBe('Pulse');
+            modal.noteStoppedItself({ reason: 'auth', message: reason });
+        });
+        await start();
+        expect(activity.last()).toMatchObject({ name: 'Pulse', outcome: 'stoppedItself', message: reason, reason: 'auth' });
+        expect(activity.unseen()?.message).toBe(reason);
+    });
+    it('a run that throws ends on the record as failed', async () => {
+        const { activity, start } = stoppedRun('unprocessed', 'pulse', () => { throw new Error('no network'); });
+        await start();
+        expect(activity.running()).toEqual([]);
+        expect(activity.last()?.outcome).toBe('failed');
     });
 });
 it('does not add Pulse usage chrome to Summary refresh', () => {

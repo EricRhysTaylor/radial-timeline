@@ -7414,10 +7414,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "sourceFolderNotSet": "La carpeta de origen del libro activo no está configurada.",
             "bookMetaExists": "Los detalles del libro ya existen."
         },
-        "statusBarService": {
-            "clickToViewProgress": "Haga clic para ver el progreso",
-            "sceneBeatsProgress": "Beats de la escena: {{current}}/{{total}} ({{percentage}}%)"
-        },
         "subplotKeyController": {
             "ringKey": "llave de anillo",
             "outerToInner": "Exterior → Interior",

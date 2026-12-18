@@ -4,6 +4,7 @@ import type RadialTimelinePlugin from '../main';
 import { FakeElement, FakeModal, resetFakeDom } from '../../tests/mocks/fakeDom';
 import { revokePulsePermission } from '../sceneAnalysis/pulseRunGuard';
 import { getCredential } from '../ai/credentials/credentials';
+import { AiActivity } from '../ai/activity/aiActivity';
 import { SceneAnalysisProcessingModal } from './SceneAnalysisProcessingModal';
 
 const dom = vi.hoisted(() => ({
@@ -152,8 +153,7 @@ describe('SceneAnalysisProcessingModal passage routing', () => {
                 logApiInteractions: false,
                 aiSettings: { version: 1, provider: 'anthropic', modelPolicy: { type: 'latestStable' } }
             },
-            showBeatsStatusBar: vi.fn(),
-            hideBeatsStatusBar: vi.fn()
+            aiActivity: new AiActivity()
         } as unknown as RadialTimelinePlugin;
         const modal = new SceneAnalysisProcessingModal({} as App, plugin, async () => 60, vi.fn());
         Object.assign(modal, { contentEl: new ContentElement(), titleEl: new FakeElement() });
@@ -175,7 +175,7 @@ function startFixture(count: () => Promise<number | string[]>, key: () => Promis
             enableAiSceneAnalysis: true, pulsePassageDefault: 'luna',
             aiSettings: { version: 1, provider: 'anthropic', modelPolicy: { type: 'latestStable' } }
         },
-        showBeatsStatusBar: vi.fn(), hideBeatsStatusBar: vi.fn()
+        aiActivity: new AiActivity()
     } as unknown as RadialTimelinePlugin;
     const run = vi.fn(async () => {});
     const modal = new SceneAnalysisProcessingModal({} as App, plugin, count, run);

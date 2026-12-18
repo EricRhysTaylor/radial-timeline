@@ -41,6 +41,7 @@ function modal() {
     return {
         isAborted: () => false,
         addError: vi.fn(),
+        noteStoppedItself: vi.fn(),
         addWarning: vi.fn(),
         markQueueStatus: vi.fn(),
         markSummarySaved: vi.fn(),
@@ -61,6 +62,8 @@ describe('Summary refresh stops itself', () => {
         expect(send).toHaveBeenCalledTimes(1);
         expect(notices).toEqual([describeBatchStop('spend_cap')]);
         expect(window.addError).toHaveBeenLastCalledWith(describeBatchStop('spend_cap'));
+        // The status bar icon keeps the same reason until it has been looked at.
+        expect(window.noteStoppedItself).toHaveBeenCalledWith({ reason: 'spend_cap', message: describeBatchStop('spend_cap') });
     });
 
     it('a spending cap on the Synopsis call stops the run too', async () => {
@@ -75,6 +78,7 @@ describe('Summary refresh stops itself', () => {
         expect(window.markSummarySaved).toHaveBeenCalledWith(expect.any(String), true);
         expect(window.addError).toHaveBeenCalledExactlyOnceWith(describeBatchStop('spend_cap'));
         expect(notices).toEqual([describeBatchStop('spend_cap')]);
+        expect(window.noteStoppedItself).toHaveBeenCalledExactlyOnceWith({ reason: 'spend_cap', message: describeBatchStop('spend_cap') });
     });
 
     it('stops optional synopses after three timeouts but still saves all six summaries', async () => {

@@ -20,6 +20,8 @@ import { getModelDisplayName } from '../utils/modelResolver';
 import type { LlmTimingStats } from '../types/settings';
 import { getSynopsisGenerationWordLimit } from '../utils/synopsisLimits';
 import type { AIRunAdvancedContext } from '../ai/types';
+import type { AiJobHandle, AiJobOutcome } from '../ai/activity/aiActivity';
+import type { BatchStop } from '../ai/runtime/batchGuard';
 import { redactSensitiveValue } from '../ai/credentials/redactSensitive';
 import { getCanonicalAiSettings, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
 import { getLocalLlmSettings, LOCAL_LLM_BACKEND_LABELS } from '../ai/localLlm/settings';
@@ -157,6 +159,9 @@ export class SceneAnalysisProcessingModal extends Modal {
     private approvedScenes?: Set<string>;
     private runAiConfig?: string;
     private abortController: AbortController | null = null;
+    /** This run's entry in the AI activity record, while it is going. */
+    private aiJob: AiJobHandle | null = null;
+    private stoppedItself: BatchStop | null = null;
     /** Set by openAndRun: the work to start as soon as the modal opens, skipping confirmation. */
     private skipConfirmation = false;
 
@@ -1089,8 +1094,19 @@ export class SceneAnalysisProcessingModal extends Modal {
 
         // Notify plugin that processing has started
         this.plugin.activeBeatsModal = this;
+        this.stoppedItself = null;
+        let outcome: AiJobOutcome = 'finished';
+
         try {
-            this.plugin.showBeatsStatusBar(0, 0);
+            // Inside the try, so a failure here still releases the run.
+            const synopsis = this.taskType === 'synopsis';
+            this.aiJob = this.plugin.aiActivity.begin({
+                name: t(synopsis ? 'ui.aiActivity.jobNames.summary' : 'ui.aiActivity.jobNames.pulse'),
+                features: synopsis ? ['SummaryRefresh'] : ['PulseAnalysis', 'Pulse'],
+                unit: 'scene',
+                stop: () => this.abortProcessing(),
+                openWindow: () => this.open()
+            });
             this.showProgressView();
             await this.onConfirm(
                 this.selectedMode,
@@ -1101,12 +1117,14 @@ export class SceneAnalysisProcessingModal extends Modal {
 
             // Show appropriate summary even if the last/only scene finished after an abort request
             if (this.isAborted()) {
+                outcome = 'stopped';
                 this.hasPendingSynopsisResults = false;
                 this.showCompletionSummary(t('sceneAnalysis.processingModal.completion.aborted'));
             } else {
                 this.showCompletionSummary(this.resolveCompletionStatusMessage());
             }
         } catch (error) {
+            outcome = this.abortController.signal.aborted ? 'stopped' : 'failed';
             if (!this.abortController.signal.aborted) {
                 this.addError(t('sceneAnalysis.processingModal.completion.fatalError', { error: error instanceof Error ? error.message : String(error) }));
                 this.showCompletionSummary(t('sceneAnalysis.processingModal.completion.stoppedDueToError'));
@@ -1118,8 +1136,16 @@ export class SceneAnalysisProcessingModal extends Modal {
             this.abortController = null;
             release();
             this.plugin.activeBeatsModal = null;
-            this.plugin.hideBeatsStatusBar();
+            this.endAiJob(outcome);
         }
+    }
+
+    /** Ends the run's entry. A run that stopped itself says so, whatever else ended it. */
+    private endAiJob(outcome: AiJobOutcome): void {
+        const stop = this.stoppedItself;
+        if (stop) this.aiJob?.end('stoppedItself', stop.message, stop.reason);
+        else this.aiJob?.end(outcome);
+        this.aiJob = null;
     }
 
     private showProgressView(): void {
@@ -1188,6 +1214,7 @@ export class SceneAnalysisProcessingModal extends Modal {
             t('sceneAnalysis.processingModal.abort.confirmMessage'),
             () => {
                 this.abortController?.abort();
+                this.aiJob?.markStopping();
                 this.statusSnapshotText = t('sceneAnalysis.processingModal.abort.aborting');
                 this.statusTextEl?.setText(t('sceneAnalysis.processingModal.abort.aborting'));
                 this.abortButtonEl?.setDisabled(true);
@@ -1372,9 +1399,6 @@ export class SceneAnalysisProcessingModal extends Modal {
 
         const percentage = total > 0 ? Math.round((current / total) * 100) : 0;
 
-        // Update status bar
-        this.plugin.showBeatsStatusBar(current, total);
-
         this.paintProgress();
 
         if (this.progressTextEl) {
@@ -1411,7 +1435,8 @@ export class SceneAnalysisProcessingModal extends Modal {
     }
 
     // The tile animates while waiting. Only confirmed updates move the progress bar.
-    public startSceneAnimation(tripletMetric: number, sceneIndex: number, _total: number, sceneName: string): void {
+    public startSceneAnimation(tripletMetric: number, sceneIndex: number, total: number, sceneName: string): void {
+        this.aiJob?.setProgress(sceneIndex + 1, total);
         if (this.taskType === 'synopsis') {
             this.updateQueueHighlight(this.queueData[sceneIndex]?.id);
             this.heroStatusEl?.setText(this.getModeLabel(this.selectedMode));
@@ -1812,6 +1837,11 @@ export class SceneAnalysisProcessingModal extends Modal {
         return (this.abortController?.signal.aborted ?? false) || this.bookChangedSinceRunStart();
     }
 
+    /** The run stopped itself (a rejected key, a spending cap, repeated failures): the status bar keeps the reason. */
+    public noteStoppedItself(stop: BatchStop): void {
+        this.stoppedItself = stop;
+    }
+
     public getAbortSignal(): AbortSignal | null {
         return this.abortController?.signal ?? null;
     }
@@ -1842,6 +1872,7 @@ export class SceneAnalysisProcessingModal extends Modal {
         if (!this.abortController) return;
 
         this.abortController.abort();
+        this.aiJob?.markStopping();
         this.statusSnapshotText = t('sceneAnalysis.processingModal.abort.stoppedDueToError');
         this.statusTextEl?.setText(t('sceneAnalysis.processingModal.abort.stoppedDueToError'));
         this.abortButtonEl?.setDisabled(true);

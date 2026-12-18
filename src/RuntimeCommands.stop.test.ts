@@ -53,6 +53,7 @@ function fixture(sceneCount: number) {
         abort: () => { aborted = true; },
         setTotalCount: vi.fn(),
         setStatusMessage: vi.fn(),
+        startScene: vi.fn(),
         setAiAdvancedContext: vi.fn(),
         updateProgress: vi.fn()
     };
@@ -91,14 +92,19 @@ describe('Runtime AI and Stop', () => {
     });
 
     it('stops at a rejected key without sending the remaining scenes', async () => {
-        const { runAi, written } = fixture(6);
+        const { runAi, modal, written } = fixture(6);
         run.mockResolvedValue(failed('auth'));
         const result = await runAi();
         expect(run).toHaveBeenCalledTimes(1);
+        // The window was told which scene was being sent: the first, and no other.
+        expect(modal.startScene.mock.calls).toEqual([[1]]);
         expect(written).toEqual([]);
         expect(notices).toEqual([describeBatchStop('auth')]);
         // The notice fades, so the window's last line keeps the reason.
         expect(result.message.startsWith(describeBatchStop('auth'))).toBe(true);
+        // The status bar icon keeps the same reason until it has been looked at,
+        // and knows it was the key, so its panel can lead to Settings.
+        expect(result.stoppedItself).toEqual({ reason: 'auth', message: describeBatchStop('auth') });
     });
 
     it('stops after three failures in a row', async () => {

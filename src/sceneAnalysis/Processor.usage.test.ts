@@ -46,7 +46,7 @@ function setup() {
     const completed = new Set<string>();
     const modal = {
         recordPulseUsage: vi.fn((_scene: string, value: PulseUsageReport) => reports.push(value)),
-        isAborted: vi.fn(() => false), addError: vi.fn(), noteLogAttempt: vi.fn(),
+        isAborted: vi.fn(() => false), addError: vi.fn(), noteLogAttempt: vi.fn(), noteStoppedItself: vi.fn(),
         setProcessingQueue: vi.fn(), updateProgress: vi.fn(),
         completedSceneInRun: (path: string) => completed.has(path),
         markQueueStatus: vi.fn((path: string, status: 'success' | 'error') => {
@@ -92,6 +92,7 @@ describe.each(paths)('$name completion usage wiring', ({ run }) => {
         expect(s.modal.noteLogAttempt).toHaveBeenCalledTimes(1);
         expect(s.modal.markQueueStatus).toHaveBeenCalledTimes(1);
         expect(s.modal.addError).toHaveBeenCalledExactlyOnceWith(describeBatchStop(reason));
+        expect(s.modal.noteStoppedItself).toHaveBeenCalledExactlyOnceWith({ reason, message: describeBatchStop(reason) });
         expect(s.completed.size).toBe(0);
     });
     it('ignores an answer that arrives after Stop, without marking a failure', async () => {
@@ -105,6 +106,7 @@ describe.each(paths)('$name completion usage wiring', ({ run }) => {
         expect(update).not.toHaveBeenCalled();
         expect(s.modal.markQueueStatus).not.toHaveBeenCalled();
         expect(s.modal.addError).not.toHaveBeenCalled();
+        expect(s.modal.noteStoppedItself).not.toHaveBeenCalled();
     });
     it('reports each billed response and retains costs when scene writes fail', async () => {
         const s = setup();
@@ -317,10 +319,23 @@ describe('Pulse batch failure boundaries', () => {
         await processWithModal(s.plugin, s.vault, 'force-all', s.typedModal);
         expect(provider).toHaveBeenCalledTimes(6);
         expect(s.modal.addError).toHaveBeenLastCalledWith(describeBatchStop('repeated_failures'));
+        expect(s.modal.noteStoppedItself).toHaveBeenCalledExactlyOnceWith({
+            reason: 'repeated_failures', message: describeBatchStop('repeated_failures')
+        });
         expect([...s.completed]).toEqual(['3.md']);
         provider.mockClear();
         await processWithModal(s.plugin, s.vault, 'force-all', s.typedModal, true);
         expect(provider.mock.calls.map(args => args[5])).toEqual(['1', '2', '4', '5', '6', '7']);
+    });
+    it('reports the same stop reason in the window and activity panel for three empty answers', async () => {
+        const s = setup();
+        getAllSceneData.mockResolvedValue(batch);
+        provider.mockResolvedValue({ result: '' });
+        await processWithModal(s.plugin, s.vault, 'force-all', s.typedModal);
+        expect(provider).toHaveBeenCalledTimes(3);
+        const message = describeBatchStop('repeated_failures');
+        expect(s.modal.addError).toHaveBeenLastCalledWith(message);
+        expect(s.modal.noteStoppedItself).toHaveBeenCalledExactlyOnceWith({ reason: 'repeated_failures', message });
     });
     it('keeps local write errors out of the provider failure count', async () => {
         const s = setup();

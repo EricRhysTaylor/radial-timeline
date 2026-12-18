@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { InquiryView } from './InquiryView';
+import { AiActivity } from '../ai/activity/aiActivity';
 
 /**
  * Stop during an Omnibus run. An author clicks Stop run while a question's
@@ -37,8 +38,9 @@ function omnibusView(modal: ReturnType<typeof omnibusModal>, runner: Record<stri
     }));
     const saveOmnibusProgress = vi.fn();
     const clearOmnibusProgress = vi.fn();
+    const activity = new AiActivity();
     const view = Object.assign(Object.create(InquiryView.prototype), {
-        plugin: { settings: { aiSettings: { provider: 'anthropic' } } },
+        plugin: { settings: { aiSettings: { provider: 'anthropic' } }, aiActivity: activity },
         settingsAccessor: { getOmnibusProgress: () => null },
         state: { scope: 'book', mode: 'flow', activeBookId: 'book-1', isRunning: false },
         activeOmnibusModal: modal,
@@ -79,7 +81,7 @@ function omnibusView(modal: ReturnType<typeof omnibusModal>, runner: Record<stri
         promptCancelInquiryRun: unknown;
         notifyInteraction: unknown;
     };
-    return { view, persistOmnibusResult, saveOmnibusProgress, clearOmnibusProgress };
+    return { view, activity, persistOmnibusResult, saveOmnibusProgress, clearOmnibusProgress };
 }
 
 const CHOICE = { provider: 'anthropic', modelId: 'claude-opus-5-5', modelLabel: 'Claude Opus 5.5', useOmnibus: false };
@@ -177,6 +179,60 @@ describe('Stopping an Omnibus run', () => {
         expect(view.omnibusAbortRequested).toBe(true);
         expect(modal.showStopping).toHaveBeenCalled();
         expect(view.notifyInteraction).toHaveBeenCalledWith(expect.stringContaining('Stopping Omnibus'));
+    });
+
+    it('is on the AI activity record while it runs, says it is stopping once Stop is clicked, and ends as stopped', async () => {
+        const modal = omnibusModal();
+        const during: Array<[string, boolean, boolean, boolean]> = [];
+        const record: { activity?: AiActivity } = {};
+        const runWithTrace = vi.fn(async (input: { questionId: string }) => {
+            during.push(...(record.activity?.running() ?? []).map((job): [string, boolean, boolean, boolean] =>
+                [job.name, job.stopping, job.canStop, job.canOpenWindow]));
+            modal.requestStop();
+            return { result: cancelled(input.questionId), trace: { notes: [] } };
+        });
+        const { view, activity } = omnibusView(modal, { runWithTrace });
+        record.activity = activity;
+
+        await view.runOmnibusSequential(QUESTIONS, CHOICE, false, 3);
+
+        // One job for the whole run, with Stop and Open window, and no count:
+        // its passes start over with each question.
+        expect(during).toEqual([['Inquiry', false, true, true]]);
+        expect(activity.running().map(job => [job.stopping, job.total])).toEqual([[true, null]]);
+
+        // The end of the run, as the real view does it.
+        Object.assign(view, { updateBriefingButtonState: vi.fn(), refreshBriefingPanel: vi.fn() });
+        const finish = (InquiryView.prototype as unknown as { // SAFE: the private end-of-run method, run on the same fixture
+            finishOmnibusRun(this: unknown, session: null, result: null): void;
+        }).finishOmnibusRun;
+        finish.call(view, null, null);
+        expect(view.state.isRunning).toBe(false);
+        expect(activity.running()).toEqual([]);
+        expect(activity.last()).toMatchObject({ name: 'Inquiry', outcome: 'stopped' });
+    });
+
+    it('a single question the author cancels leaves the record at once, as stopped', () => {
+        const modal = omnibusModal();
+        const { view, activity } = omnibusView(modal, {});
+        const inner = view as unknown as { // SAFE: the private run switch and cancel, on the same fixture
+            setRunning(running: boolean): void; requestActiveInquiryCancellation(): void; updateRunProgress(progress: unknown): void;
+            activeInquiryRunToken: number; cancelledInquiryRunTokens: Set<number>; omnibusRunActive: boolean;
+        };
+        Object.assign(view, {
+            omnibusRunActive: false, activeInquiryRunToken: 7, cancelledInquiryRunTokens: new Set<number>(),
+            unlockPromptPreview: vi.fn(), notifyInteraction: vi.fn(),
+            perfCounters: { progressUpdateCalls: 0 }, shouldApplyRunningProgressUpdates: () => false
+        });
+        inner.setRunning(true);
+        // A question split into passes is counted by pass.
+        inner.updateRunProgress({ currentPass: 2, totalPasses: 3 });
+        expect(activity.running().map(job => [job.name, job.unit, job.current, job.total])).toEqual([['Inquiry', 'pass', 2, 3]]);
+
+        inner.requestActiveInquiryCancellation();
+        expect(view.state.isRunning).toBe(false);
+        expect(activity.running()).toEqual([]);
+        expect(activity.last()?.outcome).toBe('stopped');
     });
 
     it('opens the Omnibus window for a Local LLM, which has no price list', () => {

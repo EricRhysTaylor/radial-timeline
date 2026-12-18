@@ -15,7 +15,7 @@ import { normalizeStatus } from './utils/text';
 import type { TimelineItem } from './types';
 import { getAIClient } from './ai/runtime/aiClient';
 import { featureRequiredCapabilities } from './ai/runtime/featureCapabilities';
-import { AiBatchGuard, announceBatchStop, batchFailureFromError, type BatchFailure } from './ai/runtime/batchGuard';
+import { AiBatchGuard, announceBatchStop, batchFailureFromError, type BatchFailure, type BatchStop } from './ai/runtime/batchGuard';
 import type { AIRunAdvancedContext } from './ai/types';
 import { t } from './i18n';
 import { getMainPlotName } from './utils/mainPlot';
@@ -201,7 +201,7 @@ export async function processScenes(
     let totalRuntime = 0;
     let errors = 0;
     const batchGuard = new AiBatchGuard();
-    let stopMessage: string | null = null;
+    let stopped: BatchStop | null = null;
 
     for (const scene of scenes) {
         if (modal.isAborted()) {
@@ -216,6 +216,7 @@ export async function processScenes(
 
             if (mode === 'ai') {
                 // AI mode: send scene to AI for estimation
+                modal.startScene(scenes.indexOf(scene) + 1);
                 modal.setStatusMessage(t('sceneAnalysis.runtime.notices.aiAnalyzing', { title: scene.title }));
                 const aiResult = await estimateSceneWithAi(plugin, scene, localResult, runtimeSettings, () => modal.isAborted());
                 if (typeof modal.setAiAdvancedContext === 'function') {
@@ -234,7 +235,7 @@ export async function processScenes(
                     errors++;
                     const stopReason = batchGuard.recordFailure(aiResult.failure ?? {});
                     if (stopReason) {
-                        stopMessage = announceBatchStop(stopReason);
+                        stopped = { reason: stopReason, message: announceBatchStop(stopReason) };
                         break;
                     }
                     continue;
@@ -267,7 +268,7 @@ export async function processScenes(
         ? t('sceneAnalysis.runtime.notices.completeWithErrors', { mode: modeLabel, processed, errors })
         : t('sceneAnalysis.runtime.notices.completeSuccess', { mode: modeLabel, processed, total: formatRuntimeValue(totalRuntime) });
     // The stop notice fades; the window keeps the reason the run stopped itself.
-    const message = stopMessage ? `${stopMessage} ${summary}` : summary;
+    const message = stopped ? `${stopped.message} ${summary}` : summary;
 
     new Notice(summary);
 
@@ -276,6 +277,7 @@ export async function processScenes(
 
     return {
         message,
+        stoppedItself: stopped ?? undefined,
         localTotalSeconds: totalRuntime,
     };
 }

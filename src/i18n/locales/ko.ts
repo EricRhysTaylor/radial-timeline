@@ -7407,10 +7407,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             sourceFolderNotSet: '활성 책의 소스 폴더가 설정되지 않았습니다.',
             bookMetaExists: '책 정보가 이미 존재합니다.',
         },
-        statusBarService: {
-            clickToViewProgress: '클릭하여 진행 상황 보기',
-            sceneBeatsProgress: '장면 비트: {{current}}/{{total}} ({{percentage}}%)',
-        },
         subplotKeyController: {
             ringKey: '링 범례',
             outerToInner: '바깥 → 안쪽',

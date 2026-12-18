@@ -79,6 +79,7 @@ export interface Entry {
     key: string;
     title: string;
     note?: Note;
+    copies?: Note[];
     marker?: ManuscriptMarker;
     plot?: string;
     thread: Thread;
@@ -150,11 +151,16 @@ export function indexDesigner(notes: Note[], markers: ManuscriptMarker[], data: 
     const rows = new Map<string, Entry>();
     const adoptions = new Map(data.adoptions.map(a => [a.marker.id, a]));
     const pending = new Set(data.adoptions.filter(a => !a.complete).map(a => a.id));
+    // Only a completed migration can group copies. Keep the ID ambiguous for all link resolution.
+    const conflicts = new Map<string, Note[]>();
+    for (const a of data.adoptions) {
+        if (a.complete && ids.get(a.id) === null) conflicts.set(a.id, []);
+    }
     const adopted = new Map<string, ManuscriptMarker>();
     const legacy: ManuscriptMarker[] = [];
     for (const marker of markers) {
         const adoption = adoptions.get(marker.id);
-        if (adoption?.complete && ids.get(adoption.id)) adopted.set(adoption.id, marker);
+        if (adoption?.complete && ids.has(adoption.id)) adopted.set(adoption.id, marker);
         else legacy.push(marker);
     }
     function build(key: string, title: string, extra: Partial<Entry>, inherited: Note[] = []): Entry {
@@ -182,15 +188,19 @@ export function indexDesigner(notes: Note[], markers: ManuscriptMarker[], data: 
     for (const n of notes) {
         // A crash after note creation leaves a reservation. Show just the recoverable v1 row.
         if (n.id && pending.has(n.id)) continue;
-        const valid = n.id && ids.get(n.id) === n;
-        const key = valid && n.id ? n.id : 'path:' + n.file.path;
-        const marker = valid && n.id ? adopted.get(n.id) : undefined;
-        build(key, n.file.basename, { note: n, marker });
+        const copies = n.id && conflicts.get(n.id);
+        if (copies) copies.push(n);
+        else if (n.id && ids.get(n.id) === n) build(n.id, n.file.basename, { note: n, marker: adopted.get(n.id) });
+        else build('path:' + n.file.path, n.file.basename, { note: n });
         for (const name of n.plots) {
             if (name === getMainPlotName()) continue;
             if (!plots.has(name)) plots.set(name, []);
             plots.get(name)?.push(n);
         }
+    }
+    for (const [id, copies] of conflicts) {
+        const marker = adopted.get(id);
+        build(id, marker?.note ?? copies[0].file.basename, { marker, copies });
     }
     for (const marker of legacy) build(marker.id, marker.note, { marker, legacy: true });
     for (const [name, items] of plots) build('plot:' + name, name, { plot: name }, items);
@@ -199,7 +209,7 @@ export function indexDesigner(notes: Note[], markers: ManuscriptMarker[], data: 
             build(thread.key, thread.key.slice(5), { plot: thread.key.slice(5) });
         }
     }
-    const threads = [...rows.values()].filter(e => e.marker || e.plot || e.note?.kind === 'Marker'
+    const threads = [...rows.values()].filter(e => e.copies || e.marker || e.plot || e.note?.kind === 'Marker'
         || e.thread.tracking !== 'off' || e.targets.length);
     // designerNotes already follows the saga's book order and each manuscript's scene order.
     const order = new Map(notes.map((n,i) => [n,i]));
@@ -208,7 +218,7 @@ export function indexDesigner(notes: Note[], markers: ManuscriptMarker[], data: 
         ...entry.thread, tracking,
         payoff: tracking === 'resolved' && !entry.plot ? trail(entry).latest?.id ?? null : undefined,
     });
-    const review = (entry: Entry, book: string) => entry.thread.tracking === 'open'
+    const review = (entry: Entry, book: string) => !entry.copies && entry.thread.tracking === 'open'
         && entry.thread.review === book && !entry.targets.some(n => n.book === book)
         && !(entry.note?.book === book && entry.note.kind !== 'Marker');
     return { rows, threads, review, adoptions, ids, trail, track };

@@ -2289,6 +2289,12 @@ export const en = {
         },
     },
     designer: {
+        chooseCopy: 'Choose a copy',
+        missingMarkerNote: 'The marker note is missing. If you deleted it by mistake, restore it from the trash or a backup.',
+        copyHint: 'Choose which copy to keep in your book. All other versions stay in Recovered copies.',
+        keepEdited: 'Keep edited copy',
+        keepCopy: 'Keep this copy',
+        copiesChanged: 'These copies changed. Wait for sync to finish, then select the marker again.',
         setup: 'Setup', echo: 'Echo', planned: 'Planned', payoff: 'Payoff', noPayoff: 'No payoff scene',
         missingSetup: 'The original scene is missing or has more than one copy.',
         setupChanged: 'Setup changed', setupMissing: 'Setup missing', setupUnreadable: 'Check setup',

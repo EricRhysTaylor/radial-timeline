@@ -27,6 +27,17 @@ export interface Note {
     characters?: string[];
     narration?: string;
 }
+interface Copy {
+    note: Note;
+    path: string;
+    raw: string;
+}
+interface CopyReview {
+    id: string;
+    copies: Copy[];
+    original: string;
+}
+
 function requireCurrent(ok: unknown): asserts ok {
     if (!ok) throw new Error(t('designer.changed'));
 }
@@ -95,12 +106,18 @@ export class DesignerStore {
         const owners = booksForFile(path, this.plugin.settings.books);
         requireCurrent(owners.length === 1 && owners[0].id === bookId);
     }
-    private path(book: string, title: string) {
-        const folder = this.folder(book);
+    private noteBase(book: string, title: string) {
         const name = safeTitle(title).slice(0, 85).replace(/^[. ]+|[. ]+$/g, '') || t('designer.marker');
+        return this.folder(book) + '/' + name;
+    }
+    private unusedPath(base: string) {
         const existing = new Set(this.vault.getAllLoadedFiles().map(f => f.path.toLowerCase()));
-        let path = folder + '/' + name + '.md';
-        for (let i = 2; existing.has(path.toLowerCase()); i++) path = folder + '/' + name + ' ' + i + '.md';
+        let path = base + '.md';
+        for (let i = 2; existing.has(path.toLowerCase()); i++) path = base + ' ' + i + '.md';
+        return path;
+    }
+    private path(book: string, title: string) {
+        const path = this.unusedPath(this.noteBase(book, title));
         this.checkPath(book, path);
         return path;
     }
@@ -167,8 +184,16 @@ export class DesignerStore {
                 // Independent clients starting from the same legacy records must agree on identity.
                 // readMarker above verifies an 8- or 32-digit hexadecimal marker suffix.
                 const id = 'scn_' + marker.id.slice(4, 14);
-                requireCurrent(!this.matches(id).length);
-                const draft = { marker, id, path: this.path(book, marker.note), markdown: this.markdown('Marker', id, marker.note), complete: false };
+                const markdown = this.markdown('Marker', id, marker.note);
+                // The exact generated note can sync before its receipt or metadata cache.
+                // Never adopt an author edit or a different path based on ID alone.
+                const base = this.noteBase(book, marker.note);
+                const original = base + '.md';
+                const arrived = await this.read(original) === markdown;
+                requireCurrent(this.matches(id).every(f => arrived && f.path === original));
+                const path = arrived ? original : this.unusedPath(base);
+                this.checkPath(book, path);
+                const draft = { marker, id, path, markdown, complete: false };
                 await this.mutate(data => {
                     requireCurrent(!data.adoptions.some(a => a.marker.id === marker.id));
                     data.adoptions.push(draft);
@@ -201,6 +226,46 @@ export class DesignerStore {
         const books = getSagaBooks(this.plugin.settings);
         return this.vault.getMarkdownFiles().filter(f => readSceneId(this.plugin.app.metadataCache.getFileCache(f)?.frontmatter) === id
             && booksForFile(f.path, books).length > 0);
+    }
+    async previewCopies(id: string, notes: Note[]): Promise<CopyReview> {
+        const receipt = (await this.load()).data.adoptions.find(a => a.complete && a.id === id);
+        requireCurrent(receipt && notes.length > 1);
+        const copies = await Promise.all(notes.map(async note => {
+            const path = note.file.path;
+            this.checkPath(note.book, path);
+            const raw = await this.vault.read(note.file);
+            requireCurrent(note.id === id && readSceneId(noteFields(raw)) === id && this.vault.getFileByPath(path) === note.file);
+            return { note, path, raw };
+        }));
+        const matches = new Set(this.matches(id));
+        requireCurrent(matches.size === copies.length && copies.every(c => matches.delete(c.note.file)));
+        return { id, copies, original: receipt.markdown };
+    }
+    keepCopy(review: CopyReview, keep: Copy) {
+        return this.run(async () => {
+            const { id, copies } = review;
+            requireCurrent(copies.includes(keep));
+            const folder = systemFolderPath('Book Designer', 'Recovered copies');
+            const books = this.plugin.settings.books;
+            requireCurrent(!booksForFile(folder + '/copy.md', books).length);
+            if (!this.vault.getFolderByPath(folder)) await this.vault.createFolder(folder);
+            // A sync can change the choice while the inspector is open, or between moves.
+            // Recheck the entire remaining set. Never overwrite or rewrite either version.
+            const remaining = [...copies];
+            for (const other of copies) {
+                if (other === keep) continue;
+                const current = await this.previewCopies(id, remaining.map(c => c.note)).catch(() => undefined);
+                if (!current || current.original !== review.original || current.copies.some((c, i) =>
+                    c.path !== remaining[i].path || c.raw !== remaining[i].raw)) {
+                    throw new Error(t('designer.copiesChanged'));
+                }
+                const base = folder + '/' + other.note.file.basename.slice(0, 85) + ' (recovered)';
+                const path = this.unusedPath(base);
+                requireCurrent(!booksForFile(path, books).length);
+                await this.plugin.app.fileManager.renameFile(other.note.file, path);
+                remaining.splice(remaining.indexOf(other), 1);
+            }
+        });
     }
     private validate(note: Note) {
         this.checkPath(note.book, note.file.path);

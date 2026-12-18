@@ -1,3 +1,4 @@
+import { designerSession, requestDesigner } from './designerSession';
 import { describe, expect, it, vi } from 'vitest';
 import { TimetableService } from './TimetableService';
 import { timetableInElement } from './timetableRegistry';
@@ -135,5 +136,44 @@ describe('selecting a book in a Timetable', () => {
         Object.assign(plugin.settings.timetableFiles, { old: { path: 'existing.base', folders: ['Story'] } });
         await service.selectBook('new', {} as HTMLElement, 'outline', 'old');
         expect(internals.remember).not.toHaveBeenCalled();
+    });
+});
+
+describe('Book Designer destination', () => {
+    it('resumes a live Designer in place, preserving selection, filters, layout and an unfinished idea', async () => {
+        const leaf = { view:{ containerEl:{} } };
+        const workspace = { getLeavesOfType:() => [leaf], getMostRecentLeaf:() => leaf, revealLeaf:vi.fn(), setActiveLeaf:vi.fn() };
+        const service = new TimetableService({ app:{ workspace }, registerBasesView:() => true } as never);
+        vi.mocked(timetableInElement).mockReturnValue({} as never);
+        const state = designerSession(leaf as never);
+        Object.assign(state,{ open:true, matrix:true, selected:'thread', query:'mirror', draft:'What if' });
+        const before = { ...state };
+        expect(await service.openDesigner()).toBe(true);
+        expect(workspace.revealLeaf).toHaveBeenCalledWith(leaf);
+        expect(state).toEqual(before);
+    });
+    it('targets the created book and stages the selected note before an asynchronous Bases mount', async () => {
+        const leaf = { view:{ containerEl:{} }, setViewState:vi.fn() };
+        const workspace = { getLeavesOfType:() => [], getLeaf:() => leaf, revealLeaf:vi.fn(), setActiveLeaf:vi.fn() };
+        const plugin = { app:{ workspace }, registerBasesView:() => true, setActiveBookId:vi.fn(),
+            settings:{ books:[{ id:'six', title:'VI', sourceFolder:'Six' }], activeBookId:'one' } };
+        const service = new TimetableService(plugin as never);
+        const ensureFile = vi.fn().mockResolvedValue({ path:'Six.base' });
+        Object.assign(service,{ ensureFile, timetableViewName:async () => 'Radial Timetable' });
+        vi.mocked(timetableInElement).mockReturnValue(undefined);
+        expect(await service.openDesigner('six','scn_abcdef12')).toBe(true);
+        expect(ensureFile).toHaveBeenCalledWith(expect.objectContaining({ key:'six' }),true);
+        expect(plugin.setActiveBookId).toHaveBeenCalledWith('six');
+        expect(leaf.setViewState).toHaveBeenCalledWith(expect.objectContaining({ state:{ file:'Six.base', viewName:'Radial Timetable' } }));
+        expect(designerSession(leaf as never)).toMatchObject({ open:true, matrix:false, selected:'scn_abcdef12', outlinePath:'Six.base' });
+    });
+    it('only changes the destination session and retains a pending idea', () => {
+        const first = {} as HTMLElement;
+        const second = {} as never;
+        designerSession(first).selected = 'keep';
+        Object.assign(designerSession(second),{ pick:'old', query:'draft', draft:'Idea' });
+        requestDesigner(second,'Story.base');
+        expect(designerSession(first).selected).toBe('keep');
+        expect(designerSession(second)).toMatchObject({ open:true, pick:undefined, query:'', draft:'Idea' });
     });
 });

@@ -146,6 +146,7 @@ import { PanelFocusModal } from './PanelFocusModal';
 import { showBeatOrderNotice } from './beatOrderNotice';
 import { modeAllowsSceneDrag, sortNoticeHelpKeys, timetableModeColumns, timetableModeState, timetableNarrativeOrder, timetableBeatDropIndex, type TimetableBeatOrder } from './timetablePlacement';
 import { orderSketches, planSketchActDrop, planSketchDrop, sketchAnchor, type PlacementItem, type PlacementProblem, type SketchDropPlan, type SketchPlacement } from './sketchPlacement';
+import { designerSession } from './designerSession';
 import { DesignerPanel } from './DesignerPanel';
 import { bookPlacementItems } from './canvasBookCards';
 import { readSceneId } from '../utils/sceneIds';
@@ -2393,12 +2394,19 @@ export class TimetableView extends BasesView {
 
     private defaultLayout?: TimetableLayout;
     private currentLayout(): TimetableLayout {
-        this.defaultLayout ??= this.tableLeaf() ? layoutMemory(this.plugin.app).layout : 'table';
+        const leaf = this.tableLeaf();
+        if (leaf) {
+            const state = designerSession(leaf);
+            if (state.outlinePath && state.outlinePath === this.tableFile()?.path) return 'outline';
+        }
+        this.defaultLayout ??= leaf ? layoutMemory(this.plugin.app).layout : 'table';
         return resolveLayout(this.config.get('outline'), this.config.get('panels'), this.defaultLayout);
     }
 
     /** Switch the presentation while retaining the same Bases view and filters. */
     public setLayout(layout: TimetableLayout): void {
+        const leaf = this.tableLeaf();
+        if (leaf) designerSession(leaf).outlinePath = undefined;
         this.config.set('outline', layout === 'outline');
         this.config.set('panels', layout === 'panels');
         this.render();
@@ -2507,7 +2515,9 @@ export class TimetableView extends BasesView {
             const booksInTable = this.bookIdsInView();
             const panel = this.panelEvents.addChild(new DesignerPanel(this.plugin, this.rootEl,
                 current,
-                booksInTable.length === 1 ? booksInTable[0] : undefined,
+                booksInTable.length === 1 ? booksInTable[0] : !booksInTable.length
+                    ? Object.entries(this.plugin.settings.timetableFiles || {}).find(([,f]) => f.path === this.tableFile()?.path)?.[0]
+                    : undefined,
                 () => Boolean(this.panelEditing || [...this.drawers.values()].some(drawer => drawer.isEditing()))));
             panel.mount(toolbar);
         }

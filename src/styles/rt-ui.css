@@ -286,10 +286,14 @@
   box-shadow: none;
 }
 
-.ert-ui textarea.ert-textarea {
+.ert-ui textarea.ert-textarea,
+.ert-ui.ert-scope--settings textarea.ert-layout-epigraph-quote {
   width: 100%;
-  min-height: 9.5rem;
   resize: vertical;
+}
+
+.ert-ui textarea.ert-textarea {
+  min-height: 9.5rem;
   font-family: var(--font-monospace);
   font-size: 0.8125rem;
   padding: var(--ert-control-pad-y) var(--ert-control-pad-x);
@@ -565,7 +569,7 @@
 }
 
 .ert-ui .ert-header__right,
-.ert-ui.ert-scope--settings .ert-matter-preview-badges,
+.ert-ui.ert-scope--settings :is(.ert-matter-preview-badges, .ert-layout-row-name),
 .ert-publish-panel .ert-matter-preview-badges .ert-pub-moves {
   display: inline-flex;
   align-items: center;
@@ -665,7 +669,7 @@
 }
 
 .ert-ui .ert-control,
-.ert-ui.ert-scope--settings :is(.ert-bookmeta-preview-empty, .ert-matter-preview-empty),
+.ert-ui.ert-scope--settings :is(.ert-bookmeta-preview-empty, .ert-matter-preview-empty, .ert-layout-epigraph-rows),
 .ert-ui:is(.ert-scope--settings, .ert-scope--modal) :is(.ert-layout-page-body, .ert-layout-page-lines-after-heading),
 .ert-ui.ert-scope--modal :is(.ert-manuscript-layout-summary, .ert-manuscript-split-preview, .ert-manuscript-range-card),
 .ert-ui.ert-scope--modal :is(.ert-style-wizard__meta, label.ert-style-wizard__meta-row, .ert-style-wizard__section-body,
@@ -3740,11 +3744,15 @@
   border-top: 1px solid var(--background-modifier-border);
 }
 
-.ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-zone__head {
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-zone__head,
+.ert-ui.ert-scope--settings .ert-publish-panel .ert-layout-special-mode {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-zone__head {
   gap: var(--ert-gap-xs) var(--ert-gap-md);
 }
 
@@ -5580,12 +5588,6 @@
   font-weight: 600;
   padding-block: var(--ert-gap-sm);
 }
-.ert-ui.ert-scope--settings .ert-publish-panel .ert-layout-special-mode {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-}
 @container ert-publish (max-width: 560px) {
   .ert-pub-stage.has-sample {
     grid-template-columns: minmax(0, 1fr);
@@ -5608,27 +5610,30 @@
   gap: 0;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-row .setting-item.ert-layout-row-setting {
-  --ert-row-pad: var(--ert-pad-sm);
-  row-gap: var(--ert-gap-xs);
-  margin-bottom: 0;
-  flex-wrap: wrap;
-}
-
 .ert-ui.ert-scope--settings .ert-layout-row-name {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ert-gap-xs);
   flex-wrap: wrap;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-row-title {
+.ert-ui.ert-scope--settings :is(.ert-layout-row-title, .ert-layout-status-pill),
+.ert-ui.ert-scope--modal .ert-manuscript-layout-originTag {
   display: inline-flex;
   align-items: center;
+}
+
+.ert-ui.ert-scope--settings .ert-editable-display {
+  cursor: pointer;
+}
+
+.ert-ui.ert-scope--settings .ert-editable-display:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--interactive-accent) 45%, transparent);
+  outline-offset: 2px;
+}
+
+.ert-ui.ert-scope--settings .ert-editable-input {
+  line-height: inherit;
 }
 
 .ert-ui.ert-scope--settings .ert-layout-row-title-display {
-  cursor: pointer;
   text-decoration: none;
   background-image: linear-gradient(to right, color-mix(in srgb, currentColor 40%, transparent) 50%, transparent 50%);
   background-position: left bottom;
@@ -5642,15 +5647,12 @@
 }
 
 .ert-ui.ert-scope--settings .ert-layout-row-title-display:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--interactive-accent) 45%, transparent);
-  outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: var(--ert-gap-xs);
 }
 
 .ert-ui.ert-scope--settings .ert-layout-row-title-input {
   font-weight: inherit;
   font-size: inherit;
-  line-height: inherit;
   padding: var(--ert-gap-3xs) var(--ert-gap-xs);
   margin: calc(var(--ert-gap-3xs) * -1) calc(var(--ert-gap-xs) * -1);
   min-width: 14ch;
@@ -5658,8 +5660,6 @@
 
 .ert-ui.ert-scope--settings .ert-layout-status-pill,
 .ert-ui.ert-scope--modal .ert-manuscript-layout-originTag {
-  display: inline-flex;
-  align-items: center;
   padding: var(--ert-gap-3xs) var(--ert-gap-sm);
   border-radius: 999px;
   border: 1px solid var(--background-modifier-border);
@@ -5676,7 +5676,10 @@
 
 .ert-ui.ert-scope--settings .ert-layout-status-pill.is-not-installed {
   color: var(--text-muted);
-  border-color: var(--background-modifier-border);
+}
+
+.ert-ui.ert-scope--settings .ert-layout-status-pill.is-not-installed,
+.ert-ui.ert-scope--settings .ert-layout-special-panel {
   background: color-mix(in srgb, var(--background-secondary) 80%, transparent);
 }
 
@@ -5733,11 +5736,14 @@
   min-width: 0;
 }
 
-/* Label / value rows for an imported template: the layout's row in Settings
-   and the import dialog's Check and Save steps share them. */
-.ert-ui:is(.ert-scope--settings, .ert-scope--modal) :is(.ert-layout-imported-row, .ert-layout-feature-row) {
+/* Layout metadata and epigraph fields use the same compact grid spacing. */
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) :is(.ert-layout-imported-row, .ert-layout-feature-row),
+.ert-ui.ert-scope--settings .ert-layout-epigraph-fields {
   display: grid;
   gap: var(--ert-gap-xs);
+}
+
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) :is(.ert-layout-imported-row, .ert-layout-feature-row) {
   line-height: 1.3;
 }
 
@@ -5939,9 +5945,8 @@
 
 .ert-ui.ert-scope--settings .ert-layout-special-panel {
   margin-top: var(--ert-gap-sm);
-  padding: var(--ert-gap-sm) var(--ert-pad-sm) var(--ert-gap-sm);
-  border-radius: calc(var(--ert-control-radius) + 2px);
-  background: color-mix(in srgb, var(--background-secondary) 80%, color-mix(in srgb, var(--ert-accent) 24%, transparent) 0%);
+  padding: var(--ert-gap-sm) var(--ert-pad-sm);
+  border-radius: calc(var(--ert-control-radius) + var(--ert-gap-2xs));
   display: grid;
   gap: var(--ert-gap-tight);
 }
@@ -5952,16 +5957,9 @@
   color: var(--text-normal);
 }
 
-.ert-ui.ert-scope--settings .ert-layout-special-helper,
-.ert-ui.ert-scope--settings .ert-layout-special-empty {
+.ert-ui.ert-scope--settings :is(.ert-layout-special-helper, .ert-layout-special-empty, .ert-layout-epigraph-act) {
   font-size: 0.78rem;
   color: var(--text-muted);
-}
-
-.ert-ui.ert-scope--settings .ert-layout-epigraph-rows {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
 }
 
 .ert-ui.ert-scope--settings .ert-layout-epigraph-row {
@@ -5972,15 +5970,8 @@
 }
 
 .ert-ui.ert-scope--settings .ert-layout-epigraph-act {
-  font-size: 0.78rem;
   font-weight: 600;
-  color: var(--text-muted);
-  padding-top: 6px;
-}
-
-.ert-ui.ert-scope--settings .ert-layout-epigraph-fields {
-  display: grid;
-  gap: var(--ert-gap-xs);
+  padding-top: var(--ert-gap-tight);
 }
 
 .ert-ui.ert-scope--settings .ert-layout-epigraph-label {
@@ -5989,9 +5980,7 @@
 }
 
 .ert-ui.ert-scope--settings textarea.ert-layout-epigraph-quote {
-  width: 100%;
   min-height: 58px;
-  resize: vertical;
 }
 
 /* === Layout Visual: Two-Column Card Description (Feature List + Pictograms) === */
@@ -6057,7 +6046,6 @@
 
 .ert-ui.ert-scope--settings .ert-layout-feature-description-display {
   display: block;
-  cursor: pointer;
   padding: var(--ert-pad-xs) var(--ert-pad-cozy);
   border: 2px dashed color-mix(in srgb, var(--text-muted) 35%, transparent);
   border-radius: 6px;
@@ -6070,13 +6058,7 @@
   background: color-mix(in srgb, var(--background-modifier-hover) 60%, transparent);
 }
 
-.ert-ui.ert-scope--settings .ert-layout-feature-description-display:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--interactive-accent) 45%, transparent);
-  outline-offset: 2px;
-}
-
 .ert-ui.ert-scope--settings .ert-layout-feature-description-input {
-  line-height: inherit;
   padding: var(--ert-gap-xs) var(--ert-pad-tight);
   min-height: 3em;
 }
@@ -6340,18 +6322,13 @@
   padding-top: var(--ert-gap-2xs);
 }
 
-/* -- Layout row: drop controls to a new line beneath the preview -- */
-/* Gives the info column (feature list + preview cards) full width so lines
-   like "Book title (left) · Section (right), sans" don't wrap early.
-   The `flex-wrap: wrap` is set on .ert-layout-row-setting above. */
-
+/* The Settings row wraps. Give the preview a full line and put its controls below. */
 .ert-ui.ert-scope--settings .ert-layout-row .setting-item.ert-layout-row-setting:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(.ert-setting-full-width-input) > .setting-item-info {
   flex: 1 1 100%;
   min-width: 0;
 }
 
-/* Specificity must match the generic .setting-item-control override at line ~2407
-   (which excludes specialized row layouts). We mirror those here so this rule wins. */
+/* Match the Settings row exclusions to override the default control alignment. */
 .ert-ui.ert-scope--settings .ert-layout-row .setting-item.ert-layout-row-setting:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(.ert-setting-full-width-input) > .setting-item-control {
   flex: 1 1 100%;
   justify-content: center;

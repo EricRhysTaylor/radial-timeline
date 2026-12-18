@@ -180,6 +180,40 @@ describe('Instrument Panel scope and page previews', () => {
         expect(cascade(zoom, ['box-shadow']).won['box-shadow']).toContain('var(--ert-page-shadow-ink)');
     });
 
+    it('keeps the layout name editable beside wrapping installation badges', () => {
+        const name = [...publish, cascadeNode('div', 'setting-item-name', 'ert-layout-row-name')];
+        expect(cascade(name, ['display', 'gap', 'flex-wrap']).won)
+            .toEqual({ display: 'inline-flex', gap: 'var(--ert-gap-xs)', 'flex-wrap': 'wrap' });
+        const title = [...name, cascadeNode('span', 'ert-layout-row-title')];
+        const input = cascadeNode('input', 'ert-input', 'ert-editable-input', 'ert-layout-row-title-input');
+        expect(cascade([...title, input], ['font-size', 'line-height', 'min-width']).won)
+            .toEqual({ 'font-size': 'inherit', 'line-height': 'inherit', 'min-width': '14ch' });
+        const badge = (state: string) => cascade([...name, cascadeNode('span', 'ert-layout-status-pill', state)], ['color']).won;
+        expect(badge('is-installed').color).toBe('var(--text-success)');
+        expect(badge('is-not-installed').color).toBe('var(--text-muted)');
+    });
+
+    it('keeps the special options translucent and lets the heading controls wrap', () => {
+        const panel = [...publish, cascadeNode('div', 'ert-layout-special-panel')];
+        expect(cascade(panel, ['background']).won.background)
+            .toBe('color-mix(in srgb, var(--background-secondary) 80%, transparent)');
+        const mode = [...panel, cascadeNode('div', 'ert-layout-special-mode')];
+        expect(cascade(mode, ['display', 'justify-content', 'flex-wrap']).won)
+            .toEqual({ display: 'flex', 'justify-content': 'space-between', 'flex-wrap': 'wrap' });
+    });
+
+    it('keeps epigraph fields shrinkable next to the Part label and the quote vertically resizable', () => {
+        const rows = [...publish, cascadeNode('div', 'ert-layout-epigraph-rows')];
+        const row = [...rows, cascadeNode('div', 'ert-layout-epigraph-row')];
+        const fields = [...row, cascadeNode('div', 'ert-layout-epigraph-fields')];
+        const quote = cascadeNode('textarea', 'ert-input', 'ert-layout-epigraph-quote');
+        expect(cascade(rows, ['flex-direction', 'gap']).won).toEqual({ 'flex-direction': 'column', gap: 'var(--ert-gap-xs)' });
+        expect(cascade(row, ['grid-template-columns']).won['grid-template-columns']).toBe('76px minmax(0, 1fr)');
+        expect(cascade(fields, ['display', 'gap']).won).toEqual({ display: 'grid', gap: 'var(--ert-gap-xs)' });
+        expect(cascade([...fields, quote], ['width', 'min-height', 'resize']).won)
+            .toEqual({ width: '100%', 'min-height': '58px', resize: 'vertical' });
+    });
+
     it('keeps the engine and briefing layouts separate from guidance lockout', () => {
         const panel = (name: string, ...states: string[]) => cascade([
             cascadeNode('div', 'ert-inquiry-root', ...states),

@@ -59,6 +59,28 @@ it('keeps legacy keys and untrusted credentials out of every backup and restore'
     expect(await takeDailySnapshot(api, legacy, at('2026-12-18'))).toBeNull();
 });
 
+it('leaves the Community connection and writing sessions out of every copy, and a restore keeps the live ones', async () => {
+    const { api, files } = fakeFiles();
+    const now = at('2026-12-17');
+    const live = settings('Now', {
+        communityShare: { connection: { status: 'connected', connectionId: 'conn-1', activationTokenId: 'tok-1', profileId: 'prof-1', secretId: 'radial-timeline-community' } },
+        writingSessions: { history: [{ words: 500 }] },
+    });
+    await takeDailySnapshot(api, live, now);
+    await takeSyncSnapshot(api, live, now);
+    await takeSnapshot(api, 'by-hand', live, now);
+    await takeSnapshot(api, 'before-restore', live, now);
+    expect(files.size).toBe(4);
+    for (const body of files.values()) {
+        expect(body).not.toContain('conn-1');
+        expect(body).not.toContain('tok-1');
+        expect(body).not.toContain('prof-1');
+        expect(JSON.parse(body)).toEqual(settings('Now'));
+    }
+    const copy = JSON.parse([...files.values()][0]) as Record<string, unknown>;
+    expect(restoredSettings(copy, live)).toEqual(live);
+});
+
 describe('settings copy names', () => {
     it('names a daily copy by its day, and others by day, time and why', () => {
         expect(snapshotFileName('daily', at('2026-12-16'))).toBe('settings 2026-12-16.json');

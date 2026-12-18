@@ -29,7 +29,8 @@
  * A restore keeps the current Community settings and writing sessions. Those
  * are records of what happened (the connection, what was sent, sessions
  * written), not choices to go back on: an old copy could point the vault at a
- * book or connection it no longer has.
+ * book or connection it no longer has. So a copy leaves them out: the folder is
+ * in the vault, and whatever shares or syncs the vault carries the copies.
  *
  * Two computers that both change settings on the same day, before Sync has
  * carried either's copy across, both write that day's file; Sync keeps one.
@@ -44,9 +45,12 @@ import { sameAuthorSettings } from './externalSettingsChange';
 
 // The first save after upgrading can still read plaintext legacy keys from disk.
 // Copy only recognized secret references, even when restoring an older backup.
+// The copies sit in the vault, so whatever shares or syncs the vault carries them. They leave out the Community
+// connection (its IDs, profile and what was shared) and the writing sessions: a restore keeps this vault's own
+// (KEPT_ON_RESTORE), so a copy of them would never be used.
 function snapshotData(data: Record<string, unknown>): Record<string, unknown> {
     const copy = { ...data };
-    for (const key of ['openaiApiKey', 'anthropicApiKey', 'geminiApiKey', 'localApiKey']) delete copy[key];
+    for (const key of ['openaiApiKey', 'anthropicApiKey', 'geminiApiKey', 'localApiKey', ...KEPT_ON_RESTORE]) delete copy[key];
     const ai = copy.aiSettings;
     if (ai && typeof ai === 'object' && 'credentials' in ai) {
         const credentials: Record<string, string> = {};

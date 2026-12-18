@@ -150,9 +150,13 @@ function sendProviderRequest(options: RequestUrlParam, control: AIRequestControl
             window.clearInterval(permissionPoll);
             if (error) reject(error);
             else if (response) resolve(response);
-            // After the request is settled: a report that throws cannot leave
-            // it hanging. It still runs before the caller's next step.
-            control?.onRequestEnded?.(connected);
+            // Report before the caller resumes. A reporting failure must never
+            // escape a socket event or change the outcome of the request.
+            try {
+                control?.onRequestEnded?.(connected);
+            } catch {
+                console.error('[Radial Timeline] Could not record whether an AI request connected.');
+            }
         };
         const send = url.protocol === 'http:' ? requestHttp : request;
         const req = send(url, { method: options.method, headers: options.headers, signal: transport.signal }, res => {

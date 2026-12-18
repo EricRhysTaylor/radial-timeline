@@ -209,6 +209,15 @@ describe('whether a cloud request ever connected', () => {
         await expect(result).resolves.toMatchObject({ status: 200 });
     });
 
+    it('keeps a reporting failure from escaping the socket error handler', async () => {
+        const req = mockRequest();
+        const report = vi.fn(() => { throw new Error('report failed'); });
+        const result = requestProvider(options, control({ onRequestEnded: report }));
+        expect(() => req.emit('error', new Error('ECONNRESET'))).not.toThrow();
+        await expect(result).rejects.toThrow('ECONNRESET');
+        expect(report.mock.calls).toEqual([[false]]);
+    });
+
     it('reports a request stopped before it connected as not connected', async () => {
         vi.useFakeTimers();
         let allowed = true;

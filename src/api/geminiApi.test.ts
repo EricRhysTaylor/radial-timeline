@@ -22,14 +22,17 @@ const mockedRequestUrl = vi.spyOn(obsidian, 'requestUrl');
 describe('a Gemini cache request the provider turns away', () => {
     // The AI activity panel reads the status to tell a refusal (free) from a
     // request cut off with no answer (cost not known).
-    it.each([400, 403, 429])('keeps status %i on the error, for creating and for listing', async status => {
-        mockedRequestUrl.mockResolvedValue({ status, text: '', json: { error: { message: 'Resource has been exhausted' } } } as never);
-        const created = await createGeminiCache('fixture-key', 'gemini-3.8-flash', 'Synthetic fixture only').catch((error: unknown) => error);
-        const listed = await listGeminiCaches('fixture-key').catch((error: unknown) => error);
-        for (const error of [created, listed]) {
-            expect(error).toBeInstanceOf(ProviderTransportError);
-            expect(error).toMatchObject({ status, message: 'Resource has been exhausted' });
-        }
+    describe.each([
+        { operation: 'create', send: () => createGeminiCache('fixture-key', 'gemini-3.8-flash', 'Synthetic fixture only') },
+        { operation: 'list', send: () => listGeminiCaches('fixture-key') }
+    ])('$operation', ({ send }) => {
+        it.each([400, 403, 429])('rejects with the original status %i and message', async status => {
+            const message = 'Cache request refused';
+            mockedRequestUrl.mockResolvedValueOnce({ status, text: '', json: { error: { message } } } as never);
+            const result = send();
+            await expect(result).rejects.toBeInstanceOf(ProviderTransportError);
+            await expect(result).rejects.toMatchObject({ status, message });
+        });
     });
 });
 

@@ -69,8 +69,11 @@ function selfSignedCertificate(): { key: string; cert: string } | null {
         execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=127.0.0.1',
             '-addext', 'subjectAltName=IP:127.0.0.1', '-keyout', join(dir, 'key.pem'), '-out', join(dir, 'cert.pem')], { stdio: 'ignore' });
         return { key: readFileSync(join(dir, 'key.pem'), 'utf8'), cert: readFileSync(join(dir, 'cert.pem'), 'utf8') };
-    } catch { // SAFE: no openssl on this machine; the TLS tests below are skipped, never passed
-        return null;
+    } catch (error) {
+        // Only a missing executable warrants a skip. A broken certificate setup must fail the suite.
+        if (error instanceof Error && 'code' in error && error.code === 'ENOENT'
+            && 'path' in error && error.path === 'openssl') return null;
+        throw error;
     } finally {
         rmSync(dir, { recursive: true, force: true });
     }
@@ -80,7 +83,8 @@ const tls = selfSignedCertificate();
 
 // Cloud calls are HTTPS only, so these are the sockets that decide whether a
 // failed call may have been charged.
-describe.skipIf(!tls)('whether an HTTPS request ever connected, on real TLS sockets', () => {
+describe('whether an HTTPS request ever connected, on real TLS sockets', () => {
+    const withCertificate = it.skipIf(!tls);
     const cleanup: Array<() => void | Promise<void>> = [];
     afterEach(async () => { for (const step of cleanup.splice(0).reverse()) await step(); });
 
@@ -103,7 +107,7 @@ describe.skipIf(!tls)('whether an HTTPS request ever connected, on real TLS sock
         onRequestEnded: connected => { ended.push(connected); }
     });
 
-    it('reports an answered request as connected', async () => {
+    withCertificate('reports an answered request as connected', async () => {
         trustTestCertificate();
         const port = await listen((_req, res) => { res.setHeader('Content-Type', 'application/json'); res.end('{}'); });
         const ended: boolean[] = [];
@@ -111,7 +115,7 @@ describe.skipIf(!tls)('whether an HTTPS request ever connected, on real TLS sock
         expect(ended).toEqual([true]);
     });
 
-    it('reports a request dropped after the handshake as connected: the server had it', async () => {
+    withCertificate('reports a request dropped after the handshake as connected: the server had it', async () => {
         trustTestCertificate();
         let received = 0;
         const port = await listen(req => { received++; req.socket.destroy(); });
@@ -121,12 +125,12 @@ describe.skipIf(!tls)('whether an HTTPS request ever connected, on real TLS sock
         expect(ended).toEqual([true]);
     });
 
-    it('reports a failed handshake as not connected: the server never saw the request', async () => {
+    withCertificate('reports a failed handshake as not connected: the server never saw the request', async () => {
         // The certificate is not trusted, as behind a sign-in page on public wifi.
         let received = 0;
         const port = await listen(() => { received++; });
         const ended: boolean[] = [];
-        await expect(send(port, ended)).rejects.toThrow();
+        await expect(send(port, ended)).rejects.toThrow(/self[- ]signed certificate/i);
         expect(received).toBe(0);
         expect(ended).toEqual([false]);
     });

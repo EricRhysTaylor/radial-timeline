@@ -601,6 +601,7 @@
   font-weight: 600;
 }
 
+.ert-ui.ert-scope--settings :is(.ert-audit-setting-info, .ert-audit-results-row, .ert-audit-details),
 .ert-ui.ert-scope--settings .ert-section-body,
 .ert-ui.ert-scope--settings .ert-matter-preview-body {
   display: flex;
@@ -716,7 +717,7 @@
 .ert-ui .ert-inline,
 :is(.ert-pub-toolbar, .ert-pub-picker, .ert-pub-formats, .ert-pub-controls,
     .ert-pub-tabs, .ert-pub-library, .ert-pub-notices, .ert-pub-segment),
-.ert-ui.ert-scope--settings .ert-bookmeta-community,
+.ert-ui.ert-scope--settings :is(.ert-bookmeta-community, .ert-audit-note-pill, .ert-audit-result-header),
 .ert-ui.ert-scope--modal :is(.ert-manuscript-source-save, .ert-export-preset-toprow,
     .ert-export-preset-summary, .ert-manuscript-layout-summary-titleRow) {
   display: flex;
@@ -5771,7 +5772,8 @@
   color: var(--text-muted);
 }
 
-/* The file actions and next steps can wrap onto another line. */
+/* Audit categories, file actions and next steps wrap at narrow widths. */
+.ert-ui.ert-scope--settings .ert-audit-chips,
 .ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-line.is-steps,
 .ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-next {
   display: flex;
@@ -6749,61 +6751,31 @@
    YAML Audit + Backfill Panel
    ═══════════════════════════════════════════════════════════════════════ */
 
-/* --- Audit setting row: wraps buttons below name/desc when too many --- */
-.ert-ui.ert-scope--settings.ert-settings-root .setting-item.ert-audit-setting {
-  flex-wrap: nowrap;
-  align-items: flex-start;
-  gap: var(--ert-gap-md);
-}
-
-.ert-ui.ert-scope--settings.ert-settings-root .setting-item.ert-audit-setting > .setting-item-info {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
+/* Keep the controls at the top when the audit description wraps. */
 .ert-ui.ert-scope--settings.ert-settings-root .setting-item.ert-audit-setting > .setting-item-control {
-  flex: 0 0 auto;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--ert-gap-tight);
   align-self: flex-start;
 }
 
-.ert-ui.ert-scope--settings .ert-audit-setting-info {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-sm);
-}
-
-/* --- Results row (appears below the Setting header after audit runs) --- */
 .ert-ui.ert-scope--settings .ert-audit-results-row {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-sm);
   padding: 0;
   margin-top: var(--ert-gap-xs);
   border-top: 0;
   min-width: 0;
 }
 
-.ert-ui.ert-scope--settings .ert-audit-results-row.ert-settings-hidden {
-  display: none;
+.ert-ui.ert-scope--settings .ert-audit-result-header {
+  align-items: baseline;
 }
 
-/* --- Health + summary header line --- */
-.ert-ui.ert-scope--settings .ert-audit-result-header {
-  display: flex;
-  align-items: baseline;
-  gap: var(--ert-gap-sm);
-  flex-wrap: wrap;
+.ert-ui.ert-scope--settings :is(.ert-audit-health, .ert-audit-critical-summary, .ert-audit-clean) {
+  font-size: 13px;
 }
 
 .ert-ui.ert-scope--settings .ert-audit-health {
-  font-size: 13px;
   font-weight: 600;
 }
 
-.ert-ui.ert-scope--settings .ert-audit-health--clean {
+.ert-ui.ert-scope--settings :is(.ert-audit-health--clean, .ert-audit-clean) {
   color: var(--text-success);
 }
 
@@ -6815,89 +6787,81 @@
   color: var(--text-error);
 }
 
-.ert-ui.ert-scope--settings .ert-audit-health--critical {
+.ert-ui.ert-scope--settings :is(.ert-audit-health--critical, .ert-audit-health--unsafe, .ert-audit-critical-summary) {
   color: var(--text-error);
   font-weight: 700;
 }
 
-.ert-ui.ert-scope--settings .ert-audit-summary {
+.ert-ui.ert-scope--settings :is(.ert-audit-summary, .ert-audit-unread-warn) {
   font-size: 12px;
+}
+
+.ert-ui.ert-scope--settings .ert-audit-summary {
   color: var(--text-muted);
 }
 
 .ert-ui.ert-scope--settings .ert-audit-critical-summary {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--text-error);
   padding: var(--ert-gap-2xs) 0;
 }
 
 .ert-ui.ert-scope--settings .ert-audit-unread-warn {
-  font-size: 12px;
   color: var(--text-warning);
   padding: var(--ert-gap-xs) var(--ert-gap-sm);
   background: color-mix(in srgb, var(--text-warning) 8%, var(--background-secondary) 88%);
-  border-radius: 6px;
+  border-radius: var(--ert-gap-tight);
   border: 1px solid color-mix(in srgb, var(--text-warning) 20%, transparent);
 }
 
-/* --- Category chips --- */
-.ert-ui.ert-scope--settings .ert-audit-chips {
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-xs);
-  flex-wrap: wrap;
+/* Category chips share the Settings chip interaction and keep their severity tint. */
+.ert-ui.ert-scope--settings :is(.ert-audit-chip--critical, .ert-audit-chip--unsafe, .ert-audit-chip--missing) {
+  --_audit-tone: var(--text-error);
 }
 
-.ert-ui.ert-scope--settings .ert-audit-chip--missing {
-  --ert-chip-bg: color-mix(in srgb, var(--text-error) 12%, var(--background-secondary) 80%);
+.ert-ui.ert-scope--settings :is(.ert-audit-chip--extra, .ert-audit-chip--warning, .ert-audit-chip--suspicious) {
+  --_audit-tone: var(--text-warning);
 }
 
-.ert-ui.ert-scope--settings .ert-audit-chip--critical {
-  --ert-chip-bg: color-mix(in srgb, var(--text-error) 16%, var(--background-secondary) 78%);
+.ert-ui.ert-scope--settings :is(.ert-audit-chip--critical, .ert-audit-chip--unsafe) {
+  --_audit-ring: 20%;
   font-weight: 600;
 }
 
-.ert-ui.ert-scope--settings :is(.ert-audit-chip--critical.is-active, .ert-audit-chip--unsafe.is-active) {
-  border-color: var(--text-error);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-error) 20%, transparent);
+.ert-ui.ert-scope--settings .ert-audit-chip--critical {
+  --ert-chip-bg: color-mix(in srgb, var(--_audit-tone) 16%, var(--background-secondary) 78%);
 }
 
-.ert-ui.ert-scope--settings .ert-audit-chip--missing.is-active {
-  border-color: var(--text-error);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-error) 15%, transparent);
+.ert-ui.ert-scope--settings .ert-audit-chip--unsafe {
+  --ert-chip-bg: color-mix(in srgb, var(--_audit-tone) 16%, var(--background-secondary) 80%);
 }
 
-.ert-ui.ert-scope--settings .ert-audit-chip--extra {
-  --ert-chip-bg: color-mix(in srgb, var(--text-warning) 12%, var(--background-secondary) 80%);
-}
-
-.ert-ui.ert-scope--settings :is(.ert-audit-chip--extra.is-active, .ert-audit-chip--warning.is-active) {
-  border-color: var(--text-warning);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-warning) 15%, transparent);
+.ert-ui.ert-scope--settings :is(.ert-audit-chip--missing, .ert-audit-chip--extra) {
+  --ert-chip-bg: color-mix(in srgb, var(--_audit-tone) 12%, var(--background-secondary) 80%);
 }
 
 .ert-ui.ert-scope--settings .ert-audit-chip--drift {
-  --ert-chip-bg: color-mix(in srgb, var(--text-faint) 18%, var(--background-secondary) 80%);
-}
-
-.ert-ui.ert-scope--settings .ert-audit-chip--drift.is-active {
-  border-color: var(--text-faint);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-faint) 15%, transparent);
+  --_audit-tone: var(--text-faint);
+  --ert-chip-bg: color-mix(in srgb, var(--_audit-tone) 18%, var(--background-secondary) 80%);
 }
 
 .ert-ui.ert-scope--settings .ert-audit-chip--warning {
-  --ert-chip-bg: color-mix(in srgb, var(--text-warning) 10%, var(--background-secondary) 80%);
+  --ert-chip-bg: color-mix(in srgb, var(--_audit-tone) 10%, var(--background-secondary) 80%);
+}
+
+.ert-ui.ert-scope--settings .ert-audit-chip--suspicious {
+  --_audit-ring: 18%;
+  --ert-chip-bg: color-mix(in srgb, var(--_audit-tone) 14%, var(--background-secondary) 80%);
+}
+
+.ert-ui.ert-scope--settings .ert-audit-chip.is-active {
+  border-color: var(--_audit-tone);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--_audit-tone) var(--_audit-ring, 15%), transparent);
 }
 
 .ert-ui.ert-scope--settings .ert-audit-chip--clean {
   --ert-chip-bg: color-mix(in srgb, var(--text-success) 12%, var(--background-secondary) 80%);
-  cursor: default;
 }
 
 .ert-ui.ert-scope--settings .ert-audit-clean {
-  color: var(--text-success);
-  font-size: 13px;
   padding: var(--ert-gap-xs) 0;
 }
 
@@ -6911,23 +6875,15 @@
 }
 
 .ert-ui.ert-scope--settings .ert-audit-note-pill {
-  display: flex;
   align-items: flex-start;
-  flex-wrap: wrap;
   width: 100%;
   justify-content: flex-start;
-  gap: var(--ert-gap-sm);
-  padding: var(--ert-pad-cozy) var(--ert-pad-sm);
-  border-radius: 8px;
-  font-size: 12px;
   line-height: 1.35;
-  cursor: pointer;
   border: 1px solid var(--background-modifier-border);
   background: var(--background-secondary);
   transition: border-color 120ms ease, box-shadow 120ms ease;
   box-sizing: border-box;
   height: auto;
-  min-height: var(--input-height);
   max-width: 100%;
   min-width: 0;
   overflow: hidden;
@@ -6936,7 +6892,6 @@
 
 .ert-ui.ert-scope--settings .ert-audit-note-pill:hover {
   border-color: var(--text-accent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-accent) 20%, transparent);
 }
 
 .ert-ui.ert-scope--settings .ert-audit-note-pill--missing {
@@ -6960,13 +6915,19 @@
   border-color: color-mix(in srgb, var(--text-warning) 32%, var(--background-modifier-border));
 }
 
+.ert-ui.ert-scope--settings .ert-audit-note-pill--suspicious {
+  border-color: color-mix(in srgb, var(--text-warning) 40%, var(--background-modifier-border));
+}
+
+.ert-ui.ert-scope--settings :is(.ert-audit-note-pill-name, .ert-audit-note-pill-reason) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .ert-ui.ert-scope--settings .ert-audit-note-pill-name {
-  flex: 0 1 auto;
   min-width: 0;
   font-weight: 600;
   color: var(--text-accent);
-  white-space: normal;
-  overflow-wrap: anywhere;
   max-width: min(100%, 34ch);
 }
 
@@ -6974,23 +6935,11 @@
   flex: 1 1 24ch;
   min-width: min(100%, 24ch);
   color: var(--text-muted);
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-/* --- Details container --- */
-.ert-ui.ert-scope--settings .ert-audit-details {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-sm);
 }
 
 /* --- Pagination --- */
 .ert-ui.ert-scope--settings .ert-audit-pagination {
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-sm);
-  padding-top: 2px;
+  padding-top: var(--ert-gap-2xs);
 }
 
 .ert-ui.ert-scope--settings .ert-audit-pagination-label {
@@ -6999,20 +6948,10 @@
 }
 
 .ert-ui.ert-scope--settings .ert-audit-nav-btn {
-  font-size: 12px;
-  padding: var(--ert-gap-xs) var(--ert-pad-cozy);
-  border-radius: var(--ert-control-radius);
-  cursor: pointer;
   white-space: nowrap;
 }
 
 /* ─── YAML Manager — Safety & Manager UI ─────────────────────────────── */
-
-/* Health status: unsafe level */
-.ert-ui.ert-scope--settings .ert-audit-health--unsafe {
-  color: var(--text-error);
-  font-weight: 700;
-}
 
 /* Safety banners */
 .ert-audit-safety-banner {
@@ -7045,35 +6984,14 @@
   line-height: 1.5;
 }
 
-/* Safety chip variants */
-.ert-ui.ert-scope--settings .ert-audit-chip--unsafe {
-  --ert-chip-bg: color-mix(in srgb, var(--text-error) 16%, var(--background-secondary) 80%);
-  font-weight: 600;
-}
-
-.ert-ui.ert-scope--settings .ert-audit-chip--suspicious {
-  --ert-chip-bg: color-mix(in srgb, var(--text-warning) 14%, var(--background-secondary) 80%);
-}
-
-.ert-ui.ert-scope--settings .ert-audit-chip--suspicious.is-active {
-  border-color: var(--text-warning);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-warning) 18%, transparent);
-}
-
-/* Safety pill variants */
-.ert-ui.ert-scope--settings .ert-audit-note-pill--suspicious {
-  border-color: color-mix(in srgb, var(--text-warning) 40%, var(--background-modifier-border));
-}
-
 /* Safety badges on pills */
 .ert-audit-safety-badge {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
-  width: 14px;
-  height: 14px;
 }
 
+.ert-audit-safety-badge,
 .ert-audit-safety-badge svg {
   width: 14px;
   height: 14px;
@@ -7482,6 +7400,7 @@
 }
 
 /* Align the page buttons, split options and review checkboxes with their labels. */
+.ert-ui.ert-scope--settings .ert-audit-pagination,
 .ert-ui.ert-scope--modal :is(.ert-manuscript-proof-nav, .ert-manuscript-split-option, .ert-delivery-review-mark) {
   display: flex;
   align-items: center;

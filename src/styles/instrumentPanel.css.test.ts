@@ -214,6 +214,42 @@ describe('Instrument Panel scope and page previews', () => {
             .toEqual({ width: '100%', 'min-height': '58px', resize: 'vertical' });
     });
 
+    it('keeps audit results hidden until the audit runs, then stacks the details', () => {
+        const info = [...settings, cascadeNode('div', 'setting-item', 'ert-audit-setting'),
+            cascadeNode('div', 'setting-item-info', 'ert-audit-setting-info')];
+        const results = (...states: string[]) => [...info, cascadeNode('div', 'ert-audit-results-row', ...states)];
+        expect(cascade(results('ert-settings-hidden'), ['display']).won.display).toBe('none');
+        expect(cascade(results(), ['display', 'flex-direction', 'gap']).won)
+            .toEqual({ display: 'flex', 'flex-direction': 'column', gap: 'var(--ert-gap-sm)' });
+    });
+
+    it('preserves severity colors and ring strengths on active audit categories', () => {
+        const chip = (kind: string) => cascade([...settings,
+            cascadeNode('button', 'ert-chip', 'ert-audit-chip', 'ert-audit-chip--' + kind, 'is-active'),
+        ], ['--_audit-tone', '--_audit-ring', 'border-left-color', 'box-shadow']).won;
+        for (const kind of ['critical', 'unsafe']) {
+            expect(chip(kind)).toMatchObject({ '--_audit-tone': 'var(--text-error)', '--_audit-ring': '20%' });
+        }
+        expect(chip('suspicious')).toMatchObject({ '--_audit-tone': 'var(--text-warning)', '--_audit-ring': '18%' });
+        expect(chip('drift')['--_audit-tone']).toBe('var(--text-faint)');
+        expect(chip('missing')['border-left-color']).toBe('var(--_audit-tone)');
+        expect(chip('extra')['box-shadow']).toContain('var(--_audit-ring, 15%)');
+    });
+
+    it('wraps long note names and reasons while retaining Settings button sizing and single-line navigation', () => {
+        const note = [...settings, cascadeNode('button', 'ert-audit-note-pill')];
+        const nav = [...settings, cascadeNode('div', 'ert-audit-pagination'), cascadeNode('button', 'ert-audit-nav-btn')];
+        const sizing = ['min-height', 'padding', 'font-size', 'border-radius'];
+        const button = cascade([...settings, cascadeNode('button')], sizing).won;
+        expect(cascade(note, sizing).won).toEqual(button);
+        expect(cascade(nav, sizing).won).toEqual(button);
+        expect(cascade(nav, ['white-space']).won['white-space']).toBe('nowrap');
+        for (const field of ['ert-audit-note-pill-name', 'ert-audit-note-pill-reason']) {
+            expect(cascade([...note, cascadeNode('span', field)], ['white-space', 'overflow-wrap']).won)
+                .toEqual({ 'white-space': 'normal', 'overflow-wrap': 'anywhere' });
+        }
+    });
+
     it('keeps the engine and briefing layouts separate from guidance lockout', () => {
         const panel = (name: string, ...states: string[]) => cascade([
             cascadeNode('div', 'ert-inquiry-root', ...states),

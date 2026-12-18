@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Vault, TFile } from 'obsidian';
+import { AiCallFailedError, describeBatchStop } from '../ai/runtime/batchGuard';
 import type RadialTimelinePlugin from '../main';
 import type { SceneAnalysisProcessingModal, ProcessingMode } from '../modals/SceneAnalysisProcessingModal';
 import type { SceneData } from './types';
@@ -80,6 +81,31 @@ const paths = [
     { name: 'entire subplot', run: (s: ReturnType<typeof setup>) => processEntireSubplotWithModalInternal(s.plugin, s.vault, 'Romance', s.typedModal) }
 ];
 describe.each(paths)('$name completion usage wiring', ({ run }) => {
+    it.each(['auth', 'spend_cap', 'quota_exceeded'] as const)('stops on the first %s response', async reason => {
+        const s = setup();
+        const failure = reason === 'auth' ? { aiStatus: reason } : { aiStatus: 'rejected', aiReason: reason };
+        provider.mockRejectedValueOnce(new AiCallFailedError('Request refused', failure));
+        await run(s);
+        expect(provider).toHaveBeenCalledTimes(1);
+        expect(update).not.toHaveBeenCalled();
+        expect(warnWrite).not.toHaveBeenCalled();
+        expect(s.modal.noteLogAttempt).toHaveBeenCalledTimes(1);
+        expect(s.modal.markQueueStatus).toHaveBeenCalledTimes(1);
+        expect(s.modal.addError).toHaveBeenCalledExactlyOnceWith(describeBatchStop(reason));
+        expect(s.completed.size).toBe(0);
+    });
+    it('ignores an answer that arrives after Stop, without marking a failure', async () => {
+        const s = setup();
+        provider.mockImplementationOnce(async () => {
+            s.modal.isAborted.mockReturnValue(true);
+            return { result: '{}', parsedAnalysis: pulse, attribution: 'Opus', providerUsed: 'anthropic' };
+        });
+        await expect(run(s)).rejects.toThrow();
+        expect(provider).toHaveBeenCalledTimes(1);
+        expect(update).not.toHaveBeenCalled();
+        expect(s.modal.markQueueStatus).not.toHaveBeenCalled();
+        expect(s.modal.addError).not.toHaveBeenCalled();
+    });
     it('reports each billed response and retains costs when scene writes fail', async () => {
         const s = setup();
         update.mockResolvedValueOnce(false);
@@ -274,5 +300,41 @@ describe('passage lookup scheduling', () => {
             update.mock.calls[1][2], s.modal);
         expect(vi.mocked(linkSavedPulse).mock.invocationCallOrder[0]).toBeGreaterThan(update.mock.invocationCallOrder[1]);
         expect(s.completed).toEqual(new Set(['2.md']));
+    });
+});
+
+describe('Pulse batch failure boundaries', () => {
+    const batch = Array.from({ length: 7 }, (_, i) => ({
+        ...scenes[0], file: { basename: String(i + 1), path: String(i + 1) + '.md' }, sceneNumber: i + 1
+    }));
+    it('starts a fresh failure count after success, then stops after three consecutive failures', async () => {
+        const s = setup();
+        getAllSceneData.mockResolvedValue(batch);
+        const failed = new AiCallFailedError('Timeout', { aiStatus: 'timeout' });
+        provider.mockRejectedValueOnce(failed).mockRejectedValueOnce(failed)
+            .mockResolvedValueOnce({ result: '{}', parsedAnalysis: pulse, attribution: 'Opus', providerUsed: 'anthropic' })
+            .mockRejectedValueOnce(failed).mockRejectedValueOnce(failed).mockRejectedValueOnce(failed);
+        await processWithModal(s.plugin, s.vault, 'force-all', s.typedModal);
+        expect(provider).toHaveBeenCalledTimes(6);
+        expect(s.modal.addError).toHaveBeenLastCalledWith(describeBatchStop('repeated_failures'));
+        expect([...s.completed]).toEqual(['3.md']);
+        provider.mockClear();
+        await processWithModal(s.plugin, s.vault, 'force-all', s.typedModal, true);
+        expect(provider.mock.calls.map(args => args[5])).toEqual(['1', '2', '4', '5', '6', '7']);
+    });
+    it('keeps local write errors out of the provider failure count', async () => {
+        const s = setup();
+        getAllSceneData.mockResolvedValue(batch);
+        update.mockRejectedValue(new Error('Permission denied writing local note'));
+        await processWithModal(s.plugin, s.vault, 'force-all', s.typedModal);
+        expect(provider).toHaveBeenCalledTimes(batch.length);
+        expect(s.modal.addError).toHaveBeenCalledTimes(batch.length);
+    });
+    it('stops after a thrown 401 even without a structured result', async () => {
+        const s = setup();
+        provider.mockRejectedValueOnce(new Error('401 Unauthorized'));
+        await processWithModal(s.plugin, s.vault, 'force-all', s.typedModal);
+        expect(provider).toHaveBeenCalledTimes(1);
+        expect(s.modal.addError).toHaveBeenCalledExactlyOnceWith(describeBatchStop('auth'));
     });
 });

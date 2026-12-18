@@ -264,7 +264,11 @@ export class PassageLinkModal extends ErtModal {
             }
         } finally {
             this.running = false;
-            if (count) for (const view of this.plugin.getTimelineViews()) view.sceneDetails.refresh();
+            // The links are saved; a view that fails to redraw must not leave the modal on Stopping.
+            if (count) for (const view of this.plugin.getTimelineViews()) {
+                try { view.sceneDetails.refresh(); }
+                catch (error) { console.error('[Radial Timeline] Could not refresh scene details after linking passages', error); }
+            }
             if (!this.closed) {
                 if (processed === jobs.length && failed === jobs.length) {
                     status.setText(t('sceneAnalysis.links.skipped', { count: failed }));

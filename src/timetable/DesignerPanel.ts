@@ -105,6 +105,8 @@ export class DesignerPanel extends Component {
     private book = '';
     private epoch = 0;
     private timer?: number;
+    private refreshOnBlur = false;
+    private watchingBlur = false;
     private castFocus?: CharacterFocus;
     private people?: Map<string, DesignerCharacter>;
     private characters() {
@@ -206,11 +208,24 @@ export class DesignerPanel extends Component {
         window.clearTimeout(this.timer);
         this.timer = window.setTimeout(() => {
             const active = this.host.ownerDocument.activeElement;
-            if (!active?.instanceOf(HTMLInputElement) || !this.host.contains(active)) void this.refresh();
+            if (!active?.instanceOf(HTMLInputElement) || !this.host.contains(active)) {
+                void this.refresh();
+                return;
+            }
+            // Never redraw under the author's typing. Catch up once focus leaves the Designer: a redraw while
+            // focus moves to one of its buttons would remove that button mid-click.
+            this.refreshOnBlur = true;
+            if (this.watchingBlur) return;
+            this.watchingBlur = true;
+            this.registerDomEvent(this.host, 'focusout', (event: FocusEvent) => {
+                const next = event.relatedTarget as Node | null;
+                if (this.refreshOnBlur && !(next && this.host.contains(next))) this.schedule();
+            });
         }, 120);
     }
     private async refresh() {
         const stamp = ++this.epoch;
+        this.refreshOnBlur = false;
         try {
             const { data, ideas } = await this.store.load();
             if (stamp !== this.epoch || !this.state.open) return;
@@ -251,7 +266,10 @@ export class DesignerPanel extends Component {
         }
     }
     private get choices(): [string,string][] { return this.books.map(b => [b.id, bookName(b)]); }
-    private choose(note: Note) {
+    private choose(chosen: Note) {
+        // A picker keeps the notes it opened with; a refresh since then rebuilt them.
+        const note = this.notes.find(n => n.file.path === chosen.file.path);
+        if (!note) { new Notice(msg('changed')); return; }
         if (this.state.pick) {
             const entry = this.index.rows.get(this.state.pick);
             if (entry && !entry.targets.includes(note)) this.connect(entry, note);

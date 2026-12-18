@@ -178,6 +178,31 @@ describe('saved Pulse linking', () => {
         expect(modal.contentEl.content).toContain('Skipped scenes · 1');
     });
 
+    it('finishes the run when a timeline refresh throws', async () => {
+        const file = makeFile('Book/1.md');
+        const findings = passageFindings(pulseLinesFrom({ currentSceneAnalysis: ['1 B / Keep.', 'Pin + / Bright.'] }));
+        const entry = { files: { current: file }, findings, record: { links: {} }, liveLinks: {}, version: 'v1' } as unknown as SavedPassages;
+        const plugin = {
+            app: {},
+            settings: { activeBookId: 'b1', sourcePath: 'Book', showFullTripletAnalysis: true, enableAiSceneAnalysis: false },
+            pulsePassages: { scanBook: vi.fn(async () => ({ saved: [entry], skipped: 0 })) },
+            getTimelineViews: () => [{ sceneDetails: { refresh: () => { throw new Error('view gone'); } } }]
+        } as unknown as RadialTimelinePlugin;
+        vi.mocked(locatePassages).mockResolvedValueOnce({ count: 2 });
+        const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        try {
+            const modal = new PassageLinkModal(plugin);
+            modal.open();
+            await vi.waitFor(() => expect(modal.contentEl.buttons.some(b => b.text === 'Find passages')).toBe(true));
+            await modal.contentEl.buttonNamed('Find passages').click();
+            await vi.waitFor(() => expect(modal.contentEl.buttons.some(b => b.text === 'Close')).toBe(true));
+            expect(modal.contentEl.content).toContain('Saved 2 passage links.');
+            expect(log).toHaveBeenCalled();
+        } finally {
+            log.mockRestore();
+        }
+    });
+
     function aiLinkingFixture() {
         const file = makeFile('Book/1.md');
         const findings = passageFindings(pulseLinesFrom({ currentSceneAnalysis: ['1 B / Keep.', 'Pin + / Bright.'] }));

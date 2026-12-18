@@ -53,6 +53,7 @@ export function readContinuity(raw: string): Continuity {
     }
     for (const item of data.adoptions) {
         check(typeof item?.id === 'string' && isOpaqueSceneId(item.id) && typeof item.complete === 'boolean');
+        check(item.marker && typeof item.marker === 'object' && typeof item.marker.id === 'string');
         readMarker(JSON.stringify(item.marker), item.marker.id + '.json');
         check(typeof item.path === 'string' && item.path.endsWith('.md') && typeof item.markdown === 'string');
     }

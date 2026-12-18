@@ -7,6 +7,7 @@ import { bookWheel, characterFocus, focusColors, threadFocus } from './designerW
 import { designerCharacters, designerGroups, indexDesigner, relatedCharacters } from './designerIndex';
 import { addIdea, emptyContinuity, inbox, noteClasses, noteFields, readContinuity, removeIdea, reviseNote, threadFor, toggleConnection } from './designerModel';
 import { buildTableRow } from './timetableModel';
+import { t } from '../i18n';
 
 const marker: ManuscriptMarker = {
     schemaVersion: 1, id: 'mrk_0123abcd', bookFolder: 'First', sourceSceneId: 'scn_12345678',
@@ -304,6 +305,9 @@ describe('reversible note identity', () => {
         expect(() => reviseNote(raw,'Class','Marker',id,id,{kind:'Scene'})).toThrow();
         expect(() => reviseNote(raw,'Class','Sketch',undefined,id,{kind:'Scene'})).toThrow();
         expect(() => readContinuity(JSON.stringify({...emptyContinuity(),threads:[{},{}]}))).toThrow();
+        // A hand-edited adoption without a marker gets the translated message, not a raw TypeError.
+        const adoption = { ...emptyContinuity(), adoptions:[{ id, path:'First/key.md', markdown:'', complete:true }] };
+        expect(() => readContinuity(JSON.stringify(adoption))).toThrow(t('designer.invalid'));
     });
     it('coalesces migration, preserves callback state and never guesses a duplicate', () => {
         const data = emptyContinuity();

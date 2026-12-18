@@ -254,6 +254,29 @@ describe('Settings → Adv Instrument Panel', () => {
         expect(plugin.restoreSettingsSnapshot).toHaveBeenCalledWith('Radial Timeline/Recover/Settings/settings 2026-12-15.json');
     });
 
+    it('keeps the newest list of copies when an earlier listing arrives late', async () => {
+        const older = [{ path: 'Radial Timeline/Recover/Settings/settings 2026-12-15.json', kind: 'daily', day: '2026-12-15', time: null }];
+        const newer = [{ path: 'Radial Timeline/Recover/Settings/settings 2026-12-16 15.00.00 by hand.json', kind: 'by-hand', day: '2026-12-16', time: '15:00' }, ...older];
+        let finishFirst!: (value: typeof older) => void;
+        const listSettingsSnapshots = vi.fn()
+            .mockImplementationOnce(() => new Promise(resolve => { finishFirst = resolve; }))
+            .mockImplementation(async () => newer);
+        const plugin = makePlugin({ listSettingsSnapshots });
+        const root = new FakeElement();
+        renderConfigurationSection({
+            app: {} as App,
+            plugin: plugin as unknown as RadialTimelinePlugin,
+            containerEl: root as unknown as HTMLElement,
+        });
+        const restoreRow = root.settings.find(s => s.name === 'Restore settings')!;
+        const backUpRow = root.settings.find(s => s.name === 'Back up settings')!;
+        await backUpRow.controlEl.find('ert-adv-action-btn')[0].button!.click();
+        await vi.waitFor(() => expect(restoreRow.dropdown!.getValue()).toContain('by hand'));
+        finishFirst(older);
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(restoreRow.dropdown!.getValue()).toContain('by hand');
+    });
+
     it('keeps Restore off until there is a copy', async () => {
         const plugin = makePlugin({ listSettingsSnapshots: vi.fn(async () => []) });
         const root = new FakeElement();

@@ -64,7 +64,8 @@ export function focusColors(entries: Note[], focus: WheelFocus) {
 /** Clockwise from twelve, matching the conic gradient. Offsets are relative to the center. */
 export function wheelIndex(x: number, y: number, count: number): number {
     const turn = Math.atan2(x, -y) / (2 * Math.PI);
-    return Math.floor((turn < 0 ? turn + 1 : turn) * count);
+    // A tiny negative turn rounds up to exactly 1 turn; keep it on the last slice.
+    return Math.min(count - 1, Math.floor((turn < 0 ? turn + 1 : turn) * count));
 }
 
 /** Both views keep equal shares. Selection colors only affect the manuscript view. */

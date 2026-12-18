@@ -498,12 +498,15 @@ export function renderConfigurationSection(params: {
     let copies: SettingsSnapshot[] = [];
     let copyDropdown: DropdownComponent | null = null;
     let restoreButton: ButtonComponent | null = null;
+    let copiesGen = 0;
     const refreshCopies = async (): Promise<void> => {
+        const token = ++copiesGen;
         const found = await plugin.listSettingsSnapshots().catch((error: unknown) => {
             console.error('[Radial Timeline] Could not list settings copies:', error);
             return [] as SettingsSnapshot[];
         });
-        if (disposed || !copyDropdown) return;
+        // A listing that started earlier must not replace a newer one.
+        if (disposed || token !== copiesGen || !copyDropdown) return;
         copies = found;
         const drop = copyDropdown;
         drop.selectEl.empty();

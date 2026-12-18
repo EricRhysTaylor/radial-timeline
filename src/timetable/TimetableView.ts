@@ -2415,7 +2415,12 @@ export class TimetableView extends BasesView {
             const state = designerSession(leaf);
             if (state.outlinePath && state.outlinePath === this.tableFile()?.path) return 'outline';
         }
-        this.defaultLayout ??= leaf ? layoutMemory(this.plugin.app).layout : 'table';
+        return this.savedLayout();
+    }
+
+    /** The Base's own layout, without the Book Designer's temporary Outline. */
+    private savedLayout(): TimetableLayout {
+        this.defaultLayout ??= this.tableLeaf() ? layoutMemory(this.plugin.app).layout : 'table';
         return resolveLayout(this.config.get('outline'), this.config.get('panels'), this.defaultLayout);
     }
 
@@ -2474,7 +2479,8 @@ export class TimetableView extends BasesView {
         const match = book ? preferredStoryMap(candidates, openPaths, book) : undefined;
         const { app } = this.plugin;
         const source = this.tableFile()?.path;
-        const layout = this.currentLayout();
+        // The Book Designer's Outline is temporary; never make it the remembered layout.
+        const layout = this.savedLayout();
         const show = async (file: TFile) => {
             await showCanvas(app, file);
             if (source) rememberLayout(app, { layout, source, canvas: file.path });

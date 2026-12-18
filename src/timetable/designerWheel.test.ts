@@ -30,6 +30,8 @@ describe('Book Designer wheels', () => {
         expect(wheelIndex(-1, -40, 2)).toBe(1);
         expect(wheelIndex(0, -40, 2)).toBe(0);
         expect(wheelIndex(0, 40, 2)).toBe(1);
+        // Just left of twelve, turn + 1 rounds to exactly 1; the last slice, not one past it.
+        expect(wheelIndex(-1e-17, -40, 12)).toBe(11);
     });
 
     it('keeps neutral entries in place and counts them once in the preview', () => {

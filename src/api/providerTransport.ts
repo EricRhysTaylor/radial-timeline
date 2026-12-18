@@ -148,12 +148,16 @@ function sendProviderRequest(options: RequestUrlParam, control: AIRequestControl
             settled = true;
             window.clearTimeout(deadline);
             window.clearInterval(permissionPoll);
-            control?.onRequestEnded?.(connected);
             if (error) reject(error);
             else if (response) resolve(response);
+            // After the request is settled: a report that throws cannot leave
+            // it hanging. It still runs before the caller's next step.
+            control?.onRequestEnded?.(connected);
         };
         const send = url.protocol === 'http:' ? requestHttp : request;
         const req = send(url, { method: options.method, headers: options.headers, signal: transport.signal }, res => {
+            // An answer is proof of a connection, whatever the socket reported.
+            connected = true;
             const headers: Record<string, string> = {};
             for (const [key, value] of Object.entries(res.headers)) {
                 if (value !== undefined) headers[key.toLowerCase()] = Array.isArray(value) ? value.join(', ') : String(value);

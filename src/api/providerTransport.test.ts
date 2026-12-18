@@ -196,6 +196,19 @@ describe('whether a cloud request ever connected', () => {
         expect(await failAfter({ connecting: false })).toEqual([[true]]);
     });
 
+    it('counts an answer as proof of a connection, even from a socket that never said it connected', async () => {
+        mockRequest(200, { answer: 'fixture' });
+        const ended = vi.fn();
+        expect(await requestProvider(options, control({ onRequestEnded: ended }))).toMatchObject({ status: 200 });
+        expect(ended.mock.calls).toEqual([[true]]);
+    });
+
+    it('settles the request before it reports, so a report that throws cannot leave it hanging', async () => {
+        mockRequest(200, { answer: 'fixture' });
+        const result = requestProvider(options, control({ onRequestEnded: () => { throw new Error('report failed'); } }));
+        await expect(result).resolves.toMatchObject({ status: 200 });
+    });
+
     it('reports a request stopped before it connected as not connected', async () => {
         vi.useFakeTimers();
         let allowed = true;

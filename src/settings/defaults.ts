@@ -96,6 +96,7 @@ export const DEFAULT_SETTINGS: RadialTimelineSettings = {
     povPreviewExpanded: true,
     enableAiSceneAnalysis: false, // AI ships OFF: no AI connection until the writer opts in AND configures a provider (owner decision 2026-07-16; existing users keep their persisted choice)
     showFullTripletAnalysis: true,
+    pulsePassageDefault: 'script',
     enableZeroDraftMode: false,
     synopsisTargetWords: 200, // Target word count for generated summaries (legacy name)
     synopsisWeakThreshold: 75, // Summaries under this word count are considered "weak" (legacy name)

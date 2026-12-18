@@ -1,6 +1,7 @@
 import { Component, Setting as Settings, Notice } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import { t } from '../../i18n';
+import { passageChoice, passageModels } from '../../sceneAnalysis/passageModels';
 import { getSynopsisGenerationWordLimit } from '../../utils/synopsisLimits';
 
 /** Configuration controls share the owning AI section lifetime. */
@@ -13,7 +14,7 @@ export function renderAiConfiguration(
         summariesParent?: HTMLElement;
         onChange?: () => void;
     }
-): void {
+): { setOpenAiReady: (ready: boolean) => void } {
     const pulseHost = options?.pulseParent ?? aiConfigBody;
     const summariesHost = options?.summariesParent ?? aiConfigBody;
     const notifyChanged = (): void => { options?.onChange?.(); };
@@ -92,6 +93,24 @@ export function renderAiConfiguration(
         }
     });
 
+    const passageRow = aiConfigCreateRow(pulseHost, {
+        title: t('settings.ai.config.passageDefaultName'),
+        description: t('settings.ai.config.passageDefaultDesc'),
+        control: setting => setting.addDropdown(dropdown => {
+            const initial = plugin.settings.pulsePassageDefault;
+            dropdown.addOption('script', t('settings.ai.config.textOnly'))
+                .addOption('pulse', t('settings.ai.config.withPulse'));
+            for (const model of passageModels) {
+                dropdown.addOption(model.choice, t('settings.ai.config.withModel', { model: model.name }));
+            }
+            dropdown.setValue(passageChoice(initial)).onChange(async value => {
+                plugin.settings.pulsePassageDefault = passageChoice(value);
+                await plugin.saveSettings();
+                notifyChanged();
+            });
+        })
+    });
+
     const numberRow = (field: {
         key: 'synopsisGenerationMaxWords' | 'synopsisTargetWords' | 'synopsisWeakThreshold';
         label: 'synopsisMaxWords' | 'targetSummary' | 'weakThreshold';
@@ -137,4 +156,10 @@ export function renderAiConfiguration(
     // replies). Inquiry's Sources list shows a quote for each finding instead,
     // so this is a note, not a switch that cannot be turned on.
     pulseHost.createDiv({ cls: 'ert-ai-zone__note', text: t('settings.ai.config.sourcesNote') });
+
+    return {
+        setOpenAiReady(ready) {
+            passageRow.setDesc(t(ready ? 'settings.ai.config.passageLunaDesc' : 'settings.ai.config.passageDefaultDesc'));
+        }
+    };
 }

@@ -1,15 +1,15 @@
-import { ButtonComponent, Menu, Notice, setIcon, type TFile } from 'obsidian';
+import type { TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
-import { setTooltip } from '../utils/domTooltip';
-import { aiSetupProblem, AiSetupModal } from '../ui/aiSetup';
-import { ErtModal } from '../ui/ErtModal';
+import { aiSetupProblem } from '../ui/aiSetup';
 import { extractJsonPayload } from '../ai/runtime/jsonValidator';
 import { cleanEvidenceBody } from '../inquiry/utils/evidenceCleaning';
 import type { SceneAnalysisProcessingModal } from '../modals/SceneAnalysisProcessingModal';
 import type { PulseLines, SceneData } from './types';
 import type { Triplet } from './TripletBuilder';
 import { buildPulseUsageReport } from './usage';
+import { batchFailureFromError } from '../ai/runtime/batchGuard';
+import { PassageBatch } from './pulseRunGuard';
 import { getAIClient } from '../ai/runtime/aiClient';
 import { resolveConfiguredProvider } from '../ai/runtime/runtimeSelection';
 import type { AIRunPreparedEstimate, AIRunResult } from '../ai/types';
@@ -17,76 +17,23 @@ import {
     ensurePulseContentLogsRoot, ensurePulseLogsRoot, extractTokenUsage, formatAiLogContent,
     formatLogTimestamp, formatSummaryLogContent, resolveAvailableLogPath, sanitizeLogPayload
 } from '../ai/log';
+import { passageModels, type PassageChoice } from './passageModels';
 import { localPassages } from './localPassages';
-import { passageRequest, verifyPassages } from './passageLookup';
-import type { SavedPassages } from './PulsePassageStore';
+import { passageRequest, verifyPassages, type PassageLinks } from './passageLookup';
+import { activeLinks, type SavedPassages } from './PulsePassageStore';
 
-const running = new WeakMap<TFile, AbortController>();
+const running = new WeakSet<TFile>();
+const activity = new WeakMap<TFile, EventTarget>();
+
+export function watchPassageLookup(file: TFile, update: () => void): () => void {
+    const events = activity.get(file) ?? new EventTarget();
+    activity.set(file, events);
+    events.addEventListener('change', update);
+    update();
+    return () => events.removeEventListener('change', update);
+}
+
 export const locatingPassages = (file: TFile) => running.has(file);
-
-export function mountPassageLookup(heading: HTMLElement, plugin: RadialTimelinePlugin, file: TFile,
-    saved: SavedPassages, linked: boolean, pinned: () => boolean, update: () => void) {
-    if (!plugin.settings.enableAiSceneAnalysis || !saved.findings.length) return;
-    const busy = locatingPassages(file);
-    const label = t(busy ? 'ui.sceneDetails.stopLookup' : linked ? 'ui.sceneDetails.refreshLinks' : 'ui.sceneDetails.locate');
-    const control = heading.createEl('button', { type: 'button', cls: 'clickable-icon ert-pulse-lookup' });
-    setIcon(control, busy ? 'square' : 'text-search');
-    control.appendText(label);
-    setTooltip(control, t(busy ? 'ui.sceneDetails.stopHelp' : 'ui.sceneDetails.locatePurpose'));
-    control.onclick = () => {
-        if (!pinned() || !control.isConnected) return;
-        const pending = running.get(file);
-        if (pending) { pending.abort(); return; }
-        const search = (mode: 'script' | 'pulse') => {
-            if (pinned() && control.isConnected) void locatePassages(plugin, file, saved, linked, pinned, update, mode);
-        };
-        const menu = new Menu().setUseNativeMenu(false);
-        menu.addItem(item => item.setTitle(t('sceneAnalysis.processingModal.controls.passagesScript'))
-            .setIcon('text-search').onClick(() => search('script')));
-        menu.addItem(item => item.setTitle(t('ui.sceneDetails.searchWithAi'))
-            .setIcon('sparkles').onClick(() => search('pulse')));
-        const anchor = control.getBoundingClientRect();
-        menu.showAtPosition({ x: anchor.left, y: anchor.bottom });
-    };
-}
-
-class ConfirmPassages extends ErtModal {
-    private accepted = false;
-    constructor(plugin: RadialTimelinePlugin, private estimate: AIRunPreparedEstimate,
-        private scenes: string[], private count: number, private refresh: boolean, private finish: (ok: boolean) => void) {
-        super(plugin.app);
-    }
-
-    onOpen() {
-        this.applyShell({ size: 'sm', shellClasses: ['ert-modal--pulse-passages'] });
-        const { provider, tokenEstimateInput, effectiveInputCeiling } = this.estimate;
-        const label = t(this.refresh ? 'ui.sceneDetails.refreshLinks' : 'ui.sceneDetails.locate');
-        const header = this.mountHeader({ title: label });
-        const icon = header.createSpan({ cls: 'ert-passage-quote', attr: { 'aria-hidden': 'true' } });
-        setIcon(icon, 'quote');
-        header.prepend(icon);
-        const body = this.createBody('ert-passage-preview');
-        body.createEl('p', { text: this.count === 1 ? t('ui.sceneDetails.locateOne')
-            : t('ui.sceneDetails.locateMany', { count: this.count }) });
-        const list = body.createEl('ul', { cls: 'ert-passage-scenes' });
-        for (const scene of this.scenes) {
-            const row = list.createEl('li');
-            setIcon(row.createSpan({ attr: { 'aria-hidden': 'true' } }), 'file-text');
-            row.createSpan({ text: scene });
-        }
-        body.createEl('p', { cls: 'ert-passage-disclosure',
-            text: t(provider === 'ollama' ? 'ui.sceneDetails.locateLocal' : 'ui.sceneDetails.locateHosted') });
-        const fits = tokenEstimateInput > 0 && tokenEstimateInput <= effectiveInputCeiling;
-        if (!fits) body.createEl('strong', { text: t('ui.sceneDetails.locateLimit') });
-        const actions = this.mountActions();
-        new ButtonComponent(actions).setButtonText(t('ui.sceneDetails.cancelLookup')).onClick(() => this.close());
-        new ButtonComponent(actions).setButtonText(label).setCta().setDisabled(!fits).onClick(() => {
-            this.accepted = fits;
-            this.close();
-        });
-    }
-    onClose() { this.finish(this.accepted); }
-}
 
 async function logLookup(plugin: RadialTimelinePlugin, estimate: AIRunPreparedEstimate, start: Date,
     status: 'complete' | 'cancelled' | 'failed' | 'superseded', result?: AIRunResult) {
@@ -124,26 +71,29 @@ async function logLookup(plugin: RadialTimelinePlugin, estimate: AIRunPreparedEs
 type AutomaticLookup = {
     scenes: Triplet<SceneData>;
     modal: SceneAnalysisProcessingModal;
+    config?: string;
 };
 
 /** Only runs after a successful write. Track missing links separately from the analysis outcome. */
 export async function linkSavedPulse(plugin: RadialTimelinePlugin, scenes: Triplet<SceneData>,
     lines: PulseLines, modal: SceneAnalysisProcessingModal) {
-    const choice = modal.passageLookup;
-    if (!choice || modal.isAborted()) return;
+    if (modal.isAborted()) return;
+    const choice = modal.passageLookup ?? { model: 'script' };
     const file = scenes.current.file;
-    const current = () => !modal.isAborted() && plugin.settings.enableAiSceneAnalysis &&
-        (choice.model === 'script' || choice.config === JSON.stringify(plugin.settings.aiSettings));
+    const current = () => !modal.isAborted() && plugin.settings.enableAiSceneAnalysis;
+    const auto: AutomaticLookup = {
+        scenes, modal, config: choice.model === 'script' ? undefined : choice.config
+    };
     try {
         modal.showPassageProgress(file.basename);
         const saved = await plugin.pulsePassages.load(file, lines, true);
         if (saved.version && saved.files.current === file && saved.files.previous === scenes.prev?.file &&
             saved.files.next === scenes.next?.file && current()) {
-            const count = await runLookup(plugin, file, saved, false, current, () => {}, choice.model, { scenes, modal });
-            if (count !== undefined) {
-                modal.recordPassageResult(file.basename, count);
-                return;
-            }
+            const result = await runLookup(plugin, file, saved, current, choice.model, modal.passageBatch, auto);
+            if (modal.isAborted()) return;
+            if (result?.fallback) modal.recordPassageResult(file.basename, result.count, true);
+            else modal.recordPassageResult(file.basename, result?.count);
+            return;
         }
     } catch {
         // A missing or stale passage record cannot invalidate the already saved analysis.
@@ -151,105 +101,115 @@ export async function linkSavedPulse(plugin: RadialTimelinePlugin, scenes: Tripl
     if (!modal.isAborted()) modal.recordPassageResult(file.basename, undefined);
 }
 
-export async function locatePassages(plugin: RadialTimelinePlugin, file: TFile, saved: SavedPassages,
-    refresh: boolean, pinned: () => boolean, update: () => void, mode: 'script' | 'pulse' = 'script') {
-    await runLookup(plugin, file, saved, refresh, pinned, update, mode);
+export type LookupResult = { count: number; fallback?: boolean };
+
+/** The caller has already shown the author the scope and linking model. */
+export async function locatePassages(plugin: RadialTimelinePlugin, saved: SavedPassages,
+    mode: PassageChoice, current: () => boolean, batch?: PassageBatch): Promise<LookupResult | undefined> {
+    const file = saved.files.current;
+    if (file) return runLookup(plugin, file, saved, current, mode, batch);
 }
 
 async function runLookup(plugin: RadialTimelinePlugin, file: TFile, saved: SavedPassages,
-    refresh: boolean, current: () => boolean, update: () => void,
-    mode: 'script' | 'pulse' | 'haiku', auto?: AutomaticLookup) {
-    const notify = (message: string) => { if (!auto) new Notice(message); };
-    const pending = running.get(file);
-    if (pending) { if (!auto) pending.abort(); return; }
-    if (!plugin.settings.enableAiSceneAnalysis || !current()) return;
-    const controller = new AbortController();
-    running.set(file, controller);
+    current: () => boolean, mode: PassageChoice, batch?: PassageBatch, auto?: AutomaticLookup): Promise<LookupResult | undefined> {
+    const enabled = () => mode === 'script' || plugin.settings.enableAiSceneAnalysis;
+    if (running.has(file) || !enabled() || !current()) return;
+    running.add(file);
+    activity.get(file)?.dispatchEvent(new Event('change'));
     let status: Parameters<typeof logLookup>[3] = 'failed';
     let result: AIRunResult | undefined;
     let start: Date | undefined;
     let estimate: AIRunPreparedEstimate | undefined;
     const book = plugin.settings.activeBookId;
     const path = plugin.settings.sourcePath;
-    const cancelled = () => controller.signal.aborted || !plugin.settings.enableAiSceneAnalysis || !current() ||
+    const cancelled = () => !enabled() || !current() ||
         book !== plugin.settings.activeBookId || path !== plugin.settings.sourcePath;
     try {
-        update();
-        const problem = auto || mode === 'script' ? null : await aiSetupProblem(plugin, 'PulseAnalysis');
+        if (!auto && !batch?.textOnly && mode === 'pulse' && await aiSetupProblem(plugin, 'PulseAnalysis')) return;
         if (cancelled()) return;
-        if (problem) { new AiSetupModal(plugin, 'PulseAnalysis', problem).open(); return; }
         const prepared = await plugin.pulsePassages.prepare(saved);
         if (cancelled()) return;
         const input = prepared.input;
-        if (!input.findings.length || !input.scenes.length) {
-            notify(t('ui.sceneDetails.locateNone'));
-            return 0;
-        }
+        if (!input.findings.length || !input.scenes.length) return { count: 0 };
         if (auto) {
             const scenes = { previous: auto.scenes.prev, current: auto.scenes.current, next: auto.scenes.next };
             if (input.scenes.some(s => cleanEvidenceBody(s.raw) !== scenes[s.scene]?.body) || cancelled()) return;
         }
-        if (mode === 'script') {
-            const links = localPassages(input);
-            const count = Object.keys(links).length;
-            if (!count) {
-                notify(t('ui.sceneDetails.locateNone'));
-                return 0;
+        const config = mode === 'script' ? undefined : auto?.config ?? JSON.stringify(plugin.settings.aiSettings);
+        const changed = () => cancelled() || (mode !== 'script' && config !== JSON.stringify(plugin.settings.aiSettings));
+        const searchText = async () => {
+            if (changed()) return;
+            const local = localPassages(input);
+            // A failed manual refresh must not displace previously verified live links.
+            if (mode !== 'script' && !auto) {
+                for (const key of Object.keys(local)) {
+                    if (activeLinks(saved, key).length) delete local[key];
+                }
             }
-            if (!await prepared.commit(links, () => !cancelled())) {
-                if (!cancelled()) notify(t('ui.sceneDetails.locateChanged'));
+            const count = Object.values(local).reduce((sum, refs) => sum + refs.length, 0);
+            if (count) {
+                if (!await prepared.commit(local, () => !changed(), 'script')) return;
+            } else if (changed() || (prepared.guard && !await prepared.guard()) || changed()) {
                 return;
             }
-            return count;
-        }
+            return { count, fallback: mode !== 'script' };
+        };
+        if (mode === 'script' || batch?.textOnly) return await searchText();
+        if (changed()) return;
+        const pinned = passageModels.find(model => model.choice === mode);
+        if (!pinned && mode !== 'pulse') return;
         const settings = plugin.settings.aiSettings;
-        if (!settings) return;
+        if (!pinned && !settings) return await searchText();
+        // Give the model the complete saved Pulse, including strong word matches.
         const request = passageRequest(input);
-        const haiku = mode === 'haiku';
-        request.providerOverride = haiku ? 'anthropic' : resolveConfiguredProvider(settings, 'PulseAnalysis');
-        if (haiku) request.policyOverride = { type: 'pinned', pinnedAlias: 'claude-haiku-5-5' };
+        request.providerOverride = pinned?.provider ?? resolveConfiguredProvider(settings!, 'PulseAnalysis');
+        if (pinned) request.policyOverride = { type: 'pinned', pinnedAlias: pinned.id };
         const client = getAIClient(plugin);
-        const plan = await client.prepareRunEstimate(request);
-        if (cancelled()) return;
-        if (!plan.ok) { notify(t('ui.sceneDetails.locateLimit')); return; }
+        const plan = await client.prepareRunEstimate(request).catch(() => undefined);
+        if (changed()) return;
+        if (!plan?.ok) return await searchText();
         estimate = plan.estimate;
-        const config = JSON.stringify(plugin.settings.aiSettings);
-        const changed = () => cancelled() || config !== JSON.stringify(plugin.settings.aiSettings);
-        if (haiku && (estimate.provider !== 'anthropic' || estimate.model.id !== 'claude-haiku-5-5')) return;
-        const scenes = input.scenes.map(scene => saved.files[scene.scene]!.basename);
-        const accepted = auto || await new Promise<boolean>(resolve => {
-            const modal = new ConfirmPassages(plugin, plan.estimate, scenes, input.findings.length, refresh, resolve);
-            controller.signal.onabort = () => modal.close();
-            modal.open();
-        });
-        controller.signal.onabort = null;
-        if (!accepted || cancelled()) return;
-        if (!estimate.tokenEstimateInput || estimate.tokenEstimateInput > estimate.effectiveInputCeiling) return;
-        if (!await prepared.guard() || changed()) { notify(t('ui.sceneDetails.locateChanged')); return; }
+        if (estimate.provider !== request.providerOverride || (pinned && estimate.model.id !== pinned.id)) return await searchText();
+        if (!estimate.tokenEstimateInput || estimate.tokenEstimateInput > estimate.effectiveInputCeiling) return await searchText();
+        if (!await prepared.guard() || changed()) return;
         start = new Date();
-        result = await client.run({ ...request, preparedEstimate: estimate, shouldAbort: changed });
-        if (changed()) { status = 'cancelled'; return; }
-        if (result.aiStatus !== 'success' || !result.content) throw new Error('Lookup failed');
-        const links = verifyPassages(input, extractJsonPayload(result.content));
-        if (!links) throw new Error('Invalid passage response');
-        if (!Object.values(links).some(items => items.length)) {
-            status = 'complete';
-            notify(t('ui.sceneDetails.locateNone'));
-            return 0;
+        let links: PassageLinks | undefined;
+        try {
+            result = await client.run({ ...request, preparedEstimate: estimate, shouldAbort: changed });
+            if (result.aiStatus === 'success' && result.content) {
+                links = verifyPassages(input, extractJsonPayload(result.content));
+            }
+        } catch (error) {
+            if (!changed()) batch?.recordFailure(batchFailureFromError(error));
+            return await searchText();
         }
-        if (!await prepared.commit(links, () => !changed())) {
+        if (changed()) { status = 'cancelled'; return; }
+        if (!links) {
+            batch?.recordFailure(result);
+            return await searchText();
+        }
+        batch?.recordSuccess();
+        // NONE is a valid decision. Never backfill it with a keyword match.
+        const count = Object.values(links).reduce((sum, refs) => sum + refs.length, 0);
+        if (!count) {
+            if (changed() || (prepared.guard && !await prepared.guard()) || changed()) {
+                status = 'superseded';
+                return;
+            }
+            status = 'complete';
+            return { count: 0 };
+        }
+        if (!await prepared.commit(links, () => !changed(), result?.modelResolved || estimate.model.id)) {
             status = 'superseded';
-            if (!cancelled()) notify(t('ui.sceneDetails.locateChanged'));
             return;
         }
         status = 'complete';
-        return Object.values(links).reduce((sum, refs) => sum + refs.length, 0);
+        return { count };
     } catch {
         if (cancelled()) status = 'cancelled';
-        else notify(t(mode === 'script' ? 'ui.sceneDetails.localSearchFailed' : 'ui.sceneDetails.locateFailed'));
     } finally {
         running.delete(file);
-        update();
+        activity.get(file)?.dispatchEvent(new Event('change'));
         if (auto && start) auto.modal.recordPulseUsage(
             t('sceneAnalysis.processingModal.progress.linking', { scene: file.basename }), buildPulseUsageReport(result ?? null));
         if (start && estimate) void logLookup(plugin, estimate, start, status, result).catch(() => {

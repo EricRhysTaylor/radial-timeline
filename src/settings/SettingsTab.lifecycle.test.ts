@@ -263,7 +263,7 @@ describe('Core quick links', () => {
         internal.renderCoreQuickLinks(nav, page);
         expect(buttons.map(button => button.text)).toEqual([
             'Books', 'Progress', 'Sessions', 'Runtime', 'Properties', 'Beats',
-            'Chronology', 'Narration', 'Planet Calendar', 'Backdrop', 'Colors', 'Release Notes',
+            'Chronology', 'Narration', 'Planet', 'Backdrop', 'Colors', 'Release',
         ]);
         expect(createSpan).toHaveBeenCalledTimes(buttons.length);
         expect(createSpan).toHaveBeenCalledWith(expect.objectContaining({ attr: { 'aria-hidden': 'true' } }));

@@ -250,6 +250,62 @@ describe('Instrument Panel scope and page previews', () => {
         }
     });
 
+    it('shares Chronologue card surfaces and keeps invalid dates ahead of the selected border', () => {
+        const root = modalChain('theme-dark', [], ['ert-place-modal'], ['ert-place-body'], ['ert-place-section']);
+        const paint = (...classes: string[]) => cascade([...root, cascadeNode('div', ...classes)],
+            ['background', 'border-left-color', 'border-radius', 'padding']).won;
+        const row = paint('ert-place-row');
+        expect(paint('ert-place-keep')).toEqual(row);
+        expect(paint('ert-place-context-cell')).toEqual(row);
+        expect(row).toMatchObject({ 'border-radius': 'var(--ert-control-radius)', 'border-left-color': 'var(--ert-panel-border)' });
+        const selected = paint('ert-place-row', 'is-selected');
+        const invalid = paint('ert-place-row', 'is-selected', 'is-invalid');
+        expect(invalid.background).toBe(selected.background);
+        expect(invalid['border-left-color']).toContain('var(--ert-alert-critical-color)');
+        const followers = (...state: string[]) =>
+            cascade([...root, cascadeNode('div', 'ert-place-followers', ...state)], ['color']).won.color;
+        expect(followers()).toBe('var(--ert-alert-warning-color)');
+        expect(followers('is-resolved')).toBe('var(--text-muted)');
+    });
+
+    it('keeps the Canvas palette on modal button geometry and rings only the chosen color at rest', () => {
+        const grid = modalChain('theme-light', [], [], ['ert-canvas-subplot-palette']);
+        const swatch = (...state: string[]) => cascade([
+            ...grid, cascadeNode('button', 'ert-canvas-subplot-palette__swatch', ...state),
+        ], ['width', 'min-height', 'border-radius', 'box-shadow']).won;
+        expect(swatch()).toEqual({
+            width: 'var(--ert-iconBtn-size)', 'min-height': 'var(--ert-control-height)',
+            'border-radius': 'var(--ert-control-radius)', 'box-shadow': 'none',
+        });
+        expect(swatch('is-active')['box-shadow']).toContain('var(--ert-canvas-sketch-swatch)');
+    });
+
+    it('limits the Note Creator choice padding to the creator and preserves the shared choice layout', () => {
+        const choice = (...classes: string[]) => cascade([
+            ...modalChain('theme-light', classes, []),
+            cascadeNode('button', 'ert-modal-choice', 'ert-note-creator-option'),
+        ], ['padding', 'text-align', 'align-items', 'justify-content', 'min-height']).won;
+        const regular = choice();
+        expect(regular.padding).toBe('var(--ert-panel-pad)');
+        expect(choice('ert-modal--template-pack')).toEqual(regular);
+        expect(choice('ert-modal--note-creator')).toEqual({ ...regular, padding: 'var(--ert-pad-cozy) var(--ert-pad-sm)' });
+    });
+
+    it('shares the session list scroll limit and keeps allocation fields compact when enabled', () => {
+        const root = modalChain('theme-dark', ['ert-modal--writing-session'], [], ['ert-writing-session-activity']);
+        const list = cascadeNode('div', 'ert-writing-session-activity__list');
+        const scroll = ['max-height', 'overflow-y', 'padding-right'];
+        expect(cascade([...root, list], scroll).won).toEqual(cascade([...root, cascadeNode('div', 'ert-writing-session-scenes__list')], scroll).won);
+        for (const child of [list, cascadeNode('div', 'setting-item')]) {
+            expect(cascade([...root, { ...child, attributes: { hidden: '' } }], ['display']).won.display).toBe('none');
+        }
+        const controls = [...root, list, cascadeNode('div', 'setting-item', 'ert-writing-session-allocation-row'),
+            cascadeNode('div', 'setting-item-control')];
+        expect(cascade(controls, ['flex-wrap']).won['flex-wrap']).toBe('wrap');
+        expect(cascade([...controls, { ...cascadeNode('input'), attributes: { type: 'number' } }], ['width', 'min-width']).won)
+            .toEqual({ width: '68px', 'min-width': '0' });
+    });
+
     it('keeps Timetable action icons independent of the active lens and number cell', () => {
         for (const part of ['promote', 'drawer-toggle']) {
             const button = cascadeNode('button', 'ert-timetable__' + part);

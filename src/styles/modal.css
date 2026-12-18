@@ -591,7 +591,8 @@
 /* Shared move and note confirmations */
 
 :is(.ert-drag-confirm-list, .ert-drag-confirm-section, .ert-drag-confirm-history-list,
-    .ert-drag-confirm-impact-text, .ert-drag-confirm-history-item, .ert-drag-confirm-rename-list) {
+    .ert-drag-confirm-impact-text, .ert-drag-confirm-history-item, .ert-drag-confirm-rename-list,
+    .ert-place-body, .ert-place-section, .ert-place-list, .ert-place-row, .ert-place-keep-text) {
   display: flex;
   flex-direction: column;
 }
@@ -602,7 +603,8 @@
   color: var(--text-muted);
 }
 
-:is(.ert-drag-confirm-row, .ert-drag-confirm-impact-card, .ert-drag-confirm-rename-list, .ert-drag-confirm-history-item) {
+:is(.ert-drag-confirm-row, .ert-drag-confirm-impact-card, .ert-drag-confirm-rename-list, .ert-drag-confirm-history-item,
+    .ert-place-seam-button, .ert-place-context-cell, .ert-place-row, .ert-place-keep) {
   background-color: var(--background-secondary);
   border: 1px solid var(--ert-panel-border);
   border-radius: var(--ert-control-radius);
@@ -612,12 +614,12 @@
   padding: var(--ert-pad-cozy) var(--ert-pad-sm);
 }
 
-.ert-drag-confirm-list {
+:is(.ert-drag-confirm-list, .ert-place-body) {
   gap: var(--ert-gap-sm);
   margin: 0;
 }
 
-.ert-drag-confirm-section {
+:is(.ert-drag-confirm-section, .ert-place-section) {
   gap: var(--ert-gap-cozy);
 }
 
@@ -636,11 +638,14 @@
   padding: 0 var(--ert-gap-2xs);
 }
 
-.ert-drag-confirm-row {
+:is(.ert-drag-confirm-row, .ert-place-keep) {
   display: flex;
   align-items: center;
-  gap: var(--ert-gap-lg);
   padding: var(--ert-pad-sm);
+}
+
+.ert-drag-confirm-row {
+  gap: var(--ert-gap-lg);
 }
 
 .ert-drag-confirm-row-icon {
@@ -755,7 +760,7 @@
   line-height: 1.4;
 }
 
-.ert-drag-confirm-impact-text {
+:is(.ert-drag-confirm-impact-text, .ert-place-row, .ert-place-keep-text) {
   gap: var(--ert-gap-2xs);
 }
 
@@ -857,7 +862,7 @@
   color: var(--text-normal);
 }
 
-.ert-drag-confirm-modal .ert-modal-actions .is-hidden-action {
+:is(.ert-drag-confirm-modal, .ert-place-modal) .ert-modal-actions .is-hidden-action {
   display: none;
 }
 
@@ -2011,72 +2016,42 @@
   font-size: var(--font-ui-smaller);
 }
 
-/* ── Chronologue placement modal ─────────────────────────────────────────
-   Dropping a scene on the Chronologue ring asks "when does it now happen?".
-   Shares the drag-confirm status row and accent variable; the rows below are
-   the placement-specific chrome. */
-
-.ert-place-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-sm);
-  margin: 0;
-}
-
+/* Chronologue placement shares the confirmation layout and card surfaces. */
 .ert-place-body.is-committing {
   opacity: 0.55;
   pointer-events: none;
 }
 
-.ert-place-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-cozy);
-}
-
-.ert-place-seam-group {
+:is(.ert-place-seam-group, .ert-place-context, .ert-place-row-main) {
   display: flex;
   gap: var(--ert-gap-xs);
 }
 
-.ert-place-seam-button {
+:is(.ert-place-seam-button, .ert-place-context-cell) {
   flex: 1 1 0;
-  padding: var(--ert-pad-sm);
-  background-color: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 8px;
   color: var(--text-muted);
-  cursor: pointer;
-}
-
-.ert-place-seam-button.is-active {
-  border-color: color-mix(in srgb, var(--ert-confirm-accent, var(--interactive-accent)) 60%, var(--background-modifier-border));
-  background: color-mix(in srgb, var(--ert-confirm-accent, var(--interactive-accent)) 12%, var(--background-secondary));
-  color: var(--text-normal);
 }
 
 .ert-place-context {
-  display: flex;
   align-items: stretch;
-  gap: var(--ert-gap-xs);
+}
+
+:is(.ert-place-context-cell, .ert-place-row, .ert-place-empty) {
+  padding: var(--ert-pad-sm);
 }
 
 .ert-place-context-cell {
-  flex: 1 1 0;
   min-width: 0;
-  padding: var(--ert-pad-sm);
-  background-color: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 8px;
-  font-size: 0.86em;
-  color: var(--text-muted);
   overflow-wrap: anywhere;
 }
 
 .ert-place-context-cell.is-subject {
-  border-color: color-mix(in srgb, var(--ert-confirm-accent, var(--interactive-accent)) 55%, var(--background-modifier-border));
-  color: var(--text-normal);
+  border-color: color-mix(in srgb, var(--ert-confirm-accent, var(--interactive-accent)) 55%, var(--ert-panel-border));
+}
+
+:is(.ert-place-context-cell.is-subject, .ert-place-row-label) {
   font-weight: 600;
+  color: var(--text-normal);
 }
 
 .ert-place-context-arrow {
@@ -2085,127 +2060,77 @@
   color: var(--text-faint);
 }
 
-.ert-place-room {
-  font-size: 0.8em;
-  color: var(--text-faint);
-  padding: 0 var(--ert-gap-2xs);
-}
-
 .ert-place-list {
-  display: flex;
-  flex-direction: column;
   gap: var(--ert-gap-xs);
 }
 
 .ert-place-row {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-2xs);
-  padding: var(--ert-pad-sm);
-  background-color: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 8px;
   cursor: pointer;
 }
 
+.ert-place-seam-button.is-active,
 .ert-place-row.is-selected {
-  border-color: color-mix(in srgb, var(--ert-confirm-accent, var(--interactive-accent)) 60%, var(--background-modifier-border));
+  border-color: color-mix(in srgb, var(--ert-confirm-accent, var(--interactive-accent)) 60%, var(--ert-panel-border));
+}
+
+.ert-place-seam-button.is-active {
+  background: color-mix(in srgb, var(--ert-confirm-accent, var(--interactive-accent)) 12%, var(--background-secondary));
+  color: var(--text-normal);
+}
+
+.ert-place-row.is-selected {
   background: color-mix(in srgb, var(--ert-confirm-accent, var(--interactive-accent)) 10%, var(--background-secondary));
 }
 
 .ert-place-row.is-invalid {
-  border-color: color-mix(in srgb, var(--text-error) 45%, var(--background-modifier-border));
+  border-color: color-mix(in srgb, var(--ert-alert-critical-color) 45%, var(--ert-panel-border));
 }
 
 .ert-place-row:focus-visible {
   outline: 2px solid var(--interactive-accent);
-  outline-offset: 2px;
+  outline-offset: var(--ert-gap-2xs);
 }
 
 .ert-place-row-main {
-  display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: var(--ert-gap-xs);
 }
 
-.ert-place-row-label {
-  font-weight: 600;
-  color: var(--text-normal);
+:is(.ert-place-row-when, .ert-place-custom-input) {
+  font-family: var(--font-monospace);
 }
 
 .ert-place-row-when {
-  font-family: var(--font-monospace);
   font-size: 0.9em;
   color: var(--text-accent);
 }
 
-.ert-place-row-elapsed {
-  font-size: 0.8em;
-  color: var(--text-muted);
+.ert-place-custom-input {
+  width: 100%;
 }
 
-.ert-place-row-world {
-  font-size: 0.8em;
-  color: var(--text-normal);
+:is(.ert-place-room, .ert-place-followers, .ert-place-followers-note, .ert-place-seam-note) {
+  padding: 0 var(--ert-gap-2xs);
 }
 
-.ert-place-row-warning {
-  font-size: 0.8em;
-  color: var(--text-warning);
-}
-
-.ert-place-followers {
+:is(.ert-place-context-cell, .ert-place-followers, .ert-place-empty, .ert-place-seam-note) {
   font-size: 0.86em;
-  color: var(--text-warning);
-  padding: 0 var(--ert-gap-2xs);
 }
 
-.ert-place-followers.is-resolved {
-  color: var(--text-muted);
-}
-
-.ert-place-followers-note {
+:is(.ert-place-room, .ert-place-row-elapsed, .ert-place-row-world, .ert-place-row-warning, .ert-place-followers-note) {
   font-size: 0.8em;
+}
+
+.ert-place-room { color: var(--text-faint); }
+.ert-place-row-world { color: var(--text-normal); }
+:is(.ert-place-row-warning, .ert-place-followers) { color: var(--ert-alert-warning-color); }
+.ert-place-followers.is-resolved,
+:is(.ert-place-row-elapsed, .ert-place-followers-note, .ert-place-empty, .ert-place-seam-note) {
   color: var(--text-muted);
-  padding: 0 var(--ert-gap-2xs);
 }
 
 .ert-place-keep {
-  display: flex;
-  align-items: center;
   gap: var(--ert-gap-sm);
-  padding: var(--ert-pad-sm);
-  background-color: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 8px;
-}
-
-.ert-place-keep-text {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-2xs);
-}
-
-.ert-place-empty {
-  font-size: 0.86em;
-  color: var(--text-muted);
-  padding: var(--ert-pad-sm);
-}
-
-.ert-place-custom-input {
-  width: 100%;
-  font-family: var(--font-monospace);
-}
-
-.ert-place-modal .ert-modal-actions .is-hidden-action {
-  display: none;
-}
-
-.ert-place-seam-note {
-  font-size: 0.86em;
-  color: var(--text-muted);
-  padding: 0 var(--ert-gap-2xs);
 }
 
 /* Zero draft: the scene's current Pending Edits, read-only above the new-edit field */
@@ -2288,9 +2213,17 @@
 .ert-canvas-subplot-menu__note { color: var(--text-muted); font-size: var(--font-ui-smaller); }
 /* New subplot: the free palette colors, then the ones in use with their subplots. */
 .ert-canvas-subplot-palette { display: flex; flex-wrap: wrap; gap: var(--size-4-2); }
-.ert-ui.ert-scope--modal .ert-canvas-subplot-palette button.ert-canvas-subplot-palette__swatch { flex: none; width: 28px; height: 28px; padding: 0; border: 2px solid var(--background-primary); border-radius: 50%; background: var(--ert-canvas-sketch-swatch); box-shadow: none; cursor: var(--cursor); }
-.ert-ui.ert-scope--modal .ert-canvas-subplot-palette button.ert-canvas-subplot-palette__swatch:hover,
-.ert-ui.ert-scope--modal .ert-canvas-subplot-palette button.ert-canvas-subplot-palette__swatch.is-active { box-shadow: 0 0 0 2px var(--ert-canvas-sketch-swatch); }
+.ert-canvas-subplot-palette button.ert-canvas-subplot-palette__swatch {
+    flex: none;
+    width: var(--ert-iconBtn-size);
+    height: var(--ert-iconBtn-size);
+    border: 2px solid var(--background-primary);
+    background: var(--ert-canvas-sketch-swatch);
+    box-shadow: none;
+}
+.ert-canvas-subplot-palette button.ert-canvas-subplot-palette__swatch:is(:hover, .is-active) {
+    box-shadow: 0 0 0 var(--ert-gap-2xs) var(--ert-canvas-sketch-swatch);
+}
 .ert-canvas-subplot-used { display: flex; flex-direction: column; gap: var(--size-4-1); }
 /* While Create runs: the dialog dims, its close button goes, and Create says it is at work. */
 .ert-ui.ert-scope--modal.ert-canvas-convert.is-busy { cursor: progress; }
@@ -2298,12 +2231,6 @@
 .ert-ui.ert-scope--modal.ert-canvas-convert.is-busy .ert-modal-container > :not(.ert-modal-actions) { opacity: 0.5; }
 :is(.ert-canvas-sketch-act, .ert-canvas-sketch-title) { font-weight: var(--font-medium); }
 :is(.ert-canvas-sketch-title, .ert-canvas-sketch-preview) { overflow-wrap: anywhere; }
-
-.ert-modal--writing-session .ert-writing-session-activity__list[hidden],
-.ert-modal--writing-session .ert-writing-session-activity .setting-item[hidden] { display: none; }
-.ert-modal--writing-session .ert-writing-session-allocation-row .setting-item-info { flex: 1 1 50%; min-width: 0; }
-.ert-modal--writing-session .ert-writing-session-allocation-row .setting-item-control { flex: 0 1 auto; flex-wrap: wrap; gap: var(--size-4-2); }
-.ert-modal--writing-session .ert-writing-session-allocation-row input[type="number"] { width: 68px; min-width: 0; }
 
 /* Send scene to Community (SceneTextSendModal): the figures in one row, as in New book from
    Community, then the text exactly as readers will see it, scrolling inside the dialog so the

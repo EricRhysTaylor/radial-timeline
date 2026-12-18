@@ -91,6 +91,8 @@
      window is open; below notices and menus. */
   z-index: calc(var(--layer-modal) + 1);
   width: min(330px, calc(100vw - var(--size-4-6)));
+  max-height: calc(100vh - var(--ert-ai-panel-bottom, var(--size-4-8)) - var(--size-4-3));
+  overflow-y: auto;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -175,7 +177,7 @@
   line-height: var(--line-height-tight);
 }
 
-/* Today's total sits apart from the runs above it. */
+/* Separate the estimate from the job details. */
 .ert-ai-activity-panel__today {
   display: flex;
   flex-direction: column;
@@ -188,6 +190,11 @@
 .ert-ai-activity-panel__today.is-empty,
 .ert-ai-activity-panel__today .is-empty {
   display: none;
+}
+
+.ert-ai-activity-panel__today:not(.is-empty) + .ert-ai-activity-panel__jobs {
+  padding-top: var(--size-4-3);
+  border-top: var(--border-width) solid var(--background-modifier-border);
 }
 
 .ert-ai-activity-panel__today-head {

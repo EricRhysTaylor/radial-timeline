@@ -249,9 +249,6 @@ export class AiActivityStatusBar {
         const jobs = this.activity.running();
         if (jobs.length === 0) {
             panel.createDiv({ cls: 'ert-ai-activity-panel__note', text: t('ui.aiActivity.none') });
-        } else {
-            const list = panel.createDiv({ cls: 'ert-ai-activity-panel__jobs' });
-            for (const job of jobs) this.renderJob(list, job);
         }
 
         const ended = this.endedToShow();
@@ -265,6 +262,13 @@ export class AiActivityStatusBar {
 
         this.todayEls = this.renderToday(panel);
         this.updateToday();
+
+        // The panel grows upward. Keep Stop below the changing daily total
+        // so the first priced reply cannot move it out from under a click.
+        if (jobs.length) {
+            const list = panel.createDiv({ cls: 'ert-ai-activity-panel__jobs' });
+            for (const job of jobs) this.renderJob(list, job);
+        }
 
         // A rejected key is fixed in Settings; the log has nothing to add.
         const keyRejected = ended?.outcome === 'stoppedItself' && ended.reason === 'auth';

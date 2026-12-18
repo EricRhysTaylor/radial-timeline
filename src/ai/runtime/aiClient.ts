@@ -1471,8 +1471,8 @@ export class AIClient {
         params.requestControl?.assertActive();
         await this.limiter.waitForSlot(provider.id, caps.requestPerMinute, params.requestControl?.assertActive);
         params.requestControl?.assertActive();
-        // Past this line the request leaves for the provider.
-        onSend?.();
+        // Cloud adapters reject a missing key locally. Local models need no key.
+        if (provider.id === 'ollama' || params.requestControl?.credential) onSend?.();
         // Central sanitization — authoritative enforcement point.
         // Provider adapters receive only sanitized params.
         const providerId = provider.id as AiProvider;

@@ -21,12 +21,12 @@ vi.mock('../../api/providerTransport', async importOriginal => ({
 const send = vi.mocked(requestProvider);
 const cutOff = { stop_reason: 'max_tokens', content: [], usage: { input_tokens: 80, output_tokens: 128_000 } };
 
-function makePlugin(aiOn: boolean, aiActivity = new AiActivity()) {
+function makePlugin(aiOn: boolean, aiActivity = new AiActivity(), secret = 'fixture-secret') {
     const aiSettings = buildDefaultAiSettings();
     aiSettings.provider = 'anthropic';
     const plugin = {
         settings: { ...DEFAULT_SETTINGS, aiSettings, enableAiSceneAnalysis: aiOn },
-        app: { secretStorage: { getSecret: () => 'fixture-secret', setSecret: () => {} } },
+        app: { secretStorage: { getSecret: () => secret, setSecret: () => {} } },
         getActiveBookTitle: () => 'Fixture',
         aiActivity
     } as unknown as RadialTimelinePlugin; // SAFE: transport is mocked, no vault or network
@@ -67,6 +67,15 @@ describe('AI client and the AI activity record', () => {
         expect(gossamer.spend).toEqual({ costUSD: expected, pricedCalls: 1, unknownCalls: 0 });
         expect(runtime.spend).toEqual({ costUSD: 0, pricedCalls: 0, unknownCalls: 0 });
         expect(aiActivity.today()).toEqual({ costUSD: expected, pricedCalls: 1, unknownCalls: 0 });
+    });
+
+    it('a missing key fails locally without adding a sent call or an unknown cost', async () => {
+        const { plugin, aiActivity } = makePlugin(true, new AiActivity(), '');
+        const owner = aiActivity.begin({ name: 'Gossamer', features: ['Gossamer'] });
+        await new AIClient(plugin).run({ ...gossamerRequest(plugin), activityJobId: owner.id });
+        expect(send).not.toHaveBeenCalled();
+        expect(aiActivity.running()[0].callsSent).toBe(0);
+        expect(aiActivity.today()).toEqual({ costUSD: 0, pricedCalls: 0, unknownCalls: 0 });
     });
 
     it('a rejected key is counted as sent and costs nothing', async () => {

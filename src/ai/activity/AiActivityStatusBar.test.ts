@@ -275,9 +275,9 @@ describe('AI activity icon in the status bar', () => {
 
         activity.noteCallFinished(sent, { kind: 'priced', costUSD: 0.021 });
         expect(panel()?.content).toBe(
-            'AI activity Runtime AI 0:00 Scene 1 of 12. 1 call sent. $0.021 so far. Stop '
-            + 'Today $0.021 1 call in this vault, on this computer. This run $0.021 '
-            + 'Worked out from token counts. Your provider\'s bill may differ. Open AI log'
+            'AI activity Today $0.021 1 call in this vault, on this computer. This run $0.021 '
+            + 'Worked out from token counts. Your provider\'s bill may differ. '
+            + 'Runtime AI 0:00 Scene 1 of 12. 1 call sent. $0.021 so far. Stop Open AI log'
         );
         expect(panel()?.find('ert-ai-activity-panel__today')[0].hasClass('is-empty')).toBe(false);
         // The first cost of the day did not rebuild the Stop button under the pointer.
@@ -304,9 +304,9 @@ describe('AI activity icon in the status bar', () => {
         // The run has cost nothing yet. The bar is already there, all "Rest of today",
         // so the run's first cost does not push the Stop button away from the pointer.
         expect(panel()?.content).toBe(
-            'AI activity Runtime AI 0:00 Starting. Stop '
-            + 'Today $0.0076 1 call in this vault, on this computer. Rest of today $0.0076 '
-            + 'Worked out from token counts. Your provider\'s bill may differ. Open AI log'
+            'AI activity Today $0.0076 1 call in this vault, on this computer. Rest of today $0.0076 '
+            + 'Worked out from token counts. Your provider\'s bill may differ. '
+            + 'Runtime AI 0:00 Starting. Stop Open AI log'
         );
         expect(hidden('bar')).toEqual([false]);
         expect(hidden('legend')).toEqual([false]);

@@ -6,7 +6,7 @@
 
 import type { Vault } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
-import { AiBatchGuard, announceBatchStop, batchFailureFromError } from '../ai/runtime/batchGuard';
+import { AiBatchGuard, announceBatchStop, batchFailureFromError, type BatchStopReason } from '../ai/runtime/batchGuard';
 import { buildDefaultAiSettings } from '../ai/settings/aiSettings';
 import { getCanonicalAiSettings, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
 import { validateAiSettings } from '../ai/settings/validateAiSettings';
@@ -278,6 +278,12 @@ async function runPulseQueue(
     command: 'processByManuscriptOrder' | 'processBySubplotOrder' | 'processEntireSubplot'
 ): Promise<void> {
     const guard = new AiBatchGuard();
+    // A guarded stop ends the loop normally. Tell the activity panel why it ended.
+    const reportBatchStop = (reason: BatchStopReason): void => {
+        const message = announceBatchStop(reason);
+        modal.noteStoppedItself({ reason, message });
+        modal.addError(message);
+    };
     const queueItems = triplets.map(triplet => buildQueueItem(triplet.current));
     if (modal && typeof modal.setProcessingQueue === 'function') {
         modal.setProcessingQueue(queueItems);
@@ -334,7 +340,7 @@ async function runPulseQueue(
                 markQueueStatus('error');
                 const reason = guard.recordFailure({ aiStatus: 'rejected', aiReason: 'invalid_response' });
                 if (reason) {
-                    modal.addError(announceBatchStop(reason));
+                    reportBatchStop(reason);
                     break;
                 }
                 modal.addError(t('sceneAnalysis.pipeline.errors.aiProcessingFailed', { num: sceneNumText(triplet.current), path: triplet.current.file.path }));
@@ -388,7 +394,7 @@ async function runPulseQueue(
                     await setLocalReviewWarningIfNeeded(plugin, vault, triplet.current, sceneError);
                 }
                 if (reason) {
-                    modal.addError(announceBatchStop(reason));
+                    reportBatchStop(reason);
                     break;
                 }
                 const detail = sceneError instanceof Error ? sceneError.message : String(sceneError);

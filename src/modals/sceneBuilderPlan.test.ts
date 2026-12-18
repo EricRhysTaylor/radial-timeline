@@ -1,7 +1,7 @@
 import { PROPERTY_CHAPTER_CONTEXT, resolveChapters } from '../utils/timelineChapters';
 import { describe, expect, it } from 'vitest';
 import { parseYaml } from 'obsidian';
-import { activeStarts, evenStarts, groupChapters, layoutDraft, moveBreak, planEntries, renderEntry, resizeStarts } from './sceneBuilderPlan';
+import { activeStarts, evenStarts, groupChapters, layoutDraft, moveBreak, planEntries, renderEntry, resizeStarts, TITLE_MAX } from './sceneBuilderPlan';
 import type { BookDesignerTemplate } from '../types/settings';
 
 const legacy: BookDesignerTemplate = {
@@ -31,6 +31,12 @@ describe('Scene Builder layouts', () => {
         const rows = planEntries(layoutDraft(legacy),new Map([[2,'A / new: turn?']]),['001 Beginning','2 Sketch','5 Already here','9 Scene']);
         expect(rows.map(r => r.number)).toEqual([3,6,10]);
         expect(rows[1].name).toBe('A new turn');
+    });
+    it('shortens a very long working title so its file can be written', () => {
+        const long = 'The knight who rode through the enchanted forest '.repeat(8);
+        const [row] = planEntries(layoutDraft({ ...legacy, scenesToGenerate:1 }),new Map([[1,long]]),[]);
+        expect(row.name.length).toBeLessThanOrEqual(TITLE_MAX);
+        expect(long.startsWith(row.name)).toBe(true);
     });
     it('moves a working title with its slice and numbers new outlines in act order', () => {
         const draft = layoutDraft({ ...legacy, numberByAct:true, entryKind:'Sketch' });

@@ -112,7 +112,7 @@ import { warnIfCommunityNotConnectedHere } from './communityShare/connectionHere
 import { executeCommandById } from './utils/obsidianInternals';
 import { noticeFragment } from './utils/noticeFragment';
 import { changesAuthorSettings, isSameAsLastPersisted, persistedJson, replaceSettingsInPlace, sceneTimeSettingsKey, withViewStateOf } from './settings/externalSettingsChange';
-import { listSnapshots, readSnapshot, restoredSettings, snapshotDay, takeDailySnapshot, takeSnapshot, type SettingsSnapshot, type SnapshotFiles } from './settings/settingsSnapshots';
+import { listSnapshots, readSnapshot, restoredSettings, snapshotDay, takeDailySnapshot, takeSnapshot, takeSyncSnapshot, type SettingsSnapshot, type SnapshotFiles } from './settings/settingsSnapshots';
 import { useSystemTrash } from './utils/logVaultOps';
 import { DisposableRegistry } from './core/disposable';
 import { systemFolderPath } from './utils/systemFolder';
@@ -1689,6 +1689,21 @@ export default class RadialTimelinePlugin extends Plugin {
         }
     }
 
+    /** A copy of this computer's settings from just before another computer's arrived. Never while saving is held. */
+    private async snapshotSettingsBeforeSync(data: Record<string, unknown>): Promise<void> {
+        if (this.settingsHold !== null) return;
+        try {
+            await takeSyncSnapshot(this.snapshotFiles(), data, new Date());
+        } catch (error) {
+            // The copy is extra: the other computer's settings still load.
+            console.error('[Radial Timeline] Could not save a copy of the settings:', error);
+            if (this.settingsSnapshotFailureShown) return;
+            this.settingsSnapshotFailureShown = true;
+            const reason = error instanceof Error ? error.message : String(error);
+            new Notice(t('ui.main.settingsSnapshotFailed', { reason }), 0);
+        }
+    }
+
     /** The copies of data.json in the vault, newest first, for Restore settings. */
     async listSettingsSnapshots(): Promise<SettingsSnapshot[]> {
         return listSnapshots(this.snapshotFiles());
@@ -1852,9 +1867,10 @@ export default class RadialTimelinePlugin extends Plugin {
         const ownPersisted = this.lastPersistedJson;
         const noticeable = source === 'restore' || changesAuthorSettings(ownPersisted, read.data);
         // Sync has already written the other computer's file over this one's. What this computer last wrote is the
-        // file as it was: today's daily copy keeps it, in case the other computer's file is the older one.
+        // file as it was: a copy before sync keeps it, in case the other computer's file is the older one. The daily
+        // copy can't: it holds only the settings from before the day's first change.
         if (source === 'another-computer' && noticeable && ownPersisted !== null) {
-            await this.snapshotSettingsIfDue(JSON.parse(ownPersisted) as Record<string, unknown>); // SAFE: persistedJson wrote this text from the settings object
+            await this.snapshotSettingsBeforeSync(JSON.parse(ownPersisted) as Record<string, unknown>); // SAFE: persistedJson wrote this text from the settings object
         }
         try {
             await this.loadSettings({ kind: 'loaded', data: withViewStateOf(live, read.data) });

@@ -4137,6 +4137,7 @@ export const en = {
             settingsCopyDaily: '{{date}}',
             settingsCopyByHand: '{{date}}, {{time}}, backed up by hand',
             settingsCopyBeforeRestore: '{{date}}, {{time}}, before a restore',
+            settingsCopyBeforeSync: '{{date}}, {{time}}, before another computer’s settings arrived',
             sceneTimeCueBarName: 'Show time margin notation ticks in scene notes',
             sceneTimeCueBarDesc: 'Marks each time phrase in the margin of scene notes in editing and Reading views. Choose the prose time (+2h), the story clock (11a), or both. Scene timing in the note title bar stays visible.',
             sceneTimeShowsName: 'Time margin notation shows',

@@ -752,14 +752,15 @@ export class BookDesignerModal extends Modal {
             const result = this.contentEl.createDiv({cls:'ert-builder-result'});
             const status = result.createEl('h2',{text:copy('busy')});
             if (!vault.getAbstractFileByPath(folder)) await vault.createFolder(folder);
+            // Once writing starts the batch finishes, even if the window closes: stopping partway would leave some
+            // scenes, a chapter folder perhaps, and no beats, with nothing to say so.
             for (const entry of batch) {
-                if (this.closed) return;
                 if (folder !== this.getSelectedBookFolder() || vault.getAbstractFileByPath(entry.path)) throw new Error(copy('changed'));
                 if (entry.newFolder) await vault.createFolder(entry.newFolder);
                 await vault.create(entry.path,entry.content);
                 status.setText(copy('busy')+' '+ (++n) +' / '+batch.length);
             }
-            if (!this.closed && beats.length && system) {
+            if (beats.length && system) {
                 if (this.snapshot().hasBeats) throw new Error(copy('changed'));
                 const written = await createBeatNotesFromSet(vault,system,folder,preset,{
                     beatTemplate:getTemplateParts('Beat',{ ...settings,activeBookId:book.id },system).merged,actSceneNumbers:plan.numbers
@@ -767,8 +768,12 @@ export class BookDesignerModal extends Modal {
                 b = written.created;
                 if (written.errors.length || written.skipped) new Notice(copy('partial'));
             }
-            if (this.closed) return;
-            status.setText(copy('ready',{items:items(d.entryKind,n,b,plan.chapters.length)}));
+            const ready = copy('ready',{items:items(d.entryKind,n,b,plan.chapters.length)});
+            if (this.closed) {
+                new Notice(ready + ' · ' + book.title);
+                return;
+            }
+            status.setText(ready);
             result.createEl('p',{text:book.title+' · '+folder});
             if (!isBookIncludedInSaga(book)) {
                 result.createDiv({cls:'ert-builder-hint',text:t('designer.excluded')});

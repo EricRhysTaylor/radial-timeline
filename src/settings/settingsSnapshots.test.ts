@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
     DAILY_SNAPSHOTS_KEPT,
     SETTINGS_SNAPSHOT_FOLDER,
+    SYNC_SNAPSHOTS_KEPT,
     listSnapshots,
     parseSnapshotPath,
     restoredSettings,
     snapshotFileName,
     takeDailySnapshot,
     takeSnapshot,
+    takeSyncSnapshot,
     type SnapshotFiles,
 } from './settingsSnapshots';
 
@@ -107,6 +109,40 @@ describe('the daily copy', () => {
         expect(dailies).toEqual(['2026-12-09', '2026-12-08', '2026-12-07', '2026-12-06', '2026-12-05', '2026-12-04', '2026-12-03']);
         expect(trashed).toEqual([dailyPath('2026-12-01'), dailyPath('2026-12-02')]);
         expect(files.has(byHand)).toBe(true);
+    });
+});
+
+describe('the copy before another computer’s settings', () => {
+    const syncCopies = async (api: SnapshotFiles) => (await listSnapshots(api)).filter(copy => copy.kind === 'before-sync');
+
+    it('is taken every time, even after today’s daily copy', async () => {
+        const { api, files } = fakeFiles();
+        await takeDailySnapshot(api, settings('Morning'), at('2026-12-16', '09:00:00'));
+        const path = await takeSyncSnapshot(api, settings('Afternoon'), at('2026-12-16', '15:00:00'));
+        expect(path).toBe(`${SETTINGS_SNAPSHOT_FOLDER}/settings 2026-12-16 15.00.00 before sync.json`);
+        expect(JSON.parse(files.get(path!)!)).toEqual(settings('Afternoon'));
+        expect(parseSnapshotPath(path!)?.kind).toBe('before-sync');
+        // The same settings again add nothing.
+        expect(await takeSyncSnapshot(api, settings('Afternoon'), at('2026-12-16', '16:00:00'))).toBeNull();
+    });
+
+    it(`keeps the newest ${SYNC_SNAPSHOTS_KEPT}, and leaves the daily copies alone`, async () => {
+        const { api } = fakeFiles();
+        await takeDailySnapshot(api, settings('Daily'), at('2026-12-01'));
+        for (let hour = 10; hour < 19; hour++) await takeSyncSnapshot(api, settings(`Hour ${hour}`), at('2026-12-02', `${hour}:00:00`));
+        expect((await syncCopies(api)).map(copy => copy.time)).toEqual(['18:00', '17:00', '16:00', '15:00', '14:00', '13:00', '12:00']);
+        expect((await listSnapshots(api)).filter(copy => copy.kind === 'daily')).toHaveLength(1);
+    });
+});
+
+describe('two copies in the same second', () => {
+    it('never writes the second over the first', async () => {
+        const { api, files } = fakeFiles();
+        const first = await takeSnapshot(api, 'before-restore', settings('Original'), at('2026-12-16', '14:05:09'));
+        const second = await takeSnapshot(api, 'before-restore', settings('Already restored'), at('2026-12-16', '14:05:09'));
+        expect(second).not.toBe(first);
+        expect(JSON.parse(files.get(first)!)).toEqual(settings('Original'));
+        expect(JSON.parse(files.get(second)!)).toEqual(settings('Already restored'));
     });
 });
 

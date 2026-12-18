@@ -16,6 +16,9 @@
  * - a daily copy, taken before the first change to data.json each day, so it
  *   holds the settings as they were before that day's changes; skipped when the
  *   settings are the same as the last daily copy; the newest 7 are kept;
+ * - a copy taken when another computer's settings arrive through Sync and
+ *   change what the author set, holding this computer's settings from just
+ *   before; the newest 7 are kept;
  * - a copy by hand (Back up settings) and a copy taken before each restore.
  *   The author made those, so they are never removed.
  *
@@ -43,10 +46,13 @@ export const SETTINGS_SNAPSHOT_FOLDER = systemFolderPath('Recover', 'Settings');
 /** Daily copies kept; copies by hand and before a restore are never removed. */
 export const DAILY_SNAPSHOTS_KEPT = 7;
 
+/** Copies kept from before another computer's settings arrived. */
+export const SYNC_SNAPSHOTS_KEPT = 7;
+
 /** Kept as they are now when a copy is restored. */
 export const KEPT_ON_RESTORE = ['communityShare', 'writingSessions'] as const;
 
-export type SettingsSnapshotKind = 'daily' | 'by-hand' | 'before-restore';
+export type SettingsSnapshotKind = 'daily' | 'by-hand' | 'before-restore' | 'before-sync';
 
 export interface SettingsSnapshot {
     path: string;
@@ -71,9 +77,16 @@ export interface SnapshotFiles {
 const SUFFIX: Record<Exclude<SettingsSnapshotKind, 'daily'>, string> = {
     'by-hand': 'by hand',
     'before-restore': 'before restore',
+    'before-sync': 'before sync',
 };
 
-const NAME = /^settings (\d{4}-\d{2}-\d{2})(?: (\d{2})\.(\d{2})\.(\d{2}) (by hand|before restore))?\.json$/;
+const KIND_OF: Record<string, Exclude<SettingsSnapshotKind, 'daily'>> = {
+    'by hand': 'by-hand',
+    'before restore': 'before-restore',
+    'before sync': 'before-sync',
+};
+
+const NAME = /^settings (\d{4}-\d{2}-\d{2})(?: (\d{2})\.(\d{2})\.(\d{2}) (by hand|before restore|before sync))?\.json$/;
 
 const pad = (value: number): string => String(value).padStart(2, '0');
 
@@ -96,7 +109,7 @@ export function parseSnapshotPath(path: string): SettingsSnapshot | null {
     if (!match) return null;
     const [, day, hours, minutes, , suffix] = match;
     if (!suffix) return { path, kind: 'daily', day, time: null };
-    return { path, kind: suffix === 'by hand' ? 'by-hand' : 'before-restore', day, time: `${hours}:${minutes}` };
+    return { path, kind: KIND_OF[suffix], day, time: `${hours}:${minutes}` };
 }
 
 /** Every copy in the folder, newest first. */
@@ -120,7 +133,16 @@ export async function listSnapshots(files: SnapshotFiles): Promise<SettingsSnaps
 
 async function writeSnapshot(files: SnapshotFiles, kind: SettingsSnapshotKind, data: Record<string, unknown>, now: Date): Promise<string> {
     if (!(await files.exists(SETTINGS_SNAPSHOT_FOLDER))) await files.mkdir(SETTINGS_SNAPSHOT_FOLDER);
-    const path = normalizePath(`${SETTINGS_SNAPSHOT_FOLDER}/${snapshotFileName(kind, now)}`);
+    let path = normalizePath(`${SETTINGS_SNAPSHOT_FOLDER}/${snapshotFileName(kind, now)}`);
+    // Two copies with a time, taken in the same second, would share a name. The later one moves on a second rather
+    // than write over the first: a copy before a restore must never replace the settings it kept.
+    if (kind !== 'daily') {
+        let at = now;
+        while (await files.exists(path)) {
+            at = new Date(at.getTime() + 1000);
+            path = normalizePath(`${SETTINGS_SNAPSHOT_FOLDER}/${snapshotFileName(kind, at)}`);
+        }
+    }
     // The same text Obsidian writes to data.json, so a copy can be put back by hand.
     await files.write(path, JSON.stringify(data, null, 2));
     return path;
@@ -145,8 +167,24 @@ export async function takeDailySnapshot(files: SnapshotFiles, data: Record<strin
     return path;
 }
 
+/**
+ * A copy of this computer's settings from just before another computer's arrived through Sync. Returns its path, or
+ * null when they are the same as the newest such copy. Then removes the oldest of these copies past seven.
+ */
+export async function takeSyncSnapshot(files: SnapshotFiles, data: Record<string, unknown>, now: Date): Promise<string | null> {
+    const copies = (await listSnapshots(files)).filter(snapshot => snapshot.kind === 'before-sync');
+    const newest = copies[0];
+    if (newest) {
+        const previous = await readSnapshot(files, newest.path).catch(() => null);
+        if (previous && sameAuthorSettings(previous, data)) return null;
+    }
+    const path = await writeSnapshot(files, 'before-sync', data, now);
+    for (const old of copies.slice(SYNC_SNAPSHOTS_KEPT - 1)) await files.trash(old.path);
+    return path;
+}
+
 /** A copy by hand, or before a restore. Returns its path. */
-export async function takeSnapshot(files: SnapshotFiles, kind: Exclude<SettingsSnapshotKind, 'daily'>, data: Record<string, unknown>, now: Date): Promise<string> {
+export async function takeSnapshot(files: SnapshotFiles, kind: 'by-hand' | 'before-restore', data: Record<string, unknown>, now: Date): Promise<string> {
     return writeSnapshot(files, kind, data, now);
 }
 

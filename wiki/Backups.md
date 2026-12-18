@@ -38,7 +38,7 @@ Obsidian's own guides explain how, and Obsidian keeps them up to date:
 
 ## Radial Timeline's Copies Of Your Settings
 
-Radial Timeline keeps its own copies of your settings file in `Radial Timeline/Recover/Settings`. It saves one each day you change your settings and keeps the last 7. Click **Back up now** in **Settings → Advanced → Back up settings** to save one yourself.
+Radial Timeline keeps its own copies of your settings file in `Radial Timeline/Recover/Settings`. It saves one each day you change your settings and keeps the last 7. It also saves one each time another computer's settings arrive through Sync, and keeps the last 7 of those. Click **Back up now** in **Settings → Advanced → Back up settings** to save one yourself.
 
 If your settings go wrong, for example when another computer's older settings arrive through Sync, choose a copy in **Settings → Advanced → Restore settings** and click **Restore**. See [Settings → Advanced](Settings-Advanced#files--logs).
 

@@ -32,6 +32,9 @@ export function layoutDraft(layout: BookDesignerTemplate): BuilderDraft {
 }
 
 /** sceneNumber is the stable slot in a saved layout. number is its final manuscript prefix. */
+/** Longest working title kept in a new note's file name. */
+export const TITLE_MAX = 85;
+
 export function planEntries(draft: BuilderDraft, names: Map<number,string>, existing: string[]): BuilderEntry[] {
     const { scenesToGenerate: count, selectedActs: acts, subplots, assignments } = draft;
     if (!acts.length || !subplots.length || !Number.isSafeInteger(count) || count < 1) return [];
@@ -41,7 +44,8 @@ export function planEntries(draft: BuilderDraft, names: Map<number,string>, exis
         const saved = overrides.get(sceneNumber);
         const act = saved && acts.includes(saved.act) ? saved.act : acts[Math.floor(i * acts.length / count)];
         const subplotIndex = saved && subplots[saved.subplotIndex] !== undefined ? saved.subplotIndex : i % subplots.length;
-        const name = safeTitle(names.get(sceneNumber) || '') || draft.entryKind;
+        // A file name past the disk's limit would fail partway through the batch: the same cap as a marker's note.
+        const name = safeTitle(names.get(sceneNumber) || '').slice(0, TITLE_MAX).trim() || draft.entryKind;
         return { sceneNumber, act, subplotIndex, name, subplot: subplots[subplotIndex].trim() };
     });
     // Existing layouts bind absolute slot numbers to acts, including nonlinear orders.

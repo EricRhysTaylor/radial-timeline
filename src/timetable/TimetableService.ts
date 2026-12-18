@@ -21,7 +21,7 @@ import { openSettingsTab } from '../utils/obsidianInternals';
 import { confirmWithErtModal } from '../modals/ErtConfirmModal';
 import { ensureActiveBookFolder } from '../modals/EnsureFirstBookModal';
 import { TIMELINE_VIEW_TYPE } from '../view/TimeLineView';
-import { designerIsOpen, requestDesigner } from './designerSession';
+import { designerIsOpen, designerSession, requestDesigner } from './designerSession';
 import { resumeCanvas } from './timetableLayout';
 import { TimetableView, timetableViewOptions } from './TimetableView';
 import { activeTimetable, refreshTimetableViews, timetableInElement } from './timetableRegistry';
@@ -227,6 +227,10 @@ export class TimetableService {
             && this.plugin.app.vault.getFileByPath(sourcePath)) {
             await this.remember(source.id, { path: sourcePath, folders: [source.sourceFolder] });
         }
+        // Book Designer opens a book in Outline without saving it (requestDesigner). That Outline goes with the pane to
+        // the next book the same way; saving it would change how the next book's Timetable opens from then on.
+        const session = designerSession(leaf);
+        const temporaryOutline = !!session.outlinePath && session.outlinePath === sourcePath;
         this.following.add(leaf);
         const alreadyActive = this.plugin.settings.activeBookId === bookId && getTimelineScope(this.plugin.settings) === 'book';
         await this.plugin.setActiveBookId(bookId);
@@ -235,6 +239,11 @@ export class TimetableService {
             const viewName = await this.timetableViewName(file);
             await leaf.setViewState({ type: BASES_LEAF_TYPE, state: { file: file.path, viewName }, active: true });
             this.following.add(leaf);
+        }
+        if (temporaryOutline) {
+            session.outlinePath = file.path;
+            timetableInElement(leaf.view.containerEl)?.refresh();
+            return;
         }
         timetableInElement(leaf.view.containerEl)?.setLayout(layout);
     }

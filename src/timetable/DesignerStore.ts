@@ -5,7 +5,7 @@ import { type ManuscriptMarker, readMarker } from '../markers/model';
 import { booksForFile } from '../markers/sceneContext';
 import { getSagaBooks } from '../utils/books';
 import { generateSceneId, isOpaqueSceneId, readSceneId } from '../utils/sceneIds';
-import { safeTitle } from '../utils/noteTitle';
+import { safeTitle, shortTitle } from '../utils/noteTitle';
 import { systemFolderPath } from '../utils/systemFolder';
 import { authorKeyFor } from './timetableFiles';
 import {
@@ -107,7 +107,7 @@ export class DesignerStore {
         requireCurrent(owners.length === 1 && owners[0].id === bookId);
     }
     private noteBase(book: string, title: string) {
-        const name = safeTitle(title).slice(0, 85).replace(/^[. ]+|[. ]+$/g, '') || t('designer.marker');
+        const name = shortTitle(safeTitle(title)).replace(/^[. ]+|[. ]+$/g, '') || t('designer.marker');
         return this.folder(book) + '/' + name;
     }
     private unusedPath(base: string) {
@@ -259,7 +259,7 @@ export class DesignerStore {
                     c.path !== remaining[i].path || c.raw !== remaining[i].raw)) {
                     throw new Error(t('designer.copiesChanged'));
                 }
-                const base = folder + '/' + other.note.file.basename.slice(0, 85) + ' (recovered)';
+                const base = folder + '/' + shortTitle(other.note.file.basename) + ' (recovered)';
                 const path = this.unusedPath(base);
                 requireCurrent(!booksForFile(path, books).length);
                 await this.plugin.app.fileManager.renameFile(other.note.file, path);

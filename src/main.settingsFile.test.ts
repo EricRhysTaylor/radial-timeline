@@ -48,8 +48,11 @@ function fakeFragment() {
 
 import RadialTimelinePlugin from './main';
 import { t } from './i18n';
+import { SETTINGS_SNAPSHOT_FOLDER } from './settings/settingsSnapshots';
 
 const DATA = '.obsidian/plugins/radial-timeline/data.json';
+/** Writes to data.json itself: the copy kept before another computer's settings load is checked in its own test. */
+const saves = (writes: string[]) => writes.filter(path => !path.startsWith(`${SETTINGS_SNAPSHOT_FOLDER}/`));
 
 function makePlugin(files: Map<string, string>, folders: Set<string>, { realSave = false } = {}) {
     const writes: string[] = [];
@@ -195,7 +198,9 @@ describe('data.json changed by another computer while this one runs', () => {
 
         expect(plugin.settings).toBe(held);
         expect(plugin.settings.books[0].title).toBe('Written on the other computer');
-        expect(writes).toEqual([]);
+        expect(saves(writes)).toEqual([]);
+        // The only write is the copy of this computer's settings, kept before the other computer's loaded.
+        expect(writes.map(path => JSON.parse(files.get(path)!).books[0].title)).toEqual(['Written here']);
         expect(notices.map(n => n.message)).toEqual([elsewhere()]);
         expect(redraws.timeline).toHaveBeenCalled();
         expect(redraws.colours).toHaveBeenCalled();
@@ -308,7 +313,7 @@ describe('data.json changed by another computer while this one runs', () => {
         files.set(DATA, settingsFile('Written on the other computer'));
         await plugin.onExternalSettingsChange();
 
-        expect(writes).toEqual([DATA]);
+        expect(saves(writes)).toEqual([DATA]);
         expect(JSON.parse(files.get(DATA)!).books[0].title).toBe('Written on the other computer');
     });
 
@@ -334,7 +339,7 @@ describe('data.json changed by another computer while this one runs', () => {
 
         expect(JSON.parse(files.get(DATA)!).books[0].title).toBe('Written on the other computer');
         expect(plugin.settings.books[0].title).toBe('Written on the other computer');
-        expect(writes).toEqual([DATA]);
+        expect(saves(writes)).toEqual([DATA]);
     });
 
     it('a file still arriving (half written) is left alone', async () => {

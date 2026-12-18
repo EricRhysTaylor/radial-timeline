@@ -491,7 +491,8 @@ export function renderConfigurationSection(params: {
         const [year, month, day] = copy.day.split('-').map(Number);
         const date = new Date(year, month - 1, day).toLocaleDateString(getFormattingLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
         if (copy.kind === 'daily') return t('ui.configurationSection.settingsCopyDaily', { date });
-        const key = copy.kind === 'by-hand' ? 'settingsCopyByHand' : 'settingsCopyBeforeRestore';
+        const key = copy.kind === 'by-hand' ? 'settingsCopyByHand'
+            : copy.kind === 'before-sync' ? 'settingsCopyBeforeSync' : 'settingsCopyBeforeRestore';
         return t(`ui.configurationSection.${key}`, { date, time: copy.time ?? '' });
     };
     let copies: SettingsSnapshot[] = [];

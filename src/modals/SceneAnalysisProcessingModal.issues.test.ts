@@ -6,6 +6,7 @@ import type RadialTimelinePlugin from '../main';
 import { FakeElement } from '../../tests/mocks/fakeDom';
 import { renderIssueText, SceneAnalysisProcessingModal, splitIssueMessage } from './SceneAnalysisProcessingModal';
 import { t } from '../i18n';
+import { buildDefaultAiSettings } from '../ai/settings/aiSettings';
 
 const SCENE_PATH = '04 The Valley of Fear/15 Epilogue.md';
 const TIME_LIMIT_DETAIL = 'The Local model did not answer within Time limit per answer. A large or reasoning model can take many minutes. Raise Time limit per answer in Settings → AI → Local LLM Configuration, or try a smaller model.';
@@ -23,8 +24,11 @@ class ContentElement extends FakeElement {
 }
 
 /** A processing modal with the parts the error list and the end-of-run box draw into. */
-function openModal(): { modal: SceneAnalysisProcessingModal; list: ListElement; content: ContentElement } {
-    const plugin = { settings: { logApiInteractions: false } } as unknown as RadialTimelinePlugin;
+function openModal(provider: 'anthropic' | 'ollama' = 'anthropic', localSummary = false): { modal: SceneAnalysisProcessingModal; list: ListElement; content: ContentElement } {
+    const aiSettings = buildDefaultAiSettings();
+    aiSettings.provider = provider;
+    if (localSummary) aiSettings.featureProfiles = { SummaryRefresh: { provider: 'ollama' } };
+    const plugin = { settings: { logApiInteractions: false, aiSettings } } as unknown as RadialTimelinePlugin;
     const modal = new SceneAnalysisProcessingModal({} as App, plugin, async () => 1, vi.fn());
     const list = new ListElement();
     list.classList.add('ert-pulse-error-list', 'ert-hidden');
@@ -53,6 +57,22 @@ describe('Processing details: an issue shows its scene apart from what went wron
         expect(item.children.map(child => child.cls)).toEqual(['ert-pulse-issue-title', 'ert-pulse-issue-detail']);
         expect(item.children[0].text).toBe(`Fatal error while processing scene 15: ${SCENE_PATH}`);
         expect(item.children[1].text).toBe(TIME_LIMIT_DETAIL);
+    });
+
+    it.each(['Timed out.', 'Connection refused.'])('keeps server instructions specific to local runs for %s', message => {
+        const cloud = openModal('anthropic');
+        const local = openModal('ollama');
+        cloud.modal.addError(message);
+        local.modal.addError(message);
+        expect(cloud.list.find('ert-pulse-error-hint')[0].text).toContain('internet connection');
+        expect(local.list.find('ert-pulse-error-hint')[0].text).toContain('local server');
+    });
+
+    it('respects a local Summary override while Pulse uses the cloud', () => {
+        const { modal, list } = openModal('anthropic', true);
+        Object.assign(modal, { taskType: 'synopsis' });
+        modal.addError('Timed out.');
+        expect(list.find('ert-pulse-error-hint')[0].text).toContain('local server');
     });
 
     it('the live list under the queue shows the same two parts', () => {

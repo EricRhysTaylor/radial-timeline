@@ -21,7 +21,7 @@ import type { LlmTimingStats } from '../types/settings';
 import { getSynopsisGenerationWordLimit } from '../utils/synopsisLimits';
 import type { AIRunAdvancedContext } from '../ai/types';
 import { redactSensitiveValue } from '../ai/credentials/redactSensitive';
-import { getCanonicalAiSettings, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
+import { getCanonicalAiSettings, resolveConfiguredProvider, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
 import { getLocalLlmSettings, LOCAL_LLM_BACKEND_LABELS } from '../ai/localLlm/settings';
 import { getActiveBookTitle } from '../utils/books';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
@@ -1274,7 +1274,7 @@ export class SceneAnalysisProcessingModal extends Modal {
             // Get current model ID for timestamp
             const aiSettings = getCanonicalAiSettings(this.plugin);
             const modelId = resolveConfiguredSelection(aiSettings, {
-                feature: this.taskType === 'synopsis' ? 'SummaryRefresh' : 'PulseAnalysis'
+                feature: this.analysisFeature
             })?.model.id || 'Unknown Model';
 
             const now = new Date();
@@ -1847,9 +1847,13 @@ export class SceneAnalysisProcessingModal extends Modal {
         this.abortButtonEl?.setDisabled(true);
     }
 
+    private get analysisFeature(): 'SummaryRefresh' | 'PulseAnalysis' {
+        return this.taskType === 'synopsis' ? 'SummaryRefresh' : 'PulseAnalysis';
+    }
+
     private getActiveModelDisplayName(): string {
         const aiSettings = getCanonicalAiSettings(this.plugin);
-        const feature = this.taskType === 'synopsis' ? 'SummaryRefresh' : 'PulseAnalysis';
+        const feature = this.analysisFeature;
         try {
             const selection = resolveConfiguredSelection(aiSettings, {
                 feature, requiredCapabilities: featureRequiredCapabilities(feature)
@@ -1878,7 +1882,10 @@ export class SceneAnalysisProcessingModal extends Modal {
         }
 
         if (normalized.includes('connection refused') || normalized.includes('timed out')) {
-            return t('sceneAnalysis.processingModal.errorHints.connectionRefused');
+            const provider = resolveConfiguredProvider(getCanonicalAiSettings(this.plugin), this.analysisFeature);
+            return provider === 'ollama'
+                ? t('sceneAnalysis.processingModal.errorHints.connectionRefused')
+                : t('sceneAnalysis.processingModal.errorHints.cloudConnection');
         }
 
         if (normalized.includes('schema') && normalized.includes('json')) {

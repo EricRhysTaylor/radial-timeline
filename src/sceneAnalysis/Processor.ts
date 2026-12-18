@@ -286,7 +286,8 @@ async function runPulseQueue(
     const totalToProcess = queueItems.length;
     let processedCount = 0;
 
-    for (const triplet of triplets) {
+    // Show the scene being attempted, even when the preceding one failed to save.
+    for (const [currentSceneIndex, triplet] of triplets.entries()) {
         if (modal.isAborted()) {
             await plugin.saveSettings();
             throw new Error(t('sceneAnalysis.pipeline.notices.abortedByUser'));
@@ -315,7 +316,6 @@ async function runPulseQueue(
 
         // Calculate triplet metric and start progress bar animation
         const tripletMetric = getTripletMetric(triplet);
-        const currentSceneIndex = processedCount;
         if (modal && typeof modal.startSceneAnimation === 'function') {
             modal.startSceneAnimation(tripletMetric.value, currentSceneIndex, totalToProcess, sceneNameForLog);
         }

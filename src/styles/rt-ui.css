@@ -710,6 +710,8 @@
 }
 
 .ert-ui .ert-inline,
+:is(.ert-pub-toolbar, .ert-pub-picker, .ert-pub-formats, .ert-pub-controls,
+    .ert-pub-tabs, .ert-pub-library, .ert-pub-notices, .ert-pub-segment),
 .ert-ui.ert-scope--settings .ert-bookmeta-community,
 .ert-ui.ert-scope--modal :is(.ert-manuscript-source-save, .ert-export-preset-toprow,
     .ert-export-preset-summary, .ert-manuscript-layout-summary-titleRow) {
@@ -853,11 +855,15 @@
   box-shadow: var(--ert-iconBtn-hover-ring);
 }
 
+.ert-ui .ert-card,
+.ert-pub-stage {
+  border: 1px solid var(--background-modifier-border);
+  padding: var(--ert-pad-md);
+}
+
 .ert-ui .ert-card {
   background: var(--background-primary);
-  border: 1px solid var(--background-modifier-border);
   border-radius: 12px;
-  padding: var(--ert-pad-md);
 }
 
 .ert-ui .ert-card--hero {
@@ -5422,9 +5428,6 @@
 .ert-publish-panel .ert-pub-stage .setting-item.ert-layout-row-setting {
   border-top: none;
 }
-.ert-publish-panel .ert-pub-tabs button[aria-pressed] {
-  border-radius: 0;
-}
 .ert-publish-panel .ert-pub-fold summary .ert-pub-warn {
   float: inline-end;
 }
@@ -5432,28 +5435,19 @@
 .ert-publish-panel {
   container: ert-publish / inline-size;
 }
-.ert-pub-toolbar, .ert-pub-picker, .ert-pub-formats, .ert-pub-controls, .ert-pub-tabs,
-.ert-pub-library, .ert-pub-notices, .ert-pub-segment {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--ert-gap-sm);
-}
 .ert-pub-toolbar, .ert-pub-picker {
   justify-content: space-between;
   padding-block: var(--ert-pad-md);
 }
-.ert-pub-toolbar button, .ert-pub-tabs button {
+:is(.ert-pub-toolbar, .ert-pub-tabs) button {
   gap: var(--ert-gap-xs);
 }
+/* Settings buttons supply padding, radius, shadow and enabled/disabled cursors. */
 .ert-publish-panel :is(.ert-pub-formats, .ert-pub-controls, .ert-pub-tabs, .ert-pub-notices) button,
 .ert-publish-panel button.ert-pub-spread {
-  box-shadow: none;
   background: transparent;
   border: 0;
-  cursor: pointer;
   height: auto;
-  padding: var(--ert-gap-xs);
   color: var(--text-muted);
 }
 .ert-publish-panel :is(.ert-pub-formats, .ert-pub-controls, .ert-pub-tabs) button:hover {
@@ -5477,50 +5471,39 @@
   border-bottom: 1px solid var(--background-modifier-border);
 }
 .ert-publish-panel .ert-pub-tabs button {
-  padding: var(--ert-pad-sm) var(--ert-pad-cozy);
   border-bottom: 2px solid transparent;
-  border-radius: 0;
   font-weight: 500;
 }
 .ert-publish-panel .ert-pub-tabs button[aria-pressed="true"] {
   color: var(--text-normal);
   border-color: var(--interactive-accent);
 }
-.ert-pub-segment {
+.ert-pub-segment, .ert-pub-stage {
   background: var(--background-secondary);
+}
+.ert-pub-segment {
   padding: var(--ert-gap-xs);
   border-radius: var(--radius-m);
   gap: var(--ert-gap-2xs);
 }
-.ert-pub-segment button, .ert-pub-library button {
+:is(.ert-pub-segment, .ert-pub-library) button {
   max-width: 100%;
   white-space: normal;
   overflow-wrap: anywhere;
   height: auto;
-  padding: var(--ert-gap-xs) var(--ert-pad-sm);
 }
 .ert-pub-segment button[aria-pressed="false"] {
   color: var(--text-muted);
   background: transparent;
-  box-shadow: none;
 }
 .ert-pub-library {
   padding-bottom: var(--ert-gap-md);
 }
-.ert-pub-library button[aria-pressed="true"] {
-  color: var(--text-accent);
-}
 .ert-pub-workspace {
   padding-top: var(--ert-gap-xs);
 }
-.ert-publish-panel .ert-pub-workspace.ert-hidden, .ert-publish-panel .ert-pub-library.ert-hidden {
-  display: none;
-}
 .ert-pub-stage {
-  padding: var(--ert-pad-md);
-  background: var(--background-secondary);
   border-radius: var(--radius-l);
-  border: 1px solid var(--background-modifier-border);
   margin-bottom: var(--ert-gap-md);
 }
 .ert-pub-stage.has-sample {
@@ -5532,14 +5515,16 @@
 .ert-pub-sample {
   min-width: 0;
 }
-.ert-pub-spread, .ert-publish-panel button.ert-pub-spread {
+.ert-pub-spread {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--ert-gap-2xs);
   width: 100%;
-  padding: 0;
-  cursor: zoom-in;
   overflow: hidden;
+}
+/* The enlarged spread is a plain container. The thumbnail is a Settings button. */
+.ert-pub-zoom .ert-pub-spread {
+  cursor: zoom-in;
   border-radius: 3px;
   box-shadow: 0 3px 9px var(--ert-page-shadow-ink);
 }
@@ -5550,10 +5535,12 @@
 .ert-ui.modal.ert-pub-zoom {
   width: min(90vw, 104vh);
 }
-.ert-pub-controls, .ert-pub-tool-status {
-  justify-content: center;
+:is(.ert-pub-controls, .ert-pub-tool-status, .ert-pub-side) {
   color: var(--text-muted);
   font-size: var(--font-ui-small);
+}
+.ert-pub-controls, .ert-pub-tool-status {
+  justify-content: center;
   padding-block: var(--ert-gap-xs);
 }
 .ert-pub-stage .ert-layout-row-title {
@@ -5591,8 +5578,6 @@
 }
 .ert-pub-side {
   font-weight: 600;
-  color: var(--text-muted);
-  font-size: var(--font-ui-small);
   padding-block: var(--ert-gap-sm);
 }
 .ert-ui.ert-scope--settings .ert-publish-panel .ert-layout-special-mode {

@@ -143,6 +143,43 @@ describe('Instrument Panel scope and page previews', () => {
         expect(cascade(glossary, ['line-height', 'color']).won).toEqual({ 'line-height': '1.45', color: 'var(--text-muted)' });
     });
 
+    const publish = [...settings, cascadeNode('div', 'ert-publish-panel')];
+
+    it('wraps Publish actions like the inline controls and keeps setup warnings distinct', () => {
+        const layout = ['display', 'align-items', 'flex-wrap', 'gap'];
+        const inline = cascade([...settings, cascadeNode('div', 'ert-inline')], layout).won;
+        for (const group of ['toolbar', 'formats', 'notices', 'controls', 'library']) {
+            expect(cascade([...publish, cascadeNode('div', 'ert-pub-' + group)], layout).won, group).toEqual(inline);
+        }
+        const notice = [...publish, cascadeNode('div', 'ert-pub-notices'), cascadeNode('button')];
+        expect(cascade(notice, ['white-space', 'color']).won)
+            .toEqual({ 'white-space': 'normal', color: 'var(--text-warning)' });
+    });
+
+    it('keeps compact Publish choices in two columns and inactive workspaces and libraries hidden', () => {
+        for (const group of ['tabs', 'segment']) {
+            const row = [...publish, cascadeNode('div', 'ert-pub-' + group)];
+            expect(cascade(row, ['display', 'grid-template-columns']).won)
+                .toEqual({ display: 'grid', 'grid-template-columns': 'repeat(2, minmax(0, 1fr))' });
+        }
+        for (const group of ['workspace', 'library']) {
+            const hidden = cascadeNode('div', 'ert-pub-' + group, 'ert-hidden');
+            expect(cascade([...publish, hidden], ['display']).won.display).toBe('none');
+        }
+    });
+
+    it('shows two sample pages in both views and reserves the paper shadow for zoom', () => {
+        const sample = [...publish, cascadeNode('div', 'ert-pub-sample'), cascadeNode('button', 'ert-pub-spread')];
+        const zoom = [cascadeNode('div', 'modal', 'ert-ui', 'ert-pub-zoom'), cascadeNode('div', 'ert-pub-spread')];
+        for (const spread of [sample, zoom]) {
+            expect(cascade(spread, ['display', 'grid-template-columns', 'gap']).won)
+                .toEqual({ display: 'grid', 'grid-template-columns': 'repeat(2, minmax(0, 1fr))', gap: 'var(--ert-gap-2xs)' });
+        }
+        expect(cascade(sample, ['box-shadow', 'border-radius']).won)
+            .toEqual({ 'box-shadow': 'none', 'border-radius': 'var(--ert-control-radius)' });
+        expect(cascade(zoom, ['box-shadow']).won['box-shadow']).toContain('var(--ert-page-shadow-ink)');
+    });
+
     it('keeps the engine and briefing layouts separate from guidance lockout', () => {
         const panel = (name: string, ...states: string[]) => cascade([
             cascadeNode('div', 'ert-inquiry-root', ...states),

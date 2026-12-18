@@ -102,6 +102,47 @@ describe('Instrument Panel scope and page previews', () => {
         }
     });
 
+    it('wraps imported files and next steps with the same spacing in Settings and the import dialog', () => {
+        const dialog = modalChain('theme-light', ['ert-modal--import-template'], []);
+        for (const root of [settings, dialog]) {
+            const row = [...root, cascadeNode('div', 'ert-layout-imported-row')];
+            const columns = cascade(row, ['grid-template-columns']).won['grid-template-columns'];
+            // The cascade helper enables container queries, so Settings uses its narrow layout here.
+            expect(columns).toBe(root === settings ? 'minmax(0, 1fr)' : '112px minmax(0, 1fr)');
+            for (const node of [cascadeNode('div', 'ert-layout-imported-line', 'is-steps'), cascadeNode('div', 'ert-layout-imported-next')]) {
+                expect(cascade([...row, node], ['display', 'flex-wrap', 'align-items', 'gap']).won)
+                    .toEqual({ display: 'flex', 'flex-wrap': 'wrap', 'align-items': 'center', gap: 'var(--ert-gap-xs)' });
+            }
+            expect(cascade([...row, cascadeNode('span', 'ert-layout-imported-tail')], ['white-space']).won['white-space']).toBe('nowrap');
+        }
+    });
+
+    it('keeps the description editor aligned with its text and successful status messages distinct', () => {
+        const description = [...settings, cascadeNode('div', 'ert-layout-feature-description')];
+        const input = cascadeNode('textarea', 'ert-textarea', 'ert-editable-input', 'ert-layout-feature-description-input');
+        const prose = cascade(description, ['font-size', 'line-height']).won;
+        expect(prose['line-height']).toBe('1.45');
+        expect(cascade([...description, input], ['width', 'font-size', 'line-height']).won)
+            .toEqual({ width: '100%', 'font-size': prose['font-size'], 'line-height': 'inherit' });
+        const line = cascadeNode('div', 'ert-layout-feature-status-line', 'is-status-success');
+        const status = [...settings, cascadeNode('div', 'ert-layout-feature-description', 'ert-layout-feature-status')];
+        expect(cascade([...status, line], ['color']).won.color).toContain('--text-success');
+    });
+
+    it('shares preview stacks across scopes and keeps selection in the manuscript dialog', () => {
+        for (const root of [settings, manuscript]) {
+            const spread = [...root, cascadeNode('div', 'ert-layout-spread', 'is-scene-selectable')];
+            expect(cascade(spread, ['cursor']).won.cursor === 'pointer').toBe(root === manuscript);
+            const body = [...spread, cascadeNode('div', 'ert-layout-page'), cascadeNode('div', 'ert-layout-page-body')];
+            expect(cascade(body, ['display', 'flex-direction', 'gap']).won)
+                .toEqual({ display: 'flex', 'flex-direction': 'column', gap: 'var(--ert-gap-xs)' });
+            const heading = [...body, cascadeNode('span', 'ert-layout-page-special-text')];
+            expect(cascade(heading, ['color', 'white-space']).won).toEqual({ color: 'var(--text-normal)', 'white-space': 'nowrap' });
+        }
+        const glossary = modalChain('theme-light', ['ert-style-wizard-modal'], ['ert-style-wizard'], ['ert-style-wizard__glossary-row']);
+        expect(cascade(glossary, ['line-height', 'color']).won).toEqual({ 'line-height': '1.45', color: 'var(--text-muted)' });
+    });
+
     it('keeps the engine and briefing layouts separate from guidance lockout', () => {
         const panel = (name: string, ...states: string[]) => cascade([
             cascadeNode('div', 'ert-inquiry-root', ...states),

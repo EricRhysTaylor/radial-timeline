@@ -265,9 +265,13 @@
   color: var(--text-normal);
 }
 
-.ert-manuscript-layout-summary-detail {
+.ert-manuscript-layout-summary-detail,
+.ert-style-wizard__glossary-row {
   color: var(--text-muted);
   line-height: 1.45;
+}
+
+.ert-manuscript-layout-summary-detail {
   /* Auto-balance wrapped lines so the trailing line isn't a stranded fragment. */
   text-wrap: pretty;
 }
@@ -282,13 +286,12 @@
   font-size: 0.72rem;
 }
 
-.ert-ui.ert-scope--modal .ert-layout-page-folio,
-.ert-ui.ert-scope--modal .ert-layout-page-special-text,
-.ert-ui.ert-scope--modal .ert-layout-page-special-subtext,
-.ert-ui.ert-scope--modal .ert-layout-page-separator-text,
-.ert-ui.ert-scope--modal .ert-layout-page-epigraph-text,
-.ert-ui.ert-scope--modal .ert-layout-page-epigraph-attr {
+.ert-ui.ert-scope--modal :is(.ert-layout-page-folio, .ert-layout-page-separator-text) {
   white-space: nowrap;
+}
+
+.ert-ui.ert-scope--modal :is(.ert-layout-page-folio, .ert-layout-page-special-text, .ert-layout-page-special-subtext,
+    .ert-layout-page-separator-text, .ert-layout-page-epigraph-text, .ert-layout-page-epigraph-attr) {
   overflow: hidden;
 }
 
@@ -2628,8 +2631,6 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 
 .ert-style-wizard__glossary-row {
   font-size: 0.78rem;
-  line-height: 1.45;
-  color: var(--text-muted);
 }
 
 .ert-style-wizard__glossary-term {

@@ -661,6 +661,7 @@
 }
 
 .ert-ui .ert-control,
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) :is(.ert-layout-page-body, .ert-layout-page-lines-after-heading),
 .ert-ui.ert-scope--modal :is(.ert-manuscript-layout-summary, .ert-manuscript-split-preview, .ert-manuscript-range-card),
 .ert-ui.ert-scope--modal :is(.ert-style-wizard__meta, label.ert-style-wizard__meta-row, .ert-style-wizard__section-body,
     .ert-style-wizard__archetype-card, .ert-style-wizard__preset-card, .ert-style-wizard__validation-list,
@@ -677,6 +678,9 @@
 }
 
 .ert-ui .ert-stack,
+.ert-ui.ert-scope--settings :is(.ert-layout-rows, .ert-layout-row, .ert-layout-feature-status),
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) :is(.ert-layout-visual-features, .ert-layout-visual-pictograms,
+    .ert-layout-spread, .ert-layout-page, .ert-layout-page-separator),
 .ert-ui.ert-scope--modal :is(.ert-zero-draft-current, .ert-pdf-output-text) {
   display: flex;
   flex-direction: column;
@@ -5617,14 +5621,7 @@
 }
 
 .ert-ui.ert-scope--settings .ert-layout-rows {
-  display: flex;
-  flex-direction: column;
   gap: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-layout-row {
-  display: flex;
-  flex-direction: column;
 }
 
 .ert-ui.ert-scope--settings .ert-layout-row .setting-item.ert-layout-row-setting {
@@ -5754,25 +5751,28 @@
 
 /* Label / value rows for an imported template: the layout's row in Settings
    and the import dialog's Check and Save steps share them. */
-.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-row {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) :is(.ert-layout-imported-row, .ert-layout-feature-row) {
   display: grid;
-  grid-template-columns: 128px minmax(0, 1fr);
   gap: var(--ert-gap-xs);
-  align-items: start;
   line-height: 1.3;
 }
 
-.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-label {
-  font-size: 0.74rem;
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-row {
+  grid-template-columns: 128px minmax(0, 1fr);
+  align-items: start;
+}
+
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) :is(.ert-layout-imported-label, .ert-layout-feature-label) {
   font-weight: 600;
   color: var(--text-muted);
 }
 
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) :is(.ert-layout-imported-value, .ert-layout-feature-value) {
+  color: var(--text-normal);
+}
+
 .ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-value {
   min-width: 0;
-  font-size: 0.74rem;
-  line-height: 1.3;
-  color: var(--text-normal);
   overflow-wrap: anywhere;
 }
 
@@ -5781,8 +5781,9 @@
   color: var(--text-muted);
 }
 
-/* The Template file row: the file, its buttons and the info icon side by side. */
-.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-line.is-steps {
+/* The file actions and next steps can wrap onto another line. */
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-line.is-steps,
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-next {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -5790,7 +5791,8 @@
 }
 
 /* The value's last word and the info icon wrap together, never apart. */
-.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-tail {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) :is(.ert-layout-imported-tail, .ert-layout-imported-file-folder,
+    .ert-layout-imported-file-name) {
   white-space: nowrap;
 }
 
@@ -5820,10 +5822,6 @@
 
 /* Where to go next for a row: a settings location, the template file, a guide. */
 .ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-next {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--ert-gap-xs);
   margin-top: var(--ert-gap-xs);
 }
 
@@ -5849,11 +5847,11 @@
   min-width: 0;
   padding: var(--ert-gap-3xs) var(--ert-gap-sm);
   border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-s);
+  border-radius: var(--ert-control-radius);
   background: var(--background-primary);
   box-shadow: none;
   color: var(--text-muted);
-  font-size: 0.72rem;
+  font-size: var(--ert-control-font-size);
   flex-wrap: wrap;
 }
 
@@ -5865,15 +5863,9 @@
   border-color: var(--interactive-accent);
 }
 
-.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-trail-place.is-last {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) :is(.ert-layout-imported-trail-place.is-last, .ert-layout-imported-file-name) {
   color: var(--text-normal);
   font-weight: 600;
-}
-
-.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-file-name {
-  color: var(--text-normal);
-  font-weight: 600;
-  white-space: nowrap;
 }
 
 .ert-ui:is(.ert-scope--settings, .ert-scope--modal) :is(.ert-layout-imported-trail-sep, .ert-layout-imported-file-icon, .ert-layout-imported-guide-icon) {
@@ -5886,18 +5878,13 @@
   height: 1em;
 }
 
-.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-file-folder {
-  white-space: nowrap;
-}
-
 .ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-guide {
   display: inline-flex;
   align-items: center;
   gap: var(--ert-gap-3xs);
 }
 
-.ert-ui.ert-scope--modal.ert-modal--import-template .ert-layout-imported-label,
-.ert-ui.ert-scope--modal.ert-modal--import-template .ert-layout-imported-value {
+.ert-ui.ert-scope--modal.ert-modal--import-template :is(.ert-layout-imported-label, .ert-layout-imported-value) {
   font-size: 0.82rem;
 }
 
@@ -5926,7 +5913,6 @@
 
 .ert-ui.ert-scope--settings .ert-layout-imported-description {
   margin-top: var(--ert-gap-sm);
-  font-size: 0.74rem;
   line-height: 1.3;
   color: var(--text-normal);
   text-wrap: pretty;
@@ -5958,13 +5944,8 @@
 }
 
 @container ert-settings (max-width: 520px) {
-  .ert-ui.ert-scope--settings .ert-layout-imported {
+  .ert-ui.ert-scope--settings :is(.ert-layout-imported, .ert-layout-imported-row) {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .ert-ui.ert-scope--settings .ert-layout-imported-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--ert-gap-xs);
   }
 
   .ert-ui.ert-scope--settings .ert-layout-imported-preview {
@@ -6035,13 +6016,10 @@
   width: 100%;
 }
 
-.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-visual-cols {
+.ert-ui.ert-scope--settings .ert-layout-visual-cols {
   display: flex;
   gap: var(--ert-gap-md);
   align-items: flex-start;
-}
-
-.ert-ui.ert-scope--settings .ert-layout-visual-cols {
   flex-wrap: wrap;
 }
 
@@ -6049,8 +6027,6 @@
 
 .ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-visual-features {
   min-width: 0;
-  display: flex;
-  flex-direction: column;
   gap: var(--ert-gap-2xs);
 }
 
@@ -6059,25 +6035,16 @@
 }
 
 .ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-feature-row {
-  display: grid;
   grid-template-columns: 64px minmax(0, 1fr);
-  gap: var(--ert-gap-xs);
   align-items: baseline;
-  line-height: 1.3;
 }
 
 .ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-feature-label {
-  font-weight: 600;
-  color: var(--text-muted);
   white-space: nowrap;
 }
 
-.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-feature-value {
-  color: var(--text-normal);
-}
-
-.ert-ui.ert-scope--settings .ert-layout-feature-label,
-.ert-ui.ert-scope--settings .ert-layout-feature-value {
+.ert-ui.ert-scope--settings :is(.ert-layout-imported-label, .ert-layout-imported-value, .ert-layout-imported-description,
+    .ert-layout-feature-label, .ert-layout-feature-value, .ert-layout-feature-description, .ert-layout-feature-description-input) {
   font-size: 0.74rem;
 }
 
@@ -6088,31 +6055,19 @@
   opacity: 0.6;
 }
 
-/* Status lines (Acts/Chapters configured, all populated, etc.) live inside
-   the description column below the prose block, separated by another divider.
-   Visual treatment mirrors the description prose: muted text, comfortable
-   line-height. Tone modifier nudges color: success → green-tinted; info →
-   default muted. The block is short so a width-limited divider above it
-   keeps the visual hierarchy tight. */
+/* Status rows inherit the description typography from their container. */
 .ert-ui.ert-scope--settings .ert-layout-feature-status {
-  display: flex;
-  flex-direction: column;
   gap: var(--ert-gap-2xs);
 }
-.ert-ui.ert-scope--settings .ert-layout-feature-status-line {
-  font-size: 0.74rem;
-  line-height: 1.45;
-  color: var(--text-muted);
-}
+
 .ert-ui.ert-scope--settings .ert-layout-feature-status-line.is-status-success {
   color: var(--text-success, var(--ert-alert-success-color));
 }
 
 .ert-ui.ert-scope--settings .ert-layout-feature-description {
-  font-size: 0.74rem;
   line-height: 1.45;
   color: var(--text-muted);
-  padding-top: 2px;
+  padding-top: var(--ert-gap-2xs);
   text-wrap: pretty;
 }
 
@@ -6137,9 +6092,7 @@
 }
 
 .ert-ui.ert-scope--settings .ert-layout-feature-description-input {
-  width: 100%;
-  font-size: 0.74rem;
-  line-height: 1.45;
+  line-height: inherit;
   padding: var(--ert-gap-xs) var(--ert-pad-tight);
   min-height: 3em;
 }
@@ -6148,8 +6101,6 @@
 
 .ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-visual-pictograms {
   flex: 0 0 auto;
-  display: flex;
-  flex-direction: column;
   gap: var(--ert-gap-sm);
   align-items: flex-end;
 }
@@ -6161,17 +6112,11 @@
   justify-content: flex-end;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-picto-row {
-  flex-direction: row;
-}
-
 /* -- Spread (label + page pair) -- */
 
 .ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread {
-  display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: calc(var(--ert-gap-2xs) + var(--ert-gap-3xs));
+  gap: var(--ert-card-space-xs);
 }
 
 .ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread-label {
@@ -6193,25 +6138,24 @@
   color: var(--text-accent);
 }
 
-.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread.is-scene-selectable {
+.ert-ui.ert-scope--modal .ert-layout-spread.is-scene-selectable {
   cursor: pointer;
 }
 
-.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread.is-scene-selectable .ert-layout-page {
+.ert-ui.ert-scope--modal .ert-layout-spread.is-scene-selectable .ert-layout-page {
   transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
 }
 
-.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread.is-scene-selectable:hover {
+.ert-ui.ert-scope--modal .ert-layout-spread.is-scene-selectable:is(:hover, :focus-visible) {
   opacity: 1;
 }
 
-.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread.is-scene-selectable:is(:hover, :focus-visible) .ert-layout-page {
+.ert-ui.ert-scope--modal .ert-layout-spread.is-scene-selectable:is(:hover, :focus-visible) .ert-layout-page {
   border-color: color-mix(in srgb, var(--text-accent) 72%, var(--background-modifier-border));
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-accent) 20%, transparent);
 }
 
-.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread.is-scene-selectable:focus-visible {
-  opacity: 1;
+.ert-ui.ert-scope--modal .ert-layout-spread.is-scene-selectable:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--text-accent) 55%, transparent);
   outline-offset: 4px;
   border-radius: calc(var(--ert-control-radius) + 2px);
@@ -6231,9 +6175,7 @@
   height: 118px;
   border: 1px solid color-mix(in srgb, var(--background-modifier-border) 80%, transparent);
   background: var(--background-primary);
-  display: flex;
-  flex-direction: column;
-  padding: var(--ert-pad-tight) calc(var(--ert-gap-xs) + var(--ert-gap-3xs));
+  padding: var(--ert-pad-tight) var(--ert-card-space-sm);
   box-sizing: border-box;
   position: relative;
   overflow: hidden;
@@ -6253,10 +6195,6 @@
   border-radius: 3px;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page.is-single {
-  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 80%, transparent);
-}
-
 /* -- Spine / Gutter -- */
 
 .ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread-spine {
@@ -6267,28 +6205,36 @@
 
 /* -- Page Header -- */
 
-.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-header {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) :is(.ert-layout-page-header, .ert-layout-page-footer) {
   display: flex;
+  min-height: 10px;
+  flex-shrink: 0;
+}
+
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-header {
   justify-content: space-between;
   align-items: center;
-  min-height: 10px;
-  margin-bottom: calc(var(--ert-gap-2xs) + var(--ert-gap-3xs));
-  flex-shrink: 0;
+  margin-bottom: var(--ert-card-space-xs);
 }
 
 .ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-header.is-centered {
   justify-content: center;
 }
 
-.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-header.is-suppressed {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) :is(.ert-layout-page-header, .ert-layout-page-footer).is-suppressed {
   visibility: hidden;
 }
 
-.ert-ui:is(.ert-scope--settings, .ert-scope--modal) :is(.ert-layout-page-hdr-left, .ert-layout-page-hdr-center, .ert-layout-page-hdr-right) {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) :is(.ert-layout-page-hdr-left, .ert-layout-page-hdr-center, .ert-layout-page-hdr-right,
+    .ert-layout-page-folio, .ert-layout-page-special-text, .ert-layout-page-special-subtext,
+    .ert-layout-page-epigraph-text, .ert-layout-page-epigraph-attr, .ert-layout-page-separator-text) {
   font-family: var(--_picto-mono);
   font-size: var(--_picto-font-size);
   line-height: 1;
   color: var(--text-muted);
+}
+
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) :is(.ert-layout-page-hdr-left, .ert-layout-page-hdr-center, .ert-layout-page-hdr-right) {
   white-space: nowrap;
   overflow: hidden;
 }
@@ -6301,11 +6247,8 @@
 
 .ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-body {
   flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
   justify-content: flex-start;
-  gap: var(--ert-gap-xs);
-  padding-top: calc(var(--ert-gap-2xs) + var(--ert-gap-3xs));
+  padding-top: var(--ert-card-space-xs);
   /* Clip overflow in the page body so the footer keeps its space. */
   min-height: 0;
   overflow: hidden;
@@ -6314,11 +6257,8 @@
 /* An inset shadow keeps each line sharp at fractional page coordinates. */
 .ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-line {
   flex: 0 0 1px;
-  height: 1px;
   min-height: 1px;
   max-height: 1px;
-  background: transparent;
-  border-radius: 0;
   box-shadow: inset 0 1px 0 0 color-mix(in srgb, var(--text-muted) 22%, transparent);
 }
 
@@ -6354,45 +6294,28 @@
   gap: var(--ert-layout-heading-bottom, var(--ert-gap-cozy));
 }
 .ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-lines-after-heading {
-  display: flex;
-  flex-direction: column;
   width: 100%;
-  gap: var(--ert-gap-xs);
+}
+
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) :is(.ert-layout-page-special-text, .ert-layout-page-special-subtext,
+    .ert-layout-page-epigraph-text, .ert-layout-page-epigraph-attr) {
+  text-align: center;
+  white-space: nowrap;
 }
 
 .ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-special-text {
-  font-family: var(--_picto-mono);
-  font-size: var(--_picto-font-size);
-  line-height: 1;
   color: var(--text-normal);
-  text-align: center;
-  white-space: nowrap;
-}
-
-.ert-ui:is(.ert-scope--settings, .ert-scope--modal) :is(.ert-layout-page-special-subtext, .ert-layout-page-epigraph-text, .ert-layout-page-epigraph-attr) {
-  font-family: var(--_picto-mono);
-  font-size: var(--_picto-font-size);
-  line-height: 1;
-  color: var(--text-muted);
-  text-align: center;
-  white-space: nowrap;
 }
 
 /* -- Page Body: Scene separator (text + rule in flowing body) -- */
 
 .ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-separator {
-  display: flex;
-  flex-direction: column;
   align-items: center;
   gap: var(--ert-gap-2xs);
-  margin: calc(var(--ert-gap-2xs) + var(--ert-gap-3xs)) 0;
+  margin: var(--ert-card-space-xs) 0;
 }
 
 .ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-separator-text {
-  font-family: var(--_picto-mono);
-  font-size: var(--_picto-font-size);
-  line-height: 1;
-  color: var(--text-muted);
   text-align: center;
 }
 
@@ -6420,23 +6343,9 @@
 /* -- Page Footer -- */
 
 .ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-footer {
-  display: flex;
   justify-content: center;
   align-items: flex-end;
-  min-height: 10px;
-  margin-top: calc(var(--ert-gap-2xs) + var(--ert-gap-3xs));
-  flex-shrink: 0;
-}
-
-.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-footer.is-suppressed {
-  visibility: hidden;
-}
-
-.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-folio {
-  font-family: var(--_picto-mono);
-  font-size: var(--_picto-font-size);
-  line-height: 1;
-  color: var(--text-muted);
+  margin-top: var(--ert-card-space-xs);
 }
 
 /* -- Desc container tweaks when it hosts a layout visual or imported summary
@@ -6444,7 +6353,7 @@
 
 .ert-ui.ert-scope--settings .ert-layout-row-desc.ert-layout-row-desc--rich {
   line-height: normal;
-  padding-top: 2px;
+  padding-top: var(--ert-gap-2xs);
 }
 
 /* -- Layout row: drop controls to a new line beneath the preview -- */

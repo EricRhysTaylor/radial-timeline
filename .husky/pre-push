@@ -27,4 +27,5 @@ if [ "$RT_SKIP_PREPUSH_GATES" = "1" ]; then
   exit 0
 fi
 
-npm run --silent gates
+# Git runs this for branch deletions too. A verification build must never deploy to vaults.
+CI=true npm run --silent gates

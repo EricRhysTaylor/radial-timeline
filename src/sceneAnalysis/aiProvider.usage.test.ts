@@ -55,6 +55,12 @@ describe('Pulse answer handling', () => {
         await expect(callAiProvider(plugin, vault, 'prompt', null, 'manuscript')).rejects.toThrow('network failed');
         expect(vi.mocked(vault.create)).toHaveBeenCalledTimes(1);
     });
+    it('preserves the provider stop reason without carrying the prompt or response in the error', async () => {
+        run.mockResolvedValue(result({ aiStatus: 'rejected', aiReason: 'spend_cap', content: null, error: 'Denied' }));
+        await expect(callAiProvider(plugin, vault, 'prompt', null, 'manuscript'))
+            .rejects.toMatchObject({ name: 'AiCallFailedError', failure: { aiStatus: 'rejected', aiReason: 'spend_cap' } });
+        expect(vault.create).toHaveBeenCalledTimes(1);
+    });
     it('reports a stopped run as stopped, with no error log', async () => {
         run.mockRejectedValue(new Error('AI request cancelled: permission was withdrawn or the run was stopped.'));
         await expect(callAiProvider(plugin, vault, 'prompt', null, 'manuscript', '1', undefined, undefined, () => true))

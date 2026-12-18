@@ -4,7 +4,8 @@
  * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
  */
 
-import { Notice, type Vault } from 'obsidian';
+import type { Vault } from 'obsidian';
+import { AiCallFailedError } from '../ai/runtime/batchGuard';
 import type RadialTimelinePlugin from '../main';
 import { getSceneAnalysisJsonSchema, getSceneAnalysisSystemPrompt } from '../ai/prompts/sceneAnalysis';
 import type { AIProviderId, AIRunRequest } from '../ai/types';
@@ -292,7 +293,12 @@ export async function callAiProvider(
                 normalizationWarnings: runResult.error ? [runResult.error] : undefined
             });
             failureLogged = true;
-            throw new Error(runResult.error || t('sceneAnalysis.aiProvider.genericError', { provider: resolvedProvider }));
+            // Pass just the classification to the batch. A response may include private scene text.
+            const { aiStatus, aiReason } = runResult;
+            throw new AiCallFailedError(
+                runResult.error || t('sceneAnalysis.aiProvider.genericError', { provider: resolvedProvider }),
+                { aiStatus, aiReason }
+            );
         }
 
         let parsedForLog: ScenePulse | null = null;
@@ -325,7 +331,8 @@ export async function callAiProvider(
         });
         if (parseFailure) {
             failureLogged = true;
-            throw new Error(parseFailure);
+            // Words in a malformed answer cannot establish an account problem.
+            throw new AiCallFailedError(parseFailure, { aiStatus: 'rejected', aiReason: 'invalid_response' });
         }
 
         return {
@@ -340,18 +347,16 @@ export async function callAiProvider(
         // a failure: no notice, no error log, and the run counts it as not done.
         // A failure already logged above is a real answer problem, even if Stop came after it.
         if (!failureLogged && shouldAbort?.()) throw new PulseRunStoppedError();
-        const detailedMessage = error instanceof Error ? error.message : String(error);
         console.error(
             `[API][BeatsCommands][callAiProvider] Error during ${provider} API call:`,
             sanitizeLogPayload(error).sanitized
         );
-        new Notice(t('sceneAnalysis.aiProvider.callError', { provider, detail: detailedMessage }), 8000);
+        // The queue shows each failure in the window and announces a batch stop once.
 
         if (!submittedAt) submittedAt = new Date();
         if (!returnedAt) returnedAt = new Date();
         // No provider was configured and nothing ran: there is no provider to
-        // attribute the failure to, so no Pulse log entry (the Notice above
-        // already told the author). Never label it as some other provider.
+        // attribute the failure to. Never label it as some other provider.
         const logProvider: PulseLogPayload['provider'] | null = runResult
             ? (runResult.provider as PulseLogPayload['provider'])
             : (provider === 'none' ? null : provider);

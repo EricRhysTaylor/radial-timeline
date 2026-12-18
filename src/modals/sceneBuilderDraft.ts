@@ -198,6 +198,7 @@ export class SceneBuilderDraft {
             const note = notes[i];
             if (!owns(note.path)) throw conflict();
             if (note.newFolder && !vault.getAbstractFileByPath(note.newFolder)) await vault.createFolder(note.newFolder);
+            // SAFE: the vault index may lag behind a sync or an external write. Check the exact normalized path on disk before creating.
             if (!owns(note.path) || vault.getAbstractFileByPath(note.path) || await vault.adapter.exists(note.path)) throw conflict();
             // Record the attempt first. Even a crash between the write and its
             // acknowledgement cannot lead to this slot being generated twice.
@@ -205,6 +206,7 @@ export class SceneBuilderDraft {
             try {
                 await vault.create(note.path,note.content);
             } catch (error) {
+                // SAFE: a failed create may have written a file the vault has not indexed yet. Check disk before allowing a retry.
                 if (!vault.getAbstractFileByPath(note.path) && !await vault.adapter.exists(note.path)) mark(i);
                 throw error;
             }

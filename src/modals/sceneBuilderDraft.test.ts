@@ -33,6 +33,7 @@ function fixture() {
         if (files.has(path)) throw new Error('duplicate write');
         files.set(path,content);
     });
+    const exists = vi.fn(async (path:string) => files.has(path));
     const app = {
         saveLocalStorage:(key:string, value:unknown) => storage.set(key,JSON.stringify(value)),
         loadLocalStorage:(key:string) => JSON.parse(storage.get(key) || 'null'),
@@ -41,13 +42,13 @@ function fixture() {
             getFileByPath:get, getAbstractFileByPath:get, create, createFolder:vi.fn(),
             getMarkdownFiles:() => [...files.keys()].map(get),
             read:({path}:{path:string}) => Promise.resolve(files.get(path)),
-            adapter:{exists:(path:string) => Promise.resolve(files.has(path))}
+            adapter:{exists}
         }
     } as unknown as App;
     const open = (book = 'one') => new SceneBuilderDraft(app,book);
     const write = (draft:SceneBuilderDraft, beats = async () => {}) =>
         draft.write(app,() => true,() => {},beats);
-    return { app, storage, files, create, open, write };
+    return { app, files, create, exists, open, write };
 }
 
 describe('Scene Builder working drafts', () => {
@@ -130,10 +131,10 @@ describe('Scene Builder working drafts', () => {
     });
 
     it('refuses to write over an unindexed file', async () => {
-        const { app, open, write, create } = fixture();
+        const { exists, open, write, create } = fixture();
         const draft = open();
         draft.reserve(plan(),reserve());
-        vi.spyOn(app.vault.adapter,'exists').mockResolvedValue(true);
+        exists.mockResolvedValue(true);
         await expect(write(draft)).rejects.toThrow();
         expect(create).not.toHaveBeenCalled();
     });

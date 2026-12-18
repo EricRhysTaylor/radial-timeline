@@ -674,7 +674,7 @@
 }
 
 .ert-ui .ert-stack,
-.ert-ui.ert-scope--modal .ert-zero-draft-current {
+.ert-ui.ert-scope--modal :is(.ert-zero-draft-current, .ert-pdf-output-text) {
   display: flex;
   flex-direction: column;
 }
@@ -7671,7 +7671,12 @@
   gap: var(--ert-gap-lg);
 }
 
-.ert-ui.ert-scope--modal .ert-delivery-file-path {
+/* Paths can be a single long word. Keep the adjacent actions usable. */
+.ert-ui.ert-scope--modal .ert-delivery-file-path,
+.ert-ui.ert-scope--modal .ert-manuscript-source-list label,
+.ert-ui.ert-scope--modal .ert-manuscript-source-field > span,
+.ert-ui.ert-scope--modal .ert-manuscript-source-location .ert-section-desc {
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
@@ -7690,7 +7695,6 @@
 /* A file path yields space to the direct action and wraps on narrow screens. */
 .ert-ui.ert-scope--modal .ert-export-history-file > a {
   flex: 1 1 200px;
-  min-width: 0;
 }
 
 .ert-ui.ert-scope--modal .ert-delivery-signoff-body {
@@ -7701,7 +7705,7 @@
   gap: var(--ert-gap-lg);
   margin-top: var(--ert-gap-sm);
   padding-top: var(--ert-pad-md);
-  border-top: 1px solid var(--background-modifier-border);
+  border-top: 1px solid var(--ert-panel-border);
 }
 
 .ert-ui.ert-scope--modal .ert-manuscript-source-list {
@@ -7710,38 +7714,23 @@
   padding: var(--ert-pad-sm);
 }
 
-.ert-ui.ert-scope--modal .ert-manuscript-source-list label {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
+.ert-ui.ert-scope--modal .ert-manuscript-source-field,
+.ert-ui.ert-scope--modal .ert-manuscript-source-list > .ert-row {
+  display: grid;
+  align-items: center;
+  gap: var(--ert-gap-sm);
 }
 
 .ert-ui.ert-scope--modal .ert-manuscript-source-list > .ert-row {
-  display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--ert-gap-sm);
 }
 
 .ert-ui.ert-scope--modal .ert-manuscript-source-list .ert-control {
   flex-direction: row;
 }
 
-.ert-ui.ert-scope--modal .ert-manuscript-source-list button {
-  width: auto;
-}
-
 .ert-ui.ert-scope--modal .ert-manuscript-source-field {
-  display: grid;
-  align-items: center;
-  gap: var(--ert-gap-sm);
   grid-template-columns: var(--ert-manuscript-label-width) minmax(0, 1fr);
-}
-
-.ert-ui.ert-scope--modal .ert-manuscript-source-field > span,
-.ert-ui.ert-scope--modal .ert-manuscript-source-location .ert-section-desc {
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 
 .ert-ui.ert-scope--modal .ert-manuscript-source-field input,
@@ -7778,12 +7767,15 @@
   background: color-mix(in srgb, var(--interactive-accent) 6%, transparent);
 }
 
-.ert-ui.ert-scope--modal .ert-export-save-row__label {
+.ert-ui.ert-scope--modal :is(.ert-export-save-row__label, .ert-pdf-output-title, .ert-pdf-output-ready-line) {
   display: flex;
   align-items: center;
   gap: var(--ert-gap-xs);
-  font-size: var(--ert-control-font-size);
   font-weight: 600;
+}
+
+.ert-ui.ert-scope--modal .ert-export-save-row__label {
+  font-size: var(--ert-control-font-size);
   color: var(--text-normal);
 }
 

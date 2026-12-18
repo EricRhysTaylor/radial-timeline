@@ -34,18 +34,23 @@
   letter-spacing: -0.01em;
 }
 
-.ert-sub-card-head-icon {
+.ert-sub-card-head-icon,
+.ert-manuscript-template-warning .ert-warning-icon {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
   flex-shrink: 0;
+}
+
+.ert-sub-card-head-icon {
   color: var(--text-muted);
   opacity: 0.8;
 }
 
-.ert-sub-card-head-icon svg {
+.ert-sub-card-head-icon,
+.ert-sub-card-head-icon svg,
+.ert-manuscript-template-warning .ert-warning-icon,
+.ert-manuscript-template-warning .ert-warning-icon svg {
   width: 18px;
   height: 18px;
 }
@@ -430,13 +435,15 @@
 }
 
 .ert-manuscript-range-label,
-.ert-manuscript-range-warning {
+.ert-manuscript-range-warning,
+.ert-pdf-output-line.is-status {
   font-size: 0.85rem;
 }
 
 .ert-manuscript-range-label,
 .ert-manuscript-range-status,
-.ert-manuscript-loading {
+.ert-manuscript-loading,
+.ert-pdf-output-line.is-status {
   color: var(--text-muted);
 }
 
@@ -1203,8 +1210,6 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   border-color: color-mix(in srgb, var(--_summary-color) 38%, var(--background-modifier-border));
 }
 
-/* Compact ready form: single line with no verbose ACCESS / COMPATIBILITY rows.
-   The verbose rows are reserved for warning / error states only. */
 .ert-manuscript-template-warning.ert-pdf-output-summary--ready {
   align-items: center;
   padding: var(--ert-pad-xs) var(--ert-pad-sm);
@@ -1216,14 +1221,8 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 
 .ert-pdf-output-ready-line {
   font-size: 0.82rem;
-  font-weight: 600;
   letter-spacing: 0.01em;
-  color: var(--text-normal);
   line-height: 1.3;
-  text-wrap: balance;
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-xs);
 }
 
 .ert-manuscript-template-warning.ert-pdf-output-summary--inline-icon > .ert-pdf-output-text {
@@ -1237,17 +1236,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 }
 
 .ert-manuscript-template-warning .ert-warning-icon {
-  flex-shrink: 0;
   margin-top: var(--ert-gap-2xs);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.ert-manuscript-template-warning .ert-warning-icon,
-.ert-manuscript-template-warning .ert-warning-icon svg {
-  width: 18px;
-  height: 18px;
 }
 
 :is(.ert-warning-text, .ert-export-preset-hint--warning, .ert-manuscript-range-warning),
@@ -1259,48 +1248,34 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   color: var(--text-error, var(--color-red, #ff6b6b));
 }
 
-/* PDF Output summary lines */
-.ert-pdf-output-title {
+/* PDF validation and the shared font diagnostic. */
+.ert-pdf-output-title,
+.ert-pdf-output-details summary {
   font-size: 0.78rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  margin-bottom: 4px;
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-xs);
 }
 
-.ert-pdf-output-text {
-  display: flex;
-  flex-direction: column;
+.ert-pdf-output-title {
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  margin-bottom: var(--ert-gap-xs);
+}
+
+.ert-pdf-output-ready-line,
+.ert-pdf-output-line {
+  text-wrap: balance;
 }
 
 .ert-pdf-output-line {
   line-height: 1.6;
-  /* Auto-balance wrapped lines so warning/info messages don't end with a
-     stranded short fragment. Falls back to normal wrap on older browsers. */
-  text-wrap: balance;
-}
-
-/* Informational status rows — non-alarmist factual counts. Render in any
-   panel state (including Ready) and never escalate severity. Visually
-   muted so they read as background context, not as warnings. */
-.ert-pdf-output-line.is-status {
-  color: var(--text-muted);
-  font-size: 0.85rem;
 }
 
 .ert-pdf-output-line.is-status-success {
-  /* Hex-free: the --ert-alert-success-color token already encapsulates the
-     theme fallback chain (see rt-ui.css), so this line stays drift-clean
-     while still resolving to the same green tint. */
   color: color-mix(in srgb, var(--ert-alert-success-color) 70%, var(--text-muted));
 }
 
 /* Technical details toggle */
 .ert-pdf-output-details {
-  margin-top: 6px;
+  margin-top: var(--ert-gap-tight);
   font-size: 0.8rem;
   opacity: 0.75;
 }
@@ -1308,7 +1283,6 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 .ert-pdf-output-details summary {
   cursor: pointer;
   user-select: none;
-  font-size: 0.78rem;
   opacity: 0.8;
 }
 
@@ -1317,15 +1291,14 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 }
 
 .ert-pdf-output-details-content {
-  margin-top: 4px;
-  padding-left: 4px;
-  line-height: 1.5;
+  margin-top: var(--ert-gap-xs);
+  padding-left: var(--ert-gap-xs);
 }
 
 /* OS-tailored install steps for missing-font hints. Compact, muted bullets
    that read as supplementary checklist content next to the main warning. */
 .ert-pdf-output-steps {
-  margin: var(--ert-gap-xs) 0 0 0;
+  margin: var(--ert-gap-xs) 0 0;
   padding-left: var(--ert-pad-roomy);
   list-style: disc;
 }
@@ -1333,6 +1306,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 .ert-pdf-output-steps > li {
   margin: var(--ert-gap-2xs) 0;
 }
+
 .ert-manuscript-template-warning.ert-warning-info .ert-warning-icon,
 .ert-success-text {
   color: var(--text-success, var(--color-green, #6ddccf));

@@ -291,6 +291,46 @@ describe('Instrument Panel scope and page previews', () => {
         expect(choice('ert-modal--note-creator')).toEqual({ ...regular, padding: 'var(--ert-pad-cozy) var(--ert-pad-sm)' });
     });
 
+    it('keeps the source fields and note list aligned with separate columns for reorder actions', () => {
+        const details = [...manuscript, cascadeNode('div', 'ert-stack', 'ert-manuscript-source-details')];
+        const field = [...details, cascadeNode('label', 'ert-row', 'ert-manuscript-source-field')];
+        const list = [...details, cascadeNode('details'), cascadeNode('div', 'ert-stack', 'ert-manuscript-source-list')];
+        const row = [...list, cascadeNode('div', 'ert-row')];
+        for (const group of [field, row]) {
+            expect(cascade(group, ['display', 'gap', 'align-items']).won)
+                .toEqual({ display: 'grid', gap: 'var(--ert-gap-sm)', 'align-items': 'center' });
+        }
+        expect(cascade(field, ['grid-template-columns']).won['grid-template-columns']).toBe('var(--ert-manuscript-label-width) minmax(0, 1fr)');
+        expect(cascade(row, ['grid-template-columns']).won['grid-template-columns']).toBe('minmax(0, 1fr) auto');
+        expect(cascade(list, ['max-height', 'overflow-y']).won).toEqual({ 'max-height': '320px', 'overflow-y': 'auto' });
+        expect(cascade([...row, cascadeNode('label')], ['overflow-wrap', 'min-width']).won)
+            .toEqual({ 'overflow-wrap': 'anywhere', 'min-width': '0' });
+        expect(cascade([...row, cascadeNode('div', 'ert-control')], ['flex-direction']).won['flex-direction']).toBe('row');
+    });
+
+    it('aligns PDF check icons and preserves the details inset and successful status color', () => {
+        const body = [...manuscript, cascadeNode('div', 'ert-manuscript-template-warning'), cascadeNode('div', 'ert-pdf-output-text')];
+        for (const cls of ['ert-pdf-output-title', 'ert-pdf-output-ready-line']) {
+            expect(cascade([...body, cascadeNode('div', cls)], ['display', 'align-items', 'gap', 'font-weight']).won)
+                .toEqual({ display: 'flex', 'align-items': 'center', gap: 'var(--ert-gap-xs)', 'font-weight': '600' });
+        }
+        const details = [...body, cascadeNode('details', 'ert-pdf-output-details')];
+        expect(cascade(details, ['margin-top']).won['margin-top']).toBe('var(--ert-gap-tight)');
+        expect(cascade([...details, cascadeNode('div', 'ert-pdf-output-details-content')], ['margin-top', 'padding-left']).won)
+            .toEqual({ 'margin-top': 'var(--ert-gap-xs)', 'padding-left': 'var(--ert-gap-xs)' });
+        const status = (...state: string[]) => cascade([...body, cascadeNode('div', 'ert-pdf-output-line', 'is-status', ...state)], ['color']).won.color;
+        expect(status()).toBe('var(--text-muted)');
+        expect(status('is-status-success')).toContain('var(--ert-alert-success-color)');
+    });
+
+    it('wraps long Recent Exports paths without giving the file action the link sizing', () => {
+        const row = modalChain('theme-dark', ['ert-modal--recent-exports'], [], ['ert-panel', 'ert-stack'], ['ert-inline', 'ert-export-history-file']);
+        expect(cascade(row, ['flex-wrap', 'align-items']).won).toEqual({ 'flex-wrap': 'wrap', 'align-items': 'center' });
+        expect(cascade([...row, cascadeNode('a', 'ert-delivery-file-path')], ['flex', 'min-width', 'overflow-wrap']).won)
+            .toEqual({ flex: '1 1 200px', 'min-width': '0', 'overflow-wrap': 'anywhere' });
+        expect(cascade([...row, cascadeNode('button', 'mod-cta')], ['flex']).won.flex).not.toBe('1 1 200px');
+    });
+
     it('sizes the split count with the shared extra-small input and hides the single-file preview', () => {
         const card = [...manuscript, cascadeNode('div', 'ert-glass-card', 'ert-sub-card')];
         const option = [...card, cascadeNode('div', 'ert-manuscript-split-grid'),

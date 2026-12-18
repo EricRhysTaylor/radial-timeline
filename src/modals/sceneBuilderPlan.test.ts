@@ -27,6 +27,12 @@ describe('Scene Builder layouts', () => {
         draft.characters.pop();
         expect(JSON.stringify(legacy)).toBe(before);
     });
+    it('rejects the whole chapter plan if existing numbers leave no safe space', () => {
+        const draft = layoutDraft({ ...legacy, entryKind: 'Scene', chapterStarts: [0, 2] });
+        for (const prefix of ['9007199254740992', '9007199254740990', '9'.repeat(200)]) {
+            expect(planEntries(draft, new Map(), [prefix + ' Draft'])).toEqual([]);
+        }
+    });
     it('reserves numbers across differently named notes and uses the same safe name in a review and a file', () => {
         const rows = planEntries(layoutDraft(legacy),new Map([[2,'A / new: turn?']]),['001 Beginning','2 Sketch','5 Already here','9 Scene']);
         expect(rows.map(r => r.number)).toEqual([3,6,10]);

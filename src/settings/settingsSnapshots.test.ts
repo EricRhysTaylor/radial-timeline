@@ -40,6 +40,25 @@ const at = (day: string, time = '09:30:00'): Date => new Date(`${day}T${time}`);
 const settings = (title: string, extra: Record<string, unknown> = {}) => ({ books: [{ id: 'b1', title }], ...extra });
 const dailyPath = (day: string) => `${SETTINGS_SNAPSHOT_FOLDER}/settings ${day}.json`;
 
+it('keeps legacy keys and untrusted credentials out of every backup and restore', async () => {
+    const { api, files } = fakeFiles();
+    const now = at('2026-12-17');
+    const legacy = settings('Before upgrade', {
+        openaiApiKey: 'private1', anthropicApiKey: 'private2', geminiApiKey: 'private3', localApiKey: 'private4',
+        aiSettings: { provider: 'google', credentials: { stale: 'private5', googleSecretId: 'AIza' + 'x'.repeat(35), openaiSecretId: 'vault-key' } },
+    });
+    const expected = settings('Before upgrade', { aiSettings: { provider: 'google', credentials: { openaiSecretId: 'vault-key' } } });
+    await takeDailySnapshot(api, legacy, now);
+    await takeSyncSnapshot(api, legacy, now);
+    await takeSnapshot(api, 'by-hand', legacy, now);
+    await takeSnapshot(api, 'before-restore', legacy, now);
+    expect(files.size).toBe(4);
+    for (const body of files.values()) expect(JSON.parse(body)).toEqual(expected);
+    expect(restoredSettings(legacy, {})).toEqual(expected);
+    expect(legacy.openaiApiKey).toBe('private1');
+    expect(await takeDailySnapshot(api, legacy, at('2026-12-18'))).toBeNull();
+});
+
 describe('settings copy names', () => {
     it('names a daily copy by its day, and others by day, time and why', () => {
         expect(snapshotFileName('daily', at('2026-12-16'))).toBe('settings 2026-12-16.json');

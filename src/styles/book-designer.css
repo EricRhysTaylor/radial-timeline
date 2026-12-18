@@ -89,14 +89,17 @@
 .ert-builder-head h2 {
     font-size: 21px;
     font-weight: 650;
-    margin: 0 auto 0 calc(var(--ert-gap-xs) / 2);
+    margin: 0 0 0 calc(var(--ert-gap-xs) / 2);
     color: var(--text-normal);
 }
 .ert-builder-head > span:first-child {
     color: var(--text-accent);
     --icon-size: 23px;
 }
-.ert-builder-destination { max-width: 52%; min-width: 0; }
+.ert-builder-draft { margin-right: auto; font-size: var(--font-ui-small); color: var(--text-muted); }
+.ert-builder .ert-builder-head button { font-size: var(--font-ui-small); }
+.ert-builder .ert-builder-head button[hidden] { display: none; }
+.ert-builder-destination { max-width: 43%; min-width: 0; }
 .ert-builder .ert-builder-destination select {
     max-width: 100%;
     box-shadow: none;

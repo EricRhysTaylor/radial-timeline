@@ -1,3 +1,5 @@
+import { confirmWithErtModal } from './ErtConfirmModal';
+import { SceneBuilderDraft, type BuilderPlan, type ReservedBatch } from './sceneBuilderDraft';
 import { openSetup } from '../ui/modalSetup';
 import { setTooltip, setAccessibleLabel } from '../utils/domTooltip';
 import { App, Modal, Scope, Setting, Notice, type TFile, normalizePath, ButtonComponent, ToggleComponent, TextComponent, setIcon } from 'obsidian';
@@ -274,6 +276,11 @@ function items(kind: BuilderDraft['entryKind'], n: number, beats: number, chapte
 
 export class BookDesignerModal extends Modal {
     private draft!: BuilderDraft;
+    private journal?: SceneBuilderDraft;
+    private indicator?: HTMLElement;
+    private resetButton?: HTMLButtonElement;
+    private lastPlan = '';
+    private chapterEdit?: BuilderPlan['chapterEdit'];
     private titles = new Map<number,string>();
     private focusSlot = 1;
     private editing?: number;
@@ -328,10 +335,12 @@ export class BookDesignerModal extends Modal {
         this.targetBookId ||= getActiveBook(this.plugin.settings)?.id || '';
         this.modalEl.addClass('ert-ui','ert-scope--modal','ert-modal-shell','ert-modal--book-designer','ert-scene-builder');
         this.contentEl.addClass('ert-builder');
-        this.applyLayout('novel');
+        this.contentEl.oninput = () => this.autosave();
+        this.loadBook();
     }
     onClose(): void {
         this.closed = true;
+        this.contentEl.oninput = null;
         if (this.titleScope) this.app.keymap.popScope(this.titleScope);
         this.titleScope = undefined;
         this.titleEvents?.abort();
@@ -339,6 +348,95 @@ export class BookDesignerModal extends Modal {
         // The batch finishes after the window closes (create); say so, so nobody starts a second one meanwhile.
         if (this.busy) new Notice(copy('stillCreating'));
         this.contentEl.empty();
+    }
+
+    private planState(): BuilderPlan {
+        return {
+            layout:this.draft, titles:[...this.titles], chapters:[...this.chapterTitles],
+            chapterEdit:this.chapterEdit, focus:this.focusSlot, openDesigner:this.openDesigner
+        };
+    }
+
+    private loadBook() {
+        this.titleEvents?.abort();
+        this.dismissTitles = undefined;
+        this.editing = this.editingChapter = this.returnToList = undefined;
+        this.chapterEdit = undefined;
+        this.openDesigner = true;
+        this.showPlots = this.more = false;
+        this.lastPlan = '';
+        this.journal = undefined;
+        this.contentEl.empty();
+        try {
+            this.journal = new SceneBuilderDraft(this.app,this.targetBookId);
+        } catch {
+            this.header();
+            this.contentEl.createDiv({cls:'ert-builder-result',text:copy('unreadableDraft')});
+            return;
+        }
+        if (this.journal.busy) {
+            this.header();
+            this.contentEl.createDiv({cls:'ert-builder-result',text:copy('stillCreating')});
+            return;
+        }
+        const plan = this.journal.plan;
+        if (!plan) return this.applyLayout('novel');
+        this.draft = plan.layout;
+        this.titles = new Map(plan.titles);
+        this.chapterTitles = new Map(plan.chapters);
+        this.focusSlot = plan.focus;
+        this.openDesigner = plan.openDesigner;
+        this.chapterEdit = plan.chapterEdit;
+        this.editingChapter = plan.chapterEdit?.index;
+        if (this.journal.batch) return this.recovery(this.journal.batch);
+        this.render();
+    }
+
+    private autosave() {
+        const journal = this.journal;
+        if (this.closed || this.busy || !journal || journal.busy || journal.batch || journal.book !== this.targetBookId) return;
+        const plan = this.planState();
+        const json = JSON.stringify(plan);
+        if (this.lastPlan && this.lastPlan !== json) {
+            try {
+                journal.save(plan);
+            } catch {
+                this.indicator?.setText(copy('notSaved'));
+                if (this.resetButton) this.resetButton.hidden = false;
+                return;
+            }
+        }
+        this.lastPlan = json;
+        const status = journal.plan ? copy('saved') : '';
+        if (this.indicator && this.indicator.textContent !== status) this.indicator.setText(status);
+        if (this.resetButton) this.resetButton.hidden = !journal.plan;
+    }
+
+    private async startOver() {
+        const journal = this.journal;
+        if (!journal || this.busy || journal.busy) return;
+        const ok = await confirmWithErtModal(this.app,{
+            title:copy('discardTitle',{book:this.getSelectedBook()?.title || this.getSelectedBookFolder()}),
+            message:copy('discardMessage'), confirmText:copy('startOver'), cancelText:t('common.cancel')
+        });
+        if (!ok || this.closed || this.journal !== journal) return;
+        try { journal.clear(); }
+        catch { new Notice(copy('draftChanged')); return; }
+        this.loadBook();
+    }
+
+    private recovery(batch: ReservedBatch) {
+        this.titleEvents?.abort();
+        this.contentEl.empty();
+        this.header();
+        const body = this.contentEl.createDiv({cls:'ert-builder-result'});
+        body.createEl('h2',{text:copy('interrupted')});
+        body.createEl('p',{text:copy('resumeHint')});
+        const list = body.createDiv({cls:'ert-builder-list'});
+        for (const note of batch.notes) list.createDiv({text:note.path});
+        const foot = this.contentEl.createDiv({cls:'ert-builder-foot'});
+        button(foot,t('common.close'),() => this.close());
+        primary(foot,copy('resume'),() => { void this.writeBatch(batch); });
     }
 
     private get layouts() { return this.plugin.settings.bookDesignerTemplates || []; }
@@ -361,6 +459,7 @@ export class BookDesignerModal extends Modal {
         }
         this.titles.clear();
         this.chapterTitles.clear();
+        this.chapterEdit = undefined;
         this.editingChapter = undefined;
         this.focusSlot = 1;
         this.returnToList = undefined;
@@ -384,10 +483,12 @@ export class BookDesignerModal extends Modal {
             new Notice(copy('repeated'));
             return;
         }
+        const draft = this.draft;
         const id = previous?.id || String(Date.now());
         const layout = layoutDraft({ ...this.draft, id, name, createdAt:'' });
         const record = { ...previous, ...layout, createdAt:previous?.createdAt || new Date().toISOString() };
         if (await this.persist([record,...this.layouts.filter(item => item.id !== id)])) {
+            if (this.closed || draft !== this.draft || this.busy || !this.journal || this.journal.batch) return;
             this.draft.id = id;
             this.draft.name = name;
             this.render();
@@ -457,8 +558,10 @@ export class BookDesignerModal extends Modal {
         const chapter = chapters[index];
         const bar = this.preview.createDiv({cls:'ert-builder-edit'});
         const label = t('ui.setChapterModal.chapterTitleName');
-        const field = setAccessibleLabel(bar.createEl('input',{type:'text',value:chapter.title}),label);
-        const finish = () => { this.editingChapter = undefined; this.paint(); };
+        const value = this.chapterEdit?.index === index ? this.chapterEdit.text : chapter.title;
+        const field = setAccessibleLabel(bar.createEl('input',{type:'text',value}),label);
+        field.oninput = () => { this.chapterEdit = {index,text:field.value}; };
+        const finish = () => { this.chapterEdit = undefined; this.editingChapter = undefined; this.paint(); };
         const done = () => {
             const title = field.value.trim();
             if (!title || (chapter.folder && (safeTitle(title) !== title || /^[.]|[.]$/.test(title)))) {
@@ -515,16 +618,15 @@ export class BookDesignerModal extends Modal {
         const head = this.contentEl.createDiv({ cls:'ert-builder-head' });
         setIcon(head.createSpan(),'chart-pie');
         head.createEl('h2',{ text:copy('title') });
+        this.indicator = head.createSpan({cls:'ert-builder-draft',attr:{'aria-live':'polite'}});
+        this.resetButton = button(head,copy('startOver'),() => { void this.startOver(); },'rotate-ccw');
+        this.resetButton.hidden = !this.journal?.plan || Boolean(this.journal?.busy);
         setIcon(head.createSpan(),'book-open');
         const destination = head.createDiv({cls:'ert-builder-destination'});
         select(destination,t('designer.folder'),this.plugin.settings.books.map(book => [book.id,book.title || book.sourceFolder]),
             this.targetBookId, id => {
-                const main = this.getSelectedMainPlot();
                 this.targetBookId = id;
-                this.chapterTitles.clear();
-                this.editingChapter = undefined;
-                if (this.draft.subplots[0] === main) this.draft.subplots[0] = this.getSelectedMainPlot();
-                this.render();
+                this.loadBook();
             });
         const path = this.getSelectedBookFolder();
         setTooltip(destination.createDiv({text:path}),path);
@@ -541,14 +643,29 @@ export class BookDesignerModal extends Modal {
         const layout = line(form,copy('layout'));
         const choices: [string,string][] = presets.map(key => [key,copy(key)]);
         for (const saved of this.layouts) choices.push([saved.id,saved.name]);
-        select(layout,copy('layout'),choices,d.id,id => this.applyLayout(id));
+        if (!choices.some(([id]) => id === d.id)) choices.push([d.id,d.name]);
+        const picker = select(layout,copy('layout'),choices,d.id,id => {
+            if (!this.titles.size && !this.chapterTitles.size && !this.chapterEdit) {
+                this.applyLayout(id);
+                return;
+            }
+            picker.value = d.id;
+            void confirmWithErtModal(this.app,{
+                title:copy('replaceTitle'), message:copy('replaceMessage'),
+                confirmText:copy('replaceLayout'), cancelText:t('common.cancel')
+            }).then(ok => {
+                if (ok && !this.closed && this.draft === d && !this.busy && this.journal && !this.journal.batch) {
+                    this.applyLayout(id);
+                }
+            });
+        });
         const previous = this.layouts.find(item => item.id === d.id);
         if (previous) {
             button(layout,copy('update'),() => { if (this.valid()) void this.saveLayout(previous.name,previous); },'save',true);
             button(layout,t('bookDesigner.buttons.deleteLayout'),() => {
                 new DeleteTemplateModal(this.app,previous.name,() => {
                     void this.persist(this.layouts.filter(item => item.id !== previous.id)).then(ok => {
-                        if (ok) this.applyLayout('novel');
+                        if (ok && !this.closed && d === this.draft && !this.busy && this.journal && !this.journal.batch) this.render();
                     });
                 }).open();
             },'trash-2',true);
@@ -669,6 +786,7 @@ export class BookDesignerModal extends Modal {
 
     private paint(plan = this.snapshot()) {
         const d = this.draft;
+        if (this.chapterEdit?.index !== this.editingChapter) this.chapterEdit = undefined;
         this.expected = plan.signature;
         this.preview.empty();
         const top = line(this.preview,copy('preview'));
@@ -718,10 +836,11 @@ export class BookDesignerModal extends Modal {
         const save = button(top,copy('save'),() => {
             if (this.valid()) new SaveTemplateModal(this.app,name => { void this.saveLayout(name); },'').open();
         },'bookmark');
-        button(this.footer,t('common.cancel'),() => this.close());
+        button(this.footer,t('common.close'),() => this.close());
         const action = primary(this.footer,plan.existing || plan.chapters[0]?.folder ? copy('review') : copy('create',{items:items(d.entryKind,plan.rows.length,plan.beats.length)}),
             () => { void this.create(false); });
         save.disabled = action.disabled = Boolean(row) || this.editingChapter !== undefined;
+        this.autosave();
     }
 
     private handoffOption(foot: HTMLElement) {
@@ -739,7 +858,7 @@ export class BookDesignerModal extends Modal {
             this.openDesigner = check.checked;
             hint.hidden = !check.checked || Boolean(this.plugin.settings.timetableFiles?.[book.id]);
         };
-        check.onchange = changed;
+        check.onchange = () => { changed(); this.autosave(); };
         changed();
     }
 
@@ -757,12 +876,12 @@ export class BookDesignerModal extends Modal {
     }
 
     private async create(confirmed: boolean) {
-        if (this.busy || !this.valid()) return;
+        if (this.busy || !this.journal || this.journal.batch || !this.valid()) return;
         const { vault } = this.app;
         const { settings } = this.plugin;
         const d = this.draft;
         const plan = this.snapshot();
-        const { folder,book,rows,beats,system,preset } = plan;
+        const { folder,book,rows,beats,system } = plan;
         if (!folder || !book || getBookIdForPath(settings.books,folder) !== book.id || !rows.length) {
             new Notice(copy('invalid'));
             return;
@@ -802,10 +921,6 @@ export class BookDesignerModal extends Modal {
             primary(foot,copy('create',{items:summary}),() => { void this.create(true); });
             return;
         }
-        this.titleEvents?.abort();
-        this.busy = true;
-        let n = 0, b = 0;
-        let selectedId: string;
         try {
             const parts = getTemplateParts('Scene',settings);
             const template = d.templateType === 'advanced' ? parts.merged : parts.base;
@@ -823,36 +938,67 @@ export class BookDesignerModal extends Modal {
                     .slice(0,increment % 86400000 ? 16 : 10).replace('T',' ') : '';
                 const path = normalizePath((r.chapter?.folder || folder) + '/' + r.number + ' ' + r.name + '.md');
                 if (vault.getAbstractFileByPath(path)) throw new Error(copy('changed'));
-                return { ...renderEntry(template,d,r,when), path, slot:r.sceneNumber, newFolder:r.opensChapter ? r.chapter?.folder : undefined };
+                return { ...renderEntry(template,d,r,when), path, slot:r.sceneNumber, number:r.number, act:r.act, newFolder:r.opensChapter ? r.chapter?.folder : undefined };
             });
-            this.contentEl.empty();
-            const result = this.contentEl.createDiv({cls:'ert-builder-result'});
-            const status = result.createEl('h2',{text:copy('busy')});
-            if (!vault.getAbstractFileByPath(folder)) await vault.createFolder(folder);
-            // Once writing starts the batch finishes, even if the window closes: stopping partway would leave some
-            // scenes, a chapter folder perhaps, and no beats, with nothing to say so.
-            for (const entry of batch) {
-                if (folder !== this.getSelectedBookFolder() || vault.getAbstractFileByPath(entry.path)) throw new Error(copy('changed'));
-                if (entry.newFolder) await vault.createFolder(entry.newFolder);
-                await vault.create(entry.path,entry.content);
-                status.setText(copy('busy')+' '+ (++n) +' / '+batch.length);
-            }
-            if (beats.length && system) {
-                if (this.snapshot().hasBeats) throw new Error(copy('changed'));
-                const written = await createBeatNotesFromSet(vault,system,folder,preset,{
-                    beatTemplate:getTemplateParts('Beat',{ ...settings,activeBookId:book.id },system).merged,actSceneNumbers:plan.numbers
+            const reserved: ReservedBatch = {
+                folder,notes:batch,chapters:plan.chapters.length,beats,system
+            };
+            this.journal.reserve(this.planState(),reserved);
+            await this.writeBatch(reserved);
+        } catch (error) {
+            new Notice(String(error));
+        }
+    }
+
+    private async writeBatch(batch: ReservedBatch) {
+        const journal = this.journal;
+        const book = this.getSelectedBook();
+        const {folder,notes,beats,system} = batch;
+        if (this.busy || !journal || journal.batch !== batch || journal.busy) return;
+        if (!book || journal.book !== book.id || folder !== this.getSelectedBookFolder()) {
+            new Notice(copy('batchConflict'));
+            return;
+        }
+        this.busy = true;
+        this.titleEvents?.abort();
+        this.contentEl.empty();
+        const result = this.contentEl.createDiv({cls:'ert-builder-result'});
+        const status = result.createEl('h2',{text:copy('busy')});
+        let b = 0;
+        try {
+            const owns = (path: string) => this.getSelectedBookFolder() === folder
+                && getBookIdForPath(this.plugin.settings.books,path) === book.id;
+            await journal.write(this.app,owns,count => {
+                status.setText(copy('busy')+' '+count+' / '+notes.length);
+            },async () => {
+                const fresh = this.snapshot();
+                if (fresh.hasBeats || !system || system !== fresh.system ||
+                    JSON.stringify(fresh.beats) !== JSON.stringify(beats)) {
+                    new Notice(copy('partial'));
+                    return;
+                }
+                const numbers = new Map<number,number[]>();
+                for (const note of notes) {
+                    const group = numbers.get(note.act) || [];
+                    group.push(note.number);
+                    numbers.set(note.act,group);
+                }
+                const written = await createBeatNotesFromSet(this.app.vault,system,folder,fresh.preset,{
+                    beatTemplate:getTemplateParts('Beat',{ ...this.plugin.settings,activeBookId:book.id },system).merged,
+                    actSceneNumbers:numbers
                 });
                 b = written.created;
                 if (written.errors.length || written.skipped) new Notice(copy('partial'));
-            }
-            selectedId = (batch.find(r => r.slot === this.focusSlot) || batch[0]).id;
+            });
         } catch (error) {
-            new Notice(copy('failed',{n,b,error:String(error)}),10000);
-            if (!this.closed) this.render();
+            new Notice(copy('paused',{error:error instanceof Error ? error.message : String(error)}),10000);
+            if (!this.closed) this.recovery(batch);
             return;
         } finally { this.busy = false; }
 
-        const ready = copy('ready',{items:items(d.entryKind,n,b,plan.chapters.length)});
+        this.journal = undefined;
+        const selectedId = (notes.find(r => r.slot === this.focusSlot) || notes[0]).id;
+        const ready = copy('ready',{items:items(this.draft.entryKind,notes.length,b,batch.chapters)});
         if (this.closed || !this.openDesigner || !isBookIncludedInSaga(book)) {
             if (!this.closed) this.close();
             new Notice(ready + ' · ' + book.title);

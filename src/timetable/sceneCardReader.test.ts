@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { MarkdownView, type App, type TFile } from 'obsidian';
+import { cascade, cascadeNode, splitTop } from '../../tests/helpers/cssCascade';
 import { markdownLinkTarget, openScenePopout, readerOffset, readerSentence, renderReaderText } from './sceneCardReader';
 
 vi.mock('../utils/fileUtils', () => ({ revealHighlight: vi.fn() }));
@@ -105,7 +106,7 @@ describe('scene card navigation', () => {
 describe('the back of a turned-over panel', () => {
     // Eric, 2026-12-01: the back shows only the scene text, its two buttons and the paragraph rail.
     const css = readFileSync(resolve(process.cwd(), 'src/styles/timetable.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-    const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(match => ({ selectors: match[1].split(',').map(s => s.trim()), body: match[2] }));
+    const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(match => ({ selectors: splitTop(match[1], ','), body: match[2] }));
     const turned = '.ert-timetable .ert-timetable-panels__panel.is-reader-open';
     const back = `${turned} > .ert-timetable-panels__reader`;
 
@@ -116,24 +117,32 @@ describe('the back of a turned-over panel', () => {
         expect(rules.find(rule => rule.selectors.includes(turned))?.body).toMatch(/opacity:\s*1\b/);
         // No case-by-case patches: the turned-over state styles nothing but the panel and its back.
         // The one exception: a drop on a turned-over panel marks its back (border and bar), without showing any front layer.
-        const dropOnBack = ['before', 'after'].map(side => `${turned}.ert-timetable__drop-${side} > .ert-timetable-panels__reader`);
+        const dropOnBack = `${turned}:is(.ert-timetable__drop-before, .ert-timetable__drop-after) > .ert-timetable-panels__reader`;
         const turnedRules = rules.flatMap(rule => rule.selectors).filter(selector => selector.includes('is-reader-open'));
-        expect(turnedRules.sort()).toEqual([turned, back, ...dropOnBack].sort());
-        for (const selector of dropOnBack) {
-            const body = rules.find(rule => rule.selectors.includes(selector))?.body ?? '';
-            expect(body).toMatch(/border-color:\s*var\(--interactive-accent\)/);
-            expect(body).not.toMatch(/visibility|display/);
-        }
+        expect(turnedRules.sort()).toEqual([turned, back, dropOnBack].sort());
+        const body = rules.find(rule => rule.selectors.includes(dropOnBack))?.body ?? '';
+        expect(body).toContain('border-color: var(--interactive-accent)');
+        expect(body).not.toMatch(/visibility|display/);
     });
 
-    it('marks a drop target with a bar in the gap, at full strength even when faded', () => {
-        // Eric, 2026-12-01: "dragging should make it clear where the drop is taking place."
-        for (const [side, sign] of [['before', '-'], ['after', '']] as const) {
-            const selector = `.ert-timetable .ert-timetable-panels:not(.is-outline) .ert-timetable-panels__panel.ert-timetable__drop-${side}`;
-            const body = rules.find(rule => rule.selectors.includes(selector))?.body ?? '';
-            expect(body).toMatch(new RegExp(`box-shadow:\\s*${sign}9px 0 0 -3px var\\(--interactive-accent\\)`));
-            expect(body).toMatch(/opacity:\s*1\b/);
-        }
+    it.each([['before', '-1'], ['after', '1']])('marks the %s edge on rows, cards and open readers', (side, sign) => {
+        const table = cascadeNode('div', 'ert-timetable');
+        const drop = 'ert-timetable__drop-' + side;
+        const props = ['--_drop-side', 'box-shadow'];
+        const row = { '--_drop-side': sign, 'box-shadow': 'inset 0 calc(-3px * var(--_drop-side)) var(--interactive-accent)' };
+        expect(cascade([table, cascadeNode('tr', 'ert-timetable__row', drop)], props).won).toEqual(row);
+        const card = cascadeNode('div', 'ert-timetable__row', 'ert-timetable-panels__panel', 'is-out-of-ring', drop);
+        expect(cascade([table, cascadeNode('div', 'ert-timetable-panels', 'is-outline'), card], props).won).toEqual(row);
+        const panels = [table, cascadeNode('div', 'ert-timetable-panels')];
+        expect(cascade([...panels, card], [...props, 'opacity']).won).toEqual({
+            '--_drop-side': sign, opacity: '1', 'box-shadow': 'calc(9px * var(--_drop-side)) 0 0 -3px var(--interactive-accent)',
+        });
+        const open = cascadeNode('div', ...card.classes, 'is-reader-open');
+        const reader = cascadeNode('div', 'ert-timetable-panels__reader');
+        expect(cascade([...panels, open, reader], ['box-shadow', 'border-left-color', 'visibility']).won).toEqual({
+            'box-shadow': 'inset calc(-5px * var(--_drop-side)) 0 var(--interactive-accent)',
+            'border-left-color': 'var(--interactive-accent)', visibility: 'visible',
+        });
     });
 
     it('lets nothing but the back opt back into view', () => {

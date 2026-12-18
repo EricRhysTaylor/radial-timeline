@@ -273,12 +273,11 @@ describe('search and Gossamer (Eric, 2026-12-17)', () => {
         return { svg, square, text };
     }
     function mark(svg: TooltipElement, hits: string[], active = true) {
-        addHighlightRectangles({
-            contentEl: { querySelector: () => svg } as unknown as HTMLElement, // SAFE: only the wheel lookup is used
-            plugin: { searchState: { ...createSearchState(), active, term: 'x',
-                hits: new Map(hits.map(path => [path, { path, source: 'title', evidence: [] }])) } as never, clearSearch: vi.fn() },
-            renderScope: { register: vi.fn(), registerDomEvent: vi.fn() }
-        });
+        const search = createSearchState();
+        search.active = active;
+        search.term = 'x';
+        for (const path of hits) search.hits.set(path, { path, source: 'timelineFields', evidence: [] });
+        addHighlightRectangles(svg as unknown as SVGSVGElement, search); // SAFE: the test wheel provides the SVG lookup methods.
     }
 
     it('marks the wheel only when one of its squares lights up', () => {

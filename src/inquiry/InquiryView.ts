@@ -4944,7 +4944,6 @@ export class InquiryView extends ItemView {
 
     private updateScopeGlyph(): void {
         this.glyph?.update({ scopeLabel: this.getScopeLabel() });
-        this.glyph?.root.classList.remove('is-expanded');
         this.updateScopeGlyphTooltip();
     }
 

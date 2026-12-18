@@ -30,11 +30,14 @@ describe('Local LLM model choices', () => {
         const p = setup(); const id = '/models/Example-Model'; p.renderer.render([{ id, capability }], id);
         const pill = p.list.children[0];
         expect(pill.children[0].text).toBe('Example-Model'); expect(pill.children).toHaveLength(2);
-        expect(pill.classes.has('ert-ai-local-model-pill--tier3')).toBe(true);
+        expect(pill.classes.has('ert-ai-tier--3')).toBe(true);
         expect(pill.attributes.get('aria-labelledby')).toBeTruthy();
         expect(p.list.children.find(child => child.id === pill.attributes.get('aria-labelledby'))?.textContent).toContain(id);
         expect(pill.attributes.get('role')).toBe('button'); expect(pill.attributes.get('tabindex')).toBe('0');
         expect(p.legend.children).toHaveLength(4);
+        [0, 1, 3, 4].forEach((tier, i) => {
+            expect(p.legend.children[i].children[0].classes.has('ert-ai-tier--' + tier)).toBe(true);
+        });
         expect(pill.attributes.get('data-rt-tip')).toContain('Gossamer — ✗ Unlikely to work'); expect(pill.attributes.get('data-rt-tip-placement')).toBe('top');
         expect(buildLocalFeatureLabels(capability).join(' · ')).toBe('Summary · Pulses (may struggle) · Gossamer (unlikely to work) · Inquiry (may struggle)'); p.scope.unload();
     });

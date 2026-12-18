@@ -29,7 +29,7 @@ import { t, tCount } from '../i18n';
 import type { SubplotAlignment, TimelineItem } from '../types';
 import { renderSvgFromString } from '../utils/svgDom';
 import { openOrRevealFileByPath } from '../utils/fileUtils';
-import { setupSearchControls as setupSearchControlsExt, setupModeToggleController, setupVersionIndicatorController, setupTooltips, setupSubplotKeyController, setupBeatNameKeyController, setupTitleBarFit } from './interactions';
+import { setupModeToggleController, setupVersionIndicatorController, setupTooltips, setupSubplotKeyController, setupBeatNameKeyController, setupTitleBarFit } from './interactions';
 import { setupPlaceholderRingCreation } from './interactions/PlaceholderRingController';
 import { RendererService } from '../services/RendererService';
 import { openRuntimeEstimator } from '../RuntimeCommands';
@@ -545,7 +545,7 @@ export class RadialTimelineView extends ItemView {
             const doc = headerEl.ownerDocument;
             const actionsEl = headerEl.querySelector('.view-actions');
             const wrapper = doc.win.createDiv();
-            wrapper.className = 'rt-book-switcher';
+            wrapper.className = 'ert-timeline-tools';
 
             const searchShell = doc.win.createDiv();
             searchShell.className = 'ert-timeline-search';
@@ -610,14 +610,14 @@ export class RadialTimelineView extends ItemView {
             // Book selector, badged with a book icon so the control reads
             // unambiguously as "which book / Saga" (not a generic dropdown).
             const booksGroup = doc.win.createDiv();
-            booksGroup.className = 'rt-book-switcher__books';
+            booksGroup.className = 'ert-timeline-book';
             const booksIcon = doc.win.createSpan();
-            booksIcon.className = 'rt-book-switcher__icon';
+            booksIcon.className = 'ert-timeline-book__icon';
             booksIcon.setAttribute('aria-hidden', 'true');
             setIcon(booksIcon, 'book');
 
             const select = doc.win.createEl('select');
-            select.className = 'rt-book-switcher__select';
+            select.className = 'ert-timeline-book__select';
             this.registerDomEvent(select, 'change', async () => {
                 const nextId = select.value;
                 if (nextId === SAGA_SCOPE_OPTION) {
@@ -852,7 +852,7 @@ export class RadialTimelineView extends ItemView {
             // keyboard, click, and saga-forced switches all reflect here.
             // Inserted as a DIRECT child of .view-header (not nested with the
             // left cluster inside .view-header-left) so the header's three
-            // flex clusters (.view-header-left / mode nav / .rt-book-switcher)
+            // flex clusters (.view-header-left / mode nav / .ert-timeline-tools)
             // center it against the whole bar.
             const modeNav = doc.win.createDiv();
             modeNav.className = 'ert-timeline-mode-nav';
@@ -3140,11 +3140,6 @@ export class RadialTimelineView extends ItemView {
         }
     }
 
-    // Add this method to handle search indicator clicks
-    private setupSearchControls(): void {
-        setupSearchControlsExt(this);
-    }
-    
     /**
      * Setup interactions based on the current mode
      */
@@ -3349,15 +3344,9 @@ export class RadialTimelineView extends ItemView {
                 // Update snapshot after a successful render only; a failed one is retried next refresh
                 this.lastSnapshot = drawn ? currentSnapshot : null;
 
-                // Re-wire search controls and highlights now that DOM is current
-                this.setupSearchControls();
                 if (this.plugin.searchState.active) {
-                    const containerEl = container;
-                    if (this.rendererService) {
-                         this.rendererService.updateSearchHighlights(containerEl);
-                    }
+                    this.rendererService?.updateSearchHighlights(container);
                 }
-
             })
             .catch(error => {
                 container.createDiv({
@@ -3800,9 +3789,6 @@ export class RadialTimelineView extends ItemView {
                 // Start processing scene groups in chunks
                 processSceneGroups(0);
                 
-        // Setup search controls after SVG is rendered
-        this.setupSearchControls();
-
                 // --- START: Add hover effect for scene paths to fade subplot labels ---
                 // Reuse the existing sceneGroups variable declared earlier
                 // const sceneGroups = svgElement.querySelectorAll('.scene-group'); // REMOVE this redeclaration

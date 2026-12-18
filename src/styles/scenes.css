@@ -58,18 +58,6 @@
   stroke-width: 1.4px;
 }
 
-.rt-subplot-text {
-  font-size: 16px;
-  fill: var(--text-muted);
-  font-weight: normal;
-
-}
-
-.scene-hover .rt-subplot-text,
-.rt-scene-group:hover .rt-subplot-text {
-  fill: var(--rt-color-empty);
-}
-
 .rt-number-square {
   pointer-events: none;
   fill: var(--rt-color-empty);
@@ -84,13 +72,13 @@
 
 /* Drag source outline */
 .number-square-group.rt-drag-source .rt-number-square {
-  stroke: var(--rt-number-stroke-color, var(--scene-color, #705DCF));
+  stroke: var(--rt-number-stroke-color, var(--scene-color, var(--rt-accent-fallback)));
   stroke-width: 10px;
 }
 
 /* Drop target outline - uses color from dragged source */
 .number-square-group.rt-drop-target .rt-number-square {
-  stroke: var(--rt-drag-stroke-color, var(--rt-number-stroke-color, var(--scene-color, #705DCF)));
+  stroke: var(--rt-drag-stroke-color, var(--rt-number-stroke-color, var(--scene-color, var(--rt-accent-fallback))));
   stroke-width: 10px;
 }
 
@@ -107,7 +95,7 @@
 
 /* Void cell drop target highlight - fill only, no stroke to avoid visual artifacts */
 .radial-timeline-svg[data-mode="narrative"] .rt-void-cell.rt-drop-target {
-  fill: var(--rt-drag-stroke-color, var(--interactive-accent, #705DCF));
+  fill: var(--rt-drag-stroke-color, var(--interactive-accent, var(--rt-accent-fallback)));
   fill-opacity: 0.35;
   stroke: none;
   stroke-width: 0;
@@ -116,7 +104,7 @@
 /* Scene group drag source styling - when dragging from scene cell */
 /* Fill with drag arc color instead of border to indicate drag source */
 .radial-timeline-svg[data-mode="narrative"] .rt-scene-group.rt-drag-source .rt-scene-path {
-  fill: var(--rt-drag-stroke-color, var(--interactive-accent, #705DCF));
+  fill: var(--rt-drag-stroke-color, var(--interactive-accent, var(--rt-accent-fallback)));
   fill-opacity: 1;
 }
 
@@ -157,18 +145,12 @@
 /* Hide indicator during drag, and while a Chronologue sub-mode (Shift, Alien,
    Runtime) owns the pointer — there is no drag then. Higher specificity
    overrides .rt-visible. */
-.radial-timeline-svg.rt-dragging-outer .rt-drag-reorder-indicator,
-.radial-timeline-svg.rt-dragging-outer .rt-drag-reorder-indicator.rt-visible,
-.radial-timeline-svg[data-shift-mode] .rt-drag-reorder-indicator,
-.radial-timeline-svg[data-shift-mode] .rt-drag-reorder-indicator.rt-visible {
+.radial-timeline-svg:is(.rt-dragging-outer, [data-shift-mode]) .rt-drag-reorder-indicator {
   opacity: 0;
   visibility: hidden;
 }
 
-.rt-subplot-dominance-flags {
-  pointer-events: none;
-}
-
+.rt-subplot-dominance-flags,
 .rt-subplot-dominance-flag {
   pointer-events: none;
 }
@@ -189,14 +171,8 @@
 /* .rt-scene-title.rt-selected carries no halo and no filter: rt-selected is
    applied on every scene hover, and the title reads fine as it is. */
 
-/* Scene is open: non-selected state */
-.rt-number-square.rt-scene-is-open.rt-non-selected {
-  fill: var(--rt-color-empty-selected);
-  stroke: none;
-  stroke-width: 0;
-}
-
-.rt-number-text.rt-scene-is-open.rt-non-selected {
+.rt-number-text.rt-scene-is-open.rt-non-selected,
+.rt-number-text.rt-missing-when {
   fill: var(--rt-color-empty);
   opacity: 1;
 }
@@ -207,27 +183,23 @@
   stroke-width: 2px;
 }
 
-.rt-number-text.rt-missing-when {
-  fill: var(--rt-color-empty);
-  opacity: 1;
-}
-
 .rt-number-square.rt-selected {
   transform: none;
-  stroke: var(--rt-number-stroke-color, var(--scene-color, #705DCF));
+  stroke: var(--rt-number-stroke-color, var(--scene-color, var(--rt-accent-fallback)));
 }
 
 .rt-number-square.rt-scene-is-open.rt-selected {
-  stroke: var(--rt-number-stroke-color, var(--scene-color, #705DCF));
+  stroke: var(--rt-number-stroke-color, var(--scene-color, var(--rt-accent-fallback)));
   stroke-width: 6px;
-  fill: var(--interactive-accent, #705DCF);
+  fill: var(--interactive-accent, var(--rt-accent-fallback));
 }
 
 .rt-number-square.rt-selected:not(.rt-scene-is-open) {
   stroke-width: 6px;
 }
 
-.rt-number-square.rt-non-selected {
+.rt-number-square.rt-non-selected,
+.rt-number-square.rt-scene-is-open.rt-non-selected {
   fill: var(--rt-color-empty-selected);
   stroke: none;
   stroke-width: 0;
@@ -241,20 +213,8 @@
   fill: var(--rt-color-empty);
 }
 
-/* Command palette search modal styling */
-.radial-timeline-container .search-container.flex-container {
-  display: flex;
-  gap: var(--size-4-2);
-  align-items: center;
-}
-
-.radial-timeline-container .search-input {
-  width: 600px;
-  max-width: 90vw;
-}
-
 .rt-number-square.rt-scene-is-open {
-  fill: var(--interactive-accent, #705DCF);
+  fill: var(--interactive-accent, var(--rt-accent-fallback));
 }
 
 .rt-number-text.rt-scene-is-open {
@@ -271,15 +231,7 @@
   fill: var(--rt-color-search);
 }
 
-.rt-number-square.rt-search-result.rt-non-selected,
-.rt-number-square.rt-search-result.rt-scene-is-open.rt-non-selected {
-  fill: var(--rt-color-empty-selected);
-}
-
-.rt-number-text.rt-search-result.rt-non-selected {
-  fill: var(--rt-color-empty);
-}
-
+.rt-number-text.rt-search-result.rt-non-selected,
 .rt-number-text.rt-scene-is-open.rt-search-result.rt-non-selected {
   fill: var(--rt-color-empty);
 }
@@ -305,66 +257,13 @@
 }
 
 .rt-number-square.rt-has-edits.rt-scene-is-open {
-  fill: var(--interactive-accent, #705DCF);
+  fill: var(--interactive-accent, var(--rt-accent-fallback));
 }
 
-.rt-number-square.rt-has-edits.rt-non-selected {
+.rt-number-square:is(.rt-has-edits, .rt-search-result).rt-non-selected,
+.rt-number-square:is(.rt-has-edits, .rt-search-result).rt-scene-is-open.rt-non-selected {
   fill: var(--rt-color-empty-selected);
 }
-
-.rt-number-square.rt-has-edits.rt-scene-is-open.rt-non-selected {
-  fill: var(--rt-color-empty-selected);
-}
-
-.rt-number-text.rt-has-edits.rt-selected,
-.rt-number-text.rt-has-edits.rt-search-result.rt-selected {
-  font-weight: bold;
-}
-
-.rt-clear-search-btn {
-  cursor: pointer;
-}
-
-.rt-clear-search-btn:hover {
-  transform: scale(1.1);
-}
-
-.rt-clear-search-btn:hover circle {
-  fill: #FFE5E5;
-}
-
-.rt-highlight-rect.rt-stage-zero {
-  fill: var(--rt-publishStageColors-Zero, var(--rt-color-zero));
-}
-
-.rt-highlight-rect.rt-stage-author {
-  fill: var(--rt-publishStageColors-Author, var(--rt-color-author));
-}
-
-.rt-highlight-rect.rt-stage-house {
-  fill: var(--rt-publishStageColors-House, var(--rt-color-house));
-}
-
-.rt-highlight-rect.rt-stage-press {
-  fill: var(--rt-publishStageColors-Press, var(--rt-color-press));
-}
-
-/* Search container styles (scoped to plugin container) */
-.radial-timeline-container .search-container {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-/* Modal-specific search input sizing */
-.radial-timeline-search .search-input {
-  width: 100%;
-  max-width: 100%;
-  flex: 1;
-  margin-bottom: 16px;
-}
-
-/* Dynamic subplot/character colors are set inline in TypeScript - no static CSS needed */
 
 /* Dynamic color elements */
 [data-item-type="subplot"],
@@ -372,11 +271,6 @@
   stroke: white;
   stroke-width: 0.07em;
   paint-order: stroke;
-}
-
-/* SVG interaction elements */
-.radial-timeline-container .svg-interaction {
-  pointer-events: none;
 }
 
 /* ============================================
@@ -395,55 +289,34 @@
 }
 
 /* Hide triangles in most modes - only show in base narrative view */
-.radial-timeline-svg[data-mode="progress"] .rt-subplot-dominance-flag,
-/* Progress mode */
-.radial-timeline-svg[data-gossamer-mode="true"] .rt-subplot-dominance-flag,
-.radial-timeline-svg[data-shift-mode="active"] .rt-subplot-dominance-flag,
-.radial-timeline-svg[data-shift-mode="alien"] .rt-subplot-dominance-flag,
-.radial-timeline-svg[data-runtime-view="true"] .rt-subplot-dominance-flag,
-.radial-timeline-svg.scene-hover .rt-subplot-dominance-flag {
+.radial-timeline-svg:is([data-mode="progress"], [data-gossamer-mode="true"],
+    [data-shift-mode="active"], [data-shift-mode="alien"], [data-runtime-view="true"], .scene-hover) .rt-subplot-dominance-flag {
   display: none;
 }
 
-/* The open-tab accent always gets white ink, including on hover and
-   with pending edits. A search hit uses its own yellow square and dark ink. */
-.rt-number-text.rt-grade-A:where(:not(.rt-scene-is-open)) {
-  fill: var(--rt-grade-a-color);
-}
-
-.rt-number-text.rt-grade-B:where(:not(.rt-scene-is-open)) {
-  fill: var(--rt-grade-b-color);
-}
-
-.rt-number-text.rt-grade-C:where(:not(.rt-scene-is-open)) {
-  fill: var(--rt-grade-c-color);
-}
-
-/* Grade Non-Selected (Reset to white) */
-.rt-number-text.rt-non-selected.rt-grade-A,
-.rt-number-text.rt-non-selected.rt-grade-B,
-.rt-number-text.rt-non-selected.rt-grade-C {
-  fill: var(--rt-color-empty);
-}
-
-/* Graded number squares (Eric, 2026-12-06): the square takes its Pulse grade
-   colour, with a dark border and a white number. The open tab, search,
-   pending edits and missing When states keep their own fills.
-   :where() keeps these rules light, so the hover fade and the Shift, Alien
-   and Runtime views still mute them. */
+/* Keep the grade colors off open tabs. The square and numeral have
+   different exceptions for edits, search hits and missing dates. */
+.rt-number-text.rt-grade-A:where(:not(.rt-scene-is-open)),
 .rt-number-square.rt-grade-A:where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected)) {
   fill: var(--rt-grade-a-color);
 }
 
+.rt-number-text.rt-grade-B:where(:not(.rt-scene-is-open)),
 .rt-number-square.rt-grade-B:where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected)) {
   fill: var(--rt-grade-b-color);
 }
 
+.rt-number-text.rt-grade-C:where(:not(.rt-scene-is-open)),
 .rt-number-square.rt-grade-C:where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected)) {
   fill: var(--rt-grade-c-color);
 }
 
-/* The hovered square keeps its subplot outline instead of the border. */
+/* Grade Non-Selected (Reset to white) */
+.rt-number-text.rt-non-selected:is(.rt-grade-A, .rt-grade-B, .rt-grade-C) {
+  fill: var(--rt-color-empty);
+}
+
+/* Low specificity lets hover and comparison modes mute graded numbers. */
 .rt-number-square:is(.rt-grade-A, .rt-grade-B, .rt-grade-C):where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected, .rt-selected)) {
   stroke: var(--rt-number-grade-border);
   stroke-width: calc(2px * var(--rt-number-square-scale, 1));
@@ -665,15 +538,11 @@
 }
 .ert-scene-details.is-pinned {
   --ert-inset: clamp(8px, 2%, 24px);
-  top: 44px;
-  bottom: 44px;
-  left: var(--ert-inset);
+  inset: 44px auto 44px var(--ert-inset);
   width: min(clamp(345px, 42%, 456px), 100% - 2 * var(--ert-inset));
   padding: var(--size-4-3) var(--size-4-4);
-  border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-l);
   background: var(--background-primary);
-  box-shadow: var(--shadow-s);
   font-size: calc(14px * var(--ert-reference-scale));
   container-type: inline-size;
 }
@@ -681,24 +550,30 @@
   left: auto;
   right: var(--ert-inset);
 }
-.ert-reference-bar, .ert-reference-query {
+:is(.ert-reference-bar, .ert-reference-search, .ert-reference-query) {
   display: flex;
   align-items: center;
-  gap: var(--size-4-1);
-  font-size: var(--font-ui-small);
-  color: var(--text-muted);
+}
+.ert-reference-bar, .ert-reference-search {
   margin-bottom: calc(var(--size-4-2) + var(--size-2-1));
+}
+.ert-reference-bar, .ert-reference-query {
+  gap: var(--size-4-1);
+  font-size: var(--ert-control-font-size);
+  color: var(--text-muted);
+}
+.ert-reference-bar {
   flex-wrap: wrap;
 }
+
 .ert-reference-bar > span {
   white-space: nowrap;
 }
-.ert-reference-bar button {
+.ert-reference-bar button, .ert-reference-search > button {
   gap: var(--size-4-1);
   flex: none;
 }
-.ert-reference-bar button:disabled,
-.ert-reference-bar button[aria-disabled=true] {
+.ert-reference-bar button:is(:disabled, [aria-disabled=true]) {
   cursor: default;
   opacity: 0.35;
 }
@@ -711,30 +586,22 @@
   color: var(--text-accent);
 }
 .ert-reference-search {
-  display: flex;
   gap: var(--size-2-3);
-  align-items: center;
-  margin-bottom: calc(var(--size-4-2) + var(--size-2-1));
 }
 .ert-reference-search > button {
-  flex: none;
-  font-size: var(--font-ui-small);
-  gap: var(--size-4-1);
+  font-size: var(--ert-control-font-size);
 }
 .ert-reference-open svg {
-  width: 0.69em;
-  height: 0.69em;
   margin-inline-start: 0.22em;
-  color: var(--text-muted);
 }
 @container (max-width: 370px) {
   .ert-reference-bar {
-    gap: 3px;
+    gap: var(--ert-card-space-xs);
     font-size: var(--font-ui-smaller);
   }
   .ert-reference-bar button.clickable-icon {
     min-width: 24px;
-    padding: 3px;
+    padding: var(--ert-card-space-xs);
     gap: var(--size-2-1);
     width: 24px;
     height: 28px;
@@ -750,15 +617,13 @@
 }
 .ert-reference-query {
   min-width: 0;
-  margin-bottom: 0;
-  border: 1px solid var(--background-modifier-border);
+  border: 1px solid var(--ert-panel-border);
   border-radius: var(--radius-m);
   width: fit-content;
   max-width: 100%;
-  flex-wrap: nowrap;
 }
 .ert-reference-query button {
-  gap: 7px;
+  gap: var(--ert-card-space-md);
   min-width: 0;
   white-space: nowrap;
 }
@@ -780,12 +645,14 @@
   user-select: text;
   scrollbar-gutter: stable;
 }
-.ert-reference-line[data-field=title], .ert-scene-details button.ert-reference-title {
+.ert-reference-line[data-field=title] {
   font-size: 1.62em;
+  margin: 0.14em 0 0.38em;
+}
+.ert-reference-line[data-field=title], .ert-scene-details button.ert-reference-title {
   font-weight: var(--font-bold);
   letter-spacing: -0.025em;
   line-height: 1.16;
-  margin: 0.14em 0 0.38em;
 }
 .ert-scene-details button.ert-reference-title {
   height: auto;
@@ -842,7 +709,7 @@
 .ert-reference-clock > span:first-child:empty + span {
   grid-column: 1 / 3;
 }
-.ert-reference-clock.is-clock-match {
+.ert-reference-clock.is-clock-match, .ert-reference-notice.is-match {
   background: var(--text-highlight-bg);
 }
 .ert-reference-clock strong {
@@ -878,9 +745,6 @@
   }
 }
 
-.ert-reference-line[data-field=duration] {
-  align-items: center;
-}
 .ert-reference-line[data-field=duration], .ert-reference-prop > span:first-child {
   display: flex;
   gap: 0.5em;
@@ -928,12 +792,12 @@
 .ert-reference-people sup {
   line-height: 0;
 }
-.ert-reference-note, .ert-reference-passage, .ert-reference-fields[data-group=custom] {
+.ert-reference-note, .ert-reference-passage, .ert-reference-notices, .ert-reference-fields[data-group=custom] {
   margin-top: 0.7em;
   padding-top: 0.65em;
-  border-top: 1px solid var(--background-modifier-border);
+  border-top: 1px solid var(--ert-panel-border);
 }
-.ert-reference-note strong {
+.ert-reference-note strong, .ert-reference-notice-copy > span:only-child {
   color: var(--text-normal);
 }
 .ert-reference-pulse {
@@ -1146,19 +1010,19 @@
   padding-top: 0.6em;
   flex-shrink: 0;
 }
-.ert-reference-hint {
+.ert-reference-hint, .ert-reference-hint-backing {
   position: absolute;
   left: calc(var(--ert-preview-left) + var(--ert-preview-radius));
   top: calc(var(--ert-preview-top) + var(--ert-preview-radius));
+}
+
+.ert-reference-hint {
   color: var(--text-muted);
   font-size: max(9px, 0.74em);
   white-space: nowrap;
 }
 .ert-reference-hint-backing {
-  position: absolute;
   z-index: -1;
-  left: calc(var(--ert-preview-left) + var(--ert-preview-radius));
-  top: calc(var(--ert-preview-top) + var(--ert-preview-radius));
   width: 1px;
   height: 1px;
   overflow: visible;
@@ -1203,9 +1067,6 @@
   display: flex;
   flex-direction: column;
   gap: 0.32em;
-  margin-top: 0.7em;
-  padding-top: 0.65em;
-  border-top: 1px solid var(--background-modifier-border);
 }
 .ert-reference-notice {
   display: flex;
@@ -1233,11 +1094,7 @@
 .ert-reference-notice strong {
   color: var(--text-normal);
   font-weight: var(--font-semibold);
-}
-.ert-reference-notice-copy > span:only-child {
-  color: var(--text-normal);
-}
-/* Pending Edits: each line is the edit itself. One from Inquiry starts with a
+}/* Pending Edits: each line is the edit itself. One from Inquiry starts with a
    small Inquiry tag in place of the brief's link (Eric, 2026-12-16). */
 .ert-pending-edit ~ .ert-pending-edit {
   display: block;
@@ -1261,11 +1118,7 @@ a.ert-pending-source:hover {
 }
 .ert-reference-notice.is-fix :is(.ert-reference-notice-icon, strong) {
   color: var(--text-warning);
-}
-.ert-reference-notice.is-match {
-  background: var(--text-highlight-bg);
-}
-.ert-reference-score {
+}.ert-reference-score {
   flex: none;
   min-width: 2.2em;
   padding: 0.08em 0.4em;
@@ -1320,7 +1173,7 @@ a.ert-pending-source:hover {
 }
 .ert-reference-passage button.clickable-icon {
   color: var(--text-accent);
-  font-size: var(--font-ui-small);
+  font-size: var(--ert-control-font-size);
 }
 
 /* A faded wheel follows the theme, including the arc under the text.

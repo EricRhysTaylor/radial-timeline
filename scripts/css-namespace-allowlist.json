@@ -34,8 +34,6 @@
         "src/view/TimeLineView.ts"
       ],
       "allowedRtClassPrefixes": [
-        "rt-book-switcher",
-        "rt-book-switcher__",
         "rt-loading-message",
         "rt-error-message",
         "rt-recent-moves",
@@ -54,12 +52,13 @@
       "src/styles/settings.css",
       "src/styles/modal.css",
       "src/styles/briefing.css",
+      "src/styles/features/onboarding.css",
+      "src/styles/features/templates.css",
       "src/styles/timeline-audit.css",
       "src/styles/timeline-repair.css",
       "src/styles/book-designer.css",
       "src/styles/font.css",
-      "src/styles/variables.css",
-      "src/styles/legacy/apr-legacy.css"
+      "src/styles/variables.css"
     ]
   }
 }

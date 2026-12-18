@@ -434,7 +434,9 @@ export function renderColorsSection(containerEl: HTMLElement, plugin: RadialTime
     applyErtHeaderLayout(pubHeading);
     const stageGrid = pubSection.createDiv({ cls: 'ert-color-grid' });
     const stages = Object.entries(plugin.settings.publishStageColors);
-    stages.forEach(([stage, color]) => {
+    stages.forEach(([stage, savedColor]) => {
+        const defaultColor = DEFAULT_SETTINGS.publishStageColors[stage as keyof typeof DEFAULT_SETTINGS.publishStageColors];
+        const color = savedColor || defaultColor;
         const cell = stageGrid.createDiv({ cls: 'ert-color-grid-item' });
         const label = cell.createDiv({ cls: 'ert-color-grid-label' });
         label.setText(stage);
@@ -445,7 +447,6 @@ export function renderColorsSection(containerEl: HTMLElement, plugin: RadialTime
         const swatchHandle: ColorSwatchHandle = colorSwatch(control, {
             value: color,
             ariaLabel: t('ui.colorsSection.stageColorAriaLabel', { stage }),
-            swatchClass: `ert-stage-${stage}`,
             plugin,
             onChange: (value) => { void (async () => {
                 const hex = completeHexColor(value);
@@ -474,7 +475,6 @@ export function renderColorsSection(containerEl: HTMLElement, plugin: RadialTime
             .addExtraButton(button => {
                 withTooltip(button.setIcon('reset'), t('ui.colorsSection.resetTooltip'))
                     .onClick(async () => {
-                        const defaultColor = DEFAULT_SETTINGS.publishStageColors[stage as keyof typeof DEFAULT_SETTINGS.publishStageColors];
                         (plugin.settings.publishStageColors as Record<string, string>)[stage] = defaultColor;
                         await plugin.saveSettings();
                         plugin.setCSSColorVariables();
@@ -519,7 +519,6 @@ export function renderColorsSection(containerEl: HTMLElement, plugin: RadialTime
         const swatchHandle: ColorSwatchHandle = colorSwatch(control, {
             value: current,
             ariaLabel: t('ui.colorsSection.subplotColorAriaLabel', { number: i + 1 }),
-            swatchClass: `ert-subplot-${i}`,
             plugin,
             onChange: (value) => { void (async () => {
                 const hex = completeHexColor(value);

@@ -78,8 +78,7 @@
 
 .ert-timeline-audit-ai-scope-choice:hover:not(:disabled),
 .ert-timeline-audit-ai-scope-choice:focus-visible,
-.ert-timeline-audit-filter-pill:hover,
-.ert-timeline-audit-filter-pill:focus-visible {
+.ert-timeline-audit-filter-pill:is(:hover, :focus-visible) {
     border-color: var(--interactive-accent);
     color: var(--text-normal);
 }

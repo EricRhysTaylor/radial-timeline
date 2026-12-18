@@ -14,6 +14,7 @@ import { t } from '../i18n';
 export { formatPublishedDate };
 
 export interface ReleaseNotesRenderOptions {
+    detailClasses?: string;
     /**
      * If provided and equal to `featuredEntry.version`, the featured release starts
      * collapsed instead of expanded — persists the user's explicit dismissal.
@@ -32,11 +33,9 @@ export async function renderReleaseNotesList(
     featuredEntry: EmbeddedReleaseNotesEntry,
     plugin: RadialTimelinePlugin,
     component: Component,
-    cssPrefix: string,
-    detailClasses: string = '',
     options: ReleaseNotesRenderOptions = {}
 ): Promise<void> {
-    const detailClassName = [ `${cssPrefix}-details`, detailClasses ].filter(Boolean).join(' ');
+    const detailClassName = ['ert-release-notes-details', options.detailClasses].filter(Boolean).join(' ');
     const featuredDismissed = options.dismissedFeaturedVersion === featuredEntry.version;
 
     // Render all entries as collapsible details, with the featured entry expanded by default
@@ -52,7 +51,7 @@ export async function renderReleaseNotesList(
         }
 
         if (isFeatured) {
-            details.addClass(`${cssPrefix}-details-major`);
+            details.addClass('ert-release-notes-details-major');
             if (options.onFeaturedToggle) {
                 const onFeaturedToggle = options.onFeaturedToggle;
                 plugin.registerDomEvent(details, 'toggle', () => {
@@ -61,32 +60,32 @@ export async function renderReleaseNotesList(
             }
         }
 
-        const summaryEl = details.createEl('summary', { cls: `${cssPrefix}-details-summary` });
+        const summaryEl = details.createEl('summary', { cls: 'ert-release-notes-details-summary' });
         summaryEl.createSpan({
             text: versionLabel,
-            cls: `${cssPrefix}-details-summary-label`
+            cls: 'ert-release-notes-details-summary-label'
         });
 
         const dateText = formatPublishedDate(entry.publishedAt);
         if (dateText) {
             summaryEl.createSpan({
                 text: '•',
-                cls: `${cssPrefix}-details-summary-divider`
+                cls: 'ert-release-notes-details-summary-divider'
             });
             summaryEl.createSpan({
                 text: dateText,
-                cls: `${cssPrefix}-details-summary-date`
+                cls: 'ert-release-notes-details-summary-date'
             });
         }
 
         if (isFeatured) {
             summaryEl.createSpan({
                 text: t('ui.releaseNotesRenderer.latestBadge'),
-                cls: `${cssPrefix}-details-summary-badge`
+                cls: 'ert-release-notes-details-summary-badge'
             });
         }
 
-        const entryBody = details.createDiv({ cls: `${cssPrefix}-details-body markdown-preview-view` });
+        const entryBody = details.createDiv({ cls: 'ert-release-notes-details-body markdown-preview-view' });
         await MarkdownRenderer.render(plugin.app, entry.body ?? '', entryBody, '', component);
     }
 }

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import postcss from 'postcss';
 import { describe, expect, it } from 'vitest';
 
 describe('writing session timer font loading', () => {
@@ -33,6 +34,29 @@ describe('writing session timer font loading', () => {
         expect(bundlerSource).toContain('embedBundledFontUrls');
     });
 
+    it('shares every five percent color step between the timer, clock and SVG ring', () => {
+        const css = readTimelineCss();
+        const rules = postcss.parse(css).nodes.filter(node => node.type === 'rule');
+        const scale = rules.find(rule => rule.selectors.includes('.ert-timeline-session-ring'));
+        expect(scale?.selectors).toEqual(expect.arrayContaining(['.ert-timeline-session', '.ert-timeline-session-panel__clock']));
+        const steps = new Map<string, string>();
+        scale?.walkRules(rule => {
+            rule.walkDecls(decl => { steps.set(rule.selector, decl.prop + ': ' + decl.value); });
+        });
+        expect(steps.size).toBe(21);
+        expect(steps.get('&.is-progress-0')).toBe('--ert-session-progress-color: var(--rt-max-publish-stage-color, var(--text-accent))');
+        for (let step = 5; step < 100; step += 5) {
+            expect(steps.get('&.is-progress-' + step)).toBe('--ert-session-progress: ' + step + '%');
+        }
+        expect(steps.get('&.is-progress-100')).toBe('--ert-session-progress-color: var(--text-success)');
+        expect(scale?.toString()).toContain('var(--text-success) var(--ert-session-progress)');
+        for (const selector of ['.ert-timeline-session.clickable-icon.is-active {', '.ert-timeline-session-panel__clock {']) {
+            expect(readRuleBlock(css, selector)).toContain('color: var(--ert-session-progress-color,');
+        }
+        expect(readRuleBlock(readIndicatorsCss(), '.radial-timeline-container .ert-timeline-session-ring__arc {'))
+            .toContain('stroke: var(--ert-session-progress-color,');
+    });
+
     it('keeps timer buttons free of movement animation', () => {
         const timelineCss = readTimelineCss();
         const indicatorsCss = readIndicatorsCss();
@@ -40,29 +64,24 @@ describe('writing session timer font loading', () => {
         const ringPulseBlock = indicatorsCss.match(/@keyframes ert-timeline-session-ring-count-pulse \{[\s\S]*?\n\}/)?.[0] ?? '';
         const ringTrackBlock = readRuleBlock(indicatorsCss, '.radial-timeline-container .ert-timeline-session-ring__track');
         const ringPausedBlock = readRuleBlock(indicatorsCss, '.radial-timeline-container .ert-timeline-session-ring.is-paused .ert-timeline-session-ring__arc');
-        const ringCompleteProgressIndex = indicatorsCss.indexOf('.radial-timeline-container .ert-timeline-session-ring.is-progress-100 .ert-timeline-session-ring__arc');
-        const ringPausedIndex = indicatorsCss.indexOf('.radial-timeline-container .ert-timeline-session-ring.is-paused .ert-timeline-session-ring__arc');
         const clockBlock = readRuleBlock(timelineCss, '.ert-timeline-session-panel__clock {');
         const sessionButtonBlock = readRuleBlock(timelineCss, '.ert-timeline-session.clickable-icon {');
         const titleButtonBlock = readRuleBlock(timelineCss, '.ert-timeline-session.clickable-icon:not(.is-icon-only)');
         const iconOnlyButtonBlock = readRuleBlock(timelineCss, '.ert-timeline-session.clickable-icon.is-icon-only');
         const titleCountBlock = readRuleBlock(timelineCss, '.ert-timeline-session__label {');
-        const clockValueBlock = readRuleBlock(timelineCss, '.ert-timeline-session-panel__clock-value');
+        const clockValueBlock = readRuleBlock(timelineCss, '.ert-timeline-session-panel__clock-value {');
         const beginBlock = readRuleBlock(timelineCss, 'button.ert-timeline-session-panel__begin {');
         const beginRowBlock = readRuleBlock(timelineCss, '.ert-timeline-session-panel__begin-row');
         const sectionBlock = readRuleBlock(timelineCss, '.ert-timeline-session-panel__section');
-        const buttonBlocks = [
-            '.ert-timeline-session-panel__primary',
-            '.ert-timeline-session-panel__secondary',
-            '.ert-timeline-session-panel__ghost',
-            '.ert-timeline-session-panel__chip',
-        ].map(selector => readRuleBlock(timelineCss, selector));
-        const hoverBlocks = [
-            '.ert-timeline-session-panel__primary:hover',
-            '.ert-timeline-session-panel__secondary:hover',
-            '.ert-timeline-session-panel__ghost:hover',
-            '.ert-timeline-session-panel__chip:hover',
-        ].map(selector => readRuleBlock(timelineCss, selector));
+        // Include shared rules and each button's own state overrides.
+        const buttonBlocks: string[] = [];
+        const hoverBlocks: string[] = [];
+        postcss.parse(timelineCss).walkRules(rule => {
+            if (!/\.ert-timeline-session-panel__(?:primary|secondary|ghost|icon-action)\b/.test(rule.selector)) return;
+            (rule.selector.includes(':hover') ? hoverBlocks : buttonBlocks).push(rule.toString());
+        });
+        expect(buttonBlocks.length).toBeGreaterThan(0);
+        expect(hoverBlocks.length).toBeGreaterThan(0);
 
         // Begin: the panel's one action — an accent-bordered text button at the
         // right of the countdown row, never a bare icon and never a moving one.
@@ -89,7 +108,6 @@ describe('writing session timer font loading', () => {
         expect(ringTrackBlock).toContain('opacity: 1');
         expect(ringPausedBlock).toContain('stroke: var(--text-warning)');
         expect(ringPausedBlock).toContain('opacity: 1');
-        expect(ringPausedIndex).toBeGreaterThan(ringCompleteProgressIndex);
         expect(timelineCss).toContain('animation: ert-timeline-session-count-pulse 300ms ease-out');
         expect(indicatorsCss).toContain('animation: ert-timeline-session-ring-count-pulse 300ms ease-out');
         expect(clockBlock).toContain('background: transparent');
@@ -163,7 +181,9 @@ describe('writing session timer font loading', () => {
         expect(timelineViewSource).toContain('const countdownElapsedMs = this.getCountdownSegmentElapsedMs(active, elapsedMs)');
         expect(timelineViewSource).toContain('await service.continueCountdown()');
         expect(timelineViewSource).toContain('is-save-ready');
-        expect(timelineCss).toContain('.ert-timeline-session-panel__primary.is-save-ready');
+        const saveReady = readRuleBlock(timelineCss, '.ert-timeline-session-panel__primary.is-save-ready {');
+        expect(saveReady).toContain('color: var(--text-on-accent)');
+        expect(saveReady).toContain('background: var(--text-success)');
         expect(timelineCss).toContain('background: var(--text-success)');
         expect(timelineViewSource).not.toContain("button.setAttribute('title', label)");
         expect(timelineViewSource).not.toContain("settingsBtn.setAttribute('title'");

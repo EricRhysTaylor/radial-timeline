@@ -678,7 +678,6 @@ export function renderGeneralSection(params: {
             const trashButton = new ExtraButtonComponent(folderRow);
             trashButton.setIcon('trash-2');
             withTooltip(trashButton, t('ui.generalSection.removeProfileTooltip'));
-            trashButton.extraSettingsEl.addClass('ert-book-card__trash');
             trashButton.onClick(async () => {
                 plugin.settings.books = books.filter(b => b.id !== book.id);
                 // The subplots its Canvas cards were given go with the book.

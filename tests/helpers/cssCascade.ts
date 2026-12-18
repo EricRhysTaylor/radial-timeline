@@ -245,7 +245,7 @@ export function cascade(chain: CascadeNode[], properties: string[]): { won: Reco
             const sets = [...rule.body.matchAll(/(?:^|;)\s*(--[\w-]+|-?[\w-]+)\s*:\s*([^;]*)/g)]
                 .map(([, property, raw]) => ({
                     important: /!important\s*$/.test(raw),
-                    values: Object.entries(declared(property.toLowerCase(), raw.replace(/!important\s*$/, '')))
+                    values: Object.entries(declared(property.startsWith('--') ? property : property.toLowerCase(), raw.replace(/!important\s*$/, '')))
                         .filter(([key]) => wanted.has(key)),
                 }))
                 .filter(set => set.values.length > 0);

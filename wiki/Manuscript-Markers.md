@@ -67,7 +67,9 @@ Click a marker's number, on its card or on the wheel. Both scenes light up, a li
 
 ## When you rewrite a marked passage
 
-If you change the words you marked, the card reads **Passage moved or changed.**
+A marker can follow a quotation through changes to surrounding sentences, spacing and smart quotes. Short or repeated phrases need enough nearby text to identify the right one. If the words change or the match is uncertain, the card reads **Passage moved or changed.**
+
+You can also [repair the setup in Saga](Timetable#repair-a-setup). To do it in the Markers sidebar, follow these steps.
 
 1.  Open the source scene and select the new passage.
 2.  Click **Re-anchor to selection** on the card.
@@ -103,5 +105,7 @@ When you mark another passage, its new note starts with your annotation as the s
 ### If a note is missing
 
 Radial Timeline keeps the original marker records. If an update stops partway through, reopen the vault to let it finish. If you see a warning, keep both versions and check your sync history. A changed note will never be overwritten to complete the update.
+
+If two devices created copies of the same marker while offline, let sync finish on both devices. In Book Designer, select **Choose a copy** on one device. Choose **Keep edited copy** if one version changed. If both changed, open each title to read the full note and choose **Keep this copy** below your preferred version. The other version moves to `Radial Timeline/Book Designer/Recovered copies`. You can copy passages from there into your book. Let the repair sync before continuing on another device.
 
 If you deleted a finished marker note, restore it from your backup. Radial Timeline won’t recreate a note you’ve already developed, moved or removed.

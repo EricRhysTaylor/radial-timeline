@@ -149,7 +149,10 @@ function goalStatusForTarget(stats: WritingRangeStats, targetDays: number | unde
     return stats.daysGoalMet >= targetDays ? 'met' : 'missed';
 }
 
-function createMetric(container: HTMLElement, icon: string, label: string, value: string, tone: string, unit?: string): void {
+function createMetric(
+    container: HTMLElement, icon: string, label: string, value: string,
+    tone: 'accent' | 'interactive' | 'goal' | 'warning', unit?: string
+): void {
     const metric = container.createDiv({ cls: `ert-goals-stat ert-goals-stat--${tone}` });
     const head = metric.createDiv({ cls: 'ert-goals-stat__head' });
     const iconEl = head.createDiv({ cls: 'ert-goals-stat__icon' });
@@ -176,14 +179,14 @@ function createRangeCard(plugin: RadialTimelinePlugin, container: HTMLElement, s
     card.createDiv({ cls: 'ert-goals-stat-card__date', text: formatRangeDate(stats) });
 
     const metrics = card.createDiv({ cls: 'ert-goals-stat-grid' });
-    createMetric(metrics, 'timer', t('ui.goalsSessionsSection.metricLogged'), formatMinutes(stats.minutesLogged), 'time');
-    createMetric(metrics, 'list-checks', t('ui.goalsSessionsSection.metricSessions'), String(stats.sessionsCompleted), 'sessions');
+    createMetric(metrics, 'timer', t('ui.goalsSessionsSection.metricLogged'), formatMinutes(stats.minutesLogged), 'accent');
+    createMetric(metrics, 'list-checks', t('ui.goalsSessionsSection.metricSessions'), String(stats.sessionsCompleted), 'interactive');
     if (targetDays) {
         createMetric(metrics, status === 'met' ? 'check-circle-2' : 'alert-triangle', t('ui.goalsSessionsSection.metricGoal'), goalValue, status === 'missed' ? 'warning' : 'goal', t('ui.goalsSessionsSection.unitDays'));
     }
-    createMetric(metrics, 'pencil', t('ui.goalsSessionsSection.metricWritten'), String(stats.wordsDrafted), 'draft', t('ui.goalsSessionsSection.unitWords'));
-    createMetric(metrics, 'book-open-text', t('ui.goalsSessionsSection.metricDraft'), String(stats.freshScenesCompleted), 'fresh', t('ui.goalsSessionsSection.unitScenes'));
-    createMetric(metrics, 'refresh-cw', t('ui.goalsSessionsSection.metricRevisions'), String(stats.revisionScenesCompleted), 'revision', t('ui.goalsSessionsSection.unitScenes'));
+    createMetric(metrics, 'pencil', t('ui.goalsSessionsSection.metricWritten'), String(stats.wordsDrafted), 'accent', t('ui.goalsSessionsSection.unitWords'));
+    createMetric(metrics, 'book-open-text', t('ui.goalsSessionsSection.metricDraft'), String(stats.freshScenesCompleted), 'accent', t('ui.goalsSessionsSection.unitScenes'));
+    createMetric(metrics, 'refresh-cw', t('ui.goalsSessionsSection.metricRevisions'), String(stats.revisionScenesCompleted), 'interactive', t('ui.goalsSessionsSection.unitScenes'));
 
     const stages = card.createDiv({ cls: 'ert-goals-stage-line' });
     (['Zero', 'Author', 'House', 'Press'] as const).forEach(stage => {

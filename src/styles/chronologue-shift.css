@@ -4,11 +4,7 @@
   opacity: 0.1;
 }
 
-.radial-timeline-svg[data-shift-mode="active"] .rt-backdrop-ring-background {
-  stroke-opacity: 0.1;
-}
-
-.radial-timeline-svg[data-shift-mode="active"] .rt-backdrop-micro-ring-background {
+.radial-timeline-svg[data-shift-mode="active"] :is(.rt-backdrop-ring-background, .rt-backdrop-micro-ring-background) {
   stroke-opacity: 0.1;
 }
 

@@ -94,7 +94,7 @@ export class CreateRtNoteModal extends Modal {
             scheduleClassAfterPaint(modalEl, 'is-ui-settled');
         }
 
-        contentEl.addClass('ert-modal-container', 'ert-stack', 'ert-note-creator-modal');
+        contentEl.addClass('ert-modal-container', 'ert-stack');
 
         const header = createModalBar(contentEl, 'ert-modal-header');
         header.createSpan({ cls: 'ert-modal-badge', text: t('ui.createRtNoteModal.badge') });

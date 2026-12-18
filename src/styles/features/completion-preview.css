@@ -79,7 +79,7 @@
 }
 
 .ert-ui.ert-scope--settings .ert-completion-projection-added {
-  color: var(--rt-color-press);
+  color: var(--_pace-color, var(--rt-color-press));
   text-align: end;
 }
 
@@ -97,7 +97,7 @@
 .ert-ui.ert-scope--settings .ert-completion-projection-bar {
   display: block;
   height: var(--ert-gap-sm);
-  background: var(--rt-completion-progress-grad);
+  background: var(--_pace-bar, var(--rt-completion-progress-grad));
   border-radius: calc(var(--ert-gap-sm) / 2);
   max-width: 100%;
 }
@@ -108,32 +108,23 @@
   margin-top: var(--ert-gap-xs);
 }
 
-/* Projected months on a stale pace: amber, then red, as the timeline's estimate. */
-.ert-ui.ert-scope--settings .ert-completion-bar-warn {
-  background: var(--rt-completion-bar-warn);
+/* A single pace applies to every month, including the current one. */
+.ert-ui.ert-scope--settings .ert-completion-projection[data-staleness="warn"] {
+  --_pace-color: var(--rt-completion-warn);
+  --_pace-bar: var(--rt-completion-bar-warn);
 }
 
-.ert-ui.ert-scope--settings .ert-completion-bar-late {
-  background: var(--rt-completion-bar-late);
+.ert-ui.ert-scope--settings .ert-completion-projection[data-staleness="late"] {
+  --_pace-color: var(--rt-completion-late);
+  --_pace-bar: var(--rt-completion-bar-late);
 }
 
-.ert-ui.ert-scope--settings .ert-completion-bar-stalled {
-  background: var(--rt-completion-bar-stalled);
+.ert-ui.ert-scope--settings .ert-completion-projection[data-staleness="stalled"] {
+  --_pace-color: var(--rt-completion-stalled);
+  --_pace-bar: var(--rt-completion-bar-stalled);
 }
 
-.ert-ui.ert-scope--settings .ert-completion-projection-warn .ert-completion-projection-added {
-  color: var(--rt-completion-warn);
-}
-
-.ert-ui.ert-scope--settings .ert-completion-projection-late .ert-completion-projection-added {
-  color: var(--rt-completion-late);
-}
-
-.ert-ui.ert-scope--settings .ert-completion-projection-stalled .ert-completion-projection-added {
-  color: var(--rt-completion-stalled);
-}
-
-.ert-ui.ert-scope--settings .ert-completion-projection-stalled .ert-completion-projection-added::after {
+.ert-ui.ert-scope--settings .ert-completion-projection[data-staleness="stalled"] .ert-completion-projection-added::after {
   content: ' ?';
   opacity: 0.7;
 }
@@ -172,30 +163,13 @@
   padding-right: var(--ert-gap-xs);
 }
 
-/* Stage target tick icons and overdue rows */
+/* Stage target tick icons */
 .ert-ui.ert-scope--settings .ert-target-tick-icon,
 .ert-ui.ert-scope--settings .ert-estimate-tick-icon {
   display: inline-block;
   vertical-align: middle;
   margin-right: var(--ert-gap-xs);
   flex-shrink: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-settings-root .ert-stage-target-zero .setting-item-name,
-.ert-ui.ert-scope--settings .ert-settings-root .ert-stage-target-author .setting-item-name,
-.ert-ui.ert-scope--settings .ert-settings-root .ert-stage-target-house .setting-item-name,
-.ert-ui.ert-scope--settings .ert-settings-root .ert-stage-target-press .setting-item-name {
-  display: flex;
-  align-items: center;
-}
-
-.ert-ui.ert-scope--settings .ert-settings-root .ert-stage-target-overdue .setting-item-name {
-  color: var(--rt-color-due);
-}
-
-.ert-ui.ert-scope--settings .ert-settings-root .ert-stage-target-overdue .setting-item-description {
-  color: var(--rt-color-due);
-  opacity: 0.85;
 }
 
 /* Zero draft mode row: dashed frame in the Zero stage color, tinted while on. */

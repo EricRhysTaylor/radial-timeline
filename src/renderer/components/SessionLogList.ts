@@ -148,9 +148,10 @@ function rowDayKey(row: PrivateSessionLogRow): string {
 
 function appendSceneChip(parent: HTMLElement, path: string, options: SessionLogListOptions, kind: 'touched' | 'completed'): void {
     const chip = parent.createSpan({
-        cls: `ert-session-log-row__chip ert-session-log-row__chip--${kind}`,
+        cls: 'ert-session-log-row__chip',
         text: basenameNoExt(path),
     });
+    if (kind === 'completed') chip.classList.add('ert-session-log-row__chip--completed');
     if (options.onSceneClick) {
         // Only set the title (native tooltip) when the chip is itself the
         // click target. In compact mode the chip is non-interactive and the
@@ -175,17 +176,17 @@ function appendChipOverflow(parent: HTMLElement, count: number): void {
 }
 
 function renderPreviewRow(parent: HTMLElement, row: PrivateSessionLogRow, options: SessionLogListOptions): void {
-    const li = parent.createDiv({ cls: 'ert-session-log-row ert-session-log-row--preview' });
+    const li = parent.createDiv({ cls: 'ert-session-log-row' });
     li.setAttribute('data-mode', row.mode);
     if (row.stage) li.setAttribute('data-stage', row.stage);
 
     const head = li.createDiv({ cls: 'ert-session-log-row__head' });
     head.createSpan({ cls: 'ert-session-log-row__time', text: formatTime(row.endedAt) });
     head.createSpan({ cls: 'ert-session-log-row__duration', text: formatDurationMs(row.durationMs) });
-    head.createSpan({ cls: `ert-session-log-row__mode ert-session-log-row__mode--${row.mode}`, text: MODE_LABEL[row.mode] });
+    head.createSpan({ cls: 'ert-session-log-row__mode', text: MODE_LABEL[row.mode] });
     if (row.stage) {
         head.createSpan({
-            cls: `ert-session-log-row__stage ert-session-log-row__stage--${row.stage}`,
+            cls: 'ert-session-log-row__stage',
             text: STAGE_LABEL[row.stage],
         });
     }
@@ -218,7 +219,7 @@ function renderCompactRow(parent: HTMLElement, row: PrivateSessionLogRow, option
 
     li.createSpan({ cls: 'ert-session-log-row__date', text: formatCompactDate(row, reference) });
     li.createSpan({ cls: 'ert-session-log-row__duration', text: formatDurationMs(row.durationMs) });
-    const modeDot = li.createSpan({ cls: `ert-session-log-row__mode-dot ert-session-log-row__mode-dot--${row.mode}` });
+    const modeDot = li.createSpan({ cls: 'ert-session-log-row__mode-dot' });
     setAccessibleLabel(modeDot, MODE_LABEL[row.mode]);
     setTooltip(modeDot, MODE_LABEL[row.mode]);
 
@@ -269,7 +270,8 @@ export function renderSessionLogList(
     options: SessionLogListOptions,
 ): void {
     container.empty();
-    container.classList.add('ert-session-log-list', `ert-session-log-list--${options.mode}`);
+    container.classList.add('ert-session-log-list');
+    container.classList.toggle('ert-session-log-list--compact', options.mode === 'compact');
 
     if (rows.length === 0) {
         const empty = container.createDiv({ cls: 'ert-session-log-list__empty' });

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { splitTop } from '../../tests/helpers/cssCascade';
 
 /**
  * Translucent white edges (`rgba(255, 255, 255, ...)`) read as a faint gray line
@@ -30,7 +31,7 @@ function stripComments(css: string): string {
 function rulesOf(file: string, css: string): Rule[] {
     return [...stripComments(css).matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(match => ({
         file,
-        selectors: match[1].split(',').map(part => part.trim().replace(/\s+/g, ' ')).filter(Boolean),
+        selectors: splitTop(match[1], ',').map(part => part.trim().replace(/\s+/g, ' ')).filter(Boolean),
         body: match[2],
     }));
 }
@@ -48,8 +49,9 @@ function sidesWhere(body: string, test: (value: string, isColorOnly: boolean) =>
     return sides;
 }
 
-/** Selectors outside a modal (the settings pane) are not part of this modal edge check. */
-const inModal = (selector: string): boolean => !selector.includes('ert-scope--settings');
+/** A shared :is() rule still applies to the dialog. */
+const inModal = (selector: string): boolean =>
+    selector.includes('ert-scope--modal') || !selector.includes('ert-scope--settings');
 
 function whiteEdges(): Map<string, { file: string; sides: Set<Side> }> {
     const edges = new Map<string, { file: string; sides: Set<Side> }>();

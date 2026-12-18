@@ -21,6 +21,7 @@ import { openSettingsTab } from '../utils/obsidianInternals';
 import { confirmWithErtModal } from '../modals/ErtConfirmModal';
 import { ensureActiveBookFolder } from '../modals/EnsureFirstBookModal';
 import { TIMELINE_VIEW_TYPE } from '../view/TimeLineView';
+import { resumeCanvas } from './timetableLayout';
 import { TimetableView, timetableViewOptions } from './TimetableView';
 import { activeTimetable, refreshTimetableViews, timetableInElement } from './timetableRegistry';
 import {
@@ -146,7 +147,7 @@ export class TimetableService {
     }
 
     /** The title bar button and the command: open (or focus) the Timetable for the timeline's scope. */
-    async open(): Promise<void> {
+    async open(destination: 'resume' | 'manuscript' = 'resume'): Promise<void> {
         if (!this.ensureRegistered()) {
             new Notice(t('ui.timetable.basesDisabled'), 8000);
             return;
@@ -159,6 +160,7 @@ export class TimetableService {
         if (!target) return;
         const file = await this.ensureFile(target);
         if (!file) return;
+        if (destination === 'resume' && await resumeCanvas(this.plugin.app, file.path)) return;
         await this.show(file);
     }
 
@@ -366,6 +368,7 @@ export class TimetableService {
         if (open) {
             this.following.add(open);
             await workspace.revealLeaf(open);
+            workspace.setActiveLeaf(open, { focus: true });
             return;
         }
         // Re-use a following tab that shows another table rather than opening a second one.

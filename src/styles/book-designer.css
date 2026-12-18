@@ -363,28 +363,8 @@
     gap: var(--ert-gap-sm);
 }
 
-.ert-book-designer-modal .ert-manuscript-pill {
-    min-height: 28px;
-    padding: calc(var(--ert-gap-xs) + var(--ert-gap-3xs)) var(--ert-pad-cozy);
-    font-size: 0.9rem;
-}
-
 .ert-book-designer-modal .ert-book-designer-yesno-row {
     align-items: center;
-}
-
-.ert-book-designer-modal .ert-book-designer-yesno-pill {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    align-self: flex-start;
-    flex: 0 0 auto;
-    min-width: 56px;
-    min-height: 32px;
-    height: 32px;
-    padding: 0 var(--ert-pad-loose);
-    line-height: 1;
-    border-radius: 999px;
 }
 
 /* Card Note */
@@ -395,11 +375,6 @@
 /* Dropdown */
 .ert-manuscript-surface .dropdown {
     min-width: 150px;
-}
-
-/* Source Path Label */
-.ert-manuscript-surface .ert-source-path-label {
-    color: var(--text-muted);
 }
 
 /* --- Preview Column --- */

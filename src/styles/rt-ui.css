@@ -542,7 +542,8 @@
   align-items: center;
 }
 
-.ert-ui .ert-header__left {
+.ert-ui .ert-header__left,
+.ert-ui.ert-scope--settings .ert-matter-preview-handle--placeholder {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -563,7 +564,9 @@
   max-width: 100%;
 }
 
-.ert-ui .ert-header__right {
+.ert-ui .ert-header__right,
+.ert-ui.ert-scope--settings .ert-matter-preview-badges,
+.ert-publish-panel .ert-matter-preview-badges .ert-pub-moves {
   display: inline-flex;
   align-items: center;
   gap: var(--ert-gap-xs);
@@ -594,7 +597,8 @@
   font-weight: 600;
 }
 
-.ert-ui.ert-scope--settings .ert-section-body {
+.ert-ui.ert-scope--settings .ert-section-body,
+.ert-ui.ert-scope--settings .ert-matter-preview-body {
   display: flex;
   flex-direction: column;
   gap: var(--ert-gap-sm);
@@ -661,6 +665,7 @@
 }
 
 .ert-ui .ert-control,
+.ert-ui.ert-scope--settings :is(.ert-bookmeta-preview-empty, .ert-matter-preview-empty),
 .ert-ui:is(.ert-scope--settings, .ert-scope--modal) :is(.ert-layout-page-body, .ert-layout-page-lines-after-heading),
 .ert-ui.ert-scope--modal :is(.ert-manuscript-layout-summary, .ert-manuscript-split-preview, .ert-manuscript-range-card),
 .ert-ui.ert-scope--modal :is(.ert-style-wizard__meta, label.ert-style-wizard__meta-row, .ert-style-wizard__section-body,
@@ -705,6 +710,7 @@
 }
 
 .ert-ui .ert-inline,
+.ert-ui.ert-scope--settings .ert-bookmeta-community,
 .ert-ui.ert-scope--modal :is(.ert-manuscript-source-save, .ert-export-preset-toprow,
     .ert-export-preset-summary, .ert-manuscript-layout-summary-titleRow) {
   display: flex;
@@ -3831,6 +3837,7 @@
   gap: var(--ert-gap-xs);
 }
 
+.ert-ui.ert-scope--settings .ert-bookmeta-inline-input,
 .ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-mapping-input {
   width: 100%;
   min-width: 0;
@@ -5349,12 +5356,9 @@
   font-weight: 400;
 }
 .ert-publish-panel .ert-matter-preview-link button.ert-matter-preview-label {
-  padding: 0;
   height: auto;
   border: none;
   background: transparent;
-  box-shadow: none;
-  cursor: pointer;
   text-align: start;
   white-space: normal;
 }
@@ -5377,16 +5381,11 @@
 }
 /* Move arrows sit in one column at the row's right edge, whatever badges come before them. */
 .ert-publish-panel .ert-matter-preview-badges .ert-pub-moves {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ert-gap-xs);
   margin-inline-start: auto;
 }
 .ert-publish-panel .ert-matter-preview-badges button.ert-pub-move {
   color: var(--text-muted);
-  box-shadow: none;
   background: none;
-  padding: var(--ert-gap-xs);
   height: auto;
 }
 .ert-publish-panel .ert-matter-preview-badges button.ert-pub-move:hover {
@@ -6375,54 +6374,48 @@
   margin-top: var(--ert-gap-sm);
 }
 
-.ert-ui.ert-scope--settings .ert-bookmeta-preview-empty,
-.ert-ui.ert-scope--settings .ert-matter-preview-empty {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
+.ert-ui.ert-scope--settings :is(.ert-bookmeta-preview-empty, .ert-matter-preview-empty) {
   align-items: center;
   text-align: center;
   width: 100%;
 }
 
-.ert-ui.ert-scope--settings .ert-bookmeta-preview-empty-title,
-.ert-ui.ert-scope--settings .ert-matter-preview-empty-title {
+.ert-ui.ert-scope--settings :is(.ert-bookmeta-preview-empty-title, .ert-matter-preview-empty-title) {
   font-weight: 600;
 }
 
-.ert-ui.ert-scope--settings .ert-bookmeta-preview-empty-desc {
+.ert-ui.ert-scope--settings :is(.ert-matter-preview-empty-line, .ert-bookmeta-preview-empty-desc) {
   color: var(--text-muted);
   font-size: 0.88rem;
 }
 
-.ert-ui.ert-scope--settings .ert-bookmeta-preview-empty-actions,
-.ert-ui.ert-scope--settings .ert-matter-preview-empty-actions {
+.ert-ui.ert-scope--settings :is(.ert-bookmeta-preview-empty-actions, .ert-matter-preview-empty-actions) {
   display: inline-flex;
   flex-wrap: wrap;
   gap: var(--ert-gap-xs);
   justify-content: center;
 }
 
-.ert-ui.ert-scope--settings .ert-matter-preview-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-sm);
+.ert-ui.ert-scope--settings :is(.ert-matter-preview-body, .ert-bookmeta-matter-list, .ert-bookmeta-primary) {
   margin-top: var(--ert-gap-sm);
 }
 
-.ert-ui.ert-scope--settings .ert-matter-preview-row {
+.ert-ui.ert-scope--settings :is(.ert-matter-preview-row, .ert-matter-preview-main) {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr);
   align-items: center;
   gap: var(--ert-gap-xs);
   min-width: 0;
+}
+
+.ert-ui.ert-scope--settings .ert-matter-preview-row {
+  grid-template-columns: auto auto minmax(0, 1fr);
   padding-block: var(--ert-gap-xs);
   border-top: 1px solid var(--background-modifier-border);
   cursor: grab;
 }
 
+.ert-ui.ert-scope--settings .ert-matter-preview-row:active .ert-matter-preview-handle,
 .ert-ui.ert-scope--settings .ert-matter-preview-row.is-dragging {
-  opacity: 0.55;
   cursor: grabbing;
 }
 
@@ -6431,58 +6424,32 @@
   outline-offset: -2px;
 }
 
-.ert-ui.ert-scope--settings .ert-matter-preview-handle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+/* Live handles use .ert-drag-handle. Keep the empty slot on excluded pages. */
+.ert-ui.ert-scope--settings .ert-matter-preview-handle--placeholder {
   width: 22px;
   height: 22px;
-  color: var(--text-muted);
-  cursor: grab;
-}
-
-.ert-ui.ert-scope--settings .ert-matter-preview-handle--placeholder {
   cursor: default;
   opacity: 0;
 }
 
-.ert-ui.ert-scope--settings .ert-matter-preview-row:active .ert-matter-preview-handle {
-  cursor: grabbing;
+.ert-ui.ert-scope--settings .ert-matter-preview-main {
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 
-.ert-ui.ert-scope--settings .ert-matter-preview-main {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--ert-gap-xs);
-  min-width: 0;
+.ert-ui.ert-scope--settings :is(.ert-bookmeta-source-link, .ert-matter-preview-link) {
+  text-decoration: none;
 }
 
 .ert-ui.ert-scope--settings .ert-matter-preview-link {
   background: none;
   border: none;
-  color: var(--text-normal);
-  cursor: pointer;
   text-align: start;
-  font-size: var(--font-ui-small);
-  text-decoration: none;
-  overflow-wrap: anywhere;
-}
-
-.ert-ui.ert-scope--settings .ert-matter-preview-link:hover .ert-matter-preview-label {
-  color: var(--text-accent);
-  text-decoration: underline;
 }
 
 .ert-ui.ert-scope--settings .ert-matter-preview-badges {
-  display: inline-flex;
-  align-items: center;
   flex-wrap: wrap;
-  gap: var(--ert-gap-xs);
   justify-content: flex-end;
   min-width: 0;
-  font-size: var(--font-ui-smaller);
-  color: var(--text-muted);
 }
 
 .ert-ui.ert-scope--settings .ert-matter-preview-badge {
@@ -6501,22 +6468,16 @@
   margin: var(--ert-gap-xs) 0;
 }
 
-/* Disabled-group divider + rows: muted so excluded pages read as parked,
-   not active. The re-enable checkbox stays full-opacity for affordance. */
+/* Dim excluded pages and the drag source, including their controls. */
 .ert-ui.ert-scope--settings .ert-matter-preview-divider--disabled {
   color: var(--text-faint);
 }
-.ert-ui.ert-scope--settings .ert-matter-preview-row.is-disabled {
+.ert-ui.ert-scope--settings .ert-matter-preview-row:is(.is-dragging, .is-disabled) {
   opacity: 0.55;
 }
-.ert-ui.ert-scope--settings .ert-matter-preview-row.is-disabled .ert-matter-preview-enable {
-  opacity: 1;
-}
 
-/* Enable/disable checkbox — sits where the drag handle would on disabled
-   rows; on live rows it follows the handle. Compact, no layout shift. */
+/* Generated pages reserve the checkbox column with a spacer. */
 .ert-ui.ert-scope--settings .ert-matter-preview-enable {
-  flex: 0 0 auto;
   margin: 0;
   cursor: pointer;
 }
@@ -6527,11 +6488,6 @@
   height: 16px;
 }
 
-.ert-ui.ert-scope--settings .ert-matter-preview-empty-line {
-  color: var(--text-muted);
-  font-size: 0.88rem;
-}
-
 .ert-ui.ert-scope--settings .ert-migration-change-list {
   margin: var(--ert-gap-tight) 0 0;
   padding-left: 18px;
@@ -6540,10 +6496,7 @@
   line-height: 1.35;
 }
 
-.ert-ui.ert-scope--settings .ert-bookmeta-primary-field,
-.ert-ui.ert-scope--settings .ert-bookmeta-matter-row {
-  display: grid;
-  grid-template-columns: minmax(6rem, 34%) minmax(0, 1fr) auto;
+.ert-ui.ert-scope--settings :is(.ert-bookmeta-primary-field, .ert-bookmeta-matter-row, .ert-bookmeta-source-row) {
   align-items: center;
   gap: var(--ert-gap-sm);
   padding-block: var(--size-4-3);
@@ -6551,8 +6504,9 @@
   font-size: var(--font-ui-small);
 }
 
-.ert-ui.ert-scope--settings .ert-bookmeta-primary {
-  margin-top: var(--ert-gap-sm);
+.ert-ui.ert-scope--settings :is(.ert-bookmeta-primary-field, .ert-bookmeta-matter-row) {
+  display: grid;
+  grid-template-columns: minmax(6rem, 34%) minmax(0, 1fr) auto;
 }
 
 .ert-ui.ert-scope--settings .ert-bookmeta-detail-grid {
@@ -6567,14 +6521,9 @@
   min-width: 0;
 }
 
-.ert-ui.ert-scope--settings .ert-bookmeta-detail-label {
+.ert-ui.ert-scope--settings :is(.ert-matter-preview-badges, .ert-bookmeta-detail-label) {
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-inline-input {
-  width: 100%;
-  min-width: 0;
 }
 
 .ert-ui.ert-scope--settings .ert-bookmeta-inline-input--textarea {
@@ -6585,14 +6534,18 @@
   text-align: left;
 }
 
-.ert-ui.ert-scope--settings .ert-bookmeta-preview-value--clickable {
-  cursor: pointer;
-  color: var(--text-normal);
-  font-size: var(--font-ui-small);
+.ert-ui.ert-scope--settings :is(.ert-bookmeta-source-link, .ert-matter-preview-link,
+    .ert-bookmeta-preview-value--clickable) {
   overflow-wrap: anywhere;
 }
 
-.ert-ui.ert-scope--settings .ert-bookmeta-preview-value--optional {
+.ert-ui.ert-scope--settings :is(.ert-matter-preview-link, .ert-bookmeta-preview-value--clickable) {
+  cursor: pointer;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+}
+
+.ert-ui.ert-scope--settings :is(.ert-bookmeta-source-link, .ert-bookmeta-preview-value--optional) {
   color: var(--text-muted);
 }
 
@@ -6600,13 +6553,11 @@
   color: var(--ert-alert-warning-color);
 }
 
+.ert-ui.ert-scope--settings .ert-bookmeta-source-link:hover,
+.ert-ui.ert-scope--settings .ert-matter-preview-link:hover .ert-matter-preview-label,
 .ert-ui.ert-scope--settings .ert-bookmeta-preview-value--clickable:is(:hover, :focus-visible) {
   color: var(--text-accent);
   text-decoration: underline;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-matter-list {
-  margin-top: var(--ert-gap-sm);
 }
 
 /* Limit the preview only. The inline editor always holds the full text. */
@@ -6619,18 +6570,7 @@
 
 .ert-ui.ert-scope--settings .ert-bookmeta-source-row {
   display: flex;
-  align-items: center;
-  gap: var(--ert-gap-sm);
   color: var(--text-muted);
-  font-size: var(--font-ui-small);
-  border-top: 1px solid var(--background-modifier-border);
-  padding-block: var(--size-4-3);
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-source-link {
-  color: var(--text-muted);
-  text-decoration: none;
-  overflow-wrap: anywhere;
 }
 
 .ert-publish-panel .ert-bookmeta-source-row button {
@@ -6639,12 +6579,8 @@
 
 /* Under Title: what Community shows for this book, with a link to its page. */
 .ert-ui.ert-scope--settings .ert-bookmeta-community {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--ert-gap-sm);
-  color: var(--text-muted);
   font-size: var(--font-ui-small);
+  color: var(--text-muted);
   padding-block: var(--size-4-2);
 }
 
@@ -6691,17 +6627,8 @@
   border-color: var(--interactive-accent-hover);
 }
 
-.ert-ui.ert-scope--settings .ert-bookmeta-source-link:hover {
-  color: var(--text-accent);
-  text-decoration: underline;
-}
-
 /* Keep the controls beside the title until the Publish pane runs out of room. */
 @container ert-publish (max-width: 380px) {
-  .ert-ui.ert-scope--settings .ert-matter-preview-row {
-    grid-template-columns: auto auto minmax(0, 1fr);
-  }
-
   .ert-ui.ert-scope--settings .ert-matter-preview-main {
     grid-template-columns: minmax(0, 1fr);
     align-items: start;

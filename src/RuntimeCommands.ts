@@ -187,6 +187,18 @@ export async function processScenes(
         new Notice(t('notices.aiTurnedOff'));
         return { message: t('notices.aiTurnedOff') };
     }
+    // Bind consent before gathering the manuscript, including while the window is hidden.
+    const context = () => JSON.stringify([plugin.settings.activeBookId, plugin.settings.sourcePath,
+        plugin.settings.enableAiSceneAnalysis, plugin.settings.aiSettings]);
+    const approved = mode === 'ai' ? context() : null;
+    let changed = false;
+    const shouldAbort = () => {
+        if (approved !== null && !changed && approved !== context()) {
+            changed = true;
+            modal.requestAbort();
+        }
+        return changed || modal.isAborted();
+    };
     const scenes = await getScenesForScope(plugin, scope, subplotFilter, overrideExisting, statusFilters);
     
     if (scenes.length === 0) {
@@ -204,7 +216,7 @@ export async function processScenes(
     let stopped: BatchStop | null = null;
 
     for (const scene of scenes) {
-        if (modal.isAborted()) {
+        if (shouldAbort()) {
             break;
         }
 
@@ -218,12 +230,12 @@ export async function processScenes(
                 // AI mode: send scene to AI for estimation
                 modal.startScene(scenes.indexOf(scene) + 1);
                 modal.setStatusMessage(t('sceneAnalysis.runtime.notices.aiAnalyzing', { title: scene.title }));
-                const aiResult = await estimateSceneWithAi(plugin, scene, localResult, runtimeSettings, () => modal.isAborted());
+                const aiResult = await estimateSceneWithAi(plugin, scene, localResult, runtimeSettings, shouldAbort);
                 if (typeof modal.setAiAdvancedContext === 'function') {
                     modal.setAiAdvancedContext(aiResult.advancedContext ?? null);
                 }
                 // Stopped while the AI was answering: nothing more is written.
-                if (modal.isAborted()) break;
+                if (shouldAbort()) break;
 
                 if (aiResult.success && typeof aiResult.runtimeSeconds === 'number') {
                     batchGuard.recordSuccess();
@@ -268,9 +280,9 @@ export async function processScenes(
         ? t('sceneAnalysis.runtime.notices.completeWithErrors', { mode: modeLabel, processed, errors })
         : t('sceneAnalysis.runtime.notices.completeSuccess', { mode: modeLabel, processed, total: formatRuntimeValue(totalRuntime) });
     // The stop notice fades; the window keeps the reason the run stopped itself.
-    const message = stopped ? `${stopped.message} ${summary}` : summary;
+    const message = changed ? t('sceneAnalysis.runtime.notices.contextChanged') : stopped ? `${stopped.message} ${summary}` : summary;
 
-    new Notice(summary);
+    new Notice(changed ? message : summary);
 
     // Refresh timeline after processing
     plugin.getTimelineViews().forEach(v => v.refreshTimeline());

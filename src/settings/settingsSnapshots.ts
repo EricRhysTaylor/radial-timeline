@@ -38,8 +38,28 @@
 
 import { normalizePath } from 'obsidian';
 import { t } from '../i18n';
+import { looksLikeRawApiKey } from '../ai/credentials/rawKeyShape';
 import { systemFolderPath } from '../utils/systemFolder';
 import { sameAuthorSettings } from './externalSettingsChange';
+
+// The first save after upgrading can still read plaintext legacy keys from disk.
+// Copy only recognized secret references, even when restoring an older backup.
+function snapshotData(data: Record<string, unknown>): Record<string, unknown> {
+    const copy = { ...data };
+    for (const key of ['openaiApiKey', 'anthropicApiKey', 'geminiApiKey', 'localApiKey']) delete copy[key];
+    const ai = copy.aiSettings;
+    if (ai && typeof ai === 'object' && 'credentials' in ai) {
+        const credentials: Record<string, string> = {};
+        if (ai.credentials && typeof ai.credentials === 'object') {
+            for (const [key, value] of Object.entries(ai.credentials)) {
+                if (['openaiSecretId', 'anthropicSecretId', 'googleSecretId', 'ollamaSecretId'].includes(key)
+                    && typeof value === 'string' && !looksLikeRawApiKey(value)) credentials[key] = value;
+            }
+        }
+        copy.aiSettings = { ...ai, credentials };
+    }
+    return copy;
+}
 
 export const SETTINGS_SNAPSHOT_FOLDER = systemFolderPath('Recover', 'Settings');
 
@@ -151,7 +171,7 @@ async function writeSnapshot(files: SnapshotFiles, kind: SettingsSnapshotKind, d
         }
     }
     // The same text Obsidian writes to data.json, so a copy can be put back by hand.
-    await files.write(path, JSON.stringify(data, null, 2));
+    await files.write(path, JSON.stringify(snapshotData(data), null, 2));
     return path;
 }
 
@@ -167,7 +187,7 @@ export async function takeDailySnapshot(files: SnapshotFiles, data: Record<strin
     const newest = dailies[0];
     if (newest) {
         const previous = await readSnapshot(files, newest.path).catch(() => null);
-        if (previous && sameAuthorSettings(previous, data)) return null;
+        if (previous && sameAuthorSettings(previous, snapshotData(data))) return null;
     }
     const path = await writeSnapshot(files, 'daily', data, now);
     for (const old of dailies.slice(DAILY_SNAPSHOTS_KEPT - 1)) await files.trash(old.path);
@@ -184,7 +204,7 @@ export async function takeSyncSnapshot(files: SnapshotFiles, data: Record<string
     const newest = copies[0];
     if (newest) {
         const previous = await readSnapshot(files, newest.path).catch(() => null);
-        if (previous && sameAuthorSettings(previous, data)) return null;
+        if (previous && sameAuthorSettings(previous, snapshotData(data))) return null;
     }
     const path = await writeSnapshot(files, 'before-sync', data, now);
     const firstKept = snapshotDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (SYNC_SNAPSHOT_DAYS - 1)));
@@ -210,12 +230,12 @@ export async function readSnapshot(files: SnapshotFiles, path: string): Promise<
     if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed) || !Array.isArray((parsed as { books?: unknown }).books)) {
         throw new Error(t('ui.main.settingsCopyNotSettings'));
     }
-    return parsed as Record<string, unknown>;
+    return snapshotData(parsed as Record<string, unknown>); // SAFE: validated settings object above
 }
 
 /** The copy's settings, with this vault's current Community settings and writing sessions in place. */
 export function restoredSettings(snapshot: Record<string, unknown>, current: Record<string, unknown>): Record<string, unknown> {
-    const restored: Record<string, unknown> = { ...snapshot };
+    const restored = snapshotData(snapshot);
     for (const key of KEPT_ON_RESTORE) {
         if (current[key] === undefined) delete restored[key];
         else restored[key] = current[key];

@@ -50,6 +50,7 @@ function fixture(sceneCount: number) {
     let aborted = false;
     const modal = {
         isAborted: () => aborted,
+        requestAbort: () => { aborted = true; },
         abort: () => { aborted = true; },
         setTotalCount: vi.fn(),
         setStatusMessage: vi.fn(),
@@ -60,7 +61,7 @@ function fixture(sceneCount: number) {
     const runAi = () => processScenes(plugin, 'all', undefined, true,
         { includeTodo: true, includeWorking: true, includeComplete: true }, 'ai',
         modal as unknown as RuntimeProcessingModal); // SAFE: the modal seams the loop calls
-    return { runAi, modal, written };
+    return { runAi, modal, written, plugin };
 }
 
 const answer = (runtimeSeconds: number) =>
@@ -70,6 +71,22 @@ const failed = (aiStatus: string, aiReason?: string) =>
 
 describe('Runtime AI and Stop', () => {
     beforeEach(() => { run.mockReset(); notices.length = 0; });
+
+    it.each(['book', 'routing', 'disabled'])('stops a pending request and later scenes after a change to %s', async change => {
+        const { runAi, written, plugin } = fixture(3);
+        let aborted = false;
+        run.mockImplementationOnce(async request => {
+            if (change === 'book') plugin.settings.activeBookId = 'another-book';
+            if (change === 'routing') plugin.settings.aiSettings = { ...plugin.settings.aiSettings!, provider: 'google' };
+            if (change === 'disabled') plugin.settings.enableAiSceneAnalysis = false;
+            aborted = !!request.shouldAbort?.();
+            return answer(90);
+        });
+        await runAi();
+        expect(aborted).toBe(true);
+        expect(run).toHaveBeenCalledTimes(1);
+        expect(written).toEqual([]);
+    });
 
     it('passes Stop into the AI call and writes nothing once Stop is pressed mid-call', async () => {
         const { runAi, modal, written } = fixture(3);

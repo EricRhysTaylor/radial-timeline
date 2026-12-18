@@ -2375,6 +2375,7 @@ export const en = {
         runtime: {
             notices: {
                 noScenesToProcess: 'No scenes to process.',
+                contextChanged: 'Runtime stopped because the book or AI settings changed. Review the settings before starting again.',
                 aiAnalyzing: 'AI analyzing: {{title}}',
                 completeWithErrors: '{{mode}} estimation complete. {{processed}} scenes updated, {{errors}} errors.',
                 completeSuccess: '{{mode}} estimation complete! {{processed}} scenes updated. Total: {{total}}',
@@ -4179,7 +4180,7 @@ export const en = {
             contentLogsDesc: 'When enabled, full prompts, materials, and API responses are written to feature content folders under Logs. Concise logs, archives, snapshots, and move history are always written regardless of this toggle.',
             contentLogsChip: 'Content logs',
             backUpSettingsName: 'Back up settings',
-            backUpSettingsDesc: 'Radial Timeline keeps a copy of its settings each day you change them, for 7 days. Copies you make stay until you delete them.',
+            backUpSettingsDesc: 'Radial Timeline saves a copy before the first change each day and keeps the last 7 distinct daily copies. Copies you make stay until you delete them.',
             backUpSettingsButton: 'Back up now',
             backUpSettingsDone: 'Settings backed up to {{path}}.',
             backUpSettingsFailed: 'Radial Timeline couldn’t back up its settings: {{reason}}',
@@ -5727,6 +5728,7 @@ export const en = {
             settingsSaveFailed: 'Radial Timeline could not save settings: {{reason}}. Your last change was NOT written to disk. Check that the vault is writable and has free space, then make the change again.',
             settingsUnreadable: 'Radial Timeline could not read its settings file (data.json). Your settings have NOT been loaded and nothing has been overwritten. Rename or repair {{path}}, then reload Obsidian.',
             settingsSnapshotFailed: 'Radial Timeline couldn’t save today’s copy of its settings: {{reason}}. Your settings still save as usual.',
+            settingsRestoreChanged: 'Settings changed while the copy was being restored. Review the latest settings before trying again.',
             settingsSnapshotHeld: 'Radial Timeline isn’t saving settings right now, so it can’t back them up or restore a copy.',
             settingsSnapshotNoFile: 'This vault has no settings file to back up yet.',
             settingsCopyNotSettings: 'That file isn’t a copy of Radial Timeline settings.',

@@ -453,7 +453,7 @@ export class InquiryRunnerService implements InquiryRunner {
 
     async runOmnibusWithTrace(
         input: InquiryOmnibusInput,
-        options?: Pick<InquiryRunExecutionOptions, 'shouldAbort' | 'confirmChunkedRun'>
+        options?: Pick<InquiryRunExecutionOptions, 'shouldAbort' | 'confirmChunkedRun' | 'activityJobId'>
     ): Promise<{ results: InquiryResult[]; trace: InquiryRunTrace; rawResponse?: RawOmnibusResponse | null }> {
         const { trace, evidenceBlocks, instructionPrompt, cacheableUserInput } = await this.buildOmnibusTrace(input);
         const evidenceDocMeta = evidenceBlocks.map(b => b.meta).filter((m): m is EvidenceDocumentMeta => !!m);
@@ -484,7 +484,7 @@ export class InquiryRunnerService implements InquiryRunner {
                 // shares its prefix (its schema and system prompt are its own),
                 // so a provider cache write would never be read. Stop closes
                 // the request within half a second (providerTransport).
-                { skipProviderCache: true, shouldAbort: options?.shouldAbort, confirmChunkedRun: options?.confirmChunkedRun },
+                { skipProviderCache: true, activityJobId: options?.activityJobId, shouldAbort: options?.shouldAbort, confirmChunkedRun: options?.confirmChunkedRun },
                 instructionPrompt,
                 cacheableUserInput,
                 input.corpus.cacheReuseFingerprint
@@ -1216,6 +1216,7 @@ export class InquiryRunnerService implements InquiryRunner {
             instructionPrompt,
             cacheableUserInput,
             providerReuseKey,
+            activityJobId: executionOptions?.activityJobId,
             shouldAbort: executionOptions?.shouldAbort,
             forceFreshRun: executionOptions?.forceFreshRun,
             skipProviderCache: executionOptions?.skipProviderCache,
@@ -1297,6 +1298,7 @@ export class InquiryRunnerService implements InquiryRunner {
             instructionPrompt?: string;
             cacheableUserInput?: string;
             providerReuseKey?: string;
+            activityJobId?: number;
             shouldAbort?: () => boolean;
             forceFreshRun?: boolean;
             skipProviderCache?: boolean;
@@ -1329,6 +1331,7 @@ export class InquiryRunnerService implements InquiryRunner {
         );
         return aiClient.run({
             ...this.buildInquiryRequest({ ...options, userInput: effectiveUserInput }),
+            activityJobId: options.activityJobId,
             shouldAbort: options.shouldAbort,
             singleAttempt: options.singleAttempt,
             providerOverride: options.ai.provider,
@@ -1789,6 +1792,7 @@ export class InquiryRunnerService implements InquiryRunner {
                 jsonSchema: options.jsonSchema,
                 temperature: options.temperature,
                 maxTokens: options.maxTokens,
+                activityJobId: options.executionOptions?.activityJobId,
                 shouldAbort: options.executionOptions?.shouldAbort,
                 forceFreshRun: options.executionOptions?.forceFreshRun
             });
@@ -1807,7 +1811,7 @@ export class InquiryRunnerService implements InquiryRunner {
                     console.warn('[Inquiry] Chunk 1 raw response (full):');
                     console.warn(chunkRun.content || '<empty>');
                 }
-                const usageSummary = this.finalizeUsageAccumulator(usageAccumulator);
+                const usageSummary = this.finalizeUsageAccumulator({ ...usageAccumulator, totalPasses: i + 1 + priorCalls });
                 return {
                     ok: false,
                     failureStage: 'chunk_execution',
@@ -1821,7 +1825,7 @@ export class InquiryRunnerService implements InquiryRunner {
             if (i === 0) {
                 const chunkOneHealth = this.assessChunkRefHealth(chunkRun.content, sceneRefLedger.allowedSceneIds);
                 if (!chunkOneHealth.ok) {
-                    const usageSummary = this.finalizeUsageAccumulator(usageAccumulator);
+                    const usageSummary = this.finalizeUsageAccumulator({ ...usageAccumulator, totalPasses: i + 1 + priorCalls });
                     return {
                         ok: false,
                         failureStage: 'chunk_execution',
@@ -1837,7 +1841,7 @@ export class InquiryRunnerService implements InquiryRunner {
 
         const splitAt = options.userPrompt.indexOf(EVIDENCE_MARKER);
         if (splitAt < 0) {
-            const usageSummary = this.finalizeUsageAccumulator(usageAccumulator);
+            const usageSummary = this.finalizeUsageAccumulator({ ...usageAccumulator, totalPasses: chunkPlan.prompts.length + priorCalls });
             return {
                 ok: false,
                 failureStage: 'preflight',
@@ -1868,7 +1872,8 @@ export class InquiryRunnerService implements InquiryRunner {
             || typeof safeInputTokens !== 'number'
             || passOverheadTokens + estimateHeuristicInputTokens({ userPrompt: synthesisEvidence(results) }) < safeInputTokens;
         const cannotSummarize = (reason: string): MultiPassExecutionResult => {
-            const usageSummary = this.finalizeUsageAccumulator(usageAccumulator);
+            // The final synthesis was never sent. Count only the calls actually made.
+            const usageSummary = this.finalizeUsageAccumulator({ ...usageAccumulator, totalPasses: currentPass + priorCalls });
             return {
                 ok: false,
                 failureStage: 'synthesis',
@@ -1924,6 +1929,7 @@ export class InquiryRunnerService implements InquiryRunner {
                     jsonSchema: options.jsonSchema,
                     temperature: options.temperature,
                     maxTokens: options.maxTokens,
+                    activityJobId: options.executionOptions?.activityJobId,
                     shouldAbort: options.executionOptions?.shouldAbort,
                     forceFreshRun: options.executionOptions?.forceFreshRun
                 });
@@ -1935,7 +1941,7 @@ export class InquiryRunnerService implements InquiryRunner {
                         + (combineRun.aiReason ? `, reason=${combineRun.aiReason}` : '')
                         + (combineRun.error ? `, error=${combineRun.error}` : '');
                     console.warn(failureReason);
-                    const usageSummary = this.finalizeUsageAccumulator(usageAccumulator);
+                    const usageSummary = this.finalizeUsageAccumulator({ ...usageAccumulator, totalPasses: currentPass + priorCalls });
                     return {
                         ok: false,
                         failureStage: 'synthesis',
@@ -1969,6 +1975,7 @@ export class InquiryRunnerService implements InquiryRunner {
             jsonSchema: options.jsonSchema,
             temperature: options.temperature,
             maxTokens: options.maxTokens,
+            activityJobId: options.executionOptions?.activityJobId,
             shouldAbort: options.executionOptions?.shouldAbort,
             forceFreshRun: options.executionOptions?.forceFreshRun
         });

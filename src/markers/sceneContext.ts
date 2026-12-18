@@ -8,6 +8,7 @@ import { compareManuscriptTitles } from '../utils/sceneHelpers';
 import { readSceneId } from '../utils/sceneIds';
 import { capturePassage, uniqueScene } from './model';
 import { t } from '../i18n';
+import { getBookIdForPath, getSagaBooks } from '../utils/books';
 
 export interface MarkerScene {
     file: TFile;
@@ -30,6 +31,31 @@ export function bookNotes(plugin: RadialTimelinePlugin, folder: string): MarkerS
         .filter(file => isPathInFolderScope(file.path, folder))
         .map(file => markerScene(plugin, file))
         .sort((a, b) => compareManuscriptTitles(a.file.basename, b.file.basename) || a.file.path.localeCompare(b.file.path));
+}
+
+/** A setup can move across the saga without moving its callback. Never guess on duplicate IDs. */
+export function callbackScenes(plugin: RadialTimelinePlugin, folder: string, local: MarkerScene[], ids: Set<string>) {
+    const found = new Map<string, MarkerScene | undefined>();
+    if (!ids.size) return found;
+    const add = (scene: MarkerScene) => {
+        if (!scene.id || !ids.has(scene.id)) return;
+        const valid = scene.kind === 'Scene' || scene.kind === 'Sketch';
+        found.set(scene.id, valid && !found.has(scene.id) ? scene : undefined);
+    };
+    const owner = getBookIdForPath(plugin.settings.books, folder);
+    for (const scene of local) {
+        if (owner && getBookIdForPath(plugin.settings.books, scene.file.path) === owner) add(scene);
+    }
+    const saga = getSagaBooks(plugin.settings);
+    if (saga.some(book => book.id === owner) && saga.length > 1) {
+        const included = new Set(saga.map(book => book.id));
+        for (const file of plugin.app.vault.getMarkdownFiles()) {
+            if (isPathInFolderScope(file.path, folder)) continue;
+            const book = getBookIdForPath(plugin.settings.books, file.path);
+            if (book && included.has(book)) add(markerScene(plugin, file));
+        }
+    }
+    return found;
 }
 
 /** Another note in the book has this scene's ID, so a marker can't tell them apart. */

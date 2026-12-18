@@ -12,7 +12,7 @@ const { setup, run, estimate, summary, contentLog } = vi.hoisted(() => ({
     setup: vi.fn(), run: vi.fn(), estimate: vi.fn(), summary: vi.fn(), contentLog: vi.fn()
 }));
 vi.mock('../ui/aiSetup', () => ({ aiSetupProblem: setup, AiSetupModal: class { open() {} } }));
-vi.mock('../ai/runtime/aiClient', () => ({ getAIClient: () => ({ run, prepareRunEstimate: estimate }) }));
+vi.mock('../ai/runtime/aiClient', async original => ({ ...await original<typeof import('../ai/runtime/aiClient')>(), getAIClient: () => ({ run, prepareRunEstimate: estimate }) }));
 vi.mock('../ai/log', async original => ({
     ...await original<typeof import('../ai/log')>(),
     ensurePulseLogsRoot: summary, ensurePulseContentLogsRoot: contentLog,
@@ -91,6 +91,25 @@ describe('passage lookup consent and isolation', () => {
         expect(estimate).not.toHaveBeenCalled();
         expect(run).not.toHaveBeenCalled();
     });
+    it('keeps paid usage after Stop without writing links or logging content', async () => {
+        const { AiRunStoppedAfterPaidCallError } = await import('../ai/runtime/aiClient');
+        const f = fixture();
+        f.settings.logApiInteractions = true;
+        run.mockImplementationOnce(async () => {
+            f.stop();
+            throw new AiRunStoppedAfterPaidCallError(new Error('Stopped'), {
+                provider: 'openai', modelRequested: 'test', advancedContext: {} as never,
+                responseData: { usage: { prompt_tokens: 1234, completion_tokens: 54 } }
+            });
+        });
+        await f.start();
+        expect(f.commit).not.toHaveBeenCalled();
+        expect(contentLog).not.toHaveBeenCalled();
+        expect(f.create).toHaveBeenCalledOnce();
+        expect(f.create.mock.calls[0][1]).toMatch(/1,?234/);
+        expect(f.create.mock.calls[0][1]).toContain('cancelled');
+    });
+
     it('uses the reviewed estimate and only writes links and a content-free summary', async () => {
         const f = fixture();
         await f.start();

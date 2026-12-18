@@ -29,7 +29,7 @@ export type AiJobOutcome =
 export interface AiJobOptions {
     /** The name the author sees: "Runtime AI", "Gossamer". */
     name: string;
-    /** AIRunRequest.feature values this run sends; its calls are counted by them. */
+    /** Allowed features for requests carrying this job ID. */
     features: readonly string[];
     unit?: AiJobUnit;
     /** How many scenes, questions or passes the run has, when it is counted. */
@@ -74,6 +74,7 @@ export interface AiEndedJob {
 }
 
 export interface AiJobHandle {
+    readonly id: number;
     /** The run is now on this scene, question or pass (1-based). */
     setProgress(current: number, total?: number): void;
     /** Stop was asked; the run is finishing what it has in hand. */
@@ -125,6 +126,7 @@ export class AiActivity {
         });
         this.emit();
         return {
+            id,
             setProgress: (current, nextTotal) => {
                 const job = this.jobs.get(id);
                 if (!job) return;
@@ -152,24 +154,20 @@ export class AiActivity {
     }
 
     /**
-     * One provider call is leaving for this feature; running jobs that send it
-     * count it. Returns those jobs' totals, so the call's cost goes to the
-     * same runs when it comes back, even to one that has ended by then.
+     * Capture the sender's totals now, so a late reply can update its Last
+     * line without charging a newer run. Unowned calls count only for today.
      */
-    noteCallSent(feature: string): AiRunTotals[] {
-        const counted: AiRunTotals[] = [];
-        for (const job of this.jobs.values()) {
-            if (!job.features.includes(feature)) continue;
-            job.callsSent++;
-            counted.push({ spend: job.spend, dayCost: job.dayCost });
-        }
-        if (counted.length) this.emit();
-        return counted;
+    noteCallSent(feature: string, id?: number): AiRunTotals[] {
+        const job = id === undefined ? undefined : this.jobs.get(id);
+        if (!job?.features.includes(feature)) return [];
+        job.callsSent++;
+        this.emit();
+        return [{ spend: job.spend, dayCost: job.dayCost }];
     }
 
     /**
      * A call that left has come back. Its cost goes to today's total once, and
-     * to the runs that counted it. A run stopped while the call was out still
+     * to its sender, if any. A run stopped while the call was out still
      * gets it: its "Last:" line shares the total.
      */
     noteCallFinished(runTotals: readonly AiRunTotals[], cost: AiCallCost): void {

@@ -945,6 +945,7 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
         // Stop in the run window: before the send nothing is spent; during
         // it the connection is cut; an answer already back is not saved and
         // its cost is logged.
+        activityJobId: modal.activityJobId,
         shouldAbort: () => modal.isStopRequested()
       });
     } catch (runError) {

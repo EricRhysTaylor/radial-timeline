@@ -77,7 +77,7 @@ export function buildTableRow(
 ): TimetableRow {
     const actCount = getConfiguredActCount(settings);
     const fm = rawFrontmatter ? normalizeFrontmatterKeys(rawFrontmatter, getActiveFrontmatterMappings(settings)) : {};
-    const promotion = classifyForPromotion(rawFrontmatter);
+    const promotion = classifyForPromotion(fm);
 
     let kind: TimetableRowKind;
     let className: string | null = null;

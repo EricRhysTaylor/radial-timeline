@@ -1570,6 +1570,7 @@ export const en = {
         chapterHint: 'Drag a dot to move a chapter break. Select a band to name the chapter.',
         boundary: 'Start of {{title}}', rangeLabel: 'Scenes {{from}}–{{to}}',
         chapterFolder: 'Create chapter folders in {{path}}', chapterConflict: 'Choose a different chapter title. This one is already in use.',
+        chapterGrouping: 'A new chapter would include “{{scene}}”. Give that scene a chapter title or turn off Chapters.',
         chapterOrder: 'New chapters follow act order, after existing numbered scenes.',
         createsTable: 'Continuing creates a Timetable for this book if needed.',
         noSystem: 'Choose a beat system', countError: 'Choose a whole number from {{min}} to {{max}}.',

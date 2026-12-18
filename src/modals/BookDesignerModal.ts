@@ -27,8 +27,8 @@ import { getBookMainPlotName } from '../utils/mainPlot';
 import { createModalBar } from '../ui/modalBar';
 
 import { drawBuilderWheel, plotColor } from './sceneBuilderWheel';
-import { activeStarts, evenStarts, groupChapters, resizeStarts, layoutDraft, planEntries, renderEntry, type BuilderChapter, type BuilderDraft, type BuilderEntry } from './sceneBuilderPlan';
-import { authorKeyFor } from '../timetable/timetableFiles';
+import { activeStarts, evenStarts, groupChapters, resizeStarts, layoutDraft, planEntries, regroupedScene, renderEntry, type BuilderChapter, type BuilderDraft, type BuilderEntry } from './sceneBuilderPlan';
+import { normalizeFrontmatterKeys, getActiveFrontmatterMappings } from '../utils/frontmatter';
 
 class SaveTemplateModal extends Modal {
     private nameInput!: TextComponent;
@@ -376,19 +376,15 @@ export class BookDesignerModal extends Modal {
         }
     }
 
-    private noteClass(fm: Record<string, unknown> | undefined, classKey: string): unknown {
-        if (!fm) return undefined;
-        // Prefer the author's mapping, then the two historical spellings.
-        return fm[classKey] || fm.Class || fm.class;
-    }
-
-    private planChapters(rows: BuilderEntry[], files: TFile[], classKey: string) {
+    private planChapters(rows: BuilderEntry[], files: TFile[], mappings?: Record<string, string>): {
+        chapters: BuilderChapter[]; existingTitles: string[]; conflict?: string;
+    } {
         const starts = activeStarts(this.draft);
         if (!starts || !rows.length) return { chapters:[], existingTitles:[] };
         const context = bookChapterContext(this.getSelectedBook());
         const scenes = files.flatMap(file => {
             const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
-            const kind = this.noteClass(fm, classKey);
+            const kind = fm && normalizeFrontmatterKeys(fm, mappings).Class;
             return String(kind).toLowerCase() === 'scene' ? [{ path:file.path, name:file.basename, rawFrontmatter:fm }] : [];
         }).sort((a,b) => compareManuscriptTitles(a.name,b.name));
         const existing = resolveChapters(scenes,context).chapters;
@@ -413,7 +409,8 @@ export class BookDesignerModal extends Modal {
             used.add(name.toLowerCase());
             return name;
         });
-        return { chapters:groupChapters(rows,starts,titles,parent,existing.length), existingTitles };
+        const chapters = groupChapters(rows,starts,titles,parent,existing.length);
+        return { chapters, existingTitles, conflict: regroupedScene(rows, scenes) };
     }
 
     private chapterControls(form: HTMLElement) {
@@ -471,9 +468,10 @@ export class BookDesignerModal extends Modal {
         const book = this.getSelectedBook();
         const files = this.app.vault.getMarkdownFiles().filter(f => f.path.startsWith(folder + '/')
             && getBookIdForPath(settings.books,f.path) === this.targetBookId);
-        const classKey = authorKeyFor('Class',settings);
+        const mappings = getActiveFrontmatterMappings(settings);
         const hasBeats = files.some(f => {
-            return isStoryBeat(this.noteClass(this.app.metadataCache.getFileCache(f)?.frontmatter, classKey));
+            const fm = this.app.metadataCache.getFileCache(f)?.frontmatter;
+            return fm && isStoryBeat(normalizeFrontmatterKeys(fm, mappings).Class);
         });
         const system = resolveBeatModelForBook(book || null);
         const workspace = book?.beatWorkspace;
@@ -481,7 +479,7 @@ export class BookDesignerModal extends Modal {
         const preset = system ? getPlotSystem(system) || (tab && buildPlotSystemFromLoadedTab(tab)) || undefined : undefined;
         const beats = !hasBeats && this.draft.generateBeats && preset ? preset.beats : [];
         const rows = planEntries(this.draft,this.titles,files.map(file => file.basename));
-        const { chapters, existingTitles } = this.planChapters(rows,files,classKey);
+        const { chapters, existingTitles, conflict } = this.planChapters(rows,files,mappings);
         const numbers = new Map<number,number[]>();
         for (const r of rows) {
             const list = numbers.get(r.act) || [];
@@ -490,7 +488,7 @@ export class BookDesignerModal extends Modal {
         }
         const prefixes = beats.length && preset ? buildBeatDecimalPrefixes(beatActsForSystem(preset),numbers) : [];
         const signature = JSON.stringify([book?.id,folder,existingTitles,files.map(f => f.path).sort(),rows,system,beats,prefixes]);
-        return { book, folder, chapters, existingTitles, existing:files.length, hasBeats, system, preset, beats, rows, numbers, prefixes, signature };
+        return { book, folder, chapters, existingTitles, conflict, existing:files.length, hasBeats, system, preset, beats, rows, numbers, prefixes, signature };
     }
 
     private header() {
@@ -703,6 +701,10 @@ export class BookDesignerModal extends Modal {
         const { folder,book,rows,beats,system,preset } = plan;
         if (!folder || !book || getBookIdForPath(settings.books,folder) !== book.id || !rows.length) {
             new Notice(copy('invalid'));
+            return;
+        }
+        if (plan.conflict) {
+            new Notice(copy('chapterGrouping', { scene: plan.conflict }));
             return;
         }
         if (plan.signature !== this.expected) {

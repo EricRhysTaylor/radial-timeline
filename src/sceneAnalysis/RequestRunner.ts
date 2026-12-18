@@ -27,11 +27,13 @@ export function createAiRunner(
     sceneName?: string,
     tripletInfo?: { prev: string; current: string; next: string },
     onUsage?: PulseUsageObserver,
-    shouldAbort?: () => boolean
+    shouldAbort?: () => boolean,
+    activityJobId?: number
   ) => Promise<AiProviderResponse>,
   onUsage?: PulseUsageObserver,
-  shouldAbort?: () => boolean
+  shouldAbort?: () => boolean,
+  activityJobId?: number
 ): AiRunner {
   return (userPrompt, subplotName, commandContext, sceneName, tripletInfo) =>
-    callAiProvider(plugin, vault, userPrompt, subplotName, commandContext, sceneName, tripletInfo, onUsage, shouldAbort);
+    callAiProvider(plugin, vault, userPrompt, subplotName, commandContext, sceneName, tripletInfo, onUsage, shouldAbort, activityJobId);
 }

@@ -99,6 +99,24 @@ describe('Onboarding AI stages and Stop', () => {
         expect(onBatchStop).toHaveBeenCalledExactlyOnceWith({ reason: 'auth', message: describeBatchStop('auth') });
     });
 
+    it('keeps subplot labels in the partial book when a batch stops itself', async () => {
+        const first = { sourceRef: 'scene-1.md', frontmatter: { Subplot: ['Signal'] }, flags: [] };
+        const reuse = new Map([[first.sourceRef, first as never]]); // SAFE: reused scene in a paused session
+        run.mockResolvedValue(failed('auth'));
+        const proposals = await service().extractScenes(model(3), null, { reuse });
+        expect(proposals[0].frontmatter?.Subplot).toEqual(['Signal']);
+    });
+
+    it('retains later paid proposals when a resumed extraction is interrupted again', async () => {
+        const controller = new AbortController();
+        const prior = { sourceRef: 'scene-3.md', frontmatter: { Class: 'Scene' } };
+        const reuse = new Map([[prior.sourceRef, prior as never]]); // SAFE: only the cache key and successful frontmatter matter
+        run.mockImplementationOnce(async () => { controller.abort(); throw new Error('Stopped'); });
+        const proposals = await service().extractScenes(model(3), null, { signal: controller.signal, reuse });
+        expect(run).toHaveBeenCalledTimes(1);
+        expect(proposals).toContain(prior);
+    });
+
     it('after it stops itself, the window keeps the session to resume instead of opening Review', () => {
         const source = readFileSync(resolve(process.cwd(), 'src/modals/OnboardingModal.ts'), 'utf8');
         // The branch that handles a stop, named by its own comment so no other check of the stop matches.

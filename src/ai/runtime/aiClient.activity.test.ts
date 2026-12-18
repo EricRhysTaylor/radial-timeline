@@ -48,18 +48,18 @@ describe('AI client and the AI activity record', () => {
 
     it('counts a request for the run that sent it, and for no other run', async () => {
         const { plugin, aiActivity } = makePlugin(true);
-        aiActivity.begin({ name: 'Gossamer', features: ['Gossamer'] });
+        const owner = aiActivity.begin({ name: 'Gossamer', features: ['Gossamer'] });
         aiActivity.begin({ name: 'Runtime AI', features: ['RuntimeAI'], total: 12 });
-        await new AIClient(plugin).run(gossamerRequest(plugin));
+        await new AIClient(plugin).run({ ...gossamerRequest(plugin), activityJobId: owner.id });
         expect(send).toHaveBeenCalledTimes(1);
         expect(aiActivity.running().map(job => [job.name, job.callsSent])).toEqual([['Gossamer', 1], ['Runtime AI', 0]]);
     });
 
     it('prices the call when it comes back, for the run that sent it and for today', async () => {
         const { plugin, aiActivity } = makePlugin(true);
-        aiActivity.begin({ name: 'Gossamer', features: ['Gossamer'] });
+        const owner = aiActivity.begin({ name: 'Gossamer', features: ['Gossamer'] });
         aiActivity.begin({ name: 'Runtime AI', features: ['RuntimeAI'], total: 12 });
-        const result = await new AIClient(plugin).run(gossamerRequest(plugin));
+        const result = await new AIClient(plugin).run({ ...gossamerRequest(plugin), activityJobId: owner.id });
         // The same pricing the run's log uses, on the tokens the provider reported.
         const expected = runUsageCost('anthropic', result.modelResolved, { inputTokens: 80, outputTokens: 128_000 });
         expect(expected).toBeGreaterThan(0);
@@ -72,8 +72,8 @@ describe('AI client and the AI activity record', () => {
     it('a rejected key is counted as sent and costs nothing', async () => {
         send.mockResolvedValue({ status: 401, json: { error: { type: 'authentication_error', message: 'invalid x-api-key' } }, text: '', headers: {}, retryCount: 0 });
         const { plugin, aiActivity } = makePlugin(true);
-        aiActivity.begin({ name: 'Gossamer', features: ['Gossamer'] });
-        const result = await new AIClient(plugin).run(gossamerRequest(plugin));
+        const owner = aiActivity.begin({ name: 'Gossamer', features: ['Gossamer'] });
+        const result = await new AIClient(plugin).run({ ...gossamerRequest(plugin), activityJobId: owner.id });
         expect(result.aiStatus).toBe('auth');
         expect(aiActivity.running()[0].callsSent).toBe(1);
         expect(aiActivity.today()).toEqual({ costUSD: 0, pricedCalls: 0, unknownCalls: 0 });
@@ -82,8 +82,8 @@ describe('AI client and the AI activity record', () => {
     it('a call cut off after it left is counted as not known, never as free', async () => {
         send.mockRejectedValue(new Error('Provider response connection ended before completion.'));
         const { plugin, aiActivity } = makePlugin(true);
-        aiActivity.begin({ name: 'Gossamer', features: ['Gossamer'] });
-        const result = await new AIClient(plugin).run(gossamerRequest(plugin)).catch((error: unknown) => error);
+        const owner = aiActivity.begin({ name: 'Gossamer', features: ['Gossamer'] });
+        const result = await new AIClient(plugin).run({ ...gossamerRequest(plugin), activityJobId: owner.id }).catch((error: unknown) => error);
         expect(send).toHaveBeenCalled();
         // However the failure reaches the run, the call is on the record.
         expect(result).toBeTruthy();
@@ -105,10 +105,34 @@ describe('AI client and the AI activity record', () => {
         logged.mockRestore();
     });
 
+    it('attributes a provider call only to its own job even with two windows of the same feature', async () => {
+        const { plugin, aiActivity } = makePlugin(true);
+        const first = aiActivity.begin({ name: 'Book I', features: ['Gossamer'] });
+        const second = aiActivity.begin({ name: 'Book II', features: ['Gossamer'] });
+        const client = new AIClient(plugin);
+        await client.run({ ...gossamerRequest(plugin), activityJobId: second.id });
+        expect(send).toHaveBeenCalledTimes(1);
+        expect(aiActivity.running().map(job => job.callsSent)).toEqual([0, 1]);
+        const paid = aiActivity.today();
+        expect(paid.pricedCalls).toBe(1);
+        expect(aiActivity.running().map(job => job.spend.pricedCalls)).toEqual([0, 1]);
+        expect(aiActivity.running()[1].spend).toEqual(paid);
+        // A manual request during either run belongs only to the day.
+        await client.run(gossamerRequest(plugin));
+        expect(send).toHaveBeenCalledTimes(2);
+        expect(aiActivity.today().pricedCalls).toBe(2);
+        expect(aiActivity.running().map(job => job.spend.pricedCalls)).toEqual([0, 1]);
+        expect(aiActivity.running().map(job => job.callsSent)).toEqual([0, 1]);
+        first.end('stopped');
+        expect(aiActivity.noteCallSent('Gossamer', first.id)).toEqual([]);
+        expect(aiActivity.noteCallSent('RuntimeAI', second.id)).toEqual([]);
+        expect(aiActivity.running()[0].callsSent).toBe(1);
+    });
+
     it('does not count a request that never leaves', async () => {
         const { plugin, aiActivity } = makePlugin(false);
-        aiActivity.begin({ name: 'Gossamer', features: ['Gossamer'] });
-        await new AIClient(plugin).run(gossamerRequest(plugin));
+        const owner = aiActivity.begin({ name: 'Gossamer', features: ['Gossamer'] });
+        await new AIClient(plugin).run({ ...gossamerRequest(plugin), activityJobId: owner.id });
         expect(send).not.toHaveBeenCalled();
         expect(aiActivity.running()[0].callsSent).toBe(0);
     });

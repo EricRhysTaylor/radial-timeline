@@ -1,6 +1,8 @@
 import type { BookDesignerTemplate, BookDesignerSceneAssignment } from '../types/settings';
 import { safeTitle, shortTitle, splitNumberPrefix } from '../utils/noteTitle';
 import { splitTemplateFields } from '../utils/templateMerge';
+import { compareManuscriptTitles } from '../utils/sceneHelpers';
+import { readSharedChapterTitle } from '../utils/timelineChapters';
 import { yamlScalar } from '../utils/frontmatterText';
 import { generateSceneContent } from '../utils/sceneGenerator';
 import { ensureReferenceIdTemplateFrontmatter } from '../utils/sceneIds';
@@ -63,6 +65,21 @@ export function planEntries(draft: BuilderDraft, names: Map<number,string>, exis
         planned.push({ ...row, number: next++ });
     }
     return planned;
+}
+
+/** Property chapters inherit forward until the next title, even across unnumbered notes. */
+export function regroupedScene(rows: BuilderEntry[], scenes: { name: string; rawFrontmatter?: Record<string, unknown> }[]) {
+    const openings = rows.filter(row => row.opensChapter && !row.chapter?.folder);
+    if (!openings.length) return;
+    const events = [
+        ...openings.map(row => ({ name: row.number + ' ' + row.name, added: true, starts: true })),
+        ...scenes.map(scene => ({ name: scene.name, added: false, starts: !!readSharedChapterTitle(scene.rawFrontmatter) }))
+    ].sort((a, b) => compareManuscriptTitles(a.name, b.name));
+    let inNewChapter = false;
+    for (const event of events) {
+        if (event.starts) inNewChapter = event.added;
+        else if (inNewChapter) return event.name;
+    }
 }
 
 export function renderEntry(template: string, draft: BuilderDraft, row: BuilderEntry, when: string) {

@@ -230,7 +230,7 @@ export async function processScenes(
                 // AI mode: send scene to AI for estimation
                 modal.startScene(scenes.indexOf(scene) + 1);
                 modal.setStatusMessage(t('sceneAnalysis.runtime.notices.aiAnalyzing', { title: scene.title }));
-                const aiResult = await estimateSceneWithAi(plugin, scene, localResult, runtimeSettings, shouldAbort);
+                const aiResult = await estimateSceneWithAi(plugin, scene, localResult, runtimeSettings, shouldAbort, modal.activityJobId);
                 if (typeof modal.setAiAdvancedContext === 'function') {
                     modal.setAiAdvancedContext(aiResult.advancedContext ?? null);
                 }
@@ -336,7 +336,8 @@ async function estimateSceneWithAi(
     scene: SceneToProcess,
     localResult: ReturnType<typeof estimateRuntime>,
     settings: ReturnType<typeof getRuntimeSettings>,
-    shouldAbort: () => boolean
+    shouldAbort: () => boolean,
+    activityJobId?: number
 ): Promise<SceneAiResult> {
     const contentType = settings.contentType || 'novel';
     const isScreenplay = contentType === 'screenplay';
@@ -392,7 +393,7 @@ Return JSON only: {"runtimeSeconds": number, "reasoning": "brief explanation"}`;
                 jsonStrict: true
             },
             // Stop cuts the call off instead of waiting for the answer.
-            shouldAbort
+            activityJobId, shouldAbort
         });
 
         if (run.aiStatus !== 'success' || !run.content) {

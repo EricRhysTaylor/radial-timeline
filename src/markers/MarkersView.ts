@@ -3,7 +3,7 @@ import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { sanitizeFileName } from '../onboarding/paths';
 import { liveSceneSource } from '../sceneTime/SceneTimePopover';
-import { getActiveBook } from '../utils/books';
+import { getActiveBook, getSagaBooks } from '../utils/books';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { openOrRevealFile, revealHighlight, type OpenMatchHighlight } from '../utils/fileUtils';
 import { isPathInFolderScope } from '../utils/pathScope';
@@ -14,7 +14,7 @@ import { buildMarkerWheel, inBookOrder, markerColor, markerDot, type WheelMarker
 import { createMarkerSketch } from './createMarkerSketch';
 import { MarkerStore } from './MarkerStore';
 import { formatMarkerExport, locatePassage, ManuscriptMarker, uniqueScene } from './model';
-import { bookNotes, booksForFile, describeError, findEditorView, MarkerScene, proseBody, selectedPassage } from './sceneContext';
+import { bookNotes, callbackScenes, booksForFile, describeError, findEditorView, MarkerScene, proseBody, selectedPassage } from './sceneContext';
 import { createModalBar } from '../ui/modalBar';
 
 export const MARKERS_VIEW_TYPE = 'radial-timeline-markers';
@@ -204,7 +204,10 @@ export class MarkersView extends ItemView {
 
     private refreshIfRelevant(path: string, scenesChanged: boolean): void {
         const book = this.book;
-        if (book && isPathInFolderScope(path, book.sourceFolder)) this.refresh(scenesChanged);
+        if (!book) return;
+        if (isPathInFolderScope(path, book.sourceFolder)) this.refresh(scenesChanged);
+        else if (scenesChanged && this.store.list().some(m => m.linkedSceneId && m.bookFolder === normalizePath(book.sourceFolder))
+            && booksForFile(path, getSagaBooks(this.plugin.settings)).length) this.refresh(false);
     }
 
     /** Redraw soon; read the book's scenes again first when they changed or another book is now showing. */
@@ -284,11 +287,17 @@ export class MarkersView extends ItemView {
         const markers = inBookOrder(this.store.list().filter(marker => marker.bookFolder === folder),
             id => sceneFor(id) ? (indexOf(id) ?? 'unplaced') : 'missing', placed.size); // SAFE: a scene that is not on the timeline sorts after placed scenes
         if (this.selectedId && !markers.some(marker => marker.id === this.selectedId)) this.selectedId = null;
+        const callbacks = callbackScenes(this.plugin, folder, notes,
+            new Set(markers.flatMap(marker => marker.linkedSceneId ? [marker.linkedSceneId] : [])));
+        const callbackIndex = (id: string | null) => {
+            const target = id ? callbacks.get(id) : undefined;
+            return target ? placed.get(target.file.path) ?? null : null;
+        };
         const wheelMarkers: WheelMarker[] = markers.map((marker, position) => ({
             id: marker.id,
             number: position + 1,
             source: indexOf(marker.sourceSceneId) ?? null,
-            linked: indexOf(marker.linkedSceneId) ?? null,
+            linked: callbackIndex(marker.linkedSceneId),
         }));
 
         const header = body.createEl('header', { cls: 'ert-marker-header' });
@@ -306,7 +315,7 @@ export class MarkersView extends ItemView {
                     const snapshot = formatMarkerExport(bookTitle, t('markers.snapshot'), t('markers.linked'),
                         markers.map(marker => ({
                             marker, source: this.label(sceneFor(marker.sourceSceneId)),
-                            linked: marker.linkedSceneId ? this.label(sceneFor(marker.linkedSceneId)) : undefined,
+                            linked: marker.linkedSceneId ? this.label(callbacks.get(marker.linkedSceneId)) : undefined,
                         })));
                     this.perform(this.store.export(stem + ' - Markers', snapshot)
                         .then(file => new Notice(t('markers.exported', { path: file.path }))));
@@ -337,7 +346,7 @@ export class MarkersView extends ItemView {
         for (const marker of list) {
             const number = showsWheel ? markers.indexOf(marker) + 1 : undefined;
             this.renderMarker(body, marker, sceneFor(marker.sourceSceneId),
-                marker.linkedSceneId ? sceneFor(marker.linkedSceneId) : undefined, notes, number);
+                marker.linkedSceneId ? callbacks.get(marker.linkedSceneId) : undefined, notes, number);
         }
         body.scrollTop = priorScroll;
         if (focusedBadge) body.querySelector<HTMLElement>(`button[data-marker-id="${CSS.escape(focusedBadge)}"]`)?.focus({ preventScroll: true });
@@ -578,6 +587,14 @@ export class MarkersView extends ItemView {
             if (!available.length && !create) { new Notice(t('markers.noTargets')); return; }
             new MarkerScenePicker(this.app, available, scene => {
                 if (!scene.id) return;
+                if (!asSource) {
+                    const fresh = bookNotes(this.plugin, marker.bookFolder);
+                    const target = callbackScenes(this.plugin, marker.bookFolder, fresh, new Set([scene.id])).get(scene.id);
+                    if (target?.file !== scene.file || target.kind !== 'Scene') {
+                        new Notice(t('markers.changed'));
+                        return;
+                    }
+                }
                 const changes = asSource
                     ? { sourceSceneId: scene.id, linkedSceneId: marker.linkedSceneId === scene.id ? null : marker.linkedSceneId }
                     : { linkedSceneId: scene.id };

@@ -149,7 +149,7 @@ export function buildTodayView(today: AiSpend, running: readonly AiJobSnapshot[]
     };
     const run = runInView(running, ended, localDay(now));
     if (!run || today.costUSD < SMALLEST_SHOWN_USD) return view;
-    // Two runs that both counted one call would add up to more than the day.
+    // Guard against rounding when summing concurrent runs in a different order.
     const runCost = Math.min(run.costUSD, today.costUSD);
     const restCost = today.costUSD - runCost;
     const rest = restCost < SMALLEST_SHOWN_USD ? null : todayPart(t('ui.aiActivity.spend.today.rest'), restCost);

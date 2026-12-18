@@ -45,12 +45,12 @@ describe('AI activity record', () => {
     it('counts a call only for the run that sends that feature', () => {
         const { activity } = record();
         const runtime = activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'], total: 12 });
-        activity.begin({ name: 'Gossamer', features: ['Gossamer'] });
+        const gossamer = activity.begin({ name: 'Gossamer', features: ['Gossamer'] });
         runtime.setProgress(3);
-        activity.noteCallSent('RuntimeAI');
-        activity.noteCallSent('RuntimeAI');
-        activity.noteCallSent('RuntimeAI');
-        activity.noteCallSent('Gossamer');
+        activity.noteCallSent('RuntimeAI', runtime.id);
+        activity.noteCallSent('RuntimeAI', runtime.id);
+        activity.noteCallSent('RuntimeAI', runtime.id);
+        activity.noteCallSent('Gossamer', gossamer.id);
         activity.noteCallSent('TimelineAuditAI');
         const [first, second] = activity.running();
         expect(first.callsSent).toBe(3);
@@ -133,7 +133,7 @@ describe('AI activity record', () => {
         const leave = activity.onChange(listener);
         const job = activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'], total: 2 });
         job.setProgress(1);
-        activity.noteCallSent('RuntimeAI');
+        activity.noteCallSent('RuntimeAI', job.id);
         job.end('finished');
         expect(listener).toHaveBeenCalledTimes(4);
         leave();

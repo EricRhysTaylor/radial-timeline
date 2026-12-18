@@ -90,11 +90,11 @@ describe('AI activity icon in the status bar', () => {
         const openWindow = vi.fn();
         const runtime = activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'], total: 12, stop, openWindow });
         runtime.setProgress(3);
-        activity.noteCallSent('RuntimeAI');
-        activity.noteCallSent('RuntimeAI');
-        activity.noteCallSent('RuntimeAI');
-        activity.begin({ name: 'Gossamer', features: ['Gossamer'] });
-        activity.noteCallSent('Gossamer');
+        activity.noteCallSent('RuntimeAI', runtime.id);
+        activity.noteCallSent('RuntimeAI', runtime.id);
+        activity.noteCallSent('RuntimeAI', runtime.id);
+        const gossamer = activity.begin({ name: 'Gossamer', features: ['Gossamer'] });
+        activity.noteCallSent('Gossamer', gossamer.id);
         advance(42_000);
         expect(chip.content).toBe('2 AI jobs');
 
@@ -129,7 +129,7 @@ describe('AI activity icon in the status bar', () => {
         const title = panel()?.find('ert-ai-activity-panel__title')[0];
 
         job.setProgress(4);
-        activity.noteCallSent('RuntimeAI');
+        activity.noteCallSent('RuntimeAI', job.id);
         expect(panel()?.content).toContain('Scene 4 of 12. 1 call sent.');
         expect(panel()?.find('ert-ai-activity-job__bar-fill')[0].cssProps['--ert-ai-bar-width']).toBe('33%');
         // The very same elements: nothing was rebuilt under the pointer.
@@ -266,7 +266,7 @@ describe('AI activity icon in the status bar', () => {
         const { activity, chip, panel, plainButton } = setup();
         const job = activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'], total: 12, stop: vi.fn() });
         job.setProgress(1);
-        const sent = activity.noteCallSent('RuntimeAI');
+        const sent = activity.noteCallSent('RuntimeAI', job.id);
         chip.click();
         // Nothing has cost anything yet: no total, and no note about how it is worked out.
         expect(panel()?.content).toBe('AI activity Runtime AI 0:00 Scene 1 of 12. 1 call sent. Stop Open AI log');
@@ -284,7 +284,7 @@ describe('AI activity icon in the status bar', () => {
         expect(plainButton('Stop')).toBe(stop);
 
         job.setProgress(2);
-        activity.noteCallFinished(activity.noteCallSent('RuntimeAI'), { kind: 'unknown' });
+        activity.noteCallFinished(activity.noteCallSent('RuntimeAI', job.id), { kind: 'unknown' });
         job.end('stopped');
         expect(panel()?.content).toBe(
             'AI activity No AI job is running. Last: Runtime AI, just now. Stopped. $0.021 in 1 call. The cost of 1 call is not known. '
@@ -315,7 +315,7 @@ describe('AI activity icon in the status bar', () => {
         expect(hidden('key')).toEqual([false, true]);
         const stop = plainButton('Stop');
 
-        activity.noteCallFinished(activity.noteCallSent('RuntimeAI'), { kind: 'priced', costUSD: 0.0045 });
+        activity.noteCallFinished(activity.noteCallSent('RuntimeAI', job.id), { kind: 'priced', costUSD: 0.0045 });
         expect(part('bar')[0].cssProps['--ert-ai-run-share']).toBe('37%');
         expect(part('bar')[0].getAttribute('aria-hidden')).toBe('true');
         expect(hidden('part')).toEqual([false, false]);
@@ -332,8 +332,8 @@ describe('AI activity icon in the status bar', () => {
     it('the only run of the day fills the bar, with no part for the rest of today', () => {
         const { activity, chip, panel } = setup();
         const part = (name: string) => panel()!.find(`ert-ai-activity-panel__today-${name}`);
-        activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'], total: 6 });
-        activity.noteCallFinished(activity.noteCallSent('RuntimeAI'), { kind: 'priced', costUSD: 0.0045 });
+        const job = activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'], total: 6 });
+        activity.noteCallFinished(activity.noteCallSent('RuntimeAI', job.id), { kind: 'priced', costUSD: 0.0045 });
         chip.click();
         expect(part('bar')[0].cssProps['--ert-ai-run-share']).toBe('100%');
         expect(part('part').map(el => el.hasClass('is-empty'))).toEqual([true, false]);
@@ -345,7 +345,7 @@ describe('AI activity icon in the status bar', () => {
         const { activity, chip, panel } = setup();
         const part = (name: string) => panel()!.find(`ert-ai-activity-panel__today-${name}`);
         const summary = activity.begin({ name: 'Summary refresh', features: ['SummaryRefresh'], total: 9 });
-        activity.noteCallFinished(activity.noteCallSent('SummaryRefresh'), { kind: 'priced', costUSD: 0.31 });
+        activity.noteCallFinished(activity.noteCallSent('SummaryRefresh', summary.id), { kind: 'priced', costUSD: 0.31 });
         summary.end('stoppedItself', 'Stopped: the spending cap was reached.', 'spend_cap');
         // A later run that cost nothing: a local model.
         activity.begin({ name: 'Gossamer', features: ['Gossamer'] }).end('finished');

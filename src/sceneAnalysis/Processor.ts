@@ -317,7 +317,7 @@ async function runPulseQueue(
 
         const runAi = createAiRunner(plugin, vault, callAiProvider, report => {
             modal.recordPulseUsage(sceneNameForLog, report);
-        }, () => modal.isAborted());
+        }, () => modal.isAborted(), modal.activityJobId);
 
         // Calculate triplet metric and start progress bar animation
         const tripletMetric = getTripletMetric(triplet);

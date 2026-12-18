@@ -1102,7 +1102,8 @@ export class OnboardingModal extends Modal {
 
     const signal = this.abortController.signal;
     const batchStop: { stopped: BatchStop | null } = { stopped: null };
-    this.splitOutcomes = await this.withAiJob(() => this.service.proposeSplits(plans, {
+    this.splitOutcomes = await this.withAiJob(job => this.service.proposeSplits(plans, {
+      activityJobId: job.id,
       signal,
       onBatchStop: (stop) => { batchStop.stopped = stop; },
       onProgress: (current, total, title) => {
@@ -1156,7 +1157,7 @@ export class OnboardingModal extends Modal {
     const onBatchStop = (stop: BatchStop) => { batchStop.stopped = stop; };
     await this.withAiJob(async (job) => {
       // Survey is skipped on resume when one already exists.
-      this.survey = this.survey ?? await this.service.survey(model, { signal, onBatchStop });
+      this.survey = this.survey ?? await this.service.survey(model, { signal, onBatchStop, activityJobId: job.id });
 
       // Resume: scenes already extracted in an interrupted run are reused.
       const reuse = new Map(
@@ -1169,6 +1170,7 @@ export class OnboardingModal extends Modal {
       // ones an earlier run already read and paid for.
       if (batchStop.stopped || signal.aborted) return;
       this.proposals = await this.service.extractScenes(model, this.survey, {
+        activityJobId: job.id,
         signal,
         publishStage: this.publishStage,
         reuse,
@@ -1458,7 +1460,8 @@ export class OnboardingModal extends Modal {
 
       const signal = this.abortController.signal;
       const batchStop: { stopped: BatchStop | null } = { stopped: null };
-      this.entityProposals = await this.withAiJob(() => this.service.enrichEntities(this.proposals, {
+      this.entityProposals = await this.withAiJob(job => this.service.enrichEntities(this.proposals, {
+        activityJobId: job.id,
         kinds,
         generateSummaries: true,
         signal,

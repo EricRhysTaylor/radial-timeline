@@ -1,6 +1,6 @@
 # 9.1.0 release verification
 
-**Hold for review.** The merged baseline is `9f594653a` (#211), compared with `9.0.1`. The proposed safety changes on this branch need review before release. These checks do not authorize publishing.
+**Awaiting release review.** The candidate includes #216 at `8eaa32b5b` and the follow-up fixes through `bb5410ec0`. The original #211 baseline was `9f594653a`. The comparisons below start at `9.0.1`.
 
 ## Evidence for the release notes
 
@@ -23,13 +23,13 @@ Paths are relative to the Radial Timeline LLC folder. These are Obsidian Test ca
 
 ## Review and remaining decisions
 
-Reviewed by: Three independent read-only Codex reviewers assessed the changes from 9.0.1 through 9f594653a, covering persistence and file operations, AI, and the remaining UI, infrastructure and documentation. The reviewers for file operations and AI rechecked their respective fixes. Both cleared their original high-priority cases. Their follow-ups led to preserving session history on rollback and rechecking the displayed Runtime provider on confirmation.
+Reviewed by: Three independent read-only Codex reviewers assessed the changes from 9.0.1 through 9f594653a, covering persistence and file operations, AI, and the remaining UI, infrastructure and documentation. The reviewers for file operations and AI rechecked their respective fixes. Both cleared their original high-priority cases. Their follow-ups led to preserving session history on rollback and rechecking the displayed Runtime provider on confirmation. Two additional fresh reviewers checked the file and AI follow-ups against #216. Their findings led to mixed-case and nested-folder coverage, callback revalidation, preserving incomplete import state, counting only sent calls and correcting interrupted-run reporting.
 
 One-way doors: Scene Builder creates scene, sketch, chapter and optional beat notes. Designer writes ideas, marker notes and migration receipts. Repair moves the unchosen copy to Recovered copies. Settings restore replaces data.json and Sync can propagate it. Retention trashes older automatic backups. Pulse and Runtime can send manuscript text and write scene properties. Sample import adds files and calendar data. Eric’s review of the file changes and pictures remains required before publication.
 
-- **Proposed fixes in `9ea6cc50a`.** Filter legacy API keys and unknown credential fields on backup and restore. Check for incoming settings during restore. Keep an empty restored library empty. Reject unsafe chapter numbers. Stop Runtime when its book, AI permission or routing changes. The release draft now separates Saga, renders the image blocks separately and explains the scope of marker migration.
-- **Remaining file cases.** Check custom Class mappings in Designer, callback lookup after moving a setup between books, and existing unnumbered scenes following a newly added property-based chapter. Avoid adding property-based chapters to such a manuscript until grouping is verified.
-- **Remaining AI cases.** Verify reuse of paid results after repeated import interruptions, usage after stopping Locate passages or declining extra Inquiry work, Resume after declining a combined Google Omnibus run in developer tools, and counters for simultaneous jobs of the same type.
+- **Merged fixes in `9ea6cc50a`.** Filter legacy API keys and unknown credential fields on backup and restore. Check for incoming settings during restore. Keep an empty restored library empty. Reject unsafe chapter numbers. Stop Runtime when its book, AI permission or routing changes. The release draft now separates Saga, renders the image blocks separately and explains the scope of marker migration.
+- **File fixes in `9477dd318`.** Designer uses the active Class mapping. The sidebar and Markdown export resolve a unique callback in another included book. An ambiguous target cannot replace a valid link. Scene Builder stops before adding property chapters that would absorb an existing scene.
+- **AI fixes in `bb5410ec0`.** A paused import retains successful later proposals and waits to simplify subplots. Inquiry reports usage for completed requests when further work is declined or a chunk fails. A declined combined run keeps Resume available. Pulse and passage lookup preserve returned usage on Stop. Concurrent jobs count only their own calls.
 - **First trust.** A pre-opened Timetable tab can show an unknown view on first enabling plugins. Reopening the tab or restarting worked in the earlier comparison with 9.0.1. The first-trust issue was also seen on the merged build.
 - **Device coverage.** The two-copy test was a manual file replay, not an end-to-end Sync run. Live two-Mac testing remains deferred until the Studio is available. No live AI calls were made for this verification.
 
@@ -41,10 +41,21 @@ The branch build at `9ea6cc50a` passed all 18 deep gates. Vitest reported 9,105 
 
 Five new cases first failed on the merged baseline. These covered legacy credential bytes, an incoming change during backup and three changes to Runtime consent. After the fixes, 66 targeted tests passed, including unsafe scene numbering, a missing file during restore, an empty library and Sync during application of the copy. The settings check and disk write are separate operations. These tests do not establish atomic writes across machines.
 
-## Copied-vault check of the proposed fixes
+## Copied-vault check of the #216 safety fixes
 
 Obsidian Test 1.15.1 loaded the release-mode build with Sync and AI disabled in `Demo Vaults/Testing Vaults/2026-12-17 Codex verification final 910/Restore`. The plugin’s manual backup saved `showBackdropRing=true`. After a change to false, the plugin restored true in memory and on disk. The automatic pre-restore copy retained false. The files are in the copy’s `Radial Timeline/Recover/Settings` folder as `settings 2026-12-17 21.36.07 by hand.json` and `settings 2026-12-17 21.36.07 before restore.json`. A recursive comparison against the source test copy found no manuscript differences. Both test profiles were stopped.
 
-This record excludes the subsequent spend-meter PR #215. If the release tree changes, repeat the checks against the new candidate before tagging.
+## Follow-up verification after #216
+
+The code at `bb5410ec0` passed 306 focused tests across 15 suites, then all 18 deep gates. Vitest reported 9,117 passing tests, 2 expected failures and 56 skipped. Eight locale checks passed. Production and release-mode main.js, styles.css and manifest.json matched. The main.js SHA-256 was `c12856bac37e7101fb8a2a4c097d1cb5c22e166c22540c8a52a235bc1fc27c09`. Four PDF layouts and ten pricing entries passed. AI tests used fake provider responses, including interrupted paid calls. No live billing was tested.
+
+Obsidian Test 1.15.1 ran the release bundle on a fresh copy of the previous Faerie Queene test fixture with Sync and AI disabled. The files below are in `Demo Vaults/Testing Vaults/2026-12-17 Codex 910 edge checks`.
+
+- `Chapter protection.png` shows the warning naming Epilogue. This existing scene used lowercase `kind` with a `Kind` mapping. Review additions stopped the 30-scene, ten-chapter plan before creation.
+- `Saga alias.png` shows A forgotten promise, a marker with mixed-case `kInD`, with its echo in Book II and setup in Book III.
+- `Callback visible.png` shows both endpoints. The link targets were verified against the two distinct Canto I paths. The exported `Working/Radial Timeline/Markers/The Faerie Queene — Book III - Markers.md` includes the Book II callback.
+- After shutdown, a recursive comparison of `Before` and `Working/Manuscript` showed no differences. The disposable profile was stopped.
+
+This record excludes the spend meter in #215. A trial merge at `dc9b59e65` found three conflicts in activity and client code and tests. If combining the branches, preserve the sending job ID when recording both counts and costs. Repeat verification on the combined tree before tagging.
 
 The [daily audit](../engineering/audits/reports/2026-12-17-daily-control-tower.md) also passed all seven checks in no-record mode. Its version field reflects the current 9.0.1 manifest. Its automated ship rating does not cover the review decisions above.

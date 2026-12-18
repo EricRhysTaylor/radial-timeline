@@ -138,12 +138,17 @@ function sendProviderRequest(options: RequestUrlParam, control: AIRequestControl
     }
     return new Promise((resolve, reject) => {
         let settled = false;
+        // Nothing is written until the connection is open (for HTTPS, until
+        // the TLS handshake is done). A request that ends before then sent
+        // nothing, so it cannot have been charged.
+        let connected = false;
         const timeoutMs = requestTimeout(options, control);
         const finish = (error?: Error, response?: ProviderHttpResponse): void => {
             if (settled) return;
             settled = true;
             window.clearTimeout(deadline);
             window.clearInterval(permissionPoll);
+            control?.onRequestEnded?.(connected);
             if (error) reject(error);
             else if (response) resolve(response);
         };
@@ -232,6 +237,11 @@ function sendProviderRequest(options: RequestUrlParam, control: AIRequestControl
                 }
             };
             res.on('end', finishResponse);
+        });
+        req.on('socket', socket => {
+            // A connection kept from an earlier request is already open.
+            if (!socket.connecting) connected = true;
+            else socket.once(url.protocol === 'https:' ? 'secureConnect' : 'connect', () => { connected = true; });
         });
         req.on('error', error => finish(new ProviderTransportError(error.message)));
         const stop = (error: Error): void => { req.destroy(error); finish(error); };

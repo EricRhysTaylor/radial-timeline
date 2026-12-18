@@ -384,6 +384,11 @@ export interface AIRequestControl {
     assertActive: () => void;
     timeoutMs: number;
     retryPolicy: { maxAttempts: number; baseDelayMs: number };
+    /**
+     * The transport reports each request once it is over: whether a connection
+     * to the server was ever open. With none, nothing was sent.
+     */
+    onRequestEnded?: (connected: boolean) => void;
 }
 
 export interface GenerateTextRequest {

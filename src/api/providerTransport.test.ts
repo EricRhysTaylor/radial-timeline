@@ -169,6 +169,48 @@ describe('cloud transport lifecycle', () => {
 });
 
 const frame = (data: unknown) => `data: ${JSON.stringify(data)}\n\n`;
+describe('whether a cloud request ever connected', () => {
+    // A request that fails after Node hands it a socket in this state.
+    const failAfter = async (socketState: { connecting: boolean }, ...socketEvents: string[]) => {
+        const req = mockRequest();
+        const ended = vi.fn();
+        const result = requestProvider(options, control({ onRequestEnded: ended }));
+        const socket = Object.assign(new EventEmitter(), socketState);
+        req.emit('socket', socket);
+        for (const event of socketEvents) socket.emit(event);
+        req.emit('error', new Error('getaddrinfo ENOTFOUND api.anthropic.com'));
+        await expect(result).rejects.toThrow('ENOTFOUND');
+        return ended.mock.calls;
+    };
+
+    it('reports a request that failed before any connection as not connected', async () => {
+        expect(await failAfter({ connecting: true })).toEqual([[false]]);
+    });
+
+    it('does not count the TCP connection alone: nothing is written before the TLS handshake', async () => {
+        expect(await failAfter({ connecting: true }, 'connect')).toEqual([[false]]);
+        expect(await failAfter({ connecting: true }, 'connect', 'secureConnect')).toEqual([[true]]);
+    });
+
+    it('counts a connection kept from an earlier request as open', async () => {
+        expect(await failAfter({ connecting: false })).toEqual([[true]]);
+    });
+
+    it('reports a request stopped before it connected as not connected', async () => {
+        vi.useFakeTimers();
+        let allowed = true;
+        const req = mockRequest();
+        const ended = vi.fn();
+        const result = requestProvider(options, control({ onRequestEnded: ended, assertActive: () => { if (!allowed) throw new Error('AI request cancelled'); } }));
+        req.emit('socket', Object.assign(new EventEmitter(), { connecting: true }));
+        const rejected = expect(result).rejects.toThrow('AI request cancelled');
+        allowed = false;
+        await vi.advanceTimersByTimeAsync(600);
+        await rejected;
+        expect(ended.mock.calls).toEqual([[false]]);
+    });
+});
+
 describe('Anthropic streamed response integrity', () => {
     it('assembles text, citations, stop reason, and input/output usage', () => {
         const stream = [

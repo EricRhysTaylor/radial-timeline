@@ -16,6 +16,46 @@ afterEach(async () => {
     server = undefined;
 });
 
+describe('whether a request ever connected, on real sockets', () => {
+    const listen = async (handler: Parameters<typeof createServer>[1]): Promise<number> => {
+        server = createServer(handler);
+        server.listen(0, '127.0.0.1');
+        await once(server, 'listening');
+        const address = server.address();
+        if (!address || typeof address === 'string') throw new Error('Test server has no TCP address');
+        return address.port;
+    };
+    const send = (port: number, ended: boolean[]) => requestProvider({
+        url: `http://127.0.0.1:${port}/v1/chat/completions`, method: 'POST', body: '{}', headers: { 'Content-Type': 'application/json' }
+    }, {
+        assertActive: () => undefined, timeoutMs: 5000, retryPolicy: { maxAttempts: 1, baseDelayMs: 0 },
+        onRequestEnded: connected => { ended.push(connected); }
+    }, { allowHttp: true });
+
+    it('reports an answered request as connected', async () => {
+        const port = await listen((_req, res) => { res.setHeader('Content-Type', 'application/json'); res.end('{}'); });
+        const ended: boolean[] = [];
+        expect((await send(port, ended)).status).toBe(200);
+        expect(ended).toEqual([true]);
+    });
+
+    it('reports a request the server dropped unanswered as connected: it may have been read', async () => {
+        const port = await listen(req => { req.socket.destroy(); });
+        const ended: boolean[] = [];
+        await expect(send(port, ended)).rejects.toThrow();
+        expect(ended).toEqual([true]);
+    });
+
+    it('reports a request to an address where nothing listens as not connected', async () => {
+        const port = await listen(() => undefined);
+        await new Promise<void>((resolve, reject) => server!.close(error => error ? reject(error) : resolve()));
+        server = undefined;
+        const ended: boolean[] = [];
+        await expect(send(port, ended)).rejects.toThrow('ECONNREFUSED');
+        expect(ended).toEqual([false]);
+    });
+});
+
 describe('provider request body framing', () => {
     const manuscript = JSON.stringify({ text: 'The café lantern — 海' });
     it.each([

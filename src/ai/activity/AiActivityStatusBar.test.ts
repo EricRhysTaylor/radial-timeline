@@ -293,39 +293,43 @@ describe('AI activity icon in the status bar', () => {
         );
     });
 
-    it('today\'s bar draws the run as its part of the day, and hides when there is no run to pick out', () => {
+    it('today\'s bar draws the run as its part of the day, and holds the run\'s place before its first cost', () => {
         const { activity, chip, panel, plainButton } = setup();
         const part = (name: string) => panel()!.find(`ert-ai-activity-panel__today-${name}`);
+        const hidden = (name: string) => part(name).map(el => el.hasClass('is-empty'));
         // A call from earlier today, sent by no run on the icon.
         activity.noteCallFinished([], { kind: 'priced', costUSD: 0.0076 });
         const job = activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'], total: 6, stop: vi.fn() });
         chip.click();
-        // The day has a cost and the run has none yet: the total shows, the bar does not.
+        // The run has cost nothing yet. The bar is already there, all "Rest of today",
+        // so the run's first cost does not push the Stop button away from the pointer.
         expect(panel()?.content).toBe(
             'AI activity Runtime AI 0:00 Starting. Stop '
-            + 'Today $0.0076 1 call in this vault, on this computer. '
+            + 'Today $0.0076 1 call in this vault, on this computer. Rest of today $0.0076 '
             + 'Worked out from token counts. Your provider\'s bill may differ. Open AI log'
         );
-        expect(part('bar')[0].hasClass('is-empty')).toBe(true);
-        expect(part('legend')[0].hasClass('is-empty')).toBe(true);
+        expect(hidden('bar')).toEqual([false]);
+        expect(hidden('legend')).toEqual([false]);
+        // The rest of today, then the run: in the bar and under it.
+        expect(hidden('part')).toEqual([false, true]);
+        expect(hidden('key')).toEqual([false, true]);
         const stop = plainButton('Stop');
 
         activity.noteCallFinished(activity.noteCallSent('RuntimeAI'), { kind: 'priced', costUSD: 0.0045 });
-        expect(part('bar')[0].hasClass('is-empty')).toBe(false);
         expect(part('bar')[0].cssProps['--ert-ai-run-share']).toBe('37%');
         expect(part('bar')[0].getAttribute('aria-hidden')).toBe('true');
-        expect(part('part').map(el => el.hasClass('is-empty'))).toEqual([false, false]);
-        expect(part('legend')[0].content).toBe('Earlier today $0.0076 This run $0.0045');
+        expect(hidden('part')).toEqual([false, false]);
+        expect(hidden('key')).toEqual([false, false]);
+        expect(part('legend')[0].content).toBe('Rest of today $0.0076 This run $0.0045');
         expect(part('total')[0].content).toBe('$0.012');
-        // The bar came in without rebuilding the Stop button under the pointer.
         expect(plainButton('Stop')).toBe(stop);
 
         job.end('finished');
-        expect(part('legend')[0].content).toBe('Earlier today $0.0076 Last run $0.0045');
+        expect(part('legend')[0].content).toBe('Rest of today $0.0076 Last run $0.0045');
         expect(part('bar')[0].cssProps['--ert-ai-run-share']).toBe('37%');
     });
 
-    it('the only run of the day fills the bar, with no earlier part', () => {
+    it('the only run of the day fills the bar, with no part for the rest of today', () => {
         const { activity, chip, panel } = setup();
         const part = (name: string) => panel()!.find(`ert-ai-activity-panel__today-${name}`);
         activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'], total: 6 });
@@ -335,6 +339,36 @@ describe('AI activity icon in the status bar', () => {
         expect(part('part').map(el => el.hasClass('is-empty'))).toEqual([true, false]);
         expect(part('key').map(el => el.hasClass('is-empty'))).toEqual([true, false]);
         expect(part('legend')[0].content).toBe('This run $0.0045');
+    });
+
+    it('the bar and the Last line name the same run, and the bar goes when there is no run to pick out', () => {
+        const { activity, chip, panel } = setup();
+        const part = (name: string) => panel()!.find(`ert-ai-activity-panel__today-${name}`);
+        const summary = activity.begin({ name: 'Summary refresh', features: ['SummaryRefresh'], total: 9 });
+        activity.noteCallFinished(activity.noteCallSent('SummaryRefresh'), { kind: 'priced', costUSD: 0.31 });
+        summary.end('stoppedItself', 'Stopped: the spending cap was reached.', 'spend_cap');
+        // A later run that cost nothing: a local model.
+        activity.begin({ name: 'Gossamer', features: ['Gossamer'] }).end('finished');
+        chip.click();
+        // The run that stopped itself has not been looked at, so the panel names it, twice.
+        expect(panel()?.content).toBe(
+            'AI activity No AI job is running. Last: Summary refresh, just now. Stopped itself. $0.310 in 1 call. '
+            + 'Stopped: the spending cap was reached. '
+            + 'Today $0.310 1 call in this vault, on this computer. Last run $0.310 '
+            + 'Worked out from token counts. Your provider\'s bill may differ. Open AI log'
+        );
+        expect(part('bar')[0].cssProps['--ert-ai-run-share']).toBe('100%');
+
+        // Closed and opened again: the stop has been seen, and the last run is Gossamer, which cost nothing.
+        chip.click();
+        chip.click();
+        expect(panel()?.content).toBe(
+            'AI activity No AI job is running. Last: Gossamer, just now. Finished. '
+            + 'Today $0.310 1 call in this vault, on this computer. '
+            + 'Worked out from token counts. Your provider\'s bill may differ. Open AI log'
+        );
+        expect(part('bar')[0].hasClass('is-empty')).toBe(true);
+        expect(part('legend')[0].hasClass('is-empty')).toBe(true);
     });
 
     it('keeps the panel and the stopped icon when Settings cannot open', () => {

@@ -22,7 +22,7 @@ function barWidth(job: AiJobSnapshot): string {
 }
 
 /** The parts of today's block that change as calls come back. */
-type TodayEls = Record<'block' | 'label' | 'total' | 'calls' | 'bar' | 'earlierPart' | 'legend' | 'earlierKey' | 'runKey' | 'caveat', HTMLElement>;
+type TodayEls = Record<'block' | 'label' | 'total' | 'calls' | 'bar' | 'restPart' | 'runPart' | 'legend' | 'restKey' | 'runKey' | 'caveat', HTMLElement>;
 
 /**
  * The status bar icon for running AI jobs, and the panel a click opens.
@@ -189,22 +189,26 @@ export class AiActivityStatusBar {
     private updateToday(): void {
         const els = this.todayEls;
         if (!els) return;
-        const view = buildTodayView(this.activity.today(), this.activity.running(), this.activity.last(), this.now());
+        // The same ended run as the "Last:" line, so the two never name different runs.
+        const view = buildTodayView(this.activity.today(), this.activity.running(), this.endedToShow(), this.now());
         els.block.toggleClass('is-empty', !view);
         els.label.setText(view ? t('ui.aiActivity.spend.today.label') : '');
         els.total.setText(view?.total ?? ''); // SAFE: no cost today means no text, and the block is hidden
         els.calls.setText(view?.calls ?? ''); // SAFE: as above
         els.caveat.setText(view ? t('ui.aiActivity.spend.caveat') : '');
         // The bar shows a run as a part of the day. With no run to pick out it would be one plain block.
-        const run = view?.run ?? null; // SAFE: no cost today means no run to draw
-        const earlier = view?.earlier ?? null; // SAFE: as above
-        els.bar.toggleClass('is-empty', !run);
-        els.legend.toggleClass('is-empty', !run);
-        els.bar.setCssProps({ '--ert-ai-run-share': `${run ? run.percent : 100}%` });
-        els.earlierPart.toggleClass('is-empty', !earlier);
-        els.earlierKey.toggleClass('is-empty', !earlier);
-        els.earlierKey.setText(earlier ?? ''); // SAFE: no earlier part means no text
-        els.runKey.setText(run ? run.label : '');
+        const bar = view?.bar ?? null; // SAFE: no cost today means no bar
+        const run = bar?.run ?? null; // SAFE: no bar means no run part
+        const rest = bar?.rest ?? null; // SAFE: no bar means no part for the rest of today
+        els.bar.toggleClass('is-empty', !bar);
+        els.legend.toggleClass('is-empty', !bar);
+        els.bar.setCssProps({ '--ert-ai-run-share': `${bar ? bar.runPercent : 0}%` });
+        els.restPart.toggleClass('is-empty', !rest);
+        els.restKey.toggleClass('is-empty', !rest);
+        els.restKey.setText(rest ?? ''); // SAFE: no part means no text
+        els.runPart.toggleClass('is-empty', !run);
+        els.runKey.toggleClass('is-empty', !run);
+        els.runKey.setText(run ?? ''); // SAFE: no part means no text
     }
 
     private renderChip(): void {
@@ -285,13 +289,13 @@ export class AiActivityStatusBar {
         const calls = block.createDiv({ cls: 'ert-ai-activity-panel__note' });
         // The words beside the bar say everything it shows.
         const bar = block.createDiv({ cls: 'ert-ai-activity-panel__today-bar', attr: { 'aria-hidden': 'true' } });
-        const earlierPart = bar.createDiv({ cls: 'ert-ai-activity-panel__today-part is-earlier' });
-        bar.createDiv({ cls: 'ert-ai-activity-panel__today-part is-run' });
+        const restPart = bar.createDiv({ cls: 'ert-ai-activity-panel__today-part is-rest' });
+        const runPart = bar.createDiv({ cls: 'ert-ai-activity-panel__today-part is-run' });
         const legend = block.createDiv({ cls: 'ert-ai-activity-panel__today-legend' });
-        const earlierKey = legend.createSpan({ cls: 'ert-ai-activity-panel__today-key is-earlier' });
+        const restKey = legend.createSpan({ cls: 'ert-ai-activity-panel__today-key is-rest' });
         const runKey = legend.createSpan({ cls: 'ert-ai-activity-panel__today-key is-run' });
         const caveat = block.createDiv({ cls: 'ert-ai-activity-panel__note' });
-        return { block, label, total, calls, bar, earlierPart, legend, earlierKey, runKey, caveat };
+        return { block, label, total, calls, bar, restPart, runPart, legend, restKey, runKey, caveat };
     }
 
     /** The panel, and the stop it shows, stay if Settings could not open. */

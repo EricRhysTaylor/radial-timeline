@@ -11,7 +11,7 @@
  */
 
 import type { BatchStopReason } from '../runtime/batchGuard';
-import { addCallCost, emptySpend, localDay, readStoredDay, type AiCallCost, type AiSpend, type AiSpendStore } from './aiSpend';
+import { addCallCost, addCallToRun, emptySpend, localDay, readStoredDay, type AiCallCost, type AiRunDayCost, type AiRunTotals, type AiSpend, type AiSpendStore } from './aiSpend';
 
 /** What the run counts: its progress line names it ("Scene 3 of 12"). */
 export type AiJobUnit = 'scene' | 'pass';
@@ -50,6 +50,8 @@ export interface AiJobSnapshot {
     /** Null for a run that is not counted (one call). */
     total: number | null;
     callsSent: number;
+    /** What this run's calls have cost today (the day its latest priced call came back). */
+    dayCost: AiRunDayCost;
     /** What this run's calls have cost so far. */
     spend: AiSpend;
     stopping: boolean;
@@ -65,6 +67,8 @@ export interface AiEndedJob {
     message?: string;
     /** Why a run stopped itself; the panel offers the fix that fits it. */
     reason?: BatchStopReason;
+    /** What the run's calls cost on the day its latest priced call came back. */
+    dayCost: AiRunDayCost;
     /** What the run's calls cost. */
     spend: AiSpend;
 }
@@ -112,6 +116,7 @@ export class AiActivity {
             total,
             callsSent: 0,
             spend: emptySpend(),
+            dayCost: { day: localDay(this.now()), costUSD: 0 },
             stopping: false,
             canStop: !!options.stop,
             canOpenWindow: !!options.openWindow,
@@ -138,7 +143,7 @@ export class AiActivity {
                 const job = this.jobs.get(id);
                 if (!job) return;
                 this.jobs.delete(id);
-                const ended: AiEndedJob = { name: job.name, endedAt: this.now(), outcome, message, reason, spend: job.spend };
+                const ended: AiEndedJob = { name: job.name, endedAt: this.now(), outcome, message, reason, spend: job.spend, dayCost: job.dayCost };
                 this.lastEnded = ended;
                 if (outcome === 'stoppedItself') this.unseenStop = ended;
                 this.emit();
@@ -151,12 +156,12 @@ export class AiActivity {
      * count it. Returns those jobs' totals, so the call's cost goes to the
      * same runs when it comes back, even to one that has ended by then.
      */
-    noteCallSent(feature: string): AiSpend[] {
-        const counted: AiSpend[] = [];
+    noteCallSent(feature: string): AiRunTotals[] {
+        const counted: AiRunTotals[] = [];
         for (const job of this.jobs.values()) {
             if (!job.features.includes(feature)) continue;
             job.callsSent++;
-            counted.push(job.spend);
+            counted.push({ spend: job.spend, dayCost: job.dayCost });
         }
         if (counted.length) this.emit();
         return counted;
@@ -167,10 +172,10 @@ export class AiActivity {
      * to the runs that counted it. A run stopped while the call was out still
      * gets it: its "Last:" line shares the total.
      */
-    noteCallFinished(runTotals: readonly AiSpend[], cost: AiCallCost): void {
+    noteCallFinished(runTotals: readonly AiRunTotals[], cost: AiCallCost): void {
         const today = this.currentDay();
         if (!addCallCost(today.spend, cost)) return;
-        for (const total of runTotals) addCallCost(total, cost);
+        for (const run of runTotals) addCallToRun(run, cost, today.key);
         this.emit();
         // Last: a save that fails leaves the totals right until the plugin unloads.
         this.store?.save({ schemaVersion: 1, day: today.key, ...today.spend });
@@ -208,6 +213,7 @@ export class AiActivity {
             total: job.total,
             callsSent: job.callsSent,
             spend: { ...job.spend },
+            dayCost: { ...job.dayCost },
             stopping: job.stopping,
             canStop: job.canStop,
             canOpenWindow: job.canOpenWindow

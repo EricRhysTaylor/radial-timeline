@@ -207,7 +207,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The day as one bar: what came earlier, then the run. */
+/* The day as one bar: the rest of today, then the run. */
 .ert-ai-activity-panel__today-bar {
   display: flex;
   gap: var(--size-2-1);
@@ -220,9 +220,9 @@
   border-radius: var(--radius-s);
 }
 
-.ert-ai-activity-panel__today-part.is-earlier {
+.ert-ai-activity-panel__today-part.is-rest {
   flex: 1 1 0;
-  background: var(--text-faint);
+  background: var(--text-muted);
 }
 
 .ert-ai-activity-panel__today-part.is-run {
@@ -253,7 +253,7 @@
   width: var(--size-4-2);
   height: var(--size-4-2);
   border-radius: var(--radius-s);
-  background: var(--text-faint);
+  background: var(--text-muted);
 }
 
 .ert-ai-activity-panel__today-key.is-run::before {

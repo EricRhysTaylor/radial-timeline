@@ -46,7 +46,7 @@ import { AIRateLimiter } from './rateLimit';
 import { validateJsonResponse } from './jsonValidator';
 import { estimateHeuristicInputTokens, estimateInputTokens, estimateUncertaintyTokens } from '../tokens/inputTokenEstimate';
 import { extractTokenUsage } from '../usage/providerUsage';
-import { costOfCall, costOfFailedCall, type AiCallCost, type AiSpend } from '../activity/aiSpend';
+import { costOfCall, costOfFailedCall, type AiCallCost, type AiRunTotals } from '../activity/aiSpend';
 import { estimateTokensFromChars } from '../estimates';
 import { createHash } from 'crypto';
 import { cleanEvidenceBody } from '../../inquiry/utils/evidenceCleaning';
@@ -1155,7 +1155,7 @@ export class AIClient {
         // and what it cost once it is back. A call that never leaves is neither.
         const dispatch = async (maxOutputTokens: number): Promise<ProviderExecutionResult> => {
             const activity = this.plugin.aiActivity;
-            let counted: AiSpend[] | null = null;
+            let counted: AiRunTotals[] | null = null;
             const onSend = (): void => { counted = activity?.noteCallSent(request.feature) ?? null; }; // SAFE: no activity record (a test stand-in) means nothing to count
             // The call is over and may be paid for. Nothing that goes wrong
             // while recording its cost may replace its answer or its error.

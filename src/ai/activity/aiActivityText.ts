@@ -7,7 +7,7 @@
 import { t } from '../../i18n';
 import { formatExactUsdCost } from '../cost/estimateCorpusCost';
 import type { AiEndedJob, AiJobSnapshot } from './aiActivity';
-import { localDay, type AiSpend } from './aiSpend';
+import { localDay, runCostOn, type AiSpend } from './aiSpend';
 
 /** The ring fills by the run's count, or circles for a run that is one call. */
 export type AiRingView =
@@ -99,52 +99,77 @@ export interface AiTodayView {
     total: string;
     /** "14 calls in this vault, on this computer." and any calls of unknown cost. */
     calls: string;
-    /** The run drawn as its own part of the bar. Null when no run in view has cost anything today. */
-    run: { label: string; percent: number } | null;
-    /** The rest of today, named beside the bar. Null when the run is the whole day. */
-    earlier: string | null;
+    /** The bar. Null when there is no run to set against the day. */
+    bar: {
+        /** "This run $0.0045". Null while a run has cost nothing yet today. */
+        run: string | null;
+        /** The run's part of the bar; the rest of today has what is left. */
+        runPercent: number;
+        /** "Rest of today $0.0076". Null when the run is the whole day. */
+        rest: string | null;
+    } | null;
 }
 
-/** The run the bar picks out: what is running now, else the last run if it ended today. */
-function runInView(running: readonly AiJobSnapshot[], last: AiEndedJob | null, now: number): { name: string; costUSD: number } | null {
+/**
+ * The run the bar picks out, with what it has cost today: what is running
+ * now, else the ended run the panel names on its "Last:" line.
+ */
+function runInView(running: readonly AiJobSnapshot[], ended: AiEndedJob | null, day: string): { name: string; costUSD: number } | null {
     if (running.length > 0) {
         return {
             name: t(running.length === 1 ? 'ui.aiActivity.spend.today.thisRun' : 'ui.aiActivity.spend.today.running'),
-            costUSD: running.reduce((sum, job) => sum + job.spend.costUSD, 0)
+            costUSD: running.reduce((sum, job) => sum + runCostOn(day, job.dayCost), 0)
         };
     }
-    if (last && localDay(last.endedAt) === localDay(now)) {
-        return { name: t('ui.aiActivity.spend.today.lastRun'), costUSD: last.spend.costUSD };
-    }
-    return null;
+    return ended ? { name: t('ui.aiActivity.spend.today.lastRun'), costUSD: runCostOn(day, ended.dayCost) } : null;
 }
 
-/** What today's block shows. Null when no cloud call has cost anything today. */
-export function buildTodayView(today: AiSpend, running: readonly AiJobSnapshot[], last: AiEndedJob | null, now: number): AiTodayView | null {
-    if (today.pricedCalls <= 0 && today.unknownCalls <= 0) return null;
-    const priced = today.pricedCalls <= 0 ? ''
+function todayCalls(today: AiSpend): string {
+    const priced = today.pricedCalls <= 0 ? t('ui.aiActivity.spend.today.where')
         : today.pricedCalls === 1 ? t('ui.aiActivity.spend.today.calls.one')
             : t('ui.aiActivity.spend.today.calls.many', { count: today.pricedCalls });
+    return joinSentences(priced, unknownSentence(today.unknownCalls));
+}
+
+function todayPart(name: string, costUSD: number): string {
+    return t('ui.aiActivity.spend.today.part', { name, cost: formatExactUsdCost(costUSD) });
+}
+
+/**
+ * What today's block shows. Null when no cloud call has cost anything today.
+ * `ended` is the run on the panel's "Last:" line, so the bar and that line
+ * name the same run.
+ */
+export function buildTodayView(today: AiSpend, running: readonly AiJobSnapshot[], ended: AiEndedJob | null, now: number): AiTodayView | null {
+    if (today.pricedCalls <= 0 && today.unknownCalls <= 0) return null;
     const view: AiTodayView = {
         total: today.pricedCalls > 0 ? formatExactUsdCost(today.costUSD) : t('ui.aiActivity.spend.today.notKnown'),
-        calls: joinSentences(priced, unknownSentence(today.unknownCalls)),
-        run: null,
-        earlier: null
+        calls: todayCalls(today),
+        bar: null
     };
-    const run = runInView(running, last, now);
-    // A run that began before midnight can have cost more than today has.
-    const runCost = run ? Math.min(run.costUSD, today.costUSD) : 0;
-    if (!run || runCost < SMALLEST_SHOWN_USD) return view;
-    const label = t('ui.aiActivity.spend.today.part', { name: run.name, cost: formatExactUsdCost(runCost) });
-    const earlierCost = today.costUSD - runCost;
-    if (earlierCost < SMALLEST_SHOWN_USD) return { ...view, run: { label, percent: 100 } };
+    const run = runInView(running, ended, localDay(now));
+    if (!run || today.costUSD < SMALLEST_SHOWN_USD) return view;
+    // Two runs that both counted one call would add up to more than the day.
+    const runCost = Math.min(run.costUSD, today.costUSD);
+    const restCost = today.costUSD - runCost;
+    const rest = restCost < SMALLEST_SHOWN_USD ? null : todayPart(t('ui.aiActivity.spend.today.rest'), restCost);
+    if (runCost < SMALLEST_SHOWN_USD) {
+        // A run that is going holds its place in the bar, so its first cost
+        // does not move the Stop button. An ended run that cost nothing today
+        // is no part of the day.
+        return running.length > 0 ? { ...view, bar: { run: null, runPercent: 0, rest } } : view;
+    }
     const share = Math.round((runCost / today.costUSD) * 100);
     return {
         ...view,
-        run: { label, percent: Math.min(100 - MIN_PART_PERCENT, Math.max(MIN_PART_PERCENT, share)) },
-        earlier: t('ui.aiActivity.spend.today.part', { name: t('ui.aiActivity.spend.today.earlier'), cost: formatExactUsdCost(earlierCost) })
+        bar: {
+            run: todayPart(run.name, runCost),
+            runPercent: rest ? Math.min(100 - MIN_PART_PERCENT, Math.max(MIN_PART_PERCENT, share)) : 100,
+            rest
+        }
     };
 }
+
 
 /** 0:42, 12:05, 1:02:07. */
 export function formatElapsed(ms: number): string {

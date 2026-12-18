@@ -35,6 +35,34 @@ export function emptySpend(): AiSpend {
     return { costUSD: 0, pricedCalls: 0, unknownCalls: 0 };
 }
 
+/** What one run's priced calls cost on one local day. A run that crosses midnight starts the new day at nothing. */
+export interface AiRunDayCost {
+    day: string;
+    costUSD: number;
+}
+
+/** One run's totals: every call it sent, and the part of their cost that falls on the latest day. */
+export interface AiRunTotals {
+    spend: AiSpend;
+    dayCost: AiRunDayCost;
+}
+
+/** Adds a call to a run: to its whole total, and to its cost for the day the call came back on. */
+export function addCallToRun(run: AiRunTotals, cost: AiCallCost, day: string): void {
+    addCallCost(run.spend, cost);
+    if (cost.kind !== 'priced') return;
+    if (run.dayCost.day !== day) {
+        run.dayCost.day = day;
+        run.dayCost.costUSD = 0;
+    }
+    run.dayCost.costUSD += cost.costUSD;
+}
+
+/** What a run has cost on this day: nothing if its calls all came back on another day. */
+export function runCostOn(day: string, dayCost: AiRunDayCost): number {
+    return dayCost.day === day ? dayCost.costUSD : 0;
+}
+
 /** Local and refused calls cost nothing and leave the total as it is. */
 export function addCallCost(spend: AiSpend, cost: AiCallCost): boolean {
     if (cost.kind === 'priced') {

@@ -41,32 +41,52 @@ function todayLine(activity: AiActivity): string {
 }
 
 describe('today\'s bar: one run as a part of the day', () => {
+    /** The bar as the panel draws it: the ended run is the one on the "Last:" line. */
     const bar = (r: ReturnType<typeof record>) => {
-        const view = buildTodayView(r.activity.today(), r.activity.running(), r.activity.last(), r.now());
-        return view ? { run: view.run, earlier: view.earlier } : null;
+        const running = r.activity.running();
+        const ended = r.activity.unseen() ?? (running.length === 0 ? r.activity.last() : null); // SAFE: the panel's own rule for the run it names
+        const view = buildTodayView(r.activity.today(), running, ended, r.now());
+        return view ? view.bar : 'no block';
     };
+    const HOUR_MS = 60 * 60_000;
 
     it('the only run of the day is the whole bar', () => {
         const r = record();
         r.activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'], total: 14 });
         // Nothing has come back yet: there is no cost, so no block at all.
-        expect(bar(r)).toBeNull();
+        expect(bar(r)).toBe('no block');
         r.activity.noteCallFinished(r.activity.noteCallSent('RuntimeAI'), { kind: 'priced', costUSD: 0.021 });
-        expect(bar(r)).toEqual({ run: { label: 'This run $0.021', percent: 100 }, earlier: null });
+        expect(bar(r)).toEqual({ run: 'This run $0.021', runPercent: 100, rest: null });
     });
 
-    it('a later run is its share of the day, beside what came earlier', () => {
+    it('a later run is its share of the day, beside the rest of today', () => {
         const r = record();
         r.activity.noteCallFinished(r.activity.noteCallSent('Gossamer'), { kind: 'priced', costUSD: 0.0076 });
-        // Costs from earlier today and no run in view: one plain block would say nothing.
-        expect(bar(r)).toEqual({ run: null, earlier: null });
+        // Costs today and no run in view: one plain block would say nothing.
+        expect(bar(r)).toBeNull();
         const job = r.activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'], total: 6 });
-        expect(bar(r)).toEqual({ run: null, earlier: null });
+        // The run holds its place before its first cost, so the bar does not push Stop away later.
+        expect(bar(r)).toEqual({ run: null, runPercent: 0, rest: 'Rest of today $0.0076' });
         r.activity.noteCallFinished(r.activity.noteCallSent('RuntimeAI'), { kind: 'priced', costUSD: 0.0045 });
-        expect(bar(r)).toEqual({ run: { label: 'This run $0.0045', percent: 37 }, earlier: 'Earlier today $0.0076' });
+        expect(bar(r)).toEqual({ run: 'This run $0.0045', runPercent: 37, rest: 'Rest of today $0.0076' });
         job.end('finished');
-        expect(bar(r)).toEqual({ run: { label: 'Last run $0.0045', percent: 37 }, earlier: 'Earlier today $0.0076' });
+        expect(bar(r)).toEqual({ run: 'Last run $0.0045', runPercent: 37, rest: 'Rest of today $0.0076' });
         expect(todayLine(r.activity)).toBe('$0.012 2 calls in this vault, on this computer.');
+        // A call no run sent, after the last run: it is the rest of today, not "earlier".
+        r.activity.noteCallFinished(r.activity.noteCallSent('TimelineAuditAI'), { kind: 'priced', costUSD: 0.0045 });
+        expect(bar(r)).toEqual({ run: 'Last run $0.0045', runPercent: 27, rest: 'Rest of today $0.012' });
+    });
+
+    it('a call that comes back after its run was stopped grows that run\'s part', () => {
+        const r = record();
+        r.activity.noteCallFinished([], { kind: 'priced', costUSD: 0.3 });
+        const job = r.activity.begin({ name: 'Inquiry', features: ['Inquiry'], total: 3 });
+        r.activity.noteCallFinished(r.activity.noteCallSent('Inquiry'), { kind: 'priced', costUSD: 0.1 });
+        const sent = r.activity.noteCallSent('Inquiry');
+        job.end('stopped');
+        expect(bar(r)).toEqual({ run: 'Last run $0.100', runPercent: 25, rest: 'Rest of today $0.300' });
+        r.activity.noteCallFinished(sent, { kind: 'priced', costUSD: 0.2 });
+        expect(bar(r)).toEqual({ run: 'Last run $0.300', runPercent: 50, rest: 'Rest of today $0.300' });
     });
 
     it('neither part shrinks out of sight', () => {
@@ -74,13 +94,13 @@ describe('today\'s bar: one run as a part of the day', () => {
         small.activity.noteCallFinished([], { kind: 'priced', costUSD: 5 });
         small.activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'] });
         small.activity.noteCallFinished(small.activity.noteCallSent('RuntimeAI'), { kind: 'priced', costUSD: 0.002 });
-        expect(bar(small)).toEqual({ run: { label: 'This run $0.0020', percent: 4 }, earlier: 'Earlier today $5.00' });
+        expect(bar(small)).toEqual({ run: 'This run $0.0020', runPercent: 4, rest: 'Rest of today $5.00' });
 
         const large = record();
         large.activity.noteCallFinished([], { kind: 'priced', costUSD: 0.002 });
         large.activity.begin({ name: 'Inquiry', features: ['Inquiry'] });
         large.activity.noteCallFinished(large.activity.noteCallSent('Inquiry'), { kind: 'priced', costUSD: 5 });
-        expect(bar(large)).toEqual({ run: { label: 'This run $5.00', percent: 96 }, earlier: 'Earlier today $0.0020' });
+        expect(bar(large)).toEqual({ run: 'This run $5.00', runPercent: 96, rest: 'Rest of today $0.0020' });
     });
 
     it('several runs at once are one part, named as running now', () => {
@@ -90,36 +110,92 @@ describe('today\'s bar: one run as a part of the day', () => {
         r.activity.begin({ name: 'Gossamer', features: ['Gossamer'] });
         r.activity.noteCallFinished(r.activity.noteCallSent('RuntimeAI'), { kind: 'priced', costUSD: 0.2 });
         r.activity.noteCallFinished(r.activity.noteCallSent('Gossamer'), { kind: 'priced', costUSD: 0.3 });
-        expect(bar(r)).toEqual({ run: { label: 'Running now $0.500', percent: 50 }, earlier: 'Earlier today $0.500' });
+        expect(bar(r)).toEqual({ run: 'Running now $0.500', runPercent: 50, rest: 'Rest of today $0.500' });
     });
 
-    it('a run from yesterday is no part of today', () => {
+    it('two runs that both counted one call are never drawn as more than the day', () => {
         const r = record();
+        r.activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'] });
+        r.activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'] });
+        r.activity.noteCallFinished(r.activity.noteCallSent('RuntimeAI'), { kind: 'priced', costUSD: 0.5 });
+        expect(r.activity.today().costUSD).toBe(0.5);
+        expect(bar(r)).toEqual({ run: 'Running now $0.500', runPercent: 100, rest: null });
+    });
+
+    it('the bar names the run on the Last line: one that stopped itself and has not been looked at', () => {
+        const r = record();
+        const summary = r.activity.begin({ name: 'Summary refresh', features: ['SummaryRefresh'], total: 9 });
+        r.activity.noteCallFinished(r.activity.noteCallSent('SummaryRefresh'), { kind: 'priced', costUSD: 0.31 });
+        summary.end('stoppedItself', 'Stopped: the spending cap was reached.', 'spend_cap');
+        const gossamer = r.activity.begin({ name: 'Gossamer', features: ['Gossamer'] });
+        r.activity.noteCallFinished(r.activity.noteCallSent('Gossamer'), { kind: 'priced', costUSD: 0.05 });
+        gossamer.end('finished');
+        // The panel still says "Last: Summary refresh … Stopped itself. $0.310", so the bar shows that run.
+        expect(r.activity.unseen()?.name).toBe('Summary refresh');
+        expect(bar(r)).toEqual({ run: 'Last run $0.310', runPercent: 86, rest: 'Rest of today $0.050' });
+        r.activity.markSeen();
+        expect(bar(r)).toEqual({ run: 'Last run $0.050', runPercent: 14, rest: 'Rest of today $0.310' });
+    });
+
+    it('a run from last night is no part of today, even a few hours later', () => {
+        const r = record();
+        r.advance(14 * HOUR_MS);
         const job = r.activity.begin({ name: 'Gossamer', features: ['Gossamer'] });
         r.activity.noteCallFinished(r.activity.noteCallSent('Gossamer'), { kind: 'priced', costUSD: 0.3 });
         job.end('finished');
-        r.advance(DAY_MS);
+        // 11 p.m. to 1 a.m.
+        r.advance(2 * HOUR_MS);
         r.activity.noteCallFinished([], { kind: 'priced', costUSD: 0.1 });
-        expect(bar(r)).toEqual({ run: null, earlier: null });
+        expect(bar(r)).toBeNull();
     });
 
-    it('a run that began before midnight is at most the whole of today', () => {
+    it('a run that crosses midnight is drawn with what it has cost today, not all it has cost', () => {
         const r = record();
-        r.advance(14 * 60 * 60_000);
-        r.activity.begin({ name: 'Inquiry', features: ['Inquiry'], total: 3 });
-        r.activity.noteCallFinished(r.activity.noteCallSent('Inquiry'), { kind: 'priced', costUSD: 0.4 });
-        r.advance(2 * 60 * 60_000);
-        r.activity.noteCallFinished(r.activity.noteCallSent('Inquiry'), { kind: 'priced', costUSD: 0.1 });
-        expect(bar(r)).toEqual({ run: { label: 'This run $0.100', percent: 100 }, earlier: null });
+        r.advance(14 * HOUR_MS);
+        const runtime = r.activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'], total: 200 });
+        r.activity.noteCallFinished(r.activity.noteCallSent('RuntimeAI'), { kind: 'priced', costUSD: 4 });
+        r.advance(2 * HOUR_MS);
+        r.activity.noteCallFinished(r.activity.noteCallSent('RuntimeAI'), { kind: 'priced', costUSD: 0.5 });
+        // Another run's spend today is not this run's.
+        r.activity.noteCallFinished([], { kind: 'priced', costUSD: 0.3 });
+        expect(r.activity.today().costUSD).toBe(0.8);
+        expect(bar(r)).toEqual({ run: 'This run $0.500', runPercent: 63, rest: 'Rest of today $0.300' });
+        // Its line still says all it has cost.
+        expect(describeJobLine(r.activity.running()[0])).toBe('Waiting for the reply. 2 calls sent. $4.50 so far.');
+        runtime.end('finished');
+        expect(bar(r)).toEqual({ run: 'Last run $0.500', runPercent: 63, rest: 'Rest of today $0.300' });
     });
 
-    it('a run whose calls could not be priced is not drawn', () => {
+    it('a run whose last cost came before midnight, ended after it, is no part of today', () => {
+        const r = record();
+        r.advance(14 * HOUR_MS + 58 * 60_000);
+        const job = r.activity.begin({ name: 'Inquiry', features: ['Inquiry'] });
+        r.activity.noteCallFinished(r.activity.noteCallSent('Inquiry'), { kind: 'priced', costUSD: 5 });
+        r.advance(4 * 60_000);
+        job.end('finished');
+        r.advance(9 * HOUR_MS);
+        r.activity.noteCallFinished([], { kind: 'priced', costUSD: 0.3 });
+        expect(bar(r)).toBeNull();
+        expect(todayLine(r.activity)).toBe('$0.300 1 call in this vault, on this computer.');
+    });
+
+    it('a run whose calls could not be priced holds its place, then is no part of the day', () => {
         const r = record();
         r.activity.noteCallFinished([], { kind: 'priced', costUSD: 0.1 });
+        const job = r.activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'] });
+        r.activity.noteCallFinished(r.activity.noteCallSent('RuntimeAI'), { kind: 'unknown' });
+        expect(bar(r)).toEqual({ run: null, runPercent: 0, rest: 'Rest of today $0.100' });
+        job.end('finished');
+        expect(bar(r)).toBeNull();
+        expect(todayLine(r.activity)).toBe('$0.100 1 call in this vault, on this computer. The cost of 1 call is not known.');
+    });
+
+    it('a day with only calls of unknown cost has no bar, and still says where it counts', () => {
+        const r = record();
         r.activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'] });
         r.activity.noteCallFinished(r.activity.noteCallSent('RuntimeAI'), { kind: 'unknown' });
-        expect(bar(r)).toEqual({ run: null, earlier: null });
-        expect(todayLine(r.activity)).toBe('$0.100 1 call in this vault, on this computer. The cost of 1 call is not known.');
+        expect(bar(r)).toBeNull();
+        expect(todayLine(r.activity)).toBe('Not known In this vault, on this computer. The cost of 1 call is not known.');
     });
 });
 
@@ -201,7 +277,7 @@ describe('what a run and a day have cost', () => {
         activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'], total: 12 }).setProgress(1);
         activity.noteCallFinished(activity.noteCallSent('RuntimeAI'), { kind: 'unknown' });
         expect(describeJobLine(activity.running()[0])).toBe('Scene 1 of 12. 1 call sent. The cost of 1 call is not known.');
-        expect(todayLine(activity)).toBe('Not known The cost of 1 call is not known.');
+        expect(todayLine(activity)).toBe('Not known In this vault, on this computer. The cost of 1 call is not known.');
         activity.noteCallFinished(activity.noteCallSent('RuntimeAI'), { kind: 'priced', costUSD: 1.5 });
         activity.noteCallFinished(activity.noteCallSent('RuntimeAI'), { kind: 'unknown' });
         expect(describeJobLine(activity.running()[0])).toBe('Scene 1 of 12. 3 calls sent. $1.50 so far. The cost of 2 calls is not known.');

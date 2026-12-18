@@ -11,6 +11,12 @@ Pulse analyzes each scene with its previous and next scenes, then saves grades a
 <p align="center"><img src="images/feature-pulse.png" alt="Pulse triplet output in scene hover metadata" width="720"></p>
 <p align="center"><sub>Pulse triplet output — previous, current, and next scene grades surfaced in hover</sub></p>
 
+## AI activity and Stop
+
+Click the AI activity icon or run **Show AI activity** from the command palette. The panel shows active jobs, including Pulse, and the last run. Use **Open window** to return to a running job. **Stop** prevents further requests. Your provider may still charge for work already sent.
+
+If a run stops because the provider rejects a key, follow the link to AI settings and check the saved key before trying again. A series of failed calls can also stop a batch early. Read the reason in the panel before starting another run.
+
 ## Find the passage behind a finding
 
 Pin a scene in **Scene details** to read its Pulse feedback. Click **Open passage** beside a finding to open the scene at the words it is about. A finding with several passages numbers them, such as **Open passage 2 of 3**.

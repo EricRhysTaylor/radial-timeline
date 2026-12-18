@@ -102,8 +102,9 @@ describe('Runtime AI and Stop', () => {
         expect(notices).toEqual([describeBatchStop('auth')]);
         // The notice fades, so the window's last line keeps the reason.
         expect(result.message.startsWith(describeBatchStop('auth'))).toBe(true);
-        // The status bar icon keeps the same reason until it has been looked at.
-        expect(result.stoppedItself).toBe(describeBatchStop('auth'));
+        // The status bar icon keeps the same reason until it has been looked at,
+        // and knows it was the key, so its panel can lead to Settings.
+        expect(result.stoppedItself).toEqual({ reason: 'auth', message: describeBatchStop('auth') });
     });
 
     it('stops after three failures in a row', async () => {

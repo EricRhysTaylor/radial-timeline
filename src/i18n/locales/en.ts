@@ -8092,6 +8092,7 @@ export const en = {
                 stoppedItself: 'Stopped itself.',
             },
             openLog: 'Open AI log',
+            openAiSettings: 'Open AI settings',
             noLog: 'No AI log has been written yet.',
         },
         subplotKeyController: {

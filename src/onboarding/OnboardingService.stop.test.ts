@@ -81,12 +81,12 @@ describe('Onboarding AI stages and Stop', () => {
         expect(proposals.every(proposal => !proposal.frontmatter)).toBe(true);
         expect(notices).toEqual([describeBatchStop('auth')]);
         // The window keeps the session resumable on this call, as it does for Stop.
-        expect(onBatchStop).toHaveBeenCalledExactlyOnceWith(describeBatchStop('auth'));
+        expect(onBatchStop).toHaveBeenCalledExactlyOnceWith({ reason: 'auth', message: describeBatchStop('auth') });
     });
 
     it('after it stops itself, the window keeps the session to resume instead of opening Review', () => {
         const source = readFileSync(resolve(process.cwd(), 'src/modals/OnboardingModal.ts'), 'utf8');
-        const start = source.indexOf('if (batchStop.message) {');
+        const start = source.indexOf('if (batchStop.stopped) {');
         expect(start).toBeGreaterThan(0);
         const stopped = source.slice(start, source.indexOf("this.persistSession('review');", start));
         expect(stopped).toContain("this.persistSession('confirm');");

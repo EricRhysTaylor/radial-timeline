@@ -25,14 +25,18 @@ function setup(logs: LogFile[] = []) {
     const chip = new FakeElement('div');
     Object.assign(chip, { ownerDocument: doc });
     const opened: string[] = [];
+    /** What Obsidian's settings were asked to show, in order. */
+    const settings: string[] = [];
     const plugin = {
         addStatusBarItem: () => chip,
         registerDomEvent: (el: FakeElement, type: string, listener: (event?: unknown) => void) => el.addEventListener(type, listener),
         registerInterval: (id: number) => id,
         app: {
             vault: { getMarkdownFiles: () => logs },
-            workspace: { openLinkText: async (path: string) => { opened.push(path); } }
-        }
+            workspace: { openLinkText: async (path: string) => { opened.push(path); } },
+            setting: { open: () => settings.push('open'), openTabById: (id: string) => settings.push(id) }
+        },
+        settingsTab: { revealSettingsSection: (tab: string, section: string) => settings.push(`${tab}/${section}`) }
     } as unknown as RadialTimelinePlugin; // SAFE: only the seams the status bar reads
     const bar = new AiActivityStatusBar(plugin, activity, () => now);
     bar.load();
@@ -44,7 +48,7 @@ function setup(logs: LogFile[] = []) {
         if (!hit) throw new Error(`No "${label}" button in the panel: ${panel()?.content ?? 'panel closed'}`);
         return hit;
     };
-    return { activity, bar, chip, doc, body, panel, panelButtons, plainButton, opened, advance: (ms: number) => { now += ms; } };
+    return { activity, bar, chip, doc, body, panel, panelButtons, plainButton, opened, settings, advance: (ms: number) => { now += ms; } };
 }
 
 describe('AI activity icon in the status bar', () => {
@@ -227,6 +231,35 @@ describe('AI activity icon in the status bar', () => {
         none.panel()?.find('ert-ai-activity-panel__log')[0].dispatch('click');
         await Promise.resolve();
         expect(notices).toContain('No AI log has been written yet.');
+    });
+
+    it('a rejected key leads to AI settings, where it is fixed, and not to the log', () => {
+        const { activity, bar, chip, panel, opened, settings } = setup([
+            { path: 'Radial Timeline/Logs/Runtime/a log.md', stat: { mtime: 100 } }
+        ]);
+        const reason = 'Stopped: the AI provider did not accept your API key. Check it in Settings → AI. No more scenes were sent.';
+        activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'], total: 14 }).end('stoppedItself', reason, 'auth');
+        chip.click();
+        expect(panel()?.content).toBe(`AI activity No AI job is running. Last: Runtime AI, just now. Stopped itself. ${reason} Open AI settings`);
+
+        panel()?.find('ert-ai-activity-panel__log')[0].dispatch('click');
+        // Obsidian's settings open on the plugin's AI tab, and no log opens.
+        expect(settings).toEqual(['open', 'radial-timeline', 'ai/ai']);
+        expect(opened).toEqual([]);
+        // Following the link counts as having looked: the panel and the icon go.
+        expect(panel()).toBeNull();
+        expect(chip.hasClass('is-stopped')).toBe(false);
+
+        // The command still names the reason, with the same way to fix it.
+        bar.openPanel();
+        expect(panel()?.content).toContain('Open AI settings');
+        bar.closePanel();
+
+        // Any other reason is not fixed in Settings: its link is still the log.
+        const cap = 'Stopped: your AI account reached its spending limit. No more scenes were sent.';
+        activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'], total: 14 }).end('stoppedItself', cap, 'spend_cap');
+        bar.openPanel();
+        expect(panel()?.content).toBe(`AI activity No AI job is running. Last: Runtime AI, just now. Stopped itself. ${cap} Open AI log`);
     });
 
     it('unload removes the icon and the panel', () => {

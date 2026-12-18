@@ -37,6 +37,7 @@ vi.mock('../settings/FolderSuggest', () => ({ ModalFolderSuggest: class {} }));
 vi.mock('./BookDesignerModal', () => ({ BookDesignerModal: class {} }));
 import { OnboardingModal } from './OnboardingModal';
 import { AiActivity, type AiJobHandle } from '../ai/activity/aiActivity';
+import type { BatchStop } from '../ai/runtime/batchGuard';
 
 function element(): object {
   return { empty() {}, createDiv: element, createSpan: element };
@@ -157,7 +158,7 @@ describe('Manuscript import on the AI activity record', () => {
       plugin: { aiActivity: activity },
       abortController: controller,
     }) as { // SAFE: the private stage wrapper, with only the record and the abort control supplied
-      withAiJob<T>(work: (job: AiJobHandle) => Promise<T>, stoppedItself?: () => string | null): Promise<T>;
+      withAiJob<T>(work: (job: AiJobHandle) => Promise<T>, stoppedItself?: () => BatchStop | null): Promise<T>;
     };
     return { activity, controller, harness };
   }
@@ -198,9 +199,9 @@ describe('Manuscript import on the AI activity record', () => {
   it('keeps the reason when the stage stopped itself, and says failed when it threw', async () => {
     const reason = 'Stopped: the AI key was rejected. No more scenes were sent.';
     const itself = stage();
-    let message: string | null = null;
-    await itself.harness.withAiJob(async () => { message = reason; }, () => message);
-    expect(itself.activity.unseen()).toMatchObject({ name: 'Manuscript import', outcome: 'stoppedItself', message: reason });
+    let stop: BatchStop | null = null;
+    await itself.harness.withAiJob(async () => { stop = { reason: 'auth', message: reason }; }, () => stop);
+    expect(itself.activity.unseen()).toMatchObject({ name: 'Manuscript import', outcome: 'stoppedItself', message: reason, reason: 'auth' });
 
     const threw = stage();
     await expect(threw.harness.withAiJob(async () => { throw new Error('no network'); })).rejects.toThrow('no network');

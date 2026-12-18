@@ -17,6 +17,7 @@ import type { LlmTimingStats } from '../types/settings';
 import { getSynopsisGenerationWordLimit } from '../utils/synopsisLimits';
 import type { AIRunAdvancedContext } from '../ai/types';
 import type { AiJobHandle, AiJobOutcome } from '../ai/activity/aiActivity';
+import type { BatchStop } from '../ai/runtime/batchGuard';
 import { redactSensitiveValue } from '../ai/credentials/redactSensitive';
 import { getCanonicalAiSettings, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
 import { getLocalLlmSettings, LOCAL_LLM_BACKEND_LABELS } from '../ai/localLlm/settings';
@@ -142,7 +143,7 @@ export class SceneAnalysisProcessingModal extends Modal {
     private abortController: AbortController | null = null;
     /** This run's entry in the AI activity record, while it is going. */
     private aiJob: AiJobHandle | null = null;
-    private stoppedItselfMessage: string | null = null;
+    private stoppedItself: BatchStop | null = null;
     /** Set by openAndRun: the work to start as soon as the modal opens, skipping confirmation. */
     private skipConfirmation = false;
 
@@ -990,7 +991,7 @@ export class SceneAnalysisProcessingModal extends Modal {
 
         // Notify plugin that processing has started
         this.plugin.activeBeatsModal = this;
-        this.stoppedItselfMessage = null;
+        this.stoppedItself = null;
         const synopsis = this.taskType === 'synopsis';
         this.aiJob = this.plugin.aiActivity.begin({
             name: t(synopsis ? 'ui.aiActivity.jobNames.summary' : 'ui.aiActivity.jobNames.pulse'),
@@ -1032,11 +1033,16 @@ export class SceneAnalysisProcessingModal extends Modal {
             this.isProcessing = false;
             this.abortController = null;
             this.plugin.activeBeatsModal = null;
-            // A run that stopped itself says so, whatever else ended it.
-            if (this.stoppedItselfMessage) this.aiJob?.end('stoppedItself', this.stoppedItselfMessage);
-            else this.aiJob?.end(outcome);
-            this.aiJob = null;
+            this.endAiJob(outcome);
         }
+    }
+
+    /** Ends the run's entry. A run that stopped itself says so, whatever else ended it. */
+    private endAiJob(outcome: AiJobOutcome): void {
+        const stop = this.stoppedItself;
+        if (stop) this.aiJob?.end('stoppedItself', stop.message, stop.reason);
+        else this.aiJob?.end(outcome);
+        this.aiJob = null;
     }
 
     private showProgressView(): void {
@@ -1724,8 +1730,8 @@ export class SceneAnalysisProcessingModal extends Modal {
     }
 
     /** The run stopped itself (a rejected key, a spending cap, repeated failures): the status bar keeps the reason. */
-    public noteStoppedItself(message: string): void {
-        this.stoppedItselfMessage = message;
+    public noteStoppedItself(stop: BatchStop): void {
+        this.stoppedItself = stop;
     }
 
     public getAbortSignal(): AbortSignal | null {

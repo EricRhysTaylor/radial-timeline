@@ -17,7 +17,7 @@ import { completeImportedScene } from '../timetable/sceneIntakeTemplate';
 import { normalizePath, TFile, TFolder } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { getAIClient } from '../ai/runtime/aiClient';
-import { AiBatchGuard, announceBatchStop, batchFailureFromError, type BatchFailure } from '../ai/runtime/batchGuard';
+import { AiBatchGuard, announceBatchStop, batchFailureFromError, type BatchFailure, type BatchStop } from '../ai/runtime/batchGuard';
 import { validateAiSettings } from '../ai/settings/validateAiSettings';
 import { getCredential } from '../ai/credentials/credentials';
 import type { AIProviderId } from '../ai/types';
@@ -212,10 +212,10 @@ export interface ExtractOptions {
   reuse?: Map<string, SceneProposal>;
   /**
    * The run stopped itself (a rejected key, a spending cap, or failures in a
-   * row). Called once with the message the author was shown, so the caller
-   * can keep the session resumable instead of moving on to review.
+   * row). Called once with the reason and the message the author was shown,
+   * so the caller can keep the session resumable instead of moving on to review.
    */
-  onBatchStop?: (message: string) => void;
+  onBatchStop?: (stop: BatchStop) => void;
 }
 
 export interface SplitOptions {
@@ -555,7 +555,7 @@ export class OnboardingService {
       const reason = batchGuard.recordFailure(failure);
       if (reason) {
         batchStop = announceBatchStop(reason);
-        options.onBatchStop?.(batchStop);
+        options.onBatchStop?.({ reason, message: batchStop });
       }
     };
 

@@ -14,6 +14,12 @@ export const MAX_CONSECUTIVE_BATCH_FAILURES = 3;
 
 export type BatchStopReason = 'auth' | 'spend_cap' | 'quota_exceeded' | 'repeated_failures';
 
+/** A run that stopped itself: why, and the words the author was shown. */
+export interface BatchStop {
+    reason: BatchStopReason;
+    message: string;
+}
+
 /** What the author is told when a run stops itself. */
 export function describeBatchStop(reason: BatchStopReason): string {
     return t(`notices.aiBatchStopped.${reason}`);

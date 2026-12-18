@@ -238,7 +238,7 @@ export async function runSynopsisBatch(
             batchStopped = true;
             const message = announceBatchStop(reason);
             modal.addError(message);
-            modal.noteStoppedItself(message);
+            modal.noteStoppedItself({ reason, message });
         }
     };
 

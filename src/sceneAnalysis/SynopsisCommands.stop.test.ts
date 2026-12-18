@@ -60,7 +60,7 @@ describe('Summary refresh stops itself', () => {
         expect(notices).toEqual([describeBatchStop('spend_cap')]);
         expect(window.addError).toHaveBeenLastCalledWith(describeBatchStop('spend_cap'));
         // The status bar icon keeps the same reason until it has been looked at.
-        expect(window.noteStoppedItself).toHaveBeenCalledWith(describeBatchStop('spend_cap'));
+        expect(window.noteStoppedItself).toHaveBeenCalledWith({ reason: 'spend_cap', message: describeBatchStop('spend_cap') });
     });
 
     it('a spending cap on the Synopsis call stops the run too', async () => {

@@ -7,6 +7,7 @@
 import { Notice, type TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import { t } from '../../i18n';
+import { openSetup } from '../../ui/modalSetup';
 import { isAiRunLogPath } from '../log';
 import type { AiActivity, AiEndedJob, AiJobSnapshot } from './aiActivity';
 import { buildChipView, describeJobLine, describeLastJob, formatElapsed } from './aiActivityText';
@@ -224,11 +225,23 @@ export class AiActivityStatusBar {
             }
         }
 
-        const logLink = panel.createEl('a', { cls: 'ert-ai-activity-panel__log', text: t('ui.aiActivity.openLog'), href: '#' });
-        logLink.addEventListener('click', (event) => {
-            event.preventDefault();
-            void this.openLatestLog();
+        // A rejected key is fixed in Settings; the log has nothing to add.
+        const keyRejected = ended?.outcome === 'stoppedItself' && ended.reason === 'auth';
+        const link = panel.createEl('a', {
+            cls: 'ert-ai-activity-panel__log',
+            text: t(keyRejected ? 'ui.aiActivity.openAiSettings' : 'ui.aiActivity.openLog'),
+            href: '#'
         });
+        link.addEventListener('click', (event) => {
+            event.preventDefault();
+            if (keyRejected) this.openAiSettings();
+            else void this.openLatestLog();
+        });
+    }
+
+    private openAiSettings(): void {
+        this.closePanel();
+        openSetup(this.plugin, 'ai');
     }
 
     private renderJob(parent: HTMLElement, job: AiJobSnapshot): void {

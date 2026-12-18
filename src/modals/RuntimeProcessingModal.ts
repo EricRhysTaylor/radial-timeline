@@ -16,6 +16,7 @@ import { formatRuntimeValue, getRuntimeSettings } from '../utils/runtimeEstimato
 import { isNonSceneItem } from '../utils/sceneHelpers';
 import type { AIRunAdvancedContext } from '../ai/types';
 import type { AiJobHandle, AiJobOutcome } from '../ai/activity/aiActivity';
+import type { BatchStop } from '../ai/runtime/batchGuard';
 import { redactSensitiveValue } from '../ai/credentials/redactSensitive';
 import { CANONICAL_PROVIDER_LABELS, getCanonicalAiSettings, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
 import { getLocalLlmSettings } from '../ai/localLlm/settings';
@@ -29,7 +30,7 @@ export type RuntimeMode = 'local' | 'ai';
 export interface RuntimeProcessResult {
     message?: string;
     /** Why the run stopped itself (a rejected key, a spending cap, repeated failures). */
-    stoppedItself?: string;
+    stoppedItself?: BatchStop;
     localTotalSeconds?: number;
     aiResult?: {
         success: boolean;
@@ -698,8 +699,8 @@ export class RuntimeProcessingModal extends ErtModal {
         new Notice(t('sceneAnalysis.runtimeModal.notices.aborting'));
     }
 
-    private endAiJob(outcome: AiJobOutcome, message?: string): void {
-        this.aiJob?.end(outcome, message);
+    private endAiJob(outcome: AiJobOutcome, stop?: BatchStop): void {
+        this.aiJob?.end(outcome, stop?.message, stop?.reason);
         this.aiJob = null;
     }
 

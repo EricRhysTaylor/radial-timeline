@@ -161,10 +161,10 @@ describe('Resume after a stopped run started from the mode choice', () => {
         const reason = 'Stopped: the AI key was rejected. No more scenes were sent.';
         const { activity, start } = stoppedRun('unprocessed', 'pulse', (modal) => {
             expect(activity.running()[0].name).toBe('Pulse');
-            modal.noteStoppedItself(reason);
+            modal.noteStoppedItself({ reason: 'auth', message: reason });
         });
         await start();
-        expect(activity.last()).toMatchObject({ name: 'Pulse', outcome: 'stoppedItself', message: reason });
+        expect(activity.last()).toMatchObject({ name: 'Pulse', outcome: 'stoppedItself', message: reason, reason: 'auth' });
         expect(activity.unseen()?.message).toBe(reason);
     });
     it('a run that throws ends on the record as failed', async () => {

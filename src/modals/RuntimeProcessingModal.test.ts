@@ -88,10 +88,10 @@ describe('Runtime AI on the AI activity record', () => {
         const reason = 'Stopped: the AI key was rejected. No more scenes were sent.';
         const { activity, start } = runtimeRun('ai', async (modal) => {
             modal.setTotalCount(12);
-            return { message: reason, stoppedItself: reason };
+            return { message: reason, stoppedItself: { reason: 'auth', message: reason } };
         });
         await start();
-        expect(activity.unseen()).toMatchObject({ name: 'Runtime AI', outcome: 'stoppedItself', message: reason });
+        expect(activity.unseen()).toMatchObject({ name: 'Runtime AI', outcome: 'stoppedItself', message: reason, reason: 'auth' });
     });
 
     it('a run that throws ends as failed', async () => {

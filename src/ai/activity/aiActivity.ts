@@ -10,6 +10,8 @@
  * AI activity panel only read it.
  */
 
+import type { BatchStopReason } from '../runtime/batchGuard';
+
 /** What the run counts: its progress line names it ("Scene 3 of 12"). */
 export type AiJobUnit = 'scene' | 'pass';
 
@@ -58,6 +60,8 @@ export interface AiEndedJob {
     outcome: AiJobOutcome;
     /** Why a run stopped itself, in the words the author was shown. */
     message?: string;
+    /** Why a run stopped itself; the panel offers the fix that fits it. */
+    reason?: BatchStopReason;
 }
 
 export interface AiJobHandle {
@@ -66,7 +70,7 @@ export interface AiJobHandle {
     /** Stop was asked; the run is finishing what it has in hand. */
     markStopping(): void;
     /** The run is over. Calling it again does nothing. */
-    end(outcome: AiJobOutcome, message?: string): void;
+    end(outcome: AiJobOutcome, message?: string, reason?: BatchStopReason): void;
 }
 
 interface JobRecord extends AiJobSnapshot {
@@ -118,11 +122,11 @@ export class AiActivity {
                 job.stopping = true;
                 this.emit();
             },
-            end: (outcome, message) => {
+            end: (outcome, message, reason) => {
                 const job = this.jobs.get(id);
                 if (!job) return;
                 this.jobs.delete(id);
-                const ended: AiEndedJob = { name: job.name, endedAt: this.now(), outcome, message };
+                const ended: AiEndedJob = { name: job.name, endedAt: this.now(), outcome, message, reason };
                 this.lastEnded = ended;
                 if (outcome === 'stoppedItself') this.unseenStop = ended;
                 this.emit();

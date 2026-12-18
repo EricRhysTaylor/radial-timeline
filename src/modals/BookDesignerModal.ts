@@ -870,12 +870,11 @@ export class BookDesignerModal extends Modal {
                 return false;
             }
         };
-        if (await open()) {
+        if (await open() || this.closed) {
             if (!this.closed) this.close();
             new Notice(ready + ' · ' + title);
             return;
         }
-        if (this.closed) return;
         this.contentEl.empty();
         const result = this.contentEl.createDiv({cls:'ert-builder-result'});
         result.createEl('h2',{text:ready});

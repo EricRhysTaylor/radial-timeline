@@ -1,6 +1,6 @@
 import { setIcon } from 'obsidian';
 import { t } from '../i18n';
-import { setTooltip } from '../utils/domTooltip';
+import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import type { BuilderEntry } from './sceneBuilderPlan';
 import { plotColor } from './sceneBuilderWheel';
 
@@ -17,7 +17,7 @@ export function mountBuilderTitles(
     const list = wheel.createDiv({cls:'ert-builder-order'});
     list.hidden = true;
     list.setAttr('role','group');
-    list.setAttr('aria-label',t('sceneBuilder.inOrder'));
+    setAccessibleLabel(list,t('sceneBuilder.inOrder'));
     list.id = 'ert-builder-order-' + crypto.randomUUID();
     toggle.setAttr('aria-controls',list.id);
     function populate() {
@@ -55,6 +55,7 @@ export function mountBuilderTitles(
     let pinned = resume !== undefined;
     function display(open: boolean) {
         if (open && !list.childElementCount) populate();
+        if (!open && list.contains(wheel.ownerDocument.activeElement)) toggle.focus({preventScroll:true});
         list.hidden = !open;
         toggle.setAttr('aria-expanded',String(open));
         if (!open) pinned = false;
@@ -72,6 +73,7 @@ export function mountBuilderTitles(
     };
     const win = wheel.ownerDocument.win;
     win.addEventListener('keydown', event => {
+        if (event.key === 'Tab' && !pinned && !list.hidden) display(false);
         if (event.key === 'Shift' && !event.repeat && !pinned && wheel.matches(':hover') &&
             !event.ctrlKey && !event.metaKey && !event.altKey &&
             !wheel.ownerDocument.activeElement?.matches('input,textarea,select,[contenteditable]')) {

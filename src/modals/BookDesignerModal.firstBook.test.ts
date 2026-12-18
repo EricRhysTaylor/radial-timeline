@@ -64,3 +64,20 @@ describe('Scene Builder with no book yet', () => {
         expect(shellOpens).toHaveBeenCalledOnce();
     });
 });
+
+describe('Scene Builder handoff', () => {
+    it('reports completed writes even when the modal closes during a failed navigation', async () => {
+        firstBook.notices.length = 0;
+        let finish!: (opened: boolean) => void;
+        const openBookDesigner = vi.fn(() => new Promise<boolean>(resolve => { finish = resolve; }));
+        const modal = new BookDesignerModal({} as App, {openBookDesigner} as unknown as RadialTimelinePlugin);
+        const pending = modal['continueInDesigner']('book', 'scn_12345678', 'The Shield', 'Draft', 'Created 4 sketches');
+        modal.contentEl.empty = vi.fn();
+        modal.onClose();
+        finish(false);
+        await pending;
+        expect(openBookDesigner).toHaveBeenCalledWith('book','scn_12345678');
+        expect(openBookDesigner).toHaveBeenCalledOnce();
+        expect(firstBook.notices).toEqual(['Created 4 sketches · The Shield']);
+    });
+});

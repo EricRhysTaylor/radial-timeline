@@ -4,8 +4,9 @@ import { t, tCount } from '../i18n';
 import { ErtModal } from '../ui/ErtModal';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { getActiveBookTitle } from '../utils/books';
-import { locatePassages, locatingPassages } from './locatePassages';
+import { locatePassages, locatingPassages, watchPassageLookup } from './locatePassages';
 import { passagePicker } from './passagePicker';
+import { pulsePermission, reservePulseRun } from './pulseRunGuard';
 import type { PassageChoice } from './passageModels';
 import { activeLinks, type SavedPassages } from './PulsePassageStore';
 import type { PulseLines } from './types';
@@ -14,14 +15,21 @@ export function mountPassageLookup(heading: HTMLElement, plugin: RadialTimelineP
     lines: PulseLines, saved: SavedPassages, linked: boolean, pinned: () => boolean) {
     if (!saved.findings.length) return;
     const control = heading.createEl('button', { type: 'button', cls: 'clickable-icon ert-pulse-lookup' });
-    setIcon(control, 'text-search');
-    control.appendText(t(linked ? 'ui.sceneDetails.refreshLinks' : 'ui.sceneDetails.locate'));
-    setTooltip(control, t('ui.sceneDetails.locatePurpose'));
+    const icon = control.createSpan();
+    const label = control.createSpan();
     control.onclick = () => {
         if (pinned() && control.isConnected && !locatingPassages(file)) {
             new PassageLinkModal(plugin, { saved, lines, pinned }).open();
         }
     };
+    return watchPassageLookup(file, () => {
+        const busy = locatingPassages(file);
+        control.disabled = busy;
+        control.setAttr('aria-busy', String(busy));
+        setIcon(icon, busy ? 'loader-circle' : 'text-search');
+        label.setText(t(busy ? 'ui.sceneDetails.locating' : linked ? 'ui.sceneDetails.refreshLinks' : 'ui.sceneDetails.locate'));
+        setTooltip(control, busy ? '' : t('ui.sceneDetails.locatePurpose'));
+    });
 }
 
 export function linkingScope(entries: SavedPassages[], refresh: boolean) {
@@ -207,12 +215,18 @@ export class PassageLinkModal extends ErtModal {
             void keys(false);
         }
         const config = JSON.stringify(plugin.settings.aiSettings);
+        const permission = pulsePermission(plugin);
         start.onClick(() => {
             if (this.running || !selection().count) return;
             if (!this.current() || (choice !== 'script' &&
-                (!plugin.settings.enableAiSceneAnalysis || config !== JSON.stringify(plugin.settings.aiSettings)))) {
+                (permission.aborted || !plugin.settings.enableAiSceneAnalysis || config !== JSON.stringify(plugin.settings.aiSettings)))) {
                 state.setText(t('ui.sceneDetails.locateChanged'));
                 start.setDisabled(true);
+                return;
+            }
+            const release = choice === 'script' ? undefined : reservePulseRun(plugin);
+            if (choice !== 'script' && !release) {
+                state.setText(t('sceneAnalysis.processingModal.alreadyRunning'));
                 return;
             }
             const methodLabel = picker.select.selectedOptions[0]?.text ?? '';
@@ -222,16 +236,16 @@ export class PassageLinkModal extends ErtModal {
             cancel.setButtonText(t('ui.sceneDetails.stopLookup'));
             body.empty();
             body.createEl('strong', { text: methodLabel });
-            void this.process(body, jobs, choice, cancel, config);
+            void this.process(body, jobs, choice, cancel, config, permission).finally(release);
         });
     }
 
     private async process(body: HTMLElement, jobs: SavedPassages[], choice: PassageChoice,
-        cancel: ButtonComponent, config: string) {
+        cancel: ButtonComponent, config: string, permission: AbortSignal) {
         const progress = body.createEl('progress', { attr: { max: String(jobs.length), value: '0' } });
         const status = body.createDiv({ attr: { role: 'status' } });
         const valid = () => this.current() && (choice === 'script' ||
-            (this.plugin.settings.enableAiSceneAnalysis && config === JSON.stringify(this.plugin.settings.aiSettings)));
+            (!permission.aborted && this.plugin.settings.enableAiSceneAnalysis && config === JSON.stringify(this.plugin.settings.aiSettings)));
         let count = 0, failed = 0, fallback = 0, processed = 0, succeeded = 0;
         try {
             for (const saved of jobs) {

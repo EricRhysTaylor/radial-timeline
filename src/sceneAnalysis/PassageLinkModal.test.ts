@@ -5,6 +5,7 @@ import { FakeElement, resetFakeDom } from '../../tests/mocks/fakeDom';
 import { getCredential } from '../ai/credentials/credentials';
 import { validateProviderKeyQuick } from '../ai/credentials/keyValidation';
 import { locatePassages } from './locatePassages';
+import { reservePulseRun, revokePulsePermission } from './pulseRunGuard';
 import { checkPassageKeys, passagePicker, suggestedLinker } from './passagePicker';
 import { linkingScope, PassageLinkModal } from './PassageLinkModal';
 import { passageFindings, pulseLinesFrom } from './passageLookup';
@@ -177,7 +178,7 @@ describe('saved Pulse linking', () => {
         expect(modal.contentEl.content).toContain('Skipped scenes · 1');
     });
 
-    it('blocks Start with locateChanged if AI is disabled after the modal opened while an AI model is selected', async () => {
+    function aiLinkingFixture() {
         const file = makeFile('Book/1.md');
         const findings = passageFindings(pulseLinesFrom({ currentSceneAnalysis: ['1 B / Keep.', 'Pin + / Bright.'] }));
         const entry = { files: { current: file }, findings, record: { links: {} }, liveLinks: {}, version: 'v1' } as unknown as SavedPassages;
@@ -192,6 +193,11 @@ describe('saved Pulse linking', () => {
             pulsePassages: { scanBook: vi.fn(async () => ({ saved: [entry], skipped: 0 })) },
             getTimelineViews: () => []
         } as unknown as RadialTimelinePlugin;
+        return plugin;
+    }
+
+    it('blocks Start with locateChanged if AI is disabled after the modal opened while an AI model is selected', async () => {
+        const plugin = aiLinkingFixture();
         const modal = new PassageLinkModal(plugin);
         modal.open();
         await vi.waitFor(() => expect(dom.selects.some(s => s.options().some(o => o.value === 'luna'))).toBe(true));
@@ -199,6 +205,31 @@ describe('saved Pulse linking', () => {
         await modal.contentEl.buttonNamed('Find passages').click();
         expect(locatePassages).not.toHaveBeenCalled();
         expect(modal.contentEl.content).toContain('The scenes, Pulse or AI settings changed. Try again.');
+    });
+
+    it('blocks overlapping AI batches and stops permanently on an off/on cycle', async () => {
+        const plugin = aiLinkingFixture();
+        let finish!: () => void;
+        let allowed!: () => boolean;
+        vi.mocked(locatePassages).mockImplementationOnce((_plugin, _entry, _mode, valid) => new Promise(resolve => {
+            allowed = valid;
+            finish = () => resolve(undefined);
+        }));
+        const modal = new PassageLinkModal(plugin);
+        modal.open();
+        await vi.waitFor(() => expect(dom.selects.some(s => s.el.value === 'luna')).toBe(true));
+        await modal.contentEl.buttonNamed('Find passages').click();
+        expect(allowed()).toBe(true);
+        expect(reservePulseRun(plugin)).toBeUndefined();
+        plugin.settings.enableAiSceneAnalysis = false;
+        revokePulsePermission(plugin);
+        plugin.settings.enableAiSceneAnalysis = true;
+        expect(allowed()).toBe(false);
+        finish();
+        await vi.waitFor(() => expect(modal.contentEl.buttons.some(b => b.text === 'Close')).toBe(true));
+        const release = reservePulseRun(plugin);
+        expect(release).toBeDefined();
+        release?.();
     });
 
     it('clears Checking connections if the active book changes while key validation is in flight', async () => {

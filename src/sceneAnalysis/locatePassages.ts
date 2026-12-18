@@ -21,6 +21,16 @@ import { passageRequest, verifyPassages, type PassageLinks } from './passageLook
 import { activeLinks, type SavedPassages } from './PulsePassageStore';
 
 const running = new WeakSet<TFile>();
+const activity = new WeakMap<TFile, EventTarget>();
+
+export function watchPassageLookup(file: TFile, update: () => void): () => void {
+    const events = activity.get(file) ?? new EventTarget();
+    activity.set(file, events);
+    events.addEventListener('change', update);
+    update();
+    return () => events.removeEventListener('change', update);
+}
+
 export const locatingPassages = (file: TFile) => running.has(file);
 
 async function logLookup(plugin: RadialTimelinePlugin, estimate: AIRunPreparedEstimate, start: Date,
@@ -103,6 +113,7 @@ async function runLookup(plugin: RadialTimelinePlugin, file: TFile, saved: Saved
     const enabled = () => mode === 'script' || plugin.settings.enableAiSceneAnalysis;
     if (running.has(file) || !enabled() || !current()) return;
     running.add(file);
+    activity.get(file)?.dispatchEvent(new Event('change'));
     let status: Parameters<typeof logLookup>[3] = 'failed';
     let result: AIRunResult | undefined;
     let start: Date | undefined;
@@ -191,6 +202,7 @@ async function runLookup(plugin: RadialTimelinePlugin, file: TFile, saved: Saved
         if (cancelled()) status = 'cancelled';
     } finally {
         running.delete(file);
+        activity.get(file)?.dispatchEvent(new Event('change'));
         if (auto && start) auto.modal.recordPulseUsage(
             t('sceneAnalysis.processingModal.progress.linking', { scene: file.basename }), buildPulseUsageReport(result ?? null));
         if (start && estimate) void logLookup(plugin, estimate, start, status, result).catch(() => {

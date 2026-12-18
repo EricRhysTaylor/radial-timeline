@@ -27,6 +27,7 @@ import { getPickerModelsForProvider, PROVIDER_DISPLAY_LABELS, selectLatestModelB
 import { resolveCitationsEnabled } from '../../ai/caps/computeCaps';
 import { getModelUiSignals } from '../../ai/caps/engineCapabilities';
 import { getAIClient } from '../../ai/runtime/aiClient';
+import { revokePulsePermission } from '../../sceneAnalysis/pulseRunGuard';
 import { getLocalLlmClient } from '../../ai/localLlm/client';
 import { isLoopbackUrl, isUnencryptedNetworkUrl, isUnencryptedOffNetworkUrl } from '../../ai/localLlm/networkLocality';
 import {
@@ -214,6 +215,7 @@ export function renderAiSection(params: {
 
     const onAiToggleChanged = async (value: boolean): Promise<void> => {
         plugin.settings.enableAiSceneAnalysis = value;
+        if (!value) revokePulsePermission(plugin);
         // The switch's name, description and the title bar pill change as it flips.
         updateEnableRow(value);
         await plugin.saveSettings();

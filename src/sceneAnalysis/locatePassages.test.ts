@@ -3,7 +3,7 @@ import type RadialTimelinePlugin from '../main';
 import { makeFile } from '../../tests/helpers/obsidianFixtures';
 import type { SceneAnalysisProcessingModal } from '../modals/SceneAnalysisProcessingModal';
 import type { PassageChoice } from './passageModels';
-import { linkSavedPulse, locatePassages, locatingPassages } from './locatePassages';
+import { linkSavedPulse, locatePassages, locatingPassages, watchPassageLookup } from './locatePassages';
 import { passageInput, passageFindings, pulseLinesFrom } from './passageLookup';
 import type { SavedPassages } from './PulsePassageStore';
 
@@ -105,6 +105,21 @@ describe('passage lookup consent and isolation', () => {
         expect(f.commit).toHaveBeenCalledExactlyOnceWith({
             [input.findings[0].key]: [expect.objectContaining({ quote })]
         }, expect.any(Function), 'script');
+    });
+    it('reports busy state to existing and newly mounted pins and releases it after failure', async () => {
+        const f = fixture();
+        const seen: boolean[] = [];
+        const off = watchPassageLookup(file, () => seen.push(locatingPassages(file)));
+        const pending = f.start();
+        const other: boolean[] = [];
+        const unsubscribe = watchPassageLookup(file, () => other.push(locatingPassages(file)));
+        off();
+        f.stop();
+        await pending;
+        unsubscribe();
+        expect(seen).toEqual([false, true]);
+        expect(other).toEqual([true, false]);
+        expect(run).not.toHaveBeenCalled();
     });
     it('stops an in-flight lookup without a second request or a late save', async () => {
         const f = fixture();

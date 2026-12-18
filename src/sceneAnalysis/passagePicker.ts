@@ -99,5 +99,7 @@ export function passagePicker(parent: HTMLElement, plugin: RadialTimelinePlugin,
             name: CANONICAL_PROVIDER_LABELS[model.provider], state
         })) };
     };
-    return { select, load, apply };
+    // Start commits the visible choice. A late credential result can still populate
+    // the menu for a dismissed confirmation, without opting the run into cloud AI.
+    return { select, load, apply, keepSelection: () => { edited = true; } };
 }

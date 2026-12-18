@@ -1960,6 +1960,8 @@ export const en = {
                 discard: 'Discard',
                 resume: 'Resume ({{remaining}} remaining)',
             },
+            scopeChanged: 'Your selection or AI settings changed. Review them and try again.',
+            alreadyRunning: 'Another AI task is already running.',
             confirmLargeBatch: 'You are about to process {{count}} scenes. This may take {{minutes}} minutes and incur API costs. Continue?',
             queue: {
                 title: 'Scene queue',
@@ -7580,6 +7582,7 @@ export const en = {
             pulseTarget: 'Open passage {{index}} of {{total}}',
             locate: 'Locate passages', refreshLinks: 'Refresh links', stopLookup: 'Stop lookup', cancelLookup: 'Cancel',
             locatePurpose: 'Find the passages behind your Pulse feedback.',
+            locating: 'Finding passages…',
             locateChanged: 'The scenes, Pulse or AI settings changed. Try again.',
             locateUnavailable: 'Passage links are unavailable. Check the scene ID and saved Pulse.',
             pulseChanged: 'This passage changed.',

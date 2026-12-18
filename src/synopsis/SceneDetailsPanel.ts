@@ -147,6 +147,8 @@ export class SceneDetails {
     private narrative: string[] = [];
     private wheelRadius = 0;
     private revision = 0;
+    private unwatchLookup?: () => void;
+
     private pinGeneration = 0;
     private activeQuote?: string;
     private readonly staleLinks = new Set<string>();
@@ -288,7 +290,7 @@ export class SceneDetails {
                 this.keydownHandler = undefined;
             }
             this.clearOutlines();
-            this.revision++;
+            this.resetDetails();
             this.scroll = this.body?.scrollTop ?? this.scroll;
             this.groups.clear();
             this.wheelRadius = 0;
@@ -318,7 +320,7 @@ export class SceneDetails {
     leave() {
         this.hoverPath = this.hovered = undefined;
         if (this.pinned) return;
-        this.revision++;
+        this.resetDetails();
         if (this.root) this.root.hidden = true;
         this.syncHost();
     }
@@ -674,6 +676,12 @@ export class SceneDetails {
         button(chip, 'x', t('ui.sceneDetails.clear'), () => this.view.plugin.clearSearch());
     }
 
+    private resetDetails() {
+        this.revision++;
+        this.unwatchLookup?.();
+        this.unwatchLookup = undefined;
+    }
+
     /** Redraw when the shown scene's properties changed, even if nothing on the wheel did. */
     refreshIfChanged() {
         const path = this.pinned?.path ?? this.hoverPath;
@@ -703,7 +711,7 @@ export class SceneDetails {
         this.drawn = drawnProperties(sceneData, path);
         const group = this.groups.get(path)?.[0];
         const color = group && resolveSubplotColorFromGroup(group);
-        this.revision++;
+        this.resetDetails();
         this.scroll = file ? this.body?.scrollTop ?? this.scroll : 0;
         this.userScrolled = false;
         const focused = root.contains(root.ownerDocument.activeElement);
@@ -1007,7 +1015,7 @@ export class SceneDetails {
                 slot.prepend(actions);
             }
         }
-        mountPassageLookup(heading, plugin, file, lines, saved, linked, pinned);
+        this.unwatchLookup = mountPassageLookup(heading, plugin, file, lines, saved, linked, pinned);
     }
 
     private notes(body: HTMLElement, scene: TimelineItem, path: string, linked: boolean) {

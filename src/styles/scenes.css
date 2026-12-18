@@ -820,6 +820,17 @@
   color: var(--text-muted);
   --icon-size: var(--font-ui-small);
 }
+.ert-pulse-title .ert-pulse-lookup > span:first-child {
+  display: inline-flex;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ert-pulse-title .ert-pulse-lookup[aria-busy="true"] svg {
+    animation: ert-passage-spin 1s linear infinite;
+  }
+}
+@keyframes ert-passage-spin {
+  to { transform: rotate(1turn); }
+}
 .ert-pulse-title .ert-pulse-lookup:is(:hover, :focus-visible) {
   color: var(--text-accent);
 }

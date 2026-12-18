@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { App } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { FakeElement, FakeModal, resetFakeDom } from '../../tests/mocks/fakeDom';
+import { revokePulsePermission } from '../sceneAnalysis/pulseRunGuard';
 import { getCredential } from '../ai/credentials/credentials';
 import { SceneAnalysisProcessingModal } from './SceneAnalysisProcessingModal';
 
@@ -157,5 +158,117 @@ describe('SceneAnalysisProcessingModal passage routing', () => {
         release('sk-test');
         await new Promise(resolve => setTimeout(resolve, 0));
         expect(modal.passageLookup?.model).toBe('script');
+    });
+});
+
+function startFixture(count: () => Promise<number>, key: () => Promise<string> = async () => '') {
+    vi.mocked(getCredential).mockImplementation((_plugin, provider) => provider === 'openai' ? key() : Promise.resolve(''));
+    const plugin = {
+        settings: {
+            enableAiSceneAnalysis: true, pulsePassageDefault: 'luna',
+            aiSettings: { version: 1, provider: 'anthropic', modelPolicy: { type: 'latestStable' } }
+        },
+        showBeatsStatusBar: vi.fn(), hideBeatsStatusBar: vi.fn()
+    } as unknown as RadialTimelinePlugin;
+    const run = vi.fn(async () => {});
+    const modal = new SceneAnalysisProcessingModal({} as App, plugin, count, run);
+    Object.assign(modal, {
+        contentEl: new ContentElement(), titleEl: new FakeElement(),
+        showProgressView: vi.fn(), showCompletionSummary: vi.fn()
+    });
+    modal.open();
+    return { modal, plugin, run, start: () => modal.contentEl.buttonNamed('Start processing').click() };
+}
+
+describe('Pulse start authorization', () => {
+    it.each([1, 60])('discards a pending count of %i after Cancel, even if reopened', async count => {
+        let resolve!: (value: number) => void;
+        const { modal, start, run } = startFixture(() => new Promise(done => { resolve = done; }));
+        const pending = start();
+        await modal.contentEl.buttonNamed('Cancel').click();
+        modal.open();
+        resolve(count);
+        await pending;
+        expect(run).not.toHaveBeenCalled();
+        expect(FakeModal.opened).toHaveLength(2);
+    });
+
+    it('discards the large batch approval when its parent closes', async () => {
+        const { modal, start, run } = startFixture(async () => 60);
+        await start();
+        const confirmation = FakeModal.opened[1];
+        modal.close();
+        expect(confirmation.isOpen).toBe(false);
+        await confirmation.contentEl.buttonNamed('Continue').click();
+        expect(run).not.toHaveBeenCalled();
+    });
+
+    it('preserves the visible choice and offers late keys after dismissing confirmation', async () => {
+        let release!: (value: string) => void;
+        const { modal, start, run } = startFixture(async () => 60, () => new Promise(done => { release = done; }));
+        await start();
+        release('sk-test');
+        await vi.waitFor(() => expect(dom.selects[0].children.map(o => o.value)).toContain('luna'));
+        expect(modal.passageLookup?.model).toBe('script');
+        FakeModal.opened[1].close();
+        expect(run).not.toHaveBeenCalled();
+        expect(dom.selects[0].value).toBe('script');
+        expect(dom.selects[0].children.map(o => o.value)).toContain('luna');
+    });
+
+    it('allows just one start and keeps a running job active when minimized', async () => {
+        let finish!: () => void;
+        const { modal, start, run } = startFixture(async () => 1);
+        run.mockImplementationOnce(() => new Promise<void>(done => { finish = done; }));
+        const pending = start();
+        await start();
+        expect(run).toHaveBeenCalledOnce();
+        modal.close();
+        expect(modal.isAborted()).toBe(false);
+        finish();
+        await pending;
+    });
+
+    it('rejects a second window and a change of book during the count', async () => {
+        const { modal, plugin, start, run } = startFixture(async () => 1);
+        const pending = start();
+        plugin.settings.activeBookId = 'other';
+        await pending;
+        plugin.activeBeatsModal = { isProcessing: true } as SceneAnalysisProcessingModal;
+        await start();
+        expect(run).not.toHaveBeenCalled();
+        expect(modal.isProcessing).toBe(false);
+    });
+
+    it('invalidates pending approval when AI is turned off and immediately back on', async () => {
+        const { start, plugin, run } = startFixture(async () => 60);
+        await start();
+        plugin.settings.enableAiSceneAnalysis = false;
+        revokePulsePermission(plugin);
+        plugin.settings.enableAiSceneAnalysis = true;
+        await FakeModal.opened[1].contentEl.buttonNamed('Continue').click();
+        expect(run).not.toHaveBeenCalled();
+        await start();
+        await FakeModal.opened[2].contentEl.buttonNamed('Continue').click();
+        expect(run).toHaveBeenCalledOnce();
+    });
+
+    it('rejects a larger or duplicate queue and latches withdrawal of permission', async () => {
+        const { modal, plugin, start, run } = startFixture(async () => 2);
+        const item = { id: 'a', label: 'A' };
+        const next = { id: 'b', label: 'B' };
+        const checks = vi.fn();
+        run.mockImplementationOnce(async () => {
+            expect(() => modal.setProcessingQueue([item, item])).toThrow();
+            expect(() => modal.setProcessingQueue([item, next, { id: 'c', label: 'C' }])).toThrow();
+            expect(modal.isAborted()).toBe(false);
+            plugin.settings.enableAiSceneAnalysis = false;
+            expect(modal.isAborted()).toBe(true);
+            plugin.settings.enableAiSceneAnalysis = true;
+            expect(modal.isAborted()).toBe(true);
+            checks();
+        });
+        await start();
+        expect(checks).toHaveBeenCalledOnce();
     });
 });

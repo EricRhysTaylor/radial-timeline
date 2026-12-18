@@ -10,7 +10,6 @@
  */
 
 import type { App } from 'obsidian';
-import { classifyProviderError } from '../../api/providerErrors';
 import { runUsageCost } from '../log';
 import type { ProviderExecutionResult } from '../types';
 import { extractTokenUsage } from '../usage/providerUsage';
@@ -50,12 +49,17 @@ export function addCallCost(spend: AiSpend, cost: AiCallCost): boolean {
     return false;
 }
 
-function withoutTokenReport(aiStatus: string, aiReason: string | undefined): AiCallCost {
-    // Stopped mid-flight or timed out: the provider may still have done the work.
-    if (aiStatus === 'timeout' || aiReason === 'cancelled') return { kind: 'unknown' };
-    // An answer came back with no token report to price it by.
-    if (aiStatus === 'success') return { kind: 'unknown' };
-    return { kind: 'refused' };
+/** The provider gave up waiting: it may have done the work first. */
+const TIMEOUT_STATUSES = [408, 504];
+
+/**
+ * A call that left and came back with no full token report. It is free only
+ * when the provider answered with an error status. A dropped connection, a
+ * Stop mid-flight or a timeout may all be charged: those are "not known".
+ */
+function withoutTokenReport(httpStatus: unknown): AiCallCost {
+    const refused = typeof httpStatus === 'number' && httpStatus >= 400 && !TIMEOUT_STATUSES.includes(httpStatus);
+    return refused ? { kind: 'refused' } : { kind: 'unknown' };
 }
 
 /** The cost of a call that came back, answer or error. */
@@ -63,7 +67,8 @@ export function costOfCall(provider: string, execution: ProviderExecutionResult)
     if (provider === 'ollama') return { kind: 'local' };
     const usage = extractTokenUsage(provider, execution.responseData);
     if (usage?.inputTokens === undefined || usage.outputTokens === undefined) {
-        return withoutTokenReport(execution.aiStatus, execution.aiReason);
+        const diagnostics = execution.diagnostics as { httpStatus?: unknown } | undefined; // SAFE: untyped provider diagnostics; the status is checked before use
+        return withoutTokenReport(diagnostics?.httpStatus);
     }
     const cost = runUsageCost(provider, execution.aiModelResolved || execution.aiModelRequested, usage, execution.cacheStatus);
     // Tokens were used on a model the plugin has no price for.
@@ -73,8 +78,8 @@ export function costOfCall(provider: string, execution: ProviderExecutionResult)
 /** The cost of a call that threw after it left for the provider. */
 export function costOfFailedCall(provider: string, error: unknown): AiCallCost {
     if (provider === 'ollama') return { kind: 'local' };
-    const failure = classifyProviderError(error);
-    return withoutTokenReport(failure.aiStatus, failure.aiReason);
+    const status = typeof error === 'object' && error !== null ? (error as { status?: unknown }).status : undefined; // SAFE: a thrown value of any shape; the status is checked before use
+    return withoutTokenReport(status);
 }
 
 /** Today's total for this vault on this computer, as it is stored. */

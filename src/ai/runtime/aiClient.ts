@@ -46,7 +46,7 @@ import { AIRateLimiter } from './rateLimit';
 import { validateJsonResponse } from './jsonValidator';
 import { estimateHeuristicInputTokens, estimateInputTokens, estimateUncertaintyTokens } from '../tokens/inputTokenEstimate';
 import { extractTokenUsage } from '../usage/providerUsage';
-import { costOfCall, costOfFailedCall, type AiCallCost } from '../activity/aiSpend';
+import { costOfCall, costOfFailedCall, type AiCallCost, type AiSpend } from '../activity/aiSpend';
 import { estimateTokensFromChars } from '../estimates';
 import { createHash } from 'crypto';
 import { cleanEvidenceBody } from '../../inquiry/utils/evidenceCleaning';
@@ -1155,19 +1155,27 @@ export class AIClient {
         // and what it cost once it is back. A call that never leaves is neither.
         const dispatch = async (maxOutputTokens: number): Promise<ProviderExecutionResult> => {
             const activity = this.plugin.aiActivity;
-            let counted: number[] | null = null;
+            let counted: AiSpend[] | null = null;
             const onSend = (): void => { counted = activity?.noteCallSent(request.feature) ?? null; }; // SAFE: no activity record (a test stand-in) means nothing to count
-            const finished = (cost: AiCallCost): void => {
-                if (counted) activity?.noteCallFinished(counted, cost);
+            // The call is over and may be paid for. Nothing that goes wrong
+            // while recording its cost may replace its answer or its error.
+            const finished = (cost: () => AiCallCost): void => {
+                if (!counted) return;
+                try {
+                    activity?.noteCallFinished(counted, cost());
+                } catch (error) {
+                    console.error('[Radial Timeline] Could not record what an AI call cost.', error);
+                }
             };
+            let result: ProviderExecutionResult;
             try {
-                const result = await send(maxOutputTokens, onSend);
-                finished(costOfCall(provider, result));
-                return result;
+                result = await send(maxOutputTokens, onSend);
             } catch (error) {
-                finished(costOfFailedCall(provider, error));
+                finished(() => costOfFailedCall(provider, error));
                 throw error;
             }
+            finished(() => costOfCall(provider, result));
+            return result;
         };
         // A call that came back after the author stopped the run (or AI was
         // turned off) was still paid for: the error carries its usage so the

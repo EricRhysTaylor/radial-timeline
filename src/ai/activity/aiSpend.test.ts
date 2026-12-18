@@ -3,7 +3,7 @@
  * provider's token report. A call the plugin cannot price is counted as
  * "not known", never as $0. Local and refused calls cost nothing.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AiActivity } from './aiActivity';
 import { describeJobLine, describeLastJob, describeToday } from './aiActivityText';
 import { costOfCall, costOfFailedCall, localDay, readStoredDay, type StoredAiSpendDay } from './aiSpend';
@@ -55,11 +55,14 @@ describe('what one AI call cost', () => {
         expect(costOfFailedCall('ollama', new Error('connection refused'))).toEqual({ kind: 'local' });
     });
 
-    it('a call the provider turned away costs nothing', () => {
-        for (const aiStatus of ['auth', 'rate_limit', 'unavailable', 'rejected'] as const) {
-            expect(costOfCall('openai', execution({ success: false, content: null, aiStatus, responseData: { error: { message: 'no' } } })))
-                .toEqual({ kind: 'refused' });
+    it('a call the provider answered with an error status costs nothing', () => {
+        const refusals = [['auth', 401], ['auth', 403], ['rate_limit', 429], ['rejected', 400], ['unavailable', 500], ['unavailable', 529]] as const;
+        for (const [aiStatus, httpStatus] of refusals) {
+            expect(costOfCall('openai', execution({
+                success: false, content: null, aiStatus, responseData: { error: { message: 'no' } }, diagnostics: { httpStatus }
+            }))).toEqual({ kind: 'refused' });
         }
+        expect(costOfFailedCall('anthropic', Object.assign(new Error('Too many requests'), { status: 429 }))).toEqual({ kind: 'refused' });
     });
 
     it('does not call a cost $0 when it cannot know it', () => {
@@ -67,11 +70,20 @@ describe('what one AI call cost', () => {
         expect(costOfCall('anthropic', execution({ aiModelRequested: 'unlisted-model', aiModelResolved: 'unlisted-model', responseData: { usage: anthropicUsage } })))
             .toEqual({ kind: 'unknown' });
         // An answer with no token report.
-        expect(costOfCall('anthropic', execution({ responseData: {} }))).toEqual({ kind: 'unknown' });
+        expect(costOfCall('anthropic', execution({ responseData: {}, diagnostics: { httpStatus: 200 } }))).toEqual({ kind: 'unknown' });
+        // A blocked Gemini answer reports the prompt's tokens and no output count.
+        expect(costOfCall('google', execution({
+            aiProvider: 'google', success: false, content: null, aiStatus: 'rejected',
+            responseData: { usageMetadata: { promptTokenCount: 90_000 } }, diagnostics: { httpStatus: 200 }
+        }))).toEqual({ kind: 'unknown' });
         // The provider may have done the work before the wait ran out, or before Stop.
-        expect(costOfCall('anthropic', execution({ success: false, content: null, aiStatus: 'timeout' }))).toEqual({ kind: 'unknown' });
+        expect(costOfCall('anthropic', execution({ success: false, content: null, aiStatus: 'timeout', diagnostics: { httpStatus: 504 } }))).toEqual({ kind: 'unknown' });
         expect(costOfCall('anthropic', execution({ success: false, content: null, aiStatus: 'rejected', aiReason: 'cancelled' }))).toEqual({ kind: 'unknown' });
         expect(costOfFailedCall('anthropic', new Error('AI request cancelled'))).toEqual({ kind: 'unknown' });
+        // The connection dropped while the answer was coming: the provider bills what it wrote.
+        expect(costOfFailedCall('anthropic', new Error('Provider response connection ended before completion.'))).toEqual({ kind: 'unknown' });
+        expect(costOfFailedCall('openai', new Error('socket hang up'))).toEqual({ kind: 'unknown' });
+        expect(costOfCall('anthropic', execution({ success: false, content: null, aiStatus: 'unavailable' }))).toEqual({ kind: 'unknown' });
     });
 });
 
@@ -117,14 +129,28 @@ describe('what a run and a day have cost', () => {
         expect(saved).toEqual([]);
     });
 
-    it('a call that comes back after its run ended still counts for today', () => {
-        const { activity } = record();
-        const job = activity.begin({ name: 'Gossamer', features: ['Gossamer'] });
-        const sent = activity.noteCallSent('Gossamer');
+    it('a call that comes back after its run was stopped still counts, for the run and for today', () => {
+        const { activity, now } = record();
+        const job = activity.begin({ name: 'Inquiry', features: ['Inquiry'], unit: 'pass', total: 3 });
+        activity.noteCallFinished(activity.noteCallSent('Inquiry'), { kind: 'priced', costUSD: 0.31 });
+        // Pass 2 is out when the author presses Stop. It is cut off a moment later.
+        const sent = activity.noteCallSent('Inquiry');
         job.end('stopped');
-        activity.noteCallFinished(sent, { kind: 'priced', costUSD: 0.31 });
-        expect(activity.today()).toEqual({ costUSD: 0.31, pricedCalls: 1, unknownCalls: 0 });
-        expect(activity.last()?.spend).toEqual({ costUSD: 0, pricedCalls: 0, unknownCalls: 0 });
+        expect(describeLastJob(activity.last()!, now())).toBe('Last: Inquiry, just now. Stopped. $0.310 in 1 call.');
+        activity.noteCallFinished(sent, { kind: 'unknown' });
+        expect(describeLastJob(activity.last()!, now())).toBe('Last: Inquiry, just now. Stopped. $0.310 in 1 call. The cost of 1 call is not known.');
+        expect(activity.today()).toEqual({ costUSD: 0.31, pricedCalls: 1, unknownCalls: 1 });
+    });
+
+    it('two runs keep their own totals, and a later run does not inherit an earlier one\'s late call', () => {
+        const { activity } = record();
+        const first = activity.begin({ name: 'Gossamer', features: ['Gossamer'] });
+        const sent = activity.noteCallSent('Gossamer');
+        first.end('stopped');
+        activity.begin({ name: 'Gossamer', features: ['Gossamer'] });
+        activity.noteCallFinished(sent, { kind: 'priced', costUSD: 0.3 });
+        expect(activity.running()[0].spend).toEqual({ costUSD: 0, pricedCalls: 0, unknownCalls: 0 });
+        expect(activity.today().pricedCalls).toBe(1);
     });
 
     it('a call no run on the icon sent still counts for today', () => {
@@ -166,11 +192,21 @@ describe('what a run and a day have cost', () => {
             .toEqual({ costUSD: 3, pricedCalls: 9, unknownCalls: 0 });
     });
 
-    it('a total that cannot be saved does not lose the paid call: it is still counted', () => {
-        let now = morning;
-        const activity = new AiActivity(() => now, { load: () => null, save: () => { throw new Error('storage unavailable'); } });
-        now += 1;
-        expect(() => activity.noteCallFinished([], { kind: 'priced', costUSD: 0.2 })).not.toThrow();
+    it('a total that cannot be read starts today at nothing, and the panel still opens', () => {
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const activity = new AiActivity(() => morning, { load: () => { throw new Error('storage unavailable'); }, save: () => {} });
+        expect(activity.today()).toEqual({ costUSD: 0, pricedCalls: 0, unknownCalls: 0 });
+        expect(logged).toHaveBeenCalledWith('[Radial Timeline] Could not read today\'s AI spend.', expect.any(Error));
+        logged.mockRestore();
+    });
+
+    it('a total that cannot be saved is still counted and shown before the save fails', () => {
+        const activity = new AiActivity(() => morning, { load: () => null, save: () => { throw new Error('storage unavailable'); } });
+        let shown = '';
+        activity.onChange(() => { shown = describeToday(activity.today()); });
+        // The AI client catches this, so the paid answer still reaches the run.
+        expect(() => activity.noteCallFinished([], { kind: 'priced', costUSD: 0.2 })).toThrow('storage unavailable');
+        expect(shown).toBe('Today in this vault, on this computer: $0.200 in 1 call.');
         expect(activity.today().costUSD).toBe(0.2);
     });
 });

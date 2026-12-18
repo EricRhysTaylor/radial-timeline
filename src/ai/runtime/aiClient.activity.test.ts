@@ -21,10 +21,9 @@ vi.mock('../../api/providerTransport', async importOriginal => ({
 const send = vi.mocked(requestProvider);
 const cutOff = { stop_reason: 'max_tokens', content: [], usage: { input_tokens: 80, output_tokens: 128_000 } };
 
-function makePlugin(aiOn: boolean) {
+function makePlugin(aiOn: boolean, aiActivity = new AiActivity()) {
     const aiSettings = buildDefaultAiSettings();
     aiSettings.provider = 'anthropic';
-    const aiActivity = new AiActivity();
     const plugin = {
         settings: { ...DEFAULT_SETTINGS, aiSettings, enableAiSceneAnalysis: aiOn },
         app: { secretStorage: { getSecret: () => 'fixture-secret', setSecret: () => {} } },
@@ -78,6 +77,32 @@ describe('AI client and the AI activity record', () => {
         expect(result.aiStatus).toBe('auth');
         expect(aiActivity.running()[0].callsSent).toBe(1);
         expect(aiActivity.today()).toEqual({ costUSD: 0, pricedCalls: 0, unknownCalls: 0 });
+    });
+
+    it('a call cut off after it left is counted as not known, never as free', async () => {
+        send.mockRejectedValue(new Error('Provider response connection ended before completion.'));
+        const { plugin, aiActivity } = makePlugin(true);
+        aiActivity.begin({ name: 'Gossamer', features: ['Gossamer'] });
+        const result = await new AIClient(plugin).run(gossamerRequest(plugin)).catch((error: unknown) => error);
+        expect(send).toHaveBeenCalled();
+        // However the failure reaches the run, the call is on the record.
+        expect(result).toBeTruthy();
+        expect(aiActivity.today()).toEqual({ costUSD: 0, pricedCalls: 0, unknownCalls: 1 });
+        expect(aiActivity.running()[0].spend.unknownCalls).toBe(1);
+    });
+
+    it('a cost that cannot be recorded does not lose the paid answer', async () => {
+        const failingStore = { load: () => null, save: () => { throw new Error('storage unavailable'); } };
+        const { plugin } = makePlugin(true, new AiActivity(undefined, failingStore));
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const quiet = makePlugin(true);
+        const expected = await new AIClient(quiet.plugin).run(gossamerRequest(quiet.plugin));
+        const result = await new AIClient(plugin).run(gossamerRequest(plugin));
+        // The same answer as a run whose cost was recorded, and the failure is logged.
+        expect(result.aiStatus).toBe(expected.aiStatus);
+        expect(result.responseData).toEqual(expected.responseData);
+        expect(logged).toHaveBeenCalledWith('[Radial Timeline] Could not record what an AI call cost.', expect.any(Error));
+        logged.mockRestore();
     });
 
     it('does not count a request that never leaves', async () => {

@@ -148,14 +148,15 @@ export class AiActivity {
 
     /**
      * One provider call is leaving for this feature; running jobs that send it
-     * count it. Returns those jobs, so the call's cost goes to the same ones.
+     * count it. Returns those jobs' totals, so the call's cost goes to the
+     * same runs when it comes back, even to one that has ended by then.
      */
-    noteCallSent(feature: string): number[] {
-        const counted: number[] = [];
+    noteCallSent(feature: string): AiSpend[] {
+        const counted: AiSpend[] = [];
         for (const job of this.jobs.values()) {
             if (!job.features.includes(feature)) continue;
             job.callsSent++;
-            counted.push(job.id);
+            counted.push(job.spend);
         }
         if (counted.length) this.emit();
         return counted;
@@ -163,23 +164,16 @@ export class AiActivity {
 
     /**
      * A call that left has come back. Its cost goes to today's total once, and
-     * to the jobs that counted it, if they are still running.
+     * to the runs that counted it. A run stopped while the call was out still
+     * gets it: its "Last:" line shares the total.
      */
-    noteCallFinished(jobIds: readonly number[], cost: AiCallCost): void {
+    noteCallFinished(runTotals: readonly AiSpend[], cost: AiCallCost): void {
         const today = this.currentDay();
         if (!addCallCost(today.spend, cost)) return;
-        for (const id of jobIds) {
-            const job = this.jobs.get(id);
-            if (job) addCallCost(job.spend, cost);
-        }
-        try {
-            this.store?.save({ schemaVersion: 1, day: today.key, ...today.spend });
-        } catch (error) {
-            // The call was paid for and its answer must still reach the run.
-            // The total stays right until the plugin unloads.
-            console.error('[Radial Timeline] Could not save today\'s AI spend.', error);
-        }
+        for (const total of runTotals) addCallCost(total, cost);
         this.emit();
+        // Last: a save that fails leaves the totals right until the plugin unloads.
+        this.store?.save({ schemaVersion: 1, day: today.key, ...today.spend });
     }
 
     /** What AI calls from this vault on this computer have cost today. */
@@ -190,8 +184,18 @@ export class AiActivity {
     /** A new local day starts at nothing. */
     private currentDay(): { key: string; spend: AiSpend } {
         const key = localDay(this.now());
-        if (this.day?.key !== key) this.day = { key, spend: readStoredDay(this.store?.load(), key) };
+        if (this.day?.key !== key) this.day = { key, spend: readStoredDay(this.readStore(), key) };
         return this.day;
+    }
+
+    /** A total that cannot be read is treated like one that is not there. */
+    private readStore(): unknown {
+        try {
+            return this.store?.load();
+        } catch (error) {
+            console.error('[Radial Timeline] Could not read today\'s AI spend.', error);
+            return null;
+        }
     }
 
     running(): AiJobSnapshot[] {

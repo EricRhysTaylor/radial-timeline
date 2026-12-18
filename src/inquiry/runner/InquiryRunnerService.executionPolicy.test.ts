@@ -798,10 +798,31 @@ describe('InquiryRunnerService execution policy', () => {
             expect(result.usage).toEqual(expect.objectContaining({ inputTokens: 900, outputTokens: 128 }));
         });
 
-        it('sends nothing more when there is no way to ask (Omnibus)', async () => {
+        it('sends nothing more when a caller gives no way to ask', async () => {
             const { service, runInquiryRequest } = setUp();
             await call(service, {});
             expect(runInquiryRequest).toHaveBeenCalledTimes(1);
+        });
+
+        it('does not call the cut-off call the whole cost when a smaller call was sent and failed', async () => {
+            const { service, runInquiryRequest } = setUp();
+            runInquiryRequest.mockReset();
+            runInquiryRequest.mockResolvedValueOnce(cutOff).mockResolvedValue(buildRunResult({
+                aiStatus: 'timeout', content: undefined, responseData: null
+            }));
+            const result = await call(service, { confirmChunkedRun: vi.fn().mockResolvedValue(true) });
+            expect(runInquiryRequest).toHaveBeenCalledTimes(2);
+            expect(result.aiReason).toBe('multi_pass_failed');
+            expect(result.tokenUsageKnown).toBe(false);
+            expect(result.usage).toBeUndefined();
+        });
+
+        it('every Inquiry run in the view passes the question, Omnibus included', () => {
+            const view = readFileSync(resolve(__dirname, '../InquiryView.ts'), 'utf8');
+            const runs = view.match(/this\.runner\.run(Omnibus)?WithTrace\(/g) ?? [];
+            const asks = view.match(/confirmChunkedRun: this\.confirmChunkedRun/g) ?? [];
+            expect(runs.length).toBe(3);
+            expect(asks.length).toBe(runs.length);
         });
     });
 

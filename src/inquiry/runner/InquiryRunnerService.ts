@@ -264,6 +264,8 @@ type MultiPassExecutionResult =
     | {
         ok: false;
         failureStage: 'preflight' | 'chunk_execution' | 'synthesis';
+        /** True when the split ended before any of its calls was sent. */
+        noPassSent?: true;
         failureReason: string;
         /** What went wrong, for the author's screen; failureReason goes to the log. */
         authorMessage?: string;
@@ -1254,9 +1256,9 @@ export class InquiryRunnerService implements InquiryRunner {
                 if (multiPass.ok) {
                     run = multiPass.run;
                 } else {
-                    // No chunk was sent (the author said no, or the split could
-                    // not start): the cut-off call is the whole cost.
-                    const cutOffUsage = multiPass.usage ? undefined : this.extractUsage(ai.provider, run.responseData);
+                    // When no pass was sent (the author said no, or the split
+                    // could not start), the cut-off call is the whole cost.
+                    const cutOffUsage = multiPass.noPassSent ? this.extractUsage(ai.provider, run.responseData) : undefined;
                     return this.buildMultiPassFailedResult(
                         ai,
                         t('inquiry.runner.multiPassNotCompleteFallback', { reason: multiPass.failureReason }).trim(),
@@ -1697,6 +1699,7 @@ export class InquiryRunnerService implements InquiryRunner {
                 return {
                     ok: false,
                     failureStage: 'preflight',
+                    noPassSent: true,
                     failureReason: 'The size of one analysis pass could not be measured.',
                     authorMessage: 'No pass was sent: the size of one pass could not be measured. Open Inquiry Log for details.',
                     tokenUsageKnown: false
@@ -1708,6 +1711,7 @@ export class InquiryRunnerService implements InquiryRunner {
                 return {
                     ok: false,
                     failureStage: 'preflight',
+                    noPassSent: true,
                     failureReason: noRoom,
                     authorMessage: noRoom,
                     tokenUsageKnown: false
@@ -1725,6 +1729,7 @@ export class InquiryRunnerService implements InquiryRunner {
             return {
                 ok: false,
                 failureStage: 'preflight',
+                noPassSent: true,
                 failureReason: 'Evidence could not be split into multiple chunks.',
                 tokenUsageKnown: false
             };
@@ -1739,6 +1744,7 @@ export class InquiryRunnerService implements InquiryRunner {
                 return {
                     ok: false,
                     failureStage: 'preflight',
+                    noPassSent: true,
                     failureReason: declined,
                     authorMessage: declined,
                     tokenUsageKnown: false

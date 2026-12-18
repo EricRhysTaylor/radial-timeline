@@ -27,7 +27,7 @@ import type { SceneData } from './types';
 import { parseSceneTitle, decodeHtmlEntities } from '../utils/text';
 import { getSynopsisGenerationWordLimit } from '../utils/synopsisLimits';
 import { t } from '../i18n';
-import { AiBatchGuard, announceBatchStop, batchFailureFromError, type BatchFailure } from '../ai/runtime/batchGuard';
+import { AiBatchGuard, AiCallFailedError, announceBatchStop, batchFailureFromError, type BatchFailure } from '../ai/runtime/batchGuard';
 
 /**
  * Check freshness: is the scene's Due/Completed date newer than the last AI update timestamp?
@@ -292,12 +292,16 @@ export async function runSynopsisBatch(
                         synopsisAttribution = sent.attribution;
                         return sent.reply;
                     }, scene, newSummary, synopsisMaxWords);
-                    if (!parsed.ok) throw new Error(parsed.problem);
+                    if (!parsed.ok) throw new AiCallFailedError(parsed.problem, { aiStatus: 'rejected', aiReason: 'invalid_response' });
+                    batchGuard.recordSuccess();
                     newSynopsis = parsed.text;
                     attribution ??= synopsisAttribution;
                 } catch (synErr) {
                     // Stopped: the outer catch ends the run without a warning.
                     if (modal.isAborted()) throw synErr;
+                    // A Synopsis call is a paid call too: it counts toward
+                    // the stop. This scene's new Summary is still saved below.
+                    recordFailure(batchFailureFromError(synErr));
                     console.warn(`Synopsis generation failed for ${sceneName}:`, synErr);
                     const reason = explainSummaryRefreshFailure(synErr, {
                         sceneBody: newSummary,

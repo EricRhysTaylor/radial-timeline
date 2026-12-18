@@ -1130,10 +1130,12 @@ export class OnboardingModal extends Modal {
         .filter((proposal) => proposal.frontmatter)
         .map((proposal) => [proposal.sourceRef, proposal] as const)
     );
+    const batchStop: { message: string | null } = { message: null };
     this.proposals = await this.service.extractScenes(model, this.survey, {
       signal: this.abortController.signal,
       publishStage: this.publishStage,
       reuse,
+      onBatchStop: (message) => { batchStop.message = message; },
       onProgress: (current, total, title) => {
         statusEl.setText(t('ui.onboardingModal.extractingProgress', { current, total, title }));
         barFill.setCssStyles({ width: `${total > 0 ? Math.round((current / total) * 100) : 0}%` }); // SAFE: progress width
@@ -1146,6 +1148,19 @@ export class OnboardingModal extends Modal {
       this.renderMessage(
         t('ui.onboardingModal.extractionPausedTitle'),
         t('ui.onboardingModal.extractionPausedBody'),
+        true
+      );
+      return;
+    }
+
+    if (batchStop.message) {
+      // The run stopped itself. Like Stop, the scenes already read are kept
+      // and the command resumes from them; Review would only offer importing
+      // part of the book or throwing the paid work away.
+      this.persistSession('confirm');
+      this.renderMessage(
+        t('ui.onboardingModal.extractionStoppedTitle'),
+        t('ui.onboardingModal.extractionStoppedBody', { reason: batchStop.message }),
         true
       );
       return;

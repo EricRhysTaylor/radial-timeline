@@ -3,6 +3,8 @@
  * failing stops itself instead of sending the rest of the book.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import type RadialTimelinePlugin from '../main';
 import type { AIRunRequest, AIRunResult } from '../ai/types';
 
@@ -72,11 +74,23 @@ describe('Onboarding AI stages and Stop', () => {
 
     it('stops reading scenes at a rejected key and lists the rest as failed, with the reason', async () => {
         run.mockResolvedValue(failed('auth'));
-        const proposals = await service().extractScenes(model(5), null);
+        const onBatchStop = vi.fn();
+        const proposals = await service().extractScenes(model(5), null, { onBatchStop });
         expect(run).toHaveBeenCalledTimes(1);
         expect(proposals).toHaveLength(5);
         expect(proposals.every(proposal => !proposal.frontmatter)).toBe(true);
         expect(notices).toEqual([describeBatchStop('auth')]);
+        // The window keeps the session resumable on this call, as it does for Stop.
+        expect(onBatchStop).toHaveBeenCalledExactlyOnceWith(describeBatchStop('auth'));
+    });
+
+    it('after it stops itself, the window keeps the session to resume instead of opening Review', () => {
+        const source = readFileSync(resolve(process.cwd(), 'src/modals/OnboardingModal.ts'), 'utf8');
+        const start = source.indexOf('if (batchStop.message) {');
+        expect(start).toBeGreaterThan(0);
+        const stopped = source.slice(start, source.indexOf("this.persistSession('review');", start));
+        expect(stopped).toContain("this.persistSession('confirm');");
+        expect(stopped).toContain('return;');
     });
 
     it('stops splitting after three failures in a row and still splits the rest evenly', async () => {

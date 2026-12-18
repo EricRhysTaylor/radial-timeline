@@ -60,6 +60,8 @@ describe('Gossamer asks for the full answer length on its one call', () => {
         const body = JSON.parse(String(send.mock.calls[0][0].body));
         expect((body.generationConfig ?? body)[sample.limit]).toBe(sample.ceiling);
         expect(result.aiStatus).not.toBe('success');
+        // The author is told it was cut off, on every provider.
+        expect(result.aiReason).toBe('truncated');
         expect(result.advancedContext?.maxOutputTokens).toBe(sample.ceiling);
     });
 });

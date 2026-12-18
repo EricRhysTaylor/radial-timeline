@@ -6060,6 +6060,8 @@ export const en = {
             extractingProgress: 'Extracting {{current}} / {{total}} — {{title}}',
             extractionPausedTitle: 'Extraction paused',
             extractionPausedBody: 'Progress is kept — run the onboarding command again to resume where you left off.',
+            extractionStoppedTitle: 'Extraction stopped',
+            extractionStoppedBody: '{{reason}} The scenes already read are kept. Run the onboarding command again to resume.',
             reviewTitle: 'Review',
             reviewSubtitle: '{{ready}} scenes ready. Expand a scene to see how it maps into the Radial Timeline template — Apply writes the book.',
             reviewSubtitleFlagged: '{{ready}} scenes ready, {{flagged}} with flagged guesses. Expand a scene to see how it maps into the Radial Timeline template — Apply writes the book.',

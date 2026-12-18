@@ -60,6 +60,16 @@ describe('Summary refresh stops itself', () => {
         expect(window.addError).toHaveBeenLastCalledWith(describeBatchStop('spend_cap'));
     });
 
+    it('a spending cap on the Synopsis call stops the run too', async () => {
+        const withSynopsis = { settings: { alsoUpdateSynopsis: true } } as unknown as RadialTimelinePlugin; // SAFE: the settings the batch reads
+        send.mockResolvedValueOnce({ reply: '{"summary":"Ada crosses the harbour at dawn and finds the ferry gone."}', attribution: 'Test model', advancedContext: null })
+            .mockRejectedValueOnce(new AiCallFailedError('Spending cap reached.', { aiStatus: 'rejected', aiReason: 'spend_cap' }));
+        await runSynopsisBatch(withSynopsis, {} as Vault, 'synopsis-all', modal() as unknown as SceneAnalysisProcessingModal); // SAFE: the modal seams the loop calls
+        // Scene 1's Summary call, then its Synopsis call. Scene 2 is never sent.
+        expect(send).toHaveBeenCalledTimes(2);
+        expect(notices).toEqual([describeBatchStop('spend_cap')]);
+    });
+
     it('stops after three failures in a row', async () => {
         send.mockRejectedValue(new AiCallFailedError('Timed out.', { aiStatus: 'timeout' }));
         await runSynopsisBatch(plugin, {} as Vault, 'synopsis-all', modal() as unknown as SceneAnalysisProcessingModal); // SAFE: the modal seams the loop calls

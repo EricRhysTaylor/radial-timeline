@@ -210,6 +210,12 @@ export interface ExtractOptions {
    * after the modal was dismissed doesn't repeat finished AI work.
    */
   reuse?: Map<string, SceneProposal>;
+  /**
+   * The run stopped itself (a rejected key, a spending cap, or failures in a
+   * row). Called once with the message the author was shown, so the caller
+   * can keep the session resumable instead of moving on to review.
+   */
+  onBatchStop?: (message: string) => void;
 }
 
 export interface SplitOptions {
@@ -549,6 +555,7 @@ export class OnboardingService {
       const reason = batchGuard.recordFailure(failure);
       if (reason) {
         batchStop = announceBatchStop(reason);
+        options.onBatchStop?.(batchStop);
       }
     };
 

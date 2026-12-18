@@ -172,6 +172,20 @@ export class AiRunStoppedAfterPaidCallError extends Error {
     }
 }
 
+// The provider's own signal that the answer ran out of room. The generic
+// 'truncated' error also covers oversized inputs, and OpenAI's cut-off
+// message is not classified at all, so the label is set from this.
+function hitOutputLimit(provider: AIProviderId, execution: ProviderExecutionResult): boolean {
+    if (execution.aiStatus !== 'rejected') return false;
+    const data = asRecord(execution.responseData);
+    if (provider === 'anthropic') return data?.stop_reason === 'max_tokens';
+    if (provider === 'openai') return data?.status === 'incomplete'
+        && asRecord(data.incomplete_details)?.reason === 'max_output_tokens';
+    return provider === 'google' && Array.isArray(data?.candidates)
+        && !asRecord(data.promptFeedback)?.blockReason
+        && asRecord(data.candidates[0])?.finishReason === 'MAX_TOKENS';
+}
+
 function extractAdapterNotes(diagnostics: unknown): string[] {
     const record = asRecord(diagnostics);
     const notes = record?.adapterNotes;
@@ -1155,6 +1169,11 @@ export class AIClient {
         };
         const execution = await dispatch(caps.maxOutputTokens);
         stopIfInactive(execution);
+        // Gossamer's one call already asked for the full answer length. A
+        // cut-off answer is labelled so the author is told why it failed.
+        if (request.feature === 'Gossamer' && request.returnType === 'json' && hitOutputLimit(provider, execution)) {
+            execution.aiReason = 'truncated';
+        }
         let providerCallReturnedAt = new Date();
         recordResolvedAlias(execution.aiModelRequested, execution.aiModelResolved);
 

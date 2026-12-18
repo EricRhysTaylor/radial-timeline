@@ -686,6 +686,17 @@ export async function ensurePulseContentLogsRoot(vault: Vault): Promise<TFolder 
     return ensureNestedFolder(vault, resolvePulseContentLogsRoot());
 }
 
+/**
+ * True for a log an AI run wrote for the author to read. The Logs folder
+ * also holds scene-move logs and the full-payload Content logs.
+ */
+export function isAiRunLogPath(path: string): boolean {
+    const normalized = normalizePath(path);
+    if (!normalized.startsWith(`${resolveLogsRoot()}/`)) return false;
+    if (normalized.startsWith(`${resolveMovesLogsRoot()}/`)) return false;
+    return !resolveContentLogRoots().some(root => normalized.startsWith(`${root}/`));
+}
+
 export function resolveMovesLogsRoot(): string {
     return normalizePath(`${DEFAULT_LOGS_ROOT}/${MOVES_LOGS_FOLDER_NAME}`);
 }

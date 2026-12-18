@@ -5917,7 +5917,10 @@ export class InquiryView extends ItemView {
                 // Lens selection is UI-only; do not vary question, evidence, or verdict structure by lens.
                 // Each inquiry produces two compressed answers (flow + depth). Keep this dual-answer model intact.
                 const runOutput = await this.runner.runWithTrace(runnerInput, {
-                    onProgress: progress => this.updateRunProgress(progress),
+                    // A cancelled run may report a pass after the next run has started.
+                    onProgress: progress => {
+                        if (!this.shouldDiscardInquiryRunOutcome(runToken)) this.updateRunProgress(progress);
+                    },
                     shouldAbort: () => this.shouldDiscardInquiryRunOutcome(runToken),
                     forceFreshRun: !!options?.forceRerun,
                     confirmChunkedRun: this.confirmChunkedRun

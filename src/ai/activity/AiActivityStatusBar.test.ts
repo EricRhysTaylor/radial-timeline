@@ -208,6 +208,10 @@ describe('AI activity icon in the status bar', () => {
         const logs: LogFile[] = [
             { path: 'Radial Timeline/Logs/Gossamer/older.md', stat: { mtime: 100 } },
             { path: 'Radial Timeline/Logs/Inquiry/newest.md', stat: { mtime: 300 } },
+            // Newer, but not logs an AI run wrote for reading: a scene-move log and full-payload copies.
+            { path: 'Radial Timeline/Logs/Moves/scene moved.md', stat: { mtime: 700 } },
+            { path: 'Radial Timeline/Logs/Inquiry/Content/payload.md', stat: { mtime: 800 } },
+            { path: 'Radial Timeline/Logs/Content/payload.md', stat: { mtime: 850 } },
             { path: 'Book/Scene 1.md', stat: { mtime: 900 } }
         ];
         const withLogs = setup(logs);

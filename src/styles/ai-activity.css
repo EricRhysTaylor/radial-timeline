@@ -87,7 +87,9 @@
   position: fixed;
   right: var(--size-4-3);
   bottom: var(--ert-ai-panel-bottom, var(--size-4-8));
-  z-index: var(--layer-popover);
+  /* Above an open window (modal), so the command can stop a run while its
+     window is open; below notices and menus. */
+  z-index: calc(var(--layer-modal) + 1);
   width: min(330px, calc(100vw - var(--size-4-6)));
   box-sizing: border-box;
   display: flex;

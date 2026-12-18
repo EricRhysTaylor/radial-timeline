@@ -7,7 +7,7 @@
 import { Notice, type TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import { t } from '../../i18n';
-import { resolveLogsRoot } from '../log';
+import { isAiRunLogPath } from '../log';
 import type { AiActivity, AiEndedJob, AiJobSnapshot } from './aiActivity';
 import { buildChipView, describeJobLine, describeLastJob, formatElapsed } from './aiActivityText';
 
@@ -270,10 +270,9 @@ export class AiActivityStatusBar {
     }
 
     private async openLatestLog(): Promise<void> {
-        const root = `${resolveLogsRoot()}/`;
         let latest: TFile | null = null;
         for (const file of this.plugin.app.vault.getMarkdownFiles()) {
-            if (!file.path.startsWith(root)) continue;
+            if (!isAiRunLogPath(file.path)) continue;
             if (!latest || file.stat.mtime > latest.stat.mtime) latest = file;
         }
         if (!latest) {

@@ -104,6 +104,32 @@ describe('Runtime AI on the AI activity record', () => {
         expect(activity.last()?.outcome).toBe('failed');
     });
 
+    it('a window reopened mid-run shows the run where it is, not a blank start', async () => {
+        const sourcePath = resolve(process.cwd(), 'src/modals/RuntimeProcessingModal.ts');
+        const source = readFileSync(sourcePath, 'utf8');
+        const view = source.slice(source.indexOf('private showProgressView'), source.indexOf('public updateProgress'));
+        // The view paints from what the run last reported.
+        expect(view).toContain('this.statusSnapshot ??');
+        expect(view).toContain('this.progressSnapshot');
+        expect(view).toContain('`${this.progressPercent}%`');
+        expect(view).toContain('formatRuntimeValue(this.runningTotalSeconds)');
+
+        let kept: { statusSnapshot: string | null; progressSnapshot: string | null; progressPercent: number } | null = null;
+        const { start } = runtimeRun('ai', async (modal) => {
+            modal.setTotalCount(12);
+            modal.updateProgress(3, 12, 'The Lauriston Garden Mystery', 300);
+            modal.setStatusMessage('AI analyzing: On the Great Alkali Plain');
+            const inner = modal as unknown as { statusSnapshot: string | null; progressSnapshot: string | null; progressPercent: number }; // SAFE: read what a reopened window would paint
+            kept = { statusSnapshot: inner.statusSnapshot, progressSnapshot: inner.progressSnapshot, progressPercent: inner.progressPercent };
+        });
+        await start();
+        expect(kept).toEqual({
+            statusSnapshot: 'AI analyzing: On the Great Alkali Plain',
+            progressSnapshot: expect.stringContaining('3'),
+            progressPercent: 25
+        });
+    });
+
     it('a local estimate sends nothing to an AI and never shows', async () => {
         let during = -1;
         const { activity, start } = runtimeRun('local', async (modal) => {

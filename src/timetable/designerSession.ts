@@ -6,6 +6,7 @@ export interface Session {
     matrix: boolean;
     filter: string;
     selected?: string;
+    revealOnOpen?: string;
     compare?: string;
     query: string;
     draft: string;
@@ -42,4 +43,5 @@ export function requestDesigner(leaf: WorkspaceLeaf, path: string, selected?: st
     session.filter = 'all';
     session.query = '';
     session.selected = selected;
+    session.revealOnOpen = selected;
 }

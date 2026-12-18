@@ -2039,8 +2039,23 @@ export class TimetableView extends BasesView {
         }
 
         if (outline || this.currentLayout() === 'panels') {
+            // Bases can mount before a newly created note is indexed. Consume the request
+            // only when its row exists, without scrolling again on subsequent refreshes.
+            const leaf = outline ? this.tableLeaf() : undefined;
+            const session = leaf && designerSession(leaf);
+            const reveal = session?.revealOnOpen && session.open && session.selected === session.revealOnOpen
+                && session.outlinePath === this.tableFile()?.path ? session.revealOnOpen : undefined;
+            const target = reveal && allItems.find(item => readSceneId(item.frontmatter) === reveal);
+            if (target) {
+                const group = groups.find(g => g.items.includes(target));
+                if (group) this.outlineCollapsed.delete(group.id);
+            }
             this.renderPanels(groups, mode, allItems);
             if (scrollParent) scrollParent.scrollTop = scrollTop;
+            if (target && session && this.rowEls.has(target.row.path)) {
+                session.revealOnOpen = undefined;
+                this.markLinkedRow(target.row.path,null);
+            }
             return;
         }
 

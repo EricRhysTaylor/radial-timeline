@@ -19,6 +19,8 @@ describe('estimateCorpusCost', () => {
         const calls = [60_000, 30_000, 30_000, 10_000].map(inputTokens => ({ inputTokens, outputTokens: 100 }));
         const cost = estimateUsageCost('anthropic', 'claude-haiku-5-5', { inputTokens: 130_000, outputTokens: 400, calls });
         const individual = calls.map(call => estimateUsageCost('anthropic', 'claude-haiku-5-5', call));
+        const oneLongCall = estimateUsageCost('anthropic', 'claude-haiku-5-5', { inputTokens: 130_000, outputTokens: 400 });
+        expect(cost?.totalCostUSD).toBeLessThan(oneLongCall!.totalCostUSD!);
         expect(cost?.totalCostUSD).toBeCloseTo(individual.reduce((total, part) => total + (part?.totalCostUSD ?? 0), 0), 8);
     });
 

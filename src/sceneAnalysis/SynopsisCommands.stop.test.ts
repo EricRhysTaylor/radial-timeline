@@ -10,6 +10,7 @@ const { send, notices } = vi.hoisted(() => ({ send: vi.fn(), notices: [] as stri
 vi.mock('./summaryRefresh', async importOriginal => ({
     ...await importOriginal<typeof import('./summaryRefresh')>(),
     resolveSummaryRefreshScope: () => ({ files: [{}], scopeSummary: 'Fixture book' }),
+    persistSummaryForScene: vi.fn(),
     sendSummaryRefreshRequest: send
 }));
 vi.mock('./data', async importOriginal => ({
@@ -18,6 +19,7 @@ vi.mock('./data', async importOriginal => ({
         file: new TFile(`Book/Scene ${i + 1}.md`), frontmatter: { Title: `Scene ${i + 1}` },
         body: 'Ada crossed the harbour.', sceneNumber: i + 1
     })),
+    assertSceneSourcesUnchanged: async () => vi.fn(),
     compareScenesByOrder: () => 0
 }));
 vi.mock('../ai/runtime/batchGuard', async importOriginal => {
@@ -41,6 +43,7 @@ function modal() {
         addError: vi.fn(),
         addWarning: vi.fn(),
         markQueueStatus: vi.fn(),
+        markSummarySaved: vi.fn(),
         setAiAdvancedContext: vi.fn(),
         wroteSummaryInRun: () => false,
         completedSceneInRun: () => false
@@ -68,6 +71,19 @@ describe('Summary refresh stops itself', () => {
         // Scene 1's Summary call, then its Synopsis call. Scene 2 is never sent.
         expect(send).toHaveBeenCalledTimes(2);
         expect(notices).toEqual([describeBatchStop('spend_cap')]);
+    });
+
+    it('stops optional synopses after three timeouts but still saves all six summaries', async () => {
+        const withSynopsis = { settings: { alsoUpdateSynopsis: true } } as unknown as RadialTimelinePlugin; // SAFE: batch settings
+        const window = modal();
+        send.mockImplementation(async (_plugin, request) => {
+            if (request.task === 'SceneSynopsis') throw new AiCallFailedError('Timed out.', { aiStatus: 'timeout' });
+            return { reply: '{"summary":"Ada crosses the harbour at dawn and finds the ferry gone."}', attribution: 'Test model' };
+        });
+        await runSynopsisBatch(withSynopsis, {} as Vault, 'synopsis-all', window as unknown as SceneAnalysisProcessingModal); // SAFE: batch UI stub
+        expect(send.mock.calls.filter(([, request]) => request.task === 'SceneSynopsis')).toHaveLength(3);
+        expect(window.markSummarySaved).toHaveBeenCalledTimes(6);
+        expect(window.addError).not.toHaveBeenCalled();
     });
 
     it('stops after three failures in a row', async () => {

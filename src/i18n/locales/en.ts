@@ -2241,6 +2241,7 @@ export const en = {
             },
             aiErrors: {
                 replyRejected: 'Summary reply for {{name}} was not accepted: {{problem}}',
+                synopsisPaused: 'Skipped the remaining synopses after three failures. Summaries will continue.',
                 synopsisFailed: 'Synopsis generation failed for {{name}}. Summary was saved and processing continued. {{reason}}',
                 saveError: 'Save error for {{name}}: {{message}}',
                 summaryFailed: 'Summary generation failed for {{name}}. Processing continued with remaining scenes. {{reason}}',

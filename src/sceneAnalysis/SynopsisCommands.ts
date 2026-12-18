@@ -230,6 +230,8 @@ export async function runSynopsisBatch(
 
     let processedCount = 0;
     const batchGuard = new AiBatchGuard();
+    const synopsisGuard = new AiBatchGuard();
+    let synopsisStopped = false;
     // True once the run stops itself; the reason is already on screen.
     let batchStopped = false;
     const recordFailure = (failure: BatchFailure): void => {
@@ -283,7 +285,7 @@ export async function runSynopsisBatch(
             let newSynopsis: string | undefined;
 
             // Generate the hover blurb from the newly generated Summary, not the full scene text.
-            if (alsoUpdateSynopsis) {
+            if (alsoUpdateSynopsis && !synopsisStopped) {
                 try {
                     let synopsisAttribution: string | null = null;
                     const parsed = await requestSynopsis(async request => {
@@ -293,15 +295,22 @@ export async function runSynopsisBatch(
                         return sent.reply;
                     }, scene, newSummary, synopsisMaxWords);
                     if (!parsed.ok) throw new AiCallFailedError(parsed.problem, { aiStatus: 'rejected', aiReason: 'invalid_response' });
-                    batchGuard.recordSuccess();
+                    synopsisGuard.recordSuccess();
                     newSynopsis = parsed.text;
                     attribution ??= synopsisAttribution;
                 } catch (synErr) {
                     // Stopped: the outer catch ends the run without a warning.
                     if (modal.isAborted()) throw synErr;
-                    // A Synopsis call is a paid call too: it counts toward
-                    // the stop. This scene's new Summary is still saved below.
-                    recordFailure(batchFailureFromError(synErr));
+                    // A successful Summary cannot reset the optional step's failures.
+                    // Account failures still stop both steps after saving this Summary.
+                    const stop = synopsisGuard.recordFailure(batchFailureFromError(synErr));
+                    if (stop === 'repeated_failures') {
+                        synopsisStopped = true;
+                        modal.addWarning(t('sceneAnalysis.synopsis.aiErrors.synopsisPaused'));
+                    } else if (stop) {
+                        batchStopped = true;
+                        modal.addError(announceBatchStop(stop));
+                    }
                     console.warn(`Synopsis generation failed for ${sceneName}:`, synErr);
                     const reason = explainSummaryRefreshFailure(synErr, {
                         sceneBody: newSummary,

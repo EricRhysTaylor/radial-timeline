@@ -303,8 +303,8 @@
 .ert-designer .ert-designer-begin {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--ert-gap-sm);
     flex-wrap: wrap;
-    padding: 12px;
+    padding: var(--ert-pad-sm);
 }
 .ert-designer-begin button { color: var(--text-accent); }

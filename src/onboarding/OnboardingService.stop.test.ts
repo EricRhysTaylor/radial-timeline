@@ -53,6 +53,21 @@ const failed = (aiStatus: string, aiReason?: string) =>
 describe('Onboarding AI stages and Stop', () => {
     beforeEach(() => { run.mockReset(); notices.length = 0; });
 
+    it.each(['auth', 'spend_cap', 'quota_exceeded'] as const)('stops at a survey failure of %s', async reason => {
+        run.mockResolvedValue(reason === 'auth' ? failed('auth') : failed('rejected', reason));
+        const onBatchStop = vi.fn();
+        expect(await service().survey(model(5), { onBatchStop })).toBeNull();
+        expect(onBatchStop).toHaveBeenCalledWith(describeBatchStop(reason));
+        expect(notices).toEqual([describeBatchStop(reason)]);
+    });
+
+    it('keeps a missing survey optional on a transient error', async () => {
+        run.mockResolvedValue(failed('timeout'));
+        const onBatchStop = vi.fn();
+        expect(await service().survey(model(5), { onBatchStop })).toBeNull();
+        expect(onBatchStop).not.toHaveBeenCalled();
+    });
+
     it('passes Stop to every AI call, the survey included', async () => {
         const controller = new AbortController();
         run.mockResolvedValue(failed('timeout'));

@@ -1345,6 +1345,7 @@ export const en = {
             chunkConfirmBody: 'The AI\'s answer was too long for one reply, and that call is already paid for. Inquiry can read the book again in {{passes}} smaller calls and combine them. Each call is billed.',
             chunkConfirmButton: 'Send {{passes}} calls',
             chunkConfirmCancel: 'Stop here',
+            extraSummaryNeeded: 'Summarizing these answers would take more calls than you approved. Inquiry stopped here.',
             chunkDeclined: 'The answer was cut off. Inquiry did not send the {{passes}} smaller calls it would need.',
             executionPrecheckFailed: 'Unable to prepare an authoritative provider execution estimate. {{reason}}',
             multiPassFailureWithReason: 'The run stopped during multi-pass {{stageLabel}}. {{reason}}',

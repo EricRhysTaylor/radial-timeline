@@ -940,7 +940,7 @@ export class AIClient {
             },
             timeoutMs: 600_000,
             retryPolicy: {
-                maxAttempts: Math.max(1, caps.retryPolicy.maxAttempts),
+                maxAttempts: request.singleAttempt ? 1 : Math.max(1, caps.retryPolicy.maxAttempts),
                 baseDelayMs: caps.retryPolicy.baseDelayMs
             }
         };
@@ -1298,6 +1298,7 @@ export class AIClient {
             const validationNotes = validation.normalizationWarnings ?? [];
             if (!validation.ok) {
                 let jsonRetryAttempts = 0;
+                let failedRetry: ProviderExecutionResult | undefined;
                 // A cloud request this large usually carries a whole manuscript:
                 // sending it again costs as much as the first call. The run
                 // fails instead, and the author decides whether to spend again.
@@ -1307,7 +1308,7 @@ export class AIClient {
                 if (retryWouldResendLargeRequest) {
                     warnings.push('Not asked again automatically: the request was too large to resend without asking.');
                 }
-                if (!retryWouldResendLargeRequest && caps.retryPolicy.retryMalformedJson && caps.retryPolicy.maxAttempts > 0) {
+                if (!request.singleAttempt && !retryWouldResendLargeRequest && caps.retryPolicy.retryMalformedJson && caps.retryPolicy.maxAttempts > 0) {
                     jsonRetryAttempts = 1;
                     // Mirror the original dispatch so the retry sees the same corpus
                     // and capability flags. Stripping evidenceDocuments here once
@@ -1326,6 +1327,8 @@ export class AIClient {
                     stopIfInactive(extractTokenUsage(provider, retry.responseData) ? retry : execution);
                     providerCallReturnedAt = new Date();
 
+                    // A terminal provider error must reach the batch guard even after malformed JSON.
+                    if (retry.aiStatus !== 'success') failedRetry = retry;
                     if (retry.aiStatus === 'success' && retry.content) {
                         recordResolvedAlias(retry.aiModelRequested, retry.aiModelResolved);
                         const retryValidation = validateJsonResponse(retry.content, request.responseSchema, provider);
@@ -1372,13 +1375,13 @@ export class AIClient {
                     modelRequested: execution.aiModelRequested,
                     modelResolved: execution.aiModelResolved,
                     modelAlias: modelSelection.model.alias,
-                    aiStatus: 'rejected',
-                    aiReason: 'invalid_response',
+                    aiStatus: failedRetry?.aiStatus ?? 'rejected',
+                    aiReason: failedRetry?.aiReason ?? 'invalid_response',
                     warnings: [...warnings, 'JSON validation failed.'],
                     reason: modelSelection.reason,
                     requestPayload: execution.requestPayload,
                     aiTransportLane: execution.aiTransportLane,
-                    error: mapErrorToUserMessage(parseError),
+                    error: failedRetry?.error ?? mapErrorToUserMessage(parseError),
                     retryCount: (execution.retryCount ?? 0) + jsonRetryAttempts,
                     sanitizationNotes: execution.sanitizationNotes,
                     diagnostics: execution.diagnostics,

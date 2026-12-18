@@ -1122,7 +1122,9 @@ export class OnboardingModal extends Modal {
     // (setDestructive is the Obsidian ButtonComponent API for the muted-danger style.)
 
     // Survey is skipped on resume when one already exists.
-    this.survey = this.survey ?? await this.service.survey(model, { signal: this.abortController.signal });
+    const batchStop: { message: string | null } = { message: null };
+    const onBatchStop = (message: string) => { batchStop.message = message; };
+    this.survey = this.survey ?? await this.service.survey(model, { signal: this.abortController.signal, onBatchStop });
 
     // Resume: scenes already extracted in an interrupted run are reused.
     const reuse = new Map(
@@ -1130,17 +1132,18 @@ export class OnboardingModal extends Modal {
         .filter((proposal) => proposal.frontmatter)
         .map((proposal) => [proposal.sourceRef, proposal] as const)
     );
-    const batchStop: { message: string | null } = { message: null };
-    this.proposals = await this.service.extractScenes(model, this.survey, {
-      signal: this.abortController.signal,
-      publishStage: this.publishStage,
-      reuse,
-      onBatchStop: (message) => { batchStop.message = message; },
-      onProgress: (current, total, title) => {
-        statusEl.setText(t('ui.onboardingModal.extractingProgress', { current, total, title }));
-        barFill.setCssStyles({ width: `${total > 0 ? Math.round((current / total) * 100) : 0}%` }); // SAFE: progress width
-      },
-    });
+    if (!batchStop.message) {
+      this.proposals = await this.service.extractScenes(model, this.survey, {
+        signal: this.abortController.signal,
+        publishStage: this.publishStage,
+        reuse,
+        onBatchStop,
+        onProgress: (current, total, title) => {
+          statusEl.setText(t('ui.onboardingModal.extractingProgress', { current, total, title }));
+          barFill.setCssStyles({ width: `${total > 0 ? Math.round((current / total) * 100) : 0}%` }); // SAFE: progress width
+        },
+      });
+    }
 
     if (this.abortController.signal.aborted) {
       // Keep the partial work — reopening the command resumes from here.

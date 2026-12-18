@@ -473,6 +473,8 @@ export interface ModelSelectionResult {
 }
 
 export interface AIRunRequest {
+    /** A counted call in an author-approved plan. Disable transport and JSON retries. */
+    singleAttempt?: boolean;
     /** Stop queued work, transport activity, and retries when the owning run is cancelled. */
     shouldAbort?: () => boolean;
     feature: string;

@@ -310,6 +310,7 @@ type RefVerificationOptions = {
 };
 
 type UsageAccumulator = {
+    calls: NonNullable<NonNullable<InquiryRunTrace['usage']>['calls']>;
     totalPasses: number;
     passesWithAnyUsage: number;
     passesWithInput: number;
@@ -1251,10 +1252,15 @@ export class InquiryRunnerService implements InquiryRunner {
                         onePassFit: precheck.onePassFit
                     },
                     // The author planned one call: more calls need a yes.
-                    askBeforeSending: true
+                    askBeforeSending: true,
+                    cutOffUsage: this.extractUsage(ai.provider, run.responseData),
+                    cutOffCacheStatus: run.advancedContext?.cacheStatus
                 });
                 if (multiPass.ok) {
-                    run = multiPass.run;
+                    return this.toProviderResult(multiPass.run, {
+                        usage: multiPass.usage,
+                        tokenUsageScope: multiPass.tokenUsageScope
+                    });
                 } else {
                     // When no pass was sent (the author said no, or the split
                     // could not start), the cut-off call is the whole cost.
@@ -1295,6 +1301,7 @@ export class InquiryRunnerService implements InquiryRunner {
             forceFreshRun?: boolean;
             skipProviderCache?: boolean;
             forceMaxOutputCeiling?: boolean;
+            singleAttempt?: boolean;
         }
     ): Promise<AIRunResult> {
         const preparedEstimate = options.preparedEstimate
@@ -1323,6 +1330,7 @@ export class InquiryRunnerService implements InquiryRunner {
         return aiClient.run({
             ...this.buildInquiryRequest({ ...options, userInput: effectiveUserInput }),
             shouldAbort: options.shouldAbort,
+            singleAttempt: options.singleAttempt,
             providerOverride: options.ai.provider,
             overrides: {
                 temperature: options.temperature,
@@ -1675,6 +1683,8 @@ export class InquiryRunnerService implements InquiryRunner {
             };
             /** Ask the author before the first pass is sent (see confirmChunkedRun). */
             askBeforeSending?: boolean;
+            cutOffUsage?: InquiryRunTrace['usage'];
+            cutOffCacheStatus?: 'hit' | 'created';
         }
     ): Promise<MultiPassExecutionResult> {
         // What one pass sends besides its book text, counted by the same
@@ -1754,7 +1764,10 @@ export class InquiryRunnerService implements InquiryRunner {
 
         const chunkOutputs: string[] = [];
         let totalPasses = chunkPlan.prompts.length + 1;
-        const usageAccumulator = this.createUsageAccumulator(totalPasses);
+        const counted = options.askBeforeSending === true && options.ai.provider !== 'ollama';
+        const priorCalls = options.askBeforeSending ? 1 : 0;
+        const usageAccumulator = this.createUsageAccumulator(totalPasses + priorCalls);
+        this.recordUsage(usageAccumulator, options.cutOffUsage, 'chunk', options.cutOffCacheStatus);
         const sceneRefLedger = this.buildSceneRefLedger(options.evidenceBlocks);
         for (let i = 0; i < chunkPlan.prompts.length; i += 1) {
             this.throwIfAborted(options.executionOptions?.shouldAbort);
@@ -1770,6 +1783,7 @@ export class InquiryRunnerService implements InquiryRunner {
                 task: `AnalyzeCorpusChunk${i + 1}`,
                 systemPrompt: options.systemPrompt,
                 userPrompt: chunkPlan.prompts[i],
+                singleAttempt: counted,
                 userQuestion: options.userQuestion,
                 ai: options.ai,
                 jsonSchema: options.jsonSchema,
@@ -1778,7 +1792,7 @@ export class InquiryRunnerService implements InquiryRunner {
                 shouldAbort: options.executionOptions?.shouldAbort,
                 forceFreshRun: options.executionOptions?.forceFreshRun
             });
-            this.recordUsage(usageAccumulator, this.extractUsage(options.ai.provider, chunkRun.responseData), 'chunk');
+            this.recordUsage(usageAccumulator, this.extractUsage(options.ai.provider, chunkRun.responseData), 'chunk', chunkRun.advancedContext?.cacheStatus);
             this.throwIfAborted(options.executionOptions?.shouldAbort);
             if (chunkRun.aiStatus !== 'success' || !chunkRun.content) {
                 const failureReason = `[Inquiry] Chunk ${i + 1}/${chunkPlan.prompts.length} failed:`
@@ -1868,6 +1882,8 @@ export class InquiryRunnerService implements InquiryRunner {
         let results = chunkOutputs;
         let currentPass = chunkPlan.prompts.length;
         while (!fitsOneRequest(results)) {
+            // The author approved only one summary. Grouping would add paid calls.
+            if (counted) return cannotSummarize(t('inquiry.runner.extraSummaryNeeded'));
             // A result too long on its own can never be summarized: stop now,
             // before paying for passes that combine the others.
             if (results.some(output => !fitsOneRequest([output]))) {
@@ -1883,7 +1899,7 @@ export class InquiryRunnerService implements InquiryRunner {
                 return cannotSummarize(`Pass results cannot be combined: no result fits in one request with the next one, within the model's ${safeInputTokens}-token input budget.`);
             }
             totalPasses += groups.filter(group => group.length > 1).length;
-            usageAccumulator.totalPasses = totalPasses;
+            usageAccumulator.totalPasses = totalPasses + priorCalls;
             const combined: string[] = [];
             for (const group of groups) {
                 if (group.length === 1) {
@@ -1911,7 +1927,7 @@ export class InquiryRunnerService implements InquiryRunner {
                     shouldAbort: options.executionOptions?.shouldAbort,
                     forceFreshRun: options.executionOptions?.forceFreshRun
                 });
-                this.recordUsage(usageAccumulator, this.extractUsage(options.ai.provider, combineRun.responseData), 'chunk');
+                this.recordUsage(usageAccumulator, this.extractUsage(options.ai.provider, combineRun.responseData), 'chunk', combineRun.advancedContext?.cacheStatus);
                 this.throwIfAborted(options.executionOptions?.shouldAbort);
                 if (combineRun.aiStatus !== 'success' || !combineRun.content) {
                     const failureReason = `[Inquiry] Combining ${group.length} pass results failed (pass ${currentPass} of ${totalPasses}):`
@@ -1947,6 +1963,7 @@ export class InquiryRunnerService implements InquiryRunner {
             task: 'SynthesizeChunkAnalyses',
             systemPrompt: options.systemPrompt,
             userPrompt: buildSynthesisPrompt(results),
+            singleAttempt: counted,
             userQuestion: options.userQuestion,
             ai: options.ai,
             jsonSchema: options.jsonSchema,
@@ -1955,7 +1972,7 @@ export class InquiryRunnerService implements InquiryRunner {
             shouldAbort: options.executionOptions?.shouldAbort,
             forceFreshRun: options.executionOptions?.forceFreshRun
         });
-        this.recordUsage(usageAccumulator, this.extractUsage(options.ai.provider, synthesisRun.responseData), 'synthesis');
+        this.recordUsage(usageAccumulator, this.extractUsage(options.ai.provider, synthesisRun.responseData), 'synthesis', synthesisRun.advancedContext?.cacheStatus);
         this.throwIfAborted(options.executionOptions?.shouldAbort);
 
         if (synthesisRun.aiStatus !== 'success' || !synthesisRun.content) {
@@ -1975,7 +1992,7 @@ export class InquiryRunnerService implements InquiryRunner {
             };
         }
 
-        const passCount = totalPasses;
+        const passCount = totalPasses + priorCalls;
         const usageSummary = this.finalizeUsageAccumulator(usageAccumulator);
         return {
             ok: true,
@@ -2162,6 +2179,7 @@ export class InquiryRunnerService implements InquiryRunner {
     private createUsageAccumulator(totalPasses: number): UsageAccumulator {
         return {
             totalPasses,
+            calls: [],
             passesWithAnyUsage: 0,
             passesWithInput: 0,
             passesWithOutput: 0,
@@ -2181,9 +2199,11 @@ export class InquiryRunnerService implements InquiryRunner {
     private recordUsage(
         accumulator: UsageAccumulator,
         usage: InquiryRunTrace['usage'] | undefined,
-        phase: 'chunk' | 'synthesis'
+        phase: 'chunk' | 'synthesis',
+        cacheStatus?: 'hit' | 'created'
     ): void {
         if (!usage) return;
+        accumulator.calls.push({ ...usage, cacheStatus });
         accumulator.passesWithAnyUsage += 1;
         if (typeof usage.inputTokens === 'number') {
             accumulator.passesWithInput += 1;
@@ -2202,7 +2222,9 @@ export class InquiryRunnerService implements InquiryRunner {
             || typeof usage.cacheCreationInputTokens === 'number';
         if (hasCacheAwareUsage) {
             accumulator.passesWithCacheAwareUsage += 1;
-            accumulator.rawInputTokens += usage.rawInputTokens ?? 0;
+            // OpenAI and Gemini include cached tokens in input and omit a raw count.
+            accumulator.rawInputTokens += usage.rawInputTokens ?? Math.max(0,
+                (usage.inputTokens ?? 0) - (usage.cacheReadInputTokens ?? 0) - (usage.cacheCreationInputTokens ?? 0));
             accumulator.cacheReadInputTokens += usage.cacheReadInputTokens ?? 0;
             accumulator.cacheCreationInputTokens += usage.cacheCreationInputTokens ?? 0;
         }
@@ -2269,7 +2291,7 @@ export class InquiryRunnerService implements InquiryRunner {
         return {
             tokenUsageKnown: true,
             tokenUsageScope: usageScope,
-            usage
+            usage: usageScope === 'full' ? { ...usage, calls: accumulator.calls } : usage
         };
     }
 

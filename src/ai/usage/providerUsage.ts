@@ -1,4 +1,9 @@
 export type TokenUsage = {
+    /** Actual requests for a multi-pass answer. Long-context rates apply per request. */
+    calls?: Array<TokenCounts & { cacheStatus?: 'hit' | 'created' }>;
+} & TokenCounts;
+
+type TokenCounts = {
     inputTokens?: number;
     outputTokens?: number;
     totalTokens?: number;

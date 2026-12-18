@@ -70,6 +70,23 @@ describe('A reply that is not the JSON asked for', () => {
     beforeEach(() => { send.mockReset(); });
     const malformed = { stop_reason: 'end_turn', content: [{ type: 'text', text: '{' }] };
 
+    it('limits a counted pass to one transport attempt, even on malformed JSON', async () => {
+        const plugin = makePlugin('anthropic');
+        send.mockResolvedValue(reply(malformed));
+        await new AIClient(plugin).run({ ...gossamerRequest(plugin), singleAttempt: true });
+        expect(send).toHaveBeenCalledTimes(1);
+        expect(send.mock.calls[0][1]?.retryPolicy.maxAttempts).toBe(1);
+    });
+
+    it('preserves an authentication failure on JSON repair for the batch guard', async () => {
+        const plugin = makePlugin('anthropic');
+        send.mockResolvedValueOnce(reply(malformed))
+            .mockResolvedValueOnce(reply({ error: { type: 'authentication_error', message: 'invalid key' } }, 401));
+        const result = await new AIClient(plugin).run(gossamerRequest(plugin));
+        expect(send).toHaveBeenCalledTimes(2);
+        expect(result.aiStatus).toBe('auth');
+    });
+
     it('is asked again once when the request is small', async () => {
         const plugin = makePlugin('anthropic');
         send.mockResolvedValue(reply(malformed));

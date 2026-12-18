@@ -113,7 +113,7 @@ Shorts:
 
 - **Beats Update**: [Keep Your Story Beats in Order as Your Book Changes](https://radialtimeline.com/go/readme-beats-update-short)
 - **Timelapse**: [Watch a Novel Progress Across Scenes & Subplots](https://youtu.be/tBErpewO1wQ)
-- **Book Designer**: [Build Your Novel Structure Instantly](https://youtu.be/0vkLaI_LewM)
+- **Scene Builder**: [Build Your Novel Structure Instantly](https://youtu.be/0vkLaI_LewM)
 
 ## Installation
 

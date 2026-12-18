@@ -897,6 +897,43 @@ describe('Instrument Panel scope and page previews', () => {
         }
     });
 
+    it('wraps the Writing Goals summary alongside the shared heading and chevron icons', () => {
+        const summary = [...settings, cascadeNode('details', 'ert-goals-stats-details'), cascadeNode('summary', 'ert-goals-stats-summary')];
+        expect(cascade([...summary, cascadeNode('span', 'ert-goals-stats-summary__copy')], ['flex-wrap', 'align-items']).won)
+            .toEqual({ 'flex-wrap': 'wrap', 'align-items': 'baseline' });
+        const heading = cascadeNode('span', 'ert-setting-heading-icon', 'ert-goals-stats-summary__icon');
+        const toggle = cascadeNode('button', 'ert-iconBtn', 'ert-goals-stats-summary__chevron');
+        const icon = (node: typeof heading) => cascade([...summary, node, cascadeNode('svg', 'svg-icon')], ['width', 'height']).won;
+        expect(icon(heading)).toEqual({ width: '100%', height: '100%' });
+        expect(icon(toggle)).toEqual({ width: '16px', height: '16px' });
+    });
+
+    it('matches goal metrics to the card status while preserving independent session and stage colors', () => {
+        for (const [state, tone, color] of [['met', 'goal', 'var(--text-success)'], ['missed', 'warning', 'var(--ert-alert-warning-color)']]) {
+            const card = [...settings, cascadeNode('div', 'ert-goals-stat-card', 'ert-goals-stat-card--' + state)];
+            expect(cascade(card, ['flex-direction', '--ert-goals-card-accent']).won)
+                .toEqual({ 'flex-direction': 'column', '--ert-goals-card-accent': color });
+            const metric = (kind: string) => cascade([...card, cascadeNode('div', 'ert-goals-stat', 'ert-goals-stat--' + kind)],
+                ['--ert-goals-stat-accent']).won['--ert-goals-stat-accent'];
+            expect(metric(tone)).toBe('var(--ert-goals-card-accent)');
+            expect(metric('interactive')).toBe('var(--interactive-accent)');
+            const stage = [...card, cascadeNode('span', 'ert-goals-stage-pill')];
+            expect(cascade(stage, ['--ert-goals-stage-accent']).won['--ert-goals-stage-accent']).toBe('var(--text-muted)');
+            expect(cascade([...stage, cascadeNode('span', 'ert-goals-stage-pill__value')], ['font-weight']).won['font-weight']).toBe('700');
+        }
+    });
+
+    it('stacks session history in Settings and uses host spacing for the compact timeline rows', () => {
+        const preview = [...settings, cascadeNode('div', 'ert-session-log-list'), cascadeNode('div', 'ert-session-log-row')];
+        const panel = [cascadeNode('div', 'ert-timeline-session-panel'),
+            cascadeNode('div', 'ert-session-log-list', 'ert-session-log-list--compact')];
+        const compact = [...panel, cascadeNode('div', 'ert-session-log-row', 'ert-session-log-row--compact')];
+        expect(cascade(preview, ['flex-direction', 'gap']).won).toEqual({ 'flex-direction': 'column', gap: 'var(--ert-gap-xs)' });
+        expect(cascade([...preview, cascadeNode('div', 'ert-session-log-row__head')], ['flex-wrap']).won['flex-wrap']).toBe('wrap');
+        expect(cascade(panel, ['gap']).won.gap).toBe('var(--size-4-2)');
+        expect(cascade(compact, ['flex-direction', 'gap']).won).toEqual({ 'flex-direction': 'row', gap: 'var(--size-4-2)' });
+    });
+
     it('shares the session mode palette between preview labels and compact dots', () => {
         const modes = { drafting: 'blue', revising: 'purple', editing: 'orange', planning: 'cyan' };
         for (const [mode, color] of Object.entries(modes)) {

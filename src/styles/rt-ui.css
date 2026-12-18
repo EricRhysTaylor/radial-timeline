@@ -602,6 +602,7 @@
 }
 
 .ert-ui.ert-scope--settings :is(.ert-audit-setting-info, .ert-audit-results-row, .ert-audit-details),
+.ert-ui.ert-scope--settings .ert-goals-stat-card,
 .ert-ui.ert-scope--settings .ert-section-body,
 .ert-ui.ert-scope--settings .ert-matter-preview-body {
   display: flex;
@@ -715,9 +716,11 @@
 }
 
 .ert-ui .ert-inline,
+.ert-session-log-row__head,
 :is(.ert-pub-toolbar, .ert-pub-picker, .ert-pub-formats, .ert-pub-controls,
     .ert-pub-tabs, .ert-pub-library, .ert-pub-notices, .ert-pub-segment),
-.ert-ui.ert-scope--settings :is(.ert-bookmeta-community, .ert-audit-note-pill, .ert-audit-result-header),
+.ert-ui.ert-scope--settings :is(.ert-bookmeta-community, .ert-audit-note-pill, .ert-audit-result-header,
+    .ert-goals-stats-summary__copy),
 .ert-ui.ert-scope--modal :is(.ert-manuscript-source-save, .ert-export-preset-toprow,
     .ert-export-preset-summary, .ert-manuscript-layout-summary-titleRow) {
   display: flex;
@@ -794,6 +797,7 @@
   margin-bottom: 0;
 }
 
+.ert-ui.ert-scope--settings .ert-goals-stats-body,
 .ert-ui .ert-gridForm {
   display: grid;
   gap: var(--ert-gap-sm);
@@ -809,6 +813,7 @@
   gap: var(--ert-gap-xs);
 }
 
+.ert-ui.ert-scope--settings :is(.ert-goals-stat-card__title-wrap, .ert-goals-stat-card__status),
 .ert-ui.ert-scope--settings .ert-iconBtnGroup {
   display: inline-flex;
   align-items: center;
@@ -7072,29 +7077,18 @@
   content: '';
 }
 
-.ert-ui.ert-scope--settings .ert-goals-stats-summary__icon {
-  margin-bottom: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-goals-stats-summary__icon svg {
-  width: 100%;
-  height: 100%;
-}
-
 .ert-ui.ert-scope--settings .ert-goals-stats-summary__copy {
-  display: flex;
   align-items: baseline;
-  flex-wrap: wrap;
-  gap: var(--ert-gap-sm);
   min-width: 0;
 }
 
-.ert-ui.ert-scope--settings .ert-goals-stats-summary__title {
+.ert-ui.ert-scope--settings :is(.ert-goals-stats-summary__title, .ert-goals-stat-card__title,
+    .ert-goals-stat__value, .ert-goals-stage-pill__value) {
   color: var(--text-normal);
   font-weight: 700;
 }
 
-.ert-ui.ert-scope--settings .ert-goals-stats-summary__desc {
+.ert-ui.ert-scope--settings :is(.ert-goals-stats-summary__desc, .ert-goals-stat__unit, .ert-goals-stat__label) {
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
 }
@@ -7105,14 +7099,10 @@
 }
 
 .ert-ui.ert-scope--settings .ert-goals-stats-summary__chevron svg {
-  width: 16px;
-  height: 16px;
   stroke-width: 2;
 }
 
 .ert-ui.ert-scope--settings .ert-goals-stats-body {
-  display: grid;
-  gap: var(--ert-gap-sm);
   padding: 0 var(--ert-pad-comfy) var(--ert-pad-comfy);
 }
 
@@ -7124,9 +7114,6 @@
 
 .ert-ui.ert-scope--settings .ert-goals-stat-card {
   --ert-goals-card-accent: var(--text-accent);
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-sm);
   border: 1px solid color-mix(in srgb, var(--ert-goals-card-accent) 26%, var(--background-modifier-border));
   border-radius: var(--ert-control-radius);
   padding: var(--ert-pad-cozy);
@@ -7142,44 +7129,30 @@
 }
 
 .ert-ui.ert-scope--settings .ert-goals-stat-card__header {
-  display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: var(--ert-gap-sm);
 }
 
-.ert-ui.ert-scope--settings .ert-goals-stat-card__title-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ert-gap-xs);
+.ert-ui.ert-scope--settings :is(.ert-goals-stat-card__title-wrap, .ert-goals-stat-card__status) {
   min-width: 0;
 }
 
-.ert-ui.ert-scope--settings .ert-goals-stat-card__icon,
-.ert-ui.ert-scope--settings .ert-goals-stat-card__status-icon {
+.ert-ui.ert-scope--settings :is(.ert-goals-stat-card__icon, .ert-goals-stat-card__status-icon, .ert-goals-stat__icon) {
   display: inline-flex;
-  align-items: center;
   justify-content: center;
   flex: 0 0 auto;
+}
+
+.ert-ui.ert-scope--settings :is(.ert-goals-stat-card__icon, .ert-goals-stat-card__status-icon) {
+  align-items: center;
   color: var(--ert-goals-card-accent);
 }
 
-.ert-ui.ert-scope--settings .ert-goals-stat-card__icon svg,
-.ert-ui.ert-scope--settings .ert-goals-stat-card__status-icon svg {
+.ert-ui.ert-scope--settings :is(.ert-goals-stat-card__icon, .ert-goals-stat-card__status-icon) svg {
   width: 1rem;
   height: 1rem;
 }
 
-.ert-ui.ert-scope--settings .ert-goals-stat-card__title {
-  color: var(--text-normal);
-  font-weight: 700;
-}
-
 .ert-ui.ert-scope--settings .ert-goals-stat-card__status {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ert-gap-xs);
-  min-width: 0;
   color: var(--ert-goals-card-accent);
   font-size: var(--font-ui-smaller);
   font-weight: 650;
@@ -7218,12 +7191,9 @@
   --ert-goals-stat-accent: var(--interactive-accent);
 }
 
-.ert-ui.ert-scope--settings .ert-goals-stat--goal {
-  --ert-goals-stat-accent: var(--text-success);
-}
-
-.ert-ui.ert-scope--settings .ert-goals-stat--warning {
-  --ert-goals-stat-accent: var(--ert-alert-warning-color);
+/* The goal metric always reflects its period card's status. */
+.ert-ui.ert-scope--settings :is(.ert-goals-stat--goal, .ert-goals-stat--warning) {
+  --ert-goals-stat-accent: var(--ert-goals-card-accent);
 }
 
 .ert-ui.ert-scope--settings .ert-goals-stat__head {
@@ -7235,10 +7205,7 @@
 }
 
 .ert-ui.ert-scope--settings .ert-goals-stat__icon {
-  display: inline-flex;
   align-items: flex-start;
-  justify-content: center;
-  flex: 0 0 auto;
   color: var(--ert-goals-stat-accent);
   padding-top: 0.1rem;
 }
@@ -7249,25 +7216,17 @@
 }
 
 .ert-ui.ert-scope--settings .ert-goals-stat__value {
-  color: var(--text-normal);
-  font-weight: 700;
   font-size: var(--font-ui-medium);
   line-height: 1;
-  white-space: nowrap;
 }
 
 .ert-ui.ert-scope--settings .ert-goals-stat__unit {
   align-self: flex-end;
-  color: var(--text-muted);
-  font-size: var(--font-ui-smaller);
   font-weight: 650;
   line-height: 1;
-  white-space: nowrap;
 }
 
 .ert-ui.ert-scope--settings .ert-goals-stat__label {
-  color: var(--text-muted);
-  font-size: var(--font-ui-smaller);
   line-height: 1.1;
   white-space: nowrap;
 }
@@ -7291,16 +7250,10 @@
   font-size: var(--font-ui-smaller);
 }
 
-.ert-ui.ert-scope--settings .ert-goals-stage-pill__value {
-  color: var(--text-normal);
-  font-weight: 700;
-}
-
 @container ert-settings (max-width: 480px) {
   .ert-ui.ert-scope--settings .ert-goals-stats-summary {
     align-items: flex-start;
   }
-
 }
 
 /* Finished demo chooser: token scope is provided by ErtModal. */
@@ -7391,6 +7344,7 @@
 }
 
 /* Align the page buttons, split options and review checkboxes with their labels. */
+.ert-ui.ert-scope--settings .ert-goals-stat-card__header,
 .ert-ui.ert-scope--settings .ert-audit-pagination,
 .ert-ui.ert-scope--modal :is(.ert-manuscript-proof-nav, .ert-manuscript-split-option, .ert-delivery-review-mark) {
   display: flex;

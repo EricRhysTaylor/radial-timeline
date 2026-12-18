@@ -2382,15 +2382,19 @@
  * Private-audience surface; never used for friends/community.
  * ============================================================ */
 
-.ert-session-log-list {
+:is(.ert-session-log-list, .ert-session-log-group, .ert-session-log-group__rows, .ert-session-log-row) {
   display: flex;
   flex-direction: column;
+  gap: var(--ert-gap-xs);
+}
+
+.ert-session-log-list {
   gap: var(--ert-gap-sm);
   width: 100%;
 }
 
-.ert-session-log-list--compact {
-  /* Token scope: panel is body-portaled, --ert-gap-* unreachable. Use --size-4-*. */
+/* The compact list lives outside Settings. Use the host spacing scale. */
+:is(.ert-session-log-list--compact, .ert-session-log-row--compact) {
   gap: var(--size-4-2);
 }
 
@@ -2406,6 +2410,7 @@
   background: color-mix(in srgb, var(--background-secondary) 60%, transparent);
 }
 
+.ert-goals-stat-card__log-chevron,
 .ert-session-log-list__empty-icon {
   display: inline-flex;
   align-items: center;
@@ -2417,30 +2422,18 @@
   height: 14px;
 }
 
-.ert-session-log-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
-}
-
-.ert-session-log-group__header {
+:is(.ert-session-log-group__header, .ert-goals-stat-card__log-summary) {
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
+}
+
+.ert-session-log-group__header {
   color: var(--text-faint);
   padding: var(--ert-gap-tight) var(--ert-gap-2xs) var(--ert-gap-2xs);
 }
 
-.ert-session-log-group__rows {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
-}
-
 .ert-session-log-row {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
   padding: var(--ert-gap-sm) var(--ert-gap-cozy);
   border-radius: var(--radius-s);
   background: color-mix(in srgb, var(--background-secondary) 70%, transparent);
@@ -2450,13 +2443,6 @@
 .ert-session-log-row--compact {
   flex-direction: row;
   align-items: center;
-  /*
-   * Token scope: this panel (.ert-timeline-session-panel) is appended to
-   * document.body and has no .ert-ui ancestor — --ert-gap-* and --ert-pad-*
-   * are undefined here and would silently resolve to invalid, dropping the
-   * declaration to its initial value (0). Use Obsidian's global --size-4-*.
-   */
-  gap: var(--size-4-2);
   padding: var(--size-4-1) var(--size-4-2);
   background: transparent;
   border: 0;
@@ -2474,22 +2460,17 @@
   outline: none;
 }
 
-.ert-session-log-row__head {
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-sm);
-  flex-wrap: wrap;
+:is(.ert-session-log-row__time, .ert-session-log-row__date, .ert-session-log-row__duration) {
+  font-size: 12px;
 }
 
 .ert-session-log-row__time,
 .ert-session-log-row__date {
-  font-size: 12px;
   color: var(--text-muted);
   min-width: 56px;
 }
 
 .ert-session-log-row__duration {
-  font-size: 12px;
   font-weight: 600;
   color: var(--text-normal);
 }
@@ -2601,20 +2582,11 @@
   gap: var(--ert-gap-tight);
   cursor: pointer;
   list-style: none;
-  font-size: 11px;
   color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 .ert-goals-stat-card__log-summary::-webkit-details-marker {
   display: none;
-}
-
-.ert-goals-stat-card__log-chevron {
-  display: inline-flex;
-  align-items: center;
-  color: var(--text-faint);
 }
 
 .ert-goals-stat-card__log-chevron .svg-icon {

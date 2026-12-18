@@ -6,7 +6,7 @@ import { zoneProblemMessage } from './sceneClockLabel';
 import { createMarsPlanetaryProfile } from './planetaryMars';
 import {
     cleanWorldZones, formatWorldWhen, formatWorldZones, parseWorldWhen, parseWorldZones, resolveWorldZone, worldClockAt, worldClockLine,
-    worldClockMoment, worldWhenAt, worldWhenTextAt,
+    worldClockMoment, worldDayMs, worldWhenAt, worldWhenMoment, worldWhenTextAt,
 } from './worldClock';
 import type { PlanetaryProfile } from '../types';
 
@@ -234,6 +234,17 @@ describe('a When written on the world’s calendar', () => {
         expect(timing.clock?.zone).toEqual(homeZoneOf('America/Chicago'));
         // The same text on Earth is no date.
         expect(readNoteTiming({ When: 'Sol Year 30, Mesha 1, 14:55' }, [], { text: 'America/Chicago', zone: homeZoneOf('America/Chicago'), worlds: [profile] }).when).toBeUndefined();
+    });
+
+    it('places a world date with no time at the middle of its sol, as Scene time does', () => {
+        const timing = readNoteTiming({ When: 'Sol Year 30, Mesha 1', [TIME_ZONE_KEY]: 'Mars / Tharsis Gate' }, [],
+            { text: 'America/Chicago', zone: homeZoneOf('America/Chicago'), worlds: [profile] });
+        const reading = parseWorldWhen('Year 30, Mesha 1', profile)!;
+        const midSol = worldClockMoment(reading, tharsis, profile)! + worldDayMs(profile) / 2;
+        // Scene time reads its fields through the same worldWhenMoment.
+        expect(worldWhenMoment(reading, tharsis, profile)).toBe(midSol);
+        expect(timing.clock?.moment).toBe(midSol);
+        expect(timing.clock?.worldWhen).toMatchObject({ hasTime: false });
     });
 });
 

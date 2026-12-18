@@ -129,6 +129,7 @@ export type InquiryRunProgressEvent = {
 };
 
 export interface InquiryRunExecutionOptions {
+    activityJobId?: number;
     onProgress?: (event: InquiryRunProgressEvent) => void;
     shouldAbort?: () => boolean;
     forceFreshRun?: boolean;

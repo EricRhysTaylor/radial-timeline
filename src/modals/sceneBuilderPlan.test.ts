@@ -1,7 +1,7 @@
 import { PROPERTY_CHAPTER_CONTEXT, resolveChapters } from '../utils/timelineChapters';
 import { describe, expect, it } from 'vitest';
 import { parseYaml } from 'obsidian';
-import { activeStarts, evenStarts, groupChapters, layoutDraft, moveBreak, planEntries, renderEntry, resizeStarts } from './sceneBuilderPlan';
+import { activeStarts, evenStarts, groupChapters, layoutDraft, moveBreak, planEntries, regroupedScene, renderEntry, resizeStarts } from './sceneBuilderPlan';
 import type { BookDesignerTemplate } from '../types/settings';
 
 const legacy: BookDesignerTemplate = {
@@ -26,6 +26,16 @@ describe('Scene Builder layouts', () => {
         draft.subplots[1] = 'Changed';
         draft.characters.pop();
         expect(JSON.stringify(legacy)).toBe(before);
+    });
+    it('protects an existing epilogue unless it opens its own chapter or chapters use folders', () => {
+        const rows = planEntries(layoutDraft(legacy), new Map(), []);
+        const existing = [{ name: 'Epilogue' }];
+        expect(regroupedScene(rows, existing)).toBeUndefined();
+        groupChapters(rows, [0], ['New chapter']);
+        expect(regroupedScene(rows, existing)).toBe('Epilogue');
+        expect(regroupedScene(rows, [{ name: 'Epilogue', rawFrontmatter: { Chapter: 'Coda' } }])).toBeUndefined();
+        groupChapters(rows, [0], ['New chapter'], 'Book');
+        expect(regroupedScene(rows, existing)).toBeUndefined();
     });
     it('rejects the whole chapter plan if existing numbers leave no safe space', () => {
         const draft = layoutDraft({ ...legacy, entryKind: 'Scene', chapterStarts: [0, 2] });

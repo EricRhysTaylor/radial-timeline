@@ -5921,6 +5921,7 @@ export class InquiryView extends ItemView {
                     onProgress: progress => {
                         if (!this.shouldDiscardInquiryRunOutcome(runToken)) this.updateRunProgress(progress);
                     },
+                    activityJobId: this.aiJob?.id,
                     shouldAbort: () => this.shouldDiscardInquiryRunOutcome(runToken),
                     forceFreshRun: !!options?.forceRerun,
                     confirmChunkedRun: this.confirmChunkedRun
@@ -6595,9 +6596,15 @@ export class InquiryView extends ItemView {
         let aborted = false;
 
         try {
+            let declinedSplit = false;
             const runOutput = await this.runner.runOmnibusWithTrace(omnibusInput, {
+                activityJobId: this.aiJob?.id,
                 shouldAbort: () => this.isOmnibusStopRequested(),
-                confirmChunkedRun: this.confirmChunkedRun
+                confirmChunkedRun: async details => {
+                    const confirmed = await this.confirmChunkedRun(details);
+                    declinedSplit = !confirmed;
+                    return confirmed;
+                }
             });
             // Stopped while the one request was open: it was closed, so there
             // are no answers to save. Answers that arrived whole just before
@@ -6628,6 +6635,12 @@ export class InquiryView extends ItemView {
                     traceForLogs?.cacheStatus
                 );
                 modal.noteRunningCost(combinedCost);
+            }
+            // The cut-off response cost money, but its per-question errors are not answers.
+            if (declinedSplit) {
+                this.omnibusAbortRequested = true;
+                aborted = true;
+                return;
             }
             const completedAt = new Date();
             const questionsById = new Map(questions.map(question => [question.id, question]));
@@ -6823,6 +6836,7 @@ export class InquiryView extends ItemView {
                 let declinedSplit = false;
                 try {
                     const runOutput = await this.runner.runWithTrace(runnerInput, {
+                        activityJobId: this.aiJob?.id,
                         shouldAbort: () => this.isOmnibusStopRequested(),
                         confirmChunkedRun: async details => {
                             const confirmed = await this.confirmChunkedRun(details);
@@ -6885,6 +6899,7 @@ export class InquiryView extends ItemView {
 
                 // Count the paid cut-off call, but leave this question available on resume.
                 if (declinedSplit) {
+                    this.omnibusAbortRequested = true;
                     aborted = true;
                     break;
                 }

@@ -64,6 +64,7 @@ export class GossamerProcessingModal extends ErtModal {
     public isProcessing: boolean = false;
     /** This run's entry in the AI activity record, from the moment its call starts. */
     private aiJob: AiJobHandle | null = null;
+    get activityJobId(): number | undefined { return this.aiJob?.id; }
     public analysisOptions: AnalysisOptions = {
         requestScores: true
     };

@@ -201,6 +201,7 @@ export interface MaterializeReport {
 
 export interface ExtractOptions {
   signal?: AbortSignal;
+  activityJobId?: number;
   onProgress?: (current: number, total: number, title: string) => void;
   /** Book-wide publish stage chosen at Checkpoint 1 (defaults to Zero). */
   publishStage?: Stage;
@@ -220,6 +221,7 @@ export interface ExtractOptions {
 
 export interface SplitOptions {
   signal?: AbortSignal;
+  activityJobId?: number;
   /** The stage stopped itself: called once with the reason and the message shown. */
   onBatchStop?: (stop: BatchStop) => void;
   onProgress?: (current: number, total: number, title: string) => void;
@@ -234,6 +236,7 @@ export interface EnrichOptions {
    */
   generateSummaries: boolean;
   signal?: AbortSignal;
+  activityJobId?: number;
   /** The stage stopped itself: called once with the reason and the message shown. */
   onBatchStop?: (stop: BatchStop) => void;
   onProgress?: (current: number, total: number, name: string) => void;
@@ -471,7 +474,7 @@ export class OnboardingService {
   }
 
   /** One structured survey call establishing acts, subplot vocabulary, and scene classification. */
-  async survey(model: ManuscriptModel, options: Pick<ExtractOptions, 'signal' | 'onBatchStop'> = {}): Promise<SurveyResult | null> {
+  async survey(model: ManuscriptModel, options: Pick<ExtractOptions, 'signal' | 'onBatchStop' | 'activityJobId'> = {}): Promise<SurveyResult | null> {
     const scenes = flattenScenes(model);
     if (scenes.length === 0) return null;
     // Naming subplots is a whole-book gestalt task — a representative SAMPLE of
@@ -489,6 +492,7 @@ export class OnboardingService {
     try {
       const result = await getAIClient(this.plugin).run({
         feature: 'Onboarding',
+        activityJobId: options.activityJobId,
         shouldAbort: () => options.signal?.aborted === true,
         task: 'OnboardingSurvey',
         requiredCapabilities: ['jsonStrict'],
@@ -596,6 +600,7 @@ export class OnboardingService {
       try {
         const result = await aiClient.run({
           feature: 'Onboarding',
+          activityJobId: options.activityJobId,
           shouldAbort: () => options.signal?.aborted === true,
           task: 'OnboardingScene',
           requiredCapabilities: ['jsonStrict'],
@@ -645,6 +650,19 @@ export class OnboardingService {
         if (!options.signal?.aborted) recordFailure(batchFailureFromError(error));
       }
     }
+
+    // A second Stop can happen before the loop reaches a previously paid scene.
+    // Keep those results in manuscript order, without normalizing a partial book.
+    if (options.signal?.aborted) {
+      for (const scene of scenes.slice(proposals.length)) {
+        const prior = options.reuse?.get(scene.sourceRef);
+        if (prior?.frontmatter) proposals.push(prior);
+      }
+      return proposals;
+    }
+
+    // The next pass may supply the second scene of an apparent singleton subplot.
+    if (batchStop) return proposals;
 
     // Acts are ORDINAL — scene N can never precede scene N-1's act — so they are
     // computed from position, not asked of the model (which sees one scene at a
@@ -715,6 +733,7 @@ export class OnboardingService {
         try {
           const result = await aiClient.run({
             feature: 'Onboarding',
+            activityJobId: options.activityJobId,
             shouldAbort: () => options.signal?.aborted === true,
             task: 'OnboardingSplit',
             requiredCapabilities: ['jsonStrict'],
@@ -855,6 +874,7 @@ export class OnboardingService {
       try {
         const result = await aiClient.run({
           feature: 'Onboarding',
+          activityJobId: options.activityJobId,
           shouldAbort: () => options.signal?.aborted === true,
           task: 'OnboardingEntity',
           requiredCapabilities: ['jsonStrict'],

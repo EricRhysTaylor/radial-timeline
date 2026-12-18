@@ -11,7 +11,7 @@ import { getSceneAnalysisJsonSchema, getSceneAnalysisSystemPrompt } from '../ai/
 import type { AIProviderId, AIRunRequest } from '../ai/types';
 import type { AiProviderResponse, ScenePulse } from './types';
 import { parsePulseAnalysisResponse } from './responseParsing';
-import { getAIClient } from '../ai/runtime/aiClient';
+import { AiRunStoppedAfterPaidCallError, getAIClient } from '../ai/runtime/aiClient';
 import { getCanonicalAiSettings, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
 import { featureRequiredCapabilities } from '../ai/runtime/featureCapabilities';
 import {
@@ -29,7 +29,7 @@ import {
 import { ensurePulseContentLogFolder, resolvePulseContentLogFolder } from '../inquiry/utils/logs';
 import { normalizePath } from 'obsidian';
 import { t } from '../i18n';
-import { buildPulseUsageReport } from './usage';
+import { buildPulseUsageReport, type PulseUsageSource } from './usage';
 import type { PulseUsageObserver } from './RequestRunner';
 import { describeAiRunModel } from '../utils/modelResolver';
 
@@ -239,7 +239,8 @@ export async function callAiProvider(
     sceneName?: string,
     tripletInfo?: { prev: string; current: string; next: string },
     onUsage?: PulseUsageObserver,
-    shouldAbort?: () => boolean
+    shouldAbort?: () => boolean,
+    activityJobId?: number
 ): Promise<AiProviderResponse> {
     const aiSettings = getCanonicalAiSettings(plugin);
     const selection = resolveConfiguredSelection(aiSettings, {
@@ -248,6 +249,7 @@ export async function callAiProvider(
     const provider = selection?.provider ?? aiSettings.provider;
     const aiClient = getAIClient(plugin);
     let responseDataForLog: unknown;
+    let stoppedUsage: PulseUsageSource | null = null;
     let result: string | null = null;
     let submittedAt: Date | null = null;
     let returnedAt: Date | null = null;
@@ -261,7 +263,7 @@ export async function callAiProvider(
 
     try {
         submittedAt = new Date();
-        runResult = await aiClient.run({ ...buildPulseRunRequest(userPrompt), providerOverride, shouldAbort });
+        runResult = await aiClient.run({ ...buildPulseRunRequest(userPrompt), providerOverride, shouldAbort, activityJobId });
         returnedAt = new Date();
 
         responseDataForLog = runResult.responseData;
@@ -346,7 +348,10 @@ export async function callAiProvider(
         // The author pressed Stop while this scene was with the AI. That is not
         // a failure: no notice, no error log, and the run counts it as not done.
         // A failure already logged above is a real answer problem, even if Stop came after it.
-        if (!failureLogged && shouldAbort?.()) throw new PulseRunStoppedError();
+        if (!failureLogged && shouldAbort?.()) {
+            if (error instanceof AiRunStoppedAfterPaidCallError) stoppedUsage = error.paidCall;
+            throw new PulseRunStoppedError();
+        }
         console.error(
             `[API][BeatsCommands][callAiProvider] Error during ${provider} API call:`,
             sanitizeLogPayload(error).sanitized
@@ -387,6 +392,6 @@ export async function callAiProvider(
         throw error instanceof Error ? error : new Error(String(error));
     } finally {
         // Report once per invocation, including paid responses that failed validation.
-        onUsage?.(buildPulseUsageReport(runResult));
+        onUsage?.(buildPulseUsageReport(runResult ?? stoppedUsage));
     }
 }

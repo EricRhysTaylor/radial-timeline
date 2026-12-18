@@ -41,7 +41,9 @@ With a note open that is not a scene, **This scene** reads "Open a scene to add 
 1.  Click **Link scene…** on the marker's card.
 2.  Choose a scene from the list. It holds the other scenes of the same book.
 
-The card now shows **Linked** and the scene's name. The marker also appears under **This scene** when you open that scene.
+The card now shows **Linked** and the scene's name. For links within the same book, the marker also appears under **This scene** when you open that scene.
+
+If you move the setup to another book in Saga, the sidebar and Markdown export still show the linked scene in its original book. The wheel shows positions in the current book only. If two included notes share the same ID, the sidebar leaves the link unresolved until it can identify one note.
 
 To point the marker at another scene, click **⋯** on the card and choose **Change linked scene**. **Unlink** takes the link away and keeps the marker.
 

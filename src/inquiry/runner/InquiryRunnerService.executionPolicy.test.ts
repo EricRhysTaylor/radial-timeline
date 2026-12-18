@@ -821,11 +821,26 @@ describe('InquiryRunnerService execution policy', () => {
             service.getExecutionPrecheck = vi.fn().mockResolvedValue(buildPrecheck({ onePassFit: 'fits', safeInputTokens: 5000 }));
             service.buildEvidenceChunkPrompts = () => ({ ...chunkPlan, prompts: ['a', 'b', 'c', 'd'] });
             runInquiryRequest.mockResolvedValue(buildRunResult({
-                content: JSON.stringify({ findings: [{ headline: 'h'.repeat(7000) }] })
+                content: JSON.stringify({ findings: [{ headline: 'h'.repeat(7000) }] }),
+                responseData: { usage: { input_tokens: 100, output_tokens: 20 } }
             }));
             const result = await call(service, { confirmChunkedRun: async () => true });
             expect(runInquiryRequest).toHaveBeenCalledTimes(5);
             expect(result.error).toContain('more calls than you approved');
+            expect(result.usage).toMatchObject({ inputTokens: 1300, outputTokens: 208 });
+            expect(result.usage?.calls).toHaveLength(5);
+        });
+
+        it('charges a failed first chunk with usage but no unsent chunks', async () => {
+            const { service, runInquiryRequest } = setUp();
+            runInquiryRequest.mockReset();
+            runInquiryRequest.mockResolvedValueOnce(cutOff).mockResolvedValue(buildRunResult({
+                aiStatus: 'rejected', content: undefined, responseData: { usage: { input_tokens: 40, output_tokens: 7 } }
+            }));
+            const result = await call(service, { confirmChunkedRun: async () => true });
+            expect(runInquiryRequest).toHaveBeenCalledTimes(2);
+            expect(result.usage).toMatchObject({ inputTokens: 940, outputTokens: 135 });
+            expect(result.usage?.calls).toHaveLength(2);
         });
 
         it('sends nothing more on a no, and keeps the cut-off call’s cost', async () => {

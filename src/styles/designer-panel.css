@@ -299,3 +299,12 @@
 .ert-designer-stop .ert-designer-role:is(:hover, :focus-visible) > span {
     background-color: color-mix(in srgb, var(--ert-role-color) 26%, transparent);
 }
+
+.ert-designer .ert-designer-begin {
+    display: flex;
+    align-items: center;
+    gap: var(--ert-gap-sm);
+    flex-wrap: wrap;
+    padding: var(--ert-pad-sm);
+}
+.ert-designer-begin button { color: var(--text-accent); }

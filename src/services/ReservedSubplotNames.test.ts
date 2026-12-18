@@ -40,10 +40,12 @@ describe('reserved subplot names', () => {
         expect((modal as unknown as { nameProblem: () => string | null }).nameProblem()).toBe(RESERVED_MESSAGE);
     });
 
-    it('Book Designer finds one in its subplot list, so Create Book stays open and writes nothing', () => {
+    it('Scene Builder finds one in its subplot list, so Create Book stays open and writes nothing', () => {
         const plugin = { settings: { books: [{ id: 'b1', title: 'Storm', sourceFolder: 'Storm' }], activeBookId: 'b1', actCount: 3 } } as unknown as RadialTimelinePlugin; // SAFE: the name check reads only the subplot list
         const designer = new BookDesignerModal({} as App, plugin);
-        const set = (list: string) => { (designer as unknown as { subplots: string }).subplots = list; };
+        const set = (list: string) => {
+            Object.assign(designer, { draft: { subplots: list.split('\n') } });
+        };
         set('Main Plot\nbackdrop\nRomance');
         expect(designer.reservedSubplotName()).toBe('backdrop');
         set('Main Plot\nRomance');

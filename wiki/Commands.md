@@ -10,7 +10,7 @@ Open the Obsidian Command Palette and type `Radial timeline` to filter the list:
 To browse alphabetically, leave the search box empty and scroll to **Radial timeline**. Recently used commands appear at the top. Once you type, Obsidian ranks the results by how closely they match. Type a feature name like `Inquiry` or `Timetable` to narrow the list.
 
 1. **[Author progress report (APR)](Author-Progress-Report)** ← standalone guide
-2. **[Book designer](Book-Designer)** ← standalone guide
+2. **[Book Designer](Book-Designer)** opens your story workspace. **Book Manager** organizes books and folders. **[Scene Builder](Scene-Builder)** creates a starting outline.
 3. **[Book renumber scene and beat notes](Settings-Advanced)**: renames scene and beat notes so their numbers run 1, 2, 3 in book order.
 4. **[Canvas convert cards to scenes or sketches](#canvas-convert-cards-to-scenes-or-sketches)**
 5. **[Canvas create subplot branches](#canvas-create-subplot-branches)**

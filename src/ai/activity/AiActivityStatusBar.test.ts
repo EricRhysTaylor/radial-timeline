@@ -262,6 +262,37 @@ describe('AI activity icon in the status bar', () => {
         expect(panel()?.content).toBe(`AI activity No AI job is running. Last: Runtime AI, just now. Stopped itself. ${cap} Open AI log`);
     });
 
+    it('the panel says what a run has cost, what the last run cost, and today\'s total', () => {
+        const { activity, chip, panel, plainButton } = setup();
+        const job = activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'], total: 12, stop: vi.fn() });
+        job.setProgress(1);
+        const sent = activity.noteCallSent('RuntimeAI');
+        chip.click();
+        // Nothing has cost anything yet: no total, and no note about how it is worked out.
+        expect(panel()?.content).toBe('AI activity Runtime AI 0:00 Scene 1 of 12. 1 call sent. Stop Open AI log');
+        expect(panel()?.find('ert-ai-activity-panel__today')[0].hasClass('is-empty')).toBe(true);
+        const stop = plainButton('Stop');
+
+        activity.noteCallFinished(sent, { kind: 'priced', costUSD: 0.021 });
+        expect(panel()?.content).toBe(
+            'AI activity Runtime AI 0:00 Scene 1 of 12. 1 call sent. $0.021 so far. Stop '
+            + 'Today in this vault, on this computer: $0.021 in 1 call. '
+            + 'Worked out from token counts. Your provider\'s bill may differ. Open AI log'
+        );
+        expect(panel()?.find('ert-ai-activity-panel__today')[0].hasClass('is-empty')).toBe(false);
+        // The first cost of the day did not rebuild the Stop button under the pointer.
+        expect(plainButton('Stop')).toBe(stop);
+
+        job.setProgress(2);
+        activity.noteCallFinished(activity.noteCallSent('RuntimeAI'), { kind: 'unknown' });
+        job.end('stopped');
+        expect(panel()?.content).toBe(
+            'AI activity No AI job is running. Last: Runtime AI, just now. Stopped. $0.021 in 1 call. The cost of 1 call is not known. '
+            + 'Today in this vault, on this computer: $0.021 in 1 call. The cost of 1 call is not known. '
+            + 'Worked out from token counts. Your provider\'s bill may differ. Open AI log'
+        );
+    });
+
     it('keeps the panel and the stopped icon when Settings cannot open', () => {
         const { activity, chip, panel, settings } = setup([], false);
         activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'], total: 14 }).end('stoppedItself', 'Stopped: the key was rejected.', 'auth');

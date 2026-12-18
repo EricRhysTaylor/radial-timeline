@@ -1,0 +1,116 @@
+/*
+ * Radial Timeline (tm) Plugin for Obsidian
+ * Copyright (c) 2025 Eric Rhys Taylor
+ * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
+ */
+
+/**
+ * What AI calls cost, for the AI activity panel. Each provider call is priced
+ * once, where it returns, with the same pricing the run logs use.
+ */
+
+import type { App } from 'obsidian';
+import { classifyProviderError } from '../../api/providerErrors';
+import { runUsageCost } from '../log';
+import type { ProviderExecutionResult } from '../types';
+import { extractTokenUsage } from '../usage/providerUsage';
+
+/** What one provider call cost, as far as the plugin can tell. */
+export type AiCallCost =
+    | { kind: 'priced'; costUSD: number }
+    /** A model on this computer: no charge. */
+    | { kind: 'local' }
+    /** The provider turned the call away before doing the work: no charge. */
+    | { kind: 'refused' }
+    /** A cloud call that may have been charged, with no cost the plugin can work out. */
+    | { kind: 'unknown' };
+
+/** A running total. A call of unknown cost is counted, never added as $0. */
+export interface AiSpend {
+    costUSD: number;
+    pricedCalls: number;
+    unknownCalls: number;
+}
+
+export function emptySpend(): AiSpend {
+    return { costUSD: 0, pricedCalls: 0, unknownCalls: 0 };
+}
+
+/** Local and refused calls cost nothing and leave the total as it is. */
+export function addCallCost(spend: AiSpend, cost: AiCallCost): boolean {
+    if (cost.kind === 'priced') {
+        spend.costUSD += cost.costUSD;
+        spend.pricedCalls += 1;
+        return true;
+    }
+    if (cost.kind === 'unknown') {
+        spend.unknownCalls += 1;
+        return true;
+    }
+    return false;
+}
+
+function withoutTokenReport(aiStatus: string, aiReason: string | undefined): AiCallCost {
+    // Stopped mid-flight or timed out: the provider may still have done the work.
+    if (aiStatus === 'timeout' || aiReason === 'cancelled') return { kind: 'unknown' };
+    // An answer came back with no token report to price it by.
+    if (aiStatus === 'success') return { kind: 'unknown' };
+    return { kind: 'refused' };
+}
+
+/** The cost of a call that came back, answer or error. */
+export function costOfCall(provider: string, execution: ProviderExecutionResult): AiCallCost {
+    if (provider === 'ollama') return { kind: 'local' };
+    const usage = extractTokenUsage(provider, execution.responseData);
+    if (usage?.inputTokens === undefined || usage.outputTokens === undefined) {
+        return withoutTokenReport(execution.aiStatus, execution.aiReason);
+    }
+    const cost = runUsageCost(provider, execution.aiModelResolved || execution.aiModelRequested, usage, execution.cacheStatus);
+    // Tokens were used on a model the plugin has no price for.
+    return typeof cost === 'number' && Number.isFinite(cost) ? { kind: 'priced', costUSD: cost } : { kind: 'unknown' };
+}
+
+/** The cost of a call that threw after it left for the provider. */
+export function costOfFailedCall(provider: string, error: unknown): AiCallCost {
+    if (provider === 'ollama') return { kind: 'local' };
+    const failure = classifyProviderError(error);
+    return withoutTokenReport(failure.aiStatus, failure.aiReason);
+}
+
+/** Today's total for this vault on this computer, as it is stored. */
+export interface StoredAiSpendDay extends AiSpend {
+    schemaVersion: 1;
+    /** The local calendar day, YYYY-MM-DD. */
+    day: string;
+}
+
+export interface AiSpendStore {
+    load(): unknown;
+    save(day: StoredAiSpendDay): void;
+}
+
+const SPEND_TODAY_STORAGE = 'rt.ai-activity.spend-today';
+
+/** Obsidian's storage for this vault on this computer: never synced, so each computer counts its own calls. */
+export function vaultSpendStore(app: App): AiSpendStore {
+    return {
+        load: () => app.loadLocalStorage(SPEND_TODAY_STORAGE) as unknown, // SAFE: untyped JSON; readStoredDay checks every field
+        save: day => app.saveLocalStorage(SPEND_TODAY_STORAGE, day)
+    };
+}
+
+export function localDay(now: number): string {
+    const date = new Date(now);
+    const pad = (value: number): string => String(value).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+
+/** The stored total, if it is whole and from this day; a new day starts at nothing. */
+export function readStoredDay(stored: unknown, day: string): AiSpend {
+    const value = stored as Partial<StoredAiSpendDay> | null; // SAFE: Obsidian returns untyped JSON; every field is checked below
+    if (!value || value.schemaVersion !== 1 || value.day !== day) return emptySpend();
+    if (!isCount(value.costUSD) || !isCount(value.pricedCalls) || !isCount(value.unknownCalls)) return emptySpend();
+    return { costUSD: value.costUSD, pricedCalls: value.pricedCalls, unknownCalls: value.unknownCalls };
+}

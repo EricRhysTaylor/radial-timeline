@@ -46,6 +46,7 @@ import { AIRateLimiter } from './rateLimit';
 import { validateJsonResponse } from './jsonValidator';
 import { estimateHeuristicInputTokens, estimateInputTokens, estimateUncertaintyTokens } from '../tokens/inputTokenEstimate';
 import { extractTokenUsage } from '../usage/providerUsage';
+import { costOfCall, costOfFailedCall, type AiCallCost } from '../activity/aiSpend';
 import { estimateTokensFromChars } from '../estimates';
 import { createHash } from 'crypto';
 import { cleanEvidenceBody } from '../../inquiry/utils/evidenceCleaning';
@@ -1134,7 +1135,7 @@ export class AIClient {
         }
 
         const providerCallStartedAt = new Date();
-        const dispatch = (maxOutputTokens: number) => this.execute(providerClient, {
+        const send = (maxOutputTokens: number, onSend: () => void) => this.execute(providerClient, {
             requestControl,
             modelId: modelSelection.model.id,
             systemPrompt,
@@ -1149,9 +1150,25 @@ export class AIClient {
             citationsEnabled: caps.citationsEnabled,
             bypassProviderReuse,
             evidenceDocuments: estimate.useDocumentBlocks ? estimate.evidenceDocuments : undefined
-        }, request.returnType, caps, modelSelection.model.constraints,
-            // The AI activity panel counts every call that leaves for a provider.
-            () => this.plugin.aiActivity?.noteCallSent(request.feature));
+        }, request.returnType, caps, modelSelection.model.constraints, onSend);
+        // The AI activity panel counts every call that leaves for a provider,
+        // and what it cost once it is back. A call that never leaves is neither.
+        const dispatch = async (maxOutputTokens: number): Promise<ProviderExecutionResult> => {
+            const activity = this.plugin.aiActivity;
+            let counted: number[] | null = null;
+            const onSend = (): void => { counted = activity?.noteCallSent(request.feature) ?? null; }; // SAFE: no activity record (a test stand-in) means nothing to count
+            const finished = (cost: AiCallCost): void => {
+                if (counted) activity?.noteCallFinished(counted, cost);
+            };
+            try {
+                const result = await send(maxOutputTokens, onSend);
+                finished(costOfCall(provider, result));
+                return result;
+            } catch (error) {
+                finished(costOfFailedCall(provider, error));
+                throw error;
+            }
+        };
         // A call that came back after the author stopped the run (or AI was
         // turned off) was still paid for: the error carries its usage so the
         // feature's log records the cost, and its answer is not used.

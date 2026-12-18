@@ -5,7 +5,9 @@
  */
 
 import { t } from '../../i18n';
+import { formatExactUsdCost } from '../cost/estimateCorpusCost';
 import type { AiEndedJob, AiJobSnapshot } from './aiActivity';
+import type { AiSpend } from './aiSpend';
 
 /** The ring fills by the run's count, or circles for a run that is one call. */
 export type AiRingView =
@@ -42,8 +44,29 @@ function callsSentence(count: number): string {
     return count === 1 ? t('ui.aiActivity.calls.one') : t('ui.aiActivity.calls.many', { count });
 }
 
-/** The line under a running job's name in the panel. */
-export function describeJobLine(job: AiJobSnapshot): string {
+function unknownSentence(count: number): string {
+    if (count <= 0) return '';
+    return count === 1 ? t('ui.aiActivity.spend.unknown.one') : t('ui.aiActivity.spend.unknown.many', { count });
+}
+
+const joinSentences = (...sentences: string[]): string => sentences.filter(Boolean).join(' ');
+
+/** "$0.042 so far." while a run is going; nothing for a run that has cost nothing. */
+function spendSoFar(spend: AiSpend): string {
+    const priced = spend.pricedCalls > 0 ? t('ui.aiActivity.spend.soFar', { cost: formatExactUsdCost(spend.costUSD) }) : '';
+    return joinSentences(priced, unknownSentence(spend.unknownCalls));
+}
+
+/** "$0.12 in 14 calls." for a total that is finished or belongs to a day. */
+function spendInCalls(spend: AiSpend): string {
+    const cost = formatExactUsdCost(spend.costUSD);
+    const priced = spend.pricedCalls <= 0 ? ''
+        : spend.pricedCalls === 1 ? t('ui.aiActivity.spend.inCalls.one', { cost })
+            : t('ui.aiActivity.spend.inCalls.many', { cost, count: spend.pricedCalls });
+    return joinSentences(priced, unknownSentence(spend.unknownCalls));
+}
+
+function describeProgress(job: AiJobSnapshot): string {
     const counted = job.total !== null && job.current > 0;
     if (job.stopping) {
         return counted
@@ -52,13 +75,23 @@ export function describeJobLine(job: AiJobSnapshot): string {
     }
     if (counted) {
         const where = t(`ui.aiActivity.progress.${job.unit}`, { current: job.current, total: job.total ?? job.current });
-        const calls = callsSentence(job.callsSent);
-        return calls ? `${where} ${calls}` : where;
+        return joinSentences(where, callsSentence(job.callsSent));
     }
     if (job.callsSent <= 0) return t('ui.aiActivity.starting');
     return job.callsSent === 1
         ? t('ui.aiActivity.waitingOneCall')
         : t('ui.aiActivity.waitingCalls', { count: job.callsSent });
+}
+
+/** The line under a running job's name in the panel: where it is, and what it has cost. */
+export function describeJobLine(job: AiJobSnapshot): string {
+    return joinSentences(describeProgress(job), spendSoFar(job.spend));
+}
+
+/** "Today in this vault, on this computer: $0.42 in 31 calls." Empty when no cloud call cost anything today. */
+export function describeToday(today: AiSpend): string {
+    const spend = spendInCalls(today);
+    return spend ? t('ui.aiActivity.spend.today', { spend }) : '';
 }
 
 /** 0:42, 12:05, 1:02:07. */
@@ -80,11 +113,11 @@ function describeAgo(ms: number): string {
     return hours === 1 ? t('ui.aiActivity.ago.hour') : t('ui.aiActivity.ago.hours', { count: hours });
 }
 
-/** "Last: Gossamer, 4 minutes ago. Finished." */
+/** "Last: Gossamer, 4 minutes ago. Finished. $0.31 in 1 call." */
 export function describeLastJob(last: AiEndedJob, now: number): string {
-    return t('ui.aiActivity.last', {
+    return joinSentences(t('ui.aiActivity.last', {
         name: last.name,
         ago: describeAgo(now - last.endedAt),
         outcome: t(`ui.aiActivity.outcome.${last.outcome}`)
-    });
+    }), spendInCalls(last.spend));
 }

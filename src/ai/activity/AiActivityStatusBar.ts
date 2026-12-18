@@ -10,7 +10,7 @@ import { t } from '../../i18n';
 import { openSetup } from '../../ui/modalSetup';
 import { isAiRunLogPath } from '../log';
 import type { AiActivity, AiEndedJob, AiJobSnapshot } from './aiActivity';
-import { buildChipView, describeJobLine, describeLastJob, formatElapsed } from './aiActivityText';
+import { buildChipView, describeJobLine, describeLastJob, describeToday, formatElapsed } from './aiActivityText';
 
 const ELAPSED_TICK_MS = 1000;
 /** The arc never shrinks to a dot: a run on scene 1 of 200 still shows. */
@@ -33,7 +33,8 @@ export class AiActivityStatusBar {
     /** The parts of each drawn job that change while it runs. */
     private jobEls = new Map<number, { elapsed: HTMLElement; line: HTMLElement; fill: HTMLElement | null }>();
     private lastLineEl: HTMLElement | null = null;
-    /** Which jobs, buttons and last-run line the panel is showing. */
+    private todayEls: { block: HTMLElement; total: HTMLElement; caveat: HTMLElement } | null = null;
+    /** Which jobs, buttons, last-run line and today's total the panel is showing. */
     private drawnShape: string | null = null;
     private tickInterval: number | undefined;
     private unsubscribe: (() => void) | null = null;
@@ -131,6 +132,7 @@ export class AiActivityStatusBar {
         this.panelEl = null;
         this.jobEls.clear();
         this.lastLineEl = null;
+        this.todayEls = null;
         this.drawnShape = null;
         this.chipEl?.removeClass('is-open');
         this.chipEl?.setAttr('aria-expanded', 'false');
@@ -173,6 +175,21 @@ export class AiActivityStatusBar {
         }
         const ended = this.endedToShow();
         if (ended && this.lastLineEl) this.lastLineEl.setText(describeLastJob(ended, now));
+        this.updateToday();
+    }
+
+    /**
+     * Today's total shows once a call has cost something, and goes again at
+     * midnight. Its place is always in the panel, so the first cost of the
+     * day does not rebuild the Stop button under the pointer.
+     */
+    private updateToday(): void {
+        const els = this.todayEls;
+        if (!els) return;
+        const today = describeToday(this.activity.today());
+        els.block.toggleClass('is-empty', !today);
+        els.total.setText(today);
+        els.caveat.setText(today ? t('ui.aiActivity.spend.caveat') : '');
     }
 
     private renderChip(): void {
@@ -203,6 +220,7 @@ export class AiActivityStatusBar {
         panel.empty();
         this.jobEls.clear();
         this.lastLineEl = null;
+        this.todayEls = null;
         this.drawnShape = this.panelShape();
         // The panel takes its name from its own title. Only one panel exists at a time.
         const title = panel.createDiv({ cls: 'ert-ai-activity-panel__title', text: t('ui.aiActivity.title') });
@@ -225,6 +243,14 @@ export class AiActivityStatusBar {
                 lastEl.createDiv({ cls: 'ert-ai-activity-panel__stop-reason', text: ended.message });
             }
         }
+
+        const block = panel.createDiv({ cls: 'ert-ai-activity-panel__today' });
+        this.todayEls = {
+            block,
+            total: block.createDiv({ cls: 'ert-ai-activity-panel__today-total' }),
+            caveat: block.createDiv({ cls: 'ert-ai-activity-panel__note' })
+        };
+        this.updateToday();
 
         // A rejected key is fixed in Settings; the log has nothing to add.
         const keyRejected = ended?.outcome === 'stoppedItself' && ended.reason === 'auth';
@@ -278,7 +304,7 @@ export class AiActivityStatusBar {
         }
     }
 
-    /** Once a second while the panel is open: only the clocks change. */
+    /** Once a second while the panel is open: the clocks change, and at midnight today's total starts again. */
     private tick(): void {
         this.updatePanel();
     }

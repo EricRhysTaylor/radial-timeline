@@ -11,6 +11,7 @@
  */
 
 import type { BatchStopReason } from '../runtime/batchGuard';
+import { addCallCost, emptySpend, localDay, readStoredDay, type AiCallCost, type AiSpend, type AiSpendStore } from './aiSpend';
 
 /** What the run counts: its progress line names it ("Scene 3 of 12"). */
 export type AiJobUnit = 'scene' | 'pass';
@@ -49,6 +50,8 @@ export interface AiJobSnapshot {
     /** Null for a run that is not counted (one call). */
     total: number | null;
     callsSent: number;
+    /** What this run's calls have cost so far. */
+    spend: AiSpend;
     stopping: boolean;
     canStop: boolean;
     canOpenWindow: boolean;
@@ -62,6 +65,8 @@ export interface AiEndedJob {
     message?: string;
     /** Why a run stopped itself; the panel offers the fix that fits it. */
     reason?: BatchStopReason;
+    /** What the run's calls cost. */
+    spend: AiSpend;
 }
 
 export interface AiJobHandle {
@@ -85,8 +90,14 @@ export class AiActivity {
     private nextId = 1;
     private lastEnded: AiEndedJob | null = null;
     private unseenStop: AiEndedJob | null = null;
+    /** Today's total, and the day it belongs to. */
+    private day: { key: string; spend: AiSpend } | null = null;
 
-    constructor(private readonly now: () => number = () => Date.now()) { }
+    /** Without a store, today's total lasts until the plugin unloads. */
+    constructor(
+        private readonly now: () => number = () => Date.now(),
+        private readonly store?: AiSpendStore
+    ) { }
 
     begin(options: AiJobOptions): AiJobHandle {
         const id = this.nextId++;
@@ -100,6 +111,7 @@ export class AiActivity {
             current: 0,
             total,
             callsSent: 0,
+            spend: emptySpend(),
             stopping: false,
             canStop: !!options.stop,
             canOpenWindow: !!options.openWindow,
@@ -126,7 +138,7 @@ export class AiActivity {
                 const job = this.jobs.get(id);
                 if (!job) return;
                 this.jobs.delete(id);
-                const ended: AiEndedJob = { name: job.name, endedAt: this.now(), outcome, message, reason };
+                const ended: AiEndedJob = { name: job.name, endedAt: this.now(), outcome, message, reason, spend: job.spend };
                 this.lastEnded = ended;
                 if (outcome === 'stoppedItself') this.unseenStop = ended;
                 this.emit();
@@ -134,15 +146,52 @@ export class AiActivity {
         };
     }
 
-    /** One provider call is leaving for this feature; running jobs that send it count it. */
-    noteCallSent(feature: string): void {
-        let counted = false;
+    /**
+     * One provider call is leaving for this feature; running jobs that send it
+     * count it. Returns those jobs, so the call's cost goes to the same ones.
+     */
+    noteCallSent(feature: string): number[] {
+        const counted: number[] = [];
         for (const job of this.jobs.values()) {
             if (!job.features.includes(feature)) continue;
             job.callsSent++;
-            counted = true;
+            counted.push(job.id);
         }
-        if (counted) this.emit();
+        if (counted.length) this.emit();
+        return counted;
+    }
+
+    /**
+     * A call that left has come back. Its cost goes to today's total once, and
+     * to the jobs that counted it, if they are still running.
+     */
+    noteCallFinished(jobIds: readonly number[], cost: AiCallCost): void {
+        const today = this.currentDay();
+        if (!addCallCost(today.spend, cost)) return;
+        for (const id of jobIds) {
+            const job = this.jobs.get(id);
+            if (job) addCallCost(job.spend, cost);
+        }
+        try {
+            this.store?.save({ schemaVersion: 1, day: today.key, ...today.spend });
+        } catch (error) {
+            // The call was paid for and its answer must still reach the run.
+            // The total stays right until the plugin unloads.
+            console.error('[Radial Timeline] Could not save today\'s AI spend.', error);
+        }
+        this.emit();
+    }
+
+    /** What AI calls from this vault on this computer have cost today. */
+    today(): AiSpend {
+        return { ...this.currentDay().spend };
+    }
+
+    /** A new local day starts at nothing. */
+    private currentDay(): { key: string; spend: AiSpend } {
+        const key = localDay(this.now());
+        if (this.day?.key !== key) this.day = { key, spend: readStoredDay(this.store?.load(), key) };
+        return this.day;
     }
 
     running(): AiJobSnapshot[] {
@@ -154,6 +203,7 @@ export class AiActivity {
             current: job.current,
             total: job.total,
             callsSent: job.callsSent,
+            spend: { ...job.spend },
             stopping: job.stopping,
             canStop: job.canStop,
             canOpenWindow: job.canOpenWindow

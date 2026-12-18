@@ -32,6 +32,8 @@ export interface BookDesignerTemplate {
     entryKind?: 'Sketch' | 'Scene';
     /** Older layouts may intentionally assign a low scene number to a later act. */
     numberByAct?: boolean;
+    /** Zero-based scene offsets. Titles and destination folders belong to the book. */
+    chapterStarts?: number[];
     id: string;
     name: string;
     templateType: 'base' | 'advanced';

@@ -1,6 +1,7 @@
+import { PROPERTY_CHAPTER_CONTEXT, resolveChapters } from '../utils/timelineChapters';
 import { describe, expect, it } from 'vitest';
 import { parseYaml } from 'obsidian';
-import { layoutDraft, planEntries, renderEntry } from './sceneBuilderPlan';
+import { activeStarts, evenStarts, groupChapters, layoutDraft, moveBreak, planEntries, renderEntry, resizeStarts } from './sceneBuilderPlan';
 import type { BookDesignerTemplate } from '../types/settings';
 
 const legacy: BookDesignerTemplate = {
@@ -54,5 +55,75 @@ describe('Scene Builder layouts', () => {
         expect(parseYaml(content.split('---')[1])).toMatchObject({
             ID:id, Class:entryKind, Act:3, Subplot:'Lost shield', Character:['Una','Knight'], Extra:'keep'
         });
+    });
+});
+
+describe('Scene Builder chapter breaks', () => {
+    it('starts evenly, snaps to whole scenes and keeps at least one scene on both sides', () => {
+        const initial = evenStarts(30);
+        expect(initial).toEqual([0,3,6,9,12,15,18,21,24,27]);
+        expect(moveBreak(initial,30,1,3.9).slice(0,3)).toEqual([0,4,6]);
+        expect(moveBreak(initial,30,1,-1)[1]).toBe(1);
+        expect(moveBreak(initial,30,1,22)[1]).toBe(5);
+        expect(moveBreak(initial,30,9,42)[9]).toBe(29);
+        expect(moveBreak(initial,30,0,2)).toEqual(initial);
+        expect(evenStarts(1,7)).toEqual([0]);
+    });
+    it('keeps valid, nonempty groups when resizing a hand-edited layout', () => {
+        expect(resizeStarts([0,4,6],9,18)).toEqual([0,8,12]);
+        expect(resizeStarts([0,4,6],9,2)).toEqual([0,1]);
+        expect(resizeStarts([0,1,2,9],10,5)).toEqual([0,1,2,4]);
+        expect(evenStarts(120,10)[9]).toBe(108);
+    });
+    it('restores scene layouts by value and ignores disabled or malformed breaks', () => {
+        const saved = { ...legacy, entryKind:'Scene' as const, chapterStarts:[0,2] };
+        const draft = layoutDraft(saved);
+        expect(activeStarts(draft)).toEqual([0,2]);
+        draft.chapterStarts?.pop();
+        expect(saved.chapterStarts).toEqual([0,2]);
+        for (const chapterStarts of [[0,0],[2],[0,4],[0,2,1],[0,1.5]]) {
+            expect(layoutDraft({ ...saved, chapterStarts }).chapterStarts).toBeUndefined();
+        }
+        expect(layoutDraft(legacy).chapterStarts).toBeUndefined();
+    });
+    it('leaves sketch output ungrouped even if switched from an enabled scene plan', () => {
+        const draft = layoutDraft({ ...legacy, entryKind:'Sketch', chapterStarts:[0,2] });
+        expect(activeStarts(draft)).toBeUndefined();
+        const rows = planEntries(draft,new Map(),['12 Draft']);
+        expect(rows.map(r => r.number)).toEqual([1,5,9]);
+        const yaml = renderEntry('Class: Scene\nChapter: Old',draft,rows[0],'').content.split('---')[1];
+        expect(parseYaml(yaml)).toMatchObject({Class:'Sketch',Chapter:null});
+    });
+    it('appends chapters after occupied numbers and preserves legacy output when switched off', () => {
+        const draft = layoutDraft({ ...legacy, entryKind:'Scene', chapterStarts:[0,2] });
+        const rows = planEntries(draft,new Map(),['2 Start','10 End']);
+        expect(rows.map(r => r.number)).toEqual([11,15,19]);
+        expect(rows.map(r => r.act)).toEqual([1,3,3]);
+        draft.chapterStarts = undefined;
+        expect(planEntries(draft,new Map(),['2 Start','10 End'])[0]).toMatchObject({ number:1, act:3 });
+    });
+    it.each(['Class: Scene\nChapter: Sample\nExtra: keep','Class: Scene\nExtra: keep'])('resolves property chapters from the first scene only with %s', template => {
+        const draft = layoutDraft({ ...legacy, entryKind:'Scene', chapterStarts:[0,2] });
+        const rows = planEntries(draft,new Map(),[]);
+        const titles = ['A vow: more #1','The end'];
+        groupChapters(rows,[0,2],titles);
+        const notes = rows.map(r => ({ path:String(r.number),
+            rawFrontmatter:parseYaml(renderEntry(template,draft,r,'').content.split('---')[1]) }));
+        expect(notes[1].rawFrontmatter.Chapter).toBeFalsy();
+        expect(notes[0].rawFrontmatter.Extra).toBe('keep');
+        const { chapters } = resolveChapters(notes,PROPERTY_CHAPTER_CONTEXT);
+        expect(chapters.map(c => c.title)).toEqual(titles);
+        expect(chapters.map(c => c.scenePaths)).toEqual([['1','5'],['9']]);
+    });
+    it('resolves the same boundaries from chapter folders at the chosen depth', () => {
+        const draft = layoutDraft({ ...legacy, entryKind:'Scene', chapterStarts:[0,1] });
+        const rows = planEntries(draft,new Map(),[]);
+        groupChapters(rows,[0,1],['East','West'],'Book/Part One',2);
+        expect(rows[0].chapter?.number).toBe(3);
+        const notes = rows.map(r => ({ path:r.chapter?.folder+'/'+r.number+'.md',
+            rawFrontmatter:parseYaml(renderEntry('Chapter: Old',draft,r,'').content.split('---')[1]) }));
+        expect(notes.every(n => !n.rawFrontmatter.Chapter)).toBe(true);
+        const { chapters } = resolveChapters(notes,{ source:{kind:'folder',depth:2}, bookFolder:'Book' });
+        expect(chapters.map(c => [c.title,c.scenePaths.length])).toEqual([['East',1],['West',2]]);
     });
 });

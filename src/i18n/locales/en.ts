@@ -1544,6 +1544,12 @@ export const en = {
         },
     },
     sceneBuilder: {
+        chapterTitleError: 'Enter a chapter title that can be used here.',
+        chapters: 'Chapters', includeChapters: 'Include chapters', chapterCount: 'Number of chapters',
+        chapterHint: 'Drag a dot to move a chapter break. Select a band to name the chapter.',
+        boundary: 'Start of {{title}}', rangeLabel: 'Scenes {{from}}–{{to}}',
+        chapterFolder: 'Create chapter folders in {{path}}', chapterConflict: 'Choose a different chapter title. This one is already in use.',
+        chapterOrder: 'New chapters follow act order, after existing numbered scenes.',
         createsTable: 'Continuing creates a Timetable for this book if needed.',
         noSystem: 'Choose a beat system', countError: 'Choose a whole number from {{min}} to {{max}}.',
         title: 'Scene Builder', manager: 'Book Manager', begin: 'Begin your book', build: 'Build a scene structure',

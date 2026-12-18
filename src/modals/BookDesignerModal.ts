@@ -1,13 +1,15 @@
 import { openSetup } from '../ui/modalSetup';
 import { setTooltip, setAccessibleLabel } from '../utils/domTooltip';
-import { App, Modal, Setting, Notice, normalizePath, ButtonComponent, ToggleComponent, TextComponent, setIcon } from 'obsidian';
-import { t } from '../i18n';
+import { App, Modal, Setting, Notice, type TFile, normalizePath, ButtonComponent, ToggleComponent, TextComponent, setIcon } from 'obsidian';
+import { t, tCount } from '../i18n';
 import type RadialTimelinePlugin from '../main';
 import { beatActsForSystem, buildBeatDecimalPrefixes, buildPlotSystemFromLoadedTab, createBeatNotesFromSet } from '../utils/beatsTemplates';
 import { isReservedSubplotName } from '../services/SubplotCreation';
 import { generateSceneContent, SceneCreationData } from '../utils/sceneGenerator';
 import { getTemplateParts } from '../utils/yamlTemplateNormalize';
-import { isStoryBeat } from '../utils/sceneHelpers';
+import { bookChapterContext, resolveChapters } from '../utils/timelineChapters';
+import { safeTitle } from '../utils/noteTitle';
+import { isStoryBeat, compareManuscriptTitles } from '../utils/sceneHelpers';
 import { parseDuration } from '../utils/date';
 import { getPlotSystem } from '../utils/beatsSystems';
 import type { BookDesignerTemplate } from '../types/settings';
@@ -25,7 +27,7 @@ import { getBookMainPlotName } from '../utils/mainPlot';
 import { createModalBar } from '../ui/modalBar';
 
 import { drawBuilderWheel, plotColor } from './sceneBuilderWheel';
-import { layoutDraft, planEntries, renderEntry, type BuilderDraft, type BuilderEntry } from './sceneBuilderPlan';
+import { activeStarts, evenStarts, groupChapters, resizeStarts, layoutDraft, planEntries, renderEntry, type BuilderChapter, type BuilderDraft, type BuilderEntry } from './sceneBuilderPlan';
 import { authorKeyFor } from '../timetable/timetableFiles';
 
 class SaveTemplateModal extends Modal {
@@ -262,10 +264,11 @@ function quantity(parent: HTMLElement, title: string, n: number, min: number, ma
     };
     input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };
 }
-function items(kind: BuilderDraft['entryKind'], n: number, beats: number) {
+function items(kind: BuilderDraft['entryKind'], n: number, beats: number, chapters = 0) {
     const key = kind === 'Scene' ? ['oneScene','manyScenes'] : ['oneSketch','manySketches'];
     const entries = copy(key[n === 1 ? 0 : 1],{n});
-    return beats ? copy('withBeats',{items:entries,count:beats}) : entries;
+    const summary = chapters ? entries + ' · ' + tCount('chapter',chapters) : entries;
+    return beats ? copy('withBeats',{items:summary,count:beats}) : summary;
 }
 
 export class BookDesignerModal extends Modal {
@@ -273,6 +276,8 @@ export class BookDesignerModal extends Modal {
     private titles = new Map<number,string>();
     private focusSlot = 1;
     private editing?: number;
+    private editingChapter?: number;
+    private chapterTitles = new Map<number,string>();
     private more = false;
     private busy = false;
     private closed = false;
@@ -335,6 +340,8 @@ export class BookDesignerModal extends Modal {
             };
         }
         this.titles.clear();
+        this.chapterTitles.clear();
+        this.editingChapter = undefined;
         this.focusSlot = 1;
         this.editing = undefined;
         this.render();
@@ -367,6 +374,89 @@ export class BookDesignerModal extends Modal {
         }
     }
 
+    private planChapters(rows: BuilderEntry[], files: TFile[], classKey: string) {
+        const starts = activeStarts(this.draft);
+        if (!starts || !rows.length) return { chapters:[], existingTitles:[] };
+        const context = bookChapterContext(this.getSelectedBook());
+        const scenes = files.flatMap(file => {
+            const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
+            const kind = String(fm?.[classKey] || fm?.Class || fm?.class || '').toLowerCase();
+            return kind === 'scene' ? [{ path:file.path, name:file.basename, rawFrontmatter:fm }] : [];
+        }).sort((a,b) => compareManuscriptTitles(a.name,b.name));
+        const existing = resolveChapters(scenes,context).chapters;
+        const existingTitles = existing.map(c => c.title);
+        const used = new Set(existingTitles.map(title => title.toLowerCase()));
+        const source = context.source;
+        let parent: string | undefined;
+        if (source.kind === 'folder') {
+            // Use the last chapter's parent for a nested book. Always show the path before writing.
+            const last = existing.at(-1)?.folder;
+            parent = last ? last.slice(0,last.lastIndexOf('/')) : this.getSelectedBookFolder();
+            if (!last) for (let i = 1; i < source.depth; i++) parent += '/' + copy('chapters');
+        }
+        let next = existing.length + 1;
+        const titles = starts.map((_,i) => {
+            // Reserve each position even when its author supplied a title.
+            let title: string;
+            do {
+                title = t('ui.writingStudio.chapterNumber',{ n:next++ });
+            } while (used.has(title.toLowerCase()) || (parent && this.app.vault.getAbstractFileByPath(parent+'/'+title)));
+            const name = this.chapterTitles.get(i) || title;
+            used.add(name.toLowerCase());
+            return name;
+        });
+        return { chapters:groupChapters(rows,starts,titles,parent,existing.length), existingTitles };
+    }
+
+    private chapterControls(form: HTMLElement) {
+        const d = this.draft;
+        const row = line(form,copy('chapters'));
+        const count = activeStarts(d)?.length;
+        const setCount = (n: number) => {
+            d.chapterStarts = n ? evenStarts(d.scenesToGenerate,n) : undefined;
+            this.editingChapter = undefined;
+            this.render();
+        };
+        if (count) {
+            const stepper = row.createDiv({cls:'ert-builder-toggle'});
+            button(stepper,copy('decrease'),() => setCount(count-1),'minus',true).disabled = count === 1;
+            quantity(stepper,copy('chapterCount'),count,1,d.scenesToGenerate,setCount);
+            button(stepper,copy('increase'),() => setCount(count+1),'plus',true).disabled = count >= d.scenesToGenerate;
+        }
+        const toggle = new ToggleComponent(row).setValue(Boolean(count))
+            .onChange(on => setCount(on ? Math.ceil(d.scenesToGenerate / 3) : 0));
+        setAccessibleLabel(toggle.toggleEl,copy('includeChapters'));
+    }
+
+    private editChapter(chapters: BuilderChapter[], existingTitles: string[], index: number) {
+        const chapter = chapters[index];
+        const bar = this.preview.createDiv({cls:'ert-builder-edit'});
+        const label = t('ui.setChapterModal.chapterTitleName');
+        const field = setAccessibleLabel(bar.createEl('input',{type:'text',value:chapter.title}),label);
+        const finish = () => { this.editingChapter = undefined; this.paint(); };
+        const done = () => {
+            const title = field.value.trim();
+            if (!title || (chapter.folder && (safeTitle(title) !== title || /^[.]|[.]$/.test(title)))) {
+                new Notice(copy('chapterTitleError'));
+                return;
+            }
+            if (title !== chapter.title) {
+                const same = (name: string) => name.localeCompare(title,undefined,{ sensitivity:'base' }) === 0;
+                if (existingTitles.some(same) || chapters.some(c => c !== chapter && same(c.title)) ||
+                    (chapter.folder && this.app.vault.getAbstractFileByPath(chapter.folder.slice(0,chapter.folder.lastIndexOf('/')+1)+title))) {
+                    new Notice(copy('chapterConflict'));
+                    return;
+                }
+                this.chapterTitles.set(index,title);
+            }
+            finish();
+        };
+        button(bar,copy('done'),done,'check',true);
+        button(bar,t('common.cancel'),finish,'x',true);
+        field.onkeydown = e => { if (e.key === 'Enter') done(); };
+        field.select();
+    }
+
     private snapshot() {
         const { settings } = this.plugin;
         const folder = this.getSelectedBookFolder();
@@ -384,6 +474,7 @@ export class BookDesignerModal extends Modal {
         const preset = system ? getPlotSystem(system) || (tab && buildPlotSystemFromLoadedTab(tab)) || undefined : undefined;
         const beats = !hasBeats && this.draft.generateBeats && preset ? preset.beats : [];
         const rows = planEntries(this.draft,this.titles,files.map(file => file.basename));
+        const { chapters, existingTitles } = this.planChapters(rows,files,classKey);
         const numbers = new Map<number,number[]>();
         for (const r of rows) {
             const list = numbers.get(r.act) || [];
@@ -391,8 +482,8 @@ export class BookDesignerModal extends Modal {
             numbers.set(r.act,list);
         }
         const prefixes = beats.length && preset ? buildBeatDecimalPrefixes(beatActsForSystem(preset),numbers) : [];
-        const signature = JSON.stringify([book?.id,folder,files.map(f => f.path).sort(),rows,system,beats,prefixes]);
-        return { book, folder, existing:files.length, hasBeats, system, preset, beats, rows, numbers, prefixes, signature };
+        const signature = JSON.stringify([book?.id,folder,existingTitles,files.map(f => f.path).sort(),rows,system,beats,prefixes]);
+        return { book, folder, chapters, existingTitles, existing:files.length, hasBeats, system, preset, beats, rows, numbers, prefixes, signature };
     }
 
     private header() {
@@ -404,6 +495,8 @@ export class BookDesignerModal extends Modal {
             this.targetBookId, id => {
                 const main = this.getSelectedMainPlot();
                 this.targetBookId = id;
+                this.chapterTitles.clear();
+                this.editingChapter = undefined;
                 if (this.draft.subplots[0] === main) this.draft.subplots[0] = this.getSelectedMainPlot();
                 this.render();
             });
@@ -436,6 +529,7 @@ export class BookDesignerModal extends Modal {
         for (const type of ['Sketch','Scene'] as const) {
             const b = button(kind,copy(type === 'Scene' ? 'scenes' : 'sketches'),() => {
                 d.entryKind = type;
+                this.editingChapter = undefined;
                 this.render();
             },type === 'Scene' ? 'file-text' : 'feather');
             b.setAttr('aria-pressed',String(d.entryKind === type));
@@ -445,6 +539,8 @@ export class BookDesignerModal extends Modal {
         const stepper = line(form,total).createDiv({cls:'ert-builder-toggle'});
         const resize = (n: number) => {
             d.targetRangeMax = d.targetRangeMax === d.scenesToGenerate ? n : Math.max(d.targetRangeMax,n);
+            if (d.chapterStarts?.length) d.chapterStarts = resizeStarts(d.chapterStarts,d.scenesToGenerate,n);
+            this.editingChapter = undefined;
             d.scenesToGenerate = n;
             d.assignments = d.assignments.filter(a => a.sceneNumber <= n);
             this.editing = undefined;
@@ -466,6 +562,7 @@ export class BookDesignerModal extends Modal {
             });
             b.setAttr('aria-pressed',String(active));
         }
+        if (d.entryKind === 'Scene') this.chapterControls(form);
         const plots = form.createDiv({cls:'ert-builder-plots'});
         const plotHead = line(plots,t('designer.subplots'));
         button(plotHead,copy('addPlot'),() => {
@@ -542,10 +639,15 @@ export class BookDesignerModal extends Modal {
         if (d.assignments.length) button(top,copy('reset'),() => { d.assignments = []; this.render(); },'rotate-ccw');
         else top.createSpan({text:copy('auto')});
         drawBuilderWheel(this.preview.createDiv({cls:'ert-builder-wheel'}),d,plan.rows,plan.beats.map((name,i) => ({ name, prefix:plan.prefixes[i] })),
-            row => { this.editing = this.focusSlot = row.sceneNumber; this.paint(); },
+            plan.chapters,
+            index => { this.editing = undefined; this.editingChapter = index; this.paint(); },
+            starts => { d.chapterStarts = starts; this.paint(); },
+            row => { this.editingChapter = undefined; this.editing = this.focusSlot = row.sceneNumber; this.paint(); },
             (row,act,subplot) => this.assign(row,act,subplot));
         const row = plan.rows.find(entry => entry.sceneNumber === this.editing);
-        if (row) {
+        if (this.editingChapter !== undefined && plan.chapters[this.editingChapter]) {
+            this.editChapter(plan.chapters,plan.existingTitles,this.editingChapter);
+        } else if (row) {
             const bar = this.preview.createDiv({cls:'ert-builder-edit'});
             const field = setAccessibleLabel(bar.createEl('input',{type:'text',value:this.titles.get(row.sceneNumber) || '',
                 placeholder:copy('working')}),copy('working'));
@@ -559,17 +661,17 @@ export class BookDesignerModal extends Modal {
             field.onkeydown = e => { if (e.key === 'Enter') done(); };
             button(bar,copy('done'),done,'check',true);
             field.focus();
-        } else this.preview.createDiv({cls:'ert-builder-hint',text:copy('hint')});
+        } else this.preview.createDiv({cls:'ert-builder-hint',text:copy(plan.chapters.length ? 'chapterHint' : 'hint')});
         this.footer.empty();
-        const summary = items(d.entryKind,plan.rows.length,plan.beats.length);
+        const summary = items(d.entryKind,plan.rows.length,plan.beats.length,plan.chapters.length);
         this.footer.createSpan({text:summary,attr:{'aria-live':'polite'}});
         const save = button(this.footer,copy('save'),() => {
             if (this.valid()) new SaveTemplateModal(this.app,name => { void this.saveLayout(name); },'').open();
         },'bookmark');
         button(this.footer,t('common.cancel'),() => this.close());
-        const action = primary(this.footer,plan.existing ? copy('review') : copy('create',{items:items(d.entryKind,plan.rows.length,0)}),
+        const action = primary(this.footer,plan.existing || plan.chapters[0]?.folder ? copy('review') : copy('create',{items:items(d.entryKind,plan.rows.length,0)}),
             () => { void this.create(false); });
-        save.disabled = action.disabled = Boolean(row);
+        save.disabled = action.disabled = Boolean(row) || this.editingChapter !== undefined;
     }
 
     private valid() {
@@ -601,15 +703,24 @@ export class BookDesignerModal extends Modal {
             new Notice(copy('changed'));
             return;
         }
-        const summary = items(d.entryKind,rows.length,beats.length);
-        if (!confirmed && plan.existing) {
+        if (plan.chapters.some(chapter => plan.existingTitles.some(title =>
+            title.localeCompare(chapter.title,undefined,{ sensitivity:'base' }) === 0))) {
+            new Notice(copy('chapterConflict'));
+            return;
+        }
+        const summary = items(d.entryKind,rows.length,beats.length,plan.chapters.length);
+        const chapterFolder = plan.chapters[0]?.folder;
+        if (!confirmed && (plan.existing || chapterFolder)) {
             this.contentEl.empty();
             const review = this.contentEl.createDiv({cls:'ert-builder-result'});
             review.createEl('h2',{text:copy('added',{items:summary,book:book.title})});
-            review.createDiv({text:folder});
-            review.createEl('p',{text:copy('safe')});
+            review.createDiv({text:chapterFolder ? copy('chapterFolder',{path:chapterFolder.slice(0,chapterFolder.lastIndexOf('/'))}) : folder});
+            review.createEl('p',{text:copy(plan.chapters.length ? 'chapterOrder' : 'safe')});
             const list = review.createDiv({cls:'ert-builder-list'});
-            for (const r of rows) line(list,r.number+' '+r.name).createSpan({text:t('designer.act')+' '+r.act+' · '+r.subplot});
+            for (const r of rows) {
+                if (r.opensChapter && r.chapter) list.createEl('h3',{text:r.chapter.title});
+                line(list,r.number+' '+r.name).createSpan({text:t('designer.act')+' '+r.act+' · '+r.subplot});
+            }
             beats.forEach((beat,i) => list.createDiv({text:plan.prefixes[i]+' '+beat}));
             const foot = this.contentEl.createDiv({cls:'ert-builder-foot'});
             button(foot,copy('back'),() => this.render());
@@ -625,12 +736,17 @@ export class BookDesignerModal extends Modal {
             const increment = parseDuration(d.timeIncrement) || 0;
             const today = new Date();
             const start = Date.UTC(today.getFullYear(),today.getMonth(),today.getDate());
+            for (const chapter of plan.chapters) {
+                if (!chapter.folder) continue;
+                if (vault.getAbstractFileByPath(chapter.folder) || getBookIdForPath(settings.books,chapter.folder) !== book.id)
+                    throw new Error(copy('chapterConflict'));
+            }
             const batch = rows.map((r,i) => {
                 const when = increment ? new Date(start + i*increment).toISOString()
                     .slice(0,increment % 86400000 ? 16 : 10).replace('T',' ') : '';
-                const path = normalizePath(folder + '/' + r.number + ' ' + r.name + '.md');
+                const path = normalizePath((r.chapter?.folder || folder) + '/' + r.number + ' ' + r.name + '.md');
                 if (vault.getAbstractFileByPath(path)) throw new Error(copy('changed'));
-                return { ...renderEntry(template,d,r,when), path, slot:r.sceneNumber };
+                return { ...renderEntry(template,d,r,when), path, slot:r.sceneNumber, newFolder:r.opensChapter ? r.chapter?.folder : undefined };
             });
             this.contentEl.empty();
             const result = this.contentEl.createDiv({cls:'ert-builder-result'});
@@ -639,6 +755,7 @@ export class BookDesignerModal extends Modal {
             for (const entry of batch) {
                 if (this.closed) return;
                 if (folder !== this.getSelectedBookFolder() || vault.getAbstractFileByPath(entry.path)) throw new Error(copy('changed'));
+                if (entry.newFolder) await vault.createFolder(entry.newFolder);
                 await vault.create(entry.path,entry.content);
                 status.setText(copy('busy')+' '+ (++n) +' / '+batch.length);
             }
@@ -651,7 +768,7 @@ export class BookDesignerModal extends Modal {
                 if (written.errors.length || written.skipped) new Notice(copy('partial'));
             }
             if (this.closed) return;
-            status.setText(copy('ready',{items:items(d.entryKind,n,b)}));
+            status.setText(copy('ready',{items:items(d.entryKind,n,b,plan.chapters.length)}));
             result.createEl('p',{text:book.title+' · '+folder});
             if (!isBookIncludedInSaga(book)) {
                 result.createDiv({cls:'ert-builder-hint',text:t('designer.excluded')});

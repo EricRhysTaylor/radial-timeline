@@ -266,3 +266,34 @@
     .ert-builder .ert-builder-head select { max-width: 100%; }
     .ert-builder .ert-builder-foot { position: sticky; bottom: 0; background: var(--background-primary); }
 }
+
+.ert-builder-chapter {
+    fill: color-mix(in srgb, var(--text-normal) 13%, var(--background-secondary));
+    cursor: pointer;
+}
+.ert-builder-chapter:is(:hover,:focus-visible) {
+    fill: color-mix(in srgb, var(--text-normal) 24%, var(--background-secondary));
+}
+.ert-builder-wheel .ert-builder-chapter-number {
+    fill: var(--text-normal);
+    font-size: 12px;
+}
+.ert-builder-break {
+    cursor: grab;
+    touch-action: none;
+}
+.ert-builder-break:active { cursor: grabbing; }
+.ert-builder-grip {
+    stroke: var(--background-secondary);
+    stroke-width: 2;
+    fill: var(--text-muted);
+}
+.ert-builder-break:is(:focus-visible,:hover,:active) .ert-builder-grip {
+    fill: var(--text-accent);
+    stroke: var(--text-normal);
+}
+.ert-builder-list h3 {
+    margin-block: var(--ert-gap-lg) var(--ert-gap-xs);
+    font-size: var(--font-ui-medium);
+    color: var(--text-accent);
+}

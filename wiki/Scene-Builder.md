@@ -10,6 +10,12 @@
 
 **Save layout** keeps your settings and placements for another book. It leaves working titles out. Older layouts retain their scene output, numbering and assignments. To change one, select it and use **Update layout** beside its name. You can also save a separate copy with a new name.
 
+## Optional chapters
+
+Choose **Scenes** and switch on **Chapters**. Adjust the count for an even starting layout. Drag a dot on the outer band to move a break by whole scenes, or focus it and use the arrow keys. Select a band to give the chapter a title. The first chapter always starts at the first new scene.
+
+The book’s chapter source determines where the groups are saved. A property-based book gets a Chapter title on the first scene of each group. A folder-based book gets a folder per chapter, with the destination shown before creation. New chapter groups follow act order after the book’s existing numbered notes. Saved scene layouts remember the breaks. Sketches have no chapter band or assigned chapters.
+
 ## Create and continue
 
 For an existing manuscript, **Review additions** shows the destination, available numbers and titles. Go back to edit the plan or confirm creation. Scene Builder leaves existing notes in place.

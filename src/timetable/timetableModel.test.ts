@@ -47,6 +47,13 @@ import { readNoteTiming, type BookHomeClock } from '../utils/sceneTiming';
 const settings = { ...DEFAULT_SETTINGS, enableCustomMetadataMapping: false } as RadialTimelineSettings;
 const row = (basename: string, fm?: Record<string, unknown>) => buildTableRow(`Book 2/${basename}.md`, basename, fm, settings);
 
+it.each([['Marker', 'otherClass'], ['Sketch', 'sketch'], ['Scene', 'scene']])('recognizes %s through the active Class mapping', (value, kind) => {
+    const settings = { ...DEFAULT_SETTINGS, enableCustomMetadataMapping: true, frontmatterMappings: { Kind: 'Class' } };
+    const row = buildTableRow('Book/A.md', 'A', { Kind: value }, settings);
+    expect(row.kind).toBe(kind);
+    if (value === 'Marker') expect(row.className).toBe('Marker');
+});
+
 describe('buildTableRow', () => {
     it('sorts notes into the kinds the table draws differently', () => {
         expect(row('67.4 Revenge', { Class: 'Scene', Act: 2 }).kind).toBe('scene');

@@ -3,13 +3,31 @@ import { TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { capturePassage, formatMarkerExport, locatePassage, ManuscriptMarker, readMarker } from './model';
 import { rebaseVaultPath } from '../utils/pathScope';
-import { resolveCapture } from './sceneContext';
+import { callbackScenes, resolveCapture } from './sceneContext';
 
 const now = '2026-12-08T12:00:00.000Z';
 const marker: ManuscriptMarker = {
     schemaVersion: 1, id: 'mrk_0123abcd', bookFolder: 'Books/Second', sourceSceneId: 'scn_1',
     linkedSceneId: null, note: 'Keep [the clue] private.', createdAt: now, updatedAt: now,
 };
+
+it('resolves callbacks across saga books without selecting a duplicate or excluded copy', () => {
+    const original = new TFile('First/1 Signal.md');
+    const copy = new TFile('Copy/1 Signal.md');
+    const settings = { books: ['First', 'Second', 'Copy'].map(id => ({ id, title: id, sourceFolder: id, includeInSaga: id !== 'Copy' })) };
+    const plugin = { settings, app: {
+        vault: { getMarkdownFiles: () => [original, copy] },
+        metadataCache: { getFileCache: () => ({ frontmatter: { Class: 'Sketch', ID: 'scn_1234567890' } }) },
+    } } as unknown as RadialTimelinePlugin; // SAFE: only the callback index reads this fixture
+    const id = 'scn_1234567890';
+    const ids = new Set([id]);
+    expect(callbackScenes(plugin, 'Second', [], ids).get(id)?.file).toBe(original);
+    const nested = { id, file: new TFile('Second/Copy/2 Other.md'), kind: 'Scene' };
+    settings.books.push({ id: 'nested', title: 'Copy', sourceFolder: 'Second/Copy', includeInSaga: false });
+    expect(callbackScenes(plugin, 'Second', [nested], ids).get(id)?.file).toBe(original);
+    const duplicate = { id, file: new TFile('Second/2 Other.md'), kind: 'Scene' };
+    expect(callbackScenes(plugin, 'Second', [duplicate], ids).get(id)).toBeUndefined();
+});
 
 describe('manuscript marker passages', () => {
     it('finds the selected occurrence using context, even after upstream paragraphs are inserted', () => {

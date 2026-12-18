@@ -30,6 +30,8 @@ The poem doesn't run in a straight line, which makes it a good test of a circula
 
 Books 9–12 are Ulysses's own account of his wanderings, told at the Phaeacian court years after the events. The vault dates those scenes to when their events happened, so **Chronologue** moves them to the start of the timeline, ahead of scene 1. Shorter stories told inside a scene, such as Nestor's and Menelaus's, keep the date of the telling.
 
+**The Otherworld.** Adding The Odyssey also adds a world called **The Otherworld** to **Planetary time** in Settings, with three time zones: **Aeaea** (Circe's island), **Ogygia** (Calypso's island) and the **House of Hades**. The chapters on Circe's and Calypso's islands give their **When** on the Otherworld's calendar, such as `Myth Year 1, Poppy 3, 09:00`. The House of Hades chapters keep their Earth dates; point at one in Chronologue to see both its Athens time and its House of Hades time. If you already have a world named The Otherworld, yours stays as it is.
+
 **About the dates:** Radial Timeline reads dates before the common era, such as `When: 1184 BCE`. This edition of the vault still uses a notional calendar: it anchors the fall of Troy at the year 1184 and counts forward from there, keeping the poem's intervals, including a year with Circe and seven years with Calypso. The years shown are illustrative coordinates, not historical dates.
 
 ## Every scene annotated

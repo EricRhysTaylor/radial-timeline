@@ -201,6 +201,7 @@ export async function processScenes(
     let totalRuntime = 0;
     let errors = 0;
     const batchGuard = new AiBatchGuard();
+    let stopMessage: string | null = null;
 
     for (const scene of scenes) {
         if (modal.isAborted()) {
@@ -233,7 +234,7 @@ export async function processScenes(
                     errors++;
                     const stopReason = batchGuard.recordFailure(aiResult.failure ?? {});
                     if (stopReason) {
-                        announceBatchStop(stopReason);
+                        stopMessage = announceBatchStop(stopReason);
                         break;
                     }
                     continue;
@@ -262,11 +263,13 @@ export async function processScenes(
     const modeLabel = mode === 'ai'
         ? t('sceneAnalysis.runtimeModal.modes.ai')
         : t('sceneAnalysis.runtimeModal.modes.local');
-    const message = errors > 0
+    const summary = errors > 0
         ? t('sceneAnalysis.runtime.notices.completeWithErrors', { mode: modeLabel, processed, errors })
         : t('sceneAnalysis.runtime.notices.completeSuccess', { mode: modeLabel, processed, total: formatRuntimeValue(totalRuntime) });
+    // The stop notice fades; the window keeps the reason the run stopped itself.
+    const message = stopMessage ? `${stopMessage} ${summary}` : summary;
 
-    new Notice(message);
+    new Notice(summary);
 
     // Refresh timeline after processing
     plugin.getTimelineViews().forEach(v => v.refreshTimeline());

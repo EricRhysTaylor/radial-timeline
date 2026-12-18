@@ -93,10 +93,12 @@ describe('Runtime AI and Stop', () => {
     it('stops at a rejected key without sending the remaining scenes', async () => {
         const { runAi, written } = fixture(6);
         run.mockResolvedValue(failed('auth'));
-        await runAi();
+        const result = await runAi();
         expect(run).toHaveBeenCalledTimes(1);
         expect(written).toEqual([]);
         expect(notices).toEqual([describeBatchStop('auth')]);
+        // The notice fades, so the window's last line keeps the reason.
+        expect(result.message.startsWith(describeBatchStop('auth'))).toBe(true);
     });
 
     it('stops after three failures in a row', async () => {

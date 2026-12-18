@@ -170,4 +170,81 @@ describe('Pulse passage sidecars', () => {
         warn.mockRestore();
         expect(f.json()).toHaveLength(0);
     });
+    it('tracks live openable links separately from dead quotes and deleted or hidden companions while preserving a good second target', async () => {
+        const f = fixture();
+        const compareLines = pulseLinesFrom({
+            currentSceneAnalysis: ['2 A / Keep it.', 'Continuity - / Compare pin and module.', 'Pin + / Notice it.'],
+            nextSceneAnalysis: '9 Change - / Mismatch.'
+        });
+        const stamp = 'Yesterday by Test';
+        const setCurrent = (body: string) => f.raw.set(f.current, '---\nClass: Scene\nID: scn_a0000001\nPulse Update: ' + stamp +
+            '\ncurrentSceneAnalysis: ' + JSON.stringify(compareLines.currentSceneAnalysis) + '\nnextSceneAnalysis: ' +
+            JSON.stringify(compareLines.nextSceneAnalysis) + '\n---\n' + body);
+        setCurrent('His pin caught the light.');
+        await f.store.recordRun(f.triplet, compareLines, stamp);
+        const initial = await f.store.load(f.current, compareLines, true);
+        const plan = await f.store.prepare(initial);
+        const links = verifyPassages(plan.input, JSON.stringify({ F1: 'C1', F1b: 'N1', F2: 'C1', F3: 'N1', F3b: 'NONE' }))!;
+        expect(await plan.commit(links, () => true, 'gpt-6-luna')).toBe(true);
+
+        // Remove the quotation in next while keeping the same Pulse: F1 keeps its good current link, F3 has 0 live links.
+        f.raw.set(f.next, '---\nClass: Scene\nID: scn_a0000009\n---\nCompletely different prose.');
+        const afterNextEdit = await f.store.load(f.current, compareLines, true);
+        expect(afterNextEdit.liveLinks?.[initial.findings[0].key]).toHaveLength(1);
+        expect(afterNextEdit.liveLinks?.[initial.findings[0].key]?.[0].scene).toBe('current');
+        expect(afterNextEdit.liveLinks?.[initial.findings[1].key]).toHaveLength(1);
+        expect(afterNextEdit.liveLinks?.[initial.findings[2].key] ?? []).toHaveLength(0);
+
+        // Remove the quotation in current too, while restoring next: F1 keeps its good next link, F2 has 0 live links.
+        f.raw.set(f.next, '---\nClass: Scene\nID: scn_a0000009\n---\nThe module beeped.');
+        setCurrent('Nothing glinted in the dark.');
+        const afterCurrentEdit = await f.store.load(f.current, compareLines, true);
+        expect(afterCurrentEdit.liveLinks?.[initial.findings[0].key]).toHaveLength(1);
+        expect(afterCurrentEdit.liveLinks?.[initial.findings[0].key]?.[0].scene).toBe('next');
+        expect(afterCurrentEdit.liveLinks?.[initial.findings[1].key] ?? []).toHaveLength(0);
+
+        // Hide neighboring scenes: F1's only remaining live link was in next, so liveLinks drops to 0 without mutating the sidecar.
+        const hiddenNeighbors = await f.store.load(f.current, compareLines, false);
+        expect(hiddenNeighbors.liveLinks?.[initial.findings[0].key] ?? []).toHaveLength(0);
+        expect(hiddenNeighbors.record.links[initial.findings[0].key]).toHaveLength(2);
+    });
+    it('recovers cleanly from invalid or malformed sidecar JSON without trusting damaged links or touching the manuscript', async () => {
+        const f = fixture();
+        const before = f.raw.get(f.current);
+        await f.run();
+        const sidecar = f.json()[0];
+        f.raw.set(sidecar, '{not valid json');
+
+        const loaded = await f.read();
+        expect(loaded.files.next).toBeUndefined();
+        expect(loaded.record.links).toEqual({});
+        expect(loaded.findings.map(item => item.scene)).toEqual(['current']);
+
+        // Also reject malformed schema variants (array sources, non-string updated).
+        f.raw.set(sidecar, JSON.stringify({ schemaVersion: 1, run: 'x', fingerprint: 'y', updated: 42, sources: { current: { path: 'Book/2.md', created: 123 } }, links: {} }));
+        expect((await f.read()).files.next).toBeUndefined();
+
+        // Committing a verified link atomically replaces the damaged sidecar and preserves manuscript bytes.
+        f.raw.set(sidecar, '{corrupt');
+        const plan = await f.store.prepare(await f.read());
+        const links = verifyPassages(plan.input, '{"F1":"C1"}')!;
+        expect(await plan.commit(links, () => true, 'script')).toBe(true);
+        expect((await f.read()).liveLinks?.[loaded.findings[0].key]).toHaveLength(1);
+        expect(f.raw.get(f.current)).toBe(before);
+    });
+    it('does not treat a neighbor link as live when the neighbor file ID changed on disk before metadataCache refreshed', async () => {
+        const f = fixture();
+        await f.run();
+        await f.link();
+        const before = await f.read();
+        const nextFinding = before.findings.find(item => item.scene === 'next')!;
+        expect(before.liveLinks?.[nextFinding.key]).toHaveLength(1);
+        const staleFrontmatter = parseYaml(getFrontMatterInfo(f.raw.get(f.next)!).frontmatter) as Record<string, unknown>;
+        const originalGetCache = f.plugin.app.metadataCache.getFileCache;
+        f.plugin.app.metadataCache.getFileCache = (file: TFile) => file === f.next ? { frontmatter: staleFrontmatter } : originalGetCache(file);
+        // Replace next on disk with a different ID while metadataCache still holds the old ID.
+        f.raw.set(f.next, f.raw.get(f.next)!.replace('scn_a0000009', 'scn_z9999999'));
+        const loaded = await f.read();
+        expect(loaded.liveLinks?.[nextFinding.key] ?? []).toHaveLength(0);
+    });
 });

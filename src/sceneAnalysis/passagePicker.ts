@@ -2,7 +2,9 @@ import { DropdownComponent } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { getCredential } from '../ai/credentials/credentials';
 import { validateProviderKeyQuick } from '../ai/credentials/keyValidation';
-import { CANONICAL_PROVIDER_LABELS, getCanonicalAiSettings, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
+import { featureRequiredCapabilities } from '../ai/runtime/featureCapabilities';
+import { CANONICAL_PROVIDER_LABELS, resolveConfiguredProvider, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
+import { validateAiSettings } from '../ai/settings/validateAiSettings';
 import { getModelDisplayName } from '../utils/modelResolver';
 import { t } from '../i18n';
 import { passageChoice, passageModels, type PassageChoice } from './passageModels';
@@ -35,12 +37,26 @@ export function passagePicker(parent: HTMLElement, plugin: RadialTimelinePlugin,
     const dropdown = new DropdownComponent(parent);
     const select = dropdown.selectEl;
     const enabled = plugin.settings.enableAiSceneAnalysis;
-    const settings = enabled ? getCanonicalAiSettings(plugin) : undefined;
-    // A retired analysis model must not block an independent passage-only request.
+    const raw = enabled ? plugin.settings.aiSettings : undefined;
+    const settings = raw ? validateAiSettings(raw).value : undefined;
+    // A retired or unconfigured analysis model must not block an independent passage-only request.
     let selection: ReturnType<typeof resolveConfiguredSelection> = null;
     if (settings) {
-        try { selection = resolveConfiguredSelection(settings, { feature: 'PulseAnalysis' }); }
-        catch { selection = null; }
+        const provider = resolveConfiguredProvider(settings, 'PulseAnalysis');
+        if (provider === 'ollama') {
+            const localCfg = raw?.localLlm;
+            if (localCfg?.enabled && localCfg.baseUrl?.trim() && localCfg.defaultModelId?.trim()) {
+                try { selection = resolveConfiguredSelection(settings, { feature: 'PulseAnalysis' }); }
+                catch { selection = null; }
+            }
+        } else if (provider !== 'none') {
+            try {
+                selection = resolveConfiguredSelection(settings, {
+                    feature: 'PulseAnalysis',
+                    requiredCapabilities: featureRequiredCapabilities('PulseAnalysis')
+                });
+            } catch { selection = null; }
+        }
     }
     const local = selection?.provider === 'ollama';
     const preferred = passageChoice(plugin.settings.pulsePassageDefault);

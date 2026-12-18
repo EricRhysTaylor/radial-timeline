@@ -1456,6 +1456,7 @@ a.ert-pending-source:hover {
     display: flex;
     align-items: center;
     min-width: 0;
+    max-width: 100%;
     gap: var(--size-4-1);
 }
 .ert-modal--pulse-passages .ert-passage-picker select {

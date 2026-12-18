@@ -18,7 +18,7 @@ import {
 import { passageModels, type PassageChoice } from './passageModels';
 import { localPassages } from './localPassages';
 import { passageRequest, verifyPassages, type PassageLinks } from './passageLookup';
-import type { SavedPassages } from './PulsePassageStore';
+import { activeLinks, type SavedPassages } from './PulsePassageStore';
 
 const running = new WeakSet<TFile>();
 export const locatingPassages = (file: TFile) => running.has(file);
@@ -127,32 +127,36 @@ async function runLookup(plugin: RadialTimelinePlugin, file: TFile, saved: Saved
         const searchText = async () => {
             if (changed()) return;
             const local = localPassages(input);
-            // A failed manual refresh must not displace previously verified links.
+            // A failed manual refresh must not displace previously verified live links.
             if (mode !== 'script' && !auto) {
                 for (const key of Object.keys(local)) {
-                    if (saved.record.links[key]?.length) delete local[key];
+                    if (activeLinks(saved, key).length) delete local[key];
                 }
             }
-            const count = Object.keys(local).length;
-            if (count && !await prepared.commit(local, () => !changed(), 'script')) return;
+            const count = Object.values(local).reduce((sum, refs) => sum + refs.length, 0);
+            if (count) {
+                if (!await prepared.commit(local, () => !changed(), 'script')) return;
+            } else if (changed() || (prepared.guard && !await prepared.guard()) || changed()) {
+                return;
+            }
             return { count, fallback: mode !== 'script' };
         };
         if (mode === 'script') return await searchText();
         if (changed()) return;
-        const settings = plugin.settings.aiSettings;
-        if (!settings) return await searchText();
-        // Give the model the complete saved Pulse, including strong word matches.
-        const request = passageRequest(input);
         const pinned = passageModels.find(model => model.choice === mode);
         if (!pinned && mode !== 'pulse') return;
-        request.providerOverride = pinned?.provider ?? resolveConfiguredProvider(settings, 'PulseAnalysis');
+        const settings = plugin.settings.aiSettings;
+        if (!pinned && !settings) return await searchText();
+        // Give the model the complete saved Pulse, including strong word matches.
+        const request = passageRequest(input);
+        request.providerOverride = pinned?.provider ?? resolveConfiguredProvider(settings!, 'PulseAnalysis');
         if (pinned) request.policyOverride = { type: 'pinned', pinnedAlias: pinned.id };
         const client = getAIClient(plugin);
         const plan = await client.prepareRunEstimate(request).catch(() => undefined);
         if (changed()) return;
         if (!plan?.ok) return await searchText();
         estimate = plan.estimate;
-        if (pinned && (estimate.provider !== pinned.provider || estimate.model.id !== pinned.id)) return await searchText();
+        if (estimate.provider !== request.providerOverride || (pinned && estimate.model.id !== pinned.id)) return await searchText();
         if (!estimate.tokenEstimateInput || estimate.tokenEstimateInput > estimate.effectiveInputCeiling) return await searchText();
         if (!await prepared.guard() || changed()) return;
         start = new Date();
@@ -170,6 +174,10 @@ async function runLookup(plugin: RadialTimelinePlugin, file: TFile, saved: Saved
         // NONE is a valid decision. Never backfill it with a keyword match.
         const count = Object.values(links).reduce((sum, refs) => sum + refs.length, 0);
         if (!count) {
+            if (changed() || (prepared.guard && !await prepared.guard()) || changed()) {
+                status = 'superseded';
+                return;
+            }
             status = 'complete';
             return { count: 0 };
         }

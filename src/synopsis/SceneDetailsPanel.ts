@@ -9,6 +9,7 @@ import { bookNarrationMode } from '../utils/books';
 import { isPathInExplicitFolderScope } from '../utils/pathScope';
 import { buildChronologueSceneSequence, isBeatNote } from '../utils/sceneHelpers';
 import { mountPassageLookup } from '../sceneAnalysis/PassageLinkModal';
+import { activeLinks } from '../sceneAnalysis/PulsePassageStore';
 import { getModelDisplayName } from '../utils/modelResolver';
 import { pulseLinesFrom, sections, roles } from '../sceneAnalysis/passageLookup';
 import { savedPulseLines } from '../sceneAnalysis/pulseLines';
@@ -985,13 +986,14 @@ export class SceneDetails {
         const revision = this.revision;
         const pinned = () => this.pinGeneration === generation && this.pinned === file && !!this.root &&
             (plugin.settings.showFullTripletAnalysis ?? true) === full;
-        const saved = await plugin.pulsePassages.load(file, pulseLinesFrom(scene), full);
+        const lines = pulseLinesFrom(scene);
+        const saved = await plugin.pulsePassages.load(file, lines, full);
         if (!pinned() || revision !== this.revision || !heading.isConnected) return;
         let linked = false;
         for (const finding of saved.findings) {
             const slot = slots.get(sections[roles.indexOf(finding.scene)] + finding.line);
             if (!slot) continue;
-            const refs = saved.record.links[finding.key]?.flatMap(ref => {
+            const refs = activeLinks(saved, finding.key).flatMap(ref => {
                 const target = saved.files[ref.scene];
                 return target ? [{
                     path: target.path, quote: ref.quote, context: ref.context, linker: ref.linker,
@@ -1005,7 +1007,7 @@ export class SceneDetails {
                 slot.prepend(actions);
             }
         }
-        mountPassageLookup(heading, plugin, file, saved, linked, pinned);
+        mountPassageLookup(heading, plugin, file, lines, saved, linked, pinned);
     }
 
     private notes(body: HTMLElement, scene: TimelineItem, path: string, linked: boolean) {

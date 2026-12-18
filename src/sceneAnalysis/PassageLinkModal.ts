@@ -7,10 +7,11 @@ import { getActiveBookTitle } from '../utils/books';
 import { locatePassages, locatingPassages } from './locatePassages';
 import { passagePicker } from './passagePicker';
 import type { PassageChoice } from './passageModels';
-import type { SavedPassages } from './PulsePassageStore';
+import { activeLinks, type SavedPassages } from './PulsePassageStore';
+import type { PulseLines } from './types';
 
 export function mountPassageLookup(heading: HTMLElement, plugin: RadialTimelinePlugin, file: TFile,
-    saved: SavedPassages, linked: boolean, pinned: () => boolean) {
+    lines: PulseLines, saved: SavedPassages, linked: boolean, pinned: () => boolean) {
     if (!saved.findings.length) return;
     const control = heading.createEl('button', { type: 'button', cls: 'clickable-icon ert-pulse-lookup' });
     setIcon(control, 'text-search');
@@ -18,7 +19,7 @@ export function mountPassageLookup(heading: HTMLElement, plugin: RadialTimelineP
     setTooltip(control, t('ui.sceneDetails.locatePurpose'));
     control.onclick = () => {
         if (pinned() && control.isConnected && !locatingPassages(file)) {
-            new PassageLinkModal(plugin, { saved, pinned }).open();
+            new PassageLinkModal(plugin, { saved, lines, pinned }).open();
         }
     };
 }
@@ -27,7 +28,7 @@ export function linkingScope(entries: SavedPassages[], refresh: boolean) {
     const jobs: SavedPassages[] = [];
     let count = 0;
     for (const saved of entries) {
-        const findings = saved.findings.filter(f => refresh || !saved.record.links[f.key]?.length);
+        const findings = saved.findings.filter(f => refresh || !activeLinks(saved, f.key).length);
         if (!findings.length) continue;
         jobs.push({ ...saved, findings });
         count += findings.length;
@@ -35,7 +36,7 @@ export function linkingScope(entries: SavedPassages[], refresh: boolean) {
     return { jobs, count };
 }
 
-type Single = { saved: SavedPassages; pinned: () => boolean };
+type Single = { saved: SavedPassages; lines?: PulseLines; pinned: () => boolean };
 
 /** The only writable output is passage metadata. No analysis command is invoked. */
 export class PassageLinkModal extends ErtModal {
@@ -74,7 +75,14 @@ export class PassageLinkModal extends ErtModal {
                 cancel.setDisabled(true).setButtonText(t('sceneAnalysis.links.stopping'));
             }
         });
-        const scan = this.single ? Promise.resolve({ saved: [this.single.saved], skipped: 0 })
+        const scan = this.single
+            ? (this.single.lines && this.single.saved.files.current
+                ? this.plugin.pulsePassages.load(
+                    this.single.saved.files.current,
+                    this.single.lines,
+                    this.plugin.settings.showFullTripletAnalysis ?? true
+                ).then(entry => ({ saved: entry.findings.length ? [entry] : [], skipped: entry.findings.length ? 0 : 1 }))
+                : Promise.resolve({ saved: [this.single.saved], skipped: 0 }))
             : this.plugin.pulsePassages.scanBook(this.current);
         void scan.then(({ saved, skipped }) => {
             if (!this.current()) { state.setText(t('ui.sceneDetails.locateChanged')); return; }
@@ -132,9 +140,15 @@ export class PassageLinkModal extends ErtModal {
             disclosure.hidden = !count || choice === 'script' || local;
             disclosure.setText(disclosure.hidden ? '' : t('sceneAnalysis.processingModal.controls.passagesCloudHelp'));
         };
+        let statusEl: HTMLElement | undefined;
+        let syncingKeys = false;
         const picker = passagePicker(linking, plugin, () => !this.running && this.current(), (model, isLocal) => {
             choice = model;
             local = isLocal;
+            if (!syncingKeys && statusEl && !statusEl.hidden && statusEl.textContent === t('sceneAnalysis.links.unavailable')) {
+                statusEl.setText('');
+                statusEl.hidden = true;
+            }
             refresh();
         });
         setAccessibleLabel(picker.select, t('sceneAnalysis.links.method'));
@@ -142,6 +156,7 @@ export class PassageLinkModal extends ErtModal {
         filter.onChange(refresh);
         if (plugin.settings.enableAiSceneAnalysis) {
             const status = body.createDiv({ cls: 'ert-passage-disclosure', attr: { role: 'status' } });
+            statusEl = status;
             status.hidden = true;
             const check = linking.createEl('button', { type: 'button', cls: 'clickable-icon ert-passage-check' });
             setIcon(check, 'refresh-cw');
@@ -155,16 +170,33 @@ export class PassageLinkModal extends ErtModal {
                     picker.select.disabled = true;
                     filter.setDisabled(true);
                 }
-                const results = await picker.load(verify);
-                if (!results) return;
+                syncingKeys = true;
+                let results: Awaited<ReturnType<typeof picker.load>>;
+                try {
+                    results = await picker.load(verify);
+                } finally {
+                    syncingKeys = false;
+                }
+                if (!results) {
+                    if (!this.closed && !this.running && !this.current()) {
+                        status.setText('');
+                        status.hidden = true;
+                        state.setText(t('ui.sceneDetails.locateChanged'));
+                        check.disabled = true;
+                        picker.select.disabled = true;
+                        filter.setDisabled(true);
+                        start.setDisabled(true);
+                    }
+                    return;
+                }
                 if (verify) {
                     const summary = results.providers.filter(r => r.state !== 'missing')
                         .map(r => r.name + ' · ' + t(`sceneAnalysis.links.keys.${r.state}`));
                     status.setText(summary.join('   /   ') || t('sceneAnalysis.links.noKeys'));
-                }
-                if (results.unavailable) {
+                    if (results.unavailable) status.createDiv({ text: t('sceneAnalysis.links.unavailable') });
+                } else if (results.unavailable) {
                     status.hidden = false;
-                    status.createDiv({ text: t('sceneAnalysis.links.unavailable') });
+                    status.setText(t('sceneAnalysis.links.unavailable'));
                 }
                 check.disabled = false;
                 picker.select.disabled = false;
@@ -177,12 +209,13 @@ export class PassageLinkModal extends ErtModal {
         const config = JSON.stringify(plugin.settings.aiSettings);
         start.onClick(() => {
             if (this.running || !selection().count) return;
-            if (!this.current() || (choice !== 'script' && config !== JSON.stringify(plugin.settings.aiSettings))) {
+            if (!this.current() || (choice !== 'script' &&
+                (!plugin.settings.enableAiSceneAnalysis || config !== JSON.stringify(plugin.settings.aiSettings)))) {
                 state.setText(t('ui.sceneDetails.locateChanged'));
                 start.setDisabled(true);
                 return;
             }
-            const methodLabel = picker.select.selectedOptions[0].text;
+            const methodLabel = picker.select.selectedOptions[0]?.text ?? '';
             const { jobs } = selection();
             this.running = true;
             start.buttonEl.remove();
@@ -199,28 +232,33 @@ export class PassageLinkModal extends ErtModal {
         const status = body.createDiv({ attr: { role: 'status' } });
         const valid = () => this.current() && (choice === 'script' ||
             (this.plugin.settings.enableAiSceneAnalysis && config === JSON.stringify(this.plugin.settings.aiSettings)));
-        let count = 0, failed = 0, fallback = 0, done = 0;
+        let count = 0, failed = 0, fallback = 0, processed = 0, succeeded = 0;
         try {
             for (const saved of jobs) {
                 if (!valid()) break;
-                status.setText(t('sceneAnalysis.links.working', { index: done + 1, total: jobs.length, scene: saved.files.current!.basename }));
+                status.setText(t('sceneAnalysis.links.working', { index: processed + 1, total: jobs.length, scene: saved.files.current!.basename }));
                 const result = await locatePassages(this.plugin, saved, choice, valid).catch(() => undefined);
                 if (!valid() && !result) break;
                 if (!result) failed++;
                 else {
+                    succeeded++;
                     count += result.count;
                     if (result.fallback) fallback++;
                 }
-                progress.value = ++done;
+                progress.value = ++processed;
             }
         } finally {
             this.running = false;
             if (count) for (const view of this.plugin.getTimelineViews()) view.sceneDetails.refresh();
             if (!this.closed) {
-                status.setText(t(done === jobs.length ? 'sceneAnalysis.links.done' : 'sceneAnalysis.links.stopped',
-                    { done, total: jobs.length, links: tCount('passageLink', count) }));
-                if (fallback) body.createDiv({ text: t('sceneAnalysis.links.fallback', { scenes: tCount('scene', fallback) }) });
-                if (failed) body.createDiv({ text: t('sceneAnalysis.links.skipped', { count: failed }) });
+                if (processed === jobs.length && failed === jobs.length) {
+                    status.setText(t('sceneAnalysis.links.skipped', { count: failed }));
+                } else {
+                    status.setText(t(processed === jobs.length ? 'sceneAnalysis.links.done' : 'sceneAnalysis.links.stopped',
+                        { done: succeeded, total: jobs.length, links: tCount('passageLink', count) }));
+                    if (fallback) body.createDiv({ text: t('sceneAnalysis.links.fallback', { scenes: tCount('scene', fallback) }) });
+                    if (failed) body.createDiv({ text: t('sceneAnalysis.links.skipped', { count: failed }) });
+                }
                 cancel.setDisabled(false).setButtonText(t('sceneAnalysis.links.close'));
             }
         }

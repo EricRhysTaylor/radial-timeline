@@ -41,7 +41,7 @@ function fixture() {
 
 beforeEach(() => {
     vi.restoreAllMocks();
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     setup.mockResolvedValue(null);
     summary.mockResolvedValue({ path: 'logs' });
     estimate.mockResolvedValue({ ok: true, estimate: model });
@@ -129,6 +129,92 @@ describe('passage lookup consent and isolation', () => {
         await locatePassages(f.plugin, existing, 'pulse', () => true);
         expect(f.commit).not.toHaveBeenCalled();
         expect(f.create.mock.calls[0][1]).not.toContain(quote);
+    });
+    it('lets text fallback repair a dead link while still preserving a live link', async () => {
+        const f = fixture();
+        const dead = {
+            ...saved,
+            record: { ...saved.record, links: { [input.findings[0].key]: [{ quote: 'Removed quote text.', scene: 'current' as const, context: 'dead' }] } },
+            liveLinks: {}
+        };
+        run.mockRejectedValueOnce(new Error('offline'));
+        expect(await locatePassages(f.plugin, dead, 'pulse', () => true)).toEqual({ count: 1, fallback: true });
+        expect(f.commit).toHaveBeenCalledExactlyOnceWith({
+            [input.findings[0].key]: [expect.objectContaining({ quote })]
+        }, expect.any(Function), 'script');
+    });
+    it('runs independent pinned models even when plugin.settings.aiSettings is not initialized yet', async () => {
+        const f = fixture();
+        Object.assign(f.settings, { aiSettings: undefined });
+        const target = { ...model, model: { id: 'gpt-6-luna' } };
+        estimate.mockResolvedValueOnce({ ok: true, estimate: target });
+        expect(await locatePassages(f.plugin, saved, 'luna', () => true)).toEqual({ count: 1 });
+        expect(run).toHaveBeenCalledOnce();
+    });
+    it('rejects silent provider substitution when mode is pulse (local-only stays local)', async () => {
+        const f = fixture();
+        f.settings.aiSettings.provider = 'ollama';
+        // Estimate unexpectedly returns openai instead of ollama.
+        estimate.mockResolvedValueOnce({ ok: true, estimate: { ...model, provider: 'openai' } });
+        expect(await locatePassages(f.plugin, saved, 'pulse', () => true)).toEqual({ count: 1, fallback: true });
+        expect(run).not.toHaveBeenCalled();
+    });
+    it('returns undefined when guard fails on a zero-link AI NONE or zero-match fallback response', async () => {
+        const f = fixture();
+        run.mockResolvedValueOnce({ aiStatus: 'success', content: '{"F1":"NONE"}' });
+        f.guard.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+        expect(await f.start()).toBeUndefined();
+
+        const weak = passageInput(passageFindings(pulseLinesFrom({ currentSceneAnalysis: ['Pin + / An image.'] })), { current: quote });
+        Object.assign(f.plugin.pulsePassages, { prepare: async () => ({ input: weak, guard: f.guard, commit: f.commit }) });
+        run.mockRejectedValueOnce(new Error('offline'));
+        f.guard.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+        expect(await f.start()).toBeUndefined();
+    });
+    it('prevents concurrent automatic and manual lookups on the same file without getting stuck busy', async () => {
+        const f = fixture();
+        let release!: () => void;
+        run.mockImplementationOnce(() => new Promise(resolve => {
+            release = () => resolve({ aiStatus: 'success', content: valid });
+        }));
+        const first = f.start();
+        await vi.waitFor(() => expect(run).toHaveBeenCalledOnce());
+        expect(locatingPassages(file)).toBe(true);
+        expect(await locatePassages(f.plugin, saved, 'script', () => true)).toBeUndefined();
+        release();
+        expect(await first).toEqual({ count: 1 });
+        expect(locatingPassages(file)).toBe(false);
+    });
+    it('aborts paused estimate and commit without stale writes or dispatch after book or settings change', async () => {
+        const f = fixture();
+        let releaseEstimate!: () => void;
+        estimate.mockImplementationOnce(() => new Promise(resolve => {
+            releaseEstimate = () => resolve({ ok: true, estimate: model });
+        }));
+        const pendingEstimate = f.start();
+        await vi.waitFor(() => expect(estimate).toHaveBeenCalledOnce());
+        Object.assign(f.settings, { activeBookId: 'other-book' });
+        releaseEstimate();
+        expect(await pendingEstimate).toBeUndefined();
+        expect(run).not.toHaveBeenCalled();
+        expect(f.commit).not.toHaveBeenCalled();
+        expect(locatingPassages(file)).toBe(false);
+
+        // Pause at commit, change provider settings, release commit: current() guard passed to commit must return false.
+        const f2 = fixture();
+        let releaseCommit!: () => void;
+        let commitCurrent!: () => boolean;
+        f2.commit.mockImplementationOnce((_links, current) => new Promise(resolve => {
+            commitCurrent = current;
+            releaseCommit = () => resolve(current());
+        }));
+        const pendingCommit = f2.start();
+        await vi.waitFor(() => expect(f2.commit).toHaveBeenCalledOnce());
+        f2.settings.aiSettings.provider = 'anthropic';
+        expect(commitCurrent()).toBe(false);
+        releaseCommit();
+        expect(await pendingCommit).toBeUndefined();
+        expect(locatingPassages(file)).toBe(false);
     });
 });
 

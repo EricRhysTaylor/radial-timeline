@@ -387,11 +387,8 @@ export class ImportTemplateModal extends Modal {
         if (!this.railEl) return;
         const steps = [t('ui.importTemplateModal.stepChoose'), t('ui.importTemplateModal.stepCheck'), t('ui.importTemplateModal.stepSetUp'), t('common.save')];
         this.stepItemEls = steps.map((label, index) => {
-            const item = this.railEl!.createDiv({ cls: `ert-import-template-step ert-import-template-step--${index + 1}` });
-            const bg = item.createDiv({ cls: 'ert-import-template-step-bg' });
-            setIcon(bg, this.getStepRailIcon(index + 1));
-            const text = item.createDiv({ cls: 'ert-import-template-step-text' });
-            text.createDiv({ cls: 'ert-import-template-step-label', text: `${index + 1} ${label}` });
+            const item = this.railEl!.createDiv({ cls: 'ert-import-template-step' });
+            item.createDiv({ cls: 'ert-import-template-step-label', text: `${index + 1} ${label}` });
             return item;
         });
         this.updateStepRail();
@@ -437,7 +434,6 @@ export class ImportTemplateModal extends Modal {
                     this.render();
                 }
             });
-        this.nextButton.buttonEl.addClass('ert-import-template-nextBtn');
         this.saveButton = new ButtonComponent(this.actionsEl)
             .setButtonText(t('ui.importTemplateModal.saveTemplate'))
             .setCta()
@@ -696,21 +692,6 @@ export class ImportTemplateModal extends Modal {
         }
     }
 
-    private getStepRailIcon(step: number): string {
-        switch (step) {
-            case 1:
-                return 'scroll-text';
-            case 2:
-                return 'check-circle';
-            case 3:
-                return 'sliders-horizontal';
-            case 4:
-                return 'save';
-            default:
-                return 'circle';
-        }
-    }
-
     private getSelectedTemplateTitle(): string {
         const targetPath = this.getCandidatePath().trim();
         if (!targetPath) return t('ui.importTemplateModal.chooseTemplate');
@@ -721,7 +702,6 @@ export class ImportTemplateModal extends Modal {
     private updateActionButtons(): void {
         this.backButton?.setDisabled(this.step === 1 || this.commitInFlight);
         this.nextButton?.setDisabled(this.commitInFlight || !this.canAdvanceToNextStep());
-        this.nextButton?.buttonEl.classList.toggle('is-ready', this.step < 4 && this.canAdvanceToNextStep());
         this.cancelButton?.setDisabled(this.commitInFlight);
         this.saveButton?.setDisabled(this.commitInFlight || !this.canAdvanceToNextStep());
     }

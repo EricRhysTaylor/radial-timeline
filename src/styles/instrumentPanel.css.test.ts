@@ -200,6 +200,328 @@ describe('Instrument Panel scope and page previews', () => {
         expect(caption('ert-timetable--compact')).toBe('none');
     });
 
+    it('tightens the two layout controls together and leaves sort and drawer notices distinct', () => {
+        const toolbar = (part: string, ...classes: string[]) => cascade([
+            cascadeNode('div', 'ert-timetable', ...classes),
+            cascadeNode('div', 'ert-timetable-panels__toolbar'),
+            cascadeNode('button', part),
+        ], ['gap']).won.gap;
+        for (const part of ['ert-timetable-panels__view-switch', 'ert-outline-workspace-button']) {
+            expect(toolbar(part)).toBe('var(--ert-card-space-md)');
+            expect(toolbar(part, 'ert-timetable--compact')).toBe('var(--size-4-1)');
+        }
+        const sort = cascade([cascadeNode('span', 'ert-timetable-panels__sort-notice')], ['color', 'flex-wrap', 'font-size']).won;
+        expect(sort).toEqual({ color: 'var(--text-warning)', 'flex-wrap': 'wrap', 'font-size': 'var(--ert-control-font-size)' });
+        const conflict = (...classes: string[]) => cascade([cascadeNode('div', 'ert-timetable__drawer-conflict', ...classes)],
+            ['display', 'padding', 'flex-wrap', 'color']).won;
+        expect(conflict()).toEqual({ display: 'flex', padding: 'var(--size-4-2) var(--size-4-3)', 'flex-wrap': 'wrap', color: 'var(--text-normal)' });
+        expect(conflict('is-hidden').display).toBe('none');
+    });
+
+    it('keeps Canvas hints muted and blocked color counts visible as warnings', () => {
+        const modal = modalChain('theme-light', ['ert-canvas-convert'], []);
+        const label = (part: string, ...classes: string[]) => cascade([
+            ...modal, cascadeNode('div', 'ert-canvas-sketch-color', ...classes),
+            cascadeNode('span', 'ert-canvas-sketch-' + part),
+        ], ['font-size', 'color']).won;
+        const hint = label('order-hint');
+        expect(hint).toEqual({ 'font-size': 'var(--ert-control-font-size)', color: 'var(--text-muted)' });
+        expect(label('color-count')).toEqual(hint);
+        expect(label('color-count', 'is-blocked')).toEqual({ ...hint, color: 'var(--text-warning)' });
+    });
+
+    it('keeps the stronger live accent separate from completed and failed confirmations', () => {
+        const status = (state: string) => cascade([
+            ...modalChain('theme-dark', [], ['ert-drag-confirm-modal']),
+            cascadeNode('div', 'ert-drag-confirm-row', 'is-status-row', state),
+        ], ['display', 'border-left-style', 'border-left-color', 'background', '--_status-color', '--_status-edge']).won;
+        expect(status('is-hidden').display).toBe('none');
+        const live = status('is-live');
+        expect(live).toMatchObject({
+            '--_status-color': 'var(--ert-confirm-accent, var(--interactive-accent))',
+            '--_status-edge': '42%', 'border-left-style': 'dashed',
+        });
+        for (const [state, token] of [['is-complete', 'success'], ['is-error', 'critical']]) {
+            const result = status(state);
+            expect(result['--_status-color']).toBe(`var(--ert-alert-${token}-color)`);
+            expect(result['--_status-edge']).toBeUndefined();
+            expect(result['border-left-color']).toContain('var(--_status-edge, 38%)');
+            expect(result.background).toBe(live.background);
+        }
+    });
+
+    it('shares Chronologue card surfaces and keeps invalid dates ahead of the selected border', () => {
+        const root = modalChain('theme-dark', [], ['ert-place-modal'], ['ert-place-body'], ['ert-place-section']);
+        const paint = (...classes: string[]) => cascade([...root, cascadeNode('div', ...classes)],
+            ['background', 'border-left-color', 'border-radius', 'padding']).won;
+        const row = paint('ert-place-row');
+        expect(paint('ert-place-keep')).toEqual(row);
+        expect(paint('ert-place-context-cell')).toEqual(row);
+        expect(row).toMatchObject({ 'border-radius': 'var(--ert-control-radius)', 'border-left-color': 'var(--ert-panel-border)' });
+        const selected = paint('ert-place-row', 'is-selected');
+        const invalid = paint('ert-place-row', 'is-selected', 'is-invalid');
+        expect(invalid.background).toBe(selected.background);
+        expect(invalid['border-left-color']).toContain('var(--ert-alert-critical-color)');
+        const followers = (...state: string[]) =>
+            cascade([...root, cascadeNode('div', 'ert-place-followers', ...state)], ['color']).won.color;
+        expect(followers()).toBe('var(--ert-alert-warning-color)');
+        expect(followers('is-resolved')).toBe('var(--text-muted)');
+    });
+
+    it('keeps the Canvas palette on modal button geometry and rings only the chosen color at rest', () => {
+        const grid = modalChain('theme-light', [], [], ['ert-canvas-subplot-palette']);
+        const swatch = (...state: string[]) => cascade([
+            ...grid, cascadeNode('button', 'ert-canvas-subplot-palette__swatch', ...state),
+        ], ['width', 'min-height', 'border-radius', 'box-shadow']).won;
+        expect(swatch()).toEqual({
+            width: 'var(--ert-iconBtn-size)', 'min-height': 'var(--ert-control-height)',
+            'border-radius': 'var(--ert-control-radius)', 'box-shadow': 'none',
+        });
+        expect(swatch('is-active')['box-shadow']).toContain('var(--ert-canvas-sketch-swatch)');
+    });
+
+    it('limits the Note Creator choice padding to the creator and preserves the shared choice layout', () => {
+        const choice = (...classes: string[]) => cascade([
+            ...modalChain('theme-light', classes, []),
+            cascadeNode('button', 'ert-modal-choice', 'ert-note-creator-option'),
+        ], ['padding', 'text-align', 'align-items', 'justify-content', 'min-height']).won;
+        const regular = choice();
+        expect(regular.padding).toBe('var(--ert-panel-pad)');
+        expect(choice('ert-modal--template-pack')).toEqual(regular);
+        expect(choice('ert-modal--note-creator')).toEqual({ ...regular, padding: 'var(--ert-pad-cozy) var(--ert-pad-sm)' });
+    });
+
+    it('keeps the source fields and note list aligned with separate columns for reorder actions', () => {
+        const details = [...manuscript, cascadeNode('div', 'ert-stack', 'ert-manuscript-source-details')];
+        const field = [...details, cascadeNode('label', 'ert-row', 'ert-manuscript-source-field')];
+        const list = [...details, cascadeNode('details'), cascadeNode('div', 'ert-stack', 'ert-manuscript-source-list')];
+        const row = [...list, cascadeNode('div', 'ert-row')];
+        for (const group of [field, row]) {
+            expect(cascade(group, ['display', 'gap', 'align-items']).won)
+                .toEqual({ display: 'grid', gap: 'var(--ert-gap-sm)', 'align-items': 'center' });
+        }
+        expect(cascade(field, ['grid-template-columns']).won['grid-template-columns']).toBe('var(--ert-manuscript-label-width) minmax(0, 1fr)');
+        expect(cascade(row, ['grid-template-columns']).won['grid-template-columns']).toBe('minmax(0, 1fr) auto');
+        expect(cascade(list, ['max-height', 'overflow-y']).won).toEqual({ 'max-height': '320px', 'overflow-y': 'auto' });
+        expect(cascade([...row, cascadeNode('label')], ['overflow-wrap', 'min-width']).won)
+            .toEqual({ 'overflow-wrap': 'anywhere', 'min-width': '0' });
+        expect(cascade([...row, cascadeNode('div', 'ert-control')], ['flex-direction']).won['flex-direction']).toBe('row');
+    });
+
+    it('aligns PDF check icons and preserves the details inset and successful status color', () => {
+        const body = [...manuscript, cascadeNode('div', 'ert-manuscript-template-warning'), cascadeNode('div', 'ert-pdf-output-text')];
+        for (const cls of ['ert-pdf-output-title', 'ert-pdf-output-ready-line']) {
+            expect(cascade([...body, cascadeNode('div', cls)], ['display', 'align-items', 'gap', 'font-weight']).won)
+                .toEqual({ display: 'flex', 'align-items': 'center', gap: 'var(--ert-gap-xs)', 'font-weight': '600' });
+        }
+        const details = [...body, cascadeNode('details', 'ert-pdf-output-details')];
+        expect(cascade(details, ['margin-top']).won['margin-top']).toBe('var(--ert-gap-tight)');
+        expect(cascade([...details, cascadeNode('div', 'ert-pdf-output-details-content')], ['margin-top', 'padding-left']).won)
+            .toEqual({ 'margin-top': 'var(--ert-gap-xs)', 'padding-left': 'var(--ert-gap-xs)' });
+        const status = (...state: string[]) => cascade([...body, cascadeNode('div', 'ert-pdf-output-line', 'is-status', ...state)], ['color']).won.color;
+        expect(status()).toBe('var(--text-muted)');
+        expect(status('is-status-success')).toContain('var(--ert-alert-success-color)');
+    });
+
+    it('wraps long Recent Exports paths without giving the file action the link sizing', () => {
+        const row = modalChain('theme-dark', ['ert-modal--recent-exports'], [], ['ert-panel', 'ert-stack'], ['ert-inline', 'ert-export-history-file']);
+        expect(cascade(row, ['flex-wrap', 'align-items']).won).toEqual({ 'flex-wrap': 'wrap', 'align-items': 'center' });
+        expect(cascade([...row, cascadeNode('a', 'ert-delivery-file-path')], ['flex', 'min-width', 'overflow-wrap']).won)
+            .toEqual({ flex: '1 1 200px', 'min-width': '0', 'overflow-wrap': 'anywhere' });
+        expect(cascade([...row, cascadeNode('button', 'mod-cta')], ['flex']).won.flex).not.toBe('1 1 200px');
+    });
+
+    it('sizes the split count with the shared extra-small input and hides the single-file preview', () => {
+        const card = [...manuscript, cascadeNode('div', 'ert-glass-card', 'ert-sub-card')];
+        const option = [...card, cascadeNode('div', 'ert-manuscript-split-grid'),
+            cascadeNode('div', 'ert-manuscript-split-col', 'ert-manuscript-split-col--parts'),
+            cascadeNode('label', 'ert-manuscript-split-option', 'ert-manuscript-split-option--parts')];
+        const input = cascadeNode('input', 'ert-input', 'ert-input--xs', 'ert-manuscript-split-parts-input');
+        expect(cascade([...option, input], ['width', 'min-width', 'margin-left', 'flex']).won).toEqual({
+            width: 'var(--ert-input-width-xs)', 'min-width': 'var(--ert-input-width-xs)',
+            'margin-left': 'var(--ert-gap-tight)', flex: '0 0 auto',
+        });
+        const parts = (...state: string[]) => [...card, cascadeNode('div', 'ert-manuscript-split-parts', ...state)];
+        expect(cascade(parts('ert-hidden'), ['display']).won.display).toBe('none');
+        expect(cascade(parts(), ['display', 'grid-column']).won).toEqual({ display: 'flex' });
+        expect(cascade([...parts(), cascadeNode('div', 'ert-sub-card-note', 'ert-manuscript-split-error')], ['color']).won.color)
+            .toBe('var(--text-error)');
+    });
+
+    it('preserves the selected range edge and the separate muted states for cards and open scenes', () => {
+        const shell = [...manuscript, cascadeNode('div', 'ert-manuscript-range-shell')];
+        const card = (...state: string[]) => cascade([...shell, cascadeNode('div', 'ert-manuscript-range-cards'),
+            cascadeNode('div', 'ert-manuscript-range-card', ...state)], ['border-left-color', 'opacity', 'gap']).won;
+        expect(card()).toEqual({ 'border-left-color': 'var(--ert-panel-border)', gap: 'var(--ert-gap-xs)' });
+        expect(card('ert-manuscript-range-card-active', 'is-muted')).toMatchObject({
+            'border-left-color': 'var(--interactive-accent)', opacity: '0.55',
+        });
+        const chips = [...shell, cascadeNode('div', 'ert-manuscript-scene-chips')];
+        expect(cascade([...chips, cascadeNode('div', 'ert-manuscript-scene-chip', 'is-muted')], ['opacity']).won.opacity).toBe('0.4');
+        const track = [...shell, cascadeNode('div', 'ert-manuscript-range-track')];
+        expect(cascade([...track, cascadeNode('div', 'ert-manuscript-range-fill')], ['pointer-events', 'border-radius']).won)
+            .toEqual({ 'pointer-events': 'none', 'border-radius': 'inherit' });
+    });
+
+    it('keeps cleanup examples with their toggles and lets the modal hide unused rows and notes', () => {
+        const block = [...manuscript, cascadeNode('div', 'ert-manuscript-advanced-body'),
+            cascadeNode('div', 'ert-manuscript-rule-block', 'ert-manuscript-rule-block--separated')];
+        const note = [...block, cascadeNode('div', 'ert-sub-card-note', 'ert-manuscript-cleanup-example')];
+        expect(cascade(note, ['margin-top', 'margin-bottom', 'padding-left', 'color']).won).toEqual({
+            'margin-top': 'calc(-1 * var(--ert-gap-xs))', 'margin-bottom': 'var(--ert-gap-cozy)',
+            'padding-left': 'var(--ert-pad-loose)', color: 'var(--text-muted)',
+        });
+        for (const cls of ['ert-sub-card', 'ert-manuscript-toggle-row', 'ert-sub-card-note']) {
+            expect(cascade([...block, cascadeNode('div', cls, 'ert-hidden')], ['display']).won.display).toBe('none');
+        }
+    });
+
+    it('hides PDF checks for non-PDF output without hiding the active checks', () => {
+        const status = (...classes: string[]) => cascade([
+            ...manuscript, cascadeNode('div', 'ert-manuscript-preset-col'),
+            cascadeNode('div', 'ert-manuscript-template-warning', 'ert-manuscript-preset-status', ...classes),
+        ], ['display', 'align-items', 'color']).won;
+        expect(status('ert-manuscript-preset-status--hidden').display).toBe('none');
+        expect(status('ert-pdf-output-summary--ready', 'ert-warning-info')).toMatchObject({
+            display: 'flex', 'align-items': 'center',
+        });
+        expect(status('ert-warning-error')).toMatchObject({ display: 'flex', color: 'var(--_summary-color)' });
+        const layout = [...manuscript, cascadeNode('div', 'ert-manuscript-preset-col', 'ert-manuscript-preset-col--hidden')];
+        expect(cascade(layout, ['display']).won.display).toBe('none');
+    });
+
+    it('uses the same imported layout badge in Settings and Manuscript', () => {
+        const props = ['display', 'padding', 'color', 'border-left-style', 'border-left-color', 'font-size'];
+        const badge = cascade([...manuscript, cascadeNode('span', 'ert-manuscript-layout-originTag')], props).won;
+        expect(badge).toMatchObject({ display: 'inline-flex', 'border-left-style': 'dashed', 'border-left-color': 'var(--text-faint)' });
+        expect(badge).toEqual(cascade([...settings, cascadeNode('span', 'ert-layout-status-pill', 'ert-layout-origin-pill')], props).won);
+    });
+
+    it('keeps the stale proof edge and the page controls in one row', () => {
+        const pane = [...manuscript, cascadeNode('div', 'ert-manuscript-proof-pane', 'is-stale')];
+        expect(cascade(pane, ['border-left-color']).won['border-left-color']).toBe('var(--text-warning)');
+        const nav = [...pane, cascadeNode('div', 'ert-manuscript-proof-nav')];
+        expect(cascade(nav, ['display', 'align-items', 'gap', 'justify-content']).won).toEqual({
+            display: 'flex', 'align-items': 'center', gap: 'var(--ert-gap-sm)', 'justify-content': 'space-between',
+        });
+        expect(cascade([...nav, cascadeNode('input')], ['width']).won.width).toBe('5em');
+    });
+
+    it('allows long delivery paths to wrap while preserving the sign-off checkbox', () => {
+        const body = modalChain('theme-dark', [], [], ['ert-stack', 'ert-delivery-signoff-body']);
+        expect(cascade(body, ['gap']).won.gap).toBe('var(--ert-gap-md)');
+        const label = [...body, cascadeNode('label', 'ert-delivery-review-mark')];
+        expect(cascade(label, ['display', 'min-width', 'gap']).won).toEqual({
+            display: 'flex', 'min-width': '0', gap: 'var(--ert-gap-sm)',
+        });
+        expect(cascade([...label, { ...cascadeNode('input'), attributes: { type: 'checkbox' } }], ['flex-shrink']).won['flex-shrink']).toBe('0');
+        expect(cascade([...label, cascadeNode('span', 'ert-delivery-file-path')], ['overflow-wrap']).won['overflow-wrap']).toBe('anywhere');
+    });
+
+    it('wraps the manuscript save fields while keeping each set of actions together', () => {
+        const strip = [...manuscript, cascadeNode('div', 'ert-manuscript-modal'), cascadeNode('div', 'ert-export-save-row')];
+        for (const [row, buttons] of [
+            ['ert-manuscript-source-save', 'ert-manuscript-source-save-actions'],
+            ['ert-export-preset-toprow', 'ert-template-actions'],
+        ]) {
+            const group = [...strip, cascadeNode('div', row)];
+            expect(cascade(group, ['display', 'flex-wrap', 'gap', 'grid-template-columns']).won).toEqual({
+                display: 'flex', 'flex-wrap': 'wrap', gap: 'var(--ert-gap-sm)',
+            });
+            expect(cascade([...group, cascadeNode('div', buttons)], ['flex', 'flex-wrap']).won)
+                .toEqual({ flex: '0 0 auto', 'flex-wrap': 'nowrap' });
+        }
+        const picker = [...strip, cascadeNode('div', 'ert-export-preset-toprow'), cascadeNode('div', 'ert-template-dropdown-row')];
+        expect(cascade([...picker, cascadeNode('select', 'dropdown', 'ert-input', 'ert-input--lg')], ['width', 'min-width']).won)
+            .toEqual({ width: '100%', 'min-width': '0' });
+    });
+
+    it('keeps AI Context controls full width and wraps management buttons independently', () => {
+        const ai = modalChain('theme-light', ['ert-modal--ai-context'], [], ['ert-row']);
+        const control = [...ai, cascadeNode('div', 'ert-control')];
+        expect(cascade([...control, cascadeNode('select', 'dropdown', 'ert-input')], ['width', 'min-width']).won)
+            .toEqual({ width: '100%', 'min-width': '0' });
+        expect(cascade([...control, cascadeNode('textarea', 'ert-textarea')], ['width', 'resize']).won)
+            .toEqual({ width: '100%', resize: 'vertical' });
+        expect(cascade([...ai, cascadeNode('div', 'ert-control', 'ert-ai-context-button-row')], ['display', 'flex-flow', 'gap']).won)
+            .toEqual({ display: 'flex', 'flex-flow': 'row wrap', gap: 'var(--ert-gap-xs)' });
+    });
+
+    it('uses panel spacing above full-width name fields and Note Creator search', () => {
+        for (const shell of ['ert-modal--ensure-first-book', 'ert-modal-shell--sm', 'ert-modal--note-creator']) {
+            const container = modalChain('theme-dark', [shell], [], ['ert-search-input-container']);
+            expect(cascade(container, ['margin-top']).won['margin-top']).toBe('var(--ert-gap-xl)');
+            const input = shell === 'ert-modal--note-creator' ? cascadeNode('input', 'ert-search-input')
+                : cascadeNode('input', 'ert-input', 'ert-input--full');
+            expect(cascade([...container, input], ['width']).won.width).toBe('100%');
+        }
+    });
+
+    it('highlights template files only in the pack search and preserves import step states', () => {
+        const file = (classes: string[], ...state: string[]) => cascade([
+            ...modalChain('theme-light', classes, [], ['ert-template-search-results'], ['suggestion-item', ...state]),
+            cascadeNode('div', 'ert-modal-choice'),
+        ], ['background', 'min-height']).won;
+        const pack = ['ert-modal--template-pack'];
+        expect(file(pack)['min-height']).toContain('var(--ert-control-height)');
+        expect(file(pack, 'is-selected').background).toContain('var(--ert-accent) 16%');
+        expect(file([], 'is-selected').background).toBeUndefined();
+
+        const step = (...state: string[]) => cascade([
+            ...modalChain('theme-dark', ['ert-modal--import-template'], [], ['ert-import-template-steps']),
+            cascadeNode('div', 'ert-import-template-step', ...state),
+        ], ['background', 'color']).won;
+        expect(step('is-active').background).toBe('var(--ert-panel-bg)');
+        expect(step('is-active', 'is-ready')).toEqual({ background: 'var(--ert-alert-success-bg)', color: 'var(--text-normal)' });
+        expect(step('is-complete', 'is-ready')).toEqual({ background: 'transparent', color: 'var(--text-success)' });
+    });
+
+    it('keeps the note full width and only accents the note and feed switch when sharing', () => {
+        const group = (...state: string[]) => modalChain('theme-dark', ['ert-modal--writing-session', ...state], [], ['ert-writing-session-share']);
+        const note = (...state: string[]) => cascade([
+            ...group(...state), cascadeNode('div', 'setting-item', 'ert-writing-session-note'),
+            cascadeNode('div', 'setting-item-control'), cascadeNode('textarea', 'ert-input--full'),
+        ], ['width', 'min-height', 'border-left-color']).won;
+        const toggle = (...state: string[]) => cascade([
+            ...group(...state), cascadeNode('div', 'setting-item', 'ert-writing-session-feed-share'),
+            cascadeNode('div', 'checkbox-container', 'is-enabled'),
+        ], ['background']).won.background;
+        expect(note()).toMatchObject({ width: '100%', 'min-height': '8.5rem' });
+        expect(note('is-feed-shared')).toEqual({ ...note(), 'border-left-color': 'rgba(var(--ert-social-accent-rgb-base), 0.5)' });
+        expect(toggle()).not.toBe(toggle('is-feed-shared'));
+        expect(toggle('is-feed-shared')).toBe('var(--ert-social-accent-color-base)');
+    });
+
+    it('keeps Zero Draft help aligned with actions and pending edits readable even when empty', () => {
+        const root = modalChain('theme-dark', [], []);
+        const help = [...root, cascadeNode('div', 'ert-modal-actions'), cascadeNode('button', 'ert-iconBtn', 'ert-zero-draft-help')];
+        expect(cascade(help, ['--ert-iconBtn-size', 'width', 'height']).won).toEqual({
+            '--ert-iconBtn-size': 'var(--ert-control-height)', width: 'var(--ert-iconBtn-size)', height: 'var(--ert-iconBtn-size)',
+        });
+        const pending = (...state: string[]) => cascade([
+            ...root, cascadeNode('div', 'ert-zero-draft-current'), cascadeNode('div', 'ert-zero-draft-current__text', ...state),
+        ], ['font-family', 'line-height', 'max-height', 'overflow-y', 'color']).won;
+        expect(pending()).toEqual({
+            'font-family': 'var(--font-text)', 'line-height': '1.5', 'max-height': '8rem', 'overflow-y': 'auto', color: 'var(--text-muted)',
+        });
+        expect(pending('is-empty')).toEqual({ ...pending(), color: 'var(--text-faint)' });
+    });
+
+    it('shares the session list scroll limit and keeps allocation fields compact when enabled', () => {
+        const root = modalChain('theme-dark', ['ert-modal--writing-session'], [], ['ert-writing-session-activity']);
+        const list = cascadeNode('div', 'ert-writing-session-activity__list');
+        const scroll = ['max-height', 'overflow-y', 'padding-right'];
+        expect(cascade([...root, list], scroll).won).toEqual(cascade([...root, cascadeNode('div', 'ert-writing-session-scenes__list')], scroll).won);
+        for (const child of [list, cascadeNode('div', 'setting-item')]) {
+            expect(cascade([...root, { ...child, attributes: { hidden: '' } }], ['display']).won.display).toBe('none');
+        }
+        const controls = [...root, list, cascadeNode('div', 'setting-item', 'ert-writing-session-allocation-row'),
+            cascadeNode('div', 'setting-item-control')];
+        expect(cascade(controls, ['flex-wrap']).won['flex-wrap']).toBe('wrap');
+        expect(cascade([...controls, { ...cascadeNode('input'), attributes: { type: 'number' } }], ['width', 'min-width']).won)
+            .toEqual({ width: '68px', 'min-width': '0' });
+    });
+
     it('keeps Timetable action icons independent of the active lens and number cell', () => {
         for (const part of ['promote', 'drawer-toggle']) {
             const button = cascadeNode('button', 'ert-timetable__' + part);
@@ -399,6 +721,50 @@ describe('Instrument Panel scope and page previews', () => {
         const dot = cascadeNode('span', 'ert-session-log-row__mode-dot');
         expect(cascade([label], ['color']).won.color).toBe('var(--_session-ink, var(--text-accent))');
         expect(cascade([dot], ['background']).won.background).toBe('var(--_session-ink, var(--text-faint))');
+    });
+
+    it('shares wizard card spacing while keeping the layout grid adaptive and the chooser actions hidden', () => {
+        const root = modalChain('theme-light', ['ert-style-wizard-modal'], ['ert-style-wizard', 'is-choosing']);
+        const grid = [...root, cascadeNode('div', 'ert-style-wizard__archetype-grid')];
+        expect(cascade(grid, ['grid-template-columns']).won['grid-template-columns']).toBe('repeat(auto-fit, minmax(165px, 1fr))');
+        const card = [...grid, cascadeNode('button', 'ert-style-wizard__archetype-card')];
+        expect(cascade(card, ['display', 'flex-direction', 'gap', 'height']).won)
+            .toEqual({ display: 'flex', 'flex-direction': 'column', gap: 'var(--ert-gap-xs)', height: 'auto' });
+        for (const cls of ['ert-style-wizard__col-left', 'ert-style-wizard__actions-left', 'mod-cta']) {
+            expect(cascade([...root, cascadeNode('div', cls)], ['display']).won.display).toBe('none');
+        }
+    });
+
+    it('allows compact wizard fields to wrap but keeps the font menu together', () => {
+        const panel = modalChain('theme-dark', ['ert-style-wizard-modal'], ['ert-style-wizard'], ['ert-style-wizard__active-panel']);
+        const row = (kind: string) => [...panel, cascadeNode('div', 'ert-style-wizard__field-row', 'ert-style-wizard__field-row--' + kind)];
+        const value = cascadeNode('div', 'ert-style-wizard__field-value');
+        expect(cascade(row('compact'), ['flex-wrap', 'gap', 'justify-content']).won)
+            .toEqual({ 'flex-wrap': 'wrap', gap: 'var(--ert-gap-md)', 'justify-content': 'flex-start' });
+        expect(cascade([...row('compact'), value], ['flex-wrap']).won['flex-wrap']).toBe('wrap');
+        expect(cascade([...row('font'), value], ['flex-wrap', 'flex']).won).toEqual({ 'flex-wrap': 'nowrap', flex: '0 0 auto' });
+    });
+
+    it('stacks validation messages and distinguishes style errors from warnings', () => {
+        const list = modalChain('theme-light', ['ert-style-wizard-modal'], ['ert-style-wizard'],
+            ['ert-style-wizard__preview'], ['ert-style-wizard__validation'], ['ert-style-wizard__validation-list']);
+        expect(cascade(list, ['display', 'flex-direction', 'gap']).won)
+            .toEqual({ display: 'flex', 'flex-direction': 'column', gap: 'var(--ert-gap-xs)' });
+        const color = (kind: string) => cascade([...list, cascadeNode('div', 'ert-style-wizard__validation-' + kind)], ['color']).won.color;
+        expect(color('error')).toBe('var(--text-error)');
+        expect(color('warning')).toBe('var(--text-warning, var(--text-muted))');
+    });
+
+    it('keeps both PDF footers pinned and the LaTeX source independently scrollable', () => {
+        for (const name of ['ert-style-wizard', 'ert-latex-preview']) {
+            const root = modalChain('theme-dark', [name + '-modal'], [name, 'ert-has-modal-bar']);
+            const footer = [...root, cascadeNode('div', 'ert-modal-actions', name + '__actions')];
+            expect(cascade(footer, ['display', 'position', 'bottom', 'justify-content', 'gap']).won)
+                .toEqual({ display: 'flex', position: 'sticky', bottom: '0', 'justify-content': 'flex-end', gap: 'var(--ert-gap-sm)' });
+        }
+        const viewer = modalChain('theme-dark', ['ert-latex-preview-modal'], ['ert-latex-preview']);
+        expect(cascade([...viewer, cascadeNode('pre', 'ert-latex-preview__pre')], ['overflow', 'white-space', 'font-family', 'max-height']).won)
+            .toEqual({ overflow: 'auto', 'white-space': 'pre', 'font-family': 'var(--font-monospace)', 'max-height': '60vh' });
     });
 
     it('keeps the default page margin and line gap on the preview itself', () => {

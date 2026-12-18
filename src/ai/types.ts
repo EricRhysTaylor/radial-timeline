@@ -1,5 +1,4 @@
 import type { AiStatus } from '../api/providerErrors';
-import type { TokenUsage } from './usage/providerUsage';
 
 export type AIProviderId = 'openai' | 'anthropic' | 'google' | 'ollama' | 'none';
 export type AnthropicCacheTtl = '5m' | '1h';

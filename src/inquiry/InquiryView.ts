@@ -110,6 +110,7 @@ import {
     InquiryGlyph,
 } from './components/InquiryGlyph';
 import { InquiryRunnerService } from './runner/InquiryRunnerService';
+import { confirmWithErtModal } from '../modals/ErtConfirmModal';
 import { getLastAiAdvancedContext } from '../ai/runtime/aiClient';
 // computeCaps, INPUT_TOKEN_GUARD_FACTOR: now used in inquiryReadinessBuilder.ts
 import { resolveCitationsEnabled } from '../ai/caps/computeCaps';
@@ -5890,7 +5891,13 @@ export class InquiryView extends ItemView {
                 const runOutput = await this.runner.runWithTrace(runnerInput, {
                     onProgress: progress => this.updateRunProgress(progress),
                     shouldAbort: () => this.shouldDiscardInquiryRunOutcome(runToken),
-                    forceFreshRun: !!options?.forceRerun
+                    forceFreshRun: !!options?.forceRerun,
+                    confirmChunkedRun: ({ passCount }) => confirmWithErtModal(this.app, {
+                        title: t('inquiry.runner.chunkConfirmTitle'),
+                        message: t('inquiry.runner.chunkConfirmBody', { passes: passCount }),
+                        confirmText: t('inquiry.runner.chunkConfirmButton', { passes: passCount }),
+                        cancelText: t('inquiry.runner.chunkConfirmCancel')
+                    })
                 });
                 result = runOutput.result;
                 runTrace = runOutput.trace;

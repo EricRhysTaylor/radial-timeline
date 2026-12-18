@@ -138,6 +138,11 @@ export interface InquiryRunExecutionOptions {
      * there is pure cost — Anthropic/OpenAI write premiums, Gemini storage.
      */
     skipProviderCache?: boolean;
+    /**
+     * Asked before a cut-off one-pass answer is split into smaller calls
+     * (each billed). Without it, or on a no, the run stops instead.
+     */
+    confirmChunkedRun?: (request: { passCount: number }) => Promise<boolean>;
 }
 
 export interface InquiryRunTrace {

@@ -1247,18 +1247,23 @@ export class InquiryRunnerService implements InquiryRunner {
                         inputTokens: precheck.inputTokens,
                         safeInputTokens: precheck.safeInputTokens,
                         onePassFit: precheck.onePassFit
-                    }
+                    },
+                    // The author planned one call: more calls need a yes.
+                    askBeforeSending: true
                 });
                 if (multiPass.ok) {
                     run = multiPass.run;
                 } else {
+                    // No chunk was sent (the author said no, or the split could
+                    // not start): the cut-off call is the whole cost.
+                    const cutOffUsage = multiPass.usage ? undefined : this.extractUsage(ai.provider, run.responseData);
                     return this.buildMultiPassFailedResult(
                         ai,
                         t('inquiry.runner.multiPassNotCompleteFallback', { reason: multiPass.failureReason }).trim(),
                         multiPass.failureStage,
-                        multiPass.tokenUsageKnown,
-                        multiPass.usage,
-                        multiPass.tokenUsageScope,
+                        multiPass.tokenUsageKnown || cutOffUsage !== undefined,
+                        multiPass.usage ?? cutOffUsage,
+                        multiPass.usage ? multiPass.tokenUsageScope : cutOffUsage ? 'full' : undefined,
                         multiPass.authorMessage
                     );
                 }
@@ -1666,6 +1671,8 @@ export class InquiryRunnerService implements InquiryRunner {
                 safeInputTokens: number;
                 onePassFit: OnePassFitState;
             };
+            /** Ask the author before the first pass is sent (see confirmChunkedRun). */
+            askBeforeSending?: boolean;
         }
     ): Promise<MultiPassExecutionResult> {
         // What one pass sends besides its book text, counted by the same
@@ -1721,6 +1728,22 @@ export class InquiryRunnerService implements InquiryRunner {
                 failureReason: 'Evidence could not be split into multiple chunks.',
                 tokenUsageKnown: false
             };
+        }
+
+        if (options.askBeforeSending) {
+            const passes = chunkPlan.prompts.length + 1;
+            const confirmed = await options.executionOptions?.confirmChunkedRun?.({ passCount: passes }) ?? false; // SAFE: no way to ask means no yes, so nothing more is sent
+            this.throwIfAborted(options.executionOptions?.shouldAbort);
+            if (!confirmed) {
+                const declined = t('inquiry.runner.chunkDeclined', { passes });
+                return {
+                    ok: false,
+                    failureStage: 'preflight',
+                    failureReason: declined,
+                    authorMessage: declined,
+                    tokenUsageKnown: false
+                };
+            }
         }
 
         const chunkOutputs: string[] = [];

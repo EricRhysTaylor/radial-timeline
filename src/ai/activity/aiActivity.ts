@@ -11,6 +11,7 @@
  */
 
 import type { BatchStopReason } from '../runtime/batchGuard';
+import { addCallCost, addCallToRun, emptySpend, localDay, readStoredDay, type AiCallCost, type AiRunDayCost, type AiRunTotals, type AiSpend, type AiSpendStore } from './aiSpend';
 
 /** What the run counts: its progress line names it ("Scene 3 of 12"). */
 export type AiJobUnit = 'scene' | 'pass';
@@ -28,7 +29,7 @@ export type AiJobOutcome =
 export interface AiJobOptions {
     /** The name the author sees: "Runtime AI", "Gossamer". */
     name: string;
-    /** AIRunRequest.feature values this run sends; its calls are counted by them. */
+    /** Allowed features for requests carrying this job ID. */
     features: readonly string[];
     unit?: AiJobUnit;
     /** How many scenes, questions or passes the run has, when it is counted. */
@@ -49,6 +50,10 @@ export interface AiJobSnapshot {
     /** Null for a run that is not counted (one call). */
     total: number | null;
     callsSent: number;
+    /** What this run's calls have cost today (the day its latest priced call came back). */
+    dayCost: AiRunDayCost;
+    /** What this run's calls have cost so far. */
+    spend: AiSpend;
     stopping: boolean;
     canStop: boolean;
     canOpenWindow: boolean;
@@ -62,6 +67,10 @@ export interface AiEndedJob {
     message?: string;
     /** Why a run stopped itself; the panel offers the fix that fits it. */
     reason?: BatchStopReason;
+    /** What the run's calls cost on the day its latest priced call came back. */
+    dayCost: AiRunDayCost;
+    /** What the run's calls cost. */
+    spend: AiSpend;
 }
 
 export interface AiJobHandle {
@@ -86,8 +95,14 @@ export class AiActivity {
     private nextId = 1;
     private lastEnded: AiEndedJob | null = null;
     private unseenStop: AiEndedJob | null = null;
+    /** Today's total, and the day it belongs to. */
+    private day: { key: string; spend: AiSpend } | null = null;
 
-    constructor(private readonly now: () => number = () => Date.now()) { }
+    /** Without a store, today's total lasts until the plugin unloads. */
+    constructor(
+        private readonly now: () => number = () => Date.now(),
+        private readonly store?: AiSpendStore
+    ) { }
 
     begin(options: AiJobOptions): AiJobHandle {
         const id = this.nextId++;
@@ -101,6 +116,8 @@ export class AiActivity {
             current: 0,
             total,
             callsSent: 0,
+            spend: emptySpend(),
+            dayCost: { day: localDay(this.now()), costUSD: 0 },
             stopping: false,
             canStop: !!options.stop,
             canOpenWindow: !!options.openWindow,
@@ -128,7 +145,7 @@ export class AiActivity {
                 const job = this.jobs.get(id);
                 if (!job) return;
                 this.jobs.delete(id);
-                const ended: AiEndedJob = { name: job.name, endedAt: this.now(), outcome, message, reason };
+                const ended: AiEndedJob = { name: job.name, endedAt: this.now(), outcome, message, reason, spend: job.spend, dayCost: job.dayCost };
                 this.lastEnded = ended;
                 if (outcome === 'stoppedItself') this.unseenStop = ended;
                 this.emit();
@@ -136,13 +153,52 @@ export class AiActivity {
         };
     }
 
-    /** A delayed send must not migrate to a different run of the same feature. */
-    noteCallSent(feature: string, id?: number): void {
-        // An unowned request (for example a manual lookup) belongs to no batch.
+    /**
+     * Capture the sender's totals now, so a late reply can update its Last
+     * line without charging a newer run. Unowned calls count only for today.
+     */
+    noteCallSent(feature: string, id?: number): AiRunTotals[] {
         const job = id === undefined ? undefined : this.jobs.get(id);
-        if (!job?.features.includes(feature)) return;
+        if (!job?.features.includes(feature)) return [];
         job.callsSent++;
         this.emit();
+        return [{ spend: job.spend, dayCost: job.dayCost }];
+    }
+
+    /**
+     * A call that left has come back. Its cost goes to today's total once, and
+     * to its sender, if any. A run stopped while the call was out still
+     * gets it: its "Last:" line shares the total.
+     */
+    noteCallFinished(runTotals: readonly AiRunTotals[], cost: AiCallCost): void {
+        const today = this.currentDay();
+        if (!addCallCost(today.spend, cost)) return;
+        for (const run of runTotals) addCallToRun(run, cost, today.key);
+        this.emit();
+        // Last: a save that fails leaves the totals right until the plugin unloads.
+        this.store?.save({ schemaVersion: 1, day: today.key, ...today.spend });
+    }
+
+    /** What AI calls from this vault on this computer have cost today. */
+    today(): AiSpend {
+        return { ...this.currentDay().spend };
+    }
+
+    /** A new local day starts at nothing. */
+    private currentDay(): { key: string; spend: AiSpend } {
+        const key = localDay(this.now());
+        if (this.day?.key !== key) this.day = { key, spend: readStoredDay(this.readStore(), key) };
+        return this.day;
+    }
+
+    /** A total that cannot be read is treated like one that is not there. */
+    private readStore(): unknown {
+        try {
+            return this.store?.load();
+        } catch (error) {
+            console.error('[Radial Timeline] Could not read today\'s AI spend.', error);
+            return null;
+        }
     }
 
     running(): AiJobSnapshot[] {
@@ -154,6 +210,8 @@ export class AiActivity {
             current: job.current,
             total: job.total,
             callsSent: job.callsSent,
+            spend: { ...job.spend },
+            dayCost: { ...job.dayCost },
             stopping: job.stopping,
             canStop: job.canStop,
             canOpenWindow: job.canOpenWindow

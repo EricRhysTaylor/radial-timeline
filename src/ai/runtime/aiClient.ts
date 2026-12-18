@@ -46,6 +46,7 @@ import { AIRateLimiter } from './rateLimit';
 import { validateJsonResponse } from './jsonValidator';
 import { estimateHeuristicInputTokens, estimateInputTokens, estimateUncertaintyTokens } from '../tokens/inputTokenEstimate';
 import { extractTokenUsage } from '../usage/providerUsage';
+import { costOfCall, costOfFailedCall, type AiCallCost, type AiRunTotals } from '../activity/aiSpend';
 import { estimateTokensFromChars } from '../estimates';
 import { createHash } from 'crypto';
 import { cleanEvidenceBody } from '../../inquiry/utils/evidenceCleaning';
@@ -1134,7 +1135,7 @@ export class AIClient {
         }
 
         const providerCallStartedAt = new Date();
-        const dispatch = (maxOutputTokens: number) => this.execute(providerClient, {
+        const send = (maxOutputTokens: number, onSend: () => void) => this.execute(providerClient, {
             requestControl,
             modelId: modelSelection.model.id,
             systemPrompt,
@@ -1149,9 +1150,33 @@ export class AIClient {
             citationsEnabled: caps.citationsEnabled,
             bypassProviderReuse,
             evidenceDocuments: estimate.useDocumentBlocks ? estimate.evidenceDocuments : undefined
-        }, request.returnType, caps, modelSelection.model.constraints,
-            // The AI activity panel counts every call that leaves for a provider.
-            () => this.plugin.aiActivity?.noteCallSent(request.feature, request.activityJobId));
+        }, request.returnType, caps, modelSelection.model.constraints, onSend);
+        // The AI activity panel counts every call that leaves for a provider,
+        // and what it cost once it is back. A call that never leaves is neither.
+        const dispatch = async (maxOutputTokens: number): Promise<ProviderExecutionResult> => {
+            const activity = this.plugin.aiActivity;
+            let counted: AiRunTotals[] | null = null;
+            const onSend = (): void => { counted = activity?.noteCallSent(request.feature, request.activityJobId) ?? null; }; // SAFE: no activity record (a test stand-in) means nothing to count
+            // The call is over and may be paid for. Nothing that goes wrong
+            // while recording its cost may replace its answer or its error.
+            const finished = (cost: () => AiCallCost): void => {
+                if (!counted) return;
+                try {
+                    activity?.noteCallFinished(counted, cost());
+                } catch (error) {
+                    console.error('[Radial Timeline] Could not record what an AI call cost.', error);
+                }
+            };
+            let result: ProviderExecutionResult;
+            try {
+                result = await send(maxOutputTokens, onSend);
+            } catch (error) {
+                finished(() => costOfFailedCall(provider, error));
+                throw error;
+            }
+            finished(() => costOfCall(provider, result));
+            return result;
+        };
         // A call that came back after the author stopped the run (or AI was
         // turned off) was still paid for: the error carries its usage so the
         // feature's log records the cost, and its answer is not used.
@@ -1446,8 +1471,8 @@ export class AIClient {
         params.requestControl?.assertActive();
         await this.limiter.waitForSlot(provider.id, caps.requestPerMinute, params.requestControl?.assertActive);
         params.requestControl?.assertActive();
-        // Past this line the request leaves for the provider.
-        onSend?.();
+        // Cloud adapters reject a missing key locally. Local models need no key.
+        if (provider.id === 'ollama' || params.requestControl?.credential) onSend?.();
         // Central sanitization — authoritative enforcement point.
         // Provider adapters receive only sanitized params.
         const providerId = provider.id as AiProvider;

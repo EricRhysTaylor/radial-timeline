@@ -16,7 +16,7 @@ This update adds Scene Builder and Book Designer, for planning a book and follow
 
 <p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/83c58f8822ddbaeaf2756f6965f2bb58c9826c99/wiki/images/release-9-1-pulse-open-passage.webp" alt="Scene details for The Faerie Queene, Book III, Canto I, with its Pulse findings and Refresh links, and the canto opened beside it at the line Guyon encountreth Britomart, highlighted" width="900"></p>
 
-- **AI activity and Stop.** Click the AI activity icon or run **Show AI activity** to see what’s running. Click **Stop** to prevent further requests. Your provider may still charge for a request it already received. If a batch stops early, the panel shows why.
+- **AI activity and Stop.** Click the AI activity icon or run **Show AI activity** to see what’s running, what each run has cost so far and today’s estimated total for this vault on this device. Click **Stop** to prevent further requests. Your provider may still charge for a request it already received. If a batch stops early, the panel shows why.
 - **Search matches stand out.** A matching scene's number square is dark gold with a bright yellow number and border, and the other number squares dim. Point at a scene to see the whole wheel again.
 
 <p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/83c58f8822ddbaeaf2756f6965f2bb58c9826c99/wiki/images/release-9-1-search-matches.webp" alt="A Study in Scarlet in Progress with Ferrier in the search box: scenes 8 to 13 have dark gold number squares with bright yellow numbers, and the other number squares are dimmed" width="700"></p>

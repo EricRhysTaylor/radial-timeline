@@ -8151,6 +8151,32 @@ export const en = {
                 one: '1 call sent.',
                 many: '{{count}} calls sent.',
             },
+            spend: {
+                soFar: '{{cost}} so far.',
+                inCalls: {
+                    one: '{{cost}} in 1 call.',
+                    many: '{{cost}} in {{count}} calls.',
+                },
+                unknown: {
+                    one: 'The cost of 1 call is not known.',
+                    many: 'The cost of {{count}} calls is not known.',
+                },
+                today: {
+                    label: 'Today',
+                    notKnown: 'Not known',
+                    calls: {
+                        one: '1 call in this vault, on this computer.',
+                        many: '{{count}} calls in this vault, on this computer.',
+                    },
+                    part: '{{name}} {{cost}}',
+                    thisRun: 'This run',
+                    running: 'Running now',
+                    lastRun: 'Last run',
+                    rest: 'Rest of today',
+                    where: 'In this vault, on this computer.',
+                },
+                caveat: 'Worked out from token counts. Your provider\'s bill may differ.',
+            },
             openWindow: 'Open window',
             stop: 'Stop',
             stoppingButton: 'Stopping…',

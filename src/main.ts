@@ -56,6 +56,7 @@ import { SceneHighlighter } from './services/SceneHighlighter';
 import { GossamerScoreService } from './services/GossamerScoreService';
 import { SceneAnalysisService } from './services/SceneAnalysisService';
 import { AiActivity } from './ai/activity/aiActivity';
+import { vaultSpendStore } from './ai/activity/aiSpend';
 import { AiActivityStatusBar } from './ai/activity/AiActivityStatusBar';
 import { subplotPaletteColors, ThemeService } from './services/ThemeService';
 import type { SceneAnalysisProcessingModal } from './modals/SceneAnalysisProcessingModal';
@@ -322,7 +323,7 @@ export default class RadialTimelinePlugin extends Plugin {
     private gossamerScoreService!: GossamerScoreService;
     private sceneAnalysisService!: SceneAnalysisService;
     /** The one record of running AI jobs; the status bar icon and its panel read it. */
-    public readonly aiActivity = new AiActivity();
+    public readonly aiActivity = new AiActivity(undefined, vaultSpendStore(this.app));
     private aiActivityStatusBar!: AiActivityStatusBar;
     private themeService!: ThemeService;
     private timelineMetricsService!: TimelineMetricsService;

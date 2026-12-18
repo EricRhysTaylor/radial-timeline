@@ -15,6 +15,10 @@ Pulse analyzes each scene with its previous and next scenes, then saves grades a
 
 Click the AI activity icon or run **Show AI activity** from the command palette. The panel shows active jobs, including Pulse, and the last run. When two jobs run at once, each counts only its own requests. Use **Open window** to return to a running job. **Stop** prevents further requests. Your provider may still charge for work already sent.
 
+**Today** estimates what you’ve spent in this vault on this device. It includes individual requests as well as batches. The total survives a restart and starts over at local midnight. A reply that comes back after **Stop** still counts toward the run that sent it.
+
+The estimate uses the token counts your provider reports. Calls without a known cost appear separately. The estimate excludes Gemini cache storage and assumes a local endpoint is free, even if you point it at a paid host. Check your provider’s bill for the final amount.
+
 If a run stops because the provider rejects a key, follow the link to AI settings and check the saved key before trying again. A series of failed calls can also stop a batch early. Read the reason in the panel before starting another run.
 
 ## Find the passage behind a finding

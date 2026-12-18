@@ -2073,35 +2073,6 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   color: var(--text-normal);
 }
 
-/* Mirror the canonical .ert-iconBtn styling into modal scope — same look
-   as the settings-scope iconBtn rule but reachable from the wizard. */
-.ert-ui.ert-scope--modal .ert-iconBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--ert-iconBtn-size);
-  height: var(--ert-iconBtn-size);
-  padding: 0;
-  line-height: 0;
-  border-radius: var(--ert-iconBtn-radius);
-  border: 1px solid var(--ert-iconBtn-border);
-  background: var(--ert-iconBtn-bg);
-  color: var(--ert-iconBtn-color);
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-}
-.ert-ui.ert-scope--modal .ert-iconBtn svg {
-  width: 16px;
-  height: 16px;
-  display: block;
-}
-.ert-ui.ert-scope--modal .ert-iconBtn:is(:hover, :focus-visible) {
-  background: var(--ert-iconBtn-hover-bg);
-  color: var(--ert-iconBtn-hover-color);
-  border-color: var(--ert-accent);
-  outline: none;
-}
-
 /* Paper-size button row — all 4 buttons on a single line, no wrap. */
 .ert-style-wizard__paper-row {
   display: flex;

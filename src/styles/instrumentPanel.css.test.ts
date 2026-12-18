@@ -291,6 +291,56 @@ describe('Instrument Panel scope and page previews', () => {
         expect(choice('ert-modal--note-creator')).toEqual({ ...regular, padding: 'var(--ert-pad-cozy) var(--ert-pad-sm)' });
     });
 
+    it('highlights template files only in the pack search and preserves import step states', () => {
+        const file = (classes: string[], ...state: string[]) => cascade([
+            ...modalChain('theme-light', classes, [], ['ert-template-search-results'], ['suggestion-item', ...state]),
+            cascadeNode('div', 'ert-modal-choice'),
+        ], ['background', 'min-height']).won;
+        const pack = ['ert-modal--template-pack'];
+        expect(file(pack)['min-height']).toContain('var(--ert-control-height)');
+        expect(file(pack, 'is-selected').background).toContain('var(--ert-accent) 16%');
+        expect(file([], 'is-selected').background).toBeUndefined();
+
+        const step = (...state: string[]) => cascade([
+            ...modalChain('theme-dark', ['ert-modal--import-template'], [], ['ert-import-template-steps']),
+            cascadeNode('div', 'ert-import-template-step', ...state),
+        ], ['background', 'color']).won;
+        expect(step('is-active').background).toBe('var(--ert-panel-bg)');
+        expect(step('is-active', 'is-ready')).toEqual({ background: 'var(--ert-alert-success-bg)', color: 'var(--text-normal)' });
+        expect(step('is-complete', 'is-ready')).toEqual({ background: 'transparent', color: 'var(--text-success)' });
+    });
+
+    it('keeps the note full width and only accents the note and feed switch when sharing', () => {
+        const group = (...state: string[]) => modalChain('theme-dark', ['ert-modal--writing-session', ...state], [], ['ert-writing-session-share']);
+        const note = (...state: string[]) => cascade([
+            ...group(...state), cascadeNode('div', 'setting-item', 'ert-writing-session-note'),
+            cascadeNode('div', 'setting-item-control'), cascadeNode('textarea', 'ert-input--full'),
+        ], ['width', 'min-height', 'border-left-color']).won;
+        const toggle = (...state: string[]) => cascade([
+            ...group(...state), cascadeNode('div', 'setting-item', 'ert-writing-session-feed-share'),
+            cascadeNode('div', 'checkbox-container', 'is-enabled'),
+        ], ['background']).won.background;
+        expect(note()).toMatchObject({ width: '100%', 'min-height': '8.5rem' });
+        expect(note('is-feed-shared')).toEqual({ ...note(), 'border-left-color': 'rgba(var(--ert-social-accent-rgb-base), 0.5)' });
+        expect(toggle()).not.toBe(toggle('is-feed-shared'));
+        expect(toggle('is-feed-shared')).toBe('var(--ert-social-accent-color-base)');
+    });
+
+    it('keeps Zero Draft help aligned with actions and pending edits readable even when empty', () => {
+        const root = modalChain('theme-dark', [], []);
+        const help = [...root, cascadeNode('div', 'ert-modal-actions'), cascadeNode('button', 'ert-iconBtn', 'ert-zero-draft-help')];
+        expect(cascade(help, ['--ert-iconBtn-size', 'width', 'height']).won).toEqual({
+            '--ert-iconBtn-size': 'var(--ert-control-height)', width: 'var(--ert-iconBtn-size)', height: 'var(--ert-iconBtn-size)',
+        });
+        const pending = (...state: string[]) => cascade([
+            ...root, cascadeNode('div', 'ert-zero-draft-current'), cascadeNode('div', 'ert-zero-draft-current__text', ...state),
+        ], ['font-family', 'line-height', 'max-height', 'overflow-y', 'color']).won;
+        expect(pending()).toEqual({
+            'font-family': 'var(--font-text)', 'line-height': '1.5', 'max-height': '8rem', 'overflow-y': 'auto', color: 'var(--text-muted)',
+        });
+        expect(pending('is-empty')).toEqual({ ...pending(), color: 'var(--text-faint)' });
+    });
+
     it('shares the session list scroll limit and keeps allocation fields compact when enabled', () => {
         const root = modalChain('theme-dark', ['ert-modal--writing-session'], [], ['ert-writing-session-activity']);
         const list = cascadeNode('div', 'ert-writing-session-activity__list');

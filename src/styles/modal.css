@@ -2135,8 +2135,6 @@
 
 /* Zero draft: the scene's current Pending Edits, read-only above the new-edit field */
 .ert-ui.ert-scope--modal .ert-zero-draft-current {
-  display: flex;
-  flex-direction: column;
   gap: var(--ert-gap-xs);
   padding: var(--ert-gap-sm) var(--ert-gap-md);
   border: 1px dashed color-mix(in srgb, var(--text-muted) 40%, transparent);
@@ -2144,19 +2142,14 @@
 }
 
 .ert-ui.ert-scope--modal .ert-zero-draft-current__label {
-  font-size: 0.7rem;
-  font-weight: 600;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--text-faint);
 }
 
 .ert-ui.ert-scope--modal .ert-zero-draft-current__text {
   max-height: 8rem;
   overflow-y: auto;
-  font-family: var(--font-text);
-  font-size: var(--font-ui-small);
-  line-height: 1.5;
+  font-size: var(--ert-control-font-size);
   color: var(--text-muted);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -2173,7 +2166,6 @@
   --ert-iconBtn-size: var(--ert-control-height);
   font-size: var(--ert-control-font-size);
   font-weight: 600;
-  cursor: help;
 }
 
 /* Canvas cards selected for conversion to Timetable sketches. */

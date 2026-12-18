@@ -216,6 +216,7 @@ export async function processScenes(
 
             if (mode === 'ai') {
                 // AI mode: send scene to AI for estimation
+                modal.startScene(scenes.indexOf(scene) + 1);
                 modal.setStatusMessage(t('sceneAnalysis.runtime.notices.aiAnalyzing', { title: scene.title }));
                 const aiResult = await estimateSceneWithAi(plugin, scene, localResult, runtimeSettings, () => modal.isAborted());
                 if (typeof modal.setAiAdvancedContext === 'function') {
@@ -276,6 +277,7 @@ export async function processScenes(
 
     return {
         message,
+        stoppedItself: stopMessage ?? undefined,
         localTotalSeconds: totalRuntime,
     };
 }

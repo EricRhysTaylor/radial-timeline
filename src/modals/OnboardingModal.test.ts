@@ -36,6 +36,7 @@ vi.mock('../../tests/mocks/obsidian', async (importOriginal) => {
 vi.mock('../settings/FolderSuggest', () => ({ ModalFolderSuggest: class {} }));
 vi.mock('./BookDesignerModal', () => ({ BookDesignerModal: class {} }));
 import { OnboardingModal } from './OnboardingModal';
+import { AiActivity, type AiJobHandle } from '../ai/activity/aiActivity';
 
 function element(): object {
   return { empty() {}, createDiv: element, createSpan: element };
@@ -144,5 +145,66 @@ describe('onboarding AI opt-in', () => {
     expect(probes.preflight).toHaveBeenCalledTimes(1);
     expect(probes.cloud).toHaveBeenCalledTimes(1);
     expect(probes.refresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Manuscript import on the AI activity record', () => {
+  /** One AI stage of the import, with its own abort control, as each stage makes it. */
+  function stage() {
+    const activity = new AiActivity();
+    const controller = new AbortController();
+    const harness = Object.assign(Object.create(OnboardingModal.prototype), {
+      plugin: { aiActivity: activity },
+      abortController: controller,
+    }) as { // SAFE: the private stage wrapper, with only the record and the abort control supplied
+      withAiJob<T>(work: (job: AiJobHandle) => Promise<T>, stoppedItself?: () => string | null): Promise<T>;
+    };
+    return { activity, controller, harness };
+  }
+
+  it('shows while a stage runs, counts scenes when the stage has them, and leaves when it finishes', async () => {
+    const { activity, harness } = stage();
+    const seen: Array<[string, number, number | null, boolean, boolean]> = [];
+    const result = await harness.withAiJob(async (job) => {
+      job.setProgress(3, 12);
+      seen.push(...activity.running().map((entry): [string, number, number | null, boolean, boolean] =>
+        [entry.name, entry.current, entry.total, entry.canStop, entry.canOpenWindow]));
+      return 'done';
+    });
+    expect(result).toBe('done');
+    // Closing the import window ends its run, so there is no window to reopen.
+    expect(seen).toEqual([['Manuscript import', 3, 12, true, false]]);
+    expect(activity.running()).toEqual([]);
+    expect(activity.last()?.outcome).toBe('finished');
+  });
+
+  it('Stop from the panel stops the stage, and the window\'s own Stop shows as stopping', async () => {
+    const fromPanel = stage();
+    await fromPanel.harness.withAiJob(async () => {
+      fromPanel.activity.requestStop(fromPanel.activity.running()[0].id);
+      expect(fromPanel.controller.signal.aborted).toBe(true);
+      expect(fromPanel.activity.running()[0].stopping).toBe(true);
+    });
+    expect(fromPanel.activity.last()?.outcome).toBe('stopped');
+
+    const fromWindow = stage();
+    await fromWindow.harness.withAiJob(async () => {
+      fromWindow.controller.abort();
+      expect(fromWindow.activity.running()[0].stopping).toBe(true);
+    });
+    expect(fromWindow.activity.last()?.outcome).toBe('stopped');
+  });
+
+  it('keeps the reason when the stage stopped itself, and says failed when it threw', async () => {
+    const reason = 'Stopped: the AI key was rejected. No more scenes were sent.';
+    const itself = stage();
+    let message: string | null = null;
+    await itself.harness.withAiJob(async () => { message = reason; }, () => message);
+    expect(itself.activity.unseen()).toMatchObject({ name: 'Manuscript import', outcome: 'stoppedItself', message: reason });
+
+    const threw = stage();
+    await expect(threw.harness.withAiJob(async () => { throw new Error('no network'); })).rejects.toThrow('no network');
+    expect(threw.activity.running()).toEqual([]);
+    expect(threw.activity.last()?.outcome).toBe('failed');
   });
 });

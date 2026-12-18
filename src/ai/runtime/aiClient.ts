@@ -1149,7 +1149,9 @@ export class AIClient {
             citationsEnabled: caps.citationsEnabled,
             bypassProviderReuse,
             evidenceDocuments: estimate.useDocumentBlocks ? estimate.evidenceDocuments : undefined
-        }, request.returnType, caps, modelSelection.model.constraints);
+        }, request.returnType, caps, modelSelection.model.constraints,
+            // The AI activity panel counts every call that leaves for a provider.
+            () => this.plugin.aiActivity?.noteCallSent(request.feature));
         // A call that came back after the author stopped the run (or AI was
         // turned off) was still paid for: the error carries its usage so the
         // feature's log records the cost, and its answer is not used.
@@ -1435,11 +1437,14 @@ export class AIClient {
         params: ProviderDispatchParams,
         returnType: 'text' | 'json',
         caps: ComputedCaps,
-        modelConstraints?: { cacheVsCitationsExclusive?: boolean }
+        modelConstraints?: { cacheVsCitationsExclusive?: boolean },
+        onSend?: () => void
     ): Promise<ProviderExecutionResult> {
         params.requestControl?.assertActive();
         await this.limiter.waitForSlot(provider.id, caps.requestPerMinute, params.requestControl?.assertActive);
         params.requestControl?.assertActive();
+        // Past this line the request leaves for the provider.
+        onSend?.();
         // Central sanitization — authoritative enforcement point.
         // Provider adapters receive only sanitized params.
         const providerId = provider.id as AiProvider;

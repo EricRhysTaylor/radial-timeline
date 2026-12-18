@@ -119,6 +119,7 @@ import { modelSupportsExplicitCache } from '../ai/registry/modelRequestProfiles'
 import { ANTHROPIC_REQUESTED_CACHE_TTL, buildDefaultAiSettings } from '../ai/settings/aiSettings';
 import { validateAiSettings } from '../ai/settings/validateAiSettings';
 import type { AIProviderId, AiSettingsV1, RTCorpusTokenEstimate, AIRunAdvancedContext } from '../ai/types';
+import type { AiJobHandle, AiJobOutcome } from '../ai/activity/aiActivity';
 import type {
     CorpusManifest,
     CorpusManifestEntry,
@@ -514,6 +515,8 @@ export class InquiryView extends ItemView {
     private minimapPage = 0;
     private minimapPageScope?: string;
     private wasRunning = false;
+    /** This run's entry in the AI activity record, while a real run is going. */
+    private aiJob: AiJobHandle | null = null;
     private zonePromptElements = new Map<InquiryZone, {
         group: SVGGElement;
         bg: SVGRectElement;
@@ -5666,6 +5669,31 @@ export class InquiryView extends ItemView {
         }
     }
 
+    /**
+     * Every real run starts and ends here, so the AI activity record (the
+     * status bar icon) follows Inquiry with its tab open or closed.
+     */
+    private setRunning(running: boolean, outcome: AiJobOutcome = 'finished'): void {
+        this.state.isRunning = running;
+        if (!running) {
+            this.endAiJob(outcome);
+            return;
+        }
+        this.aiJob ??= this.plugin.aiActivity.begin({
+            name: t('ui.aiActivity.jobNames.inquiry'),
+            features: ['InquiryMode', 'Inquiry'],
+            unit: 'pass',
+            stop: () => { void this.handleRunningPreviewCancelClick(); },
+            openWindow: () => { void this.plugin.getInquiryService().activateView(); }
+        });
+    }
+
+    /** Ends the run's AI activity entry. The first outcome given stands. */
+    private endAiJob(outcome: AiJobOutcome): void {
+        this.aiJob?.end(outcome);
+        this.aiJob = null;
+    }
+
     private shouldDiscardInquiryRunOutcome(token: number): boolean {
         if (!token) return false;
         if (this.cancelledInquiryRunTokens.has(token)) return true;
@@ -5683,7 +5711,7 @@ export class InquiryView extends ItemView {
         if (this.activeInquiryRunToken === token) {
             this.activeInquiryRunToken = 0;
         }
-        this.state.isRunning = false;
+        this.setRunning(false, 'stopped');
         this.currentRunProgress = null;
         this.unlockPromptPreview();
         this.setApiStatus('idle');
@@ -5848,7 +5876,7 @@ export class InquiryView extends ItemView {
         this.activeSession.setCacheStatus(cacheStatus);
 
         const startTime = Date.now();
-        this.state.isRunning = true;
+        this.setRunning(true);
         // Plugin-level marker: survives this view being closed mid-run so a
         // reopened view can observe the in-flight run and pick up its
         // persisted result. Cleared in this method's finally (keyed by `key`
@@ -6437,7 +6465,10 @@ export class InquiryView extends ItemView {
      * request is open: the open request is closed and its answer discarded.
      */
     private isOmnibusStopRequested(): boolean {
-        return this.omnibusAbortRequested || !!this.activeOmnibusModal?.isAbortRequested();
+        const requested = this.omnibusAbortRequested || !!this.activeOmnibusModal?.isAbortRequested();
+        // The status bar icon learns of the stop here, whichever window asked for it.
+        if (requested) this.aiJob?.markStopping();
+        return requested;
     }
 
     /**
@@ -6459,8 +6490,10 @@ export class InquiryView extends ItemView {
      * then refresh the briefing controls.
      */
     private finishOmnibusRun(lastSession: InquirySession | null, lastResult: InquiryResult | null, cacheMissDetail?: string): void {
+        // A run the author stopped ends as stopped, whatever its last answer was.
+        if (this.isOmnibusStopRequested()) this.endAiJob('stopped');
         if (cacheMissDetail) {
-            this.state.isRunning = false;
+            this.setRunning(false, 'failed');
             this.setApiStatus('error', cacheMissDetail);
             this.refreshUI();
         } else if (lastSession && lastResult) {
@@ -6478,7 +6511,7 @@ export class InquiryView extends ItemView {
                 this.setApiStatus('success');
             }
         } else {
-            this.state.isRunning = false;
+            this.setRunning(false);
             this.setApiStatus('idle');
             this.refreshUI();
         }
@@ -6544,7 +6577,7 @@ export class InquiryView extends ItemView {
 
         // One call writes every answer, so it takes about as long as asking each in turn.
         this.beginRunTiming(this.predictNextRunDuration().durationMs * questions.length);
-        this.state.isRunning = true;
+        this.setRunning(true);
         this.setApiStatus('running');
         this.refreshUI({ skipCorpus: true });
 
@@ -6718,7 +6751,7 @@ export class InquiryView extends ItemView {
         const modal = this.activeOmnibusModal;
 
         this.beginRunTiming(this.predictNextRunDuration().durationMs * questions.length);
-        this.state.isRunning = true;
+        this.setRunning(true);
         this.setApiStatus('running');
         this.refreshUI({ skipCorpus: true });
 
@@ -7324,7 +7357,7 @@ export class InquiryView extends ItemView {
             activeZone: resolvedZone ?? this.state.activeZone,
             cacheStatus,
         });
-        this.state.isRunning = false;
+        this.setRunning(false, this.isErrorResult(normalized) ? 'failed' : 'finished');
         this.hideSceneDossier(true);
         if (this.isErrorResult(normalized)) {
             this.showErrorPreview(normalized);
@@ -7365,7 +7398,7 @@ export class InquiryView extends ItemView {
         this.state.selectedPromptIds = this.buildDefaultSelectedPromptIds();
         this.activeSession.setActiveQuestionId(undefined);
         this.activeSession.setActiveZone(defaults.activeZone);
-        this.state.isRunning = false;
+        this.setRunning(false);
         this.activeSession.setLastError(undefined);
         this.state.reportPreviewOpen = defaults.reportPreviewOpen;
         this.state.promptFormOverrides = {};
@@ -7933,6 +7966,7 @@ export class InquiryView extends ItemView {
         };
         const submittedAt = new Date();
         this.beginRunTiming(SIMULATION_DURATION_MS);
+        // A simulated run sends nothing to an AI, so it has no AI activity entry.
         this.state.isRunning = true;
         this.setApiStatus('running');
         this.refreshUI({ skipCorpus: true });
@@ -9229,6 +9263,11 @@ export class InquiryView extends ItemView {
     private updateRunProgress(progress: InquiryRunProgressEvent | null): void {
         this.perfCounters.progressUpdateCalls++;
         this.currentRunProgress = progress;
+        // One question split into passes is counted. Ask all questions is
+        // not: its passes start over with each question.
+        if (progress && progress.totalPasses > 1 && !this.omnibusRunActive) {
+            this.aiJob?.setProgress(progress.currentPass, progress.totalPasses);
+        }
         if (!this.shouldApplyRunningProgressUpdates()) return;
         this.applyRunningProgressPreviewState(progress);
         this.refreshRunningProgressChrome();

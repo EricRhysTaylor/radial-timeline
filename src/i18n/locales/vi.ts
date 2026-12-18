@@ -7414,10 +7414,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "sourceFolderNotSet": "Thư mục nguồn sách hoạt động không được đặt.",
             "bookMetaExists": "Chi tiết sách đã tồn tại."
         },
-        "statusBarService": {
-            "clickToViewProgress": "Nhấp để xem tiến trình",
-            "sceneBeatsProgress": "Nhịp cảnh: {{current}} / {{total}} ({{percentage}}%)"
-        },
         "subplotKeyController": {
             "ringKey": "Chú giải vòng",
             "outerToInner": "Bên ngoài → Bên trong",

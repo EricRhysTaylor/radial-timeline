@@ -78,6 +78,7 @@ const files = [
     'inquiry.css',
     'legacy/rt-ui-legacy.css',
     'pulse.css',
+    'ai-activity.css',
     'book-designer.css',
     'settings.css',
     'drag.css',

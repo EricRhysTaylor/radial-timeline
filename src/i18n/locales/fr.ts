@@ -7414,10 +7414,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "sourceFolderNotSet": "Le dossier source du livre actif n'est pas défini.",
             "bookMetaExists": "Les détails du livre existent déjà."
         },
-        "statusBarService": {
-            "clickToViewProgress": "Cliquez pour voir les progrès",
-            "sceneBeatsProgress": "Beats de scène : {{current}}/{{total}} ({{percentage}}%)"
-        },
         "subplotKeyController": {
             "ringKey": "Légende des anneaux",
             "outerToInner": "Extérieur → intérieur",

@@ -249,6 +249,13 @@ export class CommandRegistrar {
             }
         });
 
+        // Works with AI off too: it then says no AI job is running.
+        this.plugin.addCommand({
+            id: 'show-ai-activity',
+            name: t('commands.showAiActivity'),
+            callback: () => this.plugin.showAiActivity()
+        });
+
         // APR Command (Sentence case per Obsidian guidelines)
         this.plugin.addCommand({
             id: 'author-progress-report',

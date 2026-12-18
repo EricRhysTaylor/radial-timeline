@@ -7408,10 +7408,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             sourceFolderNotSet: 'アクティブな本のソースフォルダが設定されていません。',
             bookMetaExists: '書籍情報はすでに存在します。',
         },
-        statusBarService: {
-            clickToViewProgress: 'クリックして進捗を表示',
-            sceneBeatsProgress: 'シーンビート：{{current}}/{{total}}（{{percentage}}%）',
-        },
         subplotKeyController: {
             ringKey: 'リングの凡例',
             outerToInner: '外側 → 内側',

@@ -236,7 +236,9 @@ export async function runSynopsisBatch(
         const reason = batchGuard.recordFailure(failure);
         if (reason) {
             batchStopped = true;
-            modal.addError(announceBatchStop(reason));
+            const message = announceBatchStop(reason);
+            modal.addError(message);
+            modal.noteStoppedItself(message);
         }
     };
 

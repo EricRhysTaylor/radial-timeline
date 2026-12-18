@@ -50,6 +50,7 @@ import { countSceneNotes, discoverOnboardingCandidates, type OnboardingCandidate
 import { missingOutlineText, renderScrivenerExportHelp, renderScrivenerProblems, renderScrivenerReview, renderSourceParts, type ScrivenerReviewState } from './OnboardingScrivenerReview';
 import { STAGE_ORDER, type Stage } from '../utils/constants';
 import type { AIProviderId } from '../ai/types';
+import type { AiJobHandle } from '../ai/activity/aiActivity';
 import { forecastOnboardingTokens, forecastOnboardingCost } from '../onboarding/costForecast';
 import { formatApproxUsdCost } from '../ai/cost/estimateCorpusCost';
 import {
@@ -1057,6 +1058,31 @@ export class OnboardingModal extends Modal {
     });
   }
 
+  /**
+   * One AI stage of the import, shown on the status bar icon while it runs.
+   * Closing this window ends its run, so the panel offers Stop and no window
+   * to reopen. Call it right after the stage makes its abort controller.
+   */
+  private async withAiJob<T>(work: (job: AiJobHandle) => Promise<T>, stoppedItself?: () => string | null): Promise<T> {
+    const controller = this.abortController;
+    const job = this.plugin.aiActivity.begin({
+      name: t('ui.aiActivity.jobNames.onboarding'),
+      features: ['Onboarding'],
+      stop: () => controller?.abort(),
+    });
+    controller?.signal.addEventListener('abort', () => job.markStopping());
+    let failed = true;
+    try {
+      const result = await work(job);
+      failed = false;
+      return result;
+    } finally {
+      const reason = stoppedItself?.() ?? null;
+      if (reason) job.end('stoppedItself', reason);
+      else job.end(controller?.signal.aborted ? 'stopped' : failed ? 'failed' : 'finished');
+    }
+  }
+
   /** AI auto-split: propose breaks for unmarked files, then return to Confirm scenes. */
   private async runSplitProposal(): Promise<void> {
     const plans = [...this.splitPlans.values()];
@@ -1073,13 +1099,14 @@ export class OnboardingModal extends Modal {
     const actions = contentEl.createDiv({ cls: 'ert-modal-actions' });
     new ButtonComponent(actions).setButtonText(t('ui.onboardingModal.abort')).setDestructive().onClick(() => this.abortController?.abort());
 
-    this.splitOutcomes = await this.service.proposeSplits(plans, {
-      signal: this.abortController.signal,
+    const signal = this.abortController.signal;
+    this.splitOutcomes = await this.withAiJob(() => this.service.proposeSplits(plans, {
+      signal,
       onProgress: (current, total, title) => {
         statusEl.setText(t('ui.onboardingModal.splittingProgress', { current, total, title }));
         barFill.setCssStyles({ width: `${total > 0 ? Math.round((current / total) * 100) : 0}%` }); // SAFE: progress width
       },
-    });
+    }));
 
     this.showSplitCheckpoint();
   }
@@ -1121,26 +1148,31 @@ export class OnboardingModal extends Modal {
     new ButtonComponent(actions).setButtonText(t('ui.onboardingModal.abort')).setDestructive().onClick(() => this.abortController?.abort());
     // (setDestructive is the Obsidian ButtonComponent API for the muted-danger style.)
 
-    // Survey is skipped on resume when one already exists.
-    this.survey = this.survey ?? await this.service.survey(model, { signal: this.abortController.signal });
-
-    // Resume: scenes already extracted in an interrupted run are reused.
-    const reuse = new Map(
-      this.proposals
-        .filter((proposal) => proposal.frontmatter)
-        .map((proposal) => [proposal.sourceRef, proposal] as const)
-    );
+    const signal = this.abortController.signal;
     const batchStop: { message: string | null } = { message: null };
-    this.proposals = await this.service.extractScenes(model, this.survey, {
-      signal: this.abortController.signal,
-      publishStage: this.publishStage,
-      reuse,
-      onBatchStop: (message) => { batchStop.message = message; },
-      onProgress: (current, total, title) => {
-        statusEl.setText(t('ui.onboardingModal.extractingProgress', { current, total, title }));
-        barFill.setCssStyles({ width: `${total > 0 ? Math.round((current / total) * 100) : 0}%` }); // SAFE: progress width
-      },
-    });
+    await this.withAiJob(async (job) => {
+      // Survey is skipped on resume when one already exists.
+      const survey = this.survey ?? await this.service.survey(model, { signal });
+      this.survey = survey;
+
+      // Resume: scenes already extracted in an interrupted run are reused.
+      const reuse = new Map(
+        this.proposals
+          .filter((proposal) => proposal.frontmatter)
+          .map((proposal) => [proposal.sourceRef, proposal] as const)
+      );
+      this.proposals = await this.service.extractScenes(model, survey, {
+        signal,
+        publishStage: this.publishStage,
+        reuse,
+        onBatchStop: (message) => { batchStop.message = message; },
+        onProgress: (current, total, title) => {
+          job.setProgress(current, total);
+          statusEl.setText(t('ui.onboardingModal.extractingProgress', { current, total, title }));
+          barFill.setCssStyles({ width: `${total > 0 ? Math.round((current / total) * 100) : 0}%` }); // SAFE: progress width
+        },
+      });
+    }, () => batchStop.message);
 
     if (this.abortController.signal.aborted) {
       // Keep the partial work — reopening the command resumes from here.
@@ -1417,15 +1449,16 @@ export class OnboardingModal extends Modal {
       const abortRow = contentEl.createDiv({ cls: 'ert-modal-actions' });
       new ButtonComponent(abortRow).setButtonText(t('ui.onboardingModal.abort')).setDestructive().onClick(() => this.abortController?.abort());
 
-      this.entityProposals = await this.service.enrichEntities(this.proposals, {
+      const signal = this.abortController.signal;
+      this.entityProposals = await this.withAiJob(() => this.service.enrichEntities(this.proposals, {
         kinds,
         generateSummaries: true,
-        signal: this.abortController.signal,
+        signal,
         onProgress: (current, total, name) => {
           statusEl.setText(t('ui.onboardingModal.summarizingProgress', { current, total, name }));
           barFill.setCssStyles({ width: `${total > 0 ? Math.round((current / total) * 100) : 0}%` }); // SAFE: progress width
         },
-      });
+      }));
       if (this.abortController.signal.aborted) {
         this.showReviewCheckpoint();
         return;

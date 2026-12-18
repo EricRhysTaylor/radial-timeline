@@ -55,8 +55,8 @@ import { HoverHighlighter } from './services/HoverHighlighter';
 import { SceneHighlighter } from './services/SceneHighlighter';
 import { GossamerScoreService } from './services/GossamerScoreService';
 import { SceneAnalysisService } from './services/SceneAnalysisService';
-import { StatusBarService } from './services/StatusBarService';
-import { BeatsProcessingService } from './services/BeatsProcessingService';
+import { AiActivity } from './ai/activity/aiActivity';
+import { AiActivityStatusBar } from './ai/activity/AiActivityStatusBar';
 import { subplotPaletteColors, ThemeService } from './services/ThemeService';
 import type { SceneAnalysisProcessingModal } from './modals/SceneAnalysisProcessingModal';
 import { TimelineMetricsService } from './services/TimelineMetricsService';
@@ -321,8 +321,9 @@ export default class RadialTimelinePlugin extends Plugin {
     private sceneHighlighter!: SceneHighlighter;
     private gossamerScoreService!: GossamerScoreService;
     private sceneAnalysisService!: SceneAnalysisService;
-    private statusBarService!: StatusBarService;
-    private beatsProcessingService!: BeatsProcessingService;
+    /** The one record of running AI jobs; the status bar icon and its panel read it. */
+    public readonly aiActivity = new AiActivity();
+    private aiActivityStatusBar!: AiActivityStatusBar;
     private themeService!: ThemeService;
     private timelineMetricsService!: TimelineMetricsService;
     private writingSessionService!: WritingSessionService;
@@ -834,8 +835,8 @@ export default class RadialTimelinePlugin extends Plugin {
         this.sceneHighlighter = new SceneHighlighter(this);
         this.gossamerScoreService = new GossamerScoreService(this.app, this);
         this.sceneAnalysisService = new SceneAnalysisService(this);
-        this.statusBarService = new StatusBarService(this);
-        this.beatsProcessingService = new BeatsProcessingService(this.statusBarService);
+        this.aiActivityStatusBar = new AiActivityStatusBar(this, this.aiActivity);
+        this.aiActivityStatusBar.load();
         this.themeService = new ThemeService(this);
         // Popout windows have their own document — apply RT CSS variables as each opens.
         this.registerEvent(this.app.workspace.on('window-open', (win) => this.themeService.applyCssVariablesToDocument(win.doc)));
@@ -957,9 +958,6 @@ export default class RadialTimelinePlugin extends Plugin {
         this.registerInterval(window.setInterval(() => {
             void this.authorProgressService.checkAutoUpdate();
         }, 60 * 60 * 1000));
-
-        // Initial status bar update (placeholder for future stats)
-        // this.statusBarService.update(...);
 
         // Dev-only debug infrastructure (tree-shaken in production)
         if (__RT_DEV__) {
@@ -2071,18 +2069,9 @@ export default class RadialTimelinePlugin extends Plugin {
         return this.timelineMetricsService.calculateCompletionEstimate(scenes);
     }
 
-    /**
-     * Show status bar item with beats processing progress
-     */
-    showBeatsStatusBar(current: number, total: number): void {
-        this.beatsProcessingService.showStatus(current, total);
-    }
-
-    /**
-     * Hide and remove status bar item when processing completes
-     */
-    hideBeatsStatusBar(): void {
-        this.beatsProcessingService?.hideStatus();
+    /** Opens the AI activity panel: what is running, and the last run. */
+    showAiActivity(): void {
+        this.aiActivityStatusBar.openPanel();
     }
 
     async saveGossamerScores(
@@ -2111,7 +2100,7 @@ export default class RadialTimelinePlugin extends Plugin {
         // so one bad cleanup cannot leak the rest.
         this.disposables.disposeAll();
         // Clean up any other resources
-        this.hideBeatsStatusBar();
+        this.aiActivityStatusBar?.unload();
         // Clean up tooltip anchors appended to document.body
         stopHoverHelp();
         // Do not detach leaves here; Obsidian owns leaf teardown.

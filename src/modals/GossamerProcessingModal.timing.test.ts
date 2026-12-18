@@ -3,12 +3,14 @@ import { GossamerProcessingModal } from './GossamerProcessingModal';
 import type { GossamerRunTiming } from '../gossamer/runTiming';
 import { formatGossamerCacheClock } from '../gossamer/cacheWindow';
 import { t } from '../i18n';
+import { AiActivity } from '../ai/activity/aiActivity';
 
 function timingModal(saveSettings = vi.fn().mockResolvedValue(undefined)) {
     const settings: { gossamerLastRunTiming?: GossamerRunTiming } = {};
+    const activity = new AiActivity();
     // SAFE: use real modal lifecycle methods with only display/storage seams supplied.
     const modal = Object.assign(Object.create(GossamerProcessingModal.prototype), {
-        plugin: { settings, saveSettings },
+        plugin: { settings, saveSettings, aiActivity: activity },
         apiStatusEl: { empty: vi.fn(), setText: vi.fn() },
         progressSimulator: { start: vi.fn(), stop: vi.fn(), complete: vi.fn(), fail: vi.fn() },
         clearCacheTimerInterval: vi.fn()
@@ -20,7 +22,7 @@ function timingModal(saveSettings = vi.fn().mockResolvedValue(undefined)) {
         persistLastRunDuration(elapsedMs: number): Promise<void>;
         progressSimulator: { start: ReturnType<typeof vi.fn>; complete: ReturnType<typeof vi.fn>; fail: ReturnType<typeof vi.fn> };
     };
-    return { modal, settings, saveSettings };
+    return { modal, settings, saveSettings, activity };
 }
 
 describe('Gossamer timing lifecycle', () => {
@@ -63,6 +65,35 @@ describe('Gossamer timing lifecycle', () => {
         vi.advanceTimersByTime(10_000);
         modal.apiCallSuccess();
         expect(settings.gossamerLastRunTiming?.durationMs).toBe(20_000);
+    });
+
+    it('is on the AI activity record from its call until it ends, with its window open or closed', () => {
+        vi.useFakeTimers();
+        const { modal, activity } = timingModal();
+        expect(activity.running()).toEqual([]);
+        modal.apiCallStarted(20_000);
+        // A second start (a retry) is the same run, not a second one.
+        modal.apiCallStarted(20_000);
+        expect(activity.running().map(job => [job.name, job.total, job.canStop])).toEqual([['Gossamer', null, true]]);
+        modal.onClose();
+        expect(activity.running()).toHaveLength(1);
+        modal.completeProcessing(true, 'Saved');
+        expect(activity.running()).toEqual([]);
+        expect(activity.last()?.outcome).toBe('finished');
+    });
+
+    it('tells the AI activity record whether the run failed or the author stopped it', () => {
+        vi.useFakeTimers();
+        const failed = timingModal();
+        failed.modal.apiCallStarted(20_000);
+        failed.modal.completeProcessing(false, 'Processing failed');
+        expect(failed.activity.last()?.outcome).toBe('failed');
+
+        const stopped = timingModal();
+        stopped.modal.apiCallStarted(20_000);
+        Object.assign(stopped.modal, { stopRequested: true });
+        stopped.modal.completeProcessing(false, 'Stopped');
+        expect(stopped.activity.last()?.outcome).toBe('stopped');
     });
 
     it('handles a timing-save failure and rejects invalid elapsed observations', async () => {

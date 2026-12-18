@@ -39,6 +39,7 @@ function modal() {
     return {
         isAborted: () => false,
         addError: vi.fn(),
+        noteStoppedItself: vi.fn(),
         addWarning: vi.fn(),
         markQueueStatus: vi.fn(),
         setAiAdvancedContext: vi.fn(),
@@ -58,6 +59,8 @@ describe('Summary refresh stops itself', () => {
         expect(send).toHaveBeenCalledTimes(1);
         expect(notices).toEqual([describeBatchStop('spend_cap')]);
         expect(window.addError).toHaveBeenLastCalledWith(describeBatchStop('spend_cap'));
+        // The status bar icon keeps the same reason until it has been looked at.
+        expect(window.noteStoppedItself).toHaveBeenCalledWith(describeBatchStop('spend_cap'));
     });
 
     it('a spending cap on the Synopsis call stops the run too', async () => {

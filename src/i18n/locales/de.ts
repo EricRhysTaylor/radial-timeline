@@ -7407,10 +7407,6 @@ export const de: DeepPartial<TranslationKeys> = {
             sourceFolderNotSet: 'Der Quellordner des aktiven Buchs ist nicht festgelegt.',
             bookMetaExists: 'Buchdetails existieren bereits.',
         },
-        statusBarService: {
-            clickToViewProgress: 'Klicken, um den Fortschritt anzuzeigen',
-            sceneBeatsProgress: 'Szenen-Beats: {{current}}/{{total}} ({{percentage}}%)',
-        },
         subplotKeyController: {
             ringKey: 'Ring-Legende',
             outerToInner: 'Außen → innen',

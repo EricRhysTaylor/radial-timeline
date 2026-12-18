@@ -7414,10 +7414,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "sourceFolderNotSet": "ไม่ได้ตั้งค่าโฟลเดอร์แหล่งที่มาของหนังสือที่ใช้งานอยู่",
             "bookMetaExists": "รายละเอียดหนังสือมีอยู่แล้ว"
         },
-        "statusBarService": {
-            "clickToViewProgress": "คลิกเพื่อดูความคืบหน้า",
-            "sceneBeatsProgress": "บีทของฉาก: {{current}}/{{total}} ({{percentage}}%)"
-        },
         "subplotKeyController": {
             "ringKey": "คำอธิบายวงแหวน",
             "outerToInner": "ด้านนอก → ภายใน",

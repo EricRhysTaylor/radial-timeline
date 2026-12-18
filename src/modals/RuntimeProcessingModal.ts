@@ -15,6 +15,7 @@ import type RadialTimelinePlugin from '../main';
 import { formatRuntimeValue, getRuntimeSettings } from '../utils/runtimeEstimator';
 import { isNonSceneItem } from '../utils/sceneHelpers';
 import type { AIRunAdvancedContext } from '../ai/types';
+import type { AiJobHandle, AiJobOutcome } from '../ai/activity/aiActivity';
 import { redactSensitiveValue } from '../ai/credentials/redactSensitive';
 import { CANONICAL_PROVIDER_LABELS, getCanonicalAiSettings, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
 import { getLocalLlmSettings } from '../ai/localLlm/settings';
@@ -27,6 +28,8 @@ export type RuntimeMode = 'local' | 'ai';
 
 export interface RuntimeProcessResult {
     message?: string;
+    /** Why the run stopped itself (a rejected key, a spending cap, repeated failures). */
+    stoppedItself?: string;
     localTotalSeconds?: number;
     aiResult?: {
         success: boolean;
@@ -91,6 +94,8 @@ export class RuntimeProcessingModal extends ErtModal {
     private processedCount: number = 0;
     private runningTotalSeconds: number = 0;
     private abortController: AbortController | null = null;
+    /** This run's entry in the AI activity record, while an AI run is going. */
+    private aiJob: AiJobHandle | null = null;
 
     constructor(
         app: App,
@@ -546,12 +551,16 @@ export class RuntimeProcessingModal extends ErtModal {
         try {
             const subplotFilter = this.selectedScope === 'subplot' ? this.selectedSubplot : undefined;
             const result = await this.onProcess(this.selectedScope, subplotFilter, this.overrideExisting, this.statusFilters, this.selectedMode);
+            const stoppedItself = result && typeof result === 'object' ? result.stoppedItself : undefined;
+            if (stoppedItself) this.endAiJob('stoppedItself', stoppedItself);
+            else this.endAiJob(this.abortController?.signal.aborted ? 'stopped' : 'finished');
             if (result && typeof result === 'object') {
                 this.showCompletionSummary(result.message ?? t('sceneAnalysis.runtimeModal.completion.successMessage'), result.aiResult);
             } else {
                 this.showCompletionSummary(t('sceneAnalysis.runtimeModal.completion.successMessage'));
             }
         } catch (error) {
+            this.endAiJob(this.abortController?.signal.aborted ? 'stopped' : 'failed');
             if (this.abortController?.signal.aborted) {
                 this.showCompletionSummary(t('sceneAnalysis.runtimeModal.completion.aborted'));
             } else {
@@ -615,10 +624,7 @@ export class RuntimeProcessingModal extends ErtModal {
         new ButtonComponent(buttonRow)
             .setButtonText(t('sceneAnalysis.runtimeModal.buttons.abort'))
             .setDestructive()
-            .onClick(() => {
-                this.abortController?.abort();
-                new Notice(t('sceneAnalysis.runtimeModal.notices.aborting'));
-            });
+            .onClick(() => this.requestAbort());
 
         this.closeButton = new ButtonComponent(buttonRow)
             .setButtonText(t('sceneAnalysis.runtimeModal.buttons.close'))
@@ -653,6 +659,34 @@ export class RuntimeProcessingModal extends ErtModal {
         if (this.progressTextEl) {
             this.progressTextEl.setText(t('sceneAnalysis.runtimeModal.progress.initialProgress', { total }));
         }
+        // An AI run shows in the status bar from here: it now has scenes to send.
+        if (this.selectedMode === 'ai' && this.isProcessing && !this.aiJob) {
+            this.aiJob = this.plugin.aiActivity.begin({
+                name: t('ui.aiActivity.jobNames.runtime'),
+                features: ['RuntimeAI'],
+                unit: 'scene',
+                total,
+                stop: () => this.requestAbort(),
+                openWindow: () => this.open()
+            });
+        }
+    }
+
+    /** The run is sending this scene (1-based). */
+    public startScene(position: number): void {
+        this.aiJob?.setProgress(position);
+    }
+
+    private requestAbort(): void {
+        if (!this.abortController || this.abortController.signal.aborted) return;
+        this.abortController.abort();
+        this.aiJob?.markStopping();
+        new Notice(t('sceneAnalysis.runtimeModal.notices.aborting'));
+    }
+
+    private endAiJob(outcome: AiJobOutcome, message?: string): void {
+        this.aiJob?.end(outcome, message);
+        this.aiJob = null;
     }
 
     public setStatusMessage(message: string): void {

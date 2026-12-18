@@ -250,6 +250,45 @@ describe('Instrument Panel scope and page previews', () => {
         }
     });
 
+    const yamlModal = modalChain('theme-dark', ['ert-modal-shell--md'], [], ['ert-panel', 'ert-panel--glass']);
+
+    it('keeps safety colors in Settings and the dialog, including the compact list of values at risk', () => {
+        for (const root of [settings, yamlModal]) {
+            const banner = (kind: string) => [...root, cascadeNode('div', 'ert-audit-safety-banner', 'ert-audit-safety-banner--' + kind)];
+            expect(cascade(banner('danger'), ['color', 'background']).won)
+                .toEqual({ color: 'var(--text-error)', background: 'color-mix(in srgb, currentColor 10%, var(--background-primary))' });
+            expect(cascade(banner('warning'), ['color']).won.color).toBe('var(--text-warning)');
+        }
+        const list = [...yamlModal, cascadeNode('div', 'ert-audit-safety-banner', 'ert-audit-safety-banner--warning'), cascadeNode('ul')];
+        expect(cascade(list, ['margin', 'padding']).won)
+            .toEqual({ margin: 'var(--ert-gap-xs) 0 0 var(--ert-pad-md)', padding: '0' });
+        expect(cascade([...list, cascadeNode('li')], ['font-size', 'line-height']).won)
+            .toEqual({ 'font-size': '11px', 'line-height': '1.5' });
+    });
+
+    it('shares text input sizing while keeping the confirmation error ring off the acknowledgment checkbox', () => {
+        const row = [...yamlModal, cascadeNode('div', 'ert-modal-confirm-type')];
+        const field = (...states: string[]) => ({ ...cascadeNode('input', ...states), attributes: { type: 'text' } });
+        const sizing = ['padding', 'border-radius', 'border-left-color', 'color'];
+        expect(cascade([...row, field()], sizing).won).toEqual(cascade([...yamlModal, field()], sizing).won);
+        expect(cascade([...row, field('ert-input-error')], ['border-left-color', 'box-shadow']).won)
+            .toEqual({ 'border-left-color': 'var(--text-error)', 'box-shadow': '0 0 0 1px color-mix(in srgb, var(--text-error) 25%, transparent)' });
+        const checkbox = { ...cascadeNode('input'), attributes: { type: 'checkbox' } };
+        const label = cascadeNode('label');
+        const props = ['width', 'font-family', 'background', 'margin-top'];
+        expect(cascade([...row, label, checkbox], props).won).toEqual(cascade([...yamlModal, label, checkbox], props).won);
+    });
+
+    it('keeps both reorder columns shrinkable and accents only marked properties', () => {
+        const preview = [...yamlModal, cascadeNode('div', 'ert-reorder-preview')];
+        const column = [...preview, cascadeNode('div', 'ert-reorder-preview-col')];
+        const list = [...column, cascadeNode('ol')];
+        expect(cascade(column, ['flex', 'min-width']).won).toEqual({ flex: '1', 'min-width': '0' });
+        expect(cascade(list, ['padding-left', 'color']).won).toEqual({ 'padding-left': 'var(--ert-pad-lg)', color: 'var(--text-muted)' });
+        expect(cascade([...list, cascadeNode('li')], ['color']).won.color).not.toBe('var(--text-accent)');
+        expect(cascade([...list, cascadeNode('li', 'ert-reorder-preview-moved')], ['color']).won.color).toBe('var(--text-accent)');
+    });
+
     it('keeps the engine and briefing layouts separate from guidance lockout', () => {
         const panel = (name: string, ...states: string[]) => cascade([
             cascadeNode('div', 'ert-inquiry-root', ...states),

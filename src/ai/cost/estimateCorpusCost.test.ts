@@ -15,6 +15,15 @@ import { getActivePricingTable, mergeRemotePricing, resetPricingToBuiltin } from
  */
 
 describe('estimateCorpusCost', () => {
+    it('prices a cut-off answer, chunks and summary at each request’s own input tier', () => {
+        const calls = [60_000, 30_000, 30_000, 10_000].map(inputTokens => ({ inputTokens, outputTokens: 100 }));
+        const cost = estimateUsageCost('anthropic', 'claude-haiku-5-5', { inputTokens: 130_000, outputTokens: 400, calls });
+        const individual = calls.map(call => estimateUsageCost('anthropic', 'claude-haiku-5-5', call));
+        const oneLongCall = estimateUsageCost('anthropic', 'claude-haiku-5-5', { inputTokens: 130_000, outputTokens: 400 });
+        expect(cost?.totalCostUSD).toBeLessThan(oneLongCall!.totalCostUSD!);
+        expect(cost?.totalCostUSD).toBeCloseTo(individual.reduce((total, part) => total + (part?.totalCostUSD ?? 0), 0), 8);
+    });
+
     it('anchor: claude-opus-5 no-cache cost matches input × inputPer1M + output × outputPer1M', () => {
         // 200k input × $5/M + 10k output × $25/M = $1.00 + $0.25 = $1.25.
         const result = estimateCorpusCost(

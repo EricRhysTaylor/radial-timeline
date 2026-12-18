@@ -257,6 +257,10 @@ export async function calculateSceneCount(
     vault: Vault,
     mode: ProcessingMode
 ): Promise<number> {
+    return (await pulseScenePaths(plugin, vault, mode)).length;
+}
+
+export async function pulseScenePaths(plugin: RadialTimelinePlugin, vault: Vault, mode: ProcessingMode): Promise<string[]> {
     const allScenes = await getAllSceneData(plugin, vault);
     allScenes.sort(compareScenesByOrder);
 
@@ -271,22 +275,15 @@ export async function calculateSceneCount(
         return hasProcessableContent(scene.frontmatter);
     });
 
-    if (mode === 'flagged' || mode === 'open') {
-        return processableScenes.length;
-    }
-
-    if (mode === 'force-all') {
-        return processableScenes.length;
+    if (mode === 'flagged' || mode === 'open' || mode === 'force-all') {
+        return processableScenes.map(scene => scene.file.path);
     }
 
     if (mode === 'unprocessed') {
-        // Resumed or not, a scene that has Pulse is done.
-        return processableScenes.filter(scene =>
-            !hasBeenProcessedForBeats(scene.frontmatter)
-        ).length;
+        return processableScenes.filter(scene => !hasBeenProcessedForBeats(scene.frontmatter))
+            .map(scene => scene.file.path);
     }
-
-    return 0;
+    return [];
 }
 
 export async function calculateFlaggedCount(

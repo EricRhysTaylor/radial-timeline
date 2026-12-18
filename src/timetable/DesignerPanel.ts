@@ -1,4 +1,4 @@
-import { Component, FuzzySuggestModal, Notice, setIcon, type WorkspaceLeaf } from 'obsidian';
+import { ButtonComponent, Component, FuzzySuggestModal, Notice, setIcon } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { getActiveBook, getSagaBooks } from '../utils/books';
@@ -18,23 +18,10 @@ import { stripFrontmatter } from '../utils/frontmatterDocument';
 import { continuityFile, type Note } from './DesignerStore';
 import type { BookProfile } from '../types/settings';
 
-interface Session {
-    open: boolean;
-    matrix: boolean;
-    filter: string;
-    selected?: string;
-    compare?: string;
-    query: string;
-    draft: string;
-    composing?: boolean;
-    focusIdea?: boolean;
-    saving?: boolean;
-    pick?: string;
-    reviewBook?: string;
-    scroll: Map<string, number>;
-    returnTo?: { book?: string; top: number };
-}
-const sessions = new WeakMap<WorkspaceLeaf | HTMLElement, Session>();
+import { designerSession, type Session } from './designerSession';
+import { BookDesignerModal } from '../modals/BookDesignerModal';
+import { OnboardingModal } from '../modals/OnboardingModal';
+
 const msg = (key: string) => t('designer.' + key);
 const bookName = (b: BookProfile) => b.title.trim() || b.sourceFolder;
 const actName = (n: number) => msg('act') + ' ' + n;
@@ -83,13 +70,25 @@ class MoveDialog extends ErtModal {
     onOpen() {
         this.applyShell({ size: 'sm' });
         this.mountHeader({ title: msg('place') });
-        this.contentEl.createEl('p', { text: t('designer.move', { path: this.path }) });
+        const folder = this.path.slice(0, this.path.lastIndexOf('/'));
+        const body = this.createBody('ert-designer-move');
+        const details = body.createEl('dl');
+        details.createEl('dt', { text: msg('moveNote') });
+        details.createEl('dd', { text: this.note.file.basename });
+        details.createEl('dt', { text: msg('moveTo') });
+        const target = details.createEl('dd');
+        const title = target.createDiv({ cls: 'ert-designer-move-folder' });
+        setIcon(title.createSpan({ attr: { 'aria-hidden': 'true' } }), 'folder');
+        title.createEl('strong', { text: folder.slice(folder.lastIndexOf('/') + 1) });
+        target.createEl('small', { text: this.path });
+        body.createDiv({ cls: 'ert-designer-move-hint', text: msg('movePreserved') });
         const actions = this.mountActions();
         button(actions, msg('cancel'), () => this.close());
-        const confirm = button(actions, msg('confirm'), () => attempt(async () => {
-            confirm.disabled = true;
+        const confirm = new ButtonComponent(actions).setButtonText(msg('confirm')).setCta();
+        confirm.onClick(() => attempt(async () => {
+            confirm.setDisabled(true);
             try { await this.plugin.designerStore.move(this.note, this.book, this.path); this.close(); }
-            finally { confirm.disabled = false; }
+            finally { confirm.setDisabled(false); }
         }));
     }
 }
@@ -120,8 +119,7 @@ export class DesignerPanel extends Component {
         private shown: string | undefined, private editing: () => boolean) {
         super();
         const leaf = plugin.app.workspace.getLeavesOfType('bases').find(l => l.view.containerEl.contains(root)) ?? root;
-        this.state = sessions.get(leaf) ?? { open: false, matrix: false, filter: 'all', query: '', draft: '', scroll: new Map() };
-        sessions.set(leaf, this.state);
+        this.state = designerSession(leaf);
     }
     mount(toolbar: HTMLElement) {
         const state = this.state;
@@ -329,6 +327,20 @@ export class DesignerPanel extends Component {
             this.body.createDiv({ cls: 'ert-designer-list' });
             this.renderList(groups);
         } else {
+            if (!this.notes.some(n => n.book === this.book && n.kind !== 'Marker')) {
+                const begin = this.body.createDiv({ cls:'ert-designer-begin' });
+                begin.createEl('strong',{ text:t('sceneBuilder.begin') });
+                const book = this.book;
+                for (const kind of ['Sketch','Scene'] as const) {
+                    const label = t('sceneBuilder.add' + kind);
+                    button(begin,label,() => new MarkerNoteModal(this.plugin.app,'',async title => {
+                        s.selected = await this.store.create(book,kind,title);
+                        this.schedule();
+                    },label,{ label:t('sceneBuilder.working'), submit:label }).open(),kind === 'Sketch' ? 'feather' : 'file-plus');
+                }
+                button(begin,t('sceneBuilder.build'),() => new BookDesignerModal(this.plugin.app,this.plugin,book).open(),'chart-pie');
+                button(begin,t('sceneBuilder.import'),() => new OnboardingModal(this.plugin.app,this.plugin).open(),'import');
+            }
             for (const e of this.index.threads) {
                 if (e.copies?.some(n => n.book === this.book)) {
                     button(this.body, msg('chooseCopy') + ' · ' + e.title, () => this.select(e.key), 'files');

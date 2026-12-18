@@ -9,7 +9,7 @@ import type { PulseLines } from './types';
 export const sections = ['previousSceneAnalysis', 'currentSceneAnalysis', 'nextSceneAnalysis'] as const;
 export const roles = ['previous', 'current', 'next'] as const;
 export type Role = typeof roles[number];
-export type PassageQuote = { scene: Role; quote: string; context: string };
+export type PassageQuote = { scene: Role; quote: string; context: string; linker?: string };
 export type PassageLinks = Record<string, PassageQuote[]>;
 export type Finding = { key: string; text: string; scene: Role; id: string; line: number };
 
@@ -48,7 +48,12 @@ export function passageInput(findings: Finding[], bodies: Partial<Record<Role, s
         return paragraphs.length ? [{ scene, paragraphs, raw }] : [];
     });
     const evidence = new Map(scenes.map(s => [s.scene, evidenceIndex(s.paragraphs)]));
-    return { findings: findings.map(f => ({ ...f, ...evidence.get(f.scene)?.(f.text), comparison: comparison(f.text) })), scenes };
+    return {
+        findings: findings
+            .filter(f => evidence.has(f.scene))
+            .map(f => ({ ...f, ...evidence.get(f.scene)?.(f.text), comparison: comparison(f.text) })),
+        scenes
+    };
 }
 type Input = ReturnType<typeof passageInput>;
 
@@ -97,7 +102,13 @@ export function passageRequest(input: Input): AIRunRequest {
 /** Reject invalid assignments before any saved links can be replaced. */
 export function verifyPassages(input: Input, content: string): PassageLinks | undefined {
     let answer: unknown;
-    try { answer = JSON.parse(content); } catch { return; }
+    try {
+        answer = JSON.parse(content);
+    } catch (error) {
+        // Invalid model output must leave existing passage links intact.
+        if (error instanceof SyntaxError) return undefined;
+        throw error;
+    }
     if (!answer || typeof answer !== 'object' || Array.isArray(answer) ||
         Object.keys(answer).length !== input.findings.length + input.findings.filter(f => f.comparison).length) return;
     const links: PassageLinks = {};
@@ -109,7 +120,10 @@ export function verifyPassages(input: Input, content: string): PassageLinks | un
         const companion = finding.comparison ? (answer as Record<string, unknown>)[finding.id + 'b'] : 'NONE';
         if (typeof selection !== 'string' || typeof companion !== 'string') return;
         if (selection === 'NONE') {
-            if (companion !== 'NONE') return;
+            if (companion !== 'NONE') {
+                invalid = true;
+                continue;
+            }
             links[finding.key] = [];
             continue;
         }
@@ -130,6 +144,7 @@ export function verifyPassages(input: Input, content: string): PassageLinks | un
         });
         if (matches.length) links[finding.key] = matches;
     }
-    if (invalid && !Object.values(links).some(refs => refs.length)) return;
+    // An explicit NONE is a verified answer, even when another ID was invalid.
+    if (invalid && !Object.keys(links).length) return;
     return links;
 }

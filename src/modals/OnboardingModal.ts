@@ -1151,10 +1151,10 @@ export class OnboardingModal extends Modal {
 
     const signal = this.abortController.signal;
     const batchStop: { stopped: BatchStop | null } = { stopped: null };
+    const onBatchStop = (stop: BatchStop) => { batchStop.stopped = stop; };
     await this.withAiJob(async (job) => {
       // Survey is skipped on resume when one already exists.
-      const survey = this.survey ?? await this.service.survey(model, { signal });
-      this.survey = survey;
+      this.survey = this.survey ?? await this.service.survey(model, { signal, onBatchStop });
 
       // Resume: scenes already extracted in an interrupted run are reused.
       const reuse = new Map(
@@ -1162,11 +1162,13 @@ export class OnboardingModal extends Modal {
           .filter((proposal) => proposal.frontmatter)
           .map((proposal) => [proposal.sourceRef, proposal] as const)
       );
-      this.proposals = await this.service.extractScenes(model, survey, {
+      // A survey that stopped itself sends no scenes.
+      if (batchStop.stopped) return;
+      this.proposals = await this.service.extractScenes(model, this.survey, {
         signal,
         publishStage: this.publishStage,
         reuse,
-        onBatchStop: (stop) => { batchStop.stopped = stop; },
+        onBatchStop,
         onProgress: (current, total, title) => {
           job.setProgress(current, total);
           statusEl.setText(t('ui.onboardingModal.extractingProgress', { current, total, title }));

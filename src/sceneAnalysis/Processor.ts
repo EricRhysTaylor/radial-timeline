@@ -118,7 +118,9 @@ function buildQueueItem(scene: SceneData): SceneQueueItem {
         ? scene.frontmatter.Title
         : scene.file.basename.replace(/\.md$/i, '');
     const parsed = parseSceneTitle(rawTitle, scene.sceneNumber ?? undefined);
-    const label = scene.sceneNumberLabel || parsed.number || (scene.sceneNumber != null ? String(scene.sceneNumber) : '') || rawTitle;
+    // Preserve formatted prefixes (including leading zeroes) and numeric scene zero.
+    const number = scene.sceneNumberLabel || parsed.number;
+    const label = number || (scene.sceneNumber != null ? String(scene.sceneNumber) : rawTitle);
     const detail = decodeHtmlEntities(parsed.text || rawTitle);
     return {
         id: scene.file.path,
@@ -201,7 +203,7 @@ async function applyTripletAnalysisResult(input: {
             // The note already has its Pulse: the scene succeeded. Only Resume loses this scene's time.
             console.warn('Failed to persist Pulse timestamp settings:', error);
         }
-        if (lines && input.modal.passageLookup) {
+        if (lines) {
             await linkSavedPulse(input.plugin, scenes, lines, input.modal);
         }
     }

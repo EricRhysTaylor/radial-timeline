@@ -15,36 +15,42 @@
   margin-top: var(--ert-gap-sm);
 }
 
-.ert-sub-card {
+.ert-sub-card,
+.ert-manuscript-range-shell {
   display: flex;
   flex-direction: column;
   gap: var(--ert-gap-md);
-}
-
-.ert-sub-card.ert-hidden {
-  display: none;
 }
 
 .ert-sub-card-head {
   display: flex;
   align-items: center;
   gap: var(--ert-gap-sm);
+}
+
+.ert-sub-card-head,
+.ert-manuscript-range-title {
   font-weight: 700;
   letter-spacing: -0.01em;
 }
 
-.ert-sub-card-head-icon {
+.ert-sub-card-head-icon,
+.ert-manuscript-template-warning .ert-warning-icon {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
   flex-shrink: 0;
+}
+
+.ert-sub-card-head-icon {
   color: var(--text-muted);
   opacity: 0.8;
 }
 
-.ert-sub-card-head-icon svg {
+.ert-sub-card-head-icon,
+.ert-sub-card-head-icon svg,
+.ert-manuscript-template-warning .ert-warning-icon,
+.ert-manuscript-template-warning .ert-warning-icon svg {
   width: 18px;
   height: 18px;
 }
@@ -118,13 +124,21 @@
   flex: 0 0 auto;
 }
 
-.ert-manuscript-output-grid {
+.ert-manuscript-output-grid,
+.ert-manuscript-preset-grid,
+.ert-manuscript-split-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ert-manuscript-output-grid {
   gap: var(--ert-gap-loose) var(--ert-gap-xl);
 }
 
-.ert-manuscript-output-col {
+.ert-manuscript-output-col,
+.ert-manuscript-preset-col,
+.ert-manuscript-split-parts,
+.ert-ui.ert-scope--modal .ert-manuscript-layout-preview {
   display: flex;
   flex-direction: column;
   gap: var(--ert-gap-sm);
@@ -132,33 +146,11 @@
 
 .ert-manuscript-output-desc {
   grid-column: 1 / -1;
-  min-width: 0;
 }
 
-.ert-export-preset-summary,
-.ert-ui.ert-scope--modal .ert-manuscript-layout-summary-titleRow {
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-sm);
-  flex-wrap: wrap;
-}
-
-.ert-export-preset-summary-stack,
+.ert-manuscript-output-desc,
+.ert-manuscript-preset-col,
 .ert-manuscript-layout-summary {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
-  min-width: 0;
-}
-
-.ert-export-preset-toprow {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(180px, 240px);
-  gap: var(--ert-gap-md);
-  align-items: start;
-}
-
-.ert-export-preset-summary-text {
   min-width: 0;
 }
 
@@ -199,19 +191,12 @@
   background: color-mix(in srgb, var(--text-error) 10%, var(--background-secondary));
 }
 
-/* Pro dropdown options (for Core users - shows magenta hint) */
-
 .ert-manuscript-toggle-row,
 .ert-manuscript-scope-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--ert-gap-md);
-}
-
-.ert-manuscript-toggle-row.ert-hidden,
-.ert-sub-card-note.ert-hidden {
-  display: none;
 }
 
 .ert-manuscript-toggle-label {
@@ -222,9 +207,9 @@
 /* Example line under each export-cleanup toggle: indented and tucked against
    its toggle row so the sample reads as belonging to the control above. */
 .ert-manuscript-cleanup-example {
-  margin-top: -4px;
-  margin-bottom: 10px;
-  padding-left: 14px;
+  margin-top: calc(-1 * var(--ert-gap-xs));
+  margin-bottom: var(--ert-gap-cozy);
+  padding-left: var(--ert-pad-loose);
 }
 
 .ert-manuscript-toggle-label code,
@@ -250,21 +235,12 @@
 }
 
 .ert-manuscript-preset-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--ert-gap-cozy) var(--ert-gap-lg);
   align-items: start;
 }
 
 .ert-manuscript-preset-grid.ert-manuscript-preset-grid--single {
   grid-template-columns: minmax(0, 1fr);
-}
-
-.ert-manuscript-preset-col {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-sm);
-  min-width: 0;
 }
 
 .ert-manuscript-preset-col--hidden {
@@ -280,16 +256,6 @@
   align-self: start;
 }
 
-.ert-manuscript-layout-picker {
-  margin-top: 0;
-  padding: 0;
-}
-
-.ert-manuscript-layout-picker .ert-manuscript-input-container {
-  margin: 0;
-  padding: 0;
-}
-
 .ert-manuscript-layout-picker .ert-manuscript-input-container select.dropdown {
   margin: 0;
 }
@@ -299,39 +265,11 @@
   color: var(--text-normal);
 }
 
-/* Same tag as the Settings → Publish row: the author's own template. */
-.ert-ui.ert-scope--modal .ert-manuscript-layout-originTag {
-  display: inline-flex;
-  align-items: center;
-  padding: var(--ert-gap-3xs) var(--ert-gap-sm);
-  border: 1px dashed var(--text-faint);
-  border-radius: 999px;
-  color: var(--text-normal);
-  font-size: 0.72rem;
-  font-weight: 600;
-  line-height: 1.25;
-}
-
 .ert-manuscript-layout-summary-detail {
   color: var(--text-muted);
   line-height: 1.45;
   /* Auto-balance wrapped lines so the trailing line isn't a stranded fragment. */
   text-wrap: pretty;
-}
-
-.ert-ui.ert-scope--modal .ert-manuscript-layout-preview {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-sm);
-  padding: var(--ert-pad-sm);
-  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 82%, transparent);
-  border-radius: var(--ert-panel-radius);
-  background: color-mix(in srgb, var(--background-secondary) 70%, transparent);
-}
-
-.ert-ui.ert-scope--modal .ert-manuscript-layout-preview .ert-manuscript-layout-summary-title {
-  margin-top: 0;
-  padding-right: 0;
 }
 
 /* Dialog overrides for the shared page preview in rt-ui.css. */
@@ -387,20 +325,7 @@
   color: var(--ert-spread-warning);
 }
 
-/* Export-checks panel lives inside the left preset column (alongside the
-   manuscript-preset dropdown), aligning vertically with the Layout column on
-   the right. No grid spanning required. */
-.ert-manuscript-preset-status {
-  width: 100%;
-}
-
-.ert-manuscript-preset-status--hidden {
-  display: none;
-}
-
 .ert-manuscript-split-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--ert-gap-md);
   align-items: center;
 }
@@ -409,72 +334,27 @@
   display: flex;
   align-items: center;
   min-height: 0;
-  align-self: center;
-  margin-top: 0;
-  padding-top: 0;
-}
-
-.ert-manuscript-split-col--single {
-  align-self: center;
 }
 
 .ert-manuscript-split-col--parts {
-  align-items: center;
-  flex-direction: row;
-  gap: 0;
-  align-self: center;
   justify-self: start;
-  justify-content: flex-start;
-  margin-top: 0;
-  padding-top: 0;
 }
 
 .ert-manuscript-split-option {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ert-gap-sm);
-  justify-content: flex-start;
-  width: auto;
   max-width: 100%;
-  margin: 0;
-  padding: 0;
-}
-
-.ert-manuscript-split-option input[type="radio"] {
-  margin: 0;
 }
 
 .ert-manuscript-split-option-label {
   line-height: 1.2;
 }
 
-.ert-manuscript-split-option--parts {
-  width: auto;
-  align-items: center;
-  align-self: center;
-}
-
 .ert-manuscript-split-parts {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-sm);
-  margin-top: 8px;
-  grid-column: 2;
+  margin-top: var(--ert-gap-sm);
 }
 
 .ert-manuscript-split-col--parts .ert-manuscript-split-parts-input {
-  margin-left: 6px;
-  margin-top: 0;
-  width: 72px;
-  min-width: 72px;
+  margin-left: var(--ert-gap-tight);
   flex: 0 0 auto;
-  align-self: center;
-}
-
-.ert-manuscript-split-preview {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
 }
 
 .ert-manuscript-split-error {
@@ -482,30 +362,23 @@
 }
 
 @media (max-width: 720px) {
-  .ert-manuscript-output-grid {
+  .ert-manuscript-output-grid,
+  .ert-manuscript-preset-grid,
+  .ert-manuscript-split-grid {
     grid-template-columns: 1fr;
+  }
+
+  .ert-manuscript-output-grid {
     gap: var(--ert-gap-cozy);
   }
 
-  .ert-manuscript-preset-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .ert-manuscript-preset-col--layout {
-    margin-top: 0;
-  }
-
   .ert-manuscript-split-grid {
-    grid-template-columns: 1fr;
     gap: var(--ert-gap-sm);
-  }
-
-  .ert-manuscript-split-parts {
-    grid-column: 1;
   }
 }
 
-.ert-manuscript-rule-block {
+.ert-manuscript-rule-block,
+.ert-manuscript-advanced-body {
   display: flex;
   flex-direction: column;
   gap: var(--ert-gap-cozy);
@@ -514,53 +387,30 @@
 .ert-manuscript-rule-block--separated {
   margin-top: var(--ert-gap-sm);
   padding-top: var(--ert-pad-cozy);
-  border-top: 1px solid var(--background-modifier-border);
-}
-
-.ert-manuscript-modal .ert-template-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ert-gap-sm);
-  margin-top: 8px;
-  justify-content: flex-end;
-}
-
-.ert-manuscript-modal .ert-template-dropdown-row {
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-sm);
-  justify-self: end;
-  width: 100%;
-}
-
-.ert-manuscript-modal .ert-template-dropdown-row .ert-manuscript-input-container {
-  flex: 1;
-  min-width: 0;
-}
-
-.ert-manuscript-modal .ert-template-dropdown-row select.dropdown {
-  width: 100%;
+  border-top: 1px solid var(--ert-panel-border);
 }
 
 .ert-manuscript-advanced-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-cozy);
-  margin-top: 10px;
+  margin-top: var(--ert-gap-cozy);
+}
+
+.ert-manuscript-output-status,
+.ert-manuscript-range-card,
+.ert-manuscript-scene-chip,
+.ert-manuscript-range-track {
+  background: var(--background-secondary);
+  border: 1px solid var(--ert-panel-border);
+}
+
+.ert-manuscript-output-status,
+.ert-manuscript-range-card,
+.ert-manuscript-scene-chip {
+  border-radius: var(--ert-control-radius);
 }
 
 .ert-manuscript-output-status {
-  margin-top: 2px;
+  margin-top: var(--ert-gap-2xs);
   padding: var(--ert-pad-xs) var(--ert-pad-cozy);
-  border-radius: 8px;
-  background: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
-}
-
-.ert-manuscript-range-shell {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-md);
 }
 
 .ert-manuscript-range-cards {
@@ -571,12 +421,6 @@
 
 .ert-manuscript-range-card {
   padding: var(--ert-pad-cozy) var(--ert-pad-sm);
-  border-radius: var(--ert-control-radius);
-  border: 1px solid var(--background-modifier-border);
-  background: var(--background-secondary);
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
   min-height: 70px;
 }
 
@@ -590,27 +434,33 @@
   box-shadow: none;
 }
 
-.ert-manuscript-range-label {
+.ert-manuscript-range-label,
+.ert-manuscript-range-warning,
+.ert-pdf-output-line.is-status {
   font-size: 0.85rem;
+}
+
+.ert-manuscript-range-label,
+.ert-manuscript-range-status,
+.ert-manuscript-loading,
+.ert-pdf-output-line.is-status {
   color: var(--text-muted);
 }
 
-.ert-manuscript-range-title {
-  font-weight: 700;
-  letter-spacing: -0.01em;
+.ert-manuscript-range-status {
+  font-size: 0.95rem;
 }
 
 .ert-manuscript-scene-chip {
+  /* Four scenes per row, with three gaps shared between them. */
+  --_scene-width: calc((100% - 3 * var(--ert-gap-sm)) / 4);
   padding: var(--ert-pad-xs) var(--ert-pad-sm);
-  border-radius: var(--ert-control-radius);
-  border: 1px solid var(--background-modifier-border);
-  background: var(--background-secondary);
   display: flex;
   flex-direction: column;
   gap: var(--ert-gap-2xs);
   min-width: 0;
-  flex: 0 1 calc(25% - 6px);
-  max-width: calc(25% - 6px);
+  flex: 0 1 var(--_scene-width);
+  max-width: var(--_scene-width);
 }
 
 .ert-manuscript-scene-chip.is-muted {
@@ -634,22 +484,19 @@
 
 .ert-manuscript-range-track-wrap {
   position: relative;
-  padding: var(--ert-pad-tight) var(--ert-gap-2xs) var(--ert-gap-2xs) var(--ert-gap-2xs);
+  padding: var(--ert-pad-tight) var(--ert-gap-2xs) var(--ert-gap-2xs);
 }
 
 .ert-manuscript-range-track {
   position: relative;
   height: 12px;
   border-radius: 999px;
-  background: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
 }
 
 .ert-manuscript-range-fill {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  border-radius: 999px;
+  inset-block: 0;
+  border-radius: inherit;
   background: linear-gradient(90deg, rgba(255, 189, 105, 0.8), rgba(126, 196, 255, 0.85));
   pointer-events: none;
 }
@@ -665,24 +512,6 @@
   border: 2px solid rgba(255, 255, 255, 0.75);
   box-shadow: 0 8px 18px color-mix(in srgb, var(--rt-legacy-black) 35%, transparent);
   cursor: grab;
-}
-
-.ert-ui.ert-scope--modal .ert-manuscript-range-handle:focus-visible {
-  outline: 2px solid var(--interactive-accent);
-  outline-offset: 3px;
-}
-
-.ert-manuscript-range-status {
-  font-size: 0.95rem;
-  color: var(--text-muted);
-}
-
-.ert-manuscript-range-warning {
-  font-size: 0.85rem;
-}
-
-.ert-manuscript-loading {
-  color: var(--text-muted);
 }
 
 /* Manage Subplots Modal */
@@ -1333,58 +1162,54 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   color: var(--text-muted);
 }
 
-/* Template validation warning in manuscript modal */
+/* PDF checks share the layout preview surface. Non-PDF formats and
+   presets with no layouts must not reserve a blank row for checks. */
+.ert-ui.ert-scope--modal .ert-manuscript-layout-preview,
 .ert-manuscript-template-warning {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--ert-gap-sm);
-  padding: var(--ert-pad-cozy) var(--ert-pad-loose);
-  border-radius: 8px;
-  margin-top: 12px;
-  font-size: 0.85rem;
-  line-height: 1.5;
-}
-
-.ert-manuscript-template-warning.ert-warning-error {
-  --_error-fallback: #ff5757;
-  --_summary-color: var(--text-error, var(--_error-fallback));
-  background: rgba(255, 87, 87, 0.15);
-  border: 1px solid rgba(255, 87, 87, 0.3);
-  color: var(--_summary-color);
-}
-
-.ert-manuscript-template-warning.ert-warning-warning {
-  --_summary-color: var(--text-warning, var(--_warning-fallback));
-  background: color-mix(in srgb, var(--_summary-color) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--_summary-color) 35%, transparent);
-  color: var(--text-normal);
-}
-
-.ert-manuscript-template-warning.ert-warning-info {
-  background: var(--ert-alert-success-bg, rgba(109, 220, 207, 0.08));
-  border: 1px solid var(--ert-alert-success-border, rgba(109, 220, 207, 0.2));
-  color: var(--text-normal);
-}
-
-.ert-manuscript-template-warning.ert-pdf-output-summary--compact {
-  margin-top: 0;
   padding: var(--ert-pad-sm);
   background: color-mix(in srgb, var(--background-secondary) 70%, transparent);
   border: 1px solid color-mix(in srgb, var(--background-modifier-border) 82%, transparent);
 }
 
-.ert-manuscript-template-warning.ert-pdf-output-summary--compact.ert-warning-info {
-  background: color-mix(in srgb, var(--background-secondary) 70%, transparent);
+.ert-ui.ert-scope--modal .ert-manuscript-layout-preview {
+  border-radius: var(--ert-panel-radius);
+}
+
+.ert-manuscript-template-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ert-gap-sm);
+  width: 100%;
+  border-radius: var(--ert-control-radius);
+  color: var(--text-normal);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.ert-manuscript-preset-status--hidden,
+.ert-manuscript-preset-status:empty {
+  display: none;
+}
+
+.ert-manuscript-template-warning.ert-warning-error {
+  --_error-fallback: #ff5757;
+  --_summary-color: var(--text-error, var(--_error-fallback));
+  color: var(--_summary-color);
+}
+
+.ert-manuscript-template-warning.ert-warning-warning {
+  --_summary-color: var(--text-warning, var(--_warning-fallback));
+}
+
+.ert-manuscript-template-warning.ert-warning-info {
   border-color: color-mix(in srgb, var(--text-success) 28%, var(--background-modifier-border));
 }
 
-.ert-manuscript-template-warning.ert-pdf-output-summary--compact:is(.ert-warning-warning, .ert-warning-error) {
+.ert-manuscript-template-warning:is(.ert-warning-warning, .ert-warning-error) {
   background: color-mix(in srgb, var(--_summary-color) 8%, var(--background-secondary));
   border-color: color-mix(in srgb, var(--_summary-color) 38%, var(--background-modifier-border));
 }
 
-/* Compact ready form: single line with no verbose ACCESS / COMPATIBILITY rows.
-   The verbose rows are reserved for warning / error states only. */
 .ert-manuscript-template-warning.ert-pdf-output-summary--ready {
   align-items: center;
   padding: var(--ert-pad-xs) var(--ert-pad-sm);
@@ -1396,27 +1221,10 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 
 .ert-pdf-output-ready-line {
   font-size: 0.82rem;
-  font-weight: 600;
   letter-spacing: 0.01em;
-  color: var(--text-normal);
   line-height: 1.3;
-  text-wrap: balance;
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-xs);
 }
 
-/* Inline icon variant: sits next to the title text on the same row instead of
-   as a left-rail sibling. This frees the panel's full width for technical
-   details lines below, which would otherwise wrap awkwardly in a narrow column
-   reserved for the icon's gutter. */
-.ert-warning-icon--inline {
-  margin: 0;
-}
-
-/* When the icon is inline (inside the title row), suppress the legacy
-   left-rail sibling alignment on the parent panel so content can use the
-   full horizontal space. */
 .ert-manuscript-template-warning.ert-pdf-output-summary--inline-icon > .ert-pdf-output-text {
   flex: 1 1 100%;
   min-width: 0;
@@ -1428,18 +1236,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 }
 
 .ert-manuscript-template-warning .ert-warning-icon {
-  flex-shrink: 0;
-  width: 18px;
-  height: 18px;
-  margin-top: 2px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.ert-manuscript-template-warning .ert-warning-icon svg {
-  width: 18px;
-  height: 18px;
+  margin-top: var(--ert-gap-2xs);
 }
 
 :is(.ert-warning-text, .ert-export-preset-hint--warning, .ert-manuscript-range-warning),
@@ -1451,48 +1248,34 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   color: var(--text-error, var(--color-red, #ff6b6b));
 }
 
-/* PDF Output summary lines */
-.ert-pdf-output-title {
+/* PDF validation and the shared font diagnostic. */
+.ert-pdf-output-title,
+.ert-pdf-output-details summary {
   font-size: 0.78rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  margin-bottom: 4px;
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-xs);
 }
 
-.ert-pdf-output-text {
-  display: flex;
-  flex-direction: column;
+.ert-pdf-output-title {
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  margin-bottom: var(--ert-gap-xs);
+}
+
+.ert-pdf-output-ready-line,
+.ert-pdf-output-line {
+  text-wrap: balance;
 }
 
 .ert-pdf-output-line {
   line-height: 1.6;
-  /* Auto-balance wrapped lines so warning/info messages don't end with a
-     stranded short fragment. Falls back to normal wrap on older browsers. */
-  text-wrap: balance;
-}
-
-/* Informational status rows — non-alarmist factual counts. Render in any
-   panel state (including Ready) and never escalate severity. Visually
-   muted so they read as background context, not as warnings. */
-.ert-pdf-output-line.is-status {
-  color: var(--text-muted);
-  font-size: 0.85rem;
 }
 
 .ert-pdf-output-line.is-status-success {
-  /* Hex-free: the --ert-alert-success-color token already encapsulates the
-     theme fallback chain (see rt-ui.css), so this line stays drift-clean
-     while still resolving to the same green tint. */
   color: color-mix(in srgb, var(--ert-alert-success-color) 70%, var(--text-muted));
 }
 
 /* Technical details toggle */
 .ert-pdf-output-details {
-  margin-top: 6px;
+  margin-top: var(--ert-gap-tight);
   font-size: 0.8rem;
   opacity: 0.75;
 }
@@ -1500,7 +1283,6 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 .ert-pdf-output-details summary {
   cursor: pointer;
   user-select: none;
-  font-size: 0.78rem;
   opacity: 0.8;
 }
 
@@ -1509,15 +1291,14 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 }
 
 .ert-pdf-output-details-content {
-  margin-top: 4px;
-  padding-left: 4px;
-  line-height: 1.5;
+  margin-top: var(--ert-gap-xs);
+  padding-left: var(--ert-gap-xs);
 }
 
 /* OS-tailored install steps for missing-font hints. Compact, muted bullets
    that read as supplementary checklist content next to the main warning. */
 .ert-pdf-output-steps {
-  margin: var(--ert-gap-xs) 0 0 0;
+  margin: var(--ert-gap-xs) 0 0;
   padding-left: var(--ert-pad-roomy);
   list-style: disc;
 }
@@ -1525,6 +1306,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 .ert-pdf-output-steps > li {
   margin: var(--ert-gap-2xs) 0;
 }
+
 .ert-manuscript-template-warning.ert-warning-info .ert-warning-icon,
 .ert-success-text {
   color: var(--text-success, var(--color-green, #6ddccf));
@@ -2002,17 +1784,8 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   border-color: var(--text-error);
 }
 
-/* ert-gossamer-actions-top and ert-gossamer-actions-bottom 
-   replaced by rt-row and rt-stack utilities in base.css */
-
-/* Checkbox toggle inline with buttons */
-
-/* ─────────────────────────────────────────────────────────────────────────
-   Designed Style Wizard (DesignedStyleWizardModal)
-   Two-column layout: configuration disclosures on the left, live preview
-   on the right. Each column scrolls independently.
-   ───────────────────────────────────────────────────────────────────── */
-
+/* PDF style wizard. The Instrument Panel shell owns the stack, insets
+   and sticky footer in both the editor and the LaTeX preview. */
 .ert-ui.ert-style-wizard-modal.modal {
   width: min(1050px, 96vw);
   max-width: 96vw;
@@ -2020,34 +1793,36 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   max-height: 94vh;
 }
 
-.ert-style-wizard {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-md);
-  padding: var(--ert-pad-md);
-}
-
-/* Wizard header spacing now lives on the canonical .ert-modal-header rule
-   (rt-ui.css), so every modal — not just this one — gets breathing room
-   between description and content. No wizard override needed. */
-
 /* Per-category action bar. Panel-injected titles (Page does this) stay on
    the left; reset + prev/next controls share the right-side cluster. */
-.ert-style-wizard__reset-bar {
+:is(.ert-style-wizard__reset-bar, .ert-style-wizard__field-row,
+    .ert-style-wizard__actions-left, .ert-style-wizard__actions-right) {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--ert-gap-sm);
-  padding: 0;
+}
+
+.ert-style-wizard__reset-bar,
+.ert-style-wizard__field-row {
+  justify-content: space-between;
+}
+
+.ert-style-wizard__reset-bar {
   margin-bottom: var(--ert-gap-xs);
 }
 
-.ert-style-wizard__category-nav {
+.ert-style-wizard__category-nav,
+.ert-style-wizard__field-value,
+.ert-style-wizard__corner-editor {
   display: flex;
   align-items: center;
   gap: var(--ert-gap-xs);
+}
+
+.ert-style-wizard__category-nav {
   margin-left: auto;
 }
+
 .ert-style-wizard__category-nav-btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
@@ -2073,35 +1848,6 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   color: var(--text-normal);
 }
 
-/* Mirror the canonical .ert-iconBtn styling into modal scope — same look
-   as the settings-scope iconBtn rule but reachable from the wizard. */
-.ert-ui.ert-scope--modal .ert-iconBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--ert-iconBtn-size);
-  height: var(--ert-iconBtn-size);
-  padding: 0;
-  line-height: 0;
-  border-radius: var(--ert-iconBtn-radius);
-  border: 1px solid var(--ert-iconBtn-border);
-  background: var(--ert-iconBtn-bg);
-  color: var(--ert-iconBtn-color);
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-}
-.ert-ui.ert-scope--modal .ert-iconBtn svg {
-  width: 16px;
-  height: 16px;
-  display: block;
-}
-.ert-ui.ert-scope--modal .ert-iconBtn:is(:hover, :focus-visible) {
-  background: var(--ert-iconBtn-hover-bg);
-  color: var(--ert-iconBtn-hover-color);
-  border-color: var(--ert-accent);
-  outline: none;
-}
-
 /* Paper-size button row — all 4 buttons on a single line, no wrap. */
 .ert-style-wizard__paper-row {
   display: flex;
@@ -2121,22 +1867,16 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   text-transform: uppercase;
 }
 
-.ert-style-wizard__meta,
-.ert-style-wizard__meta-row,
-.ert-style-wizard__section-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
-}
-
-.ert-style-wizard__meta-label {
+:is(.ert-style-wizard__meta-label, .ert-style-wizard__archetype-card-tagline,
+    .ert-style-wizard__slider-value, .ert-style-wizard__corner-editor-label) {
   font-size: 0.85rem;
-  font-weight: 600;
   color: var(--text-muted);
 }
 
-.ert-style-wizard__meta-input {
-  width: 100%;
+.ert-style-wizard__meta-label,
+.ert-style-wizard__archetype-card-name,
+.ert-style-wizard__subsection-heading {
+  font-weight: 600;
 }
 
 .ert-style-wizard__meta-textarea {
@@ -2152,12 +1892,6 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   flex: 1;
   gap: var(--ert-gap-md);
   align-items: stretch;
-}
-
-@media (max-width: 900px) {
-  .ert-style-wizard__main {
-    grid-template-columns: 1fr;
-  }
 }
 
 .ert-style-wizard__col-left,
@@ -2182,9 +1916,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 .ert-style-wizard__category-row button {
   box-shadow: none;
   background: transparent;
-  border-radius: 0;
   height: auto;
-  padding: var(--ert-gap-sm) var(--ert-gap-2xs);
   border-bottom: 2px solid var(--background-modifier-border);
   color: var(--text-muted);
   white-space: normal;
@@ -2193,16 +1925,17 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   border-color: var(--interactive-accent);
   color: var(--text-normal);
 }
-.ert-style-wizard__category-row button:hover {
+.ert-style-wizard__category-row button:hover,
+.ert-style-wizard__radio-btn:hover {
   background: var(--background-modifier-hover);
 }
 .ert-style-wizard.is-choosing .ert-style-wizard__main {
   grid-template-columns: minmax(0, 1fr);
 }
-.ert-style-wizard.is-choosing :is(.ert-style-wizard__col-left, .ert-style-wizard__category-row,
-  .ert-style-wizard__actions-left, .mod-cta, .ert-style-wizard__archetype-subtitle) {
-    display: none;
-  }
+.ert-style-wizard.is-choosing :is(.ert-style-wizard__col-left, .ert-style-wizard__actions-left,
+    .mod-cta, .ert-style-wizard__archetype-subtitle) {
+  display: none;
+}
 .ert-style-page {
   display: block;
   margin-inline: auto;
@@ -2222,19 +1955,6 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   max-height: 37vh;
   object-fit: contain;
 }
-.ert-style-wizard .ert-style-wizard__archetype-card {
-  height: auto;
-  padding: var(--ert-pad-sm);
-  white-space: normal;
-  justify-content: flex-start;
-  text-align: left;
-}
-.ert-style-wizard .ert-style-wizard__archetype-grid {
-  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
-}
-.ert-style-wizard details.ert-style-wizard__meta-row, .ert-style-wizard details.ert-style-wizard__glossary {
-  display: block;
-}
 @media (max-width: 900px) {
   .ert-style-wizard__main {
     overflow-y: auto;
@@ -2248,10 +1968,13 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   }
 }
 
-:is(.ert-style-wizard__active-panel, .ert-style-wizard__preview) {
+:is(.ert-style-wizard__active-panel, .ert-style-wizard__preview, .ert-latex-preview__pre) {
   padding: var(--ert-pad-sm);
   border: 1px solid var(--ert-panel-border);
   border-radius: var(--ert-panel-radius);
+}
+
+:is(.ert-style-wizard__active-panel, .ert-style-wizard__preview) {
   background: var(--ert-panel-bg-soft, transparent);
 }
 
@@ -2260,7 +1983,8 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   max-height: calc(100vh - var(--ert-pad-3xl) - var(--ert-pad-3xl) - var(--ert-pad-3xl));
 }
 
-.ert-style-wizard__preview {
+.ert-style-wizard__preview,
+.ert-style-wizard__archetype {
   display: flex;
   flex-direction: column;
   gap: var(--ert-gap-sm);
@@ -2271,9 +1995,6 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 }
 
 .ert-style-wizard__archetype {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-sm);
   padding: var(--ert-pad-md);
 }
 
@@ -2282,26 +2003,19 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   font-weight: 600;
 }
 
-.ert-style-wizard__archetype-subtitle {
-  font-size: 0.9rem;
-  color: var(--text-muted);
-}
-
 .ert-style-wizard__archetype-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
   gap: var(--ert-gap-sm);
   margin-top: var(--ert-gap-xs);
 }
 
 .ert-style-wizard__archetype-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
-  padding: var(--ert-pad-sm);
+  height: auto;
+  white-space: normal;
+  justify-content: flex-start;
+  text-align: left;
   border: 1px solid var(--ert-panel-border);
-  border-radius: var(--ert-panel-radius);
-  cursor: pointer;
   transition: border-color 120ms ease, transform 120ms ease;
   background: var(--ert-panel-bg, transparent);
 }
@@ -2312,39 +2026,18 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   outline: none;
 }
 
-.ert-style-wizard__archetype-card-name {
-  font-weight: 600;
-}
-
-.ert-style-wizard__archetype-card-tagline {
-  font-size: 0.85rem;
-  color: var(--text-muted);
-}
-
-/* Body container for one category's controls, rendered into the active
-   panel. The category dropdown supplies the navigation; this container
-   just stacks the controls vertically. */
-
-/* The Headers section still uses a <details> "Customize per corner"
-   sub-disclosure, since per-corner editing is itself secondary to the
-   preset. */
+/* Header corner controls. */
 .ert-style-wizard__subsection {
   border: 1px dashed var(--ert-panel-border);
   border-radius: var(--ert-panel-radius);
   margin-top: var(--ert-gap-xs);
 }
 
-/* Always-visible subsection heading (no disclosure). */
 .ert-style-wizard__subsection-heading {
   padding: var(--ert-pad-sm) var(--ert-pad-md);
-  font-weight: 600;
 }
 
 .ert-style-wizard__field-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ert-gap-sm);
   padding: var(--ert-gap-xs) 0;
 }
 
@@ -2354,11 +2047,12 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   min-width: 50%;
 }
 
-.ert-style-wizard__field-value {
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-xs);
+.ert-style-wizard__field-value,
+.ert-style-wizard__corner-editor {
   flex-wrap: wrap;
+}
+
+.ert-style-wizard__field-value {
   justify-content: flex-end;
 }
 
@@ -2371,15 +2065,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 .ert-style-wizard__radio-btn {
   background: var(--background-modifier-hover, transparent);
   border: 1px solid var(--ert-panel-border);
-  border-radius: var(--ert-panel-radius);
-  padding: var(--ert-pad-tight) var(--ert-pad-md);
-  font-size: 0.85rem;
-  cursor: pointer;
   color: var(--text-normal);
-}
-
-.ert-style-wizard__radio-btn:hover {
-  background: var(--background-modifier-hover);
 }
 
 .ert-style-wizard__radio-btn.is-active {
@@ -2408,9 +2094,8 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 /* Font row: the label carries a variable-length "Missing — <font>" notice.
    The shared 50% label min-width wraps long font names onto a second line, so
    let the label shrink to its content and keep the menu on the same line. */
-.ert-style-wizard__field-row--font .ert-style-wizard__field-label {
+:is(.ert-style-wizard__field-row--font, .ert-style-wizard__field-row--compact) .ert-style-wizard__field-label {
   min-width: 0;
-  flex: 0 1 auto;
 }
 
 .ert-style-wizard__field-row--font .ert-style-wizard__field-value {
@@ -2501,21 +2186,19 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   white-space: nowrap;
 }
 
-.ert-style-wizard__toggle {
+.ert-style-wizard__toggle,
+.ert-style-wizard__slider,
+.ert-style-wizard__margin-cell {
   display: inline-flex;
   align-items: center;
 }
 
 .ert-style-wizard__slider {
-  display: inline-flex;
-  align-items: center;
   gap: var(--ert-gap-tight);
 }
 
 .ert-style-wizard__slider-value {
   font-variant-numeric: tabular-nums;
-  font-size: 0.85rem;
-  color: var(--text-muted);
   min-width: 36px;
   text-align: right;
 }
@@ -2529,16 +2212,10 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 }
 
 .ert-style-wizard__corner-editor {
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-xs);
   padding: 0 var(--ert-pad-md) var(--ert-pad-md);
-  flex-wrap: wrap;
 }
 
 .ert-style-wizard__corner-editor-label {
-  font-size: 0.85rem;
-  color: var(--text-muted);
   white-space: nowrap;
 }
 
@@ -2548,9 +2225,9 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   min-width: 120px;
 }
 
-.ert-style-wizard__preview-error {
+.ert-style-wizard__preview-error,
+.ert-style-wizard__validation {
   font-size: 0.85rem;
-  color: var(--text-error);
 }
 
 .ert-style-wizard__validation {
@@ -2559,16 +2236,13 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   gap: var(--ert-gap-xs);
   padding: var(--ert-pad-sm);
   border-radius: var(--ert-panel-radius);
-  font-size: 0.85rem;
 }
 
 .ert-style-wizard__validation-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
   flex: 1;
 }
 
+.ert-style-wizard__preview-error,
 .ert-style-wizard__validation-error {
   color: var(--text-error);
 }
@@ -2584,45 +2258,14 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   max-height: calc(100vh - var(--ert-pad-3xl) - var(--ert-pad-3xl) - var(--ert-pad-xl));
 }
 
-.ert-latex-preview {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-md);
-  padding: var(--ert-pad-md);
-}
-
 .ert-latex-preview__pre {
   max-height: 60vh;
   overflow: auto;
   margin: 0;
-  padding: var(--ert-pad-sm);
   font-family: var(--font-monospace);
   font-size: 0.8rem;
   white-space: pre;
   background: var(--background-primary-alt, transparent);
-  border: 1px solid var(--ert-panel-border);
-  border-radius: var(--ert-panel-radius);
-}
-
-.ert-latex-preview__actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--ert-gap-sm);
-}
-
-.ert-style-wizard__actions {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--ert-gap-sm);
-  padding: var(--ert-pad-sm) var(--ert-pad-xs);
-}
-
-.ert-style-wizard__actions-left,
-.ert-style-wizard__actions-right {
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-sm);
 }
 
 /* Compact horizontal field row — used when several short controls share a row. */
@@ -2630,10 +2273,6 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   flex-wrap: wrap;
   justify-content: flex-start;
   gap: var(--ert-gap-md);
-}
-
-.ert-style-wizard__field-row--compact .ert-style-wizard__field-label {
-  min-width: 0;
 }
 
 .ert-style-wizard__field-row--compact .ert-style-wizard__field-value {
@@ -2652,8 +2291,6 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 }
 
 .ert-style-wizard__margin-cell {
-  display: inline-flex;
-  align-items: center;
   gap: var(--ert-gap-xs);
 }
 
@@ -2694,13 +2331,10 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 }
 
 .ert-style-wizard__preset-card {
-  display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: var(--ert-gap-xs);
   padding: var(--ert-pad-xs) var(--ert-pad-tight);
   border: 1px solid color-mix(in srgb, var(--background-modifier-border) 80%, transparent);
-  border-radius: var(--ert-pad-xs);
+  border-radius: var(--ert-control-radius);
   background: var(--background-primary);
   cursor: pointer;
   transition: border-color 120ms ease, background 120ms ease, box-shadow 120ms ease;
@@ -3029,9 +2663,6 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   margin-top: var(--ert-gap-md);
   padding-top: var(--ert-gap-sm);
   border-top: 1px solid color-mix(in srgb, var(--background-modifier-border) 50%, transparent);
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-2xs);
 }
 
 .ert-style-wizard__glossary-row {

@@ -126,6 +126,8 @@ Open **Radial timeline: Timeline search**, choose **Search options**, and press 
 *   **Scene body** searches the prose. Open a matching scene to see the matching passages highlighted in the editor.
 *   **Local LLM assist** finds concept matches in the selected scopes using your configured local model. Each accepted match includes a quote verified against the searched text. The panel reports progress, dropped claims, and unreadable scenes; **Cancel** stops a running search.
 
-Timeline fields is selected by default. Your scope choices are saved. Matching scene numbers light up across subplot rings; hover highlights apply to matches in timeline fields. Use **Clear timeline search** to clear the results.
+Timeline fields is selected by default. Your scope choices are saved. A matching scene's number square turns dark gold with a bright yellow number and border, on every subplot ring, and the other number squares dim. Point at a scene to see the whole wheel again. Hover highlights apply to matches in timeline fields. Use **Clear timeline search** to clear the results.
+
+The search stays as you switch between Progress, Narrative and Chronologue. Gossamer shows beats only, so switching to Gossamer clears the search and the search box is greyed there.
 
 Local LLM assist sends the selected material to your configured Local LLM endpoint. Use a server on the same machine to keep manuscript text on-device.

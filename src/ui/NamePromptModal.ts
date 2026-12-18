@@ -17,12 +17,22 @@ export interface NamePromptModalOptions {
     initialValue: string;
     placeholder?: string;
     actionLabel: string;
-    /** Notice shown when the trimmed value is empty. */
-    emptyNotice: string;
+    cancelLabel?: string;
+    /** A null notice leaves an empty prompt open silently, as in Runtime. */
+    emptyNotice: string | null;
     /** Return false to keep the modal open; the caller has already told the author why. */
     onSubmit: (value: string) => Promise<boolean | void> | boolean | void;
     /** Shell sizing; defaults to a 420px modal. */
     shell?: ErtModalShellOptions;
+}
+
+/** Common field for naming prompts, including first-book setup with its folder preview. */
+export function createNameInput(parent: HTMLElement, value: string, placeholder?: string): HTMLInputElement {
+    const container = parent.createDiv({ cls: 'ert-search-input-container' });
+    const input = container.createEl('input', { type: 'text', value, cls: 'ert-input ert-input--full' });
+    if (placeholder) input.setAttr('placeholder', placeholder);
+    scheduleFocusAfterPaint(input, { selectText: true });
+    return input;
 }
 
 /**
@@ -47,19 +57,12 @@ export class NamePromptModal extends ErtModal {
             badge: this.options.badge ? { text: this.options.badge } : undefined
         });
 
-        const inputContainer = contentEl.createDiv({ cls: 'ert-search-input-container' });
-        const inputEl = inputContainer.createEl('input', {
-            type: 'text',
-            value: this.options.initialValue,
-            cls: 'ert-input ert-input--full'
-        });
-        if (this.options.placeholder) inputEl.setAttr('placeholder', this.options.placeholder);
-        scheduleFocusAfterPaint(inputEl, { selectText: true });
+        const inputEl = createNameInput(contentEl, this.options.initialValue, this.options.placeholder);
 
         const submit = async () => {
             const value = inputEl.value.trim();
             if (!value) {
-                new Notice(this.options.emptyNotice);
+                if (this.options.emptyNotice) new Notice(this.options.emptyNotice);
                 return;
             }
             const keepOpen = (await this.options.onSubmit(value)) === false;
@@ -67,7 +70,7 @@ export class NamePromptModal extends ErtModal {
         };
 
         const actions = this.mountActions();
-        new ButtonComponent(actions).setButtonText(t('common.cancel')).onClick(() => this.close());
+        new ButtonComponent(actions).setButtonText(this.options.cancelLabel ?? t('common.cancel')).onClick(() => this.close());
         new ButtonComponent(actions).setButtonText(this.options.actionLabel).setCta().onClick(() => { void submit(); });
 
         inputEl.addEventListener('keydown', (evt: KeyboardEvent) => { // SAFE: direct addEventListener; Modal lifecycle manages cleanup

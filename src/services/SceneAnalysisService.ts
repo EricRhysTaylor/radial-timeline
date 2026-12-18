@@ -9,6 +9,7 @@ import { normalizeBooleanValue } from '../utils/sceneHelpers';
 import { aiSetupProblem, AiSetupModal } from '../ui/aiSetup';
 import { getCanonicalAiSettings, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
 import { t } from '../i18n';
+import { PassageLinkModal } from '../sceneAnalysis/PassageLinkModal';
 import { createModalBar } from '../ui/modalBar';
 
 export class SceneAnalysisService {
@@ -16,6 +17,11 @@ export class SceneAnalysisService {
 
     registerCommands(): void {
         this.registerManuscriptCommand();
+        this.plugin.addCommand({
+            id: 'link-existing-pulse-findings',
+            name: t('sceneAnalysis.links.command'),
+            callback: () => new PassageLinkModal(this.plugin).open()
+        });
         this.registerSubplotCommand();
         this.registerSynopsisCommand();
     }

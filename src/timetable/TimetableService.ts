@@ -21,6 +21,7 @@ import { openSettingsTab } from '../utils/obsidianInternals';
 import { confirmWithErtModal } from '../modals/ErtConfirmModal';
 import { ensureActiveBookFolder } from '../modals/EnsureFirstBookModal';
 import { TIMELINE_VIEW_TYPE } from '../view/TimeLineView';
+import { designerIsOpen, requestDesigner } from './designerSession';
 import { resumeCanvas } from './timetableLayout';
 import { TimetableView, timetableViewOptions } from './TimetableView';
 import { activeTimetable, refreshTimetableViews, timetableInElement } from './timetableRegistry';
@@ -164,6 +165,53 @@ export class TimetableService {
         await this.show(file);
     }
 
+    /** An explicit destination independent of the ordinary Timetable and Canvas resume preference. */
+    async openDesigner(bookId?: string, selection?: string): Promise<boolean> {
+        if (!this.ensureRegistered()) {
+            new Notice(t('ui.timetable.basesDisabled'), 8000);
+            return false;
+        }
+        const { workspace } = this.plugin.app;
+        if (!bookId) {
+            const leaves = workspace.getLeavesOfType(BASES_LEAF_TYPE);
+            const open = leaves.filter(leaf => designerIsOpen(leaf) && timetableInElement(leaf.view.containerEl));
+            const existing = open.find(leaf => leaf === workspace.getMostRecentLeaf()) || open[0];
+            if (existing) {
+                await workspace.revealLeaf(existing);
+                workspace.setActiveLeaf(existing, { focus:true });
+                return true;
+            }
+            const book = getActiveBook(this.plugin.settings);
+            bookId = book?.sourceFolder.trim() ? book.id : (await ensureActiveBookFolder(this.plugin))?.id;
+            if (!bookId) return false;
+        }
+        const target = this.resolveTarget({ bookId });
+        if (!target) return false;
+        if (!getSagaBooks(this.plugin.settings).some(book => book.id === bookId)) {
+            new Notice(t('designer.excluded'));
+            return false;
+        }
+        const file = await this.ensureFile(target, Boolean(selection));
+        if (!file) return false;
+        const viewName = await this.timetableViewName(file);
+        if (!viewName) {
+            new Notice(t('ui.timetable.restoreInvalid'));
+            return false;
+        }
+        await this.plugin.setActiveBookId(bookId);
+        const existing = workspace.getLeavesOfType(BASES_LEAF_TYPE).find(leaf => this.leafFilePath(leaf) === file.path);
+        const leaf = existing || workspace.getLeaf('tab');
+        requestDesigner(leaf,file.path,selection);
+        if (!existing || !timetableInElement(leaf.view.containerEl)) {
+            await leaf.setViewState({ type:BASES_LEAF_TYPE, state:{ file:file.path, viewName }, active:true });
+        }
+        this.following.add(leaf);
+        await workspace.revealLeaf(leaf);
+        workspace.setActiveLeaf(leaf, { focus:true });
+        timetableInElement(leaf.view.containerEl)?.refresh();
+        return true;
+    }
+
     /** Select a book from a Timetable and keep that pane following the timeline. */
     async selectBook(bookId: string, fromEl: HTMLElement, layout: 'table' | 'panels' | 'outline', sourceBookId?: string): Promise<void> {
         const leaf = this.plugin.app.workspace.getLeavesOfType(BASES_LEAF_TYPE).find(candidate => candidate.view.containerEl.contains(fromEl));
@@ -254,7 +302,7 @@ export class TimetableService {
     }
 
     /** The table file for a target: found, kept pointed at the book's folder, or created after a confirm. */
-    private async ensureFile(target: TimetableTarget): Promise<TFile | null> {
+    private async ensureFile(target: TimetableTarget, builderConsent = false): Promise<TFile | null> {
         const { app, settings } = this.plugin;
         const record = settings.timetableFiles?.[target.key];
         const existing = record ? app.vault.getFileByPath(record.path) : null;
@@ -285,8 +333,10 @@ export class TimetableService {
             }
         }
 
-        const path = this.availablePath(tableFilePath(tableFileStem(target.title)));
-        const confirmed = await confirmWithErtModal(app, {
+        const requested = tableFilePath(tableFileStem(target.title));
+        const path = this.availablePath(requested);
+        // Continue explicitly offers to create this book's table. Still confirm a replacement or a collision.
+        const confirmed = (builderConsent && !record && path === requested) || await confirmWithErtModal(app, {
             title: t('ui.timetable.createTitle', { book: target.title }),
             message: t('ui.timetable.createMessage', { path }),
             confirmText: t('ui.timetable.createButton'),

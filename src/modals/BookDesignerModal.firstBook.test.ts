@@ -18,7 +18,7 @@ function designer(books: Array<Partial<BookProfile>>) {
     return new BookDesignerModal({} as App, plugin);
 }
 
-describe('Book Designer with no book yet', () => {
+describe('Scene Builder with no book yet', () => {
     let shellOpens: ReturnType<typeof vi.spyOn>;
     beforeEach(() => {
         firstBook.ensure.mockReset();
@@ -26,7 +26,7 @@ describe('Book Designer with no book yet', () => {
         shellOpens.mockClear();
     });
 
-    it('shows only the first-book prompt, then Book Designer once the book exists', async () => {
+    it('shows only the first-book prompt, then Scene Builder once the book exists', async () => {
         let resolve!: (book: BookProfile | null) => void;
         firstBook.ensure.mockReturnValue(new Promise(done => { resolve = done; }));
         designer([]).open();
@@ -40,7 +40,7 @@ describe('Book Designer with no book yet', () => {
         firstBook.notices.length = 0;
         firstBook.ensure.mockRejectedValue(new Error('Folder could not be created'));
         designer([]).open();
-        await vi.waitFor(() => expect(firstBook.notices).toEqual(['Book designer could not open: Folder could not be created']));
+        await vi.waitFor(() => expect(firstBook.notices).toEqual(['Scene Builder could not open: Folder could not be created']));
         expect(shellOpens).not.toHaveBeenCalled();
     });
 

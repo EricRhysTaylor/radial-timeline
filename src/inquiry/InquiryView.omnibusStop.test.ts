@@ -87,6 +87,25 @@ function omnibusView(modal: ReturnType<typeof omnibusModal>, runner: Record<stri
 const CHOICE = { provider: 'anthropic', modelId: 'claude-opus-5-5', modelLabel: 'Claude Opus 5.5', useOmnibus: false };
 
 describe('Stopping an Omnibus run', () => {
+    it('stops after a declined split and leaves the cut-off question resumable', async () => {
+        const modal = omnibusModal();
+        const runWithTrace = vi.fn(async (input: { questionId: string }, options: {
+            confirmChunkedRun(details: { passCount: number }): Promise<boolean>;
+        }) => {
+            const declined = input.questionId === 'pressure-1' && !await options.confirmChunkedRun({ passCount: 3 });
+            return { result: declined ? cancelled(input.questionId) : answer(input.questionId),
+                trace: { notes: [], usage: { inputTokens: 100, outputTokens: 12 } } };
+        });
+        const { view, persistOmnibusResult, saveOmnibusProgress } = omnibusView(modal, { runWithTrace });
+        Object.assign(view, { confirmChunkedRun: vi.fn().mockResolvedValue(false) });
+        await view.runOmnibusSequential(QUESTIONS, CHOICE, true, 3);
+        expect(runWithTrace).toHaveBeenCalledTimes(2);
+        expect(modal.noteRunningCost).toHaveBeenCalledTimes(2);
+        expect(persistOmnibusResult).toHaveBeenCalledTimes(1);
+        expect(saveOmnibusProgress).toHaveBeenCalledWith(expect.objectContaining({ completedQuestionIds: ['setup-1'] }));
+        expect(modal.showResult).toHaveBeenCalledWith(1, 3, true, undefined);
+    });
+
     it('closes the open request and saves nothing for the question it was asking', async () => {
         const modal = omnibusModal();
         const seenShouldAbort: Array<() => boolean> = [];

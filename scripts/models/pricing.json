@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-17T03:00:00.000Z",
+  "generatedAt": "2026-12-18T03:55:59.798Z",
   "models": [
     {
       "provider": "anthropic",
@@ -9,7 +9,7 @@
       "cacheWrite5mPer1M": 5,
       "cacheWrite1hPer1M": 8,
       "cacheReadPer1M": 0.2,
-      "note": "Current depth model. Cache writes 1.25x (5m) / 2x (1h) input; cache reads 0.05x input. Verified against platform.claude.com/docs/en/about-claude/pricing on 2026-09-25."
+      "note": "Current depth model. Cache writes 1.25x (5m) / 2x (1h) input; cache reads 0.05x input. Verified against platform.claude.com/docs/en/about-claude/pricing on 2026-12-17."
     },
     {
       "provider": "anthropic",
@@ -19,7 +19,7 @@
       "cacheWrite5mPer1M": 6.25,
       "cacheWrite1hPer1M": 10,
       "cacheReadPer1M": 0.5,
-      "note": "Continuity model (one generation back). Cache write 1.25x (5m) / 2x (1h), cache read 0.1x."
+      "note": "Verified against platform.claude.com/docs/en/models/opus-5/overview on 2026-12-17. Legacy model. Cache write 1.25x (5m) / 2x (1h), cache read 0.1x."
     },
     {
       "provider": "anthropic",
@@ -29,7 +29,7 @@
       "cacheWrite5mPer1M": 2.5,
       "cacheWrite1hPer1M": 4,
       "cacheReadPer1M": 0.1,
-      "note": "Mid tier; input/output as Sonnet 5. Multipliers on $2: write 5m 1.25x, 1h 2x; cache hits and refreshes 0.05x (Opus 5.5 / Sonnet 5.5 rate). Verified against platform.claude.com/docs/en/about-claude/pricing on 2026-10-12."
+      "note": "Mid tier; input/output as Sonnet 5. Multipliers on $2: write 5m 1.25x, 1h 2x; cache hits and refreshes 0.05x (Opus 5.5 / Sonnet 5.5 rate). Verified against platform.claude.com/docs/en/about-claude/pricing on 2026-12-17."
     },
     {
       "provider": "anthropic",
@@ -47,7 +47,7 @@
         "cacheWrite1hPer1M": 1,
         "cacheReadPer1M": 0.05
       },
-      "note": "Economy tier. Standard multipliers (write 5m 1.25x, 1h 2x, read 0.1x) on $0.10 input; prompts over 100,000 input tokens bill the whole request at $0.50/$2.50 with the same multipliers. Verified against platform.claude.com/docs/en/about-claude/pricing on 2026-10-12."
+      "note": "Economy tier. Standard multipliers (write 5m 1.25x, 1h 2x, read 0.1x) on $0.10 input; prompts over 100,000 input tokens bill the whole request at $0.50/$2.50 with the same multipliers. Verified against platform.claude.com/docs/en/about-claude/pricing on 2026-12-17."
     },
     {
       "provider": "anthropic",
@@ -57,7 +57,7 @@
       "cacheWrite5mPer1M": 10,
       "cacheWrite1hPer1M": 16,
       "cacheReadPer1M": 0.2,
-      "note": "Premium always-on-thinking model. 2x Opus 5.5 on input/output; cache writes 5m $10.00, 1h $16.00; cache reads $0.20 (0.025x input). No long-context tier. Verified against platform.claude.com/docs/en/about-claude/pricing on 2026-11-15."
+      "note": "Premium always-on-thinking model. 2x Opus 5.5 on input/output; cache writes 5m $10.00, 1h $16.00; cache reads $0.20 (0.025x input). No long-context tier. Verified against platform.claude.com/docs/en/about-claude/pricing on 2026-12-17."
     },
     {
       "provider": "openai",
@@ -73,7 +73,7 @@
         "cacheWritePer1M": 5.0,
         "cacheReadPer1M": 0.2
       },
-      "note": "GPT-6.2 Sol, same price as GPT-6.1 Sol. Verified against developers.openai.com/api/docs/models/gpt-6.2-sol and /pricing on 2026-12-11. Permanent price. Cache writes 1.25x uncached input (developers.openai.com/api/docs/guides/prompt-caching). Long context above 272K: 2x input and cache read, 1.5x output; long-context write 1.25x long-context input."
+      "note": "GPT-6.2 Sol, same price as GPT-6.1 Sol. Verified against developers.openai.com/api/docs/models/gpt-6.2-sol and /pricing on 2026-12-17. Permanent price. Cache writes 1.25x uncached input (developers.openai.com/api/docs/guides/prompt-caching). Long context above 272K: 2x input and cache read, 1.5x output; long-context write 1.25x long-context input."
     },
     {
       "provider": "openai",
@@ -89,7 +89,7 @@
         "cacheWritePer1M": 20.0,
         "cacheReadPer1M": 0.8
       },
-      "note": "GPT-6.2 Astra, 'pro' channel. Verified against developers.openai.com/api/docs/models/gpt-6.2-astra and /pricing on 2026-12-11 (30-minute cache write; the 12-hour write is $20, not recorded). Same long-context rule as GPT-6.2 Sol."
+      "note": "GPT-6.2 Astra, 'pro' channel. Verified against developers.openai.com/api/docs/models/gpt-6.2-astra and /pricing on 2026-12-17 (30-minute cache write; the 12-hour write is $20, not recorded). Same long-context rule as GPT-6.2 Sol."
     },
     {
       "provider": "openai",
@@ -105,7 +105,7 @@
         "cacheWritePer1M": 0.25,
         "cacheReadPer1M": 0.02
       },
-      "note": "Economy model on the gpt-6 line. Same cache and long-context rules as GPT-6.1 Sol."
+      "note": "Verified against developers.openai.com/api/docs/models/gpt-6-luna and /pricing on 2026-12-17. Uses the 30-minute cache write rate. Long rates apply above 272,000 input tokens."
     },
     {
       "provider": "google",
@@ -119,7 +119,7 @@
           "cacheWritePer1M": 5
         }
       ],
-      "note": "Standard rates; the launch price ended 2026-11-30. Implicit caching only (no explicit cache, so no storage charge); cache read is the implicit-hit rate. No long-context tier. Not on the free tier. Verified against aistudio.google.com/docs/pricing on 2026-12-10. Scheduled: from 2027-01-12 tokens written to the implicit cache bill at 1.25x input, unless the request sends cacheControl.mode OFF, which Radial Timeline does on every Gemini 4 request from that date; reads stay 0.05x. Google gave a date and no hour, so effectiveFrom is midnight UTC, the earlier of the two clocks Google bills by (UTC and Pacific): the cache goes off up to 8 hours early and no author pays a write. Source: Google AI Studio email 'Gemini 4 caching updates and pricing changes Jan 12, 2027', 2026-12-10. The pricing and caching pages still showed free writes that day."
+      "note": "Standard rates; the launch price ended 2026-11-30. Implicit caching only (no explicit cache, so no storage charge); cache read is the implicit-hit rate. No long-context tier. Not on the free tier. Verified against aistudio.google.com/docs/pricing on 2026-12-17. Scheduled: from 2027-01-12 tokens written to the implicit cache bill at 1.25x input, unless the request sends cacheControl.mode OFF, which Radial Timeline does on every Gemini 4 request from that date; reads stay 0.05x. The published switch date has no hour. The plugin uses midnight UTC."
     },
     {
       "provider": "google",
@@ -133,7 +133,7 @@
           "cacheWritePer1M": 1.875
         }
       ],
-      "note": "Speed lane. Output includes thinking tokens. Implicit caching only (no explicit cache, so no storage charge); cache read is the implicit-hit rate. No promo, no long-context tier listed. Free tier available. Verified against aistudio.google.com/docs/pricing on 2026-12-10. Scheduled: from 2027-01-12 tokens written to the implicit cache bill at 1.25x input, unless the request sends cacheControl.mode OFF, which Radial Timeline does on every Gemini 4 request from that date; reads stay 0.05x. Google gave a date and no hour, so effectiveFrom is midnight UTC, the earlier of the two clocks Google bills by (UTC and Pacific): the cache goes off up to 8 hours early and no author pays a write. Source: Google AI Studio email 'Gemini 4 caching updates and pricing changes Jan 12, 2027', 2026-12-10. The pricing and caching pages still showed free writes that day."
+      "note": "Speed lane. Output includes thinking tokens. Implicit caching only (no explicit cache, so no storage charge); cache read is the implicit-hit rate. No promo, no long-context tier listed. Free tier available. Verified against aistudio.google.com/docs/pricing on 2026-12-17. Scheduled: from 2027-01-12 tokens written to the implicit cache bill at 1.25x input, unless the request sends cacheControl.mode OFF, which Radial Timeline does on every Gemini 4 request from that date; reads stay 0.05x. The published switch date has no hour. The plugin uses midnight UTC."
     }
   ]
 }

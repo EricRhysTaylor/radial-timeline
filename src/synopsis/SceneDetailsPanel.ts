@@ -8,7 +8,9 @@ import { scenePeople, type ScenePerson } from './scenePeople';
 import { bookNarrationMode } from '../utils/books';
 import { isPathInExplicitFolderScope } from '../utils/pathScope';
 import { buildChronologueSceneSequence, isBeatNote } from '../utils/sceneHelpers';
-import { mountPassageLookup } from '../sceneAnalysis/locatePassages';
+import { mountPassageLookup } from '../sceneAnalysis/PassageLinkModal';
+import { activeLinks } from '../sceneAnalysis/PulsePassageStore';
+import { getModelDisplayName } from '../utils/modelResolver';
 import { pulseLinesFrom, sections, roles } from '../sceneAnalysis/passageLookup';
 import { savedPulseLines } from '../sceneAnalysis/pulseLines';
 import { getActivePlanetaryProfile } from '../utils/planetaryTime';
@@ -30,7 +32,7 @@ import { SCENE_PIN_SHAPE, chronologuePin, sceneNavigation, previewBox, previewHi
 import { tracesHoveredScene, markChronologueSides, markSceneBorderHover } from './previewSides';
 import { pendingEditLines } from './pendingEdits';
 
-interface PulseReference { path: string; quote: string; context?: string; key?: string; verify?: (content: string) => Promise<boolean> }
+interface PulseReference { linker?: string; path: string; quote: string; context?: string; key?: string; verify?: (content: string) => Promise<boolean> }
 type PulseReferences = Partial<Record<SavedPulseKey, Record<string, PulseReference[]>>>;
 declare const __RT_PULSE_PASSAGES__: Record<string, PulseReferences> | undefined;
 
@@ -145,6 +147,8 @@ export class SceneDetails {
     private narrative: string[] = [];
     private wheelRadius = 0;
     private revision = 0;
+    private unwatchLookup?: () => void;
+
     private pinGeneration = 0;
     private activeQuote?: string;
     private readonly staleLinks = new Set<string>();
@@ -286,7 +290,7 @@ export class SceneDetails {
                 this.keydownHandler = undefined;
             }
             this.clearOutlines();
-            this.revision++;
+            this.resetDetails();
             this.scroll = this.body?.scrollTop ?? this.scroll;
             this.groups.clear();
             this.wheelRadius = 0;
@@ -316,7 +320,7 @@ export class SceneDetails {
     leave() {
         this.hoverPath = this.hovered = undefined;
         if (this.pinned) return;
-        this.revision++;
+        this.resetDetails();
         if (this.root) this.root.hidden = true;
         this.syncHost();
     }
@@ -672,6 +676,12 @@ export class SceneDetails {
         button(chip, 'x', t('ui.sceneDetails.clear'), () => this.view.plugin.clearSearch());
     }
 
+    private resetDetails() {
+        this.revision++;
+        this.unwatchLookup?.();
+        this.unwatchLookup = undefined;
+    }
+
     /** Redraw when the shown scene's properties changed, even if nothing on the wheel did. */
     refreshIfChanged() {
         const path = this.pinned?.path ?? this.hoverPath;
@@ -701,7 +711,7 @@ export class SceneDetails {
         this.drawn = drawnProperties(sceneData, path);
         const group = this.groups.get(path)?.[0];
         const color = group && resolveSubplotColorFromGroup(group);
-        this.revision++;
+        this.resetDetails();
         this.scroll = file ? this.body?.scrollTop ?? this.scroll : 0;
         this.userScrolled = false;
         const focused = root.contains(root.ownerDocument.activeElement);
@@ -948,7 +958,10 @@ export class SceneDetails {
             const quote = /^["“«「『]|["”»」』]$/u.test(ref.quote)
                 ? ref.quote
                 : t('ui.sceneDetails.quoted', { text: ref.quote });
-            setTooltip(action, [title, '', file.basename, quote].join('\n'), { placement: 'top' });
+            const method = ref.linker === 'script' ? t('settings.ai.config.textOnly') : ref.linker && getModelDisplayName(ref.linker);
+            const tooltip = [title, '', file.basename, quote];
+            if (method) tooltip.push('', t('sceneAnalysis.links.linkedBy', { method }));
+            setTooltip(action, tooltip.join('\n'), { placement: 'top' });
             const current = () => revision === this.revision && action.isConnected &&
                 !!this.pinned && vault.getFileByPath(ref.path) === file;
             const retire = () => {
@@ -981,16 +994,17 @@ export class SceneDetails {
         const revision = this.revision;
         const pinned = () => this.pinGeneration === generation && this.pinned === file && !!this.root &&
             (plugin.settings.showFullTripletAnalysis ?? true) === full;
-        const saved = await plugin.pulsePassages.load(file, pulseLinesFrom(scene), full);
+        const lines = pulseLinesFrom(scene);
+        const saved = await plugin.pulsePassages.load(file, lines, full);
         if (!pinned() || revision !== this.revision || !heading.isConnected) return;
         let linked = false;
         for (const finding of saved.findings) {
             const slot = slots.get(sections[roles.indexOf(finding.scene)] + finding.line);
             if (!slot) continue;
-            const refs = saved.record.links[finding.key]?.flatMap(ref => {
+            const refs = activeLinks(saved, finding.key).flatMap(ref => {
                 const target = saved.files[ref.scene];
                 return target ? [{
-                    path: target.path, quote: ref.quote, context: ref.context,
+                    path: target.path, quote: ref.quote, context: ref.context, linker: ref.linker,
                     key: [saved.version, finding.key, ref.scene, ref.context].join(':'),
                     verify: (content: string) => plugin.pulsePassages.verify(saved, ref.scene, target, content)
                 }] : [];
@@ -1001,9 +1015,7 @@ export class SceneDetails {
                 slot.prepend(actions);
             }
         }
-        mountPassageLookup(heading, plugin, file, saved, linked, pinned, () => {
-            if (pinned()) this.refresh();
-        });
+        this.unwatchLookup = mountPassageLookup(heading, plugin, file, lines, saved, linked, pinned);
     }
 
     private notes(body: HTMLElement, scene: TimelineItem, path: string, linked: boolean) {

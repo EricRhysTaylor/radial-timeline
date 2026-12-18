@@ -21,6 +21,7 @@ import type { SceneAnalysisService } from './SceneAnalysisService';
 import { ManageSubplotsModal } from '../modals/ManageSubplotsModal';
 import { ManuscriptOptionsModal, ManuscriptModalResult, type ManuscriptExportOutcome } from '../modals/ManuscriptOptionsModal';
 import { PlanetaryTimeModal } from '../modals/PlanetaryTimeModal';
+import { openBookManager } from '../view/WelcomeScreen';
 import { BookDesignerModal } from '../modals/BookDesignerModal';
 import { OnboardingModal } from '../modals/OnboardingModal';
 import { TimelineScaffoldModal } from '../modals/TimelineScaffoldModal';
@@ -158,8 +159,19 @@ export class CommandRegistrar {
         });
 
         this.plugin.addCommand({
+            id: 'open-book-designer',
+            name: t('designer.title'),
+            callback: () => { void this.plugin.openBookDesigner().catch(() => new Notice(t('sceneBuilder.unavailable'))); }
+        });
+        this.plugin.addCommand({
+            id: 'book-manager',
+            name: t('sceneBuilder.manager'),
+            callback: () => openBookManager(this.plugin)
+        });
+        this.plugin.addCommand({
+            // Preserve existing hotkeys for the original layout modal.
             id: 'book-designer',
-            name: t('commands.bookDesigner'),
+            name: t('sceneBuilder.title'),
             callback: () => {
                 new BookDesignerModal(this.app, this.plugin).open();
             }

@@ -260,10 +260,10 @@ describe('Pulse safety guards', () => {
 });
 
 describe('passage lookup scheduling', () => {
-    it('does not request links in an ordinary run without opt-in', async () => {
+    it('always schedules local links for successful saves without an AI choice', async () => {
         const s = setup();
         await processWithModal(s.plugin, s.vault, 'open', s.typedModal);
-        expect(linkSavedPulse).not.toHaveBeenCalled();
+        expect(linkSavedPulse).toHaveBeenCalledTimes(2);
     });
     it('schedules only saved analyses and passes the exact scene order and saved lines', async () => {
         const s = setup();

@@ -1,4 +1,4 @@
-import type { CanvasCard, StoryCanvasData } from './canvasSketches';
+import { canvasNodes, type CanvasCard, type StoryCanvasData } from './canvasSketches';
 import type { StoryMapScene } from './storyMapDiff';
 
 type Point = { x: number; y: number };
@@ -21,8 +21,8 @@ function rect(node: CanvasCard): Rect | null {
  * Missing scenes are allowed only when the visible neighbors identify one gap. */
 export function planCanvasTextDrop(data: StoryCanvasData, generated: StoryCanvasData, scenes: readonly StoryMapScene[], point: Point, vertical: boolean): CanvasTextDropTarget {
     if (![point.x, point.y].every(Number.isFinite)) return { kind: 'ambiguous', reason: 'invalidPosition' };
-    const generatedNodes = new Map((generated.nodes ?? []).map(node => [node.id, node]));
-    const nodes = data.nodes ?? [];
+    const generatedNodes = new Map(canvasNodes(generated).map(node => [node.id, node]));
+    const nodes = canvasNodes(data);
     const lanes = nodes.filter(node => {
         const original = generatedNodes.get(node.id);
         const bounds = rect(node);

@@ -467,13 +467,18 @@ export class OnboardingService {
   }
 
   /** One structured survey call establishing acts, subplot vocabulary, and scene classification. */
-  async survey(model: ManuscriptModel, options: { signal?: AbortSignal } = {}): Promise<SurveyResult | null> {
+  async survey(model: ManuscriptModel, options: Pick<ExtractOptions, 'signal' | 'onBatchStop'> = {}): Promise<SurveyResult | null> {
     const scenes = flattenScenes(model);
     if (scenes.length === 0) return null;
     // Naming subplots is a whole-book gestalt task — a representative SAMPLE of
     // openings is plenty, and keeping the prompt small (input AND, via the
     // one-field schema, output) is what makes the call reliable on a local model.
     const sampled = sampleEvenly(scenes, 30);
+    const checkFailure = (failure: BatchFailure): void => {
+      if (options.signal?.aborted) return;
+      const reason = new AiBatchGuard().recordFailure(failure);
+      if (reason) options.onBatchStop?.({ reason, message: announceBatchStop(reason) });
+    };
     const surveyInput = sampled.map((scene) => ({
       opening: openingWords(scene.rawText, 40),
     }));
@@ -490,11 +495,15 @@ export class OnboardingService {
         providerOverride: this.engineOverride,
         overrides: { ...OVERRIDES },
       });
-      if (result.aiStatus !== 'success' || !result.content) return null;
+      if (result.aiStatus !== 'success' || !result.content) {
+        checkFailure(result);
+        return null;
+      }
       const parsed = parseSurveyResult(result.content);
       return parsed.ok ? parsed.value : null;
-    } catch {
-      // Survey is best-effort context; extraction can proceed without it.
+    } catch (error) {
+      // Missing context is optional, but a blocked account stops the book.
+      checkFailure(batchFailureFromError(error));
       return null;
     }
   }

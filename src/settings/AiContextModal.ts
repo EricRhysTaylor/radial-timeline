@@ -48,7 +48,7 @@ export class AiContextModal extends Modal {
             modalEl.classList.add('ert-ui', 'ert-scope--modal', 'ert-modal-shell', 'ert-modal--ai-context');
         }
         titleEl.setText('');
-        contentEl.addClass('ert-modal-container', 'ert-modal--aiContext', 'ert-stack');
+        contentEl.addClass('ert-modal-container', 'ert-stack');
 
         const hero = createModalBar(contentEl, 'ert-modal-header');
         hero.createDiv({ cls: 'ert-modal-title', text: t('ui.aiContextModal.title') });
@@ -58,17 +58,16 @@ export class AiContextModal extends Modal {
         });
 
         // Info section
-        const infoEl = contentEl.createDiv({ cls: 'ert-field-note ert-ai-context-info' });
+        const infoEl = contentEl.createDiv({ cls: 'ert-field-note' });
         infoEl.setText(t('ui.aiContextModal.info'));
 
         // Template selector row
         const selectorRow = contentEl.createDiv({ cls: 'ert-row' });
         selectorRow.createDiv({ cls: 'ert-label', text: t('ui.aiContextModal.templateLabel') });
         const selectorControl = selectorRow.createDiv({ cls: 'ert-control' });
-        const selectorInputRow = selectorControl.createDiv({ cls: 'ert-ai-context-selector-row' });
-        
+
         // Dropdown for template selection
-        this.dropdownComponent = new DropdownComponent(selectorInputRow);
+        this.dropdownComponent = new DropdownComponent(selectorControl);
         this.dropdownComponent.selectEl.addClass('ert-input');
         this.updateDropdownOptions();
         this.dropdownComponent.setValue(this.currentTemplateId);
@@ -93,9 +92,8 @@ export class AiContextModal extends Modal {
         // Template management buttons row
         const templateActionsRow = contentEl.createDiv({ cls: 'ert-row' });
         templateActionsRow.createDiv({ cls: 'ert-label', attr: { 'aria-hidden': 'true' } });
-        const templateActionsControl = templateActionsRow.createDiv({ cls: 'ert-control' });
-        const buttonRow = templateActionsControl.createDiv({ cls: 'ert-ai-context-button-row' });
-        
+        const buttonRow = templateActionsRow.createDiv({ cls: 'ert-control ert-ai-context-button-row' });
+
         // New Template button
         new ButtonComponent(buttonRow)
             .setButtonText(t('ui.aiContextModal.newButton'))
@@ -118,12 +116,12 @@ export class AiContextModal extends Modal {
             .onClick(() => { void this.deleteTemplate(); });
 
         // Editor row
-        const editorRow = contentEl.createDiv({ cls: 'ert-row ert-row--wideControl' });
+        const editorRow = contentEl.createDiv({ cls: 'ert-row' });
         editorRow.createDiv({ cls: 'ert-label', text: t('ui.aiContextModal.promptLabel') });
         const editorControl = editorRow.createDiv({ cls: 'ert-control' });
 
         // Textarea for editing prompt
-        this.textareaEl = editorControl.createEl('textarea', { cls: 'ert-textarea ert-ai-context-textarea' });
+        this.textareaEl = editorControl.createEl('textarea', { cls: 'ert-textarea' });
         this.textareaEl.placeholder = t('ui.aiContextModal.promptPlaceholder');
         
         // Track changes

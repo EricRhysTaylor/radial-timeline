@@ -6820,10 +6820,15 @@ export class InquiryView extends ItemView {
                 const submittedAt = new Date();
                 let result: InquiryResult;
                 let trace: InquiryRunTrace;
+                let declinedSplit = false;
                 try {
                     const runOutput = await this.runner.runWithTrace(runnerInput, {
                         shouldAbort: () => this.isOmnibusStopRequested(),
-                        confirmChunkedRun: this.confirmChunkedRun
+                        confirmChunkedRun: async details => {
+                            const confirmed = await this.confirmChunkedRun(details);
+                            declinedSplit = !confirmed;
+                            return confirmed;
+                        }
                     });
                     result = runOutput.result;
                     trace = runOutput.trace;
@@ -6876,6 +6881,12 @@ export class InquiryView extends ItemView {
                     modal.notePassResult(shownIndex, total, probe, cacheDecision.health);
                     modal.noteRunningCost(costAcc);
                     modal.updateProgress(shownIndex, total, zoneLabel, question.label, t('ui.inquiryView.writingBriefLog'));
+                }
+
+                // Count the paid cut-off call, but leave this question available on resume.
+                if (declinedSplit) {
+                    aborted = true;
+                    break;
                 }
 
                 const completedAt = new Date();

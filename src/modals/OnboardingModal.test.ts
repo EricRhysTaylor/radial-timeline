@@ -28,6 +28,7 @@ vi.mock('../../tests/mocks/obsidian', async (importOriginal) => {
     onChange() { return this; }
     setButtonText() { return this; }
     setCta() { return this; }
+    setDestructive() { return this; }
     setDisabled() { return this; }
     onClick() { return this; }
   }
@@ -51,6 +52,7 @@ type PrepareHarness = {
   selectSourceFolder(folder: string): Promise<void>;
   contentEl: object;
   showPreflight(): Promise<void>;
+  runExtraction(): Promise<void>;
   showExistingBook(folder: string, registered: object | null, sceneCount: number): void;
   renderBusy(): void;
   renderStageHeader(): void;
@@ -78,6 +80,27 @@ function modal(app: App = vault(), settings: object = {}): PrepareHarness {
 }
 describe('onboarding AI opt-in', () => {
   beforeEach(() => vi.clearAllMocks());
+  it('keeps a stopped survey resumable without starting extraction', async () => {
+    const harness = modal();
+    const extractScenes = vi.fn();
+    const persistSession = vi.fn();
+    const survey = vi.fn(async (_model, options) => {
+      options.onBatchStop({ reason: 'spend_cap', message: 'Spending cap reached.' });
+      return null;
+    });
+    const activity = new AiActivity();
+    harness.plugin = { aiActivity: activity };
+    Object.assign(harness, {
+      model: { chapters: [{ scenes: [{ rawText: 'A scene.' }] }] }, aiAvailable: true,
+      service: { survey, extractScenes }, persistSession, renderMessage: vi.fn()
+    });
+    await harness.runExtraction();
+    expect(survey).toHaveBeenCalledOnce();
+    expect(extractScenes).not.toHaveBeenCalled();
+    expect(persistSession).toHaveBeenCalledWith('confirm');
+    // The status bar icon keeps why the survey stopped.
+    expect(activity.unseen()).toMatchObject({ name: 'Manuscript import', outcome: 'stoppedItself', reason: 'spend_cap' });
+  });
   it('imports without probing AI or refreshing prompts even when providers are available', async () => {
     const harness = modal();
     await harness.showPreflight();

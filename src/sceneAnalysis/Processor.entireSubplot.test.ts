@@ -3,9 +3,11 @@ import type { Vault, TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import type { SceneAnalysisProcessingModal } from '../modals/SceneAnalysisProcessingModal';
 import type { SceneData } from './types';
+import { linkSavedPulse } from './locatePassages';
 import { processEntireSubplotWithModalInternal, processSubplotWithModal } from './Processor';
 
 const { getAllSceneData, provider } = vi.hoisted(() => ({ getAllSceneData: vi.fn(), provider: vi.fn() }));
+vi.mock('./locatePassages', () => ({ linkSavedPulse: vi.fn() }));
 vi.mock('./aiProvider', () => ({ callAiProvider: provider, PulseRunStoppedError: class extends Error {} }));
 vi.mock('./FileUpdater', () => ({ updateSceneAnalysis: vi.fn(async () => true), setSceneAnalysisReviewWarning: vi.fn() }));
 vi.mock('./data', () => ({
@@ -67,6 +69,7 @@ describe('entire-subplot Pulse neighbors', () => {
             ['1', '3', 'N/A']
         ]);
         expect(provider).toHaveBeenCalledTimes(2);
+        expect(linkSavedPulse).toHaveBeenCalledTimes(2);
         // Each scene's Pulse reaches the save step, with no error on the way.
         expect(s.modal.addError).not.toHaveBeenCalled();
         expect(s.modal.updateProgress).toHaveBeenCalledTimes(2);
@@ -74,5 +77,6 @@ describe('entire-subplot Pulse neighbors', () => {
         const flagged = setup();
         await processSubplotWithModal(flagged.plugin, flagged.vault, 'Romance', flagged.typedModal);
         expect(tripletsShown(flagged.modal)).toEqual(entire);
+        expect(linkSavedPulse).toHaveBeenCalledTimes(4);
     });
 });

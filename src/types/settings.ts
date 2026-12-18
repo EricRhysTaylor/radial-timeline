@@ -4,6 +4,7 @@ import type { DesignedStyleSpec } from '../publishing/designedStyle';
 import type { ImportedTemplateCheckRecord } from '../publishing/importedTemplateCheck';
 import type { GossamerRunTiming } from '../gossamer/runTiming';
 import type { StoryMapProvenance } from '../timetable/storyMapProvenance';
+import type { PassageChoice } from '../sceneAnalysis/passageModels';
 import type { PlanetLook } from '../utils/planetLook';
 
 export type AiContextTemplate = AIRoleTemplate;
@@ -28,6 +29,12 @@ export interface BookDesignerSceneAssignment {
 }
 
 export interface BookDesignerTemplate {
+    /** Layouts saved before Scene Builder always created scenes. */
+    entryKind?: 'Sketch' | 'Scene';
+    /** Older layouts may intentionally assign a low scene number to a later act. */
+    numberByAct?: boolean;
+    /** Zero-based scene offsets. Titles and destination folders belong to the book. */
+    chapterStarts?: number[];
     id: string;
     name: string;
     templateType: 'base' | 'advanced';
@@ -1487,6 +1494,8 @@ export interface RadialTimelineSettings {
     enableManuscriptRippleRename?: boolean;
     enableHoverDebugLogging?: boolean;
     showFullTripletAnalysis?: boolean;
+    /** Initial passage choice in the Pulse run dialog. Text search is the default and backs up failed AI lookups. */
+    pulsePassageDefault?: PassageChoice;
     sortByWhenDate?: boolean;
     /**
      * How subplot rings lay their scenes out against the all-scenes outer ring.

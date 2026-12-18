@@ -146,6 +146,7 @@ import { PanelFocusModal } from './PanelFocusModal';
 import { showBeatOrderNotice } from './beatOrderNotice';
 import { modeAllowsSceneDrag, sortNoticeHelpKeys, timetableModeColumns, timetableModeState, timetableNarrativeOrder, timetableBeatDropIndex, type TimetableBeatOrder } from './timetablePlacement';
 import { orderSketches, planSketchActDrop, planSketchDrop, sketchAnchor, type PlacementItem, type PlacementProblem, type SketchDropPlan, type SketchPlacement } from './sketchPlacement';
+import { designerSession } from './designerSession';
 import { DesignerPanel } from './DesignerPanel';
 import { bookPlacementItems } from './canvasBookCards';
 import { readSceneId } from '../utils/sceneIds';
@@ -524,7 +525,7 @@ export class TimetableView extends BasesView {
             const toggle = evt.targetNode?.instanceOf(Element) ? evt.targetNode.closest<HTMLElement>('.ert-timetable__group-toggle') : null;
             if (!toggle) return;
             evt.preventDefault();
-            this.toggleGroup(toggle.dataset.groupId ?? '');
+            this.toggleGroup(toggle.dataset.groupId);
         });
         // Esc clears picked rows wherever focus is (after a bulk menu or a row click it sits on the page).
         // On the app's scope, so an open menu or dialog takes Esc first.
@@ -620,10 +621,12 @@ export class TimetableView extends BasesView {
      * An empty Synopsis or Summary says so rather than showing nothing.
      */
     private controlText(control: HTMLElement, shift: boolean): string {
-        const item = this.rowItems.get(control.closest<HTMLElement>('tr')?.dataset.path ?? '');
+        const path = control.closest<HTMLElement>('tr')?.dataset.path;
+        if (!path) return '';
+        const item = this.rowItems.get(path);
         if (!item) return '';
         const vitals = sceneVitals(item.frontmatter, this.plugin.settings, new Date());
-        if (control.dataset.peek === 'pending') return vitals.pending ?? '';
+        if (control.dataset.peek === 'pending') return vitals.pending ?? ''; // SAFE: No pending edits means there is no peek text.
         if (shift) return vitals.summary ?? t('ui.timetable.summaryEmpty');
         return vitals.synopsis ?? t('ui.timetable.synopsisEmpty');
     }
@@ -717,9 +720,9 @@ export class TimetableView extends BasesView {
     private measureColumn(table: HTMLElement, property: BasesPropertyId): number {
         const header = table.querySelector<HTMLElement>(`th[data-property="${CSS.escape(property)}"]`);
         const inner = header?.querySelector<HTMLElement>('.ert-timetable__prop-head-inner');
-        if (!header || !inner || header.clientWidth === 0) return 0;
+        if (!header?.dataset.col || !inner || header.clientWidth === 0) return 0;
         let widest = contentWidth(inner) + horizontalPadding(header);
-        const cells = table.querySelectorAll<HTMLElement>(`td[data-col="${header.dataset.col ?? ''}"]`);
+        const cells = table.querySelectorAll<HTMLElement>(`td[data-col="${CSS.escape(header.dataset.col)}"]`);
         const padding = cells.length > 0 ? horizontalPadding(cells[0]) : 0;
         cells.forEach(cell => { widest = Math.max(widest, contentWidth(cell) + padding); });
         return clampFittedWidth(widest + 1);
@@ -760,7 +763,7 @@ export class TimetableView extends BasesView {
             if (sizes[property] !== undefined || !this.isFittable(property)) return;
             const width = this.measureColumn(table, property);
             if (width === 0) return;
-            const fitted = Math.max(width, this.autoWidths.get(property) ?? 0);
+            const fitted = Math.max(width, this.autoWidths.get(property) ?? width);
             this.autoWidths.set(property, fitted);
             col.setCssProps({ '--ert-timetable-col-width': `${fitted}px` });
         });
@@ -858,7 +861,7 @@ export class TimetableView extends BasesView {
             badge: { text: t('ui.timetable.viewName'), icon: 'table-2' },
         });
         if (!confirmed) return;
-        const frontmatters = (this.data?.data ?? []).map(entry => app.metadataCache.getFileCache(entry.file)?.frontmatter);
+        const frontmatters = this.tableEntries().map(entry => app.metadataCache.getFileCache(entry.file)?.frontmatter);
         const order = tableColumns(settings, countColumnFill(frontmatters, settings)).timetable;
         let found = false;
         try {
@@ -971,7 +974,7 @@ export class TimetableView extends BasesView {
     /** Follow the timeline (the default), or pin the table to one mode. */
     private showModeMenu(anchor: HTMLElement): void {
         const menu = new Menu();
-        const timeline = currentTimelineMode()?.mode ?? this.plugin.settings.currentMode ?? 'narrative';
+        const timeline = currentTimelineMode()?.mode ?? this.plugin.settings.currentMode ?? 'narrative'; // SAFE: New books open in narrative mode before a timeline has been shown.
         menu.addItem(item => item
             .setTitle(checkedTitle(t('ui.timetable.modeFollowItem', { mode: modeName(timeline) }), this.modePin === null))
             .setIcon('link')
@@ -1095,7 +1098,7 @@ export class TimetableView extends BasesView {
         this.claimLens = false;
         const { app, settings } = this.plugin;
         const bookFolders = settings.books.map(book => book.sourceFolder);
-        const paths = new Set((this.data?.data ?? [])
+        const paths = new Set(this.tableEntries()
             .filter(entry => entry.file.extension === 'md')
             .filter(entry => belongsInTimetable(buildTableRow(entry.file.path, entry.file.basename, app.metadataCache.getFileCache(entry.file)?.frontmatter, settings), bookFolders))
             .map(entry => entry.file.path));
@@ -1159,7 +1162,7 @@ export class TimetableView extends BasesView {
             menu.showAtMouseEvent(evt);
             return;
         }
-        const rings = (this.rings?.order ?? []).filter(name => name !== 'Backdrop' && name !== 'MicroBackdrop');
+        const rings = this.subplotNames();
         const frontmatter: Record<string, unknown> | undefined = this.plugin.app.metadataCache.getFileCache(file)?.frontmatter;
         const subplots = buildTableRow(file.path, file.basename, frontmatter, this.plugin.settings).subplots;
         const primary = subplots[0];
@@ -1174,9 +1177,19 @@ export class TimetableView extends BasesView {
         }, evt);
     }
 
+    private tableEntries(): BasesEntry[] {
+        return this.data?.data ?? []; // SAFE: Bases can deliver its initial query after the view opens.
+    }
+
+    private subplotNames(): string[] {
+        if (!this.rings) return [];
+        return this.rings.order.filter(name => name !== 'Backdrop' && name !== 'MicroBackdrop');
+    }
+
     private referenceAt(target: EventTarget | null): TimeReference | undefined {
         const row = elementOf(target)?.closest<HTMLElement>('.ert-time-reference-row[data-reference-key]') ?? null;
-        const item = this.rowItems.get(row?.dataset.sourcePath ?? '');
+        if (!row?.dataset.sourcePath) return undefined;
+        const item = this.rowItems.get(row.dataset.sourcePath);
         return item ? readTimeReferences(item.frontmatter?.[TIME_REFERENCES_KEY], item.row.path).references.find(ref => ref.key === row?.dataset.referenceKey) : undefined;
     }
 
@@ -1199,13 +1212,14 @@ export class TimetableView extends BasesView {
         const manage = target.closest<HTMLElement>('[data-time-reference-manage]');
         if (manage) {
             evt.stopPropagation();
-            const item = this.rowItems.get(manage.dataset.timeReferenceManage ?? '');
+            if (!manage.dataset.timeReferenceManage) return;
+            const item = this.rowItems.get(manage.dataset.timeReferenceManage);
             if (item) manageTimeReferences(this.plugin, item.entry.file);
             return;
         }
         const toggle = target.closest<HTMLElement>('.ert-timetable__group-toggle');
         if (toggle) {
-            this.toggleGroup(toggle.dataset.groupId ?? '');
+            this.toggleGroup(toggle.dataset.groupId);
             return;
         }
         const switchBook = target.closest<HTMLElement>('.ert-timetable__notice button');
@@ -1389,7 +1403,7 @@ export class TimetableView extends BasesView {
                 menu.addItem(item => item.setTitle(t('ui.timetable.noAct')).onClick(() => writeAct(others, null, t('ui.timetable.noAct'))));
             }
         } else if (kind === 'ring-add' || kind === 'ring-remove') {
-            const rings = (this.rings?.order ?? []).filter(name => name !== 'Backdrop' && name !== 'MicroBackdrop');
+            const rings = this.subplotNames();
             const inUse = new Set(items.filter(item => item.row.kind === 'scene').flatMap(item => item.row.subplots));
             const choices = kind === 'ring-add' ? rings : rings.filter(name => inUse.has(name));
             const mappings = getActiveFrontmatterMappings(this.plugin.settings);
@@ -1471,7 +1485,7 @@ export class TimetableView extends BasesView {
         const { type, name } = parsePropertyId(property);
         if (type !== 'note') return [];
         const { app, settings } = this.plugin;
-        return (this.data?.data ?? []).filter(entry => entry.file.extension === 'md').map(entry => {
+        return this.tableEntries().filter(entry => entry.file.extension === 'md').map(entry => {
             const fm: Record<string, unknown> | undefined = app.metadataCache.getFileCache(entry.file)?.frontmatter;
             const row = buildTableRow(entry.file.path, entry.file.basename, fm, settings);
             return { path: row.path, kind: row.kind, value: readFrontmatterProperty(fm, name), complete: normalizeStatus(readFrontmatterProperty(fm, authorKeyFor('Status', settings))) === 'Completed' };
@@ -1533,7 +1547,7 @@ export class TimetableView extends BasesView {
             // A scene sits in one date group, so periods only ever add up.
             matches: saved.grouping ? [] : coloringMatches(picks.length, plan.multiValue),
             setMatch: next => this.saveColoring({ ...saved, match: next }),
-            grouping: saved.grouping?.kind ?? 'categories',
+            grouping: saved.grouping?.kind ?? 'categories', // SAFE: Older views predate custom grouping and used categories.
             groupingLabel: saved.grouping?.kind === 'range' ? `${saved.grouping.start} – ${saved.grouping.end}` : saved.grouping ? t(`ui.timetable.colorKey.group.${saved.grouping.kind}`) : '',
             picks,
             togglePick: value => this.saveColoring({ ...saved, picks: toggledPicks(picks, value) }),
@@ -1784,7 +1798,8 @@ export class TimetableView extends BasesView {
         if (moved) this.render();
     }
 
-    private toggleGroup(id: string): void {
+    private toggleGroup(id: string | undefined): void {
+        if (!id) return;
         if (this.collapsed.has(id)) this.collapsed.delete(id);
         else this.collapsed.add(id);
         this.render();
@@ -1858,7 +1873,7 @@ export class TimetableView extends BasesView {
             const items = toItems(group.entries);
             const act = this.groupAct(group, items);
             const label = act !== undefined ? this.actLabel(act) : (group.hasKey() && group.key ? group.key.toString() : t('ui.timetable.noValue'));
-            return { id: `group:${index}:${group.key?.toString() ?? ''}`, label, act, items };
+            return { id: `group:${index}:${group.key?.toString() ?? ''}`, label, act, items }; // SAFE: The index still identifies a group without a key.
         }).filter(group => group.items.length > 0);
     }
 
@@ -1930,7 +1945,7 @@ export class TimetableView extends BasesView {
     private bookIdsInView(): string[] {
         const books = this.plugin.settings.books;
         const ids = new Set<string>();
-        for (const entry of this.data?.data ?? []) {
+        for (const entry of this.tableEntries()) {
             const id = getBookIdForPath(books, entry.file.path);
             if (id) ids.add(id);
         }
@@ -2004,7 +2019,7 @@ export class TimetableView extends BasesView {
         const mode: ModeContext = { state, chronologue, running };
 
         const scrollParent = this.rootEl.parentElement;
-        const scrollTop = scrollParent?.scrollTop ?? 0;
+        const scrollTop = scrollParent?.scrollTop ?? 0; // SAFE: A new pane starts at the top.
         this.rootEl.empty();
         this.rootEl.toggleClass('is-outline-layout', outline);
         // The peek's cell is gone; refindPeekCell brings it back once the rows are drawn.
@@ -2175,8 +2190,10 @@ export class TimetableView extends BasesView {
             if (item.row.kind !== 'scene') continue;
             const count = Number(readFrontmatterProperty(item.frontmatter, authorKeyFor('Words', settings)));
             if (!Number.isFinite(count) || count <= 0) continue;
-            const book = getBookIdForPath(books, item.row.path) ?? '';
-            words.set(book, [...(words.get(book) ?? []), count]);
+            const book = getBookIdForPath(books, item.row.path) ?? ''; // SAFE: Unassigned scenes share their own median outside every book.
+            const counts = words.get(book);
+            if (counts) counts.push(count);
+            else words.set(book, [count]);
         }
         const wordMedians = new Map<string, number>();
         for (const [book, counts] of words) {
@@ -2393,12 +2410,19 @@ export class TimetableView extends BasesView {
 
     private defaultLayout?: TimetableLayout;
     private currentLayout(): TimetableLayout {
-        this.defaultLayout ??= this.tableLeaf() ? layoutMemory(this.plugin.app).layout : 'table';
+        const leaf = this.tableLeaf();
+        if (leaf) {
+            const state = designerSession(leaf);
+            if (state.outlinePath && state.outlinePath === this.tableFile()?.path) return 'outline';
+        }
+        this.defaultLayout ??= leaf ? layoutMemory(this.plugin.app).layout : 'table';
         return resolveLayout(this.config.get('outline'), this.config.get('panels'), this.defaultLayout);
     }
 
     /** Switch the presentation while retaining the same Bases view and filters. */
     public setLayout(layout: TimetableLayout): void {
+        const leaf = this.tableLeaf();
+        if (leaf) designerSession(leaf).outlinePath = undefined;
         this.config.set('outline', layout === 'outline');
         this.config.set('panels', layout === 'panels');
         this.render();
@@ -2507,7 +2531,9 @@ export class TimetableView extends BasesView {
             const booksInTable = this.bookIdsInView();
             const panel = this.panelEvents.addChild(new DesignerPanel(this.plugin, this.rootEl,
                 current,
-                booksInTable.length === 1 ? booksInTable[0] : undefined,
+                booksInTable.length === 1 ? booksInTable[0] : !booksInTable.length
+                    ? Object.entries(this.plugin.settings.timetableFiles || {}).find(([,f]) => f.path === this.tableFile()?.path)?.[0]
+                    : undefined,
                 () => Boolean(this.panelEditing || [...this.drawers.values()].some(drawer => drawer.isEditing()))));
             panel.mount(toolbar);
         }
@@ -2996,7 +3022,7 @@ export class TimetableView extends BasesView {
 
     private renderPanels(groups: TableGroup[], mode: ModeContext, allItems: TableItem[]): void {
         const imageFiles = this.plugin.app.vault.getFiles();
-        const imageSelections = storyCharacterSelections(this.plugin, imageFiles, this.plugin.settings.storyImageStrategy ?? 'distinctive');
+        const imageSelections = storyCharacterSelections(this.plugin, imageFiles, this.plugin.settings.storyImageStrategy ?? 'distinctive'); // SAFE: Preserve the portrait selection used before this preference existed.
         const layout = this.rings ? buildRingLayout(this.rings.order, this.rings.own, allItems.map(item => item.row)) : null;
         const keep = new Set<string>();
         const list = this.rootEl.createDiv({ cls: 'ert-timetable-panels' });
@@ -3353,8 +3379,8 @@ export class TimetableView extends BasesView {
                         if (!reader.isConnected || this.flippedScenePath !== row.path) return;
                         renderReaderText(reader, snapshot.slice(sceneBodyStart(snapshot)), this.plugin.app, entry.file);
                         ready = true;
-                        reader.scrollTop = this.sceneReaderScroll.get(row.path) ?? 0;
-                        rail?.load(reader.textContent ?? '');
+                        reader.scrollTop = this.sceneReaderScroll.get(row.path) ?? 0; // SAFE: The first visit starts at the beginning of the scene.
+                        rail?.load(reader.textContent);
                     };
                     const show = (visible: boolean) => {
                         highlightReaderSentence(reader, null);
@@ -3378,7 +3404,7 @@ export class TimetableView extends BasesView {
                     this.panelEvents?.registerDomEvent(reader, 'pointermove', (evt: PointerEvent) => {
                         if (!ready || evt.pointerType === 'touch') return;
                         const offset = readerOffset(reader, evt.clientX, evt.clientY);
-                        highlightReaderSentence(reader, offset === null ? null : readerSentence(reader.textContent ?? '', offset));
+                        highlightReaderSentence(reader, offset === null ? null : readerSentence(reader.textContent, offset));
                     });
                     this.panelEvents?.registerDomEvent(reader, 'pointerleave', () => highlightReaderSentence(reader, null));
                     this.panelEvents?.register(() => highlightReaderSentence(reader, null));
@@ -3388,7 +3414,7 @@ export class TimetableView extends BasesView {
                         if (!ready || (selection?.anchorNode && reader.contains(selection.anchorNode) && selection.toString())) return;
                         const offset = readerOffset(reader, evt.clientX, evt.clientY);
                         if (offset === null) return;
-                        const sentence = readerSentence(reader.textContent ?? '', offset);
+                        const sentence = readerSentence(reader.textContent, offset);
                         const bodyStart = sceneBodyStart(snapshot);
                         void openScenePopout(this.plugin.app, entry.file, panel.ownerDocument, snapshot, bodyStart + (sentence?.start ?? offset), sentence ? bodyStart + sentence.end : undefined)
                             .then(opened => { if (!opened) return load(); })
@@ -3427,7 +3453,7 @@ export class TimetableView extends BasesView {
             const link = raw.trim().replace(/^!?\[\[/, '').replace(/\]\]$/, '');
             const [path, alias] = link.split('|');
             const character = this.plugin.app.metadataCache.getFirstLinkpathDest(path.trim(), scenePath);
-            const image = resolveStoryPortrait(this.plugin.app, scenePath, raw, imageFiles ?? []);
+            const image = resolveStoryPortrait(this.plugin.app, scenePath, raw, imageFiles ?? []); // SAFE: A vault without indexed images has no portrait candidates.
             const imageUrl = image ? this.plugin.app.vault.getResourcePath(image) : null;
             const imagePath = image?.path ?? null;
             return { name: (alias ?? path).trim(), image: imageUrl, imagePath, file: character };
@@ -4132,7 +4158,7 @@ export class TimetableView extends BasesView {
             cls: 'ert-timetable__chip-text',
             attr: { x: '20', y: '11.5', 'text-anchor': 'middle', 'dominant-baseline': 'central' },
         });
-        label.textContent = row.prefix ?? '–';
+        label.textContent = row.prefix ?? '–'; // SAFE: A dash marks an unnumbered row.
         tooltip(chip, this.chipTooltip(row, frontmatter, today), 'right');
         if (row.kind === 'scene') {
             chip.addClass('ert-timetable__pick');
@@ -4234,7 +4260,7 @@ export class TimetableView extends BasesView {
             case 'beat': return t('ui.timetable.beatRow');
             case 'sketch': return t('ui.timetable.sketchRow');
             case 'unclassed': return t('ui.timetable.unclassedRow');
-            case 'otherClass': return t('ui.timetable.otherClassRow', { className: row.className ?? '' });
+            case 'otherClass': return t('ui.timetable.otherClassRow', { className: row.className ?? '' }); // SAFE: An unnamed class has no text to interpolate.
         }
     }
 
@@ -4288,7 +4314,7 @@ export class TimetableView extends BasesView {
     /** Gossamer: a beat's latest score for the selected signal, its change, and its expected range. */
     private renderGossamerScore(cell: HTMLElement, frontmatter: Record<string, unknown> | undefined): void {
         const badge = cell.createSpan({ cls: 'ert-timetable__gossamer' });
-        const latest = latestGossamerScore(frontmatter ?? {}, this.plugin.gossamerSelectedSignal);
+        const latest = latestGossamerScore(frontmatter ?? {}, this.plugin.gossamerSelectedSignal); // SAFE: A note with no metadata has no saved score.
         if (!latest) {
             badge.addClass('is-empty');
             badge.setText(t('ui.timetable.gossamerNotScored'));

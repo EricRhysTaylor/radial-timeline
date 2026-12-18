@@ -31,7 +31,7 @@ Pulse Update:             # AI-generated scene pulse analysis flag
 Summary Update:           # Summary scene refresh flag
 ```
 
-Book Designer and Note create generate the core scaffold above. `ID` is inserted automatically for stable scene citations, and the advanced properties editor can maintain the current core and advanced field order.
+Scene Builder and Note create generate the core scaffold above. `ID` is inserted automatically for stable scene citations, and the advanced properties editor can maintain the current core and advanced field order.
 
 New scenes get an empty `Time zone` line right after `When`. Leave it empty for a scene that happens where the book does. **Save** in the **Scene time** window fills it from **Where**. A scene without the line reads its time the same way as one with it empty, so you never need to add it to older scenes. See [Edit scene time](Scene-Time#edit-scene-time).
 

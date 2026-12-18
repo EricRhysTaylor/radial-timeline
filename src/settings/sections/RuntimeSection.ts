@@ -7,7 +7,7 @@ import { withAccessibleLabel, withTooltip } from '../../utils/domTooltip';
  * Runtime Estimation Settings Section
  */
 
-import { App, Setting, TextComponent, DropdownComponent, Modal, ButtonComponent } from 'obsidian';
+import { App, Setting, TextComponent, DropdownComponent } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import type { RuntimeContentType, RuntimeRateProfile } from '../../types';
 import { addWikiLink, applyErtHeaderLayout } from '../wikiLink';
@@ -15,7 +15,7 @@ import { t } from '../../i18n';
 import { ERT_CLASSES } from '../../ui/classes';
 import { fitSelectToSelectedLabel } from '../selectSizing';
 import { runtimeRatesFromSettings } from '../../utils/runtimeEstimator';
-import { createModalBar } from '../../ui/modalBar';
+import { NamePromptModal } from '../../ui/NamePromptModal';
 
 interface SectionParams {
     app: App;
@@ -362,56 +362,18 @@ export function renderRuntimeSection({ plugin, containerEl }: SectionParams): vo
                 btn.setDisabled(!selectedProfile);
                 btn.onClick(() => {
                     if (!selectedProfile) return;
-                    const modal = new Modal(plugin.app);
-                    const { modalEl, contentEl } = modal;
-                    modalEl.classList.add('ert-ui', 'ert-scope--modal', 'ert-modal-shell', 'ert-modal-shell--sm');
-                    modalEl.classList.add(ERT_CLASSES.ROOT);
-                    contentEl.addClass('ert-modal-container', 'ert-stack');
-
-                    const header = createModalBar(contentEl, 'ert-modal-header');
-                    header.createDiv({ cls: 'ert-modal-title', text: t('settings.runtime.profile.renameTitle') });
-
-                    const inputContainer = contentEl.createDiv({ cls: 'ert-search-input-container' });
-                    const inputEl = inputContainer.createEl('input', {
-                        type: 'text',
-                        value: selectedProfile.label || '',
-                        cls: 'ert-input ert-input--full'
-                    });
-
-                    window.setTimeout(() => {
-                        inputEl.focus();
-                        inputEl.select();
-                    }, 10);
-
-                    const submit = async () => {
-                        const trimmed = inputEl.value.trim();
-                        if (!trimmed) return;
-                        await updateProfile((p) => { p.label = trimmed; });
-                        modal.close();
-                        renderHeader();
-                        renderDetails();
-                    };
-
-                    // SAFE: Modal classes don't have registerDomEvent; modal cleanup handles this
-                    inputEl.addEventListener('keydown', (e) => {
-                        if (e.key === 'Enter') {
-                            e.preventDefault();
-                            void submit();
-                        } else if (e.key === 'Escape') {
-                            modal.close();
-                        }
-                    });
-
-                    const buttonRow = contentEl.createDiv({ cls: 'ert-modal-actions' });
-                    new ButtonComponent(buttonRow)
-                        .setButtonText(t('settings.runtime.profile.cancelButton'))
-                        .onClick(() => modal.close());
-                    new ButtonComponent(buttonRow)
-                        .setButtonText(t('settings.runtime.profile.okButton'))
-                        .setCta()
-                        .onClick(() => submit());
-
-                    modal.open();
+                    new NamePromptModal(plugin.app, {
+                        title: t('settings.runtime.profile.renameTitle'),
+                        initialValue: selectedProfile.label || '',
+                        cancelLabel: t('settings.runtime.profile.cancelButton'),
+                        actionLabel: t('settings.runtime.profile.okButton'),
+                        emptyNotice: null,
+                        onSubmit: async name => {
+                            await updateProfile(profile => { profile.label = name; });
+                            renderHeader();
+                            renderDetails();
+                        },
+                    }).open();
                 });
             });
 

@@ -136,7 +136,7 @@ export function createSnapshot(
 ): TimelineSnapshot {
     // A failed run can write only a warning, and a retry can replace just
     // the neighbors. These changes affect the details, not the SVG.
-    const pulseContext = [String(settings.showFullTripletAnalysis ?? true)];
+    const pulseContext = [String(settings.showFullTripletAnalysis !== false)];
     // Create a structural hash for fields that affect scene presence, ordering, geometry, labels, or layout.
     const sceneHash = scenes
         .map(s => {
@@ -155,7 +155,10 @@ export function createSnapshot(
                 // The real moment orders the Chronologue; the scene's own clock is its Local clock label.
                 typeof s.moment === 'number' ? String(s.moment) : '',
                 // Whether the book has a home decides which clock the labels show ("local only" without one).
-                s.clock ? `${s.clock.away ? 'away' : 'home'}:${s.clock.home.kind}:${zoneName(s.clock.zone) ?? ''}:${zoneName(s.clock.home) ?? ''}:${s.clock.placeName ?? ''}:${s.clock.local.getTime()}` : '',
+                s.clock ? [
+                    s.clock.away ? 'away' : 'home', s.clock.home.kind,
+                    zoneName(s.clock.zone), zoneName(s.clock.home), s.clock.placeName, s.clock.local.getTime()
+                ].join(':') : '',
                 // A scene on another world reads on the home clock, so its world zone is its only trace here.
                 s.clock?.world ? `${s.clock.world.worldId}:${s.clock.world.zone}:${s.clock.world.offsetMinutes}` : '',
                 s.timeZoneProblem ? `${s.timeZoneProblem.problem}:${s.timeZoneProblem.text}` : '',
@@ -241,20 +244,22 @@ export function createSnapshot(
     const gossamerRunHash = (() => {
         if (!gossamerRun) return '';
         try {
+            // Empty and absent display fields produce the same render fingerprint.
+            const text = (value: unknown) => value ?? ''; // SAFE: Only used for comparison, never persisted.
             const beats = Array.isArray(gossamerRun.beats)
                 ? gossamerRun.beats.map((beat) => ({
-                    beat: beat?.beat ?? '',
+                    beat: text(beat?.beat),
                     score: typeof beat?.score === 'number' ? beat.score : '',
-                    status: beat?.status ?? '',
-                    range: beat?.range ? `${beat.range.min ?? ''}-${beat.range.max ?? ''}` : '',
+                    status: text(beat?.status),
+                    range: beat?.range ? [beat.range.min, beat.range.max].join('-') : '',
                     out: beat?.isOutOfRange ? '1' : '0'
                 }))
                 : [];
             return JSON.stringify({
                 beats,
-                label: gossamerRun.meta?.label ?? '',
-                model: gossamerRun.meta?.model ?? '',
-                summary: gossamerRun.overall?.summary ?? ''
+                label: text(gossamerRun.meta?.label),
+                model: text(gossamerRun.meta?.model),
+                summary: text(gossamerRun.overall?.summary)
             });
         } catch {
             return String(Date.now());
@@ -285,15 +290,15 @@ export function createSnapshot(
         currentMode,
         currentMonth: now.getMonth(),
         currentDate: now.toISOString().split('T')[0],
-        sortByWhen: settings.sortByWhenDate ?? false,
-        subplotAlignment: settings.subplotAlignment ?? 'fill',
+        sortByWhen: settings.sortByWhenDate === true,
+        subplotAlignment: settings.subplotAlignment ?? 'fill', // SAFE: Legacy rings fill their segment.
         pulseHeatmap: settings.pulseHeatmap === true,
         aiEnabled: settings.enableAiSceneAnalysis,
         stageTargetDatesHash,
         chronologueDurationCap: settings.chronologueDurationCapSelection,
-        chronologueClock: settings.chronologueClock ?? 'home',
-        chronologueCalendarDefault: settings.chronologueCalendarDefault ?? 'earth',
-        chronologueLastCalendarView: settings.chronologueLastCalendarView ?? 'earth',
+        chronologueClock: settings.chronologueClock ?? 'home', // SAFE: Books predating the clock selector use setting time.
+        chronologueCalendarDefault: settings.chronologueCalendarDefault ?? 'earth', // SAFE: Without a chosen calendar Chronologue starts on Earth.
+        chronologueLastCalendarView: settings.chronologueLastCalendarView ?? 'earth', // SAFE: No previous view means the original Earth calendar.
         detailsSettingsHash: JSON.stringify([
             settings.hoverMetadataFields ?? null,
             settings.backdropHoverMetadataFields ?? null,
@@ -303,27 +308,27 @@ export function createSnapshot(
             getSynopsisHoverWordLimit(settings)
         ]),
         discontinuityThreshold: settings.discontinuityThreshold,
-        showBackdropRing: settings.showBackdropRing ?? true,
+        showBackdropRing: settings.showBackdropRing !== false,
         showCharacterLanes: settings.showCharacterLanes === true,
         microBackdropHash,
         publishStageColorsHash,
         subplotColorsHash,
-        workingPatternId: settings.workingPatternId ?? '',
+        workingPatternId: settings.workingPatternId ?? '', // SAFE: No selected pattern contributes an empty ID to the snapshot.
         customWorkingPatternsHash,
         dominantSubplotsHash,
         // Each book's narration default: a saga marks every book's scenes by its own.
         narrationModesHash: narrationModesSignature(settings),
         segmentLabelsHash: buildTimelineSegments(settings).map(segment => `${segment.id}:${segment.label}`).join('|'),
         dismissedAlertsHash: (settings.dismissedAlerts ?? []).join('|'), // SAFE: a vault that never dismissed an alert has an empty list
-        activeBookId: settings.activeBookId ?? '',
+        activeBookId: settings.activeBookId ?? '', // SAFE: A vault can have no active book yet.
         activeBookTitle: getActiveBookTitle(settings, DEFAULT_BOOK_TITLE),
-        timelineScope: settings.timelineScope ?? 'book',
-        readabilityScale: settings.readabilityScale ?? 'normal',
-        showChapterMarkers: settings.showChapterMarkers ?? false,
+        timelineScope: settings.timelineScope ?? 'book', // SAFE: Older settings show the current book only.
+        readabilityScale: settings.readabilityScale ?? 'normal', // SAFE: An unset scale renders at normal size.
+        showChapterMarkers: settings.showChapterMarkers === true,
         activeNovelPandocLayoutId: getActiveNovelPandocLayoutId(settings),
         gossamerRunExists: !!gossamerRun,
         gossamerRunHash,
-        updateAvailable: getVersionCheckService()?.isUpdateAvailable() ?? false,
+        updateAvailable: getVersionCheckService()?.isUpdateAvailable() === true,
         runtimeModeActive,
         recentMovesHash,
         timestamp: Date.now()
@@ -496,7 +501,7 @@ function setsEqual<T>(a: Set<T>, b: Set<T>): boolean {
 function partMarkerSignature(frontmatter: Record<string, unknown> | undefined): string {
     const marker = readPartMarker(frontmatter);
     if (!marker) return '';
-    return marker.titled ? `part:${marker.title ?? ''}` : 'part:untitled';
+    return marker.titled ? `part:${marker.title ?? ''}` : 'part:untitled'; // SAFE: The prefix still distinguishes an empty title from an untitled part.
 }
 
 function stringifyPovForHash(pov: TimelineItem['pov']): string {

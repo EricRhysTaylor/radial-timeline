@@ -541,6 +541,10 @@ export default class RadialTimelinePlugin extends Plugin {
         await this.timetableService?.followTimeline();
     }
 
+    public openBookDesigner(bookId?: string, selection?: string): Promise<boolean> {
+        return this.timetableService.openDesigner(bookId, selection);
+    }
+
     /** Open (or focus) the Timetable for the timeline's current book or saga. */
     public openTimetable(destination: 'resume' | 'manuscript' = 'resume'): Promise<void> {
         return this.timetableService.open(destination);

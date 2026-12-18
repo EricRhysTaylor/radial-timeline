@@ -147,22 +147,22 @@
   margin-top: var(--ert-gap-xs);
 }
 
-.ert-ui.ert-scope--settings .ert-community-timeline-sent {
-  display: inline-block;
+.ert-ui.ert-scope--settings :is(.ert-community-timeline-sent, .ert-community-timeline-warning) {
   margin-top: var(--ert-gap-sm);
-  padding: var(--ert-gap-xs) var(--ert-gap-sm);
-  border-radius: var(--radius-s);
   background: var(--background-modifier-hover);
   color: var(--text-normal);
+}
+
+.ert-ui.ert-scope--settings .ert-community-timeline-sent {
+  display: inline-block;
+  padding: var(--ert-gap-xs) var(--ert-gap-sm);
+  border-radius: var(--radius-s);
   font-weight: var(--font-semibold);
 }
 
 .ert-ui.ert-scope--settings .ert-community-timeline-warning {
-  margin-top: var(--ert-gap-sm);
   padding: var(--ert-gap-sm);
-  border-inline-start: 3px solid var(--text-warning);
-  background: var(--background-modifier-hover);
-  color: var(--text-normal);
+  border-inline-start: 3px solid var(--ert-alert-warning-color);
 }
 
 .ert-ui.ert-scope--settings a.ert-community-timeline-preview {

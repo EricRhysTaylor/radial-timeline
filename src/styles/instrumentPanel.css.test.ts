@@ -897,6 +897,53 @@ describe('Instrument Panel scope and page previews', () => {
         }
     });
 
+    it('hides idle Demo Library dots and keeps the active dots at the local validation size', () => {
+        const demo = modalChain('theme-dark', ['ert-modal-shell--lg'], ['ert-demo-library']);
+        const status = [...demo, cascadeNode('p', 'ert-modal-subtitle', 'ert-demo-library__status')];
+        const busy = (...state: string[]) => [...status, cascadeNode('span', 'ert-demo-library__busy', ...state)];
+        expect(cascade(busy('ert-hidden'), ['display']).won.display).toBe('none');
+        expect(cascade(busy(), ['display']).won.display).toBe('inline-flex');
+        const dot = (name: string) => cascadeNode('span', 'ert-' + name + '-dot');
+        const size = ['width', 'height'];
+        const small = cascade([...settings, dot('ai-local-validation')], size).won;
+        expect(cascade([...busy(), dot('demo-library__busy')], size).won).toEqual(small);
+        expect(small.width).toBe('var(--size-2-3)');
+        expect(cascade([...settings, dot('ai-resolved-preview-busy')], size).won.width).toBe('8px');
+    });
+
+    it('keeps all three busy indicators still when reduced motion is enabled', () => {
+        // The cascade helper includes media rules, so later animation shorthands must not restart the pulse.
+        const demo = modalChain('theme-dark', ['ert-modal-shell--lg'], ['ert-demo-library']);
+        for (const dot of ['ert-demo-library__busy-dot', 'ert-ai-local-validation-dot', 'ert-ai-resolved-preview-busy-dot']) {
+            const root = dot.startsWith('ert-demo') ? demo : settings;
+            expect(cascade([...root, cascadeNode('span', dot)], ['animation', 'opacity']).won)
+                .toEqual({ animation: 'none', opacity: '0.75' });
+        }
+    });
+
+
+    it('lets Share tab labels wrap while keeping warning counts together', () => {
+        const tabs = [...settings, cascadeNode('div', 'ert-community-navigation'),
+            cascadeNode('div', 'ert-mini-tabs', 'ert-community-tabs')];
+        const tab = [...tabs, cascadeNode('button', 'ert-mini-tab')];
+        expect(cascade(tab, ['flex-wrap', 'min-width', 'white-space']).won)
+            .toEqual({ 'flex-wrap': 'wrap', 'min-width': '0', 'white-space': 'normal' });
+        const props = ['color', 'white-space', 'background'];
+        const count = cascade([...tab, cascadeNode('span', 'ert-community-tab-count')], props).won;
+        expect(count['white-space']).toBe('nowrap');
+        expect(count.color).toContain('var(--ert-alert-warning-color) 50%');
+        expect(cascade([...settings, cascadeNode('span', 'ert-community-badge--warn')], props).won).toEqual(count);
+    });
+
+    it('wraps Community headers and keeps import actions aligned with the top of the heading', () => {
+        for (const [section, alignment] of [['scene-text', 'center'], ['import', 'flex-start']]) {
+            const header = cascadeNode('div', 'ert-community-' + section + '__header');
+            expect(cascade([...settings, header], ['flex-wrap', 'align-items', 'justify-content']).won)
+                .toEqual({ 'flex-wrap': 'wrap', 'align-items': alignment, 'justify-content': 'space-between' });
+        }
+    });
+
+
     it('wraps the Writing Goals summary alongside the shared heading and chevron icons', () => {
         const summary = [...settings, cascadeNode('details', 'ert-goals-stats-details'), cascadeNode('summary', 'ert-goals-stats-summary')];
         expect(cascade([...summary, cascadeNode('span', 'ert-goals-stats-summary__copy')], ['flex-wrap', 'align-items']).won)

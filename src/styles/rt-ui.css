@@ -720,7 +720,7 @@
 :is(.ert-pub-toolbar, .ert-pub-picker, .ert-pub-formats, .ert-pub-controls,
     .ert-pub-tabs, .ert-pub-library, .ert-pub-notices, .ert-pub-segment),
 .ert-ui.ert-scope--settings :is(.ert-bookmeta-community, .ert-audit-note-pill, .ert-audit-result-header,
-    .ert-goals-stats-summary__copy),
+    .ert-goals-stats-summary__copy, .ert-community-import__header, .ert-community-scene-text__header),
 .ert-ui.ert-scope--modal :is(.ert-manuscript-source-save, .ert-export-preset-toprow,
     .ert-export-preset-summary, .ert-manuscript-layout-summary-titleRow) {
   display: flex;
@@ -814,6 +814,8 @@
 }
 
 .ert-ui.ert-scope--settings :is(.ert-goals-stat-card__title-wrap, .ert-goals-stat-card__status),
+.ert-ui.ert-scope--settings .ert-community-my-books,
+.ert-ui.ert-scope--settings .ert-community-tabs .ert-mini-tab,
 .ert-ui.ert-scope--settings .ert-iconBtnGroup {
   display: inline-flex;
   align-items: center;
@@ -1827,16 +1829,30 @@
 .ert-ui.ert-scope--settings .ert-ai-resolved-preview-busy-dot {
   width: 8px;
   height: 8px;
+}
+
+.ert-ui.ert-scope--modal .ert-demo-library__busy-dot,
+.ert-ui.ert-scope--settings .ert-ai-local-validation-dot {
+  width: var(--size-2-3);
+  height: var(--size-2-3);
+}
+
+.ert-ui.ert-scope--modal .ert-demo-library__busy-dot,
+.ert-ui.ert-scope--settings :is(.ert-ai-resolved-preview-busy-dot, .ert-ai-local-validation-dot) {
   border-radius: 50%;
   background: var(--interactive-accent);
   animation: ert-ai-preview-busy-pulse 1.2s ease-in-out infinite;
 }
 
-.ert-ui.ert-scope--settings .ert-ai-resolved-preview-busy-dot:nth-child(2) {
+.ert-ui.ert-scope--modal .ert-demo-library__busy-dot:nth-child(2),
+.ert-ui.ert-scope--settings .ert-ai-resolved-preview-busy-dot:nth-child(2),
+.ert-ui.ert-scope--settings .ert-ai-local-validation-dot:nth-child(2) {
   animation-delay: 0.16s;
 }
 
-.ert-ui.ert-scope--settings .ert-ai-resolved-preview-busy-dot:nth-child(3) {
+.ert-ui.ert-scope--modal .ert-demo-library__busy-dot:nth-child(3),
+.ert-ui.ert-scope--settings .ert-ai-resolved-preview-busy-dot:nth-child(3),
+.ert-ui.ert-scope--settings .ert-ai-local-validation-dot:nth-child(3) {
   animation-delay: 0.32s;
 }
 
@@ -1859,6 +1875,7 @@
 /* Motion is the message here, so the reduced-motion fallback keeps the dots
    visible and simply stops them moving. */
 @media (prefers-reduced-motion: reduce) {
+  .ert-ui.ert-scope--modal .ert-demo-library__busy-dot,
   .ert-ui.ert-scope--settings .ert-ai-resolved-preview-busy-dot,
   .ert-ui.ert-scope--settings .ert-ai-local-validation-dot {
     animation: none;
@@ -2463,27 +2480,9 @@
 /* A large local-model check can legitimately take close to a minute. Keep a small
    heartbeat beside the status copy so a long run is visibly still alive. */
 .ert-ui.ert-scope--settings .ert-ai-local-validation-dots {
-  display: inline-flex;
-  align-items: center;
   gap: var(--size-4-1);
   margin-inline-start: var(--size-4-2);
   vertical-align: middle;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-local-validation-dot {
-  width: var(--size-2-3);
-  height: var(--size-2-3);
-  border-radius: 50%;
-  background: var(--interactive-accent);
-  animation: ert-ai-preview-busy-pulse 1.2s ease-in-out infinite;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-local-validation-dot:nth-child(2) {
-  animation-delay: 0.16s;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-local-validation-dot:nth-child(3) {
-  animation-delay: 0.32s;
 }
 
 .ert-ui.ert-scope--settings .ert-ai-local-llm-model-list {
@@ -5620,7 +5619,9 @@
   flex-wrap: wrap;
 }
 
-.ert-ui.ert-scope--settings :is(.ert-layout-row-title, .ert-layout-status-pill),
+.ert-ui.ert-scope--settings :is(.ert-layout-row-title, .ert-layout-status-pill, .ert-ai-local-validation-dots,
+    .ert-community-tab-count, .ert-community-badge--warn),
+.ert-ui.ert-scope--modal .ert-demo-library__busy,
 .ert-ui.ert-scope--modal .ert-manuscript-layout-originTag {
   display: inline-flex;
   align-items: center;
@@ -6524,6 +6525,7 @@
 
 .ert-ui.ert-scope--settings .ert-bookmeta-source-link:hover,
 .ert-ui.ert-scope--settings .ert-matter-preview-link:hover .ert-matter-preview-label,
+.ert-ui.ert-scope--settings .ert-community-my-books:is(:hover, :focus-visible),
 .ert-ui.ert-scope--settings .ert-bookmeta-preview-value--clickable:is(:hover, :focus-visible) {
   color: var(--text-accent);
   text-decoration: underline;
@@ -6623,6 +6625,7 @@
   }
 }
 
+.ert-ui.ert-scope--settings .ert-community-header-manage:focus-visible .ert-modal-tag,
 .ert-ui.ert-scope--settings .ert-pillBtn:focus-visible {
   outline: 2px solid var(--interactive-accent);
   outline-offset: 2px;
@@ -7263,49 +7266,13 @@
   gap: var(--ert-gap-md);
 }
 
-.ert-ui.ert-scope--modal .ert-demo-library__card h3,
-.ert-ui.ert-scope--modal .ert-demo-library__card p {
-  margin: 0;
-}
-
-.ert-ui.ert-scope--modal .ert-demo-library__icon {
+.ert-ui.ert-scope--modal :is(.ert-demo-library__icon, .ert-export-save-row__icon) {
   color: var(--text-accent);
 }
 
-.ert-ui.ert-scope--modal .ert-demo-library__status {
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-sm);
-}
-
 .ert-ui.ert-scope--modal .ert-demo-library__busy {
-  display: inline-flex;
-  align-items: center;
   flex-shrink: 0;
   gap: var(--size-2-2);
-}
-
-.ert-ui.ert-scope--modal .ert-demo-library__busy-dot {
-  width: var(--size-2-3);
-  height: var(--size-2-3);
-  border-radius: 50%;
-  background: var(--interactive-accent);
-  animation: ert-ai-preview-busy-pulse 1.2s ease-in-out infinite;
-}
-
-.ert-ui.ert-scope--modal .ert-demo-library__busy-dot:nth-child(2) {
-  animation-delay: 0.16s;
-}
-
-.ert-ui.ert-scope--modal .ert-demo-library__busy-dot:nth-child(3) {
-  animation-delay: 0.32s;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ert-ui.ert-scope--modal .ert-demo-library__busy-dot {
-    animation: none;
-    opacity: 0.75;
-  }
 }
 
 /* Reviewed manuscript contents stay bounded inside the existing export shell. */
@@ -7343,10 +7310,11 @@
   overflow-wrap: anywhere;
 }
 
-/* Align the page buttons, split options and review checkboxes with their labels. */
+/* Center controls and status indicators alongside their labels. */
 .ert-ui.ert-scope--settings .ert-goals-stat-card__header,
 .ert-ui.ert-scope--settings .ert-audit-pagination,
-.ert-ui.ert-scope--modal :is(.ert-manuscript-proof-nav, .ert-manuscript-split-option, .ert-delivery-review-mark) {
+.ert-ui.ert-scope--modal :is(.ert-demo-library__status, .ert-manuscript-proof-nav,
+    .ert-manuscript-split-option, .ert-delivery-review-mark) {
   display: flex;
   align-items: center;
   gap: var(--ert-gap-sm);
@@ -7446,7 +7414,6 @@
 
 .ert-ui.ert-scope--modal .ert-export-save-row__icon {
   display: inline-flex;
-  color: var(--text-accent);
 }
 
 .ert-ui.ert-scope--modal .ert-export-save-row__icon svg {
@@ -7568,12 +7535,11 @@
 /* focal card, compact metadata checkboxes, and explicit action cards         */
 /* -------------------------------------------------------------------------- */
 
-.ert-ui.ert-scope--settings .ert-community-section {
+.ert-ui.ert-scope--settings :is(.ert-community-section, .ert-community-workspace, .ert-community-import) {
   gap: var(--ert-gap-md);
 }
 
-.ert-ui.ert-scope--settings .ert-community-header-host .ert-modal-header__bar,
-.ert-ui.ert-scope--settings .ert-community-header-host .ert-modal-header__left {
+.ert-ui.ert-scope--settings .ert-community-header-host :is(.ert-modal-header__bar, .ert-modal-header__left) {
   flex-wrap: wrap;
 }
 
@@ -7592,32 +7558,27 @@
   outline: none;
 }
 
-.ert-ui.ert-scope--settings .ert-community-header-manage:focus-visible .ert-modal-tag {
-  outline: 2px solid var(--interactive-accent);
-  outline-offset: 2px;
-}
-
 /* Connection surface: visible when disconnected or needing action, toggled from header when healthy. */
 .ert-ui.ert-scope--settings .ert-community-connection {
   padding: var(--ert-pad-md);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--ert-panel-radius);
   background: var(--background-secondary);
-  gap: var(--ert-gap-sm);
 }
 
-.ert-ui.ert-scope--settings .ert-community-connection .setting-item:first-child {
+.ert-ui.ert-scope--settings .ert-community-connection .setting-item:first-child,
+.ert-ui.ert-scope--settings .ert-settings-panel .setting-item:is(.ert-community-policy__row, .ert-community-scene-text__summary) {
   border-top: none;
   padding-top: 0;
 }
 
-.ert-ui.ert-scope--settings .ert-community-connection__intro {
+.ert-ui.ert-scope--settings :is(.ert-community-connection__intro, .ert-community-import__headingGroup) {
   display: flex;
   flex-direction: column;
   gap: var(--ert-gap-2xs);
 }
 
-.ert-ui.ert-scope--settings .ert-community-connection__title {
+.ert-ui.ert-scope--settings :is(.ert-community-connection__title, .ert-community-import__title, .ert-community-scene-text__title) {
   font-size: var(--font-ui-medium);
   font-weight: 600;
   color: var(--text-normal);
@@ -7637,13 +7598,10 @@
 }
 
 .ert-ui.ert-scope--settings .ert-community-connection .ert-book-match .setting-item-control {
-  justify-content: flex-end;
   flex-wrap: wrap;
-  gap: var(--ert-gap-sm);
 }
 
 .ert-ui.ert-scope--settings .ert-community-pricing-anchor {
-  margin: 0;
   padding-top: var(--ert-gap-sm);
   border-top: 1px solid var(--background-modifier-border);
   line-height: var(--line-height-normal);
@@ -7663,31 +7621,17 @@
 .ert-ui.ert-scope--settings .ert-community-navigation .ert-community-tabs {
   flex: 1 1 9rem;
   min-width: 0;
-  flex-wrap: nowrap;
   gap: var(--ert-gap-sm);
   margin-bottom: 0;
 }
 
-.ert-ui.ert-scope--settings .ert-settings-panel .ert-community-tabs button.ert-mini-tab:not(.ert-pillBtn):not(.ert-iconBtn):not(.ert-swatch) {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-
 .ert-ui.ert-scope--settings .ert-community-my-books {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ert-gap-xs);
   margin-inline-start: auto;
   min-height: var(--ert-control-height);
   font-size: var(--font-ui-small);
   font-weight: 500;
   color: var(--text-muted);
   text-decoration: none;
-}
-
-.ert-ui.ert-scope--settings .ert-community-my-books:is(:hover, :focus-visible) {
-  color: var(--text-accent);
-  text-decoration: underline;
 }
 
 .ert-ui.ert-scope--settings .ert-community-my-books .svg-icon {
@@ -7697,11 +7641,9 @@
 }
 
 .ert-ui.ert-scope--settings .ert-community-tabs .ert-mini-tab {
-  display: inline-flex;
-  align-items: center;
   flex-wrap: wrap;
+  min-width: 0;
   height: auto;
-  gap: var(--ert-gap-xs);
   white-space: normal;
 }
 
@@ -7719,45 +7661,31 @@
 
   .ert-ui.ert-scope--settings .ert-settings-panel .ert-community-tabs button.ert-mini-tab:not(.ert-pillBtn):not(.ert-iconBtn):not(.ert-swatch) {
     flex: 1 1 0;
-    min-width: 0;
     padding-inline: var(--ert-gap-xs);
     justify-content: start;
     text-align: start;
   }
 }
 
-.ert-ui.ert-scope--settings .ert-community-tab-count,
-.ert-ui.ert-scope--settings .ert-community-badge--warn {
-  display: inline-flex;
-  align-items: center;
+.ert-ui.ert-scope--settings :is(.ert-community-tab-count, .ert-community-badge--warn) {
   padding: var(--ert-gap-3xs) var(--ert-card-space-md);
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
   line-height: 1.4;
   white-space: nowrap;
-  color: color-mix(in srgb, var(--text-warning) 86%, var(--text-normal));
-  background: color-mix(in srgb, var(--text-warning) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--text-warning) 30%, transparent);
+  color: color-mix(in srgb, var(--ert-alert-warning-color) 86%, var(--text-normal));
+  background: color-mix(in srgb, var(--ert-alert-warning-color) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ert-alert-warning-color) 30%, transparent);
 }
 
-.theme-light .ert-ui.ert-scope--settings .ert-community-tab-count,
-.theme-light .ert-ui.ert-scope--settings .ert-community-badge--warn {
-  color: color-mix(in srgb, var(--text-warning) 50%, var(--text-normal));
-}
-
-.ert-ui.ert-scope--settings .ert-community-workspace {
-  gap: var(--ert-gap-md);
+.theme-light .ert-ui.ert-scope--settings :is(.ert-community-tab-count, .ert-community-badge--warn) {
+  color: color-mix(in srgb, var(--ert-alert-warning-color) 50%, var(--text-normal));
 }
 
 /* Vault sharing policy zone */
 .ert-ui.ert-scope--settings .ert-community-policy {
   gap: var(--ert-gap-xs);
-}
-
-.ert-ui.ert-scope--settings .ert-settings-panel .setting-item.ert-community-policy__row {
-  border-top: none;
-  padding-top: 0;
 }
 
 .ert-ui.ert-scope--settings .ert-community-policy__row .setting-item-control {
@@ -8031,23 +7959,8 @@
   border-top: 1px solid var(--background-modifier-border);
 }
 
-.ert-ui.ert-scope--settings .ert-community-scene-text__header {
-  display: flex;
-  align-items: center;
+.ert-ui.ert-scope--settings :is(.ert-community-scene-text__header, .ert-community-import__header) {
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--ert-gap-sm);
-}
-
-.ert-ui.ert-scope--settings .ert-community-scene-text__title {
-  font-size: var(--font-ui-medium);
-  font-weight: 600;
-  color: var(--text-normal);
-}
-
-.ert-ui.ert-scope--settings .ert-settings-panel .setting-item.ert-community-scene-text__summary {
-  border-top: none;
-  padding-top: 0;
 }
 
 .ert-ui.ert-scope--settings .ert-settings-panel .setting-item.ert-community-request {
@@ -8122,28 +8035,8 @@
 }
 
 /* Workspace 2: Community → Vault */
-.ert-ui.ert-scope--settings .ert-community-import {
-  gap: var(--ert-gap-md);
-}
-
 .ert-ui.ert-scope--settings .ert-community-import__header {
-  display: flex;
   align-items: flex-start;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--ert-gap-sm);
-}
-
-.ert-ui.ert-scope--settings .ert-community-import__headingGroup {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-2xs);
-}
-
-.ert-ui.ert-scope--settings .ert-community-import__title {
-  font-size: var(--font-ui-medium);
-  font-weight: 600;
-  color: var(--text-normal);
 }
 
 .ert-ui.ert-scope--settings .ert-community-import__status.is-muted {

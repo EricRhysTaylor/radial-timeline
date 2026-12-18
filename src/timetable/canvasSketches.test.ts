@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { canvasTextCards, linkSketches, sketchTitle } from './canvasSketches';
+import { canvasEdges, canvasNodes, canvasTextCards, linkSketches, sketchTitle } from './canvasSketches';
 
 describe('Canvas sketches', () => {
+    it('reads missing collections without mutating a partial Canvas and rejects malformed collections', () => {
+        const data = Object.freeze({});
+        expect(canvasNodes(data)).toEqual([]);
+        expect(canvasEdges(data)).toEqual([]);
+        expect(() => canvasNodes(JSON.parse('{"nodes":false}'))).toThrow('Invalid Canvas nodes');
+        expect(() => canvasEdges(JSON.parse('{"edges":"unexpected"}'))).toThrow('Invalid Canvas edges');
+    });
+
     it('offers only nonempty text cards and makes a safe name from the first line', () => {
         const nodes = [
             { id: 'a', type: 'text', text: '# A / new scene\n\nBody' },

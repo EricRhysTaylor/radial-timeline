@@ -97,7 +97,13 @@ export function passageRequest(input: Input): AIRunRequest {
 /** Reject invalid assignments before any saved links can be replaced. */
 export function verifyPassages(input: Input, content: string): PassageLinks | undefined {
     let answer: unknown;
-    try { answer = JSON.parse(content); } catch { return; }
+    try {
+        answer = JSON.parse(content);
+    } catch (error) {
+        // Invalid model output must leave existing passage links intact.
+        if (error instanceof SyntaxError) return undefined;
+        throw error;
+    }
     if (!answer || typeof answer !== 'object' || Array.isArray(answer) ||
         Object.keys(answer).length !== input.findings.length + input.findings.filter(f => f.comparison).length) return;
     const links: PassageLinks = {};

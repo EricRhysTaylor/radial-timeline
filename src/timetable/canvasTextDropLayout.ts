@@ -1,4 +1,4 @@
-import type { CanvasCard, StoryCanvasData } from './canvasSketches';
+import { canvasNodes, canvasEdges, type CanvasCard, type StoryCanvasData } from './canvasSketches';
 
 export type CanvasLayoutProblem = 'laneChanged' | 'nextSceneMissing' | 'invalidCoordinates' | 'noScenePosition' | 'laneEdited' | 'cardEdited' | 'manualCardsInWay' | 'manualCardInLane' | 'connectionChanged';
 
@@ -32,8 +32,9 @@ const canonical = (value: unknown): string => JSON.stringify(value, (_key, item:
 export function insertCanvasSceneCard(current: StoryCanvasData, baseline: StoryCanvasData, options: {
     nodeId: string; edgeId: () => string; path: string; laneId: string; beforePath: string | null; vertical: boolean; keepHeading?: boolean;
 }): { data: StoryCanvasData; baseline: StoryCanvasData } {
-    const nodes = current.nodes ?? [];
-    const originals = new Map((baseline.nodes ?? []).map(node => [node.id, node]));
+    const nodes = canvasNodes(current);
+    const originalNodes = canvasNodes(baseline);
+    const originals = new Map(originalNodes.map(node => [node.id, node]));
     const axis = options.vertical ? 'y' : 'x';
     const length = options.vertical ? 'height' : 'width';
     const lane = nodes.find(node => node.id === options.laneId && node.type === 'group');
@@ -79,9 +80,10 @@ export function insertCanvasSceneCard(current: StoryCanvasData, baseline: StoryC
         .sort((a, b) => bounds(a, axis) - bounds(b, axis));
     const prev = laneCards.filter(item => bounds(item, axis) < start).at(-1);
     const next = laneCards.find(item => bounds(item, axis) >= start);
-    const baselineEdges = new Map((baseline.edges ?? []).filter(edge => typeof edge.id === 'string').map(edge => [edge.id as string, edge]));
-    let edges = [...(current.edges ?? [])];
-    let generatedEdges = [...(baseline.edges ?? [])];
+    const originalEdges = canvasEdges(baseline);
+    const baselineEdges = new Map(originalEdges.filter(edge => typeof edge.id === 'string').map(edge => [edge.id as string, edge]));
+    let edges = [...canvasEdges(current)];
+    let generatedEdges = [...originalEdges];
     const side = options.vertical ? { fromSide: 'bottom', toSide: 'top' } : { fromSide: 'right', toSide: 'left' };
     if (prev && next) {
         const between = edges.filter(edge => edge.fromNode === prev.id && edge.toNode === next.id);
@@ -100,6 +102,6 @@ export function insertCanvasSceneCard(current: StoryCanvasData, baseline: StoryC
     const result = { ...current, nodes: [...transformed, node], edges };
     const changedGenerated = new Map(transformed.filter(item => originals.has(item.id)
         && canonical(item) !== canonical(nodes.find(old => old.id === item.id))).map(item => [item.id, item]));
-    const generatedResult = { ...baseline, nodes: [...(baseline.nodes ?? []).map(item => changedGenerated.get(item.id) ?? item), node], edges: generatedEdges };
+    const generatedResult = { ...baseline, nodes: [...originalNodes.map(item => changedGenerated.get(item.id) ?? item), node], edges: generatedEdges };
     return { data: result, baseline: generatedResult };
 }

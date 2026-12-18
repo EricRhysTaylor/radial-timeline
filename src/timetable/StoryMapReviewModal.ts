@@ -8,7 +8,7 @@ import { SubplotCanvasModal } from './SubplotCanvasModal';
 import { canvasChanges, carryCanvasEdits, isStoryMapProvenance, matchingBaseline, type StoryMapProvenance } from './storyMapProvenance';
 import { diffStoryMap, type StoryMapScene } from './storyMapDiff';
 import { transposeStoryCanvas } from './canvasOrientation';
-import { canvasNodeId, type StoryCanvasData } from './canvasSketches';
+import { canvasNodes, canvasNodeId, type StoryCanvasData } from './canvasSketches';
 import { t } from '../i18n';
 import { selectedCanvasContents } from './storyMapLegacyCarry';
 import { hydrateStoryMap, storyMapSidecarPath, writeStoryMapSidecar } from './storyMapPortable';
@@ -52,7 +52,7 @@ export class StoryMapReviewModal extends ErtModal {
             carry.disabled = !source || !ids.length || !carryCount;
             carry.addEventListener('click', () => {
                 if (!source) return;
-                const books = new Set((source.nodes ?? []).flatMap(node => typeof node.file === 'string' ? [getBookIdForPath(this.plugin.settings.books, node.file)] : []).filter((id): id is string => !!id));
+                const books = new Set(canvasNodes(source).flatMap(node => typeof node.file === 'string' ? [getBookIdForPath(this.plugin.settings.books, node.file)] : []).filter((id): id is string => !!id));
                 const book = books.size === 1 ? [...books][0] : undefined;
                 const snapshot = JSON.parse(JSON.stringify(source)) as StoryCanvasData;
                 this.close();

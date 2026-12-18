@@ -7,10 +7,10 @@ import { cleanEvidenceBody } from '../inquiry/utils/evidenceCleaning';
 import type { SceneAnalysisProcessingModal } from '../modals/SceneAnalysisProcessingModal';
 import type { PulseLines, SceneData } from './types';
 import type { Triplet } from './TripletBuilder';
-import { buildPulseUsageReport } from './usage';
+import { buildPulseUsageReport, type PulseUsageSource } from './usage';
 import { batchFailureFromError } from '../ai/runtime/batchGuard';
 import { PassageBatch } from './pulseRunGuard';
-import { getAIClient } from '../ai/runtime/aiClient';
+import { AiRunStoppedAfterPaidCallError, getAIClient } from '../ai/runtime/aiClient';
 import { resolveConfiguredProvider } from '../ai/runtime/runtimeSelection';
 import type { AIRunPreparedEstimate, AIRunResult } from '../ai/types';
 import {
@@ -36,7 +36,7 @@ export function watchPassageLookup(file: TFile, update: () => void): () => void 
 export const locatingPassages = (file: TFile) => running.has(file);
 
 async function logLookup(plugin: RadialTimelinePlugin, estimate: AIRunPreparedEstimate, start: Date,
-    status: 'complete' | 'cancelled' | 'failed' | 'superseded', result?: AIRunResult) {
+    status: 'complete' | 'cancelled' | 'failed' | 'superseded', result?: PulseUsageSource & Partial<Pick<AIRunResult, 'content' | 'requestPayload'>>) {
     const vault = plugin.app.vault;
     const end = new Date();
     const title = 'Pulse Passage Lookup — ' + formatLogTimestamp(end);
@@ -118,6 +118,7 @@ async function runLookup(plugin: RadialTimelinePlugin, file: TFile, saved: Saved
     activity.get(file)?.dispatchEvent(new Event('change'));
     let status: Parameters<typeof logLookup>[3] = 'failed';
     let result: AIRunResult | undefined;
+    let stoppedUsage: PulseUsageSource | undefined;
     let start: Date | undefined;
     let estimate: AIRunPreparedEstimate | undefined;
     const book = plugin.settings.activeBookId;
@@ -175,11 +176,16 @@ async function runLookup(plugin: RadialTimelinePlugin, file: TFile, saved: Saved
         start = new Date();
         let links: PassageLinks | undefined;
         try {
-            result = await client.run({ ...request, preparedEstimate: estimate, shouldAbort: changed });
+            result = await client.run({ ...request, preparedEstimate: estimate, activityJobId: auto?.modal.activityJobId, shouldAbort: changed });
             if (result.aiStatus === 'success' && result.content) {
                 links = verifyPassages(input, extractJsonPayload(result.content));
             }
         } catch (error) {
+            if (error instanceof AiRunStoppedAfterPaidCallError) {
+                stoppedUsage = error.paidCall;
+                status = 'cancelled';
+                return;
+            }
             if (!changed()) batch?.recordFailure(batchFailureFromError(error));
             return await searchText();
         }
@@ -211,8 +217,8 @@ async function runLookup(plugin: RadialTimelinePlugin, file: TFile, saved: Saved
         running.delete(file);
         activity.get(file)?.dispatchEvent(new Event('change'));
         if (auto && start) auto.modal.recordPulseUsage(
-            t('sceneAnalysis.processingModal.progress.linking', { scene: file.basename }), buildPulseUsageReport(result ?? null));
-        if (start && estimate) void logLookup(plugin, estimate, start, status, result).catch(() => {
+            t('sceneAnalysis.processingModal.progress.linking', { scene: file.basename }), buildPulseUsageReport(result ?? stoppedUsage ?? null));
+        if (start && estimate) void logLookup(plugin, estimate, start, status, result ?? stoppedUsage).catch(() => {
             console.warn('[Pulse] Could not record passage lookup usage.');
         });
     }

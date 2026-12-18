@@ -12,7 +12,10 @@ export type PulseUsageReport = {
     cacheDetail: string;
 };
 
-export function buildPulseUsageReport(result: AIRunResult | null): PulseUsageReport {
+export type PulseUsageSource = Pick<AIRunResult, 'provider' | 'modelRequested'> &
+    Partial<Pick<AIRunResult, 'modelResolved' | 'servedFromCache' | 'responseData' | 'advancedContext' | 'retryCount'>>;
+
+export function buildPulseUsageReport(result: PulseUsageSource | null): PulseUsageReport {
     const provider = result ? result.provider : null;
     const model = result ? result.modelResolved || result.modelRequested : null;
     if (result?.servedFromCache) {

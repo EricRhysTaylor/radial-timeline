@@ -90,11 +90,11 @@ describe('AI activity icon in the status bar', () => {
         const openWindow = vi.fn();
         const runtime = activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'], total: 12, stop, openWindow });
         runtime.setProgress(3);
-        activity.noteCallSent('RuntimeAI');
-        activity.noteCallSent('RuntimeAI');
-        activity.noteCallSent('RuntimeAI');
-        activity.begin({ name: 'Gossamer', features: ['Gossamer'] });
-        activity.noteCallSent('Gossamer');
+        activity.noteCallSent('RuntimeAI', runtime.id);
+        activity.noteCallSent('RuntimeAI', runtime.id);
+        activity.noteCallSent('RuntimeAI', runtime.id);
+        const gossamer = activity.begin({ name: 'Gossamer', features: ['Gossamer'] });
+        activity.noteCallSent('Gossamer', gossamer.id);
         advance(42_000);
         expect(chip.content).toBe('2 AI jobs');
 
@@ -129,7 +129,7 @@ describe('AI activity icon in the status bar', () => {
         const title = panel()?.find('ert-ai-activity-panel__title')[0];
 
         job.setProgress(4);
-        activity.noteCallSent('RuntimeAI');
+        activity.noteCallSent('RuntimeAI', job.id);
         expect(panel()?.content).toContain('Scene 4 of 12. 1 call sent.');
         expect(panel()?.find('ert-ai-activity-job__bar-fill')[0].cssProps['--ert-ai-bar-width']).toBe('33%');
         // The very same elements: nothing was rebuilt under the pointer.

@@ -161,6 +161,7 @@ export class SceneAnalysisProcessingModal extends Modal {
     private abortController: AbortController | null = null;
     /** This run's entry in the AI activity record, while it is going. */
     private aiJob: AiJobHandle | null = null;
+    get activityJobId(): number | undefined { return this.aiJob?.id; }
     private stoppedItself: BatchStop | null = null;
     /** Set by openAndRun: the work to start as soon as the modal opens, skipping confirmation. */
     private skipConfirmation = false;

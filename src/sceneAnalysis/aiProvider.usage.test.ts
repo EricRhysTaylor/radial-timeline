@@ -6,7 +6,7 @@ import { buildPulseRunRequest, callAiProvider, extractEvidenceText, PulseRunStop
 import { buildSceneAnalysisPrompt } from '../ai/prompts/sceneAnalysis';
 
 const { run } = vi.hoisted(() => ({ run: vi.fn() }));
-vi.mock('../ai/runtime/aiClient', () => ({ getAIClient: () => ({ run }) }));
+vi.mock('../ai/runtime/aiClient', async original => ({ ...await original<typeof import('../ai/runtime/aiClient')>(), getAIClient: () => ({ run }) }));
 vi.mock('../ai/runtime/runtimeSelection', () => ({
     getCanonicalAiSettings: () => ({ provider: 'anthropic' }),
     resolveConfiguredSelection: () => ({ provider: 'anthropic' })
@@ -115,6 +115,17 @@ describe('Pulse provider usage observation', () => {
         expect(observer).toHaveBeenCalledTimes(1);
         expect(observer.mock.calls[0][0].costUSD).toBe(0.006);
     });
+    it('prices an interrupted paid answer without saving the response', async () => {
+        const { AiRunStoppedAfterPaidCallError } = await import('../ai/runtime/aiClient');
+        const observe = vi.fn();
+        run.mockRejectedValueOnce(new AiRunStoppedAfterPaidCallError(new Error('Stopped'), { ...result(), advancedContext: {} as never }));
+        await expect(callAiProvider(plugin, vault, 'prompt', null, 'manuscript', undefined, undefined, observe, () => true))
+            .rejects.toBeInstanceOf(PulseRunStoppedError);
+        expect(observe).toHaveBeenCalledTimes(1);
+        expect(observe.mock.calls[0][0].costUSD).toBeGreaterThan(0);
+        expect(vault.create).not.toHaveBeenCalled();
+    });
+
     it('emits unavailable instead of zero when the runtime throws before returning usage', async () => {
         run.mockRejectedValue(new Error('network failed'));
         const observer = vi.fn();

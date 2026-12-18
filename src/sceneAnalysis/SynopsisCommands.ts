@@ -270,7 +270,7 @@ export async function runSynopsisBatch(
             let attribution: string | null = null;
 
             if (!summaryAlreadySaved || !newSummary) {
-                const sent = await sendSummaryRefreshRequest(plugin, { ...buildSummaryRunRequest(scene, target), shouldAbort: () => modal.isAborted() });
+                const sent = await sendSummaryRefreshRequest(plugin, { ...buildSummaryRunRequest(scene, target), activityJobId: modal.activityJobId, shouldAbort: () => modal.isAborted() });
                 modal.setAiAdvancedContext(sent.advancedContext ?? null);
                 const parsed = parseSummaryReply(sent.reply);
                 if (!parsed.ok) {
@@ -291,7 +291,7 @@ export async function runSynopsisBatch(
                 try {
                     let synopsisAttribution: string | null = null;
                     const parsed = await requestSynopsis(async request => {
-                        const sent = await sendSummaryRefreshRequest(plugin, { ...request, shouldAbort: () => modal.isAborted() });
+                        const sent = await sendSummaryRefreshRequest(plugin, { ...request, activityJobId: modal.activityJobId, shouldAbort: () => modal.isAborted() });
                         modal.setAiAdvancedContext(sent.advancedContext ?? null);
                         synopsisAttribution = sent.attribution;
                         return sent.reply;

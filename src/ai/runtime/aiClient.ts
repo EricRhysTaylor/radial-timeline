@@ -1151,7 +1151,7 @@ export class AIClient {
             evidenceDocuments: estimate.useDocumentBlocks ? estimate.evidenceDocuments : undefined
         }, request.returnType, caps, modelSelection.model.constraints,
             // The AI activity panel counts every call that leaves for a provider.
-            () => this.plugin.aiActivity?.noteCallSent(request.feature));
+            () => this.plugin.aiActivity?.noteCallSent(request.feature, request.activityJobId));
         // A call that came back after the author stopped the run (or AI was
         // turned off) was still paid for: the error carries its usage so the
         // feature's log records the cost, and its answer is not used.

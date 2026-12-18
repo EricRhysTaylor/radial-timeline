@@ -473,6 +473,8 @@ export interface ModelSelectionResult {
 }
 
 export interface AIRunRequest {
+    /** Local activity owner, never part of the provider payload. */
+    activityJobId?: number;
     /** A counted call in an author-approved plan. Disable transport and JSON retries. */
     singleAttempt?: boolean;
     /** Stop queued work, transport activity, and retries when the owning run is cancelled. */

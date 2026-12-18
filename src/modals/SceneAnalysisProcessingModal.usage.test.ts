@@ -148,8 +148,8 @@ describe('Resume after a stopped run started from the mode choice', () => {
             modal.startSceneAnimation(200, 2, 12, 'Scene 3');
             seen.push(...activity.running().map((job): [string, number, number | null] => [job.name, job.current, job.total]));
             // The record counts this run's calls and no other feature's.
-            activity.noteCallSent('SummaryRefresh');
-            activity.noteCallSent('PulseAnalysis');
+            activity.noteCallSent('SummaryRefresh', modal.activityJobId);
+            activity.noteCallSent('PulseAnalysis', modal.activityJobId);
             expect(activity.running()[0].callsSent).toBe(1);
         });
         await start();

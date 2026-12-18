@@ -98,6 +98,7 @@ export class RuntimeProcessingModal extends ErtModal {
     private abortController: AbortController | null = null;
     /** This run's entry in the AI activity record, while an AI run is going. */
     private aiJob: AiJobHandle | null = null;
+    get activityJobId(): number | undefined { return this.aiJob?.id; }
     /** What the progress view last showed: a window reopened mid-run shows the run where it is. */
     private statusSnapshot: string | null = null;
     private progressSnapshot: string | null = null;

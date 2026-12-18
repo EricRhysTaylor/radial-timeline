@@ -65,6 +65,7 @@ export interface AiEndedJob {
 }
 
 export interface AiJobHandle {
+    readonly id: number;
     /** The run is now on this scene, question or pass (1-based). */
     setProgress(current: number, total?: number): void;
     /** Stop was asked; the run is finishing what it has in hand. */
@@ -108,6 +109,7 @@ export class AiActivity {
         });
         this.emit();
         return {
+            id,
             setProgress: (current, nextTotal) => {
                 const job = this.jobs.get(id);
                 if (!job) return;
@@ -134,15 +136,13 @@ export class AiActivity {
         };
     }
 
-    /** One provider call is leaving for this feature; running jobs that send it count it. */
-    noteCallSent(feature: string): void {
-        let counted = false;
-        for (const job of this.jobs.values()) {
-            if (!job.features.includes(feature)) continue;
-            job.callsSent++;
-            counted = true;
-        }
-        if (counted) this.emit();
+    /** A delayed send must not migrate to a different run of the same feature. */
+    noteCallSent(feature: string, id?: number): void {
+        // An unowned request (for example a manual lookup) belongs to no batch.
+        const job = id === undefined ? undefined : this.jobs.get(id);
+        if (!job?.features.includes(feature)) return;
+        job.callsSent++;
+        this.emit();
     }
 
     running(): AiJobSnapshot[] {

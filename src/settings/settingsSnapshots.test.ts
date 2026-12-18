@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
     DAILY_SNAPSHOTS_KEPT,
     SETTINGS_SNAPSHOT_FOLDER,
-    SYNC_SNAPSHOTS_KEPT,
+    SYNC_SNAPSHOT_DAYS,
+    SYNC_SNAPSHOTS_MAX,
     listSnapshots,
     parseSnapshotPath,
     restoredSettings,
@@ -126,11 +127,24 @@ describe('the copy before another computer’s settings', () => {
         expect(await takeSyncSnapshot(api, settings('Afternoon'), at('2026-12-16', '16:00:00'))).toBeNull();
     });
 
-    it(`keeps the newest ${SYNC_SNAPSHOTS_KEPT}, and leaves the daily copies alone`, async () => {
+    it('keeps the copy from before a stale file arrived, however many changes follow that day', async () => {
+        const { api, files } = fakeFiles();
+        const good = await takeSyncSnapshot(api, settings('Good, before the laptop'), at('2026-12-02', '09:00:00'));
+        // Both computers stay open: each later change on one makes a copy on the other.
+        for (let hour = 10; hour < 20; hour++) await takeSyncSnapshot(api, settings(`Hour ${hour}`), at('2026-12-02', `${hour}:00:00`));
+        expect(files.has(good!)).toBe(true);
+        expect(await syncCopies(api)).toHaveLength(11);
+    });
+
+    it(`keeps them ${SYNC_SNAPSHOT_DAYS} days, at most ${SYNC_SNAPSHOTS_MAX}, and leaves the daily copies alone`, async () => {
         const { api } = fakeFiles();
-        await takeDailySnapshot(api, settings('Daily'), at('2026-12-01'));
-        for (let hour = 10; hour < 19; hour++) await takeSyncSnapshot(api, settings(`Hour ${hour}`), at('2026-12-02', `${hour}:00:00`));
-        expect((await syncCopies(api)).map(copy => copy.time)).toEqual(['18:00', '17:00', '16:00', '15:00', '14:00', '13:00', '12:00']);
+        await takeDailySnapshot(api, settings('Daily'), at('2026-11-20'));
+        await takeSyncSnapshot(api, settings('Old'), at('2026-11-20'));
+        await takeSyncSnapshot(api, settings('Week ago'), at('2026-11-26'));
+        await takeSyncSnapshot(api, settings('Today'), at('2026-12-02'));
+        expect((await syncCopies(api)).map(copy => copy.day)).toEqual(['2026-12-02', '2026-11-26']);
+        for (let i = 0; i < SYNC_SNAPSHOTS_MAX + 5; i++) await takeSyncSnapshot(api, settings(`Change ${i}`), new Date(at('2026-12-02', '10:00:00').getTime() + i * 60000));
+        expect(await syncCopies(api)).toHaveLength(SYNC_SNAPSHOTS_MAX);
         expect((await listSnapshots(api)).filter(copy => copy.kind === 'daily')).toHaveLength(1);
     });
 });

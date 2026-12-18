@@ -318,6 +318,8 @@ export class BookDesignerModal extends Modal {
     }
     onClose(): void {
         this.closed = true;
+        // The batch finishes after the window closes (create); say so, so nobody starts a second one meanwhile.
+        if (this.busy) new Notice(copy('stillCreating'));
         this.contentEl.empty();
     }
 

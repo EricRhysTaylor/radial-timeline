@@ -1573,6 +1573,7 @@ export const en = {
         badTime: 'Use a time interval such as 1 day or 2 hours.', added: 'Add {{items}} to {{book}}',
         safe: 'Existing notes stay in place. These new notes use available numbers.',
         changed: 'The book changed. Check the new preview before creating notes.', busy: 'Creating notes…',
+        stillCreating: 'Scene Builder is still creating notes. A message will say when it has finished.',
         failed: 'Created {{n}} entries and {{b}} beats before stopping. {{error}}',
         partial: 'Some beats could not be created. Check the book before adding more.',
         unavailable: 'Could not open Book Designer. Your notes are still in the selected book.',

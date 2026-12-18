@@ -44,6 +44,9 @@ describe('conservative local passage search', () => {
         // A word only one of them has settles it.
         const told = 'Anna and Ben crossed the yard together.\nBen looked back at Anna in silence.\nThe rain started.';
         expect(search(told, 'Anna and Ben avoid naming the betrayal + / The silence carries the scene.')?.quote).toBe('Ben looked back at Anna in silence.');
+        // So does a phrase only one of them has.
+        const lamp = 'She lit the silver lantern by the door.\nThe lantern was dull, the spoons silver.\nThe rain started.';
+        expect(search(lamp, 'Light + / The silver lantern glows.')?.quote).toBe('She lit the silver lantern by the door.');
     });
 
     it('keeps each finding in its scene, skips the grade and leaves unmatched findings untouched', () => {

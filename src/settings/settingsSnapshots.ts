@@ -18,7 +18,7 @@
  *   settings are the same as the last daily copy; the newest 7 are kept;
  * - a copy taken when another computer's settings arrive through Sync and
  *   change what the author set, holding this computer's settings from just
- *   before; the newest 7 are kept;
+ *   before; kept for 7 days (at most 50);
  * - a copy by hand (Back up settings) and a copy taken before each restore.
  *   The author made those, so they are never removed.
  *
@@ -46,8 +46,15 @@ export const SETTINGS_SNAPSHOT_FOLDER = systemFolderPath('Recover', 'Settings');
 /** Daily copies kept; copies by hand and before a restore are never removed. */
 export const DAILY_SNAPSHOTS_KEPT = 7;
 
-/** Copies kept from before another computer's settings arrived. */
-export const SYNC_SNAPSHOTS_KEPT = 7;
+/**
+ * Copies from before another computer's settings arrived are kept for this many days. They are kept by age, not
+ * count: the folder syncs, so while two computers are open each change on one makes a copy on the other, and a
+ * count would soon push out the copy taken before a stale file arrived.
+ */
+export const SYNC_SNAPSHOT_DAYS = 7;
+
+/** The most of those copies kept, however recent: about 3 MB at a typical settings file's 60 KB. */
+export const SYNC_SNAPSHOTS_MAX = 50;
 
 /** Kept as they are now when a copy is restored. */
 export const KEPT_ON_RESTORE = ['communityShare', 'writingSessions'] as const;
@@ -59,7 +66,7 @@ export interface SettingsSnapshot {
     kind: SettingsSnapshotKind;
     /** Local date the copy was taken, YYYY-MM-DD. */
     day: string;
-    /** Local time for copies by hand and before a restore, HH:MM; null for a daily copy. */
+    /** Local time for every copy but a daily one, HH:MM; null for a daily copy. */
     time: string | null;
 }
 
@@ -169,7 +176,8 @@ export async function takeDailySnapshot(files: SnapshotFiles, data: Record<strin
 
 /**
  * A copy of this computer's settings from just before another computer's arrived through Sync. Returns its path, or
- * null when they are the same as the newest such copy. Then removes the oldest of these copies past seven.
+ * null when they are the same as the newest such copy. Then removes these copies from before the last seven days,
+ * and the oldest past fifty.
  */
 export async function takeSyncSnapshot(files: SnapshotFiles, data: Record<string, unknown>, now: Date): Promise<string | null> {
     const copies = (await listSnapshots(files)).filter(snapshot => snapshot.kind === 'before-sync');
@@ -179,7 +187,10 @@ export async function takeSyncSnapshot(files: SnapshotFiles, data: Record<string
         if (previous && sameAuthorSettings(previous, data)) return null;
     }
     const path = await writeSnapshot(files, 'before-sync', data, now);
-    for (const old of copies.slice(SYNC_SNAPSHOTS_KEPT - 1)) await files.trash(old.path);
+    const firstKept = snapshotDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (SYNC_SNAPSHOT_DAYS - 1)));
+    for (const [i, old] of copies.entries()) {
+        if (old.day < firstKept || i >= SYNC_SNAPSHOTS_MAX - 1) await files.trash(old.path);
+    }
     return path;
 }
 

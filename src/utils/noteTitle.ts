@@ -19,6 +19,26 @@ export function safeTitle(title: string): string {
     return title.replace(FILENAME_UNSAFE, ' ').replace(/\s+/g, ' ').trim();
 }
 
+/** Longest title kept in a new note's file name, in characters. */
+export const TITLE_MAX_CHARACTERS = 85;
+/** And in bytes: macOS and Linux allow 255 per file name, and a Chinese or Japanese character takes 3. The rest is
+ * left for a number prefix, a " (recovered)" or a counter, and ".md". */
+const TITLE_MAX_BYTES = 200;
+
+/** A title short enough for a file name in any language, cut between whole characters, never inside an emoji. */
+export function shortTitle(title: string): string {
+    const encoder = new TextEncoder();
+    let kept = '';
+    let bytes = 0;
+    let count = 0;
+    for (const character of title) {
+        bytes += encoder.encode(character).length;
+        if (++count > TITLE_MAX_CHARACTERS || bytes > TITLE_MAX_BYTES) break;
+        kept += character;
+    }
+    return kept;
+}
+
 /** A file name split into its number prefix (with its trailing space, or '') and its title. */
 export function splitNumberPrefix(basename: string): { lead: string; title: string } {
     const lead = NUMBER_PREFIX.exec(basename)?.[0] ?? '';

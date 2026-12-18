@@ -1,7 +1,7 @@
 import { PROPERTY_CHAPTER_CONTEXT, resolveChapters } from '../utils/timelineChapters';
 import { describe, expect, it } from 'vitest';
 import { parseYaml } from 'obsidian';
-import { activeStarts, evenStarts, groupChapters, layoutDraft, moveBreak, planEntries, renderEntry, resizeStarts, TITLE_MAX } from './sceneBuilderPlan';
+import { activeStarts, evenStarts, groupChapters, layoutDraft, moveBreak, planEntries, renderEntry, resizeStarts } from './sceneBuilderPlan';
 import type { BookDesignerTemplate } from '../types/settings';
 
 const legacy: BookDesignerTemplate = {
@@ -32,11 +32,14 @@ describe('Scene Builder layouts', () => {
         expect(rows.map(r => r.number)).toEqual([3,6,10]);
         expect(rows[1].name).toBe('A new turn');
     });
-    it('shortens a very long working title so its file can be written', () => {
-        const long = 'The knight who rode through the enchanted forest '.repeat(8);
-        const [row] = planEntries(layoutDraft({ ...legacy, scenesToGenerate:1 }),new Map([[1,long]]),[]);
-        expect(row.name.length).toBeLessThanOrEqual(TITLE_MAX);
-        expect(long.startsWith(row.name)).toBe(true);
+    it('shortens a very long working title so its file can be written, in any language', () => {
+        for (const long of ['The knight who rode through the enchanted forest '.repeat(8), '騎士は魔法の森を通り抜けた'.repeat(10), '🗡️ Una 🦁 '.repeat(30)]) {
+            const [row] = planEntries(layoutDraft({ ...legacy, scenesToGenerate:1 }),new Map([[1,long]]),[]);
+            // macOS and Linux allow 255 bytes per file name, with room left for "12 " and ".md".
+            expect(new TextEncoder().encode(`${row.number} ${row.name}.md`).length).toBeLessThanOrEqual(255);
+            expect(long.startsWith(row.name)).toBe(true);
+            expect(row.name).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
+        }
     });
     it('moves a working title with its slice and numbers new outlines in act order', () => {
         const draft = layoutDraft({ ...legacy, numberByAct:true, entryKind:'Sketch' });

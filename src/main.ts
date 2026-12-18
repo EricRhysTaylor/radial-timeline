@@ -1657,28 +1657,23 @@ export default class RadialTimelinePlugin extends Plugin {
     }
 
     /**
-     * Today's daily copy of data.json, taken before today's first change to it. `data` is the file as it is now;
-     * without it, the file is read from disk. Never while saving is held: the settings in memory are defaults then,
-     * and nothing will be written over the file.
+     * Today's daily copy of data.json, read from disk before today's first change to it. Never while saving is held:
+     * the settings in memory are defaults then, and nothing will be written over the file.
      */
-    private async snapshotSettingsIfDue(data?: Record<string, unknown>): Promise<void> {
+    private async snapshotSettingsIfDue(): Promise<void> {
         const now = new Date();
         const day = snapshotDay(now);
         if (this.settingsSnapshotDay === day || this.settingsHold !== null) return;
         // One try a day: a copy that fails is not tried again on every save.
         this.settingsSnapshotDay = day;
         try {
-            let current = data;
-            if (!current) {
-                const read = await this.readPersistedSettings();
-                // No file to copy yet (a vault's first save), or one Sync is writing just now: the next save tries again.
-                if (read.kind !== 'loaded') {
-                    this.settingsSnapshotDay = null;
-                    return;
-                }
-                current = read.data;
+            const read = await this.readPersistedSettings();
+            // No file to copy yet (a vault's first save), or one Sync is writing just now: the next save tries again.
+            if (read.kind !== 'loaded') {
+                this.settingsSnapshotDay = null;
+                return;
             }
-            await takeDailySnapshot(this.snapshotFiles(), current, now);
+            await takeDailySnapshot(this.snapshotFiles(), read.data, now);
         } catch (error) {
             // The copy is extra: the save itself goes ahead.
             console.error('[Radial Timeline] Could not save a copy of the settings:', error);

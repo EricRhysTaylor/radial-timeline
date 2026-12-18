@@ -90,7 +90,7 @@ function ranker<T extends { text: string }>(items: T[]) {
             for (const [term, count] of query) {
                 const hits = doc.hits.get(term);
                 if (!hits) continue;
-                if (!term.includes(' ')) shared.push(term);
+                shared.push(term);
                 const df = frequency.get(term)!;
                 const weight = Math.max(1e-6, Math.log((docs.length - df + 0.5) / (df + 0.5)));
                 score += count * weight * hits * 2.2 / (hits + norm);
@@ -101,12 +101,13 @@ function ranker<T extends { text: string }>(items: T[]) {
                 roots = shared;
             }
         }
-        // Another paragraph with every root the winner shares is as good a match: Anna and Ben named in two
-        // paragraphs say nothing about which one the finding is about.
+        // Another paragraph with every root and phrase the winner shares is as good a match: Anna and Ben named in
+        // two paragraphs say nothing about which one the finding is about. A shared phrase ("silver lantern") that
+        // only the winner has settles it.
         const ambiguous = !!best && docs.some(doc => doc !== best
             && (!include || include(doc.item))
-            && roots.every(root => doc.hits.has(root)));
-        return { best: best?.item, roots: roots.length, ambiguous };
+            && roots.every(term => doc.hits.has(term)));
+        return { best: best?.item, roots: roots.filter(term => !term.includes(' ')).length, ambiguous };
     };
 }
 

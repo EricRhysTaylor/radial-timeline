@@ -11,13 +11,13 @@ export type BuilderDraft = Omit<BookDesignerTemplate, 'targetPath' | 'targetBook
     entryKind: 'Sketch' | 'Scene';
 };
 export type BuilderEntry = BookDesignerSceneAssignment & {
-    number: number; name: string; subplot: string;
+    number: number; name: string; subplot: string; titled: boolean;
     chapter?: BuilderChapter;
     opensChapter?: boolean;
 };
 
 export type BuilderChapter = {
-    start: number; number: number; title: string; folder?: string;
+    start: number; number: number; title: string; folder?: string; titled?: boolean;
 };
 
 export function layoutDraft(layout: BookDesignerTemplate): BuilderDraft {
@@ -44,8 +44,8 @@ export function planEntries(draft: BuilderDraft, names: Map<number,string>, exis
         const act = saved && acts.includes(saved.act) ? saved.act : acts[Math.floor(i * acts.length / count)];
         const subplotIndex = saved && subplots[saved.subplotIndex] !== undefined ? saved.subplotIndex : i % subplots.length;
         // A file name past the disk's limit would fail partway through the batch: the same cap as a marker's note.
-        const name = shortTitle(safeTitle(names.get(sceneNumber) || '')).trim() || draft.entryKind;
-        return { sceneNumber, act, subplotIndex, name, subplot: subplots[subplotIndex].trim() };
+        const title = shortTitle(safeTitle(names.get(sceneNumber) || '')).trim();
+        return { sceneNumber, act, subplotIndex, name: title || draft.entryKind, titled: Boolean(title), subplot: subplots[subplotIndex].trim() };
     });
     // Existing layouts bind absolute slot numbers to acts, including nonlinear orders.
     const grouped = activeStarts(draft);

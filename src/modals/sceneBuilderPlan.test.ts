@@ -12,6 +12,17 @@ const legacy: BookDesignerTemplate = {
 };
 
 describe('Scene Builder layouts', () => {
+    it('marks only usable working titles and follows their slots through act and number changes', () => {
+        const draft = layoutDraft({ ...legacy, numberByAct:true, entryKind:'Sketch' });
+        const titles = new Map([[1,'The lost shield'],[2,'  /:  '],[3,'Sketch']]);
+        const rows = planEntries(draft,titles,['1 Other']);
+        expect(rows.map(r => [r.sceneNumber,r.name,r.titled])).toEqual([
+            [2,'Sketch',false], [1,'The lost shield',true], [3,'Sketch',true]
+        ]);
+        expect(rows[0].number).toBe(2);
+        titles.delete(1);
+        expect(planEntries(draft,titles,[]).find(row => row.sceneNumber === 1)?.titled).toBe(false);
+    });
     it('restores legacy layouts as scenes without changing the destination or mutating saved settings', () => {
         const before = JSON.stringify(legacy);
         const draft = layoutDraft(legacy);

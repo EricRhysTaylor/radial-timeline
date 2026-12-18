@@ -89,15 +89,34 @@
 .ert-builder-head h2 {
     font-size: 21px;
     font-weight: 650;
-    margin: 0 auto 0 calc(var(--ert-gap-xs) / 2);
+    margin: 0 0 0 calc(var(--ert-gap-xs) / 2);
     color: var(--text-normal);
 }
 .ert-builder-head > span:first-child {
     color: var(--text-accent);
     --icon-size: 23px;
 }
-.ert-builder .ert-builder-head select {
-    max-width: 52%;
+.ert-builder-draft { margin-right: auto; font-size: var(--font-ui-small); color: var(--text-muted); }
+.ert-builder .ert-builder-head button { font-size: var(--font-ui-small); }
+.ert-builder .ert-builder-head button[hidden] { display: none; }
+.ert-builder-destination { max-width: 43%; min-width: 0; }
+.ert-builder .ert-builder-destination select {
+    max-width: 100%;
+    box-shadow: none;
+    border: 0;
+    background-color: transparent;
+    padding-left: 0;
+    font-weight: 600;
+    color: var(--text-normal);
+}
+.ert-builder-destination > div {
+    font-size: var(--font-ui-smaller);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    direction: rtl;
+    text-align: left;
+    unicode-bidi: plaintext;
 }
 .ert-builder :is(button, select, input, textarea) {
     font-size: inherit;
@@ -246,7 +265,7 @@
     padding-block: var(--ert-pad-loose);
 }
 .ert-builder-controls summary { cursor: pointer; color: var(--text-muted); }
-.ert-builder-controls details :is(input,textarea) { max-width: 46%; }
+.ert-builder-controls details:not(.ert-builder-plots) :is(input,textarea) { max-width: 46%; }
 .ert-builder .ert-builder-foot {
     padding: var(--ert-pad-comfy) var(--ert-pad-lg);
     border-top: var(--ert-builder-rule);
@@ -263,7 +282,7 @@
     .ert-builder-preview { height: 390px; border-right: 0; }
     .ert-builder .ert-builder-head { flex-wrap: wrap; }
     .ert-builder-head h2 { font-size: 18px; }
-    .ert-builder .ert-builder-head select { max-width: 100%; }
+    .ert-builder-destination { max-width: 100%; }
     .ert-builder .ert-builder-foot { position: sticky; bottom: 0; background: var(--background-primary); }
 }
 
@@ -296,4 +315,72 @@
     margin-block: var(--ert-gap-lg) var(--ert-gap-xs);
     font-size: var(--font-ui-medium);
     color: var(--text-accent);
+}
+
+.ert-builder-kinds button { flex: 1; }
+.ert-builder .ert-builder-plots summary { color: var(--text-normal); font-weight: 500; }
+.ert-builder-swatches, .ert-builder-handoff {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ert-gap-sm);
+}
+.ert-builder-swatches { float: right; color: var(--text-muted); }
+.ert-builder-handoff { cursor: pointer; }
+.ert-builder button[aria-expanded="true"] { color: var(--text-accent); }
+.ert-builder-title-mark {
+    fill: var(--ert-builder-ink);
+    stroke: white;
+    stroke-width: 1;
+    pointer-events: none;
+}
+.ert-builder-tip, .ert-builder-order {
+    position: absolute;
+    z-index: 1;
+    border-radius: var(--radius-m);
+    border: var(--ert-builder-rule);
+    background: var(--background-primary);
+    box-shadow: var(--shadow-s);
+    font-size: var(--font-ui-small);
+    overflow-wrap: anywhere;
+}
+.ert-builder-tip {
+    bottom: var(--ert-gap-sm);
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: 90%;
+    padding: var(--ert-gap-sm) var(--ert-pad-lg);
+    text-align: center;
+    pointer-events: none;
+}
+.ert-builder-tip > div { color: var(--text-muted); }
+.ert-builder-order {
+    inset: var(--ert-gap-sm) 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: var(--ert-gap-sm);
+    user-select: text;
+}
+.ert-builder-wheel > .ert-builder-order svg { position: static; width: 16px; height: 16px; }
+.ert-builder-order-act {
+    padding: var(--ert-gap-sm);
+    font-weight: 600;
+    border-bottom: var(--ert-builder-rule);
+}
+.ert-builder .ert-builder-order button {
+    width: 100%;
+    justify-content: flex-start;
+    align-items: center;
+    gap: var(--ert-gap-sm);
+    text-align: left;
+    white-space: normal;
+    height: auto;
+    padding-block: var(--ert-gap-sm);
+}
+.ert-builder-order .ert-builder-dot { flex-shrink: 0; }
+.ert-builder-number { min-width: 3ch; font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.ert-builder .ert-builder-order button.is-titled { color: var(--text-normal); }
+.ert-builder .ert-builder-order button.ert-builder-order-chapter {
+    color: var(--text-accent);
+    font-weight: 600;
 }

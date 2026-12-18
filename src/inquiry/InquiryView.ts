@@ -5892,12 +5892,7 @@ export class InquiryView extends ItemView {
                     onProgress: progress => this.updateRunProgress(progress),
                     shouldAbort: () => this.shouldDiscardInquiryRunOutcome(runToken),
                     forceFreshRun: !!options?.forceRerun,
-                    confirmChunkedRun: ({ passCount }) => confirmWithErtModal(this.app, {
-                        title: t('inquiry.runner.chunkConfirmTitle'),
-                        message: t('inquiry.runner.chunkConfirmBody', { passes: passCount }),
-                        confirmText: t('inquiry.runner.chunkConfirmButton', { passes: passCount }),
-                        cancelText: t('inquiry.runner.chunkConfirmCancel')
-                    })
+                    confirmChunkedRun: this.confirmChunkedRun
                 });
                 result = runOutput.result;
                 runTrace = runOutput.trace;
@@ -6446,6 +6441,19 @@ export class InquiryView extends ItemView {
     }
 
     /**
+     * Asked when an answer came back cut off and finishing it takes more
+     * calls, each billed. Every Inquiry run passes it: a run without it stops
+     * instead of sending them.
+     */
+    private confirmChunkedRun = ({ passCount }: { passCount: number }): Promise<boolean> =>
+        confirmWithErtModal(this.app, {
+            title: t('inquiry.runner.chunkConfirmTitle'),
+            message: t('inquiry.runner.chunkConfirmBody', { passes: passCount }),
+            confirmText: t('inquiry.runner.chunkConfirmButton', { passes: passCount }),
+            cancelText: t('inquiry.runner.chunkConfirmCancel')
+        });
+
+    /**
      * The end of every omnibus run, combined or sequential: show the last
      * session's result (or the cache-miss error, or idle when nothing ran),
      * then refresh the briefing controls.
@@ -6552,7 +6560,8 @@ export class InquiryView extends ItemView {
 
         try {
             const runOutput = await this.runner.runOmnibusWithTrace(omnibusInput, {
-                shouldAbort: () => this.isOmnibusStopRequested()
+                shouldAbort: () => this.isOmnibusStopRequested(),
+                confirmChunkedRun: this.confirmChunkedRun
             });
             // Stopped while the one request was open: it was closed, so there
             // are no answers to save. Answers that arrived whole just before
@@ -6777,7 +6786,8 @@ export class InquiryView extends ItemView {
                 let trace: InquiryRunTrace;
                 try {
                     const runOutput = await this.runner.runWithTrace(runnerInput, {
-                        shouldAbort: () => this.isOmnibusStopRequested()
+                        shouldAbort: () => this.isOmnibusStopRequested(),
+                        confirmChunkedRun: this.confirmChunkedRun
                     });
                     result = runOutput.result;
                     trace = runOutput.trace;

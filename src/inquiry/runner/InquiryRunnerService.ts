@@ -450,7 +450,7 @@ export class InquiryRunnerService implements InquiryRunner {
 
     async runOmnibusWithTrace(
         input: InquiryOmnibusInput,
-        options?: Pick<InquiryRunExecutionOptions, 'shouldAbort'>
+        options?: Pick<InquiryRunExecutionOptions, 'shouldAbort' | 'confirmChunkedRun'>
     ): Promise<{ results: InquiryResult[]; trace: InquiryRunTrace; rawResponse?: RawOmnibusResponse | null }> {
         const { trace, evidenceBlocks, instructionPrompt, cacheableUserInput } = await this.buildOmnibusTrace(input);
         const evidenceDocMeta = evidenceBlocks.map(b => b.meta).filter((m): m is EvidenceDocumentMeta => !!m);
@@ -481,7 +481,7 @@ export class InquiryRunnerService implements InquiryRunner {
                 // shares its prefix (its schema and system prompt are its own),
                 // so a provider cache write would never be read. Stop closes
                 // the request within half a second (providerTransport).
-                { skipProviderCache: true, shouldAbort: options?.shouldAbort },
+                { skipProviderCache: true, shouldAbort: options?.shouldAbort, confirmChunkedRun: options?.confirmChunkedRun },
                 instructionPrompt,
                 cacheableUserInput,
                 input.corpus.cacheReuseFingerprint

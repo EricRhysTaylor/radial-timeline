@@ -22,7 +22,7 @@ This update adds Scene Builder and Book Designer, for planning a book and follow
 <p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/83c58f8822ddbaeaf2756f6965f2bb58c9826c99/wiki/images/release-9-1-search-matches.webp" alt="A Study in Scarlet in Progress with Ferrier in the search box: scenes 8 to 13 have dark gold number squares with bright yellow numbers, and the other number squares are dimmed" width="700"></p>
 
 - **One layout menu in the Timetable.** Table, Panels, Outline and Canvas map are in one menu. A new Timetable opens in the layout you used last.
-- **Settings copies.** Radial Timeline keeps a copy of its settings each day you change them, the newest 7, in `Radial Timeline/Recover/Settings`. **Back up settings** saves a copy now, and **Restore settings** puts one back after asking. Both are in Settings → Advanced → Files & logs.
+- **Settings copies.** Radial Timeline keeps a copy of its settings each day you change them, the newest 7, in `Radial Timeline/Recover/Settings`. It also keeps one each time another computer's settings arrive through Sync, for 7 days. **Back up settings** saves a copy now, and **Restore settings** puts one back after asking. Both are in Settings → Advanced → Files & logs.
 - **Setting time zone.** The book's **Home time zone** is now called **Setting time zone**: where the story mostly takes place. In Chronologue, **TZ** switches between **Setting** and **Scene**. Your time zones stay as you set them.
 - **The Odyssey's Otherworld.** Adding The Odyssey now adds **The Otherworld** to **Planetary time**, with Aeaea, Ogygia and the House of Hades. The chapters on Circe's and Calypso's islands use its calendar.
 

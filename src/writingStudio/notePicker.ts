@@ -9,7 +9,7 @@ export function promptLabel(mark: ReviewMark) {
 }
 
 /** A local filter never adds a note to either export. */
-export function notePicker(el: HTMLElement, book: StudioBook, marks: ReviewMark[], ai: boolean, onChange: (count: number) => void) {
+export function notePicker(el: HTMLElement, book: StudioBook, marks: ReviewMark[], ai: boolean, onChange: (count: number) => void, fixed = false) {
     const controls = el.createDiv({ cls: 'ert-review-actions' });
     const scope = setAccessibleLabel(controls.createEl('select', { cls: 'dropdown ert-review-select' }), label('wordScope'));
     scope.createEl('option', { value: 'selected', text: label(ai ? 'aiPassages' : 'wordSelectedScenes') });
@@ -47,6 +47,10 @@ export function notePicker(el: HTMLElement, book: StudioBook, marks: ReviewMark[
         const scenes = !ai && scope.value === 'all' ? book.scenes.length : new Set(selected.map(n => n.sceneId)).size;
         count.setText(label(ai ? 'aiCount' : 'wordCount', { marks: selected.length, scenes }));
     };
+    if (fixed && choices.length === 1) {
+        choices[0].box.checked = true;
+        choices[0].box.hidden = search.hidden = only.hidden = true;
+    }
     search.oninput = scope.onchange = selectedOnly.onchange = update;
     for (const choice of choices) choice.box.onchange = update;
     function lock() {

@@ -285,3 +285,34 @@
   color: var(--text-muted);
   font-size: var(--font-ui-small);
 }
+
+.ert-review-thread {
+  max-height: 50vh;
+  overflow-y: auto;
+  margin-block: var(--size-4-3);
+  font-size: var(--font-ui-small);
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+
+.ert-review-thread > div {
+  padding: var(--size-4-3);
+  border-inline-start: 2px solid var(--background-modifier-border);
+  margin-block-end: var(--size-4-2);
+}
+
+.ert-review-thread > div.is-active {
+  background: var(--background-secondary);
+  border-color: var(--interactive-accent);
+}
+
+.ert-review-thread small {
+  display: block;
+  color: var(--text-muted);
+  margin-block-end: var(--size-4-2);
+}
+
+.ert-review-thread p {
+  margin-block: var(--size-4-2);
+  white-space: pre-wrap;
+}

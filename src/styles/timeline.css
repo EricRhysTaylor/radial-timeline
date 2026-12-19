@@ -2,24 +2,24 @@
    - New Timeline chrome (legend, trigger, tooltip, panel, badge, overlay) should use ert-timeline-*.
    - Existing SVG renderer primitives in this legacy island may remain rt-* until intentionally migrated. */
 
-.radial-timeline-container .rt-month-label {
+.radial-timeline-container :is(.rt-month-label, .rt-month-label-outer, .rt-act-label) {
   pointer-events: none;
   text-anchor: middle;
   dominant-baseline: middle;
-  font-size: 16px;
+}
+
+.radial-timeline-container :is(.rt-month-label, .rt-month-label-outer) {
   fill: var(--text-normal);
+}
+
+.radial-timeline-container .rt-month-label {
+  font-size: 16px;
 }
 
 .radial-timeline-container .rt-month-label-outer {
-  pointer-events: none;
-  text-anchor: middle;
-  dominant-baseline: middle;
   font-size: 18px;
-  fill: var(--text-normal);
 }
 
-/* Hide outer ring month labels in all modes except Chronologue */
-/* Outer ring months are only relevant in Chronologue mode where scenes are chronologically ordered */
 .radial-timeline-svg:not([data-mode="chronologue"]) .rt-month-label-outer {
   opacity: 0;
 }
@@ -28,6 +28,7 @@
    year line's shift in LayoutConstants.ts are set for this size. */
 .radial-timeline-container .rt-month-label-outer.rt-date-boundary {
   font-size: 17px;
+  font-weight: 500;
   text-transform: uppercase;
 }
 
@@ -37,47 +38,38 @@
   fill: var(--color-orange);
 }
 
-/* Beginning date uses Zero stage color */
+/* The boundary dates and ticks follow the opening and closing stages. */
 .radial-timeline-container .rt-month-label-outer.rt-date-first {
   fill: var(--rt-publishStageColors-Zero);
-  font-weight: 500;
-
 }
 
-/* Ending date uses Press stage color */
 .radial-timeline-container .rt-month-label-outer.rt-date-last {
   fill: var(--rt-publishStageColors-Press);
-  font-weight: 500;
 }
 
-/* Chronological tick marks (Chronologue mode) */
-.radial-timeline-container .rt-chronological-tick-major {
+.radial-timeline-container .rt-chronological-tick {
   stroke: var(--text-muted);
-  stroke-width: 2;
   opacity: 1;
+}
+
+.radial-timeline-container .rt-chronological-tick-major {
+  stroke-width: 2;
 }
 
 .radial-timeline-container .rt-chronological-tick-minor {
-  stroke: var(--text-muted);
   stroke-width: 1;
   stroke-dasharray: 2, 2;
-  opacity: 1;
 }
 
-/* Beginning tick uses Zero stage color to match the date label */
 .radial-timeline-container .rt-chronological-tick.rt-date-first {
   stroke: var(--rt-publishStageColors-Zero);
 }
 
-/* Ending tick uses Press stage color to match the date label */
 .radial-timeline-container .rt-chronological-tick.rt-date-last {
   stroke: var(--rt-publishStageColors-Press);
 }
 
 .radial-timeline-container .rt-act-label {
-  pointer-events: none;
-  text-anchor: middle;
-  dominant-baseline: middle;
   font-weight: 700;
 }
 
@@ -106,6 +98,8 @@
   cursor: pointer;
 }
 
+/* Gossamer and intermediate spokes also carry rt-month-spoke-line.
+   Keep the extra specificity on act spokes when the wheel fades. */
 .radial-timeline-container .rt-month-spoke-line {
   stroke: var(--text-normal);
   stroke-width: 1px;
@@ -113,17 +107,7 @@
   opacity: 1;
 }
 
-.radial-timeline-container .rt-month-spoke-line.rt-month-spoke-intermediate {
-  opacity: 1;
-}
-
-.radial-timeline-container .rt-month-spoke-line.rt-act-boundary {
-  stroke: var(--text-normal);
-  stroke-width: 2px;
-  stroke-dasharray: none;
-  opacity: 1;
-}
-
+.radial-timeline-container .rt-month-spoke-line.rt-act-boundary,
 .radial-timeline-container .act-border {
   stroke: var(--text-normal);
   stroke-width: 2px;
@@ -139,8 +123,7 @@
 }
 
 /* All spokes: soften on hover and shift modes */
-.radial-timeline-svg.scene-hover .act-border,
-.radial-timeline-svg.scene-hover .rt-month-spoke-line {
+.radial-timeline-svg.scene-hover :is(.act-border, .rt-month-spoke-line) {
   stroke: var(--ert-color-white);
   opacity: 0.35;
 }
@@ -153,14 +136,13 @@
 
 .radial-timeline-svg[data-shift-mode="alien"] .act-border,
 .radial-timeline-svg[data-shift-mode="alien"] .rt-month-spoke-line.rt-act-boundary {
-  stroke: rgba(200, 50, 50, 0.8);
+  stroke: var(--rt-color-alt-label);
   opacity: 0.7;
 }
 
-/* Hide act spokes and labels in Chronologue mode - act organization not relevant */
-.radial-timeline-svg[data-chronologue-mode="true"] .act-border,
-.radial-timeline-svg[data-chronologue-mode="true"] .rt-month-spoke-line.rt-act-boundary,
-.radial-timeline-svg[data-chronologue-mode="true"] .rt-act-label {
+/* Chronologue uses calendar boundaries in place of acts. */
+.radial-timeline-svg[data-chronologue-mode="true"] :is(.act-border, .rt-act-label),
+.radial-timeline-svg[data-chronologue-mode="true"] .rt-month-spoke-line.rt-act-boundary {
   display: none;
 }
 
@@ -324,17 +306,15 @@
 
 /* Alt button hover/click styles - only fill changes to red, stroke/text stay normal */
 .rt-alt-button:hover .rt-shift-button-bg {
-  fill: rgba(180, 60, 60, 0.8);
+  fill: rgba(var(--rt-color-alt-rgb), 0.8);
 }
 
-.rt-alt-button:is(:hover, :active) .rt-shift-button-text,
-.rt-alt-button.rt-shift-mode-active .rt-shift-button-text {
+.rt-alt-button:is(:hover, :active, .rt-shift-mode-active) .rt-shift-button-text {
   fill: var(--text-normal);
 }
 
-.rt-alt-button:active .rt-shift-button-bg,
-.rt-alt-button.rt-shift-mode-active .rt-shift-button-bg {
-  fill: rgba(180, 60, 60, 0.9);
+.rt-alt-button:is(:active, .rt-shift-mode-active) .rt-shift-button-bg {
+  fill: rgba(var(--rt-color-alt-rgb), 0.9);
 }
 
 .rt-shift-mode-active .rt-shift-button-text {
@@ -342,25 +322,47 @@
   letter-spacing: 0.1em;
 }
 
-/* Shift mode: All scene groups fade to low opacity by default */
+/* Keep the palettes on the wheel so referenced SVG titles inherit them. */
+.radial-timeline-svg[data-shift-mode="active"] {
+  --rt-comparison-highlight: var(--interactive-accent);
+}
+
+.radial-timeline-svg[data-shift-mode="alien"] {
+  --rt-comparison-highlight: var(--text-error);
+  --rt-comparison-grid: rgba(var(--rt-color-alt-rgb), 0.5);
+  --ert-scene-title-fill: var(--rt-color-alt-label);
+  --ert-scene-title-opacity: 0.7;
+}
+
+.radial-timeline-svg[data-runtime-view="true"] {
+  --rt-comparison-highlight: rgb(80, 160, 255);
+  --rt-comparison-grid: rgba(60, 120, 180, 0.5);
+  --ert-scene-title-fill: rgba(60, 140, 200, 0.9);
+  --ert-scene-title-opacity: 0.8;
+}
+
+/* A lock marks the group and path separately. Shift also has detached titles. */
+.radial-timeline-svg:is([data-shift-mode="active"], [data-shift-mode="alien"], [data-runtime-view="true"]) .rt-scene-group[data-item-type="Scene"]:is(:hover, .rt-shift-hover, .rt-shift-locked) {
+  opacity: 1;
+  transition: none;
+}
+
+.radial-timeline-svg:is([data-shift-mode="active"], [data-shift-mode="alien"], [data-runtime-view="true"]) .rt-scene-group[data-item-type="Scene"]:is(:hover, .rt-shift-hover) .rt-scene-path,
+.radial-timeline-svg:is([data-shift-mode="active"], [data-shift-mode="alien"], [data-runtime-view="true"]) .rt-scene-group[data-item-type="Scene"] .rt-scene-path.rt-shift-locked {
+  fill: var(--rt-comparison-highlight);
+  stroke: var(--rt-comparison-highlight);
+  stroke-width: 2px;
+}
+
+/* Shift dims the group once. Void cells and title copies sit outside it. */
 .radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Scene"],
-.radial-timeline-svg[data-shift-mode="active"] .rt-scene-title-use {
+.radial-timeline-svg[data-shift-mode="active"] :is(.rt-scene-title-use, .rt-void-cell) {
   opacity: 0.15;
 }
 
-/* Shift mode: All scene fills are gray */
-.radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Scene"] .rt-scene-path {
-  fill: var(--interactive-normal);
-}
-
-/* Void cells match those two: an empty stretch of a subplot ring is a cell
-   like any other, and left at its own fill it would be the brightest thing on
-   screen in the mode whose whole point is muting everything but the
-   comparison. Stated once here rather than joined to the selectors above,
-   which the scene splits across a group rule and a path rule. */
+.radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Scene"] .rt-scene-path,
 .radial-timeline-svg[data-shift-mode="active"] .rt-void-cell {
   fill: var(--interactive-normal);
-  opacity: 0.15;
 }
 
 /* Match the open, edited and graded states at their existing specificity. */
@@ -381,24 +383,7 @@
   opacity: 1;
 }
 
-/* Shift restores the hovered or locked scene immediately. */
-.radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Scene"]:hover,
-.radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Scene"].rt-shift-hover,
-.radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Scene"].rt-shift-locked {
-  opacity: 1;
-  transition: none;
-}
-
-/* Shift mode: Hover/selected scenes get accent color */
-.radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Scene"]:is(:hover, .rt-shift-hover) .rt-scene-path,
-.radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Scene"] .rt-scene-path.rt-shift-locked {
-  fill: var(--interactive-accent);
-  stroke: var(--interactive-accent);
-  stroke-width: 2px;
-}
-
-/* Shift mode: A new class, managed by JS, to restore number squares on hover/select.
-   Each square carries its subplot's color in --rt-number-stroke-color (renderer/utils/subplotColors). */
+/* A restored square uses its subplot colour. */
 .radial-timeline-svg[data-shift-mode="active"] .rt-number-square.rt-shift-active {
   fill: var(--rt-number-stroke-color, var(--rt-subplot-colors-0));
 }
@@ -417,6 +402,8 @@
 
 /* The arc and warning pass pointer events through to the wheel. */
 .rt-elapsed-time-arc,
+.rt-elapsed-endpoint-marker,
+.rt-elapsed-arc-path,
 .rt-when-field-warning {
   pointer-events: none;
 }
@@ -426,7 +413,6 @@
   fill: none;
   stroke: var(--rt-publishStageColors-Zero);
   stroke-width: 3px;
-  pointer-events: none;
 }
 
 .rt-elapsed-endpoint-marker {
@@ -451,14 +437,11 @@
 /* ALIEN SHIFT MODE ([data-shift-mode="alien"])                              */
 /* -------------------------------------------------------------------------- */
 
-/* 1. Base State: Scene paths fade out with muted red tint (matching SHIFT mode visibility ~15%).
-      Void cells take the same treatment from this one declaration, so the
-      empty stretches of a Sequence-aligned ring read as part of the planet
-      palette rather than punching through it. */
+/* Empty stretches of a sequence ring take the same tint as its scenes. */
 .radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"] .rt-scene-path,
 .radial-timeline-svg[data-shift-mode="alien"] .rt-void-cell {
-  fill: rgba(180, 60, 60, 0.15);
-  stroke: rgba(180, 60, 60, 0.25);
+  fill: rgba(var(--rt-color-alt-rgb), 0.15);
+  stroke: rgba(var(--rt-color-alt-rgb), 0.25);
   stroke-width: 1px;
 }
 
@@ -471,51 +454,36 @@
   opacity: 0.5;
 }
 
-.radial-timeline-svg[data-shift-mode="alien"] .rt-number-text,
+.radial-timeline-svg:is([data-shift-mode="alien"], [data-runtime-view="true"]) .rt-number-text,
+.radial-timeline-svg[data-runtime-view="true"] .rt-number-text:is(.rt-scene-is-open, .rt-has-edits, .rt-grade-A, .rt-grade-B, .rt-grade-C),
 .radial-timeline-svg[data-shift-mode="alien"] .rt-number-text:is(.rt-scene-is-open, .rt-has-edits, .rt-grade-A, .rt-grade-B, .rt-grade-C):not(.rt-shift-active),
-.radial-timeline-svg[data-shift-mode="alien"].scene-hover .rt-number-text {
-  fill: rgba(200, 50, 50, 0.8);
-  opacity: 0.7;
+.radial-timeline-svg:is([data-shift-mode="alien"], [data-runtime-view="true"]).scene-hover .rt-number-text {
+  fill: var(--ert-scene-title-fill);
+  opacity: var(--ert-scene-title-opacity);
 }
 
-/* 3. Scene Text: Match number square text color and opacity */
-.radial-timeline-svg[data-shift-mode="alien"] {
-  --ert-scene-title-fill: rgba(200, 50, 50, 0.8);
-  --ert-scene-title-opacity: 0.7;
+/* Alien and Runtime share spokes and graduated dates. Boundaries retain
+   their Zero and Press stage colours. Runtime hides the act labels. */
+.radial-timeline-svg:is([data-shift-mode="alien"], [data-runtime-view="true"]) :is(.rt-month-spoke-line, .rt-chronological-tick) {
+  stroke: var(--rt-comparison-grid);
 }
 
-/* 4. Month spokes: Muted red tint (increased visibility to match SHIFT) */
-.radial-timeline-svg[data-shift-mode="alien"] :is(.rt-month-spoke-line, .rt-chronological-tick-major, .rt-chronological-tick-minor) {
-  stroke: rgba(180, 60, 60, 0.5);
-}
-
-.radial-timeline-svg[data-shift-mode="alien"] .rt-month-label,
+.radial-timeline-svg:is([data-shift-mode="alien"], [data-runtime-view="true"]) .rt-month-label,
 .radial-timeline-svg[data-shift-mode="alien"] .rt-act-label {
-  fill: rgba(180, 60, 60, 0.5);
+  fill: var(--rt-comparison-grid);
 }
 
-/* Outer ring graduated dates (planetary calendar) bright red in alien mode */
-.radial-timeline-svg[data-shift-mode="alien"] .rt-month-label-outer:not(.rt-date-boundary) {
-  fill: rgba(255, 40, 40, 1);
+.radial-timeline-svg:is([data-shift-mode="alien"], [data-runtime-view="true"]) .rt-month-label-outer:not(.rt-date-boundary) {
   stroke: var(--rt-legacy-black);
   stroke-width: 0.5px;
   paint-order: stroke fill;
 }
 
-/* Alien and Runtime both restore the hovered or locked scene. */
-.radial-timeline-svg:is([data-shift-mode="alien"], [data-runtime-view="true"]) .rt-scene-group[data-item-type="Scene"]:is(:hover, .rt-shift-hover, .rt-shift-locked) {
-  opacity: 1;
-  transition: none;
+.radial-timeline-svg[data-shift-mode="alien"] .rt-month-label-outer:not(.rt-date-boundary) {
+  fill: rgb(255, 40, 40);
 }
 
-.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"]:is(:hover, .rt-shift-hover) .rt-scene-path,
-.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Scene"] .rt-scene-path.rt-shift-locked {
-  fill: var(--text-error);
-  stroke: var(--text-error);
-  stroke-width: 2px;
-}
-
-/* 7. Active Number Square in Alien Mode */
+/* Active Number Square in Alien Mode */
 .radial-timeline-svg[data-shift-mode="alien"] .rt-number-square.rt-shift-active {
   /* The square's subplot color (set on each square at render), or the accent without one */
   fill: var(--rt-number-stroke-color, var(--interactive-accent));
@@ -533,14 +501,14 @@
 /* Blue-tinted styling to distinguish from normal (gray) and alien (red)      */
 /* -------------------------------------------------------------------------- */
 
-/* 1. Act Borders with blue tint */
+/* Act Borders with blue tint */
 .radial-timeline-svg[data-runtime-view="true"] .act-border,
 .radial-timeline-svg[data-runtime-view="true"] .rt-month-spoke-line.rt-act-boundary {
   stroke: rgba(60, 120, 200, 0.8);
   opacity: 0.7;
 }
 
-/* 2. Scene paths with muted blue tint — void cells included, same declaration. */
+/* Scene paths with muted blue tint — void cells included, same declaration. */
 .radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"] .rt-scene-path,
 .radial-timeline-svg[data-runtime-view="true"] .rt-void-cell {
   fill: rgba(60, 120, 180, 0.20);
@@ -557,49 +525,13 @@
   opacity: 0.6;
 }
 
-.radial-timeline-svg[data-runtime-view="true"] .rt-number-text,
-.radial-timeline-svg[data-runtime-view="true"] .rt-number-text:is(.rt-scene-is-open, .rt-has-edits, .rt-grade-A, .rt-grade-B, .rt-grade-C),
-.radial-timeline-svg[data-runtime-view="true"].scene-hover .rt-number-text {
-  fill: rgba(60, 140, 200, 0.9);
-  opacity: 0.8;
-}
-
-/* 4. Scene Text: Match number square text color */
-.radial-timeline-svg[data-runtime-view="true"] {
-  --ert-scene-title-fill: rgba(60, 140, 200, 0.9);
-  --ert-scene-title-opacity: 0.8;
-}
-
-/* 5. Month spokes: Blue tint */
-.radial-timeline-svg[data-runtime-view="true"] :is(.rt-month-spoke-line, .rt-chronological-tick-major, .rt-chronological-tick-minor) {
-  stroke: rgba(60, 120, 180, 0.5);
-}
-
-.radial-timeline-svg[data-runtime-view="true"] .rt-month-label {
-  fill: rgba(60, 120, 180, 0.5);
-}
-
-/* Outer ring labels show cumulative runtime values - bright blue for readability */
-/* Exclude boundary labels which keep their Zero/Press stage colors */
 .radial-timeline-svg[data-runtime-view="true"] .rt-month-label-outer:not(.rt-date-boundary) {
-  fill: rgba(80, 180, 255, 1);
-  stroke: var(--rt-legacy-black);
-  stroke-width: 0.5px;
-  paint-order: stroke fill;
+  fill: rgb(80, 180, 255);
 }
 
-/* Runtime hover and locked scenes */
-
-.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"]:is(:hover, .rt-shift-hover) .rt-scene-path,
-.radial-timeline-svg[data-runtime-view="true"] .rt-scene-group[data-item-type="Scene"] .rt-scene-path.rt-shift-locked {
-  fill: rgba(80, 160, 255, 1);
-  stroke: rgba(80, 160, 255, 1);
-  stroke-width: 2px;
-}
-
-/* 7. Duration/Runtime arcs get blue tint in runtime mode */
+/* Duration/Runtime arcs get blue tint in runtime mode */
 .radial-timeline-container .radial-timeline-svg[data-runtime-view="true"] .rt-duration-arc {
-  stroke: rgba(60, 160, 220, 0.8);
+  stroke: rgba(var(--rt-color-runtime-tick-rgb), 0.8);
 }
 
 /* Unparseable arcs (no Runtime value) stay RED even in runtime mode */
@@ -607,7 +539,7 @@
   stroke: var(--rt-color-due);
 }
 
-/* 8. RT Icon Button Styling - clean like SHIFT/ALT buttons */
+/* RT Icon Button Styling - clean like SHIFT/ALT buttons */
 
 .rt-runtime-button .rt-runtime-lucide-icon {
   stroke: var(--text-normal);
@@ -615,16 +547,16 @@
 }
 
 .rt-runtime-button:is(:hover, .rt-runtime-mode-active) .rt-runtime-icon-bg {
-  fill: rgba(60, 140, 220, 0.85);
+  fill: rgba(var(--rt-color-runtime-rgb), 0.85);
 }
 
 .rt-runtime-button:is(:hover, .rt-runtime-mode-active) .rt-runtime-lucide-icon {
   stroke: var(--text-on-accent);
 }
 
-/* 9. Runtime Total display in grid footer - matches center-key-text size (18px) */
+/* Runtime Total display in grid footer - matches center-key-text size (18px) */
 .rt-runtime-display .rt-runtime-total {
-  fill: rgba(60, 160, 220, 0.9);
+  fill: rgba(var(--rt-color-runtime-tick-rgb), 0.9);
 }
 
 /* No runtimes yet: "Runtime" is a way into the Runtime Estimator. */
@@ -633,7 +565,7 @@
 }
 
 .rt-runtime-display.rt-runtime-missing:hover .rt-runtime-total {
-  fill: rgba(60, 160, 220, 1);
+  fill: rgb(var(--rt-color-runtime-tick-rgb));
   text-decoration: underline;
 }
 
@@ -2382,15 +2314,19 @@
  * Private-audience surface; never used for friends/community.
  * ============================================================ */
 
-.ert-session-log-list {
+:is(.ert-session-log-list, .ert-session-log-group, .ert-session-log-group__rows, .ert-session-log-row) {
   display: flex;
   flex-direction: column;
+  gap: var(--ert-gap-xs);
+}
+
+.ert-session-log-list {
   gap: var(--ert-gap-sm);
   width: 100%;
 }
 
-.ert-session-log-list--compact {
-  /* Token scope: panel is body-portaled, --ert-gap-* unreachable. Use --size-4-*. */
+/* The compact list lives outside Settings. Use the host spacing scale. */
+:is(.ert-session-log-list--compact, .ert-session-log-row--compact) {
   gap: var(--size-4-2);
 }
 
@@ -2406,6 +2342,7 @@
   background: color-mix(in srgb, var(--background-secondary) 60%, transparent);
 }
 
+.ert-goals-stat-card__log-chevron,
 .ert-session-log-list__empty-icon {
   display: inline-flex;
   align-items: center;
@@ -2417,30 +2354,18 @@
   height: 14px;
 }
 
-.ert-session-log-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
-}
-
-.ert-session-log-group__header {
+:is(.ert-session-log-group__header, .ert-goals-stat-card__log-summary) {
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
+}
+
+.ert-session-log-group__header {
   color: var(--text-faint);
   padding: var(--ert-gap-tight) var(--ert-gap-2xs) var(--ert-gap-2xs);
 }
 
-.ert-session-log-group__rows {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
-}
-
 .ert-session-log-row {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
   padding: var(--ert-gap-sm) var(--ert-gap-cozy);
   border-radius: var(--radius-s);
   background: color-mix(in srgb, var(--background-secondary) 70%, transparent);
@@ -2450,13 +2375,6 @@
 .ert-session-log-row--compact {
   flex-direction: row;
   align-items: center;
-  /*
-   * Token scope: this panel (.ert-timeline-session-panel) is appended to
-   * document.body and has no .ert-ui ancestor — --ert-gap-* and --ert-pad-*
-   * are undefined here and would silently resolve to invalid, dropping the
-   * declaration to its initial value (0). Use Obsidian's global --size-4-*.
-   */
-  gap: var(--size-4-2);
   padding: var(--size-4-1) var(--size-4-2);
   background: transparent;
   border: 0;
@@ -2474,22 +2392,17 @@
   outline: none;
 }
 
-.ert-session-log-row__head {
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-sm);
-  flex-wrap: wrap;
+:is(.ert-session-log-row__time, .ert-session-log-row__date, .ert-session-log-row__duration) {
+  font-size: 12px;
 }
 
 .ert-session-log-row__time,
 .ert-session-log-row__date {
-  font-size: 12px;
   color: var(--text-muted);
   min-width: 56px;
 }
 
 .ert-session-log-row__duration {
-  font-size: 12px;
   font-weight: 600;
   color: var(--text-normal);
 }
@@ -2601,20 +2514,11 @@
   gap: var(--ert-gap-tight);
   cursor: pointer;
   list-style: none;
-  font-size: 11px;
   color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 .ert-goals-stat-card__log-summary::-webkit-details-marker {
   display: none;
-}
-
-.ert-goals-stat-card__log-chevron {
-  display: inline-flex;
-  align-items: center;
-  color: var(--text-faint);
 }
 
 .ert-goals-stat-card__log-chevron .svg-icon {

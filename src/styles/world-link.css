@@ -1,47 +1,51 @@
 /* Link a world through two scenes (board 6): the Link panel at the top of Planet time. */
 
-.ert-world-link {
+.ert-world-link,
+.ert-world-link__check,
+.ert-world-link__actions,
+.ert-world-link__row,
+.ert-world-link__buttons,
+.ert-scene-when__unlinked {
   display: flex;
-  flex-direction: column;
-  gap: var(--size-4-2);
-  padding: var(--size-4-3) 0;
+  gap: var(--ert-gap-sm);
 }
 
-/* The panel stands apart from the bars it previews. */
+.ert-world-link,
+.ert-world-link__check,
+.ert-scene-when__unlinked {
+  flex-direction: column;
+}
+
 .ert-world-link--panel {
-  padding: var(--size-4-3) var(--size-4-4);
+  padding: var(--ert-pad-sm) var(--ert-pad-md);
   border: 1px solid var(--interactive-accent);
   border-radius: var(--radius-l);
-  margin-bottom: var(--size-4-3);
+  margin-bottom: var(--ert-gap-md);
 }
 
 .ert-world-link__title {
+  font-size: var(--font-ui-medium);
   font-weight: var(--font-semibold);
 }
 
-.ert-world-link--panel > .ert-world-link__title {
-  font-size: var(--font-ui-medium);
-}
-
-/* Cancel and Link, at the panel's end. */
 .ert-world-link__actions {
-  display: flex;
   justify-content: flex-end;
-  gap: var(--size-4-2);
 }
 
 .ert-world-link__desc,
-.ert-world-link__note {
+.ert-world-link__note,
+.ert-world-link__when {
   color: var(--text-muted);
-  font-size: var(--font-ui-small);
+  font-size: var(--ert-control-font-size);
 }
 
-/* The sentence: each row reads on from the last, wrapping on a narrow window. */
-.ert-world-link__row {
-  display: flex;
+.ert-world-link__row,
+.ert-world-link__buttons {
   flex-wrap: wrap;
+}
+
+.ert-world-link__row {
   align-items: center;
-  gap: var(--size-4-2);
 }
 
 /* The sentence reads left to right: each choice's words start at its left edge. */
@@ -57,42 +61,23 @@
   color: var(--text-muted);
 }
 
-.ert-world-link__when {
-  color: var(--text-muted);
-  font-size: var(--font-ui-small);
+.ert-world-link__check,
+.ert-world-link__result {
+  padding: var(--ert-pad-xs) var(--ert-pad-sm);
+  border-radius: var(--radius-m);
 }
 
-/* One moment on both clocks. */
 .ert-world-link__result {
-  padding: var(--size-4-2) var(--size-4-3);
-  border-radius: var(--radius-m);
   background-color: var(--background-secondary);
 }
 
-/* A link scene that moved or is gone, and what to do about it. */
 .ert-world-link__check {
-  display: flex;
-  flex-direction: column;
-  gap: var(--size-4-2);
-  padding: var(--size-4-2) var(--size-4-3);
   border: 1px solid var(--color-yellow);
-  border-radius: var(--radius-m);
-  margin-bottom: var(--size-4-2);
+  margin-bottom: var(--ert-gap-sm);
 }
 
-.ert-world-link__buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--size-4-2);
-}
-
-
-/* Scene time: a scene on a world with no link yet. */
 .ert-scene-when__unlinked {
-  display: flex;
-  flex-direction: column;
   align-items: flex-start;
-  gap: var(--size-4-2);
   margin-bottom: var(--ert-gap-xs);
 }
 

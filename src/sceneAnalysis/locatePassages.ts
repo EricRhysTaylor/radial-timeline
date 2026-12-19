@@ -62,10 +62,13 @@ async function logLookup(plugin: RadialTimelinePlugin, estimate: AIRunPreparedEs
         } catch { /* The usage summary is independent of optional content logging. */ }
     }
     const dir = await ensurePulseLogsRoot(vault);
-    if (dir) await vault.create(resolveAvailableLogPath(vault, dir.path, title), formatSummaryLogContent({
+    if (!dir) return;
+    const path = resolveAvailableLogPath(vault, dir.path, title);
+    await vault.create(path, formatSummaryLogContent({
         ...metadata, title, contentLogWritten, resultSummary: status,
         errorReason: status === 'complete' ? null : status, retryAttempts: result?.retryCount
     }));
+    return path;
 }
 
 type AutomaticLookup = {
@@ -221,7 +224,10 @@ async function runLookup(plugin: RadialTimelinePlugin, file: TFile, saved: Saved
         activity.get(file)?.dispatchEvent(new Event('change'));
         if (auto && start) auto.modal.recordPulseUsage(
             t('sceneAnalysis.processingModal.progress.linking', { scene: file.basename }), buildPulseUsageReport(result ?? stoppedUsage ?? null));
-        if (start && estimate) void logLookup(plugin, estimate, start, status, result ?? stoppedUsage).catch(() => {
+        if (start && estimate) void logLookup(plugin, estimate, start, status, result ?? stoppedUsage).then(path => {
+            // A second pass inside Pulse keeps the analysis summary as its main log.
+            if (path && !auto && batch?.activityJobId !== undefined) plugin.aiActivity.linkLog(batch.activityJobId, path);
+        }).catch(() => {
             console.warn('[Pulse] Could not record passage lookup usage.');
         });
     }

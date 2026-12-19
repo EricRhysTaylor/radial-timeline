@@ -34,6 +34,10 @@ describe('Radial Timeline command palette', () => {
         expect(inquiry.runOmnibusPass).not.toHaveBeenCalled();
     });
 
+    it('lists AI activity under AI and preserves the existing hotkey ID', () => {
+        expect(palette(false).commands.get('show-ai-activity')?.name).toBe('AI activity');
+    });
+
     it('leaves scene pinning to the timeline', () => {
         expect(palette(true).commands.has('toggle-pinned-scene-details')).toBe(false);
     });

@@ -6,6 +6,7 @@
  */
 
 import { existsSync, readFileSync, readdirSync } from 'fs';
+import postcss from 'postcss';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 
@@ -81,71 +82,23 @@ if (!existsSync(cssPath)) {
 try {
   const css = readFileSync(cssPath, 'utf-8');
   
-  // Simple CSS parser - finds selectors, line numbers, and rule content
-  const lines = css.split('\n');
-  const selectors = new Map(); // selector -> array of line numbers
-  const emptyRules = []; // array of {selector, line}
-  
-  let currentSelector = '';
-  let currentSelectorLine = 0;
-  let inComment = false;
-  let braceDepth = 0;
-  let ruleContent = '';
-  
-  lines.forEach((line, idx) => {
-    const trimmed = line.trim();
-    const lineNum = idx + 1;
-    
-    // Handle multi-line comments
-    if (trimmed.includes('/*')) inComment = true;
-    if (inComment) {
-      if (trimmed.includes('*/')) inComment = false;
-      return;
+  const root = postcss.parse(css, { from: cssPath });
+  const selectors = new Map();
+  const emptyRules = [];
+
+  root.walkRules(rule => {
+    // A shared group and a narrower override can end with the same selector.
+    // Compare complete lists and keep conditional rules out of the global scope.
+    const selector = rule.selectors.join(', ');
+    const line = rule.source.start.line;
+    if (!rule.nodes.some(node => node.type !== 'comment')) {
+      emptyRules.push({ selector, line });
     }
-    
-    // Skip empty lines and single-line comments
-    if (!trimmed || trimmed.startsWith('//')) return;
-    
-    // Track brace depth
-    const openBraces = (line.match(/{/g) || []).length;
-    const closeBraces = (line.match(/}/g) || []).length;
-    
-    // If we're at depth 0 and see a selector (line with { but not starting with @)
-    if (braceDepth === 0 && trimmed.includes('{') && !trimmed.startsWith('@')) {
-      // Extract selector (everything before {)
-      const selector = trimmed.split('{')[0].trim();
-      if (selector) {
-        currentSelector = selector;
-        currentSelectorLine = lineNum;
-        ruleContent = '';
-        
-        if (!selectors.has(selector)) {
-          selectors.set(selector, []);
-        }
-        selectors.get(selector).push(lineNum);
-      }
-    }
-    
-    // Collect rule content (between braces)
-    if (braceDepth > 0 && !trimmed.includes('{')) {
-      ruleContent += trimmed;
-    }
-    
-    // Check for empty ruleset when closing brace
-    if (braceDepth === 1 && closeBraces > 0 && currentSelector) {
-      // Remove comments from rule content
-      const contentWithoutComments = ruleContent.replace(/\/\*.*?\*\//g, '').trim();
-      if (!contentWithoutComments || contentWithoutComments === '') {
-        emptyRules.push({ selector: currentSelector, line: currentSelectorLine });
-      }
-      currentSelector = '';
-      ruleContent = '';
-    }
-    
-    braceDepth += openBraces - closeBraces;
-    if (braceDepth < 0) braceDepth = 0;
+    if (rule.parent !== root) return;
+    if (!selectors.has(selector)) selectors.set(selector, []);
+    selectors.get(selector).push(line);
   });
-  
+
   // Find duplicates
   const duplicates = [];
   for (const [selector, lineNumbers] of selectors.entries()) {

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { cascade, cascadeNode } from './helpers/cssCascade';
 
 describe('Goals & Sessions settings UI', () => {
     const readRuleBlock = (css: string, selector: string): string => {
@@ -44,7 +45,16 @@ describe('Goals & Sessions settings UI', () => {
         expect(statBlock).toContain('grid-template-rows: auto auto');
         expect(headBlock).toContain('align-items: flex-start');
         expect(valueBlock).toContain('font-size: var(--font-ui-medium)');
-        expect(valueBlock).toContain('white-space: nowrap');
+        // Both inline children inherit the metric header's no-wrap rule.
+        const head = [cascadeNode('div', 'ert-ui', 'ert-scope--settings', 'ert-settings-root'),
+            cascadeNode('div', 'ert-goals-stat'), cascadeNode('div', 'ert-goals-stat__head')];
+        const headerSpace = cascade(head, ['white-space']).won['white-space'];
+        expect(headerSpace).toBe('nowrap');
+        for (const field of ['ert-goals-stat__value', 'ert-goals-stat__unit']) {
+            expect(source).toContain("head.createDiv({ cls: '" + field + "'");
+            const childSpace = cascade([...head, cascadeNode('div', field)], ['white-space']).won['white-space'];
+            expect(childSpace ?? headerSpace).toBe('nowrap');
+        }
         expect(labelBlock).toContain('white-space: nowrap');
     });
 

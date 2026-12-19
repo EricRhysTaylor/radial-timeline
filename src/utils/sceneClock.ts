@@ -26,7 +26,7 @@ import {
     type StoryZone, type WallClock,
 } from './timeZones';
 import {
-    parseWorldWhen, resolveWorldZone, worldClockMoment, worldDayMs, worldDayNumber, worldProfile, type WorldClock, type WorldProblem,
+    parseWorldWhen, resolveWorldZone, worldDayMs, worldWhenMoment, worldDayNumber, worldProfile, type WorldClock, type WorldProblem,
 } from './worldClock';
 
 export { sceneMoment } from './timeZones';
@@ -197,7 +197,7 @@ function readWorldWhen(
 ): { when: Date; clock: SceneClock } | null {
     const profile = worldProfile(worlds, world);
     const reading = profile ? parseWorldWhen(whenText, profile) : null;
-    const moment = reading && profile ? worldClockMoment(reading, world, profile) : null;
+    const moment = reading && profile ? worldWhenMoment(reading, world, profile) : null;
     if (moment === null || !reading || !profile) return null;
     // The world zone reads on the home clock (readZoneText), so `local` is the home clock too.
     const localWall = momentToWallClock(moment, choice.zone);

@@ -2507,7 +2507,6 @@ export const zh: DeepPartial<TranslationKeys> = {
         label: {
             description: 'When: {{when}} · Duration: {{duration}}',
             notSet: '未设置',
-            sunMoon: '太阳/月亮表示钟点时段（白天：06:00–18:00），而非当地日出或日落。',
             whenNotSet: 'When 未设置',
             undatedAfter: '未设日期 · 按叙事顺序位于 {{scene}} 之后。',
             undatedBefore: '未设日期 · 按叙事顺序位于 {{scene}} 之前。',

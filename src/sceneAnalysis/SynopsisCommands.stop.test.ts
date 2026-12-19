@@ -36,6 +36,7 @@ vi.mock('../ai/runtime/batchGuard', async importOriginal => {
 
 import { runSynopsisBatch } from './SynopsisCommands';
 import { AiCallFailedError, describeBatchStop } from '../ai/runtime/batchGuard';
+import { persistSummaryForScene } from './summaryRefresh';
 
 function modal() {
     return {
@@ -92,6 +93,31 @@ describe('Summary refresh stops itself', () => {
         expect(send.mock.calls.filter(([, request]) => request.task === 'SceneSynopsis')).toHaveLength(3);
         expect(window.markSummarySaved).toHaveBeenCalledTimes(6);
         expect(window.addError).not.toHaveBeenCalled();
+    });
+
+    it('keeps the Summary just paid for when Stop lands during the Synopsis call', async () => {
+        const withSynopsis = { settings: { alsoUpdateSynopsis: true } } as unknown as RadialTimelinePlugin; // SAFE: the settings the batch reads
+        const persist = vi.mocked(persistSummaryForScene);
+        persist.mockClear();
+        let stopped = false;
+        send.mockImplementation(async (_plugin, request) => {
+            if (request.task === 'SceneSynopsis') {
+                stopped = true;
+                throw new Error('aborted');
+            }
+            return { reply: '{"summary":"Ada crosses the harbour at dawn and finds the ferry gone."}', attribution: 'Test model' };
+        });
+        const window = { ...modal(), isAborted: () => stopped };
+        await runSynopsisBatch(withSynopsis, {} as Vault, 'synopsis-all', window as unknown as SceneAnalysisProcessingModal); // SAFE: batch UI stub
+        // Scene 1's Summary call, then its Synopsis call. Scene 2 is never sent.
+        expect(send).toHaveBeenCalledTimes(2);
+        expect(persist).toHaveBeenCalledExactlyOnceWith(withSynopsis, 'Book/Scene 1.md',
+            { summary: 'Ada crosses the harbour at dawn and finds the ferry gone.', synopsis: undefined }, 'Test model', expect.anything());
+        // Resume asks only for the Synopsis: the Summary is marked saved with its Synopsis still due.
+        expect(window.markSummarySaved).toHaveBeenCalledExactlyOnceWith('Book/Scene 1.md', true);
+        expect(window.addWarning).not.toHaveBeenCalled();
+        expect(window.addError).not.toHaveBeenCalled();
+        expect(window.markQueueStatus).not.toHaveBeenCalled();
     });
 
     it('stops after three failures in a row', async () => {

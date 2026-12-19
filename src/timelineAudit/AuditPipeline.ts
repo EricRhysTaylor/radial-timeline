@@ -261,7 +261,10 @@ function sceneSpan(input: TimelineAuditSceneInput): { start: number; end: number
     const clock = input.clock;
     if (!clock) return null;
     if (clock.worldWhen) {
-        return { start: clock.moment, end: clock.moment + (clock.worldWhen.hasTime ? 1 : clock.worldWhen.solMs) };
+        if (clock.worldWhen.hasTime) return { start: clock.moment, end: clock.moment + 1 };
+        // A date with no time is placed at the middle of its sol (worldWhenMoment).
+        const half = clock.worldWhen.solMs / 2;
+        return { start: clock.moment - half, end: clock.moment + half };
     }
     if (whenTextHasClock(input.rawWhen ?? '')) return { start: clock.moment, end: clock.moment + 1 }; // SAFE: a placed When always has its raw text
     const midnight = { ...dateClock(clock.local), hour: 0, minute: 0, second: 0 };

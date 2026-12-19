@@ -301,31 +301,35 @@ export async function runSynopsisBatch(
                     newSynopsis = parsed.text;
                     attribution ??= synopsisAttribution;
                 } catch (synErr) {
-                    // Stopped: the outer catch ends the run without a warning.
-                    if (modal.isAborted()) throw synErr;
-                    // A successful Summary cannot reset the optional step's failures.
-                    // Account failures still stop both steps after saving this Summary.
-                    const stop = synopsisGuard.recordFailure(batchFailureFromError(synErr));
-                    if (stop === 'repeated_failures') {
-                        synopsisStopped = true;
-                        modal.addWarning(t('sceneAnalysis.synopsis.aiErrors.synopsisPaused'));
-                    } else if (stop) {
-                        batchStopped = true;
-                        const message = announceBatchStop(stop);
-                        modal.addError(message);
-                        modal.noteStoppedItself({ reason: stop, message });
+                    // Stopped during the Synopsis call: no warning, and the Summary this
+                    // scene just paid for is saved below. The loop ends at its next check.
+                    if (!modal.isAborted()) {
+                        // A successful Summary cannot reset the optional step's failures.
+                        // Account failures still stop both steps after saving this Summary.
+                        const stop = synopsisGuard.recordFailure(batchFailureFromError(synErr));
+                        if (stop === 'repeated_failures') {
+                            synopsisStopped = true;
+                            modal.addWarning(t('sceneAnalysis.synopsis.aiErrors.synopsisPaused'));
+                        } else if (stop) {
+                            batchStopped = true;
+                            const message = announceBatchStop(stop);
+                            modal.addError(message);
+                            modal.noteStoppedItself({ reason: stop, message });
+                        }
+                        console.warn(`Synopsis generation failed for ${sceneName}:`, synErr);
+                        const reason = explainSummaryRefreshFailure(synErr, {
+                            sceneBody: newSummary,
+                            sceneName,
+                            passLabel: 'synopsis'
+                        });
+                        modal.addWarning(t('sceneAnalysis.synopsis.aiErrors.synopsisFailed', { name: sceneName, reason }));
                     }
-                    console.warn(`Synopsis generation failed for ${sceneName}:`, synErr);
-                    const reason = explainSummaryRefreshFailure(synErr, {
-                        sceneBody: newSummary,
-                        sceneName,
-                        passLabel: 'synopsis'
-                    });
-                    modal.addWarning(t('sceneAnalysis.synopsis.aiErrors.synopsisFailed', { name: sceneName, reason }));
                 }
             }
 
             if (attribution === null) {
+                // Stopped with nothing new for this scene: it is not done, and did not fail.
+                if (modal.isAborted()) break;
                 // The Summary was saved in this run and the
                 // Synopsis pass failed (its warning is above). Nothing new to write.
                 if (modal.markQueueStatus) modal.markQueueStatus(scene.file.path, 'error');

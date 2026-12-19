@@ -93,6 +93,17 @@ export function worldClockMoment(input: PlanetaryDateTimeInput, clock: Pick<Worl
 }
 
 /**
+ * The real moment a When on a world's calendar is placed at. A date with no time is
+ * carried by the middle of its day, as an Earth date with no time is read at noon.
+ * Every reader of a world When places it here.
+ */
+export function worldWhenMoment(reading: PlanetaryDateTimeInput & { hasTime: boolean }, clock: Pick<WorldClock, 'offsetMinutes'>, profile: PlanetaryProfile): number | null {
+    const start = worldClockMoment(reading, clock, profile);
+    if (start === null) return null;
+    return reading.hasTime ? start : start + worldDayMs(profile) / 2;
+}
+
+/**
  * A moment on a world's clock as words anyone can read: the world's name (with
  * the zone, for a world clock), and the date. A calendar without month names
  * spells out month and day. Null when the calendar can't read the moment.

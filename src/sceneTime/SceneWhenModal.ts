@@ -32,7 +32,7 @@ import {
     type StoryZone, type WallClock,
 } from '../utils/timeZones';
 import {
-    findWorld, formatWorldWhen, parseWorldWhen, resolveWorldZone, worldClockLine, worldClockMoment, worldProfile, worldWhenAt, type WorldClock, type WorldWhen,
+    findWorld, formatWorldWhen, parseWorldWhen, resolveWorldZone, worldClockLine, worldProfile, worldWhenAt, worldWhenMoment, type WorldClock, type WorldWhen,
 } from '../utils/worldClock';
 import { askAboutLinksAfterSave, worldsLinkedThrough } from '../modals/WorldLinkModal';
 import { renderWorldLinkCheck, saveWorldChange } from '../settings/sections/WorldLinkEditor';
@@ -789,10 +789,8 @@ export class SceneWhenModal extends Modal {
         }
         const reading = timeText ? parseWorldWhen(`${dateText}, ${timeText}`, profile) : date;
         if (!reading) return { error: t('ui.sceneWhen.timeUnreadable') };
-        const start = worldClockMoment(reading, world, profile);
-        if (start === null) return { error: t('ui.sceneWhen.dateUnreadable') };
-        // A day with no time is carried by its middle, as an Earth day is read at noon.
-        const moment = reading.hasTime ? start : start + profile.hoursPerDay * 1_800_000;
+        const moment = worldWhenMoment(reading, world, profile);
+        if (moment === null) return { error: t('ui.sceneWhen.dateUnreadable') };
         return { wall: momentToWallClock(moment, this.zone), hasTime: reading.hasTime, moment, reading };
     }
 

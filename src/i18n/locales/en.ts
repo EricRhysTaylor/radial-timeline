@@ -2078,6 +2078,7 @@ export const en = {
                 temperatureDefault: 'This model only accepts its default temperature. Remove the custom temperature override in Settings → AI Providers.',
                 modelNotFound: 'Verify that the selected Local LLM model is available on the configured backend and update the Local LLM model ID in settings to match exactly.',
                 ollamaNotResponding: 'Launch the {{backend}} server and confirm the Local LLM base URL points to the running endpoint.',
+                cloudConnection: 'Check your internet connection or try again later.',
                 connectionRefused: 'The plugin could not contact the local server. Check that it is running and that Obsidian has network permission.',
                 schemaJson: 'The response was not valid JSON. Try switching to a larger or more instruction-following model.',
                 contextTooLong: 'This pass exceeded the model budget for that request. Summary scene refresh sends the full scene text, and optional Synopsis adds a second full-scene pass. Processing continues; only this scene/pass failed.',
@@ -2604,6 +2605,8 @@ export const en = {
         header: {
             elapsed: 'Elapsed {{total}}',
             writtenTo: 'Written to {{clock}}',
+            // After the meter's figure: "1h 5m of 75 minutes". {{duration}} is the Duration as the author wrote it.
+            ofDuration: 'of {{duration}}',
             // "unconfirmed cues: 1" reads right for one and for many.
             description: '{{elapsed}} confirmed elapsed; unconfirmed cues: {{count}}. Optional: click to check elapsed story time.',
             descriptionProvisional: '{{elapsed}} confirmed elapsed (~{{estimated}} including unconfirmed cues); unconfirmed cues: {{count}}. Optional: click to check elapsed story time.',
@@ -2614,7 +2617,7 @@ export const en = {
         label: {
             description: 'When: {{when}} · Duration: {{duration}}',
             notSet: 'Not set',
-            sunMoon: 'Sun/moon indicates clock hours (day: 06:00–18:00), not local sunrise or sunset.',
+            dial: 'The dial is a 24-hour clock with noon at the top. Its lighter half is 06:00–18:00, not local sunrise or sunset.',
             whenNotSet: 'When not set',
             undatedAfter: 'Undated · follows {{scene}} in narrative order.',
             undatedBefore: 'Undated · precedes {{scene}} in narrative order.',
@@ -8056,10 +8059,10 @@ export const en = {
             quickLinkProperties: 'Properties',
             quickLinkChronology: 'Chronology',
             quickLinkPov: 'Narration',
-            quickLinkPlanetary: 'Planet Calendar',
+            quickLinkPlanetary: 'Planet',
             quickLinkBackdrop: 'Backdrop',
             quickLinkColors: 'Colors',
-            quickLinkReleaseNotes: 'Release Notes',
+            quickLinkReleaseNotes: 'Release',
             guardSocial: 'Social settings',
             guardCommunity: 'Community settings',
             guardInquiry: 'Inquiry settings',

@@ -2505,7 +2505,6 @@ export const ko: DeepPartial<TranslationKeys> = {
         label: {
             description: 'When: {{when}} · Duration: {{duration}}',
             notSet: '미설정',
-            sunMoon: '해/달은 시계상 시간대(낮: 06:00–18:00)를 나타내며, 현지 일출이나 일몰이 아닙니다.',
             whenNotSet: 'When 미설정',
             undatedAfter: '날짜 없음 · 서사 순서에서 {{scene}} 다음에 옵니다.',
             undatedBefore: '날짜 없음 · 서사 순서에서 {{scene}} 앞에 옵니다.',

@@ -2,27 +2,31 @@ Scene Time helps you check how much story time passes inside a scene. It reads t
 
 Scene Time is optional. The time phrases never change your prose or your scene properties. To set a scene's date, time and place, see [Edit scene time](#edit-scene-time).
 
-<p align="center"><img src="images/scene-time-strip.png" alt="The scene 1.6 The Night Ferry in editing view. The title bar reads 5:00 PM Fri, 6 hours to 11:00 PM, Elapsed about 4h 20m, Written to about 10:30p, 5 cues. Beside the seven paragraphs, the time notation bar shows 5:15p and +45m in green, −2d in purple, [20m] in blue, an orange question mark, +3h in purple and 10:30p in orange, each with the story clock to its right" width="720"></p>
+<p align="center"><img src="images/scene-time-strip.png" alt="The scene 1.6 The Night Ferry in editing view. The title bar shows a small day dial, 5:00 PM Fri, a meter that is green then yellow-striped and almost full, 11:00 PM, about 5h 30m of 6 hours, 1 cue. Beside the seven paragraphs, the time notation bar shows 5:15p and +45m in green, 9a and −2d struck out in grey, [6:30p] in blue, +5m in green, +3h in purple and 10:30p in green, each with the story clock to its right" width="720"></p>
 <p align="center"><sub>The title bar adds up the scene's time. The time notation bar beside the prose shows what each paragraph does to the story clock.</sub></p>
 
 ## The title bar
 
-Every Scene note shows a short time summary in its title bar. For example:
+Every Scene note shows a short time summary in its title bar. In the picture above it reads, from left to right:
 
-`☀ 5:00 PM Fri · 6 hours → 11:00 PM · Elapsed ~4h 20m · Written to ~10:30p · 5 cues`
+*   **The dial**: a 24-hour clock with noon at the top. The mark on the ring is the part of the day the scene covers, from its `When` to the end of its `Duration`. The lighter half of the ring is 6 a.m. to 6 p.m.
+*   **5:00 PM Fri**: the start time and day of the week, from the scene's `When`.
+*   **The meter**: its full length is the scene's `Duration`. Green is the time you have confirmed. Yellow stripes are the time in phrases you have not confirmed yet.
+*   **11:00 PM**: when the `Duration` ends. If it ends on another day, the date follows in brackets.
+*   **~5h 30m of 6 hours**: the story time the scene's time phrases add up to, then the `Duration` as you wrote it.
+*   **1 cue**: time phrases you have not reviewed yet.
 
-*   **☀ 5:00 PM Fri**: the start time and day of the week, from the scene's `When` date. A sun marks a start between 6 a.m. and 6 p.m., and a moon any other hour.
-*   **6 hours → 11:00 PM**: the scene's `Duration`, and when the scene ends. If it ends on another day, the date follows in brackets.
-*   **Elapsed ~4h 20m**: the story time the scene's time phrases add up to.
-*   **Written to ~10:30p**: where the story clock stands at the last paragraph.
-*   **5 cues**: time phrases you have not reviewed yet.
+A `~` marks a figure that still rests on phrases you have not confirmed. A clock time counts once you confirm it.
 
-A `~` marks a figure that still rests on phrases you have not confirmed. A clock time counts in **Elapsed** once you confirm it. When every phrase in this scene is confirmed or excluded, the summary ends `Elapsed 5h 30m · Written to 10:30p`.
+The summary ends with a mark when there is something to tell you:
 
-The summary adds a warning when the times disagree:
+*   **A green check**: every phrase is confirmed or excluded, and the total is within a tenth of the `Duration`.
+*   **A yellow warning triangle**: phrases you have not confirmed would run past the scene's `Duration`. The stripes run off the end of the meter, and the figure adds where the story clock would stand, such as `~16y of 75 minutes → ~Apr 1 2101`.
+*   **A red warning triangle**: the confirmed time runs past the scene's `Duration`, or an **Elapsed since start** entry would move the clock backward. The figure turns red.
 
-*   **Check timing**: phrases you have not confirmed would run past the scene's `Duration`.
-*   **Review timing**: the confirmed time runs past the scene's `Duration`, or an **Elapsed since start** entry would move the clock backward.
+A scene with no `Duration` has no meter. Its summary uses words, such as `Elapsed ~15h 25m · Written to ~Sun 3a · 8 cues`. **Written to** is where the story clock stands at the last paragraph. A scene whose `When` has a date and no time has no dial.
+
+In a narrow pane the summary keeps the dial, the start time, a shorter meter, the total and the mark. In a very narrow one it keeps the dial, the total and the mark. Hold the pointer over the summary to read all of it in words.
 
 Click the summary to open the **Scene time** window.
 

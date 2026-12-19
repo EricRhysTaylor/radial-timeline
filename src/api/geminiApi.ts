@@ -447,7 +447,7 @@ export async function createGeminiCache(
 
   if (resp.status >= 400) {
     const err = resp.json as GeminiErrorResponse;
-    throw new Error(err?.error?.message ?? `Failed to create cache (${resp.status})`);
+    throw new ProviderTransportError(err?.error?.message ?? `Failed to create cache (${resp.status})`, resp.status); // SAFE: an error body with no message still names the status
   }
 
   const data = resp.json as { name: string };
@@ -483,7 +483,7 @@ export async function listGeminiCaches(apiKey: string, requestControl?: AIReques
     const resp = await requestProvider({ url, method: 'GET', headers: { 'x-goog-api-key': apiKey }, throw: false }, requestControl);
     if (resp.status >= 400) {
       const err = resp.json as GeminiErrorResponse;
-      throw new Error(err?.error?.message ?? `Failed to list caches (${resp.status})`);
+      throw new ProviderTransportError(err?.error?.message ?? `Failed to list caches (${resp.status})`, resp.status); // SAFE: an error body with no message still names the status
     }
     const data = resp.json as { cachedContents?: unknown; nextPageToken?: unknown };
     if (data.cachedContents !== undefined && !Array.isArray(data.cachedContents)) {

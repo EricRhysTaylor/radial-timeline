@@ -375,13 +375,28 @@ describe('a When written on the Mars calendar, in the scaffold and the audit', (
         const [sol] = await buildTimelineAuditSceneInputs(plugin, app.vault as never);
         const chicago = { kind: 'earth' as const, id: 'America/Chicago' };
         // Ten minutes before the sol ends: the next day in Chicago, since a sol is longer than an Earth day.
-        const start = sol.clock!.moment;
+        // A date with no time is placed at mid-sol, so the sol starts half a sol earlier.
+        const start = sol.clock!.moment - mars.hoursPerDay * 1_800_000;
         const nearEnd = Math.floor((start + mars.hoursPerDay * 3_600_000 - 10 * 60_000) / 60_000) * 60_000;
         const wall = momentToWallClock(nearEnd, chicago);
         expect(wall.day).not.toBe(momentToWallClock(start, chicago).day);
         const pad = (n: number) => String(n).padStart(2, '0');
         const when = `${wall.year}-${pad(wall.monthIndex + 1)}-${pad(wall.day)} ${pad(wall.hour)}:${pad(wall.minute)}`;
         const result = await audit({ 'Book/1 Lake Call.md': scene(`When: ${when}\nPlace: "[[Minneapolis]]"`), ...solDay }, 'America/Chicago', [mars]);
+        expect(outOfOrder(result)).toEqual([]);
+    });
+
+    it('the audit’s whole sol starts at the sol’s midnight, half a sol before where the date is placed', async () => {
+        const solDay = { 'Book/1 Morning Edition.md': scene('When: Sol Year 30, Aries 26\nPlace: "[[Tharsis Gate]]"') };
+        const { plugin, app } = book(solDay, 'America/Chicago', [mars]);
+        const [sol] = await buildTimelineAuditSceneInputs(plugin, app.vault as never);
+        const chicago = { kind: 'earth' as const, id: 'America/Chicago' };
+        // An hour into the sol: before mid-sol, where the date is placed, and still inside the sol.
+        const start = sol.clock!.moment - mars.hoursPerDay * 1_800_000;
+        const wall = momentToWallClock(Math.ceil((start + 3_600_000) / 60_000) * 60_000, chicago);
+        const pad = (n: number) => String(n).padStart(2, '0');
+        const when = `${wall.year}-${pad(wall.monthIndex + 1)}-${pad(wall.day)} ${pad(wall.hour)}:${pad(wall.minute)}`;
+        const result = await audit({ ...solDay, 'Book/2 Lake Call.md': scene(`When: ${when}\nPlace: "[[Minneapolis]]"`) }, 'America/Chicago', [mars]);
         expect(outOfOrder(result)).toEqual([]);
     });
 });

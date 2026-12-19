@@ -42,6 +42,19 @@ Metadata mappings are applied once when the imported notes are created. They do 
 
 **Scene markers:** a separator such as `***`, `---`, `⁂`, or a heading on its own line can force a scene break. Review the resulting boundaries before applying.
 
+### Review cast
+
+When the scene preview contains at least two eligible character names, open **Review cast** above the proposed scenes. Select a character to see their scenes and the proposed `Character` links. A title difference such as Darcy and Mr. Darcy opens the review automatically. Each scene starts with **Keep separate**.
+
+- **Merge into Mr. Darcy** uses `[[Mr. Darcy]]`.
+- **Alias of Mr. Darcy** uses `[[Mr. Darcy|Darcy]]` so readers see Darcy. If every occurrence uses this alias for the same person and no sibling Darcy note exists, a newly created character bio also lists Darcy under `aliases`.
+
+When the same name appears in several scenes, choose a merge or alias under **All scenes**. Uncheck any scene to keep its original name. The included count and links update immediately. **Choose per scene** keeps the staged choices and lets you adjust them individually. **Keep all separate** clears the choices for this name. Review the links before Apply writes the new book. Existing aliases and folder links stay in place. You can still review the other names in the same scene.
+
+Both choices count the character once per scene. When two names in one scene point to the same person, the first entry keeps its position and label. Check the preview before applying. Your manuscript text and existing bios stay unchanged.
+
+For an existing book, open **Cast audit** from the command palette. Choose two characters to compare their linked notes, books, aliases and possible YAML links. This read-only preview uses the active book’s scene properties. It makes no AI requests and never merges files.
+
 You can close and resume a review while Obsidian remains open. Restarting Obsidian clears the in-memory review session.
 
 The imported notes use the [scene properties](YAML-Frontmatter) that drive the timeline. Review dates and durations for Chronologue and add beat notes for Gossamer. To explore a finished example first, open the [Pride & Prejudice sample vault](Sample-Vault).

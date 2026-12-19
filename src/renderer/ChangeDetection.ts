@@ -185,6 +185,7 @@ export function createSnapshot(
                 // Range field (rendered in Gossamer mode)
                 s.Range || '',
                 (s.Character || []).join(','),
+                JSON.stringify(s.rawFrontmatter?.Character ?? null),
                 s.place || '',
                 // AI Pulse Analysis grade affects number square color
                 s.currentSceneAnalysis || ''

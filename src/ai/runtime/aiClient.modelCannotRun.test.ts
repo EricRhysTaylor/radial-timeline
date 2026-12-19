@@ -104,8 +104,7 @@ describe('the model the author chose, and its feature certification', () => {
             expect(authorPreview?.modelId, feature).toBe(expected);
             expect(authorPreview?.costUSD, feature).toBeGreaterThan(0);
             expect(authorPreview?.identity, feature).toContain('Auto');
-            expect(authorPreview?.identity, feature).toContain(isEditorial ? 'High'
-                : provider !== 'anthropic' ? 'Default reasoning' : 'Reasoning off');
+            expect(authorPreview?.detail, feature).toBe(isEditorial ? 'Auto · High reasoning' : 'Auto');
             const preview = await client.prepareRunEstimate(request);
             expect(preview.ok && preview.estimate.model.id, feature).toBe(expected);
             send.mockClear();

@@ -70,12 +70,11 @@ export function previewRun(plugin: RadialTimelinePlugin, task: Task, calls: Prev
     const local = provider === 'ollama';
     const effort = local ? t('ui.runPreview.localEffort')
         : caps.reasoningEffort || caps.thinkingBudgetTokens ? t('ui.runPreview.high')
-        : provider !== 'anthropic' ? t('ui.runPreview.providerDefault')
-        : model.constraints?.thinkingAlwaysOn ? t('ui.runPreview.medium') : t('ui.runPreview.off');
+        : provider === 'anthropic' && model.constraints?.thinkingAlwaysOn ? t('ui.runPreview.medium') : '';
     const name = local ? model.id : model.label;
     const auto = !local && policy.type === 'latestStable';
     const detail = [auto ? t('ui.runPreview.auto') : '', effort].filter(Boolean).join(' · ');
-    const identity = name + ' · ' + detail;
+    const identity = [name, detail].filter(Boolean).join(' · ');
     let costUSD: number | null = local ? 0 : null;
     if (!local && calls.length && calls.every(call => call.inputTokens > 0 && call.outputTokens > 0)) {
         try {
@@ -106,13 +105,15 @@ export function renderRunLine(parent: HTMLElement, row: RunPreview | null, optio
         line.createSpan({ text: t('ui.runPreview.unavailable') });
         return;
     }
-    const info = line.createSpan({ cls: 'ert-run-info' });
-    if (!options.inPicker) {
-        info.addClass('ert-run-info--named');
-        info.createEl('strong', { text: row.name });
+    if (!options.inPicker || row.detail) {
+        const info = line.createSpan({ cls: 'ert-run-info' });
+        if (!options.inPicker) {
+            info.addClass('ert-run-info--named');
+            info.createEl('strong', { text: row.name });
+        }
+        if (row.detail) info.createSpan({ text: row.detail });
+        setTooltip(info, CANONICAL_PROVIDER_LABELS[row.provider] + ' · ' + row.modelId);
     }
-    info.createSpan({ text: row.detail });
-    setTooltip(info, CANONICAL_PROVIDER_LABELS[row.provider] + ' · ' + row.modelId);
     const amount = line.createEl('strong', { cls: 'ert-run-price',
         text: row.local ? t('ui.runPreview.localCost') : options.price ?? previewPrice(row.costUSD) });
     if (!row.local) setTooltip(amount, t('ui.runPreview.caveat'));

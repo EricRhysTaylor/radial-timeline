@@ -37,13 +37,13 @@ describe('What the author approves before a run', () => {
         const links = sceneCalls('PassageLookup', [2000]);
         const luna = previewRun(plugin, 'PassageLookup', links, 'luna');
         expect(luna?.modelId).toBe('gpt-6-luna');
-        expect(luna?.identity).toContain('Default reasoning');
+        expect(luna?.identity).toBe(luna?.name);
         expect(pulse?.identity).toContain('High');
         const text = render(pulse, luna);
         expect(text).toContain('Links');
         expect(text).toContain(previewPrice(pulse!.costUSD! + luna!.costUSD!));
         expect(previewRun(plugin, 'PassageLookup', links, 'pulse')?.identity).toContain('Medium');
-        expect(previewRun(plugin, 'PassageLookup', links, 'haiku')?.identity).toContain('Reasoning off');
+        expect(previewRun(plugin, 'PassageLookup', links, 'haiku')?.identity).toBe('Claude Haiku 5.5');
         expect(previewRun(plugin, 'PassageLookup', links, 'hydrogen')?.modelId).toBe('gemini-4-hydrogen');
         expect(previewRun(plugin, 'PassageLookup', links, 'script')).toBeNull();
         expect(render()).toBe('');
@@ -60,7 +60,7 @@ describe('What the author approves before a run', () => {
         expect(main.textContent?.match(/Opus/g)).toHaveLength(1);
         expect(main.textContent).not.toContain('retries');
         expect(linker.textContent).not.toContain('Haiku');
-        expect(linker.textContent).toContain('Reasoning off');
+        expect(linker.textContent).toBe(previewPrice(link!.costUSD));
         expect(total.textContent).toContain('total');
         expect(previewPrice(0.01)).toBe('≈$0.01');
     });
@@ -74,11 +74,19 @@ describe('What the author approves before a run', () => {
         const prior = JSON.stringify(aiSettings);
         const pulse = previewRun(plugin, 'PulseAnalysis');
         expect(pulse?.identity).toContain('Haiku');
-        expect(pulse?.identity).not.toMatch(/Auto|High/);
+        expect(pulse?.identity).toBe('Claude Haiku 5.5');
         expect(previewRun(plugin, 'SummaryRefresh')?.modelId).toBe('gpt-6.2-sol');
         expect(JSON.stringify(aiSettings)).toBe(prior);
         aiSettings.modelPolicy = { type: 'pinned', pinnedAlias: 'unavailable' };
         expect(render(previewRun(plugin, 'InquiryMode'))).toContain('unavailable');
+    });
+
+    it('shows the resolved model and Auto alone when there is no named effort', () => {
+        const { plugin, render } = fixture();
+        const run = previewRun(plugin, 'Onboarding', [{ inputTokens: 1000, outputTokens: 300 }])!;
+        expect(run.identity).toBe('Claude Haiku 5.5 · Auto');
+        expect(render(run)).not.toMatch(/reasoning/i);
+        expect(render(run)).toContain(previewPrice(run.costUSD));
     });
 
     it('recalculates scope, target length and optional Synopsis without rounding small bills to zero', () => {

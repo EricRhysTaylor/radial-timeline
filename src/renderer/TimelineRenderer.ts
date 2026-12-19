@@ -745,7 +745,7 @@ export function createTimelineSVG(
 
     if (characterLanes.length > 0 && outerRingPositionByKey) {
         svg += renderCharacterLanes({
-            entries: collectCharacterLaneEntries(scenes, outerRingPositionByKey, settings),
+            entries: collectCharacterLaneEntries(scenes, outerRingPositionByKey, settings, precomputed.laneCast),
             characters: characterLanes,
             ringInnerRadius: ringStartRadii[NUM_RINGS - 1],
             outerRing: NUM_RINGS - 1

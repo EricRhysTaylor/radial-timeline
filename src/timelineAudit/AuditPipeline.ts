@@ -15,6 +15,7 @@
 
 import type { Vault } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
+import { AiBatchGuard, batchFailureFromError, type BatchFailure } from '../ai/runtime/batchGuard';
 import { getAIClient } from '../ai/runtime/aiClient';
 import { featureRequiredCapabilities } from '../ai/runtime/featureCapabilities';
 import type { AIProviderId, Capability } from '../ai/types';
@@ -575,8 +576,15 @@ async function runAiInference(
         throw new Error(t('ui.auditPipeline.aiSettingsRequired'));
     }
 
+    const guard = new AiBatchGuard();
+    const shouldAbort = () => callbacks.abortSignal?.aborted === true || callbacks.isStale?.() === true;
+    const fail = (failure: BatchFailure) => {
+        summary.failed++;
+        const reason = guard.recordFailure(failure);
+        if (reason) summary.stopReason = reason;
+    };
     for (let index = 0; index < aiCandidates.length; index += 1) {
-        if (callbacks.abortSignal?.aborted) break;
+        if (summary.stopReason || shouldAbort()) break;
         const input = aiCandidates[index];
         const narrativeIndex = allNarrativeInputs.findIndex(candidate => candidate.path === input.path);
         const previous = narrativeIndex > 0 ? allNarrativeInputs[narrativeIndex - 1] : null;
@@ -585,11 +593,13 @@ async function runAiInference(
         if (!finding) continue;
 
         callbacks.onAiProgress?.(index + 1, aiCandidates.length, input.title);
+        if (shouldAbort()) break;
 
         try {
             const run = await aiClient.run({
                 feature: 'TimelineAuditAI',
-                shouldAbort: () => callbacks.abortSignal?.aborted === true,
+                activityJobId: callbacks.activityJobId,
+                shouldAbort,
                 task: 'TimelineDiagnosis',
                 requiredCapabilities: getTimelineAuditAiRequiredCapabilities(aiSettings.provider),
                 featureModeInstructions: 'Reconstruct fiction-scene chronology conservatively from manuscript evidence. Treat scaffolded dates as provisional and prefer uncertainty over invented precision.',
@@ -604,17 +614,19 @@ async function runAiInference(
                 }
             });
 
+            if (shouldAbort()) break;
             if (run.aiStatus !== 'success' || !run.content) {
-                summary.failed += 1;
+                fail(run);
                 continue;
             }
 
             const parsed = parseAuditAiResponse(run.content);
             if (!parsed) {
-                summary.failed += 1;
+                fail({ aiStatus: 'rejected', aiReason: 'invalid_response' });
                 continue;
             }
 
+            guard.recordSuccess();
             finding.aiChecked = true;
             finding.aiTimelineRole = parsed.timelineRole;
             summary.checked += 1;
@@ -670,8 +682,9 @@ async function runAiInference(
                     }
                 }
             }
-        } catch {
-            summary.failed += 1;
+        } catch (error) {
+            if (shouldAbort()) break;
+            fail(batchFailureFromError(error));
         }
     }
 

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { AiActivity } from '../ai/activity/aiActivity';
 import type RadialTimelinePlugin from '../main';
 import {
     TimelineAuditAiService,
@@ -13,7 +14,8 @@ import type { TimelineAuditAiScope, TimelineAuditResult } from '../timelineAudit
 function makePlugin(bookId = 'book-1') {
     const dispatched: TimelineAuditAiJobState[] = [];
     const plugin = {
-        settings: {
+        aiActivity: new AiActivity(),
+        settings: { enableAiSceneAnalysis: true,
             activeBookId: bookId,
             sourcePath: 'Books/Novel'
         },
@@ -110,6 +112,43 @@ describe('TimelineAuditAiService', () => {
         expect(service.getState(otherKey).status).toBe('not_started');
         expect(service.getState(otherKey).result).toBeNull();
         expect(service.getLatestState().scopeKey).toBe(scopeKey);
+    });
+
+    it('tracks the sending scan and lets the panel stop it without cancelling its replacement', async () => {
+        const { plugin } = makePlugin();
+        const activity = plugin.aiActivity;
+        const finish: Array<(result: TimelineAuditResult) => void> = [];
+        const runner = vi.fn<TimelineAuditAiRunner>((_, _config, callbacks) => {
+            callbacks?.onAiQueue?.(5);
+            callbacks?.onAiProgress?.(2, 5, 'The crossing');
+            return new Promise(resolve => finish.push(resolve));
+        });
+        const service = new TimelineAuditAiService(plugin, runner);
+        const key = buildTimelineAuditAiScopeKey(plugin);
+        const first = service.start(key, WHOLE_BOOK);
+        const [job] = activity.running();
+        expect(job).toMatchObject({ name: 'Date audit', current: 2, total: 5, canStop: true });
+        expect(runner.mock.calls[0][2]?.activityJobId).toBe(job.id);
+        const sent = activity.noteCallSent('TimelineAuditAI', job.id);
+        activity.requestStop(job.id);
+        expect(runner.mock.calls[0][2]?.abortSignal?.aborted).toBe(true);
+        expect(activity.last()?.outcome).toBe('stopped');
+        const next = service.start(key, WHOLE_BOOK);
+        activity.noteCallFinished(sent, { kind: 'priced', costUSD: 0.02 });
+        expect(activity.last()?.spend.pricedCalls).toBe(1);
+        expect(activity.today().pricedCalls).toBe(1);
+        finish[0](makeAiResult());
+        await first;
+        expect(activity.running()).toHaveLength(1);
+        expect(activity.running()[0].spend.pricedCalls).toBe(0);
+        const stopped = makeAiResult();
+        stopped.aiRunSummary!.stopReason = 'spend_cap';
+        finish[1](stopped);
+        await next;
+        expect(activity.running()).toEqual([]);
+        expect(activity.unseen()).toMatchObject({ outcome: 'stoppedItself', reason: 'spend_cap' });
+        expect(service.getState(key).message).toContain('spending limit');
+        expect(service.getState(key).result).toBe(stopped);
     });
 
     it('runs one scan at a time', async () => {

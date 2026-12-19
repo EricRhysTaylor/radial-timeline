@@ -1,3 +1,4 @@
+import { AiActivity } from '../../ai/activity/aiActivity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { notices, resetFakeDom, type FakeElement } from '../../../tests/mocks/fakeDom';
 import { buildDefaultAiSettings } from '../../ai/settings/aiSettings';
@@ -428,6 +429,7 @@ async function mountAiSection(
     const noteChanged = (): void => noteChangeListeners.forEach(listener => listener());
     const plugin = {
         app,
+        aiActivity: new AiActivity(),
         gossamerCacheWindows: new Map(),
         settings: {
             enableAiSceneAnalysis: options.enabled ?? false,
@@ -926,6 +928,7 @@ describe('AI settings Instrument Panel', () => {
         const plugin = {
             app,
             settingsTab: { revealInquirySource },
+            aiActivity: new AiActivity(),
             gossamerCacheWindows: new Map(),
             settings: { enableAiSceneAnalysis: true, aiSettings, sourcePath: 'Book 1 Shail + Trisan', books: [], activeBookId: '' },
             getActiveBookTitle: () => 'Book 1 Shail + Trisan',
@@ -1012,13 +1015,20 @@ describe('AI settings Instrument Panel', () => {
 
         // 3. Turn AI off, open Inquiry on a book with a missing summary, and immediately turn AI back on (<10s).
         const enableRow = container.querySelector('[data-ert-role="ai-setting:enable-features"]')! as FakeElement & { toggle?: { flip(next: boolean): Promise<void> } };
+        const previous = plugin.aiActivity.permissionSignal;
+        const stop = vi.fn();
+        const job = plugin.aiActivity.begin({ name: 'Date audit', features: ['TimelineAuditAI'], stop });
         await enableRow.toggle!.flip(false); // off
+        expect(stop).toHaveBeenCalledOnce();
+        job.end('stopped');
         await settle();
         expect(enableRow.classList.contains('is-ai-off')).toBe(true);
 
         corpusLoaded = true;
         vi.mocked(setTooltip).mockClear();
         await enableRow.toggle!.flip(true); // back on within <10s
+        expect(previous.aborted).toBe(true);
+        expect(plugin.aiActivity.permissionSignal.aborted).toBe(false);
         await settle();
 
         // Engine MUST stay Claude Opus 5.5 (never "No eligible model")!

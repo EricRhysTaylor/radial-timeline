@@ -205,7 +205,13 @@ export class TimelineAuditModal extends Modal {
         const scope = this.buildAiScope();
         this.acceptedBeforeAi = captureAcceptedSuggestions(this.getDisplayedResult()?.findings ?? []); // SAFE: no result on screen means nothing was accepted
         this.aiScopeKey = buildTimelineAuditAiScopeKey(this.plugin, scope);
-        void service.start(this.aiScopeKey, { aiScope: scope, aiScopeLabel: this.getAiScopeLabel(scope) });
+        void service.start(this.aiScopeKey, {
+            aiScope: scope,
+            aiScopeLabel: this.getAiScopeLabel(scope),
+            openWindow: () => {
+                if (!this.modalEl.isConnected) new TimelineAuditModal(this.app, this.plugin).open();
+            }
+        });
         this.syncAiState();
         this.render();
     }
@@ -311,6 +317,9 @@ export class TimelineAuditModal extends Modal {
         const controls = card.createDiv({ cls: 'ert-timeline-audit-ai-controls' });
         if (running) {
             new ButtonComponent(controls)
+                .setButtonText(t('ui.aiActivity.title'))
+                .onClick(() => this.plugin.showAiActivity());
+            new ButtonComponent(controls)
                 .setButtonText(t('timelineAuditModal.aiCard.actionStop'))
                 .setDestructive()
                 .onClick(() => this.stopAiScan());
@@ -370,6 +379,11 @@ export class TimelineAuditModal extends Modal {
                     scene: state.currentSceneName ?? '' // SAFE: a scan names its scene from the first one it reads
                 });
             case 'completed':
+                if (state.result?.aiRunSummary?.stopReason) {
+                    return t('timelineAuditModal.aiStatus.stopped', {
+                        checked: state.checkedSceneCount, scenes: tCount('scene', state.requestedSceneCount), reason: state.message
+                    });
+                }
                 return t('timelineAuditModal.aiStatus.completed', {
                     checked: state.checkedSceneCount,
                     scenes: tCount('scene', state.requestedSceneCount),

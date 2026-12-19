@@ -66,9 +66,10 @@ export class LocalLlmClient {
         // MLX can continue computing after its HTTP client disconnects. Keep one
         // plugin-owned queue so closing/reopening Settings attaches to the same
         // generation instead of launching competing work against the model.
+        const permission = this.plugin.aiActivity.permissionSignal;
         const promise = this.diagnosticsQueue
             .catch(() => undefined)
-            .then(() => runLocalLlmDiagnostics(this.plugin, overrides));
+            .then(() => runLocalLlmDiagnostics(this.plugin, overrides, permission));
         this.diagnosticsQueue = promise;
         this.diagnosticsByConfiguration.set(key, promise);
         void promise.finally(() => {
@@ -148,6 +149,7 @@ export class LocalLlmClient {
         }
 
         const classification = classifyProviderError({
+            status: structured.status,
             error: structured.error,
             responseData: structured.responseData
         });

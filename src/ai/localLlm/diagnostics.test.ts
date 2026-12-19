@@ -1,3 +1,4 @@
+import { AiActivity } from '../activity/aiActivity';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const listModels = vi.fn();
@@ -30,7 +31,7 @@ describe('runLocalLlmDiagnostics', () => {
         const { runLocalLlmDiagnostics } = await import('./diagnostics');
 
         const report = await runLocalLlmDiagnostics({
-            app: {},
+            app: {}, aiActivity: new AiActivity(),
             settings: {
                 aiSettings: {
                     ...(await import('../settings/aiSettings')).buildDefaultAiSettings()
@@ -56,7 +57,7 @@ describe('runLocalLlmDiagnostics', () => {
         base.localLlm = { ...base.localLlm, defaultModelId: 'local-model', timeoutMs: 45_000 };
 
         const report = await runLocalLlmDiagnostics(
-            { app: {}, settings: { aiSettings: base } } as any,
+            { app: {}, aiActivity: new AiActivity(), settings: { aiSettings: base } } as any,
             { timeoutMs: 10_000 }
         );
 
@@ -90,7 +91,7 @@ describe('runLocalLlmDiagnostics', () => {
             maxOutputByModel: { [identity]: 24000 }
         };
 
-        await runLocalLlmDiagnostics({ app: {}, settings: { aiSettings: base } } as any, { timeoutMs: 10_000 }); // SAFE: fixture plugin carries only settings
+        await runLocalLlmDiagnostics({ app: {}, aiActivity: new AiActivity(), settings: { aiSettings: base } } as any, { timeoutMs: 10_000 }); // SAFE: fixture plugin carries only settings
 
         expect(complete.mock.calls[0][0]).toMatchObject({ maxOutputTokens: 24000 });
     });
@@ -105,7 +106,7 @@ describe('runLocalLlmDiagnostics', () => {
         // The registry gives local-model a 32,000-token context window.
         base.localLlm = { ...base.localLlm, defaultModelId: 'local-model', maxOutputByModel: { [identity]: 64000 } };
 
-        await runLocalLlmDiagnostics({ app: {}, settings: { aiSettings: base } } as any, { timeoutMs: 10_000 }); // SAFE: fixture plugin carries only settings
+        await runLocalLlmDiagnostics({ app: {}, aiActivity: new AiActivity(), settings: { aiSettings: base } } as any, { timeoutMs: 10_000 }); // SAFE: fixture plugin carries only settings
 
         expect(complete.mock.calls[0][0]).toMatchObject({ maxOutputTokens: 16000 });
     });
@@ -121,7 +122,7 @@ describe('runLocalLlmDiagnostics', () => {
         const base = (await import('../settings/aiSettings')).buildDefaultAiSettings();
         base.localLlm = { ...base.localLlm, defaultModelId: 'local-model' };
 
-        const report = await runLocalLlmDiagnostics({ app: {}, settings: { aiSettings: base } } as any, { timeoutMs: 10_000 }); // SAFE: fixture plugin carries only settings
+        const report = await runLocalLlmDiagnostics({ app: {}, aiActivity: new AiActivity(), settings: { aiSettings: base } } as any, { timeoutMs: 10_000 }); // SAFE: fixture plugin carries only settings
 
         expect(report.basicCompletion.ok).toBe(false);
         expect(report.basicCompletion.noAnswer === true).toBe(noAnswer);
@@ -140,7 +141,7 @@ describe('runLocalLlmDiagnostics', () => {
         base.localLlm = { ...base.localLlm, defaultModelId: 'local-model', timeoutMs: 120_000 };
 
         await runLocalLlmDiagnostics(
-            { app: {}, settings: { aiSettings: base } } as any,
+            { app: {}, aiActivity: new AiActivity(), settings: { aiSettings: base } } as any,
             { timeoutMs: 10_000 }
         );
 
@@ -149,16 +150,10 @@ describe('runLocalLlmDiagnostics', () => {
 
     it('reports missing model when backend is reachable', async () => {
         listModels.mockResolvedValue([{ id: 'other-model' }]);
-        complete.mockResolvedValue({
-            success: true,
-            content: 'READY',
-            responseData: {},
-            requestPayload: {}
-        });
         const { runLocalLlmDiagnostics } = await import('./diagnostics');
 
         const report = await runLocalLlmDiagnostics({
-            app: {},
+            app: {}, aiActivity: new AiActivity(),
             settings: {
                 aiSettings: {
                     ...(await import('../settings/aiSettings')).buildDefaultAiSettings(),
@@ -173,12 +168,13 @@ describe('runLocalLlmDiagnostics', () => {
         expect(report.reachable.ok).toBe(true);
         expect(report.modelAvailable.ok).toBe(false);
         expect(report.modelAvailable.message).toContain('missing-model');
+        expect(complete).not.toHaveBeenCalled();
     });
 });
 
 describe('structured JSON mode is measured, not assumed', () => {
     const plugin = async () => ({
-        app: {},
+        app: {}, aiActivity: new AiActivity(),
         settings: { aiSettings: { ...(await import('../settings/aiSettings')).buildDefaultAiSettings() } }
     // SAFE: structural stub — diagnostics only reads the members above.
     } as never);
@@ -192,6 +188,36 @@ describe('structured JSON mode is measured, not assumed', () => {
     });
 
     const ok = (content: string) => ({ success: true, content, responseData: {}, error: undefined });
+
+    it('can stop the local validation request without accepting a late answer or charging the day', async () => {
+        const { runLocalLlmDiagnostics } = await import('./diagnostics');
+        const aiActivity = new AiActivity();
+        const target = Object.assign(await plugin(), { aiActivity });
+        let finish!: () => void;
+        complete.mockImplementationOnce(() => new Promise(resolve => { finish = () => resolve(ok('{"status":"ok"}')); }));
+        const result = runLocalLlmDiagnostics(target);
+        await vi.waitFor(() => expect(complete).toHaveBeenCalledOnce());
+        const [job] = aiActivity.running();
+        expect(job).toMatchObject({ callsSent: 1, canStop: true });
+        aiActivity.requestStop(job.id);
+        expect(complete.mock.calls[0][0].signal.aborted).toBe(true);
+        finish();
+        await expect(result).rejects.toThrow(/stopped/i);
+        expect(aiActivity.last()?.outcome).toBe('stopped');
+        expect(aiActivity.today().pricedCalls).toBe(0);
+    });
+
+    it('does not start a generation after permission was revoked during the model list check', async () => {
+        const { runLocalLlmDiagnostics } = await import('./diagnostics');
+        const aiActivity = new AiActivity();
+        listModels.mockImplementationOnce(async () => {
+            aiActivity.revokePermission();
+            return [{ id: 'llama3' }];
+        });
+        await expect(runLocalLlmDiagnostics(Object.assign(await plugin(), { aiActivity }))).rejects.toThrow(/stopped/i);
+        expect(complete).not.toHaveBeenCalled();
+        expect(aiActivity.running()).toEqual([]);
+    });
 
     it('makes exactly one generation call per validation', async () => {
         complete.mockResolvedValue(ok('{"status":"ok"}'));

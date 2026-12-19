@@ -330,6 +330,11 @@ export class GossamerProcessingModal extends ErtModal {
             new Notice(t('gossamer.processingModal.stopTooLate'));
             return;
         }
+        this.stopImmediately();
+    }
+
+    private stopImmediately(): void {
+        if (this.answerArrived || this.stopRequested) return;
         this.stopRequested = true;
         this.aiJob?.markStopping();
         this.stopButtonEl?.setDisabled(true);
@@ -470,6 +475,7 @@ export class GossamerProcessingModal extends ErtModal {
         this.aiJob ??= this.plugin.aiActivity.begin({
             name: t('ui.aiActivity.jobNames.gossamer'),
             features: ['Gossamer'],
+            onPermissionRevoked: () => this.stopImmediately(),
             stop: () => { void this.requestStop(); }
         });
 

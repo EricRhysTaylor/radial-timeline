@@ -215,7 +215,10 @@ export function renderAiSection(params: {
 
     const onAiToggleChanged = async (value: boolean): Promise<void> => {
         plugin.settings.enableAiSceneAnalysis = value;
-        if (!value) revokePulsePermission(plugin);
+        if (!value) {
+            revokePulsePermission(plugin);
+            plugin.aiActivity.revokePermission();
+        }
         // The switch's name, description and the title bar pill change as it flips.
         updateEnableRow(value);
         await plugin.saveSettings();

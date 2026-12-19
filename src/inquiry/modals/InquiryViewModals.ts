@@ -918,7 +918,7 @@ export class InquiryOmnibusModal extends Modal {
         });
     }
 
-    showResult(completed: number, total: number, aborted: boolean, cacheMissDetail?: string): void {
+    showResult(completed: number, total: number, aborted: boolean, stopDetail?: string, cacheMiss = false): void {
         this.setHidden(this.progressEl, true);
         // Bring the question list back so the author sees exactly which
         // questions completed before an abort/termination and which remain.
@@ -927,13 +927,13 @@ export class InquiryOmnibusModal extends Modal {
         if (this.resultEl) {
             this.setHidden(this.resultEl, false);
             this.resultEl.empty();
-            if (cacheMissDetail) {
+            if (stopDetail) {
                 const errorBlock = this.resultEl.createDiv({ cls: 'ert-omnibus-result-error' });
                 errorBlock.createDiv({
                     cls: 'ert-omnibus-result-error-title',
-                    text: t('ui.inquiryViewModals.resultTerminatedTitle')
+                    text: t(cacheMiss ? 'ui.inquiryViewModals.resultTerminatedTitle' : 'ui.inquiryViewModals.resultSafetyStop')
                 });
-                errorBlock.createDiv({ cls: 'ert-omnibus-result-error-detail', text: cacheMissDetail });
+                errorBlock.createDiv({ cls: 'ert-omnibus-result-error-detail', text: stopDetail });
                 errorBlock.createDiv({
                     cls: 'ert-omnibus-result-text',
                     text: t('ui.inquiryViewModals.resultTerminatedDetail', { completed, total })

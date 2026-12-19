@@ -124,6 +124,53 @@ describe('Instrument Panel scope and page previews', () => {
         expect(cascade([...time, field], ['max-width']).won['max-width']).toBe('var(--ert-planetary-field-width)');
     });
 
+    it('distinguishes the current chapter from the scene marked as the reading location', () => {
+        const studio = cascadeNode('div', 'ert-studio');
+        const chapter = cascadeNode('button', 'ert-studio__contents-link', 'ert-studio__contents-link--chapter', 'is-current');
+        const scene = { ...cascadeNode('button', 'ert-studio__contents-link', 'is-current'), attributes: { 'aria-current': 'location' } };
+        expect(cascade([studio, chapter], ['color']).won.color).toBe('var(--rt-max-publish-stage-color)');
+        expect(cascade([studio, scene], ['color']).won.color).toBe('var(--ert-studio-scene-color)');
+        const folded = cascadeNode('li', 'ert-studio__toc-chapter', 'is-folded');
+        const children = cascadeNode('ol', 'ert-studio__toc', 'ert-studio__toc--children');
+        expect(cascade([studio, folded, children], ['display']).won.display).toBe('none');
+    });
+
+    it('wraps standalone Studio controls and keeps disabled arrows distinct from the details toggle', () => {
+        const studio = cascadeNode('div', 'ert-studio');
+        const controls = [studio, cascadeNode('div', 'ert-studio__head-row'), cascadeNode('div', 'ert-studio__controls')];
+        expect(cascade(controls, ['display', 'flex-wrap', 'gap']).won).toEqual({
+            display: 'flex', 'flex-wrap': 'wrap', gap: 'var(--ert-gap-sm)',
+        });
+        const disabled = { ...cascadeNode('button', 'clickable-icon', 'ert-studio__stepper-button'), attributes: { 'aria-disabled': 'true' } };
+        expect(cascade([...controls, cascadeNode('div', 'ert-studio__stepper'), disabled], ['opacity']).won.opacity).toBe('var(--disabled-opacity)');
+        const toggle = cascadeNode('button', 'clickable-icon', 'ert-studio__details-toggle');
+        expect(cascade([...controls, toggle], ['display']).won.display).toBe('inline-flex');
+    });
+
+    it('wraps unbroken Studio note names without changing prose or the compact strip', () => {
+        const studio = cascadeNode('div', 'ert-studio');
+        for (const name of ['contents-name', 'toc-beat-name', 'title', 'chapter-title', 'scene-label', 'prose-missing', 'card-title']) {
+            const node = cascadeNode('span', 'ert-studio__' + name);
+            expect(cascade([studio, node], ['overflow-wrap']).won['overflow-wrap'], name).toBe('anywhere');
+        }
+        expect(cascade([studio, cascadeNode('div', 'ert-studio__prose')], ['overflow-wrap']).won['overflow-wrap']).toBeUndefined();
+        expect(cascade([studio, cascadeNode('span', 'ert-studio__strip-title')], ['text-overflow']).won['text-overflow']).toBe('ellipsis');
+    });
+
+    it('reserves both the Studio header extension and the prose margin only above the strip breakpoint', () => {
+        const css = postcss.parse(readFileSync(resolve(__dirname, 'writing-studio.css'), 'utf8'));
+        const conditions: Record<string, string[]> = {};
+        css.walkRules(rule => {
+            if (!rule.selector.startsWith('.ert-studio.has-time-strip ')) return;
+            const parent = rule.parent;
+            (conditions[rule.selector] ??= []).push(parent?.type === 'atrule' ? parent.params : 'unconditional');
+        });
+        expect(conditions).toEqual({
+            '.ert-studio.has-time-strip .ert-studio__main': ['ert-studio (width > 719px)'],
+            '.ert-studio.has-time-strip .ert-studio__head::before': ['ert-studio (width > 719px)'],
+        });
+    });
+
     it('keeps clock labels beside the tick and hides the clock dates in Time only', () => {
         const rail = (mode: string) => cascadeNode('div', 'ert-time-reading-rail', 'ert-time-strip', 'ert-time-shows-' + mode);
         const key = cascadeNode('button', 'ert-time-marker');

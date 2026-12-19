@@ -722,6 +722,8 @@
 .ert-ui .ert-inline,
 .ert-ui :where(.ert-time-summary),
 .ert-session-log-row__head,
+.ert-studio__head-row,
+.ert-studio__controls,
 :is(.ert-pub-toolbar, .ert-pub-picker, .ert-pub-formats, .ert-pub-controls,
     .ert-pub-tabs, .ert-pub-library, .ert-pub-notices, .ert-pub-segment),
 .ert-ui.ert-scope--settings :is(.ert-bookmeta-community, .ert-audit-note-pill, .ert-audit-result-header,

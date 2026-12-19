@@ -2755,7 +2755,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             localSuffixNotReachable: ' （到達不可）',
             disclosureGoogleNote: ' Gemini の無料サービスでは、コンテンツが製品改善や人によるレビューに使用される場合があります。有料サービスでの扱いは Cloud プロジェクトの課金設定によって異なり、地域による例外があります。見積もりはすべてローカルで行われます。',
             disclosureEstimatesLocal: ' 見積もりはすべてローカルで行われます。',
-            modelStrategyCopy: '自動では Pulse、Inquiry、Gossamer に {{editorial}}（推論強度「高」）、要約、所要時間、日付には {{utility}} を使用します。手動で選んだモデルが優先されます。本文へのリンク用モデルは別に選べます。',
             scopeSaga: 'Saga',
             scopeBook: 'Book',
             lastRunLabel: '前回の実行',

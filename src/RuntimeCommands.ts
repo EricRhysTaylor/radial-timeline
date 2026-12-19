@@ -279,10 +279,13 @@ export async function processScenes(
     const summary = errors > 0
         ? t('sceneAnalysis.runtime.notices.completeWithErrors', { mode: modeLabel, processed, errors })
         : t('sceneAnalysis.runtime.notices.completeSuccess', { mode: modeLabel, processed, total: formatRuntimeValue(totalRuntime) });
-    // The stop notice fades; the window keeps the reason the run stopped itself.
-    const message = changed ? t('sceneAnalysis.runtime.notices.contextChanged') : stopped ? `${stopped.message} ${summary}` : summary;
+    // Keep the stop reason in the window. announceBatchStop already showed its notice.
+    let message = summary;
+    if (changed) message = t('sceneAnalysis.runtime.notices.contextChanged');
+    else if (stopped) message = stopped.message;
+    else if (modal.isAborted()) message = t('sceneAnalysis.runtimeModal.completion.aborted');
 
-    new Notice(changed ? message : summary);
+    if (!stopped) new Notice(message);
 
     // Refresh timeline after processing
     plugin.getTimelineViews().forEach(v => v.refreshTimeline());

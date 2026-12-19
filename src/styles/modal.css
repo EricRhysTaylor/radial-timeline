@@ -1675,46 +1675,34 @@
   gap: var(--ert-gap-sm);
 }
 
-/* Synopsis Controls */
+/* Summary and optional Synopsis lengths. The label takes the remaining
+   width, including when the checkbox and number field share the row. */
 .ert-synopsis-controls {
   padding: var(--ert-pad-roomy) var(--ert-pad-lg);
-  margin-bottom: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-lg);
+  margin-bottom: var(--ert-gap-lg);
 }
 
+.ert-synopsis-controls,
 .ert-synopsis-control {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-tight);
-}
-
-/* Two-column row layout for synopsis controls */
-.ert-synopsis-control--row {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
   gap: var(--ert-gap-lg);
 }
 
-/* Three-column row: checkbox | text block | numeric input */
-
-.ert-synopsis-control-checkbox {
-  margin: 0;
-  align-self: center;
+.ert-synopsis-control,
+.ert-synopsis-control-right {
+  display: flex;
+  align-items: center;
 }
 
 .ert-synopsis-control-right {
-  display: inline-flex;
-  align-items: center;
   gap: var(--ert-gap-md);
+}
+
+.ert-synopsis-control-right,
+.ert-synopsis-control-input {
   flex-shrink: 0;
 }
 
 .ert-synopsis-control-info {
-  display: flex;
-  flex-direction: column;
   gap: var(--ert-gap-xs);
   flex: 1;
   min-width: 0;
@@ -1722,66 +1710,42 @@
 
 .ert-synopsis-control-label {
   font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--text-normal);
   letter-spacing: 0.01em;
 }
 
 .ert-synopsis-control-input {
   width: var(--ert-input-width-3digit);
-  min-width: var(--ert-input-width-3digit);
-  padding: var(--ert-control-pad-y) var(--ert-control-pad-x);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 6px;
-  background: var(--background-modifier-form-field);
-  color: var(--text-normal);
-  font-size: 0.95rem;
-  font-family: var(--font-monospace);
-  flex-shrink: 0;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
 
-.ert-synopsis-control-input:focus {
-  outline: none;
-  border-color: var(--interactive-accent);
-  background: var(--background-modifier-form-field);
+.ert-synopsis-control-help,
+.ert-synopsis-threshold-warning {
+  font-size: 0.85rem;
+  line-height: 1.5;
 }
 
 .ert-synopsis-control-help {
-  font-size: 0.85rem;
   color: var(--text-muted);
-  line-height: 1.5;
-  margin-top: 0;
 }
 
 .ert-synopsis-control-divider {
   border: none;
-  border-top: 1px solid var(--background-modifier-border);
+  border-top: 1px solid var(--ert-panel-border);
   margin: var(--ert-gap-xs) 0;
 }
 
 .ert-synopsis-threshold-warning {
-  display: none;
   padding: var(--ert-pad-sm) var(--ert-pad-loose);
-  margin-top: 8px;
-  border-radius: 6px;
-  background: rgba(255, 165, 0, 0.1);
-  border: 1px solid rgba(255, 165, 0, 0.3);
-  color: var(--text-warning);
-  font-size: 0.85rem;
-  line-height: 1.5;
+  margin-top: var(--ert-gap-sm);
+  border-radius: var(--ert-control-radius);
+  background: var(--ert-alert-warning-bg);
+  border: 1px solid var(--ert-alert-warning-border);
+  color: var(--ert-alert-warning-color);
 }
 
-.ert-synopsis-threshold-warning.is-visible {
-  display: block;
-}
-
-@media (max-width: 700px) {
-  .ert-synopsis-control-right {
-    width: 100%;
-    justify-content: flex-end;
-  }
+.ert-synopsis-threshold-warning:not(.is-visible) {
+  display: none;
 }
 
 .ert-ui.ert-scope--modal .ert-glass-card {

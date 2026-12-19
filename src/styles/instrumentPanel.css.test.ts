@@ -124,6 +124,56 @@ describe('Instrument Panel scope and page previews', () => {
         expect(cascade([...time, field], ['max-width']).won['max-width']).toBe('var(--ert-planetary-field-width)');
     });
 
+    it('leaves room for the Synopsis label beside the checkbox and length input', () => {
+        const row = modalChain('theme-dark', ['ert-modal--scene-analysis-processing'], ['ert-scene-analysis-modal'],
+            ['ert-glass-card', 'ert-synopsis-controls'], ['ert-synopsis-control', 'ert-synopsis-control--row']);
+        const pair = [...row, cascadeNode('div', 'ert-synopsis-control-right')];
+        expect(cascade(pair, ['width', 'flex-shrink']).won).toEqual({ 'flex-shrink': '0' });
+        const input = { ...cascadeNode('input', 'ert-synopsis-control-input'), attributes: { type: 'number' } };
+        expect(cascade([...pair, input], ['width', 'border-radius', 'font-size']).won).toEqual({
+            width: 'var(--ert-input-width-3digit)', 'border-radius': 'var(--ert-control-radius)', 'font-size': 'var(--ert-control-font-size)',
+        });
+    });
+
+    it('keeps the threshold warning conditional and gives both apply messages the mode card inset', () => {
+        const scene = modalChain('theme-light', ['ert-modal--scene-analysis-processing'], ['ert-scene-analysis-modal']);
+        const warning = (...state: string[]) => cascade([...scene, cascadeNode('div', 'ert-synopsis-controls'),
+            cascadeNode('div', 'ert-synopsis-threshold-warning', ...state)], ['display', 'background']).won;
+        expect(warning().display).toBe('none');
+        expect(warning('is-visible')).toEqual({ background: 'var(--ert-alert-warning-bg)' });
+        for (const kind of ['ert-apply-card', 'ert-synopsis-apply-card']) {
+            const message = [...scene, cascadeNode('div', 'ert-glass-card', kind), cascadeNode('div', 'ert-apply-message')];
+            expect(cascade(message, ['padding']).won.padding).toBe('var(--ert-pad-sm) var(--ert-pad-md)');
+        }
+    });
+
+    it('stacks narrow Scene Time fields and preserves the active calendar and popup suggestions', () => {
+        const form = modalChain('theme-light', ['ert-scene-when'], [], ['ert-scene-when__form']);
+        expect(cascade(form, ['container']).won.container).toBe('ert-scene-when / inline-size');
+        const row = [...form, cascadeNode('div', 'ert-scene-when__row')];
+        expect(cascade(row, ['grid-template-columns']).won['grid-template-columns']).toBe('minmax(0, 1fr)');
+        const calendar = [...form, cascadeNode('div', 'ert-scene-when__calendar')];
+        const selected = cascadeNode('button', 'ert-scene-when__calendar-option', 'is-active');
+        expect(cascade([...calendar, selected], ['border-radius', 'background']).won).toEqual({
+            'border-radius': 'var(--ert-control-radius)', background: 'var(--background-modifier-hover)',
+        });
+        const note = [cascadeNode('div', 'suggestion-container'), cascadeNode('div', 'ert-scene-when__suggestion-note')];
+        expect(cascade(note, ['color', 'font-size']).won).toEqual({ color: 'var(--text-muted)', 'font-size': 'var(--font-ui-smaller)' });
+    });
+
+    it('distinguishes Earth and world pin names without changing away dots or clock figures', () => {
+        const pin = (...flags: string[]) => [cascadeNode('svg', 'ert-scene-when__svg'),
+            cascadeNode('g', 'ert-scene-when__pin', 'is-away', ...flags)];
+        const name = cascadeNode('text', 'ert-scene-when__pin-name');
+        expect(cascade([...pin(), name], ['fill']).won.fill).toBe('var(--color-orange)');
+        expect(cascade([...pin('is-world'), name], ['fill']).won.fill).toBe('var(--text-normal)');
+        const dot = cascadeNode('circle', 'ert-scene-when__pin-dot');
+        expect(cascade([...pin('is-world'), dot], ['fill']).won.fill).toBe('var(--color-orange)');
+        const clock = cascadeNode('text', 'ert-scene-when__pin-clock');
+        expect(cascade([...pin(), clock], ['font-variant-numeric']).won['font-variant-numeric']).toBe('tabular-nums');
+    });
+
+
     it('keeps grade buttons aligned with the small radius of the Pulse ruler tiles', () => {
         const tile = modalChain('theme-dark', ['ert-modal--scene-analysis-processing'], ['ert-scene-analysis-modal'],
             ['ert-pulse-ruler-track'], ['ert-pulse-ruler-item', 'ert-is-pressed']);

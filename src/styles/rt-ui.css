@@ -694,7 +694,9 @@
 .ert-ui.ert-scope--settings :is(.ert-layout-rows, .ert-layout-row, .ert-layout-feature-status),
 .ert-ui:is(.ert-scope--settings, .ert-scope--modal) :is(.ert-layout-visual-features, .ert-layout-visual-pictograms,
     .ert-layout-spread, .ert-layout-page, .ert-layout-page-separator),
-.ert-ui.ert-scope--modal :is(.ert-zero-draft-current, .ert-pdf-output-text) {
+.ert-ui.ert-scope--modal :is(.ert-zero-draft-current, .ert-pdf-output-text,
+    .ert-synopsis-controls, .ert-synopsis-control-info,
+    .ert-scene-when__form, .ert-scene-when__field, .ert-scene-when__map) {
   display: flex;
   flex-direction: column;
 }

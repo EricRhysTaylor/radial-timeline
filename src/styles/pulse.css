@@ -704,7 +704,8 @@
 }
 
 .ert-pulse-mode-option,
-.ert-pulse-count {
+.ert-pulse-count,
+.ert-apply-message {
   padding: var(--ert-pad-sm) var(--ert-pad-md);
 }
 
@@ -783,6 +784,8 @@
 }
 
 .ert-pulse-mode-title,
+.ert-synopsis-control-label,
+.ert-synopsis-preview-label,
 .ert-pulse-number {
   font-weight: 600;
   color: var(--text-normal);
@@ -1135,18 +1138,15 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   font-size: 0.9rem;
   line-height: 1.6;
   color: var(--text-muted);
-  margin-top: 4px;
+  margin-top: var(--ert-gap-xs);
 }
 
 .ert-synopsis-preview-label {
-  font-weight: 600;
-  color: var(--text-normal);
-  margin-right: 4px;
+  margin-right: var(--ert-gap-xs);
 }
 
 .ert-synopsis-preview-old {
   font-style: italic;
-  color: var(--text-muted);
 }
 
 /* PDF checks share the layout preview surface. Non-PDF formats and

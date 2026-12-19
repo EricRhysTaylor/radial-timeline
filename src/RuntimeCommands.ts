@@ -434,7 +434,7 @@ Return JSON only: {"runtimeSeconds": number, "reasoning": "brief explanation"}`;
 }
 
 /**
- * Get count of scenes matching scope and filters
+ * Measure the selected scene bodies once for both count and price
  */
 async function getSceneCount(
     plugin: RadialTimelinePlugin,
@@ -442,9 +442,9 @@ async function getSceneCount(
     subplotFilter: string | undefined,
     overrideExisting: boolean,
     statusFilters: RuntimeStatusFilters
-): Promise<number> {
+): Promise<number[]> {
     const scenes = await getScenesForScope(plugin, scope, subplotFilter, overrideExisting, statusFilters);
-    return scenes.length;
+    return scenes.map(scene => scene.body.length);
 }
 
 /**

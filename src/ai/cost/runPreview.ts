@@ -1,0 +1,135 @@
+import { setTooltip } from '../../utils/domTooltip';
+import type { AIProviderId } from '../types';
+import type RadialTimelinePlugin from '../../main';
+import { t } from '../../i18n';
+import { passageModels, type PassageChoice } from '../../sceneAnalysis/passageModels';
+import { featurePurpose } from '../router/featureModels';
+import { computeCaps } from '../caps/computeCaps';
+import { estimateTokensFromChars } from '../estimates';
+import { validateAiSettings } from '../settings/validateAiSettings';
+import { featureRequiredCapabilities, type CapabilityCheckedFeature } from '../runtime/featureCapabilities';
+import { CANONICAL_PROVIDER_LABELS, resolveConfiguredSelection } from '../runtime/runtimeSelection';
+import { estimateCorpusCost, formatExactUsdCost } from './estimateCorpusCost';
+
+type Task = CapabilityCheckedFeature | 'Onboarding' | 'PassageLookup';
+
+export interface PreviewCall {
+    inputTokens: number;
+    outputTokens: number;
+}
+
+export interface RunPreview {
+    identity: string;
+    name: string;
+    detail: string;
+    modelId: string;
+    provider: AIProviderId;
+    local: boolean;
+    costUSD: number | null;
+}
+
+// Planning allowances for the instruction/schema envelope and the expected answer,
+// not request limits. Charge each call at its own context tier. No cache discount,
+// retries or speculative requests, and never send manuscript text for this preview.
+export function sceneCalls(task: Exclude<Task, 'InquiryMode' | 'Gossamer' | 'Onboarding'>, chars: number[], words = 0): PreviewCall[] {
+    return chars.map(size => {
+        const body = Number.isFinite(size) ? estimateTokensFromChars(size) : Number.NaN;
+        switch (task) {
+            case 'PulseAnalysis': return { inputTokens: body + 1200, outputTokens: 4000 };
+            case 'PassageLookup': return { inputTokens: body + 900, outputTokens: 600 };
+            case 'SummaryRefresh': return { inputTokens: body + 500, outputTokens: Math.ceil(words * 1.5) + 30 };
+            case 'RuntimeAI': return { inputTokens: body + 450, outputTokens: 150 };
+            case 'TimelineAuditAI': return { inputTokens: body + 1100, outputTokens: 350 };
+        }
+    });
+}
+
+export function previewRun(plugin: RadialTimelinePlugin, task: Task, calls: PreviewCall[] = [],
+    linker?: PassageChoice): RunPreview | null {
+    const settings = validateAiSettings(plugin.settings.aiSettings).value;
+    const feature = task === 'PassageLookup' ? 'PulseAnalysis' : task;
+    if (task === 'PassageLookup' && (!linker || linker === 'script')) return null;
+    const pin = task === 'PassageLookup' && passageModels.find(entry => entry.choice === linker);
+    const profile = settings.featureProfiles?.[feature];
+    const policy = pin ? { type: 'pinned' as const, pinnedAlias: pin.id } : profile?.modelPolicy ?? settings.modelPolicy;
+    let selection;
+    try {
+        selection = resolveConfiguredSelection(pin
+            ? { ...settings, provider: pin.provider, modelPolicy: policy, featureProfiles: {} }
+            : settings, {
+            feature, requiredCapabilities: feature === 'Onboarding' ? ['jsonStrict'] : featureRequiredCapabilities(feature)
+        });
+    } catch {
+        // A pin that cannot run must never be advertised as a different model.
+        return null;
+    }
+    if (!selection || (pin && selection.model.id !== pin.id)) return null;
+    const { model, provider } = selection;
+    const editorial = featurePurpose(task) === 'editorial';
+    const caps = computeCaps({ feature, model, provider, overrides: { reasoningDepth: editorial ? 'deep' : 'standard' } });
+    const local = provider === 'ollama';
+    const effort = local ? t('ui.runPreview.localEffort')
+        : caps.reasoningEffort || caps.thinkingBudgetTokens ? t('ui.runPreview.high')
+        : provider !== 'anthropic' ? t('ui.runPreview.providerDefault')
+        : model.constraints?.thinkingAlwaysOn ? t('ui.runPreview.medium') : t('ui.runPreview.off');
+    const name = local ? model.id : model.label;
+    const auto = !local && policy.type === 'latestStable';
+    const detail = [auto ? t('ui.runPreview.auto') : '', effort].filter(Boolean).join(' · ');
+    const identity = name + ' · ' + detail;
+    let costUSD: number | null = local ? 0 : null;
+    if (!local && calls.length && calls.every(call => call.inputTokens > 0 && call.outputTokens > 0)) {
+        try {
+            costUSD = calls.reduce((sum, call) => sum + estimateCorpusCost(provider, model.id,
+                call.inputTokens, call.outputTokens, 1, { cacheReuseRatio: 0 }).freshCostUSD, 0);
+        } catch {
+            // Missing prices do not imply a free run.
+        }
+    }
+    return { identity, name, detail, modelId: model.id, provider, local, costUSD };
+}
+
+export function previewPrice(costUSD: number | null): string {
+    if (costUSD === null) return t('ui.runPreview.unknown');
+    const cost = formatExactUsdCost(costUSD).replace(/(\.\d{2}\d*?)0+$/, '$1');
+    return t('ui.runPreview.estimate', { cost });
+}
+
+/** The picker itself names the model when it is already visible on this row. */
+export function renderRunLine(parent: HTMLElement, row: RunPreview | null, options: {
+    label?: string;
+    inPicker?: boolean;
+    price?: string;
+} = {}): void {
+    const line = parent.createDiv({ cls: 'ert-run-line' });
+    if (options.label) line.createSpan({ cls: 'ert-run-label', text: options.label });
+    if (!row) {
+        line.createSpan({ text: t('ui.runPreview.unavailable') });
+        return;
+    }
+    const info = line.createSpan({ cls: 'ert-run-info' });
+    if (!options.inPicker) info.createEl('strong', { text: row.name });
+    info.createSpan({ text: row.detail });
+    setTooltip(info, CANONICAL_PROVIDER_LABELS[row.provider] + ' · ' + row.modelId);
+    const amount = line.createEl('strong', { cls: 'ert-run-price',
+        text: row.local ? t('ui.runPreview.localCost') : options.price ?? previewPrice(row.costUSD) });
+    if (!row.local) setTooltip(amount, t('ui.runPreview.caveat'));
+}
+
+export function showRunPreview(el: HTMLElement, rows: (RunPreview | null)[],
+    slots?: { linker: HTMLElement; total: HTMLElement }): void {
+    el.empty();
+    slots?.linker.empty();
+    const split = rows.length > 1;
+    let total: number | null = 0;
+    for (const [index, row] of rows.entries()) {
+        if (index && slots) renderRunLine(slots.linker, row, { inPicker: true });
+        else renderRunLine(el, row, {
+            label: split || slots ? t(index ? 'ui.runPreview.links' : 'ui.aiActivity.jobNames.pulse') : undefined
+        });
+        total = total === null || row?.costUSD == null ? null : total + row.costUSD;
+    }
+    if (split && rows.some(row => !row?.local)) {
+        (slots?.total ?? el).createEl('strong', { cls: 'ert-run-price',
+            text: t('ui.runPreview.total', { estimate: previewPrice(total) }) });
+    }
+}

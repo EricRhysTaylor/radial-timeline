@@ -8,7 +8,7 @@ import { Vault, Notice } from 'obsidian';
 import { SceneAnalysisProcessingModal, type ProcessingMode } from './modals/SceneAnalysisProcessingModal';
 import { normalizeBooleanValue } from './utils/sceneHelpers';
 import {
-    pulseScenePaths,
+    pulseScenePaths, compareScenesByOrder, measurePulseInputs,
     getAllSceneData,
     getSubplotNamesFromFM,
     hasProcessableContent,
@@ -42,7 +42,7 @@ export async function processByManuscriptOrder(
     const modal = new SceneAnalysisProcessingModal(
         plugin.app,
         plugin,
-        (mode: ProcessingMode) => pulseScenePaths(plugin, vault, mode),
+        (mode, _threshold, sizes) => pulseScenePaths(plugin, vault, mode, sizes),
         async (mode, _weakThreshold, _targetWords, isResuming) => {
             await processWithModal(plugin, vault, mode, modal, isResuming);
         },
@@ -65,18 +65,20 @@ export async function processEntireSubplotWithModal(
     }
 
     // Create a function to get scene count for the entire subplot
-    const getSceneCount = async (): Promise<number> => {
+    const getSceneCount = async (_mode?: ProcessingMode, _threshold?: number, sizes?: number[]): Promise<string[]> => {
         try {
             const allScenes = await getAllSceneData(plugin, vault);
             const filtered = allScenes.filter(scene => getSubplotNamesFromFM(scene.frontmatter).includes(subplotName));
-            return filtered.filter(scene => hasProcessableContent(scene.frontmatter)).length;
+            const validScenes = filtered.filter(scene => hasProcessableContent(scene.frontmatter));
+            if (sizes) measurePulseInputs(filtered.sort(compareScenesByOrder), validScenes, sizes);
+            return validScenes.map(scene => scene.file.path);
         } catch {
-            return 0;
+            return [];
         }
     };
 
     // Pre-check: verify there are scenes to process BEFORE opening modal
-    const sceneCount = await getSceneCount();
+    const sceneCount = (await getSceneCount()).length;
     if (sceneCount === 0) {
         new Notice(t('sceneAnalysis.pipeline.notices.noScenesContentSubplot', { name: subplotName }));
         return;
@@ -95,8 +97,7 @@ export async function processEntireSubplotWithModal(
         true // isEntireSubplot = true
     );
 
-    // Scope is already chosen, so skip the confirmation step.
-    modal.openAndRun();
+    modal.open();
 }
 
 // Internal processing function for entire subplot that works with the modal
@@ -113,7 +114,7 @@ export async function processBySubplotNameWithModal(
     }
 
     // Create a function to get scene count for the subplot
-    const getSceneCount = async (): Promise<number> => {
+    const getSceneCount = async (_mode?: ProcessingMode, _threshold?: number, sizes?: number[]): Promise<string[]> => {
         try {
             const allScenes = await getAllSceneData(plugin, vault);
             const filtered = allScenes.filter(scene => getSubplotNamesFromFM(scene.frontmatter).includes(subplotName));
@@ -121,14 +122,15 @@ export async function processBySubplotNameWithModal(
                 const pulseUpdate = getPulseUpdateFlag(scene.frontmatter);
                 return hasProcessableContent(scene.frontmatter) && normalizeBooleanValue(pulseUpdate);
             });
-            return validScenes.length;
+            if (sizes) measurePulseInputs(filtered.sort(compareScenesByOrder), validScenes, sizes);
+            return validScenes.map(scene => scene.file.path);
         } catch {
-            return 0;
+            return [];
         }
     };
 
     // Pre-check: verify there are scenes to process BEFORE opening modal
-    const sceneCount = await getSceneCount();
+    const sceneCount = (await getSceneCount()).length;
     if (sceneCount === 0) {
         new Notice(t('sceneAnalysis.pipeline.notices.noFlaggedPulseUpdateSubplot', { name: subplotName }));
         return;
@@ -147,6 +149,5 @@ export async function processBySubplotNameWithModal(
         false // isEntireSubplot = false (flagged scenes only)
     );
 
-    // Scope is already chosen, so skip the confirmation step.
-    modal.openAndRun();
+    modal.open();
 }

@@ -756,8 +756,7 @@
   gap: var(--ert-gap-xs);
 }
 
-.ert-pulse-count-text,
-.ert-pulse-time-text {
+.ert-pulse-count-text {
   display: flex;
   align-items: center;
   gap: var(--ert-gap-sm);
@@ -766,12 +765,6 @@
 
 .ert-pulse-label {
   color: var(--text-muted);
-}
-
-.ert-pulse-number {
-  font-weight: 600;
-  color: var(--text-normal);
-  font-family: var(--font-monospace);
 }
 
 .ert-pulse-warning {

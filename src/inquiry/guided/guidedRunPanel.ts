@@ -14,6 +14,7 @@
  * the run's step changes, so a click is never lost to a repaint.
  */
 
+import { previewPrice } from '../../ai/cost/runPreview';
 import { ButtonComponent, setIcon } from 'obsidian';
 import { t } from '../../i18n';
 import { formatExactUsdCost } from '../../ai/cost/estimateCorpusCost';
@@ -196,10 +197,8 @@ export class GuidedRunPanel {
     }
 
     private costHead(info: GuidedRunPanelInfo): string {
-        if (info.costKind === 'local') return t('ui.inquiryGuided.costLocal');
-        return info.estimateUSD === undefined
-            ? t('ui.inquiryGuided.costUnknown', { model: info.modelLabel })
-            : t('ui.inquiryGuided.costEstimate', { model: info.modelLabel, cost: formatExactUsdCost(info.estimateUSD) });
+        const price = info.costKind === 'local' ? t('ui.runPreview.localCost') : previewPrice(info.estimateUSD ?? null);
+        return info.modelLabel + ' · ' + price;
     }
 
     private buildRun(state: GuidedRunState, info: GuidedRunPanelInfo): void {

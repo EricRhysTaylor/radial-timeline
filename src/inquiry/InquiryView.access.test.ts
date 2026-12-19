@@ -134,3 +134,21 @@ describe('Inquiry viewing is independent of AI permission', () => {
         expect(view.isInquiryRunDisabled()).toBe(false);
     });
 });
+
+it('refreshes a stale Inquiry price when the provider changes with the view open', async () => {
+    const requestEstimateSnapshot = vi.fn();
+    const current = { provider: 'anthropic', modelId: 'claude-opus-5-5' };
+    const view = Object.assign(Object.create(InquiryView.prototype), {
+        _resolvedEngine: { provider: 'google', modelId: 'gemini-4-carbon' },
+        _currentCorpusContext: { requestTokens: 1000 },
+        isInquiryReadOnly: () => false,
+        getResolvedEngine() { return this._resolvedEngine ??= current; },
+        requestEstimateSnapshot
+    });
+    await view.refreshRunEngine();
+    expect(view._resolvedEngine).toBe(current);
+    expect(view._currentCorpusContext).toBeNull();
+    expect(requestEstimateSnapshot).toHaveBeenCalledOnce();
+    await view.refreshRunEngine();
+    expect(requestEstimateSnapshot).toHaveBeenCalledOnce();
+});

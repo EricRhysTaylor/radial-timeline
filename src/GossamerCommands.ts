@@ -1388,6 +1388,10 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
       signal: confirmSignal,
       manuscriptText: evidenceDocument.text
     });
+    manuscriptInfo.requestTokens = estimateTokensFromChars([
+      confirmRequest.featureModeInstructions, confirmRequest.projectContext, confirmRequest.userInput,
+      confirmRequest.userQuestion, JSON.stringify(confirmRequest.responseSchema)
+    ].join('\n').length) + FORECAST_PROMPT_OVERHEAD_TOKENS;
     const priorReadingAt = findPriorGossamerReading(plugin, confirmSignal, confirmRequest);
     modal.setCacheWindow(resolveGossamerCacheWindow(
       plugin.gossamerCacheWindows, getGossamerCacheContext(plugin.settings), Date.now(), confirmRequest

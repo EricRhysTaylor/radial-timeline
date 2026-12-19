@@ -47,6 +47,7 @@ function element(): object {
 type PrepareHarness = {
   useAi: boolean;
   aiAvailable: boolean;
+  engineIdentity(): string;
   plugin: { settings: object };
   book: { title: string; sourceFolder: string } | null;
   selectSourceFolder(folder: string): Promise<void>;
@@ -90,7 +91,7 @@ describe('onboarding AI opt-in', () => {
     });
     const activity = new AiActivity();
     Object.assign(harness, {
-      plugin: { aiActivity: activity },
+      plugin: { settings: {}, aiActivity: activity }, previewEngine: harness.engineIdentity(),
       model: { chapters: [{ scenes: [{ rawText: 'A scene.' }] }] }, aiAvailable: true,
       service: { survey, extractScenes }, persistSession, renderMessage: vi.fn()
     });
@@ -114,7 +115,7 @@ describe('onboarding AI opt-in', () => {
     });
     const activity = new AiActivity();
     Object.assign(harness, {
-      plugin: { aiActivity: activity },
+      plugin: { settings: {}, aiActivity: activity }, previewEngine: harness.engineIdentity(),
       model: { chapters: [{ scenes: [{ rawText: 'A scene.' }] }] }, aiAvailable: true, proposals: read,
       service: { survey, extractScenes }, persistSession, renderMessage: vi.fn()
     });

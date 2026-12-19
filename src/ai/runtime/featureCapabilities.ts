@@ -39,9 +39,7 @@ const FEATURE_NAME_KEYS: Record<string, string> = {
 };
 
 /**
- * The author-facing reason a chosen model isn't used for a feature, by name:
- * "Claude Haiku 5.5 isn't certified for Summary yet. Choose a model that is,
- * such as Claude Sonnet 5.5, in AI settings."
+ * Name the feature and the chosen model, and offer a capable alternative when one exists.
  */
 export function describeModelCannotRun(error: PinnedModelCannotRunError, feature: string): string {
     const featureName = t(FEATURE_NAME_KEYS[feature] ?? 'modalSetup.featureNames.fallback');

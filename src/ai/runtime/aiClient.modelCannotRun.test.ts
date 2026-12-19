@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type RadialTimelinePlugin from '../../main';
 import { DEFAULT_SETTINGS } from '../../settings/defaults';
 import { requestProvider } from '../../api/providerTransport';
@@ -7,6 +7,11 @@ import type { AIRunRequest } from '../types';
 import { AIClient, AiRunStoppedAfterPaidCallError } from './aiClient';
 import { makeFile } from '../../../tests/helpers/obsidianFixtures';
 import { runTimelineAuditFromInputs } from '../../timelineAudit/AuditPipeline';
+import { estimateSceneWithAi } from '../../RuntimeCommands';
+import { estimateRuntime, getRuntimeSettings } from '../../utils/runtimeEstimator';
+import { buildSummaryRunRequest, parseSummaryReply, requestSynopsis, sendSummaryRefreshRequest } from '../../sceneAnalysis/summaryRefresh';
+import * as certification from '../certification/certifiedFeatures';
+import { FEATURE_REQUIRED_CAPABILITIES } from './featureCapabilities';
 import { aiSetupProblem } from '../../ui/aiSetup';
 import type { Capability } from '../types';
 
@@ -57,6 +62,7 @@ function sentModel(): string | undefined {
 }
 
 describe('the model the author chose, and its feature certification', () => {
+    afterEach(() => { vi.restoreAllMocks(); });
     beforeEach(() => {
         send.mockReset();
         send.mockResolvedValue(reply({
@@ -98,10 +104,50 @@ describe('the model the author chose, and its feature certification', () => {
         expect(result.aiRunSummary).toMatchObject({ checked: 1, suggestions: 0, failed: 0 });
     });
 
+    it('lets the chosen Haiku pass the setup check for every cloud feature', async () => {
+        const plugin = makePlugin();
+        for (const feature of Object.keys(FEATURE_REQUIRED_CAPABILITIES) as (keyof typeof FEATURE_REQUIRED_CAPABILITIES)[]) {
+            expect(await aiSetupProblem(plugin, feature), feature).toBeNull();
+        }
+    });
+
+    it('sends both the Summary and optional Synopsis to Haiku', async () => {
+        const plugin = makePlugin();
+        const scene = { file: makeFile('Book/1 The letter.md'), sceneNumber: 1, frontmatter: {}, body: 'Ada left the letter for Will.' };
+        for (const content of [{ summary: scene.body }, { synopsis: 'Ada leaves a letter for Will.' }]) {
+            send.mockResolvedValueOnce(reply({
+                stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(content) }],
+                usage: { input_tokens: 120, output_tokens: 40 }
+            }));
+        }
+        const summary = await sendSummaryRefreshRequest(plugin, buildSummaryRunRequest(scene, 200));
+        expect(parseSummaryReply(summary.reply)).toEqual({ ok: true, text: scene.body });
+        const synopsis = await requestSynopsis(async request => (await sendSummaryRefreshRequest(plugin, request)).reply, scene, scene.body, 40);
+        expect(synopsis.ok).toBe(true);
+        expect(send.mock.calls.map(([request]) => JSON.parse(String(request.body)).model))
+            .toEqual(['claude-haiku-5-5', 'claude-haiku-5-5']);
+    });
+
+    it.each(['novel', 'audiobook', 'screenplay'] as const)('sends %s Runtime estimates to Haiku', async contentType => {
+        const plugin = makePlugin();
+        const file = makeFile('Book/1 The letter.md');
+        const scene = { file, path: file.path, title: file.basename, body: 'Ada left the letter. (30 seconds)' };
+        const settings = { ...getRuntimeSettings(plugin.settings), contentType };
+        send.mockResolvedValueOnce(reply({
+            stop_reason: 'end_turn', content: [{ type: 'text', text: '{"runtimeSeconds":33,"reasoning":"Includes the pause."}' }],
+            usage: { input_tokens: 120, output_tokens: 40 }
+        }));
+        const result = await estimateSceneWithAi(plugin, scene, estimateRuntime(scene.body, settings), settings, () => false);
+        expect(sentModel()).toBe('claude-haiku-5-5');
+        expect(result).toMatchObject({ success: true, runtimeSeconds: 33 });
+    });
+
     it.each([
         ['SummaryRefresh', 'Summary refresh', 'Claude Sonnet 5.5'],
         ['RuntimeAI', 'Runtime estimates', 'Claude Sonnet 5.5']
-    ] as const)('%s with Haiku 5.5 sends nothing and says it isn’t certified', async (feature, name, alternative) => {
+    ] as const)('%s refuses Haiku and sends nothing when its passing report is absent', async (feature, name, alternative) => {
+        // Simulate a future model with the same capabilities and no passing report.
+        vi.spyOn(certification, 'isModelCertifiedFor').mockReturnValue(false);
         const result = await new AIClient(makePlugin()).run({
             ...gossamer, feature, requiredCapabilities: featureRequiredCapabilities(feature)
         });
@@ -111,8 +157,8 @@ describe('the model the author chose, and its feature certification', () => {
         expect(result.error).toBe(`Claude Haiku 5.5 isn’t certified for ${name} yet. Choose a model that is, such as ${alternative}, in AI settings.`);
     });
 
-    it('the setup check lets Gossamer begin on Haiku and stops Summary, by name', async () => {
-        expect(await aiSetupProblem(makePlugin(), 'Gossamer')).toBeNull();
+    it('the setup check still blocks a model without its certification, by name', async () => {
+        vi.spyOn(certification, 'isModelCertifiedFor').mockReturnValue(false);
         expect(await aiSetupProblem(makePlugin(), 'SummaryRefresh'))
             .toBe('Claude Haiku 5.5 isn’t certified for Summary refresh yet. Choose a model that is, such as Claude Sonnet 5.5, in AI settings.');
         expect(await aiSetupProblem(makePlugin('claude-opus-5-5'), 'Gossamer')).toBeNull();

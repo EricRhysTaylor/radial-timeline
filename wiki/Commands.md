@@ -164,7 +164,7 @@ Related: [Narrative Mode](Narrative-Mode).
 <a name="summary-refresh"></a>
 ## Summary scene refresh
 
-Regenerates scene summaries with AI.
+Regenerates scene summaries with AI. If you choose Claude Haiku 5.5 in AI settings, it writes both the Summary and the optional Synopsis.
 
 Writes:
 
@@ -204,7 +204,7 @@ Related: [Gossamer Mode → AI Analysis](Gossamer-Mode#ai-analysis).
 <a name="runtime-estimator"></a>
 ## Runtime estimator
 
-Opens the runtime estimation panel.
+Opens the runtime estimation panel. You can choose Claude Haiku 5.5 in AI settings for AI estimates of novels, audiobooks and screenplays.
 
 <p align="center"><img src="images/panel-runtime-estimator.png" alt="Runtime estimator panel" width="520"></p>
 

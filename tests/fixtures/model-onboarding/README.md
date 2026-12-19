@@ -13,7 +13,9 @@ A small, original manuscript for testing a model before it enters the catalog, a
 RT_CERT_PROVIDER=google RT_CERT_MODEL=gemini-4-hydrogen npm run certify:features
 ```
 
-This runs 3 Pulse triplets, Summary and Synopsis on 2 scenes, Gossamer momentum, the Inquiry *Abandoned Threads* question and Date audit through the production request builders and validators. It writes `docs/audits/feature-certification/<model>.md` with spend and which planted faults Inquiry found (reported, not gated). It needs the provider's API key.
+This runs 3 Pulse triplets, Summary and Synopsis on 2 scenes, Gossamer momentum, the Inquiry *Abandoned Threads* question, Date audit and Runtime estimates through the production request builders and validators. It writes `docs/audits/feature-certification/<model>.md` with spend and which planted faults Inquiry found (reported, not gated). It needs the provider's API key.
+
+Set `RT_CERT_FEATURES=summary,runtime` to check Summary refresh, its optional Synopsis and Runtime estimates. Keep the same book and vault as the existing report. Summary and Synopsis must both pass the production parsers. The default Synopsis prompt asks for 30 words and the hover accepts up to 50. Runtime checks novel and audiobook scenes plus a screenplay with a 30-second shot. The estimates must be positive and include the timed shot. Each answer must come from the selected model and report token usage.
 
 To check Date audit alone, set `RT_CERT_FEATURES=date-audit`. Use the same `RT_CERT_BOOK` and `RT_CERT_VAULT` as the previous report to keep earlier results. The scan checks a wrong date with day-only evidence, a scene with no date evidence and a flashback with an exact time. It then reads three scenes from the book. Each answer must come from the selected model and pass the production scan. The three controlled scenes must also match their expected dates and precision.
 

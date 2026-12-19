@@ -68,6 +68,12 @@ export class StudioReview extends Component {
             else this.dismiss();
         }));
         this.register(() => { this.clear(); window.clearTimeout(this.timer); });
+        // Another window or Sync wrote this book's review file: read it, so the next
+        // action here starts from what is on disk instead of being refused.
+        this.store.onReload = () => { if (this.host.enabled()) this.host.refresh(); };
+        this.registerEvent(this.app.vault.on('modify', file => {
+            if (file.path === this.store.path) void this.store.reloadIfChanged().catch(report);
+        }));
         void this.loadBook();
     }
 
@@ -403,14 +409,7 @@ export class StudioReview extends Component {
                 if (this.host.folder() !== folder) throw new Error(label('conflict'));
                 await bridge.send({ title: pass.title, author: pass.author, items: selected, folder }, async (receipt, ids) => {
                     try {
-                        await this.store.change(current => {
-                            if (current.id !== pass.id) throw new Error(label('conflict'));
-                            for (const m of current.marks) if (ids.includes(m.id)) {
-                                m.receipt = receipt;
-                                const source = selected.find(item => item.id === m.id);
-                                if (source && source.quote !== m.quote) m.sourceQuote = source.quote;
-                            }
-                        });
+                        await this.store.linkReceipts(pass.id, ids, receipt, new Map(selected.map(item => [item.id, item.quote])));
                         new Notice(label('sent') + ' · ' + label(receipt.type) + ' · ' + ids.length);
                     } catch { throw new Error(label('linkedFailure')); }
                 });

@@ -72,3 +72,41 @@ describe('Finishing a review pass', () => {
         expect(summarizePass(ordered).unsent).toHaveLength(0);
     });
 });
+
+describe('A review file changed by another window or Sync', () => {
+    async function twoWindows() {
+        const vault = fixture();
+        const here = vault.store();
+        const other = vault.store();
+        await here.load();
+        await other.load();
+        await other.saveMark('first', undefined, { ...mark, id: 'theirs' }, false);
+        return { vault, here };
+    }
+    it('refuses the first stale write, then the next action works without reopening Studio', async () => {
+        const { vault, here } = await twoWindows();
+        const reloaded = vi.fn();
+        here.onReload = reloaded;
+        await expect(here.setFinished('first', true)).rejects.toThrow(ReviewConflict);
+        expect(reloaded).toHaveBeenCalledOnce();
+        await here.setFinished('first', true);
+        const saved = readReviewBook(vault.raw(), 'book').passes[0];
+        expect(saved.finishedAt).toBeTypeOf('number');
+        expect(saved.marks.map(m => m.id)).toEqual(['one', 'theirs']);
+    });
+    it('records the receipt for marks already sent, so they are not offered again', async () => {
+        const { vault, here } = await twoWindows();
+        await here.linkReceipts('first', ['one'], { type: 'batch', key: 'batch1' }, new Map([['one', 'Wait.']]));
+        const saved = readReviewBook(vault.raw(), 'book').passes[0];
+        expect(saved.marks.find(m => m.id === 'one')?.receipt).toEqual({ type: 'batch', key: 'batch1' });
+        expect(saved.marks.find(m => m.id === 'theirs')).toBeDefined();
+        expect(summarizePass(saved.marks).unsent.map(m => m.id)).toEqual(['theirs']);
+    });
+    it('reads the file again when it changes on disk, and not after its own write', async () => {
+        const { here } = await twoWindows();
+        expect(await here.reloadIfChanged()).toBe(true);
+        expect(here.pass?.marks.map(m => m.id)).toEqual(['one', 'theirs']);
+        await here.setFinished('first', true);
+        expect(await here.reloadIfChanged()).toBe(false);
+    });
+});

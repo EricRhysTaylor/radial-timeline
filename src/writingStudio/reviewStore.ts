@@ -23,7 +23,9 @@ export class ReviewStore {
     private raw: string | null = null;
     private data?: ReviewBook;
     private busy = false;
-    private readonly path: string;
+    readonly path: string;
+    /** Called after the store reread the file because another window or Sync changed it. */
+    onReload?: () => void;
     constructor(private app: App, readonly id: string) {
         this.path = systemFolderPath('Reviews', encodeURIComponent(id) + '.json');
     }
@@ -42,6 +44,46 @@ export class ReviewStore {
             const initial = { id: crypto.randomUUID(), title: label('first'), author: label('author'), marks: [] };
             this.data = { schemaVersion: 1, bookId: this.id, current: initial.id, passes: [initial] };
             this.raw = null;
+        }
+    }
+
+    /** Reread the file when it differs from what this window last read or wrote. */
+    async reloadIfChanged(): Promise<boolean> {
+        if (this.busy) return false;
+        const file = this.app.vault.getFileByPath(this.path);
+        if (!file) return false;
+        const raw = await this.app.vault.read(file);
+        if (raw === this.raw || this.busy) return false;
+        return this.reload();
+    }
+
+    /** After a refused write, read the file again so the next action starts from what is on disk. */
+    private async reload(): Promise<boolean> {
+        try { await this.load(); }
+        catch { return false; } // SAFE: an unreadable file keeps the last good copy; the next write still refuses
+        this.onReload?.();
+        return true;
+    }
+
+    /**
+     * Record that Editorialist received these marks. The marks were already sent,
+     * so a refused write is read again and retried once: setting a receipt on the
+     * same ids is safe on fresh data, and leaving it unset would offer them again.
+     */
+    async linkReceipts(owner: string, ids: string[], receipt: ReviewMark['receipt'], sourceQuotes: Map<string, string>) {
+        const edit = (_: ReviewPass, book: ReviewBook) => {
+            const pass = book.passes.find(p => p.id === owner);
+            if (!pass) throw new Error(label('passGone'));
+            for (const m of pass.marks) if (ids.includes(m.id)) {
+                m.receipt = receipt;
+                const source = sourceQuotes.get(m.id);
+                if (source !== undefined && source !== m.quote) m.sourceQuote = source;
+            }
+        };
+        try { await this.change(edit); }
+        catch (error) {
+            if (!(error instanceof ReviewConflict)) throw error;
+            await this.change(edit);
         }
     }
 
@@ -98,6 +140,10 @@ export class ReviewStore {
             } else throw new ReviewConflict();
             this.raw = content;
             this.data = next;
+        } catch (error) {
+            this.busy = false;
+            if (error instanceof ReviewConflict) await this.reload();
+            throw error;
         } finally { this.busy = false; }
     }
 }

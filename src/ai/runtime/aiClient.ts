@@ -1156,13 +1156,13 @@ export class AIClient {
         const dispatch = async (maxOutputTokens: number): Promise<ProviderExecutionResult> => {
             const activity = this.plugin.aiActivity;
             let counted: AiRunTotals[] | null = null;
-            const onSend = (): void => { counted = activity?.noteCallSent(request.feature, request.activityJobId) ?? null; }; // SAFE: no activity record (a test stand-in) means nothing to count
+            const onSend = (): void => { counted = activity?.noteCallSent(request.feature, request.activityJobId, modelSelection.model.id) ?? null; }; // SAFE: no activity record (a test stand-in) means nothing to count
             // The call is over and may be paid for. Nothing that goes wrong
             // while recording its cost may replace its answer or its error.
             const finished = (cost: () => AiCallCost): void => {
                 if (!counted) return;
                 try {
-                    activity?.noteCallFinished(counted, cost());
+                    activity?.noteCallFinished(counted, cost(), !result?.success);
                 } catch (error) {
                     console.error('[Radial Timeline] Could not record what an AI call cost.', error);
                 }

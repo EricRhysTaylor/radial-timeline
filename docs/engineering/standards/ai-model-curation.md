@@ -66,6 +66,16 @@ RT_CERT_PROVIDER=<provider> RT_CERT_MODEL=<model-id> npm run certify:features
 
 Runs Pulse, Summary and Synopsis, Gossamer, Inquiry, Date audit and Runtime estimates through the production builders and validators on *The Tidewater Ledger* (`tests/fixtures/model-onboarding`): a small, unpublished novella with planted faults, so a run costs cents and Inquiry cannot answer from memory. The report in `docs/audits/feature-certification/` records spend and which planted faults Inquiry found; compare it with the incumbent's report. Before a release, also run the full Pride & Prejudice book for the long-context paths. To click through the features in Obsidian, `npm run model-vault:reset` gives a fresh copy of the vault (see the fixture README).
 
+Manuscript import has a separate, opt-in check against the 61-chapter *Pride & Prejudice* certification vault. Set the test key as above and run with the same book as the existing report.
+
+```sh
+RT_CERT_PROVIDER=anthropic RT_CERT_MODEL=claude-haiku-5-5 \
+RT_CERT_VAULT="/path/to/Obsidian Vault AI Certification" RT_CERT_BOOK="Pride & Prejudice" \
+RT_CERT_FEATURES=onboarding npm run certify:features
+```
+
+The import check hides chapter headings and metadata, checks unmarked scene transitions, surveys the book with the standard 30 openings, reads four chapters and builds one character and one place profile. Review the returned details in the JSON report. Each Haiku request must have thinking disabled. Only a complete pass qualifies for import. A run against a different book replaces the existing report.
+
 ### 6. Run `npm run gates` — all 11 must pass
 
 The catalog dispatch contract test auto-iterates `BUILTIN_MODELS` so the new model is exercised through the sanitizer immediately. The model coverage gate enforces cross-file consistency.

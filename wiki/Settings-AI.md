@@ -29,9 +29,11 @@ Auto stays with your provider. Pulse scene feedback, Inquiry and Gossamer scores
 
 | Provider | Pulse, Inquiry and Gossamer | Summaries, runtime and dates | Cloud manuscript import |
 | --- | --- | --- | --- |
-| Anthropic | Claude Opus 5.5 | Claude Haiku 5.5 | Claude Sonnet 5.5 |
+| Anthropic | Claude Opus 5.5 | Claude Haiku 5.5 | Claude Haiku 5.5 |
 | OpenAI | GPT-6.2 Sol | GPT-6 Luna | GPT-6.2 Sol |
 | Google | Gemini 4 Carbon | Gemini 4 Hydrogen | Gemini 4 Hydrogen |
+
+With Anthropic Auto, manuscript import uses Haiku 5.5 with reasoning off for scene breaks, the book survey, scene notes and character or place profiles. A model you choose for import takes priority over your global choice. A named global model also takes priority over Auto.
 
 Fable and Astra require an explicit choice. Local AI stays local. Runtime starts with local calculations.
 

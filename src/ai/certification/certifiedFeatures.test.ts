@@ -19,6 +19,11 @@ describe('feature certification results', () => {
         expect(isModelCertifiedFor(haiku, 'UncertifiedFeature')).toBe(false);
     });
 
+    it('certifies the complete import for the tested Haiku model only', () => {
+        expect(isModelCertifiedFor({ provider: 'anthropic', id: 'claude-haiku-5-5' }, 'Onboarding')).toBe(true);
+        expect(isModelCertifiedFor({ provider: 'anthropic', id: 'claude-sonnet-5-5' }, 'Onboarding')).toBe(false);
+    });
+
     it('certifies the Date audit scan only for the exact provider and model tested', () => {
         expect(isModelCertifiedFor({ provider: 'anthropic', id: 'claude-haiku-5-5' }, 'TimelineAuditAI')).toBe(true);
         expect(isModelCertifiedFor({ provider: 'openai', id: 'claude-haiku-5-5' }, 'TimelineAuditAI')).toBe(false);

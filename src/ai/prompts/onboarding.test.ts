@@ -3,6 +3,8 @@ import {
   ONBOARDING_SCHEMA_VERSION,
   ONBOARDING_CANONICAL_PROMPT,
   getOnboardingSurveyJsonSchema,
+  getOnboardingSplitJsonSchema,
+  getOnboardingEntityJsonSchema,
   getOnboardingSceneJsonSchema,
   getOnboardingSurveyInstructions,
   getOnboardingSceneInstructions,
@@ -33,6 +35,11 @@ function assertStrictObject(schema: Record<string, unknown>): void {
 }
 
 describe('onboarding schemas', () => {
+  it('keeps scene break and profile responses strict, including nested breaks', () => {
+    assertStrictObject(getOnboardingSplitJsonSchema());
+    assertStrictObject(getOnboardingEntityJsonSchema());
+  });
+
   it('survey schema is strict and self-consistent', () => {
     assertStrictObject(getOnboardingSurveyJsonSchema());
   });

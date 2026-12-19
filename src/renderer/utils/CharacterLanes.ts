@@ -84,7 +84,7 @@ export function readSceneCharacters(
     // The label can vary by scene. Trust the saved target only when its
     // display still matches this entry at the same position.
     const raw = scene.rawFrontmatter?.Character;
-    const links = Array.isArray(raw) ? raw : [raw];
+    const links: unknown[] = Array.isArray(raw) ? raw : [raw];
     const names = (scene.Character ?? []).map((name, index) => {
         const saved = links[index];
         const match = typeof saved === 'string' ? /^\[\[([^\]|]+)\|([^\]]+)\]\]$/.exec(saved.trim()) : null;

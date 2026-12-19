@@ -29,7 +29,7 @@ export function auditCast(app: App, settings: RadialTimelineSettings) {
         scene++;
         for (const original of links) {
             const link = /^\[\[([^\]|#]+)(?:\|([^\]]+))?\]\]$/.exec(original.trim());
-            if (!link && /[\[\]|]/.test(original)) continue;
+            if (!link && /[[\]|]/.test(original)) continue;
             const path = (link?.[1] ?? original).trim();
             // Resolve links from their own scene. Identical labels in different
             // folders can belong to entirely different people.

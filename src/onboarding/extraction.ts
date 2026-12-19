@@ -214,7 +214,7 @@ export function deterministicExtraction(source: {
     synopsis: (source.knownSynopsis ?? source.knownMetadata['Synopsis'] ?? '').trim(), // SAFE: a scene the source gave no synopsis keeps an empty one for the author
     subplot: splitList(source.knownMetadata['Subplot']).map(sanitizeName),
     // Keep a carried wikilink intact even if the name contains a comma.
-    character: (source.knownMetadata['Character'] ?? '').match(/\[\[[^\]\n]+\]\]|[^;,\n\[]+/g)
+    character: (source.knownMetadata['Character'] ?? '').match(/\[\[[^\]\n]+\]\]|[^;,\n[]+/g)
       ?.map(name => name.trim()).filter(Boolean) ?? [],
     place: splitList(source.knownMetadata['Place']),
     when: null, // a mapped When arrives via carriedMetadata gap-fill
@@ -312,7 +312,7 @@ export function buildSceneFrontmatter(
 function characterLinks(extraction: SceneExtraction): string[] {
   return dedupe(extraction.character.map(value => {
     const name = value.trim();
-    return /^\[\[[^\[\]\n]+\]\]$/.test(name) ? name : toWikiLink(name);
+    return /^\[\[[^[\]\n]+\]\]$/.test(name) ? name : toWikiLink(name);
   })).slice(0, MAX_CHARACTERS);
 }
 

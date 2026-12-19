@@ -39,6 +39,10 @@ export function castLink(appearance: Appearance, choice?: CastChoice): string {
     return '[[' + target + alias + ']]';
 }
 
+function isLinkList(value: unknown): value is string[] {
+    return Array.isArray(value) && value.every(item => typeof item === 'string');
+}
+
 function safeName(name: string): boolean {
     return !!name && sanitizeFileName(name) === name && !/[\r\n]/.test(name);
 }
@@ -53,7 +57,7 @@ export class ImportCast {
         proposals.forEach((scene, index) => {
             if (!scene.frontmatter) return;
             const links = scene.frontmatter.Character;
-            if (!Array.isArray(links) || links.length !== scene.characters.length) return;
+            if (!isLinkList(links) || links.length !== scene.characters.length) return;
             // An existing aliased entry is already author-linked. Never redirect
             // the same target elsewhere and leave its other spelling behind.
             if (links.some((link, i) => link !== '[[' + scene.characters[i] + ']]')) return;
@@ -106,7 +110,7 @@ export class ImportCast {
     resolve(scene: SceneProposal): SceneProposal {
         const row = this.rows.get(scene);
         const original = scene.frontmatter?.Character;
-        if (!row || !Array.isArray(original) || ![...row.values()].some(entry => entry.choice)) return scene;
+        if (!row || !isLinkList(original) || ![...row.values()].some(entry => entry.choice)) return scene;
         // The first character carries POV. Keep that order and count each target
         // only once even when two names for the same person appear together.
         const seen = new Set<string>();

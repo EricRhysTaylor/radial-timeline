@@ -1,3 +1,4 @@
+import { setTooltip } from '../../utils/domTooltip';
 import type { AIProviderId } from '../types';
 import type RadialTimelinePlugin from '../../main';
 import { t } from '../../i18n';
@@ -99,7 +100,8 @@ export function showRunPreview(el: HTMLElement, rows: (RunPreview | null)[]): vo
         const line = el.createDiv({ cls: 'ert-field-note' });
         if (row) {
             if (rows.length > 1) line.createEl('strong', { text: t(index ? 'sceneAnalysis.links.method' : 'ui.aiActivity.jobNames.pulse') + ' · ' });
-            line.createSpan({ text: row.identity, attr: { title: row.modelId } });
+            const identity = line.createSpan({ text: row.identity });
+            setTooltip(identity, row.modelId);
             line.createEl('strong', { text: ' · ' + (row.local ? t('ui.runPreview.localCost') : previewPrice(row.costUSD)) });
         } else {
             line.setText(t('ui.runPreview.unavailable'));

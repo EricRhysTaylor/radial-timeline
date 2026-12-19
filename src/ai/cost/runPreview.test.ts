@@ -1,9 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { FakeElement } from '../../../tests/mocks/fakeDom';
 import type RadialTimelinePlugin from '../../main';
 import { buildDefaultAiSettings } from '../settings/aiSettings';
 import { estimateCorpusCost, formatExactUsdCost } from './estimateCorpusCost';
 import { previewRun, sceneCalls, showRunPreview } from './runPreview';
+
+vi.mock('../../utils/domTooltip', () => ({ setTooltip: vi.fn() }));
 
 function fixture() {
     const aiSettings = buildDefaultAiSettings();

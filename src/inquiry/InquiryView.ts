@@ -3194,6 +3194,17 @@ export class InquiryView extends ItemView {
         return this._resolvedEngine;
     }
 
+    /** Settings can change while a view stays open. Price and submit the same engine. */
+    private async refreshRunEngine(): Promise<void> {
+        const previous = this._resolvedEngine;
+        this.invalidateRefreshCycleCaches();
+        const current = this.getResolvedEngine();
+        if (previous && !this.isInquiryReadOnly()
+            && (previous.modelId !== current.modelId || previous.provider !== current.provider)) {
+            await this.requestEstimateSnapshot();
+        }
+    }
+
     private getProviderCacheTtlLabel(provider: string): string {
         if (provider !== 'anthropic' && provider !== 'openai' && provider !== 'google') return '';
         const aiSettings = this.getCanonicalAiSettings();
@@ -5764,6 +5775,7 @@ export class InquiryView extends ItemView {
             skipAutoPopulate?: boolean;
         }
     ): Promise<InquirySingleRunOutcome> {
+        if (!options?.skipAutoPopulate) await this.refreshRunEngine();
         if (this.isInquiryReadOnly()) {
             // Never run while AI is off or unavailable, including force-rerun.
             // Open the saved answer without changing the author's AI settings.
@@ -5880,6 +5892,7 @@ export class InquiryView extends ItemView {
                 confirmText: t('ui.runPreview.run'), cancelText: t('common.cancel')
             });
             if (!accepted) return { kind: 'not-run', reason: t('common.cancel') };
+            this.invalidateRefreshCycleCaches();
             const current = this.resolveEngineSelectionForRun();
             if (this.state.isRunning || this.isInquiryRunDisabled() || this.isInquiryReadOnly()
                 || current.modelId !== engineSelection.modelId || current.provider !== engineSelection.provider
@@ -6151,6 +6164,7 @@ export class InquiryView extends ItemView {
             return;
         }
         this.closeGuidedRun();
+        await this.refreshRunEngine();
         if (this.state.scope === 'book' && this.corpus && !this.corpus.bookResolved) {
             this.notifyInteraction(t('inquiry.interaction.bookScopeUnresolved'));
             return;
@@ -6224,6 +6238,7 @@ export class InquiryView extends ItemView {
         if (this.getScopeKey() !== this.guidedScopeKey) {
             return { kind: 'blocked', reason: t('ui.inquiryGuided.bookChanged') };
         }
+        this.invalidateRefreshCycleCaches();
         const engine = this.resolveEngineSelectionForRun();
         // The cache rule and the cost were set for the model the run started with.
         if (`${engine.provider}|${engine.modelId}` !== this.guidedEngineKey) {
@@ -6351,6 +6366,7 @@ export class InquiryView extends ItemView {
     }
 
     public async runOmnibusPass(): Promise<void> {
+        if (!this.omnibusRunActive) await this.refreshRunEngine();
         if (this.isInquiryReadOnly()) {
             new Notice(this.getInquiryReadOnlyMessage());
             return;
@@ -6466,6 +6482,7 @@ export class InquiryView extends ItemView {
             }
         }
 
+        this.invalidateRefreshCycleCaches();
         const nextProviderPlan = this.buildOmnibusProviderPlan();
         if (!nextProviderPlan.choice) {
             const reason = nextProviderPlan.disabledReason || t('ui.inquiryView.providerUnavailable'); // SAFE: UX default when the provider plan carries no specific reason
@@ -10823,8 +10840,7 @@ export class InquiryView extends ItemView {
     }
 
     private getPreviewModelValue(): string {
-        const preview = previewRun(this.plugin, 'InquiryMode');
-        return t('ui.inquiryView.previewModel', { model: preview?.identity ?? this.getResolvedEngine().modelLabel });
+        return t('ui.inquiryView.previewModel', { model: this.getResolvedEngine().modelLabel });
     }
 
     private getPreviewTokensValue(): string {

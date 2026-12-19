@@ -2002,6 +2002,7 @@ export const en = {
             },
             buttons: {
                 start: 'Start processing',
+                runPulse: 'Run Pulse',
                 purge: 'Purge all pulse',
                 cancel: 'Cancel',
                 abort: 'Abort processing',
@@ -2305,7 +2306,6 @@ export const en = {
         links: {
             command: 'Link existing Pulse findings in this book',
             title: 'Link Pulse findings',
-            existing: 'Link saved Pulse…',
             analysis: 'Original analysis',
             analysisRun: 'Analysis model',
             method: 'Passage linking',

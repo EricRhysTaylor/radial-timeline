@@ -160,7 +160,7 @@ describe('SceneAnalysisProcessingModal passage routing', () => {
         modal.open();
         expect(modal.passageLookup?.model).toBe('script');
         await Promise.resolve();
-        await modal.contentEl.buttonNamed('Start processing').click();
+        await modal.contentEl.buttonNamed('Run Pulse').click();
         expect(FakeModal.opened).toHaveLength(2);
         release('sk-test');
         await new Promise(resolve => setTimeout(resolve, 0));
@@ -186,11 +186,18 @@ function startFixture(count: () => Promise<number | string[]>, key: () => Promis
     modal.open();
     return { modal, plugin, run, start: async () => {
         await Promise.resolve();
-        return modal.contentEl.buttonNamed('Start processing').click();
+        return modal.contentEl.buttonNamed('Run Pulse').click();
     } };
 }
 
 describe('Pulse start authorization', () => {
+    it('keeps passage selection in the Pulse run without a separate saved-links button', async () => {
+        const { modal } = startFixture(async () => 1);
+        await Promise.resolve();
+        expect(modal.contentEl.buttons.map(button => button.text)).toEqual(['Purge all pulse', 'Cancel', 'Run Pulse']);
+        expect(dom.selects).toHaveLength(1);
+    });
+
     it('does not approve a replacement scene or a larger scope than displayed', async () => {
         for (const [shown, changed] of [[1, 20], [['a.md'], ['b.md']], [['a.md'], ['a.md', 'b.md']]]) {
             const { start, run } = startFixture(vi.fn().mockResolvedValueOnce(shown).mockResolvedValue(changed));

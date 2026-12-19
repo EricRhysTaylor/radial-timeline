@@ -30,7 +30,11 @@ To link a scene's findings to passages, pin the scene, click **Locate passages**
 *   **Local search · No extra AI call** looks for passages that share key words with each finding, on this computer.
 *   **Search with AI…** sends the scene text and findings to your AI provider. A window shows how many findings it will check before anything is sent, and says that charges may apply.
 
-A Pulse run can link passages as it goes. Choose a search under **Link findings to passages** in the run window, or **Off for this run**. Links are saved in `Radial Timeline/Pulse/Passages`. Your scene text and properties stay as you wrote them. If you rewrite a passage, its link says **This passage changed**; click **Refresh links** to find it again.
+For a new analysis, choose a search method under **Links** and click **Run Pulse**. Pulse analyzes the selected scenes and links the new findings in the same run.
+
+To link saved findings without repeating the analysis, open the command palette and choose **Link existing Pulse findings in this book**. For one scene, use **Refresh links** in **Scene details** after rewriting a passage.
+
+Links are saved in `Radial Timeline/Pulse/Passages`. Linking leaves your scene text and properties unchanged.
 
 ## Supported Providers
 

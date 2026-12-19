@@ -137,7 +137,7 @@ describe('Resume after a stopped run started from the mode choice', () => {
         await resume();
         expect(run).toHaveBeenCalledWith('synopsis-missing', 60, 150, true);
     });
-    it('a run started with Start processing is not a resume', async () => {
+    it('Run Pulse starts a new analysis', async () => {
         const { run, start } = stoppedRun('unprocessed', 'pulse');
         await start();
         expect(run).toHaveBeenCalledWith('unprocessed', undefined, undefined, false);

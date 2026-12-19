@@ -15,7 +15,6 @@ import { summarizePulseUsage, type PulseUsageReport } from '../sceneAnalysis/usa
 import type { PassageChoice } from '../sceneAnalysis/passageModels';
 import { passagePicker } from '../sceneAnalysis/passagePicker';
 import { PassageBatch, pulsePermission, reservePulseRun } from '../sceneAnalysis/pulseRunGuard';
-import { PassageLinkModal } from '../sceneAnalysis/PassageLinkModal';
 import { featureRequiredCapabilities } from '../ai/runtime/featureCapabilities';
 import { getModelDisplayName } from '../utils/modelResolver';
 import type { LlmTimingStats } from '../types/settings';
@@ -859,18 +858,14 @@ export class SceneAnalysisProcessingModal extends Modal {
             purgeBtn.buttonEl.addClass('ert-modal-settings-btn', 'ert-btn--destructive');
         }
 
-        if (this.taskType === 'pulse' && !this.subplotName) {
-            new ButtonComponent(buttonRow).setButtonText(t('sceneAnalysis.links.existing')).onClick(() => {
-                this.close();
-                new PassageLinkModal(this.plugin).open();
-            });
-        }
         new ButtonComponent(buttonRow)
             .setButtonText(t('sceneAnalysis.processingModal.buttons.cancel'))
             .onClick(() => this.close());
 
         const startButton = new ButtonComponent(buttonRow)
-            .setButtonText(t('sceneAnalysis.processingModal.buttons.start'))
+            .setButtonText(t(this.taskType === 'pulse'
+                ? 'sceneAnalysis.processingModal.buttons.runPulse'
+                : 'sceneAnalysis.processingModal.buttons.start'))
             .setCta()
             .setDisabled(true)
             .onClick(() => {

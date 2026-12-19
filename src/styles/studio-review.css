@@ -182,3 +182,8 @@
     grid-area: main;
   }
 }
+
+.ert-review-warning {
+  color: var(--text-warning);
+  margin-block: var(--size-4-1);
+}

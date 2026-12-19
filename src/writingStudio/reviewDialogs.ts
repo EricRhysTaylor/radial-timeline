@@ -1,7 +1,8 @@
 import { App, Modal, Notice } from 'obsidian';
 import { setAccessibleLabel } from '../utils/domTooltip';
 import { destination, type MarkKind, type ReviewMark, type ReviewPass, type StudioItem } from './reviewModel';
-import { label, report } from './reviewStore';
+import type { CheckedItem } from './reviewSource';
+import { label, report, ReviewConflict } from './reviewStore';
 
 export const kinds: MarkKind[] = ['comment', 'question', 'edit', 'cut', 'expand', 'condense', 'reference'];
 
@@ -28,15 +29,20 @@ class ReviewDialog extends Modal {
         this.contentEl.addClass('ert-review-dialog');
     }
 
-    controls(key: string, submit: () => Promise<void>) {
+    controls(key: string, submit: (retry: boolean) => Promise<void>, retryable = false) {
         const row = this.contentEl.createDiv({ cls: 'ert-review-actions' });
         action(row, 'cancel', () => this.close());
+        let retry = false;
         const button = action(row, key, () => {
             if (this.working) return;
             this.working = button.disabled = true;
-            void submit().then(() => this.close()).catch(error => {
+            void submit(retry).then(() => this.close()).catch(error => {
                 this.working = button.disabled = false;
-                report(error);
+                if (retryable && error instanceof ReviewConflict) {
+                    if (!retry) this.contentEl.createEl('p', { text: label('retryHelp') });
+                    retry = true;
+                    button.setText(label('retrySave'));
+                } else report(error);
             });
         }, true);
         return button;
@@ -58,7 +64,7 @@ export function passDialog(app: App, pass: ReviewPass, create: boolean, commit: 
     title.focus();
 }
 
-export function markDialog(app: App, mark: ReviewMark, commit: (next: ReviewMark) => Promise<void>) {
+export function markDialog(app: App, mark: ReviewMark, commit: (next: ReviewMark, retry: boolean) => Promise<void>) {
     const modal = new ReviewDialog(app, mark.quote ? 'mark' : 'sceneNote');
     const el = modal.contentEl;
     if (mark.quote) el.createEl('blockquote', { text: mark.quote });
@@ -80,7 +86,7 @@ export function markDialog(app: App, mark: ReviewMark, commit: (next: ReviewMark
     };
     type.onchange = sync;
     sync();
-    modal.controls('save', async () => {
+    modal.controls('save', async retry => {
         const kind = type.value as MarkKind;
         const text = (kind === 'reference' ? link : note).value.trim();
         const revised = kind === 'edit' ? replacement.value.trim() : '';
@@ -88,8 +94,8 @@ export function markDialog(app: App, mark: ReviewMark, commit: (next: ReviewMark
             throw new Error(label('needsText'));
         }
         await commit({ ...mark, kind, note: text, replacement: revised,
-            tags: [...new Set(tags.value.split(/[,\s]+/).map(x => x.trim()).filter(Boolean))] });
-    });
+            tags: [...new Set(tags.value.split(',').map(x => x.trim()).filter(Boolean))] }, retry);
+    }, true);
     modal.open();
     (mark.kind === 'edit' ? replacement : mark.kind === 'reference' ? link : note).focus();
 }
@@ -100,7 +106,7 @@ export function removeDialog(app: App, commit: () => Promise<void>) {
     modal.open();
 }
 
-export function previewDialog(app: App, pass: ReviewPass, items: StudioItem[], send: (selected: StudioItem[]) => Promise<void>) {
+export function previewDialog(app: App, pass: ReviewPass, items: CheckedItem[], send: (selected: StudioItem[]) => Promise<void>) {
     if (!items.length) { new Notice(label('none')); return; }
     const modal = new ReviewDialog(app, 'preview');
     const el = modal.contentEl;
@@ -109,23 +115,25 @@ export function previewDialog(app: App, pass: ReviewPass, items: StudioItem[], s
     const choices = new Map<StudioItem, HTMLInputElement>();
     const list = el.createDiv({ cls: 'ert-review-preview' });
     for (const group of ['file', 'batch']) {
-        const rows = items.filter(item => destination(item.kind) === group);
+        const rows = items.filter(({ item }) => destination(item.kind) === group);
         if (!rows.length) continue;
         list.createEl('h4', { text: label(group) + ' · ' + rows.length });
-        for (const item of rows) {
+        for (const { item, blocked, formatted } of rows) {
             const row = list.createEl('label');
             const box = row.createEl('input', { type: 'checkbox' });
-            box.checked = true;
+            box.disabled = !!blocked;
+            box.checked = !blocked && !formatted;
             choices.set(item, box);
             const body = row.createDiv();
             body.createEl('strong', { text: label(item.kind) + ' · ' + item.path });
+            if (blocked || formatted) body.createDiv({ cls: 'ert-review-warning', text: label(blocked ?? 'formatted') });
             if (item.quote) body.createEl('blockquote', { text: item.quote });
             if (item.replacement) body.createDiv({ text: item.replacement, cls: 'ert-review-revised' });
             if (item.note) body.createDiv({ text: item.note });
             if (item.tags.length) body.createEl('small', { text: item.tags.join(' · ') });
         }
     }
-    const selected = () => items.filter(item => choices.get(item)?.checked);
+    const selected = () => items.filter(({ item }) => choices.get(item)?.checked).map(row => row.item);
     const button = modal.controls('send', async () => {
         try { await send(selected()); } finally { modal.close(); }
     });

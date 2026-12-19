@@ -1,7 +1,7 @@
 import { App, Notice, TFile } from 'obsidian';
 import { t } from '../i18n';
 import { systemFolderPath } from '../utils/systemFolder';
-import { readReviewBook, type ReviewBook, type ReviewPass, type StudioBridge } from './reviewModel';
+import { readReviewBook, type ReviewBook, type ReviewMark, type ReviewPass, type StudioBridge } from './reviewModel';
 
 export const label = (key: string, vars?: Record<string, string | number>) => t('ui.studioReview.' + key, vars);
 
@@ -12,6 +12,10 @@ export function editorialist(app: App): StudioBridge | undefined {
 
 export function report(error: unknown): void {
     new Notice(error instanceof Error ? error.message : label('failed'));
+}
+
+export class ReviewConflict extends Error {
+    constructor() { super(label('conflict')); }
 }
 
 /** A vault-local, versioned file per book. A stale window cannot replace another window's notes. */
@@ -41,6 +45,27 @@ export class ReviewStore {
         }
     }
 
+    async saveMark(owner: string, baseline: ReviewMark | undefined, next: ReviewMark, retry: boolean) {
+        if (this.busy) throw new Error(label('busy'));
+        const firstSave = this.raw === null;
+        if (retry) await this.load();
+        await this.change((current, book) => {
+            const pass = book.passes.find(p => p.id === owner) ?? (firstSave && !baseline ? current : undefined);
+            if (!pass) throw new Error(label('passGone'));
+            const i = pass.marks.findIndex(m => m.id === next.id);
+            const existing = pass.marks[i];
+            if (JSON.stringify(existing) !== JSON.stringify(baseline)) {
+                // The author explicitly chose to retry. Keep both versions when
+                // the same note was edited, removed or sent in another window.
+                if (!retry) throw new ReviewConflict();
+                next.id = crypto.randomUUID();
+                pass.marks.push(next);
+            } else if (i < 0) pass.marks.push(next);
+            else pass.marks[i] = next;
+            book.current = pass.id;
+        });
+    }
+
     async change(edit: (pass: ReviewPass, book: ReviewBook) => void): Promise<void> {
         if (!this.data || this.busy) throw new Error(label('busy'));
         this.busy = true;
@@ -58,10 +83,10 @@ export class ReviewStore {
                 await vault.create(this.path, content);
             } else if (file instanceof TFile) {
                 await vault.process(file, current => {
-                    if (current !== this.raw) throw new Error(label('conflict'));
+                    if (current !== this.raw) throw new ReviewConflict();
                     return content;
                 });
-            } else throw new Error(label('conflict'));
+            } else throw new ReviewConflict();
             this.raw = content;
             this.data = next;
         } finally { this.busy = false; }

@@ -92,6 +92,8 @@ export class WritingStudioView extends ItemView {
     private reviewBook = '';
     private showFacts = false;
     private marginWidth = 0;
+    private readonly visibleScenes = new Set<number>();
+    private sceneObserver?: IntersectionObserver;
     private marginRevision = 0;
     private sourceFolder = '';
     private current = 0;
@@ -340,6 +342,21 @@ export class WritingStudioView extends ItemView {
         if (this.plugin.sceneTime) this.register(this.plugin.sceneTime.subscribe(change => this.sceneTimeChanged(change)));
         const win = this.contentEl.ownerDocument.defaultView;
         if (win) {
+            // Very short scenes can put several more passages in the same viewport.
+            const visible = this.visibleScenes;
+            this.sceneObserver = new win.IntersectionObserver(entries => {
+                let changed = false;
+                for (const entry of entries) {
+                    const index = Number(entry.target.getAttribute('data-scene-index'));
+                    if (this.rendered.get(index)?.section !== entry.target || visible.has(index) === entry.isIntersecting) continue;
+                    if (entry.isIntersecting) visible.add(index);
+                    else visible.delete(index);
+                    if (Math.abs(index - this.current) > 1) changed = true;
+                }
+                if (changed && this.mode === 'time') this.updateWindow();
+                if (changed && this.mode === 'review') this.review?.paint();
+            }, { root: this.mainEl });
+            this.register(() => this.sceneObserver?.disconnect());
             const observer = new win.ResizeObserver(entries => {
                 const next = Math.round(entries[0]?.contentRect.width ?? 0); // SAFE: no resize entry means no width to measure yet
                 if (next !== this.marginWidth) {
@@ -576,6 +593,8 @@ export class WritingStudioView extends ItemView {
     private unloadRendered(): void {
         for (const entry of this.rendered.values()) if (entry.component) this.removeChild(entry.component);
         this.review?.clear();
+        this.sceneObserver?.disconnect();
+        this.visibleScenes.clear();
         this.rendered.clear();
     }
 
@@ -700,7 +719,8 @@ export class WritingStudioView extends ItemView {
         await MarkdownRenderer.render(this.app, body, entry.prose, scene.path, component);
         if (this.rendered.get(scene.index) !== entry || load !== entry.load) return;
         entry.source = raw;
-        if (this.mode === 'time' && inMarginWindow(scene.index, this.current, this.marginWidth)) this.drawTimeStrip(file, entry);
+        this.sceneObserver?.observe(entry.section);
+        if (this.mode === 'time' && inMarginWindow(scene.index, this.current, this.marginWidth, this.visibleScenes.has(scene.index))) this.drawTimeStrip(file, entry);
         if (this.mode === 'review' && Math.abs(scene.index - this.current) <= 1) this.review?.paint();
     }
 
@@ -709,7 +729,7 @@ export class WritingStudioView extends ItemView {
      * left and the story clock on the right, as in the scene note. Clicking a time opens its review.
      */
     private drawTimeStrip(file: TFile, entry: RenderedScene): void {
-        if (this.mode !== 'time' || !inMarginWindow(Number(entry.section.dataset.sceneIndex), this.current, this.marginWidth)) return;
+        if (this.mode !== 'time' || !inMarginWindow(Number(entry.section.dataset.sceneIndex), this.current, this.marginWidth, this.visibleScenes.has(Number(entry.section.dataset.sceneIndex)))) return;
         entry.revision = this.marginRevision;
         const service = this.plugin.sceneTime;
         const snapshot = entry.source !== null && service && this.plugin.settings.showSceneTimeCueBar !== false ? service.snapshot(file, entry.source) : null;
@@ -782,7 +802,7 @@ export class WritingStudioView extends ItemView {
     private updateWindow(): void {
         if (!this.book) return;
         for (const [index, entry] of this.rendered) {
-            if (this.mode !== 'time' || !inMarginWindow(index, this.current, this.marginWidth)) {
+            if (this.mode !== 'time' || !inMarginWindow(index, this.current, this.marginWidth, this.visibleScenes.has(index))) {
                 entry.strip?.remove();
                 entry.strip = null;
                 entry.revision = undefined;
@@ -823,6 +843,7 @@ export class WritingStudioView extends ItemView {
         const id = this.reviewBook;
         this.review = this.addChild(new StudioReview(this.app, {
             text: this.textEl, head: this.headEl, details: this.detailsEl,
+            visible: () => this.visibleScenes,
             current: () => this.current, book: () => this.book, folder: () => this.sourceFolder,
             prose: index => {
                 const entry = this.rendered.get(index);

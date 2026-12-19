@@ -24,6 +24,7 @@ export interface StudioReceipt {
 }
 
 export interface StudioBridge {
+    isCleaned?(receipt: StudioReceipt): boolean;
     send(pass: StudioPass, linked: (receipt: StudioReceipt, ids: string[]) => Promise<void>): Promise<void>;
     status(receipt: StudioReceipt, items: StudioItem[]): Promise<Record<string, string>>;
     open(receipt: StudioReceipt, item: StudioItem): Promise<void>;
@@ -42,6 +43,7 @@ export interface ReviewMark extends Passage, Omit<StudioItem, 'kind' | 'quote'> 
     resolved: boolean;
     receipt?: StudioReceipt;
     decision?: string;
+    sourceQuote?: string;
 }
 export interface ReviewPass {
     id: string;
@@ -63,7 +65,7 @@ export function readReviewBook(raw: string, bookId: string): ReviewBook {
         !book.passes.some(pass => pass.id === book.current) ||
         book.passes.some(pass => !str(pass.id) || !str(pass.title) || !str(pass.author) || !Array.isArray(pass.marks) ||
             pass.marks.some(m => ![m.id, m.sceneId, m.path, m.quote, m.prefix, m.suffix, m.note, m.replacement].every(str) ||
-                !Number.isInteger(m.position) || typeof m.resolved !== 'boolean' || !Array.isArray(m.tags) || !m.tags.every(str) ||
+                (m.sourceQuote !== undefined && !str(m.sourceQuote)) || !Number.isInteger(m.position) || typeof m.resolved !== 'boolean' || !Array.isArray(m.tags) || !m.tags.every(str) ||
                 !['comment', 'question', 'reference', 'edit', 'cut', 'expand', 'condense'].includes(m.kind) ||
                 (m.receipt && (!str(m.receipt.key) || !['batch', 'file'].includes(m.receipt.type)))))) {
         throw new Error('Invalid Writing Studio review file');
@@ -99,9 +101,17 @@ export function destination(kind: MarkKind): 'file' | 'batch' | 'private' {
 }
 
 export function isClosed(mark: ReviewMark): boolean {
-    return mark.receipt ? ['done', 'accepted', 'rejected', 'rewritten'].includes(mark.decision ?? '') : mark.resolved;
+    return mark.resolved || decided(mark.decision);
 }
 
-export function inMarginWindow(index: number, current: number, width: number): boolean {
-    return width >= 720 && Math.abs(index - current) <= 1;
+export function inMarginWindow(index: number, current: number, width: number, visible = false): boolean {
+    return width >= 720 && (visible || Math.abs(index - current) <= 1);
+}
+
+export function decided(status?: string): boolean {
+    return ['done', 'accepted', 'rejected', 'rewritten'].includes(status ?? '');
+}
+
+export function decisionFor(mark: ReviewMark, status?: string) {
+    return !status || (decided(mark.decision) && (status === 'unavailable' || status === 'cleaned')) ? mark.decision : status;
 }

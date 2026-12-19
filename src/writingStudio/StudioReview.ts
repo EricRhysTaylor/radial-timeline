@@ -4,7 +4,8 @@ import { isOpaqueSceneId } from '../utils/sceneIds';
 import { stripEditorialistReviewBlocks } from '../utils/manuscriptSanitize';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { action, markDialog, passDialog, previewDialog, removeDialog } from './reviewDialogs';
-import { isClosed, type ReviewMark, type StudioItem, type MarkKind, type Passage } from './reviewModel';
+import { checkSource, type CheckedItem } from './reviewSource';
+import { decided, decisionFor, isClosed, type ReviewMark, type StudioItem, type MarkKind, type Passage } from './reviewModel';
 import { proseMap } from './reviewRanges';
 import { editorialist, label, report, ReviewStore } from './reviewStore';
 import type { StudioBook, StudioScene } from './studioModel';
@@ -17,6 +18,7 @@ interface ReviewHost {
     folder: () => string;
     current: () => number;
     enabled: () => boolean;
+    visible: () => ReadonlySet<number>;
     prose: (index: number) => HTMLElement | undefined;
     refresh: () => void;
     jump: (index: number) => void;
@@ -58,8 +60,8 @@ export class StudioReview extends Component {
             if (event.key === 'Escape') { this.dismiss(); this.attaching = ''; }
         });
         this.registerDomEvent(this.host.text.parentElement!, 'scroll', () => this.dismiss());
-        this.registerEvent(this.app.workspace.on('active-leaf-change', () => {
-            if (this.host.enabled() && this.host.text.closest('.workspace-leaf.mod-active')) void this.sync();
+        this.registerEvent(this.app.workspace.on('active-leaf-change', leaf => {
+            if (this.host.enabled() && leaf?.view.containerEl.contains(this.host.text)) void this.sync();
             else this.dismiss();
         }));
         this.register(() => { this.clear(); window.clearTimeout(this.timer); });
@@ -133,7 +135,9 @@ export class StudioReview extends Component {
             if (scene) this.scrollToMark(target, scene);
         }
         const current = host.current();
-        for (const scene of scenes.slice(Math.max(0, current - 1), current + 2)) {
+        const visible = host.visible();
+        for (const scene of scenes) {
+            if (Math.abs(scene.index - current) > 1 && !visible.has(scene.index)) continue;
             const prose = host.prose(scene.index);
             const marks = open.filter(mark => this.sceneFor(mark) === scene && mark.quote);
             if (!prose || !marks.length) continue;
@@ -236,14 +240,12 @@ export class StudioReview extends Component {
 
     private edit(mark: ReviewMark) {
         this.host.text.ownerDocument.getSelection()?.removeAllRanges();
-        const owner = this.store.pass?.id;
-        markDialog(this.app, mark, async next => {
-            if (owner !== this.store.pass?.id) throw new Error(label('conflict'));
-            await this.update(marks => {
-                const i = marks.findIndex(m => m.id === next.id);
-                if (i < 0) marks.push(next);
-                else marks[i] = next;
-            });
+        const pass = this.store.pass;
+        if (!pass) return;
+        const baseline = pass.marks.find(m => m.id === mark.id);
+        markDialog(this.app, mark, async (next, retry) => {
+            if (this.sending) throw new Error(label('busy'));
+            await this.store.saveMark(pass.id, baseline, next, retry);
             this.active = next.id;
             this.revealActive = true;
             this.closed = this.local = false;
@@ -279,7 +281,7 @@ export class StudioReview extends Component {
             this.pendingFocus = undefined;
             if (!mark.quote) return;
             const range = proseMap(prose).rangeFor(mark);
-            if (!range) { new Notice(label('missing')); return; }
+            if (!range) { if (!isClosed(mark)) new Notice(label('missing')); return; }
             const main = this.host.text.parentElement!;
             main.scrollTop += range.getBoundingClientRect().top - this.host.head.getBoundingClientRect().bottom - main.clientHeight * 0.2;
         });
@@ -299,9 +301,9 @@ export class StudioReview extends Component {
                 const receipt = group[0].receipt;
                 if (receipt) Object.assign(decisions, await bridge.status(receipt, group.map(m => this.item(m))));
             }
-            if (pass !== this.store.pass || !linked.some(m => decisions[m.id] !== m.decision && !(decisions[m.id] === 'unavailable' && isClosed(m)))) return;
+            if (pass !== this.store.pass || !linked.some(m => decisionFor(m, decisions[m.id]) !== m.decision)) return;
             await this.update(marks => {
-                for (const m of marks) if (decisions[m.id] && !(decisions[m.id] === 'unavailable' && isClosed(m))) m.decision = decisions[m.id];
+                for (const m of marks) if (m.receipt) m.decision = decisionFor(m, decisions[m.id]);
             });
         } catch (error) { report(error); } finally { this.syncing = false; }
     }
@@ -309,38 +311,57 @@ export class StudioReview extends Component {
     private item(mark: ReviewMark): StudioItem {
         const { id, kind, sceneId, path, note, quote, tags, replacement } = mark;
         if (kind === 'reference') throw new Error(label('private'));
-        return { id, kind, sceneId, path: this.sceneFor(mark)?.path ?? path, note, quote, tags, replacement };
+        return { id, kind, sceneId, path: this.sceneFor(mark)?.path ?? path, note, quote: mark.sourceQuote ?? quote, tags, replacement };
     }
 
-    private preview() {
+    private async preflight(marks: ReviewMark[]): Promise<CheckedItem[]> {
+        const checks = new Map<string, ReturnType<typeof checkSource>>();
+        const rows: CheckedItem[] = [];
+        for (const mark of marks) {
+            const item = this.item(mark);
+            const file = this.app.vault.getAbstractFileByPath(item.path);
+            if (!this.sceneFor(mark) || !(file instanceof TFile) || this.invalid.has(mark.id)) {
+                rows.push({ item, blocked: 'missing' });
+                continue;
+            }
+            let check = checks.get(item.path);
+            if (!check) {
+                const raw = await this.app.vault.read(file);
+                check = checkSource(stripEditorialistReviewBlocks(raw.slice(getFrontMatterInfo(raw).contentStart), true));
+                checks.set(item.path, check);
+            }
+            rows.push(check(item));
+        }
+        return rows;
+    }
+
+    private async preview() {
         const bridge = editorialist(this.app);
         if (!bridge) { new Notice(label('install')); return; }
         const pass = this.store.pass;
         if (!pass || this.sending) return;
-        const items = this.ordered().filter(m => !m.receipt && !m.resolved && m.kind !== 'reference').map(m => this.item(m));
+        const marks = this.ordered().filter(m => !m.receipt && !m.resolved && m.kind !== 'reference');
         const folder = this.host.folder();
-        previewDialog(this.app, pass, items, async selected => {
+        const rows = await this.preflight(marks);
+        if (pass !== this.store.pass || this.host.folder() !== folder) throw new Error(label('conflict'));
+        previewDialog(this.app, pass, rows, async selected => {
             if (this.store.pass !== pass || this.sending || this.store.locked || this.host.folder() !== folder) throw new Error(label('conflict'));
             this.sending = true;
             try {
-                for (const item of selected) {
-                    const mark = pass.marks.find(m => m.id === item.id);
-                    const scene = mark && this.sceneFor(mark);
-                    const file = this.app.vault.getAbstractFileByPath(item.path);
-                    if (!mark || !scene || !(file instanceof TFile)) throw new Error(label('missing'));
-                    if (!item.quote) continue;
-                    const raw = await this.app.vault.read(file);
-                    const body = stripEditorialistReviewBlocks(raw.slice(getFrontMatterInfo(raw).contentStart));
-                    const offset = body.indexOf(item.quote);
-                    if (offset < 0 || body.indexOf(item.quote, offset + 1) >= 0 || this.invalid.has(item.id)) {
-                        throw new Error(label('verify', { scene: scene.title }));
-                    }
-                }
+                const ids = new Set(selected.map(item => item.id));
+                const fresh = await this.preflight(marks.filter(m => ids.has(m.id)));
+                if (fresh.length !== selected.length || fresh.some(({ item, blocked }, i) =>
+                    blocked || item.path !== selected[i].path || item.quote !== selected[i].quote)) throw new Error(label('changed'));
                 if (this.host.folder() !== folder) throw new Error(label('conflict'));
                 await bridge.send({ title: pass.title, author: pass.author, items: selected, folder }, async (receipt, ids) => {
                     try {
                         await this.store.change(current => {
-                            for (const m of current.marks) if (ids.includes(m.id)) m.receipt = receipt;
+                            if (current.id !== pass.id) throw new Error(label('conflict'));
+                            for (const m of current.marks) if (ids.includes(m.id)) {
+                                m.receipt = receipt;
+                                const source = selected.find(item => item.id === m.id);
+                                if (source && source.quote !== m.quote) m.sourceQuote = source.quote;
+                            }
                         });
                         new Notice(label('sent') + ' · ' + label(receipt.type) + ' · ' + ids.length);
                     } catch { throw new Error(label('linkedFailure')); }
@@ -434,7 +455,7 @@ export class StudioReview extends Component {
             this.tag = v; this.host.refresh();
         });
         const send = line(el);
-        if (open.some(m => !m.receipt && m.kind !== 'reference')) action(send, 'send', () => this.preview());
+        if (open.some(m => !m.receipt && m.kind !== 'reference')) action(send, 'send', () => { void this.preview().catch(report); });
         if (pass.marks.some(m => m.receipt)) action(send, 'sync', () => {
             if (!editorialist(this.app)) new Notice(label('install'));
             else void this.sync();
@@ -448,7 +469,7 @@ export class StudioReview extends Component {
             const jump = action(card, 'jump', () => this.focus(mark));
             jump.addClass('ert-review-jump');
             jump.setText((this.closed ? '' : (open.indexOf(mark) + 1) + ' · ') + label(mark.kind) + ' · ' + (scene?.title ?? mark.path));
-            if (!scene || this.invalid.has(mark.id)) card.createEl('strong', { text: label('missing') });
+            if (!this.closed && (!scene || this.invalid.has(mark.id))) card.createEl('strong', { text: label('missing') });
             if (mark.quote) card.createEl('blockquote', { text: mark.quote });
             if (mark.replacement) card.createDiv({ cls: 'ert-review-revised', text: mark.replacement });
             if (mark.note) card.createDiv({ text: mark.note });
@@ -457,7 +478,17 @@ export class StudioReview extends Component {
             if (mark.receipt) {
                 const receipt = mark.receipt;
                 row.createSpan({ text: label(mark.decision || 'linked') });
-                action(row, 'source', () => {
+                const bridge = editorialist(this.app);
+                const unavailable = bridge?.isCleaned?.(receipt) || mark.decision === 'unavailable' || mark.decision === 'cleaned' || !bridge;
+                if ((unavailable || mark.resolved) && !decided(mark.decision)) {
+                    action(row, mark.resolved ? 'reopen' : 'resolveHere', () => {
+                        void this.update(marks => {
+                            const entry = marks.find(m => m.id === mark.id);
+                            if (entry) entry.resolved = !entry.resolved;
+                        }).catch(report);
+                    });
+                }
+                if (!unavailable) action(row, 'source', () => {
                     const bridge = editorialist(this.app);
                     if (bridge) void bridge.open(receipt, this.item(mark)).catch(report);
                     else new Notice(label('install'));

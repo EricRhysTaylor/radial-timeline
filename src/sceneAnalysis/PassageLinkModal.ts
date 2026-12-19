@@ -1,4 +1,5 @@
-import { previewRun, sceneCalls, showRunPreview } from '../ai/cost/runPreview';
+import { CANONICAL_PROVIDER_LABELS } from '../ai/runtime/runtimeSelection';
+import { previewRun, sceneCalls, renderRunLine } from '../ai/cost/runPreview';
 import { ButtonComponent, DropdownComponent, setIcon, type TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { t, tCount } from '../i18n';
@@ -135,7 +136,6 @@ export class PassageLinkModal extends ErtModal {
         filter.setValue(this.single && !missing.count ? 'all' : 'missing');
         const selection = () => filter.getValue() === 'all' ? all : missing;
         if (skipped) body.createDiv({ cls: 'ert-passage-disclosure', text: t('sceneAnalysis.links.skipped', { count: skipped }) });
-        const disclosure = body.createEl('p', { cls: 'ert-passage-disclosure' });
         const forecast = body.createDiv();
         const linking = method.createDiv({ cls: 'ert-passage-picker' });
         let choice: PassageChoice = 'script';
@@ -147,13 +147,18 @@ export class PassageLinkModal extends ErtModal {
             const summary = this.single ? findings : t('sceneAnalysis.links.count', { scenes: tCount('scene', jobs.length), findings });
             state.setText(count ? summary : t('sceneAnalysis.links.complete'));
             start.setDisabled(!count);
-            if (count && choice !== 'script') {
+            forecast.empty();
+            forecast.hidden = !count || choice === 'script';
+            if (!forecast.hidden) {
                 const sizes = jobs.map(job => Object.values(job.files).reduce((sum, file) =>
                     sum + (file.stat?.size ?? Number.NaN), JSON.stringify(job.findings).length));
-                showRunPreview(forecast, [previewRun(plugin, 'PassageLookup', sceneCalls('PassageLookup', sizes), choice)]);
-            } else forecast.empty();
-            disclosure.hidden = !count || choice === 'script' || local;
-            disclosure.setText(disclosure.hidden ? '' : t('sceneAnalysis.processingModal.controls.passagesCloudHelp'));
+                const preview = previewRun(plugin, 'PassageLookup', sceneCalls('PassageLookup', sizes), choice);
+                renderRunLine(forecast, preview, {
+                    inPicker: true,
+                    label: preview && !local
+                        ? t('ui.runPreview.cloudLinks', { provider: CANONICAL_PROVIDER_LABELS[preview.provider] }) : undefined
+                });
+            }
         };
         let statusEl: HTMLElement | undefined;
         let syncingKeys = false;

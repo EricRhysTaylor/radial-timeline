@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { FakeElement } from '../../../tests/mocks/fakeDom';
 import type RadialTimelinePlugin from '../../main';
 import { buildDefaultAiSettings } from '../settings/aiSettings';
-import { estimateCorpusCost, formatExactUsdCost } from './estimateCorpusCost';
-import { previewRun, sceneCalls, showRunPreview } from './runPreview';
+import { estimateCorpusCost } from './estimateCorpusCost';
+import { previewPrice, previewRun, sceneCalls, showRunPreview } from './runPreview';
 
 vi.mock('../../utils/domTooltip', () => ({ setTooltip: vi.fn() }));
 
@@ -29,16 +29,32 @@ describe('What the author approves before a run', () => {
         const links = sceneCalls('PassageLookup', [2000]);
         const luna = previewRun(plugin, 'PassageLookup', links, 'luna');
         expect(luna?.modelId).toBe('gpt-6-luna');
-        expect(luna?.identity).toContain('Provider default');
+        expect(luna?.identity).toContain('Default reasoning');
         expect(pulse?.identity).toContain('High');
         const text = render(pulse, luna);
-        expect(text).toContain('Passage linking');
-        expect(text).toContain(formatExactUsdCost(pulse!.costUSD! + luna!.costUSD!));
+        expect(text).toContain('Links');
+        expect(text).toContain(previewPrice(pulse!.costUSD! + luna!.costUSD!));
         expect(previewRun(plugin, 'PassageLookup', links, 'pulse')?.identity).toContain('Medium');
-        expect(previewRun(plugin, 'PassageLookup', links, 'haiku')?.identity).toContain('Off');
+        expect(previewRun(plugin, 'PassageLookup', links, 'haiku')?.identity).toContain('Reasoning off');
         expect(previewRun(plugin, 'PassageLookup', links, 'hydrogen')?.modelId).toBe('gemini-4-hydrogen');
         expect(previewRun(plugin, 'PassageLookup', links, 'script')).toBeNull();
         expect(render()).toBe('');
+    });
+
+    it('leaves the model name in the link picker and the billing note in hover help', () => {
+        const { plugin } = fixture();
+        const pulse = previewRun(plugin, 'PulseAnalysis', sceneCalls('PulseAnalysis', [2000]));
+        const link = previewRun(plugin, 'PassageLookup', sceneCalls('PassageLookup', [2000]), 'haiku');
+        // SAFE: the fake DOM implements the element methods used by the preview.
+        const slot = () => new FakeElement() as unknown as HTMLElement;
+        const main = slot(), linker = slot(), total = slot();
+        showRunPreview(main, [pulse, link], { linker, total });
+        expect(main.textContent?.match(/Opus/g)).toHaveLength(1);
+        expect(main.textContent).not.toContain('retries');
+        expect(linker.textContent).not.toContain('Haiku');
+        expect(linker.textContent).toContain('Reasoning off');
+        expect(total.textContent).toContain('total');
+        expect(previewPrice(0.01)).toBe('≈$0.01');
     });
 
     it('keeps author choices and does not silently replace an unavailable pin', () => {

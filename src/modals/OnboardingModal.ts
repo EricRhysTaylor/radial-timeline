@@ -1693,8 +1693,7 @@ export class OnboardingModal extends Modal {
   private engineIdentity(): string | undefined {
     if (this.engine === 'cloud') return previewRun(this.plugin, 'Onboarding')?.identity;
     const local = getLocalLlmSettings(validateAiSettings(this.plugin.settings.aiSettings).value);
-    return [local.defaultModelId, t('ui.runPreview.reasoning', { effort: t('ui.runPreview.localEffort') }),
-      t('ui.runPreview.localCost')].join(' · ');
+    return [local.defaultModelId, t('ui.runPreview.localEffort')].join(' · ');
   }
 
   private engineStillCurrent(): boolean {
@@ -1717,9 +1716,10 @@ export class OnboardingModal extends Modal {
       promptChars: this.measureStagePromptChars(), entityCount: this.estimateEntityCount(),
       generateSummaries: this.generateSummaries
     });
+    const amounts = el.createDiv({ cls: 'ert-run-line' });
     const line = (label: string, calls: typeof stages.extraction[]) => {
       const preview = previewRun(this.plugin, 'Onboarding', calls.filter(call => call.inputTokens > 0));
-      el.createDiv({ text: label + ' · ' + previewPrice(preview?.costUSD ?? null) });
+      amounts.createSpan({ text: label + ' ' + previewPrice(preview?.costUSD ?? null) });
     };
     if (this.previewStage === 2) {
       if (!this.splitOutcomes && [...this.splitPlans.values()].some(plan => plan.paragraphs.length > 1 && !plan.breaks.length)) {
@@ -1738,10 +1738,9 @@ export class OnboardingModal extends Modal {
       if (!current || current.local) this.modelLabel = '';
     }
 
-    // Top bar: canonical modal pill (modal name · local model) on the left,
-    // stage step indicator on the right, same line.
+    // The model appears once, alongside the stage estimate until completion.
     const topbar = createModalBar(this.contentEl, 'ert-onb-topbar');
-    const badgeText = this.modelLabel ? t('ui.onboardingModal.badgeWithModel', { model: this.modelLabel }) : t('ui.onboardingModal.badge');
+    const badgeText = stage === 4 && this.modelLabel ? t('ui.onboardingModal.badgeWithModel', { model: this.modelLabel }) : t('ui.onboardingModal.badge');
     topbar.createSpan({ cls: 'ert-modal-badge', text: badgeText });
     const spend = this.buildSpendLabel();
     this.spendEl = spend

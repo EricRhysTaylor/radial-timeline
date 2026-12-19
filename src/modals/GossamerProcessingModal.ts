@@ -139,7 +139,8 @@ export class GossamerProcessingModal extends ErtModal {
 
     private renderProcessingHero(parent: HTMLElement, subtitle: string, modelName?: string): void {
         const hero = createModalBar(parent, 'ert-modal-header');
-        hero.createSpan({ text: this.badgeText(modelName), cls: 'ert-modal-badge' });
+        const caption = modelName ? this.badgeText(modelName) : getActiveBookTitle(this.plugin.settings);
+        if (caption) hero.createSpan({ text: caption, cls: 'ert-modal-badge' });
         hero.createDiv({ text: t('gossamer.processingModal.title', { signal: this.signalLabel() }), cls: 'ert-modal-title' });
         parent.createDiv({ text: subtitle, cls: 'ert-modal-subtitle' });
     }
@@ -177,10 +178,7 @@ export class GossamerProcessingModal extends ErtModal {
         const { contentEl } = this;
         contentEl.empty();
 
-        const modelName = this.getActiveModelDisplayName();
-        const signal = this.plugin.gossamerSelectedSignal ?? DEFAULT_GOSSAMER_SIGNAL;
-        const signalLabelLower = GOSSAMER_SIGNAL_METADATA[signal].label.toLowerCase();
-        this.renderProcessingHero(contentEl, t('gossamer.processingModal.confirmSubtitle', { signal: signalLabelLower }), modelName);
+        this.renderProcessingHero(contentEl, t('ui.runPreview.score'));
 
         this.confirmationView = contentEl;
 
@@ -229,8 +227,6 @@ export class GossamerProcessingModal extends ErtModal {
                 await this.startProcessing();
             });
         checkAiAction(this.plugin, 'Gossamer', setup, begin, () => {
-            const badge = contentEl.querySelector<HTMLElement>('.ert-modal-badge');
-            badge?.setText(this.badgeText(this.getActiveModelDisplayName()));
             if (this.manuscriptInfo) this.setManuscriptInfo(this.manuscriptInfo);
         });
     }

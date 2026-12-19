@@ -20,6 +20,8 @@ export interface PreviewCall {
 
 export interface RunPreview {
     identity: string;
+    name: string;
+    detail: string;
     modelId: string;
     provider: AIProviderId;
     local: boolean;
@@ -71,10 +73,9 @@ export function previewRun(plugin: RadialTimelinePlugin, task: Task, calls: Prev
         : provider !== 'anthropic' ? t('ui.runPreview.providerDefault')
         : model.constraints?.thinkingAlwaysOn ? t('ui.runPreview.medium') : t('ui.runPreview.off');
     const name = local ? model.id : model.label;
-    const identity = [
-        !local && policy.type === 'latestStable' ? t('ui.runPreview.auto') : '',
-        CANONICAL_PROVIDER_LABELS[provider], name, t('ui.runPreview.reasoning', { effort })
-    ].filter(Boolean).join(' · ');
+    const auto = !local && policy.type === 'latestStable';
+    const detail = [auto ? t('ui.runPreview.auto') : '', effort].filter(Boolean).join(' · ');
+    const identity = name + ' · ' + detail;
     let costUSD: number | null = local ? 0 : null;
     if (!local && calls.length && calls.every(call => call.inputTokens > 0 && call.outputTokens > 0)) {
         try {
@@ -84,30 +85,51 @@ export function previewRun(plugin: RadialTimelinePlugin, task: Task, calls: Prev
             // Missing prices do not imply a free run.
         }
     }
-    return { identity, modelId: model.id, provider, local, costUSD };
+    return { identity, name, detail, modelId: model.id, provider, local, costUSD };
 }
 
 export function previewPrice(costUSD: number | null): string {
-    return costUSD === null ? t('ui.runPreview.unknown')
-        : t('ui.runPreview.estimate', { cost: formatExactUsdCost(costUSD) });
+    if (costUSD === null) return t('ui.runPreview.unknown');
+    const cost = formatExactUsdCost(costUSD).replace(/(\.\d{2}\d*?)0+$/, '$1');
+    return t('ui.runPreview.estimate', { cost });
 }
 
-export function showRunPreview(el: HTMLElement, rows: (RunPreview | null)[]): void {
+/** The picker itself names the model when it is already visible on this row. */
+export function renderRunLine(parent: HTMLElement, row: RunPreview | null, options: {
+    label?: string;
+    inPicker?: boolean;
+    price?: string;
+} = {}): void {
+    const line = parent.createDiv({ cls: 'ert-run-line' });
+    if (options.label) line.createSpan({ cls: 'ert-run-label', text: options.label });
+    if (!row) {
+        line.createSpan({ text: t('ui.runPreview.unavailable') });
+        return;
+    }
+    const info = line.createSpan({ cls: 'ert-run-info' });
+    if (!options.inPicker) info.createEl('strong', { text: row.name });
+    info.createSpan({ text: row.detail });
+    setTooltip(info, CANONICAL_PROVIDER_LABELS[row.provider] + ' · ' + row.modelId);
+    const amount = line.createEl('strong', { cls: 'ert-run-price',
+        text: row.local ? t('ui.runPreview.localCost') : options.price ?? previewPrice(row.costUSD) });
+    if (!row.local) setTooltip(amount, t('ui.runPreview.caveat'));
+}
+
+export function showRunPreview(el: HTMLElement, rows: (RunPreview | null)[],
+    slots?: { linker: HTMLElement; total: HTMLElement }): void {
     el.empty();
-    if (!rows.length) return;
+    slots?.linker.empty();
+    const split = rows.length > 1;
     let total: number | null = 0;
     for (const [index, row] of rows.entries()) {
-        const line = el.createDiv({ cls: 'ert-field-note' });
-        if (row) {
-            if (rows.length > 1) line.createEl('strong', { text: t(index ? 'sceneAnalysis.links.method' : 'ui.aiActivity.jobNames.pulse') + ' · ' });
-            const identity = line.createSpan({ text: row.identity });
-            setTooltip(identity, row.modelId);
-            line.createEl('strong', { text: ' · ' + (row.local ? t('ui.runPreview.localCost') : previewPrice(row.costUSD)) });
-        } else {
-            line.setText(t('ui.runPreview.unavailable'));
-        }
+        if (index && slots) renderRunLine(slots.linker, row, { inPicker: true });
+        else renderRunLine(el, row, {
+            label: split || slots ? t(index ? 'ui.runPreview.links' : 'ui.aiActivity.jobNames.pulse') : undefined
+        });
         total = total === null || row?.costUSD == null ? null : total + row.costUSD;
     }
-    if (rows.length > 1) el.createEl('strong', { text: t('ui.runPreview.total', { estimate: previewPrice(total) }) });
-    if (rows.some(row => row && !row.local)) el.createDiv({ cls: 'ert-field-note', text: t('ui.runPreview.caveat') });
+    if (split && rows.some(row => !row?.local)) {
+        (slots?.total ?? el).createEl('strong', { cls: 'ert-run-price',
+            text: t('ui.runPreview.total', { estimate: previewPrice(total) }) });
+    }
 }

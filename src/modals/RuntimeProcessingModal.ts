@@ -479,7 +479,7 @@ export class RuntimeProcessingModal extends ErtModal {
             case 'ai': {
                 const provider = this.getProviderLabel();
                 this.displayedProvider = provider;
-                description = provider ? t('sceneAnalysis.runtimeModal.modes.aiDesc', { provider }) : '';
+                description = provider ? t('ui.runPreview.runtime') : '';
                 break;
             }
             default:

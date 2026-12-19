@@ -1,4 +1,4 @@
-import { previewRun } from '../ai/cost/runPreview';
+import { previewPrice, previewRun, renderRunLine } from '../ai/cost/runPreview';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { openSettingsTab } from '../utils/obsidianInternals';
 import { sleep } from '../utils/sleep';
@@ -5888,7 +5888,7 @@ export class InquiryView extends ItemView {
             const price = preview?.local ? t('ui.runPreview.localCost') : this.getPreviewCostValue(undefined, undefined, true);
             const accepted = await confirmWithErtModal(this.app, {
                 title: t('ui.runPreview.ask'),
-                message: [identity, price, preview?.local ? '' : t('ui.runPreview.caveat')].filter(Boolean).join(' · '),
+                message: preview ? parent => renderRunLine(parent, preview, { price }) : identity + ' · ' + price,
                 confirmText: t('ui.runPreview.run'), cancelText: t('common.cancel')
             });
             if (!accepted) return { kind: 'not-run', reason: t('common.cancel') };
@@ -6412,7 +6412,7 @@ export class InquiryView extends ItemView {
             bookLabel: this.getActiveBookLabel(),
             bookTitle: this.getActiveBookTitleForMessages() ?? undefined,
             questions,
-            runIdentity: previewRun(this.plugin, 'InquiryMode')?.identity,
+            runPreview: previewRun(this.plugin, 'InquiryMode'),
             providerSummary: providerPlan.summary,
             providerLabel: providerPlan.label,
             combined: providerPlan.choice?.useOmnibus === true,
@@ -10969,6 +10969,7 @@ export class InquiryView extends ItemView {
                     cacheReuseRatio
                 }
             );
+            if (upcoming) return previewPrice(nextRunCanReuseCache ? cost.cachedCostUSD ?? null : cost.freshCostUSD);
             const freshLabel = formatExactUsdCost(cost.freshCostUSD);
             const cachedLabel = typeof cost.cachedCostUSD === 'number'
                 ? formatExactUsdCost(cost.cachedCostUSD)

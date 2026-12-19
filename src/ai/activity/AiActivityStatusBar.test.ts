@@ -10,7 +10,13 @@ vi.mock('../../utils/domTooltip', () => ({ setAccessibleLabel: vi.fn(), setToolt
 
 vi.mock('../../../tests/mocks/obsidian', async (original) => {
     const dom = await import('../../../tests/mocks/fakeDom');
-    return { ...await original<Record<string, unknown>>(), Notice: dom.FakeNotice };
+    class Scope {
+        escape?: () => boolean;
+        register(_mods: string[], key: string, listener: () => boolean) {
+            if (key === 'Escape') this.escape = listener;
+        }
+    }
+    return { ...await original<Record<string, unknown>>(), Notice: dom.FakeNotice, Scope };
 });
 
 import { FakeElement, notices, resetFakeDom } from '../../../tests/mocks/fakeDom';
@@ -23,18 +29,23 @@ function setup(logs: LogFile[] = [], settingsCanOpen = true, enabled = true) {
     let now = 10_000;
     const activity = new AiActivity(() => now);
     const body = new FakeElement('body');
-    const doc = Object.assign(new FakeElement('document'), { body, win: Object.assign(new FakeElement('window'), { innerHeight: 800 }) });
+    const doc = Object.assign(new FakeElement('document'), { body, win: { innerHeight: 800 } });
     const chip = new FakeElement('div');
     Object.assign(chip, { ownerDocument: doc });
     const opened: string[] = [];
     /** What Obsidian's settings were asked to show, in order. */
     const settings: string[] = [];
+    const scopes: { escape?: () => boolean }[] = [];
     const plugin = {
         settings: { enableAiSceneAnalysis: enabled },
         addStatusBarItem: () => chip,
         registerDomEvent: (el: FakeElement, type: string, listener: (event?: unknown) => void) => el.addEventListener(type, listener),
         registerInterval: (id: number) => id,
         app: {
+            keymap: {
+                pushScope: (scope: typeof scopes[number]) => scopes.push(scope),
+                popScope: (scope: typeof scopes[number]) => scopes.splice(scopes.indexOf(scope), 1)
+            },
             vault: { getMarkdownFiles: () => logs, getFileByPath: (path: string) => logs.find(file => file.path === path) },
             workspace: { openLinkText: async (path: string) => { opened.push(path); } },
             setting: settingsCanOpen ? { open: () => settings.push('open'), openTabById: (id: string) => settings.push(id) } : undefined
@@ -51,7 +62,7 @@ function setup(logs: LogFile[] = [], settingsCanOpen = true, enabled = true) {
         if (!hit) throw new Error(`No "${label}" button in the panel: ${panel()?.content ?? 'panel closed'}`);
         return hit;
     };
-    return { plugin, activity, bar, chip, doc, body, panel, panelButtons, plainButton, opened, settings, advance: (ms: number) => { now += ms; } };
+    return { plugin, activity, bar, chip, doc, scopes, body, panel, panelButtons, plainButton, opened, settings, advance: (ms: number) => { now += ms; } };
 }
 
 describe('AI activity icon in the status bar', () => {
@@ -211,7 +222,7 @@ describe('AI activity icon in the status bar', () => {
     });
 
     it('a second click, Escape, or a click elsewhere closes the panel', () => {
-        const { activity, chip, doc, body, panel } = setup();
+        const { activity, chip, doc, body, panel, scopes } = setup();
         activity.begin({ name: 'Gossamer', features: ['Gossamer'] });
         chip.click();
         expect(panel()).not.toBeNull();
@@ -221,14 +232,11 @@ describe('AI activity icon in the status bar', () => {
         chip.click();
         const stop = vi.fn();
         activity.begin({ name: 'Pulse links', features: ['PulseLinks'], stop });
-        const escape = { key: 'Escape', preventDefault: vi.fn(), stopImmediatePropagation: vi.fn() };
-        doc.win.dispatch('keydown', escape);
-        expect(escape.stopImmediatePropagation).toHaveBeenCalledOnce();
-        expect(escape.preventDefault).toHaveBeenCalledOnce();
-        expect(stop).not.toHaveBeenCalled();
-        doc.win.dispatch('keydown', escape);
-        expect(escape.stopImmediatePropagation).toHaveBeenCalledOnce();
+        expect(scopes).toHaveLength(1);
+        expect(scopes[0].escape?.()).toBe(false);
         expect(panel()).toBeNull();
+        expect(stop).not.toHaveBeenCalled();
+        expect(scopes).toHaveLength(0);
 
         chip.click();
         // A press inside the panel keeps it open; one outside closes it.

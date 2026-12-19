@@ -1,22 +1,10 @@
 /*
  * AI Summary & Synopsis Prompt Builders
- * Summary = extended AI-generated scene analysis (≈200–300 words)
+ * Summary = factual record of scene events at the chosen length
  * Synopsis = concise, skimmable navigation text (strict max word cap)
  */
 
 import { SYNOPSIS_CONTENT_RULE } from '../../utils/synopsisContent';
-
-const SUMMARY_JSON_SCHEMA = {
-  type: "object",
-  additionalProperties: false,
-  properties: {
-    "summary": {
-      type: "string",
-      description: "Factual extended summary of scene events (≈200–300 words)"
-    }
-  },
-  required: ["summary"]
-};
 
 const SYNOPSIS_JSON_SCHEMA = {
   type: "object",
@@ -30,8 +18,20 @@ const SYNOPSIS_JSON_SCHEMA = {
   required: ["synopsis"]
 };
 
-export function getSummaryJsonSchema() {
-  return SUMMARY_JSON_SCHEMA;
+function summaryLength(targetWords: number): string {
+  const minimum = Math.max(1, Math.round(targetWords * 0.9));
+  return `For a full scene, aim for ${minimum} to ${targetWords} words. Write at most ${targetWords} words.`;
+}
+
+export function getSummaryJsonSchema(targetWords = 200) {
+  return {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      summary: { type: 'string', description: `Factual account of scene events. ${summaryLength(targetWords)}` }
+    },
+    required: ['summary']
+  };
 }
 
 export function getSynopsisJsonSchema() {
@@ -39,43 +39,22 @@ export function getSynopsisJsonSchema() {
 }
 
 export function getSummarySystemPrompt(): string {
-  return `You are a precise, neutral summarizer for fiction manuscripts. Your goal is to generate detailed, purely factual summaries of scene events for an analysis database. Do not critique, do not improve the prose, and do not use flowery language.`;
+  return `You are a precise, neutral summarizer for fiction manuscripts. Your goal is to generate concise, factual summaries of scene events within the requested word limit. Do not critique, do not improve the prose, and do not use flowery language.`;
 }
 
-/**
- * Build a prompt for generating an extended Summary (≈200–300 words).
- * This is the primary AI-generated artifact.
- */
 export function buildSummaryPrompt(
   sceneBody: string,
   sceneNumber: string,
-  targetWords: number = 300,
+  targetWords: number = 200,
   extraInstructions?: string
 ): string {
-  let instructions = extraInstructions ? extraInstructions.trim() + '\n\n' : '';
-
-  // Calculate paragraph guidance based on target
-  let paragraphGuidance = '2-3 paragraphs';
-  if (targetWords < 150) {
-    paragraphGuidance = '1-2 paragraphs';
-  } else if (targetWords > 400) {
-    paragraphGuidance = '3-4 paragraphs';
-  }
-
-  return `${instructions}Read the scene below and write a factual summary of events.
-Return ONLY valid JSON matching this structure:
-
-{
-  "summary": "Character A does X, then Y happens..."
-}
-
-Rules:
-1. FOCUS: Purely factual summary of what happens in the scene.
-2. LENGTH: Approximately ${targetWords} words (${paragraphGuidance}).
-3. STRUCTURE: First paragraph covers main events. Second covers character actions/reactions. Optional third paragraph for setup or consequences.
-4. TONE: Neutral, objective, unadorned. No flowery prose.
-5. CONTENT: Do NOT include analysis, critique, or "The scene is about...". Just the events.
-6. FORMAT: Output ONLY valid JSON. No markdown fencing around the JSON.
+  const instructions = extraInstructions ? extraInstructions.trim() + '\n\n' : '';
+  return `${instructions}Write a neutral, factual summary of this scene in chronological order.
+${summaryLength(targetWords)} This limit covers the entire summary, across all paragraphs.
+Prioritize who did what, the decisions they made and what changed as a result. Keep names and important causes clear.
+Omit minor details, repeated events, commentary and critique. A short scene can have a shorter summary.
+Before returning the answer, check the word count and shorten it if needed. Finish with a complete sentence.
+Return only a JSON object with one string field named "summary". Do not include a word count or markdown.
 
 Scene ${sceneNumber}:
 ${sceneBody || 'N/A'}

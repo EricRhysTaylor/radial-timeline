@@ -2761,7 +2761,7 @@ export const fr: DeepPartial<TranslationKeys> = {
             "localSuffixNotReachable": " (non accessible)",
             "disclosureGoogleNote": " Gemini Les services non payés peuvent utiliser du contenu pour l'amélioration des produits et l'examen humain ; Le traitement payant dépend de la facturation de votre projet cloud, avec Exceptions régionales. Toutes les estimations restent locales.",
             "disclosureEstimatesLocal": " Toutes les estimations restent locales.",
-            "modelStrategyCopy": "Utilisez AUTO pour une sélection déterministe de la dernière stabilité ou épinglez un modèle spécifique.",
+            "modelStrategyCopy": "En mode Auto, Pulse, Inquiry et Gossamer utilisent {{editorial}} avec un effort élevé. Les résumés, la durée et les dates utilisent {{utility}}. Votre choix de modèle est prioritaire. Les liens vers les passages ont leur propre sélecteur.",
             "scopeSaga": "Saga",
             "scopeBook": "Livre",
             "lastRunLabel": "dernier passage",

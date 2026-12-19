@@ -23,7 +23,6 @@ import type {
 } from '../../ai/types';
 import { PinnedModelCannotRunError, selectModel } from '../../ai/router/selectModel';
 import { describeModelCannotRun, featureRequiredCapabilities } from '../../ai/runtime/featureCapabilities';
-import { resolveRetiredAlias } from '../../ai/registry/retiredModels';
 import { buildDefaultAiSettings } from '../../ai/settings/aiSettings';
 import { validateAiSettings } from '../../ai/settings/validateAiSettings';
 import { getLocalLlmSettings, LOCAL_LLM_BACKEND_LABELS, resolveLocalLlmModelInfo } from '../../ai/localLlm/settings';
@@ -54,16 +53,7 @@ export interface ResolvedInquiryEngine {
     blocked?: boolean;
     /** Human-readable explanation of why the engine is blocked. */
     blockReason?: string;
-    /**
-     * Set when the author's pinned model cannot meet Inquiry's capability
-     * floor and a different model is running instead.
-     *
-     * This is NOT cosmetic. `selectModel` substitutes silently and the
-     * substitute is, by definition, a more capable — and therefore more
-     * expensive — model. An author who pins Haiku 5.5 to control cost and is
-     * quietly upgraded to Opus 5.5 finds out from their invoice. Every Inquiry
-     * surface that displays the engine MUST display this too.
-     */
+    /** Report a retired pin's same-tier successor on every engine display. */
     substitution?: {
         /** The alias the author actually pinned. */
         requestedAlias: string;
@@ -222,17 +212,14 @@ export function resolveInquiryEngine(
 
         // A pinned model that isn't cleared for Inquiry never reaches here: selectModel
         // throws, and the engine is blocked below with the reason. What is
-        // left to explain is a retired pin (its same-lane successor) or an
-        // alias the catalog doesn't know.
+        // left to explain is a retired pin and its same-tier successor.
         const pinnedAlias = policy.type === 'pinned' ? policy.pinnedAlias : undefined;
         const substituted = Boolean(pinnedAlias) && selection.model.alias !== pinnedAlias;
         const substitution = substituted && pinnedAlias
             ? {
                 requestedAlias: pinnedAlias,
                 runningLabel: selection.model.label,
-                notice: resolveRetiredAlias(pinnedAlias) === selection.model.alias
-                    ? `Pinned model "${pinnedAlias}" has retired. Inquiry is using its successor, ${selection.model.label}.`
-                    : `Pinned model "${pinnedAlias}" is unavailable. Inquiry is using ${selection.model.label} instead, which may cost more per run.`
+                notice: `Pinned model "${pinnedAlias}" has retired. Inquiry is using its successor, ${selection.model.label}.`
             }
             : undefined;
 

@@ -2761,7 +2761,7 @@ export const vi: DeepPartial<TranslationKeys> = {
             "localSuffixNotReachable": " (không thể truy cập)",
             "disclosureGoogleNote": " Gemini Các dịch vụ chưa thanh toán có thể sử dụng nội dung để cải tiến sản phẩm và xem xét con người; Điều trị trả phí phụ thuộc vào thanh toán dự án đám mây của bạn, với ngoại lệ khu vực. Tất cả các ước tính ở lại địa phương.",
             "disclosureEstimatesLocal": " Tất cả các ước tính ở lại địa phương.",
-            "modelStrategyCopy": "Sử dụng tự động để xác định lựa chọn ổn định mới nhất hoặc ghim một mô hình cụ thể.",
+            "modelStrategyCopy": "Chế độ tự động dùng {{editorial}} ở mức suy luận cao cho Pulse, Inquiry và Gossamer, dùng {{utility}} cho tóm tắt, thời lượng và ngày tháng. Mô hình bạn chọn được ưu tiên. Liên kết đoạn văn có lựa chọn riêng.",
             "scopeSaga": "Saga",
             "scopeBook": "Sách",
             "lastRunLabel": "Lần chạy cuối cùng",

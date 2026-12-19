@@ -15,7 +15,7 @@ import { mergeRemotePricing } from '../cost/providerPricing';
 import { loadRemoteDataFile, type RemoteDataFileResult } from '../registry/remoteDataFile';
 import { LOCAL_MODEL_LIST_SCHEMA, parseLocalModelFile, useRemoteLocalModelList, type LocalModelList } from '../localLlm/localModelList';
 import { cacheResolvedModel } from '../../utils/modelResolver';
-import { PinnedModelCannotRunError, selectModel } from '../router/selectModel';
+import { ModelUnavailableError, PinnedModelCannotRunError, selectModel } from '../router/selectModel';
 import { describeModelCannotRun } from './featureCapabilities';
 import { resolveActiveRoleTemplate, buildNeutralRoleTemplate } from '../roleTemplate';
 import { buildDefaultAiSettings } from '../settings/aiSettings';
@@ -783,17 +783,19 @@ export class AIClient {
         } catch (error) {
             // The author's model can't do this job. Nothing is sent, and no
             // other model is used in its place: the run stops and says why.
-            if (!(error instanceof PinnedModelCannotRunError)) throw error;
-            const message = describeModelCannotRun(error, request.feature);
+            if (!(error instanceof PinnedModelCannotRunError || error instanceof ModelUnavailableError)) throw error;
+            const unavailable = error instanceof ModelUnavailableError;
+            const message = unavailable ? t('modalSetup.aiModel') : describeModelCannotRun(error, request.feature);
+            const id = unavailable ? error.alias : error.pinned.id;
             return {
                 ok: false,
                 result: {
                     content: null,
                     responseData: null,
                     provider,
-                    modelRequested: error.pinned.id,
-                    modelResolved: error.pinned.id,
-                    modelAlias: error.pinned.alias,
+                    modelRequested: id,
+                    modelResolved: id,
+                    modelAlias: unavailable ? error.alias : error.pinned.alias,
                     aiStatus: 'unavailable',
                     warnings: [message],
                     reason: 'The chosen model cannot run this feature.',
@@ -881,6 +883,7 @@ export class AIClient {
                 topP: overrides.topP,
                 jsonStrict: overrides.jsonStrict ?? true,
                 thinkingBudgetTokens: caps.thinkingBudgetTokens,
+                reasoningEffort: caps.reasoningEffort,
                 citationsEnabled: caps.citationsEnabled,
                 retryPolicy: caps.retryPolicy,
                 resolvedOverrides: overrides,
@@ -896,6 +899,7 @@ export class AIClient {
         if (refusal) return refusal;
         // Capture author choices before the first await, not after preparation.
         const providerAtStart = this.plugin.settings.aiSettings?.provider;
+        const policyAtStart = JSON.stringify(this.plugin.settings.aiSettings?.modelPolicy);
         const featureRoutingAtStart = JSON.stringify(this.plugin.settings.aiSettings?.featureProfiles?.[request.feature]);
         const bookAtStart = this.plugin.settings.activeBookId;
         const sourcePathAtStart = this.plugin.settings.sourcePath;
@@ -923,6 +927,7 @@ export class AIClient {
             retryPolicy: estimate.retryPolicy,
             requestPerMinute: estimate.requestPerMinute,
             thinkingBudgetTokens: estimate.thinkingBudgetTokens,
+            reasoningEffort: estimate.reasoningEffort,
             citationsEnabled: estimate.citationsEnabled
         };
         const systemPrompt = estimate.systemPrompt;
@@ -932,6 +937,7 @@ export class AIClient {
         const requestControl: AIRequestControl = {
             assertActive: () => {
                 const routingChanged = this.plugin.settings.aiSettings?.provider !== providerAtStart
+                    || JSON.stringify(this.plugin.settings.aiSettings?.modelPolicy) !== policyAtStart
                     || JSON.stringify(this.plugin.settings.aiSettings?.featureProfiles?.[request.feature]) !== featureRoutingAtStart;
                 if (this.disposed || this.plugin.settings.enableAiSceneAnalysis !== true || request.shouldAbort?.()
                     || routingChanged || this.plugin.settings.activeBookId !== bookAtStart
@@ -1147,6 +1153,7 @@ export class AIClient {
             jsonSchema: request.responseSchema,
             jsonStrict: estimate.jsonStrict,
             thinkingBudgetTokens: caps.thinkingBudgetTokens,
+            reasoningEffort: caps.reasoningEffort,
             citationsEnabled: caps.citationsEnabled,
             bypassProviderReuse,
             evidenceDocuments: estimate.useDocumentBlocks ? estimate.evidenceDocuments : undefined
@@ -1493,6 +1500,7 @@ export class AIClient {
                 jsonSchema: sanitized.jsonSchema || { type: 'object' },
                 jsonStrict: sanitized.jsonStrict,
                 thinkingBudgetTokens: sanitized.thinkingBudgetTokens,
+                reasoningEffort: sanitized.reasoningEffort,
                 citationsEnabled: sanitized.citationsEnabled,
                 bypassProviderReuse: sanitized.bypassProviderReuse,
                 evidenceDocuments: sanitized.evidenceDocuments
@@ -1508,6 +1516,7 @@ export class AIClient {
                 temperature: sanitized.temperature,
                 topP: sanitized.topP,
                 thinkingBudgetTokens: sanitized.thinkingBudgetTokens,
+                reasoningEffort: sanitized.reasoningEffort,
                 citationsEnabled: sanitized.citationsEnabled,
                 bypassProviderReuse: sanitized.bypassProviderReuse,
                 evidenceDocuments: sanitized.evidenceDocuments

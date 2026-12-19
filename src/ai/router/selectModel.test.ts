@@ -130,7 +130,7 @@ describe('selectModel', () => {
         })).toThrow(PinnedModelCannotRunError);
     });
 
-    it.each(['TimelineAuditAI', 'SummaryRefresh', 'RuntimeAI'])('keeps %s on a pinned Haiku within its context window and leaves automatic routing alone', feature => {
+    it.each(['TimelineAuditAI', 'SummaryRefresh', 'RuntimeAI'])('uses Haiku for %s on Auto and respects a different pin and the context limit', feature => {
         const request = {
             provider: 'anthropic' as const, feature,
             requiredCapabilities: ['jsonStrict', 'reasoningStrong'] as Capability[],
@@ -138,7 +138,11 @@ describe('selectModel', () => {
         };
         expect(selectModel(BUILTIN_MODELS, request).model.id).toBe('claude-haiku-5-5');
         expect(() => selectModel(BUILTIN_MODELS, { ...request, contextTokensNeeded: 2_000_000 })).toThrow(PinnedModelCannotRunError);
-        expect(selectModel(BUILTIN_MODELS, { ...request, policy: { type: 'latestStable' } }).model.id).toBe('claude-opus-5-5');
+        const automatic = { ...request, policy: { type: 'latestStable' as const } };
+        expect(selectModel(BUILTIN_MODELS, automatic).model.id).toBe('claude-haiku-5-5');
+        expect(() => selectModel(BUILTIN_MODELS, { ...automatic, contextTokensNeeded: 2_000_000 })).toThrow(PinnedModelCannotRunError);
+        expect(() => selectModel(BUILTIN_MODELS.filter(m => m.alias !== 'claude-haiku-5-5'), automatic)).toThrow(/unavailable/);
+        expect(selectModel(BUILTIN_MODELS, { ...request, policy: { type: 'pinned', pinnedAlias: 'claude-sonnet-5-5' } }).model.id).toBe('claude-sonnet-5-5');
     });
 
     it('certification does not change automatic selection', () => {

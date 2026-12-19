@@ -95,7 +95,7 @@ export function passageRequest(input: Input): AIRunRequest {
             ...(input.scenes.length > 1 ? ['Each primary ID must start with the letter beside the finding. If the only evidence is in another scene, return NONE.'] : []),
             ...(comparisons.length ? ['For fields ending in b, select the other side of the comparison from any scene, or NONE.'] : [])
         ].join(' '),
-        userInput, returnType: 'json', responseSchema, overrides: { temperature: 0, jsonStrict: true }
+        userInput, returnType: 'json', responseSchema, overrides: { temperature: 0, jsonStrict: true, reasoningDepth: 'standard' }
     };
 }
 

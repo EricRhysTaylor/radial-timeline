@@ -23,15 +23,6 @@
   stroke-width: 1px;
 }
 
-.radial-timeline-container .radial-timeline-svg[data-shift-mode="active"] .rt-backdrop-segment:hover {
-  opacity: 1;
-  cursor: default;
-}
-
-.radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Backdrop"]:hover .rt-backdrop-label {
-  opacity: 1;
-}
-
 /* Neither Chronologue comparison mode accepts input on the backdrop. */
 .radial-timeline-svg:is([data-shift-mode="active"], [data-shift-mode="alien"]) .rt-scene-group[data-item-type="Backdrop"],
 .radial-timeline-svg:is([data-shift-mode="active"], [data-shift-mode="alien"]) .rt-scene-group[data-item-type="Backdrop"] * {

@@ -8,7 +8,6 @@
 
 .radial-timeline-svg[data-shift-mode="alien"] .rt-backdrop-border {
   stroke: var(--rt-comparison-grid);
-  opacity: 1;
 }
 
 .radial-timeline-svg[data-shift-mode="alien"] .rt-backdrop-label {

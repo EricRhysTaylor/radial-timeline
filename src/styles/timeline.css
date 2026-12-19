@@ -2,10 +2,13 @@
    - New Timeline chrome (legend, trigger, tooltip, panel, badge, overlay) should use ert-timeline-*.
    - Existing SVG renderer primitives in this legacy island may remain rt-* until intentionally migrated. */
 
-.radial-timeline-container :is(.rt-month-label, .rt-month-label-outer) {
+.radial-timeline-container :is(.rt-month-label, .rt-month-label-outer, .rt-act-label) {
   pointer-events: none;
   text-anchor: middle;
   dominant-baseline: middle;
+}
+
+.radial-timeline-container :is(.rt-month-label, .rt-month-label-outer) {
   fill: var(--text-normal);
 }
 
@@ -25,6 +28,7 @@
    year line's shift in LayoutConstants.ts are set for this size. */
 .radial-timeline-container .rt-month-label-outer.rt-date-boundary {
   font-size: 17px;
+  font-weight: 500;
   text-transform: uppercase;
 }
 
@@ -34,47 +38,38 @@
   fill: var(--color-orange);
 }
 
-/* Beginning date uses Zero stage color */
+/* The boundary dates and ticks follow the opening and closing stages. */
 .radial-timeline-container .rt-month-label-outer.rt-date-first {
   fill: var(--rt-publishStageColors-Zero);
-  font-weight: 500;
-
 }
 
-/* Ending date uses Press stage color */
 .radial-timeline-container .rt-month-label-outer.rt-date-last {
   fill: var(--rt-publishStageColors-Press);
-  font-weight: 500;
 }
 
-/* Chronological tick marks (Chronologue mode) */
-.radial-timeline-container .rt-chronological-tick-major {
+.radial-timeline-container .rt-chronological-tick {
   stroke: var(--text-muted);
-  stroke-width: 2;
   opacity: 1;
+}
+
+.radial-timeline-container .rt-chronological-tick-major {
+  stroke-width: 2;
 }
 
 .radial-timeline-container .rt-chronological-tick-minor {
-  stroke: var(--text-muted);
   stroke-width: 1;
   stroke-dasharray: 2, 2;
-  opacity: 1;
 }
 
-/* Beginning tick uses Zero stage color to match the date label */
 .radial-timeline-container .rt-chronological-tick.rt-date-first {
   stroke: var(--rt-publishStageColors-Zero);
 }
 
-/* Ending tick uses Press stage color to match the date label */
 .radial-timeline-container .rt-chronological-tick.rt-date-last {
   stroke: var(--rt-publishStageColors-Press);
 }
 
 .radial-timeline-container .rt-act-label {
-  pointer-events: none;
-  text-anchor: middle;
-  dominant-baseline: middle;
   font-weight: 700;
 }
 
@@ -103,6 +98,8 @@
   cursor: pointer;
 }
 
+/* Gossamer and intermediate spokes also carry rt-month-spoke-line.
+   Keep the extra specificity on act spokes when the wheel fades. */
 .radial-timeline-container .rt-month-spoke-line {
   stroke: var(--text-normal);
   stroke-width: 1px;
@@ -110,17 +107,7 @@
   opacity: 1;
 }
 
-.radial-timeline-container .rt-month-spoke-line.rt-month-spoke-intermediate {
-  opacity: 1;
-}
-
-.radial-timeline-container .rt-month-spoke-line.rt-act-boundary {
-  stroke: var(--text-normal);
-  stroke-width: 2px;
-  stroke-dasharray: none;
-  opacity: 1;
-}
-
+.radial-timeline-container .rt-month-spoke-line.rt-act-boundary,
 .radial-timeline-container .act-border {
   stroke: var(--text-normal);
   stroke-width: 2px;
@@ -136,28 +123,26 @@
 }
 
 /* All spokes: soften on hover and shift modes */
-.radial-timeline-svg.scene-hover .act-border,
-.radial-timeline-svg.scene-hover .rt-month-spoke-line {
+.radial-timeline-svg.scene-hover :is(.act-border, .rt-month-spoke-line) {
   stroke: var(--ert-color-white);
   opacity: 0.35;
 }
 
 .radial-timeline-svg[data-shift-mode="active"] .act-border,
-.radial-timeline-svg[data-shift-mode="active"] :is(.rt-month-spoke-line, .rt-gossamer-grid-spoke).rt-act-boundary {
+.radial-timeline-svg[data-shift-mode="active"] .rt-month-spoke-line.rt-act-boundary {
   stroke: rgba(255, 255, 255, 0.3);
   opacity: 0.25;
 }
 
 .radial-timeline-svg[data-shift-mode="alien"] .act-border,
-.radial-timeline-svg[data-shift-mode="alien"] :is(.rt-month-spoke-line, .rt-gossamer-grid-spoke).rt-act-boundary {
+.radial-timeline-svg[data-shift-mode="alien"] .rt-month-spoke-line.rt-act-boundary {
   stroke: var(--rt-color-alt-label);
   opacity: 0.7;
 }
 
-/* Hide act spokes and labels in Chronologue mode - act organization not relevant */
-.radial-timeline-svg[data-chronologue-mode="true"] .act-border,
-.radial-timeline-svg[data-chronologue-mode="true"] .rt-month-spoke-line.rt-act-boundary,
-.radial-timeline-svg[data-chronologue-mode="true"] .rt-act-label {
+/* Chronologue uses calendar boundaries in place of acts. */
+.radial-timeline-svg[data-chronologue-mode="true"] :is(.act-border, .rt-act-label),
+.radial-timeline-svg[data-chronologue-mode="true"] .rt-month-spoke-line.rt-act-boundary {
   display: none;
 }
 
@@ -479,7 +464,7 @@
 
 /* Alien and Runtime share spokes and graduated dates. Boundaries retain
    their Zero and Press stage colours. Runtime hides the act labels. */
-.radial-timeline-svg:is([data-shift-mode="alien"], [data-runtime-view="true"]) :is(.rt-month-spoke-line, .rt-chronological-tick-major, .rt-chronological-tick-minor) {
+.radial-timeline-svg:is([data-shift-mode="alien"], [data-runtime-view="true"]) :is(.rt-month-spoke-line, .rt-chronological-tick) {
   stroke: var(--rt-comparison-grid);
 }
 

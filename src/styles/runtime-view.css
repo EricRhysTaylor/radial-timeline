@@ -1,14 +1,12 @@
 /* Narrative: runtime view ([data-runtime-view="true"]) */
 
-/* Base tinting - matches ALT mode visibility with blue theme */
-.radial-timeline-container .radial-timeline-svg[data-runtime-view="true"] :is(.rt-backdrop-ring-background, .rt-backdrop-micro-ring-background) {
+/* Runtime uses the same blue for the track and both borders. */
+.radial-timeline-container .radial-timeline-svg[data-runtime-view="true"] :is(.rt-backdrop-ring-background, .rt-backdrop-micro-ring-background, .rt-backdrop-border) {
   stroke: rgba(var(--rt-color-runtime-rgb), 0.5);
-  stroke-opacity: 0.15;
 }
 
-.radial-timeline-container .radial-timeline-svg[data-runtime-view="true"] .rt-backdrop-border {
-  stroke: rgba(var(--rt-color-runtime-rgb), 0.5);
-  opacity: 1;
+.radial-timeline-container .radial-timeline-svg[data-runtime-view="true"] :is(.rt-backdrop-ring-background, .rt-backdrop-micro-ring-background) {
+  stroke-opacity: 0.15;
 }
 
 .radial-timeline-container .radial-timeline-svg[data-runtime-view="true"] .rt-backdrop-label {

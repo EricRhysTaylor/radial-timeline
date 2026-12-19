@@ -2759,7 +2759,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "localSuffixNotReachable": " (no accesible)",
             "disclosureGoogleNote": " Gemini Los servicios no remunerados pueden utilizar el contenido para la mejora del producto y la revisión humana; El tratamiento pagado depende de la facturación de su proyecto en la nube, con excepciones regionales. Todas las estimaciones se mantienen locales.",
             "disclosureEstimatesLocal": " Todas las estimaciones se mantienen locales.",
-            "modelStrategyCopy": "Auto usa {{editorial}} con esfuerzo alto para Pulse, Inquiry y Gossamer, y {{utility}} para resúmenes, duración y fechas. El modelo que elijas tiene prioridad. Los enlaces a pasajes tienen su propio selector.",
             "scopeSaga": "Saga",
             "scopeBook": "Libro",
             "lastRunLabel": "Última carrera",

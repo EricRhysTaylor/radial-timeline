@@ -15,14 +15,8 @@
   opacity: 0;
 }
 
-.rt-drop-target .rt-number-square,
-.rt-scene-path.rt-drop-target,
-.rt-number-square.rt-drop-target {
-  stroke: var(--interactive-accent, #5e81ff);
-  stroke-width: 2px;
-}
-
 .rt-scene-path.rt-drop-target {
+  stroke: var(--interactive-accent, #5e81ff);
   stroke-width: 3px;
 }
 

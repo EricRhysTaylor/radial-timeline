@@ -58,28 +58,18 @@
   stroke-width: 1.4px;
 }
 
-.rt-number-square {
+/* Scene cells own hover, click and drag, including beneath query marks. */
+.rt-number-square, .rt-number-text, .rt-query-mark,
+.rt-subplot-dominance-flags, .rt-subplot-dominance-flag {
   pointer-events: none;
+}
+
+.rt-number-square {
   fill: var(--rt-color-empty);
   stroke: none;
   stroke-width: 0;
   paint-order: stroke fill;
   /* Draw stroke first, then fill covers inner half = "outside" border */
-}
-
-/* Number squares are NOT draggable - only scene cells are draggable */
-/* Keep pointer-events: none on number squares (default above) */
-
-/* Drag source outline */
-.number-square-group.rt-drag-source .rt-number-square {
-  stroke: var(--rt-number-stroke-color, var(--scene-color, var(--rt-accent-fallback)));
-  stroke-width: 10px;
-}
-
-/* Drop target outline - uses color from dragged source */
-.number-square-group.rt-drop-target .rt-number-square {
-  stroke: var(--rt-drag-stroke-color, var(--rt-number-stroke-color, var(--scene-color, var(--rt-accent-fallback))));
-  stroke-width: 10px;
 }
 
 /* ============================================
@@ -150,31 +140,40 @@
   visibility: hidden;
 }
 
-.rt-subplot-dominance-flags,
-.rt-subplot-dominance-flag {
-  pointer-events: none;
-}
-
-.rt-subplot-dominance-flag path {
-  shape-rendering: geometricPrecision;
-  vector-effect: non-scaling-stroke;
-  stroke-linejoin: round;
-}
-
 .rt-number-text {
   fill: var(--rt-legacy-black);
-  pointer-events: none;
   /* --rt-number-square-scale: the square's fitted size (fitNumberSquareScales), set on its group */
   font-size: calc(16px * var(--rt-number-font-scale, 1) * var(--rt-number-square-scale, 1));
 }
-
-/* .rt-scene-title.rt-selected carries no halo and no filter: rt-selected is
-   applied on every scene hover, and the title reads fine as it is. */
 
 .rt-number-text.rt-scene-is-open.rt-non-selected,
 .rt-number-text.rt-missing-when {
   fill: var(--rt-color-empty);
   opacity: 1;
+}
+
+/* Apply grades before the square states below. A missing date or edit can
+   replace the square fill while leaving the grade on the numeral. */
+:is(.rt-number-square, .rt-number-text).rt-grade-A {
+  fill: var(--rt-grade-a-color);
+}
+
+:is(.rt-number-square, .rt-number-text).rt-grade-B {
+  fill: var(--rt-grade-b-color);
+}
+
+:is(.rt-number-square, .rt-number-text).rt-grade-C {
+  fill: var(--rt-grade-c-color);
+}
+
+/* A plain grade has white text and a fitted border. Selection supplies its own stroke. */
+.rt-number-text:is(.rt-grade-A, .rt-grade-B, .rt-grade-C):where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected)) {
+  fill: var(--rt-color-empty);
+}
+
+.rt-number-square:is(.rt-grade-A, .rt-grade-B, .rt-grade-C):where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected, .rt-selected)) {
+  stroke: var(--rt-number-grade-border);
+  stroke-width: calc(2px * var(--rt-number-square-scale, 1));
 }
 
 .rt-number-square.rt-missing-when {
@@ -183,19 +182,11 @@
   stroke-width: 2px;
 }
 
-.rt-number-square.rt-selected {
-  transform: none;
-  stroke: var(--rt-number-stroke-color, var(--scene-color, var(--rt-accent-fallback)));
-}
-
+.rt-number-square.rt-selected,
 .rt-number-square.rt-scene-is-open.rt-selected {
+  transform: none;
+  stroke-width: 6px;
   stroke: var(--rt-number-stroke-color, var(--scene-color, var(--rt-accent-fallback)));
-  stroke-width: 6px;
-  fill: var(--interactive-accent, var(--rt-accent-fallback));
-}
-
-.rt-number-square.rt-selected:not(.rt-scene-is-open) {
-  stroke-width: 6px;
 }
 
 .rt-number-square.rt-non-selected,
@@ -205,34 +196,20 @@
   stroke-width: 0;
 }
 
-.rt-number-text.rt-selected {
-  font-weight: bold;
-}
-
-.rt-number-text.rt-non-selected {
-  fill: var(--rt-color-empty);
-}
-
-.rt-number-square.rt-scene-is-open {
-  fill: var(--interactive-accent, var(--rt-accent-fallback));
-}
-
 .rt-number-text.rt-scene-is-open {
   font-weight: normal;
-  fill: var(--rt-color-empty);
 }
 
+.rt-number-text.rt-selected,
 .rt-number-text.rt-scene-is-open.rt-selected {
-  fill: var(--rt-color-empty);
   font-weight: bold;
 }
 
-.rt-number-square.rt-search-result {
-  fill: var(--rt-color-search);
-}
-
-.rt-number-text.rt-search-result.rt-non-selected,
-.rt-number-text.rt-scene-is-open.rt-search-result.rt-non-selected {
+.rt-number-text.rt-non-selected,
+.rt-number-text.rt-scene-is-open,
+.rt-number-text.rt-scene-is-open.rt-selected,
+.rt-number-text.rt-scene-is-open.rt-search-result.rt-non-selected,
+.rt-number-text.rt-non-selected:is(.rt-search-result, .rt-grade-A, .rt-grade-B, .rt-grade-C) {
   fill: var(--rt-color-empty);
 }
 
@@ -240,22 +217,23 @@
   fill: var(--rt-legacy-black);
 }
 
-/* Search result squares stay yellow unless muted via rt-non-selected */
-.rt-number-square.rt-search-result.rt-selected {
-  fill: var(--rt-color-search);
-  stroke: var(--rt-legacy-warning);
-  stroke-width: 2px;
-}
-
 .rt-number-square.rt-has-edits {
   fill: var(--rt-color-muted-gray);
-  /* Light gray for pending edits */
 }
 
+.rt-number-square.rt-search-result,
+.rt-number-square.rt-search-result.rt-selected,
 .rt-number-square.rt-has-edits.rt-search-result {
   fill: var(--rt-color-search);
 }
 
+.rt-number-square.rt-search-result.rt-selected {
+  stroke: var(--rt-legacy-warning);
+  stroke-width: 2px;
+}
+
+.rt-number-square.rt-scene-is-open,
+.rt-number-square.rt-scene-is-open.rt-selected,
 .rt-number-square.rt-has-edits.rt-scene-is-open {
   fill: var(--interactive-accent, var(--rt-accent-fallback));
 }
@@ -268,62 +246,28 @@
 /* Dynamic color elements */
 [data-item-type="subplot"],
 [data-item-type="character"] {
-  stroke: white;
+  stroke: var(--ert-color-white);
   stroke-width: 0.07em;
   paint-order: stroke;
 }
 
-/* ============================================
-   SUBPLOT DOMINANCE FLAGS (TRIANGLES) BEHAVIOR
-   ============================================ */
-
-/* Default shown state - uses darker/saturated version of subplot color */
-.rt-subplot-dominance-flag.is-shown path {
-  /* Darken the subplot color for visibility; no filter inside the timeline SVG. */
-  fill: color-mix(in srgb, var(--flag-color), black 25%);
-}
-
-/* Hidden state - uses same gray as non-selected number squares */
-.rt-subplot-dominance-flag.is-hidden path {
+/* Shared scenes use a darkened subplot color on the dominant ring and
+   the muted square color on rings where the scene is hidden. */
+.rt-subplot-dominance-flag path {
+  shape-rendering: geometricPrecision;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
   fill: var(--rt-color-empty-selected);
 }
 
-/* Hide triangles in most modes - only show in base narrative view */
+.rt-subplot-dominance-flag.is-shown path {
+  fill: color-mix(in srgb, var(--flag-color), var(--rt-legacy-black) 25%);
+}
+
+/* Comparison modes and scene hover hide the whole flag. */
 .radial-timeline-svg:is([data-mode="progress"], [data-gossamer-mode="true"],
     [data-shift-mode="active"], [data-shift-mode="alien"], [data-runtime-view="true"], .scene-hover) .rt-subplot-dominance-flag {
   display: none;
-}
-
-/* Keep the grade colors off open tabs. The square and numeral have
-   different exceptions for edits, search hits and missing dates. */
-.rt-number-text.rt-grade-A:where(:not(.rt-scene-is-open)),
-.rt-number-square.rt-grade-A:where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected)) {
-  fill: var(--rt-grade-a-color);
-}
-
-.rt-number-text.rt-grade-B:where(:not(.rt-scene-is-open)),
-.rt-number-square.rt-grade-B:where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected)) {
-  fill: var(--rt-grade-b-color);
-}
-
-.rt-number-text.rt-grade-C:where(:not(.rt-scene-is-open)),
-.rt-number-square.rt-grade-C:where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected)) {
-  fill: var(--rt-grade-c-color);
-}
-
-/* Grade Non-Selected (Reset to white) */
-.rt-number-text.rt-non-selected:is(.rt-grade-A, .rt-grade-B, .rt-grade-C) {
-  fill: var(--rt-color-empty);
-}
-
-/* Low specificity lets hover and comparison modes mute graded numbers. */
-.rt-number-square:is(.rt-grade-A, .rt-grade-B, .rt-grade-C):where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected, .rt-selected)) {
-  stroke: var(--rt-number-grade-border);
-  stroke-width: calc(2px * var(--rt-number-square-scale, 1));
-}
-
-.rt-number-text:is(.rt-grade-A, .rt-grade-B, .rt-grade-C):where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected)) {
-  fill: var(--rt-color-empty);
 }
 
 /* A Timetable lens or coloring ([data-timetable-overlay]): the scenes it lights
@@ -331,12 +275,14 @@
    The overlay pass marks each receding element with its role
    (data-timetable-recede); lit scenes carry none. Separate from hover's
    rt-non-selected, which hover clears. */
-.radial-timeline-container .radial-timeline-svg[data-timetable-overlay] [data-timetable-recede="scene"],
-.radial-timeline-container .radial-timeline-svg[data-timetable-overlay] [data-timetable-recede="title"] {
+.radial-timeline-container .radial-timeline-svg[data-timetable-overlay] :is([data-timetable-recede="scene"], [data-timetable-recede="title"]),
+.radial-timeline-svg[data-timetable-overlay] [data-timetable-recede="void"] {
   opacity: 0.15;
 }
 
-.radial-timeline-container .radial-timeline-svg[data-timetable-overlay] [data-timetable-recede="scene"] [data-timetable-recede="cell"] {
+.radial-timeline-container .radial-timeline-svg[data-timetable-overlay] [data-timetable-recede="scene"] [data-timetable-recede="cell"],
+.radial-timeline-svg[data-timetable-overlay] [data-timetable-recede="void"],
+.radial-timeline-container .radial-timeline-svg[data-timetable-overlay] [data-timetable-recede="square"] {
   fill: var(--interactive-normal);
 }
 
@@ -345,39 +291,26 @@
   opacity: 1;
 }
 
-.radial-timeline-svg[data-timetable-overlay] [data-timetable-recede="void"] {
-  fill: var(--interactive-normal);
-  opacity: 0.15;
-}
-
 .radial-timeline-container .radial-timeline-svg[data-timetable-overlay] [data-timetable-recede="square"] {
-  fill: var(--interactive-normal);
   stroke: none;
 }
 
 .radial-timeline-container .radial-timeline-svg[data-timetable-overlay] [data-timetable-recede="number"] {
   fill: var(--text-muted);
-  opacity: 0.25;
 }
 
 .radial-timeline-svg[data-timetable-overlay] [data-timetable-recede="label"] {
   opacity: 0;
 }
 
+.radial-timeline-container .radial-timeline-svg[data-timetable-overlay] [data-timetable-recede="number"],
 .radial-timeline-svg[data-timetable-overlay] [data-timetable-recede="line"] {
   opacity: 0.25;
 }
 
-/* Open author queries (%%query: …%%): a dot on the corner of the scene's number square. */
-/* An open author query: the Timetable's question bubble, white with a dark outline so it
-   reads on any scene color (a dot in a cell too small for it). Like the number squares, it
-   lets the pointer through to the cell. */
-.rt-query-mark {
-  pointer-events: none;
-}
-
+/* Open author queries use a bubble or, in a narrow cell, a dot. */
 .radial-timeline-svg[data-mode="chronologue"][data-shift-mode] .rt-query-mark {
-    display: none;
+  display: none;
 }
 
 .rt-query-icon {
@@ -385,12 +318,11 @@
   overflow: visible;
 }
 
-.rt-query-icon > path:first-child {
+.rt-query-icon > path:first-child, .rt-query-dot {
   fill: var(--rt-color-empty);
 }
 
 .rt-query-dot {
-  fill: var(--rt-color-empty);
   stroke: var(--rt-legacy-black);
   stroke-width: 2px;
 }

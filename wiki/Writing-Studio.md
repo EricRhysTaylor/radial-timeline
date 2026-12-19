@@ -23,6 +23,7 @@ As you scroll, the wheel lights the scene you are reading, and the details follo
 
 The bar above the text has these controls:
 
+- **The mode menu** chooses **Read**, **Time** or **Review**. **Time** shows each paragraph's story time in the margin. **Review** opens the review sidebar; see [Review a pass](#review-a-pass).
 - **Show** chooses how much of the book is on the page: **Whole book**, **This chapter** or **This scene**.
 - **‹ Scene ›** goes to the previous or next scene.
 - **‹ Chapter ›** goes to the start of this chapter, or of the next one. It appears when the book has chapters.
@@ -37,6 +38,47 @@ The note then follows your reading. When you scroll to another scene and stop, t
 Your edits show in the studio as you make them. Close the note to stop it following.
 
 To open a note that stays put, Cmd-click **Open source note** (Ctrl-click on Windows and Linux). It opens in a new tab.
+
+## Review a pass
+
+A review pass is one read-through of the book with your notes on it, such as "First read-through by Author". Choose **Review** in the mode menu. The sidebar on the right switches to **Review**.
+
+<p align="center"><img src="images/release-9-2-studio-review.webp" alt="Writing Studio for Pride &amp; Prejudice in Review at scene 2, Mr Bennet Visits: the marked passage underlined with its number 7, and the Review sidebar with the pass First read-through, Export for Word and Import replies, and the numbered marks below" width="800"></p>
+
+1. Click **+** beside the pass name to start a pass. Give it a name and a reviewer. The gear changes them later.
+2. Select a passage in the text. Choose **Comment**, **Question**, **Suggest edit**, **Cut**, **Expand**, **Condense** or **Reference**. Write your note, add tags if you like, and click **Save**.
+3. Each mark gets a number. The passage is underlined, and the number sits in the margin beside it. Click **Next open** to go to the next mark you haven't resolved.
+4. Click **Resolve** on a mark when you've dealt with it. The menus under the pass show **Whole book** or **This scene**, open or resolved marks, and one tag at a time.
+5. Click **Finish review pass** when you reach the end. **Pass summary** counts the open edits, comments, questions and references, and the scenes that have marks. **Reopen pass** lets you add more.
+
+A **Reference** links a passage to another scene or note. It stays private: it never goes to Editorialist or into a Word copy.
+
+Passes are saved in `Radial Timeline/Reviews`, one file per book. Your scene notes don't change while you review.
+
+If you edit a scene and a marked passage no longer matches, the mark says **Needs reattachment**. Select the new passage and click **Attach selection**.
+
+### Revise in Editorialist
+
+After you finish a pass, click **Begin revisions**. Choose the marks to send, then click **Send selected**. Editorialist opens the first one in manuscript order.
+
+- Comments and questions go into an Editorialism.
+- Suggested edits, cuts, expansions and condensations go into an edit batch. Your prose changes only when you accept an edit in Editorialist.
+
+Click **Continue revisions** to go back to work you've already sent. **Refresh decisions** shows what you accepted or rejected in Editorialist on each mark. This needs [Editorialist](https://github.com/EricRhysTaylor/editorialist) 3.8.0 or later.
+
+### Notes as Word comments
+
+To send your notes to an editor who works in Word:
+
+1. Click **Export for Word** in the review sidebar.
+2. Choose **Selected scenes only** or **Whole book**, and check the notes to share. **Find text, scene or tag** narrows the list.
+3. Click **Create Word copy**. The copy is saved in your export folder, with your checked notes as Word comments.
+
+<p align="center"><img src="images/release-9-2-export-for-word.webp" alt="The Export for Word dialog for the pass First read-through by Author, with four notes on Bingley Arrives checked, the Cut note unchecked, and Comments (4) · Scenes (1) beside Create Word copy" width="560"></p>
+
+Tags, references and unchecked notes stay out of the copy. Creating it needs desktop Obsidian and Pandoc; see [Publishing](Publishing).
+
+Ask your editor to reply to each comment in Word and keep the scene headings. When the file comes back, click **Import replies**. Editorialist shows each reply before it's added to its scene.
 
 ## In a narrow pane
 

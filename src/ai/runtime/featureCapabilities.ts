@@ -38,12 +38,18 @@ const FEATURE_NAME_KEYS: Record<string, string> = {
     Inquiry: 'modalSetup.featureNames.inquiry'
 };
 
+/** The name an author sees for a feature, or null when it has none on screen. */
+export function featureName(feature: string): string | null {
+    const key = FEATURE_NAME_KEYS[feature];
+    return key ? t(key) : null;
+}
+
 /**
  * Name the feature and the chosen model, and offer a capable alternative when one exists.
  */
 export function describeModelCannotRun(error: PinnedModelCannotRunError, feature: string): string {
-    const featureName = t(FEATURE_NAME_KEYS[feature] ?? 'modalSetup.featureNames.fallback');
+    const name = featureName(feature) ?? t('modalSetup.featureNames.fallback');
     return error.capableModel
-        ? t('modalSetup.aiModelNotCertified', { model: error.pinned.label, feature: featureName, alternative: error.capableModel.label })
-        : t('modalSetup.aiModelNotCertifiedNoAlternative', { model: error.pinned.label, feature: featureName });
+        ? t('modalSetup.aiModelNotCertified', { model: error.pinned.label, feature: name, alternative: error.capableModel.label })
+        : t('modalSetup.aiModelNotCertifiedNoAlternative', { model: error.pinned.label, feature: name });
 }

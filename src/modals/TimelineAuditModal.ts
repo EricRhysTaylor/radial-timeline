@@ -1,4 +1,4 @@
-import { CANONICAL_PROVIDER_LABELS, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
+import { previewRun, sceneCalls, showRunPreview } from '../ai/cost/runPreview';
 import { checkAiAction } from '../ui/aiSetup';
 /*
  * Radial Timeline (tm) Plugin for Obsidian
@@ -337,13 +337,34 @@ export class TimelineAuditModal extends Modal {
                     this.render();
                 });
             }
+            const forecast = text.createDiv();
+            const findings = this.getDisplayedResult()?.findings ?? [];
+            // Each request includes the scene, its neighbors' summaries and the dated outline.
+            const outlineChars = findings.reduce((n, f) => n + f.title.length + 46, 0);
+            const sizes = findings.filter(f => mode === 'manuscript' || needsALook(f))
+                .map(f => (f.file.stat?.size ?? Number.NaN) + outlineChars);
+            let identity: string | undefined;
+            const refreshPreview = () => {
+                const preview = previewRun(this.plugin, 'TimelineAuditAI', sceneCalls('TimelineAuditAI', sizes));
+                identity = preview?.identity;
+                showRunPreview(forecast, sizes.length ? [preview] : []);
+            };
+            refreshPreview();
             const scan = new ButtonComponent(controls)
                 .setButtonText(status === 'completed'
                     ? t('timelineAuditModal.aiCard.actionReRun')
                     : t('timelineAuditModal.aiCard.actionStart'))
                 .setCta()
-                .onClick(() => this.startAiScan());
+                .onClick(() => {
+                    if (identity !== previewRun(this.plugin, 'TimelineAuditAI')?.identity) {
+                        this.render();
+                        new Notice(t('ui.runPreview.changed'));
+                        return;
+                    }
+                    this.startAiScan();
+                });
             checkAiAction(this.plugin, 'TimelineAuditAI', text.createDiv(), scan, () => {
+                refreshPreview();
                 text.querySelector<HTMLElement>('.ert-timeline-audit-ai-status')?.setText(this.describeAiScan());
             });
         }
@@ -380,16 +401,8 @@ export class TimelineAuditModal extends Modal {
             case 'failed':
                 return t('timelineAuditModal.aiStatus.failedWith', { error: state.error ?? '' }); // SAFE: a failed scan always records its error
             case 'not_started':
-                return t('timelineAuditModal.aiCard.description', { provider: this.getActiveAiProviderLabel() });
+                return t('ui.runPreview.checkDates');
         }
-    }
-
-    private getActiveAiProviderLabel(): string {
-        const settings = this.plugin.settings.aiSettings;
-        const selection = settings && resolveConfiguredSelection(settings, { feature: 'TimelineAuditAI' });
-        if (selection?.provider === 'ollama') return t('timelineAuditModal.aiScope.providerLocal');
-        if (selection) return `${CANONICAL_PROVIDER_LABELS[selection.provider]} (${selection.model.label})`;
-        return t('timelineAuditModal.aiScope.providerConfigured');
     }
 
     private createFilterPill(container: HTMLElement, label: string, value: FindingFilter): void {

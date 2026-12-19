@@ -1,3 +1,6 @@
+import { previewPrice, previewRun } from '../ai/cost/runPreview';
+import { getLocalLlmSettings } from '../ai/localLlm/settings';
+import { validateAiSettings } from '../ai/settings/validateAiSettings';
 import { openSetup } from '../ui/modalSetup';
 import { setTooltip, setAccessibleLabel, withAccessibleLabel } from '../utils/domTooltip';
 /*
@@ -52,8 +55,8 @@ import { STAGE_ORDER, type Stage } from '../utils/constants';
 import type { AIProviderId } from '../ai/types';
 import type { AiJobHandle } from '../ai/activity/aiActivity';
 import type { BatchStop } from '../ai/runtime/batchGuard';
-import { forecastOnboardingTokens, forecastOnboardingCost } from '../onboarding/costForecast';
-import { formatApproxUsdCost } from '../ai/cost/estimateCorpusCost';
+import { forecastOnboardingTokens, forecastOnboardingCost, type OnboardingStageTokens } from '../onboarding/costForecast';
+import { formatExactUsdCost } from '../ai/cost/estimateCorpusCost';
 import {
   getOnboardingSplitInstructions,
   getOnboardingSceneInstructions,
@@ -206,7 +209,7 @@ export class OnboardingModal extends Modal {
   private entityProposals: EntityProposal[] = [];
   /** Per-file split proposals, keyed by sourceRef; edited at Checkpoint 1. */
   private splitPlans: Map<string, ScenePlan> = new Map();
-  /** Per-file auto-split outcomes; null until "Auto-split with AI" has run. */
+  /** Per-file auto-split outcomes; null until AI has suggested breaks. */
   private splitOutcomes: Map<string, 'split' | 'failed' | 'fallback'> | null = null;
   private publishStage: Stage = 'Zero';
   // Extra work beyond scenes — all off by default so the core run is just
@@ -792,6 +795,11 @@ export class OnboardingModal extends Modal {
     if (!this.model) return;
     const { contentEl } = this;
     contentEl.empty();
+    // One split plan per source file (built once; edits persist across re-render).
+    const scenes = flattenScenes(this.model);
+    if (this.splitPlans.size === 0) {
+      for (const scene of scenes) this.splitPlans.set(scene.sourceRef, planSceneSplit(scene));
+    }
     this.renderStageHeader(
       2,
       t('ui.onboardingModal.confirmScenesTitle'),
@@ -800,40 +808,7 @@ export class OnboardingModal extends Modal {
         : t('ui.onboardingModal.confirmScenesSubtitleManual')
     );
 
-    // One split plan per source file (built once; edits persist across re-render).
-    const scenes = flattenScenes(this.model);
-    if (this.splitPlans.size === 0) {
-      for (const scene of scenes) this.splitPlans.set(scene.sourceRef, planSceneSplit(scene));
-    }
     this.persistSession('confirm');
-
-    const totalLine = contentEl.createDiv({ cls: 'ert-section-desc' });
-    const updateTotal = (): void => {
-      // No scene count until the chapters are actually split — quoting "24
-      // scenes" before splitting and "90" after read as a contradiction.
-      const plans = scenes
-        .map((scene) => this.splitPlans.get(scene.sourceRef))
-        .filter((plan): plan is ScenePlan => !!plan);
-      const undecided = plans.filter(
-        (plan) => plan.paragraphs.length > 1 && plan.breaks.length === 0
-      ).length;
-      if (this.aiAvailable && !this.splitOutcomes && undecided > 0) {
-        totalLine.setText(
-          t('ui.onboardingModal.chaptersFoundAutoSplit', { chapters: tCount('chapter', plans.length) })
-        );
-        return;
-      }
-      const total = plans.reduce((sum, plan) => sum + segmentCount(plan), 0);
-      // Scenes are known now, so the pill stops quoting a floor and becomes a
-      // point estimate. This assignment happens AFTER renderStageHeader has
-      // already drawn the pill, so it must refresh in place — otherwise the
-      // header keeps showing "from ~$X" for the rest of the stage.
-      this.forecastSceneCount = total;
-      this.refreshSpendLabel();
-      totalLine.setText(
-        t('ui.onboardingModal.willCreateSceneNotes', { notes: tCount('sceneNote', total), chapters: tCount('chapter', plans.length) })
-      );
-    };
 
     // Discoverability: authors can hard-mark breaks in the source itself.
     // Marker glyphs lead as code chips so the eye lands on the symbols first.
@@ -847,30 +822,56 @@ export class OnboardingModal extends Modal {
       text: t('ui.onboardingModal.markerTip'),
     });
 
-    // After an auto-split run, say plainly what just happened — the author
-    // should see "done" at a glance, not have to re-derive it from the rows.
     if (this.splitOutcomes) {
       const split = [...this.splitOutcomes.values()].filter((o) => o === 'split').length;
       const failed = this.splitOutcomes.size - split;
-      const sceneTotal = scenes.reduce((sum, scene) => {
-        const plan = this.splitPlans.get(scene.sourceRef);
-        return sum + (plan ? segmentCount(plan) : 1);
-      }, 0);
       const done = contentEl.createDiv({ cls: 'ert-onb-splitdone' });
       done.createSpan({ cls: 'ert-onb-splitdone__icon', text: '✓' });
       done.createSpan({
         text: failed > 0
-          ? t('ui.onboardingModal.autoSplitDoneAttention', { chapters: tCount('chapter', scenes.length), count: sceneTotal, attention: tCount('chapterNeedsAttention', failed) })
-          : t('ui.onboardingModal.autoSplitDoneReview', { chapters: tCount('chapter', scenes.length), count: sceneTotal }),
+          ? t('ui.onboardingModal.autoSplitDoneAttention', { attention: tCount('chapterNeedsAttention', failed) })
+          : t('ui.onboardingModal.autoSplitDoneReview'),
       });
     }
+
+    const summary = contentEl.createDiv({ cls: 'ert-section-desc ert-onb-break-summary' });
+    const updateTotal = (): void => {
+      const plans = [...this.splitPlans.values()];
+      const undecided = plans.filter(plan => this.canSuggestBreaks(plan)).length;
+      const total = plans.reduce((sum, plan) => sum + segmentCount(plan), 0);
+      // Keep the header estimate and the two action prices in sync with manual edits.
+      this.forecastSceneCount = undecided ? null : total;
+      this.refreshSpendLabel();
+      const stages = readPrice && this.previewEngine ? this.forecastTokens(total).stages : null;
+      if (readPrice) {
+        const calls = stages ? (this.survey ? [stages.extraction] : [stages.survey, stages.extraction]) : [];
+        readPrice.setText(stages ? t('ui.runPreview.extract') + ' ' + this.stagePrice(calls) : '');
+      }
+
+      summary.empty();
+      if (!undecided) {
+        summary.setText(t('ui.onboardingModal.willCreateSceneNotes', {
+          notes: tCount('sceneNote', total), chapters: tCount('chapter', plans.length)
+        }));
+        return;
+      }
+      const copy = summary.createDiv({ cls: 'ert-onb-break-copy' });
+      copy.createEl('strong', {
+        text: t('ui.onboardingModal.chaptersWithoutBreaks', { chapters: tCount('chapter', undecided) })
+      });
+      copy.createDiv({ text: t(undecided === 1 ? 'ui.onboardingModal.keepOneScene' : 'ui.onboardingModal.keepEachScene') });
+      const controls = summary.createDiv({ cls: 'ert-onb-break-actions' });
+      if (stages) controls.createSpan({ text: this.stagePrice([stages.splitting]) });
+      new ButtonComponent(controls)
+        .setButtonText(t('ui.onboardingModal.suggestBreaks'))
+        .onClick(() => void this.runSplitProposal());
+    };
 
     const list = contentEl.createDiv({ cls: 'ert-onb-list' });
     scenes.forEach((scene, i) => {
       const plan = this.splitPlans.get(scene.sourceRef);
       if (plan) this.renderSplitCard(list, plan, i + 1, updateTotal);
     });
-    updateTotal();
 
     const stageRow = contentEl.createDiv({ cls: 'ert-row ert-onb-stagerow' });
     stageRow.createSpan({ text: t('ui.onboardingModal.publishStageLabel'), cls: 'ert-section-desc' });
@@ -885,36 +886,26 @@ export class OnboardingModal extends Modal {
       text: t('ui.onboardingModal.publishStageHint'),
     });
 
-
-    // All actions live together at the bottom. Auto-split is the main path for
-    // unmarked prose, so it takes the CTA until it has run; Continue takes over
-    // after (or when there is nothing to auto-split).
-    const splittable = [...this.splitPlans.values()].some(
-      (plan) => plan.paragraphs.length > 1 && plan.breaks.length === 0
-    );
-    const offerAutoSplit = splittable && !this.splitOutcomes && this.aiAvailable;
-    if (offerAutoSplit) {
-      contentEl.createDiv({
-        cls: 'ert-section-desc',
-        text: t('ui.onboardingModal.autoSplitHint'),
-      });
-    }
     const actions = contentEl.createDiv({ cls: 'ert-modal-actions' });
+    const readPrice = this.aiAvailable && this.engine === 'cloud'
+      ? actions.createSpan({ cls: 'ert-section-desc ert-onb-read-price' })
+      : null;
+    updateTotal();
     new ButtonComponent(actions).setButtonText(t('common.cancel')).onClick(() => {
       activeSession = null; // explicit cancel discards the run
       this.close();
     });
     const doneCount = this.proposals.filter((proposal) => proposal.frontmatter).length;
-    const continueBtn = new ButtonComponent(actions)
-      .setButtonText(doneCount > 0 ? t('ui.onboardingModal.resumeExtraction', { count: doneCount }) : t('ui.onboardingModal.continue'))
+    new ButtonComponent(actions)
+      .setCta()
+      .setButtonText(doneCount > 0
+        ? t('ui.onboardingModal.resumeExtraction', { count: doneCount })
+        : t(this.aiAvailable ? 'ui.onboardingModal.readScenes' : 'ui.onboardingModal.continue'))
       .onClick(() => void this.runExtraction());
-    if (!offerAutoSplit) continueBtn.setCta();
-    if (offerAutoSplit) {
-      new ButtonComponent(actions)
-        .setButtonText(t('ui.onboardingModal.autoSplitButton'))
-        .setCta()
-        .onClick(() => void this.runSplitProposal());
-    }
+  }
+
+  private canSuggestBreaks(plan: ScenePlan): boolean {
+    return this.aiAvailable && !this.splitOutcomes && plan.paragraphs.length > 1 && plan.breaks.length === 0;
   }
 
   /** A labeled checkbox row; returns the input for enable/disable wiring. */
@@ -974,11 +965,7 @@ export class OnboardingModal extends Modal {
       // "unsplit" — never "1 scene", which read as a final count and made the
       // later total look like a contradiction (24 scenes → split → 90).
       // Without AI, nothing further will "decide" a chapter — it is what it is.
-      const undecided =
-        this.aiAvailable &&
-        plan.paragraphs.length > 1 &&
-        plan.breaks.length === 0 &&
-        !this.splitOutcomes;
+      const undecided = this.canSuggestBreaks(plan);
       const n = segmentCount(plan);
       countPill.setText(undecided ? t('ui.onboardingModal.pillUnsplit') : tCount('scene', n));
       countPill.toggleClass('ert-onb-pill--undecided', undecided);
@@ -1086,6 +1073,7 @@ export class OnboardingModal extends Modal {
 
   /** AI auto-split: propose breaks for unmarked files, then return to Confirm scenes. */
   private async runSplitProposal(): Promise<void> {
+    if (!this.engineStillCurrent()) return;
     const plans = [...this.splitPlans.values()];
     this.abortController = new AbortController();
     const { contentEl } = this;
@@ -1116,6 +1104,7 @@ export class OnboardingModal extends Modal {
   }
 
   private async runExtraction(): Promise<void> {
+    if (!this.engineStillCurrent()) return;
     if (!this.model) return;
     // Apply the confirmed scene split: one source file may now yield several scenes.
     const model = applySplitsToModel(this.model, this.splitPlans);
@@ -1445,6 +1434,7 @@ export class OnboardingModal extends Modal {
     if (kinds.length === 0) {
       this.entityProposals = [];
     } else if (this.generateSummaries) {
+      if (!this.engineStillCurrent()) return;
       // The slow path — one local-AI call per character/place, abortable back
       // to the Review checkpoint (nothing has been written yet).
       this.abortController = new AbortController();
@@ -1582,6 +1572,7 @@ export class OnboardingModal extends Modal {
    */
   private refreshSpendLabel(): void {
     if (!this.spendEl) return;
+    this.refreshStagePreview();
     const spend = this.buildSpendLabel();
     if (!spend) {
       this.spendEl.setText('');
@@ -1596,14 +1587,7 @@ export class OnboardingModal extends Modal {
     const priceFor = (sceneCount: number): number | null => {
       if (!this.costProvider || !this.costModelId) return null;
       try {
-        const tokens = forecastOnboardingTokens({
-          manuscriptChars: this.manuscriptChars,
-          chapterCount: this.chapterCount,
-          sceneCount,
-          promptChars: this.measureStagePromptChars(),
-          entityCount: this.estimateEntityCount(),
-          generateSummaries: this.generateSummaries
-        });
+        const tokens = this.forecastTokens(sceneCount);
         const cost = forecastOnboardingCost(this.costProvider, this.costModelId, tokens);
         return Number.isFinite(cost.freshCostUSD) ? cost.freshCostUSD : null;
       } catch {
@@ -1625,9 +1609,13 @@ export class OnboardingModal extends Modal {
       // Pre-split, resolveSpendLabel asks for one scene per chapter as the
       // true lower bound; it passes 1 and this scales it.
       (scenes) => priceFor(scenes === 1 ? Math.max(1, this.chapterCount) : scenes),
-      formatApproxUsdCost
+      formatExactUsdCost
     );
-    if (label.kind === 'hidden') return null;
+    if (label.kind === 'hidden') {
+      if (!this.aiAvailable || this.engine !== 'cloud') return null;
+      const text = t('ui.runPreview.unknown');
+      return { text, ariaLabel: text, free: false };
+    }
     return { text: label.text, ariaLabel: label.ariaLabel, free: label.kind === 'free' };
   }
 
@@ -1672,13 +1660,61 @@ export class OnboardingModal extends Modal {
     return Math.round(scenes * perScene);
   }
 
+  private stagePreview?: HTMLElement;
+  private previewStage = 0;
+  private previewEngine?: string;
+
+  private engineIdentity(): string | undefined {
+    if (this.engine === 'cloud') return previewRun(this.plugin, 'Onboarding')?.identity;
+    const local = getLocalLlmSettings(validateAiSettings(this.plugin.settings.aiSettings).value);
+    return [local.defaultModelId, t('ui.runPreview.localEffort')].join(' · ');
+  }
+
+  private engineStillCurrent(): boolean {
+    if (!this.aiAvailable || (this.previewEngine && this.previewEngine === this.engineIdentity())) return true;
+    new Notice(t('ui.runPreview.changed'));
+    return false;
+  }
+
+  private refreshStagePreview(): void {
+    const el = this.stagePreview;
+    if (!el) return;
+    el.empty();
+    if (!this.aiAvailable || this.previewStage >= 4) return;
+    this.previewEngine = this.engineIdentity();
+    el.createDiv({ text: this.previewEngine ?? t('ui.runPreview.unavailable') });
+    if (this.engine !== 'cloud' || !this.previewEngine || this.previewStage !== 3) return;
+    const { stages } = this.forecastTokens(this.forecastSceneCount ?? Math.max(1, this.chapterCount));
+    if (stages.entities.inputTokens) {
+      el.createDiv({ cls: 'ert-run-line', text: t('ui.runPreview.profiles') + ' ' + this.stagePrice([stages.entities]) });
+    }
+  }
+
+  private forecastTokens(sceneCount: number): ReturnType<typeof forecastOnboardingTokens> {
+    return forecastOnboardingTokens({
+      manuscriptChars: this.manuscriptChars, chapterCount: this.chapterCount, sceneCount,
+      promptChars: this.measureStagePromptChars(), entityCount: this.estimateEntityCount(),
+      generateSummaries: this.generateSummaries
+    });
+  }
+
+  private stagePrice(calls: OnboardingStageTokens[]): string {
+    const preview = previewRun(this.plugin, 'Onboarding', calls.filter(call => call.inputTokens > 0));
+    return previewPrice(preview?.costUSD ?? null);
+  }
+
   private renderStageHeader(stage: number, title: string, subtitle?: string): void {
     const total = 4;
+    if (this.aiAvailable && this.engine === 'cloud') {
+      const current = previewRun(this.plugin, 'Onboarding');
+      this.costModelId = current?.modelId ?? null;
+      this.costProvider = current?.provider ?? null;
+      if (!current || current.local) this.modelLabel = '';
+    }
 
-    // Top bar: canonical modal pill (modal name · local model) on the left,
-    // stage step indicator on the right, same line.
+    // The model appears once, alongside the stage estimate until completion.
     const topbar = createModalBar(this.contentEl, 'ert-onb-topbar');
-    const badgeText = this.modelLabel ? t('ui.onboardingModal.badgeWithModel', { model: this.modelLabel }) : t('ui.onboardingModal.badge');
+    const badgeText = stage === 4 && this.modelLabel ? t('ui.onboardingModal.badgeWithModel', { model: this.modelLabel }) : t('ui.onboardingModal.badge');
     topbar.createSpan({ cls: 'ert-modal-badge', text: badgeText });
     const spend = this.buildSpendLabel();
     this.spendEl = spend
@@ -1701,6 +1737,9 @@ export class OnboardingModal extends Modal {
     // other ERT modal; the onboarding classes only carry layout.
     titles.createDiv({ cls: 'ert-modal-title ert-onb-stage__title', text: `${title}` });
     if (subtitle) titles.createDiv({ cls: 'ert-modal-subtitle ert-onb-stage__subtitle', text: subtitle });
+    this.previewStage = stage;
+    this.stagePreview = titles.createDiv({ cls: 'ert-field-note' });
+    this.refreshStagePreview();
   }
 
   /** A working message under the current step's header, which stays, so the dialog doesn't drop to one line between steps. */

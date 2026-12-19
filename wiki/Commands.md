@@ -132,7 +132,7 @@ Opens **Date Audit**. It lists the scenes whose `When` date needs a look.
 
 A scene with no `When` is counted in the header and is never a problem. You can audit a book that is only partly dated.
 
-**The AI scan is optional.** It reads each scene's text and checks the date against the wording: "the next morning", a memory, a flashback. Choose **Scenes that need a look** or **Whole book**, then click **Run AI scan**. **Stop scan** ends it and keeps nothing from it. It uses the AI provider in [Settings](Settings). With Anthropic and Auto, the scan uses Claude Haiku 5.5. A model you pin takes priority.
+**The AI scan is optional.** It reads each scene's text and checks the date against the wording: "the next morning", a memory, a flashback. Choose **Scenes that need a look** or **Whole book**, then click **Check dates with AI**. **Stop scan** ends it and keeps nothing from it. It uses the AI provider in [Settings](Settings). With Anthropic and Auto, the scan uses Claude Haiku 5.5. A model you pin takes priority.
 
 **Accept dates one scene at a time.** Open a scene's row to see what was found and the words it was found in. If the row has a suggested date, click **Use this date**. **Open scene** opens the note.
 
@@ -193,7 +193,7 @@ Related: [How to → Search](How-to#search).
 <a name="gossamer-analysis"></a>
 ## Gossamer analysis
 
-Runs the built-in AI scoring workflow for the active Gossamer signal. Appears only when AI LLM features are on; to score by hand, use [Gossamer score manager](#gossamer-score-manager).
+Click **Run Gossamer** to score the active signal with AI. Appears only when AI LLM features are on; to score by hand, use [Gossamer score manager](#gossamer-score-manager).
 
 Works against the active beat system and the active signal — Momentum, Tension, Activity, or Interiority. AI scores the supplied manuscript material independently of your visual Momentum ranges.
 

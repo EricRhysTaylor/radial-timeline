@@ -30,6 +30,7 @@ import { pulseRow, selectSavedPulseBlocks, isOverdueAndIncomplete, type SavedPul
 import { formatSceneDetailDate, numericDateMatches, planetaryLineFor, planetaryParts, sceneFields, type DetailField } from './sceneDetails';
 import { SCENE_PIN_SHAPE, chronologuePin, sceneNavigation, previewBox, previewHintArc, previewHintBacking, previewSection } from './sceneNavigation';
 import { tracesHoveredScene, markChronologueSides, markSceneBorderHover } from './previewSides';
+import { stripWikiLinks } from '../utils/text';
 import { pendingEditLines } from './pendingEdits';
 
 interface PulseReference { linker?: string; path: string; quote: string; context?: string; key?: string; verify?: (content: string) => Promise<boolean> }
@@ -1035,7 +1036,7 @@ export class SceneDetails {
                     tag.setText(t('ui.sceneDetails.inquirySource'));
                     if (linked) setTooltip(tag, edit.brief);
                 }
-                item.appendText(edit.text);
+                item.appendText(stripWikiLinks(edit.text));
             });
         }
         if (scene.due && isOverdueAndIncomplete(scene)) {

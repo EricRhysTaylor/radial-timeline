@@ -4,6 +4,7 @@
  * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
  */
 
+import { buildTripletsByIndex } from './TripletBuilder';
 import { extractBodyAfterFrontmatter } from '../utils/frontmatterDocument';
 import { getFrontMatterInfo, parseYaml, type Vault, type TFile } from 'obsidian';
 import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
@@ -260,7 +261,14 @@ export async function calculateSceneCount(
     return (await pulseScenePaths(plugin, vault, mode)).length;
 }
 
-export async function pulseScenePaths(plugin: RadialTimelinePlugin, vault: Vault, mode: ProcessingMode): Promise<string[]> {
+export function measurePulseInputs(context: SceneData[], targets: SceneData[], sizes: number[]): void {
+    const readable = context.filter(scene => hasProcessableContent(scene.frontmatter));
+    for (const { prev, current, next } of buildTripletsByIndex(readable, targets, s => s.file.path)) {
+        sizes.push((prev?.body.length ?? 0) + current.body.length + (next?.body.length ?? 0));
+    }
+}
+
+export async function pulseScenePaths(plugin: RadialTimelinePlugin, vault: Vault, mode: ProcessingMode, sizes?: number[]): Promise<string[]> {
     const allScenes = await getAllSceneData(plugin, vault);
     allScenes.sort(compareScenesByOrder);
 
@@ -275,15 +283,11 @@ export async function pulseScenePaths(plugin: RadialTimelinePlugin, vault: Vault
         return hasProcessableContent(scene.frontmatter);
     });
 
-    if (mode === 'flagged' || mode === 'open' || mode === 'force-all') {
-        return processableScenes.map(scene => scene.file.path);
-    }
-
-    if (mode === 'unprocessed') {
-        return processableScenes.filter(scene => !hasBeenProcessedForBeats(scene.frontmatter))
-            .map(scene => scene.file.path);
-    }
-    return [];
+    const targets = mode === 'unprocessed'
+        ? processableScenes.filter(scene => !hasBeenProcessedForBeats(scene.frontmatter))
+        : mode === 'flagged' || mode === 'open' || mode === 'force-all' ? processableScenes : [];
+    if (sizes) measurePulseInputs(allScenes, targets, sizes);
+    return targets.map(scene => scene.file.path);
 }
 
 export async function calculateFlaggedCount(

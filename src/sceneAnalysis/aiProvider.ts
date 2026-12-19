@@ -34,6 +34,7 @@ import type { PulseUsageObserver } from './RequestRunner';
 import { describeAiRunModel } from '../utils/modelResolver';
 
 type PulseLogPayload = {
+    activityJobId?: number;
     provider: Exclude<AIProviderId, 'none'>;
     modelRequested?: string;
     modelResolved?: string;
@@ -190,6 +191,7 @@ async function writePulseLog(
 
         const summaryFilePath = resolveAvailableLogPath(vault, summaryFolderPath, summaryBaseName);
         await vault.create(summaryFilePath, summaryContent.trim());
+        plugin.aiActivity?.linkLog?.(payload.activityJobId, summaryFilePath);
     } catch (e) {
         console.error('[Pulse][log] Failed to write summary log:', sanitizeLogPayload(e).sanitized);
         // Non-blocking: logging failures should not break the AI run.
@@ -274,6 +276,7 @@ export async function callAiProvider(
 
         if (runResult.aiStatus !== 'success' || !runResult.content) {
             await writePulseLog(plugin, vault, {
+                activityJobId,
                 provider: resolvedProvider,
                 modelRequested,
                 modelResolved,
@@ -311,6 +314,7 @@ export async function callAiProvider(
             parseFailure = parseError instanceof Error ? parseError.message : String(parseError);
         }
         await writePulseLog(plugin, vault, {
+            activityJobId,
             provider: resolvedProvider,
             modelRequested,
             modelResolved,
@@ -368,6 +372,7 @@ export async function callAiProvider(
 
         if (logProvider && !failureLogged) {
             await writePulseLog(plugin, vault, {
+                activityJobId,
                 provider: logProvider,
                 modelRequested,
                 modelResolved,

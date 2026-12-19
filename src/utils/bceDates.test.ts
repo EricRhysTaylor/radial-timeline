@@ -206,9 +206,9 @@ describe('labels', () => {
     });
 
     it('shows a BCE When in the scene time bar', () => {
-        expect(sceneTimeLabel('1184-06-14 BCE', undefined).text).toBe('Wed Jun 14, 1184 BCE');
-        expect(sceneTimeLabel('1184 BCE', undefined).text).toBe('1184 BCE');
-        expect(sceneTimeLabel('1184-06-14 23:00 BCE', '3 hours').text).toContain('(1184-06-15 BCE)');
+        expect(sceneTimeLabel('1184-06-14 BCE', undefined).when).toBe('Wed Jun 14, 1184 BCE');
+        expect(sceneTimeLabel('1184 BCE', undefined).when).toBe('1184 BCE');
+        expect(sceneTimeLabel('1184-06-14 23:00 BCE', '3 hours').end).toContain('(1184-06-15 BCE)');
     });
 });
 

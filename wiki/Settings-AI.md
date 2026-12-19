@@ -37,6 +37,14 @@ Fable and Astra require an explicit choice. Local AI stays local. Runtime starts
 
 **Pulse passage links** have a separate picker. Text search is the default. For AI links, the picker recommends Luna first, then Haiku, then Hydrogen, depending on available keys. It keeps your selection, including a choice to use the Pulse model.
 
+### Before you start a run
+
+The run window shows the model, reasoning effort and estimated cost (≈) in US dollars. Hover over the model for the provider and model ID or the price for details. **Auto** names the model chosen for this task. **Default reasoning** means Radial Timeline sends no effort setting. **Reasoning off** means the request disables extended thinking. A local model has no API charge.
+
+Changing the scene selection, Summary length or linking method updates the estimate. When you add AI passage links to a Pulse, you see both requests and their total. Inquiry asks before sending a new question. Opening a saved answer costs nothing. Guided and Omnibus runs show the plan for the group.
+
+Prices are estimates. Scene batches use the selected text size and an allowance for each answer. Answer length, caching and retries can change the charge. An unavailable estimate means the input size or price is missing.
+
 ## What gets sent to the AI
 
 This section shows, for the active book, how much Inquiry and Gossamer send to the AI. Its title line names the book and its scene count.

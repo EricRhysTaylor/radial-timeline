@@ -93,39 +93,35 @@ function explainSummaryRefreshFailure(
     return raw || t('sceneAnalysis.synopsis.aiErrors.unknownPassFailure', { pass: passLabel });
 }
 
-export async function calculateSynopsisSceneCount(
+function selectedForSummary(scene: SceneData, plugin: RadialTimelinePlugin, mode: ProcessingMode, threshold: number): boolean {
+    const quality = classifySynopsis(scene.frontmatter.Summary, threshold);
+    let selected = false;
+    if (mode === 'synopsis-flagged') selected = isFlaggedForSummaryRefresh(scene);
+    else if (mode === 'synopsis-missing-weak') selected = quality === 'missing' || quality === 'weak' || isSummaryStale(scene, plugin);
+    else if (mode === 'synopsis-missing') selected = quality === 'missing';
+    else if (mode === 'synopsis-all') selected = true;
+    return selected;
+}
+
+async function summaryScenePaths(
     plugin: RadialTimelinePlugin,
     vault: Vault,
     mode: ProcessingMode,
-    weakThreshold?: number
-): Promise<number> {
+    weakThreshold?: number,
+    sizes?: number[]
+): Promise<string[]> {
     try {
         const scope = resolveSummaryRefreshScope(plugin);
-        if (scope.files.length === 0) return 0;
+        if (scope.files.length === 0) return [];
         const allScenes = await getAllSceneData(plugin, vault, { files: scope.files });
         const threshold = weakThreshold ?? plugin.settings.synopsisWeakThreshold ?? 75;
 
-        let count = 0;
-        for (const scene of allScenes) {
-            // Scene selection now targets the Summary field
-            const currentSummary = scene.frontmatter.Summary;
-            const quality = classifySynopsis(currentSummary, threshold);
-
-            if (mode === 'synopsis-flagged') {
-                if (isFlaggedForSummaryRefresh(scene)) count++;
-            } else if (mode === 'synopsis-missing-weak') {
-                // Enhanced: missing, weak, OR stale (Due date > last AI update)
-                if (quality === 'missing' || quality === 'weak' || isSummaryStale(scene, plugin)) count++;
-            } else if (mode === 'synopsis-missing') {
-                if (quality === 'missing') count++;
-            } else if (mode === 'synopsis-all') {
-                count++;
-            }
-        }
-        return count;
+        const selected = allScenes.sort(compareScenesByOrder).filter(scene => selectedForSummary(scene, plugin, mode, threshold));
+        if (sizes) for (const scene of selected) sizes.push(scene.body.length);
+        return selected.map(scene => scene.file.path);
     } catch (error) {
         console.error('Error calculating synopsis count:', error);
-        return 0;
+        return [];
     }
 }
 
@@ -153,7 +149,7 @@ export async function processSynopsisByManuscriptOrder(
     const modal = new SceneAnalysisProcessingModal(
         plugin.app,
         plugin,
-        (mode, weakThreshold) => calculateSynopsisSceneCount(plugin, vault, mode, weakThreshold),
+        (mode, weakThreshold, sizes) => summaryScenePaths(plugin, vault, mode, weakThreshold, sizes),
         async (mode, weakThreshold, targetWords, isResuming) => {
             await runSynopsisBatch(plugin, vault, mode, modal, weakThreshold, targetWords, isResuming);
         },
@@ -197,12 +193,7 @@ export async function runSynopsisBatch(
 
     // Scene selection targets Summary quality and freshness gates.
     const scenesToProcess = allScenes.filter(scene => {
-        const quality = classifySynopsis(scene.frontmatter.Summary, threshold);
-        let selected = false;
-        if (mode === 'synopsis-flagged') selected = isFlaggedForSummaryRefresh(scene);
-        else if (mode === 'synopsis-missing-weak') selected = quality === 'missing' || quality === 'weak' || isSummaryStale(scene, plugin);
-        else if (mode === 'synopsis-missing') selected = quality === 'missing';
-        else if (mode === 'synopsis-all') selected = true;
+        const selected = selectedForSummary(scene, plugin, mode, threshold);
         if (isResuming && modal.completedSceneInRun(scene.file.path)) return false;
         // A saved Summary may no longer match the original selection while its requested synopsis is pending.
         return selected || (isResuming && alsoUpdateSynopsis && modal.wroteSummaryInRun(scene.file.path));

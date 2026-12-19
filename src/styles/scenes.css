@@ -8,27 +8,18 @@
   text-shadow: none;
 }
 
-/* While the timeline is hovered, or a Timetable or Canvas hover spotlights a
-   scene on it, the other beat titles recede to a darker gray so the active
-   beat's white title stands out. */
-.radial-timeline-svg.scene-hover .rt-storybeat-title,
-.radial-timeline-svg.ert-scene-spotlight .rt-storybeat-title {
+/* Hover and linked views mute the other beats. Keep the active title
+   solid without adding a stroke or a filter to the hover path. */
+.radial-timeline-svg:is(.scene-hover, .ert-scene-spotlight) .rt-storybeat-title {
   fill: var(--text-faint);
 }
 
-.radial-timeline-svg.ert-scene-spotlight .rt-storybeat-title.rt-selected {
-  fill: var(--rt-color-empty);
-}
-
-/* Hover: emphasize story beat titles with a solid black background using stroke */
+.radial-timeline-svg.ert-scene-spotlight .rt-storybeat-title.rt-selected,
 .radial-timeline-container .rt-storybeat-title:hover,
 .radial-timeline-container .rt-scene-group.beats:hover .rt-storybeat-title,
 .rt-scene-group.rt-gossamer-hover .rt-storybeat-title,
-.radial-timeline-svg[data-gossamer-mode="true"] .rt-scene-group.beats:hover .rt-storybeat-title,
-.radial-timeline-svg[data-gossamer-mode="true"] .rt-scene-group[data-item-type="Beat"]:hover .rt-storybeat-title {
-  /* Hover cue is weight and fill only: no halo, no filter on the hover path. */
+.radial-timeline-svg[data-gossamer-mode="true"] .rt-scene-group:is(.beats, [data-item-type="Beat"]):hover .rt-storybeat-title {
   fill: var(--rt-color-empty);
-  font-weight: 700;
 }
 
 .radial-timeline-container .ert-chapter-marker {
@@ -58,28 +49,18 @@
   stroke-width: 1.4px;
 }
 
-.rt-number-square {
+/* Scene cells own hover, click and drag, including beneath query marks. */
+.rt-number-square, .rt-number-text, .rt-query-mark,
+.rt-subplot-dominance-flags, .rt-subplot-dominance-flag {
   pointer-events: none;
+}
+
+.rt-number-square {
   fill: var(--rt-color-empty);
   stroke: none;
   stroke-width: 0;
   paint-order: stroke fill;
   /* Draw stroke first, then fill covers inner half = "outside" border */
-}
-
-/* Number squares are NOT draggable - only scene cells are draggable */
-/* Keep pointer-events: none on number squares (default above) */
-
-/* Drag source outline */
-.number-square-group.rt-drag-source .rt-number-square {
-  stroke: var(--rt-number-stroke-color, var(--scene-color, var(--rt-accent-fallback)));
-  stroke-width: 10px;
-}
-
-/* Drop target outline - uses color from dragged source */
-.number-square-group.rt-drop-target .rt-number-square {
-  stroke: var(--rt-drag-stroke-color, var(--rt-number-stroke-color, var(--scene-color, var(--rt-accent-fallback))));
-  stroke-width: 10px;
 }
 
 /* ============================================
@@ -150,31 +131,40 @@
   visibility: hidden;
 }
 
-.rt-subplot-dominance-flags,
-.rt-subplot-dominance-flag {
-  pointer-events: none;
-}
-
-.rt-subplot-dominance-flag path {
-  shape-rendering: geometricPrecision;
-  vector-effect: non-scaling-stroke;
-  stroke-linejoin: round;
-}
-
 .rt-number-text {
   fill: var(--rt-legacy-black);
-  pointer-events: none;
   /* --rt-number-square-scale: the square's fitted size (fitNumberSquareScales), set on its group */
   font-size: calc(16px * var(--rt-number-font-scale, 1) * var(--rt-number-square-scale, 1));
 }
-
-/* .rt-scene-title.rt-selected carries no halo and no filter: rt-selected is
-   applied on every scene hover, and the title reads fine as it is. */
 
 .rt-number-text.rt-scene-is-open.rt-non-selected,
 .rt-number-text.rt-missing-when {
   fill: var(--rt-color-empty);
   opacity: 1;
+}
+
+/* Apply grades before the square states below. A missing date or edit can
+   replace the square fill while leaving the grade on the numeral. */
+:is(.rt-number-square, .rt-number-text).rt-grade-A {
+  fill: var(--rt-grade-a-color);
+}
+
+:is(.rt-number-square, .rt-number-text).rt-grade-B {
+  fill: var(--rt-grade-b-color);
+}
+
+:is(.rt-number-square, .rt-number-text).rt-grade-C {
+  fill: var(--rt-grade-c-color);
+}
+
+/* A plain grade has white text and a fitted border. Selection supplies its own stroke. */
+.rt-number-text:is(.rt-grade-A, .rt-grade-B, .rt-grade-C):where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected)) {
+  fill: var(--rt-color-empty);
+}
+
+.rt-number-square:is(.rt-grade-A, .rt-grade-B, .rt-grade-C):where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected, .rt-selected)) {
+  stroke: var(--rt-number-grade-border);
+  stroke-width: calc(2px * var(--rt-number-square-scale, 1));
 }
 
 .rt-number-square.rt-missing-when {
@@ -183,19 +173,11 @@
   stroke-width: 2px;
 }
 
-.rt-number-square.rt-selected {
-  transform: none;
-  stroke: var(--rt-number-stroke-color, var(--scene-color, var(--rt-accent-fallback)));
-}
-
+.rt-number-square.rt-selected,
 .rt-number-square.rt-scene-is-open.rt-selected {
+  transform: none;
+  stroke-width: 6px;
   stroke: var(--rt-number-stroke-color, var(--scene-color, var(--rt-accent-fallback)));
-  stroke-width: 6px;
-  fill: var(--interactive-accent, var(--rt-accent-fallback));
-}
-
-.rt-number-square.rt-selected:not(.rt-scene-is-open) {
-  stroke-width: 6px;
 }
 
 .rt-number-square.rt-non-selected,
@@ -205,34 +187,20 @@
   stroke-width: 0;
 }
 
-.rt-number-text.rt-selected {
-  font-weight: bold;
-}
-
-.rt-number-text.rt-non-selected {
-  fill: var(--rt-color-empty);
-}
-
-.rt-number-square.rt-scene-is-open {
-  fill: var(--interactive-accent, var(--rt-accent-fallback));
-}
-
 .rt-number-text.rt-scene-is-open {
   font-weight: normal;
-  fill: var(--rt-color-empty);
 }
 
+.rt-number-text.rt-selected,
 .rt-number-text.rt-scene-is-open.rt-selected {
-  fill: var(--rt-color-empty);
   font-weight: bold;
 }
 
-.rt-number-square.rt-search-result {
-  fill: var(--rt-color-search);
-}
-
-.rt-number-text.rt-search-result.rt-non-selected,
-.rt-number-text.rt-scene-is-open.rt-search-result.rt-non-selected {
+.rt-number-text.rt-non-selected,
+.rt-number-text.rt-scene-is-open,
+.rt-number-text.rt-scene-is-open.rt-selected,
+.rt-number-text.rt-scene-is-open.rt-search-result.rt-non-selected,
+.rt-number-text.rt-non-selected:is(.rt-search-result, .rt-grade-A, .rt-grade-B, .rt-grade-C) {
   fill: var(--rt-color-empty);
 }
 
@@ -240,22 +208,23 @@
   fill: var(--rt-legacy-black);
 }
 
-/* Search result squares stay yellow unless muted via rt-non-selected */
-.rt-number-square.rt-search-result.rt-selected {
-  fill: var(--rt-color-search);
-  stroke: var(--rt-legacy-warning);
-  stroke-width: 2px;
-}
-
 .rt-number-square.rt-has-edits {
   fill: var(--rt-color-muted-gray);
-  /* Light gray for pending edits */
 }
 
+.rt-number-square.rt-search-result,
+.rt-number-square.rt-search-result.rt-selected,
 .rt-number-square.rt-has-edits.rt-search-result {
   fill: var(--rt-color-search);
 }
 
+.rt-number-square.rt-search-result.rt-selected {
+  stroke: var(--rt-legacy-warning);
+  stroke-width: 2px;
+}
+
+.rt-number-square.rt-scene-is-open,
+.rt-number-square.rt-scene-is-open.rt-selected,
 .rt-number-square.rt-has-edits.rt-scene-is-open {
   fill: var(--interactive-accent, var(--rt-accent-fallback));
 }
@@ -268,62 +237,28 @@
 /* Dynamic color elements */
 [data-item-type="subplot"],
 [data-item-type="character"] {
-  stroke: white;
+  stroke: var(--ert-color-white);
   stroke-width: 0.07em;
   paint-order: stroke;
 }
 
-/* ============================================
-   SUBPLOT DOMINANCE FLAGS (TRIANGLES) BEHAVIOR
-   ============================================ */
-
-/* Default shown state - uses darker/saturated version of subplot color */
-.rt-subplot-dominance-flag.is-shown path {
-  /* Darken the subplot color for visibility; no filter inside the timeline SVG. */
-  fill: color-mix(in srgb, var(--flag-color), black 25%);
-}
-
-/* Hidden state - uses same gray as non-selected number squares */
-.rt-subplot-dominance-flag.is-hidden path {
+/* Shared scenes use a darkened subplot color on the dominant ring and
+   the muted square color on rings where the scene is hidden. */
+.rt-subplot-dominance-flag path {
+  shape-rendering: geometricPrecision;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
   fill: var(--rt-color-empty-selected);
 }
 
-/* Hide triangles in most modes - only show in base narrative view */
+.rt-subplot-dominance-flag.is-shown path {
+  fill: color-mix(in srgb, var(--flag-color), var(--rt-legacy-black) 25%);
+}
+
+/* Comparison modes and scene hover hide the whole flag. */
 .radial-timeline-svg:is([data-mode="progress"], [data-gossamer-mode="true"],
     [data-shift-mode="active"], [data-shift-mode="alien"], [data-runtime-view="true"], .scene-hover) .rt-subplot-dominance-flag {
   display: none;
-}
-
-/* Keep the grade colors off open tabs. The square and numeral have
-   different exceptions for edits, search hits and missing dates. */
-.rt-number-text.rt-grade-A:where(:not(.rt-scene-is-open)),
-.rt-number-square.rt-grade-A:where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected)) {
-  fill: var(--rt-grade-a-color);
-}
-
-.rt-number-text.rt-grade-B:where(:not(.rt-scene-is-open)),
-.rt-number-square.rt-grade-B:where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected)) {
-  fill: var(--rt-grade-b-color);
-}
-
-.rt-number-text.rt-grade-C:where(:not(.rt-scene-is-open)),
-.rt-number-square.rt-grade-C:where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected)) {
-  fill: var(--rt-grade-c-color);
-}
-
-/* Grade Non-Selected (Reset to white) */
-.rt-number-text.rt-non-selected:is(.rt-grade-A, .rt-grade-B, .rt-grade-C) {
-  fill: var(--rt-color-empty);
-}
-
-/* Low specificity lets hover and comparison modes mute graded numbers. */
-.rt-number-square:is(.rt-grade-A, .rt-grade-B, .rt-grade-C):where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected, .rt-selected)) {
-  stroke: var(--rt-number-grade-border);
-  stroke-width: calc(2px * var(--rt-number-square-scale, 1));
-}
-
-.rt-number-text:is(.rt-grade-A, .rt-grade-B, .rt-grade-C):where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected)) {
-  fill: var(--rt-color-empty);
 }
 
 /* A Timetable lens or coloring ([data-timetable-overlay]): the scenes it lights
@@ -331,12 +266,14 @@
    The overlay pass marks each receding element with its role
    (data-timetable-recede); lit scenes carry none. Separate from hover's
    rt-non-selected, which hover clears. */
-.radial-timeline-container .radial-timeline-svg[data-timetable-overlay] [data-timetable-recede="scene"],
-.radial-timeline-container .radial-timeline-svg[data-timetable-overlay] [data-timetable-recede="title"] {
+.radial-timeline-container .radial-timeline-svg[data-timetable-overlay] :is([data-timetable-recede="scene"], [data-timetable-recede="title"]),
+.radial-timeline-svg[data-timetable-overlay] [data-timetable-recede="void"] {
   opacity: 0.15;
 }
 
-.radial-timeline-container .radial-timeline-svg[data-timetable-overlay] [data-timetable-recede="scene"] [data-timetable-recede="cell"] {
+.radial-timeline-container .radial-timeline-svg[data-timetable-overlay] [data-timetable-recede="scene"] [data-timetable-recede="cell"],
+.radial-timeline-svg[data-timetable-overlay] [data-timetable-recede="void"],
+.radial-timeline-container .radial-timeline-svg[data-timetable-overlay] [data-timetable-recede="square"] {
   fill: var(--interactive-normal);
 }
 
@@ -345,39 +282,26 @@
   opacity: 1;
 }
 
-.radial-timeline-svg[data-timetable-overlay] [data-timetable-recede="void"] {
-  fill: var(--interactive-normal);
-  opacity: 0.15;
-}
-
 .radial-timeline-container .radial-timeline-svg[data-timetable-overlay] [data-timetable-recede="square"] {
-  fill: var(--interactive-normal);
   stroke: none;
 }
 
 .radial-timeline-container .radial-timeline-svg[data-timetable-overlay] [data-timetable-recede="number"] {
   fill: var(--text-muted);
-  opacity: 0.25;
 }
 
 .radial-timeline-svg[data-timetable-overlay] [data-timetable-recede="label"] {
   opacity: 0;
 }
 
+.radial-timeline-container .radial-timeline-svg[data-timetable-overlay] [data-timetable-recede="number"],
 .radial-timeline-svg[data-timetable-overlay] [data-timetable-recede="line"] {
   opacity: 0.25;
 }
 
-/* Open author queries (%%query: …%%): a dot on the corner of the scene's number square. */
-/* An open author query: the Timetable's question bubble, white with a dark outline so it
-   reads on any scene color (a dot in a cell too small for it). Like the number squares, it
-   lets the pointer through to the cell. */
-.rt-query-mark {
-  pointer-events: none;
-}
-
+/* Open author queries use a bubble or, in a narrow cell, a dot. */
 .radial-timeline-svg[data-mode="chronologue"][data-shift-mode] .rt-query-mark {
-    display: none;
+  display: none;
 }
 
 .rt-query-icon {
@@ -385,12 +309,11 @@
   overflow: visible;
 }
 
-.rt-query-icon > path:first-child {
+.rt-query-icon > path:first-child, .rt-query-dot {
   fill: var(--rt-color-empty);
 }
 
 .rt-query-dot {
-  fill: var(--rt-color-empty);
   stroke: var(--rt-legacy-black);
   stroke-width: 2px;
 }
@@ -432,9 +355,6 @@
 .ert-preview-section .ert-preview-clipped,
 .ert-reference-hint > .ert-preview-clipped {
   visibility: hidden;
-}
-.ert-preview-section .ert-reference-line[data-field=synopsis] {
-  text-wrap: pretty;
 }
 .ert-preview-section .ert-reference-line[data-field=title] {
   font-size: 1.72em;
@@ -550,27 +470,27 @@
   left: auto;
   right: var(--ert-inset);
 }
-:is(.ert-reference-bar, .ert-reference-search, .ert-reference-query) {
+:is(.ert-reference-bar, .ert-reference-search, .ert-reference-query, .ert-pulse-title, .ert-pulse-pages) {
   display: flex;
   align-items: center;
 }
 .ert-reference-bar, .ert-reference-search {
-  margin-bottom: calc(var(--size-4-2) + var(--size-2-1));
+  margin-bottom: var(--ert-gap-cozy);
 }
 .ert-reference-bar, .ert-reference-query {
-  gap: var(--size-4-1);
+  gap: var(--ert-gap-xs);
   font-size: var(--ert-control-font-size);
   color: var(--text-muted);
 }
-.ert-reference-bar {
+.ert-reference-bar, .ert-pulse-title {
   flex-wrap: wrap;
 }
 
-.ert-reference-bar > span {
+.ert-reference-bar > span, .ert-reference-clock strong, .ert-reference-hint {
   white-space: nowrap;
 }
 .ert-reference-bar button, .ert-reference-search > button {
-  gap: var(--size-4-1);
+  gap: var(--ert-gap-xs);
   flex: none;
 }
 .ert-reference-bar button:is(:disabled, [aria-disabled=true]) {
@@ -582,13 +502,13 @@
   gap: inherit;
   margin-left: auto;
 }
-.ert-reference-search button[aria-pressed=true] {
+.ert-reference-passage button.clickable-icon, .ert-reference-search button[aria-pressed=true] {
   color: var(--text-accent);
 }
 .ert-reference-search {
-  gap: var(--size-2-3);
+  gap: var(--ert-gap-tight);
 }
-.ert-reference-search > button {
+.ert-reference-passage button.clickable-icon, .ert-reference-search > button {
   font-size: var(--ert-control-font-size);
 }
 .ert-reference-open svg {
@@ -602,7 +522,7 @@
   .ert-reference-bar button.clickable-icon {
     min-width: 24px;
     padding: var(--ert-card-space-xs);
-    gap: var(--size-2-1);
+    gap: var(--ert-gap-2xs);
     width: 24px;
     height: 28px;
   }
@@ -714,9 +634,8 @@
 }
 .ert-reference-clock strong {
   text-align: end;
-  white-space: nowrap;
 }
-.ert-reference-clock > span:first-child svg {
+.ert-reference-clock > span:first-child svg, .ert-reference-body .ert-reference-notice-icon svg {
   color: currentColor;
 }
 .ert-reference-position::before {
@@ -761,7 +680,8 @@
   margin: 0.5em 0 0.35em;
   white-space: pre-line;
 }
-.ert-reference-line[data-field=book] + [data-field=purpose], .ert-reference-reason {
+.ert-reference-line[data-field=book] + [data-field=purpose], .ert-reference-reason,
+.ert-reference-more, .ert-reference-hint, .ert-pulse-finding {
   color: var(--text-muted);
 }
 .ert-reference-fields {
@@ -797,28 +717,26 @@
   padding-top: 0.65em;
   border-top: 1px solid var(--ert-panel-border);
 }
-.ert-reference-note strong, .ert-reference-notice-copy > span:only-child {
+.ert-reference-note strong, .ert-reference-notice strong, .ert-reference-notice-copy > span:only-child {
   color: var(--text-normal);
 }
 .ert-reference-pulse {
   --ert-pulse-ink: var(--rt-legacy-black);
-  color: var(--text-normal);
 }
 .theme-dark .ert-reference-pulse {
   --ert-pulse-ink: var(--rt-color-empty);
 }
 .ert-pulse-title {
-  display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: var(--size-4-1);
-  flex-wrap: wrap;
+  gap: var(--ert-gap-xs);
+}
+.ert-reference-pulse :is(.ert-pulse-lookup, .ert-pulse-passage) {
+  color: var(--text-muted);
+  --icon-size: var(--ert-control-font-size);
 }
 .ert-pulse-title .ert-pulse-lookup {
-  gap: var(--size-4-1);
+  gap: inherit;
   font-size: var(--font-ui-smaller);
-  color: var(--text-muted);
-  --icon-size: var(--font-ui-small);
 }
 .ert-pulse-title .ert-pulse-lookup > span:first-child {
   display: inline-flex;
@@ -834,7 +752,7 @@
 .ert-pulse-title .ert-pulse-lookup:is(:hover, :focus-visible) {
   color: var(--text-accent);
 }
-.ert-reference-pulse .ert-pulse-heading {
+.ert-reference-pulse .ert-pulse-heading, .ert-pulse-symbol {
   font-weight: var(--font-bold);
 }
 .ert-reference-pulse details {
@@ -848,7 +766,6 @@
   align-items: start;
   gap: 0.45em;
   padding-block: 0.43em;
-  color: var(--text-normal);
   font-weight: var(--font-normal);
   line-height: 1.38;
 }
@@ -858,7 +775,7 @@
 }
 .ert-reference-pulse summary:focus-visible {
   outline: 1px solid var(--text-muted);
-  outline-offset: 2px;
+  outline-offset: var(--ert-gap-2xs);
 }
 .ert-reference-pulse summary::after {
   content: "";
@@ -877,8 +794,6 @@
   border-color: var(--text-normal);
 }
 .ert-pulse-pages {
-  display: flex;
-  align-items: center;
   justify-content: center;
   height: 1.38em;
   gap: 0.1em;
@@ -913,7 +828,6 @@
   place-items: center;
   width: 1.48em;
   height: 1.42em;
-  font-weight: var(--font-bold);
   line-height: 1;
   color: var(--text-normal);
 }
@@ -943,7 +857,7 @@
 .ert-pulse-copy {
   grid-column: 3;
 }
-.ert-pulse-copy > strong {
+.ert-pulse-copy > strong, .ert-reference-hint .ert-welcome-keycap {
   font-weight: var(--font-semibold);
 }
 .ert-pulse-copy > span:not(.ert-pulse-passages) {
@@ -952,7 +866,6 @@
   color: var(--text-muted);
 }
 .ert-pulse-finding {
-  color: var(--text-muted);
   padding-block: 0.22em;
 }
 .ert-pulse-finding .ert-pulse-copy {
@@ -967,9 +880,9 @@
 }
 .ert-pulse-passages {
   display: inline-flex;
-  gap: var(--size-2-1);
+  gap: var(--ert-gap-2xs);
   float: inline-end;
-  margin-inline-start: var(--size-4-1);
+  margin-inline-start: var(--ert-gap-xs);
 }
 .ert-pulse-section > .ert-pulse-passages {
   position: absolute;
@@ -980,14 +893,12 @@
 .ert-pulse-section > .ert-pulse-passages + details > summary strong,
 .ert-pulse-section > .ert-pulse-passages + .ert-pulse-row strong {
   display: block;
-  padding-inline-end: calc(2 * var(--size-4-6) + var(--size-2-1) + var(--size-4-1));
+  padding-inline-end: calc(2 * var(--size-4-6) + var(--ert-gap-2xs) + var(--ert-gap-xs));
 }
 .ert-pulse-passages .ert-pulse-passage {
   width: var(--size-4-6);
   height: var(--size-4-6);
   padding: 0;
-  color: var(--text-muted);
-  --icon-size: var(--font-ui-small);
 }
 .ert-pulse-passages .ert-pulse-passage:is(:hover, :focus-visible, [aria-current]) {
   color: var(--text-accent);
@@ -998,23 +909,20 @@
 }
 .ert-preview-pulse .ert-pulse-symbol {
   margin-inline-end: 0.3em;
-  vertical-align: baseline;
 }
 /* A notice (what's wrong with the scene's time, and what to do) is never cut: it wraps in full. */
+.ert-scene-details:not(.is-pinned) .ert-reference-line[data-field="synopsis"],
 .ert-scene-details:not(.is-pinned) :is(.ert-reference-prop > span:last-child, .ert-reference-note) {
   display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
-.ert-scene-details:not(.is-pinned) .ert-reference-line[data-field=synopsis] {
-  display: -webkit-box;
+.ert-scene-details:not(.is-pinned) .ert-reference-line[data-field="synopsis"] {
   -webkit-line-clamp: 5;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  text-wrap: pretty;
 }
 .ert-reference-more {
-  color: var(--text-muted);
   font-size: 0.86em;
 }
 .ert-reference-more:not(:empty) {
@@ -1028,16 +936,13 @@
 }
 
 .ert-reference-hint {
-  color: var(--text-muted);
   font-size: max(9px, 0.74em);
-  white-space: nowrap;
 }
 .ert-reference-hint-backing {
   z-index: -1;
   width: 1px;
   height: 1px;
   overflow: visible;
-  pointer-events: none;
 }
 .ert-reference-hint-backing > path {
   fill: none;
@@ -1053,7 +958,6 @@
 }
 .ert-reference-hint .ert-welcome-keycap {
   font-size: 1em;
-  font-weight: var(--font-semibold);
   border-color: var(--background-modifier-border-hover);
   box-shadow: none;
 }
@@ -1083,29 +987,25 @@
   display: flex;
   align-items: flex-start;
   gap: 0.5em;
-  margin-block: 0.24em;
   color: var(--text-muted);
 }
-.ert-reference-notices .ert-reference-notice {
-  margin-block: 0;
-}
 .ert-reference-notice[data-field] {
+  margin-block: 0.24em;
   font-size: 0.92em;
   font-variant-numeric: tabular-nums;
 }
-.ert-reference-notice-icon {
+.ert-reference-notice-icon, .ert-reference-score {
   flex: none;
+}
+.ert-reference-notice-icon {
   display: inline-flex;
   align-items: center;
   height: 1lh;
 }
-.ert-reference-body .ert-reference-notice-icon svg {
-  color: currentColor;
-}
 .ert-reference-notice strong {
-  color: var(--text-normal);
   font-weight: var(--font-semibold);
-}/* Pending Edits: each line is the edit itself. One from Inquiry starts with a
+}
+/* Pending Edits: each line is the edit itself. One from Inquiry starts with a
    small Inquiry tag in place of the brief's link (Eric, 2026-12-16). */
 .ert-pending-edit ~ .ert-pending-edit {
   display: block;
@@ -1115,7 +1015,7 @@
   display: inline-block;
   margin-inline-end: 0.45em;
   padding: 0 0.4em;
-  border: 1px solid var(--background-modifier-border);
+  border: 1px solid var(--ert-panel-border);
   border-radius: var(--radius-s);
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
@@ -1129,8 +1029,8 @@ a.ert-pending-source:hover {
 }
 .ert-reference-notice.is-fix :is(.ert-reference-notice-icon, strong) {
   color: var(--text-warning);
-}.ert-reference-score {
-  flex: none;
+}
+.ert-reference-score {
   min-width: 2.2em;
   padding: 0.08em 0.4em;
   border-radius: var(--radius-s);
@@ -1151,46 +1051,43 @@ a.ert-pending-source:hover {
   stroke: var(--background-primary);
   stroke-width: 1.25px;
   paint-order: stroke fill;
-  pointer-events: none;
-  vector-effect: non-scaling-stroke;
 }
 .radial-timeline-container[data-ert-preview="pinned"] .rt-scene-group:hover .rt-scene-title,
 .radial-timeline-container[data-ert-preview="pinned"] :is([data-mode=narrative], [data-mode=progress]) .rt-scene-title.rt-selected,
 .radial-timeline-container[data-ert-preview="pinned"] [data-mode=chronologue] .rt-scene-title-use.rt-selected {
   font-weight: var(--font-bold);
 }
+.ert-reference-pin, .radial-timeline-svg .ert-scene-companion {
+  pointer-events: none;
+  vector-effect: non-scaling-stroke;
+}
 .ert-scene-expansion-outline {
   pointer-events: none;
 }
-.ert-scene-expansion-outline > path {
+.ert-scene-expansion-outline > path, .radial-timeline-svg .ert-scene-companion {
   fill: none;
   stroke: var(--text-normal);
+}
+.ert-scene-expansion-outline > path {
+  vector-effect: non-scaling-stroke;
   stroke-width: 1px;
   stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
 }
 .radial-timeline-svg .ert-scene-companion {
-  fill: none;
-  pointer-events: none;
-  stroke: var(--text-normal);
   stroke-width: 2px;
   stroke-dasharray: none;
-  vector-effect: non-scaling-stroke;
 }
 .ert-reference-passage > div {
   padding-inline-start: 0.8em;
   margin-block: 0.6em;
-  border-inline-start: 2px solid var(--background-modifier-border);
-}
-.ert-reference-passage button.clickable-icon {
-  color: var(--text-accent);
-  font-size: var(--ert-control-font-size);
+  border-inline-start: 2px solid var(--ert-panel-border);
 }
 
 /* A faded wheel follows the theme, including the arc under the text.
    The backdrop ring mutes with the scenes: it is a ring of scenes too
    (Eric, 2026-12-14: "make it dark gray like the scenes"). */
 .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-scene-path.rt-non-selected:not(.rt-backdrop-segment),
+.radial-timeline-svg.scene-hover .rt-void-cell,
 .radial-timeline-svg.scene-hover.rt-global-fade .rt-scene-path:not(.rt-selected):not(.rt-backdrop-segment),
 .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-backdrop-segment:not(:hover) {
   fill: var(--background-secondary);
@@ -1206,6 +1103,7 @@ a.ert-pending-source:hover {
   stroke: var(--background-modifier-border);
 }
 .radial-timeline-svg.scene-hover .rt-scene-title.rt-non-selected,
+.radial-timeline-svg.scene-hover .rt-number-text.rt-non-selected,
 .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-scene-group[data-item-type="Backdrop"]:not(:hover) .rt-backdrop-label {
   fill: var(--text-muted);
 }
@@ -1250,23 +1148,11 @@ a.ert-pending-source:hover {
   opacity: 0.3;
 }
 
-.radial-timeline-svg.scene-hover .rt-void-cell {
-  fill: var(--background-secondary);
-  stroke: var(--background-modifier-border);
-}
 .radial-timeline-svg.scene-hover .rt-number-square.rt-non-selected {
   fill: var(--background-modifier-border);
 }
-.radial-timeline-svg.scene-hover .rt-number-text.rt-non-selected {
-  fill: var(--text-muted);
-}
 
-/* Passage lookup keeps the selected manuscript pages in view before the AI search. */
-.ert-modal--pulse-passages .ert-modal-header {
-    display: flex;
-    align-items: center;
-    gap: var(--size-4-3);
-}
+/* Pulse passage lookup uses the zoned header and standard body stack. */
 .ert-modal--pulse-passages .ert-passage-quote {
     display: grid;
     place-items: center;
@@ -1276,52 +1162,44 @@ a.ert-pending-source:hover {
     color: var(--text-accent);
     background: var(--background-modifier-active-hover);
 }
-.ert-modal--pulse-passages .ert-passage-preview {
-    gap: var(--size-4-4);
-}
 .ert-modal--pulse-passages .ert-passage-preview p {
-    margin: 0;
     line-height: 1.5;
 }
 .ert-modal--pulse-passages .ert-passage-scenes {
-    margin: 0;
-    padding: 0;
-    list-style: none;
     border-radius: var(--radius-m);
     background: var(--background-secondary);
-    border: 1px solid var(--background-modifier-border);
+    border: 1px solid var(--ert-panel-border);
 }
 .ert-modal--pulse-passages .ert-passage-scenes li {
-    display: flex;
     justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--size-4-2);
-    padding: calc(var(--size-4-2) + var(--size-2-1)) calc(var(--size-4-3) + var(--size-2-1));
+    padding: var(--ert-pad-cozy) var(--ert-pad-loose);
     font-size: var(--font-ui-medium);
     font-weight: var(--font-medium);
     overflow-wrap: anywhere;
 }
 .ert-modal--pulse-passages .ert-passage-scenes li + li {
-    border-top: 1px solid var(--background-modifier-border);
+    border-top: 1px solid var(--ert-panel-border);
 }
 .ert-modal--pulse-passages .ert-passage-scenes svg {
-    display: block;
-    color: var(--text-muted);
-    width: 16px;
-    height: 16px;
-}
-.ert-modal--pulse-passages .ert-passage-disclosure {
-    font-size: var(--font-ui-small);
     color: var(--text-muted);
 }
-
-.ert-modal--pulse-passages .ert-passage-picker {
+.ert-modal--pulse-passages :is(.ert-passage-disclosure, .ert-passage-source) {
+    font-size: var(--ert-control-font-size);
+    color: var(--text-muted);
+}
+.ert-modal--pulse-passages .ert-passage-source {
+    font-weight: var(--font-normal);
+    text-align: end;
+    max-width: 63%;
+}
+.ert-modal--pulse-passages :is(.ert-passage-field, .ert-passage-picker) {
     display: flex;
     align-items: center;
+    gap: var(--ert-gap-sm);
+}
+.ert-modal--pulse-passages .ert-passage-picker {
+    gap: var(--ert-gap-xs);
     min-width: 0;
-    max-width: 100%;
-    gap: var(--size-4-1);
 }
 .ert-modal--pulse-passages .ert-passage-picker select {
     min-width: 0;
@@ -1329,20 +1207,7 @@ a.ert-pending-source:hover {
 .ert-modal--pulse-passages .ert-passage-check {
     flex-shrink: 0;
 }
-.ert-modal--pulse-passages .ert-passage-field {
-    display: flex;
-    align-items: center;
-    gap: var(--size-4-2);
-}
-.ert-modal--pulse-passages .ert-passage-source {
-    color: var(--text-muted);
-    font-weight: var(--font-normal);
-    font-size: var(--font-ui-small);
-    overflow-wrap: anywhere;
-    text-align: end;
-    max-width: 63%;
-}
-.ert-modal--pulse-passages .ert-passage-scenes select {
+.ert-modal--pulse-passages .ert-passage-scenes :is(.ert-passage-picker, select) {
     max-width: 100%;
 }
 .ert-modal--pulse-passages progress {

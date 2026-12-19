@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { TFile } from 'obsidian';
+import { cascade, cascadeNode } from '../../tests/helpers/cssCascade';
 import { RadialTimelineView } from '../view/TimeLineView';
 import type RadialTimelinePlugin from '../main';
 
@@ -103,18 +104,21 @@ describe('Timeline CSS has no :has() rules', () => {
     });
 
     it("still dims Shift's hovered and locked scenes under the panel", () => {
-        // Class, attribute and pseudo-class count; the selectors compared have no ids.
-        const specificity = (selector: string) =>
-            (selector.replace(/\[[^\]]*\]/g, ' [a] ').match(/\.[\w-]+|\[a\]|:(?!:)[\w-]+/g) ?? []).length;
-        const scenes = css('scenes.css');
-        const timeline = css('timeline.css');
-        const dim = scenes.match(/([^{}]+)\{\s*opacity: 0\.13;/)![1].split(',').map(s => s.trim());
-        const shift = timeline.match(/([^{}]+)\{\s*opacity: 1;\s*transition: none;/)![1].split(',').map(s => s.trim());
-        expect(shift).toContain('.radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Scene"].rt-shift-locked');
-        const strongestShift = Math.max(...shift.map(specificity));
-        for (const selector of dim) expect(specificity(selector)).toBeGreaterThanOrEqual(strongestShift);
-        // A tie goes to the later file.
-        const bundle = readFileSync(resolve(__dirname, '../../scripts/bundle-css.mjs'), 'utf8');
-        expect(bundle.indexOf("'scenes.css'")).toBeGreaterThan(bundle.indexOf("'timeline.css'"));
+        // Run the bundled rules so :is() specificity and file order both count.
+        const svg = {
+            ...cascadeNode('svg', 'radial-timeline-svg'),
+            attributes: { 'data-shift-mode': 'active', 'data-ert-preview-sides': 'true' },
+        };
+        for (const side of ['left', 'right']) {
+            const host = { ...cascadeNode('div', 'radial-timeline-container'), attributes: { 'data-ert-preview': side } };
+            for (const state of ['rt-shift-hover', 'rt-shift-locked']) {
+                const opacity = (position: string) => cascade([host, svg, {
+                    ...cascadeNode('g', 'rt-scene-group', state),
+                    attributes: { 'data-item-type': 'Scene', 'data-ert-preview-side': position },
+                }], ['opacity']).won.opacity;
+                expect(opacity(side)).toBe('0.13');
+                expect(opacity(side === 'left' ? 'right' : 'left')).toBe('1');
+            }
+        }
     });
 });

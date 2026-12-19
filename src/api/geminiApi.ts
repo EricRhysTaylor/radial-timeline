@@ -171,7 +171,15 @@ export function sanitizeGeminiSchema(schema: unknown): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(source)) {
     if (!GEMINI_SCHEMA_SUPPORTED_KEYS.has(key)) continue;
-    if (key === 'properties' && value && typeof value === 'object') {
+    // Gemini uses a single OpenAPI type with a separate nullable flag.
+    if (key === 'type' && Array.isArray(value) && value.length === 2 && value.includes('null')) {
+      out.type = value.find(type => type !== 'null');
+      out.nullable = true;
+    } else if (key === 'enum' && Array.isArray(value) && value.includes('')) {
+      // Date audit needs "" for a clean scene. Google rejects that enum value.
+      // Keep the allowed values in the prompt and validate them in the parser.
+      continue;
+    } else if (key === 'properties' && value && typeof value === 'object') {
       const props: Record<string, unknown> = {};
       for (const [propKey, propValue] of Object.entries(value as Record<string, unknown>)) {
         props[propKey] = sanitizeGeminiSchema(propValue);

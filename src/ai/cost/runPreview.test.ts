@@ -4,7 +4,7 @@ import { FakeElement } from '../../../tests/mocks/fakeDom';
 import type RadialTimelinePlugin from '../../main';
 import { buildDefaultAiSettings } from '../settings/aiSettings';
 import { estimateCorpusCost } from './estimateCorpusCost';
-import { previewPrice, previewRun, sceneCalls, showRunPreview } from './runPreview';
+import { gossamerPlan, previewPrice, previewRun, sceneCalls, showRunPreview } from './runPreview';
 
 vi.mock('../../utils/domTooltip', () => ({ setTooltip: vi.fn() }));
 
@@ -47,6 +47,38 @@ describe('What the author approves before a run', () => {
         expect(previewRun(plugin, 'PassageLookup', links, 'hydrogen')?.modelId).toBe('gemini-4-hydrogen');
         expect(previewRun(plugin, 'PassageLookup', links, 'script')).toBeNull();
         expect(render()).toBe('');
+    });
+
+    it.each([
+        // Reproduce prompt sizes and UTF-8 costs without storing either manuscript.
+        ['Pride and Prejudice', 698992, 4287, 7, 1.956476],
+        ['The Tidewater Ledger', 52361, 29, 0, 0.193248]
+    ] as const)('estimates a fresh Opus Gossamer run on %s within five percent', (_, chars, nonAscii, accents, billed) => {
+        const { plugin } = fixture();
+        const userPrompt = 'a'.repeat(chars - nonAscii) + '’'.repeat(nonAscii - accents) + 'é'.repeat(accents);
+        const plan = gossamerPlan({ userPrompt }, 15);
+        const preview = previewRun(plugin, 'Gossamer', plan)!;
+        expect(preview.modelId).toBe('claude-opus-5-5');
+        expect(preview.costUSD).toBeTypeOf('number');
+        expect(Math.abs(preview.costUSD! / billed - 1)).toBeLessThan(0.05);
+    });
+
+    it('reprices the same Gossamer plan after a model change and keeps Unicode and schema overhead', () => {
+        const { aiSettings, plugin } = fixture();
+        const plan = gossamerPlan({ systemPrompt: 'abc', userPrompt: 'abc漢', jsonSchema: { type: 'string' } }, 15);
+        expect(plan('claude-opus-5-5')).toEqual([{ inputTokens: 11, outputTokens: 2250 }]);
+        expect(plan('claude-haiku-5-5')).toEqual([{ inputTokens: 11, outputTokens: 4250 }]);
+        expect(plan('gemini-4-carbon')).toEqual([{ inputTokens: 9, outputTokens: 4250 }]);
+        aiSettings.modelPolicy = { type: 'pinned', pinnedAlias: 'claude-haiku-5-5' };
+        expect(previewRun(plugin, 'Gossamer', plan)).toEqual(previewRun(plugin, 'Gossamer', plan('claude-haiku-5-5')));
+    });
+
+    it('includes the first one-hour manuscript write in the Opus Gossamer preview', () => {
+        const { plugin } = fixture();
+        const calls = [{ inputTokens: 239579, outputTokens: 2042 }];
+        // Pride and Prejudice certification: all but 249 input tokens went to the cache.
+        expect(previewRun(plugin, 'Gossamer', calls)?.costUSD).toBeCloseTo(1.956476, 2);
+        expect(previewRun(plugin, 'PulseAnalysis', calls)?.costUSD).toBeCloseTo(0.999156, 4);
     });
 
     it('leaves the model name in the link picker and the billing note in hover help', () => {

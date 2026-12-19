@@ -29,7 +29,7 @@ import { buildGossamerCacheWindow, getGossamerCacheContext, recordGossamerCacheW
 import { validateAiSettings } from './ai/settings/validateAiSettings';
 import { buildDefaultAiSettings } from './ai/settings/aiSettings';
 import { unwrapStructuredEnvelope } from './ai/structuredResponseUnwrap';
-import { AiRunStoppedAfterPaidCallError, getAIClient } from './ai/runtime/aiClient';
+import { AiRunStoppedAfterPaidCallError, compileRequestPrompt, getAIClient } from './ai/runtime/aiClient';
 import { featureRequiredCapabilities } from './ai/runtime/featureCapabilities';
 import { buildGossamerLogFailureNotes } from './gossamer/logFailureNotes';
 import {
@@ -58,6 +58,7 @@ import { assertSceneSourcesUnchanged } from './sceneAnalysis/data';
 import { logCountingForensics } from './ai/diagnostics/countingForensics';
 import { toBeatModelMatchKey } from './utils/beatsInputNormalize';
 import { getActiveFrontmatterMappings, asBeatFrontmatter, readBeatPurpose } from './utils/frontmatter';
+import { gossamerPlan } from './ai/cost/runPreview';
 import { estimateTokensFromChars } from './ai/estimates';
 import { estimateGossamerRunMs } from './gossamer/runTiming';
 import type { RunDurationEstimate } from './utils/simulatedProgress';
@@ -1397,10 +1398,10 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
       signal: confirmSignal,
       manuscriptText: evidenceDocument.text
     });
-    manuscriptInfo.requestTokens = estimateTokensFromChars([
-      confirmRequest.featureModeInstructions, confirmRequest.projectContext, confirmRequest.userInput,
-      confirmRequest.userQuestion, JSON.stringify(confirmRequest.responseSchema)
-    ].join('\n').length) + FORECAST_PROMPT_OVERHEAD_TOKENS;
+    const { systemPrompt, userPrompt } = compileRequestPrompt(plugin, confirmRequest);
+    manuscriptInfo.previewPlan = gossamerPlan({
+      systemPrompt, userPrompt, jsonSchema: confirmRequest.responseSchema
+    }, beats.length);
     const priorReadingAt = findPriorGossamerReading(plugin, confirmSignal, confirmRequest);
     modal.setCacheWindow(resolveGossamerCacheWindow(
       plugin.gossamerCacheWindows, getGossamerCacheContext(plugin.settings), Date.now(), confirmRequest

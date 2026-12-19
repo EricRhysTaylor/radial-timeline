@@ -2512,7 +2512,6 @@ export const fr: DeepPartial<TranslationKeys> = {
         "label": {
             "description": "When : {{when}} · Duration : {{duration}}",
             "notSet": "Non défini",
-            "sunMoon": "Le soleil ou la lune indique l'heure d'horloge (jour : 06:00–18:00), pas le lever ni le coucher du soleil locaux.",
             "whenNotSet": "When non défini",
             "undatedAfter": "Non daté · suit {{scene}} dans l'ordre narratif.",
             "undatedBefore": "Non daté · précède {{scene}} dans l'ordre narratif.",

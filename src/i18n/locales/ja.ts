@@ -2506,7 +2506,6 @@ export const ja: DeepPartial<TranslationKeys> = {
         label: {
             description: 'When: {{when}} · Duration: {{duration}}',
             notSet: '未設定',
-            sunMoon: '太陽/月は時計上の時間帯（昼: 06:00–18:00）を示し、現地の日の出・日の入りではありません。',
             whenNotSet: 'When 未設定',
             undatedAfter: '日付未設定 · 物語順で {{scene}} の後に続きます。',
             undatedBefore: '日付未設定 · 物語順で {{scene}} の前にあります。',

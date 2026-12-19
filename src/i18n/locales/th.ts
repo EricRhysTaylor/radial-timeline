@@ -2512,7 +2512,6 @@ export const th: DeepPartial<TranslationKeys> = {
         "label": {
             "description": "When: {{when}} · Duration: {{duration}}",
             "notSet": "ไม่ได้ตั้งค่า",
-            "sunMoon": "ดวงอาทิตย์/ดวงจันทร์แสดงเวลาตามนาฬิกา (กลางวัน: 06:00–18:00) ไม่ใช่เวลาพระอาทิตย์ขึ้นหรือตกในท้องถิ่น",
             "whenNotSet": "ไม่ได้ตั้งค่า When",
             "undatedAfter": "ไม่มีวันที่ · อยู่ถัดจาก {{scene}} ตามลำดับการเล่าเรื่อง",
             "undatedBefore": "ไม่มีวันที่ · อยู่ก่อน {{scene}} ตามลำดับการเล่าเรื่อง",

@@ -2605,6 +2605,8 @@ export const en = {
         header: {
             elapsed: 'Elapsed {{total}}',
             writtenTo: 'Written to {{clock}}',
+            // After the meter's figure: "1h 5m of 75 minutes". {{duration}} is the Duration as the author wrote it.
+            ofDuration: 'of {{duration}}',
             // "unconfirmed cues: 1" reads right for one and for many.
             description: '{{elapsed}} confirmed elapsed; unconfirmed cues: {{count}}. Optional: click to check elapsed story time.',
             descriptionProvisional: '{{elapsed}} confirmed elapsed (~{{estimated}} including unconfirmed cues); unconfirmed cues: {{count}}. Optional: click to check elapsed story time.',
@@ -2615,7 +2617,7 @@ export const en = {
         label: {
             description: 'When: {{when}} · Duration: {{duration}}',
             notSet: 'Not set',
-            sunMoon: 'Sun/moon indicates clock hours (day: 06:00–18:00), not local sunrise or sunset.',
+            dial: 'The dial is a 24-hour clock with noon at the top. Its lighter half is 06:00–18:00, not local sunrise or sunset.',
             whenNotSet: 'When not set',
             undatedAfter: 'Undated · follows {{scene}} in narrative order.',
             undatedBefore: 'Undated · precedes {{scene}} in narrative order.',

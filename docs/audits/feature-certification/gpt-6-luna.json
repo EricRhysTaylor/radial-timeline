@@ -3,7 +3,7 @@
   "modelId": "gpt-6-luna",
   "vault": "/Users/ericrhystaylor/Documents/Radial Timeline LLC/Plugin/Test Vaults/Obsidian Vault AI Certification",
   "book": "Pride & Prejudice",
-  "generatedAt": "2026-09-26T17:42:18.245Z",
+  "generatedAt": "2026-12-19T21:58:21.824Z",
   "cases": [
     {
       "id": "pulse:16 Wickham's Story",
@@ -63,6 +63,52 @@
         "currentSceneAnalysis": "- 44 B / Trim repeated reflection so the reunion and Elizabeth’s changing feelings retain momentum.\n- Anticipation meets arrival + / The unexpected early visit turns Elizabeth’s hopes into immediate nerves.\n- Georgiana’s shyness + / Elizabeth’s mistaken expectations give their first meeting warmth and relief.\n- Bingley remembers Jane + / Small, guarded remarks revive hope for Jane without resolving it.\n- Darcy’s sustained change + / His courtesy to her relations tests and strengthens Elizabeth’s new respect.\n- Gratitude, not certainty + / Her unresolved desire keeps the romantic turn emotionally credible.",
         "nextSceneAnalysis": "- 45 The Pemberley invitation answered + / The promised visit brings Elizabeth back into Darcy’s family circle.\n- Georgiana’s bond develops + / Their tentative acquaintance advances the connection established here.\n- Bingley’s guarded longing + / His remembered details sustain Elizabeth’s hopes for Jane.\n- Miss Bingley’s provocation + / Her attack tests Elizabeth’s composure and exposes Darcy’s loyalty.\n- Darcy’s open admiration + / His defense of Elizabeth gives her growing hope a public signal.",
         "sceneGrade": "B"
+      }
+    },
+    {
+      "id": "summary:21 Bingleys Depart",
+      "feature": "summary",
+      "durationMs": 18682,
+      "passed": true,
+      "summary": "Summary 189 words (target 200); Synopsis 25 words (cap 30); both passed the production parsers.",
+      "usage": {
+        "inputTokens": 3934,
+        "outputTokens": 2699,
+        "totalTokens": 6633,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0
+      },
+      "costUSD": 0.0017429,
+      "sample": {
+        "model": "gpt-6-luna",
+        "synopsisModels": [
+          "gpt-6-luna"
+        ],
+        "summary": "After Elizabeth rejected Collins’s proposal, he treated her with resentful silence and transferred his attentions to Charlotte Lucas. Mrs. Bennet remained ill-tempered, but Collins kept to his plan to stay until Saturday. The next morning, Elizabeth and her sisters went to Meryton and met Wickham, who admitted he had deliberately missed the Netherfield ball to avoid Darcy. Elizabeth approved, and Wickham accompanied them home and was introduced to their parents.\n\nJane then received a letter from Caroline Bingley announcing that the party had left Netherfield for London and would not return that winter. Caroline also described her hope that Charles would marry Darcy’s sister, Georgiana. Jane took this as evidence that Charles was indifferent to her and that Caroline meant to discourage her. Elizabeth said Caroline knew her brother loved Jane and was trying to keep him in London to promote a match with Georgiana. Jane thought Caroline honest, but allowed she might be mistaken. Elizabeth reassured her that Bingley could return, and Jane gradually regained hope. They told Mrs. Bennet only of the party’s departure. Though distressed, Mrs. Bennet expected Bingley to return and planned a large dinner.",
+        "synopsis": "Wickham explains he avoided Darcy at the Netherfield ball. Jane learns Bingley has left for London, fears his indifference, but Elizabeth reassures her, restoring hope."
+      }
+    },
+    {
+      "id": "summary:41 Lydia Invited to Brighton",
+      "feature": "summary",
+      "durationMs": 14849,
+      "passed": true,
+      "summary": "Summary 198 words (target 200); Synopsis 28 words (cap 30); both passed the production parsers.",
+      "usage": {
+        "inputTokens": 4389,
+        "outputTokens": 2259,
+        "totalTokens": 6648,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0
+      },
+      "costUSD": 0.0015684000000000002,
+      "sample": {
+        "model": "gpt-6-luna",
+        "synopsisModels": [
+          "gpt-6-luna"
+        ],
+        "summary": "During the regiment's final week in Meryton, Kitty and Lydia lamented its departure, while Jane and Elizabeth continued their routines. Lydia received an invitation from Mrs. Forster to accompany her to Brighton, delighting Lydia and Mrs. Bennet and disappointing Kitty. Elizabeth feared Lydia's imprudence would worsen there and urged Mr. Bennet to forbid the trip. She warned that Lydia's behavior threatened the family's reputation. Mr. Bennet allowed Lydia to go, reasoning Colonel Forster would prevent serious trouble and that Brighton might teach Lydia she was less important. Elizabeth was disappointed but felt she had done her duty.\n\nBy the regiment's last day in Meryton, Elizabeth's former attraction to Wickham had faded, and she resented his renewed attentions. At dinner in Longbourn, she mentioned Darcy and Colonel Fitzwilliam's stay at Rosings. Wickham reacted uneasily as she said she understood Darcy better through knowing him. He suggested Darcy's apparent restraint came from fear of Lady Catherine and a desire to marry Miss de Bourgh. Elizabeth refused to discuss his grievances further; they parted civilly.\n\nAfter dinner, Lydia returned with Mrs. Forster to Meryton before leaving the next morning. Kitty cried from envy, while Mrs. Bennet urged Lydia to enjoy herself.",
+        "synopsis": "Lydia accepts Mrs. Forster’s invitation to Brighton despite Elizabeth’s warning to Mr. Bennet; he permits it. Elizabeth rejects Wickham’s claims about Darcy, and Lydia departs amid Kitty’s envy."
       }
     },
     {
@@ -133,6 +179,199 @@
           "lens": "both",
           "evidenceQuote": "Mr. Bennet’s property consisted almost entirely in an estate of two thousand a year, which, unfortunately for his daughters, was entailed, in default of heirs male, on a distant relation; and their mother’s fortune, though ample for her situation in life, could but ill supply the deficiency of his."
         }
+      }
+    },
+    {
+      "id": "date-audit:day-only correction",
+      "feature": "date-audit",
+      "durationMs": 1822,
+      "passed": true,
+      "usage": {
+        "inputTokens": 1166,
+        "outputTokens": 214,
+        "totalTokens": 1380,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0
+      },
+      "costUSD": 0.00022360000000000001,
+      "summary": "Matched the expected date and precision.",
+      "sample": {
+        "model": "gpt-6-luna",
+        "role": "mainline",
+        "suggestedWhen": "1987-05-07",
+        "expected": {
+          "when": "1987-05-07"
+        }
+      }
+    },
+    {
+      "id": "date-audit:no date evidence",
+      "feature": "date-audit",
+      "durationMs": 2946,
+      "passed": true,
+      "usage": {
+        "inputTokens": 1145,
+        "outputTokens": 190,
+        "totalTokens": 1335,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0
+      },
+      "costUSD": 0.0002095,
+      "summary": "Matched the expected date and precision.",
+      "sample": {
+        "model": "gpt-6-luna",
+        "role": "unclear",
+        "suggestedWhen": "",
+        "expected": {
+          "when": ""
+        }
+      }
+    },
+    {
+      "id": "date-audit:flashback",
+      "feature": "date-audit",
+      "durationMs": 3809,
+      "passed": true,
+      "usage": {
+        "inputTokens": 1206,
+        "outputTokens": 416,
+        "totalTokens": 1622,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0
+      },
+      "costUSD": 0.00032859999999999996,
+      "summary": "Matched the expected date and precision.",
+      "sample": {
+        "model": "gpt-6-luna",
+        "role": "flashback",
+        "suggestedWhen": "1977-05-07 09:15",
+        "expected": {
+          "when": "1977-05-07 09:15",
+          "role": "flashback"
+        }
+      }
+    },
+    {
+      "id": "date-audit:16 Wickham's Story",
+      "feature": "date-audit",
+      "durationMs": 5925,
+      "passed": true,
+      "usage": {
+        "inputTokens": 7300,
+        "outputTokens": 675,
+        "totalTokens": 7975,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0
+      },
+      "costUSD": 0.0010675,
+      "summary": "The scan read the scene and validated the answer.",
+      "sample": {
+        "model": "gpt-6-luna",
+        "role": "mainline",
+        "suggestedWhen": ""
+      }
+    },
+    {
+      "id": "date-audit:31 Easter at Rosings",
+      "feature": "date-audit",
+      "durationMs": 16292,
+      "passed": true,
+      "usage": {
+        "inputTokens": 4789,
+        "outputTokens": 1996,
+        "totalTokens": 6785,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0
+      },
+      "costUSD": 0.0014769,
+      "summary": "The scan read the scene and validated the answer.",
+      "sample": {
+        "model": "gpt-6-luna",
+        "role": "mainline",
+        "suggestedWhen": "1812-04-05"
+      }
+    },
+    {
+      "id": "date-audit:46 Jane's Letters",
+      "feature": "date-audit",
+      "durationMs": 6026,
+      "passed": true,
+      "usage": {
+        "inputTokens": 6439,
+        "outputTokens": 625,
+        "totalTokens": 7064,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0
+      },
+      "costUSD": 0.0009564,
+      "summary": "The scan read the scene and validated the answer.",
+      "sample": {
+        "model": "gpt-6-luna",
+        "role": "mainline",
+        "suggestedWhen": ""
+      }
+    },
+    {
+      "id": "runtime:novel 21 Bingleys Depart",
+      "feature": "runtime",
+      "durationMs": 1923,
+      "passed": true,
+      "usage": {
+        "inputTokens": 3070,
+        "outputTokens": 207,
+        "totalTokens": 3277,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0
+      },
+      "costUSD": 0.00041049999999999995,
+      "summary": "Estimated 820s against the local estimate of 800s.",
+      "sample": {
+        "model": "gpt-6-luna",
+        "contentType": "novel",
+        "localSeconds": 800,
+        "seconds": 820
+      }
+    },
+    {
+      "id": "runtime:audiobook 41 Lydia Invited to Brighton",
+      "feature": "runtime",
+      "durationMs": 1866,
+      "passed": true,
+      "usage": {
+        "inputTokens": 3501,
+        "outputTokens": 210,
+        "totalTokens": 3711,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0
+      },
+      "costUSD": 0.00045510000000000006,
+      "summary": "Estimated 935s against the local estimate of 906s.",
+      "sample": {
+        "model": "gpt-6-luna",
+        "contentType": "audiobook",
+        "localSeconds": 906,
+        "seconds": 935
+      }
+    },
+    {
+      "id": "runtime:screenplay The crossing",
+      "feature": "runtime",
+      "durationMs": 1677,
+      "passed": true,
+      "usage": {
+        "inputTokens": 504,
+        "outputTokens": 141,
+        "totalTokens": 645,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0
+      },
+      "costUSD": 0.00012090000000000001,
+      "summary": "Estimated 33s against the local estimate of 40s.",
+      "sample": {
+        "model": "gpt-6-luna",
+        "contentType": "screenplay",
+        "localSeconds": 40,
+        "seconds": 33
       }
     }
   ]

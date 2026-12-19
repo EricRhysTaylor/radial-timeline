@@ -1,9 +1,9 @@
 {
   "provider": "google",
   "modelId": "gemini-4-hydrogen",
-  "vault": "../Test Vaults/Obsidian Vault AI Certification",
+  "vault": "/Users/ericrhystaylor/Documents/Radial Timeline LLC/Plugin/Test Vaults/Obsidian Vault AI Certification",
   "book": "Pride & Prejudice",
-  "generatedAt": "2026-11-19T19:38:18.138Z",
+  "generatedAt": "2026-12-19T21:59:00.372Z",
   "cases": [
     {
       "id": "pulse:16 Wickham's Story",
@@ -177,6 +177,176 @@
           "lens": "both",
           "evidenceQuote": "“Our habits of expense make us too dependent, and there are not many in my rank of life who can afford to marry without some attention to money.”"
         }
+      }
+    },
+    {
+      "id": "date-audit:day-only correction",
+      "feature": "date-audit",
+      "durationMs": 203,
+      "passed": false,
+      "summary": "No validated answer from gemini-4-hydrogen",
+      "error": "* GenerateContentRequest.generation_config.response_schema.properties[issueType].enum[5]: cannot be empty",
+      "usage": null
+    },
+    {
+      "id": "runtime:novel 21 Bingleys Depart",
+      "feature": "runtime",
+      "durationMs": 5612,
+      "passed": true,
+      "usage": {
+        "inputTokens": 3275,
+        "outputTokens": 892,
+        "totalTokens": 4167
+      },
+      "costUSD": 0.0116025,
+      "summary": "Estimated 840s against the local estimate of 800s.",
+      "sample": {
+        "model": "gemini-4-hydrogen",
+        "contentType": "novel",
+        "localSeconds": 800,
+        "seconds": 840
+      }
+    },
+    {
+      "id": "runtime:audiobook 41 Lydia Invited to Brighton",
+      "feature": "runtime",
+      "durationMs": 4085,
+      "passed": true,
+      "usage": {
+        "inputTokens": 3699,
+        "outputTokens": 631,
+        "totalTokens": 4330
+      },
+      "costUSD": 0.010281,
+      "summary": "Estimated 945s against the local estimate of 906s.",
+      "sample": {
+        "model": "gemini-4-hydrogen",
+        "contentType": "audiobook",
+        "localSeconds": 906,
+        "seconds": 945
+      }
+    },
+    {
+      "id": "runtime:screenplay The crossing",
+      "feature": "runtime",
+      "durationMs": 2746,
+      "passed": true,
+      "usage": {
+        "inputTokens": 710,
+        "outputTokens": 351,
+        "totalTokens": 1061
+      },
+      "costUSD": 0.0036975000000000003,
+      "summary": "Estimated 36s against the local estimate of 40s.",
+      "sample": {
+        "model": "gemini-4-hydrogen",
+        "contentType": "screenplay",
+        "localSeconds": 40,
+        "seconds": 36
+      }
+    },
+    {
+      "id": "OnboardingSplit:chapters 1 and 2",
+      "feature": "onboarding",
+      "durationMs": 3031,
+      "passed": true,
+      "usage": {
+        "inputTokens": 3567,
+        "outputTokens": 628,
+        "totalTokens": 4195
+      },
+      "costUSD": 0.0100605,
+      "summary": "Recovered the unmarked transition at paragraph 35.",
+      "sample": {
+        "model": "gemini-4-hydrogen",
+        "outcome": "split",
+        "expectedStart": 35,
+        "starts": [
+          35
+        ],
+        "labels": [
+          "News of Mr. Bingley at Netherfield",
+          "Mr. Bennet Reveals His Visit"
+        ],
+        "proposedStarts": [
+          1,
+          35
+        ],
+        "timeJumps": [
+          35
+        ]
+      }
+    },
+    {
+      "id": "OnboardingSplit:chapters 34 and 35",
+      "feature": "onboarding",
+      "durationMs": 4619,
+      "passed": true,
+      "usage": {
+        "inputTokens": 4090,
+        "outputTokens": 921,
+        "totalTokens": 5011
+      },
+      "costUSD": 0.0130425,
+      "summary": "Recovered the unmarked transition at paragraph 32.",
+      "sample": {
+        "model": "gemini-4-hydrogen",
+        "outcome": "split",
+        "expectedStart": 32,
+        "starts": [
+          32
+        ],
+        "labels": [
+          "Darcy's First Proposal and Rejection",
+          "Morning Walk and Darcy's Letter"
+        ],
+        "proposedStarts": [
+          1,
+          32
+        ],
+        "timeJumps": [
+          32
+        ]
+      }
+    },
+    {
+      "id": "OnboardingSurvey:whole book",
+      "feature": "onboarding",
+      "durationMs": 7831,
+      "passed": true,
+      "usage": {
+        "inputTokens": 2383,
+        "outputTokens": 1734,
+        "totalTokens": 4117
+      },
+      "costUSD": 0.0165795,
+      "summary": "Surveyed 61 chapters using the importer’s 30 openings. Returned 6 subplots.",
+      "sample": {
+        "model": "gemini-4-hydrogen",
+        "subplots": [
+          "Main Plot",
+          "Jane and Bingley's Courtship",
+          "Mr. Collins and the Longbourn Entail",
+          "Wickham's Deception and Lydia's Elopement",
+          "Bennet Family Dynamics",
+          "Class Pride and Social Rank"
+        ]
+      }
+    },
+    {
+      "id": "OnboardingScene:chapter 19",
+      "feature": "onboarding",
+      "durationMs": 65,
+      "passed": false,
+      "usage": null,
+      "error": "Invalid JSON payload received. Unknown name \"type\" at 'generation_config.response_schema.properties[5].value': Proto field is not repeating, cannot start list.\nInvalid JSON payload received. Unknown name \"type\" at 'generation_config.response_schema.properties[6].value': Proto field is not repeating, cannot start list.",
+      "summary": "Invalid JSON payload received. Unknown name \"type\" at 'generation_config.response_schema.properties[5].value': Proto field is not repeating, cannot start list.\nInvalid JSON payload received. Unknown name \"type\" at 'generation_config.response_schema.properties[6].value': Proto field is not repeating, cannot start list.",
+      "sample": {
+        "model": "gemini-4-hydrogen",
+        "title": "Collins Proposes",
+        "synopsis": "",
+        "characters": [],
+        "places": []
       }
     }
   ]

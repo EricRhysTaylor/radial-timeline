@@ -1,16 +1,16 @@
 # Feature certification — google/gemini-4-carbon
 
-- Generated at: 2026-11-18T00:59:26.586Z
+- Generated at: 2026-12-19T22:11:08.666Z
 - Corpus: Pride & Prejudice (/Users/ericrhystaylor/Documents/Radial Timeline LLC/Plugin/Test Vaults/Obsidian Vault AI Certification)
-- Result: PASS
-- Estimated spend: $1.0075
+- Result: FAIL
+- Estimated spend: $2.8473
 
 | Case | Result | Seconds | Input tok | Output tok | Cost | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| pulse:16 Wickham's Story | PASS | 16.5 | 11438 | 995 | $0.0328 | Parsed and validated by the production Pulse parser. |
-| pulse:30 Bingley Returns | PASS | 48.9 | 9738 | 981 | $0.0293 | Parsed and validated by the production Pulse parser. |
-| pulse:44 Invitation and Visit | PASS | 53.6 | 14613 | 707 | $0.0363 | Parsed and validated by the production Pulse parser. |
+| pulse:16 Wickham's Story | PASS | 51.1 | 10802 | 5159 | $0.1464 | Parsed and validated by the production Pulse parser. |
+| pulse:30 Bingley Returns | PASS | 49.3 | 9099 | 5130 | $0.1390 | Parsed and validated by the production Pulse parser. |
+| pulse:44 Invitation and Visit | PASS | 55.0 | 13973 | 5862 | $0.1731 | Parsed and validated by the production Pulse parser. |
 | summary:21 Bingleys Depart | PASS | 131.8 | 4382 | 2587 | $0.0346 | Summary 246 words (target 200); Synopsis 27 words (cap 30); both passed the production parsers. |
 | summary:41 Lydia Invited to Brighton | PASS | 17.9 | 4819 | 661 | $0.0162 | Summary 247 words (target 200); Synopsis 29 words (cap 30); both passed the production parsers. |
-| gossamer:momentum | PASS | 57.6 | 166592 | 3691 | $0.3701 | All 15 beats scored and validated (61 scenes, 121693 words). |
-| inquiry:payoff-abandoned-threads | PASS | 218.6 | 170302 | 14751 | $0.4881 | Inquiry returned 11 finding(s) over 61 scenes; verdict and refs passed the production result builder. |
+| gossamer:momentum | PASS | 171.1 | 166595 | 16745 | $1.0013 | All 15 beats scored and validated (61 scenes, 121693 words). |
+| inquiry:payoff-abandoned-threads | FAIL | 351.4 | 170305 | 32768 | $1.3366 | Inquiry rejected:  |

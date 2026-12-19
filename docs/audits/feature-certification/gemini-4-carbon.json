@@ -3,63 +3,119 @@
   "modelId": "gemini-4-carbon",
   "vault": "/Users/ericrhystaylor/Documents/Radial Timeline LLC/Plugin/Test Vaults/Obsidian Vault AI Certification",
   "book": "Pride & Prejudice",
-  "generatedAt": "2026-11-18T00:59:26.586Z",
+  "generatedAt": "2026-12-19T22:11:08.666Z",
   "cases": [
     {
       "id": "pulse:16 Wickham's Story",
       "feature": "pulse",
-      "durationMs": 16524,
+      "durationMs": 51130,
       "passed": true,
       "summary": "Parsed and validated by the production Pulse parser.",
       "usage": {
-        "inputTokens": 11438,
-        "outputTokens": 995,
-        "totalTokens": 12433
+        "inputTokens": 10802,
+        "outputTokens": 5159,
+        "totalTokens": 15961
       },
-      "costUSD": 0.032826,
+      "costUSD": 0.14638800000000002,
       "sample": {
-        "previousSceneAnalysis": "- 15 Street Confrontation Hook + / Darcy and Wickham's tense look hooks reader curiosity immediately.\n- Dinner Invitation Setup + / Mrs. Philips's party directly establishes Scene 16's intimate setting.\n- Collins Targets Elizabeth ? / Collins's marital plan stalls while Wickham steals Elizabeth's focus.\n- Lady Catherine Seed + / Introduces the patroness Wickham later links to Darcy's family.",
-        "currentSceneAnalysis": "- 16 B / Trim Wickham's lengthy monologues and inject party interruptions to sustain subtext and pacing.\n- Confirmation Bias Trap + / Wickham masterfully weaponizes Elizabeth's prejudice, deepening central romantic conflict.\n- Heavy Backstory Dump - / Wickham's unbroken exposition slows momentum; needs sharper conversational give-and-take.\n- De Bourgh Connection + / Linking Collins's patroness to Darcy tightens the narrative web.\n- Comic Foil Contrast + / Collins's pompousness makes Wickham appear dangerously charming by comparison.",
-        "nextSceneAnalysis": "- 17 Sisters Debate Truth + / Jane's skepticism challenges Elizabeth's blind acceptance of Wickham's tale.\n- Netherfield Ball Stakes + / Upcoming ball promises explosive confrontation between Elizabeth, Wickham, Darcy.\n- Collins Reclaims Focus + / Securing first dances blocks Elizabeth's romantic plans with Wickham.\n- Rain Delays Momentum ? / Bad weather pauses Wickham's subplot to build pre-ball anticipation.",
-        "sceneGrade": "B"
+        "previousSceneAnalysis": [
+          "15 Darcy-Wickham visual hook + / Silent street confrontation creates urgent mystery for chapter sixteen.",
+          "Supper party setup + / Organically gathers key players into an intimate social arena.",
+          "Collins targets Elizabeth + / Establishes comedic romantic threat contrasting Wickham's effortless charm.",
+          "Wickham's instant appeal + / Primes Elizabeth's bias before he delivers his manipulative backstory.",
+          "Lady Catherine introduction ? / Heavy opening exposition, though needed for later family reveals."
+        ],
+        "currentSceneAnalysis": [
+          "16 B / Break up Wickham's lengthy monologues with table interruptions and sharper physical subtext.",
+          "Escalating Darcy prejudice + / Wickham masterfully exploits Elizabeth's existing bias to deepen conflict.",
+          "Dialogue info-dump - / Wickham's lengthy monologue stalls active scene momentum at cards.",
+          "De Bourgh connection + / Cleverly weaves Collins's patroness directly into Darcy's family web.",
+          "Slow scene opening - / Waiting for gentlemen drags pacing with repetitive Collins boasting.",
+          "Dramatic irony stakes + / Subtext shines as Elizabeth eagerly believes unverified claims."
+        ],
+        "nextSceneAnalysis": [
+          "17 Sisters' moral debate + / Contrasts Jane's caution against Elizabeth's blind faith in Wickham.",
+          "Netherfield ball catalyst + / Promises a tense public showdown between Wickham and Darcy.",
+          "Collins claims dances + / Foils Elizabeth's Wickham plans with a sharp comedic reversal.",
+          "Unwanted courtship realization + / Elevates Collins from background nuisance to active romantic obstacle.",
+          "Rainy weather delay ? / Rainy summary pauses action while building anticipation for Tuesday."
+        ]
       }
     },
     {
       "id": "pulse:30 Bingley Returns",
       "feature": "pulse",
-      "durationMs": 48937,
+      "durationMs": 49340,
       "passed": true,
       "summary": "Parsed and validated by the production Pulse parser.",
       "usage": {
-        "inputTokens": 9738,
-        "outputTokens": 981,
-        "totalTokens": 10719
+        "inputTokens": 9099,
+        "outputTokens": 5130,
+        "totalTokens": 14229
       },
-      "costUSD": 0.029286,
+      "costUSD": 0.138996,
       "sample": {
-        "previousSceneAnalysis": "- 29 Lady Catherine's Tyranny + / Establishes the oppressive social environment Elizabeth escapes outdoors.\n- Collins's Obsequiousness + / Grounds Charlotte's later domestic strategy for avoiding her husband.\n- Darcy Family Resemblance ? / Subtly primes the reader for Darcy's imminent Rosings arrival.\n- Sir William's Awe - / His departure in Scene 30 resolves minor comic deadweight.",
-        "currentSceneAnalysis": "- 30 B / Trim domestic exposition in the first half to reach Darcy's arrival faster.\n- Expository Drag - / Too much summary of daily routines slows narrative momentum.\n- The Sheltered Path + / Crucial spatial setup for future romantic confrontations and privacy.\n- Darcy's Unexpected Call + / Charlotte's subtext immediately spikes romantic tension and reader curiosity.\n- The Jane Probe + / Elizabeth's pointed question weaponizes subtext, forcing Darcy's visible discomfort.",
-        "nextSceneAnalysis": "- 31 Fitzwilliam's Charm + / Builds on his brief introduction to create romantic triangulation.\n- Rosings Power Shift + / Nephews' arrival disrupts the monotonous Rosings dinners established earlier.\n- Escalating Banter + / Moves from Scene 30's stiff silence to charged sparring.\n- Testing the Betrothal + / Payoff to Elizabeth's Scene 30 curiosity regarding Anne and Darcy.",
-        "sceneGrade": "B"
+        "previousSceneAnalysis": [
+          "29 Lady Catherine's dominance + / Establishes her meddling authority, grounding her parish intrusions later.",
+          "Frail heiress baseline + / Miss de Bourgh's weakness frames rumors of Darcy's engagement.",
+          "Sir William's departure setup ? / His comical awe concludes neatly when his visit ends.",
+          "Darcy family resemblance + / Spotting Darcy's traits in his aunt foreshadows his arrival.",
+          "Redundant dinner template - / Detailed Rosings evening makes subsequent routine summaries feel repetitive."
+        ],
+        "currentSceneAnalysis": [
+          "30 B / Cut repetitive Rosings exposition to reach Darcy's arrival faster and extend their tense exchange.",
+          "Slow opening summary - / Summarizing two weeks of parish routine stalls narrative momentum.",
+          "Charlotte's domestic strategy + / Room choice subtly reveals Charlotte managing her tedious marriage.",
+          "Solitary park walks ? / Establishes Elizabeth's private walking habit with minimal immediate tension.",
+          "Darcy's unexpected visit + / His prompt parsonage call instantly reignites core romantic stakes.",
+          "Fitzwilliam's charming foil + / His easy manners sharpen Darcy's stiff, uncomfortable silence.",
+          "Pointed London subtext + / Elizabeth's question about Jane provokes revealing guilt in Darcy."
+        ],
+        "nextSceneAnalysis": [
+          "31 Fitzwilliam sparks jealousy + / His initial charm grows into banter drawing Darcy's gaze.",
+          "Silence turns to sparring + / Darcy's awkward reserve escalates into charged pianoforte debate.",
+          "Engagement rumor tested + / Elizabeth observes Darcy, disproving Lady Catherine's matchmaking expectations.",
+          "Calculated social snub + / Delayed Rosings invitation reinforces the aunt's self-serving snobbery.",
+          "Darcy's visible shame + / Lady Catherine's rudeness now embarrasses Darcy before Elizabeth."
+        ]
       }
     },
     {
       "id": "pulse:44 Invitation and Visit",
       "feature": "pulse",
-      "durationMs": 53570,
+      "durationMs": 55009,
       "passed": true,
       "summary": "Parsed and validated by the production Pulse parser.",
       "usage": {
-        "inputTokens": 14613,
-        "outputTokens": 707,
-        "totalTokens": 15320
+        "inputTokens": 13973,
+        "outputTokens": 5862,
+        "totalTokens": 19835
       },
-      "costUSD": 0.036295999999999995,
+      "costUSD": 0.173132,
       "sample": {
-        "previousSceneAnalysis": "- 43 Sisterly Introduction Hook + / Darcy's surprise request directly launches the Lambton visit.\n- Altered Demeanor + / Darcy's unexpected Pemberley civility grounds Elizabeth's continuing astonishment.\n- Gardiners' Shifting View + / Initial impressions prepare the Gardiners to suspect Darcy's love.\n- Wickham's True Nature + / Elizabeth's guarded reveal echoes in Lambton's local gossip.",
-        "currentSceneAnalysis": "- 44 B / Trim lengthy internal exposition at the end; show Elizabeth's shifting feelings through dialogue subtext.\n- Accelerated Arrival + / Visiting earlier than expected immediately spikes romantic tension.\n- Georgiana's Shyness + / Subverts pride rumors, relieving Elizabeth and deepening Darcy's appeal.\n- Bingley's Lingering Regard + / Subtle Netherfield callbacks smoothly reignite the Jane subplot.\n- Gardiners' Silent Realization + / Observant relatives validate Darcy's devotion, raising emotional stakes.\n- Heavy Internal Recap - / Late-night rumination slows momentum with repetitive emotional summary.",
-        "nextSceneAnalysis": "- 45 Reciprocal Pemberley Call + / The planned morning return visit drives the saloon confrontation.\n- Georgiana's True Nature + / Understanding her shyness helps Elizabeth navigate awkward group dynamics.\n- Rival Jealousy Ignited + / Bingley's lacks of interest in Georgiana fuels Miss Bingley's spite.\n- Renewed Fishing Engagement + / Mr. Gardiner's riverside plans naturally explain Darcy's delayed entrance.",
-        "sceneGrade": "B"
+        "previousSceneAnalysis": [
+          "43 Sister introduction hook + / Darcy's bold request directly drives this urgent meeting.",
+          "Darcy's behavioral pivot + / His unexpected warmth establishes high romantic intrigue and subtext.",
+          "Bingley's teased return + / Mentioning Bingley primes readers for overdue subplot answers.",
+          "Gardiners kept uninformed + / Elizabeth's secrecy creates dramatic irony when visitors arrive.",
+          "Fishing invitation thread ? / Casual bonding setup bridges neatly into ongoing social excuses."
+        ],
+        "currentSceneAnalysis": [
+          "44 B / Cut late summary and show Elizabeth's emotional shift through active dialogue.",
+          "Accelerated visitor arrival + / Darcy arriving early injects immediate urgency and romantic momentum.",
+          "Georgiana expectation subversion + / Revealing shyness instead of pride humanizes Darcy's intimidating world.",
+          "Bingley's romantic subtext + / His exact date recall delivers poignant hope for Jane.",
+          "Gardiners' silent realization + / Outside observers spotting Darcy's love validates escalating romantic stakes.",
+          "Heavy back-half exposition - / Lengthy internal summaries replace live tension and slow pacing.",
+          "Redundant Wickham gossip - / Town rumors merely repeat facts readers already firmly know."
+        ],
+        "nextSceneAnalysis": [
+          "45 Morning call payoff + / Returning Georgiana's courtesy thrusts Elizabeth into hostile territory.",
+          "Vulnerability under fire + / Georgiana's known shyness raises stakes during the militia jab.",
+          "Rival contrast escalation + / Rival pettiness sharpens Darcy's devoted politeness from earlier.",
+          "Admiration turned vocal + / Darcy's quiet courtship erupts into an explicit verbal defense.",
+          "Prolonged Gardiner restraint - / Continued polite silence delays a satisfying emotional debriefing scene."
+        ]
       }
     },
     {
@@ -99,78 +155,48 @@
     {
       "id": "gossamer:momentum",
       "feature": "gossamer",
-      "durationMs": 57642,
+      "durationMs": 171117,
       "passed": true,
       "summary": "All 15 beats scored and validated (61 scenes, 121693 words).",
       "usage": {
-        "inputTokens": 166592,
-        "outputTokens": 3691,
-        "totalTokens": 170283
+        "inputTokens": 166595,
+        "outputTokens": 16745,
+        "totalTokens": 183340
       },
-      "costUSD": 0.370094,
+      "costUSD": 1.00128,
       "sample": [
         {
-          "beatName": "[1.01] Opening Image",
+          "beatName": "Opening Image",
           "signal": "momentum",
-          "score": 50,
-          "justification": "Bingley's arrival and Mrs. Bennet's demand for a visit establish an immediate domestic objective that steadily launches the courtship plot."
+          "score": 58,
+          "justification": "Brisk dialogue over Bingley leasing Netherfield immediately establishes the family marriage objective and pulls curiosity toward whether Bennet will visit him."
         },
         {
-          "beatName": "[4.01] Theme Stated",
+          "beatName": "Theme Stated",
           "signal": "momentum",
-          "score": 25,
-          "justification": "Post-ball reflection and extended narrator exposition on the Netherfield party's backgrounds stall active forward progression."
+          "score": 32,
+          "justification": "Post-ball reflection between the sisters gives way to static background exposition on Bingley and Darcy that slows forward plot movement."
         },
         {
-          "beatName": "[8.01] Setup",
+          "beatName": "Setup",
           "signal": "momentum",
-          "score": 35,
-          "justification": "Parlor debates at Netherfield advance character dynamics slowly, with only Jane's worsening illness at the close providing mild forward pull."
+          "score": 45,
+          "justification": "Drawing-room debates clarify class obstacles and Darcy's reluctant attraction while Jane's worsening illness provides a modest hook at the chapter's close."
         }
       ]
     },
     {
       "id": "inquiry:payoff-abandoned-threads",
       "feature": "inquiry",
-      "durationMs": 218575,
-      "passed": true,
-      "summary": "Inquiry returned 11 finding(s) over 61 scenes; verdict and refs passed the production result builder.",
+      "durationMs": 351406,
+      "passed": false,
+      "summary": "Inquiry rejected: ",
       "usage": {
-        "inputTokens": 170302,
-        "outputTokens": 14751,
-        "totalTokens": 185053
+        "inputTokens": 170305,
+        "outputTokens": 32768,
+        "totalTokens": 203073
       },
-      "costUSD": 0.48811400000000005,
-      "sample": {
-        "verdict": {
-          "flow": 0.95,
-          "depth": 0.96
-        },
-        "summary": "While the centralcourtship arcs sustain relentless causal momentum, secondary threads—such as Colonel Fitzwilliam's flirtation, Wickham's pursuit of Mary King, and the Georgiana-Bingley matchmaking scheme—are compressed or quietly dropped the moment their immediate catalytic pressure on Elizabeth is spent. Even late-stage developments like Charlotte's pregnancy and flight to Lucas Lodge exit on brisk transitional beats rather than receiving final epilogue timing.",
-        "firstFinding": {
-          "refId": "scn_38bbc3eb",
-          "kind": "thread",
-          "headline": "Lydia's early infatuation with Captain Carter is introduced and dropped without payoff once Wickham arrives",
-          "bullets": [
-            "Captain Carter is established as Lydia's primary romantic fixation in Meryton, with Lydia anticipating his return from London.",
-            "After Wickham enters the regiment, Captain Carter never reappears or receives mention again, functioning purely as an early marker of Lydia's interchangeable obsession with officers."
-          ],
-          "subject": "Captain Carter flirtation",
-          "related": [],
-          "supportingRefs": [
-            {
-              "refId": "scn_743a64b7",
-              "refLabel": "9 Mrs Bennet Visits.md",
-              "refPath": "Pride & Prejudice/9 Mrs Bennet Visits.md",
-              "quote": "by that time, most likely, Captain Carter would be at Meryton again."
-            }
-          ],
-          "evidenceType": "mixed",
-          "lens": "flow",
-          "role": "target",
-          "evidenceQuote": "Catherine was disconcerted, and made no answer; but Lydia, with perfect indifference, continued to express her admiration of Captain Carter, and her hope of seeing him in the course of the day, as he was going the next morning to London."
-        }
-      }
+      "costUSD": 1.33658
     }
   ]
 }

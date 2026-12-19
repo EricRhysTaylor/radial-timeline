@@ -24,7 +24,7 @@ import { getReadabilityScale } from '../../utils/readability';
 import { getTimelineScope } from '../../utils/books';
 import { getTimelineSegmentCount } from './TimelineSegments';
 import { getMainPlotName } from '../../utils/mainPlot';
-import { characterLaneBandWidth, characterLanesActive, chooseLaneCharacters, laneScenes, readSceneCharacters } from './CharacterLanes';
+import { characterLaneBandWidth, characterLanesActive, chooseLaneCharacters, laneScenes, characterLaneCast, type SceneCharacters } from './CharacterLanes';
 import { assignSubplotColors, type OwnSubplotColors, type SubplotColor } from './subplotColors';
 
 /** One subplot's aggregated scene count, the unit {@link compareSubplotOrder} orders. */
@@ -116,6 +116,7 @@ export interface PrecomputedRenderValues {
     backdropLayout?: BackdropRingLayout;
     /** Characters with a lane under the All Scenes ring, outermost first (Narrative); empty when off. */
     characterLanes: string[];
+    laneCast: Map<TimelineItem, SceneCharacters>;
 }
 
 export function computeCacheableValues(
@@ -313,10 +314,11 @@ export function computeCacheableValues(
     }
 
     // Chosen in the order the wheel presents the book, which breaks ties.
-    const characterLanes = characterLanesActive(plugin.settings)
-        ? chooseLaneCharacters(sortScenes(laneScenes(scenes), sortByWhen, forceChronological, scenes)
-            .map(scene => readSceneCharacters(scene, plugin.settings)))
-        : [];
+    const ordered = characterLanesActive(plugin.settings)
+        ? sortScenes(laneScenes(scenes), sortByWhen, forceChronological, scenes) : [];
+    const laneCast = characterLaneCast(ordered, plugin.settings,
+        (target, source) => plugin.app.metadataCache?.getFirstLinkpathDest(target, source)?.path);
+    const characterLanes = chooseLaneCharacters([...laneCast.values()]);
 
     // Placeholder rings take the innermost bands, so the real rings keep their
     // indices (ring 0 innermost) and every renderer reading ringStartRadii and
@@ -359,6 +361,6 @@ export function computeCacheableValues(
         subplotDominanceStates,
         microRingLayout,
         backdropLayout,
-        characterLanes
+        characterLanes, laneCast
     };
 }

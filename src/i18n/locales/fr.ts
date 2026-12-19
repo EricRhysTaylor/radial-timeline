@@ -2510,7 +2510,6 @@ export const fr: DeepPartial<TranslationKeys> = {
         "label": {
             "description": "When : {{when}} · Duration : {{duration}}",
             "notSet": "Non défini",
-            "sunMoon": "Le soleil ou la lune indique l'heure d'horloge (jour : 06:00–18:00), pas le lever ni le coucher du soleil locaux.",
             "whenNotSet": "When non défini",
             "undatedAfter": "Non daté · suit {{scene}} dans l'ordre narratif.",
             "undatedBefore": "Non daté · précède {{scene}} dans l'ordre narratif.",
@@ -2759,7 +2758,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "localSuffixNotReachable": " (non accessible)",
             "disclosureGoogleNote": " Gemini Les services non payés peuvent utiliser du contenu pour l'amélioration des produits et l'examen humain ; Le traitement payant dépend de la facturation de votre projet cloud, avec Exceptions régionales. Toutes les estimations restent locales.",
             "disclosureEstimatesLocal": " Toutes les estimations restent locales.",
-            "modelStrategyCopy": "En mode Auto, Pulse, Inquiry et Gossamer utilisent {{editorial}} avec un effort élevé. Les résumés, la durée et les dates utilisent {{utility}}. Votre choix de modèle est prioritaire. Les liens vers les passages ont leur propre sélecteur.",
             "scopeSaga": "Saga",
             "scopeBook": "Livre",
             "lastRunLabel": "dernier passage",

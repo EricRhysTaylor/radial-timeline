@@ -128,6 +128,29 @@ describe('Cast review', () => {
         expect(updates).toEqual([{ aliases: ['Fitzwilliam'] }]);
     });
 
+    it('reviewing one plain name leaves carried paths and unusual characters in place', () => {
+        const extracted = deterministicExtraction({ knownSynopsis: null, knownMetadata: {
+            Character: '[[People/Jane|Janey]]; Darcy; Jekyll/Hyde; Agent #7; Darcy [the elder]'
+        } });
+        const draft = scene(...linkedCharacters(extracted));
+        draft.frontmatter = buildSceneFrontmatter(extracted, { actCount: 3 });
+        expect(draft.characters).toEqual(['Darcy', 'Jekyll Hyde', 'Agent 7', 'Darcy the elder']);
+        const cast = new ImportCast([draft, scene('Darcy'), scene('Mr. Darcy')]);
+        const darcy = cast.members.find(m => m.name === 'Darcy')!;
+        const target = cast.members.find(m => m.name === 'Mr. Darcy')!;
+        expect(darcy.appearances).toHaveLength(2);
+        cast.chooseAll(darcy, { mode: 'alias', target });
+        const result = cast.resolve(draft);
+        expect(result.frontmatter?.Character).toEqual([
+            '[[People/Jane|Janey]]', '[[Mr. Darcy|Darcy]]', '[[Jekyll Hyde|Jekyll/Hyde]]', '[[Agent 7|Agent #7]]', '[[Darcy the elder]]'
+        ]);
+        expect(result.characters).toEqual(['Mr. Darcy', 'Jekyll Hyde', 'Agent 7', 'Darcy the elder']);
+        cast.choose(darcy, darcy.appearances[1]);
+        cast.editIndividually(darcy);
+        cast.chooseAll(darcy, { mode: 'merge', target });
+        expect(darcy.appearances[1].choice).toBeUndefined();
+    });
+
     it('leaves unfamiliar YAML intact', () => {
         const draft = scene('Lizzy', 'Elizabeth');
         draft.frontmatter = { Character: ['[[People/Lizzy|L]]', '[[Elizabeth]]'] };

@@ -2504,7 +2504,6 @@ export const ja: DeepPartial<TranslationKeys> = {
         label: {
             description: 'When: {{when}} · Duration: {{duration}}',
             notSet: '未設定',
-            sunMoon: '太陽/月は時計上の時間帯（昼: 06:00–18:00）を示し、現地の日の出・日の入りではありません。',
             whenNotSet: 'When 未設定',
             undatedAfter: '日付未設定 · 物語順で {{scene}} の後に続きます。',
             undatedBefore: '日付未設定 · 物語順で {{scene}} の前にあります。',
@@ -2753,7 +2752,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             localSuffixNotReachable: ' （到達不可）',
             disclosureGoogleNote: ' Gemini の無料サービスでは、コンテンツが製品改善や人によるレビューに使用される場合があります。有料サービスでの扱いは Cloud プロジェクトの課金設定によって異なり、地域による例外があります。見積もりはすべてローカルで行われます。',
             disclosureEstimatesLocal: ' 見積もりはすべてローカルで行われます。',
-            modelStrategyCopy: '自動では Pulse、Inquiry、Gossamer に {{editorial}}（推論強度「高」）、要約、所要時間、日付には {{utility}} を使用します。手動で選んだモデルが優先されます。本文へのリンク用モデルは別に選べます。',
             scopeSaga: 'Saga',
             scopeBook: 'Book',
             lastRunLabel: '前回の実行',

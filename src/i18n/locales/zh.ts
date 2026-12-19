@@ -2505,7 +2505,6 @@ export const zh: DeepPartial<TranslationKeys> = {
         label: {
             description: 'When: {{when}} · Duration: {{duration}}',
             notSet: '未设置',
-            sunMoon: '太阳/月亮表示钟点时段（白天：06:00–18:00），而非当地日出或日落。',
             whenNotSet: 'When 未设置',
             undatedAfter: '未设日期 · 按叙事顺序位于 {{scene}} 之后。',
             undatedBefore: '未设日期 · 按叙事顺序位于 {{scene}} 之前。',
@@ -2754,7 +2753,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             localSuffixNotReachable: ' （无法访问）',
             disclosureGoogleNote: ' Gemini 免费服务可能会将内容用于产品改进和人工审核；付费服务的处理方式取决于您的 Cloud 项目计费设置，部分地区存在例外。所有估算均在本地进行。',
             disclosureEstimatesLocal: ' 所有估算均在本地进行。',
-            modelStrategyCopy: '自动模式为 Pulse、Inquiry 和 Gossamer 选用 {{editorial}}（高推理强度），为摘要、时长和日期选用 {{utility}}。手动选择的模型优先。段落链接的模型可单独选择。',
             scopeSaga: 'Saga',
             scopeBook: 'Book',
             lastRunLabel: '上次运行',

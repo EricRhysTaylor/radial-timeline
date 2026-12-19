@@ -11176,6 +11176,7 @@ export class InquiryView extends ItemView {
         manifest: CorpusManifest | null,
         options?: { sessionKey?: string; normalizationNotes?: string[]; silent?: boolean }
     ): Promise<string | null> {
+        const activityJobId = this.aiJob?.id;
         const folder = await ensureInquiryLogFolder(this.app);
         const silent = options?.silent ?? true; // SAFE: optional flag — log failures are silent unless requested
         if (!folder) {
@@ -11199,6 +11200,7 @@ export class InquiryView extends ItemView {
                 });
             }
             summaryPath = file.path;
+            this.plugin.aiActivity?.linkLog?.(activityJobId, summaryPath);
         } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
             if (!silent) {

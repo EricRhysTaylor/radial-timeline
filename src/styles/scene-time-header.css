@@ -1,14 +1,80 @@
 /* Native view chrome: global Obsidian tokens also resolve in popout windows. */
 .view-header .ert-scene-time {
-    flex: 0 1 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--size-4-2);
+    /* The note's title gives way first; past 70% of the bar the figures shorten instead. */
+    flex: 0 0 auto;
     align-self: center;
     min-width: 0;
+    max-width: 70%;
     margin-inline: var(--size-4-2);
     color: var(--text-normal);
     font-size: var(--font-ui-small);
     font-variant-numeric: tabular-nums;
     line-height: 1.5;
     white-space: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
+    overflow: hidden;
+    /* Unconfirmed time, as stripes: the same yellow as "Check timing". */
+    --ert-time-stripes: repeating-linear-gradient(135deg, var(--color-yellow) 0 3px, transparent 3px 6px);
+}
+/* When the pane runs out of room the figures shorten first; the dial, the When and the warning always show. */
+.view-header .ert-scene-time > * { flex: none; }
+.view-header .ert-scene-time > .ert-scene-time__figure { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* While the detail shows, it alone gives way: a total cut by a fraction of a pixel would lose its last letters. */
+@container ert-view-header (min-width: 961px) {
+    .view-header .ert-scene-time > .ert-scene-time__figure:has(+ .ert-scene-time__figure) { flex-shrink: 0; }
+}
+/* A When written as words ("the morning after the storm") is cut short; a clock time or a date always fits. */
+.view-header .ert-scene-time > .ert-scene-time__when { max-width: 16em; overflow: hidden; text-overflow: ellipsis; }
+
+/* A 24-hour dial with noon at the top: daylight above, night below, the scene as the bright mark. */
+.ert-scene-time__dial { width: 20px; height: 20px; fill: none; stroke-width: 4; }
+.ert-scene-time__day { stroke: color-mix(in srgb, var(--color-yellow) 40%, var(--background-primary)); }
+.ert-scene-time__night { stroke: color-mix(in srgb, var(--color-blue) 30%, var(--background-primary)); }
+.ert-scene-time__mark { stroke: var(--text-normal); }
+
+/* The bar is the scene's Duration: green for confirmed cues, stripes for unconfirmed ones. */
+.view-header .ert-scene-time .ert-scene-time__meter {
+    /* A width, not a flex-basis: an empty bar has no content to size the badge by. */
+    flex: 0 1 auto;
+    width: 160px;
+    min-width: 48px;
+    height: 10px;
+    border-radius: 3px;
+    background:
+        linear-gradient(var(--text-success) 0 0) 0 0 / var(--ert-time-confirmed) 100% no-repeat,
+        var(--ert-time-stripes) 0 0 / var(--ert-time-estimated) 100% no-repeat,
+        var(--background-modifier-border);
+}
+/* Time past the Duration: an arrow off the meter's right end. */
+.ert-scene-time__past {
+    width: 22px;
+    height: 10px;
+    margin-inline-start: calc(3px - var(--size-4-2));
+    background: var(--ert-time-stripes);
+    clip-path: polygon(0 0, 70% 0, 100% 50%, 70% 100%, 0 100%);
+}
+.ert-time-over .ert-scene-time__past { background: var(--text-error); }
+
+.ert-scene-time__end,
+.ert-scene-time__when .ert-scene-time__more { color: var(--text-muted); }
+.ert-scene-time__timing { display: inline-flex; --icon-size: 15px; }
+.ert-time-match .ert-scene-time__timing { color: var(--text-success); }
+/* Only the figures and the warning take the warning color; the When stays as written. */
+.ert-time-over-provisional :is(.ert-scene-time__figure, .ert-scene-time__timing) { color: var(--color-yellow); }
+.ert-time-over :is(.ert-scene-time__figure, .ert-scene-time__timing) { color: var(--text-error); }
+
+/* A narrow pane keeps the dial, the meter and the figure; the extra words drop away. */
+.view-header:has(> .ert-scene-time) { container: ert-view-header / inline-size; }
+@container ert-view-header (max-width: 960px) {
+    .ert-scene-time .ert-scene-time__more { display: none; }
+    .view-header .ert-scene-time .ert-scene-time__meter { width: 64px; }
+    .view-header .ert-scene-time > .ert-scene-time__when { max-width: 11em; }
+}
+/* A phone-width pane keeps the dial, the total and the warning, so the note's title still has room.
+   The dial stands in for the clock time; a When with no dial keeps its words. */
+@container ert-view-header (max-width: 480px) {
+    .view-header .ert-scene-time :is(.ert-scene-time__meter, .ert-scene-time__past, .ert-scene-time__dial + .ert-scene-time__when) { display: none; }
+    .view-header .ert-scene-time > .ert-scene-time__when { max-width: 5em; }
 }

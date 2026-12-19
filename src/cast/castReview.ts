@@ -17,6 +17,7 @@ export interface Appearance {
     original: string;
     display: string;
     choice?: CastChoice;
+    excluded?: boolean;
 }
 
 export interface CastChoice {
@@ -58,19 +59,29 @@ export class ImportCast {
         proposals.forEach((scene, index) => {
             if (!scene.frontmatter) return;
             const links = scene.frontmatter.Character;
-            if (!isLinkList(links) || links.length !== scene.characters.length) return;
-            // An existing aliased entry is already author-linked. Never redirect
-            // the same target elsewhere and leave its other spelling behind.
-            if (links.some((link, i) => link !== '[[' + scene.characters[i] + ']]')) return;
+            if (!isLinkList(links)) return;
+            // The profile list omits carried paths and deduplicates repeated targets.
+            // Match each eligible entry by target, never by its position in that list.
+            const authored = new Set<string>();
+            const plain = new Map<string, string>();
+            for (const link of links) {
+                const match = /^\[\[([^\]|]+)(?:\|[^\]]+)?\]\]$/.exec(link);
+                if (!match) continue;
+                const key = match[1].toLowerCase();
+                if (link !== '[[' + match[1] + ']]') authored.add(key);
+                else plain.set(key, link);
+            }
+            // A mismatched list of profiles is not safe to rewrite.
+            if (scene.characters.some(name => safeName(name) && !plain.has(name.toLowerCase()) && !authored.has(name.toLowerCase()))) return;
             const row = new Map<string, Appearance>();
-            scene.characters.forEach((name, position) => {
-                // Never reinterpret a pre-existing path, alias or unusual YAML value as a bare name.
-                if (!safeName(name)) return;
+            scene.characters.forEach(name => {
+                const original = plain.get(name.toLowerCase());
+                if (!original || !safeName(name) || authored.has(name.toLowerCase())) return;
                 const key = name.toLowerCase();
                 const member: CastMember = members.get(key) ?? { key, name, target: name, appearances: [] };
                 const occurrence = {
                     scene: index, title: (index + 1) + ' · ' + (scene.title || scene.sourceRef),
-                    original: links[position], display: name
+                    original, display: name
                 };
                 member.appearances.push(occurrence);
                 members.set(key, member);
@@ -90,6 +101,7 @@ export class ImportCast {
     choose(source: CastMember, row: Appearance, choice?: CastChoice): boolean {
         if (!source.appearances.includes(row) || !this.members.includes(source)) return false;
         if (choice && !this.targets(source).includes(choice.target)) return false;
+        row.excluded = !choice;
         row.choice = choice;
         return true;
     }
@@ -99,7 +111,8 @@ export class ImportCast {
     chooseAll(source: CastMember, choice?: CastChoice): boolean {
         if (!this.members.includes(source) || (choice && !this.targets(source).includes(choice.target))) return false;
         for (const row of source.appearances) {
-            if (!source.bulk || row.choice) row.choice = choice;
+            if (!choice) row.excluded = false;
+            if (!row.excluded) row.choice = choice;
         }
         source.bulk = choice;
         return true;
@@ -131,16 +144,17 @@ export class ImportCast {
         // The first character carries POV. Keep that order and count each target
         // only once even when two names for the same person appear together.
         const seen = new Set<string>();
-        const characters: string[] = [];
+        const characters = [...new Set(scene.characters.map(name =>
+            row.get(name.toLowerCase())?.choice?.target.name ?? name))];
         const links: string[] = [];
-        scene.characters.forEach((name, index) => {
-            const entry = row.get(name.toLowerCase());
-            const chosen = entry?.choice?.target.name ?? name;
-            if (seen.has(chosen.toLowerCase())) return;
-            seen.add(chosen.toLowerCase());
-            characters.push(chosen);
-            links.push(entry?.choice ? castLink(entry, entry.choice) : original[index]);
-        });
+        for (const link of original) {
+            const target = /^\[\[([^\]|]+)(?:\|[^\]]+)?\]\]$/.exec(link)?.[1];
+            const entry = target ? row.get(target.toLowerCase()) : undefined;
+            const key = entry?.choice?.target.key ?? target?.toLowerCase();
+            if (key && seen.has(key)) continue;
+            if (key) seen.add(key);
+            links.push(entry?.choice ? castLink(entry, entry.choice) : link);
+        }
         return { ...scene, characters, frontmatter: { ...scene.frontmatter, Character: links } };
     }
 }

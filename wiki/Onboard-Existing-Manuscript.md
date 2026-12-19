@@ -44,12 +44,12 @@ Metadata mappings are applied once when the imported notes are created. They do 
 
 ### Review cast
 
-Open **Review cast** above the proposed scenes. Select a character to see their scenes and the proposed `Character` links. A title difference such as Darcy and Mr. Darcy opens the review automatically. Each scene starts with **Keep separate**.
+When the scene preview contains at least two eligible character names, open **Review cast** above the proposed scenes. Select a character to see their scenes and the proposed `Character` links. A title difference such as Darcy and Mr. Darcy opens the review automatically. Each scene starts with **Keep separate**.
 
 - **Merge into Mr. Darcy** uses `[[Mr. Darcy]]`.
 - **Alias of Mr. Darcy** uses `[[Mr. Darcy|Darcy]]` so readers see Darcy. If every occurrence uses this alias for the same person and no sibling Darcy note exists, a newly created character bio also lists Darcy under `aliases`.
 
-When the same name appears in several scenes, choose a merge or alias under **All scenes**. Uncheck any scene to keep its original name. The included count and links update immediately. **Choose per scene** keeps the staged choices and lets you adjust them individually. **Keep all separate** clears the choices for this name. Review the links before Apply writes the new book. Scenes with existing aliased or folder-qualified character links stay out of bulk edits.
+When the same name appears in several scenes, choose a merge or alias under **All scenes**. Uncheck any scene to keep its original name. The included count and links update immediately. **Choose per scene** keeps the staged choices and lets you adjust them individually. **Keep all separate** clears the choices for this name. Review the links before Apply writes the new book. Existing aliases and folder links stay in place. You can still review the other names in the same scene.
 
 Both choices count the character once per scene. When two names in one scene point to the same person, the first entry keeps its position and label. Check the preview before applying. Your manuscript text and existing bios stay unchanged.
 

@@ -107,7 +107,10 @@ export function renderRunLine(parent: HTMLElement, row: RunPreview | null, optio
     }
     if (!options.inPicker || row.detail) {
         const info = line.createSpan({ cls: 'ert-run-info' });
-        if (!options.inPicker) info.createEl('strong', { text: row.name });
+        if (!options.inPicker) {
+            info.addClass('ert-run-info--named');
+            info.createEl('strong', { text: row.name });
+        }
         if (row.detail) info.createSpan({ text: row.detail });
         setTooltip(info, CANONICAL_PROVIDER_LABELS[row.provider] + ' · ' + row.modelId);
     }

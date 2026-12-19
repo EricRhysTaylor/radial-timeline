@@ -45,6 +45,10 @@ import { createRenderedStrip, drawRenderedStrip, followReading, sceneEnd, storyT
 import { paragraphMarkKind } from '../timetable/readerRail';
 import type { SceneTimeChange } from '../sceneTime/SceneTimeService';
 
+import { StudioReview } from './StudioReview';
+import { inMarginWindow, type MarginMode } from './reviewModel';
+import { label as reviewLabel } from './reviewStore';
+
 interface StudioState {
     scenePath?: string;
     scope?: StudioScope;
@@ -74,6 +78,8 @@ interface RenderedScene {
     strip: HTMLElement | null;
     /** The When, Duration and decisions its strip was drawn from (SceneTimeService.stamp); null until drawn. */
     stamp: string | null;
+    revision?: number;
+    load?: number;
 }
 
 export class WritingStudioView extends ItemView {
@@ -81,6 +87,14 @@ export class WritingStudioView extends ItemView {
 
     private book: StudioBook | null = null;
     private bookTitle = '';
+    private mode: MarginMode = 'read';
+    private review?: StudioReview;
+    private reviewBook = '';
+    private showFacts = false;
+    private marginWidth = 0;
+    private readonly visibleScenes = new Set<number>();
+    private sceneObserver?: IntersectionObserver;
+    private marginRevision = 0;
     private sourceFolder = '';
     private current = 0;
     private readingScope: StudioScope = 'book';
@@ -302,6 +316,16 @@ export class WritingStudioView extends ItemView {
             return;
         }
         this.book = book;
+        if (this.reviewBook !== profile.id) {
+            if (this.review) this.removeChild(this.review);
+            this.review = undefined;
+            this.reviewBook = profile.id;
+            const saved: unknown = this.app.loadLocalStorage('ert-studio-mode-' + profile.id);
+            this.mode = saved === 'read' || saved === 'review' || saved === 'time' ? saved :
+                this.plugin.settings.showSceneTimeCueBar === false ? 'read' : 'time';
+            this.showFacts = false;
+            if (this.mode === 'review') this.startReview();
+        }
         const found = keepPath ? book.scenes.findIndex(scene => scene.path === keepPath) : -1;
         this.current = found >= 0 ? found : Math.min(this.current, book.scenes.length - 1);
         this.pendingScenePath = null;
@@ -318,10 +342,28 @@ export class WritingStudioView extends ItemView {
         if (this.plugin.sceneTime) this.register(this.plugin.sceneTime.subscribe(change => this.sceneTimeChanged(change)));
         const win = this.contentEl.ownerDocument.defaultView;
         if (win) {
-            let width = 0;
+            // Very short scenes can put several more passages in the same viewport.
+            const visible = this.visibleScenes;
+            this.sceneObserver = new win.IntersectionObserver(entries => {
+                let changed = false;
+                for (const entry of entries) {
+                    const index = Number(entry.target.getAttribute('data-scene-index'));
+                    if (this.rendered.get(index)?.section !== entry.target || visible.has(index) === entry.isIntersecting) continue;
+                    if (entry.isIntersecting) visible.add(index);
+                    else visible.delete(index);
+                    if (Math.abs(index - this.current) > 1) changed = true;
+                }
+                if (changed && this.mode === 'time') this.updateWindow();
+                if (changed && this.mode === 'review') this.review?.paint();
+            }, { root: this.mainEl });
+            this.register(() => this.sceneObserver?.disconnect());
             const observer = new win.ResizeObserver(entries => {
                 const next = Math.round(entries[0]?.contentRect.width ?? 0); // SAFE: no resize entry means no width to measure yet
-                if (next !== width) { width = next; this.redrawTimeStrips(); }
+                if (next !== this.marginWidth) {
+                    this.marginWidth = next;
+                    this.redrawTimeStrips();
+                    this.review?.paint();
+                }
             });
             observer.observe(this.contentEl);
             this.register(() => observer.disconnect());
@@ -550,6 +592,9 @@ export class WritingStudioView extends ItemView {
 
     private unloadRendered(): void {
         for (const entry of this.rendered.values()) if (entry.component) this.removeChild(entry.component);
+        this.review?.clear();
+        this.sceneObserver?.disconnect();
+        this.visibleScenes.clear();
         this.rendered.clear();
     }
 
@@ -570,6 +615,7 @@ export class WritingStudioView extends ItemView {
         const textEvents = this.regionEventsFor('text');
         const isCurrentRender = () => token === this.loadToken && this.regionEvents.get('text') === textEvents;
         this.range = scopeRange(book, this.readingScope, this.current);
+        this.marginWidth = this.contentEl.clientWidth;
         this.markTimeStrips();
         this.renderHeader();
         this.renderDetails();
@@ -601,9 +647,15 @@ export class WritingStudioView extends ItemView {
         }
 
         // The scene being read first, so the author can start at once; then the rest in order.
-        const order = [this.current, ...[...this.rendered.keys()].filter(index => index !== this.current)];
+        const nearby = [this.current, this.current + 1, this.current - 1].filter(index => this.rendered.has(index));
         let scrolled = false;
-        for (const index of order) {
+        let started = performance.now();
+        const pending = new Set([...nearby, ...this.rendered.keys()]);
+        while (pending.size) {
+            const next = pending.values().next();
+            if (next.done) break;
+            const index = pending.has(this.current) ? this.current : next.value;
+            pending.delete(index);
             if (!isCurrentRender()) return;
             const entry = this.rendered.get(index);
             if (!entry) continue;
@@ -613,9 +665,15 @@ export class WritingStudioView extends ItemView {
                 await this.renderProse(book.scenes[index], entry);
             }
             if (!isCurrentRender()) return;
-            if (!scrolled) {
-                this.scrollToScene(this.current);
-                scrolled = true;
+            if (!scrolled || performance.now() - started >= 10) {
+                if (!scrolled) {
+                    this.scrollToScene(this.current);
+                    this.renderDetails();
+                    scrolled = true;
+                }
+                // Yield a browser task between slices, even with fully cached Markdown.
+                await new Promise<void>(resolve => window.setTimeout(resolve, 0));
+                started = performance.now();
             }
         }
         this.renderDetails();
@@ -630,6 +688,10 @@ export class WritingStudioView extends ItemView {
 
     private async renderProse(scene: StudioScene, entry: RenderedScene): Promise<void> {
         const file = this.app.vault.getAbstractFileByPath(scene.path);
+        const load = entry.load = (entry.load ?? 0) + 1;
+        entry.source = null;
+        entry.strip = null;
+        entry.revision = undefined;
         if (entry.component) this.removeChild(entry.component);
         entry.component = null;
         entry.prose.empty();
@@ -644,7 +706,7 @@ export class WritingStudioView extends ItemView {
             entry.prose.createDiv({ cls: 'ert-studio__prose-missing', text: t('ui.writingStudio.readFailed', { name: scene.title }) });
             return;
         }
-        if (this.rendered.get(scene.index) !== entry) return;
+        if (this.rendered.get(scene.index) !== entry || load !== entry.load) return;
         const info = getFrontMatterInfo(raw);
         const body = stripEditorialistReviewBlocks(info.exists ? raw.slice(info.contentStart) : raw).trim();
         entry.words = countWords(extractCountableBodyText(raw));
@@ -655,9 +717,11 @@ export class WritingStudioView extends ItemView {
         const component = this.addChild(new Component());
         entry.component = component;
         await MarkdownRenderer.render(this.app, body, entry.prose, scene.path, component);
+        if (this.rendered.get(scene.index) !== entry || load !== entry.load) return;
         entry.source = raw;
-        entry.strip = null;
-        if (this.rendered.get(scene.index) === entry) this.drawTimeStrip(file, entry);
+        this.sceneObserver?.observe(entry.section);
+        if (this.mode === 'time' && inMarginWindow(scene.index, this.current, this.marginWidth, this.visibleScenes.has(scene.index))) this.drawTimeStrip(file, entry);
+        if (this.mode === 'review' && Math.abs(scene.index - this.current) <= 1) this.review?.paint();
     }
 
     /**
@@ -665,6 +729,8 @@ export class WritingStudioView extends ItemView {
      * left and the story clock on the right, as in the scene note. Clicking a time opens its review.
      */
     private drawTimeStrip(file: TFile, entry: RenderedScene): void {
+        if (this.mode !== 'time' || !inMarginWindow(Number(entry.section.dataset.sceneIndex), this.current, this.marginWidth, this.visibleScenes.has(Number(entry.section.dataset.sceneIndex)))) return;
+        entry.revision = this.marginRevision;
         const service = this.plugin.sceneTime;
         const snapshot = entry.source !== null && service && this.plugin.settings.showSceneTimeCueBar !== false ? service.snapshot(file, entry.source) : null;
         entry.stamp = service?.stamp(file) ?? null;
@@ -698,7 +764,8 @@ export class WritingStudioView extends ItemView {
 
     /** Room beside the reading column for the strips, sized by the "Time notation shows" setting. */
     private markTimeStrips(): void {
-        const on = this.plugin.settings.showSceneTimeCueBar !== false && !!this.plugin.sceneTime;
+        this.rootEl.dataset.mode = this.mode;
+        const on = this.mode === 'time' && this.plugin.settings.showSceneTimeCueBar !== false && !!this.plugin.sceneTime;
         this.rootEl.removeClass('has-time-strip', 'ert-time-shows-both', 'ert-time-shows-time', 'ert-time-shows-clock');
         if (on) this.rootEl.addClass('has-time-strip', stripClasses(this.plugin.settings.sceneTimeShows)[1]);
     }
@@ -728,8 +795,20 @@ export class WritingStudioView extends ItemView {
     /** Redraw every strip, after a setting or a resize moves the prose. */
     private redrawTimeStrips(): void {
         this.markTimeStrips();
+        this.marginRevision++;
+        this.updateWindow();
+    }
+
+    private updateWindow(): void {
         if (!this.book) return;
         for (const [index, entry] of this.rendered) {
+            if (this.mode !== 'time' || !inMarginWindow(index, this.current, this.marginWidth, this.visibleScenes.has(index))) {
+                entry.strip?.remove();
+                entry.strip = null;
+                entry.revision = undefined;
+                continue;
+            }
+            if (entry.revision === this.marginRevision) continue;
             const file = this.app.vault.getAbstractFileByPath(this.book.scenes[index]?.path ?? '');
             if (file instanceof TFile && entry.source !== null) this.drawTimeStrip(file, entry);
         }
@@ -759,6 +838,48 @@ export class WritingStudioView extends ItemView {
 
     // ── Header and details ───────────────────────────────────────────────
 
+    private startReview(): void {
+        if (this.review) return;
+        const id = this.reviewBook;
+        this.review = this.addChild(new StudioReview(this.app, {
+            plugin: this.plugin,
+            text: this.textEl, head: this.headEl, details: this.detailsEl,
+            visible: () => this.visibleScenes,
+            current: () => this.current, book: () => this.book, folder: () => this.sourceFolder,
+            prose: index => {
+                const entry = this.rendered.get(index);
+                return entry?.source ? entry.prose : undefined;
+            },
+            enabled: () => this.mode === 'review' && this.reviewBook === id,
+            jump: index => this.goTo(index),
+            panel: open => this.setDetailsOpen(open),
+            refresh: () => {
+                if (this.mode !== 'review' || this.reviewBook !== id || !this.rootEl.isConnected) return;
+                this.review?.paint();
+                this.renderDetails();
+            },
+        }, id));
+    }
+
+    private changeMode(mode: MarginMode) {
+        const anchor = this.rendered.get(this.current)?.section;
+        const line = this.headEl.getBoundingClientRect().bottom;
+        const paragraph = Array.from(anchor?.querySelectorAll('p') ?? []).find(p => p.getBoundingClientRect().bottom > line);
+        const offset = paragraph ? paragraph.getBoundingClientRect().top - line : null;
+        this.mode = mode;
+        this.app.saveLocalStorage('ert-studio-mode-' + this.reviewBook, mode);
+        this.showFacts = false;
+        this.review?.clear();
+        if (mode === 'review') this.startReview();
+        this.renderHeader();
+        this.redrawTimeStrips();
+        this.review?.paint();
+        this.renderDetails();
+        if (paragraph && offset !== null) {
+            this.mainEl.scrollTop += paragraph.getBoundingClientRect().top - this.headEl.getBoundingClientRect().bottom - offset;
+        }
+    }
+
     private renderHeader(): void {
         const book = this.book;
         const active = this.headEl.ownerDocument.activeElement?.closest<HTMLElement>('[data-studio-control]');
@@ -772,6 +893,14 @@ export class WritingStudioView extends ItemView {
         const top = this.headEl.createDiv({ cls: 'ert-studio__head-row' });
         top.createDiv({ cls: 'ert-studio__crumb', text: this.bookTitle });
         const controls = top.createDiv({ cls: 'ert-studio__controls' });
+        const mode = setAccessibleLabel(controls.createEl('select', { cls: 'dropdown ert-studio-mode', attr: { 'data-studio-control': 'mode' } }), reviewLabel('mode'));
+        for (const key of ['read', 'review', 'time'] as const) {
+            if (key !== 'time' || this.plugin.settings.showSceneTimeCueBar !== false || this.mode === 'time') {
+                mode.createEl('option', { value: key, text: reviewLabel(key) });
+            }
+        }
+        mode.value = this.mode;
+        events.registerDomEvent(mode, 'change', () => this.changeMode(mode.value as MarginMode));
 
         // How much of the book is on the page, with its name in front of it.
         const show = controls.createEl('label', { cls: 'ert-studio__show' });
@@ -859,6 +988,14 @@ export class WritingStudioView extends ItemView {
         const close = setAccessibleLabel(card.createEl('button', { cls: 'clickable-icon ert-studio__details-close', attr: { type: 'button' } }), t('ui.writingStudio.stripClose'));
         setIcon(close, 'x');
         events.registerDomEvent(close, 'click', () => this.setDetailsOpen(false));
+        if (this.mode === 'review' && this.review) {
+            const tabs = card.createDiv({ cls: 'ert-review-actions' });
+            for (const key of ['review', 'side']) {
+                const button = tabs.createEl('button', { text: reviewLabel(key), attr: { 'aria-pressed': String(this.showFacts === (key === 'side')) } });
+                events.registerDomEvent(button, 'click', () => { this.showFacts = key === 'side'; this.renderDetails(); });
+            }
+            if (!this.showFacts) { this.review.render(card); return; }
+        }
         card.createDiv({ cls: 'ert-studio__card-kicker', text: t('ui.writingStudio.sceneOf', { n: String(this.current + 1), total: String(book.scenes.length) }) });
         card.createDiv({ cls: 'ert-studio__card-title', text: scene.name });
 
@@ -975,11 +1112,13 @@ export class WritingStudioView extends ItemView {
         this.markContents();
         this.renderCaption();
         this.renderHeader();
-        this.renderDetails();
         if (changed) {
+            this.updateWindow();
+            this.review?.paint();
             this.app.workspace.requestSaveLayout();
             this.scheduleFollow();
         }
+        this.renderDetails();
     }
 
     /** Bring the source split to the scene being read once the reading settles. */

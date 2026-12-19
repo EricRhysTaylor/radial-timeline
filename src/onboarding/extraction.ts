@@ -8,6 +8,7 @@
  * Place; never fabricate When/Duration; flag guesses for review).
  */
 
+import { sanitizeFileName } from './paths';
 import { clampActNumber } from '../utils/acts';
 import type { Stage } from '../utils/constants';
 import { getSynopsisContentProblem } from '../utils/synopsisContent';
@@ -190,7 +191,11 @@ export function parseSplitProposal(raw: string | null | undefined): ParseResult<
   return { ok: true, value: { starts, timeJumps, labels } };
 }
 
-/** Split a carried list cell ("Mara; Ines, Oduya") into trimmed, non-empty names. */
+function splitCharacters(value: string): string[] {
+  // Only a complete wikilink protects commas. A lone bracket is part of the name.
+  return value.split(/(\[\[[^[\]\n]+\]\])/g).flatMap((part, i) => i % 2 ? [part] : splitList(part));
+}
+
 function splitList(value: string | undefined): string[] {
   return (value ?? '') // SAFE: an absent source column yields no names, and the filter drops the empty split result
     .split(/[;,\n]/)
@@ -214,8 +219,7 @@ export function deterministicExtraction(source: {
     synopsis: (source.knownSynopsis ?? source.knownMetadata['Synopsis'] ?? '').trim(), // SAFE: a scene the source gave no synopsis keeps an empty one for the author
     subplot: splitList(source.knownMetadata['Subplot']).map(sanitizeName),
     // Keep a carried wikilink intact even if the name contains a comma.
-    character: (source.knownMetadata['Character'] ?? '').match(/\[\[[^\]\n]+\]\]|[^;,\n[]+/g)
-      ?.map(name => name.trim()).filter(Boolean) ?? [],
+    character: splitCharacters(source.knownMetadata['Character'] ?? ''),
     place: splitList(source.knownMetadata['Place']),
     when: null, // a mapped When arrives via carriedMetadata gap-fill
     duration: null,
@@ -312,7 +316,11 @@ export function buildSceneFrontmatter(
 function characterLinks(extraction: SceneExtraction): string[] {
   return dedupe(extraction.character.map(value => {
     const name = value.trim();
-    return /^\[\[[^[\]\n]+\]\]$/.test(name) ? name : toWikiLink(name);
+    if (/^\[\[[^[\]\n]+\]\]$/.test(name)) return name;
+    const display = sanitizeName(name).replace(/[\[\]|]/g, ' ').replace(/\s+/g, ' ').trim();
+    const target = sanitizeFileName(display);
+    if (!target) return '';
+    return target === display ? toWikiLink(target) : '[[' + target + '|' + display + ']]';
   })).slice(0, MAX_CHARACTERS);
 }
 

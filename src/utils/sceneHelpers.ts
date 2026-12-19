@@ -252,6 +252,7 @@ export interface PluginRendererFacade {
     _gossamerHasAnyScores?: boolean;
     /** Minimal workspace access used to detect Gossamer mode across timeline views. */
     app: {
+        metadataCache?: Pick<import('obsidian').MetadataCache, 'getFirstLinkpathDest'>;
         workspace: {
             getLeavesOfType(viewType: string): Array<{ view: { currentMode?: string } }>;
         };

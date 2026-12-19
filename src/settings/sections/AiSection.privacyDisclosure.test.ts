@@ -492,6 +492,18 @@ describe('AI settings Provider privacy disclosure', () => {
     beforeEach(() => resetFakeDom());
     afterEach(() => vi.unstubAllGlobals());
 
+    it('offers Auto and the current public OpenAI models, including explicit premium and economy choices', async () => {
+        const view = await mountAiSection('openai', { enabled: true, key: 'fixture-key' });
+        await view.settle();
+        const row = view.container.querySelector('[data-ert-role="ai-setting:model-override"]')!;
+        const { dropdown } = row as typeof row & { dropdown: { options: Array<{ value: string }>; value: string } };
+        expect(dropdown.value).toBe('auto');
+        expect([...new Set(dropdown.options.map(option => option.value))]).toEqual([
+            'auto', 'gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6-luna'
+        ]);
+        view.lifecycle.dispose();
+    });
+
     it('names Auto models by feature and never pins a provider default', async () => {
         const view = await mountAiSection('anthropic', { enabled: true, key: 'fixture-key' });
         await view.settle();

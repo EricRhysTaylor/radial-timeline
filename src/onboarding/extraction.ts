@@ -317,7 +317,7 @@ function characterLinks(extraction: SceneExtraction): string[] {
   return dedupe(extraction.character.map(value => {
     const name = value.trim();
     if (/^\[\[[^[\]\n]+\]\]$/.test(name)) return name;
-    const display = sanitizeName(name).replace(/[\[\]|]/g, ' ').replace(/\s+/g, ' ').trim();
+    const display = sanitizeName(name).replace(/[[\]|]/g, ' ').replace(/\s+/g, ' ').trim();
     const target = sanitizeFileName(display);
     if (!target) return '';
     return target === display ? toWikiLink(target) : '[[' + target + '|' + display + ']]';

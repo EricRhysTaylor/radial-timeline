@@ -7,7 +7,7 @@ import { action, markDialog, passDialog, previewDialog, removeDialog, revisionBu
 import { checkSource, type CheckedItem } from './reviewSource';
 import { reviewReference, firstRevision, summarizePass, type ReviewPass, decided, decisionFor, isClosed, type ReviewMark, type StudioItem, type MarkKind, type Passage } from './reviewModel';
 import { proseMap } from './reviewRanges';
-import { editorialist, label, report, ReviewStore } from './reviewStore';
+import { editorialist, label, report, ReviewConflict, ReviewStore } from './reviewStore';
 import type { StudioBook, StudioScene } from './studioModel';
 import type RadialTimelinePlugin from '../main';
 import { importWord, wordDialog } from './wordReview';
@@ -71,16 +71,18 @@ export class StudioReview extends Component {
         // Another window or Sync wrote this book's review file: read it, so the next
         // action here starts from what is on disk instead of being refused.
         this.store.onReload = () => { if (this.host.enabled()) this.host.refresh(); };
-        this.registerEvent(this.app.vault.on('modify', file => {
+        const reread = (file: { path: string }) => {
             // SAFE: a failed background reread is silent; the next write still checks the file and refuses
             if (file.path === this.store.path) void this.store.reloadIfChanged().catch(() => undefined);
-        }));
+        };
+        this.registerEvent(this.app.vault.on('modify', reread));
+        this.registerEvent(this.app.vault.on('create', reread));
         void this.loadBook();
     }
 
     private async loadBook() {
         try {
-            await this.store.load();
+            await this.store.open();
             this.host.refresh();
             await this.sync();
         } catch (error) { report(error); }
@@ -413,7 +415,7 @@ export class StudioReview extends Component {
                     try {
                         const linked = await this.store.linkReceipts(pass.id, receipt, selected.filter(item => ids.includes(item.id)));
                         new Notice(label('sent') + ' · ' + label(receipt.type) + ' · ' + linked);
-                        if (linked < ids.length) new Notice(label('checkLinks'));
+                        if (linked < ids.length) new Notice(label('notLinked', { count: ids.length - linked }));
                     } catch { throw new Error(label('linkedFailure')); }
                 });
             } finally {
@@ -456,7 +458,11 @@ export class StudioReview extends Component {
                 if (create) {
                     b.current = crypto.randomUUID();
                     b.passes.push({ id: b.current, title, author, marks: [] });
-                } else Object.assign(p, { title, author });
+                } else {
+                    // Another window may have switched pass while this dialog was open.
+                    if (p.id !== pass.id) throw new ReviewConflict();
+                    Object.assign(p, { title, author });
+                }
             });
             reset();
         });

@@ -51,6 +51,13 @@ export class ReviewStore {
         }
     }
 
+    /** Read the file when Studio opens, holding the lock so a background reread cannot land in between. */
+    async open(): Promise<void> {
+        if (this.busy) throw new Error(label('busy'));
+        this.busy = true;
+        try { await this.load(); } finally { this.busy = false; }
+    }
+
     private apply(raw: string) {
         this.data = readReviewBook(raw, this.id);
         this.raw = raw;

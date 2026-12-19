@@ -7609,6 +7609,7 @@ export const en = {
             'noWork': 'No edits, comments or questions are left to send. Private references stay in Studio.',
             'previewHint': 'Choose what to send to Editorialist. The first selected item opens in manuscript order. Your prose stays unchanged until you apply an edit.',
             'checkLinks': 'Check the linked items in Studio. If a link is unavailable, you can resolve the mark there.',
+            'notLinked': '{{count}} notes changed in another window and were not linked. Check them in Editorialist before you send them again.',
             'openFailed': 'Your selection was sent. Open a linked mark in Studio to continue.',
             'mode': 'Reading mode',
             'read': 'Read',

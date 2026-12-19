@@ -36,6 +36,8 @@ export interface AiJobOptions {
     total?: number;
     /** Stop asked from the panel. The run owns what Stop means (it may ask first). */
     stop?: () => void;
+    /** When Stop asks first, turning AI off must instead cancel immediately. */
+    onPermissionRevoked?: () => void;
     /** Reopens the run's own window. */
     openWindow?: () => void;
 }
@@ -104,6 +106,19 @@ export class AiActivity {
         private readonly store?: AiSpendStore
     ) { }
 
+    private permission = new AbortController();
+
+    /** Queued work must retain the permission it started under. */
+    get permissionSignal(): AbortSignal {
+        return this.permission.signal;
+    }
+
+    revokePermission(): void {
+        const previous = this.permission;
+        this.permission = new AbortController();
+        previous.abort();
+    }
+
     begin(options: AiJobOptions): AiJobHandle {
         const id = this.nextId++;
         const total = typeof options.total === 'number' && options.total > 0 ? options.total : null;
@@ -124,6 +139,11 @@ export class AiActivity {
             stop: options.stop,
             openWindow: options.openWindow
         });
+        const permission = this.permissionSignal;
+        const revoke = () => {
+            if (!this.jobs.get(id)?.stopping) (options.onPermissionRevoked ?? options.stop)?.();
+        };
+        permission.addEventListener('abort', revoke, { once: true });
         this.emit();
         return {
             id,
@@ -144,6 +164,7 @@ export class AiActivity {
             end: (outcome, message, reason) => {
                 const job = this.jobs.get(id);
                 if (!job) return;
+                permission.removeEventListener('abort', revoke);
                 this.jobs.delete(id);
                 const ended: AiEndedJob = { name: job.name, endedAt: this.now(), outcome, message, reason, spend: job.spend, dayCost: job.dayCost };
                 this.lastEnded = ended;

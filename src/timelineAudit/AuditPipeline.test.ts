@@ -291,6 +291,26 @@ describe('audit AI scan', () => {
         return run;
     };
 
+    it.each([
+        [{ aiStatus: 'auth' }, 'auth', 1],
+        [{ aiStatus: 'rejected', aiReason: 'spend_cap' }, 'spend_cap', 1],
+        [{ aiStatus: 'rejected', aiReason: 'quota_exceeded' }, 'quota_exceeded', 1],
+        [new Error('invalid api key'), 'auth', 1],
+        [{ aiStatus: 'timeout' }, 'repeated_failures', 3],
+        [{ aiStatus: 'success', content: 'bad json' }, 'repeated_failures', 3]
+    ] as const)('stops a whole-book date scan on %j', async (failure, stopReason, calls) => {
+        const run = vi.fn(async () => {
+            if (failure instanceof Error) throw failure;
+            return failure;
+        });
+        vi.mocked(getAIClient).mockReturnValue({ run } as unknown as ReturnType<typeof getAIClient>);
+        const inputs = Array.from({ length: 5 }, (_, i) => makeInput({ path: 'Story/' + i + '.md', manuscriptOrderIndex: i }));
+        const result = await runTimelineAuditFromInputs(inputs, { runAiInference: true }, aiPlugin, { activityJobId: 17 });
+        expect(run).toHaveBeenCalledTimes(calls);
+        expect(run).toHaveBeenCalledWith(expect.objectContaining({ activityJobId: 17, shouldAbort: expect.any(Function) }));
+        expect(result.aiRunSummary).toMatchObject({ stopReason, requested: 5, checked: 0, failed: calls });
+    });
+
     it('replaces the date found in the text with the AI’s differing suggestion', async () => {
         mockAi({
             rationale: 'The scene is explicitly a childhood flashback.',
@@ -368,9 +388,8 @@ describe('audit AI scan', () => {
     });
 
     it('counts a scene the AI could not answer for as not read, and stops when told to', async () => {
-        vi.mocked(getAIClient).mockReturnValue({
-            run: vi.fn(async () => ({ aiStatus: 'success', content: 'not json' }))
-        } as unknown as ReturnType<typeof getAIClient>);
+        const run = vi.fn(async () => ({ aiStatus: 'success', content: 'not json' }));
+        vi.mocked(getAIClient).mockReturnValue({ run } as unknown as ReturnType<typeof getAIClient>);
         const inputs = [
             makeInput({ path: 'Story/1 A.md', manuscriptOrderIndex: 0, rawWhen: '2026-01-01' }),
             makeInput({ path: 'Story/2 B.md', manuscriptOrderIndex: 1, rawWhen: '2026-01-02' })
@@ -384,7 +403,8 @@ describe('audit AI scan', () => {
             abortSignal: controller.signal,
             onAiProgress: () => controller.abort()
         });
-        // The scene being read finishes; no further scene is sent.
-        expect(stopped.aiRunSummary).toMatchObject({ requested: 2, failed: 1 });
+        // Stop in the progress callback precedes dispatch. Only the two calls from the first scan ran.
+        expect(run).toHaveBeenCalledTimes(2);
+        expect(stopped.aiRunSummary).toMatchObject({ requested: 2, checked: 0, failed: 0 });
     });
 });

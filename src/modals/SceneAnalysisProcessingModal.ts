@@ -1106,6 +1106,7 @@ export class SceneAnalysisProcessingModal extends Modal {
                 features: synopsis ? ['SummaryRefresh'] : ['PulseAnalysis', 'Pulse'],
                 unit: 'scene',
                 stop: () => this.abortProcessing(),
+                onPermissionRevoked: () => this.abort(),
                 openWindow: () => this.open()
             });
             this.showProgressView();

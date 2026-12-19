@@ -41,6 +41,7 @@ export interface LocalLlmModelEntry {
 }
 
 export interface LocalLlmCompletionResponse {
+    status?: number;
     success: boolean;
     content: string | null;
     responseData: unknown;
@@ -351,7 +352,7 @@ export async function callOpenAiCompatibleLocalCompletion(input: {
         if (status >= 400) {
             const message = (responseData as { error?: { message?: string } })?.error?.message
                 || `HTTP ${status}`;
-            return { success: false, content: null, responseData, requestPayload, error: message };
+            return { success: false, status, content: null, responseData, requestPayload, error: message };
         }
         const choices = Array.isArray((responseData as { choices?: OpenAiCompatibleChoice[] })?.choices)
             ? (responseData as { choices: OpenAiCompatibleChoice[] }).choices

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { destination, inMarginWindow, locate, passage, readReviewBook } from './reviewModel';
+import { reviewReference, destination, inMarginWindow, locate, passage, readReviewBook } from './reviewModel';
 
 describe('Studio review', () => {
     it('keeps a multi-paragraph quote intact across an earlier insertion', () => {
@@ -34,5 +34,16 @@ describe('Studio review', () => {
         expect(indices.filter(i => inMarginWindow(i, 0, 1336))).toEqual([0, 1]);
         expect(indices.filter(i => inMarginWindow(i, 40, 720))).toEqual([39, 40, 41]);
         expect(indices.filter(i => inMarginWindow(i, 40, 719))).toEqual([]);
+    });
+});
+
+describe('Studio reference labels', () => {
+    it.each([
+        ['[[3 First Ball]]', '3 First Ball', '3 First Ball'],
+        ['[[Book/3 First Ball#Arrival|The ball]]', 'Book/3 First Ball#Arrival', 'The ball'],
+        ['[[Book/3 First Ball.md#Arrival]]', 'Book/3 First Ball.md#Arrival', '3 First Ball · Arrival'],
+        ['3 First Ball', '3 First Ball', '3 First Ball'],
+    ])('separates the visible name from the destination for %s', (note, target, label) => {
+        expect(reviewReference(note)).toEqual({ target, label });
     });
 });

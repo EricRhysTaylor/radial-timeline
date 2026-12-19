@@ -32,6 +32,15 @@ export interface StudioBridge {
 }
 
 export type MarginMode = 'read' | 'time' | 'review';
+// Keep the full note path and subpath for navigation, even when a shorter alias is shown.
+export function reviewReference(note: string): { target: string; label: string } {
+    const [rawTarget, alias] = note.trim().replace(/^\[\[|\]\]$/g, '').split('|', 2);
+    const target = rawTarget.trim();
+    const [path, ...headings] = target.split('#');
+    const name = path.split('/').pop()?.replace(/\.md$/i, '');
+    return { target, label: alias?.trim() || [name, ...headings].filter(Boolean).join(' · ') || target };
+}
+
 export type MarkKind = StudioKind | 'reference';
 export interface Passage {
     quote: string;

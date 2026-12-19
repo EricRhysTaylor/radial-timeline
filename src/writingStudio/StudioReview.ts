@@ -5,7 +5,7 @@ import { stripEditorialistReviewBlocks } from '../utils/manuscriptSanitize';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { action, markDialog, passDialog, previewDialog, removeDialog, revisionButtons, summaryDialog, type RevisionActions } from './reviewDialogs';
 import { checkSource, type CheckedItem } from './reviewSource';
-import { firstRevision, summarizePass, type ReviewPass, decided, decisionFor, isClosed, type ReviewMark, type StudioItem, type MarkKind, type Passage } from './reviewModel';
+import { reviewReference, firstRevision, summarizePass, type ReviewPass, decided, decisionFor, isClosed, type ReviewMark, type StudioItem, type MarkKind, type Passage } from './reviewModel';
 import { proseMap } from './reviewRanges';
 import { editorialist, label, report, ReviewStore } from './reviewStore';
 import type { StudioBook, StudioScene } from './studioModel';
@@ -538,7 +538,8 @@ export class StudioReview extends Component {
             if (!this.closed && (!scene || this.invalid.has(mark.id))) card.createEl('strong', { text: label('missing') });
             if (mark.quote) card.createEl('blockquote', { text: mark.quote });
             if (mark.replacement) card.createDiv({ cls: 'ert-review-revised', text: mark.replacement });
-            if (mark.note) card.createDiv({ text: mark.note });
+            const reference = mark.kind === 'reference' ? reviewReference(mark.note) : null;
+            if (mark.note) card.createDiv({ text: reference?.label ?? mark.note });
             if (mark.tags.length) card.createEl('small', { text: mark.tags.join(' · ') });
             const row = line(card);
             if (mark.receipt) {
@@ -560,8 +561,8 @@ export class StudioReview extends Component {
                     else new Notice(label('install'));
                 });
             } else {
-                if (mark.kind === 'reference') action(row, 'jumpLink', () => {
-                    const link = mark.note.replace(/^\[\[|\]\]$/g, '').split('|')[0];
+                if (reference) action(row, 'jumpLink', () => {
+                    const link = reference.target;
                     if (this.app.metadataCache.getFirstLinkpathDest(link.split('#')[0], mark.path)) void this.app.workspace.openLinkText(link, mark.path, true);
                     else new Notice(label('unavailable'));
                 });

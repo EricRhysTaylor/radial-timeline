@@ -124,6 +124,72 @@ describe('Instrument Panel scope and page previews', () => {
         expect(cascade([...time, field], ['max-width']).won['max-width']).toBe('var(--ert-planetary-field-width)');
     });
 
+    it('keeps clock labels beside the tick and hides the clock dates in Time only', () => {
+        const rail = (mode: string) => cascadeNode('div', 'ert-time-reading-rail', 'ert-time-strip', 'ert-time-shows-' + mode);
+        const key = cascadeNode('button', 'ert-time-marker');
+        for (const mode of ['both', 'time', 'clock']) {
+            const marker = [rail(mode), key];
+            const hidden = (part: string) => cascade([...marker, cascadeNode('span', part)], ['display']).won.display === 'none';
+            expect(hidden('ert-time-key')).toBe(mode === 'clock');
+            expect(hidden('ert-time-clock')).toBe(mode === 'time');
+            const tick = [...marker, cascadeNode('span', 'ert-time-key-tick')];
+            expect(cascade(tick, ['grid-column']).won['grid-column']).toBe('2');
+            for (const parent of [[rail(mode)], [rail(mode), cascadeNode('div', 'ert-time-end')]]) {
+                for (const part of ['ert-time-day', 'ert-time-carry']) {
+                    expect(cascade([...parent, cascadeNode('span', part)], ['display']).won.display === 'none').toBe(mode === 'time');
+                }
+            }
+        }
+    });
+
+    it('keeps the start and end ticks wide when the reading position changes', () => {
+        const rail = cascadeNode('div', 'ert-time-reading-rail', 'ert-time-strip');
+        const tick = (...flags: string[]) => cascadeNode('span', 'ert-time-para-tick', 'is-current', ...flags);
+        const paint = (chain: typeof settings) => cascade(chain, ['width', 'background']).won;
+        expect(paint([rail, tick('is-dialogue')])).toEqual({ width: '14px', background: 'var(--ert-time-current)' });
+        expect(paint([rail, tick('is-start', 'is-cap')])).toEqual({ width: '18px', background: 'var(--ert-time-current)' });
+        expect(paint([rail, cascadeNode('div', 'ert-time-end'), tick('is-cap')])).toEqual({
+            width: '18px', background: 'var(--ert-time-end-color)',
+        });
+    });
+
+    it('stacks all narrow time forms and keeps cue actions separate from the modal footer', () => {
+        const review = modalChain('theme-light', [], ['ert-manuscript-surface', 'ert-scene-time-modal'],
+            ['ert-card-stack'], ['ert-glass-card', 'ert-sub-card', 'ert-stack', 'ert-time-cue']);
+        const manual = modalChain('theme-light', ['ert-modal--scene-time-assign'], ['ert-manuscript-surface', 'ert-time-assign']);
+        const popup = [cascadeNode('div', 'ert-ui', 'ert-time-popover')];
+        for (const surface of [manual, review, popup]) {
+            const form = [...surface, cascadeNode('div', 'ert-time-form')];
+            expect(cascade(form, ['container-type']).won['container-type']).toBe('inline-size');
+            for (const flags of surface === manual ? [[]] : [['is-entry-only'], ['is-choice-only']]) {
+                const row = [...form, cascadeNode('div', 'ert-time-form__row', ...flags)];
+                expect(cascade(row, ['grid-template-columns']).won['grid-template-columns']).toBe('minmax(0, 1fr)');
+                if (!flags.includes('is-choice-only')) {
+                    const label = [...row, cascadeNode('label', 'ert-time-form__label')];
+                    expect(cascade(label, ['white-space']).won['white-space']).not.toBe('nowrap');
+                }
+            }
+            if (surface !== manual) {
+                const actions = [...form, cascadeNode('div', 'ert-time-form__actions')];
+                expect(cascade(actions, ['flex-wrap', 'justify-content', 'border-top', 'margin-top']).won).toEqual({
+                    'flex-wrap': 'wrap', 'justify-content': 'flex-end', 'margin-top': 'var(--ert-gap-sm)',
+                });
+            }
+        }
+    });
+
+    it('preserves the manual quote fade and the popover cue stripe', () => {
+        const manual = modalChain('theme-dark', ['ert-modal--scene-time-assign'], ['ert-manuscript-surface', 'ert-time-assign']);
+        const quote = (...flags: string[]) => cascade([...manual, cascadeNode('blockquote', 'ert-time-assign__quote', ...flags)],
+            ['mask-image', 'overflow-y']).won;
+        expect(quote()).toEqual({ 'overflow-y': 'auto' });
+        expect(quote('is-clipped')['mask-image']).toContain('linear-gradient');
+        const popup = cascadeNode('div', 'ert-ui', 'ert-time-popover', 'ert-time-confirmed');
+        expect(cascade([popup], ['border-left-color', 'background']).won).toEqual({
+            'border-left-color': 'var(--ert-time-color)', background: 'var(--ert-panel-bg)',
+        });
+    });
+
     it('leaves room for the Synopsis label beside the checkbox and length input', () => {
         const row = modalChain('theme-dark', ['ert-modal--scene-analysis-processing'], ['ert-scene-analysis-modal'],
             ['ert-glass-card', 'ert-synopsis-controls'], ['ert-synopsis-control', 'ert-synopsis-control--row']);

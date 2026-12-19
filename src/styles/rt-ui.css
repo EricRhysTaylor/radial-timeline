@@ -720,6 +720,7 @@
 }
 
 .ert-ui .ert-inline,
+.ert-ui :where(.ert-time-summary),
 .ert-session-log-row__head,
 :is(.ert-pub-toolbar, .ert-pub-picker, .ert-pub-formats, .ert-pub-controls,
     .ert-pub-tabs, .ert-pub-library, .ert-pub-notices, .ert-pub-segment),
@@ -4150,12 +4151,16 @@
   color: var(--text-normal);
 }
 
-.ert-ui .ert-modal-actions {
+.ert-ui .ert-modal-actions,
+.ert-ui .ert-time-form__actions {
   display: flex;
   align-items: center;
   gap: var(--ert-gap-sm);
   justify-content: flex-end;
   flex-wrap: wrap;
+}
+
+.ert-ui .ert-modal-actions {
   padding-top: var(--ert-gap-md);
   border-top: 1px solid var(--background-modifier-border);
   margin-top: auto;

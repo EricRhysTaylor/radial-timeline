@@ -6,14 +6,15 @@
 .ert-time-backward { --ert-time-color: var(--color-purple); }
 .ert-time-excluded { --ert-time-color: var(--text-faint); }
 .ert-time-conflict { --ert-time-color: var(--text-error); }
-.ert-time-over { color: var(--text-error); }
+.ert-time-over,
+.view-header .ert-scene-time.ert-time-over { color: var(--text-error); }
 
 .view-header .ert-scene-time[role='button'] { cursor: pointer; }
-.view-header .ert-scene-time[role='button']:focus-visible {
+.view-header .ert-scene-time[role='button']:focus-visible,
+.ert-ui .ert-time-selected {
     outline: 2px solid var(--interactive-accent);
     outline-offset: 2px;
 }
-.view-header .ert-scene-time.ert-time-over { color: var(--text-error); }
 .view-header .ert-scene-time.ert-time-over-provisional { color: var(--color-yellow); }
 
 /* ── The strip: time keys | graduated ticks | story clock ──────────────────
@@ -41,39 +42,46 @@
     font-variant-numeric: tabular-nums slashed-zero;
     font-feature-settings: 'zero' 1, 'tnum' 1;
 }
-.ert-time-shows-time :is(.ert-time-clock, .ert-time-carry) { display: none; }
+.ert-time-shows-time :is(.ert-time-clock, .ert-time-carry, .ert-time-day),
 .ert-time-shows-clock .ert-time-key { display: none; }
+
+.ert-time-para-tick,
+.ert-time-key-tick {
+    height: 3px;
+    border-radius: 2px;
+}
 
 .ert-time-para-tick {
     position: absolute;
     left: calc(var(--ert-time-key-w) + 6px);
     top: calc(var(--ert-time-at, 0px) + var(--ert-time-row-h) / 2 - 1.5px);
     width: 7px;
-    height: 3px;
-    border-radius: 2px;
     background: var(--text-faint);
     pointer-events: none;
 }
 .ert-time-para-tick.is-dialogue { width: 10px; }
-.ert-time-para-tick.is-long { width: 14px; }
+.ert-time-para-tick:is(.is-long, .is-current) { width: 14px; }
 .ert-time-para-tick.is-cap { width: 18px; }
 .ert-time-para-tick.is-read { background: var(--text-muted); }
 .ert-time-para-tick.is-unread { opacity: .55; }
 .ert-time-para-tick.is-start:not(.is-current) { background: var(--ert-time-start-color); opacity: 1; }
-.ert-time-para-tick.is-current { width: 14px; background: var(--ert-time-current); }
-.ert-time-para-tick.is-current.is-cap { width: 18px; }
+.ert-time-para-tick.is-current { background: var(--ert-time-current); }
 :is(.ert-time-rail, .ert-time-reading-rail):hover .ert-time-para-tick:not(.is-start, .ert-time-end > *) { background: var(--text-normal); opacity: 1; }
 
-button.ert-time-marker {
+button.ert-time-marker,
+.ert-time-end {
     position: absolute;
     left: 0;
+    width: var(--ert-time-strip-w);
+    height: var(--ert-time-row-h);
+}
+
+button.ert-time-marker {
     top: var(--ert-time-at, 0px);
     transform: translateY(calc(var(--ert-time-lane, 0) * var(--ert-time-row-h)));
     display: grid;
     grid-template-columns: var(--ert-time-key-w) var(--ert-time-tick-w) var(--ert-time-clock-w);
     align-items: center;
-    width: var(--ert-time-strip-w);
-    height: var(--ert-time-row-h);
     padding: 0;
     border: 0;
     border-radius: var(--radius-s);
@@ -84,28 +92,37 @@ button.ert-time-marker {
 }
 button.ert-time-marker:hover { background: var(--background-modifier-hover); }
 button.ert-time-marker:focus-visible { outline: 2px solid var(--interactive-accent); }
-.ert-time-key { justify-self: end; white-space: nowrap; color: var(--ert-time-color); }
+.ert-time-key,
+.ert-time-clock,
+.ert-time-carry,
+.ert-time-day { white-space: nowrap; }
+
+.ert-time-key { justify-self: end; color: var(--ert-time-color); }
 /* A time phrase's own tick, on the line where the phrase is, between its key and its clock (Eric, 2026-12-01).
    In the key's color and wider than a narration tick, so it reads apart from the paragraph's tick. */
 .ert-time-key-tick {
+    /* Keep the clock in column three when Clock only hides the key. */
+    grid-column: 2;
     justify-self: start;
     margin-left: 6px;
     width: 12px;
-    height: 3px;
-    border-radius: 2px;
     background: var(--ert-time-color);
 }
 .ert-time-excluded .ert-time-key { text-decoration: line-through; }
-.ert-time-clock { white-space: nowrap; text-align: start; color: var(--text-normal); }
-.ert-time-clock.is-estimated { color: var(--text-muted); }
-.ert-time-clock.is-back { color: var(--text-muted); font-style: italic; }
-.ert-time-carry {
+.ert-time-clock { text-align: start; color: var(--text-normal); }
+.ert-time-clock:is(.is-estimated, .is-back) { color: var(--text-muted); }
+.ert-time-clock.is-back { font-style: italic; }
+
+.ert-time-carry,
+.ert-time-day {
     position: absolute;
     left: calc(var(--ert-time-key-w) + var(--ert-time-tick-w));
+}
+
+.ert-time-carry {
     top: var(--ert-time-at, 0px);
     height: var(--ert-time-row-h);
     line-height: var(--ert-time-row-h);
-    white-space: nowrap;
     color: var(--text-faint);
     opacity: .7;
 }
@@ -114,12 +131,9 @@ button.ert-time-marker:focus-visible { outline: 2px solid var(--interactive-acce
 
 /* A scene's start or end day and year, small, under that row's clock. */
 .ert-time-day {
-    position: absolute;
-    left: calc(var(--ert-time-key-w) + var(--ert-time-tick-w));
     top: calc(var(--ert-time-at, 0px) + var(--ert-time-row-h) - 4px);
     font-size: 10px;
     line-height: 1.2;
-    white-space: nowrap;
     pointer-events: none;
 }
 /* The start day sits above the start time, where the strip draws nothing: below it, the next paragraph's clock can
@@ -132,11 +146,7 @@ button.ert-time-marker:focus-visible { outline: 2px solid var(--interactive-acce
 /* The end row, one line below the scene's last line: a wide tick, the end time, the end day under it. */
 .ert-time-end {
     --ert-time-at: 0px;
-    position: absolute;
-    left: 0;
     top: var(--ert-time-end-at, 100%);
-    width: var(--ert-time-strip-w);
-    height: var(--ert-time-row-h);
     pointer-events: none;
 }
 .ert-time-end .ert-time-para-tick { background: var(--ert-time-end-color); opacity: 1; }
@@ -156,10 +166,13 @@ button.ert-time-marker:focus-visible { outline: 2px solid var(--interactive-acce
     position: relative;
     right: max(0px, calc((100% - var(--file-line-width)) / 2 - var(--ert-time-strip-w) / 2 - var(--size-4-4)));
 }
-.ert-time-gutter .cm-gutterElement.ert-time-rail {
+.ert-time-gutter .cm-gutterElement.ert-time-rail,
+.ert-time-reading-rail {
     width: var(--ert-time-strip-w);
-    box-sizing: border-box;
     cursor: pointer;
+}
+.ert-time-gutter .cm-gutterElement.ert-time-rail {
+    box-sizing: border-box;
     position: relative;
 }
 .ert-time-marker-row { position: relative; height: 100%; }
@@ -171,9 +184,7 @@ button.ert-time-marker:focus-visible { outline: 2px solid var(--interactive-acce
     left: calc(100% + var(--size-4-4));
     top: 0;
     bottom: 0;
-    width: var(--ert-time-strip-w);
     pointer-events: auto;
-    cursor: pointer;
 }
 /* A scene in Reading view keeps room for the strip right of the text, as the editor does for its gutter:
    the text keeps its width when the pane is wide, moves left by half the strip, and narrows only when the pane must. */
@@ -191,13 +202,18 @@ button.ert-time-marker:focus-visible { outline: 2px solid var(--interactive-acce
     width: 640px;
     max-width: 92vw;
 }
+/* The quote and the marker popover share the panel inset. */
+.ert-ui .ert-time-assign__quote,
+.ert-ui.ert-time-popover {
+    padding: var(--ert-pad-sm) var(--ert-pad-md);
+    border-radius: var(--radius-m);
+    color: var(--text-normal);
+}
+
 .ert-ui .ert-time-assign__quote {
     margin: 0;
-    padding: var(--size-4-3) var(--size-4-4);
     border-inline-start: 3px solid color-mix(in srgb, var(--interactive-accent) 55%, transparent);
-    border-radius: var(--radius-m);
     background: var(--background-secondary);
-    color: var(--text-normal);
     font-family: var(--font-text);
     font-size: var(--font-ui-medium);
     line-height: var(--line-height-normal);
@@ -211,8 +227,10 @@ button.ert-time-marker:focus-visible { outline: 2px solid var(--interactive-acce
 .ert-ui .ert-time-assign__quote.is-clipped { mask-image: linear-gradient(to bottom, black calc(100% - 2.5em), transparent); }
 .ert-ui .ert-time-form {
     container-type: inline-size;
-    margin-top: var(--size-4-2);
 }
+.ert-ui .ert-time-form,
+.ert-ui .ert-time-form__actions { margin-top: var(--ert-gap-sm); }
+
 .ert-ui .ert-time-form__row {
     display: grid;
     grid-template-columns: max-content minmax(10em, max-content) minmax(8em, 1fr);
@@ -220,67 +238,68 @@ button.ert-time-marker:focus-visible { outline: 2px solid var(--interactive-acce
     gap: var(--ert-gap-sm) var(--ert-gap-md);
 }
 /* A row with no choice: label and amount. */
-.ert-ui .ert-time-form__row.is-entry-only { grid-template-columns: max-content minmax(8em, 1fr); }
+.ert-ui .ert-time-form__row:where(.is-entry-only) { grid-template-columns: max-content minmax(8em, 1fr); }
 /* A phrase's row in Scene time: the choice and the amount, no label (the dropdown names itself). */
-.ert-ui .ert-time-form__row.is-choice-only { grid-template-columns: minmax(10em, max-content) minmax(8em, 1fr); }
-.ert-ui .ert-time-form__label { white-space: nowrap; color: var(--text-normal); font-size: var(--font-ui-small); }
+.ert-ui .ert-time-form__row:where(.is-choice-only) { grid-template-columns: minmax(10em, max-content) minmax(8em, 1fr); }
+.ert-ui .ert-time-form__label { color: var(--text-normal); font-size: var(--ert-control-font-size); }
 .ert-ui .ert-time-form__entry {
     width: 100%;
     min-width: 0;
 }
-/* The review window's buttons, right-aligned under the row. */
-.ert-ui .ert-time-form__actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: var(--ert-gap-sm);
-    margin-top: var(--size-4-2);
-}
 /* A narrow window stacks the row: label, then choice, then amount, each full width. */
 @container (max-width: 440px) {
-    .ert-ui .ert-time-form__row,
-    .ert-ui .ert-time-form__row.is-entry-only,
-    .ert-ui .ert-time-form__row.is-choice-only { grid-template-columns: minmax(0, 1fr); }
+    .ert-ui .ert-time-form__row { grid-template-columns: minmax(0, 1fr); }
     .ert-ui .ert-time-form__choice { width: 100%; }
 }
-.ert-ui.ert-modal--scene-time-assign .ert-modal-actions { flex-wrap: wrap; }
 
-.ert-ui .ert-time-selected { outline: 2px solid var(--interactive-accent); outline-offset: 2px; }
-
-.ert-ui .ert-scene-time-modal { display: flex; flex-direction: column; max-height: 85vh; min-height: 0; }
+.ert-ui .ert-scene-time-modal { max-height: 85vh; min-height: 0; }
 .ert-ui .ert-scene-time-modal > .ert-card-stack { overflow-y: auto; min-height: 0; padding: var(--ert-pad-xs); }
 /* Each cue's coloured stripe. The cue is also a section card, and card edge rules in files that load
    later (book-designer.css, modal.css) would otherwise win, so this names both card classes. */
 .ert-ui .ert-scene-time-modal .ert-glass-card.ert-sub-card.ert-time-cue { border-left: 3px solid var(--ert-time-color); }
 .ert-ui .ert-time-cue-meta { font-size: var(--font-ui-smaller); color: var(--text-muted); }
-.ert-ui .ert-time-help { color: var(--text-muted); font-size: var(--font-ui-small); }
-/* The total on one line, Confirm all at its end when any phrase has a clear amount. */
-.ert-ui .ert-time-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ert-gap-sm) var(--ert-gap-md); }
-.ert-ui .ert-time-form__note { margin-top: var(--size-4-1); color: var(--text-muted); font-size: var(--font-ui-small); }
-.ert-ui .ert-time-cue-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ert-gap-sm); }
-.ert-ui .ert-time-cue-context > summary { color: var(--text-muted); font-size: var(--font-ui-small); cursor: pointer; }
+.ert-ui .ert-time-help,
+.ert-ui .ert-time-form__note,
+.ert-ui .ert-time-cue-context > summary {
+    color: var(--text-muted);
+    font-size: var(--ert-control-font-size);
+}
+.ert-ui .ert-time-form__note { margin-top: var(--ert-gap-xs); }
+.ert-ui .ert-time-cue-context > summary { cursor: pointer; }
+
+.ert-ui .ert-time-summary {
+    justify-content: space-between;
+    column-gap: var(--ert-gap-md);
+}
+
+.ert-ui .ert-time-cue-heading,
+.ert-ui .ert-time-popover__heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--ert-gap-sm);
+}
 
 /* A time mark's popover: the phrase, what it counts as and its controls, beside the mark. */
 .ert-ui.ert-time-popover {
     position: fixed; z-index: var(--layer-popover); left: var(--ert-popover-left, 0); top: var(--ert-popover-top, 0);
     box-sizing: border-box; width: min(480px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto;
-    padding: var(--size-4-3) var(--size-4-4);
-    border: 1px solid var(--background-modifier-border); border-inline-start: 3px solid var(--ert-time-color); border-radius: var(--radius-m);
-    background: var(--background-primary); box-shadow: var(--shadow-l); color: var(--text-normal);
-    font-size: var(--font-ui-small);
+    border: 1px solid var(--ert-panel-border);
+    border-inline-start: 3px solid var(--ert-time-color);
+    background: var(--ert-panel-bg);
+    box-shadow: var(--shadow-l);
+    font-size: var(--ert-control-font-size);
 }
-.ert-ui .ert-time-popover__heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ert-gap-xs) var(--ert-gap-sm); }
+.ert-ui .ert-time-popover__heading { row-gap: var(--ert-gap-xs); }
 .ert-ui .ert-time-popover__heading strong { font-size: var(--font-ui-medium); }
-.ert-ui.ert-time-popover .ert-time-form { margin-top: var(--size-4-2); }
-.ert-ui.ert-time-popover .ert-time-form__actions { margin-top: var(--size-4-2); }
 .ert-ui .ert-time-popover__all {
-    display: block; margin: var(--size-4-2) 0 0 auto; padding: 0; height: auto;
+    display: block; margin: var(--ert-gap-sm) 0 0 auto; padding: 0; height: auto;
     border: 0; background: transparent; box-shadow: none;
-    color: var(--text-accent); font-size: var(--font-ui-small); cursor: pointer;
+    color: var(--text-accent); font-size: var(--ert-control-font-size); cursor: pointer;
 }
 .ert-ui .ert-time-popover__all:hover { text-decoration: underline; }
 
 .ert-ui .ert-time-context-match { color: var(--ert-time-color); font-weight: var(--font-semibold); }
 
 .ert-ui .ert-time-cue.ert-time-excluded { color: var(--text-muted); opacity: 0.65; }
-.ert-ui .ert-time-cue.ert-time-excluded.ert-time-selected { outline-color: var(--background-modifier-border); }
+.ert-ui .ert-time-cue.ert-time-excluded.ert-time-selected { outline-color: var(--ert-panel-border); }

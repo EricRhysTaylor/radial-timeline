@@ -795,6 +795,12 @@ export class OnboardingModal extends Modal {
     if (!this.model) return;
     const { contentEl } = this;
     contentEl.empty();
+    // One split plan per source file (built once; edits persist across re-render).
+    const scenes = flattenScenes(this.model);
+    if (this.splitPlans.size === 0) {
+      for (const scene of scenes) this.splitPlans.set(scene.sourceRef, planSceneSplit(scene));
+    }
+    // The first preview needs the same split plans as the Auto-split button.
     this.renderStageHeader(
       2,
       t('ui.onboardingModal.confirmScenesTitle'),
@@ -803,11 +809,6 @@ export class OnboardingModal extends Modal {
         : t('ui.onboardingModal.confirmScenesSubtitleManual')
     );
 
-    // One split plan per source file (built once; edits persist across re-render).
-    const scenes = flattenScenes(this.model);
-    if (this.splitPlans.size === 0) {
-      for (const scene of scenes) this.splitPlans.set(scene.sourceRef, planSceneSplit(scene));
-    }
     this.persistSession('confirm');
 
     const totalLine = contentEl.createDiv({ cls: 'ert-section-desc' });
@@ -821,6 +822,8 @@ export class OnboardingModal extends Modal {
         (plan) => plan.paragraphs.length > 1 && plan.breaks.length === 0
       ).length;
       if (this.aiAvailable && !this.splitOutcomes && undecided > 0) {
+        this.forecastSceneCount = null;
+        this.refreshSpendLabel();
         totalLine.setText(
           t('ui.onboardingModal.chaptersFoundAutoSplit', { chapters: tCount('chapter', plans.length) })
         );

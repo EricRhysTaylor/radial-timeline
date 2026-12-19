@@ -4,6 +4,7 @@ import {
     SETTINGS_SNAPSHOT_FOLDER,
     SYNC_SNAPSHOT_DAYS,
     SYNC_SNAPSHOTS_MAX,
+    cleanOldSnapshots,
     listSnapshots,
     parseSnapshotPath,
     restoredSettings,
@@ -214,5 +215,27 @@ describe('a restored copy', () => {
     it('leaves out Community settings the vault does not have now', () => {
         const copy = settings('December', { communityShare: { connection: { connectionId: 'old' } } });
         expect(restoredSettings(copy, settings('Now'))).toEqual(settings('December'));
+    });
+});
+
+describe('copies made before 9.2.0', () => {
+    it('rewrites each copy once without the Community connection and writing sessions', async () => {
+        const old = `${SETTINGS_SNAPSHOT_FOLDER}/settings 2026-12-10 08.00.00 by hand.json`;
+        const clean = dailyPath('2026-12-18');
+        const other = `${SETTINGS_SNAPSHOT_FOLDER}/notes.md`;
+        const cleanBody = JSON.stringify(settings('Clean'), null, 2);
+        const { api, files } = fakeFiles({
+            [old]: JSON.stringify(settings('December', {
+                communityShare: { connection: { connectionId: 'conn-1', activationId: 'act-1' } },
+                writingSessions: [{ day: '2026-12-09', words: 900 }],
+            }), null, 2),
+            [clean]: cleanBody,
+            [other]: 'not a copy',
+        });
+        expect(await cleanOldSnapshots(api)).toBe(1);
+        expect(JSON.parse(files.get(old)!)).toEqual(settings('December'));
+        expect(files.get(clean)).toBe(cleanBody);
+        expect(files.get(other)).toBe('not a copy');
+        expect(await cleanOldSnapshots(api)).toBe(0);
     });
 });

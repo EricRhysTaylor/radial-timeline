@@ -7042,6 +7042,7 @@
   letter-spacing: 0.5px;
 }
 
+.ert-ui.ert-scope--modal input.ert-gossamer-score-input.ert-input-error,
 .ert-modal-confirm-type input[type="text"].ert-input-error {
   border-color: var(--text-error);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-error) 25%, transparent);

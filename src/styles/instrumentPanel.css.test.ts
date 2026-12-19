@@ -124,6 +124,51 @@ describe('Instrument Panel scope and page previews', () => {
         expect(cascade([...time, field], ['max-width']).won['max-width']).toBe('var(--ert-planetary-field-width)');
     });
 
+    it('keeps grade buttons aligned with the small radius of the Pulse ruler tiles', () => {
+        const tile = modalChain('theme-dark', ['ert-modal--scene-analysis-processing'], ['ert-scene-analysis-modal'],
+            ['ert-pulse-ruler-track'], ['ert-pulse-ruler-item', 'ert-is-pressed']);
+        const grade = { ...cascadeNode('button', 'ert-pulse-mark', 'ert-pulse-symbol'), attributes: { 'data-symbol': 'B' } };
+        expect(cascade([...tile, grade], ['border-radius', 'grid-row', 'width']).won).toEqual({
+            'border-radius': 'var(--radius-s)', 'grid-row': '2', width: '100%',
+        });
+    });
+
+    it('keeps Gossamer score errors visible over the shared text input and flat controls', () => {
+        const score = modalChain('theme-dark', ['ert-modal--gossamer-score'], ['ert-gossamer-score-modal'],
+            ['ert-gossamer-score-container'], ['ert-gossamer-score-entry'], ['ert-gossamer-score-row']);
+        const field = (...states: string[]) => ({ ...cascadeNode('input', 'ert-gossamer-score-input', ...states), attributes: { type: 'text' } });
+        const props = ['border-left-color', 'box-shadow'];
+        expect(cascade([...score, field()], props).won).toEqual({ 'border-left-color': 'var(--ert-control-border)', 'box-shadow': 'none' });
+        expect(cascade([...score, field('ert-input-error')], props).won).toEqual({
+            'border-left-color': 'var(--text-error)', 'box-shadow': '0 0 0 1px color-mix(in srgb, var(--text-error) 25%, transparent)',
+        });
+    });
+
+    it('keeps narrow score history in two columns and moves the explanation below the input', () => {
+        const list = modalChain('theme-light', ['ert-modal--gossamer-score'], ['ert-gossamer-score-modal'], ['ert-gossamer-score-container']);
+        expect(cascade(list, ['container']).won.container).toBe('ert-scores / inline-size');
+        // The cascade helper applies the compact container query.
+        const entry = [...list, cascadeNode('div', 'ert-gossamer-score-entry')];
+        const history = [...entry, cascadeNode('div', 'ert-gossamer-scores-history-row'), cascadeNode('div', 'ert-gossamer-existing-scores-container')];
+        expect(cascade(history, ['grid-template-columns']).won['grid-template-columns']).toBe('repeat(2, minmax(0, 1fr))');
+        const copy = [...entry, cascadeNode('div', 'ert-gossamer-score-row'), cascadeNode('div', 'ert-gossamer-justification-container')];
+        expect(cascade(copy, ['grid-area']).won['grid-area']).toBe('2 / 1 / auto / -1');
+    });
+
+    it('matches calendar tags to their scene colors and hides incomplete link results', () => {
+        const planet = modalChain('theme-light', ['ert-modal--planetary-time'], ['ert-planetary-modal']);
+        for (const kind of ['earth', 'world']) {
+            const lane = [...planet, cascadeNode('div', 'ert-planet-time__lane', 'is-' + kind)];
+            for (const part of ['scene', 'tag']) {
+                const target = [...lane, cascadeNode('div', 'ert-planet-time__' + part)];
+                expect(cascade(target, ['background']).won.background).toBe('var(--ert-planet-time-' + kind + ')');
+            }
+        }
+        const link = [...planet, cascadeNode('div', 'ert-world-link', 'ert-world-link--panel')];
+        const result = cascadeNode('div', 'ert-world-link__result', 'ert-world-link__hidden');
+        expect(cascade([...link, result], ['display']).won.display).toBe('none');
+    });
+
     it('preserves Inquiry context, target and compromised citation colors', () => {
         const head = (...flags: string[]) => cascade([
             cascadeNode('svg', 'ert-inquiry-svg'),

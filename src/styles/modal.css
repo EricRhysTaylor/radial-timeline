@@ -1060,25 +1060,18 @@
 }
 
 .ert-gossamer-score-modal {
-  padding:
-    calc(var(--ert-pad-xl) + var(--ert-gap-2xs))
-    calc(var(--ert-pad-2xl) + var(--ert-pad-lg))
-    calc(var(--ert-pad-lg) + var(--ert-gap-2xs));
   box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-roomy);
   max-height: 92vh;
-  min-height: 0;
-  overflow: hidden;
+  overflow-x: hidden;
 }
 
 /* Scrollable container for beat entries */
 .ert-gossamer-score-modal .ert-gossamer-score-container {
+  container: ert-scores / inline-size;
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding-right: 8px;
+  padding-right: var(--ert-gap-sm);
   display: flex;
   flex-direction: column;
   gap: var(--ert-gap-lg);
@@ -1089,42 +1082,19 @@
   padding: var(--ert-pad-sm) var(--ert-pad-md);
   color: var(--text-normal);
   background: rgba(255, 136, 56, 0.14);
-  border-radius: 12px;
+  border-radius: var(--ert-panel-radius);
   border: 1px solid rgba(255, 136, 56, 0.3);
   font-size: 0.9rem;
   line-height: 1.5;
 }
 
-/* ert-pulse-hero-meta-item - consolidated above with ert-modal-meta-item */
-
-/* Keep score label/value readable on hover in the manual update modal */
-.ert-gossamer-score-modal .ert-gossamer-score-item-container:hover .ert-gossamer-score-value,
-.ert-gossamer-score-modal .ert-gossamer-score-item-container:hover .ert-gossamer-score-label {
-  color: var(--text-normal);
-}
-
-.ert-gossamer-score-modal .ert-modal-actions {
-  margin-top: 12px;
-  flex-shrink: 0;
-  display: flex;
+/* Only the empty score view uses a single stacked Close action. */
+.ert-gossamer-score-modal:not(.ert-purge-confirm-modal) > .ert-modal-actions {
   flex-direction: column;
-  gap: var(--ert-gap-cozy);
-}
-
-.ert-gossamer-score-modal .ert-modal-actions.ert-inline-actions {
-  justify-content: space-between;
-  align-items: center;
-}
-
-.ert-gossamer-score-modal .ert-modal-actions.ert-gossamer-confirm-actions {
-  flex-direction: row;
-  justify-content: flex-end;
-  align-items: center;
-  gap: var(--ert-gap-sm);
 }
 
 .ert-gossamer-score-modal .ert-purge-issues {
-  margin-top: 12px;
+  margin-top: var(--ert-gap-md);
 }
 
 .ert-gossamer-score-modal .ert-purge-issues-title {
@@ -1157,7 +1127,7 @@
 }
 
 .ert-gossamer-score-modal .ert-purge-issues-footnote {
-  margin-top: 6px;
+  margin-top: var(--ert-gap-tight);
   color: var(--text-muted);
   font-size: 0.85rem;
 }
@@ -1172,17 +1142,13 @@
 }
 
 .ert-purge-confirm-modal .ert-modal-subtitle {
-  margin-bottom: 12px;
+  margin-bottom: var(--ert-gap-md);
 }
 
 .ert-purge-message {
   font-size: 1rem;
   color: var(--text-normal);
   line-height: 1.5;
-}
-
-.ert-purge-message + .ert-purge-message {
-  margin-top: 12px;
 }
 
 .ert-purge-details {
@@ -1226,13 +1192,11 @@
 }
 
 .ert-gossamer-score-label {
-  font-size: 1.1rem;
-  font-weight: 700;
   letter-spacing: 0.02em;
   text-transform: uppercase;
-  color: var(--text-normal);
 }
 
+.ert-gossamer-score-label,
 .ert-gossamer-score-value {
   font-size: 1.1rem;
   font-weight: 700;

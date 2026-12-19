@@ -87,6 +87,7 @@ const files = [
     'timetable.css',
     'designer-panel.css',
     'writing-studio.css',
+    'studio-review.css',
     'scene-when.css',
     'world-link.css',
     'planet-time.css',

@@ -1,0 +1,184 @@
+/* Review marks share the reading column with scene time, one mode at a time. */
+.ert-studio .ert-studio__prose {
+  user-select: text;
+}
+
+.ert-studio .ert-studio__time-strip,
+.ert-review-pins {
+  user-select: none;
+}
+
+.ert-studio[data-mode="review"] .ert-studio__main {
+  padding-inline-end: 3.75em;
+}
+
+.ert-studio__prose::highlight(ert-studio-mark),
+.ert-studio__prose *::highlight(ert-studio-mark) {
+  background-color: var(--text-highlight-bg);
+  text-decoration: underline var(--text-accent);
+}
+
+.ert-review-pins {
+  position: absolute;
+  top: 0;
+  left: calc(100% + var(--size-4-2));
+}
+
+.ert-review-pins button {
+  position: absolute;
+  top: var(--ert-review-y);
+  height: 1.75em;
+  min-width: 1.75em;
+  padding: 0 var(--size-4-1);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+  border-radius: var(--radius-s);
+  color: var(--text-accent);
+  background: var(--background-secondary);
+}
+
+.ert-review-pins button.is-active,
+.ert-review-actions button[aria-pressed="true"] {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.ert-review-actions,
+.ert-review-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-1);
+  align-items: center;
+}
+
+.ert-review-actions {
+  margin-block: var(--size-4-2);
+}
+
+.ert-review-bar {
+  position: fixed;
+  top: var(--ert-review-y);
+  left: var(--ert-review-x);
+  z-index: var(--layer-popover);
+  padding: var(--size-4-1);
+  max-width: calc(100vw - var(--size-4-4));
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-s);
+  background: var(--background-primary);
+}
+
+.ert-review-actions button,
+.ert-review-actions select,
+.ert-review-bar button {
+  font-size: var(--font-ui-smaller);
+  padding-inline: var(--size-4-2);
+}
+
+.ert-review-actions select,
+.ert-studio[data-mode="review"] .ert-studio__card > select {
+  max-width: 100%;
+  padding-inline-end: var(--size-4-6);
+}
+
+.ert-review-card {
+  padding: var(--size-4-3) var(--size-4-2);
+  border-top: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-small);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.ert-review-card.is-active {
+  background: var(--background-modifier-hover);
+  box-shadow: inset 2px 0 var(--interactive-accent);
+}
+
+.ert-review-card button.ert-review-jump {
+  background: transparent;
+  box-shadow: none;
+  text-align: start;
+  color: var(--text-accent);
+  font-size: var(--font-ui-small);
+  height: auto;
+  padding: 0;
+  white-space: normal;
+  font-weight: var(--font-semibold);
+}
+
+.ert-review-dialog blockquote,
+.ert-review-card blockquote {
+  margin: var(--size-4-2) 0;
+  border-inline-start: 2px solid var(--background-modifier-border-hover);
+  padding-inline-start: var(--size-4-2);
+  color: var(--text-muted);
+  max-height: 8em;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+
+.ert-review-revised {
+  color: var(--text-success);
+  white-space: pre-wrap;
+}
+
+.ert-review-dialog .ert-review-field {
+  display: grid;
+  gap: var(--size-4-1);
+  margin-block: var(--size-4-3);
+}
+
+.ert-review-dialog .ert-review-field.is-hidden {
+  display: none;
+}
+
+.ert-review-field textarea {
+  min-height: 5em;
+  resize: vertical;
+  width: 100%;
+}
+
+.ert-review-dialog .ert-review-actions {
+  justify-content: flex-end;
+}
+
+.ert-review-preview {
+  max-height: 45vh;
+  overflow: auto;
+}
+
+.ert-review-preview label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--size-4-2);
+  padding: var(--size-4-2);
+  overflow-wrap: anywhere;
+}
+
+.ert-review-pass select {
+  flex: 1;
+  min-width: 0;
+}
+
+.ert-review-card small {
+  display: block;
+  color: var(--text-muted);
+  margin-top: var(--size-4-1);
+}
+
+.ert-review-actions button:not(.mod-cta, [aria-pressed="true"]) {
+  box-shadow: none;
+  color: var(--text-muted);
+}
+
+.ert-review-actions button:not(.mod-cta, [aria-pressed="true"]):hover {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+
+/* Keep the floating panel below the navigator when it occupies the first row. */
+@container ert-studio (max-width: 719px) {
+  .ert-studio[data-details-open="true"] .ert-studio__details {
+    grid-area: main;
+  }
+}

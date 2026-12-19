@@ -26,7 +26,9 @@ Choose **AI assisted** explicitly if you want AI splitting or generated summarie
 
 ### Cloud or Local AI for a Single File
 
-With **AI assisted** selected, choose a validated **Local model — no API cost** or your configured cloud provider under **Run AI with**. Review the detected chapters and scene boundaries before using **Auto-split with AI**. The review panel names the selected model and shows a cloud estimate or **Free · local model**.
+With **AI assisted** selected, choose a validated **Local model — no API cost** or your configured cloud provider under **Run AI with**. The review panel shows the model and estimated cost or **Free · local model**.
+
+On **Confirm scenes**, use **Suggest scene breaks with AI** beside the chapter list if you want help splitting unmarked chapters. Review or adjust the breaks, then choose **Read scenes with AI** to draft scene notes. You can skip suggestions and read the scenes as shown.
 
 <img src="images/release-7-5-onboarding-cloud.png" alt="Cloud AI onboarding of a large single-file manuscript, showing Claude Opus 5.5, an estimate, and chapter review" width="440">
 

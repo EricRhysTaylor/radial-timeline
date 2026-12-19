@@ -1,3 +1,4 @@
+import { FakeElement } from '../../tests/mocks/fakeDom';
 import { TooltipElement } from '../../tests/mocks/tooltipDom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type RadialTimelinePlugin from '../main';
@@ -20,19 +21,19 @@ vi.mock('../onboarding/OnboardingService', () => ({
 vi.mock('../onboarding/promptSync', () => ({ refreshOnboardingPrompt: probes.refresh }));
 vi.mock('../../tests/mocks/obsidian', async (importOriginal) => {
   const original = await importOriginal<typeof import('obsidian')>();
+  const { FakeButton } = await import('../../tests/mocks/fakeDom');
+  class Button extends FakeButton {
+    setDestructive() { return this; }
+  }
   class Control {
     selectEl = new TooltipElement();
     addOptions() { return this; }
     setValue() { return this; }
     then(callback: (control: Control) => void) { callback(this); return this; }
     onChange() { return this; }
-    setButtonText() { return this; }
-    setCta() { return this; }
-    setDestructive() { return this; }
     setDisabled() { return this; }
-    onClick() { return this; }
   }
-  return { ...original, DropdownComponent: Control, ButtonComponent: Control };
+  return { ...original, DropdownComponent: Control, ButtonComponent: Button };
 });
 vi.mock('../settings/FolderSuggest', () => ({ ModalFolderSuggest: class {} }));
 vi.mock('./BookDesignerModal', () => ({ BookDesignerModal: class {} }));
@@ -40,9 +41,6 @@ import { OnboardingModal } from './OnboardingModal';
 import { AiActivity, type AiJobHandle } from '../ai/activity/aiActivity';
 import type { BatchStop } from '../ai/runtime/batchGuard';
 
-function element(): object {
-  return { empty() {}, createDiv: element, createSpan: element };
-}
 // SAFE: expose private lifecycle methods only to exercise the real Prepare logic with UI doubles.
 type PrepareHarness = {
   useAi: boolean;
@@ -51,7 +49,8 @@ type PrepareHarness = {
   plugin: { settings: object };
   book: { title: string; sourceFolder: string } | null;
   selectSourceFolder(folder: string): Promise<void>;
-  contentEl: object;
+  contentEl: FakeElement;
+  showSplitCheckpoint(): void;
   showPreflight(): Promise<void>;
   runExtraction(): Promise<void>;
   showExistingBook(folder: string, registered: object | null, sceneCount: number): void;
@@ -73,7 +72,7 @@ function modal(app: App = vault(), settings: object = {}): PrepareHarness {
   // SAFE: the Obsidian Modal mock does not use App beyond the vault stub; all rendering is replaced below.
   const harness = new OnboardingModal(app, plugin) as unknown as PrepareHarness;
   harness.book = { title: 'Book', sourceFolder: 'Book' };
-  harness.contentEl = element();
+  harness.contentEl = new FakeElement();
   harness.renderBusy = vi.fn();
   harness.renderStageHeader = vi.fn();
   harness.renderStatusRow = vi.fn();
@@ -81,6 +80,37 @@ function modal(app: App = vault(), settings: object = {}): PrepareHarness {
 }
 describe('onboarding AI opt-in', () => {
   beforeEach(() => vi.clearAllMocks());
+  it('keeps reading primary and offers suggestions only for chapters still missing breaks', async () => {
+    const harness = modal();
+    const runExtraction = vi.fn();
+    const runSplitProposal = vi.fn();
+    Object.assign(harness, {
+      model: { chapters: [{ scenes: [
+        { sourceRef: 'one', rawText: 'Morning.\n\nEvening.' },
+        { sourceRef: 'two', rawText: 'Day.\n\n***\n\nNight.' }
+      ] }] },
+      aiAvailable: true, persistSession: vi.fn(), runExtraction, runSplitProposal
+    });
+    harness.showSplitCheckpoint();
+    const view = harness.contentEl;
+    const footer = view.querySelector('.ert-modal-actions');
+    expect(footer?.buttons.map(button => button.text)).toEqual(['Cancel', 'Read scenes with AI']);
+    expect(view.buttons.filter(button => button.cta).map(button => button.text)).toEqual(['Read scenes with AI']);
+    expect(view.content).toContain('1 chapter without scene breaks');
+    await view.querySelector('.ert-onb-break-actions')?.buttonNamed('Suggest scene breaks with AI').click();
+    expect(runSplitProposal).toHaveBeenCalledOnce();
+    expect(runExtraction).not.toHaveBeenCalled();
+
+    view.querySelector('.ert-onb-scene__head')?.click();
+    view.querySelector('.ert-onb-break__btn')?.click();
+    expect(view.querySelector('.ert-onb-break-actions')).toBeNull();
+    expect(view.content).toContain('4 scene notes');
+    view.querySelector('.ert-onb-break__btn')?.click();
+    expect(view.querySelector('.ert-onb-break-actions')).not.toBeNull();
+    await footer?.buttonNamed('Read scenes with AI').click();
+    expect(runExtraction).toHaveBeenCalledOnce();
+    expect(runSplitProposal).toHaveBeenCalledOnce();
+  });
   it('keeps a stopped survey resumable without starting extraction', async () => {
     const harness = modal();
     const extractScenes = vi.fn();

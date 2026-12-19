@@ -169,6 +169,70 @@ describe('cloud transport lifecycle', () => {
 });
 
 const frame = (data: unknown) => `data: ${JSON.stringify(data)}\n\n`;
+describe('whether a cloud request ever connected', () => {
+    // A request that fails after Node hands it a socket in this state.
+    const failAfter = async (socketState: { connecting: boolean }, ...socketEvents: string[]) => {
+        const req = mockRequest();
+        const ended = vi.fn();
+        const result = requestProvider(options, control({ onRequestEnded: ended }));
+        const socket = Object.assign(new EventEmitter(), socketState);
+        req.emit('socket', socket);
+        for (const event of socketEvents) socket.emit(event);
+        req.emit('error', new Error('getaddrinfo ENOTFOUND api.anthropic.com'));
+        await expect(result).rejects.toThrow('ENOTFOUND');
+        return ended.mock.calls;
+    };
+
+    it('reports a request that failed before any connection as not connected', async () => {
+        expect(await failAfter({ connecting: true })).toEqual([[false]]);
+    });
+
+    it('does not count the TCP connection alone: nothing is written before the TLS handshake', async () => {
+        expect(await failAfter({ connecting: true }, 'connect')).toEqual([[false]]);
+        expect(await failAfter({ connecting: true }, 'connect', 'secureConnect')).toEqual([[true]]);
+    });
+
+    it('counts a connection kept from an earlier request as open', async () => {
+        expect(await failAfter({ connecting: false })).toEqual([[true]]);
+    });
+
+    it('counts an answer as proof of a connection, even from a socket that never said it connected', async () => {
+        mockRequest(200, { answer: 'fixture' });
+        const ended = vi.fn();
+        expect(await requestProvider(options, control({ onRequestEnded: ended }))).toMatchObject({ status: 200 });
+        expect(ended.mock.calls).toEqual([[true]]);
+    });
+
+    it('settles the request before it reports, so a report that throws cannot leave it hanging', async () => {
+        mockRequest(200, { answer: 'fixture' });
+        const result = requestProvider(options, control({ onRequestEnded: () => { throw new Error('report failed'); } }));
+        await expect(result).resolves.toMatchObject({ status: 200 });
+    });
+
+    it('keeps a reporting failure from escaping the socket error handler', async () => {
+        const req = mockRequest();
+        const report = vi.fn(() => { throw new Error('report failed'); });
+        const result = requestProvider(options, control({ onRequestEnded: report }));
+        expect(() => req.emit('error', new Error('ECONNRESET'))).not.toThrow();
+        await expect(result).rejects.toThrow('ECONNRESET');
+        expect(report.mock.calls).toEqual([[false]]);
+    });
+
+    it('reports a request stopped before it connected as not connected', async () => {
+        vi.useFakeTimers();
+        let allowed = true;
+        const req = mockRequest();
+        const ended = vi.fn();
+        const result = requestProvider(options, control({ onRequestEnded: ended, assertActive: () => { if (!allowed) throw new Error('AI request cancelled'); } }));
+        req.emit('socket', Object.assign(new EventEmitter(), { connecting: true }));
+        const rejected = expect(result).rejects.toThrow('AI request cancelled');
+        allowed = false;
+        await vi.advanceTimersByTimeAsync(600);
+        await rejected;
+        expect(ended.mock.calls).toEqual([[false]]);
+    });
+});
+
 describe('Anthropic streamed response integrity', () => {
     it('assembles text, citations, stop reason, and input/output usage', () => {
         const stream = [

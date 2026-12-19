@@ -13,8 +13,6 @@
     outline: 2px solid var(--interactive-accent);
     outline-offset: 2px;
 }
-.view-header .ert-scene-time.ert-time-over { color: var(--text-error); }
-.view-header .ert-scene-time.ert-time-over-provisional { color: var(--color-yellow); }
 
 /* ── The strip: time keys | graduated ticks | story clock ──────────────────
    Ticks follow the scene reader's rail: narration 7px, dialogue 10px, breaks 14px, the first and last 18px.

@@ -1,0 +1,131 @@
+import { getFrontMatterInfo, Notice, parseYaml } from 'obsidian';
+import type RadialTimelinePlugin from '../main';
+import { setAccessibleLabel } from '../utils/domTooltip';
+import { ensureManuscriptOutputFolder } from '../utils/aiOutput';
+import { getVaultAbsolutePath, runPandocOnContent } from '../utils/exportFormats';
+import { ensureManuscriptReferenceDocxInstalled } from '../utils/pandocBundledLayouts';
+import { sanitizeCompiledManuscriptForPdf } from '../utils/manuscriptSanitize';
+import { isOpaqueSceneId, readSceneId } from '../utils/sceneIds';
+import { ReviewDialog } from './reviewDialogs';
+import { editorialist, label, report } from './reviewStore';
+import type { ReviewMark, ReviewPass } from './reviewModel';
+import type { StudioBook } from './studioModel';
+import { addWordNotes, shareable, wordComment, type WordScene, type WordNote } from './wordNotes';
+
+async function writeCopy(plugin: RadialTimelinePlugin, book: StudioBook, author: string,
+    selected: WordNote[], whole: boolean, current: () => boolean) {
+    const scenes: WordScene[] = [];
+    const parts: string[] = [];
+    const marked = new Set(selected.map(n => n.mark.sceneId));
+    const ids = book.scenes.map(s => s.sceneId);
+    if (!selected.length || [...marked].some(id => !ids.includes(id))) throw new Error(label('missing'));
+    for (const scene of book.scenes) {
+        const id = scene.sceneId;
+        if (!whole && (!id || !marked.has(id))) continue;
+        const file = plugin.app.vault.getFileByPath(scene.path);
+        if (!file || !id || !isOpaqueSceneId(id) || ids.indexOf(id) !== ids.lastIndexOf(id)) {
+            throw new Error(label('wordSceneError', { scene: scene.title }));
+        }
+        const raw = await plugin.app.vault.read(file);
+        const info = getFrontMatterInfo(raw);
+        if (!info.exists || readSceneId(parseYaml(info.frontmatter) as Record<string, unknown> | null) !== id) throw new Error(label('conflict'));
+        const body = sanitizeCompiledManuscriptForPdf(raw.slice(info.contentStart), {
+            stripComments: true, stripAiComments: true, stripLinks: true, stripCallouts: true, stripBlockIds: true,
+        });
+        const heading = label('wordScene', { number: scene.index + 1 }) + ' · ' + id;
+        scenes.push({ heading, notes: selected.filter(n => n.mark.sceneId === id) });
+        parts.push('# ' + heading, body);
+    }
+    if (!current()) throw new Error(label('conflict'));
+    const folder = await ensureManuscriptOutputFolder(plugin);
+    const dir = getVaultAbsolutePath(plugin, folder);
+    if (!dir) throw new Error(label('wordDesktop'));
+    const ref = ensureManuscriptReferenceDocxInstalled(plugin);
+    if (!ref.path) throw new Error(ref.error ?? label('wordFailed'));
+    const output = await runPandocOnContent(parts.join('\n\n'), dir + '/Studio review.docx', {
+        targetFormat: 'docx', workingDir: dir, pandocPath: plugin.settings.pandocPath, referenceDocPath: ref.path,
+        transformDocx: bytes => {
+            if (!current()) throw new Error(label('conflict'));
+            return addWordNotes(bytes, scenes, author, note => new Error(note
+                ? label('wordAnchor', { quote: (note.mark.quote || note.text).slice(0, 70) })
+                : label('wordFailed')));
+        },
+    });
+    return folder + '/' + output.split(/[\\/]/).pop();
+}
+
+export function importWord(plugin: RadialTimelinePlugin, folder: string) {
+    const bridge = editorialist(plugin.app);
+    if (!bridge?.importWord) { new Notice(label('wordInstall')); return; }
+    const input = createEl('input', { type: 'file', attr: { accept: '.docx' } });
+    input.onchange = () => {
+        const file = input.files?.[0];
+        if (file && bridge.importWord) void bridge.importWord(folder, file).catch(report);
+    };
+    input.click();
+}
+
+export function wordDialog(plugin: RadialTimelinePlugin, book: StudioBook, pass: ReviewPass,
+    marks: ReviewMark[], current: () => boolean) {
+    const modal = new ReviewDialog(plugin.app, 'wordExport');
+    const el = modal.contentEl;
+    el.createEl('strong', { text: label('passLabel', { title: pass.title, author: pass.author }) });
+    el.createEl('p', { text: label('wordPrivacy') });
+    const controls = el.createDiv({ cls: 'ert-review-actions' });
+    const scope = setAccessibleLabel(controls.createEl('select', { cls: 'dropdown ert-review-select' }), label('wordScope'));
+    scope.createEl('option', { value: 'selected', text: label('wordSelectedScenes') });
+    scope.createEl('option', { value: 'all', text: label('wholeBook') });
+    const search = setAccessibleLabel(controls.createEl('input', { type: 'search', placeholder: label('wordSearch') }), label('wordSearch'));
+    const list = el.createDiv({ cls: 'ert-review-preview ert-review-word' });
+    const choices = shareable(marks).map(mark => {
+        const scenes = book.scenes.filter(scene => scene.sceneId === mark.sceneId);
+        const title = scenes.length === 1 ? scenes[0].title : label('missing');
+        const row = list.createEl('label');
+        const box = row.createEl('input', { type: 'checkbox' });
+        box.disabled = scenes.length !== 1;
+        const detail = row.createDiv();
+        detail.createEl('strong', { text: title });
+        if (mark.quote) detail.createEl('blockquote', { text: mark.quote });
+        const text = wordComment(mark, label(mark.kind));
+        detail.createDiv({ text });
+        const terms = [title, text, mark.quote, ...mark.tags].join(' ').toLocaleLowerCase();
+        return { row, box, terms, note: { mark, text } };
+    });
+    const empty = list.createEl('p', { text: label('wordNoMatch') });
+    const footer = el.createDiv({ cls: 'ert-review-actions' });
+    const only = footer.createEl('label');
+    const selectedOnly = only.createEl('input', { type: 'checkbox' });
+    only.createSpan({ text: label('wordSelected') });
+    const count = footer.createEl('strong');
+    const chosen = () => choices.filter(c => c.box.checked && !c.box.disabled).map(c => c.note);
+    const save = modal.controls('wordSave', async () => {
+        const notes = chosen();
+        const whole = scope.value === 'all';
+        if (!current()) throw new Error(label('conflict'));
+        const inputs = [scope, search, selectedOnly, ...choices.map(c => c.box)].filter(c => !c.disabled);
+        for (const input of inputs) input.disabled = true;
+        save.setText(label('wordWorking'));
+        try {
+            const file = await writeCopy(plugin, book, pass.author, notes, whole, () => current() && el.isConnected);
+            new Notice(label('wordSaved', { file }), 15000);
+        } catch (error) {
+            for (const input of inputs) input.disabled = false;
+            save.setText(label('wordSave'));
+            if (el.isConnected) throw error;
+        }
+    });
+    const update = () => {
+        const selected = chosen();
+        save.disabled = !selected.length;
+        for (const { row, box, terms } of choices) {
+            row.toggleClass('is-hidden', selectedOnly.checked ? !box.checked : !terms.includes(search.value.trim().toLocaleLowerCase()));
+        }
+        empty.hidden = choices.some(c => !c.row.hasClass('is-hidden'));
+        const scenes = scope.value === 'all' ? book.scenes.length : new Set(selected.map(n => n.mark.sceneId)).size;
+        count.setText(label('wordCount', { marks: selected.length, scenes }));
+    };
+    search.oninput = scope.onchange = selectedOnly.onchange = update;
+    for (const choice of choices) choice.box.onchange = update;
+    update();
+    modal.open();
+}

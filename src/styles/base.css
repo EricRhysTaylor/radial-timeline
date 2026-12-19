@@ -33,12 +33,14 @@
 /* These controls can live outside .ert-ui. Share defaults without applying
    the panel layout or the Settings density rules. */
 :is(.ert-ui, .ert-scene-details, .ert-timeline-subplot-key, .ert-timeline-session-panel, .ert-timeline-search,
-    .ert-story-navigator, .ert-timetable, .ert-canvas-story-card, .ert-timeline-lens, .ert-time-reference-popover) {
+    .ert-story-navigator, .ert-timetable, .ert-canvas-story-card, .ert-timeline-lens, .ert-time-reference-popover,
+    .ert-studio, .ert-marker-sidebar, .ert-marker-popover) {
   --ert-panel-border: var(--background-modifier-border);
 }
 
 :is(.ert-ui, .ert-timeline-session-panel, .ert-scene-details, .ert-timeline-search,
-    .ert-timetable, .ert-timetable__bases-caption, .ert-timeline-lens, .ert-time-reference-popover) {
+    .ert-timetable, .ert-timetable__bases-caption, .ert-timeline-lens,
+    .ert-time-reference-popover, .ert-studio, .ert-marker-sidebar) {
   --ert-control-font-size: var(--font-ui-small, 13px);
 }
 
@@ -47,14 +49,14 @@
 }
 
 :is(.ert-ui, .ert-timeline-header, .ert-timeline-session-panel, .ert-timeline-subplot-key,
-    .ert-timetable__bases-help, .ert-timetable, .ert-timeline-lens) {
+    .ert-timetable__bases-help, .ert-timetable, .ert-timeline-lens, .ert-marker-sidebar) {
   --ert-iconBtn-color: var(--text-muted);
   --ert-iconBtn-hover-color: var(--text-normal);
 }
 
 /* The unpinned scene preview sits directly on the wheel. */
 .ert-scene-details.is-pinned,
-:is(.ert-timeline-session-panel, .ert-timeline-subplot-key__surface, .ert-story-navigator) {
+:is(.ert-timeline-session-panel, .ert-timeline-subplot-key__surface, .ert-story-navigator, .ert-marker-popover) {
   border: 1px solid var(--ert-panel-border);
   box-shadow: var(--shadow-s);
 }
@@ -679,6 +681,17 @@ body.rt-modal-open .radial-timeline-container * {
   z-index: 2;
 }
 
+/* Wheel numbers and marker badges share the same type. The shape below
+   the label receives the click. */
+.ert-studio-wheel-center,
+.ert-marker-dot text {
+  fill: var(--text-normal);
+  font-family: var(--font-interface);
+  font-weight: var(--font-semibold);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
 /* Placeholder rings (room for a subplot not yet written): a quiet neutral
    outline and a fill band a touch off the view background, mixed from the
    theme so light and dark both follow it (the Community's placeholder
@@ -1074,20 +1087,21 @@ body.rt-modal-open .radial-timeline-container * {
   pointer-events: none;
 }
 
-/* Generic scene-path styling - excludes backdrop segments which have their own rules */
-.radial-timeline-container .rt-scene-path:not(.rt-backdrop-segment) {
-  cursor: pointer;
-  stroke: white;
-  stroke-opacity: 1;
+/* Scene edges and gaps share a hairline. Backdrops paint their own edges. */
+.radial-timeline-container .rt-scene-path:not(.rt-backdrop-segment),
+.radial-timeline-container .rt-void-cell {
+  stroke: var(--ert-color-white);
   stroke-width: 1px;
 }
 
-/* Void cells - empty space in timeline */
+.radial-timeline-container .rt-scene-path:not(.rt-backdrop-segment) {
+  cursor: pointer;
+  stroke-opacity: 1;
+}
+
 .radial-timeline-container .rt-void-cell {
   fill: var(--rt-color-empty-selected);
   fill-opacity: 0.9;
-  stroke: white;
-  stroke-width: 1px;
   cursor: default;
   pointer-events: none;
 }
@@ -1105,14 +1119,16 @@ body.rt-modal-open .radial-timeline-container * {
   stroke: var(--rt-color-empty-recessed);
 }
 
-/* Optimized global fade: Apply to all children when parent has class */
-/* Excludes backdrop segments which have their own styling */
-.rt-global-fade .rt-scene-path:not(.rt-selected):not(.rt-backdrop-segment) {
+/* Chronologue fades the wheel as a group. Spotlights mark individual paths.
+   Preserve the open scene's specificity against the comparison palettes. */
+.rt-global-fade .rt-scene-path:not(.rt-selected):not(.rt-backdrop-segment),
+.radial-timeline-container .rt-scene-path.rt-non-selected:not(.rt-backdrop-segment),
+.radial-timeline-container .rt-scene-path.rt-scene-is-open.rt-non-selected:not(.rt-backdrop-segment),
+.rt-global-fade .rt-number-square:not(.rt-selected) {
   fill: var(--rt-color-empty-selected);
 }
 
 .rt-global-fade .rt-number-square:not(.rt-selected) {
-  fill: var(--rt-color-empty-selected);
   stroke: none;
   stroke-width: 0;
 }
@@ -1121,21 +1137,10 @@ body.rt-modal-open .radial-timeline-container * {
   fill: var(--rt-color-empty);
 }
 
-.radial-timeline-container .rt-scene-path.rt-non-selected:not(.rt-backdrop-segment) {
-  fill: var(--rt-color-empty-selected);
-}
-
-.radial-timeline-container .rt-scene-path.rt-scene-is-open.rt-non-selected:not(.rt-backdrop-segment) {
-  fill: var(--rt-color-empty-selected);
-}
-
-/* .rt-scene-path.rt-selected: no stroke and no filter on hover. The hovered
-   scene is announced by its title and synopsis, not by an edge on the slice. */
-
 /* SVG use instances need title rules that do not depend on external ancestors. */
 .rt-scene-title {
   cursor: pointer;
-  fill: var(--ert-scene-title-fill, white);
+  fill: var(--ert-scene-title-fill, var(--ert-color-white));
   opacity: var(--ert-scene-title-opacity, 1);
   font-size: calc(18px * var(--rt-font-scale, 1));
   pointer-events: none;

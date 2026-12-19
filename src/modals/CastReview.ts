@@ -3,11 +3,11 @@ import type { RadialTimelineSettings } from '../types';
 import { t, tCount } from '../i18n';
 import { createModalBar } from '../ui/modalBar';
 import { auditCast } from '../cast/auditCast';
-import { castLink, possibleMatches, type CastMember, type ImportCast } from '../cast/castReview';
+import { castLink, possibleMatches, type CastChoice, type CastMember, type ImportCast } from '../cast/castReview';
 
 interface ImportReview {
     cast: ImportCast;
-    changed: (scene: number) => void;
+    changed: (scenes: number[]) => void;
 }
 
 function picker(parent: HTMLElement, label: string): HTMLSelectElement {
@@ -27,6 +27,83 @@ function bioPreview(parent: HTMLElement, member: CastMember): void {
     line.createSpan({ text: [bio.path, bio.book].filter(Boolean).join(' · ') });
     if (!bio.character) line.createSpan({ text: t('ui.castReview.otherNote') });
     if (bio.aliases.length) line.createSpan({ text: t('ui.castReview.aliases', { names: bio.aliases.join(', ') }) });
+}
+
+function importChoices(body: HTMLElement, review: ImportReview, source: CastMember,
+    targets: CastMember[], label: (person: CastMember) => string): void {
+    const { cast } = review;
+    const rows = source.appearances;
+    const choices = new Map<string, CastChoice>();
+    for (const [i, target] of targets.entries()) {
+        choices.set('merge-' + i, { mode: 'merge', target });
+        choices.set('alias-' + i, { mode: 'alias', target });
+    }
+
+    function populate(select: HTMLSelectElement, current?: CastChoice): void {
+        for (const [key, option] of choices) {
+            const name = label(option.target);
+            const text = option.mode === 'merge' ? t('ui.castReview.merge', { name }) : t('ui.castReview.alias', { name });
+            select.createEl('option', { text }).value = key;
+            if (current?.target === option.target && current.mode === option.mode) select.value = key;
+        }
+        select.disabled = !targets.length;
+    }
+
+    // A completely unchecked group may no longer have a legal target after
+    // the author has reassigned a different name elsewhere in the review.
+    if (source.bulk && !targets.includes(source.bulk.target)) cast.editIndividually(source);
+    if (rows.length > 1 && targets.length) {
+        const bulk = picker(body, t('ui.castReview.allScenes'));
+        bulk.createEl('option', { text: t('ui.castReview.perScene') }).value = '';
+        bulk.createEl('option', { text: t('ui.castReview.clearAll') }).value = 'clear';
+        populate(bulk, source.bulk);
+        bulk.addEventListener('change', () => {
+            if (!bulk.value) {
+                cast.editIndividually(source);
+            } else {
+                if (!cast.chooseAll(source, choices.get(bulk.value))) return;
+                if (!source.bulk) bulk.value = '';
+                review.changed(rows.map(row => row.scene));
+            }
+            renderRows();
+        });
+    }
+
+    const list = body.createDiv({ cls: 'ert-cast-body' });
+    function renderRows(): void {
+        list.empty();
+        const group = source.bulk;
+        const summary = group ? list.createDiv({ cls: 'ert-cast-field ert-section-desc' }) : undefined;
+        summary?.createSpan({ text: t('ui.castReview.excludeHint') });
+        const count = summary?.createSpan({ attr: { 'aria-live': 'polite' } });
+        const updateCount = () => count?.setText(t('ui.castReview.included', {
+            count: rows.filter(row => row.choice).length, total: rows.length
+        }));
+        updateCount();
+        for (const row of rows) {
+            const item = list.createDiv({ cls: 'ert-cast-row' });
+            const change = (next?: CastChoice) => {
+                if (!cast.choose(source, row, next)) return;
+                yaml.setText(cast.preview(row));
+                updateCount();
+                review.changed([row.scene]);
+            };
+            if (group) {
+                const field = item.createEl('label', { cls: 'ert-cast-include' });
+                const check = field.createEl('input', { type: 'checkbox' });
+                check.checked = !!row.choice;
+                field.createSpan({ text: row.title });
+                check.addEventListener('change', () => change(check.checked ? group : undefined));
+            } else {
+                const choice = picker(item, row.title);
+                choice.createEl('option', { text: t('ui.castReview.keep') }).value = '';
+                populate(choice, row.choice);
+                choice.addEventListener('change', () => change(choices.get(choice.value)));
+            }
+            const yaml = item.createEl('code', { text: cast.preview(row) });
+        }
+    }
+    renderRows();
 }
 
 /** Both views inspect the same scene links. Only the importer can stage edits. */
@@ -59,27 +136,7 @@ export function renderCastReview(parent: HTMLElement, members: CastMember[], rev
         }) });
         if (review) {
             if (!targets.length && names.length > 1) body.createDiv({ cls: 'ert-section-desc', text: t('ui.castReview.inUse') });
-            for (const row of source.appearances) {
-                const item = body.createDiv({ cls: 'ert-cast-row' });
-                const choice = picker(item, row.title);
-                choice.createEl('option', { text: t('ui.castReview.keep') }).value = '';
-                for (const [i, target] of targets.entries()) {
-                    choice.createEl('option', { text: t('ui.castReview.merge', { name: label(target) }) }).value = 'merge-' + i;
-                    choice.createEl('option', { text: t('ui.castReview.alias', { name: label(target) }) }).value = 'alias-' + i;
-                }
-                choice.disabled = targets.length === 0;
-                if (row.choice) choice.value = row.choice.mode + '-' + targets.indexOf(row.choice.target);
-                const yaml = item.createEl('code', { text: review.cast.preview(row) });
-                choice.addEventListener('change', () => {
-                    const [mode, index] = choice.value.split('-');
-                    const target = targets[Number(index)];
-                    if (!review.cast.choose(source, row, target ? {
-                        mode: mode === 'merge' ? 'merge' : 'alias', target
-                    } : undefined)) return;
-                    yaml.setText(review.cast.preview(row));
-                    review.changed(row.scene);
-                });
-            }
+            importChoices(body, review, source, targets, label);
             return;
         }
 

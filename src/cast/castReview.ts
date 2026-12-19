@@ -7,6 +7,7 @@ export interface CastMember {
     name: string;
     target: string;
     appearances: Appearance[];
+    bulk?: CastChoice;
     bio?: { path: string; aliases: string[]; book: string; character: boolean };
 }
 
@@ -91,6 +92,22 @@ export class ImportCast {
         if (choice && !this.targets(source).includes(choice.target)) return false;
         row.choice = choice;
         return true;
+    }
+
+    /** Stage only the chosen name's eligible appearances. Preserve exclusions
+     * when changing the target or switching between merge and alias. */
+    chooseAll(source: CastMember, choice?: CastChoice): boolean {
+        if (!this.members.includes(source) || (choice && !this.targets(source).includes(choice.target))) return false;
+        for (const row of source.appearances) {
+            if (!source.bulk || row.choice) row.choice = choice;
+        }
+        source.bulk = choice;
+        return true;
+    }
+
+    /** Keep the staged values, but allow a different decision in every scene. */
+    editIndividually(source: CastMember): void {
+        if (this.members.includes(source)) source.bulk = undefined;
     }
 
     /** Only an unambiguous alias used for the entire name belongs on a new bio. */

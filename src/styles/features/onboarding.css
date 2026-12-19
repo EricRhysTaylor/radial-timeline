@@ -781,6 +781,13 @@
   gap: var(--ert-gap-sm);
 }
 
+.ert-ui .ert-cast-include {
+  display: flex;
+  align-items: center;
+  gap: var(--ert-gap-sm);
+  cursor: pointer;
+}
+
 .ert-ui .ert-cast-field > select {
   max-width: 100%;
   text-overflow: ellipsis;

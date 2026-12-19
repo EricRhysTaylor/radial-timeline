@@ -41,7 +41,7 @@ Fable and Astra require an explicit choice. Local AI stays local. Runtime starts
 
 ### Before you start a run
 
-The run window shows the model, reasoning effort and estimated cost (≈) in US dollars. Hover over the model for the provider and model ID or the price for details. **Auto** names the model chosen for this task. **Default reasoning** means Radial Timeline sends no effort setting. **Reasoning off** means the request disables extended thinking. A local model has no API charge.
+The run window shows the model and estimated cost (≈) in US dollars. When a specific reasoning level such as High or Medium applies, it appears alongside the model. Hover over the model for the provider and model ID or the price for details. **Auto** names the model chosen for this task. A local model has no API charge.
 
 Changing the scene selection, Summary length or linking method updates the estimate. When you add AI passage links to a Pulse, you see both requests and their total. Inquiry asks before sending a new question. Opening a saved answer costs nothing. Guided and Omnibus runs show the plan for the group.
 

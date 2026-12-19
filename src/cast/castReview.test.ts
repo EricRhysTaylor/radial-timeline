@@ -24,6 +24,33 @@ describe('Cast review', () => {
         expect(cast.resolve(draft)).toBe(draft);
     });
 
+    it('stages all eligible links, keeps exclusions across changes, and resets just one name', () => {
+        const drafts = [scene('Darcy', 'Lizzy'), scene('Darcy'), scene('Darcy', 'Mr. Darcy'), scene('Elizabeth')];
+        const cast = new ImportCast(drafts);
+        const [darcy, lizzy, target, elizabeth] = cast.members;
+        const [first, excluded, third] = darcy.appearances;
+        cast.choose(lizzy, lizzy.appearances[0], { mode: 'alias', target: elizabeth });
+        expect(cast.chooseAll(darcy, { mode: 'alias', target })).toBe(true);
+        expect(cast.aliasesFor('Mr. Darcy')).toEqual(['Darcy']);
+        expect(cast.preview(first)).toBe('[[Mr. Darcy|Darcy]], [[Elizabeth|Lizzy]]');
+        expect(cast.preview(third)).toBe('[[Mr. Darcy|Darcy]]');
+        expect(cast.chooseAll(target, { mode: 'merge', target: darcy })).toBe(false);
+        expect(cast.chooseAll(darcy, { mode: 'merge', target: lizzy })).toBe(false);
+        cast.choose(darcy, excluded);
+        expect(cast.aliasesFor('Mr. Darcy')).toEqual([]);
+        expect(cast.resolve(drafts[1])).toBe(drafts[1]);
+        cast.chooseAll(darcy, { mode: 'merge', target });
+        expect(cast.preview(first)).toBe('[[Mr. Darcy]], [[Elizabeth|Lizzy]]');
+        expect(cast.preview(excluded)).toBe('[[Darcy]]');
+        expect(cast.preview(third)).toBe('[[Mr. Darcy]]');
+        cast.editIndividually(darcy);
+        expect(darcy.bulk).toBeUndefined();
+        expect(cast.preview(third)).toBe('[[Mr. Darcy]]');
+        cast.chooseAll(darcy);
+        expect(cast.preview(first)).toBe('[[Darcy]], [[Elizabeth|Lizzy]]');
+        expect(cast.resolve(drafts[2])).toBe(drafts[2]);
+    });
+
     it('can assign the same word to different people by scene, clear it, and restrict bio aliases', () => {
         const drafts = [scene('Fox'), scene('Fox'), scene('Alice', 'Bob')];
         const cast = new ImportCast(drafts);

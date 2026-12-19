@@ -1256,8 +1256,8 @@ export class OnboardingModal extends Modal {
       firstOpenTaken = review.open;
       renderCastReview(review, members, {
         cast: this.cast,
-        changed: index => {
-          redraw[index]();
+        changed: indices => {
+          for (const index of indices) redraw[index]();
           this.refreshSpendLabel();
           this.persistSession('review');
         }

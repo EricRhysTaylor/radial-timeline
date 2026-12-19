@@ -4526,7 +4526,9 @@
   flex: 1;
 }
 
-.ert-ui button.ert-btn--icon-left {
+.ert-ui button.ert-btn--icon-left,
+.ert-studio__open,
+.ert-studio__edit-time {
   display: inline-flex;
   align-items: center;
   gap: var(--ert-gap-tight);
@@ -4534,7 +4536,8 @@
 
 /* The icon's wrapper span must be flex too — as an inline box its line-height
    floats the svg above the text's visual middle. */
-.ert-ui button.ert-btn--icon-left > span:first-child {
+.ert-ui button.ert-btn--icon-left > span:first-child,
+.ert-studio__open-icon {
   display: inline-flex;
   align-items: center;
 }

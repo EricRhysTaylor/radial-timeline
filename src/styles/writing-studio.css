@@ -76,46 +76,47 @@
   width: 100%;
   height: auto;
   --ert-studio-muted-cell: color-mix(in srgb, var(--text-normal) 20%, var(--background-primary));
-  /* Half the scene gray: a filled cell on any panel, never a hole (Eric, 2026-12-09). */
-  --ert-studio-void-cell: color-mix(in srgb, var(--text-normal) 10%, var(--background-primary));
+}
+
+.ert-studio-wedge,
+.ert-studio-chapter {
+  fill: var(--ert-studio-muted-cell);
+  cursor: pointer;
 }
 
 .ert-studio-wedge {
-  fill: var(--ert-studio-muted-cell);
   stroke: var(--background-primary);
   stroke-width: 0.6;
-  cursor: pointer;
 }
 
 .ert-studio-wedge.is-current {
   fill: var(--ert-wedge-color);
 }
 
-/* A subplot ring's empty stretches: filled, between the page and a scene. */
-.ert-studio-void {
-  fill: var(--ert-studio-void-cell);
+.ert-studio-void,
+.ert-studio-placeholder-band,
+.ert-studio-placeholder-outline,
+.ert-studio-spokes line {
   pointer-events: none;
+}
+
+/* A subplot ring's empty stretches use the timeline's 10% neutral fill. */
+.ert-studio-void {
+  fill: var(--rt-placeholder-active-fill);
 }
 
 /* Padding rings, drawn as the timeline draws its placeholder rings. */
 .ert-studio-placeholder-band {
   fill: var(--rt-placeholder-fill);
-  pointer-events: none;
 }
 
 .ert-studio-placeholder-outline {
   fill: none;
   stroke: var(--rt-placeholder-outline);
   stroke-width: 0.8;
-  pointer-events: none;
 }
 
 /* Chapters around the rim: quiet, the chapter being read in the timeline's chapter-marker color. */
-.ert-studio-chapter {
-  fill: var(--ert-studio-muted-cell);
-  cursor: pointer;
-}
-
 .ert-studio-chapter.is-current {
   fill: var(--rt-max-publish-stage-color);
 }
@@ -123,20 +124,20 @@
 .ert-studio-spokes line {
   stroke: var(--text-faint);
   stroke-width: 0.8;
-  pointer-events: none;
 }
 
 .ert-studio-wheel-center {
-  fill: var(--text-normal);
   font-size: 22px;
-  font-weight: var(--font-semibold);
-  font-family: var(--font-interface);
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
 }
 
 /* Exactly three lines, each cut rather than wrapped, so the hover caption
    replaces the resting one without moving the contents below. */
+.ert-studio__caption,
+.ert-studio__synopsis {
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
 .ert-studio__caption {
   flex: none;
   display: flex;
@@ -145,23 +146,25 @@
   height: 4.6em;
   margin: var(--size-4-3) var(--size-2-1) 0;
   font-size: var(--font-ui-smaller);
-  line-height: 1.5;
-  color: var(--text-muted);
 }
 
 /* The number chip wears the named scene's own wedge color (its primary
    subplot's timeline color, --ert-studio-chip-color, set by the view):
    solid for the scene being read, outlined for the scene under the pointer. */
-.ert-studio__caption-num {
+.ert-studio__caption-num,
+.ert-studio__contents-num {
   flex: none;
   min-width: 1.8em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ert-studio__caption-num {
   padding: 0 var(--size-2-2);
   border: 1px solid var(--ert-studio-chip-color);
   border-radius: var(--radius-s);
   background: var(--ert-studio-chip-color);
   color: var(--background-primary);
   font-weight: var(--font-semibold);
-  font-variant-numeric: tabular-nums;
   text-align: center;
 }
 
@@ -186,10 +189,6 @@
 
 .ert-studio__caption-title {
   color: var(--text-normal);
-}
-
-.ert-studio__caption-quiet {
-  color: var(--text-faint);
 }
 
 /* ── Contents ────────────────────────────────────────────────────────── */
@@ -371,15 +370,11 @@
   color: var(--ert-studio-scene-color);
 }
 
+.ert-studio__caption-quiet,
 .ert-studio__contents-num,
-.ert-studio__toc-count {
+.ert-studio__toc-count,
+.ert-studio__facts dt {
   color: var(--text-faint);
-  font-variant-numeric: tabular-nums;
-}
-
-.ert-studio__contents-num {
-  flex: none;
-  min-width: 1.8em;
 }
 
 .ert-studio__contents-name {
@@ -398,6 +393,7 @@
 }
 
 .ert-studio__toc-count {
+  font-variant-numeric: tabular-nums;
   font-size: var(--font-ui-smaller);
   margin-inline-start: auto;
   padding-inline-start: var(--size-2-3);
@@ -659,42 +655,37 @@
   font-weight: var(--font-semibold);
 }
 
-.ert-studio__facts {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--size-2-2) var(--size-4-3);
+.ert-studio__facts,
+.ert-studio__synopsis {
   margin: 0 0 var(--size-4-4);
   font-size: var(--ert-control-font-size);
+  overflow-wrap: anywhere;
 }
 
-.ert-studio__facts dt {
-  color: var(--text-faint);
+.ert-studio__facts {
+  display: grid;
+  grid-template-columns: fit-content(45%) minmax(0, 1fr);
+  gap: var(--size-2-2) var(--size-4-3);
 }
 
 .ert-studio__facts dd {
   margin: 0;
   color: var(--text-normal);
-  overflow-wrap: anywhere;
 }
 
 .ert-studio__synopsis {
-  margin: var(--size-2-2) 0 var(--size-4-4);
-  color: var(--text-muted);
-  font-size: var(--ert-control-font-size);
-  line-height: 1.5;
+  margin-top: var(--size-2-2);
 }
 
 .ert-studio__open,
 .ert-studio__edit-time {
-  display: inline-flex;
-  gap: var(--size-2-3);
-  align-items: center;
+  --ert-gap-tight: var(--size-2-3);
   width: 100%;
   justify-content: center;
-}
-
-.ert-studio__open-icon {
-  display: inline-flex;
+  min-height: var(--input-height);
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .ert-studio__edit-time {
@@ -720,6 +711,8 @@
   }
 
   .ert-studio[data-details-open="true"] .ert-studio__details {
+    /* In one column, keep the close button below the Timeline strip. */
+    grid-area: main;
     display: block;
     position: absolute;
     inset-block: var(--size-4-2);

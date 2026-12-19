@@ -124,6 +124,58 @@ describe('Instrument Panel scope and page previews', () => {
         expect(cascade([...time, field], ['max-width']).won['max-width']).toBe('var(--ert-planetary-field-width)');
     });
 
+    it('keeps the Studio wheel interactive and limits marker pointers to dots and marked scenes', () => {
+        const wheel = cascadeNode('svg', 'ert-studio-wheel-svg');
+        const markers = cascadeNode('svg', 'ert-studio-wheel-svg', 'ert-marker-wheel-svg');
+        const chapter = cascadeNode('path', 'ert-studio-chapter');
+        const wedge = cascadeNode('path', 'ert-studio-wedge');
+        for (const part of [chapter, wedge]) {
+            expect(cascade([wheel, part], ['cursor']).won.cursor).toBe('pointer');
+            expect(cascade([markers, part], ['cursor']).won.cursor).toBe('default');
+        }
+        const end = cascadeNode('path', 'ert-studio-wedge', 'has-marker', 'is-marker-end');
+        expect(cascade([markers, end], ['cursor', 'fill']).won).toEqual({ cursor: 'pointer', fill: 'var(--ert-marker-selected-hue)' });
+        const dot = cascadeNode('g', 'ert-marker-dot', 'ert-marker-wheel-dot');
+        expect(cascade([markers, dot], ['cursor']).won.cursor).toBe('pointer');
+    });
+
+    it('keeps wheel numbers transparent to clicks and the selected linked dot dashed', () => {
+        const selected = cascadeNode('g', 'ert-marker-dot', 'ert-marker-wheel-dot', 'is-selected', 'is-linked');
+        for (const label of [[cascadeNode('text', 'ert-studio-wheel-center')], [selected, cascadeNode('text')]]) {
+            expect(cascade(label, ['pointer-events', 'font-variant-numeric']).won).toEqual({
+                'pointer-events': 'none', 'font-variant-numeric': 'tabular-nums',
+            });
+        }
+        expect(cascade([selected, cascadeNode('circle')], ['stroke-width', 'stroke-dasharray']).won).toEqual({
+            'stroke-width': '2', 'stroke-dasharray': '2.4 1.6',
+        });
+    });
+
+    it('keeps a hovered Studio caption outlined without changing the scene chip dimensions', () => {
+        const chip = cascadeNode('span', 'ert-studio__caption-num');
+        const resting = cascadeNode('div', 'ert-studio__caption');
+        const hover = cascadeNode('div', 'ert-studio__caption', 'is-target');
+        expect(cascade([resting, chip], ['background']).won.background).toBe('var(--ert-studio-chip-color)');
+        expect(cascade([hover, chip], ['background', 'color', 'min-width']).won).toEqual({
+            background: 'transparent', color: 'var(--ert-studio-chip-color)', 'min-width': '1.8em',
+        });
+    });
+
+    it('anchors floating details below the compact strip and wraps long facts, synopses and actions', () => {
+        const studio = { ...cascadeNode('div', 'ert-studio'), attributes: { 'data-details-open': 'true' } };
+        const details = [studio, cascadeNode('aside', 'ert-studio__details')];
+        expect(cascade(details, ['grid-area']).won['grid-area']).toBe('main');
+        const card = [...details, cascadeNode('div', 'ert-studio__card')];
+        for (const part of [cascadeNode('dl', 'ert-studio__facts'), cascadeNode('p', 'ert-studio__synopsis')]) {
+            expect(cascade([...card, part], ['overflow-wrap']).won['overflow-wrap']).toBe('anywhere');
+        }
+        for (const action of ['ert-studio__edit-time', 'ert-studio__open']) {
+            expect(cascade([...card, cascadeNode('button', action)], ['display', 'gap', 'white-space']).won).toEqual({
+                display: 'inline-flex', gap: 'var(--ert-gap-tight)', 'white-space': 'normal',
+            });
+        }
+    });
+
     it('distinguishes the current chapter from the scene marked as the reading location', () => {
         const studio = cascadeNode('div', 'ert-studio');
         const chapter = cascadeNode('button', 'ert-studio__contents-link', 'ert-studio__contents-link--chapter', 'is-current');

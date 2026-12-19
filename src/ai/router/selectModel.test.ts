@@ -130,6 +130,17 @@ describe('selectModel', () => {
         })).toThrow(PinnedModelCannotRunError);
     });
 
+    it('keeps Date audit on a pinned Haiku within its context window and leaves automatic routing alone', () => {
+        const audit = {
+            provider: 'anthropic' as const, feature: 'TimelineAuditAI',
+            requiredCapabilities: ['jsonStrict', 'reasoningStrong'] as Capability[],
+            policy: { type: 'pinned' as const, pinnedAlias: 'claude-haiku-5-5' }
+        };
+        expect(selectModel(BUILTIN_MODELS, audit).model.id).toBe('claude-haiku-5-5');
+        expect(() => selectModel(BUILTIN_MODELS, { ...audit, contextTokensNeeded: 2_000_000 })).toThrow(PinnedModelCannotRunError);
+        expect(selectModel(BUILTIN_MODELS, { ...audit, policy: { type: 'latestStable' } }).model.id).toBe('claude-opus-5-5');
+    });
+
     it('certification does not change automatic selection', () => {
         const result = selectModel(BUILTIN_MODELS, {
             provider: 'anthropic',

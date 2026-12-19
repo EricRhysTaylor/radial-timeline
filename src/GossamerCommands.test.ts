@@ -279,6 +279,16 @@ describe('Gossamer runtime-normalization audit trail', () => {
         expect(source).toContain('...providerNormalizationWarnings');
         expect(source).toContain('schemaWarnings: [...providerNormalizationWarnings, `JSON parse error: ${detail}`]');
     });
+
+    it('reads the job’s id before a failed call ends the job, so the failure log reaches its row in AI activity', () => {
+        const read = source.indexOf('const activityJobId = modal.activityJobId;');
+        const ended = source.indexOf("modal.completeProcessing(false, t('ui.gossamerCommands.apiCallFailed'))");
+        expect(read).toBeGreaterThan(-1);
+        expect(ended).toBeGreaterThan(read);
+        // The log after the end is written with the id read before it.
+        const log = source.slice(ended, source.indexOf("status: 'error'", ended));
+        expect(log).toMatch(/writeGossamerLog\(plugin, \{\s+activityJobId,/);
+    });
 });
 
 describe('Gossamer re-scores are new readings', () => {

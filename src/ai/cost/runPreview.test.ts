@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { FakeElement } from '../../../tests/mocks/fakeDom';
 import type RadialTimelinePlugin from '../../main';
@@ -23,6 +24,13 @@ function fixture() {
 }
 
 describe('What the author approves before a run', () => {
+    it('keeps the Pulse labels bold without the removed number or a relational selector', () => {
+        const css = readFileSync('src/styles/pulse.css', 'utf8');
+        expect(css).not.toContain('.ert-pulse-number');
+        expect(css).toMatch(/\.ert-pulse-mode-title,\s*\.ert-synopsis-control-label,\s*\.ert-synopsis-preview-label\s*\{[^}]*font-weight: 600;[^}]*color: var\(--text-normal\)/);
+        expect(readFileSync('src/styles/modal.css', 'utf8')).not.toMatch(/\.ert-run-[^{]*:has\(/);
+    });
+
     it('prices the separate link request and total, also when reusing the editorial model', () => {
         const { plugin, render } = fixture();
         const pulse = previewRun(plugin, 'PulseAnalysis', sceneCalls('PulseAnalysis', [2000]));

@@ -60,14 +60,14 @@
   /* Sequence alignment: empty cells are most of a subplot ring, so they step
      back from the scenes — a shade, not a different colour */
 
-  /* Sub-mode overlay hues — the same colours the in-view Runtime (Narrative)
-     and Alt (Chronologue planetary/alien) overlays and keycaps already use, promoted from
-     scattered raw rgba() literals to tokens (single source). Base colour at
-     full opacity; callers apply transparency via color-mix as needed. */
-  --rt-color-runtime: rgb(60, 140, 220);
-  /* Runtime overlay/keycap blue (was rgba(60,140,220,…)) */
-  --rt-color-alt: rgb(180, 60, 60);
-  /* Alt / Alien planetary-calendar red (was rgba(180,60,60,…)) */
+  /* Overlay channels keep the original SVG alpha values at each tint.
+     The subnav uses the opaque colours. Runtime ticks are a brighter blue. */
+  --rt-color-runtime-rgb: 60, 140, 220;
+  --rt-color-runtime: rgb(var(--rt-color-runtime-rgb));
+  --rt-color-runtime-tick-rgb: 60, 160, 220;
+  --rt-color-alt-rgb: 180, 60, 60;
+  --rt-color-alt: rgb(var(--rt-color-alt-rgb));
+  --rt-color-alt-label: rgba(200, 50, 50, 0.8);
 
   /* Inquiry Zone Colors */
   --ert-inquiry-zone-setup: #2fbf6a;

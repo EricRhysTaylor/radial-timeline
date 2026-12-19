@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type RadialTimelinePlugin from '../../main';
 import { DEFAULT_SETTINGS } from '../../settings/defaults';
-import { requestProvider } from '../../api/providerTransport';
+import { ProviderTransportError, requestProvider } from '../../api/providerTransport';
 import { buildDefaultAiSettings } from '../settings/aiSettings';
 import { AiActivity } from '../activity/aiActivity';
 import { runUsageCost } from '../log';
@@ -98,6 +98,31 @@ describe('AI client and the AI activity record', () => {
         expect(result).toBeTruthy();
         expect(aiActivity.today()).toEqual({ costUSD: 0, pricedCalls: 0, unknownCalls: 1 });
         expect(aiActivity.running()[0].spend.unknownCalls).toBe(1);
+    });
+
+    it('a call that never connected, as when offline, is not counted as possibly charged', async () => {
+        // The transport reports that no connection was ever open, then fails.
+        send.mockImplementation(async (_options, control) => {
+            control?.onRequestEnded?.(false);
+            throw new ProviderTransportError('getaddrinfo ENOTFOUND api.anthropic.com');
+        });
+        const { plugin, aiActivity } = makePlugin(true);
+        const owner = aiActivity.begin({ name: 'Gossamer', features: ['Gossamer'] });
+        await new AIClient(plugin).run({ ...gossamerRequest(plugin), activityJobId: owner.id }).catch((error: unknown) => error);
+        expect(send).toHaveBeenCalled();
+        expect(aiActivity.today()).toEqual({ costUSD: 0, pricedCalls: 0, unknownCalls: 0 });
+        expect(aiActivity.running()[0].spend).toEqual({ costUSD: 0, pricedCalls: 0, unknownCalls: 0 });
+    });
+
+    it('a call that connected and then failed unanswered is still counted as not known', async () => {
+        send.mockImplementation(async (_options, control) => {
+            control?.onRequestEnded?.(true);
+            throw new ProviderTransportError('Provider response connection ended before completion.');
+        });
+        const { plugin, aiActivity } = makePlugin(true);
+        const owner = aiActivity.begin({ name: 'Gossamer', features: ['Gossamer'] });
+        await new AIClient(plugin).run({ ...gossamerRequest(plugin), activityJobId: owner.id }).catch((error: unknown) => error);
+        expect(aiActivity.today()).toEqual({ costUSD: 0, pricedCalls: 0, unknownCalls: 1 });
     });
 
     it('a cost that cannot be recorded does not lose the paid answer', async () => {

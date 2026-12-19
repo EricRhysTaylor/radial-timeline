@@ -2503,7 +2503,6 @@ export const ko: DeepPartial<TranslationKeys> = {
         label: {
             description: 'When: {{when}} · Duration: {{duration}}',
             notSet: '미설정',
-            sunMoon: '해/달은 시계상 시간대(낮: 06:00–18:00)를 나타내며, 현지 일출이나 일몰이 아닙니다.',
             whenNotSet: 'When 미설정',
             undatedAfter: '날짜 없음 · 서사 순서에서 {{scene}} 다음에 옵니다.',
             undatedBefore: '날짜 없음 · 서사 순서에서 {{scene}} 앞에 옵니다.',
@@ -2752,7 +2751,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             localSuffixNotReachable: ' (연결할 수 없음)',
             disclosureGoogleNote: ' Gemini 무료 서비스는 제품 개선 및 사람의 검토를 위해 콘텐츠를 사용할 수 있습니다. 유료 처리 방식은 Cloud 프로젝트 결제 설정에 따라 달라지며 지역별 예외가 있습니다. 모든 추정은 로컬에서만 이루어집니다.',
             disclosureEstimatesLocal: ' 모든 추정은 로컬에서만 이루어집니다.',
-            modelStrategyCopy: '자동 설정에서는 Pulse, Inquiry, Gossamer에 {{editorial}}(추론 강도 높음)을, 요약, 소요 시간, 날짜에 {{utility}}을 사용합니다. 직접 선택한 모델이 우선합니다. 구절 링크 모델은 별도로 선택할 수 있습니다.',
             scopeSaga: 'Saga',
             scopeBook: 'Book',
             lastRunLabel: '마지막 실행',

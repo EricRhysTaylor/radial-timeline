@@ -16,11 +16,12 @@ export type AiRingView =
 
 export type AiChipView =
     | { state: 'hidden' }
+    | { state: 'idle'; label: string }
     | { state: 'running'; label: string; ring: AiRingView }
     | { state: 'stopped'; label: string };
 
-/** What the status bar shows: nothing, the running job (or how many), or a stop not yet seen. */
-export function buildChipView(running: readonly AiJobSnapshot[], unseen: AiEndedJob | null): AiChipView {
+/** Active work and unseen stops take priority over the idle shortcut. */
+export function buildChipView(running: readonly AiJobSnapshot[], unseen: AiEndedJob | null, aiEnabled: boolean): AiChipView {
     if (running.length > 1) {
         return { state: 'running', label: t('ui.aiActivity.chip.jobs', { count: running.length }), ring: { mode: 'circle' } };
     }
@@ -36,7 +37,7 @@ export function buildChipView(running: readonly AiJobSnapshot[], unseen: AiEnded
         };
     }
     if (unseen) return { state: 'stopped', label: t('ui.aiActivity.chip.stopped', { name: unseen.name }) };
-    return { state: 'hidden' };
+    return aiEnabled ? { state: 'idle', label: t('ui.aiActivity.title') } : { state: 'hidden' };
 }
 
 function callsSentence(count: number): string {

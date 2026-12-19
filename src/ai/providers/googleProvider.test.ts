@@ -34,6 +34,8 @@ import { callGeminiApi } from '../../api/geminiApi';
 import { getOrCreateGeminiCache } from '../../api/geminiCacheManager';
 import { CACHE_BREAK_DELIMITER } from '../prompts/composeEnvelope';
 import { mergeRemotePricing, resetPricingToBuiltin } from '../cost/providerPricing';
+import { ProviderTransportError } from '../../api/providerTransport';
+import { costOfCall } from '../activity/aiSpend';
 import { GoogleProvider } from './googleProvider';
 
 // Google bills a Gemini 4 implicit cache write from 2027-01-12. The adapter
@@ -73,6 +75,23 @@ describe('GoogleProvider', () => {
             cacheSetupFailed: true,
             cacheSetupMode: 'cached_content'
         }));
+        expect(callGeminiApi).not.toHaveBeenCalled();
+    });
+
+    it('keeps the provider\'s refusal of a cache request, so the AI activity panel counts the call as free', async () => {
+        const request = { modelId: 'gemini-3.8-flash', systemPrompt: 'You are precise.', userPrompt: `Stable prefix ${'x'.repeat(140000)}${CACHE_BREAK_DELIMITER}Volatile question` };
+        const reached = { ended: 1, connected: 1 };
+        const provider = new GoogleProvider({ settings: {} } as never);
+
+        // Rate limited: the provider turned the cache request away.
+        vi.mocked(getOrCreateGeminiCache).mockRejectedValue(new ProviderTransportError('Resource has been exhausted', 429));
+        const refused = await provider.generateText(request);
+        expect(refused.aiReason).toBe('cache_setup_failed');
+        expect(costOfCall('google', refused, reached)).toEqual({ kind: 'refused' });
+
+        // Cut off with no answer: the cache may have been made and charged.
+        vi.mocked(getOrCreateGeminiCache).mockRejectedValue(new ProviderTransportError('Provider response connection ended before completion.'));
+        expect(costOfCall('google', await provider.generateText(request), reached)).toEqual({ kind: 'unknown' });
         expect(callGeminiApi).not.toHaveBeenCalled();
     });
 

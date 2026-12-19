@@ -9,11 +9,6 @@
   pointer-events: none;
 }
 
-.rt-chronologue-timeline-arc line:not(.rt-elapsed-endpoint-marker) {
-  stroke: var(--text-muted);
-  stroke-width: 1;
-}
-
 /* Chronologue warning for scenes without When field */
 .rt-chronologue-warning .rt-scene-path {
   stroke: var(--text-error);
@@ -27,16 +22,20 @@
   pointer-events: none;
 }
 
-/* Elapsed time label */
+/* Both readouts need a rounded outline over the wheel. */
+.rt-elapsed-time-label,
+.rt-discontinuity-marker {
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  paint-order: stroke fill;
+}
+
 .rt-elapsed-time-label {
   font-size: 16px;
   font-weight: 700;
   fill: var(--interactive-accent);
-  stroke: white;
+  stroke: var(--ert-color-white);
   stroke-width: 7px;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-  paint-order: stroke fill;
   text-transform: uppercase;
 }
 
@@ -58,11 +57,8 @@
   font-size: 20px;
   font-weight: 500;
   fill: var(--text-muted);
-  stroke: rgb(0, 0, 0);
+  stroke: var(--rt-legacy-black);
   stroke-width: 6px;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-  paint-order: stroke fill;
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
@@ -99,11 +95,9 @@
   pointer-events: fill;
 }
 
-.radial-timeline-container .rt-backdrop-segment:hover,
-.radial-timeline-container .rt-backdrop-segment.rt-selected {
+.radial-timeline-container .rt-backdrop-segment:is(:hover, .rt-selected) {
   fill: var(--rt-max-publish-stage-color);
   fill-opacity: 0.8;
-  stroke: none;
 }
 
 /* Depth-2 overlap overlay. The lane-assignment rule caps in-lane overlap
@@ -120,34 +114,28 @@
   transition: opacity 120ms ease;
 }
 
-/* When any backdrop segment is hovered or selected, hide every overlay
-   in the ring so the focused backdrop's full band reads clearly. The
-   overlays follow all segment <g>s in DOM order (see render order in
-   BackdropRing.ts) so the general-sibling combinator reaches them. */
-.radial-timeline-container .rt-scene-group[data-item-type="Backdrop"]:hover ~ .rt-backdrop-overlap,
-.radial-timeline-container .rt-scene-group[data-item-type="Backdrop"].rt-selected ~ .rt-backdrop-overlap,
+/* A hovered segment also hovers its ring. Scene selection marks the path,
+   while the wheel's scene-hover rule handles the rest of the fade. */
 .radial-timeline-container .rt-backdrop-ring:hover .rt-backdrop-overlap {
   opacity: 0;
 }
 
-/* Labels */
+.rt-backdrop-label,
+.rt-backdrop-label textPath {
+  text-decoration: none;
+  pointer-events: none;
+}
+
 .rt-backdrop-label {
   font-family: 'hooge05_55Regular', SFMono-Regular, monospace;
   font-size: 20px;
   font-weight: normal;
-  fill: white;
+  fill: var(--ert-color-white);
   stroke: none;
   text-shadow: none;
-  text-decoration: none;
   dominant-baseline: middle;
-  pointer-events: none;
   letter-spacing: 1px;
   text-transform: uppercase;
-}
-
-.rt-backdrop-label textPath {
-  text-decoration: none;
-  pointer-events: none;
 }
 
 .rt-scene-group[data-item-type="Backdrop"] defs path {
@@ -158,23 +146,27 @@
 .rt-scene-group[data-item-type="Backdrop"]:hover .rt-backdrop-label {
   fill: var(--rt-max-publish-stage-color);
   opacity: 1;
-  stroke: none;
 }
 
-/* While a scene is hovered, the backdrop ring mutes with the scenes (scenes.css, "A faded wheel"). */
-
-/* Backdrop micro rings */
-.rt-backdrop-micro-ring {
-  fill: none;
+/* The micro ring and its outer ticks both respond along the stroke. */
+.rt-backdrop-micro-ring,
+.rt-backdrop-micro-tick {
   stroke-linecap: round;
   opacity: 0.95;
   pointer-events: stroke;
   cursor: pointer;
+}
+
+.rt-backdrop-micro-tick {
+  stroke-width: 2px;
+}
+
+.rt-backdrop-micro-ring {
+  fill: none;
   transition: opacity 120ms ease, stroke-opacity 120ms ease;
 }
 
-.rt-backdrop-micro-ring:hover,
-.rt-backdrop-micro-ring.rt-tooltip-active {
+.rt-backdrop-micro-ring:is(:hover, .rt-tooltip-active) {
   opacity: 0.8;
   stroke-opacity: 0.8;
 }
@@ -194,12 +186,3 @@
 .rt-backdrop-micro-outer:is(:hover, .rt-tooltip-active) .rt-backdrop-micro-arc {
   stroke-opacity: 1;
 }
-
-.rt-backdrop-micro-tick {
-  stroke-width: 2px;
-  stroke-linecap: round;
-  opacity: 0.95;
-  pointer-events: stroke;
-  cursor: pointer;
-}
-

@@ -1,0 +1,74 @@
+import { describe, expect, it, vi } from 'vitest';
+import { type App, TFile } from 'obsidian';
+import { firstRevision, readReviewBook, summarizePass, type ReviewMark, type StudioBridge } from './reviewModel';
+import { ReviewConflict, ReviewStore } from './reviewStore';
+
+const mark: ReviewMark = {
+    id: 'one', sceneId: 'scene1', path: 'One.md', kind: 'edit', quote: 'Wait.',
+    replacement: 'Stop.', note: '', prefix: '', suffix: '', tags: [], position: 0, resolved: false,
+};
+const sent = { ...mark, receipt: { type: 'batch' as const, key: 'batch1' }, decision: 'pending' };
+const bridge: StudioBridge = { open: vi.fn(), send: vi.fn(), status: vi.fn(), isCleaned: receipt => receipt.key === 'old' };
+
+function fixture() {
+    const file = new TFile('review.json');
+    let raw = JSON.stringify({ schemaVersion: 1, bookId: 'book', current: 'first', passes: [
+        { id: 'first', title: 'First', author: 'Author', marks: [mark] },
+        { id: 'later', title: 'Later', author: 'Author', marks: [] },
+    ] });
+    const app = { vault: {
+        getFileByPath: () => file, getAbstractFileByPath: () => file, read: async () => raw,
+        process: async (_file: TFile, edit: (current: string) => string) => { raw = edit(raw); },
+    } } as unknown as App;
+    return { store: () => new ReviewStore(app, 'book'), raw: () => raw };
+}
+
+describe('Finishing a review pass', () => {
+    it('persists completion for one pass, preserves the notes and supports reopening', async () => {
+        const vault = fixture();
+        const initial = vault.store();
+        await initial.load();
+        expect(initial.pass?.finishedAt).toBeUndefined();
+        await initial.setFinished('first', true);
+        const reopened = vault.store();
+        await reopened.load();
+        expect(reopened.pass?.finishedAt).toBeTypeOf('number');
+        expect(reopened.pass?.marks).toEqual([mark]);
+        expect(reopened.book?.passes[1].finishedAt).toBeUndefined();
+        await expect(reopened.saveMark('first', undefined, { ...mark, id: 'two' }, false)).rejects.toThrow();
+        await reopened.setFinished('first', false);
+        await reopened.saveMark('first', undefined, { ...mark, id: 'two' }, false);
+        expect(reopened.pass?.finishedAt).toBeUndefined();
+        expect(reopened.pass?.marks).toHaveLength(2);
+    });
+    it('refuses stale pass changes and invalid saved completion values', async () => {
+        const vault = fixture();
+        const store = vault.store();
+        await store.load();
+        await expect(store.setFinished('later', true)).rejects.toThrow(ReviewConflict);
+        expect(() => readReviewBook(vault.raw().replace('"marks":', '"finishedAt":"today","marks":'), 'book')).toThrow();
+    });
+    it('counts distinct scenes without inferring reading progress and separates revisions from references', () => {
+        const stats = summarizePass([mark, { ...mark, kind: 'cut' }, { ...mark, kind: 'condense' },
+            { ...mark, kind: 'expand' }, { ...mark, kind: 'reference' }, { ...mark, kind: 'comment', sceneId: 'scene2' },
+            { ...sent, kind: 'question', receipt: { type: 'file', key: 'agenda' } },
+            { ...sent, decision: 'accepted' }, { ...mark, resolved: true }]);
+        expect(stats).toMatchObject({ scenes: 2, edits: 4, references: 1, comments: 1, questions: 1, resolved: 2 });
+        expect(stats.unsent.map(m => m.kind)).toEqual(['edit', 'cut', 'condense', 'expand', 'comment']);
+        expect(stats.linked.map(m => m.kind)).toEqual(['question']);
+    });
+    it('never offers a handoff for an empty, references-only or fully resolved pass', () => {
+        for (const marks of [[], [{ ...mark, kind: 'reference' as const }], [{ ...sent, decision: 'rejected' }]]) {
+            expect(summarizePass(marks).unsent).toEqual([]);
+            expect(firstRevision(marks, bridge)).toBeUndefined();
+        }
+    });
+    it('opens the first selected live item and resumes without resending linked work', () => {
+        const note = { ...sent, kind: 'comment' as const, id: 'note', receipt: { type: 'file' as const, key: 'agenda' } };
+        const ordered = [{ ...sent, decision: 'done' }, { ...sent, decision: 'unavailable' },
+            { ...sent, receipt: { type: 'batch' as const, key: 'old' } }, note, sent];
+        expect(firstRevision(ordered, bridge, new Set(['one']))).toBe(sent);
+        expect(firstRevision(ordered, bridge)).toBe(note);
+        expect(summarizePass(ordered).unsent).toHaveLength(0);
+    });
+});

@@ -29,6 +29,7 @@ function shownWhenOf(item: TimelineItem): Date | null {
 }
 
 export interface StudioScene {
+    sceneId?: string;
     /** Position in manuscript order, from 0. */
     index: number;
     path: string;
@@ -147,6 +148,7 @@ export function buildStudioBook(items: TimelineItem[], context: ChapterContext =
         const primary = item.subplot && item.subplot.trim().length > 0 ? item.subplot.trim() : mainPlot;
         const subplots = subplotsByPath.get(path) ?? [primary];
         scenes.push({
+            sceneId: item.sceneId,
             index,
             path,
             title,

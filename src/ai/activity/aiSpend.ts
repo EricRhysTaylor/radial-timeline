@@ -19,7 +19,7 @@ export type AiCallCost =
     | { kind: 'priced'; costUSD: number }
     /** A model on this computer: no charge. */
     | { kind: 'local' }
-    /** The provider turned the call away before doing the work: no charge. */
+    /** The provider turned the call away before doing the work, or the call never reached it: no charge. */
     | { kind: 'refused' }
     /** A cloud call that may have been charged, with no cost the plugin can work out. */
     | { kind: 'unknown' };
@@ -81,22 +81,37 @@ export function addCallCost(spend: AiSpend, cost: AiCallCost): boolean {
 const TIMEOUT_STATUSES = [408, 504];
 
 /**
- * A call that left and came back with no full token report. It is free only
- * when the provider answered with an error status. A dropped connection, a
- * Stop mid-flight or a timeout may all be charged: those are "not known".
+ * A call with no full token report. It is free when the provider answered
+ * with an error status, or when no connection to the provider was ever open
+ * (offline, a name that does not resolve). A dropped connection, a Stop
+ * mid-flight or a timeout may all be charged: those are "not known".
  */
-function withoutTokenReport(httpStatus: unknown): AiCallCost {
+function withoutTokenReport(httpStatus: unknown, nothingSent: boolean): AiCallCost {
     const refused = typeof httpStatus === 'number' && httpStatus >= 400 && !TIMEOUT_STATUSES.includes(httpStatus);
-    return refused ? { kind: 'refused' } : { kind: 'unknown' };
+    return refused || nothingSent ? { kind: 'refused' } : { kind: 'unknown' };
+}
+
+/**
+ * What the transport reported for one call: how many requests it made, and
+ * how many of them had a connection to the server open.
+ */
+export interface AiCallRequests {
+    ended: number;
+    connected: number;
+}
+
+/** Requests were tried and none connected. With no report at all, the call may have been sent. */
+export function nothingWasSent(requests: AiCallRequests): boolean {
+    return requests.ended > 0 && requests.connected === 0;
 }
 
 /** The cost of a call that came back, answer or error. */
-export function costOfCall(provider: string, execution: ProviderExecutionResult): AiCallCost {
+export function costOfCall(provider: string, execution: ProviderExecutionResult, requests: AiCallRequests): AiCallCost {
     if (provider === 'ollama') return { kind: 'local' };
     const usage = extractTokenUsage(provider, execution.responseData);
     if (usage?.inputTokens === undefined || usage.outputTokens === undefined) {
         const diagnostics = execution.diagnostics as { httpStatus?: unknown } | undefined; // SAFE: untyped provider diagnostics; the status is checked before use
-        return withoutTokenReport(diagnostics?.httpStatus);
+        return withoutTokenReport(diagnostics?.httpStatus, nothingWasSent(requests));
     }
     const cost = runUsageCost(provider, execution.aiModelResolved || execution.aiModelRequested, usage, execution.cacheStatus);
     // Tokens were used on a model the plugin has no price for.
@@ -104,10 +119,10 @@ export function costOfCall(provider: string, execution: ProviderExecutionResult)
 }
 
 /** The cost of a call that threw after it left for the provider. */
-export function costOfFailedCall(provider: string, error: unknown): AiCallCost {
+export function costOfFailedCall(provider: string, error: unknown, requests: AiCallRequests): AiCallCost {
     if (provider === 'ollama') return { kind: 'local' };
     const status = typeof error === 'object' && error !== null ? (error as { status?: unknown }).status : undefined; // SAFE: a thrown value of any shape; the status is checked before use
-    return withoutTokenReport(status);
+    return withoutTokenReport(status, nothingWasSent(requests));
 }
 
 /** Today's total for this vault on this computer, as it is stored. */

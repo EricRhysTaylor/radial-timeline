@@ -46,7 +46,7 @@ import { AIRateLimiter } from './rateLimit';
 import { validateJsonResponse } from './jsonValidator';
 import { estimateHeuristicInputTokens, estimateInputTokens, estimateUncertaintyTokens } from '../tokens/inputTokenEstimate';
 import { extractTokenUsage } from '../usage/providerUsage';
-import { costOfCall, costOfFailedCall, type AiCallCost, type AiRunTotals } from '../activity/aiSpend';
+import { costOfCall, costOfFailedCall, type AiCallCost, type AiCallRequests, type AiRunTotals } from '../activity/aiSpend';
 import { estimateTokensFromChars } from '../estimates';
 import { createHash } from 'crypto';
 import { cleanEvidenceBody } from '../../inquiry/utils/evidenceCleaning';
@@ -1141,8 +1141,8 @@ export class AIClient {
         }
 
         const providerCallStartedAt = new Date();
-        const send = (maxOutputTokens: number, onSend: () => void) => this.execute(providerClient, {
-            requestControl,
+        const send = (maxOutputTokens: number, onSend: () => void, control: AIRequestControl) => this.execute(providerClient, {
+            requestControl: control,
             modelId: modelSelection.model.id,
             systemPrompt,
             userPrompt,
@@ -1163,25 +1163,35 @@ export class AIClient {
         const dispatch = async (maxOutputTokens: number): Promise<ProviderExecutionResult> => {
             const activity = this.plugin.aiActivity;
             let counted: AiRunTotals[] | null = null;
-            const onSend = (): void => { counted = activity?.noteCallSent(request.feature, request.activityJobId) ?? null; }; // SAFE: no activity record (a test stand-in) means nothing to count
+            const onSend = (): void => { counted = activity?.noteCallSent(request.feature, request.activityJobId, modelSelection.model.id) ?? null; }; // SAFE: no activity record (a test stand-in) means nothing to count
             // The call is over and may be paid for. Nothing that goes wrong
             // while recording its cost may replace its answer or its error.
             const finished = (cost: () => AiCallCost): void => {
                 if (!counted) return;
                 try {
-                    activity?.noteCallFinished(counted, cost());
+                    activity?.noteCallFinished(counted, cost(), !result?.success);
                 } catch (error) {
                     console.error('[Radial Timeline] Could not record what an AI call cost.', error);
                 }
             };
+            // The transport says whether each request of this call connected.
+            // A call whose requests never did sent nothing and costs nothing.
+            const requests: AiCallRequests = { ended: 0, connected: 0 };
+            const control: AIRequestControl = {
+                ...requestControl,
+                onRequestEnded: connected => {
+                    requests.ended++;
+                    if (connected) requests.connected++;
+                }
+            };
             let result: ProviderExecutionResult;
             try {
-                result = await send(maxOutputTokens, onSend);
+                result = await send(maxOutputTokens, onSend, control);
             } catch (error) {
-                finished(() => costOfFailedCall(provider, error));
+                finished(() => costOfFailedCall(provider, error, requests));
                 throw error;
             }
-            finished(() => costOfCall(provider, result));
+            finished(() => costOfCall(provider, result, requests));
             return result;
         };
         // A call that came back after the author stopped the run (or AI was

@@ -2510,7 +2510,6 @@ export const vi: DeepPartial<TranslationKeys> = {
         "label": {
             "description": "When: {{when}} · Duration: {{duration}}",
             "notSet": "Chưa đặt",
-            "sunMoon": "Mặt trời/mặt trăng cho biết giờ đồng hồ (ngày: 06:00–18:00), không phải giờ mặt trời mọc hay lặn tại địa phương.",
             "whenNotSet": "Chưa đặt When",
             "undatedAfter": "Chưa có ngày · đứng sau {{scene}} theo thứ tự tường thuật.",
             "undatedBefore": "Chưa có ngày · đứng trước {{scene}} theo thứ tự tường thuật.",

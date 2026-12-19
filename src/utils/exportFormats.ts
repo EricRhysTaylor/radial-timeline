@@ -260,6 +260,8 @@ export function buildExportFilename(options: ExportFilenameOptions): string {
 }
 
 export interface PandocOptions {
+    /** Finish local Word review comments before atomic publication. */
+    transformDocx?: (bytes: Uint8Array) => Uint8Array;
     targetFormat: 'pdf' | 'docx';
     documentContents?: boolean;
     tocDepth?: number;
@@ -1306,6 +1308,10 @@ export async function runPandocOnContent(
                 resolve();
             });
         });
+        if (options.targetFormat === 'docx' && options.transformDocx) {
+            const bytes = await fs.promises.readFile(tmpOutput);
+            await fs.promises.writeFile(tmpOutput, options.transformDocx(bytes));
+        }
         return await publishRenderedExport(tmpOutput, outputAbsolutePath, options.targetFormat);
     } finally {
         try {

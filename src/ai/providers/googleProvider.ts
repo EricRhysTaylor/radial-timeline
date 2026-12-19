@@ -2,6 +2,7 @@ import type RadialTimelinePlugin from '../../main';
 import { callGeminiApi } from '../../api/geminiApi';
 import { getOrCreateGeminiCache } from '../../api/geminiCacheManager';
 import { classifyProviderError } from '../../api/providerErrors';
+import { ProviderTransportError } from '../../api/providerTransport';
 import { extractTokenUsage } from '../usage/providerUsage';
 import { getCredential } from '../credentials/credentials';
 import { splitAtCacheBreak } from '../prompts/composeEnvelope';
@@ -96,6 +97,8 @@ export class GoogleProvider implements AIProvider {
                 }
             },
             diagnostics: {
+                // The provider's refusal of the cache request, when there was one.
+                httpStatus: error instanceof ProviderTransportError ? error.status : undefined,
                 cacheSetupFailed: true,
                 cacheSetupMode: 'cached_content',
                 stableTextChars: stableText.length,

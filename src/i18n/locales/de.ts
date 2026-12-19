@@ -2503,7 +2503,6 @@ export const de: DeepPartial<TranslationKeys> = {
         label: {
             description: 'When: {{when}} · Duration: {{duration}}',
             notSet: 'Nicht gesetzt',
-            sunMoon: 'Sonne/Mond zeigt die Uhrzeit an (Tag: 06:00–18:00), nicht den örtlichen Sonnenauf- oder -untergang.',
             whenNotSet: 'When nicht gesetzt',
             undatedAfter: 'Undatiert · folgt in Erzählreihenfolge auf {{scene}}.',
             undatedBefore: 'Undatiert · steht in Erzählreihenfolge vor {{scene}}.',

@@ -13,7 +13,9 @@ A small, original manuscript for testing a model before it enters the catalog, a
 RT_CERT_PROVIDER=google RT_CERT_MODEL=gemini-4-hydrogen npm run certify:features
 ```
 
-This runs 3 Pulse triplets, Summary and Synopsis on 2 scenes, Gossamer momentum and the Inquiry *Abandoned Threads* question through the production request builders and validators. It writes `docs/audits/feature-certification/<model>.md` with spend and which planted faults Inquiry found (reported, not gated). It needs the provider's API key.
+This runs 3 Pulse triplets, Summary and Synopsis on 2 scenes, Gossamer momentum, the Inquiry *Abandoned Threads* question and Date audit through the production request builders and validators. It writes `docs/audits/feature-certification/<model>.md` with spend and which planted faults Inquiry found (reported, not gated). It needs the provider's API key.
+
+To check Date audit alone, set `RT_CERT_FEATURES=date-audit`. Use the same `RT_CERT_BOOK` and `RT_CERT_VAULT` as the previous report to keep earlier results. The scan checks a wrong date with day-only evidence, a scene with no date evidence and a flashback with an exact time. It then reads three scenes from the book. Each answer must come from the selected model and pass the production scan. The three controlled scenes must also match their expected dates and precision.
 
 The small corpus never reaches a long-context price tier (Haiku over 100K, OpenAI over 272K) or book-scale Gossamer, so before a release also run the full Pride & Prejudice book with `RT_CERT_VAULT` and `RT_CERT_BOOK` (see the harness header).
 

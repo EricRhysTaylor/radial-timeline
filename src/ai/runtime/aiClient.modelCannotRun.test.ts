@@ -5,6 +5,8 @@ import { requestProvider } from '../../api/providerTransport';
 import { buildDefaultAiSettings } from '../settings/aiSettings';
 import type { AIRunRequest } from '../types';
 import { AIClient, AiRunStoppedAfterPaidCallError } from './aiClient';
+import { makeFile } from '../../../tests/helpers/obsidianFixtures';
+import { runTimelineAuditFromInputs } from '../../timelineAudit/AuditPipeline';
 import { aiSetupProblem } from '../../ui/aiSetup';
 import type { Capability } from '../types';
 
@@ -74,10 +76,31 @@ describe('the model the author chose, and its feature certification', () => {
         expect(sentModel()).toBe('claude-haiku-5-5');
     });
 
+    it('allows Date audit at setup and sends the scan to the chosen Haiku model', async () => {
+        const plugin = makePlugin();
+        expect(await aiSetupProblem(plugin, 'TimelineAuditAI')).toBeNull();
+        send.mockResolvedValueOnce(reply({
+            stop_reason: 'end_turn',
+            content: [{ type: 'text', text: JSON.stringify({
+                rationale: 'The scene gives no calendar date.', evidenceQuotes: [],
+                issueType: '', evidenceTier: 'ambiguous', writtenTimelinePosition: '',
+                timelineRole: 'unclear', suggestedWhen: '', confidence: 'low'
+            }) }],
+            usage: { input_tokens: 120, output_tokens: 40 }
+        }));
+        const file = makeFile('Book/1 The letter.md');
+        const result = await runTimelineAuditFromInputs([{
+            file, path: file.path, title: file.basename, sceneId: 'scene-1', manuscriptOrderIndex: 0,
+            rawWhen: null, parsedWhen: null, homeWhen: null, clock: null, whenParseIssue: 'missing_when',
+            summary: '', synopsis: '', body: 'I folded the letter and left.'
+        }], { runAiInference: true }, plugin);
+        expect(sentModel()).toBe('claude-haiku-5-5');
+        expect(result.aiRunSummary).toMatchObject({ checked: 1, suggestions: 0, failed: 0 });
+    });
+
     it.each([
         ['SummaryRefresh', 'Summary refresh', 'Claude Sonnet 5.5'],
-        ['RuntimeAI', 'Runtime estimates', 'Claude Sonnet 5.5'],
-        ['TimelineAuditAI', 'Timeline audit', 'Claude Sonnet 5.5']
+        ['RuntimeAI', 'Runtime estimates', 'Claude Sonnet 5.5']
     ] as const)('%s with Haiku 5.5 sends nothing and says it isn’t certified', async (feature, name, alternative) => {
         const result = await new AIClient(makePlugin()).run({
             ...gossamer, feature, requiredCapabilities: featureRequiredCapabilities(feature)

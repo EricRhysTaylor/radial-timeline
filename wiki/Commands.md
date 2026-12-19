@@ -132,7 +132,7 @@ Opens **Date Audit**. It lists the scenes whose `When` date needs a look.
 
 A scene with no `When` is counted in the header and is never a problem. You can audit a book that is only partly dated.
 
-**The AI scan is optional.** It reads each scene's text and checks the date against the wording: "the next morning", a memory, a flashback. Choose **Scenes that need a look** or **Whole book**, then click **Run AI scan**. **Stop scan** ends it and keeps nothing from it. It uses the AI provider in [Settings](Settings).
+**The AI scan is optional.** It reads each scene's text and checks the date against the wording: "the next morning", a memory, a flashback. Choose **Scenes that need a look** or **Whole book**, then click **Run AI scan**. **Stop scan** ends it and keeps nothing from it. It uses the AI provider in [Settings](Settings). To run the scan with Claude Haiku 5.5, select Anthropic and choose Claude Haiku 5.5 in **Settings → AI**.
 
 **Accept dates one scene at a time.** Open a scene's row to see what was found and the words it was found in. If the row has a suggested date, click **Use this date**. **Open scene** opens the note.
 

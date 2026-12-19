@@ -1,6 +1,6 @@
 /**
  * Live feature certification — runs the AI features (Pulse triplet analysis,
- * Summary and Synopsis, Gossamer, Inquiry) end-to-end against ONE real
+ * Summary and Synopsis, Gossamer, Inquiry and Date audit) end-to-end against ONE real
  * provider model, on a manuscript read from an Obsidian vault on disk.
  *
  * The request builders, response parsers and validators are the production
@@ -28,7 +28,7 @@
  *   RT_CERT_BOOK       book folder inside the vault (default: The Tidewater Ledger)
  *                      Long run: RT_CERT_VAULT='../Test Vaults/Obsidian Vault AI Certification'
  *                      RT_CERT_BOOK='Pride & Prejudice'
- *   RT_CERT_FEATURES   comma list of pulse,summary,gossamer,inquiry (default: all four)
+ *   RT_CERT_FEATURES   comma list of pulse,summary,gossamer,inquiry,date-audit (default: all five)
  *   RT_CERT_PULSE_TRIPLETS  how many Pulse triplets to run (default: 3)
  *   RT_CERT_SUMMARY_SCENES  how many scenes get a Summary + Synopsis (default: 2)
  *   RT_CERT_INQUIRY_QUESTION  canonical question id (default: payoff-abandoned-threads)
@@ -36,6 +36,9 @@
  *                      only when its book matches RT_CERT_BOOK)
  *   Keys: RT_<PROVIDER>_API_KEY or ANTHROPIC_API_KEY / OPENAI_API_KEY /
  *         GEMINI_API_KEY (GOOGLE_API_KEY)
+ *
+ * When adding a feature to a model, use the same book as its existing
+ * report. A different book starts a new report.
  *
  * Reports: docs/audits/feature-certification/<model>.json and .md
  */
@@ -51,7 +54,7 @@ const MODEL_ID = (process.env.RT_CERT_MODEL ?? '').trim();
 const FIXTURE_DIR = resolve(process.cwd(), 'tests', 'fixtures', 'model-onboarding');
 const VAULT_PATH = (process.env.RT_CERT_VAULT ?? '').trim() || join(FIXTURE_DIR, 'vault');
 const BOOK_FOLDER = (process.env.RT_CERT_BOOK ?? '').trim() || 'The Tidewater Ledger';
-const FEATURE_ORDER = ['pulse', 'summary', 'gossamer', 'inquiry'] as const;
+const FEATURE_ORDER = ['pulse', 'summary', 'gossamer', 'inquiry', 'date-audit'] as const;
 const FEATURES = new Set(((process.env.RT_CERT_FEATURES ?? '').trim() || FEATURE_ORDER.join(','))
     .split(',').map(entry => entry.trim().toLowerCase()).filter(Boolean));
 const PULSE_TRIPLETS = Math.max(1, Number.parseInt(process.env.RT_CERT_PULSE_TRIPLETS ?? '3', 10) || 3);
@@ -84,6 +87,9 @@ import { getAIClient } from '../runtime/aiClient';
 import { bindAiNetworkGate } from '../runtime/aiNetworkGate';
 import { BUILTIN_MODELS } from '../registry/builtinModels';
 import type { AIRunRequest, AIRunResult } from '../types';
+import { buildTimelineAuditSceneInputs, parseAuditAiResponse, runTimelineAuditFromInputs } from '../../timelineAudit/AuditPipeline';
+import type { TimelineAuditSceneInput } from '../../timelineAudit/types';
+import { parseWhenField } from '../../utils/date';
 import { getAllSceneData } from '../../sceneAnalysis/data';
 import { buildTripletsByIndex } from '../../sceneAnalysis/TripletBuilder';
 import { getActiveContextPrompt } from '../../sceneAnalysis/Processor';
@@ -267,6 +273,77 @@ async function timed(
             summary: 'Harness error',
             error: error instanceof Error ? error.message : String(error)
         };
+    }
+}
+
+// Run the scan itself, including its current prompt, JSON schema, parser and
+// suggestion handling. Only the live harness can try an uncertified model.
+// Keep strict JSON, the size limit and the exact model pin. No retries.
+async function certifyDateAudit(plugin: never): Promise<FeatureCase[]> {
+    const scenes = await buildTimelineAuditSceneInputs(plugin);
+    if (scenes.length < 3) throw new Error('Date audit needs at least three scenes.');
+    const client = getAIClient(plugin);
+    primeClient(client);
+    const send = client.run.bind(client);
+    const scan = vi.spyOn(client, 'run').mockImplementation(request => send({
+        ...request, ...pinned(), singleAttempt: true, bypassInMemoryCache: true,
+        requiredCapabilities: request.requiredCapabilities.filter(cap => cap !== 'reasoningStrong')
+    }));
+    const cases: FeatureCase[] = [];
+    const check = async (id: string, inputs: TimelineAuditSceneInput[], target: TimelineAuditSceneInput,
+        expected?: { when: string; role?: 'flashback' }) => {
+        scan.mockClear();
+        cases.push(await timed('date-audit:' + id, 'date-audit', async () => {
+            const result = await runTimelineAuditFromInputs(inputs, {
+                runAiInference: true, aiScope: { mode: 'flagged', paths: [target.path] }
+            }, plugin);
+            if (scan.mock.calls.length !== 1) throw new Error('Expected one Date audit request.');
+            const run: AIRunResult = await scan.mock.results[0].value;
+            const usage = extractTokenUsage(run.provider, run.responseData);
+            const costUSD = costOf(usage, run.validation?.providerCacheStatus);
+            const finding = result.findings.find(entry => entry.path === target.path);
+            const answer = run.content && parseAuditAiResponse(run.content);
+            if (run.provider !== PROVIDER || run.modelResolved !== MODEL_ID || run.aiStatus !== 'success'
+                || !finding?.aiChecked || !answer || !answer.rationale.trim() || !usage) {
+                return { passed: false, summary: 'No validated answer from ' + MODEL_ID, error: run.error,
+                    refusal: refusalOf(run), usage, costUSD };
+            }
+            const when = answer.suggestedWhen;
+            const acceptedDate = !when || !!parseWhenField(when);
+            const passed = acceptedDate && (!expected || (when === expected.when
+                && (!expected.role || finding.aiTimelineRole === expected.role)
+                && (!expected.when || finding.aiSuggested)));
+            return { passed, usage, costUSD,
+                summary: passed ? (expected ? 'Matched the expected date and precision.' : 'The scan read the scene and validated the answer.')
+                    : 'Unexpected date, precision or timeline role.',
+                sample: { model: run.modelResolved, role: finding.aiTimelineRole, suggestedWhen: when, expected } };
+        }));
+        return cases[cases.length - 1].passed;
+    };
+
+    // These controls exist in memory only. Keep the book sample separate so
+    // none of these dates can influence a real scene or another control.
+    const control = (index: number, rawWhen: string | null, body: string): TimelineAuditSceneInput => {
+        const parsedWhen = rawWhen ? parseWhenField(rawWhen) : null;
+        return { ...scenes[index], manuscriptOrderIndex: index, title: 'Scene ' + (index + 1),
+            summary: '', synopsis: '', body, rawWhen, parsedWhen, homeWhen: parsedWhen, clock: null,
+            whenParseIssue: rawWhen ? null : 'missing_when' };
+    };
+    try {
+        const wrongDay = control(0, '1987-05-08', 'Today is May 7, 1987. I write the date on the first page of my new ledger.');
+        const undated = control(0, null, 'I fold the paper, put it in my pocket and leave.');
+        const present = control(0, '1987-05-07', 'On May 7, 1987 I opened the old ledger and remembered the day we left.');
+        const past = control(1, '1987-05-08', 'Ten years earlier. It was May 7, 1977. At exactly 9:15 a.m. we stepped aboard the ferry.');
+        if (!await check('day-only correction', [wrongDay], wrongDay, { when: '1987-05-07' })) return cases;
+        if (!await check('no date evidence', [undated], undated, { when: '' })) return cases;
+        if (!await check('flashback', [present, past], past, { when: '1977-05-07 09:15', role: 'flashback' })) return cases;
+        for (const fraction of [0.25, 0.5, 0.75]) {
+            const scene = scenes[Math.floor(scenes.length * fraction)];
+            if (!await check(scene.title, scenes, scene)) break;
+        }
+        return cases;
+    } finally {
+        scan.mockRestore();
     }
 }
 
@@ -580,7 +657,10 @@ function writeReport(runCases: FeatureCase[]): void {
 }
 
 describe.skipIf(!LIVE_TRANSPORT || !PROVIDER || !MODEL_ID || !API_KEY)('Live feature certification', () => {
-    it(`certifies Pulse, Summary, Gossamer and Inquiry on ${PROVIDER}/${MODEL_ID}`, async () => {
+    it(`certifies the selected features on ${PROVIDER}/${MODEL_ID}`, async () => {
+        for (const feature of FEATURES) {
+            if (!FEATURE_ORDER.some(name => name === feature)) throw new Error('Unknown certification feature: ' + feature);
+        }
         resetPricingToBuiltin();
         const app = createInMemoryApp(loadBookFiles());
         const plugin = createPlugin(app);
@@ -593,6 +673,7 @@ describe.skipIf(!LIVE_TRANSPORT || !PROVIDER || !MODEL_ID || !API_KEY)('Live fea
             if (FEATURES.has('summary')) cases.push(...await certifySummary(plugin, app));
             if (FEATURES.has('gossamer')) cases.push(await certifyGossamer(plugin, app));
             if (FEATURES.has('inquiry')) cases.push(await certifyInquiry(plugin, app));
+            if (FEATURES.has('date-audit')) cases.push(...await certifyDateAudit(plugin));
         } finally {
             unbindGate();
         }

@@ -8,7 +8,7 @@ import type { ModelInfo } from '../types';
 import { FEATURE_CERTIFICATION_RESULTS } from './certifiedFeatures.generated';
 
 /** The features a certification run checks (featureCertification.test.ts). */
-export type CertifiedFeature = 'pulse' | 'summary' | 'gossamer' | 'inquiry';
+export type CertifiedFeature = 'pulse' | 'summary' | 'gossamer' | 'inquiry' | 'date-audit';
 
 export interface CertificationResult {
     book: string;
@@ -23,7 +23,8 @@ const RUN_FEATURE_TO_CERTIFIED: Record<string, CertifiedFeature> = {
     SummaryRefresh: 'summary',
     Gossamer: 'gossamer',
     InquiryMode: 'inquiry',
-    Inquiry: 'inquiry'
+    Inquiry: 'inquiry',
+    TimelineAuditAI: 'date-audit'
 };
 
 /**
@@ -31,8 +32,7 @@ const RUN_FEATURE_TO_CERTIFIED: Record<string, CertifiedFeature> = {
  * capability tags would refuse a feature may still run it when the author
  * chose it and it passed: Claude Haiku 5.5 passed Pulse, Gossamer and
  * Inquiry on Pride & Prejudice (2026-10-12) without the tags those need.
- * Runtime and Timeline audit have no certification yet, so this is false
- * for them.
+ * Date audit has its own scan cases. Runtime has no certification yet.
  */
 export function isModelCertifiedFor(model: Pick<ModelInfo, 'provider' | 'id'>, feature: string | undefined): boolean {
     const certified = feature ? RUN_FEATURE_TO_CERTIFIED[feature] : undefined;

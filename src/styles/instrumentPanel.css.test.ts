@@ -124,6 +124,59 @@ describe('Instrument Panel scope and page previews', () => {
         expect(cascade([...time, field], ['max-width']).won['max-width']).toBe('var(--ert-planetary-field-width)');
     });
 
+    it('uses the Instrument Panel stack, full-width input and sticky footer in the marker editor', () => {
+        const root = modalChain('theme-dark', ['ert-modal-shell--sm'], ['ert-stack']);
+        const form = [...root, cascadeNode('form', 'ert-marker-note-form', 'ert-stack')];
+        expect(cascade(form, ['display', 'flex-direction', 'gap']).won).toEqual({
+            display: 'flex', 'flex-direction': 'column', gap: 'var(--ert-group-gap)',
+        });
+        const input = [...form, cascadeNode('input', 'ert-input', 'ert-input--full')];
+        expect(cascade(input, ['width']).won.width).toBe('100%');
+        expect(cascade([...form, cascadeNode('div', 'ert-modal-actions')], ['position']).won.position).toBe('sticky');
+    });
+
+    it('keeps the standalone marker popover sized and its action row aligned with recovery', () => {
+        const popover = cascadeNode('form', 'ert-marker-popover');
+        expect(cascade([popover], ['position', 'border-left-color', 'box-shadow']).won).toEqual({
+            position: 'fixed', 'border-left-color': 'var(--ert-panel-border)', 'box-shadow': 'var(--shadow-s)',
+        });
+        expect(cascade([popover, cascadeNode('input')], ['width', 'min-width']).won).toEqual({ width: '100%', 'min-width': '0' });
+        for (const parent of [popover, cascadeNode('div', 'ert-marker-recovery')]) {
+            const actions = [parent, cascadeNode('div', 'ert-marker-actions')];
+            expect(cascade(actions, ['display', 'flex-wrap', 'gap']).won).toEqual({
+                display: 'flex', 'flex-wrap': 'wrap', gap: 'var(--ert-gap-xs)',
+            });
+        }
+    });
+
+    it('keeps the marker title in the last column as the scene link grid narrows', () => {
+        const route = cascadeNode('div', 'ert-marker-route');
+        expect(cascade([route], ['container']).won.container).toBe('ert-marker-route / inline-size');
+        const row = [route, cascadeNode('dl', 'ert-marker-endpoints'), cascadeNode('div', 'ert-marker-endpoint')];
+        expect(cascade([...row, cascadeNode('dt')], ['grid-column']).won['grid-column']).toBe('span 2');
+        expect(cascade([...row, cascadeNode('dd')], ['grid-column']).won['grid-column']).toBe('-2 / -1');
+        const css = postcss.parse(readFileSync(resolve(__dirname, 'markers.css'), 'utf8'));
+        const columns: Record<string, string> = {};
+        css.walkRules(rule => {
+            if (!rule.selectors.includes('.ert-marker-endpoints')) return;
+            const key = rule.parent?.type === 'atrule' ? rule.parent.params : 'default';
+            rule.walkDecls('grid-template-columns', decl => { columns[key] = decl.value; });
+        });
+        expect(columns).toEqual({
+            default: 'var(--icon-s) minmax(0, 1fr)',
+            'ert-marker-route (width > 15em)': 'var(--icon-s) max-content minmax(0, 1fr)',
+        });
+    });
+
+    it('wraps sketch retries but keeps unavailable marker actions hidden', () => {
+        const sidebar = cascadeNode('div', 'ert-marker-sidebar');
+        const retry = cascadeNode('div', 'ert-marker-sketch-retry');
+        expect(cascade([sidebar, retry], ['flex-wrap', 'align-items']).won).toEqual({ 'flex-wrap': 'wrap', 'align-items': 'baseline' });
+        const hidden = { ...cascadeNode('button', 'ert-marker-text-action'), attributes: { hidden: '' } };
+        const quick = cascadeNode('div', 'ert-marker-quick-actions');
+        expect(cascade([sidebar, quick, hidden], ['display']).won.display).toBe('none');
+    });
+
     it('keeps the Studio wheel interactive and limits marker pointers to dots and marked scenes', () => {
         const wheel = cascadeNode('svg', 'ert-studio-wheel-svg');
         const markers = cascadeNode('svg', 'ert-studio-wheel-svg', 'ert-marker-wheel-svg');

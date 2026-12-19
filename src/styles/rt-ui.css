@@ -5808,7 +5808,9 @@
   color: var(--text-muted);
 }
 
-/* Audit categories, file actions and next steps wrap at narrow widths. */
+/* Compact action rows wrap at narrow widths. */
+.ert-marker-tools,
+.ert-marker-actions,
 .ert-ui.ert-scope--settings .ert-audit-chips,
 .ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-line.is-steps,
 .ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-next {

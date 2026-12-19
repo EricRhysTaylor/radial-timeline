@@ -50,6 +50,7 @@ export interface ReviewPass {
     title: string;
     author: string;
     marks: ReviewMark[];
+    finishedAt?: number;
 }
 export interface ReviewBook {
     schemaVersion: 1;
@@ -64,6 +65,7 @@ export function readReviewBook(raw: string, bookId: string): ReviewBook {
     if (book?.schemaVersion !== 1 || book.bookId !== bookId || !Array.isArray(book.passes) ||
         !book.passes.some(pass => pass.id === book.current) ||
         book.passes.some(pass => !str(pass.id) || !str(pass.title) || !str(pass.author) || !Array.isArray(pass.marks) ||
+            (pass.finishedAt !== undefined && !Number.isSafeInteger(pass.finishedAt)) ||
             pass.marks.some(m => ![m.id, m.sceneId, m.path, m.quote, m.prefix, m.suffix, m.note, m.replacement].every(str) ||
                 (m.sourceQuote !== undefined && !str(m.sourceQuote)) || !Number.isInteger(m.position) || typeof m.resolved !== 'boolean' || !Array.isArray(m.tags) || !m.tags.every(str) ||
                 !['comment', 'question', 'reference', 'edit', 'cut', 'expand', 'condense'].includes(m.kind) ||
@@ -114,4 +116,29 @@ export function decided(status?: string): boolean {
 
 export function decisionFor(mark: ReviewMark, status?: string) {
     return !status || (decided(mark.decision) && (status === 'unavailable' || status === 'cleaned')) ? mark.decision : status;
+}
+
+/** Counts are for the whole pass, even when the sidebar is filtered. A mark
+ * tells us which scene was annotated, never how much of the book was read. */
+export function summarizePass(marks: readonly ReviewMark[]) {
+    const open = marks.filter(mark => !isClosed(mark));
+    const editorial = open.filter(mark => mark.kind !== 'reference');
+    return {
+        scenes: new Set(marks.map(mark => mark.sceneId)).size,
+        edits: editorial.filter(mark => destination(mark.kind) === 'batch').length,
+        comments: editorial.filter(mark => mark.kind === 'comment').length,
+        questions: editorial.filter(mark => mark.kind === 'question').length,
+        references: open.length - editorial.length,
+        resolved: marks.length - open.length,
+        unsent: editorial.filter(mark => !mark.receipt),
+        linked: editorial.filter(mark => mark.receipt),
+    };
+}
+
+/** Only a live item in this pass can be opened. After a partial selection
+ * start at the first one the author chose, in manuscript order. */
+export function firstRevision(ordered: readonly ReviewMark[], bridge: StudioBridge, selected?: ReadonlySet<string>) {
+    return ordered.find(mark => mark.receipt && mark.kind !== 'reference' && !isClosed(mark)
+        && mark.decision !== 'unavailable' && mark.decision !== 'cleaned'
+        && !bridge.isCleaned?.(mark.receipt) && (!selected || selected.has(mark.id)));
 }

@@ -1,6 +1,6 @@
 import { App, Modal, Notice } from 'obsidian';
 import { setAccessibleLabel } from '../utils/domTooltip';
-import { destination, type MarkKind, type ReviewMark, type ReviewPass, type StudioItem } from './reviewModel';
+import { destination, summarizePass, type MarkKind, type ReviewMark, type ReviewPass, type StudioItem } from './reviewModel';
 import type { CheckedItem } from './reviewSource';
 import { label, report, ReviewConflict } from './reviewStore';
 
@@ -143,5 +143,45 @@ export function previewDialog(app: App, pass: ReviewPass, items: CheckedItem[], 
     };
     choices.forEach(box => { box.onchange = update; });
     update();
+    modal.open();
+}
+
+export interface RevisionActions {
+    begin?: () => void;
+    resume?: () => void;
+}
+
+export function revisionButtons(row: HTMLElement, actions: RevisionActions) {
+    if (actions.begin) action(row, 'begin', actions.begin, true);
+    if (actions.resume) action(row, 'continueRevisions', actions.resume, !actions.begin);
+}
+
+export function summaryDialog(app: App, pass: ReviewPass, actions: RevisionActions, reopen: () => Promise<void>) {
+    const modal = new ReviewDialog(app, 'finished');
+    const el = modal.contentEl;
+    const stats = summarizePass(pass.marks);
+    el.createEl('strong', { text: label('passLabel', { title: pass.title, author: pass.author }) });
+    const counts = el.createEl('dl', { cls: 'ert-review-summary' });
+    for (const key of ['scenes', 'edits', 'comments', 'questions', 'references', 'resolved'] as const) {
+        counts.createEl('dt', { text: label(key) });
+        counts.createEl('dd', { text: String(stats[key]) });
+    }
+    if (stats.unsent.length) el.createEl('p', { text: label('ready', { count: stats.unsent.length }) });
+    if (stats.linked.length) el.createEl('p', { text: label('alreadySent', { count: stats.linked.length }) });
+    if (!stats.unsent.length && !stats.linked.length) el.createEl('p', { text: label('noWork') });
+    else if (!actions.begin && !actions.resume) el.createEl('p', { text: label('checkLinks') });
+    else if (actions.begin) el.createEl('p', { text: label('previewHint') });
+
+    const row = el.createDiv({ cls: 'ert-review-actions' });
+    const reopenButton = action(row, 'reopenPass', () => {
+        reopenButton.disabled = true;
+        void reopen().then(() => modal.close()).catch(error => {
+            reopenButton.disabled = false;
+            report(error);
+        });
+    });
+    action(row, 'later', () => modal.close());
+    const closeThen = (fn?: () => void) => fn && (() => { modal.close(); fn(); });
+    revisionButtons(row, { begin: closeThen(actions.begin), resume: closeThen(actions.resume) });
     modal.open();
 }

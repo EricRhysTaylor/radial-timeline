@@ -45,6 +45,14 @@ export class ReviewStore {
         }
     }
 
+    async setFinished(owner: string, finished: boolean) {
+        await this.change(pass => {
+            if (pass.id !== owner) throw new ReviewConflict();
+            if (finished) pass.finishedAt ??= Date.now();
+            else delete pass.finishedAt;
+        });
+    }
+
     async saveMark(owner: string, baseline: ReviewMark | undefined, next: ReviewMark, retry: boolean) {
         if (this.busy) throw new Error(label('busy'));
         const firstSave = this.raw === null;
@@ -52,6 +60,7 @@ export class ReviewStore {
         await this.change((current, book) => {
             const pass = book.passes.find(p => p.id === owner) ?? (firstSave && !baseline ? current : undefined);
             if (!pass) throw new Error(label('passGone'));
+            if (pass.finishedAt !== undefined && !baseline) throw new Error(label('reopenFirst'));
             const i = pass.marks.findIndex(m => m.id === next.id);
             const existing = pass.marks[i];
             if (JSON.stringify(existing) !== JSON.stringify(baseline)) {

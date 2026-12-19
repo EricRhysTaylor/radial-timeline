@@ -3,9 +3,9 @@ import { App, Component, Menu, Notice, TFile, setIcon, getFrontMatterInfo } from
 import { isOpaqueSceneId } from '../utils/sceneIds';
 import { stripEditorialistReviewBlocks } from '../utils/manuscriptSanitize';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
-import { action, markDialog, passDialog, previewDialog, removeDialog } from './reviewDialogs';
+import { action, markDialog, passDialog, previewDialog, removeDialog, revisionButtons, summaryDialog, type RevisionActions } from './reviewDialogs';
 import { checkSource, type CheckedItem } from './reviewSource';
-import { decided, decisionFor, isClosed, type ReviewMark, type StudioItem, type MarkKind, type Passage } from './reviewModel';
+import { firstRevision, summarizePass, type ReviewPass, decided, decisionFor, isClosed, type ReviewMark, type StudioItem, type MarkKind, type Passage } from './reviewModel';
 import { proseMap } from './reviewRanges';
 import { editorialist, label, report, ReviewStore } from './reviewStore';
 import type { StudioBook, StudioScene } from './studioModel';
@@ -193,7 +193,7 @@ export class StudioReview extends Component {
 
     private selection() {
         this.dismiss();
-        if (!this.host.enabled() || !this.store.pass) return;
+        if (!this.host.enabled() || !this.store.pass || (this.store.pass.finishedAt !== undefined && !this.attaching)) return;
         const selected = this.selected();
         if (!selected) return;
         const { scene, anchor, range, position } = selected;
@@ -335,20 +335,60 @@ export class StudioReview extends Component {
         return rows;
     }
 
-    private async preview() {
+    private async finish(pass: ReviewPass) {
+        if (this.sending || this.store.locked) throw new Error(label('busy'));
+        this.dismiss();
+        this.attaching = '';
+        await this.store.setFinished(pass.id, true);
+        this.host.refresh();
+        this.host.details.scrollTop = 0;
+        const current = this.store.pass;
+        if (current?.id === pass.id && this.host.enabled()) this.summary(current);
+    }
+
+    private summary(pass: ReviewPass) {
+        summaryDialog(this.app, pass, this.revisions(pass), async () => {
+            if (this.sending) throw new Error(label('busy'));
+            await this.store.setFinished(pass.id, false);
+            this.host.refresh();
+            this.host.details.scrollTop = 0;
+        });
+    }
+
+    private revisions(pass: ReviewPass): RevisionActions {
+        const bridge = editorialist(this.app);
+        const stats = summarizePass(pass.marks);
+        const actions: RevisionActions = {};
+        if (stats.unsent.length) actions.begin = () => { void this.preview(pass.id, true).catch(report); };
+        if (bridge && firstRevision(stats.linked, bridge)) {
+            actions.resume = () => { void this.openRevision(pass.id).catch(report); };
+        }
+        return actions;
+    }
+
+    private async openRevision(owner: string, selected?: ReadonlySet<string>) {
+        const bridge = editorialist(this.app);
+        if (!bridge) throw new Error(label('install'));
+        if (this.store.pass?.id !== owner || !this.host.enabled()) return;
+        const next = firstRevision(this.ordered(), bridge, selected);
+        if (!next?.receipt) { new Notice(label('none')); return; }
+        await bridge.open(next.receipt, this.item(next));
+    }
+
+    private async preview(owner: string, begin = false) {
         const bridge = editorialist(this.app);
         if (!bridge) { new Notice(label('install')); return; }
         const pass = this.store.pass;
-        if (!pass || this.sending) return;
-        const marks = this.ordered().filter(m => !m.receipt && !m.resolved && m.kind !== 'reference');
+        if (!pass || this.sending || pass.id !== owner || !this.host.enabled()) return;
+        const marks = summarizePass(this.ordered()).unsent;
         const folder = this.host.folder();
         const rows = await this.preflight(marks);
         if (pass !== this.store.pass || this.host.folder() !== folder) throw new Error(label('conflict'));
         previewDialog(this.app, pass, rows, async selected => {
             if (this.store.pass !== pass || this.sending || this.store.locked || this.host.folder() !== folder) throw new Error(label('conflict'));
             this.sending = true;
+            const ids = new Set(selected.map(item => item.id));
             try {
-                const ids = new Set(selected.map(item => item.id));
                 const fresh = await this.preflight(marks.filter(m => ids.has(m.id)));
                 if (fresh.length !== selected.length || fresh.some(({ item, blocked }, i) =>
                     blocked || item.path !== selected[i].path || item.quote !== selected[i].quote)) throw new Error(label('changed'));
@@ -370,6 +410,10 @@ export class StudioReview extends Component {
                 this.sending = false;
                 this.host.refresh();
                 void this.sync();
+            }
+            if (begin) {
+                try { await this.openRevision(pass.id, ids); }
+                catch { new Notice(label('openFailed')); }
             }
         });
     }
@@ -407,7 +451,8 @@ export class StudioReview extends Component {
             reset();
         });
         const open = this.ordered().filter(m => !isClosed(m));
-        el.createDiv({ cls: 'ert-studio__card-kicker', text: label('pass') + ' · ' + label('total', { count: open.length }) });
+        const finished = pass.finishedAt !== undefined;
+        el.createDiv({ cls: 'ert-studio__card-kicker', text: label(finished ? 'finished' : 'pass') + ' · ' + label('total', { count: open.length }) });
         const passRow = line(el);
         passRow.addClass('ert-review-pass');
         select(passRow, 'pass', book.passes.map(p => [p.id, p.title]), pass.id, id => {
@@ -430,18 +475,26 @@ export class StudioReview extends Component {
             setTooltip(button, label(key));
         }
         const capture = line(el);
-        action(capture, 'add', () => {
-            const selected = this.selected();
-            if (selected) this.compose(selected.scene, 'comment', selected.anchor, selected.position);
-            else this.compose(current, 'comment');
-        }, true);
+        const footer = line(el);
+        footer.addClass('ert-review-footer');
+        if (finished) {
+            revisionButtons(footer, this.revisions(pass));
+            action(capture, 'summary', () => this.summary(pass));
+        } else {
+            action(capture, 'add', () => {
+                const selected = this.selected();
+                if (selected) this.compose(selected.scene, 'comment', selected.anchor, selected.position);
+                else this.compose(current, 'comment');
+            }, true);
+            action(footer, 'finish', () => { void this.finish(pass).catch(report); }, true);
+        }
         if (open.length) action(capture, 'next', () => {
             const list = open.filter(m => (!this.local || this.sceneFor(m) === current) && (!this.tag || m.tags.includes(this.tag)));
             if (!list.length) return;
             this.closed = false;
             this.focus(list[(list.findIndex(m => m.id === this.active) + 1) % list.length]);
         });
-        if (!pass.marks.length) { el.createEl('p', { text: label('empty') }); return; }
+        if (!pass.marks.length) { el.createEl('p', { text: label(finished ? 'noWork' : 'empty') }); return; }
         const filters = line(el);
         select(filters, 'wholeBook', [['book', label('wholeBook')], ['scene', label('thisScene')]], this.local ? 'scene' : 'book', v => {
             this.local = v === 'scene'; this.host.refresh();
@@ -455,7 +508,7 @@ export class StudioReview extends Component {
             this.tag = v; this.host.refresh();
         });
         const send = line(el);
-        if (open.some(m => !m.receipt && m.kind !== 'reference')) action(send, 'send', () => { void this.preview().catch(report); });
+        if (!finished && open.some(m => !m.receipt && m.kind !== 'reference')) action(send, 'send', () => { void this.preview(pass.id).catch(report); });
         if (pass.marks.some(m => m.receipt)) action(send, 'sync', () => {
             if (!editorialist(this.app)) new Notice(label('install'));
             else void this.sync();
@@ -519,6 +572,7 @@ export class StudioReview extends Component {
                 menu(row, entries);
             }
         }
+        el.appendChild(footer);
         const active = el.querySelector<HTMLElement>('.ert-review-card.is-active');
         if (active && this.revealActive) active.scrollIntoView({ block: 'nearest' });
         this.revealActive = false;

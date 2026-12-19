@@ -8123,6 +8123,22 @@ export const en = {
         },
         aiActivity: {
             title: 'AI activity',
+            history: {
+                week: '7 days',
+                month: '30 days',
+                estimate: 'Estimated cost',
+                request: '1 request',
+                requests: '{{count}} requests',
+                runs: 'Runs',
+                earlier: 'Earlier days',
+                later: 'Later days',
+                empty: 'No requests in this period.',
+                scope: 'This vault on this device',
+                log: 'Open log for {{name}} at {{time}}',
+                missing: 'This log was moved or deleted.',
+                unavailable: 'Could not save or read all activity on this device.',
+                unknown: 'Cost unknown',
+            },
             chip: {
                 counted: '{{name}} · {{current}} of {{total}}',
                 jobs: '{{count}} AI jobs',

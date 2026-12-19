@@ -10,7 +10,8 @@ import { t } from '../../i18n';
 import { openSetup } from '../../ui/modalSetup';
 import { isAiRunLogPath } from '../log';
 import type { AiActivity, AiEndedJob, AiJobSnapshot } from './aiActivity';
-import { buildChipView, buildTodayView, describeJobLine, describeLastJob, formatElapsed } from './aiActivityText';
+import { HistoryPanel } from './HistoryPanel';
+import { buildChipView, describeJobLine, describeLastJob, formatElapsed } from './aiActivityText';
 
 const ELAPSED_TICK_MS = 1000;
 /** The arc never shrinks to a dot: a run on scene 1 of 200 still shows. */
@@ -20,9 +21,6 @@ const MIN_RING_FILL = 6;
 function barWidth(job: AiJobSnapshot): string {
     return `${job.total ? Math.round(Math.min(1, job.current / job.total) * 100) : 0}%`;
 }
-
-/** The parts of today's block that change as calls come back. */
-type TodayEls = Record<'block' | 'label' | 'total' | 'calls' | 'bar' | 'restPart' | 'runPart' | 'legend' | 'restKey' | 'runKey' | 'caveat', HTMLElement>;
 
 /**
  * The AI activity shortcut, live progress and the panel a click opens.
@@ -37,7 +35,7 @@ export class AiActivityStatusBar {
     /** The parts of each drawn job that change while it runs. */
     private jobEls = new Map<number, { elapsed: HTMLElement; line: HTMLElement; fill: HTMLElement | null }>();
     private lastLineEl: HTMLElement | null = null;
-    private todayEls: TodayEls | null = null;
+    private historyPanel?: HistoryPanel;
     /** Which jobs, buttons, last-run line and today's total the panel is showing. */
     private drawnShape: string | null = null;
     private tickInterval: number | undefined;
@@ -146,7 +144,7 @@ export class AiActivityStatusBar {
         this.panelEl = null;
         this.jobEls.clear();
         this.lastLineEl = null;
-        this.todayEls = null;
+        this.historyPanel = undefined;
         this.drawnShape = null;
         this.chipEl?.removeClass('is-open');
         this.chipEl?.setAttr('aria-expanded', 'false');
@@ -189,37 +187,7 @@ export class AiActivityStatusBar {
         }
         const ended = this.endedToShow();
         if (ended && this.lastLineEl) this.lastLineEl.setText(describeLastJob(ended, now));
-        this.updateToday();
-    }
-
-    /**
-     * Today's total shows once a call has cost something, and goes again at
-     * midnight. Its place is always in the panel, so the first cost of the
-     * day does not rebuild the Stop button under the pointer.
-     */
-    private updateToday(): void {
-        const els = this.todayEls;
-        if (!els) return;
-        // The same ended run as the "Last:" line, so the two never name different runs.
-        const view = buildTodayView(this.activity.today(), this.activity.running(), this.endedToShow(), this.now());
-        els.block.toggleClass('is-empty', !view);
-        els.label.setText(view ? t('ui.aiActivity.spend.today.label') : '');
-        els.total.setText(view?.total ?? ''); // SAFE: no cost today means no text, and the block is hidden
-        els.calls.setText(view?.calls ?? ''); // SAFE: as above
-        els.caveat.setText(view ? t('ui.aiActivity.spend.caveat') : '');
-        // The bar shows a run as a part of the day. With no run to pick out it would be one plain block.
-        const bar = view?.bar ?? null; // SAFE: no cost today means no bar
-        const run = bar?.run ?? null; // SAFE: no bar means no run part
-        const rest = bar?.rest ?? null; // SAFE: no bar means no part for the rest of today
-        els.bar.toggleClass('is-empty', !bar);
-        els.legend.toggleClass('is-empty', !bar);
-        els.bar.setCssProps({ '--ert-ai-run-share': `${bar ? bar.runPercent : 0}%` });
-        els.restPart.toggleClass('is-empty', !rest);
-        els.restKey.toggleClass('is-empty', !rest);
-        els.restKey.setText(rest ?? ''); // SAFE: no part means no text
-        els.runPart.toggleClass('is-empty', !run);
-        els.runKey.toggleClass('is-empty', !run);
-        els.runKey.setText(run ?? ''); // SAFE: no part means no text
+        this.historyPanel?.update(this.endedToShow());
     }
 
     private renderChip(): void {
@@ -251,40 +219,47 @@ export class AiActivityStatusBar {
         panel.empty();
         this.jobEls.clear();
         this.lastLineEl = null;
-        this.todayEls = null;
         this.drawnShape = this.panelShape();
         // The panel takes its name from its own title. Only one panel exists at a time.
-        const title = panel.createDiv({ cls: 'ert-ai-activity-panel__title', text: t('ui.aiActivity.title') });
+        const heading = panel.createDiv({ cls: 'ert-ai-activity-panel__heading' });
+        const title = heading.createDiv({ cls: 'ert-ai-activity-panel__title', text: t('ui.aiActivity.title') });
         title.id = 'ert-ai-activity-title';
         panel.setAttr('aria-labelledby', title.id);
 
         const jobs = this.activity.running();
         if (jobs.length === 0) {
-            panel.createDiv({ cls: 'ert-ai-activity-panel__note', text: t('ui.aiActivity.none') });
+            heading.createDiv({ cls: 'ert-ai-activity-panel__note', text: t('ui.aiActivity.none') });
         }
 
         const ended = this.endedToShow();
-        if (ended) {
+        if (ended?.outcome === 'stoppedItself') {
             const lastEl = panel.createDiv({ cls: 'ert-ai-activity-panel__last' });
             this.lastLineEl = lastEl.createDiv({ cls: 'ert-ai-activity-panel__note', text: describeLastJob(ended, this.now()) });
-            if (ended.outcome === 'stoppedItself' && ended.message) {
+            if (ended.message) {
                 lastEl.createDiv({ cls: 'ert-ai-activity-panel__stop-reason', text: ended.message });
             }
         }
 
-        this.todayEls = this.renderToday(panel);
-        this.updateToday();
-
-        // The panel grows upward. Keep Stop below the changing daily total
-        // so the first priced reply cannot move it out from under a click.
+        // Keep live controls outside the scrolling history.
         if (jobs.length) {
             const list = panel.createDiv({ cls: 'ert-ai-activity-panel__jobs' });
             for (const job of jobs) this.renderJob(list, job);
         }
 
+        this.historyPanel ??= new HistoryPanel(this.activity, this.now, path => {
+            if (!isAiRunLogPath(path) || !this.plugin.app.vault.getFileByPath(path)) {
+                new Notice(t('ui.aiActivity.history.missing'));
+                return;
+            }
+            this.closePanel();
+            void this.plugin.app.workspace.openLinkText(path, '', false);
+        });
+        this.historyPanel.mount(panel, ended);
+        const footer = panel.createDiv({ cls: 'ert-ai-activity-panel__footer' });
+        footer.createSpan({ text: t('ui.aiActivity.history.scope') });
         // A rejected key is fixed in Settings; the log has nothing to add.
         const keyRejected = ended?.outcome === 'stoppedItself' && ended.reason === 'auth';
-        const link = panel.createEl('a', {
+        const link = footer.createEl('a', {
             cls: 'ert-ai-activity-panel__log',
             text: t(keyRejected ? 'ui.aiActivity.openAiSettings' : 'ui.aiActivity.openLog'),
             href: '#'
@@ -294,24 +269,6 @@ export class AiActivityStatusBar {
             if (keyRejected) this.openAiSettings();
             else void this.openLatestLog();
         });
-    }
-
-    /** Today's block, empty: the total, the bar with the run as a part of the day, and what each colour is. */
-    private renderToday(panel: HTMLElement): TodayEls {
-        const block = panel.createDiv({ cls: 'ert-ai-activity-panel__today' });
-        const head = block.createDiv({ cls: 'ert-ai-activity-panel__today-head' });
-        const label = head.createSpan({ cls: 'ert-ai-activity-panel__today-label' });
-        const total = head.createSpan({ cls: 'ert-ai-activity-panel__today-total' });
-        const calls = block.createDiv({ cls: 'ert-ai-activity-panel__note' });
-        // The words beside the bar say everything it shows.
-        const bar = block.createDiv({ cls: 'ert-ai-activity-panel__today-bar', attr: { 'aria-hidden': 'true' } });
-        const restPart = bar.createDiv({ cls: 'ert-ai-activity-panel__today-part is-rest' });
-        const runPart = bar.createDiv({ cls: 'ert-ai-activity-panel__today-part is-run' });
-        const legend = block.createDiv({ cls: 'ert-ai-activity-panel__today-legend' });
-        const restKey = legend.createSpan({ cls: 'ert-ai-activity-panel__today-key is-rest' });
-        const runKey = legend.createSpan({ cls: 'ert-ai-activity-panel__today-key is-run' });
-        const caveat = block.createDiv({ cls: 'ert-ai-activity-panel__note' });
-        return { block, label, total, calls, bar, restPart, runPart, legend, restKey, runKey, caveat };
     }
 
     /** The panel, and the stop it shows, stay if Settings could not open. */

@@ -100,7 +100,7 @@
   /* Above an open window (modal), so the command can stop a run while its
      window is open; below notices and menus. */
   z-index: calc(var(--layer-modal) + 1);
-  width: min(330px, calc(100vw - var(--size-4-6)));
+  width: min(364px, calc(100vw - var(--size-4-6)));
   max-height: calc(100vh - var(--ert-ai-panel-bottom, var(--size-4-8)) - var(--size-4-3));
   overflow-y: auto;
   box-sizing: border-box;
@@ -117,6 +117,7 @@
 }
 
 .ert-ai-activity-panel__title {
+  font-size: var(--font-ui-medium);
   font-weight: var(--font-semibold);
 }
 
@@ -187,49 +188,13 @@
   line-height: var(--line-height-tight);
 }
 
-/* Separate the estimate from the job details. */
-.ert-ai-activity-panel__today {
-  display: flex;
-  flex-direction: column;
-  gap: var(--size-2-2);
-  padding-top: var(--size-4-3);
-  border-top: var(--border-width) solid var(--background-modifier-border);
-}
-
-/* No cloud call has cost anything today, or there is no run to pick out. */
-.ert-ai-activity-panel__today.is-empty,
-.ert-ai-activity-panel__today .is-empty {
-  display: none;
-}
-
-.ert-ai-activity-panel__today:not(.is-empty) + .ert-ai-activity-panel__jobs {
-  padding-top: var(--size-4-3);
-  border-top: var(--border-width) solid var(--background-modifier-border);
-}
-
-.ert-ai-activity-panel__today-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--size-4-2);
-}
-
-.ert-ai-activity-panel__today-label {
-  font-weight: var(--font-semibold);
-}
-
-.ert-ai-activity-panel__today-total {
-  font-size: var(--font-ui-medium);
-  font-weight: var(--font-semibold);
-  font-variant-numeric: tabular-nums;
-}
-
 /* The day as one bar: the rest of today, then the run. */
 .ert-ai-activity-panel__today-bar {
   display: flex;
   gap: var(--size-2-1);
   height: var(--size-4-2);
   margin-top: var(--size-2-2);
+  flex-shrink: 0;
 }
 
 .ert-ai-activity-panel__today-part {
@@ -287,4 +252,184 @@
   .ert-ai-activity-panel__today-part.is-run {
     transition: none;
   }
+}
+
+.ert-ai-activity-panel__heading,
+.ert-ai-activity-panel__footer,
+.ert-ai-history__summary,
+.ert-ai-history__main,
+.ert-ai-history__details,
+.ert-ai-history__day,
+.ert-ai-history__axis {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+}
+
+.ert-ai-activity-panel__footer,
+.ert-ai-activity-panel__jobs,
+.ert-ai-history__run {
+  padding-top: var(--size-4-2);
+  border-top: var(--border-width) solid var(--background-modifier-border);
+}
+
+.ert-ai-activity-panel__footer,
+.ert-ai-history__summary,
+.ert-ai-history__details,
+.ert-ai-history__day,
+.ert-ai-history__axis {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+}
+
+.ert-ai-history,
+.ert-ai-history__body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: var(--size-2-3);
+}
+
+.ert-ai-history {
+  flex-shrink: 0;
+  gap: var(--size-4-3);
+}
+
+.ert-ai-history__ranges {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: var(--size-2-2);
+  background: var(--background-modifier-hover);
+  border-radius: var(--radius-m);
+}
+
+.ert-ai-history__ranges button {
+  box-shadow: none;
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-medium);
+  padding: 0;
+}
+
+.ert-ai-history__ranges button:hover {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+
+.ert-ai-history__ranges button[aria-pressed="true"] {
+  color: var(--text-normal);
+  background: var(--background-primary);
+  border-color: var(--background-modifier-border);
+}
+
+.ert-ai-history button:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+}
+
+.ert-ai-history__amount {
+  margin-right: auto;
+  font-size: var(--font-ui-large);
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+
+.ert-ai-history__plot {
+  display: flex;
+  gap: var(--size-2-1);
+  height: 46px;
+  flex-shrink: 0;
+}
+
+.ert-ai-history__column {
+  display: flex;
+  flex: 1;
+  align-items: end;
+  justify-content: center;
+}
+
+.ert-ai-history__column::after {
+  content: '';
+  width: min(100%, 24px);
+  height: max(2px, var(--ert-ai-height));
+  border-radius: var(--radius-s) var(--radius-s) 0 0;
+  background: var(--background-modifier-border-hover);
+}
+
+.ert-ai-history__column.has-cost::after {
+  min-height: var(--size-2-2);
+  background: var(--interactive-accent);
+}
+
+.ert-ai-history__column:hover::after {
+  background: var(--text-normal);
+}
+
+.ert-ai-history__list {
+  max-height: min(32vh, 296px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.ert-ai-history.is-live .ert-ai-history__body {
+  height: min(34vh, 288px);
+  overflow-y: auto;
+}
+
+.ert-ai-history__day {
+  padding: var(--size-4-2) 0;
+  font-weight: var(--font-semibold);
+}
+
+.ert-ai-history__run {
+  padding-bottom: var(--size-4-2);
+}
+
+.ert-ai-history__main {
+  min-height: var(--size-4-6);
+  font-weight: var(--font-medium);
+  justify-content: flex-start;
+  gap: var(--size-2-1);
+}
+
+.ert-ai-history__name,
+.ert-ai-history__model {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ert-ai-history__main .clickable-icon,
+.ert-ai-history__axis .clickable-icon {
+  --icon-size: var(--icon-s);
+  height: var(--size-4-6);
+  width: var(--size-4-6);
+  padding: var(--size-2-1);
+  flex-shrink: 0;
+}
+
+.ert-ai-history__main .clickable-icon {
+  color: var(--text-accent);
+}
+
+.ert-ai-history__cost {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.ert-ai-history__details {
+  margin-top: var(--size-2-1);
+  white-space: nowrap;
+}
+
+.ert-ai-history__model {
+  flex: 1;
+}
+
+.ert-ai-history__details .is-warning {
+  color: var(--text-warning);
 }

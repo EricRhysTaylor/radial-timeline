@@ -85,6 +85,7 @@ export const resolveGossamerEvidence = async (params: {
 };
 
 type GossamerLogPayload = {
+  activityJobId?: number;
   status: 'success' | 'error';
   provider: Exclude<AIProviderId, 'none'>;
   beatSystemLabel: string;
@@ -255,6 +256,7 @@ async function writeGossamerLog(
 
     const summaryFilePath = resolveAvailableLogPath(plugin.app.vault, summaryFolderPath, summaryBaseName);
     summaryFile = await plugin.app.vault.create(summaryFilePath, `${summaryContent.trim()}\n${payloadSection}`);
+    plugin.aiActivity?.linkLog?.(payload.activityJobId, summaryFilePath);
   } catch (e) {
     console.error('[Gossamer][log] Failed to write summary log:', sanitizeLogPayload(e).sanitized);
     // Non-blocking: logging failures should not break the AI run
@@ -957,6 +959,7 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
       if (stopped && paid && paidProvider && paidProvider !== 'none') {
         modal.setAiAdvancedContext(paid.advancedContext);
         const stoppedLog = await writeGossamerLog(plugin, {
+          activityJobId: modal.activityJobId,
           status: 'error',
           provider: paidProvider,
           beatSystemLabel: beatSystemDisplayName,
@@ -1009,6 +1012,7 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
       const providerForLog: Exclude<AIProviderId, 'none'> = result.provider === 'none' ? 'openai' : result.provider;
 
       const failureLog = await writeGossamerLog(plugin, {
+        activityJobId: modal.activityJobId,
         status: 'error',
         provider: providerForLog,
         beatSystemLabel: beatSystemDisplayName,
@@ -1118,6 +1122,7 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
       const detail = parseError instanceof Error ? parseError.message : String(parseError);
       const providerForLog: Exclude<AIProviderId, 'none'> = result.provider === 'none' ? 'openai' : result.provider;
       const failureLog = await writeGossamerLog(plugin, {
+        activityJobId: modal.activityJobId,
         status: 'error',
         provider: providerForLog,
         beatSystemLabel: beatSystemDisplayName,
@@ -1163,6 +1168,7 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
       const failureDetails = validation.failures.map(f => `[${f.code}@${f.index}] ${f.detail}`);
       const providerForLog: Exclude<AIProviderId, 'none'> = result.provider === 'none' ? 'openai' : result.provider;
       const failureLog = await writeGossamerLog(plugin, {
+        activityJobId: modal.activityJobId,
         status: 'error',
         provider: providerForLog,
         beatSystemLabel: beatSystemDisplayName,
@@ -1272,6 +1278,7 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
     const schemaWarnings = [...providerNormalizationWarnings, ...envelopeWarnings];
 
     await writeGossamerLog(plugin, {
+      activityJobId: modal.activityJobId,
       status: 'success',
       provider: result.provider === 'none' ? 'openai' : result.provider,
       beatSystemLabel: beatSystemDisplayName,

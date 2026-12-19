@@ -13,9 +13,11 @@ Pulse analyzes each scene with its previous and next scenes, then saves grades a
 
 ## AI activity and Stop
 
-When AI is on, click **AI activity** in the bottom status bar. During a run, the same button shows progress. You can also run **AI activity** from the command palette. The panel shows active jobs, including Pulse, and the last run. When two jobs run at once, each counts only its own requests. Use **Open window** to return to a running job. **Stop** prevents further requests. Your provider may still charge for work already sent.
+When AI is on, click **AI activity** in the bottom status bar. During a run, the same button shows progress. You can also run **AI activity** from the command palette. The panel keeps active jobs above your run history. When two jobs run at once, each counts only its own requests. Use **Open window** to return to a running job. **Stop** prevents further requests. Your provider may still charge for work already sent.
 
-**Today** estimates what you’ve spent in this vault on this device. It includes individual requests as well as batches. The total survives a restart and starts over at local midnight. A reply that comes back after **Stop** still counts toward the run that sent it.
+Choose **Today**, **7 days** or **30 days** to see estimated spending and request counts for this vault on this device. Use the arrows below the daily bars to browse earlier weeks or months. A batch can send several requests. Each reply counts on the local day it arrives, even after **Stop**. The run appears on the day it ended with its full cost.
+
+The arrow next to a run opens its latest summary log when the feature wrote one. **Open AI log** opens the newest summary across all features. History keeps 366 days of run details on this device, including the model, time, outcome, estimated cost and summary path. Clearing local storage clears history. Existing logs stay in the vault. History starts when you install this update and carries over any saved total for today.
 
 The estimate uses the token counts your provider reports. Calls without a known cost appear separately. The estimate excludes Gemini cache storage and assumes a local endpoint is free, even if you point it at a paid host. Check your provider’s bill for the final amount.
 

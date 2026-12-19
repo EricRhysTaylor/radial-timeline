@@ -1687,14 +1687,17 @@ export default class RadialTimelinePlugin extends Plugin {
 
     /**
      * Settings copies made before 9.2.0 held the Community connection and writing sessions. Rewrite them without,
-     * once per vault on this computer. A copy that fails is tried again next launch.
+     * once per vault on this computer. A pass that could not finish is tried again next launch.
      */
     private async cleanOldSettingsCopiesOnce(): Promise<void> {
+        // While data.json cannot be read, these copies may be the only record of the writing sessions: leave them
+        // until a launch where the settings load.
+        if (this.settingsHold !== null) return;
         const done = 'rt.settings-copies-cleaned.v1';
         if (this.app.loadLocalStorage(done)) return;
         try {
-            await cleanOldSnapshots(this.snapshotFiles());
-            this.app.saveLocalStorage(done, true);
+            const { complete } = await cleanOldSnapshots(this.snapshotFiles());
+            if (complete) this.app.saveLocalStorage(done, true);
         } catch (error) {
             console.error('[Radial Timeline] Could not clean older settings copies:', error);
         }

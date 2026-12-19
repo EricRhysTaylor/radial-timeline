@@ -232,10 +232,19 @@ describe('copies made before 9.2.0', () => {
             [clean]: cleanBody,
             [other]: 'not a copy',
         });
-        expect(await cleanOldSnapshots(api)).toBe(1);
+        expect(await cleanOldSnapshots(api)).toEqual({ cleaned: 1, complete: true });
         expect(JSON.parse(files.get(old)!)).toEqual(settings('December'));
         expect(files.get(clean)).toBe(cleanBody);
         expect(files.get(other)).toBe('not a copy');
-        expect(await cleanOldSnapshots(api)).toBe(0);
+        expect(await cleanOldSnapshots(api)).toEqual({ cleaned: 0, complete: true });
+    });
+    it('reports an unfinished pass, so it runs again, and leaves files that are not settings copies', async () => {
+        expect(await cleanOldSnapshots(fakeFiles().api)).toEqual({ cleaned: 0, complete: false });
+        const notSettings = dailyPath('2026-12-01');
+        const half = dailyPath('2026-12-02');
+        const body = JSON.stringify({ communityShare: { connection: { connectionId: 'x' } } });
+        const { api, files } = fakeFiles({ [notSettings]: body, [half]: '{"books": [' });
+        expect(await cleanOldSnapshots(api)).toEqual({ cleaned: 0, complete: false });
+        expect(files.get(notSettings)).toBe(body);
     });
 });

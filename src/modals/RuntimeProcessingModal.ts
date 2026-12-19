@@ -1,3 +1,4 @@
+import { previewRun, sceneCalls, showRunPreview } from '../ai/cost/runPreview';
 import { checkAiAction } from '../ui/aiSetup';
 import { withAccessibleLabel } from '../utils/domTooltip';
 /*
@@ -54,13 +55,16 @@ export interface RuntimeStatusFilters {
 export class RuntimeProcessingModal extends ErtModal {
     private readonly plugin: RadialTimelinePlugin;
     private readonly onProcess: (scope: RuntimeScope, subplotFilter: string | undefined, overrideExisting: boolean, statusFilters: RuntimeStatusFilters, mode: RuntimeMode) => Promise<RuntimeProcessResult | void>;
-    private readonly getSceneCount: (scope: RuntimeScope, subplotFilter: string | undefined, overrideExisting: boolean, statusFilters: RuntimeStatusFilters) => Promise<number>;
+    private readonly getSceneCount: (scope: RuntimeScope, subplotFilter: string | undefined, overrideExisting: boolean, statusFilters: RuntimeStatusFilters) => Promise<number | number[]>;
 
     private selectedScope: RuntimeScope = 'all';
     private selectedSubplot: string = '';
     private overrideExisting: boolean = false;
     private selectedMode: RuntimeMode = 'local';
     private displayedProvider = '';
+    private countRevision = 0;
+    private countReady = false;
+    private previewEl?: HTMLElement;
     // Todo is included: a Todo scene with text still has a runtime, and empty placeholders are skipped anyway
     private statusFilters: RuntimeStatusFilters = {
         includeTodo: true,
@@ -107,7 +111,7 @@ export class RuntimeProcessingModal extends ErtModal {
     constructor(
         app: App,
         plugin: RadialTimelinePlugin,
-        getSceneCount: (scope: RuntimeScope, subplotFilter: string | undefined, overrideExisting: boolean, statusFilters: RuntimeStatusFilters) => Promise<number>,
+        getSceneCount: (scope: RuntimeScope, subplotFilter: string | undefined, overrideExisting: boolean, statusFilters: RuntimeStatusFilters) => Promise<number | number[]>,
         onProcess: (scope: RuntimeScope, subplotFilter: string | undefined, overrideExisting: boolean, statusFilters: RuntimeStatusFilters, mode: RuntimeMode) => Promise<RuntimeProcessResult | void>
     ) {
         super(app);
@@ -292,6 +296,7 @@ export class RuntimeProcessingModal extends ErtModal {
             .onChange((value) => {
                 this.selectedMode = value as RuntimeMode;
                 updateMode();
+                void this.updateCount();
             });
         
         const setup = modeCard.createDiv();
@@ -300,6 +305,7 @@ export class RuntimeProcessingModal extends ErtModal {
         const countCard = contentEl.createDiv({ cls: 'ert-panel ert-runtime-section' });
         countCard.createEl('h4', { text: t('sceneAnalysis.runtimeModal.sections.summary'), cls: 'ert-section-title' });
         this.countEl = countCard.createDiv({ cls: 'ert-runtime-count' });
+        this.previewEl = countCard.createDiv();
         this.countEl.setText(t('sceneAnalysis.runtimeModal.count.calculating'));
 
         // Action buttons
@@ -325,8 +331,9 @@ export class RuntimeProcessingModal extends ErtModal {
             .setButtonText(t('sceneAnalysis.runtimeModal.buttons.estimate'))
             .setCta()
             .onClick(async () => {
-                if (this.selectedMode === 'ai' && this.displayedProvider !== this.getProviderLabel()) {
+                if (this.selectedMode === 'ai' && (!this.countReady || this.displayedProvider !== this.getProviderLabel())) {
                     updateMode();
+                    void this.updateCount();
                     new Notice(t('sceneAnalysis.runtime.notices.contextChanged'));
                     return;
                 }
@@ -337,7 +344,7 @@ export class RuntimeProcessingModal extends ErtModal {
             this.updateModeDescription();
             setup.empty();
             if (this.selectedMode === 'ai') {
-                checkAiAction(this.plugin, 'RuntimeAI', setup, estimate, () => this.updateModeDescription());
+                checkAiAction(this.plugin, 'RuntimeAI', setup, estimate, () => { this.updateModeDescription(); void this.updateCount(); });
             } else {
                 estimate.setDisabled(false);
             }
@@ -524,14 +531,23 @@ export class RuntimeProcessingModal extends ErtModal {
 
     private async updateCount(): Promise<void> {
         if (!this.countEl) return;
+        const revision = ++this.countRevision;
+        this.countReady = false;
+        this.previewEl?.empty();
 
         this.countEl.empty();
         this.countEl.setText(t('sceneAnalysis.runtimeModal.count.calculating'));
 
         try {
             const subplotFilter = this.selectedScope === 'subplot' ? this.selectedSubplot : undefined;
-            const count = await this.getSceneCount(this.selectedScope, subplotFilter, this.overrideExisting, this.statusFilters);
-
+            const scope = await this.getSceneCount(this.selectedScope, subplotFilter, this.overrideExisting, this.statusFilters);
+            if (revision !== this.countRevision) return;
+            const count = typeof scope === 'number' ? scope : scope.length;
+            if (this.selectedMode === 'ai' && count && this.previewEl) {
+                const calls = sceneCalls('RuntimeAI', Array.isArray(scope) ? scope : []);
+                showRunPreview(this.previewEl, [previewRun(this.plugin, 'RuntimeAI', calls)]);
+            }
+            this.countReady = true;
             this.countEl.empty();
             const countText = this.countEl.createDiv({ cls: 'ert-runtime-count-text' });
             countText.createSpan({ text: t('sceneAnalysis.runtimeModal.count.scenesToProcessLabel'), cls: 'ert-runtime-label' });
@@ -548,6 +564,7 @@ export class RuntimeProcessingModal extends ErtModal {
                 }
             }
         } catch (error) {
+            if (revision !== this.countRevision) return;
             this.countEl.setText(t('sceneAnalysis.runtimeModal.count.errorPrefix', { error: error instanceof Error ? error.message : String(error) }));
         }
     }

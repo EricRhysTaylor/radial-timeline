@@ -196,7 +196,7 @@ export class GuidedRunPanel {
     }
 
     private costHead(info: GuidedRunPanelInfo): string {
-        if (info.costKind === 'local') return t('ui.inquiryGuided.costLocal');
+        if (info.costKind === 'local') return info.modelLabel + ' · ' + t('ui.inquiryGuided.costLocal');
         return info.estimateUSD === undefined
             ? t('ui.inquiryGuided.costUnknown', { model: info.modelLabel })
             : t('ui.inquiryGuided.costEstimate', { model: info.modelLabel, cost: formatExactUsdCost(info.estimateUSD) });

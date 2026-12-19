@@ -144,6 +144,7 @@ export type InquiryOmnibusModalOptions = {
     bookLabel: string;
     bookTitle?: string;
     questions: InquiryQuestion[];
+    runIdentity?: string;
     providerSummary: string;
     providerLabel: string;
     /** One request asks every question (Gemini); otherwise one request per question. */

@@ -508,6 +508,7 @@ export class InquiryOmnibusModal extends Modal {
         }
 
         this.volumeLineEl = this.configPanel.createDiv({ cls: 'ert-field-note ert-omnibus-flashable' });
+        if (this.options.runIdentity) this.configPanel.createDiv({ cls: 'ert-field-note', text: this.options.runIdentity });
         this.costLineEl = this.configPanel.createDiv({ cls: 'ert-field-note ert-omnibus-cost-estimate ert-omnibus-flashable' });
         this.refreshSuggestionUI();
     }
@@ -588,6 +589,20 @@ export class InquiryOmnibusModal extends Modal {
         }
 
         this.renderCostLine(effectiveQuestions);
+        const prior = this.options.priorProgress;
+        const range = this.options.costRange;
+        if (this.options.resumeAvailable && prior && this.costLineEl && range && this.selectedScope === this.options.initialScope) {
+            const remaining = this.options.questions.filter(q => !prior.completedQuestionIds.includes(q.id) && !this.excludedIds.has(q.id));
+            if (remaining.length && remaining.length !== effectiveQuestions) {
+                const cost = estimateOmnibusRunCost({ ...range, questionCount: remaining.length });
+                this.costLineEl.createDiv({ text: t('ui.runPreview.resume', {
+                    count: remaining.length, cost: formatExactUsdCost(cost.uncachedUSD)
+                }) });
+            }
+        }
+        this.runButton?.setButtonText(this.selectedScope !== this.options.initialScope
+            ? t('ui.runPreview.review') : this.options.resumeAvailable
+                ? t('ui.inquiryViewModals.restartOmnibus') : t('ui.inquiryViewModals.runOmnibus'));
         this.runButton?.setDisabled(!!this.runDisabledReason || effectiveQuestions === 0);
 
         if (options?.flash) {
@@ -604,6 +619,10 @@ export class InquiryOmnibusModal extends Modal {
 
     private renderCostLine(effectiveQuestions: number): void {
         if (!this.costLineEl) return;
+        if (this.selectedScope !== this.options.initialScope) {
+            this.costLineEl.setText(t('ui.runPreview.scope'));
+            return;
+        }
         const costRange = this.options.costRange;
         if (this.options.localModel) {
             this.costLineEl.setText(t('ui.inquiryViewModals.costLocal'));
@@ -687,7 +706,7 @@ export class InquiryOmnibusModal extends Modal {
                 createIndex: this.createIndex,
                 excludedQuestionIds: [...this.excludedIds]
             });
-            this.switchToRunning();
+            if (this.selectedScope === this.options.initialScope) this.switchToRunning();
         });
 
         if (canResume) {

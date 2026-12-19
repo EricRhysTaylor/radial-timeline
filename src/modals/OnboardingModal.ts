@@ -1,3 +1,6 @@
+import { previewPrice, previewRun } from '../ai/cost/runPreview';
+import { getLocalLlmSettings } from '../ai/localLlm/settings';
+import { validateAiSettings } from '../ai/settings/validateAiSettings';
 import { openSetup } from '../ui/modalSetup';
 import { setTooltip, setAccessibleLabel, withAccessibleLabel } from '../utils/domTooltip';
 /*
@@ -53,7 +56,7 @@ import type { AIProviderId } from '../ai/types';
 import type { AiJobHandle } from '../ai/activity/aiActivity';
 import type { BatchStop } from '../ai/runtime/batchGuard';
 import { forecastOnboardingTokens, forecastOnboardingCost } from '../onboarding/costForecast';
-import { formatApproxUsdCost } from '../ai/cost/estimateCorpusCost';
+import { formatExactUsdCost } from '../ai/cost/estimateCorpusCost';
 import {
   getOnboardingSplitInstructions,
   getOnboardingSceneInstructions,
@@ -1086,6 +1089,7 @@ export class OnboardingModal extends Modal {
 
   /** AI auto-split: propose breaks for unmarked files, then return to Confirm scenes. */
   private async runSplitProposal(): Promise<void> {
+    if (!this.engineStillCurrent()) return;
     const plans = [...this.splitPlans.values()];
     this.abortController = new AbortController();
     const { contentEl } = this;
@@ -1116,6 +1120,7 @@ export class OnboardingModal extends Modal {
   }
 
   private async runExtraction(): Promise<void> {
+    if (!this.engineStillCurrent()) return;
     if (!this.model) return;
     // Apply the confirmed scene split: one source file may now yield several scenes.
     const model = applySplitsToModel(this.model, this.splitPlans);
@@ -1445,6 +1450,7 @@ export class OnboardingModal extends Modal {
     if (kinds.length === 0) {
       this.entityProposals = [];
     } else if (this.generateSummaries) {
+      if (!this.engineStillCurrent()) return;
       // The slow path — one local-AI call per character/place, abortable back
       // to the Review checkpoint (nothing has been written yet).
       this.abortController = new AbortController();
@@ -1582,6 +1588,7 @@ export class OnboardingModal extends Modal {
    */
   private refreshSpendLabel(): void {
     if (!this.spendEl) return;
+    this.refreshStagePreview();
     const spend = this.buildSpendLabel();
     if (!spend) {
       this.spendEl.setText('');
@@ -1625,9 +1632,13 @@ export class OnboardingModal extends Modal {
       // Pre-split, resolveSpendLabel asks for one scene per chapter as the
       // true lower bound; it passes 1 and this scales it.
       (scenes) => priceFor(scenes === 1 ? Math.max(1, this.chapterCount) : scenes),
-      formatApproxUsdCost
+      formatExactUsdCost
     );
-    if (label.kind === 'hidden') return null;
+    if (label.kind === 'hidden') {
+      if (!this.aiAvailable || this.engine !== 'cloud') return null;
+      const text = t('ui.runPreview.unknown');
+      return { text, ariaLabel: text, free: false };
+    }
     return { text: label.text, ariaLabel: label.ariaLabel, free: label.kind === 'free' };
   }
 
@@ -1672,8 +1683,57 @@ export class OnboardingModal extends Modal {
     return Math.round(scenes * perScene);
   }
 
+  private stagePreview?: HTMLElement;
+  private previewStage = 0;
+  private previewEngine?: string;
+
+  private engineIdentity(): string | undefined {
+    if (this.engine === 'cloud') return previewRun(this.plugin, 'Onboarding')?.identity;
+    const local = getLocalLlmSettings(validateAiSettings(this.plugin.settings.aiSettings).value);
+    return [local.defaultModelId, t('ui.runPreview.reasoning', { effort: t('ui.runPreview.localEffort') }),
+      t('ui.runPreview.localCost')].join(' · ');
+  }
+
+  private engineStillCurrent(): boolean {
+    if (!this.aiAvailable || (this.previewEngine && this.previewEngine === this.engineIdentity())) return true;
+    new Notice(t('ui.runPreview.changed'));
+    return false;
+  }
+
+  private refreshStagePreview(): void {
+    const el = this.stagePreview;
+    if (!el) return;
+    el.empty();
+    if (!this.aiAvailable || this.previewStage >= 4) return;
+    this.previewEngine = this.engineIdentity();
+    el.createDiv({ text: this.previewEngine ?? t('ui.runPreview.unavailable') });
+    if (this.engine !== 'cloud' || !this.previewEngine || this.previewStage === 1) return;
+    const { stages } = forecastOnboardingTokens({
+      manuscriptChars: this.manuscriptChars, chapterCount: this.chapterCount,
+      sceneCount: this.forecastSceneCount ?? Math.max(1, this.chapterCount),
+      promptChars: this.measureStagePromptChars(), entityCount: this.estimateEntityCount(),
+      generateSummaries: this.generateSummaries
+    });
+    const line = (label: string, calls: typeof stages.extraction[]) => {
+      const preview = previewRun(this.plugin, 'Onboarding', calls.filter(call => call.inputTokens > 0));
+      el.createDiv({ text: label + ' · ' + previewPrice(preview?.costUSD ?? null) });
+    };
+    if (this.previewStage === 2) {
+      if (!this.splitOutcomes && [...this.splitPlans.values()].some(plan => plan.paragraphs.length > 1 && !plan.breaks.length)) {
+        line(t('ui.runPreview.split'), [stages.splitting]);
+      }
+      line(t('ui.runPreview.extract'), this.survey ? [stages.extraction] : [stages.survey, stages.extraction]);
+    } else if (stages.entities.inputTokens) line(t('ui.runPreview.profiles'), [stages.entities]);
+  }
+
   private renderStageHeader(stage: number, title: string, subtitle?: string): void {
     const total = 4;
+    if (this.aiAvailable && this.engine === 'cloud') {
+      const current = previewRun(this.plugin, 'Onboarding');
+      this.costModelId = current?.modelId ?? null;
+      this.costProvider = current?.provider ?? null;
+      if (!current || current.local) this.modelLabel = '';
+    }
 
     // Top bar: canonical modal pill (modal name · local model) on the left,
     // stage step indicator on the right, same line.
@@ -1701,6 +1761,9 @@ export class OnboardingModal extends Modal {
     // other ERT modal; the onboarding classes only carry layout.
     titles.createDiv({ cls: 'ert-modal-title ert-onb-stage__title', text: `${title}` });
     if (subtitle) titles.createDiv({ cls: 'ert-modal-subtitle ert-onb-stage__subtitle', text: subtitle });
+    this.previewStage = stage;
+    this.stagePreview = titles.createDiv({ cls: 'ert-field-note' });
+    this.refreshStagePreview();
   }
 
   /** A working message under the current step's header, which stays, so the dialog doesn't drop to one line between steps. */

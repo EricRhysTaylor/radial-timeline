@@ -1,3 +1,4 @@
+import { previewRun, sceneCalls, showRunPreview } from '../ai/cost/runPreview';
 import { CANONICAL_PROVIDER_LABELS, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
 import { checkAiAction } from '../ui/aiSetup';
 /*
@@ -337,13 +338,34 @@ export class TimelineAuditModal extends Modal {
                     this.render();
                 });
             }
+            const forecast = text.createDiv();
+            const findings = this.getDisplayedResult()?.findings ?? [];
+            // Each request includes the scene, its neighbors' summaries and the dated outline.
+            const outlineChars = findings.reduce((n, f) => n + f.title.length + 46, 0);
+            const sizes = findings.filter(f => mode === 'manuscript' || needsALook(f))
+                .map(f => (f.file.stat?.size ?? Number.NaN) + outlineChars);
+            let identity: string | undefined;
+            const refreshPreview = () => {
+                const preview = previewRun(this.plugin, 'TimelineAuditAI', sceneCalls('TimelineAuditAI', sizes));
+                identity = preview?.identity;
+                showRunPreview(forecast, sizes.length ? [preview] : []);
+            };
+            refreshPreview();
             const scan = new ButtonComponent(controls)
                 .setButtonText(status === 'completed'
                     ? t('timelineAuditModal.aiCard.actionReRun')
                     : t('timelineAuditModal.aiCard.actionStart'))
                 .setCta()
-                .onClick(() => this.startAiScan());
+                .onClick(() => {
+                    if (identity !== previewRun(this.plugin, 'TimelineAuditAI')?.identity) {
+                        this.render();
+                        new Notice(t('ui.runPreview.changed'));
+                        return;
+                    }
+                    this.startAiScan();
+                });
             checkAiAction(this.plugin, 'TimelineAuditAI', text.createDiv(), scan, () => {
+                refreshPreview();
                 text.querySelector<HTMLElement>('.ert-timeline-audit-ai-status')?.setText(this.describeAiScan());
             });
         }

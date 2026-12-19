@@ -6,6 +6,7 @@
  * Gossamer AI Processing Modal
  * Tracks progress of Gemini momentum analysis with manuscript details and status updates
  */
+import { previewRun, showRunPreview } from '../ai/cost/runPreview';
 import { App, ButtonComponent, Notice, TFile, setIcon } from 'obsidian';
 import { ErtModal } from '../ui/ErtModal';
 import { confirmWithErtModal } from './ErtConfirmModal';
@@ -34,6 +35,7 @@ export interface ManuscriptInfo {
     totalScenes: number;
     totalWords: number;
     estimatedTokens: TokenEstimate;
+    requestTokens?: number;
     beatCount: number;
     beatSystem: string; // Beat system name (e.g., "Save The Cat", "Custom")
     evidenceMode?: string;
@@ -70,6 +72,8 @@ export class GossamerProcessingModal extends ErtModal {
     };
 
     // UI elements
+    private forecast?: HTMLElement;
+    private previewIdentity?: string;
     private confirmationView?: HTMLElement;
     private manuscriptInfoEl?: HTMLElement;
     private priorReadingEl?: HTMLElement;
@@ -203,6 +207,7 @@ export class GossamerProcessingModal extends ErtModal {
         // switches as long as the prior run's window is still open.
         this.mountCacheTimer(card);
 
+        this.forecast = card.createDiv();
         const setup = card.createDiv();
 
         // Action buttons
@@ -216,11 +221,17 @@ export class GossamerProcessingModal extends ErtModal {
             .setButtonText(t('gossamer.processingModal.beginButton'))
             .setCta()
             .onClick(async () => {
+                if (this.previewIdentity !== previewRun(this.plugin, 'Gossamer')?.identity) {
+                    if (this.manuscriptInfo) this.setManuscriptInfo(this.manuscriptInfo);
+                    new Notice(t('ui.runPreview.changed'));
+                    return;
+                }
                 await this.startProcessing();
             });
         checkAiAction(this.plugin, 'Gossamer', setup, begin, () => {
             const badge = contentEl.querySelector<HTMLElement>('.ert-modal-badge');
             badge?.setText(this.badgeText(this.getActiveModelDisplayName()));
+            if (this.manuscriptInfo) this.setManuscriptInfo(this.manuscriptInfo);
         });
     }
 
@@ -394,6 +405,13 @@ export class GossamerProcessingModal extends ErtModal {
      */
     public setManuscriptInfo(info: ManuscriptInfo): void {
         this.manuscriptInfo = info;
+        if (this.forecast && info.requestTokens) {
+            const preview = previewRun(this.plugin, 'Gossamer', [{
+                inputTokens: info.requestTokens, outputTokens: 2000 + 150 * info.beatCount
+            }]);
+            this.previewIdentity = preview?.identity;
+            showRunPreview(this.forecast, [preview]);
+        }
 
         if (this.manuscriptInfoEl) {
             this.manuscriptInfoEl.empty();

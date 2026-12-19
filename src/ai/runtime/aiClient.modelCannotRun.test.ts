@@ -1,3 +1,4 @@
+import { previewRun } from '../cost/runPreview';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type RadialTimelinePlugin from '../../main';
 import { DEFAULT_SETTINGS } from '../../settings/defaults';
@@ -96,6 +97,13 @@ describe('the model the author chose, and its feature certification', () => {
                 ...gossamer, feature, requiredCapabilities, singleAttempt: true, bypassProviderReuse: true,
                 overrides: { reasoningDepth: isEditorial ? 'deep' : 'standard' }
             };
+            const authorPreview = previewRun(plugin, feature as Parameters<typeof previewRun>[1],
+                [{ inputTokens: 2000, outputTokens: 500 }]);
+            expect(authorPreview?.modelId, feature).toBe(expected);
+            expect(authorPreview?.costUSD, feature).toBeGreaterThan(0);
+            expect(authorPreview?.identity, feature).toContain('Auto');
+            expect(authorPreview?.identity, feature).toContain(isEditorial ? 'High'
+                : provider !== 'anthropic' ? 'Provider default' : feature === 'Onboarding' ? 'Medium' : 'Off');
             const preview = await client.prepareRunEstimate(request);
             expect(preview.ok && preview.estimate.model.id, feature).toBe(expected);
             send.mockClear();

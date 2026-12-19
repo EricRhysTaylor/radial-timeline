@@ -396,6 +396,7 @@ export interface GenerateTextRequest {
     temperature?: number;
     topP?: number;
     thinkingBudgetTokens?: number;
+    reasoningEffort?: 'high';
     citationsEnabled?: boolean;
     evidenceDocuments?: EvidenceDocument[];
     /** Skip provider-level prompt/context reuse when the adapter supports it. */
@@ -569,6 +570,7 @@ export interface AIRunPreparedEstimate {
     topP?: number;
     jsonStrict: boolean;
     thinkingBudgetTokens?: number;
+    reasoningEffort?: 'high';
     citationsEnabled?: boolean;
     retryPolicy: {
         maxAttempts: number;

@@ -3,7 +3,7 @@
   "modelId": "claude-haiku-5-5",
   "vault": "/Users/ericrhystaylor/Documents/Radial Timeline LLC/Plugin/Test Vaults/Obsidian Vault AI Certification",
   "book": "Pride & Prejudice",
-  "generatedAt": "2026-12-19T04:59:19.511Z",
+  "generatedAt": "2026-12-19T05:15:53.289Z",
   "cases": [
     {
       "id": "pulse:16 Wickham's Story",
@@ -80,53 +80,53 @@
     {
       "id": "summary:21 Bingleys Depart",
       "feature": "summary",
-      "durationMs": 4561,
+      "durationMs": 3285,
       "passed": true,
-      "summary": "Summary 297 words (target 200); Synopsis 39 words (cap 30); both passed the production parsers.",
+      "summary": "Summary 180 words (target 200); Synopsis 34 words (cap 30); both passed the production parsers.",
       "usage": {
-        "inputTokens": 7475,
-        "outputTokens": 817,
-        "totalTokens": 8292,
-        "rawInputTokens": 7475,
+        "inputTokens": 7211,
+        "outputTokens": 588,
+        "totalTokens": 7799,
+        "rawInputTokens": 7211,
         "cacheReadInputTokens": 0,
         "cacheCreationInputTokens": 0,
         "cacheCreation5mInputTokens": 0,
         "cacheCreation1hInputTokens": 0
       },
-      "costUSD": 0.001156,
+      "costUSD": 0.0010151000000000001,
       "sample": {
         "model": "claude-haiku-5-5",
         "synopsisModels": [
           "claude-haiku-5-5"
         ],
-        "summary": "Mr. Collins's proposal has nearly run its course. Elizabeth endures the awkwardness and her mother's peevish remarks. Mr. Collins shows his displeasure through stiffness and silence, rarely speaking to her, and transfers his attentions for the rest of the day to Miss Lucas, whose willingness to listen relieves the household. Mrs. Bennet's ill humour and ill health continue the following morning, and Mr. Collins still intends to stay until Saturday.\n\nAfter breakfast, Elizabeth and Jane walk to Meryton to ask after Mr. Wickham, who has not returned and was absent from the Netherfield ball. Wickham joins them, and they discuss his absence at their aunt's house. He tells Elizabeth that he chose not to attend because he feared meeting Mr. Darcy at the ball. Wickham and another officer walk back with the sisters to Longbourn, and he is introduced to their parents. Later, a letter arrives from Caroline Bingley at Netherfield, announcing that the whole party has left for London, intending to stay there and not return to Hertfordshire that winter. Jane reads the letter aloud. It states that Mr. Darcy is eager to see his sister Georgiana, that Caroline hopes Georgiana will one day become Jane's sister-in-law, and that Charles Bingley admires Georgiana. Jane interprets the letter as evidence that Caroline does not wish her to marry Bingley. Elizabeth argues that Caroline is trying to keep Bingley away from Jane and that his affection for Jane is genuine. Jane, hoping to be proven right, is persuaded to believe Bingley will return.\n\nThe sisters agree that Mrs. Bennet will be told only that the family has departed, without mention of Bingley's conduct. Mrs. Bennet laments the timing, but consoles herself with the expectation that Bingley will soon dine at Longbourn, and resolves to serve two full courses.",
-        "synopsis": "Mr. Collins sulks and turns to Miss Lucas. Elizabeth and Jane visit Meryton, where Wickham explains he avoided the ball to escape Darcy. Caroline's letter reports the Netherfield party has left for London; Elizabeth argues Bingley's affection is genuine."
+        "summary": "Mr. Collins remains stiffly resentful after his proposal to Elizabeth was refused, transferring his attentions to Miss Lucas, and he plans to stay until Saturday. Mrs. Bennet's ill humour continues. The girls walk to Meryton, where Wickham explains that he avoided the Netherfield ball to keep from meeting Mr. Darcy. Wickham and another officer walk back to Longbourn with them and are introduced to the family. A letter arrives from Caroline Bingley announcing that the Netherfield party has left for London and will not return that winter. Caroline's letter also expresses her hope that Mr. Darcy's sister Georgiana will one day marry Mr. Bingley. Jane reads the passages aloud and concludes that Caroline does not want her to marry Bingley. Elizabeth argues that Caroline is trying to separate Bingley from Jane and that Bingley's affection remains unchanged. Jane, unconvinced, hopes Caroline is merely mistaken. Elizabeth persuades Jane to hope Bingley will return. They agree to tell Mrs. Bennet only of the family's departure. Mrs. Bennet laments the loss of the Bingleys but expects Bingley to return and dine at Longbourn.",
+        "synopsis": "Mr. Collins, rebuffed by Elizabeth, turns to Miss Lucas. Wickham joins the Bennet girls. Caroline Bingley's letter reports the Netherfield party's departure for London. Jane doubts Bingley's affection, but Elizabeth persuades her to hope."
       }
     },
     {
       "id": "summary:41 Lydia Invited to Brighton",
       "feature": "summary",
-      "durationMs": 4724,
+      "durationMs": 4076,
       "passed": true,
-      "summary": "Summary 297 words (target 200); Synopsis 37 words (cap 30); both passed the production parsers.",
+      "summary": "Summary 214 words (target 200); Synopsis 31 words (cap 30); both passed the production parsers.",
       "usage": {
-        "inputTokens": 8135,
-        "outputTokens": 840,
-        "totalTokens": 8975,
-        "rawInputTokens": 8135,
+        "inputTokens": 7928,
+        "outputTokens": 651,
+        "totalTokens": 8579,
+        "rawInputTokens": 7928,
         "cacheReadInputTokens": 0,
         "cacheCreationInputTokens": 0,
         "cacheCreation5mInputTokens": 0,
         "cacheCreation1hInputTokens": 0
       },
-      "costUSD": 0.0012335,
+      "costUSD": 0.0011183,
       "sample": {
         "model": "claude-haiku-5-5",
         "synopsisModels": [
           "claude-haiku-5-5"
         ],
-        "summary": "In the second week after the Bennet family's return to Longbourn, the militia regiment prepares to leave Meryton, and the young women of the neighbourhood are distressed. Kitty and Lydia lament constantly, and Mrs. Bennet recalls her own grief when a regiment left years earlier. Lydia and Kitty wish to go to Brighton. Elizabeth finds their lamentations shameful and reflects that Mr. Darcy's objections to Wickham's courtship were justified. Lydia then receives an invitation from Mrs. Forster, the young wife of the regiment's colonel, to accompany her to Brighton. Lydia is elated, while Kitty resents being excluded and complains that she has as much right to an invitation as Lydia.\n\nElizabeth privately urges her father not to permit the trip, citing Lydia's imprudent behaviour and the likely harm to the family's reputation. Mr. Bennet dismisses her concerns, remarks that Lydia will always seek public attention, and states that the family will have no peace unless Lydia goes. He concedes that Colonel Forster is sensible and that Lydia is too poor to attract fortune hunters. Elizabeth remains unconvinced but accepts the decision. Lydia and Mrs. Bennet remain unaware of this conversation and continue their enthusiasm about the trip.\n\nElizabeth sees Wickham for the last time on the regiment's final day in Meryton, when he dines at Longbourn with other officers. Her earlier feelings for him have faded, and she finds his renewed attentions irritating. When she mentions that Colonel Fitzwilliam and Mr. Darcy spent three weeks at Rosings, Wickham reacts with visible alarm before questioning her about Darcy. She says Darcy improves on acquaintance but not in essentials. Wickham responds with anxious concern, and their evening ends with mutual civility. Afterward, Lydia departs with Mrs. Forster for Meryton, and the family says farewell, with Kitty weeping from envy.",
-        "synopsis": "The militia regiment leaves Meryton. Lydia is invited to Brighton by Mrs. Forster, leaving Kitty resentful. Elizabeth warns her father against the trip, but he consents. Elizabeth's last meeting with Wickham ends with mutual civility; Lydia departs."
+        "summary": "In the second week after the militia's return, the regiment prepares to leave Meryton, and the young ladies of the neighbourhood grow dejected. Lydia and Kitty lament their misery, while Mrs. Bennet recalls her own grief over a similar departure. Mrs. Forster, the young wife of the colonel, invites Lydia to Brighton, and Lydia rejoices while Kitty, uninvited, resents being left out. Elizabeth, believing the trip will harm Lydia's character and reputation, asks her father to forbid it. Mr. Bennet refuses, reasoning that Lydia will cause trouble wherever she is and that Colonel Forster will keep her out of serious danger. Elizabeth, unable to change his mind, accepts the decision and resolves not to dwell on it. Lydia and her mother, unaware of this conversation, continue to look forward to the trip. Wickham, now indifferent to Elizabeth, renews his attentions, which she rejects. On the regiment's last day in Meryton, he dines at Longbourn. Elizabeth mentions that Colonel Fitzwilliam and Mr. Darcy spent three weeks at Rosings. Wickham asks questions about Darcy, and Elizabeth tells him Darcy has improved on acquaintance in manner, though not in essentials. Wickham, alarmed, speaks against Darcy, and the evening ends with mutual civility. When the party breaks up, Lydia leaves with Mrs. Forster for Brighton the next morning.",
+        "synopsis": "The militia prepares to leave Meryton. Mrs. Forster invites Lydia to Brighton; Elizabeth fails to get her father to forbid it. Wickham renews attentions, dines at Longbourn, and speaks against Darcy."
       }
     },
     {

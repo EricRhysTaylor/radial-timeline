@@ -1334,6 +1334,7 @@ export class InquiryRunnerService implements InquiryRunner {
             activityJobId: options.activityJobId,
             shouldAbort: options.shouldAbort,
             singleAttempt: options.singleAttempt,
+            policyOverride: this.resolvePolicyOverrideForAi(options.ai),
             providerOverride: options.ai.provider,
             overrides: {
                 temperature: options.temperature,

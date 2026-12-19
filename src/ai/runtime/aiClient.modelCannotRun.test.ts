@@ -5,6 +5,8 @@ import { requestProvider } from '../../api/providerTransport';
 import { buildDefaultAiSettings } from '../settings/aiSettings';
 import type { AIRunRequest } from '../types';
 import { AIClient, AiRunStoppedAfterPaidCallError } from './aiClient';
+import { buildPulseRunRequest } from '../../sceneAnalysis/aiProvider';
+import { passageRequest } from '../../sceneAnalysis/passageLookup';
 import { makeFile } from '../../../tests/helpers/obsidianFixtures';
 import { runTimelineAuditFromInputs } from '../../timelineAudit/AuditPipeline';
 import { estimateSceneWithAi } from '../../RuntimeCommands';
@@ -12,6 +14,7 @@ import { estimateRuntime, getRuntimeSettings } from '../../utils/runtimeEstimato
 import { buildSummaryRunRequest, parseSummaryReply, requestSynopsis, sendSummaryRefreshRequest } from '../../sceneAnalysis/summaryRefresh';
 import * as certification from '../certification/certifiedFeatures';
 import { FEATURE_REQUIRED_CAPABILITIES } from './featureCapabilities';
+import { resolveConfiguredSelection } from './runtimeSelection';
 import { aiSetupProblem } from '../../ui/aiSetup';
 import type { Capability } from '../types';
 
@@ -70,6 +73,95 @@ describe('the model the author chose, and its feature certification', () => {
             content: [{ type: 'text', text: '{"ok":true}' }],
             usage: { input_tokens: 120, output_tokens: 40 }
         }));
+    });
+
+    it.each([
+        ['anthropic', 'claude-opus-5-5', 'claude-haiku-5-5', 'claude-sonnet-5-5'],
+        ['openai', 'gpt-6.2-sol', 'gpt-6-luna', 'gpt-6.2-sol'],
+        ['google', 'gemini-4-carbon', 'gemini-4-hydrogen', 'gemini-4-hydrogen']
+    ] as const)('keeps %s Auto previews, estimates and paid requests in agreement', async (provider, editorial, utility, onboarding) => {
+        const plugin = makePlugin();
+        const settings = plugin.settings.aiSettings!;
+        settings.provider = provider;
+        settings.modelPolicy = { type: 'latestStable' };
+        settings.privacy.allowProviderSnapshot = false;
+        const client = new AIClient(plugin);
+        for (const feature of [...Object.keys(FEATURE_REQUIRED_CAPABILITIES), 'Onboarding']) {
+            const isEditorial = ['PulseAnalysis', 'InquiryMode', 'Gossamer'].includes(feature);
+            const expected = isEditorial ? editorial : feature === 'Onboarding' ? onboarding : utility;
+            const requiredCapabilities = feature === 'Onboarding' ? ['jsonStrict' as const]
+                : [...FEATURE_REQUIRED_CAPABILITIES[feature as keyof typeof FEATURE_REQUIRED_CAPABILITIES]];
+            expect(resolveConfiguredSelection(settings, { feature })?.model.id, feature).toBe(expected);
+            const request: AIRunRequest = {
+                ...gossamer, feature, requiredCapabilities, singleAttempt: true, bypassProviderReuse: true,
+                overrides: { reasoningDepth: isEditorial ? 'deep' : 'standard' }
+            };
+            const preview = await client.prepareRunEstimate(request);
+            expect(preview.ok && preview.estimate.model.id, feature).toBe(expected);
+            send.mockClear();
+            send.mockResolvedValue(reply(provider === 'google'
+                ? { candidates: [{ content: { parts: [{ text: '{"ok":true}' }] }, finishReason: 'STOP' }] }
+                : provider === 'openai' ? { output_text: '{"ok":true}', status: 'completed' }
+                    : { stop_reason: 'end_turn', content: [{ type: 'text', text: '{"ok":true}' }] }));
+            await client.run(request);
+            expect(send, feature).toHaveBeenCalledTimes(1);
+            const [call] = send.mock.calls[0];
+            const body = JSON.parse(String(call.body));
+            if (provider === 'google') {
+                expect(call.url).toContain(expected);
+                expect(body.generationConfig.thinkingConfig?.thinkingLevel).toBe(isEditorial ? 'HIGH' : undefined);
+            } else {
+                expect(body.model).toBe(expected);
+                const effort = provider === 'openai' ? body.reasoning?.effort : body.output_config?.effort;
+                if (isEditorial) expect(effort, feature).toBe('high');
+                else expect(effort, feature).not.toBe('high');
+            }
+        }
+        expect(settings.modelPolicy).toEqual({ type: 'latestStable' });
+    });
+
+    it('uses High for a scene Pulse and keeps its passage lookup separate', async () => {
+        const plugin = makePlugin();
+        plugin.settings.aiSettings!.modelPolicy = { type: 'latestStable' };
+        const client = new AIClient(plugin);
+        const pulse = await client.prepareRunEstimate(buildPulseRunRequest('Evaluate this scene.'));
+        expect(pulse).toMatchObject({ ok: true, estimate: { model: { id: 'claude-opus-5-5' }, thinkingBudgetTokens: 8192 } });
+        const lookup = passageRequest({ scenes: [], findings: [] });
+        for (const [provider, id] of [['anthropic', 'claude-haiku-5-5'], ['openai', 'gpt-6-luna']] as const) {
+            const link = await client.prepareRunEstimate({
+                ...lookup, providerOverride: provider, policyOverride: { type: 'pinned', pinnedAlias: id }
+            });
+            expect(link.ok && link.estimate.model.id).toBe(id);
+            expect(link.ok && link.estimate.reasoningEffort).toBeUndefined();
+            expect(link.ok && link.estimate.thinkingBudgetTokens).toBeUndefined();
+        }
+    });
+
+    it.each(['removed-model', 'gpt-6-luna'])('blocks an unavailable cloud pin %s without spending or resetting it', async alias => {
+        const plugin = makePlugin(alias);
+        expect(resolveConfiguredSelection(plugin.settings.aiSettings!, { feature: 'SummaryRefresh' })).toBeNull();
+        const result = await new AIClient(plugin).run({ ...gossamer, feature: 'SummaryRefresh', requiredCapabilities: CAPS.SummaryRefresh });
+        expect(result).toMatchObject({ aiStatus: 'unavailable', modelRequested: alias });
+        expect(send).not.toHaveBeenCalled();
+        expect(plugin.settings.aiSettings?.modelPolicy).toEqual({ type: 'pinned', pinnedAlias: alias });
+    });
+
+    it('respects per-feature and per-request choices before a global pin and Auto', async () => {
+        const plugin = makePlugin('claude-opus-5-5');
+        const settings = plugin.settings.aiSettings!;
+        settings.featureProfiles = { SummaryRefresh: { modelPolicy: { type: 'pinned', pinnedAlias: 'claude-sonnet-5-5' } } };
+        const client = new AIClient(plugin);
+        const request = { ...gossamer, feature: 'SummaryRefresh', requiredCapabilities: CAPS.SummaryRefresh };
+        for (const [feature, override, expected] of [
+            ['SummaryRefresh', undefined, 'claude-sonnet-5-5'],
+            ['RuntimeAI', undefined, 'claude-opus-5-5'],
+            ['SummaryRefresh', 'claude-haiku-5-5', 'claude-haiku-5-5']
+        ] as const) {
+            const preview = await client.prepareRunEstimate({
+                ...request, feature, policyOverride: override ? { type: 'pinned', pinnedAlias: override } : undefined
+            });
+            expect(preview.ok && preview.estimate.model.id).toBe(expected);
+        }
     });
 
     // Haiku 5.5 passed Pulse, Gossamer and Inquiry on Pride & Prejudice

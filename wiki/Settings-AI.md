@@ -18,10 +18,24 @@ While AI is off, the tab shows only this switch in a standby card.
 The **Engine** section sets the provider and model for all books.
 
 *   While a cloud provider has no valid API key, **Engine** shows only **Provider** and the API key setup card. Once a key is accepted, the model card and **Model** appear.
-*   The card at the top names the model your next run will use, with its provider and model ID. Its tags show the last run's cost and whether the provider can reuse your book between runs.
+*   The card at the top names the model for Inquiry, with its provider and model ID. Its tags show the last run's cost and whether the provider can reuse your book between runs.
 *   **Provider**: Choose **Anthropic**, **OpenAI**, **Google**, or **Local LLM**. The text under it says where your manuscript text goes.
-*   **Model**: Choose **Auto** for the latest stable model, or choose a model to pin it.
+*   **Model**: Choose **Auto** for a model suited to each task, or pin a specific model. Your choice takes priority. An unavailable pin stops the request. A retired model with a known replacement moves to its successor in the same price tier.
 *   The provider's key status and buttons follow. See [API Keys](#api-keys).
+
+### How Auto chooses a model
+
+Auto stays with your provider. Pulse scene feedback, Inquiry and Gossamer scores request High reasoning. Summary refresh, its optional Synopsis, AI runtime estimates and Date audit use a lower-cost model.
+
+| Provider | Pulse, Inquiry and Gossamer | Summaries, runtime and dates | Cloud manuscript import |
+| --- | --- | --- | --- |
+| Anthropic | Claude Opus 5.5 | Claude Haiku 5.5 | Claude Sonnet 5.5 |
+| OpenAI | GPT-6.2 Sol | GPT-6 Luna | GPT-6.2 Sol |
+| Google | Gemini 4 Carbon | Gemini 4 Hydrogen | Gemini 4 Hydrogen |
+
+Fable and Astra require an explicit choice. Local AI stays local. Runtime starts with local calculations.
+
+**Pulse passage links** have a separate picker. Text search is the default. For AI links, the picker recommends Luna first, then Haiku, then Hydrogen, depending on available keys. It keeps your selection, including a choice to use the Pulse model.
 
 ## What gets sent to the AI
 

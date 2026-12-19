@@ -20,10 +20,6 @@
   line-height: 1.5;
 }
 
-/* Consolidated meta-item base pattern */
-
-/* Warning variant - inherits base + warning colors */
-
 /* Generic modal-scope hidden utility */
 .ert-ui.ert-scope--modal .is-hidden,
 .ert-ui.ert-scope--modal button.is-hidden,
@@ -87,14 +83,6 @@
   fill: none;
 }
 
-.ert-scene-analysis-modal {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-lg);
-}
-
-/* ert-scene-analysis-badge - consolidated above with ert-modal-badge */
-
 .ert-scene-analysis-badge,
 .ert-subplot-picker-badge {
   display: inline-block;
@@ -111,18 +99,14 @@
   margin-bottom: 0;
 }
 
-.ert-scene-analysis-meta,
 .ert-gossamer-proc-stats {
   display: flex;
   flex-wrap: wrap;
   gap: var(--ert-gap-3xs);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--ert-control-radius);
-  background: var(--background-modifier-border);
+  background: var(--ert-panel-border);
   overflow: hidden;
 }
 
-.ert-scene-analysis-meta-item,
 .ert-gossamer-proc-stat-item {
   display: flex;
   flex-direction: column;
@@ -135,37 +119,37 @@
   font-variant-numeric: tabular-nums;
 }
 
-.ert-vault-picker__detail,
-.ert-scene-analysis-meta-item {
+.ert-vault-picker__detail {
   font-size: var(--font-ui-small);
   color: var(--text-muted);
 }
 
-.ert-scene-analysis-meta-item {
-  line-height: 1.4;
+.ert-gossamer-proc-stats,
+.ert-scene-analysis-modal :is(.ert-glass-card, .ert-pulse-summary-tip),
+.ert-planetary-modal-result {
+  border: 1px solid var(--ert-panel-border);
+  border-radius: var(--ert-control-radius);
 }
 
 .ert-scene-analysis-modal .ert-glass-card {
-  background: var(--background-primary);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--ert-control-radius);
-  box-shadow: none;
+  background: var(--ert-panel-bg);
 }
 
 .ert-scene-analysis-modal .ert-pulse-summary-tip {
   margin: var(--ert-gap-md) 0;
   padding: var(--ert-pad-sm) var(--ert-pad-md);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--ert-control-radius);
   font-size: 0.9em;
   color: var(--text-muted);
   line-height: 1.45;
 }
 
 /* Processing details: the box that lists a run's errors and warnings when it ends. */
-.ert-scene-analysis-modal .ert-pulse-summary {
+.ert-scene-analysis-modal :is(.ert-pulse-summary, .ert-pulse-summary-list, .ert-pulse-summary-item) {
   display: flex;
   flex-direction: column;
+}
+
+.ert-scene-analysis-modal .ert-pulse-summary {
   gap: var(--ert-gap-md);
   margin-top: var(--ert-gap-md);
   padding: var(--ert-pad-md) var(--ert-pad-lg);
@@ -175,9 +159,6 @@
   margin: 0;
   font-size: 0.8rem;
   font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--text-muted);
 }
 
 .ert-scene-analysis-modal .ert-pulse-summary-stats {
@@ -197,10 +178,6 @@
   color: var(--ert-alert-critical-color);
 }
 
-.ert-scene-analysis-modal .ert-pulse-summary-warning {
-  color: var(--ert-alert-warning-color);
-}
-
 .ert-scene-analysis-modal .ert-pulse-summary-icon {
   display: inline-flex;
 }
@@ -211,20 +188,16 @@
 }
 
 .ert-scene-analysis-modal .ert-pulse-summary-list {
-  display: flex;
-  flex-direction: column;
   gap: var(--ert-gap-sm);
   max-height: 320px;
   overflow-y: auto;
 }
 
 .ert-scene-analysis-modal .ert-pulse-summary-item {
-  display: flex;
-  flex-direction: column;
   gap: var(--ert-gap-xs);
   padding: var(--ert-pad-xs) var(--ert-pad-sm);
   border-left: 3px solid var(--ert-alert-critical-color);
-  border-radius: 8px;
+  border-radius: var(--ert-control-radius);
   background: var(--ert-alert-critical-bg);
   line-height: 1.45;
 }
@@ -256,45 +229,43 @@
   overflow-wrap: anywhere;
 }
 
-/* In the live list a warning keeps its amber text. */
+.ert-scene-analysis-modal .ert-pulse-summary-warning,
 .ert-scene-analysis-modal .ert-pulse-warning-item .ert-pulse-issue-title,
 .ert-scene-analysis-modal .ert-pulse-warning-item .ert-pulse-issue-detail {
   color: var(--ert-alert-warning-color);
 }
 
-/* ert-glass-card base consolidated in base.css */
-
 .ert-gossamer-score-modal .ert-glass-card {
   padding: var(--ert-pad-sm) var(--ert-pad-loose);
 }
 
-/* Height-safe shells for tall modals */
+/* The Instrument Panel stack and modal container supply the column and scrolling. */
 .ert-manuscript-modal,
 .ert-gossamer-processing-modal {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-lg);
   max-height: 92vh;
-  min-height: 0;
+  overflow-x: hidden;
+  contain: paint;
 }
 
 .ert-manuscript-modal {
-  overflow-y: auto;
-  overflow-x: hidden;
   scrollbar-gutter: stable;
-  overscroll-behavior: contain;
-  contain: paint;
-}
-
-.ert-gossamer-processing-modal {
-  overflow-y: auto;
-  overflow-x: hidden;
-  overscroll-behavior: contain;
-  contain: paint;
 }
 
 /* Planetary Time Modal */
+.ert-planetary-modal-result-row,
 .ert-planetary-modal-result {
+  display: flex;
+  align-items: center;
+  gap: var(--ert-gap-cozy);
+}
+
+.ert-planetary-modal-result-row {
+  margin-top: var(--ert-gap-roomy);
+}
+
+.ert-planetary-modal-result {
+  flex: 1;
+  justify-content: center;
   margin-top: 0;
   font-weight: 700;
   font-size: 1.15rem;
@@ -303,22 +274,17 @@
   color: var(--text-normal);
   background: var(--background-secondary);
   padding: var(--ert-pad-sm) var(--ert-pad-md);
-  border-radius: var(--ert-control-radius);
-  border: 1px solid var(--background-modifier-border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--ert-gap-cozy);
 }
 
 .ert-planetary-modal .setting-item {
+  --ert-planetary-icon-column: var(--size-4-5, var(--size-4-4));
   border-top: none;
   border-bottom: none;
   padding: var(--ert-pad-sm) 0;
 }
 
 .ert-planetary-modal .setting-item + .setting-item {
-  border-top: 1px solid var(--background-modifier-border);
+  border-top: 1px solid var(--ert-panel-border);
 }
 
 .ert-planetary-direction {
@@ -326,7 +292,7 @@
   align-items: center;
   gap: var(--ert-gap-2xs);
   padding: var(--ert-gap-2xs);
-  border: 1px solid var(--background-modifier-border);
+  border: 1px solid var(--ert-panel-border);
   border-radius: var(--radius-m);
   background: var(--background-secondary);
 }
@@ -338,13 +304,12 @@
   border-radius: var(--radius-s);
   background: transparent;
   color: var(--text-muted);
-  font-size: var(--font-ui-small);
+  font-size: var(--ert-control-font-size);
   font-weight: var(--font-medium);
   cursor: pointer;
 }
 
-.ert-planetary-direction-button:hover,
-.ert-planetary-direction-button.is-active {
+.ert-planetary-direction-button:is(:hover, .is-active) {
   background: var(--interactive-accent);
   color: var(--text-on-accent);
 }
@@ -354,8 +319,21 @@
   gap: var(--ert-gap-sm);
 }
 
+/* Move controls below their labels before wrapping the Earth inputs themselves. */
+.ert-planetary-modal .setting-item:has(> .setting-item-control > .ert-planetary-direction),
+.ert-planetary-modal-inputs .ert-planetary-earth-input-setting {
+  flex-wrap: wrap;
+  row-gap: var(--ert-gap-sm);
+}
+
+.ert-planetary-earth-input-setting > .setting-item-info {
+  flex-basis: var(--ert-input-width-md);
+}
+
 .ert-planetary-modal-inputs .ert-planetary-earth-input-setting .setting-item-control {
-  flex-wrap: nowrap;
+  flex: 0 0 max-content;
+  max-width: 100%;
+  margin-inline-start: auto;
   justify-content: flex-end;
   align-items: center;
 }
@@ -371,26 +349,29 @@
   gap: var(--ert-gap-sm);
 }
 
-.ert-planetary-modal-inputs .ert-planetary-input-setting .setting-item-info {
+.ert-planetary-modal-inputs :is(.ert-planetary-input-setting, .ert-planetary-time-input-setting) > .setting-item-info {
   width: 100%;
   margin-inline-end: 0;
 }
 
-.ert-planetary-modal-inputs .ert-planetary-input-setting .setting-item-control {
+.ert-planetary-modal-inputs .ert-planetary-input-setting .setting-item-control,
+.ert-planetary-field-row {
   width: 100%;
   justify-content: flex-end;
   align-items: flex-start;
 }
 
+.ert-planetary-field-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ert-gap-xs);
+  min-width: 0;
+}
+
 .ert-planetary-modal-inputs .ert-planetary-time-input-setting {
-  --ert-planetary-time-select-width: calc(var(--ert-input-width-3digit) + var(--ert-gap-sm));
-  --ert-planetary-time-control-width: calc(
-    var(--size-4-5, var(--size-4-4)) + var(--ert-gap-2xs) + var(--ert-planetary-time-select-width)
-    + var(--ert-gap-xs)
-    + var(--size-4-5, var(--size-4-4)) + var(--ert-gap-2xs) + var(--ert-planetary-time-select-width)
-  );
+  --ert-planetary-time-field-width: calc(var(--ert-planetary-icon-column) + var(--ert-gap-2xs) + var(--ert-input-width-3digit) + var(--ert-gap-sm));
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--ert-planetary-time-control-width);
+  grid-template-columns: minmax(0, 1fr) calc(2 * var(--ert-planetary-time-field-width) + var(--ert-gap-xs));
   align-items: flex-start;
   gap: 0 var(--ert-gap-xl);
   width: 100%;
@@ -398,74 +379,41 @@
   box-sizing: border-box;
 }
 
-.ert-planetary-modal-inputs .ert-planetary-time-input-setting > .setting-item-info {
-  grid-column: 1;
+.ert-planetary-time-input-setting > :is(.setting-item-info, .setting-item-control) {
   grid-row: 1;
-}
-
-.ert-planetary-modal-inputs .ert-planetary-time-input-setting > .setting-item-control {
-  grid-column: 2;
-  grid-row: 1;
-  gap: var(--ert-gap-xs);
-}
-
-.ert-planetary-field-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: flex-start;
-  gap: var(--ert-gap-xs);
-  width: 100%;
   min-width: 0;
-}
-
-.ert-planetary-modal-inputs .ert-planetary-time-input-setting .setting-item-info {
-  min-width: 0;
-  width: 100%;
   max-width: none;
-  margin-inline-end: 0;
 }
 
-.ert-planetary-modal-inputs .ert-planetary-time-input-setting .setting-item-description {
+.ert-planetary-time-input-setting > .setting-item-info {
+  grid-column: 1;
+}
+
+.ert-planetary-time-input-setting .setting-item-description {
   white-space: normal;
   overflow-wrap: anywhere;
 }
 
-.ert-planetary-modal-inputs .ert-planetary-time-input-setting .setting-item-control {
-  width: auto;
-  min-width: 0;
-  max-width: none;
-}
-
-.ert-planetary-modal-inputs .ert-planetary-time-input-setting .ert-planetary-field-row {
+/* The time control is itself the field row. The date control wraps a separate row. */
+.ert-planetary-modal-inputs .ert-planetary-time-input-setting > .ert-planetary-field-row {
   grid-column: 2;
-  grid-row: 1;
   justify-self: end;
   width: auto;
   flex-wrap: nowrap;
-  justify-content: flex-end;
+  gap: var(--ert-gap-xs);
 }
 
-.ert-planetary-modal-inputs .ert-planetary-time-input-setting .ert-planetary-field {
-  --ert-planetary-field-width: calc(var(--ert-planetary-icon-column) + var(--ert-gap-2xs) + var(--ert-planetary-time-select-width));
+.ert-planetary-time-input-setting .ert-planetary-field {
+  --ert-planetary-field-width: var(--ert-planetary-time-field-width);
   max-width: var(--ert-planetary-field-width);
 }
 
-.ert-planetary-modal-inputs .ert-planetary-time-input-setting .ert-planetary-field__select {
-  /* Fill the grid cell instead of a fixed ch width. A fixed ch resolves
-     against the select's own (smaller) font, rendering the box narrower than
-     the cell (sized in the field font) and leaving dead space on the right —
-     on the Minute field that gap stops the cluster reaching the Convert
-     button's right margin. Filling the cell makes the select edge meet the
-     field edge (matches the date-field fix above). */
-  width: 100%;
-  min-width: 0;
+.ert-planetary-time-input-setting .ert-planetary-field__select {
   max-width: 100%;
   box-sizing: border-box;
 }
 
 .ert-planetary-field {
-  --ert-planetary-icon-column: var(--size-4-5, var(--size-4-4));
   display: grid;
   grid-template-columns: var(--ert-planetary-icon-column) minmax(0, 1fr);
   grid-template-areas:
@@ -535,9 +483,9 @@
 /* Match date and time inputs to the same theme style */
 .ert-planetary-modal input[type="date"],
 .ert-planetary-modal input[type="time"] {
-  background-color: var(--background-modifier-form-field);
-  color: var(--text-normal);
-  border: 1px solid var(--background-modifier-border);
+  background-color: var(--ert-control-bg);
+  color: var(--ert-control-color);
+  border: 1px solid var(--ert-control-border);
   border-radius: var(--input-radius);
   padding: var(--size-2-3) var(--size-4-3);
   font-size: var(--font-ui-medium);
@@ -547,18 +495,6 @@
 .theme-dark .ert-planetary-modal input[type="time"]::-webkit-calendar-picker-indicator {
   filter: invert(0.7);
   opacity: 0.7;
-}
-
-.ert-planetary-modal-result-row {
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-cozy);
-  margin-top: 18px;
-}
-
-.ert-planetary-modal-result-row .ert-planetary-modal-result {
-  flex: 1;
-  margin-top: 0;
 }
 
 .ert-planetary-result-icon {
@@ -994,80 +930,83 @@
   overflow-x: hidden;
 }
 
-/* Gossamer / Pulse modal overrides */
-.ert-gossamer-score-modal .ert-pulse-progress-body {
-  gap: var(--ert-gap-cozy);
-  margin-top: 12px;
-}
-
-.ert-gossamer-score-modal .ert-pulse-progress-card {
-  padding: var(--ert-pad-md) var(--ert-pad-roomy);
-  gap: var(--ert-gap-md);
-}
-
+/* Gossamer processing */
 .ert-gossamer-proc-info-section,
 .ert-gossamer-proc-status-section {
-  margin-bottom: 20px;
+  margin-bottom: var(--ert-gap-xl);
 }
-
-/* gossamer section title uses the shared section-title pattern */
 
 .ert-gossamer-proc-manuscript-info {
-  margin-top: 12px;
+  margin-top: var(--ert-gap-md);
 }
 
+.ert-scene-analysis-modal .ert-pulse-summary-title,
 .ert-scene-text-send__label,
 .ert-gossamer-proc-stat-label {
-  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--text-muted);
 }
 
+.ert-scene-text-send__label,
+.ert-gossamer-proc-stat-label {
+  font-size: 0.75rem;
+}
+
+.ert-gossamer-proc-beat-system-info,
 .ert-gossamer-proc-stat-value {
-  font-size: 1.2rem;
   font-weight: 600;
   color: var(--text-normal);
+}
+
+.ert-gossamer-proc-stat-value {
+  font-size: 1.2rem;
+}
+
+.ert-gossamer-proc-status-text,
+.ert-gossamer-proc-api-status {
+  display: flex;
+  align-items: center;
+}
+
+.ert-gossamer-proc-status-text,
+.ert-gossamer-proc-api-status,
+.ert-gossamer-proc-repeat-note,
+.ert-gossamer-proc-cache-timer {
+  font-size: 13px;
 }
 
 .ert-gossamer-proc-status-text {
   padding: var(--ert-pad-cozy) var(--ert-pad-sm);
   background-color: var(--background-secondary);
   border-radius: 4px;
-  font-size: 13px;
   color: var(--text-normal);
   min-height: 40px;
-  display: flex;
-  align-items: center;
+}
+
+.ert-gossamer-proc-api-status,
+.ert-gossamer-proc-repeat-note {
+  color: var(--text-muted);
 }
 
 .ert-gossamer-proc-api-status {
-  margin-top: 8px;
   padding: 0 var(--ert-gap-2xs);
-  font-size: 13px;
-  color: var(--text-muted);
   min-height: 0;
-  display: flex;
-  align-items: center;
 }
 
-/* Repeat-reading note on the run confirmation: this signal was already scored
-   on the same unchanged manuscript this session. */
-.ert-gossamer-proc-repeat-note {
-  margin-top: var(--ert-pad-xs);
-  font-size: 13px;
-  color: var(--text-muted);
+.ert-gossamer-proc-api-status,
+.ert-gossamer-proc-repeat-note,
+.ert-gossamer-proc-cache-timer {
+  margin-top: var(--ert-gap-sm);
 }
 
 /* Cache-window countdown shown after a successful run — nudges the author to
    score the remaining signals while the manuscript prefix is still cached. */
 .ert-gossamer-proc-cache-timer {
-  margin-top: var(--ert-pad-xs);
   padding: var(--ert-pad-tight) var(--ert-pad-cozy);
   border: 1px dashed color-mix(in srgb, var(--interactive-accent) 45%, var(--background-modifier-border));
-  border-radius: var(--ert-radius-sm, 8px);
+  border-radius: var(--ert-control-radius);
   background: color-mix(in srgb, var(--interactive-accent) 8%, transparent);
-  font-size: 13px;
   font-family: var(--font-monospace);
   color: var(--text-normal);
 }
@@ -1085,7 +1024,6 @@
 
 .ert-gossamer-proc-error-icon {
   flex: 0 0 auto;
-  color: var(--text-error);
   line-height: 1;
 }
 
@@ -1118,9 +1056,7 @@
 }
 
 .ert-gossamer-proc-beat-system-info {
-  font-weight: 600;
-  color: var(--text-normal);
-  margin-bottom: 12px;
+  margin-bottom: var(--ert-gap-md);
 }
 
 .ert-gossamer-score-modal {

@@ -789,7 +789,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--ert-gap-roomy);
-  margin-top: 16px;
+  margin-top: var(--ert-gap-lg);
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -803,12 +803,12 @@
   overflow: visible;
 }
 
-.ert-pulse-progress-container {
+.ert-pulse-progress-container,
+.ert-pulse-progress-bg {
   width: 100%;
 }
 
 .ert-pulse-progress-bg {
-  width: 100%;
   height: 8px;
   background: rgba(255, 255, 255, 0.06);
   border-radius: 4px;
@@ -818,23 +818,13 @@
 .ert-pulse-progress-bar {
   height: 100%;
   width: var(--progress-width, 0%);
-  --_progress-glow: var(--ert-color-amber);
-  background: linear-gradient(90deg, var(--_progress-glow), #ff5e00);
+  background: linear-gradient(90deg, var(--ert-color-amber), #ff5e00);
   border-radius: 4px;
   transition: width 0.3s ease-out;
-  box-shadow: 0 0 10px color-mix(in srgb, var(--_progress-glow) 30%, transparent);
 }
 
 .ert-pulse-progress-bar.ert-progress-complete {
-  --_progress-glow: #31d47b;
-  background: linear-gradient(90deg, var(--_progress-glow), #0fb069);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--_progress-glow) 45%, transparent);
-}
-
-.ert-pulse-progress-bar.ert-progress-error {
-  /* Scene Analysis supplies the error bar color below. */
-  --_progress-glow: #d7263d;
-  box-shadow: 0 0 12px color-mix(in srgb, var(--_progress-glow) 45%, transparent);
+  background: linear-gradient(90deg, #31d47b, #0fb069);
 }
 
 .ert-pulse-progress-text {
@@ -842,14 +832,6 @@
   font-family: var(--font-monospace);
   font-size: 0.9rem;
   color: var(--text-muted);
-}
-
-.ert-pulse-status-text {
-  text-align: center;
-  font-size: 0.95rem;
-  color: var(--text-normal);
-  min-height: 1.5em;
-  font-weight: 500;
 }
 
 .ert-pulse-error-list {
@@ -867,14 +849,10 @@
   border-left: 3px solid var(--text-error);
 }
 
-.ert-pulse-error-list.ert-hidden {
-  display: none;
-}
-
 .ert-pulse-error-header {
   font-weight: 600;
   color: var(--text-error);
-  margin-bottom: 4px;
+  margin-bottom: var(--ert-gap-xs);
 }
 
 .ert-pulse-error-item {
@@ -925,7 +903,8 @@
   gap: var(--ert-gap-xs) var(--ert-gap-md);
 }
 
-.ert-pulse-run-line .ert-pulse-status-text {
+.ert-pulse-status-text {
+  color: var(--text-normal);
   font-size: 1rem;
   font-weight: var(--font-semibold);
   text-align: start;

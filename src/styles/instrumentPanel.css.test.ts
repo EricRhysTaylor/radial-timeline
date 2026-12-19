@@ -79,6 +79,51 @@ describe('Instrument Panel scope and page previews', () => {
         expect(paint(manuscript, 'ert-progress-complete')).toContain('linear-gradient');
     });
 
+    it('keeps processing status colors and summary stripes distinct', () => {
+        const scene = modalChain('theme-dark', ['ert-modal--scene-analysis-processing'], ['ert-scene-analysis-modal']);
+        for (const [state, tone] of [['warning', 'warning'], ['error', 'critical']]) {
+            const status = [...scene, cascadeNode('div', 'ert-pulse-run-line'),
+                cascadeNode('div', 'ert-pulse-status-text', `ert-${state}-text`)];
+            expect(cascade(status, ['color']).won.color).toContain(`var(--text-${state}`);
+            const item = [...scene, cascadeNode('div', 'ert-glass-card', 'ert-pulse-summary'),
+                cascadeNode('div', 'ert-pulse-summary-list'),
+                cascadeNode('div', 'ert-pulse-summary-item', `ert-pulse-summary-item-${state}`)];
+            expect(cascade(item, ['border-left-color', 'background']).won).toEqual({
+                'border-left-color': `var(--ert-alert-${tone}-color)`, background: `var(--ert-alert-${tone}-bg)`,
+            });
+        }
+    });
+
+    it('keeps Gossamer stats flexible and the processing bar flat', () => {
+        const card = modalChain('theme-light', ['ert-modal--gossamer-processing'], ['ert-gossamer-processing-modal'],
+            ['ert-pulse-progress-body'], ['ert-glass-card', 'ert-pulse-progress-card']);
+        const stats = [...card, cascadeNode('div', 'ert-gossamer-proc-stats')];
+        expect(cascade(stats, ['flex-wrap', 'gap']).won).toEqual({ 'flex-wrap': 'wrap', gap: 'var(--ert-gap-3xs)' });
+        const bar = [...card, cascadeNode('div', 'ert-pulse-progress-bg'), cascadeNode('div', 'ert-pulse-progress-bar')];
+        expect(cascade(bar, ['box-shadow', 'transition']).won).toEqual({
+            'box-shadow': 'none', transition: 'width 0.12s linear',
+        });
+    });
+
+    it('lets planetary date fields wrap and keeps the hour and minute together', () => {
+        const inputs = modalChain('theme-light', ['ert-modal--planetary-time'], ['ert-planetary-modal'], ['ert-planetary-modal-inputs']);
+        const earth = [...inputs, cascadeNode('div', 'setting-item', 'ert-planetary-earth-input-setting')];
+        expect(cascade(earth, ['flex-wrap']).won['flex-wrap']).toBe('wrap');
+        const controls = [...earth, cascadeNode('div', 'setting-item-control')];
+        expect(cascade(controls, ['flex-wrap', 'max-width']).won).toEqual({ 'flex-wrap': 'wrap', 'max-width': '100%' });
+        const date = [...inputs, cascadeNode('div', 'setting-item', 'ert-planetary-input-setting'),
+            cascadeNode('div', 'setting-item-control'), cascadeNode('div', 'ert-planetary-field-row')];
+        const time = [...inputs, cascadeNode('div', 'setting-item', 'ert-planetary-time-input-setting'),
+            cascadeNode('div', 'setting-item-control', 'ert-planetary-field-row')];
+        expect(cascade(date, ['flex-wrap']).won['flex-wrap']).toBe('wrap');
+        expect(cascade(time, ['flex-wrap', 'grid-column', 'gap']).won).toEqual({
+            'flex-wrap': 'nowrap', 'grid-column': '2', gap: 'var(--ert-gap-xs)',
+        });
+        const field = cascadeNode('div', 'ert-planetary-field');
+        expect(cascade([...date, field], ['max-width']).won['max-width']).toBeUndefined();
+        expect(cascade([...time, field], ['max-width']).won['max-width']).toBe('var(--ert-planetary-field-width)');
+    });
+
     it('preserves Inquiry context, target and compromised citation colors', () => {
         const head = (...flags: string[]) => cascade([
             cascadeNode('svg', 'ert-inquiry-svg'),

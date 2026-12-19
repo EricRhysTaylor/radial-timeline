@@ -25,10 +25,11 @@ function barWidth(job: AiJobSnapshot): string {
 type TodayEls = Record<'block' | 'label' | 'total' | 'calls' | 'bar' | 'restPart' | 'runPart' | 'legend' | 'restKey' | 'runKey' | 'caveat', HTMLElement>;
 
 /**
- * The status bar icon for running AI jobs, and the panel a click opens.
+ * The AI activity shortcut, live progress and the panel a click opens.
  * It keeps no state of its own about runs: it draws what AiActivity holds.
  */
 export class AiActivityStatusBar {
+    private aiEnabled = false;
     private chipEl: HTMLElement | null = null;
     private ringEl: SVGElement | null = null;
     private labelEl: HTMLElement | null = null;
@@ -55,6 +56,7 @@ export class AiActivityStatusBar {
         chip.setAttr('role', 'button');
         chip.setAttr('tabindex', '0');
         chip.setAttr('aria-haspopup', 'dialog');
+        chip.setAttr('aria-expanded', 'false');
         const ring = chip.createSvg('svg', {
             cls: 'ert-ai-activity-ring',
             attr: { viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }
@@ -81,6 +83,7 @@ export class AiActivityStatusBar {
             if (event.key === 'Escape' && this.panelEl) this.closePanel();
         });
 
+        this.aiEnabled = this.plugin.settings.enableAiSceneAnalysis === true;
         this.unsubscribe = this.activity.onChange(() => this.render());
         this.render();
     }
@@ -95,7 +98,15 @@ export class AiActivityStatusBar {
         this.labelEl = null;
     }
 
-    /** Opens the panel; the command uses it when nothing is running and no icon shows. */
+    /** Settings saves are frequent. Only the AI switch changes the shortcut. */
+    settingsChanged(): void {
+        const enabled = this.plugin.settings.enableAiSceneAnalysis === true;
+        if (enabled === this.aiEnabled) return;
+        this.aiEnabled = enabled;
+        this.renderChip();
+    }
+
+    /** The command can also open the panel when AI is off. */
     openPanel(): void {
         if (this.panelEl || !this.chipEl) return;
         const doc = this.chipEl.ownerDocument;
@@ -214,7 +225,8 @@ export class AiActivityStatusBar {
     private renderChip(): void {
         const chip = this.chipEl;
         if (!chip || !this.ringEl || !this.labelEl) return;
-        const view = buildChipView(this.activity.running(), this.activity.unseen());
+        const view = buildChipView(this.activity.running(), this.activity.unseen(), this.aiEnabled);
+        chip.toggleClass('is-idle', view.state === 'idle');
         chip.toggleClass('is-running', view.state === 'running');
         chip.toggleClass('is-stopped', view.state === 'stopped');
         if (view.state === 'hidden') {

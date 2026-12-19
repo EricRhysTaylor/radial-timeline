@@ -10,6 +10,7 @@
   cursor: pointer;
 }
 
+.status-bar-item.ert-ai-activity-chip.is-idle,
 .status-bar-item.ert-ai-activity-chip.is-running,
 .status-bar-item.ert-ai-activity-chip.is-stopped {
   display: inline-flex;
@@ -49,6 +50,15 @@
   transform: rotate(-90deg);
   stroke-dasharray: var(--ert-ai-ring-fill, 22) 100;
   transition: stroke-dasharray 0.4s ease-out;
+}
+
+/* A quiet, empty ring while idle. Only active runs show progress. */
+.ert-ai-activity-chip.is-idle .ert-ai-activity-ring__arc {
+  display: none;
+}
+
+.ert-ai-activity-chip.is-idle .ert-ai-activity-ring__track {
+  opacity: 0.7;
 }
 
 /* A counted run: the arc is as long as the run has got, and breathes. */

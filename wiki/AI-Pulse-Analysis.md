@@ -13,7 +13,7 @@ Pulse analyzes each scene with its previous and next scenes, then saves grades a
 
 ## AI activity and Stop
 
-Click the AI activity icon or run **Show AI activity** from the command palette. The panel shows active jobs, including Pulse, and the last run. When two jobs run at once, each counts only its own requests. Use **Open window** to return to a running job. **Stop** prevents further requests. Your provider may still charge for work already sent.
+When AI is on, click **AI activity** in the bottom status bar. During a run, the same button shows progress. You can also run **AI activity** from the command palette. The panel shows active jobs, including Pulse, and the last run. When two jobs run at once, each counts only its own requests. Use **Open window** to return to a running job. **Stop** prevents further requests. Your provider may still charge for work already sent.
 
 **Today** estimates what you’ve spent in this vault on this device. It includes individual requests as well as batches. The total survives a restart and starts over at local midnight. A reply that comes back after **Stop** still counts toward the run that sent it.
 

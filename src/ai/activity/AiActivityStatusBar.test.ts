@@ -1,6 +1,6 @@
 /*
- * The status bar icon and its panel, as an author meets them: nothing while
- * no AI job runs, the job and its count while one does, a panel with Stop and
+ * The status bar icon and its panel, as an author meets them: an idle button
+ * while AI is enabled, the job and its count while one does, a panel with Stop and
  * Open window on a click, and a stop that stays until it has been looked at.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,7 +17,7 @@ import { AiActivityStatusBar } from './AiActivityStatusBar';
 
 interface LogFile { path: string; stat: { mtime: number } }
 
-function setup(logs: LogFile[] = [], settingsCanOpen = true) {
+function setup(logs: LogFile[] = [], settingsCanOpen = true, enabled = true) {
     let now = 10_000;
     const activity = new AiActivity(() => now);
     const body = new FakeElement('body');
@@ -28,6 +28,7 @@ function setup(logs: LogFile[] = [], settingsCanOpen = true) {
     /** What Obsidian's settings were asked to show, in order. */
     const settings: string[] = [];
     const plugin = {
+        settings: { enableAiSceneAnalysis: enabled },
         addStatusBarItem: () => chip,
         registerDomEvent: (el: FakeElement, type: string, listener: (event?: unknown) => void) => el.addEventListener(type, listener),
         registerInterval: (id: number) => id,
@@ -48,17 +49,54 @@ function setup(logs: LogFile[] = [], settingsCanOpen = true) {
         if (!hit) throw new Error(`No "${label}" button in the panel: ${panel()?.content ?? 'panel closed'}`);
         return hit;
     };
-    return { activity, bar, chip, doc, body, panel, panelButtons, plainButton, opened, settings, advance: (ms: number) => { now += ms; } };
+    return { plugin, activity, bar, chip, doc, body, panel, panelButtons, plainButton, opened, settings, advance: (ms: number) => { now += ms; } };
 }
 
 describe('AI activity icon in the status bar', () => {
     beforeEach(() => { resetFakeDom(); });
 
-    it('shows nothing while no AI job runs', () => {
-        const { chip } = setup();
+    it('opens from the status bar before the first job when AI is on', () => {
+        const { chip, panel } = setup();
+        expect(chip.hasClass('is-idle')).toBe(true);
+        chip.click();
+        expect(panel()?.content).toContain('No AI job is running.');
+        chip.click();
+        expect(panel()).toBeNull();
         expect(chip.hasClass('is-running')).toBe(false);
         expect(chip.hasClass('is-stopped')).toBe(false);
+        expect(chip.content).toBe('AI activity');
+    });
+
+    it('follows the AI setting without waiting for a job or a reload', () => {
+        const { bar, chip, plugin, panel } = setup([], true, false);
+        expect(chip.hasClass('is-idle')).toBe(false);
         expect(chip.content).toBe('');
+        plugin.settings.enableAiSceneAnalysis = true;
+        bar.settingsChanged();
+        expect(chip.hasClass('is-idle')).toBe(true);
+        expect(chip.content).toBe('AI activity');
+        plugin.settings.enableAiSceneAnalysis = false;
+        bar.settingsChanged();
+        expect(chip.hasClass('is-idle')).toBe(false);
+        expect(chip.content).toBe('');
+        bar.openPanel();
+        expect(panel()?.content).toContain('No AI job is running.');
+        bar.closePanel();
+    });
+
+    it('keeps Stop accessible while a job winds down after AI is disabled', () => {
+        const { bar, chip, plugin, activity, plainButton } = setup();
+        const stop = vi.fn();
+        const job = activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'], stop });
+        plugin.settings.enableAiSceneAnalysis = false;
+        bar.settingsChanged();
+        expect(chip.hasClass('is-running')).toBe(true);
+        chip.click();
+        plainButton('Stop').click();
+        expect(stop).toHaveBeenCalledOnce();
+        job.end('stopped');
+        expect(chip.content).toBe('');
+        bar.closePanel();
     });
 
     it('names the running job and fills the ring by its count', () => {
@@ -72,7 +110,7 @@ describe('AI activity icon in the status bar', () => {
         expect(ring.cssProps['--ert-ai-ring-fill']).toBe('25');
         job.end('finished');
         expect(chip.hasClass('is-running')).toBe(false);
-        expect(chip.content).toBe('');
+        expect(chip.content).toBe('AI activity');
     });
 
     it('circles for a one-call job', () => {
@@ -193,7 +231,7 @@ describe('AI activity icon in the status bar', () => {
 
         chip.click();
         expect(chip.hasClass('is-stopped')).toBe(false);
-        expect(chip.content).toBe('');
+        expect(chip.content).toBe('AI activity');
     });
 
     it('the command opens the panel with nothing running, and says what ran last', () => {

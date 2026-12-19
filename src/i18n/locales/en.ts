@@ -1056,7 +1056,7 @@ export const en = {
         planetaryTimeCalculator: 'Planetary time calculator',
         gossamerScoreManager: 'Gossamer score manager',
         gossamerAnalysis: 'Gossamer analysis',
-        showAiActivity: 'Show AI activity',
+        showAiActivity: 'AI activity',
         authorProgressReport: 'Author progress report (APR)',
         exportTimelineImage: 'Timeline image export (SVG / PNG)',
         assignSceneTime: 'Scene time assignment',

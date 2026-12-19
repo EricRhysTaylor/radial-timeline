@@ -1912,6 +1912,7 @@ export default class RadialTimelinePlugin extends Plugin {
         }
         this.communityMailbox?.settingsChanged();
         this.deskLamps?.settingsChanged();
+        this.aiActivityStatusBar?.settingsChanged();
         if (!noticeable) return;
         this.searchState.options = readTimelineSearchSettings(this.settings.timelineSearch);
         this.setCSSColorVariables();
@@ -1936,6 +1937,7 @@ export default class RadialTimelinePlugin extends Plugin {
         }
         this.communityMailbox?.settingsChanged();
         this.deskLamps?.settingsChanged();
+        this.aiActivityStatusBar?.settingsChanged();
         // Single chokepoint for the blocked state. Every save path in the
         // plugin — including the fire-and-forget `void plugin.saveSettings()`
         // sites — funnels through here, so latching it off here is what makes

@@ -175,3 +175,10 @@
   color: var(--text-normal);
   background: var(--background-modifier-hover);
 }
+
+/* Keep the floating panel below the navigator when it occupies the first row. */
+@container ert-studio (max-width: 719px) {
+  .ert-studio[data-details-open="true"] .ert-studio__details {
+    grid-area: main;
+  }
+}

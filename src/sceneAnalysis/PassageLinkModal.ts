@@ -1,5 +1,6 @@
 import { ButtonComponent, DropdownComponent, setIcon, type TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
+import { describeBatchStop } from '../ai/runtime/batchGuard';
 import { t, tCount } from '../i18n';
 import { ErtModal } from '../ui/ErtModal';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
@@ -49,7 +50,7 @@ type Single = { saved: SavedPassages; lines?: PulseLines; pinned: () => boolean 
 /** The only writable output is passage metadata. No analysis command is invoked. */
 export class PassageLinkModal extends ErtModal {
     private closed = false;
-    private running = false;
+    private stopLookup?: () => void;
     private stopped = false;
     private readonly current: () => boolean;
     private readonly plugin: RadialTimelinePlugin;
@@ -77,11 +78,8 @@ export class PassageLinkModal extends ErtModal {
         const state = intro.createDiv({ cls: 'ert-passage-disclosure', text: t('sceneAnalysis.links.scanning'), attr: { role: 'status' } });
         const controls = this.mountActions();
         const cancel = new ButtonComponent(controls).setButtonText(t('ui.sceneDetails.cancelLookup')).onClick(() => {
-            if (!this.running) this.close();
-            else {
-                this.stopped = true;
-                cancel.setDisabled(true).setButtonText(t('sceneAnalysis.links.stopping'));
-            }
+            if (this.stopLookup) this.stopLookup();
+            else this.close();
         });
         const scan = this.single
             ? (this.single.lines && this.single.saved.files.current
@@ -150,7 +148,7 @@ export class PassageLinkModal extends ErtModal {
         };
         let statusEl: HTMLElement | undefined;
         let syncingKeys = false;
-        const picker = passagePicker(linking, plugin, () => !this.running && this.current(), (model, isLocal) => {
+        const picker = passagePicker(linking, plugin, () => !this.stopLookup && this.current(), (model, isLocal) => {
             choice = model;
             local = isLocal;
             if (!syncingKeys && statusEl && !statusEl.hidden && statusEl.textContent === t('sceneAnalysis.links.unavailable')) {
@@ -186,7 +184,7 @@ export class PassageLinkModal extends ErtModal {
                     syncingKeys = false;
                 }
                 if (!results) {
-                    if (!this.closed && !this.running && !this.current()) {
+                    if (!this.closed && !this.stopLookup && !this.current()) {
                         status.setText('');
                         status.hidden = true;
                         state.setText(t('ui.sceneDetails.locateChanged'));
@@ -217,7 +215,7 @@ export class PassageLinkModal extends ErtModal {
         const config = JSON.stringify(plugin.settings.aiSettings);
         const permission = pulsePermission(plugin);
         start.onClick(() => {
-            if (this.running || !selection().count) return;
+            if (this.stopLookup || !selection().count) return;
             if (!this.current() || (choice !== 'script' &&
                 (permission.aborted || !plugin.settings.enableAiSceneAnalysis || config !== JSON.stringify(plugin.settings.aiSettings)))) {
                 state.setText(t('ui.sceneDetails.locateChanged'));
@@ -231,8 +229,11 @@ export class PassageLinkModal extends ErtModal {
             }
             const methodLabel = picker.select.selectedOptions[0]?.text ?? '';
             const { jobs } = selection();
-            this.running = true;
             start.buttonEl.remove();
+            // The modal covers the status bar. Keep the panel reachable after a quick lookup, too.
+            if (choice !== 'script') {
+                new ButtonComponent(controls).setButtonText(t('ui.aiActivity.title')).onClick(() => plugin.showAiActivity());
+            }
             cancel.setButtonText(t('ui.sceneDetails.stopLookup'));
             body.empty();
             body.createEl('strong', { text: methodLabel });
@@ -246,11 +247,24 @@ export class PassageLinkModal extends ErtModal {
         const status = body.createDiv({ attr: { role: 'status' } });
         const valid = () => this.current() && (choice === 'script' ||
             (!permission.aborted && this.plugin.settings.enableAiSceneAnalysis && config === JSON.stringify(this.plugin.settings.aiSettings)));
-        const batch = new PassageBatch();
+        this.stopLookup = () => {
+            if (this.stopped) return;
+            this.stopped = true;
+            job?.markStopping();
+            if (!this.closed) cancel.setDisabled(true).setButtonText(t('sceneAnalysis.links.stopping'));
+        };
+        const job = choice === 'script' ? undefined : this.plugin.aiActivity.begin({
+            name: t('ui.aiActivity.jobNames.pulseLinks'),
+            features: ['PulseAnalysis'],
+            total: jobs.length,
+            stop: this.stopLookup
+        });
+        const batch = new PassageBatch(job?.id);
         let count = 0, failed = 0, fallback = 0, processed = 0, succeeded = 0;
         try {
             for (const saved of jobs) {
                 if (!valid()) break;
+                job?.setProgress(processed + 1);
                 status.setText(t('sceneAnalysis.links.working', { index: processed + 1, total: jobs.length, scene: saved.files.current!.basename }));
                 const result = await locatePassages(this.plugin, saved, choice, valid, batch).catch(() => undefined);
                 if (!valid() && !result) break;
@@ -263,7 +277,10 @@ export class PassageLinkModal extends ErtModal {
                 progress.value = ++processed;
             }
         } finally {
-            this.running = false;
+            this.stopLookup = undefined;
+            if (!valid()) job?.end('stopped');
+            else if (batch.stopReason) job?.end('stoppedItself', describeBatchStop(batch.stopReason), batch.stopReason);
+            else job?.end(processed === jobs.length && succeeded > 0 ? 'finished' : 'failed');
             // The links are saved; a view that fails to redraw must not leave the modal on Stopping.
             if (count) for (const view of this.plugin.getTimelineViews()) {
                 try { view.sceneDetails.refresh(); }
@@ -283,5 +300,8 @@ export class PassageLinkModal extends ErtModal {
         }
     }
 
-    onClose() { this.closed = true; }
+    onClose() {
+        this.closed = true;
+        this.stopLookup?.();
+    }
 }

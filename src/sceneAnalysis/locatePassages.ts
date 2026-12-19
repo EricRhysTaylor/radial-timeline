@@ -176,7 +176,10 @@ async function runLookup(plugin: RadialTimelinePlugin, file: TFile, saved: Saved
         start = new Date();
         let links: PassageLinks | undefined;
         try {
-            result = await client.run({ ...request, preparedEstimate: estimate, activityJobId: auto?.modal.activityJobId, shouldAbort: changed });
+            result = await client.run({
+                ...request, preparedEstimate: estimate, shouldAbort: changed,
+                activityJobId: auto?.modal.activityJobId ?? batch?.activityJobId
+            });
             if (result.aiStatus === 'success' && result.content) {
                 links = verifyPassages(input, extractJsonPayload(result.content));
             }

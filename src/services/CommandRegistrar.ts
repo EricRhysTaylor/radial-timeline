@@ -23,7 +23,7 @@ import { ManuscriptOptionsModal, ManuscriptModalResult, type ManuscriptExportOut
 import { PlanetaryTimeModal } from '../modals/PlanetaryTimeModal';
 import { openBookManager } from '../view/WelcomeScreen';
 import { BookDesignerModal } from '../modals/BookDesignerModal';
-import { CastAuditModal } from '../modals/CastReview';
+import { CastAuditModal } from '../modals/CastAuditModal';
 import { OnboardingModal } from '../modals/OnboardingModal';
 import { TimelineScaffoldModal } from '../modals/TimelineScaffoldModal';
 import { TimelineAuditModal } from '../modals/TimelineAuditModal';

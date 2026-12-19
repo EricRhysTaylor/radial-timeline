@@ -73,7 +73,7 @@ import { captureSpendFields, applySpendFields } from '../onboarding/sessionSpend
 import type { EntityKind } from '../utils/entityNotes';
 import type { BookProfile } from '../types/settings';
 import { ImportCast, possibleMatches } from '../cast/castReview';
-import { renderCastReview } from './CastReview';
+import { renderCastReview } from './CastAuditModal';
 import { t, tCount } from '../i18n';
 import { createModalBar } from '../ui/modalBar';
 

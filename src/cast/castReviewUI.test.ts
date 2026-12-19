@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FakeElement } from '../../../tests/mocks/fakeDom';
 import { ImportCast } from './castReview';
-import { renderCastReview } from '../modals/CastReview';
+import { renderCastReview } from '../modals/CastAuditModal';
 
 vi.mock('../../tests/mocks/obsidian', async original => ({
     ...await original<typeof import('obsidian')>(),

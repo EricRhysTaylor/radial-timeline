@@ -37,8 +37,8 @@ export class FakeWindow {
 export const fakeWindow = new FakeWindow();
 
 export class FakeElement {
-    /** Obsidian's `el.ownerDocument.win`. */
-    ownerDocument = { win: fakeWindow };
+    /** Obsidian's `el.ownerDocument.win`, and the document's focused element. */
+    ownerDocument = { win: fakeWindow, get activeElement(): FakeElement | null { return FakeElement.focused; } };
     parent: FakeElement | null = null;
     children: FakeElement[] = [];
     text = '';
@@ -97,7 +97,12 @@ export class FakeElement {
     createSvg(tag: string, options?: CreateOptions | string): FakeElement { return this.add(tag, options); }
     appendText(text: string): void { this.add('#text', { text }); }
     setText(text: string): void { this.text = text; this.children = []; }
-    empty(): void { this.children = []; this.text = ''; }
+    /** As in the DOM, a focused element that is removed no longer has focus. */
+    empty(): void {
+        if (FakeElement.focused && FakeElement.focused !== this && this.contains(FakeElement.focused)) FakeElement.focused = null;
+        this.children = [];
+        this.text = '';
+    }
     addClass(...names: string[]): void { this.classList.add(...names); }
     removeClass(...names: string[]): void { this.classList.remove(...names); }
     toggleClass(name: string, on: boolean): void { this.classList.toggle(name, on); }
@@ -144,6 +149,8 @@ export class FakeElement {
     /** The element that last took keyboard focus. */
     static focused: FakeElement | null = null;
     focus(): void { FakeElement.focused = this; }
+    /** The element a pointer is held down on: the DOM's `:active`. */
+    static pressed: FakeElement | null = null;
 
     /** Click a plain element button, as the author would: a disabled one can't be clicked. */
     click(): void {
@@ -153,11 +160,13 @@ export class FakeElement {
 
     /**
      * The first element under this one matching `.class`, `:scope > .class`,
-     * a bare tag name, or `[name="value"]` optionally after a tag name.
+     * a bare tag name, `tag:active`, or `[name="value"]` optionally after a tag name.
      */
     querySelector(selector: string): FakeElement | null {
         const byClass = /^\.([\w-]+)$/.exec(selector);
         if (byClass) return this.find(byClass[1])[0] ?? null;
+        const pressed = /^([a-z]+):active$/.exec(selector);
+        if (pressed) return this.all().find(el => el.tag === pressed[1] && el === FakeElement.pressed) ?? null;
         if (/^[a-z]+$/.test(selector)) return this.all().find(el => el.tag === selector) ?? null;
         const directClass = /^:scope\s*>\s*\.([\w-]+)$/.exec(selector);
         if (directClass) {
@@ -370,5 +379,6 @@ export function resetFakeDom(): void {
     notices.length = 0;
     FakeModal.opened = [];
     FakeElement.focused = null;
+    FakeElement.pressed = null;
     fakeWindow.reset();
 }

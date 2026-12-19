@@ -1000,6 +1000,8 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
       // A stop cuts the request; it is not an error. The log below still
       // records that the manuscript may have been sent.
       const stopped = modal.isStopRequested();
+      // Read before the window ends the job: the log below is this job's.
+      const activityJobId = modal.activityJobId;
       if (!stopped) {
         modal.apiCallError(result.error || t('gossamer.notices.aiResponseError'));
         modal.completeProcessing(false, t('ui.gossamerCommands.apiCallFailed'));
@@ -1012,7 +1014,7 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
       const providerForLog: Exclude<AIProviderId, 'none'> = result.provider === 'none' ? 'openai' : result.provider;
 
       const failureLog = await writeGossamerLog(plugin, {
-        activityJobId: modal.activityJobId,
+        activityJobId,
         status: 'error',
         provider: providerForLog,
         beatSystemLabel: beatSystemDisplayName,

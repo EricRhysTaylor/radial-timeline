@@ -373,6 +373,87 @@ describe('AI activity icon in the status bar', () => {
         expect(panel()).toBeNull();
     });
 
+    it('puts keyboard focus back where it was when a reply redraws the history', () => {
+        const { activity, chip, panel, advance } = setup();
+        // A request nine days ago, so the 7 days view has an earlier page.
+        activity.noteCallFinished(activity.noteCallSent('TimelineAuditAI'), { kind: 'local' });
+        advance(9 * 86_400_000);
+        const pulse = activity.begin({ name: 'Pulse', features: ['PulseAnalysis'] });
+        activity.linkLog(pulse.id, 'Radial Timeline/Logs/Pulse/a.md');
+        pulse.end('finished');
+        const job = activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'], total: 6, stop: vi.fn() });
+        const reply = () => activity.noteCallFinished(activity.noteCallSent('RuntimeAI', job.id), { kind: 'priced', costUSD: 0.01 });
+        chip.click();
+
+        const logArrow = () => panel()!.find('ert-ai-history__main')[0].children[1];
+        const before = logArrow();
+        before.focus();
+        reply();
+        // The row was drawn again; focus is on the same run's arrow.
+        expect(logArrow()).not.toBe(before);
+        expect(FakeElement.focused).toBe(logArrow());
+
+        panel()!.find('ert-ai-history__ranges')[0].children[1].click();
+        const earlier = () => panel()!.find('ert-ai-history__axis')[0].children[0];
+        earlier().focus();
+        reply();
+        expect(FakeElement.focused).toBe(earlier());
+
+        // Paging to the first page disables the arrow: the list beside it takes focus.
+        earlier().click();
+        expect(earlier().disabled).toBe(true);
+        expect(FakeElement.focused?.hasClass('ert-ai-history__list')).toBe(true);
+    });
+
+    it('gives focus back when a run starts or ends and the whole panel is drawn again', () => {
+        const { activity, chip, panel, advance } = setup();
+        activity.noteCallFinished(activity.noteCallSent('TimelineAuditAI'), { kind: 'local' });
+        advance(9 * 86_400_000);
+        chip.click();
+        const ranges = () => panel()!.find('ert-ai-history__ranges')[0].children;
+        const week = ranges()[1];
+        week.click();
+        week.focus();
+        const job = activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'], total: 6, stop: vi.fn() });
+        // The run's start drew new range buttons; focus is on the new "7 days".
+        expect(ranges()[1]).not.toBe(week);
+        expect(FakeElement.focused).toBe(ranges()[1]);
+
+        const earlier = () => panel()!.find('ert-ai-history__axis')[0].children[0];
+        const before = earlier();
+        before.focus();
+        job.end('finished');
+        expect(earlier()).not.toBe(before);
+        expect(FakeElement.focused).toBe(earlier());
+    });
+
+    it('leaves an arrow that is being pressed in place, so its click still lands', () => {
+        const { activity, chip, panel, advance } = setup();
+        activity.noteCallFinished(activity.noteCallSent('TimelineAuditAI'), { kind: 'local' });
+        advance(9 * 86_400_000);
+        const job = activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'], total: 6, stop: vi.fn() });
+        chip.click();
+        panel()!.find('ert-ai-history__ranges')[0].children[1].click();
+        const axis = () => panel()!.find('ert-ai-history__axis')[0];
+        const pressed = axis().children[0];
+        const range = axis().children[1].content;
+        expect(panel()?.content).toContain('0 requests');
+
+        FakeElement.pressed = pressed;
+        activity.noteCallFinished(activity.noteCallSent('RuntimeAI', job.id), { kind: 'priced', costUSD: 0.01 });
+        expect(axis().children[0]).toBe(pressed);
+        expect(panel()?.content).toContain('0 requests');
+
+        // The press ends in a click: it pages, and the reply held back is drawn.
+        // A tap on a touch screen still counts as pressed when its click arrives.
+        pressed.click();
+        FakeElement.pressed = null;
+        expect(axis().children[1].content).not.toBe(range);
+        axis().children[2].click();
+        expect(axis().children[1].content).toBe(range);
+        expect(panel()?.content).toContain('1 request');
+    });
+
     it('keeps the panel and the stopped icon when Settings cannot open', () => {
         const { activity, chip, panel, settings } = setup([], false);
         activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'], total: 14 }).end('stoppedItself', 'Stopped: the key was rejected.', 'auth');

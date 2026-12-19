@@ -12,6 +12,7 @@
 
 import { AiHistory, type HistoryRun } from './aiHistory';
 import type { BatchStopReason } from '../runtime/batchGuard';
+import { featureName } from '../runtime/featureCapabilities';
 import { addCallCost, addCallToRun, emptySpend, localDay, readStoredDay, type AiCallCost, type AiRunDayCost, type AiRunTotals, type AiSpend, type AiSpendStore } from './aiSpend';
 
 /** What the run counts: its progress line names it ("Scene 3 of 12"). */
@@ -97,7 +98,10 @@ export class AiActivity {
     private readonly jobs = new Map<number, JobRecord>();
     private readonly listeners = new Set<() => void>();
     private nextId = 1;
-    private readonly pending = new WeakMap<readonly AiRunTotals[], { job?: JobRecord; name: string; model?: string; startedAt: number }>();
+    /** A request on its way. Its name is the feature's on-screen name; a feature with none has no name. */
+    private readonly pending = new WeakMap<readonly AiRunTotals[], { job?: JobRecord; name: string | null; model?: string; startedAt: number }>();
+    /** The history row of each job that has ended, for a log written after the end. */
+    private readonly endedRows = new Map<number, HistoryRun>();
     private lastEnded: AiEndedJob | null = null;
     private unseenStop: AiEndedJob | null = null;
     /** Today's total, and the day it belongs to. */
@@ -159,6 +163,7 @@ export class AiActivity {
                     endedAt: ended.endedAt, outcome, ...job.spend
                 };
                 this.history.finish(job.row);
+                this.endedRows.set(id, job.row);
                 this.lastEnded = ended;
                 if (outcome === 'stoppedItself') this.unseenStop = ended;
                 this.emit();
@@ -166,10 +171,23 @@ export class AiActivity {
         };
     }
 
-    /** The latest summary written by this specific job, never a content log. */
+    /**
+     * The latest summary written by this specific job, never a content log.
+     * A failed run often writes its log after it has ended: the row it left
+     * in history takes the link then.
+     */
     linkLog(id: number | undefined, path: string): void {
-        const job = id === undefined ? undefined : this.jobs.get(id);
-        if (job) job.log = path;
+        if (id === undefined) return;
+        const job = this.jobs.get(id);
+        if (job) {
+            job.log = path;
+            return;
+        }
+        const row = this.endedRows.get(id);
+        if (!row) return;
+        row.log = path;
+        this.history.changed(row);
+        this.emit();
     }
 
     /** The returned array also identifies individual requests without a batch owner. */
@@ -177,7 +195,7 @@ export class AiActivity {
         const candidate = id === undefined ? undefined : this.jobs.get(id);
         const job = candidate?.features.includes(feature) ? candidate : undefined;
         const totals: AiRunTotals[] = [];
-        this.pending.set(totals, { job, name: feature, model, startedAt: this.now() });
+        this.pending.set(totals, { job, name: featureName(feature), model, startedAt: this.now() });
         if (job) {
             job.callsSent++;
             job.model = model ?? job.model;
@@ -198,8 +216,10 @@ export class AiActivity {
             Object.assign(row, call.job.spend);
             this.history.changed(row);
         }
+        // A request outside a job gets a row of its own, under the name the
+        // author knows it by. One with no such name is counted in the day only.
         let single: HistoryRun | undefined;
-        if (call && !call.job) {
+        if (call && !call.job && call.name) {
             single = {
                 name: call.name, model: call.model, startedAt: call.startedAt, endedAt: this.now(),
                 outcome: failed || cost.kind === 'refused' ? 'failed' : 'finished', ...emptySpend()

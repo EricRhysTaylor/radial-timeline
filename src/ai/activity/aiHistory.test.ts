@@ -4,7 +4,7 @@
  * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AiActivity } from './aiActivity';
 import { AiHistory, shiftDay } from './aiHistory';
 import { emptySpend, localDay } from './aiSpend';
@@ -70,13 +70,44 @@ describe('Vault-local AI history', () => {
     it('keeps individual and refused requests separate from the running job and unknown costs separate from free ones', () => {
         const { activity: a, day } = fixture();
         const job = a.begin({ name: 'Pulse', features: ['PulseAnalysis'] });
-        a.noteCallFinished(a.noteCallSent('Other', job.id), { kind: 'unknown' }, true);
-        a.noteCallFinished(a.noteCallSent('Other'), { kind: 'refused' });
+        a.noteCallFinished(a.noteCallSent('TimelineAuditAI', job.id), { kind: 'unknown' }, true);
+        a.noteCallFinished(a.noteCallSent('TimelineAuditAI'), { kind: 'refused' });
         a.noteCallFinished(a.noteCallSent('PulseAnalysis', job.id), { kind: 'local' });
         job.end('finished');
         const [bucket] = a.history.range(day(), 1, 0);
         expect(bucket).toMatchObject({ requests: 3, costUSD: 0, unknownCalls: 1, pricedCalls: 0 });
         expect(bucket.runs.map(run => [run.outcome, run.unknownCalls])).toEqual([['finished', 0], ['failed', 0], ['failed', 1]]);
+    });
+
+    it('names a request outside a job as the author knows the feature, and gives one with no such name no row', () => {
+        const { activity: a, data, day } = fixture();
+        a.noteCallFinished(a.noteCallSent('TimelineAuditAI', undefined, 'test-model'), { kind: 'priced', costUSD: 0.002 });
+        a.noteCallFinished(a.noteCallSent('NoNameOnScreen'), { kind: 'priced', costUSD: 0.001 });
+        const [bucket] = a.history.range(day(), 1, 0);
+        // Both are counted and charged to the day; only the named one is a row.
+        expect(bucket).toMatchObject({ requests: 2, pricedCalls: 2 });
+        expect(bucket.costUSD).toBeCloseTo(0.003);
+        expect(bucket.runs.map(run => run.name)).toEqual(['Timeline audit']);
+        expect(JSON.stringify([...data])).not.toMatch(/TimelineAuditAI|NoNameOnScreen/);
+    });
+
+    it('links a log written after its job ended to that job’s row, and saves it', () => {
+        const { activity: a, day, reload } = fixture();
+        const failed = a.begin({ name: 'Gossamer', features: ['Gossamer'] });
+        const other = a.begin({ name: 'Pulse', features: ['PulseAnalysis'] });
+        failed.end('failed');
+        other.end('finished');
+        const redraw = vi.fn();
+        a.onChange(redraw);
+        a.linkLog(failed.id, 'Radial Timeline/Logs/Gossamer/failed.md');
+        // The open panel draws the arrow at once.
+        expect(redraw).toHaveBeenCalledOnce();
+        const restored = reload();
+        restored.today();
+        expect(restored.history.range(day(), 1, 0)[0].runs.map(run => [run.name, run.log])).toEqual([
+            ['Pulse', undefined],
+            ['Gossamer', 'Radial Timeline/Logs/Gossamer/failed.md']
+        ]);
     });
 
     it('carries over a pre-update total without inventing rows or doubling the count on reload', () => {
@@ -92,7 +123,8 @@ describe('Vault-local AI history', () => {
     it('pages by calendar date and removes expired rows from storage and memory', () => {
         const { activity: a, day, advance, data } = fixture();
         expect(shiftDay('2024-03-01', -1)).toBe('2024-02-29');
-        a.noteCallFinished(a.noteCallSent('Old'), { kind: 'local' });
+        a.noteCallFinished(a.noteCallSent('TimelineAuditAI'), { kind: 'local' });
+        expect(JSON.stringify([...data])).toContain('Timeline audit');
         advance(365 * 86400000);
         a.today();
         expect(a.history.hasEarlier(shiftDay(day(), -29))).toBe(true);
@@ -101,7 +133,7 @@ describe('Vault-local AI history', () => {
         advance(86400000);
         a.today();
         expect(a.history.hasEarlier(day())).toBe(false);
-        expect(JSON.stringify([...data])).not.toContain('Old');
+        expect(JSON.stringify([...data])).not.toContain('Timeline audit');
         expect(a.history.range(day(), 30, 360)[5].requests).toBe(0);
     });
 

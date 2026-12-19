@@ -403,8 +403,7 @@
   text-overflow: ellipsis;
 }
 
-.ert-ai-history__main .clickable-icon,
-.ert-ai-history__axis .clickable-icon {
+.ert-ai-history .ert-ai-history__icon {
   --icon-size: var(--icon-s);
   height: var(--size-4-6);
   width: var(--size-4-6);
@@ -412,7 +411,7 @@
   flex-shrink: 0;
 }
 
-.ert-ai-history__main .clickable-icon {
+.ert-ai-history .ert-ai-history__icon--log {
   color: var(--text-accent);
 }
 

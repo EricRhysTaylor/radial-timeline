@@ -26,12 +26,23 @@ const dateLabel = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'num
 const timeLabel = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 const label = (day: HistoryDay): string => dateLabel.format(new Date(day.day + 'T12:00:00'));
 
-/** History scrolls independently of Stop. Ticks leave the list and keyboard focus alone. */
+/** A control that can hold focus: a range by its days, a paging arrow by name, a log arrow by its run. */
+type FocusKey = HistoryRange | HistoryRun | string;
+
+/**
+ * History scrolls independently of Stop. A reply redraws it: the list keeps
+ * its place, keyboard focus goes back to the control that had it, and a
+ * button being pressed is left alone until the press is over.
+ */
 export class HistoryPanel {
     private size: HistoryRange = 1;
     private offset = 0;
     private drawn = '';
     private list?: HTMLElement;
+    /** The arrows and the list of the current drawing. The ranges are in `controls`. */
+    private focusable = new Map<HistoryRun | string, HTMLElement>();
+    /** The control that had focus when the whole panel was emptied. */
+    private carried?: FocusKey;
     private period = '';
     private controls = new Map<HistoryRange, HTMLButtonElement>();
     private body!: HTMLElement;
@@ -59,7 +70,21 @@ export class HistoryPanel {
         this.update(ended);
     }
 
-    update(ended: AiEndedJob | null): void {
+    /** The whole panel is about to be emptied and drawn again: note which control has focus. */
+    keepFocus(): void {
+        this.carried = this.focused();
+    }
+
+    private focused(): FocusKey | undefined {
+        const active = this.body.ownerDocument.activeElement;
+        for (const [key, el] of [...this.controls, ...this.focusable]) {
+            if (el === active) return key;
+        }
+        return undefined;
+    }
+
+    /** `pressOver`: the call comes from a button's own click, which ends its press. */
+    update(ended: AiEndedJob | null, pressOver = false): void {
         this.ended = ended;
         const now = this.now();
         const day = localDay(now);
@@ -67,11 +92,17 @@ export class HistoryPanel {
         const history = this.activity.history;
         const key = [day, history.revision, this.size, this.offset].join('/');
         if (key === this.drawn) return;
+        // Replacing a button under a press would lose its click. The panel's
+        // clock asks again within a second.
+        if (!pressOver && this.body.querySelector('button:active')) return;
         this.drawn = key;
         for (const [size, button] of this.controls) button.setAttr('aria-pressed', String(size === this.size));
         const period = [day, this.size, this.offset].join('/');
         const scroll = period === this.period ? this.list?.scrollTop : 0;
         this.period = period;
+        const held = this.focused() ?? this.carried;
+        this.carried = undefined;
+        this.focusable.clear();
         this.body.empty();
         const days = history.range(day, this.size, this.offset);
         const totals = emptySpend();
@@ -119,7 +150,13 @@ export class HistoryPanel {
             for (const run of item.runs) this.row(list, run);
         }
         this.list = list;
+        this.focusable.set('list', list);
         if (scroll) list.scrollTop = scroll;
+        if (held === undefined) return;
+        // An arrow that is gone, or now disabled, hands focus to the list beside it.
+        const next = typeof held === 'number' ? this.controls.get(held) : this.focusable.get(held);
+        const usable = next && !(next as HTMLButtonElement).disabled ? next : list;
+        usable.focus({ preventScroll: true });
     }
 
     private chart(days: HistoryDay[]): void {
@@ -140,13 +177,14 @@ export class HistoryPanel {
     }
 
     private page(axis: HTMLElement, direction: number, disabled: boolean): void {
-        const button = axis.createEl('button', { cls: 'clickable-icon', attr: { type: 'button' } });
+        const button = axis.createEl('button', { cls: 'clickable-icon ert-ai-history__icon', attr: { type: 'button' } });
+        this.focusable.set(direction < 0 ? 'earlier' : 'later', button);
         setTooltip(button, t(direction < 0 ? 'ui.aiActivity.history.earlier' : 'ui.aiActivity.history.later'));
         setIcon(button, direction < 0 ? 'chevron-left' : 'chevron-right');
         button.disabled = disabled;
         button.addEventListener('click', () => {
             this.offset -= direction * this.size;
-            this.update(this.ended);
+            this.update(this.ended, true);
         });
     }
 
@@ -157,7 +195,8 @@ export class HistoryPanel {
         const main = row.createDiv({ cls: 'ert-ai-history__main' });
         main.createSpan({ cls: 'ert-ai-history__name', text: run.name });
         if (link) {
-            const button = main.createEl('button', { cls: 'clickable-icon', attr: { type: 'button' } });
+            const button = main.createEl('button', { cls: 'clickable-icon ert-ai-history__icon ert-ai-history__icon--log', attr: { type: 'button' } });
+            this.focusable.set(run, button);
             setTooltip(button, t('ui.aiActivity.history.log', { name: run.name, time }));
             setIcon(button, 'arrow-up-right');
             button.addEventListener('click', () => this.openLog(link));

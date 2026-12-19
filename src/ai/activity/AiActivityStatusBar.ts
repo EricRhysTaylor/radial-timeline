@@ -216,6 +216,8 @@ export class AiActivityStatusBar {
     private renderPanel(): void {
         const panel = this.panelEl;
         if (!panel) return;
+        // A run starting or ending draws everything again. The history gives focus back.
+        this.historyPanel?.keepFocus();
         panel.empty();
         this.jobEls.clear();
         this.lastLineEl = null;

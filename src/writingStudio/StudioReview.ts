@@ -10,6 +10,8 @@ import { proseMap } from './reviewRanges';
 import { editorialist, label, report, ReviewStore } from './reviewStore';
 import type { StudioBook, StudioScene } from './studioModel';
 import type RadialTimelinePlugin from '../main';
+import { threadDialog } from './threadDialog';
+import { threadOwner } from './threadModel';
 import { aiDialog } from './aiReview';
 import { importWord, wordDialog } from './wordReview';
 
@@ -47,6 +49,7 @@ export class StudioReview extends Component {
     private timer = 0;
     private revealActive = false;
     private store: ReviewStore;
+    private ready?: Promise<void>;
 
     constructor(private app: App, private host: ReviewHost, id: string) {
         super();
@@ -72,7 +75,12 @@ export class StudioReview extends Component {
         void this.loadBook();
     }
 
-    private async loadBook() {
+    private loadBook() {
+        this.ready = this.readBook();
+        return this.ready;
+    }
+
+    private async readBook() {
         try {
             await this.store.load();
             this.host.refresh();
@@ -359,6 +367,55 @@ export class StudioReview extends Component {
         });
     }
 
+    async refreshThreads() {
+        await this.ready;
+        await this.store.readThreads();
+        this.host.refresh();
+    }
+
+    async openThread(key: string) {
+        await this.refreshThreads();
+        const hit = this.store.book && threadOwner(this.store.book, key);
+        if (!hit || !this.sceneFor(hit.mark)) throw new Error(label('threadMissing'));
+        if (hit.pass !== this.store.pass) await this.store.change((_, data) => { data.current = hit.pass.id; });
+        const pass = this.store.pass;
+        const mark = pass?.marks.find(m => m.id === hit.mark.id);
+        if (!pass || !mark) throw new Error(label('threadMissing'));
+        this.tag = this.attaching = '';
+        this.local = false;
+        this.closed = isClosed(mark);
+        this.focus(mark, true);
+        this.conversation(pass, mark, key);
+    }
+
+    private conversation(pass: ReviewPass, mark: ReviewMark, key?: string) {
+        threadDialog(this.app, pass, mark, this.host.folder(), key, parent => {
+            if (pass !== this.store.pass || !this.host.enabled()) throw new Error(label('conflict'));
+            this.ask(pass, [mark], parent);
+        });
+    }
+
+    private ask(pass: ReviewPass, marks: ReviewMark[], parent?: string) {
+        const book = this.host.book();
+        if (!book) throw new Error(label('missing'));
+        const folder = this.host.folder();
+        const current = () => this.host.enabled() && this.host.book() === book && this.host.folder() === folder && this.store.pass === pass;
+        aiDialog(this.host.plugin, book, pass, marks, folder, {
+            current, unchanged: () => this.store.unchanged(pass),
+            record: async entries => {
+                if (!current()) throw new Error(label('conflict'));
+                await this.update(all => {
+                    for (const { mark, turn } of entries) {
+                        const owner = all.find(m => m.id === mark.id);
+                        if (!owner || owner.sceneId !== mark.sceneId) throw new Error(label('conflict'));
+                        const thread = owner.thread ??= [];
+                        if (!thread.some(t => t.id === turn.id)) thread.push(turn);
+                    }
+                });
+            },
+        }, parent);
+    }
+
     private revisions(pass: ReviewPass): RevisionActions {
         const bridge = editorialist(this.app);
         const stats = summarizePass(pass.marks);
@@ -368,13 +425,7 @@ export class StudioReview extends Component {
             wordDialog(this.host.plugin, book, pass, this.ordered(),
                 () => this.host.enabled() && this.host.book() === book && this.store.pass === pass);
         };
-        if (book && actions.word) actions.ai = () => {
-            const folder = this.host.folder();
-            aiDialog(this.host.plugin, book, pass, this.ordered(), folder, {
-                current: () => this.host.enabled() && this.host.book() === book && this.host.folder() === folder && this.store.pass === pass,
-                unchanged: () => this.store.unchanged(pass),
-            });
-        };
+        if (book && actions.word) actions.ai = () => this.ask(pass, this.ordered());
         if (stats.unsent.length) actions.begin = () => { void this.preview(pass.id, true).catch(report); };
         if (bridge && firstRevision(stats.linked, bridge)) {
             actions.resume = () => { void this.openRevision(pass.id).catch(report); };
@@ -551,6 +602,10 @@ export class StudioReview extends Component {
             if (mark.note) card.createDiv({ text: reference?.label ?? mark.note });
             if (mark.tags.length) card.createEl('small', { text: mark.tags.join(' · ') });
             const row = line(card);
+            if (mark.thread?.length) {
+                const thread = action(row, 'thread', () => this.conversation(pass, mark));
+                thread.setText(label('thread') + ' · ' + mark.thread.length);
+            }
             if (mark.receipt) {
                 const receipt = mark.receipt;
                 row.createSpan({ text: label(mark.decision || 'linked') });

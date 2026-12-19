@@ -1,3 +1,5 @@
+import { validThread, type Turn } from './threadModel';
+
 export type StudioKind = 'comment' | 'question' | 'edit' | 'cut' | 'expand' | 'condense';
 
 export interface StudioItem {
@@ -30,6 +32,7 @@ export interface StudioFeedback {
 }
 
 export interface StudioBridge {
+    replyToWord?(folder: string, batch: string, key: string): Promise<void>;
     importFeedback?(feedback: StudioFeedback): Promise<StudioReceipt>;
     importWord?(folder: string, file: File): Promise<void>;
     isCleaned?(receipt: StudioReceipt): boolean;
@@ -61,6 +64,7 @@ export interface ReviewMark extends Passage, Omit<StudioItem, 'kind' | 'quote'> 
     receipt?: StudioReceipt;
     decision?: string;
     sourceQuote?: string;
+    thread?: Turn[];
 }
 export interface ReviewPass {
     id: string;
@@ -84,6 +88,7 @@ export function readReviewBook(raw: string, bookId: string): ReviewBook {
         book.passes.some(pass => !str(pass.id) || !str(pass.title) || !str(pass.author) || !Array.isArray(pass.marks) ||
             (pass.finishedAt !== undefined && !Number.isSafeInteger(pass.finishedAt)) ||
             pass.marks.some(m => ![m.id, m.sceneId, m.path, m.quote, m.prefix, m.suffix, m.note, m.replacement].every(str) ||
+                (m.thread !== undefined && !validThread(m.thread)) ||
                 (m.sourceQuote !== undefined && !str(m.sourceQuote)) || !Number.isInteger(m.position) || typeof m.resolved !== 'boolean' || !Array.isArray(m.tags) || !m.tags.every(str) ||
                 !['comment', 'question', 'reference', 'edit', 'cut', 'expand', 'condense'].includes(m.kind) ||
                 (m.receipt && (!str(m.receipt.key) || !['batch', 'file'].includes(m.receipt.type)))))) {

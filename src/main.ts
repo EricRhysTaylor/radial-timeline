@@ -37,6 +37,7 @@ import { InquiryEstimateService } from './inquiry/services/inquiryEstimateServic
 import { OutputProfileStore } from './ai/cost/outputProfile';
 import { INQUIRY_BRIEFING_VIEW_TYPE, INQUIRY_VIEW_TYPE } from './inquiry/constants';
 import { WRITING_STUDIO_VIEW_TYPE } from './writingStudio/constants';
+import { studioThreads } from './writingStudio/studioThreads';
 import { WritingStudioView } from './writingStudio/WritingStudioView';
 import { InquiryBriefingPaneView } from './inquiry/briefing/InquiryBriefingPaneView';
 import { RendererService } from './services/RendererService';
@@ -473,6 +474,8 @@ export default class RadialTimelinePlugin extends Plugin {
         if (!this.syncGossamerRunFilterSettings()) return;
         await this.saveSettings();
     }
+
+    readonly studioThreadsV1 = studioThreads(this);
 
     public getActiveBook() {
         return getActiveBook(this.settings);

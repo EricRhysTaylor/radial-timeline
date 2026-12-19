@@ -32,6 +32,13 @@ export class ReviewStore {
     get pass() { return this.data?.passes.find(pass => pass.id === this.data?.current); }
     get locked() { return this.busy; }
 
+    /** Block concurrent writes while opening a conversation from another view. */
+    async readThreads() {
+        if (this.busy) throw new Error(label('busy'));
+        this.busy = true;
+        try { await this.load(); } finally { this.busy = false; }
+    }
+
     /** Recheck the saved pass before any remote sharing, including edits in other windows. */
     async unchanged(pass: ReviewPass): Promise<boolean> {
         const file = this.app.vault.getFileByPath(this.path);
@@ -75,6 +82,7 @@ export class ReviewStore {
                 // the same note was edited, removed or sent in another window.
                 if (!retry) throw new ReviewConflict();
                 next.id = crypto.randomUUID();
+                delete next.thread;
                 pass.marks.push(next);
             } else if (i < 0) pass.marks.push(next);
             else pass.marks[i] = next;

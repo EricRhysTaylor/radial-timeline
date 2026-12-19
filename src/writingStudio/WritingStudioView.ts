@@ -838,6 +838,17 @@ export class WritingStudioView extends ItemView {
 
     // ── Header and details ───────────────────────────────────────────────
 
+    async refreshThreads(id: string) {
+        if (this.reviewBook === id) await this.review?.refreshThreads();
+    }
+
+    async openThread(id: string, key: string) {
+        if (!this.book || this.reviewBook !== id) await this.reload();
+        if (!this.book || this.reviewBook !== id) throw new Error(reviewLabel('sameBook'));
+        this.changeMode('review');
+        await this.review?.openThread(key);
+    }
+
     private startReview(): void {
         if (this.review) return;
         const id = this.reviewBook;

@@ -12,7 +12,7 @@ import type { CertificationResult } from './certifiedFeatures';
 
 export const FEATURE_CERTIFICATION_RESULTS: Record<string, CertificationResult> = {
     "anthropic/claude-fable-5-2": { book: "Pride & Prejudice", certifiedOn: "2026-11-19", passed: ['pulse', 'summary', 'gossamer', 'inquiry'] },
-    "anthropic/claude-haiku-5-5": { book: "Pride & Prejudice", certifiedOn: "2026-12-19", passed: ['pulse', 'gossamer', 'inquiry', 'date-audit'] },
+    "anthropic/claude-haiku-5-5": { book: "Pride & Prejudice", certifiedOn: "2026-12-19", passed: ['pulse', 'summary', 'gossamer', 'inquiry', 'date-audit', 'runtime'] },
     "anthropic/claude-opus-5-5": { book: "Pride & Prejudice", certifiedOn: "2026-09-25", passed: ['pulse', 'gossamer', 'inquiry'] },
     "anthropic/claude-sonnet-5-5": { book: "Pride & Prejudice", certifiedOn: "2026-10-01", passed: ['pulse'] },
     "google/gemini-3.8-flash": { book: "Pride & Prejudice", certifiedOn: "2026-09-26", passed: ['pulse', 'gossamer', 'inquiry'] },

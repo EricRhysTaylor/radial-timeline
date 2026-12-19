@@ -64,7 +64,7 @@ Do not skip this step. Do not assume the older sibling model's profile is correc
 RT_CERT_PROVIDER=<provider> RT_CERT_MODEL=<model-id> npm run certify:features
 ```
 
-Runs Pulse, Summary and Synopsis, Gossamer, Inquiry and Date audit through the production builders and validators on *The Tidewater Ledger* (`tests/fixtures/model-onboarding`): a small, unpublished novella with planted faults, so a run costs cents and Inquiry cannot answer from memory. The report in `docs/audits/feature-certification/` records spend and which planted faults Inquiry found; compare it with the incumbent's report. Before a release, also run the full Pride & Prejudice book for the long-context paths. To click through the features in Obsidian, `npm run model-vault:reset` gives a fresh copy of the vault (see the fixture README).
+Runs Pulse, Summary and Synopsis, Gossamer, Inquiry, Date audit and Runtime estimates through the production builders and validators on *The Tidewater Ledger* (`tests/fixtures/model-onboarding`): a small, unpublished novella with planted faults, so a run costs cents and Inquiry cannot answer from memory. The report in `docs/audits/feature-certification/` records spend and which planted faults Inquiry found; compare it with the incumbent's report. Before a release, also run the full Pride & Prejudice book for the long-context paths. To click through the features in Obsidian, `npm run model-vault:reset` gives a fresh copy of the vault (see the fixture README).
 
 ### 6. Run `npm run gates` — all 11 must pass
 

@@ -9,18 +9,19 @@ describe('feature certification results', () => {
         expect(() => execFileSync(process.execPath, [script, '--check'], { stdio: 'pipe' })).not.toThrow();
     });
 
-    it('retains the October Haiku passes when adding Date audit and keeps Summary separate', () => {
+    it('retains the earlier Haiku passes and adds Summary refresh and Runtime', () => {
         const haiku = { provider: 'anthropic' as const, id: 'claude-haiku-5-5' };
         expect(isModelCertifiedFor(haiku, 'PulseAnalysis')).toBe(true);
         expect(isModelCertifiedFor(haiku, 'Gossamer')).toBe(true);
         expect(isModelCertifiedFor(haiku, 'InquiryMode')).toBe(true);
-        expect(isModelCertifiedFor(haiku, 'SummaryRefresh')).toBe(false);
+        expect(isModelCertifiedFor(haiku, 'SummaryRefresh')).toBe(true);
+        expect(isModelCertifiedFor(haiku, 'RuntimeAI')).toBe(true);
+        expect(isModelCertifiedFor(haiku, 'UncertifiedFeature')).toBe(false);
     });
 
     it('certifies the Date audit scan only for the exact provider and model tested', () => {
         expect(isModelCertifiedFor({ provider: 'anthropic', id: 'claude-haiku-5-5' }, 'TimelineAuditAI')).toBe(true);
         expect(isModelCertifiedFor({ provider: 'openai', id: 'claude-haiku-5-5' }, 'TimelineAuditAI')).toBe(false);
-        expect(isModelCertifiedFor({ provider: 'anthropic', id: 'claude-haiku-5-5' }, 'RuntimeAI')).toBe(false);
     });
 
     it('models without a matching feature pass get no exception', () => {

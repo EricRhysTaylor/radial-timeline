@@ -1,15 +1,17 @@
 # Feature certification — anthropic/claude-haiku-5-5
 
-- Generated at: 2026-12-19T04:44:50.318Z
+- Generated at: 2026-12-19T04:59:19.511Z
 - Corpus: Pride & Prejudice (/Users/ericrhystaylor/Documents/Radial Timeline LLC/Plugin/Test Vaults/Obsidian Vault AI Certification)
 - Result: PASS
-- Estimated spend: $0.5267
+- Estimated spend: $0.5309
 
 | Case | Result | Seconds | Input tok | Output tok | Cost | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | pulse:16 Wickham's Story | PASS | 11.2 | 16265 | 1166 | $0.0022 | Parsed and validated by the production Pulse parser. |
 | pulse:30 Bingley Returns | PASS | 12.3 | 13959 | 1172 | $0.0020 | Parsed and validated by the production Pulse parser. |
 | pulse:44 Invitation and Visit | PASS | 12.7 | 20995 | 1190 | $0.0027 | Parsed and validated by the production Pulse parser. |
+| summary:21 Bingleys Depart | PASS | 4.6 | 7475 | 817 | $0.0012 | Summary 297 words (target 200); Synopsis 39 words (cap 30); both passed the production parsers. |
+| summary:41 Lydia Invited to Brighton | PASS | 4.7 | 8135 | 840 | $0.0012 | Summary 297 words (target 200); Synopsis 37 words (cap 30); both passed the production parsers. |
 | gossamer:momentum | PASS | 23.3 | 239579 | 1279 | $0.2427 | All 15 beats scored and validated (61 scenes, 121693 words). |
 | inquiry:setup-core | PASS | 102.4 | 244857 | 10616 | $0.2714 | Inquiry returned 24 finding(s) over 61 scenes; verdict and refs passed the production result builder. |
 | date-audit:day-only correction | PASS | 2.6 | 2621 | 452 | $0.0005 | Matched the expected date and precision. |
@@ -18,3 +20,6 @@
 | date-audit:16 Wickham's Story | PASS | 4.3 | 11656 | 889 | $0.0016 | The scan read the scene and validated the answer. |
 | date-audit:31 Easter at Rosings | PASS | 3.2 | 8069 | 727 | $0.0012 | The scan read the scene and validated the answer. |
 | date-audit:46 Jane's Letters | PASS | 4.0 | 10208 | 865 | $0.0015 | The scan read the scene and validated the answer. |
+| runtime:novel 21 Bingleys Depart | PASS | 2.2 | 5256 | 337 | $0.0007 | Estimated 880s against the local estimate of 800s. |
+| runtime:audiobook 41 Lydia Invited to Brighton | PASS | 2.3 | 5896 | 343 | $0.0008 | Estimated 960s against the local estimate of 906s. |
+| runtime:screenplay The crossing | PASS | 1.9 | 1524 | 274 | $0.0003 | Estimated 40s against the local estimate of 40s. |

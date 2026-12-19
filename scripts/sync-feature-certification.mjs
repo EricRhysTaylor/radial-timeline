@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPORT_DIR = join(ROOT, 'docs', 'audits', 'feature-certification');
 const MODULE_PATH = join(ROOT, 'src', 'ai', 'certification', 'certifiedFeatures.generated.ts');
-const FEATURE_ORDER = ['pulse', 'summary', 'gossamer', 'inquiry', 'date-audit'];
+const FEATURE_ORDER = ['pulse', 'summary', 'gossamer', 'inquiry', 'date-audit', 'runtime'];
 
 function readResults() {
     const results = [];

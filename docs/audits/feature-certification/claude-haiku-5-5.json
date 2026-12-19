@@ -3,7 +3,7 @@
   "modelId": "claude-haiku-5-5",
   "vault": "/Users/ericrhystaylor/Documents/Radial Timeline LLC/Plugin/Test Vaults/Obsidian Vault AI Certification",
   "book": "Pride & Prejudice",
-  "generatedAt": "2026-12-19T04:44:50.318Z",
+  "generatedAt": "2026-12-19T04:59:19.511Z",
   "cases": [
     {
       "id": "pulse:16 Wickham's Story",
@@ -75,6 +75,58 @@
         "currentSceneAnalysis": "- 44 B / Trim Gardiners' summarizing passage; dramatize Elizabeth's night reflection with sharper internal conflict.\n- Georgiana shy, not proud + / Reversal mirrors Darcy's misjudged pride; thematic echo\n- Bingley remembers Jane + / Exact date detail revives romance subplot with subtext\n- Gardiners detect love + / Outside observers raise stakes and public pressure\n- Gratitude self-analysis ? / Key turn, but long exposition dilutes emotional punch\n- Low external conflict - / Visit lacks antagonist friction; momentum relies on interiority",
         "nextSceneAnalysis": "- 45 Return visit payoff + / Planned Pemberley call delivers promised escalation\n- Miss Bingley antagonism + / Supplies friction scene 44 lacked; sharp jealousy\n- Wickham jab and Georgiana + / Hidden Ramsgate secret creates potent dramatic irony\n- Darcy's declared admiration + / 'Handsomest women' line confirms love Elizabeth surmised\n- Aunt-niece silence ? / Echoes 44's unspoken curiosity; risks repetition",
         "sceneGrade": "B"
+      }
+    },
+    {
+      "id": "summary:21 Bingleys Depart",
+      "feature": "summary",
+      "durationMs": 4561,
+      "passed": true,
+      "summary": "Summary 297 words (target 200); Synopsis 39 words (cap 30); both passed the production parsers.",
+      "usage": {
+        "inputTokens": 7475,
+        "outputTokens": 817,
+        "totalTokens": 8292,
+        "rawInputTokens": 7475,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "cacheCreation5mInputTokens": 0,
+        "cacheCreation1hInputTokens": 0
+      },
+      "costUSD": 0.001156,
+      "sample": {
+        "model": "claude-haiku-5-5",
+        "synopsisModels": [
+          "claude-haiku-5-5"
+        ],
+        "summary": "Mr. Collins's proposal has nearly run its course. Elizabeth endures the awkwardness and her mother's peevish remarks. Mr. Collins shows his displeasure through stiffness and silence, rarely speaking to her, and transfers his attentions for the rest of the day to Miss Lucas, whose willingness to listen relieves the household. Mrs. Bennet's ill humour and ill health continue the following morning, and Mr. Collins still intends to stay until Saturday.\n\nAfter breakfast, Elizabeth and Jane walk to Meryton to ask after Mr. Wickham, who has not returned and was absent from the Netherfield ball. Wickham joins them, and they discuss his absence at their aunt's house. He tells Elizabeth that he chose not to attend because he feared meeting Mr. Darcy at the ball. Wickham and another officer walk back with the sisters to Longbourn, and he is introduced to their parents. Later, a letter arrives from Caroline Bingley at Netherfield, announcing that the whole party has left for London, intending to stay there and not return to Hertfordshire that winter. Jane reads the letter aloud. It states that Mr. Darcy is eager to see his sister Georgiana, that Caroline hopes Georgiana will one day become Jane's sister-in-law, and that Charles Bingley admires Georgiana. Jane interprets the letter as evidence that Caroline does not wish her to marry Bingley. Elizabeth argues that Caroline is trying to keep Bingley away from Jane and that his affection for Jane is genuine. Jane, hoping to be proven right, is persuaded to believe Bingley will return.\n\nThe sisters agree that Mrs. Bennet will be told only that the family has departed, without mention of Bingley's conduct. Mrs. Bennet laments the timing, but consoles herself with the expectation that Bingley will soon dine at Longbourn, and resolves to serve two full courses.",
+        "synopsis": "Mr. Collins sulks and turns to Miss Lucas. Elizabeth and Jane visit Meryton, where Wickham explains he avoided the ball to escape Darcy. Caroline's letter reports the Netherfield party has left for London; Elizabeth argues Bingley's affection is genuine."
+      }
+    },
+    {
+      "id": "summary:41 Lydia Invited to Brighton",
+      "feature": "summary",
+      "durationMs": 4724,
+      "passed": true,
+      "summary": "Summary 297 words (target 200); Synopsis 37 words (cap 30); both passed the production parsers.",
+      "usage": {
+        "inputTokens": 8135,
+        "outputTokens": 840,
+        "totalTokens": 8975,
+        "rawInputTokens": 8135,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "cacheCreation5mInputTokens": 0,
+        "cacheCreation1hInputTokens": 0
+      },
+      "costUSD": 0.0012335,
+      "sample": {
+        "model": "claude-haiku-5-5",
+        "synopsisModels": [
+          "claude-haiku-5-5"
+        ],
+        "summary": "In the second week after the Bennet family's return to Longbourn, the militia regiment prepares to leave Meryton, and the young women of the neighbourhood are distressed. Kitty and Lydia lament constantly, and Mrs. Bennet recalls her own grief when a regiment left years earlier. Lydia and Kitty wish to go to Brighton. Elizabeth finds their lamentations shameful and reflects that Mr. Darcy's objections to Wickham's courtship were justified. Lydia then receives an invitation from Mrs. Forster, the young wife of the regiment's colonel, to accompany her to Brighton. Lydia is elated, while Kitty resents being excluded and complains that she has as much right to an invitation as Lydia.\n\nElizabeth privately urges her father not to permit the trip, citing Lydia's imprudent behaviour and the likely harm to the family's reputation. Mr. Bennet dismisses her concerns, remarks that Lydia will always seek public attention, and states that the family will have no peace unless Lydia goes. He concedes that Colonel Forster is sensible and that Lydia is too poor to attract fortune hunters. Elizabeth remains unconvinced but accepts the decision. Lydia and Mrs. Bennet remain unaware of this conversation and continue their enthusiasm about the trip.\n\nElizabeth sees Wickham for the last time on the regiment's final day in Meryton, when he dines at Longbourn with other officers. Her earlier feelings for him have faded, and she finds his renewed attentions irritating. When she mentions that Colonel Fitzwilliam and Mr. Darcy spent three weeks at Rosings, Wickham reacts with visible alarm before questioning her about Darcy. She says Darcy improves on acquaintance but not in essentials. Wickham responds with anxious concern, and their evening ends with mutual civility. Afterward, Lydia departs with Mrs. Forster for Meryton, and the family says farewell, with Kitty weeping from envy.",
+        "synopsis": "The militia regiment leaves Meryton. Lydia is invited to Brighton by Mrs. Forster, leaving Kitty resentful. Elizabeth warns her father against the trip, but he consents. Elizabeth's last meeting with Wickham ends with mutual civility; Lydia departs."
       }
     },
     {
@@ -302,6 +354,78 @@
         "model": "claude-haiku-5-5",
         "role": "mainline",
         "suggestedWhen": ""
+      }
+    },
+    {
+      "id": "runtime:novel 21 Bingleys Depart",
+      "feature": "runtime",
+      "durationMs": 2175,
+      "passed": true,
+      "usage": {
+        "inputTokens": 5256,
+        "outputTokens": 337,
+        "totalTokens": 5593,
+        "rawInputTokens": 5256,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "cacheCreation5mInputTokens": 0,
+        "cacheCreation1hInputTokens": 0
+      },
+      "costUSD": 0.0006941000000000001,
+      "summary": "Estimated 880s against the local estimate of 800s.",
+      "sample": {
+        "model": "claude-haiku-5-5",
+        "contentType": "novel",
+        "localSeconds": 800,
+        "seconds": 880
+      }
+    },
+    {
+      "id": "runtime:audiobook 41 Lydia Invited to Brighton",
+      "feature": "runtime",
+      "durationMs": 2256,
+      "passed": true,
+      "usage": {
+        "inputTokens": 5896,
+        "outputTokens": 343,
+        "totalTokens": 6239,
+        "rawInputTokens": 5896,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "cacheCreation5mInputTokens": 0,
+        "cacheCreation1hInputTokens": 0
+      },
+      "costUSD": 0.0007611,
+      "summary": "Estimated 960s against the local estimate of 906s.",
+      "sample": {
+        "model": "claude-haiku-5-5",
+        "contentType": "audiobook",
+        "localSeconds": 906,
+        "seconds": 960
+      }
+    },
+    {
+      "id": "runtime:screenplay The crossing",
+      "feature": "runtime",
+      "durationMs": 1950,
+      "passed": true,
+      "usage": {
+        "inputTokens": 1524,
+        "outputTokens": 274,
+        "totalTokens": 1798,
+        "rawInputTokens": 1524,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "cacheCreation5mInputTokens": 0,
+        "cacheCreation1hInputTokens": 0
+      },
+      "costUSD": 0.0002894,
+      "summary": "Estimated 40s against the local estimate of 40s.",
+      "sample": {
+        "model": "claude-haiku-5-5",
+        "contentType": "screenplay",
+        "localSeconds": 40,
+        "seconds": 40
       }
     }
   ]

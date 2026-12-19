@@ -331,7 +331,7 @@ interface SceneAiResult {
  * Estimate a single scene's runtime using AI
  * Sends scene content along with local stats for AI to analyze
  */
-async function estimateSceneWithAi(
+export async function estimateSceneWithAi(
     plugin: RadialTimelinePlugin,
     scene: SceneToProcess,
     localResult: ReturnType<typeof estimateRuntime>,

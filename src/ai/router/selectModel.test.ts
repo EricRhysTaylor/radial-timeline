@@ -85,21 +85,21 @@ describe('selectModel', () => {
         }
     });
 
-    it('stops a pinned Haiku 5.5 on Summary, which it has not passed, and suggests the cheapest model that can', () => {
+    it('stops a pinned Haiku on an untested feature and suggests the cheapest capable model', () => {
         let refusal: PinnedModelCannotRunError | null = null;
         try {
             selectModel(BUILTIN_MODELS, {
                 provider: 'anthropic',
                 policy: { type: 'pinned', pinnedAlias: 'claude-haiku-5-5' },
                 requiredCapabilities: ['jsonStrict', 'reasoningStrong'],
-                feature: 'SummaryRefresh'
+                feature: 'UncertifiedFeature'
             });
         } catch (error) {
             refusal = error as PinnedModelCannotRunError;
         }
         expect(refusal).toBeInstanceOf(PinnedModelCannotRunError);
         expect(refusal?.pinned.alias).toBe('claude-haiku-5-5');
-        // Sonnet 5.5 ($2/$10) meets Summary's needs; Opus 5.5 and Fable 5.2 cost more.
+        // Sonnet meets the required capabilities at a lower price than Opus and Fable.
         expect(refusal?.capableModel?.alias).toBe('claude-sonnet-5-5');
     });
 
@@ -111,7 +111,7 @@ describe('selectModel', () => {
                 provider: 'anthropic',
                 policy: { type: 'pinned', pinnedAlias: 'claude-haiku-5-5' },
                 requiredCapabilities: ['jsonStrict', 'reasoningStrong'],
-                feature: 'SummaryRefresh'
+                feature: 'UncertifiedFeature'
             });
         } catch (error) {
             refusal = error as PinnedModelCannotRunError;
@@ -130,15 +130,15 @@ describe('selectModel', () => {
         })).toThrow(PinnedModelCannotRunError);
     });
 
-    it('keeps Date audit on a pinned Haiku within its context window and leaves automatic routing alone', () => {
-        const audit = {
-            provider: 'anthropic' as const, feature: 'TimelineAuditAI',
+    it.each(['TimelineAuditAI', 'SummaryRefresh', 'RuntimeAI'])('keeps %s on a pinned Haiku within its context window and leaves automatic routing alone', feature => {
+        const request = {
+            provider: 'anthropic' as const, feature,
             requiredCapabilities: ['jsonStrict', 'reasoningStrong'] as Capability[],
             policy: { type: 'pinned' as const, pinnedAlias: 'claude-haiku-5-5' }
         };
-        expect(selectModel(BUILTIN_MODELS, audit).model.id).toBe('claude-haiku-5-5');
-        expect(() => selectModel(BUILTIN_MODELS, { ...audit, contextTokensNeeded: 2_000_000 })).toThrow(PinnedModelCannotRunError);
-        expect(selectModel(BUILTIN_MODELS, { ...audit, policy: { type: 'latestStable' } }).model.id).toBe('claude-opus-5-5');
+        expect(selectModel(BUILTIN_MODELS, request).model.id).toBe('claude-haiku-5-5');
+        expect(() => selectModel(BUILTIN_MODELS, { ...request, contextTokensNeeded: 2_000_000 })).toThrow(PinnedModelCannotRunError);
+        expect(selectModel(BUILTIN_MODELS, { ...request, policy: { type: 'latestStable' } }).model.id).toBe('claude-opus-5-5');
     });
 
     it('certification does not change automatic selection', () => {

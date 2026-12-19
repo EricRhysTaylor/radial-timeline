@@ -10,6 +10,7 @@ import { proseMap } from './reviewRanges';
 import { editorialist, label, report, ReviewStore } from './reviewStore';
 import type { StudioBook, StudioScene } from './studioModel';
 import type RadialTimelinePlugin from '../main';
+import { aiDialog } from './aiReview';
 import { importWord, wordDialog } from './wordReview';
 
 interface ReviewHost {
@@ -367,6 +368,13 @@ export class StudioReview extends Component {
             wordDialog(this.host.plugin, book, pass, this.ordered(),
                 () => this.host.enabled() && this.host.book() === book && this.store.pass === pass);
         };
+        if (book && actions.word) actions.ai = () => {
+            const folder = this.host.folder();
+            aiDialog(this.host.plugin, book, pass, this.ordered(), folder, {
+                current: () => this.host.enabled() && this.host.book() === book && this.host.folder() === folder && this.store.pass === pass,
+                unchanged: () => this.store.unchanged(pass),
+            });
+        };
         if (stats.unsent.length) actions.begin = () => { void this.preview(pass.id, true).catch(report); };
         if (bridge && firstRevision(stats.linked, bridge)) {
             actions.resume = () => { void this.openRevision(pass.id).catch(report); };
@@ -486,6 +494,7 @@ export class StudioReview extends Component {
         const word = line(el);
         const revisions = this.revisions(pass);
         const exportCopy = revisions.word;
+        if (revisions.ai) action(word, 'aiEditor', revisions.ai);
         if (exportCopy) action(word, 'wordExport', exportCopy);
         action(word, 'wordReturn', () => importWord(this.host.plugin, this.host.folder()));
         const footer = line(el);

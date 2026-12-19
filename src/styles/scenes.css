@@ -433,9 +433,6 @@
 .ert-reference-hint > .ert-preview-clipped {
   visibility: hidden;
 }
-.ert-preview-section .ert-reference-line[data-field=synopsis] {
-  text-wrap: pretty;
-}
 .ert-preview-section .ert-reference-line[data-field=title] {
   font-size: 1.72em;
   margin-block: 0.16em 0.3em;
@@ -550,7 +547,7 @@
   left: auto;
   right: var(--ert-inset);
 }
-:is(.ert-reference-bar, .ert-reference-search, .ert-reference-query) {
+:is(.ert-reference-bar, .ert-reference-search, .ert-reference-query, .ert-pulse-title, .ert-pulse-pages) {
   display: flex;
   align-items: center;
 }
@@ -562,11 +559,11 @@
   font-size: var(--ert-control-font-size);
   color: var(--text-muted);
 }
-.ert-reference-bar {
+.ert-reference-bar, .ert-pulse-title {
   flex-wrap: wrap;
 }
 
-.ert-reference-bar > span {
+.ert-reference-bar > span, .ert-reference-clock strong, .ert-reference-hint {
   white-space: nowrap;
 }
 .ert-reference-bar button, .ert-reference-search > button {
@@ -714,7 +711,6 @@
 }
 .ert-reference-clock strong {
   text-align: end;
-  white-space: nowrap;
 }
 .ert-reference-clock > span:first-child svg, .ert-reference-body .ert-reference-notice-icon svg {
   color: currentColor;
@@ -761,7 +757,8 @@
   margin: 0.5em 0 0.35em;
   white-space: pre-line;
 }
-.ert-reference-line[data-field=book] + [data-field=purpose], .ert-reference-reason {
+.ert-reference-line[data-field=book] + [data-field=purpose], .ert-reference-reason,
+.ert-reference-more, .ert-reference-hint, .ert-pulse-finding {
   color: var(--text-muted);
 }
 .ert-reference-fields {
@@ -802,23 +799,21 @@
 }
 .ert-reference-pulse {
   --ert-pulse-ink: var(--rt-legacy-black);
-  color: var(--text-normal);
 }
 .theme-dark .ert-reference-pulse {
   --ert-pulse-ink: var(--rt-color-empty);
 }
 .ert-pulse-title {
-  display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: var(--size-4-1);
-  flex-wrap: wrap;
+  gap: var(--ert-gap-xs);
+}
+.ert-reference-pulse :is(.ert-pulse-lookup, .ert-pulse-passage) {
+  color: var(--text-muted);
+  --icon-size: var(--ert-control-font-size);
 }
 .ert-pulse-title .ert-pulse-lookup {
-  gap: var(--size-4-1);
+  gap: inherit;
   font-size: var(--font-ui-smaller);
-  color: var(--text-muted);
-  --icon-size: var(--font-ui-small);
 }
 .ert-pulse-title .ert-pulse-lookup > span:first-child {
   display: inline-flex;
@@ -834,7 +829,7 @@
 .ert-pulse-title .ert-pulse-lookup:is(:hover, :focus-visible) {
   color: var(--text-accent);
 }
-.ert-reference-pulse .ert-pulse-heading {
+.ert-reference-pulse .ert-pulse-heading, .ert-pulse-symbol {
   font-weight: var(--font-bold);
 }
 .ert-reference-pulse details {
@@ -848,7 +843,6 @@
   align-items: start;
   gap: 0.45em;
   padding-block: 0.43em;
-  color: var(--text-normal);
   font-weight: var(--font-normal);
   line-height: 1.38;
 }
@@ -858,7 +852,7 @@
 }
 .ert-reference-pulse summary:focus-visible {
   outline: 1px solid var(--text-muted);
-  outline-offset: 2px;
+  outline-offset: var(--ert-gap-2xs);
 }
 .ert-reference-pulse summary::after {
   content: "";
@@ -877,8 +871,6 @@
   border-color: var(--text-normal);
 }
 .ert-pulse-pages {
-  display: flex;
-  align-items: center;
   justify-content: center;
   height: 1.38em;
   gap: 0.1em;
@@ -913,7 +905,6 @@
   place-items: center;
   width: 1.48em;
   height: 1.42em;
-  font-weight: var(--font-bold);
   line-height: 1;
   color: var(--text-normal);
 }
@@ -943,7 +934,7 @@
 .ert-pulse-copy {
   grid-column: 3;
 }
-.ert-pulse-copy > strong {
+.ert-pulse-copy > strong, .ert-reference-hint .ert-welcome-keycap {
   font-weight: var(--font-semibold);
 }
 .ert-pulse-copy > span:not(.ert-pulse-passages) {
@@ -952,7 +943,6 @@
   color: var(--text-muted);
 }
 .ert-pulse-finding {
-  color: var(--text-muted);
   padding-block: 0.22em;
 }
 .ert-pulse-finding .ert-pulse-copy {
@@ -967,9 +957,9 @@
 }
 .ert-pulse-passages {
   display: inline-flex;
-  gap: var(--size-2-1);
+  gap: var(--ert-gap-2xs);
   float: inline-end;
-  margin-inline-start: var(--size-4-1);
+  margin-inline-start: var(--ert-gap-xs);
 }
 .ert-pulse-section > .ert-pulse-passages {
   position: absolute;
@@ -980,14 +970,12 @@
 .ert-pulse-section > .ert-pulse-passages + details > summary strong,
 .ert-pulse-section > .ert-pulse-passages + .ert-pulse-row strong {
   display: block;
-  padding-inline-end: calc(2 * var(--size-4-6) + var(--size-2-1) + var(--size-4-1));
+  padding-inline-end: calc(2 * var(--size-4-6) + var(--ert-gap-2xs) + var(--ert-gap-xs));
 }
 .ert-pulse-passages .ert-pulse-passage {
   width: var(--size-4-6);
   height: var(--size-4-6);
   padding: 0;
-  color: var(--text-muted);
-  --icon-size: var(--font-ui-small);
 }
 .ert-pulse-passages .ert-pulse-passage:is(:hover, :focus-visible, [aria-current]) {
   color: var(--text-accent);
@@ -998,23 +986,20 @@
 }
 .ert-preview-pulse .ert-pulse-symbol {
   margin-inline-end: 0.3em;
-  vertical-align: baseline;
 }
 /* A notice (what's wrong with the scene's time, and what to do) is never cut: it wraps in full. */
+.ert-scene-details:not(.is-pinned) .ert-reference-line[data-field="synopsis"],
 .ert-scene-details:not(.is-pinned) :is(.ert-reference-prop > span:last-child, .ert-reference-note) {
   display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
-.ert-scene-details:not(.is-pinned) .ert-reference-line[data-field=synopsis] {
-  display: -webkit-box;
+.ert-scene-details:not(.is-pinned) .ert-reference-line[data-field="synopsis"] {
   -webkit-line-clamp: 5;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  text-wrap: pretty;
 }
 .ert-reference-more {
-  color: var(--text-muted);
   font-size: 0.86em;
 }
 .ert-reference-more:not(:empty) {
@@ -1028,16 +1013,13 @@
 }
 
 .ert-reference-hint {
-  color: var(--text-muted);
   font-size: max(9px, 0.74em);
-  white-space: nowrap;
 }
 .ert-reference-hint-backing {
   z-index: -1;
   width: 1px;
   height: 1px;
   overflow: visible;
-  pointer-events: none;
 }
 .ert-reference-hint-backing > path {
   fill: none;
@@ -1053,7 +1035,6 @@
 }
 .ert-reference-hint .ert-welcome-keycap {
   font-size: 1em;
-  font-weight: var(--font-semibold);
   border-color: var(--background-modifier-border-hover);
   box-shadow: none;
 }

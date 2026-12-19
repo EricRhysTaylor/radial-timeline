@@ -124,6 +124,58 @@ describe('Instrument Panel scope and page previews', () => {
         expect(cascade([...time, field], ['max-width']).won['max-width']).toBe('var(--ert-planetary-field-width)');
     });
 
+    it('keeps the two hover limits separate and leaves pinned text and notices unclipped', () => {
+        const hover = [cascadeNode('div', 'ert-scene-details'), cascadeNode('div', 'ert-reference-body'), cascadeNode('div', 'ert-preview-section')];
+        const synopsis = { ...cascadeNode('div', 'ert-reference-line'), attributes: { 'data-field': 'synopsis' } };
+        const note = cascadeNode('div', 'ert-reference-note', 'ert-reference-pulse');
+        const prop = [cascadeNode('div', 'ert-reference-prop'), cascadeNode('span')];
+        const limit = (nodes: typeof hover) => cascade(nodes, ['-webkit-line-clamp']).won['-webkit-line-clamp'];
+        expect(limit([...hover, synopsis])).toBe('5');
+        expect(limit([...hover, note])).toBe('2');
+        expect(limit([...hover, ...prop])).toBe('2');
+        expect(limit([...hover, cascadeNode('div', 'ert-reference-notice'), cascadeNode('span', 'ert-reference-notice-copy')])).toBeUndefined();
+        const pinned = [cascadeNode('div', 'ert-scene-details', 'is-pinned'), cascadeNode('div', 'ert-reference-body')];
+        for (const row of [[synopsis], [note], prop]) expect(limit([...pinned, ...row])).toBeUndefined();
+    });
+
+    it('keeps the Pulse title wrappable and the shared page symbols centered in both contexts', () => {
+        const pulse = [cascadeNode('div', 'ert-scene-details', 'is-pinned'), cascadeNode('div', 'ert-reference-pulse')];
+        const title = [...pulse, cascadeNode('div', 'ert-pulse-title')];
+        expect(cascade(title, ['display', 'gap', 'flex-wrap']).won).toEqual({
+            display: 'flex', gap: 'var(--ert-gap-xs)', 'flex-wrap': 'wrap',
+        });
+        const chip = modalChain('theme-dark', ['ert-modal--scene-analysis-processing'], ['ert-scene-analysis-modal'], ['ert-pulse-ruler-note'], ['ert-pulse-ruler-chip']);
+        for (const row of [[...pulse, cascadeNode('summary', 'ert-pulse-row')], chip]) {
+            const pages = [...row, cascadeNode('span', 'ert-pulse-pages')];
+            expect(cascade(pages, ['display', 'align-items', 'justify-content']).won).toEqual({
+                display: 'flex', 'align-items': 'center', 'justify-content': 'center',
+            });
+            expect(cascade([...pages, cascadeNode('span', 'is-active')], ['opacity']).won.opacity).toBe('1');
+        }
+    });
+
+    it('keeps expanded findings muted and quote actions separate from their text', () => {
+        const pulse = [cascadeNode('div', 'ert-scene-details', 'is-pinned'), cascadeNode('div', 'ert-reference-note', 'ert-reference-pulse')];
+        const finding = [...pulse, cascadeNode('details'), cascadeNode('div', 'ert-pulse-row', 'ert-pulse-finding')];
+        expect(cascade(finding, ['display', 'color']).won).toEqual({ display: 'grid', color: 'var(--text-muted)' });
+        const quotes = [...finding, cascadeNode('span', 'ert-pulse-copy'), cascadeNode('span', 'ert-pulse-passages')];
+        expect(cascade(quotes, ['display', 'gap', 'float']).won).toEqual({
+            display: 'inline-flex', gap: 'var(--ert-gap-2xs)', float: 'inline-end',
+        });
+        const current = { ...cascadeNode('button', 'ert-pulse-passage'), attributes: { 'aria-current': 'location' } };
+        expect(cascade([...quotes, current], ['color', '--icon-size']).won).toEqual({
+            color: 'var(--text-accent)', '--icon-size': 'var(--ert-control-font-size)',
+        });
+    });
+
+    it('shares the pin keycap weight and clips only the hidden hint parts', () => {
+        const hint = [cascadeNode('div', 'ert-scene-details'), cascadeNode('div', 'ert-reference-hint')];
+        expect(cascade(hint, ['white-space', 'color']).won).toEqual({ 'white-space': 'nowrap', color: 'var(--text-muted)' });
+        const key = [...hint, cascadeNode('kbd', 'ert-welcome-keycap')];
+        expect(cascade(key, ['font-weight', 'font-size']).won).toEqual({ 'font-weight': 'var(--font-semibold)', 'font-size': '1em' });
+        expect(cascade([...hint, cascadeNode('span', 'ert-preview-clipped')], ['visibility']).won.visibility).toBe('hidden');
+    });
+
     it('keeps reference warnings and passage actions legible outside the modal shell', () => {
         const body = [cascadeNode('div', 'ert-scene-details', 'is-pinned'), cascadeNode('div', 'ert-reference-body')];
         const warning = [...body, cascadeNode('div', 'ert-reference-notices'), cascadeNode('div', 'ert-reference-notice', 'is-fix')];

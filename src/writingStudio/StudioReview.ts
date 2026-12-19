@@ -72,10 +72,15 @@ export class StudioReview extends Component {
             else this.dismiss();
         }));
         this.register(() => { this.clear(); window.clearTimeout(this.timer); });
-        this.ready = this.loadBook();
+        void this.loadBook();
     }
 
-    private async loadBook() {
+    private loadBook() {
+        this.ready = this.readBook();
+        return this.ready;
+    }
+
+    private async readBook() {
         try {
             await this.store.load();
             this.host.refresh();
@@ -364,8 +369,7 @@ export class StudioReview extends Component {
 
     async refreshThreads() {
         await this.ready;
-        if (this.store.locked) throw new Error(label('busy'));
-        await this.store.load();
+        await this.store.readThreads();
         this.host.refresh();
     }
 

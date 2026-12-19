@@ -21,7 +21,7 @@ function field(el: HTMLElement, key: string, initial: string, multiline = false)
     return input;
 }
 
-class ReviewDialog extends Modal {
+export class ReviewDialog extends Modal {
     private working = false;
     constructor(app: App, key: string) {
         super(app);
@@ -147,6 +147,7 @@ export function previewDialog(app: App, pass: ReviewPass, items: CheckedItem[], 
 }
 
 export interface RevisionActions {
+    word?: () => void;
     begin?: () => void;
     resume?: () => void;
 }
@@ -173,6 +174,7 @@ export function summaryDialog(app: App, pass: ReviewPass, actions: RevisionActio
     else if (actions.begin) el.createEl('p', { text: label('previewHint') });
 
     const row = el.createDiv({ cls: 'ert-review-actions' });
+    if (actions.word) action(row, 'wordExport', () => { modal.close(); actions.word?.(); });
     const reopenButton = action(row, 'reopenPass', () => {
         reopenButton.disabled = true;
         void reopen().then(() => modal.close()).catch(error => {

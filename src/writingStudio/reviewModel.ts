@@ -24,6 +24,7 @@ export interface StudioReceipt {
 }
 
 export interface StudioBridge {
+    importWord?(folder: string, file: File): Promise<void>;
     isCleaned?(receipt: StudioReceipt): boolean;
     send(pass: StudioPass, linked: (receipt: StudioReceipt, ids: string[]) => Promise<void>): Promise<void>;
     status(receipt: StudioReceipt, items: StudioItem[]): Promise<Record<string, string>>;

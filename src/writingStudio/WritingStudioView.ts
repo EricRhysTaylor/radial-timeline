@@ -842,6 +842,7 @@ export class WritingStudioView extends ItemView {
         if (this.review) return;
         const id = this.reviewBook;
         this.review = this.addChild(new StudioReview(this.app, {
+            plugin: this.plugin,
             text: this.textEl, head: this.headEl, details: this.detailsEl,
             visible: () => this.visibleScenes,
             current: () => this.current, book: () => this.book, folder: () => this.sourceFolder,

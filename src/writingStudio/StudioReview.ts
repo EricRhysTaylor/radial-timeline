@@ -9,8 +9,11 @@ import { firstRevision, summarizePass, type ReviewPass, decided, decisionFor, is
 import { proseMap } from './reviewRanges';
 import { editorialist, label, report, ReviewStore } from './reviewStore';
 import type { StudioBook, StudioScene } from './studioModel';
+import type RadialTimelinePlugin from '../main';
+import { importWord, wordDialog } from './wordReview';
 
 interface ReviewHost {
+    plugin: RadialTimelinePlugin;
     text: HTMLElement;
     head: HTMLElement;
     details: HTMLElement;
@@ -359,6 +362,11 @@ export class StudioReview extends Component {
         const bridge = editorialist(this.app);
         const stats = summarizePass(pass.marks);
         const actions: RevisionActions = {};
+        const book = this.host.book();
+        if (book && stats.unsent.length + stats.linked.length) actions.word = () => {
+            wordDialog(this.host.plugin, book, pass, this.ordered(),
+                () => this.host.enabled() && this.host.book() === book && this.store.pass === pass);
+        };
         if (stats.unsent.length) actions.begin = () => { void this.preview(pass.id, true).catch(report); };
         if (bridge && firstRevision(stats.linked, bridge)) {
             actions.resume = () => { void this.openRevision(pass.id).catch(report); };
@@ -475,10 +483,15 @@ export class StudioReview extends Component {
             setTooltip(button, label(key));
         }
         const capture = line(el);
+        const word = line(el);
+        const revisions = this.revisions(pass);
+        const exportCopy = revisions.word;
+        if (exportCopy) action(word, 'wordExport', exportCopy);
+        action(word, 'wordReturn', () => importWord(this.host.plugin, this.host.folder()));
         const footer = line(el);
         footer.addClass('ert-review-footer');
         if (finished) {
-            revisionButtons(footer, this.revisions(pass));
+            revisionButtons(footer, revisions);
             action(capture, 'summary', () => this.summary(pass));
         } else {
             action(capture, 'add', () => {

@@ -728,10 +728,15 @@ export class OnboardingService {
               breaks = clampBreaksToCount(breaks, plan.labels.length);
             }
             // Scene-size floor: scenes are substantial units, not fragments.
-            plan.breaks = mergeShortSegments(plan.paragraphs, breaks, MIN_SCENE_CHARS);
+            const timeJumps = plan.labels.length ? [] : breaksFromStarts(parsed.value.timeJumps, plan.paragraphs.length);
+            plan.breaks = mergeShortSegments(plan.paragraphs, breaks, MIN_SCENE_CHARS, timeJumps);
             // Adopt AI labels only when the file had no argument beats of its own.
             if (plan.labels.length === 0) {
-              plan.labels = parsed.value.labels.filter((label) => label.length > 0);
+              // Merging a short scene drops its start. Keep each surviving
+              // label attached to its original paragraph, including blanks.
+              const { starts, labels } = parsed.value;
+              const byStart = new Map(starts.map((start, index) => [start, labels[index]]));
+              plan.labels = [0, ...plan.breaks].map(index => byStart.get(index + 1) ?? '');
             }
             outcomes.set(plan.sourceRef, 'split');
           }

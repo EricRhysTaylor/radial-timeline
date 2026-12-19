@@ -2,7 +2,7 @@ import type { AIProviderId } from '../types';
 
 /** Auto stays with the selected provider. Passage linking has its own picker. */
 export const FEATURE_MODELS = {
-    anthropic: { editorial: 'claude-opus-5-5', utility: 'claude-haiku-5-5', import: 'claude-sonnet-5-5' },
+    anthropic: { editorial: 'claude-opus-5-5', utility: 'claude-haiku-5-5', import: 'claude-haiku-5-5' },
     openai: { editorial: 'gpt-6.2-sol', utility: 'gpt-6-luna', import: 'gpt-6.2-sol' },
     google: { editorial: 'gemini-4-carbon', utility: 'gemini-4-hydrogen', import: 'gemini-4-hydrogen' }
 } as const;

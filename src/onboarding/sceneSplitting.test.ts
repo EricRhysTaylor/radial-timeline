@@ -146,6 +146,12 @@ describe('mergeShortSegments', () => {
     // Segments: [1000] | [100] | [1000] → the 100-char middle merges forward.
     expect(mergeShortSegments(paras([1000, 100, 1000]), [1, 2], 500)).toEqual([1]);
   });
+  it('prefers a time jump over an adjacent beat without creating a short final scene', () => {
+    expect(mergeShortSegments(paras([1000, 100, 1000]), [1, 2], 500, [2])).toEqual([2]);
+    expect(mergeShortSegments(paras([1000, 100, 1000]), [1, 2], 500, [1])).toEqual([1]);
+    expect(mergeShortSegments(paras([1000, 200, 400]), [1, 2], 500, [2])).toEqual([1]);
+    expect(mergeShortSegments(paras([1000, 100, 1000]), [1], 500, [2])).toEqual([1]);
+  });
   it('merges a short tail backward into the previous scene', () => {
     // Segments: [1000] | [1000] | [50] → tail folds into scene 2.
     expect(mergeShortSegments(paras([1000, 1000, 50]), [1, 2], 500)).toEqual([1]);

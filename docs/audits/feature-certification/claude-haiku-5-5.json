@@ -3,7 +3,7 @@
   "modelId": "claude-haiku-5-5",
   "vault": "/Users/ericrhystaylor/Documents/Radial Timeline LLC/Plugin/Test Vaults/Obsidian Vault AI Certification",
   "book": "Pride & Prejudice",
-  "generatedAt": "2026-12-19T05:15:53.289Z",
+  "generatedAt": "2026-12-19T19:32:24.049Z",
   "cases": [
     {
       "id": "pulse:16 Wickham's Story",
@@ -426,6 +426,304 @@
         "contentType": "screenplay",
         "localSeconds": 40,
         "seconds": 40
+      }
+    },
+    {
+      "id": "OnboardingSplit:chapters 1 and 2",
+      "feature": "onboarding",
+      "durationMs": 1533,
+      "passed": true,
+      "usage": {
+        "inputTokens": 5238,
+        "outputTokens": 262,
+        "totalTokens": 5500,
+        "rawInputTokens": 5238,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "cacheCreation5mInputTokens": 0,
+        "cacheCreation1hInputTokens": 0
+      },
+      "costUSD": 0.0006548,
+      "summary": "Recovered the unmarked transition at paragraph 35.",
+      "sample": {
+        "model": "claude-haiku-5-5",
+        "thinking": "disabled",
+        "outcome": "split",
+        "expectedStart": 35,
+        "starts": [
+          35
+        ],
+        "labels": [
+          "Mrs. Bennet announces Netherfield is let to Bingley",
+          "Mr. Bennet calls on Bingley and reveals it at home"
+        ],
+        "proposedStarts": [
+          1,
+          19,
+          35,
+          41,
+          56
+        ],
+        "timeJumps": [
+          35
+        ]
+      }
+    },
+    {
+      "id": "OnboardingSplit:chapters 34 and 35",
+      "feature": "onboarding",
+      "durationMs": 1753,
+      "passed": true,
+      "usage": {
+        "inputTokens": 6141,
+        "outputTokens": 337,
+        "totalTokens": 6478,
+        "rawInputTokens": 6141,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "cacheCreation5mInputTokens": 0,
+        "cacheCreation1hInputTokens": 0
+      },
+      "costUSD": 0.0007826,
+      "summary": "Recovered the unmarked transition at paragraph 32.",
+      "sample": {
+        "model": "claude-haiku-5-5",
+        "thinking": "disabled",
+        "outcome": "split",
+        "expectedStart": 32,
+        "starts": [
+          7,
+          32
+        ],
+        "labels": [
+          "Elizabeth reads Jane's letters after Darcy and Fitzwilliam leave",
+          "Elizabeth rejects Darcy's proposal and they quarrel",
+          "Next morning Elizabeth walks out and meets Darcy, who hands her a letter"
+        ],
+        "proposedStarts": [
+          1,
+          3,
+          7,
+          30,
+          32,
+          34
+        ],
+        "timeJumps": [
+          32
+        ]
+      }
+    },
+    {
+      "id": "OnboardingSurvey:whole book",
+      "feature": "onboarding",
+      "durationMs": 1015,
+      "passed": true,
+      "usage": {
+        "inputTokens": 3937,
+        "outputTokens": 146,
+        "totalTokens": 4083,
+        "rawInputTokens": 3937,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "cacheCreation5mInputTokens": 0,
+        "cacheCreation1hInputTokens": 0
+      },
+      "costUSD": 0.00046670000000000007,
+      "summary": "Surveyed 61 chapters using the importer’s 30 openings. Returned 8 subplots.",
+      "sample": {
+        "model": "claude-haiku-5-5",
+        "thinking": "disabled",
+        "subplots": [
+          "Main Plot",
+          "Elizabeth and Darcy romance",
+          "Jane and Bingley courtship",
+          "Wickham and Lydia elopement",
+          "Mr. Collins and Charlotte Lucas",
+          "Bennet family marriage anxiety",
+          "Lady Catherine and Rosings",
+          "Pemberley and Darcy's reformation"
+        ]
+      }
+    },
+    {
+      "id": "OnboardingScene:chapter 19",
+      "feature": "onboarding",
+      "durationMs": 1935,
+      "passed": true,
+      "usage": {
+        "inputTokens": 7097,
+        "outputTokens": 372,
+        "totalTokens": 7469,
+        "rawInputTokens": 7097,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "cacheCreation5mInputTokens": 0,
+        "cacheCreation1hInputTokens": 0
+      },
+      "costUSD": 0.0008957,
+      "summary": "Matched the key event and principal character. Source prose unchanged.",
+      "sample": {
+        "model": "claude-haiku-5-5",
+        "thinking": "disabled",
+        "title": "Collins proposes at Longbourn",
+        "synopsis": "Mr. Collins formally proposes marriage to Elizabeth Bennet, citing his clerical duty, Lady Catherine's advice, and his inheritance of Longbourn. Elizabeth firmly refuses him despite his insistence that her refusal is merely coy, and she resolves to appeal to her father.",
+        "characters": [
+          "Mr. Collins",
+          "Elizabeth Bennet",
+          "Mrs. Bennet",
+          "Kitty Bennet"
+        ],
+        "places": [
+          "Longbourn"
+        ]
+      }
+    },
+    {
+      "id": "OnboardingScene:chapter 34",
+      "feature": "onboarding",
+      "durationMs": 1789,
+      "passed": true,
+      "usage": {
+        "inputTokens": 7429,
+        "outputTokens": 363,
+        "totalTokens": 7792,
+        "rawInputTokens": 7429,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "cacheCreation5mInputTokens": 0,
+        "cacheCreation1hInputTokens": 0
+      },
+      "costUSD": 0.0009244,
+      "summary": "Matched the key event and principal character. Source prose unchanged.",
+      "sample": {
+        "model": "claude-haiku-5-5",
+        "thinking": "disabled",
+        "title": "Darcy's disastrous proposal",
+        "synopsis": "Elizabeth rereads Jane's letters, troubled by their lack of cheer, when Darcy unexpectedly arrives and proposes marriage while confessing his pride and objections to her family. She rejects him bluntly, accusing him of ruining Jane's happiness and mistreating Wickham, and he leaves in anger, leaving her shaken.",
+        "characters": [
+          "Elizabeth Bennet",
+          "Mr. Darcy"
+        ],
+        "places": [
+          "Hunsford"
+        ]
+      }
+    },
+    {
+      "id": "OnboardingScene:chapter 43",
+      "feature": "onboarding",
+      "durationMs": 2294,
+      "passed": true,
+      "usage": {
+        "inputTokens": 12704,
+        "outputTokens": 382,
+        "totalTokens": 13086,
+        "rawInputTokens": 12704,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "cacheCreation5mInputTokens": 0,
+        "cacheCreation1hInputTokens": 0
+      },
+      "costUSD": 0.0014614,
+      "summary": "Matched the key event and principal character. Source prose unchanged.",
+      "sample": {
+        "model": "claude-haiku-5-5",
+        "thinking": "disabled",
+        "title": "Touring Pemberley House",
+        "synopsis": "Elizabeth tours Pemberley with her aunt and uncle, admiring the house and learning from the housekeeper of Darcy's good character, which unsettles her view of him. The scene turns when Darcy unexpectedly returns and meets the group on the grounds, behaving with unusual courtesy and inviting them to meet his sister.",
+        "characters": [
+          "Elizabeth Bennet",
+          "Mr. Darcy",
+          "Mrs. Gardiner",
+          "Mr. Gardiner",
+          "Mrs. Reynolds"
+        ],
+        "places": [
+          "Pemberley"
+        ]
+      }
+    },
+    {
+      "id": "OnboardingScene:chapter 46",
+      "feature": "onboarding",
+      "durationMs": 1755,
+      "passed": true,
+      "usage": {
+        "inputTokens": 9225,
+        "outputTokens": 368,
+        "totalTokens": 9593,
+        "rawInputTokens": 9225,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "cacheCreation5mInputTokens": 0,
+        "cacheCreation1hInputTokens": 0
+      },
+      "costUSD": 0.0011065,
+      "summary": "Matched the key event and principal character. Source prose unchanged.",
+      "sample": {
+        "model": "claude-haiku-5-5",
+        "thinking": "disabled",
+        "title": "Letters bring news of Lydia",
+        "synopsis": "At Lambton, Elizabeth reads two letters from Jane revealing that Lydia has eloped with Wickham and may not have married him. Darcy arrives as she prepares to leave, and after she confides the disgrace, the Gardiners are summoned and the party sets out for Longbourn.",
+        "characters": [
+          "Elizabeth Bennet",
+          "Darcy",
+          "Jane Bennet",
+          "Mr. Gardiner",
+          "Mrs. Gardiner"
+        ],
+        "places": [
+          "Lambton",
+          "Longbourn"
+        ]
+      }
+    },
+    {
+      "id": "OnboardingEntity:character Mr. Darcy",
+      "feature": "onboarding",
+      "durationMs": 3048,
+      "passed": true,
+      "usage": {
+        "inputTokens": 5540,
+        "outputTokens": 546,
+        "totalTokens": 6086,
+        "rawInputTokens": 5540,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "cacheCreation5mInputTokens": 0,
+        "cacheCreation1hInputTokens": 0
+      },
+      "costUSD": 0.000827,
+      "summary": "Checked character details in a 218-word profile.",
+      "sample": {
+        "model": "claude-haiku-5-5",
+        "thinking": "disabled",
+        "role": "A wealthy gentleman staying at Rosings, Lady Catherine's estate in Kent, who proposes to Elizabeth Bennet and is rejected",
+        "summary": "Mr. Darcy appears in this scene as a proud, wealthy gentleman who is visiting Rosings in Kent. He calls unexpectedly on Elizabeth in the evening, under the pretext of inquiring after her health, and then makes an agitated declaration of love. His manner is marked by a sense of his own superiority: he dwells on her family's inferiority and on the struggle his feelings have cost him, and he seems certain of a favourable answer. Elizabeth refuses him with open anger. She accuses him of having separated his friend from her sister Jane, of unjustly ruining Mr. Wickham's prospects, and of arrogance, conceit and disdain for others' feelings. Darcy does not deny having worked to part his friend from Jane and admits he is pleased with the outcome, though he claims to have been kinder to his friend than to himself. He shows no remorse, responds with wounded pride and contempt, and then leaves the house abruptly after a brief, cold farewell. Elizabeth's reflections afterward mix astonishment at his affection with bitterness at his pride and his treatment of Jane and Wickham. Across these scenes Darcy is a figure of pride and reserve whose attachment to Elizabeth is real but tangled with condescension, and whose conduct toward the Bennet family and Wickham becomes the central source of conflict."
+      }
+    },
+    {
+      "id": "OnboardingEntity:place Pemberley",
+      "feature": "onboarding",
+      "durationMs": 2712,
+      "passed": true,
+      "usage": {
+        "inputTokens": 5718,
+        "outputTokens": 512,
+        "totalTokens": 6230,
+        "rawInputTokens": 5718,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "cacheCreation5mInputTokens": 0,
+        "cacheCreation1hInputTokens": 0
+      },
+      "costUSD": 0.0008278000000000001,
+      "summary": "Checked place details in a 220-word profile.",
+      "sample": {
+        "model": "claude-haiku-5-5",
+        "thinking": "disabled",
+        "role": "",
+        "summary": "Pemberley is the estate of Mr. Darcy, reached through a park entered by a lodge and a long drive through a beautiful wood. From the top of a rise, Elizabeth first sees Pemberley House across a valley: a large, handsome stone building set on rising ground, backed by high wooded hills, with a stream in front that looks naturally shaped rather than artificially adorned. Elizabeth is struck by how much nature has done here and how little an awkward taste has spoiled it, and for a moment she imagines what it would be to be mistress of such a place. Inside, the rooms are lofty and handsome, their furniture suited to the owner's fortune and neither gaudy nor wasteful, and every window offers a view. The house holds portraits of Darcy and his sister Miss Darcy, a picture of Mr. Wickham among the miniatures, and a gallery of family portraits. The housekeeper, Mrs. Reynolds, presents Pemberley as a place of good management, where the master is known as a kind landlord and a generous brother, and where tenants and servants speak well of him. Her praise leads Elizabeth to reconsider her opinion of Darcy. The estate is also where Darcy is expected with a party of friends, and the chapter closes with Elizabeth's unexpected encounter with him on the grounds."
       }
     }
   ]

@@ -8,7 +8,7 @@ import type { ModelInfo } from '../types';
 import { FEATURE_CERTIFICATION_RESULTS } from './certifiedFeatures.generated';
 
 /** The features a certification run checks (featureCertification.test.ts). */
-export type CertifiedFeature = 'pulse' | 'summary' | 'gossamer' | 'inquiry' | 'date-audit' | 'runtime';
+export type CertifiedFeature = 'pulse' | 'summary' | 'gossamer' | 'inquiry' | 'date-audit' | 'runtime' | 'onboarding';
 
 export interface CertificationResult {
     book: string;
@@ -25,7 +25,8 @@ const RUN_FEATURE_TO_CERTIFIED: Record<string, CertifiedFeature> = {
     InquiryMode: 'inquiry',
     Inquiry: 'inquiry',
     TimelineAuditAI: 'date-audit',
-    RuntimeAI: 'runtime'
+    RuntimeAI: 'runtime',
+    Onboarding: 'onboarding'
 };
 
 /**

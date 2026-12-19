@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPORT_DIR = join(ROOT, 'docs', 'audits', 'feature-certification');
 const MODULE_PATH = join(ROOT, 'src', 'ai', 'certification', 'certifiedFeatures.generated.ts');
-const FEATURE_ORDER = ['pulse', 'summary', 'gossamer', 'inquiry', 'date-audit', 'runtime'];
+const FEATURE_ORDER = ['pulse', 'summary', 'gossamer', 'inquiry', 'date-audit', 'runtime', 'onboarding'];
 
 function readResults() {
     const results = [];
@@ -37,6 +37,16 @@ function readResults() {
         // A feature is certified when it ran at least once and every case passed.
         const passed = FEATURE_ORDER.filter(feature => {
             const outcomes = byFeature.get(feature);
+            if (feature === 'onboarding') {
+                // Partial runs, including those interrupted by a provider stop, cannot qualify.
+                const ids = new Set(report.cases.filter(entry => entry.feature === feature).map(entry => entry.id));
+                const required = ['OnboardingSplit:chapters 1 and 2', 'OnboardingSplit:chapters 34 and 35',
+                    'OnboardingSurvey:whole book', ...[19, 34, 43, 46].map(n => 'OnboardingScene:chapter ' + n)];
+                if (!required.every(id => ids.has(id))) return false;
+                for (const kind of ['character', 'place']) {
+                    if (![...ids].some(id => id.startsWith('OnboardingEntity:' + kind + ' '))) return false;
+                }
+            }
             return Boolean(outcomes?.length) && outcomes.every(Boolean);
         });
         results.push({

@@ -1,3 +1,5 @@
+import { OnboardingService } from '../../onboarding/OnboardingService';
+import { planSceneSplit } from '../../onboarding/sceneSplitting';
 import { previewRun } from '../cost/runPreview';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type RadialTimelinePlugin from '../../main';
@@ -77,7 +79,7 @@ describe('the model the author chose, and its feature certification', () => {
     });
 
     it.each([
-        ['anthropic', 'claude-opus-5-5', 'claude-haiku-5-5', 'claude-sonnet-5-5'],
+        ['anthropic', 'claude-opus-5-5', 'claude-haiku-5-5', 'claude-haiku-5-5'],
         ['openai', 'gpt-6.2-sol', 'gpt-6-luna', 'gpt-6.2-sol'],
         ['google', 'gemini-4-carbon', 'gemini-4-hydrogen', 'gemini-4-hydrogen']
     ] as const)('keeps %s Auto previews, estimates and paid requests in agreement', async (provider, editorial, utility, onboarding) => {
@@ -103,7 +105,7 @@ describe('the model the author chose, and its feature certification', () => {
             expect(authorPreview?.costUSD, feature).toBeGreaterThan(0);
             expect(authorPreview?.identity, feature).toContain('Auto');
             expect(authorPreview?.identity, feature).toContain(isEditorial ? 'High'
-                : provider !== 'anthropic' ? 'Default reasoning' : feature === 'Onboarding' ? 'Medium' : 'Reasoning off');
+                : provider !== 'anthropic' ? 'Default reasoning' : 'Reasoning off');
             const preview = await client.prepareRunEstimate(request);
             expect(preview.ok && preview.estimate.model.id, feature).toBe(expected);
             send.mockClear();
@@ -126,6 +128,55 @@ describe('the model the author chose, and its feature certification', () => {
             }
         }
         expect(settings.modelPolicy).toEqual({ type: 'latestStable' });
+    });
+
+    it.each([
+        ['Auto', undefined, undefined, 'claude-haiku-5-5'],
+        ['global pin', 'claude-sonnet-5-5', undefined, 'claude-sonnet-5-5'],
+        ['import pin', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-sonnet-5-5'],
+        ['import pin over Auto', undefined, 'claude-opus-5-5', 'claude-opus-5-5']
+    ] as const)('keeps import preview and all four requests aligned for %s', async (_, globalPin, importPin, expected) => {
+        const plugin = makePlugin(globalPin);
+        const settings = plugin.settings.aiSettings!;
+        settings.privacy.allowProviderSnapshot = false;
+        if (!globalPin) settings.modelPolicy = { type: 'latestStable' };
+        if (importPin) settings.featureProfiles = { Onboarding: { modelPolicy: { type: 'pinned', pinnedAlias: importPin } } };
+        const service = new OnboardingService(plugin);
+        service.setEngine('cloud');
+        const availability = await service.cloudAvailability();
+        expect(availability.modelId).toBe(expected);
+        const preview = previewRun(plugin, 'Onboarding', [{ inputTokens: 2000, outputTokens: 500 }]);
+        expect(preview?.modelId).toBe(expected);
+        expect(preview?.detail.includes('Auto')).toBe(!globalPin && !importPin);
+        const scene = { sourceRef: 'one.md', title: null, rawText: 'The ferry left.\n\nNight fell.', knownMetadata: {}, knownSynopsis: null };
+        const model = { sourceKind: 'md' as const, customFields: [], chapters: [{ title: null, scenes: [scene] }] };
+        for (const answer of [
+            { scenes: [{ startParagraph: 1, timeJump: false, label: 'Departure' }] },
+            { subplots: ['Main Plot', 'The Crossing', 'Family', 'The Storm'] },
+            { title: 'Night crossing', synopsis: 'Ada leaves on the last ferry.', subplot: ['Main Plot'],
+                character: ['Ada'], place: [], when: null, duration: null, flags: [] },
+            { role: 'Passenger', summary: 'Ada takes the ferry.' }
+        ]) {
+            send.mockResolvedValueOnce(reply({
+                stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(answer) }],
+                usage: { input_tokens: 120, output_tokens: 40 }
+            }));
+        }
+        await service.proposeSplits([planSceneSplit(scene)]);
+        const survey = await service.survey(model);
+        expect(survey).toBeTruthy();
+        const proposals = await service.extractScenes(model, survey);
+        const profiles = await service.enrichEntities(proposals, { kinds: ['character'], generateSummaries: true });
+        expect(profiles[0]?.name).toBe('Ada');
+        expect(send).toHaveBeenCalledTimes(4);
+        for (const [call] of send.mock.calls) {
+            const body = JSON.parse(String(call.body));
+            expect(body.model).toBe(expected);
+            if (expected === 'claude-haiku-5-5') {
+                expect(body.thinking).toEqual({ type: 'disabled' });
+                expect(body.output_config?.effort).toBeUndefined();
+            }
+        }
     });
 
     it('uses High for a scene Pulse and keeps its passage lookup separate', async () => {

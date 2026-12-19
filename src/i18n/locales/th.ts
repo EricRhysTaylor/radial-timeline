@@ -2034,7 +2034,6 @@ export const th: DeepPartial<TranslationKeys> = {
                 "errorCalculating": "ข้อผิดพลาดในการคำนวณจำนวนฉาก: {{error}}"
             },
             "buttons": {
-                "start": "เริ่มประมวลผล",
                 "purge": "ล้างชีพจรทั้งหมด",
                 "cancel": "ยกเลิก",
                 "abort": "ยกเลิกการประมวลผล",

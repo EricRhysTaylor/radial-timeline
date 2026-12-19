@@ -190,6 +190,18 @@ function startFixture(count: () => Promise<number | string[]>, key: () => Promis
     } };
 }
 
+it('offers Refresh summaries as the primary action for Summary refresh', async () => {
+    const plugin = {
+        settings: { aiSettings: { version: 1, provider: 'anthropic', modelPolicy: { type: 'latestStable' } } },
+        aiActivity: new AiActivity()
+    } as unknown as RadialTimelinePlugin;
+    const modal = new SceneAnalysisProcessingModal({} as App, plugin, async () => 1, vi.fn(), true, undefined, false, 'synopsis');
+    Object.assign(modal, { contentEl: new ContentElement(), titleEl: new FakeElement() });
+    modal.open();
+    await Promise.resolve();
+    expect(modal.contentEl.buttons.map(button => button.text)).toEqual(['Cancel', 'Refresh summaries']);
+});
+
 describe('Pulse start authorization', () => {
     it('keeps passage selection in the Pulse run without a separate saved-links button', async () => {
         const { modal } = startFixture(async () => 1);

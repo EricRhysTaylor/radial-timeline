@@ -865,7 +865,7 @@ export class SceneAnalysisProcessingModal extends Modal {
         const startButton = new ButtonComponent(buttonRow)
             .setButtonText(t(this.taskType === 'pulse'
                 ? 'sceneAnalysis.processingModal.buttons.runPulse'
-                : 'sceneAnalysis.processingModal.buttons.start'))
+                : 'sceneAnalysis.processingModal.buttons.refreshSummaries'))
             .setCta()
             .setDisabled(true)
             .onClick(() => {

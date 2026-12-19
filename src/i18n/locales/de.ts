@@ -2049,7 +2049,6 @@ export const de: DeepPartial<TranslationKeys> = {
                 errorCalculating: 'Fehler beim Berechnen der Szenenanzahl: {{error}}',
             },
             buttons: {
-                start: 'Verarbeitung starten',
                 purge: 'Alle Pulse löschen',
                 cancel: 'Abbrechen',
                 abort: 'Verarbeitung abbrechen',

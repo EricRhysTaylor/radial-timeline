@@ -2001,7 +2001,7 @@ export const en = {
                 errorCalculating: 'Error calculating scene count: {{error}}',
             },
             buttons: {
-                start: 'Start processing',
+                refreshSummaries: 'Refresh summaries',
                 runPulse: 'Run Pulse',
                 purge: 'Purge all pulse',
                 cancel: 'Cancel',

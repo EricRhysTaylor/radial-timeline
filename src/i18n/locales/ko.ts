@@ -2049,7 +2049,6 @@ export const ko: DeepPartial<TranslationKeys> = {
                 errorCalculating: '장면 수 계산 오류: {{error}}',
             },
             buttons: {
-                start: '처리 시작',
                 purge: '모든 펄스 정리',
                 cancel: '취소',
                 abort: '처리 중단',

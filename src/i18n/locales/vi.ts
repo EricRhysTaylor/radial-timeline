@@ -2034,7 +2034,6 @@ export const vi: DeepPartial<TranslationKeys> = {
                 "errorCalculating": "Lỗi tính toán số cảnh: {{error}}"
             },
             "buttons": {
-                "start": "Bắt đầu xử lý",
                 "purge": "thanh lọc tất cả xung",
                 "cancel": "Hủy",
                 "abort": "hủy bỏ xử lý",

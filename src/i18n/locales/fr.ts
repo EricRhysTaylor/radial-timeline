@@ -2034,7 +2034,6 @@ export const fr: DeepPartial<TranslationKeys> = {
                 "errorCalculating": "Erreur lors du calcul du nombre de scènes : {{error}}"
             },
             "buttons": {
-                "start": "Commencer le traitement",
                 "purge": "Purger tout le pouls",
                 "cancel": "Annuler",
                 "abort": "Abandonner le traitement",

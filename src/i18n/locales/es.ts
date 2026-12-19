@@ -2034,7 +2034,6 @@ export const es: DeepPartial<TranslationKeys> = {
                 "errorCalculating": "Error calculando el recuento de escenas: {{error}}"
             },
             "buttons": {
-                "start": "Iniciar procesamiento",
                 "purge": "Purgar todo el pulso",
                 "cancel": "Cancelar",
                 "abort": "abortar el procesamiento",

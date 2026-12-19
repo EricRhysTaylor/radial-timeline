@@ -2051,7 +2051,6 @@ export const zh: DeepPartial<TranslationKeys> = {
                 errorCalculating: '计算场景数量出错：{{error}}',
             },
             buttons: {
-                start: '开始处理',
                 purge: '清除所有脉动',
                 cancel: '取消',
                 abort: '中止处理',

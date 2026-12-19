@@ -2050,7 +2050,6 @@ export const ja: DeepPartial<TranslationKeys> = {
                 errorCalculating: 'シーン数の計算エラー：{{error}}',
             },
             buttons: {
-                start: '処理を開始',
                 purge: 'すべてのパルスをパージ',
                 cancel: 'キャンセル',
                 abort: '処理を中止',

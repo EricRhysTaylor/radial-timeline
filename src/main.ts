@@ -56,6 +56,7 @@ import { SceneHighlighter } from './services/SceneHighlighter';
 import { GossamerScoreService } from './services/GossamerScoreService';
 import { SceneAnalysisService } from './services/SceneAnalysisService';
 import { AiActivity } from './ai/activity/aiActivity';
+import { AiHistory } from './ai/activity/aiHistory';
 import { vaultSpendStore } from './ai/activity/aiSpend';
 import { AiActivityStatusBar } from './ai/activity/AiActivityStatusBar';
 import { subplotPaletteColors, ThemeService } from './services/ThemeService';
@@ -323,7 +324,7 @@ export default class RadialTimelinePlugin extends Plugin {
     private gossamerScoreService!: GossamerScoreService;
     private sceneAnalysisService!: SceneAnalysisService;
     /** The one record of running AI jobs; the status bar icon and its panel read it. */
-    public readonly aiActivity = new AiActivity(undefined, vaultSpendStore(this.app));
+    public readonly aiActivity = new AiActivity(undefined, vaultSpendStore(this.app), new AiHistory(this.app));
     private aiActivityStatusBar!: AiActivityStatusBar;
     private themeService!: ThemeService;
     private timelineMetricsService!: TimelineMetricsService;
@@ -1912,6 +1913,7 @@ export default class RadialTimelinePlugin extends Plugin {
         }
         this.communityMailbox?.settingsChanged();
         this.deskLamps?.settingsChanged();
+        this.aiActivityStatusBar?.settingsChanged();
         if (!noticeable) return;
         this.searchState.options = readTimelineSearchSettings(this.settings.timelineSearch);
         this.setCSSColorVariables();
@@ -1936,6 +1938,7 @@ export default class RadialTimelinePlugin extends Plugin {
         }
         this.communityMailbox?.settingsChanged();
         this.deskLamps?.settingsChanged();
+        this.aiActivityStatusBar?.settingsChanged();
         // Single chokepoint for the blocked state. Every save path in the
         // plugin — including the fire-and-forget `void plugin.saveSettings()`
         // sites — funnels through here, so latching it off here is what makes

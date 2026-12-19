@@ -166,8 +166,7 @@ export async function runLocalLlmDiagnostics(
             maxRetries: localLlm.maxRetries,
             runner: {
                 run: async ({ systemPrompt, userPrompt, useResponseFormat }) => {
-                    plugin.aiActivity.noteCallSent('LocalValidation', job.id);
-                    generation.attempt = await backend.complete({
+                    generation.attempt = await plugin.aiActivity.localRequest('LocalValidation', job.id, localLlm.defaultModelId, () => backend.complete({
                         ...transport,
                         signal: controller.signal,
                         modelId: localLlm.defaultModelId,
@@ -182,7 +181,7 @@ export async function runLocalLlmDiagnostics(
                         responseFormat: useResponseFormat
                             ? { type: 'json_object', schema, schemaName: 'diagnostic' }
                             : undefined
-                    });
+                    }));
                     return generation.attempt;
                 }
             },

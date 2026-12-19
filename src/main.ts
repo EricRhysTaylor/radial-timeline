@@ -1,3 +1,4 @@
+import { revokePulsePermission } from './sceneAnalysis/pulseRunGuard';
 import { DesignerStore } from './timetable/DesignerStore';
 import type { MarkerStore } from './markers/MarkerStore';
 import { registerMarkers } from './markers/registerMarkers';
@@ -56,6 +57,7 @@ import { SceneHighlighter } from './services/SceneHighlighter';
 import { GossamerScoreService } from './services/GossamerScoreService';
 import { SceneAnalysisService } from './services/SceneAnalysisService';
 import { AiActivity } from './ai/activity/aiActivity';
+import { AiHistory } from './ai/activity/aiHistory';
 import { vaultSpendStore } from './ai/activity/aiSpend';
 import { AiActivityStatusBar } from './ai/activity/AiActivityStatusBar';
 import { subplotPaletteColors, ThemeService } from './services/ThemeService';
@@ -323,7 +325,7 @@ export default class RadialTimelinePlugin extends Plugin {
     private gossamerScoreService!: GossamerScoreService;
     private sceneAnalysisService!: SceneAnalysisService;
     /** The one record of running AI jobs; the status bar icon and its panel read it. */
-    public readonly aiActivity = new AiActivity(undefined, vaultSpendStore(this.app));
+    public readonly aiActivity = new AiActivity(undefined, vaultSpendStore(this.app), new AiHistory(this.app));
     private aiActivityStatusBar!: AiActivityStatusBar;
     private themeService!: ThemeService;
     private timelineMetricsService!: TimelineMetricsService;
@@ -1879,6 +1881,7 @@ export default class RadialTimelinePlugin extends Plugin {
         source: 'another-computer' | 'restore' = 'another-computer'
     ): Promise<void> {
         const live = this.settings;
+        const hadPermission = live.enableAiSceneAnalysis === true;
         const ownPersisted = this.lastPersistedJson;
         const noticeable = source === 'restore' || changesAuthorSettings(ownPersisted, read.data);
         // Sync has already written the other computer's file over this one's. What this computer last wrote is the
@@ -1910,8 +1913,13 @@ export default class RadialTimelinePlugin extends Plugin {
             new Notice(t('ui.main.settingsChangedElsewhereFailed'), 0);
             return;
         }
+        if (hadPermission && this.settings.enableAiSceneAnalysis !== true) {
+            revokePulsePermission(this);
+            this.aiActivity.revokePermission();
+        }
         this.communityMailbox?.settingsChanged();
         this.deskLamps?.settingsChanged();
+        this.aiActivityStatusBar?.settingsChanged();
         if (!noticeable) return;
         this.searchState.options = readTimelineSearchSettings(this.settings.timelineSearch);
         this.setCSSColorVariables();
@@ -1936,6 +1944,7 @@ export default class RadialTimelinePlugin extends Plugin {
         }
         this.communityMailbox?.settingsChanged();
         this.deskLamps?.settingsChanged();
+        this.aiActivityStatusBar?.settingsChanged();
         // Single chokepoint for the blocked state. Every save path in the
         // plugin — including the fire-and-forget `void plugin.saveSettings()`
         // sites — funnels through here, so latching it off here is what makes

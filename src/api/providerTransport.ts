@@ -138,6 +138,10 @@ function sendProviderRequest(options: RequestUrlParam, control: AIRequestControl
     }
     return new Promise((resolve, reject) => {
         let settled = false;
+        // Nothing is written until the connection is open (for HTTPS, until
+        // the TLS handshake is done). A request that ends before then sent
+        // nothing, so it cannot have been charged.
+        let connected = false;
         const timeoutMs = requestTimeout(options, control);
         const finish = (error?: Error, response?: ProviderHttpResponse): void => {
             if (settled) return;
@@ -146,9 +150,18 @@ function sendProviderRequest(options: RequestUrlParam, control: AIRequestControl
             window.clearInterval(permissionPoll);
             if (error) reject(error);
             else if (response) resolve(response);
+            // Report before the caller resumes. A reporting failure must never
+            // escape a socket event or change the outcome of the request.
+            try {
+                control?.onRequestEnded?.(connected);
+            } catch {
+                console.error('[Radial Timeline] Could not record whether an AI request connected.');
+            }
         };
         const send = url.protocol === 'http:' ? requestHttp : request;
         const req = send(url, { method: options.method, headers: options.headers, signal: transport.signal }, res => {
+            // An answer is proof of a connection, whatever the socket reported.
+            connected = true;
             const headers: Record<string, string> = {};
             for (const [key, value] of Object.entries(res.headers)) {
                 if (value !== undefined) headers[key.toLowerCase()] = Array.isArray(value) ? value.join(', ') : String(value);
@@ -232,6 +245,11 @@ function sendProviderRequest(options: RequestUrlParam, control: AIRequestControl
                 }
             };
             res.on('end', finishResponse);
+        });
+        req.on('socket', socket => {
+            // A connection kept from an earlier request is already open.
+            if (!socket.connecting) connected = true;
+            else socket.once(url.protocol === 'https:' ? 'secureConnect' : 'connect', () => { connected = true; });
         });
         req.on('error', error => finish(new ProviderTransportError(error.message)));
         const stop = (error: Error): void => { req.destroy(error); finish(error); };

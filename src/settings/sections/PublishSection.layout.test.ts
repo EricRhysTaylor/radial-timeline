@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { cascade, cascadeNode } from '../../../tests/helpers/cssCascade';
 
 describe('Publish settings Book Pages row layout', () => {
     const source = readFileSync(resolve(process.cwd(), 'src/settings/sections/PublishSection.ts'), 'utf8');
@@ -14,20 +15,28 @@ describe('Publish settings Book Pages row layout', () => {
         expect(source).toContain("dMain.createDiv({ cls: 'ert-matter-preview-badges' })");
     });
 
-    it('reserves explicit control columns instead of relying on grid auto-placement', () => {
-        const rowRule = css.match(/\.ert-ui\.ert-scope--settings \.ert-matter-preview-row \{[\s\S]*?\n\}/)?.[0] ?? '';
-        const mainRule = css.match(/\.ert-ui\.ert-scope--settings \.ert-matter-preview-main \{[\s\S]*?\n\}/)?.[0] ?? '';
-        const publishingMobileStart = css.indexOf(
-            '@container ert-publish (max-width: 380px)',
-            css.indexOf('.ert-ui.ert-scope--settings .ert-bookmeta-source-link:hover')
-        );
-        const publishingMobileCss = css.slice(publishingMobileStart, publishingMobileStart + 1600);
-        const mobileRowRule = publishingMobileCss.match(/\.ert-ui\.ert-scope--settings \.ert-matter-preview-row \{[\s\S]*?\n  \}/)?.[0] ?? '';
+    const panel = [
+        cascadeNode('div', 'ert-ui', 'ert-scope--settings'),
+        cascadeNode('div', 'ert-publish-panel')
+    ];
 
-        expect(rowRule).toContain('grid-template-columns: auto auto minmax(0, 1fr);');
-        expect(mainRule).toContain('grid-template-columns: minmax(0, 1fr) auto;');
-        expect(mobileRowRule).toContain('grid-template-columns: auto auto minmax(0, 1fr);');
-        expect(mobileRowRule).not.toContain('grid-template-columns: 1fr;');
+    it('keeps the handle and checkbox columns when the title and badges stack', () => {
+        const row = [...panel, cascadeNode('div', 'ert-matter-preview-row')];
+        const main = [...row, cascadeNode('div', 'ert-matter-preview-main')];
+        const grid = ['display', 'grid-template-columns'];
+        // The cascade helper applies container queries, so also check the wide layout.
+        expect(css).toMatch(/\.ert-matter-preview-main \{[^}]*grid-template-columns: minmax\(0, 1fr\) auto;/);
+        expect(cascade(row, grid).won).toEqual({ display: 'grid', 'grid-template-columns': 'auto auto minmax(0, 1fr)' });
+        expect(cascade(main, grid).won).toEqual({ display: 'grid', 'grid-template-columns': 'minmax(0, 1fr)' });
+    });
+
+    it('keeps the full inline editor resizable outside the two-line preview', () => {
+        const field = cascadeNode('div', 'ert-bookmeta-matter-row');
+        const editor = cascadeNode('textarea', 'ert-bookmeta-matter-value', 'ert-bookmeta-inline-input', 'ert-bookmeta-inline-input--textarea');
+        const properties = ['width', 'min-width', 'min-height', 'resize', '-webkit-line-clamp'];
+        expect(cascade([...panel, field, editor], properties).won).toEqual({
+            width: '100%', 'min-width': '0', 'min-height': '76px', resize: 'vertical'
+        });
     });
 
     it('keeps tool detection in Paths and the book setup action in Export tools', () => {

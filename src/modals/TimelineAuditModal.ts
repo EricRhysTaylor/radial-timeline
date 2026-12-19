@@ -45,7 +45,18 @@ import { createModalBar } from '../ui/modalBar';
 type FindingFilter = 'needs_look' | 'suggestions' | 'all';
 
 export class TimelineAuditModal extends Modal {
+    private static readonly windows = new WeakMap<App, TimelineAuditModal>();
     private readonly plugin: RadialTimelinePlugin;
+
+    override open(): void {
+        const existing = TimelineAuditModal.windows.get(this.app);
+        if (existing?.modalEl.isConnected) {
+            existing.modalEl.focus({ preventScroll: true });
+            return;
+        }
+        super.open();
+        TimelineAuditModal.windows.set(this.app, this);
+    }
 
     /** The audit without AI, run when the dialog opens. */
     private result: TimelineAuditResult | null = null;
@@ -97,6 +108,7 @@ export class TimelineAuditModal extends Modal {
     }
 
     onClose(): void {
+        if (TimelineAuditModal.windows.get(this.app) === this) TimelineAuditModal.windows.delete(this.app);
         this.abortController?.abort();
         this.unsubscribeAiState?.();
         this.unsubscribeAiState = null;
@@ -209,7 +221,7 @@ export class TimelineAuditModal extends Modal {
             aiScope: scope,
             aiScopeLabel: this.getAiScopeLabel(scope),
             openWindow: () => {
-                if (!this.modalEl.isConnected) new TimelineAuditModal(this.app, this.plugin).open();
+                new TimelineAuditModal(this.app, this.plugin).open();
             }
         });
         this.syncAiState();

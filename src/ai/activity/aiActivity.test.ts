@@ -13,23 +13,23 @@ function record(start = 1_000) {
 }
 
 describe('AI activity record', () => {
-    it('shows nothing until a run starts, and nothing again once it finishes', () => {
+    it('hides the idle shortcut when AI is off, keeping any running job visible', () => {
         const { activity } = record();
-        expect(buildChipView(activity.running(), activity.unseen())).toEqual({ state: 'hidden' });
+        expect(buildChipView(activity.running(), activity.unseen(), false)).toEqual({ state: 'hidden' });
         const job = activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'], total: 12 });
-        expect(buildChipView(activity.running(), activity.unseen()).state).toBe('running');
+        expect(buildChipView(activity.running(), activity.unseen(), false).state).toBe('running');
         job.end('finished');
         expect(activity.running()).toEqual([]);
-        expect(buildChipView(activity.running(), activity.unseen())).toEqual({ state: 'hidden' });
+        expect(buildChipView(activity.running(), activity.unseen(), false)).toEqual({ state: 'hidden' });
     });
 
     it('a counted run names its scene and fills the ring by it: 3 of 12 is a quarter', () => {
         const { activity } = record();
         const job = activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'], total: 12 });
         // Before the first scene there is no count to show yet.
-        expect(buildChipView(activity.running(), null)).toEqual({ state: 'running', label: 'Runtime AI', ring: { mode: 'circle' } });
+        expect(buildChipView(activity.running(), null, true)).toEqual({ state: 'running', label: 'Runtime AI', ring: { mode: 'circle' } });
         job.setProgress(3);
-        expect(buildChipView(activity.running(), null)).toEqual({
+        expect(buildChipView(activity.running(), null, true)).toEqual({
             state: 'running', label: 'Runtime AI · 3 of 12', ring: { mode: 'fill', fraction: 0.25 }
         });
     });
@@ -37,9 +37,9 @@ describe('AI activity record', () => {
     it('a one-call run circles, and two runs show as a count', () => {
         const { activity } = record();
         activity.begin({ name: 'Gossamer', features: ['Gossamer'] });
-        expect(buildChipView(activity.running(), null)).toEqual({ state: 'running', label: 'Gossamer', ring: { mode: 'circle' } });
+        expect(buildChipView(activity.running(), null, true)).toEqual({ state: 'running', label: 'Gossamer', ring: { mode: 'circle' } });
         activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'], total: 12 }).setProgress(3);
-        expect(buildChipView(activity.running(), null)).toEqual({ state: 'running', label: '2 AI jobs', ring: { mode: 'circle' } });
+        expect(buildChipView(activity.running(), null, true)).toEqual({ state: 'running', label: '2 AI jobs', ring: { mode: 'circle' } });
     });
 
     it('counts a call only for the run that sends that feature', () => {
@@ -109,9 +109,9 @@ describe('AI activity record', () => {
         const { activity } = record();
         const job = activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'], total: 12 });
         job.end('stoppedItself', 'Stopped: your AI account reached its spending limit. No more scenes were sent.');
-        expect(buildChipView(activity.running(), activity.unseen())).toEqual({ state: 'stopped', label: 'Runtime AI stopped' });
+        expect(buildChipView(activity.running(), activity.unseen(), false)).toEqual({ state: 'stopped', label: 'Runtime AI stopped' });
         activity.markSeen();
-        expect(buildChipView(activity.running(), activity.unseen())).toEqual({ state: 'hidden' });
+        expect(buildChipView(activity.running(), activity.unseen(), false)).toEqual({ state: 'hidden' });
         // The reason is still there for the panel's "Last" line.
         expect(activity.last()?.message).toContain('spending limit');
     });

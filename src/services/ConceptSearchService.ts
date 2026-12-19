@@ -233,7 +233,7 @@ function verificationText(scene: ConceptSearchScene, quotes: string[], query: st
     throw new Error(t('ui.conceptSearchService.budgetTooSmall'));
 }
 interface JsonCallInput {
-    onSend: () => void;
+    request: <T>(send: () => Promise<T>) => Promise<T>;
     backend: ReturnType<typeof getLocalLlmBackend>;
     transport: LocalLlmTransportRequest;
     localLlm: LocalLlmSettings;
@@ -249,15 +249,14 @@ async function callJson<T>(input: JsonCallInput): Promise<{ ok: true; value: T }
         throw new Error(t('ui.conceptSearchService.budgetTooSmall'));
     }
     input.transport.requestControl?.assertActive();
-    input.onSend();
     const result = await runStructuredJsonPipeline({
         providerLabel: LOCAL_LLM_BACKEND_LABELS[input.localLlm.backend], schema: input.schema,
         jsonMode: input.localLlm.jsonMode, maxRetries: 0,
-        runner: { run: ({ systemPrompt, userPrompt, useResponseFormat }) => input.backend.complete({
+        runner: { run: ({ systemPrompt, userPrompt, useResponseFormat }) => input.request(() => input.backend.complete({
             ...input.transport, modelId: input.localLlm.defaultModelId, systemPrompt, userPrompt,
             maxOutputTokens: input.outputTokens, temperature: 0, stream: true, expectedJsonSchema: input.schema,
             responseFormat: useResponseFormat ? { type: 'json_object', schema: input.schema, schemaName: input.schemaName } : undefined
-        }) }, systemPrompt: input.systemPrompt, userPrompt: input.userPrompt
+        })) }, systemPrompt: input.systemPrompt, userPrompt: input.userPrompt
     });
     input.transport.requestControl?.assertActive();
     return result.ok ? { ok: true, value: JSON.parse(result.content) as T } : { ok: false, error: result.error, status: result.status };
@@ -331,7 +330,7 @@ export class ConceptSearchService {
         const transport: LocalLlmTransportRequest = { baseUrl: localLlm.baseUrl, timeoutMs: localLlm.timeoutMs,
             apiKey, signal: cancel.signal, requestControl, allowUnencryptedNetwork: localLlm.allowUnencryptedNetwork };
         const common = { backend, transport, localLlm, budget,
-            onSend: () => this.plugin.aiActivity.noteCallSent(SEARCH_FEATURE, job.id) };
+            request: <T>(send: () => Promise<T>) => this.plugin.aiActivity.localRequest(SEARCH_FEATURE, job.id, localLlm.defaultModelId, send) };
         const guard = new AiBatchGuard();
         const failed = (path: string | null, failure: { error: string; status?: number }) => {
             if (path !== null) unreadable.set(path, failure.error);

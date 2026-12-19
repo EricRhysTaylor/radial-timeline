@@ -6200,10 +6200,17 @@ export class InquiryView extends ItemView {
         });
         // Between questions there is no active request to cancel.
         const guided = this.guidedRun;
-        const permission = this.plugin.aiActivity.permissionSignal;
-        const stopCountdown = () => { if (guided.getState().phase === 'countdown') guided.stop(); };
-        permission.addEventListener('abort', stopCountdown, { once: true });
-        this.detachGuidedPermission = () => permission.removeEventListener('abort', stopCountdown);
+        // Each revocation replaces the signal. Keep watching while this panel can resume.
+        const watchPermission = () => {
+            const permission = this.plugin.aiActivity.permissionSignal;
+            const revoked = () => {
+                if (guided.getState().phase === 'countdown') guided.stop();
+                if (this.guidedRun === guided) watchPermission();
+            };
+            permission.addEventListener('abort', revoked, { once: true });
+            this.detachGuidedPermission = () => permission.removeEventListener('abort', revoked);
+        };
+        watchPermission();
         this.guidedResizeObserver = new ResizeObserver(() => this.positionGuidedPanel());
         this.guidedResizeObserver.observe(this.contentEl);
         this.renderGuidedRun(this.guidedRun.getState());
@@ -6739,7 +6746,8 @@ export class InquiryView extends ItemView {
                 aborted = true;
             } else {
                 const message = error instanceof Error ? error.message : String(error);
-                new Notice(t('inquiry.notice.omnibusFailed', { message }));
+                stopDetail = t('inquiry.notice.omnibusFailed', { message });
+                new Notice(stopDetail);
             }
         } finally {
             const indexPath = (createIndex && briefPaths.length > 1)
@@ -11171,6 +11179,7 @@ export class InquiryView extends ItemView {
         manifest: CorpusManifest | null,
         options?: { sessionKey?: string; normalizationNotes?: string[]; silent?: boolean }
     ): Promise<string | null> {
+        const activityJobId = this.aiJob?.id;
         const folder = await ensureInquiryLogFolder(this.app);
         const silent = options?.silent ?? true; // SAFE: optional flag — log failures are silent unless requested
         if (!folder) {
@@ -11194,6 +11203,7 @@ export class InquiryView extends ItemView {
                 });
             }
             summaryPath = file.path;
+            this.plugin.aiActivity?.linkLog?.(activityJobId, summaryPath);
         } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
             if (!silent) {

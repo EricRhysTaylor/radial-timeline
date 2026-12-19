@@ -1,3 +1,4 @@
+import { localDay } from '../activity/aiSpend';
 import { AiActivity } from '../activity/aiActivity';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -56,10 +57,14 @@ describe('runLocalLlmDiagnostics', () => {
         const base = (await import('../settings/aiSettings')).buildDefaultAiSettings();
         base.localLlm = { ...base.localLlm, defaultModelId: 'local-model', timeoutMs: 45_000 };
 
+        const aiActivity = new AiActivity();
         const report = await runLocalLlmDiagnostics(
-            { app: {}, aiActivity: new AiActivity(), settings: { aiSettings: base } } as any,
+            { app: {}, aiActivity, settings: { aiSettings: base } } as any, // SAFE: fixture plugin carries only settings
             { timeoutMs: 10_000 }
         );
+        expect(aiActivity.history.range(localDay(Date.now()), 1, 0)[0]).toMatchObject({
+            requests: 1, runs: [{ model: 'local-model', costUSD: 0 }]
+        });
 
         expect(report.basicCompletion.ok).toBe(true);
         expect(report.structuredJson.ok).toBe(true);

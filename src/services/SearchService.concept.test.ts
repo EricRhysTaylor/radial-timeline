@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { localDay } from '../ai/activity/aiSpend';
 import { AiActivity } from '../ai/activity/aiActivity';
 import { TFile } from 'obsidian';
 import type { TimelineItem } from '../types';
@@ -312,6 +313,9 @@ describe('concept search through the transaction', () => {
         await settle();
         expect(complete).toHaveBeenCalledTimes(2);
         expect(activity.last()?.outcome).toBe('stopped');
+        expect(activity.history.range(localDay(Date.now()), 1, 0)[0]).toMatchObject({
+            requests: 2, runs: [{ model: 'qwen3', costUSD: 0 }]
+        });
         expect(activity.today()).toEqual({ costUSD: 0, pricedCalls: 0, unknownCalls: 0 });
     });
 

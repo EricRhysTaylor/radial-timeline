@@ -6,7 +6,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AiActivity } from './aiActivity';
 import { buildTodayView, describeJobLine, describeLastJob } from './aiActivityText';
-import { costOfCall, costOfFailedCall, localDay, readStoredDay, type StoredAiSpendDay } from './aiSpend';
+import { costOfCall as costOfCallWith, costOfFailedCall as costOfFailedCallWith, localDay, readStoredDay, type StoredAiSpendDay } from './aiSpend';
 import { runUsageCost } from '../log';
 import { getActivePricingTable } from '../cost/providerPricing';
 import type { ProviderExecutionResult } from '../types';
@@ -21,6 +21,11 @@ function execution(over: Partial<ProviderExecutionResult>): ProviderExecutionRes
         aiProvider: 'anthropic', aiModelRequested: anthropicModel, aiModelResolved: anthropicModel, ...over
     };
 }
+
+/** The usual call: one request, and it reached the provider. */
+const reached = { ended: 1, connected: 1 };
+const costOfCall = (provider: string, result: ProviderExecutionResult) => costOfCallWith(provider, result, reached);
+const costOfFailedCall = (provider: string, error: unknown) => costOfFailedCallWith(provider, error, reached);
 
 /** 9 a.m. local time on a day, and the same time the next day. */
 const morning = new Date(2026, 11, 17, 9, 0, 0).getTime();
@@ -250,6 +255,19 @@ describe('what one AI call cost', () => {
         expect(costOfFailedCall('anthropic', new Error('Provider response connection ended before completion.'))).toEqual({ kind: 'unknown' });
         expect(costOfFailedCall('openai', new Error('socket hang up'))).toEqual({ kind: 'unknown' });
         expect(costOfCall('anthropic', execution({ success: false, content: null, aiStatus: 'unavailable' }))).toEqual({ kind: 'unknown' });
+    });
+
+    it('a call that never connected costs nothing: nothing was sent', () => {
+        // Offline: the provider's name does not resolve, so no request is written.
+        const neverConnected = { ended: 1, connected: 0 };
+        const failed = execution({ success: false, content: null, aiStatus: 'unavailable', responseData: { error: { message: 'getaddrinfo ENOTFOUND api.anthropic.com' } } });
+        expect(costOfCallWith('anthropic', failed, neverConnected)).toEqual({ kind: 'refused' });
+        expect(costOfFailedCallWith('openai', new Error('getaddrinfo ENOTFOUND api.openai.com'), neverConnected)).toEqual({ kind: 'refused' });
+        // One request connected (a Gemini cache was set up) and the next did not: the first may be charged.
+        expect(costOfCallWith('google', execution({ ...failed, aiProvider: 'google' }), { ended: 2, connected: 1 })).toEqual({ kind: 'unknown' });
+        // No word from the transport is not word that nothing was sent.
+        expect(costOfCallWith('anthropic', failed, { ended: 0, connected: 0 })).toEqual({ kind: 'unknown' });
+        expect(costOfFailedCallWith('anthropic', new Error('AI request cancelled'), { ended: 0, connected: 0 })).toEqual({ kind: 'unknown' });
     });
 });
 

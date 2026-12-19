@@ -10,7 +10,9 @@
  * AI activity panel only read it.
  */
 
+import { AiHistory, type HistoryRun } from './aiHistory';
 import type { BatchStopReason } from '../runtime/batchGuard';
+import { featureName } from '../runtime/featureCapabilities';
 import { addCallCost, addCallToRun, emptySpend, localDay, readStoredDay, type AiCallCost, type AiRunDayCost, type AiRunTotals, type AiSpend, type AiSpendStore } from './aiSpend';
 
 /** What the run counts: its progress line names it ("Scene 3 of 12"). */
@@ -86,6 +88,9 @@ export interface AiJobHandle {
 }
 
 interface JobRecord extends AiJobSnapshot {
+    model?: string;
+    log?: string;
+    row?: HistoryRun;
     features: readonly string[];
     stop?: () => void;
     openWindow?: () => void;
@@ -95,6 +100,10 @@ export class AiActivity {
     private readonly jobs = new Map<number, JobRecord>();
     private readonly listeners = new Set<() => void>();
     private nextId = 1;
+    /** A request on its way. Its name is the feature's on-screen name; a feature with none has no name. */
+    private readonly pending = new WeakMap<readonly AiRunTotals[], { job?: JobRecord; name: string | null; model?: string; startedAt: number }>();
+    /** The history row of each job that has ended, for a log written after the end. */
+    private readonly endedRows = new Map<number, HistoryRun>();
     private lastEnded: AiEndedJob | null = null;
     private unseenStop: AiEndedJob | null = null;
     /** Today's total, and the day it belongs to. */
@@ -103,7 +112,8 @@ export class AiActivity {
     /** Without a store, today's total lasts until the plugin unloads. */
     constructor(
         private readonly now: () => number = () => Date.now(),
-        private readonly store?: AiSpendStore
+        private readonly store?: AiSpendStore,
+        readonly history = new AiHistory()
     ) { }
 
     private permission = new AbortController();
@@ -167,6 +177,14 @@ export class AiActivity {
                 permission.removeEventListener('abort', revoke);
                 this.jobs.delete(id);
                 const ended: AiEndedJob = { name: job.name, endedAt: this.now(), outcome, message, reason, spend: job.spend, dayCost: job.dayCost };
+                this.currentDay();
+                // Only feature metadata goes into history. Stop messages may contain provider text.
+                job.row = {
+                    name: job.name, model: job.model, log: job.log, startedAt: job.startedAt,
+                    endedAt: ended.endedAt, outcome, ...job.spend
+                };
+                this.history.finish(job.row);
+                this.endedRows.set(id, job.row);
                 this.lastEnded = ended;
                 if (outcome === 'stoppedItself') this.unseenStop = ended;
                 this.emit();
@@ -175,26 +193,74 @@ export class AiActivity {
     }
 
     /**
-     * Capture the sender's totals now, so a late reply can update its Last
-     * line without charging a newer run. Unowned calls count only for today.
+     * The latest summary written by this specific job, never a content log.
+     * A failed run often writes its log after it has ended: the row it left
+     * in history takes the link then.
      */
-    noteCallSent(feature: string, id?: number): AiRunTotals[] {
-        const job = id === undefined ? undefined : this.jobs.get(id);
-        if (!job?.features.includes(feature)) return [];
-        job.callsSent++;
+    linkLog(id: number | undefined, path: string): void {
+        if (id === undefined) return;
+        const job = this.jobs.get(id);
+        if (job) {
+            job.log = path;
+            return;
+        }
+        const row = this.endedRows.get(id);
+        if (!row) return;
+        row.log = path;
+        this.history.changed(row);
         this.emit();
-        return [{ spend: job.spend, dayCost: job.dayCost }];
     }
 
-    /**
-     * A call that left has come back. Its cost goes to today's total once, and
-     * to its sender, if any. A run stopped while the call was out still
-     * gets it: its "Last:" line shares the total.
-     */
-    noteCallFinished(runTotals: readonly AiRunTotals[], cost: AiCallCost): void {
+    /** The returned array also identifies individual requests without a batch owner. */
+    async localRequest<T>(feature: string, id: number, model: string, send: () => Promise<T>): Promise<T> {
+        const call = this.noteCallSent(feature, id, model);
+        try {
+            return await send();
+        } finally {
+            this.noteCallFinished(call, { kind: 'local' });
+        }
+    }
+
+    noteCallSent(feature: string, id?: number, model?: string): AiRunTotals[] {
+        const candidate = id === undefined ? undefined : this.jobs.get(id);
+        const job = candidate?.features.includes(feature) ? candidate : undefined;
+        const totals: AiRunTotals[] = [];
+        this.pending.set(totals, { job, name: featureName(feature), model, startedAt: this.now() });
+        if (job) {
+            job.callsSent++;
+            job.model = model ?? job.model;
+            totals.push({ spend: job.spend, dayCost: job.dayCost });
+            this.emit();
+        }
+        return totals;
+    }
+
+    noteCallFinished(runTotals: readonly AiRunTotals[], cost: AiCallCost, failed = false): void {
         const today = this.currentDay();
-        if (!addCallCost(today.spend, cost)) return;
+        const call = this.pending.get(runTotals);
+        this.pending.delete(runTotals);
+        const charged = addCallCost(today.spend, cost);
         for (const run of runTotals) addCallToRun(run, cost, today.key);
+        const row = call?.job?.row;
+        if (row && call?.job) {
+            Object.assign(row, call.job.spend);
+            this.history.changed(row);
+        }
+        // A request outside a job gets a row of its own, under the name the
+        // author knows it by. One with no such name is counted in the day only.
+        let single: HistoryRun | undefined;
+        if (call && !call.job && call.name) {
+            single = {
+                name: call.name, model: call.model, startedAt: call.startedAt, endedAt: this.now(),
+                outcome: failed || cost.kind === 'refused' ? 'failed' : 'finished', ...emptySpend()
+            };
+            addCallCost(single, cost);
+        }
+        this.history.reply(today.key, today.spend, single);
+        if (!charged) {
+            this.emit();
+            return;
+        }
         this.emit();
         // Last: a save that fails leaves the totals right until the plugin unloads.
         this.store?.save({ schemaVersion: 1, day: today.key, ...today.spend });
@@ -209,6 +275,7 @@ export class AiActivity {
     private currentDay(): { key: string; spend: AiSpend } {
         const key = localDay(this.now());
         if (this.day?.key !== key) this.day = { key, spend: readStoredDay(this.readStore(), key) };
+        this.history.startDay(key, this.day.spend);
         return this.day;
     }
 

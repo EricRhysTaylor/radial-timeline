@@ -57,17 +57,21 @@
     flex-shrink: 0;
 }
 
-button.ert-marker-icon-button {
-    display: grid;
-    flex: 0 0 auto;
+button.ert-marker-icon-button,
+button.ert-marker-number {
+    flex: none;
     place-items: center;
-    width: var(--size-4-8);
-    height: var(--size-4-8);
     padding: 0;
     border: 0;
     box-shadow: none;
     background: transparent;
-    color: var(--text-muted);
+}
+
+button.ert-marker-icon-button {
+    display: grid;
+    width: var(--size-4-8);
+    height: var(--size-4-8);
+    color: var(--ert-iconBtn-color);
 }
 
 .ert-marker-icon-button svg {
@@ -77,7 +81,7 @@ button.ert-marker-icon-button {
 
 button.ert-marker-icon-button:hover:not(:disabled),
 button.ert-marker-icon-button[aria-expanded="true"] {
-    color: var(--text-normal);
+    color: var(--ert-iconBtn-hover-color);
     background: var(--background-modifier-hover);
 }
 
@@ -86,22 +90,26 @@ button.ert-marker-icon-button[aria-expanded="true"] {
     flex-wrap: wrap;
     gap: 0 var(--size-4-4);
     margin-top: var(--size-4-3);
-    border-bottom: 1px solid var(--background-modifier-border);
+    border-bottom: 1px solid var(--ert-panel-border);
+}
+
+button.ert-marker-scope,
+button.ert-marker-text-action {
+    height: auto;
+    box-shadow: none;
+    background: transparent;
+    font-size: var(--ert-control-font-size);
+    white-space: normal;
+    text-align: start;
 }
 
 button.ert-marker-scope {
     min-height: var(--size-4-8);
-    height: auto;
     padding: var(--size-4-2) 0;
     border: 0;
     border-bottom: 2px solid transparent;
     border-radius: 0;
-    box-shadow: none;
-    background: transparent;
     color: var(--text-muted);
-    font-size: var(--font-ui-small);
-    white-space: normal;
-    text-align: start;
 }
 
 button.ert-marker-scope:hover {
@@ -125,7 +133,7 @@ button.ert-marker-scope[aria-pressed="true"] {
     --ert-marker-edge: var(--interactive-accent);
     margin-block-start: var(--size-4-3);
     padding: var(--size-4-3);
-    border: 1px solid color-mix(in srgb, var(--ert-marker-edge) 24%, var(--background-modifier-border));
+    border: 1px solid color-mix(in srgb, var(--ert-marker-edge) 24%, var(--ert-panel-border));
     border-inline-start: 3px solid var(--ert-marker-edge);
     border-radius: var(--radius-m);
     background: color-mix(in srgb, var(--ert-marker-edge) 6%, var(--background-primary));
@@ -141,6 +149,10 @@ button.ert-marker-scope[aria-pressed="true"] {
    card carries its own --ert-marker-hue (markerColor in markerWheel.ts).
    The wheel stays at the top while the list scrolls under it, so a dot and
    its card are both in view. */
+.ert-marker-sidebar--wheel {
+    --ert-marker-wheel-size: min(240px, 30vh);
+}
+
 .ert-marker-wheel {
     position: sticky;
     top: 0;
@@ -156,25 +168,19 @@ button.ert-marker-scope[aria-pressed="true"] {
 
 /* At most 240px, and less on a short window, so the list keeps room below it. */
 .ert-marker-wheel-svg {
-    --ert-marker-wheel-size: min(240px, 30vh);
-    display: block;
-    width: 100%;
     max-width: var(--ert-marker-wheel-size);
-    height: auto;
     margin: 0 auto;
 }
 
 /* A card scrolled into view stops below the wheel, not under it. */
 .ert-marker-sidebar.ert-marker-sidebar--wheel .ert-marker-entry {
-    scroll-margin-top: calc(min(240px, 30vh) + var(--size-4-8));
+    scroll-margin-top: calc(var(--ert-marker-wheel-size) + var(--size-4-8));
 }
 
-.ert-marker-wheel-svg .ert-studio-wedge {
+/* Only marked scenes and numbered dots respond in the Markers view. */
+.ert-marker-wheel-svg .ert-studio-wedge:not(.has-marker),
+.ert-marker-wheel-svg .ert-studio-chapter {
     cursor: default;
-}
-
-.ert-marker-wheel-svg .ert-studio-wedge.has-marker {
-    cursor: pointer;
 }
 
 .ert-marker-wheel-svg .ert-studio-wedge.is-marker-end {
@@ -209,12 +215,7 @@ button.ert-marker-number[aria-pressed="true"] circle {
 }
 
 .ert-marker-dot text {
-    fill: var(--text-normal);
-    font-family: var(--font-interface);
     font-size: 8px;
-    font-weight: var(--font-semibold);
-    font-variant-numeric: tabular-nums;
-    pointer-events: none;
 }
 
 .ert-marker-wheel-arc {
@@ -228,15 +229,9 @@ button.ert-marker-number[aria-pressed="true"] circle {
 /* The card's badge: the marker's circle from the wheel, at text size. */
 button.ert-marker-number {
     display: inline-grid;
-    flex: none;
-    place-items: center;
     inline-size: 1.9em;
     block-size: 1.9em;
     margin-block-start: -0.1em;
-    padding: 0;
-    border: none;
-    box-shadow: none;
-    background: none;
 }
 
 button.ert-marker-number svg {
@@ -294,7 +289,7 @@ button.ert-marker-number svg {
 
 .ert-marker-route {
     margin-block-start: var(--size-4-2);
-    font-size: var(--font-ui-small);
+    font-size: var(--ert-control-font-size);
     line-height: 1.5;
 }
 
@@ -305,12 +300,16 @@ button.ert-marker-number svg {
     margin: 0;
 }
 
-.ert-marker-endpoint {
-    position: relative;
+.ert-marker-endpoint,
+.ert-marker-endpoint dt {
     display: grid;
-    grid-column: 1 / -1;
     grid-template-columns: subgrid;
     align-items: start;
+}
+
+.ert-marker-endpoint {
+    position: relative;
+    grid-column: 1 / -1;
 }
 
 .ert-marker-endpoint:first-child {
@@ -332,10 +331,7 @@ button.ert-marker-number svg {
 }
 
 .ert-marker-endpoint dt {
-    display: grid;
     grid-column: span 2;
-    grid-template-columns: subgrid;
-    align-items: start;
     color: var(--text-muted);
 }
 
@@ -388,14 +384,8 @@ button.ert-marker-number svg {
 
 button.ert-marker-text-action {
     min-height: var(--size-4-6);
-    height: auto;
     padding: 0;
-    box-shadow: none;
-    background: transparent;
     color: var(--text-normal);
-    font-size: var(--font-ui-small);
-    text-align: start;
-    white-space: normal;
 }
 
 button.ert-marker-text-action:hover {

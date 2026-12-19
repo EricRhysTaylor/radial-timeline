@@ -102,8 +102,13 @@ describe('Markers sidebar', () => {
     it('stops a scrolled-to card below the wheel only while the wheel shows', () => {
         const entry = (...state: string[]) => [cascadeNode('html'), cascadeNode('body', 'theme-dark'),
             cascadeNode('div', 'ert-marker-sidebar', ...state), cascadeNode('div', 'ert-marker-entry')];
-        expect(cascade(entry('ert-marker-sidebar--wheel'), ['scroll-margin-top']).won['scroll-margin-top'])
-            .toBe('calc(min(240px, 30vh) + var(--size-4-8))');
+        const card = entry('ert-marker-sidebar--wheel');
+        const sidebar = card.slice(0, -1);
+        const svg = [...sidebar, cascadeNode('div', 'ert-marker-wheel'), cascadeNode('svg', 'ert-studio-wheel-svg', 'ert-marker-wheel-svg')];
+        expect(cascade(sidebar, ['--ert-marker-wheel-size']).won['--ert-marker-wheel-size']).toBe('min(240px, 30vh)');
+        expect(cascade(svg, ['max-width']).won['max-width']).toBe('var(--ert-marker-wheel-size)');
+        expect(cascade(card, ['scroll-margin-top']).won['scroll-margin-top'])
+            .toBe('calc(var(--ert-marker-wheel-size) + var(--size-4-8))');
         expect(cascade(entry(), ['scroll-margin-top']).won['scroll-margin-top']).toBeUndefined();
     });
 });

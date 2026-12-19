@@ -205,7 +205,8 @@ export async function callGeminiApi(
   // prompt to its implicit cache. Only for models that accept the field
   // (ModelInfo.constraints.supportsCacheWriteOptOut); others reject it.
   // The adapter decides when (modelCacheSwitchedOff).
-  disableCacheWrite?: boolean
+  disableCacheWrite?: boolean,
+  reasoningEffort?: 'high'
 ): Promise<GeminiApiResponse> {
   warnLegacyAccess('geminiApi.callGeminiApi', internalAdapterAccess);
   if (!apiKey) {
@@ -237,7 +238,7 @@ export async function callGeminiApi(
       maxOutputTokens?: number;
       responseMimeType?: string;
       responseSchema?: Record<string, unknown>;
-      thinkingConfig?: { mode: string };
+      thinkingConfig?: { thinkingLevel: 'HIGH' };
     };
     systemInstruction?: { parts: { text: string }[] };
     cachedContent?: string;
@@ -284,6 +285,8 @@ export async function callGeminiApi(
   if (typeof topP === 'number' && modelSupportsRequestTopP('google', cleanModelId)) {
     body.generationConfig.topP = topP;
   }
+  if (reasoningEffort === 'high') body.generationConfig.thinkingConfig = { thinkingLevel: 'HIGH' };
+
   // Enable JSON mode if schema provided
   if (jsonSchema) {
     body.generationConfig.responseMimeType = 'application/json';

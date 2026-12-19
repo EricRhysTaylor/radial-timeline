@@ -3,7 +3,7 @@
  * Summary Refresh Command Helper
  * Handles logic for the "Summary refresh" command.
  *
- * Summary = extended AI-generated scene analysis (≈200–300 words, configurable) — primary artifact for Inquiry corpus.
+ * Summary = factual account of scene events at the selected length — primary artifact for Inquiry corpus.
  * Hover blurb = concise scene text (strict word-capped), persisted to the legacy `Synopsis` key when enabled.
  */
 

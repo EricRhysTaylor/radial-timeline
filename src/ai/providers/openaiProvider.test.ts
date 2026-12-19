@@ -49,6 +49,7 @@ describe('OpenAIProvider', () => {
             true,
             undefined,
             true,
+            undefined,
             undefined
         );
         expect(vi.mocked(callOpenAiResponsesApi).mock.calls[1][8]).toBe(false);

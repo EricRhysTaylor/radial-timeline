@@ -2756,7 +2756,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             localSuffixNotReachable: ' （无法访问）',
             disclosureGoogleNote: ' Gemini 免费服务可能会将内容用于产品改进和人工审核；付费服务的处理方式取决于您的 Cloud 项目计费设置，部分地区存在例外。所有估算均在本地进行。',
             disclosureEstimatesLocal: ' 所有估算均在本地进行。',
-            modelStrategyCopy: '使用“自动”以确定性地选择最新稳定版，或固定某个特定模型。',
             scopeSaga: 'Saga',
             scopeBook: 'Book',
             lastRunLabel: '上次运行',

@@ -2867,7 +2867,7 @@ export const en = {
             disclosureEstimatesLocal: ' All estimates stay local.',
             localModelStrategyCopy: 'Choose a model your local server has loaded.',
             localOverrideCopy: 'Auto finds your server. Choose Custom to set the server and its address yourself.',
-            modelStrategyCopy: 'Use Auto for deterministic latest-stable selection, or pin a specific model.',
+            autoFeatureModelsDescription: 'Auto uses {{editorial}} at High for Pulse, Inquiry and Gossamer, and {{utility}} for summaries, runtime and dates. Choose a model to override Auto. Passage links have their own picker.',
             scopeSaga: 'Saga',
             scopeBook: 'Book',
             lastRunLabel: 'Last run',

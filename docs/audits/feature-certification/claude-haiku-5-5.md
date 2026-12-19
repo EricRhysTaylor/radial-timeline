@@ -1,17 +1,17 @@
 # Feature certification — anthropic/claude-haiku-5-5
 
-- Generated at: 2026-12-19T04:59:19.511Z
+- Generated at: 2026-12-19T05:15:53.289Z
 - Corpus: Pride & Prejudice (/Users/ericrhystaylor/Documents/Radial Timeline LLC/Plugin/Test Vaults/Obsidian Vault AI Certification)
 - Result: PASS
-- Estimated spend: $0.5309
+- Estimated spend: $0.5306
 
 | Case | Result | Seconds | Input tok | Output tok | Cost | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | pulse:16 Wickham's Story | PASS | 11.2 | 16265 | 1166 | $0.0022 | Parsed and validated by the production Pulse parser. |
 | pulse:30 Bingley Returns | PASS | 12.3 | 13959 | 1172 | $0.0020 | Parsed and validated by the production Pulse parser. |
 | pulse:44 Invitation and Visit | PASS | 12.7 | 20995 | 1190 | $0.0027 | Parsed and validated by the production Pulse parser. |
-| summary:21 Bingleys Depart | PASS | 4.6 | 7475 | 817 | $0.0012 | Summary 297 words (target 200); Synopsis 39 words (cap 30); both passed the production parsers. |
-| summary:41 Lydia Invited to Brighton | PASS | 4.7 | 8135 | 840 | $0.0012 | Summary 297 words (target 200); Synopsis 37 words (cap 30); both passed the production parsers. |
+| summary:21 Bingleys Depart | PASS | 3.3 | 7211 | 588 | $0.0010 | Summary 180 words (target 200); Synopsis 34 words (cap 30); both passed the production parsers. |
+| summary:41 Lydia Invited to Brighton | PASS | 4.1 | 7928 | 651 | $0.0011 | Summary 214 words (target 200); Synopsis 31 words (cap 30); both passed the production parsers. |
 | gossamer:momentum | PASS | 23.3 | 239579 | 1279 | $0.2427 | All 15 beats scored and validated (61 scenes, 121693 words). |
 | inquiry:setup-core | PASS | 102.4 | 244857 | 10616 | $0.2714 | Inquiry returned 24 finding(s) over 61 scenes; verdict and refs passed the production result builder. |
 | date-audit:day-only correction | PASS | 2.6 | 2621 | 452 | $0.0005 | Matched the expected date and precision. |

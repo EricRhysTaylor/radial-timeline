@@ -108,6 +108,15 @@ describe('Summary refresh requests', () => {
         expect(buildSynopsisRunRequest(scene, 'A factual summary.', 30).bypassRoleTemplate).toBe(true);
     });
 
+    it.each([80, 200, 450])('uses the same %i-word target in the prompt and schema', target => {
+        const request = buildSummaryRunRequest(scene, target);
+        expect(request.userInput).toContain(`at most ${target} words`);
+        expect(request.responseSchema).toEqual(getSummaryJsonSchema(target));
+        expect(JSON.stringify(request.responseSchema)).toContain(`at most ${target} words`);
+        expect(JSON.stringify(request.responseSchema)).not.toContain('200–300');
+        expect(request.overrides?.reasoningDepth).toBe('standard');
+    });
+
     it('sends the summary schema with the Summary pass', () => {
         const request = buildSummaryRunRequest(scene, 200);
         expect(request.feature).toBe('SummaryRefresh');

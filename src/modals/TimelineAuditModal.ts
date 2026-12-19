@@ -1,3 +1,4 @@
+import { CANONICAL_PROVIDER_LABELS, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
 import { checkAiAction } from '../ui/aiSetup';
 /*
  * Radial Timeline (tm) Plugin for Obsidian
@@ -384,11 +385,10 @@ export class TimelineAuditModal extends Modal {
     }
 
     private getActiveAiProviderLabel(): string {
-        const provider = this.plugin.settings.aiSettings?.provider;
-        if (provider === 'ollama') return t('timelineAuditModal.aiScope.providerLocal');
-        if (provider === 'anthropic') return 'Anthropic';
-        if (provider === 'google') return 'Google';
-        if (provider === 'openai') return 'OpenAI';
+        const settings = this.plugin.settings.aiSettings;
+        const selection = settings && resolveConfiguredSelection(settings, { feature: 'TimelineAuditAI' });
+        if (selection?.provider === 'ollama') return t('timelineAuditModal.aiScope.providerLocal');
+        if (selection) return `${CANONICAL_PROVIDER_LABELS[selection.provider]} (${selection.model.label})`;
         return t('timelineAuditModal.aiScope.providerConfigured');
     }
 

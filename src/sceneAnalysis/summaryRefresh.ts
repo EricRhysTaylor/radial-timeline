@@ -39,7 +39,7 @@ import { t } from '../i18n';
 const SUMMARY_REFRESH_OVERRIDES: AIRunRequest['overrides'] = {
     temperature: 0.2,
     maxOutputMode: 'high',
-    reasoningDepth: 'deep',
+    reasoningDepth: 'standard',
     jsonStrict: true
 };
 
@@ -56,7 +56,7 @@ export function buildSummaryRunRequest(scene: SceneData, targetWords: number): A
         featureModeInstructions: getSummarySystemPrompt(),
         userInput: buildSummaryPrompt(scene.body, sceneNumberLabel(scene), targetWords),
         returnType: 'json',
-        responseSchema: getSummaryJsonSchema(),
+        responseSchema: getSummaryJsonSchema(targetWords),
         // A refresh regenerates and overwrites the Summary. RT's 2-minute
         // in-memory answer cache would hand a quick re-run (the author
         // re-flags a summary they didn't like) the previous text verbatim.

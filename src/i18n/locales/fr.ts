@@ -2761,7 +2761,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "localSuffixNotReachable": " (non accessible)",
             "disclosureGoogleNote": " Gemini Les services non payés peuvent utiliser du contenu pour l'amélioration des produits et l'examen humain ; Le traitement payant dépend de la facturation de votre projet cloud, avec Exceptions régionales. Toutes les estimations restent locales.",
             "disclosureEstimatesLocal": " Toutes les estimations restent locales.",
-            "modelStrategyCopy": "Utilisez AUTO pour une sélection déterministe de la dernière stabilité ou épinglez un modèle spécifique.",
             "scopeSaga": "Saga",
             "scopeBook": "Livre",
             "lastRunLabel": "dernier passage",

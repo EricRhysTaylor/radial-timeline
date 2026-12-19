@@ -124,6 +124,46 @@ describe('Instrument Panel scope and page previews', () => {
         expect(cascade([...time, field], ['max-width']).won['max-width']).toBe('var(--ert-planetary-field-width)');
     });
 
+    it('keeps reference warnings and passage actions legible outside the modal shell', () => {
+        const body = [cascadeNode('div', 'ert-scene-details', 'is-pinned'), cascadeNode('div', 'ert-reference-body')];
+        const warning = [...body, cascadeNode('div', 'ert-reference-notices'), cascadeNode('div', 'ert-reference-notice', 'is-fix')];
+        const icon = [...warning, cascadeNode('span', 'ert-reference-notice-icon')];
+        expect(cascade(icon, ['color', 'flex']).won).toEqual({ color: 'var(--text-warning)', flex: 'none' });
+        expect(cascade([...icon, cascadeNode('svg')], ['color']).won.color).toBe('currentColor');
+        const action = [...body, cascadeNode('div', 'ert-reference-passage'), cascadeNode('div'), cascadeNode('button', 'clickable-icon')];
+        expect(cascade(action, ['color', 'font-size']).won).toEqual({
+            color: 'var(--text-accent)', 'font-size': 'var(--ert-control-font-size)',
+        });
+    });
+
+    it('uses the zoned header, stack and list reset for Pulse passage previews', () => {
+        const root = modalChain('theme-dark', ['ert-modal--pulse-passages'], ['ert-modal-container--zoned']);
+        const header = [...root, cascadeNode('div', 'ert-modal-header')];
+        expect(cascade(header, ['display', 'gap']).won).toEqual({ display: 'flex', gap: 'var(--ert-gap-xs) var(--ert-gap-md)' });
+        const body = [...root, cascadeNode('div', 'ert-modal-body', 'ert-stack', 'ert-passage-preview')];
+        expect(cascade(body, ['gap']).won.gap).toBe('var(--ert-group-gap)');
+        const disclosure = [...body, cascadeNode('p', 'ert-passage-disclosure')];
+        expect(cascade(disclosure, ['margin', 'font-size', 'line-height']).won).toEqual({
+            margin: '0', 'font-size': 'var(--ert-control-font-size)', 'line-height': '1.5',
+        });
+        const list = [...body, cascadeNode('ul', 'ert-passage-scenes')];
+        expect(cascade(list, ['list-style', 'padding', 'margin']).won).toEqual({ 'list-style': 'none', padding: '0', margin: '0' });
+    });
+
+    it('lets Pulse rows wrap while the model picker shrinks beside its refresh button', () => {
+        const root = modalChain('theme-light', ['ert-modal--pulse-passages'], ['ert-modal-container--zoned'], ['ert-modal-body', 'ert-stack', 'ert-passage-preview']);
+        const row = [...root, cascadeNode('ul', 'ert-passage-scenes'), cascadeNode('li')];
+        expect(cascade(row, ['display', 'flex-wrap', 'gap', 'overflow-wrap']).won).toEqual({
+            display: 'flex', 'flex-wrap': 'wrap', gap: 'var(--ert-gap-sm)', 'overflow-wrap': 'anywhere',
+        });
+        const picker = [...row, cascadeNode('div', 'ert-passage-picker')];
+        for (const control of [picker, [...picker, cascadeNode('select')]]) {
+            expect(cascade(control, ['min-width', 'max-width']).won).toEqual({ 'min-width': '0', 'max-width': '100%' });
+        }
+        expect(cascade([...row, cascadeNode('select')], ['max-width']).won['max-width']).toBe('100%');
+        expect(cascade([...picker, cascadeNode('button', 'ert-passage-check')], ['flex-shrink']).won['flex-shrink']).toBe('0');
+    });
+
     it('uses the Instrument Panel stack, full-width input and sticky footer in the marker editor', () => {
         const root = modalChain('theme-dark', ['ert-modal-shell--sm'], ['ert-stack']);
         const form = [...root, cascadeNode('form', 'ert-marker-note-form', 'ert-stack')];

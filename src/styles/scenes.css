@@ -555,10 +555,10 @@
   align-items: center;
 }
 .ert-reference-bar, .ert-reference-search {
-  margin-bottom: calc(var(--size-4-2) + var(--size-2-1));
+  margin-bottom: var(--ert-gap-cozy);
 }
 .ert-reference-bar, .ert-reference-query {
-  gap: var(--size-4-1);
+  gap: var(--ert-gap-xs);
   font-size: var(--ert-control-font-size);
   color: var(--text-muted);
 }
@@ -570,7 +570,7 @@
   white-space: nowrap;
 }
 .ert-reference-bar button, .ert-reference-search > button {
-  gap: var(--size-4-1);
+  gap: var(--ert-gap-xs);
   flex: none;
 }
 .ert-reference-bar button:is(:disabled, [aria-disabled=true]) {
@@ -582,13 +582,13 @@
   gap: inherit;
   margin-left: auto;
 }
-.ert-reference-search button[aria-pressed=true] {
+.ert-reference-passage button.clickable-icon, .ert-reference-search button[aria-pressed=true] {
   color: var(--text-accent);
 }
 .ert-reference-search {
-  gap: var(--size-2-3);
+  gap: var(--ert-gap-tight);
 }
-.ert-reference-search > button {
+.ert-reference-passage button.clickable-icon, .ert-reference-search > button {
   font-size: var(--ert-control-font-size);
 }
 .ert-reference-open svg {
@@ -602,7 +602,7 @@
   .ert-reference-bar button.clickable-icon {
     min-width: 24px;
     padding: var(--ert-card-space-xs);
-    gap: var(--size-2-1);
+    gap: var(--ert-gap-2xs);
     width: 24px;
     height: 28px;
   }
@@ -716,7 +716,7 @@
   text-align: end;
   white-space: nowrap;
 }
-.ert-reference-clock > span:first-child svg {
+.ert-reference-clock > span:first-child svg, .ert-reference-body .ert-reference-notice-icon svg {
   color: currentColor;
 }
 .ert-reference-position::before {
@@ -797,7 +797,7 @@
   padding-top: 0.65em;
   border-top: 1px solid var(--ert-panel-border);
 }
-.ert-reference-note strong, .ert-reference-notice-copy > span:only-child {
+.ert-reference-note strong, .ert-reference-notice strong, .ert-reference-notice-copy > span:only-child {
   color: var(--text-normal);
 }
 .ert-reference-pulse {
@@ -1083,29 +1083,25 @@
   display: flex;
   align-items: flex-start;
   gap: 0.5em;
-  margin-block: 0.24em;
   color: var(--text-muted);
 }
-.ert-reference-notices .ert-reference-notice {
-  margin-block: 0;
-}
 .ert-reference-notice[data-field] {
+  margin-block: 0.24em;
   font-size: 0.92em;
   font-variant-numeric: tabular-nums;
 }
-.ert-reference-notice-icon {
+.ert-reference-notice-icon, .ert-reference-score {
   flex: none;
+}
+.ert-reference-notice-icon {
   display: inline-flex;
   align-items: center;
   height: 1lh;
 }
-.ert-reference-body .ert-reference-notice-icon svg {
-  color: currentColor;
-}
 .ert-reference-notice strong {
-  color: var(--text-normal);
   font-weight: var(--font-semibold);
-}/* Pending Edits: each line is the edit itself. One from Inquiry starts with a
+}
+/* Pending Edits: each line is the edit itself. One from Inquiry starts with a
    small Inquiry tag in place of the brief's link (Eric, 2026-12-16). */
 .ert-pending-edit ~ .ert-pending-edit {
   display: block;
@@ -1115,7 +1111,7 @@
   display: inline-block;
   margin-inline-end: 0.45em;
   padding: 0 0.4em;
-  border: 1px solid var(--background-modifier-border);
+  border: 1px solid var(--ert-panel-border);
   border-radius: var(--radius-s);
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
@@ -1129,8 +1125,8 @@ a.ert-pending-source:hover {
 }
 .ert-reference-notice.is-fix :is(.ert-reference-notice-icon, strong) {
   color: var(--text-warning);
-}.ert-reference-score {
-  flex: none;
+}
+.ert-reference-score {
   min-width: 2.2em;
   padding: 0.08em 0.4em;
   border-radius: var(--radius-s);
@@ -1151,40 +1147,36 @@ a.ert-pending-source:hover {
   stroke: var(--background-primary);
   stroke-width: 1.25px;
   paint-order: stroke fill;
-  pointer-events: none;
-  vector-effect: non-scaling-stroke;
 }
 .radial-timeline-container[data-ert-preview="pinned"] .rt-scene-group:hover .rt-scene-title,
 .radial-timeline-container[data-ert-preview="pinned"] :is([data-mode=narrative], [data-mode=progress]) .rt-scene-title.rt-selected,
 .radial-timeline-container[data-ert-preview="pinned"] [data-mode=chronologue] .rt-scene-title-use.rt-selected {
   font-weight: var(--font-bold);
 }
+.ert-reference-pin, .radial-timeline-svg .ert-scene-companion {
+  pointer-events: none;
+  vector-effect: non-scaling-stroke;
+}
 .ert-scene-expansion-outline {
   pointer-events: none;
 }
-.ert-scene-expansion-outline > path {
+.ert-scene-expansion-outline > path, .radial-timeline-svg .ert-scene-companion {
   fill: none;
   stroke: var(--text-normal);
+}
+.ert-scene-expansion-outline > path {
+  vector-effect: non-scaling-stroke;
   stroke-width: 1px;
   stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
 }
 .radial-timeline-svg .ert-scene-companion {
-  fill: none;
-  pointer-events: none;
-  stroke: var(--text-normal);
   stroke-width: 2px;
   stroke-dasharray: none;
-  vector-effect: non-scaling-stroke;
 }
 .ert-reference-passage > div {
   padding-inline-start: 0.8em;
   margin-block: 0.6em;
-  border-inline-start: 2px solid var(--background-modifier-border);
-}
-.ert-reference-passage button.clickable-icon {
-  color: var(--text-accent);
-  font-size: var(--ert-control-font-size);
+  border-inline-start: 2px solid var(--ert-panel-border);
 }
 
 /* A faded wheel follows the theme, including the arc under the text.
@@ -1261,12 +1253,7 @@ a.ert-pending-source:hover {
   fill: var(--text-muted);
 }
 
-/* Passage lookup keeps the selected manuscript pages in view before the AI search. */
-.ert-modal--pulse-passages .ert-modal-header {
-    display: flex;
-    align-items: center;
-    gap: var(--size-4-3);
-}
+/* Pulse passage lookup uses the zoned header and standard body stack. */
 .ert-modal--pulse-passages .ert-passage-quote {
     display: grid;
     place-items: center;
@@ -1276,52 +1263,44 @@ a.ert-pending-source:hover {
     color: var(--text-accent);
     background: var(--background-modifier-active-hover);
 }
-.ert-modal--pulse-passages .ert-passage-preview {
-    gap: var(--size-4-4);
-}
 .ert-modal--pulse-passages .ert-passage-preview p {
-    margin: 0;
     line-height: 1.5;
 }
 .ert-modal--pulse-passages .ert-passage-scenes {
-    margin: 0;
-    padding: 0;
-    list-style: none;
     border-radius: var(--radius-m);
     background: var(--background-secondary);
-    border: 1px solid var(--background-modifier-border);
+    border: 1px solid var(--ert-panel-border);
 }
 .ert-modal--pulse-passages .ert-passage-scenes li {
-    display: flex;
     justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--size-4-2);
-    padding: calc(var(--size-4-2) + var(--size-2-1)) calc(var(--size-4-3) + var(--size-2-1));
+    padding: var(--ert-pad-cozy) var(--ert-pad-loose);
     font-size: var(--font-ui-medium);
     font-weight: var(--font-medium);
     overflow-wrap: anywhere;
 }
 .ert-modal--pulse-passages .ert-passage-scenes li + li {
-    border-top: 1px solid var(--background-modifier-border);
+    border-top: 1px solid var(--ert-panel-border);
 }
 .ert-modal--pulse-passages .ert-passage-scenes svg {
-    display: block;
-    color: var(--text-muted);
-    width: 16px;
-    height: 16px;
-}
-.ert-modal--pulse-passages .ert-passage-disclosure {
-    font-size: var(--font-ui-small);
     color: var(--text-muted);
 }
-
-.ert-modal--pulse-passages .ert-passage-picker {
+.ert-modal--pulse-passages :is(.ert-passage-disclosure, .ert-passage-source) {
+    font-size: var(--ert-control-font-size);
+    color: var(--text-muted);
+}
+.ert-modal--pulse-passages .ert-passage-source {
+    font-weight: var(--font-normal);
+    text-align: end;
+    max-width: 63%;
+}
+.ert-modal--pulse-passages :is(.ert-passage-field, .ert-passage-picker) {
     display: flex;
     align-items: center;
+    gap: var(--ert-gap-sm);
+}
+.ert-modal--pulse-passages .ert-passage-picker {
+    gap: var(--ert-gap-xs);
     min-width: 0;
-    max-width: 100%;
-    gap: var(--size-4-1);
 }
 .ert-modal--pulse-passages .ert-passage-picker select {
     min-width: 0;
@@ -1329,20 +1308,7 @@ a.ert-pending-source:hover {
 .ert-modal--pulse-passages .ert-passage-check {
     flex-shrink: 0;
 }
-.ert-modal--pulse-passages .ert-passage-field {
-    display: flex;
-    align-items: center;
-    gap: var(--size-4-2);
-}
-.ert-modal--pulse-passages .ert-passage-source {
-    color: var(--text-muted);
-    font-weight: var(--font-normal);
-    font-size: var(--font-ui-small);
-    overflow-wrap: anywhere;
-    text-align: end;
-    max-width: 63%;
-}
-.ert-modal--pulse-passages .ert-passage-scenes select {
+.ert-modal--pulse-passages .ert-passage-scenes :is(.ert-passage-picker, select) {
     max-width: 100%;
 }
 .ert-modal--pulse-passages progress {

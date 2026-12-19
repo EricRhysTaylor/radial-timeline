@@ -554,6 +554,7 @@
   color: var(--text-muted);
 }
 
+.ert-modal--pulse-passages .ert-passage-scenes svg,
 .ert-ui .ert-header__left svg {
   width: 16px;
   height: 16px;
@@ -709,6 +710,7 @@
   margin-bottom: 0;
 }
 
+.ert-modal--pulse-passages .ert-passage-scenes,
 .ert-ui ul.ert-stack {
   list-style: none;
   margin: 0;
@@ -719,6 +721,7 @@
   gap: var(--ert-gap-2xs);
 }
 
+.ert-modal--pulse-passages .ert-passage-scenes li,
 .ert-ui .ert-inline,
 .ert-ui :where(.ert-time-summary),
 .ert-session-log-row__head,

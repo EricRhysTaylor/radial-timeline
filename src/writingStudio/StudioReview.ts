@@ -72,7 +72,8 @@ export class StudioReview extends Component {
         // action here starts from what is on disk instead of being refused.
         this.store.onReload = () => { if (this.host.enabled()) this.host.refresh(); };
         this.registerEvent(this.app.vault.on('modify', file => {
-            if (file.path === this.store.path) void this.store.reloadIfChanged().catch(report);
+            // SAFE: a failed background reread is silent; the next write still checks the file and refuses
+            if (file.path === this.store.path) void this.store.reloadIfChanged().catch(() => undefined);
         }));
         void this.loadBook();
     }
@@ -371,7 +372,7 @@ export class StudioReview extends Component {
         const book = this.host.book();
         if (book && stats.unsent.length + stats.linked.length) actions.word = () => {
             wordDialog(this.host.plugin, book, pass, this.ordered(),
-                () => this.host.enabled() && this.host.book() === book && this.store.pass === pass);
+                () => this.host.enabled() && this.host.book() === book && this.store.pass?.id === pass.id);
         };
         if (stats.unsent.length) actions.begin = () => { void this.preview(pass.id, true).catch(report); };
         if (bridge && firstRevision(stats.linked, bridge)) {
@@ -397,9 +398,10 @@ export class StudioReview extends Component {
         const marks = summarizePass(this.ordered()).unsent;
         const folder = this.host.folder();
         const rows = await this.preflight(marks);
-        if (pass !== this.store.pass || this.host.folder() !== folder) throw new Error(label('conflict'));
+        // Compare by id: a reread after Sync gives the same pass a new object.
+        if (this.store.pass?.id !== pass.id || this.host.folder() !== folder) throw new Error(label('conflict'));
         previewDialog(this.app, pass, rows, async selected => {
-            if (this.store.pass !== pass || this.sending || this.store.locked || this.host.folder() !== folder) throw new Error(label('conflict'));
+            if (this.store.pass?.id !== pass.id || this.sending || this.store.locked || this.host.folder() !== folder) throw new Error(label('conflict'));
             this.sending = true;
             const ids = new Set(selected.map(item => item.id));
             try {
@@ -409,8 +411,9 @@ export class StudioReview extends Component {
                 if (this.host.folder() !== folder) throw new Error(label('conflict'));
                 await bridge.send({ title: pass.title, author: pass.author, items: selected, folder }, async (receipt, ids) => {
                     try {
-                        await this.store.linkReceipts(pass.id, ids, receipt, new Map(selected.map(item => [item.id, item.quote])));
-                        new Notice(label('sent') + ' · ' + label(receipt.type) + ' · ' + ids.length);
+                        const linked = await this.store.linkReceipts(pass.id, receipt, selected.filter(item => ids.includes(item.id)));
+                        new Notice(label('sent') + ' · ' + label(receipt.type) + ' · ' + linked);
+                        if (linked < ids.length) new Notice(label('checkLinks'));
                     } catch { throw new Error(label('linkedFailure')); }
                 });
             } finally {

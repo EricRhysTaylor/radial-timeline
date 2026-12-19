@@ -320,7 +320,7 @@ export class SceneAnalysisProcessingModal extends Modal {
 
     private renderProcessingHero(
         parent: HTMLElement,
-        options?: { trackStatus?: boolean; subtitle?: string; metaItems?: string[] }
+        options?: { trackStatus?: boolean; subtitle?: string }
     ): HTMLElement {
         // Use flat header style matching Book Designer (no border/background on header)
         const hero = createModalBar(parent, 'ert-modal-header');
@@ -342,14 +342,6 @@ export class SceneAnalysisProcessingModal extends Modal {
             this.heroStatusEl = subtitleEl;
         } else {
             this.heroStatusEl = undefined;
-        }
-        // Add meta pills only if provided (e.g., during progress view)
-        const metaItems = options?.metaItems ?? [];
-        if (metaItems.length > 0) {
-            const metaEl = parent.createDiv({ cls: 'ert-scene-analysis-meta' });
-            for (const item of metaItems) {
-                metaEl.createSpan({ text: item, cls: 'ert-scene-analysis-meta-item' });
-            }
         }
         return hero;
     }
@@ -1661,9 +1653,6 @@ export class SceneAnalysisProcessingModal extends Modal {
                 tally.createSpan({ text: String(count) });
             }
         }
-
-        // Drop the meta pills (model / mode) on completion; that info is already in the header badge.
-        contentEl.querySelectorAll('.ert-scene-analysis-meta').forEach(el => el.remove());
 
         const successCount = Math.max(0, this.processedCount);
         const hasErrors = this.errorCount > 0;

@@ -265,9 +265,13 @@
   color: var(--text-normal);
 }
 
-.ert-manuscript-layout-summary-detail {
+.ert-manuscript-layout-summary-detail,
+.ert-style-wizard__glossary-row {
   color: var(--text-muted);
   line-height: 1.45;
+}
+
+.ert-manuscript-layout-summary-detail {
   /* Auto-balance wrapped lines so the trailing line isn't a stranded fragment. */
   text-wrap: pretty;
 }
@@ -282,13 +286,12 @@
   font-size: 0.72rem;
 }
 
-.ert-ui.ert-scope--modal .ert-layout-page-folio,
-.ert-ui.ert-scope--modal .ert-layout-page-special-text,
-.ert-ui.ert-scope--modal .ert-layout-page-special-subtext,
-.ert-ui.ert-scope--modal .ert-layout-page-separator-text,
-.ert-ui.ert-scope--modal .ert-layout-page-epigraph-text,
-.ert-ui.ert-scope--modal .ert-layout-page-epigraph-attr {
+.ert-ui.ert-scope--modal :is(.ert-layout-page-folio, .ert-layout-page-separator-text) {
   white-space: nowrap;
+}
+
+.ert-ui.ert-scope--modal :is(.ert-layout-page-folio, .ert-layout-page-special-text, .ert-layout-page-special-subtext,
+    .ert-layout-page-separator-text, .ert-layout-page-epigraph-text, .ert-layout-page-epigraph-attr) {
   overflow: hidden;
 }
 
@@ -686,20 +689,38 @@
   box-shadow: none;
 }
 
-.ert-pulse-modes {
+.ert-pulse-modes,
+.ert-pulse-mode-label,
+.ert-pulse-count,
+.ert-pulse-progress-body,
+.ert-pulse-progress-card,
+.ert-pulse-error-list {
   display: flex;
   flex-direction: column;
+}
+
+.ert-pulse-modes {
   gap: var(--ert-gap-xs);
 }
 
+.ert-pulse-mode-option,
+.ert-pulse-count,
+.ert-apply-message {
+  padding: var(--ert-pad-sm) var(--ert-pad-md);
+}
+
+.ert-pulse-mode-option,
+.ert-gossamer-score-item-container,
+.ert-gossamer-footer__group {
+  background: var(--background-secondary);
+  border: 1px solid var(--ert-panel-border);
+  border-radius: var(--ert-control-radius);
+}
+
 .ert-pulse-mode-option {
+  cursor: pointer;
   display: flex;
   gap: var(--ert-gap-loose);
-  padding: var(--ert-pad-sm) var(--ert-pad-md);
-  border-radius: var(--ert-control-radius);
-  background: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
-  cursor: pointer;
   align-items: start;
 }
 
@@ -714,24 +735,21 @@
   border-color: var(--interactive-accent);
 }
 
+.ert-pulse-ruler-item.ert-is-active,
 .ert-pulse-mode-option.is-focus-visible {
   outline: 2px solid var(--interactive-accent);
 }
 
 .ert-pulse-mode-option input[type="radio"] {
-  margin-top: 4px;
+  margin-top: var(--ert-gap-xs);
   accent-color: var(--interactive-accent);
 }
 
 .ert-pulse-mode-label {
-  display: flex;
-  flex-direction: column;
   gap: var(--ert-gap-2xs);
 }
 
 .ert-pulse-mode-title {
-  font-weight: 600;
-  color: var(--text-normal);
   font-size: 0.95rem;
 }
 
@@ -743,9 +761,6 @@
 
 .ert-pulse-count {
   margin-top: 0;
-  padding: var(--ert-pad-sm) var(--ert-pad-md);
-  display: flex;
-  flex-direction: column;
   gap: var(--ert-gap-sm);
 }
 
@@ -768,9 +783,15 @@
   color: var(--text-muted);
 }
 
+.ert-pulse-mode-title,
+.ert-synopsis-control-label,
+.ert-synopsis-preview-label,
 .ert-pulse-number {
   font-weight: 600;
   color: var(--text-normal);
+}
+
+.ert-pulse-number {
   font-family: var(--font-monospace);
 }
 
@@ -783,10 +804,8 @@
 }
 
 .ert-pulse-progress-body {
-  display: flex;
-  flex-direction: column;
   gap: var(--ert-gap-roomy);
-  margin-top: 16px;
+  margin-top: var(--ert-gap-lg);
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -794,18 +813,16 @@
 
 .ert-pulse-progress-card {
   padding: var(--ert-pad-roomy) var(--ert-pad-xl);
-  display: flex;
-  flex-direction: column;
   gap: var(--ert-gap-lg);
   overflow: visible;
 }
 
-.ert-pulse-progress-container {
+.ert-pulse-progress-container,
+.ert-pulse-progress-bg {
   width: 100%;
 }
 
 .ert-pulse-progress-bg {
-  width: 100%;
   height: 8px;
   background: rgba(255, 255, 255, 0.06);
   border-radius: 4px;
@@ -815,23 +832,13 @@
 .ert-pulse-progress-bar {
   height: 100%;
   width: var(--progress-width, 0%);
-  --_progress-glow: var(--ert-color-amber);
-  background: linear-gradient(90deg, var(--_progress-glow), #ff5e00);
+  background: linear-gradient(90deg, var(--ert-color-amber), #ff5e00);
   border-radius: 4px;
   transition: width 0.3s ease-out;
-  box-shadow: 0 0 10px color-mix(in srgb, var(--_progress-glow) 30%, transparent);
 }
 
 .ert-pulse-progress-bar.ert-progress-complete {
-  --_progress-glow: #31d47b;
-  background: linear-gradient(90deg, var(--_progress-glow), #0fb069);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--_progress-glow) 45%, transparent);
-}
-
-.ert-pulse-progress-bar.ert-progress-error {
-  /* Scene Analysis supplies the error bar color below. */
-  --_progress-glow: #d7263d;
-  box-shadow: 0 0 12px color-mix(in srgb, var(--_progress-glow) 45%, transparent);
+  background: linear-gradient(90deg, #31d47b, #0fb069);
 }
 
 .ert-pulse-progress-text {
@@ -841,17 +848,7 @@
   color: var(--text-muted);
 }
 
-.ert-pulse-status-text {
-  text-align: center;
-  font-size: 0.95rem;
-  color: var(--text-normal);
-  min-height: 1.5em;
-  font-weight: 500;
-}
-
 .ert-pulse-error-list {
-  display: flex;
-  flex-direction: column;
   gap: var(--ert-gap-sm);
   max-height: 200px;
   overflow-y: auto;
@@ -864,14 +861,10 @@
   border-left: 3px solid var(--text-error);
 }
 
-.ert-pulse-error-list.ert-hidden {
-  display: none;
-}
-
 .ert-pulse-error-header {
   font-weight: 600;
   color: var(--text-error);
-  margin-bottom: 4px;
+  margin-bottom: var(--ert-gap-xs);
 }
 
 .ert-pulse-error-item {
@@ -922,7 +915,8 @@
   gap: var(--ert-gap-xs) var(--ert-gap-md);
 }
 
-.ert-pulse-run-line .ert-pulse-status-text {
+.ert-pulse-status-text {
+  color: var(--text-normal);
   font-size: 1rem;
   font-weight: var(--font-semibold);
   text-align: start;
@@ -951,11 +945,16 @@
   background: var(--rt-grade-c-color);
 }
 
-.ert-pulse-ruler-note {
+.ert-pulse-ruler-note,
+.ert-pulse-tally,
+.ert-pulse-ruler-chip {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--ert-gap-xs);
+}
+
+.ert-pulse-ruler-note {
+  justify-content: space-between;
   --ert-pulse-ink: var(--text-muted);
 }
 
@@ -965,20 +964,12 @@
 }
 
 .ert-pulse-tally {
-  display: flex;
-  gap: var(--ert-gap-xs);
-  align-items: center;
-  font-size: var(--font-ui-small);
   font-variant-numeric: tabular-nums;
 }
 
 .ert-pulse-ruler-chip {
-  display: flex;
   flex-wrap: wrap;
-  align-items: center;
   justify-content: center;
-  gap: var(--ert-gap-xs);
-  font-size: var(--font-ui-small);
   color: var(--text-muted);
   text-align: center;
 }
@@ -1000,16 +991,26 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(2.18rem, 1fr));
   gap: var(--ert-gap-xs);
-  max-height: calc(9rem + 12px);
+  max-height: calc(9rem + var(--ert-gap-md));
   overflow-y: auto;
   padding: var(--ert-gap-2xs);
   overscroll-behavior: contain;
 }
 
+.ert-pulse-ruler-empty,
+.ert-pulse-ruler-chip,
+.ert-pulse-tally,
+.ert-scene-analysis-modal .ert-ai-advanced-details {
+  font-size: var(--ert-control-font-size);
+}
+
+.ert-pulse-ruler-empty,
+.ert-scene-analysis-modal .ert-ai-advanced-details {
+  color: var(--text-muted);
+}
+
 .ert-pulse-ruler-empty {
   grid-column: 1 / -1;
-  color: var(--text-muted);
-  font-size: var(--font-ui-small);
 }
 
 .ert-pulse-ruler-item {
@@ -1034,14 +1035,8 @@
 }
 
 .ert-pulse-ruler-item.ert-is-active {
-  outline: 2px solid var(--interactive-accent);
   color: var(--text-normal);
   font-weight: var(--font-semibold);
-}
-
-/* Set with the grade button's aria-pressed (SceneAnalysisProcessingModal.setResultPressed). */
-.ert-pulse-ruler-item.ert-is-pressed {
-  outline: 2px solid var(--text-normal);
 }
 
 .ert-pulse-scanning,
@@ -1072,8 +1067,12 @@
   border-radius: var(--radius-s);
 }
 
+.ert-pulse-ruler-item.ert-is-pressed,
 button.ert-pulse-mark:is(:hover, :focus-visible) {
   outline: 2px solid var(--text-normal);
+}
+
+button.ert-pulse-mark:is(:hover, :focus-visible) {
   outline-offset: -2px;
 }
 
@@ -1081,9 +1080,9 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   display: flex;
   align-items: flex-start;
   gap: var(--ert-gap-md);
-  border-top: 1px solid var(--background-modifier-border);
+  border-top: 1px solid var(--ert-panel-border);
   padding-top: var(--ert-pad-md);
-  font-size: var(--font-ui-small);
+  font-size: var(--ert-control-font-size);
   line-height: 1.45;
   color: var(--text-normal);
 }
@@ -1103,17 +1102,8 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   font-size: var(--font-ui-medium);
 }
 
-.ert-scene-analysis-modal .ert-ai-advanced-details {
-  font-size: var(--font-ui-small);
-  color: var(--text-muted);
-}
-
 .ert-scene-analysis-modal .ert-ai-advanced-details summary {
   cursor: pointer;
-}
-
-.ert-scene-analysis-modal .ert-modal-actions {
-  flex-wrap: wrap;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -1148,18 +1138,15 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   font-size: 0.9rem;
   line-height: 1.6;
   color: var(--text-muted);
-  margin-top: 4px;
+  margin-top: var(--ert-gap-xs);
 }
 
 .ert-synopsis-preview-label {
-  font-weight: 600;
-  color: var(--text-normal);
-  margin-right: 4px;
+  margin-right: var(--ert-gap-xs);
 }
 
 .ert-synopsis-preview-old {
   font-style: italic;
-  color: var(--text-muted);
 }
 
 /* PDF checks share the layout preview surface. Non-PDF formats and
@@ -1424,26 +1411,34 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   border-left-color: var(--_tooltip-bg);
 }
 
-/* Gossamer Score Entry Styles - restored from Dec 26 backup */
-.ert-gossamer-score-entry {
+/* Gossamer score entries */
+.ert-gossamer-score-entry,
+.ert-gossamer-beat-title-container,
+.ert-gossamer-justification-container,
+.ert-gossamer-input-container,
+.ert-gossamer-score-item-container,
+.ert-gossamer-footer__group {
   display: flex;
   flex-direction: column;
+}
+
+.ert-gossamer-beat-title-container,
+.ert-gossamer-justification-container {
+  gap: var(--ert-gap-xs);
+}
+
+.ert-gossamer-score-entry {
   gap: var(--ert-gap-md);
   padding: var(--ert-pad-loose) var(--ert-pad-md);
-  background: var(--background-primary);
+  background: var(--ert-panel-bg);
   border-radius: var(--ert-control-radius);
-  border: 1px solid var(--background-modifier-border);
+  border: 1px solid var(--ert-panel-border);
   box-sizing: border-box;
 }
 
 .ert-gossamer-beat-title-container {
-  display: flex;
-  flex-direction: column;
   align-items: flex-start;
-  gap: var(--ert-gap-xs);
   min-width: 200px;
-  flex-shrink: 0;
-  flex: 1;
 }
 
 .ert-gossamer-beat-title {
@@ -1463,13 +1458,10 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 }
 
 .ert-gossamer-justification-container {
-  display: flex;
-  flex-direction: column;
   justify-content: center;
-  gap: var(--ert-gap-xs);
   padding: 0 var(--ert-pad-md);
-  border-left: 1px solid var(--background-modifier-border);
-  border-right: 1px solid var(--background-modifier-border);
+  border-left: 1px solid var(--ert-panel-border);
+  border-right: 1px solid var(--ert-panel-border);
 }
 
 .ert-gossamer-beat-purpose {
@@ -1498,19 +1490,14 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   overflow-y: auto;
 }
 
-.ert-gossamer-footer__group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-sm);
-  min-width: 0;
+.ert-gossamer-footer__group,
+.ert-gossamer-score-item-container {
   padding: var(--ert-pad-cozy) var(--ert-pad-sm);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--ert-control-radius);
-  background-color: var(--background-secondary);
+  gap: var(--ert-gap-sm);
 }
 
-.ert-gossamer-footer__group--maintenance {
-  flex: 0 1 auto;
+.ert-gossamer-footer__group {
+  min-width: 0;
 }
 
 .ert-gossamer-footer__group--ai {
@@ -1570,8 +1557,8 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   align-items: center;
   justify-content: flex-end;
   margin-left: auto;
-  padding-top: 12px;
-  border-top: 1px solid var(--background-modifier-border);
+  padding-top: var(--ert-pad-sm);
+  border-top: 1px solid var(--ert-panel-border);
 }
 
 /* Reactive paste feedback — 1.5s flash then reset. */
@@ -1606,7 +1593,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
  * background, text color, hover, and focus natively so this button looks
  * like a normal button with a red outline. */
 .ert-gossamer-btn-danger-outline {
-  border: 1px solid color-mix(in srgb, var(--_feedback-color) 60%, var(--background-modifier-border));
+  border: 1px solid color-mix(in srgb, var(--_feedback-color) 60%, var(--ert-panel-border));
 }
 
 /* Footer buttons — normalize height so CTA buttons don't tower over regular
@@ -1630,23 +1617,24 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   box-shadow: none;
 }
 
+.ert-gossamer-score-row,
+.ert-gossamer-scores-history-row,
+.ert-gossamer-existing-scores-container {
+  width: 100%;
+  min-width: 0;
+}
+
 .ert-gossamer-score-row {
   display: grid;
   grid-template-columns: 1fr 2fr 100px;
   align-items: center;
   gap: var(--ert-gap-lg);
-  width: 100%;
-  box-sizing: border-box;
-  min-width: 0;
 }
 
 .ert-gossamer-scores-history-row {
   display: flex;
   align-items: stretch;
-  width: 100%;
-  box-sizing: border-box;
-  min-width: 0;
-  margin-top: 10px;
+  margin-top: var(--ert-gap-cozy);
 }
 
 .ert-gossamer-existing-scores-container {
@@ -1656,8 +1644,6 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--ert-gap-md);
-  min-width: 0;
-  width: 100%;
 }
 
 .ert-gossamer-score-count {
@@ -1670,18 +1656,10 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 
 /* Gossamer score item container - vertical layout */
 .ert-gossamer-score-item-container {
-  display: flex;
-  flex-direction: column;
+  cursor: pointer;
   align-items: stretch;
   justify-content: flex-start;
-  gap: var(--ert-gap-sm);
-  padding: var(--ert-pad-cozy) var(--ert-pad-sm);
-  font-size: 12px;
   font-weight: 500;
-  border-radius: var(--ert-control-radius);
-  background: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
-  cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease;
   min-height: 52px;
   box-sizing: border-box;
@@ -1689,17 +1667,14 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 
 .ert-gossamer-score-header {
   display: flex;
-  flex-direction: row;
   align-items: center;
-  justify-content: center; /* Center the header items */
+  justify-content: center;
   gap: var(--ert-gap-sm);
 }
 
 .ert-gossamer-score-item-container:hover {
   background-color: var(--background-modifier-hover);
   border-color: var(--interactive-accent);
-  box-shadow: none;
-  transform: none;
 }
 
 /* Icon column - left side */
@@ -1723,13 +1698,6 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   opacity: 1;
 }
 
-/* Text column - right side - DEPRECATED in favor of header/body split, but keeping for legacy if needed */
-
-.ert-gossamer-score-item-container:hover .ert-gossamer-score-value,
-.ert-gossamer-score-item-container:hover .ert-gossamer-score-label {
-  color: var(--text-accent);
-}
-
 /* Truncated justification in score cards - tooltip shows full text */
 .ert-gossamer-score-justification {
   font-size: 0.75rem;
@@ -1748,12 +1716,9 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 }
 
 .ert-gossamer-input-container {
-  display: flex;
-  flex-direction: column;
   align-items: flex-end;
   gap: var(--ert-gap-tight);
   min-width: 0;
-  flex-shrink: 0;
 }
 
 .ert-gossamer-input-label {
@@ -1767,21 +1732,36 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   width: 80px;
   flex-shrink: 0;
   min-height: 38px;
-  padding: var(--ert-gap-xs) var(--ert-pad-xs);
-  border-radius: var(--ert-control-radius);
-  border: 1px solid var(--background-modifier-border);
-  background-color: var(--background-modifier-form-field);
-  color: var(--text-normal);
   font-family: var(--font-monospace);
   font-variant-numeric: tabular-nums;
-  font-size: 24px;
   font-weight: 600;
   text-align: right;
-  box-shadow: none;
 }
 
-.ert-gossamer-score-input.ert-input-error {
-  border-color: var(--text-error);
+/* Below the width of the three score columns, keep the input with the beat. */
+@container ert-scores (max-width: 600px) {
+  .ert-gossamer-score-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .ert-gossamer-beat-title-container {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .ert-gossamer-justification-container {
+    grid-area: 2 / 1 / auto / -1;
+    padding: 0;
+    border: none;
+  }
+
+  .ert-gossamer-existing-scores-container {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ert-gossamer-score-header {
+    flex-wrap: wrap;
+  }
 }
 
 /* PDF style wizard. The Instrument Panel shell owns the stack, insets
@@ -1868,7 +1848,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 }
 
 :is(.ert-style-wizard__meta-label, .ert-style-wizard__archetype-card-tagline,
-    .ert-style-wizard__slider-value, .ert-style-wizard__corner-editor-label) {
+    .ert-style-wizard__slider-value, .ert-style-wizard__corner-editor-label, .ert-style-wizard__preset-row-label) {
   font-size: 0.85rem;
   color: var(--text-muted);
 }
@@ -2082,11 +2062,13 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   width: 130px;
 }
 
-.ert-style-wizard__font-status {
+.ert-style-wizard__font-status,
+.ert-layout-font-status {
   font-size: 0.8rem;
 }
 
-.ert-style-wizard__font-status.is-missing {
+.ert-style-wizard__font-status.is-missing,
+.ert-layout-font-status--needs-system .ert-layout-font-status-badge {
   color: var(--ert-alert-warning-color);
   font-weight: 500;
 }
@@ -2109,36 +2091,23 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   align-items: center;
   gap: var(--ert-gap-tight);
   margin-top: var(--ert-gap-tight);
-  font-size: 0.8rem;
 }
 
-/* Bundled font not yet copied — a not-set-up state, kept quiet and muted so a
-   fresh vault does not read as a wall of errors. The same quiet treatment
-   for "uses a font from this computer": information, not a problem. */
-.ert-layout-font-status--pending .ert-layout-font-status-badge,
-.ert-layout-font-status--from-computer .ert-layout-font-status-badge {
+/* Setup and local availability are informational. Only a missing system
+   font needs an installation prompt. */
+:is(.ert-layout-font-status--pending, .ert-layout-font-status--from-computer) .ert-layout-font-status-badge {
   color: var(--text-muted);
   font-weight: 400;
 }
 
-/* System font the author must install on their OS — a real prompt, amber
-   (warning) rather than red (error). */
-.ert-layout-font-status--needs-system .ert-layout-font-status-badge {
-  color: var(--text-warning);
-  font-weight: 500;
-}
-
+/* The Settings button and accent link rules own sizing and text color. */
 .ert-layout-font-install {
   background: transparent;
-  border: 1px solid var(--text-warning);
-  color: var(--text-warning);
-  padding: var(--ert-gap-2xs) var(--ert-gap-sm);
-  font-size: 0.75rem;
-  border-radius: var(--radius-s, 4px);
-  cursor: pointer;
+  border: 1px solid var(--ert-alert-warning-color);
 }
 
-.ert-layout-font-install:hover {
+.ert-layout-font-install:hover,
+.ert-font-pill:hover {
   background: var(--background-modifier-hover);
 }
 
@@ -2158,7 +2127,6 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   align-items: baseline;
   gap: var(--size-2-2);
   max-width: 100%;
-  /* 2px 10px, composed from tokens (no 10px token exists). */
   padding: var(--size-2-1) calc(var(--size-4-2) + var(--size-2-1));
   background: var(--background-modifier-form-field, var(--background-secondary));
   border: 1px solid var(--background-modifier-border);
@@ -2169,25 +2137,28 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 }
 
 .ert-font-pill:hover {
-  background: var(--background-modifier-hover);
   border-color: var(--interactive-accent);
+}
+
+.ert-font-pill-name,
+.ert-font-pill-meta {
+  white-space: nowrap;
 }
 
 .ert-font-pill-name {
   font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
   max-width: 180px;
 }
 
 .ert-font-pill-meta {
   color: var(--text-muted);
-  white-space: nowrap;
 }
 
 .ert-style-wizard__toggle,
 .ert-style-wizard__slider,
+.ert-style-wizard__margin-icon,
 .ert-style-wizard__margin-cell {
   display: inline-flex;
   align-items: center;
@@ -2279,14 +2250,12 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   justify-content: flex-start;
 }
 
-/* Cross widget — Framer-style margin input grid. */
+/* Preserve the four input positions when left/right become inner/outer. */
 .ert-style-wizard__margin-cross {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
-  grid-template-rows: auto auto auto;
   gap: var(--ert-gap-xs);
-  align-items: center;
-  justify-items: center;
+  place-items: center;
   padding: var(--ert-pad-sm) 0;
 }
 
@@ -2294,34 +2263,34 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   gap: var(--ert-gap-xs);
 }
 
-.ert-style-wizard__margin-cell--top    { grid-column: 2; grid-row: 1; }
-.ert-style-wizard__margin-cell--left   { grid-column: 1; grid-row: 2; justify-self: end; }
-.ert-style-wizard__margin-cell--center { grid-column: 2; grid-row: 2; }
-.ert-style-wizard__margin-cell--right  { grid-column: 3; grid-row: 2; justify-self: start; }
-.ert-style-wizard__margin-cell--bottom { grid-column: 2; grid-row: 3; }
+.ert-style-wizard__margin-cell--top    { grid-area: 1 / 2; }
+.ert-style-wizard__margin-cell--left   { grid-area: 2 / 1; justify-self: end; }
+.ert-style-wizard__margin-cell--center { grid-area: 2 / 2; }
+.ert-style-wizard__margin-cell--right  { grid-area: 2 / 3; justify-self: start; }
+.ert-style-wizard__margin-cell--bottom { grid-area: 3 / 2; }
 
 .ert-style-wizard__margin-input {
   width: 70px;
 }
 
-.ert-style-wizard__margin-axis {
+.ert-style-wizard__margin-axis,
+.ert-style-wizard__preset-card-label {
   font-size: 0.75rem;
-  font-weight: 600;
   color: var(--text-muted);
+}
+
+.ert-style-wizard__margin-axis {
+  font-weight: 600;
   text-transform: uppercase;
 }
 
 .ert-style-wizard__margin-icon {
-  display: inline-flex;
-  align-items: center;
   justify-content: center;
   color: var(--text-muted);
   padding: var(--ert-pad-xs);
 }
 
-/* Visual preset rows (Wizard UX v1.2) — Page Feel, Line Spacing, Headers.
-   Token-only spacing; small DOM (no canvas, no SVG). */
-
+/* Visual preset cards */
 .ert-style-wizard__preset-row {
   display: flex;
   flex-wrap: wrap;
@@ -2356,12 +2325,10 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 }
 
 .ert-style-wizard__preset-card-label {
-  font-size: 0.75rem;
-  color: var(--text-muted);
   font-weight: 500;
 }
 
-.ert-style-wizard__preset-card.is-active .ert-style-wizard__preset-card-label {
+.ert-style-wizard__preset-card.is-active :is(.ert-style-wizard__preset-card-label, .ert-style-wizard__preset-folio-num) {
   color: var(--text-normal);
 }
 
@@ -2418,13 +2385,15 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 .ert-style-wizard__preset-page-tick--left { left: 0; }
 .ert-style-wizard__preset-page-tick--right { right: 0; }
 
-/* -- Line spacing line stack -- */
-
-.ert-style-wizard__preset-lines {
-  height: 56px;
+/* Line spacing and opener miniatures share a centered column. */
+:is(.ert-style-wizard__preset-lines, .ert-style-wizard__preset-chapter-body, .ert-style-wizard__preset-scene-body) {
   display: flex;
   flex-direction: column;
   justify-content: center;
+}
+
+.ert-style-wizard__preset-lines {
+  height: 56px;
   padding: var(--ert-gap-tight);
   gap: var(--ert-gap-xs);
 }
@@ -2432,20 +2401,19 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 .ert-style-wizard__preset-lines--tight    { gap: var(--ert-gap-3xs); }
 .ert-style-wizard__preset-lines--airy     { gap: var(--ert-gap-cozy); }
 
-.ert-style-wizard__preset-line-bar {
+.ert-style-wizard__preset-line-bar,
+.ert-style-wizard__preset-scene-sep-rule {
   --_line-ink: color-mix(in srgb, var(--text-muted) 45%, transparent);
   height: 1px;
   background: var(--_line-ink);
 }
 
-.ert-style-wizard__preset-line-bar:last-child {
+.ert-style-wizard__preset-line-bar:where(:last-child) {
   width: 60%;
 }
 
-/* Two-page split — applied only on the Literary header preset card body to
-   visually convey the spread (running heads sit on both odd/even pages). Each
-   line is a left-page segment + spine gap + right-page segment, drawn as a
-   single multi-stop linear-gradient so anchor points are precise. */
+/* Literary running heads span a spread. Keep the spine clear and
+   shorten both text columns on the last line of the paragraph. */
 .ert-style-wizard__preset-header-body--two-page > .ert-style-wizard__preset-line-bar {
   width: 100%;
   background: linear-gradient(
@@ -2456,12 +2424,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   );
 }
 
-/* Last line of a paragraph on each page ends before the right margin —
-   left-page segment ends at ~36% (truncated before the spine), right-page
-   segment starts at 54% and ends at ~86% (truncated before the outer edge).
-   So both pages show a paragraph-end on their right side. */
 .ert-style-wizard__preset-header-body--two-page > .ert-style-wizard__preset-line-bar:last-child {
-  width: 100%;
   background: linear-gradient(
     to right,
     var(--_line-ink) 0% 36%,
@@ -2471,15 +2434,19 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   );
 }
 
-/* -- Header strip preview -- */
+/* Common paper width for the header, folio and opener diagrams. */
+:is(.ert-style-wizard__preset-header-strip, .ert-style-wizard__preset-folio-strip, .ert-style-wizard__preset-folio-footer,
+    .ert-style-wizard__preset-header-body, .ert-style-wizard__preset-folio-body,
+    .ert-style-wizard__preset-chapter-body, .ert-style-wizard__preset-scene-body) {
+  width: 80px;
+  box-sizing: border-box;
+}
 
 :is(.ert-style-wizard__preset-header-strip, .ert-style-wizard__preset-folio-strip, .ert-style-wizard__preset-folio-footer) {
-  width: 80px;
   height: 12px;
   display: flex;
   align-items: center;
   padding: 0 var(--ert-gap-2xs);
-  box-sizing: border-box;
 }
 
 .ert-style-wizard__preset-header-strip {
@@ -2512,12 +2479,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 }
 
 :is(.ert-style-wizard__preset-header-body, .ert-style-wizard__preset-folio-body) {
-  width: 80px;
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
   padding: var(--ert-gap-xs) var(--ert-gap-2xs) 0;
-  box-sizing: border-box;
 }
 
 .ert-style-wizard__preset-header-body {
@@ -2539,30 +2501,23 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   justify-content: center;
 }
 
-.ert-style-wizard__preset-folio-num {
+/* Small type shared by folio numbers and scene separators. */
+:is(.ert-style-wizard__preset-folio-num, .ert-style-wizard__preset-scene-sep-glyph, .ert-style-wizard__preset-scene-sep-roman) {
   font-size: 0.55rem;
   line-height: 1;
   color: var(--text-muted);
+}
+
+.ert-style-wizard__preset-folio-num {
   letter-spacing: 0.04em;
 }
 
-.ert-style-wizard__preset-card.is-active .ert-style-wizard__preset-folio-num {
-  color: var(--text-normal);
-}
-
-/* Chapter and scene heading previews share a page layout. */
-
 .ert-style-wizard__preset-chapter-body,
 .ert-style-wizard__preset-scene-body {
-  width: 80px;
   min-height: 56px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
   align-items: center;
   gap: var(--ert-gap-2xs);
   padding: var(--ert-gap-sm) var(--ert-gap-2xs);
-  box-sizing: border-box;
 }
 
 :is(.ert-style-wizard__preset-chapter-num, .ert-style-wizard__preset-scene-num) {
@@ -2587,10 +2542,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 /* -- Scene opener / heading-mode presets -- */
 
 .ert-style-wizard__preset-row-label {
-  font-size: 0.85rem;
-  color: var(--text-muted);
-  margin-top: var(--ert-gap-sm);
-  margin-bottom: var(--ert-gap-2xs);
+  margin-block: var(--ert-gap-sm) var(--ert-gap-2xs);
 }
 
 /* Header-style preset heading: row label on the left, "modified" badge on
@@ -2630,30 +2582,19 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 }
 
 .ert-style-wizard__preset-scene-sep-glyph {
-  font-size: 0.55rem;
-  color: var(--text-muted);
   letter-spacing: 0.15em;
-  line-height: 1;
 }
 
 .ert-style-wizard__preset-scene-sep-roman {
-  font-size: 0.55rem;
   font-style: italic;
-  color: var(--text-muted);
-  line-height: 1;
 }
 
 .ert-style-wizard__preset-scene-sep-rule {
   width: 18px;
-  height: 1px;
-  background: color-mix(in srgb, var(--text-muted) 45%, transparent);
 }
 
 .ert-style-wizard__preset-scene-lines {
-  display: flex;
-  flex-direction: column;
   width: 100%;
-  gap: var(--ert-gap-xs);
   margin-top: var(--ert-gap-xs);
 }
 
@@ -2667,8 +2608,6 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 
 .ert-style-wizard__glossary-row {
   font-size: 0.78rem;
-  line-height: 1.45;
-  color: var(--text-muted);
 }
 
 .ert-style-wizard__glossary-term {

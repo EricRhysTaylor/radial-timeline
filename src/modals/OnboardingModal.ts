@@ -912,7 +912,9 @@ export class OnboardingModal extends Modal {
     });
     const doneCount = this.proposals.filter((proposal) => proposal.frontmatter).length;
     const continueBtn = new ButtonComponent(actions)
-      .setButtonText(doneCount > 0 ? t('ui.onboardingModal.resumeExtraction', { count: doneCount }) : t('ui.onboardingModal.continue'))
+      .setButtonText(doneCount > 0
+        ? t('ui.onboardingModal.resumeExtraction', { count: doneCount })
+        : t(this.aiAvailable ? 'ui.onboardingModal.readScenes' : 'ui.onboardingModal.continue'))
       .onClick(() => void this.runExtraction());
     if (!offerAutoSplit) continueBtn.setCta();
     if (offerAutoSplit) {

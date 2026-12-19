@@ -1064,7 +1064,8 @@
 }
 
 /* Sharing history under a book: who paused what, and when, newest first. */
-.ert-ui.ert-scope--settings :is(.ert-community-history, .ert-community-metadata__value, .ert-community-import__status.is-muted) {
+.ert-ui.ert-scope--settings :is(.ert-community-history, .ert-community-metadata__value, .ert-community-import__status.is-muted,
+    .ert-community-import__empty) {
   font-size: var(--font-ui-small);
   color: var(--text-muted);
 }
@@ -1495,6 +1496,15 @@
 .ert-ui.ert-scope--settings.ert-settings-root .setting-item:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-adv-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(.ert-setting-full-width-input) .setting-item-info {
   flex: 1 1 var(--ert-setting-info-basis, 240px);
   min-width: 0;
+}
+
+/* Obsidian stacks ordinary rows at the nearest 400px container. In a column
+   the 240px label width becomes a height. The working pattern stays horizontal. */
+@container (max-width: 400px) {
+  .ert-ui.ert-scope--settings.ert-settings-root .setting-item:not(:is(.mod-toggle, .mod-navigable,
+      .mod-action, .setting-item-heading, .mod-list *, .ert-working-pattern-row)) > .setting-item-info {
+    --ert-setting-info-basis: auto;
+  }
 }
 
 .ert-ui.ert-scope--settings.ert-settings-root .setting-item:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-adv-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(.ert-setting-full-width-input) .setting-item-control {
@@ -7575,6 +7585,11 @@
 .ert-community-wheel-card,
 .ert-ui.ert-scope--settings .ert-community-connection {
   padding: var(--ert-pad-md);
+}
+
+.ert-community-wheel-card,
+.ert-ui.ert-scope--settings .ert-community-connection,
+.ert-ui.ert-scope--settings .ert-settings-panel .setting-item.ert-community-transfer-card {
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--ert-panel-radius);
   background: var(--background-secondary);
@@ -7704,13 +7719,6 @@
   color: color-mix(in srgb, var(--ert-alert-warning-color) 50%, var(--text-normal));
 }
 
-/* At Obsidian's column breakpoint the label's width would become a 240px height. */
-@container ert-settings (max-width: 400px) {
-  .ert-ui.ert-scope--settings :is(.ert-community-policy, .ert-community-scene-text) {
-    --ert-setting-info-basis: auto;
-  }
-}
-
 /* Vault sharing policy zone */
 .ert-ui.ert-scope--settings :is(.ert-community-policy, .ert-community-released__body) {
   gap: var(--ert-gap-xs);
@@ -7718,6 +7726,9 @@
 
 .ert-ui.ert-scope--settings .ert-community-disconnected-note {
   padding: var(--ert-pad-md);
+}
+
+.ert-ui.ert-scope--settings :is(.ert-community-disconnected-note, .ert-community-import__empty) {
   border: 1px dashed var(--background-modifier-border);
   border-radius: var(--ert-panel-radius);
   text-align: center;
@@ -7932,26 +7943,10 @@
 
 .ert-ui.ert-scope--settings .ert-community-import__empty {
   padding: var(--ert-pad-lg) var(--ert-pad-md);
-  border: 1px dashed var(--background-modifier-border);
-  border-radius: var(--ert-panel-radius);
-  color: var(--text-muted);
-  font-size: var(--font-ui-small);
-  text-align: center;
-}
-
-.ert-ui.ert-scope--settings .ert-community-import__caption {
-  margin: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-community-import__list {
-  gap: var(--ert-gap-sm);
 }
 
 .ert-ui.ert-scope--settings .ert-settings-panel .setting-item.ert-community-transfer-card {
   padding: var(--ert-pad-sm) var(--ert-pad-md);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--ert-panel-radius);
-  background: var(--background-secondary);
 }
 
 .ert-ui.ert-scope--settings .ert-settings-panel .setting-item.ert-community-request,

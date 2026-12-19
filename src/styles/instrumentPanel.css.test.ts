@@ -957,15 +957,60 @@ describe('Instrument Panel scope and page previews', () => {
             .toEqual({ 'flex-direction': 'column', 'min-width': '0' });
     });
 
-    it('lets stacked Community rows size labels by content and keeps the default Settings basis', () => {
-        // The cascade helper includes the narrow container rule, but does not resolve inherited variables.
-        for (const section of ['ert-community-policy', 'ert-community-scene-text']) {
-            const root = [...settings, cascadeNode('div', 'ert-stack', section)];
-            expect(cascade(root, ['--ert-setting-info-basis']).won['--ert-setting-info-basis']).toBe('auto');
+    it('sizes stacked Settings labels by content without changing horizontal rows', () => {
+        // The cascade helper includes container rules. Horizontal rows must still use the fallback.
+        const info = (section: string, ...classes: string[]) => cascade([
+            ...settings, cascadeNode('div', section), cascadeNode('div', 'setting-item', ...classes),
+            cascadeNode('div', 'setting-item-info'),
+        ], ['--ert-setting-info-basis', 'flex']).won;
+        for (const section of ['ert-community-policy', 'ert-community-scene-text', 'ert-community-import__list', 'ert-settings-core-content']) {
+            expect(info(section)).toEqual({
+                '--ert-setting-info-basis': 'auto', flex: '1 1 var(--ert-setting-info-basis, 240px)',
+            });
         }
-        const info = [...settings, cascadeNode('div', 'setting-item'), cascadeNode('div', 'setting-item-info')];
-        expect(cascade(info, ['flex']).won.flex).toBe('1 1 var(--ert-setting-info-basis, 240px)');
+        for (const kind of ['setting-item-heading', 'mod-toggle', 'mod-action', 'mod-navigable', 'ert-working-pattern-row']) {
+            expect(info('ert-settings-core-content', kind)['--ert-setting-info-basis']).toBeUndefined();
+        }
+        expect(info('mod-list')['--ert-setting-info-basis']).toBeUndefined();
         expect(cascade(settings, ['--ert-setting-info-basis']).won['--ert-setting-info-basis']).toBeUndefined();
+    });
+
+    it('keeps empty imports distinct from resumable transfer cards', () => {
+        const empty = cascadeNode('div', 'ert-community-import__empty');
+        const card = cascadeNode('div', 'setting-item', 'ert-community-transfer-card');
+        const props = ['border-left-style', 'border-radius', 'padding'];
+        expect(cascade([...settings, empty], props).won).toEqual({
+            'border-left-style': 'dashed', 'border-radius': 'var(--ert-panel-radius)', padding: 'var(--ert-pad-lg) var(--ert-pad-md)',
+        });
+        expect(cascade([...settings, card], props).won).toEqual({
+            'border-left-style': 'solid', 'border-radius': 'var(--ert-panel-radius)', padding: 'var(--ert-pad-sm) var(--ert-pad-md)',
+        });
+    });
+
+    it('keeps long scenes and consent terms scrollable within their own limits', () => {
+        const scene = modalChain('theme-dark', [], ['ert-scene-text-send', 'ert-has-modal-bar']);
+        const terms = modalChain('theme-light', ['ert-modal--scene-release-consent'], ['ert-has-modal-bar']);
+        const props = ['max-height', 'overflow-y', 'overscroll-behavior'];
+        const scrolling = { 'overflow-y': 'auto', 'overscroll-behavior': 'contain' };
+        expect(cascade([...scene, cascadeNode('div', 'ert-scene-release-preview')], props).won)
+            .toEqual({ ...scrolling, 'max-height': '42vh' });
+        expect(cascade([...terms, cascadeNode('ol', 'ert-release-terms')], props).won)
+            .toEqual({ ...scrolling, 'max-height': '60vh' });
+        for (const name of ['ert-scene-text-send', 'ert-bookFromCommunity']) {
+            const root = modalChain('theme-light', [], [name, 'ert-has-modal-bar']);
+            expect(cascade(root, ['gap']).won.gap).toBe('var(--ert-gap-md)');
+            expect(cascade([...root, cascadeNode('div', 'ert-modal-actions')], ['position']).won.position).toBe('sticky');
+        }
+    });
+
+    it('keeps the vault picker selection ring on the chosen choice card', () => {
+        const picker = modalChain('theme-dark', [], [], ['ert-vault-picker']);
+        const row = (...state: string[]) => cascade([...picker,
+            cascadeNode('button', 'ert-modal-choice', 'ert-vault-picker__row', ...state),
+        ], ['box-shadow', 'white-space']).won;
+        expect(row()['white-space']).toBe('normal');
+        expect(row()['box-shadow']).toBe('var(--ert-panel-shadow)');
+        expect(row('is-chosen')['box-shadow']).toBe('0 0 0 1px var(--interactive-accent)');
     });
 
     it('stacks the metadata label above its value and aligns the release count beside its title', () => {

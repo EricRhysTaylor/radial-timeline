@@ -135,9 +135,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+.ert-vault-picker__detail,
 .ert-scene-analysis-meta-item {
   font-size: var(--font-ui-small);
   color: var(--text-muted);
+}
+
+.ert-scene-analysis-meta-item {
   line-height: 1.4;
 }
 
@@ -1012,6 +1016,7 @@
   margin-top: 12px;
 }
 
+.ert-scene-text-send__label,
 .ert-gossamer-proc-stat-label {
   font-size: 0.75rem;
   text-transform: uppercase;
@@ -2212,32 +2217,24 @@
 :is(.ert-canvas-sketch-act, .ert-canvas-sketch-title) { font-weight: var(--font-medium); }
 :is(.ert-canvas-sketch-title, .ert-canvas-sketch-preview) { overflow-wrap: anywhere; }
 
-/* Send scene to Community (SceneTextSendModal): the figures in one row, as in New book from
-   Community, then the text exactly as readers will see it, scrolling inside the dialog so the
-   header and the buttons stay in reach on a long scene. */
-.ert-ui.ert-scope--modal .ert-modal-container.ert-scene-text-send { gap: var(--size-4-4); }
-.ert-ui.ert-scope--modal .ert-scene-text-send .ert-modal-header { margin-bottom: 0; }
-.ert-ui.ert-scope--modal .ert-scene-text-send .ert-modal-actions {
-    padding-top: var(--size-4-4);
-    border-top: 1px solid var(--background-modifier-border);
-}
-/* "As readers will see it": a small label over the text box, the figures' label style. */
+/* The Instrument Panel shell supplies the sticky header, actions and spacing
+   for both Community dialogs. Keep long scenes and agreements scrollable. */
 .ert-scene-text-send__label {
     margin-bottom: calc(-1 * var(--size-4-2));
-    color: var(--text-muted);
-    font-size: 0.75rem;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
 }
+
 .ert-scene-text-send__figures .ert-gossamer-proc-stat-value {
     font-size: 1rem;
-    overflow-wrap: anywhere;
+}
+
+.ert-release-terms,
+.ert-scene-release-preview {
+    overflow-y: auto;
+    overscroll-behavior: contain;
 }
 
 .ert-scene-release-preview {
     max-height: 42vh;
-    overflow-y: auto;
-    overscroll-behavior: contain;
     padding: var(--ert-pad-md);
     border: 1px solid var(--background-modifier-border);
     border-radius: var(--radius-m);
@@ -2258,8 +2255,6 @@
     padding: 0;
     list-style: none;
     max-height: 60vh;
-    overflow-y: auto;
-    overscroll-behavior: contain;
     border-block: 1px solid var(--background-modifier-border);
 }
 
@@ -2285,7 +2280,6 @@
 .ert-release-terms__number::after { content: '.'; }
 
 .ert-release-terms__text {
-    margin: 0;
     color: var(--text-normal);
     line-height: 1.6;
     overflow-wrap: anywhere;
@@ -2298,23 +2292,18 @@
     gap: var(--size-4-1) var(--size-4-4);
 }
 
-/* New book from Community: the key figures in one row (the Gossamer stat cells, label over number),
-   the Folder label over its field, one plain sentence, and anything to act on called out. */
-.ert-ui.ert-scope--modal .ert-modal-container.ert-bookFromCommunity { gap: var(--size-4-5); }
-
-.ert-ui.ert-scope--modal .ert-bookFromCommunity .ert-modal-header { margin-bottom: 0; }
-
-.ert-ui.ert-scope--modal .ert-bookFromCommunity .ert-modal-actions {
-    padding-top: var(--size-4-4);
-    border-top: 1px solid var(--background-modifier-border);
+/* Book import and vault selection share stacked fields and titles. */
+.ert-bookFromCommunity__folder,
+.ert-vault-picker {
+    display: flex;
+    flex-direction: column;
 }
 
 .ert-bookFromCommunity__folder {
-    display: flex;
-    flex-direction: column;
     gap: var(--size-4-1);
 }
 
+.ert-vault-picker__title,
 .ert-bookFromCommunity__label {
     font-weight: var(--font-semibold);
     color: var(--text-normal);
@@ -2331,25 +2320,26 @@
 
 .ert-ui .ert-field-note.ert-bookFromCommunity__folderNote.is-problem { color: var(--text-error); }
 
+.ert-bookFromCommunity__summary,
+.ert-bookFromCommunity__attention {
+    line-height: 1.5;
+}
+
 .ert-bookFromCommunity__summary {
     color: var(--text-normal);
-    line-height: 1.5;
 }
 
 .ert-bookFromCommunity__attention {
     padding: var(--size-4-2) var(--size-4-3);
-    border-left: 3px solid var(--text-warning);
+    border-left: 3px solid var(--ert-alert-warning-color);
     border-radius: var(--radius-s);
     background: var(--background-secondary);
-    line-height: 1.5;
 }
 
 .ert-bookFromCommunity__progress:empty { display: none; }
 
 /* Which vault is this? (modals/VaultPickerModal.ts) */
 .ert-vault-picker {
-    display: flex;
-    flex-direction: column;
     gap: var(--size-4-2);
     margin: var(--size-4-3) 0 var(--size-4-1);
 }
@@ -2358,15 +2348,6 @@
     border-color: var(--interactive-accent);
     box-shadow: 0 0 0 1px var(--interactive-accent);
 }
-.ert-vault-picker__title {
-    font-weight: var(--font-semibold);
-    color: var(--text-normal);
-}
-.ert-vault-picker__detail {
-    font-size: var(--font-ui-small);
-    color: var(--text-muted);
-}
-
 /* Modal section edges now use theme-native Obsidian border tokens directly
    (var(--background-modifier-border)), so dark and light themes render with
    consistent contrast without a separate .theme-light override block. */

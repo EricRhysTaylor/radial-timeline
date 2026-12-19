@@ -1,5 +1,6 @@
 import { getFrontMatterInfo, Notice, parseYaml } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
+import { setAccessibleLabel } from '../utils/domTooltip';
 import { ensureManuscriptOutputFolder } from '../utils/aiOutput';
 import { getVaultAbsolutePath, runPandocOnContent } from '../utils/exportFormats';
 import { ensureManuscriptReferenceDocxInstalled } from '../utils/pandocBundledLayouts';
@@ -71,10 +72,10 @@ export function wordDialog(plugin: RadialTimelinePlugin, book: StudioBook, pass:
     el.createEl('strong', { text: label('passLabel', { title: pass.title, author: pass.author }) });
     el.createEl('p', { text: label('wordPrivacy') });
     const controls = el.createDiv({ cls: 'ert-review-actions' });
-    const scope = controls.createEl('select', { cls: 'dropdown ert-review-select', attr: { 'aria-label': label('wordScope') } });
+    const scope = setAccessibleLabel(controls.createEl('select', { cls: 'dropdown ert-review-select' }), label('wordScope'));
     scope.createEl('option', { value: 'selected', text: label('wordSelectedScenes') });
     scope.createEl('option', { value: 'all', text: label('wholeBook') });
-    const search = controls.createEl('input', { type: 'search', placeholder: label('wordSearch'), attr: { 'aria-label': label('wordSearch') } });
+    const search = setAccessibleLabel(controls.createEl('input', { type: 'search', placeholder: label('wordSearch') }), label('wordSearch'));
     const list = el.createDiv({ cls: 'ert-review-preview ert-review-word' });
     const choices = shareable(marks).map(mark => {
         const scenes = book.scenes.filter(scene => scene.sceneId === mark.sceneId);

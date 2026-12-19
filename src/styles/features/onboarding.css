@@ -741,3 +741,66 @@
   color: var(--text-error);
   font-size: 13px;
 }
+
+/* Cast review and the active book's read-only comparison. */
+.ert-ui .ert-cast-review,
+.ert-ui .ert-cast-panel {
+  flex: 0 0 auto;
+}
+
+.ert-ui .ert-cast-review {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--ert-radius-md);
+}
+
+.ert-ui .ert-cast-review > summary {
+  cursor: pointer;
+  padding: var(--ert-pad-cozy);
+  font-weight: var(--font-semibold);
+}
+
+.ert-ui .ert-cast-panel,
+.ert-ui .ert-cast-body,
+.ert-ui .ert-cast-row,
+.ert-ui .ert-cast-bio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ert-gap-sm);
+  overflow-wrap: anywhere;
+}
+
+.ert-ui .ert-cast-review > .ert-cast-panel {
+  padding: 0 var(--ert-pad-cozy) var(--ert-pad-cozy);
+}
+
+.ert-ui .ert-cast-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--ert-gap-sm);
+}
+
+.ert-ui .ert-cast-field > select {
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+
+.ert-ui .ert-cast-row,
+.ert-ui .ert-cast-bio {
+  border-top: 1px solid var(--background-modifier-border);
+  padding-block: var(--ert-pad-sm);
+  font-size: var(--font-ui-small);
+}
+
+.ert-ui .ert-cast-row code {
+  white-space: pre-wrap;
+  color: var(--text-muted);
+}
+
+.ert-ui .ert-cast-bios {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+  align-items: start;
+  gap: var(--ert-gap-cozy);
+}

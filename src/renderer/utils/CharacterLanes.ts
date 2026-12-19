@@ -78,10 +78,18 @@ export function collectCharacterLaneEntries(
 }
 
 export function readSceneCharacters(
-    scene: Pick<TimelineItem, 'Character' | 'pov' | 'bookId'>,
+    scene: Pick<TimelineItem, 'Character' | 'pov' | 'bookId' | 'rawFrontmatter'>,
     settings: Pick<RadialTimelineSettings, 'books' | 'activeBookId'>
 ): SceneCharacters {
-    const names = (scene.Character ?? []).map(name => name.trim()); // SAFE: a scene with no Character list puts no one on the lanes
+    // The label can vary by scene. Trust the saved target only when its
+    // display still matches this entry at the same position.
+    const raw = scene.rawFrontmatter?.Character;
+    const links = Array.isArray(raw) ? raw : [raw];
+    const names = (scene.Character ?? []).map((name, index) => {
+        const saved = links[index];
+        const match = typeof saved === 'string' ? /^\[\[([^\]|]+)\|([^\]]+)\]\]$/.exec(saved.trim()) : null;
+        return match && match[2].trim() === name.trim() ? match[1].trim() : name.trim();
+    });
     const present = [...new Set(names.filter(name => name.length > 0))];
     const pov = new Set<string>();
     resolveScenePov(scene, { narrationMode: bookNarrationMode(scene, settings) }).characterMarkers.forEach(marker => {

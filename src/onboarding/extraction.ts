@@ -213,7 +213,9 @@ export function deterministicExtraction(source: {
     title: '',
     synopsis: (source.knownSynopsis ?? source.knownMetadata['Synopsis'] ?? '').trim(), // SAFE: a scene the source gave no synopsis keeps an empty one for the author
     subplot: splitList(source.knownMetadata['Subplot']).map(sanitizeName),
-    character: splitList(source.knownMetadata['Character']),
+    // Keep a carried wikilink intact even if the name contains a comma.
+    character: (source.knownMetadata['Character'] ?? '').match(/\[\[[^\]\n]+\]\]|[^;,\n\[]+/g)
+      ?.map(name => name.trim()).filter(Boolean) ?? [],
     place: splitList(source.knownMetadata['Place']),
     when: null, // a mapped When arrives via carriedMetadata gap-fill
     duration: null,
@@ -291,7 +293,7 @@ export function buildSceneFrontmatter(
     Subplot: options.subplotVocabulary
       ? enforceSubplotVocabulary(extraction.subplot, options.subplotVocabulary)
       : authoredSubplots(extraction.subplot),
-    Character: dedupe(extraction.character.map(toWikiLink)).slice(0, MAX_CHARACTERS),
+    Character: characterLinks(extraction),
     Place: dedupe(extraction.place.map(toWikiLink)).slice(0, MAX_PLACES),
     Status: 'Complete',
     'Publish Stage': options.publishStage ?? 'Zero', // SAFE: newly imported scenes start at the Zero stage
@@ -305,9 +307,21 @@ export function buildSceneFrontmatter(
   return fm;
 }
 
+// Already linked names can come from a mapped Character column. Preserve the
+// exact path and display spelling. Never invent a new local bio for a path.
+function characterLinks(extraction: SceneExtraction): string[] {
+  return dedupe(extraction.character.map(value => {
+    const name = value.trim();
+    return /^\[\[[^\[\]\n]+\]\]$/.test(name) ? name : toWikiLink(name);
+  })).slice(0, MAX_CHARACTERS);
+}
+
 /** Bare character names needing a stub note (deduped, sanitized, capped to match what was written). */
 export function linkedCharacters(extraction: SceneExtraction): string[] {
-  return dedupe(extraction.character.map(sanitizeName)).slice(0, MAX_CHARACTERS);
+  return dedupe(characterLinks(extraction).flatMap(link => {
+    const target = /^\[\[([^\]|/#]+)(?:\|[^\]]+)?\]\]$/.exec(link)?.[1];
+    return target ? [target] : [];
+  }));
 }
 
 /** Bare place names needing a stub note (deduped, sanitized, capped to match what was written). */

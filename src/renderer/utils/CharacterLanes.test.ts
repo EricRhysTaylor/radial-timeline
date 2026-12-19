@@ -20,6 +20,16 @@ const narratedBy = (mode?: 'first' | 'third' | 'omni') => ({
 });
 
 describe('readSceneCharacters', () => {
+    it('tracks one lane for a saved alias and its target without trusting stale labels', () => {
+        const read = readSceneCharacters({
+            Character: ['Lizzy', 'Elizabeth', 'Jane'],
+            rawFrontmatter: { Character: ['[[Elizabeth|Lizzy]]', '[[Elizabeth]]', '[[Other|Kate]]'] }
+        }, narratedBy());
+        expect(read.present).toEqual(['Elizabeth', 'Jane']);
+        expect([...read.pov]).toEqual(['Elizabeth']);
+    });
+
+
     it('makes the first character POV by default and keeps the list order', () => {
         const read = readSceneCharacters({ Character: ['Elizabeth', 'Darcy'] }, narratedBy());
         expect(read.present).toEqual(['Elizabeth', 'Darcy']);

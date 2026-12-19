@@ -23,6 +23,7 @@ import { ManuscriptOptionsModal, ManuscriptModalResult, type ManuscriptExportOut
 import { PlanetaryTimeModal } from '../modals/PlanetaryTimeModal';
 import { openBookManager } from '../view/WelcomeScreen';
 import { BookDesignerModal } from '../modals/BookDesignerModal';
+import { CastAuditModal } from '../modals/CastReview';
 import { OnboardingModal } from '../modals/OnboardingModal';
 import { TimelineScaffoldModal } from '../modals/TimelineScaffoldModal';
 import { TimelineAuditModal } from '../modals/TimelineAuditModal';
@@ -175,6 +176,12 @@ export class CommandRegistrar {
             callback: () => {
                 new BookDesignerModal(this.app, this.plugin).open();
             }
+        });
+
+        this.plugin.addCommand({
+            id: 'cast-audit',
+            name: t('commands.castAudit'),
+            callback: () => new CastAuditModal(this.app, this.plugin.settings).open()
         });
 
         this.plugin.addCommand({

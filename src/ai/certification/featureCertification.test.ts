@@ -113,6 +113,7 @@ import { buildUnifiedBeatAnalysisCacheParts, getUnifiedBeatAnalysisJsonSchema, t
 import { unwrapStructuredEnvelope } from '../structuredResponseUnwrap';
 import { countWords } from '../../utils/text';
 import { validateGossamerResponse } from '../gossamer/responseValidation';
+import { inquiryFailure } from './inquiryFailure';
 import { InquiryRunnerService } from '../../inquiry/runner/InquiryRunnerService';
 import { ALL_CANONICAL_QUESTIONS } from '../../inquiry/questions/canonicalQuestions';
 import type { CorpusManifestEntry, InquiryRunnerInput } from '../../inquiry/runner/types';
@@ -790,6 +791,7 @@ async function certifyInquiry(plugin: never, app: ReturnType<typeof createInMemo
         const usage = (trace as { usage?: TokenUsage }).usage ?? null;
         const findings = result.findings ?? [];
         const passed = result.aiStatus === 'success' && findings.length > 0;
+        const failure = passed ? undefined : inquiryFailure(trace, result.aiReason);
         const plantedFaults = passed ? scorePlantedFaults(findings) : undefined;
         const plantedNote = plantedFaults
             ? ` Planted faults found: ${plantedFaults.filter(fault => fault.found).length}/${plantedFaults.length}.`
@@ -798,9 +800,9 @@ async function certifyInquiry(plugin: never, app: ReturnType<typeof createInMemo
             passed,
             summary: passed
                 ? `Inquiry returned ${findings.length} finding(s) over ${entries.length} scenes; verdict and refs passed the production result builder.${plantedNote}`
-                : `Inquiry ${result.aiStatus ?? 'unknown'}: ${result.aiReason ?? ''}`,
+                : `Inquiry ${result.aiStatus ?? 'unknown'}: ${failure}`,
             plantedFaults,
-            error: passed ? undefined : (result as { aiError?: string }).aiError ?? result.aiReason,
+            error: failure,
             usage,
             costUSD: costOf(usage, trace.cacheStatus),
             sample: passed ? { verdict: result.verdict, summary: result.summary, firstFinding: findings[0] } : undefined

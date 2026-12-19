@@ -4,6 +4,9 @@ vi.mock('obsidian', () => ({
     requestUrl: vi.fn()
 }));
 
+import { inquiryFailure } from '../ai/certification/inquiryFailure';
+import { computeCaps } from '../ai/caps/computeCaps';
+import { BUILTIN_MODELS } from '../ai/registry/builtinModels';
 import * as obsidian from 'obsidian';
 
 vi.mock('./providerTransport', async () => ({
@@ -33,6 +36,26 @@ describe('a Gemini cache request the provider turns away', () => {
             await expect(result).rejects.toBeInstanceOf(ProviderTransportError);
             await expect(result).rejects.toMatchObject({ status, message });
         });
+    });
+});
+
+describe('Carbon Inquiry', () => {
+    it('sends the full ceiling with HIGH and reports the actual stop reason separately from usage', async () => {
+        const model = BUILTIN_MODELS.find(entry => entry.id === 'gemini-4-carbon')!;
+        const caps = computeCaps({ provider: 'google', model, feature: 'InquiryMode',
+            overrides: { forceMaxOutputCeiling: true, reasoningDepth: 'deep' } });
+        mockedRequestUrl.mockResolvedValueOnce({ status: 200, text: '', json: {
+            candidates: [{ finishReason: 'MAX_TOKENS' }], usageMetadata: { thoughtsTokenCount: 32768 }
+        } } as never);
+        const reply = await callGeminiApi('fixture-key', model.id, null, 'Private manuscript', caps.maxOutputTokens,
+            undefined, { type: 'object' }, undefined, undefined, false, true, undefined, false, caps.reasoningEffort);
+        expect(reply.requestPayload).toMatchObject({ generationConfig: {
+            maxOutputTokens: 65536, thinkingConfig: { thinkingLevel: 'HIGH' }
+        } });
+        expect(inquiryFailure({ requestPayload: reply.requestPayload, response: {
+            content: null, responseData: reply.responseData, error: 'Private detail'
+        } }, '')).toBe('provider error, MAX_TOKENS, requested output limit 65536');
+        expect(inquiryFailure({ response: null })).toBe('no validated findings');
     });
 });
 

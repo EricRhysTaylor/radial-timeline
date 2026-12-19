@@ -6,6 +6,7 @@ import { passageModels, type PassageChoice } from '../../sceneAnalysis/passageMo
 import { featurePurpose } from '../router/featureModels';
 import { computeCaps } from '../caps/computeCaps';
 import { estimateTokensFromChars } from '../estimates';
+import { ANTHROPIC_REQUESTED_CACHE_TTL } from '../settings/aiSettings';
 import { validateAiSettings } from '../settings/validateAiSettings';
 import { featureRequiredCapabilities, type CapabilityCheckedFeature } from '../runtime/featureCapabilities';
 import { CANONICAL_PROVIDER_LABELS, resolveConfiguredSelection } from '../runtime/runtimeSelection';
@@ -78,8 +79,13 @@ export function previewRun(plugin: RadialTimelinePlugin, task: Task, calls: Prev
     let costUSD: number | null = local ? 0 : null;
     if (!local && calls.length && calls.every(call => call.inputTokens > 0 && call.outputTokens > 0)) {
         try {
+            // Gossamer sends the manuscript as the stable prefix. Price its first
+            // write at the same TTL as the Anthropic adapter, with no hit assumed.
+            const pricing = task === 'Gossamer' && provider === 'anthropic'
+                ? { cacheReuseRatio: 1, cacheWriteTtl: ANTHROPIC_REQUESTED_CACHE_TTL }
+                : { cacheReuseRatio: 0 };
             costUSD = calls.reduce((sum, call) => sum + estimateCorpusCost(provider, model.id,
-                call.inputTokens, call.outputTokens, 1, { cacheReuseRatio: 0 }).freshCostUSD, 0);
+                call.inputTokens, call.outputTokens, 1, pricing).freshCostUSD, 0);
         } catch {
             // Missing prices do not imply a free run.
         }

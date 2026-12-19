@@ -49,6 +49,14 @@ describe('What the author approves before a run', () => {
         expect(render()).toBe('');
     });
 
+    it('includes the first one-hour manuscript write in the Opus Gossamer preview', () => {
+        const { plugin } = fixture();
+        const calls = [{ inputTokens: 239579, outputTokens: 2042 }];
+        // Pride and Prejudice certification: all but 249 input tokens went to the cache.
+        expect(previewRun(plugin, 'Gossamer', calls)?.costUSD).toBeCloseTo(1.956476, 2);
+        expect(previewRun(plugin, 'PulseAnalysis', calls)?.costUSD).toBeCloseTo(0.999156, 4);
+    });
+
     it('leaves the model name in the link picker and the billing note in hover help', () => {
         const { plugin } = fixture();
         const pulse = previewRun(plugin, 'PulseAnalysis', sceneCalls('PulseAnalysis', [2000]));

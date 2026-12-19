@@ -58,6 +58,7 @@ import { assertSceneSourcesUnchanged } from './sceneAnalysis/data';
 import { logCountingForensics } from './ai/diagnostics/countingForensics';
 import { toBeatModelMatchKey } from './utils/beatsInputNormalize';
 import { getActiveFrontmatterMappings, asBeatFrontmatter, readBeatPurpose } from './utils/frontmatter';
+import { estimateHeuristicInputTokens } from './ai/tokens/inputTokenEstimate';
 import { estimateTokensFromChars } from './ai/estimates';
 import { estimateGossamerRunMs } from './gossamer/runTiming';
 import type { RunDurationEstimate } from './utils/simulatedProgress';
@@ -1397,10 +1398,11 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
       signal: confirmSignal,
       manuscriptText: evidenceDocument.text
     });
-    manuscriptInfo.requestTokens = estimateTokensFromChars([
-      confirmRequest.featureModeInstructions, confirmRequest.projectContext, confirmRequest.userInput,
-      confirmRequest.userQuestion, JSON.stringify(confirmRequest.responseSchema)
-    ].join('\n').length) + FORECAST_PROMPT_OVERHEAD_TOKENS;
+    manuscriptInfo.requestTokens = estimateHeuristicInputTokens({
+      systemPrompt: [confirmRequest.featureModeInstructions, confirmRequest.projectContext].join('\n'),
+      userPrompt: [confirmRequest.userInput, confirmRequest.userQuestion].join('\n'),
+      jsonSchema: confirmRequest.responseSchema
+    }) + FORECAST_PROMPT_OVERHEAD_TOKENS;
     const priorReadingAt = findPriorGossamerReading(plugin, confirmSignal, confirmRequest);
     modal.setCacheWindow(resolveGossamerCacheWindow(
       plugin.gossamerCacheWindows, getGossamerCacheContext(plugin.settings), Date.now(), confirmRequest

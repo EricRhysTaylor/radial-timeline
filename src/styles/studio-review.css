@@ -249,3 +249,39 @@
   margin-inline-end: auto;
   font-size: var(--font-ui-small);
 }
+
+.ert-review-dialog .ert-review-prompt {
+  font-size: var(--font-ui-small);
+  max-height: 44vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  padding: var(--size-4-3);
+  background: var(--background-secondary);
+  border-radius: var(--radius-m);
+}
+
+.ert-review-dialog .ert-review-excerpts {
+  padding-inline: var(--size-4-3);
+  background: var(--background-secondary);
+  border-radius: var(--radius-m);
+  font-size: var(--font-ui-small);
+  user-select: text;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ert-review-excerpts > div,
+.ert-review-excerpts > strong,
+.ert-review-excerpts > details {
+  display: block;
+  padding-block: var(--size-4-2);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.ert-review-request {
+  margin-block: var(--size-4-3);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}

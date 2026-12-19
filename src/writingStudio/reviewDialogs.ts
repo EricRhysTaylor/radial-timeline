@@ -148,6 +148,7 @@ export function previewDialog(app: App, pass: ReviewPass, items: CheckedItem[], 
 
 export interface RevisionActions {
     word?: () => void;
+    ai?: () => void;
     begin?: () => void;
     resume?: () => void;
 }
@@ -174,6 +175,7 @@ export function summaryDialog(app: App, pass: ReviewPass, actions: RevisionActio
     else if (actions.begin) el.createEl('p', { text: label('previewHint') });
 
     const row = el.createDiv({ cls: 'ert-review-actions' });
+    if (actions.ai) action(row, 'aiEditor', () => { modal.close(); actions.ai?.(); });
     if (actions.word) action(row, 'wordExport', () => { modal.close(); actions.word?.(); });
     const reopenButton = action(row, 'reopenPass', () => {
         reopenButton.disabled = true;

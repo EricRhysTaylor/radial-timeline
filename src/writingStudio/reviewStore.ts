@@ -32,6 +32,13 @@ export class ReviewStore {
     get pass() { return this.data?.passes.find(pass => pass.id === this.data?.current); }
     get locked() { return this.busy; }
 
+    /** Recheck the saved pass before any remote sharing, including edits in other windows. */
+    async unchanged(pass: ReviewPass): Promise<boolean> {
+        const file = this.app.vault.getFileByPath(this.path);
+        const saved = file ? await this.app.vault.read(file) : null;
+        return !this.busy && this.pass === pass && this.raw !== null && this.raw === saved;
+    }
+
     async load(): Promise<void> {
         const file = this.app.vault.getFileByPath(this.path);
         if (file) {

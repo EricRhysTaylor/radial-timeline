@@ -24,6 +24,17 @@ function fixture() {
 }
 
 describe('Finishing a review pass', () => {
+    it('invalidates a sharing preview when another window changes the pass', async () => {
+        const vault = fixture();
+        const viewer = vault.store();
+        const writer = vault.store();
+        await viewer.load();
+        await writer.load();
+        const pass = viewer.pass!;
+        expect(await viewer.unchanged(pass)).toBe(true);
+        await writer.setFinished('first', true);
+        expect(await viewer.unchanged(pass)).toBe(false);
+    });
     it('persists completion for one pass, preserves the notes and supports reopening', async () => {
         const vault = fixture();
         const initial = vault.store();

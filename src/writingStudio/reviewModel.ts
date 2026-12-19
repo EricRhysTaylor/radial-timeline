@@ -23,7 +23,14 @@ export interface StudioReceipt {
     key: string;
 }
 
+export interface StudioFeedback {
+    folder: string;
+    reviewer: string;
+    items: (StudioItem & { answer: string })[];
+}
+
 export interface StudioBridge {
+    importFeedback?(feedback: StudioFeedback): Promise<StudioReceipt>;
     importWord?(folder: string, file: File): Promise<void>;
     isCleaned?(receipt: StudioReceipt): boolean;
     send(pass: StudioPass, linked: (receipt: StudioReceipt, ids: string[]) => Promise<void>): Promise<void>;

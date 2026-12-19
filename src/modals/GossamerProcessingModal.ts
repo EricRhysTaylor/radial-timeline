@@ -6,7 +6,7 @@
  * Gossamer AI Processing Modal
  * Tracks progress of Gemini momentum analysis with manuscript details and status updates
  */
-import { previewRun, showRunPreview } from '../ai/cost/runPreview';
+import { previewRun, showRunPreview, type PreviewPlan } from '../ai/cost/runPreview';
 import { App, ButtonComponent, Notice, TFile, setIcon } from 'obsidian';
 import { ErtModal } from '../ui/ErtModal';
 import { confirmWithErtModal } from './ErtConfirmModal';
@@ -35,7 +35,7 @@ export interface ManuscriptInfo {
     totalScenes: number;
     totalWords: number;
     estimatedTokens: TokenEstimate;
-    requestTokens?: number;
+    previewPlan?: PreviewPlan;
     beatCount: number;
     beatSystem: string; // Beat system name (e.g., "Save The Cat", "Custom")
     evidenceMode?: string;
@@ -401,10 +401,8 @@ export class GossamerProcessingModal extends ErtModal {
      */
     public setManuscriptInfo(info: ManuscriptInfo): void {
         this.manuscriptInfo = info;
-        if (this.forecast && info.requestTokens) {
-            const preview = previewRun(this.plugin, 'Gossamer', [{
-                inputTokens: info.requestTokens, outputTokens: 2000 + 150 * info.beatCount
-            }]);
+        if (this.forecast && info.previewPlan) {
+            const preview = previewRun(this.plugin, 'Gossamer', info.previewPlan);
             this.previewIdentity = preview?.identity;
             showRunPreview(this.forecast, [preview]);
         }

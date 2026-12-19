@@ -5,6 +5,7 @@ import { t } from '../../i18n';
 import { passageModels, type PassageChoice } from '../../sceneAnalysis/passageModels';
 import { featurePurpose } from '../router/featureModels';
 import { computeCaps } from '../caps/computeCaps';
+import { estimateHeuristicInputTokens } from '../tokens/inputTokenEstimate';
 import { estimateTokensFromChars } from '../estimates';
 import { ANTHROPIC_REQUESTED_CACHE_TTL } from '../settings/aiSettings';
 import { validateAiSettings } from '../settings/validateAiSettings';
@@ -45,7 +46,25 @@ export function sceneCalls(task: Exclude<Task, 'InquiryMode' | 'Gossamer' | 'Onb
     });
 }
 
-export function previewRun(plugin: RadialTimelinePlugin, task: Task, calls: PreviewCall[] = [],
+export type PreviewPlan = (modelId: string) => PreviewCall[];
+
+// Retain counts only. If the author changes the model in the confirmation
+// window, reprice the same prompt without keeping another copy of the book.
+export function gossamerPlan(prompt: Parameters<typeof estimateHeuristicInputTokens>[0], beats: number): PreviewPlan {
+    const standard = estimateHeuristicInputTokens(prompt);
+    // Opus 5.5 reported 239,579 and 18,448 input tokens on Pride and
+    // Prejudice and The Tidewater Ledger. Haiku 5.5 also counted 239,579
+    // on the former. Approximate ASCII prose at three characters per token
+    // for these models only. Keep the usual non-ASCII byte allowance.
+    const claude = estimateHeuristicInputTokens({ ...prompt, charsPerToken: 3 });
+    return modelId => [{
+        inputTokens: modelId === 'claude-opus-5-5' || modelId === 'claude-haiku-5-5' ? claude : standard,
+        // Opus used 2,042 and 2,333 tokens including reasoning for 15 beats.
+        outputTokens: modelId === 'claude-opus-5-5' ? Math.max(1000, 150 * beats) : 2000 + 150 * beats
+    }];
+}
+
+export function previewRun(plugin: RadialTimelinePlugin, task: Task, plan: PreviewCall[] | PreviewPlan = [],
     linker?: PassageChoice): RunPreview | null {
     const settings = validateAiSettings(plugin.settings.aiSettings).value;
     const feature = task === 'PassageLookup' ? 'PulseAnalysis' : task;
@@ -76,6 +95,7 @@ export function previewRun(plugin: RadialTimelinePlugin, task: Task, calls: Prev
     const auto = !local && policy.type === 'latestStable';
     const detail = [auto ? t('ui.runPreview.auto') : '', effort].filter(Boolean).join(' · ');
     const identity = [name, detail].filter(Boolean).join(' · ');
+    const calls = typeof plan === 'function' ? plan(model.id) : plan;
     let costUSD: number | null = local ? 0 : null;
     if (!local && calls.length && calls.every(call => call.inputTokens > 0 && call.outputTokens > 0)) {
         try {

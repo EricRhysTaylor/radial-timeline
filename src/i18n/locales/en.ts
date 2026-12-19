@@ -5464,7 +5464,7 @@ export const en = {
             costLocal: 'Free with a local model',
             costEstimate: '{{model}} · about {{cost}} for the run',
             costUnknown: '{{model}} · no cost estimate yet',
-            cacheCached: 'Reuses the cached book. Stops if reuse fails.',
+            cacheCached: 'Reuses the cached book.',
             cacheUncached: 'This model gets the whole book with every question.',
             howItRuns: 'Pauses {{seconds}} seconds between questions.',
             askOne: 'Ask 1 question',

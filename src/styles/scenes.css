@@ -8,27 +8,18 @@
   text-shadow: none;
 }
 
-/* While the timeline is hovered, or a Timetable or Canvas hover spotlights a
-   scene on it, the other beat titles recede to a darker gray so the active
-   beat's white title stands out. */
-.radial-timeline-svg.scene-hover .rt-storybeat-title,
-.radial-timeline-svg.ert-scene-spotlight .rt-storybeat-title {
+/* Hover and linked views mute the other beats. Keep the active title
+   solid without adding a stroke or a filter to the hover path. */
+.radial-timeline-svg:is(.scene-hover, .ert-scene-spotlight) .rt-storybeat-title {
   fill: var(--text-faint);
 }
 
-.radial-timeline-svg.ert-scene-spotlight .rt-storybeat-title.rt-selected {
-  fill: var(--rt-color-empty);
-}
-
-/* Hover: emphasize story beat titles with a solid black background using stroke */
+.radial-timeline-svg.ert-scene-spotlight .rt-storybeat-title.rt-selected,
 .radial-timeline-container .rt-storybeat-title:hover,
 .radial-timeline-container .rt-scene-group.beats:hover .rt-storybeat-title,
 .rt-scene-group.rt-gossamer-hover .rt-storybeat-title,
-.radial-timeline-svg[data-gossamer-mode="true"] .rt-scene-group.beats:hover .rt-storybeat-title,
-.radial-timeline-svg[data-gossamer-mode="true"] .rt-scene-group[data-item-type="Beat"]:hover .rt-storybeat-title {
-  /* Hover cue is weight and fill only: no halo, no filter on the hover path. */
+.radial-timeline-svg[data-gossamer-mode="true"] .rt-scene-group:is(.beats, [data-item-type="Beat"]):hover .rt-storybeat-title {
   fill: var(--rt-color-empty);
-  font-weight: 700;
 }
 
 .radial-timeline-container .ert-chapter-marker {
@@ -1096,6 +1087,7 @@ a.ert-pending-source:hover {
    The backdrop ring mutes with the scenes: it is a ring of scenes too
    (Eric, 2026-12-14: "make it dark gray like the scenes"). */
 .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-scene-path.rt-non-selected:not(.rt-backdrop-segment),
+.radial-timeline-svg.scene-hover .rt-void-cell,
 .radial-timeline-svg.scene-hover.rt-global-fade .rt-scene-path:not(.rt-selected):not(.rt-backdrop-segment),
 .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-backdrop-segment:not(:hover) {
   fill: var(--background-secondary);
@@ -1111,6 +1103,7 @@ a.ert-pending-source:hover {
   stroke: var(--background-modifier-border);
 }
 .radial-timeline-svg.scene-hover .rt-scene-title.rt-non-selected,
+.radial-timeline-svg.scene-hover .rt-number-text.rt-non-selected,
 .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-scene-group[data-item-type="Backdrop"]:not(:hover) .rt-backdrop-label {
   fill: var(--text-muted);
 }
@@ -1155,15 +1148,8 @@ a.ert-pending-source:hover {
   opacity: 0.3;
 }
 
-.radial-timeline-svg.scene-hover .rt-void-cell {
-  fill: var(--background-secondary);
-  stroke: var(--background-modifier-border);
-}
 .radial-timeline-svg.scene-hover .rt-number-square.rt-non-selected {
   fill: var(--background-modifier-border);
-}
-.radial-timeline-svg.scene-hover .rt-number-text.rt-non-selected {
-  fill: var(--text-muted);
 }
 
 /* Pulse passage lookup uses the zoned header and standard body stack. */

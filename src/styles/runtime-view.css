@@ -2,23 +2,23 @@
 
 /* Base tinting - matches ALT mode visibility with blue theme */
 .radial-timeline-container .radial-timeline-svg[data-runtime-view="true"] :is(.rt-backdrop-ring-background, .rt-backdrop-micro-ring-background) {
-  stroke: rgba(60, 140, 220, 0.5);
+  stroke: rgba(var(--rt-color-runtime-rgb), 0.5);
   stroke-opacity: 0.15;
 }
 
 .radial-timeline-container .radial-timeline-svg[data-runtime-view="true"] .rt-backdrop-border {
-  stroke: rgba(60, 140, 220, 0.5);
+  stroke: rgba(var(--rt-color-runtime-rgb), 0.5);
   opacity: 1;
 }
 
 .radial-timeline-container .radial-timeline-svg[data-runtime-view="true"] .rt-backdrop-label {
-  fill: rgba(60, 140, 220, 0.8);
+  fill: rgba(var(--rt-color-runtime-rgb), 0.8);
   opacity: 0.3;
 }
 
 .radial-timeline-container .radial-timeline-svg[data-runtime-view="true"] .rt-backdrop-segment {
-  fill: rgba(60, 140, 220, 0.05);
-  stroke: rgba(60, 140, 220, 0.3);
+  fill: rgba(var(--rt-color-runtime-rgb), 0.05);
+  stroke: rgba(var(--rt-color-runtime-rgb), 0.3);
   stroke-width: 1px;
 }
 
@@ -27,41 +27,42 @@
   pointer-events: none;
 }
 
-.radial-timeline-container .radial-timeline-svg[data-runtime-view="true"] .rt-backdrop-micro-ring,
-.radial-timeline-container .radial-timeline-svg[data-runtime-view="true"] .rt-backdrop-micro-tick {
-  stroke: rgba(60, 140, 220, 0.8);
+.radial-timeline-container .radial-timeline-svg[data-runtime-view="true"] :is(.rt-backdrop-micro-ring, .rt-backdrop-micro-tick) {
+  stroke: rgba(var(--rt-color-runtime-rgb), 0.8);
   opacity: 0.3;
   pointer-events: none;
 }
 
 /* Runtime mode elapsed time arc and label - blue styling */
 .radial-timeline-svg[data-runtime-view="true"] .rt-elapsed-arc-path {
-  stroke: rgba(60, 160, 220, 0.9);
-  stroke-width: 3px;
+  stroke: rgba(var(--rt-color-runtime-tick-rgb), 0.9);
 }
 
 .radial-timeline-svg[data-runtime-view="true"] .rt-elapsed-endpoint-marker,
 .radial-timeline-container .radial-timeline-svg .rt-runtime-tick-mark {
-  stroke: rgba(60, 160, 220, 1);
+  stroke: rgb(var(--rt-color-runtime-tick-rgb));
   stroke-width: 2px;
 }
 
 .radial-timeline-svg[data-runtime-view="true"] .rt-elapsed-time-label {
-  fill: rgba(60, 160, 220, 1);
-  stroke: white;
+  fill: rgb(var(--rt-color-runtime-tick-rgb));
   stroke-width: 5px;
 }
 
-/* Runtime tick labels at arc heads */
-.rt-runtime-tick-label {
-  font-size: 11px;
-  font-weight: 600;
-  fill: rgba(60, 160, 220, 1);
+/* Labels share an outline over the wheel. */
+.rt-runtime-tick-label,
+.rt-runtime-outer-label {
   stroke: var(--background-primary);
   stroke-width: 3px;
   stroke-linejoin: round;
-  stroke-linecap: round;
   paint-order: stroke fill;
+}
+
+.rt-runtime-tick-label {
+  font-size: 11px;
+  font-weight: 600;
+  fill: rgb(var(--rt-color-runtime-tick-rgb));
+  stroke-linecap: round;
   pointer-events: none;
 }
 
@@ -78,7 +79,6 @@
 
 .rt-runtime-button.rt-runtime-no-data:hover .rt-runtime-icon-bg {
   fill: rgba(200, 60, 60, 0.3);
-  stroke: var(--text-error);
 }
 
 /* Runtime view overlay: scene arcs inside each equal slice, and the running
@@ -101,21 +101,20 @@
 .rt-runtime-outer-label {
   font-size: 16px;
   fill: var(--rt-color-runtime);
-  stroke: var(--background-primary);
-  stroke-width: 3px;
-  stroke-linejoin: round;
-  paint-order: stroke fill;
 }
 
 /* Opening 0:00 and the closing total keep the Zero and Press stage colours */
+.rt-runtime-outer-label-first,
+.rt-runtime-outer-label-last {
+  font-weight: 500;
+}
+
 .rt-runtime-outer-label-first {
   fill: var(--rt-publishStageColors-Zero);
-  font-weight: 500;
 }
 
 .rt-runtime-outer-label-last {
   fill: var(--rt-publishStageColors-Press);
-  font-weight: 500;
 }
 
 /* Act and beat labels share the perimeter lane the running totals take, and
@@ -146,14 +145,12 @@
   fill-opacity: 0.15;
 }
 
-.radial-timeline-svg[data-runtime-view="true"].scene-hover .ert-character-lane-track,
-.radial-timeline-svg[data-runtime-view="true"].ert-scene-spotlight .ert-character-lane-track {
+.radial-timeline-svg[data-runtime-view="true"]:is(.scene-hover, .ert-scene-spotlight) .ert-character-lane-track {
   stroke: var(--background-modifier-border);
   stroke-opacity: 0.5;
 }
 
-.radial-timeline-svg[data-runtime-view="true"].scene-hover .ert-character-lane-hover-backdrop,
-.radial-timeline-svg[data-runtime-view="true"].ert-scene-spotlight .ert-character-lane-hover-backdrop {
+.radial-timeline-svg[data-runtime-view="true"]:is(.scene-hover, .ert-scene-spotlight) .ert-character-lane-hover-backdrop {
   stroke: transparent;
 }
 

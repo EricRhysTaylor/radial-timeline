@@ -1087,20 +1087,21 @@ body.rt-modal-open .radial-timeline-container * {
   pointer-events: none;
 }
 
-/* Generic scene-path styling - excludes backdrop segments which have their own rules */
-.radial-timeline-container .rt-scene-path:not(.rt-backdrop-segment) {
-  cursor: pointer;
-  stroke: white;
-  stroke-opacity: 1;
+/* Scene edges and gaps share a hairline. Backdrops paint their own edges. */
+.radial-timeline-container .rt-scene-path:not(.rt-backdrop-segment),
+.radial-timeline-container .rt-void-cell {
+  stroke: var(--ert-color-white);
   stroke-width: 1px;
 }
 
-/* Void cells - empty space in timeline */
+.radial-timeline-container .rt-scene-path:not(.rt-backdrop-segment) {
+  cursor: pointer;
+  stroke-opacity: 1;
+}
+
 .radial-timeline-container .rt-void-cell {
   fill: var(--rt-color-empty-selected);
   fill-opacity: 0.9;
-  stroke: white;
-  stroke-width: 1px;
   cursor: default;
   pointer-events: none;
 }
@@ -1118,14 +1119,16 @@ body.rt-modal-open .radial-timeline-container * {
   stroke: var(--rt-color-empty-recessed);
 }
 
-/* Optimized global fade: Apply to all children when parent has class */
-/* Excludes backdrop segments which have their own styling */
-.rt-global-fade .rt-scene-path:not(.rt-selected):not(.rt-backdrop-segment) {
+/* Chronologue fades the wheel as a group. Spotlights mark individual paths.
+   Preserve the open scene's specificity against the comparison palettes. */
+.rt-global-fade .rt-scene-path:not(.rt-selected):not(.rt-backdrop-segment),
+.radial-timeline-container .rt-scene-path.rt-non-selected:not(.rt-backdrop-segment),
+.radial-timeline-container .rt-scene-path.rt-scene-is-open.rt-non-selected:not(.rt-backdrop-segment),
+.rt-global-fade .rt-number-square:not(.rt-selected) {
   fill: var(--rt-color-empty-selected);
 }
 
 .rt-global-fade .rt-number-square:not(.rt-selected) {
-  fill: var(--rt-color-empty-selected);
   stroke: none;
   stroke-width: 0;
 }
@@ -1134,21 +1137,10 @@ body.rt-modal-open .radial-timeline-container * {
   fill: var(--rt-color-empty);
 }
 
-.radial-timeline-container .rt-scene-path.rt-non-selected:not(.rt-backdrop-segment) {
-  fill: var(--rt-color-empty-selected);
-}
-
-.radial-timeline-container .rt-scene-path.rt-scene-is-open.rt-non-selected:not(.rt-backdrop-segment) {
-  fill: var(--rt-color-empty-selected);
-}
-
-/* .rt-scene-path.rt-selected: no stroke and no filter on hover. The hovered
-   scene is announced by its title and synopsis, not by an edge on the slice. */
-
 /* SVG use instances need title rules that do not depend on external ancestors. */
 .rt-scene-title {
   cursor: pointer;
-  fill: var(--ert-scene-title-fill, white);
+  fill: var(--ert-scene-title-fill, var(--ert-color-white));
   opacity: var(--ert-scene-title-opacity, 1);
   font-size: calc(18px * var(--rt-font-scale, 1));
   pointer-events: none;

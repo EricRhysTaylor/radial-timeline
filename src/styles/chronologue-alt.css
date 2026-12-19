@@ -7,29 +7,23 @@
 }
 
 .radial-timeline-svg[data-shift-mode="alien"] .rt-backdrop-border {
-  stroke: rgba(180, 60, 60, 0.5);
+  stroke: var(--rt-comparison-grid);
   opacity: 1;
 }
 
 .radial-timeline-svg[data-shift-mode="alien"] .rt-backdrop-label {
-  fill: rgba(200, 50, 50, 0.8);
+  fill: var(--rt-color-alt-label);
   opacity: 0.3;
 }
 
 .radial-timeline-svg[data-shift-mode="alien"] .rt-backdrop-segment {
-  fill: rgba(180, 60, 60, 0.05);
-  stroke: rgba(180, 60, 60, 0.3);
+  fill: rgba(var(--rt-color-alt-rgb), 0.05);
+  stroke: rgba(var(--rt-color-alt-rgb), 0.3);
   stroke-width: 1px;
 }
 
-.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Backdrop"],
-.radial-timeline-svg[data-shift-mode="alien"] .rt-scene-group[data-item-type="Backdrop"] * {
-  pointer-events: none;
-}
-
-.radial-timeline-svg[data-shift-mode="alien"] .rt-backdrop-micro-ring,
-.radial-timeline-svg[data-shift-mode="alien"] .rt-backdrop-micro-tick {
-  stroke: rgba(200, 50, 50, 0.8);
+.radial-timeline-svg[data-shift-mode="alien"] :is(.rt-backdrop-micro-ring, .rt-backdrop-micro-tick) {
+  stroke: var(--rt-color-alt-label);
   opacity: 0.3;
   pointer-events: none;
 }

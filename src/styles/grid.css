@@ -194,37 +194,22 @@
 .theme-light .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-gossamer-spoke.rt-gossamer-spoke-hover {
   stroke: var(--text-normal);
 }
-.radial-timeline-svg[data-shift-mode="active"] .rt-gossamer-grid-spoke.rt-act-boundary {
-  stroke: rgba(255, 255, 255, 0.3);
-  opacity: 0.25;
-}
 
-.radial-timeline-svg[data-shift-mode="alien"] .rt-gossamer-grid-spoke.rt-act-boundary {
-  stroke: rgba(200, 50, 50, 0.8);
-  opacity: 0.7;
-}
-
-/* Story beat slices in all modes (except Gossamer) - base state with gray fill */
-.rt-scene-group.beats .rt-scene-path,
-.rt-scene-group[data-item-type="Beat"] .rt-scene-path {
+/* Beat slices can carry either marker. Only Gossamer paints a hover edge. */
+.rt-scene-group:is(.beats, [data-item-type="Beat"]) .rt-scene-path {
   fill: #f5f5f5;
-  /* Subtle gray shade for beat slices in normal state */
 }
 
-/* Story beat slices in Gossamer mode - base state */
-.radial-timeline-svg[data-gossamer-mode="true"] .rt-scene-group.beats .rt-scene-path,
-.radial-timeline-svg[data-gossamer-mode="true"] .rt-scene-group[data-item-type="Beat"] .rt-scene-path {
+.radial-timeline-svg[data-gossamer-mode="true"] .rt-scene-group:is(.beats, [data-item-type="Beat"]) .rt-scene-path {
   cursor: pointer;
   stroke: none;
   pointer-events: fill;
 }
 
-/* Story beat slices in Gossamer mode - hover state (same pattern as score text) */
-.radial-timeline-svg[data-gossamer-mode="true"] .rt-scene-group.beats .rt-scene-path:hover,
-.radial-timeline-svg[data-gossamer-mode="true"] .rt-scene-group[data-item-type="Beat"] .rt-scene-path:hover,
+.radial-timeline-svg[data-gossamer-mode="true"] .rt-scene-group:is(.beats, [data-item-type="Beat"]) .rt-scene-path:hover,
 .radial-timeline-svg[data-gossamer-mode="true"] .rt-scene-group.rt-gossamer-hover .rt-scene-path {
-  fill: white;
-  stroke: white;
+  fill: var(--ert-color-white);
+  stroke: var(--ert-color-white);
   stroke-width: 3px;
   opacity: 1;
 }

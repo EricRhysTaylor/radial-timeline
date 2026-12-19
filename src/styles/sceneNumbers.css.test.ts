@@ -60,13 +60,23 @@ describe('Timeline number colors', () => {
 
     it.each([
         ['data-shift-mode', 'active', 'var(--text-muted)', '0.25'],
-        ['data-shift-mode', 'alien', 'rgba(200, 50, 50, 0.8)', '0.7'],
+        ['data-shift-mode', 'alien', 'var(--rt-color-alt-label)', '0.7'],
         ['data-runtime-view', 'true', 'rgba(60, 140, 200, 0.9)', '0.8'],
     ])('keeps edited and graded numbers muted in %s=%s', (attr, value, fill, opacity) => {
         const svg = { ...cascadeNode('svg', 'radial-timeline-svg'), attributes: { [attr]: value } };
+        if (attr === 'data-shift-mode' && value === 'alien') {
+            expect(cascade([cascadeNode('html')], ['--rt-color-alt-label']).won['--rt-color-alt-label']).toBe('rgba(200, 50, 50, 0.8)');
+        }
+        const tinted = value !== 'active';
+        if (tinted) {
+            expect(cascade([svg], ['--ert-scene-title-fill', '--ert-scene-title-opacity']).won)
+                .toEqual({ '--ert-scene-title-fill': fill, '--ert-scene-title-opacity': opacity });
+        }
         for (const state of ['rt-has-edits', 'rt-scene-is-open', 'rt-grade-A', 'rt-grade-B', 'rt-grade-C']) {
             const label = cascadeNode('text', 'rt-number-text', state);
-            expect(cascade([svg, label], ['fill', 'opacity']).won).toEqual({ fill, opacity });
+            expect(cascade([svg, label], ['fill', 'opacity']).won).toEqual(tinted
+                ? { fill: 'var(--ert-scene-title-fill)', opacity: 'var(--ert-scene-title-opacity)' }
+                : { fill, opacity });
         }
     });
 });
@@ -88,6 +98,48 @@ describe('SVG indicators and scene overlays', () => {
         for (const attributes of [{ 'data-shift-mode': 'active' }, { 'data-shift-mode': 'alien' }, { 'data-runtime-view': 'true' }]) {
             const text = cascadeNode('text', 'rt-number-text', 'rt-search-result', 'rt-non-selected');
             expect(cascade([wheel(attributes), text], ['fill']).won.fill).toBe('var(--rt-color-empty)');
+        }
+    });
+
+    it('mutes unselected scenes and sequence gaps together without fading the selected path', () => {
+        const svg = wheel({ 'data-subplot-alignment': 'sequence' });
+        svg.classes.push('rt-global-fade');
+        const path = cascadeNode('path', 'rt-scene-path');
+        const gap = cascadeNode('path', 'rt-void-cell');
+        const paint = (node: typeof path) => cascade([container, svg, node], ['fill', 'stroke']).won;
+        expect(paint(path).fill).toBe('var(--rt-color-empty-selected)');
+        expect(paint(gap).fill).toBe('var(--rt-color-empty-recessed)');
+        svg.classes.push('scene-hover');
+        expect(paint(path)).toEqual({ fill: 'var(--background-secondary)', stroke: 'var(--background-modifier-border)' });
+        expect(paint(gap)).toEqual(paint(path));
+        expect(paint(cascadeNode('path', 'rt-scene-path', 'rt-selected')).fill).toBeUndefined();
+    });
+
+    it('lets a linked spotlight emphasize the selected beat while Runtime hides beat labels', () => {
+        const svg = wheel();
+        svg.classes.push('ert-scene-spotlight');
+        const title = cascadeNode('text', 'rt-storybeat-title');
+        const style = () => cascade([container, svg, title], ['fill', 'display']).won;
+        expect(style().fill).toBe('var(--text-faint)');
+        title.classes.push('rt-selected');
+        expect(style().fill).toBe('var(--rt-color-empty)');
+        svg.attributes['data-runtime-view'] = 'true';
+        expect(style().display).toBe('none');
+    });
+
+    it.each([
+        ['data-shift-mode', 'active', 'var(--interactive-accent)'],
+        ['data-shift-mode', 'alien', 'var(--text-error)'],
+        ['data-runtime-view', 'true', 'rgb(80, 160, 255)'],
+    ])('uses the %s=%s palette for hovered and locked paths', (attr, value, highlight) => {
+        const svg = wheel({ [attr]: value });
+        expect(cascade([svg], ['--rt-comparison-highlight']).won['--rt-comparison-highlight']).toBe(highlight);
+        for (const state of ['rt-shift-hover', 'rt-shift-locked']) {
+            const group = { ...cascadeNode('g', 'rt-scene-group', state), attributes: { 'data-item-type': 'Scene' } };
+            const path = cascadeNode('path', 'rt-scene-path');
+            if (state === 'rt-shift-locked') path.classes.push(state);
+            expect(cascade([container, svg, group, path], ['fill', 'stroke', 'stroke-width']).won)
+                .toEqual({ fill: 'var(--rt-comparison-highlight)', stroke: 'var(--rt-comparison-highlight)', 'stroke-width': '2px' });
         }
     });
 

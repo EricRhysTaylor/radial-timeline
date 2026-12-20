@@ -196,12 +196,12 @@ export class OutputProfileStore {
     }
 }
 
-function trimPerModel<T extends OutputSample>(samples: T[], limit: number): T[] {
+function trimPerModel<T extends OutputSample & { task?: PreviewTask }>(samples: T[], limit: number): T[] {
     const kept: T[] = [];
     const counts = new Map<string, number>();
     for (let i = samples.length - 1; i >= 0; i--) {
         const s = samples[i];
-        const key = `${s.provider}::${s.modelId}::${'task' in s ? s.task : 'Inquiry'}`;
+        const key = `${s.provider}::${s.modelId}::${s.task ?? 'Inquiry'}`;
         const count = counts.get(key) ?? 0;
         if (count < limit) {
             kept.unshift(s);

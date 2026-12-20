@@ -922,6 +922,7 @@ export interface CommunityMailboxAnswer {
     replies: { count: number; latest_post_id: string | null };
     /** Desk Lamp invites waiting on the member (answered on My Books). */
     desk_lamp_invites: number;
+    studio?: { questions: number; followups: number; replies: number };
     /** Community admins only: unread requests and requests awaiting a reply. */
     admin: { unread: number; awaiting: number } | null;
 }
@@ -938,6 +939,8 @@ export function isCommunityMailboxAnswer(value: unknown): value is CommunityMail
     return answer.ok === true
         && isCount(answer.support_unread)
         && isCount(answer.desk_lamp_invites)
+        && (answer.studio === undefined || !!answer.studio && isCount(answer.studio.questions)
+            && isCount(answer.studio.followups) && isCount(answer.studio.replies))
         && !!replies && isCount(replies.count)
         // The question id becomes part of a link: only a UUID is accepted.
         && (replies.count === 0

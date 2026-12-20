@@ -79,6 +79,13 @@ describe('mailboxBadge works like the website account chip', () => {
     });
 });
 
+it('adds passage alerts to the member count and uses a content-free reading link', () => {
+    const data = answer({ studio: { questions: 2, followups: 1, replies: 4 }, desk_lamp_invites: 1 });
+    expect(mailboxBadge(data)).toEqual({ count: 8, tone: 'new' });
+    expect(mailboxMenuEntries(data).filter(row => row.url === COMMUNITY_SITE_URL + '/reading#studio-updates')
+        .map(row => [row.label, row.badge?.count])).toEqual([['Private follow-ups', 1], ['Questions for you', 2], ['Reader replies', 4]]);
+});
+
 describe('mailboxMenuEntries mirrors the website account menu', () => {
     it('lists Requests, New replies while there are some, and the Support inbox for admins, each with its count', () => {
         expect(mailboxMenuEntries(answer({

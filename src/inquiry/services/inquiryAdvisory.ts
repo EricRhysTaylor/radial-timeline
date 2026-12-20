@@ -2,6 +2,7 @@ import { INPUT_TOKEN_GUARD_FACTOR } from '../../ai/caps/computeCaps';
 import { resolveEngineCapabilities } from '../../ai/caps/engineCapabilities';
 import { modelCacheSwitchedOff } from '../../ai/registry/modelRequestProfiles';
 import { selectModel } from '../../ai/router/selectModel';
+import { CANONICAL_PROVIDER_LABELS } from '../../ai/runtime/runtimeSelection';
 import type {
     AIProviderId,
     ModelInfo,
@@ -102,14 +103,6 @@ type AdvisoryCandidate = {
     corpusReuseStatus: 'available' | 'provider_supported_not_used' | 'unavailable';
 };
 
-const PROVIDER_LABELS: Record<AIProviderId, string> = {
-    anthropic: 'Anthropic',
-    openai: 'OpenAI',
-    google: 'Google',
-    ollama: 'Ollama',
-    none: 'Disabled'
-};
-
 export function estimatePassCount(estimatedInputTokens: number, safeInputBudget: number): number {
     if (estimatedInputTokens <= 0) return 1;
     if (!Number.isFinite(safeInputBudget) || safeInputBudget <= 0) return 2;
@@ -130,7 +123,7 @@ function buildCandidate(
 
     return {
         provider: model.provider,
-        providerLabel: PROVIDER_LABELS[model.provider],
+        providerLabel: CANONICAL_PROVIDER_LABELS[model.provider],
         modelId: model.id,
         modelAlias: model.alias,
         modelLabel: model.label,

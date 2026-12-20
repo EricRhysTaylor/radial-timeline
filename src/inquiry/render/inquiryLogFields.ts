@@ -14,17 +14,11 @@ import type { CorpusManifest, InquiryRunTrace } from '../runner/types';
 import type { TokenUsage } from '../../ai/usage/providerUsage';
 import type { SceneInclusion } from '../../types/settings';
 import type { AiLogStatus } from '../../ai/log';
+import type { AIProviderId } from '../../ai/types';
+import { CANONICAL_PROVIDER_LABELS } from '../../ai/runtime/runtimeSelection';
 import type { buildInquirySourcesViewModel } from '../services/inquirySources';
 
 type SourcesVM = ReturnType<typeof buildInquirySourcesViewModel>;
-
-/** Provider key → human display name; unknown providers pass through verbatim. */
-export const PROVIDER_LABELS = {
-    anthropic: 'Anthropic',
-    google: 'Google',
-    openai: 'OpenAI',
-    ollama: 'Ollama'
-} as const;
 
 /**
  * Token-count formatter for log lines. `1000+` collapses to `Nk`
@@ -51,14 +45,14 @@ export function formatLogUsageMetric(value: number | null | undefined): string {
 
 /**
  * Provider label for the run-summary line: `'Simulation'` for stub
- * runs, the canonical PROVIDER_LABELS entry for known providers,
+ * runs, the canonical provider label for known providers,
  * verbatim trimmed string for unknowns, `'Unknown'` for empty.
  */
 export function resolveLogProviderLabel(providerRaw: string, isSimulated: boolean): string {
     if (isSimulated) return 'Simulation';
     if (!providerRaw) return 'Unknown';
     return ['anthropic', 'google', 'openai', 'ollama'].includes(providerRaw)
-        ? PROVIDER_LABELS[providerRaw as keyof typeof PROVIDER_LABELS]
+        ? CANONICAL_PROVIDER_LABELS[providerRaw as AIProviderId]
         : providerRaw;
 }
 

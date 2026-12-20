@@ -25,6 +25,7 @@ import { PinnedModelCannotRunError, selectModel } from '../../ai/router/selectMo
 import { describeModelCannotRun, featureRequiredCapabilities } from '../../ai/runtime/featureCapabilities';
 import { resolveRetiredAlias } from '../../ai/registry/retiredModels';
 import { buildDefaultAiSettings } from '../../ai/settings/aiSettings';
+import { CANONICAL_PROVIDER_LABELS } from '../../ai/runtime/runtimeSelection';
 import { validateAiSettings } from '../../ai/settings/validateAiSettings';
 import { getLocalLlmSettings, LOCAL_LLM_BACKEND_LABELS, resolveLocalLlmModelInfo } from '../../ai/localLlm/settings';
 
@@ -79,14 +80,6 @@ export interface ResolvedInquiryEngine {
 /** Capability floor for Inquiry: the one list in featureCapabilities.ts. */
 export const INQUIRY_REQUIRED_CAPABILITIES: Capability[] = featureRequiredCapabilities('InquiryMode');
 
-const PROVIDER_LABELS: Record<AIProviderId, string> = {
-    anthropic: 'Anthropic',
-    openai: 'OpenAI',
-    google: 'Google',
-    ollama: 'Ollama',
-    none: 'Disabled'
-};
-
 const CANONICAL_PROVIDERS: AIProviderId[] = ['anthropic', 'openai', 'google', 'ollama', 'none'];
 
 // ── Helpers ────────────────────────────────────────────────────────
@@ -124,7 +117,7 @@ export function resolveInquiryEngine(
             modelId: '',
             modelAlias: '',
             modelLabel: 'Invalid AI provider',
-            providerLabel: PROVIDER_LABELS.none,
+            providerLabel: CANONICAL_PROVIDER_LABELS.none,
             hasCredential: false,
             contextWindow: 0,
             maxOutput: 0,
@@ -161,7 +154,7 @@ export function resolveInquiryEngine(
             modelId: '',
             modelAlias: '',
             modelLabel: 'AI disabled',
-            providerLabel: PROVIDER_LABELS.none,
+            providerLabel: CANONICAL_PROVIDER_LABELS.none,
             hasCredential: false,
             contextWindow: 0,
             maxOutput: 0,
@@ -177,7 +170,7 @@ export function resolveInquiryEngine(
         ?? aiSettings.modelPolicy;
 
     // ── Model selection ────────────────────────────────────────────
-    const providerLabel = PROVIDER_LABELS[provider] ?? String(provider);
+    const providerLabel = CANONICAL_PROVIDER_LABELS[provider] ?? String(provider);
     // For key-based providers "has credential" must mean a REAL secret is stored,
     // not merely that a secret-ID alias exists — the alias (e.g. `rt.openai.api-key`)
     // is a default and is always present, so it can't stand in for the key. Actual
@@ -241,7 +234,7 @@ export function resolveInquiryEngine(
             modelId: selection.model.id,
             modelAlias: selection.model.alias,
             modelLabel: selection.model.label,
-            providerLabel: PROVIDER_LABELS[selection.provider] ?? String(selection.provider),
+            providerLabel: CANONICAL_PROVIDER_LABELS[selection.provider] ?? String(selection.provider),
             hasCredential: true,
             contextWindow: selection.model.contextWindow,
             maxOutput: selection.model.maxOutput,

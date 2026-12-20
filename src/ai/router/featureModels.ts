@@ -26,5 +26,8 @@ export function featurePurpose(feature?: string) {
 export function recommendedAlias(provider: AIProviderId, feature?: string): string | undefined {
     const purpose = featurePurpose(feature);
     if (!purpose || provider === 'none' || provider === 'ollama') return undefined;
+    // Carbon can return CONTINUATION before completing Inquiry. Keep other
+    // editorial routes and explicit pins independent of this Auto hold.
+    if (provider === 'google' && (feature === 'Inquiry' || feature === 'InquiryMode')) return 'gemini-4-hydrogen';
     return FEATURE_MODELS[provider][purpose];
 }

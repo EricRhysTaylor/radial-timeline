@@ -271,6 +271,7 @@ export async function runSynopsisBatch(
                     continue;
                 }
                 batchGuard.recordSuccess();
+                sent.learn?.(target);
                 newSummary = parsed.text;
                 attribution = sent.attribution;
             }
@@ -280,14 +281,17 @@ export async function runSynopsisBatch(
             // Generate the hover blurb from the newly generated Summary, not the full scene text.
             if (alsoUpdateSynopsis && !synopsisStopped) {
                 try {
+                    let learn: ((units: number) => void) | undefined;
                     let synopsisAttribution: string | null = null;
                     const parsed = await requestSynopsis(async request => {
                         const sent = await sendSummaryRefreshRequest(plugin, { ...request, activityJobId: modal.activityJobId, shouldAbort: () => modal.isAborted() });
                         modal.setAiAdvancedContext(sent.advancedContext ?? null);
+                        learn = sent.learn;
                         synopsisAttribution = sent.attribution;
                         return sent.reply;
                     }, scene, newSummary, synopsisMaxWords);
                     if (!parsed.ok) throw new AiCallFailedError(parsed.problem, { aiStatus: 'rejected', aiReason: 'invalid_response' });
+                    if (parsed.attempts === 1) learn?.(synopsisMaxWords);
                     synopsisGuard.recordSuccess();
                     newSynopsis = parsed.text;
                     attribution ??= synopsisAttribution;

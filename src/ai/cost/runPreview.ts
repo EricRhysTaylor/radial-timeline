@@ -6,7 +6,8 @@ import { passageModels, type PassageChoice } from '../../sceneAnalysis/passageMo
 import { featurePurpose } from '../router/featureModels';
 import { computeCaps } from '../caps/computeCaps';
 import { estimateHeuristicInputTokens } from '../tokens/inputTokenEstimate';
-import { previewProfile, previewWriteRatio } from './previewProfile';
+import type { PreviewTask } from './outputProfile';
+import { type PriceRange, previewInputs, previewProfile, previewReplies, previewWriteRatio } from './previewProfile';
 import { estimateTokensFromChars } from '../estimates';
 import { ANTHROPIC_REQUESTED_CACHE_TTL } from '../settings/aiSettings';
 import { validateAiSettings } from '../settings/validateAiSettings';
@@ -17,6 +18,8 @@ import { estimateCorpusCost, formatExactUsdCost } from './estimateCorpusCost';
 type Task = CapabilityCheckedFeature | 'Onboarding' | 'PassageLookup';
 
 export interface PreviewCall {
+    units?: number;
+    synopsis?: boolean;
     inputTokens: number;
     outputTokens: number;
 }
@@ -29,13 +32,14 @@ export interface RunPreview {
     provider: AIProviderId;
     local: boolean;
     costUSD: number | null;
+    range?: PriceRange;
 }
 
 // Planning allowances for the instruction/schema envelope and the expected answer,
 // not request limits. Charge each call at its own context tier. No cache discount,
 // retries or speculative requests, and never send manuscript text for this preview.
 export function sceneCalls(task: Exclude<Task, 'InquiryMode' | 'Gossamer' | 'Onboarding'>,
-    chars: number[], words = 0, modelId = ''): PreviewCall[] {
+    chars: number[], words = 0, modelId = '', synopsis = false): PreviewCall[] {
     const profile = previewProfile(modelId);
     return chars.map(size => {
         const body = Number.isFinite(size) ? estimateTokensFromChars(size, profile?.charsPerToken) : Number.NaN;
@@ -43,8 +47,11 @@ export function sceneCalls(task: Exclude<Task, 'InquiryMode' | 'Gossamer' | 'Onb
         switch (task) {
             case 'PulseAnalysis': return call(profile?.pulse.overhead ?? 1200, profile?.pulse.output ?? 4000);
             case 'PassageLookup': return call(900, 600);
-            case 'SummaryRefresh': return call(profile?.summary?.overhead ?? 500,
-                Math.ceil(words * 1.5) + 30 + (profile?.summary?.extraOutput ?? 0));
+            case 'SummaryRefresh': return {
+                ...call(profile?.summary?.overhead ?? 500,
+                    Math.ceil(words * 1.5) + 30 + (profile?.summary?.extraOutput ?? 0)),
+                units: words, synopsis
+            };
             case 'RuntimeAI': return call(profile?.runtime?.overhead ?? 450, profile?.runtime?.output ?? 150);
             case 'TimelineAuditAI': return call(profile?.date?.overhead ?? 1100, profile?.date?.output ?? 350);
         }
@@ -66,7 +73,7 @@ export function gossamerPlan(prompt: Parameters<typeof estimateHeuristicInputTok
     return modelId => {
         const profile = previewProfile(modelId);
         const inputTokens = profile ? counts[profile.bookCharsPerToken] : standard;
-        return [{ inputTokens, outputTokens: profile ? Math.max(1000, profile.beatOutput * beats) : 2000 + 150 * beats }];
+        return [{ inputTokens, units: beats, outputTokens: profile ? Math.max(1000, profile.beatOutput * beats) : 2000 + 150 * beats }];
     };
 }
 
@@ -102,6 +109,7 @@ export function previewRun(plugin: RadialTimelinePlugin, task: Task, plan: Previ
     const detail = [auto ? t('ui.runPreview.auto') : '', effort].filter(Boolean).join(' · ');
     const identity = [name, detail].filter(Boolean).join(' · ');
     const calls = typeof plan === 'function' ? plan(model.id) : plan;
+    let range: PriceRange | undefined;
     let costUSD: number | null = local ? 0 : null;
     if (!local && calls.length && calls.every(call => call.inputTokens > 0 && call.outputTokens > 0)) {
         try {
@@ -110,18 +118,45 @@ export function previewRun(plugin: RadialTimelinePlugin, task: Task, plan: Previ
                 ? { cacheReuseRatio: 0, cacheWriteRatio: previewWriteRatio(provider, model.id),
                     cacheWriteTtl: ANTHROPIC_REQUESTED_CACHE_TTL }
                 : { cacheReuseRatio: 0 };
-            costUSD = calls.reduce((sum, call) => sum + estimateCorpusCost(provider, model.id,
-                call.inputTokens, call.outputTokens, 1, pricing).freshCostUSD, 0);
+            const history = plugin.getOutputProfileStore?.();
+            const totals = { low: 0, high: 0, typical: 0 };
+            for (const call of calls) {
+                const price = (out: number, input = call.inputTokens) =>
+                    estimateCorpusCost(provider, model.id, input, out, 1, pricing).freshCostUSD;
+                // Onboarding stages already have a separate volume forecast.
+                if (task === 'Onboarding' || task === 'InquiryMode') {
+                    const cost = price(call.outputTokens);
+                    totals.typical += cost;
+                    totals.low += cost;
+                    totals.high += cost;
+                    continue;
+                }
+                const kind: PreviewTask = call.synopsis ? 'Synopsis' : task;
+                const samples = history?.previewReplies?.(provider, model.id, kind, call.inputTokens, call.units ?? 0);
+                const replies = previewReplies(kind, model.id, call.outputTokens, samples);
+                totals.typical += price(replies.typical);
+                const inputs = previewInputs(call.inputTokens);
+                totals.low += price(replies.low, inputs.low);
+                totals.high += price(replies.high, inputs.high);
+            }
+            costUSD = totals.typical;
+            if (totals.high > totals.low) range = { low: totals.low, high: totals.high };
         } catch {
             // Missing prices do not imply a free run.
         }
     }
-    return { identity, name, detail, modelId: model.id, provider, local, costUSD };
+    return { identity, name, detail, modelId: model.id, provider, local, costUSD, range };
 }
 
-export function previewPrice(costUSD: number | null): string {
+export function previewAmount(costUSD: number, range?: PriceRange): string {
+    const amount = (usd: number) => formatExactUsdCost(usd).replace(/(\.\d{2}\d*?)0+$/, '$1');
+    if (range && amount(range.low) !== amount(range.high)) return `${amount(range.low)}–${amount(range.high)}`;
+    return amount(costUSD);
+}
+
+export function previewPrice(costUSD: number | null, range?: PriceRange): string {
     if (costUSD === null) return t('ui.runPreview.unknown');
-    const cost = formatExactUsdCost(costUSD).replace(/(\.\d{2}\d*?)0+$/, '$1');
+    const cost = previewAmount(costUSD, range);
     return t('ui.runPreview.estimate', { cost });
 }
 
@@ -147,7 +182,7 @@ export function renderRunLine(parent: HTMLElement, row: RunPreview | null, optio
         setTooltip(info, CANONICAL_PROVIDER_LABELS[row.provider] + ' · ' + row.modelId);
     }
     const amount = line.createEl('strong', { cls: 'ert-run-price',
-        text: row.local ? t('ui.runPreview.localCost') : options.price ?? previewPrice(row.costUSD) });
+        text: row.local ? t('ui.runPreview.localCost') : options.price ?? previewPrice(row.costUSD, row.range) });
     if (!row.local) setTooltip(amount, t('ui.runPreview.caveat'));
 }
 
@@ -157,15 +192,20 @@ export function showRunPreview(el: HTMLElement, rows: (RunPreview | null)[],
     slots?.linker.empty();
     const split = rows.length > 1;
     let total: number | null = 0;
+    const range = { low: 0, high: 0 };
     for (const [index, row] of rows.entries()) {
         if (index && slots) renderRunLine(slots.linker, row, { inPicker: true });
         else renderRunLine(el, row, {
             label: split || slots ? t(index ? 'ui.runPreview.links' : 'ui.aiActivity.jobNames.pulse') : undefined
         });
+        if (row?.costUSD != null) {
+            range.low += row.range?.low ?? row.costUSD;
+            range.high += row.range?.high ?? row.costUSD;
+        }
         total = total === null || row?.costUSD == null ? null : total + row.costUSD;
     }
     if (split && rows.some(row => !row?.local)) {
         (slots?.total ?? el).createEl('strong', { cls: 'ert-run-price',
-            text: t('ui.runPreview.total', { estimate: previewPrice(total) }) });
+            text: t('ui.runPreview.total', { estimate: previewPrice(total, range) }) });
     }
 }

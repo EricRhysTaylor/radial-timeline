@@ -6,6 +6,7 @@
  * Runtime Estimation Commands
  */
 
+import { recordPreview } from './ai/cost/recordPreview';
 import { TFile, Notice } from 'obsidian';
 import type RadialTimelinePlugin from './main';
 import { RuntimeProcessingModal, type RuntimeScope, type RuntimeStatusFilters, type RuntimeMode, type RuntimeProcessResult } from './modals/RuntimeProcessingModal';
@@ -415,6 +416,7 @@ Return JSON only: {"runtimeSeconds": number, "reasoning": "brief explanation"}`;
         const seconds = parsed?.runtimeSeconds ?? parsed?.estimatedSeconds ?? parsed?.totalSeconds ?? parsed?.seconds;
 
         if (typeof seconds === 'number' && Number.isFinite(seconds) && seconds >= 0) {
+            recordPreview(plugin, 'RuntimeAI', run);
             return {
                 success: true,
                 runtimeSeconds: Math.round(seconds),

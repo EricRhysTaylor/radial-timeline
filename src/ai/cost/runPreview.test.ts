@@ -3,6 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { FakeElement } from '../../../tests/mocks/fakeDom';
 import type RadialTimelinePlugin from '../../main';
 import { buildDefaultAiSettings } from '../settings/aiSettings';
+import { OutputProfileStore } from './outputProfile';
+import { recordPreview } from './recordPreview';
+import { inquiryPreviewCost } from './previewProfile';
+import type { AIRunResult } from '../types';
 import { estimateCorpusCost } from './estimateCorpusCost';
 import { gossamerPlan, previewPrice, previewRun, sceneCalls, showRunPreview } from './runPreview';
 
@@ -24,6 +28,79 @@ function fixture() {
 }
 
 describe('What the author approves before a run', () => {
+    it('learns from comparable replies in this vault without changing Inquiry limits or retaining text', async () => {
+        const { plugin } = fixture();
+        let saved = '';
+        const adapter = {
+            exists: async () => !!saved, read: async () => saved,
+            write: async (_: string, json: string) => { await Promise.resolve(); saved = json; }
+        };
+        const host = { app: { vault: { configDir: '.obsidian', adapter } }, manifest: { id: 'test' } };
+        // SAFE: in-memory plugin storage and model counts only.
+        const store = new OutputProfileStore(host as unknown as RadialTimelinePlugin);
+        plugin.getOutputProfileStore = () => store;
+        const run = {
+            aiStatus: 'success', provider: 'anthropic', modelResolved: 'claude-opus-5-5',
+            content: 'private answer', responseData: { usage: { input_tokens: 7000, output_tokens: 1800 } }
+        } as AIRunResult;
+        const plan = sceneCalls('PulseAnalysis', [11000], 0, run.modelResolved);
+        const before = previewRun(plugin, 'PulseAnalysis', plan)!;
+        const cap = store.getRequestMaxTokens('anthropic', run.modelResolved, 7000);
+        const sample = () => store.previewReplies('anthropic', run.modelResolved, 'PulseAnalysis', 7000, 0);
+        await store.ensureLoaded();
+        recordPreview(plugin, 'PulseAnalysis', { ...run, aiStatus: 'rejected' });
+        recordPreview(plugin, 'PulseAnalysis', { ...run, servedFromCache: true });
+        recordPreview(plugin, 'PulseAnalysis', { ...run, retryCount: 1 });
+        for (let i = 0; i < 2; i++) recordPreview(plugin, 'PulseAnalysis', run);
+        await vi.waitFor(() => expect(JSON.parse(saved).previewSamples).toHaveLength(2));
+        expect(sample()).toEqual([]);
+        expect(previewRun(plugin, 'PulseAnalysis', plan)).toEqual(before);
+        recordPreview(plugin, 'PulseAnalysis', run);
+        await vi.waitFor(() => expect(sample()).toEqual([1800, 1800, 1800]));
+        const after = previewRun(plugin, 'PulseAnalysis', plan)!;
+        expect(after.costUSD).toBeGreaterThan(before.costUSD!);
+        expect(after.range!.high - after.range!.low).toBeLessThan(before.range!.high - before.range!.low);
+        expect(store.getRequestMaxTokens('anthropic', run.modelResolved, 7000)).toBe(cap);
+        expect(store.predictExpectedOutput('anthropic', run.modelResolved, 7000)).toBeNull();
+        expect(store.previewReplies('anthropic', run.modelResolved, 'PulseAnalysis', 90000, 0)).toEqual([]);
+        expect(store.previewReplies('anthropic', run.modelResolved, 'SummaryRefresh', 7000, 0)).toEqual([]);
+        expect(store.previewReplies('anthropic', 'claude-haiku-5-5', 'PulseAnalysis', 7000, 0)).toEqual([]);
+        expect(saved).not.toContain('private answer');
+        // SAFE: simulate reloading the same vault.
+        const restored = new OutputProfileStore(host as unknown as RadialTimelinePlugin);
+        await restored.ensureLoaded();
+        expect(restored.previewReplies('anthropic', run.modelResolved, 'PulseAnalysis', 7000, 0)).toEqual(sample());
+    });
+
+    it('keeps Summary and Synopsis history apart and prices Hydrogen against both manuscripts', () => {
+        const { plugin, aiSettings } = fixture();
+        aiSettings.provider = 'google';
+        const m = 'gemini-4-hydrogen';
+        const history = vi.fn(() => []);
+        // SAFE: only the local prediction hook is used.
+        plugin.getOutputProfileStore = () => ({ previewReplies: history } as unknown as OutputProfileStore);
+        for (const [size, inputTokens, outputTokens] of [[3590, 2603, 8331], [11312, 4376, 3696]]) {
+            const calls = [...sceneCalls('SummaryRefresh', [size], 200, m),
+                ...sceneCalls('SummaryRefresh', [1200], 30, m, true)];
+            const row = previewRun(plugin, 'SummaryRefresh', calls)!;
+            const usd = estimateCorpusCost('google', m, inputTokens, outputTokens, 1, { cacheReuseRatio: 0 }).freshCostUSD;
+            expect(row.range!.low).toBeLessThan(usd);
+            expect(row.range!.high).toBeGreaterThan(usd);
+            expect(history).toHaveBeenCalledWith('google', m, 'SummaryRefresh', calls[0].inputTokens, 200);
+            expect(history).toHaveBeenCalledWith('google', m, 'Synopsis', calls[1].inputTokens, 30);
+        }
+        const scan = previewRun(plugin, 'TimelineAuditAI', sceneCalls('TimelineAuditAI', [4988, 4927, 4677], 0, m))!;
+        expect(Math.abs(scan.costUSD! / 0.0826605 - 1)).toBeLessThan(0.1);
+    });
+
+    it('prices fresh and warm Inquiry separately and leaves measured inputs and output ceilings intact', () => {
+        const cost = inquiryPreviewCost('anthropic', 'claude-opus-5-5', 100000, 'anthropic_count', 5000, 5000, 1, 0.9);
+        expect(cost.freshRange.high).toBeCloseTo(cost.freshCostUSD, 7);
+        expect(cost.cachedRange!.high).toBeCloseTo(cost.cachedCostUSD!, 7);
+        expect(cost.cachedRange!.high).toBeLessThan(cost.freshRange.low);
+        expect(cost.freshRange.low).toBeCloseTo(0.86, 6);
+    });
+
     it('keeps the Pulse labels bold without the removed number or a relational selector', () => {
         const css = readFileSync('src/styles/pulse.css', 'utf8');
         expect(css).not.toContain('.ert-pulse-number');
@@ -41,7 +118,10 @@ describe('What the author approves before a run', () => {
         expect(pulse?.identity).toContain('High');
         const text = render(pulse, luna);
         expect(text).toContain('Links');
-        expect(text).toContain(previewPrice(pulse!.costUSD! + luna!.costUSD!));
+        expect(text).toContain(previewPrice(pulse!.costUSD! + luna!.costUSD!, {
+            low: pulse!.range!.low + luna!.range!.low,
+            high: pulse!.range!.high + luna!.range!.high
+        }));
         expect(previewRun(plugin, 'PassageLookup', links, 'pulse')?.identity).toContain('Medium');
         expect(previewRun(plugin, 'PassageLookup', links, 'haiku')?.identity).toBe('Claude Haiku 5.5');
         expect(previewRun(plugin, 'PassageLookup', links, 'hydrogen')?.modelId).toBe('gemini-4-hydrogen');
@@ -66,9 +146,9 @@ describe('What the author approves before a run', () => {
     it('reprices the same Gossamer plan after a model change and keeps Unicode and schema overhead', () => {
         const { aiSettings, plugin } = fixture();
         const plan = gossamerPlan({ systemPrompt: 'abc', userPrompt: 'abc漢', jsonSchema: { type: 'string' } }, 15);
-        expect(plan('claude-opus-5-5')).toEqual([{ inputTokens: 11, outputTokens: 2250 }]);
-        expect(plan('claude-haiku-5-5')).toEqual([{ inputTokens: 11, outputTokens: 1500 }]);
-        expect(plan('gemini-4-carbon')).toEqual([{ inputTokens: 9, outputTokens: 16500 }]);
+        expect(plan('claude-opus-5-5')).toEqual([{ inputTokens: 11, outputTokens: 2250, units: 15 }]);
+        expect(plan('claude-haiku-5-5')).toEqual([{ inputTokens: 11, outputTokens: 1500, units: 15 }]);
+        expect(plan('gemini-4-carbon')).toEqual([{ inputTokens: 9, outputTokens: 16500, units: 15 }]);
         aiSettings.modelPolicy = { type: 'pinned', pinnedAlias: 'claude-haiku-5-5' };
         expect(previewRun(plugin, 'Gossamer', plan)).toEqual(previewRun(plugin, 'Gossamer', plan('claude-haiku-5-5')));
     });
@@ -92,7 +172,7 @@ describe('What the author approves before a run', () => {
         expect(main.textContent?.match(/Opus/g)).toHaveLength(1);
         expect(main.textContent).not.toContain('retries');
         expect(linker.textContent).not.toContain('Haiku');
-        expect(linker.textContent).toBe(previewPrice(link!.costUSD));
+        expect(linker.textContent).toBe(previewPrice(link!.costUSD, link!.range));
         expect(total.textContent).toContain('total');
         expect(previewPrice(0.01)).toBe('≈$0.01');
     });

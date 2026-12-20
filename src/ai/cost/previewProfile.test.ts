@@ -75,7 +75,7 @@ function previewCalls(model: string, feature: string): PreviewCall[] {
         case 'pulse': return sceneCalls('PulseAnalysis', [36198, 29554, 51054], 0, model);
         case 'summary': return [
             ...sceneCalls('SummaryRefresh', [11312, 13039], 200, model),
-            ...sceneCalls('SummaryRefresh', [1200, 1200], 30, model)
+            ...sceneCalls('SummaryRefresh', [1200, 1200], 30, model, true)
         ];
         case 'date-audit': return sceneCalls('TimelineAuditAI', [26992, 16692, 23172], 0, model);
         case 'runtime': return sceneCalls('RuntimeAI', [11312, 13039], 0, model);
@@ -128,7 +128,9 @@ describe('Offline price preview regression by model and feature', () => {
             .toEqual({ inputTokens: 45000, outputTokens: 5000 });
         expect(inquiryPreviewTokens('unknown', 10000, 'heuristic_chars', null, 8000))
             .toEqual({ inputTokens: 10000, outputTokens: 4000 });
-        // The single failed Carbon request used 32768 tokens. Do not learn from it.
+        // Both failed Carbon requests used 32768 tokens. Do not learn from it.
+        const pinned = inquiryPreviewCost('google', 'gemini-4-carbon', 14396, 'heuristic_chars', null, 65536, 1, 0);
+        expect(pinned.freshRange.high).toBeGreaterThanOrEqual(0.714248);
         expect(inquiryPreviewTokens('gemini-4-carbon', 189827, 'heuristic_chars', null, 65536).outputTokens)
             .toBe(4000);
     });

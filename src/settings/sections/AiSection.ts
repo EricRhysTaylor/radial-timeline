@@ -2269,7 +2269,7 @@ export function renderAiSection(params: {
         localSetupSetting.settingEl.toggleClass('ert-settings-hidden', !isOllama);
         localSetupSetting.settingEl.toggleClass('ert-settings-visible', isOllama);
 
-        modelOverrideSetting.setDesc(provider === 'ollama' ? LOCAL_MODEL_STRATEGY_COPY : t('ui.aiSection.autoFeatureModelsDescription', {
+        modelOverrideSetting.setDesc(provider === 'ollama' ? LOCAL_MODEL_STRATEGY_COPY : t(provider === 'google' ? 'ui.aiSection.googleAutoFeatureModelsDescription' : 'ui.aiSection.autoFeatureModelsDescription', {
             editorial: getModelDisplayName(FEATURE_MODELS[provider].editorial),
             utility: getModelDisplayName(FEATURE_MODELS[provider].utility)
         }));

@@ -12,7 +12,17 @@ export interface OutputSample {
     timestamp: number;
 }
 
+export type PreviewTask = 'PulseAnalysis' | 'Gossamer' | 'RuntimeAI' | 'TimelineAuditAI'
+    | 'SummaryRefresh' | 'Synopsis' | 'PassageLookup';
+
+interface PreviewSample extends OutputSample {
+    task: PreviewTask;
+    units: number;
+}
+
 interface SerializedProfile {
+    // Kept apart from Inquiry samples, which also inform request limits.
+    previewSamples?: PreviewSample[];
     version: 1;
     samples: OutputSample[];
 }
@@ -53,7 +63,9 @@ export class OutputProfileStore {
     private samples: OutputSample[] = [];
     private loaded = false;
     private loadPromise: Promise<void> | null = null;
-    private writePending = false;
+    private previewSamples: PreviewSample[] = [];
+    private writing?: Promise<void>;
+    private dirty = false;
 
     constructor(private readonly plugin: Plugin) {}
 
@@ -72,6 +84,11 @@ export class OutputProfileStore {
                 const parsed = JSON.parse(raw) as SerializedProfile;
                 if (parsed?.version === PROFILE_VERSION && Array.isArray(parsed.samples)) {
                     this.samples = parsed.samples.filter(isValidSample);
+                    if (Array.isArray(parsed.previewSamples)) {
+                        this.previewSamples = parsed.previewSamples.filter(sample => isValidSample(sample)
+                            && typeof sample.task === 'string' && Number.isFinite(sample.units)
+                            && sample.inputTokens > 0 && sample.outputTokens > 0).slice(-500);
+                    }
                 }
             }
         } catch {
@@ -87,6 +104,23 @@ export class OutputProfileStore {
         this.samples.push(sample);
         this.samples = trimPerModel(this.samples, MAX_SAMPLES_PER_MODEL);
         await this.save();
+    }
+
+    async recordPreview(sample: PreviewSample): Promise<void> {
+        if (!isValidSample(sample) || sample.inputTokens <= 0 || sample.outputTokens <= 0) return;
+        await this.ensureLoaded();
+        this.previewSamples.push(sample);
+        this.previewSamples = trimPerModel(this.previewSamples, MAX_SAMPLES_PER_MODEL).slice(-500);
+        await this.save();
+    }
+
+    // Use only similarly sized work from this vault, with matching length goals.
+    // Keep a small recent window so a change of writing style can take effect.
+    previewReplies(provider: AIProviderId, modelId: string, task: PreviewTask, input: number, units: number): number[] {
+        const recent = this.previewSamples.filter(s => s.provider === provider && s.modelId === modelId
+            && s.task === task && s.units === units && s.inputTokens >= input / 2 && s.inputTokens <= input * 2)
+            .slice(-20);
+        return recent.length < MIN_SAMPLES_FOR_PREDICTION ? [] : recent.map(s => s.outputTokens).sort((a, b) => a - b);
     }
 
     predictExpectedOutput(
@@ -140,31 +174,34 @@ export class OutputProfileStore {
     }
 
     private async save(): Promise<void> {
-        if (this.writePending) return;
-        this.writePending = true;
+        this.dirty = true;
+        this.writing ??= Promise.resolve().then(() => this.flush());
+        await this.writing;
+    }
+
+    private async flush(): Promise<void> {
         try {
-            const payload: SerializedProfile = {
-                version: PROFILE_VERSION,
-                samples: this.samples
-            };
-            await this.plugin.app.vault.adapter.write(
-                this.getFilePath(),
-                JSON.stringify(payload)
-            );
+            while (this.dirty) {
+                this.dirty = false;
+                const payload: SerializedProfile = {
+                    version: PROFILE_VERSION, samples: this.samples, previewSamples: this.previewSamples
+                };
+                await this.plugin.app.vault.adapter.write(this.getFilePath(), JSON.stringify(payload));
+            }
         } catch {
-            // non-fatal — profile will retry on next record
+            // Non-fatal. The next sample will save the full profile.
         } finally {
-            this.writePending = false;
+            this.writing = undefined;
         }
     }
 }
 
-function trimPerModel(samples: OutputSample[], limit: number): OutputSample[] {
-    const kept: OutputSample[] = [];
+function trimPerModel<T extends OutputSample>(samples: T[], limit: number): T[] {
+    const kept: T[] = [];
     const counts = new Map<string, number>();
     for (let i = samples.length - 1; i >= 0; i--) {
         const s = samples[i];
-        const key = `${s.provider}::${s.modelId}`;
+        const key = `${s.provider}::${s.modelId}::${'task' in s ? s.task : 'Inquiry'}`;
         const count = counts.get(key) ?? 0;
         if (count < limit) {
             kept.unshift(s);

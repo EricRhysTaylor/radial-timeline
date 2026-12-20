@@ -27,6 +27,7 @@ import { bookPlaces } from '../sceneTime/SceneWhenModal';
 import { planetLookOf, type PlanetLook } from '../utils/planetLook';
 import { drawPlanetIcon } from '../ui/planetIcon';
 import { linkRelationWord, linkUnitWord, type WorldLinkPreview } from '../settings/sections/WorldLinkEditor';
+import { clamp } from '../utils/math';
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
@@ -79,10 +80,6 @@ function differenceText(minutes: number): string {
     if (minutes < 120) return minutes === 1 ? t('ui.worldLink.minute') : t('ui.worldLink.minutes', { count: String(minutes) });
     const hours = Math.round(minutes / 6) / 10;
     return t('ui.worldLink.hours', { count: String(hours) });
-}
-
-function clamp(value: number, low: number, high: number): number {
-    return Math.min(high, Math.max(low, value));
 }
 
 /** Where a pointer is across an element, from 0 at its left edge to 1 at its right. */

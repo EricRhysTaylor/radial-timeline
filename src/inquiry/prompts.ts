@@ -17,26 +17,6 @@ import type {
 
 export type InquiryPromptSlotState = 'empty' | 'canonical-loaded' | 'customized';
 
-const ZONE_DESCRIPTIONS: Record<InquiryZone, string> = {
-    setup: [
-        'Foundations the story depends on.',
-        'Questions here examine what must already exist or be understood for the material to work:',
-        'context, relationships, rules, and narrative assumptions.',
-        'Use this zone to find missing groundwork, unrealized threads, or weak setup that later material relies on.'
-    ].join(' '),
-    pressure: [
-        'Where momentum and tension are changing.',
-        'Questions here focus on movement: escalation, pacing, conflict, and cause-and-effect across the material.',
-        'Use this zone to identify where the story accelerates, stalls, repeats itself, or dissipates tension.'
-    ].join(' '),
-    payoff: [
-        'What resolves - and what does not.',
-        'Questions here evaluate promises made by the material and how they are handled.',
-        'Use this zone to locate payoffs, deferrals, dangling threads, abandoned ideas,',
-        'and whether consequences feel earned or incomplete.'
-    ].join(' ')
-};
-
 const getCanonicalQuestionsForSet = (
     set: InquiryBuiltInQuestionSetId
 ): readonly InquiryCanonicalQuestionDefinition[] => (set === 'starter'
@@ -374,4 +354,3 @@ export const normalizeInquiryPromptConfig = (raw?: InquiryPromptConfig | null): 
     };
 };
 
-export const getInquiryZoneDescription = (zone: InquiryZone): string => ZONE_DESCRIPTIONS[zone];

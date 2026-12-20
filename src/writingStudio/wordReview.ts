@@ -6,7 +6,7 @@ import { getVaultAbsolutePath, runPandocOnContent } from '../utils/exportFormats
 import { ensureManuscriptReferenceDocxInstalled } from '../utils/pandocBundledLayouts';
 import { sanitizeCompiledManuscriptForPdf } from '../utils/manuscriptSanitize';
 import { isOpaqueSceneId, readSceneId } from '../utils/sceneIds';
-import { ReviewDialog } from './reviewDialogs';
+import { ReviewDialog, dialogIntro, selectionCount } from './reviewDialogs';
 import { editorialist, label, report } from './reviewStore';
 import type { ReviewMark, ReviewPass } from './reviewModel';
 import type { StudioBook } from './studioModel';
@@ -69,14 +69,13 @@ export function wordDialog(plugin: RadialTimelinePlugin, book: StudioBook, pass:
     marks: ReviewMark[], current: () => boolean) {
     const modal = new ReviewDialog(plugin.app, 'wordExport');
     const el = modal.contentEl;
-    el.createEl('strong', { text: label('passLabel', { title: pass.title, author: pass.author }) });
-    el.createEl('p', { text: label('wordPrivacy') });
-    const controls = el.createDiv({ cls: 'ert-review-actions' });
+    dialogIntro(el, label('passLabel', { title: pass.title, author: pass.author }), label('wordPrivacy'));
+    const controls = el.createDiv({ cls: 'ert-review-actions ert-review-filters' });
     const scope = setAccessibleLabel(controls.createEl('select', { cls: 'dropdown ert-review-select' }), label('wordScope'));
     scope.createEl('option', { value: 'selected', text: label('wordSelectedScenes') });
     scope.createEl('option', { value: 'all', text: label('wholeBook') });
     const search = setAccessibleLabel(controls.createEl('input', { type: 'search', placeholder: label('wordSearch') }), label('wordSearch'));
-    const list = el.createDiv({ cls: 'ert-review-preview ert-review-word' });
+    const list = el.createDiv({ cls: 'ert-review-preview ert-review-word ert-review-choices' });
     const choices = shareable(marks).map(mark => {
         const scenes = book.scenes.filter(scene => scene.sceneId === mark.sceneId);
         const title = scenes.length === 1 ? scenes[0].title : label('missing');
@@ -92,11 +91,9 @@ export function wordDialog(plugin: RadialTimelinePlugin, book: StudioBook, pass:
         return { row, box, terms, note: { mark, text } };
     });
     const empty = list.createEl('p', { text: label('wordNoMatch') });
-    const footer = el.createDiv({ cls: 'ert-review-actions' });
-    const only = footer.createEl('label');
+    const only = controls.createEl('label');
     const selectedOnly = only.createEl('input', { type: 'checkbox' });
     only.createSpan({ text: label('wordSelected') });
-    const count = footer.createEl('strong');
     const chosen = () => choices.filter(c => c.box.checked && !c.box.disabled).map(c => c.note);
     const save = modal.controls('wordSave', async () => {
         const notes = chosen();
@@ -114,6 +111,7 @@ export function wordDialog(plugin: RadialTimelinePlugin, book: StudioBook, pass:
             if (el.isConnected) throw error;
         }
     });
+    const count = selectionCount(save);
     const update = () => {
         const selected = chosen();
         save.disabled = !selected.length;

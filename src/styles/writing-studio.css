@@ -46,7 +46,9 @@
 }
 
 .ert-studio__nav-panel {
+  container: studio-navigation / size;
   display: flex;
+  overflow-y: auto;
   flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
@@ -61,7 +63,7 @@
 
 .ert-studio__wheel {
   flex: none;
-  max-width: 300px;
+  width: min(100%, clamp(110px, 33cqh, 275px));
   margin: 0 auto;
 }
 
@@ -130,8 +132,7 @@
   font-size: 22px;
 }
 
-/* Exactly three lines, each cut rather than wrapped, so the hover caption
-   replaces the resting one without moving the contents below. */
+/* Keep the wheel caption on three lines so hovering never moves Contents. */
 .ert-studio__caption,
 .ert-studio__synopsis {
   line-height: 1.5;
@@ -143,8 +144,11 @@
   display: flex;
   gap: var(--size-4-2);
   align-items: baseline;
-  height: 4.6em;
-  margin: var(--size-4-3) var(--size-2-1) 0;
+  margin-top: var(--size-4-2);
+  padding: var(--size-4-2);
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
   font-size: var(--font-ui-smaller);
 }
 
@@ -189,6 +193,11 @@
 
 .ert-studio__caption-title {
   color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+
+.ert-studio__caption-quiet {
+  color: var(--text-muted);
 }
 
 /* ── Contents ────────────────────────────────────────────────────────── */
@@ -208,16 +217,16 @@
 }
 
 .ert-studio__contents {
-  --ert-studio-fade: var(--size-4-12);
+  --ert-studio-fade: var(--size-4-5);
   flex: 1 1 auto;
-  margin-top: var(--size-4-3);
+  min-height: 8em;
+  margin-top: var(--size-4-2);
   padding-bottom: var(--ert-studio-fade);
-  border-top: 1px solid var(--background-modifier-border-hover);
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
 
-/* Sticky headers fade to clear so rows dim as they slide underneath. */
+/* Keep navigation labels visible while their columns scroll. */
 .ert-studio__contents-heading,
 .ert-studio__head {
   position: sticky;
@@ -239,10 +248,10 @@
 
 .ert-studio__contents-heading {
   z-index: 1;
-  padding: var(--size-4-3) 0 var(--ert-studio-fade);
-  background: linear-gradient(to bottom,
-    var(--background-primary) calc(100% - var(--ert-studio-fade) + var(--size-2-3)),
-    transparent 100%);
+  padding: var(--size-4-2) 0;
+  border-bottom: 1px solid var(--ert-panel-border);
+  color: var(--text-muted);
+  background: var(--background-primary);
   margin: 0;
 }
 
@@ -259,7 +268,7 @@
 
 .ert-studio__toc-act-head {
   gap: var(--size-4-2);
-  margin: var(--size-4-2) 0 var(--size-2-2);
+  margin: var(--size-4-3) 0 var(--size-2-2);
   letter-spacing: 0.1em;
   color: var(--text-muted);
 }
@@ -332,7 +341,7 @@
   align-items: baseline;
   width: 100%;
   height: auto;
-  padding: var(--size-2-1) var(--size-2-3);
+  padding: var(--size-2-2) var(--size-2-3);
   border: none;
   border-radius: var(--radius-s);
   background: transparent;
@@ -370,11 +379,25 @@
   color: var(--ert-studio-scene-color);
 }
 
-.ert-studio__caption-quiet,
 .ert-studio__contents-num,
 .ert-studio__toc-count,
 .ert-studio__facts dt {
-  color: var(--text-faint);
+  color: var(--text-muted);
+}
+
+.ert-studio__contents-link[aria-current="location"] .ert-studio__contents-name {
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+
+.ert-studio__contents-num {
+  text-align: end;
+}
+
+.ert-studio__toc-beat .ert-studio__toc-icon {
+  width: 1.8em;
+  justify-content: flex-end;
+  font-size: var(--ert-control-font-size);
 }
 
 .ert-studio__contents-name {
@@ -402,9 +425,9 @@
 
 .ert-studio__toc-beat {
   font-size: var(--font-ui-smaller);
-  gap: var(--size-2-3);
+  gap: var(--size-4-2);
   padding: var(--size-2-1) var(--size-2-3);
-  color: var(--text-faint);
+  color: var(--text-muted);
   font-style: italic;
 }
 
@@ -428,87 +451,57 @@
 }
 
 .ert-studio__head {
+  container: studio-header / inline-size;
+  /* Offset the reserved gutter with a margin so it isn't added a second
+     time to the scrollable width by the reading pane's padding. */
+  margin-inline: var(--ert-studio-head-margins, auto);
   z-index: 2;
-  /* Below its rule the header ends in a band that fades from page color to
+  /* Below the navigation the header ends in a band that fades from page color to
      clear, so scrolling text dims as it rises toward the line. The band is
      part of the header's height, so a scene brought into view lands below it. */
-  padding: var(--size-4-3) 0 calc(var(--size-4-3) + var(--ert-studio-fade));
+  padding: var(--size-4-3) 0 var(--ert-studio-fade);
   background: linear-gradient(to bottom,
     var(--background-primary) calc(100% - var(--ert-studio-fade) + var(--size-4-2)),
     transparent 100%);
 }
 
-.ert-studio__head::after {
-  content: '';
-  position: absolute;
-  inset-inline: 0;
-  bottom: var(--ert-studio-fade);
-  border-bottom: 1px solid var(--background-modifier-border-hover);
-}
-
-.ert-studio__head-row {
+/* Location, reading mode and movement stay in distinct groups. The usable
+   header width depends on the time margin as well as the outer pane. */
+.ert-studio .ert-studio__head-row {
   justify-content: space-between;
+  flex-wrap: nowrap;
+  margin-bottom: var(--size-4-2);
 }
 
-.ert-studio__crumb {
-  color: var(--text-muted);
-  font-size: var(--ert-control-font-size);
+.ert-studio__identity {
   min-width: 0;
+  flex: 1;
 }
 
-/* Show [Whole book]: the menu with its name in front of it. */
-.ert-studio__show,
+.ert-studio__location,
+.ert-studio__tools,
+.ert-studio__modes,
+.ert-studio__selectors,
+.ert-studio__steps,
 .ert-studio__stepper {
-  display: inline-flex;
+  display: flex;
   align-items: center;
 }
 
-.ert-studio__show {
-  gap: var(--size-2-3);
-}
-
-.ert-studio__show-label {
+.ert-studio__location {
+  flex-wrap: wrap;
+  gap: var(--size-2-1) var(--size-4-2);
+  font-size: var(--font-ui-smaller);
   color: var(--text-muted);
 }
 
-/* ‹ Scene ›  ‹ Chapter ›: each stepper names what its arrows move. Hollow,
-   at the height of Obsidian's dropdowns beside it. */
-.ert-studio__stepper {
-  box-sizing: border-box;
-  height: var(--input-height);
-  border: 1px solid var(--ert-panel-border);
-  border-radius: var(--radius-s);
+.ert-studio__crumb {
+  max-width: 100%;
 }
 
-.ert-studio__stepper-label {
-  padding: 0 var(--size-2-1);
-  color: var(--text-normal);
-}
-
-.ert-studio__stepper-button {
-  height: 100%;
-  padding: 0 var(--size-4-2);
-}
-
-.ert-studio__stepper-button[aria-disabled="true"] {
-  opacity: var(--disabled-opacity);
-  cursor: default;
-}
-
-.ert-studio__show-label,
-.ert-studio__stepper-label,
-.ert-studio__scope,
-.ert-studio__acts {
-  font-size: var(--font-ui-smaller);
-}
-
-.ert-studio__location {
-  display: flex;
-  letter-spacing: 0.08em;
-  gap: var(--size-4-2);
-  align-items: baseline;
-  margin-top: var(--size-4-2);
-  font-size: var(--font-ui-smaller);
+.ert-studio__kicker,
+.ert-studio__kicker-quiet {
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
@@ -517,15 +510,149 @@
   font-weight: var(--font-semibold);
 }
 
-.ert-studio__kicker-quiet {
-  color: var(--text-faint);
-}
-
 .ert-studio__title {
   margin-top: var(--size-2-1);
   font-size: var(--font-ui-large);
   font-weight: var(--font-semibold);
   color: var(--text-normal);
+  overflow-wrap: anywhere;
+}
+
+.ert-studio__tools {
+  gap: var(--size-4-1);
+  flex-wrap: wrap;
+}
+
+.ert-studio__modes {
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.ert-studio__modes button[aria-pressed] {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  padding: 0 var(--size-4-2);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.ert-studio__modes button[aria-pressed="true"] {
+  border-bottom-color: var(--interactive-accent);
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+
+.ert-studio__tools svg,
+.ert-studio__stepper-button svg,
+.ert-studio__strip-arrow svg {
+  width: var(--size-4-4);
+  height: var(--size-4-4);
+}
+
+.ert-studio__controls {
+  justify-content: space-between;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  padding: var(--size-2-1) var(--size-4-1);
+  row-gap: 0;
+}
+
+.ert-studio__selectors,
+.ert-studio__steps {
+  flex: none;
+  max-width: 100%;
+  justify-content: space-between;
+}
+
+.ert-studio__steps {
+  margin-inline-start: auto;
+}
+
+.ert-studio__controls .dropdown {
+  background-color: transparent;
+  box-shadow: none;
+  font-size: var(--font-ui-smaller);
+  text-overflow: ellipsis;
+  min-width: 0;
+  padding-inline-start: var(--size-2-3);
+  padding-inline-end: var(--size-4-6);
+}
+
+.ert-studio__stepper-label {
+  color: var(--text-normal);
+  font-size: var(--font-ui-smaller);
+}
+
+.ert-studio__stepper-button {
+  height: var(--input-height);
+  min-width: var(--size-4-6);
+  padding-inline: var(--size-4-1);
+}
+
+.ert-studio__stepper-button[aria-disabled="true"] {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+}
+
+.ert-studio__modes button[aria-pressed]:is(:hover, :focus-visible),
+.ert-studio__controls .dropdown:is(:hover, :focus-visible),
+.ert-studio__stepper-button[aria-disabled="false"]:is(:hover, :focus-visible) {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.ert-studio__selectors:has(.ert-studio__acts)::after,
+.ert-studio__steps:has(.ert-studio__stepper ~ .ert-studio__stepper)::after {
+  content: '';
+  height: var(--size-4-4);
+  border-inline-start: 1px solid var(--background-modifier-border-hover);
+  margin-inline: var(--size-4-1);
+}
+
+.ert-studio__acts,
+.ert-studio__stepper ~ .ert-studio__stepper {
+  order: 1;
+}
+
+@container studio-header (max-width: 475px) {
+  .ert-studio .ert-studio__head-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ert-studio__tools .ert-studio__modes {
+    margin-inline-end: auto;
+  }
+}
+
+@container studio-header (max-width: 400px) {
+  .ert-studio__controls:has(.ert-studio__stepper ~ .ert-studio__stepper) > div {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .ert-studio__controls:has(.ert-studio__stepper ~ .ert-studio__stepper) :is(.ert-studio__stepper, .dropdown) {
+    flex: 1 1 0;
+    justify-content: center;
+    text-align: center;
+  }
+}
+
+@container studio-header (max-width: 280px) {
+  .ert-studio__modes button[aria-pressed] {
+    padding-inline: var(--size-4-1);
+  }
+
+  .ert-studio__steps {
+    flex-wrap: wrap;
+  }
+
+  .ert-studio__controls > div {
+    width: 100%;
+    justify-content: center;
+  }
 }
 
 .ert-studio__text {
@@ -597,6 +724,14 @@
   line-height: var(--line-height-normal);
 }
 
+/* In a split pane let navigation use the space above the time margin. */
+@container ert-studio (719px < width < 960px) {
+  .ert-studio.has-time-strip {
+    --ert-studio-head-margins: 0 calc(-1 * var(--ert-time-strip-w));
+    --ert-studio-time-cover: var(--size-4-8);
+  }
+}
+
 /* Reserve the strip margin and cover its ticks with the sticky header only
    where the strip is visible. A hidden strip must not widen the scroll area. */
 @container ert-studio (width > 719px) {
@@ -610,7 +745,7 @@
     top: 0;
     bottom: 0;
     left: 100%;
-    width: calc(var(--ert-time-strip-w) + var(--size-4-8));
+    width: var(--ert-studio-time-cover, calc(var(--ert-time-strip-w) + var(--size-4-8)));
     background: inherit;
     pointer-events: none;
   }
@@ -648,8 +783,35 @@
   border-inline-start: 1px solid var(--ert-panel-border);
 }
 
+.ert-studio__scene-details {
+  /* Each fact list uses the card width, including the inset timing section. */
+  container-type: inline-size;
+  --ert-scene-label-width: min(45cqi, 6.5em);
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.ert-studio__scene-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--size-4-1);
+}
+
+.ert-studio__scene-details .ert-studio__card-kicker {
+  color: var(--rt-max-publish-stage-color);
+}
+
+.ert-studio__scene-details .ert-studio__card-label {
+  color: var(--text-muted);
+}
+
 .ert-studio__card-title {
   margin: var(--size-2-2) 0 var(--size-4-3);
+  padding-bottom: var(--size-4-3);
+  border-bottom: 1px solid var(--ert-panel-border);
   color: var(--text-normal);
   font-size: var(--font-ui-medium);
   font-weight: var(--font-semibold);
@@ -664,8 +826,26 @@
 
 .ert-studio__facts {
   display: grid;
-  grid-template-columns: fit-content(45%) minmax(0, 1fr);
-  gap: var(--size-2-2) var(--size-4-3);
+  grid-template-columns: var(--ert-scene-label-width) minmax(0, 1fr);
+  gap: var(--size-2-3) var(--size-4-2);
+  line-height: var(--line-height-normal);
+}
+
+.ert-studio__facts:empty {
+  display: none;
+}
+
+.ert-studio__timing {
+  padding: var(--size-4-2);
+  margin-bottom: var(--size-4-4);
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+
+.ert-studio__timing .ert-studio__facts {
+  margin: var(--size-4-1) 0 0;
+  grid-template-columns: calc(var(--ert-scene-label-width) - var(--size-4-2) - 1px) minmax(0, 1fr);
 }
 
 .ert-studio__facts dd {
@@ -677,10 +857,22 @@
   margin-top: var(--size-2-2);
 }
 
+.ert-studio__source-footer {
+  position: sticky;
+  bottom: calc(-1 * var(--size-4-4));
+  margin-top: auto;
+  padding-block: var(--size-4-2);
+  background: var(--background-primary);
+  border-top: 1px solid var(--ert-panel-border);
+}
+
+.ert-studio__open {
+  width: 100%;
+}
+
 .ert-studio__open,
 .ert-studio__edit-time {
   --ert-gap-tight: var(--size-2-3);
-  width: 100%;
   justify-content: center;
   min-height: var(--input-height);
   height: auto;
@@ -688,8 +880,23 @@
   overflow-wrap: anywhere;
 }
 
-.ert-studio__edit-time {
-  margin-bottom: var(--size-4-2);
+.ert-studio__timing .ert-studio__edit-time {
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  min-height: var(--size-4-6);
+  padding: 0 var(--size-4-1);
+}
+
+.ert-studio__timing .ert-studio__edit-time:is(:hover, :focus-visible) {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+
+.ert-studio__open-icon svg {
+  width: var(--size-4-4);
+  height: var(--size-4-4);
 }
 
 /* ── Narrower panes ──────────────────────────────────────────────────── */
@@ -718,7 +925,7 @@
     inset-block: var(--size-4-2);
     inset-inline-end: var(--size-4-2);
     z-index: 3;
-    width: min(var(--ert-studio-card-w), 80%);
+    width: min(290px, 90%);
     border: 1px solid var(--ert-panel-border);
     border-radius: var(--radius-m);
     background: var(--background-primary);
@@ -737,6 +944,7 @@
   }
 
   .ert-studio {
+    container-type: size;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     grid-template-areas: "nav" "main";
@@ -751,9 +959,18 @@
     z-index: 4;
   }
 
+  .ert-studio[data-mode="review"] {
+    --ert-studio-head-margins: 0 calc(var(--size-4-4) - 3.75em);
+  }
+
+  .ert-studio__crumb,
+  .ert-studio__strip-kicker:empty {
+    display: none;
+  }
+
   .ert-studio .ert-studio__strip {
     display: flex;
-    gap: var(--size-4-3);
+    gap: var(--size-4-1);
     align-items: center;
     width: 100%;
     height: auto;
@@ -774,7 +991,10 @@
   }
 
   .ert-studio__strip-kicker {
-    color: var(--text-faint);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--text-muted);
     font-size: var(--font-ui-smaller);
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -789,26 +1009,27 @@
     color: var(--text-normal);
   }
 
-  .ert-studio__strip-action {
+  .ert-studio__strip-action,
+  .ert-studio__strip-arrow {
+    display: flex;
     color: var(--text-accent);
+  }
+
+  .ert-studio__strip[aria-expanded="true"] .ert-studio__strip-arrow {
+    transform: rotate(180deg);
   }
 
   .ert-studio__nav-panel {
     display: none;
   }
 
-  /* In the strip's drop-down the whole panel scrolls as one. */
-  .ert-studio__contents {
-    overflow: visible;
-  }
-
+  /* Keep the panel inside its pane, with space for the two-line strip. */
   .ert-studio[data-nav-open="true"] .ert-studio__nav-panel {
-    display: block;
+    display: flex;
     position: absolute;
     inset-inline: 0;
     top: 100%;
-    max-height: 70vh;
-    overflow-y: auto;
+    height: min(70vh, calc(100cqh - 4em));
     padding: var(--size-4-3);
     background: var(--background-primary);
     border-bottom: 1px solid var(--ert-panel-border);

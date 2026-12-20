@@ -774,6 +774,13 @@ async function main() {
         console.log(`The release of ${currentVersion} stopped partway: its version bump is committed, but there is no release on GitHub yet.`);
         const choice = await ask(`Pick up ${currentVersion} where it stopped (push, tag, draft)? (y/N):`, ARGS.version ? 'y' : undefined);
         if (!isYes(choice)) stopWith(`Not picked up. ${currentVersion} still waits; run the release again to continue it.`);
+        // The notes go out as committed with the bump (git add . took the
+        // draft along), the version Eric approved. An edit since then would
+        // reach the draft unseen, so it stops here.
+        const draftPath = `docs/releases/draft-for-release-${currentVersion}.md`;
+        if (read(`git status --porcelain -- ${draftPath}`).trim()) {
+            stopWith(`${draftPath} changed since it was committed. Commit it (and have the new notes approved) or restore it, then run the release again.`);
+        }
         // Fix commits may sit on top of the bump, so check them again.
         await releaseChecks(currentVersion);
         await pushAndCreateDraft(currentVersion, releaseNotesFor(currentVersion, lastTag));

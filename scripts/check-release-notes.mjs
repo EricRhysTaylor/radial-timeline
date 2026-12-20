@@ -73,7 +73,9 @@ const problems = [];
 let lastTag = '';
 try {
     // Version tags only: the repo also has tags like archive/… and pre-spec-export-stable.
-    lastTag = execFileSync('git', ['describe', '--tags', '--abbrev=0', '--match', '[0-9]*.[0-9]*.[0-9]*'],
+    // Never this version's own tag: when a stopped release is picked up after
+    // its tag was pushed, that tag is on HEAD and would compare HEAD with itself.
+    lastTag = execFileSync('git', ['describe', '--tags', '--abbrev=0', '--match', '[0-9]*.[0-9]*.[0-9]*', '--exclude', version],
         { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 } catch {
     problems.push('No earlier release tag (x.y.z) is reachable from HEAD, so there is nothing to compare this release with. Fetch the tags.');

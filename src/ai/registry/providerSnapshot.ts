@@ -1,4 +1,5 @@
 import type { CanonicalModelRecord, ProviderSnapshotPayload } from '../types';
+import { isCloudProvider } from '../cloudProviders';
 import { redactSensitiveValue } from '../credentials/redactSensitive';
 import { requestJson } from '../../utils/requestUrlJson';
 import { assertAiNetworkAllowed } from '../runtime/aiNetworkGate';
@@ -26,12 +27,11 @@ export interface ProviderSnapshotLoadResult {
 }
 
 const DEFAULT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const VALID_PROVIDERS = new Set(['openai', 'anthropic', 'google']);
 
 function isCanonicalModelRecord(value: unknown): value is CanonicalModelRecord {
     if (!value || typeof value !== 'object') return false;
     const v = value as Record<string, unknown>;
-    if (!VALID_PROVIDERS.has(String(v.provider))) return false;
+    if (!isCloudProvider(v.provider)) return false;
     if (typeof v.id !== 'string' || !v.id.trim()) return false;
     if (v.label !== undefined && typeof v.label !== 'string') return false;
     if (v.createdAt !== undefined && typeof v.createdAt !== 'string') return false;

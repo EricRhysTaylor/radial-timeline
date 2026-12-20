@@ -1,4 +1,5 @@
 import type { AIProviderId } from '../types';
+import { isCloudProvider } from '../cloudProviders';
 import bundledPricingFile from '../../../scripts/models/pricing.json';
 
 export type PricingSource = 'remote' | 'cache' | 'builtin';
@@ -90,7 +91,6 @@ function isFinitePositiveOrZero(value: unknown): value is number {
     return typeof value === 'number' && Number.isFinite(value) && value >= 0;
 }
 
-const VALID_PROVIDERS = new Set<string>(['openai', 'anthropic', 'google']);
 
 function isValidPromo(value: unknown): value is PromoPricing {
     if (!value || typeof value !== 'object') return false;
@@ -154,7 +154,7 @@ function isValidScheduledChange(value: unknown): value is ScheduledPricingChange
 function isValidPricingEntry(value: unknown): value is RawPricingEntry {
     if (!value || typeof value !== 'object') return false;
     const v = value as Record<string, unknown>;
-    if (typeof v.provider !== 'string' || !VALID_PROVIDERS.has(v.provider)) return false;
+    if (!isCloudProvider(v.provider)) return false;
     if (typeof v.modelId !== 'string' || !v.modelId.trim()) return false;
     if (!isFinitePositiveOrZero(v.inputPer1M)) return false;
     if (!isFinitePositiveOrZero(v.outputPer1M)) return false;

@@ -175,36 +175,34 @@
   pointer-events: none;
 }
 
-/* status header hover effect */
-.status-header-letter {
-  transition: transform 120ms ease, fill 120ms ease, text-decoration-color 120ms ease;
+/* Status letters change fill directly. Stage letters follow the user's palette. */
+:is(.status-header-letter, .stage-header-letter) {
+  transition-duration: 120ms;
   text-decoration: none;
+}
+
+.status-header-letter {
+  transition-property: transform, fill, text-decoration-color;
+}
+
+.stage-header-letter {
+  color: var(--text-normal);
+  fill: currentColor;
+  transition-property: transform, color, text-decoration-color;
+}
+
+.status-header:hover .status-header-letter,
+.stage-header:hover .stage-header-letter {
+  text-decoration: underline;
 }
 
 .status-header:hover .status-header-letter {
   transform: scale(1.05);
   fill: var(--rt-color-empty);
-  text-decoration: underline;
 }
 
-/* count inside any grid cell (bottom-right) */
-.radial-timeline-container .grid-cell-count {
-  fill: var(--rt-legacy-black);
-  font-size: 14px;
-  pointer-events: none;
-}
-
-/* icon color for Completed grid cells */
-.radial-timeline-container .completed-icon {
-  color: var(--rt-legacy-black);
-}
-
-/* stage header hover effect */
-.stage-header-letter {
-  color: var(--text-normal);
-  fill: currentColor;
-  transition: transform 120ms ease, color 120ms ease, text-decoration-color 120ms ease;
-  text-decoration: none;
+.stage-header:hover .stage-header-letter {
+  transform: scale(1.07);
 }
 
 .stage-header-letter[data-stage="zero"] {
@@ -223,29 +221,34 @@
   color: var(--rt-publishStageColors-Press, var(--rt-color-press));
 }
 
-.stage-header:hover .stage-header-letter {
-  transform: scale(1.07);
-  text-decoration: underline;
+/* Counts pass hits through to the cell. Completion symbols use currentColor. */
+.radial-timeline-container .grid-cell-count {
+  fill: var(--rt-legacy-black);
+  font-size: 14px;
+  pointer-events: none;
 }
 
-/* Grid arrows - direction indicators for stage progression */
+.radial-timeline-container .completed-icon {
+  color: var(--rt-legacy-black);
+}
+
 .rt-grid-arrow {
   color: var(--text-muted, #666666);
 }
 
-/* Completed stage arrows use publish stage colors */
-.rt-grid-arrow.rt-grid-arrow-complete[data-stage="zero"] {
+/* Only completed arrows carry a stage. They retain the base palette. */
+.rt-grid-arrow-complete[data-stage="zero"] {
   color: var(--rt-color-zero);
 }
 
-.rt-grid-arrow.rt-grid-arrow-complete[data-stage="author"] {
+.rt-grid-arrow-complete[data-stage="author"] {
   color: var(--rt-color-author);
 }
 
-.rt-grid-arrow.rt-grid-arrow-complete[data-stage="house"] {
+.rt-grid-arrow-complete[data-stage="house"] {
   color: var(--rt-color-house);
 }
 
-.rt-grid-arrow.rt-grid-arrow-complete[data-stage="press"] {
+.rt-grid-arrow-complete[data-stage="press"] {
   color: var(--rt-color-press);
 }

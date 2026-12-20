@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-10T19:02:38.026Z",
+  "generatedAt": "2026-12-20T06:46:54.470Z",
   "scoringModel": "rt-impact-v1",
   "scoringAxes": [
     "authorTrust",
@@ -78,7 +78,7 @@
     },
     {
       "file": "geminiApi.ts",
-      "finding": "createGeminiCache() has 2 callers in src/",
+      "finding": "createGeminiCache() has 3 callers in src/",
       "relatedFeatures": [
         "gemini-context-caching"
       ]

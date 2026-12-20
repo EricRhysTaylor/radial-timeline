@@ -26,6 +26,22 @@ import { bookStoryMaps, preferredStoryMap } from '../timetable/storyMapPaths';
 import { openWritingStudio } from '../writingStudio/openWritingStudio';
 import RadialTimelinePlugin from '../main';
 import { t, tCount } from '../i18n';
+import {
+    formatSessionClock,
+    formatSessionClockHms,
+    formatWritingSessionMode,
+    resolveWritingSessionStageSelection,
+    sessionHasWordGoal,
+    sessionUsesWordRing,
+    formatWordCount,
+    formatWritingSessionModeTitle,
+    formatIdleWritingSessionMeta,
+    formatCompletedSessionSummary,
+    getCountdownSegmentElapsedMs,
+    getSessionStatusDisplay,
+    getSessionProgressStep,
+    SESSION_PROGRESS_STEP_PERCENT
+} from './writingSessionDisplay';
 import type { SubplotAlignment, TimelineItem } from '../types';
 import { renderSvgFromString } from '../utils/svgDom';
 import { openOrRevealFileByPath } from '../utils/fileUtils';
@@ -75,7 +91,6 @@ import type {
     StructuralMoveHistoryEntry,
     WritingSessionMode,
     WritingSessionRecord,
-    WritingSessionStage,
     WritingSessionStagePreference,
     WritingSessionTargetMode
 } from '../types/settings';
@@ -93,22 +108,6 @@ import { listAuthorQueries } from '../utils/authorQueryComments';
 export const TIMELINE_VIEW_TYPE = "radial-timeline";
 const TIMELINE_REFRESH_DELAY_MS = 1000;
 const SAGA_SCOPE_OPTION = '__rt_saga__';
-const SESSION_PROGRESS_STEP_PERCENT = 5;
-const SESSION_SECONDS_DISPLAY_THRESHOLD_MS = 15 * 60 * 1000;
-
-type SessionClockUnit = 'min' | 'sec';
-
-interface SessionClockDisplay {
-    value: string;
-    unit: SessionClockUnit;
-    label: string;
-}
-
-interface SessionStatusDisplay {
-    headline: string;
-    detail: string;
-    tone: 'running' | 'paused' | 'complete';
-}
 
 // Namespace rule for Timeline view work:
 // - New Timeline chrome (legends, panels, badges, overlays, tooltips, controls) uses ert-timeline-*.
@@ -1399,25 +1398,6 @@ export class RadialTimelineView extends ItemView {
         await this.modeManager.switchMode(modeId as TimelineMode);
     }
 
-    private formatSessionClock(ms: number): string {
-        const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
-        const hours = Math.floor(totalSeconds / 3600);
-        const minutes = Math.floor((totalSeconds % 3600) / 60);
-        const seconds = totalSeconds % 60;
-        if (hours > 0) {
-            return `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-        }
-        return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-    }
-
-    private formatSessionClockHms(ms: number): string {
-        const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
-        const hours = Math.floor(totalSeconds / 3600);
-        const minutes = Math.floor((totalSeconds % 3600) / 60);
-        const seconds = totalSeconds % 60;
-        return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-    }
-
     /**
      * The book a saved session's feed post is filed under (sessionPostBookId):
      * the Book Manager book whose scenes took most of the session's time, else
@@ -1428,26 +1408,6 @@ export class RadialTimelineView extends ItemView {
      */
     private sessionPostBook(record: WritingSessionRecord): string | undefined {
         return sessionPostBookId(record, path => getBookIdForPath(this.plugin.settings.books, path));
-    }
-
-    private formatWritingSessionMode(mode: WritingSessionMode): string {
-        if (mode === 'drafting') return t('ui.timeLineView.modeFreshDraftingLower');
-        if (mode === 'revising') return t('ui.timeLineView.modeRevisionLower');
-        if (mode === 'editing') return t('ui.timeLineView.modeLineEditLower');
-        return t('ui.timeLineView.modePlanningLower');
-    }
-
-    private formatWritingSessionStage(stage: WritingSessionStage | WritingSessionStagePreference | undefined): string {
-        if (!stage || stage === 'auto') return t('ui.timeLineView.stageAuto');
-        return stage;
-    }
-
-    private resolveWritingSessionStageSelection(
-        mode: WritingSessionMode,
-        stage: WritingSessionStagePreference
-    ): WritingSessionStagePreference {
-        if (mode === 'drafting' && stage === 'auto') return 'Zero';
-        return stage;
     }
 
     /**
@@ -1461,140 +1421,17 @@ export class RadialTimelineView extends ItemView {
             && this.plugin.getWritingSessionService().isPostSessionsToFeedEnabled();
     }
 
-    private sessionHasWordGoal(active: ActiveWritingSession): boolean {
-        return (active.targetMode === 'words' || active.targetMode === 'both') && Boolean(active.goalWords);
-    }
-
-    // A countdown timer always owns the rings (center + tab): in "word + time"
-    // mode word progress starts at 0 and would render an empty arc, hiding the
-    // countdown entirely. Words drive the ring only when no timer is set.
-    private sessionUsesWordRing(active: ActiveWritingSession): boolean {
-        return this.sessionHasWordGoal(active) && !active.goalMinutes;
-    }
-
-    private formatWordCount(value: number): string {
-        return tCount('word', value);
-    }
-
-    private formatWritingSessionModeTitle(mode: WritingSessionMode): string {
-        if (mode === 'drafting') return t('ui.timeLineView.modeFreshDrafting');
-        if (mode === 'revising') return t('ui.timeLineView.modeRevision');
-        if (mode === 'editing') return t('ui.timeLineView.modeLineEdit');
-        return t('ui.timeLineView.modePlanning');
-    }
-
-    /** The idle panel's summary: "400 words + 40 min" over "Planning · Author". */
-    private formatIdleWritingSessionMeta(
-        goalMinutes: number,
-        goalWords: number,
-        targetMode: WritingSessionTargetMode,
-        mode: WritingSessionMode,
-        stage: WritingSessionStagePreference
-    ): { target: string; detail: string } {
-        const target = targetMode === 'time'
-            ? t('ui.timeLineView.minTarget', { minutes: goalMinutes })
-            : targetMode === 'words'
-                ? t('ui.timeLineView.wordTarget', { words: goalWords })
-                : t('ui.timeLineView.wordsPlusMinutes', { words: goalWords, minutes: goalMinutes });
-        return {
-            target,
-            detail: [this.formatWritingSessionModeTitle(mode), this.formatWritingSessionStage(stage)].join(' · '),
-        };
-    }
-
-    private formatCompletedSessionSummary(active: ActiveWritingSession, elapsedMs: number): string {
-        const minutes = Math.max(1, Math.round(elapsedMs / 60000));
-        const details = [
-            t('ui.timeLineView.minutesShort', { minutes }),
-            this.formatWritingSessionMode(active.mode),
-            active.bookTitle,
-        ].filter(Boolean).join(' ');
-        return t('ui.timeLineView.saveSessionPrompt', { details });
-    }
-
-    private getCountdownSegmentElapsedMs(active: ActiveWritingSession, elapsedMs: number): number {
-        if (!active.goalMinutes) return elapsedMs;
-        return Math.max(0, elapsedMs - (active.countdownSegmentStartElapsedMs ?? 0));
-    }
-
-    private formatSessionClockDisplay(ms: number, mode: 'countdown' | 'elapsed'): SessionClockDisplay {
-        const safeMs = Math.max(0, ms);
-        const showSeconds = mode === 'countdown'
-            ? safeMs <= SESSION_SECONDS_DISPLAY_THRESHOLD_MS
-            : safeMs < 60000;
-        if (showSeconds) {
-            const value = String(Math.max(0, Math.ceil(safeMs / 1000)));
-            return { value, unit: 'sec', label: t('ui.timeLineView.secondsShort', { seconds: value }) };
-        }
-        const minutes = mode === 'countdown'
-            ? Math.ceil(safeMs / 60000)
-            : Math.floor(safeMs / 60000);
-        const value = String(Math.max(0, minutes));
-        return { value, unit: 'min', label: t('ui.timeLineView.minutesShort', { minutes: value }) };
-    }
-
-    private getSessionStatusDisplay(active: ActiveWritingSession, elapsedMs: number): SessionStatusDisplay {
-        if (this.sessionUsesWordRing(active)) {
-            const typedWords = Math.max(0, Math.round(active.typedWords || 0));
-            const goalWords = Math.max(1, Math.round(active.goalWords || 1));
-            const detail = [
-                t('ui.timeLineView.wordsTyped', { typed: typedWords, goal: goalWords }),
-                t('ui.timeLineView.clockElapsed', { clock: this.formatSessionClockHms(elapsedMs) }),
-            ].join(' · ');
-            if (active.pausedAt) {
-                return { headline: active.idleAuto ? t('ui.timeLineView.idle') : t('ui.timeLineView.paused'), detail, tone: 'paused' };
-            }
-            return { headline: String(typedWords), detail, tone: 'running' };
-        }
-        const goalMs = active.goalMinutes ? active.goalMinutes * 60000 : undefined;
-        const countdownElapsedMs = this.getCountdownSegmentElapsedMs(active, elapsedMs);
-        const remainingMs = goalMs ? Math.max(0, goalMs - countdownElapsedMs) : undefined;
-        const clockDisplay = this.formatSessionClockDisplay(remainingMs ?? elapsedMs, goalMs ? 'countdown' : 'elapsed');
-        const wordsTyped = this.sessionHasWordGoal(active)
-            ? t('ui.timeLineView.wordsTyped', { typed: Math.max(0, Math.round(active.typedWords || 0)), goal: Math.max(1, Math.round(active.goalWords || 1)) }) // SAFE: live session readout — an unstarted session shows 0 typed, and the 1-word floor keeps the denominator non-zero
-            : '';
-        const withWordsTyped = (clockText: string): string => [clockText, wordsTyped].filter(Boolean).join(' · ');
-        if (goalMs && remainingMs === 0) {
-            return {
-                headline: t('ui.timeLineView.sessionComplete'),
-                detail: t('ui.timeLineView.sessionCompleteDetail'),
-                tone: 'complete',
-            };
-        }
-        if (active.pausedAt) {
-            return {
-                headline: active.idleAuto ? t('ui.timeLineView.idle') : t('ui.timeLineView.paused'),
-                detail: withWordsTyped(goalMs
-                    ? t('ui.timeLineView.clockLeft', { clock: clockDisplay.label })
-                    : t('ui.timeLineView.clockElapsed', { clock: clockDisplay.label })),
-                tone: 'paused',
-            };
-        }
-        return {
-            headline: clockDisplay.value,
-            detail: withWordsTyped(goalMs
-                ? t('ui.timeLineView.clockRemaining', { clock: clockDisplay.label })
-                : t('ui.timeLineView.clockElapsed', { clock: clockDisplay.label })),
-            tone: 'running',
-        };
-    }
-
-    private getSessionProgressStep(progress: number): number {
-        const clamped = Math.min(1, Math.max(0, progress));
-        return Math.round((clamped * 100) / SESSION_PROGRESS_STEP_PERCENT) * SESSION_PROGRESS_STEP_PERCENT;
-    }
-
     private getActiveSessionProgressStep(active: ActiveWritingSession, elapsedMs: number): number {
-        if (this.sessionUsesWordRing(active)) {
+        if (sessionUsesWordRing(active)) {
             const targetWords = Math.max(1, Math.round(active.goalWords || 1));
-            return this.getSessionProgressStep(Math.max(0, Math.round(active.typedWords || 0)) / targetWords);
+            return getSessionProgressStep(Math.max(0, Math.round(active.typedWords || 0)) / targetWords);
         }
         const targetMinutes = active.goalMinutes ?? this.plugin.getWritingSessionService().getDefaultGoalMinutes() ?? 120;
         const targetMs = Math.max(1, targetMinutes) * 60000;
         const progressElapsedMs = active.goalMinutes
-            ? this.getCountdownSegmentElapsedMs(active, elapsedMs)
+            ? getCountdownSegmentElapsedMs(active, elapsedMs)
             : elapsedMs;
-        return this.getSessionProgressStep(progressElapsedMs / targetMs);
+        return getSessionProgressStep(progressElapsedMs / targetMs);
     }
 
     private applySessionProgressClass(el: HTMLElement, progressStep: number | undefined): void {
@@ -1612,21 +1449,21 @@ export class RadialTimelineView extends ItemView {
             if (!dailyProgress.dailyTargetWords) {
                 return {
                     label: String(defaultGoalWords),
-                    detail: t('ui.timeLineView.idleStartWordTarget', { words: this.formatWordCount(defaultGoalWords) }),
+                    detail: t('ui.timeLineView.idleStartWordTarget', { words: formatWordCount(defaultGoalWords) }),
                     state: 'idle',
                 };
             }
             if (dailyProgress.remainingWords && dailyProgress.remainingWords > 0) {
                 return {
                     label: String(dailyProgress.remainingWords),
-                    detail: t('ui.timeLineView.idleStartWordsLeft', { words: this.formatWordCount(dailyProgress.remainingWords) }),
+                    detail: t('ui.timeLineView.idleStartWordsLeft', { words: formatWordCount(dailyProgress.remainingWords) }),
                     state: 'idle',
                 };
             }
             if (dailyProgress.sessionsCompleted > 0) {
                 return {
                     label: '',
-                    detail: t('ui.timeLineView.idleWordGoalComplete', { words: this.formatWordCount(dailyProgress.wordsLogged) }),
+                    detail: t('ui.timeLineView.idleWordGoalComplete', { words: formatWordCount(dailyProgress.wordsLogged) }),
                     state: 'idle',
                     renderIcon: true,
                     goalMet: true,
@@ -1634,7 +1471,7 @@ export class RadialTimelineView extends ItemView {
             }
             return {
                 label: String(dailyProgress.dailyTargetWords),
-                detail: t('ui.timeLineView.idleStartWordTarget', { words: this.formatWordCount(dailyProgress.dailyTargetWords) }),
+                detail: t('ui.timeLineView.idleStartWordTarget', { words: formatWordCount(dailyProgress.dailyTargetWords) }),
                 state: 'idle',
             };
         }
@@ -1673,14 +1510,14 @@ export class RadialTimelineView extends ItemView {
         const active = service.getActiveSession();
         if (!active) return this.getIdleSessionClockSnapshot();
         const elapsedMs = service.getActiveElapsedMs();
-        const display = this.getSessionStatusDisplay(active, elapsedMs);
+        const display = getSessionStatusDisplay(active, elapsedMs);
         return {
             label: display.tone === 'complete' ? t('ui.timeLineView.completeLabel') : display.headline,
             detail: active.pausedAt
                 ? (active.idleAuto
-                    ? t('ui.timeLineView.idleSessionDetail', { mode: this.formatWritingSessionMode(active.mode), detail: display.detail })
-                    : t('ui.timeLineView.pausedSessionDetail', { mode: this.formatWritingSessionMode(active.mode), detail: display.detail }))
-                : t('ui.timeLineView.activeSessionDetail', { mode: this.formatWritingSessionMode(active.mode), detail: display.detail }),
+                    ? t('ui.timeLineView.idleSessionDetail', { mode: formatWritingSessionMode(active.mode), detail: display.detail })
+                    : t('ui.timeLineView.pausedSessionDetail', { mode: formatWritingSessionMode(active.mode), detail: display.detail }))
+                : t('ui.timeLineView.activeSessionDetail', { mode: formatWritingSessionMode(active.mode), detail: display.detail }),
             state: active.pausedAt ? 'paused' : 'active',
             progressStep: this.getActiveSessionProgressStep(active, elapsedMs),
             pulseKey: display.tone === 'running' ? this.getSessionTitlePulseKey(active, elapsedMs) : undefined,
@@ -1750,7 +1587,7 @@ export class RadialTimelineView extends ItemView {
         const symbol = active.pausedAt
             ? (active.idleAuto ? 'dot' as const : undefined)
             : 'plus' as const;
-        if (this.sessionUsesWordRing(active)) {
+        if (sessionUsesWordRing(active)) {
             const goalWords = Math.max(1, Math.round(active.goalWords || 1));
             const typedWords = Math.max(0, Math.round(active.typedWords || 0));
             const elapsedProgress = Math.min(1, Math.max(0, typedWords / goalWords));
@@ -1767,7 +1604,7 @@ export class RadialTimelineView extends ItemView {
         const countdown = Boolean(active.goalMinutes);
         const targetMinutes = active.goalMinutes ?? service.getDefaultGoalMinutes() ?? 120;
         const targetMs = Math.max(1, targetMinutes) * 60000;
-        const timerElapsedMs = countdown ? this.getCountdownSegmentElapsedMs(active, elapsedMs) : elapsedMs;
+        const timerElapsedMs = countdown ? getCountdownSegmentElapsedMs(active, elapsedMs) : elapsedMs;
         const elapsedProgress = Math.min(1, Math.max(0, timerElapsedMs / targetMs));
         iconEl.empty();
         iconEl.appendChild(buildTabTimerDiscSvg({
@@ -1780,12 +1617,12 @@ export class RadialTimelineView extends ItemView {
     }
 
     private getSessionTitlePulseKey(active: ActiveWritingSession, elapsedMs: number): string {
-        if (this.sessionUsesWordRing(active)) {
+        if (sessionUsesWordRing(active)) {
             return `typed-words-${Math.max(0, Math.round(active.typedWords || 0))}`;
         }
         const goalMs = active.goalMinutes ? active.goalMinutes * 60000 : undefined;
         if (goalMs) {
-            const remainingMs = Math.max(0, goalMs - this.getCountdownSegmentElapsedMs(active, elapsedMs));
+            const remainingMs = Math.max(0, goalMs - getCountdownSegmentElapsedMs(active, elapsedMs));
             return `remaining-min-${Math.ceil(remainingMs / 60000)}`;
         }
         return `elapsed-min-${Math.floor(elapsedMs / 60000)}`;
@@ -2094,7 +1931,7 @@ export class RadialTimelineView extends ItemView {
         const introText = intro.createDiv({ cls: 'ert-timeline-session-panel__intro-copy' });
         const sessionSettings = service.getSettings();
         const defaultMode = sessionSettings.defaults.defaultMode;
-        const defaultStage = this.resolveWritingSessionStageSelection(defaultMode, sessionSettings.defaults.defaultStage ?? 'auto');
+        const defaultStage = resolveWritingSessionStageSelection(defaultMode, sessionSettings.defaults.defaultStage ?? 'auto');
         const defaultTargetMode = service.getDefaultTargetMode();
         introText.createDiv({
             cls: 'ert-timeline-session-panel__intro-title',
@@ -2106,7 +1943,7 @@ export class RadialTimelineView extends ItemView {
             cls: 'ert-timeline-session-panel__intro-time',
             text: `${dayStart.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} ${dayStart.toLocaleDateString([], { weekday: 'short' })}`,
         });
-        const initialMeta = this.formatIdleWritingSessionMeta(sessionGoalMinutes, sessionGoalWords, defaultTargetMode, defaultMode, defaultStage);
+        const initialMeta = formatIdleWritingSessionMeta(sessionGoalMinutes, sessionGoalWords, defaultTargetMode, defaultMode, defaultStage);
         const introTarget = introText.createDiv({ cls: 'ert-timeline-session-panel__intro-meta', text: initialMeta.target });
         const introDetail = introText.createDiv({ cls: 'ert-timeline-session-panel__intro-meta', text: initialMeta.detail });
         // Intentionally NO daily-progress strip ("140m logged · 100m over · 0w
@@ -2155,10 +1992,10 @@ export class RadialTimelineView extends ItemView {
                     await deskLamps.shareSession(session.id, lampBoxes.filter(entry => entry.box.checked).map(entry => entry.profileId));
                 }
                 const targets = [
-                    session.goalWords ? this.formatWordCount(session.goalWords) : undefined,
+                    session.goalWords ? formatWordCount(session.goalWords) : undefined,
                     session.goalMinutes ? t('ui.timeLineView.minutesShort', { minutes: session.goalMinutes }) : undefined,
                 ].filter(Boolean).join(' + ');
-                const modeLabel = this.formatWritingSessionMode(session.mode);
+                const modeLabel = formatWritingSessionMode(session.mode);
                 new Notice(targets
                     ? t('ui.timeLineView.startedSessionFor', { mode: modeLabel, targets })
                     : t('ui.timeLineView.startedSession', { mode: modeLabel }));
@@ -2228,7 +2065,7 @@ export class RadialTimelineView extends ItemView {
         modeRow.createDiv({ cls: 'ert-timeline-session-panel__label', text: t('ui.timeLineView.modeLabel') });
         modeSelect = modeRow.createEl('select', { cls: 'ert-input ert-input--md ert-timeline-session-panel__select' });
         (['drafting', 'revising', 'editing', 'planning'] as const).forEach(mode => {
-            const opt = modeSelect.createEl('option', { text: this.formatWritingSessionModeTitle(mode) });
+            const opt = modeSelect.createEl('option', { text: formatWritingSessionModeTitle(mode) });
             opt.value = mode;
         });
         modeSelect.value = defaultMode;
@@ -2309,7 +2146,7 @@ export class RadialTimelineView extends ItemView {
         updateIdleMeta = () => {
             const parsedMinutes = Number(goalInput.value);
             const parsedWords = Number(wordGoalInput.value);
-            const meta = this.formatIdleWritingSessionMeta(
+            const meta = formatIdleWritingSessionMeta(
                 Number.isFinite(parsedMinutes) && parsedMinutes > 0 ? Math.round(parsedMinutes) : sessionGoalMinutes,
                 Number.isFinite(parsedWords) && parsedWords > 0 ? Math.round(parsedWords) : sessionGoalWords,
                 (targetModeSelect.value as WritingSessionTargetMode) || 'time',
@@ -2365,7 +2202,7 @@ export class RadialTimelineView extends ItemView {
     private renderActiveWritingSessionPanel(panel: HTMLElement, active: ActiveWritingSession): void {
         const service = this.plugin.getWritingSessionService();
         const elapsedMs = service.getActiveElapsedMs();
-        const statusDisplay = this.getSessionStatusDisplay(active, elapsedMs);
+        const statusDisplay = getSessionStatusDisplay(active, elapsedMs);
         const clockProgressStep = this.getActiveSessionProgressStep(active, elapsedMs);
         panel.dataset.sessionRenderKey = this.getActiveWritingSessionPanelRenderKey(active, elapsedMs);
 
@@ -2450,7 +2287,7 @@ export class RadialTimelineView extends ItemView {
                     }
                     if (service.getActiveSession()?.id !== active.id) throw new Error('The writing session changed during the update. Reopen the save dialog.');
                     const record = await service.stop(completion);
-                    new Notice(t('ui.timeLineView.savedSession', { mode: this.formatWritingSessionMode(record.mode), clock: this.formatSessionClock(record.elapsedMs) }));
+                    new Notice(t('ui.timeLineView.savedSession', { mode: formatWritingSessionMode(record.mode), clock: formatSessionClock(record.elapsedMs) }));
                     if (feedShare.eligible && completion.postToFeed !== undefined) {
                         // Remember the toggle for the next save, then post.
                         // Posting is best-effort: the session is already saved.
@@ -2497,7 +2334,7 @@ export class RadialTimelineView extends ItemView {
     }
 
     private getActiveWritingSessionPanelRenderKey(active: ActiveWritingSession, elapsedMs: number): string {
-        const statusDisplay = this.getSessionStatusDisplay(active, elapsedMs);
+        const statusDisplay = getSessionStatusDisplay(active, elapsedMs);
         return [
             active.id,
             active.pausedAt ? (active.idleAuto ? 'idle' : 'paused') : 'running',
@@ -2522,13 +2359,13 @@ export class RadialTimelineView extends ItemView {
      */
     private getActiveWritingSessionPanelClockParts(active: ActiveWritingSession, elapsedMs: number): string[] {
         const goalMs = active.goalMinutes ? active.goalMinutes * 60000 : undefined;
-        const countdownElapsedMs = this.getCountdownSegmentElapsedMs(active, elapsedMs);
+        const countdownElapsedMs = getCountdownSegmentElapsedMs(active, elapsedMs);
         const remainingMs = goalMs ? Math.max(0, goalMs - countdownElapsedMs) : undefined;
-        const statusDisplay = this.getSessionStatusDisplay(active, elapsedMs);
+        const statusDisplay = getSessionStatusDisplay(active, elapsedMs);
         if (statusDisplay.tone === 'complete') {
-            return [this.formatCompletedSessionSummary(active, elapsedMs)];
+            return [formatCompletedSessionSummary(active, elapsedMs)];
         }
-        if (this.sessionHasWordGoal(active)) {
+        if (sessionHasWordGoal(active)) {
             const typedWords = Math.max(0, Math.round(active.typedWords || 0));
             const goalWords = Math.max(1, Math.round(active.goalWords || 1));
             const minutes = remainingMs !== undefined
@@ -2539,7 +2376,7 @@ export class RadialTimelineView extends ItemView {
                 t('ui.timeLineView.compactWordClockMinutes', { minutes }),
             ];
         }
-        return [this.formatSessionClockHms(remainingMs ?? elapsedMs)];
+        return [formatSessionClockHms(remainingMs ?? elapsedMs)];
     }
 
     /** Write the clock's parts, updating the spans in place while their number holds. */
@@ -2565,7 +2402,7 @@ export class RadialTimelineView extends ItemView {
         const clockValue = panel.querySelector<HTMLElement>('.ert-timeline-session-panel__clock-value');
         if (!clock || !clockValue) return false;
 
-        const statusDisplay = this.getSessionStatusDisplay(active, elapsedMs);
+        const statusDisplay = getSessionStatusDisplay(active, elapsedMs);
         const clockProgressStep = this.getActiveSessionProgressStep(active, elapsedMs);
         clock.classList.toggle('is-running', statusDisplay.tone === 'running');
         clock.classList.toggle('is-paused', statusDisplay.tone === 'paused');
@@ -2608,7 +2445,7 @@ export class RadialTimelineView extends ItemView {
     private getSessionRingRenderKey(active: ActiveWritingSession, elapsedMs: number, targetMinutes: number): string {
         const targetMs = Math.max(1, targetMinutes) * 60000;
         const clampedElapsedMs = Math.min(targetMs, Math.max(0, elapsedMs));
-        const timeKey = this.sessionUsesWordRing(active)
+        const timeKey = sessionUsesWordRing(active)
             ? `typed-words-${Math.min(Math.round(active.goalWords || 0), Math.max(0, Math.round(active.typedWords || 0)))}`
             : `elapsed-second-${Math.floor(clampedElapsedMs / 1000)}`;
         return [
@@ -2639,10 +2476,10 @@ export class RadialTimelineView extends ItemView {
         const service = this.plugin.getWritingSessionService();
         const active = service.getActiveSession();
         const elapsedMs = active ? service.getActiveElapsedMs() : 0;
-        const usesWordRing = active ? this.sessionUsesWordRing(active) : false;
+        const usesWordRing = active ? sessionUsesWordRing(active) : false;
         const targetMinutes = active?.goalMinutes ?? service.getDefaultGoalMinutes() ?? 120;
         const timerElapsedMs = active?.goalMinutes
-            ? this.getCountdownSegmentElapsedMs(active, elapsedMs)
+            ? getCountdownSegmentElapsedMs(active, elapsedMs)
             : elapsedMs;
         const renderKey = active
             ? this.getSessionRingRenderKey(active, timerElapsedMs, targetMinutes)

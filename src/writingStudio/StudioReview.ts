@@ -3,9 +3,10 @@ import { App, Component, Menu, Notice, TFile, setIcon, getFrontMatterInfo } from
 import { isOpaqueSceneId } from '../utils/sceneIds';
 import { stripEditorialistReviewBlocks } from '../utils/manuscriptSanitize';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
-import { action, markDialog, passDialog, previewDialog, removeDialog, revisionButtons, summaryDialog, type RevisionActions } from './reviewDialogs';
+import { action, markDialog, passDialog, previewDialog, removeDialog, summaryDialog, type RevisionActions } from './reviewDialogs';
 import { checkSource, type CheckedItem } from './reviewSource';
 import { reviewReference, firstRevision, summarizePass, type ReviewPass, decided, decisionFor, isClosed, type ReviewMark, type StudioItem, type MarkKind, type Passage } from './reviewModel';
+import { passageBar } from './passageBar';
 import { proseMap } from './reviewRanges';
 import { editorialist, label, report, ReviewStore } from './reviewStore';
 import type { StudioBook, StudioScene } from './studioModel';
@@ -30,6 +31,29 @@ interface ReviewHost {
     refresh: () => void;
     jump: (index: number) => void;
     panel: (open: boolean) => void;
+}
+
+type MenuEntry = [string, string, () => void];
+
+function menuButton(parent: HTMLElement, key: string, icon: string, populate: (menu: Menu) => void, showText = false) {
+    const button = action(parent, key, () => {
+        const menu = new Menu();
+        populate(menu);
+        const rect = button.getBoundingClientRect();
+        menu.showAtPosition({ x: rect.right, y: rect.bottom, left: true }, button.ownerDocument);
+    });
+    button.setAttribute('aria-haspopup', 'menu');
+    setIcon(button, icon);
+    if (showText) return button.createSpan({ text: label(key) });
+    setAccessibleLabel(button, label(key));
+    setTooltip(button, label(key));
+    return button;
+}
+
+function moreButton(parent: HTMLElement, key: string, entries: MenuEntry[]) {
+    menuButton(parent, key, 'ellipsis', menu => {
+        for (const [name, icon, run] of entries) menu.addItem(item => item.setTitle(label(name)).setIcon(icon).onClick(run));
+    });
 }
 
 const blank = { quote: '', prefix: '', suffix: '' };
@@ -68,9 +92,10 @@ export class StudioReview extends Component {
             this.timer = window.setTimeout(() => this.selection(), 180);
         });
         this.registerDomEvent(doc, 'keydown', (event: KeyboardEvent) => {
-            if (event.key === 'Escape') { this.dismiss(); this.attaching = ''; }
+            if (event.key === 'Escape') { window.clearTimeout(this.timer); this.dismiss(); this.attaching = ''; }
         });
         this.registerDomEvent(this.host.text.parentElement!, 'scroll', () => this.dismiss());
+        this.registerDomEvent(this.host.text.win, 'resize', () => this.dismiss());
         this.registerEvent(this.app.workspace.on('active-leaf-change', leaf => {
             if (this.host.enabled() && leaf?.view.containerEl.contains(this.host.text)) void this.sync();
             else this.dismiss();
@@ -213,9 +238,13 @@ export class StudioReview extends Component {
         const selected = this.selected();
         if (!selected) return;
         const { scene, anchor, range, position } = selected;
-        const box = range.getClientRects()[range.getClientRects().length - 1];
-        if (!box) return;
-        const bar = setAccessibleLabel(this.host.text.ownerDocument.body.createDiv({ cls: 'ert-review-bar', attr: { role: 'toolbar' } }), label('selection'));
+        const box = range.getBoundingClientRect();
+        const pane = this.host.text.parentElement!.getBoundingClientRect();
+        const top = Math.max(pane.top, this.host.head.getBoundingClientRect().bottom);
+        if (!box.height || box.bottom <= top || box.top >= pane.bottom) return;
+        const doc = this.host.text.ownerDocument;
+        const bar = setAccessibleLabel(doc.win.createDiv({ cls: 'ert-review-bar', attr: { role: 'toolbar' } }), label('selection'));
+        doc.body.appendChild(bar);
         this.toolbar = bar;
         bar.onmousedown = event => event.preventDefault();
         if (this.attaching) {
@@ -229,14 +258,29 @@ export class StudioReview extends Component {
                 }).then(() => { this.attaching = ''; }).catch(report);
             }, true);
         } else {
-            for (const kind of ['comment', 'question', 'edit', 'reference'] as const) {
-                action(bar, kind, () => this.compose(scene, kind, anchor, position));
+            for (const [kind, icon] of [['comment', 'message-square'], ['question', 'circle-help'], ['edit', 'pencil'], ['reference', 'bookmark']] as const) {
+                const button = action(bar, kind, () => this.compose(scene, kind, anchor, position));
+                setIcon(button, icon);
+                button.createSpan({ text: label(kind) });
             }
         }
-        action(bar, 'cancel', () => { this.dismiss(); this.attaching = ''; });
-        const win = bar.win;
-        const x = Math.max(8, Math.min(box.left, win.innerWidth - bar.offsetWidth - 8));
-        const y = box.bottom + 8 + bar.offsetHeight < win.innerHeight ? box.bottom + 8 : box.top - bar.offsetHeight - 8;
+        const cancel = action(bar, 'cancel', () => { this.dismiss(); this.attaching = ''; });
+        setIcon(cancel, 'x');
+        cancel.addClass('ert-review-dismiss');
+        setAccessibleLabel(cancel, label('cancel'));
+        setTooltip(cancel, label('cancel'));
+        const bounds = { top, bottom: Math.min(pane.bottom, bar.win.innerHeight), left: Math.max(0, pane.left), right: Math.min(pane.right, bar.win.innerWidth) };
+        const width = bounds.right - bounds.left - 16;
+        if (!this.attaching && bar.scrollWidth > width) {
+            for (const button of bar.querySelectorAll<HTMLButtonElement>('button:not(.ert-review-dismiss)')) {
+                const text = button.textContent ?? '';
+                button.querySelector('span')?.remove();
+                setAccessibleLabel(button, text);
+                setTooltip(button, text);
+            }
+        }
+        bar.style.setProperty('--ert-review-width', width + 'px'); // SAFE: constrain controls to the reading pane.
+        const { x, y } = passageBar(box, bounds, bar.offsetWidth, bar.offsetHeight);
         bar.style.setProperty('--ert-review-x', x + 'px'); // SAFE: place the toolbar beside the selection.
         bar.style.setProperty('--ert-review-y', Math.max(8, y) + 'px'); // SAFE: keep it in the viewport.
     }
@@ -400,7 +444,7 @@ export class StudioReview extends Component {
     }
 
     private alertButton?: HTMLButtonElement;
-    private readersButton?: HTMLButtonElement;
+    private feedbackLabel?: HTMLElement;
 
     readerAlert(location: HTMLElement) {
         const button = location.createEl('button', { cls: 'clickable-icon ert-studio__reader-alert', attr: { type: 'button', 'data-studio-control': 'replies' } });
@@ -422,7 +466,8 @@ export class StudioReview extends Component {
             this.alertButton.toggle(count > 0);
             this.alertButton.setText(count ? label('readerNewInbox', { count }) : '');
         }
-        this.readersButton?.setText(count ? label('readerUnread', { count }) : label('readers'));
+        this.feedbackLabel?.setText(count ? label('feedbackCount', { count }) : label('getFeedback'));
+        this.feedbackLabel?.toggleClass('ert-reader-new', count > 0);
     }
 
     private async checkReaders(force = false) {
@@ -576,13 +621,7 @@ export class StudioReview extends Component {
             action(el, 'retry', () => { void this.loadBook(); });
             return;
         }
-        const line = (parent: HTMLElement) => parent.createDiv({ cls: 'ert-review-actions' });
-        const select = (parent: HTMLElement, name: string, options: string[][], value: string, change: (s: string) => void) => {
-            const dropdown = setAccessibleLabel(parent.createEl('select', { cls: 'dropdown ert-review-select' }), label(name));
-            for (const [id, text] of options) dropdown.createEl('option', { value: id, text });
-            dropdown.value = value;
-            dropdown.onchange = () => change(dropdown.value);
-        };
+        const line = (parent: HTMLElement) => parent.createDiv({ cls: 'ert-review-line' });
         const reset = () => {
             this.active = this.tag = this.attaching = '';
             this.pendingFocus = undefined;
@@ -600,90 +639,117 @@ export class StudioReview extends Component {
             });
             reset();
         });
-        const open = this.ordered().filter(m => !isClosed(m));
+        const ordered = this.ordered();
+        const open = ordered.filter(m => !isClosed(m));
         const finished = pass.finishedAt !== undefined;
-        el.createDiv({ cls: 'ert-studio__card-kicker', text: label(finished ? 'finished' : 'pass') + ' · ' + label('total', { count: open.length }) });
-        const passRow = line(el);
-        passRow.addClass('ert-review-pass');
-        select(passRow, 'pass', book.passes.map(p => [p.id, p.title]), pass.id, id => {
-            if (!this.sending) void this.store.change((_, b) => { b.current = id; }).then(reset).catch(report);
-        });
-
-        const menu = (parent: HTMLElement, entries: Array<[string, string, () => void]>) => {
-            const more = action(parent, 'other', () => {
-                const popup = new Menu();
-                for (const [key, icon, run] of entries) popup.addItem(item => item.setTitle(label(key)).setIcon(icon).onClick(run));
-                const rect = more.getBoundingClientRect();
-                popup.showAtPosition({ x: rect.left, y: rect.bottom });
-            });
-            setIcon(more, 'ellipsis');
-            setTooltip(more, label('other'));
-        };
-        for (const [key, icon] of [['rename', 'settings'], ['newPass', 'plus']]) {
-            const button = action(passRow, key, () => settings(key === 'newPass'));
-            setIcon(button, icon);
-            setTooltip(button, label(key));
-        }
-        const capture = line(el);
-        const word = line(el);
         const revisions = this.revisions(pass);
-        const exportCopy = revisions.word;
-        this.readersButton = action(word, 'readers', () => { void this.readers(pass).catch(report); });
-        this.showUnread(this.unread);
-        if (!this.readerTimer) this.readerTimer = window.setTimeout(() => {
-            this.readerTimer = 0;
-            void this.checkReaders();
-        }, 900);
-        if (revisions.ai) action(word, 'aiEditor', revisions.ai);
-        if (exportCopy) action(word, 'wordExport', exportCopy);
-        action(word, 'wordReturn', () => importWord(this.host.plugin, this.host.folder()));
-        const footer = line(el);
-        footer.addClass('ert-review-footer');
+        const panel = el.createDiv({ cls: 'ert-review-pass' });
+        const heading = line(panel);
+        heading.createSpan({ cls: 'ert-studio__card-kicker', text: label(finished ? 'finished' : 'pass') });
+        const entries: MenuEntry[] = [
+            ['rename', 'settings', () => settings(false)],
+            ['newPass', 'plus', () => settings(true)],
+        ];
+        if (!finished && open.some(m => !m.receipt && m.kind !== 'reference')) {
+            entries.push(['send', 'send', () => { void this.preview(pass.id).catch(report); }]);
+        }
+        if (pass.marks.some(m => m.receipt)) entries.push(['sync', 'refresh-cw', () => {
+            if (!editorialist(this.app)) new Notice(label('install'));
+            else void this.sync();
+        }]);
+        if (finished && revisions.begin && revisions.resume) entries.push(['continueRevisions', 'arrow-right', revisions.resume]);
+        moreButton(heading, 'passActions', entries);
+        const dropdown = setAccessibleLabel(panel.createEl('select', { cls: 'dropdown ert-review-select' }), label('pass'));
+        for (const p of book.passes) dropdown.createEl('option', { value: p.id, text: p.title });
+        dropdown.value = pass.id;
+        dropdown.onchange = () => {
+            const id = dropdown.value;
+            if (!this.sending) void this.store.change((_, b) => { b.current = id; }).then(reset).catch(report);
+        };
+
+        const capture = line(panel);
+        const footer = el.createDiv({ cls: 'ert-review-footer' });
         if (finished) {
-            revisionButtons(footer, revisions);
             action(capture, 'summary', () => this.summary(pass));
+            if (revisions.begin) action(footer, 'begin', revisions.begin, true);
+            else if (revisions.resume) action(footer, 'continueRevisions', revisions.resume, true);
         } else {
             action(capture, 'add', () => {
                 const selected = this.selected();
                 if (selected) this.compose(selected.scene, 'comment', selected.anchor, selected.position);
                 else this.compose(current, 'comment');
-            }, true);
+            });
             action(footer, 'finish', () => { void this.finish(pass).catch(report); }, true);
         }
-        if (open.length) action(capture, 'next', () => {
-            const list = open.filter(m => (!this.local || this.sceneFor(m) === current) && (!this.tag || m.tags.includes(this.tag)));
-            if (!list.length) return;
-            this.closed = false;
-            this.focus(list[(list.findIndex(m => m.id === this.active) + 1) % list.length]);
-        });
-        if (!pass.marks.length) { el.createEl('p', { text: label(finished ? 'noWork' : 'empty') }); return; }
-        const filters = line(el);
-        select(filters, 'wholeBook', [['book', label('wholeBook')], ['scene', label('thisScene')]], this.local ? 'scene' : 'book', v => {
-            this.local = v === 'scene'; this.host.refresh();
-        });
-        select(filters, 'resolved', [['open', label('open')], ['resolved', label('resolved')]], this.closed ? 'resolved' : 'open', v => {
-            this.closed = v === 'resolved'; this.host.refresh();
-        });
+        this.feedbackLabel = menuButton(capture, 'getFeedback', 'chevron-down', menu => {
+            menu.addItem(item => item.setTitle(this.unread ? label('readerUnread', { count: this.unread }) : label('readers'))
+                .setIcon('users').onClick(() => { void this.readers(pass).catch(report); }));
+            const { ai, word } = revisions;
+            if (ai) menu.addItem(item => item.setTitle(label('aiEditor')).setIcon('sparkles').onClick(ai));
+            menu.addSeparator();
+            if (word) menu.addItem(item => item.setTitle(label('wordExport')).setIcon('file-output').onClick(word));
+            menu.addItem(item => item.setTitle(label('wordReturn')).setIcon('file-input')
+                .onClick(() => importWord(this.host.plugin, this.host.folder())));
+        }, true);
+        this.showUnread(this.unread);
+        if (!this.readerTimer) this.readerTimer = window.setTimeout(() => {
+            this.readerTimer = 0;
+            void this.checkReaders();
+        }, 900);
+
         const tags = [...new Set(pass.marks.flatMap(m => m.tags))].sort();
         if (!tags.includes(this.tag)) this.tag = '';
-        if (tags.length) select(filters, 'allTags', [[ '', label('allTags') ], ...tags.map(tag => [tag, tag])], this.tag, v => {
-            this.tag = v; this.host.refresh();
-        });
-        const send = line(el);
-        if (!finished && open.some(m => !m.receipt && m.kind !== 'reference')) action(send, 'send', () => { void this.preview(pass.id).catch(report); });
-        if (pass.marks.some(m => m.receipt)) action(send, 'sync', () => {
-            if (!editorialist(this.app)) new Notice(label('install'));
-            else void this.sync();
-        });
-        const visible = this.ordered().filter(m => isClosed(m) === this.closed && (!this.local || this.sceneFor(m) === current) && (!this.tag || m.tags.includes(this.tag)));
-        if (!visible.length) el.createEl('p', { text: label('noNotes') });
+        const matches = (m: ReviewMark) => (!this.local || this.sceneFor(m) === current) && (!this.tag || m.tags.includes(this.tag));
+        const filtered = ordered.filter(matches);
+        const pending = filtered.filter(m => !isClosed(m));
+        if (pass.marks.length) {
+            const filters = line(el);
+            filters.addClass('ert-review-scope');
+            for (const closed of [false, true]) {
+                const key = closed ? 'resolved' : 'open';
+                const button = action(filters, key, () => { this.closed = closed; this.host.refresh(); });
+                button.setAttribute('aria-pressed', String(this.closed === closed));
+                button.createSpan({ text: String(closed ? filtered.length - pending.length : pending.length) });
+            }
+            menuButton(filters, 'filterMarks', 'list-filter', menu => {
+                for (const local of [false, true]) menu.addItem(item => item.setTitle(label(local ? 'thisScene' : 'wholeBook'))
+                    .setChecked(this.local === local).onClick(() => { this.local = local; this.host.refresh(); }));
+                if (tags.length) {
+                    menu.addSeparator();
+                    for (const tag of ['', ...tags]) menu.addItem(item => item.setTitle(tag || label('allTags'))
+                        .setChecked(this.tag === tag).onClick(() => { this.tag = tag; this.host.refresh(); }));
+                }
+            });
+            const next = action(filters, 'next', () => {
+                this.closed = false;
+                this.focus(pending[(pending.findIndex(m => m.id === this.active) + 1) % pending.length]);
+            });
+            next.disabled = !pending.length;
+            setIcon(next, 'arrow-down');
+            setAccessibleLabel(next, label('next'));
+            setTooltip(next, label('next'));
+            if (this.local || this.tag) {
+                const active = line(el);
+                active.createSpan({ text: [this.local && label('thisScene'), this.tag].filter(Boolean).join(' · ') });
+                const clear = action(active, 'clearFilter', () => { this.local = false; this.tag = ''; this.host.refresh(); });
+                setIcon(clear, 'x');
+                setAccessibleLabel(clear, label('clearFilter'));
+                setTooltip(clear, label('clearFilter'));
+            }
+        }
+        const visible = this.closed ? filtered.filter(isClosed) : pending;
+        if (!visible.length) el.createEl('p', { text: label(pass.marks.length ? 'noNotes' : finished ? 'noWork' : 'empty') });
         for (const mark of visible) {
             const scene = this.sceneFor(mark);
             const card = el.createDiv({ cls: 'ert-review-card' });
             card.toggleClass('is-active', mark.id === this.active);
-            const jump = action(card, 'jump', () => this.focus(mark));
+            const head = line(card);
+            const jump = action(head, 'jump', () => this.focus(mark));
+            jump.empty();
             jump.addClass('ert-review-jump');
-            jump.setText((this.closed ? '' : (open.indexOf(mark) + 1) + ' · ') + label(mark.kind) + ' · ' + (scene?.title ?? mark.path));
+            jump.createSpan({ text: (this.closed ? '' : (open.indexOf(mark) + 1) + ' · ') + label(mark.kind) });
+            jump.createSpan({ text: scene?.title ?? mark.path });
+            setTooltip(jump, label('jump'));
             if (!this.closed && (!scene || this.invalid.has(mark.id))) card.createEl('strong', { text: label('missing') });
             if (mark.quote) card.createEl('blockquote', { text: mark.quote });
             if (mark.replacement) card.createDiv({ cls: 'ert-review-revised', text: mark.replacement });
@@ -691,52 +757,47 @@ export class StudioReview extends Component {
             if (mark.note) card.createDiv({ text: reference?.label ?? mark.note });
             if (mark.tags.length) card.createEl('small', { text: mark.tags.join(' · ') });
             const row = line(card);
+            const resolution = () => {
+                action(row, mark.resolved ? 'reopen' : mark.receipt ? 'resolveHere' : 'resolve', () => {
+                    void this.update(marks => {
+                        const entry = marks.find(m => m.id === mark.id);
+                        if (entry) entry.resolved = !entry.resolved;
+                    }).catch(report);
+                }).addClass('ert-review-resolution');
+            };
             if (mark.thread?.length) {
                 const thread = action(row, 'thread', () => this.conversation(pass, mark));
                 thread.setText(label('thread') + ' · ' + mark.thread.length);
             }
             if (mark.receipt) {
                 const receipt = mark.receipt;
-                row.createSpan({ text: label(mark.decision || 'linked') });
+                head.createSpan({ text: label(mark.decision || 'linked') });
                 const bridge = editorialist(this.app);
                 const unavailable = bridge?.isCleaned?.(receipt) || mark.decision === 'unavailable' || mark.decision === 'cleaned' || !bridge;
-                if ((unavailable || mark.resolved) && !decided(mark.decision)) {
-                    action(row, mark.resolved ? 'reopen' : 'resolveHere', () => {
-                        void this.update(marks => {
-                            const entry = marks.find(m => m.id === mark.id);
-                            if (entry) entry.resolved = !entry.resolved;
-                        }).catch(report);
-                    });
-                }
                 if (!unavailable) action(row, 'source', () => {
                     const bridge = editorialist(this.app);
                     if (bridge) void bridge.open(receipt, this.item(mark)).catch(report);
                     else new Notice(label('install'));
                 });
+                if ((unavailable || mark.resolved) && !decided(mark.decision)) resolution();
             } else {
                 if (reference) action(row, 'jumpLink', () => {
                     const link = reference.target;
                     if (this.app.metadataCache.getFirstLinkpathDest(link.split('#')[0], mark.path)) void this.app.workspace.openLinkText(link, mark.path, true);
                     else new Notice(label('unavailable'));
                 });
-                action(row, mark.resolved ? 'reopen' : 'resolve', () => {
-                    void this.update(marks => {
-                        const entry = marks.find(m => m.id === mark.id);
-                        if (entry) entry.resolved = !entry.resolved;
-                    }).catch(report);
-                });
-                action(row, 'revise', () => this.edit(mark));
-                const entries: Array<[string, string, () => void]> = [];
-                if (mark.quote) entries.push(['newLocation', 'link', () => {
+                resolution();
+                const noteActions: MenuEntry[] = [['revise', 'pencil', () => this.edit(mark)]];
+                if (mark.quote) noteActions.push(['newLocation', 'link', () => {
                     this.attaching = mark.id;
                     this.host.panel(false);
                     new Notice(label('relink'));
                 }]);
-                entries.push(['remove', 'trash', () => removeDialog(this.app, () => this.update(marks => {
+                noteActions.push(['remove', 'trash', () => removeDialog(this.app, () => this.update(marks => {
                     const i = marks.findIndex(m => m.id === mark.id);
                     if (i >= 0) marks.splice(i, 1);
                 }))]);
-                menu(row, entries);
+                moreButton(head, 'markActions', noteActions);
             }
         }
         el.appendChild(footer);

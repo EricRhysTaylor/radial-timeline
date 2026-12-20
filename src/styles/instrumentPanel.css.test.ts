@@ -321,6 +321,30 @@ describe('Instrument Panel scope and page previews', () => {
         }
     });
 
+    it('keeps Studio timing actions with their facts and the source action in the footer', () => {
+        const card = cascadeNode('div', 'ert-studio__scene-details');
+        const timing = cascadeNode('div', 'ert-studio__timing');
+        const edit = cascadeNode('button', 'ert-studio__edit-time');
+        const footer = cascadeNode('div', 'ert-studio__source-footer');
+        expect(cascade([card, timing, edit], ['background', 'box-shadow']).won).toEqual({
+            background: 'transparent', 'box-shadow': 'none',
+        });
+        expect(cascade([card, footer], ['position', 'margin-top']).won).toEqual({
+            position: 'sticky', 'margin-top': 'auto',
+        });
+    });
+
+    it('sizes the Studio wheel against its panel and leaves a scrollable contents list', () => {
+        const panel = cascadeNode('div', 'ert-studio__nav-panel');
+        const wheel = cascadeNode('div', 'ert-studio__wheel');
+        const list = cascadeNode('div', 'ert-studio__contents');
+        expect(cascade([panel], ['container']).won.container).toBe('studio-navigation / size');
+        expect(cascade([panel, wheel], ['width']).won.width).toContain('cqh');
+        expect(cascade([panel, list], ['overflow-y', 'min-height']).won).toEqual({
+            'overflow-y': 'auto', 'min-height': '8em',
+        });
+    });
+
     it('distinguishes the current chapter from the scene marked as the reading location', () => {
         const studio = cascadeNode('div', 'ert-studio');
         const chapter = cascadeNode('button', 'ert-studio__contents-link', 'ert-studio__contents-link--chapter', 'is-current');

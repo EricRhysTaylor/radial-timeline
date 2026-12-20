@@ -46,7 +46,9 @@
 }
 
 .ert-studio__nav-panel {
+  container: studio-navigation / size;
   display: flex;
+  overflow-y: auto;
   flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
@@ -61,7 +63,7 @@
 
 .ert-studio__wheel {
   flex: none;
-  max-width: 300px;
+  width: min(100%, clamp(110px, 33cqh, 275px));
   margin: 0 auto;
 }
 
@@ -130,8 +132,7 @@
   font-size: 22px;
 }
 
-/* Exactly three lines, each cut rather than wrapped, so the hover caption
-   replaces the resting one without moving the contents below. */
+/* Keep the wheel caption on three lines so hovering never moves Contents. */
 .ert-studio__caption,
 .ert-studio__synopsis {
   line-height: 1.5;
@@ -143,8 +144,11 @@
   display: flex;
   gap: var(--size-4-2);
   align-items: baseline;
-  height: 4.6em;
-  margin: var(--size-4-3) var(--size-2-1) 0;
+  margin-top: var(--size-4-2);
+  padding: var(--size-4-2);
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
   font-size: var(--font-ui-smaller);
 }
 
@@ -189,6 +193,11 @@
 
 .ert-studio__caption-title {
   color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+
+.ert-studio__caption-quiet {
+  color: var(--text-muted);
 }
 
 /* ── Contents ────────────────────────────────────────────────────────── */
@@ -208,16 +217,16 @@
 }
 
 .ert-studio__contents {
-  --ert-studio-fade: var(--size-4-12);
+  --ert-studio-fade: var(--size-4-5);
   flex: 1 1 auto;
-  margin-top: var(--size-4-3);
+  min-height: 8em;
+  margin-top: var(--size-4-2);
   padding-bottom: var(--ert-studio-fade);
-  border-top: 1px solid var(--background-modifier-border-hover);
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
 
-/* Sticky headers fade to clear so rows dim as they slide underneath. */
+/* Keep navigation labels visible while their columns scroll. */
 .ert-studio__contents-heading,
 .ert-studio__head {
   position: sticky;
@@ -239,10 +248,10 @@
 
 .ert-studio__contents-heading {
   z-index: 1;
-  padding: var(--size-4-3) 0 var(--ert-studio-fade);
-  background: linear-gradient(to bottom,
-    var(--background-primary) calc(100% - var(--ert-studio-fade) + var(--size-2-3)),
-    transparent 100%);
+  padding: var(--size-4-2) 0;
+  border-bottom: 1px solid var(--ert-panel-border);
+  color: var(--text-muted);
+  background: var(--background-primary);
   margin: 0;
 }
 
@@ -259,7 +268,7 @@
 
 .ert-studio__toc-act-head {
   gap: var(--size-4-2);
-  margin: var(--size-4-2) 0 var(--size-2-2);
+  margin: var(--size-4-3) 0 var(--size-2-2);
   letter-spacing: 0.1em;
   color: var(--text-muted);
 }
@@ -332,7 +341,7 @@
   align-items: baseline;
   width: 100%;
   height: auto;
-  padding: var(--size-2-1) var(--size-2-3);
+  padding: var(--size-2-2) var(--size-2-3);
   border: none;
   border-radius: var(--radius-s);
   background: transparent;
@@ -370,11 +379,25 @@
   color: var(--ert-studio-scene-color);
 }
 
-.ert-studio__caption-quiet,
 .ert-studio__contents-num,
 .ert-studio__toc-count,
 .ert-studio__facts dt {
-  color: var(--text-faint);
+  color: var(--text-muted);
+}
+
+.ert-studio__contents-link[aria-current="location"] .ert-studio__contents-name {
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+
+.ert-studio__contents-num {
+  text-align: end;
+}
+
+.ert-studio__toc-beat .ert-studio__toc-icon {
+  width: 1.8em;
+  justify-content: flex-end;
+  font-size: var(--ert-control-font-size);
 }
 
 .ert-studio__contents-name {
@@ -402,9 +425,9 @@
 
 .ert-studio__toc-beat {
   font-size: var(--font-ui-smaller);
-  gap: var(--size-2-3);
+  gap: var(--size-4-2);
   padding: var(--size-2-1) var(--size-2-3);
-  color: var(--text-faint);
+  color: var(--text-muted);
   font-style: italic;
 }
 
@@ -767,8 +790,35 @@
   border-inline-start: 1px solid var(--ert-panel-border);
 }
 
+.ert-studio__scene-details {
+  /* Each fact list uses the card width, including the inset timing section. */
+  container-type: inline-size;
+  --ert-scene-label-width: min(45cqi, 6.5em);
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.ert-studio__scene-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--size-4-1);
+}
+
+.ert-studio__scene-details .ert-studio__card-kicker {
+  color: var(--rt-max-publish-stage-color);
+}
+
+.ert-studio__scene-details .ert-studio__card-label {
+  color: var(--text-muted);
+}
+
 .ert-studio__card-title {
   margin: var(--size-2-2) 0 var(--size-4-3);
+  padding-bottom: var(--size-4-3);
+  border-bottom: 1px solid var(--ert-panel-border);
   color: var(--text-normal);
   font-size: var(--font-ui-medium);
   font-weight: var(--font-semibold);
@@ -783,8 +833,26 @@
 
 .ert-studio__facts {
   display: grid;
-  grid-template-columns: fit-content(45%) minmax(0, 1fr);
-  gap: var(--size-2-2) var(--size-4-3);
+  grid-template-columns: var(--ert-scene-label-width) minmax(0, 1fr);
+  gap: var(--size-2-3) var(--size-4-2);
+  line-height: var(--line-height-normal);
+}
+
+.ert-studio__facts:empty {
+  display: none;
+}
+
+.ert-studio__timing {
+  padding: var(--size-4-2);
+  margin-bottom: var(--size-4-4);
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+
+.ert-studio__timing .ert-studio__facts {
+  margin: var(--size-4-1) 0 0;
+  grid-template-columns: calc(var(--ert-scene-label-width) - var(--size-4-2) - 1px) minmax(0, 1fr);
 }
 
 .ert-studio__facts dd {
@@ -796,10 +864,22 @@
   margin-top: var(--size-2-2);
 }
 
+.ert-studio__source-footer {
+  position: sticky;
+  bottom: calc(-1 * var(--size-4-4));
+  margin-top: auto;
+  padding-block: var(--size-4-2);
+  background: var(--background-primary);
+  border-top: 1px solid var(--ert-panel-border);
+}
+
+.ert-studio__open {
+  width: 100%;
+}
+
 .ert-studio__open,
 .ert-studio__edit-time {
   --ert-gap-tight: var(--size-2-3);
-  width: 100%;
   justify-content: center;
   min-height: var(--input-height);
   height: auto;
@@ -807,8 +887,23 @@
   overflow-wrap: anywhere;
 }
 
-.ert-studio__edit-time {
-  margin-bottom: var(--size-4-2);
+.ert-studio__timing .ert-studio__edit-time {
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  min-height: var(--size-4-6);
+  padding: 0 var(--size-4-1);
+}
+
+.ert-studio__timing .ert-studio__edit-time:is(:hover, :focus-visible) {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+
+.ert-studio__open-icon svg {
+  width: var(--size-4-4);
+  height: var(--size-4-4);
 }
 
 /* ── Narrower panes ──────────────────────────────────────────────────── */
@@ -837,7 +932,7 @@
     inset-block: var(--size-4-2);
     inset-inline-end: var(--size-4-2);
     z-index: 3;
-    width: min(var(--ert-studio-card-w), 80%);
+    width: min(290px, 90%);
     border: 1px solid var(--ert-panel-border);
     border-radius: var(--radius-m);
     background: var(--background-primary);
@@ -856,6 +951,7 @@
   }
 
   .ert-studio {
+    container-type: size;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     grid-template-areas: "nav" "main";
@@ -934,18 +1030,13 @@
     display: none;
   }
 
-  /* In the strip's drop-down the whole panel scrolls as one. */
-  .ert-studio__contents {
-    overflow: visible;
-  }
-
+  /* Keep the panel inside its pane, with space for the two-line strip. */
   .ert-studio[data-nav-open="true"] .ert-studio__nav-panel {
-    display: block;
+    display: flex;
     position: absolute;
     inset-inline: 0;
     top: 100%;
-    max-height: 70vh;
-    overflow-y: auto;
+    height: min(70vh, calc(100cqh - 4em));
     padding: var(--size-4-3);
     background: var(--background-primary);
     border-bottom: 1px solid var(--ert-panel-border);

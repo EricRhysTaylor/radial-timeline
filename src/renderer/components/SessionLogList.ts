@@ -20,9 +20,9 @@ import type { PrivateSessionLogRow } from '../../services/WritingSessionLog';
 import type { WritingSessionMode, WritingSessionStage } from '../../types/settings';
 import { t } from '../../i18n';
 
-export type SessionLogListMode = 'preview' | 'compact';
+type SessionLogListMode = 'preview' | 'compact';
 
-export interface SessionLogListOptions {
+interface SessionLogListOptions {
     mode: SessionLogListMode;
     /** Click handler for a scene chip. Receives the vault path. */
     onSceneClick?: (path: string) => void;

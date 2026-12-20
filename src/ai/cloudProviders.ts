@@ -7,7 +7,7 @@
 import type { AIProviderId } from './types';
 
 /** The hosted AI providers: the ones with a model catalog, prices and an API key. */
-export const CLOUD_PROVIDERS = ['openai', 'anthropic', 'google'] as const satisfies readonly AIProviderId[];
+const CLOUD_PROVIDERS = ['openai', 'anthropic', 'google'] as const satisfies readonly AIProviderId[];
 
 export type CloudProviderId = typeof CLOUD_PROVIDERS[number];
 

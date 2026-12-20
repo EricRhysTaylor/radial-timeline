@@ -4,7 +4,7 @@ import type { YamlAuditResult } from '../utils/yamlAudit';
 import type { FrontmatterSafetyResult } from '../utils/yamlSafety';
 import type { FieldEntryValue } from '../utils/yamlTemplateNormalize';
 
-export type ScenePropertySource = 'core' | 'advanced';
+type ScenePropertySource = 'core' | 'advanced';
 
 export interface ScenePropertyDefinition {
     key: string;
@@ -47,7 +47,7 @@ export interface SceneNormalizationNote {
     safetyResult?: FrontmatterSafetyResult;
 }
 
-export interface SceneNormalizationSummary {
+interface SceneNormalizationSummary {
     totalScenes: number;
     unreadScenes: number;
     scenesWithMissingCore: number;

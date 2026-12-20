@@ -38,8 +38,8 @@ import { listenOn } from './documents';
 import { elementOf } from './eventTargets';
 
 export type TooltipPlacement = 'top' | 'bottom' | 'left' | 'right';
-export type HoverSize = 'hint' | 'card';
-export type HoverContent = { size: HoverSize; name: string | null; body: string };
+type HoverSize = 'hint' | 'card';
+type HoverContent = { size: HoverSize; name: string | null; body: string };
 
 /** The attributes the component reads from a target. */
 export const HOVER_TEXT_ATTR = 'data-rt-tip';
@@ -57,7 +57,7 @@ export const LEGACY_OFFSET_Y_ATTR = 'data-tooltip-offset-y';
 /** Hover text up to this long is a hint. Longer text reads as a paragraph, so it is a card. */
 export const HOVER_HINT_MAX_CHARS = 120;
 /** A first paragraph up to this long, with no full stop, is the card's name. */
-export const HOVER_NAME_MAX_CHARS = 40;
+const HOVER_NAME_MAX_CHARS = 40;
 
 /** A control waits this long before its help shows: the wait Obsidian's own tooltips have, so the two feel alike side by side. */
 const SHOW_DELAY_MS = 1000;

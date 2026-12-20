@@ -143,7 +143,7 @@ export function formatWorldZones(zones: readonly WorldZoneSetting[] | undefined)
     return (zones ?? []).map(zone => zone.offsetMinutes ? `${zone.name} ${offsetText(zone.offsetMinutes)}` : zone.name).join('\n'); // SAFE: a world with no zones shows an empty field
 }
 
-export type WorldZonesReading =
+type WorldZonesReading =
     | { zones: WorldZoneSetting[] }
     | { error: 'format' | 'duplicate' | 'offset'; line: string };
 

@@ -21,7 +21,7 @@ import { estimateOmnibusCostRange, estimateUsageCost, type OmnibusCostRange } fr
 import { ANTHROPIC_REQUESTED_CACHE_TTL } from '../../ai/settings/aiSettings';
 
 /** The provider's own create/hit verdict for one call (`InquiryRunTrace.cacheStatus`). */
-export type ProviderCacheStatus = 'hit' | 'created';
+type ProviderCacheStatus = 'hit' | 'created';
 
 export type OmnibusCacheHealth =
     /** cache_read tokens > 0 — healthy reuse (or a warm cache from a prior run). */
@@ -91,7 +91,7 @@ export function readOmnibusCacheProbe(
     };
 }
 
-export interface OmnibusCacheDecision {
+interface OmnibusCacheDecision {
     health: OmnibusCacheHealth;
     /** Carry-forward: whether the cache is armed after this pass. */
     cacheArmed: boolean;

@@ -11,7 +11,7 @@ export interface PlacementItem {
     placement?: SketchPlacement;
 }
 export type PlacementProblem = 'missing' | 'duplicate' | 'different-act';
-export interface OrderedSketches<T> {
+interface OrderedSketches<T> {
     items: T[];
     problems: Map<string, PlacementProblem>;
 }

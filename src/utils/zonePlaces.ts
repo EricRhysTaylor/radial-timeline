@@ -67,7 +67,7 @@ export function searchZonePlaces(query: string, placeNotes: readonly ZonePlace[]
 }
 
 /** A zone's offset from UTC at a moment: `UTC−6`, `UTC+5:30`, `UTC`. */
-export function formatUtcOffset(zone: StoryZone, epochMs: number): string {
+function formatUtcOffset(zone: StoryZone, epochMs: number): string {
     const minutes = Math.round(zoneOffsetMs(zone, epochMs) / 60000);
     if (minutes === 0) return 'UTC';
     const sign = minutes < 0 ? '−' : '+';
@@ -77,7 +77,7 @@ export function formatUtcOffset(zone: StoryZone, epochMs: number): string {
 }
 
 /** A zone's everyday name: "Central Time", "Central European Time". Null when Intl has none. */
-export function zoneGenericName(zone: StoryZone, epochMs: number): string | null {
+function zoneGenericName(zone: StoryZone, epochMs: number): string | null {
     const id = zoneName(zone);
     if (!id) return null;
     for (const style of ['longGeneric', 'long'] as const) {

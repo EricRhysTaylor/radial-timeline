@@ -1,11 +1,11 @@
-export interface SplitChunkRange {
+interface SplitChunkRange {
     part: number;
     start: number;
     end: number;
     size: number;
 }
 
-export interface SplitChunkResult<T> {
+interface SplitChunkResult<T> {
     chunks: T[][];
     ranges: SplitChunkRange[];
 }

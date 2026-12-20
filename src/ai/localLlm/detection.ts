@@ -22,20 +22,20 @@ export type DetectedLocalServer = {
     detectedAt: string;
 };
 
-export type LocalServerCandidate = {
+type LocalServerCandidate = {
     backend: LocalLlmBackendId;
     baseUrl: string;
     label: string;
 };
 
 /** The well-known local servers, probed on every detection. mlx_lm.server (Apple MLX) is OpenAI-compatible on :8080. */
-export const DEFAULT_LOCAL_SERVER_PROBES: ReadonlyArray<{ backend: LocalLlmBackendId; baseUrl: string }> = [
+const DEFAULT_LOCAL_SERVER_PROBES: ReadonlyArray<{ backend: LocalLlmBackendId; baseUrl: string }> = [
     { backend: 'ollama', baseUrl: 'http://localhost:11434/v1' },
     { backend: 'lmStudio', baseUrl: 'http://localhost:1234/v1' },
     { backend: 'openaiCompatible', baseUrl: 'http://localhost:8080/v1' }
 ];
 
-export function buildLocalServerOptionLabel(backend: LocalLlmBackendId, baseUrl: string): string {
+function buildLocalServerOptionLabel(backend: LocalLlmBackendId, baseUrl: string): string {
     const normalizedUrl = normalizeLocalLlmServerBaseUrl(baseUrl);
     try {
         const parsed = new URL(normalizedUrl);
@@ -100,7 +100,7 @@ export function chooseAutoLocalServer(detected: DetectedLocalServer[], configure
 }
 
 /** The most capable model (highest tier), tie-broken by the larger context window. */
-export function pickBestLocalModel(
+function pickBestLocalModel(
     models: LocalLlmModelEntry[],
     assessTier: (model: LocalLlmModelEntry) => number
 ): LocalLlmModelEntry | null {

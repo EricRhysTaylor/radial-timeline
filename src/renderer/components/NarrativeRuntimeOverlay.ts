@@ -10,7 +10,7 @@ import { arcPath } from '../layout/Paths';
 import { buildNarrativeRuntimeTicks, type NarrativeRuntimeEntry } from '../utils/NarrativeRuntime';
 import { renderChronologueOuterTicks } from '../utils/Chronologue';
 
-export interface NarrativeRuntimeOverlayParams {
+interface NarrativeRuntimeOverlayParams {
     entries: NarrativeRuntimeEntry[];
     /** Radius of the per-scene runtime arcs. */
     arcRadius: number;

@@ -115,7 +115,7 @@ export function readSubplotMemberships(app: App, file: TFile, mappings?: Record<
 }
 
 /** The Subplot field as it was, so an undo puts back exactly that. */
-export interface SubplotFieldSnapshot {
+interface SubplotFieldSnapshot {
     key: string;
     existed: boolean;
     value: unknown;

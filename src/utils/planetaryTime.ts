@@ -26,7 +26,7 @@ export interface PlanetaryDateTimeInput {
     localSeconds?: number;
 }
 
-export interface PlanetaryToEarthConversionResult extends PlanetaryConversionResult {
+interface PlanetaryToEarthConversionResult extends PlanetaryConversionResult {
     earthDate: Date;
 }
 

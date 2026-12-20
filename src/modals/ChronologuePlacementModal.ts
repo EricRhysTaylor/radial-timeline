@@ -37,7 +37,7 @@ export interface PlacementOption {
     candidates: PlacementCandidate[];
 }
 
-export interface PlacementModalContext {
+interface PlacementModalContext {
     sceneTitle: string;
     currentWhen: Date | null;
     draggedDurationMs: number | null;
@@ -50,7 +50,7 @@ export interface PlacementModalContext {
     worlds?: readonly PlanetaryProfile[];
 }
 
-export interface UndatedFollowerSummary {
+interface UndatedFollowerSummary {
     title: string;
     /** Has a When Chronologue can't place in time: it moves, and is never pinned. */
     unplaced: boolean;

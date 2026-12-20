@@ -3,7 +3,7 @@ import { clampBeatAct, normalizeBeatTitle } from '../../../storyBeats/beatSystem
 import { hasBeatReadableText } from '../../../utils/beatsInputNormalize';
 import { t } from '../../../i18n';
 
-export type ActGridBeat = { name: string; key: string };
+type ActGridBeat = { name: string; key: string };
 export type ActGridColumn = { label: string; beats: ActGridBeat[]; rank: number; isNumericAct: boolean };
 
 export const stripActPrefix = (name: string): string => {

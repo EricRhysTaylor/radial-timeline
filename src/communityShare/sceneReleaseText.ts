@@ -29,9 +29,9 @@ export type SceneBlock = { kind: 'p'; runs: SceneRun[] } | { kind: 'break' };
 
 /** The website's limits (`scene-release-sync`). Checked here before Release is offered. */
 export const SCENE_MAX_WORDS = 10_000;
-export const SCENE_MAX_BLOCKS = 4_000;
-export const SCENE_MAX_RUNS = 400;
-export const SCENE_MAX_PARAGRAPH_CHARS = 20_000;
+const SCENE_MAX_BLOCKS = 4_000;
+const SCENE_MAX_RUNS = 400;
+const SCENE_MAX_PARAGRAPH_CHARS = 20_000;
 export const SCENE_MAX_BYTES = 393_216;
 
 /**

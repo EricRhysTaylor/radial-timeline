@@ -1,13 +1,13 @@
 import type { CanonicalModelRecord, ModelInfo, ProviderSnapshotPayload } from '../types';
 
-export type AvailabilityStatus = 'visible' | 'not_visible' | 'unknown';
+type AvailabilityStatus = 'visible' | 'not_visible' | 'unknown';
 
-export interface ProviderCapsPair {
+interface ProviderCapsPair {
     inputTokenLimit?: number;
     outputTokenLimit?: number;
 }
 
-export interface MergedModelInfo extends ModelInfo {
+interface MergedModelInfo extends ModelInfo {
     availableToKey: boolean;
     availabilityStatus: AvailabilityStatus;
     providerModelId: string;

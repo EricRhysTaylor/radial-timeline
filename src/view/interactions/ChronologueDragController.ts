@@ -54,7 +54,7 @@ import {
 } from './dragGeometry';
 import { listenOnOwnerWindow } from '../../utils/pressListeners';
 
-export interface ChronologueDragViewAdapter {
+interface ChronologueDragViewAdapter {
     chronologueState: { shift: boolean; alien: boolean };
     isCompressedTimeActive?: () => boolean;
     plugin: RadialTimelinePlugin;
@@ -65,7 +65,7 @@ export interface ChronologueDragViewAdapter {
     };
 }
 
-export interface ChronologueDragOptions {
+interface ChronologueDragOptions {
     onRefresh: () => void;
 }
 

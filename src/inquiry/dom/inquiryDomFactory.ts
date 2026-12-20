@@ -17,7 +17,7 @@ import { createSvgElement, createSvgGroup, createSvgText } from '../minimap/svgU
 import type { InquiryPreviewRow } from '../types/inquiryViewTypes';
 import { t } from '../../i18n';
 
-export type InquiryDesktopShellRefs = {
+type InquiryDesktopShellRefs = {
     rootSvg: SVGSVGElement;
     svgDefs: SVGDefsElement;
     hudGroup: SVGGElement;
@@ -53,7 +53,7 @@ export function createInquirySetupPanel(contentEl: HTMLElement) {
     return { element, sources: createStep(), ai: createStep() };
 }
 
-export type InquiryPromptPreviewPanelRefs = {
+type InquiryPromptPreviewPanelRefs = {
     previewGroup: SVGGElement;
     previewRunningNote: SVGTextElement;
     previewHero: SVGTextElement;
@@ -65,7 +65,7 @@ export type InquiryPromptPreviewPanelRefs = {
     previewShimmerGroup?: SVGGElement;
 };
 
-export type InquiryBriefingPanelRefs = {
+type InquiryBriefingPanelRefs = {
     briefingPanelEl: HTMLDivElement;
     briefingListEl: HTMLDivElement;
     briefingEmptyEl: HTMLDivElement;
@@ -77,7 +77,7 @@ export type InquiryBriefingPanelRefs = {
     briefingRestoreButton: HTMLButtonElement;
 };
 
-export type InquiryEnginePanelRefs = {
+type InquiryEnginePanelRefs = {
     enginePanelEl: HTMLDivElement;
     enginePanelMetaEl: HTMLDivElement;
     enginePanelReadinessEl: HTMLDivElement;

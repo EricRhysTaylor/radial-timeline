@@ -12,13 +12,13 @@ import { getOuterRingIndex } from './dragGeometry';
 
 const VIRTUAL_RINGS = new Set(['Backdrop', 'MicroBackdrop']);
 
-export function outerRingIsSubplotRing(mode: string | undefined): boolean {
+function outerRingIsSubplotRing(mode: string | undefined): boolean {
     if (!mode) return false;
     return getModeDefinition(mode as TimelineMode)?.rendering.outerRingContent === 'subplot-only';
 }
 
 /** The subplot a ring stands for, from its label; null for unlabeled or backdrop rings. */
-export function ringSubplotName(svg: Pick<SVGSVGElement, 'querySelector'>, ring: number): string | null {
+function ringSubplotName(svg: Pick<SVGSVGElement, 'querySelector'>, ring: number): string | null {
     const name = svg.querySelector(`.rt-subplot-ring-label-text[data-ring="${ring}"]`)?.getAttribute('data-subplot-name');
     return name && !VIRTUAL_RINGS.has(name) ? name : null;
 }

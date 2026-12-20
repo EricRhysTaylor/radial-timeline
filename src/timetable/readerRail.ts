@@ -7,7 +7,7 @@ import type { Component } from 'obsidian';
 export interface ReaderMark { offset: number; kind: 'paragraph' | 'dialogue' | 'break'; label: string }
 
 /** One tick on the rail: a paragraph, or several merged because they sit too close together. */
-export interface RailTick { offset: number; y: number; at: number; kind: ReaderMark['kind']; label: string }
+interface RailTick { offset: number; y: number; at: number; kind: ReaderMark['kind']; label: string }
 
 // `***`, `* * *`, `---`, `___`, or a lone `#`: the usual scene-break lines.
 const RULE = /^(?:(?:\*\s*){3,}|(?:-\s*){3,}|(?:_\s*){3,}|#)$/;

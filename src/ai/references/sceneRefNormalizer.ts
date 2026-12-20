@@ -12,7 +12,7 @@ type SceneRefEntry = {
     aliases?: string[];
 };
 
-export type SceneRefIndex = {
+type SceneRefIndex = {
     ambiguousSceneIds: Set<string>;
     bySceneId: Map<string, SceneRefEntry>;
     byPath: Map<string, SceneRefEntry>;
@@ -21,7 +21,7 @@ export type SceneRefIndex = {
     byNormalizedKey: Map<string, SceneRefEntry[]>;
 };
 
-export type SceneRefNormalizationResult = {
+type SceneRefNormalizationResult = {
     ref: SceneRef;
     normalizedFromLegacy: boolean;
     unresolved: boolean;

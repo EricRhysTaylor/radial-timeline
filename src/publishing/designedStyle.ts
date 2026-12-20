@@ -47,7 +47,7 @@ export const DESIGNED_STYLE_SPEC_VERSION = 4 as const;
 export type DesignArchetype = 'submission' | 'reading-draft' | 'literary' | 'structured';
 
 /** A single piece of header text. */
-export type DesignedHeaderTextField = 'page' | 'author' | 'title' | 'scene-context' | 'chapter';
+type DesignedHeaderTextField = 'page' | 'author' | 'title' | 'scene-context' | 'chapter';
 
 export type DesignedHeaderField =
     | DesignedHeaderTextField | 'empty'
@@ -314,7 +314,7 @@ export function setHeaderCornerField(
  * that emits \rtPart / \rtChapter / \rtSceneSep when those features are on,
  * matching the manuscript.ts macro contract.
  */
-export interface GenerateDesignedStyleTexOptions {
+interface GenerateDesignedStyleTexOptions {
     bundledLayoutId?: string;
     /**
      * Absolute filesystem path to the vault's Pandoc font root

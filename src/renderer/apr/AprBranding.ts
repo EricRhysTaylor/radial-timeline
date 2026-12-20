@@ -118,7 +118,7 @@ function resolvePortableBaselineY(
     return centerY + (fontSize * APR_CENTER_METRIC.baselineFallbackEm);
 }
 
-export interface AprBrandingOptions {
+interface AprBrandingOptions {
     bookTitle: string;
     authorName?: string;
     size: AprSize;
@@ -302,7 +302,7 @@ export function renderAprBranding(options: AprBrandingOptions): string {
     `;
 }
 
-export interface AprBadgeOptions {
+interface AprBadgeOptions {
     size: AprSize;
     layout?: AprLayoutSpec;
     stageLabel?: string;
@@ -475,7 +475,7 @@ function getStageBadgeText(layout: AprLayoutSpec, stageLabel?: string): string {
 /**
  * Options for center percent rendering
  */
-export interface AprCenterPercentOptions {
+interface AprCenterPercentOptions {
     percentNumberFontSize1Digit?: number;
     percentNumberFontSize2Digit?: number;
     percentNumberFontSize3Digit?: number;

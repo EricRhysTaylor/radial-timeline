@@ -28,7 +28,7 @@ import { BookFromCommunityModal } from '../../modals/BookFromCommunityModal';
 import { ERT_CLASSES } from '../../ui/classes';
 import { t, tCount } from '../../i18n';
 
-export interface CommunityBookFromCommunityBlockProps {
+interface CommunityBookFromCommunityBlockProps {
     plugin: RadialTimelinePlugin;
     /** The Community tab's own element: new each time Settings opens, kept across the section's rerenders. */
     viewEl: HTMLElement;
@@ -36,7 +36,7 @@ export interface CommunityBookFromCommunityBlockProps {
     rerender: () => void;
 }
 
-export interface BookTransferViewState {
+interface BookTransferViewState {
     key: string | undefined;
     canList: boolean;
     sharingPaused: boolean;

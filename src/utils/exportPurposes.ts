@@ -10,7 +10,7 @@ import type { ManuscriptExportCleanupOptions } from '../types';
 import type { ModalExportProfile } from './exportProfileModel';
 import { t } from '../i18n';
 
-export type ExportPurposeId = 'editor-round' | 'ai-review' | 'readers';
+type ExportPurposeId = 'editor-round' | 'ai-review' | 'readers';
 
 export interface ExportPurpose {
     id: ExportPurposeId;

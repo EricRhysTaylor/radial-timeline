@@ -11,7 +11,7 @@ import type { TimelineImageFormat } from '../services/export/TimelineExportServi
 import { t } from '../i18n';
 import { createModalBar } from '../ui/modalBar';
 
-export interface TimelineImageExportChoice {
+interface TimelineImageExportChoice {
     format: TimelineImageFormat;
     scale: number;
 }

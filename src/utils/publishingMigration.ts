@@ -11,7 +11,7 @@ import type {
     UsageContext,
 } from '../types';
 
-export interface PublishingMigrationResult {
+interface PublishingMigrationResult {
     exportProfiles: ExportProfile[];
     bookPublishingPreferences: BookPublishingPreferences[];
     lastUsedExportProfileId?: string;

@@ -2,7 +2,7 @@ import type { PandocLayoutTemplate } from '../types';
 import type { AssembleManuscriptOptions, ManuscriptSceneHeadingMode, SceneHeadingRenderMode } from './manuscript';
 import type { DesignedStyleSpec } from '../publishing/designedStyle';
 
-export interface ManuscriptLayoutExportBehavior {
+interface ManuscriptLayoutExportBehavior {
     sceneHeadingRenderMode: SceneHeadingRenderMode;
     defaultSceneHeadingMode?: ManuscriptSceneHeadingMode;
     /**
@@ -45,7 +45,7 @@ export interface ManuscriptLayoutExportBehavior {
     useRtChapterMacro: boolean;
 }
 
-export const STANDARD_MANUSCRIPT_LAYOUT_ID = 'bundled-fiction-classic-manuscript';
+const STANDARD_MANUSCRIPT_LAYOUT_ID = 'bundled-fiction-classic-manuscript';
 
 function layoutIdentity(layout: Pick<PandocLayoutTemplate, 'id' | 'name' | 'path'>): string {
     return `${layout.id || ''} ${layout.name || ''} ${layout.path || ''}`.toLowerCase();
@@ -185,13 +185,13 @@ export function getManuscriptLayoutExportBehavior(
 }
 
 /** The assembly options a layout decides: which headings, markers and macros the manuscript carries. */
-export type LayoutAssemblyOptions = Pick<
+type LayoutAssemblyOptions = Pick<
     AssembleManuscriptOptions,
     'chapterMarkersByScenePath' | 'sceneHeadingMode' | 'sceneHeadingRenderMode'
     | 'suppressMatterPageChrome' | 'useRtChapterMacro' | 'modernClassicStructure'
 >;
 
-export interface LayoutAssemblyInput {
+interface LayoutAssemblyInput {
     /** Chapter markers of the scenes being exported, before the layout's own suppression. */
     chapterMarkersByScenePath: AssembleManuscriptOptions['chapterMarkersByScenePath'];
     /** The book's saved scene-heading choice for this layout. Used only by layouts that offer the choice. */

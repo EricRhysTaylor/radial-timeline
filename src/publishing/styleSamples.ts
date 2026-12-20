@@ -18,7 +18,7 @@ export function starterSample(kind: DesignArchetype): string {
     return getEmbeddedAssetDataUri(pages[kind][0]);
 }
 
-export function sampleSpreads(kind: DesignArchetype, mode?: ManuscriptSceneHeadingMode) {
+function sampleSpreads(kind: DesignArchetype, mode?: ManuscriptSceneHeadingMode) {
     const [first, second, third] = pages[kind];
     let opener = first;
     if (kind === 'literary') {

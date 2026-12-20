@@ -13,7 +13,7 @@
  * window, so a short table pane never clips it, and it never takes a click.
  */
 
-export interface PeekBox {
+interface PeekBox {
     left: number;
     top: number;
     bottom: number;

@@ -85,7 +85,7 @@ export function applyErtHeaderLayout(
  * @param el The target HTMLElement (usually a header or label)
  * @param wikiPage The wiki page name, with an optional anchor
  */
-export function addWikiLinkToElement(el: HTMLElement, wikiPage: string): void {
+function addWikiLinkToElement(el: HTMLElement, wikiPage: string): void {
     if (!el) return;
 
     // Links open the page on docs.radialtimeline.com, which is built from the

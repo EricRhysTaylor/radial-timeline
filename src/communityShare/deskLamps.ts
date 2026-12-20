@@ -106,7 +106,7 @@ export function projectDeskLampLight(session: ActiveWritingSession, audience: re
 // ---------------------------------------------------------------------------
 
 /** A friend's lamp this device saw go off. Memory only. */
-export interface DeskLampBulletin {
+interface DeskLampBulletin {
     profile_id: string;
     handle: string;
     display_name: string;
@@ -117,7 +117,7 @@ export interface DeskLampBulletin {
     on_for_ms: number;
 }
 
-export type DeskLampRow =
+type DeskLampRow =
     | { kind: 'lamp'; at: number; lamp: LitDeskLamp }
     | { kind: 'bulletin'; at: number; bulletin: DeskLampBulletin };
 
@@ -225,7 +225,7 @@ export function joinFirstNames(names: readonly string[]): string {
  * accepted exactly this lamp; until then `lighting`, and `refused` when the
  * server said no (the panel never claims a lamp that isn't lit).
  */
-export type OwnDeskLamp =
+type OwnDeskLamp =
     | { kind: 'no_session' }
     | { kind: 'not_shared' }
     | { kind: 'sharing_paused' }
@@ -270,7 +270,7 @@ function invitesWaitingLine(count: number): string {
     return t('ui.deskLamps.invitesWaiting', { invites: tCount('deskLampInvite', count) });
 }
 
-export interface DeskLampsView {
+interface DeskLampsView {
     /** Connected, the toggle on, and at least one Desk Lamp or invite (D14). */
     visible: boolean;
     /** The last successful check; kept through a failure so the lamp list survives a blip. */

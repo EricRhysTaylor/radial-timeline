@@ -27,7 +27,7 @@ import { t } from '../i18n';
 
 type ValidationScope = ValidationIssue['scope'];
 
-export interface PublishingValidationContext {
+interface PublishingValidationContext {
     exportType?: 'manuscript' | 'outline';
     outputFormat?: 'pdf' | 'markdown' | 'docx' | 'csv' | 'json';
     manuscriptPreset?: UsageContext;
@@ -129,7 +129,7 @@ function getIssueState(issues: ValidationIssue[]): ValidationSummary['state'] {
     return 'ready';
 }
 
-export function summarizeValidationIssues(issues: ValidationIssue[]): ValidationSummary {
+function summarizeValidationIssues(issues: ValidationIssue[]): ValidationSummary {
     const errorCount = issues.filter(issue => issue.level === 'error').length;
     const warningCount = issues.filter(issue => issue.level === 'warning').length;
     return {
@@ -142,7 +142,7 @@ export function summarizeValidationIssues(issues: ValidationIssue[]): Validation
     };
 }
 
-export interface BookDetailChecklistItem {
+interface BookDetailChecklistItem {
     key: 'title' | 'author' | 'copyright-holder' | 'rights-year' | 'isbn' | 'publisher';
     label: string;
     state: 'Ready' | 'Needs setup' | 'Needs metadata';
@@ -151,7 +151,7 @@ export interface BookDetailChecklistItem {
     value?: string;
 }
 
-export interface BookPageChecklistItem {
+interface BookPageChecklistItem {
     key: 'title-page' | 'copyright' | 'dedication' | 'epigraph' | 'acknowledgments' | 'about-author';
     label: string;
     state: 'Ready' | 'Uses page content' | 'Custom page' | 'Needs setup' | 'Needs metadata' | 'Excluded by layout';

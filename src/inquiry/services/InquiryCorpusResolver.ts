@@ -16,7 +16,7 @@ export type InquiryCorpusItem = {
     hasSynopsis?: boolean;
 };
 
-export type InquiryBookItem = InquiryCorpusItem & {
+type InquiryBookItem = InquiryCorpusItem & {
     rootPath: string;
     bookNumber?: number;
 };

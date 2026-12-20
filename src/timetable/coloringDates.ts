@@ -5,7 +5,7 @@ import { compareNaturalCased } from '../utils/prefixOrder';
 export type DateGrouping = { kind: 'day' | 'month' | 'year' | 'due' } | { kind: 'range'; start: string; end: string };
 
 /** Reject rollover dates, including invalid saved custom intervals. */
-export function validColoringDateKey(value: string): boolean {
+function validColoringDateKey(value: string): boolean {
     const date = parseLocalDateKey(value);
     return date !== null && formatLocalDateKey(date) === value;
 }

@@ -16,18 +16,18 @@ const COMMON_ICONS = [
 ];
 
 /** The grid's columns. Arrow up and down move by one row of this many icons. */
-export const ICON_PICKER_COLUMNS = 7;
+const ICON_PICKER_COLUMNS = 7;
 const RESULT_LIMIT = ICON_PICKER_COLUMNS * 8;
 
 /** Icon search: ids that contain the query, in Obsidian's order. */
-export function searchIconIds(iconIds: readonly string[], query: string, limit = RESULT_LIMIT): string[] {
+function searchIconIds(iconIds: readonly string[], query: string, limit = RESULT_LIMIT): string[] {
     const q = query.toLowerCase().trim();
     if (!q) return iconIds.slice(0, limit);
     return iconIds.filter(id => id.toLowerCase().includes(q)).slice(0, limit);
 }
 
 /** The words a screen reader says for an icon. The author never sees an icon's id. */
-export function spokenIconName(iconId: string): string {
+function spokenIconName(iconId: string): string {
     return iconId.replace(/^lucide-/, '').replace(/-/g, ' ');
 }
 

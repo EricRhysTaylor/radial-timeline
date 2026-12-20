@@ -8,7 +8,7 @@ import { t } from '../i18n';
  * prose names on the tick's left (+2h, −3wk, 11:15a) and the story clock on its right (11a, Tue 9a, Nov 10).
  * The note editor, Reading view and Writing Studio all build it from these pieces.
  */
-export type StripShows = 'both' | 'time' | 'clock';
+type StripShows = 'both' | 'time' | 'clock';
 /** Paragraphs above the cursor are read, the cursor's is current, the rest unread. Without a cursor every tick is plain. */
 export type TickState = 'read' | 'current' | 'unread' | 'plain';
 export type Carry = { label: string; estimated: boolean } | null;
@@ -82,7 +82,7 @@ export function createCarryClock(parent: HTMLElement, carry: Carry, top?: number
  * the paragraph at the reading line is current, those above it read, those below unread. At the end of the view the
  * last tick is current.
  */
-export function markReadingTicks(root: HTMLElement, readingLine: number, atEnd: boolean): void {
+function markReadingTicks(root: HTMLElement, readingLine: number, atEnd: boolean): void {
     const ticks = Array.from(root.querySelectorAll<HTMLElement>('.ert-time-para-tick'));
     if (!ticks.length) return;
     let current = 0;

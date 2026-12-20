@@ -1,6 +1,6 @@
 import { classifyProviderError, type AiStatus } from '../api/providerErrors';
 
-export class AIBaseError extends Error {
+class AIBaseError extends Error {
     aiStatus: AiStatus;
     aiReason?: string;
     provider?: string;
@@ -14,28 +14,28 @@ export class AIBaseError extends Error {
     }
 }
 
-export class InvalidKeyError extends AIBaseError {
+class InvalidKeyError extends AIBaseError {
     constructor(message: string, options: { aiReason?: string; provider?: string }) {
         super(message, { aiStatus: 'auth', aiReason: options.aiReason, provider: options.provider });
         this.name = 'InvalidKeyError';
     }
 }
 
-export class RateLimitError extends AIBaseError {
+class RateLimitError extends AIBaseError {
     constructor(message: string, options: { aiReason?: string; provider?: string }) {
         super(message, { aiStatus: 'rate_limit', aiReason: options.aiReason, provider: options.provider });
         this.name = 'RateLimitError';
     }
 }
 
-export class ContextTooLongError extends AIBaseError {
+class ContextTooLongError extends AIBaseError {
     constructor(message: string, options: { aiReason?: string; provider?: string }) {
         super(message, { aiStatus: 'rejected', aiReason: options.aiReason, provider: options.provider });
         this.name = 'ContextTooLongError';
     }
 }
 
-export class ProviderUnavailableError extends AIBaseError {
+class ProviderUnavailableError extends AIBaseError {
     constructor(message: string, options: { aiReason?: string; provider?: string; status?: AiStatus }) {
         super(message, { aiStatus: options.status ?? 'unavailable', aiReason: options.aiReason, provider: options.provider });
         this.name = 'ProviderUnavailableError';

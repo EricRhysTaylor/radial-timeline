@@ -13,7 +13,7 @@ const DRAFT_VARIANT_PATTERNS: RegExp[] = [
     /\bvariant\b/i
 ];
 
-export type InquiryBookStatus =
+type InquiryBookStatus =
     | 'included'
     | 'excluded_variant'
     | 'excluded_nested'

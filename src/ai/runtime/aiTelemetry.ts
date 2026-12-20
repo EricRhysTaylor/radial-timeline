@@ -1,6 +1,6 @@
 import type { AIRunRequest, AIRunResult } from '../types';
 
-export interface AITelemetryEvent {
+interface AITelemetryEvent {
     feature: string;
     task: string;
     provider: string;

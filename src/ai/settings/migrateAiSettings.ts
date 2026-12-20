@@ -31,7 +31,7 @@ type LegacyAiSettingsInput = Partial<{
     aiCanonicalResetCompleted: boolean;
 }>;
 
-export interface MigrationResult {
+interface MigrationResult {
     aiSettings: AiSettingsV1;
     changed: boolean;
     warnings: string[];
@@ -39,7 +39,7 @@ export interface MigrationResult {
     retiredPinSwap?: { from: string; to: string; toLabel: string };
 }
 
-export const LEGACY_AI_SETTING_FIELDS = [
+const LEGACY_AI_SETTING_FIELDS = [
     'openaiApiKey',
     'anthropicApiKey',
     'anthropicModelId',

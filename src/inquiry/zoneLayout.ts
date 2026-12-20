@@ -1,6 +1,6 @@
-export type InquiryZoneId = 'setup' | 'pressure' | 'payoff';
+type InquiryZoneId = 'setup' | 'pressure' | 'payoff';
 
-export interface InquiryZoneLayout {
+interface InquiryZoneLayout {
     x: number;
     y: number;
     axisRotationDeg: number;

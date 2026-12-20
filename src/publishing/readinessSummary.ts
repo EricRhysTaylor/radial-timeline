@@ -10,7 +10,7 @@ import type { TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { getSceneFilesByOrder } from '../utils/manuscript';
 
-export interface MatterPreviewItem {
+interface MatterPreviewItem {
     file: TFile;
     side: 'front' | 'back';
     role?: string;
@@ -19,7 +19,7 @@ export interface MatterPreviewItem {
     modeTone: 'plain' | 'latex';
 }
 
-export interface MatterPreviewSummary {
+interface MatterPreviewSummary {
     front: MatterPreviewItem[];
     back: MatterPreviewItem[];
 }

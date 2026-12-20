@@ -7,8 +7,8 @@
  * Every country gets the same box and the same strength of colour: origin is a fact, never a rating.
  */
 
-export const FLAG_WIDTH = 20;
-export const FLAG_HEIGHT = 13;
+const FLAG_WIDTH = 20;
+const FLAG_HEIGHT = 13;
 
 type FlagShape =
     | { kind: 'rect'; x: number; y: number; w: number; h: number; tone: string }

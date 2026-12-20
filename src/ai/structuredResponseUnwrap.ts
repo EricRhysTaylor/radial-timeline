@@ -57,14 +57,14 @@ export const DEFAULT_ENVELOPE_WRAPPER_KEYS = [
     '$INPUT'
 ] as const;
 
-export interface UnwrapOptions {
+interface UnwrapOptions {
     /** Override the default wrapper-key allow-list. */
     allowedWrapperKeys?: readonly string[];
     /** Fires once with the wrapper key name when an unwrap actually happens. */
     onUnwrap?: (wrapperKey: string) => void;
 }
 
-export interface UnwrapResult<T> {
+interface UnwrapResult<T> {
     /** The unwrapped value, or the original parsed input if no unwrap occurred. */
     value: T;
     /** The wrapper key that was removed, or null if no unwrap occurred. */

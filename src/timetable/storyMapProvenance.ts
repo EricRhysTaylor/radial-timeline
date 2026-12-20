@@ -18,7 +18,7 @@ export interface StoryMapProvenance {
     generated: StoryCanvasData;
 }
 
-export interface CanvasChangeSummary {
+interface CanvasChangeSummary {
     addedNodes: number;
     addedEdges: number;
     changedNodes: number;

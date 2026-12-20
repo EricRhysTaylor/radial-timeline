@@ -48,7 +48,7 @@ const STATUS_HEADER_TOOLTIPS: Record<string, string> = {
     Completed: 'Scenes complete for their current publish stage.'
 };
 
-export interface RenderResult {
+interface RenderResult {
     svgString: string;
     maxStageColor: string;
 }

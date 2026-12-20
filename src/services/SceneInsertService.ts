@@ -12,7 +12,7 @@ import { fileStem } from '../utils/paths';
 import { getMainPlotName } from '../utils/mainPlot';
 import { timelineItemAct } from '../utils/acts';
 
-export interface SceneInsertOptions {
+interface SceneInsertOptions {
     app: App;
     settings: RadialTimelineSettings;
     anchorFile: TFile;
@@ -21,7 +21,7 @@ export interface SceneInsertOptions {
     beatModel?: string;
 }
 
-export interface SceneInsertResult {
+interface SceneInsertResult {
     path: string;
     filename: string;
 }
@@ -342,7 +342,7 @@ function buildUniqueScenePath(app: App, parentPath: string, prefix: string): { p
 }
 
 /** A new scene note, ready to write: where it goes and its frontmatter from the Core or Advanced template. */
-export type NewScenePlan = Omit<SceneInsertionPlan, 'anchorPath' | 'anchorBasename'>;
+type NewScenePlan = Omit<SceneInsertionPlan, 'anchorPath' | 'anchorBasename'>;
 
 /** The one place a new scene's file name and frontmatter are built. */
 function buildNewScenePlan(

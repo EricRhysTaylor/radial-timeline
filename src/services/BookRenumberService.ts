@@ -111,7 +111,7 @@ export async function runRippleRenumber(plugin: RadialTimelinePlugin, onStatus?:
     }
 }
 
-export interface OpenBookRenumberOptions {
+interface OpenBookRenumberOptions {
     /** A book other than the active one. */
     book?: BookProfile;
     /** After the window closes on a finished renumber. */

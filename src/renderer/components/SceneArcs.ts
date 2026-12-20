@@ -46,7 +46,7 @@ export function sceneArcPath(innerR: number, outerR: number, startAngle: number,
   `;
 }
 
-export interface VoidCellMetadata {
+interface VoidCellMetadata {
   act?: number;
   ring?: number;
   isOuterRing?: boolean;

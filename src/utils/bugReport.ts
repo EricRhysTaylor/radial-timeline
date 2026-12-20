@@ -6,12 +6,12 @@
 
 import { App, Platform } from 'obsidian';
 
-export const BUG_REPORT_REPO = 'EricRhysTaylor/Radial-Timeline';
-export const BUG_REPORT_EMAIL = 'bug@radialtimeline.com';
+const BUG_REPORT_REPO = 'EricRhysTaylor/Radial-Timeline';
+const BUG_REPORT_EMAIL = 'bug@radialtimeline.com';
 
 export type BugReportSource = 'rt' | 'inquiry';
 
-export interface BugReportEnv {
+interface BugReportEnv {
     pluginVersion: string;
     obsidianVersion: string;
     platform: string;
@@ -89,9 +89,9 @@ async function streamToBlob(stream: MediaStream): Promise<Blob | null> {
     }
 }
 
-export type CaptureFailure = 'unavailable' | 'cancelled' | 'error';
+type CaptureFailure = 'unavailable' | 'cancelled' | 'error';
 
-export interface CaptureResult {
+interface CaptureResult {
     blob: Blob | null;
     failure?: CaptureFailure;
 }

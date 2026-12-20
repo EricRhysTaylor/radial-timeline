@@ -117,9 +117,9 @@ function headerCornerLabel(corner: DesignedHeaderCornerKey): string {
 // don't match a preset exactly, the derived state is `'custom'` (not
 // clickable; shown only as visual feedback).
 // ──────────────────────────────────────────────────────────────────────────
-export type PageFeel = 'compact' | 'balanced' | 'airy' | 'custom';
-export type LineSpacingPreset = 'tight' | 'standard' | 'airy' | 'custom';
-export type HeaderStyle = 'none' | 'minimal' | 'literary' | 'contemporary' | 'custom';
+type PageFeel = 'compact' | 'balanced' | 'airy' | 'custom';
+type LineSpacingPreset = 'tight' | 'standard' | 'airy' | 'custom';
+type HeaderStyle = 'none' | 'minimal' | 'literary' | 'contemporary' | 'custom';
 
 const PAGE_FEEL_MARGIN_INCHES: Record<Exclude<PageFeel, 'custom'>, number> = {
     compact:  0.75,
@@ -197,7 +197,7 @@ export function deriveHeaderStyle(spec: DesignedStyleSpec): HeaderStyle {
  * mode but differ in letterSpacing). Changing them doesn't trigger the
  * modified badge in v1.
  */
-export function isHeaderPresetModified(spec: DesignedStyleSpec): boolean {
+function isHeaderPresetModified(spec: DesignedStyleSpec): boolean {
     if (deriveHeaderStyle(spec) === 'custom') return false;
 
     const clone = structuredClone(spec);
@@ -218,14 +218,14 @@ export function isHeaderPresetModified(spec: DesignedStyleSpec): boolean {
     return false;
 }
 
-export interface DesignedStyleWizardResult {
+interface DesignedStyleWizardResult {
     name: string;
     description: string;
     spec: DesignedStyleSpec;
     layoutId?: string;
 }
 
-export interface DesignedStyleWizardOptions {
+interface DesignedStyleWizardOptions {
     initialSpec?: DesignedStyleSpec;
     initialName?: string;
     initialDescription?: string;
@@ -344,7 +344,7 @@ export function generateUniqueDesignedSlug(name: string, existingIds: ReadonlySe
 // existing imports of `applyHeaderPreset` from this module keep working.
 export { applyHeaderPreset } from '../publishing/designedStyle';
 
-export interface DesignedStyleSpecValidation {
+interface DesignedStyleSpecValidation {
     errors: string[];
     warnings: string[];
     /**

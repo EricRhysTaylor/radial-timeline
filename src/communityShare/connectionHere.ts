@@ -28,7 +28,7 @@ import { noticeFragment } from '../utils/noticeFragment';
 import type { CommunityShareSettings } from '../types/settings';
 import { hasCommunityConnection, normalizeCommunityShareSettings } from './communityShareSettings';
 
-export type CommunityConnectionHere =
+type CommunityConnectionHere =
     /** The vault holds no Community connection. */
     | 'no_connection'
     /** The vault is connected and this computer holds the key. */
@@ -80,7 +80,7 @@ export async function clearKeyRefusedHere(app: App, secret: string): Promise<voi
 }
 
 /** Open Settings on the Community tab (the tab is set again once the pane has opened). */
-export function openCommunitySettings(plugin: RadialTimelinePlugin): void {
+function openCommunitySettings(plugin: RadialTimelinePlugin): void {
     plugin.settingsTab?.setActiveTab('community');
     if (openSettingsTab(plugin.app)) window.setTimeout(() => plugin.settingsTab?.setActiveTab('community'), 80);
 }

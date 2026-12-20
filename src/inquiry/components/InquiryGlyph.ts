@@ -4,7 +4,7 @@ import { polarToCartesian } from '../utils/inquiryGeometry';
 import type { InquiryZone } from '../state';
 import { ZONE_LAYOUT } from '../zoneLayout';
 
-export interface InquiryGlyphProps {
+interface InquiryGlyphProps {
     scopeLabel: string;
     flowValue: number;  // 0..1 normalized
     depthValue: number; // 0..1 normalized
@@ -14,12 +14,12 @@ export interface InquiryGlyphProps {
     ringOverrideColor?: string;
 }
 
-export interface InquiryZonePromptItem {
+interface InquiryZonePromptItem {
     id: string;
     question: string;
 }
 
-export interface InquiryGlyphPromptState {
+interface InquiryGlyphPromptState {
     promptsByZone: Record<InquiryZone, InquiryZonePromptItem[]>;
     selectedPromptIds: Record<InquiryZone, string>;
     processedPromptId?: string | null;
@@ -36,10 +36,10 @@ export interface InquiryGlyphPromptState {
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-export const FLOW_RADIUS = 130;
-export const DEPTH_RADIUS = 88;
-export const FLOW_STROKE = 30;
-export const DEPTH_STROKE = 46;
+const FLOW_RADIUS = 130;
+const DEPTH_RADIUS = 88;
+const FLOW_STROKE = 30;
+const DEPTH_STROKE = 46;
 const FLOW_HIT_STROKE = 38;
 const DEPTH_HIT_STROKE = 48;
 const FLOW_BADGE_RADIUS_PX = FLOW_STROKE / 2;

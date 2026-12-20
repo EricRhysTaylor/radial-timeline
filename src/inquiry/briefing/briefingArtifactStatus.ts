@@ -16,7 +16,7 @@ import type { InquirySessionStatus } from '../sessionTypes';
  *
  * Any other status (or no active session) clears all three.
  */
-export type BriefingArtifactClassFlags = {
+type BriefingArtifactClassFlags = {
     'is-briefing-pulse': boolean;
     'is-briefing-saved': boolean;
     'is-briefing-error': boolean;

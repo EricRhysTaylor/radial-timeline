@@ -7,7 +7,7 @@ import { assertAiNetworkAllowed } from '../runtime/aiNetworkGate';
  * download replaces it, and the last download is cached for a day so the
  * plugin doesn't fetch on every start. A failed download says so in `warning`.
  */
-export interface RemoteDataFileCache<T> {
+interface RemoteDataFileCache<T> {
     fetchedAt: string;
     table: T;
 }

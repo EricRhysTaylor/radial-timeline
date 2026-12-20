@@ -62,7 +62,7 @@ export function nameProblem(name: string): 'trailing' | 'reserved' | null {
 const withoutTrailingDots = (name: string): string => name.replace(/[. ]+$/, '');
 
 /** The digits every scene number is padded to: two, or as many as the last scene's number has. */
-export function sceneNumberWidth(scenes: readonly Pick<TransferScene, 'order'>[]): number {
+function sceneNumberWidth(scenes: readonly Pick<TransferScene, 'order'>[]): number {
     return Math.max(2, ...scenes.map(scene => String(scene.order).length));
 }
 
@@ -133,7 +133,7 @@ export type TransferFolderProblem =
     | { kind: 'overlap'; book: string }
     | { kind: 'parent'; parent: string };
 
-export interface TransferFolderCheck {
+interface TransferFolderCheck {
     /** The folder as it will be created: trimmed, with single forward slashes. */
     folder: string;
     problem: TransferFolderProblem | null;
@@ -168,7 +168,7 @@ export function checkTransferFolder(
 
 // ── Acts ─────────────────────────────────────────────────────────────────────
 
-export interface TransferActCounts {
+interface TransferActCounts {
     /** The book's act count on Community. */
     book: number;
     /** The vault's act count, which every book in the vault shares. */
@@ -205,7 +205,7 @@ const STORED_WHEN = /^([+-]\d{6}|\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}):(\d{2
  * `1184-06-14 BCE`), or null when `When` has no form that reads back as the
  * same date and time.
  */
-export function whenFrontmatterText(when: string): string | null {
+function whenFrontmatterText(when: string): string | null {
     const match = STORED_WHEN.exec(when);
     if (!match) return null;
     const [, yearText, month, day, hour, minute, second] = match;

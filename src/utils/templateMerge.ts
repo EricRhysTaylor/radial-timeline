@@ -31,7 +31,7 @@ export function templateValueStart(line: string): number | null {
     return afterColon + (/^[ \t]*/.exec(line.slice(afterColon))?.[0].length ?? 0); // SAFE: /^[ \t]*/ always matches; the types say exec can return null
 }
 
-export interface TemplateField {
+interface TemplateField {
     key: string;
     /** The field's lines, as written. */
     lines: string;

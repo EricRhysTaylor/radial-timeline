@@ -179,7 +179,7 @@ export function buildChronologueOuterLabels(
     return contextualChronologueLabels(fitted);
 }
 
-export type ChronologueOverlayOptions = {
+type ChronologueOverlayOptions = {
     plugin: PluginRendererFacade;
     scenes: TimelineItem[];
     subplotOuterRadius: number;

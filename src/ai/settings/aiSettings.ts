@@ -11,7 +11,7 @@ import {
     GEMINI_CACHE_TTL_DEFAULT_SECONDS
 } from './cacheWindows';
 
-export const AI_SETTINGS_SCHEMA_VERSION = 1;
+const AI_SETTINGS_SCHEMA_VERSION = 1;
 // Local-first: fresh installs default to the Local LLM runtime. Auto mode
 // detects a healthy local server and self-configures; authors opt into cloud
 // providers by choice, not by default.
@@ -25,9 +25,9 @@ export const DEFAULT_CREDENTIAL_SECRET_IDS = {
 export type CredentialSecretField = keyof typeof DEFAULT_CREDENTIAL_SECRET_IDS;
 export type CredentialSecretProvider = 'openai' | 'anthropic' | 'google' | 'ollama';
 
-export const DEFAULT_MODEL_POLICY: ModelPolicy = { type: 'latestStable' };
+const DEFAULT_MODEL_POLICY: ModelPolicy = { type: 'latestStable' };
 export const ANTHROPIC_REQUESTED_CACHE_TTL = ANTHROPIC_INQUIRY_CACHE_TTL;
-export const DEFAULT_CACHE_WINDOWS = {
+const DEFAULT_CACHE_WINDOWS = {
     anthropicTtl: ANTHROPIC_REQUESTED_CACHE_TTL,
     googleTtlSeconds: GEMINI_CACHE_TTL_DEFAULT_SECONDS
 } as const;
@@ -99,7 +99,7 @@ export const DEFAULT_LOCAL_LLM_SETTINGS: LocalLlmSettings = {
     hiddenDeveloperCountries: [],
     memoryTierGB: null
 };
-export const BUILTIN_ROLE_TEMPLATES: AIRoleTemplate[] = [
+const BUILTIN_ROLE_TEMPLATES: AIRoleTemplate[] = [
     {
         id: 'commercial_genre',
         name: 'Commercial Genre Fiction (Balanced Depth)',

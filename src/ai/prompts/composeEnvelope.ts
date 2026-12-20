@@ -1,7 +1,7 @@
 /** Delimiter injected before volatile question section for provider prompt caching (Anthropic, Gemini, OpenAI). */
 export const CACHE_BREAK_DELIMITER = '<<<CACHE_BREAK>>>';
 
-export interface CacheBreakSplit {
+interface CacheBreakSplit {
     /** Everything before the delimiter: the reusable prefix the provider caches. */
     stable: string;
     /** Everything after the delimiter: the per-call text sent after the cache point. */
@@ -22,7 +22,7 @@ export function splitAtCacheBreak(userPrompt: string): CacheBreakSplit | null {
     };
 }
 
-export interface EnvelopeInput {
+interface EnvelopeInput {
     roleTemplateName: string;
     roleTemplateText: string;
     projectContext: string;
@@ -35,7 +35,7 @@ export interface EnvelopeInput {
     cacheBreakDelimiter?: string;
 }
 
-export interface ComposedEnvelope {
+interface ComposedEnvelope {
     systemPrompt: string;
     userPrompt: string;
     finalPrompt: string;

@@ -41,7 +41,7 @@ export interface ScrivenerReviewState {
   createPlaceNotes: boolean;
 }
 
-export interface ScrivenerReviewHost {
+interface ScrivenerReviewHost {
   reviewActs: () => void;
   /** The proposals an import of `model` would write. */
   propose: (model: ManuscriptModel, publishStage: Stage) => StructureOnlyImport;

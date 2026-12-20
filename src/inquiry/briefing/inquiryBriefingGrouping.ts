@@ -1,7 +1,7 @@
 import type { InquirySession } from '../sessionTypes';
 import { t } from '../../i18n';
 
-export type InquiryBriefingSection = {
+type InquiryBriefingSection = {
     label: string;
     sessions: InquirySession[];
 };

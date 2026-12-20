@@ -173,7 +173,7 @@ export function lightenColor(hex: string, percent: number): string {
  * @param saturationLevel - Target saturation level (0.0 = fully desaturated/gray, 1.0 = original saturation)
  * @returns The adjusted hex color
  */
-export function adjustSaturation(hex: string, saturationLevel: number): string {
+function adjustSaturation(hex: string, saturationLevel: number): string {
   const rgb = hexToRgb(hex);
   if (!rgb) return hex;
   const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);

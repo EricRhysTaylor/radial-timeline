@@ -27,7 +27,7 @@ export interface SceneAngleData {
     isScene: boolean; // true for scenes, false for beat slices
 }
 
-export interface RedistributionResult {
+interface RedistributionResult {
     id: string;
     newStartAngle: number;
     newEndAngle: number;

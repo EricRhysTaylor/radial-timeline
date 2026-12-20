@@ -15,7 +15,7 @@ import type {
     SpreadValidationContext,
 } from './layoutVisuals';
 
-export interface SpreadValidationInputs {
+interface SpreadValidationInputs {
     /** Explicit export source; null means plain notes rather than the active book. */
     book?: BookProfile | null;
     /** Layout being validated (its spec advertises which features are promised). */

@@ -34,7 +34,7 @@ function sceneTitleClearance(plugin: PluginRendererFacade): number {
 }
 
 // Define the interface for the number square visual resolver logic
-export type NumberSquareVisualResolver = (scene: TimelineItem) => { subplotColor: string };
+type NumberSquareVisualResolver = (scene: TimelineItem) => { subplotColor: string };
 
 export interface NumberSquareRenderContext {
     plugin: PluginRendererFacade;

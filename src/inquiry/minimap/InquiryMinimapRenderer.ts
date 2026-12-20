@@ -31,7 +31,7 @@ import { buildMinimapTickLayout, getDefaultMinimapWidth, MINIMAP_MAX_ROWS, MINIM
 
 // ── Types ────────────────────────────────────────────────────────────
 
-export type RgbColor = {
+type RgbColor = {
     r: number;
     g: number;
     b: number;
@@ -42,16 +42,16 @@ type BackboneColors = [RgbColor, RgbColor, RgbColor];
 // ── Constants ────────────────────────────────────────────────────────
 
 export const MINIMAP_GROUP_Y = -520;
-export const MINIMAP_TOKEN_CAP_Y = 7;
-export const MINIMAP_TOKEN_CAP_BAR_HEIGHT = 4;
-export const MINIMAP_TOKEN_CAP_ENDCAP_HEIGHT = 10;
-export const MINIMAP_BACKBONE_ENDCAP_OFFSET_Y = 2;
+const MINIMAP_TOKEN_CAP_Y = 7;
+const MINIMAP_TOKEN_CAP_BAR_HEIGHT = 4;
+const MINIMAP_TOKEN_CAP_ENDCAP_HEIGHT = 10;
+const MINIMAP_BACKBONE_ENDCAP_OFFSET_Y = 2;
 
-export const SWEEP_RANDOM_CYCLE_MS = 1800;
+const SWEEP_RANDOM_CYCLE_MS = 1800;
 export const MIN_PROCESSING_MS = 5000;
 
 const SWEEP_LINE_STAGGER = 0.18; // top→bottom delay between the 3 lines (cycle fraction)
-export const BACKBONE_FADE_OUT_MS = 800;
+const BACKBONE_FADE_OUT_MS = 800;
 
 const PREVIEW_PANEL_MINIMAP_GAP = 60;
 const PREVIEW_PANEL_PADDING_Y = 20;
@@ -63,7 +63,7 @@ type MinimapIconName = 'file-text' | 'file-x-corner' | 'book';
 
 // ── Color utilities (pure) ──────────────────────────────────────────
 
-export function parseRgbColor(value: string): RgbColor | null {
+function parseRgbColor(value: string): RgbColor | null {
     const raw = value.trim();
     if (!raw) return null;
     if (raw.startsWith('#')) {
@@ -90,7 +90,7 @@ export function parseRgbColor(value: string): RgbColor | null {
     return { r: Math.round(r), g: Math.round(g), b: Math.round(b) };
 }
 
-export function mixRgbColor(a: RgbColor, b: RgbColor, t: number): RgbColor {
+function mixRgbColor(a: RgbColor, b: RgbColor, t: number): RgbColor {
     const clamped = Math.min(Math.max(t, 0), 1);
     return {
         r: Math.round(a.r + (b.r - a.r) * clamped),
@@ -108,11 +108,11 @@ export function getExecutionColorValue(styleSource: Element, variableName: strin
     return value || fallback;
 }
 
-export function getExecutionColorRgb(styleSource: Element, variableName: string, fallback: RgbColor): RgbColor {
+function getExecutionColorRgb(styleSource: Element, variableName: string, fallback: RgbColor): RgbColor {
     return parseRgbColor(getExecutionColorValue(styleSource, variableName, '')) ?? fallback;
 }
 
-export function getProAccentColor(): RgbColor {
+function getProAccentColor(): RgbColor {
     const root = activeDocument.documentElement;
     const styles = getComputedStyle(root);
     const rgbVar = styles.getPropertyValue('--rt-pro-color-rgb');
@@ -127,7 +127,7 @@ export function getBackboneStartColors(styleSource: Element): BackboneColors {
     return [warning, warning, warning];
 }
 
-export function getBackbonePressureColors(
+function getBackbonePressureColors(
     styleSource: Element,
     tone: 'normal' | 'amber' | 'red'
 ): BackboneColors {

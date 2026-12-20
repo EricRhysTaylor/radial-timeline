@@ -7,14 +7,14 @@ import type { AIProviderId } from '../types';
  * Keep conservative request-rate limits while giving thinking-on models enough
  * output room for thinking plus full-book structured JSON on the first attempt.
  */
-export interface ProviderRequestCap {
+interface ProviderRequestCap {
     maxOutputTokens: number;
     requestPerMinute: number;
     retryAttempts: number;
     safeUtilization: number;
 }
 
-export interface ProviderCapsDefinition {
+interface ProviderCapsDefinition {
     providerMaxOutputTokens: number;
     defaultInputTokens: number;
     defaultOutputTokens: number;

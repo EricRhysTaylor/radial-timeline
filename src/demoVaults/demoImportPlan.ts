@@ -13,7 +13,7 @@ export const demoProjectFolder = (demo: Pick<BonusVaultDef, 'title'>): string =>
 export const demoBookDefinitions = (demo: BonusVaultDef): SampleBookDefinition[] =>
     (demo.books ?? []).map(book => ({ ...book, sourceFolder: `${demoProjectFolder(demo)}/${book.sourceFolder}` }));
 
-export interface DemoImportPlan {
+interface DemoImportPlan {
     files: Map<string, Uint8Array>;
     indexedPaths: string[];
     ids: Set<string>;

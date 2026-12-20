@@ -1,7 +1,7 @@
 import type { AICacheWindowSettings, AIProviderId, AiSettingsV1, AnthropicCacheTtl } from '../types';
 
 export const ANTHROPIC_INQUIRY_CACHE_TTL: AnthropicCacheTtl = '1h';
-export const GEMINI_CACHE_TTL_MIN_SECONDS = 60;
+const GEMINI_CACHE_TTL_MIN_SECONDS = 60;
 export const GEMINI_CACHE_TTL_DEFAULT_SECONDS = 900;
 export const GEMINI_CACHE_TTL_MAX_SECONDS = 900;
 /**
@@ -9,7 +9,7 @@ export const GEMINI_CACHE_TTL_MAX_SECONDS = 900;
  * only '30m' (the default): entries live at least 30 minutes after the last
  * write or reuse. Every OpenAI model RT ships is GPT-5.6+.
  */
-export const OPENAI_CACHE_TTL_MINUTES = 30;
+const OPENAI_CACHE_TTL_MINUTES = 30;
 
 export function normalizeGeminiCacheTtlSeconds(value: unknown): number {
     if (typeof value !== 'number' || !Number.isFinite(value)) {

@@ -21,24 +21,24 @@ import type { Triplet } from './TripletBuilder';
 import type { PulseFinding, PulseLines, ScenePulse } from './types';
 import type { PulseGrade } from '../utils/sceneHelpers';
 
-export type PulseSign = PulseFinding['sign'];
+type PulseSign = PulseFinding['sign'];
 
 /** A grade line read back. sceneNumber is the text before the grade ("14.5"), or empty. */
-export interface PulseGradeLine {
+interface PulseGradeLine {
     sceneNumber: string;
     grade: PulseGrade;
     improvement: string;
 }
 
 /** A finding line read back. label keeps a neighbor's number ("13 Setup"); sign is null when none was found. */
-export interface PulseFindingLine {
+interface PulseFindingLine {
     label: string;
     sign: PulseSign | null;
     comment: string;
 }
 
 /** The scenes a Pulse was run on; prev or next is null at the manuscript's edges. */
-export type PulseLineScenes = Triplet<{ sceneNumber: number | null; sceneNumberLabel?: string | null }>;
+type PulseLineScenes = Triplet<{ sceneNumber: number | null; sceneNumberLabel?: string | null }>;
 
 const DIVIDER = ' / ';
 

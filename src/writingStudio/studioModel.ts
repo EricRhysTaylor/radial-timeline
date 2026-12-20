@@ -51,7 +51,7 @@ export interface StudioScene {
     chapter: number | null;
 }
 
-export interface StudioChapter {
+interface StudioChapter {
     /** Position among chapters, from 0. */
     index: number;
     title: string;
@@ -61,7 +61,7 @@ export interface StudioChapter {
 }
 
 /** A story beat note: a marker between scenes, with no prose of its own. */
-export interface StudioBeat {
+interface StudioBeat {
     path: string;
     title: string;
     name: string;
@@ -186,14 +186,14 @@ export function buildStudioBook(items: TimelineItem[], context: ChapterContext =
 }
 
 export type OutlineLeaf = { kind: 'scene'; scene: number } | { kind: 'beat'; beat: number };
-export type OutlineEntry = OutlineLeaf | {
+type OutlineEntry = OutlineLeaf | {
     kind: 'chapter';
     chapter: number;
     /** The chapter began in an earlier act and carries on here. */
     continued: boolean;
     children: OutlineLeaf[];
 };
-export interface OutlineAct {
+interface OutlineAct {
     act: number;
     entries: OutlineEntry[];
 }

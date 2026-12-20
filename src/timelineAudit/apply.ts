@@ -9,7 +9,7 @@
 import type { FrontmatterUpdate } from '../timelineRepair/types';
 import type { TimelineAuditFinding } from './types';
 
-export interface TimelineAuditApplyPlan {
+interface TimelineAuditApplyPlan {
     whenUpdates: FrontmatterUpdate[];
 }
 

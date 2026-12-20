@@ -12,9 +12,9 @@ import type { TimelineItem } from '../types';
 import { AI_JOB_PROVIDER, getModelDisplayName } from './modelResolver';
 import { t } from '../i18n';
 
-export type GossamerBeatStatus = 'present' | 'outlineOnly' | 'missing';
+type GossamerBeatStatus = 'present' | 'outlineOnly' | 'missing';
 
-export interface GossamerBeat {
+interface GossamerBeat {
   beat: string;
   score?: number;
   notes?: string;
@@ -72,7 +72,7 @@ export interface GossamerMinMaxBand {
   max: { beat: string; score: number }[];
 }
 
-export interface GossamerRunFilterState {
+interface GossamerRunFilterState {
   latestOnly?: boolean;
   visibleRunIds?: string[];
   beatSystemKey?: string;
@@ -87,7 +87,7 @@ export const GOSSAMER_LEGACY_FIELDS = [
   'Gossamer Last Updated'
 ];
 
-export const GOSSAMER_MAX_HISTORY = 30;
+const GOSSAMER_MAX_HISTORY = 30;
 
 type GossamerSlotMetadata = {
   runId?: string;
@@ -439,7 +439,7 @@ export function normalizeBeatName(name: string): string {
  * Build a run from a specific Gossamer field (Gossamer1, Gossamer2, etc.)
  * Generic builder that can construct runs from any GossamerId field.
  */
-export function buildRunFromGossamerField(
+function buildRunFromGossamerField(
   scenes: { itemType?: string; subplot?: string; title?: string; [key: string]: unknown }[] | undefined,
   fieldName: string,
   selectedBeatModel?: string,
@@ -603,7 +603,7 @@ export function buildRunFromGossamerField(
  * finds the highest numbered Gossamer field (e.g. Gossamer5) for EACH beat individually.
  * This ensures "Current" always shows the most recent analysis.
  */
-export function buildRunFromDefault(
+function buildRunFromDefault(
   scenes?: { itemType?: string; subplot?: string; title?: string; Gossamer1?: number; "Beat Model"?: string; [key: string]: unknown }[],
   selectedBeatModel?: string,
   signalFilter?: GossamerSignalType
@@ -696,7 +696,7 @@ export function buildRunFromDefault(
   };
 }
 
-export function buildGossamerRunInventory(
+function buildGossamerRunInventory(
   scenes: { itemType?: string; subplot?: string; title?: string; [key: string]: unknown }[] | undefined,
   selectedBeatModel?: string,
   signalFilter?: GossamerSignalType

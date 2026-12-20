@@ -26,12 +26,12 @@ const EARTH_DAY_MS = 24 * 60 * MINUTE_MS;
 /** Moments closer than this are the same moment: a world's calendar can put a reading between whole milliseconds. */
 const SAME_MOMENT_MS = 1000;
 
-export const WORLD_LINK_SCHEMA = 1;
+const WORLD_LINK_SCHEMA = 1;
 export const WORLD_LINK_UNITS: readonly WorldLinkUnit[] = ['minutes', 'hours', 'days', 'weeks'];
 export const WORLD_LINK_RELATIONS: readonly WorldLinkRelation[] = ['after', 'same', 'before'];
 
 /** One unit of the link's distance, in Earth milliseconds. */
-export function worldLinkUnitMs(unit: WorldLinkUnit): number {
+function worldLinkUnitMs(unit: WorldLinkUnit): number {
     switch (unit) {
         case 'minutes': return MINUTE_MS;
         case 'hours': return 60 * MINUTE_MS;
@@ -188,7 +188,7 @@ export function makeWorldLink(
 }
 
 /** What has become of a link's scenes since it was made. */
-export type WorldLinkCheck =
+type WorldLinkCheck =
     | { kind: 'ok' }
     /** A scene is gone from the book, or can no longer be an end. The link stays as it is. */
     | { kind: 'lost'; scenes: { scene: WorldLinkScene; why: 'gone' | 'unplaced' }[] }

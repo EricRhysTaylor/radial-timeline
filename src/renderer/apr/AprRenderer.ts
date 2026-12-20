@@ -71,7 +71,7 @@ export interface AprRenderOptions {
     customWorkingPatterns?: readonly import('../components/HeroPatterns').HeroPattern[];
 }
 
-export interface AprRenderResult {
+interface AprRenderResult {
     svgString: string;
     width: number;
     height: number;

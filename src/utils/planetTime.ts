@@ -193,7 +193,7 @@ function merged(segments: Span[]): Span[] {
 }
 
 /** Night on a world comes in the first and last quarter of each of its days: its calendar has no sunrise. */
-export const WORLD_NIGHT_FRACTION = 0.25;
+const WORLD_NIGHT_FRACTION = 0.25;
 
 /**
  * Where night falls in a lane across a span. On Earth: while the sun is below the

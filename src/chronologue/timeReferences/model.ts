@@ -3,7 +3,7 @@ import { splitWhenEra } from '../../utils/date';
 /** Author-owned time references; operational identity is derived, never written to YAML. */
 export const TIME_REFERENCES_KEY = 'Time References';
 export const REFERENCE_KINDS = ['enacted', 'recollection', 'mention', 'possibility'] as const;
-export type ReferenceKind = typeof REFERENCE_KINDS[number];
+type ReferenceKind = typeof REFERENCE_KINDS[number];
 export interface ReferenceDate {
     text: string;
     precision: 'year' | 'month' | 'day' | 'minute' | 'second';
@@ -20,8 +20,8 @@ export interface TimeReference {
     end?: ReferenceDate;
     passage?: string;
 }
-export interface ReferenceProblem { index: number; reason: 'array' | 'entry' | 'label' | 'kind' | 'date' | 'range' | 'passage' }
-export interface ReferenceSnapshot { references: TimeReference[]; problems: ReferenceProblem[] }
+interface ReferenceProblem { index: number; reason: 'array' | 'entry' | 'label' | 'kind' | 'date' | 'range' | 'passage' }
+interface ReferenceSnapshot { references: TimeReference[]; problems: ReferenceProblem[] }
 
 /**
  * Strict wall-clock calendar parsing; bounds express precision rather than invented clock times.

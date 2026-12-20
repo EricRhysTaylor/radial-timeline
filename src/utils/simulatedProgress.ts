@@ -6,7 +6,7 @@
  * "done" before the response does.
  */
 
-export type RunDurationSource = 'latest_run' | 'first_run_default';
+type RunDurationSource = 'latest_run' | 'first_run_default';
 
 /** What a progress bar was timed for, and where that time came from. */
 export interface RunDurationEstimate {

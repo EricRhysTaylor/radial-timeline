@@ -16,12 +16,12 @@ import type { CommunityServerDisconnect } from '../types/settings';
 
 export type SharingSide = 'vault' | 'community' | 'moderation' | 'system';
 
-export const SHARING_EVENT_NAMES = [
+const SHARING_EVENT_NAMES = [
     'sharing_paused', 'sharing_resumed', 'disconnected', 'vault_updates_paused', 'vault_updates_resumed',
     'timeline_updates_stopped', 'timeline_updates_resumed', 'timeline_offline', 'timeline_public',
     'book_disconnected', 'account_paused', 'account_resumed', 'scene_taken_down',
 ] as const;
-export type SharingEventName = typeof SHARING_EVENT_NAMES[number];
+type SharingEventName = typeof SHARING_EVENT_NAMES[number];
 
 export interface SharingEvent {
     event: SharingEventName;
@@ -38,7 +38,7 @@ export interface SharingPart {
     cause: string | null;
 }
 
-export interface TimelineStatusPart {
+interface TimelineStatusPart {
     status: 'private' | 'active';
     changedAt: string | null;
     side: SharingSide | null;

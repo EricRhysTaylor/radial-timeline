@@ -34,7 +34,7 @@ export enum TimelineMode {
 /**
  * Outer ring content strategy
  */
-export type OuterRingContent = 
+type OuterRingContent = 
     | 'narrative'          // All scenes from all subplots in manuscript order (Narrative Mode)
     | 'subplot-only'       // Only Main Plot subplot scenes (Progress Mode)
     | 'chronologue';       // Scenes ordered by story chronology based on When field
@@ -42,7 +42,7 @@ export type OuterRingContent =
 /**
  * Inner ring content strategy
  */
-export type InnerRingContent = 
+type InnerRingContent = 
     | 'subplot-scenes'     // Subplot-specific scenes (default)
     | 'chronologue'        // Chronological ordering based on When field
     | 'hidden';            // Don't show inner rings
@@ -50,14 +50,14 @@ export type InnerRingContent =
 /**
  * Beat display strategy
  */
-export type BeatDisplay = 
+type BeatDisplay = 
     | 'outer-ring-slices'  // Gray slices with labels in outer ring (Narrative mode)
     | 'none';              // Don't show beats (Chronologue, Progress modes)
 
 /**
  * Scene coloring strategy
  */
-export type SceneColoring = 
+type SceneColoring = 
     | 'subplot'            // Color by subplot (Narrative mode)
     | 'publish-stage'      // Color by progress stage (Progress mode)
     | 'chronological';     // Color by story time (future)
@@ -65,7 +65,7 @@ export type SceneColoring =
 /**
  * Number square display level
  */
-export type NumberSquareDisplay = 
+type NumberSquareDisplay = 
     | 'full'               // Full display with all features
     | 'minimized'          // Smaller, de-emphasized
     | 'hidden';            // Don't show number squares
@@ -73,7 +73,7 @@ export type NumberSquareDisplay =
 /**
  * Available overlay layers
  */
-export type OverlayLayer = 
+type OverlayLayer = 
     | 'gossamer-dots'      // Gossamer score dots on radial spokes
     | 'gossamer-spokes'    // Spokes connecting dots to center
     | 'gossamer-outlines'  // Beat outline highlights
@@ -83,7 +83,7 @@ export type OverlayLayer =
 /**
  * Visual muting targets
  */
-export type VisualMuting = 
+type VisualMuting = 
     | 'non-plot'           // Mute all non-plot elements (Gossamer mode)
     | 'non-main-plot'      // Mute all non-main-plot elements (Progress mode)
     | 'future-scenes';     // Mute scenes that haven't happened yet in story (future)
@@ -91,7 +91,7 @@ export type VisualMuting =
 /**
  * Hover behavior strategies
  */
-export type ModeHoverBehavior = 
+type ModeHoverBehavior = 
     | 'standard-scene-hover'     // Standard scene hover with synopsis
     | 'plot-only-hover'          // Hover only on plot elements
     | 'gossamer-bidirectional'   // Gossamer dots ↔ slices ↔ spokes
@@ -100,7 +100,7 @@ export type ModeHoverBehavior =
 /**
  * Click behavior strategies
  */
-export type ModeClickBehavior = 
+type ModeClickBehavior = 
     | 'open-scene-file'          // Standard: open the scene file
     | 'open-plot-file'           // Open plot beat file
     | 'gossamer-open-file'       // Gossamer-specific file opening
@@ -109,7 +109,7 @@ export type ModeClickBehavior =
 /**
  * Exit behavior for modes
  */
-export type ModeExitBehavior = 
+type ModeExitBehavior = 
     | 'click-background'         // Click background to exit (Gossamer)
     | 'toggle-button'            // Use mode toggle button (Narrative ↔ Progress)
     | 'none';                    // No special exit behavior
@@ -117,7 +117,7 @@ export type ModeExitBehavior =
 /**
  * Custom event handlers for mode-specific interactions
  */
-export interface ModeEventHandlers {
+interface ModeEventHandlers {
     onHover?: (event: Event, element: Element) => void;
     onClick?: (event: Event, element: Element) => void;
     onBackgroundClick?: (event: Event) => void;
@@ -127,7 +127,7 @@ export interface ModeEventHandlers {
 /**
  * Mode rendering configuration
  */
-export interface ModeRenderingConfig {
+interface ModeRenderingConfig {
     /** What content to show in the outer ring */
     outerRingContent: OuterRingContent;
     
@@ -153,7 +153,7 @@ export interface ModeRenderingConfig {
 /**
  * Mode interaction configuration
  */
-export interface ModeInteractionConfig {
+interface ModeInteractionConfig {
     /** Hover behavior strategy */
     hoverBehavior: ModeHoverBehavior;
     
@@ -173,7 +173,7 @@ export interface ModeInteractionConfig {
 /**
  * Mode UI configuration
  */
-export interface ModeUIConfig {
+interface ModeUIConfig {
     /** Icon for this mode (if used in UI) */
     icon?: string;
     

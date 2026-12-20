@@ -14,7 +14,7 @@ type InquirySourceRootResolution = {
 
 const unique = (values: string[]): string[] => Array.from(new Set(values.filter(Boolean)));
 
-export const getInquiryBookManagerRoots = (bookProfiles?: BookProfile[]): string[] => {
+const getInquiryBookManagerRoots = (bookProfiles?: BookProfile[]): string[] => {
     return unique(
         getSequencedBooks(bookProfiles)
             .map(({ book }) => toVaultRoot(book.sourceFolder || '/'))

@@ -3,7 +3,7 @@ import { setIcon } from 'obsidian';
 import { tooltip } from '../../utils/tooltip';
 import type { InquiryZone } from '../state';
 
-export type InquiryBriefingSessionItemRefs = {
+type InquiryBriefingSessionItemRefs = {
     item: HTMLDivElement;
     updateButton: HTMLButtonElement;
     openButton?: HTMLButtonElement;

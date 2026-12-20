@@ -23,7 +23,7 @@ export const GOSSAMER_SIGNAL_TYPES: readonly GossamerSignalType[] = [
 
 export const DEFAULT_GOSSAMER_SIGNAL: GossamerSignalType = 'momentum';
 
-export interface GossamerSignalMetadata {
+interface GossamerSignalMetadata {
   id: GossamerSignalType;
   label: string;        // UI label ("Momentum")
   short: string;        // Short form for prompt ("MOMENTUM")

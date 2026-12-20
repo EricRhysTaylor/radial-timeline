@@ -30,7 +30,7 @@ import type { PlanetaryProfile } from '../types';
  * where the scene template puts it. An empty value is written as the template
  * writes it, `Time zone:` with nothing after it.
  */
-export function setTimeZoneAfterWhen(fm: Record<string, unknown>, text: string, mappings?: Record<string, string>): void {
+function setTimeZoneAfterWhen(fm: Record<string, unknown>, text: string, mappings?: Record<string, string>): void {
     const value = text.trim() ? text.trim() : null;
     const existing = authoredKeyOf(fm, TIME_ZONE_KEY, mappings);
     if (existing) {
@@ -103,7 +103,7 @@ function worldWhenUpdate(entry: SessionDiffModel['entries'][number], worlds: rea
 // Batch Write
 // ============================================================================
 
-export interface WriteOptions {
+interface WriteOptions {
     /** Tool attribution recorded in the When change log (default 'scaffold') */
     logTool?: WhenChangeRecord['tool'];
     /** Active frontmatter aliases used by the scene reader. */

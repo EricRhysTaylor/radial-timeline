@@ -27,7 +27,7 @@ import {
 } from './settings';
 import type { LocalLlmSettings } from '../types';
 
-export interface LocalLlmAvailability {
+interface LocalLlmAvailability {
     available: boolean;
     /**
      * Why not — rendered verbatim to the author. Always specific enough to act

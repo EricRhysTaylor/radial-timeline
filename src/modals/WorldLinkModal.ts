@@ -18,7 +18,7 @@ import { linkScenesNow } from '../services/worldLinkScenes';
 import { checkWorldLink } from '../utils/worldLink';
 import { createModalBar } from '../ui/modalBar';
 
-export interface WorldLinkCheckModalOptions {
+interface WorldLinkCheckModalOptions {
     /** The scene Scene time saved. */
     file: TFile;
     /** Once the window has closed, saved or not: the next world to ask about. */

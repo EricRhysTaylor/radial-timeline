@@ -15,7 +15,7 @@ export interface Thread {
     links: string[];
     excluded: string[];
 }
-export interface Adoption {
+interface Adoption {
     marker: ManuscriptMarker;
     id: string;
     path: string;

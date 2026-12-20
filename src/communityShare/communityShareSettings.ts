@@ -13,7 +13,7 @@ import type {
     CommunityTimelineShareRecord
 } from '../types/settings';
 
-export const COMMUNITY_SHARE_SCHEMA_VERSION = 1;
+const COMMUNITY_SHARE_SCHEMA_VERSION = 1;
 
 export const COMMUNITY_SHARE_FIELD_KEYS: CommunityShareFieldKey[] = [
     'project.title',
@@ -36,7 +36,7 @@ export const COMMUNITY_SHARE_FIELD_KEYS: CommunityShareFieldKey[] = [
     'activity.exact_session_timestamps'
 ];
 
-export function buildDefaultCommunityShareFieldPolicy(): CommunityShareFieldPolicy {
+function buildDefaultCommunityShareFieldPolicy(): CommunityShareFieldPolicy {
     return {
         'project.title': false,
         'project.alias': false,
@@ -144,7 +144,7 @@ export function canShareSceneText(settings: CommunityShareSettings): boolean {
 }
 
 /** Settings whose vault holds a live Community connection with a stored secret. */
-export type ActiveCommunityShareSettings = CommunityShareSettings & {
+type ActiveCommunityShareSettings = CommunityShareSettings & {
     connection: CommunityShareConnectionSettings & { status: 'connected'; connectionId: string; secretId: string };
 };
 

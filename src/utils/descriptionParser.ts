@@ -13,7 +13,7 @@
  */
 const FIELD_LINE = /^([^:：.!?。！？]{1,40})[:：](?!\/\/)\s*(\S.*)$/;
 
-export interface DescriptionParts {
+interface DescriptionParts {
     summary: string;
     body: string[];
     fields: Array<{ label: string; value: string }>;

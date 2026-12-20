@@ -3,7 +3,7 @@ import type { StoryMapScene } from './storyMapDiff';
 
 type Point = { x: number; y: number };
 type Rect = { x: number; y: number; width: number; height: number };
-export type CanvasTextDropTarget =
+type CanvasTextDropTarget =
     | { kind: 'sketch' }
     | { kind: 'scene'; laneId: string; subplot: string; after: string | null; before: string | null; act: number; actChoices: number[] }
     | { kind: 'ambiguous'; reason: CanvasDropProblem };

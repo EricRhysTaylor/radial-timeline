@@ -29,7 +29,7 @@ import { listenOnOwnerWindow } from '../../utils/pressListeners';
 import { sameTimetableBeatOrder, timetableBeatDropIndex, timetableBeatKeepsOrder, type TimetableBeatOrder } from '../../timetable/timetablePlacement';
 import { showBeatOrderNotice } from '../../timetable/beatOrderNotice';
 
-export interface OuterRingViewAdapter {
+interface OuterRingViewAdapter {
     plugin: RadialTimelinePlugin;
     renderScope: {
         register: (cb: () => void) => void;
@@ -37,7 +37,7 @@ export interface OuterRingViewAdapter {
     };
 }
 
-export interface OuterRingDragOptions {
+interface OuterRingDragOptions {
     onRefresh: () => void;
     enableDebug?: boolean;
     mode: string;

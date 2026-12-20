@@ -27,7 +27,7 @@ import { clearSvgChildren, createSvgElement } from '../minimap/svgUtils';
 import type { InquiryLens, InquiryZone } from '../state';
 import type { InquiryPreviewRow } from '../types/inquiryViewTypes';
 
-export type InquiryPreviewRendererRefs = {
+type InquiryPreviewRendererRefs = {
     previewGroup?: SVGGElement;
     previewHero?: SVGTextElement;
     previewMeta?: SVGTextElement;
@@ -263,7 +263,7 @@ export function updateInquiryResultsFooterPosition(args: {
     });
 }
 
-export function updateInquiryPreviewClickTargetLayout(args: {
+function updateInquiryPreviewClickTargetLayout(args: {
     refs: InquiryPreviewRendererRefs;
     isRunning: boolean;
 }): void {

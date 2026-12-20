@@ -2,7 +2,7 @@ import { Modal, setIcon } from 'obsidian';
 import { setAccessibleLabel } from '../utils/domTooltip';
 import { createModalBar } from './modalBar';
 
-export type ErtModalSize = 'sm' | 'md' | 'lg';
+type ErtModalSize = 'sm' | 'md' | 'lg';
 
 export interface ErtModalShellOptions {
     /** Standard size variant — adds `ert-modal-shell--{size}`. */
@@ -97,7 +97,7 @@ export function renderInstrumentHeader(parent: HTMLElement, options: ErtModalHea
     return header;
 }
 
-export interface ErtModalFooterSlots {
+interface ErtModalFooterSlots {
     footer: HTMLElement;
     lead: HTMLElement;
     actions: HTMLElement;

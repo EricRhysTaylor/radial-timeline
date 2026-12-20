@@ -20,14 +20,14 @@ export const SVG_SIZE = 1600;
  * close enough to read as one label, with room for the 3px outline between them
  * (Eric, 2026-12-12: "no big vertical gap between the text").
  */
-export const CHRONOLOGUE_BOUNDARY_LINE_SPACING = '1.1em';
+const CHRONOLOGUE_BOUNDARY_LINE_SPACING = '1.1em';
 
 /**
  * The year line is centred on its path, so a larger font grows it upward. The
  * line moves down by half the growth from the old 14px, (17 - 14) / 2, so its
  * top stays where it was: at the top edge of the drawing, where higher would clip.
  */
-export const CHRONOLOGUE_BOUNDARY_FIRST_LINE_SHIFT = '1.5';
+const CHRONOLOGUE_BOUNDARY_FIRST_LINE_SHIFT = '1.5';
 
 /** The `dy` of a boundary label's line: the first keeps its top in place, the next follow close below. */
 export function chronologueBoundaryLineDy(lineIndex: number): string {
@@ -50,7 +50,7 @@ export function chronologueBoundaryLineDy(lineIndex: number): string {
 // =============================================================================
 
 /** Standard icon size (px) */
-export const STATUS_ICON_SIZE = 24;
+const STATUS_ICON_SIZE = 24;
 
 /** Offset to center a 24px icon at origin: -12 */
 export const STATUS_ICON_CENTER_OFFSET = -(STATUS_ICON_SIZE / 2);
@@ -73,7 +73,7 @@ export const VERSION_ICON_Y = 756;
 // -----------------------------------------------------------------------------
 
 /** Vertical gap between APR and Version icon centers */
-export const APR_ABOVE_VERSION_GAP = 70;
+const APR_ABOVE_VERSION_GAP = 70;
 
 /** X position for APR icon CENTER (same as Version for alignment) */
 export const APR_ICON_X = VERSION_ICON_X;

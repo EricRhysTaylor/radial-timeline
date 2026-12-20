@@ -82,7 +82,7 @@ export function cardMeaning(given: string | null, hex: string | null, directory:
 }
 
 /** What the card menu offers: each subplot, checked when every card it acts on already stands for it. */
-export type SubplotMenuModel =
+type SubplotMenuModel =
     /** The book's rings are still being read; the menu says so rather than guess. */
     | { kind: 'reading' }
     | { kind: 'ready'; entries: Array<DirectoryEntry & { checked: boolean }> };

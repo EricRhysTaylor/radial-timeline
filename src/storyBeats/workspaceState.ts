@@ -26,8 +26,8 @@ const LEGACY_MODEL_ALIASES: Record<string, string> = {
     'Story Grid': 'Classic Dramatic Structure',
 };
 
-export const WORKSPACE_TAB_ID_PREFIX = 'beat-tab:';
-export const WORKSPACE_CUSTOM_ID_PREFIX = 'workspace:';
+const WORKSPACE_TAB_ID_PREFIX = 'beat-tab:';
+const WORKSPACE_CUSTOM_ID_PREFIX = 'workspace:';
 
 function cloneBeatDefinition(beat: BeatDefinition): BeatDefinition {
     return {
@@ -59,7 +59,7 @@ export function getLoadedBeatTabWorkspaceSystemId(tab: LoadedBeatTab): string {
     return getWorkspaceCustomSystemId(tab);
 }
 
-export function getLoadedBeatTabConfigKey(tab: LoadedBeatTab): string {
+function getLoadedBeatTabConfigKey(tab: LoadedBeatTab): string {
     if (tab.sourceKind === 'builtin') {
         return normalizeBeatSetNameInput(tab.name, tab.name);
     }

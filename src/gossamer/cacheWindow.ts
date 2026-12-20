@@ -67,7 +67,7 @@ function cacheContextKey(context: GossamerCacheContext): string {
 }
 
 /** Signal rubric/task deliberately excluded: the four signals share this prefix. */
-export function fingerprintGossamerCacheRequest(request: AIRunRequest): string {
+function fingerprintGossamerCacheRequest(request: AIRunRequest): string {
   return fnv1a32Hex(JSON.stringify([
     request.projectContext, request.featureModeInstructions, request.userInput,
     request.responseSchema, request.returnType
@@ -104,7 +104,7 @@ export function resolveGossamerCacheWindow(
 }
 
 
-export type GossamerCacheProvider = 'anthropic' | 'openai' | 'google';
+type GossamerCacheProvider = 'anthropic' | 'openai' | 'google';
 
 export interface GossamerCacheWindow {
   provider: GossamerCacheProvider;

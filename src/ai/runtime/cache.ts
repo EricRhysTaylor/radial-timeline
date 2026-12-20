@@ -1,4 +1,4 @@
-export interface AICacheEntry {
+interface AICacheEntry {
     key: string;
     value: unknown;
     createdAt: number;

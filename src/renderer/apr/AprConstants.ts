@@ -88,7 +88,7 @@ import { t } from '../../i18n';
  * Each number is the % at which that level unlocks
  * Order: ring (0%) → scenes → colors → full
  */
-export const TEASER_PRESETS: Record<Exclude<TeaserPreset, 'custom'>, TeaserThresholds> = {
+const TEASER_PRESETS: Record<Exclude<TeaserPreset, 'custom'>, TeaserThresholds> = {
     slow: {
         scenes: 15,    // Show scene cells + acts at 15%
         colors: 40,    // Show full publish stage colors at 40%

@@ -1,7 +1,7 @@
 import type { BeatSetEdits } from '../types/settings';
 import { toBeatMatchKey } from '../utils/beatsInputNormalize';
 
-export const BEAT_SET_EDITS_SCHEMA = 1;
+const BEAT_SET_EDITS_SCHEMA = 1;
 
 function emptyEdits(): BeatSetEdits {
     return { schema: BEAT_SET_EDITS_SCHEMA, deletedNoteKeys: [], renamedFrom: {} };

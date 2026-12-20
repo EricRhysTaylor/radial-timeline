@@ -1,6 +1,6 @@
 import type { MatterMeta, LegacyMatterOrder } from '../types';
 
-export type MatterSide = 'front' | 'back';
+type MatterSide = 'front' | 'back';
 export type MatterBodyMode = 'latex' | 'plain';
 export type MatterClass = 'frontmatter' | 'backmatter';
 

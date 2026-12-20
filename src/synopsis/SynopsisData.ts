@@ -31,7 +31,7 @@ export function isOverdueAndIncomplete(scene: Pick<TimelineItem, 'due' | 'status
 }
 
 export type SavedPulseKey = 'previousSceneAnalysis' | 'currentSceneAnalysis' | 'nextSceneAnalysis';
-export type SavedPulseScene = Partial<Record<SavedPulseKey, string>>;
+type SavedPulseScene = Partial<Record<SavedPulseKey, string>>;
 
 /**
  * The saved pulse blocks a scene's hover shows, in reading order.
@@ -54,7 +54,7 @@ export function selectSavedPulseBlocks(
 }
 
 /** A saved Pulse line as the hover shows it: a label, a symbol to draw, and a comment. */
-export interface PulseRow {
+interface PulseRow {
   label: string;
   /** "A", "B" or "C" on the grade line; "+", "−" (minus sign) or "?" on a finding; empty when none. */
   symbol: PulseGrade | '+' | '−' | '?' | '';

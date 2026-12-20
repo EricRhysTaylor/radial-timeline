@@ -26,7 +26,7 @@ interface GeminiCacheEntry {
     expiresAt: number;      // Date.now() + ttl
 }
 
-export interface GeminiCacheResult {
+interface GeminiCacheResult {
     cacheName: string;
     status: 'hit' | 'created';
     /**

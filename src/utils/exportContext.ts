@@ -47,7 +47,7 @@ export function getReviewedManuscriptSelection(app: App, source: Exclude<Manuscr
 }
 import { getActiveBookExportContext as getActiveBookExportContextFromBooks } from './books';
 
-export interface BookExportContext {
+interface BookExportContext {
     sourceFolder: string;  // e.g. "Book 1 Example Novel"
     title: string;         // display title, e.g. "Book 1 Example Novel"
     fileStem: string;      // safe filename stem, e.g. "Book-1-Example-Novel"

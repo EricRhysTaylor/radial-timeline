@@ -112,7 +112,7 @@ export async function maybeRenameTemplateFileForPathChange(
 
 // ── Environment ──────────────────────────────────────────────────────────────
 
-export interface PublishingEnvironmentResult {
+interface PublishingEnvironmentResult {
     pandocFound: boolean;
     latexFound: boolean;
     templatesInstalled: number;
@@ -216,7 +216,7 @@ export function buildBookMetaSampleContent(year: number): string {
     ].join('\n');
 }
 
-export interface CreateBookMetaResult {
+interface CreateBookMetaResult {
     created: boolean;
     path?: string;
     reason?: string;
@@ -239,7 +239,7 @@ export async function createBookMetaOnly(plugin: RadialTimelinePlugin): Promise<
     return { created: true, path: bookMetaPath };
 }
 
-export interface StarterPublishingSetupResult {
+interface StarterPublishingSetupResult {
     created: string[];
     updatedGenerated: string[];
     skippedExisting: string[];

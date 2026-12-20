@@ -9,7 +9,7 @@
  */
 
 /** Where the cursor goes first. Unset runs the command on the selection as it stands. */
-export type FormatPlacement = 'after-selection' | 'line-end';
+type FormatPlacement = 'after-selection' | 'line-end';
 
 export interface FormatCommand {
     /** Also its label's key under `ui.formatKey`. */
@@ -59,7 +59,7 @@ export const CALLOUT_TYPES = [
     'note', 'info', 'todo', 'abstract', 'tip', 'success', 'question', 'warning', 'failure', 'danger', 'bug', 'example', 'quote',
 ] as const;
 
-export interface CommandHotkey {
+interface CommandHotkey {
     modifiers: string[];
     key: string;
 }
@@ -78,7 +78,7 @@ export function hotkeyLabel(hotkey: CommandHotkey, mac: boolean): string {
     return mac ? [...modifiers, key].join('') : [...modifiers, key].join('+');
 }
 
-export interface CalloutEdit {
+interface CalloutEdit {
     fromLine: number;
     toLine: number;
     text: string;

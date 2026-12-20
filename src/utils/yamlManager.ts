@@ -32,7 +32,7 @@ import {
 
 // ─── Types ──────────────────────────────────────────────────────────────
 
-export interface DeleteFieldsOptions {
+interface DeleteFieldsOptions {
     app: App;
     /** Pre-filtered target files. */
     files: TFile[];
@@ -62,7 +62,7 @@ export interface DeleteResult {
     errors: { file: TFile; error: string }[];
 }
 
-export interface ReorderOptions {
+interface ReorderOptions {
     app: App;
     files: TFile[];
     /** Canonical key order (base + custom keys in template order). */
@@ -513,7 +513,7 @@ export function previewReorder(
     return { before, after: plan.keys.map(key => plan.renames.get(key) ?? key) };
 }
 
-export interface DeletePreviewSummary {
+interface DeletePreviewSummary {
     emptyFieldCount: number;
     valuedFieldCount: number;
     /** The first few valued fields, for the confirmation dialog. Values are shortened for display. */

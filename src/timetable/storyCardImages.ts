@@ -12,12 +12,12 @@ import type { CanvasBackgroundShade } from './storyImageStore';
  * both views). Kept once in plugin settings; each image's crop focus is kept once too, by image path, so both views
  * crop an image alike. A Timetable view's older copies of these settings are adopted once (adoptViewImageSettings).
  */
-export type StoryImageCombination = 'character' | 'place' | 'combined' | 'layered' | 'none';
-export type PlaceTextBacking = 'subtle' | 'balanced' | 'strong';
-export type StoryImageFit = 'fill' | 'fit';
-export type PortraitShape = 'square' | 'landscape';
+type StoryImageCombination = 'character' | 'place' | 'combined' | 'layered' | 'none';
+type PlaceTextBacking = 'subtle' | 'balanced' | 'strong';
+type StoryImageFit = 'fill' | 'fit';
+type PortraitShape = 'square' | 'landscape';
 export type StoryImageStrategy = NonNullable<RadialTimelineSettings['storyImageStrategy']>;
-export interface StoryCardImages { combination: StoryImageCombination; backing: PlaceTextBacking; fit: StoryImageFit; portraitShape: PortraitShape }
+interface StoryCardImages { combination: StoryImageCombination; backing: PlaceTextBacking; fit: StoryImageFit; portraitShape: PortraitShape }
 
 const COMBINATIONS: readonly StoryImageCombination[] = ['character', 'place', 'combined', 'layered', 'none'];
 const BACKINGS: readonly PlaceTextBacking[] = ['subtle', 'balanced', 'strong'];
@@ -95,7 +95,7 @@ export function rebaseStoryImageFocus(focus: Record<string, PanelFocus>, oldPath
 }
 
 /** The view settings a Timetable kept before these moved to plugin settings. */
-export interface LegacyViewImageConfig { get(key: string): unknown; set(key: string, value: unknown): void }
+interface LegacyViewImageConfig { get(key: string): unknown; set(key: string, value: unknown): void }
 const LEGACY_KEYS = { combination: 'panelImage', backing: 'placeTextBacking', fit: 'panelFit', portraitShape: 'portraitShape' } as const;
 
 /**
@@ -175,7 +175,7 @@ export interface CardImageSources {
     /** The card image was chosen on the card ("Choose card image…"). */
     chosen: boolean;
 }
-export interface CardImages {
+interface CardImages {
     /** The card's main tile. */
     cover: CardImage | null;
     /** A second tile beside the cover, the same size: the character next to its place in Place + character. */

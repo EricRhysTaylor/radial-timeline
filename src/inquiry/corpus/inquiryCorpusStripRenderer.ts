@@ -41,7 +41,7 @@ export type InquiryCorpusStripRefs = {
     ccSlots: CorpusCcSlot[];
 };
 
-export type InquiryCorpusStripRenderResult = InquiryCorpusStripRefs & {
+type InquiryCorpusStripRenderResult = InquiryCorpusStripRefs & {
     visibleEntries: CorpusCcEntry[];
     page: number;
 };

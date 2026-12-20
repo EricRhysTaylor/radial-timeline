@@ -22,7 +22,7 @@ import {
     type OmnibusCacheProbe
 } from '../runner/omnibusCacheHealth';
 
-export type GuidedRunPhase =
+type GuidedRunPhase =
     /** Start card: what the run will ask and what it costs. Nothing asked yet. */
     | 'ready'
     /** Waiting before the next question. Paused while the author reads. */
@@ -38,7 +38,7 @@ export type GuidedRunPhase =
     /** Every question was asked, skipped or already current. */
     | 'finished';
 
-export type GuidedQuestionStatus =
+type GuidedQuestionStatus =
     /** Not asked yet in this run. */
     | 'pending'
     /** Its saved answer is current: the run does not ask it. */
@@ -74,12 +74,12 @@ export type GuidedQuestionOutcome =
     /** The question could not start (AI off, no book, request too large). */
     | { kind: 'blocked'; reason: string };
 
-export type GuidedHaltReason =
+type GuidedHaltReason =
     | { kind: 'failed'; questionLabel: string; reason: string; logPath?: string }
     | { kind: 'blocked'; questionLabel: string; reason: string }
     | { kind: 'cache'; questionLabel: string };
 
-export interface GuidedLastAnswer {
+interface GuidedLastAnswer {
     questionId: string;
     label: string;
     zone: InquiryZone;

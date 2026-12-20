@@ -36,7 +36,7 @@ const NUMBER_RE = /^-?\d+(\.\d+)?$/;
 const FILL_OPACITY_RE = /^(0|1|0?\.\d+)$/;
 const FILL_RULE_RE = /^(evenodd|nonzero)$/;
 
-export type ValidatedHeroPattern = Omit<HeroPattern, 'id' | 'name'>;
+type ValidatedHeroPattern = Omit<HeroPattern, 'id' | 'name'>;
 
 export type ValidationResult =
     | { ok: true; pattern: ValidatedHeroPattern }

@@ -31,7 +31,7 @@ const MAX_SESSION_RECORDS = 500;
  * onto settings and the portable vault export so the author's data stays
  * forward-readable even after they stop using this plugin.
  */
-export const WRITING_SESSIONS_SCHEMA_VERSION = 6;
+const WRITING_SESSIONS_SCHEMA_VERSION = 6;
 
 /** Auto-track: default idle gap before a running session auto-pauses. */
 const DEFAULT_IDLE_TIMEOUT_MS = 2 * 60 * 1000;
@@ -58,7 +58,7 @@ const HEARTBEAT_PERSIST_MS = 30 * 1000;
 const PORTABLE_LOG_FOLDER = RT_SYSTEM_FOLDER;
 const PORTABLE_LOG_PATH = `${PORTABLE_LOG_FOLDER}/Writing Sessions.json`;
 
-export type PortableSessionLogRead =
+type PortableSessionLogRead =
     | { kind: 'ok'; records: WritingSessionRecord[] }
     | { kind: 'unreadable'; reason: string };
 
@@ -109,7 +109,7 @@ export interface WritingSessionCompletionInput {
     note?: string;
 }
 
-export interface WritingSessionStartOptions {
+interface WritingSessionStartOptions {
     mode?: WritingSessionMode;
     stage?: WritingSessionStagePreference;
     goalMinutes?: number;
@@ -125,7 +125,7 @@ export interface WritingSessionSceneSuggestion {
     reason: 'active' | 'open' | 'working' | 'modified';
 }
 
-export interface SceneCompletionEvent {
+interface SceneCompletionEvent {
     date: string;
     stage: Stage;
     workKind: 'fresh' | 'revision';
@@ -137,7 +137,7 @@ export interface SceneCompletionEvent {
     bookTitle?: string;
 }
 
-export interface DailyWritingStats {
+interface DailyWritingStats {
     date: string;
     minutesLogged: number;
     sessionsCompleted: number;
@@ -151,7 +151,7 @@ export interface DailyWritingStats {
     sceneCompletionEvents: SceneCompletionEvent[];
 }
 
-export interface DailyWritingSessionProgress {
+interface DailyWritingSessionProgress {
     date: string;
     targetMode: WritingSessionTargetMode;
     dailyTargetMinutes?: number;

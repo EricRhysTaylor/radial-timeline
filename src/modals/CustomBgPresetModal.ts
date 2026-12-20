@@ -12,12 +12,12 @@ import { bindHexTextInput, resolveHexColorInput } from '../ui/hexTextInput';
 import { colorSwatch } from '../ui/ui';
 import { t } from '../i18n';
 
-export interface CustomBgPreset {
+interface CustomBgPreset {
     label: string;
     color: string;
 }
 
-export interface CustomBgPresetModalOptions {
+interface CustomBgPresetModalOptions {
     index: number;
     existing: CustomBgPreset | null;
     currentBg: string;

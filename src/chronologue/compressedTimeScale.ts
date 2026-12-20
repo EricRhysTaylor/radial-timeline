@@ -10,7 +10,7 @@ export interface TimeRange {
     endMs: number;
 }
 
-export interface TimeScaleSegment {
+interface TimeScaleSegment {
     startMs: number;
     endMs: number;
     startAngle: number;
@@ -19,7 +19,7 @@ export interface TimeScaleSegment {
     compressed: boolean;
 }
 
-export interface CompressedTimeScale {
+interface CompressedTimeScale {
     segments: TimeScaleSegment[];
     /** Ranges keep their actual uncertainty; coincident events share an angle. */
     ranges: Array<TimeRange & { startAngle: number; endAngle: number }>;

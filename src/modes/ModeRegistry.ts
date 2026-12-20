@@ -42,7 +42,7 @@ export function getModeDefinition(mode: TimelineMode): ModeDefinition {
 /**
  * Get all registered modes
  */
-export function getAllModes(): ModeDefinition[] {
+function getAllModes(): ModeDefinition[] {
     return Array.from(MODE_REGISTRY.values());
 }
 

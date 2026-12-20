@@ -10,7 +10,7 @@
  * translated.
  */
 
-export type InquiryCorpusSetupReason =
+type InquiryCorpusSetupReason =
     | 'summary-missing'
     | 'scene-missing'
     | 'source-missing'

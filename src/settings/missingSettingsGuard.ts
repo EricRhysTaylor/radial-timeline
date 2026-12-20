@@ -34,7 +34,7 @@
 import { RT_SYSTEM_FOLDER } from '../utils/systemFolder';
 import { SCENE_ID_PREFIX } from '../utils/sceneIds';
 
-export type AbsentSettingsVerdict =
+type AbsentSettingsVerdict =
     /** A vault that has never used Radial Timeline: seed and save defaults. */
     | 'fresh_install'
     /** A vault that has used Radial Timeline: hold saving and tell the author. */
@@ -52,7 +52,7 @@ export type AbsentSettingsVerdict =
  * in Obsidian 1.15.1 on 2026-11-30: with the Vault API the plugin took a used
  * vault for a fresh one.
  */
-export interface VaultFiles {
+interface VaultFiles {
     exists(path: string): Promise<boolean>;
     list(path: string): Promise<{ files: string[]; folders: string[] }>;
     read(path: string): Promise<string>;

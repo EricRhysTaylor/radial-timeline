@@ -17,9 +17,9 @@ import { t } from '../i18n';
  * so the wait checks twice a second rather than ten times; Stop still
  * closes the connection within half a second.
  */
-export const PERMISSION_CHECK_INTERVAL_MS = 500;
+const PERMISSION_CHECK_INTERVAL_MS = 500;
 
-export interface ProviderHttpResponse {
+interface ProviderHttpResponse {
     status: number;
     headers: Record<string, string>;
     text: string;
@@ -27,7 +27,7 @@ export interface ProviderHttpResponse {
     retryCount: number;
 }
 
-export interface ProviderTransportOptions {
+interface ProviderTransportOptions {
     /**
      * Local LLM endpoints may use plain HTTP to this computer (localhost,
      * 127.0.0.0/8, ::1); cloud calls remain HTTPS-only.

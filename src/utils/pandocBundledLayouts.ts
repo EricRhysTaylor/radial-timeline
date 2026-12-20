@@ -364,11 +364,11 @@ function getVaultBasePath(plugin: RadialTimelinePlugin): string | undefined {
     return typeof adapter?.getBasePath === 'function' ? adapter.getBasePath() : undefined;
 }
 
-export function getPandocFontVaultFolder(plugin: RadialTimelinePlugin): string {
+function getPandocFontVaultFolder(plugin: RadialTimelinePlugin): string {
     return normalizePath(`${getPandocFolder(plugin)}/fonts`);
 }
 
-export function getPandocFontAbsoluteRoot(plugin: RadialTimelinePlugin): string | undefined {
+function getPandocFontAbsoluteRoot(plugin: RadialTimelinePlugin): string | undefined {
     const basePath = getVaultBasePath(plugin);
     if (!basePath) return undefined;
     return path.join(basePath, getPandocFontVaultFolder(plugin));
@@ -414,14 +414,14 @@ function isFontBinaryFile(fileName: string): boolean {
     return FONT_BINARY_EXTENSIONS.has(ext);
 }
 
-export interface BundledFontFileStatus {
+interface BundledFontFileStatus {
     file: string;
     sizeBytes: number;
     /** Absolute filesystem path to this exact file, for "reveal in Finder/Explorer" actions. */
     absolutePath: string;
 }
 
-export interface BundledFontFamilyStatus {
+interface BundledFontFamilyStatus {
     family: string;
     /** Font binaries only (LICENSE/README are copied but not reported here). */
     files: BundledFontFileStatus[];
@@ -493,12 +493,12 @@ export async function installBundledPandocFonts(
  * Roman 12pt, double-spaced, 0.5" first-line indent, centered headings).
  * Pandoc styles DOCX exports from it via `--reference-doc`.
  */
-export const MANUSCRIPT_REFERENCE_DOCX = 'reference-manuscript.docx';
+const MANUSCRIPT_REFERENCE_DOCX = 'reference-manuscript.docx';
 
 /** Embedded payload the vault copy of {@link MANUSCRIPT_REFERENCE_DOCX} is written from. */
 const MANUSCRIPT_REFERENCE_DOCX_ASSET: EmbeddedAssetKey = 'pandoc/reference-manuscript.docx';
 
-export function getManuscriptReferenceDocxAbsolutePath(plugin: RadialTimelinePlugin): string | undefined {
+function getManuscriptReferenceDocxAbsolutePath(plugin: RadialTimelinePlugin): string | undefined {
     const basePath = getVaultBasePath(plugin);
     if (!basePath) return undefined;
     return path.join(basePath, normalizePath(`${getPandocFolder(plugin)}/${MANUSCRIPT_REFERENCE_DOCX}`));

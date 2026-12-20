@@ -10,7 +10,7 @@ import { systemFolderPath } from '../utils/systemFolder';
  * reads it, and scene YAML never carries it.
  */
 export const DEMO_EDITION_PATH = systemFolderPath('Demo', 'edition.json');
-export const DEMO_EDITION_SCHEMA_VERSION = 1;
+const DEMO_EDITION_SCHEMA_VERSION = 1;
 
 // The release date, plus `.N` (N ≥ 2) for a second edition released the same day.
 const EDITION = /^(\d{4}-\d{2}-\d{2})(?:\.([2-9]|[1-9]\d+))?$/;
@@ -71,11 +71,11 @@ export function findDemoByBookFolder(demos: readonly BonusVaultDef[], bookFolder
     return demos.find(demo => demo.books?.some(book => book.sourceFolder === folder));
 }
 
-export type PublishedDemo = BonusVaultDef & { archive: DemoArchive };
+type PublishedDemo = BonusVaultDef & { archive: DemoArchive };
 
 const isPublished = (demo: BonusVaultDef | undefined): demo is PublishedDemo => !!demo?.archive;
 
-export interface DemoEditionStatus {
+interface DemoEditionStatus {
     demo: PublishedDemo;
     available: string;
     installed: string | null;

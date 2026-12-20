@@ -24,7 +24,7 @@ export interface LegendDetailSegment {
     color?: string;
 }
 
-export interface LegendSwatch {
+interface LegendSwatch {
     fill?: string;
     stroke?: string;
     text?: string;

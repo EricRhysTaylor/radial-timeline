@@ -1,23 +1,23 @@
 import type { InquiryFinding } from '../state';
 
-export const INQUIRY_GLYPH_LAYOUT = {
+const INQUIRY_GLYPH_LAYOUT = {
     placeholderFlow: 0.75,
     placeholderDepth: 0.30,
     emptyStateStub: 0.125,
     offsetY: 0
 } as const;
 
-export const INQUIRY_DEBUG_FLAGS = {
+const INQUIRY_DEBUG_FLAGS = {
     svgOverlay: false
 } as const;
 
-export const INQUIRY_VIEWBOX = {
+const INQUIRY_VIEWBOX = {
     min: -800,
     max: 800,
     size: 1600
 } as const;
 
-export const INQUIRY_PREVIEW_LAYOUT = {
+const INQUIRY_PREVIEW_LAYOUT = {
     panelWidth: 640,
     panelY: -390,
     minimapGap: 60,
@@ -42,12 +42,12 @@ export const INQUIRY_PREVIEW_LAYOUT = {
     shimmerOverhang: 110
 } as const;
 
-export const INQUIRY_MODE_ICON_LAYOUT = {
+const INQUIRY_MODE_ICON_LAYOUT = {
     viewBox: 2048,
     offsetY: -330
 } as const;
 
-export const INQUIRY_SCENE_DOSSIER_LAYOUT = {
+const INQUIRY_SCENE_DOSSIER_LAYOUT = {
     canvasY: 6,
     textGroupY: 0,
     centerY: 0,
@@ -85,7 +85,7 @@ export const INQUIRY_SCENE_DOSSIER_LAYOUT = {
     braceInset: 88
 } as const;
 
-export const INQUIRY_CORPUS_CC_LAYOUT = {
+const INQUIRY_CORPUS_CC_LAYOUT = {
     cellSize: 20,
     pageBaseSize: 16,
     headerIconSize: 12,
@@ -97,7 +97,7 @@ export const INQUIRY_CORPUS_CC_LAYOUT = {
     bottomMargin: 50
 } as const;
 
-export const INQUIRY_FINDING_ORDER = {
+const INQUIRY_FINDING_ORDER = {
     flow: ['thread', 'arc', 'escalation', 'conflict', 'payoff', 'structure', 'continuity', 'loose_end', 'unclear', 'error', 'none'] as InquiryFinding['kind'][],
     depth: ['arc', 'thread', 'continuity', 'payoff', 'structure', 'loose_end', 'conflict', 'escalation', 'unclear', 'error', 'none'] as InquiryFinding['kind'][]
 } as const;

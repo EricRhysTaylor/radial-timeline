@@ -64,7 +64,7 @@ export interface CorpusSnapshotHost {
     corpus?: InquiryCorpusSnapshot;
 }
 
-export interface CorpusSnapshotRefreshParams {
+interface CorpusSnapshotRefreshParams {
     scope: InquiryScope;
     activeBookId: string | undefined;
     sources: InquirySourcesSettings;

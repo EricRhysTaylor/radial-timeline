@@ -4,9 +4,9 @@ export const NONLINEAR_DEMO_DEFAULT_START_DATE = '2085-03-30';
 export const NONLINEAR_DEMO_ACT_COUNT = 5;
 export const NONLINEAR_DEMO_SCENE_COUNT = 20;
 
-export type DemoSubplotKey = 'A' | 'B' | 'C';
+type DemoSubplotKey = 'A' | 'B' | 'C';
 
-export interface DemoSceneSpec {
+interface DemoSceneSpec {
     sceneNumber: number;
     act: number;
     title: string;
@@ -26,12 +26,12 @@ export interface DemoSceneSpec {
     status?: 'Todo' | 'Working' | 'Complete';
 }
 
-export interface DemoBeatAnchorSpec {
+interface DemoBeatAnchorSpec {
     beatName: string;
     sceneNumber: number;
 }
 
-export interface NonlinearDemoProjectPlan {
+interface NonlinearDemoProjectPlan {
     startDate: string;
     cast: string[];
     subplotLegend: Array<{ key: DemoSubplotKey; label: string }>;

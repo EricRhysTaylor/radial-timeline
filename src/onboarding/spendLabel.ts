@@ -31,7 +31,7 @@ export interface SpendLabelState {
     forecastSceneCount: number | null;
 }
 
-export type SpendLabel =
+type SpendLabel =
     | { kind: 'hidden' }
     | { kind: 'free'; text: string; ariaLabel: string }
     | { kind: 'floor'; text: string; ariaLabel: string }

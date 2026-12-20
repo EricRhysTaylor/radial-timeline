@@ -171,7 +171,7 @@ export function resolveIncludeSceneId(profile: Pick<ExportProfile, 'includeScene
  * its own live state through this one projection, so a field the mode hides
  * (scene IDs for direct sources, matter on Markdown) cannot read as a change.
  */
-export function buildComparableExportProfile(profile: ModalExportProfile, supportsSceneIds = true) {
+function buildComparableExportProfile(profile: ModalExportProfile, supportsSceneIds = true) {
     const isOutline = profile.exportType === 'outline';
     const outputFormat: ExportProfile['outputFormat'] = isOutline ? 'markdown' : profile.outputFormat;
     const isPdfManuscript = !isOutline && outputFormat === 'pdf';

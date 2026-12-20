@@ -20,7 +20,7 @@ import { Keymap, MarkdownView, type App, type OpenViewState, type TFile, type Wo
 import { openOrRevealFile, revealHighlight, type OpenMatchHighlight } from '../utils/fileUtils';
 import { openTimetableElements } from './timetableRegistry';
 
-export interface PaneBox {
+interface PaneBox {
     top: number;
     bottom: number;
     left: number;
@@ -54,7 +54,7 @@ export function pickStackedPane(table: PaneBox, boxes: PaneBox[]): number {
 }
 
 /** The leaf of a Timetable showing in this window, if one is. */
-export function showingTimetableLeaf(app: App, doc: Document): WorkspaceLeaf | null {
+function showingTimetableLeaf(app: App, doc: Document): WorkspaceLeaf | null {
     const roots = openTimetableElements().filter(el => el.isConnected && el.ownerDocument === doc);
     if (roots.length === 0) return null;
     const leaf = app.workspace.getLeavesOfType('bases').find(candidate =>

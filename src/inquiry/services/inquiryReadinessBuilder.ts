@@ -54,13 +54,13 @@ export interface BuildReadinessUiStateInput {
     estimateSummaryOnlyTokens: number;
 }
 
-export interface BuildEnginePayloadSummaryInput {
+interface BuildEnginePayloadSummaryInput {
     payloadStats: InquiryPayloadStats | null;
     scope: InquiryScope;
     scopeLabel: string;
 }
 
-export interface AdvisoryInputKeyParams {
+interface AdvisoryInputKeyParams {
     scope: InquiryScope;
     scopeLabel: string;
     provider: AIProviderId;

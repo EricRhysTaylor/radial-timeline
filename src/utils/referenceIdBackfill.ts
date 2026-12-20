@@ -8,7 +8,7 @@ import {
     verifyFrontmatterRewrite,
 } from './frontmatterWriteSafety';
 
-export interface ReferenceIdBackfillOptions {
+interface ReferenceIdBackfillOptions {
     app: App;
     files: TFile[];
     noteType?: NoteType;

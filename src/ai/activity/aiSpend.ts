@@ -101,7 +101,7 @@ export interface AiCallRequests {
 }
 
 /** Requests were tried and none connected. With no report at all, the call may have been sent. */
-export function nothingWasSent(requests: AiCallRequests): boolean {
+function nothingWasSent(requests: AiCallRequests): boolean {
     return requests.ended > 0 && requests.connected === 0;
 }
 

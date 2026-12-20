@@ -18,13 +18,13 @@ import * as path from 'path'; // SAFE: Node path for absolute-path detection
 import { Platform } from 'obsidian';
 import { buildMinimalSubprocessEnv } from '../utils/exportFormats';
 
-export interface ToolchainScanResult {
+interface ToolchainScanResult {
     pandocPath: string | null;
     latexPath: string | null;
     latexEngine: string | null;
 }
 
-export interface LatexEngineCandidate {
+interface LatexEngineCandidate {
     engine: string;
     path: string;
 }

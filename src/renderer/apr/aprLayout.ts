@@ -5,7 +5,7 @@
 import type { AprPreset } from './aprPresets';
 import { APR_BASE_RADII, APR_BRANDING_TUNING } from './AprConstants';
 
-export type AprData = {
+type AprData = {
     percent?: number;
 };
 
@@ -50,13 +50,13 @@ export type AprLayoutSpec = {
 // GLOBAL RATIOS (no per-preset pixel values)
 // =============================================================================
 
-export const kInset = 0.05;
-export const kTextBand = 0.12;
-export const kDividerStroke = 0.004;
-export const kCenterNumber = 0.24;
-export const kPercent = 0.5;
+const kInset = 0.05;
+const kTextBand = 0.12;
+const kDividerStroke = 0.004;
+const kCenterNumber = 0.24;
+const kPercent = 0.5;
 
-export const CENTER_OPTICS = {
+const CENTER_OPTICS = {
     yShiftEm: -0.04,
 } as const;
 

@@ -15,7 +15,7 @@ import { toRomanNumeral } from '../utils/romanNumerals';
  * layout that may or may not print what you write.
  */
 
-export interface PartContainerSummary {
+interface PartContainerSummary {
     /** Roman numeral shown to the author — sequential by marker order. */
     numeral: string;
     title?: string;
@@ -27,7 +27,7 @@ export interface PartContainerSummary {
     isUnparted?: boolean;
 }
 
-export interface SetPartResult {
+interface SetPartResult {
     /** The literal `Part:` value to write: `true` untitled, or a title. */
     value?: string | true;
     clear: boolean;

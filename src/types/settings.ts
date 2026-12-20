@@ -67,9 +67,9 @@ export type BookMetaFieldKey =
     | 'Identifiers.isbn_paperback';
 export type OutputIntent = 'print-book' | 'submission-manuscript' | 'screenplay-pdf' | 'podcast-script' | 'epub' | 'web';
 export type TemplateSource = 'bundled' | 'vault' | 'imported';
-export type ValidationLevel = 'info' | 'warning' | 'error';
+type ValidationLevel = 'info' | 'warning' | 'error';
 export type ProfileOrigin = 'built-in' | 'duplicated' | 'imported' | 'legacy-custom' | 'designed';
-export type HealthState = 'ready' | 'warning' | 'blocked';
+type HealthState = 'ready' | 'warning' | 'blocked';
 
 export interface ManuscriptExportCleanupOptions {
     stripComments: boolean;
@@ -334,7 +334,7 @@ export type RuntimeContentType = 'novel' | 'screenplay' | 'audiobook';
 export type SubplotAlignment = 'fill' | 'sequence';
 
 export type ChronologueCalendarDefault = 'earth' | 'planetary' | 'remember';
-export type ChronologueCalendarView = 'earth' | 'planetary';
+type ChronologueCalendarView = 'earth' | 'planetary';
 export type PlanetaryTimeConversionDirection = 'earth-to-planet' | 'planet-to-earth';
 export type PovMarkerLabel = '0' | '1' | '2' | '3';
 
@@ -364,7 +364,7 @@ export type WritingSessionStage = 'Zero' | 'Author' | 'House' | 'Press' | 'Mixed
 export type WritingSessionStagePreference = WritingSessionStage | 'auto';
 export type WritingSessionTargetMode = 'time' | 'words' | 'both';
 
-export interface WritingSessionDefaults {
+interface WritingSessionDefaults {
     defaultMode: WritingSessionMode;
     defaultStage?: WritingSessionStagePreference;
     targetMode?: WritingSessionTargetMode;
@@ -457,7 +457,7 @@ export interface ActiveWritingSession {
     currentScenePath?: string;
 }
 
-export interface SceneActivityTotals {
+interface SceneActivityTotals {
     activeMs: number;
     typedWords: number;
 }
@@ -899,7 +899,7 @@ export interface AuthorProgressCampaign {
 export type SceneInclusion = 'excluded' | 'summary' | 'full';
 
 export type InquirySourcesPreset = 'default' | 'light' | 'deep';
-export type BriefingThemePreference = 'auto' | 'light' | 'dark';
+type BriefingThemePreference = 'auto' | 'light' | 'dark';
 
 export interface InquiryClassConfig {
     className: string;
@@ -945,7 +945,7 @@ export interface InquiryTimingHistory {
 export type InquiryCanonicalPromptState = 'loaded' | 'customized';
 
 /** Older vaults may still store a `tier` ('core' | 'signature') here; it is never read and is dropped on load. */
-export interface InquiryCanonicalPromptRef {
+interface InquiryCanonicalPromptRef {
     id: string;
     version: number;
     zone: InquiryZone;
@@ -1002,7 +1002,7 @@ export interface OmnibusProgressState {
     abortedAt?: string;
 }
 
-export interface InquirySessionCacheRecord {
+interface InquirySessionCacheRecord {
     sessions: {
         key: string;
         baseKey: string;
@@ -1074,10 +1074,10 @@ export interface PandocLayoutTemplate {
 
 export type SettingsTabId = 'core' | 'social' | 'community' | 'inquiry' | 'publishing' | 'ai' | 'advanced' | 'resources';
 
-export type CommunityShareConnectionStatus = 'disconnected' | 'pending' | 'connected' | 'paused' | 'revoked';
+type CommunityShareConnectionStatus = 'disconnected' | 'pending' | 'connected' | 'paused' | 'revoked';
 export type CommunityShareAudience = 'private_draft' | 'public' | 'followers' | 'trusted_authors' | 'private_link';
 export type CommunityShareTier = 0 | 1 | 2 | 3 | 4 | 5;
-export type CommunityShareReportPeriod = 'weekly' | 'monthly' | 'manual';
+type CommunityShareReportPeriod = 'weekly' | 'monthly' | 'manual';
 export type CommunityShareFieldKey =
     | 'project.title'
     | 'project.alias'
@@ -1156,7 +1156,7 @@ export interface CommunitySharingNoticeOwed {
     pausedAt?: string;
 }
 
-export interface CommunitySharePreviewState {
+interface CommunitySharePreviewState {
     status: 'not_generated' | 'ready' | 'stale' | 'blocked';
     generatedAt?: string;
     previewHash?: string;

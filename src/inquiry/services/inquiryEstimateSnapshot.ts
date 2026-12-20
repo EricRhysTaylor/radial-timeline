@@ -37,7 +37,7 @@ import { buildExactCorpusEstimateFromManifestEntries } from './buildExactCorpusE
 
 // ── Version ─────────────────────────────────────────────────────────
 
-export const ESTIMATE_SNAPSHOT_VERSION = 1 as const;
+const ESTIMATE_SNAPSHOT_VERSION = 1 as const;
 
 // ── Types ───────────────────────────────────────────────────────────
 

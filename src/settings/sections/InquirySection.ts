@@ -192,9 +192,9 @@ export function inquirySourcesReady(counts: Record<string, number>, rules: Inqui
     return counts.scene > 0 && included('scene') && (!included('outline') || counts.outline > 0);
 }
 
-export type InquiryBookStatusAction = 'none' | 'class-rules' | 'manage-books';
+type InquiryBookStatusAction = 'none' | 'class-rules' | 'manage-books';
 
-export interface InquiryBookStatusInfo {
+interface InquiryBookStatusInfo {
     label: string;
     ready: boolean;
     action: InquiryBookStatusAction;

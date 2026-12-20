@@ -14,12 +14,12 @@ import type { TokenUsage } from '../../ai/usage/providerUsage';
 import type { InquiryQuestionPromptForm } from '../questions/resolveQuestionPrompt';
 import type { RunDurationEstimate } from '../../utils/simulatedProgress';
 
-export type EvidenceClass = string;
+type EvidenceClass = string;
 export type InquiryExecutionState = 'blocked_before_send' | 'dispatched_to_provider' | 'multi_pass_failed';
 export type InquiryExecutionPath = 'one_pass' | 'multi_pass';
 export type InquiryFailureStage = 'preflight' | 'chunk_execution' | 'synthesis' | 'provider_response_parsing';
 
-export interface InquiryAiEngineInfo {
+interface InquiryAiEngineInfo {
     provider: Exclude<AIProviderId, 'none'>;
     modelId: string;
     modelLabel: string;
@@ -44,7 +44,7 @@ export interface CorpusManifestEntry {
     isTarget: boolean;
 }
 
-export interface CorpusManifestSnapshotEntry {
+interface CorpusManifestSnapshotEntry {
     path: string;
     sceneId?: string;
     mtime: number;

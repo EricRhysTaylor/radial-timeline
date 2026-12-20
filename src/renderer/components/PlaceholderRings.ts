@@ -21,11 +21,11 @@ import { formatNumber } from '../../utils/svg';
  */
 
 /** How far the outline sits inside the ring's edges, so neighbouring placeholders read as two. */
-export const PLACEHOLDER_OUTLINE_INSET = 8;
+const PLACEHOLDER_OUTLINE_INSET = 8;
 /** The fill band's inset from each ring edge, as a share of the ring's width. */
-export const PLACEHOLDER_BAND_INSET_RATIO = 0.24;
+const PLACEHOLDER_BAND_INSET_RATIO = 0.24;
 
-export interface PlaceholderRingBand {
+interface PlaceholderRingBand {
     innerR: number;
     outerR: number;
 }

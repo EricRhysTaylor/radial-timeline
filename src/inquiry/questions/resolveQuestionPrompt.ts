@@ -2,7 +2,7 @@ import type { InquirySelectionMode } from '../state';
 
 export type InquiryQuestionPromptForm = 'standard' | 'focused';
 
-export type ResolvableInquiryQuestion = {
+type ResolvableInquiryQuestion = {
     standardPrompt: string;
     focusedPrompt?: string;
 };

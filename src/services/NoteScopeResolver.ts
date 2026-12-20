@@ -4,15 +4,15 @@ import { getActiveBook, DEFAULT_BOOK_TITLE } from '../utils/books';
 import { isPathInExplicitFolderScope } from '../utils/pathScope';
 import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
 
-export type ScopedNoteType = 'Scene' | 'Beat' | 'Backdrop' | 'Outline';
+type ScopedNoteType = 'Scene' | 'Beat' | 'Backdrop' | 'Outline';
 
-export interface ActiveBookScopeResult {
+interface ActiveBookScopeResult {
     sourcePath: string;
     bookTitle: string;
     reason?: string;
 }
 
-export interface ScopedFilesResult extends ActiveBookScopeResult {
+interface ScopedFilesResult extends ActiveBookScopeResult {
     files: TFile[];
     scopeSummary: string;
 }
@@ -79,7 +79,7 @@ export function explainScope(
     return `${files.length} ${getNoteLabel(options.noteType, files.length)} in ${bookTitle}`;
 }
 
-export function resolveActiveBookSourcePath(
+function resolveActiveBookSourcePath(
     app: App,
     settings: RadialTimelineSettings
 ): ActiveBookScopeResult {

@@ -41,12 +41,12 @@ function isLocalLlmPulseProvider(plugin: RadialTimelinePlugin): boolean {
     return resolveConfiguredSelection(aiSettings, { feature: 'PulseAnalysis' })?.provider === 'ollama';
 }
 
-export interface TripletMetric {
+interface TripletMetric {
     value: number;
     source: 'runtime' | 'words' | 'default';
 }
 
-export interface SceneTriplet {
+interface SceneTriplet {
     prev: SceneData | null;
     current: SceneData;
     next: SceneData | null;
@@ -70,7 +70,7 @@ function tripletSceneNumbers(triplet: SceneTriplet): { prevNum: string; currentN
  * The Pulse prompt for one triplet: the one place it is built, for every API
  * run order (manuscript, subplot, entire subplot).
  */
-export function buildTripletPrompt(plugin: RadialTimelinePlugin, triplet: SceneTriplet): string {
+function buildTripletPrompt(plugin: RadialTimelinePlugin, triplet: SceneTriplet): string {
     return buildSceneAnalysisPrompt(pulseScenes(triplet), getActiveContextPrompt(plugin));
 }
 
@@ -79,7 +79,7 @@ export function buildTripletPrompt(plugin: RadialTimelinePlugin, triplet: SceneT
  * no text gives the AI nothing to read, so it counts as absent: the prompt
  * asks for no points on it and none are saved.
  */
-export function pulseScenes(triplet: SceneTriplet): SceneTriplet {
+function pulseScenes(triplet: SceneTriplet): SceneTriplet {
     const withText = (scene: SceneData | null) => (scene?.body.trim() ? scene : null);
     return { prev: withText(triplet.prev), current: triplet.current, next: withText(triplet.next) };
 }
@@ -88,7 +88,7 @@ export function pulseScenes(triplet: SceneTriplet): SceneTriplet {
  * Extract a timing metric from a triplet of scenes for progress bar animation.
  * Priority: Runtime (preferred) > Words (fallback) > Default (fast baseline)
  */
-export function getTripletMetric(triplet: SceneTriplet): TripletMetric {
+function getTripletMetric(triplet: SceneTriplet): TripletMetric {
     const scenes = [triplet.prev, triplet.current, triplet.next].filter((s): s is SceneData => s !== null);
 
     // Try runtime first (preferred) - sum of all scene runtimes in seconds

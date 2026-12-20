@@ -19,8 +19,8 @@ import { COMMUNITY_UUID_RE } from './communityShareSettings';
 import type { SceneBlock, SceneRun } from './sceneReleaseText';
 import { isCount, isPlainRecord } from '../utils/valueGuards';
 
-export const TRANSFER_SCENE_STATUSES = ['todo', 'working', 'complete', 'due'] as const;
-export const TRANSFER_PUBLISH_STAGES = ['zero', 'author', 'house', 'press'] as const;
+const TRANSFER_SCENE_STATUSES = ['todo', 'working', 'complete', 'due'] as const;
+const TRANSFER_PUBLISH_STAGES = ['zero', 'author', 'house', 'press'] as const;
 export type TransferSceneStatus = (typeof TRANSFER_SCENE_STATUSES)[number];
 export type TransferPublishStage = (typeof TRANSFER_PUBLISH_STAGES)[number];
 
@@ -98,7 +98,7 @@ export interface BookTransferDone {
     pluginBookKey: string;
 }
 
-export type BookTransferStateName = 'open' | 'done' | 'cancelled' | 'expired';
+type BookTransferStateName = 'open' | 'done' | 'cancelled' | 'expired';
 
 export interface BookTransferState {
     state: BookTransferStateName;
@@ -160,7 +160,7 @@ function readScene(value: unknown): TransferScene | null {
  * The stored timeline, or null when it is not one this plugin can write: every
  * scene a scene on a permanent id, each id and each scene number used once.
  */
-export function readTransferDocument(value: unknown): TransferDocument | null {
+function readTransferDocument(value: unknown): TransferDocument | null {
     if (!isPlainRecord(value) || !isPlainRecord(value.book) || !Array.isArray(value.scenes)) return null;
     const { title, actCount } = value.book;
     if (!isText(title) || !title.trim() || !isWhole(actCount)) return null;
@@ -201,7 +201,7 @@ function readBlock(value: unknown): SceneBlock | null {
 }
 
 /** The stored blocks, rebuilt key by key in the order the hash is taken over: `kind`, then `runs`. */
-export function readSceneBlocks(value: unknown): SceneBlock[] | null {
+function readSceneBlocks(value: unknown): SceneBlock[] | null {
     if (!Array.isArray(value)) return null;
     const blocks: SceneBlock[] = [];
     for (const raw of value) {

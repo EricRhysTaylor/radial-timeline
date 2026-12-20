@@ -16,7 +16,7 @@
 import { TFile, type App } from 'obsidian';
 import { TIMELINE_SNAPSHOT_FOLDER, ensureSnapshotFolder } from './timelineSnapshot';
 
-export const WHEN_CHANGE_LOG_PATH = `${TIMELINE_SNAPSHOT_FOLDER}/when-change-log.jsonl`;
+const WHEN_CHANGE_LOG_PATH = `${TIMELINE_SNAPSHOT_FOLDER}/when-change-log.jsonl`;
 
 export interface WhenChangeRecord {
     v: 1;

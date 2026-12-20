@@ -35,7 +35,7 @@ type DeepPartial<T> = {
 };
 
 export const SUPPORTED_LOCALES = ['en', 'ja', 'zh', 'ko', 'de', 'es', 'fr', 'th', 'vi'] as const;
-export type SupportedLocale = typeof SUPPORTED_LOCALES[number];
+type SupportedLocale = typeof SUPPORTED_LOCALES[number];
 
 const localeAliases: Record<string, SupportedLocale> = {
     'zh-cn': 'zh',
@@ -185,7 +185,7 @@ export function t(key: string, vars?: Record<string, string | number>): string {
     return value;
 }
 
-export type CountedNoun = keyof TranslationKeys['common']['counts'];
+type CountedNoun = keyof TranslationKeys['common']['counts'];
 
 /**
  * A counted noun phrase in the current language, e.g. "1 scene" / "3 scenes".

@@ -37,7 +37,7 @@ export type PromptRequestBreakdown = {
     transformTokens: number | null;
 };
 
-export type FeatureForecast = {
+type FeatureForecast = {
     available: boolean;
     corpusTokens: number;
     /**
@@ -59,7 +59,7 @@ export type FeatureForecast = {
 
 export type VaultForecasts = { inquiry: FeatureForecast; gossamer: FeatureForecast };
 
-export interface InquiryExecutionEstimate {
+interface InquiryExecutionEstimate {
     estimatedTokens: number;
     method: TokenEstimateMethod;
     expectedPassCount?: number;
@@ -68,7 +68,7 @@ export interface InquiryExecutionEstimate {
 }
 
 /** First sentence and the rest; the Gossamer instruction's lead is counted as the request. */
-export function splitLeadSentence(text: string): { lead: string; remainder: string } {
+function splitLeadSentence(text: string): { lead: string; remainder: string } {
     const trimmed = text.trim();
     if (!trimmed) return { lead: '', remainder: '' };
     const punctuationIndex = trimmed.search(/[.!?](\s|$)/);

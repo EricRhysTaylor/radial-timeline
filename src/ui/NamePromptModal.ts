@@ -9,7 +9,7 @@ import { ErtModal, type ErtModalShellOptions } from './ErtModal';
 import { scheduleFocusAfterPaint } from '../utils/domFocus';
 import { t } from '../i18n';
 
-export interface NamePromptModalOptions {
+interface NamePromptModalOptions {
     title: string;
     subtitle?: string;
     /** Badge text above the title; no badge when absent. */

@@ -21,7 +21,7 @@ import { setTooltip } from '../../../utils/domTooltip';
 import { t } from '../../../i18n';
 
 /** Where the author goes next for a row. */
-export type ImportedTemplateNextStep =
+type ImportedTemplateNextStep =
     /** A place in Settings, shown as a trail: Settings › Publish › Custom Pandoc metadata. */
     | { kind: 'setting'; trail: string[] }
     /** Radial Timeline's copy of the template: the file the author edits. */
@@ -40,7 +40,7 @@ export interface ImportedTemplateFactRow {
 }
 
 /** What the next-step controls do. Without a handler, a step is shown but is not a control. */
-export interface ImportedTemplateFactActions {
+interface ImportedTemplateFactActions {
     /** Go to the settings location a row names. */
     openSetting?: () => void;
     /** Open the template file in the computer's editor for it. */
@@ -50,7 +50,7 @@ export interface ImportedTemplateFactActions {
 }
 
 /** The docs section on what an imported template is sent and how to add chapters and parts. */
-export const IMPORTED_TEMPLATE_GUIDE_PAGE = 'Manuscript-Export#add-chapters-and-parts';
+const IMPORTED_TEMPLATE_GUIDE_PAGE = 'Manuscript-Export#add-chapters-and-parts';
 
 // Lists longer than this end in "and N more"; the file itself has the rest.
 const LIST_LIMIT = 12;

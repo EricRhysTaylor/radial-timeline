@@ -4,9 +4,9 @@ import type { WritingSessionCompletionResult } from '../modals/WritingSessionCom
 import { authorKeyFor } from '../timetable/timetableFiles';
 
 /** A private, author-approved contribution for one scene in this session. */
-export interface SessionTimeAllocation { path: string; minutes: number; words: number; beforeHours: number; }
-export interface TimeJournalEntry extends SessionTimeAllocation { afterHours: number; applied: boolean; skipped?: boolean }
-export interface TimeJournal { version: 1; sessionId: string; entries: TimeJournalEntry[]; completion?: WritingSessionCompletionResult }
+interface SessionTimeAllocation { path: string; minutes: number; words: number; beforeHours: number; }
+interface TimeJournalEntry extends SessionTimeAllocation { afterHours: number; applied: boolean; skipped?: boolean }
+interface TimeJournal { version: 1; sessionId: string; entries: TimeJournalEntry[]; completion?: WritingSessionCompletionResult }
 
 /** Blank means no recorded time. Refuse to replace values whose meaning is unclear. */
 export function parseRecordedHours(value: unknown): number {
@@ -17,7 +17,7 @@ export function parseRecordedHours(value: unknown): number {
     return number;
 }
 
-export function updatedHours(before: number, minutes: number): number {
+function updatedHours(before: number, minutes: number): number {
     return Math.round((before + minutes / 60) * 1_000_000) / 1_000_000;
 }
 

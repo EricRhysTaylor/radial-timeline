@@ -25,7 +25,7 @@ interface SceneBodyEntry {
     body: string;
 }
 
-export interface SceneBodyLoad {
+interface SceneBodyLoad {
     bodies: Map<string, string>;
     unreadableNotes: TimelineSearchGap[];
 }

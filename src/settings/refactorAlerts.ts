@@ -19,9 +19,9 @@ import { t } from '../i18n';
 // Types
 // ============================================================================
 
-export type AlertSeverity = 'info' | 'warning' | 'critical';
+type AlertSeverity = 'info' | 'warning' | 'critical';
 
-export interface FieldMigration {
+interface FieldMigration {
     alertId: string;           // Links to parent RefactorAlert
     oldKey: string;            // e.g., "Revision"
     newKey: string;            // e.g., "Iteration"
@@ -134,7 +134,7 @@ export const REFACTOR_ALERTS: RefactorAlert[] = [
 /**
  * Get all field migrations from all alerts
  */
-export function getAllFieldMigrations(): FieldMigration[] {
+function getAllFieldMigrations(): FieldMigration[] {
     return REFACTOR_ALERTS.flatMap(a => a.migrations ?? []);
 }
 

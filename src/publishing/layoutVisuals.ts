@@ -144,7 +144,7 @@ export type LayoutPictogramRows = {
     special: PictogramSpread[];
 };
 
-export type LayoutFeatureRow = { label: string; value: string };
+type LayoutFeatureRow = { label: string; value: string };
 
 // Shared body-line count for full-page body previews.
 export const LAYOUT_PREVIEW_BODY_LINES = 14;
@@ -1203,7 +1203,7 @@ function renderLayoutSpread(parent: HTMLElement, spread: PictogramSpread): HTMLE
     return spreadEl;
 }
 
-export type LayoutPictogramRenderOptions = {
+type LayoutPictogramRenderOptions = {
     onSceneModeSelect?: (mode: ManuscriptSceneHeadingMode) => void;
 };
 

@@ -8,7 +8,7 @@
  * =============================================================================
  */
 
-export type MilestoneType = 
+type MilestoneType = 
     | 'stage-zero-complete'
     | 'stage-author-complete'
     | 'stage-house-complete'

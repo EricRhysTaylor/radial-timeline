@@ -6,9 +6,9 @@ type PerfRecord = { label: string; duration: number; timestamp: number };
  * this minimal lets interaction code and commands record/read without
  * depending on renderer types.
  */
-export type PerfHost = object;
+type PerfHost = object;
 
-export type PerfStopHandler = () => void;
+type PerfStopHandler = () => void;
 
 const PERF_BUFFER_CAP = 600;
 
@@ -62,7 +62,7 @@ export function measureInteraction(
     });
 }
 
-export interface PerfSummaryRow {
+interface PerfSummaryRow {
     label: string;
     count: number;
     median: number;

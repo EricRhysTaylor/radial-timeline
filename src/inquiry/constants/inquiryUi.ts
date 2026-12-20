@@ -34,7 +34,7 @@ export const DEPTH_ICON_PATHS = [
     'M1464.99,1229.01l-38.18,7.3c-72.97,11.22-134.53,47.2-200.84,74.16-98.8,40.16-244.57,42.87-347.39,16.45-36.36-9.34-69.09-24.27-104.06-36.94-31.43-11.39-63.54-21.36-94.77-33.23-27.19-10.33-53.12-24.79-82.76-27.25,0-1.28,23.18,1.27,25.5,1.51,51.08,5.23,105.07,12.63,154.03,27.97,26.92,8.44,52.68,20.15,79.71,28.29,98.26,29.58,239.21,30.92,337.76,2.23,39.72-11.56,75.86-32.19,115.79-43.21,50.47-13.94,103.1-15.27,155.21-17.27h0Z'
 ];
 
-export const INQUIRY_VIEW_TIMING = {
+const INQUIRY_VIEW_TIMING = {
     simulationDurationMs: 20000,
     briefingSessionLimit: 10,
     duplicatePulseMs: 1200,
@@ -43,12 +43,12 @@ export const INQUIRY_VIEW_TIMING = {
     briefingHideDelayMs: 220
 } as const;
 
-export const INQUIRY_VIEW_LIMITS = {
+const INQUIRY_VIEW_LIMITS = {
     notesMax: 5,
     promptOverheadChars: 900
 } as const;
 
-export const INQUIRY_VIEW_LINKS = {
+const INQUIRY_VIEW_LINKS = {
     guidanceDocUrl: docsUrl('Inquiry')
 } as const;
 

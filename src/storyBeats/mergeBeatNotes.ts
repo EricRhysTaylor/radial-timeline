@@ -12,14 +12,14 @@ import type { BeatDefinition } from '../types/settings';
 import type { BeatSystemStructuralStatus } from './types';
 import { normalizeBeatTitle } from './beatSystemStatus';
 
-export interface BeatNoteMergeUpdate {
+interface BeatNoteMergeUpdate {
     file: TFile;
     act: number;
     /** The note matched by title but carries no Beat Model; the write adds it. */
     needsBeatModelFix: boolean;
 }
 
-export interface BeatNoteMergePlan {
+interface BeatNoteMergePlan {
     updates: BeatNoteMergeUpdate[];
     /** Beat names that could not be merged because the set or the vault has more than one of them. */
     duplicates: string[];

@@ -17,7 +17,7 @@
  */
 import type { DesignedStyleSpec } from './designedStyle';
 
-export interface WizardControlRange {
+interface WizardControlRange {
     min: number;
     max: number;
     step: number;
@@ -48,7 +48,7 @@ export function clampToWizardRange(key: WizardControlRangeKey, value: number): n
     return Math.min(max, Math.max(min, value));
 }
 
-export interface WizardNumericControl {
+interface WizardNumericControl {
     /** Stable id, also the compile test's case name. */
     id: string;
     range: WizardControlRangeKey;
@@ -182,7 +182,7 @@ export function findUntestedSeparatorCharacters(separator: string | undefined): 
     return Array.from(new Set(Array.from(separator).filter(character => !isTestedSeparatorCharacter(character))));
 }
 
-export interface WizardRangeViolation {
+interface WizardRangeViolation {
     control: WizardNumericControl;
     value: number;
     range: WizardControlRange;

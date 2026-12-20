@@ -4,12 +4,12 @@ import { redactSensitiveValue } from '../credentials/redactSensitive';
 import { requestJson } from '../../utils/requestUrlJson';
 import { assertAiNetworkAllowed } from '../runtime/aiNetworkGate';
 
-export interface ProviderSnapshotCache {
+interface ProviderSnapshotCache {
     fetchedAt: string;
     snapshot: ProviderSnapshotPayload;
 }
 
-export interface ProviderSnapshotOptions {
+interface ProviderSnapshotOptions {
     enabled: boolean;
     forceRemote?: boolean;
     url: string;

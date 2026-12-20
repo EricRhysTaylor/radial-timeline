@@ -42,7 +42,7 @@ import type { BookSharingState } from '../../communityShare/sharingState';
 import { formatCommunityDate, sharingHistoryRows, updateHeldNote, vaultUpdatesPausedNote } from '../../communityShare/sharingWords';
 import { setAccessibleLabel, setTooltip } from '../../utils/domTooltip';
 
-export interface CommunityTimelineBlockProps {
+interface CommunityTimelineBlockProps {
     plugin: RadialTimelinePlugin;
     containerEl: HTMLElement;
     book: BookProfile | undefined;

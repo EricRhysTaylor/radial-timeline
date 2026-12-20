@@ -26,7 +26,7 @@ import type { BookProfile } from '../../../types/settings';
 import { publicBookTitle } from '../../../utils/publicBookTitle';
 
 /** What the Community line under Title says. */
-export type PublicNameLine =
+type PublicNameLine =
     | { kind: 'none' }
     | { kind: 'same'; projectId: string }
     | { kind: 'differs'; projectId: string; communityTitle: string; vaultTitle: string };
@@ -68,7 +68,7 @@ function whenNoteReread(plugin: RadialTimelinePlugin, path: string, ms = 3000): 
 }
 
 /** Per book: the name on its way to Community, or why the last send failed. */
-export type NameSendState = { kind: 'sending'; title: string } | { kind: 'failed'; reason: string };
+type NameSendState = { kind: 'sending'; title: string } | { kind: 'failed'; reason: string };
 
 const sendStates = new Map<string, NameSendState>();
 /** Per book: draw its Community line again in place. The latest render sets it. */

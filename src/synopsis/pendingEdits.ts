@@ -2,7 +2,7 @@ import { INQUIRY_BRIEF_TARGET, normalizeInquiryLinkLine } from '../inquiry/pendi
 import { getScenePrefixNumber } from '../utils/text';
 
 /** One line of a scene's Pending Edits, as the scene details show it. */
-export interface PendingEditLine {
+interface PendingEditLine {
     /** What to change, without the Inquiry brief link or the scene's own label. */
     text: string;
     /** The Inquiry brief the line came from; absent for a line the author wrote. */

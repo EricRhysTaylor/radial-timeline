@@ -1,7 +1,7 @@
 import { kebabSlug } from './slug';
 import { systemFolderPath } from './systemFolder';
 
-export type AprFrequency = 'manual' | 'daily' | 'weekly' | 'monthly';
+type AprFrequency = 'manual' | 'daily' | 'weekly' | 'monthly';
 export type AprExportFormat = 'png' | 'svg';
 export type AprExportQuality = 'standard' | 'ultra' | 'print';
 
@@ -49,7 +49,7 @@ const SOCIAL_ROOT = systemFolderPath('Social');
 export const DEFAULT_REPORT_ID = 'default';
 
 /** The fields of a report that decide its file name. */
-export interface AprReportPathFields {
+interface AprReportPathFields {
     id: string;
     name: string;
     updateFrequency: AprFrequency;

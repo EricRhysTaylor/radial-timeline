@@ -7,7 +7,7 @@
 
 import type { SceneProposal } from './OnboardingService';
 
-export interface ImportSummary {
+interface ImportSummary {
   scenes: number;
   /** Subplots in order of first appearance, each with how many scenes it holds. */
   subplots: Array<{ name: string; scenes: number }>;

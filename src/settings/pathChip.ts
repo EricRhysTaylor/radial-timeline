@@ -49,7 +49,7 @@ function getOrCreateChipContainer(setting: Setting): HTMLElement {
     return container;
 }
 
-export interface PathChipHandle {
+interface PathChipHandle {
     setCount(count: string | number | null): void;
 }
 

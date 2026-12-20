@@ -12,7 +12,7 @@
 
 type PressEventMap = Pick<WindowEventMap, 'pointermove' | 'pointerup' | 'pointercancel' | 'keydown' | 'keyup'>;
 
-export type PressHandlers = { [K in keyof PressEventMap]?: (evt: PressEventMap[K]) => void };
+type PressHandlers = { [K in keyof PressEventMap]?: (evt: PressEventMap[K]) => void };
 
 /** Listen on the window that holds `el` until the returned function is called (once is enough; later calls do nothing). */
 export function listenOnOwnerWindow(el: Element, handlers: PressHandlers): () => void {

@@ -28,7 +28,7 @@ import { shownSceneWhen } from './sceneClock';
 import { buildWordSceneHeading, buildWordSceneMarker, buildWordTitlePage, hasStoryChapters, isFramingChapterTitle } from './wordManuscriptBlocks';
 import { t } from '../i18n';
 
-export interface SceneContent {
+interface SceneContent {
   title: string;
   bodyText: string;
   wordCount: number;
@@ -38,7 +38,7 @@ export interface SceneContent {
 }
 
 /** One note the assembler could not read. Carried out so callers can block. */
-export interface ManuscriptReadFailure {
+interface ManuscriptReadFailure {
   path: string;
   error: unknown;
 }
@@ -84,7 +84,7 @@ export type ManuscriptSceneHeadingMode = 'scene-number' | 'scene-number-title' |
  */
 export type SceneHeadingRenderMode = 'markdown-h2' | 'latex-section-starred' | 'word-scene-break' | 'word-scene-heading';
 
-export interface ModernClassicStructureOptions {
+interface ModernClassicStructureOptions {
   enabled: boolean;
   partEpigraphs?: string[];
   partEpigraphAttributions?: string[];

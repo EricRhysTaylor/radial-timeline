@@ -115,7 +115,7 @@ const BOOK_META_FIELD_DEFINITIONS: Record<EditableBookMetaFieldKey, EditableBook
     },
 };
 
-export type BookMetaEditNormalizationResult =
+type BookMetaEditNormalizationResult =
     | { ok: true; normalizedValue: string | number | null }
     | { ok: false; normalizedValue: string | number | null; error: string };
 

@@ -17,7 +17,7 @@ export type InquiryCorpusThresholds = {
     substantiveMin: number;
 };
 
-export type InquiryCorpusCcSlotViewModel = {
+type InquiryCorpusCcSlotViewModel = {
     tier: CorpusSubstanceTier;
     mode: string;
     sceneStatus?: CorpusSceneStatus;

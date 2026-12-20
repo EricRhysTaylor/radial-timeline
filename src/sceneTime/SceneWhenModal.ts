@@ -151,7 +151,7 @@ export function bookPlaces(scenes: readonly TimelineItem[], home: StoryZone, pla
 }
 
 /** A world the book has places on, for its map under Earth's. */
-export interface BookWorld {
+interface BookWorld {
     profile: PlanetaryProfile;
     /** False for a world with no link to Earth: its clocks can't be read at an Earth moment. */
     linked: boolean;

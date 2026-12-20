@@ -13,7 +13,7 @@ import { t } from '../i18n';
 
 export { formatPublishedDate };
 
-export interface ReleaseNotesRenderOptions {
+interface ReleaseNotesRenderOptions {
     detailClasses?: string;
     /**
      * If provided and equal to `featuredEntry.version`, the featured release starts

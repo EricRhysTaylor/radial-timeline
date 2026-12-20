@@ -56,7 +56,7 @@ export function hasPerformableText(text: string): boolean {
     return /[\p{L}\p{N}]/u.test(text);
 }
 
-export interface RuntimeEstimateResult {
+interface RuntimeEstimateResult {
     totalSeconds: number;
     dialogueWords: number;
     actionWords: number;
@@ -98,7 +98,7 @@ function selectRuntimeProfile(settings: RadialTimelineSettings, profileId?: stri
     return null;
 }
 
-export type RuntimeRates = Pick<RuntimeRateProfile, 'contentType' | 'dialogueWpm' | 'actionWpm' | 'narrationWpm' | 'beatSeconds' | 'pauseSeconds' | 'longPauseSeconds' | 'momentSeconds' | 'silenceSeconds'>;
+type RuntimeRates = Pick<RuntimeRateProfile, 'contentType' | 'dialogueWpm' | 'actionWpm' | 'narrationWpm' | 'beatSeconds' | 'pauseSeconds' | 'longPauseSeconds' | 'momentSeconds' | 'silenceSeconds'>;
 
 /** The flat per-vault runtime rate settings as one rates object; the only place their defaults live. */
 export function runtimeRatesFromSettings(settings: RadialTimelineSettings): RuntimeRates {

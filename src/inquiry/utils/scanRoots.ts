@@ -3,14 +3,14 @@ import { escapeRegExp } from '../../utils/regex';
 
 export const MAX_RESOLVED_SCAN_ROOTS = 50;
 
-export type ResolvedScanRoots = {
+type ResolvedScanRoots = {
     resolvedRoots: string[];
     totalMatches: number;
 };
 
 const MAX_RANGE_EXPANSION = 200;
 
-export const normalizeScanRootPattern = (raw: string): string => {
+const normalizeScanRootPattern = (raw: string): string => {
     const trimmed = raw.trim();
     if (!trimmed || trimmed === '/' || trimmed === '.') return '/';
     const cleaned = trimmed.replace(/^\/+/, '').replace(/\/+$/, '');

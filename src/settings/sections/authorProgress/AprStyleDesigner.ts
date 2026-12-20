@@ -18,7 +18,7 @@ import { t } from '../../../i18n';
 import { fitSelectToSelectedLabel } from '../../selectSizing';
 import { createModalBar } from '../../../ui/modalBar';
 
-export interface AprStyleDesignerProps {
+interface AprStyleDesignerProps {
     app: App;
     plugin: RadialTimelinePlugin;
     /** The saved style to edit. */

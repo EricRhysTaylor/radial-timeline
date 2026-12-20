@@ -50,7 +50,7 @@ function revealInFileManager(app: App, vaultPath: string): void {
     }
 }
 
-export interface AprShareFileOptions {
+interface AprShareFileOptions {
     app: App;
     /** Vault path the report publishes to; null when there is no report yet. */
     vaultPath: string | null;

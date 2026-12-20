@@ -139,7 +139,7 @@ function pickDocumentClassSize(sizePt: number): '10pt' | '11pt' | '12pt' {
     return '11pt';
 }
 
-export function renderDocumentClass(spec: DesignedStyleSpec): string {
+function renderDocumentClass(spec: DesignedStyleSpec): string {
     // Use 'book' so chapters/parts are available. Twoside is required whenever
     // mirrored margins are on OR the running header is split (different even/odd
     // content) — `oneside` collapses page-side awareness and would break the
@@ -185,7 +185,7 @@ export function renderGeometry(spec: DesignedStyleSpec): string {
 // resolver is the single source of truth — adding a font means adding one
 // row there, no per-font branches anywhere else.
 
-export interface RenderFontspecOptions {
+interface RenderFontspecOptions {
     /**
      * Absolute filesystem path to the vault-local Pandoc font root
      * (`<vault>/Radial Timeline/Pandoc/fonts`). When set and the font's

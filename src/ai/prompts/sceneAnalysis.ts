@@ -47,7 +47,7 @@ export function getSceneAnalysisSystemPrompt(): string {
   return `You are Radial Timeline's scene-analysis assistant.`;
 }
 
-export interface SceneAnalysisPromptScene {
+interface SceneAnalysisPromptScene {
   body: string;
   /** null for a scene whose note has no number. */
   sceneNumber: number | null;

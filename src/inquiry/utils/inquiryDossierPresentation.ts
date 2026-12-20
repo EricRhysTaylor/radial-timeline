@@ -1,7 +1,7 @@
 import type { InquiryFinding, InquiryRoleValidation, InquirySelectionMode } from '../state';
 import { stripInquiryReferenceArtifacts } from './inquiryViewText';
 
-export type InquiryDossierPresentation = {
+type InquiryDossierPresentation = {
     title: string;
     anchorLine: string;
     bodyLines: string[];
@@ -9,7 +9,7 @@ export type InquiryDossierPresentation = {
     sourceLabel?: string;
 };
 
-export type InquiryDossierPresentationInput = {
+type InquiryDossierPresentationInput = {
     finding: InquiryFinding;
     sceneNumber?: number | null;
     sceneTitle?: string;

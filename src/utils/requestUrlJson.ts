@@ -1,6 +1,6 @@
 import { requestUrl } from 'obsidian';
 
-export interface JsonHttpResponse {
+interface JsonHttpResponse {
     ok: boolean;
     status: number;
     json: () => Promise<unknown>;

@@ -10,7 +10,7 @@ type Scope = 'fields' | 'body';
 interface IndexedText { hash: string; passages: string[] }
 interface Entry { fields?: IndexedText; body?: IndexedText }
 interface DiskIndex { schemaVersion: number; entries: Record<string, Entry> }
-export interface SemanticIndexStats { candidates: number; total: number; updatedNotes: number; passages: number; elapsedMs: number }
+interface SemanticIndexStats { candidates: number; total: number; updatedNotes: number; passages: number; elapsedMs: number }
 interface QueryInput {
     /** Original query followed by search terms expanded by the already selected local model. */
     queries: string[];

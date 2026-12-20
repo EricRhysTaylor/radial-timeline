@@ -54,7 +54,7 @@ export function registerSceneReleaseLink(plugin: RadialTimelinePlugin): void {
     });
 }
 
-export async function openSceneReleaseLink(plugin: RadialTimelinePlugin, params: Readonly<Record<string, string | undefined>>): Promise<void> {
+async function openSceneReleaseLink(plugin: RadialTimelinePlugin, params: Readonly<Record<string, string | undefined>>): Promise<void> {
     const link = parseSceneReleaseLink(params);
     if (!link) {
         new Notice(t('ui.sceneReleaseLink.invalid'));

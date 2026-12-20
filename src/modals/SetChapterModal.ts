@@ -4,7 +4,7 @@ import type { TimelineItem } from '../types';
 import { buildTimelineChapterResolverItems, PROPERTY_CHAPTER_CONTEXT, resolveChapters } from '../utils/timelineChapters';
 import { t, tCount } from '../i18n';
 
-export interface ChapterContainerSummary {
+interface ChapterContainerSummary {
     title: string;
     start: number;
     end: number;
@@ -13,7 +13,7 @@ export interface ChapterContainerSummary {
     isUnchaptered?: boolean;
 }
 
-export interface SetChapterResult {
+interface SetChapterResult {
     title?: string;
     clear: boolean;
 }

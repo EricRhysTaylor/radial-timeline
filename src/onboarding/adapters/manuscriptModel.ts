@@ -9,7 +9,7 @@
  * See docs/engineering/plans/one-button-onboarding-local-llm-plan.md.
  */
 
-export type SourceKind = 'md' | 'scrivener' | 'docx';
+type SourceKind = 'md' | 'scrivener' | 'docx';
 
 export interface ManuscriptScene {
   /** Scene title from the source (heading / Scrivener title / filename), or null. */
@@ -29,7 +29,7 @@ export interface ManuscriptScene {
   sourceAct?: number;
 }
 
-export interface ManuscriptChapter {
+interface ManuscriptChapter {
   title: string | null;
   scenes: ManuscriptScene[];
 }

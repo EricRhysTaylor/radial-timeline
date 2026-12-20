@@ -1,6 +1,6 @@
 import { PROMPT_TEMPLATES } from './templates';
 
-export interface CompiledPrompt {
+interface CompiledPrompt {
     systemPrompt?: string;
     userPrompt: string;
 }

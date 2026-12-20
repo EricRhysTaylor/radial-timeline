@@ -10,7 +10,7 @@ import { revealFolderInExplorer } from '../settings/pathChip';
 import { replayTransientClass } from '../utils/domClassEffects';
 import { t } from '../i18n';
 
-export interface FolderLocationOptions {
+interface FolderLocationOptions {
     title: string;
     description?: string;
     /** Current folder path ('' when unset). */

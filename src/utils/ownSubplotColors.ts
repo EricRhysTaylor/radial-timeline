@@ -16,7 +16,7 @@ import type { BookProfile, NewerSchemaRecord, OwnSubplotColorsRecord } from '../
  * renderer/utils/subplotColors, the one place a subplot's color is decided.
  */
 
-export const OWN_SUBPLOT_COLORS_SCHEMA_VERSION = 1;
+const OWN_SUBPLOT_COLORS_SCHEMA_VERSION = 1;
 
 const HEX_COLOR = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
 

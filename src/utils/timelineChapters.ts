@@ -54,7 +54,7 @@ export function readSharedChapterTitle(frontmatter?: Record<string, unknown>): s
  */
 
 /** The parts of a scene the resolver reads. */
-export interface ChapterScene {
+interface ChapterScene {
     path: string;
     rawFrontmatter?: Record<string, unknown>;
     /** The scene's own book folder, when scenes of several books are resolved together. */
@@ -69,7 +69,7 @@ export interface ChapterContext {
 
 export const PROPERTY_CHAPTER_CONTEXT: ChapterContext = { source: { kind: 'property' }, bookFolder: '' };
 
-export interface ResolvedChapter {
+interface ResolvedChapter {
     index: number;
     title: string;
     /** The chapter's scenes, in manuscript order. */

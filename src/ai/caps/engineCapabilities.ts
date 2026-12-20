@@ -63,13 +63,13 @@ const RT_IMPLEMENTATION_STATUS: Record<Exclude<AIProviderId, 'none'>, EngineImpl
 
 const LONG_CONTEXT_CAPABILITY: Capability = 'longContext';
 
-export interface EngineModelRef {
+interface EngineModelRef {
     provider: AIProviderId;
     modelId?: string;
     modelAlias?: string;
 }
 
-export interface EngineCapabilityMatrixRow {
+interface EngineCapabilityMatrixRow {
     provider: AIProviderId;
     modelId: string;
     modelAlias: string;
@@ -218,7 +218,7 @@ export function resolveEngineCapabilitiesForRef(
     return model ? resolveEngineCapabilities(model) : null;
 }
 
-export interface ModelUiSignals {
+interface ModelUiSignals {
     citationLabel: string | null;
     reuseLabel: string | null;
     isPreview: boolean;

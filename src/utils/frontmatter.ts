@@ -21,7 +21,7 @@ export interface CanonicalAliasConflict {
  */
 export const SCENE_NARRATION_KEY = 'Narration';
 export const LEGACY_SCENE_POV_KEY = 'POV';
-export const SCENE_NARRATION_KEYS = [SCENE_NARRATION_KEY, LEGACY_SCENE_POV_KEY] as const;
+const SCENE_NARRATION_KEYS = [SCENE_NARRATION_KEY, LEGACY_SCENE_POV_KEY] as const;
 
 let supportedFrontmatterRemapTargetsCache: Set<string> | null = null;
 
@@ -51,7 +51,7 @@ export function getSupportedFrontmatterRemapTargets(): string[] {
   return [...getSupportedFrontmatterRemapTargetSet()].sort();
 }
 
-export function sanitizeFrontmatterMappings(customMappings?: Record<string, string>): Record<string, string> | undefined {
+function sanitizeFrontmatterMappings(customMappings?: Record<string, string>): Record<string, string> | undefined {
   if (!customMappings) return undefined;
 
   const sanitized: Record<string, string> = {};
@@ -403,7 +403,7 @@ export interface BeatFrontmatter {
  * a `Description` field — Backdrops use `Context` (canonical) with
  * `Synopsis` as the legacy key.
  */
-export interface BackdropFrontmatter {
+interface BackdropFrontmatter {
   Context?: string;
   Synopsis?: string;
   Class?: string;

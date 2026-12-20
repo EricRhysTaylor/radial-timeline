@@ -3,7 +3,7 @@ import type { ScenePulse } from './types';
 
 export const LOCAL_LLM_REVIEW_WARNING = 'Local LLM result needs review. See logs.';
 
-export type SceneAnalysisWriteRoute = 'write' | 'warning' | 'skip';
+type SceneAnalysisWriteRoute = 'write' | 'warning' | 'skip';
 
 export async function applySceneAnalysisSafeWrite(input: {
     provider: AIProviderId | null | undefined;

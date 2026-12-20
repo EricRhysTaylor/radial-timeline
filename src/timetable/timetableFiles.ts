@@ -31,7 +31,7 @@ export const SAGA_TIMETABLE_KEY = 'saga';
 export type TimetableFileRecord = NonNullable<RadialTimelineSettings['timetableFiles']>[string];
 
 /** View names written into a new table file, in the author's language. */
-export interface TimetableViewNames {
+interface TimetableViewNames {
     timetable: string;
     table: string;
     notOnTimeline: string;
@@ -79,7 +79,7 @@ export function tableFilePath(stem: string): string {
 }
 
 /** The filter term that limits a table to one book folder. */
-export function folderFilter(folder: string): string {
+function folderFilter(folder: string): string {
     return `file.inFolder(${JSON.stringify(folder)})`;
 }
 
@@ -112,7 +112,7 @@ const LAST_TIMETABLE_KEY = 'Synopsis';
 /** Columns a new Timetable shows however few scenes fill them. */
 const ALWAYS_IN_TIMETABLE = new Set(['When', 'Synopsis']);
 /** A book needs this many scenes before an empty-looking column is left out; a new book's are all empty. */
-export const SPARSE_COLUMN_MIN_SCENES = 5;
+const SPARSE_COLUMN_MIN_SCENES = 5;
 
 /** How many of a book's scenes fill each property, by lookup key (see fillKey). */
 export interface ColumnFill {

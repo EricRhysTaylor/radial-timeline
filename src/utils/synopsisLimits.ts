@@ -1,10 +1,10 @@
-export type SynopsisLimitSettings = {
+type SynopsisLimitSettings = {
     synopsisGenerationMaxWords?: number;
     synopsisGenerationMaxLines?: number; // @deprecated legacy fallback
 };
 
-export const DEFAULT_SYNOPSIS_MAX_WORDS = 30;
-export const SYNOPSIS_HOVER_EXTRA_WORDS = 20;
+const DEFAULT_SYNOPSIS_MAX_WORDS = 30;
+const SYNOPSIS_HOVER_EXTRA_WORDS = 20;
 
 export function getSynopsisGenerationWordLimit(settings: SynopsisLimitSettings): number {
     const raw = settings.synopsisGenerationMaxWords

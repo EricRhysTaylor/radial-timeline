@@ -33,7 +33,7 @@ import { COMMUNITY_UUID_RE, normalizeCommunityShareSettings } from './communityS
 import { timelineSceneNotes } from './timelineSharePayload';
 
 /** The most scene IDs Community takes in one request. */
-export const MAX_VAULT_SCENE_IDS = 10_000;
+const MAX_VAULT_SCENE_IDS = 10_000;
 
 export interface VaultChoice {
     connection_id: string;
@@ -64,7 +64,7 @@ function isVaultChoice(value: unknown): value is VaultChoice {
         && typeof v!.matched_scenes === 'number';
 }
 
-export function isVaultLook(value: unknown): value is VaultLook {
+function isVaultLook(value: unknown): value is VaultLook {
     const v = value as Partial<VaultLook> | null;
     const id = (x: unknown) => x === null || (typeof x === 'string' && COMMUNITY_UUID_RE.test(x));
     return Boolean(v) && Array.isArray(v!.vaults) && v!.vaults.every(isVaultChoice)
@@ -72,7 +72,7 @@ export function isVaultLook(value: unknown): value is VaultLook {
 }
 
 /** The most books Community's book check takes in one request. */
-export const MAX_BOOKS_PER_CHECK = 200;
+const MAX_BOOKS_PER_CHECK = 200;
 
 /**
  * Books split into requests of at most `maxIds` scene IDs and `maxBooks` books, so every book is checked. A single
@@ -135,7 +135,7 @@ export async function vaultBookSceneIds(plugin: RadialTimelinePlugin, limit = MA
 }
 
 /** The vaults this code's account can join. Nothing is used up. */
-export async function lookAtVaults(plugin: RadialTimelinePlugin, activationToken: string): Promise<VaultLook> {
+async function lookAtVaults(plugin: RadialTimelinePlugin, activationToken: string): Promise<VaultLook> {
     const token = activationToken.trim();
     if (token.length < 16) {
         throw new CommunityShareError('invalid_activation_token', t('ui.communityShareClient.pasteFullCode'));
@@ -153,7 +153,7 @@ export async function lookAtVaults(plugin: RadialTimelinePlugin, activationToken
     );
 }
 
-export type VaultDecision =
+type VaultDecision =
     | { kind: 'join'; connectionId: string }
     | { kind: 'new' }
     | { kind: 'ask' };

@@ -4,7 +4,7 @@ import type { InquiryLens, InquiryScope, InquirySelectionMode } from './state';
 export const INQUIRY_ROLE_TEMPLATE_GUARDRAIL =
     "Do not reinterpret or expand the user's question. Answer it directly. The role template provides tonal and contextual framing only.";
 
-export type InquiryPromptScaffoldInput = {
+type InquiryPromptScaffoldInput = {
     task: string;
     scope?: InquiryScope;
     lens: InquiryLens;

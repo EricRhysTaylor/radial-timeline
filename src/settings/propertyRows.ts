@@ -39,14 +39,14 @@ export interface PropertyRowSpec {
     onDelete?: () => void;
 }
 
-export interface PropertyDraft {
+interface PropertyDraft {
     key: string;
     value: string;
     icon: string;
     hover: boolean;
 }
 
-export interface PropertyTableOptions {
+interface PropertyTableOptions {
     rows: PropertyRowSpec[];
     /** A row was dragged from one move position to another. */
     onMove: (from: number, to: number) => void;

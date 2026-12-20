@@ -16,7 +16,7 @@ type CalendarSpokeOptions = {
     scenes?: TimelineItem[];
 };
 
-export type MonthlyCompletedData = {
+type MonthlyCompletedData = {
     counts: number[];
     sceneNames: string[][];
 };

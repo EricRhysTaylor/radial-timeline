@@ -228,7 +228,7 @@ export function getCorpusGroupKeys(
 
 // ── Override summary type ─────────────────────────────────────────────
 
-export interface CorpusOverrideSummary {
+interface CorpusOverrideSummary {
     active: boolean;
     classCount: number;
     itemCount: number;

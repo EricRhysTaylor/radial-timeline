@@ -32,12 +32,12 @@ import { isNewerSchemaRecord, normalizeOwnSubplotColor } from '../utils/ownSubpl
  * Plugin data, never scene YAML or the Canvas file.
  */
 
-export const CANVAS_SUBPLOT_MEMORY_SCHEMA_VERSION = 1;
+const CANVAS_SUBPLOT_MEMORY_SCHEMA_VERSION = 1;
 
 type Stored = CanvasSubplotMemoryRecord | NewerSchemaRecord | undefined;
 
 /** One idea card on a Canvas and the color it wears now (lower-case `#rrggbb`, null when unreadable). */
-export interface CardNow { id: string; hex: string | null }
+interface CardNow { id: string; hex: string | null }
 
 /** A new subplot of a book: named from the card menu, no scenes yet. */
 export interface WaitingSubplot { name: string; color: string }

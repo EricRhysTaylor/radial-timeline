@@ -123,7 +123,7 @@ export function buildDefaultAuthorProgressDefaults(): AuthorProgressDefaults {
 }
 
 /** The colors and fonts a new vault starts with. */
-export function buildDefaultAprStyle(): AprStyleSettings {
+function buildDefaultAprStyle(): AprStyleSettings {
     return {
         aprBackgroundColor: '#0d0d0f',
         aprCenterTransparent: true,

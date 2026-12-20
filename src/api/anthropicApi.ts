@@ -17,7 +17,7 @@ export type AnthropicTextBlock = {
   cache_control?: { type: 'ephemeral'; ttl?: AnthropicCacheTtl };
 };
 
-export type AnthropicDocumentBlock = {
+type AnthropicDocumentBlock = {
   type: 'document';
   source: { type: 'text'; media_type: 'text/plain'; data: string };
   title?: string;
@@ -25,7 +25,7 @@ export type AnthropicDocumentBlock = {
   cache_control?: { type: 'ephemeral'; ttl?: AnthropicCacheTtl };
 };
 
-export type AnthropicContentBlock = AnthropicTextBlock | AnthropicDocumentBlock;
+type AnthropicContentBlock = AnthropicTextBlock | AnthropicDocumentBlock;
 
 type AnthropicToolDefinition = {
   name: string;
@@ -38,7 +38,7 @@ type AnthropicToolChoice = {
   name: string;
 };
 
-export interface BuildAnthropicUserContentInput {
+interface BuildAnthropicUserContentInput {
   userPrompt: string;
   citationsEnabled?: boolean;
   evidenceDocuments?: { title: string; content: string }[];
@@ -77,7 +77,7 @@ interface AnthropicErrorResponse {
 }
 
 
-export interface AnthropicApiResponse {
+interface AnthropicApiResponse {
     status?: number;
     retryCount?: number;
     requestId?: string;
@@ -90,7 +90,7 @@ export interface AnthropicApiResponse {
                 startCharIndex?: number; endCharIndex?: number }[];
 }
 
-export interface AnthropicDispatchDiagnostics {
+interface AnthropicDispatchDiagnostics {
   requestedCacheTtl: AnthropicCacheTtl | 'none';
   hasCacheablePrefix: boolean;
   cachePrefixFingerprint: string;

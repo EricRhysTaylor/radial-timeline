@@ -1,12 +1,12 @@
 import { parseDuration, parseWhenField } from '../utils/date';
 import { t } from '../i18n';
 
-export type CueKind = 'advance' | 'checkpoint' | 'clock' | 'uncertain' | 'backward' | 'manual';
+type CueKind = 'advance' | 'checkpoint' | 'clock' | 'uncertain' | 'backward' | 'manual';
 /** `clock` sets the story clock to a time of day (`minutes` after midnight, 0–1439), the next time that hour comes round. */
 export type TimeDecision = { action: 'add' | 'checkpoint' | 'clock' | 'exclude'; minutes: number };
 /** Abbreviated units, as the prose names them. */
-export type SpanUnit = 's' | 'm' | 'h' | 'd' | 'wk' | 'mo' | 'y';
-export interface TimeCue {
+type SpanUnit = 's' | 'm' | 'h' | 'd' | 'wk' | 'mo' | 'y';
+interface TimeCue {
     key: string;
     from: number;
     to: number;
@@ -84,7 +84,7 @@ export interface SceneTimeSnapshot extends SceneTimeScan {
     duration: SceneDurationTrack | null;
     clock: SceneClock;
 }
-export interface SceneDurationTrack {
+interface SceneDurationTrack {
     /** Declared duration in minutes. */
     planned: number;
     /** Provisional total the prose's time cues reach. */
@@ -522,7 +522,7 @@ export function savedDecisionKey(cue: TimeCue, decisions: Record<string, TimeDec
  * to "forty-five minutes past nine", which is now a time of day. A choice 8.10.0 saved on "a quarter past 6" applies to
  * "a quarter past 6 pm", which 8.10.0 read without its "pm".
  */
-export function savedDecision(cue: TimeCue, decisions: Record<string, TimeDecision>): TimeDecision | undefined {
+function savedDecision(cue: TimeCue, decisions: Record<string, TimeDecision>): TimeDecision | undefined {
     const saved = decisions[savedDecisionKey(cue, decisions)];
     if (saved || !cue.partKeys) return saved;
     const { hours = [], minutes, whole } = cue.partKeys;
@@ -758,7 +758,7 @@ export function cueDescription(cue: ResolvedCue, withStatus = true): string {
 }
 
 /** Clock anchors are explicit; dawn/dusk and bare twelve-hour clocks stay unquantified. */
-export function parseCueClock(quote: string): number | null {
+function parseCueClock(quote: string): number | null {
     const text = quote.toLowerCase().replace(/\./g, '').trim();
     if (text === 'noon') return 720;
     if (text === 'midnight') return 0;

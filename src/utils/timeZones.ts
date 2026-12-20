@@ -97,7 +97,7 @@ const CURRENT_ZONE_NAMES: Readonly<Record<string, string>> = {
 };
 
 /** A zone's current name: `Europe/Kiev` becomes `Europe/Kyiv`. */
-export function currentZoneName(id: string): string {
+function currentZoneName(id: string): string {
     return CURRENT_ZONE_NAMES[id] ?? id;
 }
 

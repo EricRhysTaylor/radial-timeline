@@ -26,7 +26,7 @@ import path from 'node:path'; // SAFE: absolute path joining for fontspec Path= 
  * Adding a new font means adding one entry here. No per-font branches in
  * the renderer, no special-case logic.
  */
-export interface FontFiles {
+interface FontFiles {
     /** Subdirectory under the vault font root, e.g. `sorts-mill-goudy`. */
     slug: string;
     /** Required file in `slug/`, used as `UprightFont=`. */
@@ -183,7 +183,7 @@ export function fontNameWithSpelling(written: string): string {
     return known && known !== written.trim() ? `${known} (${written.trim()})` : written;
 }
 
-export interface BuildFontspecOptions {
+interface BuildFontspecOptions {
     /** Spec font key (e.g. `'sorts-mill-goudy'`). Looked up in FONT_REGISTRY, unless `'custom'`. */
     fontKey: string;
     /**

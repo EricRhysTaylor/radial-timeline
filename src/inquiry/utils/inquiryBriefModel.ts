@@ -249,7 +249,7 @@ export function getOrderedFindings(result: InquiryResult, mode: InquiryLens): In
  * via `getSceneNoteSortOrder`; unresolved → MAX_SAFE_INTEGER so
  * scene-less findings sink to the end.
  */
-export function getFindingSceneOrder(
+function getFindingSceneOrder(
     finding: InquiryFinding,
     items: InquiryCorpusItem[]
 ): number {

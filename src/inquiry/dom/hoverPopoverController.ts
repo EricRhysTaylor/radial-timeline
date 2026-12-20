@@ -11,7 +11,7 @@ import type { Disposable } from '../../core/disposable';
  * domain semantics. `beforeShow` typically refreshes panel contents;
  * `positionPanel` re-anchors the panel against its trigger.
  */
-export interface HoverPopoverHooks {
+interface HoverPopoverHooks {
     beforeShow?: () => void;
     positionPanel?: () => void;
 }

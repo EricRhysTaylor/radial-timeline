@@ -4,6 +4,7 @@ import type { ReviewMark } from './reviewModel';
 type Person = { id: string; handle: string };
 type Audience = { release_id: string; people: Person[]; revision: string };
 export type Reply = {
+    stamp: string; unread: boolean;
     id: string; handle: string; pasted: boolean; text: string; prompt: string;
     parent_id: string | null; revision: string | null; waiting: string | null;
 };
@@ -22,7 +23,7 @@ export function isReaderList(input: unknown): input is ReaderList {
             && new Set(a.people.map(p => p.handle)).size === a.people.length)
         && data.questions.every(q => q && id(q.id) && id(q.release_id) && text(q.scene_id) && Number.isSafeInteger(q.version)
             && q.version > 0 && text(q.prompt) && Array.isArray(q.recipients) && q.recipients.every(text)
-            && Array.isArray(q.replies) && q.replies.every(r => r && id(r.id) && text(r.handle) && q.recipients.includes(r.handle)
+            && Array.isArray(q.replies) && q.replies.every(r => r && id(r.id) && id(r.stamp) && typeof r.unread === 'boolean' && text(r.handle) && q.recipients.includes(r.handle)
                 && text(r.text) && text(r.prompt) && typeof r.pasted === 'boolean' && (r.parent_id === null || id(r.parent_id))
                 && (r.revision === null || revision(r.revision)) && (r.waiting === null || text(r.waiting))));
 }
@@ -32,6 +33,10 @@ export function chosenReaders(people: Person[], selected: string[]) {
     if (!selected.length || new Set(selected).size !== selected.length ||
         selected.some(key => !people.some(person => person.id === key))) return null;
     return [...selected];
+}
+
+export function readReceipt(question: Question, reply: Reply) {
+    return { question_id: question.id, id: reply.id, stamp: reply.stamp };
 }
 
 export function followRequest(project: string, question: Question, reply: Reply, prompt: string) {

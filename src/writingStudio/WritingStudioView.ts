@@ -948,6 +948,7 @@ export class WritingStudioView extends ItemView {
         const numbered = chapter && !chapterTitleIsNumber(chapter.title);
         location.createSpan({ cls: 'ert-studio__kicker', text: numbered ? t('ui.writingStudio.chapterNumber', { n: String(chapter.index + 1) }) : t('ui.writingStudio.sceneOf', { n: String(this.current + 1), total: String(book.scenes.length) }) });
         if (numbered) location.createSpan({ cls: 'ert-studio__kicker-quiet', text: t('ui.writingStudio.sceneOf', { n: String(this.current + 1), total: String(book.scenes.length) }) });
+        if (this.mode === 'review') this.review?.readerAlert(location);
         this.headEl.createDiv({ cls: 'ert-studio__title', text: chapter ? chapter.title : scene.name });
 
         this.stripKickerEl.setText(chapter

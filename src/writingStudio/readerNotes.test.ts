@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { editorRequest } from './aiNotes';
-import { chosenReaders, followRequest, isReaderList, questionOwner, readerAnchor, replyKey } from './readerNotes';
+import { chosenReaders, followRequest, isReaderList, questionOwner, readerAnchor, readReceipt, replyKey } from './readerNotes';
 import { readReviewBook, type ReviewMark } from './reviewModel';
 import { threadOwner } from './threadModel';
 
 const id = '9b07b9da-1f4b-4cc8-bc92-99bea8073e36';
-const reply = { id, handle: 'jane', parent_id: null, prompt: 'Public to named readers?', revision: 'a'.repeat(32), waiting: null, pasted: false, text: 'A private reply.' };
+const reply = { id, unread: true, stamp: id, handle: 'jane', parent_id: null, prompt: 'Public to named readers?', revision: 'a'.repeat(32), waiting: null, pasted: false, text: 'A private reply.' };
 const question = { id, release_id: id, version: 2, scene_id: 'scn_abcdefab', prompt: 'Public to named readers?', recipients: [reply.handle], replies: [reply] };
 const mark: ReviewMark = {
     id: 'mark', kind: 'question', sceneId: question.scene_id, quote: 'Still here', note: 'Original private wording',
@@ -14,6 +14,12 @@ const mark: ReviewMark = {
 };
 
 describe('Community questions', () => {
+    it('validates and acknowledges only the exact reply revision without its contents', () => {
+        const data = { project_id: id, audiences: [], questions: [question] };
+        expect(isReaderList(data)).toBe(true);
+        expect(isReaderList({ ...data, questions: [{ ...question, replies: [{ ...reply, stamp: '' }] }] })).toBe(false);
+        expect(readReceipt(question, reply)).toEqual({ question_id: id, id, stamp: id });
+    });
     it('makes a separate explicit choice per note and sends no handles or private words in follow-ups', () => {
         const people = [{ id, handle: 'jane' }, { id: 'second', handle: 'liz' }];
         expect(chosenReaders(people, [id])).toEqual([id]);

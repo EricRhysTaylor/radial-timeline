@@ -5,7 +5,7 @@ import { readSceneReleaseDraft } from '../communityShare/sceneReleaseVault';
 import { action, ReviewDialog } from './reviewDialogs';
 import { editorialist, label, report } from './reviewStore';
 import { notePicker, promptLabel } from './notePicker';
-import { chosenReaders, followRequest, isReaderList, questionOwner, readerAnchor, replyKey, type ReaderList } from './readerNotes';
+import { chosenReaders, followRequest, isReaderList, questionOwner, readerAnchor, readReceipt, replyKey, type ReaderList } from './readerNotes';
 import { isClosed, type ReviewMark, type StudioFeedback } from './reviewModel';
 import type { StudioBook } from './studioModel';
 import type { Turn } from './threadModel';
@@ -13,6 +13,11 @@ import type { Turn } from './threadModel';
 export function readerService(plugin: RadialTimelinePlugin, id: string) {
     const book = { id };
     return {
+        updates: () => postSceneRelease(plugin, book, { action: 'studio_updates' },
+            (value): value is { unread: number } => {
+                const count = (value as { unread?: number })?.unread;
+                return typeof count === 'number' && Number.isSafeInteger(count) && count >= 0;
+            }),
         status: () => fetchSceneReleaseStatus(plugin, book),
         list: () => postSceneRelease(plugin, book, { action: 'studio_pick' }, isReaderList),
         write: (body: Record<string, unknown>) => postSceneRelease(plugin, book, body,
@@ -23,6 +28,7 @@ export function readerService(plugin: RadialTimelinePlugin, id: string) {
 type Service = ReturnType<typeof readerService>;
 export type Guard = {
     current(): boolean;
+    refresh(count?: number): void;
     unchanged(): Promise<boolean>;
     record(edit: (marks: ReviewMark[]) => void): Promise<void>;
 };
@@ -31,9 +37,15 @@ async function check(guard: Guard) {
     if (!await guard.unchanged() || !guard.current()) throw new Error(label('conflict'));
 }
 
-export async function readerDialog(app: App, book: StudioBook, marks: ReviewMark[], folder: string, service: Service, guard: Guard) {
+export async function readerDialog(app: App, book: StudioBook, marks: ReviewMark[], folder: string, service: Service, guard: Guard, openInbox = false) {
     const [status, data] = await Promise.all([service.status(), service.list()]);
     if (!guard.current() || status.project_id !== data.project_id) throw new Error(label('sameBook'));
+    const unread = data.questions.reduce((n, q) => n + q.replies.filter(r => r.unread).length, 0);
+    guard.refresh(unread);
+    if (openInbox) {
+        if (data.questions.length) await answers(app, book, marks, folder, service, guard, data);
+        return;
+    }
     const sceneFor = (mark: ReviewMark) => book.scenes.find(scene => scene.sceneId === mark.sceneId);
     function releaseFor(mark: ReviewMark) {
         const releases = status.releases.filter(r => r.scene_id === mark.sceneId && !r.hidden);
@@ -49,7 +61,7 @@ export async function readerDialog(app: App, book: StudioBook, marks: ReviewMark
     const inbox = action(el.createDiv({ cls: 'ert-review-actions' }), 'readerInbox', () => {
         void answers(app, book, marks, folder, service, guard, data).then(() => modal.close()).catch(report);
     });
-    inbox.setText(label('readerInbox', { count }));
+    inbox.setText(unread ? label('readerNewInbox', { count: unread }) : label('readerInbox', { count }));
     inbox.disabled = !data.questions.length;
     el.createEl('p', { text: label(eligible.length ? 'readerPick' : 'readerNone') });
     const picker = notePicker(el, book, eligible, true, n => { preview.disabled = !n || n > 10; }, false, true);
@@ -172,6 +184,7 @@ export async function followDialog(app: App, marks: ReviewMark[], mark: ReviewMa
             await check(guard);
             if (!el.isConnected) return;
             await service.write(request);
+            guard.refresh();
             await guard.record(all => {
                 const saved = all.find(m => m.id === mark.id)?.thread?.find(t => t.id === turn.id);
                 if (saved?.kind !== 'reader') throw new Error(label('conflict'));
@@ -190,8 +203,17 @@ async function answers(app: App, book: StudioBook, marks: ReviewMark[], folder: 
     const el = modal.contentEl;
     el.createEl('p', { text: label('readerHelp') });
     const list = el.createDiv({ cls: 'ert-review-thread' });
-    const choices: { box: HTMLInputElement; mark: ReviewMark; item: StudioFeedback['items'][number]; turn: Extract<Turn, { kind: 'reader' }> }[] = [];
-    for (const q of data.questions) {
+    type Receipt = ReturnType<typeof readReceipt>;
+    async function acknowledge(items: Receipt[]) {
+        for (let i = 0; i < items.length; i += 100) {
+            if (!guard.current()) throw new Error(label('conflict'));
+            await service.write({ action: 'studio_seen', project_id: data.project_id, items: items.slice(i, i + 100) });
+            guard.refresh();
+        }
+    }
+    const choices: { seen?: Receipt; box: HTMLInputElement; mark: ReviewMark; item: StudioFeedback['items'][number]; turn: Extract<Turn, { kind: 'reader' }> }[] = [];
+    const hasNew = (q: ReaderList['questions'][number]) => Number(q.replies.some(r => r.unread));
+    for (const q of [...data.questions].sort((a, b) => hasNew(b) - hasNew(a))) {
         const row = list.createDiv();
         const owner = questionOwner(data.project_id, q, marks);
         const scenes = book.scenes.filter(s => s.sceneId === q.scene_id);
@@ -204,23 +226,36 @@ async function answers(app: App, book: StudioBook, marks: ReviewMark[], folder: 
         }) : label('readerRevoked') });
         if (!owner || !scene) row.createEl('p', { text: label('readerNoLink') });
         else if (!q.replies.length) row.createEl('p', { text: label('readerWait') });
-        else for (const reply of q.replies) {
-            const { mark, share } = owner;
+        for (const reply of q.replies) {
             const id = await replyKey(q.id, reply);
-            const saved = mark.thread?.some(t => t.id === id);
+            const saved = owner?.mark.thread?.some(t => t.id === id);
             const by = '@' + reply.handle + (reply.pasted ? ' · ' + label('readerPasted') : '');
             const line = row.createEl('label', { cls: 'ert-review-field' });
             const name = line.createDiv();
             const box = name.createEl('input', { type: 'checkbox' });
-            box.disabled = !!saved;
+            box.disabled = !!saved || !owner || !scene;
+            const seen = reply.unread ? readReceipt(q, reply) : undefined;
+            if (seen) {
+                const badge = name.createEl('strong', { text: label('readerNew') + ' · ' });
+                const read = action(row.createDiv({ cls: 'ert-review-actions' }), 'readerSeen', () => {
+                    read.disabled = true;
+                    void acknowledge([seen]).then(() => {
+                        badge.remove();
+                        read.remove();
+                        reply.unread = false;
+                    }).catch(error => { read.disabled = false; report(error); });
+                });
+            }
             name.createSpan({ text: by + (saved ? ' · ' + label('readerKept') : '') });
             if (reply.parent_id) line.createEl('strong', { text: reply.prompt });
             line.createSpan({ text: reply.text });
             if (reply.waiting) line.createEl('small', { text: label('readerSent') + ' · ' + reply.waiting });
+            if (!owner || !scene) continue;
+            const { mark, share } = owner;
             const parents = mark.thread?.filter(t => t.kind === 'reader' && t.questionId === q.id && t.feedbackId === reply.parent_id);
             const prior = parents?.find(t => t.kind === 'reader' && t.followUp === reply.prompt) ??
                 (parents?.length === 1 ? parents[0] : undefined);
-            choices.push({ box, mark, item: {
+            choices.push({ seen, box, mark, item: {
                 id, kind: 'comment', quote: share.quote, note: reply.prompt, tags: [], replacement: '',
                 path: scene.path, sceneId: q.scene_id, answer: by + ' · ' + reply.text,
             }, turn: {
@@ -235,6 +270,7 @@ async function answers(app: App, book: StudioBook, marks: ReviewMark[], folder: 
             confirm.controls('readerRemove', async () => {
                 if (!guard.current()) throw new Error(label('conflict'));
                 await service.write({ action: 'studio_remove', project_id: data.project_id, id: q.id });
+                guard.refresh();
                 modal.close();
             });
             confirm.open();
@@ -267,7 +303,12 @@ async function answers(app: App, book: StudioBook, marks: ReviewMark[], folder: 
                 if (!thread.some(t => t.id === turn.id)) thread.push({ ...turn, file: receipt.key });
             }
         });
-        new Notice(label('readerReceipt'));
+        try {
+            await acknowledge(chosen.flatMap(choice => choice.seen ? [choice.seen] : []));
+            new Notice(label('readerReceipt'));
+        } catch {
+            new Notice(label('readerSeenFailed'));
+        }
     });
     submit.disabled = true;
     for (const { box } of choices) box.onchange = () => { submit.disabled = !selected().length; };

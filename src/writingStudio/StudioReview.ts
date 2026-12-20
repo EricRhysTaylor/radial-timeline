@@ -59,6 +59,9 @@ export class StudioReview extends Component {
 
     onload() {
         const doc = this.host.text.ownerDocument;
+        this.registerDomEvent(this.host.text.win, 'focus', () => { void this.checkReaders(); });
+        this.registerInterval(window.setInterval(() => { void this.checkReaders(); }, 300000));
+        this.register(() => { window.clearTimeout(this.readerTimer); this.readerCheck++; });
         this.registerDomEvent(doc, 'selectionchange', () => {
             if (!this.host.enabled()) return;
             window.clearTimeout(this.timer);
@@ -396,11 +399,56 @@ export class StudioReview extends Component {
         }, id => this.readers(pass, { mark, id }));
     }
 
+    private alertButton?: HTMLButtonElement;
+    private readersButton?: HTMLButtonElement;
+
+    readerAlert(location: HTMLElement) {
+        const button = location.createEl('button', { cls: 'clickable-icon ert-studio__reader-alert', attr: { type: 'button', 'data-studio-control': 'replies' } });
+        button.onclick = () => {
+            const pass = this.store.pass;
+            if (pass) void this.readers(pass, undefined, true).catch(report);
+        };
+        this.alertButton = button;
+        this.showUnread(this.unread);
+    }
+    private unread = 0;
+    private readerCheck = 0;
+    private lastCheck = 0;
+    private readerTimer = 0;
+
+    private showUnread(count: number) {
+        this.unread = count;
+        if (this.alertButton) {
+            this.alertButton.toggle(count > 0);
+            this.alertButton.setText(count ? label('readerNewInbox', { count }) : '');
+        }
+        this.readersButton?.setText(count ? label('readerUnread', { count }) : label('readers'));
+    }
+
+    private async checkReaders(force = false) {
+        const host = this.host;
+        const active = () => host.enabled() && host.text.isShown() && !host.text.ownerDocument.hidden &&
+            host.plugin.getActiveBook()?.id === this.store.id;
+        if ((!force && Date.now() - this.lastCheck < 60000) || !active() ||
+            !this.store.book?.passes.some(p => p.marks.some(mark => mark.readerShares?.length))) return;
+        this.lastCheck = Date.now();
+        const check = ++this.readerCheck;
+        const connection = host.plugin.settings.communityShare?.connection?.connectionId;
+        try {
+            const { unread } = await this.readerService().updates();
+            if (this.readerCheck === check && active() && connection === host.plugin.settings.communityShare?.connection?.connectionId) {
+                this.showUnread(unread);
+            }
+        } catch {
+            if (this.readerCheck === check) this.showUnread(0);
+        }
+    }
+
     private readerService() {
         return readerService(this.host.plugin, this.store.id);
     }
 
-    private async readers(pass: ReviewPass, follow?: { mark: ReviewMark; id: string }) {
+    private async readers(pass: ReviewPass, follow?: { mark: ReviewMark; id: string }, inbox = false) {
         const book = this.host.book();
         const folder = this.host.folder();
         let owner = pass;
@@ -409,6 +457,15 @@ export class StudioReview extends Component {
         if (!book || !current()) throw new Error(label('sameBook'));
         const guard: Guard = {
             current,
+            refresh: count => {
+                if (count === undefined) {
+                    this.host.plugin.communityMailbox?.studioChanged();
+                    void this.checkReaders(true);
+                } else {
+                    this.readerCheck++;
+                    this.showUnread(count);
+                }
+            },
             unchanged: () => this.store.unchanged(owner),
             record: async edit => {
                 if (!current()) throw new Error(label('conflict'));
@@ -418,7 +475,7 @@ export class StudioReview extends Component {
             },
         };
         if (follow) return followDialog(this.app, pass.marks, follow.mark, follow.id, this.readerService(), guard);
-        await readerDialog(this.app, book, this.ordered(), folder, this.readerService(), guard);
+        await readerDialog(this.app, book, this.ordered(), folder, this.readerService(), guard, inbox);
     }
 
     private ask(pass: ReviewPass, marks: ReviewMark[], parent?: string) {
@@ -571,7 +628,12 @@ export class StudioReview extends Component {
         const word = line(el);
         const revisions = this.revisions(pass);
         const exportCopy = revisions.word;
-        action(word, 'readers', () => { void this.readers(pass).catch(report); });
+        this.readersButton = action(word, 'readers', () => { void this.readers(pass).catch(report); });
+        this.showUnread(this.unread);
+        if (!this.readerTimer) this.readerTimer = window.setTimeout(() => {
+            this.readerTimer = 0;
+            void this.checkReaders();
+        }, 900);
         if (revisions.ai) action(word, 'aiEditor', revisions.ai);
         if (exportCopy) action(word, 'wordExport', exportCopy);
         action(word, 'wordReturn', () => importWord(this.host.plugin, this.host.folder()));

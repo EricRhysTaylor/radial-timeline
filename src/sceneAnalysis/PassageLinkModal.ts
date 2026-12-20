@@ -152,7 +152,7 @@ export class PassageLinkModal extends ErtModal {
             if (!forecast.hidden) {
                 const sizes = jobs.map(job => Object.values(job.files).reduce((sum, file) =>
                     sum + (file.stat?.size ?? Number.NaN), JSON.stringify(job.findings).length));
-                const preview = previewRun(plugin, 'PassageLookup', sceneCalls('PassageLookup', sizes), choice);
+                const preview = previewRun(plugin, 'PassageLookup', id => sceneCalls('PassageLookup', sizes, 0, id), choice);
                 renderRunLine(forecast, preview, {
                     inPicker: true,
                     label: preview && !local

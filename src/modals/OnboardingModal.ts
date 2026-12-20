@@ -58,6 +58,7 @@ import type { BatchStop } from '../ai/runtime/batchGuard';
 import { forecastOnboardingTokens, forecastOnboardingCost, type OnboardingStageTokens } from '../onboarding/costForecast';
 import { formatExactUsdCost } from '../ai/cost/estimateCorpusCost';
 import {
+  buildOnboardingSplitPrompt,
   getOnboardingSplitInstructions,
   getOnboardingSceneInstructions,
   getOnboardingSurveyInstructions,
@@ -1729,7 +1730,16 @@ export class OnboardingModal extends Modal {
   }
 
   private forecastTokens(sceneCount: number): ReturnType<typeof forecastOnboardingTokens> {
+    const splitInputs = this.splitPlans.size ? { chars: 0, calls: 0 } : undefined;
+    if (splitInputs) {
+      for (const plan of this.splitPlans.values()) {
+        if (!this.canSuggestBreaks(plan)) continue;
+        splitInputs.chars += buildOnboardingSplitPrompt({ paragraphs: plan.paragraphs, labels: plan.labels }).length;
+        splitInputs.calls++;
+      }
+    }
     return forecastOnboardingTokens({
+      modelId: this.costModelId ?? undefined, splitInputs,
       manuscriptChars: this.manuscriptChars, chapterCount: this.chapterCount, sceneCount,
       promptChars: this.measureStagePromptChars(), entityCount: this.estimateEntityCount(),
       generateSummaries: this.generateSummaries

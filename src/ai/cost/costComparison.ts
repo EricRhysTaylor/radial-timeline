@@ -15,9 +15,9 @@ import type { TokenEstimateMethod } from '../tokens/inputTokenEstimate';
 import { BUILTIN_MODELS } from '../registry/builtinModels';
 import { getPickerModelsForProvider, PROVIDER_DISPLAY_LABELS } from '../registry/releaseChannels';
 import { getActivePricingTable } from './providerPricing';
-import { estimateCorpusCost, formatUsdCost } from './estimateCorpusCost';
+import { inquiryPreviewCost, previewProfile } from './previewProfile';
+import { formatUsdCost } from './estimateCorpusCost';
 import { tokenEstimateFromMethod } from '../estimates';
-import { ANTHROPIC_REQUESTED_CACHE_TTL } from '../settings/aiSettings';
 
 export type CostComparisonModel = {
     provider: AIProviderId;
@@ -152,23 +152,13 @@ export async function buildCostComparisonRows(models: CostComparisonModel[], dep
         }
         const learnedOutput = deps.predictExpectedOutput(model.provider, model.modelId, inputEstimate.tokens);
         const latestOutput = learnedOutput !== null ? learnedOutput : latestOutputSampleForModel(deps.session, model);
-        if (latestOutput === null) {
+        if (latestOutput === null && !previewProfile(model.modelId)?.inquiryOutput) {
             return { model, freshText: 'Output sample needed', cachedText: 'Output sample needed', passesText: passLabel };
         }
         const activeCacheReuseRatio = activeCacheReuseRatioForModel(deps.session, model);
-        const cost = estimateCorpusCost(
-            model.provider,
-            model.modelId,
-            inputEstimate.tokens,
-            Math.min(latestOutput, executionEstimate.maxOutputTokens),
-            executionEstimate.expectedPassCount,
-            {
-                // Anthropic Inquiry runs always request the 1h cache; pricing
-                // the priming pass at the 5m rate would under-estimate by a third.
-                ...(model.provider === 'anthropic' ? { cacheWriteTtl: ANTHROPIC_REQUESTED_CACHE_TTL } : {}),
-                cacheReuseRatio: activeCacheReuseRatio !== null ? activeCacheReuseRatio : 0
-            }
-        );
+        const cost = inquiryPreviewCost(model.provider, model.modelId, inputEstimate.tokens,
+            executionEstimate.method, latestOutput, executionEstimate.maxOutputTokens,
+            executionEstimate.expectedPassCount, activeCacheReuseRatio ?? 0);
         const cacheWindowLabel = deps.cacheWindowLabel(model.provider);
         const cachedSuffix = activeCacheReuseRatio !== null && cacheWindowLabel && typeof cost.cachedCostUSD === 'number' ? ` (${cacheWindowLabel})` : '';
         // Anthropic primes the cache on the first run, so the fresh figure

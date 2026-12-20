@@ -6,6 +6,7 @@ import { passageModels, type PassageChoice } from '../../sceneAnalysis/passageMo
 import { featurePurpose } from '../router/featureModels';
 import { computeCaps } from '../caps/computeCaps';
 import { estimateHeuristicInputTokens } from '../tokens/inputTokenEstimate';
+import { previewProfile, previewWriteRatio } from './previewProfile';
 import { estimateTokensFromChars } from '../estimates';
 import { ANTHROPIC_REQUESTED_CACHE_TTL } from '../settings/aiSettings';
 import { validateAiSettings } from '../settings/validateAiSettings';
@@ -33,15 +34,19 @@ export interface RunPreview {
 // Planning allowances for the instruction/schema envelope and the expected answer,
 // not request limits. Charge each call at its own context tier. No cache discount,
 // retries or speculative requests, and never send manuscript text for this preview.
-export function sceneCalls(task: Exclude<Task, 'InquiryMode' | 'Gossamer' | 'Onboarding'>, chars: number[], words = 0): PreviewCall[] {
+export function sceneCalls(task: Exclude<Task, 'InquiryMode' | 'Gossamer' | 'Onboarding'>,
+    chars: number[], words = 0, modelId = ''): PreviewCall[] {
+    const profile = previewProfile(modelId);
     return chars.map(size => {
-        const body = Number.isFinite(size) ? estimateTokensFromChars(size) : Number.NaN;
+        const body = Number.isFinite(size) ? estimateTokensFromChars(size, profile?.charsPerToken) : Number.NaN;
+        const call = (overhead: number, outputTokens: number) => ({ inputTokens: body + overhead, outputTokens });
         switch (task) {
-            case 'PulseAnalysis': return { inputTokens: body + 1200, outputTokens: 4000 };
-            case 'PassageLookup': return { inputTokens: body + 900, outputTokens: 600 };
-            case 'SummaryRefresh': return { inputTokens: body + 500, outputTokens: Math.ceil(words * 1.5) + 30 };
-            case 'RuntimeAI': return { inputTokens: body + 450, outputTokens: 150 };
-            case 'TimelineAuditAI': return { inputTokens: body + 1100, outputTokens: 350 };
+            case 'PulseAnalysis': return call(profile?.pulse.overhead ?? 1200, profile?.pulse.output ?? 4000);
+            case 'PassageLookup': return call(900, 600);
+            case 'SummaryRefresh': return call(profile?.summary?.overhead ?? 500,
+                Math.ceil(words * 1.5) + 30 + (profile?.summary?.extraOutput ?? 0));
+            case 'RuntimeAI': return call(profile?.runtime?.overhead ?? 450, profile?.runtime?.output ?? 150);
+            case 'TimelineAuditAI': return call(profile?.date?.overhead ?? 1100, profile?.date?.output ?? 350);
         }
     });
 }
@@ -51,17 +56,18 @@ export type PreviewPlan = (modelId: string) => PreviewCall[];
 // Retain counts only. If the author changes the model in the confirmation
 // window, reprice the same prompt without keeping another copy of the book.
 export function gossamerPlan(prompt: Parameters<typeof estimateHeuristicInputTokens>[0], beats: number): PreviewPlan {
+    // The envelope counter reserves UTF-8 bytes for non-ASCII characters.
+    // Keep that allowance intact when adjusting the ASCII prose estimate.
     const standard = estimateHeuristicInputTokens(prompt);
-    // Opus 5.5 reported 239,579 and 18,448 input tokens on Pride and
-    // Prejudice and The Tidewater Ledger. Haiku 5.5 also counted 239,579
-    // on the former. Approximate ASCII prose at three characters per token
-    // for these models only. Keep the usual non-ASCII byte allowance.
-    const claude = estimateHeuristicInputTokens({ ...prompt, charsPerToken: 3 });
-    return modelId => [{
-        inputTokens: modelId === 'claude-opus-5-5' || modelId === 'claude-haiku-5-5' ? claude : standard,
-        // Opus used 2,042 and 2,333 tokens including reasoning for 15 beats.
-        outputTokens: modelId === 'claude-opus-5-5' ? Math.max(1000, 150 * beats) : 2000 + 150 * beats
-    }];
+    const counts = {
+        3: estimateHeuristicInputTokens({ ...prompt, charsPerToken: 3 }),
+        4.5: estimateHeuristicInputTokens({ ...prompt, charsPerToken: 4.5 })
+    };
+    return modelId => {
+        const profile = previewProfile(modelId);
+        const inputTokens = profile ? counts[profile.bookCharsPerToken] : standard;
+        return [{ inputTokens, outputTokens: profile ? Math.max(1000, profile.beatOutput * beats) : 2000 + 150 * beats }];
+    };
 }
 
 export function previewRun(plugin: RadialTimelinePlugin, task: Task, plan: PreviewCall[] | PreviewPlan = [],
@@ -99,10 +105,10 @@ export function previewRun(plugin: RadialTimelinePlugin, task: Task, plan: Previ
     let costUSD: number | null = local ? 0 : null;
     if (!local && calls.length && calls.every(call => call.inputTokens > 0 && call.outputTokens > 0)) {
         try {
-            // Gossamer sends the manuscript as the stable prefix. Price its first
-            // write at the same TTL as the Anthropic adapter, with no hit assumed.
-            const pricing = task === 'Gossamer' && provider === 'anthropic'
-                ? { cacheReuseRatio: 1, cacheWriteTtl: ANTHROPIC_REQUESTED_CACHE_TTL }
+            // A new whole-book prefix may incur a write even without a prior read.
+            const pricing = task === 'Gossamer'
+                ? { cacheReuseRatio: 0, cacheWriteRatio: previewWriteRatio(provider, model.id),
+                    cacheWriteTtl: ANTHROPIC_REQUESTED_CACHE_TTL }
                 : { cacheReuseRatio: 0 };
             costUSD = calls.reduce((sum, call) => sum + estimateCorpusCost(provider, model.id,
                 call.inputTokens, call.outputTokens, 1, pricing).freshCostUSD, 0);

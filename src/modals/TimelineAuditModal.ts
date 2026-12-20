@@ -345,7 +345,7 @@ export class TimelineAuditModal extends Modal {
                 .map(f => (f.file.stat?.size ?? Number.NaN) + outlineChars);
             let identity: string | undefined;
             const refreshPreview = () => {
-                const preview = previewRun(this.plugin, 'TimelineAuditAI', sceneCalls('TimelineAuditAI', sizes));
+                const preview = previewRun(this.plugin, 'TimelineAuditAI', id => sceneCalls('TimelineAuditAI', sizes, 0, id));
                 identity = preview?.identity;
                 showRunPreview(forecast, sizes.length ? [preview] : []);
             };

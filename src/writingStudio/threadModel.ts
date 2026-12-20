@@ -11,6 +11,7 @@ export type Turn = {
     prompt: string;
     parent?: string;
 } & (
+    { kind: 'reader'; file: string; questionId: string; feedbackId: string; pasted: boolean } |
     { kind: 'ai'; file: string; question: string } |
     { kind: 'word'; batch: string; key: string; response?: string; relatedKeys?: string[] }
 );
@@ -29,15 +30,17 @@ export interface WordTurn {
 export function validThread(turns: unknown): boolean {
     if (!Array.isArray(turns)) return false;
     const seen = new Set<string>();
-    const models = new Set<string>();
+    const kinds = new Map<string, Turn['kind']>();
     for (const t of turns as Turn[]) {
         if (!t || ![t.id, t.by, t.text, t.quote, t.prompt].every(s => typeof s === 'string') ||
             !t.id || seen.has(t.id) || !Number.isSafeInteger(t.at) || !t.text.trim()) return false;
-        if (t.parent !== undefined && (!seen.has(t.parent) || models.has(t.parent) !== (t.kind === 'ai'))) return false;
+        if (t.parent !== undefined && (t.kind === 'reader' || kinds.get(t.parent) !== t.kind)) return false;
         seen.add(t.id);
+        kinds.set(t.id, t.kind);
         if (t.kind === 'ai') {
             if (typeof t.file !== 'string' || !t.file || typeof t.question !== 'string') return false;
-            models.add(t.id);
+        } else if (t.kind === 'reader') {
+            if (![t.file, t.questionId, t.feedbackId].every(s => typeof s === 'string' && s) || typeof t.pasted !== 'boolean') return false;
         } else if (t.kind !== 'word' || typeof t.batch !== 'string' || !t.batch ||
             (t.relatedKeys !== undefined && (!Array.isArray(t.relatedKeys) || !t.relatedKeys.every(k => typeof k === 'string'))) ||
             typeof t.key !== 'string' || !t.key || (t.response !== undefined && typeof t.response !== 'string')) return false;
@@ -60,7 +63,7 @@ export function aiBranch(mark: ReviewMark, parent: string) {
 
 export function threadOwner(book: ReviewBook, key: string) {
     const hits = book.passes.flatMap(pass => pass.marks.filter(mark => mark.id === key ||
-        mark.thread?.some(t => t.kind === 'ai' ? t.id === key : t.key === key || t.relatedKeys?.includes(key))).map(mark => ({ pass, mark })));
+        mark.thread?.some(t => t.kind !== 'word' ? t.id === key : t.key === key || t.relatedKeys?.includes(key))).map(mark => ({ pass, mark })));
     return hits.length === 1 ? hits[0] : undefined;
 }
 

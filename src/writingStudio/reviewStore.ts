@@ -83,6 +83,7 @@ export class ReviewStore {
                 if (!retry) throw new ReviewConflict();
                 next.id = crypto.randomUUID();
                 delete next.thread;
+                delete next.readerShares;
                 pass.marks.push(next);
             } else if (i < 0) pass.marks.push(next);
             else pass.marks[i] = next;

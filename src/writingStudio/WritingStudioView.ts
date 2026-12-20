@@ -379,6 +379,9 @@ export class WritingStudioView extends ItemView {
                 }
             });
             observer.observe(this.contentEl);
+            const contentsObserver = new win.ResizeObserver(() => this.keepCurrentInContents());
+            contentsObserver.observe(this.contentsEl);
+            this.register(() => contentsObserver.disconnect());
             this.register(() => observer.disconnect());
         }
         // Typing in the source split holds it on its scene: a pending switch is dropped.
@@ -524,6 +527,7 @@ export class WritingStudioView extends ItemView {
                 const fold = row.createEl('button', { cls: 'clickable-icon ert-studio__toc-fold', attr: { type: 'button' } });
                 fold.dataset.chapterIndex = String(chapter.index);
                 setIcon(fold, 'chevron-down');
+                fold.setAttribute('aria-expanded', String(!this.foldedChapters.has(chapter.index)));
                 setTooltip(fold, this.foldedChapters.has(chapter.index) ? t('ui.writingStudio.unfoldChapter') : t('ui.writingStudio.foldChapter'));
                 const firstScene = entry.children.find(child => child.kind === 'scene');
                 const link = row.createEl('button', { cls: 'ert-studio__contents-link ert-studio__contents-link--chapter', attr: { type: 'button' } });
@@ -545,7 +549,10 @@ export class WritingStudioView extends ItemView {
         this.contentsEl.querySelectorAll<HTMLElement>(`.ert-studio__toc-chapter[data-chapter-index="${chapter}"]`).forEach(item => {
             item.toggleClass('is-folded', folded);
             const fold = item.querySelector<HTMLElement>('.ert-studio__toc-fold');
-            if (fold) setTooltip(fold, folded ? t('ui.writingStudio.unfoldChapter') : t('ui.writingStudio.foldChapter'));
+            if (fold) {
+                fold.setAttribute('aria-expanded', String(!folded));
+                setTooltip(fold, folded ? t('ui.writingStudio.unfoldChapter') : t('ui.writingStudio.foldChapter'));
+            }
         });
     }
 
@@ -570,16 +577,20 @@ export class WritingStudioView extends ItemView {
      */
     private keepCurrentInContents(): void {
         const list = this.contentsEl;
-        if (list.scrollHeight <= list.clientHeight) return;
-        const link = list.querySelector<HTMLElement>('.ert-studio__contents-link.is-current[data-scene-index]:not([data-chapter-index])');
+        if (!list.clientHeight || list.scrollHeight <= list.clientHeight) return;
+        const scene = list.querySelector<HTMLElement>('[aria-current="location"]');
+        const folded = scene?.closest('.ert-studio__toc-chapter.is-folded');
+        const link = folded ? folded.querySelector<HTMLElement>('.ert-studio__contents-link--chapter') : scene;
         if (!link) return;
         const headingEl = list.querySelector<HTMLElement>('.ert-studio__contents-heading');
         if (!headingEl) return;
         const heading = headingEl.offsetHeight;
         const box = list.getBoundingClientRect();
         const row = link.getBoundingClientRect();
-        if (row.top >= box.top + heading && row.bottom <= box.bottom) return;
-        const middle = box.top + heading + (box.height - heading - row.height) / 2;
+        const fade = parseFloat(list.win.getComputedStyle(list).paddingBottom);
+        const available = box.height - heading - fade;
+        if (row.top >= box.top + heading && row.bottom <= box.bottom - fade) return;
+        const middle = box.top + heading + Math.max(0, (available - row.height) / 2);
         list.scrollTop += row.top - middle;
     }
 
@@ -1020,52 +1031,69 @@ export class WritingStudioView extends ItemView {
             const tabs = card.createDiv({ cls: 'ert-review-tabs' });
             for (const key of ['review', 'side']) {
                 const button = tabs.createEl('button', { text: reviewLabel(key), attr: { 'aria-pressed': String(this.showFacts === (key === 'side')) } });
-                events.registerDomEvent(button, 'click', () => { this.showFacts = key === 'side'; this.renderDetails(); });
+                events.registerDomEvent(button, 'click', () => {
+                    this.showFacts = key === 'side';
+                    this.detailsEl.scrollTop = 0;
+                    this.renderDetails();
+                    this.detailsEl.querySelector<HTMLButtonElement>('.ert-review-tabs button[aria-pressed="true"]')?.focus({ preventScroll: true });
+                });
             }
             tabs.appendChild(close);
             if (!this.showFacts) { this.review.render(card); return; }
         }
-        card.createDiv({ cls: 'ert-studio__card-kicker', text: t('ui.writingStudio.sceneOf', { n: String(this.current + 1), total: String(book.scenes.length) }) });
+        card.addClass('ert-studio__scene-details');
+        const heading = card.createDiv({ cls: 'ert-studio__scene-heading' });
+        heading.createDiv({ cls: 'ert-studio__card-kicker', text: t('ui.writingStudio.sceneOf', { n: String(this.current + 1), total: String(book.scenes.length) }) });
+        if (this.mode !== 'review') heading.appendChild(close);
         card.createDiv({ cls: 'ert-studio__card-title', text: scene.name });
 
-        const facts = card.createEl('dl', { cls: 'ert-studio__facts' });
-        const fact = (label: string, value: string | null): void => {
+        const fact = (facts: HTMLElement, label: string, value: string | null): void => {
             if (!value) return;
             facts.createEl('dt', { text: label });
             facts.createEl('dd', { text: value });
         };
-        fact(t('ui.writingStudio.detailsChapter'), chapter ? (chapterTitleIsNumber(chapter.title) ? chapter.title : `${chapter.index + 1} · ${chapter.title}`) : null);
+        const story = card.createEl('dl', { cls: 'ert-studio__facts' });
+        fact(story, t('ui.writingStudio.detailsAct'), toRomanNumeral(scene.act));
+        fact(story, t('ui.writingStudio.detailsChapter'), chapter ? (chapterTitleIsNumber(chapter.title) ? chapter.title : `${chapter.index + 1} · ${chapter.title}`) : null);
         const beats = beatsInScene(book, this.current);
-        if (beats.length > 0) fact(t('ui.writingStudio.detailsBeat'), beats.map(beat => beat.name).join(' · '));
+        if (beats.length > 0) fact(story, t('ui.writingStudio.detailsBeat'), beats.map(beat => beat.name).join(' · '));
         // The run the scene is in, unless the Story beats line already names it.
         const stage = beatAt(book, this.current);
-        if (stage && !beats.includes(stage)) fact(t('ui.writingStudio.detailsBeatStage'), stage.name);
-        fact(t('ui.writingStudio.detailsAct'), toRomanNumeral(scene.act));
-        fact(t('ui.writingStudio.detailsWhen'), scene.when ? formatExportWhen(scene.when) : null);
+        if (stage && !beats.includes(stage)) fact(story, t('ui.writingStudio.detailsBeatStage'), stage.name);
+        fact(story, t('ui.writingStudio.detailsSubplots'), scene.subplots.join(', '));
+
+        const time = card.createDiv({ cls: 'ert-studio__timing' });
+        const timeHeading = time.createDiv({ cls: 'ert-studio__scene-heading' });
+        timeHeading.createSpan({ cls: 'ert-studio__card-label', text: t('ui.writingStudio.detailsTiming') });
+        const clock = time.createEl('dl', { cls: 'ert-studio__facts' });
+        fact(clock, t('ui.writingStudio.detailsWhen'), scene.when ? formatExportWhen(scene.when) : null);
         // The story clock from the scene's start to where its prose has reached.
         const rendered = this.rendered.get(this.current);
         const sceneFile = this.app.vault.getAbstractFileByPath(scene.path);
         const timing = rendered?.source != null && sceneFile instanceof TFile ? this.plugin.sceneTime?.snapshot(sceneFile, rendered.source) : null;
-        fact(t('ui.writingStudio.detailsStoryTime'), timing ? storyTimeSpan(timing) : null);
-        fact(t('ui.writingStudio.detailsSubplots'), scene.subplots.join(', '));
-        fact(t('ui.writingStudio.detailsStatus'), scene.status);
-        fact(t('ui.writingStudio.detailsStage'), scene.stage);
+        fact(clock, t('ui.writingStudio.detailsStoryTime'), timing ? storyTimeSpan(timing) : null);
+        if (sceneFile instanceof TFile) {
+            const editTime = timeHeading.createEl('button', { cls: 'ert-studio__edit-time', attr: { type: 'button' } });
+            setIcon(editTime.createSpan({ cls: 'ert-studio__open-icon' }), 'clock');
+            editTime.createSpan({ text: t('ui.sceneWhen.command') });
+            events.registerDomEvent(editTime, 'click', () => openSceneWhen(this.plugin, sceneFile));
+        }
+
+        if (!clock.childElementCount && !(sceneFile instanceof TFile)) time.remove();
+
+        const progress = card.createEl('dl', { cls: 'ert-studio__facts' });
+        fact(progress, t('ui.writingStudio.detailsStatus'), scene.status);
+        fact(progress, t('ui.writingStudio.detailsStage'), scene.stage);
         const words = this.rendered.get(this.current)?.words;
-        fact(t('ui.writingStudio.detailsWords'), words !== null && words !== undefined ? words.toLocaleString() : null);
+        fact(progress, t('ui.writingStudio.detailsWords'), words !== null && words !== undefined ? words.toLocaleString() : null);
 
         if (scene.synopsis) {
             card.createDiv({ cls: 'ert-studio__card-label', text: t('ui.writingStudio.detailsSynopsis') });
             card.createEl('p', { cls: 'ert-studio__synopsis', text: scene.synopsis });
         }
 
-        if (sceneFile instanceof TFile) {
-            const editTime = card.createEl('button', { cls: 'ert-studio__edit-time', attr: { type: 'button' } });
-            setIcon(editTime.createSpan({ cls: 'ert-studio__open-icon' }), 'clock');
-            editTime.createSpan({ text: t('ui.sceneWhen.command') });
-            events.registerDomEvent(editTime, 'click', () => openSceneWhen(this.plugin, sceneFile));
-        }
-
-        const open = card.createEl('button', { cls: 'mod-cta ert-studio__open', attr: { type: 'button' } });
+        const footer = card.createDiv({ cls: 'ert-studio__source-footer' });
+        const open = footer.createEl('button', { cls: 'mod-cta ert-studio__open', attr: { type: 'button' } });
         const icon = open.createSpan({ cls: 'ert-studio__open-icon' });
         setIcon(icon, 'file-pen-line');
         open.createSpan({ text: t('ui.writingStudio.openSource') });

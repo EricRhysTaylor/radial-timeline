@@ -7846,6 +7846,7 @@ export const en = {
             detailsAct: 'Act',
             detailsWhen: 'When',
             detailsStoryTime: 'Story time',
+            detailsTiming: 'Timing',
             detailsSubplots: 'Subplots',
             detailsStatus: 'Status',
             detailsStage: 'Publish stage',

@@ -45,7 +45,7 @@ describe('Review panel and scene header', () => {
             cascadeNode('div', 'view-header'),
             cascadeNode('span', 'ert-scene-time', state),
             cascadeNode('span', 'ert-scene-time__past'),
-        ], ['background', 'width', 'height', 'mask']).won;
+        ], ['background', 'width', 'height', 'mask', 'transform']).won;
         const check = arrow('ert-time-over-provisional');
         const over = arrow('ert-time-over');
         expect(check).toMatchObject({ background: 'var(--ert-time-stripes)', width: '22px', height: '10px' });
@@ -54,7 +54,17 @@ describe('Review panel and scene header', () => {
     });
 
     it('keeps the arrow pointing the same way as the meter in both text directions', () => {
-        expect(readCss('scene-time-header.css')).not.toMatch(/\.ert-scene-time__past:dir\(/);
+        // No selector for the arrow may name a text direction, however it is spelled.
+        expect(readCss('scene-time-header.css'))
+            .not.toMatch(/(?:dir|rtl)[^{}]*\.ert-scene-time__past|\.ert-scene-time__past[^{}]*(?:dir|rtl)/i);
+        for (const state of ['ert-time-over-provisional', 'ert-time-over']) {
+            const arrow = cascade([
+                cascadeNode('div', 'view-header'),
+                cascadeNode('span', 'ert-scene-time', state),
+                cascadeNode('span', 'ert-scene-time__past'),
+            ], ['transform']).won;
+            expect(arrow.transform).toBeUndefined();
+        }
     });
 
     it('lets the review card fill the sidebar only when it has a footer', () => {

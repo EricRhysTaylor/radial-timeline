@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 
@@ -290,6 +290,9 @@ const areas = topAreas(changedFiles);
 // which checks run). This shortcut owns report generation + optional recording.
 const resultsFile = path.resolve('.gate-logs', `audit-${mode.profile}-results.json`);
 console.log(`[audit] Running gate profile: ${mode.profile}`);
+// Remove the last run's results first: if the gate runner crashes before
+// writing new ones, an old passing file must not stand in for them.
+rmSync(resultsFile, { force: true });
 run(`node scripts/run-gates.mjs --profile=${mode.profile} --continue --results-file=${JSON.stringify(resultsFile)}`, {
   allowFailure: true
 });

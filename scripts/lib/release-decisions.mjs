@@ -1,59 +1,83 @@
 // Decisions the release script makes, kept apart from the git and GitHub
 // calls so tests can check them (tests/release-decisions.test.ts).
 
-const FLAGS = {
-    '--version': 'value',
-    '--finish': 'boolean',
-    '--repair': 'boolean',
-};
+const VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
+const FLAGS = ['--version', '--finish', '--repair'];
 
 /**
- * Read `npm run release -- …` arguments. Each flag answers one question the
- * script would otherwise ask, so an agent with no terminal can run it:
- *   --version 9.3.0   the new version (and "no" to repairing the current one)
- *   --finish          "yes" to publishing the waiting draft
- *   --repair          "yes" to repairing the published current version
+ * Read `npm run release -- …` arguments. Each flag answers the script's
+ * questions for one kind of run, and names the version Eric approved, so an
+ * agent with no terminal can run it and can never act on another version:
+ *   --version 9.3.0   start 9.3.0 (or pick up its stopped first phase)
+ *   --finish 9.3.0    publish the waiting 9.3.0 draft
+ *   --repair 9.2.0    repair the published 9.2.0
+ * Agents pass them only after Eric's yes to that version and its notes.
  */
 export function parseReleaseArgs(argv) {
-    const args = { version: undefined, finish: false, repair: false };
+    const args = { version: undefined, finish: undefined, repair: undefined };
     for (let i = 0; i < argv.length; i++) {
         const raw = argv[i];
-        const [name, inline] = raw.includes('=') ? [raw.slice(0, raw.indexOf('=')), raw.slice(raw.indexOf('=') + 1)] : [raw, undefined];
-        const kind = FLAGS[name];
-        if (!kind) throw new Error(`Unknown argument "${raw}". Use --version <x.y.z>, --finish or --repair.`);
-        if (kind === 'boolean') {
-            if (inline !== undefined) throw new Error(`${name} takes no value.`);
-            args[name.slice(2)] = true;
-            continue;
-        }
-        const value = inline ?? argv[++i];
-        if (!value || value.startsWith('--')) throw new Error(`${name} needs a value, for example ${name} 9.3.0.`);
-        if (!/^\d+\.\d+\.\d+$/.test(value)) throw new Error(`${name} must look like 9.3.0, not "${value}".`);
-        args.version = value;
+        const eq = raw.indexOf('=');
+        const name = eq === -1 ? raw : raw.slice(0, eq);
+        if (!FLAGS.includes(name)) throw new Error(`Unknown argument "${raw}". Use --version, --finish or --repair, each with a version such as 9.3.0.`);
+        const value = eq === -1 ? argv[++i] : raw.slice(eq + 1);
+        if (!value || value.startsWith('--')) throw new Error(`${name} needs the version, for example ${name} 9.3.0.`);
+        if (!VERSION_PATTERN.test(value)) throw new Error(`${name} must name a version like 9.3.0, not "${value}".`);
+        const key = name.slice(2);
+        if (args[key] !== undefined) throw new Error(`${name} is given twice.`);
+        args[key] = value;
     }
-    if (args.finish && args.repair) throw new Error('Use --finish or --repair, not both.');
-    if (args.version && (args.finish || args.repair)) throw new Error('--version starts a new release; it cannot be combined with --finish or --repair.');
+    const given = FLAGS.filter(flag => args[flag.slice(2)] !== undefined);
+    if (given.length > 1) throw new Error(`Use one of ${given.join(', ')}, not several.`);
     return args;
+}
+
+export function compareSemver(a, b) {
+    const pa = String(a).split('.').map(Number);
+    const pb = String(b).split('.').map(Number);
+    for (let i = 0; i < 3; i++) {
+        if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) - (pb[i] ?? 0);
+    }
+    return 0;
 }
 
 /**
  * What to do first, from what GitHub and git say about the version in
  * package.json. Returns one of:
- *   { kind: 'finish' }      a draft waits for that version
- *   { kind: 'repair' }      that version is published (declining starts a new release)
- *   { kind: 'resume' }      a version bump was committed but Phase 1 stopped before the draft
- *   { kind: 'new' }         start a new release
+ *   { kind: 'finish' }   a draft waits for that version
+ *   { kind: 'repair' }   that version is published (declining starts a new release)
+ *   { kind: 'resume' }   its version bump is committed, but no release or tag
+ *                        reached GitHub: the first phase stopped partway
+ *                        (fix commits on top of the bump are fine)
+ *   { kind: 'new' }      start a new release
  */
-export function startingPoint({ release, currentVersion, headSubject }) {
+export function startingPoint({ release, currentVersion, lastReleaseTag, bumpCommitted, remoteTagExists }) {
     if (release?.isDraft) return { kind: 'finish' };
     if (release) return { kind: 'repair' };
-    if (headSubject === `Release version ${currentVersion}`) return { kind: 'resume' };
+    const newer = !lastReleaseTag || compareSemver(currentVersion, lastReleaseTag) > 0;
+    if (newer && bumpCommitted && !remoteTagExists) return { kind: 'resume' };
     return { kind: 'new' };
 }
 
 /** Only "y" (any case, trimmed) is yes. Everything else, blank included, is no. */
 export function isYes(answer) {
     return typeof answer === 'string' && answer.trim().toLowerCase() === 'y';
+}
+
+/**
+ * The commit a tag names, from `git ls-remote --tags origin refs/tags/X
+ * refs/tags/X^{}` output. An annotated tag lists the tag object and, on a
+ * `^{}` line, the commit; the commit is what counts.
+ */
+export function remoteTagCommit(lsRemoteOutput, tag) {
+    let direct = null;
+    for (const line of String(lsRemoteOutput ?? '').split('\n')) {
+        const [sha, ref] = line.trim().split(/\s+/);
+        if (!sha || !ref) continue;
+        if (ref === `refs/tags/${tag}^{}`) return sha;
+        if (ref === `refs/tags/${tag}`) direct = sha;
+    }
+    return direct;
 }
 
 /**
@@ -66,21 +90,20 @@ export function runIdFromDispatchOutput(output) {
 }
 
 /**
- * The run that our `gh workflow run` started, when its output gave no URL. Picks a workflow_dispatch run on
- * the commit we dispatched from, created after the dispatch (allowing for clock
- * difference with GitHub). Never "the newest run": another dispatch, or an old
- * run still going, must not be watched in its place.
+ * The run that our `gh workflow run` started, when its output gave no URL:
+ * the workflow_dispatch run whose title carries the nonce we dispatched with
+ * (release-build.yml's run-name). Never "the newest run": another run on the
+ * same commit, started by hand or by another agent, could stand in for ours
+ * and publish before our assets are uploaded. More than one match is
+ * ambiguous and returns none, with the matches, so the script stops.
  */
-export function pickDispatchedRun(runs, { sha, since, skewMs = 60_000 }) {
-    if (!Array.isArray(runs) || !sha) return null;
-    const matches = runs.filter(run =>
+export function pickDispatchedRun(runs, { nonce }) {
+    if (!Array.isArray(runs) || !nonce || nonce.length < 12) return { run: null, ambiguous: [] };
+    const candidates = runs.filter(run =>
         run
         && run.event === 'workflow_dispatch'
-        && run.headSha === sha
-        && Number.isFinite(Date.parse(run.createdAt))
-        && Date.parse(run.createdAt) >= since - skewMs
+        && String(run.displayTitle ?? '').split(/\s+/).includes(nonce)
     );
-    if (matches.length === 0) return null;
-    matches.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-    return matches[0];
+    if (candidates.length > 1) return { run: null, ambiguous: candidates };
+    return { run: candidates[0] ?? null, ambiguous: [] };
 }

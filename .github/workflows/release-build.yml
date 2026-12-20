@@ -1,4 +1,7 @@
 name: Release Build
+# The nonce names this run in `gh run list` (displayTitle), so the release
+# script watches the run it started and never another one.
+run-name: Release build ${{ inputs.version }} ${{ inputs.nonce }}
 
 # Builds release assets on GitHub-hosted runners, signs a build-provenance
 # attestation for each asset, and uploads them to the GitHub release.
@@ -7,6 +10,11 @@ name: Release Build
 on:
   workflow_dispatch:
     inputs:
+      nonce:
+        description: 'Set by release-script.mjs to find this run; leave empty by hand'
+        required: false
+        type: string
+        default: ''
       version:
         description: 'Release tag to build and upload to (e.g. 6.2.2)'
         required: true

@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 
 import { execSync } from "child_process";
-import { readFileSync, writeFileSync, unlinkSync, existsSync } from "fs";
+import { randomBytes } from "crypto";
+import { readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync } from "fs";
+import os from "os";
+import path from "path";
 import readline from "readline";
 import { color, createSequence, openLogDir, rel, runStep, summaries } from "./scripts/lib/step-runner.mjs";
-import { isYes, parseReleaseArgs, pickDispatchedRun, runIdFromDispatchOutput, startingPoint } from "./scripts/lib/release-decisions.mjs";
+import { isYes, parseReleaseArgs, pickDispatchedRun, remoteTagCommit, runIdFromDispatchOutput, startingPoint } from "./scripts/lib/release-decisions.mjs";
 
 let ARGS;
 try {
@@ -14,15 +17,13 @@ try {
     process.exit(1);
 }
 
-const rl = readline.createInterface({
-    input: process.stdin,
-    output: process.stdout
-});
-// With no terminal (an agent's shell, a closed pipe) the input ends at once.
-// A question asked after that would wait forever and the script would exit 0
-// having done nothing, so remember it and stop loudly instead.
-let inputClosed = false;
-rl.on('close', () => { inputClosed = true; });
+// Questions need a person at a terminal. With no terminal (an agent's shell,
+// a pipe) every answer must come from a flag: piped answers used to be lost
+// between questions, and a question asked on closed input left the script
+// exiting 0 having done nothing.
+const interactive = Boolean(process.stdin.isTTY);
+const rl = interactive ? readline.createInterface({ input: process.stdin, output: process.stdout }) : null;
+function closeInput() { rl?.close(); }
 
 // Every step prints one line; its full output goes to this run's log folder.
 // Steps that print their own compact table (a push that runs the pre-push
@@ -30,13 +31,15 @@ rl.on('close', () => { inputClosed = true; });
 const LOG_DIR = openLogDir('release');
 const sequence = createSequence();
 
-function stopForMissingAnswer(prompt) {
-    console.error(color('red', `\nNo answer to: ${prompt}`));
-    console.error('The release needs a terminal, or the answer as a flag:');
-    console.error('  npm run release -- --version 9.3.0   start that release');
-    console.error('  npm run release -- --finish          publish the waiting draft');
-    console.error('  npm run release -- --repair          repair the published version');
-    console.error(color('red', 'Nothing changed.'));
+function stopForMissingAnswer(prompt, reason) {
+    console.error(color('red', `\n${reason}: ${prompt}`));
+    if (!interactive) {
+        console.error('With no terminal, give the answer as a flag naming the approved version:');
+        console.error('  npm run release -- --version 9.3.0   start 9.3.0');
+        console.error('  npm run release -- --finish 9.3.0    publish the waiting 9.3.0 draft');
+        console.error('  npm run release -- --repair 9.2.0    repair the published 9.2.0');
+    }
+    console.error(color('red', 'Stopped here; nothing more ran.'));
     process.exit(1);
 }
 
@@ -48,9 +51,10 @@ function ask(prompt, preset) {
         console.log(`${header}${preset} ${color('dim', '(from the command line)')}`);
         return Promise.resolve(preset);
     }
-    if (inputClosed) stopForMissingAnswer(prompt);
+    if (!rl) stopForMissingAnswer(prompt, 'No terminal to answer');
     return new Promise((resolve) => {
-        const onClose = () => stopForMissingAnswer(prompt);
+        // Ctrl-C or Ctrl-D at the question closes the input: stop, never exit 0.
+        const onClose = () => stopForMissingAnswer(prompt, 'No answer given');
         rl.once('close', onClose);
         rl.question(header, (answer) => {
             rl.off('close', onClose);
@@ -126,13 +130,17 @@ function compareSemverDesc(a, b) {
     return parsedB.patch - parsedA.patch;
 }
 
+// The GitHub release for a tag, or null when GitHub says there is none. Any
+// other failure (offline, signed out) stops the release: read as "no
+// release", it could hide a waiting draft and start a second release.
 function fetchReleaseInfo(tag) {
     if (!tag) return null;
     try {
-        // Only fetch minimal info to check existence and draft status
-        return JSON.parse(read(`gh release view ${tag} --json name,isDraft,tagName`));
+        return JSON.parse(execSync(`gh release view ${tag} --json name,isDraft,tagName`, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }));
     } catch (error) {
-        return null; // Release doesn't exist
+        const said = `${error.stderr ?? ''}${error.stdout ?? ''}`;
+        if (/release not found/i.test(said)) return null;
+        stopWith(`Could not ask GitHub about release ${tag}: ${said.trim() || error.message}`);
     }
 }
 
@@ -360,34 +368,34 @@ function generateChangelog(fromTag, toRef = 'HEAD') {
 // CI build: dispatch the release-build workflow (build + attestation + asset
 // upload happen on GitHub-hosted runners so assets carry provenance).
 async function runReleaseWorkflowAndWait(version) {
-    // The run to watch is the one this dispatch starts: on main's commit as
-    // GitHub has it now, created after this moment. Not simply the newest run.
-    let mainSha = null;
-    try {
-        mainSha = read('git ls-remote origin refs/heads/main').split(/\s+/)[0] || null;
-    } catch { /* checked below */ }
-    if (!mainSha) {
-        console.error(color('red', 'Could not read main\'s commit on GitHub (git ls-remote origin refs/heads/main). Nothing was dispatched.'));
-        process.exit(1);
-    }
-    const since = Date.now();
+    // The run to watch is the one this dispatch starts, never simply the
+    // newest run: another run, started by hand or by another agent, could
+    // otherwise stand in for ours and publish before our assets are uploaded.
+    // The nonce goes into the run's title (release-build.yml run-name).
+    const nonce = randomBytes(8).toString('hex');
     const dispatch = await step(
         "Dispatching the release build on GitHub",
-        `gh workflow run release-build.yml --ref main -f version=${version}`
+        `gh workflow run release-build.yml --ref main -f version=${version} -f nonce=${nonce}`
     );
 
     // gh prints the new run's URL when GitHub returns it: that is our run.
-    // Only without it, look for the run on main's commit created since now.
+    // Without it, find the run whose title carries our nonce.
     let runId = runIdFromDispatchOutput(dispatch.output);
     for (let attempt = 0; attempt < 20 && !runId; attempt++) {
         execSync('sleep 3');
+        let runs;
         try {
-            const runs = JSON.parse(read('gh run list --workflow=release-build.yml --limit 20 --json databaseId,status,createdAt,headSha,event'));
-            runId = pickDispatchedRun(runs, { sha: mainSha, since })?.databaseId ?? null;
-        } catch { /* retry */ }
+            runs = JSON.parse(read('gh run list --workflow=release-build.yml --event workflow_dispatch --limit 30 --json databaseId,displayTitle,event'));
+        } catch { continue; }
+        const { run, ambiguous } = pickDispatchedRun(runs, { nonce });
+        if (ambiguous.length > 0) {
+            console.error(color('red', `More than one release build carries this run's mark (runs ${ambiguous.map(r => r.databaseId).join(', ')}). Check: gh run list --workflow=release-build.yml`));
+            process.exit(1);
+        }
+        runId = run?.databaseId ?? null;
     }
     if (!runId) {
-        console.error(color('red', `Could not find the run this dispatch started (main at ${mainSha.slice(0, 9)}). Check: gh run list --workflow=release-build.yml`));
+        console.error(color('red', `Could not find the run this dispatch started (title "Release build ${version} ${nonce}"). Check: gh run list --workflow=release-build.yml`));
         process.exit(1);
     }
 
@@ -560,9 +568,9 @@ async function queueDirectoryScan() {
     console.log("  If the page asks you to log in, log in and reload it; the scan queues on page load.");
 }
 
-function stopWith(message) {
+function stopWith(message, outcome = 'Nothing changed.') {
     console.error(color('red', message));
-    console.error(color('red', 'Nothing changed.'));
+    if (outcome) console.error(color('red', outcome));
     process.exit(1);
 }
 
@@ -584,12 +592,39 @@ function gitStatusCode(command) {
     }
 }
 
-// Phase 1's public steps, in an order that can be picked up again: main is
-// pushed (and its gates pass) before the tag exists, and each step is skipped
-// when an earlier run already did it. Before, the tag was made first, so a
-// failed push left a local tag and commit that had to be removed by hand.
+/** The commit tag `version` names on GitHub (peeled), or null if it has none. */
+function remoteTagSha(version) {
+    let output;
+    try {
+        output = read(`git ls-remote --tags origin refs/tags/${version} "refs/tags/${version}^{}"`);
+    } catch (error) {
+        stopWith(`Could not read tags from GitHub (git ls-remote): ${error.message}`, 'Stopped before pushing anything.');
+    }
+    return remoteTagCommit(output, version);
+}
+
+/** The commit a local tag names (peeled), or null when there is no such tag. */
+function localTagSha(version) {
+    if (!tagExists(version)) return null;
+    return read(`git rev-list -n 1 ${version}`).trim();
+}
+
+// Phase 1's public steps, in an order that can be picked up again. Tag
+// conflicts are checked before anything is pushed. Main is pushed (and its
+// gates pass) before the tag exists, and each step is skipped when an earlier
+// run already did it. Before, the tag was made first, so a failed push left a
+// local tag and commit that had to be removed by hand.
 async function pushAndCreateDraft(version, releaseNotesBody) {
     const head = read('git rev-parse HEAD').trim();
+
+    const localTag = localTagSha(version);
+    if (localTag && localTag !== head) {
+        stopWith(`Tag ${version} already exists here on another commit (${localTag.slice(0, 9)}). Check it with: git show ${version}`, 'Stopped before pushing anything.');
+    }
+    const remoteTag = remoteTagSha(version);
+    if (remoteTag && remoteTag !== head) {
+        stopWith(`Tag ${version} on GitHub points at another commit (${remoteTag.slice(0, 9)}).`, 'Stopped before pushing anything.');
+    }
 
     await step('Fetching main from GitHub', 'git fetch origin main --quiet');
     if (gitStatusCode('git merge-base --is-ancestor HEAD origin/main') === 0) {
@@ -599,28 +634,30 @@ async function pushAndCreateDraft(version, releaseNotesBody) {
         await step('Pushing main (runs the pre-push gates)', 'git push origin main', { inherit: true });
     }
 
-    if (tagExists(version)) {
-        const tagged = read(`git rev-list -n 1 ${version}`).trim();
-        if (tagged !== head) stopWith(`Tag ${version} already exists here on another commit (${tagged.slice(0, 9)}). Check it with: git show ${version}`);
+    if (localTag) {
         console.log(color('dim', `  Tag ${version} already exists on this commit.`));
     } else {
         await step(`Creating tag ${version}`, `git tag ${version}`);
     }
 
-    const remoteTag = read(`git ls-remote --tags origin refs/tags/${version}`).trim().split(/\s+/)[0] || '';
-    if (remoteTag && remoteTag !== head) {
-        stopWith(`Tag ${version} on GitHub points at another commit (${remoteTag.slice(0, 9)}).`);
-    } else if (remoteTag) {
+    if (remoteTag) {
         console.log(color('dim', `  Tag ${version} is already on GitHub.`));
     } else {
         // Same commit the gates passed on the main push; don't run them twice.
         await step('Pushing tag', `RT_SKIP_PREPUSH_GATES=1 git push origin ${version}`);
     }
 
-    const notesFile = '.release-notes-temp.md';
+    // The notes go through a file outside the repository, so a failed
+    // `gh release create` leaves nothing behind to block the next run's
+    // clean-tree check.
+    const notesDir = mkdtempSync(path.join(os.tmpdir(), 'rt-release-notes-'));
+    const notesFile = path.join(notesDir, `${version}.md`);
     writeFileSync(notesFile, releaseNotesBody);
-    await step('Creating the draft release on GitHub', `gh release create ${version} --title "${version}" --notes-file "${notesFile}" --draft`);
-    unlinkSync(notesFile);
+    try {
+        await step('Creating the draft release on GitHub', `gh release create ${version} --title "${version}" --notes-file "${notesFile}" --draft`);
+    } finally {
+        rmSync(notesDir, { recursive: true, force: true });
+    }
 
     const opened = await step('Opening the draft in your browser', `gh release view ${version} --web`, { allowFail: true });
 
@@ -628,9 +665,20 @@ async function pushAndCreateDraft(version, releaseNotesBody) {
     console.log(`  Obsidian already sees ${version} on main; installs fail until the release is published.`);
     console.log(`  1. Edit the release notes on GitHub${opened.ok ? ' (opened in your browser)' : `: https://github.com/EricRhysTaylor/Radial-Timeline/releases/tag/${version}`}.`);
     console.log('  2. Add wiki links and fix typos, then SAVE the draft. Do not publish it there.');
-    console.log('  3. Come back and run: npm run release   (or: npm run release -- --finish)');
+    console.log(`  3. Come back and run: npm run release   (or: npm run release -- --finish ${version})`);
     console.log('     Answering y to "Finish and PUBLISH" publishes it, then the wiki; there is no later prompt.');
     console.log(color('dim', `Logs: ${rel(LOG_DIR)}`));
+}
+
+/** Whether a "Release version X" commit is in the commits since the last release. */
+function bumpIsCommitted(version, lastTag) {
+    let subjects = '';
+    try {
+        subjects = read(`git log --format=%s ${lastTag ? `${lastTag}..HEAD` : '-50'}`);
+    } catch {
+        try { subjects = read('git log --format=%s -50'); } catch { /* none */ }
+    }
+    return subjects.split('\n').some(line => line.trim() === `Release version ${version}`);
 }
 
 async function main() {
@@ -649,26 +697,34 @@ async function main() {
     const currentVersion = packageJson.version;
 
     // Where the last run left this version: a draft to finish, a published
-    // release to repair, or a version bump whose Phase 1 stopped partway.
+    // release to repair, or a version bump whose first phase stopped partway.
     const existingRelease = fetchReleaseInfo(currentVersion);
-    let headSubject = '';
-    try { headSubject = read('git log -1 --format=%s').trim(); } catch { /* none */ }
-    const start = startingPoint({ release: existingRelease, currentVersion, headSubject });
+    const lastTag = getLastReleaseTag();
+    const start = startingPoint({
+        release: existingRelease,
+        currentVersion,
+        lastReleaseTag: lastTag,
+        bumpCommitted: !existingRelease && bumpIsCommitted(currentVersion, lastTag),
+        remoteTagExists: !existingRelease && Boolean(remoteTagSha(currentVersion)),
+    });
 
-    if (ARGS.finish && start.kind !== 'finish') stopWith(`--finish: no draft release for ${currentVersion} is waiting on GitHub.`);
-    if (ARGS.repair && start.kind !== 'repair') stopWith(`--repair: ${currentVersion} is not published on GitHub.`);
+    // A flag names the version Eric approved; it never applies to another.
+    if (ARGS.finish && !(start.kind === 'finish' && ARGS.finish === currentVersion)) {
+        stopWith(`--finish ${ARGS.finish}: no draft release for ${ARGS.finish} is waiting on GitHub (package.json has ${currentVersion}).`);
+    }
+    if (ARGS.repair && !(start.kind === 'repair' && ARGS.repair === currentVersion)) {
+        stopWith(`--repair ${ARGS.repair}: ${ARGS.repair} is not the published version in package.json (${currentVersion}).`);
+    }
 
     if (start.kind === 'finish') {
-        if (ARGS.version) stopWith(`A draft for ${currentVersion} is waiting. Finish it first (npm run release -- --finish), then start ${ARGS.version}.`);
+        if (ARGS.version) stopWith(`A draft for ${currentVersion} is waiting. Finish it first (npm run release -- --finish ${currentVersion}), then start ${ARGS.version}.`);
         console.log(`A DRAFT release for ${currentVersion} is on GitHub: you edited its notes and are ready to finish.`);
         const choice = await ask(`Finish and PUBLISH release ${currentVersion}? This syncs the notes, builds, uploads and publishes the release, then the wiki; there is no later prompt. (y/N):`, ARGS.finish ? 'y' : undefined);
         if (!isYes(choice)) {
-            console.log(`Nothing changed. The draft for ${currentVersion} still waits; finish it with: npm run release -- --finish`);
-            rl.close();
-            return;
+            stopWith(`Not finished. The draft for ${currentVersion} still waits; finish it with: npm run release -- --finish ${currentVersion}`);
         }
         await performBuildAndUpload(currentVersion, true);
-        rl.close();
+        closeInput();
         return;
     }
 
@@ -678,26 +734,20 @@ async function main() {
         const choice = await ask(`Repair or update the assets for ${currentVersion}? This syncs the notes, builds and uploads, then publishes the wiki as it was at ${currentVersion}. (y = repair, N = start a new release):`, preset);
         if (isYes(choice)) {
             await performBuildAndUpload(currentVersion, false);
-            rl.close();
+            closeInput();
             return;
         }
     }
 
-    const lastTag = getLastReleaseTag();
-
     if (start.kind === 'resume') {
         if (ARGS.version && ARGS.version !== currentVersion) {
-            stopWith(`The release of ${currentVersion} stopped partway (its version bump is committed, with no release on GitHub). Finish it first: npm run release -- --version ${currentVersion}`);
+            stopWith(`The release of ${currentVersion} stopped partway (its version bump is committed, with no release or tag on GitHub). Finish it first: npm run release -- --version ${currentVersion}`);
         }
         console.log(`The release of ${currentVersion} stopped partway: its version bump is committed, but there is no release on GitHub yet.`);
         const choice = await ask(`Pick up ${currentVersion} where it stopped (push, tag, draft)? (y/N):`, ARGS.version ? 'y' : undefined);
-        if (!isYes(choice)) {
-            console.log('Nothing changed.');
-            rl.close();
-            return;
-        }
+        if (!isYes(choice)) stopWith(`Not picked up. ${currentVersion} still waits; run the release again to continue it.`);
         await pushAndCreateDraft(currentVersion, releaseNotesFor(currentVersion, lastTag));
-        rl.close();
+        closeInput();
         return;
     }
 
@@ -705,16 +755,10 @@ async function main() {
 
     const newVersion = await ask(`New version number (package.json has ${currentVersion}; last release tag ${lastTag || 'none'}):`, ARGS.version);
 
-    if (!newVersion) {
-        console.log("No version entered; nothing changed.");
-        rl.close();
-        return;
-    }
+    if (!newVersion) stopWith('No version entered.');
 
     if (newVersion === currentVersion) {
-        console.log("That is the current version; nothing changed.");
-        rl.close();
-        return;
+        stopWith(`${newVersion} is already the version in package.json, and no stopped release of it was found (no "Release version ${newVersion}" commit since ${lastTag || 'the start'}, or its tag is already on GitHub).`);
     }
 
     // Translation gate, before anything is committed, tagged or pushed. The
@@ -748,7 +792,12 @@ async function main() {
     // release again picks it up here (startingPoint: 'resume').
     await pushAndCreateDraft(newVersion, releaseNotesBody);
 
-    rl.close();
+    closeInput();
 }
 
-main();
+main().catch(error => {
+    console.error(color('red', `\nThe release stopped on an unexpected error: ${error?.message ?? error}`));
+    console.error('Run npm run release again: it picks up where it stopped.');
+    console.error(`Logs: ${rel(LOG_DIR)}`);
+    process.exit(1);
+});

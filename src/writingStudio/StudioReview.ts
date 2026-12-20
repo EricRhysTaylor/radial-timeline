@@ -407,6 +407,12 @@ export class StudioReview extends Component {
             this.sending = true;
             const ids = new Set(selected.map(item => item.id));
             try {
+                // Another window or Sync may have changed a selected note while the preview was open:
+                // send only what the author saw.
+                const now = this.store.pass?.marks ?? [];
+                if (marks.some(m => ids.has(m.id) && JSON.stringify(now.find(c => c.id === m.id)) !== JSON.stringify(m))) {
+                    throw new Error(label('noteChanged'));
+                }
                 const fresh = await this.preflight(marks.filter(m => ids.has(m.id)));
                 if (fresh.length !== selected.length || fresh.some(({ item, blocked }, i) =>
                     blocked || item.path !== selected[i].path || item.quote !== selected[i].quote)) throw new Error(label('changed'));

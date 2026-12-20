@@ -1,5 +1,4 @@
 import { App, Modal, Notice } from 'obsidian';
-import { setAccessibleLabel } from '../utils/domTooltip';
 import { destination, summarizePass, type MarkKind, type ReviewMark, type ReviewPass, type StudioItem } from './reviewModel';
 import type { CheckedItem } from './reviewSource';
 import { label, report, ReviewConflict } from './reviewStore';
@@ -21,6 +20,25 @@ function field(el: HTMLElement, key: string, initial: string, multiline = false)
     return input;
 }
 
+/** One action row per dialog. Keep the running total apart from the buttons. */
+export function dialogFooter(el: HTMLElement) {
+    return el.createDiv({ cls: 'ert-review-actions ert-review-controls' });
+}
+
+export function selectionCount(button: HTMLButtonElement) {
+    const footer = button.parentElement!;
+    const total = footer.createSpan({ cls: 'ert-review-selected', attr: { 'aria-live': 'polite' } });
+    footer.prepend(total);
+    return total;
+}
+
+export function dialogIntro(el: HTMLElement, title: string, text: string) {
+    const head = el.createEl('header', { cls: 'ert-review-intro' });
+    if (title) head.createEl('strong', { text: title });
+    if (text) head.createEl('p', { text });
+    return head;
+}
+
 export class ReviewDialog extends Modal {
     private working = false;
     constructor(app: App, key: string) {
@@ -30,7 +48,7 @@ export class ReviewDialog extends Modal {
     }
 
     controls(key: string, submit: (retry: boolean) => Promise<void>, retryable = false) {
-        const row = this.contentEl.createDiv({ cls: 'ert-review-actions' });
+        const row = dialogFooter(this.contentEl);
         action(row, 'cancel', () => this.close());
         let retry = false;
         const button = action(row, key, () => {
@@ -39,7 +57,7 @@ export class ReviewDialog extends Modal {
             void submit(retry).then(() => this.close()).catch(error => {
                 this.working = button.disabled = false;
                 if (retryable && error instanceof ReviewConflict) {
-                    if (!retry) this.contentEl.createEl('p', { text: label('retryHelp') });
+                    if (!retry) row.before(this.contentEl.createEl('p', { cls: 'ert-review-warning', text: label('retryHelp') }));
                     retry = true;
                     button.setText(label('retrySave'));
                 } else report(error);
@@ -67,8 +85,11 @@ export function passDialog(app: App, pass: ReviewPass, create: boolean, commit: 
 export function markDialog(app: App, mark: ReviewMark, commit: (next: ReviewMark, retry: boolean) => Promise<void>) {
     const modal = new ReviewDialog(app, mark.quote ? 'mark' : 'sceneNote');
     const el = modal.contentEl;
-    if (mark.quote) el.createEl('blockquote', { text: mark.quote });
-    const type = setAccessibleLabel(el.createEl('select', { cls: 'dropdown ert-review-select' }), label('type'));
+    const head = el.createEl('header', { cls: 'ert-review-context' });
+    const kindField = head.createEl('label', { cls: 'ert-review-inline' });
+    kindField.createSpan({ text: label('type') });
+    const type = kindField.createEl('select', { cls: 'dropdown ert-review-select' });
+    if (mark.quote) head.createEl('blockquote', { text: mark.quote });
     for (const kind of kinds) if (mark.quote || destination(kind) !== 'batch') {
         type.createEl('option', { text: label(kind), value: kind });
     }
@@ -110,10 +131,9 @@ export function previewDialog(app: App, pass: ReviewPass, items: CheckedItem[], 
     if (!items.length) { new Notice(label('none')); return; }
     const modal = new ReviewDialog(app, 'preview');
     const el = modal.contentEl;
-    el.createEl('strong', { text: label('passLabel', { title: pass.title, author: pass.author }) });
-    el.createEl('p', { text: label('info') });
+    dialogIntro(el, label('passLabel', { title: pass.title, author: pass.author }), label('info'));
     const choices = new Map<StudioItem, HTMLInputElement>();
-    const list = el.createDiv({ cls: 'ert-review-preview' });
+    const list = el.createDiv({ cls: 'ert-review-preview ert-review-choices' });
     for (const group of ['file', 'batch']) {
         const rows = items.filter(({ item }) => destination(item.kind) === group);
         if (!rows.length) continue;
@@ -137,9 +157,11 @@ export function previewDialog(app: App, pass: ReviewPass, items: CheckedItem[], 
     const button = modal.controls('send', async () => {
         try { await send(selected()); } finally { modal.close(); }
     });
+    const total = selectionCount(button);
     const update = () => {
-        button.setText(label('sendCount', { count: selected().length }));
-        button.disabled = !selected().length;
+        const count = selected().length;
+        total.setText(label('selectedCount', { count }));
+        button.disabled = !count;
     };
     choices.forEach(box => { box.onchange = update; });
     update();
@@ -152,38 +174,46 @@ export interface RevisionActions {
     resume?: () => void;
 }
 
-export function revisionButtons(row: HTMLElement, actions: RevisionActions) {
-    if (actions.begin) action(row, 'begin', actions.begin, true);
-    if (actions.resume) action(row, 'continueRevisions', actions.resume, !actions.begin);
-}
-
 export function summaryDialog(app: App, pass: ReviewPass, actions: RevisionActions, reopen: () => Promise<void>) {
     const modal = new ReviewDialog(app, 'finished');
     const el = modal.contentEl;
     const stats = summarizePass(pass.marks);
-    el.createEl('strong', { text: label('passLabel', { title: pass.title, author: pass.author }) });
-    const counts = el.createEl('dl', { cls: 'ert-review-summary' });
-    for (const key of ['scenes', 'edits', 'comments', 'questions', 'references', 'resolved'] as const) {
-        counts.createEl('dt', { text: label(key) });
-        counts.createEl('dd', { text: String(stats[key]) });
-    }
-    if (stats.unsent.length) el.createEl('p', { text: label('ready', { count: stats.unsent.length }) });
-    if (stats.linked.length) el.createEl('p', { text: label('alreadySent', { count: stats.linked.length }) });
-    if (!stats.unsent.length && !stats.linked.length) el.createEl('p', { text: label('noWork') });
-    else if (!actions.begin && !actions.resume) el.createEl('p', { text: label('checkLinks') });
-    else if (actions.begin) el.createEl('p', { text: label('previewHint') });
-
-    const row = el.createDiv({ cls: 'ert-review-actions' });
-    if (actions.word) action(row, 'wordExport', () => { modal.close(); actions.word?.(); });
-    const reopenButton = action(row, 'reopenPass', () => {
+    const overview = el.createDiv({ cls: 'ert-review-overview' });
+    const head = overview.createDiv({ cls: 'ert-review-inline' });
+    head.createEl('strong', { text: label('passLabel', { title: pass.title, author: pass.author }) });
+    const reopenButton = action(head, 'reopenPass', () => {
         reopenButton.disabled = true;
         void reopen().then(() => modal.close()).catch(error => {
             reopenButton.disabled = false;
             report(error);
         });
     });
+    const counts = overview.createEl('dl', { cls: 'ert-review-summary' });
+    for (const key of ['scenes', 'edits', 'comments', 'questions', 'references', 'resolved'] as const) {
+        const pair = counts.createDiv();
+        pair.createEl('dt', { text: label(key) });
+        pair.createEl('dd', { text: String(stats[key]) });
+    }
+    const closeThen = (fn: () => void) => () => { modal.close(); fn(); };
+    if (actions.word) {
+        const feedback = el.createDiv({ cls: 'ert-review-inline ert-review-route' });
+        feedback.createEl('strong', { text: label('getFeedback') });
+        action(feedback, 'wordExport', closeThen(actions.word));
+    }
+    const progress = el.createDiv({ cls: 'ert-review-progress' });
+    if (stats.unsent.length) progress.createEl('strong', { text: label('ready', { count: stats.unsent.length }) });
+    if (stats.linked.length) {
+        const linked = progress.createDiv({ cls: 'ert-review-inline' });
+        linked.createSpan({ text: label('alreadySent', { count: stats.linked.length }) });
+        if (actions.begin && actions.resume) action(linked, 'continueRevisions', closeThen(actions.resume));
+    }
+    if (!stats.unsent.length && !stats.linked.length) progress.createEl('p', { text: label('noWork') });
+    else if (!actions.begin && !actions.resume) progress.createEl('p', { text: label('checkLinks') });
+    else if (actions.begin) progress.createEl('p', { text: label('previewHint') });
+
+    const row = dialogFooter(el);
     action(row, 'later', () => modal.close());
-    const closeThen = (fn?: () => void) => fn && (() => { modal.close(); fn(); });
-    revisionButtons(row, { begin: closeThen(actions.begin), resume: closeThen(actions.resume) });
+    if (actions.begin) action(row, 'begin', closeThen(actions.begin), true);
+    else if (actions.resume) action(row, 'continueRevisions', closeThen(actions.resume), true);
     modal.open();
 }

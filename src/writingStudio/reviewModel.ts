@@ -112,6 +112,17 @@ export function destination(kind: MarkKind): 'file' | 'batch' | 'private' {
     return kind === 'comment' || kind === 'question' ? 'file' : 'batch';
 }
 
+// Number the whole pass in manuscript order before filtering either the margin or the sidebar.
+export function numberPass(ordered: readonly ReviewMark[]) {
+    const numbers = new Map<ReviewMark, number>();
+    const open: ReviewMark[] = [];
+    ordered.forEach((mark, index) => {
+        numbers.set(mark, index + 1);
+        if (!isClosed(mark)) open.push(mark);
+    });
+    return { numbers, open };
+}
+
 export function isClosed(mark: ReviewMark): boolean {
     return mark.resolved || decided(mark.decision);
 }

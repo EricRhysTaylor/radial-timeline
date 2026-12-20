@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { type App, TFile } from 'obsidian';
-import { firstRevision, readReviewBook, summarizePass, type ReviewMark, type StudioBridge } from './reviewModel';
+import { numberPass, firstRevision, readReviewBook, summarizePass, type ReviewMark, type StudioBridge } from './reviewModel';
 import { ReviewConflict, ReviewStore } from './reviewStore';
 
 const mark: ReviewMark = {
@@ -24,6 +24,17 @@ function fixture() {
 }
 
 describe('Finishing a review pass', () => {
+    it('keeps passage numbers in both lists and in the margin when a mark is resolved', () => {
+        const first = { ...mark, resolved: true };
+        const second = { ...mark, id: 'two' };
+        const { numbers, open } = numberPass([first, second]);
+        expect(numbers.get(first)).toBe(1);
+        expect(open).toEqual([second]);
+        expect(numbers.get(open[0])).toBe(2);
+        first.resolved = false;
+        expect(numberPass([first, second]).numbers.get(second)).toBe(2);
+    });
+
     it('persists completion for one pass, preserves the notes and supports reopening', async () => {
         const vault = fixture();
         const initial = vault.store();

@@ -8,7 +8,7 @@ import { checkSource, type CheckedItem } from './reviewSource';
 import { reviewReference, firstRevision, summarizePass, type ReviewPass, decided, decisionFor, isClosed, type ReviewMark, type StudioItem, type MarkKind, type Passage } from './reviewModel';
 import { passageBar } from './passageBar';
 import { proseMap } from './reviewRanges';
-import { editorialist, label, report, ReviewStore } from './reviewStore';
+import { editorialist, label, report, ReviewConflict, ReviewStore } from './reviewStore';
 import type { StudioBook, StudioScene } from './studioModel';
 import type RadialTimelinePlugin from '../main';
 import { threadDialog } from './threadDialog';
@@ -101,6 +101,15 @@ export class StudioReview extends Component {
             else this.dismiss();
         }));
         this.register(() => { this.clear(); window.clearTimeout(this.timer); });
+        // Another window or Sync wrote this book's review file: read it, so the next
+        // action here starts from what is on disk instead of being refused.
+        this.store.onReload = () => { if (this.host.enabled()) this.host.refresh(); };
+        const reread = (file: { path: string }) => {
+            // SAFE: a failed background reread is silent; the next write still checks the file and refuses
+            if (file.path === this.store.path) void this.store.reloadIfChanged().catch(() => undefined);
+        };
+        this.registerEvent(this.app.vault.on('modify', reread));
+        this.registerEvent(this.app.vault.on('create', reread));
         void this.loadBook();
     }
 
@@ -111,7 +120,7 @@ export class StudioReview extends Component {
 
     private async readBook() {
         try {
-            await this.store.load();
+            await this.store.open();
             this.host.refresh();
             await this.sync();
         } catch (error) { report(error); }
@@ -558,7 +567,7 @@ export class StudioReview extends Component {
         const book = this.host.book();
         if (book && stats.unsent.length + stats.linked.length) actions.word = () => {
             wordDialog(this.host.plugin, book, pass, this.ordered(),
-                () => this.host.enabled() && this.host.book() === book && this.store.pass === pass);
+                () => this.host.enabled() && this.host.book() === book && this.store.pass?.id === pass.id);
         };
         if (book && actions.word) actions.ai = () => this.ask(pass, this.ordered());
         if (stats.unsent.length) actions.begin = () => { void this.preview(pass.id, true).catch(report); };
@@ -585,27 +594,28 @@ export class StudioReview extends Component {
         const marks = summarizePass(this.ordered()).unsent;
         const folder = this.host.folder();
         const rows = await this.preflight(marks);
-        if (pass !== this.store.pass || this.host.folder() !== folder) throw new Error(label('conflict'));
+        // Compare by id: a reread after Sync gives the same pass a new object.
+        if (this.store.pass?.id !== pass.id || this.host.folder() !== folder) throw new Error(label('conflict'));
         previewDialog(this.app, pass, rows, async selected => {
-            if (this.store.pass !== pass || this.sending || this.store.locked || this.host.folder() !== folder) throw new Error(label('conflict'));
+            if (this.store.pass?.id !== pass.id || this.sending || this.store.locked || this.host.folder() !== folder) throw new Error(label('conflict'));
             this.sending = true;
             const ids = new Set(selected.map(item => item.id));
             try {
+                // Another window or Sync may have changed a selected note while the preview was open:
+                // send only what the author saw.
+                const now = this.store.pass?.marks ?? [];
+                if (marks.some(m => ids.has(m.id) && JSON.stringify(now.find(c => c.id === m.id)) !== JSON.stringify(m))) {
+                    throw new Error(label('noteChanged'));
+                }
                 const fresh = await this.preflight(marks.filter(m => ids.has(m.id)));
                 if (fresh.length !== selected.length || fresh.some(({ item, blocked }, i) =>
                     blocked || item.path !== selected[i].path || item.quote !== selected[i].quote)) throw new Error(label('changed'));
                 if (this.host.folder() !== folder) throw new Error(label('conflict'));
                 await bridge.send({ title: pass.title, author: pass.author, items: selected, folder }, async (receipt, ids) => {
                     try {
-                        await this.store.change(current => {
-                            if (current.id !== pass.id) throw new Error(label('conflict'));
-                            for (const m of current.marks) if (ids.includes(m.id)) {
-                                m.receipt = receipt;
-                                const source = selected.find(item => item.id === m.id);
-                                if (source && source.quote !== m.quote) m.sourceQuote = source.quote;
-                            }
-                        });
-                        new Notice(label('sent') + ' · ' + label(receipt.type) + ' · ' + ids.length);
+                        const linked = await this.store.linkReceipts(pass.id, receipt, selected.filter(item => ids.includes(item.id)));
+                        new Notice(label('sent') + ' · ' + label(receipt.type) + ' · ' + linked);
+                        if (linked < ids.length) new Notice(label('notLinked', { count: ids.length - linked }));
                     } catch { throw new Error(label('linkedFailure')); }
                 });
             } finally {
@@ -642,7 +652,11 @@ export class StudioReview extends Component {
                 if (create) {
                     b.current = crypto.randomUUID();
                     b.passes.push({ id: b.current, title, author, marks: [] });
-                } else Object.assign(p, { title, author });
+                } else {
+                    // Another window may have switched pass while this dialog was open.
+                    if (p.id !== pass.id) throw new ReviewConflict();
+                    Object.assign(p, { title, author });
+                }
             });
             reset();
         });

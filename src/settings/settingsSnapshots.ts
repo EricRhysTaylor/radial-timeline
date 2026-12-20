@@ -218,6 +218,34 @@ export async function takeSyncSnapshot(files: SnapshotFiles, data: Record<string
     return path;
 }
 
+/**
+ * Copies written before 9.2.0 still hold the Community connection and writing sessions. Rewrites each such copy
+ * once without them, under the same name; a file that is not a settings copy, or holds neither, is left as it is.
+ * Returns how many copies were rewritten, and whether the pass is complete: false when there is no folder yet
+ * (Sync may still be bringing it) or a copy could not be read or written, so the caller tries again later.
+ */
+export async function cleanOldSnapshots(files: SnapshotFiles): Promise<{ cleaned: number; complete: boolean }> {
+    if (!(await files.exists(SETTINGS_SNAPSHOT_FOLDER))) return { cleaned: 0, complete: false };
+    let cleaned = 0;
+    let complete = true;
+    for (const snapshot of await listSnapshots(files)) {
+        let parsed: unknown;
+        try { parsed = JSON.parse(await files.read(snapshot.path)); }
+        catch { complete = false; continue; } // SAFE: unreadable now (Sync may be writing it); tried again next launch
+        // Only a settings copy: every one has its books list.
+        if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed) || !Array.isArray((parsed as { books?: unknown }).books)) continue;
+        const data = parsed as Record<string, unknown>; // SAFE: a settings object, checked above
+        if (!KEPT_ON_RESTORE.some(key => key in data)) continue;
+        try {
+            // Another computer or the daily trim may have removed it since the read.
+            if (!(await files.exists(snapshot.path))) continue;
+            await files.write(snapshot.path, JSON.stringify(snapshotData(data), null, 2));
+            cleaned++;
+        } catch { complete = false; } // SAFE: one copy that cannot be written does not stop the others
+    }
+    return { cleaned, complete };
+}
+
 /** A copy by hand, or before a restore. Returns its path. */
 export async function takeSnapshot(files: SnapshotFiles, kind: 'by-hand' | 'before-restore', data: Record<string, unknown>, now: Date): Promise<string> {
     return writeSnapshot(files, kind, data, now);

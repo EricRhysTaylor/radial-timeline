@@ -3,7 +3,7 @@ import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import type RadialTimelinePlugin from '../main';
 import { fetchSceneReleaseStatus, postSceneRelease } from '../communityShare/communityShareClient';
 import { readSceneReleaseDraft } from '../communityShare/sceneReleaseVault';
-import { action, ReviewDialog } from './reviewDialogs';
+import { action, dialogFooter, dialogIntro, ReviewDialog, selectionCount } from './reviewDialogs';
 import { editorialist, label, report } from './reviewStore';
 import { notePicker, promptLabel } from './notePicker';
 import { chosenReaders, followRequest, isReaderList, questionOwner, readerAnchor, readReceipt, replyKey, type ReaderList } from './readerNotes';
@@ -59,12 +59,19 @@ export async function readerDialog(app: App, book: StudioBook, marks: ReviewMark
     const modal = new ReviewDialog(app, 'readers');
     const el = modal.contentEl;
     const count = data.questions.reduce((n, q) => n + q.replies.length, 0);
-    const inbox = action(el.createDiv({ cls: 'ert-review-actions' }), 'readerInbox', () => {
+    const head = el.createDiv({ cls: 'ert-review-inline ert-review-route' });
+    head.createEl('strong', { text: label('readerExisting') });
+    const inbox = action(head, 'readerInbox', () => {
         void answers(app, book, marks, folder, service, guard, data).then(() => modal.close()).catch(report);
     });
     inbox.setText(unread ? label('readerNewInbox', { count: unread }) : label('readerInbox', { count }));
-    inbox.disabled = !data.questions.length;
-    el.createEl('p', { text: label(eligible.length ? 'readerPick' : 'readerNone') });
+    if (!data.questions.length) head.remove();
+    dialogIntro(el, '', label(eligible.length ? 'readerPick' : 'readerNone'));
+    if (!eligible.length) {
+        action(dialogFooter(el), 'threadClose', () => modal.close());
+        modal.open();
+        return;
+    }
     const picker = notePicker(el, book, eligible, true, n => { preview.disabled = !n || n > 10; }, false, true);
 
     async function prepare(mark: ReviewMark) {
@@ -88,17 +95,18 @@ export async function readerDialog(app: App, book: StudioBook, marks: ReviewMark
         const ready = await Promise.all(selected.map(prepare));
         if (!guard.current() || !el.isConnected) return;
         const confirm = new ReviewDialog(app, 'readerPreview');
-        confirm.contentEl.createEl('p', { text: label('readerInfo') });
-        const list = confirm.contentEl.createDiv({ cls: 'ert-review-thread' });
+        dialogIntro(confirm.contentEl, '', label('readerInfo'));
+        const list = confirm.contentEl.createDiv({ cls: 'ert-review-scroll' });
         const fields = ready.map(({ mark, title, people, wire }) => {
-            const row = list.createDiv();
-            row.createEl('strong', { text: label('readerAudience', { title, count: people.length, version: wire.version }) });
-            row.createEl('blockquote', { text: mark.quote });
+            const row = list.createEl('section', { cls: 'ert-review-delivery' });
+            const header = row.createEl('header', { cls: 'ert-review-context' });
+            header.createEl('strong', { text: label('readerAudience', { title, count: people.length, version: wire.version }) });
+            header.createEl('blockquote', { text: mark.quote });
             const field = row.createEl('label', { cls: 'ert-review-field' });
             field.createSpan({ text: label('readerWording') });
             const input = field.createEl('textarea');
             input.value = promptLabel(mark);
-            const recipients = row.createDiv({ cls: 'ert-review-preview' });
+            const recipients = row.createDiv({ cls: 'ert-review-recipients' });
             recipients.createEl('strong', { text: label('readerChoose') });
             const choices = people.map(person => {
                 const choice = recipients.createEl('label');
@@ -109,7 +117,7 @@ export async function readerDialog(app: App, book: StudioBook, marks: ReviewMark
             const selectedPeople = () => choices.filter(c => c.box.checked).map(c => c.person);
             return { input, choices, selectedPeople };
         });
-        const summary = confirm.contentEl.createDiv();
+        const summary = confirm.contentEl.createDiv({ cls: 'ert-review-readiness', attr: { 'aria-live': 'polite' } });
         const post = confirm.controls('readerPost', async () => {
             const items = ready.map(({ wire, people }, i) => {
                 const keys = chosenReaders(people, fields[i].selectedPeople().map(p => p.id));
@@ -168,12 +176,14 @@ export async function followDialog(app: App, marks: ReviewMark[], mark: ReviewMa
     }
     const modal = new ReviewDialog(app, 'readerFollow');
     const el = modal.contentEl;
-    el.createEl('strong', { text: label('readerOnly', { name: '@' + reply.handle }) });
-    el.createEl('blockquote', { text: turn.quote });
-    el.createEl('p', { text: reply.prompt });
-    el.createEl('strong', { text: '@' + reply.handle });
-    el.createEl('p', { text: reply.text });
-    el.createEl('small', { text: label('readerPrivacy') });
+    dialogIntro(el, label('readerOnly', { name: '@' + reply.handle }), label('readerPrivacy'));
+    const exchange = el.createDiv({ cls: 'ert-review-exchange ert-review-scroll' });
+    const context = exchange.createEl('header', { cls: 'ert-review-context' });
+    context.createEl('blockquote', { text: turn.quote });
+    context.createEl('strong', { text: reply.prompt });
+    const answer = exchange.createDiv({ cls: 'ert-review-turn' });
+    answer.createEl('strong', { text: '@' + reply.handle });
+    answer.createEl('p', { text: reply.text });
     const field = el.createEl('label', { cls: 'ert-review-field' });
     field.createSpan({ text: label('readerPrivate') });
     const input = field.createEl('textarea');
@@ -326,12 +336,10 @@ async function answers(app: App, book: StudioBook, marks: ReviewMark[], folder: 
             new Notice(label('readerSeenFailed'));
         }
     });
-    const footer = submit.parentElement!;
-    const total = footer.createSpan({ cls: 'ert-reader-selected', attr: { 'aria-live': 'polite' } });
-    footer.prepend(total);
+    const showCount = selectionCount(submit);
     const syncSelection = () => {
         const count = selected().length;
-        total.setText(label('readerSelected', { count }));
+        showCount(count);
         submit.disabled = count === 0;
     };
     for (const { box } of choices) box.onchange = syncSelection;

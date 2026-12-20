@@ -316,3 +316,102 @@
   margin-block: var(--size-4-2);
   white-space: pre-wrap;
 }
+
+/* Keep the question, its audience and the matching replies together. */
+.ert-reader-inbox {
+  font-size: var(--font-ui-small);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.ert-reader-intro,
+.ert-reader-selected,
+.ert-reader-question small,
+.ert-reader-question > header .ert-reader-heading {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.ert-reader-questions {
+  margin-block: var(--size-4-4);
+  max-height: 52vh;
+  overflow-y: auto;
+  user-select: text;
+}
+
+.ert-reader-question {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  overflow: hidden;
+}
+
+.ert-reader-question + .ert-reader-question {
+  margin-block-start: var(--size-4-4);
+}
+
+.ert-reader-question > header,
+.ert-reader-question > p,
+.ert-reader-reply {
+  margin: 0;
+  padding: var(--size-4-3) var(--size-4-4);
+}
+
+.ert-reader-question > header {
+  background: var(--background-secondary);
+}
+
+.ert-reader-question > header small {
+  display: block;
+  margin-block-start: var(--size-4-1);
+}
+
+.ert-reader-heading,
+.ert-reader-heading label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}
+
+.ert-reader-heading input[type="checkbox"] {
+  margin: 0;
+}
+
+.ert-reader-heading button.ert-review-action {
+  margin-inline-start: auto;
+  height: auto;
+  min-height: var(--size-4-6);
+  padding: 0 var(--size-4-1);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  background: transparent;
+  box-shadow: none;
+}
+
+.ert-reader-heading button.ert-review-action:hover,
+.ert-reader-heading button.ert-review-action:focus-visible {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.ert-reader-new {
+  color: var(--text-accent);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+}
+
+.ert-reader-reply {
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.ert-reader-reply > :is(p, strong, small) {
+  display: block;
+  margin: var(--size-4-1) 0 0;
+  margin-inline-start: calc(var(--checkbox-size) + var(--size-4-2));
+  white-space: pre-wrap;
+}
+
+.ert-reader-selected {
+  margin-inline-end: auto;
+  font-variant-numeric: tabular-nums;
+}

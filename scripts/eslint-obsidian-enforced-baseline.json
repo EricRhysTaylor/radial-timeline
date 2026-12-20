@@ -5,6 +5,7 @@
     "obsidianmd/ui/sentence-case",
     "@typescript-eslint/no-unnecessary-type-assertion",
     "@typescript-eslint/no-floating-promises",
+    "@typescript-eslint/no-misused-promises",
     "obsidianmd/prefer-instanceof",
     "obsidianmd/prefer-active-doc",
     "obsidianmd/no-tfile-tfolder-cast"
@@ -16,6 +17,7 @@
     "obsidianmd/ui/sentence-case": 0,
     "@typescript-eslint/no-unnecessary-type-assertion": 0,
     "@typescript-eslint/no-floating-promises": 0,
+    "@typescript-eslint/no-misused-promises": 0,
     "obsidianmd/prefer-instanceof": 0,
     "obsidianmd/prefer-active-doc": 0,
     "obsidianmd/no-tfile-tfolder-cast": 0

@@ -22,6 +22,7 @@ import { ANTHROPIC_REQUESTED_CACHE_TTL, buildDefaultAiSettings, isValidLocalAnsw
 import { formatProviderCacheWindowLabel } from '../../ai/settings/cacheWindows';
 import { formatGossamerCacheClock, formatGossamerCacheCostHint, getGossamerCacheContext, resolveGossamerCacheWindow } from '../../gossamer/cacheWindow';
 import { validateAiSettings } from '../../ai/settings/validateAiSettings';
+import { renderModelTests } from './modelTestResults';
 import { BUILTIN_MODELS } from '../../ai/registry/builtinModels';
 import { getPickerModelsForProvider, PROVIDER_DISPLAY_LABELS } from '../../ai/registry/releaseChannels';
 import { resolveCitationsEnabled } from '../../ai/caps/computeCaps';
@@ -106,7 +107,7 @@ type Provider = 'anthropic' | 'google' | 'openai' | 'ollama';
  * every change to data.json, so the folds are remembered here, for the rest
  * of the Obsidian session, rather than closing under the author's hand.
  */
-const aiPanelFolds = { cost: false, role: false, summaries: false };
+const aiPanelFolds = { tests: false, cost: false, role: false, summaries: false };
 /** How long the AI tab waits after the last note change before it checks the panel again. */
 export const NOTE_CHANGE_RECHECK_DELAY_MS = 1500;
 export type AiSectionLifecycle = {
@@ -612,8 +613,8 @@ export function renderAiSection(params: {
         fitSelectToSelectedLabel(dropdown.selectEl, { minPx: 140, maxPx, extraPx: 18 });
     };
 
-    const createDefaultsFold = (key: 'role' | 'summaries', title: string) => {
-        const details = roleContextSection.createEl('details', { cls: `ert-ai-disclosure ert-ai-defaults-fold ert-ai-defaults-fold--${key}` });
+    const createPanelFold = (key: 'role' | 'summaries' | 'tests', title: string, parent = roleContextSection) => {
+        const details = parent.createEl('details', { cls: `ert-ai-disclosure ert-ai-defaults-fold ert-ai-defaults-fold--${key}` });
         details.open = aiPanelFolds[key];
         const summary = details.createEl('summary', { cls: 'ert-ai-disclosure__summary' });
         summary.createSpan({ cls: 'ert-ai-disclosure__title', text: title });
@@ -632,8 +633,14 @@ export function renderAiSection(params: {
         return { details, body, meta, sync };
     };
 
-    const roleFold = createDefaultsFold('role', t('settings.ai.panel.roleFoldTitle'));
-    const summariesFold = createDefaultsFold('summaries', t('settings.ai.panel.summariesFoldTitle'));
+    const checks = createPanelFold('tests', t('settings.ai.modelTests.title'), quickSetupSection);
+    quickSetupGrid.after(checks.details);
+    checks.meta.setText(t('settings.ai.modelTests.summary'));
+    renderModelTests(checks.body, panelScope, 'basic');
+    renderModelTests(checks.body, panelScope, 'advanced');
+
+    const roleFold = createPanelFold('role', t('settings.ai.panel.roleFoldTitle'));
+    const summariesFold = createPanelFold('summaries', t('settings.ai.panel.summariesFoldTitle'));
 
     const syncDefaultsFoldSummaries = (): void => {
         const activeTemplate = getResolvedRoleTemplate();
@@ -2275,6 +2282,7 @@ export function renderAiSection(params: {
         }));
         fitAiSelect(localSetupDropdown);
 
+        checks.details.toggleClass('ert-settings-hidden', isOllama);
         apiKeysFold.toggleClass('ert-settings-hidden', isOllama);
         apiKeysFold.toggleClass('ert-settings-visible', !isOllama);
         apiKeysFold.toggleClass('is-setup-card', isCloudSetupNeeded);

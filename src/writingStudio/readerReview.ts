@@ -1,4 +1,5 @@
-import { App, Notice } from 'obsidian';
+import { App, Menu, Notice, setIcon } from 'obsidian';
+import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import type RadialTimelinePlugin from '../main';
 import { fetchSceneReleaseStatus, postSceneRelease } from '../communityShare/communityShareClient';
 import { readSceneReleaseDraft } from '../communityShare/sceneReleaseVault';
@@ -199,10 +200,11 @@ export async function followDialog(app: App, marks: ReviewMark[], mark: ReviewMa
 }
 
 async function answers(app: App, book: StudioBook, marks: ReviewMark[], folder: string, service: Service, guard: Guard, data: ReaderList) {
-    const modal = new ReviewDialog(app, 'readers');
+    const modal = new ReviewDialog(app, 'readerFeedback');
     const el = modal.contentEl;
-    el.createEl('p', { text: label('readerHelp') });
-    const list = el.createDiv({ cls: 'ert-review-thread' });
+    el.addClass('ert-reader-inbox');
+    el.createDiv({ cls: 'ert-reader-intro', text: label('readerHelp') });
+    const list = el.createDiv({ cls: 'ert-reader-questions' });
     type Receipt = ReturnType<typeof readReceipt>;
     async function acknowledge(items: Receipt[]) {
         for (let i = 0; i < items.length; i += 100) {
@@ -214,14 +216,37 @@ async function answers(app: App, book: StudioBook, marks: ReviewMark[], folder: 
     const choices: { seen?: Receipt; box: HTMLInputElement; mark: ReviewMark; item: StudioFeedback['items'][number]; turn: Extract<Turn, { kind: 'reader' }> }[] = [];
     const hasNew = (q: ReaderList['questions'][number]) => Number(q.replies.some(r => r.unread));
     for (const q of [...data.questions].sort((a, b) => hasNew(b) - hasNew(a))) {
-        const row = list.createDiv();
+        const row = list.createEl('section', { cls: 'ert-reader-question' });
         const owner = questionOwner(data.project_id, q, marks);
         const scenes = book.scenes.filter(s => s.sceneId === q.scene_id);
         const scene = scenes.length === 1 ? scenes[0] : undefined;
-        row.createEl('small', { text: scene?.title ?? label('missing') });
-        if (owner) row.createEl('blockquote', { text: owner.share.quote });
-        row.createEl('strong', { text: q.prompt });
-        row.createEl('small', { text: q.recipients.length ? label('readerVisible', {
+        const context = row.createEl('header');
+        const heading = context.createDiv({ cls: 'ert-reader-heading' });
+        heading.createSpan({ text: scene?.title ?? label('missing') });
+        const withdraw = () => {
+            const confirm = new ReviewDialog(app, 'readerConfirm');
+            confirm.contentEl.createEl('blockquote', { text: q.prompt });
+            confirm.contentEl.createEl('p', { text: label('readerWithdrawHelp') });
+            confirm.controls('readerRemove', async () => {
+                if (!guard.current()) throw new Error(label('conflict'));
+                await service.write({ action: 'studio_remove', project_id: data.project_id, id: q.id });
+                guard.refresh();
+                modal.close();
+            });
+            confirm.open();
+        };
+        const more = action(heading, 'readerOptions', () => {
+            const menu = new Menu();
+            menu.addItem(item => item.setTitle(label('readerRemove')).setIcon('undo-2').onClick(withdraw));
+            const rect = more.getBoundingClientRect();
+            menu.showAtPosition({ x: rect.left, y: rect.bottom });
+        });
+        setIcon(more, 'ellipsis');
+        setAccessibleLabel(more, label('readerOptions'));
+        setTooltip(more, label('readerOptions'));
+        if (owner) context.createEl('blockquote', { text: owner.share.quote });
+        context.createEl('strong', { text: q.prompt });
+        context.createEl('small', { text: q.recipients.length ? label('readerVisible', {
             names: q.recipients.map(name => '@' + name).join(', '),
         }) : label('readerRevoked') });
         if (!owner || !scene) row.createEl('p', { text: label('readerNoLink') });
@@ -230,14 +255,17 @@ async function answers(app: App, book: StudioBook, marks: ReviewMark[], folder: 
             const id = await replyKey(q.id, reply);
             const saved = owner?.mark.thread?.some(t => t.id === id);
             const by = '@' + reply.handle + (reply.pasted ? ' · ' + label('readerPasted') : '');
-            const line = row.createEl('label', { cls: 'ert-review-field' });
-            const name = line.createDiv();
+            const line = row.createDiv({ cls: 'ert-reader-reply' });
+            const heading = line.createDiv({ cls: 'ert-reader-heading' });
+            const name = heading.createEl('label');
             const box = name.createEl('input', { type: 'checkbox' });
+            name.createEl('strong', { text: by });
+            if (saved) name.createEl('small', { text: label('readerKept') });
             box.disabled = !!saved || !owner || !scene;
             const seen = reply.unread ? readReceipt(q, reply) : undefined;
             if (seen) {
-                const badge = name.createEl('strong', { text: label('readerNew') + ' · ' });
-                const read = action(row.createDiv({ cls: 'ert-review-actions' }), 'readerSeen', () => {
+                const badge = name.createSpan({ cls: 'ert-reader-new', text: label('readerNew') });
+                const read = action(heading, 'readerSeen', () => {
                     read.disabled = true;
                     void acknowledge([seen]).then(() => {
                         badge.remove();
@@ -245,10 +273,10 @@ async function answers(app: App, book: StudioBook, marks: ReviewMark[], folder: 
                         reply.unread = false;
                     }).catch(error => { read.disabled = false; report(error); });
                 });
+                setAccessibleLabel(read, label('readerSeenBy', { name: by }));
             }
-            name.createSpan({ text: by + (saved ? ' · ' + label('readerKept') : '') });
             if (reply.parent_id) line.createEl('strong', { text: reply.prompt });
-            line.createSpan({ text: reply.text });
+            line.createEl('p', { text: reply.text });
             if (reply.waiting) line.createEl('small', { text: label('readerSent') + ' · ' + reply.waiting });
             if (!owner || !scene) continue;
             const { mark, share } = owner;
@@ -263,18 +291,6 @@ async function answers(app: App, book: StudioBook, marks: ReviewMark[], folder: 
                 followUp: reply.waiting ?? undefined, pasted: reply.pasted, text: reply.text, at: Date.now(), file: '',
             } });
         }
-        action(row.createDiv({ cls: 'ert-review-actions' }), 'readerRemove', () => {
-            const confirm = new ReviewDialog(app, 'readerConfirm');
-            confirm.contentEl.createEl('blockquote', { text: q.prompt });
-            confirm.contentEl.createEl('p', { text: label('readerHelp') });
-            confirm.controls('readerRemove', async () => {
-                if (!guard.current()) throw new Error(label('conflict'));
-                await service.write({ action: 'studio_remove', project_id: data.project_id, id: q.id });
-                guard.refresh();
-                modal.close();
-            });
-            confirm.open();
-        });
     }
     const selected = () => choices.filter(c => c.box.checked && !c.box.disabled);
     const submit = modal.controls('readerImport', async () => {
@@ -310,8 +326,16 @@ async function answers(app: App, book: StudioBook, marks: ReviewMark[], folder: 
             new Notice(label('readerSeenFailed'));
         }
     });
-    submit.disabled = true;
-    for (const { box } of choices) box.onchange = () => { submit.disabled = !selected().length; };
+    const footer = submit.parentElement!;
+    const total = footer.createSpan({ cls: 'ert-reader-selected', attr: { 'aria-live': 'polite' } });
+    footer.prepend(total);
+    const syncSelection = () => {
+        const count = selected().length;
+        total.setText(label('readerSelected', { count }));
+        submit.disabled = count === 0;
+    };
+    for (const { box } of choices) box.onchange = syncSelection;
+    syncSelection();
     if (!guard.current()) throw new Error(label('conflict'));
     modal.open();
 }

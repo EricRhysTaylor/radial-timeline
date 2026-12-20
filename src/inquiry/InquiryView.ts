@@ -117,7 +117,8 @@ import { getLastAiAdvancedContext } from '../ai/runtime/aiClient';
 import { resolveCitationsEnabled } from '../ai/caps/computeCaps';
 import { BUILTIN_MODELS } from '../ai/registry/builtinModels';
 import { modelSupportsExplicitCache } from '../ai/registry/modelRequestProfiles';
-import { ANTHROPIC_REQUESTED_CACHE_TTL, buildDefaultAiSettings } from '../ai/settings/aiSettings';
+import { inquiryPreviewCost, inquiryPreviewTokens } from '../ai/cost/previewProfile';
+import { buildDefaultAiSettings } from '../ai/settings/aiSettings';
 import { validateAiSettings } from '../ai/settings/validateAiSettings';
 import type { AIProviderId, AiSettingsV1, RTCorpusTokenEstimate, AIRunAdvancedContext } from '../ai/types';
 import type { AiJobHandle, AiJobOutcome } from '../ai/activity/aiActivity';
@@ -202,7 +203,6 @@ import {
     estimateTokensFromChars as estimateTokensFromCharsHeuristic
 } from '../ai/tokens/inputTokenEstimate';
 import {
-    estimateCorpusCost,
     formatExactUsdCost
 } from '../ai/cost/estimateCorpusCost';
 import {
@@ -7303,16 +7303,15 @@ export class InquiryView extends ItemView {
         if (typeof corpusInputTokens !== 'number' || !Number.isFinite(corpusInputTokens) || corpusInputTokens <= 0) {
             return undefined;
         }
-        // Each question returns a bounded findings JSON; the input corpus,
-        // not the output, dominates the sequential band, so a conservative
-        // fixed per-question output estimate is sufficient for a range.
-        const expectedOutputTokensPerQuestion = Math.min(INQUIRY_MAX_OUTPUT_TOKENS, 4000);
+        const predicted = inquiryPreviewTokens(choice.modelId, corpusInputTokens, snapshot.estimate.estimationMethod,
+            this.plugin.getOutputProfileStore().predictExpectedOutput(choice.provider, choice.modelId, corpusInputTokens),
+            snapshot.estimate.maxOutputTokens);
         const combined = choice.useOmnibus;
         const estimateInputs = {
             provider: choice.provider,
             modelId: choice.modelId,
-            corpusInputTokens,
-            expectedOutputTokensPerQuestion,
+            corpusInputTokens: predicted.inputTokens,
+            expectedOutputTokensPerQuestion: predicted.outputTokens,
             combined,
             maxOutputTokensPerCall: snapshot.estimate.maxOutputTokens,
             // A combined call's prefix is not the one a recent run cached.
@@ -10948,28 +10947,16 @@ export class InquiryView extends ItemView {
                 engine.modelId,
                 inputEstimate.tokens
             );
-            // Before there is a personal sample, use the same answer allowance as Ask every question.
-            const expectedOutput = learnedOutputTokens ?? Math.min(INQUIRY_MAX_OUTPUT_TOKENS, 4000);
             const cacheSession = this.getLatestCacheSessionForResolvedEngine();
             const nextRunCanReuseCache = !!cacheSession?.cacheWindowExpiresAt
                 && cacheSession.cacheWindowExpiresAt > Date.now();
             const cacheReuseRatio = nextRunCanReuseCache && typeof cacheSession.cachedStableRatio === 'number' && Number.isFinite(cacheSession.cachedStableRatio)
                 ? Math.min(1, Math.max(0, cacheSession.cachedStableRatio))
                 : 0;
-            const cost = estimateCorpusCost(
-                engine.provider,
-                engine.modelId,
-                inputEstimate.tokens,
-                Math.min(expectedOutput, snapshot.estimate.maxOutputTokens),
-                snapshot.estimate.expectedPassCount,
-                // Inquiry on Anthropic always primes a 1h cache; pass the
-                // matching write rate so the priming pass isn't priced as 5m.
-                {
-                    ...(engine.provider === 'anthropic' ? { cacheWriteTtl: ANTHROPIC_REQUESTED_CACHE_TTL } : {}),
-                    cacheReuseRatio
-                }
-            );
-            if (upcoming) return previewPrice(nextRunCanReuseCache ? cost.cachedCostUSD ?? null : cost.freshCostUSD);
+            const cost = inquiryPreviewCost(engine.provider, engine.modelId, inputEstimate.tokens,
+                snapshot.estimate.estimationMethod, learnedOutputTokens, snapshot.estimate.maxOutputTokens,
+                snapshot.estimate.expectedPassCount, cacheReuseRatio);
+            if (upcoming) return previewPrice(cost.cacheReuseRatio > 0 ? cost.cachedCostUSD ?? null : cost.freshCostUSD);
             const freshLabel = formatExactUsdCost(cost.freshCostUSD);
             const cachedLabel = typeof cost.cachedCostUSD === 'number'
                 ? formatExactUsdCost(cost.cachedCostUSD)

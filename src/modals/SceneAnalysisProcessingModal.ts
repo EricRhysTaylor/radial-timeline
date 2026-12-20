@@ -878,17 +878,19 @@ export class SceneAnalysisProcessingModal extends Modal {
 
     private previewScope(el: HTMLElement, sizes: number[], summaries = sizes,
         slots?: { linker: HTMLElement; total: HTMLElement }): void {
-        const calls = sceneCalls(this.analysisFeature, this.taskType === 'synopsis' ? summaries : sizes, this.synopsisTargetWords);
-        const synopsis = this.taskType === 'synopsis' && this.plugin.settings.alsoUpdateSynopsis;
-        if (synopsis) {
-            // The second call reads the new Summary, not the whole scene.
-            calls.push(...sceneCalls('SummaryRefresh', sizes.map(() => this.synopsisTargetWords * 6),
-                getSynopsisGenerationWordLimit(this.plugin.settings)));
-        }
-        const rows = [previewRun(this.plugin, this.analysisFeature, calls)];
+        const rows = [previewRun(this.plugin, this.analysisFeature, modelId => {
+            const calls = sceneCalls(this.analysisFeature, this.taskType === 'synopsis' ? summaries : sizes,
+                this.synopsisTargetWords, modelId);
+            if (this.taskType === 'synopsis' && this.plugin.settings.alsoUpdateSynopsis) {
+                // The second call reads the new Summary.
+                calls.push(...sceneCalls('SummaryRefresh', sizes.map(() => this.synopsisTargetWords * 6),
+                    getSynopsisGenerationWordLimit(this.plugin.settings), modelId));
+            }
+            return calls;
+        })];
         const choice = this.passageLookup?.model;
         if (choice && choice !== 'script') {
-            rows.push(previewRun(this.plugin, 'PassageLookup', sceneCalls('PassageLookup', sizes), choice));
+            rows.push(previewRun(this.plugin, 'PassageLookup', id => sceneCalls('PassageLookup', sizes, 0, id), choice));
         }
         showRunPreview(el, rows, slots);
     }

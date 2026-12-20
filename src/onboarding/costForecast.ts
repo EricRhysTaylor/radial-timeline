@@ -44,6 +44,7 @@
  * forecast that undershoots is worse than useless.
  */
 
+import { previewProfile } from '../ai/cost/previewProfile';
 import { estimateTokensFromChars } from '../ai/estimates';
 import { estimateCorpusCost } from '../ai/cost/estimateCorpusCost';
 import type { CorpusCostEstimate } from '../ai/cost/estimateCorpusCost';
@@ -58,6 +59,9 @@ export interface OnboardingStageTokens {
 }
 
 export interface OnboardingWorkVolume {
+    modelId?: string;
+    /** Numbered, truncated paragraphs for the chapters still awaiting AI splits. */
+    splitInputs?: { chars: number; calls: number };
     /** Total characters of manuscript prose the run will read. */
     manuscriptChars: number;
     /** Chapters the splitter will consider. */
@@ -123,27 +127,31 @@ const CHARS_PER_WORD = 5.5;
 const ENTITY_GROUNDING_CHARS = 6_000;
 
 export function forecastOnboardingTokens(volume: OnboardingWorkVolume): OnboardingTokenForecast {
-    const manuscriptTokens = estimateTokensFromChars(Math.max(0, volume.manuscriptChars));
-    const splitPromptTokens = estimateTokensFromChars(Math.max(0, volume.promptChars.split));
-    const scenePromptTokens = estimateTokensFromChars(Math.max(0, volume.promptChars.scene));
-    const surveyPromptTokens = estimateTokensFromChars(Math.max(0, volume.promptChars.survey));
-    const entityPromptTokens = estimateTokensFromChars(Math.max(0, volume.promptChars.entity));
+    const model = previewProfile(volume.modelId ?? '');
+    const profile = model?.import;
+    const tokens = (chars: number) => estimateTokensFromChars(chars, model?.charsPerToken);
+    const manuscriptTokens = tokens(volume.manuscriptChars);
+    const splitPromptTokens = tokens(volume.promptChars.split);
+    const scenePromptTokens = tokens(volume.promptChars.scene);
+    const surveyPromptTokens = tokens(volume.promptChars.survey);
+    const entityPromptTokens = tokens(volume.promptChars.entity);
     const chapters = Math.max(0, Math.floor(volume.chapterCount));
     const scenes = Math.max(0, Math.floor(volume.sceneCount));
     const entities = Math.max(0, Math.floor(volume.entityCount));
 
-    // Splitting reads every chapter once; the instruction block rides along on
-    // each call.
+    // Before the chapter plans exist, estimate from the whole manuscript.
+    const splitCalls = volume.splitInputs?.calls ?? chapters;
     const splitting: OnboardingStageTokens = {
-        inputTokens: manuscriptTokens + splitPromptTokens * chapters,
-        outputTokens: OUTPUT_TOKENS_PER_CHAPTER_SPLIT * chapters
+        inputTokens: tokens(volume.splitInputs?.chars ?? volume.manuscriptChars)
+            + (splitPromptTokens + Math.round((profile?.extraInput ?? 0) / 2)) * splitCalls,
+        outputTokens: (profile?.split ?? OUTPUT_TOKENS_PER_CHAPTER_SPLIT) * splitCalls
     };
 
     // Extraction reads every scene once — the same prose again, now divided
     // differently, so the manuscript is counted a second time on purpose.
     const extraction: OnboardingStageTokens = {
-        inputTokens: manuscriptTokens + scenePromptTokens * scenes,
-        outputTokens: OUTPUT_TOKENS_PER_SCENE * scenes
+        inputTokens: manuscriptTokens + (scenePromptTokens + (profile?.extraInput ?? 0)) * scenes,
+        outputTokens: (profile?.scene ?? OUTPUT_TOKENS_PER_SCENE) * scenes
     };
 
     // Nothing to survey means no survey call — and therefore no output tokens.
@@ -157,8 +165,8 @@ export function forecastOnboardingTokens(volume: OnboardingWorkVolume): Onboardi
     );
     const survey: OnboardingStageTokens = surveyRuns
         ? {
-            inputTokens: estimateTokensFromChars(surveySampleChars) + surveyPromptTokens,
-            outputTokens: SURVEY_OUTPUT_TOKENS
+            inputTokens: tokens(surveySampleChars) + surveyPromptTokens + Math.round((profile?.extraInput ?? 0) / 2),
+            outputTokens: profile?.survey ?? SURVEY_OUTPUT_TOKENS
         }
         : { inputTokens: 0, outputTokens: 0 };
 
@@ -166,8 +174,8 @@ export function forecastOnboardingTokens(volume: OnboardingWorkVolume): Onboardi
     // from data already extracted, so this stage is genuinely free.
     const entityCalls = volume.generateSummaries ? entities : 0;
     const entities_: OnboardingStageTokens = {
-        inputTokens: entityCalls * (estimateTokensFromChars(ENTITY_GROUNDING_CHARS) + entityPromptTokens),
-        outputTokens: entityCalls * OUTPUT_TOKENS_PER_ENTITY
+        inputTokens: entityCalls * (tokens(ENTITY_GROUNDING_CHARS) + entityPromptTokens + (profile?.extraInput ?? 0) * 2),
+        outputTokens: entityCalls * (profile?.entity ?? OUTPUT_TOKENS_PER_ENTITY)
     };
 
     const stages: Record<OnboardingStageKey, OnboardingStageTokens> = {

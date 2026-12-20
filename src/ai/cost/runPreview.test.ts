@@ -67,8 +67,8 @@ describe('What the author approves before a run', () => {
         const { aiSettings, plugin } = fixture();
         const plan = gossamerPlan({ systemPrompt: 'abc', userPrompt: 'abc漢', jsonSchema: { type: 'string' } }, 15);
         expect(plan('claude-opus-5-5')).toEqual([{ inputTokens: 11, outputTokens: 2250 }]);
-        expect(plan('claude-haiku-5-5')).toEqual([{ inputTokens: 11, outputTokens: 4250 }]);
-        expect(plan('gemini-4-carbon')).toEqual([{ inputTokens: 9, outputTokens: 4250 }]);
+        expect(plan('claude-haiku-5-5')).toEqual([{ inputTokens: 11, outputTokens: 1500 }]);
+        expect(plan('gemini-4-carbon')).toEqual([{ inputTokens: 9, outputTokens: 16500 }]);
         aiSettings.modelPolicy = { type: 'pinned', pinnedAlias: 'claude-haiku-5-5' };
         expect(previewRun(plugin, 'Gossamer', plan)).toEqual(previewRun(plugin, 'Gossamer', plan('claude-haiku-5-5')));
     });

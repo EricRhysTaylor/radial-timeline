@@ -544,7 +544,7 @@ export class RuntimeProcessingModal extends ErtModal {
             if (revision !== this.countRevision) return;
             const count = typeof scope === 'number' ? scope : scope.length;
             if (this.selectedMode === 'ai' && count && this.previewEl) {
-                const calls = sceneCalls('RuntimeAI', Array.isArray(scope) ? scope : []);
+                const calls = (id: string) => sceneCalls('RuntimeAI', Array.isArray(scope) ? scope : [], 0, id);
                 showRunPreview(this.previewEl, [previewRun(this.plugin, 'RuntimeAI', calls)]);
             }
             this.countReady = true;

@@ -79,7 +79,7 @@ describe('buildCostComparisonRows', () => {
             }),
             predictExpectedOutput: () => 40_000
         }));
-        expect(row.freshText).toBe('$1.28 (1h)');
+        expect(row.freshText).toBe('$1.76 (1h)');
     });
 
     it('refuses to price an unavailable input and says so instead of a fabricated figure', async () => {

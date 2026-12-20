@@ -218,8 +218,11 @@ function getLastReleaseTag() {
         if (releases && releases.length > 0) {
             return releases[0].tagName;
         }
+        // No release on GitHub yet: the newest git tag is the last release.
     } catch (error) {
-        // console.log('⚠️  Could not get GitHub releases, falling back to Git tags');
+        // Without the list, the last release is unknown; a local tag could
+        // name the wrong one, so stop instead of guessing.
+        stopWith(`Could not list the releases on GitHub (gh release list): ${error.message}`);
     }
 
     try {
@@ -653,10 +656,11 @@ async function pushAndCreateDraft(version, releaseNotesBody) {
     const notesDir = mkdtempSync(path.join(os.tmpdir(), 'rt-release-notes-'));
     const notesFile = path.join(notesDir, `${version}.md`);
     writeFileSync(notesFile, releaseNotesBody);
-    try {
-        await step('Creating the draft release on GitHub', `gh release create ${version} --title "${version}" --notes-file "${notesFile}" --draft`);
-    } finally {
-        rmSync(notesDir, { recursive: true, force: true });
+    // allowFail, so the folder is removed before a failure exits.
+    const draft = await step('Creating the draft release on GitHub', `gh release create ${version} --title "${version}" --notes-file "${notesFile}" --draft`, { allowFail: true });
+    rmSync(notesDir, { recursive: true, force: true });
+    if (!draft.ok) {
+        stopWith(`Could not create the draft (log: ${draft.logPath ? rel(draft.logPath) : rel(LOG_DIR)}). Main and tag ${version} are on GitHub. Fix the cause and run npm run release again: it picks up here.`, '');
     }
 
     const opened = await step('Opening the draft in your browser', `gh release view ${version} --web`, { allowFail: true });
@@ -668,6 +672,27 @@ async function pushAndCreateDraft(version, releaseNotesBody) {
     console.log(`  3. Come back and run: npm run release   (or: npm run release -- --finish ${version})`);
     console.log('     Answering y to "Finish and PUBLISH" publishes it, then the wiki; there is no later prompt.');
     console.log(color('dim', `Logs: ${rel(LOG_DIR)}`));
+}
+
+// The checks that must pass before the tag goes public, run on a new release
+// and again when a stopped one is picked up.
+async function releaseChecks(version) {
+    // Translation gate. release-preflight repeats it when the draft is
+    // finished. A major release (x.0.0) ships only after the translation pass
+    // (docs/engineering/standards/i18n.md).
+    const isMajor = /^\d+\.0\.0$/.test(version);
+    await step(
+        isMajor ? `Translations (full coverage for ${version})` : 'Translations',
+        isMajor ? 'node scripts/check-i18n-release.mjs --full-coverage' : 'node scripts/check-i18n-release.mjs',
+        { summary: summaries.i18n }
+    );
+
+    // Notes gate: the version must match what changed (new features make a
+    // minor release), and a minor or major release shows 1 to 5 screenshots
+    // (docs/engineering/standards/release-process.md).
+    await step(`Release notes for ${version}`, `node scripts/check-release-notes.mjs ${version}`, {
+        summary: output => /\((\w+)\): notes pass/.exec(output)?.[1] ?? '',
+    });
 }
 
 /** Whether a "Release version X" commit is in the commits since the last release. */
@@ -700,12 +725,15 @@ async function main() {
     // release to repair, or a version bump whose first phase stopped partway.
     const existingRelease = fetchReleaseInfo(currentVersion);
     const lastTag = getLastReleaseTag();
+    const remoteTag = existingRelease ? null : remoteTagSha(currentVersion);
     const start = startingPoint({
         release: existingRelease,
         currentVersion,
         lastReleaseTag: lastTag,
         bumpCommitted: !existingRelease && bumpIsCommitted(currentVersion, lastTag),
-        remoteTagExists: !existingRelease && Boolean(remoteTagSha(currentVersion)),
+        // A tag already pushed for this commit is a step done, not a conflict
+        // (the draft may have failed after it).
+        remoteTagOnOtherCommit: Boolean(remoteTag) && remoteTag !== read('git rev-parse HEAD').trim(),
     });
 
     // A flag names the version Eric approved; it never applies to another.
@@ -746,6 +774,8 @@ async function main() {
         console.log(`The release of ${currentVersion} stopped partway: its version bump is committed, but there is no release on GitHub yet.`);
         const choice = await ask(`Pick up ${currentVersion} where it stopped (push, tag, draft)? (y/N):`, ARGS.version ? 'y' : undefined);
         if (!isYes(choice)) stopWith(`Not picked up. ${currentVersion} still waits; run the release again to continue it.`);
+        // Fix commits may sit on top of the bump, so check them again.
+        await releaseChecks(currentVersion);
         await pushAndCreateDraft(currentVersion, releaseNotesFor(currentVersion, lastTag));
         closeInput();
         return;
@@ -761,24 +791,7 @@ async function main() {
         stopWith(`${newVersion} is already the version in package.json, and no stopped release of it was found (no "Release version ${newVersion}" commit since ${lastTag || 'the start'}, or its tag is already on GitHub).`);
     }
 
-    // Translation gate, before anything is committed, tagged or pushed. The
-    // tag goes public in Step 1, so a failure here must stop the release
-    // first; release-preflight repeats the same check when the draft is
-    // finished. A major release (x.0.0) ships only after the translation pass
-    // (docs/engineering/standards/i18n.md).
-    const isMajor = /^\d+\.0\.0$/.test(newVersion);
-    await step(
-        isMajor ? `Translations (full coverage for ${newVersion})` : 'Translations',
-        isMajor ? 'node scripts/check-i18n-release.mjs --full-coverage' : 'node scripts/check-i18n-release.mjs',
-        { summary: summaries.i18n }
-    );
-
-    // Notes gate, before the tag goes public: the version must match what
-    // changed (new features make a minor release), and a minor or major
-    // release shows 1 to 5 screenshots (docs/engineering/standards/release-process.md).
-    await step(`Release notes for ${newVersion}`, `node scripts/check-release-notes.mjs ${newVersion}`, {
-        summary: output => /\((\w+)\): notes pass/.exec(output)?.[1] ?? '',
-    });
+    await releaseChecks(newVersion);
 
     const releaseNotesBody = releaseNotesFor(newVersion, lastTag);
 

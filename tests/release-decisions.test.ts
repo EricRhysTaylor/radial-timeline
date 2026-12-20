@@ -35,7 +35,7 @@ describe('npm run release arguments', () => {
 });
 
 describe('where a release run starts', () => {
-    const base = { currentVersion: '9.3.0', lastReleaseTag: '9.2.0', bumpCommitted: false, remoteTagExists: false };
+    const base = { currentVersion: '9.3.0', lastReleaseTag: '9.2.0', bumpCommitted: false, remoteTagOnOtherCommit: false };
 
     it('finishes a waiting draft', () => {
         expect(startingPoint({ ...base, release: { isDraft: true } }).kind).toBe('finish');
@@ -51,8 +51,14 @@ describe('where a release run starts', () => {
         expect(startingPoint({ ...base, release: null, bumpCommitted: true }).kind).toBe('resume');
     });
 
-    it('does not resume when the tag already reached GitHub or the version is not newer', () => {
-        expect(startingPoint({ ...base, release: null, bumpCommitted: true, remoteTagExists: true }).kind).toBe('new');
+    it('picks up a release whose tag reached GitHub on this commit but whose draft failed', () => {
+        // The tag push succeeded, then `gh release create` failed. Neither
+        // --version nor --finish could continue it before.
+        expect(startingPoint({ ...base, release: null, bumpCommitted: true, remoteTagOnOtherCommit: false }).kind).toBe('resume');
+    });
+
+    it('does not resume when the tag on GitHub names another commit, or the version is not newer', () => {
+        expect(startingPoint({ ...base, release: null, bumpCommitted: true, remoteTagOnOtherCommit: true }).kind).toBe('new');
         expect(startingPoint({ ...base, release: null, bumpCommitted: true, currentVersion: '9.2.0' }).kind).toBe('new');
     });
 

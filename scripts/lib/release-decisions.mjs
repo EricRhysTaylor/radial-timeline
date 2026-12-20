@@ -46,16 +46,17 @@ export function compareSemver(a, b) {
  * package.json. Returns one of:
  *   { kind: 'finish' }   a draft waits for that version
  *   { kind: 'repair' }   that version is published (declining starts a new release)
- *   { kind: 'resume' }   its version bump is committed, but no release or tag
- *                        reached GitHub: the first phase stopped partway
- *                        (fix commits on top of the bump are fine)
+ *   { kind: 'resume' }   its version bump is committed, but no release reached
+ *                        GitHub and no tag for it names another commit there:
+ *                        the first phase stopped partway (fix commits on top
+ *                        of the bump are fine; so is its tag already pushed)
  *   { kind: 'new' }      start a new release
  */
-export function startingPoint({ release, currentVersion, lastReleaseTag, bumpCommitted, remoteTagExists }) {
+export function startingPoint({ release, currentVersion, lastReleaseTag, bumpCommitted, remoteTagOnOtherCommit }) {
     if (release?.isDraft) return { kind: 'finish' };
     if (release) return { kind: 'repair' };
     const newer = !lastReleaseTag || compareSemver(currentVersion, lastReleaseTag) > 0;
-    if (newer && bumpCommitted && !remoteTagExists) return { kind: 'resume' };
+    if (newer && bumpCommitted && !remoteTagOnOtherCommit) return { kind: 'resume' };
     return { kind: 'new' };
 }
 

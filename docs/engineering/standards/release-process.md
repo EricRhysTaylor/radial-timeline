@@ -35,8 +35,10 @@ Tag conflicts are checked before main is pushed. If Phase 1 stops after the
 version bump is committed (a gate fails on the main push, `gh` is signed
 out), fix the cause, committing the fix on top of the bump if needed, and run
 `npm run release` again. It finds the "Release version X" commit since the
-last release, with no release or tag for X on GitHub, and picks up where it
-stopped, skipping the steps already done.
+last release, with no release for X on GitHub and no tag for X on another
+commit, and picks up where it stopped. It runs the translation and notes
+checks again (fix commits may have changed them), then skips the steps
+already done, a tag already pushed included.
 
 ### Answers as flags (agents, no terminal)
 

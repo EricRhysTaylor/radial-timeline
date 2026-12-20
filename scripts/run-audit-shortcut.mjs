@@ -288,10 +288,11 @@ const areas = topAreas(changedFiles);
 
 // Delegate gate execution to run-gates.mjs (the single source of truth for
 // which checks run). This shortcut owns report generation + optional recording.
-const resultsFile = path.resolve('.gate-logs', `audit-${mode.profile}-results.json`);
+// One results file per run (process id), removed first: if the gate runner
+// crashes before writing, no earlier or parallel run's passing file can
+// stand in for this one.
+const resultsFile = path.resolve('.gate-logs', `audit-${mode.profile}-${process.pid}-results.json`);
 console.log(`[audit] Running gate profile: ${mode.profile}`);
-// Remove the last run's results first: if the gate runner crashes before
-// writing new ones, an old passing file must not stand in for them.
 rmSync(resultsFile, { force: true });
 run(`node scripts/run-gates.mjs --profile=${mode.profile} --continue --results-file=${JSON.stringify(resultsFile)}`, {
   allowFailure: true
@@ -300,6 +301,7 @@ run(`node scripts/run-gates.mjs --profile=${mode.profile} --continue --results-f
 let gateResults;
 try {
   gateResults = readJson(resultsFile);
+  rmSync(resultsFile, { force: true });
 } catch (error) {
   console.error(`[audit] Could not read gate results from ${path.relative(process.cwd(), resultsFile)}: ${error?.message || error}`);
   process.exit(1);

@@ -33,6 +33,7 @@ export interface StudioFeedback {
 
 export interface StudioBridge {
     replyToWord?(folder: string, batch: string, key: string): Promise<void>;
+    importReaderFeedback?(feedback: StudioFeedback): Promise<StudioReceipt>;
     importFeedback?(feedback: StudioFeedback): Promise<StudioReceipt>;
     importWord?(folder: string, file: File): Promise<void>;
     isCleaned?(receipt: StudioReceipt): boolean;
@@ -65,6 +66,7 @@ export interface ReviewMark extends Passage, Omit<StudioItem, 'kind' | 'quote'> 
     decision?: string;
     sourceQuote?: string;
     thread?: Turn[];
+    readerShares?: { id: string; project: string; release: string; version: number; prompt: string; quote: string }[];
 }
 export interface ReviewPass {
     id: string;
@@ -88,6 +90,8 @@ export function readReviewBook(raw: string, bookId: string): ReviewBook {
         book.passes.some(pass => !str(pass.id) || !str(pass.title) || !str(pass.author) || !Array.isArray(pass.marks) ||
             (pass.finishedAt !== undefined && !Number.isSafeInteger(pass.finishedAt)) ||
             pass.marks.some(m => ![m.id, m.sceneId, m.path, m.quote, m.prefix, m.suffix, m.note, m.replacement].every(str) ||
+                (m.readerShares !== undefined && (!Array.isArray(m.readerShares) || m.readerShares.some(s =>
+                    !s || ![s.id, s.project, s.release, s.prompt, s.quote].every(str) || !Number.isSafeInteger(s.version)))) ||
                 (m.thread !== undefined && !validThread(m.thread)) ||
                 (m.sourceQuote !== undefined && !str(m.sourceQuote)) || !Number.isInteger(m.position) || typeof m.resolved !== 'boolean' || !Array.isArray(m.tags) || !m.tags.every(str) ||
                 !['comment', 'question', 'reference', 'edit', 'cut', 'expand', 'condense'].includes(m.kind) ||

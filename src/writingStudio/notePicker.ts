@@ -9,11 +9,12 @@ export function promptLabel(mark: ReviewMark) {
 }
 
 /** A local filter never adds a note to either export. */
-export function notePicker(el: HTMLElement, book: StudioBook, marks: ReviewMark[], ai: boolean, onChange: (count: number) => void, fixed = false) {
+export function notePicker(el: HTMLElement, book: StudioBook, marks: ReviewMark[], ai: boolean, onChange: (count: number) => void, fixed = false, passagesOnly = false) {
     const controls = el.createDiv({ cls: 'ert-review-actions' });
     const scope = setAccessibleLabel(controls.createEl('select', { cls: 'dropdown ert-review-select' }), label('wordScope'));
     scope.createEl('option', { value: 'selected', text: label(ai ? 'aiPassages' : 'wordSelectedScenes') });
     scope.createEl('option', { value: 'all', text: label(ai ? 'aiScenes' : 'wholeBook') });
+    scope.hidden = passagesOnly;
     const search = setAccessibleLabel(controls.createEl('input', { type: 'search', placeholder: label('wordSearch') }), label('wordSearch'));
     const list = el.createDiv({ cls: 'ert-review-preview ert-review-word' });
     const choices = shareable(marks).map(mark => {

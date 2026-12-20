@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import { editorRequest } from './aiNotes';
+import { isReaderList, questionOwner, readerAnchor, replyKey } from './readerNotes';
+import { readReviewBook, type ReviewMark } from './reviewModel';
+import { threadOwner } from './threadModel';
+
+const id = '9b07b9da-1f4b-4cc8-bc92-99bea8073e36';
+const reply = { id, reader: 1, pasted: false, text: 'A private reply.' };
+const question = { id, release_id: id, version: 2, scene_id: 'scn_abcdefab', prompt: 'Public to named readers?', replies: [reply] };
+const mark: ReviewMark = {
+    id: 'mark', kind: 'question', sceneId: question.scene_id, quote: 'Still here', note: 'Original private wording',
+    path: '1 One.md', prefix: '', suffix: '', tags: [], position: 0, replacement: '', resolved: false,
+    readerShares: [{ id, release: id, project: id, version: 2, prompt: question.prompt, quote: 'Old quote' }],
+};
+
+describe('Community questions', () => {
+    it('counts Unicode positions in the released blocks across emphasis, breaks and repeated whitespace', () => {
+        expect(readerAnchor([{ kind: 'p', runs: ['🌊  ', { em: 'Wait' }] }, { kind: 'break' },
+            { kind: 'p', runs: ['for me.'] }], 'Wait\n\nfor me')).toEqual({
+            start_block: 0, end_block: 2, start_offset: 3, end_offset: 6,
+        });
+        for (const t of ['again again', 'gone', 'x'.repeat(2001)]) {
+            expect(readerAnchor([{ kind: 'p', runs: [t] }], t.startsWith('x') ? t : 'again')).toBeNull();
+        }
+    });
+    it('refuses cross-book, stale, altered and ambiguous links even for the same quote', () => {
+        expect(questionOwner(id, question, [mark])?.share.quote).toBe('Old quote');
+        expect(questionOwner('other', question, [mark])).toBeUndefined();
+        expect(questionOwner(id, question, [mark, mark])).toBeUndefined();
+        for (const diff of [{ version: 3 }, { scene_id: 'another' }, { release_id: 'another' }, { prompt: 'Other' }]) {
+            expect(questionOwner(id, { ...question, ...diff }, [mark])).toBeUndefined();
+        }
+    });
+    it('validates the feedback envelope and makes retries safe without conflating changes', async () => {
+        const list = { project_id: id, audiences: [], questions: [question] };
+        expect(isReaderList(list)).toBe(true);
+        expect(isReaderList({ ...list, questions: [{ ...question, replies: [{}] }] })).toBe(false);
+        const key = await replyKey(id, reply);
+        expect(await replyKey(id, { ...reply, reader: 3 })).toBe(key);
+        expect(await replyKey(id, { ...reply, text: 'Revised' })).not.toBe(key);
+        expect(await replyKey('other', reply)).not.toBe(key);
+    });
+    it('opens the original thread by Editorialist task and excludes the answer from AI', () => {
+        const thread = [{ kind: 'reader', by: 'Reader 1', file: 'Feedback.md', id: 'key', at: 1, questionId: id,
+            feedbackId: id, text: reply.text, pasted: false, quote: mark.quote, prompt: question.prompt }];
+        const pass = { id, title: 'Pass', author: 'Author', marks: [{ ...mark, thread }] };
+        const saved = readReviewBook(JSON.stringify({ schemaVersion: 1, bookId: id, passes: [pass], current: id }), id);
+        const owner = threadOwner(saved, 'key')!.mark;
+        expect(owner.id).toBe('mark');
+        expect(editorRequest([owner], '').userInput).not.toContain(reply.text);
+        expect(() => editorRequest([owner], 'follow', undefined, 'key')).toThrow();
+    });
+});

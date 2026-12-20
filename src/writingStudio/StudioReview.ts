@@ -12,6 +12,7 @@ import type { StudioBook, StudioScene } from './studioModel';
 import type RadialTimelinePlugin from '../main';
 import { threadDialog } from './threadDialog';
 import { threadOwner } from './threadModel';
+import { readerDialog, readerService } from './readerReview';
 import { aiDialog } from './aiReview';
 import { importWord, wordDialog } from './wordReview';
 
@@ -395,6 +396,29 @@ export class StudioReview extends Component {
         });
     }
 
+    private readerService() {
+        return readerService(this.host.plugin, this.store.id);
+    }
+
+    private async readers(pass: ReviewPass) {
+        const book = this.host.book();
+        const folder = this.host.folder();
+        let owner = pass;
+        const current = () => this.host.enabled() && this.host.book() === book && this.host.folder() === folder &&
+            this.store.pass === owner && this.host.plugin.getActiveBook()?.id === this.store.id && !this.sending;
+        if (!book || !current()) throw new Error(label('sameBook'));
+        await readerDialog(this.app, book, this.ordered(), folder, this.readerService(), {
+            current,
+            unchanged: () => this.store.unchanged(owner),
+            record: async edit => {
+                if (!current()) throw new Error(label('conflict'));
+                await this.update(edit);
+                if (!this.store.pass || this.store.pass.id !== owner.id) throw new Error(label('conflict'));
+                owner = this.store.pass;
+            },
+        });
+    }
+
     private ask(pass: ReviewPass, marks: ReviewMark[], parent?: string) {
         const book = this.host.book();
         if (!book) throw new Error(label('missing'));
@@ -545,6 +569,7 @@ export class StudioReview extends Component {
         const word = line(el);
         const revisions = this.revisions(pass);
         const exportCopy = revisions.word;
+        action(word, 'readers', () => { void this.readers(pass).catch(report); });
         if (revisions.ai) action(word, 'aiEditor', revisions.ai);
         if (exportCopy) action(word, 'wordExport', exportCopy);
         action(word, 'wordReturn', () => importWord(this.host.plugin, this.host.folder()));

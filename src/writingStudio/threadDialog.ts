@@ -18,16 +18,20 @@ export function threadDialog(app: App, pass: ReviewPass, mark: ReviewMark, folde
     let target: HTMLElement | undefined;
     for (const [index, turn] of turns.entries()) {
         const row = list.createDiv();
-        const linked = turn.kind === 'ai' ? turn.id : turn.key;
+        const linked = turn.kind !== 'word' ? turn.id : turn.key;
         if (key === linked || (key && turn.kind === 'word' && turn.relatedKeys?.includes(key)) || (!key && index === turns.length - 1)) target = row;
         const previous = turn.parent ? turns.findIndex(t => t.id === turn.parent) + 1 : 0;
         const date = new Date(turn.at).toLocaleString();
         row.createEl('small', { text: [String(index + 1), previous && label('inReply', { number: previous }), date].filter(Boolean).join(' · ') });
-        if (turn.quote !== mark.quote || turn.prompt !== (turn.kind === 'ai' ? promptLabel(mark) : printedComment(mark, label(mark.kind)))) {
+        if (turn.kind !== 'reader' && (turn.quote !== mark.quote || turn.prompt !== (turn.kind === 'ai' ? promptLabel(mark) : printedComment(mark, label(mark.kind))))) {
             const original = row.createEl('details');
             original.createEl('summary', { text: label('threadOriginal') });
             if (turn.quote) original.createEl('blockquote', { text: turn.quote });
             original.createEl('p', { text: turn.prompt });
+        }
+        if (turn.kind === 'reader') {
+            if (turn.quote !== mark.quote) row.createEl('blockquote', { text: turn.quote });
+            row.createEl('p', { text: turn.prompt });
         }
         if (turn.kind === 'ai' && turn.question) row.createEl('p', { text: turn.question });
         row.createEl('strong', { text: turn.by });
@@ -43,7 +47,7 @@ export function threadDialog(app: App, pass: ReviewPass, mark: ReviewMark, folde
                 void bridge.replyToWord(folder, turn.batch, turn.key).then(() => modal.close()).catch(report);
             }, true);
         } else {
-            if (!isClosed(mark) && mark.kind !== 'reference') action(buttons, 'followAI', () => {
+            if (turn.kind === 'ai' && !isClosed(mark) && mark.kind !== 'reference') action(buttons, 'followAI', () => {
                 try { follow(turn.id); modal.close(); } catch (error) { report(error); }
             }, true);
             action(buttons, 'source', () => {

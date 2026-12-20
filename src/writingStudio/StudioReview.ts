@@ -452,6 +452,7 @@ export class StudioReview extends Component {
             const pass = this.store.pass;
             if (pass) void this.readers(pass, undefined, true).catch(report);
         };
+        setIcon(button, 'messages-square');
         this.alertButton = button;
         this.showUnread(this.unread);
     }
@@ -464,7 +465,13 @@ export class StudioReview extends Component {
         this.unread = count;
         if (this.alertButton) {
             this.alertButton.toggle(count > 0);
-            this.alertButton.setText(count ? label('readerNewInbox', { count }) : '');
+            if (count) {
+                const name = label('readerNewInbox', { count });
+                const badge = this.alertButton.querySelector('span') ?? this.alertButton.createSpan();
+                badge.setText(String(count));
+                setAccessibleLabel(this.alertButton, name);
+                setTooltip(this.alertButton, name);
+            }
         }
         this.feedbackLabel?.setText(count ? label('feedbackCount', { count }) : label('getFeedback'));
         this.feedbackLabel?.toggleClass('ert-reader-new', count > 0);

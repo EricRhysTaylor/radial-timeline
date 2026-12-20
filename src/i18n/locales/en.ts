@@ -7603,6 +7603,7 @@ export const en = {
             'readerNew': 'New',
             'readerUnread': 'Community readers · {{count}} new',
             'readerNewInbox': 'Reader feedback · {{count}} new',
+            'reviewPanel': 'Review and scene details',
             'readerSeen': 'Mark read',
             'readerSeenFailed': 'Imported. Reopen Reader feedback to check the latest replies and mark them read.',
             'readerInbox': 'Reader feedback ({{count}})',

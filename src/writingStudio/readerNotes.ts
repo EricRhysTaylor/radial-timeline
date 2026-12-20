@@ -1,20 +1,43 @@
 import { sceneBlockText, type SceneBlock } from '../communityShare/sceneReleaseText';
 import type { ReviewMark } from './reviewModel';
 
-type Audience = { release_id: string; count: number; revision: string };
-export type Reply = { id: string; reader: number; pasted: boolean; text: string };
-export type Question = { id: string; scene_id: string; release_id: string; version: number; prompt: string; replies: Reply[] };
+type Person = { id: string; handle: string };
+type Audience = { release_id: string; people: Person[]; revision: string };
+export type Reply = {
+    id: string; handle: string; pasted: boolean; text: string; prompt: string;
+    parent_id: string | null; revision: string | null; waiting: string | null;
+};
+export type Question = { id: string; scene_id: string; release_id: string; version: number; prompt: string; recipients: string[]; replies: Reply[] };
 export type ReaderList = { project_id: string; audiences: Audience[]; questions: Question[] };
 
 export function isReaderList(input: unknown): input is ReaderList {
     const data = input as ReaderList;
     const id = (v: string) => typeof v === 'string' && /^[a-f0-9-]{36}$/i.test(v);
-    const positive = (n: number) => Number.isSafeInteger(n) && n > 0;
+    const revision = (v: string) => typeof v === 'string' && /^[a-f0-9]{32}$/.test(v);
+    const text = (v: string) => typeof v === 'string' && !!v.trim();
     return !!data && id(data.project_id) && Array.isArray(data.audiences) && Array.isArray(data.questions)
-        && data.audiences.every(a => a && id(a.release_id) && positive(a.count) && typeof a.revision === 'string' && /^[a-f0-9]{32}$/.test(a.revision))
-        && data.questions.every(q => q && id(q.id) && id(q.release_id) && typeof q.scene_id === 'string' && positive(q.version)
-            && typeof q.prompt === 'string' && Array.isArray(q.replies) && q.replies.every(r => r && id(r.id) && positive(r.reader)
-                && typeof r.pasted === 'boolean' && typeof r.text === 'string' && !!r.text.trim()));
+        && data.audiences.every(a => a && id(a.release_id) && revision(a.revision) && Array.isArray(a.people)
+            && a.people.length && a.people.every(p => p && id(p.id) && text(p.handle))
+            && new Set(a.people.map(p => p.id)).size === a.people.length
+            && new Set(a.people.map(p => p.handle)).size === a.people.length)
+        && data.questions.every(q => q && id(q.id) && id(q.release_id) && text(q.scene_id) && Number.isSafeInteger(q.version)
+            && q.version > 0 && text(q.prompt) && Array.isArray(q.recipients) && q.recipients.every(text)
+            && Array.isArray(q.replies) && q.replies.every(r => r && id(r.id) && text(r.handle) && q.recipients.includes(r.handle)
+                && text(r.text) && text(r.prompt) && typeof r.pasted === 'boolean' && (r.parent_id === null || id(r.parent_id))
+                && (r.revision === null || revision(r.revision)) && (r.waiting === null || text(r.waiting))));
+}
+
+// Only the checked project reader keys go on the wire. Each row owns its selection.
+export function chosenReaders(people: Person[], selected: string[]) {
+    if (!selected.length || new Set(selected).size !== selected.length ||
+        selected.some(key => !people.some(person => person.id === key))) return null;
+    return [...selected];
+}
+
+export function followRequest(project: string, question: Question, reply: Reply, prompt: string) {
+    if (!question.replies.includes(reply) || !reply.revision || reply.waiting || !prompt.trim() || [...prompt.trim()].length > 500) return null;
+    return { action: 'studio_follow', project_id: project, question_id: question.id, parent_id: reply.id,
+        revision: reply.revision, prompt: prompt.trim() };
 }
 
 // Match whitespace as displayed but count original Unicode code points.

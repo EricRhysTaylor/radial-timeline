@@ -6,7 +6,7 @@ import { isClosed, type ReviewMark, type ReviewPass } from './reviewModel';
 import { editorialist, label, report } from './reviewStore';
 
 export function threadDialog(app: App, pass: ReviewPass, mark: ReviewMark, folder: string,
-    key: string | undefined, follow: (id: string) => void) {
+    key: string | undefined, follow: (id: string) => void, askReader: (id: string) => Promise<void>) {
     const modal = new ReviewDialog(app, 'thread');
     const el = modal.contentEl;
     el.createEl('small', { text: pass.title + ' · ' + pass.author });
@@ -47,6 +47,21 @@ export function threadDialog(app: App, pass: ReviewPass, mark: ReviewMark, folde
                 void bridge.replyToWord(folder, turn.batch, turn.key).then(() => modal.close()).catch(report);
             }, true);
         } else {
+            if (turn.kind === 'reader') {
+                if (turn.followUp && !turns.some(t => t.parent === turn.id)) {
+                    row.createEl('strong', { text: label('readerSent') });
+                    row.createEl('p', { text: turn.followUp });
+                    row.appendChild(buttons);
+                } else if (!turn.followUp) {
+                    const followButton = action(buttons, 'readerFollow', () => {
+                        followButton.disabled = true;
+                        void askReader(turn.id).then(() => modal.close()).catch(error => {
+                            followButton.disabled = false;
+                            report(error);
+                        });
+                    }, true);
+                }
+            }
             if (turn.kind === 'ai' && !isClosed(mark) && mark.kind !== 'reference') action(buttons, 'followAI', () => {
                 try { follow(turn.id); modal.close(); } catch (error) { report(error); }
             }, true);

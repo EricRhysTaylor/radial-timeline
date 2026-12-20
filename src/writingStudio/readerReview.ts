@@ -5,7 +5,7 @@ import { readSceneReleaseDraft } from '../communityShare/sceneReleaseVault';
 import { action, ReviewDialog } from './reviewDialogs';
 import { editorialist, label, report } from './reviewStore';
 import { notePicker, promptLabel } from './notePicker';
-import { isReaderList, questionOwner, readerAnchor, replyKey, type ReaderList } from './readerNotes';
+import { chosenReaders, followRequest, isReaderList, questionOwner, readerAnchor, replyKey, type ReaderList } from './readerNotes';
 import { isClosed, type ReviewMark, type StudioFeedback } from './reviewModel';
 import type { StudioBook } from './studioModel';
 import type { Turn } from './threadModel';
@@ -14,14 +14,14 @@ export function readerService(plugin: RadialTimelinePlugin, id: string) {
     const book = { id };
     return {
         status: () => fetchSceneReleaseStatus(plugin, book),
-        list: () => postSceneRelease(plugin, book, { action: 'studio_list' }, isReaderList),
+        list: () => postSceneRelease(plugin, book, { action: 'studio_pick' }, isReaderList),
         write: (body: Record<string, unknown>) => postSceneRelease(plugin, book, body,
             (value): value is { ok: true } => (value as { ok?: boolean })?.ok === true),
     };
 }
 
 type Service = ReturnType<typeof readerService>;
-type Guard = {
+export type Guard = {
     current(): boolean;
     unchanged(): Promise<boolean>;
     record(edit: (marks: ReviewMark[]) => void): Promise<void>;
@@ -39,7 +39,7 @@ export async function readerDialog(app: App, book: StudioBook, marks: ReviewMark
         const releases = status.releases.filter(r => r.scene_id === mark.sceneId && !r.hidden);
         const release = releases.length === 1 ? releases[0] : undefined;
         const audience = data.audiences.find(a => a.release_id === release?.id);
-        return release && audience && audience.count === release.readers ? { release, audience } : null;
+        return release && audience && audience.people.length === release.readers ? { release, audience } : null;
     }
     const eligible = marks.filter(mark => !isClosed(mark) && mark.quote && mark.kind !== 'reference' && releaseFor(mark) &&
         !data.questions.some(q => questionOwner(data.project_id, q, marks)?.mark === mark));
@@ -62,7 +62,7 @@ export async function readerDialog(app: App, book: StudioBook, marks: ReviewMark
         const draft = await readSceneReleaseDraft(app, scene.path);
         const anchor = draft.hash === release.text_hash && readerAnchor(draft.blocks, mark.quote);
         if (!anchor) throw new Error(label('readerChanged'));
-        return { title: scene.title, count: audience.count, mark, wire: {
+        return { title: scene.title, people: audience.people, mark, wire: {
             release_id: release.id, scene_id: mark.sceneId, version: release.version,
             revision: audience.revision, ...anchor,
         } };
@@ -77,21 +77,36 @@ export async function readerDialog(app: App, book: StudioBook, marks: ReviewMark
         const confirm = new ReviewDialog(app, 'readerPreview');
         confirm.contentEl.createEl('p', { text: label('readerInfo') });
         const list = confirm.contentEl.createDiv({ cls: 'ert-review-thread' });
-        const fields = ready.map(({ mark, title, count, wire }) => {
+        const fields = ready.map(({ mark, title, people, wire }) => {
             const row = list.createDiv();
-            row.createEl('strong', { text: label('readerAudience', { title, count, version: wire.version }) });
+            row.createEl('strong', { text: label('readerAudience', { title, count: people.length, version: wire.version }) });
             row.createEl('blockquote', { text: mark.quote });
             const field = row.createEl('label', { cls: 'ert-review-field' });
             field.createSpan({ text: label('readerWording') });
             const input = field.createEl('textarea');
             input.value = promptLabel(mark);
-            return input;
+            const recipients = row.createDiv({ cls: 'ert-review-preview' });
+            recipients.createEl('strong', { text: label('readerChoose') });
+            const choices = people.map(person => {
+                const choice = recipients.createEl('label');
+                const box = choice.createEl('input', { type: 'checkbox' });
+                choice.createSpan({ text: '@' + person.handle });
+                return { box, person };
+            });
+            const selectedPeople = () => choices.filter(c => c.box.checked).map(c => c.person);
+            return { input, choices, selectedPeople };
         });
-        confirm.controls('readerPost', async () => {
-            const items = ready.map(({ wire }, i) => ({ ...wire, id: crypto.randomUUID(), prompt: fields[i].value.trim() }));
+        const summary = confirm.contentEl.createDiv();
+        const post = confirm.controls('readerPost', async () => {
+            const items = ready.map(({ wire, people }, i) => {
+                const keys = chosenReaders(people, fields[i].selectedPeople().map(p => p.id));
+                if (!keys) throw new Error(label('readerChoose'));
+                return { ...wire, id: crypto.randomUUID(), prompt: fields[i].input.value.trim(), recipient_ids: keys };
+            });
             if (items.some(item => !item.prompt || [...item.prompt].length > 500)) throw new Error(label('readerLimit'));
-            const unlock = () => { for (const field of fields) field.disabled = false; };
-            for (const field of fields) field.disabled = true;
+            const inputs = fields.flatMap(f => [f.input, ...f.choices.map(c => c.box)]);
+            const unlock = () => { for (const field of inputs) field.disabled = false; };
+            for (const field of inputs) field.disabled = true;
             try {
                 await Promise.all(selected.map(prepare));
                 if (!confirm.contentEl.isConnected) return;
@@ -113,9 +128,60 @@ export async function readerDialog(app: App, book: StudioBook, marks: ReviewMark
                 new Notice(label('readerShared'));
             } finally { unlock(); }
         });
+        const refresh = () => {
+            const missing = fields.filter(f => !f.selectedPeople().length).length;
+            post.disabled = missing > 0;
+            summary.setText(missing ? label('readerMissing', { count: missing }) :
+                label('readerReady', { count: new Set(fields.flatMap(f => f.selectedPeople().map(p => p.id))).size }));
+        };
+        for (const field of fields) for (const { box } of field.choices) box.onchange = refresh;
+        refresh();
         confirm.open();
     });
     picker.update();
+    modal.open();
+}
+
+export async function followDialog(app: App, marks: ReviewMark[], mark: ReviewMark, id: string, service: Service, guard: Guard) {
+    const turn = mark.thread?.find(t => t.id === id);
+    if (turn?.kind !== 'reader') throw new Error(label('readerStale'));
+    await check(guard);
+    const data = await service.list();
+    const q = data.questions.find(entry => entry.id === turn.questionId);
+    const reply = q?.replies.find(entry => entry.id === turn.feedbackId);
+    if (!q || !reply || questionOwner(data.project_id, q, marks)?.mark !== mark ||
+        await replyKey(q.id, reply) !== turn.id || !reply.revision || reply.waiting || !guard.current()) {
+        throw new Error(label('readerUnavailable'));
+    }
+    const modal = new ReviewDialog(app, 'readerFollow');
+    const el = modal.contentEl;
+    el.createEl('strong', { text: label('readerOnly', { name: '@' + reply.handle }) });
+    el.createEl('blockquote', { text: turn.quote });
+    el.createEl('p', { text: reply.prompt });
+    el.createEl('strong', { text: '@' + reply.handle });
+    el.createEl('p', { text: reply.text });
+    el.createEl('small', { text: label('readerPrivacy') });
+    const field = el.createEl('label', { cls: 'ert-review-field' });
+    field.createSpan({ text: label('readerPrivate') });
+    const input = field.createEl('textarea');
+    const send = modal.controls('readerSend', async () => {
+        const request = followRequest(data.project_id, q, reply, input.value);
+        if (!request) throw new Error(label('readerLimit'));
+        input.disabled = true;
+        try {
+            await check(guard);
+            if (!el.isConnected) return;
+            await service.write(request);
+            await guard.record(all => {
+                const saved = all.find(m => m.id === mark.id)?.thread?.find(t => t.id === turn.id);
+                if (saved?.kind !== 'reader') throw new Error(label('conflict'));
+                saved.followUp = request.prompt;
+            });
+            new Notice(label('readerPosted'));
+        } finally { input.disabled = false; }
+    });
+    send.disabled = true;
+    input.oninput = () => { send.disabled = !input.value.trim() || [...input.value.trim()].length > 500; };
     modal.open();
 }
 
@@ -133,25 +199,33 @@ async function answers(app: App, book: StudioBook, marks: ReviewMark[], folder: 
         row.createEl('small', { text: scene?.title ?? label('missing') });
         if (owner) row.createEl('blockquote', { text: owner.share.quote });
         row.createEl('strong', { text: q.prompt });
+        row.createEl('small', { text: q.recipients.length ? label('readerVisible', {
+            names: q.recipients.map(name => '@' + name).join(', '),
+        }) : label('readerRevoked') });
         if (!owner || !scene) row.createEl('p', { text: label('readerNoLink') });
         else if (!q.replies.length) row.createEl('p', { text: label('readerWait') });
         else for (const reply of q.replies) {
             const { mark, share } = owner;
             const id = await replyKey(q.id, reply);
             const saved = mark.thread?.some(t => t.id === id);
-            const by = label('readerName', { number: reply.reader }) + (reply.pasted ? ' · ' + label('readerPasted') : '');
+            const by = '@' + reply.handle + (reply.pasted ? ' · ' + label('readerPasted') : '');
             const line = row.createEl('label', { cls: 'ert-review-field' });
             const name = line.createDiv();
             const box = name.createEl('input', { type: 'checkbox' });
             box.disabled = !!saved;
             name.createSpan({ text: by + (saved ? ' · ' + label('readerKept') : '') });
+            if (reply.parent_id) line.createEl('strong', { text: reply.prompt });
             line.createSpan({ text: reply.text });
+            if (reply.waiting) line.createEl('small', { text: label('readerSent') + ' · ' + reply.waiting });
+            const parents = mark.thread?.filter(t => t.kind === 'reader' && t.questionId === q.id && t.feedbackId === reply.parent_id);
+            const prior = parents?.find(t => t.kind === 'reader' && t.followUp === reply.prompt) ??
+                (parents?.length === 1 ? parents[0] : undefined);
             choices.push({ box, mark, item: {
-                id, kind: 'comment', quote: share.quote, note: share.prompt, tags: [], replacement: '',
+                id, kind: 'comment', quote: share.quote, note: reply.prompt, tags: [], replacement: '',
                 path: scene.path, sceneId: q.scene_id, answer: by + ' · ' + reply.text,
             }, turn: {
-                id, kind: 'reader', by, quote: share.quote, prompt: share.prompt, questionId: q.id, feedbackId: reply.id,
-                pasted: reply.pasted, text: reply.text, at: Date.now(), file: '',
+                id, kind: 'reader', by, quote: share.quote, prompt: reply.prompt, parent: prior?.id, questionId: q.id, feedbackId: reply.id,
+                followUp: reply.waiting ?? undefined, pasted: reply.pasted, text: reply.text, at: Date.now(), file: '',
             } });
         }
         action(row.createDiv({ cls: 'ert-review-actions' }), 'readerRemove', () => {
@@ -174,7 +248,8 @@ async function answers(app: App, book: StudioBook, marks: ReviewMark[], folder: 
         const fresh = await service.list();
         if (!chosen.length || data.project_id !== fresh.project_id || chosen.some(({ mark, turn }) =>
             !fresh.questions.some(q => q.id === turn.questionId && questionOwner(data.project_id, q, marks)?.mark === mark &&
-                q.replies.some(r => r.id === turn.feedbackId && r.text === turn.text && r.pasted === turn.pasted)))) {
+                q.replies.some(r => r.id === turn.feedbackId && r.text === turn.text && r.pasted === turn.pasted &&
+                    r.prompt === turn.prompt && ('@' + r.handle + (r.pasted ? ' · ' + label('readerPasted') : '')) === turn.by)))) {
             throw new Error(label('readerStale'));
         }
         await check(guard);
@@ -184,6 +259,11 @@ async function answers(app: App, book: StudioBook, marks: ReviewMark[], folder: 
                 const owner = all.find(m => m.id === mark.id);
                 if (!owner) throw new Error(label('conflict'));
                 const thread = owner.thread ??= [];
+                if (turn.parent) {
+                    const parent = thread.find(t => t.id === turn.parent);
+                    if (parent?.kind !== 'reader' || (parent.followUp && parent.followUp !== turn.prompt)) throw new Error(label('readerStale'));
+                    parent.followUp = turn.prompt;
+                }
                 if (!thread.some(t => t.id === turn.id)) thread.push({ ...turn, file: receipt.key });
             }
         });

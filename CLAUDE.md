@@ -68,13 +68,16 @@ fixed address: `ericrhystaylor+rt-qa@gmail.com`.
 
 ## Git Workflow
 
-- Work directly on `main`. Do NOT create feature branches — committing
-  to a new branch breaks the auto-backup push (a fresh branch has no
-  `origin` upstream) and adds friction for a solo, main-only repo.
-- After a self-contained, verified change, **commit AND push to
-  `origin/main` without asking.** Pushing is the default, not an
-  opt-in. (The auto-backup script pushes the current branch to its
-  upstream; on `main` that always works.)
+- **Work in rounds, on a branch** (Eric, 2026-12-20; `Command Center/Decisions/2026-12-20 Work rounds, outside reviews at the release queue.md`).
+  - A round is half a day or a day of work on one feature, on your own branch, such as `claude/<date>-<topic>`.
+  - Give the branch its own upstream at once: `git push -u origin <branch>`. The auto-backup then pushes it like any branch.
+  - No outside reviews during the round. Your own tests and the realistic check still run.
+- **A round reaches `main` only when Eric moves it to the release queue.** Say when your round is ready and ask him; never move it yourself.
+  - Moving it starts two outside reviews of the whole round: a fresh Claude `/code-review high`, and a reviewer from another provider.
+  - The reviewer re-checks the fixes once. Then the round merges with a `Reviewed by:` line naming both reviewers.
+  - Docs-only changes need no outside review.
+- After a self-contained, verified change, **commit AND push to your
+  branch without asking.** Pushing is the default, not an opt-in.
 - **NEVER ask whether to commit or push.** Do not ask "want me to
   commit now or wait?", "should I commit?", or any variant. After a
   verified change, commit and push — no confirmation question. This

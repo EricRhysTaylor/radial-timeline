@@ -24,10 +24,31 @@ still runs in two phases:
    `src/manifest.json` / `manifest.json` / `versions.json`.
 2. Generates a changelog (or uses `docs/releases/draft-for-release-<v>.md`
    if present), updates the embedded release-notes bundle.
-3. Commits, tags `<version>`, pushes code and tag.
+3. Commits, then builds `./release` for the new version (the push gates'
+   compliance check compares it with `manifest.json`), pushes main, and only
+   then tags `<version>` and pushes the tag.
 4. Creates a **draft** GitHub release and opens it in the browser.
 
 → You edit the release notes on GitHub, save the draft (do not publish).
+
+If Phase 1 stops after the version bump is committed (a gate fails on the
+main push, `gh` is signed out), fix the cause and run `npm run release`
+again: it sees the committed bump with no release on GitHub and picks up
+where it stopped, skipping the steps already done.
+
+### Answers as flags (agents, no terminal)
+
+Each question can be answered on the command line instead:
+
+- `npm run release -- --version 9.3.0` starts that release (and says no to
+  repairing the published current version), or picks up its stopped Phase 1.
+- `npm run release -- --finish` publishes the waiting draft.
+- `npm run release -- --repair` repairs the published current version.
+
+With no terminal and no flag for a question, the script stops with exit
+code 1 and changes nothing. Before, it exited 0 having done nothing. Only
+`y` is yes: any other answer to "Finish and PUBLISH" stops the run instead
+of going on to a new version.
 
 ### Phase 2 — finish (run `npm run release` again)
 

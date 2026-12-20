@@ -355,3 +355,12 @@ if (shouldRecord) {
 } else {
   console.log('[audit] Not recording (--no-record). Report saved locally only.');
 }
+
+// The gates ran with --continue so the report lists every result, but a failed
+// gate must still fail the audit: the release preflight runs this audit and
+// used to carry on past a failure it never saw.
+const failedGates = gates.filter(item => item.status === 'Fail');
+if (failedGates.length > 0) {
+  console.error(`[audit] ${failedGates.length} gate(s) failed: ${failedGates.map(item => item.name).join(', ')}`);
+  process.exitCode = 1;
+}

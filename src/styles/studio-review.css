@@ -18,8 +18,8 @@
 
 .ert-studio__prose::highlight(ert-studio-mark),
 .ert-studio__prose *::highlight(ert-studio-mark) {
-  background-color: var(--text-highlight-bg);
-  text-decoration: underline;
+  background-color: color-mix(in srgb, var(--text-accent) 22%, transparent);
+  text-decoration: none;
 }
 
 .ert-review-pins {

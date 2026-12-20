@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { cascade, cascadeNode, modalChain, type CascadeNode } from '../../tests/helpers/cssCascade';
 
 const FILES = readdirSync(__dirname, { recursive: true }).filter(file => file.endsWith('.css'));
+const readCss = (file: string) => readFileSync(resolve(__dirname, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
 const settingsRoot = (): CascadeNode[] => [
     cascadeNode('html'),
@@ -16,14 +17,20 @@ const settingsRoot = (): CascadeNode[] => [
 
 describe('Community CSS compatibility across all plugin styles', () => {
     it.each(FILES)('%s avoids the flagged selectors and declarations', file => {
-        const css = readFileSync(resolve(__dirname, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-        const findings = css.split('\n').filter(line =>
+        const findings = readCss(file).split('\n').filter(line =>
             /:has\(|\b(?:column-gap|clip-path|text-decoration-color)\s*:|display:\s*contents\b|text-decoration:\s*underline\s+var\(/i.test(line));
         expect(findings).toEqual([]);
     });
 });
 
 describe('Review panel and scene header', () => {
+    it('marks reviewed prose with a soft accent wash and no underline', () => {
+        // cssCascade does not match pseudo-elements.
+        const mark = readCss('studio-review.css').match(/::highlight\(ert-studio-mark\)\s*\{([^}]*)\}/)?.[1];
+        expect(mark).toContain('background-color: color-mix(in srgb, var(--text-accent) 22%, transparent);');
+        expect(mark).toContain('text-decoration: none;');
+    });
+
     it('keeps the theme’s choice of underline for character names and tints it faintly at rest', () => {
         const name = [cascadeNode('div', 'ert-reference-people'), cascadeNode('a', 'internal-link')];
         expect(cascade(name, ['color', 'text-decoration', 'text-underline-offset']).won).toMatchObject({
@@ -44,6 +51,10 @@ describe('Review panel and scene header', () => {
         expect(check).toMatchObject({ background: 'var(--ert-time-stripes)', width: '22px', height: '10px' });
         expect(check.mask).toContain('M0 0H15L22 5L15 10H0Z');
         expect(over).toMatchObject({ background: 'var(--text-error)', mask: check.mask });
+    });
+
+    it('keeps the arrow pointing the same way as the meter in both text directions', () => {
+        expect(readCss('scene-time-header.css')).not.toMatch(/\.ert-scene-time__past:dir\(/);
     });
 
     it('lets the review card fill the sidebar only when it has a footer', () => {

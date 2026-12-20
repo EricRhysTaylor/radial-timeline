@@ -55,7 +55,6 @@
     background: var(--ert-time-stripes);
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 10'%3E%3Cpath d='M0 0H15L22 5L15 10H0Z'/%3E%3C/svg%3E") center / contain no-repeat;
 }
-.ert-scene-time__past:dir(rtl) { transform: scaleX(-1); }
 .ert-time-over .ert-scene-time__past { background: var(--text-error); }
 
 .ert-scene-time__end,

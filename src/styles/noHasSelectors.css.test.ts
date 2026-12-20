@@ -56,14 +56,15 @@ describe('Review panel and scene header', () => {
     it('keeps the arrow pointing the same way as the meter in both text directions', () => {
         // No selector for the arrow may name a text direction, however it is spelled.
         expect(readCss('scene-time-header.css'))
-            .not.toMatch(/(?:dir|rtl)[^{}]*\.ert-scene-time__past|\.ert-scene-time__past[^{}]*(?:dir|rtl)/i);
+            .not.toMatch(/(?:dir|rtl|ltr)[^{}]*\.ert-scene-time__past|\.ert-scene-time__past[^{}]*(?:dir|rtl|ltr)/i);
         for (const state of ['ert-time-over-provisional', 'ert-time-over']) {
             const arrow = cascade([
-                cascadeNode('div', 'view-header'),
+                cascadeNode('div', 'view-header', 'ert-has-scene-time'),
                 cascadeNode('span', 'ert-scene-time', state),
                 cascadeNode('span', 'ert-scene-time__past'),
-            ], ['transform']).won;
-            expect(arrow.transform).toBeUndefined();
+            ], ['transform']);
+            expect(arrow.won.transform).toBeUndefined();
+            expect(arrow.undecided).toEqual([]);
         }
     });
 

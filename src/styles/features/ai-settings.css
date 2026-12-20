@@ -297,6 +297,11 @@
   overflow-wrap: anywhere;
 }
 
+.ert-ui.ert-scope--settings .ert-ai-inquiry-tests caption {
+  padding-bottom: var(--ert-gap-sm);
+  text-align: start;
+}
+
 .ert-ui.ert-scope--settings .ert-ai-inquiry-tests th:first-child {
   text-align: start;
 }

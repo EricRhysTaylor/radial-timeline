@@ -4,9 +4,8 @@ import { inquiryResults } from '../../ai/certification/inquiryResults';
 
 /** Reading these sample results never requires a key or an open manuscript. */
 export function renderInquiryChecks(parent: HTMLElement): void {
-    parent.createDiv({ cls: 'setting-item-description', text: t('settings.ai.panel.inquiryTestIntro') });
-    const table = parent.createEl('table', { cls: 'ert-ai-inquiry-tests',
-        attr: { 'aria-label': t('settings.ai.panel.inquiryTests') } });
+    const table = parent.createEl('table', { cls: 'ert-ai-inquiry-tests' });
+    table.createEl('caption', { cls: 'setting-item-description', text: t('settings.ai.panel.inquiryTestIntro') });
     const header = table.createEl('thead').createEl('tr');
     for (const text of [t('settings.ai.modelOverride.name'), t('settings.ai.panel.inquiryTestThreads'),
         t('settings.ai.panel.inquiryTestDate'), t('settings.ai.panel.inquiryTestCost')]) {

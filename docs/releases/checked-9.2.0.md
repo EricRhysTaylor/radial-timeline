@@ -1,6 +1,6 @@
 # 9.2.0 release verification
 
-**Draft, not approved.** Prepared from main at `d99c6bf28` (9.1.0..d99c6bf28). Codex's open AI pull requests (#222–#224, #226–#229, #231–#233) are not in this candidate yet; each gets its own line when it merges.
+**Draft, not approved.** Released from main as it stands (9.1.0..9a6af6ffd), on Eric's word, 2026-12-19: "Release from main". Codex's open pull requests (#222–#224, #226–#229, #231–#241) are not in 9.2.0; they go in the next release.
 
 Paths are relative to the Radial Timeline LLC folder. Captures are Obsidian Test 1.15.1, dark theme, on copies in `Demo Vaults/Testing Vaults/2026-12-19 9.2.0 release`, with main's build at `d99c6bf28`. No production vault was used.
 
@@ -26,7 +26,12 @@ Reviewed by: a fresh reviewer on 9.1.0..d99c6bf28 (the code-review skill could n
 
 ## One-way doors
 
-PENDING: the release check prints the doors. Expected: Writing Studio writes `Radial Timeline/Reviews/<book>.json`; Begin revisions adds review blocks to scene notes through Editorialist; Create Word copy writes a .docx in the export folder; on first start 9.2.0 rewrites settings copies made by 9.1.0 in Radial Timeline/Recover/Settings without the Community connection and writing sessions.
+One-way doors: The plugin changing an author's files (the release check flags src/writingStudio/reviewStore.ts). What 9.2.0 writes, all tested on copies of Pride & Prejudice (61 scenes) in Demo Vaults/Testing Vaults/2026-12-19 9.2.0 release and 2026-12-19 Studio second review, in Obsidian Test:
+- Writing Studio creates and updates one review file per book, `Radial Timeline/Reviews/<book>.json`, in the plugin's own folder. It never writes scene notes. Pictures: 1 Studio review.png, E2 Send preview.png.
+- Begin revisions hands the chosen notes to Editorialist, which adds review blocks to those scene notes. Only the notes the author checks in the send preview go. Pictures: E3–E6, 3-begin-revisions-preview.png, 4-editorialist-after-begin-revisions.png.
+- Create Word copy writes a new .docx in the export folder (`Studio review (2).docx` in the test) and never replaces an earlier one. Picture: 2 Export for Word.png.
+- On first start, 9.2.0 rewrites settings copies made by 9.1.0 in `Radial Timeline/Recover/Settings`, taking out the Community connection and writing sessions; data.json and newer copies are unchanged, and it skips while the settings can't be read. Pictures: F4 Restore confirm.png, F4 Restored.png.
+Nothing in 9.2.0 renames or deletes an author's notes.
 
 ## Depends on
 

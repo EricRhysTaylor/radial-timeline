@@ -91,7 +91,8 @@ describe('the model the author chose, and its feature certification', () => {
         const client = new AIClient(plugin);
         for (const feature of [...Object.keys(FEATURE_REQUIRED_CAPABILITIES), 'Onboarding']) {
             const isEditorial = ['PulseAnalysis', 'InquiryMode', 'Gossamer'].includes(feature);
-            const expected = isEditorial ? editorial : feature === 'Onboarding' ? onboarding : utility;
+            const expected = feature === 'InquiryMode' && provider === 'google' ? 'gemini-4-hydrogen'
+                : isEditorial ? editorial : feature === 'Onboarding' ? onboarding : utility;
             const requiredCapabilities = feature === 'Onboarding' ? ['jsonStrict' as const]
                 : [...FEATURE_REQUIRED_CAPABILITIES[feature as keyof typeof FEATURE_REQUIRED_CAPABILITIES]];
             expect(resolveConfiguredSelection(settings, { feature })?.model.id, feature).toBe(expected);
@@ -127,6 +128,26 @@ describe('the model the author chose, and its feature certification', () => {
             }
         }
         expect(settings.modelPolicy).toEqual({ type: 'latestStable' });
+    });
+
+    it('preserves the paid receipt and rejects an unfinished manual Carbon answer without retry', async () => {
+        const plugin = makePlugin('gemini-4-carbon');
+        plugin.settings.aiSettings!.provider = 'google';
+        plugin.settings.aiSettings!.privacy.allowProviderSnapshot = false;
+        const client = new AIClient(plugin);
+        const usageMetadata = { promptTokenCount: 14722, candidatesTokenCount: 32768, totalTokenCount: 47490 };
+        send.mockResolvedValue(reply({ usageMetadata, candidates: [{
+            finishReason: 'CONTINUATION', content: { parts: [{ text: '{"ok":' }] }
+        }] }));
+        const result = await client.run({
+            ...gossamer, feature: 'InquiryMode', requiredCapabilities: [...FEATURE_REQUIRED_CAPABILITIES.InquiryMode],
+            bypassProviderReuse: true, overrides: { reasoningDepth: 'deep' }
+        });
+        expect(send).toHaveBeenCalledTimes(1);
+        expect(result.aiStatus).toBe('rejected');
+        expect(result.aiReason).not.toBe('truncated');
+        expect(result.error).toContain('No follow-up');
+        expect(result.responseData).toMatchObject({ usageMetadata });
     });
 
     it.each([

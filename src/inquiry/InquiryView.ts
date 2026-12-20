@@ -1,4 +1,4 @@
-import { previewPrice, previewRun, renderRunLine } from '../ai/cost/runPreview';
+import { previewAmount, previewPrice, previewRun, renderRunLine } from '../ai/cost/runPreview';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { openSettingsTab } from '../utils/obsidianInternals';
 import { sleep } from '../utils/sleep';
@@ -5888,7 +5888,12 @@ export class InquiryView extends ItemView {
             const price = preview?.local ? t('ui.runPreview.localCost') : this.getPreviewCostValue(undefined, undefined, true);
             const accepted = await confirmWithErtModal(this.app, {
                 title: t('ui.runPreview.ask'),
-                message: preview ? parent => renderRunLine(parent, preview, { price }) : identity + ' · ' + price,
+                message: preview ? parent => {
+                    renderRunLine(parent, preview, { price });
+                    if (preview.modelId === 'gemini-4-carbon') {
+                        parent.createEl('p', { text: t('ui.runPreview.carbonInquiryWarning') });
+                    }
+                } : identity + ' · ' + price,
                 confirmText: t('ui.runPreview.run'), cancelText: t('common.cancel')
             });
             if (!accepted) return { kind: 'not-run', reason: t('common.cancel') };
@@ -10956,17 +10961,19 @@ export class InquiryView extends ItemView {
             const cost = inquiryPreviewCost(engine.provider, engine.modelId, inputEstimate.tokens,
                 snapshot.estimate.estimationMethod, learnedOutputTokens, snapshot.estimate.maxOutputTokens,
                 snapshot.estimate.expectedPassCount, cacheReuseRatio);
-            if (upcoming) return previewPrice(cost.cacheReuseRatio > 0 ? cost.cachedCostUSD ?? null : cost.freshCostUSD);
-            const freshLabel = formatExactUsdCost(cost.freshCostUSD);
+            if (upcoming) return cost.cacheReuseRatio > 0
+                ? previewPrice(cost.cachedCostUSD ?? null, cost.cachedRange)
+                : previewPrice(cost.freshCostUSD, cost.freshRange);
+            const freshLabel = previewAmount(cost.freshCostUSD, cost.freshRange);
             const cachedLabel = typeof cost.cachedCostUSD === 'number'
-                ? formatExactUsdCost(cost.cachedCostUSD)
+                ? previewAmount(cost.cachedCostUSD, cost.cachedRange)
                 : '—';
             // Disclosure suffix when the underlying input was a local
             // heuristic (not the authoritative provider count). Keeps the
             // user from mistaking the estimate for an exact figure.
             const provenanceSuffix = inputEstimate.source === 'local_estimate' ? ` ${t('ui.inquiryView.previewLocalInputSuffix')}` : '';
             const corpusWasRun = snapshot.corpus.corpusFingerprint === this.state.corpusFingerprint;
-            if (nextRunCanReuseCache) {
+            if (cost.cacheReuseRatio > 0) {
                 return `${t('ui.inquiryView.previewCachedEst', { cached: cachedLabel })}${provenanceSuffix}`;
             }
             return (corpusWasRun

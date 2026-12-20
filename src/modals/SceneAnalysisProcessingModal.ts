@@ -884,7 +884,7 @@ export class SceneAnalysisProcessingModal extends Modal {
             if (this.taskType === 'synopsis' && this.plugin.settings.alsoUpdateSynopsis) {
                 // The second call reads the new Summary.
                 calls.push(...sceneCalls('SummaryRefresh', sizes.map(() => this.synopsisTargetWords * 6),
-                    getSynopsisGenerationWordLimit(this.plugin.settings), modelId));
+                    getSynopsisGenerationWordLimit(this.plugin.settings), modelId, true));
             }
             return calls;
         })];

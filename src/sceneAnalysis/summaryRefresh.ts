@@ -9,6 +9,7 @@
  * never ask for different things or write different results.
  */
 
+import { recordPreview } from '../ai/cost/recordPreview';
 import { Notice, TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import type { AIRunAdvancedContext, AIRunRequest } from '../ai/types';
@@ -171,7 +172,7 @@ export async function requestSynopsis(
 export async function sendSummaryRefreshRequest(
     plugin: RadialTimelinePlugin,
     request: AIRunRequest
-): Promise<{ reply: string; attribution: string; advancedContext?: AIRunAdvancedContext }> {
+): Promise<{ learn: (units: number) => void; reply: string; attribution: string; advancedContext?: AIRunAdvancedContext }> {
     const aiSettings = getCanonicalAiSettings(plugin);
     const selection = resolveConfiguredSelection(aiSettings, { feature: 'SummaryRefresh' });
     const provider = selection?.provider ?? aiSettings.provider;
@@ -185,6 +186,7 @@ export async function sendSummaryRefreshRequest(
         throw new AiCallFailedError(detail, { aiStatus: result.aiStatus, aiReason: result.aiReason });
     }
     return {
+        learn: (units: number) => recordPreview(plugin, request.task === 'SceneSynopsis' ? 'Synopsis' : 'SummaryRefresh', result, units),
         reply: result.content,
         attribution: describeAiRunModel(result.provider, result.modelResolved || result.modelRequested),
         advancedContext: result.advancedContext

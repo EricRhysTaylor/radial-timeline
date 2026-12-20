@@ -72,6 +72,20 @@ describe('selectModel', () => {
         expect(result.model.alias).toBe('claude-haiku-5-5');
     });
 
+    it('holds Carbon only for Google Auto Inquiry and fails closed without Hydrogen', () => {
+        const auto = (feature: string) => ({ provider: 'google' as const, feature,
+            policy: { type: 'latestStable' as const }, requiredCapabilities: [] });
+        for (const feature of ['Inquiry', 'InquiryMode']) {
+            expect(selectModel(BUILTIN_MODELS, auto(feature)).model.id).toBe('gemini-4-hydrogen');
+            expect(() => selectModel(BUILTIN_MODELS.filter(m => m.id !== 'gemini-4-hydrogen'), auto(feature))).toThrow();
+            expect(selectModel(BUILTIN_MODELS, { ...auto(feature), policy: { type: 'pinned', pinnedAlias: 'gemini-4-carbon' } }).model.id)
+                .toBe('gemini-4-carbon');
+        }
+        for (const feature of ['PulseAnalysis', 'Gossamer']) {
+            expect(selectModel(BUILTIN_MODELS, auto(feature)).model.id).toBe('gemini-4-carbon');
+        }
+    });
+
     it('runs a pinned Haiku 5.5 on Gossamer and Inquiry, which its certification passed', () => {
         for (const feature of ['Gossamer', 'InquiryMode']) {
             const result = selectModel(BUILTIN_MODELS, {

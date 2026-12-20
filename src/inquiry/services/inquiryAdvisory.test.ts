@@ -78,7 +78,7 @@ describe('computeInquiryAdvisoryContext', () => {
             scopeLabel: 'B1',
             resolvedEngine: buildResolvedEngine(currentModel, 'Ollama'),
             currentModel,
-            models: [currentModel, getModel('gemini-4-carbon')],
+            models: [currentModel, getModel('gemini-4-carbon'), getModel('gemini-4-hydrogen')],
             estimatedInputTokens: 12000,
             corpusFingerprint: 'fp-reuse',
             corpusFingerprintReused: true,
@@ -88,6 +88,7 @@ describe('computeInquiryAdvisoryContext', () => {
         expect(advisory).not.toBeNull();
         expect(advisory?.recommendation.reasonCode).toBe('cost_reuse_preferred');
         expect(advisory?.recommendation.provider).toBe('google');
+        expect(advisory?.recommendation.modelId).toBe('gemini-4-hydrogen');
         expect(advisory?.recommendation.options).toHaveLength(1);
     });
 
@@ -152,7 +153,7 @@ describe('computeInquiryAdvisoryContext', () => {
             scopeLabel: 'B1',
             resolvedEngine: buildResolvedEngine(currentModel, 'OpenAI'),
             currentModel,
-            models: [currentModel, getModel('gemini-4-carbon')],
+            models: [currentModel, getModel('gemini-4-carbon'), getModel('gemini-4-hydrogen')],
             estimatedInputTokens: 10000,
             corpusFingerprint: 'fp-precision',
             corpusFingerprintReused: false,
@@ -163,6 +164,7 @@ describe('computeInquiryAdvisoryContext', () => {
         expect(advisory).not.toBeNull();
         expect(advisory?.recommendation.reasonCode).toBe('precision_analysis_preferred');
         expect(advisory?.recommendation.provider).toBe('google');
+        expect(advisory?.recommendation.modelId).toBe('gemini-4-hydrogen');
         expect(advisory?.recommendation.options).toHaveLength(1);
     });
 

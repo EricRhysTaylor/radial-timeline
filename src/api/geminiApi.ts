@@ -46,6 +46,7 @@ interface GeminiCandidate {
 }
 
 interface GeminiGenerateSuccess {
+  usageMetadata?: unknown;
   candidates?: GeminiCandidate[];
   promptFeedback?: { blockReason?: string };
 }
@@ -336,6 +337,13 @@ export async function callGeminiApi(
     // Check for finish reasons that indicate incomplete response
     const candidate = success?.candidates?.[0];
     if (candidate?.finishReason) {
+      // A continuation is another billable request. Discard partial JSON and
+      // keep usage for the receipt. Do not enter JSON repair or chunk recovery.
+      if (candidate.finishReason === 'CONTINUATION') {
+        const receipt = { candidates: [{ finishReason: candidate.finishReason }], usageMetadata: success.usageMetadata };
+        return { success: false, content: null, responseData: receipt, ...transport, requestPayload: body,
+          error: 'Gemini stopped before finishing the answer. No follow-up was sent. Try a different model.' };
+      }
       if (candidate.finishReason === 'MAX_TOKENS') {
         return { 
           success: false, 

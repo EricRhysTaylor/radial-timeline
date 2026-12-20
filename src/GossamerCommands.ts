@@ -1,6 +1,7 @@
 /*
  * Gossamer Commands and State - Manual Score Entry
  */
+import { recordPreview } from './ai/cost/recordPreview';
 import type RadialTimelinePlugin from './main';
 import type { RadialTimelineView } from './view/TimeLineView';
 import {
@@ -1196,6 +1197,7 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
       throw new Error(t('gossamer.notices.validationFailed', { count: validation.failures.length }));
     }
 
+    recordPreview(plugin, 'Gossamer', result, beats.length);
     const overall = (responseForValidation as { overallAssessment?: AiAnalysisResponse['overallAssessment'] }).overallAssessment;
     const rawAnalysis: AiAnalysisResponse = {
       beats: validation.beats,

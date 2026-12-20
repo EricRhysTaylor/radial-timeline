@@ -93,7 +93,7 @@ export interface CostComparisonSessionContext {
 export function latestOutputSampleForModel(ctx: CostComparisonSessionContext | null, model: CostComparisonModel): number | null {
     if (!ctx || model.provider === 'ollama' || model.provider === 'none') return null;
     const session = ctx.sessionStore.getLatestSessionForEngineInScope(model.provider, model.modelId, ctx.scope);
-    if (!session) return null;
+    if (!session || (session.result.aiStatus && session.result.aiStatus !== 'success')) return null;
     return billableOutputTokensFromUsage(model.provider, session.result.tokenUsage);
 }
 

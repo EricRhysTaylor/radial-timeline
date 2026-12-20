@@ -40,6 +40,20 @@ describe('a Gemini cache request the provider turns away', () => {
 });
 
 describe('Carbon Inquiry', () => {
+    it('stops on CONTINUATION without accepting partial JSON or buying another reply', async () => {
+        mockedRequestUrl.mockClear();
+        const json = {
+            candidates: [{ finishReason: 'CONTINUATION', content: { parts: [{ text: '{"partial":true}' }] } }],
+            continuationToken: 'private-token', usageMetadata: { promptTokenCount: 14722, candidatesTokenCount: 32768 }
+        };
+        mockedRequestUrl.mockResolvedValueOnce({ status: 200, text: '', json } as never);
+        const result = await callGeminiApi('fixture-key', 'gemini-4-carbon', null, 'fixture', 51200);
+        expect(result).toMatchObject({ success: false, content: null });
+        expect(result.responseData).toEqual({ candidates: [{ finishReason: 'CONTINUATION' }], usageMetadata: json.usageMetadata });
+        expect(result.error).toContain('No follow-up');
+        expect(mockedRequestUrl).toHaveBeenCalledTimes(1);
+    });
+
     it('sends the full ceiling with HIGH and reports the actual stop reason separately from usage', async () => {
         const model = BUILTIN_MODELS.find(entry => entry.id === 'gemini-4-carbon')!;
         const caps = computeCaps({ provider: 'google', model, feature: 'InquiryMode',

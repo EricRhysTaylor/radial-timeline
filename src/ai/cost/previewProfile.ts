@@ -1,3 +1,4 @@
+import type { PreviewTask } from './outputProfile';
 import { estimateCorpusCost } from './estimateCorpusCost';
 import { ANTHROPIC_REQUESTED_CACHE_TTL } from '../settings/aiSettings';
 import type { AIProviderId, InputTokenEstimateMethod } from '../types';
@@ -31,7 +32,7 @@ interface PreviewProfile {
 const profiles: Readonly<Partial<Record<string, PreviewProfile>>> = {
     'claude-opus-5-5': {
         charsPerToken: 3, bookCharsPerToken: 3, inquiryFactor: 1.3, inquiryOutput: 10000, beatOutput: 150,
-        pulse: { overhead: 3300, output: 1000 }
+        pulse: { overhead: 3300, output: 1300 }
     },
     'claude-haiku-5-5': {
         charsPerToken: 3, bookCharsPerToken: 3, inquiryFactor: 1.3, inquiryOutput: 11000, beatOutput: 100,
@@ -44,7 +45,7 @@ const profiles: Readonly<Partial<Record<string, PreviewProfile>>> = {
     'gpt-6-luna': {
         charsPerToken: 4.25, bookCharsPerToken: 4.5, inquiryFactor: 0.9, inquiryOutput: 5000, beatOutput: 200,
         pulse: { overhead: 1800, output: 1150 },
-        summary: { overhead: 500, extraOutput: 1050 },
+        summary: { overhead: 500, extraOutput: 1100 },
         date: { overhead: 1000, output: 1100 },
         runtime: { overhead: 450, output: 210 }
     },
@@ -65,7 +66,10 @@ const profiles: Readonly<Partial<Record<string, PreviewProfile>>> = {
     'gemini-4-hydrogen': {
         charsPerToken: 4.1, bookCharsPerToken: 4.5, inquiryFactor: 0.9, inquiryOutput: 14500, beatOutput: 180,
         pulse: { overhead: 2800, output: 2300 },
-        summary: { overhead: 650, extraOutput: 1900 },
+        // Summary + Synopsis varied from 3.7k to 8.3k tokens at the same
+        // word targets. Keep the high-reasoning tail in the range below.
+        summary: { overhead: 750, extraOutput: 2150 },
+        date: { overhead: 1600, output: 3000 },
         runtime: { overhead: 500, output: 800 },
         import: { split: 800, survey: 1800, extraInput: 500 }
     }
@@ -73,6 +77,59 @@ const profiles: Readonly<Partial<Record<string, PreviewProfile>>> = {
 
 export function previewProfile(modelId: string): PreviewProfile | undefined {
     return Object.prototype.hasOwnProperty.call(profiles, modelId) ? profiles[modelId] : undefined;
+}
+
+// Serialized prompt sizes also drift from provider counts. Vary only
+// approximate inputs, never authoritative counts. Reprice each scenario
+// through the provider table in case it crosses a long-context tier.
+export function previewInputs(tokens: number, heuristic = true) {
+    if (!heuristic) return { low: tokens, high: tokens };
+    return { low: Math.max(1, Math.floor(tokens * 0.9)), high: Math.ceil(tokens * 1.1) };
+}
+
+export interface PriceRange { low: number; high: number }
+
+/** Rounded planning scenarios from the two manuscripts. These are neither
+ * confidence intervals nor request ceilings. Price inputs and caches separately. */
+export function previewReplies(task: PreviewTask | 'InquiryMode', model: string, output: number,
+    samples: number[] = [], limit = Number.MAX_SAFE_INTEGER) {
+    if (samples.length >= 3) {
+        // Sorted successful replies of comparable size. Keep some headroom
+        // even when the few samples on hand happen to be almost identical.
+        const typical = samples[Math.floor(samples.length / 2)];
+        return {
+            low: Math.floor(Math.min(typical * 0.8, samples[Math.floor(samples.length * 0.1)])),
+            typical,
+            high: Math.ceil(Math.max(typical * 1.2, samples[Math.floor(samples.length * 0.9)]))
+        };
+    }
+    const hydrogen = model === 'gemini-4-hydrogen';
+    const carbon = model === 'gemini-4-carbon';
+    let low = 1, high = 1;
+    if (task === 'InquiryMode') {
+        low = 0.6;
+        high = 1.5;
+    } else if (task === 'PulseAnalysis' || task === 'Gossamer') {
+        low = 0.6;
+        high = 1.6;
+    } else if (task === 'SummaryRefresh' || task === 'Synopsis') {
+        low = carbon ? 0.35 : 0.7;
+        high = hydrogen ? 2 : carbon ? 2.8 : 1.5;
+    } else if (task === 'TimelineAuditAI') {
+        low = 0.5;
+        high = hydrogen ? 1.5 : 2;
+    } else if (task === 'RuntimeAI' || task === 'PassageLookup') {
+        low = 0.6;
+        high = 1.5;
+    }
+    // Two incomplete Carbon answers consumed 32k tokens. For a manual pin,
+    // show the full configured reply allowance, without learning from a failure.
+    const incomplete = carbon && task === 'InquiryMode' ? Math.min(65536, limit) : 0;
+    return {
+        low: Math.max(1, Math.floor(output * low)),
+        typical: output,
+        high: Math.min(limit, Math.max(incomplete, Math.ceil(output * high)))
+    };
 }
 
 export function inquiryPreviewTokens(modelId: string, input: number, method: InputTokenEstimateMethod,
@@ -96,9 +153,20 @@ export function inquiryPreviewCost(
     learnedOutput: number | null, maxOutput: number, passes: number, cacheReuseRatio: number
 ) {
     const prediction = inquiryPreviewTokens(modelId, input, method, learnedOutput, maxOutput);
-    return estimateCorpusCost(provider, modelId, prediction.inputTokens, prediction.outputTokens, passes, {
+    const replies = previewReplies('InquiryMode', modelId, prediction.outputTokens, [], maxOutput);
+    const inputs = previewInputs(prediction.inputTokens, method === 'heuristic_chars');
+    const price = (inputTokens: number, tokens: number) => estimateCorpusCost(provider, modelId, inputTokens, tokens, passes, {
         cacheWriteTtl: ANTHROPIC_REQUESTED_CACHE_TTL,
         cacheWriteRatio: previewWriteRatio(provider, modelId),
         cacheReuseRatio
     });
+    const typical = price(prediction.inputTokens, replies.typical);
+    const low = price(inputs.low, replies.low);
+    const high = price(inputs.high, replies.high);
+    return {
+        ...typical,
+        freshRange: { low: low.freshCostUSD, high: high.freshCostUSD },
+        cachedRange: low.cachedCostUSD == null || high.cachedCostUSD == null
+            ? undefined : { low: low.cachedCostUSD, high: high.cachedCostUSD }
+    };
 }

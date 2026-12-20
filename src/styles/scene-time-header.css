@@ -47,27 +47,16 @@
         var(--ert-time-stripes) 0 0 / var(--ert-time-estimated) 100% no-repeat,
         var(--background-modifier-border);
 }
-/* Time past the Duration: an arrow off the meter's right end. */
+/* Mask the whole arrow so the stripes continue through the 7px tip. */
 .ert-scene-time__past {
-    position: relative;
-    width: 15px;
+    width: 22px;
     height: 10px;
     margin-inline-start: calc(3px - var(--size-4-2));
-    margin-inline-end: 7px;
     background: var(--ert-time-stripes);
-    color: var(--color-yellow);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 10'%3E%3Cpath d='M0 0H15L22 5L15 10H0Z'/%3E%3C/svg%3E") center / contain no-repeat;
 }
-.ert-scene-time__past::after {
-    content: "";
-    position: absolute;
-    inset-inline-start: 100%;
-    border-block: 5px solid transparent;
-    border-inline-start: 7px solid currentColor;
-}
-.ert-time-over .ert-scene-time__past {
-    color: var(--text-error);
-    background: currentColor;
-}
+.ert-scene-time__past:dir(rtl) { transform: scaleX(-1); }
+.ert-time-over .ert-scene-time__past { background: var(--text-error); }
 
 .ert-scene-time__end,
 .ert-scene-time__when .ert-scene-time__more { color: var(--text-muted); }

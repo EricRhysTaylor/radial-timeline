@@ -24,6 +24,28 @@ describe('Community CSS compatibility across all plugin styles', () => {
 });
 
 describe('Review panel and scene header', () => {
+    it('keeps the theme’s choice of underline for character names and tints it faintly at rest', () => {
+        const name = [cascadeNode('div', 'ert-reference-people'), cascadeNode('a', 'internal-link')];
+        expect(cascade(name, ['color', 'text-decoration', 'text-underline-offset']).won).toMatchObject({
+            color: 'inherit',
+            'text-decoration': 'var(--link-decoration) var(--text-faint)',
+            'text-underline-offset': '0.15em',
+        });
+    });
+
+    it('paints the entire arrow including the tip with stripes for Check timing and solid red for over', () => {
+        const arrow = (state: string) => cascade([
+            cascadeNode('div', 'view-header'),
+            cascadeNode('span', 'ert-scene-time', state),
+            cascadeNode('span', 'ert-scene-time__past'),
+        ], ['background', 'width', 'height', 'mask']).won;
+        const check = arrow('ert-time-over-provisional');
+        const over = arrow('ert-time-over');
+        expect(check).toMatchObject({ background: 'var(--ert-time-stripes)', width: '22px', height: '10px' });
+        expect(check.mask).toContain('M0 0H15L22 5L15 10H0Z');
+        expect(over).toMatchObject({ background: 'var(--text-error)', mask: check.mask });
+    });
+
     it('lets the review card fill the sidebar only when it has a footer', () => {
         const review = cascadeNode('div', 'ert-studio__card', 'ert-review-with-footer');
         expect(cascade([review], ['display', 'flex-direction', 'min-height']).won)

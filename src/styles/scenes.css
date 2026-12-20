@@ -705,7 +705,7 @@
 }
 .ert-reference-people a.internal-link:not(:hover) {
   color: inherit;
-  text-decoration: underline;
+  text-decoration: var(--link-decoration) var(--text-faint);
   text-underline-offset: 0.15em;
 }
 .ert-reference-people sup {

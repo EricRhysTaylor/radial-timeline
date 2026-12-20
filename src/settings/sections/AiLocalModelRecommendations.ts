@@ -279,6 +279,15 @@ export function createLocalModelRecommendations(options: LocalModelRecommendatio
         if (!open) return;
 
         body.createDiv({ cls: 'ert-field-note', text: t('settings.ai.localModels.desc') });
+        const experience = body.createDiv({ cls: 'ert-field-note' });
+        if (!isHiddenByCountry(matchLocalModel('qwen3-next-80b'), settings.hiddenDeveloperCountries)) {
+            experience.createDiv({ text: t('settings.ai.localModels.studioImport') });
+        }
+        experience.createEl('a', {
+            text: t('settings.ai.localModels.writingComparison'),
+            href: 'https://github.com/lechmazur/writing#leaderboard',
+            attr: { target: '_blank', rel: 'noopener noreferrer' }
+        });
 
         new Setting(body)
             .setName(t('settings.ai.localModels.memoryName'))

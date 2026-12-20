@@ -22,7 +22,7 @@ import { ANTHROPIC_REQUESTED_CACHE_TTL, buildDefaultAiSettings, isValidLocalAnsw
 import { formatProviderCacheWindowLabel } from '../../ai/settings/cacheWindows';
 import { formatGossamerCacheClock, formatGossamerCacheCostHint, getGossamerCacheContext, resolveGossamerCacheWindow } from '../../gossamer/cacheWindow';
 import { validateAiSettings } from '../../ai/settings/validateAiSettings';
-import { renderInquiryChecks } from './inquiryTestResults';
+import { renderModelTests } from './modelTestResults';
 import { BUILTIN_MODELS } from '../../ai/registry/builtinModels';
 import { getPickerModelsForProvider, PROVIDER_DISPLAY_LABELS } from '../../ai/registry/releaseChannels';
 import { resolveCitationsEnabled } from '../../ai/caps/computeCaps';
@@ -633,10 +633,11 @@ export function renderAiSection(params: {
         return { details, body, meta, sync };
     };
 
-    const checks = createPanelFold('tests', t('settings.ai.panel.inquiryTests'), quickSetupSection);
+    const checks = createPanelFold('tests', t('settings.ai.modelTests.title'), quickSetupSection);
     quickSetupGrid.after(checks.details);
-    checks.meta.setText(t('settings.ai.panel.inquiryTestBook'));
-    renderInquiryChecks(checks.body);
+    checks.meta.setText(t('settings.ai.modelTests.summary'));
+    renderModelTests(checks.body, panelScope, 'basic');
+    renderModelTests(checks.body, panelScope, 'advanced');
 
     const roleFold = createPanelFold('role', t('settings.ai.panel.roleFoldTitle'));
     const summariesFold = createPanelFold('summaries', t('settings.ai.panel.summariesFoldTitle'));
@@ -2281,6 +2282,7 @@ export function renderAiSection(params: {
         }));
         fitAiSelect(localSetupDropdown);
 
+        checks.details.toggleClass('ert-settings-hidden', isOllama);
         apiKeysFold.toggleClass('ert-settings-hidden', isOllama);
         apiKeysFold.toggleClass('ert-settings-visible', !isOllama);
         apiKeysFold.toggleClass('is-setup-card', isCloudSetupNeeded);

@@ -1001,11 +1001,12 @@ export class WritingStudioView extends ItemView {
         setIcon(close, 'x');
         events.registerDomEvent(close, 'click', () => this.setDetailsOpen(false));
         if (this.mode === 'review' && this.review) {
-            const tabs = card.createDiv({ cls: 'ert-review-actions' });
+            const tabs = card.createDiv({ cls: 'ert-review-tabs' });
             for (const key of ['review', 'side']) {
                 const button = tabs.createEl('button', { text: reviewLabel(key), attr: { 'aria-pressed': String(this.showFacts === (key === 'side')) } });
                 events.registerDomEvent(button, 'click', () => { this.showFacts = key === 'side'; this.renderDetails(); });
             }
+            tabs.appendChild(close);
             if (!this.showFacts) { this.review.render(card); return; }
         }
         card.createDiv({ cls: 'ert-studio__card-kicker', text: t('ui.writingStudio.sceneOf', { n: String(this.current + 1), total: String(book.scenes.length) }) });

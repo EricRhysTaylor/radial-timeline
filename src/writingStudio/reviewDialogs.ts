@@ -175,11 +175,6 @@ export interface RevisionActions {
     resume?: () => void;
 }
 
-export function revisionButtons(row: HTMLElement, actions: RevisionActions) {
-    if (actions.begin) action(row, 'begin', actions.begin, true);
-    if (actions.resume) action(row, 'continueRevisions', actions.resume, !actions.begin);
-}
-
 export function summaryDialog(app: App, pass: ReviewPass, actions: RevisionActions, reopen: () => Promise<void>) {
     const modal = new ReviewDialog(app, 'finished');
     const el = modal.contentEl;

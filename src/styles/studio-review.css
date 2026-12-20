@@ -8,6 +8,10 @@
   user-select: none;
 }
 
+.ert-studio[data-mode="review"] {
+  --ert-studio-card-w: clamp(260px, 20cqi, 290px);
+}
+
 .ert-studio[data-mode="review"] .ert-studio__main {
   padding-inline-end: 3.75em;
 }
@@ -37,8 +41,7 @@
   background: var(--background-secondary);
 }
 
-.ert-review-pins button.is-active,
-.ert-review-actions button[aria-pressed="true"] {
+.ert-review-pins button.is-active {
   background: var(--interactive-accent);
   color: var(--text-on-accent);
 }
@@ -61,11 +64,13 @@
   left: var(--ert-review-x);
   z-index: var(--layer-popover);
   padding: var(--size-4-1);
-  max-width: calc(100vw - var(--size-4-4));
+  width: max-content;
+  max-width: var(--ert-review-width, none);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-m);
   box-shadow: var(--shadow-s);
-  background: var(--background-primary);
+  background: var(--background-secondary);
+  justify-content: center;
 }
 
 .ert-review-actions button,
@@ -81,6 +86,143 @@
   padding-inline-end: var(--size-4-6);
 }
 
+/* The reading controls share one surface. Reserve the accent button for the pass footer. */
+.ert-review-tabs,
+.ert-review-line {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.ert-review-line {
+  justify-content: space-between;
+}
+
+.ert-review-tabs {
+  margin-bottom: var(--size-4-3);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.ert-review-tabs .ert-studio__details-close {
+  margin-inline-start: auto;
+}
+
+.ert-review-tabs button[aria-pressed],
+.ert-review-line button.ert-review-action,
+.ert-review-bar button:not(.mod-cta) {
+  box-shadow: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  padding: var(--size-4-1);
+  height: auto;
+  min-height: var(--size-4-6);
+  gap: var(--size-4-1);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ert-review-tabs button[aria-pressed] {
+  padding-block: var(--size-4-2);
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+}
+
+.ert-review-tabs button[aria-pressed="true"],
+.ert-review-scope button[aria-pressed="true"] {
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+  border-bottom-color: var(--interactive-accent);
+}
+
+.ert-review-line button:has(> svg:only-child) {
+  flex-shrink: 0;
+}
+
+.ert-review-line button svg,
+.ert-review-bar button svg {
+  width: var(--size-4-4);
+  height: var(--size-4-4);
+}
+
+.ert-review-bar button.ert-review-action:not(.mod-cta) {
+  min-height: var(--input-height);
+  padding-inline: var(--size-4-2);
+  color: var(--text-normal);
+  gap: var(--size-2-3);
+}
+
+.ert-review-bar button.ert-review-action.ert-review-dismiss {
+  border-inline-start: 1px solid var(--background-modifier-border-hover);
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  color: var(--text-muted);
+}
+
+.ert-review-tabs button[aria-pressed]:is(:hover, :focus-visible),
+.ert-review-line button.ert-review-action:not(:disabled):is(:hover, :focus-visible),
+.ert-review-bar button.ert-review-action:not(.mod-cta):is(:hover, :focus-visible) {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.ert-review-pass {
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  padding: var(--size-4-1) var(--size-4-2);
+}
+
+.ert-review-pass .ert-studio__card-kicker {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  padding-inline-start: var(--size-4-1);
+}
+
+.ert-review-pass select {
+  width: 100%;
+  min-width: 0;
+  margin-block: var(--size-4-1);
+  padding-inline-end: var(--size-4-6);
+  text-overflow: ellipsis;
+  font-size: var(--font-ui-small);
+}
+
+.ert-review-pass .ert-review-line:last-child {
+  flex-wrap: wrap;
+}
+
+.ert-review-pass .ert-review-line button[aria-haspopup]:has(span) {
+  flex-direction: row-reverse;
+  max-width: 100%;
+}
+
+.ert-review-scope {
+  margin-block: var(--size-4-2);
+  justify-content: flex-start;
+}
+
+.ert-review-scope button[aria-haspopup] {
+  margin-inline-start: auto;
+}
+
+.ert-review-scope button[aria-pressed="true"] span {
+  color: var(--text-accent);
+}
+
+.ert-studio__card:has(> .ert-review-footer) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.ert-review-resolution {
+  margin-inline-start: auto;
+}
+
 .ert-review-footer {
   position: sticky;
   bottom: calc(-1 * var(--size-4-4));
@@ -88,7 +230,7 @@
   background: var(--background-primary);
   border-top: 1px solid var(--background-modifier-border);
   padding-block: var(--size-4-2);
-  margin-block: 0;
+  margin-block-start: auto;
 }
 
 .ert-review-footer:empty {
@@ -96,14 +238,18 @@
 }
 
 .ert-review-footer button {
-  flex: 1;
+  width: 100%;
+  min-height: var(--input-height);
+  height: auto;
+  white-space: normal;
 }
 
 .ert-review-card {
   scroll-margin-block-end: calc(2 * var(--input-height) + var(--size-4-6));
-  padding: var(--size-4-3) var(--size-4-2);
+  padding: var(--size-4-2);
   border-top: 1px solid var(--background-modifier-border);
   font-size: var(--font-ui-small);
+  line-height: var(--line-height-normal);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
@@ -113,16 +259,29 @@
   box-shadow: inset 2px 0 var(--interactive-accent);
 }
 
+.ert-review-card .ert-review-line:first-child {
+  align-items: flex-start;
+  margin-bottom: var(--size-4-1);
+}
+
 .ert-review-card button.ert-review-jump {
-  background: transparent;
-  box-shadow: none;
+  display: block;
+  min-width: 0;
   text-align: start;
+  padding: 0;
+  line-height: var(--line-height-normal);
+}
+
+.ert-review-card .ert-review-jump span:first-child {
+  display: block;
   color: var(--text-accent);
   font-size: var(--font-ui-small);
-  height: auto;
-  padding: 0;
-  white-space: normal;
   font-weight: var(--font-semibold);
+}
+
+.ert-review-card .ert-review-line:last-child:not(:empty) {
+  flex-wrap: wrap;
+  margin: var(--size-4-1) calc(-1 * var(--size-4-1)) 0;
 }
 
 .ert-review-dialog blockquote,
@@ -173,11 +332,6 @@
   gap: var(--size-4-2);
   padding: var(--size-4-2);
   overflow-wrap: anywhere;
-}
-
-.ert-review-pass select {
-  flex: 1;
-  min-width: 0;
 }
 
 .ert-review-card small {

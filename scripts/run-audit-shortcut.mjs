@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 
@@ -288,8 +288,12 @@ const areas = topAreas(changedFiles);
 
 // Delegate gate execution to run-gates.mjs (the single source of truth for
 // which checks run). This shortcut owns report generation + optional recording.
-const resultsFile = path.resolve('.gate-logs', `audit-${mode.profile}-results.json`);
+// One results file per run (process id), removed first: if the gate runner
+// crashes before writing, no earlier or parallel run's passing file can
+// stand in for this one.
+const resultsFile = path.resolve('.gate-logs', `audit-${mode.profile}-${process.pid}-results.json`);
 console.log(`[audit] Running gate profile: ${mode.profile}`);
+rmSync(resultsFile, { force: true });
 run(`node scripts/run-gates.mjs --profile=${mode.profile} --continue --results-file=${JSON.stringify(resultsFile)}`, {
   allowFailure: true
 });
@@ -297,6 +301,7 @@ run(`node scripts/run-gates.mjs --profile=${mode.profile} --continue --results-f
 let gateResults;
 try {
   gateResults = readJson(resultsFile);
+  rmSync(resultsFile, { force: true });
 } catch (error) {
   console.error(`[audit] Could not read gate results from ${path.relative(process.cwd(), resultsFile)}: ${error?.message || error}`);
   process.exit(1);
@@ -354,4 +359,13 @@ if (shouldRecord) {
   console.log('[audit] Recorded audit report and pushed backup.');
 } else {
   console.log('[audit] Not recording (--no-record). Report saved locally only.');
+}
+
+// The gates ran with --continue so the report lists every result, but a failed
+// gate must still fail the audit: the release preflight runs this audit and
+// used to carry on past a failure it never saw.
+const failedGates = gates.filter(item => item.status === 'Fail');
+if (failedGates.length > 0) {
+  console.error(`[audit] ${failedGates.length} gate(s) failed: ${failedGates.map(item => item.name).join(', ')}`);
+  process.exitCode = 1;
 }

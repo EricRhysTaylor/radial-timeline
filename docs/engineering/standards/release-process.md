@@ -24,10 +24,48 @@ still runs in two phases:
    `src/manifest.json` / `manifest.json` / `versions.json`.
 2. Generates a changelog (or uses `docs/releases/draft-for-release-<v>.md`
    if present), updates the embedded release-notes bundle.
-3. Commits, tags `<version>`, pushes code and tag.
+3. Commits, then builds `./release` for the new version (the push gates'
+   compliance check compares it with `manifest.json`), pushes main, and only
+   then tags `<version>` and pushes the tag.
 4. Creates a **draft** GitHub release and opens it in the browser.
 
 → You edit the release notes on GitHub, save the draft (do not publish).
+
+Tag conflicts are checked before main is pushed. If Phase 1 stops after the
+version bump is committed (a gate fails on the main push, `gh` is signed
+out), fix the cause, committing the fix on top of the bump if needed, and run
+`npm run release` again. It finds the "Release version X" commit since the
+last release, with no release for X on GitHub and no tag for X on another
+commit, and picks up where it stopped. It runs the translation and notes
+checks again (fix commits may have changed them), then skips the steps
+already done, a tag already pushed included.
+
+### Answers as flags (agents, no terminal)
+
+Agents pass these only after Eric's dedicated yes to that version and its
+notes (repo CLAUDE.md, "Releases"). Each flag names the approved version and
+refuses any other:
+
+- `npm run release -- --version 9.3.0` starts 9.3.0 (and says no to
+  repairing the published current version), or picks up its stopped Phase 1.
+- `npm run release -- --finish 9.3.0` publishes the waiting 9.3.0 draft.
+- `npm run release -- --repair 9.2.0` repairs the published 9.2.0.
+
+The `--` matters: without it npm takes the flag for itself.
+
+With no terminal, every answer must come from a flag; a question with no
+flag stops the run with exit code 1. Piped answers are not read (they were
+lost between questions). Before, a question on closed input made the script
+exit 0 having done nothing. Only `y` is yes. Declining "Finish and PUBLISH"
+stops with exit 1 and leaves the draft as it is.
+
+A failed GitHub lookup (offline, signed out) stops the run instead of being
+read as "no release", which could hide a waiting draft.
+
+The CI build the script waits for is the run its own dispatch started: the
+URL `gh workflow run` prints, or else the run whose title carries the random
+`nonce` input the script passed (release-build.yml's `run-name`). Another
+run on the same commit never stands in for it.
 
 ### Phase 2 — finish (run `npm run release` again)
 

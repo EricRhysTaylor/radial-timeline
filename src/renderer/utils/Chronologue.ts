@@ -53,7 +53,7 @@ export type ChronologueLabel = {
 };
 
 /** Reserve room for the range at the seam and prefer changes of year/month. */
-export function fitChronologueLabels(labels: ChronologueLabel[], radius: number): ChronologueLabel[] {
+export function fitChronologueLabels(labels: ChronologueLabel[], radius: number, labelScale = 1): ChronologueLabel[] {
     const circle = 2 * Math.PI;
     const angle = (value: number) => ((value + Math.PI / 2) % circle + circle) % circle;
     const boundary = labels.filter(label => label.isFirst || label.isLast);
@@ -79,7 +79,7 @@ export function fitChronologueLabels(labels: ChronologueLabel[], radius: number)
     const selected = new Set<ChronologueLabel>(boundary);
     for (const { label } of ranked) {
         const start = angle(label.angle);
-        const length = Math.min(Math.PI / 6, (Math.max(1, ...label.shortName.split('\n').map(line => [...line].length)) * 11 + 16) / radius);
+        const length = Math.min(Math.PI / 6, (Math.max(1, ...label.shortName.split('\n').map(line => [...line].length)) * 11 * labelScale + 16) / radius);
         const end = start + length;
         if (end > circle || reserved.some(item => start < item.end && end > item.start)) continue;
         reserved.push({ start, end });
@@ -95,7 +95,8 @@ export function buildChronologueOuterLabels(
     scenes: TimelineItem[],
     innerR: number,
     outerR: number,
-    compressedTime = false
+    compressedTime = false,
+    labelScale = 1
 ): ChronologueLabel[] {
     const stopChronoLabels = startPerfSegment(plugin, 'timeline.chronologue-labels');
     const startAngle = -Math.PI / 2;
@@ -169,10 +170,10 @@ export function buildChronologueOuterLabels(
     const spacedLabels = outerLabels;
     // Fitting can hide a context-setting label. Reformat the surviving labels
     // and fit again until their text and selection agree.
-    let fitted = fitChronologueLabels(contextualChronologueLabels(spacedLabels), outerR);
+    let fitted = fitChronologueLabels(contextualChronologueLabels(spacedLabels), outerR, labelScale);
     for (let i = 0; i < outerLabels.length; i++) {
         const contextual = contextualChronologueLabels(fitted);
-        const next = fitChronologueLabels(contextual, outerR);
+        const next = fitChronologueLabels(contextual, outerR, labelScale);
         if (next.filter(label => label.isMajor).length === fitted.filter(label => label.isMajor).length) return next;
         fitted = next;
     }

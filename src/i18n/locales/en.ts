@@ -141,9 +141,9 @@ export const en = {
             },
             readability: {
                 name: 'Readability size',
-                desc: 'Choose a curated font sizing profile for select timeline text. Large may be helpful for low-res screens; Normal is recommended for standard and high-dpi displays.',
+                desc: 'Follow Obsidian enlarges scene titles by up to 20% and smaller labels by up to 15% as you raise Font size in Appearance. Hover text stays the same.',
                 normal: 'Normal',
-                large: 'Large',
+                follow: 'Follow Obsidian',
             },
             showEstimate: {
                 name: 'Show estimated completion date',

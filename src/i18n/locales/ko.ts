@@ -91,9 +91,7 @@ export const ko: DeepPartial<TranslationKeys> = {
             },
             readability: {
                 name: '가독성 크기',
-                desc: '타임라인 텍스트의 글꼴 크기 프로필을 선택하세요.',
                 normal: '표준',
-                large: '큼',
             },
             showEstimate: {
                 name: '예상 완료일 표시',

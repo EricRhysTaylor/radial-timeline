@@ -2,7 +2,6 @@ import { ItemView, Notice, setIcon, type EventRef, type TFile, type WorkspaceLea
 import type { RadialTimelineView } from '../view/TimeLineView';
 import type { TimelineItem } from '../types';
 import { t } from '../i18n';
-import { getReadabilityMultiplier } from '../utils/readability';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { scenePeople, type ScenePerson } from './scenePeople';
 import { bookNarrationMode } from '../utils/books';
@@ -725,7 +724,8 @@ export class SceneDetails {
         root.toggleClass('is-right', this.right);
         root.toggleClass('is-pinned', !!file);
         this.syncHost();
-        root.setCssProps({ '--ert-reference-color': color || 'var(--text-accent)', '--ert-reference-scale': String(getReadabilityMultiplier(plugin.settings)) });
+        root.toggleClass('ert-follow-obsidian', plugin.settings.readabilityScale === 'follow');
+        root.setCssProps({ '--ert-reference-color': color || 'var(--text-accent)' });
         if (file) {
             root.tabIndex = -1;
             this.header(root);

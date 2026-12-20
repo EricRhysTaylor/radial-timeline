@@ -94,12 +94,8 @@ export const ZERO_STATE_CENTER_HALF = 160;
 /** Where subplot rings end in Main Plot mode (more room since beats hidden) */
 export const SUBPLOT_OUTER_RADIUS_MAINPLOT = 778;
 
-/** Where subplot rings end in Narrative and Gossamer modes - by readability size */
-export const SUBPLOT_OUTER_RADIUS_STANDARD = {
-  normal: 766,
-  large: 762
-} as const;
-
+/* Where subplot rings end in Narrative and Gossamer. */
+export const SUBPLOT_OUTER_RADIUS_STANDARD = 766;
 
 // DRAG SCENE FEATURE //
 // Narrative runs the drag arc just beyond the scene rings.
@@ -160,8 +156,8 @@ export const MONTH_TICK_START = 764;
 /** Where act labels are positioned (px from center) */
 export const ACT_LABEL_RADIUS = 790;
 
-/** Narrative-mode chapter marker badge radius; 792 keeps a 14px badge inside the 800px SVG edge. */
-export const NARRATIVE_CHAPTER_MARKER_RADIUS = 792;
+/** Narrative-mode chapter marker badge radius; 791 keeps a 16px badge inside the 800px SVG edge. */
+export const NARRATIVE_CHAPTER_MARKER_RADIUS = 791;
 
 // =============================================================================
 // RADII - CHRONOLOGUE ARCS
@@ -219,16 +215,15 @@ export const SESSION_TIMER_RING_GAP = 2;
 /** Fixed pixels inward from scene's outer boundary for title path */
 export const SCENE_TITLE_INSET = 22;
 
-/** The title path's inset at a readability font scale: the title grows inward with its font. */
-export function sceneTitleInset(fontScale: number): number {
-    return SCENE_TITLE_INSET + ((fontScale - 1) * 18);
+/** Share the title's growth across the baseline so it stays clear of the number. */
+export function sceneTitleInset(fontSize: number): number {
+    return SCENE_TITLE_INSET + Math.max(0, fontSize - 19) * 0.5;
 }
 
-/** Fixed radius for story beat label text path (independent of subplot outer radius) */
-export const BEAT_TEXT_RADIUS = {
-  normal: 769,
-  large: 765
-} as const;
+/** Radius of the beat label path before reserving space for chapters */
+export const BEAT_TEXT_RADIUS = 769;
+/** Leave a separate lane for the chapter badges beyond the beat names. */
+export const CHAPTER_LANE_INSET = 8;
 
 /** Small start nudge for text paths (radians) */
 /**
@@ -268,18 +263,9 @@ export const BEAT_IN_BOOK_LABEL_MAX_CHARS = 28;
 // =============================================================================
 // READABILITY SCALING
 // =============================================================================
-// All base values below are multiplied by the readability scale factor.
-// Adjust these to tune the Normal and Large size presets.
-
-/** Scale multipliers for readability presets */
-export const READABILITY_SCALES = {
-  normal: 1.0,   // 100% - baseline size
-  large: 1.3    // 140% - for low-res or low-vision viewing
-} as const;
-
 // --- Number Squares ---
 
-/** Base font size for number square text (px) */
+/** Compact width measurement for number badges. Keep the existing footprint on crowded rings. */
 export const NUMBER_SQUARE_FONT_SIZE_PX = 13;
 
 /** Base height of number squares (px) */

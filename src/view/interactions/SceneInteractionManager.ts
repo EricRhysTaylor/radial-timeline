@@ -550,7 +550,7 @@ export class SceneInteractionManager {
         const hoveredComputed = getComputedStyle(hoveredSceneTitle);
         
         const fontFamily = hoveredComputed.fontFamily || 'sans-serif';
-        const fontSize = hoveredComputed.fontSize || '18px';
+        const fontSize = hoveredComputed.fontSize || '19px';
         this.measurementText.style.setProperty('--rt-measurement-font-family', fontFamily);
         this.measurementText.style.setProperty('--rt-measurement-font-size', fontSize);
         this.measurementText.style.setProperty('--rt-measurement-font-weight', hoveredComputed.fontWeight);

@@ -157,11 +157,10 @@ export function renderNarrativeActLabels(params: {
     maxStageColor: string;
     viewBoxHalf: number;
     rim: number;
-    fontScale: number;
     document: Document;
 }): string {
-    const { numActs, actLabels, maxStageColor, viewBoxHalf, rim, fontScale, document } = params;
-    const fontSize = NARRATIVE_ACT_FONT_SIZE * fontScale;
+    const { numActs, actLabels, maxStageColor, viewBoxHalf, rim, document } = params;
+    const fontSize = NARRATIVE_ACT_FONT_SIZE;
     // A detached canvas only measures text; the font comes from this view's own document below.
     const ctx = createEl('canvas').getContext('2d');
     const fontFamily = document.defaultView?.getComputedStyle(document.body).getPropertyValue('--font-interface').trim();

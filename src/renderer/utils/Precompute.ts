@@ -20,7 +20,6 @@ import { buildBackdropRingLayout, type BackdropRingLayout } from '../components/
 import { getMostAdvancedStageColor } from '../../utils/colour';
 import { startPerfSegment } from '../utils/Performance';
 import { computeSubplotDominanceStates, type SubplotDominanceState } from '../components/SubplotDominanceIndicators';
-import { getReadabilityScale } from '../../utils/readability';
 import { getTimelineScope } from '../../utils/books';
 import { getTimelineSegmentCount } from './TimelineSegments';
 import { getMainPlotName } from '../../utils/mainPlot';
@@ -102,6 +101,8 @@ export interface PrecomputedRenderValues {
     totalPlotNotes: number;
     plotIndexByKey: Map<string, number>;
     plotsBySubplot: Map<string, TimelineItem[]>;
+    showChapterMarkers: boolean;
+    subplotOuterRadius: number;
     ringWidths: number[];
     ringStartRadii: number[];
     /**
@@ -134,7 +135,6 @@ export function computeCacheableValues(
     const isChronologueMode = currentMode === 'chronologue';
     const isSagaScope = getTimelineScope(plugin.settings) === 'saga';
     const segmentCount = getTimelineSegmentCount(plugin.settings);
-    const readabilityScale = getReadabilityScale(plugin.settings);
     const sortByWhen = usesWhenOrdering(plugin.settings);
     const forceChronological = isChronologueMode;
 
@@ -283,7 +283,9 @@ export function computeCacheableValues(
         dominantSubplots: plugin.settings.dominantSubplots
     });
 
-    const subplotOuterRadius = resolveSubplotOuterRadius(currentMode, readabilityScale, options.runtimeView === true);
+    // Runtime uses the chapter lane for running totals.
+    const showChapterMarkers = currentMode === 'narrative' && !options.runtimeView && !sortByWhen && plugin.settings.showChapterMarkers === true;
+    const subplotOuterRadius = resolveSubplotOuterRadius(currentMode, options.runtimeView === true, showChapterMarkers);
 
     const fixedRings: Array<{ index: number; width: number }> = [];
     const backdropSubplotIndex = masterSubplotOrder.indexOf('Backdrop');
@@ -351,6 +353,8 @@ export function computeCacheableValues(
         totalPlotNotes,
         plotIndexByKey,
         plotsBySubplot,
+        showChapterMarkers,
+        subplotOuterRadius,
         ringWidths: ringGeo.ringWidths.slice(placeholderCount),
         ringStartRadii: ringGeo.ringStartRadii.slice(placeholderCount),
         placeholderRings,

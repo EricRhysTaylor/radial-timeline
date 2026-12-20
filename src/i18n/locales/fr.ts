@@ -77,9 +77,7 @@ export const fr: DeepPartial<TranslationKeys> = {
             },
             "readability": {
                 "name": "Taille de lisibilité",
-                "desc": "Choisissez un profil de dimensionnement de polices organisés pour sélectionner le texte de la chronologie. Les grands écrans peuvent être utiles pour les écrans basse résolution ; Normal est recommandé pour la norme et les écrans à haut DPI.",
                 "normal": "Normal",
-                "large": "Grand"
             },
             "showEstimate": {
                 "name": "Afficher la date de fin estimée",

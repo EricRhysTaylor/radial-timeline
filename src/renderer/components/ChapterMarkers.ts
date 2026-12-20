@@ -1,14 +1,14 @@
 import type { TimelineChapterMarker } from '../../utils/timelineChapters';
 import { escapeXml, formatNumber } from '../../utils/svg';
-import { NARRATIVE_CHAPTER_MARKER_RADIUS } from '../layout/LayoutConstants';
+import { NARRATIVE_CHAPTER_MARKER_RADIUS, SVG_SIZE } from '../layout/LayoutConstants';
 
 export interface OuterRingChapterBoundaryGeometry {
     startAngle: number;
     outerR: number;
 }
 
-const CHAPTER_MARKER_BADGE_SIZE = 14;
-const CHAPTER_MARKER_COMBINED_BADGE_WIDTH = 30;
+const CHAPTER_MARKER_BADGE_SIZE = 16;
+const CHAPTER_MARKER_COMBINED_BADGE_WIDTH = 32;
 const CHAPTER_MARKER_BADGE_CORNER_RADIUS = 2;
 
 export interface NarrativePartMarker {
@@ -74,7 +74,9 @@ export function renderNarrativeChapterMarkers(params: {
                 ? 'P'
                 : 'C';
         const badgeWidth = label.length > 1 ? CHAPTER_MARKER_COMBINED_BADGE_WIDTH : CHAPTER_MARKER_BADGE_SIZE;
-        const badgeX = NARRATIVE_CHAPTER_MARKER_RADIUS * Math.cos(marker.startAngle);
+        // Keep the wider P•C badge inside the square viewport at three and nine o'clock.
+        const limit = SVG_SIZE / 2 - badgeWidth / 2 - 1;
+        const badgeX = Math.max(-limit, Math.min(limit, NARRATIVE_CHAPTER_MARKER_RADIUS * Math.cos(marker.startAngle)));
         const badgeY = NARRATIVE_CHAPTER_MARKER_RADIUS * Math.sin(marker.startAngle);
         const tooltipText = escapeXml(marker.tooltipSections.join('\n\n'));
         const markerClasses = `ert-chapter-marker rt-tooltip-target${label.length > 1 ? ' ert-chapter-marker--combined' : ''}`;

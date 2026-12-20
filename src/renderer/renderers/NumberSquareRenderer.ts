@@ -20,18 +20,8 @@ import {
 import type { SceneNumberInfo } from '../../utils/constants';
 import { getTimelineScope } from '../../utils/books';
 import { getTimelineSegmentCount } from '../utils/TimelineSegments';
-import { getReadabilityMultiplier } from '../../utils/readability';
+import { timelineTextSizes } from '../../utils/readability';
 import { sceneTitleInset } from '../layout/LayoutConstants';
-
-/**
- * How far in from a ring's outer edge the scene titles reach: the title
- * baseline inset (RingRenderer) plus the title's own height, so a square
- * stays clear whichever way the title faces.
- */
-function sceneTitleClearance(plugin: PluginRendererFacade): number {
-    const fontScale = getReadabilityMultiplier(plugin.settings);
-    return sceneTitleInset(fontScale) + 18 * fontScale * 0.8;
-}
 
 // Define the interface for the number square visual resolver logic
 export type NumberSquareVisualResolver = (scene: TimelineItem) => { subplotColor: string };
@@ -39,6 +29,7 @@ export type NumberSquareVisualResolver = (scene: TimelineItem) => { subplotColor
 export interface NumberSquareRenderContext {
     plugin: PluginRendererFacade;
     compressedTime?: boolean;
+    sizes?: ReturnType<typeof timelineTextSizes>;
     scenes: TimelineItem[];
     scenesByActAndSubplot: Record<number, Record<string, TimelineItem[]>>;
     masterSubplotOrder: string[];
@@ -174,5 +165,8 @@ export function renderNumberSquares(ctx: NumberSquareRenderContext): string {
         }));
     }
 
-    return renderNumberSquareSpecs(specs, sceneTitleClearance(plugin), sceneNumbersMap);
+    const sizes = ctx.sizes ?? timelineTextSizes();
+    // Reserve the title band in both orientations, including flipped titles.
+    const clearance = sceneTitleInset(sizes.title) + sizes.title * 0.8;
+    return renderNumberSquareSpecs(specs, clearance, sceneNumbersMap, sizes.labelScale);
 }

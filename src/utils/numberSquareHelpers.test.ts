@@ -16,6 +16,12 @@ function ring(ringInner: number, ringWidth: number, count: number, size = { widt
 }
 
 describe('fitNumberSquareScales', () => {
+    it('enlarges the fitted number and badge together only where space permits', () => {
+        expect(fitNumberSquareScales(ring(200, 260, 8), TITLE_CLEARANCE, 1.15)[0]).toBeCloseTo(1.5 * 1.15);
+        expect(fitNumberSquareScales(ring(300, 88, 20), TITLE_CLEARANCE, 1.15)[0]).toBe(1);
+        expect(fitNumberSquareScales(ring(200, 100, 6), 10, 1.15)[0]).toBeCloseTo(25 / 18);
+    });
+
     it('keeps today’s size on a narrow ring (a book with many rings)', () => {
         const scales = fitNumberSquareScales(ring(300, 88, 20), TITLE_CLEARANCE);
         expect(new Set(scales)).toEqual(new Set([1]));

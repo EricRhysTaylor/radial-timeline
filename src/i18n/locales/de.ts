@@ -91,9 +91,7 @@ export const de: DeepPartial<TranslationKeys> = {
             },
             readability: {
                 name: 'Lesbarkeitsgröße',
-                desc: 'Wählen Sie ein Schriftgrößenprofil für Timeline-Text.',
                 normal: 'Normal',
-                large: 'Groß',
             },
             showEstimate: {
                 name: 'Voraussichtliches Abschlussdatum anzeigen',

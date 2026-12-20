@@ -13,11 +13,11 @@
 }
 
 .radial-timeline-container .rt-month-label {
-  font-size: 16px;
+  font-size: calc(16px * var(--ert-label-scale, 1));
 }
 
 .radial-timeline-container .rt-month-label-outer {
-  font-size: 18px;
+  font-size: calc(18px * var(--ert-label-scale, 1));
 }
 
 .radial-timeline-svg:not([data-mode="chronologue"]) .rt-month-label-outer {

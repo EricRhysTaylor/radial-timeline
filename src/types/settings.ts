@@ -324,7 +324,7 @@ export interface BeatWorkspaceState {
  * the first listed character is marked ¹.
  */
 export type NarrationMode = 'off' | 'first' | 'second' | 'third' | 'omni' | 'objective';
-export type ReadabilityScale = 'normal' | 'large';
+export type ReadabilityScale = 'normal' | 'follow';
 export type RuntimeContentType = 'novel' | 'screenplay' | 'audiobook';
 /**
  * Subplot ring layout against the all-scenes outer ring.

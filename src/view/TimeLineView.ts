@@ -1,3 +1,4 @@
+import { timelineTextSizes } from '../utils/readability';
 import { SceneDetails } from '../synopsis/SceneDetailsPanel';
 import { compressedRingLayout } from '../chronologue/compressedRingLayout';
 import { buildChronologueSceneSequence } from '../utils/sceneHelpers';
@@ -3618,7 +3619,23 @@ export class RadialTimelineView extends ItemView {
         try {
             // Generate the SVG content and get the max stage color
             const renderer = this.rendererService ?? this.plugin.getRendererService();
-            const { svgString, maxStageColor: calculatedMaxStageColor } = renderer.renderTimeline(scenes, { runtime: this.narrativeState.runtime, alien: this.chronologueState.alien, compressedTime: this.compressedTime && this.currentMode === 'chronologue' });
+            let fontPx: number | undefined;
+            if (this.plugin.settings.readabilityScale === 'follow') {
+                // Observe the resolved font in this pane. The native size controls
+                // can change it without resizing the pane or reloading the theme.
+                const probe = container.createSpan({ cls: 'ert-timeline-font-probe' });
+                const readSize = () => parseFloat(doc.win.getComputedStyle(probe).fontSize);
+                fontPx = readSize();
+                const drawn = timelineTextSizes('follow', fontPx);
+                const observer = new ResizeObserver(() => {
+                    if (!probe.isConnected || timelineTextSizes('follow', readSize()).title === drawn.title) return;
+                    this.lastSnapshot = null;
+                    this.refreshTimeline();
+                });
+                observer.observe(probe);
+                this.renderScope.register(() => observer.disconnect());
+            }
+            const { svgString, maxStageColor: calculatedMaxStageColor } = renderer.renderTimeline(scenes, { fontPx, runtime: this.narrativeState.runtime, alien: this.chronologueState.alien, compressedTime: this.compressedTime && this.currentMode === 'chronologue' });
 
             // Expose the dominant publish-stage colour to CSS so rules can use var(--rt-max-publish-stage-color)
             if (calculatedMaxStageColor) {

@@ -72,6 +72,7 @@ import { ensureBeatInThisBookTemplateField } from './utils/beatsTemplates';
 import { SettingsService } from './services/SettingsService';
 import { saveSettingsVerified } from './settings/verifiedSave';
 import { DEFAULT_SETTINGS } from './settings/defaults';
+import { normalizeReadability } from './utils/readability';
 import { migrateSceneTemplates } from './utils/yamlTemplateNormalize';
 import { migrateAiSettings, stripLegacyAiSettings } from './ai/settings/migrateAiSettings';
 import { validateAiSettings } from './ai/settings/validateAiSettings';
@@ -1160,6 +1161,7 @@ export default class RadialTimelinePlugin extends Plugin {
         }
         const loadedSettings = read.kind === 'loaded' ? read.data : {};
         this.settings = Object.assign({}, DEFAULT_SETTINGS, loadedSettings);
+        this.settings.readabilityScale = normalizeReadability(loadedSettings.readabilityScale);
         const storedSceneTemplates = this.settings.sceneYamlTemplates ?? DEFAULT_SETTINGS.sceneYamlTemplates!;
         const sceneTemplates = migrateSceneTemplates(storedSceneTemplates);
         const sceneTemplatesMigrated = sceneTemplates.base !== storedSceneTemplates.base || sceneTemplates.advanced !== storedSceneTemplates.advanced;

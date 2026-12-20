@@ -24,7 +24,7 @@ import { buildTextPath, FLIPPED_TITLE_DY, isTitleFlipped } from '../components/S
 import { renderSceneGroup } from '../components/Scenes';
 import { shouldRenderStoryBeats, shouldShowAllScenesInOuterRing, usesSequenceAlignment } from '../modules/ModeRenderingHelpers';
 import type { StageColorMap } from '../utils/Gossamer';
-import { getReadabilityMultiplier } from '../../utils/readability';
+import { timelineTextSizes } from '../../utils/readability';
 import type { OuterRingChapterBoundaryGeometry } from '../components/ChapterMarkers';
 import { getTimelineScope } from '../../utils/books';
 import { getMainPlotName } from '../../utils/mainPlot';
@@ -45,6 +45,8 @@ export interface RingRenderContext {
     scenesByActAndSubplot: Record<number, Record<string, TimelineItem[]>>;
     PUBLISH_STAGE_COLORS: StageColorMap;
     beatLabelFontSize: number;
+    beatTextRadius?: number;
+    sizes?: ReturnType<typeof timelineTextSizes>;
     /** Chronologue titles, painted above the fixed subplot headlines. */
     foregroundElements: string[];
     /** Time references, painted above the Chronologue overlays (backdrops, micro-backdrops, seam dates). */
@@ -88,11 +90,9 @@ export function renderRings(ctx: RingRenderContext): string {
         ctx.foregroundElements.push(`<use href="#${id}" ${clip} class="rt-scene-title-use" data-scene-id="${sceneId}" pointer-events="none" />`);
         return `<defs>${title}</defs>`;
     };
-    const fontScale = getReadabilityMultiplier(plugin.settings);
+    const sizes = ctx.sizes ?? timelineTextSizes();
     const NUM_RINGS = masterSubplotOrder.length;
-    const readabilityScale = plugin.settings.readabilityScale || 'normal';
-    // Use the value from constant, handling the structure
-    const beatTextRadius = BEAT_TEXT_RADIUS[readabilityScale] || BEAT_TEXT_RADIUS.normal;
+    const beatTextRadius = ctx.beatTextRadius ?? BEAT_TEXT_RADIUS;
 
     // Check if we need to force subplot fill colors
     const currentMode = plugin.settings.currentMode || 'narrative';
@@ -192,7 +192,7 @@ export function renderRings(ctx: RingRenderContext): string {
                         });
                     }
 
-                    const titleInset = sceneTitleInset(fontScale);
+                    const titleInset = sceneTitleInset(sizes.title);
                     const textPathRadius = Math.max(innerR, outerR - titleInset);
                     const titleFlipped = isTitleFlipped(sceneStartAngle, sceneEndAngle);
 
@@ -220,7 +220,7 @@ export function renderRings(ctx: RingRenderContext): string {
                     })();
 
                     const estimatedWidth = isBeatNote(scene)
-                        ? estimateBeatLabelWidth(rawTitleFull, ctx.beatLabelFontSize, PADDING_RENDER_PX * fontScale)
+                        ? estimateBeatLabelWidth(rawTitleFull, ctx.beatLabelFontSize, PADDING_RENDER_PX * sizes.labelScale)
                         : 0;
                     // Holding Shift swaps every ring label to its In This Book name
                     // (BeatNameKeyController → showBeatLabels); both names ride here.
@@ -332,7 +332,7 @@ export function renderRings(ctx: RingRenderContext): string {
 
                     const sceneStartAngle = position.startAngle;
                     const sceneEndAngle = position.endAngle;
-                    const titleInset = sceneTitleInset(fontScale);
+                    const titleInset = sceneTitleInset(sizes.title);
                     const textPathRadius = Math.max(innerR, outerR - titleInset);
                     const titleFlipped = isTitleFlipped(sceneStartAngle, sceneEndAngle);
 

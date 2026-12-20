@@ -11,7 +11,7 @@ export type Turn = {
     prompt: string;
     parent?: string;
 } & (
-    { kind: 'reader'; file: string; questionId: string; feedbackId: string; pasted: boolean } |
+    { kind: 'reader'; file: string; questionId: string; feedbackId: string; pasted: boolean; followUp?: string } |
     { kind: 'ai'; file: string; question: string } |
     { kind: 'word'; batch: string; key: string; response?: string; relatedKeys?: string[] }
 );
@@ -30,16 +30,21 @@ export interface WordTurn {
 export function validThread(turns: unknown): boolean {
     if (!Array.isArray(turns)) return false;
     const seen = new Set<string>();
-    const kinds = new Map<string, Turn['kind']>();
+    const prior = new Map<string, Turn>();
     for (const t of turns as Turn[]) {
         if (!t || ![t.id, t.by, t.text, t.quote, t.prompt].every(s => typeof s === 'string') ||
             !t.id || seen.has(t.id) || !Number.isSafeInteger(t.at) || !t.text.trim()) return false;
-        if (t.parent !== undefined && (t.kind === 'reader' || kinds.get(t.parent) !== t.kind)) return false;
+        if (t.parent !== undefined) {
+            const parent = prior.get(t.parent);
+            if (!parent || parent.kind !== t.kind || (parent.kind === 'reader' && t.kind === 'reader' &&
+                (t.questionId !== parent.questionId || t.prompt !== parent.followUp))) return false;
+        }
         seen.add(t.id);
-        kinds.set(t.id, t.kind);
+        prior.set(t.id, t);
         if (t.kind === 'ai') {
             if (typeof t.file !== 'string' || !t.file || typeof t.question !== 'string') return false;
         } else if (t.kind === 'reader') {
+            if (t.followUp !== undefined && (typeof t.followUp !== 'string' || !t.followUp.trim())) return false;
             if (![t.file, t.questionId, t.feedbackId].every(s => typeof s === 'string' && s) || typeof t.pasted !== 'boolean') return false;
         } else if (t.kind !== 'word' || typeof t.batch !== 'string' || !t.batch ||
             (t.relatedKeys !== undefined && (!Array.isArray(t.relatedKeys) || !t.relatedKeys.every(k => typeof k === 'string'))) ||

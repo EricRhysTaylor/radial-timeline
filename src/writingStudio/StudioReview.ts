@@ -12,7 +12,7 @@ import type { StudioBook, StudioScene } from './studioModel';
 import type RadialTimelinePlugin from '../main';
 import { threadDialog } from './threadDialog';
 import { threadOwner } from './threadModel';
-import { readerDialog, readerService } from './readerReview';
+import { followDialog, readerDialog, readerService, type Guard } from './readerReview';
 import { aiDialog } from './aiReview';
 import { importWord, wordDialog } from './wordReview';
 
@@ -393,21 +393,21 @@ export class StudioReview extends Component {
         threadDialog(this.app, pass, mark, this.host.folder(), key, parent => {
             if (pass !== this.store.pass || !this.host.enabled()) throw new Error(label('conflict'));
             this.ask(pass, [mark], parent);
-        });
+        }, id => this.readers(pass, { mark, id }));
     }
 
     private readerService() {
         return readerService(this.host.plugin, this.store.id);
     }
 
-    private async readers(pass: ReviewPass) {
+    private async readers(pass: ReviewPass, follow?: { mark: ReviewMark; id: string }) {
         const book = this.host.book();
         const folder = this.host.folder();
         let owner = pass;
         const current = () => this.host.enabled() && this.host.book() === book && this.host.folder() === folder &&
             this.store.pass === owner && this.host.plugin.getActiveBook()?.id === this.store.id && !this.sending;
         if (!book || !current()) throw new Error(label('sameBook'));
-        await readerDialog(this.app, book, this.ordered(), folder, this.readerService(), {
+        const guard: Guard = {
             current,
             unchanged: () => this.store.unchanged(owner),
             record: async edit => {
@@ -416,7 +416,9 @@ export class StudioReview extends Component {
                 if (!this.store.pass || this.store.pass.id !== owner.id) throw new Error(label('conflict'));
                 owner = this.store.pass;
             },
-        });
+        };
+        if (follow) return followDialog(this.app, pass.marks, follow.mark, follow.id, this.readerService(), guard);
+        await readerDialog(this.app, book, this.ordered(), folder, this.readerService(), guard);
     }
 
     private ask(pass: ReviewPass, marks: ReviewMark[], parent?: string) {

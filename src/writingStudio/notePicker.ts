@@ -10,13 +10,14 @@ export function promptLabel(mark: ReviewMark) {
 
 /** A local filter never adds a note to either export. */
 export function notePicker(el: HTMLElement, book: StudioBook, marks: ReviewMark[], ai: boolean, onChange: (count: number) => void, fixed = false, passagesOnly = false) {
-    const controls = el.createDiv({ cls: 'ert-review-actions' });
+    const controls = el.createDiv({ cls: 'ert-review-actions ert-review-filters' });
     const scope = setAccessibleLabel(controls.createEl('select', { cls: 'dropdown ert-review-select' }), label('wordScope'));
     scope.createEl('option', { value: 'selected', text: label(ai ? 'aiPassages' : 'wordSelectedScenes') });
     scope.createEl('option', { value: 'all', text: label(ai ? 'aiScenes' : 'wholeBook') });
     scope.hidden = passagesOnly;
     const search = setAccessibleLabel(controls.createEl('input', { type: 'search', placeholder: label('wordSearch') }), label('wordSearch'));
-    const list = el.createDiv({ cls: 'ert-review-preview ert-review-word' });
+    const filters = el.createDiv({ cls: 'ert-review-actions ert-review-filter-status' });
+    const list = el.createDiv({ cls: 'ert-review-preview ert-review-word ert-review-choices' });
     const choices = shareable(marks).map(mark => {
         const scenes = book.scenes.filter(scene => scene.sceneId === mark.sceneId);
         const title = scenes.length === 1 ? scenes[0].title : label('missing');
@@ -32,11 +33,10 @@ export function notePicker(el: HTMLElement, book: StudioBook, marks: ReviewMark[
         return { row, box, terms, mark };
     });
     const empty = list.createEl('p', { text: label('wordNoMatch') });
-    const footer = el.createDiv({ cls: 'ert-review-actions' });
-    const only = footer.createEl('label');
+    const only = filters.createEl('label');
     const selectedOnly = only.createEl('input', { type: 'checkbox' });
     only.createSpan({ text: label('wordSelected') });
-    const count = footer.createEl('strong');
+    const count = filters.createSpan({ attr: { 'aria-live': 'polite' } });
     const chosen = () => choices.filter(c => c.box.checked && !c.box.disabled).map(c => c.mark);
     const update = () => {
         const selected = chosen();
@@ -50,7 +50,7 @@ export function notePicker(el: HTMLElement, book: StudioBook, marks: ReviewMark[
     };
     if (fixed && choices.length === 1) {
         choices[0].box.checked = true;
-        choices[0].box.hidden = search.hidden = only.hidden = true;
+        choices[0].box.hidden = search.hidden = filters.hidden = true;
     }
     search.oninput = scope.onchange = selectedOnly.onchange = update;
     for (const choice of choices) choice.box.onchange = update;

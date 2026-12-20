@@ -6,7 +6,7 @@ import { getVaultAbsolutePath, runPandocOnContent } from '../utils/exportFormats
 import { ensureManuscriptReferenceDocxInstalled } from '../utils/pandocBundledLayouts';
 import { sanitizeCompiledManuscriptForPdf } from '../utils/manuscriptSanitize';
 import { isOpaqueSceneId, readSceneId } from '../utils/sceneIds';
-import { ReviewDialog } from './reviewDialogs';
+import { dialogIntro, ReviewDialog } from './reviewDialogs';
 import { editorialist, label, report } from './reviewStore';
 import type { ReviewMark, ReviewPass } from './reviewModel';
 import type { StudioBook } from './studioModel';
@@ -69,8 +69,7 @@ export function wordDialog(plugin: RadialTimelinePlugin, book: StudioBook, pass:
     marks: ReviewMark[], current: () => boolean) {
     const modal = new ReviewDialog(plugin.app, 'wordExport');
     const el = modal.contentEl;
-    el.createEl('strong', { text: label('passLabel', { title: pass.title, author: pass.author }) });
-    el.createEl('p', { text: label('wordPrivacy') });
+    dialogIntro(el, label('passLabel', { title: pass.title, author: pass.author }), label('wordPrivacy'));
     const picker = notePicker(el, book, marks, false, count => { save.disabled = !count; });
     const save = modal.controls('wordSave', async () => {
         const notes = picker.chosen().map(mark => ({ mark, text: wordComment(mark, label(mark.kind)) }));

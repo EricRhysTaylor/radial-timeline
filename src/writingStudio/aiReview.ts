@@ -8,7 +8,7 @@ import { readSceneId } from '../utils/sceneIds';
 import { sanitizeCompiledManuscriptForPdf } from '../utils/manuscriptSanitize';
 import { aiBranch, type Turn } from './threadModel';
 import { editorRequest, matchReplies, studioFeature } from './aiNotes';
-import { action, ReviewDialog } from './reviewDialogs';
+import { action, dialogFooter, dialogIntro, ReviewDialog } from './reviewDialogs';
 import { notePicker, promptLabel } from './notePicker';
 import { editorialist, label, report } from './reviewStore';
 import type { ReviewMark, ReviewPass, StudioFeedback } from './reviewModel';
@@ -54,15 +54,15 @@ export function aiDialog(plugin: RadialTimelinePlugin, book: StudioBook, pass: R
     const modal = new ReviewDialog(plugin.app, 'aiEditor');
     const el = modal.contentEl;
     const selection = el.createDiv();
-    selection.createEl('strong', { text: pass.title });
-    selection.createEl('p', { text: label('aiPrivacy') });
+    dialogIntro(selection, pass.title, label('aiPrivacy'));
     const history = parent ? aiBranch(marks[0], parent) : [];
     const exchange = (container: HTMLElement) => {
         if (!history.length) return;
-        container.createEl('strong', { text: label('aiHistory') });
+        const prior = container.createEl('details', { cls: 'ert-review-history' });
+        prior.createEl('summary', { text: label('aiHistory') });
         for (const entry of history) {
-            if (entry.question) container.createEl('p', { text: entry.question });
-            container.createEl('blockquote', { text: entry.answer });
+            if (entry.question) prior.createEl('p', { text: entry.question });
+            prior.createEl('blockquote', { text: entry.answer });
         }
     };
     exchange(selection);
@@ -70,7 +70,7 @@ export function aiDialog(plugin: RadialTimelinePlugin, book: StudioBook, pass: R
     field.createSpan({ text: label(parent ? 'followQuestion' : 'aiFocus') });
     const focus = field.createEl('input', { type: 'text', placeholder: label('aiExample') });
     const picker = notePicker(selection, book, marks, true, count => { preview.disabled = !count; }, !!parent);
-    const controls = selection.createDiv({ cls: 'ert-review-actions' });
+    const controls = dialogFooter(selection);
     action(controls, 'cancel', () => modal.close());
     const preview = action(controls, 'aiPreview', () => { void prepare().catch(report); }, true);
     const page = el.createDiv();
@@ -108,10 +108,10 @@ export function aiDialog(plugin: RadialTimelinePlugin, book: StudioBook, pass: R
             selection.hidden = true;
             modal.setTitle(label('aiPreview'));
             page.empty();
-            page.createEl('strong', { text: estimate.provider + ' · ' + estimate.model.id });
-            page.createDiv({ text: label(chosen.length === 1 ? 'aiSizeOne' : 'aiSize', { count: chosen.length, tokens: estimate.tokenEstimateInput }) });
-            page.createDiv({ text: price(estimate, chosen.length) });
-            page.createEl('p', { text: label(expanded ? 'aiFull' : 'aiMinimal') });
+            const planInfo = dialogIntro(page, estimate.provider + ' · ' + estimate.model.id, '');
+            planInfo.createDiv({ text: label(chosen.length === 1 ? 'aiSizeOne' : 'aiSize', { count: chosen.length, tokens: estimate.tokenEstimateInput }) });
+            planInfo.createDiv({ text: price(estimate, chosen.length) });
+            planInfo.createEl('p', { text: label(expanded ? 'aiFull' : 'aiMinimal') });
             const excerpts = page.createDiv({ cls: 'ert-review-preview ert-review-excerpts' });
             exchange(excerpts);
             if (focus.value.trim()) excerpts.createEl('strong', { text: focus.value.trim() });
@@ -130,7 +130,7 @@ export function aiDialog(plugin: RadialTimelinePlugin, book: StudioBook, pass: R
             prompt.createEl('pre', { cls: 'ert-review-prompt', text: estimate.finalPrompt });
             prompt.ontoggle = () => { excerpts.hidden = prompt.open; };
             if (!editorialist(plugin.app)?.importFeedback) page.createEl('p', { cls: 'ert-review-warning', text: label('aiInstall') });
-            const row = page.createDiv({ cls: 'ert-review-actions' });
+            const row = dialogFooter(page);
             const back = () => {
                 page.empty();
                 modal.setTitle(label('aiEditor'));
@@ -182,9 +182,9 @@ function showReplies(modal: ReviewDialog, plugin: RadialTimelinePlugin, book: St
     const el = modal.contentEl;
     el.empty();
     modal.setTitle(label('aiFeedback'));
-    el.createEl('strong', { text: reviewer });
-    el.createEl('p', { text: label('aiImportHint') });
-    const list = el.createDiv({ cls: 'ert-review-preview ert-review-word' });
+    dialogIntro(el, reviewer, label('aiImportHint'));
+    const toolbar = el.createDiv({ cls: 'ert-review-inline' });
+    const list = el.createDiv({ cls: 'ert-review-preview ert-review-word ert-review-choices' });
     const choices = marks.map((mark, i) => {
         const scene = book.scenes.find(s => s.sceneId === mark.sceneId);
         const row = list.createEl('label');
@@ -202,7 +202,8 @@ function showReplies(modal: ReviewDialog, plugin: RadialTimelinePlugin, book: St
         return { box, item, mark };
     });
     const selected = () => choices.filter(c => c.box.checked).map(c => c.item);
-    const copy = action(el.createDiv({ cls: 'ert-review-actions' }), 'aiCopy', () => {
+    const countLabel = toolbar.createSpan({ attr: { 'aria-live': 'polite' } });
+    const copy = action(toolbar, 'aiCopy', () => {
         const text = selected().map(item => [item.quote, item.note, reviewer + ' · ' + item.answer].filter(Boolean).join('\n')).join('\n\n');
         void navigator.clipboard.writeText(text).then(() => new Notice(label('aiCopied'))).catch(report);
     });
@@ -227,7 +228,7 @@ function showReplies(modal: ReviewDialog, plugin: RadialTimelinePlugin, book: St
     const update = () => {
         const count = selected().length;
         copy.disabled = save.disabled = !count;
-        save.setText(label('aiKeep', { count }));
+        countLabel.setText(label('readerSelected', { count }));
     };
     for (const { box } of choices) box.onchange = update;
     update();

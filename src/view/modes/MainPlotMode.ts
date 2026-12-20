@@ -4,6 +4,7 @@ import { openSceneNote } from '../interactions/openSceneNote';
 import { setupSceneContextMenu } from '../interactions/SceneContextMenu';
 import { linkSceneHoverToTimetable } from '../interactions/TimetableLink';
 import { isSubplotDragActive, wasRecentlyHandledBySubplotDrag } from '../interactions/SubplotRingDragController';
+import { clearOnTapAway, firstTapShowsScene, isTouch } from '../interactions/touchTap';
 import type { RadialTimelineView } from '../TimeLineView';
 
 export function setupMainPlotMode(view: RadialTimelineView, svg: SVGSVGElement): void {
@@ -32,6 +33,12 @@ export function setupMainPlotMode(view: RadialTimelineView, svg: SVGSVGElement):
         currentGroup = null;
     };
 
+    // A finger tap away from the scenes puts the tapped synopsis away.
+    clearOnTapAway(view.renderScope, svg, target => target.closest('.rt-scene-group[data-item-type="Scene"]') !== null, () => {
+        svg.classList.remove('scene-hover');
+        clearSelection();
+    });
+
     const getSceneIdFromGroup = (group: Element): string | null => {
         const pathEl = group.querySelector('.rt-scene-path');
         return pathEl?.id || null;
@@ -39,6 +46,8 @@ export function setupMainPlotMode(view: RadialTimelineView, svg: SVGSVGElement):
 
     // Register handlers for Scene elements (main plot scenes)
     view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointerover', (e: PointerEvent) => {
+        // A finger has no hover to go stale: each tap shows what it lands on.
+        if (isTouch(e)) suspendHoverUntilPointerMove = false;
         if (suspendHoverUntilPointerMove || isSubplotDragActive()) return;
 
         const g = (e.target as Element).closest('.rt-scene-group[data-item-type="Scene"]');
@@ -61,7 +70,8 @@ export function setupMainPlotMode(view: RadialTimelineView, svg: SVGSVGElement):
     });
 
     view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointerout', (e: PointerEvent) => {
-        if (suspendHoverUntilPointerMove) return;
+        // A lifted finger leaves the tapped synopsis up, to be read.
+        if (suspendHoverUntilPointerMove || isTouch(e)) return;
 
         const toEl = e.relatedTarget as Element | null;
         if (currentGroup && toEl && currentGroup.contains(toEl)) return;
@@ -99,6 +109,8 @@ export function setupMainPlotMode(view: RadialTimelineView, svg: SVGSVGElement):
         e.stopPropagation();
         // A subplot drag just ended on this scene — don't also open the file.
         if (wasRecentlyHandledBySubplotDrag()) return;
+        // A first finger tap shows the synopsis; the second opens the scene.
+        if (firstTapShowsScene(svg, g, e)) return;
 
         // Suspend hover until pointer moves again after click-open.
         // Prevents stale re-hover when timeline remains visible in split panes.

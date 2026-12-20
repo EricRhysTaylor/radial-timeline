@@ -1,4 +1,5 @@
 import { resolveSubplotColorFromGroup } from './dragGeometry';
+import { isTouchPressActive } from './OuterRingDragController';
 import { membershipOfRing } from './subplotRings';
 import { getFrontMatterInfo, parseYaml, Menu, Notice, TFile, type App } from 'obsidian';
 import { normalizeStatus } from '../../utils/text';
@@ -829,6 +830,8 @@ export function setupSceneContextMenu(view: SceneContextMenuView, svg: SVGSVGEle
 
         mouseEvent.preventDefault();
         mouseEvent.stopPropagation();
+        // A finger held on an outer-ring scene is lifting it to move, not asking for the menu.
+        if (isTouchPressActive()) return;
         const target = targetFromGroup(view, group);
         if (!target) {
             new Notice(t('ui.sceneContextMenu.sceneNoteNotFound'), 5000);

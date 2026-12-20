@@ -166,6 +166,12 @@ export function isDragInteractionActive(): boolean {
     return dragInteractionActive;
 }
 
+/** A finger is pressed on an outer-ring scene: a long press lifts it to move. */
+let touchPressActive = false;
+export function isTouchPressActive(): boolean {
+    return touchPressActive;
+}
+
 /**
  * Check if the drag controller recently handled an interaction.
  * This prevents the click handler from double-opening files.
@@ -249,6 +255,13 @@ export class OuterRingDragController {
             const scenePath = group.querySelector('.rt-scene-path');
             if (scenePath) {
                 this.view.renderScope.registerDomEvent(scenePath as unknown as HTMLElement, 'pointerdown', (evt: PointerEvent) => this.startDrag(evt, group));
+                // A finger holding a scene moves the scene, not the page. Chromium
+                // ignores touch-action on SVG shapes, so the move is held back here.
+                // A swipe that ends the press first (onPointerMove) still scrolls.
+                // (A touchmove listener on an element, not the window, can cancel.)
+                this.view.renderScope.registerDomEvent(scenePath as unknown as HTMLElement, 'touchmove', (evt: Event) => {
+                    if (touchPressActive && evt.cancelable) evt.preventDefault();
+                });
             }
         });
 
@@ -684,6 +697,7 @@ export class OuterRingDragController {
         this.dragging = false;
         dragInProgress = false;
         dragInteractionActive = false;
+        touchPressActive = false;
         this.sourceSceneId = null;
         this.sourcePath = null;
         this.sourceItemType = 'Scene';
@@ -1131,6 +1145,13 @@ export class OuterRingDragController {
             const dx = evt.clientX - this.startX;
             const dy = evt.clientY - this.startY;
             if (Math.sqrt(dx * dx + dy * dy) >= this.MOVE_THRESHOLD_PX) {
+                // A finger must hold still before a scene lifts: a quick swipe
+                // moves nothing, and the tap that follows opens nothing.
+                if (touchPressActive) {
+                    lastInteractionTime = Date.now();
+                    this.resetState();
+                    return;
+                }
                 if (this.holdTimer !== null) {
                     window.clearTimeout(this.holdTimer);
                     this.holdTimer = null;
@@ -1238,6 +1259,7 @@ export class OuterRingDragController {
         this.sourceItemType = (group.getAttribute('data-item-type') as 'Scene' | 'Beat') || 'Scene';
         this.sourcePath = filePath;
         dragInteractionActive = true;
+        touchPressActive = evt.pointerType === 'touch';
         this.startX = evt.clientX;
         this.startY = evt.clientY;
         

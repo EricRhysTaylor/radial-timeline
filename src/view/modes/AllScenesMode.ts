@@ -8,6 +8,7 @@ import { openSceneNote } from '../interactions/openSceneNote';
 import { isSubplotDragActive, wasRecentlyHandledBySubplotDrag } from '../interactions/SubplotRingDragController';
 import { setupSceneContextMenu } from '../interactions/SceneContextMenu';
 import { linkSceneHoverToTimetable } from '../interactions/TimetableLink';
+import { clearOnTapAway, firstTapShowsScene, isTouch } from '../interactions/touchTap';
 import type { RadialTimelineView } from '../TimeLineView';
 import { characterLaneNameBeside } from '../../renderer/components/CharacterLanes';
 
@@ -24,6 +25,8 @@ export function setupSceneInteractions(view: RadialTimelineView, group: Element,
             // Skip if drag controller is handling this interaction
             // The drag controller handles click-to-open for quick clicks and drag operations
             if (isDragInProgress() || wasRecentlyHandledByDrag() || wasRecentlyHandledBySubplotDrag()) return;
+            // A first finger tap shows the synopsis; the second opens the scene.
+            if (firstTapShowsScene(svgElement, group, evt)) return;
 
             // Suspend hover until pointer moves again after click-open.
             // This prevents immediate stale re-hover when the timeline stays visible in a split pane.
@@ -122,6 +125,11 @@ export function setupAllScenesDelegatedHover(view: RadialTimelineView, container
         clearSelection();
     };
     svg.addEventListener('rt-scene-open-begin', onSceneOpenBegin);
+    // A finger tap away from the scenes puts the tapped synopsis away.
+    clearOnTapAway(view.renderScope, svg, target => sceneGroupFor(svg, target) !== null, () => {
+        svg.classList.remove('scene-hover');
+        clearSelection();
+    });
     view.renderScope.register(() => svg.removeEventListener('rt-scene-open-begin', onSceneOpenBegin));
 
     const getSceneIdFromGroup = (group: Element): string | null => {
@@ -130,6 +138,8 @@ export function setupAllScenesDelegatedHover(view: RadialTimelineView, container
     };
 
     view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointerover', (e: PointerEvent) => {
+        // A finger has no hover to go stale: each tap shows what it lands on.
+        if (isTouch(e)) suspendHoverUntilPointerMove = false;
         if (suspendHoverUntilPointerMove) return;
 
         if (isDragInteractionActive() || isSubplotDragActive()) {
@@ -162,7 +172,8 @@ export function setupAllScenesDelegatedHover(view: RadialTimelineView, container
     });
 
     view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointerout', (e: PointerEvent) => {
-        if (suspendHoverUntilPointerMove) return;
+        // A lifted finger leaves the tapped synopsis up, to be read.
+        if (suspendHoverUntilPointerMove || isTouch(e)) return;
 
         if (isDragInteractionActive() || isSubplotDragActive()) {
             if (currentGroup) {

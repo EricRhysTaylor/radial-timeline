@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { editorRequest } from './aiNotes';
-import { chosenReaders, followRequest, isReaderList, questionOwner, readerAnchor, readReceipt, replyKey } from './readerNotes';
+import { chosenReaders, followRequest, isReaderList, linkAnswers, questionOwner, readerAnchor, readReceipt, replyKey } from './readerNotes';
 import { readReviewBook, type ReviewMark } from './reviewModel';
 import { threadOwner } from './threadModel';
 
@@ -14,6 +14,22 @@ const mark: ReviewMark = {
 };
 
 describe('Community questions', () => {
+    it('keeps a historic answer accessible after revocation but refuses private follow-ups', () => {
+        const revoked = { ...question, recipients: [] };
+        expect(isReaderList({ project_id: id, questions: [revoked], audiences: [{ release_id: id, people: [], revision: reply.revision }] })).toBe(true);
+        expect(followRequest(id, revoked, reply, 'More?')).toBeNull();
+    });
+
+    it('links by feedback ID even if wording changed or a child arrived first', () => {
+        const root = { id: 'root', kind: 'reader' as const, by: 'Jane', file: 'A.md', at: 1, text: 'Yes',
+            quote: 'Here', prompt: 'OK?', questionId: id, feedbackId: 'original', pasted: false, followUp: ' Why?' };
+        const child = { ...root, id: 'child', feedbackId: 'next', parentFeedbackId: 'original', prompt: 'Why?', followUp: undefined };
+        for (const [first, second] of [[root, child], [child, root]]) {
+            const thread = linkAnswers({ ...mark, thread: [first] }, [second]);
+            expect(thread).toMatchObject([{ id: 'root', followUp: 'Why?' }, { id: 'child', parent: 'root' }]);
+        }
+    });
+
     it('validates and acknowledges only the exact reply revision without its contents', () => {
         const data = { project_id: id, audiences: [], questions: [question] };
         expect(isReaderList(data)).toBe(true);

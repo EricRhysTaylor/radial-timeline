@@ -33,7 +33,9 @@ export interface StudioFeedback {
 
 export interface StudioBridge {
     replyToWord?(folder: string, batch: string, key: string): Promise<void>;
+    savedReaderFeedback?(feedback: StudioFeedback): Promise<Record<string, string>>;
     importReaderFeedback?(feedback: StudioFeedback): Promise<StudioReceipt>;
+    checkFeedback?(feedback: StudioFeedback): Promise<void>;
     importFeedback?(feedback: StudioFeedback): Promise<StudioReceipt>;
     importWord?(folder: string, file: File): Promise<void>;
     isCleaned?(receipt: StudioReceipt): boolean;

@@ -6,7 +6,7 @@ import { isClosed, type ReviewMark, type ReviewPass } from './reviewModel';
 import { editorialist, label, report } from './reviewStore';
 
 export function threadDialog(app: App, pass: ReviewPass, mark: ReviewMark, folder: string,
-    key: string | undefined, follow: (id: string) => void, askReader: (id: string) => Promise<void>) {
+    key: string | undefined, follow: (id: string) => void, askReader: (id: string) => Promise<void>, active = true, aiEnabled = true) {
     const modal = new ReviewDialog(app, 'thread');
     const el = modal.contentEl;
     const exchange = el.createDiv({ cls: 'ert-review-exchange' });
@@ -37,16 +37,16 @@ export function threadDialog(app: App, pass: ReviewPass, mark: ReviewMark, folde
             row.createEl('p', { text: turn.prompt });
         }
         if (turn.kind === 'ai' && turn.question) row.createEl('p', { text: turn.question });
-        const buttons = row.createDiv({ cls: 'ert-review-inline' });
-        buttons.createEl('strong', { text: turn.by });
+        row.createEl('strong', { text: turn.by });
         row.createEl('p', { text: turn.text });
         if (turn.kind === 'word' && turn.response) {
             row.createEl('strong', { text: label('wordDraft') });
             row.createEl('p', { text: turn.response });
         }
+        const buttons = row.createDiv({ cls: 'ert-review-inline' });
         if (turn.kind === 'word') {
             action(buttons, 'replyWord', () => {
-                if (!bridge?.replyToWord) return report(new Error(label('wordInstall')));
+                if (!bridge?.replyToWord) return report(new Error(label('wordReplyInstall')));
                 void bridge.replyToWord(folder, turn.batch, turn.key).then(() => modal.close()).catch(report);
             });
         } else {
@@ -54,7 +54,7 @@ export function threadDialog(app: App, pass: ReviewPass, mark: ReviewMark, folde
                 if (turn.followUp && !turns.some(t => t.parent === turn.id)) {
                     row.createEl('strong', { text: label('readerSent') });
                     row.createEl('p', { text: turn.followUp });
-                } else if (!turn.followUp) {
+                } else if (active && !isClosed(mark) && mark.kind !== 'reference' && !turn.followUp) {
                     const followButton = action(buttons, 'readerFollow', () => {
                         followButton.disabled = true;
                         void askReader(turn.id).then(() => modal.close()).catch(error => {
@@ -64,7 +64,7 @@ export function threadDialog(app: App, pass: ReviewPass, mark: ReviewMark, folde
                     });
                 }
             }
-            if (turn.kind === 'ai' && !isClosed(mark) && mark.kind !== 'reference') action(buttons, 'followAI', () => {
+            if (active && aiEnabled && turn.kind === 'ai' && !isClosed(mark) && mark.kind !== 'reference') action(buttons, 'followAI', () => {
                 try { follow(turn.id); modal.close(); } catch (error) { report(error); }
             });
             action(meta, 'source', () => {

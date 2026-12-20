@@ -29,7 +29,7 @@ export function selectionCount(button: HTMLButtonElement) {
     const footer = button.parentElement!;
     const total = footer.createSpan({ cls: 'ert-review-selected', attr: { 'aria-live': 'polite' } });
     footer.prepend(total);
-    return (count: number) => total.setText(label('readerSelected', { count }));
+    return (count: number) => total.setText(label('selectedCount', { count }));
 }
 
 export function dialogIntro(el: HTMLElement, title: string, text: string) {

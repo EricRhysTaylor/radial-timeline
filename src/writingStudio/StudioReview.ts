@@ -1,5 +1,6 @@
 /// <reference lib="dom.iterable" />
 import { App, Component, Menu, Notice, TFile, setIcon, getFrontMatterInfo } from 'obsidian';
+import { canShareSceneText, hasCommunityConnection, normalizeCommunityShareSettings } from '../communityShare/communityShareSettings';
 import { isOpaqueSceneId } from '../utils/sceneIds';
 import { stripEditorialistReviewBlocks } from '../utils/manuscriptSanitize';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
@@ -85,7 +86,7 @@ export class StudioReview extends Component {
         const doc = this.host.text.ownerDocument;
         this.registerDomEvent(this.host.text.win, 'focus', () => { void this.checkReaders(); });
         this.registerInterval(window.setInterval(() => { void this.checkReaders(); }, 300000));
-        this.register(() => { window.clearTimeout(this.readerTimer); this.readerCheck++; });
+        this.register(() => { window.clearTimeout(this.readerTimer); window.clearTimeout(this.readerRefresh); this.readerCheck++; });
         this.registerDomEvent(doc, 'selectionchange', () => {
             if (!this.host.enabled()) return;
             window.clearTimeout(this.timer);
@@ -307,6 +308,14 @@ export class StudioReview extends Component {
             position, tags: [], note: '', replacement: '', resolved: false });
     }
 
+    private async requireWithdrawn(mark: ReviewMark) {
+        if (!mark.readerShares?.length) return;
+        const list = await this.readerService().list();
+        if (mark.readerShares.some(s => s.project !== list.project_id || list.questions.some(q => q.id === s.id))) {
+            throw new Error(label('withdrawFirst'));
+        }
+    }
+
     private edit(mark: ReviewMark) {
         this.host.text.ownerDocument.getSelection()?.removeAllRanges();
         const pass = this.store.pass;
@@ -314,6 +323,10 @@ export class StudioReview extends Component {
         const baseline = pass.marks.find(m => m.id === mark.id);
         markDialog(this.app, mark, async (next, retry) => {
             if (this.sending) throw new Error(label('busy'));
+            if (baseline && next.kind === 'reference' && baseline.kind !== 'reference') {
+                await this.requireWithdrawn(baseline);
+                if (this.sending) throw new Error(label('busy'));
+            }
             await this.store.saveMark(pass.id, baseline, next, retry);
             this.active = next.id;
             this.revealActive = true;
@@ -335,7 +348,7 @@ export class StudioReview extends Component {
         this.active = mark.id;
         this.pendingFocus = mark.id;
         this.revealActive = panel;
-        if (panel) { this.closed = false; this.local = false; this.tag = ''; }
+        if (panel) { this.closed = isClosed(mark); this.local = false; this.tag = ''; }
         this.host.panel(panel);
         this.host.jump(scene.index);
         this.host.refresh();
@@ -424,24 +437,26 @@ export class StudioReview extends Component {
         });
     }
 
-    async refreshThreads() {
-        await this.ready;
-        await this.store.readThreads();
-        this.host.refresh();
+    get threadBusy() { return this.sending || this.store.locked; }
+    get threadStore() { return this.store; }
+
+    refreshAfterThreadWrite() {
+        void this.store.reloadIfChanged().then(() => {
+            if (this.host.enabled()) this.host.refresh();
+        }).catch(report);
     }
 
     async openThread(key: string) {
-        await this.refreshThreads();
+        await this.ready;
+        if (this.threadBusy) throw new Error(label('busy'));
+        await this.store.reloadIfChanged();
         const hit = this.store.book && threadOwner(this.store.book, key);
         if (!hit || !this.sceneFor(hit.mark)) throw new Error(label('threadMissing'));
-        if (hit.pass !== this.store.pass) await this.store.change((_, data) => { data.current = hit.pass.id; });
-        const pass = this.store.pass;
-        const mark = pass?.marks.find(m => m.id === hit.mark.id);
-        if (!pass || !mark) throw new Error(label('threadMissing'));
-        this.tag = this.attaching = '';
-        this.local = false;
-        this.closed = isClosed(mark);
-        this.focus(mark, true);
+        const { pass, mark } = hit;
+        if (pass === this.store.pass) {
+            this.attaching = '';
+            this.focus(mark, true);
+        }
         this.conversation(pass, mark, key);
     }
 
@@ -449,7 +464,7 @@ export class StudioReview extends Component {
         threadDialog(this.app, pass, mark, this.host.folder(), key, parent => {
             if (pass !== this.store.pass || !this.host.enabled()) throw new Error(label('conflict'));
             this.ask(pass, [mark], parent);
-        }, id => this.readers(pass, { mark, id }));
+        }, id => this.readers(pass, { mark, id }), pass === this.store.pass, this.host.plugin.settings.enableAiSceneAnalysis === true);
     }
 
     private alertButton?: HTMLButtonElement;
@@ -463,21 +478,25 @@ export class StudioReview extends Component {
         };
         setIcon(button, 'messages-square');
         this.alertButton = button;
-        this.showUnread(this.unread);
+        this.showUnread(this.unread, this.staleCount);
     }
     private unread = 0;
     private readerCheck = 0;
     private lastCheck = 0;
     private readerTimer = 0;
 
-    private showUnread(count: number) {
+    private readerRefresh = 0;
+    private staleCount = false;
+
+    private showUnread(count: number, stale = false) {
+        this.staleCount = stale;
         this.unread = count;
         if (this.alertButton) {
-            this.alertButton.toggle(count > 0);
-            if (count) {
-                const name = label('readerNewInbox', { count });
+            this.alertButton.toggle(count > 0 || stale);
+            if (count || stale) {
+                const name = label(stale ? 'readerCheckFailed' : 'readerNewInbox', { count });
                 const badge = this.alertButton.querySelector('span') ?? this.alertButton.createSpan();
-                badge.setText(String(count));
+                badge.setText(stale && !count ? '?' : String(count));
                 setAccessibleLabel(this.alertButton, name);
                 setTooltip(this.alertButton, name);
             }
@@ -490,7 +509,7 @@ export class StudioReview extends Component {
         const host = this.host;
         const active = () => host.enabled() && host.text.isShown() && !host.text.ownerDocument.hidden &&
             host.plugin.getActiveBook()?.id === this.store.id;
-        if ((!force && Date.now() - this.lastCheck < 60000) || !active() ||
+        if (!this.sharingEnabled() || (!force && Date.now() - this.lastCheck < 60000) || !active() ||
             !this.store.book?.passes.some(p => p.marks.some(mark => mark.readerShares?.length))) return;
         this.lastCheck = Date.now();
         const check = ++this.readerCheck;
@@ -501,8 +520,13 @@ export class StudioReview extends Component {
                 this.showUnread(unread);
             }
         } catch {
-            if (this.readerCheck === check) this.showUnread(0);
+            if (this.readerCheck === check && active()) this.showUnread(this.unread, true);
         }
+    }
+
+    private sharingEnabled() {
+        const settings = normalizeCommunityShareSettings(this.host.plugin.settings.communityShare);
+        return hasCommunityConnection(settings) && !settings.sharingPaused && canShareSceneText(settings);
     }
 
     private readerService() {
@@ -513,15 +537,18 @@ export class StudioReview extends Component {
         const book = this.host.book();
         const folder = this.host.folder();
         let owner = pass;
-        const current = () => this.host.enabled() && this.host.book() === book && this.host.folder() === folder &&
+        const current = () => this.host.enabled() && this.host.folder() === folder &&
             this.store.pass === owner && this.host.plugin.getActiveBook()?.id === this.store.id && !this.sending;
         if (!book || !current()) throw new Error(label('sameBook'));
         const guard: Guard = {
             current,
             refresh: count => {
                 if (count === undefined) {
-                    this.host.plugin.communityMailbox?.studioChanged();
-                    void this.checkReaders(true);
+                    window.clearTimeout(this.readerRefresh);
+                    this.readerRefresh = window.setTimeout(() => {
+                        this.host.plugin.communityMailbox?.studioChanged();
+                        void this.checkReaders(true);
+                    }, 1500);
                 } else {
                     this.readerCheck++;
                     this.showUnread(count);
@@ -543,12 +570,15 @@ export class StudioReview extends Component {
         const book = this.host.book();
         if (!book) throw new Error(label('missing'));
         const folder = this.host.folder();
-        const current = () => this.host.enabled() && this.host.book() === book && this.host.folder() === folder && this.store.pass === pass;
+        const current = () => this.host.enabled() && this.host.folder() === folder &&
+            this.host.plugin.getActiveBook()?.id === this.store.id && this.store.pass === pass && !this.sending;
         aiDialog(this.host.plugin, book, pass, marks, folder, {
             current, unchanged: () => this.store.unchanged(pass),
             record: async entries => {
-                if (!current()) throw new Error(label('conflict'));
-                await this.update(all => {
+                if (this.sending) throw new Error(label('busy'));
+                await this.store.change((_, data) => {
+                    const all = data.passes.find(p => p.id === pass.id)?.marks;
+                    if (!all) throw new Error(label('passGone'));
                     for (const { mark, turn } of entries) {
                         const owner = all.find(m => m.id === mark.id);
                         if (!owner || owner.sceneId !== mark.sceneId) throw new Error(label('conflict'));
@@ -556,6 +586,7 @@ export class StudioReview extends Component {
                         if (!thread.some(t => t.id === turn.id)) thread.push(turn);
                     }
                 });
+                this.host.refresh();
             },
         }, parent);
     }
@@ -569,7 +600,7 @@ export class StudioReview extends Component {
             wordDialog(this.host.plugin, book, pass, this.ordered(),
                 () => this.host.enabled() && this.host.book() === book && this.store.pass?.id === pass.id);
         };
-        if (book && actions.word) actions.ai = () => this.ask(pass, this.ordered());
+        if (book && actions.word && this.host.plugin.settings.enableAiSceneAnalysis === true) actions.ai = () => this.ask(pass, this.ordered());
         if (stats.unsent.length) actions.begin = () => { void this.preview(pass.id, true).catch(report); };
         if (bridge && firstRevision(stats.linked, bridge)) {
             actions.resume = () => { void this.openRevision(pass.id).catch(report); };
@@ -703,16 +734,16 @@ export class StudioReview extends Component {
             action(footer, 'finish', () => { void this.finish(pass).catch(report); }, true);
         }
         this.feedbackLabel = menuButton(capture, 'getFeedback', 'chevron-down', menu => {
-            menu.addItem(item => item.setTitle(this.unread ? label('readerUnread', { count: this.unread }) : label('readers'))
+            if (this.sharingEnabled()) menu.addItem(item => item.setTitle(this.unread ? label('readerUnread', { count: this.unread }) : label('readers'))
                 .setIcon('users').onClick(() => { void this.readers(pass).catch(report); }));
             const { ai, word } = revisions;
             if (ai) menu.addItem(item => item.setTitle(label('aiEditor')).setIcon('sparkles').onClick(ai));
-            menu.addSeparator();
+            if (ai || this.sharingEnabled()) menu.addSeparator();
             if (word) menu.addItem(item => item.setTitle(label('wordExport')).setIcon('file-output').onClick(word));
             menu.addItem(item => item.setTitle(label('wordReturn')).setIcon('file-input')
                 .onClick(() => importWord(this.host.plugin, this.host.folder())));
         }, true);
-        this.showUnread(this.unread);
+        this.showUnread(this.unread, this.staleCount);
         if (!this.readerTimer) this.readerTimer = window.setTimeout(() => {
             this.readerTimer = 0;
             void this.checkReaders();
@@ -814,10 +845,14 @@ export class StudioReview extends Component {
                     this.host.panel(false);
                     new Notice(label('relink'));
                 }]);
-                noteActions.push(['remove', 'trash', () => removeDialog(this.app, () => this.update(marks => {
-                    const i = marks.findIndex(m => m.id === mark.id);
-                    if (i >= 0) marks.splice(i, 1);
-                }))]);
+                noteActions.push(['remove', 'trash', () => removeDialog(this.app, async () => {
+                    await this.requireWithdrawn(mark);
+                    if (pass !== this.store.pass) throw new Error(label('conflict'));
+                    await this.update(marks => {
+                        const i = marks.findIndex(m => m.id === mark.id);
+                        if (i >= 0) marks.splice(i, 1);
+                    });
+                })]);
                 moreButton(head, 'markActions', noteActions);
             }
         }

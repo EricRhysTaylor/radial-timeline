@@ -1,14 +1,14 @@
 import { getFrontMatterInfo, Notice, parseYaml } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { getAIClient } from '../ai/runtime/aiClient';
-import { resolveProviderModelPricing } from '../ai/cost/providerPricing';
+import { estimateCorpusCost, formatExactUsdCost } from '../ai/cost/estimateCorpusCost';
 import type { AIRunPreparedEstimate } from '../ai/types';
 import { cleanEvidenceBody } from '../inquiry/utils/evidenceCleaning';
 import { readSceneId } from '../utils/sceneIds';
 import { sanitizeCompiledManuscriptForPdf } from '../utils/manuscriptSanitize';
 import { aiBranch, type Turn } from './threadModel';
 import { editorRequest, matchReplies, studioFeature } from './aiNotes';
-import { action, dialogFooter, dialogIntro, ReviewDialog } from './reviewDialogs';
+import { action, dialogFooter, dialogIntro, ReviewDialog, selectionCount } from './reviewDialogs';
 import { notePicker, promptLabel } from './notePicker';
 import { editorialist, label, report } from './reviewStore';
 import type { ReviewMark, ReviewPass, StudioFeedback } from './reviewModel';
@@ -41,16 +41,26 @@ async function readScenes(plugin: RadialTimelinePlugin, book: StudioBook, marks:
 function price(estimate: AIRunPreparedEstimate, count: number) {
     if (estimate.provider === 'ollama') return label('aiLocal');
     try {
-        const { inputPer1M, outputPer1M } = resolveProviderModelPricing(estimate.provider, estimate.model.id, estimate.tokenEstimateInput);
         const output = Math.min(estimate.maxOutputTokens, count * 250 + (estimate.thinkingBudgetTokens ?? 0));
-        const usd = (estimate.tokenEstimateInput * inputPer1M + output * outputPer1M) / 1_000_000;
-        if (Number.isFinite(usd)) return label('aiCost', { amount: usd.toFixed(4), output });
+        const cost = estimateCorpusCost(estimate.provider, estimate.model.id, estimate.tokenEstimateInput, output, 1);
+        const totalCostUSD = cost.effectiveCostUSD ?? cost.freshCostUSD;
+        if (typeof totalCostUSD === 'number' && Number.isFinite(totalCostUSD)) return label('aiCost', { amount: formatExactUsdCost(totalCostUSD) });
     } catch { /* A custom model may have no published rate. */ }
     return label('aiUnpriced');
 }
 
 export function aiDialog(plugin: RadialTimelinePlugin, book: StudioBook, pass: ReviewPass,
     marks: ReviewMark[], folder: string, guard: Guard, parent?: string) {
+    if (parent) {
+        let id: string | undefined = parent;
+        while (id) {
+            const prior = marks[0].thread?.find(turn => turn.id === id);
+            if (prior?.kind !== 'ai' || prior.quote !== marks[0].quote || prior.prompt !== promptLabel(marks[0])) {
+                throw new Error(label('aiEarlier'));
+            }
+            id = prior.parent;
+        }
+    }
     const modal = new ReviewDialog(plugin.app, 'aiEditor');
     const el = modal.contentEl;
     const selection = el.createDiv();
@@ -59,6 +69,7 @@ export function aiDialog(plugin: RadialTimelinePlugin, book: StudioBook, pass: R
     const exchange = (container: HTMLElement) => {
         if (!history.length) return;
         const prior = container.createEl('details', { cls: 'ert-review-history' });
+        prior.open = container !== selection;
         prior.createEl('summary', { text: label('aiHistory') });
         for (const entry of history) {
             if (entry.question) prior.createEl('p', { text: entry.question });
@@ -72,7 +83,7 @@ export function aiDialog(plugin: RadialTimelinePlugin, book: StudioBook, pass: R
     const picker = notePicker(selection, book, marks, true, count => { preview.disabled = !count; }, !!parent);
     const controls = dialogFooter(selection);
     action(controls, 'cancel', () => modal.close());
-    const preview = action(controls, 'aiPreview', () => { void prepare().catch(report); }, true);
+    const preview = action(controls, 'aiPreview', () => { void prepare().catch(error => { if (el.isConnected) report(error); }); }, true);
     const page = el.createDiv();
     picker.update();
     modal.open();
@@ -87,6 +98,17 @@ export function aiDialog(plugin: RadialTimelinePlugin, book: StudioBook, pass: R
         const unlock = picker.lock();
         preview.disabled = focus.disabled = true;
         try {
+            const bridge = editorialist(plugin.app);
+            if (bridge?.importFeedback && !bridge.checkFeedback) throw new Error(label('aiUpdate'));
+            if (bridge?.checkFeedback) {
+                const items = chosen.map((mark): StudioFeedback['items'][number] => ({
+                    id: crypto.randomUUID(), kind: 'comment', sceneId: mark.sceneId,
+                    path: book.scenes.find(scene => scene.sceneId === mark.sceneId)?.path ?? mark.path,
+                    quote: mark.quote, note: promptLabel(mark), replacement: '', tags: [], answer: label('aiEditor'),
+                }));
+                await bridge.checkFeedback({ folder, reviewer: label('aiEditor'), items });
+                if (!el.isConnected) return;
+            }
             const client = getAIClient(plugin);
             const context = expanded ? await readScenes(plugin, book, chosen) : undefined;
             const unchanged = async () => {
@@ -95,7 +117,11 @@ export function aiDialog(plugin: RadialTimelinePlugin, book: StudioBook, pass: R
                 const latest = await readScenes(plugin, book, chosen);
                 return [...context].every(([id, text]) => latest.get(id) === text);
             };
-            const config = () => JSON.stringify([plugin.settings.activeBookId, plugin.settings.sourcePath, plugin.settings.aiSettings]);
+            const config = () => {
+                const ai = plugin.settings.aiSettings;
+                const profile = ai?.featureProfiles?.[studioFeature];
+                return JSON.stringify([profile?.provider ?? ai?.provider, profile?.modelPolicy ?? ai?.modelPolicy]);
+            };
             const before = config();
             const stale = () => !el.isConnected || !guard.current() || !plugin.settings.enableAiSceneAnalysis || before !== config();
             const request = editorRequest(chosen, question, context, parent);
@@ -140,7 +166,8 @@ export function aiDialog(plugin: RadialTimelinePlugin, book: StudioBook, pass: R
             action(row, 'aiSend', () => {
                 row.empty();
                 let stopped = false;
-                const stop = () => { stopped = true; modal.close(); };
+                let stopping: (() => void) | undefined;
+                const stop = () => { stopped = true; stopping?.(); modal.close(); };
                 const abort = () => stopped || stale();
                 const status = row.createSpan({ text: label('aiWorking') });
                 action(row, 'aiStop', stop);
@@ -149,6 +176,7 @@ export function aiDialog(plugin: RadialTimelinePlugin, book: StudioBook, pass: R
                         throw new Error(label('aiChanged'));
                     }
                     const job = plugin.aiActivity.begin({ name: label('aiEditor'), features: [studioFeature], stop });
+                    stopping = () => job.markStopping();
                     try {
                         const result = await client.run({ ...request, preparedEstimate: estimate, shouldAbort: abort, activityJobId: job.id });
                         if (abort()) throw new Error(label('aiChanged'));
@@ -202,7 +230,6 @@ function showReplies(modal: ReviewDialog, plugin: RadialTimelinePlugin, book: St
         return { box, item, mark };
     });
     const selected = () => choices.filter(c => c.box.checked).map(c => c.item);
-    const countLabel = toolbar.createSpan({ attr: { 'aria-live': 'polite' } });
     const copy = action(toolbar, 'aiCopy', () => {
         const text = selected().map(item => [item.quote, item.note, reviewer + ' · ' + item.answer].filter(Boolean).join('\n')).join('\n\n');
         void navigator.clipboard.writeText(text).then(() => new Notice(label('aiCopied'))).catch(report);
@@ -215,20 +242,27 @@ function showReplies(modal: ReviewDialog, plugin: RadialTimelinePlugin, book: St
         try {
             if (!items.length || !guard.current() || !await guard.unchanged() || !el.isConnected) throw new Error(label('conflict'));
             const receipt = await bridge.importFeedback({ folder, reviewer, items });
-            await guard.record(choices.filter(c => c.box.checked).map(({ mark, item }) => ({
-                mark, turn: { id: item.id, kind: 'ai', file: receipt.key, question, parent, text: item.answer,
-                    quote: mark.quote, prompt: promptLabel(mark), by: reviewer, at: Date.now() },
-            })));
+            try {
+                if (!receipt?.key?.trim()) throw new Error(label('failed'));
+                await guard.record(choices.filter(c => c.box.checked).map(({ mark, item }) => ({
+                    mark, turn: { id: item.id, kind: 'ai', file: receipt.key, question, parent, text: item.answer,
+                        quote: mark.quote, prompt: promptLabel(mark), by: reviewer, at: Date.now() },
+                })));
+            } catch {
+                new Notice(label('feedbackSaved'));
+                return;
+            }
             try { await bridge.open(receipt, items[0]); }
             catch { new Notice(label('openFailed')); }
         } finally {
             for (const { box } of choices) box.disabled = false;
         }
     });
+    const showCount = selectionCount(save);
     const update = () => {
         const count = selected().length;
         copy.disabled = save.disabled = !count;
-        countLabel.setText(label('readerSelected', { count }));
+        showCount(count);
     };
     for (const { box } of choices) box.onchange = update;
     update();

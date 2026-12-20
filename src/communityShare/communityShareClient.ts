@@ -2577,7 +2577,8 @@ export interface SceneReleaseSummary {
     hold: SceneReleaseHold | null;
     released_at: string;
     updated_at: string;
-    /** How many readers the author named for this scene. A count, never who. */
+    /** This status contains a count. The separate Studio picker receives reader IDs and handles.
+     * Importing selected replies stores their handles in the review and Editorialism. */
     readers: number;
 }
 

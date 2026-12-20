@@ -23,15 +23,25 @@ export function studioThreads(plugin: RadialTimelinePlugin) {
     }
     async function update(folder: string, change: (book: ReviewBook) => number) {
         const id = active(folder);
-        const store = new ReviewStore(plugin.app, id);
-        await store.load();
+        const reviews = () => views().flatMap(view => view.threadReview(id) ?? []);
+        const deadline = Date.now() + 15000;
+        while (reviews().some(review => review.threadBusy)) {
+            if (Date.now() >= deadline) throw new Error(label('busy'));
+            await new Promise(resolve => window.setTimeout(resolve, 50));
+        }
+        const owner = reviews()[0];
+        const store = owner?.threadStore ?? new ReviewStore(plugin.app, id);
+        if (owner) await store.reloadIfChanged();
+        else await store.open();
+        if (reviews().some(review => review.threadBusy)) throw new Error(label('busy'));
         if (!store.book?.passes.some(pass => pass.marks.length)) return 0;
         const draft = structuredClone(store.book);
         const count = change(draft);
         if (active(folder) !== id) throw new Error(label('sameBook'));
         if (count && JSON.stringify(draft) !== JSON.stringify(store.book)) {
             await store.change((_, data) => { data.passes = draft.passes; });
-            await Promise.all(views().map(view => view.refreshThreads(id)));
+            // The vault write is final. Other windows also reload on vault events.
+            for (const review of reviews()) review.refreshAfterThreadWrite();
         }
         return count;
     }
@@ -41,10 +51,13 @@ export function studioThreads(plugin: RadialTimelinePlugin) {
         respond: (folder: string, responses: { key: string; text: string; batch: string }[]) => update(folder, book => {
             let count = 0;
             for (const { key, text, batch } of responses) {
+                if (typeof key !== 'string' || !key.trim() || typeof batch !== 'string' || !batch.trim() ||
+                    typeof text !== 'string') throw new Error(label('threadMissing'));
                 const found = threadOwner(book, key);
                 const thread = found?.mark.thread;
                 const turn = thread?.find(t => t.kind === 'word' && (t.key === key || t.relatedKeys?.includes(key)));
                 if (!thread || turn?.kind !== 'word') continue;
+                if (turn.key === key && turn.batch !== batch) throw new Error(label('threadMissing'));
                 if (turn.key !== key) {
                     // A different returned document has its own draft. Never
                     // overwrite a response already prepared in an older file.

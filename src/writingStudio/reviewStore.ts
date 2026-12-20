@@ -39,13 +39,6 @@ export class ReviewStore {
     get pass() { return this.data?.passes.find(pass => pass.id === this.data?.current); }
     get locked() { return this.busy; }
 
-    /** Block concurrent writes while opening a conversation from another view. */
-    async readThreads() {
-        if (this.busy) throw new Error(label('busy'));
-        this.busy = true;
-        try { await this.load(); } finally { this.busy = false; }
-    }
-
     /** Recheck the saved pass before any remote sharing, including edits in other windows. */
     async unchanged(pass: ReviewPass): Promise<boolean> {
         const file = this.app.vault.getFileByPath(this.path);
@@ -151,7 +144,11 @@ export class ReviewStore {
             if (pass.finishedAt !== undefined && !baseline) throw new Error(label('reopenFirst'));
             const i = pass.marks.findIndex(m => m.id === next.id);
             const existing = pass.marks[i];
-            if (JSON.stringify(existing) !== JSON.stringify(baseline)) {
+            // Merge conversation-only updates received while the edit form was open.
+            if (existing && baseline && JSON.stringify({ ...existing, thread: undefined }) === JSON.stringify({ ...baseline, thread: undefined })) {
+                next.thread = existing.thread;
+                pass.marks[i] = next;
+            } else if (JSON.stringify(existing) !== JSON.stringify(baseline)) {
                 // The author explicitly chose to retry. Keep both versions when
                 // the same note was edited, removed or sent in another window.
                 if (!retry) throw new ReviewConflict();
@@ -177,6 +174,7 @@ export class ReviewStore {
             if (!pass) throw new Error(label('failed'));
             edit(pass, next);
             const content = JSON.stringify(next, null, 2);
+            readReviewBook(content, this.id);
             const vault = this.app.vault;
             const file = vault.getAbstractFileByPath(this.path);
             if (!file && base === null) {

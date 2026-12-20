@@ -2,6 +2,8 @@
 
 **Draft, not approved.** Prepared from main at `d99c6bf28` (9.1.0..d99c6bf28). Codex's open AI pull requests (#222–#224, #226–#229, #231–#233) are not in this candidate yet; each gets its own line when it merges.
 
+**Author-files approval pending before release.** Studio #234 and Editorialist #36 create a new Editorialism in the author’s vault for selected AI replies. Studio #236, #238 and Editorialist #38 do the same for selected reader replies, including handles. Both also write conversation links and replies into the book’s review file. The cross-plugin write can escape the automated author-files check. Claude must ask Eric about both imports before release. Ship #236 only with #238, the review fixes and the corresponding Community and Platform protections. Contributor grouping and reader email remain separate decisions.
+
 Paths are relative to the Radial Timeline LLC folder. Captures are Obsidian Test 1.15.1, dark theme, on copies in `Demo Vaults/Testing Vaults/2026-12-19 9.2.0 release`, with main's build at `d99c6bf28`. No production vault was used.
 
 ## Evidence for the release notes

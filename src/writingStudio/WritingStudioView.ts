@@ -221,6 +221,7 @@ export class WritingStudioView extends ItemView {
         this.stripKickerEl = stripText.createSpan({ cls: 'ert-studio__strip-kicker' });
         this.stripTitleEl = stripText.createSpan({ cls: 'ert-studio__strip-title' });
         this.stripActionEl = strip.createSpan({ cls: 'ert-studio__strip-action', text: t('ui.writingStudio.stripTimeline') });
+        setIcon(strip.createSpan({ cls: 'ert-studio__strip-arrow' }), 'chevron-down');
         this.registerDomEvent(strip, 'click', () => this.setNavOpen(this.rootEl.dataset.navOpen !== 'true'));
 
         const panel = this.navEl.createDiv({ cls: 'ert-studio__nav-panel' });
@@ -248,13 +249,21 @@ export class WritingStudioView extends ItemView {
         this.detailsEl = setAccessibleLabel(this.rootEl.createEl('aside', { cls: 'ert-studio__details' }), t('ui.writingStudio.details'));
         // In a narrow pane the details float over the text: a click anywhere else, or Escape, puts them away.
         this.registerDomEvent(this.rootEl, 'pointerdown', (event: PointerEvent) => {
-            if (this.rootEl.dataset.detailsOpen !== 'true') return;
             const target = event.target as Element;
+            if (this.rootEl.dataset.navOpen === 'true' && !this.navEl.contains(target)) this.setNavOpen(false);
+            if (this.rootEl.dataset.detailsOpen !== 'true') return;
             if (this.detailsEl.contains(target) || target.closest('.ert-studio__details-toggle')) return;
             this.setDetailsOpen(false);
         });
         this.registerDomEvent(this.rootEl, 'keydown', (event: KeyboardEvent) => {
-            if (event.key === 'Escape' && this.rootEl.dataset.detailsOpen === 'true') this.setDetailsOpen(false);
+            if (event.key !== 'Escape') return;
+            if (this.rootEl.dataset.navOpen === 'true') {
+                this.setNavOpen(false);
+                this.navEl.querySelector<HTMLButtonElement>('.ert-studio__strip')?.focus({ preventScroll: true });
+            } else if (this.rootEl.dataset.detailsOpen === 'true') {
+                this.setDetailsOpen(false);
+                this.headEl.querySelector<HTMLButtonElement>('.ert-studio__details-toggle')?.focus({ preventScroll: true });
+            }
         });
 
         this.registerDomEvent(this.mainEl, 'scroll', () => this.scheduleSpy(), { passive: true });
@@ -265,15 +274,19 @@ export class WritingStudioView extends ItemView {
     }
 
     private setNavOpen(open: boolean): void {
-        if (open) this.rootEl.dataset.navOpen = 'true';
-        else delete this.rootEl.dataset.navOpen;
+        if (open) {
+            if (this.rootEl.dataset.detailsOpen === 'true') this.setDetailsOpen(false);
+            this.rootEl.dataset.navOpen = 'true';
+        } else delete this.rootEl.dataset.navOpen;
         this.navEl.querySelector('.ert-studio__strip')?.setAttribute('aria-expanded', String(open));
         this.stripActionEl.setText(open ? t('ui.writingStudio.stripClose') : t('ui.writingStudio.stripTimeline'));
     }
 
     private setDetailsOpen(open: boolean): void {
-        if (open) this.rootEl.dataset.detailsOpen = 'true';
-        else delete this.rootEl.dataset.detailsOpen;
+        if (open) {
+            if (this.rootEl.dataset.navOpen === 'true') this.setNavOpen(false);
+            this.rootEl.dataset.detailsOpen = 'true';
+        } else delete this.rootEl.dataset.detailsOpen;
         this.headEl.querySelector('.ert-studio__details-toggle')?.setAttribute('aria-expanded', String(open));
     }
 
@@ -902,59 +915,62 @@ export class WritingStudioView extends ItemView {
         const chapter = chapterAt(book, this.current);
 
         const top = this.headEl.createDiv({ cls: 'ert-studio__head-row' });
-        top.createDiv({ cls: 'ert-studio__crumb', text: this.bookTitle });
-        const controls = top.createDiv({ cls: 'ert-studio__controls' });
-        const mode = setAccessibleLabel(controls.createEl('select', { cls: 'dropdown ert-studio-mode', attr: { 'data-studio-control': 'mode' } }), reviewLabel('mode'));
-        for (const key of ['read', 'review', 'time'] as const) {
-            if (key !== 'time' || this.plugin.settings.showSceneTimeCueBar !== false || this.mode === 'time') {
-                mode.createEl('option', { value: key, text: reviewLabel(key) });
-            }
+        const identity = top.createDiv({ cls: 'ert-studio__identity' });
+        const location = identity.createDiv({ cls: 'ert-studio__location' });
+        location.createSpan({ cls: 'ert-studio__crumb', text: this.bookTitle });
+        if (chapter && !chapterTitleIsNumber(chapter.title)) {
+            location.createSpan({ cls: 'ert-studio__kicker-quiet', text: t('ui.writingStudio.chapterNumber', { n: String(chapter.index + 1) }) });
         }
-        mode.value = this.mode;
-        events.registerDomEvent(mode, 'change', () => this.changeMode(mode.value as MarginMode));
+        location.createSpan({ cls: 'ert-studio__kicker', text: t('ui.writingStudio.sceneOf', { n: String(this.current + 1), total: String(book.scenes.length) }) });
+        identity.createDiv({ cls: 'ert-studio__title', text: chapter ? chapter.title : scene.name });
 
-        // How much of the book is on the page, with its name in front of it.
-        const show = controls.createEl('label', { cls: 'ert-studio__show' });
-        show.createSpan({ cls: 'ert-studio__show-label', text: t('ui.writingStudio.scopeLabel') });
-        const scope = show.createEl('select', { cls: 'dropdown ert-studio__scope', attr: { 'data-studio-control': 'scope' } });
+        const tools = top.createDiv({ cls: 'ert-studio__tools' });
+        const modes = setAccessibleLabel(tools.createDiv({ cls: 'ert-studio__modes', attr: { role: 'group' } }), reviewLabel('mode'));
+        for (const key of ['read', 'review', 'time'] as const) {
+            if (key === 'time' && this.plugin.settings.showSceneTimeCueBar === false && this.mode !== key) continue;
+            const button = modes.createEl('button', {
+                text: reviewLabel(key),
+                attr: { type: 'button', 'aria-pressed': String(this.mode === key), 'data-studio-control': `mode-${key}` },
+            });
+            events.registerDomEvent(button, 'click', () => { if (this.mode !== key) this.changeMode(key); });
+        }
+        if (this.mode === 'review') this.review?.readerAlert(tools);
+        const toggle = tools.createEl('button', { cls: 'clickable-icon ert-studio__details-toggle', attr: { type: 'button', 'aria-expanded': String(this.rootEl.dataset.detailsOpen === 'true'), 'data-studio-control': 'details' } });
+        setIcon(toggle, 'panel-right');
+        const details = this.mode === 'review' ? reviewLabel('reviewPanel') : t('ui.writingStudio.details');
+        setTooltip(toggle, details);
+        setAccessibleLabel(toggle, details);
+        events.registerDomEvent(toggle, 'click', () => this.setDetailsOpen(this.rootEl.dataset.detailsOpen !== 'true'));
+
+        const controls = this.headEl.createDiv({ cls: 'ert-studio__controls' });
+        const selectors = controls.createDiv({ cls: 'ert-studio__selectors' });
+        const scope = setAccessibleLabel(selectors.createEl('select', {
+            cls: 'dropdown ert-studio__scope', attr: { 'data-studio-control': 'scope' },
+        }), t('ui.writingStudio.scopeLabel'));
         for (const [value, label] of [['book', t('ui.writingStudio.scopeBook')], ['chapter', t('ui.writingStudio.scopeChapter')], ['scene', t('ui.writingStudio.scopeScene')]] as const) {
             scope.createEl('option', { value, text: label });
         }
         scope.value = this.readingScope;
         events.registerDomEvent(scope, 'change', () => this.setScope(scope.value as StudioScope));
 
-        // One stepper per unit, each naming what its arrows move.
-        this.renderStepper(controls, 'scene', t('ui.writingStudio.unitScene'), events);
-        if (book.chapters.length > 0) this.renderStepper(controls, 'chapter', t('ui.writingStudio.unitChapter'), events);
-
         // The act being read; choosing another goes to its first scene.
         const starts = actStarts(book);
         if (starts.length > 1) {
-            const acts = setAccessibleLabel(controls.createEl('select', { cls: 'dropdown ert-studio__acts', attr: { 'data-studio-control': 'act' } }), t('ui.writingStudio.actJump'));
+            const acts = setAccessibleLabel(selectors.createEl('select', { cls: 'dropdown ert-studio__acts', attr: { 'data-studio-control': 'act' } }), t('ui.writingStudio.actJump'));
             for (const start of starts) acts.createEl('option', { value: String(start.scene), text: actLabel(start.act) });
             const currentStart = [...starts].reverse().find(start => start.scene <= this.current) ?? starts[0];
             acts.value = String(currentStart.scene);
             events.registerDomEvent(acts, 'change', () => this.goTo(Number(acts.value)));
         }
 
-        const toggle = controls.createEl('button', { cls: 'clickable-icon ert-studio__details-toggle', attr: { type: 'button', 'aria-expanded': String(this.rootEl.dataset.detailsOpen === 'true'), 'data-studio-control': 'details' } });
-        setIcon(toggle, 'panel-right');
-        setTooltip(toggle, t('ui.writingStudio.details'));
-        setAccessibleLabel(toggle, t('ui.writingStudio.details'));
-        events.registerDomEvent(toggle, 'click', () => this.setDetailsOpen(this.rootEl.dataset.detailsOpen !== 'true'));
+        const steps = controls.createDiv({ cls: 'ert-studio__steps' });
+        this.renderStepper(steps, 'scene', t('ui.writingStudio.unitScene'), events);
+        if (book.chapters.length > 0) this.renderStepper(steps, 'chapter', t('ui.writingStudio.unitChapter'), events);
 
-        const location = this.headEl.createDiv({ cls: 'ert-studio__location' });
-        // A chapter titled "Chapter 1" is not labelled "Chapter 1" again above its title.
-        const numbered = chapter && !chapterTitleIsNumber(chapter.title);
-        location.createSpan({ cls: 'ert-studio__kicker', text: numbered ? t('ui.writingStudio.chapterNumber', { n: String(chapter.index + 1) }) : t('ui.writingStudio.sceneOf', { n: String(this.current + 1), total: String(book.scenes.length) }) });
-        if (numbered) location.createSpan({ cls: 'ert-studio__kicker-quiet', text: t('ui.writingStudio.sceneOf', { n: String(this.current + 1), total: String(book.scenes.length) }) });
-        if (this.mode === 'review') this.review?.readerAlert(location);
-        this.headEl.createDiv({ cls: 'ert-studio__title', text: chapter ? chapter.title : scene.name });
-
-        this.stripKickerEl.setText(chapter
-            ? `${t('ui.writingStudio.chapterNumber', { n: String(chapter.index + 1) })} · ${t('ui.writingStudio.sceneOf', { n: String(this.current + 1), total: String(book.scenes.length) })}`
-            : t('ui.writingStudio.sceneOf', { n: String(this.current + 1), total: String(book.scenes.length) }));
-        this.stripTitleEl.setText(scene.name);
+        // The folded navigator already sits above the location. Keep the scene name
+        // there only when a chapter occupies the main heading.
+        this.stripKickerEl.setText(chapter ? this.bookTitle : '');
+        this.stripTitleEl.setText(chapter ? scene.name : this.bookTitle);
         if (focusedControl) this.headEl.querySelector<HTMLElement>(`[data-studio-control="${focusedControl}"]`)?.focus({ preventScroll: true });
     }
 

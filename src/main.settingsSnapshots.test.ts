@@ -367,3 +367,42 @@ describe('Restore settings', () => {
         expect(files.has(DATA)).toBe(false);
     });
 });
+
+describe('cleaning copies made before 9.2.0', () => {
+    const old = `${SETTINGS_SNAPSHOT_FOLDER}/settings 2026-12-10 08.00.00 by hand.json`;
+    const oldBody = settingsFile('December', { writingSessions: { records: [{ day: '2026-12-09', words: 900 }] } });
+    function withStorage(plugin: RadialTimelinePlugin) {
+        const stored = new Map<string, unknown>();
+        Object.assign(plugin.app, {
+            loadLocalStorage: (key: string) => stored.get(key) ?? null,
+            saveLocalStorage: (key: string, value: unknown) => { stored.set(key, value); },
+        });
+        return stored;
+    }
+    // SAFE: the private method under test, called the way onLayoutReady calls it
+    const clean = (plugin: RadialTimelinePlugin) => (plugin as unknown as { cleanOldSettingsCopiesOnce(): Promise<void> }).cleanOldSettingsCopiesOnce();
+
+    it('leaves them while data.json cannot be read: they may be the only record of the writing sessions', async () => {
+        const files = new Map([[old, oldBody]]);
+        const plugin = makePlugin(files, new Set(['Radial Timeline', SETTINGS_SNAPSHOT_FOLDER]));
+        const stored = withStorage(plugin);
+        await plugin.loadSettings();
+        expect(plugin.isSettingsPersistenceBlocked()).toBe(true);
+        await clean(plugin);
+        expect(files.get(old)).toBe(oldBody);
+        expect(stored.size).toBe(0);
+    });
+
+    it('cleans them once the settings load, and only once', async () => {
+        const files = new Map([[DATA, settingsFile('Now')], [old, oldBody]]);
+        const plugin = makePlugin(files, new Set([SETTINGS_SNAPSHOT_FOLDER]));
+        const stored = withStorage(plugin);
+        await plugin.loadSettings();
+        await clean(plugin);
+        expect(JSON.parse(files.get(old)!)).not.toHaveProperty('writingSessions');
+        expect(stored.get('rt.settings-copies-cleaned.v1')).toBe(true);
+        files.set(old, oldBody);
+        await clean(plugin);
+        expect(files.get(old)).toBe(oldBody);
+    });
+});

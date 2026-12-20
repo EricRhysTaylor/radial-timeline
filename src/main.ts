@@ -115,7 +115,7 @@ import { warnIfCommunityNotConnectedHere } from './communityShare/connectionHere
 import { executeCommandById } from './utils/obsidianInternals';
 import { noticeFragment } from './utils/noticeFragment';
 import { changesAuthorSettings, isSameAsLastPersisted, persistedJson, replaceSettingsInPlace, sceneTimeSettingsKey, withViewStateOf } from './settings/externalSettingsChange';
-import { listSnapshots, readSnapshot, restoredSettings, snapshotDay, takeDailySnapshot, takeSnapshot, takeSyncSnapshot, type SettingsSnapshot, type SnapshotFiles } from './settings/settingsSnapshots';
+import { cleanOldSnapshots, listSnapshots, readSnapshot, restoredSettings, snapshotDay, takeDailySnapshot, takeSnapshot, takeSyncSnapshot, type SettingsSnapshot, type SnapshotFiles } from './settings/settingsSnapshots';
 import { useSystemTrash } from './utils/logVaultOps';
 import { DisposableRegistry } from './core/disposable';
 import { systemFolderPath } from './utils/systemFolder';
@@ -752,6 +752,7 @@ export default class RadialTimelinePlugin extends Plugin {
         this.app.workspace.onLayoutReady(() => {
             // After layout ready, so the notes Obsidian indexes at startup never count as copies.
             registerSceneIdCopies(this);
+            void this.cleanOldSettingsCopiesOnce();
             void (async () => {
                 const sceneIdsMigrated = await migrateSceneFrontmatterIds(this);
                 if (sceneIdsMigrated > 0) {
@@ -1684,6 +1685,24 @@ export default class RadialTimelinePlugin extends Plugin {
             this.settingsSnapshotFailureShown = true;
             const reason = error instanceof Error ? error.message : String(error);
             new Notice(t('ui.main.settingsSnapshotFailed', { reason }), 0);
+        }
+    }
+
+    /**
+     * Settings copies made before 9.2.0 held the Community connection and writing sessions. Rewrite them without,
+     * once per vault on this computer. A pass that could not finish is tried again next launch.
+     */
+    private async cleanOldSettingsCopiesOnce(): Promise<void> {
+        // While data.json cannot be read, these copies may be the only record of the writing sessions: leave them
+        // until a launch where the settings load.
+        if (this.settingsHold !== null) return;
+        const done = 'rt.settings-copies-cleaned.v1';
+        if (this.app.loadLocalStorage(done)) return;
+        try {
+            const { complete } = await cleanOldSnapshots(this.snapshotFiles());
+            if (complete) this.app.saveLocalStorage(done, true);
+        } catch (error) {
+            console.error('[Radial Timeline] Could not clean older settings copies:', error);
         }
     }
 

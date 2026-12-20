@@ -536,7 +536,18 @@
   border-top: 1px solid var(--background-modifier-border);
 }
 
-.ert-reader-reply > :is(p, strong, small) {
+.ert-reader-text {
+  cursor: pointer;
+}
+
+@media (pointer: coarse), (max-width: 480px) {
+  .ert-reader-heading button.ert-review-action,
+  .ert-review-turn button.ert-review-action {
+    min-height: var(--size-4-10);
+  }
+}
+
+.ert-reader-reply > :is(.ert-reader-text, strong, small) {
   display: block;
   margin: var(--size-4-1) 0 0;
   margin-inline-start: calc(var(--checkbox-size) + var(--size-4-2));

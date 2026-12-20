@@ -11,7 +11,7 @@ export type Turn = {
     prompt: string;
     parent?: string;
 } & (
-    { kind: 'reader'; file: string; questionId: string; feedbackId: string; pasted: boolean; followUp?: string } |
+    { kind: 'reader'; file: string; questionId: string; feedbackId: string; pasted: boolean; followUp?: string; pendingFollowUp?: string; parentFeedbackId?: string } |
     { kind: 'ai'; file: string; question: string } |
     { kind: 'word'; batch: string; key: string; response?: string; relatedKeys?: string[] }
 );
@@ -44,6 +44,7 @@ export function validThread(turns: unknown): boolean {
         if (t.kind === 'ai') {
             if (typeof t.file !== 'string' || !t.file || typeof t.question !== 'string') return false;
         } else if (t.kind === 'reader') {
+            if ([t.pendingFollowUp, t.parentFeedbackId].some(value => value !== undefined && (typeof value !== 'string' || !value.trim()))) return false;
             if (t.followUp !== undefined && (typeof t.followUp !== 'string' || !t.followUp.trim())) return false;
             if (![t.file, t.questionId, t.feedbackId].every(s => typeof s === 'string' && s) || typeof t.pasted !== 'boolean') return false;
         } else if (t.kind !== 'word' || typeof t.batch !== 'string' || !t.batch ||

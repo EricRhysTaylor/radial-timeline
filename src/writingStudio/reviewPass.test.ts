@@ -24,6 +24,30 @@ function fixture() {
 }
 
 describe('Finishing a review pass', () => {
+    it('refuses malformed new conversation data before writing any bytes', async () => {
+        const vault = fixture();
+        const store = vault.store();
+        await store.open();
+        const before = vault.raw();
+        await expect(store.change(pass => {
+            pass.marks[0].thread = [{ id: 'id', kind: 'ai', by: 'AI', text: 'Yes', at: 1, file: '',
+                quote: '', question: '', prompt: '' }];
+        })).rejects.toThrow(/Invalid/);
+        expect(vault.raw()).toBe(before);
+        expect(store.pass?.marks[0].thread).toBeUndefined();
+    });
+
+    it('merges a Word turn received while a note is being edited without duplicating the note', async () => {
+        const store = fixture().store();
+        await store.open();
+        const baseline = store.pass!.marks[0];
+        await store.change(pass => {
+            pass.marks[0].thread = [{ id: 'id', kind: 'word', by: 'June', text: 'Yes', at: 1,
+                batch: 'a', key: 'k', quote: '', prompt: '' }];
+        });
+        await store.saveMark('first', baseline, { ...baseline, note: 'New wording' }, false);
+        expect(store.pass?.marks).toMatchObject([{ note: 'New wording', thread: [{ key: 'k' }] }]);
+    });
     it('invalidates a sharing preview when another window changes the pass', async () => {
         const vault = fixture();
         const viewer = vault.store();
@@ -81,5 +105,120 @@ describe('Finishing a review pass', () => {
         expect(firstRevision(ordered, bridge, new Set(['one']))).toBe(sent);
         expect(firstRevision(ordered, bridge)).toBe(note);
         expect(summarizePass(ordered).unsent).toHaveLength(0);
+    });
+});
+
+describe('A review file changed by another window or Sync', () => {
+    async function twoWindows() {
+        const vault = fixture();
+        const here = vault.store();
+        const other = vault.store();
+        await here.load();
+        await other.load();
+        await other.saveMark('first', undefined, { ...mark, id: 'theirs' }, false);
+        return { vault, here };
+    }
+    it('refuses the first stale write, then the next action works without reopening Studio', async () => {
+        const { vault, here } = await twoWindows();
+        const reloaded = vi.fn();
+        here.onReload = reloaded;
+        await expect(here.setFinished('first', true)).rejects.toThrow(ReviewConflict);
+        expect(reloaded).toHaveBeenCalledOnce();
+        await here.setFinished('first', true);
+        const saved = readReviewBook(vault.raw(), 'book').passes[0];
+        expect(saved.finishedAt).toBeTypeOf('number');
+        expect(saved.marks.map(m => m.id)).toEqual(['one', 'theirs']);
+    });
+    const item = { id: 'one', kind: 'edit' as const, sceneId: 'scene1', path: 'One.md', quote: 'Wait.', note: '', replacement: 'Stop.', tags: [] };
+    it('records the receipt for marks already sent, so they are not offered again', async () => {
+        const { vault, here } = await twoWindows();
+        expect(await here.linkReceipts('first', { type: 'batch', key: 'batch1' }, [item])).toBe(1);
+        const saved = readReviewBook(vault.raw(), 'book').passes[0];
+        expect(saved.marks.find(m => m.id === 'one')?.receipt).toEqual({ type: 'batch', key: 'batch1' });
+        expect(saved.marks.find(m => m.id === 'theirs')).toBeDefined();
+        expect(summarizePass(saved.marks).unsent.map(m => m.id)).toEqual(['theirs']);
+    });
+    it('leaves a mark unlinked when another window changed its wording after it was sent', async () => {
+        const vault = fixture();
+        const here = vault.store();
+        const other = vault.store();
+        await here.load();
+        await other.load();
+        await other.saveMark('first', mark, { ...mark, replacement: 'Halt.' }, false);
+        expect(await here.linkReceipts('first', { type: 'batch', key: 'batch1' }, [item])).toBe(0);
+        expect(readReviewBook(vault.raw(), 'book').passes[0].marks[0].receipt).toBeUndefined();
+    });
+    it('reads the file again when it changes on disk, and not after its own write', async () => {
+        const { here } = await twoWindows();
+        expect(await here.reloadIfChanged()).toBe(true);
+        expect(here.pass?.marks.map(m => m.id)).toEqual(['one', 'theirs']);
+        await here.setFinished('first', true);
+        expect(await here.reloadIfChanged()).toBe(false);
+    });
+});
+
+describe('Rereading and writing the review file one at a time', () => {
+    const book = (marks: ReviewMark[]) => JSON.stringify({ schemaVersion: 1, bookId: 'book', current: 'first', passes: [
+        { id: 'first', title: 'First', author: 'Author', marks },
+    ] });
+    function gatedVault(initial: string | null) {
+        const file = new TFile('review.json');
+        let raw = initial;
+        const gates: Array<() => void> = [];
+        let held = false;
+        const read = async () => {
+            const snapshot = raw;
+            if (held) await new Promise<void>(resolve => gates.push(resolve));
+            return snapshot as string;
+        };
+        const app = { vault: {
+            getFileByPath: () => (raw === null ? null : file),
+            getAbstractFileByPath: () => (raw === null ? null : file),
+            getFolderByPath: () => ({}), createFolder: async () => {},
+            create: async (_path: string, content: string) => { raw = content; },
+            read,
+            process: async (_file: TFile, edit: (current: string) => string) => { raw = edit(await read()); },
+        } } as unknown as App;
+        return {
+            store: () => new ReviewStore(app, 'book'), raw: () => raw, set: (next: string) => { raw = next; },
+            hold: (on: boolean) => { held = on; }, release: () => gates.shift()?.(),
+        };
+    }
+    const settle = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
+
+    it('never writes over another window\'s note while a reread is in progress', async () => {
+        const vault = gatedVault(book([mark]));
+        const here = vault.store();
+        await here.load();
+        vault.set(book([mark, { ...mark, id: 'theirs' }]));
+        vault.hold(true);
+        const rereading = here.reloadIfChanged();
+        await settle();
+        vault.release(); // the reread's first read finishes; a second read may follow
+        await settle();
+        // The author clicks Resolve while the reread is still under way.
+        const resolving = here.change(pass => { pass.marks[0].resolved = true; }).catch(() => undefined);
+        await settle();
+        vault.release();
+        await settle();
+        vault.release();
+        await settle();
+        vault.hold(false);
+        vault.release();
+        await rereading;
+        await resolving;
+        expect(readReviewBook(vault.raw()!, 'book').passes[0].marks.map(m => m.id)).toContain('theirs');
+    });
+    it('saves a first note with Reload and retry when another window created the file first', async () => {
+        const vault = gatedVault(null);
+        const here = vault.store();
+        await here.load();
+        const owner = here.pass!.id;
+        const other = vault.store();
+        await other.load();
+        await other.saveMark(other.pass!.id, undefined, { ...mark, id: 'theirs' }, false);
+        await expect(here.saveMark(owner, undefined, { ...mark, id: 'mine' }, false)).rejects.toThrow(ReviewConflict);
+        await here.saveMark(owner, undefined, { ...mark, id: 'mine' }, true);
+        expect(readReviewBook(vault.raw()!, 'book').passes[0].marks.map(m => m.id)).toEqual(['theirs', 'mine']);
     });
 });

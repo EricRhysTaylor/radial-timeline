@@ -862,8 +862,8 @@ export class WritingStudioView extends ItemView {
 
     // ── Header and details ───────────────────────────────────────────────
 
-    async refreshThreads(id: string) {
-        if (this.reviewBook === id) await this.review?.refreshThreads();
+    threadReview(id: string) {
+        return this.reviewBook === id ? this.review : undefined;
     }
 
     async openThread(id: string, key: string) {

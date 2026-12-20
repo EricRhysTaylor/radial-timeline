@@ -50,7 +50,7 @@ export function notePicker(el: HTMLElement, book: StudioBook, marks: ReviewMark[
     };
     if (fixed && choices.length === 1) {
         choices[0].box.checked = true;
-        choices[0].box.hidden = search.hidden = filters.hidden = true;
+        choices[0].box.hidden = search.hidden = only.hidden = true;
     }
     search.oninput = scope.onchange = selectedOnly.onchange = update;
     for (const choice of choices) choice.box.onchange = update;

@@ -1,4 +1,5 @@
 import { sceneBlockText, type SceneBlock } from '../communityShare/sceneReleaseText';
+import { validThread, type Turn } from './threadModel';
 import type { ReviewMark } from './reviewModel';
 
 type Person = { id: string; handle: string };
@@ -18,12 +19,12 @@ export function isReaderList(input: unknown): input is ReaderList {
     const text = (v: string) => typeof v === 'string' && !!v.trim();
     return !!data && id(data.project_id) && Array.isArray(data.audiences) && Array.isArray(data.questions)
         && data.audiences.every(a => a && id(a.release_id) && revision(a.revision) && Array.isArray(a.people)
-            && a.people.length && a.people.every(p => p && id(p.id) && text(p.handle))
+            && a.people.every(p => p && id(p.id) && text(p.handle))
             && new Set(a.people.map(p => p.id)).size === a.people.length
             && new Set(a.people.map(p => p.handle)).size === a.people.length)
         && data.questions.every(q => q && id(q.id) && id(q.release_id) && text(q.scene_id) && Number.isSafeInteger(q.version)
             && q.version > 0 && text(q.prompt) && Array.isArray(q.recipients) && q.recipients.every(text)
-            && Array.isArray(q.replies) && q.replies.every(r => r && id(r.id) && id(r.stamp) && typeof r.unread === 'boolean' && text(r.handle) && q.recipients.includes(r.handle)
+            && Array.isArray(q.replies) && q.replies.every(r => r && id(r.id) && id(r.stamp) && typeof r.unread === 'boolean' && text(r.handle)
                 && text(r.text) && text(r.prompt) && typeof r.pasted === 'boolean' && (r.parent_id === null || id(r.parent_id))
                 && (r.revision === null || revision(r.revision)) && (r.waiting === null || text(r.waiting))));
 }
@@ -40,9 +41,42 @@ export function readReceipt(question: Question, reply: Reply) {
 }
 
 export function followRequest(project: string, question: Question, reply: Reply, prompt: string) {
-    if (!question.replies.includes(reply) || !reply.revision || reply.waiting || !prompt.trim() || [...prompt.trim()].length > 500) return null;
+    if (!question.recipients.includes(reply.handle) || !question.replies.includes(reply) || !reply.revision || reply.waiting || !prompt.trim() || [...prompt.trim()].length > 500) return null;
     return { action: 'studio_follow', project_id: project, question_id: question.id, parent_id: reply.id,
         revision: reply.revision, prompt: prompt.trim() };
+}
+
+export type ReaderTurn = Extract<Turn, { kind: 'reader' }>;
+
+// Validate all links on a copy before any Editorialism is created. Server
+// feedback IDs survive changes in wording and edits to an earlier answer.
+export function linkAnswers(mark: ReviewMark, incoming: ReaderTurn[]) {
+    const thread = structuredClone(mark.thread ?? []);
+    for (const turn of incoming) {
+        if (!thread.some(t => t.id === turn.id)) thread.push({ ...turn });
+    }
+    for (const child of [...thread]) {
+        if (child.kind !== 'reader' || !child.parentFeedbackId || child.parent) continue;
+        const parent = [...thread].reverse().find(t => t.kind === 'reader' &&
+            t.questionId === child.questionId && t.feedbackId === child.parentFeedbackId);
+        if (parent?.kind !== 'reader') continue;
+        parent.followUp = child.prompt;
+        delete parent.pendingFollowUp;
+        child.parent = parent.id;
+    }
+    // Child replies may have been imported in an earlier session.
+    const ordered: Turn[] = [];
+    const placed = new Set<string>();
+    while (ordered.length < thread.length) {
+        const start = ordered.length;
+        for (const turn of thread) {
+            if (placed.has(turn.id) || (turn.parent && !placed.has(turn.parent))) continue;
+            ordered.push(turn);
+            placed.add(turn.id);
+        }
+        if (start === ordered.length) return null;
+    }
+    return validThread(ordered) ? ordered : null;
 }
 
 // Match whitespace as displayed but count original Unicode code points.

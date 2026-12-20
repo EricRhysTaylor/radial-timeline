@@ -38,6 +38,7 @@ import {
 } from './communitySharePreview';
 import type { BookProfile, CommunityShareConnectionSettings, CommunityShareFieldKey, CommunitySharePublishHistoryEntry, CommunityShareSettings, CommunitySharingNoticeOwed, CommunityTimelineShareRecord, WritingSessionMode } from '../types/settings';
 import type { SessionFeedPost } from '../services/WritingSessionLog';
+import { isCount } from '../utils/valueGuards';
 
 const FUNCTIONS_BASE_URL = 'https://gjffqdfjcjdmqxuqlzsj.supabase.co/functions/v1';
 const INSTALLATION_SECRET_ID = 'rt.community-share.installation-id';
@@ -924,10 +925,6 @@ export interface CommunityMailboxAnswer {
     desk_lamp_invites: number;
     /** Community admins only: unread requests and requests awaiting a reply. */
     admin: { unread: number; awaiting: number } | null;
-}
-
-function isCount(value: unknown): value is number {
-    return typeof value === 'number' && Number.isInteger(value) && value >= 0;
 }
 
 export function isCommunityMailboxAnswer(value: unknown): value is CommunityMailboxAnswer {

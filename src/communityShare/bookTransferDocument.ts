@@ -17,6 +17,7 @@
 import { isOpaqueSceneId } from '../utils/sceneIds';
 import { COMMUNITY_UUID_RE } from './communityShareSettings';
 import type { SceneBlock, SceneRun } from './sceneReleaseText';
+import { isCount, isPlainRecord } from '../utils/valueGuards';
 
 export const TRANSFER_SCENE_STATUSES = ['todo', 'working', 'complete', 'due'] as const;
 export const TRANSFER_PUBLISH_STAGES = ['zero', 'author', 'house', 'press'] as const;
@@ -106,14 +107,6 @@ export interface BookTransferState {
     expiresAt: string;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return !!value && typeof value === 'object' && !Array.isArray(value);
-}
-
-function isCount(value: unknown): value is number {
-    return typeof value === 'number' && Number.isInteger(value) && value >= 0;
-}
-
 function isWhole(value: unknown): value is number {
     return typeof value === 'number' && Number.isInteger(value) && value >= 1;
 }
@@ -137,7 +130,7 @@ function optionalText(value: unknown): { ok: true; text?: string } | { ok: false
 }
 
 function readScene(value: unknown): TransferScene | null {
-    if (!isRecord(value)) return null;
+    if (!isPlainRecord(value)) return null;
     const subplots = textList(value.subplots, false);
     const characters = textList(value.characters, true);
     const status = TRANSFER_SCENE_STATUSES.find(known => known === value.status);
@@ -168,7 +161,7 @@ function readScene(value: unknown): TransferScene | null {
  * scene a scene on a permanent id, each id and each scene number used once.
  */
 export function readTransferDocument(value: unknown): TransferDocument | null {
-    if (!isRecord(value) || !isRecord(value.book) || !Array.isArray(value.scenes)) return null;
+    if (!isPlainRecord(value) || !isPlainRecord(value.book) || !Array.isArray(value.scenes)) return null;
     const { title, actCount } = value.book;
     if (!isText(title) || !title.trim() || !isWhole(actCount)) return null;
     if (value.scenes.length === 0 || value.scenes.length > MAX_TRANSFER_SCENES) return null;
@@ -177,7 +170,7 @@ export function readTransferDocument(value: unknown): TransferDocument | null {
     const orders = new Set<number>();
     for (const raw of value.scenes) {
         // Only a scene is written as a scene note. The stored field is absent on older documents.
-        if (isRecord(raw) && raw.itemType !== undefined && (!isText(raw.itemType) || raw.itemType.toLowerCase() !== 'scene')) return null;
+        if (isPlainRecord(raw) && raw.itemType !== undefined && (!isText(raw.itemType) || raw.itemType.toLowerCase() !== 'scene')) return null;
         const scene = readScene(raw);
         if (!scene || ids.has(scene.id) || orders.has(scene.order)) return null;
         ids.add(scene.id);
@@ -190,12 +183,12 @@ export function readTransferDocument(value: unknown): TransferDocument | null {
 
 function readRun(value: unknown): SceneRun | null {
     if (typeof value === 'string') return value;
-    if (isRecord(value) && typeof value.em === 'string' && Object.keys(value).length === 1) return { em: value.em };
+    if (isPlainRecord(value) && typeof value.em === 'string' && Object.keys(value).length === 1) return { em: value.em };
     return null;
 }
 
 function readBlock(value: unknown): SceneBlock | null {
-    if (!isRecord(value)) return null;
+    if (!isPlainRecord(value)) return null;
     if (value.kind === 'break') return Object.keys(value).length === 1 ? { kind: 'break' } : null;
     if (value.kind !== 'p' || !Array.isArray(value.runs) || Object.keys(value).length !== 2) return null;
     const runs: SceneRun[] = [];
@@ -225,7 +218,7 @@ function readReleasedText(value: unknown, document: TransferDocument): TransferR
     const seen = new Set<string>();
     const released: TransferReleasedText[] = [];
     for (const raw of value) {
-        if (!isRecord(raw)) return null;
+        if (!isPlainRecord(raw)) return null;
         const blocks = readSceneBlocks(raw.blocks);
         const { scene_id: sceneId, text_hash: textHash } = raw;
         // Released text goes only into a note this book's timeline names, once.
@@ -244,7 +237,7 @@ function readDrafts(value: unknown, document: TransferDocument): TransferDraft[]
     const seen = new Set<string>();
     const drafts: TransferDraft[] = [];
     for (const raw of value) {
-        if (!isRecord(raw)) return null;
+        if (!isPlainRecord(raw)) return null;
         const { scene_id: sceneId, revision, body } = raw;
         if (typeof sceneId !== 'string' || !sceneIds.has(sceneId) || seen.has(sceneId)) return null;
         if (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 1 || typeof body !== 'string') return null;
@@ -255,7 +248,7 @@ function readDrafts(value: unknown, document: TransferDocument): TransferDraft[]
 }
 
 function readOffer(value: unknown): BookTransferOffer | null {
-    if (!isRecord(value)) return null;
+    if (!isPlainRecord(value)) return null;
     const { transfer_id: transferId, title, scene_count: sceneCount, released_text_count: releasedTextCount,
         include_released_text: includeReleasedText, opened_at: openedAt, expires_at: expiresAt } = value;
     if (!isTransferId(transferId) || typeof title !== 'string' || !isCount(sceneCount) || !isCount(releasedTextCount)
@@ -265,7 +258,7 @@ function readOffer(value: unknown): BookTransferOffer | null {
 
 /** The answer to `list`: the books waiting for this vault. */
 export function readBookTransferList(value: unknown): BookTransferOffer[] | null {
-    if (!isRecord(value) || value.ok !== true || !Array.isArray(value.transfers)) return null;
+    if (!isPlainRecord(value) || value.ok !== true || !Array.isArray(value.transfers)) return null;
     const offers: BookTransferOffer[] = [];
     for (const raw of value.transfers) {
         const offer = readOffer(raw);
@@ -277,7 +270,7 @@ export function readBookTransferList(value: unknown): BookTransferOffer[] | null
 
 /** The answer to `read` for the transfer that was asked for. */
 export function readBookTransferRead(value: unknown, transferId: string): BookTransferRead | null {
-    if (!isRecord(value) || value.ok !== true) return null;
+    if (!isPlainRecord(value) || value.ok !== true) return null;
     if (!isTransferId(value.transfer_id) || value.transfer_id.toLowerCase() !== transferId.toLowerCase() || !isText(value.expires_at)) return null;
     const document = readTransferDocument(value.document);
     if (!document) return null;
@@ -291,7 +284,7 @@ export function readBookTransferRead(value: unknown, transferId: string): BookTr
 
 /** The answer to `done`: Community now follows the vault for this book, under this book key. */
 export function readBookTransferDone(value: unknown, pluginBookKey: string): BookTransferDone | null {
-    if (!isRecord(value) || value.ok !== true || value.state !== 'done' || value.edited_in !== 'vault') return null;
+    if (!isPlainRecord(value) || value.ok !== true || value.state !== 'done' || value.edited_in !== 'vault') return null;
     if (typeof value.project_id !== 'string' || !COMMUNITY_UUID_RE.test(value.project_id)) return null;
     if (value.plugin_book_key !== pluginBookKey) return null;
     return { projectId: value.project_id, pluginBookKey };
@@ -301,7 +294,7 @@ const STATE_NAMES: readonly BookTransferStateName[] = ['open', 'done', 'cancelle
 
 /** The answer to `state`. */
 export function readBookTransferState(value: unknown): BookTransferState | null {
-    if (!isRecord(value) || value.ok !== true) return null;
+    if (!isPlainRecord(value) || value.ok !== true) return null;
     const state = STATE_NAMES.find(known => known === value.state);
     const cancelReason = optionalText(value.cancel_reason);
     const pluginBookKey = optionalText(value.plugin_book_key);

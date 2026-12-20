@@ -1,5 +1,6 @@
 import type { App, TFile } from 'obsidian';
 import { t } from '../i18n';
+import { isPlainRecord } from './valueGuards';
 
 export type EditableBookMetaFieldKey =
     | 'title'
@@ -118,12 +119,8 @@ export type BookMetaEditNormalizationResult =
     | { ok: true; normalizedValue: string | number | null }
     | { ok: false; normalizedValue: string | number | null; error: string };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function isBlankRecord(value: unknown): boolean {
-    if (!isRecord(value)) return false;
+    if (!isPlainRecord(value)) return false;
     return Object.keys(value).every((key) => {
         const candidate = value[key];
         if (candidate === null || candidate === undefined) return true;
@@ -168,7 +165,7 @@ export function applyBookMetaFieldUpdate(
     const definition = BOOK_META_FIELD_DEFINITIONS[field];
     const [groupKey, fieldKey] = definition.path;
     const existingGroup = frontmatter[groupKey];
-    const currentGroup = isRecord(existingGroup) ? existingGroup : {};
+    const currentGroup = isPlainRecord(existingGroup) ? existingGroup : {};
 
     if (normalizedValue === null) {
         delete currentGroup[fieldKey];

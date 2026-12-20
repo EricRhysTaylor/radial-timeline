@@ -2,6 +2,7 @@ import type { AIRequestControl } from '../types';
 import { requestProvider } from '../../api/providerTransport';
 import { t } from '../../i18n';
 import { isUnencryptedNetworkUrl } from './networkLocality';
+import { asPlainRecord } from '../../utils/valueGuards';
 
 export interface LocalLlmTransportRequest {
     baseUrl: string;
@@ -102,12 +103,6 @@ function normalizeBaseUrl(baseUrl: string, path: string): string {
     return `${trimmed}${path}`;
 }
 
-function asRecord(value: unknown): JsonRecord | null {
-    return value && typeof value === 'object' && !Array.isArray(value)
-        ? value as JsonRecord
-        : null;
-}
-
 function readFiniteNumber(value: unknown): number | null {
     if (typeof value === 'number' && Number.isFinite(value) && value > 0) return value;
     if (typeof value === 'string') {
@@ -120,7 +115,7 @@ function readFiniteNumber(value: unknown): number | null {
 function getValueAtPath(record: JsonRecord, path: string[]): unknown {
     let current: unknown = record;
     for (const segment of path) {
-        const next = asRecord(current);
+        const next = asPlainRecord(current);
         if (!next) return undefined;
         current = next[segment];
     }
@@ -133,7 +128,7 @@ function findNumericValueByKey(
     maxDepth = 4
 ): number | null {
     if (maxDepth < 0) return null;
-    const record = asRecord(value);
+    const record = asPlainRecord(value);
     if (!record) return null;
     for (const [key, child] of Object.entries(record)) {
         if (matcher(key)) {
@@ -214,7 +209,7 @@ function extractMaxOutput(record: JsonRecord): number | null {
 }
 
 function normalizeLocalLlmModelEntry(value: unknown): LocalLlmModelEntry | null {
-    const record = asRecord(value);
+    const record = asPlainRecord(value);
     if (!record) return null;
     const id = typeof record.id === 'string' && record.id.trim()
         ? record.id.trim()

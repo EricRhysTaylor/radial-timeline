@@ -52,6 +52,7 @@ import { createHash } from 'crypto';
 import { cleanEvidenceBody } from '../../inquiry/utils/evidenceCleaning';
 import { getCredential } from '../credentials/credentials';
 import { t } from '../../i18n';
+import { asRecord } from '../../utils/valueGuards';
 
 const DEFAULT_REMOTE_PROVIDER_SNAPSHOT_URL = 'https://raw.githubusercontent.com/ericrhystaylor/radial-timeline/HEAD/scripts/models/latest-models.json';
 const DEFAULT_REMOTE_PRICING_URL = 'https://raw.githubusercontent.com/ericrhystaylor/radial-timeline/main/scripts/models/pricing.json';
@@ -139,12 +140,6 @@ function withRunTiming(result: AIRunResult, submittedAt: Date | null, returnedAt
         returnedAt: returnedAt.toISOString(),
         durationMs: Math.max(0, returnedAt.getTime() - submittedAt.getTime())
     };
-}
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-    return value && typeof value === 'object'
-        ? value as Record<string, unknown>
-        : null;
 }
 
 /**

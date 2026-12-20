@@ -23,7 +23,7 @@
 .view-header .ert-scene-time > .ert-scene-time__figure { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* While the detail shows, it alone gives way: a total cut by a fraction of a pixel would lose its last letters. */
 @container ert-view-header (min-width: 961px) {
-    .view-header .ert-scene-time > .ert-scene-time__figure:has(+ .ert-scene-time__figure) { flex-shrink: 0; }
+    .view-header .ert-scene-time > .ert-scene-time__figure.ert-scene-time__total { flex-shrink: 0; }
 }
 /* A When written as words ("the morning after the storm") is cut short; a clock time or a date always fits. */
 .view-header .ert-scene-time > .ert-scene-time__when { max-width: 16em; overflow: hidden; text-overflow: ellipsis; }
@@ -49,13 +49,25 @@
 }
 /* Time past the Duration: an arrow off the meter's right end. */
 .ert-scene-time__past {
-    width: 22px;
+    position: relative;
+    width: 15px;
     height: 10px;
     margin-inline-start: calc(3px - var(--size-4-2));
+    margin-inline-end: 7px;
     background: var(--ert-time-stripes);
-    clip-path: polygon(0 0, 70% 0, 100% 50%, 70% 100%, 0 100%);
+    color: var(--color-yellow);
 }
-.ert-time-over .ert-scene-time__past { background: var(--text-error); }
+.ert-scene-time__past::after {
+    content: "";
+    position: absolute;
+    inset-inline-start: 100%;
+    border-block: 5px solid transparent;
+    border-inline-start: 7px solid currentColor;
+}
+.ert-time-over .ert-scene-time__past {
+    color: var(--text-error);
+    background: currentColor;
+}
 
 .ert-scene-time__end,
 .ert-scene-time__when .ert-scene-time__more { color: var(--text-muted); }
@@ -66,7 +78,7 @@
 .ert-time-over :is(.ert-scene-time__figure, .ert-scene-time__timing) { color: var(--text-error); }
 
 /* A narrow pane keeps the dial, the meter and the figure; the extra words drop away. */
-.view-header:has(> .ert-scene-time) { container: ert-view-header / inline-size; }
+.view-header.ert-has-scene-time { container: ert-view-header / inline-size; }
 @container ert-view-header (max-width: 960px) {
     .ert-scene-time .ert-scene-time__more { display: none; }
     .view-header .ert-scene-time .ert-scene-time__meter { width: 64px; }

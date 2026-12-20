@@ -28,7 +28,7 @@ const actName = (n: number) => msg('act') + ' ' + n;
 
 function button(el: HTMLElement, label: string, click: () => void, icon?: string, active?: boolean) {
     const b = el.createEl('button', { attr: { type: 'button' } });
-    if (icon) setIcon(b.createSpan(), icon);
+    if (icon) setIcon(b.createSpan({ cls: 'ert-designer-button-icon' }), icon);
     b.createSpan({ text: label });
     if (active !== undefined) b.setAttr('aria-pressed', String(active));
     b.onclick = click;

@@ -416,7 +416,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  column-gap: var(--ert-gap-md);
+  gap: 0 var(--ert-gap-md);
 }
 
 /* The help links sit at the top of Resources, ruled off from the story rows below. */
@@ -487,7 +487,7 @@
 @container ert-settings (max-width: 510px) {
   .ert-ui.ert-scope--settings .ert-bonus-row {
     grid-template-columns: clamp(64px, 24cqi, 104px) minmax(0, 1fr);
-    column-gap: var(--ert-gap-sm);
+    gap: var(--ert-gap-sm);
   }
 
   .ert-ui.ert-scope--settings .ert-bonus-cover {
@@ -3654,7 +3654,7 @@
   display: grid;
   grid-template-columns: repeat(6, auto);
   justify-content: space-between;
-  column-gap: var(--ert-gap-md);
+  gap: 0 var(--ert-gap-md);
   padding-bottom: var(--ert-pad-xs);
   border-bottom: 1px solid var(--background-modifier-border);
 }

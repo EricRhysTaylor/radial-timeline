@@ -267,7 +267,7 @@ button.ert-time-marker:focus-visible { outline: 2px solid var(--interactive-acce
 
 .ert-ui .ert-time-summary {
     justify-content: space-between;
-    column-gap: var(--ert-gap-md);
+    gap: var(--ert-gap-sm) var(--ert-gap-md);
 }
 
 .ert-ui .ert-time-cue-heading,

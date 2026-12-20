@@ -671,7 +671,7 @@
 }
 
 .ert-timetable__drawer-bar {
-  column-gap: var(--size-4-3);
+  gap: var(--size-4-2) var(--size-4-3);
 }
 
 :is(.ert-timetable__drawer-field, .ert-timetable__drawer-ring) {
@@ -1754,7 +1754,7 @@
 .ert-timetable, .radial-timeline-view { position: relative; }
 .ert-timetable-panels:not(.is-outline) .ert-timetable__drawer-toggle { align-self: flex-start; width: auto; height: auto; padding: var(--size-2-2) var(--size-4-2); font-size: var(--ert-control-font-size); }
 .ert-timetable-panels:not(.is-outline) .ert-timetable__drawer { border: 0; }
-.ert-timetable-panels:not(.is-outline) .ert-timetable__drawer-bar { display: grid; grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr); column-gap: var(--size-4-2); }
+.ert-timetable-panels:not(.is-outline) .ert-timetable__drawer-bar { display: grid; grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr); gap: var(--size-4-2); }
 .ert-timetable-panels:not(.is-outline) :is(.ert-timetable__drawer-field.is-title, .ert-timetable__drawer-rings) { grid-column: 1 / -1; }
 .ert-timetable-panels:not(.is-outline) .ert-timetable__drawer-field :is(input, select) { flex: 1 1 0; width: 0; min-width: 0; }
 .ert-timetable-panels:not(.is-outline) .ert-timetable__drawer-actions { display: none; }

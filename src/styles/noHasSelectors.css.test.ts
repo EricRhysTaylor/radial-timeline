@@ -1,17 +1,11 @@
-/**
- * Obsidian's plugin scanner warns on :has() ("can cause significant performance
- * issues due to broad selector invalidation"). These rules once used it; the code
- * that draws each element now stamps a class instead (see the TS tests beside
- * each dialog for the classes following state). This file checks two things:
- * no :has() is left in these style files, and each class still wins the same
- * properties the :has() rule set, so the look is unchanged.
- */
-import { readFileSync } from 'node:fs';
+// Scan every stylesheet, including nested features. Obsidian also reports
+// column-gap on grids and flex rows as a multicolumn compatibility issue.
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { cascade, cascadeNode, modalChain, type CascadeNode } from '../../tests/helpers/cssCascade';
 
-const FILES = ['pulse.css', 'scene-when.css', 'markers.css', 'rt-ui.css'];
+const FILES = readdirSync(__dirname, { recursive: true }).filter(file => file.endsWith('.css'));
 
 const settingsRoot = (): CascadeNode[] => [
     cascadeNode('html'),
@@ -20,10 +14,36 @@ const settingsRoot = (): CascadeNode[] => [
     cascadeNode('div', 'ert-settings-panel'),
 ];
 
-describe('No :has() in the restyled files', () => {
-    it.each(FILES)('%s has no :has() selector', file => {
+describe('Community CSS compatibility across all plugin styles', () => {
+    it.each(FILES)('%s avoids the flagged selectors and declarations', file => {
         const css = readFileSync(resolve(__dirname, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-        expect(css).not.toMatch(/:has\(/);
+        const findings = css.split('\n').filter(line =>
+            /:has\(|\b(?:column-gap|clip-path|text-decoration-color)\s*:|display:\s*contents\b|text-decoration:\s*underline\s+var\(/i.test(line));
+        expect(findings).toEqual([]);
+    });
+});
+
+describe('Review panel and scene header', () => {
+    it('lets the review card fill the sidebar only when it has a footer', () => {
+        const review = cascadeNode('div', 'ert-studio__card', 'ert-review-with-footer');
+        expect(cascade([review], ['display', 'flex-direction', 'min-height']).won)
+            .toMatchObject({ display: 'flex', 'flex-direction': 'column', 'min-height': '100%' });
+        expect(cascade([cascadeNode('div', 'ert-studio__card')], ['min-height']).won['min-height']).not.toBe('100%');
+    });
+
+    it('highlights a checked review row without changing the selection count', () => {
+        const choices = cascadeNode('div', 'ert-review-choices');
+        const row = cascadeNode('label', 'ert-review-choice-selected');
+        expect(cascade([choices, row], ['background']).won.background).toBe('var(--background-modifier-hover)');
+        expect(cascade([choices, cascadeNode('label')], ['background']).won.background).not.toBe('var(--background-modifier-hover)');
+    });
+
+    it('protects the total when a separate timing detail is present', () => {
+        const header = [cascadeNode('div', 'view-header', 'ert-has-scene-time'), cascadeNode('span', 'ert-scene-time')];
+        const total = cascadeNode('span', 'ert-scene-time__figure', 'ert-scene-time__total');
+        const detail = cascadeNode('span', 'ert-scene-time__figure', 'ert-scene-time__more');
+        expect(cascade([...header, total], ['flex-shrink']).won['flex-shrink']).toBe('0');
+        expect(cascade([...header, detail], ['flex-shrink']).won['flex-shrink']).not.toBe('0');
     });
 });
 

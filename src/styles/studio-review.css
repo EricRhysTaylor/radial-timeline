@@ -19,7 +19,7 @@
 .ert-studio__prose::highlight(ert-studio-mark),
 .ert-studio__prose *::highlight(ert-studio-mark) {
   background-color: var(--text-highlight-bg);
-  text-decoration: underline var(--text-accent);
+  text-decoration: underline;
 }
 
 .ert-review-pins {
@@ -138,7 +138,7 @@
   border-bottom-color: var(--interactive-accent);
 }
 
-.ert-review-line button:has(> svg:only-child) {
+.ert-review-line button.ert-review-icon {
   flex-shrink: 0;
 }
 
@@ -195,7 +195,7 @@
   flex-wrap: wrap;
 }
 
-.ert-review-pass .ert-review-line button[aria-haspopup]:has(span) {
+.ert-review-pass .ert-review-line button.ert-review-menu-label {
   flex-direction: row-reverse;
   max-width: 100%;
 }
@@ -213,7 +213,7 @@
   color: var(--text-accent);
 }
 
-.ert-studio__card:has(> .ert-review-footer) {
+.ert-studio__card.ert-review-with-footer {
   display: flex;
   flex-direction: column;
   min-height: 100%;
@@ -365,7 +365,7 @@
 .ert-review-summary {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
-  column-gap: var(--size-4-6);
+  gap: 0 var(--size-4-6);
   margin: 0;
   padding: 0 var(--size-4-4);
 }
@@ -539,7 +539,7 @@
   padding: var(--size-4-3);
 }
 
-.ert-review-choices label:has(input:checked) {
+.ert-review-choices label.ert-review-choice-selected {
   background: var(--background-modifier-hover);
 }
 

@@ -320,7 +320,7 @@
 }
 
 /* Move controls below their labels before wrapping the Earth inputs themselves. */
-.ert-planetary-modal .setting-item:has(> .setting-item-control > .ert-planetary-direction),
+.ert-planetary-modal .setting-item.ert-planetary-direction-setting,
 .ert-planetary-modal-inputs .ert-planetary-earth-input-setting {
   flex-wrap: wrap;
   row-gap: var(--ert-gap-sm);

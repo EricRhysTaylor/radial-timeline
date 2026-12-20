@@ -21,6 +21,19 @@ To check Date audit alone, set `RT_CERT_FEATURES=date-audit`. Use the same `RT_C
 
 The small corpus never reaches a long-context price tier (Haiku over 100K, OpenAI over 272K) or book-scale Gossamer, so before a release also run the full Pride & Prejudice book with `RT_CERT_VAULT` and `RT_CERT_BOOK` (see the harness header).
 
+## Inquiry comparison for Settings
+
+Run each question separately on the unchanged 12 scenes. Use the same model ID and High reasoning for both runs. The commands below are paid calls with the configured provider key. Use a budget guard for paid runs. These flags alone do not cap spending.
+
+```sh
+RT_CERT_FEATURES=inquiry RT_INQUIRY_CHECK=threads npm run certify:features
+RT_CERT_FEATURES=inquiry RT_INQUIRY_CHECK=continuity npm run certify:features
+```
+
+Set `RT_CERT_PROVIDER` and `RT_CERT_MODEL` as above. The two reports in `.gate-logs/inquiry-checks/` include all findings and leave feature certification and Auto untouched. Ordinary certification still runs its usual single Inquiry question.
+
+Review both reports before updating the reviewed figures in `src/ai/certification/inquiryResults.ts` and the Settings test date. Record USD costs including cache writes and reasoning. The first question scores only the unresolved key and Jonah's missing meeting. The second asks about conflicting details without naming the fault. Confirm the finding connects the two months to the same drowning. Keyword matches alone are insufficient. Record unfinished answers separately from misses and leave unasked questions untested. Do not publish manuscript excerpts, credentials or local paths.
+
 ## By hand in Obsidian
 
 `npm run model-vault:reset` copies the book into `Test Vaults/Obsidian Vault Model Onboarding` beside the repo, replacing everything there except `.obsidian`. `npm run deploy` installs the plugin in it. Set Source path to `The Tidewater Ledger`, choose the model, and run the features from the UI. Reset again before testing the next model.

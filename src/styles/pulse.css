@@ -1,10 +1,3 @@
-.rt-gossamer-beat-outline:hover,
-.rt-gossamer-beat-outline.rt-hover {
-  stroke: white;
-  /* Turn white on hover or synchronized hover */
-  stroke-width: 3px;
-}
-
 /* Flat/section card variant */
 .ert-glass-card.ert-sub-card {
   background: var(--background-primary);

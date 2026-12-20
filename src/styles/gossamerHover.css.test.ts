@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { cascade, cascadeNode, splitTop } from '../../tests/helpers/cssCascade';
 
 /**
  * Gossamer beat hover (Eric, 2026-12-15): every scene mutes to one level on both halves of
@@ -12,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 function rulesOf(file: string) {
     const css = readFileSync(resolve(__dirname, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     return [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selectors, body]) => ({
-        selectors: selectors.split(',').map(s => s.trim().replace(/\s+/g, ' ')),
+        selectors: splitTop(selectors, ',').map(s => s.trim().replace(/\s+/g, ' ')),
         declarations: Object.fromEntries(body.split(';').map(d => d.split(':').map(p => p.trim())).filter(([k, v]) => k && v)),
     }));
 }
@@ -95,5 +96,48 @@ describe('Gossamer beat hover', () => {
         expect(valueFor(`.theme-light ${HOVER} .rt-gossamer-beat-outline.rt-hover`, 'stroke')).toBe('var(--rt-max-publish-stage-color)');
         expect(valueFor(`.theme-light ${HOVER} .rt-gossamer-spoke.rt-gossamer-spoke-hover`, 'stroke')).toBe('var(--text-normal)');
         expect(valueFor(`.theme-light ${HOVER} .rt-scene-group.rt-gossamer-hover .rt-storybeat-title`, 'fill')).toBe('var(--text-normal)');
+    });
+});
+
+describe('Gossamer plot', () => {
+    const layer = cascadeNode('g', 'rt-gossamer-layer');
+    function paint(tag: string, classes: string[], active = true) {
+        const svg = cascadeNode('svg', 'radial-timeline-svg', ...(active ? ['gossamer-hover'] : []));
+        return cascade([svg, layer, cascadeNode(tag, ...classes)], [
+            'opacity', 'stroke', 'stroke-width', 'pointer-events', 'font-size', 'fill',
+        ]).won;
+    }
+
+    it('fades both runs and their spread without losing the historical line width', () => {
+        const history = ['rt-gossamer-line', 'rt-gossamer-overlay'];
+        expect(paint('path', history, false).opacity).toBe('var(--rt-gossamer-line-historical-opacity)');
+        expect(paint('path', history)).toMatchObject({
+            opacity: '0.3', 'stroke-width': 'var(--rt-gossamer-line-historical-width)',
+        });
+        expect(paint('path', ['rt-gossamer-line'])).toMatchObject({
+            opacity: '0.3', 'stroke-width': 'var(--rt-gossamer-line-width)',
+        });
+        expect(paint('path', ['rt-gossamer-band']).opacity).toBe('0.3');
+    });
+
+    it('highlights the active historical dots without taking input away from scores', () => {
+        expect(cascade([layer], ['pointer-events']).won['pointer-events']).toBe('none');
+        expect(paint('circle', ['rt-gossamer-dot-historical']).opacity).toBe('0.3');
+        const dot = paint('circle', ['rt-gossamer-dot-historical', 'rt-hover']);
+        expect(dot).toMatchObject({ stroke: 'var(--ert-color-white)', 'stroke-width': '3px' });
+        expect(dot.opacity).toBeUndefined();
+        expect(paint('text', ['rt-gossamer-score-text', 'rt-hover', 'rt-gossamer-missing-data'])).toMatchObject({
+            'pointer-events': 'all', 'font-size': '20px', fill: 'var(--rt-gossamer-error-color)',
+        });
+    });
+
+    it('preserves active range colors and the two levels of range label emphasis', () => {
+        for (const [state, stroke] of [['in', '#00AA00'], ['above', '#CC00CC'], ['below', '#AA0000']]) {
+            const segment = ['rt-gossamer-range-segment', `rt-${state}-range`];
+            expect(paint('line', segment).opacity).toBe('0.3');
+            expect(paint('line', [...segment, 'rt-hover'])).toMatchObject({ stroke, opacity: '0.8', 'stroke-width': '6px' });
+        }
+        expect(paint('text', ['rt-gossamer-range-value']).opacity).toBe('0.3');
+        expect(paint('text', ['rt-gossamer-range-value', 'ert-hidden']).opacity).toBe('0.7');
     });
 });

@@ -1,0 +1,254 @@
+{
+  "provider": "google",
+  "modelId": "gemini-helium",
+  "vault": "tests/fixtures/model-onboarding/vault",
+  "book": "The Tidewater Ledger",
+  "generatedAt": "2026-12-21T21:39:22.893Z",
+  "cases": [
+    {
+      "id": "pulse:4 A Number That Does Not Answer",
+      "feature": "pulse",
+      "durationMs": 15772,
+      "passed": true,
+      "summary": "Parsed and validated by the production Pulse parser.",
+      "usage": {
+        "inputTokens": 4941,
+        "outputTokens": 3288,
+        "totalTokens": 8229
+      },
+      "costUSD": 0.0320715,
+      "sample": {
+        "previousSceneAnalysis": [
+          "3 Debt deadline launched + / Pell's ultimatum directly drives Wren's frantic kitchen arithmetic.",
+          "Pier stakes grounded + / The previous business pitch turns deeply personal here.",
+          "Jonah hook dropped - / Wren never reflects on Jonah's warning about her father.",
+          "Rezoning threat sharpened + / Pell's brief mention sets up Ada's clear council breakdown.",
+          "Tight timeline link ? / Yesterday anchors Wednesday, keeping Friday's looming meeting close."
+        ],
+        "currentSceneAnalysis": [
+          "4 B / Add Wren's reaction to Jonah's warning and tighten Ada's political exposition.",
+          "Tangible opening hook + / Shut bedroom doors immediately establish grief and estrangement.",
+          "Concrete financial math + / Specific dollar figures make Wren's impossible dilemma visceral.",
+          "Two-step phone call + / Hanging up then calling back nails emotional reluctance.",
+          "Convenient Ada arrival - / Harbor master drops in neatly to deliver council exposition.",
+          "Missing suspense thread - / Skipping Jonah's warning weakens the thriller subplot's momentum.",
+          "Sharp ending line + / The final beat lands with punchy emotional restraint."
+        ],
+        "nextSceneAnalysis": [
+          "5 Direct plan payoff + / This scene's survival math becomes Wren's concrete action plan.",
+          "Tobias setup rewarded + / The unanswered voicemail turns into a surprise pier arrival.",
+          "Off-page resolve leap ? / Wren's bold refusal jumps past her quiet deciding moment.",
+          "Jonah subplot resumes + / The next scene revives the secret Friday meeting.",
+          "Ada suspicion seeded ? / Ada's helpfulness contrasts sharply with Jonah's warning against her."
+        ]
+      }
+    },
+    {
+      "id": "pulse:6 Sunset Cruise",
+      "feature": "pulse",
+      "durationMs": 11439,
+      "passed": true,
+      "summary": "Parsed and validated by the production Pulse parser.",
+      "usage": {
+        "inputTokens": 4881,
+        "outputTokens": 2526,
+        "totalTokens": 7407
+      },
+      "costUSD": 0.026266499999999998,
+      "sample": {
+        "previousSceneAnalysis": [
+          "5 Pell refusal stakes + / Defiant phone call establishes the June thirtieth deadline.",
+          "Dropped Jonah hook - / Tomorrow's secret meeting vanishes during the time jump.",
+          "Tobias arrival setup + / Deckhand sign brings Tobias directly into working partnership.",
+          "Unresolved funeral wound + / First bitter exchange fuels current sibling avoidance.",
+          "Sunset cruise momentum ? / Early ticket sales launch the profitable routine smoothly."
+        ],
+        "currentSceneAnalysis": [
+          "6 B / Acknowledge Jonah's promised meeting and dramatize the avoided father conflict with sharper subtext.",
+          "Sibling chemistry shines + / Pirate joke and broken key sharpen emotional contrast.",
+          "Clear financial math + / Specific shortfall clarifies stakes and keeps plot grounded.",
+          "Exposition of past fight - / Summary backstory softens confrontation tension slightly.",
+          "Deferred father talk - / Ending postpones conflict instead of turning the scene.",
+          "Sensory setting details + / Chowder, lavender light, and jukebox build strong atmosphere."
+        ],
+        "nextSceneAnalysis": [
+          "7 Hope before reversal + / Earned partnership makes the wedding triumph hit harder.",
+          "Arithmetic payoff rug-pull + / Pell's acceleration clause shatters her careful June plan.",
+          "Math expectation shift ? / Wedding windfall rapidly outpaces earlier seventy-thousand ceiling.",
+          "Unified sibling front + / Routine warmth lets them absorb Albrecht's blow together.",
+          "Unpaid Dad promise - / Tobias's teased confession remains unresolved through another turn."
+        ]
+      }
+    },
+    {
+      "id": "pulse:8 Grounded",
+      "feature": "pulse",
+      "durationMs": 12031,
+      "passed": true,
+      "summary": "Parsed and validated by the production Pulse parser.",
+      "usage": {
+        "inputTokens": 4823,
+        "outputTokens": 2714,
+        "totalTokens": 7537
+      },
+      "costUSD": 0.027589499999999996,
+      "sample": {
+        "previousSceneAnalysis": [
+          "7 Ten-day ticking clock + / Acceleration notice creates urgent deadline framing the manifold crisis.",
+          "Triumph-to-disaster pivot + / Wedding hope makes the sudden grounding hit twice as hard.",
+          "Antagonist escalation + / Pell's legal strike primes readers to recognize anonymous sabotage.",
+          "Tobias's quiet retreat ? / His silence at the end subtly precedes his confession.",
+          "Money gap clarity + / The exact shortfall sharpens stakes for every lost cruise."
+        ],
+        "currentSceneAnalysis": [
+          "8 B / Bridge inspection and pier confession with active pushback from Wren before emotional stillness.",
+          "Compounding obstacle + / Grounding the ferry smartly destroys Wren's remaining earning path.",
+          "Delayed protagonist agency - / Wren absorbs blows passively before moving to quiet reflection.",
+          "Abrupt tonal pivot - / Shift from sabotage crisis to pier confession feels sudden.",
+          "Tobias confession depth + / Past theft humanizes his absence and reframes sibling friction.",
+          "Ledger motif resonance + / Connecting Tobias's debt to the ledger unifies core themes.",
+          "Restrained emotional closing + / Almost-touching hands deliver stronger subtext than overt reassurance."
+        ],
+        "nextSceneAnalysis": [
+          "9 Weaponized vulnerability + / Wren brutally turns Tobias's fresh confession into a weapon.",
+          "Manifold thread payoff + / Outbidding Dell escalates the sabotage thread with brutal clarity.",
+          "Hardening Pell pressure + / Lost charters and manifold pressure push Wren toward signing.",
+          "Broken pier truce + / The fragile bond shatters when Tobias walks away again.",
+          "Ledger echo payoff + / Tobias invokes the ledger, echoing the prior pier scene."
+        ]
+      }
+    },
+    {
+      "id": "summary:5 No Sale",
+      "feature": "summary",
+      "durationMs": 50234,
+      "passed": true,
+      "summary": "Summary 290 words (target 200); Synopsis 27 words (cap 30); both passed the production parsers.",
+      "usage": {
+        "inputTokens": 2706,
+        "outputTokens": 12805,
+        "totalTokens": 15511
+      },
+      "costUSD": 0.1000965,
+      "sample": {
+        "summary": "At seven in the morning, Wren Halloway calls Corwin Pell's Portland office and refuses his offer, saying he will not get the pier. When Pell says he is not going away and she lacks the money, Wren notes he has until June 30 to collect, promises most of it, and hangs up before he can respond, surprising herself. Outside, Jonah Marsh says he overheard the call, remarks her father would have done the same, and asks how she will pay. Wren plans to run every crossing, sunset cruise, charter, the skiff, and the spare outboard seven days a week through June. When Jonah notes one deckhand cannot legally or physically cover seven days, she commits to hiring help. Jonah offers to work double shifts without extra pay until she is square. Lowering his voice, he confirms their meeting at six the next evening to show her something her father left with him, warning her to tell nobody, including Ada. Wren agrees as Jonah goes to check the bilge. That day, they complete four crossings, Wren sells eighteen Saturday sunset cruise tickets to a Bangor bus tour, and she posts a deckhand wanted sign. Exhausted at dusk while locking up, she sees her brother Tobias under the sodium lamp with a duffel bag. He is thirty-one, thinner, wearing a Navy surplus jacket, with a beard graying at the chin. Mentioning her unreturned message, Tobias asks if the sign is serious, noting he can tie a bowline and works cheap. Unable to say what she rehearsed for ten years, Wren tells him he missed the funeral. Tobias acknowledges this and says being there now is what he has. After looking at him for a long time, Wren unlocks the office door again.",
+        "synopsis": "Wren refuses Pell's pier offer; Jonah offers help and a secret meeting. When brother Tobias seeks the deckhand job, she mentions the funeral, then unlocks the office."
+      }
+    },
+    {
+      "id": "summary:9 The Papers on the Desk",
+      "feature": "summary",
+      "durationMs": 39000,
+      "passed": true,
+      "summary": "Summary 309 words (target 200); Synopsis 26 words (cap 30); both passed the production parsers.",
+      "usage": {
+        "inputTokens": 2622,
+        "outputTokens": 9796,
+        "totalTokens": 12418
+      },
+      "costUSD": 0.077403,
+      "sample": {
+        "summary": "On Friday, Dell calls Wren Halloway to say a manifold he found Thursday on a scrapped ferry outside Halifax was bought by a Portland outfit that called an hour earlier and paid triple. Knowing who was behind it, Wren hangs up without saying goodbye. The Margaret Ann remains docked with a red Coast Guard tag zip-tied to her wheel, sunset cruises are cancelled, and both June charters have cancelled vaguely. Her account at Saltmarsh Savings and Loan holds sixty-four thousand dollars, short of the one hundred and twenty thousand owed. That evening, a courier delivers Corwin Pell's newly typed offer, revised to require Wren's signature before Monday's council vote to forgive the debt, with a yellow flag marking the line and a fountain pen included. Wren sets it under the green desk lamp. Tobias arrives at six with groceries, sees the offer, and tells her not to sign. During an argument, Wren cites the grounded boat, lost charters, and says Pell owns the parts suppliers, lawyers, and probably half the council, noting that signing keeps her house and boat debt-free at the town dock. When Tobias objects that the boat would lack a pier, fuel, and enough water at low tide and begins citing their father, Wren stands and says their father mortgaged the pier, borrowed one hundred and twenty thousand dollars from Pell without telling them, died, and left her to clean up after both him and Tobias. Tobias sets the groceries down, catches a rolling soup can, calls her point fair, takes his jacket, says the ledger is hers, and leaves. Alone, Wren watches him walk up Front Street without looking back as he did ten years earlier, sits at the desk, holds Pell's uncapped pen over the yellow flag, then puts the cap back on, sets it down, and cries for the first time since March.",
+        "synopsis": "Wren loses a manifold and receives Pell's offer. She argues with Tobias over their father's debt until he leaves, then caps the pen unsigned and cries."
+      }
+    },
+    {
+      "id": "gossamer:momentum",
+      "feature": "gossamer",
+      "durationMs": 26596,
+      "passed": true,
+      "summary": "All 15 beats scored and validated (12 scenes, 7707 words).",
+      "usage": {
+        "inputTokens": 13082,
+        "outputTokens": 6172,
+        "totalTokens": 19254
+      },
+      "costUSD": 0.065913,
+      "sample": [
+        {
+          "beatName": "Opening Image",
+          "signal": "momentum",
+          "score": 38,
+          "justification": "Quiet morning imagery in the ferry office establishes grief and Wren's fixation on invoices, offering gentle mood-setting intrigue without urgent forward pull."
+        },
+        {
+          "beatName": "Theme Stated",
+          "signal": "momentum",
+          "score": 42,
+          "justification": "Ada quotes Elias's maxim about ledgers ignoring what is owed, planting a subtle conceptual question that nudges curiosity rather than accelerating plot."
+        },
+        {
+          "beatName": "Setup",
+          "signal": "momentum",
+          "score": 48,
+          "justification": "Small anomalies in Elias's accounts and Ada's challenge about keeping the ferry running create modest forward pull toward Wren's evening inspection."
+        }
+      ]
+    },
+    {
+      "id": "inquiry:payoff-abandoned-threads",
+      "feature": "inquiry",
+      "durationMs": 62155,
+      "passed": true,
+      "summary": "Inquiry returned 8 finding(s) over 12 scenes; verdict and refs passed the production result builder. Planted faults found: 2/3.",
+      "plantedFaults": [
+        {
+          "id": "box-14-key",
+          "found": true
+        },
+        {
+          "id": "jonah-vanishes",
+          "found": true
+        },
+        {
+          "id": "death-month",
+          "found": false
+        }
+      ],
+      "usage": {
+        "inputTokens": 14722,
+        "outputTokens": 16176,
+        "totalTokens": 30898
+      },
+      "costUSD": 0.143403,
+      "sample": {
+        "verdict": {
+          "flow": 0.76,
+          "depth": 0.54
+        },
+        "summary": "Pacing and pressure progression hold tight across the pier-debt plot, compressing from a June 30 deadline to a ten-day acceleration, a grounding, and a town-hall reversal. However, momentum abruptly jumps over the scheduled Friday revelation between Scene 5 and Scene 6, permanently stalling the mystery subplot's pressure curve while deferring the final payoff handoff past Scene 12.",
+        "firstFinding": {
+          "refId": "scn_tw020002",
+          "kind": "loose_end",
+          "headline": "Box 14 brass key, $120,000 loan purpose, and hook mark meaning are never cleanly resolved",
+          "bullets": [
+            "Wren extracts a hidden brass key tagged *Box 14.* from a slit in the ledger's back cover and vows to find it, yet she never searches for a post office box, safe deposit box, or boatyard locker anywhere in the novel.",
+            "Four autumn disbursements totaling $120,000 appear for a ferry clearing roughly $9,000 a year, yet the manuscript never explains what Elias actually spent the money on or why it vanished.",
+            "This scene places the curl-like hook mark beside *Received, Pell Coastal Holdings* loan entries, directly conflicting with Scene 10, where the same hook mark designates unpaid favors Elias extended to townspeople."
+          ],
+          "recommendedAction": "Either cut the Box 14 key and clarify where the $120,000 went (and remove the hook mark from the Pell loan entries), or add a payoff scene where Wren unlocks Box 14 to discover the true reason for the loan.",
+          "subject": "Box 14 key and Pell loan mystery",
+          "span": "S2-S12",
+          "related": [],
+          "supportingRefs": [
+            {
+              "refId": "scn_tw050005",
+              "refLabel": "5 No Sale.md",
+              "refPath": "The Tidewater Ledger/5 No Sale.md",
+              "quote": "the brass key in her cardigan pocket felt suddenly heavier."
+            },
+            {
+              "refId": "scn_tw100010",
+              "refLabel": "10 What Was Owed.md",
+              "refPath": "The Tidewater Ledger/10 What Was Owed.md",
+              "quote": "He'd been keeping a different set of books."
+            }
+          ],
+          "evidenceType": "mixed",
+          "lens": "depth",
+          "evidenceQuote": "A key. Small, brass, old, the teeth worn smooth. A paper tag was tied to it with red thread, and on the tag, in her father's leaning hand, two words: *Box 14.*"
+        }
+      }
+    }
+  ]
+}

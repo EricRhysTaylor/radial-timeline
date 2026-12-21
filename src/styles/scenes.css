@@ -64,42 +64,6 @@
 }
 
 /* ============================================
-   VOID CELL DROP TARGET STYLING (Narrative Drag)
-   ============================================ */
-
-/* Enable pointer events on ALL void cells in narrative mode during drag */
-/* This allows dropping scenes into empty acts AND empty subplot rings */
-.radial-timeline-svg[data-mode="narrative"].rt-dragging-outer .rt-void-cell[data-act] {
-  pointer-events: auto;
-  cursor: copy;
-}
-
-/* Void cell drop target highlight - fill only, no stroke to avoid visual artifacts */
-.radial-timeline-svg[data-mode="narrative"] .rt-void-cell.rt-drop-target {
-  fill: var(--rt-drag-stroke-color, var(--interactive-accent, var(--rt-accent-fallback)));
-  fill-opacity: 0.35;
-  stroke: none;
-  stroke-width: 0;
-}
-
-/* Scene group drag source styling - when dragging from scene cell */
-/* Fill with drag arc color instead of border to indicate drag source */
-.radial-timeline-svg[data-mode="narrative"] .rt-scene-group.rt-drag-source .rt-scene-path {
-  fill: var(--rt-drag-stroke-color, var(--interactive-accent, var(--rt-accent-fallback)));
-  fill-opacity: 1;
-}
-
-/* Narrative mode: grab cursor on outer ring scene/beat arcs (reorder); subplot-ring scenes: see drag.css */
-.radial-timeline-svg[data-mode="narrative"] .rt-scene-group[data-draggable="true"] .rt-scene-path {
-  cursor: grab;
-}
-
-/* During drag: grabbing cursor on outer ring scene/beat arcs */
-.radial-timeline-svg[data-mode="narrative"].rt-dragging-outer .rt-scene-group[data-draggable="true"] .rt-scene-path {
-  cursor: grabbing;
-}
-
-/* ============================================
    DRAG REORDER INDICATOR (tangent arrows above outer ring)
    ============================================ */
 

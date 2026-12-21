@@ -34,13 +34,13 @@
    the panel layout or the Settings density rules. */
 :is(.ert-ui, .ert-scene-details, .ert-timeline-subplot-key, .ert-timeline-session-panel, .ert-timeline-search,
     .ert-story-navigator, .ert-timetable, .ert-canvas-story-card, .ert-timeline-lens, .ert-time-reference-popover,
-    .ert-studio, .ert-marker-sidebar, .ert-marker-popover, .rt-gossamer-runs) {
+    .ert-studio, .ert-marker-sidebar, .ert-marker-popover, .rt-gossamer-runs, .rt-drag-membership-preview) {
   --ert-panel-border: var(--background-modifier-border);
 }
 
 :is(.ert-ui, .ert-timeline-session-panel, .ert-scene-details, .ert-timeline-search,
     .ert-timetable, .ert-timetable__bases-caption, .ert-timeline-lens,
-    .ert-time-reference-popover, .ert-studio, .ert-marker-sidebar) {
+    .ert-time-reference-popover, .ert-studio, .ert-marker-sidebar, .rt-drag-membership-preview) {
   --ert-control-font-size: var(--font-ui-small, 13px);
 }
 
@@ -56,7 +56,7 @@
 
 /* The unpinned scene preview sits directly on the wheel. */
 .ert-scene-details.is-pinned,
-:is(.ert-timeline-session-panel, .ert-timeline-subplot-key__surface, .ert-story-navigator, .ert-marker-popover) {
+:is(.ert-timeline-session-panel, .ert-timeline-subplot-key__surface, .ert-story-navigator, .ert-marker-popover, .rt-drag-membership-preview) {
   border: 1px solid var(--ert-panel-border);
   box-shadow: var(--shadow-s);
 }

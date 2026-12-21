@@ -12,6 +12,9 @@ const shownByTap = new WeakMap<SVGSVGElement, Element>();
 /** Timelines where a finger brought up a synopsis, by a tap or by a swipe across a scene. */
 const raisedByFinger = new WeakSet<SVGSVGElement>();
 
+/** The pointer that last pressed down in each timeline's window. */
+const lastPressType = new WeakMap<SVGSVGElement, string>();
+
 /** A finger, not a mouse, trackpad or pen. */
 export function isTouch(event: Event): boolean {
     return (event as PointerEvent).pointerType === 'touch';
@@ -22,7 +25,10 @@ export function isTouch(event: Event): boolean {
  * tap on the scene: its synopsis stays up and the caller does not open it.
  */
 export function firstTapShowsScene(svg: SVGSVGElement, group: Element, event: Event): boolean {
-    if (!isTouch(event) || shownByTap.get(svg) === group) {
+    // WebKit (Obsidian on iPhone and iPad) can deliver a tap's click as a plain
+    // mouse event with no pointerType; the pointerdown before it still names the finger.
+    const type = (event as Partial<PointerEvent>).pointerType ?? lastPressType.get(svg);
+    if (type !== 'touch' || shownByTap.get(svg) === group) {
         shownByTap.delete(svg);
         return false;
     }
@@ -45,6 +51,7 @@ export function clearOnTapAway(
         if (isTouch(event) && target?.closest && isScene(target)) raisedByFinger.add(svg);
     });
     scope.registerDomEvent(svg.ownerDocument, 'pointerdown', (event: PointerEvent) => {
+        lastPressType.set(svg, event.pointerType);
         if (!isTouch(event) || !(raisedByFinger.has(svg) || shownByTap.has(svg))) return;
         const target = event.target as Element | null;
         if (target?.closest && ((svg.contains(target) && isScene(target)) || target.closest('.ert-scene-details'))) return;

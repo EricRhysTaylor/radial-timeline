@@ -34,6 +34,21 @@ describe('touch tap: read first, open second', () => {
         expect(firstTapShowsScene(svg, scene, finger)).toBe(true);
     });
 
+    it('a tap whose click carries no pointer type (WebKit) still reads first', () => {
+        const handlers: Record<string, (e: unknown) => void> = {};
+        const scope = { registerDomEvent: (_el: unknown, type: string, handler: (e: unknown) => void) => { handlers[type] = handler; } };
+        const scene = { closest: () => ({}) };
+        const svg = { ownerDocument: {}, contains: () => true } as unknown as SVGSVGElement;
+        clearOnTapAway(scope as never, svg, () => true, vi.fn());
+        handlers.pointerdown({ pointerType: 'touch', target: scene });
+        expect(firstTapShowsScene(svg, scene as unknown as Element, plainClick)).toBe(true);
+        handlers.pointerdown({ pointerType: 'touch', target: scene });
+        expect(firstTapShowsScene(svg, scene as unknown as Element, plainClick)).toBe(false);
+        // A mouse press before a plain click opens at once, as before.
+        handlers.pointerdown({ pointerType: 'mouse', target: scene });
+        expect(firstTapShowsScene(svg, scene as unknown as Element, plainClick)).toBe(false);
+    });
+
     it('a finger tap away from the scenes puts the synopsis away and starts over', () => {
         const handlers: Record<string, (e: unknown) => void> = {};
         const scope = { registerDomEvent: (_el: unknown, type: string, handler: (e: unknown) => void) => { handlers[type] = handler; } };

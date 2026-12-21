@@ -31,6 +31,25 @@ describe('Review panel and scene header', () => {
         expect(mark).toContain('text-decoration: none;');
     });
 
+    it('washes a scene details line that matches the search in Obsidian’s own highlight colour', () => {
+        const clock = (...state: string[]) => cascade([cascadeNode('div', 'ert-reference-line', 'ert-reference-clock', ...state)], ['background']);
+        const planet = (...state: string[]) => cascade([cascadeNode('div', 'ert-reference-notice', ...state)], ['background']);
+        for (const line of [clock('is-clock-match'), planet('is-match')]) {
+            expect(line.won.background).toBe('var(--highlight-background, var(--text-highlight-bg))');
+            expect(line.undecided).toEqual([]);
+        }
+        for (const line of [clock(), planet()]) expect(line.won.background).toBeUndefined();
+    });
+
+    it('reads --text-highlight-bg, which Obsidian 1.15.1 leaves unset, only behind --highlight-background', () => {
+        // Whatever is left after the allowed spelling is taken out is a use of the variable on its own.
+        const alone = (css: string) => css.replace(/var\(\s*--highlight-background\s*,\s*var\(\s*--text-highlight-bg\s*\)\s*\)/g, '').includes('--text-highlight-bg');
+        expect(alone('a { background: var(--text-highlight-bg); }')).toBe(true);
+        expect(alone('a { background: var(--text-highlight-bg, var(--highlight-background)); }')).toBe(true);
+        expect(alone('a { background: var(--highlight-background, var(--text-highlight-bg)); }')).toBe(false);
+        expect(FILES.filter(file => alone(readCss(file)))).toEqual([]);
+    });
+
     it('keeps the theme’s choice of underline for character names and tints it faintly at rest', () => {
         const name = [cascadeNode('div', 'ert-reference-people'), cascadeNode('a', 'internal-link')];
         expect(cascade(name, ['color', 'text-decoration', 'text-underline-offset']).won).toMatchObject({

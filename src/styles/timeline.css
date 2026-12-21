@@ -157,8 +157,8 @@
   letter-spacing: -0.02em;
   /* tighter tracking */
   font-size: var(--rt-subplot-font-size);
-  dominant-baseline: central;
-  /* Try central for potentially better vertical centering */
+  /* No dominant-baseline here: WebKit (iPad) ignores it on text that follows a path.
+     SubplotLabels.ts centers the name in its ring with dy. */
   text-transform: uppercase;
   pointer-events: none;
   /* Ignore mouse events */

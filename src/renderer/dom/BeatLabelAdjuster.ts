@@ -43,6 +43,26 @@ function ringAngle(angle: number): number {
     return ((angle % TWO_PI) + TWO_PI) % TWO_PI;
 }
 
+/** The parts of an SVG text path that a label's length is read from. */
+export type MeasurableLabelText = Pick<SVGTextPathElement, 'getComputedTextLength' | 'getNumberOfChars' | 'getStartPositionOfChar' | 'getSubStringLength'>;
+
+/**
+ * A label's length along its arc, letter spacing included.
+ * Chromium counts letter spacing in getComputedTextLength. WebKit (iPad) leaves it out,
+ * so an arc sized from it was too short there and the longest names lost their last letter.
+ * Both engines place the letters with the spacing, so the length is read from where the
+ * first and last letters sit. The ring is centered on the SVG origin.
+ */
+export function placedTextLength(text: MeasurableLabelText, radius: number): number {
+    const computed = text.getComputedTextLength();
+    const count = text.getNumberOfChars();
+    if (computed === 0 || count < 2) return computed;
+    const first = text.getStartPositionOfChar(0);
+    const last = text.getStartPositionOfChar(count - 1);
+    const sweep = ringAngle(Math.atan2(last.y, last.x) - Math.atan2(first.y, first.x));
+    return Math.max(computed, sweep * radius + text.getSubStringLength(count - 1, 1));
+}
+
 /**
  * Labels in the order the overlap cascade walks them. The cascade only ever
  * pushes a label forward, so wherever it starts is a seam it cannot resolve:
@@ -187,14 +207,14 @@ export function adjustBeatLabelsAfterRender(container: HTMLElement, attempt: num
         const pathElement = container.querySelector(`#${pathId}`) as SVGPathElement;
         if (!pathElement) return;
 
-        const textLength = textPath.getComputedTextLength();
-        if (textLength === 0) {
+        if (textPath.getComputedTextLength() === 0) {
             return;
         }
         measurableCount++;
 
         const geometry = readLabelGeometry(pathElement);
         if (!geometry) return;
+        const textLength = placedTextLength(textPath, geometry.radius);
 
         labelData.push({
             element: textElement,

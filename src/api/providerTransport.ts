@@ -1,6 +1,4 @@
-import { request } from 'https'; // SAFE: desktop-only abortable HTTPS sockets and SSE; Obsidian requestUrl exposes neither cancellation nor response streaming
-import { request as requestHttp } from 'http'; // SAFE: only explicitly configured Local LLM endpoints may use HTTP
-import { StringDecoder } from 'string_decoder'; // SAFE: keep streamed Unicode text intact across socket chunks
+import { nodeHttp, nodeHttps, nodeStringDecoder } from '../platform/nodeModules';
 import type { RequestUrlParam } from 'obsidian';
 import type { AIRequestControl } from '../ai/types';
 import { redactSensitiveValue } from '../ai/credentials/redactSensitive';
@@ -158,7 +156,7 @@ function sendProviderRequest(options: RequestUrlParam, control: AIRequestControl
                 console.error('[Radial Timeline] Could not record whether an AI request connected.');
             }
         };
-        const send = url.protocol === 'http:' ? requestHttp : request;
+        const send = url.protocol === 'http:' ? nodeHttp().request : nodeHttps().request;
         const req = send(url, { method: options.method, headers: options.headers, signal: transport.signal }, res => {
             // An answer is proof of a connection, whatever the socket reported.
             connected = true;
@@ -169,7 +167,7 @@ function sendProviderRequest(options: RequestUrlParam, control: AIRequestControl
             const chunks: Buffer[] = [];
             let responseBytes = 0;
             let terminalTail = '';
-            const jsonDecoder = transport.streamJsonSchema ? new StringDecoder('utf8') : undefined;
+            const jsonDecoder = transport.streamJsonSchema ? new (nodeStringDecoder().StringDecoder)('utf8') : undefined;
             let jsonFrames = '', jsonContent = '';
             res.on('data', (chunk: Buffer) => {
                 responseBytes += chunk.length;

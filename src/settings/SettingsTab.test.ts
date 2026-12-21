@@ -29,7 +29,8 @@ describe('settings section navigation anchors', () => {
         expect(typesSource).toMatch(/export type SettingsTabId = [^;]*'community'/);
         const socialIndex = settingsSource.indexOf("socialTab.createSpan({ text: t('ui.settingsTab.tabSocial')");
         const communityIndex = settingsSource.indexOf("communityTab.createSpan({ text: t('ui.settingsTab.tabCommunity')");
-        const inquiryIndex = settingsSource.indexOf("inquiryTab.createSpan({ text: t('ui.settingsTab.tabInquiry')");
+        // Inquiry, Publish and AI are built by makeDesktopTab: a Mac or PC only.
+        const inquiryIndex = settingsSource.indexOf("const inquiryTab = makeDesktopTab('ert-settings-tab', 'ri-logo', t('ui.settingsTab.tabInquiry'))");
         expect(socialIndex).toBeGreaterThan(-1);
         expect(socialIndex).toBeLessThan(communityIndex);
         expect(communityIndex).toBeLessThan(inquiryIndex);

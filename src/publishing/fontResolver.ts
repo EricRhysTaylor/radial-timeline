@@ -16,8 +16,7 @@
  * `\IfFontExistsTF` cascades, no fallback chains. Self-contained, pure,
  * easy to reason about.
  */
-import fs from 'node:fs'; // SAFE: absolute filesystem checks for vault-local font files; Obsidian Vault API only handles vault-relative paths.
-import path from 'node:path'; // SAFE: absolute path joining for fontspec Path= directives.
+import { nodeFs, nodePath } from '../platform/nodeModules';
 
 /**
  * Per-font metadata: the LaTeX-side family name, the on-disk slug used
@@ -258,11 +257,11 @@ export function buildFontspecBlock(opts: BuildFontspecOptions): string {
  */
 export function vaultDirHasFont(vaultFontDir: string, files: FontFiles): boolean {
     if (!files.upright) return false;
-    const dir = path.join(vaultFontDir, files.slug);
-    if (!fs.existsSync(dir)) return false;
+    const dir = nodePath().join(vaultFontDir, files.slug);
+    if (!nodeFs().existsSync(dir)) return false;
     const required = [files.upright, files.italic, files.bold, files.boldItalic]
         .filter((name): name is string => typeof name === 'string' && name.length > 0);
-    return required.every(name => fs.existsSync(path.join(dir, name)));
+    return required.every(name => nodeFs().existsSync(nodePath().join(dir, name)));
 }
 
 function renderPathBlock(

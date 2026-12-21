@@ -38,6 +38,21 @@ describe('Radial Timeline command palette', () => {
         expect(palette(false).commands.get('show-ai-activity')?.name).toBe('AI activity');
     });
 
+    it('offers no Inquiry, export or AI activity on iPad or iPhone, and keeps the timeline', () => {
+        const desktop = palette(false).commands;
+        expect(desktop.has('manuscript-export')).toBe(true);
+        obsidian.Platform.isMobile = true;
+        try {
+            const tablet = palette(false).commands;
+            expect([...desktop.keys()].filter(id => !tablet.has(id))).toEqual([
+                'open-inquiry-view', 'inquiry-ask-every-question', 'manuscript-export', 'show-ai-activity',
+            ]);
+            expect(tablet.has('open-timeline-view')).toBe(true);
+        } finally {
+            obsidian.Platform.isMobile = false;
+        }
+    });
+
     it('leaves scene pinning to the timeline', () => {
         expect(palette(true).commands.has('toggle-pinned-scene-details')).toBe(false);
     });

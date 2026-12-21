@@ -16,7 +16,7 @@
  * live RT ones, so a reload reuses the still-billing cache instead of
  * orphaning it and paying to create a duplicate.
  */
-import { createHash } from 'crypto';
+import { nodeCrypto } from '../platform/nodeModules';
 import { createGeminiCache, listGeminiCaches } from './geminiApi';
 import type { AIRequestControl } from '../ai/types';
 import { estimateTokensFromChars, DEFAULT_CHARS_PER_TOKEN } from '../ai/estimates';
@@ -77,7 +77,7 @@ const EXPIRY_SAFETY_MARGIN_MS = 30_000;
  * Collision-proof — safe for cache key identity.
  */
 function hashCacheKey(modelId: string, systemPrompt: string, stableContent: string): string {
-    return createHash('sha256')
+    return nodeCrypto().createHash('sha256')
         .update(modelId).update('\n')
         .update(systemPrompt).update('\n')
         .update(stableContent)
@@ -85,7 +85,7 @@ function hashCacheKey(modelId: string, systemPrompt: string, stableContent: stri
 }
 
 function hashApiKeyId(apiKey: string): string {
-    return createHash('sha256').update(apiKey).digest('hex').slice(0, 16);
+    return nodeCrypto().createHash('sha256').update(apiKey).digest('hex').slice(0, 16);
 }
 
 /**

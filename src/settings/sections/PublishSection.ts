@@ -12,7 +12,7 @@ import { getImportedTemplatePreview, renderPdfPagePng, writeImportedTemplatePrev
  */
 
 import { App, Component, Setting, setIcon, normalizePath, Notice, TFile, TFolder, Modal, ButtonComponent, TextComponent } from 'obsidian';
-import { existsSync } from 'fs';
+import { nodeFs } from '../../platform/nodeModules';
 import type RadialTimelinePlugin from '../../main';
 import { ERT_CLASSES, ERT_DATA } from '../../ui/classes';
 import { addHeadingIcon, addVideoLink, addWikiLink, applyErtHeaderLayout } from '../wikiLink';
@@ -351,7 +351,7 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
                         const configured = (plugin.settings.pandocPath || '').trim(); // SAFE: an empty path is the "not configured" state this function goes on to report
                         const configuredIsStale = configured.length > 0
                             && configured.includes('/')
-                            && !existsSync(configured);
+                            && !nodeFs().existsSync(configured);
                         if (!configured || configuredIsStale) {
                             if (configuredIsStale) {
                                 msgs.push(t('ui.publishSection.replacedMissingPath', { path: configured }));

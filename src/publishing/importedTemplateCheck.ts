@@ -15,9 +15,7 @@
  * A template that fails gets the lines LaTeX printed and nothing more. This
  * file never tries to explain or repair someone's LaTeX.
  */
-import * as fs from 'fs'; // SAFE: the test PDF is built in a temporary folder outside the vault.
-import * as os from 'os';
-import * as path from 'path';
+import { nodeFs, nodeOs, nodePath } from '../platform/nodeModules';
 import type { PandocLayoutTemplate } from '../types';
 import { assembleManuscript, type ManuscriptSourceFile } from '../utils/manuscript';
 import { buildLayoutAssemblyOptions } from '../utils/manuscriptLayoutExport';
@@ -140,12 +138,12 @@ export async function runImportedTemplateCheck(input: {
     /** Reads page count and page size from the PDF. PDF.js in Obsidian; the compile tests pass Poppler. */
     measure?: (pdf: Uint8Array, findText?: string) => Promise<PdfMeasure>;
 }): Promise<ImportedTemplateCheckResult> {
-    const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'rt-template-check-'));
+    const dir = await nodeFs().promises.mkdtemp(nodePath().join(nodeOs().tmpdir(), 'rt-template-check-'));
     try {
-        const templatePath = path.join(dir, 'template.tex');
-        await fs.promises.writeFile(templatePath, input.templateText, 'utf8');
+        const templatePath = nodePath().join(dir, 'template.tex');
+        await nodeFs().promises.writeFile(templatePath, input.templateText, 'utf8');
         const markdown = await buildImportedTemplateCheckManuscript(input.layout);
-        const pdfPath = await runPandocOnContent(markdown, path.join(dir, 'check.pdf'), {
+        const pdfPath = await runPandocOnContent(markdown, nodePath().join(dir, 'check.pdf'), {
             targetFormat: 'pdf',
             templatePath,
             workingDir: dir,
@@ -154,7 +152,7 @@ export async function runImportedTemplateCheck(input: {
             // What Book Details supplies in a real export; shown where the template prints them.
             metadata: { title: IMPORTED_TEMPLATE_CHECK_TITLE, author: IMPORTED_TEMPLATE_CHECK_AUTHOR },
         });
-        const pdf = new Uint8Array(await fs.promises.readFile(pdfPath));
+        const pdf = new Uint8Array(await nodeFs().promises.readFile(pdfPath));
         const measured = await (input.measure ?? measurePdf)(pdf, IMPORTED_TEMPLATE_CHECK_OPENING);
         return {
             ok: true,
@@ -180,6 +178,6 @@ export async function runImportedTemplateCheck(input: {
             cause: identifyLatexMissingCause(failure.rawOutput ?? failure.detail ?? failure.message),
         };
     } finally {
-        await fs.promises.rm(dir, { recursive: true, force: true });
+        await nodeFs().promises.rm(dir, { recursive: true, force: true });
     }
 }

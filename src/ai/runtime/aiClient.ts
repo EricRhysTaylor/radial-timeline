@@ -48,7 +48,7 @@ import { estimateHeuristicInputTokens, estimateInputTokens, estimateUncertaintyT
 import { extractTokenUsage } from '../usage/providerUsage';
 import { costOfCall, costOfFailedCall, type AiCallCost, type AiCallRequests, type AiRunTotals } from '../activity/aiSpend';
 import { estimateTokensFromChars } from '../estimates';
-import { createHash } from 'crypto';
+import { nodeCrypto } from '../../platform/nodeModules';
 import { cleanEvidenceBody } from '../../inquiry/utils/evidenceCleaning';
 import { getCredential } from '../credentials/credentials';
 import { t } from '../../i18n';
@@ -86,7 +86,7 @@ function mergePolicy(base: ModelPolicy, request: AIRunRequest): ModelPolicy {
 }
 
 function hash(input: string): string {
-    return createHash('sha256').update(input).digest('hex');
+    return nodeCrypto().createHash('sha256').update(input).digest('hex');
 }
 
 function mergeOverrides(base: AiSettingsV1['overrides'], request: AIRunRequest, featureOverrides?: AiSettingsV1['overrides']): AiSettingsV1['overrides'] {

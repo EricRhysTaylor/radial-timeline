@@ -17,7 +17,7 @@
  */
 import { slugifyToFileStem } from './slug';
 import { normalizePath, TFile } from 'obsidian';
-import { readFile } from 'fs/promises';
+import { nodeFsPromises } from '../platform/nodeModules';
 import type RadialTimelinePlugin from '../main';
 import type { PandocLayoutTemplate, UsageContext, ValidationIssue } from '../types';
 import { getPandocFolder } from './exportFormats';
@@ -113,7 +113,7 @@ type TemplateSourceRead = { text: string } | { failure: 'missing' | 'unreadable'
 
 async function readTemplateSource(plugin: RadialTimelinePlugin, sourcePath: string): Promise<TemplateSourceRead> {
     if (isAbsolutePath(sourcePath)) {
-        try { return { text: await readFile(sourcePath, 'utf8') }; }
+        try { return { text: await nodeFsPromises().readFile(sourcePath, 'utf8') }; }
         catch (error) { return { failure: (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'missing' : 'unreadable' }; }
     }
     const file = plugin.app.vault.getAbstractFileByPath(normalizePath(sourcePath));

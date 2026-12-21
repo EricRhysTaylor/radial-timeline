@@ -17,12 +17,14 @@
 import { ButtonComponent, Notice, Setting, type Component, type TFile } from 'obsidian';
 import { bookPublishTitle } from '../../../publishing/activeBookNotes';
 import type RadialTimelinePlugin from '../../../main';
+import { requestDescriptionChange } from '../../../communityShare/bookDescription';
 import { requestTitleChange } from '../../../communityShare/bookTitle';
 import { sendPublicTitle } from '../../../communityShare/bookRecognition';
 import { communityBookFor, communityShareErrorText, scheduleCommunityProjectSync } from '../../../communityShare/communityShareClient';
 import { communityBookPageUrl } from '../../../communityShare/communityMailbox';
 import { t } from '../../../i18n';
 import type { BookProfile } from '../../../types/settings';
+import { setAccessibleLabel } from '../../../utils/domTooltip';
 import { publicBookTitle } from '../../../utils/publicBookTitle';
 
 /** What the Community line under Title says. */
@@ -206,18 +208,33 @@ export function forgetDescriptionCursors(): void {
  * no panel: the box the author moved to keeps its focus.
  */
 export function renderDescriptionField(host: HTMLElement, scope: Component, plugin: RadialTimelinePlugin, book: BookProfile): void {
+    const label = t('ui.publishSection.descriptionName', { book: book.title });
     new Setting(host)
-        .setName(t('ui.publishSection.descriptionName'))
+        .setName(label)
         .setDesc(t('ui.publishSection.descriptionDesc'))
         .addTextArea(text => {
             const input = text.inputEl;
-            text.setValue(book.publicDescription ?? ''); // SAFE: a book with no Description opens empty
+            setAccessibleLabel(input, label);
+            const { id, sourceFolder } = book;
+            let warned = false;
+            let original = book.publicDescription?.trim() || undefined;
+            text.setValue(original ?? '');
             input.addClass('ert-input--full', 'ert-bookmeta-description');
             input.rows = 3;
             const save = () => {
                 const next = text.getValue().trim() || undefined;
-                if (next === book.publicDescription) return;
-                book.publicDescription = next;
+                // A redraw or switching books can unload a field after the settings
+                // object was replaced. Only save edits to the book shown here.
+                if (next === original) return;
+                const current = plugin.settings.books?.find(candidate => candidate.id === id);
+                if (!current || current.sourceFolder !== sourceFolder || (current.publicDescription?.trim() || undefined) !== original) {
+                    if (!warned) new Notice(t('ui.communityShareSection.bookTitleChanged'));
+                    warned = true;
+                    return;
+                }
+                original = next;
+                current.publicDescription = next;
+                requestDescriptionChange(plugin, current);
                 void plugin.saveSettings().then(() => scheduleCommunityProjectSync(plugin));
             };
             scope.registerDomEvent(input, 'blur', save);

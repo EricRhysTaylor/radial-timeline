@@ -6995,7 +6995,7 @@ export const vi: DeepPartial<TranslationKeys> = {
             communitySendFailed: 'Chưa gửi. {{reason}}',
             communityNameSent: 'Community giờ hiển thị “{{title}}”.',
             communityOpenBook: 'Mở trên Community',
-            descriptionName: 'Mô tả',
+            descriptionName: 'Mô tả · {{book}}',
             descriptionDesc: 'Hiển thị trên trang Community của sách này.',
             legacyLabelName: 'Nhãn công khai: “{{label}}”',
             legacyLabelDesc: 'Sách của bạn từng được hiển thị là “{{label}}”.',

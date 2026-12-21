@@ -2075,7 +2075,9 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
             return panel;
         };
 
-        const identity = new Setting(previewBody).setName(t('ui.publishPanel.details')).setHeading();
+        const publicBook = getActiveBook(plugin.settings);
+        const heading = t('ui.publishPanel.details');
+        const identity = new Setting(previewBody).setName(publicBook ? `${heading} · ${publicBook.title}` : heading).setHeading();
         identity.addButton(btn => btn.setButtonText(t('ui.publishPanel.editFields')).onClick(() => {
             void beginBookMetaFieldEdit('title', meta?.title);
         }));
@@ -2105,7 +2107,6 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
         addPrimaryField(t('ui.publishSection.fieldAuthor'), 'author', meta?.author, t('ui.publishSection.fieldAuthorPlaceholder'), true);
 
         // Title is also the book's name on Community; the Description shows there too.
-        const publicBook = getActiveBook(plugin.settings);
         if (publicBook) {
             renderLegacyLabelRow(previewBody, publicBook, meta?.title, useLabelAsTitle);
             renderPublicNameLine(previewBody, plugin, publicBook, meta?.title);

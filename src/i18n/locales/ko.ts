@@ -6988,7 +6988,7 @@ export const ko: DeepPartial<TranslationKeys> = {
             communitySendFailed: '보내지 못했습니다. {{reason}}',
             communityNameSent: '이제 커뮤니티에 “{{title}}”(으)로 표시됩니다.',
             communityOpenBook: '커뮤니티에서 열기',
-            descriptionName: '설명',
+            descriptionName: '설명 · {{book}}',
             descriptionDesc: '이 책의 커뮤니티 페이지에 표시됩니다.',
             legacyLabelName: '공개 라벨: “{{label}}”',
             legacyLabelDesc: '이 책은 이전에 “{{label}}”(으)로 표시되었습니다.',

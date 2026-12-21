@@ -6988,7 +6988,7 @@ export const de: DeepPartial<TranslationKeys> = {
             communitySendFailed: 'Nicht gesendet. {{reason}}',
             communityNameSent: 'Community zeigt jetzt „{{title}}“.',
             communityOpenBook: 'Auf Community öffnen',
-            descriptionName: 'Beschreibung',
+            descriptionName: 'Beschreibung · {{book}}',
             descriptionDesc: 'Erscheint auf der Community-Seite dieses Buchs.',
             legacyLabelName: 'Öffentliche Bezeichnung: „{{label}}“',
             legacyLabelDesc: 'Ihr Buch wurde früher als „{{label}}“ angezeigt.',

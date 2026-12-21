@@ -150,7 +150,7 @@ export function drawComparisonArc(svg: SVGSVGElement, arc: ComparisonArc): void 
 
     const doc = svg.ownerDocument;
     const arcGroup = doc.win.createSvg('g');
-    arcGroup.setAttribute('class', 'rt-elapsed-time-arc');
+    arcGroup.setAttribute('class', 'rt-elapsed-time-arc ert-pointer-events-none');
     const arcPathElement = doc.win.createSvg('path');
     arcPathElement.setAttribute('d', `M ${x1} ${y1} A ${arcRadius} ${arcRadius} 0 ${largeArcFlag} 1 ${x2} ${y2}`);
     arcPathElement.setAttribute('class', 'rt-elapsed-arc-path');
@@ -187,7 +187,7 @@ export function drawComparisonArc(svg: SVGSVGElement, arc: ComparisonArc): void 
 
 function createComparisonLabel(x: number, y: number, value: string, midpointAngle: number): SVGGElement {
     const labelGroup = activeWindow.createSvg('g');
-    labelGroup.setAttribute('class', 'rt-elapsed-time-group');
+    labelGroup.setAttribute('class', 'rt-elapsed-time-group ert-pointer-events-none');
 
     const labelText = activeWindow.createSvg('text');
     labelText.setAttribute('y', `${y}`);

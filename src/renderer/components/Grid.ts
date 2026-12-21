@@ -114,7 +114,7 @@ export function renderCenterGrid(params: {
         // No runtimes yet: name what is missing and offer the estimator
         // (TimeLineView wires the click to the Runtime Estimator).
         const tip = escapeXml(t('timeline.grid.runtimeMissingTooltip'));
-        return `<g class="rt-runtime-display rt-runtime-missing rt-tooltip-target" data-tooltip="${tip}" data-tooltip-placement="bottom">
+        return `<g class="rt-runtime-display rt-runtime-missing rt-tooltip-target ert-cursor-pointer" data-tooltip="${tip}" data-tooltip-placement="bottom">
           <rect x="${startXGrid - 4}" y="${runtimeY - 20}" width="${gridWidth / 2}" height="26" fill="transparent" pointer-events="all" />
           <text x="${startXGrid}" y="${runtimeY}" text-anchor="start" dominant-baseline="alphabetic" class="center-key-text rt-runtime-total">${escapeXml(t('timeline.grid.runtimeMissing'))}</text>
         </g>`;

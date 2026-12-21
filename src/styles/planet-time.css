@@ -53,7 +53,7 @@
 .ert-planet-time__lanes {
   display: grid;
   grid-template-columns: var(--ert-planet-time-label) minmax(0, 1fr);
-  column-gap: var(--ert-gap-md);
+  gap: 0 var(--ert-gap-md);
   /* Room for the time bar's arrow above the bars, clear of the heading. */
   margin-top: var(--ert-gap-md);
 }
@@ -482,7 +482,7 @@
   .ert-planet-time__span,
   .ert-planet-time__lanes {
     --ert-planet-time-label: 96px;
-    column-gap: var(--ert-gap-sm);
+    gap: 0 var(--ert-gap-sm);
   }
 
   .ert-planet-time__lanes {

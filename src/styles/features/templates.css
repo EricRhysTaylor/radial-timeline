@@ -310,9 +310,14 @@
   flex: 0 0 auto;
 }
 
-/* The Design count and match lines sit in the header's stack as if ungrouped. */
+/* Match the header stack's spacing without leaving a gap when no status exists. */
 .ert-ui.ert-scope--settings .ert-beat-template-statusGroup {
-  display: contents;
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+}
+.ert-ui.ert-scope--settings .ert-beat-template-statusGroup:empty {
+  display: none;
 }
 
 /* Beat base-field read-only pill summary */
@@ -751,8 +756,7 @@
   .ert-ui.ert-scope--settings .ert-prop-row {
     grid-template-columns: 12px 44px minmax(0, 1fr) 24px 28px;
     grid-template-rows: auto auto;
-    row-gap: 0;
-    column-gap: var(--size-4-1);
+    gap: 0 var(--size-4-1);
   }
 
   .ert-ui.ert-scope--settings .ert-prop-row > .ert-prop-row__handle,

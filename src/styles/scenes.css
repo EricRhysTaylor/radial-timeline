@@ -392,7 +392,7 @@
     display: grid;
     grid-template-columns: 1fr auto;
     align-items: center;
-    column-gap: 0.9em;
+    gap: 0 0.9em;
   }
   .ert-preview-section[data-section=time] :is(.ert-reference-clock, .ert-reference-notice) {
     grid-column: 1;
@@ -690,9 +690,8 @@
 .ert-reference-fields {
   display: grid;
   grid-template-columns: fit-content(38%) minmax(0, 1fr);
-  column-gap: 0.85em;
+  gap: 0.21em 0.85em;
   font-size: 0.94em;
-  row-gap: 0.21em;
   margin-block: 0.15em;
 }
 .ert-reference-fields[data-group=people] {
@@ -709,7 +708,7 @@
 }
 .ert-reference-people a.internal-link:not(:hover) {
   color: inherit;
-  text-decoration-color: var(--text-faint);
+  text-decoration: var(--link-decoration) var(--text-faint);
   text-underline-offset: 0.15em;
 }
 .ert-reference-people sup {
@@ -805,9 +804,9 @@
   width: 0.45em;
   height: 0.75em;
   border-radius: 0.09em;
-  background: var(--ert-pulse-ink);
+  /* The transparent corner gives the tiny page its folded edge. */
+  background: linear-gradient(45deg, var(--ert-pulse-ink) 86%, transparent 86%);
   opacity: 0.27;
-  clip-path: polygon(0 0, 64% 0, 100% 23%, 100% 100%, 0 100%);
 }
 .ert-pulse-pages > .is-active {
   position: relative;

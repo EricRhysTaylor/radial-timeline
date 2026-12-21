@@ -106,6 +106,7 @@ function paintBadge(el: HTMLElement, badge: SceneTimeBadge): void {
     if (badge.end) el.createSpan({ cls: 'ert-scene-time__end ert-scene-time__more', text: badge.end });
     if (badge.figure) {
         const figure = el.createSpan({ cls: 'ert-scene-time__figure', text: badge.figure });
+        if (badge.detail) figure.addClass('ert-scene-time__total');
         if (badge.of) figure.createSpan({ cls: 'ert-scene-time__more', text: ` ${badge.of}` });
     }
     if (badge.detail) el.createSpan({ cls: 'ert-scene-time__figure ert-scene-time__more', text: badge.detail });
@@ -114,7 +115,7 @@ function paintBadge(el: HTMLElement, badge: SceneTimeBadge): void {
 
 /** Owns only the timing badges inserted into open markdown view headers. */
 export class SceneTimeHeader extends Component {
-    private readonly badges = new Map<MarkdownView, { el: HTMLElement; painted: string }>();
+    private readonly badges = new Map<MarkdownView, { header: Element; el: HTMLElement; painted: string }>();
     private running = false;
 
     constructor(private readonly plugin: RadialTimelinePlugin, private readonly timing: SceneTimeService) { super(); }
@@ -148,7 +149,8 @@ export class SceneTimeHeader extends Component {
             open.add(view);
             let entry = this.badges.get(view);
             if (!entry || !header.contains(entry.el)) {
-                entry?.el.remove();
+                this.removeBadge(view);
+                header.classList.add('ert-has-scene-time');
                 const el = header.createSpan({ cls: 'ert-scene-time' });
                 el.setAttribute('role', 'button');
                 el.tabIndex = 0;
@@ -161,7 +163,7 @@ export class SceneTimeHeader extends Component {
                     if (key === 'Enter' || key === ' ') { event.preventDefault(); open(); }
                 });
                 header.insertBefore(el, header.querySelector(':scope > .view-actions'));
-                entry = { el, painted: '' };
+                entry = { header, el, painted: '' };
                 this.badges.set(view, entry);
             }
             const badge = sceneTimeBadge(sceneTimeLabel(metadata.When, metadata.Duration), view.file && this.timing.snapshot(view.file, view.getViewData()));
@@ -172,12 +174,17 @@ export class SceneTimeHeader extends Component {
             setAccessibleLabel(entry.el, badge.description);
             setTooltip(entry.el, badge.description);
         });
-        for (const [view, entry] of this.badges) {
-            if (!open.has(view)) {
-                entry.el.remove();
-                this.badges.delete(view);
-            }
+        for (const view of this.badges.keys()) {
+            if (!open.has(view)) this.removeBadge(view);
         }
+    }
+
+    private removeBadge(view: MarkdownView): void {
+        const entry = this.badges.get(view);
+        if (!entry) return;
+        entry.header.classList.remove('ert-has-scene-time');
+        entry.el.remove();
+        this.badges.delete(view);
     }
 
     settingsChanged(): void {
@@ -187,7 +194,6 @@ export class SceneTimeHeader extends Component {
 
     onunload(): void {
         this.running = false;
-        for (const entry of this.badges.values()) entry.el.remove();
-        this.badges.clear();
+        for (const view of this.badges.keys()) this.removeBadge(view);
     }
 }

@@ -163,7 +163,11 @@ export function previewDialog(app: App, pass: ReviewPass, items: CheckedItem[], 
         total.setText(label('selectedCount', { count }));
         button.disabled = !count;
     };
-    choices.forEach(box => { box.onchange = update; });
+    choices.forEach(box => {
+        const highlight = () => box.parentElement?.toggleClass('ert-review-choice-selected', box.checked);
+        highlight();
+        box.onchange = () => { highlight(); update(); };
+    });
     update();
     modal.open();
 }

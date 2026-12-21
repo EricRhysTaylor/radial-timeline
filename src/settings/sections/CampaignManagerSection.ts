@@ -869,7 +869,7 @@ function renderActiveReportWorkbench(
             .setDesc(t('ui.campaignManagerSection.revealScheduleDesc'))
             .addDropdown(drop => {
                 drop.selectEl.addClass('ert-input', 'ert-input--lg');
-                presetOptions.forEach(opt => drop.addOption(opt.value, opt.label));
+                for (const opt of presetOptions) drop.addOption(opt.value, opt.label);
                 drop.setValue(teaser.preset);
                 drop.onChange(async (val) => {
                     const next = val as TeaserPreset; // SAFE: the select offers only the four presets

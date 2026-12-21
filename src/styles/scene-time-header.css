@@ -23,7 +23,7 @@
 .view-header .ert-scene-time > .ert-scene-time__figure { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* While the detail shows, it alone gives way: a total cut by a fraction of a pixel would lose its last letters. */
 @container ert-view-header (min-width: 961px) {
-    .view-header .ert-scene-time > .ert-scene-time__figure:has(+ .ert-scene-time__figure) { flex-shrink: 0; }
+    .view-header .ert-scene-time > .ert-scene-time__figure.ert-scene-time__total { flex-shrink: 0; }
 }
 /* A When written as words ("the morning after the storm") is cut short; a clock time or a date always fits. */
 .view-header .ert-scene-time > .ert-scene-time__when { max-width: 16em; overflow: hidden; text-overflow: ellipsis; }
@@ -47,13 +47,13 @@
         var(--ert-time-stripes) 0 0 / var(--ert-time-estimated) 100% no-repeat,
         var(--background-modifier-border);
 }
-/* Time past the Duration: an arrow off the meter's right end. */
+/* Mask the whole arrow so the stripes continue through the 7px tip. */
 .ert-scene-time__past {
     width: 22px;
     height: 10px;
     margin-inline-start: calc(3px - var(--size-4-2));
     background: var(--ert-time-stripes);
-    clip-path: polygon(0 0, 70% 0, 100% 50%, 70% 100%, 0 100%);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 10'%3E%3Cpath d='M0 0H15L22 5L15 10H0Z'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .ert-time-over .ert-scene-time__past { background: var(--text-error); }
 
@@ -66,7 +66,7 @@
 .ert-time-over :is(.ert-scene-time__figure, .ert-scene-time__timing) { color: var(--text-error); }
 
 /* A narrow pane keeps the dial, the meter and the figure; the extra words drop away. */
-.view-header:has(> .ert-scene-time) { container: ert-view-header / inline-size; }
+.view-header.ert-has-scene-time { container: ert-view-header / inline-size; }
 @container ert-view-header (max-width: 960px) {
     .ert-scene-time .ert-scene-time__more { display: none; }
     .view-header .ert-scene-time .ert-scene-time__meter { width: 64px; }

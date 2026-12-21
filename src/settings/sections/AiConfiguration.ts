@@ -96,19 +96,21 @@ export function renderAiConfiguration(
     const passageRow = aiConfigCreateRow(pulseHost, {
         title: t('settings.ai.config.passageDefaultName'),
         description: t('settings.ai.config.passageDefaultDesc'),
-        control: setting => setting.addDropdown(dropdown => {
-            const initial = plugin.settings.pulsePassageDefault;
-            dropdown.addOption('script', t('settings.ai.config.textOnly'))
-                .addOption('pulse', t('settings.ai.config.withPulse'));
-            for (const model of passageModels) {
-                dropdown.addOption(model.choice, t('settings.ai.config.withModel', { model: model.name }));
-            }
-            dropdown.setValue(passageChoice(initial)).onChange(async value => {
-                plugin.settings.pulsePassageDefault = passageChoice(value);
-                await plugin.saveSettings();
-                notifyChanged();
+        control: setting => {
+            setting.addDropdown(dropdown => {
+                const initial = plugin.settings.pulsePassageDefault;
+                dropdown.addOption('script', t('settings.ai.config.textOnly'))
+                    .addOption('pulse', t('settings.ai.config.withPulse'));
+                for (const model of passageModels) {
+                    dropdown.addOption(model.choice, t('settings.ai.config.withModel', { model: model.name }));
+                }
+                dropdown.setValue(passageChoice(initial)).onChange(async value => {
+                    plugin.settings.pulsePassageDefault = passageChoice(value);
+                    await plugin.saveSettings();
+                    notifyChanged();
+                });
             });
-        })
+        }
     });
 
     const numberRow = (field: {

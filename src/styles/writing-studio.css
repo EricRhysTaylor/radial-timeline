@@ -603,8 +603,7 @@
   color: var(--text-normal);
 }
 
-.ert-studio__selectors:has(.ert-studio__acts)::after,
-.ert-studio__steps:has(.ert-studio__stepper ~ .ert-studio__stepper)::after {
+.ert-studio__paired::after {
   content: '';
   height: var(--size-4-4);
   border-inline-start: 1px solid var(--background-modifier-border-hover);
@@ -628,12 +627,12 @@
 }
 
 @container studio-header (max-width: 400px) {
-  .ert-studio__controls:has(.ert-studio__stepper ~ .ert-studio__stepper) > div {
+  .ert-studio__controls.ert-studio__with-chapters > div {
     width: 100%;
     justify-content: center;
   }
 
-  .ert-studio__controls:has(.ert-studio__stepper ~ .ert-studio__stepper) :is(.ert-studio__stepper, .dropdown) {
+  .ert-studio__controls.ert-studio__with-chapters :is(.ert-studio__stepper, .dropdown) {
     flex: 1 1 0;
     justify-content: center;
     text-align: center;

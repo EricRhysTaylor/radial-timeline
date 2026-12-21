@@ -28,7 +28,7 @@ export function narrationModeLabel(mode: NarrationMode): string {
     return t(`settings.pov.modes.${mode}`);
 }
 
-export type BookSetup = Pick<BookProfile, 'homeTimeZone'> & { narrationMode: NarrationMode };
+type BookSetup = Pick<BookProfile, 'homeTimeZone'> & { narrationMode: NarrationMode };
 
 class BookSetupModal extends Modal {
     constructor(

@@ -28,8 +28,8 @@ export function planetLookOf(profile: Pick<PlanetaryProfile, 'looksLike'>): Plan
 }
 
 /** What a map shape is: it decides the colour it takes from the world's look. */
-export type WorldShapeKind = 'patch' | 'cap' | 'band' | 'crater' | 'crack' | 'ripple';
-export interface WorldShape { kind: WorldShapeKind; d: string }
+type WorldShapeKind = 'patch' | 'cap' | 'band' | 'crater' | 'crack' | 'ripple';
+interface WorldShape { kind: WorldShapeKind; d: string }
 
 /** A small random-number source that gives the same numbers for the same world, so its map never changes. */
 function seeded(seed: string): () => number {

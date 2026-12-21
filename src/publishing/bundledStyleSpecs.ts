@@ -164,7 +164,7 @@ export const BUNDLED_FICTION_SPECS: Record<BundledFictionId, DesignedStyleSpec> 
 };
 
 /** The built-in layout each design archetype starts from. */
-export const ARCHETYPE_LAYOUT_IDS: Record<DesignArchetype, BundledFictionId> = {
+const ARCHETYPE_LAYOUT_IDS: Record<DesignArchetype, BundledFictionId> = {
     'submission':    'bundled-fiction-classic-manuscript',
     'reading-draft': 'bundled-fiction-contemporary-literary',
     'literary':      'bundled-fiction-signature-literary',

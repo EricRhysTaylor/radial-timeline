@@ -34,7 +34,7 @@ function findWhenField(frontmatter: FrontmatterText, mappings?: Record<string, s
 
 export const TIMELINE_SNAPSHOT_FOLDER = systemFolderPath('Snapshots', 'Timeline');
 
-export interface TimelineSnapshotEntry {
+interface TimelineSnapshotEntry {
     path: string;
     title: string;
     /** The `When` text the note held before Apply, as written (quotes included); null when it had none. */
@@ -73,7 +73,7 @@ export interface SnapshotMeta {
 }
 
 /** One scene Apply is about to write, and the `When` it will write there. */
-export interface SnapshotTarget {
+interface SnapshotTarget {
     file: TFile;
     appliedWhen: string;
 }
@@ -200,7 +200,7 @@ export async function getLatestTimelineSnapshot(app: App): Promise<SnapshotMeta 
     return all[0] ?? null;
 }
 
-export interface RestoreResult {
+interface RestoreResult {
     restored: number;
     skipped: number;
     failed: number;

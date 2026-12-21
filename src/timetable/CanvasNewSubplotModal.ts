@@ -7,9 +7,9 @@ import { directoryEntryNamed, type DirectoryEntry, type PaletteChoice } from './
 import { isReservedSubplotName } from '../services/SubplotCreation';
 
 /** A new subplot's name and the palette color its cards wear. */
-export interface NewSubplotChoice { name: string; color: string }
+interface NewSubplotChoice { name: string; color: string }
 
-export interface NewSubplotOptions {
+interface NewSubplotOptions {
     bookTitle: string;
     /** The subplots a new name may not repeat. */
     directory: readonly DirectoryEntry[];

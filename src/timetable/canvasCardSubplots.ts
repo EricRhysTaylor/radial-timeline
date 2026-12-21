@@ -73,7 +73,7 @@ export type CardColorSubplot =
     | { kind: 'reserved'; subplot: string };
 
 /** One row in Bring ideas into your book: the selected cards of one color, or of one color the card menu gave one subplot. */
-export interface CardColorRow {
+interface CardColorRow {
     /** The row's key: its card color, with the subplot the card menu gave its cards when it gave one. */
     key: string;
     /** The subplot typed or chosen for it; blank for none. */

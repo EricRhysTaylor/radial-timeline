@@ -238,7 +238,7 @@ export function narrationModesSignature(settings: Pick<RadialTimelineSettings, '
   return settings.books.map(book => `${book.id}:${book.narrationMode ?? ''}`).join('|'); // SAFE: a book without a narration default contributes an empty slot that changes once it is set
 }
 
-export const NARRATION_DEFAULTS_MIGRATION_SCHEMA_VERSION = 1;
+const NARRATION_DEFAULTS_MIGRATION_SCHEMA_VERSION = 1;
 
 type NarrationMigrationSettings = Pick<RadialTimelineSettings, 'books' | 'narrationDefaultsMigration'> & Pick<LegacyPersistedSettings, 'globalPovMode'>;
 

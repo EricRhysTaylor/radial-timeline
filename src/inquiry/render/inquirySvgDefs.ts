@@ -15,7 +15,7 @@ import { getBackboneStartColors, toRgbString } from '../minimap/InquiryMinimapRe
 import { createSvgElement } from '../minimap/svgUtils';
 import { InquiryZone } from '../state';
 
-export interface ZoneGradientDeps {
+interface ZoneGradientDeps {
     /** The element whose computed style supplies the backbone colours. */
     styleSource: Element;
     minimap: Pick<InquiryMinimapRenderer, 'setGradientStops' | 'initBackboneClip'>;

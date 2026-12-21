@@ -57,7 +57,7 @@ export async function readSceneReleaseDraft(app: App, path: string): Promise<Sce
     };
 }
 
-export type SceneReleaseRowState =
+type SceneReleaseRowState =
     /** A vault scene with no id to name it by. */
     | 'unavailable'
     | 'not_released'
@@ -70,7 +70,7 @@ export type SceneReleaseRowState =
     /** A release the website holds that matches no scene in this vault. */
     | 'website';
 
-export interface SceneReleaseRow {
+interface SceneReleaseRow {
     state: SceneReleaseRowState;
     title: string;
     /** The vault's scene note; absent on a `website` row. */
@@ -125,7 +125,7 @@ async function releasedSceneHashes(
     return hashes;
 }
 
-export interface SceneReleaseList {
+interface SceneReleaseList {
     status: SceneReleaseStatus;
     rows: SceneReleaseRow[];
 }

@@ -19,10 +19,10 @@ import type { RunDurationEstimate } from '../../utils/simulatedProgress';
 /** A vault's first question: a typical full-book answer (observed 45-85s). */
 export const FIRST_RUN_PASS_MS = 60_000;
 export const PREDICT_FLOOR_MS = 4000;
-export const RANGE_MIN_MULTIPLIER = 0.8;
-export const RANGE_MAX_MULTIPLIER = 1.2;
+const RANGE_MIN_MULTIPLIER = 0.8;
+const RANGE_MAX_MULTIPLIER = 1.2;
 
-export interface PredictionRange {
+interface PredictionRange {
     minSeconds: number;
     maxSeconds: number;
 }

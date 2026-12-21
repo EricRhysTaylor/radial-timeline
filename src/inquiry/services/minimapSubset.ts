@@ -1,11 +1,11 @@
-export interface MinimapSubsetItem {
+interface MinimapSubsetItem {
     id: string;
     sceneId?: string;
     filePath?: string;
     filePaths?: string[];
 }
 
-export interface MinimapSubsetResult {
+interface MinimapSubsetResult {
     included: boolean[];
     includedCount: number;
     hasSubset: boolean;

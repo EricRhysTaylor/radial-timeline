@@ -1,6 +1,6 @@
 import type { ExportDeliveryReceipt } from '../publishing/exportDelivery';
 
-export type ExportFailureCategory =
+type ExportFailureCategory =
     | 'missing_dependency'
     | 'invalid_template'
     | 'missing_metadata'
@@ -8,7 +8,7 @@ export type ExportFailureCategory =
     | 'pandoc_compile_failure'
     | 'write_failure';
 
-export interface ExportFailureDescriptor {
+interface ExportFailureDescriptor {
     category: ExportFailureCategory;
     message: string;
     detail?: string;

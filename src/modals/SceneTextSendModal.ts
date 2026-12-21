@@ -30,7 +30,7 @@ import { ERT_CLASSES } from '../ui/classes';
 import { ErtModal } from '../ui/ErtModal';
 import { ensureReleaseTerms } from './SceneReleaseConsentModal';
 
-export interface SceneTextSendOptions {
+interface SceneTextSendOptions {
     plugin: RadialTimelinePlugin;
     book: Pick<BookProfile, 'id' | 'title' | 'sourceFolder'>;
     request: SceneTextRequest;
@@ -49,7 +49,7 @@ const STATE_OUT_OF_DATE = new Set([
 ]);
 
 /** The blocks as paragraphs, an italic run as `em`, a break as a centered "* * *". */
-export function renderSceneBlocks(parent: HTMLElement, blocks: readonly SceneBlock[]): void {
+function renderSceneBlocks(parent: HTMLElement, blocks: readonly SceneBlock[]): void {
     for (const block of blocks) {
         if (block.kind === 'break') {
             parent.createEl('p', { cls: 'ert-scene-release-preview__break', text: '* * *' });

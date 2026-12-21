@@ -18,20 +18,20 @@ export interface WritingSessionCompletionResult extends WritingSessionCompletion
 }
 
 /** Feed-posting context for the save modal. Absent = feature not eligible. */
-export interface WritingSessionFeedShareOption {
+interface WritingSessionFeedShareOption {
     /** Author is at the top sharing level with an active connection. */
     eligible: boolean;
     /** Remembered toggle state from the last save. */
     defaultOn: boolean;
 }
 
-export interface WritingSessionCompletionWordStats {
+interface WritingSessionCompletionWordStats {
     typedWords?: number;
     netWordDelta?: number;
 }
 
 /** Resolved per-scene memory-aid row shown in the save popover (title resolved by caller). */
-export interface WritingSessionSceneActivityEntry {
+interface WritingSessionSceneActivityEntry {
     path: string;
     beforeHours: number;
     alreadyApplied: boolean;

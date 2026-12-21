@@ -18,14 +18,14 @@ import { whenTextHasClock } from '../utils/whenFormat';
 
 export type PatternPresetId = 'daily' | 'beats2' | 'beats3' | 'beats4' | 'weekly';
 
-export interface IntervalPattern {
+interface IntervalPattern {
     type: 'interval';
     id: PatternPresetId;
     label: string;
     description: string;
 }
 
-export interface CyclePattern {
+interface CyclePattern {
     type: 'cycle';
     id: PatternPresetId;
     label: string;
@@ -33,7 +33,7 @@ export interface CyclePattern {
     sequence: TimeBucket[];
 }
 
-export type ScaffoldPattern = IntervalPattern | CyclePattern;
+type ScaffoldPattern = IntervalPattern | CyclePattern;
 
 /**
  * A cycle preset is labelled by how many scenes it gives a day ("2 a day") and

@@ -19,27 +19,27 @@ import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils
 import { isPathInFolderScope } from '../utils/pathScope';
 import { normalizeMatterClassValue } from '../utils/matterMeta';
 
-export type MatterRepairReason = 'missing-class' | 'legacy-matter' | 'invalid-role' | 'invalid-bodymode';
+type MatterRepairReason = 'missing-class' | 'legacy-matter' | 'invalid-role' | 'invalid-bodymode';
 
-export interface MatterRepairChange {
+interface MatterRepairChange {
     reasons: MatterRepairReason[];
     nextClass?: 'Frontmatter' | 'Backmatter';
     clearRole?: boolean;
     nextBodyMode?: 'plain';
 }
 
-export interface MatterRepairIssue extends MatterRepairChange {
+interface MatterRepairIssue extends MatterRepairChange {
     file: TFile;
 }
 
-export interface MatterRepairPlan {
+interface MatterRepairPlan {
     sourceFolder: string;
     issues: MatterRepairIssue[];
     repairableIssues: MatterRepairIssue[];
     unresolvedIssues: MatterRepairIssue[];
 }
 
-export interface MatterRepairResult {
+interface MatterRepairResult {
     updated: number;
     attempted: number;
     unresolved: number;

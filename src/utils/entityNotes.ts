@@ -93,7 +93,7 @@ const PLACE_BODY = `*"A line that gives the place its voice."*
 # Summary
 `;
 
-export interface EntityNoteContext {
+interface EntityNoteContext {
     /** Book title written into the `Book:` field ('' leaves it blank). */
     book: string;
     /** Number of scenes linking this entity (0 for a hand-created note). */

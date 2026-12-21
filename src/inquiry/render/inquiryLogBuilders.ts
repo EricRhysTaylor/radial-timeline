@@ -25,6 +25,7 @@ import {
     resolveLogStatusDetail,
     resolveLogStatusLabel
 } from './inquiryLogFields';
+import { asRecord } from '../../utils/valueGuards';
 
 /**
  * Extract the ACTUAL outgoing prompt text from the captured provider
@@ -78,10 +79,6 @@ function extractRequestPromptText(
 /** Stable, non-cryptographic FNV-1a hash for comparing prefixes across runs. */
 function prefixFingerprint(text: string): string {
     return fnv1a32HexUnpadded(text);
-}
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-    return value && typeof value === 'object' ? value as Record<string, unknown> : null;
 }
 
 function getNonEmptyString(record: Record<string, unknown> | null, key: string): string | null {

@@ -74,7 +74,7 @@ export class DisposableRegistry {
     }
 }
 
-export type TimerKind = 'timeout' | 'interval';
+type TimerKind = 'timeout' | 'interval';
 
 /**
  * Clear a `setTimeout` / `setInterval` handle stored on a host field and

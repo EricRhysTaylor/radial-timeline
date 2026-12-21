@@ -7,7 +7,7 @@ import { normalizeBeatSetNameInput } from '../utils/beatsInputNormalize';
 import { t, tCount } from '../i18n';
 import { createModalBar } from '../ui/modalBar';
 
-export interface CreateBeatSetResult {
+interface CreateBeatSetResult {
   confirmed: boolean;
 }
 

@@ -18,7 +18,7 @@ const PROMPT_ENDPOINT = 'https://gjffqdfjcjdmqxuqlzsj.supabase.co/functions/v1/o
 /** Refresh at most once a day — the text is editorial and changes rarely. */
 const REFRESH_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
-export interface RemotePromptPayload {
+interface RemotePromptPayload {
   promptText: string;
   schemaVersion: number;
   updatedAt: string;

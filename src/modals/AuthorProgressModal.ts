@@ -20,7 +20,7 @@ import { mountSvgPreview } from '../utils/svgDom';
 import { docsUrl } from '../utils/docsUrl';
 import { t, tCount } from '../i18n';
 
-export interface AuthorProgressModalOptions {
+interface AuthorProgressModalOptions {
     /** Explicit report ID to select on open (e.g. from Settings → Social). */
     initialReportId?: string;
     /** Optional callback fired after a report is published or sent to Community. */
@@ -51,7 +51,7 @@ function parseValidTimestamp(raw?: string): number | null {
  * Milliseconds past a report's manual reminder threshold, or null when the
  * report is not overdue. Mirrors AuthorProgressCampaignService.campaignNeedsRefresh.
  */
-export function computeOverdueExcessMs(report: AuthorProgressCampaign, nowMs = Date.now()): number | null {
+function computeOverdueExcessMs(report: AuthorProgressCampaign, nowMs = Date.now()): number | null {
     if (!report.isActive) return null;
     if (report.updateFrequency !== 'manual') return null;
     const lastMs = parseValidTimestamp(report.lastPublishedDate);

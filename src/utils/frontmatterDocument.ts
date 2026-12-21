@@ -16,7 +16,7 @@ export function stripFrontmatter(content: string): string {
     return content.replace(FRONTMATTER_BLOCK_WITH_BREAK_RE, '');
 }
 
-export interface FrontmatterBounds {
+interface FrontmatterBounds {
     to?: number;
     position?: { end?: { offset?: number } };
 }

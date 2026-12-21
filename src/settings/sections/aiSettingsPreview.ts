@@ -22,7 +22,7 @@ import { t, tCount } from '../../i18n';
  */
 export const CACHE_ARMED_PILL_TEXT = 'Provider cache supported';
 
-export type PreviewSignalType =
+type PreviewSignalType =
     | 'citation'
     | 'reuse'
     | 'passBehavior';
@@ -295,12 +295,12 @@ export const resolvePreviewSignals = (state: {
  * runnable while the provider is in one of these; `checking` and an
  * unknown (not yet probed) state keep the last rendering and the busy pulse.
  */
-export type CloudKeyBlockedState = 'not_configured' | 'rejected' | 'network_blocked';
+type CloudKeyBlockedState = 'not_configured' | 'rejected' | 'network_blocked';
 
 export const isCloudKeyBlockedState = (state: string | undefined): state is CloudKeyBlockedState =>
     state === 'not_configured' || state === 'rejected' || state === 'network_blocked';
 
-export interface KeyBlockedPreviewCopy {
+interface KeyBlockedPreviewCopy {
     title: string;
     detail: string;
     forecastReason: string;

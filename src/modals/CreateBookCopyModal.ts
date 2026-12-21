@@ -4,7 +4,7 @@ import type { BookCopyKind } from '../utils/draftBook';
 import { t } from '../i18n';
 import { createModalBar } from '../ui/modalBar';
 
-export interface BookCopyRequest {
+interface BookCopyRequest {
     name: string;
     kind: BookCopyKind;
     switchToCopy: boolean;

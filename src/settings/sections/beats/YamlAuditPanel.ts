@@ -19,7 +19,7 @@ import { confirmAudit } from './confirmAudit';
 import { dirtyState } from './dirtyState';
 import { createModalBar } from '../../../ui/modalBar';
 
-export interface YamlAuditPanelControls {
+interface YamlAuditPanelControls {
     refreshPrimaryAction: () => void;
     reset: () => void;
     refreshDefaults: () => void;

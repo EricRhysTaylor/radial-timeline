@@ -1,11 +1,11 @@
-export type InquiryDomEventRegistrar = (
+type InquiryDomEventRegistrar = (
     element: HTMLElement | undefined,
     event: string,
     handler: (event: Event) => void,
     options?: boolean | AddEventListenerOptions
 ) => void;
 
-export type InquirySvgEventRegistrar = (
+type InquirySvgEventRegistrar = (
     element: SVGElement | undefined,
     event: string,
     handler: (event: Event) => void,

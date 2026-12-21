@@ -57,7 +57,7 @@ import { answerSameBook, declineBookMatch, openBookMatches } from '../../communi
 import { pluginBookTitle } from '../../communityShare/bookTitle';
 import { setAccessibleLabel, setTooltip } from '../../utils/domTooltip';
 
-export type CommunityWorkspace = 'send' | 'import';
+type CommunityWorkspace = 'send' | 'import';
 
 export interface CommunityShareSectionProps {
     app: App;
@@ -223,7 +223,7 @@ const getModeShortLabels = (): Record<CommunityShareMode, string> => ({
 });
 
 /** The row under the level picker: what the website shows now, and the one action that changes it. */
-export interface CommunitySharingState {
+interface CommunitySharingState {
     /** What the website shows, or that the chosen level is not sent yet; null before the vault connects. */
     name: string | null;
     desc: string;
@@ -283,7 +283,7 @@ export function describeCommunitySharingState(settings: CommunityShareSettings):
 }
 
 /** What is on Community now, counted; a count is left out until it is known. */
-export interface CommunitySharedCounts {
+interface CommunitySharedCounts {
     books?: number;
     timelines?: number;
     releasedScenes?: number;

@@ -40,7 +40,7 @@ import { isPathInFolderScope } from './pathScope';
 
 export const POV_TO_NARRATION_ALERT_ID = 'yaml-pov-to-narration-v8';
 
-export type PovFieldOutcome =
+type PovFieldOutcome =
     | { action: 'rename'; value: string }
     | { action: 'remove'; reason: 'empty' | 'sameAsNarration' }
     /** The scene's Narration says something else; both lines stay as written. */
@@ -84,7 +84,7 @@ export function classifyPovField(frontmatter: Record<string, unknown>, mappings?
  * respells the key in place (to the author's mapped name for Narration, if
  * any) and drops an empty Narration line beside it.
  */
-export function povMigrationEdits(text: FrontmatterText, mappings?: Mappings): { edits: TextEdit[]; outcome: PovFieldOutcome | null } {
+function povMigrationEdits(text: FrontmatterText, mappings?: Mappings): { edits: TextEdit[]; outcome: PovFieldOutcome | null } {
     const outcome = classifyPovField(frontmatterValues(text), mappings);
     if (!outcome || outcome.action === 'keep') return { edits: [], outcome };
     const fieldFor = (canonical: string) => text.fields.find(field => canonicalizeFrontmatterKey(field.key, mappings) === canonical);
@@ -181,7 +181,7 @@ export function planPovToNarration(app: App, settings: RadialTimelineSettings): 
     return plan;
 }
 
-export interface PovMigrationResult {
+interface PovMigrationResult {
     renamed: number;
     removed: number;
     failed: number;

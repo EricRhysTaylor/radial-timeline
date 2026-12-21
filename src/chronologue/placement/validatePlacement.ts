@@ -23,7 +23,7 @@ import type { OverlapWarning, PlacementInterval, PlacementVerdict } from './type
  * Minimum interval width. Two minutes guarantees at least one whole minute
  * strictly between the bounds once seconds are truncated.
  */
-export const MIN_INTERVAL_MS = 2 * 60 * 1000;
+const MIN_INTERVAL_MS = 2 * 60 * 1000;
 
 /**
  * Validate a candidate timestamp against the drop interval.

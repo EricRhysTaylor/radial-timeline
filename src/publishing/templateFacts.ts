@@ -35,12 +35,12 @@ export interface TemplateFont {
     conditional: boolean;
 }
 
-export interface TemplatePackage {
+interface TemplatePackage {
     name: string;
     conditional: boolean;
 }
 
-export type TemplateDocumentClass =
+type TemplateDocumentClass =
     /** `\documentclass[options]{name}` as written. Options that are Pandoc variables are left out. */
     | { kind: 'named'; name: string; options: string[] }
     /** `\documentclass{$variable$}`: the class is whatever that Pandoc variable holds. */

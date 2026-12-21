@@ -8,7 +8,7 @@
  * Subset of {@link DOMRect} that the anchor math needs. Accepting a plain
  * shape keeps the offset calculator pure and testable without jsdom.
  */
-export type RectLike = {
+type RectLike = {
     readonly left: number;
     readonly right: number;
 };
@@ -18,7 +18,7 @@ export type RectLike = {
  * unused side is always cleared (set to '') so a previously-applied
  * opposite anchor cannot leak through.
  */
-export type PanelAnchorStyle = {
+type PanelAnchorStyle = {
     readonly left: string;
     readonly right: string;
 };

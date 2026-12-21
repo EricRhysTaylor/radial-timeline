@@ -50,13 +50,13 @@ function normalizeText(value: unknown): string {
     return '';
 }
 
-export function parseSharedSceneWhen(rawWhen: string | null): Date | null {
+function parseSharedSceneWhen(rawWhen: string | null): Date | null {
     if (!rawWhen) return null;
     return parseWhenField(rawWhen);
 }
 
 /** The clocks scenes are read on: the book's home, and each scene's Place notes. */
-export interface SceneClockContext {
+interface SceneClockContext {
     home: BookHomeClock;
     placesOf: (scene: SceneData) => PlaceZoneNote[];
 }
@@ -109,7 +109,7 @@ export async function loadScopedSceneNotes(
     });
 }
 
-export function mapSharedSceneNoteToTimelineItem(note: SharedSceneNote): TimelineItem {
+function mapSharedSceneNoteToTimelineItem(note: SharedSceneNote): TimelineItem {
     return {
         title: note.title,
         date: note.rawWhen ?? '',

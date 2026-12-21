@@ -7,13 +7,13 @@ import type { ReferenceDate, TimeReference } from './model';
  * reference: its label, kind and date, the scene it comes from, and its passage. Over a group of references the same
  * popover, opened by a click, lets you choose one.
  */
-export interface ReferencePopoverRow { reference: TimeReference; source: string }
-export interface ReferencePopoverContent { heading: string; rows: ReferencePopoverRow[]; notes: string[] }
+interface ReferencePopoverRow { reference: TimeReference; source: string }
+interface ReferencePopoverContent { heading: string; rows: ReferencePopoverRow[]; notes: string[] }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** A date as a reader writes it: 1807, Jul 1811, Nov 27, 1811, Nov 27, 1811, 14:30. BCE dates keep their own text. */
-export function readableReferenceDate(date: ReferenceDate): string {
+function readableReferenceDate(date: ReferenceDate): string {
     const at = new Date(date.start);
     const year = at.getUTCFullYear();
     if (year < 1 || /bce/i.test(date.text)) return date.text;

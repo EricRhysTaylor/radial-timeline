@@ -11,7 +11,7 @@
 
 import type { App, BasesConfigFileFilter, BasesViewConfig, WorkspaceLeaf } from 'obsidian';
 
-export const PLUGIN_SETTINGS_TAB_ID = 'radial-timeline';
+const PLUGIN_SETTINGS_TAB_ID = 'radial-timeline';
 
 type SettingPane = { open: () => void; openTabById: (id: string) => void };
 type CommandManager = { commands?: Record<string, unknown>; executeCommandById?: (id: string) => unknown };

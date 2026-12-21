@@ -2,7 +2,7 @@ import { type ButtonComponent, type ExtraButtonComponent, type ToggleComponent }
 import { HOVER_PLACEMENT_ATTR, HOVER_TEXT_ATTR, hoverLabelChanged, listenForHoverHelp, type TooltipPlacement } from './hoverHelp';
 
 /** Where hover help sits against its control. It moves to the other side when there is no room. */
-export type TooltipOptions = { placement?: TooltipPlacement };
+type TooltipOptions = { placement?: TooltipPlacement };
 
 const labels = new WeakMap<Element, Element>();
 const hoverText = new WeakMap<HTMLElement, string>();

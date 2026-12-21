@@ -21,9 +21,9 @@ import { communityBookKeys, validBookKey } from '../communityShare/bookKeys';
 import { t } from '../i18n';
 import { openSettingsTab } from '../utils/obsidianInternals';
 
-export const BOOK_NAME_PROTOCOL_ACTION = 'radial-timeline-book-name';
+const BOOK_NAME_PROTOCOL_ACTION = 'radial-timeline-book-name';
 /** The Publish workspace that holds Title, Subtitle, Author and Description. */
-export const PUBLISH_BOOK_DETAILS_SECTION_KEY = 'book-details';
+const PUBLISH_BOOK_DETAILS_SECTION_KEY = 'book-details';
 
 /** The vault book a link names: by its Community key, which may be another computer's. */
 export function bookNameLinkBook(plugin: RadialTimelinePlugin, params: Readonly<Record<string, string | undefined>>): string | null {

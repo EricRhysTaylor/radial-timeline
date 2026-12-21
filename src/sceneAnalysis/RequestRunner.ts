@@ -7,7 +7,7 @@ import type { PulseUsageReport } from './usage';
 export type Provider = Exclude<AIProviderId, 'none'>;
 export type PulseUsageObserver = (report: PulseUsageReport) => void;
 
-export type AiRunner = (
+type AiRunner = (
   userPrompt: string,
   subplotName: string | null,
   commandContext: string,

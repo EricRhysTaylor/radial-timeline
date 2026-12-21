@@ -1,7 +1,7 @@
 // DEPRECATED: Legacy provider adapter; prefer aiClient entrypoints.
 export type AiStatus = 'success' | 'rejected' | 'unavailable' | 'timeout' | 'auth' | 'rate_limit';
 
-export interface ProviderErrorClassification {
+interface ProviderErrorClassification {
     aiStatus: AiStatus;
     aiReason?: string;
 }

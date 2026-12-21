@@ -33,7 +33,7 @@ import { t } from '../i18n';
  *              computer, or a layout imported before the check existed)
  *   missing    the file is gone or cannot be read
  */
-export type ImportedTemplateState = 'ready' | 'changed' | 'unchecked' | 'missing';
+type ImportedTemplateState = 'ready' | 'changed' | 'unchecked' | 'missing';
 
 const LOCAL_CHECKS_KEY = 'radial-timeline-imported-template-checks';
 const LOCAL_CHECKS_SCHEMA_VERSION = 1;

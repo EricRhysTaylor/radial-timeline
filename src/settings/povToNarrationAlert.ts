@@ -47,7 +47,7 @@ export function renderPovReviewList(app: App, containerEl: HTMLElement, plan: Po
  * no; 'incomplete' when some scenes failed; 'complete' when the alert closed.
  * `written` counts the scenes changed on disk.
  */
-export interface PovToNarrationOutcome {
+interface PovToNarrationOutcome {
     outcome: 'cancelled' | 'incomplete' | 'complete';
     written: number;
 }

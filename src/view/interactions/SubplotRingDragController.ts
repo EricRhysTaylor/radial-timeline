@@ -43,7 +43,7 @@ export function wasRecentlyHandledBySubplotDrag(): boolean {
     return Date.now() - lastSubplotDragTime < 100;
 }
 
-export interface SubplotRingViewAdapter {
+interface SubplotRingViewAdapter {
     plugin: RadialTimelinePlugin;
     /** The scenes the timeline on screen was drawn from. */
     sceneData: TimelineItem[];
@@ -53,7 +53,7 @@ export interface SubplotRingViewAdapter {
     };
 }
 
-export interface SubplotRingDragOptions {
+interface SubplotRingDragOptions {
     mode: string;
     onRefresh: () => void;
     enableDebug?: boolean;

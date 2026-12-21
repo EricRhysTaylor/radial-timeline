@@ -3,9 +3,9 @@ import { buildScenePropertyDefinitions } from '../../sceneProperties/sceneProper
 import { resolveScenePropertyPolicy } from '../../sceneProperties/scenePropertyPolicy';
 import type { ScenePropertyDefinitions, ScenePropertyPolicy } from '../../sceneProperties/types';
 
-export type AdvancedMode = 'enabled' | 'disabled';
+type AdvancedMode = 'enabled' | 'disabled';
 
-export interface ScenePropertyState {
+interface ScenePropertyState {
     hasAdvanced: boolean;
     coreFields: Record<string, unknown>;
     advancedFields: Record<string, unknown>;

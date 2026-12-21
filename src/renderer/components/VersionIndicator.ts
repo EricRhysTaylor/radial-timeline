@@ -92,14 +92,14 @@ function estimateTextHalfWidth(text: string): number {
     return (charCount * approxCharWidthPx) / 2;
 }
 
-export interface VersionIndicatorOptions {
+interface VersionIndicatorOptions {
     version: string;
     hasUpdate: boolean;
     latestVersion?: string;
     hasSettingsAlert?: boolean;  // When true, shows settings icon with "SETTINGS ALERT" text
 }
 
-export interface VersionIndicatorResult {
+interface VersionIndicatorResult {
     svg: string;
     computedX: number;  // The actual X position used (for aligning APR above)
 }
@@ -108,7 +108,7 @@ export interface VersionIndicatorResult {
  * Compute the safe X position for bottom-left indicators.
  * Ensures text doesn't clip the edge. Used by both Version and APR indicators.
  */
-export function computeBottomLeftIndicatorX(textWidths: number[]): number {
+function computeBottomLeftIndicatorX(textWidths: number[]): number {
     const maxHalfWidth = Math.max(...textWidths, ICON_HITAREA_HALF_WIDTH);
     const viewboxLeftEdge = -(SVG_SIZE / 2);
     const circleLeftEdge = -MONTH_LABEL_RADIUS;

@@ -11,7 +11,7 @@ import { classifyForPromotion } from '../services/PromoteToSceneService';
 import { authorKeyFor } from './timetableFiles';
 import { SceneReorderVerificationError } from '../services/SceneReorderService';
 
-export interface AttachedSketchMove {
+interface AttachedSketchMove {
     files: TFile[];
     anchorId: string;
     destinationAct: number;

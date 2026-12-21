@@ -2,7 +2,7 @@ import type { InquirySceneItem } from '../services/InquiryCorpusResolver';
 import { buildBriefingPurgeAvailabilityKey } from './briefingPurgeAvailabilityKey';
 import type { InquiryScope } from '../state';
 
-export interface BriefingPurgeScannerDeps {
+interface BriefingPurgeScannerDeps {
     /** Returns the current scenes the scan should consider. */
     getScenes: () => InquirySceneItem[];
     /** Current scope ('book' | 'saga'). */

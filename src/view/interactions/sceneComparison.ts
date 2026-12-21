@@ -16,7 +16,7 @@ import { normalizeAngleSigned, normalizeAngleUnsigned } from '../../renderer/uti
 import { ELAPSED_ARC_RADIUS, ELAPSED_TICK_LENGTH } from '../../renderer/layout/LayoutConstants';
 
 /** Number squares, their text and Chronologue's foreground title, by scene id. */
-export interface SceneNumberLookup {
+interface SceneNumberLookup {
     squares: Map<string, SVGElement>;
     texts: Map<string, SVGElement>;
     titles: Map<string, SVGElement>;
@@ -122,7 +122,7 @@ export function updateSceneSelection(svg: SVGSVGElement, selectedScenes: Timelin
     });
 }
 
-export interface ComparisonArc {
+interface ComparisonArc {
     /** Where the arc starts; it sweeps clockwise to endAngle. */
     startAngle: number;
     endAngle: number;

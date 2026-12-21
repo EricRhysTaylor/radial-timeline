@@ -7,7 +7,7 @@ import { ManuscriptMarker, markerFilePattern, readMarker } from './model';
 
 export const MARKERS_FOLDER = systemFolderPath('Markers');
 /** Markers that could not be saved yet, kept in this vault's local storage so a reload or quit does not lose them. */
-export const UNSAVED_MARKERS_STORAGE = 'radial-timeline-unsaved-markers';
+const UNSAVED_MARKERS_STORAGE = 'radial-timeline-unsaved-markers';
 
 const PENDING_SKETCH_LINKS_STORAGE = 'radial-timeline-pending-sketch-links';
 

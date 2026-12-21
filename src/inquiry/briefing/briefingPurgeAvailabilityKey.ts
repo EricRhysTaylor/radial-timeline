@@ -11,7 +11,7 @@ import type { InquiryScope } from '../state';
  * Kept narrow so the pure helper does not couple to the full
  * `InquiryCorpusScene` shape and remains trivially testable.
  */
-export interface BriefingPurgeKeyScene {
+interface BriefingPurgeKeyScene {
     readonly filePath?: string;
     readonly displayLabel?: string;
 }

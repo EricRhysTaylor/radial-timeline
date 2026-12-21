@@ -11,7 +11,7 @@ import type { PlacementItem } from './sketchPlacement';
 type CardNode = { type?: string; file?: string; subpath?: string };
 
 /** One of a book's subplots, with the color it wears on the timeline. */
-export interface RingChoice { name: string; color: SubplotColor }
+interface RingChoice { name: string; color: SubplotColor }
 
 /** Only a whole note inside a book becomes a card; any other Canvas node stays Obsidian's own. */
 export function bookCardFor(books: BookProfile[] | undefined, node: CardNode | undefined): { path: string; bookId: string } | null {

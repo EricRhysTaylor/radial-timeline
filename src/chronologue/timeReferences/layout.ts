@@ -4,7 +4,7 @@ import { FLOATING_ZONE, momentToWallClock, sceneMoment, utcWallClock, wallClockA
 import type { PositionInfo } from '../../renderer/utils/SceneLayout';
 import { parseReferenceDate, readTimeReferences, TIME_REFERENCES_KEY, type TimeReference } from './model';
 
-export type ReferenceExtent = 'within' | 'earlier' | 'later' | 'unanchored';
+type ReferenceExtent = 'within' | 'earlier' | 'later' | 'unanchored';
 export interface ReferenceDomain { start: number; end: number }
 export interface ReferenceSlot {
     angle: number;

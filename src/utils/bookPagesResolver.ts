@@ -34,13 +34,13 @@ export type BookPageRole =
     | 'author-note'
     | 'other-works';
 
-export type BookPageSide = 'frontmatter' | 'backmatter';
+type BookPageSide = 'frontmatter' | 'backmatter';
 
 /**
  * Where a role lives in the book. Acknowledgments lives in backmatter
  * (BookMeta.backmatter.acknowledgments + the seeded `200.* Acknowledgments` note).
  */
-export const ROLE_SIDE: Record<BookPageRole, BookPageSide> = {
+const ROLE_SIDE: Record<BookPageRole, BookPageSide> = {
     'title-page': 'frontmatter',
     'copyright': 'frontmatter',
     'dedication': 'frontmatter',
@@ -54,7 +54,7 @@ export const ROLE_SIDE: Record<BookPageRole, BookPageSide> = {
 /**
  * Canonical render order. Frontmatter roles first, then backmatter roles.
  */
-export const CANONICAL_ROLE_ORDER: BookPageRole[] = [
+const CANONICAL_ROLE_ORDER: BookPageRole[] = [
     'title-page',
     'copyright',
     'dedication',

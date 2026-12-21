@@ -17,7 +17,7 @@ function getValidator(schema: Record<string, unknown>): ValidateFunction {
     return validator;
 }
 
-export interface JsonValidationResult<T = unknown> {
+interface JsonValidationResult<T = unknown> {
     ok: boolean;
     parsed?: T;
     error?: Error;

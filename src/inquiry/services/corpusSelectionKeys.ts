@@ -1,6 +1,6 @@
 import type { InquiryScope } from '../state';
 
-export type CorpusSelectionKeyInput = {
+type CorpusSelectionKeyInput = {
     className: string;
     filePath: string;
     scope?: InquiryScope;
@@ -8,7 +8,7 @@ export type CorpusSelectionKeyInput = {
     bookId?: string;
 };
 
-export type ParsedCorpusSelectionKey = {
+type ParsedCorpusSelectionKey = {
     className: string;
     scope?: InquiryScope;
     sceneId?: string;

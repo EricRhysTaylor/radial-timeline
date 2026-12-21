@@ -21,7 +21,7 @@ import { formatLocalDateKey } from '../utils/date';
 
 export const COMMUNITY_SHARE_REPORT_SCHEMA_VERSION = 'community-share-report-v1';
 
-export interface CommunitySharePreviewBuild {
+interface CommunitySharePreviewBuild {
     payload: Record<string, unknown>;
     fieldManifest: Record<string, { enabled: boolean; tier: number; precision: string; public: boolean; sensitive: boolean }>;
     redactionManifest: Record<string, unknown>;
@@ -173,7 +173,7 @@ function shouldIncludeField(key: CommunityShareFieldKey, settings: CommunityShar
  * community_daily. The two word fields travel together under the
  * `activity.words_added` field policy: both present, or both absent.
  */
-export interface CommunityDailyEntry {
+interface CommunityDailyEntry {
     date: string;
     minutes_total: number;
     session_count: number;

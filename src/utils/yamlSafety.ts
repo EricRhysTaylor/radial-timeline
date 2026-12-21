@@ -15,15 +15,15 @@ import { t } from '../i18n';
 
 // ─── Types ──────────────────────────────────────────────────────────────
 
-export type SafetySeverity = 'warning' | 'danger';
-export type SafetyCategory =
+type SafetySeverity = 'warning' | 'danger';
+type SafetyCategory =
     | 'broken_yaml'
     | 'code_injection'
     | 'foreign_plugin'
     | 'type_mismatch'
     | 'oversized_value';
 
-export interface SafetyIssue {
+interface SafetyIssue {
     severity: SafetySeverity;
     category: SafetyCategory;
     /** The frontmatter key that triggered the issue (absent for file-level issues). */
@@ -33,7 +33,7 @@ export interface SafetyIssue {
     pattern?: string;
 }
 
-export type SafetyStatus = 'safe' | 'suspicious' | 'dangerous';
+type SafetyStatus = 'safe' | 'suspicious' | 'dangerous';
 
 export interface FrontmatterSafetyResult {
     status: SafetyStatus;
@@ -149,7 +149,7 @@ const FM_FENCE_RE = /^---[ \t]*\r?\n/;
  * This requires reading the raw file and is intentionally separated from
  * the fast cache-based checks so callers can opt in.
  */
-export async function detectBrokenYaml(
+async function detectBrokenYaml(
     app: App,
     file: TFile,
     cache: CachedMetadata | null
@@ -187,7 +187,7 @@ export async function detectBrokenYaml(
 
 // ─── Main scanner ───────────────────────────────────────────────────────
 
-export interface SafetyScanOptions {
+interface SafetyScanOptions {
     app: App;
     file: TFile;
     cache: CachedMetadata | null;

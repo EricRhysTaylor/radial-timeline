@@ -43,7 +43,7 @@ import { COMMUNITY_UUID_RE } from './communityShareSettings';
 import { sceneTextProblem, type SceneBlock } from './sceneReleaseText';
 
 /** Who reads the scene, as the author chose on Community: named readers, or everyone signed in. */
-export type SceneTextAudience = 'named' | 'public';
+type SceneTextAudience = 'named' | 'public';
 
 /** One open request for a scene's text. Never carries the text. */
 export interface SceneTextRequest {
@@ -66,7 +66,7 @@ const KINDS: ReadonlySet<unknown> = new Set(['release', 'update']);
 const RATINGS: ReadonlySet<unknown> = new Set(['general', 'mature']);
 const AUDIENCES: ReadonlySet<unknown> = new Set(['named', 'public']);
 
-export function isSceneTextRequest(value: unknown): value is SceneTextRequest {
+function isSceneTextRequest(value: unknown): value is SceneTextRequest {
     if (!value || typeof value !== 'object') return false;
     const request = value as Partial<SceneTextRequest>;
     // The id becomes part of a link and a request body: only a UUID is accepted.
@@ -88,7 +88,7 @@ function isOk(value: unknown): value is { ok: true } {
     return !!value && typeof value === 'object' && (value as { ok?: unknown }).ok === true;
 }
 
-export function isSceneTextRequestList(value: unknown): value is { ok: true; requests: SceneTextRequest[] } {
+function isSceneTextRequestList(value: unknown): value is { ok: true; requests: SceneTextRequest[] } {
     if (!isOk(value)) return false;
     const requests = (value as { requests?: unknown }).requests;
     return Array.isArray(requests) && requests.every(isSceneTextRequest);

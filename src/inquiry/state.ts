@@ -46,7 +46,7 @@ export interface EvidenceDocumentMeta {
     evidenceClass: string;
 }
 
-export interface InquiryVerdict {
+interface InquiryVerdict {
     flow: number;
     depth: number;
 }
@@ -122,7 +122,7 @@ export function describeCitedRef(
     return ref.rawRefId || ref.rawRefLabel || ref.rawRefPath || missingLabel; // SAFE: the one home of the id → label → path citation precedence; empty strings count as not given
 }
 
-export type CitationIntegrityStage = 'unresolved_ref' | 'ref_label_mismatch';
+type CitationIntegrityStage = 'unresolved_ref' | 'ref_label_mismatch';
 
 /**
  * A run-level warning about citation integrity. Each entry corresponds to one
@@ -168,7 +168,7 @@ export interface CitationRepairDiagnostic {
  * - evidenceCompromised: true when the run produced at least one unverified
  *   citation AND no verified findings — the whole evidence base is suspect.
  */
-export interface CitationIntegritySummary {
+interface CitationIntegritySummary {
     verifiedCount: number;
     rescuedCount: number;
     unverifiedCount: number;

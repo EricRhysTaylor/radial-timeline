@@ -18,7 +18,7 @@ export function decodeHtmlEntities(text: string): string {
   }
 }
 
-export interface SceneTitleParts { sceneNumber: string; title: string; date: string; duration: string; }
+interface SceneTitleParts { sceneNumber: string; title: string; date: string; duration: string; }
 
 function normalizeIntegerPrefixToken(token: string): string {
   const trimmed = token.trim();
@@ -172,7 +172,7 @@ export function parseSceneTitle(title: string, sceneNumber?: number | null): { n
   return { number: '', text: escapeXml(title) };
 }
 
-export type NormalizedStatus = 'Todo' | 'Working' | 'Due' | 'Completed';
+type NormalizedStatus = 'Todo' | 'Working' | 'Due' | 'Completed';
 
 export function normalizeStatus(raw: unknown): NormalizedStatus | null {
   if (raw == null) return 'Todo';

@@ -30,14 +30,14 @@
  * file loads, so a mode switch there never moves the timeline here.
  * `sourcePath` follows `activeBookId` (loadSettings sets it from the book).
  */
-export const VIEW_STATE_KEYS = ['currentMode', 'activeBookId', 'timelineScope', 'sourcePath', 'lastSettingsTab'] as const;
+const VIEW_STATE_KEYS = ['currentMode', 'activeBookId', 'timelineScope', 'sourcePath', 'lastSettingsTab'] as const;
 
 /**
  * Records the plugin writes as it works, not choices the author made: they
  * load with the rest of the file, without a Notice. Dotted paths into the
  * settings; `*` stands for every key at that level (each book's record).
  */
-export const BOOKKEEPING_PATHS: readonly string[] = [
+const BOOKKEEPING_PATHS: readonly string[] = [
     'communityShare.connection.lastSyncedAt',
     'communityShare.connection.lastSyncedPayloadHash',
     'communityShare.connection.bookListSyncedAt',

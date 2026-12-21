@@ -8,7 +8,7 @@ export const MARS_TEMPLATE_ID = 'mars-template';
  */
 export const WORLD_SCHEMA_VERSION = 2;
 
-export const LEGACY_MARS_MONTH_NAMES = Array.from({ length: 24 }, (_, index) => String(index + 1));
+const LEGACY_MARS_MONTH_NAMES = Array.from({ length: 24 }, (_, index) => String(index + 1));
 
 export const DARIAN_MARS_MONTH_NAMES = [
     'Sagittarius', 'Dhanus', 'Capricornus', 'Makara', 'Aquarius', 'Kumbha',
@@ -17,7 +17,7 @@ export const DARIAN_MARS_MONTH_NAMES = [
     'Virgo', 'Kanya', 'Libra', 'Tula', 'Scorpius', 'Vrishika',
 ];
 
-export const DARIAN_MARS_WEEKDAY_NAMES = ['Solis', 'Lunae', 'Martis', 'Mercurii', 'Jovis', 'Veneris', 'Saturni'];
+const DARIAN_MARS_WEEKDAY_NAMES = ['Solis', 'Lunae', 'Martis', 'Mercurii', 'Jovis', 'Veneris', 'Saturni'];
 
 export function createMarsPlanetaryProfile(): PlanetaryProfile {
     return {
@@ -36,7 +36,7 @@ export function createMarsPlanetaryProfile(): PlanetaryProfile {
 }
 
 /** A world made from the Mars template: the template's id, or its Darian months. */
-export function isMarsTemplateWorld(profile: Pick<PlanetaryProfile, 'id' | 'monthNames'>): boolean {
+function isMarsTemplateWorld(profile: Pick<PlanetaryProfile, 'id' | 'monthNames'>): boolean {
     const months = profile.monthNames;
     return profile.id === MARS_TEMPLATE_ID
         || (Array.isArray(months) && months.length === DARIAN_MARS_MONTH_NAMES.length && months.every((name, index) => name === DARIAN_MARS_MONTH_NAMES[index]));

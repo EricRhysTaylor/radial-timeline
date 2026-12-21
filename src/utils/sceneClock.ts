@@ -43,7 +43,7 @@ export interface PlaceZoneNote {
     zoneText: string | null;
 }
 
-export interface ZoneChoice {
+interface ZoneChoice {
     /** The clock the When is read on. A scene on another world reads its Earth-date When on the book's home clock. */
     zone: StoryZone;
     source: ZoneSource;

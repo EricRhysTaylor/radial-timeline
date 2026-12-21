@@ -7,7 +7,7 @@ export interface StoryMapScene {
     subplots: string[];
 }
 
-export interface StoryMapChanges {
+interface StoryMapChanges {
     added: StoryMapScene[];
     removed: StoryMapScene[];
     actChanged: Array<{ before: StoryMapScene; after: StoryMapScene }>;

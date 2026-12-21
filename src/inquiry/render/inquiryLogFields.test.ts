@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-    PROVIDER_LABELS,
     formatLogTokenCount,
     formatLogUsageMetric,
     resolveLogProviderLabel,
@@ -65,11 +64,11 @@ describe('resolveLogProviderLabel', () => {
         expect(resolveLogProviderLabel('openai', true)).toBe('Simulation');
         expect(resolveLogProviderLabel('', true)).toBe('Simulation');
     });
-    it('known provider keys map via PROVIDER_LABELS', () => {
-        expect(resolveLogProviderLabel('openai', false)).toBe(PROVIDER_LABELS.openai);
-        expect(resolveLogProviderLabel('anthropic', false)).toBe(PROVIDER_LABELS.anthropic);
-        expect(resolveLogProviderLabel('google', false)).toBe(PROVIDER_LABELS.google);
-        expect(resolveLogProviderLabel('ollama', false)).toBe(PROVIDER_LABELS.ollama);
+    it('known provider keys map to their display names', () => {
+        expect(resolveLogProviderLabel('openai', false)).toBe('OpenAI');
+        expect(resolveLogProviderLabel('anthropic', false)).toBe('Anthropic');
+        expect(resolveLogProviderLabel('google', false)).toBe('Google');
+        expect(resolveLogProviderLabel('ollama', false)).toBe('Ollama');
     });
     it('unknown providers pass through verbatim; empty → "Unknown"', () => {
         expect(resolveLogProviderLabel('custom-provider', false)).toBe('custom-provider');

@@ -56,7 +56,7 @@ export interface OverlapWarning {
     overlapMs: number;
 }
 
-export type PlacementRejection =
+type PlacementRejection =
     /** Not a date, or a date the When parser will not read back. */
     | 'unparsable'
     /** Lands on or outside a bound once written at minute precision. */

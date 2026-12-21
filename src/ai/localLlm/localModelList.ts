@@ -16,8 +16,8 @@ export type LocalMemoryTierGB = typeof LOCAL_MEMORY_TIERS_GB[number];
 export const UNKNOWN_COUNTRY = 'unknown';
 
 export type LocalModelStrength = 'allFeatures' | 'prose' | 'longContext' | 'structured' | 'light';
-export type LocalModelEditorialistFit = 'good' | 'fair' | 'not-recommended';
-export type LocalModelEvidence = 'tested' | 'researched';
+type LocalModelEditorialistFit = 'good' | 'fair' | 'not-recommended';
+type LocalModelEvidence = 'tested' | 'researched';
 
 export interface LocalModelEntry {
     id: string;
@@ -245,7 +245,7 @@ export function listDeveloperCountries(list: LocalModelList = currentList): Arra
         .map(([code, count]) => ({ code, count }));
 }
 
-export interface LocalModelRecommendations {
+interface LocalModelRecommendations {
     tierGB: LocalMemoryTierGB;
     picks: LocalModelEntry[];
     /** The filter removed this size's first pick; the panel says so. */

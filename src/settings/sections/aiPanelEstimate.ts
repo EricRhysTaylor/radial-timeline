@@ -39,7 +39,7 @@ import { t, tCount } from '../../i18n';
  */
 export type PanelTokenEstimate = TokenEstimate;
 
-export interface PanelRowItem {
+interface PanelRowItem {
     label: string;
     /** Token count with provenance. When the source is `unavailable`, the row hides the token figure. */
     estimate: PanelTokenEstimate;
@@ -53,12 +53,12 @@ export interface PanelSection {
 }
 
 /** A section item is either a structured token row or a plain text line (no token). */
-export type PanelSectionItem =
+type PanelSectionItem =
     | { kind: 'token_row'; row: PanelRowItem }
     | { kind: 'plain_text'; text: string }
     | { kind: 'total_row'; estimate: PanelTokenEstimate };
 
-export interface PanelHeader {
+interface PanelHeader {
     /** Headline token figure — always carries provenance. */
     headline: PanelTokenEstimate;
     /** Pass-count line — discloses source or renders unavailable. */
@@ -69,12 +69,12 @@ export interface PanelHeader {
     headlineDisclosure: string | null;
 }
 
-export type ExpectedPassesLabel =
+type ExpectedPassesLabel =
     | { kind: 'known'; passes: number; source: PanelTokenEstimate['source'] }
     | { kind: 'no_room' }
     | { kind: 'unavailable' };
 
-export type ProviderInputSummary =
+type ProviderInputSummary =
     | { kind: 'known'; tokens: number; source: PanelTokenEstimate['source'] }
     | { kind: 'unavailable' };
 
@@ -85,13 +85,13 @@ export interface PanelViewModel {
 
 // ── Builder inputs ──────────────────────────────────────────────────
 
-export interface CorpusBreakdownInput {
+interface CorpusBreakdownInput {
     scenesTokens: number;
     outlineTokens: number;
     referenceTokens: number;
 }
 
-export interface PromptBreakdownInput {
+interface PromptBreakdownInput {
     requestTokens: number;
     roleTemplateTokens: number;
     instructionTokens: number;
@@ -135,7 +135,7 @@ export type FeatureForecastInput =
       }
     | { kind: 'pending'; reason: string };
 
-export type FeatureKind = 'inquiry' | 'gossamer';
+type FeatureKind = 'inquiry' | 'gossamer';
 
 export interface BuildPanelInput {
     feature: FeatureKind;

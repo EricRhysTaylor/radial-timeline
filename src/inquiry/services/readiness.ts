@@ -1,15 +1,15 @@
 import type { InquiryRunProgressEvent } from '../runner/types';
 import type { PassPlanResult } from '../types';
 
-export type InquiryReadinessState = 'ready' | 'large' | 'blocked';
-export type InquiryPressureTone = 'normal' | 'amber' | 'red';
-export type InquiryReadinessCause =
+type InquiryReadinessState = 'ready' | 'large' | 'blocked';
+type InquiryPressureTone = 'normal' | 'amber' | 'red';
+type InquiryReadinessCause =
     | 'ok'
     | 'multi_pass_expected'
     | 'capability_floor'
     | 'missing_key';
 
-export interface EvaluateInquiryReadinessInput {
+interface EvaluateInquiryReadinessInput {
     hasEligibleModel: boolean;
     hasCredential: boolean;
     estimatedInputTokens: number;

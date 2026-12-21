@@ -42,7 +42,7 @@ export function bindAiNetworkGate(read: () => boolean): () => void {
 }
 
 /** True only when the plugin has bound the gate and AI is on. */
-export function isAiNetworkAllowed(): boolean {
+function isAiNetworkAllowed(): boolean {
     return readAiEnabled !== null && readAiEnabled() === true;
 }
 

@@ -8,14 +8,14 @@ export { DEFAULT_CHARS_PER_TOKEN };
 
 export type TokenEstimateMethod = InputTokenEstimateMethod;
 
-export interface InputTokenEstimate {
+interface InputTokenEstimate {
     inputTokens: number;
     method: TokenEstimateMethod;
     uncertaintyTokens: number;
     error?: string;
 }
 
-export interface EstimateInputTokensRequest {
+interface EstimateInputTokensRequest {
     systemPrompt?: string | null;
     userPrompt: string;
     evidenceDocuments?: EvidenceDocument[];

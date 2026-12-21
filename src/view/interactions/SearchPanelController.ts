@@ -4,13 +4,13 @@ import type { TimelineSearchOptions, TimelineSearchState } from '../../services/
 import { hasSearchScope } from '../../services/searchState';
 
 /** What the panel needs to know about the local model, and nothing more. */
-export interface LocalModelStatus {
+interface LocalModelStatus {
     available: boolean;
     reason?: string;
     modelId?: string;
 }
 
-export interface SearchPanelHost {
+interface SearchPanelHost {
     /** Live search state; the panel reads it, never mutates it. */
     getSearchState(): TimelineSearchState;
     /** Persist and apply an options change. */

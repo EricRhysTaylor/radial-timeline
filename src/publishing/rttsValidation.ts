@@ -2,9 +2,9 @@ import type { ValidationIssue } from '../types';
 import { escapeRegExp } from '../utils/regex';
 import { t } from '../i18n';
 
-export type RttsValidationLevel = 'invalid' | 'legacy' | 'compatible';
+type RttsValidationLevel = 'invalid' | 'legacy' | 'compatible';
 
-export interface RttsValidationResult {
+interface RttsValidationResult {
     level: RttsValidationLevel;
     issues: ValidationIssue[];
     variables: {
@@ -17,12 +17,12 @@ export interface RttsValidationResult {
     detectedCapabilities: string[];
 }
 
-export interface RttsValidationOptions {
+interface RttsValidationOptions {
     declaredCapabilities?: string[];
     readError?: string;
 }
 
-export const RTTS_STRUCTURED_HOOKS = [
+const RTTS_STRUCTURED_HOOKS = [
     'frontmatter_title',
     'frontmatter_dedication',
     'frontmatter_acknowledgments',
@@ -43,7 +43,7 @@ function hasPandocVariable(content: string, variable: string): boolean {
 }
 
 /** Argument count the export pipeline emits for `\rtPart`. */
-export const RT_PART_REQUIRED_ARITY = 4;
+const RT_PART_REQUIRED_ARITY = 4;
 
 const RT_PART_DEFINITION = /\\(?:new|renew|provide)command\s*\{?\s*\\rtPart\s*\}?\s*\[(\d+)\]/;
 

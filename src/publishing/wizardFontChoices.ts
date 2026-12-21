@@ -18,7 +18,7 @@ import type { DesignedStyleSpec } from './designedStyle';
 import { FONT_REGISTRY } from './fontResolver';
 
 export type WizardFontKey = Exclude<DesignedStyleSpec['body']['font'], 'custom'>;
-export type WizardFontSource = 'included' | 'latex' | 'computer';
+type WizardFontSource = 'included' | 'latex' | 'computer';
 
 export interface WizardFontChoice {
     key: WizardFontKey;

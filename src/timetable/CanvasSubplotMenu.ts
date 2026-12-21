@@ -37,7 +37,7 @@ export interface CanvasForMenu {
 }
 
 /** What the menu reads from the Canvas it opens on. */
-export interface SubplotMenuHost {
+interface SubplotMenuHost {
     plugin: RadialTimelinePlugin;
     view: ItemView;
     canvas: CanvasForMenu;
@@ -72,7 +72,7 @@ export function cardHexReader(doc: Document): (color: string | null) => string |
 }
 
 /** What the card menu and Bring ideas into your book read for a book on one Canvas. */
-export interface CanvasSubplots {
+interface CanvasSubplots {
     /** The book's subplots in ring order with their colors now, then its new subplots. */
     directory: DirectoryEntry[];
     /**

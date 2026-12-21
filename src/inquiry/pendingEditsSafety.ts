@@ -1,7 +1,7 @@
-export const INQUIRY_BRIEF_LINK_TOKEN = '[[Inquiry Brief —';
-export const INQUIRY_BRIEF_ID_TOKEN_RE = /\[\[IB-\d{6}-\d{4}/;
+const INQUIRY_BRIEF_LINK_TOKEN = '[[Inquiry Brief —';
+const INQUIRY_BRIEF_ID_TOKEN_RE = /\[\[IB-\d{6}-\d{4}/;
 
-export interface PendingEditsValidationResult {
+interface PendingEditsValidationResult {
     ok: boolean;
     text: string;
     newline: string;
@@ -9,7 +9,7 @@ export interface PendingEditsValidationResult {
     reason?: string;
 }
 
-export interface PendingEditsMutationResult {
+interface PendingEditsMutationResult {
     ok: boolean;
     value?: string;
     outcome?: 'written' | 'duplicate' | 'skipped';

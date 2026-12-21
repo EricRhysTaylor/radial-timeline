@@ -30,7 +30,7 @@ import { isOpaqueSceneId } from '../utils/sceneIds';
 import { isNarrationValue } from '../utils/pov';
 import { bookChapterContext, buildTimelineChapterResolverItems, resolveChapters } from '../utils/timelineChapters';
 
-export interface TimelineShareItem {
+interface TimelineShareItem {
     itemType: 'Scene';
     title?: string;
     /** Only an opaque generated id. An id an author typed can carry a title. */
@@ -73,7 +73,7 @@ export interface TimelineSharePayload {
     items: TimelineShareItem[];
 }
 
-export interface BuildTimelineSharePayloadParams {
+interface BuildTimelineSharePayloadParams {
     items: TimelineItem[];
     bookMeta: BookMeta | null;
     /** `sourceFolder` and `chapterSource` give the book's Chapter source; without them, the `Chapter` property. */

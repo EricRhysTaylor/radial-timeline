@@ -13,7 +13,7 @@ export async function ensureManuscriptOutputFolder(plugin: RadialTimelinePlugin)
     return folder;
 }
 
-export function resolveOutlineOutputFolder(plugin: RadialTimelinePlugin): string {
+function resolveOutlineOutputFolder(plugin: RadialTimelinePlugin): string {
     return resolveExportOutputFolder(plugin);
 }
 

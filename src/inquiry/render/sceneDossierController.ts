@@ -12,14 +12,14 @@ import type { InquirySceneDossier } from '../types/inquiryViewTypes';
  * timer/bookkeeping lifecycle; the host owns all SVG element work and any
  * cross-cutting flag updates (e.g. `minimapResultPreviewActive`).
  */
-export interface SceneDossierHooks {
+interface SceneDossierHooks {
     /** Perform the visual show: render dossier into SVG and toggle any related state. */
     onRender(dossier: InquirySceneDossier, hoverKey: string): void;
     /** Perform the visual hide: remove `is-visible`, reset preview flags, etc. */
     onClear(): void;
 }
 
-export interface SceneDossierDelays {
+interface SceneDossierDelays {
     readonly hoverDelayMs: number;
     readonly hideDelayMs: number;
 }

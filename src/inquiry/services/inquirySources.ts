@@ -12,7 +12,7 @@ import type { EvidenceDocumentMeta, InquiryCitation, InquiryFinding } from '../s
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
-export interface InquirySourceItem {
+interface InquirySourceItem {
     /** Normalized attribution family for truthful rendering. */
     attributionType: 'direct_manuscript' | 'tool_file' | 'tool_url' | 'grounded' | 'scene_anchor';
     /** Display title (e.g. "The Departure"). */
@@ -31,7 +31,7 @@ export interface InquirySourceItem {
     url?: string;
 }
 
-export interface InquirySourcesViewModel {
+interface InquirySourcesViewModel {
     /** Source items, deduplicated by document and ordered by citation count descending. */
     items: InquirySourceItem[];
     /** Total number of source documents referenced. */

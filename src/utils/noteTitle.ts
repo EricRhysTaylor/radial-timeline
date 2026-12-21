@@ -20,7 +20,7 @@ export function safeTitle(title: string): string {
 }
 
 /** Longest title kept in a new note's file name, in characters. */
-export const TITLE_MAX_CHARACTERS = 85;
+const TITLE_MAX_CHARACTERS = 85;
 /** And in bytes: macOS and Linux allow 255 per file name, and a Chinese or Japanese character takes 3. The rest is
  * left for a number prefix, a " (recovered)" or a counter, and ".md". */
 const TITLE_MAX_BYTES = 200;

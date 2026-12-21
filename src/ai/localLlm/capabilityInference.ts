@@ -4,7 +4,7 @@ import { formatLastTested, matchLocalModel, type LocalModelEntry } from './local
 export type LocalLlmCapabilityTier = 0 | 1 | 2 | 3 | 4;
 export type LocalLlmFeatureSupport = 'yes' | 'partial' | 'no';
 
-export interface LocalLlmCapabilityFeatureMap {
+interface LocalLlmCapabilityFeatureMap {
     summary: LocalLlmFeatureSupport;
     pulses: LocalLlmFeatureSupport;
     gossamer: LocalLlmFeatureSupport;
@@ -20,7 +20,7 @@ export interface LocalLlmCapabilityAssessment {
     explanation: string;
 }
 
-export interface InferLocalLlmCapabilityInput {
+interface InferLocalLlmCapabilityInput {
     modelId: string;
     contextWindow?: number | null;
     maxOutput?: number | null;

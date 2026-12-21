@@ -40,7 +40,7 @@ export function worldName(profile: PlanetaryProfile): string {
 }
 
 /** How far a scene moved, in words: `2 days`, `1.5 days`, `5 hours`, `40 minutes`. */
-export function movedText(ms: number): string {
+function movedText(ms: number): string {
     const abs = Math.abs(ms);
     const round = (value: number) => Math.round(value * 10) / 10;
     if (abs >= DAY_MS) {
@@ -85,7 +85,7 @@ export function worldLinkSentence(link: WorldLinkSetting): string {
 }
 
 /** A link through two scenes, as the sentence makes it, and the offset it sets. */
-export type MadeWorldLink = { link: WorldLinkSetting; epochOffsetDays: number };
+type MadeWorldLink = { link: WorldLinkSetting; epochOffsetDays: number };
 
 /**
  * The link the panel would save, for the bars below to draw before it is saved:
@@ -99,7 +99,7 @@ export interface WorldLinkPreview extends MadeWorldLink {
 }
 
 /** What the sentence starts with. */
-export interface WorldLinkDraft {
+interface WorldLinkDraft {
     worldPath: string;
     otherPath: string;
     amount: string;
@@ -112,7 +112,7 @@ export interface WorldLinkDraft {
  * already picked. A scene on the world goes in the first menu, any other scene in
  * the last. A scene that can't be an end picks nothing.
  */
-export function linkDraftStart(choices: WorldLinkChoices, saved: WorldLinkSetting | undefined, scenePath?: string): WorldLinkDraft {
+function linkDraftStart(choices: WorldLinkChoices, saved: WorldLinkSetting | undefined, scenePath?: string): WorldLinkDraft {
     const onWorld = !!scenePath && choices.world.some(scene => scene.path === scenePath);
     const other = !onWorld && !!scenePath && choices.other.some(scene => scene.path === scenePath);
     return {
@@ -124,7 +124,7 @@ export function linkDraftStart(choices: WorldLinkChoices, saved: WorldLinkSettin
     };
 }
 
-export interface WorldLinkPanelOptions {
+interface WorldLinkPanelOptions {
     plugin: RadialTimelinePlugin;
     profile: PlanetaryProfile;
     /** The book's scenes. */
@@ -286,7 +286,7 @@ function applyWorldLink(profile: PlanetaryProfile, made: MadeWorldLink): void {
 }
 
 /** A change to one world, made and saved by the window it is drawn in. */
-export type SaveWorldChange = (change: (profile: PlanetaryProfile) => void) => Promise<void>;
+type SaveWorldChange = (change: (profile: PlanetaryProfile) => void) => Promise<void>;
 
 /** Save a change to a world as the plugin's settings hold it when the change is made. */
 export function saveWorldChange(plugin: RadialTimelinePlugin, profileId: string): SaveWorldChange {
@@ -328,7 +328,7 @@ async function saveFromButton(save: () => Promise<void>, onSaved: () => void): P
     onSaved();
 }
 
-export interface WorldLinkCheckActions {
+interface WorldLinkCheckActions {
     /** Saves Update link or Keep it on the world. */
     save: SaveWorldChange;
     /** After Update link or Keep it is saved. */
@@ -389,6 +389,6 @@ export function renderWorldLinkCheck(container: HTMLElement, plugin: RadialTimel
 }
 
 /** Save the link the sentence made on `profile`; a failed save leaves the old link. */
-export async function saveWorldLink(plugin: RadialTimelinePlugin, profile: PlanetaryProfile, made: MadeWorldLink): Promise<void> {
+async function saveWorldLink(plugin: RadialTimelinePlugin, profile: PlanetaryProfile, made: MadeWorldLink): Promise<void> {
     await changeAndSaveWorld(plugin, profile, world => applyWorldLink(world, made));
 }

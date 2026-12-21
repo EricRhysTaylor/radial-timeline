@@ -15,7 +15,7 @@ import { IMPACT_FULL } from '../SettingImpact';
 import { openPlanetaryTime } from '../../utils/openPlanetaryTime';
 import { renderWorldLinkCheck, worldLinkSentence, worldName } from './WorldLinkEditor';
 
-export interface WorldLinkLineOptions {
+interface WorldLinkLineOptions {
     plugin: RadialTimelinePlugin;
     profile: PlanetaryProfile;
     /** Change the world and save it as Planetary time saves it. False when it didn't save. */

@@ -2,7 +2,7 @@ import type { AIProviderId, ModelInfo } from '../types';
 import { BUILTIN_MODELS } from './builtinModels';
 import { getActivePricingTable, resolveProviderModelPricing } from '../cost/providerPricing';
 
-export interface ModelRequestProfile {
+interface ModelRequestProfile {
     supportsTemperature: boolean;
     supportsTopP: boolean;
     supportsJsonSchema: boolean;

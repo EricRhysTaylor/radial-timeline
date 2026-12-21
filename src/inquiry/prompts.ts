@@ -15,7 +15,7 @@ import type {
     InquiryQuestionSetState
 } from '../types/settings';
 
-export type InquiryPromptSlotState = 'empty' | 'canonical-loaded' | 'customized';
+type InquiryPromptSlotState = 'empty' | 'canonical-loaded' | 'customized';
 
 const getCanonicalQuestionsForSet = (
     set: InquiryBuiltInQuestionSetId
@@ -204,7 +204,7 @@ export const getPromptSlotQuestion = (slot: InquiryPromptSlot): string => {
 };
 
 /** 'starter' or 'full' when the list is exactly that built-in set, in its order and wording; otherwise null. */
-export const matchInquiryBuiltInQuestionSet = (
+const matchInquiryBuiltInQuestionSet = (
     raw?: InquiryPromptConfig
 ): InquiryBuiltInQuestionSetId | null => {
     if (!raw) return null;
@@ -224,7 +224,7 @@ export const matchInquiryBuiltInQuestionSet = (
     return null;
 };
 
-export interface InquiryQuestionSets {
+interface InquiryQuestionSets {
     /** The button that is lit. */
     active: InquiryQuestionSetId;
     /** The author's Custom set, or null when none has been made. While Custom is active this is the live list. */

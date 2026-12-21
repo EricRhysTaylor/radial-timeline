@@ -1,6 +1,6 @@
 import type { Menu } from 'obsidian';
 
-export interface MenuChoice { label: string; checked: boolean; run: () => void }
+interface MenuChoice { label: string; checked: boolean; run: () => void }
 
 /**
  * One group of a display menu: a gray heading when given, its checkable

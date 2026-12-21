@@ -22,7 +22,7 @@ const ACTIVITY_PATH = 'M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-
  * takes a double arrowhead. A mark whose references point both ways, or a date around the scene's own time, takes a
  * diamond: the two arrowheads joined.
  */
-export type ReferenceDirection = 'back' | 'forward' | 'both';
+type ReferenceDirection = 'back' | 'forward' | 'both';
 
 const num = (value: number): number => Number(value.toFixed(2));
 const cased = (tag: 'circle' | 'polygon', shapes: string[], cls: string): string =>

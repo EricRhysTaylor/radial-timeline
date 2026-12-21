@@ -69,7 +69,7 @@ export const ERT_CLASSES = {
   DEBUG: 'is-debug',
 } as const;
 
-export const ERT_CLASS_VALUES: string[] = Object.values(ERT_CLASSES);
+const ERT_CLASS_VALUES: string[] = Object.values(ERT_CLASSES);
 export const ERT_CLASS_SET: Set<string> = new Set(ERT_CLASS_VALUES);
 
 /**

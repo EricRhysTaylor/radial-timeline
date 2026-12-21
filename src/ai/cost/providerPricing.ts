@@ -1,7 +1,8 @@
 import type { AIProviderId } from '../types';
+import { isCloudProvider } from '../cloudProviders';
 import bundledPricingFile from '../../../scripts/models/pricing.json';
 
-export type PricingSource = 'remote' | 'cache' | 'builtin';
+type PricingSource = 'remote' | 'cache' | 'builtin';
 
 export interface PromoPricing {
     label: string;
@@ -19,7 +20,7 @@ export interface PromoPricing {
  * day without a new release or a new table (Gemini 4 cache writes become paid
  * on 2027-01-12).
  */
-export interface ScheduledPricingChange {
+interface ScheduledPricingChange {
     /** ISO 8601 instant the rates start to apply. */
     effectiveFrom: string;
     inputPer1M?: number;
@@ -31,7 +32,7 @@ export interface ScheduledPricingChange {
     cacheStoragePer1MPerHour?: number;
 }
 
-export interface ProviderModelPricing {
+interface ProviderModelPricing {
     inputPer1M: number;
     outputPer1M: number;
     cacheWrite5mPer1M?: number;
@@ -68,7 +69,7 @@ export interface ProviderModelPricing {
 
 export type ProviderPricingTable = Partial<Record<AIProviderId, Record<string, ProviderModelPricing>>>;
 
-export interface PricingMeta {
+interface PricingMeta {
     source: PricingSource;
     fetchedAt?: string;
 }
@@ -90,7 +91,6 @@ function isFinitePositiveOrZero(value: unknown): value is number {
     return typeof value === 'number' && Number.isFinite(value) && value >= 0;
 }
 
-const VALID_PROVIDERS = new Set<string>(['openai', 'anthropic', 'google']);
 
 function isValidPromo(value: unknown): value is PromoPricing {
     if (!value || typeof value !== 'object') return false;
@@ -154,7 +154,7 @@ function isValidScheduledChange(value: unknown): value is ScheduledPricingChange
 function isValidPricingEntry(value: unknown): value is RawPricingEntry {
     if (!value || typeof value !== 'object') return false;
     const v = value as Record<string, unknown>;
-    if (typeof v.provider !== 'string' || !VALID_PROVIDERS.has(v.provider)) return false;
+    if (!isCloudProvider(v.provider)) return false;
     if (typeof v.modelId !== 'string' || !v.modelId.trim()) return false;
     if (!isFinitePositiveOrZero(v.inputPer1M)) return false;
     if (!isFinitePositiveOrZero(v.outputPer1M)) return false;
@@ -281,7 +281,7 @@ export function getActivePricingTable(): ProviderPricingTable {
     return activePricing;
 }
 
-export interface ActivePromoInfo {
+interface ActivePromoInfo {
     provider: AIProviderId;
     modelId: string;
     promo: PromoPricing;

@@ -1,4 +1,4 @@
-export type PromptTemplateRenderer = (vars: Record<string, unknown>) => { systemPrompt?: string; userPrompt: string };
+type PromptTemplateRenderer = (vars: Record<string, unknown>) => { systemPrompt?: string; userPrompt: string };
 
 const toText = (value: unknown): string => {
     if (value === null || value === undefined) return '';

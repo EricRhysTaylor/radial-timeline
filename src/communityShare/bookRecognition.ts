@@ -38,7 +38,7 @@ import { clearTitleChange, pluginBookTitle, requestTitleChange } from './bookTit
 import { bookDisconnectedNote } from './sharingWords';
 import { bestMatchPerCard, bookCheckRequests, vaultBookSceneIds } from './pickVault';
 
-export interface BookMatch {
+interface BookMatch {
     /** This vault's book key. */
     key: string;
     /** The Community book it matches. */
@@ -188,7 +188,7 @@ export async function recognitionHoldFor(
  * the closing book-list sync (the book was deleted, Community was
  * disconnected, or the sync failed). The join itself succeeded.
  */
-export interface SameBookResult {
+interface SameBookResult {
     title: string;
     syncError?: unknown;
 }

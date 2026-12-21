@@ -67,7 +67,7 @@ export function idForCopy(sharedId: string, copyPath: string, taken: ReadonlySet
 }
 
 /** Write a new ID into one note. Returns the new ID, or null when the note no longer had `expected`. Throws when the note can't be edited safely. */
-export async function giveNoteNewSceneId(plugin: RadialTimelinePlugin, file: TFile, expected: string, taken: ReadonlySet<string>): Promise<string | null> {
+async function giveNoteNewSceneId(plugin: RadialTimelinePlugin, file: TFile, expected: string, taken: ReadonlySet<string>): Promise<string | null> {
     const next = idForCopy(expected, file.path, taken);
     const mappings = getActiveFrontmatterMappings(plugin.settings);
     let written = false;
@@ -84,7 +84,7 @@ export async function giveNoteNewSceneId(plugin: RadialTimelinePlugin, file: TFi
 const COPY_NAME = /\S \d+$/;
 
 /** Obsidian names a copy after its original with a number: "08 Rain" becomes "08 Rain 1". */
-export function isNumberedCopy(copy: TFile, original: TFile): boolean {
+function isNumberedCopy(copy: TFile, original: TFile): boolean {
     if (!copy.basename.startsWith(original.basename + ' ')) return false;
     return /^\d+$/.test(copy.basename.slice(original.basename.length + 1));
 }
@@ -132,7 +132,7 @@ export async function renumberCopies(plugin: RadialTimelinePlugin, bookFolder: s
  * brought in from elsewhere, or synced from another device, keeps its earlier
  * modified time. A renamed note keeps its own name.
  */
-export async function originalOfCopy(
+async function originalOfCopy(
     plugin: RadialTimelinePlugin,
     file: TFile,
     madeAt: ReadonlyMap<string, number>,

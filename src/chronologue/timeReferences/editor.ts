@@ -18,7 +18,7 @@ function frontmatter(source: string): Record<string, unknown> {
     return parsed as Record<string, unknown>; // SAFE: YAML object validated above.
 }
 
-export function isReferenceScene(plugin: RadialTimelinePlugin, file: TFile): boolean {
+function isReferenceScene(plugin: RadialTimelinePlugin, file: TFile): boolean {
     const raw = plugin.app.metadataCache.getFileCache(file)?.frontmatter;
     return !!raw && normalizeFrontmatterKeys(raw, getActiveFrontmatterMappings(plugin.settings)).Class === 'Scene';
 }

@@ -90,7 +90,7 @@ export const sanitizeDossierText = (value?: string): string => {
         .trim();
 };
 
-export const normalizeSceneDossierSentence = (value: string): string => {
+const normalizeSceneDossierSentence = (value: string): string => {
     const trimmed = value.trim();
     if (!trimmed) return '';
     if (/[.!?…]$/.test(trimmed)) return trimmed;
@@ -202,7 +202,7 @@ export const formatManifestClassLabel = (value: string): string => {
         .join(' ');
 };
 
-export const formatManifestModeLabel = (
+const formatManifestModeLabel = (
     mode: SceneInclusion | undefined,
     normalizeEvidenceMode: (mode?: SceneInclusion) => 'excluded' | 'summary' | 'full'
 ): string => {

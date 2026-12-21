@@ -3,7 +3,7 @@ import { TFile, type App } from 'obsidian';
 import { imageSubjectName, isStoryImageFile, stableStoryImage } from './storyImageMatching';
 
 /** Where a card's place image came from: chosen on the card, the Place note's Image, or a picture named after the place. */
-export type PlaceImageSource = 'card' | 'note' | 'named';
+type PlaceImageSource = 'card' | 'note' | 'named';
 export type PanelPlaceImage = { url: string; path: string; source: PlaceImageSource; name: string };
 
 function linkPath(value: unknown): string | null {

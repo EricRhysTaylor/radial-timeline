@@ -95,7 +95,7 @@ class SceneReleaseConsentModal extends ErtModal {
 }
 
 /** Show the release terms. Resolves true only when the author presses I agree. */
-export function confirmSceneReleaseTerms(app: App): Promise<boolean> {
+function confirmSceneReleaseTerms(app: App): Promise<boolean> {
     return new Promise(resolve => {
         new SceneReleaseConsentModal(app, resolve).open();
     });

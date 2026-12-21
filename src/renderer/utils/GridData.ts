@@ -7,7 +7,7 @@ import { parseRuntimeField } from '../../utils/runtimeEstimator';
 import { buildProgressSnapshot, type ProgressStageState } from '../../progress/progressSnapshot';
 import { compareNaturalCased } from '../../utils/prefixOrder';
 
-export interface GridDataResult {
+interface GridDataResult {
     statusCounts: Record<string, number>;
     gridCounts: Record<string, Record<string, number>>;
     gridSceneNames: Record<string, Record<string, string[]>>;

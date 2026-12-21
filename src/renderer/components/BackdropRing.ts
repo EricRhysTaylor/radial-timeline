@@ -239,7 +239,7 @@ function maxPairwiseOverlapRatio(
 }
 
 
-export type BackdropRingOptions = {
+type BackdropRingOptions = {
     layout: BackdropRingLayout;
     availableRadius: number; // center radius of the outermost lane (lane 0)
 };

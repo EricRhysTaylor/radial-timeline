@@ -10,11 +10,11 @@ import type { AiEndedJob, AiJobSnapshot } from './aiActivity';
 import { localDay, runCostOn, type AiSpend } from './aiSpend';
 
 /** The ring fills by the run's count, or circles for a run that is one call. */
-export type AiRingView =
+type AiRingView =
     | { mode: 'fill'; fraction: number }
     | { mode: 'circle' };
 
-export type AiChipView =
+type AiChipView =
     | { state: 'hidden' }
     | { state: 'idle'; label: string }
     | { state: 'running'; label: string; ring: AiRingView }
@@ -95,7 +95,7 @@ const SMALLEST_SHOWN_USD = 0.0000005;
 const MIN_PART_PERCENT = 4;
 
 /** Today's total in the panel, and the bar that shows one run as a part of the day. */
-export interface AiTodayView {
+interface AiTodayView {
     /** "$0.012", or "Not known" when no call today could be priced. */
     total: string;
     /** "14 calls in this vault, on this computer." and any calls of unknown cost. */

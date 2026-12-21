@@ -62,10 +62,10 @@ export interface TimelineSearchHit {
 
 export interface TimelineSearchGap { path: string; reason: string }
 
-export type TimelineSearchStatus = 'idle' | 'running' | 'ready' | 'error';
+type TimelineSearchStatus = 'idle' | 'running' | 'ready' | 'error';
 
 /** Which chunk of a multi-call concept run is in flight. */
-export interface TimelineSearchProgress {
+interface TimelineSearchProgress {
     chunk: number;
     chunkCount: number;
 }
@@ -103,7 +103,7 @@ export interface TimelineSearchState {
     hits: Map<string, TimelineSearchHit>;
 }
 
-export const DEFAULT_SEARCH_OPTIONS: TimelineSearchOptions = {
+const DEFAULT_SEARCH_OPTIONS: TimelineSearchOptions = {
     timelineFields: true,
     body: false,
     llmAssist: false,
@@ -182,7 +182,7 @@ export function shouldHighlightMetadataTerm(state: TimelineSearchState): boolean
     return state.active && !!state.term && state.options.timelineFields;
 }
 
-export const TIMELINE_SEARCH_SETTINGS_VERSION = 2;
+const TIMELINE_SEARCH_SETTINGS_VERSION = 2;
 
 /**
  * Read persisted scope options, falling back to defaults for anything absent,

@@ -56,7 +56,7 @@ export interface NoteAuditEntry {
     safetyResult?: FrontmatterSafetyResult;
 }
 
-export interface YamlAuditSummary {
+interface YamlAuditSummary {
     totalNotes: number;
     /** Notes whose cache was unavailable (recently created / not yet indexed). */
     unreadNotes: number;
@@ -83,7 +83,7 @@ export interface YamlAuditResult {
     safetyResults?: Map<TFile, FrontmatterSafetyResult>;
 }
 
-export interface SemanticWarningGroup {
+interface SemanticWarningGroup {
     label: string;
     entries: NoteAuditEntry[];
 }
@@ -310,7 +310,7 @@ function hasOrderDrift(presentKeys: string[], canonicalOrder: string[]): boolean
 
 // ─── Main audit function ────────────────────────────────────────────────
 
-export interface YamlAuditOptions {
+interface YamlAuditOptions {
     app: App;
     settings: RadialTimelineSettings;
     noteType: NoteType;
@@ -589,7 +589,7 @@ export function collectFilesForAudit(
     return collectFilesForAuditWithScope(app, noteType, settings, beatSystemKey).files;
 }
 
-export interface AuditScopeResult {
+interface AuditScopeResult {
     files: TFile[];
     sourcePath: string;
     bookTitle: string;

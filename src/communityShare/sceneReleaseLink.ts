@@ -51,12 +51,12 @@ export function parseSceneReleaseLink(params: Readonly<Record<string, string | u
 }
 
 /** A website project as the share context reports it: its id and the Book Manager book it came from. */
-export interface SceneReleaseLinkProject {
+interface SceneReleaseLinkProject {
     id: string;
     plugin_book_key: string | null;
 }
 
-export type SceneReleaseLinkRoute =
+type SceneReleaseLinkRoute =
     /** Say this and stop. */
     | { kind: 'notice'; text: string }
     /** Open Settings → Community at the book, for `book` when one is named, and say this. */
@@ -91,7 +91,7 @@ export function sceneReleaseLinkBook(
     return { kind: 'status', book };
 }
 
-export type SceneReleaseLinkOpen =
+type SceneReleaseLinkOpen =
     | { kind: 'notice'; text: string }
     /** Settings → Community at the book; `notice` is said as it opens. */
     | { kind: 'settings'; notice?: string }

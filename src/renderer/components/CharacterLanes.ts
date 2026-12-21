@@ -10,7 +10,7 @@ import { characterLaneBandWidth, characterLaneRadii, type CharacterLaneEntry } f
 import { arcPath } from '../layout/Paths';
 import { sceneArcPath } from './SceneArcs';
 
-export interface CharacterLanesParams {
+interface CharacterLanesParams {
     entries: CharacterLaneEntry[];
     /** Lane characters, outermost first. */
     characters: string[];

@@ -10,7 +10,7 @@ import { sceneMoment, utcWallClock, wallClockToMoment, type StoryZone, type Wall
 /**
  * Time span information for determining appropriate time labels
  */
-export interface TimeSpanInfo {
+interface TimeSpanInfo {
     /** Total time span in milliseconds */
     totalMs: number;
     /** Time span in minutes */
@@ -139,7 +139,7 @@ export function proseDateWhen(year: string, month: string, day: string, era: str
     return era && /^B/i.test(era) ? `${text} BCE` : text;
 }
 
-export type WhenEra = 'BCE' | 'CE';
+type WhenEra = 'BCE' | 'CE';
 
 /** Split a trailing era from a When: `1184-06-14 BCE` → `1184-06-14` and `BCE`. A When without one has no era. */
 export function splitWhenEra(raw: string): { body: string; era: WhenEra | null } {
@@ -757,7 +757,7 @@ export function parseDuration(duration: string | undefined): number | null {
 
 export type DurationUnitKey = DurationUnitDefinition['key'];
 
-export interface ParsedDurationDetail {
+interface ParsedDurationDetail {
     value: number;
     valueText: string;
     unitKey: DurationUnitKey;
@@ -966,7 +966,7 @@ export function detectSceneOverlaps(scenes: { when?: Date; moment?: number; Dura
  * Tick information for rendering timeline marks
  * Compatible with existing month rendering infrastructure
  */
-export interface ChronologicalTickInfo {
+interface ChronologicalTickInfo {
     angle: number;      // Radians (0 = top, clockwise)
     name: string;       // Full label: "Day 1", "Week 2", "January", "Year 1"
     shortName: string;  // Short label: "D1", "W2", "Jan", "Y1"

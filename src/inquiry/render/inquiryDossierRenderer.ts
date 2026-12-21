@@ -34,7 +34,7 @@ import {
 import { createSvgElement, createSvgGroup, createSvgText, clearSvgChildren } from '../minimap/svgUtils';
 import type { InquirySceneDossier } from '../types/inquiryViewTypes';
 
-export type InquirySceneDossierRefs = {
+type InquirySceneDossierRefs = {
     group: SVGGElement;
     composition: SVGGElement;
     focusCore: SVGCircleElement;

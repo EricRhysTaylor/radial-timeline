@@ -7,7 +7,7 @@ import { getMostAdvancedStageColor, lightenColor, getRunColorWithSaturation } fr
 import { escapeXml } from '../utils/svg';
 import { safeCssColor } from '../utils/cssColorSafety';
 
-export interface PolarConfig {
+interface PolarConfig {
   innerRadius: number;
   outerRadius: number;
 }
@@ -24,7 +24,7 @@ function mapScoreToRadius(score: number, inner: number, outer: number): number {
   return inner + (clamped / 100) * (outer - inner);
 }
 
-export interface BeatSliceInfo {
+interface BeatSliceInfo {
   startAngle: number;
   endAngle: number;
   innerR: number;

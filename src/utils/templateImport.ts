@@ -40,7 +40,7 @@ export interface ImportedTemplateCandidate {
     canActivate: boolean;
 }
 
-export interface TemplateImportInput {
+interface TemplateImportInput {
     sourcePath: string;
     sourceContent?: string;
     name?: string;

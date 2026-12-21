@@ -24,7 +24,7 @@ export function amountText(minutes: number): string {
 }
 
 /** Called after a decision is saved; `key` names the phrase to keep in view, if any. */
-export type CueDecided = (key?: string) => void;
+type CueDecided = (key?: string) => void;
 
 /**
  * One phrase's controls, shared by the Scene time window and the popover a time mark opens: how it counts and the

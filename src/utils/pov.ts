@@ -1,7 +1,7 @@
 import type { TimelineItem } from '../types';
 import type { NarrationMode, PovMarkerLabel } from '../types/settings';
 
-export interface ResolvedPov {
+interface ResolvedPov {
     syntheticEntries: Array<{ text: string; label: PovMarkerLabel }>;
     characterMarkers: Array<{ index: number; label: PovMarkerLabel }>;
 }

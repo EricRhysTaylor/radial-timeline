@@ -343,7 +343,7 @@ function getBeatAct(beatIndex: number, totalBeats: number): number {
  * - N > M: assigns scenes first, then interpolates extras between last scene and max+1
  * - fallback (no scene data): sequential from 1
  */
-export function spreadBeatsAcrossScenes(
+function spreadBeatsAcrossScenes(
   beatCount: number,
   sceneNumbers: number[]
 ): number[] {

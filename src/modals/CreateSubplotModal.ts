@@ -26,7 +26,7 @@ import { describeSceneFile } from '../view/interactions/SubplotRingDragControlle
 
 type FirstSceneChoice = { kind: 'existing'; scene: SubplotSceneOption } | { kind: 'new' };
 
-export interface CreateSubplotModalOptions {
+interface CreateSubplotModalOptions {
     bookTitle: string;
     /** The book's scenes in manuscript order. */
     scenes: readonly SubplotSceneOption[];

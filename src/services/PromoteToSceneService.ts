@@ -31,9 +31,9 @@ import { t } from '../i18n';
 
 const CLASS_KEY = 'Class';
 
-export type PromotionSkipReason = 'notMarkdown' | 'notInBook' | 'alreadyScene' | 'otherClass';
+type PromotionSkipReason = 'notMarkdown' | 'notInBook' | 'alreadyScene' | 'otherClass';
 
-export interface PromotionEntry {
+interface PromotionEntry {
     file: TFile;
     book: BookProfile;
     /** The note is a Sketch (`Class: Sketch`) rather than an unclassed note. */
@@ -46,7 +46,7 @@ export interface PromotionEntry {
     prefix: string | null;
 }
 
-export interface PromotionSkip {
+interface PromotionSkip {
     file: TFile;
     reason: PromotionSkipReason;
     /** For `otherClass`, the class the note carries. */
@@ -58,7 +58,7 @@ export interface PromotionPlan {
     skipped: PromotionSkip[];
 }
 
-export interface PromotionOptions {
+interface PromotionOptions {
     /** Include the advanced template properties. */
     advanced: boolean;
     /**
@@ -80,13 +80,13 @@ export interface PromotionOptions {
     onProgress?: (current: number, total: number, name: string) => void;
 }
 
-export interface PromotionResult {
+interface PromotionResult {
     promoted: TFile[];
     renamed: Array<{ from: string; to: string }>;
     failed: Array<{ file: TFile; message: string }>;
 }
 
-export type PromotionClass =
+type PromotionClass =
     | { kind: 'eligible'; fromSketch: boolean }
     | { kind: 'alreadyScene' }
     | { kind: 'otherClass'; className: string };

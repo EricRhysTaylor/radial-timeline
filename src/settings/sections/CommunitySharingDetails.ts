@@ -38,7 +38,7 @@ export interface SharingDetailsInput {
     preview: { ready: boolean; blocked: boolean; building: boolean; generatedAt?: string; summary?: string; hash?: string };
 }
 
-export interface SharingDetailsRow {
+interface SharingDetailsRow {
     label: string;
     value: string;
     /** The website has nothing here yet. */
@@ -47,7 +47,7 @@ export interface SharingDetailsRow {
     tone?: 'ok' | 'warn';
 }
 
-export interface SharingDetailsZone {
+interface SharingDetailsZone {
     title?: string;
     link?: { text: string; href: string };
     rows: SharingDetailsRow[];
@@ -110,7 +110,7 @@ export const getShareFieldLabels = (): Record<CommunityShareFieldKey, string> =>
  * book. Only `public` books count: project sync makes a private listing for
  * every local book, and those must not raise the count.
  */
-export function formatSharingDetailsTitle(baseTitle: string, context?: CommunityShareContext): string {
+function formatSharingDetailsTitle(baseTitle: string, context?: CommunityShareContext): string {
     const sharedCount = context?.projects.filter(project => project.visibility === 'public').length ?? 0; // SAFE: no website answer yet, so no book is known to be public
     return sharedCount > 1 ? t('ui.communityShareSection.previewTitleWithOthers', { title: baseTitle, count: sharedCount }) : baseTitle;
 }
@@ -120,7 +120,7 @@ export function formatSharingDetailsTitle(baseTitle: string, context?: Community
  * Never the book the connection code was made for: with another book active,
  * that one's title and description are not this book's.
  */
-export function findActiveBookProject(context: CommunityShareContext | undefined, activeBookId: string | undefined): CommunityShareContextProject | null {
+function findActiveBookProject(context: CommunityShareContext | undefined, activeBookId: string | undefined): CommunityShareContextProject | null {
     if (!context || !activeBookId) return null;
     return context.projects.find(project => project.plugin_book_key === activeBookId) ?? null;
 }

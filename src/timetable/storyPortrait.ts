@@ -3,7 +3,7 @@ import { readFrontmatterProperty } from '../utils/frontmatterKeys';
 import { imageSubjectName, isStoryImageFile, stableStoryImage } from './storyImageMatching';
 
 /** A character's portrait and where it came from: the character note's Image, or a picture named after the character. */
-export interface StoryPortrait { file: TFile; source: 'note' | 'named' }
+interface StoryPortrait { file: TFile; source: 'note' | 'named' }
 
 export function storyPortraitSource(app: App, scenePath: string, characterLink: string, images: readonly TFile[]): StoryPortrait | null {
     const path = characterLink.trim().replace(/^!?\[\[/, '').replace(/\]\]$/, '').split('|')[0].split('#')[0].trim();

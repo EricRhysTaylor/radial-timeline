@@ -64,7 +64,7 @@ export function isReservedSubplotName(name: string): boolean {
     return RESERVED_RING_NAMES.includes(name.trim().toLowerCase());
 }
 
-export type SubplotNameProblem =
+type SubplotNameProblem =
     | { kind: 'taken'; name: string }
     | { kind: 'reserved' };
 
@@ -81,7 +81,7 @@ export function subplotNameProblem(name: string, existing: readonly string[]): S
     return isReservedSubplotName(wanted) ? { kind: 'reserved' } : null;
 }
 
-export type SubplotFirstScene =
+type SubplotFirstScene =
     | { kind: 'existing'; file: TFile; itemLabel: string }
     | { kind: 'new' };
 

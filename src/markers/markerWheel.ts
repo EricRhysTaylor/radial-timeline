@@ -80,11 +80,11 @@ const ARC_R = STUDIO_WHEEL_HUB - 6;
 
 const laneRadius = (lane: number): number => FIRST_LANE_R + lane * SPACING;
 /** Half the viewBox: room for every lane of dots outside the rim. */
-export const wheelViewRadius = (lanes: number): number => laneRadius(Math.max(lanes, LANE_COUNT) - 1) + DOT_R + 1;
+const wheelViewRadius = (lanes: number): number => laneRadius(Math.max(lanes, LANE_COUNT) - 1) + DOT_R + 1;
 /** The turn between two dots side by side in a lane: SPACING apart in a straight line. */
 const sideStep = (lane: number): number => 2 * Math.asin(SPACING / (2 * laneRadius(lane)));
 
-export interface DotSpot {
+interface DotSpot {
     /** 0 next to the rim, 1 one step out. */
     lane: number;
     angle: number;

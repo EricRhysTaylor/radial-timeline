@@ -38,7 +38,7 @@ import type { NoteTiming } from '../utils/sceneTiming';
  * - `unclassed`: no Class, so the timeline can't see it; Promote fixes it.
  * - `otherClass`: Backdrop, matter pages and every other class; never promoted.
  */
-export type TimetableRowKind = 'scene' | 'beat' | 'sketch' | 'unclassed' | 'otherClass';
+type TimetableRowKind = 'scene' | 'beat' | 'sketch' | 'unclassed' | 'otherClass';
 
 export interface TimetableRow {
     path: string;
@@ -320,7 +320,7 @@ export function readWhen(
  * measures gaps; `when` is the day its divider names, on the clock Chronologue
  * labels it with. Both are null for a row with no When it can place.
  */
-export interface StoryTime {
+interface StoryTime {
     /** The day and time a row is labelled with (`shownSceneWhen`). */
     when: Date | null;
     /** The real moment it sorts at. */
@@ -416,7 +416,7 @@ export function runningTotals(seconds: Array<number | null>): number[] {
 
 // ── Progress ───────────────────────────────────────────────────────────
 
-export interface GroupProgress {
+interface GroupProgress {
     scenes: number;
     complete: number;
     words: number;
@@ -446,7 +446,7 @@ export function groupProgress(
 // ── Readouts: Due, Words and the vitals beside the number ──────────────
 
 /** Due within this many days (and not late) counts as soon. */
-export const DUE_SOON_DAYS = 7;
+const DUE_SOON_DAYS = 7;
 
 /**
  * Where a Due date stands. A complete scene's Due is the day it was
@@ -485,7 +485,7 @@ export function steppedDue(raw: unknown, days: number, today: Date): string {
     return formatLocalDateKey(new Date(base.getFullYear(), base.getMonth(), base.getDate() + days));
 }
 
-export interface SceneVitals {
+interface SceneVitals {
     /** The publish stage, as the stage colors name it (Zero when unset). */
     stage: string;
     /** Pending Edits in full, or null when it is empty. */
@@ -567,11 +567,11 @@ const NUMBER_VALUE = /^-?\d+(\.\d+)?$/;
 /** A template field nobody filled in, such as "{{Character}}": no value at all. */
 const UNFILLED_PLACEHOLDER = /^\{\{[^{}]*\}\}$/;
 
-export interface ColoringCategory { value: string; count: number }
+interface ColoringCategory { value: string; count: number }
 export type ColoringMatch = 'all' | 'any' | 'none' | 'only';
 const COLORING_MATCHES: readonly ColoringMatch[] = ['all', 'any', 'none', 'only'];
 export const isColoringMatch = (value: unknown): value is ColoringMatch => COLORING_MATCHES.some(match => match === value);
-export type ColoringPlan =
+type ColoringPlan =
     | { kind: 'ok'; values: Map<string, string>; legend: Array<ColoringCategory & { colorIndex: number }>; members: Map<string, string[]>; categories: ColoringCategory[]; multiValue: boolean }
     | { kind: 'none' };
 

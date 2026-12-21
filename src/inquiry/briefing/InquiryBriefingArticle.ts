@@ -37,7 +37,7 @@ export type InquiryBriefingNavigation = BriefingPosition & {
 };
 
 /** The header icon that moves the briefing between the modal and the side panel. */
-export type InquiryBriefingLayoutAction = {
+type InquiryBriefingLayoutAction = {
     icon: string;
     label: string;
     run: () => void;

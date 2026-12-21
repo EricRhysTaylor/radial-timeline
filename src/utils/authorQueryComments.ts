@@ -21,7 +21,7 @@ import { MARKDOWN_FENCE_OPEN_PATTERN as FENCE_PATTERN, isClosingMarkdownFence } 
 
 const AUTHOR_QUERY_PATTERN = /%%\s*(?:query|ai)\s*:\s*([\s\S]*?)%%/gi;
 
-export interface AuthorQueryCommentOptions {
+interface AuthorQueryCommentOptions {
     /** Shown as the comment's author in Word. Falls back to "Author". */
     author?: string;
     /** ISO timestamp for every comment; defaults to now. */

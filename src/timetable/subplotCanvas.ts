@@ -1,16 +1,16 @@
 import { compareManuscriptRows, type TimetableRow } from './timetableModel';
 
-export interface SubplotCanvasNode {
+interface SubplotCanvasNode {
     id: string;
     type: 'file' | 'group' | 'text';
     x: number; y: number; width: number; height: number;
     file?: string; label?: string; text?: string;
 }
-export interface SubplotCanvasEdge {
+interface SubplotCanvasEdge {
     id: string; fromNode: string; toNode: string;
     fromSide: 'right' | 'bottom'; toSide: 'left' | 'top';
 }
-export interface SubplotCanvasPlan {
+interface SubplotCanvasPlan {
     nodes: SubplotCanvasNode[];
     edges: SubplotCanvasEdge[];
     sceneCount: number;

@@ -379,7 +379,7 @@ export function getPlotSystem(name: string): PlotSystemPreset | null {
 // Pre-built beat systems available in the Sets tab.
 // Each includes beats, custom YAML fields, and hover metadata.
 
-export interface StarterBeatSet {
+interface StarterBeatSet {
   id: string;
   name: string;
   category: BeatLibraryCategory;

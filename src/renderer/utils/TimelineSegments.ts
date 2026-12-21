@@ -2,9 +2,9 @@ import type { RadialTimelineSettings } from '../../types';
 import { getConfiguredActCount, parseActLabels, resolveActLabel } from '../../utils/acts';
 import { getSagaBooks, getTimelineScope } from '../../utils/books';
 
-export type TimelineSegmentKind = 'act' | 'book';
+type TimelineSegmentKind = 'act' | 'book';
 
-export interface TimelineSegment {
+interface TimelineSegment {
     id: string;
     label: string;
     kind: TimelineSegmentKind;

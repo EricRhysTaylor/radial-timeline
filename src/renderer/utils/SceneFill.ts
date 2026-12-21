@@ -18,7 +18,7 @@ export const PULSE_GRADE_FILLS: Record<PulseGrade, string> = {
     B: 'var(--rt-grade-b-color)',
     C: 'var(--rt-grade-c-color)',
 };
-export const PULSE_UNGRADED_FILL = 'var(--rt-grade-none-color)';
+const PULSE_UNGRADED_FILL = 'var(--rt-grade-none-color)';
 
 /** The heatmap is a Narrative-mode view, saved in the plugin's settings. */
 export function isPulseHeatmapOn(settings: { currentMode?: string; pulseHeatmap?: boolean }): boolean {

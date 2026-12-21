@@ -44,7 +44,7 @@ export interface ScrivenerFile {
 }
 
 /** The outline CSV found for an export: its file name (shown to the author) and text. */
-export interface OutlineFile {
+interface OutlineFile {
   name: string;
   text: string;
 }
@@ -147,7 +147,7 @@ function sniffDelimiter(input: string): string {
 }
 
 /** A parsed outline sidecar: column names plus one string record per data row. */
-export interface OutlineSidecar {
+interface OutlineSidecar {
   /** Header names in column order (trimmed, empties dropped from `fields` but kept positional for rows). */
   fields: string[];
   /** One record per row, keyed by header name; missing cells are empty strings. */
@@ -564,7 +564,7 @@ export interface ScrivenerProblem {
   ifImported: string;
 }
 
-export interface ScrivenerExportCheck { problems: ScrivenerProblem[]; warnings: string[] }
+interface ScrivenerExportCheck { problems: ScrivenerProblem[]; warnings: string[] }
 
 /** Check that the outline describes exactly these scene files before carrying its metadata. */
 export function inspectScrivenerExport(files: ScrivenerFile[], outline: OutlineSidecar | null): ScrivenerExportCheck {

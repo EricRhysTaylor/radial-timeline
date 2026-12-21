@@ -34,7 +34,7 @@ import { WIZARD_CONTROL_RANGES, WIZARD_NUMERIC_CONTROLS, WIZARD_SEPARATOR_MARKS 
 import { getWizardFontSource, type WizardFontKey } from './wizardFontChoices';
 import type { ManuscriptSceneHeadingMode } from '../utils/manuscript';
 
-export interface WizardEnumControl {
+interface WizardEnumControl {
     id: string;
     values: readonly string[];
     /** The value the spec has now, in the same vocabulary as `values`. */

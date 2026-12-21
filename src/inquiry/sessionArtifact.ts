@@ -29,7 +29,7 @@ export const INQUIRY_ARTIFACT_SCHEMA_VERSION = 1 as const;
  * discards it once it is in the past, so a stale window loaded after a long
  * downtime is harmless.
  */
-export type PersistedInquirySession = Omit<InquirySession, 'lastAccessed' | 'demoSourcePath'>;
+type PersistedInquirySession = Omit<InquirySession, 'lastAccessed' | 'demoSourcePath'>;
 
 /**
  * Identity of the book this vault ships, stamped into the sidecar on save from
@@ -43,7 +43,7 @@ export interface InquiryVaultIdentity {
     bookFolder?: string;
 }
 
-export interface InquirySessionArtifact {
+interface InquirySessionArtifact {
     schemaVersion: typeof INQUIRY_ARTIFACT_SCHEMA_VERSION;
     savedAt: number;
     vault?: InquiryVaultIdentity;

@@ -28,7 +28,7 @@ import type { TimelineChapterMarker } from '../utils/timelineChapters';
 import { hashProofInput } from './manuscriptProof';
 import { measurePdf, type PdfMeasure } from './ManuscriptProofPreview';
 
-export const IMPORTED_TEMPLATE_CHECK_SCHEMA_VERSION = 1;
+const IMPORTED_TEMPLATE_CHECK_SCHEMA_VERSION = 1;
 
 /**
  * Stored on an imported layout: the template text that last built a test PDF,
@@ -64,11 +64,11 @@ const CHECK_PARAGRAPHS = [
 ];
 
 /** The title and author the test PDF is built with, standing in for Book Details. */
-export const IMPORTED_TEMPLATE_CHECK_TITLE = 'Your Book Title';
-export const IMPORTED_TEMPLATE_CHECK_AUTHOR = 'Author Name';
+const IMPORTED_TEMPLATE_CHECK_TITLE = 'Your Book Title';
+const IMPORTED_TEMPLATE_CHECK_AUTHOR = 'Author Name';
 
 /** The sample manuscript's first words: the page that prints them is the one shown as the template's picture. */
-export const IMPORTED_TEMPLATE_CHECK_OPENING = 'Mara followed the lantern';
+const IMPORTED_TEMPLATE_CHECK_OPENING = 'Mara followed the lantern';
 
 /** Phrases the test PDF must contain; the compile tests look for them in the output. */
 export const IMPORTED_TEMPLATE_CHECK_PHRASES = ['the last ferry waited', 'a second lantern answered', 'the far shore arrived'] as const;

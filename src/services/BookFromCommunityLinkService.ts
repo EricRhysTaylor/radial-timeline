@@ -26,7 +26,7 @@ import { t } from '../i18n';
 import { BookFromCommunityModal } from '../modals/BookFromCommunityModal';
 import { forgetBookTransferList } from '../settings/sections/CommunityBookFromCommunityBlock';
 
-export const BOOK_FROM_COMMUNITY_PROTOCOL_ACTION = 'radial-timeline-transfer';
+const BOOK_FROM_COMMUNITY_PROTOCOL_ACTION = 'radial-timeline-transfer';
 
 /** What the link opens: the preview, or one sentence with the next step. */
 export function bookFromCommunityLinkRoute(

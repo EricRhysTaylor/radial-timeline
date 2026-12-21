@@ -1,6 +1,6 @@
 import { t } from '../../i18n';
 
-export type InquiryEngineActionButtons = {
+type InquiryEngineActionButtons = {
     settingsButton: HTMLButtonElement;
     logButton: HTMLButtonElement;
 };

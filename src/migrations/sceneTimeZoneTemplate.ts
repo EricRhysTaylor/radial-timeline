@@ -6,7 +6,7 @@ import type { RadialTimelineSettings } from '../types/settings';
  * so this adds the line once and stamps the settings: an author who takes it
  * out of their template later keeps it out. Scenes are never touched here.
  */
-export const SCENE_TIME_ZONE_TEMPLATE_VERSION = 1;
+const SCENE_TIME_ZONE_TEMPLATE_VERSION = 1;
 
 const TIME_ZONE_LINE = /^time[\s_-]*zone\s*:/i;
 

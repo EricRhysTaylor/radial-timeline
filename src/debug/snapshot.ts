@@ -5,7 +5,7 @@
  */
 import type RadialTimelinePlugin from '../main';
 
-export interface DebugSnapshot {
+interface DebugSnapshot {
     version: number;
     plugin: {
         id: string;

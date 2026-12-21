@@ -503,9 +503,9 @@ export function getBeatSystemStructuralStatus(params: {
 
 // ─── Reading a structural status ───────────────────────────────────────────
 
-export type PreviewIssueKind = 'missing' | 'incomplete';
+type PreviewIssueKind = 'missing' | 'incomplete';
 
-export type PreviewIssueEntry = {
+type PreviewIssueEntry = {
     beat: BeatStructuralBeatStatus;
     kind: PreviewIssueKind;
 };

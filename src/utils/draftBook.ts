@@ -25,7 +25,7 @@ export function createBookCopyProfile(source: BookProfile, destinationPath: stri
   });
 }
 
-export interface DraftTarget {
+interface DraftTarget {
   destinationPath: string;
   draftLabel: string;
 }
@@ -248,7 +248,7 @@ export function isValidBookSourceFolder(file: TAbstractFile | null): file is TFo
   return file instanceof TFolder;
 }
 
-export function getDraftDisplayTitle(baseTitle: string, draftLabel: string): string {
+function getDraftDisplayTitle(baseTitle: string, draftLabel: string): string {
   const cleanedBase = baseTitle.trim();
   return `${cleanedBase} — ${draftLabel}`;
 }

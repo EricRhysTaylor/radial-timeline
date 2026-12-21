@@ -1,7 +1,7 @@
 import { formatNumber } from '../../utils/svg';
 import { clamp } from '../../utils/math';
 
-export interface SessionTimerRingState {
+interface SessionTimerRingState {
     radius: number;
     strokeWidth: number;
     progress: number;
@@ -122,8 +122,8 @@ export function tabTimerWedgePath(
     ].join(' ');
 }
 
-export const TAB_TIMER_DISC_RADIUS = 11;
-export const TAB_TIMER_HOLE_RADIUS = 4.5;
+const TAB_TIMER_DISC_RADIUS = 11;
+const TAB_TIMER_HOLE_RADIUS = 4.5;
 
 let tabTimerMaskCounter = 0;
 

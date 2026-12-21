@@ -207,7 +207,7 @@ export function projectSessionFeedPost(record: WritingSessionRecord, bookKey?: s
 
 // -- Window helpers (used by service surfaces) -------------------------------
 
-export interface SessionLogWindow {
+interface SessionLogWindow {
     /** Inclusive endDate (YYYY-MM-DD). Defaults to today (caller-supplied). */
     endDate: string;
     /** Number of days back from endDate to include, inclusive. */
@@ -243,7 +243,7 @@ function addDays(yyyymmdd: string, delta: number): string {
     return `${y2}-${m2}-${d2}`;
 }
 
-export function filterRecordsForWindow(
+function filterRecordsForWindow(
     records: WritingSessionRecord[],
     window: SessionLogWindow,
 ): WritingSessionRecord[] {
@@ -275,7 +275,7 @@ export function buildPrivateSessionLog(params: {
 // -- Community hour x mode rollup (trailing window, no date) -----------------
 
 /** Trailing window for the hour x mode community rollup, inclusive of today. */
-export const COMMUNITY_HOUR_MODE_MIX_WINDOW_DAYS = 28;
+const COMMUNITY_HOUR_MODE_MIX_WINDOW_DAYS = 28;
 
 /** Minutes per folded mode for one local hour bucket (0-23). */
 export interface CommunityHourModeMinutes {

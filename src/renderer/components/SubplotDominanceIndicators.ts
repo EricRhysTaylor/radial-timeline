@@ -7,7 +7,7 @@ export interface SubplotDominanceState {
     hasHiddenSharedScenes: boolean;
 }
 
-export interface DominantSceneResolution {
+interface DominantSceneResolution {
     scene: TimelineItem;
     dominantSubplot: string;
     storedPreference?: string;

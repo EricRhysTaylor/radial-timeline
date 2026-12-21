@@ -98,7 +98,7 @@ export function linkBookFolder(plugin: RadialTimelinePlugin, profile: PlanetaryP
 }
 
 /** One end of a world's link as it is now: null when the note is gone or no longer a scene, `'unplaced'` when it can no longer be that end. */
-export type LinkEndNow = WorldLinkScene | null | 'unplaced';
+type LinkEndNow = WorldLinkScene | null | 'unplaced';
 
 /** A world's two link scenes as they are now, read the way the link read them. */
 export function linkScenesNow(plugin: RadialTimelinePlugin, profile: PlanetaryProfile): { world: LinkEndNow; other: LinkEndNow } | null {

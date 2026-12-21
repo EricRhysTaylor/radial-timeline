@@ -146,7 +146,7 @@ function withLineBreak(text: FrontmatterText, lines: string): string {
     return lines.replace(/\r?\n/g, text.newline) + text.newline;
 }
 
-export interface FieldPlacement {
+interface FieldPlacement {
     /** Canonical key order. */
     order: string[];
     /** A note key's canonical name, so renamed and differently cased keys rank correctly. */

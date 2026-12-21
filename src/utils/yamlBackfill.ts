@@ -16,7 +16,7 @@ import { applyFrontmatterEdits, formatYamlField, frontmatterValues, insertFieldE
 
 // ─── Types ──────────────────────────────────────────────────────────────
 
-export interface BackfillOptions {
+interface BackfillOptions {
     app: App;
     /** Pre-filtered target files (only notes that need backfill). */
     files: TFile[];
@@ -42,7 +42,7 @@ export interface BackfillResult {
     errors: { file: TFile; error: string }[];
 }
 
-export interface FillEmptyValuesResult {
+interface FillEmptyValuesResult {
     /** Notes where at least one empty key received a default value. */
     updated: number;
     /** Total number of fields filled across all notes. */
@@ -54,7 +54,7 @@ export interface FillEmptyValuesResult {
     errors: { file: TFile; error: string }[];
 }
 
-export interface BeatPurposeMigrationResult {
+interface BeatPurposeMigrationResult {
     /** Notes where at least one migration change was applied. */
     updated: number;
     /** Purpose values copied from legacy Description values. */
@@ -68,7 +68,7 @@ export interface BeatPurposeMigrationResult {
     errors: { file: TFile; error: string }[];
 }
 
-export interface BackdropContextMigrationResult {
+interface BackdropContextMigrationResult {
     /** Notes where at least one migration change was applied. */
     updated: number;
     /** Context values copied from legacy Synopsis values. */

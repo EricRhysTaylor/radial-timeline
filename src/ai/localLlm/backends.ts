@@ -14,13 +14,13 @@ import type { LocalLlmBackendId } from '../types';
  * their behaviour, but supplying it is what buys real server-side enforcement
  * on backends that support it.
  */
-export interface LocalLlmJsonRequest {
+interface LocalLlmJsonRequest {
     type: 'json_object';
     schema?: Record<string, unknown>;
     schemaName?: string;
 }
 
-export interface LocalLlmBackend {
+interface LocalLlmBackend {
     id: LocalLlmBackendId;
     label: string;
     listModels(request: LocalLlmTransportRequest): Promise<LocalLlmModelEntry[]>;
@@ -38,7 +38,7 @@ export interface LocalLlmBackend {
     }): Promise<LocalLlmCompletionResponse>;
 }
 
-export function toWireResponseFormat(
+function toWireResponseFormat(
     id: LocalLlmBackendId,
     requested?: LocalLlmJsonRequest
 ): LocalLlmWireResponseFormat | undefined {

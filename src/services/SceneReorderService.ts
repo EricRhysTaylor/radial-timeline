@@ -29,11 +29,11 @@ export interface RippleRenamePlan {
     expectedNumbersByPath: Record<string, string>;
 }
 
-export interface RippleRenamePlanOptions {
+interface RippleRenamePlanOptions {
     beatModel?: string;
 }
 
-export type SceneReorderProgressPhase = 'scan' | 'rename' | 'done';
+type SceneReorderProgressPhase = 'scan' | 'rename' | 'done';
 
 export interface SceneReorderProgress {
     phase: SceneReorderProgressPhase;
@@ -41,7 +41,7 @@ export interface SceneReorderProgress {
     renamedFiles: number;
 }
 
-export interface ApplySceneNumberUpdatesOptions {
+interface ApplySceneNumberUpdatesOptions {
     onProgress?: (progress: SceneReorderProgress) => void;
     verification?: {
         expectedOrderedPaths: string[];
@@ -85,7 +85,7 @@ function reportProgress(
     }
 }
 
-export interface RenameStep {
+interface RenameStep {
     from: string;
     to: string;
 }

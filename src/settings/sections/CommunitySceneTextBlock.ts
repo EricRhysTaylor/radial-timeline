@@ -29,7 +29,7 @@ import { COMMUNITY_PRIVATE_SCENES_SECTION_KEY } from '../settingsAnchors';
 import { formatCommunityDate } from '../../communityShare/sharingWords';
 import { t, tCount } from '../../i18n';
 
-export interface CommunitySceneTextBlockProps {
+interface CommunitySceneTextBlockProps {
     plugin: RadialTimelinePlugin;
     containerEl: HTMLElement;
     book: BookProfile;

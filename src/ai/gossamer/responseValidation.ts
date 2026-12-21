@@ -29,7 +29,7 @@ export interface ValidatedBeat {
     justification: string;
 }
 
-export type ValidationFailureCode =
+type ValidationFailureCode =
     | 'shape'        // response is not an object / beats not an array
     | 'count'        // beat count != submitted count
     | 'beatName'     // returned beatName does not match submitted beatName at this index
@@ -37,7 +37,7 @@ export type ValidationFailureCode =
     | 'score'        // missing, non-finite, or outside 0..100
     | 'justification'; // missing or empty
 
-export interface ValidationFailure {
+interface ValidationFailure {
     /** Index into beats[] this failure belongs to, or -1 for structural failures. */
     index: number;
     code: ValidationFailureCode;

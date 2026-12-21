@@ -1,7 +1,7 @@
 import type RadialTimelinePlugin from '../main';
 import type { AiSettingsV1 } from './types';
 
-export type ActiveRoleTemplate = {
+type ActiveRoleTemplate = {
     id: string;
     name: string;
     prompt: string;

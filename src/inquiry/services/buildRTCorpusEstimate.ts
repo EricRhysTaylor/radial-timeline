@@ -5,7 +5,7 @@ import { estimateTokensFromChars, DEFAULT_CHARS_PER_TOKEN } from '../../ai/estim
 // Alias of the canonical DEFAULT_CHARS_PER_TOKEN (ai/estimates). Kept as a
 // named re-export so existing call sites read naturally; it is NOT a second
 // value and must never be given one.
-export const RT_CORPUS_CHARS_PER_TOKEN = DEFAULT_CHARS_PER_TOKEN;
+const RT_CORPUS_CHARS_PER_TOKEN = DEFAULT_CHARS_PER_TOKEN;
 
 const normalizeChars = (value: number | undefined): number => (
     typeof value === 'number' && Number.isFinite(value)
@@ -13,7 +13,7 @@ const normalizeChars = (value: number | undefined): number => (
         : 0
 );
 
-export type RTCorpusCharCounts = {
+type RTCorpusCharCounts = {
     sceneCount: number;
     outlineCount: number;
     referenceCount: number;

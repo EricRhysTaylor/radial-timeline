@@ -2,7 +2,7 @@ export enum EvidenceMethod {
     PULSE_TRIPLET_CENTERED = 'PULSE_TRIPLET_CENTERED'
 }
 
-export interface PulseTripletEvidence {
+interface PulseTripletEvidence {
     method: EvidenceMethod.PULSE_TRIPLET_CENTERED;
     focus: string;
     scenes: {

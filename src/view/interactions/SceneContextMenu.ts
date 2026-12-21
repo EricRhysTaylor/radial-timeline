@@ -59,7 +59,7 @@ type SceneContextMenuView = SceneMenuHost & {
  * The scene the menu acts on, wherever it was clicked. On the wheel it comes
  * from the clicked SVG group; in the Timetable, from the row.
  */
-export interface SceneMenuTarget {
+interface SceneMenuTarget {
     file: TFile;
     itemType: 'Scene' | 'Backdrop';
     /** The ring the click landed on, when that ring stands for one subplot; null on a ring of every scene (or a table row). */
@@ -72,14 +72,14 @@ export interface SceneMenuTarget {
     subplotColor?: string;
 }
 
-export type TimelineStatusOption = {
+type TimelineStatusOption = {
     label: string;
     value: 'Todo' | 'Working' | 'Complete';
     normalized: 'Todo' | 'Working' | 'Completed';
     icon: string;
 };
 
-export type PublishStageOption = {
+type PublishStageOption = {
     label: string;
     value: 'Zero' | 'Author' | 'House' | 'Press';
     icon: string;
@@ -681,7 +681,7 @@ export function addPublishStageMenuItems(menu: Menu, view: SceneMenuHost, file: 
  * Edit scene time: opens Scene time for this scene, as the clock in the scene
  * note's title bar does (Eric, 2026-12-15: "add Edit scene time to the right-click menu").
  */
-export function addSceneTimeMenuItem(menu: Menu, view: SceneMenuHost, file: TFile): void {
+function addSceneTimeMenuItem(menu: Menu, view: SceneMenuHost, file: TFile): void {
     menu.addItem(item => {
         item.setIcon('clock');
         item.setTitle(t('ui.sceneWhen.command'));
@@ -695,7 +695,7 @@ export function addSceneTimeMenuItem(menu: Menu, view: SceneMenuHost, file: TFil
  * (Eric, 2026-12-15: "Move to right-click"). It opens Planet time's Link panel with
  * this scene picked. Nothing is saved until the panel's Link button.
  */
-export function addPlanetLinkMenuItems(menu: Menu, view: SceneMenuHost, file: TFile): void {
+function addPlanetLinkMenuItems(menu: Menu, view: SceneMenuHost, file: TFile): void {
     for (const profile of worldsToLinkThroughFile(view.plugin, file)) {
         menu.addItem(item => {
             item.setIcon('orbit');

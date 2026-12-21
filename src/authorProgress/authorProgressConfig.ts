@@ -22,6 +22,7 @@ import type {
     TeaserRevealLevel,
     TeaserRevealSettings
 } from '../types/settings';
+import { asPlainRecord } from '../utils/valueGuards';
 
 /** Id of the style every vault has. It cannot be deleted. */
 export const DEFAULT_STYLE_ID = 'default';
@@ -34,13 +35,6 @@ type AprSpokeColorMode = NonNullable<AprStyleSettings['aprSpokeColorMode']>;
 // 'dark' is deliberately absent: the original migration checks never accepted it,
 // so a saved 'dark' falls through to the caller-provided fallback.
 const APR_SPOKE_COLOR_MODES = new Set<AprSpokeColorMode>(['light', 'none', 'custom', 'sync']);
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) {
-        return null;
-    }
-    return value as Record<string, unknown>;
-}
 
 function asString(value: unknown): string | undefined {
     if (typeof value !== 'string') return undefined;
@@ -98,11 +92,11 @@ function normalizeFormat(format: unknown, legacyPath: unknown): AprExportFormat 
 }
 
 function normalizeTeaserReveal(value: unknown): TeaserRevealSettings {
-    const record = asRecord(value);
+    const record = asPlainRecord(value);
     // A report that never chose a teaser draws the full view.
     if (!record) return { enabled: false, preset: 'standard' };
-    const customThresholds = asRecord(record.customThresholds);
-    const disabledStages = asRecord(record.disabledStages);
+    const customThresholds = asPlainRecord(record.customThresholds);
+    const disabledStages = asPlainRecord(record.disabledStages);
     return {
         enabled: asBoolean(record.enabled, false),
         preset: record.preset === 'slow' || record.preset === 'fast' || record.preset === 'custom' ? record.preset : 'standard',
@@ -129,7 +123,7 @@ export function buildDefaultAuthorProgressDefaults(): AuthorProgressDefaults {
 }
 
 /** The colors and fonts a new vault starts with. */
-export function buildDefaultAprStyle(): AprStyleSettings {
+function buildDefaultAprStyle(): AprStyleSettings {
     return {
         aprBackgroundColor: '#0d0d0f',
         aprCenterTransparent: true,
@@ -199,7 +193,7 @@ export function buildDefaultAuthorProgressSettings(): AuthorProgressSettings {
 }
 
 function migrateStyleSettings(raw: unknown, base: AprStyleSettings): AprStyleSettings {
-    const record = asRecord(raw);
+    const record = asPlainRecord(raw);
     if (!record) return { ...base };
     return {
         aprBackgroundColor: asString(record.aprBackgroundColor) ?? base.aprBackgroundColor,
@@ -231,7 +225,7 @@ function migrateStyleSettings(raw: unknown, base: AprStyleSettings): AprStyleSet
 }
 
 function migrateStyleProfile(raw: unknown, base: AprStyleSettings): AprStyleProfile | null {
-    const record = asRecord(raw);
+    const record = asPlainRecord(raw);
     if (!record) return null;
     const id = asString(record.id);
     const name = asString(record.name);
@@ -275,7 +269,7 @@ function migrateSharedDefaults(raw: Record<string, unknown>): AuthorProgressDefa
     const rawProgressMode = raw.aprProgressMode;
     const customPresets = Array.isArray(raw.aprCustomBgPresets)
         ? raw.aprCustomBgPresets
-            .map(asRecord)
+            .map(asPlainRecord)
             .map(preset => ({ label: asString(preset?.label), color: asString(preset?.color) }))
             .filter((preset): preset is { label: string; color: string } => !!preset.label && !!preset.color)
         : undefined;
@@ -341,14 +335,14 @@ function migrateReport(
  * unsaved in the old designer is not carried over.
  */
 export function migrateAuthorProgressSettings(raw: unknown): AuthorProgressSettings {
-    const record = asRecord(raw);
+    const record = asPlainRecord(raw);
     if (!record) {
         return buildDefaultAuthorProgressSettings();
     }
 
     const isLegacy = record.schemaVersion !== 2;
     // Schema 1 nests the shared settings under `defaults`; the first releases kept them flat.
-    const sharedRecord = asRecord(record.defaults) ?? record;
+    const sharedRecord = asPlainRecord(record.defaults) ?? record;
     const defaults = migrateSharedDefaults(sharedRecord);
 
     // The style that incomplete saved styles are filled from: the shipped one,
@@ -372,7 +366,7 @@ export function migrateAuthorProgressSettings(raw: unknown): AuthorProgressSetti
 
     const campaigns: AuthorProgressCampaign[] = [];
     for (const rawCampaign of Array.isArray(record.campaigns) ? record.campaigns : []) {
-        const campaignRecord = asRecord(rawCampaign);
+        const campaignRecord = asPlainRecord(rawCampaign);
         const id = asString(campaignRecord?.id);
         const name = asString(campaignRecord?.name);
         if (!campaignRecord || !id || !name) continue;

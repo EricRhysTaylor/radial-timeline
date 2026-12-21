@@ -6,7 +6,7 @@
 
 export const DEFAULT_RELEASES_URL = 'https://github.com/EricRhysTaylor/Radial-Timeline/releases';
 
-export interface ReleaseVersionInfo {
+interface ReleaseVersionInfo {
     major: number;
     minor: number | null;
     patch: number | null;

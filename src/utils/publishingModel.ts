@@ -40,7 +40,7 @@ const PROFILE_GUIDANCE_BY_USAGE_CONTEXT: Record<UsageContext, string> = {
     podcast: 'Uses the current Pandoc + LaTeX pipeline without changing the export engine.',
 };
 
-export interface AdaptedPublishingModel {
+interface AdaptedPublishingModel {
     assets: TemplateAsset[];
     profiles: TemplateProfile[];
 }
@@ -132,7 +132,7 @@ function deriveProfileStatus(layout: PandocLayoutTemplate): TemplateProfile['sta
     return 'ready';
 }
 
-export function adaptPandocLayoutToTemplateAsset(layout: PandocLayoutTemplate): TemplateAsset {
+function adaptPandocLayoutToTemplateAsset(layout: PandocLayoutTemplate): TemplateAsset {
     return {
         id: `${layout.id}::asset`,
         source: getTemplateSource(layout),

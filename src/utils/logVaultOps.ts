@@ -3,24 +3,24 @@ import { confirmWithErtModal } from '../modals/ErtConfirmModal';
 import { resolveRecoverSnapshotsRoot } from '../ai/log';
 import { t } from '../i18n';
 
-export interface SnapshotFrontmatterFieldsOptions {
+interface SnapshotFrontmatterFieldsOptions {
     operation: string;
     fields?: string[];
     selectFields?: (frontmatter: Record<string, unknown>, file: TFile) => Record<string, unknown>;
     meta?: Record<string, unknown>;
 }
 
-export interface SnapshotFileBeforeOverwriteOptions {
+interface SnapshotFileBeforeOverwriteOptions {
     operation: string;
     meta?: Record<string, unknown>;
 }
 
-export interface DeletionSnapshotPreviewDetail {
+interface DeletionSnapshotPreviewDetail {
     fields: string[];
     values: Record<string, unknown>;
 }
 
-export interface WriteDeletionSnapshotOptions {
+interface WriteDeletionSnapshotOptions {
     /** Display name of the note type being pruned, e.g. 'Beat', 'Backdrop', 'Scene'. */
     noteType: string;
     operation: 'delete_advanced';
@@ -28,12 +28,12 @@ export interface WriteDeletionSnapshotOptions {
     scopeSummary: string;
 }
 
-export interface ManagedOutputOverwriteCheckOptions {
+interface ManagedOutputOverwriteCheckOptions {
     managedMarkers?: string[];
     isManagedContent?: (content: string, file: TFile) => boolean;
 }
 
-export interface ManagedOutputWriteOptions extends ManagedOutputOverwriteCheckOptions {
+interface ManagedOutputWriteOptions extends ManagedOutputOverwriteCheckOptions {
     operation: string;
     managedMarker?: string;
     unmanagedOverwritePrompt?: string | ((file: TFile) => string);
@@ -41,7 +41,7 @@ export interface ManagedOutputWriteOptions extends ManagedOutputOverwriteCheckOp
     meta?: Record<string, unknown>;
 }
 
-export interface ManagedOutputWriteResult {
+interface ManagedOutputWriteResult {
     path: string;
     created: boolean;
     overwritten: boolean;
@@ -167,7 +167,7 @@ export async function snapshotFrontmatterFields(
     }, { operation: options.operation });
 }
 
-export async function snapshotFileBeforeOverwrite(
+async function snapshotFileBeforeOverwrite(
     app: App,
     file: TFile,
     options: SnapshotFileBeforeOverwriteOptions
@@ -248,7 +248,7 @@ export async function writeDeletionSnapshot(
     return snapshotPath;
 }
 
-export async function canOverwriteManagedOutput(
+async function canOverwriteManagedOutput(
     app: App,
     file: TFile,
     options: ManagedOutputOverwriteCheckOptions = {}

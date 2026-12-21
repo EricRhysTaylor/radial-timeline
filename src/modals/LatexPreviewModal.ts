@@ -8,7 +8,7 @@ import { App, ButtonComponent, Modal, Notice } from 'obsidian';
 import { t } from '../i18n';
 import { createModalBar } from '../ui/modalBar';
 
-export interface LatexPreviewModalOptions {
+interface LatexPreviewModalOptions {
     latex: string;
     title: string;
 }

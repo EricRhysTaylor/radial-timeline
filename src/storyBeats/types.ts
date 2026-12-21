@@ -1,8 +1,8 @@
 import type { TFile } from 'obsidian';
 
-export type BeatStructuralStatusKind = 'complete' | 'missing' | 'issue';
+type BeatStructuralStatusKind = 'complete' | 'missing' | 'issue';
 
-export type BeatStructuralIssueCode =
+type BeatStructuralIssueCode =
     | 'missing'
     | 'duplicate'
     | 'act_mismatch'

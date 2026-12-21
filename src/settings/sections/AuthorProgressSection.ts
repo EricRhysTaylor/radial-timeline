@@ -14,7 +14,7 @@ import { fitSelectToSelectedLabel } from '../selectSizing';
 import { docsUrl } from '../../utils/docsUrl';
 import { renderInstrumentHeader } from '../../ui/ErtModal';
 
-export interface AuthorProgressSectionProps {
+interface AuthorProgressSectionProps {
     app: App;
     plugin: RadialTimelinePlugin;
     containerEl: HTMLElement;

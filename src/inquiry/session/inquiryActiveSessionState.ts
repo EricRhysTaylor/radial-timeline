@@ -40,7 +40,7 @@ import type { InquiryResult, InquiryState, InquiryZone } from '../state';
  *     is always written as a unit — never one without the others.
  */
 
-export type InquiryActiveSessionCacheStatus = 'fresh' | 'stale' | 'missing';
+type InquiryActiveSessionCacheStatus = 'fresh' | 'stale' | 'missing';
 
 /**
  * The subset of `InquiryState` whose writes this controller owns. Kept as
@@ -65,7 +65,7 @@ export interface ActiveSessionStateHost {
     readonly state: InquiryActiveSessionFields;
 }
 
-export interface AdoptActiveSessionInput {
+interface AdoptActiveSessionInput {
     /**
      * Session key. Matches `InquiryState.activeSessionId` which is
      * `string | undefined`; callers (notably `applySession`) accept session

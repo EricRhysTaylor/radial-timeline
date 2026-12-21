@@ -4,7 +4,7 @@ import { getActiveBook } from './books';
 import { normalizeBeatSetEdits } from '../storyBeats/beatSetEdits';
 
 export const DEFAULT_CUSTOM_BEAT_SYSTEM_ID = 'default';
-export const DEFAULT_CUSTOM_BEAT_SYSTEM_NAME = 'Custom';
+const DEFAULT_CUSTOM_BEAT_SYSTEM_NAME = 'Custom';
 const DEFAULT_CUSTOM_CREATED_AT = '1970-01-01T00:00:00.000Z';
 
 function normalizeBeatDefinition(beat: BeatDefinition): BeatDefinition {
@@ -33,7 +33,7 @@ export function getCustomBeatConfigKey(customBeatSystemId: string | undefined): 
     return `custom:${normalizedId}`;
 }
 
-export function getSavedBeatSystems(settings: Pick<RadialTimelineSettings, 'savedBeatSystems'>): SavedBeatSystem[] {
+function getSavedBeatSystems(settings: Pick<RadialTimelineSettings, 'savedBeatSystems'>): SavedBeatSystem[] {
     return Array.isArray(settings.savedBeatSystems) ? settings.savedBeatSystems : [];
 }
 

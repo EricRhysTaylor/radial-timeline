@@ -10,7 +10,7 @@ export interface PromotionAnchorOption {
     label: string;
 }
 
-export interface PromotionChoice {
+interface PromotionChoice {
     advanced: boolean;
     /** Number the note after this scene; null keeps its current name. */
     anchorPath: string | null;
@@ -18,7 +18,7 @@ export interface PromotionChoice {
     title: string | null;
 }
 
-export interface PromoteToSceneModalOptions {
+interface PromoteToSceneModalOptions {
     advancedDefault: boolean;
     /** Book title, or a "several books" label when the plan spans books. */
     bookLabel: string;

@@ -5,7 +5,7 @@ import { cleanEvidenceBody } from '../../inquiry/utils/evidenceCleaning';
 import { countWords } from '../../utils/text';
 import { sceneSourceRevision, type SceneSourceSnapshot } from '../../sceneAnalysis/data';
 
-export interface GossamerEvidenceDocument {
+interface GossamerEvidenceDocument {
     text: string;
     totalScenes: number;
     includedScenes: number;

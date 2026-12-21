@@ -75,7 +75,7 @@ function getInitialBeatIndex(anchorDate: Date, presetId: PatternPresetId): numbe
 // Main Pattern Sync Function
 // ============================================================================
 
-export interface PatternSyncOptions {
+interface PatternSyncOptions {
     /** Where the pattern starts when no scene in the book has a date. Unused once any scene has one. */
     anchorWhen: Date;
 

@@ -127,7 +127,7 @@ function formatThousands(value: number): string {
     return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-export interface WordTitlePageOptions {
+interface WordTitlePageOptions {
     /** Lines for the top-left corner, in order. Blank lines are dropped. */
     contactLines: string[];
     wordCount: number;

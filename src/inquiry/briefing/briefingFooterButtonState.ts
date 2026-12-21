@@ -19,7 +19,7 @@ export interface BriefingFooterStateInput {
     purgeAvailable: boolean;
 }
 
-export interface BriefingFooterButtonState {
+interface BriefingFooterButtonState {
     clearDisabled: boolean;
     clearInert: boolean;
     resetDisabled: boolean;

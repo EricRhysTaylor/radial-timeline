@@ -69,29 +69,29 @@ export function formatCacheStatusLine(usage?: TokenUsage | null): string {
     return 'none — no provider cache read or write on this run';
 }
 
-export type AiLogFeature = 'Inquiry' | 'Pulse' | 'Synopsis' | 'Gossamer';
+type AiLogFeature = 'Inquiry' | 'Pulse' | 'Synopsis' | 'Gossamer';
 export type AiLogStatus = 'success' | 'error' | 'simulated';
 
-export type AiLogRequest = {
+type AiLogRequest = {
     systemPrompt?: string | null;
     userPrompt?: string | null;
     evidenceText?: string | null;
     requestPayload?: unknown;
 };
 
-export type AiLogResponse = {
+type AiLogResponse = {
     rawResponse?: unknown;
     assistantContent?: string | null;
     parsedOutput?: unknown;
 };
 
-export type AiLogNotes = {
+type AiLogNotes = {
     sanitizationSteps?: string[];
     retryAttempts?: number;
     schemaWarnings?: string[];
 };
 
-export type AiLogEnvelope = {
+type AiLogEnvelope = {
     title: string;
     metadata: {
         feature: AiLogFeature;
@@ -114,7 +114,7 @@ export type AiLogEnvelope = {
     derivedSummary?: string | null;
 };
 
-export type SummaryLogEnvelope = {
+type SummaryLogEnvelope = {
     title: string;
     feature: AiLogFeature;
     scopeTarget?: string | null;
@@ -136,7 +136,7 @@ export type SummaryLogEnvelope = {
     retryAttempts?: number;
 };
 
-export type UsageCostBreakdown = {
+type UsageCostBreakdown = {
     inputTokens?: number;
     outputTokens?: number;
     rawInputTokens?: number;
@@ -187,7 +187,7 @@ export function buildUsageCostBreakdown(
     return estimateUsageCost(pricingProvider, modelId, usage, cacheProvenance, ANTHROPIC_REQUESTED_CACHE_TTL);
 }
 
-export interface LogCostEstimateInput {
+interface LogCostEstimateInput {
     executionInputTokens: number;
     expectedOutputTokens: number;
     expectedPasses: number;
@@ -365,7 +365,7 @@ export function formatLogTimestamp(date: Date, options?: { includeSeconds?: bool
     return `${month} ${day} ${year} @ ${hours}.${minuteText}${secondText}${am ? 'am' : 'pm'}`;
 }
 
-export function formatLocalAndIso(date?: Date | null): string {
+function formatLocalAndIso(date?: Date | null): string {
     if (!date || !Number.isFinite(date.getTime())) return 'unknown';
     const local = formatLogTimestamp(date, { includeSeconds: true });
     return `${local} (${date.toISOString()})`;
@@ -633,7 +633,7 @@ export function resolveInquiryLogsRoot(): string {
     return normalizePath(`${DEFAULT_LOGS_ROOT}/${INQUIRY_LOGS_FOLDER_NAME}`);
 }
 
-export function resolveInquiryContentLogsRoot(): string {
+function resolveInquiryContentLogsRoot(): string {
     return normalizePath(`${resolveInquiryLogsRoot()}/${CONTENT_LOGS_FOLDER_NAME}`);
 }
 

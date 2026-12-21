@@ -18,7 +18,7 @@ import { normalizeMatterClassValue, parseMatterMetaFromFrontmatter } from '../ut
 import { parseBookMetaFromFrontmatter } from '../services/PublishingValidationService';
 import { compareNatural } from '../utils/prefixOrder';
 
-export interface ActiveBookMetaStatus {
+interface ActiveBookMetaStatus {
     found: boolean;
     path?: string;
     warning?: string;
@@ -41,7 +41,7 @@ export function bookPublishTitle(plugin: RadialTimelinePlugin, book: { sourceFol
 }
 
 /** The first `Class: BookMeta` note (by path) inside a book's source folder. */
-export function getBookMetaStatus(plugin: RadialTimelinePlugin, folder: string): ActiveBookMetaStatus {
+function getBookMetaStatus(plugin: RadialTimelinePlugin, folder: string): ActiveBookMetaStatus {
     const sourceFolder = folder.trim();
     if (!sourceFolder) return { found: false, sourceFolder };
 

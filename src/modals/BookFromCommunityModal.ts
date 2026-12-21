@@ -47,7 +47,7 @@ import { ERT_CLASSES } from '../ui/classes';
 import { ErtModal } from '../ui/ErtModal';
 import { getOverlappingBook } from '../utils/books';
 
-export interface BookFromCommunityOptions {
+interface BookFromCommunityOptions {
     /** The card or the link: called when the book was made, or its record changed. */
     onChanged?: () => void;
 }

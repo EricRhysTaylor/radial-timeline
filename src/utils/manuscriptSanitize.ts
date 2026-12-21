@@ -1,7 +1,7 @@
 import type { ManuscriptExportCleanupOptions } from '../types';
 import { MARKDOWN_FENCE_OPEN_PATTERN as CODE_FENCE_PATTERN, isClosingMarkdownFence as isClosingFence } from './markdownFence';
 
-export type ManuscriptCleanupFormat = 'markdown' | 'pdf';
+type ManuscriptCleanupFormat = 'markdown' | 'pdf';
 
 /**
  * Single source of truth for which cleanup posture an output format gets.

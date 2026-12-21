@@ -27,7 +27,7 @@ export interface NarrativeRuntimeEntry {
 }
 
 /** A perimeter tick for the runtime view; labelled ticks carry the cumulative runtime. */
-export interface NarrativeRuntimeTick {
+interface NarrativeRuntimeTick {
     angle: number;
     label: string | null;
     isFirst?: boolean;

@@ -2,7 +2,7 @@ import type RadialTimelinePlugin from '../main';
 import { isStoryMapProvenance, rebaseStoryMapProvenance, type StoryMapProvenance } from './storyMapProvenance';
 
 /** A generation baseline travels with the Canvas, independent of local book IDs. */
-export type PortableStoryMap = { schemaVersion: 1; bookFolder: string; provenance: Omit<StoryMapProvenance, 'bookId'> };
+type PortableStoryMap = { schemaVersion: 1; bookFolder: string; provenance: Omit<StoryMapProvenance, 'bookId'> };
 export const storyMapSidecarPath = (canvasPath: string): string => `${canvasPath}.storymap.json`;
 
 export function portableStoryMap(record: StoryMapProvenance, bookFolder: string): PortableStoryMap {

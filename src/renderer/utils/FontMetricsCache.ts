@@ -21,7 +21,7 @@ import {
     BEAT_LABEL_LETTER_SPACING_EM
 } from '../layout/LayoutConstants';
 
-export interface FontMetricsCacheConfig {
+interface FontMetricsCacheConfig {
     fontFamily: string;
     fontSize: number;
     fontWeight: string | number;
@@ -65,7 +65,7 @@ function ensureBeatLabelCache(fontSize: number): void {
  * Initialize the number square metrics cache.
  * Always measures at base font size - scaling is applied when retrieving widths.
  */
-export function ensureNumberSquareCache(fontScale: number = 1): void {
+function ensureNumberSquareCache(fontScale: number = 1): void {
     // Only need to measure once at base scale
     if (numberSquareCache) {
         return;

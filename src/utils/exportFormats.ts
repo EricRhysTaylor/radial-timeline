@@ -187,7 +187,7 @@ function getManuscriptPresetAcronym(preset: ManuscriptPreset): string {
     }
 }
 
-export function generateFriendlyTimestamp(): string {
+function generateFriendlyTimestamp(): string {
     const now = new Date();
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const month = months[now.getMonth()];
@@ -199,7 +199,7 @@ export function generateFriendlyTimestamp(): string {
     return `${month} ${day} @ ${hour12}.${minutes}${ampm}`;
 }
 
-export interface ExportFilenameOptions {
+interface ExportFilenameOptions {
     exportType: ExportType;
     order: ManuscriptOrder;
     subplotFilter?: string;
@@ -259,7 +259,7 @@ export function buildExportFilename(options: ExportFilenameOptions): string {
     }
 }
 
-export interface PandocOptions {
+interface PandocOptions {
     /** Finish local Word review comments before atomic publication. */
     transformDocx?: (bytes: Uint8Array) => Uint8Array;
     targetFormat: 'pdf' | 'docx';
@@ -291,7 +291,7 @@ export interface PandocOptions {
     metadata?: Record<string, string | undefined>;
 }
 
-export interface OutlineExportResult {
+interface OutlineExportResult {
     text: string;
     extension: 'md' | 'csv' | 'json';
     label: string;
@@ -403,16 +403,16 @@ function getPandocSubprocessEnv(): NodeJS.ProcessEnv {
     return env;
 }
 
-export type PdfEngine = 'pdflatex' | 'xelatex' | 'lualatex';
+type PdfEngine = 'pdflatex' | 'xelatex' | 'lualatex';
 
-export interface PdfEngineSelection {
+interface PdfEngineSelection {
     engine: PdfEngine;
     path: string | null;
     available: Array<{ engine: PdfEngine; path: string }>;
     templateNeedsUnicode: boolean;
 }
 
-export interface TemplateFontDiagnostics {
+interface TemplateFontDiagnostics {
     usesFontspec: boolean;
     fontsEmbeddedInPdf: boolean;
     requiredFonts: string[];
@@ -792,11 +792,11 @@ export function getTemplateFontDiagnostics(templatePath?: string): TemplateFontD
 // an install hint suitable for surfacing as an inline link in the modal's
 // Export Checks panel.
 
-export type FontDiagnosticState = 'ok' | 'missing-system' | 'missing-bundled';
+type FontDiagnosticState = 'ok' | 'missing-system' | 'missing-bundled';
 
-export type FontDiagnosticPlatform = 'mac' | 'win' | 'linux';
+type FontDiagnosticPlatform = 'mac' | 'win' | 'linux';
 
-export interface FontDiagnosticInstallHint {
+interface FontDiagnosticInstallHint {
     source: 'google-fonts' | 'ctan' | 'bundled';
     /** Primary download URL (any platform). */
     url?: string;

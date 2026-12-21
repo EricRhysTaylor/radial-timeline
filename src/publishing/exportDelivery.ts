@@ -11,7 +11,7 @@ import { clampSplitParts } from '../utils/exportProfileModel';
 import { t } from '../i18n';
 
 export type DeliveryFormat = 'pdf' | 'docx' | 'markdown' | 'csv' | 'json';
-export interface DeliveryFile {
+interface DeliveryFile {
     path: string; primary: boolean; available: boolean; bytes: number;
     sha256?: string; pages?: number; error?: string; modifiedAfterExport?: boolean; reviewedSha256?: string;
 }

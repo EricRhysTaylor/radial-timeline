@@ -51,16 +51,16 @@ function getBuiltinItemId(systemName: string): string {
     return BUILTIN_SOURCE_IDS[systemName] ?? `builtin:${systemName.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`;
 }
 
-export function isStarterBeatSetId(id: string | undefined): boolean {
+function isStarterBeatSetId(id: string | undefined): boolean {
     if (!id) return false;
     return STARTER_BEAT_SETS.some((entry) => entry.id === id);
 }
 
-export function isWorkspaceBeatSystemId(id: string | undefined): boolean {
+function isWorkspaceBeatSystemId(id: string | undefined): boolean {
     return typeof id === 'string' && id.startsWith('workspace:');
 }
 
-export function getBlankBeatLibraryItem(): BeatLibraryItem {
+function getBlankBeatLibraryItem(): BeatLibraryItem {
     return {
         id: BLANK_LIBRARY_ITEM_ID,
         kind: 'blank',

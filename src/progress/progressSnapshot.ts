@@ -4,7 +4,7 @@ import { STAGE_ORDER, type Stage, type Status } from '../utils/constants';
 import { isOverdueDateString } from '../utils/date';
 import { normalizeStatus } from '../utils/text';
 
-export interface ProgressScene {
+interface ProgressScene {
     item: TimelineItem;
     key: string;
     stage: Stage;
@@ -23,7 +23,7 @@ export interface ProgressStageState {
     isComplete: boolean;
 }
 
-export interface ProgressSnapshot {
+interface ProgressSnapshot {
     scenes: ProgressScene[];
     totalScenes: number;
     gridCounts: Record<Stage, Record<Status, number>>;
@@ -43,11 +43,11 @@ export function isCompleteStatus(raw: unknown): boolean {
     return normalizeStatus(raw) === 'Completed';
 }
 
-export function getProgressSceneKey(scene: TimelineItem, index: number): string {
+function getProgressSceneKey(scene: TimelineItem, index: number): string {
     return scene.path?.trim() || `${scene.title ?? 'scene'}::${scene.number ?? ''}::${index}`;
 }
 
-export function getProgressStatus(scene: TimelineItem): Status {
+function getProgressStatus(scene: TimelineItem): Status {
     const normalized = normalizeStatus(scene.status);
     if (normalized === 'Completed') return 'Completed';
     if (scene.due && isOverdueDateString(scene.due)) return 'Due';
@@ -55,7 +55,7 @@ export function getProgressStatus(scene: TimelineItem): Status {
     return 'Todo';
 }
 
-export function getUniqueProgressScenes(scenes: TimelineItem[]): ProgressScene[] {
+function getUniqueProgressScenes(scenes: TimelineItem[]): ProgressScene[] {
     const seen = new Set<string>();
     const unique: ProgressScene[] = [];
 
@@ -79,7 +79,7 @@ export function getUniqueProgressScenes(scenes: TimelineItem[]): ProgressScene[]
     return unique;
 }
 
-export function hasSceneClearedStage(scene: ProgressScene, stage: Stage): boolean {
+function hasSceneClearedStage(scene: ProgressScene, stage: Stage): boolean {
     const targetIndex = STAGE_ORDER.indexOf(stage);
     return scene.stageIndex > targetIndex || (scene.stageIndex === targetIndex && scene.isComplete);
 }

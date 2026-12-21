@@ -6,9 +6,9 @@ import { isBeatNote } from '../../utils/sceneHelpers';
 import { STAGE_ORDER } from '../../utils/constants';
 import { isCompleteStatus, normalizePublishStage } from '../../progress/progressSnapshot';
 
-export type AprResolvedProgressMode = NonNullable<AuthorProgressDefaults['aprProgressMode']>;
+type AprResolvedProgressMode = NonNullable<AuthorProgressDefaults['aprProgressMode']>;
 
-export type AprStageBreakdown = Record<AprTrackedStage, number>;
+type AprStageBreakdown = Record<AprTrackedStage, number>;
 
 export interface AprResolvedProgressState {
     mode: AprResolvedProgressMode;

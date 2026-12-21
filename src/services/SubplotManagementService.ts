@@ -19,7 +19,7 @@ export interface SubplotStats {
     count: number;
 }
 
-export interface SubplotRenameResult {
+interface SubplotRenameResult {
     renamed: number;
     /** Scene files that could not be updated; their Subplot still has the old name. */
     failed: string[];

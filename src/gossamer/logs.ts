@@ -55,11 +55,11 @@ export async function ensureGossamerContentLogFolder(app: App): Promise<TFolder 
     return ensureGossamerContentLogsRoot(app.vault);
 }
 
-export function resolveGossamerArchiveFolder(): string {
+function resolveGossamerArchiveFolder(): string {
     return resolveGossamerArchiveRoot();
 }
 
-export async function ensureGossamerArchiveFolder(app: App): Promise<TFolder | null> {
+async function ensureGossamerArchiveFolder(app: App): Promise<TFolder | null> {
     return ensureGossamerArchiveRoot(app.vault);
 }
 

@@ -228,7 +228,7 @@ async function confirmStarterPublishingSetup(app: App): Promise<boolean> {
 const SHOW_SCREENPLAY_LAYOUT_CATEGORY = false;
 const SHOW_PODCAST_LAYOUT_CATEGORY = false;
 
-export interface PublishSectionParams {
+interface PublishSectionParams {
     app: App;
     plugin: RadialTimelinePlugin;
     containerEl: HTMLElement;

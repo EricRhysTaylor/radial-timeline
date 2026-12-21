@@ -11,7 +11,7 @@ import type { AIProviderId, AiSettingsV1 } from '../types';
 import { looksLikeRawApiKey } from './rawKeyShape';
 import { getSecret, isSecretStorageAvailable, setSecret } from './secretStorage';
 
-export type CredentialProvider = AIProviderId;
+type CredentialProvider = AIProviderId;
 
 const CREDENTIAL_PROVIDERS: CredentialSecretProvider[] = ['openai', 'anthropic', 'google', 'ollama'];
 
@@ -96,7 +96,7 @@ export async function getCredential(
     return '';
 }
 
-export interface KeyMigrationResult {
+interface KeyMigrationResult {
     migratedProviders: CredentialSecretProvider[];
     skippedProviders: CredentialSecretProvider[];
     warnings: string[];

@@ -13,7 +13,7 @@
 import type { ManuscriptModel, ManuscriptScene } from './manuscriptModel';
 
 /** A detected top-level division of the manuscript (a book/chapter). */
-export interface DetectedDivision {
+interface DetectedDivision {
   /** Heading text, normalized (e.g. "Book IV"), or null for an undivided file. */
   title: string | null;
   /** The division's prose (its argument line + text), divisions' headings removed. */

@@ -27,7 +27,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const PLUS_WIDTH_RATIO = 0.3;
 const PLUS_MAX_RADIUS = 22;
 
-export interface PlaceholderRingViewAdapter {
+interface PlaceholderRingViewAdapter {
     plugin: RadialTimelinePlugin;
     renderScope: {
         registerDomEvent: (el: HTMLElement, event: string, handler: (ev: Event) => void) => void;

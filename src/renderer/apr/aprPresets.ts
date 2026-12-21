@@ -13,7 +13,7 @@ export type AprSize = 'small' | 'medium' | 'large';
 
 export type AprExportQuality = 'standard' | 'ultra' | 'print';
 
-export type AprPresetKey = 'sm150' | 'md300' | 'lg450';
+type AprPresetKey = 'sm150' | 'md300' | 'lg450';
 
 export type AprPreset = {
     key: AprPresetKey;
@@ -27,7 +27,7 @@ export type AprPreset = {
 // Note: `density` is intentionally omitted on standard presets. The aprLayout formula
 // (patternScale = outerPx / 600) derives a consistent per-cell pattern density across
 // previews and exports. Override `density` only for one-off custom presets.
-export const APR_PRESETS: Record<AprPresetKey, AprPreset> = {
+const APR_PRESETS: Record<AprPresetKey, AprPreset> = {
     sm150: {
         key: 'sm150',
         outerPx: 150,
@@ -48,14 +48,14 @@ export const APR_PRESETS: Record<AprPresetKey, AprPreset> = {
     },
 } as const;
 
-export const APR_SIZE_TO_PRESET: Record<AprSize, AprPresetKey> = {
+const APR_SIZE_TO_PRESET: Record<AprSize, AprPresetKey> = {
     small: 'sm150',
     medium: 'md300',
     large: 'lg450',
 };
 
 /** Export quality → output pixel dimensions. */
-export const APR_EXPORT_PX: Record<AprExportQuality, number> = {
+const APR_EXPORT_PX: Record<AprExportQuality, number> = {
     standard: 1200,
     ultra: 2400,
     print: 4800,

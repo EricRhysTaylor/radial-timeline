@@ -36,7 +36,7 @@ import { SHARED_PART_FIELD_KEY } from './timelineParts';
  * it is deliberately *not* extended here.
  */
 
-export interface OptionalManagedKeyDefinition {
+interface OptionalManagedKeyDefinition {
     key: string;
     /**
      * Preferred canonical position: the registry places this key immediately

@@ -55,7 +55,7 @@ import {
 } from './communityShareClient';
 import { COMMUNITY_BOOK_TRANSFER_SCHEMA_VERSION, bookTransferFor, normalizeCommunityShareSettings } from './communityShareSettings';
 
-export interface BookTransferVault {
+interface BookTransferVault {
     /**
      * Anything at this path in the vault or on disk, under any spelling a file
      * system that ignores case, or Windows, treats as the same.
@@ -72,12 +72,12 @@ export interface BookTransferVault {
     notesIn(folder: string): Promise<string[]>;
 }
 
-export interface BookTransferServer {
+interface BookTransferServer {
     done(transferId: string, done: { pluginBookKey: string; sceneIds: string[]; drafts: readonly TransferDraftWritten[] }): Promise<BookTransferDone>;
     state(transferId: string): Promise<BookTransferState>;
 }
 
-export interface BookTransferStore {
+interface BookTransferStore {
     get(transferId: string): CommunityBookTransferRecord | undefined;
     put(transferId: string, record: CommunityBookTransferRecord): Promise<void>;
     remove(transferId: string): Promise<void>;
@@ -124,7 +124,7 @@ export type BookTransferProgress =
     | { step: 'checking' }
     | { step: 'telling' };
 
-export type BookTransferOutcome =
+type BookTransferOutcome =
     | { kind: 'done'; bookId: string; title: string; folder: string }
     | { kind: 'cancelled'; title: string; folder: string }
     /** Stopped on something the author can put right; Continue runs again from the record. */

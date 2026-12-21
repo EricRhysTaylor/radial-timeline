@@ -5,7 +5,7 @@ import { PULSE_UPDATE_KEYS, recordPulseUpdated } from './data';
 import type { Triplet } from './TripletBuilder';
 import type { SceneData, PulseLines } from './types';
 
-export const PULSE_REVIEW_WARNING_FIELD = 'Pulse Review Warning';
+const PULSE_REVIEW_WARNING_FIELD = 'Pulse Review Warning';
 const PULSE_REVIEW_WARNING_KEYS = [
   PULSE_REVIEW_WARNING_FIELD,
   'PulseReviewWarning',

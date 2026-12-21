@@ -6,7 +6,9 @@ import { describe, expect, it } from 'vitest';
 describe('writing session timer font loading', () => {
     const readTimelineCss = () => readFileSync(resolve(process.cwd(), 'src/styles/timeline.css'), 'utf8');
     const readIndicatorsCss = () => readFileSync(resolve(process.cwd(), 'src/styles/indicators.css'), 'utf8');
-    const readTimelineViewSource = () => readFileSync(resolve(process.cwd(), 'src/view/TimeLineView.ts'), 'utf8');
+    // The view and the session-panel wording it draws from (writingSessionDisplay).
+    const readTimelineViewSource = () => ['src/view/TimeLineView.ts', 'src/view/writingSessionDisplay.ts']
+        .map(path => readFileSync(resolve(process.cwd(), path), 'utf8')).join('\n');
     const readRuleBlock = (css: string, selector: string): string => {
         const start = css.indexOf(selector);
         if (start === -1) return '';
@@ -178,7 +180,7 @@ describe('writing session timer font loading', () => {
         expect(timelineViewSource).toContain("'play', t('ui.timeLineView.continue')");
         expect(timelineViewSource).toContain("'trash-2', t('common.cancel')");
         expect(timelineViewSource).toContain("return t('ui.timeLineView.saveSessionPrompt', { details })");
-        expect(timelineViewSource).toContain('const countdownElapsedMs = this.getCountdownSegmentElapsedMs(active, elapsedMs)');
+        expect(timelineViewSource).toContain('const countdownElapsedMs = getCountdownSegmentElapsedMs(active, elapsedMs)');
         expect(timelineViewSource).toContain('await service.continueCountdown()');
         expect(timelineViewSource).toContain('is-save-ready');
         const saveReady = readRuleBlock(timelineCss, '.ert-timeline-session-panel__primary.is-save-ready {');

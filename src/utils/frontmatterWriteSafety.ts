@@ -3,21 +3,21 @@ import type { CanonicalAliasConflict } from './frontmatter';
 import { findCanonicalAliasConflicts } from './frontmatter';
 import { extractBodyAfterFrontmatter } from './frontmatterDocument';
 
-export interface FrontmatterRewriteInfo {
+interface FrontmatterRewriteInfo {
     exists?: boolean;
     frontmatter?: string;
     to?: number;
     position?: { end?: { offset?: number } };
 }
 
-export interface PreparedFrontmatterRewrite {
+interface PreparedFrontmatterRewrite {
     info: FrontmatterRewriteInfo;
     parsed: Record<string, unknown>;
     body: string;
     aliasConflicts: CanonicalAliasConflict[];
 }
 
-export interface FrontmatterRewriteVerification {
+interface FrontmatterRewriteVerification {
     ok: boolean;
     reason?: string;
     parsed?: Record<string, unknown>;

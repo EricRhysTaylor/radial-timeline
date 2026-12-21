@@ -77,7 +77,7 @@ export const RESERVED_OBSIDIAN_KEYS = new Set(['position', 'cssclasses', 'tags',
 // ─── Template parts — single source of truth ───────────────────────────
 
 /** Resolved template strings for a note type. */
-export interface TemplateParts {
+interface TemplateParts {
     /** Raw base template string (placeholders intact). */
     base: string;
     /** Raw advanced template string (placeholders intact, empty if none). */

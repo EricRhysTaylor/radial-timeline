@@ -23,7 +23,7 @@ export const SHARED_PART_FIELD_KEY = 'Part';
  * `readSharedChapterTitle` makes safely for chapters (which are always titled)
  * and which must not be repeated here.
  */
-export interface PartMarker {
+interface PartMarker {
     titled: boolean;
     title?: string;
 }

@@ -5,7 +5,7 @@ import { setAccessibleLabel } from '../utils/domTooltip';
 import { t } from '../i18n';
 import { createModalBar } from '../ui/modalBar';
 
-export type RtNoteFamilyId = 'scene' | 'manuscript-matter' | 'story-world';
+type RtNoteFamilyId = 'scene' | 'manuscript-matter' | 'story-world';
 export type RtNoteSubtypeId =
     | 'basic-scene'
     | 'advanced-scene'

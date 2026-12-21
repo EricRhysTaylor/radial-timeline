@@ -68,7 +68,7 @@ type CanonicalGossamerExecutionEstimateParams = {
     promptText: string;
 };
 
-export interface InquiryTokenEstimate {
+interface InquiryTokenEstimate {
     corpus: RTCorpusTokenEstimate;
     blockCount: number;
     evidenceMode: InquiryEvidenceMode;

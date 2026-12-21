@@ -353,7 +353,8 @@
   stroke-linejoin: round;
 }
 
-.ert-inquiry-minimap-tick-icon-inner {
+.ert-inquiry-minimap-tick-icon-inner,
+.ert-inquiry-cc-page-glyph-inner {
   transform-box: fill-box;
   transform-origin: center;
   transition: transform 160ms ease;
@@ -813,12 +814,6 @@
 
 .ert-inquiry-cc-page-glyph {
   pointer-events: none;
-}
-
-.ert-inquiry-cc-page-glyph-inner {
-  transform-box: fill-box;
-  transform-origin: center;
-  transition: transform 160ms ease;
 }
 
 .ert-inquiry-cc-page-fill {
@@ -1915,7 +1910,7 @@ body.rt-modal-open .ert-inquiry-svg {
 }
 
 .ert-inquiry-engine-guard {
-  margin-top: 10px;
+  margin-top: var(--ert-gap-cozy);
   padding: var(--ert-pad-xs) var(--ert-pad-cozy);
   border-radius: 12px;
   display: flex;
@@ -2000,7 +1995,7 @@ body.rt-modal-open .ert-inquiry-svg {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--ert-gap-tight);
-  margin-top: 6px;
+  margin-top: var(--ert-gap-tight);
 }
 
 .ert-inquiry-engine-pill {
@@ -2096,7 +2091,7 @@ body.rt-modal-open .ert-inquiry-svg {
   display: flex;
   flex-direction: column;
   gap: var(--ert-gap-cozy);
-  margin-top: 10px;
+  margin-top: var(--ert-gap-cozy);
   /* Allow the recent-sessions list to scroll inside the panel rather than
      stretching the panel beyond the viewport. flex-1 + min-height:0 is the
      standard pattern for a scrollable child inside a column flex layout. */
@@ -2111,7 +2106,7 @@ body.rt-modal-open .ert-inquiry-svg {
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--text-faint);
-  padding-left: 2px;
+  padding-left: var(--ert-gap-2xs);
 }
 
 .ert-inquiry-briefing-group-list {
@@ -2123,7 +2118,7 @@ body.rt-modal-open .ert-inquiry-svg {
 .ert-inquiry-briefing-empty {
   font-size: 11px;
   color: var(--text-muted);
-  margin-top: 10px;
+  margin-top: var(--ert-gap-cozy);
 }
 
 .ert-inquiry-briefing-item {
@@ -2265,7 +2260,7 @@ body.rt-modal-open .ert-inquiry-svg {
 }
 
 .ert-inquiry-briefing-footer {
-  margin-top: 12px;
+  margin-top: var(--ert-pad-sm);
   display: flex;
   flex-direction: column;
   gap: var(--ert-gap-sm);
@@ -2329,8 +2324,8 @@ body.rt-modal-open .ert-inquiry-svg {
 }
 
 .ert-inquiry-briefing-session-state {
-  margin-top: 4px;
-  padding-top: 10px;
+  margin-top: var(--ert-gap-xs);
+  padding-top: var(--ert-gap-cozy);
   border-top: 1px solid var(--background-modifier-border);
   display: flex;
   flex-direction: column;
@@ -2409,20 +2404,20 @@ body.rt-modal-open .ert-inquiry-svg {
   font-size: 12px;
   color: var(--text-muted);
   line-height: 1.5;
-  margin-top: 8px;
+  margin-top: var(--ert-pad-xs);
 }
 
 .ert-inquiry-purge-warning {
   font-size: 13px;
   font-weight: 700;
   color: var(--text-normal);
-  margin-top: 12px;
+  margin-top: var(--ert-pad-sm);
 }
 
 .ert-inquiry-purge-list-container {
   max-height: 200px;
   overflow-y: auto;
-  margin-top: 10px;
+  margin-top: var(--ert-gap-cozy);
   padding: var(--ert-pad-xs) var(--ert-pad-sm);
   background: var(--background-secondary);
   border-radius: 8px;
@@ -2479,14 +2474,14 @@ body.rt-modal-open .ert-inquiry-svg {
 }
 
 .ert-inquiry-cancel-modal .ert-modal-header {
-  margin-bottom: 8px;
+  margin-bottom: var(--ert-pad-xs);
 }
 
 .ert-inquiry-cancel-modal-estimate {
   font-size: 13px;
   color: var(--text-normal);
   line-height: 1.45;
-  margin-bottom: 6px;
+  margin-bottom: var(--ert-gap-tight);
 }
 
 .ert-inquiry-cancel-modal-copy {
@@ -2744,7 +2739,8 @@ body.rt-modal-open .ert-inquiry-svg {
   gap: var(--size-4-2);
 }
 
-.ert-ui :is(.ert-settings-inquiry-toolbar, .ert-settings-inquiry-footer) {
+.ert-ui :is(.ert-settings-inquiry-toolbar, .ert-settings-inquiry-footer),
+.ert-ui .ert-settings-inquiry-chipBar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -2803,7 +2799,7 @@ body.rt-modal-open .ert-inquiry-svg {
 
 .ert-settings-inquiry-prompt-row .ert-drag-handle,
 .ert-settings-inquiry-prompt-row .ert-settings-inquiry-index {
-  margin-top: 2px;
+  margin-top: var(--ert-gap-2xs);
 }
 
 .ert-settings-inquiry-prompt-row.is-editing {
@@ -2822,7 +2818,7 @@ body.rt-modal-open .ert-inquiry-svg {
 }
 
 .ert-settings-inquiry-question .setting-item-description {
-  margin-top: 2px;
+  margin-top: var(--ert-gap-2xs);
 }
 
 .ert-ui.ert-scope--settings .ert-settings-inquiry-deleteBtn:disabled,
@@ -3100,7 +3096,7 @@ body.rt-modal-open .ert-inquiry-svg {
 
 .ert-ui .ert-settings-inquiry-disclosureLead .setting-item-description {
   margin: 0;
-  padding-inline-start: 20px;
+  padding-inline-start: var(--ert-gap-xl);
 }
 
 .ert-ui .ert-settings-inquiry-disclosureTitle {
@@ -3124,7 +3120,7 @@ body.rt-modal-open .ert-inquiry-svg {
   font-size: var(--font-ui-smaller);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  padding-top: 2px;
+  padding-top: var(--ert-gap-2xs);
 }
 
 .ert-ui .ert-settings-inquiry-disclosureBody {
@@ -3140,12 +3136,6 @@ body.rt-modal-open .ert-inquiry-svg {
 }
 
 /* Supporting material folder filter chips */
-.ert-ui .ert-settings-inquiry-chipBar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--size-4-2);
-}
 
 .ert-ui.ert-scope--settings .ert-settings-inquiry-root button.ert-settings-inquiry-chip:not(.ert-pillBtn):not(.ert-iconBtn) {
   display: inline-flex;
@@ -3357,7 +3347,7 @@ body.rt-modal-open .ert-inquiry-svg {
 
 .ert-ui .ert-settings-inquiry-tierIcon {
   display: inline-flex;
-  margin-top: 2px;
+  margin-top: var(--ert-gap-2xs);
   --icon-size: 16px;
 }
 
@@ -3393,7 +3383,7 @@ body.rt-modal-open .ert-inquiry-svg {
 .ert-ui .ert-settings-inquiry-tierDerived {
   color: var(--text-faint);
   font-size: var(--font-ui-smaller);
-  padding-block: 3px;
+  padding-block: var(--ert-card-space-xs);
 }
 
 .ert-ui.ert-scope--settings .ert-settings-inquiry-root input.ert-settings-inquiry-tierInput {

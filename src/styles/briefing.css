@@ -79,7 +79,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--size-4-6);
-  padding-bottom: 18px;
+  padding-bottom: var(--ert-gap-roomy);
   border-bottom: 1px solid var(--ert-briefing-line);
 }
 
@@ -145,7 +145,7 @@
 }
 
 .ert-briefing-brand-subline {
-  margin-top: 2px;
+  margin-top: var(--ert-gap-2xs);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 11px;
   color: var(--ert-briefing-muted);
@@ -290,7 +290,9 @@ button.ert-briefing-nav-link:is(:hover, :focus-visible) {
   padding: 68px 0 28px;
 }
 
-.ert-briefing-kicker {
+.ert-briefing-kicker,
+.ert-briefing-section-label,
+.ert-briefing-note-label {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 11px;
   font-weight: 700;
@@ -300,7 +302,7 @@ button.ert-briefing-nav-link:is(:hover, :focus-visible) {
 }
 
 .ert-briefing-context {
-  margin-top: 10px;
+  margin-top: var(--ert-gap-cozy);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 11px;
   font-weight: 700;
@@ -371,15 +373,6 @@ button.ert-briefing-nav-link:is(:hover, :focus-visible) {
   margin-top: 40px;
 }
 
-.ert-briefing-section-label {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--ert-briefing-subtle);
-}
-
 .ert-briefing-block {
   padding: var(--size-4-6) 0;
 }
@@ -389,11 +382,11 @@ button.ert-briefing-nav-link:is(:hover, :focus-visible) {
 }
 
 .ert-briefing-block--lead {
-  padding-top: 18px;
+  padding-top: var(--ert-gap-roomy);
 }
 
 .ert-briefing-summary-stack {
-  margin-top: 10px;
+  margin-top: var(--ert-gap-cozy);
 }
 
 .ert-briefing-summary-block + .ert-briefing-summary-block {
@@ -533,7 +526,7 @@ a.ert-briefing-scene-ref {
 }
 
 .ert-briefing-group-label {
-  margin-bottom: 2px;
+  margin-bottom: var(--ert-gap-2xs);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 11px;
   font-weight: 700;
@@ -554,7 +547,7 @@ a.ert-briefing-scene-ref {
 }
 
 .ert-briefing-finding-meta {
-  margin-top: 10px;
+  margin-top: var(--ert-gap-cozy);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 12px;
   line-height: 1.5;
@@ -567,7 +560,7 @@ a.ert-briefing-scene-ref {
 }
 
 .ert-briefing-stack {
-  margin-top: 10px;
+  margin-top: var(--ert-gap-cozy);
 }
 
 .ert-briefing-source-header {
@@ -615,7 +608,7 @@ a.ert-briefing-scene-ref {
 }
 
 .ert-briefing-source-excerpt {
-  margin-top: 14px;
+  margin-top: var(--ert-gap-loose);
   color: var(--ert-briefing-text);
 }
 
@@ -624,15 +617,6 @@ a.ert-briefing-scene-ref {
   align-items: center;
   gap: var(--size-4-2);
   margin-bottom: 12px;
-}
-
-.ert-briefing-note-label {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--ert-briefing-subtle);
 }
 
 .ert-briefing-note-link {
@@ -691,7 +675,7 @@ a.ert-briefing-scene-ref {
 }
 
 .ert-briefing-action-list li + li {
-  margin-top: 18px;
+  margin-top: var(--ert-gap-roomy);
 }
 
 .ert-briefing-action-item {

@@ -24,14 +24,28 @@ export function measureFunctions(text, filename = 'source.ts') {
  * Pure interpolation, generic joins and prose templates are excluded to avoid matching everything.
  */
 export function dynamicClassPatterns(text, filename = 'source.ts') {
-    const source = ts.createSourceFile(filename, text, ts.ScriptTarget.Latest, true);
+    return classEvidence(text, filename).patterns;
+}
+
+/** Gather literal tokens and possible class builders per file, ignoring comments and identifiers. */
+export function classEvidence(text, filename) {
+    const source = ts.createSourceFile(filename, text, ts.ScriptTarget.Latest, false);
+    const literals = new Set();
     const patterns = new Set();
     function visit(node) {
+        if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
+            for (const word of node.text.match(/[\w-]+/g) ?? []) literals.add(word);
+        }
+        if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken &&
+            ts.isStringLiteralLike(node.left)) {
+            const prefix = node.left.text.match(/(?:^|\s)([\w-]+-)$/)?.[1];
+            if (prefix) patterns.add(`^${prefix}[\\w-]+$`);
+        }
         if (ts.isTemplateExpression(node)) {
-            const literals = [node.head.text, ...node.templateSpans.map(span => span.literal.text)];
+            const fragments = [node.head.text, ...node.templateSpans.map(span => span.literal.text)];
             // Tokenize also inside multi-class strings and SVG attribute markup.
             // Interpolations remain opaque: this only establishes a possible producer.
-            for (const token of literals.join('@').match(/[\w@-]+/g) ?? []) {
+            for (const token of fragments.join('@').match(/[\w@-]+/g) ?? []) {
                 const fixed = token.replace(/@/g, '');
                 if (token.includes('@') && /[a-zA-Z]/.test(fixed) && fixed.includes('-')) {
                     patterns.add(`^${token.replace(/@/g, '[\\w-]+')}$`);
@@ -41,7 +55,7 @@ export function dynamicClassPatterns(text, filename = 'source.ts') {
         ts.forEachChild(node, visit);
     }
     visit(source);
-    return [...patterns].map(pattern => new RegExp(pattern));
+    return { literals, patterns: [...patterns].map(pattern => new RegExp(pattern)) };
 }
 
 /** Inspect each rule once, including grouped selectors and conditional blocks. */

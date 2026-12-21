@@ -2075,10 +2075,7 @@
 /* A lamp that is on reads lit in the badge's gold: a friend at their desk,
    and your own lamp while you share a session (that row is a disabled menu
    item, so its muted color and opacity are lifted here). */
-.ert-desk-lamps-row.is-lit {
-  color: var(--ert-community-gold);
-}
-
+.ert-desk-lamps-row.is-lit,
 .menu-item.ert-desk-lamps-item-lit .menu-item-icon {
   color: var(--ert-community-gold);
 }
@@ -2279,7 +2276,8 @@
 }
 
 .ert-goals-stat-card__log-chevron,
-.ert-session-log-list__empty-icon {
+.ert-session-log-list__empty-icon,
+.ert-timeline-session-panel__recent-header-icon {
   display: inline-flex;
   align-items: center;
   color: var(--text-faint);
@@ -2496,12 +2494,6 @@
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.05em;
-}
-
-.ert-timeline-session-panel__recent-header-icon {
-  display: inline-flex;
-  align-items: center;
-  color: var(--text-faint);
 }
 
 .ert-timeline-session-panel__recent-header-icon .svg-icon {

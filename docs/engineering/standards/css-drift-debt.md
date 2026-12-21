@@ -1,44 +1,71 @@
-# CSS Drift Debt — what the rt-legacy number actually means
+# Instrument Panel CSS closure audit
 
-The `rt-legacy` WARN count reported by `scripts/css-drift-check.mjs --maintenance`
-is **not** a backlog of work. Most of it is the renderer-SVG island, which is
-**permanently** `rt-*` by design (see
-[css-namespace-policy.md](css-namespace-policy.md) → "Renderer SVG island is
-permanent"). This doc records the split so the number is interpretable.
+Reviewed on December 21, 2026 against the branch at `402534e26`. This review covers the 46 stylesheets under `src/styles` in the plugin. The generated bundle is checked separately for structural problems. It contributes no extra warnings.
 
-## How the number is built
+## Decision
 
-- The check counts `rt-*` **selector openers** (a `{` rule), not unique class
-  names — one class styled in three rules counts as three.
-- It scans both the `src/styles/*.css` sources **and** the bundled `styles.css`,
-  so every source hit is counted roughly twice. The maintenance baseline total
-  therefore ≈ `2 × source hits`.
-- `apr-rt-*` branding and `--rt-*` variable references are **excluded** (they are
-  not legacy selectors). This was fixed 2026-06-12; it dropped the count from
-  1430 to 1349 with zero real selectors removed.
+Close the general pruning round. Keep the reviewed exceptions below. Reopen a specific family when its renderer, layout, host contract or design changes. Small identical declarations across unrelated components do not justify linking their styles.
 
-## Breakdown (source-only rule-hits, 2026-06-12)
+| Measure | Before closure | After closure |
+| --- | ---: | ---: |
+| Production CSS bytes, including comments and embedded assets | 1,358,369 | 1,355,217 |
+| Rules outside keyframes | 6,034 | 6,000 |
+| Selector entries outside keyframes | 7,031 | 7,026 |
+| Declarations outside keyframes | 17,767 | 17,637 |
+| Repeated declaration blocks of at least three properties | 82 | 61 |
+| Pixel spacing declarations, expanded coverage | 122 | 37 |
+| Hex color declarations outside custom properties | 25 | 25 |
+| Raw RGB or RGBA box shadows | 0 | 0 |
+| Rules with a legacy class | 370 | 370 |
+| Maintenance total, expanded coverage | 517 | 432 |
 
-| Bucket | Files | Hits | Status |
-|---|---|---:|---|
-| **Blessed island** | timeline, scenes, base, indicators, grid, drag, chronologue-* | **544** | Permanent. Not debt. Emitted into rendered SVG. |
-| **Migratable stragglers** | briefing.css (90), pulse.css (38) | **~128** | Real migration target. → 0 after Stage 3. |
+The earlier check counted seven spacing warnings. It missed 115 longhands such as `margin-top` and `padding-inline`. The new check reads CSS declarations, including nested rules and nonzero dimensions alongside zero values. The old baseline of 402 becomes 517 on unchanged input. Reusing fixed Instrument Panel steps removed 85 declarations from that count. The updated budget of 432 includes 30 longhands that were previously invisible.
 
-`base.css` is mixed (renderer primitives + welcome-view chrome + a few generic
-utilities). It is treated as island for now; its non-renderer utilities are a
-possible future cleanup, not current debt.
+## What remains
 
-## Backslide protection
+The [line-by-line report](../audits/css-drift-debt.md) gives the location of every warning. The [reviewed exceptions](../../../scripts/audit/css-exceptions.mjs) identify each allowed literal by stylesheet, selector, property and value, with reasons alongside the entries. Each reviewed occurrence can be used once.
 
-Files that have finished migrating off `rt-*` are listed under `rtCleanFiles` in
-[css-namespace-allowlist.json](../../../scripts/css-namespace-allowlist.json) and
-**hard-FAIL** on any `rt-*` selector (`rt-clean-backslide` rule). The global WARN
-ratchet alone cannot catch a per-file backslide, so this guard is what actually
-freezes migrated surfaces. When a file finishes migrating, add it to that list.
+- **37 spacing declarations.** Briefing uses print and reading margins on a standalone surface. Some controls reserve a fixed area for an arrow, close icon or slider thumb. Negative offsets align tab seams, portrait overlaps, clock tags and gutters. Canvas labels and the reading rail can render outside the panel token scope. Keep these dimensions until a replacement works in each host and density.
+- **25 hex declarations.** These include the three Gossamer range colors, SVG and theme fallbacks, Inquiry dossier blends, debug and running states, Briefing stale badges, Pulse progress gradients and export status fallbacks. None had an exact shared token with the same purpose and scope. The check counts declarations, so a gradient with two endpoints is one entry.
+- **370 legacy rules, 194 distinct names.** A grouped selector counts once. The [namespace policy](css-namespace-policy.md) preserves the renderer's SVG contract. New interface code uses `ert-*`.
 
-## Target state
+| Legacy use | Rules | Treatment |
+| --- | ---: | --- |
+| Wheel, scene, mode, timing, plot, drag and indicator rendering | 278 | Preserve renderer and interaction hooks, including the tooltip-active state on backdrop arcs. |
+| Character lanes and time references | 8 | Reuse the scene selection and dimming hooks shared with the renderer. |
+| Existing interface and shared host rules | 84 | 68 in base, 11 in Pulse, 4 in drag, 1 in Inquiry. Includes Welcome, Gossamer runs, tooltip placement, drag previews and modal state. Keep existing integrations. Migrate only with their producers. |
 
-When the stragglers reach 0, the residual `rt-legacy` count **is** the blessed
-island floor and should be read as "renderer SVG primitives," not "work
-remaining." Do not chase it to zero — renaming the renderer primitives changes
-the SVG contract for no functional gain.
+A mixed rule with a Welcome, tooltip, runs, drag-preview, loading, error or modal-open hook is counted in the interface row. The maintenance check rejects new legacy names per stylesheet even when the global count stays flat.
+
+## Class reachability
+
+Of 4,067 selector classes, 3,853 have a literal string match in production TypeScript, 193 have a [reviewed builder](../../../scripts/audit/css-producers.mjs) and 21 belong to Obsidian or CodeMirror. No unverified classes remain.
+
+The former dynamic list contained 196 names. Obsidian supplies `theme-light`, `is-readable-line-width` and `is-measuring`. The last is the native select measurement state. The other 193 were traced to variant families in their emitting files. The new scanner also recognizes string concatenation in the AI history bar and ignores comments. This moved `view-header-left` from a comment-only match to the host list.
+
+A source match is static evidence. It does not prove that every runtime combination occurs. In particular, a template with an unrestricted value can still match more states than a renderer emits. Check the owner and its allowed values before deleting a variant.
+
+## Cascade and visual checks
+
+The review grouped identical ordered declarations, compared repeated properties on individual selectors and checked compound state combinations against their emitters. Chapters and parts now share list styles. Modal and Settings pills share icons and labels. Other consolidations cover Briefing typography, Omnibus notices, status icons, timeline filters, loading and error surfaces, and the designer toolbar.
+
+The 61 remaining repeated groups with three or more declarations are small layout, truncation and control patterns. None contains more than four declarations. Combining them across independent surfaces would tie unrelated layouts together. Twelve differing property overrides remain on repeated top-level selectors. They distinguish AI history spacing and alignment, error color, synopsis clamping, Timetable backing padding and Studio typography or minimum height. Browser-specific progress pseudo-elements stay separate because a browser can discard an entire selector list when one entry is unsupported.
+
+Obsidian Test used a copied vault. Switching the before and after bundles on 188 selector fixtures in light and dark themes at normal and compact density produced 752 matching computed-style comparisons. Two representative panel screenshot pairs matched byte for byte. Coverage is limited to the fixtures, themes and host used for this comparison.
+
+## Keeping the audit closed
+
+The pull-request workflow and local push gates run the checks. To reproduce them in a task worktree, run the following commands.
+
+```sh
+CI=true npm run build
+node check-css-duplicates.mjs
+node scripts/css-drift-check.mjs --maintenance
+node scripts/audit/unused-css.mjs --check
+npm run test:quiet
+```
+
+- Keep new styles on the shared tokens available in their actual host. A literal change at the same warning count still needs review. Retire obsolete entries when removing a rule.
+- For a new dynamic variant, record its owner and finite suffixes. Add host classes only with evidence that the editor or Obsidian supplies them.
+- The build checks duplicate selector lists within a scope, empty rules, repeated declarations, adjacent identical multi-declaration blocks and direct token self-references. Tests ensure each source stylesheet is bundled once.
+- After a verified reduction, run `npm run css-drift -- --maintenance --update-baseline` and `node scripts/css-drift-report.mjs`. Review both diffs. Updating the counts cannot approve new literals or legacy names.

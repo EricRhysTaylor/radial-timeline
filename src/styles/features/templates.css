@@ -41,19 +41,6 @@
   gap: var(--ert-gap-sm);
 }
 
-.ert-ui.ert-scope--settings .ert-scene-properties-status {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  color: var(--text-faint);
-}
-
-.ert-ui.ert-scope--settings .ert-scene-properties-status svg {
-  width: 16px;
-  height: 16px;
-}
-
 .ert-ui.ert-scope--settings .ert-scene-properties-status--active {
   color: var(--text-success);
 }
@@ -105,7 +92,7 @@
 
 .ert-ui.ert-scope--settings .ert-scene-maintenance-section--cleanup,
 .ert-ui.ert-scope--settings .ert-scene-maintenance-section--results {
-  padding-top: 6px;
+  padding-top: var(--ert-gap-tight);
   border-top: 1px solid var(--background-modifier-border);
 }
 
@@ -382,8 +369,10 @@
 }
 
 .ert-ui.ert-scope--settings .ert-prop-row--header > .ert-prop-row__name,
-.ert-ui.ert-scope--settings .ert-prop-row--header > .ert-prop-row__value {
-  padding-left: 7px;
+.ert-ui.ert-scope--settings .ert-prop-row--header > .ert-prop-row__value,
+.ert-ui.ert-scope--settings .ert-prop-row__nameText,
+.ert-ui.ert-scope--settings .ert-prop-row__dash {
+  padding-left: var(--ert-card-space-md);
 }
 
 .ert-ui.ert-scope--settings .ert-prop-row__hover,
@@ -491,13 +480,11 @@
 }
 
 .ert-ui.ert-scope--settings .ert-prop-row__nameText {
-  padding-left: 7px;
   font-size: var(--font-ui-small);
   font-weight: var(--font-semibold);
 }
 
 .ert-ui.ert-scope--settings .ert-prop-row__dash {
-  padding-left: 7px;
   color: var(--text-faint);
   font-size: var(--font-ui-small);
 }

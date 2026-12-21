@@ -632,7 +632,7 @@
   gap: var(--ert-gap-sm);
   font: var(--font-ui-smaller)/1.4 var(--font-monospace);
   color: var(--text-muted);
-  margin-top: 4px;
+  margin-top: var(--ert-gap-xs);
 }
 
 .ert-manage-subplots-track {
@@ -1595,8 +1595,8 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 .ert-gossamer-footer .clickable-icon {
   height: auto;
   min-height: 32px;
-  padding-top: 6px;
-  padding-bottom: 6px;
+  padding-top: var(--ert-gap-tight);
+  padding-bottom: var(--ert-gap-tight);
   align-self: center;
 }
 

@@ -646,7 +646,8 @@ body.rt-modal-open .radial-timeline-container * {
 }
 
 /* Loading and Error Messages (Consolidated) */
-.rt-loading-message {
+.rt-loading-message,
+.rt-error-message {
   display: flex;
   justify-content: center;
   align-items: center;
@@ -659,15 +660,7 @@ body.rt-modal-open .radial-timeline-container * {
 }
 
 .rt-error-message {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  height: 100%;
-  width: 100%;
   color: var(--text-error);
-  font-size: 1.2em;
-  padding: var(--size-4-5);
-  text-align: center;
 }
 
 /* SVG Element Styles */

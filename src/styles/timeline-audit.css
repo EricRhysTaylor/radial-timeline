@@ -49,14 +49,16 @@
     font-weight: var(--font-semibold);
 }
 
-.ert-timeline-audit-ai-status {
+.ert-timeline-audit-ai-status,
+.ert-timeline-audit-row-reason {
     color: var(--text-muted);
     font-size: var(--font-ui-small);
     line-height: var(--line-height-tight);
 }
 
 .ert-timeline-audit-ai-controls,
-.ert-timeline-audit-ai-scope-choices {
+.ert-timeline-audit-ai-scope-choices,
+.ert-timeline-audit-filter-row {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -128,13 +130,6 @@
 /* ------------------------------------------------------------------------
  * Filter pills
  * ---------------------------------------------------------------------- */
-
-.ert-timeline-audit-filter-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--size-4-2);
-}
 
 .ert-timeline-audit-filter-pill.ert-is-active {
     border-color: var(--interactive-accent);
@@ -218,12 +213,6 @@
     font-weight: var(--font-medium);
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-
-.ert-timeline-audit-row-reason {
-    color: var(--text-muted);
-    font-size: var(--font-ui-small);
-    line-height: var(--line-height-tight);
 }
 
 .ert-timeline-audit-row-right {

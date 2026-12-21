@@ -150,7 +150,8 @@
   gap: var(--ert-gap-sm);
 }
 
-.ert-ui.ert-scope--settings .ert-apr-reportHero__titleGroup {
+.ert-ui.ert-scope--settings .ert-apr-reportHero__titleGroup,
+.ert-ui.ert-scope--settings .ert-apr-reportHero__actions {
   align-items: center;
   flex-wrap: wrap;
   gap: var(--ert-gap-xs);
@@ -179,12 +180,6 @@
 
 .ert-ui.ert-scope--settings .ert-apr-reportHero__pill.is-paused {
   color: var(--text-faint);
-}
-
-.ert-ui.ert-scope--settings .ert-apr-reportHero__actions {
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--ert-gap-xs);
 }
 
 .ert-ui.ert-scope--settings .ert-apr-reportHero__summary {
@@ -320,7 +315,7 @@
 /* -------------------------------------------------------------------------- */
 
 .ert-ui.ert-modal--social .ert-modal-container--zoned > .ert-modal-subtitle {
-  padding-inline: 20px;
+  padding-inline: var(--ert-gap-xl);
   padding-top: var(--ert-gap-xs);
   margin: 0;
 }
@@ -358,7 +353,9 @@
   min-height: 24px;
 }
 
-.ert-ui.ert-scope--modal .ert-apr-publisherCol__title {
+.ert-ui.ert-scope--modal .ert-apr-publisherCol__title,
+.ert-ui.ert-scope--modal .ert-apr-modalReports__title,
+.ert-ui.ert-scope--modal .ert-apr-modalRow__name {
   font-size: var(--font-ui-small);
   font-weight: 600;
   color: var(--text-normal);
@@ -383,7 +380,8 @@
   background: color-mix(in srgb, var(--text-warning) 12%, var(--background-secondary));
 }
 
-.ert-ui.ert-scope--modal .ert-apr-publisherPill.is-ok {
+.ert-ui.ert-scope--modal .ert-apr-publisherPill.is-ok,
+.ert-ui.ert-scope--modal .ert-apr-publishOutcome.is-ok {
   color: var(--text-success);
   border-color: color-mix(in srgb, var(--text-success) 35%, var(--background-modifier-border));
   background: color-mix(in srgb, var(--text-success) 10%, var(--background-secondary));
@@ -473,12 +471,6 @@
   background: color-mix(in srgb, var(--text-warning) 10%, var(--background-secondary));
 }
 
-.ert-ui.ert-scope--modal .ert-apr-publishOutcome.is-ok {
-  color: var(--text-success);
-  border-color: color-mix(in srgb, var(--text-success) 35%, var(--background-modifier-border));
-  background: color-mix(in srgb, var(--text-success) 10%, var(--background-secondary));
-}
-
 .ert-ui.ert-scope--modal .ert-apr-publishOutcome__icon {
   display: inline-flex;
   align-items: center;
@@ -514,12 +506,6 @@
   justify-content: space-between;
   gap: var(--ert-gap-sm);
   margin-bottom: var(--ert-gap-2xs);
-}
-
-.ert-ui.ert-scope--modal .ert-apr-modalReports__title {
-  font-size: var(--font-ui-small);
-  font-weight: 600;
-  color: var(--text-normal);
 }
 
 .ert-ui.ert-scope--modal .ert-apr-modalReportList {
@@ -580,12 +566,6 @@
 
 .ert-ui.ert-scope--modal .ert-apr-modalRow__icon.is-ok {
   color: var(--text-success);
-}
-
-.ert-ui.ert-scope--modal .ert-apr-modalRow__name {
-  font-size: var(--font-ui-small);
-  font-weight: 600;
-  color: var(--text-normal);
 }
 
 .ert-ui.ert-scope--modal .ert-apr-modalRow__book {

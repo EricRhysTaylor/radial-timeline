@@ -49,7 +49,7 @@
 
 /* Card Note */
 .ert-manuscript-surface .ert-sub-card-note {
-    margin-top: 4px;
+    margin-top: var(--ert-gap-xs);
 }
 
 /* Dropdown */

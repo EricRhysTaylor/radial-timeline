@@ -49,6 +49,11 @@ jobs:
       - name: Bundle CSS (generate styles.css)
         run: node scripts/bundle-css.mjs
 
+      - name: Check CSS exceptions and class producers
+        run: |
+          node scripts/css-drift-check.mjs --maintenance
+          node scripts/audit/unused-css.mjs --check
+
       - name: Production build (no backup/vault copy)
         run: npm run build-only
 

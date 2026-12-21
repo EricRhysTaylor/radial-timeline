@@ -1,15 +1,12 @@
 #!/usr/bin/env node
-// Producer-less CSS class scan (heuristic). Extracts every `.class` selector
-// under src/styles/ and looks for the bare class name in non-test src/**/*.ts.
-// Class-shaped templates with interpolation on either side are reported as
-// possible dynamic producers, not deletion candidates. Names
-// matching common Obsidian core classes are excluded. Verify samples with
-// `rg` and runtime rendering before deleting; this remains a heuristic.
+// Check plugin classes against runtime strings and reviewed per-file builders.
+// TypeScript evidence is a static check. Verify the actual state before deletion.
 //
 // Usage: node scripts/audit/unused-css.mjs [--json out.json]
 import fs from 'node:fs';
 import path from 'node:path';
-import { cssClassNames, dynamicClassPatterns } from './source-analysis.mjs';
+import { producers, hostClasses } from './css-producers.mjs';
+import { cssClassNames, classEvidence } from './source-analysis.mjs';
 
 const root = process.cwd();
 const jsonIdx = process.argv.indexOf('--json');
@@ -28,9 +25,14 @@ const walk = (d, ext, out = []) => {
     return out;
 };
 const cssFiles = walk(path.join(root, 'src/styles'), '.css');
-const tsBlob = walk(path.join(root, 'src'), '.ts').filter((f) => !f.endsWith('.test.ts')).map((f) => fs.readFileSync(f, 'utf8')).join('\n');
-
-const dynamicPatterns = dynamicClassPatterns(tsBlob);
+const sourceTokens = new Set();
+const builders = new Map();
+for (const file of walk(path.join(root, 'src'), '.ts')) {
+    if (file.endsWith('.test.ts') || file.endsWith('.d.ts')) continue;
+    const { literals, patterns } = classEvidence(fs.readFileSync(file, 'utf8'), file);
+    for (const value of literals) sourceTokens.add(value);
+    builders.set(path.relative(root, file).split(path.sep).join('/'), patterns);
+}
 const classDef = new Map();
 for (const f of cssFiles) {
     for (const name of cssClassNames(fs.readFileSync(f, 'utf8'), f)) {
@@ -38,22 +40,21 @@ for (const f of cssFiles) {
         classDef.get(name).add(path.relative(root, f));
     }
 }
-const obsidianCore = /^(mod-|setting-|is-|nav-|view-|workspace|clickable-icon|checkbox-container|suggestion-|side-dock|extra-setting|menu|modal|prompt|search-|theme-|markdown|cm-|internal-link|tree-item|dropdown|slider|has-|status-bar|vertical-tab|horizontal|titlebar|tag|collapse-icon|svg-icon|metadata|multi-select|pill|external-link|callout|table-|image|empty-state|tooltip|community|hidden|toggle|u-)/;
-const unused = [], dyn = [];
-// Match the same word and hyphen boundaries once across the source tree.
-const sourceTokens = new Set(tsBlob.match(/[\w-]+/g));
+const real = [], dyn = [], host = [];
 for (const [c, files] of classDef) {
     if (sourceTokens.has(c)) continue;
-    const partial = dynamicPatterns.some(pattern => pattern.test(c));
-    (partial ? dyn : unused).push({ c, files: [...files], core: obsidianCore.test(c) });
+    const entry = { c, files: [...files] };
+    const producer = producers.get(c);
+    if (hostClasses.has(c)) host.push(entry);
+    else if (producer && builders.get(producer)?.some(pattern => pattern.test(c))) dyn.push({ ...entry, producer });
+    else real.push({ ...entry, producer });
 }
-const real = unused.filter((u) => !u.core);
-console.log(`distinct classes: ${classDef.size} | no exact TS producer: ${unused.length + dyn.length} | dynamic-prefix producer: ${dyn.length} | obsidian-core-looking: ${unused.length - real.length} | HARD UNUSED (non-core): ${real.length}`);
+console.log(`distinct classes: ${classDef.size} | reviewed dynamic: ${dyn.length} | host: ${host.length} | unverified: ${real.length}`);
 const byFile = {};
 for (const u of real) for (const f of u.files) (byFile[f] = byFile[f] || []).push(u.c);
-console.log('\nhard-unused by file:');
+console.log('\nunverified by file:');
 for (const [f, cs] of Object.entries(byFile).sort((a, b) => b[1].length - a[1].length)) console.log(String(cs.length).padStart(5), f);
-if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify({ real, dyn }, null, 1));
+if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify({ real, dyn, host }, null, 1));
 if (writeBaseline) {
     fs.writeFileSync(baselinePath, JSON.stringify({ hardUnused: real.length, updatedAt: new Date().toISOString() }, null, 2) + '\n');
     console.log(`Baseline written: ${real.length} hard-unused classes.`);
@@ -61,7 +62,7 @@ if (writeBaseline) {
 if (checkMode) {
     const baseline = JSON.parse(fs.readFileSync(baselinePath, 'utf8'));
     if (real.length > baseline.hardUnused) {
-        console.error(`\n❌ Unused CSS ratchet: ${real.length} producer-less classes > baseline ${baseline.hardUnused}. Delete the rule or add the producer.`);
+        console.error(`\n❌ Unused CSS ratchet: ${real.length} unverified classes > baseline ${baseline.hardUnused}. Check the rule and its emitter. Review dynamic variants in scripts/audit/css-producers.mjs.`);
         process.exit(1);
     }
     console.log(`\n✅ Unused CSS ratchet held (${real.length} <= baseline ${baseline.hardUnused}).`);

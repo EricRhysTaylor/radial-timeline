@@ -240,8 +240,8 @@ async function summarizeApiFeatures() {
 }
 
 function unusedCssCount(output) {
-    const m = stripAnsi(output).match(/HARD UNUSED \(non-core\): (\d+)/);
-    return m ? `${m[1]} unused classes (held by the ratchet)` : '';
+    const m = stripAnsi(output).match(/unverified: (\d+)/);
+    return m ? `${m[1]} classes without a reviewed source` : '';
 }
 
 async function summarizeCompliance(output) {

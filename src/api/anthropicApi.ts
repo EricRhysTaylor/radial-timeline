@@ -464,7 +464,7 @@ function buildAnthropicMessageRequestBody(
       requestBody.thinking = { type: 'enabled', budget_tokens: thinkingBudget };
     }
   } else if (modelThinkingDefaultsOn('anthropic', input.modelId)) {
-    // Claude Opus 5: omitting `thinking` runs ADAPTIVE thinking by default —
+    // Claude Haiku 5.5: omitting `thinking` runs ADAPTIVE thinking by default —
     // the opposite of Opus 4.8/4.7, where omission meant no thinking. RT's
     // non-thinking paths (forced-tool structured output, budget-less prose)
     // depend on thinking being off: thinking spends inside max_tokens (we add

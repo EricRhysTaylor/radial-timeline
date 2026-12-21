@@ -22,7 +22,7 @@ export interface ModelRequestProfile {
     thinkingAlwaysOn?: boolean;
     /**
      * Thinking defaults ON when the `thinking` field is omitted (Claude
-     * Opus 5) but remains configurable — the adapter emits an explicit
+     * Haiku 5.5) but remains configurable — the adapter emits an explicit
      * thinking:{type:'disabled'} on non-thinking paths to preserve the
      * Opus 4.8 request contract (thinking off for structured output and
      * budget-less prose).
@@ -174,7 +174,7 @@ export function modelUsesAlwaysOnThinking(
 
 /**
  * Whether thinking runs by default when the `thinking` field is omitted
- * (Claude Opus 5). On such models the adapter must send an explicit
+ * (Claude Haiku 5.5). On such models the adapter must send an explicit
  * thinking:{type:'disabled'} wherever RT expects a non-thinking request.
  * Declared per-model via ModelInfo.constraints.thinkingDefaultsOn.
  */

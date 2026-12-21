@@ -7,10 +7,10 @@ describe('selectModel', () => {
     it('returns pinned alias when eligible', () => {
         const result = selectModel(BUILTIN_MODELS, {
             provider: 'anthropic',
-            policy: { type: 'pinned', pinnedAlias: 'claude-opus-5' },
+            policy: { type: 'pinned', pinnedAlias: 'claude-opus-5-5' },
             requiredCapabilities: ['longContext', 'jsonStrict']
         });
-        expect(result.model.alias).toBe('claude-opus-5');
+        expect(result.model.alias).toBe('claude-opus-5-5');
         expect(result.warnings.length).toBe(0);
     });
 
@@ -48,7 +48,7 @@ describe('selectModel', () => {
         } catch (error) {
             const refusal = error as PinnedModelCannotRunError;
             expect(refusal.pinned.alias).toBe('claude-haiku-5-5');
-            expect(refusal.capableModel?.alias).toBe('claude-sonnet-5-5');
+            expect(refusal.capableModel?.alias).toBe('claude-sonnet-5-6');
             expect(refusal.missingCapabilities).toContain('reasoningStrong');
         }
     });
@@ -60,7 +60,7 @@ describe('selectModel', () => {
             requiredCapabilities: ['jsonStrict', 'longContext', 'reasoningStrong', 'highOutputCap']
         });
         expect(run).toThrow(PinnedModelCannotRunError);
-        expect(run).toThrow('Claude Haiku 5.5 cannot run this request; Claude Sonnet 5.5 can.');
+        expect(run).toThrow('Claude Haiku 5.5 cannot run this request; Claude Sonnet 5.6 can.');
     });
 
     it('keeps a pinned Haiku 5.5 when the request only needs what Haiku has', () => {
@@ -99,8 +99,8 @@ describe('selectModel', () => {
         }
         expect(refusal).toBeInstanceOf(PinnedModelCannotRunError);
         expect(refusal?.pinned.alias).toBe('claude-haiku-5-5');
-        // Sonnet 5.5 ($2/$10) meets Summary's needs; Opus 5.5 and Fable 5.2 cost more.
-        expect(refusal?.capableModel?.alias).toBe('claude-sonnet-5-5');
+        // Sonnet 5.6 ($2/$10) meets Summary's needs; Opus 5.6 and Fable 5.2 cost more.
+        expect(refusal?.capableModel?.alias).toBe('claude-sonnet-5-6');
     });
 
     it('suggests a model from another provider only when the chosen provider has none that can run it', () => {
@@ -137,7 +137,7 @@ describe('selectModel', () => {
             requiredCapabilities: ['jsonStrict', 'longContext', 'reasoningStrong', 'highOutputCap'],
             feature: 'Gossamer'
         });
-        expect(result.model.alias).toBe('claude-opus-5-5');
+        expect(result.model.alias).toBe('claude-opus-5-6');
     });
 
     // Every built-in model, every AI feature. A model whose capabilities meet
@@ -185,13 +185,13 @@ describe('selectModel', () => {
             policy: { type: 'latestStable' },
             requiredCapabilities: ['longContext', 'jsonStrict', 'reasoningStrong']
         });
-        expect(result.model.alias).toBe('claude-opus-5-5');
+        expect(result.model.alias).toBe('claude-opus-5-6');
     });
 
     it('does NOT auto-default to Claude Fable 5.2 (2× Opus cost — explicit choice only)', () => {
         // Fable 5.2 sits on the 'pro' rollout channel, so latest-stable
         // resolution (which reads channel === 'stable') must keep resolving
-        // to Opus 5.5 for every capability-based feature
+        // to Opus 5.6 for every capability-based feature
         // (Pulse/Gossamer/Inquiry). This is the cost guard: Fable costs 2× Opus.
         const fable = BUILTIN_MODELS.find(m => m.id === 'claude-fable-5-2');
         expect(fable, 'Claude Fable 5.2 must be in the registry').toBeTruthy();
@@ -203,7 +203,7 @@ describe('selectModel', () => {
             policy: { type: 'latestStable' },
             requiredCapabilities: [...deepCaps]
         });
-        expect(result.model.alias).toBe('claude-opus-5-5');
+        expect(result.model.alias).toBe('claude-opus-5-6');
         expect(result.model.id).not.toBe('claude-fable-5-2');
     });
 

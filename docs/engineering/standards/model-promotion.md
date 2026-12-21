@@ -11,11 +11,11 @@ This policy was adopted on **2026-05-22** after the audit found that every model
 One top model per provider line, plus a Google fast/deep split where the speed/depth tradeoff is a genuine quality dimension (not a cost dimension), plus an optional **one-back continuity model** on the Anthropic depth lane (see [Continuity models](#continuity-models-one-back)).
 
 ```
-Anthropic: Claude Opus 5.5              (depth, current — auto-selected; promoted 2026-09-25, replacing Opus 5)
-           Claude Opus 5                (depth, one-back continuity)
+Anthropic: Claude Opus 5.6              (depth, current — auto-selected; promoted 2026-12-21, replacing Opus 5.5)
+           Claude Opus 5.5              (depth, one-back continuity)
            Claude Fable 5.2             (depth, premium 'pro' channel — explicit choice only;
                                           promoted 2026-11-15, replacing Fable 5.1)
-           Claude Sonnet 5.5 / Haiku 5.5 (BALANCED / FAST task-fit lanes; Sonnet 5.5 promoted 2026-10-01, replacing Sonnet 5;
+           Claude Sonnet 5.6 / Haiku 5.5 (BALANCED / FAST task-fit lanes; Sonnet 5.6 promoted 2026-12-21, replacing Sonnet 5.5;
                                           Haiku 5.5 promoted 2026-10-12, replacing Haiku 4.5)
 OpenAI:    GPT-6.2 Sol                   (depth — promoted 2026-12-11, replacing GPT-6.1 Sol)
            GPT-6.2 Astra                 (depth, premium 'pro' channel — explicit choice only;

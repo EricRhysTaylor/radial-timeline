@@ -3,6 +3,40 @@
   "models": [
     {
       "provider": "anthropic",
+      "id": "claude-opus-5-6",
+      "alias": "claude-opus-5-6",
+      "label": "Claude Opus 5.6",
+      "line": "claude-opus",
+      "tier": "DEEP",
+      "capabilities": [
+        "longContext",
+        "jsonStrict",
+        "reasoningStrong",
+        "highOutputCap"
+      ],
+      "personality": {
+        "reasoning": 10,
+        "writing": 10,
+        "determinism": 9
+      },
+      "contextWindow": 1000000,
+      "maxOutput": 128000,
+      "releasedAt": "2026-12-21",
+      "status": "stable",
+      "rollout": {
+        "channel": "stable",
+        "status": "stable",
+        "lane": "default"
+      },
+      "constraints": {
+        "supportsTemperature": false,
+        "supportsTopP": false,
+        "supportsAdaptiveThinking": true,
+        "thinkingAlwaysOn": true
+      }
+    },
+    {
+      "provider": "anthropic",
       "id": "claude-opus-5-5",
       "alias": "claude-opus-5-5",
       "label": "Claude Opus 5.5",
@@ -33,40 +67,6 @@
         "supportsTopP": false,
         "supportsAdaptiveThinking": true,
         "thinkingAlwaysOn": true
-      }
-    },
-    {
-      "provider": "anthropic",
-      "id": "claude-opus-5",
-      "alias": "claude-opus-5",
-      "label": "Claude Opus 5",
-      "line": "claude-opus",
-      "tier": "DEEP",
-      "capabilities": [
-        "longContext",
-        "jsonStrict",
-        "reasoningStrong",
-        "highOutputCap"
-      ],
-      "personality": {
-        "reasoning": 10,
-        "writing": 10,
-        "determinism": 9
-      },
-      "contextWindow": 1000000,
-      "maxOutput": 128000,
-      "releasedAt": "2026-07-24",
-      "status": "stable",
-      "rollout": {
-        "channel": "stable",
-        "status": "stable",
-        "lane": "default"
-      },
-      "constraints": {
-        "supportsTemperature": false,
-        "supportsTopP": false,
-        "supportsAdaptiveThinking": true,
-        "thinkingDefaultsOn": true
       }
     },
     {
@@ -105,9 +105,9 @@
     },
     {
       "provider": "anthropic",
-      "id": "claude-sonnet-5-5",
-      "alias": "claude-sonnet-5-5",
-      "label": "Claude Sonnet 5.5",
+      "id": "claude-sonnet-5-6",
+      "alias": "claude-sonnet-5-6",
+      "label": "Claude Sonnet 5.6",
       "line": "claude-sonnet",
       "tier": "BALANCED",
       "capabilities": [

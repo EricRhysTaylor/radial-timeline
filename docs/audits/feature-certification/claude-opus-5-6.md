@@ -5,7 +5,7 @@
 - Result: PASS
 - Estimated spend: $0.6562
 
-## Evaluation (2026-12-21): meets the bar; promotion waits for Eric
+## Evaluation (2026-12-21): promoted
 
 Released 2026-12-21. Tested against Claude Opus 5.5, the model it would replace as current. Opus 5.5 would become the one-back model and Opus 5 would retire.
 
@@ -21,8 +21,9 @@ Released 2026-12-21. Tested against Claude Opus 5.5, the model it would replace 
 - In the one Pulse sample compared by hand (scene 8), Opus 5.5 flagged the August/March contradiction and Opus 5.6 did not. Inquiry on 5.6 caught it all three times.
 - Pride & Prejudice: 7/7. No refusals in any run.
 - Live smoke: PASS, HTTP 200, with the Opus 5.5 request shape.
-- **Needed in the promotion:** `anthropicProvider.ts` must handle `stop_reason: "schema_enforcement_failed"` (HTTP 200, output that never matched the schema). Today it would count as a success and fail later as bad JSON. It did not happen in these runs.
+- **Schema stop:** both 5.6 models can end with `stop_reason: "schema_enforcement_failed"` (HTTP 200) when output never matches the schema. `aiClient` checks every JSON answer against the full schema, so it is asked again once or rejected; `aiClient.schemaStop.test.ts` holds that. It did not happen in these runs.
 - **Data retention:** Opus 5.6 is a Covered Model, so it needs 30-day retention. Anthropic says an organization on standard retention already meets this. An author whose Anthropic organization has a zero-retention agreement can get a 400 and would need Opus 5.5.
+- Eric approved the promotion on 2026-12-21. Opus 5.5 is now the one-back model and Opus 5 retires.
 - The run used a temporary catalog entry in a scratch clone (certification only runs on catalog models). It was never committed. The JSON beside this file holds the first Tidewater run.
 
 ## The Tidewater Ledger, first run

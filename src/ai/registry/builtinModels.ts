@@ -33,26 +33,62 @@ const LOCAL_CAPS: Capability[] = ['jsonStrict'];
  */
 export const BUILTIN_MODELS: ModelInfo[] = [
     {
-        // Current Anthropic depth model (released 2026-09-21, promoted
-        // 2026-09-25, replacing Opus 5). Cheaper than Opus 5 — $4/$20 per
-        // MTok, cache write 5m $5 / 1h $8, cache read $0.20 (0.05× input, not
-        // the usual 0.1×) — with the same 1M context / 128K output.
-        // Request contract matches Fable 5.1, NOT Opus 5, and is encoded in
-        // constraints (per the Opus 5.5 migration guide):
+        // Current Anthropic depth model (released 2026-12-21, promoted the
+        // same day, replacing Opus 5.5, which stays one generation back). Same
+        // price as Opus 5.5: $4/$20 per MTok, cache write 5m $5 / 1h $8, cache
+        // read $0.20 (0.05× input), 1M context / 128K output.
+        // Request contract is Opus 5.5's (Anthropic's migration guide):
         //   - Thinking is ALWAYS ON: thinking:{type:'disabled'} and
-        //     {type:'enabled'} both 400, so the Opus 5 thinkingDefaultsOn
-        //     shape (explicit disabled on non-thinking paths) would break
-        //     every structured request. thinkingAlwaysOn routes it through the
-        //     Fable path: `thinking` omitted, output_config.effort on every
-        //     request.
+        //     {type:'enabled'} both 400. thinkingAlwaysOn omits `thinking` and
+        //     sends an explicit output_config.effort on every request.
         //   - Forced tool_choice ('any'/'tool') → 400; structured output uses
         //     output_config.format (json_schema), as on Fable.
         //   - temperature/top_p/top_k at non-default values → 400; assistant
         //     prefill → 400 (RT never prefills).
-        //   - Effort defaults to `medium` (Opus 5: `high`); the always-on path
-        //     always sends an explicit effort, so the default never applies.
-        //   - Refusals may carry stop_details.category 'bio' or
-        //     'reasoning_extraction'; RT surfaces a refusal as a clear error.
+        // New on 5.6, for Opus and Sonnet:
+        //   - Output that never matches the schema ends with HTTP 200 and
+        //     stop_reason 'schema_enforcement_failed'. aiClient checks every
+        //     JSON answer against the full schema, so it is asked again once
+        //     (small requests) or rejected, like any malformed answer.
+        // Opus 5.6 is a Covered Model (so are the Fable models; Sonnet 5.6 is
+        // not): it needs 30-day data retention. An organization on standard
+        // retention already meets that; one with a zero-retention agreement can
+        // get a 400 and would use Opus 5.5.
+        // Certified 2026-12-21: The Tidewater Ledger 7/7, 3/3 planted faults in
+        // three Inquiry runs; Pride & Prejudice 7/7
+        // (docs/audits/feature-certification/claude-opus-5-6.md).
+        provider: 'anthropic',
+        id: 'claude-opus-5-6',
+        alias: 'claude-opus-5-6',
+        label: 'Claude Opus 5.6',
+        line: 'claude-opus',
+        tier: 'DEEP',
+        capabilities: [...DEEP_CAPS],
+        personality: { reasoning: 10, writing: 10, determinism: 9 },
+        contextWindow: 1_000_000,
+        maxOutput: 128_000,
+        releasedAt: '2026-12-21',
+        status: 'stable',
+        rollout: {
+            channel: 'stable',
+            status: 'stable',
+            lane: 'default'
+        },
+        constraints: {
+            supportsTemperature: false,
+            supportsTopP: false,
+            supportsAdaptiveThinking: true,
+            thinkingAlwaysOn: true
+        }
+    },
+    {
+        // Continuity model: the immediately-prior Opus (released 2026-09-21,
+        // current from 2026-09-25 to 2026-12-21), kept one generation back so
+        // authors mid-project aren't force-migrated. Auto-selection
+        // (latest-stable) resolves to Opus 5.6; Opus 5.5 is an explicit opt-in
+        // in the picker. Retire when a newer Opus promotes Opus 5.6 to N-1.
+        // Same price and request contract as Opus 5.6 above, and not a Covered
+        // Model, so it also serves zero-retention organizations.
         provider: 'anthropic',
         id: 'claude-opus-5-5',
         alias: 'claude-opus-5-5',
@@ -78,46 +114,10 @@ export const BUILTIN_MODELS: ModelInfo[] = [
         }
     },
     {
-        // Continuity model: the immediately-prior Opus, kept one generation
-        // back so authors mid-project aren't force-migrated when Opus 5.5
-        // ships. Auto-selection (latest-stable) resolves to Opus 5.5 — Opus 5
-        // is an explicit opt-in in the picker. Retire when a newer Opus
-        // promotes Opus 5.5 to N-1.
-        // Contract: thinking is ON BY DEFAULT when the `thinking` field is
-        // omitted, so RT's non-thinking paths send an explicit
-        // thinking:{type:'disabled'} (thinkingDefaultsOn; see anthropicApi.ts).
-        // Disabled is accepted only at effort `high` or below; RT never emits
-        // effort above 'high'. temperature/top_p rejected; adaptive thinking is
-        // the only on-mode. Live smoke HTTP 200 on 2026-09-05.
-        provider: 'anthropic',
-        id: 'claude-opus-5',
-        alias: 'claude-opus-5',
-        label: 'Claude Opus 5',
-        line: 'claude-opus',
-        tier: 'DEEP',
-        capabilities: [...DEEP_CAPS],
-        personality: { reasoning: 10, writing: 10, determinism: 9 },
-        contextWindow: 1000000,
-        maxOutput: 128000,
-        releasedAt: '2026-07-24',
-        status: 'stable',
-        rollout: {
-            channel: 'stable',
-            status: 'stable',
-            lane: 'default'
-        },
-        constraints: {
-            supportsTemperature: false,
-            supportsTopP: false,
-            supportsAdaptiveThinking: true,
-            thinkingDefaultsOn: true
-        }
-    },
-    {
         // Premium always-on-thinking model on its own line ('claude-fable'),
         // deliberately kept OFF the 'stable' rollout channel: latest-stable
         // auto-selection (Pulse/Gossamer/Inquiry) reads channel === 'stable'
-        // only, so it continues to resolve to Opus 5.5. Fable is a 'pro'-channel
+        // only, so it continues to resolve to Opus 5.6. Fable is a 'pro'-channel
         // entry — visible and pinnable in the picker, but never the silent
         // default. This matters because Fable costs 2× Opus ($8/$40 vs $4/$20
         // per MTok); it must be an explicit author choice.
@@ -192,28 +192,33 @@ export const BUILTIN_MODELS: ModelInfo[] = [
         }
     },
     {
-        // Mid-tier Anthropic model: Claude Sonnet 5.5 (released 2026-09-28,
-        // promoted 2026-10-01, replacing Sonnet 5). $2/$10 per MTok, cache
-        // write 5m $2.50 / 1h $4, cache read $0.10 (0.05x input on Sonnet 5.5)
-        // — with 1M context / 128K output. BALANCED: strong enough for Inquiry,
-        // and the default recommendation for whole-manuscript onboarding.
-        // Request contract moved to the always-on path (Fable 5.1 / Opus 5.5),
-        // NOT Sonnet 5's:
+        // Mid-tier Anthropic model: Claude Sonnet 5.6 (released and promoted
+        // 2026-12-21, replacing Sonnet 5.5; no continuity slot on this lane).
+        // Same price: $2/$10 per MTok, cache write 5m $2.50 / 1h $4, cache read
+        // $0.10 (0.05x input), 1M context / 128K output. BALANCED: strong
+        // enough for Inquiry, and the default recommendation for
+        // whole-manuscript onboarding.
+        // Request contract is Sonnet 5.5's, on the always-on path (as Opus 5.6):
         //   - Forced tool_choice ('any'/'tool') → 400, so structured output
         //     must use output_config.format (json_schema).
-        //   - thinking:{type:'disabled'} and {type:'enabled'} → 400; adaptive
-        //     thinking is on by default. thinkingAlwaysOn omits `thinking` and
-        //     sends an explicit output_config.effort.
-        //   - temperature/top_p/top_k at non-default values → 400 (as Sonnet 5).
-        //   - Refusals may carry stop_details.category; RT surfaces them.
-        // No releasedAt, deliberately (as Sonnet 5 had none): latest-stable
+        //   - thinking:{type:'disabled'} and {type:'enabled'} → 400;
+        //     thinkingAlwaysOn omits `thinking` and sends an explicit
+        //     output_config.effort.
+        //   - temperature/top_p/top_k at non-default values → 400.
+        //   - stop_reason 'schema_enforcement_failed': see Opus 5.6 above.
+        // It thinks longer than Sonnet 5.5, so a run costs more at the same
+        // per-token price. Certified 2026-12-21: The Tidewater Ledger 7/7, 3/3
+        // planted faults in three Inquiry runs (Sonnet 5.5 found 3, 2 and 2);
+        // Pride & Prejudice 7/7
+        // (docs/audits/feature-certification/claude-sonnet-5-6.md).
+        // No releasedAt, deliberately (as Sonnet 5.5 had none): latest-stable
         // auto-selection sorts the 'stable' channel newest-first, and Sonnet
-        // 5.5 (2026-09-28) postdates Opus 5.5 (2026-09-21), so dating it would
-        // make Sonnet the silent Anthropic default. Sonnet is an explicit pick.
+        // 5.6 came out the same day as Opus 5.6, so dating it could make Sonnet
+        // the silent Anthropic default. Sonnet is an explicit pick.
         provider: 'anthropic',
-        id: 'claude-sonnet-5-5',
-        alias: 'claude-sonnet-5-5',
-        label: 'Claude Sonnet 5.5',
+        id: 'claude-sonnet-5-6',
+        alias: 'claude-sonnet-5-6',
+        label: 'Claude Sonnet 5.6',
         line: 'claude-sonnet',
         tier: 'BALANCED',
         capabilities: [...DEEP_CAPS, 'streaming'],
@@ -242,7 +247,7 @@ export const BUILTIN_MODELS: ModelInfo[] = [
         // 128K output. Deliberately NOT given `longContext` or
         // `reasoningStrong` until a full Gossamer + Inquiry certification
         // proves them; FAST tier is the signal that carries that warning.
-        // Request contract is Opus 5's, not Sonnet 5.5's (verified against
+        // Request contract differs from Opus and Sonnet 5.6 (verified against
         // platform.claude.com/docs/en/models/haiku-5-5 and a live
         // GET /v1/models/claude-haiku-5-5, 2026-10-12):
         //   - Adaptive thinking is ON by default when `thinking` is omitted;
@@ -256,10 +261,10 @@ export const BUILTIN_MODELS: ModelInfo[] = [
         //     prefill → 400 even with thinking off (RT never prefills).
         //   - Refusals return stop_reason 'refusal' with no server-side
         //     fallback. Prompt-cache minimum prefix is 512 tokens.
-        // No releasedAt, deliberately (as Sonnet 5.5): latest-stable
+        // No releasedAt, deliberately (as Sonnet 5.6): latest-stable
         // auto-selection sorts the 'stable' channel newest-first, and Haiku
-        // 5.5 (2026-10-07) postdates Opus 5.5 (2026-09-21), so dating it would
-        // make Haiku the silent Anthropic default. Haiku is an explicit pick.
+        // would become the silent Anthropic default whenever it is dated after the
+        // current Opus. Haiku is an explicit pick.
         provider: 'anthropic',
         id: 'claude-haiku-5-5',
         alias: 'claude-haiku-5-5',

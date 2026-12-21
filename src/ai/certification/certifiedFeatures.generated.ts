@@ -15,7 +15,6 @@ export const FEATURE_CERTIFICATION_RESULTS: Record<string, CertificationResult> 
     "anthropic/claude-haiku-5-5": { book: "Pride & Prejudice", certifiedOn: "2026-10-12", passed: ['pulse', 'gossamer', 'inquiry'] },
     "anthropic/claude-opus-5-5": { book: "Pride & Prejudice", certifiedOn: "2026-09-25", passed: ['pulse', 'gossamer', 'inquiry'] },
     "anthropic/claude-opus-5-6": { book: "The Tidewater Ledger", certifiedOn: "2026-12-21", passed: ['pulse', 'summary', 'gossamer', 'inquiry'] },
-    "anthropic/claude-sonnet-5-5": { book: "Pride & Prejudice", certifiedOn: "2026-10-01", passed: ['pulse'] },
     "anthropic/claude-sonnet-5-6": { book: "The Tidewater Ledger", certifiedOn: "2026-12-21", passed: ['pulse', 'summary', 'gossamer', 'inquiry'] },
     "google/gemini-3.8-flash": { book: "Pride & Prejudice", certifiedOn: "2026-09-26", passed: ['pulse', 'gossamer', 'inquiry'] },
     "google/gemini-4-argon": { book: "Pride & Prejudice", certifiedOn: "2026-10-13", passed: ['pulse', 'gossamer', 'inquiry'] },

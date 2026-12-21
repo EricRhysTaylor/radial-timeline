@@ -85,6 +85,26 @@ describe('AI activity record', () => {
         expect(stop).toHaveBeenCalledTimes(1);
     });
 
+    it('turning off AI cancels current jobs without prompting or touching finished and future jobs', () => {
+        const { activity } = record();
+        const stop = vi.fn();
+        const revoke = vi.fn();
+        const prompt = vi.fn();
+        activity.begin({ name: 'Done', features: [], stop }).end('finished');
+        activity.begin({ name: 'Scan', features: [], stop });
+        activity.begin({ name: 'Inquiry', features: [], stop: prompt, onPermissionRevoked: revoke });
+        const original = activity.permissionSignal;
+        activity.revokePermission();
+        expect(original.aborted).toBe(true);
+        expect(activity.permissionSignal.aborted).toBe(false);
+        expect(stop).toHaveBeenCalledOnce();
+        expect(revoke).toHaveBeenCalledOnce();
+        expect(prompt).not.toHaveBeenCalled();
+        const next = activity.begin({ name: 'New', features: [], stop });
+        activity.requestStop(next.id);
+        expect(stop).toHaveBeenCalledTimes(2);
+    });
+
     it('a run that stopped itself stays on the icon until it is seen', () => {
         const { activity } = record();
         const job = activity.begin({ name: 'Runtime AI', features: ['RuntimeAI'], total: 12 });

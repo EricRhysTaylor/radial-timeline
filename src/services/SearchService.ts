@@ -160,6 +160,10 @@ export class SearchService {
         // *replaces* the options object rather than mutating it, so this
         // reference stays the one this run was started with.
         const options = state.options;
+        // Cover the scene reads and availability check before the first generation too.
+        const permission = options.llmAssist ? this.plugin.aiActivity.permissionSignal : undefined;
+        const stop = () => { if (myRun === this.runId) this.cancelSearch(); };
+        permission?.addEventListener('abort', stop, { once: true });
 
         void this.plugin.getTimelineSceneData()
             .then(async scenes => {
@@ -241,7 +245,8 @@ export class SearchService {
                 state.error = message;
                 console.error('[Search] Scene data load failed.', error);
                 this.syncTimelineSearchControls();
-            });
+            })
+            .finally(() => permission?.removeEventListener('abort', stop));
     }
 
     /** Book/saga changes supersede the old corpus just like a checkbox change. */
@@ -354,6 +359,7 @@ export class SearchService {
                 scenes: corpus,
                 localLlm: getCanonicalLocalLlmSettings(this.plugin),
                 cancel,
+                stop: () => { if (myRun === this.runId) this.cancelSearch(); },
                 selectScenes,
                 onProgress: (progress) => {
                     if (myRun !== this.runId) return;

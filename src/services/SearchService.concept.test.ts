@@ -1,4 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { localDay } from '../ai/activity/aiSpend';
+import { AiActivity } from '../ai/activity/aiActivity';
 import { TFile } from 'obsidian';
 import type { TimelineItem } from '../types';
 
@@ -61,6 +63,7 @@ function makeHarness() {
     };
 
     const plugin = {
+        aiActivity: new AiActivity(),
         searchState: createSearchState(),
         manifest: { id: 'radial-timeline' },
         settings: { enableAiSceneAnalysis: true, aiSettings: { localLlm: { ...LOCAL } } } as Record<string, unknown>,
@@ -267,6 +270,55 @@ describe('concept search through the transaction', () => {
         expect(h.plugin.searchState.unreadableScenes).toBe(1);
     });
 
+    it('does not start an old search after AI was switched off during scene loading', async () => {
+        const h = makeHarness();
+        h.plugin.searchState.options = { timelineFields: false, body: true, llmAssist: true };
+        h.bodies.set('a.md', 'The train was late.');
+        h.service.performSearch('a question');
+        h.plugin.aiActivity.revokePermission();
+        h.resolve([scene('a.md', '')]);
+        await settle();
+        expect(complete).not.toHaveBeenCalled();
+    });
+
+    it('stops immediately on a rejected key even during planning', async () => {
+        const h = makeHarness();
+        h.plugin.searchState.options = { timelineFields: false, body: true, llmAssist: true };
+        h.bodies.set('a.md', 'The train was late.');
+        complete.mockResolvedValueOnce({ success: false, status: 401, error: 'Denied', content: null });
+        h.service.performSearch('a question');
+        h.resolve([scene('a.md', '')]);
+        await settle();
+        expect(complete).toHaveBeenCalledTimes(1);
+        expect(h.plugin.aiActivity.unseen()?.reason).toBe('auth');
+    });
+
+    it('counts local calls without spend and honours panel Stop during search', async () => {
+        const h = makeHarness();
+        const activity = h.plugin.aiActivity;
+        h.plugin.searchState.options = { timelineFields: false, body: true, llmAssist: true };
+        h.bodies.set('a.md', 'The train was late.');
+        h.bodies.set('b.md', 'The train arrived.');
+        let release!: () => void;
+        complete.mockResolvedValueOnce(elementsReply(['A train?'])).mockImplementationOnce(() =>
+            new Promise(resolve => { release = () => resolve(noMatch()); }));
+        h.service.performSearch('a question');
+        h.resolve([scene('a.md', ''), scene('b.md', '')]);
+        await vi.waitFor(() => expect(complete).toHaveBeenCalledTimes(2));
+        const [job] = activity.running();
+        expect(job).toMatchObject({ name: 'Local LLM search', callsSent: 2, current: 1, total: 2 });
+        activity.requestStop(job.id);
+        expect(complete.mock.calls[1][0].signal.aborted).toBe(true);
+        release();
+        await settle();
+        expect(complete).toHaveBeenCalledTimes(2);
+        expect(activity.last()?.outcome).toBe('stopped');
+        expect(activity.history.range(localDay(Date.now()), 1, 0)[0]).toMatchObject({
+            requests: 2, runs: [{ model: 'qwen3', costUSD: 0 }]
+        });
+        expect(activity.today()).toEqual({ costUSD: 0, pricedCalls: 0, unknownCalls: 0 });
+    });
+
     it('gives up when failures run consecutively — a dead server, not a bad reply', async () => {
         const h = makeHarness();
         h.plugin.searchState.options = { timelineFields: false, body: true, llmAssist: true };
@@ -282,7 +334,8 @@ describe('concept search through the transaction', () => {
         expect(h.plugin.searchState.status).toBe('error');
         expect(h.plugin.searchState.error).toContain('in a row');
         // Stopped rather than waiting out a timeout for every remaining scene.
-        expect(complete.mock.calls.length).toBeLessThan(8);
+        expect(complete).toHaveBeenCalledTimes(4);
+        expect(h.plugin.aiActivity.unseen()?.reason).toBe('repeated_failures');
     });
 
     it('reports a gap rather than passing off an unreadable scene as a non-match', async () => {

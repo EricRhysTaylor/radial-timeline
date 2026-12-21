@@ -111,6 +111,7 @@ import {
 } from './components/InquiryGlyph';
 import { InquiryRunnerService } from './runner/InquiryRunnerService';
 import { confirmWithErtModal } from '../modals/ErtConfirmModal';
+import { AiBatchGuard, batchFailureFromError, terminalReason, type BatchFailure, type BatchStopReason } from '../ai/runtime/batchGuard';
 import { getLastAiAdvancedContext } from '../ai/runtime/aiClient';
 // computeCaps, INPUT_TOKEN_GUARD_FACTOR: now used in inquiryReadinessBuilder.ts
 import { resolveCitationsEnabled } from '../ai/caps/computeCaps';
@@ -534,6 +535,7 @@ export class InquiryView extends ItemView {
     private guidedScopeKey?: string;
     private guidedEngineKey?: string;
     private guidedResizeObserver?: ResizeObserver;
+    private detachGuidedPermission?: () => void;
     private guidedHover = { panel: false, findings: false };
     private glyphHit?: SVGRectElement;
     private flowRingHit?: SVGCircleElement;
@@ -5684,6 +5686,11 @@ export class InquiryView extends ItemView {
             features: ['InquiryMode', 'Inquiry'],
             unit: 'pass',
             stop: () => { void this.handleRunningPreviewCancelClick(); },
+            onPermissionRevoked: () => {
+                if (this.omnibusRunActive) this.stopOmnibus();
+                else if (this.guidedRun?.getState().phase === 'asking') this.guidedRun.stop();
+                else this.requestActiveInquiryCancellation();
+            },
             openWindow: () => { void this.plugin.getInquiryService().activateView(); }
         });
     }
@@ -6191,6 +6198,19 @@ export class InquiryView extends ItemView {
             onChange: state => this.renderGuidedRun(state),
             onFinished: state => this.finishGuidedRun(state)
         });
+        // Between questions there is no active request to cancel.
+        const guided = this.guidedRun;
+        // Each revocation replaces the signal. Keep watching while this panel can resume.
+        const watchPermission = () => {
+            const permission = this.plugin.aiActivity.permissionSignal;
+            const revoked = () => {
+                if (guided.getState().phase === 'countdown') guided.stop();
+                if (this.guidedRun === guided) watchPermission();
+            };
+            permission.addEventListener('abort', revoked, { once: true });
+            this.detachGuidedPermission = () => permission.removeEventListener('abort', revoked);
+        };
+        watchPermission();
         this.guidedResizeObserver = new ResizeObserver(() => this.positionGuidedPanel());
         this.guidedResizeObserver.observe(this.contentEl);
         this.renderGuidedRun(this.guidedRun.getState());
@@ -6306,6 +6326,8 @@ export class InquiryView extends ItemView {
 
     /** Closes the card. An open request runs on and is saved, as a click's is. */
     private closeGuidedRun(): void {
+        this.detachGuidedPermission?.();
+        this.detachGuidedPermission = undefined;
         this.guidedRun?.dispose();
         this.guidedRun = undefined;
         this.guidedPanel?.destroy();
@@ -6457,6 +6479,9 @@ export class InquiryView extends ItemView {
                 return;
             }
             await this.runOmnibusCombined(nextQuestions, providerChoice, plan.createIndex, plannedTotal);
+        } catch (error) {
+            this.setRunning(false, 'failed');
+            throw error;
         } finally {
             this.omnibusRunActive = false;
             this.activeOmnibusModal = undefined;
@@ -6493,12 +6518,20 @@ export class InquiryView extends ItemView {
      * session's result (or the cache-miss error, or idle when nothing ran),
      * then refresh the briefing controls.
      */
-    private finishOmnibusRun(lastSession: InquirySession | null, lastResult: InquiryResult | null, cacheMissDetail?: string): void {
+    private stopOmnibusForFailure(reason: BatchStopReason): string {
+        const message = t(`notices.aiQuestionsStopped.${reason}`);
+        this.aiJob?.end('stoppedItself', message, reason);
+        this.aiJob = null;
+        new Notice(message);
+        return message;
+    }
+
+    private finishOmnibusRun(lastSession: InquirySession | null, lastResult: InquiryResult | null, stopDetail?: string): void {
         // A run the author stopped ends as stopped, whatever its last answer was.
         if (this.isOmnibusStopRequested()) this.endAiJob('stopped');
-        if (cacheMissDetail) {
+        if (stopDetail) {
             this.setRunning(false, 'failed');
-            this.setApiStatus('error', cacheMissDetail);
+            this.setApiStatus('error', stopDetail);
             this.refreshUI();
         } else if (lastSession && lastResult) {
             this.applySession({
@@ -6594,6 +6627,7 @@ export class InquiryView extends ItemView {
         let lastResult: InquiryResult | null = null;
         let traceForLogs: InquiryRunTrace | null = null;
         let aborted = false;
+        let stopDetail: string | undefined;
 
         try {
             let declinedSplit = false;
@@ -6695,20 +6729,25 @@ export class InquiryView extends ItemView {
                     // single-question run its cache is warm when it is not.
                     opensReuseWindow: false
                 });
-                if (persisted.briefPath) {
-                    briefPaths.push(persisted.briefPath);
-                }
-                completedIds.push(question.id);
-                if (modal) modal.noteQuestionCompleted(question.id);
                 lastSession = persisted.session;
                 lastResult = persisted.normalized;
+                if (!this.isErrorResult(lastResult)) {
+                    if (persisted.briefPath) briefPaths.push(persisted.briefPath);
+                    completedIds.push(question.id);
+                    modal?.noteQuestionCompleted(question.id);
+                } else if (!stopDetail) {
+                    // One combined response can contain many errors. Count it once.
+                    const reason = terminalReason(result);
+                    if (reason) stopDetail = this.stopOmnibusForFailure(reason);
+                }
             }
         } catch (error) {
             if (this.isOmnibusStopRequested()) {
                 aborted = true;
             } else {
                 const message = error instanceof Error ? error.message : String(error);
-                new Notice(t('inquiry.notice.omnibusFailed', { message }));
+                stopDetail = t('inquiry.notice.omnibusFailed', { message });
+                new Notice(stopDetail);
             }
         } finally {
             const indexPath = (createIndex && briefPaths.length > 1)
@@ -6730,8 +6769,9 @@ export class InquiryView extends ItemView {
                     abortedAt: new Date().toISOString()
                 });
             }
-            if (modal) modal.showResult(completedIds.length, total, !isComplete);
-            this.finishOmnibusRun(lastSession, lastResult);
+            if (stopDetail) modal?.showResult(completedIds.length, total, true, stopDetail);
+            else modal?.showResult(completedIds.length, total, !isComplete);
+            this.finishOmnibusRun(lastSession, lastResult, stopDetail);
         }
     }
 
@@ -6756,9 +6796,11 @@ export class InquiryView extends ItemView {
         // `cacheArmed` carries forward whether an earlier question created or
         // reused the provider cache, so a question >=2 with no cache read can be
         // distinguished as a costly MISS (abort) vs an uncacheably-small corpus.
+        const guard = new AiBatchGuard();
         let cacheArmed = false;
+        let cacheMiss = false;
         let costAcc: OmnibusCostAccumulator = createOmnibusCostAccumulator();
-        let cacheMissDetail: string | undefined;
+        let stopDetail: string | undefined;
         const cacheTtlLabel = formatProviderCacheTtlLabel(
             providerChoice.provider,
             this.plugin.settings.aiSettings ?? buildDefaultAiSettings()
@@ -6833,6 +6875,7 @@ export class InquiryView extends ItemView {
                 const submittedAt = new Date();
                 let result: InquiryResult;
                 let trace: InquiryRunTrace;
+                let thrownFailure: BatchFailure | undefined;
                 let declinedSplit = false;
                 try {
                     const runOutput = await this.runner.runWithTrace(runnerInput, {
@@ -6850,6 +6893,7 @@ export class InquiryView extends ItemView {
                         modal.setAiAdvancedContext(this.getEffectiveReuseAdvancedContext());
                     }
                 } catch (error) {
+                    thrownFailure = batchFailureFromError(error);
                     result = this.buildErrorFallback(
                         question,
                         this.resolveQuestionPromptForRun(question, selectionMode),
@@ -6921,13 +6965,21 @@ export class InquiryView extends ItemView {
                     // the one the window lookups find.
                     opensReuseWindow: true
                 });
-                if (persisted.briefPath) {
-                    briefPaths.push(persisted.briefPath);
-                }
-                completedIds.push(question.id);
-                if (modal) modal.noteQuestionCompleted(question.id);
                 lastSession = persisted.session;
                 lastResult = persisted.normalized;
+                if (!this.isErrorResult(lastResult)) {
+                    if (persisted.briefPath) briefPaths.push(persisted.briefPath);
+                    completedIds.push(question.id);
+                    modal?.noteQuestionCompleted(question.id);
+                    guard.recordSuccess();
+                } else {
+                    const reason = guard.recordFailure(thrownFailure ?? result);
+                    if (reason) {
+                        aborted = true;
+                        stopDetail = this.stopOmnibusForFailure(reason);
+                        break;
+                    }
+                }
 
                 // The completed question's result is already saved above; only
                 // the REMAINING questions are terminated. Fail clearly (RT
@@ -6936,7 +6988,7 @@ export class InquiryView extends ItemView {
                     aborted = true;
                     const corpusInputTokens = trace?.usage?.inputTokens
                         ?? probe.cacheReadTokens + probe.cacheCreatedTokens;
-                    cacheMissDetail = buildOmnibusCacheMissMessage({
+                    stopDetail = buildOmnibusCacheMissMessage({
                         passIndex: questionIndex,
                         totalQuestions: total,
                         questionLabel: question.label,
@@ -6944,7 +6996,10 @@ export class InquiryView extends ItemView {
                         remainingQuestions: questions.length - questionIndex,
                         cacheTtlLabel
                     });
-                    new Notice(cacheMissDetail);
+                    cacheMiss = true;
+                    this.aiJob?.end('stoppedItself', stopDetail);
+                    this.aiJob = null;
+                    new Notice(stopDetail);
                     break;
                 }
             }
@@ -6968,8 +7023,9 @@ export class InquiryView extends ItemView {
                     abortedAt: new Date().toISOString()
                 });
             }
-            if (modal) modal.showResult(completedIds.length, total, !isComplete, cacheMissDetail);
-            this.finishOmnibusRun(lastSession, lastResult, cacheMissDetail);
+            if (cacheMiss) modal?.showResult(completedIds.length, total, true, stopDetail, true);
+            else modal?.showResult(completedIds.length, total, !isComplete, stopDetail);
+            this.finishOmnibusRun(lastSession, lastResult, stopDetail);
         }
     }
 
@@ -9727,7 +9783,12 @@ export class InquiryView extends ItemView {
             confirm: t('ui.inquiryViewModals.stopRun')
         }, false); // The estimate is one question's; it says nothing about the run left.
         if (!confirmed || !this.omnibusRunActive) return;
+        this.stopOmnibus();
+    }
+
+    private stopOmnibus(): void {
         this.omnibusAbortRequested = true;
+        this.aiJob?.markStopping();
         this.activeOmnibusModal?.showStopping();
         this.notifyInteraction(t('inquiry.interaction.omnibusStopRequested'));
     }

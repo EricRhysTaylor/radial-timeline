@@ -7,6 +7,7 @@
  */
 
 import type RadialTimelinePlugin from '../main';
+import { describeBatchStop } from '../ai/runtime/batchGuard';
 import { runAuditPipeline } from '../timelineAudit/AuditPipeline';
 import { t } from '../i18n';
 import type {
@@ -159,7 +160,7 @@ export class TimelineAuditAiService {
 
     async start(
         scopeKey: string,
-        config: { aiScope: TimelineAuditAiScope; aiScopeLabel: string }
+        config: { aiScope: TimelineAuditAiScope; aiScopeLabel: string; openWindow?: () => void }
     ): Promise<void> {
         if (this.state.status === 'running') {
             return;
@@ -183,14 +184,25 @@ export class TimelineAuditAiService {
             scopeLabel: config.aiScopeLabel,
             message: t('ui.timelineAuditAiService.preparing')
         });
-        this.emit();
-
+        const job = this.plugin.aiActivity.begin({
+            name: t('ui.aiActivity.jobNames.dateAudit'),
+            features: ['TimelineAuditAI'],
+            stop: () => this.cancel(scopeKey),
+            openWindow: config.openWindow
+        });
+        // A replacement scan can start before the old provider reply arrives.
+        controller.signal.addEventListener('abort', () => job.end('stopped'), { once: true });
+        const isStale = () => !this.plugin.settings.enableAiSceneAnalysis
+            || buildTimelineAuditAiContextKey(this.plugin) !== contextKey;
         try {
+            this.emit();
             const result = await this.runner(this.plugin, {
                 runAiInference: true,
                 aiScope: frozenScope
             }, {
+                activityJobId: job.id,
                 abortSignal: controller.signal,
+                isStale,
                 onStageChange: (stage) => {
                     if (controller.signal.aborted) return;
                     if (stage === 'deterministic') {
@@ -204,6 +216,7 @@ export class TimelineAuditAiService {
                 },
                 onAiQueue: (total) => {
                     if (controller.signal.aborted) return;
+                    job.setProgress(0, total);
                     this.state = {
                         ...this.state,
                         requestedSceneCount: total,
@@ -213,6 +226,7 @@ export class TimelineAuditAiService {
                 },
                 onAiProgress: (current, total, sceneName) => {
                     if (controller.signal.aborted) return;
+                    job.setProgress(current, total);
                     this.state = {
                         ...this.state,
                         message: t('timelineAuditModal.aiCard.actionRunning'),
@@ -228,11 +242,20 @@ export class TimelineAuditAiService {
                 return;
             }
 
+            if (isStale()) {
+                this.cancel(scopeKey);
+                return;
+            }
             const aiRunSummary = result.aiRunSummary;
             if (!aiRunSummary) {
                 throw new Error(t('ui.timelineAuditAiService.noRunSummary'));
             }
 
+            const reason = aiRunSummary.stopReason;
+            const message = reason === 'repeated_failures' ? t('timelineAuditModal.aiStatus.repeatedFailures')
+                : reason ? describeBatchStop(reason) : t('timelineAuditModal.aiStatus.complete');
+            if (reason) job.end('stoppedItself', message, reason);
+            else job.end(aiRunSummary.failed && !aiRunSummary.checked ? 'failed' : 'finished');
             this.state = createTimelineAuditAiJobState({
                 status: 'completed',
                 contextKey,
@@ -249,7 +272,7 @@ export class TimelineAuditAiService {
                 checkedSceneCount: aiRunSummary.checked,
                 suggestionCount: aiRunSummary.suggestions,
                 failedSceneCount: aiRunSummary.failed,
-                message: t('timelineAuditModal.aiStatus.complete'),
+                message,
                 result
             });
             this.emit();
@@ -258,6 +281,7 @@ export class TimelineAuditAiService {
                 return;
             }
 
+            job.end('failed');
             this.state = createTimelineAuditAiJobState({
                 status: 'failed',
                 contextKey,

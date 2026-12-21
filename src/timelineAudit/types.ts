@@ -6,6 +6,7 @@
  * Timeline Date Audit - Core Types
  */
 
+import type { BatchStopReason } from '../ai/runtime/batchGuard';
 import type { TFile } from 'obsidian';
 import type { WhenConfidence, WhenSource } from '../timelineRepair/types';
 import type { SceneClock } from '../utils/sceneClock';
@@ -54,6 +55,7 @@ export interface TimelineAuditAiScope {
 }
 
 export interface TimelineAuditAiRunSummary {
+    stopReason?: BatchStopReason;
     scopeMode: TimelineAuditAiScopeMode;
     requested: number;
     checked: number;
@@ -164,6 +166,8 @@ export interface TimelineAuditAiResponse {
 }
 
 export interface TimelineAuditCallbacks {
+    activityJobId?: number;
+    isStale?: () => boolean;
     onStageChange?: (stage: 'deterministic' | 'ai' | 'complete') => void;
     onAiQueue?: (total: number) => void;
     onAiProgress?: (current: number, total: number, sceneName: string) => void;

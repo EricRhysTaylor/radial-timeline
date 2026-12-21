@@ -890,6 +890,8 @@ export const en = {
             providerConfigured: 'Your AI provider',
         },
         aiStatus: {
+            stopped: 'Read {{checked}} of {{scenes}}. {{reason}}',
+            repeatedFailures: 'The scan stopped after three scenes in a row failed.',
             progress: 'Reading scene {{current}} of {{total}}: {{scene}}',
             completed: 'Scan finished. Read {{checked}} of {{scenes}}. Suggested dates: {{suggestions}}. Not read: {{failed}}.',
             complete: 'AI scan complete',
@@ -1170,6 +1172,12 @@ export const en = {
     notices: {
         aiTurnedOff: 'AI features are turned off. Turn on "Enable AI LLM features" in Settings → AI to use this.',
         retiredPinSwapped: 'Your pinned AI model "{{from}}" has retired. Radial Timeline switched the pin to its successor, {{to}}.',
+        aiQuestionsStopped: {
+            auth: 'Your AI provider rejected the API key. Check it in Settings → AI. No more questions were sent.',
+            spend_cap: 'Your AI account reached its spending limit. No more questions were sent.',
+            quota_exceeded: 'Your AI account has no credit or quota left. No more questions were sent.',
+            repeated_failures: 'Three questions failed in a row. No more questions were sent.',
+        },
         aiBatchStopped: {
             auth: 'Stopped: the AI provider did not accept your API key. Check it in Settings → AI. No more scenes were sent.',
             spend_cap: 'Stopped: your AI account reached its spending limit. No more scenes were sent.',
@@ -4168,6 +4176,7 @@ export const en = {
                 sceneTakenDownSystem: '{{title}} taken down',
             },
         },
+        localValidationStopped: 'Local LLM validation stopped.',
         conceptSearchService: {
             consecutiveFailures: "Local model returned {{attempts}} unusable replies in a row: {{error}}",
             requestUnreadable: 'Local model could not read the request: {{error}}',
@@ -5589,6 +5598,7 @@ export const en = {
             statusDoneEarlier: 'Done · earlier',
             statusSkipped: 'Skipped',
             statusNotRun: 'Not run',
+            resultSafetyStop: 'Inquiry stopped automatically',
             resultTerminatedTitle: 'Run terminated to prevent uncached (full-price) billing',
             resultTerminatedDetail: '{{completed}} of {{total}} completed and saved before termination.',
             resultStopped: 'Omnibus pass stopped. {{completed}} of {{total}} completed.',
@@ -8291,6 +8301,9 @@ export const en = {
                 stopped: '{{name}} stopped',
             },
             jobNames: {
+                dateAudit: 'Date audit',
+                localSearch: 'Local LLM search',
+                localValidation: 'Local LLM validation',
                 runtime: 'Runtime AI',
                 summary: 'Summary refresh',
                 pulse: 'Pulse',

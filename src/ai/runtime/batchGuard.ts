@@ -51,7 +51,7 @@ export function batchFailureFromError(error: unknown): BatchFailure {
     return classifyProviderError(error);
 }
 
-function terminalReason(failure: BatchFailure): BatchStopReason | null {
+export function terminalReason(failure: BatchFailure): BatchStopReason | null {
     if (failure.aiStatus === 'auth') return 'auth';
     if (failure.aiReason === 'spend_cap') return 'spend_cap';
     if (failure.aiReason === 'quota_exceeded') return 'quota_exceeded';

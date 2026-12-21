@@ -1,3 +1,4 @@
+import { AiActivity } from '../activity/aiActivity';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const listModels = vi.fn();
@@ -79,7 +80,7 @@ describe('LocalLlmClient diagnostic ownership', () => {
     it('reuses one in-flight diagnostics run across settings render instances', async () => {
         let finish!: (value: { ok: true }) => void;
         runLocalLlmDiagnostics.mockReturnValue(new Promise(resolve => { finish = resolve; }));
-        const plugin = { settings: { aiSettings: {} } } as any;
+        const plugin = { aiActivity: new AiActivity(), settings: { aiSettings: {} } } as any;
         const { getLocalLlmClient } = await import('./client');
         const client = getLocalLlmClient(plugin);
 
@@ -97,7 +98,7 @@ describe('LocalLlmClient diagnostic ownership', () => {
         runLocalLlmDiagnostics
             .mockReturnValueOnce(new Promise(resolve => { finishFirst = resolve; }))
             .mockResolvedValueOnce({ id: 'second' });
-        const plugin = { settings: { aiSettings: {} } } as any;
+        const plugin = { aiActivity: new AiActivity(), settings: { aiSettings: {} } } as any;
         const { getLocalLlmClient } = await import('./client');
         const client = getLocalLlmClient(plugin);
 

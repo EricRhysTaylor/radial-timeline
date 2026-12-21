@@ -831,6 +831,17 @@ describe('InquiryRunnerService execution policy', () => {
             expect(result.usage?.calls).toHaveLength(5);
         });
 
+        it('preserves the account refusal from a failed chunk for the next-question guard', async () => {
+            const { service, runInquiryRequest } = setUp();
+            runInquiryRequest.mockReset();
+            runInquiryRequest.mockResolvedValueOnce(cutOff).mockResolvedValue(buildRunResult({
+                aiStatus: 'rejected', aiReason: 'spend_cap', content: undefined
+            }));
+            const result = await call(service, { confirmChunkedRun: async () => true });
+            expect(runInquiryRequest).toHaveBeenCalledTimes(2);
+            expect(result).toMatchObject({ aiReason: 'spend_cap', executionState: 'multi_pass_failed' });
+        });
+
         it('charges a failed first chunk with usage but no unsent chunks', async () => {
             const { service, runInquiryRequest } = setUp();
             runInquiryRequest.mockReset();

@@ -1,6 +1,7 @@
 import { validateJsonResponse } from '../runtime/jsonValidator';
 
 export interface StructuredJsonAttempt {
+    status?: number;
     content: string | null;
     responseData: unknown;
     requestPayload?: unknown;
@@ -24,6 +25,7 @@ export interface StructuredJsonSuccess {
 }
 
 export interface StructuredJsonFailure {
+    status?: number;
     ok: false;
     error: string;
     content: string | null;
@@ -116,6 +118,7 @@ export async function runStructuredJsonPipeline(input: {
     if (initial.error) {
         return {
             ok: false,
+            status: initial.status,
             error: initial.error,
             content: initial.content,
             initialContent: initial.content,

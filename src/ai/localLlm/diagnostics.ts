@@ -63,8 +63,13 @@ function resolveSettings(
 
 export async function runLocalLlmDiagnostics(
     plugin: RadialTimelinePlugin,
-    overrides?: Partial<LocalLlmSettings>
+    overrides?: Partial<LocalLlmSettings>,
+    permission = plugin.aiActivity.permissionSignal
 ): Promise<LocalLlmDiagnosticsReport> {
+    const assertActive = () => {
+        if (permission.aborted) throw new Error(t('ui.localValidationStopped'));
+    };
+    assertActive();
     const localLlm = resolveSettings(plugin, overrides);
     const backend = getLocalLlmBackend(localLlm.backend);
     const apiKey = await getCredential(plugin, 'ollama');
@@ -96,7 +101,9 @@ export async function runLocalLlmDiagnostics(
     // Reachability and model presence come from the shared probe, so this panel
     // and the timeline search panel can never disagree about whether a local
     // model is usable. The deep checks below are this function's own.
+    assertActive();
     const probe = await probeLocalLlmServer(plugin, localLlm, Date.now());
+    assertActive();
 
     // Only a run against the SAVED configuration may seed the shared cache — a
     // "test this other URL" here must not change what the rest of the plugin
@@ -114,6 +121,8 @@ export async function runLocalLlmDiagnostics(
     } else {
         reachable = { ok: false, message: probe.reason ?? t('ui.diagnostics.connectionFailed') };
         modelAvailable = { ok: false, message: t('ui.diagnostics.modelCheckSkipped') };
+    }
+    if (!modelAvailable.ok) {
         return {
             backend: LOCAL_LLM_BACKEND_LABELS[localLlm.backend],
             baseUrl: localLlm.baseUrl,
@@ -141,34 +150,48 @@ export async function runLocalLlmDiagnostics(
     const generation = {
         attempt: null as Awaited<ReturnType<typeof backend.complete>> | null
     };
-    const structured = await runStructuredJsonPipeline({
-        providerLabel: LOCAL_LLM_BACKEND_LABELS[localLlm.backend],
-        schema,
-        jsonMode: localLlm.jsonMode,
-        maxRetries: localLlm.maxRetries,
-        runner: {
-            run: async ({ systemPrompt, userPrompt, useResponseFormat }) => {
-                generation.attempt = await backend.complete({
-                    ...transport,
-                    modelId: localLlm.defaultModelId,
-                    systemPrompt,
-                    userPrompt,
-                    // A reasoning model thinks before it writes the object, and
-                    // llama.cpp counts the thinking as output: with only 64 tokens
-                    // the check always failed for it (issue #78). Send what a real
-                    // run sends (computeCaps): the Answer limit, or the default
-                    // when none is set, so the check passes when a run would.
-                    maxOutputTokens: resolveLocalOutputTokens(resolveLocalLlmModelInfoFor(localLlm)),
-                    responseFormat: useResponseFormat
-                        ? { type: 'json_object', schema, schemaName: 'diagnostic' }
-                        : undefined
-                });
-                return generation.attempt;
-            }
-        },
-        systemPrompt: 'Return only JSON.',
-        userPrompt: 'Return {"status":"ok"} as valid JSON, with no other keys.'
+    const controller = new AbortController();
+    const job = plugin.aiActivity.begin({
+        name: t('ui.aiActivity.jobNames.localValidation'),
+        features: ['LocalValidation'],
+        stop: () => controller.abort()
     });
+    controller.signal.addEventListener('abort', () => job.markStopping(), { once: true });
+    let structured: Awaited<ReturnType<typeof runStructuredJsonPipeline>> | undefined;
+    try {
+        structured = await runStructuredJsonPipeline({
+            providerLabel: LOCAL_LLM_BACKEND_LABELS[localLlm.backend],
+            schema,
+            jsonMode: localLlm.jsonMode,
+            maxRetries: localLlm.maxRetries,
+            runner: {
+                run: async ({ systemPrompt, userPrompt, useResponseFormat }) => {
+                    generation.attempt = await plugin.aiActivity.localRequest('LocalValidation', job.id, localLlm.defaultModelId, () => backend.complete({
+                        ...transport,
+                        signal: controller.signal,
+                        modelId: localLlm.defaultModelId,
+                        systemPrompt,
+                        userPrompt,
+                        // A reasoning model thinks before it writes the object, and
+                        // llama.cpp counts the thinking as output: with only 64 tokens
+                        // the check always failed for it (issue #78). Send what a real
+                        // run sends (computeCaps): the Answer limit, or the default
+                        // when none is set, so the check passes when a run would.
+                        maxOutputTokens: resolveLocalOutputTokens(resolveLocalLlmModelInfoFor(localLlm)),
+                        responseFormat: useResponseFormat
+                            ? { type: 'json_object', schema, schemaName: 'diagnostic' }
+                            : undefined
+                    }));
+                    return generation.attempt;
+                }
+            },
+            systemPrompt: 'Return only JSON.',
+            userPrompt: 'Return {"status":"ok"} as valid JSON, with no other keys.'
+        });
+        if (controller.signal.aborted) throw new Error(t('ui.localValidationStopped'));
+    } finally {
+        job.end(controller.signal.aborted ? 'stopped' : structured?.ok ? 'finished' : 'failed');
+    }
     const elapsedMs = Date.now() - startedAt;
 
     const generationAttempt = generation.attempt;

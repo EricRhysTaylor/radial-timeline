@@ -21,6 +21,7 @@ import type {
     InquiryRunnerInput,
     InquiryRunSubject
 } from './types';
+import { batchFailureFromError, terminalReason, type BatchStopReason } from '../../ai/runtime/batchGuard';
 import { getAIClient } from '../../ai/runtime/aiClient';
 import type { AIRunPreparedEstimate, AIRunRequest, AIRunResult, AIProviderId } from '../../ai/types';
 import { extractTokenUsage } from '../../ai/usage/providerUsage';
@@ -269,6 +270,7 @@ type MultiPassExecutionResult =
         failureReason: string;
         /** What went wrong, for the author's screen; failureReason goes to the log. */
         authorMessage?: string;
+        stopReason?: BatchStopReason | null;
         tokenUsageKnown: boolean;
         tokenUsageScope?: InquiryTokenUsageScope;
         usage?: InquiryRunTrace['usage'];
@@ -447,7 +449,7 @@ export class InquiryRunnerService implements InquiryRunner {
                 return { result: this.buildStubResult(input, fallbackMeta, error), trace };
             }
             trace.notes.push(`Runner error: ${message}`);
-            return { result: this.buildStubResult(input, this.buildFallbackAiMeta(input), error), trace };
+            return { result: this.buildStubResult(input, this.buildFallbackAiMeta(input, error), error), trace };
         }
     }
 
@@ -565,7 +567,7 @@ export class InquiryRunnerService implements InquiryRunner {
             }
             trace.notes.push(`Runner error: ${message}`);
             return {
-                results: this.buildOmnibusStubResults(input, this.buildFallbackAiMeta(input), error),
+                results: this.buildOmnibusStubResults(input, this.buildFallbackAiMeta(input, error), error),
                 trace,
                 rawResponse: null
             };
@@ -1191,7 +1193,8 @@ export class InquiryRunnerService implements InquiryRunner {
                 multiPass.tokenUsageKnown,
                 multiPass.usage,
                 multiPass.tokenUsageScope,
-                multiPass.authorMessage
+                multiPass.authorMessage,
+                multiPass.stopReason
             );
         }
 
@@ -1273,7 +1276,8 @@ export class InquiryRunnerService implements InquiryRunner {
                         multiPass.tokenUsageKnown || cutOffUsage !== undefined,
                         multiPass.usage ?? cutOffUsage,
                         multiPass.usage ? multiPass.tokenUsageScope : cutOffUsage ? 'full' : undefined,
-                        multiPass.authorMessage
+                        multiPass.authorMessage,
+                        multiPass.stopReason
                     );
                 }
             }
@@ -1562,7 +1566,8 @@ export class InquiryRunnerService implements InquiryRunner {
         tokenUsageKnown: boolean,
         usage?: InquiryRunTrace['usage'],
         tokenUsageScope?: InquiryTokenUsageScope,
-        authorMessage?: string
+        authorMessage?: string,
+        stopReason?: BatchStopReason | null
     ): ProviderResult {
         const stageLabel = failureStage === 'chunk_execution'
             ? t('ui.inquiryRunnerService.stageChunkExecution')
@@ -1578,8 +1583,8 @@ export class InquiryRunnerService implements InquiryRunner {
             aiProvider: ai.provider,
             aiModelRequested: ai.modelId,
             aiModelResolved: ai.modelId,
-            aiStatus: 'rejected',
-            aiReason: 'multi_pass_failed',
+            aiStatus: stopReason === 'auth' ? 'auth' : 'rejected',
+            aiReason: stopReason ?? 'multi_pass_failed',
             error: authorMessage
                 ? t('inquiry.runner.multiPassFailureWithReason', { stageLabel, reason: authorMessage })
                 : t('inquiry.runner.multiPassFailureGeneric', { stageLabel }),
@@ -1817,6 +1822,7 @@ export class InquiryRunnerService implements InquiryRunner {
                     failureStage: 'chunk_execution',
                     failureReason,
                     authorMessage: chunkRun.error,
+                    stopReason: terminalReason(chunkRun),
                     tokenUsageKnown: usageSummary.tokenUsageKnown,
                     tokenUsageScope: usageSummary.tokenUsageScope,
                     usage: usageSummary.usage
@@ -1947,6 +1953,7 @@ export class InquiryRunnerService implements InquiryRunner {
                         failureStage: 'synthesis',
                         failureReason,
                         authorMessage: combineRun.error,
+                        stopReason: terminalReason(combineRun),
                         tokenUsageKnown: usageSummary.tokenUsageKnown,
                         tokenUsageScope: usageSummary.tokenUsageScope,
                         usage: usageSummary.usage
@@ -1993,6 +2000,7 @@ export class InquiryRunnerService implements InquiryRunner {
                 failureStage: 'synthesis',
                 failureReason,
                 authorMessage: synthesisRun.error,
+                stopReason: terminalReason(synthesisRun),
                 tokenUsageKnown: usageSummary.tokenUsageKnown,
                 tokenUsageScope: usageSummary.tokenUsageScope,
                 usage: usageSummary.usage
@@ -3111,14 +3119,16 @@ export class InquiryRunnerService implements InquiryRunner {
     }
 
     private buildFallbackAiMeta(
-        input: Pick<InquiryRunnerInput, 'ai'>
+        input: Pick<InquiryRunnerInput, 'ai'>,
+        error: unknown
     ): Pick<InquiryResult, 'aiProvider' | 'aiModelRequested' | 'aiModelResolved' | 'aiStatus' | 'aiReason'> {
+        const reason = terminalReason(batchFailureFromError(error));
         return {
             aiProvider: input.ai.provider,
             aiModelRequested: input.ai.modelId,
             aiModelResolved: input.ai.modelId,
-            aiStatus: 'unavailable',
-            aiReason: 'exception'
+            aiStatus: reason === 'auth' ? 'auth' : 'unavailable',
+            aiReason: reason ?? 'exception'
         };
     }
 

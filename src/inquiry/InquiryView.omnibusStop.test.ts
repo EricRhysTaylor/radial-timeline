@@ -87,6 +87,50 @@ function omnibusView(modal: ReturnType<typeof omnibusModal>, runner: Record<stri
 const CHOICE = { provider: 'anthropic', modelId: 'claude-opus-5-5', modelLabel: 'Claude Opus 5.5', useOmnibus: false };
 
 describe('Stopping an Omnibus run', () => {
+    it.each([
+        [{ aiStatus: 'auth' }, 'auth', 1],
+        [{ aiStatus: 'rejected', aiReason: 'quota_exceeded' }, 'quota_exceeded', 1],
+        [{ aiStatus: 'rejected', aiReason: 'spend_cap' }, 'spend_cap', 1],
+        [{ aiStatus: 'timeout' }, 'repeated_failures', 3]
+    ] as const)('stops sequential questions on %j and keeps failed questions resumable', async (failure, reason, attempts) => {
+        const modal = omnibusModal();
+        const runWithTrace = vi.fn(async (input: { questionId: string }) => ({
+            result: { ...cancelled(input.questionId), ...failure }, trace: { notes: [] }
+        }));
+        const { view, activity, saveOmnibusProgress } = omnibusView(modal, { runWithTrace });
+        const questions = [...QUESTIONS, { id: 'extra', label: 'Later', zone: 'setup' }];
+        await view.runOmnibusSequential(questions, CHOICE, false, questions.length);
+        expect(runWithTrace).toHaveBeenCalledTimes(attempts);
+        expect(saveOmnibusProgress).toHaveBeenCalledWith(expect.objectContaining({ completedQuestionIds: [] }));
+        expect(modal.noteQuestionCompleted).not.toHaveBeenCalled();
+        expect(activity.unseen()).toMatchObject({ outcome: 'stoppedItself', reason });
+    });
+
+    it('counts a combined refusal once and leaves all questions resumable', async () => {
+        const modal = omnibusModal();
+        const runOmnibusWithTrace = vi.fn(async () => ({
+            results: QUESTIONS.map(q => ({ ...cancelled(q.id), aiReason: 'spend_cap' })), trace: { notes: [] }
+        }));
+        const { view, activity, saveOmnibusProgress } = omnibusView(modal, { runOmnibusWithTrace });
+        await view.runOmnibusCombined(QUESTIONS, { ...CHOICE, useOmnibus: true }, false);
+        expect(runOmnibusWithTrace).toHaveBeenCalledOnce();
+        expect(saveOmnibusProgress).toHaveBeenCalledWith(expect.objectContaining({ completedQuestionIds: [] }));
+        expect(activity.unseen()).toMatchObject({ outcome: 'stoppedItself', reason: 'spend_cap' });
+    });
+
+    it('resets the failure streak after a good answer and only resumes unanswered questions', async () => {
+        const modal = omnibusModal();
+        const questions = Array.from({ length: 7 }, (_, index) => ({ ...QUESTIONS[0], id: String(index) }));
+        const runWithTrace = vi.fn(async ({ questionId }: { questionId: string }) => ({
+            result: questionId === '2' ? answer(questionId) : cancelled(questionId), trace: { notes: [] }
+        }));
+        const { view, activity, saveOmnibusProgress } = omnibusView(modal, { runWithTrace });
+        await view.runOmnibusSequential(questions, CHOICE, false);
+        expect(runWithTrace).toHaveBeenCalledTimes(6);
+        expect(saveOmnibusProgress).toHaveBeenCalledWith(expect.objectContaining({ completedQuestionIds: ['2'] }));
+        expect(activity.unseen()?.reason).toBe('repeated_failures');
+    });
+
     it('keeps all combined questions resumable after declining extra calls and charges the cut-off once', async () => {
         const modal = omnibusModal();
         const runOmnibusWithTrace = vi.fn(async (_input: unknown, options: { confirmChunkedRun(details: { passCount: number }): Promise<boolean> }) => {

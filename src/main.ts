@@ -1,3 +1,4 @@
+import { revokePulsePermission } from './sceneAnalysis/pulseRunGuard';
 import { DesignerStore } from './timetable/DesignerStore';
 import type { MarkerStore } from './markers/MarkerStore';
 import { registerMarkers } from './markers/registerMarkers';
@@ -1901,6 +1902,7 @@ export default class RadialTimelinePlugin extends Plugin {
         source: 'another-computer' | 'restore' = 'another-computer'
     ): Promise<void> {
         const live = this.settings;
+        const hadPermission = live.enableAiSceneAnalysis === true;
         const ownPersisted = this.lastPersistedJson;
         const noticeable = source === 'restore' || changesAuthorSettings(ownPersisted, read.data);
         // Sync has already written the other computer's file over this one's. What this computer last wrote is the
@@ -1931,6 +1933,10 @@ export default class RadialTimelinePlugin extends Plugin {
             console.error('[Radial Timeline] Could not load settings changed on another computer:', error);
             new Notice(t('ui.main.settingsChangedElsewhereFailed'), 0);
             return;
+        }
+        if (hadPermission && this.settings.enableAiSceneAnalysis !== true) {
+            revokePulsePermission(this);
+            this.aiActivity.revokePermission();
         }
         this.communityMailbox?.settingsChanged();
         this.deskLamps?.settingsChanged();

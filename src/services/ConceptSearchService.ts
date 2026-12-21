@@ -5,6 +5,9 @@
  */
 
 import type RadialTimelinePlugin from '../main';
+import { AiBatchGuard, describeBatchStop, MAX_CONSECUTIVE_BATCH_FAILURES, type BatchStopReason } from '../ai/runtime/batchGuard';
+import type { AiJobHandle } from '../ai/activity/aiActivity';
+import { classifyProviderError } from '../api/providerErrors';
 import { getLocalLlmBackend } from '../ai/localLlm/backends';
 import { getDeclaredContextWindowForActiveModel, LOCAL_LLM_BACKEND_LABELS } from '../ai/localLlm/settings';
 import { runStructuredJsonPipeline } from '../ai/localLlm/structuredJson';
@@ -39,7 +42,7 @@ const DEFAULT_REQUEST_TOKEN_BUDGET = 3_200;
 const MAX_GROUPS = 4;
 const MAX_ELEMENTS = 4;
 const MAX_QUOTE_CHARS = 240;
-const CONSECUTIVE_FAILURE_LIMIT = 5;
+const SEARCH_FEATURE = 'ConceptSearch';
 const PLAN_OUTPUT_TOKENS = 512;
 const VERIFY_OUTPUT_TOKENS = 512;
 const INDEX_TERMS_SCHEMA: Record<string, unknown> = {
@@ -230,6 +233,7 @@ function verificationText(scene: ConceptSearchScene, quotes: string[], query: st
     throw new Error(t('ui.conceptSearchService.budgetTooSmall'));
 }
 interface JsonCallInput {
+    request: <T>(send: () => Promise<T>) => Promise<T>;
     backend: ReturnType<typeof getLocalLlmBackend>;
     transport: LocalLlmTransportRequest;
     localLlm: LocalLlmSettings;
@@ -240,7 +244,7 @@ interface JsonCallInput {
     outputTokens: number;
     budget: number;
 }
-async function callJson<T>(input: JsonCallInput): Promise<{ ok: true; value: T } | { ok: false; error: string }> {
+async function callJson<T>(input: JsonCallInput): Promise<{ ok: true; value: T } | { ok: false; error: string; status?: number }> {
     if (requestSize(input.systemPrompt, input.userPrompt, input.schema, input.outputTokens) > input.budget) {
         throw new Error(t('ui.conceptSearchService.budgetTooSmall'));
     }
@@ -248,23 +252,28 @@ async function callJson<T>(input: JsonCallInput): Promise<{ ok: true; value: T }
     const result = await runStructuredJsonPipeline({
         providerLabel: LOCAL_LLM_BACKEND_LABELS[input.localLlm.backend], schema: input.schema,
         jsonMode: input.localLlm.jsonMode, maxRetries: 0,
-        runner: { run: ({ systemPrompt, userPrompt, useResponseFormat }) => input.backend.complete({
+        runner: { run: ({ systemPrompt, userPrompt, useResponseFormat }) => input.request(() => input.backend.complete({
             ...input.transport, modelId: input.localLlm.defaultModelId, systemPrompt, userPrompt,
             maxOutputTokens: input.outputTokens, temperature: 0, stream: true, expectedJsonSchema: input.schema,
             responseFormat: useResponseFormat ? { type: 'json_object', schema: input.schema, schemaName: input.schemaName } : undefined
-        }) }, systemPrompt: input.systemPrompt, userPrompt: input.userPrompt
+        })) }, systemPrompt: input.systemPrompt, userPrompt: input.userPrompt
     });
     input.transport.requestControl?.assertActive();
-    return result.ok ? { ok: true, value: JSON.parse(result.content) as T } : { ok: false, error: result.error };
+    return result.ok ? { ok: true, value: JSON.parse(result.content) as T } : { ok: false, error: result.error, status: result.status };
 }
 interface RunInput {
     query: string;
     scenes: ConceptSearchScene[];
     localLlm: LocalLlmSettings;
     cancel: CancelToken;
+    stop: () => void;
     onProgress: (progress: ConceptSearchProgress) => void;
     onHit: (hit: TimelineSearchHit) => void;
     selectScenes?: (queries: string[]) => Promise<ConceptSearchScene[]>;
+}
+
+class SearchSafetyStop extends Error {
+    constructor(message: string, readonly reason: BatchStopReason) { super(message); }
 }
 
 export class ConceptSearchService {
@@ -278,6 +287,28 @@ export class ConceptSearchService {
         return run;
     }
     private async execute(input: RunInput): Promise<ConceptSearchOutcome> {
+        const { cancel } = input;
+        const job = this.plugin.aiActivity.begin({
+            name: t('ui.aiActivity.jobNames.localSearch'),
+            features: [SEARCH_FEATURE],
+            stop: input.stop
+        });
+        const stopping = () => job.markStopping();
+        cancel.signal?.addEventListener('abort', stopping, { once: true });
+        try {
+            const result = await this.search(input, job);
+            job.end(result.cancelled ? 'stopped' : 'finished');
+            return result;
+        } catch (error) {
+            if (error instanceof SearchSafetyStop) job.end('stoppedItself', error.message, error.reason);
+            else job.end(cancel.cancelled ? 'stopped' : 'failed');
+            throw error;
+        } finally {
+            cancel.signal?.removeEventListener('abort', stopping);
+        }
+    }
+
+    private async search(input: RunInput, job: AiJobHandle): Promise<ConceptSearchOutcome> {
         const { query, scenes, localLlm, cancel, onProgress, onHit } = input;
         const hits: TimelineSearchHit[] = [], unreadable = new Map<string, string>(), dropped = new Set<string>();
         const stopped = () => cancel.cancelled || cancel.signal?.aborted === true;
@@ -298,13 +329,20 @@ export class ConceptSearchService {
             retryPolicy: { maxAttempts: 1, baseDelayMs: 0 } };
         const transport: LocalLlmTransportRequest = { baseUrl: localLlm.baseUrl, timeoutMs: localLlm.timeoutMs,
             apiKey, signal: cancel.signal, requestControl, allowUnencryptedNetwork: localLlm.allowUnencryptedNetwork };
-        const common = { backend, transport, localLlm, budget };
-        let failures = 0;
-        const failed = (path: string, error: string) => {
-            unreadable.set(path, error);
-            failures += 1;
-            console.warn(`[Search] Unusable reply for "${path}": ${error}`);
-            if (failures >= CONSECUTIVE_FAILURE_LIMIT) throw new Error(t('ui.conceptSearchService.consecutiveFailures', { attempts: String(failures), error }));
+        const common = { backend, transport, localLlm, budget,
+            request: <T>(send: () => Promise<T>) => this.plugin.aiActivity.localRequest(SEARCH_FEATURE, job.id, localLlm.defaultModelId, send) };
+        const guard = new AiBatchGuard();
+        const failed = (path: string | null, failure: { error: string; status?: number }) => {
+            if (path !== null) unreadable.set(path, failure.error);
+            const reason = guard.recordFailure(classifyProviderError(failure));
+            if (!reason) {
+                if (path === null) throw new Error(t('ui.conceptSearchService.requestUnreadable', { error: failure.error }));
+                return;
+            }
+            const message = reason === 'repeated_failures'
+                ? t('ui.conceptSearchService.consecutiveFailures', { attempts: String(MAX_CONSECUTIVE_BATCH_FAILURES), error: failure.error })
+                : describeBatchStop(reason);
+            throw new SearchSafetyStop(message, reason);
         };
         const verifyCandidate = async (scene: ConceptSearchScene, quotes: string[], reason?: string) => {
             const passages = scene.indexedPassages;
@@ -317,8 +355,8 @@ export class ConceptSearchService {
                 systemPrompt: passages ? INDEX_VERIFY_PROMPT : VERIFY_PROMPT,
                 userPrompt: `Request: ${query}\n\nScene evidence:\n${evidence}`, outputTokens: VERIFY_OUTPUT_TOKENS });
             if (stopped()) return;
-            if (!verification.ok) { failed(scene.path, verification.error); return; }
-            failures = 0;
+            if (!verification.ok) { failed(scene.path, verification); return; }
+            guard.recordSuccess();
             if (!verification.value.match) return;
             const finalQuotes = passages
                 ? verification.value.evidenceIds!.map(id => passages[id - 1].text)
@@ -336,11 +374,12 @@ export class ConceptSearchService {
                     schemaName: 'search_terms', systemPrompt: INDEX_TERMS_PROMPT,
                     userPrompt: `Request: ${query}`, outputTokens: 384 });
                 if (stopped()) return outcome();
-                if (!expansion.ok) throw new Error(t('ui.conceptSearchService.requestUnreadable', { error: expansion.error }));
+                if (!expansion.ok) { failed(null, expansion); return outcome(); }
                 if (expansion.value.terms.some(term => !term.trim())) throw new Error(t('ui.conceptSearchService.invalidPlan'));
                 const selected = await input.selectScenes([query, ...expansion.value.terms]);
                 for (const [index, scene] of selected.entries()) {
                     if (stopped()) return outcome();
+                    job.setProgress(index + 1, selected.length);
                     onProgress({ chunk: index + 1, chunkCount: selected.length });
                     // Retrieval selects excerpts; the same original-query verifier
                     // checks relationships, exclusions and exact grounding in both modes.
@@ -351,7 +390,7 @@ export class ConceptSearchService {
             const plan = await callJson<{ groups: string[][] }>({ ...common, schema: PLAN_SCHEMA, schemaName: 'request_groups',
                 systemPrompt: PLAN_PROMPT, userPrompt: `Request: ${query}`, outputTokens: PLAN_OUTPUT_TOKENS });
             if (stopped()) return outcome();
-            if (!plan.ok) throw new Error(t('ui.conceptSearchService.requestUnreadable', { error: plan.error }));
+            if (!plan.ok) { failed(null, plan); return outcome(); }
             const groups = plan.value.groups;
             if (groups.some(group => group.some(question => !question.trim()))) throw new Error(t('ui.conceptSearchService.invalidPlan'));
             const questions = [...new Set(groups.flat())];
@@ -366,12 +405,13 @@ export class ConceptSearchService {
                     questions: questionText, schema, outputTokens });
                 for (const pass of passes) {
                     if (stopped()) return outcome();
+                    job.setProgress(sceneIndex + 1, ordered.length);
                     onProgress({ chunk: sceneIndex + 1, chunkCount: ordered.length });
                     const verdict = await callJson<{ evidence: string[][] }>({ ...common, schema, schemaName: 'scene_evidence',
                         systemPrompt: VERDICT_PROMPT, userPrompt: verdictUser(pass.text, questionText), outputTokens });
                     if (stopped()) return outcome();
-                    if (!verdict.ok) { failed(scene.path, verdict.error); continue; }
-                    failures = 0;
+                    if (!verdict.ok) { failed(scene.path, verdict); continue; }
+                    guard.recordSuccess();
                     verdict.value.evidence.forEach((claims, index) => {
                         if (!claims.length) return;
                         const quotes = claims.filter(quote => quote.trim() && pass.text.includes(quote.trim()) && verifyMatch(scene, [quote]));

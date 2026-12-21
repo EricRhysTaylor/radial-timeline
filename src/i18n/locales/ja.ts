@@ -3416,10 +3416,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             readSceneTimes: 'シーンの時刻について読む',
             readWhenDates: 'When の日付について読む',
         },
-        chronologueMode: {
-            sceneFallback: 'シーン',
-            missingWhenField: 'When フィールドがありません',
-        },
         chronologuePlacementModal: {
             title: 'シーンを時間軸に配置',
             placeButton: '配置',

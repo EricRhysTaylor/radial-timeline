@@ -1,18 +1,9 @@
 /* Chronologue base (no shift-mode) */
 
 /* Decorative timeline layers leave pointer handling to their children. */
-.rt-chronologue-timeline-arc,
-.rt-chronologue-duration-ticks,
-.rt-backdrop-ring,
-.rt-backdrop-micro-ring-background {
+:is(.rt-chronologue-timeline-arc, .rt-chronologue-duration-ticks, .rt-backdrop-ring,
+    .rt-backdrop-micro-ring-background, .rt-discontinuity-marker) {
   pointer-events: none;
-}
-
-/* Chronologue warning for scenes without When field */
-.rt-chronologue-warning .rt-scene-path {
-  stroke: var(--text-error);
-  stroke-width: 2;
-  stroke-dasharray: 4 4;
 }
 
 /* Hide chronological ticks that overlap with elapsed endpoint markers */
@@ -22,8 +13,7 @@
 }
 
 /* Both readouts need a rounded outline over the wheel. */
-.rt-elapsed-time-label,
-.rt-discontinuity-marker {
+:is(.rt-elapsed-time-label, .rt-discontinuity-marker) {
   stroke-linejoin: round;
   stroke-linecap: round;
   paint-order: stroke fill;
@@ -48,17 +38,16 @@
   stroke: var(--ert-color-amber);
 }
 
-/* Discontinuity marker text "∞" */
+/* Compressed gaps stay visible. Ordinary gaps appear in Shift. */
 .rt-discontinuity-marker {
   font-size: 20px;
   font-weight: 500;
   fill: var(--text-muted);
   stroke: var(--rt-legacy-black);
   stroke-width: 6px;
-  pointer-events: none;
   opacity: 0;
   visibility: hidden;
-  transition: opacity 0.2s ease, fill 0.2s ease;
+  transition: opacity 0.2s ease;
 }
 
 .rt-compressed-gap-marker,

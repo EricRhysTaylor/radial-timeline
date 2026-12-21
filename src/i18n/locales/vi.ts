@@ -3422,10 +3422,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             readSceneTimes: 'Đọc về thời gian cảnh',
             readWhenDates: 'Đọc về ngày When',
         },
-        "chronologueMode": {
-            "sceneFallback": "Cảnh",
-            "missingWhenField": "Thiếu khi trường"
-        },
         "chronologuePlacementModal": {
             "title": "Đặt cảnh trong thời gian",
             "placeButton": "Nơi",

@@ -160,34 +160,11 @@
   display: none;
 }
 
-/* Character lanes freeze while the runtime view is on, as the backdrop rings
-   do: no hover (so no synopsis or name beside a mark), a faint runtime tint,
-   and the ring key's names stay off the wheel. Scene hover leaves them as
-   they are. */
+/* Runtime freezes the lanes. Their tracks keep the resting style. */
 .radial-timeline-svg[data-runtime-view="true"] .ert-character-lanes {
   pointer-events: none;
 }
 
-.radial-timeline-svg[data-runtime-view="true"] .ert-character-lane-mark,
-.radial-timeline-svg[data-runtime-view="true"].scene-hover .ert-character-lane-mark:not(:hover),
-.radial-timeline-svg[data-runtime-view="true"].ert-scene-spotlight .ert-character-lane-mark {
+.radial-timeline-svg[data-runtime-view="true"] .ert-character-lane-mark {
   fill: var(--rt-color-runtime);
-  fill-opacity: 0.15;
-}
-
-.radial-timeline-svg[data-runtime-view="true"]:is(.scene-hover, .ert-scene-spotlight) .ert-character-lane-track {
-  stroke: var(--background-modifier-border);
-  stroke-opacity: 0.5;
-}
-
-.radial-timeline-svg[data-runtime-view="true"]:is(.scene-hover, .ert-scene-spotlight) .ert-character-lane-hover-backdrop {
-  stroke: transparent;
-}
-
-/* The .ert-show-lane-names form outranks character-lanes.css, which is bundled
-   later and shows the names while the ring key is open. */
-.radial-timeline-svg[data-runtime-view="true"] .ert-character-lane-names,
-.radial-timeline-svg[data-runtime-view="true"].ert-show-lane-names .ert-character-lane-names,
-.radial-timeline-svg[data-runtime-view="true"] .ert-character-lane-beside {
-  display: none;
 }

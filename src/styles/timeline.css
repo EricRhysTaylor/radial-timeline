@@ -411,22 +411,6 @@
   stroke-linecap: round;
 }
 
-.rt-when-field-warning {
-  pointer-events: none;
-}
-
-.rt-when-field-warning rect {
-  fill: var(--background-primary);
-  stroke: var(--text-error);
-  stroke-width: 1;
-}
-
-.rt-when-field-warning text {
-  font-size: 10px;
-  font-weight: 600;
-  fill: var(--text-error);
-}
-
 /* -------------------------------------------------------------------------- */
 /* ALIEN SHIFT MODE ([data-shift-mode="alien"])                              */
 /* -------------------------------------------------------------------------- */

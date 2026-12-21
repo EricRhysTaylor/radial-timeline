@@ -3565,10 +3565,6 @@ export const en = {
             beforeOpening: 'Before the opening scene',
             afterClosing: 'After the closing scene',
         },
-        chronologueMode: {
-            sceneFallback: 'Scene',
-            missingWhenField: 'Missing When field',
-        },
         chronologuePlacementModal: {
             title: 'Place scene in time',
             placeButton: 'Place',

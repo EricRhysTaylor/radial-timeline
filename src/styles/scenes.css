@@ -37,7 +37,7 @@
 
 .radial-timeline-container .ert-chapter-marker-label {
   fill: var(--rt-color-empty);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: 0;
   pointer-events: none;
@@ -134,7 +134,7 @@
 .rt-number-text {
   fill: var(--rt-legacy-black);
   /* --rt-number-square-scale: the square's fitted size (fitNumberSquareScales), set on its group */
-  font-size: calc(16px * var(--rt-number-font-scale, 1) * var(--rt-number-square-scale, 1));
+  font-size: calc(16px * var(--rt-number-square-scale, 1));
 }
 
 .rt-number-text.rt-scene-is-open.rt-non-selected,
@@ -329,7 +329,7 @@
   text-align: start;
   line-height: 1.4;
   overflow-wrap: anywhere;
-  font-size: calc(var(--ert-preview-font, 14px) * var(--ert-reference-scale));
+  font-size: var(--ert-preview-font, 14px);
 }
 .ert-scene-details[hidden] {
   display: none;
@@ -463,8 +463,11 @@
   padding: var(--size-4-3) var(--size-4-4);
   border-radius: var(--radius-l);
   background: var(--background-primary);
-  font-size: calc(14px * var(--ert-reference-scale));
+  font-size: 14px;
   container-type: inline-size;
+}
+.ert-scene-details.is-pinned.ert-follow-obsidian {
+  font-size: clamp(14px, calc(var(--font-text-size, 16px) * 0.875), 18.2px);
 }
 .ert-scene-details.is-pinned.is-right {
   left: auto;

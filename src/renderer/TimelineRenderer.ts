@@ -44,6 +44,7 @@ import {
     MONTH_TICK_START,
     ACT_LABEL_RADIUS,
     BEAT_TEXT_RADIUS,
+    CHAPTER_LANE_INSET,
     BEAT_LABEL_FONT_SIZE_PX,
     NARRATIVE_BEAT_LABEL_FONT_SIZE_PX,
     NARRATIVE_CHAPTER_MARKER_RADIUS,
@@ -68,7 +69,7 @@ import { renderActLabels, renderNarrativeActLabels, usesCenteredActLabels } from
 import { renderTargetDateTick, type TargetTickEnhancedData } from './components/ProgressTicks';
 import { renderProgressRing, resolveProgressEstimate, resolveProgressRingDate } from './components/ProgressRing';
 import { renderCalendarSpokesLayer } from './utils/MonthSpokes';
-import { resolveSubplotOuterRadius, shouldShowSubplotRings, shouldShowAllScenesInOuterRing, usesSequenceAlignment } from './modules/ModeRenderingHelpers';
+import { shouldShowSubplotRings, shouldShowAllScenesInOuterRing, usesSequenceAlignment } from './modules/ModeRenderingHelpers';
 import { collectNarrativeRuntimeEntries } from './utils/NarrativeRuntime';
 import { renderCharacterLanes } from './components/CharacterLanes';
 import { collectCharacterLaneEntries } from './utils/CharacterLanes';
@@ -79,7 +80,7 @@ import { renderVersionIndicator } from './components/VersionIndicator';
 import { renderAuthorProgressIndicator } from './components/AuthorProgressIndicator';
 import type { CompletionEstimate } from './utils/Estimation';
 import { renderProgressRingBaseLayer } from './utils/ProgressRing';
-import { getReadabilityMultiplier, getReadabilityScale } from '../utils/readability';
+import { timelineTextSizes } from '../utils/readability';
 import { getVersionCheckService } from '../services/VersionCheckService';
 import { hasActiveAlerts, type PendingNoteMigrations } from '../settings/refactorAlerts';
 import { buildTimelineSegments } from './utils/TimelineSegments';
@@ -225,7 +226,7 @@ function calculateTargetTickEnhancedData(
 export function createTimelineSVG(
     plugin: PluginRendererFacade,
     scenes: TimelineItem[],
-    options?: { aprNeedsRefresh?: boolean; runtimeModeActive?: boolean; alienModeActive?: boolean; compressedTime?: boolean; pendingNoteMigrations?: PendingNoteMigrations }
+    options?: { fontPx?: number; aprNeedsRefresh?: boolean; runtimeModeActive?: boolean; alienModeActive?: boolean; compressedTime?: boolean; pendingNoteMigrations?: PendingNoteMigrations }
 ): { svgString: string; maxStageColor: string } {
     const stopTotalPerf = startPerfSegment(plugin, 'timeline.total');
     const size = SVG_SIZE;
@@ -235,9 +236,6 @@ export function createTimelineSVG(
     const monthTickStart = MONTH_TICK_START;
     const monthTickEnd = MONTH_TICK_END;
     const settings = plugin.settings as RadialTimelineSettings;
-    const readabilityScale = getReadabilityScale(settings);
-    const fontScale = getReadabilityMultiplier(settings);
-    const readabilityClass = `rt-font-scale-${readabilityScale}`;
 
 
     // The runtime view belongs to Narrative mode: runtime follows the order the
@@ -256,6 +254,8 @@ export function createTimelineSVG(
         scenesByActAndSubplot,
         masterSubplotOrder,
         subplotColors,
+        showChapterMarkers,
+        subplotOuterRadius,
         ringWidths,
         ringStartRadii,
         placeholderRings,
@@ -268,6 +268,9 @@ export function createTimelineSVG(
     } = precomputed;
 
     const NUM_RINGS = masterSubplotOrder.length;
+    // The outer scene ring shares its width with the other scene rings.
+    // Fixed backdrop bands have their own labels and do not constrain the type.
+    const sizes = timelineTextSizes(settings.readabilityScale, options?.fontPx, ringWidths[NUM_RINGS - 1]);
     // The outermost band of the stack: the outer ring, or with no rings at all
     // (the zero state) the outermost placeholder.
     const outerBand = NUM_RINGS > 0
@@ -277,7 +280,6 @@ export function createTimelineSVG(
     const hasSceneItems = hasSceneNotes(scenes);
     const currentMode = settings.currentMode || 'narrative';
     const shouldApplyNumberSquareColors = currentMode !== 'gossamer';
-    const isNarrativeMode = currentMode === 'narrative';
 
     // The one subplot color lookup for this render: rings, labels, number squares and flags all paint from it.
     // Read once per subplot name: a palette slot is a computed-style read, and every scene asks.
@@ -305,19 +307,17 @@ export function createTimelineSVG(
     const isSagaScope = getTimelineScope(settings) === 'saga';
     const sortByWhen = usesWhenOrdering(settings);
     const centeredActLabels = usesCenteredActLabels({ currentMode, isNarrativeRuntime, isSagaScope, sortByWhen });
-    // Beat titles use the timeline's 140% Large text size, also used by the CSS scene-title rules.
     const beatLabelFontSize = (centeredActLabels ? NARRATIVE_BEAT_LABEL_FONT_SIZE_PX : BEAT_LABEL_FONT_SIZE_PX)
-        * (readabilityScale === 'large' ? 1.4 : 1);
+        * sizes.labelScale;
     const forceChronological = isChronologueMode;
-    // Chapter badges sit on the perimeter the runtime view uses for its running totals.
-    const showChapterMarkers = isNarrativeMode && !isNarrativeRuntime && !sortByWhen && (settings.showChapterMarkers ?? false);
     const chronologueSceneEntries: ChronologueSceneEntry[] | undefined = isChronologueMode
         ? collectChronologueSceneEntries(scenes)
         : undefined;
 
     // Create SVG root and expose the dominant publish-stage colour for CSS via a hidden <g> element
+    const textStyle = `style="--ert-scene-title-size: ${sizes.title}px; --ert-label-scale: ${sizes.labelScale}"`; // SAFE: inline style used for the two computed numeric CSS variables shared with the layout.
     let svg = `<svg width="${size}" height="${size}" viewBox="-${size / 2} -${size / 2} ${size} ${size}" 
-                       xmlns="http://www.w3.org/2000/svg" class="radial-timeline-svg ${readabilityClass}" data-font-scale="${readabilityScale}" data-num-acts="${numActs}" data-segment-count="${numActs}" data-segment-kind="${segmentKind}" data-subplot-alignment="${usesSequenceAlignment(plugin) ? 'sequence' : 'fill'}" data-line-inner-radius="${lineInnerRadius}"${isNarrativeRuntime ? ' data-runtime-view="true"' : ''}
+                       xmlns="http://www.w3.org/2000/svg" class="radial-timeline-svg" ${textStyle} data-num-acts="${numActs}" data-segment-count="${numActs}" data-segment-kind="${segmentKind}" data-subplot-alignment="${usesSequenceAlignment(plugin) ? 'sequence' : 'fill'}" data-line-inner-radius="${lineInnerRadius}"${isNarrativeRuntime ? ' data-runtime-view="true"' : ''}
                        preserveAspectRatio="xMidYMid meet">`;
 
 
@@ -330,8 +330,7 @@ export function createTimelineSVG(
     // Create a map to store scene number information for the scene square and synopsis
     const sceneNumbersMap = new Map<string, SceneNumberInfo>();
 
-    // Use appropriate subplot outer radius based on mode and readability scale
-    const subplotOuterRadius = resolveSubplotOuterRadius(currentMode, readabilityScale, isNarrativeRuntime);
+    const beatTextRadius = BEAT_TEXT_RADIUS - (showChapterMarkers ? CHAPTER_LANE_INSET : 0);
 
     const standardMonths = Array.from({ length: 12 }, (_, i) => {
         const angle = (i / 12) * 2 * Math.PI - Math.PI / 2;
@@ -343,7 +342,7 @@ export function createTimelineSVG(
 
     let outerLabels: { name: string; shortName: string; angle: number; isMajor?: boolean; isFirst?: boolean; isLast?: boolean }[];
     if (isChronologueMode) {
-        outerLabels = buildChronologueOuterLabels(plugin, scenes, outerBand.innerR, outerBand.outerR, options?.compressedTime);
+        outerLabels = buildChronologueOuterLabels(plugin, scenes, outerBand.innerR, outerBand.outerR, options?.compressedTime, sizes.labelScale);
     } else {
         outerLabels = standardMonths;
     }
@@ -571,6 +570,8 @@ export function createTimelineSVG(
         scenesByActAndSubplot,
         PUBLISH_STAGE_COLORS,
         beatLabelFontSize,
+        beatTextRadius,
+        sizes,
         foregroundElements,
         referenceElements,
         outerRingPositionByKey,
@@ -601,11 +602,11 @@ export function createTimelineSVG(
     if (centeredActLabels) {
         const rim = Math.max(
             DRAG_DROP_ARC_RADIUS,
-            BEAT_TEXT_RADIUS[readabilityScale] + beatLabelFontSize + 3,
+            beatTextRadius + beatLabelFontSize + 3,
             showChapterMarkers ? NARRATIVE_CHAPTER_MARKER_RADIUS + 16 : 0
         ) + 5;
         svg += renderNarrativeActLabels({
-            numActs, actLabels, maxStageColor, viewBoxHalf: size / 2, rim, fontScale, document: activeDocument
+            numActs, actLabels, maxStageColor, viewBoxHalf: size / 2, rim, document: activeDocument
         });
     }
 
@@ -696,6 +697,7 @@ export function createTimelineSVG(
 
     // Add number squares after background layer but before synopses
     const numberSquareContext: NumberSquareRenderContext = {
+        sizes,
         plugin,
         compressedTime: options?.compressedTime,
         scenes,

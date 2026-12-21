@@ -77,9 +77,7 @@ export const es: DeepPartial<TranslationKeys> = {
             },
             "readability": {
                 "name": "Tamaño de legibilidad",
-                "desc": "Elija un perfil de tamaño de fuente seleccionado para seleccionar el texto de la línea de tiempo. Grande puede ser útil para pantallas de baja resolución; Se recomienda normal para estándar y pantallas de alto DPI.",
                 "normal": "Normal",
-                "large": "Grande"
             },
             "showEstimate": {
                 "name": "Mostrar fecha estimada de finalización",

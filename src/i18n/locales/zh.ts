@@ -93,9 +93,7 @@ export const zh: DeepPartial<TranslationKeys> = {
             },
             readability: {
                 name: '可读性大小',
-                desc: '为时间轴文本选择字体大小配置文件。',
                 normal: '标准',
-                large: '大',
             },
             showEstimate: {
                 name: '显示预计完成日期',

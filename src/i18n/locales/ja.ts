@@ -92,9 +92,7 @@ export const ja: DeepPartial<TranslationKeys> = {
             },
             readability: {
                 name: '可読性サイズ',
-                desc: 'タイムラインテキストのフォントサイズプロファイルを選択します。',
                 normal: '標準',
-                large: '大',
             },
             showEstimate: {
                 name: '完了予定日を表示',

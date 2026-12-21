@@ -87,6 +87,12 @@ describe('renderOuterLabelTexts', () => {
 });
 
 describe('perimeter label spacing', () => {
+    it('reserves extra room for enlarged Chronologue dates', () => {
+        const dates = [0, 0.12].map(angle => ({ name: 'Tuesday', shortName: 'Tuesday', angle, isMajor: true }));
+        expect(fitChronologueLabels(dates, 800).filter(item => item.isMajor)).toHaveLength(2);
+        expect(fitChronologueLabels(dates, 800, 1.15).filter(item => item.isMajor)).toHaveLength(1);
+    });
+
     it('does not impose a fixed label count when all labels have room', () => {
         const labels = Array.from({ length: 30 }, (_, i) => ({ name: `${i}`, shortName: `${i}`, angle: -Math.PI / 2 + i * 2 * Math.PI / 30, isMajor: true }));
         expect(fitChronologueLabels(labels, 3000).filter(label => label.isMajor)).toHaveLength(30);

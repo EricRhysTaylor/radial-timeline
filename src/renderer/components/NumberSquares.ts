@@ -2,7 +2,6 @@ import type { TimelineItem } from '../../types';
 import { formatNumber } from '../../utils/svg';
 import { getSceneState, buildSquareClasses, buildTextClasses, extractGradeFromScene, isBeatNote, type PluginRendererFacade, sceneKey, shouldFillMissingWhenSquare, usesWhenOrdering } from '../../utils/sceneHelpers';
 import { getScenePrefixNumber, getNumberSquareSize } from '../../utils/text';
-import { getReadabilityMultiplier } from '../../utils/readability';
 import { fitNumberSquareScales, generateNumberSquareGroup, makeSceneId } from '../../utils/numberSquareHelpers';
 import { getTimelineScope } from '../../utils/books';
 import { getTimelineSegmentCount } from '../utils/TimelineSegments';
@@ -118,12 +117,6 @@ export interface NumberSquareSpec {
   recordInMap: boolean;
 }
 
-/** Today's square scale: only the readability setting grows it. */
-function readabilitySquareScale(plugin: PluginRendererFacade): number {
-  const readabilityScale = getReadabilityMultiplier(plugin.settings);
-  return readabilityScale > 1 ? 1 + (readabilityScale - 1) * 0.75 : 1; // pad more aggressively when font grows
-}
-
 /**
  * State classes for a square and its number. A graded square carries its
  * grade on both: the square takes the grade fill, the number turns white.
@@ -157,7 +150,6 @@ export function collectOuterRingNumberSquares(params: {
   resolveSubplotVisual?: (scene: TimelineItem) => { subplotColor: string } | null;
 }): NumberSquareSpec[] {
   const { plugin, act, ringOuter, ringInner, ringWidth, positions, combined, sceneGrades, enableSubplotColors = false, resolveSubplotVisual } = params;
-  const squareScale = readabilitySquareScale(plugin);
   const radius = ringInner + ringWidth / 2;
   const specs: NumberSquareSpec[] = [];
 
@@ -178,7 +170,7 @@ export function collectOuterRingNumberSquares(params: {
       radius,
       ringInner,
       ringWidth,
-      size: getNumberSquareSize(number, squareScale),
+      size: getNumberSquareSize(number),
       ...squareStateClasses(scene, plugin, grade),
       sceneId,
       number,
@@ -217,7 +209,6 @@ function collectSubplotRingNumberSquares(params: {
   recordInMap: boolean;
 }): NumberSquareSpec[] {
   const { plugin, NUM_RINGS, masterSubplotOrder, ringStartRadii, ringWidths, scenesByActAndSubplot, scenes, sceneGrades, enableSubplotColors = false, resolveSubplotVisual, outerPositionByKey, skipOuterRing, readGrades, recordInMap } = params;
-  const squareScale = readabilitySquareScale(plugin);
   const isSagaScope = getTimelineScope(plugin.settings) === 'saga';
   const totalSegments = getTimelineSegmentCount(plugin.settings);
   const sortByWhen = usesWhenOrdering(plugin.settings);
@@ -258,7 +249,7 @@ function collectSubplotRingNumberSquares(params: {
       radius: placement.radius,
       ringInner: ringStartRadii[placement.ring],
       ringWidth: ringWidths[placement.ring],
-      size: getNumberSquareSize(number, squareScale),
+      size: getNumberSquareSize(number),
       ...squareStateClasses(scene, plugin, grade),
       sceneId,
       number,
@@ -311,7 +302,8 @@ export function collectNumberSquaresStandard(params: {
 export function renderNumberSquareSpecs(
   specs: NumberSquareSpec[],
   titleClearance: number,
-  sceneNumbersMap?: Map<string, { number: string; x: number; y: number; width: number; height: number }>
+  sceneNumbersMap?: Map<string, { number: string; x: number; y: number; width: number; height: number }>,
+  labelScale = 1
 ): string {
   const scales = fitNumberSquareScales(specs.map(spec => ({
     ringInner: spec.ringInner,
@@ -320,7 +312,7 @@ export function renderNumberSquareSpecs(
     angle: spec.angle,
     width: spec.size.width,
     height: spec.size.height,
-  })), titleClearance);
+  })), titleClearance, labelScale);
 
   let svg = '<g class="rt-number-squares">';
   specs.forEach((spec, i) => {

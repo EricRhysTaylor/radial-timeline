@@ -138,6 +138,27 @@ afterEach(() => {
 });
 
 describe('Settings → Adv Instrument Panel', () => {
+    it('offers Normal and Follow Obsidian and saves each change', async () => {
+        const plugin = makePlugin();
+        const root = new FakeElement();
+        const section = renderConfigurationSection({
+            app: {} as App,
+            plugin: plugin as unknown as RadialTimelinePlugin,
+            containerEl: root as unknown as HTMLElement,
+        });
+        const menu = root.settings.find(row => row.name === 'Readability size')!.dropdown!;
+        expect(menu.options.map(option => option.label)).toEqual(['Normal', 'Follow Obsidian']);
+        expect(menu.getValue()).toBe('normal');
+        await menu.choose('follow');
+        expect(plugin.settings.readabilityScale).toBe('follow');
+        await menu.choose('normal');
+        expect(plugin.settings.readabilityScale).toBe('normal');
+        expect(plugin.saveSettings).toHaveBeenCalledTimes(2);
+        expect(plugin.onSettingChanged).toHaveBeenCalledTimes(2);
+        section.dispose();
+    });
+
+
     it('renders the Instrument Panel header and four balanced zones without mailbox/desk-lamp toggles or legacy cards', async () => {
         const plugin = makePlugin();
         const root = new FakeElement();

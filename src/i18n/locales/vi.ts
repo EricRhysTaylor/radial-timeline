@@ -77,9 +77,7 @@ export const vi: DeepPartial<TranslationKeys> = {
             },
             "readability": {
                 "name": "Kích thước khả năng đọc",
-                "desc": "Chọn một cấu hình định cỡ phông chữ được sắp xếp để chọn văn bản dòng thời gian. Lớn có thể hữu ích cho màn hình độ phân giải thấp; Bình thường được khuyến nghị cho tiêu chuẩn và màn hình DPI cao.",
                 "normal": "Bình thường",
-                "large": "Lớn"
             },
             "showEstimate": {
                 "name": "Hiển thị ngày hoàn thành ước tính",

@@ -65,7 +65,7 @@ export class RendererService {
         return plugin as unknown as PluginRendererFacade;
     }
 
-    public renderTimeline(scenes: TimelineItem[], mode: { runtime: boolean; alien: boolean; compressedTime?: boolean } = { runtime: false, alien: false }): RenderResult {
+    public renderTimeline(scenes: TimelineItem[], mode: { runtime: boolean; alien: boolean; compressedTime?: boolean; fontPx?: number } = { runtime: false, alien: false }): RenderResult {
         const pluginFacade = RendererService.asFacade(this.plugin);
 
         // Check if APR needs refresh (stale check)
@@ -79,6 +79,7 @@ export class RendererService {
         
         return buildTimelineSVG(pluginFacade, scenes, {
             aprNeedsRefresh,
+            fontPx: mode.fontPx,
             runtimeModeActive: mode.runtime,
             alienModeActive: mode.alien,
             compressedTime: mode.compressedTime,

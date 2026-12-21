@@ -154,6 +154,13 @@ describe('Instrument Panel scope and page previews', () => {
         }
     });
 
+    it('draws the page symbol’s folded corner with a smooth edge', () => {
+        // One hard stop (86%, 86%) is drawn as steps; 9.2.0 cut the corner with a smooth edge.
+        const page = [cascadeNode('div', 'ert-reference-pulse'), cascadeNode('span', 'ert-pulse-pages'), cascadeNode('span')];
+        expect(cascade(page, ['background']).won.background)
+            .toBe('linear-gradient(45deg, var(--ert-pulse-ink) calc(86% - 0.35px), transparent calc(86% + 0.35px))');
+    });
+
     it('keeps expanded findings muted and quote actions separate from their text', () => {
         const pulse = [cascadeNode('div', 'ert-scene-details', 'is-pinned'), cascadeNode('div', 'ert-reference-note', 'ert-reference-pulse')];
         const finding = [...pulse, cascadeNode('details'), cascadeNode('div', 'ert-pulse-row', 'ert-pulse-finding')];

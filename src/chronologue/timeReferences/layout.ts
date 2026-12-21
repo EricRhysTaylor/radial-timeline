@@ -23,20 +23,17 @@ export const REFERENCE_MARK = { span: 2, length: 1.5, gap: 1.2 } as const;
 /** How far a date mark reaches along the ring from its center: half a double arrowhead. */
 export const referenceMarkReach = (size: number): number => size * (REFERENCE_MARK.length + REFERENCE_MARK.gap) / 2;
 
-/** Shared ring geometry keeps routes, stacked markers and seam labels in the scene interior. */
+/** Shared ring geometry keeps routes, date markers and seam labels in the scene interior. */
 export function referenceRingGeometry(innerR: number, outerR: number) {
     const thickness = outerR - innerR;
     const size = Math.min(10, thickness * .16);
-    // A mark reaches one size to either side of its center across the ring; stacked marks keep a small gap.
-    const pitch = size * REFERENCE_MARK.span + 4;
     // Half a size clear of the ring's inner edge, where the backdrop ring meets it, so the mark and its casing sit
     // wholly on the scene.
     const base = innerR + size * 1.5;
     return {
         track: innerR + thickness * .68,
-        base, size, pitch,
+        base, size,
         sourceSize: Math.min(16, thickness * .26),
-        capacity: Math.max(1, Math.min(3, Math.floor((outerR - base - size) / pitch) + 1)),
         seamOffset: Math.PI / 45,
     };
 }

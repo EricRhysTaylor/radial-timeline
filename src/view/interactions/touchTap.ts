@@ -12,8 +12,11 @@ const shownByTap = new WeakMap<SVGSVGElement, Element>();
 /** Timelines where a finger brought up a synopsis, by a tap or by a swipe across a scene. */
 const raisedByFinger = new WeakSet<SVGSVGElement>();
 
-/** The pointer that last pressed down in each timeline's window. */
-const lastPressType = new WeakMap<SVGSVGElement, string>();
+/**
+ * Where a finger last pressed a scene in each timeline, until the click that
+ * follows uses it. Any other press, or a cancelled one, forgets it.
+ */
+const fingerPress = new WeakMap<SVGSVGElement, Element>();
 
 /** A finger, not a mouse, trackpad or pen. */
 export function isTouch(event: Event): boolean {
@@ -26,9 +29,13 @@ export function isTouch(event: Event): boolean {
  */
 export function firstTapShowsScene(svg: SVGSVGElement, group: Element, event: Event): boolean {
     // WebKit (Obsidian on iPhone and iPad) can deliver a tap's click as a plain
-    // mouse event with no pointerType; the pointerdown before it still names the finger.
-    const type = (event as Partial<PointerEvent>).pointerType ?? lastPressType.get(svg);
-    if (type !== 'touch' || shownByTap.get(svg) === group) {
+    // mouse event with no pointerType; the finger's press on this scene just before it
+    // still names the finger. The press is used once, so a later keyboard click opens.
+    const press = fingerPress.get(svg);
+    fingerPress.delete(svg);
+    const pointerType = (event as Partial<PointerEvent>).pointerType;
+    const touch = pointerType === undefined ? press !== undefined && group.contains(press) : pointerType === 'touch';
+    if (!touch || shownByTap.get(svg) === group) {
         shownByTap.delete(svg);
         return false;
     }
@@ -51,12 +58,16 @@ export function clearOnTapAway(
         if (isTouch(event) && target?.closest && isScene(target)) raisedByFinger.add(svg);
     });
     scope.registerDomEvent(svg.ownerDocument, 'pointerdown', (event: PointerEvent) => {
-        lastPressType.set(svg, event.pointerType);
-        if (!isTouch(event) || !(raisedByFinger.has(svg) || shownByTap.has(svg))) return;
         const target = event.target as Element | null;
+        if (isTouch(event) && target?.closest && svg.contains(target) && isScene(target)) fingerPress.set(svg, target);
+        else fingerPress.delete(svg);
+        if (!isTouch(event) || !(raisedByFinger.has(svg) || shownByTap.has(svg))) return;
         if (target?.closest && ((svg.contains(target) && isScene(target)) || target.closest('.ert-scene-details'))) return;
         raisedByFinger.delete(svg);
         shownByTap.delete(svg);
         clear();
+    });
+    scope.registerDomEvent(svg.ownerDocument, 'pointercancel', () => {
+        fingerPress.delete(svg);
     });
 }

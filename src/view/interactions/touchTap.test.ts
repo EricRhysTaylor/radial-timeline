@@ -37,7 +37,7 @@ describe('touch tap: read first, open second', () => {
     it('a tap whose click carries no pointer type (WebKit) still reads first', () => {
         const handlers: Record<string, (e: unknown) => void> = {};
         const scope = { registerDomEvent: (_el: unknown, type: string, handler: (e: unknown) => void) => { handlers[type] = handler; } };
-        const scene = { closest: () => ({}) };
+        const scene = { closest: () => ({}), contains: (node: unknown) => node === scene };
         const svg = { ownerDocument: {}, contains: () => true } as unknown as SVGSVGElement;
         clearOnTapAway(scope as never, svg, () => true, vi.fn());
         handlers.pointerdown({ pointerType: 'touch', target: scene });
@@ -47,6 +47,44 @@ describe('touch tap: read first, open second', () => {
         // A mouse press before a plain click opens at once, as before.
         handlers.pointerdown({ pointerType: 'mouse', target: scene });
         expect(firstTapShowsScene(svg, scene as unknown as Element, plainClick)).toBe(false);
+    });
+
+    it('a plain click with no finger press on that scene just before it opens at once', () => {
+        const handlers: Record<string, (e: unknown) => void> = {};
+        const scope = { registerDomEvent: (_el: unknown, type: string, handler: (e: unknown) => void) => { handlers[type] = handler; } };
+        const element = (isScene: boolean) => {
+            const el: { closest: () => unknown; contains: (node: unknown) => boolean } = {
+                closest: () => (isScene ? {} : null),
+                contains: node => node === el,
+            };
+            return el;
+        };
+        const scene = element(true);
+        const other = element(true);
+        const elsewhere = element(false);
+        const inside = new Set<unknown>([scene, other]);
+        const svg = { ownerDocument: {}, contains: (node: unknown) => inside.has(node) } as unknown as SVGSVGElement;
+        clearOnTapAway(scope as never, svg, target => (target as unknown as { closest(): unknown }).closest() !== null, vi.fn());
+        const click = (el: unknown) => firstTapShowsScene(svg, el as Element, plainClick);
+
+        // A finger touches somewhere else in the window; a keyboard click on a scene opens it.
+        handlers.pointerdown({ pointerType: 'touch', target: elsewhere });
+        expect(click(scene)).toBe(false);
+
+        // A finger press that the system cancels (a scroll) is forgotten.
+        handlers.pointerdown({ pointerType: 'touch', target: scene });
+        handlers.pointercancel({ pointerType: 'touch', target: scene });
+        expect(click(scene)).toBe(false);
+
+        // A finger press on one scene does not make a plain click on another a tap.
+        handlers.pointerdown({ pointerType: 'touch', target: other });
+        expect(click(scene)).toBe(false);
+
+        // A tap is used once: the keyboard click after it opens the scene.
+        handlers.pointerdown({ pointerType: 'touch', target: scene });
+        expect(click(scene)).toBe(true);
+        expect(click(scene)).toBe(false);
+        expect(click(other)).toBe(false);
     });
 
     it('a finger tap away from the scenes puts the synopsis away and starts over', () => {

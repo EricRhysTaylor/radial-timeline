@@ -633,7 +633,8 @@
   grid-column: 1 / 3;
 }
 .ert-reference-clock.is-clock-match, .ert-reference-notice.is-match {
-  background: var(--text-highlight-bg);
+  /* Obsidian paints its own highlights with this. A theme's older --text-highlight-bg still feeds it. */
+  background: var(--highlight-background);
 }
 .ert-reference-clock strong {
   text-align: end;

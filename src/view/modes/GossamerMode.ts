@@ -62,11 +62,16 @@ export function setupGossamerMode(view: RadialTimelineView, svg: SVGSVGElement):
     const scoreOver = (e: PointerEvent) => {
         const score = (e.target as Element).closest('.rt-gossamer-score-text');
         if (!score) return;
-        score.classList.add('rt-hover');
         const path = score.getAttribute('data-path');
+        const group = path ? svg.querySelector(`.rt-scene-group[data-path="${CSS.escape(path)}"]`) : null;
+        // From one score to the next with a finger there is no pointerout, as between beats.
+        if (currentGroup && currentGroup !== group) {
+            showSliceMarks(currentGroup, false);
+            currentGroup = null;
+        }
+        score.classList.add('rt-hover');
         if (!path) return;
         svg.classList.add('scene-hover', 'gossamer-hover');
-        const group = svg.querySelector(`.rt-scene-group[data-path="${CSS.escape(path)}"]`);
         if (group) {
             currentGroup = group;
             group.classList.add('rt-gossamer-hover');

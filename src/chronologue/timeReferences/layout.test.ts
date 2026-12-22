@@ -18,6 +18,17 @@ describe('Chronologue reference overlays', () => {
         expect(result.positions).toEqual(positions);
         expect(result.slots[0]).toMatchObject({ extent: 'within', angle: 0.25 });
     });
+    it('counts two dates that meet across the seam as one mark, as it does anywhere else on the ring', () => {
+        const items = week(['2026-06-02', '2026-06-06']);
+        const positions = computePositions(700, 760, start, end, items);
+        const spacing = referenceMarkSpacing(referenceRingGeometry(700, 760).size) / referenceRingGeometry(700, 760).base;
+        // One date a quarter of the spacing after the seam, the other a quarter before it: almost a full turn apart as numbers.
+        const first = Date.UTC(2026, 5, 2);
+        const place = (gap: number) => placeTimeReferences(items, positions, 700, 760, start, end, undefined,
+            time => (time < first + 86400000 ? start + gap : end - gap)).slots;
+        expect(place(spacing / 4).map(slot => slot.references.length)).toEqual([2]);
+        expect(place(spacing).map(slot => slot.references.length)).toEqual([1, 1]);
+    });
     it.each([[], ['1952', '2040'], ['2026-06-03', '2026-06-04']].map(dates => [dates]))('preserves primary positions exactly for %j', dates => {
         const items = week(dates);
         expect(layout(items).positions).toEqual(computePositions(700, 760, start, end, items));

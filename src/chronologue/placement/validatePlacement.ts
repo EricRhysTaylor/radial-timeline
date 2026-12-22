@@ -19,11 +19,12 @@ import { showsHomeClock, type ZoneReading } from '../../utils/sceneClock';
 import { t } from '../../i18n';
 import type { OverlapWarning, PlacementInterval, PlacementVerdict } from './types';
 
+const MINUTE_MS = 60 * 1000;
+
 /**
  * Minimum interval width. Two minutes guarantees at least one whole minute
  * strictly between the bounds once seconds are truncated.
  */
-const MINUTE_MS = 60 * 1000;
 export const MIN_INTERVAL_MS = 2 * MINUTE_MS;
 
 /**
@@ -62,9 +63,7 @@ export function validatePlacement(
     const storedWhen = candidate instanceof Date ? formatWhenForYaml(candidate) : formatWhenClock(wall!, 'minute');
     const moment = wall ? parseWhenMoment(storedWhen, zone) : null;
     const readBack = moment === null ? parseWhenField(storedWhen) : clockDate(momentToWallClock(moment, shownZone));
-    // A repeated wall time parses to its first occurrence. Refuse to present
-    // the second occurrence as a choice when When cannot store it.
-    if (!readBack || (typeof candidate === 'number' && (moment === null || Math.abs(moment - candidate) >= 60000))) {
+    if (!readBack || (typeof candidate === 'number' && (moment === null || !keepsMinute(candidate, moment, shownZone)))) {
         return {
             kind: 'rejected',
             reason: 'unparsable',
@@ -106,6 +105,17 @@ function storedMinute(candidate: number, zone: StoryZone, shownZone: StoryZone):
     const shown = minuteStart(candidate, shownZone);
     const own = minuteStart(shown, zone);
     return own === shown ? shown : own + MINUTE_MS;
+}
+
+/**
+ * True when the stored moment reads as the minute the author picked. A repeated
+ * wall time parses to its first occurrence, so the second one is another moment.
+ * And a clock can be set back inside the odd seconds between two clocks: at 12:03:58
+ * on 1883-11-18 New York's went back to 12:00, so a London When can't hold 12:03 there.
+ */
+function keepsMinute(candidate: number, moment: number, shownZone: StoryZone): boolean {
+    const minute = (at: number): string => formatWhenClock(momentToWallClock(at, shownZone), 'minute');
+    return Math.abs(moment - candidate) < MINUTE_MS && minute(moment) === minute(candidate);
 }
 
 function describeOutOfBounds(storedMs: number, interval: PlacementInterval): string {

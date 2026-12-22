@@ -142,8 +142,10 @@ export function placeTimeReferences(items: TimelineItem[], primary: Map<number, 
         const clipped = extent === 'within' && (start < domain!.start || finish > domain!.end);
         // Dense dates and off-range dates remain explicit selectable clusters, never discarded. Dates arrive in time
         // order, so a date in range can sort between two Earlier dates: every slot is a candidate, not only the last.
-        const nearest = slots.filter(slot => slot.extent === extent && Math.abs(slot.angle - angle) < spacing)
-            .sort((a, b) => Math.abs(a.angle - angle) - Math.abs(b.angle - angle))[0];
+        // The distance is the short way round: the first and last dates can meet across the seam.
+        const apart = (slot: ReferenceSlot): number => Math.abs(turn(slot.angle, angle));
+        const nearest = slots.filter(slot => slot.extent === extent && apart(slot) < spacing)
+            .sort((a, b) => apart(a) - apart(b))[0];
         if (nearest) { nearest.references.push(ref); nearest.clipped ||= clipped; }
         else slots.push({ angle, extent, seam: seamOf(extent), clipped, references: [ref] });
     }

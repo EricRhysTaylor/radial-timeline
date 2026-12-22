@@ -6379,7 +6379,7 @@ export const zh: DeepPartial<TranslationKeys> = {
             basesSavedViews: "已保存的视图",
             basesHelp: "已保存的视图由 Obsidian 管理。下方的表格、面板和大纲用于切换 Radial Timetable 布局。",
             restoreView: "恢复 Radial Timetable 视图",
-            restorePreview: "将使用推荐设置的“{{name}}”添加到 {{file}}。现有视图、Base 筛选器和笔记将保留。Base 文件将重新格式化，YAML 注释将被移除。",
+            restorePreview: "将使用推荐设置的“{{name}}”添加到 {{file}}。现有视图、Base 筛选器和笔记将保留。",
             restoreButton: "添加恢复的视图",
             restoreInvalid: "此 Base 不包含有效的视图列表。",
             restoreChanged: "对话框打开期间 Base 已更改，请重试。",

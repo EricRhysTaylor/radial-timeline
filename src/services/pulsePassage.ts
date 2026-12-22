@@ -1,6 +1,6 @@
-import { nodeCrypto } from '../platform/nodeModules';
 import { stripEditorialistReviewBlocks } from '../utils/manuscriptSanitize';
 import { stripFrontmatter } from '../utils/frontmatterDocument';
+import { sha256Hex } from '../utils/sha256';
 import type { OpenMatchHighlight } from '../utils/fileUtils';
 
 export interface ProseSpan { text: string; start: number }
@@ -23,7 +23,7 @@ export function pulseProse(content: string): ProseSpan[] {
 }
 
 export function quoteContext(text: string, index: number, length: number): string {
-    return nodeCrypto().createHash('sha256').update(text.slice(Math.max(0, index - 24), index + length + 24)).digest('hex');
+    return sha256Hex(text.slice(Math.max(0, index - 24), index + length + 24));
 }
 
 /** Resolve the quote again after edits. A repeated line with identical context is unsafe. */

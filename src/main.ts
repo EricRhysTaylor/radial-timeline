@@ -1916,6 +1916,7 @@ export default class RadialTimelinePlugin extends Plugin {
     ): Promise<void> {
         const live = this.settings;
         const ownPersisted = this.lastPersistedJson;
+        const ownAiChoice = this.desktopAiChoice;
         const noticeable = source === 'restore' || changesAuthorSettings(ownPersisted, read.data);
         // Sync has already written the other computer's file over this one's. What this computer last wrote is the
         // file as it was: a copy before sync keeps it, in case the other computer's file is the older one. The daily
@@ -1938,6 +1939,7 @@ export default class RadialTimelinePlugin extends Plugin {
             // A half-loaded object must not be saved over the other computer's file.
             this.settings = live;
             this.lastPersistedJson = ownPersisted;
+            this.desktopAiChoice = ownAiChoice;
             // Restore settings says why itself. data.json is still this computer's own, so a change made meanwhile is
             // saved (restoreSettingsSnapshot).
             if (source === 'restore') throw error;

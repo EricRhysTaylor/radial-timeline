@@ -19,8 +19,8 @@ const raisedByFinger = new WeakSet<SVGSVGElement>();
  */
 const CLICK_AFTER_LIFT_MS = 700;
 
-/** The last click asked about, and the answer it got. */
-let answered: { click: Event; shows: boolean } | null = null;
+/** The clicks already asked about, and the answer each got. Weak, so a click never keeps a closed timeline in memory. */
+const answered = new WeakMap<Event, boolean>();
 
 /** The last pointer that lifted, in any window: what it was and when (the event clock). */
 let lastLift: { touch: boolean; at: number } | null = null;
@@ -56,11 +56,12 @@ function notePointerLifts(scope: Component, doc: Document): void {
 export function firstTapShowsScene(svg: SVGSVGElement, group: Element, event: Event): boolean {
     // One click gets one answer. Gossamer listens for a beat's click on the beat and on the
     // timeline, and a second listener asking about the same click must not count as a second tap.
-    if (answered?.click === event) return answered.shows;
+    const given = answered.get(event);
+    if (given !== undefined) return given;
     const shows = isTouchClick(event) && shownByTap.get(svg) !== group;
     if (shows) shownByTap.set(svg, group);
     else shownByTap.delete(svg);
-    answered = { click: event, shows };
+    answered.set(event, shows);
     return shows;
 }
 

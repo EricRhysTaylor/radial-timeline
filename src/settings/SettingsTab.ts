@@ -99,7 +99,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
                 this.dashboardEl = setting.settingEl.createDiv();
                 this.renderDashboard();
             } },
-            { type: 'group', cls: 'ert-settings-search-index', items: destinations.map(({ name, tab, section }) => ({
+            { type: 'group', cls: 'ert-settings-search-index', items: destinations.filter(({ tab }) => hasDesktopFeatures() || !isDesktopOnlyTab(tab)).map(({ name, tab, section }) => ({
                 type: 'page' as const, name, page: () => this.searchPage(tab, section),
             })) },
         ];
@@ -393,17 +393,14 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         sectionKey: string,
         options: { force?: boolean } = {}
     ): void {
-        this._activeTab = tab;
-        this._hasExplicitTabRequest = true;
-        this._requestOwner = null;
-        this.updateRenderedTabState();
-        if (tab === 'ai') this._aiTabActivationHandler?.();
-        if (tab === 'advanced') this.refreshAdvancedIfStale();
+        this.setActiveTab(tab);
+        this.endSectionReveal();
+        // The tab is not on this device (iPad, iPhone): Core opens, and there is no section to go to.
+        if (this._activeTab !== tab) return;
         if (tab === 'community' && sectionKey === COMMUNITY_PRIVATE_SCENES_SECTION_KEY) {
             setSelectedCommunityWorkspace('send', this._tabContentEls.community ?? this.dashboardEl ?? undefined);
             this._redrawCommunitySection?.();
         }
-        this.endSectionReveal();
         const listeners = new Component();
         listeners.load();
         this._revealRequest = { sectionKey, force: Boolean(options.force), listeners, watched: new Set() };

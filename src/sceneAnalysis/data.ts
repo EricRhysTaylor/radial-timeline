@@ -14,10 +14,10 @@ import type { ProcessingMode } from '../modals/SceneAnalysisProcessingModal';
 import type { SceneData } from './types';
 import { isPathInExplicitFolderScope } from '../utils/pathScope';
 import { compareSubplotOrder } from '../renderer/utils/Precompute';
-import { nodeCrypto } from '../platform/nodeModules';
+import { sha256Hex } from '../utils/sha256';
 
 export function sceneSourceRevision(content: string): string {
-    return nodeCrypto().createHash('sha256').update(content).digest('hex');
+    return sha256Hex(content);
 }
 
 /** Prevent a late AI response from overwriting analysis of an edited or replaced scene. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cascadeOrder, placedTextLength, type MeasurableLabelText } from './BeatLabelAdjuster';
+import { adjustBeatLabelsAfterRender, cascadeOrder, placedTextLength, type MeasurableLabelText } from './BeatLabelAdjuster';
 
 /**
  * A label laid along an arc around the origin, the way a browser engine reports it.
@@ -52,6 +52,39 @@ describe('placedTextLength', () => {
     it('leaves a one-letter or unmeasured label as the engine reports it', () => {
         expect(placedTextLength(labelOnArc({ advances: [9], spacing, radius, lengthsCountSpacing: false }), radius)).toBe(9);
         expect(placedTextLength(labelOnArc({ advances: [], spacing, radius, lengthsCountSpacing: false }), radius)).toBe(0);
+    });
+});
+
+describe('measuring the labels on the ring', () => {
+    it('puts every label on a long arc before it reads where the letters sit, so a short first arc never cuts one off', () => {
+        const events: string[] = [];
+        // Two labels as the renderer draws them: a short arc each, here 0.01 of a turn.
+        const parts = ['a', 'b'].map((id, i) => {
+            const attributes: Record<string, string> = { d: `M ${600 * Math.cos(i)} ${600 * Math.sin(i)} A 600 600 0 0 1 ${600 * Math.cos(i + 0.06)} ${600 * Math.sin(i + 0.06)}` };
+            const path = {
+                getAttribute: (name: string) => attributes[name] ?? null,
+                setAttribute: (name: string, value: string) => { attributes[name] = value; if (name === 'd') events.push(`arc ${id}`); },
+            };
+            const textPath = {
+                getAttribute: () => `#${id}`,
+                getComputedTextLength: () => 80, getNumberOfChars: () => 8, getSubStringLength: () => 10,
+                getStartPositionOfChar: (index: number) => { events.push(`measure ${id}`); return { x: 600 * Math.cos(i + index / 60), y: 600 * Math.sin(i + index / 60) }; },
+            };
+            return { path, label: { querySelector: () => textPath, getAttribute: () => null }, textPath };
+        });
+        const container = {
+            isConnected: true,
+            ownerDocument: { visibilityState: 'visible' },
+            querySelectorAll: (selector: string) => (selector.endsWith('textPath') ? parts.map(part => part.textPath) : parts.map(part => part.label)),
+            querySelector: (selector: string) => (selector === 'svg.radial-timeline-svg' ? { getBoundingClientRect: () => ({ width: 800 }) }
+                : selector === '#a' ? parts[0].path : selector === '#b' ? parts[1].path : null),
+        };
+        // SAFE: only the parts of the page that the measuring reads
+        adjustBeatLabelsAfterRender(container as unknown as HTMLElement);
+        const firstMeasure = events.findIndex(event => event.startsWith('measure'));
+        expect(events.slice(0, firstMeasure)).toEqual(['arc a', 'arc b']);
+        // Then each gets the arc that fits its name.
+        expect(events.slice(-2)).toEqual(['arc a', 'arc b']);
     });
 });
 

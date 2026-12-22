@@ -204,6 +204,20 @@ describe('AI on iPad or iPhone', () => {
         expect(JSON.parse(files.get(DATA)!).enableAiSceneAnalysis).toBe(false);
     });
 
+    it('keeps the Mac’s choice when a settings copy fails to restore on the iPad', async () => {
+        Platform.isMobile = true;
+        const files = new Map([[DATA, withAi(false)]]);
+        const { plugin } = makePlugin(files, new Set(['Radial Timeline']), { realSave: true });
+        await plugin.loadSettings();
+        // The copy says AI is on, and is damaged further in.
+        const damaged = { kind: 'loaded', data: { books: [null], enableAiSceneAnalysis: true } };
+        // SAFE: the private step behind Restore settings, so the failure happens where it does for an author
+        const restore = plugin as unknown as { loadSettingsFromAnotherComputer(read: unknown, source: 'restore'): Promise<void> };
+        await expect(restore.loadSettingsFromAnotherComputer(damaged, 'restore')).rejects.toThrow();
+        await plugin.saveSettings();
+        expect(JSON.parse(files.get(DATA)!).enableAiSceneAnalysis).toBe(false);
+    });
+
     it('on a Mac or PC the setting loads and saves as it is', async () => {
         const files = new Map([[DATA, withAi(true)]]);
         const { plugin } = makePlugin(files, new Set(['Radial Timeline']), { realSave: true });

@@ -13,6 +13,7 @@
  * Nothing outside SearchService mutates this. Readers treat it as immutable.
  */
 
+import { hasDesktopFeatures } from '../platform/nodeModules';
 import type { PersistedTimelineSearchOptions } from '../types/settings';
 
 /**
@@ -191,6 +192,9 @@ export const TIMELINE_SEARCH_SETTINGS_VERSION = 2;
  * Deliberately strict about types rather than coercing: a settings file that
  * has been hand-edited or written by a future build should produce known-good
  * defaults, not a half-applied mixture.
+ *
+ * Local LLM assist needs a Mac or PC. On iPad and iPhone it reads as off, so a
+ * search there is the plain one whatever a Mac's settings say.
  */
 export function readTimelineSearchSettings(
     persisted: PersistedTimelineSearchOptions | undefined
@@ -213,12 +217,21 @@ export function readTimelineSearchSettings(
     // box that silently matches nothing and no obvious way back.
     if (!hasSearchScope(options)) options.timelineFields = true;
 
-    return options;
+    return hasDesktopFeatures() ? options : { ...options, llmAssist: false, semanticIndex: false };
 }
 
+/** Write the scope options. On iPad and iPhone the Local LLM choices already `saved` by a Mac or PC are kept. */
 export function writeTimelineSearchSettings(
-    options: TimelineSearchOptions
+    options: TimelineSearchOptions,
+    saved?: PersistedTimelineSearchOptions
 ): PersistedTimelineSearchOptions {
+    if (!hasDesktopFeatures()) {
+        options = {
+            ...options,
+            llmAssist: saved?.llmAssist === true,
+            semanticIndex: saved?.schemaVersion === TIMELINE_SEARCH_SETTINGS_VERSION && saved.semanticIndex === true
+        };
+    }
     return {
         schemaVersion: TIMELINE_SEARCH_SETTINGS_VERSION,
         timelineFields: options.timelineFields,

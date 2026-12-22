@@ -1,5 +1,6 @@
 import { TooltipElement } from '../../../tests/mocks/tooltipDom';
 import { describe, expect, it, vi } from 'vitest';
+import { Platform } from 'obsidian';
 import { SearchPanelController } from './SearchPanelController';
 import { RadialTimelineView } from '../TimeLineView';
 import { createSearchState } from '../../services/searchState';
@@ -54,6 +55,17 @@ describe('single-server local search availability', () => {
         await on.panel.refreshLocalModelStatus();
         expect(on.panel.assistSection.hidden).toBe(false); // assist is on: say why it can't run and allow turning it off
         expect(on.setSearchOptions).not.toHaveBeenCalled();
+    });
+    it('never looks for a model on iPad or iPhone, and shows neither its rows nor a note', async () => {
+        Platform.isMobile = true;
+        try {
+            const h = availabilityHarness({ timelineFields: true, body: false, llmAssist: false, semanticIndex: false });
+            await h.panel.refreshLocalModelStatus();
+            h.panel.syncAvailability();
+            expect(h.localProbe).not.toHaveBeenCalled();
+            expect(h.panel.assistSection.hidden).toBe(true);
+            expect(h.panel.assistOffNote.hidden).toBe(true);
+        } finally { Platform.isMobile = false; }
     });
     it('uses the same configured server for index availability and recovers without changing preferences', async () => {
         const h = availabilityHarness({ timelineFields: true, body: false, llmAssist: true, semanticIndex: false });

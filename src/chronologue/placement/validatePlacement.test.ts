@@ -202,6 +202,28 @@ describe('placement across daylight-saving transitions', () => {
             .toMatchObject({ kind: 'rejected', reason: 'outside_bounds' });
     });
 
+    // On 1883-11-18 New York's clock went back from 12:03:58 to 12:00. 12:03 there is 16:59:02 in London, and a London
+    // When of 16:59 or 17:00 reads 12:02 or 12:00 in New York: no When holds the picked minute.
+    it('refuses a minute that a clock change makes impossible to store, instead of storing another one', () => {
+        const london = parseTimeZoneName('Europe/London')!;
+        const newYork = parseTimeZoneName('America/New_York')!;
+        const interval = {
+            lowerMs: parseWhenMoment('1883-11-18 16:00', london)!,
+            upperMs: parseWhenMoment('1883-11-18 18:00', london)!,
+            lowerNeighbor: null, upperNeighbor: null, usesMoments: true,
+        };
+        const clock = { zone: london, home: newYork, away: true };
+        const place = (when: string) => validatePlacement(parseWhenMoment(when, newYork), interval, null, clock);
+        expect(place('1883-11-18 12:03')).toMatchObject({ kind: 'rejected', reason: 'unparsable' });
+        // The minutes around the change that a London When can hold still work.
+        for (const when of ['1883-11-18 11:30', '1883-11-18 12:30']) {
+            const result = place(when);
+            expect(result.kind).toBe('ok');
+            if (result.kind !== 'ok') return;
+            expect(`${result.when.getHours()}:${result.when.getMinutes()}`).toBe(when.slice(11));
+        }
+    });
+
     it('drops the seconds of a moment on clocks whole minutes apart, as before', () => {
         const lowerMs = Date.parse('2024-03-05T08:00:00Z');
         const upperMs = Date.parse('2024-03-05T18:00:00Z');

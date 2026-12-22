@@ -11,6 +11,7 @@
  * book's folder. Views, columns and sorts the author changes are never touched.
  */
 
+import { isMap, isScalar, isSeq, parseDocument, stringify } from 'yaml';
 import type { RadialTimelineSettings } from '../types';
 import type { BookProfile } from '../types/settings';
 import { buildScenePropertyDefinitions } from '../sceneProperties/scenePropertyAdapter';
@@ -53,15 +54,48 @@ export interface BaseFileContent {
     views: BaseView[];
 }
 
-/** Add a fresh view without replacing the author's existing views or Base filters. */
-export function withRestoredTimetableView(parsed: Record<string, unknown>, settings: RadialTimelineSettings, label: string): { content: Record<string, unknown>; name: string } | null {
-    const views: unknown[] | null = Array.isArray(parsed.views) ? parsed.views : null;
-    if (!views || !label.trim()) return null;
-    const existing = new Set(views.flatMap((view: unknown) => view && typeof view === 'object' && typeof (view as { name?: unknown }).name === 'string' ? [(view as { name: string }).name] : []));
+/**
+ * A Base file's text with a fresh Timetable view added, first in its list of
+ * views. The view is typed into the text: every other character stays as the
+ * author left it, comments and layout included. Null when the file has no list
+ * of views, or when the result would not read as the same file with one more
+ * view; nothing may be written then.
+ */
+export function withRestoredTimetableView(source: string, settings: RadialTimelineSettings, label: string): { content: string; name: string } | null {
+    if (!label.trim()) return null;
+    const document = parseDocument(source, { keepSourceTokens: true });
+    if (document.errors.length > 0 || !isMap(document.contents)) return null;
+    const pair = document.contents.items.find(item => isScalar(item.key) && item.key.value === 'views');
+    const list = pair?.value;
+    if (!pair || !isSeq(list) || !list.range) return null;
+
+    const before = document.toJS() as Record<string, unknown> & { views: unknown[] }; // SAFE: the contents are a map whose views is a list, both checked above
+    const existing = new Set(before.views.flatMap((view: unknown) => view && typeof view === 'object' && typeof (view as { name?: unknown }).name === 'string' ? [(view as { name: string }).name] : []));
     let name = label;
     for (let number = 2; existing.has(name); number++) name = `${label} ${number}`;
     const view = { type: TIMETABLE_VIEW_TYPE, name, groupBy: { property: authorKeyFor('Act', settings), direction: 'ASC' }, order: tableColumns(settings).timetable };
-    return { content: { ...parsed, views: [view, ...views] }, name };
+
+    const insert = (at: number, text: string): string => source.slice(0, at) + text + source.slice(at);
+    let content: string;
+    if (list.flow) {
+        // `views: []`, or a list written on one line: JSON reads as YAML inside the brackets.
+        content = insert(list.range[0] + 1, JSON.stringify(view) + (list.items.length > 0 ? ', ' : ''));
+    } else {
+        const first = list.srcToken?.type === 'block-seq' ? list.srcToken.items[0]?.start.find(token => token.type === 'seq-item-ind') : undefined;
+        const keyEnd = isScalar(pair.key) ? pair.key.range?.[1] : undefined;
+        if (!first || keyEnd === undefined) return null;
+        const indent = source.slice(source.lastIndexOf('\n', first.offset - 1) + 1, first.offset);
+        // The line after `views:`, so a comment above the author's first view stays above that view.
+        const at = source.indexOf('\n', keyEnd) + 1;
+        if (/[^ ]/.test(indent) || at === 0 || at > first.offset) return null;
+        const newline = source[at - 2] === '\r' ? '\r\n' : '\n';
+        const lines = stringify([view], { lineWidth: 0 }).trimEnd().split('\n');
+        content = insert(at, lines.map(line => `${indent}${line}${newline}`).join(''));
+    }
+    const expected = { ...before, views: [view, ...before.views] };
+    const after = parseDocument(content);
+    if (after.errors.length > 0 || JSON.stringify(after.toJS()) !== JSON.stringify(expected)) return null;
+    return { content, name };
 }
 
 /** Every table is limited to notes; images and PDFs in a book folder are never rows. */
@@ -296,10 +330,23 @@ function folderFilterTerms(folder: string): string[] {
  * isn't in the file (the author changed the filter), so nothing is rewritten.
  */
 export function retargetFolderFilter(content: string, fromFolder: string, toFolder: string): string | null {
-    for (const term of folderFilterTerms(fromFolder)) {
-        if (content.includes(term)) return content.split(term).join(folderFilter(toFolder));
+    // The new term keeps the old one's quotes: the other kind can end the YAML string the term sits in.
+    const next = folderFilterTerms(toFolder);
+    for (const [form, term] of folderFilterTerms(fromFolder).entries()) {
+        if (content.includes(term)) return content.split(term).join(next[form]);
     }
     return null;
+}
+
+/** True when a parsed table is limited to exactly these books' folders: one book's own filter, or the saga's group. */
+export function limitsToFolders(parsed: unknown, folders: string[]): boolean {
+    if (folders.length === 1 && limitsToBookFolder(parsed, folders[0])) return true;
+    const filters = parsed && typeof parsed === 'object' ? (parsed as { filters?: { and?: unknown } | null }).filters?.and : undefined;
+    if (!Array.isArray(filters)) return false;
+    return filters.some((term: unknown) => {
+        const group = term && typeof term === 'object' ? (term as { or?: unknown }).or : undefined;
+        return Array.isArray(group) && isFolderGroup(group, folders);
+    });
 }
 
 /** True when `items` is the saga's book-folder group: one folder term per folder in `folders`, in any order. */

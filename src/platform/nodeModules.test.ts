@@ -9,7 +9,7 @@ afterEach(() => { Platform.isMobile = false; });
 describe('Node modules on a Mac or PC', () => {
     it('are handed out when a feature asks', () => {
         expect(hasDesktopFeatures()).toBe(true);
-        expect(nodePath().join('a', 'b')).toBe('a/b');
+        expect(nodePath().posix.join('a', 'b')).toBe('a/b');
         expect(nodeCrypto().createHash('sha256').update('x').digest('hex')).toHaveLength(64);
         for (const load of Object.values(loaders)) expect(load()).toBeTruthy();
     });

@@ -6378,7 +6378,7 @@ export const ja: DeepPartial<TranslationKeys> = {
             basesSavedViews: "保存したビュー",
             basesHelp: "保存したビューは Obsidian で管理します。下のテーブル、パネル、アウトラインで Radial Timetable の表示を切り替えます。",
             restoreView: "Radial Timetable ビューを復元",
-            restorePreview: "推奨設定の「{{name}}」を {{file}} に追加します。既存のビュー、Base フィルター、ノートは保持されます。Base ファイルは再整形され、YAML コメントは削除されます。",
+            restorePreview: "推奨設定の「{{name}}」を {{file}} に追加します。既存のビュー、Base フィルター、ノートは保持されます。",
             restoreButton: "復元したビューを追加",
             restoreInvalid: "この Base に有効なビュー一覧がありません。",
             restoreChanged: "ダイアログ表示中に Base が変更されました。もう一度お試しください。",

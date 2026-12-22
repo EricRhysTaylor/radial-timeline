@@ -142,6 +142,23 @@ describe('touch tap: read first, open second', () => {
         expect(isTouchClick(webkitClick(6990))).toBe(false);
     });
 
+    it('a tap whose click carries no pointer type at all still reads first', () => {
+        const handlers: Record<string, (e: unknown) => void> = {};
+        const scope = { registerDomEvent: (_el: unknown, type: string, handler: (e: unknown) => void) => { handlers[type] = handler; } };
+        const svg = { ownerDocument: {}, contains: () => false } as unknown as SVGSVGElement;
+        const scene = {} as Element;
+        clearOnTapAway(scope as never, svg, () => false, () => undefined);
+        const bareClick = (at: number) => ({ timeStamp: at } as unknown as Event);
+
+        handlers.pointerup({ pointerType: 'touch', timeStamp: 11000 });
+        expect(firstTapShowsScene(svg, scene, bareClick(11004))).toBe(true);
+        handlers.pointerup({ pointerType: 'touch', timeStamp: 13000 });
+        expect(firstTapShowsScene(svg, scene, bareClick(13004))).toBe(false);
+        // A mouse press before a bare click opens at once.
+        handlers.pointerup({ pointerType: 'mouse', timeStamp: 15000 });
+        expect(firstTapShowsScene(svg, scene, bareClick(15004))).toBe(false);
+    });
+
     it('only a finger counts as touch', () => {
         expect(isTouch(finger())).toBe(true);
         expect(isTouch(mouse())).toBe(false);

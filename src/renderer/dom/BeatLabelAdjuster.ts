@@ -115,14 +115,6 @@ export function showBeatLabels(container: HTMLElement, names: 'in-book' | 'canon
         textPath.textContent = name;
     });
 
-    container.querySelectorAll<SVGTextElement>(BEAT_LABEL_SELECTOR).forEach((label) => {
-        const pathId = label.querySelector('textPath')?.getAttribute('href')?.substring(1);
-        const pathElement = pathId ? container.querySelector<SVGPathElement>(`#${pathId}`) : null;
-        const geometry = pathElement ? readLabelGeometry(pathElement) : null;
-        if (!pathElement || !geometry) return;
-        pathElement.setAttribute('d', arcPath(geometry.radius, geometry.originalStartAngle, MEASURE_ARC_SPAN));
-    });
-
     const state = beatLabelAdjustState.get(container);
     if (state) state.success = false;
     adjustBeatLabelsAfterRender(container);
@@ -193,6 +185,16 @@ export function adjustBeatLabelsAfterRender(container: HTMLElement, attempt: num
         beatLabelAdjustState.set(container, state);
         return;
     }
+
+    // Every label gets a long arc before any is measured: letters past the end of a short one have no place to read.
+    // All the arcs first, then all the measuring, so the browser lays the ring out once.
+    labels.forEach((label) => {
+        const pathId = label.querySelector('textPath')?.getAttribute('href')?.substring(1);
+        const pathElement = pathId ? container.querySelector<SVGPathElement>(`#${pathId}`) : null;
+        const geometry = pathElement ? readLabelGeometry(pathElement) : null;
+        if (!pathElement || !geometry) return;
+        pathElement.setAttribute('d', arcPath(geometry.radius, geometry.originalStartAngle, MEASURE_ARC_SPAN));
+    });
 
     const labelData: LabelData[] = [];
     let measurableCount = 0;

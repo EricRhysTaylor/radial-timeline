@@ -81,6 +81,8 @@ export class CommandRegistrar {
 
     /** Opens the exporter; a note path opens it with that note as the source. */
     public openManuscriptExportModal(filePath?: string, start?: import('../utils/publishingProgress').PublishStart): void {
+        // Publish needs a Mac or PC. No button or command offers this on iPad or iPhone.
+        if (!hasDesktopFeatures()) return;
         new ManuscriptOptionsModal(this.app, this.plugin, (result) => this.handleManuscriptExport(result), filePath, start).open();
     }
 

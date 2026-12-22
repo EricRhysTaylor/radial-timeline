@@ -2015,7 +2015,7 @@ export default class RadialTimelinePlugin extends Plugin {
             }
             const before = plainCopy(JSON.parse(liveBefore));
             const loaded = changedMeanwhile
-                ? mergeSettings({ here: before, there: before }, plainCopy(live), plainCopy(this.settings))
+                ? mergeSettings({ here: before, there: before, thereToo: before }, plainCopy(live), plainCopy(this.settings))
                 : this.settings;
             this.settings = replaceSettingsInPlace(live, loaded as unknown as RadialTimelineSettings); // SAFE: a merge of two settings objects
         } catch (error) {
@@ -2130,7 +2130,6 @@ export default class RadialTimelinePlugin extends Plugin {
             console.error('[Radial Timeline] Settings save failed again:', error);
             return;
         }
-        this.saveFailureTold = true;
         const now = Date.now();
         const withinWindow = now - this.lastSaveFailureNoticeAt < RadialTimelinePlugin.SAVE_FAILURE_NOTICE_WINDOW_MS;
         if (withinWindow && this.lastSaveFailureNoticeAt !== 0) {
@@ -2138,6 +2137,7 @@ export default class RadialTimelinePlugin extends Plugin {
             return;
         }
         this.lastSaveFailureNoticeAt = now;
+        this.saveFailureTold = true;
         console.error('[Radial Timeline] Settings save failed:', error);
         const reason = error instanceof Error ? error.message : String(error);
         new Notice(

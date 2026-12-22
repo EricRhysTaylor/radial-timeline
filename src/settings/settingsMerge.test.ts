@@ -5,7 +5,7 @@ import { asStored, joinSavedBy, mergeSettings as mergeFrom, sameRunningSession, 
 
 type Settings = Record<string, unknown>;
 /** Both sides grew from the same file. */
-const mergeSettings = (base: Settings | null, ours: Settings, theirs: Settings) => mergeFrom(base && { here: base, there: base }, ours, theirs);
+const mergeSettings = (base: Settings | null, ours: Settings, theirs: Settings) => mergeFrom(base && { here: base, there: base, thereToo: base }, ours, theirs);
 
 const book = (id: string, title: string, more: Record<string, unknown> = {}) => ({ id, title, ...more });
 

@@ -16,7 +16,8 @@
  * has the most of its saves and none it lacks. When two saves crossed, there
  * can be two such files, each without the other's save. Each computer merged
  * the other's file into its own then. What this one held after that is noted
- * here, and what the other held is worked out: the two differ where both had
+ * here, and what the other held is worked out, once as if it read only the last
+ * of this one's files and once as if it read each: they differ where both had
  * changed the same setting. No clock is involved, and it holds for a computer that
  * was offline, and for a file Sync itself put together.
  */
@@ -141,7 +142,8 @@ export class SettingsFileHistory {
         if (known !== undefined) return known;
         const here = this.heldWith(saves, author, 'here', found);
         const there = here && this.heldWith(saves, author, 'there', found);
-        const before = here && there && { here, there };
+        const thereToo = there && this.heldWith(saves, author, 'thereToo', found);
+        const before = here && there && thereToo && { here, there, thereToo };
         found.set(key, before);
         return before;
     }
@@ -150,12 +152,15 @@ export class SettingsFileHistory {
     private heldWith(saves: SavedBy, author: string | undefined, side: keyof GrewFrom, found: Map<string, GrewFrom | null>): Record<string, unknown> | null {
         let files: KnownFile[] = [];
         for (const file of [...this.known].reverse()) {
-            if ((file.merged && side === 'there') || !includes(saves, file.savedBy) || files.some(later => includes(later.savedBy, file.savedBy))) continue;
+            if ((file.merged && side !== 'here') || !includes(saves, file.savedBy) || files.some(later => includes(later.savedBy, file.savedBy))) continue;
             files = [file, ...files.filter(later => !includes(file.savedBy, later.savedBy))];
         }
         // When saves crossed, each computer had its own file first, and took the other's in after it.
         const ownOf = (file: KnownFile) => (author && file.savedBy[author]) || 0;
-        if (side === 'there') files.reverse().sort((a, b) => ownOf(b) - ownOf(a));
+        if (side !== 'here') files.reverse().sort((a, b) => ownOf(b) - ownOf(a));
+        // Then the ones that led to each, in the order they were made.
+        if (side === 'thereToo') files = files.flatMap((file, i) => i === 0 ? [file] : this.known.filter(earlier =>
+            earlier === file || (!earlier.merged && includes(file.savedBy, earlier.savedBy) && !includes(files[0].savedBy, earlier.savedBy))));
         let held: Record<string, unknown> | null = null;
         for (const { savedBy, settings } of files) {
             if (!settings) return null;
@@ -167,7 +172,7 @@ export class SettingsFileHistory {
             }
             const before = this.before(sharedSaves(savedByOf(held), savedBy), author, found);
             if (!before) return null;
-            held = mergeSettings(side === 'here' ? before : { here: before.there, there: before.here }, held, file);
+            held = mergeSettings(side === 'here' ? before : { here: before[side], there: before.here, thereToo: before.here }, held, file);
         }
         return held;
     }

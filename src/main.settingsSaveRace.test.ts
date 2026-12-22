@@ -522,6 +522,32 @@ describe('Sync brings another computer’s settings while this one saves', () =>
         expect(titles(sides[1].vault.read())).toEqual(['First', title]);
     });
 
+    it.each(['renamed', 'removed'])('takes a name typed there again after both renamed the book and one changed it back: %s here', async here => {
+        const { sides, bring } = await twoComputers({ ...twoBooks(), savedBy: { desktop: 1, laptop: 1 } });
+        const [desktop, laptop] = sides;
+        const name = async ({ plugin, vault }: typeof desktop, title: string) => {
+            plugin.settings.books[1].title = title;
+            await plugin.saveSettings();
+            return vault.files.get(DATA)!;
+        };
+        const files = [await name(desktop, 'Alpha'), await name(desktop, 'Second')];
+        const beta = await name(laptop, 'Beta');
+        // The laptop reads both of the desktop's files, so it is back at the first name.
+        for (const file of files) await bring(0, file);
+        expect(laptop.plugin.settings.books[1].title).toBe('Second');
+        await bring(1, beta);
+        expect(desktop.plugin.settings.books[1].title).toBe('Beta');
+        if (here === 'renamed') await name(desktop, 'Gamma');
+        else {
+            desktop.plugin.settings.books.splice(1, 1);
+            await desktop.plugin.saveSettings();
+        }
+        // The author types it again there, before the desktop's last file arrives.
+        await bring(1, await name(laptop, 'Beta'));
+        expect(titles(desktop.vault.read())).toEqual(['First', 'Beta']);
+        if (here === 'renamed') expect(syncCopies(desktop.vault).map(copy => titles(copy)[1])).toContain('Gamma');
+    });
+
     it('sends a setting that was cleared and set again, though a file with the same settings arrives over it', async () => {
         const { sides, bring } = await twoComputers({ ...twoBooks(), savedBy: { desktop: 1, laptop: 1 } });
         const [desktop, laptop] = sides;
@@ -948,7 +974,7 @@ describe('two computers, with Sync bringing files late, out of step and unannoun
             let words = 0;
             const story: string[] = [];
             /** Each one's saves that renamed the shared book, the one that removed it, and what each knew of the other's saves. */
-            const renames: Array<Array<{ save: number; knew: number; knewBefore: number; title: string; stood: boolean }>> = [[], []];
+            const renames: Array<Array<{ save: number; knew: number; title: string; stood: boolean }>> = [[], []];
             const names: Array<Array<{ save: number; title: string }>> = [[], []];
             const noteName = (i: number) => {
                 const { books, savedBy } = sides[i].plugin.settings;
@@ -1019,12 +1045,11 @@ describe('two computers, with Sync bringing files late, out of step and unannoun
                     await bring(i);
                     continue;
                 }
-                const knewBefore = plugin.settings.savedBy?.[sides[1 - i].name] ?? 0;
                 await plugin.saveSettings();
                 noteName(i);
                 const { savedBy, books } = sides[i].vault.read();
                 if (renamed) renames[i].push({
-                    save: savedBy[name], knew: savedBy[sides[1 - i].name] ?? 0, knewBefore, title: mine[i].shared,
+                    save: savedBy[name], knew: savedBy[sides[1 - i].name] ?? 0, title: mine[i].shared,
                     // A file this save found may have brought another name, or none, which stands then.
                     stood: (books as Data[]).some(book => book.id === 'shared' && book.title === mine[i].shared),
                 });
@@ -1058,15 +1083,17 @@ describe('two computers, with Sync bringing files late, out of step and unannoun
                 const { by, knew, title: removedAs } = removed;
                 const unknown = renames[1 - by].filter(({ save }) => save > knew);
                 const there = sides.map(({ vault }) => (vault.read().books as Data[]).some(book => book.id === 'shared'));
-                // Or if both renamed it and those files crossed, so the other one took in another name since: nothing in a
-                // file tells a name taken in from one typed.
-                const swapped = renames.every(({ length }) => length) && names[1 - by].some(({ save, title }) => save > knew && title !== removedAs);
-                if (!unknown.length && !swapped) expect(there, told).toEqual([false, false]);
-                // Renamed twice it may have its old name, and a rename of the remover's own may have replaced this one.
-                const [rename, another] = unknown;
-                // The remover had given it the same name, unknown to the other one: nothing tells the two apart.
-                const both = rename && names[by].some(({ save, title }) => save >= rename.knewBefore && title === rename.title);
-                if (rename?.stood && !another && !both && renames[by].every(({ save }) => save <= rename.knew)) expect(there, told).toEqual([true, true]);
+                // Or if both renamed it, neither knowing the other's: then nothing in a file tells a name taken in from one
+                // typed since, so the book may stay or come back.
+                const crossed = renames[0].some(a => renames[1].some(b => a.save > b.knew && b.save > a.knew));
+                if (!unknown.length && !crossed) expect(there, told).toEqual([false, false]);
+                // It must stay when the other one's last rename, unknown to the remover, is a name the remover had never
+                // typed or seen on it, and no rename of the remover's own crossed it.
+                const last = unknown[unknown.length - 1];
+                const seen = last && (last.title === removedAs || names[by].some(({ title }) => title === last.title));
+                if (last?.stood && !seen && renames[by].every(({ save }) => save <= last.knew)) expect(there, told).toEqual([true, true]);
+                // A name seen before too, where the remover had typed no name at all: then it can only be a new one.
+                if (last?.stood && last.title !== removedAs && !renames[by].length) expect(there, told).toEqual([true, true]);
                 if (there[0] !== there[1]) {
                     // Each took the other's side of it. The next save, of anything, brings them together.
                     const { plugin } = sides[pick(2)];

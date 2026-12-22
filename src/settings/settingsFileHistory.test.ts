@@ -8,6 +8,7 @@ const file = (value: string, savedBy?: Record<string, number>) => ({ value, ...(
 function baseOf(history: SettingsFileHistory, arriving: Record<string, unknown>) {
     const base = history.baseOf(arriving);
     expect(base?.there).toEqual(base?.here);
+    expect(base?.thereToo).toEqual(base?.here);
     return base && base.here;
 }
 
@@ -86,7 +87,8 @@ describe('which data.json an arriving file grew from', () => {
             history.holds(JSON.stringify({ title: 'Beta', look: 2, savedBy: { [here]: 3, [there]: 1 } }));
             // The other computer took "Alpha", as this one took "Beta".
             const savedBy = { [here]: 2, [there]: 2 };
-            expect(history.baseOf({ savedBy })).toEqual({ here: { title: 'Beta', look: 2, savedBy: { [here]: 2, [there]: 1 } }, there: { title: 'Alpha', look: 2, savedBy: { [here]: 2, [there]: 1 } } });
+            const alpha = { title: 'Alpha', look: 2, savedBy: { [here]: 2, [there]: 1 } };
+            expect(history.baseOf({ savedBy })).toEqual({ here: { ...alpha, title: 'Beta' }, there: alpha, thereToo: alpha });
             // Changed on both since, then only here.
             for (const title of [{ title: 'Beta' }, {}]) {
                 const arriving = { ...title, look: 3, savedBy };
@@ -96,6 +98,18 @@ describe('which data.json an arriving file grew from', () => {
             // Changed on neither since.
             expect(mergeSettings(history.baseOf({ savedBy }), { title: 'Beta', look: 3 }, { title: 'Alpha', look: 2, savedBy })).toEqual({ title: 'Alpha', look: 3, savedBy });
         }
+    });
+
+    it('is both titles the other computer may have had, where this one changed its own and changed it back', () => {
+        const history = new SettingsFileHistory();
+        history.holds(JSON.stringify(file('Draft', { here: 1, there: 1 })));
+        history.holds(JSON.stringify(file('Alpha', { here: 2, there: 1 })));
+        history.holds(JSON.stringify(file('Draft', { here: 3, there: 1 })));
+        history.holds(JSON.stringify(file('Beta', { here: 1, there: 2 })), false);
+        const base = history.baseOf(file('x', { here: 3, there: 3 }));
+        // It read only "Draft", which it knew, or "Alpha" first.
+        expect(base?.there).toEqual(file('Beta', { here: 3, there: 2 }));
+        expect(base?.thereToo).toEqual(file('Draft', { here: 3, there: 2 }));
     });
 
     it('is what this computer held after it took files in, where that is known', () => {

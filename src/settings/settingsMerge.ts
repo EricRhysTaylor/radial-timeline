@@ -83,13 +83,23 @@ function itemsById(value: unknown): Map<string, SettingsRecord> | null {
 /**
  * What each side held once it knew the same saves: a change is what differs from that. The two differ only after two
  * saves crossed, when each side took the other's value for a setting both had changed.
+ *
+ * What the other side held is worked out, and depends on which of this computer's files it read: `there` if it read
+ * only the last of them, `thereToo` if it read each. Where the two differ, nothing tells whether an arriving value was
+ * typed there since, so it counts as changed there: then the arriving value wins, with a copy, as for any setting
+ * changed on both sides.
  */
-interface Before<T> { here: T; there: T }
+interface Before<T> { here: T; there: T; thereToo: T }
 
 /** The settings both files grew from (settingsFileHistory.ts). */
 export type GrewFrom = Before<SettingsRecord>;
 
-const part = <T, P>(before: Before<T>, pick: (side: T) => P): Before<P> => ({ here: pick(before.here), there: pick(before.there) });
+const part = <T, P>(before: Before<T>, pick: (side: T) => P): Before<P> => ({
+    here: pick(before.here), there: pick(before.there), thereToo: pick(before.thereToo),
+});
+
+/** `is` is what the other side held, whichever files it read. */
+const unchangedThere = (before: Before<unknown>, is: unknown): boolean => same(before.there, is) && same(before.thereToo, is);
 
 function mergeRecords(before: GrewFrom, ours: SettingsRecord, theirs: SettingsRecord): SettingsRecord {
     const merged = new Map<string, unknown>();
@@ -103,9 +113,9 @@ type Items = Map<string, SettingsRecord>;
 
 function mergeLists(before: Before<Items>, ours: Items, theirs: Items): unknown[] {
     // The arriving order, unless only this computer moved items.
-    const everywhere = (id: string) => [before.here, before.there, ours, theirs].every(list => list.has(id));
+    const everywhere = (id: string) => [before.here, before.there, before.thereToo, ours, theirs].every(list => list.has(id));
     const moved = (was: Items, is: Items) => !same([...was.keys()].filter(everywhere), [...is.keys()].filter(everywhere));
-    const [first, second] = moved(before.here, ours) && !moved(before.there, theirs) ? [ours, theirs] : [theirs, ours];
+    const [first, second] = moved(before.here, ours) && !moved(before.there, theirs) && !moved(before.thereToo, theirs) ? [ours, theirs] : [theirs, ours];
     const order = [...first.keys()];
     // An item the other list lacks follows the one before it.
     [...second.keys()].forEach((id, i, ids) => {
@@ -122,19 +132,19 @@ function mergeLists(before: Before<Items>, ours: Items, theirs: Items): unknown[
 /** An item changed on one side and removed on the other stays: a book is never lost to a removal that didn't know the change. */
 function mergeItem(before: Before<unknown>, ours: unknown, theirs: unknown): unknown {
     if (ours !== undefined && theirs !== undefined) return mergeValue(before, ours, theirs);
-    const [left, was, wasThere] = ours !== undefined ? [ours, before.here, before.there] : [theirs, before.there, before.here];
-    return wasThere !== undefined && same(was, left) ? undefined : left;
+    if (ours === undefined) return before.here !== undefined && unchangedThere(before, theirs) ? undefined : theirs;
+    return before.there !== undefined && before.thereToo !== undefined && same(before.here, ours) ? undefined : ours;
 }
 
 /** `undefined` is a value that isn't there: never set, or cleared. */
 function mergeValue(before: Before<unknown>, ours: unknown, theirs: unknown): unknown {
     if (same(ours, theirs) || same(before.here, ours)) return theirs;
-    const changedThere = !same(before.there, theirs);
+    const changedThere = !unchangedThere(before, theirs);
     if (!changedThere && same(before.here, before.there)) return ours;
     if (isRecord(ours) && isRecord(theirs)) {
         const was = part(before, side => isRecord(side) ? side : {});
         const identity = IDENTITY_KEYS.find(key => ours[key] !== undefined && theirs[key] !== undefined && ours[key] !== theirs[key]);
-        if (identity) return ours[identity] !== was.here[identity] && theirs[identity] === was.there[identity] ? ours : theirs;
+        if (identity) return ours[identity] !== was.here[identity] && theirs[identity] === was.there[identity] && theirs[identity] === was.thereToo[identity] ? ours : theirs;
         return mergeRecords(was, ours, theirs);
     }
     const [ourItems, theirItems] = [itemsById(ours), itemsById(theirs)];
@@ -145,11 +155,11 @@ function mergeValue(before: Before<unknown>, ours: unknown, theirs: unknown): un
 /** Both sides' changes to a list of names. Null when one isn't such a list: then the usual rule stands. */
 function mergeSets(before: Before<unknown>, ours: unknown, theirs: unknown): string[] | null {
     const isNames = (value: unknown): value is string[] => Array.isArray(value) && value.every(name => typeof name === 'string');
-    const { here, there } = before;
-    if (!isNames(here) || !isNames(there) || !isNames(ours) || !isNames(theirs)) return null;
+    const { here, there, thereToo } = before;
+    if (!isNames(here) || !isNames(there) || !isNames(thereToo) || !isNames(ours) || !isNames(theirs)) return null;
     return [
         ...theirs.filter(name => ours.includes(name) || !here.includes(name)),
-        ...ours.filter(name => !theirs.includes(name) && !there.includes(name)),
+        ...ours.filter(name => !theirs.includes(name) && !(there.includes(name) && thereToo.includes(name))),
     ];
 }
 
@@ -182,7 +192,7 @@ function mergeRunningSession(before: Before<unknown>, ours: unknown, theirs: unk
     if (here?.id !== there?.id) {
         // Started, ended or discarded on one side only.
         if (here?.id === was.here) return there;
-        if (there?.id === was.there) return here;
+        if (there?.id === was.there && there?.id === was.thereToo) return here;
     }
     if (!here || !there) return here ?? there;
     const later = lastActivity(here) - lastActivity(there);
@@ -221,12 +231,12 @@ export function asStored(loaded: unknown, current: unknown, stored: unknown): un
  * (settingsFileHistory.ts); null when it isn't known, and then every arriving value wins.
  */
 export function mergeSettings(grewFrom: GrewFrom | null, ours: SettingsRecord, theirs: SettingsRecord): SettingsRecord {
-    const before = grewFrom ?? { here: {}, there: {} };
+    const before = grewFrom ?? { here: {}, there: {}, thereToo: {} };
     let merged = mergeRecords(before, ours, theirs);
     for (const together of KEPT_TOGETHER) {
         if (together.every(path => valueAt(theirs, path) === undefined)) continue;
         const changed = (was: SettingsRecord, is: SettingsRecord) => together.some(path => !same(valueAt(was, path), valueAt(is, path)));
-        const whole = changed(before.here, ours) && !changed(before.there, theirs) ? ours : theirs;
+        const whole = changed(before.here, ours) && !changed(before.there, theirs) && !changed(before.thereToo, theirs) ? ours : theirs;
         for (const path of together) merged = withValueAt(merged, path.split('.'), valueAt(whole, path));
     }
     for (const path of SETS) {

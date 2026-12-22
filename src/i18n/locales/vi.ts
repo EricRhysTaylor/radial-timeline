@@ -8208,7 +8208,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             single: '1 cảnh',
             more: 'Thêm {{count}} mục',
             hint: 'Ghim bằng {{key}} hoặc {{mouse}}',
-            hintTouch: 'Chạm {{icon}} để ghim',
             rightClick: 'nhấp chuột phải',
             home: 'Múi giờ nơi diễn ra truyện',
             pov: 'Điểm nhìn',

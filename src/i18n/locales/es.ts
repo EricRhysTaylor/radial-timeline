@@ -8208,7 +8208,6 @@ export const es: DeepPartial<TranslationKeys> = {
             single: '1 escena',
             more: '+{{count}} más',
             hint: 'Fijar con {{key}} o {{mouse}}',
-            hintTouch: 'Toca {{icon}} para fijar',
             rightClick: 'clic derecho',
             home: 'Zona horaria del escenario',
             pov: 'Punto de vista',

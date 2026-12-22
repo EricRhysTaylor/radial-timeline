@@ -8201,7 +8201,6 @@ export const de: DeepPartial<TranslationKeys> = {
             single: '1 Szene',
             more: '+{{count}} weitere',
             hint: 'Anheften mit {{key}} oder {{mouse}}',
-            hintTouch: 'Zum Anheften auf {{icon}} tippen',
             rightClick: 'Rechtsklick',
             home: 'Zeitzone des Schauplatzes',
             pov: 'Perspektive',

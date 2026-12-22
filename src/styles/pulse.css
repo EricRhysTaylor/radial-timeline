@@ -288,23 +288,13 @@
   overflow: hidden;
 }
 
-/* Template warnings and page diagrams share the same fallback. */
-:is(.ert-layout-spread--warning, .ert-manuscript-template-warning, .ert-warning-text,
-    .ert-export-preset-hint--warning, .ert-manuscript-range-warning) {
-  --_warning-fallback: #f5a97a;
-}
-
 /* Validation alert state — PART/CHAPTER spreads when underlying data is missing.
    Subtle orange tint via existing warning tokens; tooltip set via title attr. */
-.ert-ui.ert-scope--modal .ert-layout-spread--warning {
-  --ert-spread-warning: var(--text-warning, var(--color-orange, var(--_warning-fallback)));
-}
-
 .ert-ui.ert-scope--modal .ert-layout-spread--warning .ert-layout-page {
-  border-color: var(--ert-spread-warning);
+  border-color: var(--ert-alert-warning-color);
   background: color-mix(
     in srgb,
-    var(--ert-spread-warning) 10%,
+    var(--ert-alert-warning-color) 10%,
     var(--background-primary)
   );
 }
@@ -312,13 +302,13 @@
 .ert-ui.ert-scope--modal .ert-layout-spread--warning .ert-layout-spread-spine {
   background: color-mix(
     in srgb,
-    var(--ert-spread-warning) 60%,
+    var(--ert-alert-warning-color) 60%,
     transparent
   );
 }
 
 .ert-ui.ert-scope--modal .ert-layout-spread--warning .ert-layout-spread-label {
-  color: var(--ert-spread-warning);
+  color: var(--ert-alert-warning-color);
 }
 
 .ert-manuscript-split-grid {
@@ -1172,17 +1162,16 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 }
 
 .ert-manuscript-template-warning.ert-warning-error {
-  --_error-fallback: #ff5757;
-  --_summary-color: var(--text-error, var(--_error-fallback));
+  --_summary-color: var(--ert-alert-critical-color);
   color: var(--_summary-color);
 }
 
 .ert-manuscript-template-warning.ert-warning-warning {
-  --_summary-color: var(--text-warning, var(--_warning-fallback));
+  --_summary-color: var(--ert-alert-warning-color);
 }
 
 .ert-manuscript-template-warning.ert-warning-info {
-  border-color: color-mix(in srgb, var(--text-success) 28%, var(--background-modifier-border));
+  border-color: color-mix(in srgb, var(--ert-alert-success-color) 28%, var(--background-modifier-border));
 }
 
 .ert-manuscript-template-warning:is(.ert-warning-warning, .ert-warning-error) {
@@ -1210,9 +1199,9 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   min-width: 0;
 }
 
-/* Error state icon picks up the error color */
+.ert-error-text,
 .ert-manuscript-template-warning.ert-warning-error .ert-warning-icon {
-  color: var(--text-error, var(--color-red, var(--_error-fallback)));
+  color: var(--ert-alert-critical-color);
 }
 
 .ert-manuscript-template-warning .ert-warning-icon {
@@ -1221,11 +1210,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 
 :is(.ert-warning-text, .ert-export-preset-hint--warning, .ert-manuscript-range-warning),
 .ert-manuscript-template-warning.ert-warning-warning .ert-warning-icon {
-  color: var(--text-warning, var(--color-orange, var(--_warning-fallback)));
-}
-
-.ert-error-text {
-  color: var(--text-error, var(--color-red, #ff6b6b));
+  color: var(--ert-alert-warning-color);
 }
 
 /* PDF validation and the shared font diagnostic. */
@@ -1287,9 +1272,8 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   margin: var(--ert-gap-2xs) 0;
 }
 
-.ert-manuscript-template-warning.ert-warning-info .ert-warning-icon,
-.ert-success-text {
-  color: var(--text-success, var(--color-green, #6ddccf));
+.ert-manuscript-template-warning.ert-warning-info .ert-warning-icon {
+  color: var(--ert-alert-success-color);
 }
 
 /* ==========================================================================
@@ -1315,7 +1299,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   --no-tooltip: true;
 }
 
-.rt-tooltip {
+.ert-tooltip {
   --_tooltip-bg: var(--tooltip-background, var(--background-modifier-message));
   position: fixed;
   /* The show logic clears left and top before it measures. */
@@ -1346,29 +1330,29 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   transition: opacity 0.1s ease;
 }
 
-.rt-tooltip.rt-visible {
+.ert-tooltip.ert-tooltip--visible {
   opacity: 1;
 }
 
 /* A card: an explanation, read from the left like a paragraph. */
-.rt-tooltip.rt-tooltip--card {
+.ert-tooltip.ert-tooltip--card {
   padding-block: calc(var(--size-4-2) + var(--size-2-1));
   line-height: 1.4;
   text-align: left;
   text-wrap: pretty;
 }
 
-.rt-tooltip__name {
+.ert-tooltip__name {
   margin-bottom: var(--size-2-1);
   font-weight: var(--font-semibold);
 }
 
-.rt-tooltip.rt-tooltip-tone-empty {
+.ert-tooltip.ert-tooltip-tone-empty {
   color: var(--rt-tooltip-tone-color, color-mix(in srgb, var(--rt-color-due) 60%, var(--text-muted)));
 }
 
 /* The arrow points at the target; place() moves it along the edge. */
-.rt-tooltip::after {
+.ert-tooltip::after {
   content: '';
   position: absolute;
   width: 0;
@@ -1378,28 +1362,28 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   transform: translateX(-50%);
 }
 
-.rt-tooltip.rt-placement-bottom::after {
+.ert-tooltip[data-ert-side="bottom"]::after {
   bottom: 100%;
   border-bottom-color: var(--_tooltip-bg);
 }
 
-.rt-tooltip.rt-placement-top::after {
+.ert-tooltip[data-ert-side="top"]::after {
   top: 100%;
   border-top-color: var(--_tooltip-bg);
 }
 
-.rt-tooltip:is(.rt-placement-right, .rt-placement-left)::after {
+.ert-tooltip:is([data-ert-side="right"], [data-ert-side="left"])::after {
   left: auto;
   top: var(--rt-tooltip-arrow, 50%);
   transform: translateY(-50%);
 }
 
-.rt-tooltip.rt-placement-right::after {
+.ert-tooltip[data-ert-side="right"]::after {
   right: 100%;
   border-right-color: var(--_tooltip-bg);
 }
 
-.rt-tooltip.rt-placement-left::after {
+.ert-tooltip[data-ert-side="left"]::after {
   left: 100%;
   border-left-color: var(--_tooltip-bg);
 }

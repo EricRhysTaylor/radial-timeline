@@ -29,9 +29,26 @@ Use solid colors at rest for empty cells, status tile backgrounds, runtime total
 
 Gossamer keeps white scene titles on its pale wheel to emphasize beats. Other modes choose scene title contrast from the displayed background. Titles outside a spotlight or ring selection stay white when their cells fade. Keep the subplot headings subdued and distinguish elapsed months, missing values, disabled actions and history. Working motifs, overlapping ranges, character guides, comparison modes and interaction fades still need independent control of their opacity. Test the normal and highlighted states together.
 
-## What remains
+## Interface follow-up on December 22
 
-The [line-by-line report](../audits/css-drift-debt.md) gives the location of every warning. The [reviewed exceptions](../../../scripts/audit/css-exceptions.mjs) identify each allowed literal by stylesheet, selector, property and value, with reasons alongside the entries. Each reviewed occurrence can be used once.
+This pass started at `c3c63ee5e` with 430 warnings. It retired 111 and tightened the maintenance budget to 319. The chart above describes the earlier closure.
+
+| Warning group | Before | After | What remains |
+| --- | ---: | ---: | --- |
+| Legacy selector rules | 367 | 285 | 144 distinct SVG and interaction names, including the Gossamer foreign object used in export checks |
+| Pixel spacing | 38 | 12 | Four Briefing page and hero dimensions, two select clearances, flag and search insets, slider geometry, a clock offset and the Studio tree indent |
+| Hex colors | 25 | 22 | Chart colors and fallbacks, Inquiry inks and states, Briefing badges and Pulse progress gradients |
+| Raw RGBA shadows | 0 | 0 | None |
+
+Welcome cards, tooltip boxes, Gossamer run controls, loading and error messages, drag previews and modal state now use `ert-*` names. Custom CSS targeting their former `rt-*` names needs the new selectors. Tooltip placement uses `data-ert-side` and loading and error messages share `.ert-timeline-message`, with `.is-error` for the error state. The SVG tooltip targets, active marks, fade variables, Welcome links and gradient IDs remain unchanged. Pulse and Inquiry now reject any new legacy selector.
+
+The spacing changes reuse Instrument Panel dimensions and the Obsidian size scale. The Briefing pane shares the modal's fixed 30px step. Alert colors come from the common modal tokens. Scene Analysis only adds warning and error classes, so the unused success style and its cleanup call were removed. The closure test now rejects stale literal approvals, renderer exceptions and dynamic class entries.
+
+The copied Obsidian Test vault showed matching computed styles for 137 reachable samples in both themes at both densities, and 28 live Gossamer elements in each theme. A synthetic sample forcing the retired success class was the only difference. All four tooltip sides were also checked with the pointer. These comparisons cover the default themes. Custom snippets may need updating.
+
+## December 21 exception snapshot
+
+The current [line-by-line report](../audits/css-drift-debt.md) gives the location of every warning. The [reviewed exceptions](../../../scripts/audit/css-exceptions.mjs) identify each allowed literal by stylesheet, selector, property and value, with reasons alongside the entries. Each reviewed occurrence can be used once.
 
 - **37 spacing declarations.** Briefing uses print and reading margins on a standalone surface. Some controls reserve a fixed area for an arrow, close icon or slider thumb. Negative offsets align tab seams, portrait overlaps, clock tags and gutters. Canvas labels and the reading rail can render outside the panel token scope. Keep these dimensions until a replacement works in each host and density.
 - **25 hex declarations.** These include the three Gossamer range colors, SVG and theme fallbacks, Inquiry dossier blends, debug and running states, Briefing stale badges, Pulse progress gradients and export status fallbacks. None had an exact shared token with the same purpose and scope. The check counts declarations, so a gradient with two endpoints is one entry.

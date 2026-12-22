@@ -1,16 +1,16 @@
 # CSS Drift Debt
 
-Generated: 2026-12-22T21:23:24.986Z
+Generated: 2026-12-22T22:41:42.210Z
 
 Run `node scripts/css-drift-report.mjs` to refresh this list. It includes each source stylesheet under `src/styles` once.
 
 ## Totals
 
-- **Total WARN hits:** 430
-- `spacing-px`: 38
-- `raw-hex`: 25
+- **Total WARN hits:** 319
+- `spacing-px`: 12
+- `raw-hex`: 22
 - `shadow-rgba`: 0
-- `rt-legacy`: 367
+- `rt-legacy`: 285
 
 ## Reviewing a change
 
@@ -26,69 +26,23 @@ Run `node scripts/css-drift-report.mjs` to refresh this list. It includes each s
 - `shadow-rgba` — replace raw `rgba(...)` in `box-shadow` with `color-mix(in srgb, var(--...) N%, transparent)` or an ERT shadow token.
 - `rt-legacy` includes supported SVG renderer names. Check `css-namespace-policy.md` before changing them.
 
-## `spacing-px` (38)
+## `spacing-px` (12)
 
 
-### src/styles/briefing.css (14)
+### src/styles/briefing.css (4)
 
 ```
 src/styles/briefing.css:71: .ert-briefing-shell { padding: 26px var(--size-4-10) var(--size-4-18) }
-src/styles/briefing.css:98: .ert-briefing-modal .ert-briefing-header { margin-inline: -20px }
 src/styles/briefing.css:290: .ert-briefing-hero { padding: 68px 0 28px }
 src/styles/briefing.css:328: .ert-briefing-meta { margin-top: 22px }
-src/styles/briefing.css:368: .ert-briefing-section { padding-top: 36px }
-src/styles/briefing.css:373: .ert-briefing-section + .ert-briefing-section { margin-top: 40px }
-src/styles/briefing.css:397: .ert-briefing-summary-label { margin-bottom: 12px }
-src/styles/briefing.css:419: .ert-briefing-paragraph + .ert-briefing-paragraph { margin-top: 16px }
-src/styles/briefing.css:521: .ert-briefing-group { margin-top: 20px }
-src/styles/briefing.css:525: .ert-briefing-group + .ert-briefing-group { margin-top: 30px }
-src/styles/briefing.css:559: .ert-briefing-finding-meta + .ert-briefing-paragraph { margin-top: 16px }
-src/styles/briefing.css:602: .ert-briefing-source-meta { margin-top: 8px }
-src/styles/briefing.css:619: .ert-briefing-note-label-row { margin-bottom: 12px }
-src/styles/briefing.css:794: .ert-briefing-shell { padding: 22px var(--size-4-5) 42px }
+src/styles/briefing.css:790: .ert-briefing-shell { padding: 22px var(--size-4-5) 42px }
 ```
 
-### src/styles/timetable.css (6)
+### src/styles/rt-ui.css (2)
 
 ```
-src/styles/timetable.css:1408: .ert-timetable-panels__header { padding-right: 24px }
-src/styles/timetable.css:1444: .ert-timetable .ert-timetable-panels:not(.is-outline):not(.is-small) .is-scene .ert-timetable-panels__header { padding-right: 40px }
-src/styles/timetable.css:1551: .ert-canvas-story-card__art + .ert-canvas-story-card__art { margin-inline-start: -8px }
-src/styles/timetable.css:1581: .ert-timetable .is-outline .ert-timetable-panels__header { padding-inline-start: 40px }
-src/styles/timetable.css:1589: .ert-timetable .is-outline :is(.ert-timetable-panels__synopsis, .ert-timetable-panels__preview, .ert-timetable-panels__purpose, .ert-timetable__drawer-toggle, .ert-timetable__drawer-row) { margin-inline-start: 40px }
-src/styles/timetable.css:1695: .ert-panel-focus-vertical input[type="range"]::-webkit-slider-thumb, .ert-panel-focus-vertical input[type="range"]:is(:hover, :active)::-webkit-slider-thumb { margin-left: -7px }
-```
-
-### src/styles/rt-ui.css (5)
-
-```
-src/styles/rt-ui.css:2354: .ert-ui.ert-scope--settings .ert-ai-local-models-country { padding: 0 var(--ert-pad-cozy) 0 9px }
-src/styles/rt-ui.css:2516: .ert-ui.ert-scope--settings .ert-ai-local-llm-model-legend { margin-top: -2px }
-src/styles/rt-ui.css:7523: .is-mobile .ert-story-navigator input.ert-story-navigator__slider { margin-block: -17px }
-src/styles/rt-ui.css:7535: .ert-story-act-label__description { margin-top: 2px }
-src/styles/rt-ui.css:7541: .ert-story-act-heading .markdown-rendered h1::before, .ert-story-act-heading--bold .markdown-rendered p:first-child::before { margin-right: 12px }
-```
-
-### src/styles/features/beat-system.css (3)
-
-```
-src/styles/features/beat-system.css:14: .ert-ui.ert-scope--settings .ert-mini-tabs { margin-bottom: -1px }
-src/styles/features/beat-system.css:75: .ert-ui.ert-scope--settings button.ert-mini-tab:not(.ert-pillBtn):not(.ert-iconBtn):not(.ert-swatch) + button.ert-mini-tab:not(.ert-pillBtn):not(.ert-iconBtn):not(.ert-swatch) { margin-left: -1px }
-src/styles/features/beat-system.css:99: .ert-ui.ert-scope--settings .ert-beat-tier-banner { padding-bottom: var(--ert-pad-sm, 6px) }
-```
-
-### src/styles/features/onboarding.css (2)
-
-```
-src/styles/features/onboarding.css:57: .ert-ui .ert-onb-topbar { padding-right: 28px }
-src/styles/features/onboarding.css:519: .ert-ui .ert-onb-scene__status { padding: var(--ert-gap-xs) var(--ert-pad-cozy) var(--ert-pad-sm) calc(var(--ert-pad-cozy) + 28px) }
-```
-
-### src/styles/planet-time.css (2)
-
-```
-src/styles/planet-time.css:396: .ert-planet-time__tag { margin-left: 5px }
-src/styles/planet-time.css:409: .ert-planet-time__tag.is-left { margin-left: -5px }
+src/styles/rt-ui.css:2353: .ert-ui.ert-scope--settings .ert-ai-local-models-country { padding: 0 var(--ert-pad-cozy) 0 9px }
+src/styles/rt-ui.css:7522: .is-mobile .ert-story-navigator input.ert-story-navigator__slider { margin-block: -17px }
 ```
 
 ### src/styles/designer-panel.css (1)
@@ -100,7 +54,7 @@ src/styles/designer-panel.css:187: .ert-designer-filter-menu select { padding-in
 ### src/styles/inquiry.css (1)
 
 ```
-src/styles/inquiry.css:3251: .ert-ui.ert-scope--settings .ert-settings-inquiry-root select.ert-settings-inquiry-classSelect { padding: 0 22px 0 var(--ert-pad-xs) }
+src/styles/inquiry.css:3248: .ert-ui.ert-scope--settings .ert-settings-inquiry-root select.ert-settings-inquiry-classSelect { padding: 0 22px 0 var(--ert-pad-xs) }
 ```
 
 ### src/styles/scene-time-header.css (1)
@@ -109,16 +63,16 @@ src/styles/inquiry.css:3251: .ert-ui.ert-scope--settings .ert-settings-inquiry-r
 src/styles/scene-time-header.css:54: .ert-scene-time__past { margin-inline-start: calc(3px - var(--size-4-2)) }
 ```
 
-### src/styles/scene-time-ruler.css (1)
-
-```
-src/styles/scene-time-ruler.css:105: .ert-time-key-tick { margin-left: 6px }
-```
-
 ### src/styles/timeline.css (1)
 
 ```
 src/styles/timeline.css:1460: .ert-timeline-search-panel { padding: var(--size-4-2) var(--ert-gap-cozy) 9px }
+```
+
+### src/styles/timetable.css (1)
+
+```
+src/styles/timetable.css:1695: .ert-panel-focus-vertical input[type="range"]::-webkit-slider-thumb, .ert-panel-focus-vertical input[type="range"]:is(:hover, :active)::-webkit-slider-thumb { margin-left: -7px }
 ```
 
 ### src/styles/writing-studio.css (1)
@@ -127,23 +81,22 @@ src/styles/timeline.css:1460: .ert-timeline-search-panel { padding: var(--size-4
 src/styles/writing-studio.css:291: .ert-studio__toc--children { margin-inline-start: 11px }
 ```
 
-## `raw-hex` (25)
+## `raw-hex` (22)
 
 
-### src/styles/inquiry.css (11)
+### src/styles/inquiry.css (10)
 
 ```
-src/styles/inquiry.css:173: .ert-inquiry-debug-frame { stroke: #ff3cff }
-src/styles/inquiry.css:287: .ert-inquiry-minimap[data-reuse-state="warm"] .ert-inquiry-minimap-tokencap-cached { fill: color-mix(in srgb, var(--ert-inquiry-ai-success) 96%, #f0fff4 4%) }
-src/styles/inquiry.css:655: .ert-inquiry-cc-legend-bg { fill: var(--background-primary, #1e1e1e) }
-src/styles/inquiry.css:971: .inq-zone-segment-path { stroke: var(--ert-inquiry-zone-stroke, #d6c3ad) }
-src/styles/inquiry.css:989: .ert-inquiry-svg.is-running .inq-zone-segment-path { fill: #8a8a8a }
-src/styles/inquiry.css:1305: .ert-inquiry-svg text.ert-inquiry-scene-dossier-anchor { fill: color-mix(in srgb, var(--text-normal) 84%, #f1dcc2) }
-src/styles/inquiry.css:1314: .ert-inquiry-scene-dossier-divider { stroke: color-mix(in srgb, var(--text-muted) 66%, #e8c9a6) }
-src/styles/inquiry.css:1322: .ert-inquiry-svg text.ert-inquiry-scene-dossier-body--secondary { fill: color-mix(in srgb, var(--text-normal) 72%, #d9b489) }
-src/styles/inquiry.css:1335: .ert-inquiry-svg text.ert-inquiry-scene-dossier-footer { fill: color-mix(in srgb, var(--text-muted) 72%, #d2ae87) }
-src/styles/inquiry.css:1343: .ert-inquiry-svg text.ert-inquiry-scene-dossier-source { fill: color-mix(in srgb, var(--text-muted) 56%, #bf9b72) }
-src/styles/inquiry.css:1585: .ert-inquiry-finding-section.is-citation-evidence-compromised, .ert-inquiry-finding-head.is-citation-evidence-compromised, .ert-inquiry-finding-meta.is-citation-evidence-compromised { fill: var(--text-error, #e06666) }
+src/styles/inquiry.css:174: .ert-inquiry-debug-frame { stroke: #ff3cff }
+src/styles/inquiry.css:288: .ert-inquiry-minimap[data-reuse-state="warm"] .ert-inquiry-minimap-tokencap-cached { fill: color-mix(in srgb, var(--ert-inquiry-ai-success) 96%, #f0fff4 4%) }
+src/styles/inquiry.css:968: .inq-zone-segment-path { stroke: var(--ert-inquiry-zone-stroke, #d6c3ad) }
+src/styles/inquiry.css:986: .ert-inquiry-svg.is-running .inq-zone-segment-path { fill: #8a8a8a }
+src/styles/inquiry.css:1302: .ert-inquiry-svg text.ert-inquiry-scene-dossier-anchor { fill: color-mix(in srgb, var(--text-normal) 84%, #f1dcc2) }
+src/styles/inquiry.css:1311: .ert-inquiry-scene-dossier-divider { stroke: color-mix(in srgb, var(--text-muted) 66%, #e8c9a6) }
+src/styles/inquiry.css:1319: .ert-inquiry-svg text.ert-inquiry-scene-dossier-body--secondary { fill: color-mix(in srgb, var(--text-normal) 72%, #d9b489) }
+src/styles/inquiry.css:1332: .ert-inquiry-svg text.ert-inquiry-scene-dossier-footer { fill: color-mix(in srgb, var(--text-muted) 72%, #d2ae87) }
+src/styles/inquiry.css:1340: .ert-inquiry-svg text.ert-inquiry-scene-dossier-source { fill: color-mix(in srgb, var(--text-muted) 56%, #bf9b72) }
+src/styles/inquiry.css:1582: .ert-inquiry-finding-section.is-citation-evidence-compromised, .ert-inquiry-finding-head.is-citation-evidence-compromised, .ert-inquiry-finding-meta.is-citation-evidence-compromised { fill: var(--text-error, #e06666) }
 ```
 
 ### src/styles/grid.css (6)
@@ -157,20 +110,18 @@ src/styles/grid.css:154: .rt-scene-group:is(.beats, [data-item-type="Beat"]) .rt
 src/styles/grid.css:235: .rt-grid-arrow { color: var(--text-muted, #666666) }
 ```
 
-### src/styles/pulse.css (4)
-
-```
-src/styles/pulse.css:828: .ert-pulse-progress-bar { background: linear-gradient(90deg, var(--ert-color-amber), #ff5e00) }
-src/styles/pulse.css:834: .ert-pulse-progress-bar.ert-progress-complete { background: linear-gradient(90deg, #31d47b, #0fb069) }
-src/styles/pulse.css:1228: .ert-error-text { color: var(--text-error, var(--color-red, #ff6b6b)) }
-src/styles/pulse.css:1292: .ert-manuscript-template-warning.ert-warning-info .ert-warning-icon, .ert-success-text { color: var(--text-success, var(--color-green, #6ddccf)) }
-```
-
 ### src/styles/briefing.css (2)
 
 ```
 src/styles/briefing.css:352: .ert-briefing-stale-badge { color: var(--ert-briefing-stale-fg, #9a3412) }
 src/styles/briefing.css:360: [data-ert-briefing-theme="dark"] .ert-briefing-stale-badge { color: #fbbf24 }
+```
+
+### src/styles/pulse.css (2)
+
+```
+src/styles/pulse.css:818: .ert-pulse-progress-bar { background: linear-gradient(90deg, var(--ert-color-amber), #ff5e00) }
+src/styles/pulse.css:824: .ert-pulse-progress-bar.ert-progress-complete { background: linear-gradient(90deg, #31d47b, #0fb069) }
 ```
 
 ### src/styles/chronologue-base.css (1)
@@ -189,91 +140,8 @@ src/styles/drag.css:19: .rt-scene-path.rt-drop-target { stroke: var(--interactiv
 
 _No hits. 🎉_
 
-## `rt-legacy` (367)
+## `rt-legacy` (285)
 
-
-### src/styles/base.css (78)
-
-```
-src/styles/base.css:3: :is(.ert-ui, .rt-welcome-view, .rt-welcome-cards, .ert-timeline-tools, .rt-tooltip, .rt-gossamer-runs, .ert-story-navigator, .ert-timetable, .ert-canvas-story-card, .ert-briefing-theme-root, .rt-drag-membership-preview, .ert-scene-details, .ert-timeline-legend, .ert-timeline-search)
-src/styles/base.css:27: :is(.ert-ui, .rt-welcome-view, .ert-timeline-legend, .ert-timetable__bases-help, .rt-gossamer-runs, .ert-timetable, .ert-canvas-story-card)
-src/styles/base.css:35: :is(.ert-ui, .ert-scene-details, .ert-timeline-subplot-key, .ert-timeline-session-panel, .ert-timeline-search, .ert-story-navigator, .ert-timetable, .ert-canvas-story-card, .ert-timeline-lens, .ert-time-reference-popover, .ert-studio, .ert-marker-sidebar, .ert-marker-popover, .rt-gossamer-runs, .rt-drag-membership-preview)
-src/styles/base.css:41: :is(.ert-ui, .ert-timeline-session-panel, .ert-scene-details, .ert-timeline-search, .ert-timetable, .ert-timetable__bases-caption, .ert-timeline-lens, .ert-time-reference-popover, .ert-studio, .ert-marker-sidebar, .rt-drag-membership-preview)
-src/styles/base.css:51: :is(.ert-ui, .ert-timeline-header, .ert-timeline-session-panel, .ert-timeline-subplot-key, .ert-timetable__bases-help, .ert-timetable, .ert-timeline-lens, .ert-marker-sidebar, .rt-gossamer-runs)
-src/styles/base.css:58: .ert-scene-details.is-pinned, :is(.ert-timeline-session-panel, .ert-timeline-subplot-key__surface, .ert-story-navigator, .ert-marker-popover, .rt-drag-membership-preview)
-src/styles/base.css:78: .rt-welcome-view
-src/styles/base.css:206: .rt-welcome-bg-icon
-src/styles/base.css:220: :is(.rt-welcome-bg-icon, .rt-welcome-card-bg-icon, .rt-welcome-card-icon) svg
-src/styles/base.css:225: .rt-welcome-bg-icon svg
-src/styles/base.css:230: :is(.rt-welcome-title, .rt-welcome-body, .rt-welcome-card-icon, .rt-welcome-card-title, .rt-welcome-card-desc, .rt-welcome-card-cta, .rt-welcome-card-secondary)
-src/styles/base.css:236: .rt-welcome-title
-src/styles/base.css:251: .rt-welcome-body
-src/styles/base.css:261: .rt-welcome-body p
-src/styles/base.css:324: :is(.ert-welcome-workflow-icon, .rt-welcome-card-icon, .rt-welcome-backup-icon)
-src/styles/base.css:341: .rt-welcome-body p, .ert-welcome-workflow-text
-src/styles/base.css:373: .rt-welcome-cards
-src/styles/base.css:381: .rt-welcome-card
-src/styles/base.css:403: .rt-welcome-card:is(:hover, :focus-visible)
-src/styles/base.css:411: .rt-welcome-card-hero
-src/styles/base.css:420: .rt-welcome-card-detected
-src/styles/base.css:428: .rt-welcome-card::after
-src/styles/base.css:442: .rt-welcome-card-bg-icon
-src/styles/base.css:453: .rt-welcome-card-bg-icon svg
-src/styles/base.css:457: .rt-welcome-card-icon
-src/styles/base.css:462: .rt-welcome-card-icon svg
-src/styles/base.css:466: .rt-welcome-card-title
-src/styles/base.css:473: .rt-welcome-card-desc
-src/styles/base.css:480: :is(.rt-welcome-card-secondary-row, .rt-welcome-card-edition)
-src/styles/base.css:484: :is(.rt-welcome-card-edition, .rt-welcome-card-secondary)
-src/styles/base.css:488: .rt-welcome-card-cta
-src/styles/base.css:500: .rt-welcome-card:not(.rt-welcome-card-pending):is(:hover, :focus-visible) .rt-welcome-card-cta
-src/styles/base.css:504: .rt-welcome-card-pending
-src/styles/base.css:508: .rt-welcome-card-pending .rt-welcome-card-cta
-src/styles/base.css:513: .rt-welcome-card-secondary
-src/styles/base.css:523: .rt-welcome-card-secondary:is(:hover, :focus-visible)
-src/styles/base.css:529: .rt-welcome-links-wrapper
-src/styles/base.css:535: .rt-welcome-links
-src/styles/base.css:548: .rt-welcome-link-row
-src/styles/base.css:554: .rt-welcome-link-row::before
-src/styles/base.css:558: .rt-welcome-backup-notice
-src/styles/base.css:571: .rt-welcome-backup-icon
-src/styles/base.css:576: .rt-welcome-backup-icon .svg-icon
-src/styles/base.css:582: .rt-welcome-backup-text
-src/styles/base.css:588: .rt-welcome-backup-text strong
-src/styles/base.css:636: body.rt-modal-open .radial-timeline-container
-src/styles/base.css:641: body.rt-modal-open .radial-timeline-container *
-src/styles/base.css:646: .rt-loading-message, .rt-error-message
-src/styles/base.css:659: .rt-error-message
-src/styles/base.css:715: :is(.ert-recent-moves-fo, .rt-gossamer-runs-fo)
-src/styles/base.css:720: :is(.ert-recent-moves, .rt-gossamer-runs)
-src/styles/base.css:825: .rt-gossamer-runs
-src/styles/base.css:835: :is(.rt-gossamer-runs__controls, .rt-gossamer-runs__signals)
-src/styles/base.css:842: .rt-gossamer-runs .rt-gossamer-runs__button, .rt-gossamer-runs__signal, .ert-gossamer-cache-pill
-src/styles/base.css:851: .rt-gossamer-runs .rt-gossamer-runs__button, .rt-gossamer-runs__signal
-src/styles/base.css:861: .rt-gossamer-runs .rt-gossamer-runs__button, .ert-gossamer-cache-pill
-src/styles/base.css:868: .rt-gossamer-runs .rt-gossamer-runs__button
-src/styles/base.css:882: .rt-gossamer-runs .rt-gossamer-runs__button[data-state="latest"]
-src/styles/base.css:903: .rt-gossamer-runs__signal
-src/styles/base.css:914: .rt-gossamer-runs .rt-gossamer-runs__button:hover, .rt-gossamer-runs__signal:is(:hover, :focus)
-src/styles/base.css:922: .rt-gossamer-runs__signal.is-active
-src/styles/base.css:929: .rt-gossamer-runs .rt-gossamer-runs__controls .rt-gossamer-runs__signals .rt-gossamer-runs__signal[data-signal] > svg:is(.rt-gossamer-runs__signal-icon, .svg-icon)
-src/styles/base.css:946: .rt-gossamer-runs__empty
-src/styles/base.css:953: .rt-gossamer-runs__list
-src/styles/base.css:962: .rt-gossamer-runs__divider
-src/styles/base.css:969: .rt-gossamer-runs__checkbox-row
-src/styles/base.css:979: .rt-gossamer-runs__checkbox-row > span
-src/styles/base.css:985: .rt-gossamer-runs__checkbox-row input[type="checkbox"]
-src/styles/base.css:996: .rt-measure-text
-src/styles/base.css:1006: .radial-timeline-container .rt-scene-path:not(.rt-backdrop-segment), .radial-timeline-container .rt-void-cell
-src/styles/base.css:1012: .radial-timeline-container .rt-scene-path:not(.rt-backdrop-segment)
-src/styles/base.css:1017: .radial-timeline-container .rt-void-cell
-src/styles/base.css:1031: .radial-timeline-svg[data-subplot-alignment="sequence"] .rt-void-cell
-src/styles/base.css:1038: .rt-global-fade .rt-scene-path:not(.rt-selected):not(.rt-backdrop-segment), .radial-timeline-container .rt-scene-path.rt-non-selected:not(.rt-backdrop-segment), .radial-timeline-container .rt-scene-path.rt-scene-is-open.rt-non-selected:not(.rt-backdrop-segment), .rt-global-fade .rt-number-square:not(.rt-selected)
-src/styles/base.css:1046: .rt-global-fade .rt-number-square:not(.rt-selected), .radial-timeline-svg[data-mode="progress"] .rt-scene-title.rt-non-selected
-src/styles/base.css:1052: .rt-global-fade .rt-number-text:not(.rt-selected)
-src/styles/base.css:1057: .rt-scene-title
-src/styles/base.css:1067: .rt-scene-title.rt-non-selected
-```
 
 ### src/styles/timeline.css (71)
 
@@ -544,7 +412,7 @@ src/styles/chronologue-base.css:163: .rt-backdrop-micro-arc
 src/styles/chronologue-base.css:170: .rt-backdrop-micro-outer:is(:hover, .rt-tooltip-active) .rt-backdrop-micro-arc
 ```
 
-### src/styles/drag.css (18)
+### src/styles/drag.css (15)
 
 ```
 src/styles/drag.css:1: :is(.rt-drop-target-arc, .rt-drop-target-tick)
@@ -558,29 +426,26 @@ src/styles/drag.css:40: .radial-timeline-svg.rt-dragging-subplot .rt-void-cell[d
 src/styles/drag.css:44: .radial-timeline-svg[data-mode="narrative"] .rt-void-cell.rt-drop-target
 src/styles/drag.css:51: .radial-timeline-svg[data-mode="narrative"] .rt-scene-group.rt-drag-source .rt-scene-path
 src/styles/drag.css:57: .radial-timeline-svg.rt-dragging-subplot .rt-scene-group.rt-drag-source .rt-scene-path
-src/styles/drag.css:63: .radial-timeline-svg .rt-membership-ring-outline, .rt-drag-membership-preview
+src/styles/drag.css:63: .radial-timeline-svg .rt-membership-ring-outline, .ert-drag-membership-preview
 src/styles/drag.css:68: .radial-timeline-svg .rt-membership-ring-outline path
 src/styles/drag.css:72: .radial-timeline-svg .rt-membership-ring-halo
 src/styles/drag.css:77: .radial-timeline-svg .rt-membership-ring-line
-src/styles/drag.css:83: .rt-drag-membership-preview
-src/styles/drag.css:96: .rt-drag-membership-preview-action
-src/styles/drag.css:101: .rt-drag-membership-preview-detail
 ```
 
-### src/styles/pulse.css (11)
+### src/styles/base.css (11)
 
 ```
-src/styles/pulse.css:1318: .rt-tooltip
-src/styles/pulse.css:1349: .rt-tooltip.rt-visible
-src/styles/pulse.css:1354: .rt-tooltip.rt-tooltip--card
-src/styles/pulse.css:1361: .rt-tooltip__name
-src/styles/pulse.css:1366: .rt-tooltip.rt-tooltip-tone-empty
-src/styles/pulse.css:1371: .rt-tooltip::after
-src/styles/pulse.css:1381: .rt-tooltip.rt-placement-bottom::after
-src/styles/pulse.css:1386: .rt-tooltip.rt-placement-top::after
-src/styles/pulse.css:1391: .rt-tooltip:is(.rt-placement-right, .rt-placement-left)::after
-src/styles/pulse.css:1397: .rt-tooltip.rt-placement-right::after
-src/styles/pulse.css:1402: .rt-tooltip.rt-placement-left::after
+src/styles/base.css:718: :is(.ert-recent-moves-fo, .rt-gossamer-runs-fo)
+src/styles/base.css:999: .rt-measure-text
+src/styles/base.css:1009: .radial-timeline-container .rt-scene-path:not(.rt-backdrop-segment), .radial-timeline-container .rt-void-cell
+src/styles/base.css:1015: .radial-timeline-container .rt-scene-path:not(.rt-backdrop-segment)
+src/styles/base.css:1020: .radial-timeline-container .rt-void-cell
+src/styles/base.css:1034: .radial-timeline-svg[data-subplot-alignment="sequence"] .rt-void-cell
+src/styles/base.css:1041: .rt-global-fade .rt-scene-path:not(.rt-selected):not(.rt-backdrop-segment), .radial-timeline-container .rt-scene-path.rt-non-selected:not(.rt-backdrop-segment), .radial-timeline-container .rt-scene-path.rt-scene-is-open.rt-non-selected:not(.rt-backdrop-segment), .rt-global-fade .rt-number-square:not(.rt-selected)
+src/styles/base.css:1049: .rt-global-fade .rt-number-square:not(.rt-selected), .radial-timeline-svg[data-mode="progress"] .rt-scene-title.rt-non-selected
+src/styles/base.css:1055: .rt-global-fade .rt-number-text:not(.rt-selected)
+src/styles/base.css:1060: .rt-scene-title
+src/styles/base.css:1070: .rt-scene-title.rt-non-selected
 ```
 
 ### src/styles/chronologue-shift.css (7)
@@ -621,10 +486,4 @@ src/styles/chronologue-alt.css:24: .radial-timeline-svg[data-shift-mode="alien"]
 ```
 src/styles/character-lanes.css:56: .ert-character-lane.rt-non-selected .ert-character-lane-mark, .radial-timeline-svg[data-runtime-view="true"] .ert-character-lane-mark
 src/styles/character-lanes.css:61: .ert-character-lane-name.rt-non-selected
-```
-
-### src/styles/inquiry.css (1)
-
-```
-src/styles/inquiry.css:1700: body.rt-modal-open .ert-inquiry-root, body.rt-modal-open .ert-inquiry-svg
 ```

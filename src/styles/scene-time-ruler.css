@@ -102,7 +102,7 @@ button.ert-time-marker:focus-visible { outline: 2px solid var(--interactive-acce
     /* Keep the clock in column three when Clock only hides the key. */
     grid-column: 2;
     justify-self: start;
-    margin-left: 6px;
+    margin-left: var(--size-2-3);
     width: 12px;
     background: var(--ert-time-color);
 }

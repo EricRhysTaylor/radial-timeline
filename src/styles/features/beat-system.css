@@ -11,7 +11,7 @@
   align-items: flex-end;
   border-bottom: 0;
   /* Overlap the panel top border by 1px so active tab merges seamlessly */
-  margin-bottom: -1px;
+  margin-bottom: calc(-1 * var(--ert-gap-3xs));
   position: relative;
   z-index: 2;
 }
@@ -30,11 +30,9 @@
   box-shadow: none;
   text-shadow: none;
   background-image: none;
-  padding: calc(var(--ert-gap-xs) + var(--ert-gap-3xs)) var(--ert-gap-md);
+  padding: var(--ert-card-space-sm) var(--ert-gap-md);
   border-radius: 0;
-  border: 1px solid var(--background-modifier-border);
-  /* Bottom border keeps inactive tabs looking "behind" the panel */
-  border-bottom-color: var(--background-modifier-border);
+  border: var(--ert-gap-3xs) solid var(--background-modifier-border);
   /* Slightly darker than active to recede visually */
   background: color-mix(in srgb, var(--background-secondary) 70%, var(--background-primary) 30%);
   color: var(--text-muted);
@@ -72,7 +70,7 @@
 
 /* Collapse border between adjacent tabs (no double border) */
 .ert-ui.ert-scope--settings button.ert-mini-tab:not(.ert-pillBtn):not(.ert-iconBtn):not(.ert-swatch) + button.ert-mini-tab:not(.ert-pillBtn):not(.ert-iconBtn):not(.ert-swatch) {
-  margin-left: -1px;
+  margin-left: calc(-1 * var(--ert-gap-3xs));
 }
 
 /* Panel directly beneath tabs — square off top-left so first tab sits flush */
@@ -96,7 +94,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--ert-gap-2xs);
-  padding-bottom: var(--ert-pad-sm, 6px);
+  padding-bottom: var(--ert-pad-sm);
 }
 
 /* ── Workspace tab icon (lucide, 14px, inherits color) ─────────────── */

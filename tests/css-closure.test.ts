@@ -1,6 +1,7 @@
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { classEvidence } from '../scripts/audit/source-analysis.mjs';
+import { legacyHooks, reviewedLiterals } from '../scripts/audit/css-exceptions.mjs';
+import { classEvidence, cssClassNames } from '../scripts/audit/source-analysis.mjs';
 import { hostClasses, producers } from '../scripts/audit/css-producers.mjs';
 import { literalWarnings, unreviewedHooks, unreviewedLiterals } from '../scripts/audit/css-rules.mjs';
 import { bundleFiles } from './helpers/cssCascade';
@@ -10,6 +11,27 @@ describe('Instrument Panel CSS review', () => {
         const sources = readdirSync('src/styles', { recursive: true })
             .filter(file => file.endsWith('.css')).map(file => file.replaceAll('\\', '/'));
         expect(bundleFiles().sort()).toEqual(sources.sort());
+    });
+
+    it('retires exceptions when a literal, renderer hook or dynamic class disappears', () => {
+        const classes = new Set<string>();
+        const stale: string[] = [];
+        const files = new Set([...bundleFiles(), ...Object.keys(reviewedLiterals), ...Object.keys(legacyHooks)]);
+        for (const file of files) {
+            const css = readFileSync('src/styles/' + file, 'utf8');
+            const names = cssClassNames(css, file);
+            for (const name of names) classes.add(name);
+            for (const hook of legacyHooks[file]?.split(/\s+/) ?? []) {
+                if (!names.has(hook)) stale.push(file + ' ' + hook);
+            }
+            if (!reviewedLiterals[file]) continue;
+            const samples = new Set(literalWarnings(css, file).map(warning => warning.sample));
+            for (const sample of reviewedLiterals[file]) {
+                if (!samples.delete(sample)) stale.push(file + ' ' + sample);
+            }
+        }
+        expect(stale).toEqual([]);
+        expect([...producers.keys()].filter(name => !classes.has(name))).toEqual([]);
     });
 
     it('checks longhands and nested rules without treating comments, tokens or zero as debt', () => {

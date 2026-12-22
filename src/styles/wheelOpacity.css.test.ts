@@ -25,7 +25,7 @@ describe('Resting wheel opacity', () => {
     });
 
     it('does not stack opacity on controls or their icons', () => {
-        const signal = paint(node('div', 'rt-gossamer-runs'), node('div', 'rt-gossamer-runs__signal'));
+        const signal = paint(node('div', 'ert-gossamer-runs'), node('div', 'ert-gossamer-runs__signal'));
         expect(signal.color).toBe('var(--ert-iconBtn-color)');
         expect(signal.opacity ?? '1').toBe('1');
         for (const [state, icon] of [['settings', 'settings'], ['none', 'bug'], ['major', 'alert']]) {

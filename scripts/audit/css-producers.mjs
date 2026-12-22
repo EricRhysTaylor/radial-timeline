@@ -4,7 +4,6 @@
 const families = [
     ['ai/activity/HistoryPanel', 'is-', 'rest run'],
     ['renderer/apr/AprRenderer', 'apr-', 'small medium large'],
-    ['renderer/TimelineRenderer', 'rt-font-scale-', 'normal large'],
     ['renderer/components/VersionIndicator', 'rt-update-', 'none minor major settings'],
     ['renderer/components/Progress', 'estimate-stage-', 'Zero Author House Press'],
     ['renderer/components/Progress', 'estimate-', 'warn late stalled'],
@@ -12,8 +11,6 @@ const families = [
     ['renderer/components/NumberSquares', 'rt-grade-', 'A B C'],
     ['view/TimeLineView', 'is-progress-', Array.from({ length: 21 }, (_, i) => i * 5).join(' ')],
     ['communityShare/communityMailbox', 'is-', 'awaiting'],
-    ['utils/hoverHelp', 'rt-tooltip-tone-', 'empty'],
-    ['utils/hoverHelp', 'rt-placement-', 'top bottom left right'],
     ['ui/planetIcon', 'ert-look--', 'earth-like desert airless-moon lava water ice gas-giant'],
     ['ui/ErtModal', 'ert-modal-tag--', 'warn ok'],
     ['sceneTime/timeStrip', 'ert-time-', 'detected manual confirmed uncertain backward excluded conflict'],

@@ -1405,7 +1405,7 @@
   box-shadow: inset 4px 0 0 var(--ert-timetable-link-color, var(--interactive-accent));
 }
 .ert-timetable-panels__header, .ert-timetable-panels__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-4-2); }
-.ert-timetable-panels__header { padding-right: 24px; }
+.ert-timetable-panels__header { padding-right: var(--size-4-6); }
 /* Timetable frames and Canvas art share the crop and clipping, with different borders and sizes. */
 .ert-timetable .ert-timetable-panels__cover,
 .ert-timetable button.ert-timetable-panels__inset,
@@ -1441,7 +1441,7 @@
 .ert-timetable .ert-timetable-panels:not(.is-outline) .ert-timetable-panels__panel > :not(.ert-timetable-panels__backdrop) { flex-shrink: 0; }
 .ert-timetable .ert-timetable-panels:not(.is-outline):not(.is-small) .ert-timetable-panels__panel.is-scene:not(.is-editing-synopsis) { overflow: hidden; }
 /* The scene's buttons stand in a column at the top right, so the header gives up one button's width, not a row's. */
-.ert-timetable .ert-timetable-panels:not(.is-outline):not(.is-small) .is-scene .ert-timetable-panels__header { align-items: flex-start; max-height: 40%; overflow-y: auto; padding-right: 40px; }
+.ert-timetable .ert-timetable-panels:not(.is-outline):not(.is-small) .is-scene .ert-timetable-panels__header { align-items: flex-start; max-height: 40%; overflow-y: auto; padding-right: var(--size-4-10); }
 .ert-timetable .ert-timetable-panels:not(.is-outline):not(.is-small) .is-scene .ert-timetable-panels__meta { max-height: 3em; overflow-y: auto; }
 .ert-timetable .ert-timetable-panels:not(.is-outline):not(.is-small) .is-scene .ert-timetable-panels__characters { max-height: 3.5em; overflow-y: auto; scrollbar-width: thin; }
 .ert-timetable .ert-timetable-panels:not(.is-outline):not(.is-small) .is-scene button.ert-timetable-panels__synopsis:not(.is-empty) { display: block; flex: 0 1 auto; min-height: 2.5em; overflow-y: auto; scrollbar-width: thin; }
@@ -1548,7 +1548,7 @@
 .ert-canvas-story-card.has-landscape-portrait .ert-canvas-story-card__art { width: 104px; flex-basis: 104px; }
 .ert-canvas-story-card__art svg { width: 27px; height: 27px; }
 /* Place + character: the character tile sits close beside its place. */
-.ert-canvas-story-card__art + .ert-canvas-story-card__art { margin-inline-start: -8px; }
+.ert-canvas-story-card__art + .ert-canvas-story-card__art { margin-inline-start: calc(-1 * var(--size-4-2)); }
 .ert-canvas-story-card__heading { min-width: 0; }
 .ert-canvas-story-card__kind { color: var(--text-muted); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .ert-canvas-story-card__title { font-size: 23px; line-height: 1.12; font-weight: 800; letter-spacing: -.035em; overflow-wrap: anywhere; }
@@ -1578,7 +1578,7 @@
 /* Outline keeps the Timetable's shared editing and placement controls. */
 .ert-timetable-panels.is-outline { grid-template-columns: minmax(0, 1fr); gap: 0; }
 .ert-timetable .is-outline .ert-timetable-panels__panel { border: 0; border-bottom: 1px solid var(--ert-panel-border); border-radius: 0; padding: var(--size-4-3) 0; }
-.ert-timetable .is-outline .ert-timetable-panels__header { gap: var(--size-4-1); padding-inline-start: 40px; }
+.ert-timetable .is-outline .ert-timetable-panels__header { gap: var(--size-4-1); padding-inline-start: var(--size-4-10); }
 .ert-timetable button.ert-outline-documents__tool,
 .ert-timetable .is-outline :is(.ert-timetable__drag, .ert-timetable-panels__cover, .ert-outline-act-insert),
 .ert-timetable .is-outline .ert-timetable__drag .svg-icon { width: 36px; height: 36px; }
@@ -1586,7 +1586,7 @@
 .ert-timetable .is-outline .ert-timetable__drag { position: absolute; left: 0; top: 50%; transform: translateY(-50%); padding: 0; }
 .ert-timetable .is-outline .ert-timetable__drag .svg-icon { position: static; padding: 0; }
 .ert-timetable .is-outline :is(.ert-timetable-panels__synopsis, .ert-timetable-panels__preview,
-    .ert-timetable-panels__purpose, .ert-timetable__drawer-toggle, .ert-timetable__drawer-row) { margin-inline-start: 40px; max-width: calc(100% - 40px); }
+    .ert-timetable-panels__purpose, .ert-timetable__drawer-toggle, .ert-timetable__drawer-row) { margin-inline-start: var(--size-4-10); max-width: calc(100% - var(--size-4-10)); }
 .ert-timetable .is-outline .ert-timetable-panels__synopsis:not(.is-empty),
 .ert-timetable .is-outline :is(.ert-timetable-panels__preview, .ert-timetable-panels__purpose) { width: calc(100% - 40px); max-width: 75ch; align-self: flex-start; }
 .ert-timetable .is-outline .ert-timetable__drawer-toggle { align-self: flex-start; padding: var(--size-4-1) var(--size-4-3); }

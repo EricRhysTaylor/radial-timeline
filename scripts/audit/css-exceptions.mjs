@@ -4,20 +4,10 @@ export const reviewedLiterals = {
     // The standalone article and print view share page margins, vertical rhythm and light/dark stale badges.
     "briefing.css": [
         ".ert-briefing-shell { padding: 26px var(--size-4-10) var(--size-4-18) }",
-        ".ert-briefing-modal .ert-briefing-header { margin-inline: -20px }",
         ".ert-briefing-hero { padding: 68px 0 28px }",
         ".ert-briefing-meta { margin-top: 22px }",
         ".ert-briefing-stale-badge { color: var(--ert-briefing-stale-fg, #9a3412) }",
         "[data-ert-briefing-theme=\"dark\"] .ert-briefing-stale-badge { color: #fbbf24 }",
-        ".ert-briefing-section { padding-top: 36px }",
-        ".ert-briefing-section + .ert-briefing-section { margin-top: 40px }",
-        ".ert-briefing-summary-label { margin-bottom: 12px }",
-        ".ert-briefing-paragraph + .ert-briefing-paragraph { margin-top: 16px }",
-        ".ert-briefing-group { margin-top: 20px }",
-        ".ert-briefing-group + .ert-briefing-group { margin-top: 30px }",
-        ".ert-briefing-finding-meta + .ert-briefing-paragraph { margin-top: 16px }",
-        ".ert-briefing-source-meta { margin-top: 8px }",
-        ".ert-briefing-note-label-row { margin-bottom: 12px }",
         ".ert-briefing-shell { padding: 22px var(--size-4-5) 42px }",
     ],
     // Neutral SVG backdrop before the renderer supplies a subplot color.
@@ -32,17 +22,6 @@ export const reviewedLiterals = {
     "drag.css": [
         ".rt-scene-path.rt-drop-target { stroke: var(--interactive-accent, #5e81ff) }",
     ],
-    // One-pixel tab seams and the legacy banner fallback when padding is unavailable.
-    "features/beat-system.css": [
-        ".ert-ui.ert-scope--settings .ert-mini-tabs { margin-bottom: -1px }",
-        ".ert-ui.ert-scope--settings button.ert-mini-tab:not(.ert-pillBtn):not(.ert-iconBtn):not(.ert-swatch) + button.ert-mini-tab:not(.ert-pillBtn):not(.ert-iconBtn):not(.ert-swatch) { margin-left: -1px }",
-        ".ert-ui.ert-scope--settings .ert-beat-tier-banner { padding-bottom: var(--ert-pad-sm, 6px) }",
-    ],
-    // Topbar close button and scene status icon clearance.
-    "features/onboarding.css": [
-        ".ert-ui .ert-onb-topbar { padding-right: 28px }",
-        ".ert-ui .ert-onb-scene__status { padding: var(--ert-gap-xs) var(--ert-pad-cozy) var(--ert-pad-sm) calc(var(--ert-pad-cozy) + 28px) }",
-    ],
     // Chart ink fallbacks, Gossamer range colors and the neutral beat fill preserve the plotted scale.
     "grid.css": [
         ".center-key-text { fill: var(--text-normal, #333333) }",
@@ -56,7 +35,6 @@ export const reviewedLiterals = {
     "inquiry.css": [
         ".ert-inquiry-debug-frame { stroke: #ff3cff }",
         ".ert-inquiry-minimap[data-reuse-state=\"warm\"] .ert-inquiry-minimap-tokencap-cached { fill: color-mix(in srgb, var(--ert-inquiry-ai-success) 96%, #f0fff4 4%) }",
-        ".ert-inquiry-cc-legend-bg { fill: var(--background-primary, #1e1e1e) }",
         ".inq-zone-segment-path { stroke: var(--ert-inquiry-zone-stroke, #d6c3ad) }",
         ".ert-inquiry-svg.is-running .inq-zone-segment-path { fill: #8a8a8a }",
         ".ert-inquiry-svg text.ert-inquiry-scene-dossier-anchor { fill: color-mix(in srgb, var(--text-normal) 84%, #f1dcc2) }",
@@ -67,46 +45,27 @@ export const reviewedLiterals = {
         ".ert-inquiry-finding-section.is-citation-evidence-compromised, .ert-inquiry-finding-head.is-citation-evidence-compromised, .ert-inquiry-finding-meta.is-citation-evidence-compromised { fill: var(--text-error, #e06666) }",
         ".ert-ui.ert-scope--settings .ert-settings-inquiry-root select.ert-settings-inquiry-classSelect { padding: 0 22px 0 var(--ert-pad-xs) }",
     ],
-    // Mirrored tag offsets on opposite sides of the planetary clock.
-    "planet-time.css": [
-        ".ert-planet-time__tag { margin-left: 5px }",
-        ".ert-planet-time__tag.is-left { margin-left: -5px }",
-    ],
-    // Pulse progress gradient endpoints and nested success and error fallbacks for export controls.
+    // Pulse progress gradients keep the original orange and green endpoints.
     "pulse.css": [
         ".ert-pulse-progress-bar { background: linear-gradient(90deg, var(--ert-color-amber), #ff5e00) }",
         ".ert-pulse-progress-bar.ert-progress-complete { background: linear-gradient(90deg, #31d47b, #0fb069) }",
-        ".ert-error-text { color: var(--text-error, var(--color-red, #ff6b6b)) }",
-        ".ert-manuscript-template-warning.ert-warning-info .ert-warning-icon, .ert-success-text { color: var(--text-success, var(--color-green, #6ddccf)) }",
     ],
-    // Flag alignment, legend correction and Canvas labels rendered outside the panel token scope.
+    // Flag alignment and the mobile slider hit area.
     "rt-ui.css": [
         // The 44px mobile touch target occupies 10px in the bar, with 17px overhang on each side.
         ".is-mobile .ert-story-navigator input.ert-story-navigator__slider { margin-block: -17px }",
         ".ert-ui.ert-scope--settings .ert-ai-local-models-country { padding: 0 var(--ert-pad-cozy) 0 9px }",
-        ".ert-ui.ert-scope--settings .ert-ai-local-llm-model-legend { margin-top: -2px }",
-        ".ert-story-act-label__description { margin-top: 2px }",
-        ".ert-story-act-heading .markdown-rendered h1::before, .ert-story-act-heading--bold .markdown-rendered p:first-child::before { margin-right: 12px }",
     ],
     // Offset aligns the past marker with the clock.
     "scene-time-header.css": [
         ".ert-scene-time__past { margin-inline-start: calc(3px - var(--size-4-2)) }",
     ],
-    // The reading rail also renders outside the editor gutter token scope.
-    "scene-time-ruler.css": [
-        ".ert-time-key-tick { margin-left: 6px }",
-    ],
     // Search panel bottom inset aligns with the header control.
     "timeline.css": [
         ".ert-timeline-search-panel { padding: var(--size-4-2) var(--ert-gap-cozy) 9px }",
     ],
-    // Header button clearances, Outline indentation, overlapping portraits and slider thumb centering.
+    // Center the 18px thumb over its 4px vertical track.
     "timetable.css": [
-        ".ert-timetable-panels__header { padding-right: 24px }",
-        ".ert-timetable .ert-timetable-panels:not(.is-outline):not(.is-small) .is-scene .ert-timetable-panels__header { padding-right: 40px }",
-        ".ert-canvas-story-card__art + .ert-canvas-story-card__art { margin-inline-start: -8px }",
-        ".ert-timetable .is-outline .ert-timetable-panels__header { padding-inline-start: 40px }",
-        ".ert-timetable .is-outline :is(.ert-timetable-panels__synopsis, .ert-timetable-panels__preview, .ert-timetable-panels__purpose, .ert-timetable__drawer-toggle, .ert-timetable__drawer-row) { margin-inline-start: 40px }",
         ".ert-panel-focus-vertical input[type=\"range\"]::-webkit-slider-thumb, .ert-panel-focus-vertical input[type=\"range\"]:is(:hover, :active)::-webkit-slider-thumb { margin-left: -7px }",
     ],
     // Child indentation follows the contents tree connector.
@@ -115,20 +74,11 @@ export const reviewedLiterals = {
     ],
 };
 
-// Existing renderer hooks and older UI names. Do not grant a whole prefix.
+// Existing SVG and interaction hooks. Do not grant a whole prefix.
 export const legacyHooks = {
-    "base.css": `rt-backdrop-segment rt-drag-membership-preview rt-error-message rt-font-scale-large
-        rt-font-scale-normal rt-global-fade rt-gossamer-runs rt-gossamer-runs-fo rt-gossamer-runs__button
-        rt-gossamer-runs__checkbox-row rt-gossamer-runs__controls rt-gossamer-runs__divider
-        rt-gossamer-runs__empty rt-gossamer-runs__list rt-gossamer-runs__signal rt-gossamer-runs__signal-icon
-        rt-gossamer-runs__signals rt-loading-message rt-measure-text rt-modal-open rt-non-selected
-        rt-number-square rt-number-text rt-scene-is-open rt-scene-path rt-scene-title rt-selected rt-tooltip
-        rt-void-cell rt-welcome-backup-icon rt-welcome-backup-notice rt-welcome-backup-text
-        rt-welcome-bg-icon rt-welcome-body rt-welcome-card rt-welcome-card-bg-icon rt-welcome-card-cta
-        rt-welcome-card-desc rt-welcome-card-detected rt-welcome-card-edition rt-welcome-card-hero
-        rt-welcome-card-icon rt-welcome-card-pending rt-welcome-card-secondary rt-welcome-card-secondary-row
-        rt-welcome-card-title rt-welcome-cards rt-welcome-link-row rt-welcome-links rt-welcome-links-wrapper
-        rt-welcome-title rt-welcome-view`,
+    "base.css": `rt-backdrop-segment rt-global-fade rt-gossamer-runs-fo
+        rt-measure-text rt-non-selected rt-number-square rt-number-text rt-scene-is-open rt-scene-path
+        rt-scene-title rt-selected rt-void-cell`,
     "character-lanes.css": `rt-non-selected`,
     "chronologue-alt.css": `rt-backdrop-border rt-backdrop-label rt-backdrop-micro-ring rt-backdrop-micro-ring-background
         rt-backdrop-micro-tick rt-backdrop-ring-background rt-backdrop-segment`,
@@ -141,8 +91,7 @@ export const legacyHooks = {
     "chronologue-shift.css": `rt-backdrop-border rt-backdrop-label rt-backdrop-micro-ring rt-backdrop-micro-ring-background
         rt-backdrop-micro-tick rt-backdrop-ring rt-backdrop-ring-background rt-backdrop-segment
         rt-scene-group`,
-    "drag.css": `rt-drag-membership-preview rt-drag-membership-preview-action rt-drag-membership-preview-detail
-        rt-drag-source rt-dragging-outer rt-dragging-subplot rt-drop-target rt-drop-target-arc
+    "drag.css": `rt-drag-source rt-dragging-outer rt-dragging-subplot rt-drop-target rt-drop-target-arc
         rt-drop-target-tick rt-membership-ring-halo rt-membership-ring-line rt-membership-ring-outline
         rt-scene-group rt-scene-path rt-void-cell`,
     "grid.css": `rt-above-range rt-act-label rt-below-range rt-gossamer-band rt-gossamer-beat-outline
@@ -156,9 +105,6 @@ export const legacyHooks = {
         rt-target-hotspot rt-target-tick-group rt-update-major rt-update-minor rt-update-none
         rt-update-settings rt-version-action rt-version-alert-icon rt-version-bug-icon rt-version-hitarea
         rt-version-indicator rt-version-number rt-version-settings-icon rt-version-text`,
-    "inquiry.css": `rt-modal-open`,
-    "pulse.css": `rt-placement-bottom rt-placement-left rt-placement-right rt-placement-top rt-tooltip rt-tooltip--card
-        rt-tooltip-tone-empty rt-tooltip__name rt-visible`,
     "runtime-view.css": `rt-act-label rt-backdrop-border rt-backdrop-label rt-backdrop-micro-ring
         rt-backdrop-micro-ring-background rt-backdrop-micro-tick rt-backdrop-ring-background
         rt-backdrop-segment rt-chronologue-duration-ticks rt-duration-arc rt-duration-arc-unparseable

@@ -187,4 +187,13 @@ describe('what was changed here since loading', () => {
     it('is a removal, also of an item loading had tidied', () => {
         expect(asStored(loaded, { ...loaded, worlds: [] }, stored)).toEqual({ ...stored, worlds: [{ id: 'new', kind: 'unknown' }] });
     });
+
+    it('merges a list of names whose order says nothing name by name', () => {
+        const dismissed = (...names: string[]) => ({ dismissedAlerts: names });
+        expect(mergeSettings(dismissed('a', 'b', 'c'), dismissed('b', 'c', 'd'), dismissed('a', 'c', 'e'))).toEqual(dismissed('c', 'e', 'd'));
+        // With no earlier file known, the arriving list stands.
+        expect(mergeSettings(null, dismissed('a'), dismissed('b'))).toEqual(dismissed('b'));
+        // Other lists of names are one setting.
+        expect(mergeSettings({ bookPageOrder: ['a', 'b'] }, { bookPageOrder: ['b', 'a'] }, { bookPageOrder: ['a'] })).toEqual({ bookPageOrder: ['a'] });
+    });
 });

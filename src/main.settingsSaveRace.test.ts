@@ -29,6 +29,7 @@ vi.mock('../tests/mocks/obsidian.ts', async importOriginal => {
 
 import RadialTimelinePlugin from './main';
 import { t } from './i18n';
+import { saveBookSetup } from './settings/sections/BookSetupModal';
 import type { SettingsFileHistory } from './settings/settingsFileHistory';
 import { SETTINGS_SNAPSHOT_FOLDER } from './settings/settingsSnapshots';
 
@@ -466,6 +467,79 @@ describe('Sync brings another computer’s settings while this one saves', () =>
         expect(syncCopies(vault).map(copy => copy.books[0].homeTimeZone)).toEqual([here]);
     });
 
+    /** Two computers that start from the same file. `cross` brings each the other's file at the same moment. */
+    async function twoComputers(start: Data) {
+        const sides = await Promise.all(['desktop', 'laptop'].map(async name => {
+            const vault = makeVault(start);
+            const plugin = makePlugin(vault, {}, name);
+            await plugin.loadSettings();
+            return { vault, plugin };
+        }));
+        const bring = async (from: number, text = sides[from].vault.files.get(DATA)!) => {
+            const { vault, plugin } = sides[1 - from];
+            if (vault.files.get(DATA) === text) return;
+            vault.files.set(DATA, text);
+            await plugin.onExternalSettingsChange();
+        };
+        const cross = async () => {
+            const texts = sides.map(({ vault }) => vault.files.get(DATA)!);
+            for (const from of [0, 1]) await bring(from, texts[from]);
+        };
+        return { sides, bring, cross };
+    }
+
+    it.each([0, 1])('removes a book both renamed, once it is removed on one that knew both names: computer %i', async remover => {
+        const { sides, bring, cross } = await twoComputers({ ...twoBooks(), savedBy: { desktop: 1, laptop: 1 } });
+        for (const [i, { plugin }] of sides.entries()) {
+            plugin.settings.books[1].title = `Named ${i}`;
+            await plugin.saveSettings();
+        }
+        await cross();
+        sides[remover].plugin.settings.books.splice(1, 1);
+        await sides[remover].plugin.saveSettings();
+        await bring(remover);
+        for (const { vault, plugin } of sides) {
+            expect(titles(vault.read())).toEqual(['First']);
+            expect(titles(plugin.settings as unknown as Data)).toEqual(['First']); // SAFE: only the books are read
+        }
+    });
+
+    it('keeps a book both renamed that is renamed again here while it is removed there', async () => {
+        const { sides, bring, cross } = await twoComputers({ ...twoBooks(), savedBy: { desktop: 1, laptop: 1 } });
+        for (const [i, { plugin }] of sides.entries()) {
+            plugin.settings.books[1].title = `Named ${i}`;
+            await plugin.saveSettings();
+        }
+        await cross();
+        sides[0].plugin.settings.books[1].title = 'Named again';
+        await sides[0].plugin.saveSettings();
+        sides[1].plugin.settings.books.splice(1, 1);
+        await sides[1].plugin.saveSettings();
+        await bring(1);
+        expect(titles(sides[0].vault.read())).toEqual(['First', 'Named again']);
+        await bring(0);
+        expect(titles(sides[1].vault.read())).toEqual(['First', 'Named again']);
+    });
+
+    it('leaves the narration of two books not set when each was set so on one computer', async () => {
+        // Each book took the old setting for the whole vault when Radial Timeline was updated.
+        const { vault: updated } = await openVault({ ...twoBooks(), globalPovMode: 'first' });
+        const { sides, bring, cross } = await twoComputers(updated.read());
+        for (const { plugin } of sides) {
+            expect(plugin.settings.books.map(book => book.narrationMode)).toEqual(['first', 'first']);
+            vi.spyOn(plugin, 'persistBookSettings').mockImplementation(() => plugin.saveSettings()); // SAFE: without redrawing the timeline
+        }
+        for (const [i, { plugin }] of sides.entries()) await saveBookSetup(plugin, plugin.settings.books[i], { narrationMode: 'off' });
+        await cross();
+        await bring(0);
+        for (const { vault } of sides) {
+            expect((vault.read().books as Data[]).map(book => book.narrationMode)).toEqual([undefined, undefined]);
+            const next = makePlugin(vault);
+            await next.loadSettings();
+            expect(next.settings.books.map(book => book.narrationMode)).toEqual([undefined, undefined]);
+        }
+    });
+
     it.each([['desktop', 'laptop'], ['laptop', 'desktop']])('takes the arriving order of books each added, after their files crossed twice: the %s here', async (here, there) => {
         const start = () => ({ ...twoBooks(), savedBy: { [here]: 1, [there]: 1 } });
         const [vaultHere, vaultThere] = [makeVault(start()), makeVault(start())];
@@ -890,6 +964,12 @@ describe('two computers, with Sync bringing files late, out of step and unannoun
                 if (mine[i].shared) expect([vault.read(), ...syncCopies(vault)].map(shared), `${name}, ${told}`).toContain(mine[i].shared);
                 if (onlyOne) expect(shared(vault.read()), told).toBe(onlyOne);
             });
+            // Both know all that happened to this book, whatever crossed before: removed on one, it is gone on both.
+            const remover = sides[pick(2)].plugin;
+            remover.settings.books = remover.settings.books.filter(book => book.id !== 'shared');
+            await remover.saveSettings();
+            await catchUp();
+            for (const { vault } of sides) expect((vault.read().books as Data[]).map(book => book.id), told).not.toContain('shared');
             // Each may hold the other's title for the book both renamed, and books added on both at one moment can be in
             // either order: the next save settles it.
             sides[0].plugin.settings.books.find(book => book.id === 'book-1')!.title = 'Settled';
@@ -959,20 +1039,23 @@ describe('a data.json that stays damaged', () => {
         expect([...vault.files.keys()].filter(path => path.includes('damaged'))).toEqual([]);
     });
 
-    it('loses nothing of the other computer’s, which writes its change again', async () => {
+    it.each([['with a change of its own', true], ['with nothing changed here', false]])('loses nothing of the other computer’s, which writes its change again: written over %s', async (_what, changed) => {
         const { vault, plugin: laptop } = await openVault();
         const desktop = makePlugin(vault, {}, 'desktop');
         await desktop.loadSettings();
+        // Both have held the same file, as each writes it.
+        await desktop.saveSettings();
+        await laptop.onExternalSettingsChange();
         laptop.settings.books[1].title = 'Second, renamed on the laptop';
         await laptop.saveSettings();
         // Sync brings the desktop only the start of that file.
         const whole = vault.files.get(DATA)!;
         vault.files.set(DATA, whole.slice(0, 40));
-        desktop.settings.sceneOpenDestination = 'current';
+        if (changed) desktop.settings.sceneOpenDestination = 'current';
         await desktop.saveSettings();
         expect(titles(vault.read())[1]).toBe('Second');
         await laptop.onExternalSettingsChange();
-        expect(vault.read().sceneOpenDestination).toBe('current');
+        expect(vault.read().sceneOpenDestination).toBe(changed ? 'current' : 'beside');
         expect(titles(vault.read())[1]).toBe('Second, renamed on the laptop');
     });
 

@@ -20,36 +20,36 @@ describe('writing over data.json only when it is the file this computer knows', 
 
     it('writes over the file it knows', async () => {
         const { file, process } = fileHolding('{"mine":true}');
-        expect(await writeOverKnownSettings('new', access(process))).toBeNull();
+        expect(await writeOverKnownSettings(() => 'new', access(process))).toBeNull();
         expect(file.text).toBe('new');
     });
     it('hands back another computer’s settings and leaves the file as it is', async () => {
         const { file, process } = fileHolding('{"mine":false}');
-        expect(await writeOverKnownSettings('new', access(process))).toEqual({ mine: false });
+        expect(await writeOverKnownSettings(() => 'new', access(process))).toEqual({ mine: false });
         expect(file.text).toBe('{"mine":false}');
     });
     it('waits for a file that is cut short, then sees whose it is', async () => {
         const { file, process } = fileHolding('{"mi', '', '{"mine":false}');
-        expect(await writeOverKnownSettings('new', access(process))).toEqual({ mine: false });
+        expect(await writeOverKnownSettings(() => 'new', access(process))).toEqual({ mine: false });
         expect(file.looks).toBe(3);
         expect(file.text).toBe('{"mine":false}');
     });
     it('writes over a file that stays damaged, after a while', async () => {
         const { file, process } = fileHolding('{"mi');
-        expect(await writeOverKnownSettings('new', access(process))).toBeNull();
+        expect(await writeOverKnownSettings(() => 'new', access(process))).toBeNull();
         expect(file.looks).toBe(9);
         expect(file.text).toBe('new');
     });
     it('writes at once to a file it just made, and waits for another empty one', async () => {
         const made = fileHolding('');
-        await writeOverKnownSettings('new', access(made.process), true);
+        await writeOverKnownSettings(() => 'new', access(made.process), true);
         expect(wait).not.toHaveBeenCalled();
         const empty = fileHolding('');
-        await writeOverKnownSettings('new', access(empty.process));
+        await writeOverKnownSettings(() => 'new', access(empty.process));
         expect(wait).toHaveBeenCalledTimes(8);
         expect([made.file.text, empty.file.text]).toEqual(['new', 'new']);
     });
     it('passes on a write that fails', async () => {
-        await expect(writeOverKnownSettings('new', access(async () => { throw new Error('disk full'); }))).rejects.toThrow('disk full');
+        await expect(writeOverKnownSettings(() => 'new', access(async () => { throw new Error('disk full'); }))).rejects.toThrow('disk full');
     });
 });

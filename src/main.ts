@@ -2157,19 +2157,9 @@ export default class RadialTimelinePlugin extends Plugin {
 
     /** Returns null once data.json holds `settings`, or another computer's settings found there. */
     private async writeSettingsFile(settings: Record<string, unknown>): Promise<Record<string, unknown> | null> {
-        // One more save of this computer's, unless nothing changed: then the same text is written again.
-        if (persistedJson(settings) !== this.lastPersistedJson) {
-            const saved = savedByOf(settings);
-            const computer = this.settingsComputer();
-            const counted = Number(this.app.loadLocalStorage(RadialTimelinePlugin.SETTINGS_SAVES_STORAGE)) || 0;
-            const count = Math.max(counted, saved[computer] ?? 0) + 1;
-            this.app.saveLocalStorage(RadialTimelinePlugin.SETTINGS_SAVES_STORAGE, count);
-            this.settings.savedBy = { ...saved, [computer]: count };
-            settings.savedBy = this.settings.savedBy;
-        }
         // The text is fixed before anything is awaited: a setting changed meanwhile goes in the next save.
-        const text = JSON.stringify(settings, null, 2);
-        const written = persistedJson(settings);
+        const own = JSON.stringify(settings);
+        let written = persistedJson(settings);
         if (__RT_DEV__) {
             const match = detectPlaintextCredentialPattern(written);
             if (match) {
@@ -2179,12 +2169,27 @@ export default class RadialTimelinePlugin extends Plugin {
                 );
             }
         }
+        // One more save of this computer's, unless the file holds the same: then the same text is written again. Over a
+        // damaged file the same settings count too, or they would look like an earlier file someone put back.
+        const textOver = (data: Record<string, unknown> | null): string => {
+            const next = JSON.parse(own) as Record<string, unknown>; // SAFE: the settings object written just above
+            if (!data || !isSameAsLastPersisted(written, data)) {
+                const saved = savedByOf(next);
+                const computer = this.settingsComputer();
+                const counted = Number(this.app.loadLocalStorage(RadialTimelinePlugin.SETTINGS_SAVES_STORAGE)) || 0;
+                const count = Math.max(counted, saved[computer] ?? 0) + 1;
+                this.app.saveLocalStorage(RadialTimelinePlugin.SETTINGS_SAVES_STORAGE, count);
+                this.settings.savedBy = next.savedBy = { ...saved, [computer]: count };
+                written = persistedJson(next);
+            }
+            return JSON.stringify(next, null, 2);
+        };
         const path = this.getSettingsFilePath();
         const adapter = this.app.vault.adapter; // SAFE: only this plugin's own settings file, which the Vault API can't reach
         // `process` needs a file. Adding nothing to it makes one, and leaves a file Sync brings meanwhile as it is.
         const isNew = !(await adapter.exists(path));
         if (isNew) await adapter.append(path, '');
-        const found = await writeOverKnownSettings(text, {
+        const found = await writeOverKnownSettings(textOver, {
             process: change => adapter.process(path, change),
             isKnown: data => [this.lastPersistedJson, this.unconfirmedJson, this.unloadableJson].some(known => isSameAsLastPersisted(known, data)),
             wait: waitForSettingsFile,

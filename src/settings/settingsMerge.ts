@@ -11,7 +11,7 @@
  * changes can be told from that file, and both are kept:
  * - a setting changed on one side only takes that side's value;
  * - a list whose items have ids (books, worlds, saved beat systems, writing
- *   sessions) is merged item by item;
+ *   sessions) is merged item by item, and so are the lists in SETS;
  * - an item changed on one side and removed on the other stays;
  * - of the running writing session, the copy with the latest activity stands (mergeRunningSession);
  * - the same setting changed on both sides takes the arriving value. The
@@ -56,6 +56,12 @@ const KEPT_TOGETHER: ReadonlyArray<readonly string[]> = [
     ],
 ];
 
+/** Lists of plain names whose order says nothing: a name added or taken out on one side is a change of its own. */
+const SETS = [
+    'narrationDefaultsMigration.inheritedBookIds', 'dismissedAlerts', 'installedBonusVaults',
+    'aiSettings.localLlm.hiddenDeveloperCountries',
+] as const;
+
 const same = (a: unknown, b: unknown): boolean => a === b || canonicalJson(a) === canonicalJson(b);
 
 const isRecord = (value: unknown): value is SettingsRecord => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -81,10 +87,28 @@ function itemsById(value: unknown): Map<string, SettingsRecord> | null {
 type Disputed = 'arriving' | 'unknown';
 
 /**
- * Such a value; at the end of a list, as an item's id, it stands for the order. No real setting equals it, so whatever
- * a later file holds there, and also that it holds nothing, counts as a change.
+ * Marks such a value. At the end of a list, as an item's id, it stands for the order. No real setting equals it, so
+ * whatever a later file holds there, and also that it holds nothing, counts as a change.
  */
 const UNKNOWN = 'settings-merge:unknown';
+
+/** One of these, and it isn't known which. */
+const oneOf = (...values: unknown[]): SettingsRecord => ({ [UNKNOWN]: values });
+const isOneOf = (value: unknown): value is SettingsRecord => isRecord(value) && Array.isArray(own(value, UNKNOWN));
+
+/** `value` can be what the file with `base` held: also either of two values where it isn't known which. */
+function canBe(base: unknown, value: unknown): boolean {
+    if (isOneOf(base)) return (base[UNKNOWN] as unknown[]).some(option => canBe(option, value)); // SAFE: isOneOf saw a list there
+    if (same(base, value)) return true;
+    if (isRecord(base) && isRecord(value)) {
+        return [...new Set([...Object.keys(base), ...Object.keys(value)])].every(key => canBe(own(base, key), own(value, key)));
+    }
+    const [before, items] = [itemsById(base), itemsById(value)];
+    if (!before || !items) return false;
+    const [ids, now] = [[...before.keys()].filter(id => id !== UNKNOWN), [...items.keys()]];
+    const inOrder = before.has(UNKNOWN) ? ids.length === now.length : same(ids, now);
+    return inOrder && ids.every(id => canBe(before.get(id), items.get(id)));
+}
 
 function mergeRecords(base: SettingsRecord, ours: SettingsRecord, theirs: SettingsRecord, disputed: Disputed): SettingsRecord {
     const merged = new Map<string, unknown>();
@@ -110,9 +134,9 @@ function orderOf(first: Items, second: Items): string[] {
 
 /** An item changed on one side and removed on the other stays: a book is never lost to a removal that didn't know the change. */
 function mergeItem(base: unknown, ours: unknown, theirs: unknown, disputed: Disputed): unknown {
+    if (ours !== undefined && theirs !== undefined) return mergeValue(base, ours, theirs, disputed);
     const left = ours ?? theirs;
-    if (base !== undefined && (ours === undefined || theirs === undefined) && !same(base, left)) return left;
-    return mergeValue(base, ours, theirs, disputed);
+    return base !== undefined && canBe(base, left) ? undefined : left;
 }
 
 function mergeLists(base: Items, ours: Items, theirs: Items, disputed: Disputed): unknown[] {
@@ -133,9 +157,10 @@ function mergeLists(base: Items, ours: Items, theirs: Items, disputed: Disputed)
 
 /** `undefined` is a value that isn't there: never set, or cleared. */
 function mergeValue(base: unknown, ours: unknown, theirs: unknown, disputed: Disputed): unknown {
-    const settled = disputed === 'arriving' ? theirs : UNKNOWN;
+    const settled = disputed === 'arriving' ? theirs : oneOf(ours, theirs);
     if (same(base, ours) || same(ours, theirs)) return theirs;
     if (same(base, theirs)) return ours;
+    if (isOneOf(ours) || isOneOf(theirs)) return settled;
     if (isRecord(ours) && isRecord(theirs)) {
         const before = isRecord(base) ? base : {};
         const identity = IDENTITY_KEYS.find(key => ours[key] !== undefined && theirs[key] !== undefined && ours[key] !== theirs[key]);
@@ -145,6 +170,16 @@ function mergeValue(base: unknown, ours: unknown, theirs: unknown, disputed: Dis
     const [ourItems, theirItems] = [itemsById(ours), itemsById(theirs)];
     if (ourItems && theirItems) return mergeLists(itemsById(base) ?? new Map<string, SettingsRecord>(), ourItems, theirItems, disputed); // SAFE: no earlier list means every item is new
     return settled;
+}
+
+/** Both sides' changes to a list of names. Null when one isn't such a list: then the usual rule stands. */
+function mergeSets(base: unknown, ours: unknown, theirs: unknown): string[] | null {
+    const isNames = (value: unknown): value is string[] => Array.isArray(value) && value.every(name => typeof name === 'string');
+    if (!isNames(base) || !isNames(ours) || !isNames(theirs)) return null;
+    return [
+        ...theirs.filter(name => ours.includes(name) || !base.includes(name)),
+        ...ours.filter(name => !theirs.includes(name) && !base.includes(name)),
+    ];
 }
 
 const valueAt = (settings: SettingsRecord, path: string): unknown =>
@@ -222,9 +257,13 @@ export function mergeSettings(base: SettingsRecord | null, ours: SettingsRecord,
         if (!changed(ours) || !changed(theirs) || together.every(path => valueAt(theirs, path) === undefined)) continue;
         for (const path of together) merged = withValueAt(merged, path.split('.'), disputed === 'arriving' ? valueAt(theirs, path) : UNKNOWN);
     }
+    for (const path of SETS) {
+        const names = mergeSets(valueAt(from, path), valueAt(ours, path), valueAt(theirs, path));
+        if (names) merged = withValueAt(merged, path.split('.'), names);
+    }
     // A Local key still waiting in the old field, and the server it is for, are one setting.
     const keyThatStands = mergeValue(localKeyOf(from) ?? undefined, localKeyOf(ours) ?? undefined, localKeyOf(theirs) ?? undefined, disputed);
-    const localKey = keyThatStands === UNKNOWN ? [UNKNOWN, UNKNOWN] : keyThatStands as unknown[] | undefined; // SAFE: otherwise one of the three
+    const localKey = isOneOf(keyThatStands) ? [UNKNOWN, UNKNOWN] : keyThatStands as unknown[] | undefined; // SAFE: otherwise one of the three
     if (localKey || localKeyOf(merged)) merged = withValueAt(merged, ['localApiKey'], localKey?.[0]);
     if (localKey || merged[LOCAL_KEY_SERVER_FIELD] !== undefined) merged = withValueAt(merged, [LOCAL_KEY_SERVER_FIELD], localKey?.[1]);
     if (ours.savedBy !== undefined || theirs.savedBy !== undefined) merged.savedBy = joinSavedBy(savedByOf(ours), savedByOf(theirs));

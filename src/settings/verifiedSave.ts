@@ -35,8 +35,9 @@ export interface SettingsFileAccess {
 }
 
 /**
- * Write `text` over data.json only while the file still holds what this
- * computer last wrote or loaded. Returns null once written, or the settings
+ * Write over data.json only while the file still holds what this computer
+ * last wrote or loaded. `textOver` gives the text, from the settings it goes
+ * over: null for a damaged or new file. Returns null once written, or the settings
  * found instead, with the file left as it was. `isNew` is a file the caller
  * just made, so an empty one is not waited on.
  *
@@ -50,7 +51,7 @@ export interface SettingsFileAccess {
  * write, never in between. It rejects when the write fails.
  */
 export async function writeOverKnownSettings(
-    text: string,
+    textOver: (data: Record<string, unknown> | null) => string,
     { process, isKnown, wait }: SettingsFileAccess,
     isNew = false,
 ): Promise<Record<string, unknown> | null> {
@@ -59,11 +60,11 @@ export async function writeOverKnownSettings(
         await process(current => {
             const file = parseSettingsText(current);
             if (file.kind === 'loaded') {
-                if (isKnown(file.data)) return text;
+                if (isKnown(file.data)) return textOver(file.data);
                 seen.other = file.data;
                 return current;
             }
-            if (tries >= HALF_WRITTEN_TRIES || (isNew && file.kind === 'absent')) return text;
+            if (tries >= HALF_WRITTEN_TRIES || (isNew && file.kind === 'absent')) return textOver(null);
             seen.unfinished = true;
             return current;
         });

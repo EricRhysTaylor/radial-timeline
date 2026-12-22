@@ -11,7 +11,8 @@
  * book's folder. Views, columns and sorts the author changes are never touched.
  */
 
-import { isMap, isPair, isScalar, isSeq, parseDocument, stringify, visit, type Scalar } from 'yaml';
+import { isMap, isPair, isScalar, isSeq, parseDocument, stringify, visit, type Alias, type Scalar } from 'yaml';
+import { escapeRegExp } from '../utils/regex';
 import type { RadialTimelineSettings } from '../types';
 import type { BookProfile } from '../types/settings';
 import { buildScenePropertyDefinitions } from '../sceneProperties/scenePropertyAdapter';
@@ -344,23 +345,36 @@ function folderFilterTerms(folder: string): string[] {
  * Point a table file's folder filter at a book's new folder. Only the filters
  * that hold the old folder's term change, each in the quotes it needs; the
  * author's comments, formulas, other filters, views and columns stay
- * byte-for-byte as they were. Returns null when no value holds the old term (the author changed the
- * filter), or when the result would not read as the same file with that term
- * changed, so nothing is rewritten.
+ * byte-for-byte as they were. Returns null when no filter holds the old term
+ * (the author changed it), or when the result would not read as the same file
+ * with that term changed, so nothing is rewritten.
  */
 export function retargetFolderFilter(content: string, fromFolder: string, toFolder: string): string | null {
     const document = parseDocument(content);
     if (document.errors.length > 0) return null;
     const terms = folderFilterTerms(fromFolder);
     const retarget = (text: string): string => terms.reduce((result, term) => result.split(term).join(folderFilter(toFolder)), text);
+    // Inside a block value the term may run over a line break.
+    const retargetLines = (lines: string): string => terms.reduce((result, term) => result.replace(
+        new RegExp(escapeRegExp(term).replace(/ /g, '\\s+'), 'g'), () => folderFilter(toFolder)), lines);
     const changes: Array<{ from: number; to: number; type: Scalar['type']; value: string }> = [];
+    const change = (value: unknown, node: Scalar | Alias, type: Scalar['type'], parents: readonly unknown[]): string | null => {
+        if (typeof value !== 'string' || !node.range || !terms.some(term => value.includes(term))) return null;
+        const keys = parents.map(parent => (isPair(parent) && isScalar(parent.key) ? parent.key.value : null));
+        if (!keys.includes('filters') || keys.includes('formulas')) return null;
+        changes.push({ from: node.range[0], to: node.range[1], type, value: retarget(value) });
+        return retarget(value);
+    };
     visit(document, {
         Scalar(key, node, parents) {
-            const old = node.value;
-            if (key === 'key' || typeof old !== 'string' || !node.range || !terms.some(term => old.includes(term))) return;
-            if (!parents.some(parent => isPair(parent) && isScalar(parent.key) && parent.key.value === 'filters')) return;
-            node.value = retarget(old);
-            changes.push({ from: node.range[0], to: node.range[1], type: node.type, value: node.value as string });
+            const next = key === 'key' ? null : change(node.value, node, node.type, parents);
+            if (next !== null) node.value = next;
+        },
+        // A filter that borrows its text from elsewhere in the file (`*name`) gets its own.
+        Alias(_key, node, parents) {
+            const source = node.resolve(document);
+            const next = isScalar(source) ? change(source.value, node, 'PLAIN', parents) : null;
+            return next === null ? undefined : document.createNode(next);
         },
     });
     const expected = plainValue(document);
@@ -370,7 +384,7 @@ export function retargetFolderFilter(content: string, fromFolder: string, toFold
         const next = changes.reduceRight((text, { from, to, type, value }) => {
             // A block value (`>-` or `|`) has no quotes: its lines change in place, below its first line.
             const body = text.indexOf('\n', from);
-            if (type === 'BLOCK_FOLDED' || type === 'BLOCK_LITERAL') return text.slice(0, body) + retarget(text.slice(body, to)) + text.slice(to);
+            if (type === 'BLOCK_FOLDED' || type === 'BLOCK_LITERAL') return text.slice(0, body) + retargetLines(text.slice(body, to)) + text.slice(to);
             const written = type === 'QUOTE_SINGLE' ? `'${value.replace(/'/g, "''")}'` : type === 'PLAIN' && !quoted ? value : JSON.stringify(value);
             return text.slice(0, from) + written + text.slice(to);
         }, content);

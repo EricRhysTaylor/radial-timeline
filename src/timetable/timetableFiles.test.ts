@@ -211,6 +211,10 @@ describe('retargetFolderFilter', () => {
             const block = `filters:\n  and:\n    - >- # keep file.inFolder("Book 2")\n      file.inFolder("Book 2")\n${end}`;
             expect(retargetFolderFilter(block, 'Book 2', 'B')).toBe(block.replace('      file.inFolder("Book 2")', '      file.inFolder("B")'));
         }
+        const folded = 'filters:\n  and:\n    - >- # keep\n      file.inFolder("Book\n      2")\nviews: []\n';
+        expect(retargetFolderFilter(folded, 'Book 2', 'B')).toBe(folded.replace('"Book\n      2"', '"B"'));
+        const shared = 'formulas:\n  filters: &book file.inFolder("Book 2")\nfilters:\n  and:\n    - *book # mine\nviews: []\n';
+        expect(retargetFolderFilter(shared, 'Book 2', 'B')).toBe(shared.replace('*book', 'file.inFolder("B")'));
         expect(retargetFolderFilter('filters:\n  - file.inFolder("Book 2")\nviews: [', 'Book 2', 'B')).toBeNull();
         expect(retargetFolderFilter('filters:\n  - file.inFolder("Book 2")\nviews: [*missing]', 'Book 2', 'B')).toBeNull();
     });

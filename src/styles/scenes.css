@@ -973,13 +973,19 @@
   position: absolute;
   inset: -14px -4px;
 }
+.ert-reference-hint.is-tap {
+  font-size: max(12px, 0.94em);
+}
+/* A set width: WebKit shrinks an icon to nothing inside a box that sizes to it. */
 .ert-reference-tap {
-  display: inline-flex;
+  width: 1.5em;
+  height: 1.5em;
   color: var(--text-normal);
 }
 .ert-reference-tap svg {
-  width: 1.5em;
-  height: 1.5em;
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 .ert-reference-mouse {
   box-sizing: border-box;

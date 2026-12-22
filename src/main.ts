@@ -560,7 +560,6 @@ export default class RadialTimelinePlugin extends Plugin {
         return this.timetableService.open(destination);
     }
 
-
     public selectTimetableBook(bookId: string, fromEl: HTMLElement, layout: 'table' | 'panels' | 'outline', sourceBookId?: string): Promise<void> {
         return this.timetableService.selectBook(bookId, fromEl, layout, sourceBookId);
     }

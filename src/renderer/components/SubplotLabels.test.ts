@@ -42,6 +42,28 @@ describe('renderSubplotLabels', () => {
         expect(svg).toContain('data-subplot-index="2" data-subplot-name="Suitors" data-ring="0" data-subplot-color="var(--rt-subplot-colors-1)"');
     });
 
+    it('draws each name the way both browser engines place alike (iPad runs on WebKit)', () => {
+        // Eric, 2026-12-21, on a real iPad: the big ring names lost letters and sat outside their rings.
+        // WebKit drops letters from a stretched name anchored at the end of its path,
+        // and ignores dominant-baseline on text that follows a path.
+        const svg = render(['Main Plot', 'Voyage Home', 'Suitors']);
+        const names = svg.match(/<text class="rt-subplot-ring-label-text"[^>]*>\s*<textPath[^>]*>/g) ?? [];
+        expect(names).toHaveLength(3);
+        for (const name of names) {
+            expect(name).not.toContain('text-anchor');
+            expect(name).not.toContain('startOffset');
+            expect(name).toContain('dy="0.35em"');
+            expect(name).toContain('lengthAdjust="spacingAndGlyphs"');
+        }
+        // The stretch fills the whole quarter arc, so a name still ends at 12 o'clock.
+        // Outer ring: radii 180 to 210, mid-ring 195, a quarter of its circle.
+        expect(names[0]).toContain(`textLength="${(195 * Math.PI / 2).toFixed(2)}"`);
+
+        const css = readFileSync(fileURLToPath(new URL('../../styles/timeline.css', import.meta.url)), 'utf8');
+        const rule = css.slice(css.indexOf('\n.rt-subplot-ring-label-text {'));
+        expect(rule.slice(0, rule.indexOf('}'))).not.toMatch(/^\s*dominant-baseline\s*:/m);
+    });
+
     it('paints the headlines over the scene fill and under the number squares and scene titles', () => {
         // Eric, 2026-12-08: the large ring names covered the squares and their numbers.
         const source = readFileSync(fileURLToPath(new URL('../TimelineRenderer.ts', import.meta.url)), 'utf8');

@@ -2,10 +2,11 @@
    - New Timeline chrome (legend, trigger, tooltip, panel, badge, overlay) should use ert-timeline-*.
    - Existing SVG renderer primitives in this legacy island may remain rt-* until intentionally migrated. */
 
+/* No dominant-baseline here: WebKit (iPad) ignores it on text that follows a path.
+   These labels are centered on their paths with dy (PATH_TEXT_MIDDLE_DY_EM). */
 .radial-timeline-container :is(.rt-month-label, .rt-month-label-outer, .rt-act-label) {
   pointer-events: none;
   text-anchor: middle;
-  dominant-baseline: middle;
 }
 
 .radial-timeline-container :is(.rt-month-label, .rt-month-label-outer) {
@@ -157,8 +158,8 @@
   letter-spacing: -0.02em;
   /* tighter tracking */
   font-size: var(--rt-subplot-font-size);
-  dominant-baseline: central;
-  /* Try central for potentially better vertical centering */
+  /* No dominant-baseline here: WebKit (iPad) ignores it on text that follows a path.
+     SubplotLabels.ts centers the name in its ring with dy. */
   text-transform: uppercase;
   pointer-events: none;
   /* Ignore mouse events */
@@ -1661,7 +1662,7 @@
 .ert-timeline-search__button.clickable-icon:is(:hover, .is-clear),
 .ert-timeline-book:hover .ert-timeline-book__icon,
 .ert-timeline-tools > .clickable-icon:hover,
-.ert-timeline-subplot-key__trigger.clickable-icon:is(:hover, .is-pinned) {
+.ert-timeline-subplot-key__trigger.clickable-icon:hover {
   color: var(--ert-iconBtn-hover-color);
 }
 
@@ -2010,6 +2011,8 @@
   stroke-linecap: round;
 }
 
+/* Lit while what it opens is showing: the key opens on hover, a click, or while Shift is held. */
+.ert-timeline-subplot-key__trigger.clickable-icon[aria-expanded="true"],
 .ert-scene-details-toggle.clickable-icon[aria-pressed="true"] {
   color: var(--text-accent);
   background-color: var(--background-modifier-hover);

@@ -16,7 +16,7 @@ import {
 } from '../components/ChronologueTimeline';
 import { renderBackdropRing, type BackdropRingLayout } from '../components/BackdropRing';
 import { outerLabelArc } from '../components/Months';
-import { BACKDROP_RING_HEIGHT, chronologueBoundaryLineDy } from '../layout/LayoutConstants';
+import { BACKDROP_RING_HEIGHT, CHRONOLOGUE_BOUNDARY_LINES, PATH_TEXT_MIDDLE_DY_EM, chronologueBoundaryLineDy } from '../layout/LayoutConstants';
 import { whenTextNamesDay } from '../../utils/whenFormat';
 import { splitWhenEra } from '../../utils/date';
 import { FLOATING_ZONE, momentToWallClock, periodMoments, sceneMoment, type WallClock } from '../../utils/timeZones';
@@ -327,16 +327,6 @@ export function renderOuterLabelTexts({
         // The start and end dates always wear their stage colors; only the dates between them show away.
         if (away && !isFirst && !isLast) labelClass += ' rt-date-away';
 
-        // Planet calendars carry the author's own month names.
-        let labelContent = escapeXml(shortName);
-        // Start and end dates are always lines, one or two, so the first line's shift keeps them off the top edge.
-        if (isFirst || isLast) {
-            const lines = shortName.split('\n');
-            labelContent = lines
-                .map((line, i) => `<tspan x="0" dy="${chronologueBoundaryLineDy(i)}">${escapeXml(line)}</tspan>`)
-                .join('');
-        }
-
         // Add data-earth-date so alien (planetary) mode can swap labels
         const earthDateAttr = earthDate
             ? ` data-earth-date="${escapeXml(earthDate)}"${earthPeriod ? ` data-earth-period-start="${earthPeriod.start}" data-earth-period-end="${earthPeriod.end}"` : ''}`
@@ -344,13 +334,20 @@ export function renderOuterLabelTexts({
         const precisionAttr = precision ? ` data-date-precision="${precision}" data-label-kind="${labelKind ?? precision}"` : '';
         const worldAttr = world && earthDate ? ` data-world-id="${escapeXml(world.worldId)}" data-world-offset="${world.offsetMinutes}"` : '';
 
-        const labelHtml = `
-            <text class="${labelClass}"${earthDateAttr}${precisionAttr}${worldAttr} ${isPastMonth ? 'opacity="0.5"' : ''}>
-                <textPath href="#${pathId}" ${anchor}>
-                    ${labelContent}
-                </textPath>
+        // Centered on its path by dy, which every engine applies (see PATH_TEXT_MIDDLE_DY_EM).
+        // Planet calendars carry the author's own month names.
+        const textOnPath = (dy: string, line: string, lineAttr = ''): string => `
+            <text class="${labelClass}"${earthDateAttr}${precisionAttr}${worldAttr}${lineAttr} dy="${dy}" ${isPastMonth ? 'opacity="0.5"' : ''}>
+                <textPath href="#${pathId}" ${anchor}>${escapeXml(line)}</textPath>
             </text>
         `;
+        // Start and end dates are one or two lines, each its own label on the same path. The first
+        // line's shift keeps them off the top edge.
+        const boundaryLines = shortName.split('\n');
+        const labelHtml = isFirst || isLast
+            ? Array.from({ length: Math.max(CHRONOLOGUE_BOUNDARY_LINES, boundaryLines.length) }, (_, i) =>
+                textOnPath(chronologueBoundaryLineDy(i), boundaryLines[i] ?? '', ` data-date-line="${i}"`)).join('') // SAFE: a one-line date draws an empty second line for a calendar swap to fill
+            : textOnPath(`${PATH_TEXT_MIDDLE_DY_EM}em`, shortName);
 
         if (isChronologueMode && (isFirst || isLast)) {
             boundaryLabelsHtml += labelHtml;

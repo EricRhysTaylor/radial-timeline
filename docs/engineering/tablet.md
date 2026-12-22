@@ -1,0 +1,49 @@
+# iPad and iPhone
+
+Status, 2026-12-21: not released for iPad. `manifest.json` still says `isDesktopOnly: true`, so Obsidian on an iPad won't load the plugin. It stays that way until the plugin has been tested on a real iPad (Eric, 2026-12-21). This page says what is already in place so that test can happen.
+
+## What an iPad gets
+
+- The timeline in all four modes, the scene notes, Settings (Cor, Soc, Com, Adv, Res), Community.
+- A first tap on a scene shows its synopsis. A second tap opens the scene.
+- Press, hold and drag moves a scene on the Narrative outer ring.
+
+## What an iPad does not get (Eric, 2026-12-21: "no AI support for now. No Inquiry View.")
+
+- **Inquiry.** No view, no ribbon button, no commands, no Settings tab.
+- **AI.** `enableAiSceneAnalysis` is held off in memory while the plugin runs on an iPad. That closes the network gate and hides every AI command. The AI Settings tab and the AI activity command are not offered.
+- **Publish and manuscript export.** They need Pandoc, LaTeX and the computer's files. No Settings tab, no export command, no export item in note menus.
+
+One `data.json` serves the Mac and the iPad through Sync. A save on the iPad writes the Mac's AI choice back unchanged (`desktopAiChoice` in `main.ts`), so an iPad never turns AI off on the Mac.
+
+Not built: moving a scene to another subplot by touch. On a Mac that is Shift + drag. A touch screen needs an on-screen control, and its design is Eric's choice.
+
+## The one rule for code
+
+An iPad has no Node and no Electron. A plugin whose `main.js` asks for `fs`, `path`, `os`, `crypto`, `child_process`, `http`, `https`, `string_decoder` or `electron` as it loads never starts there.
+
+- Never `import` a Node or Electron module in `src/` (tests may). `import type` is fine: it is erased from `main.js`.
+- Ask for the module where the feature runs, through `src/platform/nodeModules.ts`: `nodeFs().existsSync(...)`, `nodePath().join(...)`.
+- Each of those functions throws on an iPad. So a feature that calls one must not be reachable there: gate its command, button, tab or view with `hasDesktopFeatures()`.
+- `Buffer` and `process` don't exist on an iPad either. Use them only inside code already behind `hasDesktopFeatures()`. Code that runs at start uses `atob`, `TextDecoder` and `Uint8Array` (see `utils/embeddedAssets.ts`).
+
+## The check
+
+`scripts/check-tablet-start.mjs` loads the built `main.js` with no Node, no Electron, no `Buffer` and no `process`, the way an iPad would, and fails if the file asks for any of them while loading. Every production build runs it (`esbuild.config.mjs`), so `npm run build-only` and the gates fail with the list of modules asked for.
+
+It covers loading `main.js`. It does not run `onload` or draw the timeline: Obsidian is a stand-in there. What runs after loading is checked in Obsidian Test with `app.emulateMobile(true)`, and in the end on a real iPad.
+
+## Checking in Obsidian Test
+
+`Platform.isMobile` is true both on a real iPad and under `app.emulateMobile(true)`, so the same hiding code runs in both.
+
+1. Start Obsidian Test on a copy of a vault (`obsidian-bg.sh`), with a `CI=true` build copied into its plugin folder.
+2. Run `app.emulateMobile(true)`. The app reloads in its phone and tablet layout.
+3. Check: the timeline draws; the command list has no Inquiry, export or AI activity; Settings shows five tabs; a save leaves `enableAiSceneAnalysis` in `data.json` as it was.
+4. Run `app.emulateMobile(false)` before you quit. The setting is remembered in that profile.
+
+Emulation is still Chromium with Node present. It can't show a WebKit difference or a missing Node module. The check above covers the second; only a real iPad covers the first.
+
+## Testing on a real iPad
+
+A test copy only, never a release: build with `CI=true`, set `isDesktopOnly` to `false` in the copy's `manifest.json`, and put `main.js`, `manifest.json` and `styles.css` in a test vault's `.obsidian/plugins/radial-timeline/` on the iPad.

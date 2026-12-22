@@ -11,10 +11,7 @@
  * plugin settings; callers decide what to do with the result.
  */
 
-import { accessSync, constants as fsConstants } from 'fs'; // SAFE: Node fs executable probe for known install paths outside the vault
-import { execFile } from 'child_process'; // SAFE: Node child_process for system path scanning
-import * as os from 'os'; // SAFE: Node os for home-directory resolution (no env identity reads)
-import * as path from 'path'; // SAFE: Node path for absolute-path detection
+import { nodeChildProcess, nodeFs, nodeOs, nodePath } from '../platform/nodeModules';
 import { Platform } from 'obsidian';
 import { buildMinimalSubprocessEnv } from '../utils/exportFormats';
 
@@ -31,7 +28,7 @@ export interface LatexEngineCandidate {
 
 function isExecutableFile(absPath: string): boolean {
     try {
-        accessSync(absPath, fsConstants.X_OK);
+        nodeFs().accessSync(absPath, nodeFs().constants.X_OK);
         return true;
     } catch {
         return false;
@@ -45,8 +42,8 @@ function isExecutableFile(absPath: string): boolean {
  */
 function getKnownPandocPaths(): string[] {
     if (Platform.isWin) {
-        const userProfile = os.homedir();
-        const localAppData = path.join(userProfile, 'AppData', 'Local');
+        const userProfile = nodeOs().homedir();
+        const localAppData = nodePath().join(userProfile, 'AppData', 'Local');
         return [
             'C:\\Program Files\\Pandoc\\pandoc.exe',                       // Default installer
             'C:\\Program Files (x86)\\Pandoc\\pandoc.exe',                 // 32-bit installer
@@ -59,7 +56,7 @@ function getKnownPandocPaths(): string[] {
     return [
         '/opt/homebrew/bin/pandoc',                         // Homebrew Apple Silicon
         '/usr/local/bin/pandoc',                            // Homebrew Intel / manual install
-        path.join(os.homedir(), '.local', 'bin', 'pandoc'), // Standalone binary / pipx (user-space)
+        nodePath().join(nodeOs().homedir(), '.local', 'bin', 'pandoc'), // Standalone binary / pipx (user-space)
         '/usr/bin/pandoc',                                  // System / package-manager install
         '/snap/bin/pandoc',                                 // Snap (Linux)
     ];
@@ -67,7 +64,7 @@ function getKnownPandocPaths(): string[] {
 
 function getKnownLatexPaths(): { engine: string; paths: string[] }[] {
     if (Platform.isWin) {
-        const localAppData = path.join(os.homedir(), 'AppData', 'Local');
+        const localAppData = nodePath().join(nodeOs().homedir(), 'AppData', 'Local');
         const miktexBins = [
             'C:\\Program Files\\MiKTeX\\miktex\\bin\\x64',
             `${localAppData}\\Programs\\MiKTeX\\miktex\\bin\\x64`,
@@ -96,8 +93,8 @@ function getKnownLatexPaths(): { engine: string; paths: string[] }[] {
 function getEnrichedPath(): string {
     const existing = process.env.PATH || '';
     if (Platform.isWin) {
-        const userProfile = os.homedir();
-        const localAppData = path.join(userProfile, 'AppData', 'Local');
+        const userProfile = nodeOs().homedir();
+        const localAppData = nodePath().join(userProfile, 'AppData', 'Local');
         const extra = [
             'C:\\Program Files\\Pandoc',
             'C:\\Program Files (x86)\\Pandoc',
@@ -118,7 +115,7 @@ function getEnrichedPath(): string {
 function whichFirstLine(command: string, env: NodeJS.ProcessEnv): Promise<string | null> {
     const whichCmd = Platform.isWin ? 'where' : 'which';
     return new Promise(resolve => {
-        execFile(whichCmd, [command], { timeout: 5000, env }, (error, stdout) => {
+        nodeChildProcess().execFile(whichCmd, [command], { timeout: 5000, env }, (error, stdout) => {
             const first = !error && stdout ? stdout.trim().split(/[\r\n]/)[0] : '';
             resolve(first || null);
         });

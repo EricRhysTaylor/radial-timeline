@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { Platform } from 'obsidian';
 import {
     createSearchState,
     hasSearchScope,
@@ -116,6 +117,27 @@ describe('searchOptionsSignature', () => {
         // key dropped from that record fails here too.
         const optionCount = Object.keys(createSearchState().options).length;
         expect(searchOptionsSignature(createSearchState().options)).toHaveLength(optionCount);
+    });
+});
+
+describe('Local LLM search on iPad or iPhone', () => {
+    afterEach(() => { Platform.isMobile = false; });
+    const mac = { schemaVersion: 2, timelineFields: true, body: false, llmAssist: true, semanticIndex: true };
+
+    it('reads as off, so a search there is the plain one', () => {
+        Platform.isMobile = true;
+        expect(readTimelineSearchSettings(mac)).toEqual({ timelineFields: true, body: false, llmAssist: false, semanticIndex: false });
+    });
+
+    it('keeps the Mac’s choice when a search choice is saved on the iPad', () => {
+        Platform.isMobile = true;
+        const onIpad = { ...readTimelineSearchSettings(mac), body: true };
+        expect(writeTimelineSearchSettings(onIpad, mac)).toEqual({ ...mac, body: true });
+        expect(writeTimelineSearchSettings(onIpad, undefined)).toMatchObject({ body: true, llmAssist: false, semanticIndex: false });
+    });
+
+    it('is the author’s to change on a Mac or PC', () => {
+        expect(writeTimelineSearchSettings({ timelineFields: true, body: false, llmAssist: false, semanticIndex: false }, mac)).toMatchObject({ llmAssist: false, semanticIndex: false });
     });
 });
 

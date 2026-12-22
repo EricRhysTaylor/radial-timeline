@@ -37,6 +37,12 @@ import { getCanonicalAiSettings } from '../ai/runtime/runtimeSelection';
 import { getLocalLlmBackend } from '../ai/localLlm/backends';
 import { getLocalLlmSettings } from '../ai/localLlm/settings';
 import { COMMUNITY_PRIVATE_SCENES_SECTION_KEY, CORE_ALERTS_SECTION_KEY, type RadialTimelineSettingsTabId } from './settingsAnchors';
+import { hasDesktopFeatures } from '../platform/nodeModules';
+
+/** Tabs whose features need a Mac or PC: not drawn on iPad or iPhone. */
+function isDesktopOnlyTab(tab: RadialTimelineSettingsTabId): boolean {
+    return tab === 'inquiry' || tab === 'publishing' || tab === 'ai';
+}
 import { docsUrl } from '../utils/docsUrl';
 import { renderInstrumentHeader } from '../ui/ErtModal';
 
@@ -93,7 +99,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
                 this.dashboardEl = setting.settingEl.createDiv();
                 this.renderDashboard();
             } },
-            { type: 'group', cls: 'ert-settings-search-index', items: destinations.map(({ name, tab, section }) => ({
+            { type: 'group', cls: 'ert-settings-search-index', items: destinations.filter(({ tab }) => hasDesktopFeatures() || !isDesktopOnlyTab(tab)).map(({ name, tab, section }) => ({
                 type: 'page' as const, name, page: () => this.searchPage(tab, section),
             })) },
         ];
@@ -270,7 +276,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
 
     /** Public method to set active tab before/after opening settings */
     public setActiveTab(tab: RadialTimelineSettingsTabId): void {
-        this._activeTab = tab;
+        this._activeTab = !hasDesktopFeatures() && isDesktopOnlyTab(tab) ? 'core' : tab;
         this._hasExplicitTabRequest = true;
         this._requestOwner = null;
         this.updateRenderedTabState();
@@ -387,17 +393,14 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         sectionKey: string,
         options: { force?: boolean } = {}
     ): void {
-        this._activeTab = tab;
-        this._hasExplicitTabRequest = true;
-        this._requestOwner = null;
-        this.updateRenderedTabState();
-        if (tab === 'ai') this._aiTabActivationHandler?.();
-        if (tab === 'advanced') this.refreshAdvancedIfStale();
+        this.setActiveTab(tab);
+        this.endSectionReveal();
+        // The tab is not on this device (iPad, iPhone): Core opens, and there is no section to go to.
+        if (this._activeTab !== tab) return;
         if (tab === 'community' && sectionKey === COMMUNITY_PRIVATE_SCENES_SECTION_KEY) {
             setSelectedCommunityWorkspace('send', this._tabContentEls.community ?? this.dashboardEl ?? undefined);
             this._redrawCommunitySection?.();
         }
-        this.endSectionReveal();
         const listeners = new Component();
         listeners.load();
         this._revealRequest = { sectionKey, force: Boolean(options.force), listeners, watched: new Set() };
@@ -798,6 +801,10 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         if (!this._hasExplicitTabRequest && this.plugin.settings.lastSettingsTab) {
             this._activeTab = this.plugin.settings.lastSettingsTab;
         }
+        // Inquiry, Publish and AI need a Mac or PC: on iPad and iPhone their
+        // tabs are not drawn, and a last tab saved on the desktop opens Core.
+        const desktop = hasDesktopFeatures();
+        if (!desktop && isDesktopOnlyTab(this._activeTab)) this._activeTab = 'core';
         this._settingsShown = true;
         this.runSectionReveal();
 
@@ -817,18 +824,16 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         const communityIcon = communityTab.createSpan({ cls: 'ert-settings-tab-icon' });
         setIcon(communityIcon, 'users');
         communityTab.createSpan({ text: t('ui.settingsTab.tabCommunity'), cls: 'ert-settings-tab-label' });
-        const inquiryTab = tabBar.createDiv({ cls: 'ert-settings-tab' });
-        const inquiryIcon = inquiryTab.createSpan({ cls: 'ert-settings-tab-icon' });
-        setIcon(inquiryIcon, 'ri-logo');
-        inquiryTab.createSpan({ text: t('ui.settingsTab.tabInquiry'), cls: 'ert-settings-tab-label' });
-        const publishingTab = tabBar.createDiv({ cls: 'ert-settings-tab ert-settings-tab-publishing' });
-        const publishingIcon = publishingTab.createSpan({ cls: 'ert-settings-tab-icon' });
-        setIcon(publishingIcon, 'book-open-text');
-        publishingTab.createSpan({ text: t('ui.settingsTab.tabPublishing'), cls: 'ert-settings-tab-label' });
-        const aiTab = tabBar.createDiv({ cls: 'ert-settings-tab' });
-        const aiIcon = aiTab.createSpan({ cls: 'ert-settings-tab-icon' });
-        setIcon(aiIcon, 'cpu');
-        aiTab.createSpan({ text: t('ui.settingsTab.tabAi'), cls: 'ert-settings-tab-label' });
+        const makeDesktopTab = (cls: string, icon: string, label: string): HTMLElement | null => {
+            if (!desktop) return null;
+            const tab = tabBar.createDiv({ cls });
+            setIcon(tab.createSpan({ cls: 'ert-settings-tab-icon' }), icon);
+            tab.createSpan({ text: label, cls: 'ert-settings-tab-label' });
+            return tab;
+        };
+        const inquiryTab = makeDesktopTab('ert-settings-tab', 'ri-logo', t('ui.settingsTab.tabInquiry'));
+        const publishingTab = makeDesktopTab('ert-settings-tab ert-settings-tab-publishing', 'book-open-text', t('ui.settingsTab.tabPublishing'));
+        const aiTab = makeDesktopTab('ert-settings-tab', 'cpu', t('ui.settingsTab.tabAi'));
         const advancedTab = tabBar.createDiv({ cls: 'ert-settings-tab' });
         const advancedIcon = advancedTab.createSpan({ cls: 'ert-settings-tab-icon' });
         setIcon(advancedIcon, 'pyramid');
@@ -847,13 +852,13 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             cls: 'ert-settings-tab-content ert-settings-community-content ert-settings-panel ert-ui ert-scope--settings ert-density--compact',
             attr: { [ERT_DATA.SECTION]: 'community' }
         });
-        const inquiryContent = containerEl.createDiv({
+        const inquiryContent = desktop ? containerEl.createDiv({
             cls: 'ert-settings-tab-content ert-settings-inquiry-content ert-settings-panel ert-ui ert-scope--settings ert-density--compact'
-        });
-        const publishingContent = containerEl.createDiv({
+        }) : null;
+        const publishingContent = desktop ? containerEl.createDiv({
             cls: 'ert-settings-tab-content ert-settings-publishing-content ert-settings-panel ert-ui ert-scope--settings ert-density--compact'
-        });
-        const aiContent = containerEl.createDiv({ cls: 'ert-settings-tab-content ert-settings-ai-content ert-settings-panel ert-ui ert-scope--settings ert-density--compact' });
+        }) : null;
+        const aiContent = desktop ? containerEl.createDiv({ cls: 'ert-settings-tab-content ert-settings-ai-content ert-settings-panel ert-ui ert-scope--settings ert-density--compact' }) : null;
         const advancedContent = containerEl.createDiv({
             cls: 'ert-settings-tab-content ert-settings-advanced-content ert-settings-panel ert-ui ert-scope--settings ert-density--compact'
         });
@@ -863,9 +868,9 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             core: coreTab,
             social: socialTab,
             community: communityTab,
-            inquiry: inquiryTab,
-            publishing: publishingTab,
-            ai: aiTab,
+            ...(inquiryTab ? { inquiry: inquiryTab } : {}),
+            ...(publishingTab ? { publishing: publishingTab } : {}),
+            ...(aiTab ? { ai: aiTab } : {}),
             advanced: advancedTab,
             resources: resourcesTab
         };
@@ -873,9 +878,9 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             core: coreContent,
             social: socialContent,
             community: communityContent,
-            inquiry: inquiryContent,
-            publishing: publishingContent,
-            ai: aiContent,
+            ...(inquiryContent ? { inquiry: inquiryContent } : {}),
+            ...(publishingContent ? { publishing: publishingContent } : {}),
+            ...(aiContent ? { ai: aiContent } : {}),
             advanced: advancedContent,
             resources: resourcesContent
         };
@@ -899,9 +904,9 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         this.plugin.registerDomEvent(coreTab, 'click', () => persistTab('core'));
         this.plugin.registerDomEvent(socialTab, 'click', () => persistTab('social'));
         this.plugin.registerDomEvent(communityTab, 'click', () => persistTab('community'));
-        this.plugin.registerDomEvent(inquiryTab, 'click', () => persistTab('inquiry'));
-        this.plugin.registerDomEvent(publishingTab, 'click', () => persistTab('publishing'));
-        this.plugin.registerDomEvent(aiTab, 'click', () => persistTab('ai'));
+        if (inquiryTab) this.plugin.registerDomEvent(inquiryTab, 'click', () => persistTab('inquiry'));
+        if (publishingTab) this.plugin.registerDomEvent(publishingTab, 'click', () => persistTab('publishing'));
+        if (aiTab) this.plugin.registerDomEvent(aiTab, 'click', () => persistTab('ai'));
         this.plugin.registerDomEvent(advancedTab, 'click', () => persistTab('advanced'));
         this.plugin.registerDomEvent(resourcesTab, 'click', () => persistTab('resources'));
         this.updateRenderedTabState();
@@ -1042,6 +1047,24 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             });
         });
 
+        if (inquiryContent && publishingContent && aiContent) this.renderDesktopOnlyTabs(inquiryContent, publishingContent, aiContent);
+
+        const advancedConfigurationSection = advancedContent.createDiv({ attr: { [ERT_DATA.SECTION]: 'configuration' } });
+        this.renderGuarded(t('ui.settingsTab.guardAdvanced'), advancedConfigurationSection, () => {
+            this._advancedSectionLifecycle = renderConfigurationSection({
+                app: this.app,
+                plugin: this.plugin,
+                containerEl: advancedConfigurationSection
+            });
+        });
+
+        this.renderResourcesPage(resourcesContent);
+
+        this.applyElementBlockLayout(containerEl);
+    }
+
+    /** Inquiry, Publish and AI: drawn only on a Mac or PC. */
+    private renderDesktopOnlyTabs(inquiryContent: HTMLElement, publishingContent: HTMLElement, aiContent: HTMLElement): void {
         const inquiryStack = inquiryContent.createDiv({ cls: ERT_CLASSES.STACK });
         const inquiryBody = inquiryStack.createDiv({ cls: `ert-settings-searchable-content ${ERT_CLASSES.STACK}` });
         const inquirySection = inquiryBody.createDiv({
@@ -1099,19 +1122,6 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
                 text: t('ui.settingsTab.aiUnavailableDesc')
             });
         }
-
-        const advancedConfigurationSection = advancedContent.createDiv({ attr: { [ERT_DATA.SECTION]: 'configuration' } });
-        this.renderGuarded(t('ui.settingsTab.guardAdvanced'), advancedConfigurationSection, () => {
-            this._advancedSectionLifecycle = renderConfigurationSection({
-                app: this.app,
-                plugin: this.plugin,
-                containerEl: advancedConfigurationSection
-            });
-        });
-
-        this.renderResourcesPage(resourcesContent);
-
-        this.applyElementBlockLayout(containerEl);
     }
 
     /** Settings → Resources: the header, the Learn more links, then the story vault rows. */

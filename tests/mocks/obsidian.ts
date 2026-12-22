@@ -1,4 +1,4 @@
-import { parse } from 'yaml';
+import { parse, stringify } from 'yaml';
 
 /**
  * Mock Obsidian API for unit testing
@@ -54,6 +54,11 @@ export function parseYaml(yaml: string): unknown {
 
 export function stringifyYaml(obj: unknown): string {
   if (typeof obj !== 'object' || obj === null) return '';
+  // Nested data (a .base file's filters and views) is written by the real serializer;
+  // the flat form below would print it as "[object Object]".
+  const nested = (value: unknown): boolean => typeof value === 'object' && value !== null
+    && (!Array.isArray(value) || value.some(item => typeof item === 'object' && item !== null));
+  if (Object.values(obj as Record<string, unknown>).some(nested)) return stringify(obj);
   const lines: string[] = [];
   for (const [k, v] of Object.entries(obj as Record<string, unknown>)) {
     if (Array.isArray(v)) {

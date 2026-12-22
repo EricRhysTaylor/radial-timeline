@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parse, stringify } from 'yaml';
 import type { RadialTimelineSettings } from '../types';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
 import {
@@ -6,6 +7,7 @@ import {
     buildSagaTimetableContent,
     countColumnFill,
     findTimetableViewName,
+    limitsToFolders,
     matchesBookTimetable,
     retargetFolderFilter,
     retargetSagaFolderFilter,
@@ -31,17 +33,58 @@ describe('matching a portable book timetable', () => {
 
 describe('restoring a Timetable view', () => {
     it('adds a uniquely named view while retaining filters, custom views and their settings', () => {
-        const source = { filters: { and: ['file.inFolder("Story")'] }, views: [{ type: 'table', name: 'Radial Timetable', filters: { and: ['Status == "Draft"'] } }, { type: 'kanban', name: 'Custom' }], formulas: { custom: '1' } };
-        const result = withRestoredTimetableView(source, settings, 'Radial Timetable');
+        const base = { filters: { and: ['file.inFolder("Story")'] }, views: [{ type: 'table', name: 'Radial Timetable', filters: { and: ['Status == "Draft"'] } }, { type: 'kanban', name: 'Custom' }], formulas: { custom: '1' } };
+        const result = withRestoredTimetableView(stringify(base), settings, 'Radial Timetable');
         expect(result?.name).toBe('Radial Timetable 2');
-        expect(result?.content).toMatchObject({ filters: source.filters, formulas: source.formulas });
-        expect((result?.content.views as unknown[]).slice(1)).toEqual(source.views);
-        expect((result?.content.views as Array<{ type: string }>)[0].type).toBe(TIMETABLE_VIEW_TYPE);
-        expect(findTimetableViewName(result!.content)).toBe('Radial Timetable 2');
-        expect(source.views).toHaveLength(2);
+        const content = parse(result!.content);
+        expect(content).toMatchObject({ filters: base.filters, formulas: base.formulas });
+        expect(content.views.slice(1)).toEqual(base.views);
+        expect(content.views[0].type).toBe(TIMETABLE_VIEW_TYPE);
+        expect(findTimetableViewName(content)).toBe('Radial Timetable 2');
     });
-    it('rejects a Base without a views list', () => {
-        expect(withRestoredTimetableView({ views: 'invalid' }, settings, 'Radial Timetable')).toBeNull();
+
+    const layouts: Array<[string, string]> = [
+        ['comments, odd spacing and quotes', '# Research only. Keep these filters for the next draft.\nfilters:\n    and:\n        - "file.inFolder(\'Story\')"   # the draft\n\nviews:   # mine\n    # the one I use\n    - type:   table\n      name: "Research"\n\n# end\n'],
+        ['a list that is not indented', 'views:\n- type: table\n  name: Research\nformulas:\n  a: 1\n'],
+        ['Windows line endings', 'filters:\r\n  and:\r\n    - file.inFolder("Story")\r\nviews:\r\n  - type: table\r\n    name: Research\r\n'],
+        ['a list on one line', '{"views":[{"type":"table","name":"Research"}],"formulas":{"a":"1"}}'],
+        ['an empty list', 'filters:\n  and: []\nviews: []\n'],
+        ['no line break at the end', 'views:\n  - type: table\n    name: Research'],
+    ];
+    it.each(layouts)('changes nothing else in a file with %s', (_what, source) => {
+        const result = withRestoredTimetableView(source, settings, 'Radial Timetable')!;
+        // Taking the added text out again gives back the author's file, character for character.
+        let same = 0;
+        while (source[same] === result.content[same] && same < source.length) same += 1;
+        const added = result.content.length - source.length;
+        expect(result.content.slice(0, same) + result.content.slice(same + added)).toBe(source);
+        const before = parse(source);
+        const after = parse(result.content);
+        expect(after).toEqual({ ...before, views: [expect.objectContaining({ type: TIMETABLE_VIEW_TYPE, name: 'Radial Timetable' }), ...before.views] });
+        if (source.includes('\r\n')) expect(result.content.replace(/\r\n/g, '')).not.toContain('\n');
+    });
+
+    it('keeps a comment above the author’s first view with that view', () => {
+        const result = withRestoredTimetableView(layouts[0][1], settings, 'Radial Timetable')!;
+        expect(result.content).toContain('    # the one I use\n    - type:   table\n');
+        expect(result.content).toMatch(/views: {3}# mine\n {4}- type: radial-timeline-timetable\n {6}name: Radial Timetable\n/);
+    });
+
+    it.each(['views: [*missing]\n', 'views: invalid\n', 'filters:\n  and: []\n', 'views: [\n  - type: table\n', '- a list\n', ''])('adds nothing to a file without a readable list of views (%j)', source => {
+        expect(withRestoredTimetableView(source, settings, 'Radial Timetable')).toBeNull();
+    });
+});
+
+describe('limitsToFolders', () => {
+    const saga = { filters: { and: [{ or: ['file.inFolder("One")', "file.inFolder('Two')"] }, 'file.ext == "md"'] } };
+    it('knows a book’s own table and the saga’s', () => {
+        expect(limitsToFolders({ filters: { and: ['file.inFolder("Story")'] } }, ['Story'])).toBe(true);
+        expect(limitsToFolders(saga, ['Two', 'One'])).toBe(true);
+    });
+    it('is false for other folders, other filters and files that are not tables', () => {
+        expect(limitsToFolders({ filters: { and: ['file.inFolder("Other")'] } }, ['Story'])).toBe(false);
+        expect(limitsToFolders(saga, ['One'])).toBe(false);
+        for (const other of [{ views: [], other: true }, { filters: 'x' }, { filters: null }, [], null, 'text']) expect(limitsToFolders(other, ['Story'])).toBe(false);
     });
 });
 
@@ -147,7 +190,33 @@ describe('retargetFolderFilter', () => {
     });
 
     it('also finds the single-quoted form Obsidian may save', () => {
-        expect(retargetFolderFilter("- file.inFolder('Book 2')", 'Book 2', 'B')).toBe('- file.inFolder("B")');
+        expect(retargetFolderFilter("filters:\n  - file.inFolder('Book 2')", 'Book 2', 'B')).toBe('filters:\n  - file.inFolder("B")');
+        expect(retargetFolderFilter("filters:\n  - file.inFolder('Eric\\'s Book')", "Eric's Book", 'B')).toBe('filters:\n  - file.inFolder("B")');
+    });
+
+    it.each([
+        '\n  - file.inFolder("Story")', "\n  - file.inFolder('Story')", `\n  - 'file.inFolder("Story")'`, `\n  - "file.inFolder('Story')"`,
+        '\n  - "file.inFolder(\\"Story\\")"', ' ["file.inFolder(\'Story\')"]', ' [file.inFolder("Story")]', '\n  - >-\n    file.inFolder("Story")\n', '\n  - |\n    file.inFolder("Story")\nviews: []\n',
+    ])('names a folder with an apostrophe, a comma or a colon in a way Bases can read (%s)', source => {
+        for (const folder of ["Eric's Book", 'One, Two', 'Draft: Three #4']) {
+            const [filter] = parse(retargetFolderFilter(`filters:${source}`, 'Story', folder)!).filters;
+            expect(filter.trim()).toBe(`file.inFolder(${JSON.stringify(folder)})`);
+        }
+    });
+
+    it('leaves the author’s comments and formulas alone, and a file that no longer parses', () => {
+        const content = '# was file.inFolder("Book 2")\nfilters:\n  and:\n    - file.inFolder("Book 2") # file.inFolder("Book 2")\nformulas:\n  original: "file.inFolder(\\"Book 2\\")"\n';
+        expect(retargetFolderFilter(content, 'Book 2', 'B')).toBe(content.replace('- file.inFolder("Book 2")', '- file.inFolder("B")'));
+        for (const end of ['', 'views: []\n']) {
+            const block = `filters:\n  and:\n    - >- # keep file.inFolder("Book 2")\n      file.inFolder("Book 2")\n${end}`;
+            expect(retargetFolderFilter(block, 'Book 2', 'B')).toBe(block.replace('      file.inFolder("Book 2")', '      file.inFolder("B")'));
+        }
+        const folded = 'filters:\n  and:\n    - >- # keep\n      file.inFolder("Book\n      2")\nviews: []\n';
+        expect(retargetFolderFilter(folded, 'Book 2', 'B')).toBe(folded.replace('"Book\n      2"', '"B"'));
+        const shared = 'formulas:\n  filters: &book file.inFolder("Book 2")\nfilters:\n  and:\n    - *book # mine\nviews: []\n';
+        expect(retargetFolderFilter(shared, 'Book 2', 'B')).toBe(shared.replace('*book', 'file.inFolder("B")'));
+        expect(retargetFolderFilter('filters:\n  - file.inFolder("Book 2")\nviews: [', 'Book 2', 'B')).toBeNull();
+        expect(retargetFolderFilter('filters:\n  - file.inFolder("Book 2")\nviews: [*missing]', 'Book 2', 'B')).toBeNull();
     });
 
     it('rewrites nothing when the author changed the filter', () => {

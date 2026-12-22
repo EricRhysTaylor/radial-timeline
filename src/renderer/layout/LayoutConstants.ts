@@ -15,23 +15,43 @@
 export const SVG_SIZE = 1600;
 
 /*
+ * Text on a curve is centered on its path with `dy` on the <text> element, in em.
+ * `dominant-baseline` does the same in Chromium, but WebKit (iPad) ignores it on
+ * text that follows a path, and the label rides high: an Act label at the top
+ * edge is cut off. Every engine applies `dy`. The values are the interface
+ * font's, measured in Obsidian on the Mac: 'middle' is half its x-height,
+ * 'central' is half of ascent minus descent.
+ */
+export const PATH_TEXT_MIDDLE_DY_EM = 0.265;
+export const PATH_TEXT_CENTRAL_DY_EM = 0.39;
+
+/*
  * Chronologue start and end date labels at 12 o'clock: the year over the date.
  * Their font is 17px (`.rt-date-boundary` in timeline.css). The two lines sit
  * close enough to read as one label, with room for the 3px outline between them
  * (Eric, 2026-12-12: "no big vertical gap between the text").
  */
-export const CHRONOLOGUE_BOUNDARY_LINE_SPACING = '1.1em';
+export const CHRONOLOGUE_BOUNDARY_LINE_SPACING_EM = 1.1;
 
 /**
  * The year line is centred on its path, so a larger font grows it upward. The
- * line moves down by half the growth from the old 14px, (17 - 14) / 2, so its
- * top stays where it was: at the top edge of the drawing, where higher would clip.
+ * line moves down by half the growth from the old 14px, (17 - 14) / 2 = 1.5px
+ * of the 17px font, so its top stays where it was: at the top edge of the
+ * drawing, where higher would clip.
  */
-export const CHRONOLOGUE_BOUNDARY_FIRST_LINE_SHIFT = '1.5';
+export const CHRONOLOGUE_BOUNDARY_FIRST_LINE_SHIFT_EM = 1.5 / 17;
 
-/** The `dy` of a boundary label's line: the first keeps its top in place, the next follow close below. */
+/** Start and end dates are one or two lines; both are always drawn, so a calendar swap has a second line to fill. */
+export const CHRONOLOGUE_BOUNDARY_LINES = 2;
+
+/**
+ * The `dy` of a boundary label's line: the first keeps its top in place, the
+ * next follow close below. Each line is its own <text> on the same path: WebKit
+ * misplaces a <tspan x dy> inside a textPath, and both engines agree on this.
+ */
 export function chronologueBoundaryLineDy(lineIndex: number): string {
-    return lineIndex === 0 ? CHRONOLOGUE_BOUNDARY_FIRST_LINE_SHIFT : CHRONOLOGUE_BOUNDARY_LINE_SPACING;
+    const em = PATH_TEXT_MIDDLE_DY_EM + CHRONOLOGUE_BOUNDARY_FIRST_LINE_SHIFT_EM + lineIndex * CHRONOLOGUE_BOUNDARY_LINE_SPACING_EM;
+    return `${em.toFixed(3)}em`;
 }
 
 // =============================================================================

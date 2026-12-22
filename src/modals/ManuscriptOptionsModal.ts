@@ -6,7 +6,7 @@ import { contentsDepth } from '../publishing/documentContents';
  */
 import { openSettingsTab } from '../utils/obsidianInternals';
 import { App, ButtonComponent, DropdownComponent, FileSystemAdapter, FuzzySuggestModal, Modal, Notice, Platform, setIcon, TAbstractFile, TFile, TFolder, ToggleComponent, getFrontMatterInfo, normalizePath } from 'obsidian';
-import * as path from 'path'; // SAFE: Node path needed to build absolute paths for native Finder reveal
+import { nodeCrypto, nodePath } from '../platform/nodeModules';
 import type RadialTimelinePlugin from '../main';
 import { getSceneFilesByOrder, extractCountableBodyText, ManuscriptOrder, TocMode, type ManuscriptSceneHeadingMode } from '../utils/manuscript';
 import { t, tCount } from '../i18n';
@@ -16,7 +16,6 @@ import { extractPrefixToken } from '../utils/prefixOrder';
 import { getManuscriptProofConfigurationKey, getManuscriptProofStaleReason, type ManuscriptProofReceipt } from '../publishing/manuscriptProof';
 import { ManuscriptProofPreview } from '../publishing/ManuscriptProofPreview';
 import { readSavedManuscripts, restoreSavedManuscript, saveManuscriptRecord } from '../publishing/savedManuscripts';
-import { randomUUID } from 'crypto'; // SAFE: local saved manuscript identities, never credentials.
 import { deliveryFormat, outcomeFiles, readDeliveryReceipt, validateExportDestination, type ExportDeliveryReceipt } from '../publishing/exportDelivery';
 import { ExportDeliveryReviewModal } from './ExportDeliveryReviewModal';
 import { RecentExportsModal } from './RecentExportsModal';
@@ -881,7 +880,7 @@ export class ManuscriptOptionsModal extends Modal {
             getReviewedManuscriptSelection(this.app, source);
             const name = this.savedSourceName.trim();
             if (!name) throw new Error(t('ui.manuscriptOptionsModal.enterSavedName'));
-            const id = !asNew && this.savedSourceId ? this.savedSourceId : randomUUID();
+            const id = !asNew && this.savedSourceId ? this.savedSourceId : nodeCrypto().randomUUID();
             const record: SavedManuscriptSource = { schemaVersion: 1, id, name, source: structuredClone(source), candidatePaths: [...this.sourceCandidates] };
             const records = saveManuscriptRecord(readSavedManuscripts(previousRecords), record, !asNew && !!this.savedSourceId);
             this.plugin.settings.savedManuscriptSources = records;
@@ -3736,7 +3735,7 @@ export class ManuscriptOptionsModal extends Modal {
     private resolveAbsolutePath(vaultPath: string): string | null {
         const adapter = this.app.vault.adapter; // SAFE: adapter required to compute absolute path for native Finder reveal
         if (adapter instanceof FileSystemAdapter) {
-            return path.join(adapter.getBasePath(), normalizePath(vaultPath));
+            return nodePath().join(adapter.getBasePath(), normalizePath(vaultPath));
         }
         return null;
     }

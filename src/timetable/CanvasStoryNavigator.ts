@@ -12,6 +12,7 @@ import { StoryMapReviewModal, mapScenes } from './StoryMapReviewModal';
 import { diffStoryMap } from './storyMapDiff';
 import { isStoryMapProvenance } from './storyMapProvenance';
 import { hydrateStoryMap } from './storyMapPortable';
+import { wireTouchSlider } from './touchSlider';
 
 type NodeData = { id?: string; type?: string; file?: string; text?: string; x?: number; y?: number; width?: number; height?: number };
 type Canvas = { nodes?: Map<string, { nodeEl?: HTMLElement; getData?: () => NodeData }>; selection?: Set<{ getData?: () => NodeData }>; x?: number; y?: number; zoom?: number; getData?: () => StoryCanvasData; setData?: (data: StoryCanvasData) => void; requestSave?: (pushHistory?: boolean) => void; setViewport?: (x: number, y: number, zoom: number) => void; zoomToFit?: () => void; zoomToBbox?: (bounds: { minX: number; minY: number; maxX: number; maxY: number }) => void };
@@ -257,6 +258,8 @@ export class CanvasStoryNavigator {
         this.events.registerDomEvent(slider, 'pointercancel', () => { dragViewport = null; });
         this.events.registerDomEvent(slider, 'focus', () => { if (!dragViewport) update(false, true); });
         this.events.registerDomEvent(slider, 'input', () => update(true));
+        // After the listeners above: a finger's first touch must find the scene list fresh and the viewport held.
+        wireTouchSlider(this.events, slider, () => parseFloat(getComputedStyle(slider).getPropertyValue('--ert-story-tab-width')));
         this.events.registerDomEvent(slider, 'keydown', (event: KeyboardEvent) => {
             const next = storyKeyStep(Number(slider.value), Number(slider.max), event.key);
             if (next === null) return;

@@ -41,6 +41,7 @@ import { confirmWithErtModal } from './ErtConfirmModal';
 import { ERT_CLASSES } from '../ui/classes';
 import { openOrRevealFile } from '../utils/fileUtils';
 import { createModalBar } from '../ui/modalBar';
+import { hasDesktopFeatures } from '../platform/nodeModules';
 
 type FindingFilter = 'needs_look' | 'suggestions' | 'all';
 
@@ -231,9 +232,11 @@ export class TimelineAuditModal extends Modal {
         const header = createModalBar(contentEl, 'ert-modal-header');
         const badgeRow = header.createDiv({ cls: 'ert-modal-badge-row' });
         badgeRow.createSpan({ cls: 'ert-modal-badge', text: this.plugin.getActiveBookTitle() });
-        const aiPill = badgeRow.createSpan({ cls: `${ERT_CLASSES.BADGE_PILL} ${ERT_CLASSES.BADGE_PILL_PRO} ert-timeline-tool-pill` });
-        setIcon(aiPill.createSpan({ cls: ERT_CLASSES.BADGE_PILL_ICON }), 'sparkles');
-        aiPill.createSpan({ cls: ERT_CLASSES.BADGE_PILL_TEXT, text: t('timelineAuditModal.header.aiPill') });
+        if (hasDesktopFeatures()) {
+            const aiPill = badgeRow.createSpan({ cls: `${ERT_CLASSES.BADGE_PILL} ${ERT_CLASSES.BADGE_PILL_PRO} ert-timeline-tool-pill` });
+            setIcon(aiPill.createSpan({ cls: ERT_CLASSES.BADGE_PILL_ICON }), 'sparkles');
+            aiPill.createSpan({ cls: ERT_CLASSES.BADGE_PILL_TEXT, text: t('timelineAuditModal.header.aiPill') });
+        }
         header.createDiv({ cls: 'ert-modal-title', text: t('timelineAuditModal.header.title') });
 
         if (this.running) {
@@ -250,7 +253,7 @@ export class TimelineAuditModal extends Modal {
 
         contentEl.createDiv({ cls: 'ert-modal-subtitle', text: this.describeResult(displayed) });
 
-        this.renderAiScan(contentEl);
+        if (hasDesktopFeatures()) this.renderAiScan(contentEl);
 
         const filterRow = contentEl.createDiv({ cls: 'ert-timeline-audit-filter-row' });
         const flaggedCount = displayed.findings.filter(needsALook).length;

@@ -1,6 +1,6 @@
 import { resolveActLabel } from '../../utils/acts';
 import { escapeXml, formatNumber } from '../../utils/svg';
-import { VERSION_ICON_Y } from '../layout/LayoutConstants';
+import { PATH_TEXT_MIDDLE_DY_EM, VERSION_ICON_Y } from '../layout/LayoutConstants';
 import { getSegmentBoundaries } from '../utils/TimelineSegments';
 
 export function usesCenteredActLabels(params: {
@@ -44,7 +44,7 @@ export function renderActLabels(params: {
         M ${formatNumber(actLabelRadius * Math.cos(startAngleAct))} ${formatNumber(actLabelRadius * Math.sin(startAngleAct))}
         A ${formatNumber(actLabelRadius)} ${formatNumber(actLabelRadius)} 0 0 1 ${formatNumber(actLabelRadius * Math.cos(endAngleAct))} ${formatNumber(actLabelRadius * Math.sin(endAngleAct))}
       " fill="none" />
-      <text class="rt-act-label" data-act="${act}" fill="${maxStageColor}">
+      <text class="rt-act-label" data-act="${act}" fill="${maxStageColor}" dy="${PATH_TEXT_MIDDLE_DY_EM}em">
         <textPath href="#${actPathId}" startOffset="0" text-anchor="start">${labelText}</textPath>
       </text>
     `;

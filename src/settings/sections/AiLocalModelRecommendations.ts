@@ -1,4 +1,4 @@
-import * as os from 'os'; // SAFE: Node os for this Mac's memory size only (totalmem); no identity or environment reads
+import { nodeOs } from '../../platform/nodeModules';
 import { Component, Notice, Platform, Setting, setIcon } from 'obsidian';
 import {
     getLocalModelList,
@@ -40,7 +40,7 @@ const EDITORIALIST_KEYS: Record<LocalModelEntry['editorialist'], string> = {
  */
 export function readAppleSiliconMemoryGB(): number | null {
     if (!Platform.isMacOS || process.arch !== 'arm64') return null;
-    return os.totalmem() / (1024 ** 3);
+    return nodeOs().totalmem() / (1024 ** 3);
 }
 
 /** A country's name in the author's language; the code itself if the runtime can't name it. */

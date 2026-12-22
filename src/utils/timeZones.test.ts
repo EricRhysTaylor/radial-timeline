@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { parseWhenMoment } from './date';
-import { FLOATING_ZONE, knownEarthZones, momentToWallClock, parseTimeZoneName, wallClockToMoment, zoneOffsetMs, type StoryZone } from './timeZones';
+import { FLOATING_ZONE, knownEarthZones, minuteStart, momentToWallClock, parseTimeZoneName, wallClockToMoment, zoneOffsetMs, type StoryZone } from './timeZones';
 import { zoneCoordinates } from './worldMap';
 
 const chicago = parseTimeZoneName('America/Chicago') as StoryZone;
@@ -17,6 +17,32 @@ describe('daylight saving', () => {
         // 1:30 AM happens twice on 2024-11-03: the first is still daylight time (UTC−5).
         const repeated = parseWhenMoment('2024-11-03 01:30', chicago)!;
         expect(zoneOffsetMs(chicago, repeated)).toBe(-5 * HOUR);
+    });
+});
+
+describe('clocks before standard time', () => {
+    const london = parseTimeZoneName('Europe/London')!;
+
+    it.each([
+        ['America/New_York', -(4 * HOUR + 56 * 60000 + 2000)],
+        ['America/Los_Angeles', -(7 * HOUR + 52 * 60000 + 58000)],
+    ])('reads an 1875 When in %s on its mean time and back, to the second', (name, offset) => {
+        const zone = parseTimeZoneName(name)!;
+        const moment = parseWhenMoment('1875-02-13 20:00', zone)!;
+        expect(zoneOffsetMs(zone, moment)).toBe(offset);
+        expect(momentToWallClock(moment, zone)).toEqual({ year: 1875, monthIndex: 1, day: 13, hour: 20, minute: 0, second: 0 });
+        // Its minute turns there, and seconds earlier or later on London's clock.
+        expect(minuteStart(moment, zone)).toBe(moment);
+        expect(minuteStart(moment + 59999, zone)).toBe(moment);
+        expect(minuteStart(moment - 1, zone)).toBe(moment - 60000);
+        expect(moment - minuteStart(moment, london)).toBe(((-offset % 60000) + 60000) % 60000);
+    });
+
+    it('turns the minute together on clocks whole minutes apart', () => {
+        const moment = Date.parse('2024-03-05T12:00:45.500Z');
+        for (const zone of [chicago, london, parseTimeZoneName('Asia/Kolkata')!, FLOATING_ZONE]) {
+            expect(minuteStart(moment, zone)).toBe(Date.parse('2024-03-05T12:00:00Z'));
+        }
     });
 });
 

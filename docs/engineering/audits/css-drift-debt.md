@@ -1,16 +1,16 @@
 # CSS Drift Debt
 
-Generated: 2026-12-22T21:09:45.578Z
+Generated: 2026-12-22T21:17:01.365Z
 
 Run `node scripts/css-drift-report.mjs` to refresh this list. It includes each source stylesheet under `src/styles` once.
 
 ## Totals
 
-- **Total WARN hits:** 429
+- **Total WARN hits:** 430
 - `spacing-px`: 38
 - `raw-hex`: 25
 - `shadow-rgba`: 0
-- `rt-legacy`: 366
+- `rt-legacy`: 367
 
 ## Reviewing a change
 
@@ -189,10 +189,10 @@ src/styles/drag.css:19: .rt-scene-path.rt-drop-target { stroke: var(--interactiv
 
 _No hits. 🎉_
 
-## `rt-legacy` (366)
+## `rt-legacy` (367)
 
 
-### src/styles/base.css (77)
+### src/styles/base.css (78)
 
 ```
 src/styles/base.css:3: :is(.ert-ui, .rt-welcome-view, .rt-welcome-cards, .ert-timeline-tools, .rt-tooltip, .rt-gossamer-runs, .ert-story-navigator, .ert-timetable, .ert-canvas-story-card, .ert-briefing-theme-root, .rt-drag-membership-preview, .ert-scene-details, .ert-timeline-legend, .ert-timeline-search)
@@ -272,6 +272,7 @@ src/styles/base.css:1038: .rt-global-fade .rt-scene-path:not(.rt-selected):not(.
 src/styles/base.css:1046: .rt-global-fade .rt-number-square:not(.rt-selected), .radial-timeline-svg[data-mode="progress"] .rt-scene-title.rt-non-selected
 src/styles/base.css:1052: .rt-global-fade .rt-number-text:not(.rt-selected)
 src/styles/base.css:1057: .rt-scene-title
+src/styles/base.css:1067: .rt-scene-title.rt-non-selected
 ```
 
 ### src/styles/timeline.css (71)

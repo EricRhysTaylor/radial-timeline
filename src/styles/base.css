@@ -1062,6 +1062,12 @@ body.rt-modal-open .radial-timeline-container * {
   pointer-events: none;
 }
 
+/* A spotlight or ring key fades the cell without entering scene hover.
+   Keep its title quiet, including Chronologue's referenced SVG text. */
+.rt-scene-title.rt-non-selected {
+  fill: var(--ert-scene-title-fill, var(--ert-color-white));
+}
+
 /* Paint the tile color behind each letter so dark Working motifs cannot cross it. */
 :where(.radial-timeline-svg[data-mode="progress"]) path[fill*="#plaidWorking"]:not(.ert-colored-by) ~ text[data-scene-id] {
   paint-order: stroke fill;

@@ -25,7 +25,19 @@ function paint(status: string, mode = 'progress', muted = false, due?: string, c
     return { ...styles, color: createSceneTitleInk(undefined, mode)(fill) };
 }
 
-describe('Progress scene title contrast', () => {
+describe('Scene title contrast', () => {
+    it.each(['progress', 'narrative', 'chronologue'])('mutes %s titles outside a spotlight or ring selection', mode => {
+        const svg = { ...node('svg', 'radial-timeline-svg'), attributes: { 'data-mode': mode } };
+        const muted = node('text', 'rt-scene-title', 'rt-non-selected');
+        const selected = node('text', 'rt-scene-title', 'rt-selected');
+        const fill = (title: typeof muted) => cascade([svg, node('g', 'rt-scene-group'), title], ['fill']).won.fill;
+        for (const spotlight of [false, true]) {
+            if (spotlight) svg.classes.push('ert-scene-spotlight');
+            expect(fill(muted)).toBe('var(--ert-scene-title-fill, var(--ert-color-white))');
+            expect(fill(selected)).toBe('var(--ert-scene-title-fill, currentColor)');
+        }
+    });
+
     it.each(['Working', 'Todo'])('uses opaque dark ink over the %s tile', status => {
         const title = paint(status);
         expect(title.color).toBe('var(--ert-color-near-black)');

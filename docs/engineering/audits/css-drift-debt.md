@@ -1,6 +1,6 @@
 # CSS Drift Debt
 
-Generated: 2026-12-22T23:09:09.944Z
+Generated: 2026-12-22T23:09:11.231Z
 
 Run `node scripts/css-drift-report.mjs` to refresh this list. It includes each source stylesheet under `src/styles` once.
 

@@ -19,7 +19,7 @@
   --ert-pad-sm: 12px;
 }
 
-:is(.ert-ui, .ert-briefing-theme-root) {
+:is(.ert-ui, .ert-briefing-theme-root, .ert-briefing-print-root) {
   --ert-pad-2xl: 30px;
 }
 

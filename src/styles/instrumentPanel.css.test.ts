@@ -1342,6 +1342,14 @@ describe('Instrument Panel scope and page previews', () => {
         });
     });
 
+    it('keeps the Briefing group gap when printing the article outside its pane or modal', () => {
+        const printRoot = cascadeNode('div', 'print', 'ert-briefing-print-root');
+        const pane = cascadeNode('div', 'ert-briefing-pane', 'ert-briefing-theme-root');
+        for (const host of [pane, printRoot]) {
+            expect(cascade([cascadeNode('body'), host], ['--ert-pad-2xl']).won['--ert-pad-2xl']).toBe('30px');
+        }
+    });
+
     it('shares fixed spacing with standalone views while compact Settings retains its own density', () => {
         const fixed = ['--ert-gap-cozy', '--ert-gap-loose', '--ert-gap-roomy'];
         for (const name of ['ert-welcome-cards', 'ert-gossamer-runs', 'ert-story-navigator', 'ert-briefing-theme-root']) {

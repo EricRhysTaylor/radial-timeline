@@ -51,8 +51,8 @@ interface FakeChild {
     rect: () => { left: number; right: number; width: number };
 }
 
-// Row widths: full, then after each of the five steps.
-const ROW = [1100, 1030, 950, 900, 850, 700];
+// Row widths: full, then after each of the seven steps.
+const ROW = [1100, 1030, 950, 900, 850, 700, 600, 480];
 const rowAt = (steps: number) => ROW[steps];
 
 describe('fitTitleBar', () => {
@@ -72,7 +72,8 @@ describe('fitTitleBar', () => {
     it('gives the icons back when the pane widens again', () => {
         const { header, applied, resize } = makeHeader(800, rowAt);
         fitTitleBar(header);
-        expect(applied()).toEqual([...TITLE_BAR_FIT_STEPS]);
+        // 776 of room: the five one-row steps are enough.
+        expect(applied()).toEqual(TITLE_BAR_FIT_STEPS.slice(0, 5));
         resize(1200);
         fitTitleBar(header);
         expect(applied()).toEqual([]);
@@ -128,6 +129,25 @@ describe('title bar controls and legend', () => {
         expect(cascade([header, button], ['height', 'align-items', 'border-radius', 'box-shadow']).won).toEqual({
             height, 'align-items': 'center', 'border-radius': 'var(--radius-s)', 'box-shadow': 'none',
         });
+    });
+
+    it('takes a second row, with nothing pushed off it, once no single row fits', () => {
+        expect(TITLE_BAR_FIT_STEPS.slice(5)).toEqual(['ert-timeline-header--rows', 'ert-timeline-header--tight']);
+        const bar = (...steps: string[]) => cascadeNode('div', 'view-header', 'ert-timeline-header', ...steps);
+        const rows = bar(...TITLE_BAR_FIT_STEPS.slice(0, 6));
+        const tight = bar(...TITLE_BAR_FIT_STEPS);
+        const name = [cascadeNode('button', 'ert-timeline-mode-nav__btn'), cascadeNode('span', 'ert-timeline-mode-nav__label')];
+        expect(cascade([rows, ...name], ['display']).won.display).not.toBe('none');
+        expect(cascade([tight, ...name], ['display']).won.display).toBe('none');
+        // The header sits in a flex column that would otherwise squeeze the second row.
+        expect(cascade([rows], ['flex-wrap', 'height', 'flex-shrink']).won).toEqual({ 'flex-wrap': 'wrap', height: 'auto', 'flex-shrink': '0' });
+        const nav = cascadeNode('div', 'ert-timeline-mode-nav');
+        expect(cascade([rows, nav], ['order', 'flex', 'min-width']).won).toEqual({ order: '1', flex: '1 0 100%', 'min-width': 'max-content' });
+        expect(cascade([tight, nav], ['flex-wrap', 'min-width']).won).toEqual({ 'flex-wrap': 'wrap', 'min-width': '0' });
+        expect(cascade([rows, cascadeNode('div', 'ert-timeline-tools')], ['min-width']).won['min-width']).toBe('0');
+        const oneRow = bar(...TITLE_BAR_FIT_STEPS.slice(0, 5));
+        expect(cascade([oneRow], ['flex-wrap', 'height']).won).toEqual({});
+        expect(cascade([oneRow, cascadeNode('div', 'ert-timeline-tools')], ['min-width']).won['min-width']).toBe('max-content');
     });
 
     it('hides inactive labels but keeps the selected name at the narrowest step', () => {

@@ -1,5 +1,21 @@
 type Bounds = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>;
 
+/**
+ * On a tablet the system draws its own Copy menu against the selection, above
+ * or below it, and over anything of ours. Dock at the foot of the pane, or at
+ * its head when the passage and that menu need the foot.
+ */
+export function dockedBar(selection: Bounds, pane: Bounds, width: number, height: number) {
+    const gap = 8;
+    const systemMenu = 60;
+    const x = Math.max(pane.left + gap, (pane.left + pane.right - width) / 2);
+    const head = pane.top + gap;
+    const foot = Math.max(head, pane.bottom - height - gap);
+    const footIsClear = selection.bottom + systemMenu <= foot;
+    const headIsClear = selection.top - systemMenu >= head + height;
+    return { x, y: !footIsClear && headIsClear ? head : foot };
+}
+
 /** Prefer the space above the whole passage so the next line stays readable. */
 export function passageBar(selection: Bounds, pane: Bounds, width: number, height: number) {
     const gap = 8;

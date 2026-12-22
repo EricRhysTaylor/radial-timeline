@@ -1,10 +1,12 @@
 /* Review marks share the reading column with scene time, one mode at a time. */
 .ert-studio .ert-studio__prose {
+  -webkit-user-select: text;
   user-select: text;
 }
 
 .ert-studio .ert-studio__time-strip,
 .ert-review-pins {
+  -webkit-user-select: none;
   user-select: none;
 }
 

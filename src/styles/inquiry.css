@@ -3747,6 +3747,7 @@ body.ert-modal-open .ert-inquiry-svg {
   padding: var(--ert-gap-tight) var(--ert-gap-sm);
   border-radius: 8px;
   background: var(--background-primary);
+  -webkit-user-select: text;
   user-select: text;
 }
 

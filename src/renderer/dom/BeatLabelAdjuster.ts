@@ -51,7 +51,9 @@ export type MeasurableLabelText = Pick<SVGTextPathElement, 'getComputedTextLengt
  * Chromium counts letter spacing in getComputedTextLength. WebKit (iPad) leaves it out,
  * so an arc sized from it was too short there and the longest names lost their last letter.
  * Both engines place the letters with the spacing, so the length is read from where the
- * first and last letters sit. The ring is centered on the SVG origin.
+ * first and last letters sit. In a right-to-left name (Hebrew, Arabic) the last letter sits
+ * before the first, so the way between them is the short one: the measuring arc is a quarter
+ * turn, and no name reaches half the ring. The ring is centered on the SVG origin.
  */
 export function placedTextLength(text: MeasurableLabelText, radius: number): number {
     const computed = text.getComputedTextLength();
@@ -60,7 +62,12 @@ export function placedTextLength(text: MeasurableLabelText, radius: number): num
     const first = text.getStartPositionOfChar(0);
     const last = text.getStartPositionOfChar(count - 1);
     const sweep = ringAngle(Math.atan2(last.y, last.x) - Math.atan2(first.y, first.x));
-    return Math.max(computed, sweep * radius + text.getSubStringLength(count - 1, 1));
+    const rightToLeft = sweep > Math.PI;
+    const between = rightToLeft ? TWO_PI - sweep : sweep;
+    const lastLetter = text.getSubStringLength(count - 1, 1);
+    // Right to left, the letter at the far end of the arc is the first one.
+    const farLetter = rightToLeft ? Math.max(lastLetter, text.getSubStringLength(0, 1)) : lastLetter;
+    return Math.max(computed, between * radius + farLetter);
 }
 
 /**

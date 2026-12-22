@@ -50,6 +50,26 @@ attached to that scene, with one or more rendered occurrences.
 - Same-date references stack radially at the same angle, with at most three
   visible marks. A selectable `+N` retains overflow. Narrow rings and different
   dates too close together use an explicit selectable count cluster.
+- Nothing in the marks' lane overlaps (2026-12-21, after Eric saw text over the
+  marks on the iPad and the Mac). The rules, in order:
+  - Two dates of the same kind whose marks would sit nearer than their click
+    targets (center to center, measured on the lane the marks are drawn in)
+    share one mark with a count. Every existing mark is a candidate, not only
+    the one placed just before: a period that starts before the story sorts
+    between two Earlier dates, and used to split them into two groups on one
+    spot.
+  - The stretch from an Earlier or Later group to the seam carries that group's
+    route and seam mark. A date in range that would sit there, or touch the
+    group, steps to the group's far side.
+  - A source circle takes the nearest place on the baseline in its own scene
+    that is clear of every mark and of a shown Earlier or Later label.
+  - **Proposed, waiting for Eric's yes:** a count sits across the ring from its
+    mark, toward the ring's middle, never beside it in the lane. It used to sit
+    to the right of the mark on screen wherever the mark was on the ring.
+  - **Proposed, waiting for Eric's yes:** an Earlier or Later label shows only
+    where its stretch of the lane is free of marks and source circles.
+    Otherwise it is left out, the group shows its count like any other mark,
+    and its popover still opens with the heading (Earlier · 11 dates).
 - Reference relationships appear once on All Scenes. Subplot memberships still
   belong to the source scene; references do not create subplot copies or imply
   that another scene at the referenced date participates in the relationship.

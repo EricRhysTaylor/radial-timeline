@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TimelineItem } from '../../types';
 import { computeChronologueLayout, computePositions } from '../../renderer/utils/SceneLayout';
-import { placeTimeReferences, primaryReferenceDomain, referenceConnector, referenceMarkReach, referenceRingGeometry, referenceSourceAnchor } from './layout';
+import { placeTimeReferences, primaryReferenceDomain, referenceConnector, referenceMarkReach, referenceMarkSpacing, referenceRingGeometry, referenceSourceAnchor } from './layout';
 
 const start = -Math.PI / 2, end = 3 * Math.PI / 2;
 function scene(path: string, when: string, dates: string[] = []): TimelineItem {
@@ -108,6 +108,55 @@ describe('Chronologue reference overlays', () => {
         offsets.forEach(offset => expect(offset).toBeCloseTo(Math.PI / 45));
         expect(horizontalOffsets[0]).toBeLessThan(horizontalOffsets[1]);
         expect(horizontalOffsets[1]).toBeLessThan(horizontalOffsets[2]);
+    });
+    it('keeps one Earlier group and one mark per place when a period in range sorts between earlier dates', () => {
+        // A period that starts before the story and runs into it is in range. In time order it falls between the
+        // earlier dates, so the groups used to split: two Earlier labels on one spot, and two marks on another.
+        const items = week(['1952', '1992']);
+        (items[1].rawFrontmatter!['Time References'] as unknown[]).push(
+            { Label: 'Ten years of it', When: '1990', End: '2026-06-02', Kind: 'mention' },
+            { Label: 'The last of it', When: '1995', End: '2026-06-02', Kind: 'mention' });
+        const result = layout(items);
+        expect(result.slots.map(slot => slot.extent)).toEqual(['earlier', 'within']);
+        expect(result.slots[0].references.map(ref => ref.when.text)).toEqual(['1952', '1992']);
+        expect(result.slots[1].references.map(ref => ref.when.text)).toEqual(['1990', '1995']);
+        expect(result.slots[1].clipped).toBe(true);
+    });
+    it('never places two marks nearer than their click targets, and keeps the seam side of a group clear', () => {
+        // Two dates an hour apart, the last scene's own day beside the Earlier group, and both off-range groups.
+        const items = week(['1952', '2026-06-04 00:00', '2026-06-04 01:00', '2026-06-05', '2026-06-07', '2040']);
+        const result = layout(items);
+        const { base, size } = referenceRingGeometry(700, 760);
+        expect(result.slots.flatMap(slot => slot.references)).toHaveLength(6);
+        const hour = result.slots.find(slot => slot.references.some(ref => ref.when.text === '2026-06-04 00:00'))!;
+        expect(hour.references.map(ref => ref.when.text)).toEqual(['2026-06-04 00:00', '2026-06-04 01:00']);
+        const apart = (a: number, b: number) => base * Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+        for (const [index, slot] of result.slots.entries()) {
+            for (const other of result.slots.slice(index + 1)) {
+                expect(apart(slot.angle, other.angle)).toBeGreaterThanOrEqual(referenceMarkSpacing(size) - 1e-6);
+            }
+        }
+        // The last day's mark steps to the far side of the Earlier group, off the stretch its route crosses.
+        const earlier = result.slots.find(slot => slot.extent === 'earlier')!;
+        const lastDay = result.slots.find(slot => slot.references.some(ref => ref.when.text === '2026-06-07'))!;
+        expect(lastDay.angle - 2 * Math.PI).toBeCloseTo(earlier.angle - referenceMarkSpacing(size) / base);
+        expect(result.positions).toEqual(computePositions(700, 760, start, end, items));
+    });
+    it('finds the source circle a clear place in its scene when marks sit on both first choices', () => {
+        const items = week(['2026-06-04']), positions = computePositions(700, 760, start, end, items);
+        const source = positions.get(1)!, center = source.startAngle + source.angularSize / 2;
+        const { base, track, size } = referenceRingGeometry(700, 760);
+        const [reference] = layout(items).slots[0].references;
+        const slots = [32, -32].map(offset => ({ angle: center + offset / track, extent: 'within' as const, seam: start, clipped: false, references: [reference] }));
+        // An Earlier label counts as taken too.
+        const label = { angle: center + 100 / track, half: 40 };
+        const chosen = referenceSourceAnchor(700, 760, source, slots, [label]);
+        const apart = (angle: number) => Math.abs(2 * base * Math.sin((chosen.angle - angle) / 2));
+        for (const slot of slots) expect(apart(slot.angle)).toBeGreaterThanOrEqual(size + referenceMarkReach(size) * 1.35 + 4);
+        expect(apart(label.angle)).toBeGreaterThanOrEqual(label.half + size + 4);
+        expect(chosen.angle).toBeGreaterThan(source.startAngle);
+        expect(chosen.angle).toBeLessThan(source.endAngle);
+        expect(chosen.radius).toBeCloseTo(base);
     });
     it('ignores non-scene dates and duplicate subplot declarations', () => {
         const source = scene('source.md', '2026-06-04', ['1952']);

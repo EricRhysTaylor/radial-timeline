@@ -1175,6 +1175,18 @@ describe('Instrument Panel scope and page previews', () => {
         expect(pending('is-empty')).toEqual({ ...pending(), color: 'var(--text-faint)' });
     });
 
+    it('mutes the session heading and reserves metadata transitions for links', () => {
+        const root = modalChain('theme-dark', ['ert-modal--writing-session'], []);
+        const title = cascadeNode('div', 'ert-writing-session-scenes__title');
+        expect(cascade([...root, title], ['color']).won.color).toBe('var(--text-muted)');
+        const meta = (tag: string) => cascade([...manuscript, cascadeNode(tag, 'ert-modal-meta-item')], ['cursor', 'transition']).won;
+        expect(meta('span').cursor).not.toBe('pointer');
+        expect(meta('span').transition).toBeUndefined();
+        const icon = cascade([...manuscript, cascadeNode('button', 'ert-iconBtn')], ['transition']).won;
+        expect(icon.transition).toBeDefined();
+        expect(meta('a').transition).toBe(icon.transition);
+    });
+
     it('shares the session list scroll limit and keeps allocation fields compact when enabled', () => {
         const root = modalChain('theme-dark', ['ert-modal--writing-session'], [], ['ert-writing-session-activity']);
         const list = cascadeNode('div', 'ert-writing-session-activity__list');

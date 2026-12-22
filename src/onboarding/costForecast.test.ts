@@ -84,13 +84,13 @@ describe('forecastOnboardingCost — single-source discipline', () => {
     it('prices the depth model above the economy model for identical work', () => {
         const f = forecastOnboardingTokens(ODYSSEY);
         const haiku = forecastOnboardingCost('anthropic', 'claude-haiku-5-5', f);
-        const opus = forecastOnboardingCost('anthropic', 'claude-opus-5', f);
+        const opus = forecastOnboardingCost('anthropic', 'claude-opus-5-5', f);
         expect(opus.freshCostUSD).toBeGreaterThan(haiku.freshCostUSD * 3);
     });
 
     it('assumes NO cache reuse — onboarding sends no cache breakpoint', () => {
         const f = forecastOnboardingTokens(ODYSSEY);
-        const cost = forecastOnboardingCost('anthropic', 'claude-opus-5', f);
+        const cost = forecastOnboardingCost('anthropic', 'claude-opus-5-5', f);
         expect(cost.cacheReuseRatio).toBe(0);
         expect(cost.expectedPasses).toBe(1);
         // With no reuse there is no cache saving to claim, so the "cached"

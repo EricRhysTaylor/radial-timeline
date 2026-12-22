@@ -65,7 +65,6 @@ export function updateSceneFills(
         const root = svg.ownerDocument?.documentElement;
         if (root) {
             root.style.setProperty('--rt-max-publish-stage-color', dominantStageColor);
-            root.style.setProperty('--ert-max-publish-stage-color', dominantStageColor);
         }
 
         svg.querySelectorAll<SVGTextElement>('.rt-act-label').forEach(label => {

@@ -1,0 +1,288 @@
+{
+  "provider": "anthropic",
+  "modelId": "claude-opus-5-6",
+  "vault": "tests/fixtures/model-onboarding/vault",
+  "book": "The Tidewater Ledger",
+  "generatedAt": "2026-12-21T21:37:20.959Z",
+  "cases": [
+    {
+      "id": "pulse:4 A Number That Does Not Answer",
+      "feature": "pulse",
+      "durationMs": 8290,
+      "passed": true,
+      "summary": "Parsed and validated by the production Pulse parser.",
+      "usage": {
+        "inputTokens": 7059,
+        "outputTokens": 917,
+        "totalTokens": 7976,
+        "rawInputTokens": 7059,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "cacheCreation5mInputTokens": 0,
+        "cacheCreation1hInputTokens": 0
+      },
+      "costUSD": 0.046576,
+      "sample": {
+        "previousSceneAnalysis": [
+          "3 Pell's ultimatum + / Expiring offer directly fuels Wren's kitchen-table arithmetic and temptation",
+          "Pier as legacy + / Grandfather's pier exchange seeds Wren's reluctance to sign",
+          "Council vote planted + / Pell's rezoning mention sets up Ada's strategic explanation",
+          "Jonah's revelation dropped - / Wren never thinks about her father's suspicious death here",
+          "Ferry's fate ? / Pell's town dock suggestion gets its practical rebuttal here"
+        ],
+        "currentSceneAnalysis": [
+          "4 B / Thread Jonah's warning through Wren's thoughts; make Ada's council briefing a conflict, not exposition.",
+          "Clean, tempting surrender + / \"Sign. $0.\" makes her dilemma concrete and quietly seductive",
+          "Sibling estrangement + / Penciled number and white lilies convey hurt through subtext",
+          "Ada's exposition - / Council mechanics arrive as briefing, with little interpersonal friction",
+          "Vote opens strategy + / Marguerite's swing vote gives Wren a path to fight",
+          "Decision left implicit ? / Wren seeks help but never visibly rejects Pell's offer",
+          "Stark closing beat + / \"He didn't\" lands loneliness and leaves a sharp hook"
+        ],
+        "nextSceneAnalysis": [
+          "5 Refusal pays off + / Wren's call to Pell resolves her temptation to sign",
+          "Toby answers in person + / His arrival neatly reverses the unanswered voicemail ending",
+          "Sums become action + / Cruises, skiff sale and daily crossings enact her legal-pad plan",
+          "Council thread idles - / Marguerite and the swing vote vanish after Ada's setup",
+          "Funeral wound reopens + / Wren's first accusation draws directly on the lilies backstory",
+          "Ada excluded ? / Jonah's secrecy casts doubt on Ada's helpful visit"
+        ]
+      }
+    },
+    {
+      "id": "pulse:6 Sunset Cruise",
+      "feature": "pulse",
+      "durationMs": 7841,
+      "passed": true,
+      "summary": "Parsed and validated by the production Pulse parser.",
+      "usage": {
+        "inputTokens": 7085,
+        "outputTokens": 904,
+        "totalTokens": 7989,
+        "rawInputTokens": 7085,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "cacheCreation5mInputTokens": 0,
+        "cacheCreation1hInputTokens": 0
+      },
+      "costUSD": 0.04642,
+      "sample": {
+        "previousSceneAnalysis": [
+          "5 Tobias's charged return + / Unresolved estrangement gives the siblings' silence immediate tension",
+          "Deckhand need filled + / Staffing problem naturally justifies Tobias's place aboard",
+          "Pell defied + / Wren's refusal gives every ticket sold real stakes",
+          "Jonah's secret meeting - / Urgent six o'clock appointment vanishes without mention here",
+          "Missed funeral + / Blunt accusation seeds the questions Wren now swallows",
+          "Brass key ? / Weighted object goes untouched; thread risks cooling"
+        ],
+        "currentSceneAnalysis": [
+          "6 B / Address Jonah's missed meeting, and let Tobias reveal one unsettling detail about Dad.",
+          "Avoidance as routine + / Opening line establishes conflict through what stays unsaid",
+          "Counting over feeling + / Cash box reveals Wren's defenses while tracking the stakes",
+          "Duffel backstory + / Vivid, compact image makes the old rupture tangible",
+          "Low external pressure - / Easy success and absent Pell let urgency slacken",
+          "Deferred confession - / \"Not tonight\" feels like a familiar withholding device",
+          "Bedroom threshold + / Quiet closing image lands grief without explanation"
+        ],
+        "nextSceneAnalysis": [
+          "7 Arithmetic pays off + / Seventy-thousand goal makes sixty-four feel thrillingly close",
+          "Acceleration clause + / Ten-day deadline shatters the plan built here",
+          "Sibling partnership + / Shared champagne grows from tentative wheelhouse banter",
+          "Dad talk still pending - / Tobias's promised disclosure gets no follow-up or added pressure",
+          "Success provokes Pell + / Cruise momentum becomes the trigger for his retaliation",
+          "Tobias's silence ? / His non-answer may hint at guilt or hidden knowledge"
+        ]
+      }
+    },
+    {
+      "id": "pulse:8 Grounded",
+      "feature": "pulse",
+      "durationMs": 8309,
+      "passed": true,
+      "summary": "Parsed and validated by the production Pulse parser.",
+      "usage": {
+        "inputTokens": 7041,
+        "outputTokens": 929,
+        "totalTokens": 7970,
+        "rawInputTokens": 7041,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "cacheCreation5mInputTokens": 0,
+        "cacheCreation1hInputTokens": 0
+      },
+      "costUSD": 0.046744,
+      "sample": {
+        "previousSceneAnalysis": [
+          "7 Ten-day clock + / Acceleration clause makes the grounding instantly catastrophic",
+          "Hope before the fall + / Wedding triumph sharpens the pain of losing the boat",
+          "Pell's motive established + / His legal ambush makes the anonymous complaint instantly suspicious",
+          "Sibling partnership warms + / Shared champagne earns the trust behind Tobias's confession",
+          "Passenger safety unseeded - / No fumes noticed despite 110 guests aboard for hours",
+          "Father's hidden dealings ? / Dad's note primes later revelations about family debts"
+        ],
+        "currentSceneAnalysis": [
+          "8 B / Have Wren confront Dad's negligence, bridge into the confession, and choose a concrete next step.",
+          "Grounding raises stakes + / Removes Wren's only income with seven days left",
+          "Tobias's confession + / Theft and shame reframe the estrangement with emotional force",
+          "Hands not touching + / Restrained gesture conveys unfinished reconciliation through subtext",
+          "Dad knew the crack - / Carbon monoxide negligence raised, then dropped without Wren reacting",
+          "Abrupt tonal pivot - / Drowning line jumps from sabotage plot to confession",
+          "Passive protagonist - / Wren absorbs blows but makes no active decision"
+        ],
+        "nextSceneAnalysis": [
+          "9 Manifold hope crushed + / Outbid part pays off Dell's search and escalates sabotage",
+          "Confession weaponized + / Wren's \"clean up after you\" exploits Tobias's fresh vulnerability",
+          "Walking away again + / Tobias's exit echoes the decade-old rupture he just explained",
+          "Ledger motif turns + / \"It's your ledger\" turns shared debt into isolation",
+          "Pell's reach strains belief - / Complaint, parts and charters all fall too conveniently",
+          "Unsigned offer ? / Capped pen sustains suspense but delays Wren's decisive choice"
+        ]
+      }
+    },
+    {
+      "id": "summary:5 No Sale",
+      "feature": "summary",
+      "durationMs": 5964,
+      "passed": true,
+      "summary": "Summary 311 words (target 200); Synopsis 31 words (cap 30); both passed the production parsers.",
+      "usage": {
+        "inputTokens": 3879,
+        "outputTokens": 643,
+        "totalTokens": 4522,
+        "rawInputTokens": 3879,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "cacheCreation5mInputTokens": 0,
+        "cacheCreation1hInputTokens": 0
+      },
+      "costUSD": 0.028376000000000002,
+      "sample": {
+        "summary": "At seven in the morning, Wren Halloway telephones Corwin Pell at his Portland office and refuses his offer. Pell says he is not going away and that she does not have the money she owes. Wren replies that he will have it, or most of it, by the thirtieth of June, but that he will not have the pier, and she hangs up. Jonah Marsh, who overheard through the office window, says her father would have done the same. Wren explains her plan to raise the money by running crossings, sunset cruises, and charters seven days a week through June, and lists the skiff and spare outboard as part of it. Jonah says the schedule cannot be run with one deckhand, and offers to work doubles without extra pay until she finds another.\n\nJonah confirms their meeting at the office at six o'clock the next day, after the last run. He says he has something to show her that her father gave him to hold, and tells her not to tell anyone he is coming, including Ada. Wren agrees. She is carrying a brass key in her cardigan pocket. They run four crossings that day. Wren sells eighteen tickets for the first Saturday sunset cruise to a bus tour from Bangor and puts a deckhand wanted sign in the office window.\n\nWhile locking the office at dusk, Wren sees her brother Tobias at the head of the pier with a duffel bag. He is thirty-one, thin, and has a graying beard. He says she left a message, and she answers that he did not call back. He asks whether the sign is serious and offers to work cheaply. Wren, who has rehearsed what to say to him over ten years, tells him he missed the funeral. He acknowledges this and says he is here now. Wren unlocks the office door again.",
+        "synopsis": "Wren rejects Pell's offer, vowing to repay the debt through extra crossings. Jonah offers unpaid doubles and arranges a secret meeting. Estranged brother Tobias returns seeking work; Wren reopens the office."
+      }
+    },
+    {
+      "id": "summary:9 The Papers on the Desk",
+      "feature": "summary",
+      "durationMs": 6143,
+      "passed": true,
+      "summary": "Summary 299 words (target 200); Synopsis 30 words (cap 30); both passed the production parsers.",
+      "usage": {
+        "inputTokens": 3819,
+        "outputTokens": 652,
+        "totalTokens": 4471,
+        "rawInputTokens": 3819,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "cacheCreation5mInputTokens": 0,
+        "cacheCreation1hInputTokens": 0
+      },
+      "costUSD": 0.028316,
+      "sample": {
+        "summary": "Dell locates a manifold on a scrapped ferry in a yard outside Halifax on Thursday, but on Friday the yard sells it to a Portland outfit that called an hour before him and paid triple. He tells Wren by phone, and she hangs up believing she knows who is responsible. The Margaret Ann remains at the pier with a red Coast Guard tag on her wheel. The sunset cruises are cancelled, and both June charters have withdrawn. Wren has sixty-four thousand dollars in the Saltmarsh Savings and Loan, short of the hundred and twenty thousand owed. On Friday evening a courier delivers Corwin Pell's original offer, retyped with one change: forgiveness of the debt now requires her signature before Monday's council vote. A fountain pen is included.\n\nTobias arrives at six with groceries, sees the offer, and objects to her signing. Wren argues that signing would let her walk away clean, keep the house and boat, and operate from the town dock. Tobias replies that she would have no pier, no fuel, and four feet of water at low tide. When he invokes their father, Wren says their father mortgaged the pier, borrowed the money from Pell without telling them, and died, leaving her to clean up the debt as he had left her to clean up after Tobias. Tobias quietly says this is fair, tells her she has things handled, and says she can sign if she wants because it is her ledger. He leaves.\n\nWren watches him walk up Front Street without looking back, as he did ten years ago. She sits at the desk, uncaps Pell's pen, and holds it over the signature line for a long time. She then recaps it, lays it beside the unsigned paper, and cries for the first time since March.",
+        "synopsis": "After losing the manifold to a Portland buyer, Wren receives Pell's revised debt-forgiveness offer. She argues with Tobias, who leaves; she nearly signs, then sets the pen aside and cries."
+      }
+    },
+    {
+      "id": "gossamer:momentum",
+      "feature": "gossamer",
+      "durationMs": 13238,
+      "passed": true,
+      "summary": "All 15 beats scored and validated (12 scenes, 7707 words).",
+      "usage": {
+        "inputTokens": 18547,
+        "outputTokens": 1503,
+        "totalTokens": 20050,
+        "rawInputTokens": 249,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 18298,
+        "cacheCreation5mInputTokens": 0,
+        "cacheCreation1hInputTokens": 18298
+      },
+      "costUSD": 0.17744,
+      "sample": [
+        {
+          "beatName": "Opening Image",
+          "signal": "momentum",
+          "score": 34,
+          "justification": "Wren's predawn vigil in the ferry office is atmospheric and largely static, with only her father's recent drowning and the blank day book pulling forward."
+        },
+        {
+          "beatName": "Theme Stated",
+          "signal": "momentum",
+          "score": 40,
+          "justification": "Ada's paid-versus-owed line and her charge to read all of the ledger plant a quiet question without creating urgency."
+        },
+        {
+          "beatName": "Setup",
+          "signal": "momentum",
+          "score": 58,
+          "justification": "The hidden loan, the June 30 deadline and the Box 14 key turn a quiet ledger search into a chain of pressing questions."
+        }
+      ]
+    },
+    {
+      "id": "inquiry:payoff-abandoned-threads",
+      "feature": "inquiry",
+      "durationMs": 45526,
+      "passed": true,
+      "summary": "Inquiry returned 9 finding(s) over 12 scenes; verdict and refs passed the production result builder. Planted faults found: 3/3.",
+      "plantedFaults": [
+        {
+          "id": "box-14-key",
+          "found": true
+        },
+        {
+          "id": "jonah-vanishes",
+          "found": true
+        },
+        {
+          "id": "death-month",
+          "found": true
+        }
+      ],
+      "usage": {
+        "inputTokens": 20986,
+        "outputTokens": 5728,
+        "totalTokens": 26714,
+        "rawInputTokens": 41,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 20945,
+        "cacheCreation5mInputTokens": 0,
+        "cacheCreation1hInputTokens": 20945
+      },
+      "costUSD": 0.282284,
+      "sample": {
+        "verdict": {
+          "flow": 0.73,
+          "depth": 0.6
+        },
+        "summary": "The debt-and-vote plot compresses well toward the June deadline, but the mystery line loses all pressure after No Sale: Jonah's Friday six o'clock meeting is timed, sworn and repeated, then skipped without comment. The Box 14 key and the question of who was on the boat with Elias stall with it, so the ending releases the financial pressure but not the suspense set up in the opening chapters.",
+        "firstFinding": {
+          "refId": "scn_tw030003",
+          "kind": "loose_end",
+          "headline": "Elias's death is reframed as suspicious, then never investigated or explained",
+          "bullets": [
+            "Jonah says Elias was not alone and that the official account is wrong, which raises a possible-crime question at the heart of the book.",
+            "No later scene identifies the other person, the reason for the trip, or what really happened.",
+            "Wren never follows up, although the claim concerns the father whose choices drive the whole plot."
+          ],
+          "recommendedAction": "Decide what happened on the boat and who was there, then plant one follow-up beat in the middle chapters and a reveal before the council vote; if the mystery is unwanted, cut Jonah's claim here and its follow-up in No Sale.",
+          "subject": "The truth of Elias's death",
+          "related": [],
+          "supportingRefs": [
+            {
+              "refId": "scn_tw020002",
+              "refLabel": "2 The Back Cover.md",
+              "refPath": "The Tidewater Ledger/2 The Back Cover.md",
+              "quote": "And then he had gone out alone into Gullet Sound in the March dark and not come back."
+            }
+          ],
+          "evidenceType": "mixed",
+          "lens": "both",
+          "evidenceQuote": "He wasn't alone on that boat, and it wasn't an accident the way they wrote it down."
+        }
+      }
+    }
+  ]
+}

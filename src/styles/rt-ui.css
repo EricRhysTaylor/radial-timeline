@@ -850,7 +850,8 @@
   cursor: pointer;
 }
 
-.ert-ui.ert-scope--modal .ert-iconBtn {
+.ert-ui.ert-scope--modal .ert-iconBtn,
+.ert-ui a.ert-modal-meta-item {
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
@@ -3223,7 +3224,7 @@
 }
 
 .ert-ui .ert-writing-session-scenes__title {
-  color: var(--ert-text-muted);
+  color: var(--text-muted);
   font-size: var(--font-ui-smaller);
   font-weight: var(--font-semibold);
   letter-spacing: 0.08em;
@@ -4145,11 +4146,10 @@
   font-size: var(--font-ui-smaller);
   font-weight: 500;
   color: var(--text-muted);
-  transition: background var(--ert-transition), border-color var(--ert-transition), color var(--ert-transition);
-  cursor: pointer;
 }
 
-.ert-ui .ert-modal-meta-item:hover {
+/* Only the Manuscript links are actionable. Gossamer and import steps use spans. */
+.ert-ui a.ert-modal-meta-item:hover {
   background: var(--background-modifier-hover);
   border-color: var(--background-modifier-border-hover);
   color: var(--text-normal);

@@ -5,7 +5,7 @@ import { BUILTIN_MODELS } from '../registry/builtinModels';
 
 describe('computeCaps', () => {
     it('gives cloud requests generous output room for thinking-on models while keeping conservative rate limits', () => {
-        const model = BUILTIN_MODELS.find(entry => entry.alias === 'claude-opus-5-5');
+        const model = BUILTIN_MODELS.find(entry => entry.alias === 'claude-opus-5-6');
         expect(model).toBeDefined();
         const caps = computeCaps({
             provider: 'anthropic',
@@ -22,7 +22,7 @@ describe('computeCaps', () => {
 
     it('keeps Gossamer above Gemini 4 Carbon thinking headroom (32,768+) and gives Anthropic whole-book scoring room on attempt 1', () => {
         const geminiCarbon = BUILTIN_MODELS.find(entry => entry.alias === 'gemini-4-carbon')!;
-        const claudeOpus = BUILTIN_MODELS.find(entry => entry.alias === 'claude-opus-5-5')!;
+        const claudeOpus = BUILTIN_MODELS.find(entry => entry.alias === 'claude-opus-5-6')!;
         const googleGossamer = computeCaps({
             provider: 'google',
             model: geminiCarbon,
@@ -49,7 +49,7 @@ describe('computeCaps', () => {
     });
 
     it('forceMaxOutputCeiling lifts a capped output limit to the model ceiling', () => {
-        const model = BUILTIN_MODELS.find(entry => entry.alias === 'claude-opus-5');
+        const model = BUILTIN_MODELS.find(entry => entry.alias === 'claude-opus-5-5');
         expect(model).toBeDefined();
         // The request cap holds Opus output to 64000 — below the
         // 128k model/provider ceiling reachable via forceMaxOutputCeiling.

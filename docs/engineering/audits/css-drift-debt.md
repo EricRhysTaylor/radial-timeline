@@ -1,6 +1,6 @@
 # CSS Drift Debt
 
-Generated: 2026-12-22T22:41:42.210Z
+Generated: 2026-12-22T23:09:09.944Z
 
 Run `node scripts/css-drift-report.mjs` to refresh this list. It includes each source stylesheet under `src/styles` once.
 
@@ -41,7 +41,7 @@ src/styles/briefing.css:790: .ert-briefing-shell { padding: 22px var(--size-4-5)
 ### src/styles/rt-ui.css (2)
 
 ```
-src/styles/rt-ui.css:2353: .ert-ui.ert-scope--settings .ert-ai-local-models-country { padding: 0 var(--ert-pad-cozy) 0 9px }
+src/styles/rt-ui.css:2354: .ert-ui.ert-scope--settings .ert-ai-local-models-country { padding: 0 var(--ert-pad-cozy) 0 9px }
 src/styles/rt-ui.css:7522: .is-mobile .ert-story-navigator input.ert-story-navigator__slider { margin-block: -17px }
 ```
 

@@ -43,7 +43,7 @@ import { buildProviders } from '../providers/provider';
 import { AICache } from './cache';
 import { buildTelemetryEvent, emitTelemetry } from './aiTelemetry';
 import { AIRateLimiter } from './rateLimit';
-import { validateJsonResponse } from './jsonValidator';
+import { validateJsonResponse, type JsonValidationResult } from './jsonValidator';
 import { estimateHeuristicInputTokens, estimateInputTokens, estimateUncertaintyTokens } from '../tokens/inputTokenEstimate';
 import { extractTokenUsage } from '../usage/providerUsage';
 import { costOfCall, costOfFailedCall, type AiCallCost, type AiCallRequests, type AiRunTotals } from '../activity/aiSpend';
@@ -185,6 +185,27 @@ function hitOutputLimit(provider: AIProviderId, execution: ProviderExecutionResu
     return provider === 'google' && Array.isArray(data?.candidates)
         && !asRecord(data.promptFeedback)?.blockReason
         && asRecord(data.candidates[0])?.finishReason === 'MAX_TOKENS';
+}
+
+/**
+ * Checks a JSON answer. Claude Opus 5.6 and Sonnet 5.6 can end with
+ * stop_reason "schema_enforcement_failed": the provider itself says the answer
+ * never matched the schema. That answer is refused even when a matching object
+ * could be cut out of its text.
+ */
+function validateExecutionJson(
+    provider: AIProviderId,
+    execution: ProviderExecutionResult,
+    content: string,
+    schema: AIRunRequest['responseSchema']
+): JsonValidationResult {
+    if (provider === 'anthropic' && asRecord(execution.responseData)?.stop_reason === 'schema_enforcement_failed') {
+        return {
+            ok: false,
+            error: new MalformedJsonError('The provider reported that the answer never matched the response schema.', { provider })
+        };
+    }
+    return validateJsonResponse(content, schema, provider);
 }
 
 function extractAdapterNotes(diagnostics: unknown): string[] {
@@ -1331,7 +1352,7 @@ export class AIClient {
         }
 
         if (request.returnType === 'json') {
-            const validation = validateJsonResponse(execution.content, request.responseSchema, provider);
+            const validation = validateExecutionJson(provider, execution, execution.content, request.responseSchema);
             const validationNotes = validation.normalizationWarnings ?? [];
             if (!validation.ok) {
                 let jsonRetryAttempts = 0;
@@ -1368,7 +1389,7 @@ export class AIClient {
                     if (retry.aiStatus !== 'success') failedRetry = retry;
                     if (retry.aiStatus === 'success' && retry.content) {
                         recordResolvedAlias(retry.aiModelRequested, retry.aiModelResolved);
-                        const retryValidation = validateJsonResponse(retry.content, request.responseSchema, provider);
+                        const retryValidation = validateExecutionJson(provider, retry, retry.content, request.responseSchema);
                         const retryValidationNotes = retryValidation.normalizationWarnings ?? [];
                         if (retryValidation.ok) {
                             const acceptedRetryContent = retryValidation.normalizedRaw ?? retry.content;

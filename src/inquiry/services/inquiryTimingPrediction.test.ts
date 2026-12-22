@@ -10,7 +10,7 @@ import {
 } from './inquiryTimingPrediction';
 import type { InquiryTimingHistory, InquiryTimingHistoryEntry } from '../../types/settings';
 
-const KEY = 'anthropic::claude-sonnet-5-5';
+const KEY = 'anthropic::claude-sonnet-5-6';
 
 const observation = (passDurationMs: number): InquiryTimingHistoryEntry => ({
     schemaVersion: 3,

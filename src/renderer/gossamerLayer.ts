@@ -2,7 +2,8 @@
  * Gossamer SVG layer helper
  */
 import type { TimelineItem } from '../types';
-import { GossamerRun, extractPresentBeatScores, extractBeatOrder } from '../utils/gossamer';
+import { extractBeatOrder, type GossamerBeat } from '../utils/gossamer';
+import { isBeatNote, type PluginRendererFacade } from '../utils/sceneHelpers';
 import { getMostAdvancedStageColor, lightenColor, getRunColorWithSaturation } from '../utils/colour';
 import { escapeXml } from '../utils/svg';
 import { safeCssColor } from '../utils/cssColorSafety';
@@ -12,11 +13,6 @@ export interface PolarConfig {
   outerRadius: number;
 }
 
-// Helper to get CSS variable value
-function getCSSVar(varName: string, fallback: string): string {
-  return getComputedStyle(activeDocument.documentElement).getPropertyValue(varName).trim() || fallback;
-}
-
 // Helper to map score [0..100] into a band near the outer ring
 function mapScoreToRadius(score: number, inner: number, outer: number): number {
   // Linear map: 0 -> inner, 100 -> outer
@@ -24,75 +20,53 @@ function mapScoreToRadius(score: number, inner: number, outer: number): number {
   return inner + (clamped / 100) * (outer - inner);
 }
 
-export interface BeatSliceInfo {
-  startAngle: number;
-  endAngle: number;
-  innerR: number;
-  outerR: number;
-}
+type GossamerSource = Pick<PluginRendererFacade,
+  '_gossamerLastRun' | '_gossamerHistoricalRuns' | '_gossamerHasAnyScores' | '_beatAngles' | '_beatSlices'
+> & { settings: Pick<PluginRendererFacade['settings'], 'publishStageColors'> };
 
 export function renderGossamerLayer(
+  doc: Document,
   scenes: TimelineItem[],
-  run: GossamerRun | null | undefined,
+  source: GossamerSource,
   polar: PolarConfig,
-  anglesByBeat?: Map<string, number>,
-  beatPathByName?: Map<string, string>,
-  overlayRuns?: Array<{ label?: string; points: { beat: string; score: number }[]; color?: string; stage?: string; runIndex?: number }>,
-  minBand?: { min: { beat: string; score: number }[]; max: { beat: string; score: number }[] },
-  spokeEndRadius?: number,
-  publishStageColorByBeat?: Map<string, string>,
-  beatSlicesByName?: Map<string, BeatSliceInfo>,
-  publishStageColors?: Record<string, string>,
-  hasAnyScores: boolean = false // If false, use simplified view with no red zeros
+  spokeEndRadius?: number
 ): string {
+  const run = source._gossamerLastRun;
   if (!run) return '';
-  
-  // Build a map of beat statuses for rendering (use exact beat names)
-  const beatStatusMap = new Map(run.beats.map(b => [b.beat, b.status]));
-  
+  const beatOrder = extractBeatOrder(scenes, run.meta?.model);
+  if (!beatOrder.length) return '';
 
-  const defaultColor = getCSSVar('--rt-gossamer-default-color', '#7a7a7a');
-  // Stage colours come from settings and are written into SVG attributes below.
+  // Resolve this wheel's palette once per draw, including when another window has focus.
+  const style = doc.defaultView?.getComputedStyle(doc.documentElement);
+  const token = (name: string, fallback: string) => style?.getPropertyValue(name).trim() || fallback;
+  const { publishStageColors } = source.settings;
   const projectStageColor = safeCssColor(
-    publishStageColors
-      ? getMostAdvancedStageColor(scenes, publishStageColors)
-      : Array.from(publishStageColorByBeat?.values() || [])[0],
-    defaultColor
+    getMostAdvancedStageColor(scenes, publishStageColors),
+    token('--rt-gossamer-default-color', '#7a7a7a')
   );
+  const { innerRadius, outerRadius } = polar;
+  const { _gossamerHistoricalRuns: overlayRuns = [], _gossamerHasAnyScores: hasAnyScores, _beatSlices: beatSlicesByName } = source;
+  const localAngles = new Map(source._beatAngles);
+  beatOrder.forEach((name, index) => {
+    if (!source._beatAngles?.has(name)) localAngles.set(name, -Math.PI / 2 + index / beatOrder.length * 2 * Math.PI);
+  });
 
-  // Get selected beat model from plugin settings (passed through run meta if needed)
-  const selectedBeatModel = run?.meta?.model;
-  
-  // Extract dynamic beat order from story beat notes (itemType: Beat)
-  const beatOrder = extractBeatOrder(scenes, selectedBeatModel);
-  if (!beatOrder.length) {
-    return '';
+  const beatPathByName = new Map<string, string>();
+  for (const scene of scenes) {
+    if (isBeatNote(scene) && scene.title && scene.path) {
+      beatPathByName.set(scene.title.replace(/^\s*\d+(?:\.\d+)?\s+/, '').trim(), scene.path);
+    }
   }
 
-  // Build angles map with fallback, then override with provided values from rendered plot beats
-  const localAngles = (() => {
-    const m = new Map<string, number>();
-    // Fallback: equally-spaced angles if no rendered angles provided
-    const fallbackAngles: number[] = beatOrder.map((_, i) => -Math.PI / 2 + (i / beatOrder.length) * 2 * Math.PI);
-    beatOrder.forEach((name, idx) => m.set(name, fallbackAngles[idx]));
-    
-    // Override with actual rendered plot beat positions for perfect alignment
-    if (anglesByBeat) {
-      anglesByBeat.forEach((val, key) => {
-        m.set(key, val);
-      });
-    }
-    return m;
-  })();
+  // Duplicate titles retain the first range, last status and last present numeric score.
+  const byName = new Map<string, Pick<GossamerBeat, 'status' | 'range' | 'score'>>();
+  for (const beat of run.beats) {
+    const entry = byName.get(beat.beat) ?? { range: beat.range, status: beat.status };
+    entry.status = beat.status;
+    if (beat.status === 'present' && typeof beat.score === 'number') entry.score = beat.score;
+    byName.set(beat.beat, entry);
+  }
 
-  // Build contiguous segments from present beats with numeric scores for bezier lines
-  const present = extractPresentBeatScores(run);
-
-  const { innerRadius, outerRadius } = polar;
-
-  // Build score map for beats that have scores
-  const nameToScore = new Map(present.map(p => [p.beat, p.score]));
-  
   const segments: string[] = [];
   let current: { x: number; y: number }[] = [];
   const scoreTexts: string[] = [];
@@ -104,13 +78,9 @@ export function renderGossamerLayer(
     const angle = localAngles.get(name);
     if (typeof angle !== 'number') return; // Need angle to render anything
     
-    // Get the specific color for this beat, with a fallback
-    const beatColor = projectStageColor;
-    
-    const score = nameToScore.get(name);
-    const beatData = run.beats.find(b => b.beat === name);
-    const beatStatus = beatStatusMap.get(name);
-    
+    const beatData = byName.get(name);
+    const score = beatData?.score;
+
     // ALWAYS render spoke and outline if we have the beat and angle
     const spokeEnd = spokeEndRadius ?? outerRadius;
     const sx1 = innerRadius * Math.cos(angle);
@@ -119,14 +89,14 @@ export function renderGossamerLayer(
     const sy2 = spokeEnd * Math.sin(angle);
     
     // Base spoke: render with beat-specific or most advanced color
-    spokes.push(`<line class="rt-gossamer-spoke" data-beat="${escapeXml(name)}" x1="${fmt(sx1)}" y1="${fmt(sy1)}" x2="${fmt(sx2)}" y2="${fmt(sy2)}" stroke="${beatColor}"/>`);
+    spokes.push(`<line class="rt-gossamer-spoke" data-beat="${escapeXml(name)}" x1="${fmt(sx1)}" y1="${fmt(sy1)}" x2="${fmt(sx2)}" y2="${fmt(sy2)}" stroke="${projectStageColor}"/>`);
     
     // ALWAYS render beat slice outline if we have slice info
     if (beatSlicesByName) {
       const sliceInfo = beatSlicesByName.get(name);
       if (sliceInfo) {
         const arcPath = buildCellArcPath(sliceInfo.innerR, sliceInfo.outerR, sliceInfo.startAngle, sliceInfo.endAngle);
-        beatOutlines.push(`<path class="rt-gossamer-beat-outline" d="${arcPath}" stroke="${beatColor}" data-beat="${escapeXml(name)}"/>`);
+        beatOutlines.push(`<path class="rt-gossamer-beat-outline" d="${arcPath}" stroke="${projectStageColor}" data-beat="${escapeXml(name)}"/>`);
       }
     }
     
@@ -142,8 +112,7 @@ export function renderGossamerLayer(
       const rangeMaxY = maxRadius * Math.sin(angle);
       
       // Draw ideal range segment (between min and max)
-      const idealRangeWidth = getCSSVar('--rt-gossamer-ideal-range-width', '6px');
-      spokes.push(`<line class="rt-gossamer-ideal-range" data-beat="${escapeXml(name)}" x1="${fmt(rangeMinX)}" y1="${fmt(rangeMinY)}" x2="${fmt(rangeMaxX)}" y2="${fmt(rangeMaxY)}" stroke="${beatColor}" stroke-width="${idealRangeWidth}"/>`);
+      spokes.push(`<line class="rt-gossamer-ideal-range" data-beat="${escapeXml(name)}" x1="${fmt(rangeMinX)}" y1="${fmt(rangeMinY)}" x2="${fmt(rangeMaxX)}" y2="${fmt(rangeMaxY)}" stroke="${projectStageColor}"/>`);
       
       // Range boundary text values
       rangeSquares.push(`<text class="rt-gossamer-range-value" data-beat="${escapeXml(name)}" x="${fmt(rangeMinX)}" y="${fmt(rangeMinY + 1)}">${range.min}</text>`);
@@ -153,7 +122,7 @@ export function renderGossamerLayer(
     // Render SCORE TEXT if score exists OR if it's missing in sequence (show as 0 in red)
     // Only show red zeros if we have ANY scores in the system (hasAnyScores = true)
     // If no scores exist yet, use simplified view with no score indicators
-    const isMissingInSequence = beatStatus === 'outlineOnly';
+    const isMissingInSequence = beatData?.status === 'outlineOnly';
     const displayScore = typeof score === 'number' ? score : (isMissingInSequence && hasAnyScores ? 0 : null);
     
     if (displayScore !== null) {
@@ -163,7 +132,7 @@ export function renderGossamerLayer(
       
       current.push({ x, y });
       
-      const path = beatPathByName?.get(name) || '';
+      const path = beatPathByName.get(name) || '';
       const encodedPath = path ? encodeURIComponent(path) : '';
       const data = `data-beat="${escapeXml(name)}" data-score="${String(displayScore)}"${encodedPath ? ` data-path="${escapeXml(encodedPath)}"` : ''}${run?.meta?.label ? ` data-label="${escapeXml(run.meta.label)}"` : ''}`;
       
@@ -173,7 +142,7 @@ export function renderGossamerLayer(
       // Range deviation segment if range exists and we have a real score (not missing)
       if (beatData?.range && typeof score === 'number') {
         const range = beatData.range;
-        const scoreRadius = mapScoreToRadius(score, innerRadius, outerRadius);
+        const scoreRadius = r;
         
         const isInRange = score >= range.min && score <= range.max;
         const isBelowRange = score < range.min;
@@ -234,25 +203,19 @@ export function renderGossamerLayer(
   // Strategy: Sample the ACTUAL bezier curves of all runs at many points,
   // then compute min/max radius at each sample. This ensures the envelope
   // perfectly follows the rendered curves, even at crossovers.
+  // Reuse the same coordinates for the envelope, historical curves and dots.
+  const histories = overlayRuns.map(run => toPoints(run.points, localAngles, innerRadius, outerRadius));
   let bandSvg = '';
-  if (overlayRuns && overlayRuns.length > 0) {
+  if (histories.length) {
     // Collect all runs (current + historical)
     const allRunPoints: Array<{ x: number; y: number }[]> = [];
     
     // Current run points
-    const currentPts = current.map(pt => ({ x: pt.x, y: pt.y }));
-    if (currentPts.length >= 2) {
-      allRunPoints.push(currentPts);
+    if (current.length >= 2) allRunPoints.push(current);
+    for (const points of histories) {
+      if (points.length >= 2) allRunPoints.push(points);
     }
-    
-    // Historical run points
-    overlayRuns.forEach(ov => {
-      const pts = toPoints(ov.points, localAngles, innerRadius, outerRadius);
-      if (pts.length >= 2) {
-        allRunPoints.push(pts);
-      }
-    });
-    
+
     if (allRunPoints.length >= 1) {
       // Sample each run's bezier at many intermediate points
       const samplesPerSegment = 5;
@@ -307,7 +270,7 @@ export function renderGossamerLayer(
           }
           bandPath += ' Z';
           
-          const bandOpacity = getCSSVar('--rt-gossamer-band-opacity', '0.5');
+          const bandOpacity = token('--rt-gossamer-band-opacity', '0.5');
           const lightColor = lightenColor(projectStageColor, 70);
           
           bandSvg = `<path class="rt-gossamer-band" d="${bandPath}" fill="${lightColor}" fill-opacity="${bandOpacity}"/>`;
@@ -316,76 +279,38 @@ export function renderGossamerLayer(
     }
   }
 
-  // Optional historical runs (rendered in reverse order: oldest to newest, so newest is on top)
+  // Optional historical runs (rendered in reverse order)
   const overlayPathsWithColors: Array<{ path: string; color: string }> = [];
   const overlayDots: string[] = [];
   
-  if (overlayRuns && overlayRuns.length > 0) {
-    // Calculate stage-based colors with saturation gradients
-    // Group runs by stage to determine position within each stage
-    const runsByStage = new Map<string, number[]>();
-    overlayRuns.forEach((ov, idx) => {
-      const stage = ov.stage || 'unknown';
-      if (!runsByStage.has(stage)) {
-        runsByStage.set(stage, []);
-      }
-      runsByStage.get(stage)!.push(idx);
+  if (overlayRuns.length) {
+    const historicalColor = token('--rt-color-muted-gray', '#c0c0c0');
+    const historicalDotRadius = token('--rt-gossamer-dot-historical', '5');
+    const errorColor = token('--rt-gossamer-error-color', '#ff4444');
+    // Assign saturation in chronological order, even when stages are interleaved.
+    const stageCounts = new Map<string, number>();
+    const positions = overlayRuns.map(({ stage }) => {
+      if (!stage) return 0;
+      const position = stageCounts.get(stage) ?? 0;
+      stageCounts.set(stage, position + 1);
+      return position;
     });
-    
-    // Calculate color for each run based on stage and position
-    const runColors = overlayRuns.map((ov, idx) => {
-      const historicalColor = getCSSVar('--rt-color-muted-gray', '#c0c0c0');
-      
-      // If no stage info or no publishStageColors, use legacy gray
-      if (!ov.stage || !publishStageColors) {
-        return ov.color || historicalColor;
+
+    // Preserve the stacking order of the runs.
+    for (let i = histories.length - 1; i >= 0; i--) {
+      const points = histories[i];
+      const { stage } = overlayRuns[i];
+      const color = stage && publishStageColors[stage]
+        ? safeCssColor(getRunColorWithSaturation(publishStageColors[stage], positions[i], stageCounts.get(stage) ?? 1), historicalColor)
+        : historicalColor;
+      if (points.length >= 2) overlayPathsWithColors.push({ path: buildBezierPath(points), color });
+      for (const { x, y, beat, score } of points) {
+        const dotColor = score === 0 ? errorColor : color;
+        overlayDots.push(`<circle class="rt-gossamer-dot-historical" cx="${fmt(x)}" cy="${fmt(y)}" r="${historicalDotRadius}" fill="${dotColor}" data-beat="${escapeXml(beat)}" pointer-events="none"/>`);
       }
-      
-      // Get the base color for this stage
-      const stageColor = publishStageColors[ov.stage];
-      if (!stageColor) {
-        return ov.color || historicalColor;
-      }
-      
-      // Get position within this stage's runs
-      const stageRuns = runsByStage.get(ov.stage) || [idx];
-      const positionInStage = stageRuns.indexOf(idx);
-      const totalInStage = stageRuns.length;
-      
-      // Apply saturation gradient (older = less saturated, newer = more saturated)
-      return safeCssColor(getRunColorWithSaturation(stageColor, positionInStage, totalInStage), historicalColor);
-    });
-    
-    // Reverse to draw oldest first (bottom layer)
-    [...overlayRuns].reverse().forEach((ov, reversedIdx) => {
-      const originalIdx = overlayRuns.length - 1 - reversedIdx;
-      const runColor = runColors[originalIdx];
-      
-      const path = buildOverlayPath(ov.points, localAngles, innerRadius, outerRadius);
-      if (path) {
-        overlayPathsWithColors.push({
-          path,
-          color: runColor
-        });
-      }
-      
-      // Add dots for historical runs (red if score is 0, stage color if score > 0)
-      const historicalDotRadius = getCSSVar('--rt-gossamer-dot-historical', '5');
-      ov.points.forEach(point => {
-        const angle = localAngles.get(point.beat);
-        if (typeof angle === 'number') {
-          const r = mapScoreToRadius(point.score, innerRadius, outerRadius);
-          const x = r * Math.cos(angle);
-          const y = r * Math.sin(angle);
-          const errorColor = getCSSVar('--rt-gossamer-error-color', '#ff4444');
-          const dotColor = point.score === 0 ? errorColor : runColor;
-          // Historical dots: use CSS variable for size
-          overlayDots.push(`<circle class="rt-gossamer-dot-historical" cx="${fmt(x)}" cy="${fmt(y)}" r="${historicalDotRadius}" fill="${dotColor}" data-beat="${escapeXml(point.beat)}" pointer-events="none"/>`);
-        }
-      });
-    });
+    }
   }
-  
+
   const overlaySvg = overlayPathsWithColors
     .map(({ path, color }) => `<path class="rt-gossamer-line rt-gossamer-overlay" d="${path}" stroke="${color}"/>`)
     .join('');
@@ -621,21 +546,15 @@ function sampleBezierCurve(points: { x: number; y: number }[], samplesPerSegment
 
 function fmt(n: number): string { return n.toFixed(6).replace(/\.0+$/, ''); }
 
-function toPoints(series: { beat: string; score: number }[], angles: Map<string, number>, inner: number, outer: number): { x: number; y: number }[] {
-  const pts: { x: number; y: number }[] = [];
-  series.forEach(p => {
-    const a = angles.get(p.beat);
-    if (typeof a !== 'number') return;
-    const r = mapScoreToRadius(p.score, inner, outer);
-    pts.push({ x: r * Math.cos(a), y: r * Math.sin(a) });
-  });
-  return pts;
-}
-
-function buildOverlayPath(points: { beat: string; score: number }[], angles: Map<string, number>, inner: number, outer: number): string | null {
-  const pts = toPoints(points, angles, inner, outer);
-  if (pts.length < 2) return null;
-  return buildBezierPath(pts, true);
+function toPoints(series: { beat: string; score: number }[], angles: Map<string, number>, inner: number, outer: number) {
+  const points = [];
+  for (const { beat, score } of series) {
+    const angle = angles.get(beat);
+    if (angle === undefined) continue;
+    const radius = mapScoreToRadius(score, inner, outer);
+    points.push({ beat, score, x: radius * Math.cos(angle), y: radius * Math.sin(angle) });
+  }
+  return points;
 }
 
 // Helper to build arc path for beat slices

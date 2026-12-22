@@ -26,17 +26,17 @@ describe('resolveInquiryEngine', () => {
 
         expect(resolved.provider).toBe('anthropic');
         expect(resolved.blocked).toBeUndefined();
-        expect(resolved.modelId).toBe('claude-opus-5-5');
-        expect(resolved.modelAlias).toBe('claude-opus-5-5');
+        expect(resolved.modelId).toBe('claude-opus-5-6');
+        expect(resolved.modelAlias).toBe('claude-opus-5-6');
     });
 
-    it('resolves pinned Anthropic Opus 5 (continuity) when explicitly selected', () => {
+    it('resolves pinned Anthropic Opus 5.5 (continuity) when explicitly selected', () => {
         const plugin = {
             settings: {
                 aiSettings: {
                     ...buildDefaultAiSettings(),
                     provider: 'anthropic',
-                    modelPolicy: { type: 'pinned', pinnedAlias: 'claude-opus-5' },
+                    modelPolicy: { type: 'pinned', pinnedAlias: 'claude-opus-5-5' },
                     credentials: {
                         ...buildDefaultAiSettings().credentials,
                         anthropicSecretId: 'rt.anthropic.test'
@@ -50,8 +50,8 @@ describe('resolveInquiryEngine', () => {
 
         expect(resolved.provider).toBe('anthropic');
         expect(resolved.blocked).toBeUndefined();
-        expect(resolved.modelId).toBe('claude-opus-5');
-        expect(resolved.modelAlias).toBe('claude-opus-5');
+        expect(resolved.modelId).toBe('claude-opus-5-5');
+        expect(resolved.modelAlias).toBe('claude-opus-5-5');
     });
 
     it('runs Inquiry on a pinned Haiku 5.5, which passed Inquiry certification, never on Opus', () => {

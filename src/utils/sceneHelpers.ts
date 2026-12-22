@@ -6,7 +6,7 @@
 import type { TimelineItem } from '../types';
 import type { CompletionEstimate } from '../services/TimelineMetricsService';
 import type { BookProfile, ChronologueBackdropMicroRing, ReadabilityScale } from '../types/settings';
-import type { GossamerHistoricalRunOverlay, GossamerMinMaxBand, GossamerRun } from './gossamer';
+import type { GossamerHistoricalRunOverlay, GossamerRun } from './gossamer';
 import { parseWhenField } from './date';
 import { sceneMoment } from './timeZones';
 import { compareNatural, comparePrefixTokens, extractPrefixToken } from './prefixOrder';
@@ -266,8 +266,6 @@ export interface PluginRendererFacade {
     _gossamerLastRun?: GossamerRun | null;
     /** Historical Gossamer run overlays; set by GossamerCommands. */
     _gossamerHistoricalRuns?: GossamerHistoricalRunOverlay[];
-    /** Min/max confidence band across Gossamer runs; set by GossamerCommands. */
-    _gossamerMinMax?: GossamerMinMaxBand | null;
     /** Whether any Gossamer scores exist for the active signal; set by GossamerCommands. */
     _gossamerHasAnyScores?: boolean;
     /** Minimal workspace access used to detect Gossamer mode across timeline views. */

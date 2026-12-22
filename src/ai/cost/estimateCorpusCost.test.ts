@@ -24,18 +24,18 @@ describe('estimateCorpusCost', () => {
         expect(cost?.totalCostUSD).toBeCloseTo(individual.reduce((total, part) => total + (part?.totalCostUSD ?? 0), 0), 8);
     });
 
-    it('anchor: claude-opus-5 no-cache cost matches input × inputPer1M + output × outputPer1M', () => {
-        // 200k input × $5/M + 10k output × $25/M = $1.00 + $0.25 = $1.25.
+    it('anchor: claude-opus-5-5 no-cache cost matches input × inputPer1M + output × outputPer1M', () => {
+        // 200k input × $4/M + 10k output × $20/M = $0.80 + $0.20 = $1.00.
         const result = estimateCorpusCost(
             'anthropic',
-            'claude-opus-5',
+            'claude-opus-5-5',
             200_000,
             10_000,
             1,
             { cacheReuseRatio: 0 }
         );
         expect(result.cacheReuseRatio).toBe(0);
-        expect(result.freshCostUSD).toBeCloseTo(1.25, 6);
+        expect(result.freshCostUSD).toBeCloseTo(1, 6);
         // At reuse=0, cached and fresh paths produce the same number.
         expect(result.cachedCostUSD).toBeCloseTo(result.freshCostUSD, 6);
         expect(result.effectiveCostUSD).toBeCloseTo(result.cachedCostUSD!, 6);
@@ -44,7 +44,7 @@ describe('estimateCorpusCost', () => {
     it('partial cache reuse: cached cost is lower than fresh cost', () => {
         const result = estimateCorpusCost(
             'anthropic',
-            'claude-opus-5',
+            'claude-opus-5-5',
             200_000,
             10_000,
             1,
@@ -57,7 +57,7 @@ describe('estimateCorpusCost', () => {
     it('full cache reuse: cached < fresh and neither goes negative', () => {
         const result = estimateCorpusCost(
             'anthropic',
-            'claude-opus-5',
+            'claude-opus-5-5',
             200_000,
             10_000,
             1,
@@ -72,7 +72,7 @@ describe('estimateCorpusCost', () => {
     it('multi-pass uses the explicit default cache reuse ratio (0.5)', () => {
         const result = estimateCorpusCost(
             'anthropic',
-            'claude-opus-5',
+            'claude-opus-5-5',
             400_000,
             20_000,
             3
@@ -85,7 +85,7 @@ describe('estimateCorpusCost', () => {
     it('output-heavy estimates stay non-negative and cached <= fresh', () => {
         const result = estimateCorpusCost(
             'anthropic',
-            'claude-opus-5',
+            'claude-opus-5-5',
             20_000,
             120_000,
             1
@@ -100,7 +100,7 @@ describe('estimateCorpusCost', () => {
         // tiers the longer one should be costlier per-token.
         const atThreshold = estimateCorpusCost(
             'anthropic',
-            'claude-opus-5',
+            'claude-opus-5-5',
             200_000,
             10_000,
             1,
@@ -108,7 +108,7 @@ describe('estimateCorpusCost', () => {
         );
         const aboveThreshold = estimateCorpusCost(
             'anthropic',
-            'claude-opus-5',
+            'claude-opus-5-5',
             250_000,
             10_000,
             1,
@@ -226,7 +226,7 @@ describe('estimateCorpusCost', () => {
     it('cacheWriteTtl=5m (default) produces a lower priming-pass cost than 1h', () => {
         const fiveMinute = estimateCorpusCost(
             'anthropic',
-            'claude-opus-5',
+            'claude-opus-5-5',
             200_000,
             10_000,
             1,
@@ -234,7 +234,7 @@ describe('estimateCorpusCost', () => {
         );
         const oneHour = estimateCorpusCost(
             'anthropic',
-            'claude-opus-5',
+            'claude-opus-5-5',
             200_000,
             10_000,
             1,
@@ -248,7 +248,7 @@ describe('estimateCorpusCost', () => {
         // estimate is materially low. This pins that the gap exists.
         const fiveMinute = estimateCorpusCost(
             'anthropic',
-            'claude-opus-5',
+            'claude-opus-5-5',
             300_000,
             3_500,
             1,
@@ -256,7 +256,7 @@ describe('estimateCorpusCost', () => {
         );
         const oneHour = estimateCorpusCost(
             'anthropic',
-            'claude-opus-5',
+            'claude-opus-5-5',
             300_000,
             3_500,
             1,
@@ -322,13 +322,13 @@ describe('estimateCorpusCost never substitutes one cache-write TTL rate for anot
     });
 
     it('prices creation tokens with no per-TTL split at the TTL the run requested, and not at all without one', () => {
-        const pricing = getActivePricingTable().anthropic['claude-opus-5'];
+        const pricing = getActivePricingTable().anthropic['claude-opus-5-5'];
         const usage = { inputTokens: 10_000, outputTokens: 100, rawInputTokens: 0, cacheReadInputTokens: 0, cacheCreationInputTokens: 10_000 };
-        expect(estimateUsageCost('anthropic', 'claude-opus-5', usage)?.cacheCreationCostUSD).toBeUndefined();
-        expect(estimateUsageCost('anthropic', 'claude-opus-5', usage)?.totalCostUSD).toBeUndefined();
-        expect(estimateUsageCost('anthropic', 'claude-opus-5', usage, undefined, '1h')?.cacheCreationCostUSD)
+        expect(estimateUsageCost('anthropic', 'claude-opus-5-5', usage)?.cacheCreationCostUSD).toBeUndefined();
+        expect(estimateUsageCost('anthropic', 'claude-opus-5-5', usage)?.totalCostUSD).toBeUndefined();
+        expect(estimateUsageCost('anthropic', 'claude-opus-5-5', usage, undefined, '1h')?.cacheCreationCostUSD)
             .toBeCloseTo(0.01 * (pricing.cacheWrite1hPer1M as number), 10);
-        expect(estimateUsageCost('anthropic', 'claude-opus-5', usage, undefined, '5m')?.cacheCreationCostUSD)
+        expect(estimateUsageCost('anthropic', 'claude-opus-5-5', usage, undefined, '5m')?.cacheCreationCostUSD)
             .toBeCloseTo(0.01 * (pricing.cacheWrite5mPer1M as number), 10);
         // Requested TTL with no rate in the table is still unavailable.
         installFiveMinuteOnlyPricing();
@@ -340,9 +340,9 @@ describe('estimateOmnibusCostRange', () => {
     afterEach(() => resetPricingToBuiltin());
 
     it('matches the corpus-cost rate rules exactly: write once at the TTL rate, read N-1 times', () => {
-        const pricing = getActivePricingTable().anthropic['claude-opus-5'];
+        const pricing = getActivePricingTable().anthropic['claude-opus-5-5'];
         const range = estimateOmnibusCostRange({
-            provider: 'anthropic', modelId: 'claude-opus-5',
+            provider: 'anthropic', modelId: 'claude-opus-5-5',
             corpusInputTokens: 100_000, expectedOutputTokensPerQuestion: 2_000, questionCount: 6,
             cacheWriteTtl: '1h'
         });
@@ -353,7 +353,7 @@ describe('estimateOmnibusCostRange', () => {
     });
 
     it('prices question 1 as a cache read when the cache is already warm', () => {
-        const base = { provider: 'anthropic' as const, modelId: 'claude-opus-5', corpusInputTokens: 100_000, expectedOutputTokensPerQuestion: 2_000, questionCount: 6, cacheWriteTtl: '1h' as const };
+        const base = { provider: 'anthropic' as const, modelId: 'claude-opus-5-5', corpusInputTokens: 100_000, expectedOutputTokensPerQuestion: 2_000, questionCount: 6, cacheWriteTtl: '1h' as const };
         const cold = estimateOmnibusCostRange(base);
         const warm = estimateOmnibusCostRange({ ...base, cacheAlreadyWarm: true });
         expect(warm.uncachedUSD).toBe(cold.uncachedUSD);

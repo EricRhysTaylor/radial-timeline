@@ -75,9 +75,9 @@ describe('the model the author chose, and its feature certification', () => {
     });
 
     it.each([
-        ['SummaryRefresh', 'Summary refresh', 'Claude Sonnet 5.5'],
-        ['RuntimeAI', 'Runtime estimates', 'Claude Sonnet 5.5'],
-        ['TimelineAuditAI', 'Timeline audit', 'Claude Sonnet 5.5']
+        ['SummaryRefresh', 'Summary refresh', 'Claude Sonnet 5.6'],
+        ['RuntimeAI', 'Runtime estimates', 'Claude Sonnet 5.6'],
+        ['TimelineAuditAI', 'Timeline audit', 'Claude Sonnet 5.6']
     ] as const)('%s with Haiku 5.5 sends nothing and says it isn’t certified', async (feature, name, alternative) => {
         const result = await new AIClient(makePlugin()).run({
             ...gossamer, feature, requiredCapabilities: featureRequiredCapabilities(feature)
@@ -91,7 +91,7 @@ describe('the model the author chose, and its feature certification', () => {
     it('the setup check lets Gossamer begin on Haiku and stops Summary, by name', async () => {
         expect(await aiSetupProblem(makePlugin(), 'Gossamer')).toBeNull();
         expect(await aiSetupProblem(makePlugin(), 'SummaryRefresh'))
-            .toBe('Claude Haiku 5.5 isn’t certified for Summary refresh yet. Choose a model that is, such as Claude Sonnet 5.5, in AI settings.');
+            .toBe('Claude Haiku 5.5 isn’t certified for Summary refresh yet. Choose a model that is, such as Claude Sonnet 5.6, in AI settings.');
         expect(await aiSetupProblem(makePlugin('claude-opus-5-5'), 'Gossamer')).toBeNull();
     });
 

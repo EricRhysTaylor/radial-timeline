@@ -186,6 +186,19 @@ describe('Claude Fable 5 always-on-thinking request shape', () => {
         expect(result.error).toContain('30-day data retention');
     });
 
+    it.each([['claude-opus-5-6', true], ['claude-opus-5-5', false], ['claude-sonnet-5-6', false]])('gives the retention hint only where the model needs 30-day retention: %s', async (modelId, hinted) => {
+        mockedRequestUrl.mockResolvedValue({
+            status: 400,
+            text: '',
+            json: { type: 'error', error: { type: 'invalid_request_error', message: 'Your credit balance is too low.' } }
+        } as never);
+
+        const result = await callAnthropicApi('test-key', modelId, null, 'Hi', 4000, true);
+        expect(result.success).toBe(false);
+        expect(result.error?.includes('30-day data retention')).toBe(hinted);
+        expect(result.error?.includes('Claude Opus 5.5 works with zero data retention')).toBe(hinted);
+    });
+
     it('does NOT add the retention hint when the 400 names a concrete parameter problem', async () => {
         mockedRequestUrl.mockResolvedValue({
             status: 400,
@@ -198,7 +211,7 @@ describe('Claude Fable 5 always-on-thinking request shape', () => {
     });
 });
 
-describe('Claude Opus 5 thinking-defaults-on request shape', () => {
+describe('Claude Haiku 5.5 thinking-defaults-on request shape', () => {
     const SCHEMA = {
         type: 'object',
         properties: { answer: { type: 'string' } },
@@ -211,10 +224,10 @@ describe('Claude Opus 5 thinking-defaults-on request shape', () => {
     });
 
     it('keeps the forced tool + tool_choice structured path but explicitly disables thinking', async () => {
-        // Opus 5 runs adaptive thinking when the `thinking` field is omitted —
+        // Haiku 5.5 runs adaptive thinking when the `thinking` field is omitted —
         // the opposite of 4.8. The forced-tool structured path depends on
         // thinking being off, so the adapter must emit thinking:{type:'disabled'}
-        // (accepted at the default effort `high`) instead of omitting the field.
+        // (accepted at effort `high` or below) instead of omitting the field.
         mockedRequestUrl.mockResolvedValue({
             status: 200,
             text: '',
@@ -226,7 +239,7 @@ describe('Claude Opus 5 thinking-defaults-on request shape', () => {
 
         await callAnthropicApi(
             'test-key',
-            'claude-opus-5',
+            'claude-haiku-5-5',
             'System rules',
             'Return JSON.',
             4000,
@@ -250,7 +263,7 @@ describe('Claude Opus 5 thinking-defaults-on request shape', () => {
     it('explicitly disables thinking on budget-less prose requests', async () => {
         mockTextResponse('done', { stop_reason: 'end_turn' });
 
-        await callAnthropicApi('test-key', 'claude-opus-5', null, 'Hi', 4000, true);
+        await callAnthropicApi('test-key', 'claude-haiku-5-5', null, 'Hi', 4000, true);
 
         const body = lastRequestBody();
         expect(body.thinking).toEqual({ type: 'disabled' });
@@ -263,7 +276,7 @@ describe('Claude Opus 5 thinking-defaults-on request shape', () => {
 
         await callAnthropicApi(
             'test-key',
-            'claude-opus-5',
+            'claude-haiku-5-5',
             'System rules',
             'Think it through.',
             4000,

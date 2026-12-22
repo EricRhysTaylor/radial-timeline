@@ -81,6 +81,8 @@ export const reviewedLiterals = {
     ],
     // Flag alignment, legend correction and Canvas labels rendered outside the panel token scope.
     "rt-ui.css": [
+        // The 44px mobile touch target occupies 10px in the bar, with 17px overhang on each side.
+        ".is-mobile .ert-story-navigator input.ert-story-navigator__slider { margin-block: -17px }",
         ".ert-ui.ert-scope--settings .ert-ai-local-models-country { padding: 0 var(--ert-pad-cozy) 0 9px }",
         ".ert-ui.ert-scope--settings .ert-ai-local-llm-model-legend { margin-top: -2px }",
         ".ert-story-act-label__description { margin-top: 2px }",

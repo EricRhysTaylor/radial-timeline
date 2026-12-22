@@ -209,6 +209,7 @@ export function renderDescriptionField(host: HTMLElement, scope: Component, plug
     new Setting(host)
         .setName(t('ui.publishSection.descriptionName'))
         .setDesc(t('ui.publishSection.descriptionDesc'))
+        .setClass('ert-bookmeta-primary-field')
         .addTextArea(text => {
             const input = text.inputEl;
             text.setValue(book.publicDescription ?? ''); // SAFE: a book with no Description opens empty

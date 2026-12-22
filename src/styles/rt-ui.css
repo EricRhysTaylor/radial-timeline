@@ -416,7 +416,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  column-gap: var(--ert-gap-md);
+  gap: 0 var(--ert-gap-md);
 }
 
 /* The help links sit at the top of Resources, ruled off from the story rows below. */
@@ -487,7 +487,7 @@
 @container ert-settings (max-width: 510px) {
   .ert-ui.ert-scope--settings .ert-bonus-row {
     grid-template-columns: clamp(64px, 24cqi, 104px) minmax(0, 1fr);
-    column-gap: var(--ert-gap-sm);
+    gap: var(--ert-gap-sm);
   }
 
   .ert-ui.ert-scope--settings .ert-bonus-cover {
@@ -1494,14 +1494,14 @@
   align-items: center;
 }
 
-.ert-ui.ert-scope--settings.ert-settings-root .setting-item:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-adv-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(.ert-setting-full-width-input) {
+.ert-ui.ert-scope--settings.ert-settings-root .setting-item:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-adv-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(:is(.ert-setting-full-width-input, .ert-bookmeta-primary-field)) {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--ert-gap-sm) var(--ert-gap-lg);
 }
 
-.ert-ui.ert-scope--settings.ert-settings-root .setting-item:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-adv-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(.ert-setting-full-width-input) .setting-item-info {
+.ert-ui.ert-scope--settings.ert-settings-root .setting-item:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-adv-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(:is(.ert-setting-full-width-input, .ert-bookmeta-primary-field)) .setting-item-info {
   flex: 1 1 var(--ert-setting-info-basis, 240px);
   min-width: 0;
 }
@@ -1515,7 +1515,7 @@
   }
 }
 
-.ert-ui.ert-scope--settings.ert-settings-root .setting-item:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-adv-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(.ert-setting-full-width-input) .setting-item-control {
+.ert-ui.ert-scope--settings.ert-settings-root .setting-item:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-adv-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(:is(.ert-setting-full-width-input, .ert-bookmeta-primary-field)) .setting-item-control {
   flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
@@ -3654,7 +3654,7 @@
   display: grid;
   grid-template-columns: repeat(6, auto);
   justify-content: space-between;
-  column-gap: var(--ert-gap-md);
+  gap: 0 var(--ert-gap-md);
   padding-bottom: var(--ert-pad-xs);
   border-bottom: 1px solid var(--background-modifier-border);
 }
@@ -6495,7 +6495,10 @@
   line-height: 1.35;
 }
 
+/* Title, Subtitle, Author, Description and Source start their values on one line. */
 .ert-ui.ert-scope--settings :is(.ert-bookmeta-primary-field, .ert-bookmeta-matter-row, .ert-bookmeta-source-row) {
+  display: grid;
+  grid-template-columns: minmax(6rem, 34%) minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--ert-gap-sm);
   padding-block: var(--size-4-3);
@@ -6503,9 +6506,8 @@
   font-size: var(--font-ui-small);
 }
 
-.ert-ui.ert-scope--settings :is(.ert-bookmeta-primary-field, .ert-bookmeta-matter-row) {
-  display: grid;
-  grid-template-columns: minmax(6rem, 34%) minmax(0, 1fr) auto;
+.ert-ui.ert-scope--settings .ert-bookmeta-primary-field > .setting-item-control {
+  grid-column: 2 / -1;
 }
 
 .ert-ui.ert-scope--settings .ert-bookmeta-detail-grid {
@@ -6569,12 +6571,7 @@
 }
 
 .ert-ui.ert-scope--settings .ert-bookmeta-source-row {
-  display: flex;
   color: var(--text-muted);
-}
-
-.ert-publish-panel .ert-bookmeta-source-row button {
-  margin-inline-start: auto;
 }
 
 /* Under Title: what Community shows for this book, with a link to its page. */
@@ -6601,6 +6598,7 @@
 }
 
 .ert-ui.ert-scope--settings .ert-bookmeta-description {
+  width: 100%;
   min-height: calc(var(--input-height) * 2);
   resize: vertical;
 }
@@ -7510,15 +7508,22 @@
 }
 
 /* Ordinary canvases mount only the key. Story Maps add navigation controls. */
-.ert-story-navigator { position: absolute; z-index: 10; left: var(--ert-pad-sm); top: var(--ert-pad-sm); display: flex; align-items: center; gap: var(--ert-gap-cozy); max-width: 236px; padding: var(--size-4-2) var(--ert-gap-cozy); border-radius: var(--radius-m); background: var(--background-secondary); }
+.ert-story-navigator { --ert-story-tab-width: 30px; --ert-story-tab-height: 18px; position: absolute; z-index: 10; left: var(--ert-pad-sm); top: var(--ert-pad-sm); display: flex; align-items: center; gap: var(--ert-gap-cozy); max-width: 236px; padding: var(--size-4-2) var(--ert-gap-cozy); border-radius: var(--radius-m); background: var(--background-secondary); }
 .ert-story-navigator.is-story-map { left: 50%; transform: translateX(-50%); width: min(600px, calc(100% - 2 * var(--ert-pad-sm))); max-width: none; flex-wrap: wrap; }
 .ert-story-navigator__key, .ert-story-navigator__fit { flex: none; }
 /* Keep the slider steady while long scene titles truncate during a drag. */
 .ert-story-navigator__label, .ert-story-navigator__review-text { font-size: var(--font-ui-smaller); }
 .ert-story-navigator__label { flex: 1 1 0; min-width: 0; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ert-story-navigator__slider { flex: 0 0 160px; min-width: 50px; }
+/* Obsidian's track is 6px. Its own offset (--slider-thumb-y) is for its own tab, which is taller on a tablet. */
 .ert-story-navigator input.ert-story-navigator__slider::-webkit-slider-thumb,
-.ert-story-navigator input.ert-story-navigator__slider:is(:hover, :active)::-webkit-slider-thumb { width: 30px; height: 18px; border-radius: 999px; top: var(--slider-thumb-y); }
+.ert-story-navigator input.ert-story-navigator__slider:is(:hover, :active)::-webkit-slider-thumb { width: var(--ert-story-tab-width); height: var(--ert-story-tab-height); border-radius: 999px; top: calc((6px - var(--ert-story-tab-height)) / 2); }
+/* For a finger: the slider reaches 44px tall inside the same bar, and only the track is painted. */
+.is-mobile .ert-story-navigator { --ert-story-tab-width: 36px; --ert-story-tab-height: 24px; }
+.is-mobile .ert-story-navigator input.ert-story-navigator__slider { height: 44px; margin-block: -17px; background: none; touch-action: none; }
+.is-mobile .ert-story-navigator input.ert-story-navigator__slider::-webkit-slider-runnable-track { height: 6px; border-radius: 6px; background: var(--slider-track-background); }
+.is-tablet .ert-story-navigator.is-story-map { width: min(700px, calc(100% - 2 * var(--ert-pad-sm))); }
+.is-tablet .ert-story-navigator__slider { flex-basis: 260px; }
 .ert-story-navigator__review.is-out-of-date { color: var(--text-accent); background: var(--background-modifier-hover); }
 .ert-story-navigator__review-text { margin-inline-start: var(--ert-gap-xs); }
 [class~="canvas-node"].ert-story-act-heading:not([class~="is-selected"]):not(:hover):not(:focus-within) > [class~="canvas-node-container"] { background: transparent; border-color: transparent; box-shadow: none; }

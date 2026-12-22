@@ -205,7 +205,7 @@
 .ert-designer-list > button svg { color: var(--color-orange); }
 .ert-designer-list > span { display: block; padding: var(--size-4-3); }
 .ert-designer button svg,.ert-designer-toggle svg { display:block; width:15px; height:15px; }
-.ert-designer button span:has(svg) {
+.ert-designer button span.ert-designer-button-icon {
     flex: none;
     width: auto;
 }

@@ -47,7 +47,7 @@ A review pass is one read-through of the book with your notes on it, such as "Fi
 
 1. Use the current pass or choose **… → New pass** at the top of the sidebar. Give it a name and a reviewer. You can change either under **… → Pass settings**.
 2. Select a passage in the text. Choose **Comment**, **Question**, **Suggest edit** or **Reference**. For a cut, expansion or shorter passage, choose **Suggest edit** and change **Mark type** to **Cut**, **Expand** or **Condense**. Write your note, add tags if you like, and click **Save**.
-3. Each mark gets a number. The passage is underlined, and the number sits in the margin beside it. Click the down arrow (**Next open**) to go to the next mark you haven't resolved.
+3. Each mark gets a number. The passage is highlighted, and the number sits in the margin beside it. Click the down arrow (**Next open**) to go to the next mark you haven't resolved.
 4. Click **Resolve** on a mark when you've dealt with it. Switch between **Open** and **Resolved**. Resolving a mark keeps its number. The filter beside the counts narrows the list to this scene or a tag.
 5. Click **Finish review pass** when you reach the end. **Pass summary** counts the open edits, comments, questions and references, and the scenes that have marks. **Reopen pass** lets you add more.
 

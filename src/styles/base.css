@@ -61,17 +61,14 @@
   box-shadow: var(--shadow-s);
 }
 
-/* Readability scale presets (applied to the SVG root) */
-.rt-font-scale-normal,
-.radial-timeline-svg[data-font-scale="normal"] {
-  --rt-font-scale: 1;
-  --rt-number-font-scale: 1;
-}
-
-.rt-font-scale-large,
-.radial-timeline-svg[data-font-scale="large"] {
-  --rt-font-scale: 1.4;
-  --rt-number-font-scale: 1.15;
+/* Measure the pane's own Obsidian font, including theme overrides and pop-outs. */
+.ert-timeline-font-probe {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+  font-size: var(--font-text-size, 16px);
+  width: 1em;
+  height: 1px;
 }
 
 /* ==========================================================================
@@ -995,8 +992,7 @@ body.rt-modal-open .radial-timeline-container * {
 }
 
 /* Measurement text node used only for width measurement; keep off-layout and invisible */
-/* Note: font-size uses the computed value directly - do NOT multiply by --rt-font-scale
-   because the computed style passed in already includes the scale factor */
+/* The measured style already includes the timeline text size. */
 .rt-measure-text {
   font-family: var(--rt-measurement-font-family, sans-serif);
   font-size: var(--rt-measurement-font-size, 18px);
@@ -1062,7 +1058,7 @@ body.rt-modal-open .radial-timeline-container * {
   cursor: pointer;
   fill: var(--ert-scene-title-fill, currentColor);
   opacity: var(--ert-scene-title-opacity, 1);
-  font-size: calc(18px * var(--rt-font-scale, 1));
+  font-size: var(--ert-scene-title-size, 19px);
   pointer-events: none;
 }
 

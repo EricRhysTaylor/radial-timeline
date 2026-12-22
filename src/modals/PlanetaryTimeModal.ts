@@ -176,6 +176,7 @@ export class PlanetaryTimeModal extends Modal {
         const directionSetting = new Settings(contentEl)
             .setName(t('planetary.modal.directionLabel'))
             .setDesc(t('planetary.modal.directionDesc'));
+        directionSetting.settingEl.addClass('ert-planetary-direction-setting');
         const directionControl = directionSetting.controlEl.createDiv({ cls: 'ert-planetary-direction' });
         this.directionButtons['earth-to-planet'] = this.createDirectionButton(directionControl, 'earth-to-planet');
         this.directionButtons['planet-to-earth'] = this.createDirectionButton(directionControl, 'planet-to-earth');

@@ -8,6 +8,7 @@ import type RadialTimelinePlugin from '../main';
 import { normalizeBooleanValue } from '../utils/sceneHelpers';
 import { aiSetupProblem, AiSetupModal } from '../ui/aiSetup';
 import { getCanonicalAiSettings, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
+import { hasDesktopFeatures } from '../platform/nodeModules';
 import { t } from '../i18n';
 import { PassageLinkModal } from '../sceneAnalysis/PassageLinkModal';
 import { createModalBar } from '../ui/modalBar';
@@ -20,7 +21,12 @@ export class SceneAnalysisService {
         this.plugin.addCommand({
             id: 'link-existing-pulse-findings',
             name: t('sceneAnalysis.links.command'),
-            callback: () => new PassageLinkModal(this.plugin).open()
+            // Scene Pulse is AI: on iPad and iPhone its commands are not offered. Saved links still follow a renamed scene there.
+            checkCallback: (checking) => {
+                if (!hasDesktopFeatures()) return false;
+                if (!checking) new PassageLinkModal(this.plugin).open();
+                return true;
+            }
         });
         this.registerSubplotCommand();
         this.registerSynopsisCommand();

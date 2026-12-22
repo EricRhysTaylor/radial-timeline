@@ -3,8 +3,12 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import type { AIRequestControl } from '../ai/types';
 
 const { requestMock } = vi.hoisted(() => ({ requestMock: vi.fn() }));
-vi.mock('https', () => ({ request: requestMock }));
-vi.mock('http', () => ({ request: requestMock }));
+// The transport loads http and https through nodeModules with require(), which vi.mock('https') does not reach.
+vi.mock('../platform/nodeModules', async importOriginal => ({
+    ...(await importOriginal<typeof import('../platform/nodeModules')>()),
+    nodeHttps: () => ({ request: requestMock }),
+    nodeHttp: () => ({ request: requestMock }),
+}));
 import { requestProvider, decodeAnthropicStream } from './providerTransport';
 import { AiNetworkBlockedError, bindAiNetworkGate } from '../ai/runtime/aiNetworkGate';
 

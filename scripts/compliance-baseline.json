@@ -1,10 +1,10 @@
 {
-  "totalErrors": 101,
+  "totalErrors": 90,
   "errorCountById": {
+    "raw-addEventListener": 73,
     "adapter": 6,
-    "raw-addEventListener": 82,
-    "node-core-import": 7,
+    "node-core-import": 5,
     "node-core-require": 6
   },
-  "updatedAt": "2026-12-02T04:27:13.536Z"
+  "updatedAt": "2026-12-21T18:02:13.346Z"
 }

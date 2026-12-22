@@ -800,6 +800,14 @@ async function main() {
 
     await releaseChecks(newVersion);
 
+    // The bump commit is new, so any tag with this version is on another
+    // commit. Stop before committing: after the commit, a tag conflict left a
+    // bump the next run could neither resume nor redo.
+    const takenTag = localTagSha(newVersion) ?? remoteTagSha(newVersion);
+    if (takenTag) {
+        stopWith(`Tag ${newVersion} already exists on another commit (${takenTag.slice(0, 9)}). Choose another version, or check it with: git show ${newVersion}`, 'Stopped before changing anything.');
+    }
+
     const releaseNotesBody = releaseNotesFor(newVersion, lastTag);
 
     // Step 1: bump the version and commit it locally.

@@ -12,8 +12,7 @@
  * which book the timeline shows.
  */
 
-import { Notice, normalizePath, parseYaml, requireApiVersion, stringifyYaml, TFile, type WorkspaceLeaf } from 'obsidian';
-import { logoMenuTitle } from '../utils/nativeMenus';
+import { Notice, normalizePath, parseYaml, requireApiVersion, stringifyYaml, type TFile, type WorkspaceLeaf } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { getActiveBook, getSagaBooks, getTimelineScope } from '../utils/books';
@@ -30,7 +29,9 @@ import {
     buildSagaTimetableContent,
     countColumnFill,
     findTimetableViewName,
-    matchesBookTimetable,
+    limitsToBookFolder,
+    isTimetableFileRecord,
+    limitsToFolders,
     retargetFolderFilter,
     retargetSagaFolderFilter,
     SAGA_TIMETABLE_KEY,
@@ -62,6 +63,8 @@ export class TimetableService {
     private registered = false;
     /** Timetable tabs RT opened; these follow the timeline's book. */
     private readonly following = new Set<WorkspaceLeaf>();
+    /** Bases the author has said no to adding a Timetable view to: switching books doesn't ask about them again. */
+    private readonly declined = new Set<string>();
 
     constructor(private readonly plugin: RadialTimelinePlugin) { }
 
@@ -84,10 +87,6 @@ export class TimetableService {
                 return true;
             },
         });
-        this.plugin.registerEvent(this.plugin.app.workspace.on('file-menu', (menu, file) => {
-            if (!(file instanceof TFile) || file.extension !== 'base') return;
-            menu.addItem(item => item.setTitle(logoMenuTitle(this.plugin.app, t('ui.timetable.restoreView'))).setSection('radial-timeline').setIcon('rt-logo').onClick(() => { void this.restoreView(file); }));
-        }));
         // Defaults reach only new tables; this brings an existing one in line (after a confirm).
         this.plugin.addCommand({
             id: 'reset-timetable-columns',
@@ -103,12 +102,16 @@ export class TimetableService {
         this.plugin.app.workspace.onLayoutReady(() => this.adoptOpenTables());
     }
 
-    /** Restore by adding a new view; the original Base and its other views stay intact. */
-    async restoreView(file: TFile): Promise<void> {
+    /**
+     * Ask, then add a Timetable view to this Base; everything else in it stays as it is. The tab
+     * that shows the Base moves to the new view. `stillFree` is asked again as the file is written:
+     * the question can stay open while the file is renamed, or while another book takes it.
+     */
+    private async restoreView(file: TFile, stillFree: () => boolean = () => true): Promise<'added' | 'declined' | 'failed'> {
+        const { path } = file;
         try {
             const before = await this.plugin.app.vault.read(file);
-            const parsed = parseYaml(before) as Record<string, unknown> | null;
-            const restored = parsed && typeof parsed === 'object' ? withRestoredTimetableView(parsed, this.plugin.settings, t('ui.timetable.radialViewName')) : null;
+            const restored = withRestoredTimetableView(before, this.plugin.settings, t('ui.timetable.radialViewName'));
             if (!restored) throw new Error(t('ui.timetable.restoreInvalid'));
             const confirmed = await confirmWithErtModal(this.plugin.app, {
                 title: t('ui.timetable.restoreView'),
@@ -116,23 +119,60 @@ export class TimetableService {
                 confirmText: t('ui.timetable.restoreButton'), cancelText: t('common.cancel'),
                 badge: { text: t('ui.timetable.viewName'), icon: TIMETABLE_ICON },
             });
-            if (!confirmed) return;
+            if (!confirmed) {
+                this.declined.add(path);
+                return 'declined';
+            }
             let changed = false;
             await this.plugin.app.vault.process(file, current => {
-                if (current !== before) return current;
+                if (current !== before || file.path !== path || !stillFree()) return current;
                 changed = true;
-                return stringifyYaml(restored.content);
+                return restored.content;
             });
-            if (!changed) { new Notice(t('ui.timetable.restoreChanged'), 8000); return; }
+            if (!changed) { new Notice(t('ui.timetable.restoreChanged'), 8000); return 'failed'; }
             const leaf = this.plugin.app.workspace.getLeavesOfType(BASES_LEAF_TYPE).find(candidate => this.leafFilePath(candidate) === file.path);
             if (leaf) {
                 await leaf.setViewState({ type: BASES_LEAF_TYPE, state: { file: file.path, viewName: restored.name }, active: true });
                 await this.plugin.app.workspace.revealLeaf(leaf);
             }
             new Notice(t('ui.timetable.restoreSuccess', { name: restored.name }));
+            return 'added';
         } catch (error) {
             showWriteFailedNotice(error);
+            return 'failed';
         }
+    }
+
+    /**
+     * A table Radial Timeline opens always has its Radial Timetable view. Bases lets an author delete
+     * any saved view, this one included, and the table then opens as a plain spreadsheet with no way
+     * back on screen. Opening the Timetable puts the view back, first in the list; the rest of the file
+     * stays as it is. Only a file still limited to these books' folders is written to without asking.
+     * Returns the name of the view it added.
+     */
+    private async ensureTimetableView(file: TFile, folders: string[]): Promise<string | null> {
+        let added: string | null = null;
+        try {
+            await this.plugin.app.vault.process(file, current => {
+                added = null;
+                let parsed: unknown;
+                try {
+                    parsed = parseYaml(current);
+                } catch {
+                    return current; // SAFE: a hand-edited file that no longer parses is left alone and opens on its first view
+                }
+                if (findTimetableViewName(parsed) || !limitsToFolders(parsed, folders)) return current;
+                const restored = withRestoredTimetableView(current, this.plugin.settings, t('ui.timetable.radialViewName'));
+                if (!restored) return current;
+                added = restored.name;
+                return restored.content;
+            });
+        } catch (error) {
+            showWriteFailedNotice(error);
+            return null;
+        }
+        if (added) new Notice(t('ui.timetable.restoreSuccess', { name: added }));
+        return added;
     }
 
     /** Register the Bases view. False while the Bases core plugin is off. */
@@ -162,7 +202,7 @@ export class TimetableService {
         const file = await this.ensureFile(target);
         if (!file) return;
         if (destination === 'resume' && await resumeCanvas(this.plugin.app, file.path)) return;
-        await this.show(file);
+        await this.show(file, target.folders);
     }
 
     /** An explicit destination independent of the ordinary Timetable and Canvas resume preference. */
@@ -193,7 +233,8 @@ export class TimetableService {
         }
         const file = await this.ensureFile(target, Boolean(selection));
         if (!file) return false;
-        const viewName = await this.timetableViewName(file);
+        await this.ensureTimetableView(file, target.folders);
+        const viewName = await this.viewNameOrAsk(file);
         if (!viewName) {
             new Notice(t('ui.timetable.restoreInvalid'));
             return false;
@@ -223,7 +264,7 @@ export class TimetableService {
         // when returning, without replacing an already registered timetable.
         const source = this.plugin.settings.books?.find(book => book.id === sourceBookId);
         const sourcePath = this.leafFilePath(leaf);
-        if (source && sourcePath && !this.plugin.settings.timetableFiles?.[source.id]
+        if (source && sourcePath && !this.recordFor(source.id) && !this.heldByAnother(sourcePath, source.id)
             && this.plugin.app.vault.getFileByPath(sourcePath)) {
             await this.remember(source.id, { path: sourcePath, folders: [source.sourceFolder] });
         }
@@ -235,8 +276,13 @@ export class TimetableService {
         const alreadyActive = this.plugin.settings.activeBookId === bookId && getTimelineScope(this.plugin.settings) === 'book';
         await this.plugin.setActiveBookId(bookId);
         if (alreadyActive) await this.followTimeline();
+        // A question may have been open meanwhile: the timeline can be on another book by now, or the file renamed.
+        const current = (): boolean => this.plugin.settings.activeBookId === bookId && file.path.endsWith('.base');
+        if (!current()) return;
         if (this.leafFilePath(leaf) !== file.path) {
-            const viewName = await this.timetableViewName(file);
+            await this.ensureTimetableView(file, target.folders);
+            const viewName = await this.viewNameOrAsk(file, true);
+            if (!current()) return;
             await leaf.setViewState({ type: BASES_LEAF_TYPE, state: { file: file.path, viewName }, active: true });
             this.following.add(leaf);
         }
@@ -257,9 +303,13 @@ export class TimetableService {
         if (!target) return;
         const file = await this.ensureFile(target);
         if (!file) return;
-        const viewName = await this.timetableViewName(file);
-        for (const leaf of leaves) {
-            if (this.leafFilePath(leaf) === file.path) continue;
+        const moving = leaves.filter(leaf => this.leafFilePath(leaf) !== file.path);
+        if (moving.length === 0) return;
+        await this.ensureTimetableView(file, target.folders);
+        const viewName = await this.viewNameOrAsk(file, true);
+        // The timeline may have moved on to another book, or the file been renamed, while a question was open.
+        if (this.resolveTarget({ quiet: true })?.key !== target.key || !file.path.endsWith('.base')) return;
+        for (const leaf of moving) {
             await leaf.setViewState({ type: BASES_LEAF_TYPE, state: { file: file.path, viewName }, active: false });
         }
     }
@@ -310,32 +360,65 @@ export class TimetableService {
         return countColumnFill(frontmatters, settings);
     }
 
+    /** The table saved for a book or the saga. Only a Base is ever a table, so a damaged record counts as none. */
+    private recordFor(key: string): TimetableFileRecord | undefined {
+        const record: unknown = this.plugin.settings.timetableFiles?.[key];
+        return isTimetableFileRecord(record) ? record : undefined;
+    }
+
+    /** True when another book, or the saga, has this file as its table. */
+    private heldByAnother(path: string, key: string): boolean {
+        return Object.entries(this.plugin.settings.timetableFiles ?? {}).some(([other, record]) => other !== key && isTimetableFileRecord(record) && record.path === path);
+    }
+
+    /** A file saved as the table of more than one book belongs to the one whose folder it lists. */
+    private async isOwnTable(file: TFile, target: TimetableTarget): Promise<boolean> {
+        if (!this.heldByAnother(file.path, target.key)) return true;
+        try {
+            return limitsToFolders(parseYaml(await this.plugin.app.vault.cachedRead(file)), target.folders);
+        } catch {
+            return false; // SAFE: a shared file that can't be read is never taken for this book's
+        }
+    }
+
     /** The table file for a target: found, kept pointed at the book's folder, or created after a confirm. */
     private async ensureFile(target: TimetableTarget, builderConsent = false): Promise<TFile | null> {
-        const { app, settings } = this.plugin;
-        const record = settings.timetableFiles?.[target.key];
+        const { app } = this.plugin;
+        let record = this.recordFor(target.key);
         const existing = record ? app.vault.getFileByPath(record.path) : null;
         if (record && existing) {
-            await this.followFolders(existing, record, target);
-            return existing;
+            if (await this.isOwnTable(existing, target)) {
+                await this.followFolders(existing, record, target);
+                return existing;
+            }
+            record = undefined;
         }
 
         // A portable vault can contain its table without this installation's
-        // private association. Adopt only the expected file for this book,
-        // with its own Timetable view and matching folder filter.
+        // private association. Adopt only the expected file for this book, with
+        // its folder filter and a Timetable view. Without the view it may be a
+        // Base the author made: ask before adding one. No other book's table counts.
         if (!record && target.folders.length === 1 && target.key !== SAGA_TIMETABLE_KEY) {
             const candidate = app.vault.getFileByPath(tableFilePath(tableFileStem(target.title)));
-            if (candidate) {
+            const free = (): boolean => candidate !== null && candidate.path.endsWith('.base') && !this.heldByAnother(candidate.path, target.key);
+            if (candidate && free()) {
                 let matches = false;
+                let hasView = false;
                 try {
                     const parsed: unknown = parseYaml(await app.vault.cachedRead(candidate));
-                    matches = matchesBookTimetable(parsed, target.folders[0]);
+                    matches = limitsToBookFolder(parsed, target.folders[0]);
+                    hasView = findTimetableViewName(parsed) !== null;
                 } catch (error) {
                     console.error('[Timetable] Could not inspect existing table:', error);
                     new Notice(t('ui.timetable.existingReadFailed', { path: candidate.path }), 8000);
                     return null;
                 }
-                if (matches) {
+                if (matches && !hasView && !this.declined.has(candidate.path)) {
+                    const answer = await this.restoreView(candidate, free);
+                    if (answer !== 'added') return null; // a no ends it: no second question about a new file
+                    hasView = true;
+                }
+                if (matches && hasView && free()) {
                     await this.remember(target.key, { path: candidate.path, folders: target.folders });
                     return candidate;
                 }
@@ -376,7 +459,12 @@ export class TimetableService {
         const { app } = this.plugin;
         if (target.key === SAGA_TIMETABLE_KEY) {
             await app.vault.process(file, content => {
-                const parsed = parseYaml(content) as Record<string, unknown> | null;
+                let parsed: Record<string, unknown> | null;
+                try {
+                    parsed = parseYaml(content) as Record<string, unknown> | null;
+                } catch {
+                    return content; // SAFE: a hand-edited file that no longer parses is left alone
+                }
                 if (!parsed || typeof parsed !== 'object') return content;
                 const next = retargetSagaFolderFilter(parsed, record.folders, target.folders);
                 return next ? stringifyYaml(next) : content;
@@ -419,13 +507,32 @@ export class TimetableService {
         }
     }
 
+    /**
+     * The table's Timetable view. One that has none, and whose filters the author has changed, is
+     * written to only after they say yes. A switch of books (`once`) doesn't repeat a question they said no to.
+     */
+    private async viewNameOrAsk(file: TFile, once = false): Promise<string | undefined> {
+        const name = await this.timetableViewName(file);
+        if (name || (once && this.declined.has(file.path))) return name;
+        try {
+            if (!withRestoredTimetableView(await this.plugin.app.vault.cachedRead(file), this.plugin.settings, t('ui.timetable.radialViewName'))) return undefined;
+        } catch {
+            return undefined; // SAFE: a file that can't be read just now opens on its first view
+        }
+        return await this.restoreView(file) === 'added' ? this.timetableViewName(file) : undefined;
+    }
+
     /** Focus the table if it's open; otherwise open it beside the timeline. */
-    private async show(file: TFile): Promise<void> {
+    private async show(file: TFile, folders: string[]): Promise<void> {
         const { workspace } = this.plugin.app;
-        const viewName = await this.timetableViewName(file);
+        const restored = await this.ensureTimetableView(file, folders);
+        const viewName = await this.viewNameOrAsk(file);
+        if (!file.path.endsWith('.base')) return; // renamed while the question was open
         const open = workspace.getLeavesOfType(BASES_LEAF_TYPE).find(leaf => this.leafFilePath(leaf) === file.path);
         if (open) {
             this.following.add(open);
+            // The open tab is on another saved view (the spreadsheet): bring it to the view just put back.
+            if (restored) await open.setViewState({ type: BASES_LEAF_TYPE, state: { file: file.path, viewName: restored }, active: true });
             await workspace.revealLeaf(open);
             workspace.setActiveLeaf(open, { focus: true });
             return;
@@ -449,7 +556,7 @@ export class TimetableService {
 
     private liveFollowingLeaves(): WorkspaceLeaf[] {
         const open = new Set(this.plugin.app.workspace.getLeavesOfType(BASES_LEAF_TYPE));
-        const tablePaths = new Set(Object.values(this.plugin.settings.timetableFiles ?? {}).map(record => record.path));
+        const tablePaths = new Set(Object.values(this.plugin.settings.timetableFiles ?? {}).filter(isTimetableFileRecord).map(record => record.path));
         for (const leaf of [...this.following]) {
             const path = this.leafFilePath(leaf);
             // A tab the author closed, or pointed at some other base, stops following.

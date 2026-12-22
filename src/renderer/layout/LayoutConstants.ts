@@ -15,23 +15,43 @@
 export const SVG_SIZE = 1600;
 
 /*
+ * Text on a curve is centered on its path with `dy` on the <text> element, in em.
+ * `dominant-baseline` does the same in Chromium, but WebKit (iPad) ignores it on
+ * text that follows a path, and the label rides high: an Act label at the top
+ * edge is cut off. Every engine applies `dy`. The values are the interface
+ * font's, measured in Obsidian on the Mac: 'middle' is half its x-height,
+ * 'central' is half of ascent minus descent.
+ */
+export const PATH_TEXT_MIDDLE_DY_EM = 0.265;
+export const PATH_TEXT_CENTRAL_DY_EM = 0.39;
+
+/*
  * Chronologue start and end date labels at 12 o'clock: the year over the date.
  * Their font is 17px (`.rt-date-boundary` in timeline.css). The two lines sit
  * close enough to read as one label, with room for the 3px outline between them
  * (Eric, 2026-12-12: "no big vertical gap between the text").
  */
-export const CHRONOLOGUE_BOUNDARY_LINE_SPACING = '1.1em';
+export const CHRONOLOGUE_BOUNDARY_LINE_SPACING_EM = 1.1;
 
 /**
  * The year line is centred on its path, so a larger font grows it upward. The
- * line moves down by half the growth from the old 14px, (17 - 14) / 2, so its
- * top stays where it was: at the top edge of the drawing, where higher would clip.
+ * line moves down by half the growth from the old 14px, (17 - 14) / 2 = 1.5px
+ * of the 17px font, so its top stays where it was: at the top edge of the
+ * drawing, where higher would clip.
  */
-export const CHRONOLOGUE_BOUNDARY_FIRST_LINE_SHIFT = '1.5';
+export const CHRONOLOGUE_BOUNDARY_FIRST_LINE_SHIFT_EM = 1.5 / 17;
 
-/** The `dy` of a boundary label's line: the first keeps its top in place, the next follow close below. */
+/** Start and end dates are one or two lines; both are always drawn, so a calendar swap has a second line to fill. */
+export const CHRONOLOGUE_BOUNDARY_LINES = 2;
+
+/**
+ * The `dy` of a boundary label's line: the first keeps its top in place, the
+ * next follow close below. Each line is its own <text> on the same path: WebKit
+ * misplaces a <tspan x dy> inside a textPath, and both engines agree on this.
+ */
 export function chronologueBoundaryLineDy(lineIndex: number): string {
-    return lineIndex === 0 ? CHRONOLOGUE_BOUNDARY_FIRST_LINE_SHIFT : CHRONOLOGUE_BOUNDARY_LINE_SPACING;
+    const em = PATH_TEXT_MIDDLE_DY_EM + CHRONOLOGUE_BOUNDARY_FIRST_LINE_SHIFT_EM + lineIndex * CHRONOLOGUE_BOUNDARY_LINE_SPACING_EM;
+    return `${em.toFixed(3)}em`;
 }
 
 // =============================================================================
@@ -94,12 +114,8 @@ export const ZERO_STATE_CENTER_HALF = 160;
 /** Where subplot rings end in Main Plot mode (more room since beats hidden) */
 export const SUBPLOT_OUTER_RADIUS_MAINPLOT = 778;
 
-/** Where subplot rings end in Narrative and Gossamer modes - by readability size */
-export const SUBPLOT_OUTER_RADIUS_STANDARD = {
-  normal: 766,
-  large: 762
-} as const;
-
+/* Where subplot rings end in Narrative and Gossamer. */
+export const SUBPLOT_OUTER_RADIUS_STANDARD = 766;
 
 // DRAG SCENE FEATURE //
 // Narrative runs the drag arc just beyond the scene rings.
@@ -160,8 +176,8 @@ export const MONTH_TICK_START = 764;
 /** Where act labels are positioned (px from center) */
 export const ACT_LABEL_RADIUS = 790;
 
-/** Narrative-mode chapter marker badge radius; 792 keeps a 14px badge inside the 800px SVG edge. */
-export const NARRATIVE_CHAPTER_MARKER_RADIUS = 792;
+/** Narrative-mode chapter marker badge radius; 791 keeps a 16px badge inside the 800px SVG edge. */
+export const NARRATIVE_CHAPTER_MARKER_RADIUS = 791;
 
 // =============================================================================
 // RADII - CHRONOLOGUE ARCS
@@ -219,16 +235,15 @@ export const SESSION_TIMER_RING_GAP = 2;
 /** Fixed pixels inward from scene's outer boundary for title path */
 export const SCENE_TITLE_INSET = 22;
 
-/** The title path's inset at a readability font scale: the title grows inward with its font. */
-export function sceneTitleInset(fontScale: number): number {
-    return SCENE_TITLE_INSET + ((fontScale - 1) * 18);
+/** Share the title's growth across the baseline so it stays clear of the number. */
+export function sceneTitleInset(fontSize: number): number {
+    return SCENE_TITLE_INSET + Math.max(0, fontSize - 19) * 0.5;
 }
 
-/** Fixed radius for story beat label text path (independent of subplot outer radius) */
-export const BEAT_TEXT_RADIUS = {
-  normal: 769,
-  large: 765
-} as const;
+/** Radius of the beat label path before reserving space for chapters */
+export const BEAT_TEXT_RADIUS = 769;
+/** Leave a separate lane for the chapter badges beyond the beat names. */
+export const CHAPTER_LANE_INSET = 8;
 
 /** Small start nudge for text paths (radians) */
 /**
@@ -268,18 +283,9 @@ export const BEAT_IN_BOOK_LABEL_MAX_CHARS = 28;
 // =============================================================================
 // READABILITY SCALING
 // =============================================================================
-// All base values below are multiplied by the readability scale factor.
-// Adjust these to tune the Normal and Large size presets.
-
-/** Scale multipliers for readability presets */
-export const READABILITY_SCALES = {
-  normal: 1.0,   // 100% - baseline size
-  large: 1.3    // 140% - for low-res or low-vision viewing
-} as const;
-
 // --- Number Squares ---
 
-/** Base font size for number square text (px) */
+/** Compact width measurement for number badges. Keep the existing footprint on crowded rings. */
 export const NUMBER_SQUARE_FONT_SIZE_PX = 13;
 
 /** Base height of number squares (px) */

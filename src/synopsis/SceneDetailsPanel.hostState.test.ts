@@ -6,6 +6,11 @@ import { cascade, cascadeNode } from '../../tests/helpers/cssCascade';
 import { RadialTimelineView } from '../view/TimeLineView';
 import type RadialTimelinePlugin from '../main';
 
+// Labels need a real document; these tests are about which scene is shown and pinned.
+vi.mock('../utils/domTooltip', async original => ({
+    ...await original<typeof import('../utils/domTooltip')>(), setAccessibleLabel: vi.fn(), setTooltip: vi.fn()
+}));
+
 // Obsidian's community scan flags :has() because it re-matches broadly on every change.
 // The wheel's dimming and the pinned-title weight read a data-ert-preview attribute that
 // the Scene Details panel stamps on the timeline container instead.
@@ -33,7 +38,7 @@ function mountPanel() {
             return root;
         }
     };
-    const svg = { querySelectorAll: () => [], setAttribute: vi.fn(), classList: { toggle: vi.fn() } };
+    const svg = { querySelectorAll: () => [], setAttribute: vi.fn(), getBoundingClientRect: () => ({ left: 0, width: 100 }), classList: { toggle: vi.fn() } };
     vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
     view.sceneDetails.mount(host as unknown as HTMLElement, svg as unknown as SVGSVGElement);
     // SAFE: reaching the private state the CSS reads, without rendering a scene
@@ -120,5 +125,40 @@ describe('Timeline CSS has no :has() rules', () => {
                 expect(opacity(side === 'left' ? 'right' : 'left')).toBe('1');
             }
         }
+    });
+});
+
+describe('The header button after a finger tap', () => {
+    const tapped = { path: 'Book/3 Tragedy.md' } as TFile;
+    const sceneGroup = { getAttribute: (name: string) => name === 'data-path' ? tapped.path : 'Scene' } as unknown as Element;
+
+    function pressButton(pointerType: string, stillShowing: boolean) {
+        const { view, panel } = mountPanel();
+        try {
+            let press = () => undefined as unknown;
+            const el = { dataset: {}, addClass: vi.fn(), setAttribute: vi.fn(), createSpan: vi.fn(() => ({})), set onclick(run: () => unknown) { press = run; } };
+            Object.assign(view.app, { workspace: { ...view.app.workspace, setActiveLeaf: vi.fn(), getLeavesOfType: () => [] },
+                vault: { on: vi.fn(), getFileByPath: (path: string) => path === tapped.path ? tapped : { path } } });
+            const details = view.sceneDetails;
+            const toggle = vi.spyOn(details, 'toggle').mockImplementation(() => undefined);
+            vi.spyOn(details, 'refresh').mockImplementation(() => undefined);
+            Object.assign(panel, { narrative: ['Book/1 Warning.md'] });
+            details.addToolbarButton({ createEl: () => el } as unknown as HTMLElement);
+            details.hover(sceneGroup, { pointerType, clientX: 0 } as unknown as MouseEvent);
+            if (!stillShowing) details.leave();
+            press();
+            return (toggle.mock.calls[0]?.[0] as TFile | undefined)?.path;
+        } finally {
+            view.unload();
+            vi.unstubAllGlobals();
+        }
+    }
+
+    it('pins the scene the finger brought up', () => {
+        expect(pressButton('touch', true)).toBe(tapped.path);
+    });
+
+    it('still pins the first scene with a mouse, whose hover ends before it reaches the button', () => {
+        expect(pressButton('mouse', false)).toBe('Book/1 Warning.md');
     });
 });

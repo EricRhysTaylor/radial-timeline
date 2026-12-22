@@ -1,7 +1,7 @@
 import { App, Notice, Setting as Settings, setIcon, type ButtonComponent, type DropdownComponent } from 'obsidian';
 import { setAccessibleLabel } from '../../utils/domTooltip';
 import type RadialTimelinePlugin from '../../main';
-import type { ReadabilityScale } from '../../types/settings';
+import { normalizeReadability } from '../../utils/readability';
 import { clearFontMetricsCaches } from '../../renderer/utils/FontMetricsCache';
 import { getFormattingLocale, t, tCount } from '../../i18n';
 import { SETTINGS_SNAPSHOT_FOLDER, type SettingsSnapshot } from '../settingsSnapshots';
@@ -171,10 +171,10 @@ export function renderConfigurationSection(params: {
         control: (setting) => {
             setting.addDropdown(drop => {
                 drop.addOption('normal', t('settings.configuration.readability.normal'));
-                drop.addOption('large', t('settings.configuration.readability.large'));
+                drop.addOption('follow', t('settings.configuration.readability.follow'));
                 drop.setValue(plugin.settings.readabilityScale ?? 'normal');
                 drop.onChange(async (value) => {
-                    plugin.settings.readabilityScale = value as ReadabilityScale;
+                    plugin.settings.readabilityScale = normalizeReadability(value);
                     fitDropdown(drop, { minPx: 92 });
                     await plugin.saveSettings();
                     clearFontMetricsCaches(); // Clear cached measurements for new scale

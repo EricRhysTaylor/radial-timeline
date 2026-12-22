@@ -91,9 +91,7 @@ export const ko: DeepPartial<TranslationKeys> = {
             },
             readability: {
                 name: '가독성 크기',
-                desc: '타임라인 텍스트의 글꼴 크기 프로필을 선택하세요.',
                 normal: '표준',
-                large: '큼',
             },
             showEstimate: {
                 name: '예상 완료일 표시',
@@ -6375,7 +6373,7 @@ export const ko: DeepPartial<TranslationKeys> = {
             basesSavedViews: "저장된 보기",
             basesHelp: "저장된 보기는 Obsidian에서 관리합니다. 아래의 표, 패널, 아웃라인은 Radial Timetable 레이아웃을 변경합니다.",
             restoreView: "Radial Timetable 보기 복원",
-            restorePreview: "권장 설정의 “{{name}}” 보기를 {{file}}에 추가합니다. 기존 보기, Base 필터 및 노트는 유지됩니다. Base 파일이 다시 정리되고 YAML 주석은 제거됩니다.",
+            restorePreview: "권장 설정의 “{{name}}” 보기를 {{file}}에 추가합니다. 기존 보기, Base 필터 및 노트는 유지됩니다.",
             restoreButton: "복원된 보기 추가",
             restoreInvalid: "이 Base에 유효한 보기 목록이 없습니다.",
             restoreChanged: "대화 상자가 열린 동안 Base가 변경되었습니다. 다시 시도하세요.",

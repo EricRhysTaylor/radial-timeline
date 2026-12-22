@@ -43,6 +43,33 @@ function ringAngle(angle: number): number {
     return ((angle % TWO_PI) + TWO_PI) % TWO_PI;
 }
 
+/** The parts of an SVG text path that a label's length is read from. */
+export type MeasurableLabelText = Pick<SVGTextPathElement, 'getComputedTextLength' | 'getNumberOfChars' | 'getStartPositionOfChar' | 'getSubStringLength'>;
+
+/**
+ * A label's length along its arc, letter spacing included.
+ * Chromium counts letter spacing in getComputedTextLength. WebKit (iPad) leaves it out,
+ * so an arc sized from it was too short there and the longest names lost their last letter.
+ * Both engines place the letters with the spacing, so the length is read from where the
+ * first and last letters sit. In a right-to-left name (Hebrew, Arabic) the last letter sits
+ * before the first, so the way between them is the short one: the measuring arc is a quarter
+ * turn, and no name reaches half the ring. The ring is centered on the SVG origin.
+ */
+export function placedTextLength(text: MeasurableLabelText, radius: number): number {
+    const computed = text.getComputedTextLength();
+    const count = text.getNumberOfChars();
+    if (computed === 0 || count < 2) return computed;
+    const first = text.getStartPositionOfChar(0);
+    const last = text.getStartPositionOfChar(count - 1);
+    const sweep = ringAngle(Math.atan2(last.y, last.x) - Math.atan2(first.y, first.x));
+    const rightToLeft = sweep > Math.PI;
+    const between = rightToLeft ? TWO_PI - sweep : sweep;
+    const lastLetter = text.getSubStringLength(count - 1, 1);
+    // Right to left, the letter at the far end of the arc is the first one.
+    const farLetter = rightToLeft ? Math.max(lastLetter, text.getSubStringLength(0, 1)) : lastLetter;
+    return Math.max(computed, between * radius + farLetter);
+}
+
 /**
  * Labels in the order the overlap cascade walks them. The cascade only ever
  * pushes a label forward, so wherever it starts is a seam it cannot resolve:
@@ -93,14 +120,6 @@ export function showBeatLabels(container: HTMLElement, names: 'in-book' | 'canon
         const name = label.getAttribute(nameAttr);
         if (!textPath || name === null) return;
         textPath.textContent = name;
-    });
-
-    container.querySelectorAll<SVGTextElement>(BEAT_LABEL_SELECTOR).forEach((label) => {
-        const pathId = label.querySelector('textPath')?.getAttribute('href')?.substring(1);
-        const pathElement = pathId ? container.querySelector<SVGPathElement>(`#${pathId}`) : null;
-        const geometry = pathElement ? readLabelGeometry(pathElement) : null;
-        if (!pathElement || !geometry) return;
-        pathElement.setAttribute('d', arcPath(geometry.radius, geometry.originalStartAngle, MEASURE_ARC_SPAN));
     });
 
     const state = beatLabelAdjustState.get(container);
@@ -174,6 +193,16 @@ export function adjustBeatLabelsAfterRender(container: HTMLElement, attempt: num
         return;
     }
 
+    // Every label gets a long arc before any is measured: letters past the end of a short one have no place to read.
+    // All the arcs first, then all the measuring, so the browser lays the ring out once.
+    labels.forEach((label) => {
+        const pathId = label.querySelector('textPath')?.getAttribute('href')?.substring(1);
+        const pathElement = pathId ? container.querySelector<SVGPathElement>(`#${pathId}`) : null;
+        const geometry = pathElement ? readLabelGeometry(pathElement) : null;
+        if (!pathElement || !geometry) return;
+        pathElement.setAttribute('d', arcPath(geometry.radius, geometry.originalStartAngle, MEASURE_ARC_SPAN));
+    });
+
     const labelData: LabelData[] = [];
     let measurableCount = 0;
     labels.forEach((label) => {
@@ -187,14 +216,14 @@ export function adjustBeatLabelsAfterRender(container: HTMLElement, attempt: num
         const pathElement = container.querySelector(`#${pathId}`) as SVGPathElement;
         if (!pathElement) return;
 
-        const textLength = textPath.getComputedTextLength();
-        if (textLength === 0) {
+        if (textPath.getComputedTextLength() === 0) {
             return;
         }
         measurableCount++;
 
         const geometry = readLabelGeometry(pathElement);
         if (!geometry) return;
+        const textLength = placedTextLength(textPath, geometry.radius);
 
         labelData.push({
             element: textElement,

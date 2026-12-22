@@ -51,8 +51,7 @@
 .ert-ui.ert-scope--settings .ert-completion-projection {
   display: grid;
   grid-template-columns: max-content max-content minmax(0, 1fr);
-  column-gap: var(--ert-gap-sm);
-  row-gap: 0.125rem;
+  gap: 0.125rem var(--ert-gap-sm);
   margin-top: var(--ert-gap-xs);
 }
 

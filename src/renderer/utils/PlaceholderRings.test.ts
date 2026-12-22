@@ -130,7 +130,7 @@ describe('the timeline ring stack, in all four modes', () => {
         const one = rings('narrative', book(['Main Plot'])).values;
         const outerBand = empty.placeholderRings[2];
         expect(empty.placeholderRings[0].innerR).toBe(INNER_RADIUS);
-        expect(empty.placeholderRings[2].outerR).toBeCloseTo(SUBPLOT_OUTER_RADIUS_STANDARD.normal, 6);
+        expect(empty.placeholderRings[2].outerR).toBeCloseTo(SUBPLOT_OUTER_RADIUS_STANDARD, 6);
         // The real ring keeps index 0 in ringStartRadii and sits where the outermost placeholder was.
         expect(one.ringStartRadii[0]).toBeCloseTo(outerBand.innerR, 6);
         expect(one.ringStartRadii[0] + one.ringWidths[0]).toBeCloseTo(outerBand.outerR, 6);

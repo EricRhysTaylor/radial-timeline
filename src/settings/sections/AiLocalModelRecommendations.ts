@@ -1,4 +1,4 @@
-import * as os from 'os'; // SAFE: Node os for this Mac's memory size only (totalmem); no identity or environment reads
+import { nodeOs } from '../../platform/nodeModules';
 import { Component, Notice, Platform, Setting, setIcon } from 'obsidian';
 import {
     getLocalModelList,
@@ -40,7 +40,7 @@ const EDITORIALIST_KEYS: Record<LocalModelEntry['editorialist'], string> = {
  */
 export function readAppleSiliconMemoryGB(): number | null {
     if (!Platform.isMacOS || process.arch !== 'arm64') return null;
-    return os.totalmem() / (1024 ** 3);
+    return nodeOs().totalmem() / (1024 ** 3);
 }
 
 /** A country's name in the author's language; the code itself if the runtime can't name it. */
@@ -284,7 +284,7 @@ export function createLocalModelRecommendations(options: LocalModelRecommendatio
             .setName(t('settings.ai.localModels.memoryName'))
             .setDesc(detectedMemoryGB !== null ? t('settings.ai.localModels.memoryDescMac') : t('settings.ai.localModels.memoryDescOther'))
             .addDropdown(dropdown => {
-                LOCAL_MEMORY_TIERS_GB.forEach(gb => dropdown.addOption(String(gb), t('settings.ai.localModels.memoryOption', { gb })));
+                for (const gb of LOCAL_MEMORY_TIERS_GB) dropdown.addOption(String(gb), t('settings.ai.localModels.memoryOption', { gb }));
                 dropdown.setValue(String(tier));
                 dropdown.onChange(value => {
                     const picked = Number(value);

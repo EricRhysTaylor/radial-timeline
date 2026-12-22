@@ -1,5 +1,4 @@
-import { createHash } from 'crypto'; // SAFE: local proof fingerprints; no credentials or network access.
-import { promises as fs } from 'fs'; // SAFE: hash the local LaTeX template used by the renderer.
+import { nodeCrypto, nodeFsPromises } from '../platform/nodeModules';
 import type RadialTimelinePlugin from '../main';
 import type { ManuscriptModalResult } from '../modals/ManuscriptOptionsModal';
 import { getActiveBook } from '../utils/books';
@@ -23,7 +22,7 @@ export interface ManuscriptProofReceipt {
 }
 
 export function hashProofInput(content: string | Uint8Array): string {
-    return createHash('sha256').update(content).digest('hex');
+    return nodeCrypto().createHash('sha256').update(content).digest('hex');
 }
 
 /** Only renderer inputs: unrelated preferences and credentials do not invalidate a proof. */
@@ -52,7 +51,7 @@ export async function getManuscriptProofStaleReason(plugin: RadialTimelinePlugin
         try {
             const bytes = dependency.kind === 'vault'
                 ? new Uint8Array(await plugin.app.vault.adapter.readBinary(dependency.path)) // SAFE: proof byte reads and sidecar writes use exact local job paths, including PDFs not yet indexed by Obsidian.
-                : await fs.readFile(dependency.path);
+                : await nodeFsPromises().readFile(dependency.path);
             if (hashProofInput(bytes) !== dependency.sha256) return 'Manuscript content, an embedded asset, or the PDF style changed.';
         } catch {
             return `A proof input is unavailable: ${dependency.path}`;

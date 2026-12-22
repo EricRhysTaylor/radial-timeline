@@ -77,9 +77,7 @@ export const es: DeepPartial<TranslationKeys> = {
             },
             "readability": {
                 "name": "Tamaño de legibilidad",
-                "desc": "Elija un perfil de tamaño de fuente seleccionado para seleccionar el texto de la línea de tiempo. Grande puede ser útil para pantallas de baja resolución; Se recomienda normal para estándar y pantallas de alto DPI.",
                 "normal": "Normal",
-                "large": "Grande"
             },
             "showEstimate": {
                 "name": "Mostrar fecha estimada de finalización",
@@ -6382,7 +6380,7 @@ export const es: DeepPartial<TranslationKeys> = {
             "basesSavedViews": "Vistas guardadas",
             "basesHelp": "Obsidian gestiona las vistas guardadas. Tabla, Paneles y Esquema, abajo, cambian el diseño de Radial Timetable.",
             "restoreView": "Restaurar la vista Radial Timetable",
-            "restorePreview": "Añade «{{name}}» a {{file}} con la configuración recomendada del horario. Las vistas existentes, los filtros de la Base y las notas se mantienen. El archivo Base se reformateará y se eliminarán sus comentarios YAML.",
+            "restorePreview": "Añade «{{name}}» a {{file}} con la configuración recomendada del horario. Las vistas existentes, los filtros de la Base y las notas se mantienen.",
             "restoreButton": "Añadir vista restaurada",
             "restoreInvalid": "Esta Base no contiene una lista de vistas válida.",
             "restoreChanged": "La Base cambió mientras el cuadro de diálogo estaba abierto. Vuelve a intentarlo para revisar el archivo actual.",

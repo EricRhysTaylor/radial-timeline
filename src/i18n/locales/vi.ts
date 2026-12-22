@@ -77,9 +77,7 @@ export const vi: DeepPartial<TranslationKeys> = {
             },
             "readability": {
                 "name": "Kích thước khả năng đọc",
-                "desc": "Chọn một cấu hình định cỡ phông chữ được sắp xếp để chọn văn bản dòng thời gian. Lớn có thể hữu ích cho màn hình độ phân giải thấp; Bình thường được khuyến nghị cho tiêu chuẩn và màn hình DPI cao.",
                 "normal": "Bình thường",
-                "large": "Lớn"
             },
             "showEstimate": {
                 "name": "Hiển thị ngày hoàn thành ước tính",
@@ -6382,7 +6380,7 @@ export const vi: DeepPartial<TranslationKeys> = {
             "basesSavedViews": "Chế độ xem đã lưu",
             "basesHelp": "Obsidian quản lý các chế độ xem đã lưu. Bảng, Khung và Dàn ý bên dưới thay đổi bố cục của Radial Timetable.",
             "restoreView": "Khôi phục chế độ xem Radial Timetable",
-            "restorePreview": "Thêm “{{name}}” vào {{file}} với các thiết lập lịch trình được đề xuất. Các chế độ xem hiện có, bộ lọc Base và ghi chú vẫn giữ nguyên. Tệp Base sẽ được định dạng lại và mọi chú thích YAML sẽ bị xóa.",
+            "restorePreview": "Thêm “{{name}}” vào {{file}} với các thiết lập lịch trình được đề xuất. Các chế độ xem hiện có, bộ lọc Base và ghi chú vẫn giữ nguyên.",
             "restoreButton": "Thêm chế độ xem đã khôi phục",
             "restoreInvalid": "Base này không chứa danh sách chế độ xem hợp lệ.",
             "restoreChanged": "Base đã thay đổi khi hộp thoại đang mở. Hãy thử lại để xem tệp hiện tại.",

@@ -22,6 +22,17 @@ export interface ReferenceLayout { positions: Map<number, PositionInfo>; slots: 
 export const REFERENCE_MARK = { span: 2, length: 1.5, gap: 1.2 } as const;
 /** How far a date mark reaches along the ring from its center: half a double arrowhead. */
 export const referenceMarkReach = (size: number): number => size * (REFERENCE_MARK.length + REFERENCE_MARK.gap) / 2;
+/** Half of a date mark's click target, along the ring and across it. */
+export const referenceMarkHit = (size: number): number => Math.max(10, referenceMarkReach(size));
+/**
+ * The least distance between two date marks, center to center along the lane they sit in. Nearer than this their click
+ * targets would overlap, so their dates share one mark with a count.
+ */
+export const referenceMarkSpacing = (size: number): number => 2 * referenceMarkHit(size) + 4;
+/** A stretch of the marks' lane: a center angle and a half-width in SVG units along the ring. */
+export interface LaneSpan { angle: number; half: number }
+/** The shortest signed way round the ring from one angle to another. */
+const turn = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 /** Shared ring geometry keeps routes, date markers and seam labels in the scene interior. */
 export function referenceRingGeometry(innerR: number, outerR: number) {
@@ -96,21 +107,44 @@ export function placeTimeReferences(items: TimelineItem[], primary: Map<number, 
         const a = anchors[right - 1], b = anchors[right];
         return a.angle + (b.angle - a.angle) * (time - a.time) / (b.time - a.time);
     };
-    const slots: ReferenceSlot[] = [];
-    for (const { ref, start, finish, parent } of references) {
+    const seamOffset = Math.min(geometry.seamOffset, (endAngle - startAngle) / 8);
+    const seamOf = (extent: ReferenceExtent): number => extent === 'later' ? endAngle : startAngle;
+    const groupAngle = { earlier: startAngle - seamOffset, later: endAngle + seamOffset };
+    const dated = references.flatMap(({ ref, start, finish, parent }) => {
         let extent: ReferenceExtent = !domain ? 'unanchored' : finish <= domain.start ? 'earlier' : start >= domain.end ? 'later' : 'within';
         if (extent === 'within' && !anchors.length) extent = 'unanchored';
-        if (!parent) continue;
-        const seamOffset = Math.min(geometry.seamOffset, (endAngle - startAngle) / 8);
-        const angle = extent === 'earlier' ? startAngle - seamOffset : extent === 'later' ? endAngle + seamOffset
-            : extent === 'unanchored' ? parent.endAngle - Math.min(inset, parent.angularSize / 4)
-            : angleAt(Math.max(domain!.start, start));
+        return parent ? [{ ref, start, finish, parent, extent }] : [];
+    });
+    // Marks are spaced where they are drawn, on the reference baseline.
+    const spacing = referenceMarkSpacing(geometry.size) / geometry.base;
+    const groups = (['earlier', 'later'] as const).filter(side => dated.some(entry => entry.extent === side));
+    /**
+     * The stretch from an Earlier or Later group to the seam carries that group's route and its seam mark. A date in
+     * the story's range that would sit there, or touch the group, steps to the group's far side.
+     */
+    const clearOfGroups = (angle: number): number => {
+        for (const side of groups) {
+            const towardSeam = turn(groupAngle[side], seamOf(side));
+            const direction = Math.sign(towardSeam);
+            const along = turn(groupAngle[side], angle) * direction;
+            if (along > -spacing && along <= Math.abs(towardSeam) + 1e-9) angle -= (along + spacing) * direction;
+        }
+        return angle;
+    };
+    const slots: ReferenceSlot[] = [];
+    for (const { ref, start, finish, parent, extent } of dated) {
+        const angle = extent === 'earlier' || extent === 'later' ? groupAngle[extent]
+            : clearOfGroups(extent === 'unanchored' ? parent.endAngle - Math.min(inset, parent.angularSize / 4)
+                : angleAt(Math.max(domain!.start, start)));
         const clipped = extent === 'within' && (start < domain!.start || finish > domain!.end);
-        const previous = slots.at(-1);
-        // Dense dates and off-range dates remain explicit selectable clusters, never discarded.
-        if (previous && previous.extent === extent && Math.abs(previous.angle - angle) < 14 / radius) {
-            previous.references.push(ref); previous.clipped ||= clipped;
-        } else slots.push({ angle, extent, seam: extent === 'later' ? endAngle : startAngle, clipped, references: [ref] });
+        // Dense dates and off-range dates remain explicit selectable clusters, never discarded. Dates arrive in time
+        // order, so a date in range can sort between two Earlier dates: every slot is a candidate, not only the last.
+        // The distance is the short way round: the first and last dates can meet across the seam.
+        const apart = (slot: ReferenceSlot): number => Math.abs(turn(slot.angle, angle));
+        const nearest = slots.filter(slot => slot.extent === extent && apart(slot) < spacing)
+            .sort((a, b) => apart(a) - apart(b))[0];
+        if (nearest) { nearest.references.push(ref); nearest.clipped ||= clipped; }
+        else slots.push({ angle, extent, seam: seamOf(extent), clipped, references: [ref] });
     }
     return { positions: primary, slots };
 }
@@ -121,21 +155,30 @@ function arc(radius: number, from: number, to: number): string {
 }
 
 /** Keep the master marker clear of date stacks without moving the dates or the scene. */
-export function referenceSourceAnchor(innerR: number, outerR: number, source: PositionInfo, slots: ReferenceSlot[]): { angle: number; radius: number } {
+export function referenceSourceAnchor(innerR: number, outerR: number, source: PositionInfo, slots: ReferenceSlot[], labels: LaneSpan[] = []): { angle: number; radius: number } {
     const { track, base, size } = referenceRingGeometry(innerR, outerR);
     const center = source.startAngle + source.angularSize / 2;
-    // Both choices sit beside the center Question icon and inside this scene.
+    // The first two choices sit beside the center Question icon and inside this scene.
     const offset = Math.min(32 / track, source.angularSize / 4);
     const preferred = center + offset;
     const alternate = center - offset;
-    const clearance = (angle: number) => slots.reduce((closest, slot) =>
-        Math.min(closest, Math.abs(2 * base * Math.sin((angle - slot.angle) / 2))), Infinity);
-    // The source circle (one size in radius) beside a selected date mark, which grows to 1.35 times its reach.
-    const required = size + referenceMarkReach(size) * 1.35 + 4;
-    const preferredClearance = clearance(preferred);
-    if (preferredClearance >= required) return { angle: preferred, radius: base };
-    // Keep the circle on the reference baseline, choosing the clearer side when space is tight.
-    return { angle: clearance(alternate) > preferredClearance ? alternate : preferred, radius: base };
+    // The source circle (one size in radius) beside a selected date mark, which grows to 1.35 times its reach, or
+    // beside an Earlier or Later label.
+    const taken = [...slots.map(slot => ({ angle: slot.angle, half: referenceMarkReach(size) * 1.35 })), ...labels];
+    const room = (angle: number) => taken.reduce((least, span) =>
+        Math.min(least, Math.abs(2 * base * Math.sin((angle - span.angle) / 2)) - span.half - size - 4), Infinity);
+    // Then every other place on the baseline in this scene, nearest first: outside the icon's stretch, and a circle
+    // and its casing clear of the scene's edges.
+    const edge = (size + 4) / base, step = size / 2 / base;
+    const others: number[] = [];
+    for (let angle = source.startAngle + edge; angle <= source.endAngle - edge; angle += step) {
+        if (Math.abs(angle - center) > offset) others.push(angle);
+    }
+    others.sort((a, b) => Math.abs(a - preferred) - Math.abs(b - preferred));
+    const choices = [preferred, alternate, ...others];
+    // Keep the circle on the reference baseline; where the scene has no clear place, take the clearest.
+    const angle = choices.find(choice => room(choice) >= 0) ?? choices.reduce((best, choice) => room(choice) > room(best) ? choice : best);
+    return { angle, radius: base };
 }
 
 /**

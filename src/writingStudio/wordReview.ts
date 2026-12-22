@@ -116,6 +116,7 @@ export function wordDialog(plugin: RadialTimelinePlugin, book: StudioBook, pass:
         const selected = chosen();
         save.disabled = !selected.length;
         for (const { row, box, terms } of choices) {
+            row.toggleClass('ert-review-choice-selected', box.checked);
             row.toggleClass('is-hidden', selectedOnly.checked ? !box.checked : !terms.includes(search.value.trim().toLocaleLowerCase()));
         }
         empty.hidden = choices.some(c => !c.row.hasClass('is-hidden'));

@@ -14,9 +14,10 @@ import { registerWorldLinkRenames } from './services/worldLinkScenes';
  */
 
 import type { StageTargetDates } from './types/settings';
-import { ButtonComponent, Plugin, Notice, TAbstractFile, TFile, WorkspaceLeaf, addIcon } from "obsidian";
+import { ButtonComponent, Plugin, Notice, TAbstractFile, WorkspaceLeaf, addIcon } from "obsidian";
 import { EditorView, type ViewUpdate } from '@codemirror/view';
-import { getEmbeddedAssetBytes } from './utils/embeddedAssets';
+import { getEmbeddedAssetText } from './utils/embeddedAssets';
+import { hasDesktopFeatures } from './platform/nodeModules';
 import { TimelineService } from './services/TimelineService';
 import { PulsePassageStore } from './sceneAnalysis/PulsePassageStore';
 import { SceneDataService, type GetSceneDataOptions } from './services/SceneDataService';
@@ -72,6 +73,7 @@ import { ensureBeatInThisBookTemplateField } from './utils/beatsTemplates';
 import { SettingsService } from './services/SettingsService';
 import { saveSettingsVerified } from './settings/verifiedSave';
 import { DEFAULT_SETTINGS } from './settings/defaults';
+import { normalizeReadability } from './utils/readability';
 import { migrateSceneTemplates } from './utils/yamlTemplateNormalize';
 import { migrateAiSettings, stripLegacyAiSettings } from './ai/settings/migrateAiSettings';
 import { validateAiSettings } from './ai/settings/validateAiSettings';
@@ -277,6 +279,12 @@ export default class RadialTimelinePlugin extends Plugin {
     // author's real settings.
     private settingsHold: SettingsHold = null;
     private settingsBlockedNoticeShown = false;
+    /**
+     * On iPad and iPhone AI is off, whatever this vault's settings say. The
+     * author's choice from a Mac or PC is kept here and written back unchanged,
+     * so a synced settings file never turns AI off on the desktop.
+     */
+    private desktopAiChoice: boolean | undefined;
     /** The persistent "no settings in this vault" Notice, closed when the author chooses or the file arrives. */
     private missingSettingsNotice: Notice | null = null;
     /** The one "settings arrived, reload" Notice, replaced when Sync writes data.json again. */
@@ -552,10 +560,6 @@ export default class RadialTimelinePlugin extends Plugin {
         return this.timetableService.open(destination);
     }
 
-    public restoreTimetableView(file: TFile): Promise<void> {
-        return this.timetableService.restoreView(file);
-    }
-
     public selectTimetableBook(bookId: string, fromEl: HTMLElement, layout: 'table' | 'panels' | 'outline', sourceBookId?: string): Promise<void> {
         return this.timetableService.selectBook(bookId, fromEl, layout, sourceBookId);
     }
@@ -699,7 +703,7 @@ export default class RadialTimelinePlugin extends Plugin {
         addIcon('rt-logo', '<g transform="translate(-56.82,-75.59) scale(0.12030)"><path fill="currentColor" d="M604.11,1274.16l-131.83.12,36.57-162.23c12.42-55.12,57.45-94.1,114.42-94.09h122.98c10.22.01,20-1.99,28.72-6.65,14.3-7.63,20.82-22.45,19.24-38.15-2.34-23.35-20.29-34.12-42.51-35.41l-201.37-.06,29.2-125.03,185.04.12c69.83,3.45,127.94,44.91,151.99,110.3,18.56,53.7,7.91,111.98-27.6,156.25-17.24,21.5-39.41,37.45-64.95,49.11l71.96,144.34c.9,1.81,1.8,2.59-1.12,1.42l-142.07.04-64.96-128.49-53.36-.13-30.34,128.56Z"/><path fill="currentColor" d="M937.3,1274.25l17.69-77.78,60.02-258.56-45.47-.23c-9.55-54.08-42.3-98.13-90.97-124.96l425-.04-28.48,125.02-129.43.05-78.44,336.43-129.93.06Z"/></g>');
         // Embed the canonical SVG so the RI mark also ships with community installs.
         // Register the SVG body, like RT: nested SVGs compound Obsidian's icon opacity.
-        const inquiryIconBody = getEmbeddedAssetBytes('icons/radial-inquiry.svg').toString('utf8')
+        const inquiryIconBody = getEmbeddedAssetText('icons/radial-inquiry.svg')
             .replace(/^\s*<svg\b[^>]*>|<\/svg>\s*$/g, '');
         addIcon('ri-logo', inquiryIconBody);
         /*! Lucide circle-letter-o: Copyright (c) 2026 Lucide Icons and Contributors.
@@ -732,15 +736,19 @@ export default class RadialTimelinePlugin extends Plugin {
         } catch {
             // Non-fatal: export checks will report missing bundled font files.
         }
-        try {
-            const templateSync = await ensureSpecDrivenBundledFictionTemplatesCurrent(this);
-            if (templateSync.failed.length > 0) {
-                console.warn(`[Radial Timeline] Failed to sync bundled PDF templates: ${templateSync.failed.join(', ')}.`);
+        // Publish and AI need a Mac or PC. On iPad and iPhone the PDF templates
+        // are left as they are in the vault, and no AI model list is fetched.
+        if (hasDesktopFeatures()) {
+            try {
+                const templateSync = await ensureSpecDrivenBundledFictionTemplatesCurrent(this);
+                if (templateSync.failed.length > 0) {
+                    console.warn(`[Radial Timeline] Failed to sync bundled PDF templates: ${templateSync.failed.join(', ')}.`);
+                }
+            } catch (error) {
+                console.warn('[Radial Timeline] Failed to sync bundled fiction PDF templates.', error);
             }
-        } catch (error) {
-            console.warn('[Radial Timeline] Failed to sync bundled fiction PDF templates.', error);
+            void getAIClient(this).refreshModelDataIfStale();
         }
-        void getAIClient(this).refreshModelDataIfStale();
         this.releaseNotesService = new ReleaseNotesService(this.settings, () => this.saveSettings());
         this.releaseNotesService.initializeFromEmbedded();
         void this.releaseNotesService.ensureReleaseNotesFresh(); // Removed argument
@@ -845,8 +853,8 @@ export default class RadialTimelinePlugin extends Plugin {
         this.aiActivityStatusBar = new AiActivityStatusBar(this, this.aiActivity);
         this.aiActivityStatusBar.load();
         this.themeService = new ThemeService(this);
-        // Popout windows have their own document — apply RT CSS variables as each opens.
-        this.registerEvent(this.app.workspace.on('window-open', (win) => this.themeService.applyCssVariablesToDocument(win.doc)));
+        // Before any view is registered: a timeline tab that is already open draws as soon as its view is.
+        this.themeService.register();
         // A view moved to its own window keeps the elements it had, so nothing writes hover help there: start it now.
         this.registerEvent(this.app.workspace.on('window-open', (win) => listenForHoverHelp(win.doc)));
         this.registerEvent(this.app.workspace.on('window-close', (win) => stopHoverHelpForDocument(win.doc)));
@@ -891,17 +899,20 @@ export default class RadialTimelinePlugin extends Plugin {
                 return new RadialTimelineView(leaf, this);
             }
         );
-        this.registerView(
-            INQUIRY_VIEW_TYPE,
-            (leaf: WorkspaceLeaf) => {
-                return new InquiryView(leaf, this);
-            }
-        );
-        // The Inquiry briefing article, docked beside the Inquiry view.
-        this.registerView(
-            INQUIRY_BRIEFING_VIEW_TYPE,
-            (leaf: WorkspaceLeaf) => new InquiryBriefingPaneView(leaf)
-        );
+        // Inquiry needs a Mac or PC (AI and the local file checks): not offered on iPad or iPhone.
+        if (hasDesktopFeatures()) {
+            this.registerView(
+                INQUIRY_VIEW_TYPE,
+                (leaf: WorkspaceLeaf) => {
+                    return new InquiryView(leaf, this);
+                }
+            );
+            // The Inquiry briefing article, docked beside the Inquiry view.
+            this.registerView(
+                INQUIRY_BRIEFING_VIEW_TYPE,
+                (leaf: WorkspaceLeaf) => new InquiryBriefingPaneView(leaf)
+            );
+        }
         // Writing Studio: the book as one continuous manuscript, read from its scene notes.
         this.registerView(
             WRITING_STUDIO_VIEW_TYPE,
@@ -1160,6 +1171,11 @@ export default class RadialTimelinePlugin extends Plugin {
         }
         const loadedSettings = read.kind === 'loaded' ? read.data : {};
         this.settings = Object.assign({}, DEFAULT_SETTINGS, loadedSettings);
+        if (!hasDesktopFeatures()) {
+            this.desktopAiChoice = this.settings.enableAiSceneAnalysis;
+            this.settings.enableAiSceneAnalysis = false;
+        }
+        this.settings.readabilityScale = normalizeReadability(loadedSettings.readabilityScale);
         const storedSceneTemplates = this.settings.sceneYamlTemplates ?? DEFAULT_SETTINGS.sceneYamlTemplates!;
         const sceneTemplates = migrateSceneTemplates(storedSceneTemplates);
         const sceneTemplatesMigrated = sceneTemplates.base !== storedSceneTemplates.base || sceneTemplates.advanced !== storedSceneTemplates.advanced;
@@ -1900,6 +1916,7 @@ export default class RadialTimelinePlugin extends Plugin {
     ): Promise<void> {
         const live = this.settings;
         const ownPersisted = this.lastPersistedJson;
+        const ownAiChoice = this.desktopAiChoice;
         const noticeable = source === 'restore' || changesAuthorSettings(ownPersisted, read.data);
         // Sync has already written the other computer's file over this one's. What this computer last wrote is the
         // file as it was: a copy before sync keeps it, in case the other computer's file is the older one. The daily
@@ -1922,6 +1939,7 @@ export default class RadialTimelinePlugin extends Plugin {
             // A half-loaded object must not be saved over the other computer's file.
             this.settings = live;
             this.lastPersistedJson = ownPersisted;
+            this.desktopAiChoice = ownAiChoice;
             // Restore settings says why itself. data.json is still this computer's own, so a change made meanwhile is
             // saved (restoreSettingsSnapshot).
             if (source === 'restore') throw error;
@@ -2049,6 +2067,7 @@ export default class RadialTimelinePlugin extends Plugin {
         // brief store has exactly one persisted home.
         const persistedSettings = { ...this.settings };
         delete persistedSettings.inquirySessionCache;
+        if (!hasDesktopFeatures() && this.desktopAiChoice !== undefined) persistedSettings.enableAiSceneAnalysis = this.desktopAiChoice;
         // The first save of the day keeps a copy of the file it is about to replace.
         await this.snapshotSettingsIfDue();
         await saveSettingsVerified(persistedSettings, data => this.saveData(data),

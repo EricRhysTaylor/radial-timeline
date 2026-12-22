@@ -2,11 +2,11 @@
 export const SCENE_PIN_SHAPE = 'M -4.2 -9 H 4.2 A 1.1 1.1 0 0 1 4.5 -6.8 L 3 -6.3 V -2.6 L 5.2 -0.4 Q 6 0.5 5.4 1.7 H 1.2 V 5.3 L 0 9 L -1.2 5.3 V 1.7 H -5.4 Q -6 0.5 -5.2 -0.4 L -3 -2.6 V -6.3 L -4.5 -6.8 A 1.1 1.1 0 0 1 -4.2 -9 Z';
 
 /**
- * A Chronologue badge is upright, centered on the leading spoke. Project its
- * half-width onto the tangent to leave the same gap all the way around the wheel.
- * Keep the pin on the badge track, clear of the inner date-reference arrows.
+ * A scene's number square is upright, centered on the leading spoke, in every mode.
+ * Project its half-width onto the tangent to leave the same gap all the way around the wheel.
+ * Keep the pin on the badge track, clear of Chronologue's inner date-reference arrows.
  */
-export function chronologuePin(start: number, end: number, inner: number, outer: number, width: number, height: number) {
+export function pinBesideBadge(start: number, end: number, inner: number, outer: number, width: number, height: number) {
     const radius = (inner + outer) / 2;
     const halfArc = (end - start) * radius / 2;
     if (!(halfArc > 0)) return undefined;
@@ -22,6 +22,20 @@ export function chronologuePin(start: number, end: number, inner: number, outer:
     }
     const offset = Math.min(halfArc, halfBadge + 4 + 10 * scale);
     return { angle: start + offset / radius, radius, scale };
+}
+
+/**
+ * Where a number square sits now and how big it is drawn, read from its group's
+ * transform (`translate(x, y)`, with `scale(s)` while a hovered title squeezes its act).
+ */
+export function badgeNow(transform: string | null, width: number, height: number) {
+    const move = transform?.match(/translate\(\s*([^,\s)]+)[,\s]+([^)\s]+)\s*\)/);
+    if (!move) return undefined;
+    const x = Number(move[1]), y = Number(move[2]);
+    if (!Number.isFinite(x) || !Number.isFinite(y) || (x === 0 && y === 0)) return undefined;
+    const shrink = Number(transform?.match(/scale\(\s*([^)\s,]+)/)?.[1] ?? 1);
+    const scale = Number.isFinite(shrink) && shrink > 0 ? shrink : 1;
+    return { start: Math.atan2(y, x), width: width * scale, height: height * scale };
 }
 
 /** Preserve the reference even when the latest batch doesn't contain it. */

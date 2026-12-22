@@ -29,12 +29,16 @@ export type { EmbeddedAssetKey };
  * drifted from its callers, which is a build defect, not a runtime condition —
  * failing loudly here beats writing a zero-byte font into a user's vault.
  */
-export function getEmbeddedAssetBytes(key: EmbeddedAssetKey): Buffer {
+export function getEmbeddedAssetBytes(key: EmbeddedAssetKey): Uint8Array {
     const asset = EMBEDDED_ASSETS[key];
     if (!asset) {
         throw new Error(`Embedded asset not found: ${key}. The plugin build is incomplete.`);
     }
-    const bytes = Buffer.from(asset.base64, 'base64');
+    // atob, not Node's Buffer: the Inquiry icon is decoded at startup, and an
+    // iPad has no Buffer.
+    const binary = atob(asset.base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
     if (bytes.length !== asset.bytes) {
         throw new Error(
             `Embedded asset ${key} decoded to ${bytes.length} bytes, expected ${asset.bytes}. ` +
@@ -42,6 +46,11 @@ export function getEmbeddedAssetBytes(key: EmbeddedAssetKey): Buffer {
         );
     }
     return bytes;
+}
+
+/** An embedded text asset (an SVG icon, a template), decoded as UTF-8. */
+export function getEmbeddedAssetText(key: EmbeddedAssetKey): string {
+    return new TextDecoder('utf-8').decode(getEmbeddedAssetBytes(key));
 }
 
 /** Expected decoded size, for verifying a file after it is written to disk. */

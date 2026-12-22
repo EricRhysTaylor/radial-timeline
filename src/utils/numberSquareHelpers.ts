@@ -84,12 +84,12 @@ export interface NumberSquareFitInput {
  *   arcShare (each neighbour owns its own half, so two squares never touch),
  *   and the room short of a mark at the arc's middle (midMarkHalf); the square
  *   is axis-aligned, so its reach along the ring is up to half its diagonal,
- * - maxScale,
- * rounded down to a whole step and never below 1. A square with a non-finite
+ * - maxScale, with up to 15% extra room in Follow Obsidian.
+ * The base size rounds down to a whole step and never below 1. A square with a non-finite
  * position or size stays at 1 and is left out of its ring's fit. Returns one
  * scale per input, in input order.
  */
-export function fitNumberSquareScales(squares: NumberSquareFitInput[], titleClearance: number): number[] {
+export function fitNumberSquareScales(squares: NumberSquareFitInput[], titleClearance: number, labelScale = 1): number[] {
     const byRing = new Map<number, number[]>();
     squares.forEach((sq, i) => {
         const values = [sq.ringInner, sq.ringWidth, sq.radius, sq.angle, sq.width, sq.height];
@@ -118,7 +118,7 @@ export function fitNumberSquareScales(squares: NumberSquareFitInput[], titleClea
         byAngle.forEach((index, k) => {
             const sq = squares[index];
             const reach = halfDiagonal(sq);
-            let scale: number = maxScale;
+            let scale: number = maxScale * labelScale;
             scale = Math.min(scale, (ringShare * sq.ringWidth) / sq.height);
             const radialRoom = sq.ringInner + sq.ringWidth - titleClearance - sq.radius;
             scale = Math.min(scale, radialRoom / reach);
@@ -128,8 +128,10 @@ export function fitNumberSquareScales(squares: NumberSquareFitInput[], titleClea
                     scale = Math.min(scale, (arc / 2 - midMarkHalf) / reach);
                 }
             }
-            const stepped = 1 + Math.floor((scale - 1) / step + 1e-9) * step;
-            scales[index] = Number.isFinite(stepped) ? Math.max(1, stepped) : 1;
+            // Follow Obsidian can grow a fitted square only into remaining room.
+            const base = Math.min(scale, maxScale);
+            const stepped = 1 + Math.floor((base - 1) / step + 1e-9) * step;
+            scales[index] = Number.isFinite(stepped) ? Math.max(1, Math.min(scale, stepped * labelScale)) : 1;
         });
     });
     return scales;

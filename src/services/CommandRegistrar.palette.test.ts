@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as obsidian from 'obsidian';
 import type { Command } from 'obsidian';
+import { ManuscriptOptionsModal } from '../modals/ManuscriptOptionsModal';
 import { TimelineImageExportModal } from '../modals/TimelineImageExportModal';
 import { DevToolsPicker } from './DevToolsPicker';
 import { TimelineExportService } from './export/TimelineExportService';
 import { CommandRegistrar } from './CommandRegistrar';
+import { SceneAnalysisService } from './SceneAnalysisService';
 
 function palette(betaFeatures: boolean) {
     const commands = new Map<string, Command>();
@@ -36,6 +38,40 @@ describe('Radial Timeline command palette', () => {
 
     it('lists AI activity under AI and preserves the existing hotkey ID', () => {
         expect(palette(false).commands.get('show-ai-activity')?.name).toBe('AI activity');
+    });
+
+    it('offers no Inquiry, export or AI activity on iPad or iPhone, and keeps the timeline', () => {
+        const desktop = palette(false).commands;
+        expect(desktop.has('manuscript-export')).toBe(true);
+        obsidian.Platform.isMobile = true;
+        try {
+            const tablet = palette(false).commands;
+            expect([...desktop.keys()].filter(id => !tablet.has(id))).toEqual([
+                'open-inquiry-view', 'inquiry-ask-every-question', 'manuscript-export', 'show-ai-activity',
+            ]);
+            expect(tablet.has('open-timeline-view')).toBe(true);
+        } finally {
+            obsidian.Platform.isMobile = false;
+        }
+    });
+
+    it('on iPad or iPhone, opens no exporter from any button and offers no Pulse linking', () => {
+        const open = vi.spyOn(ManuscriptOptionsModal.prototype, 'open').mockImplementation(() => undefined);
+        const linking = () => {
+            const commands = new Map<string, Command>();
+            new SceneAnalysisService({ addCommand: (command: Command) => commands.set(command.id, command) } as never).registerCommands(); // SAFE: only command registration runs
+            return commands.get('link-existing-pulse-findings')?.checkCallback?.(true);
+        };
+        expect(linking()).toBe(true);
+        obsidian.Platform.isMobile = true;
+        try {
+            const registrar = new CommandRegistrar({ app: {} } as never, {} as never); // SAFE: the exporter must stop before it reads the plugin
+            registrar.openManuscriptExportModal();
+            expect(open).not.toHaveBeenCalled();
+            expect(linking()).toBe(false);
+        } finally {
+            obsidian.Platform.isMobile = false;
+        }
     });
 
     it('leaves scene pinning to the timeline', () => {

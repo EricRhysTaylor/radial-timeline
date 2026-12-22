@@ -1,4 +1,5 @@
 /// <reference lib="dom.iterable" />
+import { hasDesktopFeatures } from '../platform/nodeModules';
 import { App, Component, Menu, Notice, TFile, setIcon, getFrontMatterInfo } from 'obsidian';
 import { isOpaqueSceneId } from '../utils/sceneIds';
 import { stripEditorialistReviewBlocks } from '../utils/manuscriptSanitize';
@@ -39,6 +40,7 @@ function menuButton(parent: HTMLElement, key: string, icon: string, populate: (m
         menu.showAtPosition({ x: rect.right, y: rect.bottom, left: true }, button.ownerDocument);
     });
     button.setAttribute('aria-haspopup', 'menu');
+    button.addClass(showText ? 'ert-review-menu-label' : 'ert-review-icon');
     setIcon(button, icon);
     if (showText) {
         button.createSpan({ text: label(key) });
@@ -418,7 +420,8 @@ export class StudioReview extends Component {
         const stats = summarizePass(pass.marks);
         const actions: RevisionActions = {};
         const book = this.host.book();
-        if (book && stats.unsent.length + stats.linked.length) actions.word = () => {
+        // The Word file is written with Node: Mac or PC only.
+        if (book && hasDesktopFeatures() && stats.unsent.length + stats.linked.length) actions.word = () => {
             wordDialog(this.host.plugin, book, pass, this.ordered(),
                 () => this.host.enabled() && this.host.book() === book && this.store.pass?.id === pass.id);
         };
@@ -541,6 +544,7 @@ export class StudioReview extends Component {
         };
 
         const capture = line(panel);
+        el.addClass('ert-review-with-footer');
         const footer = el.createDiv({ cls: 'ert-review-footer' });
         if (finished) {
             action(capture, 'summary', () => this.summary(pass));
@@ -589,6 +593,7 @@ export class StudioReview extends Component {
                 this.focus(pending[(pending.findIndex(m => m.id === this.active) + 1) % pending.length]);
             });
             next.disabled = !pending.length;
+            next.addClass('ert-review-icon');
             setIcon(next, 'arrow-down');
             setAccessibleLabel(next, label('next'));
             setTooltip(next, label('next'));
@@ -596,6 +601,7 @@ export class StudioReview extends Component {
                 const active = line(el);
                 active.createSpan({ text: [this.local && label('thisScene'), this.tag].filter(Boolean).join(' · ') });
                 const clear = action(active, 'clearFilter', () => { this.local = false; this.tag = ''; this.host.refresh(); });
+                clear.addClass('ert-review-icon');
                 setIcon(clear, 'x');
                 setAccessibleLabel(clear, label('clearFilter'));
                 setTooltip(clear, label('clearFilter'));

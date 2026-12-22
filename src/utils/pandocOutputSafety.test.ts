@@ -24,6 +24,13 @@ vi.mock('child_process', async importOriginal => {
         },
     };
 });
+// The export code loads Node modules through nodeModules with require(), which vi.mock does not reach: hand it the mocks above.
+vi.mock('../platform/nodeModules', async importOriginal => ({
+    ...(await importOriginal<typeof import('../platform/nodeModules')>()),
+    nodeFs: () => fs,
+    nodeChildProcess: () => childProcess,
+}));
+import * as childProcess from 'child_process'; // SAFE: test-only; resolves to the mock above.
 
 import { runPandocOnContent } from './exportFormats';
 

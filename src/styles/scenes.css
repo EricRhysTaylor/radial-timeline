@@ -37,7 +37,7 @@
 
 .radial-timeline-container .ert-chapter-marker-label {
   fill: var(--rt-color-empty);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: 0;
   pointer-events: none;
@@ -98,7 +98,7 @@
 .rt-number-text {
   fill: var(--rt-legacy-black);
   /* --rt-number-square-scale: the square's fitted size (fitNumberSquareScales), set on its group */
-  font-size: calc(16px * var(--rt-number-font-scale, 1) * var(--rt-number-square-scale, 1));
+  font-size: calc(16px * var(--rt-number-square-scale, 1));
 }
 
 .rt-number-text.rt-scene-is-open.rt-non-selected,
@@ -293,7 +293,7 @@
   text-align: start;
   line-height: 1.4;
   overflow-wrap: anywhere;
-  font-size: calc(var(--ert-preview-font, 14px) * var(--ert-reference-scale));
+  font-size: var(--ert-preview-font, 14px);
 }
 .ert-scene-details[hidden] {
   display: none;
@@ -356,7 +356,7 @@
     display: grid;
     grid-template-columns: 1fr auto;
     align-items: center;
-    column-gap: 0.9em;
+    gap: 0 0.9em;
   }
   .ert-preview-section[data-section=time] :is(.ert-reference-clock, .ert-reference-notice) {
     grid-column: 1;
@@ -427,8 +427,11 @@
   padding: var(--size-4-3) var(--size-4-4);
   border-radius: var(--radius-l);
   background: var(--background-primary);
-  font-size: calc(14px * var(--ert-reference-scale));
+  font-size: 14px;
   container-type: inline-size;
+}
+.ert-scene-details.is-pinned.ert-follow-obsidian {
+  font-size: clamp(14px, calc(var(--font-text-size, 16px) * 0.875), 18.2px);
 }
 .ert-scene-details.is-pinned.is-right {
   left: auto;
@@ -594,7 +597,8 @@
   grid-column: 1 / 3;
 }
 .ert-reference-clock.is-clock-match, .ert-reference-notice.is-match {
-  background: var(--text-highlight-bg);
+  /* Obsidian paints its own highlights with --highlight-background. An app version without it has the older variable. */
+  background: var(--highlight-background, var(--text-highlight-bg));
 }
 .ert-reference-clock strong {
   text-align: end;
@@ -651,9 +655,8 @@
 .ert-reference-fields {
   display: grid;
   grid-template-columns: fit-content(38%) minmax(0, 1fr);
-  column-gap: 0.85em;
+  gap: 0.21em 0.85em;
   font-size: 0.94em;
-  row-gap: 0.21em;
   margin-block: 0.15em;
 }
 .ert-reference-fields[data-group=people] {
@@ -670,7 +673,7 @@
 }
 .ert-reference-people a.internal-link:not(:hover) {
   color: inherit;
-  text-decoration-color: var(--text-faint);
+  text-decoration: var(--link-decoration) var(--text-faint);
   text-underline-offset: 0.15em;
 }
 .ert-reference-people sup {
@@ -766,9 +769,10 @@
   width: 0.45em;
   height: 0.75em;
   border-radius: 0.09em;
-  background: var(--ert-pulse-ink);
+  /* The transparent corner gives the tiny page its folded edge. The two stops
+     sit 0.7px apart so the edge is smooth: one hard stop draws it as steps. */
+  background: linear-gradient(45deg, var(--ert-pulse-ink) calc(86% - 0.35px), transparent calc(86% + 0.35px));
   opacity: 0.27;
-  clip-path: polygon(0 0, 64% 0, 100% 23%, 100% 100%, 0 100%);
 }
 .ert-pulse-pages > .is-active {
   position: relative;
@@ -924,6 +928,29 @@
   font-size: 1em;
   border-color: var(--background-modifier-border-hover);
   box-shadow: none;
+}
+/* The finger's hint pins when tapped. Each part reaches past its own edge, to finger size. */
+.ert-reference-hint.is-tap > * {
+  pointer-events: auto;
+}
+.ert-reference-hint.is-tap > *::before {
+  content: "";
+  position: absolute;
+  inset: -14px -4px;
+}
+.ert-reference-hint.is-tap {
+  font-size: max(12px, 0.94em);
+}
+/* A set width: WebKit shrinks an icon to nothing inside a box that sizes to it. */
+.ert-reference-tap {
+  width: 1.5em;
+  height: 1.5em;
+  color: var(--text-normal);
+}
+.ert-reference-tap svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 .ert-reference-mouse {
   box-sizing: border-box;

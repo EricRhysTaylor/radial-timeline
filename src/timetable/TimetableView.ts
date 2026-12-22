@@ -2559,8 +2559,6 @@ export class TimetableView extends BasesView {
         this.panelEvents?.registerDomEvent(basesHelp, 'click', () => {
             const menu = new Menu().setUseNativeMenu(false);
             menu.addItem(item => item.setTitle(t('ui.timetable.basesHelp')).setDisabled(true));
-            const file = this.tableFile();
-            if (file) menu.addItem(item => item.setTitle(t('ui.timetable.restoreView')).setIcon('list-restart').onClick(() => { void this.plugin.restoreTimetableView(file); }));
             const rect = basesHelp.getBoundingClientRect();
             menu.showAtPosition({ x: rect.left, y: rect.bottom }, basesHelp.ownerDocument);
         });

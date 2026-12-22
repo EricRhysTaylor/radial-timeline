@@ -955,6 +955,7 @@ export class WritingStudioView extends ItemView {
         // The act being read; choosing another goes to its first scene.
         const starts = actStarts(book);
         if (starts.length > 1) {
+            selectors.addClass('ert-studio__paired');
             const acts = setAccessibleLabel(selectors.createEl('select', { cls: 'dropdown ert-studio__acts', attr: { 'data-studio-control': 'act' } }), t('ui.writingStudio.actJump'));
             for (const start of starts) acts.createEl('option', { value: String(start.scene), text: actLabel(start.act) });
             const currentStart = [...starts].reverse().find(start => start.scene <= this.current) ?? starts[0];
@@ -964,7 +965,11 @@ export class WritingStudioView extends ItemView {
 
         const steps = controls.createDiv({ cls: 'ert-studio__steps' });
         this.renderStepper(steps, 'scene', t('ui.writingStudio.unitScene'), events);
-        if (book.chapters.length > 0) this.renderStepper(steps, 'chapter', t('ui.writingStudio.unitChapter'), events);
+        if (book.chapters.length > 0) {
+            controls.addClass('ert-studio__with-chapters');
+            steps.addClass('ert-studio__paired');
+            this.renderStepper(steps, 'chapter', t('ui.writingStudio.unitChapter'), events);
+        }
 
         // The folded navigator already sits above the location. Keep the scene name
         // there only when a chapter occupies the main heading.

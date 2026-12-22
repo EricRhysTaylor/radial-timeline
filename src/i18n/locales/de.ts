@@ -91,9 +91,7 @@ export const de: DeepPartial<TranslationKeys> = {
             },
             readability: {
                 name: 'Lesbarkeitsgröße',
-                desc: 'Wählen Sie ein Schriftgrößenprofil für Timeline-Text.',
                 normal: 'Normal',
-                large: 'Groß',
             },
             showEstimate: {
                 name: 'Voraussichtliches Abschlussdatum anzeigen',
@@ -6375,7 +6373,7 @@ export const de: DeepPartial<TranslationKeys> = {
             basesSavedViews: "Gespeicherte Ansichten",
             basesHelp: "Gespeicherte Ansichten verwaltet Obsidian. Tabelle, Panels und Outline ändern das Radial Timetable-Layout.",
             restoreView: "Radial Timetable wiederherstellen",
-            restorePreview: "„{{name}}“ mit empfohlenen Timetable-Einstellungen zu {{file}} hinzufügen. Vorhandene Ansichten, Base-Filter und Notizen bleiben erhalten. Die Base-Datei wird neu formatiert und YAML-Kommentare werden entfernt.",
+            restorePreview: "„{{name}}“ mit empfohlenen Timetable-Einstellungen zu {{file}} hinzufügen. Vorhandene Ansichten, Base-Filter und Notizen bleiben erhalten.",
             restoreButton: "Ansicht hinzufügen",
             restoreInvalid: "Diese Base enthält keine gültige Ansichtsliste.",
             restoreChanged: "Die Base wurde während des Dialogs geändert. Bitte erneut versuchen.",

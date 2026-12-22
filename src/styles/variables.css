@@ -91,11 +91,6 @@
   --rt-color-todo: #f6d8f3;
   /* Quiet Todo pink; no motif so Working carries the visual activity */
 
-  /* Readability controls */
-  --rt-font-scale: 1;
-  --rt-number-font-scale: 1;
-  /* Synopsis line heights live in LayoutConstants.ts (SYNOPSIS_LINE_HEIGHT_PX…). */
-
   /* Settings UI sizing (character-based for consistency) */
   --rt-input-width-md: 18ch;
   /* medium text (dropdowns, model names, standard labels) */

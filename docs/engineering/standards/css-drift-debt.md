@@ -23,11 +23,11 @@ The earlier check counted seven spacing warnings. It missed 115 longhands such a
 
 ## Resting wheel opacity
 
-The December 22 follow-up lowered the maintenance budget to 430 warnings, including 368 legacy rules. The counts above record the original closure. The breakdown below records the same December 21 snapshot.
+The December 22 follow-up lowered the maintenance budget to 429 warnings, including 366 legacy rules and 38 spacing declarations. The mobile Story Map slider reserves a 44px touch target with a 17px overhang on each side to keep the bar the same height. The counts above record the original closure. The breakdown below records the same December 21 snapshot.
 
 Use solid colors at rest for empty cells, status tile backgrounds, runtime totals, range marks, micro rings and control icons. Check the SVG pattern and ancestor groups too. Their opacity can mute a fully opaque scene path or icon.
 
-Keep the subplot headings subdued and distinguish elapsed months, missing values, disabled actions and history. Working motifs, overlapping ranges, character guides, comparison modes and interaction fades still need independent control of their opacity. Test the normal and highlighted states together.
+Gossamer keeps white scene titles on its pale wheel to emphasize beats. Other modes choose scene title contrast from the displayed background. Keep the subplot headings subdued and distinguish elapsed months, missing values, disabled actions and history. Working motifs, overlapping ranges, character guides, comparison modes and interaction fades still need independent control of their opacity. Test the normal and highlighted states together.
 
 ## What remains
 

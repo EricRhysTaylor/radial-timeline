@@ -305,7 +305,8 @@ export function renderRings(ctx: RingRenderContext): string {
                     });
                 });
                 svg += ringScenesSvg;
-                ctx.referenceElements.push(renderTimeReferenceMarkers(sortedCombined, positions, sequence.referenceSlots, innerR, outerR, ring));
+                ctx.referenceElements.push(renderTimeReferenceMarkers(sortedCombined, positions, sequence.referenceSlots, innerR, outerR, ring,
+                    sceneTitleInset(sizes.title) + sizes.title * .2)); // titles' descenders hang a fifth of an em below the baseline
 
                 continue; // Continue to next ring loop (which iterates rings for this act)
             }

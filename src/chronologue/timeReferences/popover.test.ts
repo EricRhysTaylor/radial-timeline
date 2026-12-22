@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readTimeReferences } from './model';
-import { ReferencePopover, popoverPosition, readableReferenceSpan, referencePopoverContent, sourcePopoverContent } from './popover';
+import { ReferencePopover, popoverPosition, readableReferenceSpan, referencePopoverContent, referenceYears, sourcePopoverContent } from './popover';
+import type { ReferencePopoverContent } from './popover';
 
 const refs = readTimeReferences([
     { Label: 'Old Mr. Darcy dies', When: '1807', Kind: 'recollection', Passage: 'My excellent father died about five years ago' },
@@ -12,7 +13,53 @@ const refs = readTimeReferences([
 const [father, ramsgate, bingley, jane, ramsgateMention] = refs;
 const row = (reference: typeof refs[number], source = '35 · Darcy’s Letter') => ({ reference, source });
 
+/** Just enough of Obsidian's element helpers to read back what the popover built. */
+class FakeEl {
+    children: FakeEl[] = [];
+    offsetWidth = 360;
+    offsetHeight = 300;
+    text: string;
+    constructor(readonly cls: string, options?: { cls?: string; text?: string }, readonly tag = 'div') { this.text = options?.text ?? ''; }
+    private add(tag: string, options?: { cls?: string; text?: string }): FakeEl {
+        const el = new FakeEl(options?.cls ?? '', options, tag);
+        this.children.push(el);
+        return el;
+    }
+    createDiv(options?: { cls?: string; text?: string }): FakeEl { return this.add('div', options); }
+    createSpan(options?: { cls?: string; text?: string }): FakeEl { return this.add('span', options); }
+    createEl(tag: string, options?: { cls?: string; text?: string }): FakeEl { return this.add(tag, options); }
+    addClass(): void {}
+    setCssProps(): void {}
+    querySelector(): null { return null; }
+    all(cls: string): FakeEl[] { return this.children.flatMap(el => [...(el.cls.split(' ').includes(cls) ? [el] : []), ...el.all(cls)]); }
+    get words(): string[] { return [this.text, ...this.children.flatMap(el => el.words)].filter(Boolean); }
+}
+const drawn = (content: ReferencePopoverContent, choose?: () => void): FakeEl => {
+    const body = new FakeEl('');
+    const anchor = { getBoundingClientRect: () => ({ left: 0, right: 10, top: 0, bottom: 10 }) };
+    new ReferencePopover({ body, defaultView: null } as unknown as Document).show(content, anchor as unknown as Element, { x: 0, y: 0 }, 100, choose);
+    return body.children[0];
+};
+
 describe('time reference popover', () => {
+    it('draws an Instrument Panel: a title bar with a readout, one zone per reference, and notes in the footer', () => {
+        const panel = drawn(referencePopoverContent('earlier', [row(father), row(ramsgate)], { clipped: true, planetCalendar: false }), () => {});
+        expect(panel.cls.split(' ')).toEqual(['ert-ui', 'ert-time-reference-popover']);
+        expect(panel.all('ert-modal-header')[0].words).toEqual(['2 dates', 'Earlier · 1807 – 1811']);
+        const rows = panel.all('ert-time-reference-popover__row');
+        expect(rows.map(item => item.tag)).toEqual(['button', 'button']);
+        expect(rows[0].words).toEqual(['1807', 'Recollection', 'Old Mr. Darcy dies', '35 · Darcy’s Letter', '“My excellent father died about five years ago”']);
+        expect(panel.all('ert-modal-footer')[0].words).toEqual(['Overlaps the displayed period']);
+    });
+    it('leaves one date\'s rows without the date and kind its title bar already shows, and draws no empty footer', () => {
+        const single = drawn(referencePopoverContent('within', [row(bingley)], { clipped: false, planetCalendar: false }));
+        expect(single.all('ert-modal-header')[0].words).toEqual(['Nov 27, 1811', 'Recollection']);
+        expect(single.all('ert-time-reference-popover__row')[0].words).toEqual(['Bingley leaves for London', '35 · Darcy’s Letter']);
+        expect(single.all('ert-modal-footer')).toEqual([]);
+        // Two on one date can differ in kind, so each row keeps its own.
+        const pair = drawn(referencePopoverContent('within', [row(ramsgate), row(ramsgateMention)], { clipped: false, planetCalendar: false }));
+        expect(pair.all('ert-time-reference-popover__readout').map(item => item.words)).toEqual([['Recollection'], ['Mention']]);
+    });
     it('recognizes popout-window elements and restores focus to their marker', () => {
         class PopoutNode {}
         class PopoutElement extends PopoutNode {
@@ -28,9 +75,9 @@ describe('time reference popover', () => {
         let popover: ReferencePopover | null = null;
         const button = new PopoutElement();
         const popoverElement = {
+            ...new FakeEl(''),
             offsetWidth: 100, offsetHeight: 100,
-            toggleClass() {}, createDiv() {}, setCssProps() {}, remove() {},
-            createEl() { return { createDiv() {} }; },
+            createDiv() { return new FakeEl(''); }, setCssProps() {}, remove() {},
             querySelector() { return button; },
             contains(element: unknown) { return element === button; },
         };
@@ -41,7 +88,7 @@ describe('time reference popover', () => {
         } as unknown as Document;
         const marker = new PopoutSvgElement();
         popover = new ReferencePopover(doc);
-        popover.show({ heading: 'References', rows: [row(father)], notes: [] }, marker as unknown as Element, { x: 500, y: 400 }, 200, () => {});
+        popover.show({ title: 'References', context: '', rows: [row(father)], datedRows: true, notes: [] }, marker as unknown as Element, { x: 500, y: 400 }, 200, () => {});
         expect(popover.contains(button as unknown as EventTarget)).toBe(true);
         expect(activeElement).toBe(button);
         focusedWhileReturning.length = 0;
@@ -60,22 +107,32 @@ describe('time reference popover', () => {
     });
     it('heads a group with its side of the timeline and how many dates, without telling you to choose', () => {
         const content = referencePopoverContent('earlier', [row(father), row(ramsgate), row(ramsgateMention, '37 · Last Days at Hunsford')], { clipped: false, planetCalendar: false });
-        expect(content.heading).toBe('Earlier · 2 dates');
-        expect(content.heading).not.toMatch(/choose/i);
+        expect([content.title, content.context]).toEqual(['2 dates', 'Earlier · 1807 – 1811']);
+        expect(content.title).not.toMatch(/choose/i);
         expect(content.rows.map(item => item.source)).toEqual(['35 · Darcy’s Letter', '35 · Darcy’s Letter', '37 · Last Days at Hunsford']);
         expect(content.notes).toEqual([]);
     });
     it('heads one reference with its date, and two on one date with how many there are', () => {
-        expect(referencePopoverContent('within', [row(bingley)], { clipped: false, planetCalendar: false }).heading).toBe('Nov 27, 1811');
-        expect(referencePopoverContent('earlier', [row(ramsgate), row(ramsgateMention)], { clipped: false, planetCalendar: false }).heading).toBe('Earlier · Jul – Aug 1811 · 2 references');
+        expect(referencePopoverContent('within', [row(bingley)], { clipped: false, planetCalendar: false })).toMatchObject({ title: 'Nov 27, 1811', context: 'Recollection' });
+        expect(referencePopoverContent('earlier', [row(ramsgate), row(ramsgateMention)], { clipped: false, planetCalendar: false }))
+            .toMatchObject({ title: 'Jul – Aug 1811', context: 'Earlier · 2 references', datedRows: false });
+    });
+    it('reads out the years a group covers, one year when they share it, with BCE years marked', () => {
+        expect(referenceYears([jane, father, bingley])).toBe('1807 – 1812');
+        expect(referenceYears([ramsgate, bingley])).toBe('1811');
+        const troy = readTimeReferences([{ Label: 'Troy falls', When: '1184-06-14 BCE', Kind: 'mention' }], 'Odyssey/1.md').references;
+        expect(referenceYears([bingley, ...troy])).toBe('1184 BCE – 1811');
+        const siege = readTimeReferences([{ Label: 'The siege', When: '1194-05-01 09:00 BCE', End: '1184-06-14 14:30 BCE', Kind: 'mention' }], 'Odyssey/1.md').references;
+        expect(referenceYears([...troy, ...siege])).toBe('1194 BCE – 1184 BCE');
+        expect(referenceYears([])).toBe('');
     });
     it('heads a source circle\'s popover with its scene, and leaves the scene out of each row', () => {
         const content = sourcePopoverContent('35 · Darcy’s Letter', [father, ramsgate, bingley], { planetCalendar: false });
-        expect(content.heading).toBe('35 · Darcy’s Letter · 3 references');
+        expect([content.title, content.context]).toEqual(['35 · Darcy’s Letter', '3 references']);
         expect(content.rows.map(item => item.reference.label)).toEqual(['Old Mr. Darcy dies', 'Ramsgate', 'Bingley leaves for London']);
         expect(content.rows.every(item => item.source === '')).toBe(true);
         expect(sourcePopoverContent('35 · Darcy’s Letter', [bingley], { planetCalendar: true })).toEqual({
-            heading: '35 · Darcy’s Letter', rows: [{ reference: bingley, source: '' }], notes: ['Earth calendar'] });
+            title: '35 · Darcy’s Letter', context: '', rows: [{ reference: bingley, source: '' }], datedRows: true, notes: ['Earth calendar'] });
     });
     it('notes an overlap with the displayed period, and the Earth calendar only while a planet calendar is on', () => {
         expect(referencePopoverContent('within', [row(jane)], { clipped: true, planetCalendar: true }).notes).toEqual(['Overlaps the displayed period', 'Earth calendar']);

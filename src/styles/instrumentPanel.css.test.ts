@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import postcss from 'postcss';
 import { describe, expect, it } from 'vitest';
-import { bundleFiles, cascade, cascadeNode, modalChain } from '../../tests/helpers/cssCascade';
+import { bundleFiles, cascade, cascadeNode, modalChain, specificity } from '../../tests/helpers/cssCascade';
 
 const settings = [
     cascadeNode('html'),
@@ -1746,19 +1746,43 @@ describe('Instrument Panel scope and page previews', () => {
         expect(button('read')).toEqual({ ...shared, color: 'var(--ert-iconBtn-color)', opacity: '0' });
     });
 
-    it('supplies panel tokens to both time-reference popovers outside the modal scope', () => {
-        const tokens = ['--ert-panel-border', '--ert-control-font-size'];
-        const panel = cascade([cascadeNode('div', 'ert-ui')], tokens).won;
-        for (const flags of [[], ['is-choosing']]) {
-            const popover = cascadeNode('div', 'ert-time-reference-popover', ...flags);
-            expect(cascade([popover], [...tokens, 'pointer-events', 'font-size']).won).toEqual({
-                ...panel, 'pointer-events': 'auto', 'font-size': 'var(--ert-control-font-size)',
-            });
-            const row = cascadeNode(flags.length ? 'button' : 'div', 'ert-time-reference-popover__row');
-            const passage = cascadeNode('div', 'ert-time-reference-popover__passage');
-            expect(cascade([popover, row, passage], ['white-space', '-webkit-line-clamp']).won)
-                .toEqual({ 'white-space': 'normal', '-webkit-line-clamp': '2' });
+    it('draws both time-reference popovers as an Instrument Panel: bars edge to edge, ruled zones, no button fill', () => {
+        const popover = cascadeNode('div', 'ert-ui', 'ert-time-reference-popover');
+        const panel = [popover, cascadeNode('div', 'ert-modal-container', 'ert-modal-container--zoned', 'ert-has-modal-bar')];
+        expect(cascade([popover], ['width', 'pointer-events', 'font-size']).won)
+            .toEqual({ width: 'max-content', 'pointer-events': 'auto', 'font-size': 'var(--ert-control-font-size)' });
+        // Below a tablet's status bar, wherever its marker is.
+        expect(cascade([popover], ['--ert-popover-safe-top']).won['--ert-popover-safe-top']).toContain('safe-area-inset-top');
+        expect(cascade([...panel, cascadeNode('div', 'ert-modal-header')], ['border-bottom']).won['border-bottom']).toContain('var(--ert-panel-border)');
+        const body = cascadeNode('div', 'ert-modal-body');
+        expect(cascade([...panel, body], ['padding', 'overflow-y']).won).toEqual({ padding: '0', 'overflow-y': 'auto' });
+        expect(cascade([...panel, cascadeNode('div', 'ert-modal-footer')], ['padding', 'background']).won)
+            .toEqual({ padding: 'var(--ert-pad-xs) var(--ert-pad-md)', background: 'var(--background-secondary)' });
+        for (const tag of ['div', 'button']) {
+            const row = cascadeNode(tag, 'ert-time-reference-popover__row');
+            expect(cascade([...panel, body, row], ['background', 'white-space', 'height']).won)
+                .toEqual({ background: 'transparent', 'white-space': 'normal', height: 'auto' });
+            expect(cascade([...panel, body, row, cascadeNode('div', 'ert-time-reference-popover__passage')], ['-webkit-line-clamp']).won)
+                .toEqual({ '-webkit-line-clamp': '2' });
         }
+    });
+
+    it('lines a time-reference row up with its title bar on a tablet, and wraps a long readout', () => {
+        const css = readFileSync(resolve(process.cwd(), 'src/styles/time-references.css'), 'utf8');
+        const selector = css.match(/([^}/]+)\{[^}]*padding: var\(--ert-gap-cozy\) var\(--ert-pad-md\)/)![1].trim();
+        // Obsidian's own tablet rule, .is-tablet button:not(.clickable-icon), sets a wider side padding.
+        expect(specificity(selector)[1]).toBeGreaterThan(specificity('.is-tablet button:not(.clickable-icon)')[1]);
+        const header = [cascadeNode('div', 'ert-ui', 'ert-time-reference-popover'), cascadeNode('div', 'ert-modal-container'), cascadeNode('div', 'ert-modal-header')];
+        expect(cascade(header, ['padding']).won.padding).toBe('var(--ert-pad-tight) var(--ert-pad-md)');
+        expect(cascade([...header, cascadeNode('span', 'ert-modal-context')], ['white-space', 'overflow-wrap']).won)
+            .toEqual({ 'white-space': 'normal', 'overflow-wrap': 'anywhere' });
+    });
+
+    it('steps an unrelated scene\'s painted title back as far as its number square while a reference is shown', () => {
+        const opacity = (tag: string, cls: string) => cascade([cascadeNode('svg', 'radial-timeline-svg', 'ert-has-reference-selection'),
+            cascadeNode(tag, cls, 'ert-reference-other-scene')], ['opacity']).won.opacity;
+        expect(opacity('use', 'rt-scene-title-use')).toBe('.28');
+        expect(opacity('use', 'rt-scene-title-use')).toBe(opacity('rect', 'rt-number-square'));
     });
 
     it('keeps time-reference dates tabular and highlights only the selected row', () => {

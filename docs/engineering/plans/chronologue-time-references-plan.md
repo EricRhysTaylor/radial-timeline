@@ -65,11 +65,14 @@ attached to that scene, with one or more rendered occurrences.
     that is clear of every mark and of a shown Earlier or Later label.
   - A count sits across the ring from its mark, toward the ring's middle, never
     beside it in the lane (Eric approved 2026-12-21). It used to sit to the
-    right of the mark on screen wherever the mark was on the ring.
+    right of the mark on screen wherever the mark was on the ring. It is sized
+    to its mark, 2.2 times the mark (2026-12-22, Eric: the numbers were too
+    small). On a thin ring it shrinks to stay under the scene titles, never
+    below 13 units.
   - An Earlier or Later label shows only where its stretch of the lane is free
     of marks and source circles (Eric approved 2026-12-21).
     Otherwise it is left out, the group shows its count like any other mark,
-    and its popover still opens with the heading (Earlier · 11 dates).
+    and its popover's title bar still says both (11 dates; Earlier · 1807 – 1811).
 - Reference relationships appear once on All Scenes. Subplot memberships still
   belong to the source scene; references do not create subplot copies or imply
   that another scene at the referenced date participates in the relationship.
@@ -78,8 +81,9 @@ attached to that scene, with one or more rendered occurrences.
   mark is too close, it steps out past the marks' span (at most 60% of the ring
   thickness). Its selected scene caption follows the ring on a text path. The
   selected date mark grows to 135% of its normal size; other reference marks and
-  unrelated date labels dim to 25%. The Timeline key shows the route and the
-  four kinds of mark.
+  unrelated date labels dim to 25%. Scenes the reference neither comes from nor
+  lands on dim to 28%, with their number squares and titles (titles since
+  2026-12-22). The Timeline key shows the route and the four kinds of mark.
 - Source, Earlier and Later labels follow circular text paths; lower-half paths
   reverse to stay upright. Guide paths live in SVG definitions and do not
   enlarge hit bounds.
@@ -95,9 +99,9 @@ attached to that scene, with one or more rendered occurrences.
   competes with the subplot palette). Hovering or focusing it selects the whole
   scene (`key: null` in the shared selection): every route from that scene draws
   at once, each of its date marks grows, other marks and source circles dim to
-  25%, its Timetable reference rows highlight, and a popover headed with the
-  scene ("35 · Darcy's Letter · 5 references") lists its references in declared
-  order. Clicking it opens the same popover with each reference as a button; a
+  25%, its Timetable reference rows highlight, and a popover titled with the
+  scene ("35 · Darcy's Letter", and "5 references" on the right) lists its
+  references in declared order. Clicking it opens the same popover with each reference as a button; a
   scene with a single reference opens that reference directly.
 - The Timetable has one parent scene row, a reference count/disclosure, and one
   set of nested reference rows. Hover does not force expansion or scroll jumps.
@@ -216,13 +220,21 @@ The existing primary positions are returned unchanged even for dense references.
 - A date mark's details are a popover, not a one-line tooltip (2026-11-10, Eric:
   "The tooltip is not readable"). It opens on hover or focus, level with the
   mark and just outside the timeline on the mark's side, so it covers no scenes
-  and leaves the route in view. A heading names the side and the date or date
-  count (Earlier · 3 dates; Nov 27, 1811); then one block per reference: its
-  label, kind and readable date (Jul – Aug 1811), source scene, and passage
-  (two lines at most). Notes for an overlap with the displayed period or the
-  Earth calendar close it. Clicking a group opens the same popover with each
+  and leaves the route in view. It is an Instrument Panel (2026-12-22, Eric).
+  The title bar names the date or the date count (Nov 27, 1811; 3 dates), with
+  a readout on the right: the side, then the years, the number of references on
+  one date, or a lone reference's kind (Earlier · 1807 – 1811; Earlier · 1194 BCE
+  – 1184 BCE). A long readout wraps. Each reference
+  has a ruled zone: its date and kind on one line, its label, source scene, and
+  passage (two lines at most). A date or kind that the title bar already shows
+  is left out of the zone. Notes for an overlap with the displayed period or
+  the Earth calendar sit in the footer. A long list scrolls between the two
+  bars. Clicking a group opens the same popover with each
   reference as a button; it stays open until a choice, Escape, a click outside,
-  or a scroll. No "choose a reference" prompt.
+  or a scroll. No "choose a reference" prompt. A finger has no hover, so its
+  first tap on a lone reference opens the same popover, and a tap on the
+  reference or a second tap on its mark opens the scene (2026-12-22), as scenes
+  already do.
 - Precision bounds classify wholly off-range dates. A year-only reference that
   overlaps a one-week manuscript remains in range with an overlap explanation;
   its year is never presented as a known January 1 date. Periods keep their full

@@ -6,6 +6,7 @@ import { onReferenceSelection, hoverTimeReference, pinTimeReference, currentRefe
 import { readTimeReferences, type TimeReference } from './model';
 import { ReferencePopover, referencePopoverContent, sourcePopoverContent } from './popover';
 import { referenceSceneMatches } from './sceneMatches';
+import { isTouchClick } from '../../view/interactions/touchTap';
 
 export function setupTimeReferenceInteractions(view: RadialTimelineView, svg: SVGSVGElement): void {
     const references = new Map<string, TimeReference>();
@@ -90,11 +91,12 @@ export function setupTimeReferenceInteractions(view: RadialTimelineView, svg: SV
         const destinations = referenceSceneMatches(selectedReferences, view.sceneData);
         const sourceEncoded = new Set([...sourcePaths].map(encodeURIComponent));
         const destinationEncoded = new Set([...destinations].map(encodeURIComponent));
-        const numbersByScene = new Map<string, Element[]>();
-        svg.querySelectorAll('.rt-number-square[data-scene-id], .rt-number-text[data-scene-id]').forEach(el => {
+        // Number squares and the painted titles sit in their own layers, outside their scene's group.
+        const partsByScene = new Map<string, Element[]>();
+        svg.querySelectorAll('.rt-number-square[data-scene-id], .rt-number-text[data-scene-id], .rt-scene-title-use[data-scene-id]').forEach(el => {
             const id = el.getAttribute('data-scene-id')!;
-            const numbers = numbersByScene.get(id) ?? []; // SAFE: the scene's first number square starts its list
-            numbers.push(el); numbersByScene.set(id, numbers);
+            const parts = partsByScene.get(id) ?? []; // SAFE: the scene's first part starts its list
+            parts.push(el); partsByScene.set(id, parts);
         });
         svg.querySelectorAll('.ert-time-reference-origin[data-source-path]').forEach(group => group.classList.toggle('is-active', holds(group)));
         svg.querySelectorAll<SVGElement>('.rt-scene-group[data-item-type="Scene"]').forEach(group => {
@@ -103,7 +105,7 @@ export function setupTimeReferenceInteractions(view: RadialTimelineView, svg: SV
             const destination = !source && destinationEncoded.has(encoded);
             const targets: Element[] = [group];
             const sceneId = group.querySelector('.rt-scene-path')?.id;
-            if (sceneId) targets.push(...(numbersByScene.get(sceneId) ?? [])); // SAFE: a scene drawn without number squares has none to light
+            if (sceneId) targets.push(...(partsByScene.get(sceneId) ?? [])); // SAFE: a scene drawn without number squares or a title has none to light
             targets.forEach(el => {
                 el.classList.toggle('ert-reference-source-scene', source);
                 el.classList.toggle('ert-reference-destination-scene', destination);
@@ -174,17 +176,19 @@ export function setupTimeReferenceInteractions(view: RadialTimelineView, svg: SV
             hideTimer = win.setTimeout(hidePreview, 250);
         } else hoverTimeReference(null);
     });
-    const activate = (group: Element): void => {
+    const activate = (group: Element, byFinger = false): void => {
         const choices = choicesOf(group);
         const open = (reference: TimeReference): void => { pinTimeReference({ path: reference.path, key: reference.key }); void openTimeReference(view.plugin, reference, group); };
-        if (choices.length === 1) { popover.hide(); open(choices[0]); }
+        // A finger has no hover: its first tap shows a lone reference, and a tap on the reference or its marker opens it.
+        const reads = byFinger && !popover.openedFrom(group);
+        if (choices.length === 1 && !reads) { popover.hide(); open(choices[0]); }
         // A group's references, to choose one: the same popover, with each reference a button.
         else showPopover(group, open);
     };
     view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'click', (event: Event) => {
         const group = groupOf(event.target);
         if (!group) { hoverTimeReference(null); pinTimeReference(null); popover.hide(); return; }
-        event.stopPropagation(); activate(group);
+        event.stopPropagation(); activate(group, isTouchClick(event));
     });
     view.renderScope.registerDomEvent(doc as unknown as HTMLElement, 'pointerdown', (event: Event) => {
         if (popover.pinned && !popover.contains(event.target) && !groupOf(event.target)) { popover.hide(); hoverTimeReference(null); }

@@ -70,10 +70,23 @@ describe('Narrative heatmap: the quick redraw after an edit', () => {
     function wedgeSvg() {
         const attrs = new Map<string, string>([['fill', 'var(--rt-subplot-colors-0)']]);
         const arc = { getAttribute: (k: string) => attrs.get(k) ?? null, setAttribute: (k: string, v: string) => attrs.set(k, v) };
-        const group = { querySelector: () => arc, getAttribute: (k: string) => (k === 'data-subplot-color' ? 'var(--rt-subplot-colors-0)' : null) };
+        const title = { setAttribute: (k: string, v: string) => attrs.set('title-' + k, v) };
+        const group = { querySelector: (sel: string) => sel === '.rt-scene-title' ? title : arc, getAttribute: (k: string) => (k === 'data-subplot-color' ? 'var(--rt-subplot-colors-0)' : null) };
         const svg = { querySelectorAll: (sel: string) => (sel.startsWith('.rt-scene-group') ? [group] : []), ownerDocument: undefined };
-        return { svg: svg as unknown as SVGSVGElement, fill: () => attrs.get('fill') }; // SAFE: stub carries only what updateSceneFills reads
+        return { svg: svg as unknown as SVGSVGElement, ink: () => attrs.get('title-color'), fill: () => attrs.get('fill') }; // SAFE: stub carries only what updateSceneFills reads
     }
+
+    it('updates the title and background together when a stage changes', () => {
+        const { svg, ink, fill } = wedgeSvg();
+        const settings = { currentMode: 'progress', publishStageColors: { ...STAGES, Author: '#14214e' } };
+        const plugin = { settings } as unknown as PluginRendererFacade; // SAFE: the quick redraw reads only settings
+        const notes = [scene(undefined)];
+        updateSceneFills(svg, plugin, notes);
+        expect([fill(), ink()]).toEqual(['#14214e', 'var(--ert-color-white)']);
+        settings.publishStageColors.Author = '#f9e784';
+        updateSceneFills(svg, plugin, notes);
+        expect([fill(), ink()]).toEqual(['#f9e784', 'var(--ert-color-near-black)']);
+    });
 
     it.each([
         [true, 'var(--rt-grade-b-color)'],

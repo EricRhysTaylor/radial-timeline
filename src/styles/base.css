@@ -1060,16 +1060,10 @@ body.rt-modal-open .radial-timeline-container * {
 /* SVG use instances need title rules that do not depend on external ancestors. */
 .rt-scene-title {
   cursor: pointer;
-  fill: var(--ert-scene-title-fill, var(--ert-color-white));
+  fill: var(--ert-scene-title-fill, currentColor);
   opacity: var(--ert-scene-title-opacity, 1);
   font-size: calc(18px * var(--rt-font-scale, 1));
   pointer-events: none;
-}
-
-/* Progress uses pale status tiles in both themes. Follow the actual fill
-   so live status edits, overdue colors and subplot views stay in sync. */
-.radial-timeline-svg[data-mode="progress"] path:is([fill*="#plaidWorking"], [fill*="#plaidTodo"]) ~ text[data-scene-id] {
-  --ert-scene-title-fill: var(--ert-color-near-black);
 }
 
 /* Paint the tile color behind each letter so dark Working motifs cannot cross it. */

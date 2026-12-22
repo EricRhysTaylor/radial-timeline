@@ -7,6 +7,7 @@
 import type { TimelineItem } from '../../types';
 import type { PluginRendererFacade } from '../../utils/sceneHelpers';
 import { getMostAdvancedStageColor } from '../../utils/colour';
+import { createSceneTitleInk } from '../utils/sceneTitleInk';
 import { getFillForScene, isPulseHeatmapOn } from '../utils/SceneFill';
 
 /**
@@ -24,6 +25,7 @@ export function updateSceneFills(
         const forceSubplotFillColors = currentMode === 'narrative' || currentMode === 'chronologue';
         const pulseHeatmap = isPulseHeatmapOn(plugin.settings);
         
+        const titleInk = createSceneTitleInk(svg.ownerDocument, currentMode);
         let updated = false;
         
         changedScenes.forEach(scene => {
@@ -33,8 +35,9 @@ export function updateSceneFills(
             const sceneGroups = svg.querySelectorAll(`.rt-scene-group[data-path="${encodedPath}"]`);
             
             sceneGroups.forEach(group => {
-                const arc = group.querySelector('.rt-scene-arc');
-                if (!arc) return;
+                const arc = group.querySelector('.rt-scene-path');
+                const title = group.querySelector('.rt-scene-title');
+                if (!arc || !title) return;
                 // The render stamps every scene group with its subplot color.
                 const subplotColor = group.getAttribute('data-subplot-color');
                 if (subplotColor === null) return;
@@ -52,6 +55,7 @@ export function updateSceneFills(
                 
                 if (arc.getAttribute('fill') !== fill) {
                     arc.setAttribute('fill', fill);
+                    title.setAttribute('color', titleInk(fill));
                     updated = true;
                 }
             });

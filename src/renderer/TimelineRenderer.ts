@@ -557,6 +557,7 @@ export function createTimelineSVG(
     const foregroundElements: string[] = [];
     const referenceElements: string[] = [];
     const ringRenderContext: RingRenderContext = {
+        document: activeDocument,
         plugin,
         scenes,
         actsToRender,

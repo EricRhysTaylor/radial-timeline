@@ -326,6 +326,7 @@
 /* Keep the palettes on the wheel so referenced SVG titles inherit them. */
 .radial-timeline-svg[data-shift-mode="active"] {
   --rt-comparison-highlight: var(--interactive-accent);
+  --ert-scene-title-fill: var(--text-normal);
 }
 
 .radial-timeline-svg[data-shift-mode="alien"] {
@@ -381,6 +382,7 @@
 
 /* Restore separately rendered scene titles. */
 .radial-timeline-svg[data-shift-mode="active"] .rt-scene-title-use.rt-shift-active {
+  --ert-scene-title-fill: var(--text-on-accent);
   opacity: 1;
 }
 
@@ -401,16 +403,8 @@
   stroke-width: 3;
 }
 
-/* The arc and warning pass pointer events through to the wheel. */
-.rt-elapsed-time-arc,
-.rt-elapsed-endpoint-marker,
-.rt-elapsed-arc-path,
-.rt-when-field-warning {
-  pointer-events: none;
-}
-
-.rt-elapsed-endpoint-marker,
-.rt-elapsed-arc-path {
+/* Arc paths and endpoints inherit pointer handling from the comparison group. */
+:is(.rt-elapsed-endpoint-marker, .rt-elapsed-arc-path) {
   fill: none;
   stroke: var(--rt-publishStageColors-Zero);
   stroke-width: 3px;
@@ -418,20 +412,6 @@
 
 .rt-elapsed-endpoint-marker {
   stroke-linecap: round;
-}
-
-/* When field warning tooltip */
-
-.rt-when-field-warning rect {
-  fill: var(--background-primary);
-  stroke: var(--text-error);
-  stroke-width: 1;
-}
-
-.rt-when-field-warning text {
-  font-size: 10px;
-  font-weight: 600;
-  fill: var(--text-error);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -528,46 +508,6 @@
 
 .radial-timeline-svg[data-runtime-view="true"] .rt-month-label-outer:not(.rt-date-boundary) {
   fill: rgb(80, 180, 255);
-}
-
-/* Duration/Runtime arcs get blue tint in runtime mode */
-.radial-timeline-container .radial-timeline-svg[data-runtime-view="true"] .rt-duration-arc {
-  stroke: rgba(var(--rt-color-runtime-tick-rgb), 0.8);
-}
-
-/* Unparseable arcs (no Runtime value) stay RED even in runtime mode */
-.radial-timeline-container .radial-timeline-svg[data-runtime-view="true"] .rt-duration-arc.rt-duration-arc-unparseable {
-  stroke: var(--rt-color-due);
-}
-
-/* RT Icon Button Styling - clean like SHIFT/ALT buttons */
-
-.rt-runtime-button .rt-runtime-lucide-icon {
-  stroke: var(--text-normal);
-  transition: fill 0.2s ease;
-}
-
-.rt-runtime-button:is(:hover, .rt-runtime-mode-active) .rt-runtime-icon-bg {
-  fill: rgba(var(--rt-color-runtime-rgb), 0.85);
-}
-
-.rt-runtime-button:is(:hover, .rt-runtime-mode-active) .rt-runtime-lucide-icon {
-  stroke: var(--text-on-accent);
-}
-
-/* Runtime Total display in grid footer - matches center-key-text size (18px) */
-.rt-runtime-display .rt-runtime-total {
-  fill: rgba(var(--rt-color-runtime-tick-rgb), 0.9);
-}
-
-/* No runtimes yet: "Runtime" is a way into the Runtime Estimator. */
-.rt-runtime-display.rt-runtime-missing {
-  cursor: pointer;
-}
-
-.rt-runtime-display.rt-runtime-missing:hover .rt-runtime-total {
-  fill: rgb(var(--rt-color-runtime-tick-rgb));
-  text-decoration: underline;
 }
 
 /* Timeline header tools */
@@ -793,8 +733,11 @@
   border-color: var(--ert-subnav-color);
 }
 
-.ert-timeline-subnav__btn.is-active {
+.ert-timeline-subnav__btn:is(.is-active, [data-submode="time"]) {
   border-style: solid;
+}
+
+.ert-timeline-subnav__btn.is-active {
   background: var(--background-modifier-hover);
   border-color: var(--text-normal);
   color: var(--text-normal);
@@ -804,11 +747,6 @@
   border-color: var(--ert-subnav-color);
   background: color-mix(in srgb, var(--ert-subnav-color) 85%, transparent);
   color: var(--text-on-accent);
-}
-
-/* Match the adjacent Fill/Sequence control while keeping the off state muted. */
-.ert-timeline-subnav__btn[data-submode="time"] {
-  border-style: solid;
 }
 
 /* Unavailable Runtime and a Heatmap obscured by Runtime remain clickable. */
@@ -2142,10 +2080,7 @@
 /* A lamp that is on reads lit in the badge's gold: a friend at their desk,
    and your own lamp while you share a session (that row is a disabled menu
    item, so its muted color and opacity are lifted here). */
-.ert-desk-lamps-row.is-lit {
-  color: var(--ert-community-gold);
-}
-
+.ert-desk-lamps-row.is-lit,
 .menu-item.ert-desk-lamps-item-lit .menu-item-icon {
   color: var(--ert-community-gold);
 }
@@ -2346,7 +2281,8 @@
 }
 
 .ert-goals-stat-card__log-chevron,
-.ert-session-log-list__empty-icon {
+.ert-session-log-list__empty-icon,
+.ert-timeline-session-panel__recent-header-icon {
   display: inline-flex;
   align-items: center;
   color: var(--text-faint);
@@ -2563,12 +2499,6 @@
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.05em;
-}
-
-.ert-timeline-session-panel__recent-header-icon {
-  display: inline-flex;
-  align-items: center;
-  color: var(--text-faint);
 }
 
 .ert-timeline-session-panel__recent-header-icon .svg-icon {

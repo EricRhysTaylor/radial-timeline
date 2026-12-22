@@ -3413,10 +3413,6 @@ export const de: DeepPartial<TranslationKeys> = {
             readSceneTimes: 'Über Szenenzeiten lesen',
             readWhenDates: 'Über When-Daten lesen',
         },
-        chronologueMode: {
-            sceneFallback: 'Szene',
-            missingWhenField: 'When-Feld fehlt',
-        },
         chronologuePlacementModal: {
             title: 'Szene zeitlich platzieren',
             placeButton: 'Platzieren',

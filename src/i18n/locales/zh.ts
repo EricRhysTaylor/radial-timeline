@@ -3415,10 +3415,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             readSceneTimes: '了解场景时间',
             readWhenDates: '了解 When 日期',
         },
-        chronologueMode: {
-            sceneFallback: '场景',
-            missingWhenField: '缺少 When 字段',
-        },
         chronologuePlacementModal: {
             title: '在时间中放置场景',
             placeButton: '放置',

@@ -1,4 +1,5 @@
-import { legacyClassRules } from "./audit/source-analysis.mjs";
+import { literalWarnings, unreviewedLiterals, unreviewedHooks } from "./audit/css-rules.mjs";
+import { cssClassNames, legacyClassRules } from "./audit/source-analysis.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { changedFiles, writeFullReport } from "./lib/step-runner.mjs";
@@ -215,7 +216,7 @@ function describeBaseline(pathLabel, key, source) {
 
 /**
  * Heuristics:
- * - We allow raw colors ONLY in token blocks (lines containing --ert- or --rt- CSS vars)
+ * - Custom properties define the palette. Review literal colors in other declarations.
  * - We require .ert-ui scoping for Obsidian classes usage (setting-item, modal, etc.)
  */
 for (const file of FILES.filter(exists)) {
@@ -281,22 +282,22 @@ for (const file of FILES.filter(exists)) {
     );
   }
 
-  // 3) Raw hex colors outside token lines (fail in strict, warn in migration/maintenance)
-  //    (skip lines that define css variables)
-  const lines = css.split("\n");
-  lines.forEach((line, idx) => {
-    const hasHex = /#[0-9a-fA-F]{3,8}\b/.test(line);
-    if (!hasHex) return;
-    const isVarLine = /--[a-zA-Z0-9-_]+\s*:/.test(line);
-    if (!isVarLine) {
-      const rule = "raw-hex";
-      if (LOOSE_MODE) {
-        addWarn(file, `Raw hex color outside token/var line at L${idx + 1}.`, line.trim(), rule, idx + 1);
-      } else {
-        addFail(file, `Raw hex color outside token/var line at L${idx + 1}.`, line.trim(), rule, idx + 1);
-      }
+  // Count declarations, including logical longhands, nested rules and fallbacks.
+  const sheet = path.relative(SOURCE_DIR, file).split(path.sep).join("/");
+  const literals = literalWarnings(css, file);
+  for (const { rule, sample, line } of literals) {
+    const report = rule === "raw-hex" && !LOOSE_MODE ? addFail : addWarn;
+    report(file, `Literal style (${rule}).`, sample, rule, line);
+  }
+  if (MAINTENANCE_MODE) {
+    for (const { sample, line } of unreviewedLiterals(sheet, literals)) {
+      addFail(file, "Unreviewed literal. Use an existing token or document the exception in scripts/audit/css-exceptions.mjs.",
+        sample, "unreviewed-literal", line);
     }
-  });
+    for (const name of unreviewedHooks(sheet, cssClassNames(css, file))) {
+      addFail(file, "New legacy class in this stylesheet. Use ert-* or review the renderer hook.", name, "unreviewed-hook");
+    }
+  }
 
   // 4) Obsidian class selectors not scoped under .ert-ui (fail)
   //    catches ".setting-item { ... }" etc.
@@ -349,30 +350,6 @@ for (const file of FILES.filter(exists)) {
     } else {
       addWarn(file, "Legacy .rt-* selector (legacy warning).", selector, "rt-legacy", line);
     }
-  }
-
-  // 7) Token bypass for spacing (warn)
-  for (const m of findAll(/\b(padding|margin|gap)\s*:\s*[^;]*\b\d+px\b/g, css)) {
-    // ignore zero px
-    if (/\b0px\b/.test(m[0])) continue;
-    addWarn(
-      file,
-      "Spacing uses literal px (prefer var(--ert-*) tokens).",
-      m[0].trim(),
-      "spacing-px",
-      getLineNumber(lineStarts, m.index)
-    );
-  }
-
-  // 8) Token bypass for shadows (warn)
-  for (const m of findAll(/\bbox-shadow\s*:\s*[^;]*\brgba?\(/g, css)) {
-    addWarn(
-      file,
-      "Box-shadow uses raw rgba() (prefer theme vars/tokens).",
-      m[0].trim(),
-      "shadow-rgba",
-      getLineNumber(lineStarts, m.index)
-    );
   }
 
   // 9) Token-scope fail (hard fail) — `--ert-gap-*` and `--ert-pad-*` are
@@ -441,7 +418,7 @@ const baselineLabel = describeBaseline(path.relative(ROOT, BASELINE_PATH), BASEL
 const summaryLines = [];
 const regressedRules = new Set();
 
-if (WRITE_BASELINE) {
+if (WRITE_BASELINE && !FAIL.length) {
   if (!BASELINE_KEY) {
     console.error("\nBaseline writes are only supported in maintenance or migration modes.");
     process.exit(1);

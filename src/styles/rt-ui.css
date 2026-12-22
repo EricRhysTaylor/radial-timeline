@@ -616,7 +616,7 @@
   align-items: center;
   gap: var(--ert-gap-xs);
   color: var(--text-muted);
-  margin-bottom: 2px;
+  margin-bottom: var(--ert-gap-2xs);
 }
 
 .ert-ui.ert-scope--settings .ert-section__actions {
@@ -661,7 +661,7 @@
 .ert-ui .ert-label {
   font-weight: 600;
   color: var(--text-muted);
-  padding-top: 4px;
+  padding-top: var(--ert-gap-xs);
 }
 
 .ert-ui .ert-row-desc {
@@ -2388,7 +2388,7 @@
  */
 .ert-ui.ert-scope--settings .ert-ai-local-models-country-flag {
   /* Centred in the chip's 30 px inside, 13 px would sit on a half pixel; this moves it onto a whole one. */
-  margin-top: 1px;
+  margin-top: var(--ert-gap-3xs);
   display: block;
   flex: none;
   width: 20px;
@@ -2492,7 +2492,7 @@
 }
 
 .ert-ui.ert-scope--settings .ert-ai-local-llm-model-summary {
-  margin-top: 2px;
+  margin-top: var(--ert-gap-2xs);
 }
 
 /* Single-line rollup ("All checks passed — ...") spans the full checks grid. */
@@ -2613,7 +2613,7 @@
   display: flex;
   justify-content: space-between;
   gap: var(--ert-gap-sm);
-  padding-top: 4px;
+  padding-top: var(--ert-gap-xs);
   border-top: 1px solid var(--background-modifier-border);
   font-size: 11.5px;
   color: var(--text-muted);
@@ -2662,7 +2662,7 @@
 }
 
 .ert-ui.ert-scope--settings .ert-ai-token-unit {
-  margin-left: 4px;
+  margin-left: var(--ert-gap-xs);
   font-size: 11.5px;
   color: var(--text-muted);
 }
@@ -2679,7 +2679,7 @@
   font-weight: 500;
   color: var(--text-muted);
   opacity: 0.85;
-  padding-top: 2px;
+  padding-top: var(--ert-gap-2xs);
 }
 
 .ert-ui.ert-scope--settings .ert-ai-cost-link {
@@ -2746,7 +2746,7 @@
   width: 14px;
   height: 14px;
   color: var(--text-normal);
-  margin-top: 1px;
+  margin-top: var(--ert-gap-3xs);
 }
 
 .ert-ui.ert-scope--modal .ert-ai-strategy-question-icon svg {
@@ -2852,7 +2852,7 @@
 }
 
 .ert-ui.ert-scope--settings .ert-settings-release-notes {
-  margin-top: 24px;
+  margin-top: var(--ert-pad-xl);
 }
 
 .ert-ui.ert-scope--settings .ert-release-notes-details {
@@ -4062,7 +4062,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  margin-left: 4px;
+  margin-left: var(--ert-gap-xs);
   color: var(--text-muted);
   cursor: pointer;
   transition: color 0.15s ease;
@@ -5200,7 +5200,8 @@
   gap: var(--ert-gap-xs);
 }
 
-.ert-ui.ert-scope--settings .ert-teaser__fieldLabel {
+.ert-ui.ert-scope--settings .ert-teaser__fieldLabel,
+.ert-ui.ert-scope--settings .ert-stageCard__name {
   font-size: 10px;
   color: var(--text-muted);
   text-transform: uppercase;
@@ -5345,13 +5346,6 @@
   font-size: 12px;
   font-weight: 700;
   color: var(--text-normal);
-}
-
-.ert-ui.ert-scope--settings .ert-stageCard__name {
-  font-size: 10px;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
 }
 
 .ert-ui.ert-scope--settings .ert-teaser__empty {
@@ -6495,7 +6489,7 @@
 
 .ert-ui.ert-scope--settings .ert-migration-change-list {
   margin: var(--ert-gap-tight) 0 0;
-  padding-left: 18px;
+  padding-left: var(--ert-gap-roomy);
   color: var(--text-muted);
   font-size: 0.85rem;
   line-height: 1.35;
@@ -6666,25 +6660,6 @@
   outline-offset: 2px;
 }
 
-.ert-ui.ert-scope--settings .ert-pillBtn__icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-pillBtn__icon svg {
-  width: 14px;
-  height: 14px;
-  color: var(--ert-pill-icon-color);
-  opacity: var(--ert-pill-icon-opacity);
-  transition: all 0.15s ease;
-}
-
-.ert-ui.ert-scope--settings .ert-pillBtn__label {
-  line-height: 1;
-}
-
 .ert-ui.ert-scope--settings select.ert-typography-select.ert-typography-select--warning {
   border-color: var(--ert-alert-critical-color);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--ert-alert-critical-color) 35%, transparent);
@@ -6695,21 +6670,11 @@
   color: var(--ert-pill-hover-color);
 }
 
-.ert-ui.ert-scope--settings .ert-pillBtn:hover:not(:disabled) .ert-pillBtn__icon svg {
-  color: var(--ert-pill-icon-hover-color);
-  opacity: 1;
-}
-
 /* Active state — standard: bright border + text, no glow */
 .ert-ui.ert-scope--settings .ert-pillBtn.is-active {
   color: var(--ert-pill-hover-color);
   border-color: var(--ert-accent, var(--interactive-accent));
   box-shadow: none;
-}
-
-.ert-ui.ert-scope--settings .ert-pillBtn.is-active .ert-pillBtn__icon svg {
-  color: var(--ert-pill-icon-active-color);
-  opacity: 1;
 }
 
 /* Used/disabled state */

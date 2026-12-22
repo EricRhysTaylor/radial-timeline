@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { linkSceneHoverToTimetable, litScenes, queryMarkFor } from './TimetableLink';
-import { onLinkedScene, trackTimetable } from '../../timetable/timetableRegistry';
+import { applyTimetableOverlayToSvg, linkSceneHoverToTimetable, litScenes, queryMarkFor } from './TimetableLink';
+import { onLinkedScene, trackTimetable, type TimelineColoring } from '../../timetable/timetableRegistry';
 
 describe('timeline to Canvas', () => {
     it('pins the hovered scene on Shift and keeps normal hover events distinct', () => {
@@ -111,6 +111,38 @@ describe('litScenes', () => {
         values: new Map([['B/1 Bingley Arrives.md', 'Earth'], ['B/1.01 Opening Image.md', 'Earth']]),
         legend: [{ value: 'Earth', colorIndex: 5 }],
     };
+
+    it.each([
+        ['progress', '#1b2244', 'var(--ert-color-white)'],
+        ['progress', '#fff', 'var(--ert-color-near-black)'],
+        ['gossamer', '#fff', 'var(--ert-color-white)'],
+    ])('applies and clears the %s title treatment for a %s Timetable fill', (mode, fill, color) => {
+        const title = { setCssProps: vi.fn() };
+        const classes = new Set<string>();
+        const group = {
+            closest: () => group,
+            getAttribute: (key: string) => key === 'data-path' ? scenes[0].path : 'Scene',
+            querySelector: (key: string) => key === '.rt-scene-title' ? title : cell,
+        };
+        const cell = {
+            parentElement: group, setCssProps: vi.fn(),
+            classList: { add: (key: string) => classes.add(key), remove: (key: string) => classes.delete(key) },
+        };
+        const svg = {
+            getAttribute: (key: string) => key === 'data-mode' ? mode : null,
+            ownerDocument: { defaultView: { getComputedStyle: () => ({
+                getPropertyValue: (name: string) => name === '--rt-subplot-colors-5' ? fill : '',
+            }) } },
+            setAttribute: vi.fn(), removeAttribute: vi.fn(),
+            querySelectorAll: (key: string) => key === '.rt-scene-group' ? [group] : classes.has(key.slice(1)) ? [cell] : [],
+        } as unknown as SVGSVGElement; // SAFE: stub exposes only the overlay's DOM operations
+        applyTimetableOverlayToSvg(svg, null, coloring as TimelineColoring); // SAFE: overlay reads only values and legend
+        expect(cell.setCssProps).toHaveBeenCalledWith({ fill: 'var(--rt-subplot-colors-5)' });
+        expect(title.setCssProps).toHaveBeenCalledWith({ color });
+        applyTimetableOverlayToSvg(svg, null, null);
+        expect(cell.setCssProps).toHaveBeenLastCalledWith({ fill: '' });
+        expect(title.setCssProps).toHaveBeenLastCalledWith({ color: '' });
+    });
 
     it('lights the lens rows, beats included', () => {
         const lens = { paths: new Set(['B/2 Mr Bennet Visits.md', 'B/1.01 Opening Image.md']) };

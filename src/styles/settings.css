@@ -89,7 +89,7 @@
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   color: var(--text-normal);
-  padding-right: 2px;
+  padding-right: var(--ert-gap-2xs);
 }
 
 .ert-path-chip__count.is-visible {

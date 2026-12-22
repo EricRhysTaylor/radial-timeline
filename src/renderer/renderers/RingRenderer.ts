@@ -16,6 +16,7 @@ import {
 } from '../layout/LayoutConstants';
 import { alignPositionsToOuterRing, computePositions, computeVoidSpans, type PositionInfo } from '../utils/SceneLayout';
 import { buildOuterRingSequence } from '../utils/OuterRingSequence';
+import { createSceneTitleInk } from '../utils/sceneTitleInk';
 import { getFillForScene, isPulseHeatmapOn } from '../utils/SceneFill';
 import { toBeatRingLabel } from '../utils/LabelMetrics';
 import { estimateBeatLabelWidth } from '../utils/FontMetricsCache';
@@ -31,6 +32,7 @@ import { getMainPlotName } from '../../utils/mainPlot';
 
 export interface RingRenderContext {
     plugin: PluginRendererFacade;
+    document?: Document;
     compressedTime?: boolean;
     scenes: TimelineItem[];
     actsToRender: number;
@@ -79,13 +81,14 @@ export function renderRings(ctx: RingRenderContext): string {
     } = ctx;
 
     let svg = '';
+    const titleInk = createSceneTitleInk(ctx.document, plugin.settings.currentMode);
     // Keep the live title in its scene group for hover, clipping and updates.
     // A single SVG use paints that same title above the fixed subplot headlines.
-    const renderTitle = (sceneId: string, pathId: string, text: string, isOpen: boolean, flipped: boolean): string => {
+    const renderTitle = (sceneId: string, pathId: string, text: string, fill: string, isOpen: boolean, flipped: boolean): string => {
         const id = `scene-title-${sceneId}`;
         const clip = `clip-path="url(#clip-${sceneId})"`;
         const dy = flipped ? ` dy="${FLIPPED_TITLE_DY}"` : '';
-        const title = `<text id="${id}" class="rt-scene-title${isOpen ? ' rt-scene-is-open' : ''}" ${isChronologueMode ? '' : clip}${dy} data-scene-id="${sceneId}"><textPath href="#${pathId}" startOffset="${TEXTPATH_START_OFFSET_PX}">${text}</textPath></text>`;
+        const title = `<text id="${id}" class="rt-scene-title${isOpen ? ' rt-scene-is-open' : ''}" ${isChronologueMode ? '' : clip}${dy} data-scene-id="${sceneId}" color="${titleInk(fill)}"><textPath href="#${pathId}" startOffset="${TEXTPATH_START_OFFSET_PX}">${text}</textPath></text>`;
         if (!isChronologueMode) return title;
         ctx.foregroundElements.push(`<use href="#${id}" ${clip} class="rt-scene-title-use" data-scene-id="${sceneId}" pointer-events="none" />`);
         return `<defs>${title}</defs>`;
@@ -278,7 +281,7 @@ export function renderRings(ctx: RingRenderContext): string {
                                   d="${buildTextPath(textPathRadius, sceneStartAngle, sceneEndAngle, titleFlipped)}" 
                                   fill="none"/>
                             <clipPath id="clip-${sceneId}"><use href="#${sceneId}"/></clipPath>
-                            ${renderTitle(sceneId, `textPath-${act}-${ring}-outer-${idx}`, text, !!scene.path && plugin.openScenePaths.has(scene.path), titleFlipped)}` : isBeatNote(scene) ? `
+                            ${renderTitle(sceneId, `textPath-${act}-${ring}-outer-${idx}`, text, color, !!scene.path && plugin.openScenePaths.has(scene.path), titleFlipped)}` : isBeatNote(scene) ? `
                             <path id="plot-label-arc-${act}-${ring}-outer-${idx}" 
                                   d="M ${formatNumber(beatTextRadius * Math.cos(labelStartAngle))} ${formatNumber(beatTextRadius * Math.sin(labelStartAngle))} 
                                      A ${formatNumber(beatTextRadius)} ${formatNumber(beatTextRadius)} 0 ${largeArcFlag} 1 ${formatNumber(beatTextRadius * Math.cos(labelEndAngle))} ${formatNumber(beatTextRadius * Math.sin(labelEndAngle))}" 
@@ -356,7 +359,7 @@ export function renderRings(ctx: RingRenderContext): string {
                     })();
                     const subplotColor = subplotColorFor(scene.subplot);
 
-                    let sceneClasses = "rt-scene-path rt-scene-arc";
+                    let sceneClasses = 'rt-scene-path';
                     if (scene.path && plugin.openScenePaths.has(scene.path)) sceneClasses += " rt-scene-is-open";
 
 
@@ -385,7 +388,7 @@ export function renderRings(ctx: RingRenderContext): string {
                                   d="${buildTextPath(textPathRadius, sceneStartAngle, sceneEndAngle, titleFlipped)}" 
                                   fill="none"/>
                             <clipPath id="clip-${sceneId}"><use href="#${sceneId}"/></clipPath>
-                            ${renderTitle(sceneId, `textPath-${act}-${ring}-${idx}`, text, !!scene.path && plugin.openScenePaths.has(scene.path), titleFlipped)}` : ``}
+                            ${renderTitle(sceneId, `textPath-${act}-${ring}-${idx}`, text, color, !!scene.path && plugin.openScenePaths.has(scene.path), titleFlipped)}` : ``}
                         </g>`;
                 });
 

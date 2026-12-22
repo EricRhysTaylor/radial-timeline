@@ -70,7 +70,16 @@ describe('sanitizeStoredHeroPatterns', () => {
     });
 });
 
-describe('renderDefs with tampered settings', () => {
+describe('renderDefs', () => {
+    it.each([false, true])('uses solid status tiles and preserves motif opacity (portable %s)', portable => {
+        const svg = renderDefs({ Zero: '#123456' }, 1, portable, validPattern.id, [validPattern]);
+        const tiles = svg.match(/<pattern [^>]+>\s*<rect [^>]+>/g);
+        expect(tiles).toHaveLength(2);
+        for (const tile of tiles!) expect(tile).not.toMatch(/opacity=/);
+        expect(svg).toContain('fill-opacity="0.4"');
+        expect(svg).toContain('opacity="0.5"');
+    });
+
     it('keeps stage names and colours inert in the pattern markup', () => {
         const svg = renderDefs({ 'Zero" onload="a': '#fff" onload="b' }, 1, true);
         expect(svg).not.toContain('onload="');

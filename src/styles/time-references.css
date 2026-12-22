@@ -1,76 +1,60 @@
-/* Radial Timeline references use concentric tracks on All Scenes. */
-.radial-timeline-svg:not([data-mode="chronologue"]) :is(.ert-time-reference, .ert-time-reference-origin, .ert-time-reference-connector),
-.radial-timeline-svg[data-shift-mode] :is(.ert-time-reference, .ert-time-reference-origin, .ert-time-reference-connector) {
+/* Chronologue hides its reference marks during Shift and Alien comparisons. */
+.radial-timeline-svg:is(:not([data-mode="chronologue"]), [data-shift-mode]) :is(.ert-time-reference, .ert-time-reference-origin, .ert-time-reference-connector) {
     display: none;
 }
 
-/* A callout: a line in the text color from a hollow circle at the source to a hollow arrowhead at the date, and a
-   casing in the background color beneath every stroke, so the reference holds contrast over any subplot fill in
-   either theme. The marks are a little lighter than the line, so their cores stay open. */
-.ert-time-reference-connector {
-    pointer-events: none;
-    opacity: 0;
+/* Hollow marks and their routes keep the same stroke width at any zoom.
+   Each shape has a wider background stroke underneath it for contrast. */
+:is(.ert-time-reference-connector, .ert-time-reference-slice, .ert-time-reference-source-mark, .ert-time-reference-casing) {
+    fill: none;
     stroke: var(--text-normal);
-    stroke-width: 3.5px;
-    stroke-linecap: round;
     stroke-linejoin: round;
+    pointer-events: none;
     vector-effect: non-scaling-stroke;
 }
-.ert-time-reference-connector.ert-time-reference-casing { stroke: var(--background-primary); stroke-width: 5.5px; }
-.ert-time-reference-connector.is-active { opacity: 1; }
+.ert-time-reference-casing { stroke: var(--background-primary); }
+.ert-time-reference-connector { stroke-width: 3.5px; stroke-linecap: round; }
+.ert-time-reference-connector.ert-time-reference-casing { stroke-width: 5.5px; }
 .ert-time-reference-connector.ert-time-reference-break { stroke-width: 1.5px; }
 .ert-time-reference-connector.ert-time-reference-break.ert-time-reference-casing { stroke-width: 3.5px; }
-.ert-time-reference-hit { pointer-events: all; cursor: pointer; }
-.ert-time-reference-slice,
-.ert-time-reference-source-mark {
-    fill: none;
-    stroke: var(--text-normal);
-    stroke-width: 2.5px;
-    stroke-linejoin: round;
-    pointer-events: none;
-    vector-effect: non-scaling-stroke;
-}
-:is(circle, polygon).ert-time-reference-casing {
-    fill: none;
-    stroke: var(--background-primary);
-    stroke-width: 4.5px;
-    stroke-linejoin: round;
-    pointer-events: none;
-    vector-effect: non-scaling-stroke;
-}
+:is(.ert-time-reference-slice, .ert-time-reference-source-mark) { stroke-width: 2.5px; }
+:is(circle, polygon).ert-time-reference-casing { stroke-width: 4.5px; }
+.ert-time-reference-origin.is-active .ert-time-reference-source-mark { stroke-width: 4px; }
 .ert-time-reference-mark { transform-box: fill-box; transform-origin: center; }
 .ert-time-reference.is-active .ert-time-reference-mark { transform: scale(1.35); }
-/* While a reference or a whole scene is shown, everything else steps back: other marks, their labels and counts, and
-   other source circles. */
-.ert-has-reference-selection .ert-time-reference:not(.is-date-active) .ert-time-reference-range,
-.ert-has-reference-selection .ert-time-reference:not(.is-active) :is(.ert-time-reference-mark, .ert-time-reference-count),
-.ert-has-reference-selection .ert-time-reference-origin:not(.is-active):not(.ert-time-reference-filtered) { opacity: 0.25; }
-/* A source circle answers only through its hit target, so its caption never catches the pointer. */
-.ert-time-reference-origin { pointer-events: none; }
-.ert-time-reference-origin-label { opacity: 0; }
+
+:is(.ert-time-reference-connector, .ert-time-reference-origin-label) { opacity: 0; }
+.ert-time-reference-connector.is-active,
 .ert-time-reference-origin.is-active .ert-time-reference-origin-label { opacity: 1; }
-/* The source is distinct from scenes whose dates happen to match the reference. */
-.ert-has-reference-selection .rt-scene-group.ert-reference-other-scene,
-.ert-has-reference-selection :is(.rt-number-square, .rt-number-text).ert-reference-other-scene { opacity: .28; }
+
+/* A date has one button for its mark and either a range or a count. */
+.ert-has-reference-selection .ert-time-reference:not(.is-active) :is(.ert-time-reference-mark, .ert-time-reference-range, .ert-time-reference-count),
+.ert-has-reference-selection .ert-time-reference-origin:not(.is-active, .ert-time-reference-filtered) { opacity: 0.25; }
+:is(.ert-time-reference-origin-label, .ert-time-reference-range, .ert-time-reference-count) {
+    fill: var(--text-normal);
+    font-size: 13px;
+    font-weight: var(--font-semibold, 600);
+    paint-order: stroke;
+    stroke: var(--background-primary);
+    stroke-width: 3px;
+}
+.ert-time-reference-range { stroke-width: 4px; stroke-linejoin: round; }
+:is(.ert-time-reference-origin, .ert-time-reference-count) { pointer-events: none; }
+:is(.ert-time-reference-hit, .ert-time-reference-range) { pointer-events: all; cursor: pointer; }
+
+/* A source has a solid outline. Matching scenes have dashed outlines. */
+.ert-has-reference-selection :is(.rt-scene-group, .rt-number-square, .rt-number-text).ert-reference-other-scene { opacity: .28; }
 .ert-has-reference-selection .rt-scene-group.ert-reference-source-scene .rt-scene-path {
     stroke: var(--text-normal); stroke-width: 2.5px; vector-effect: non-scaling-stroke;
 }
 .ert-has-reference-selection .rt-scene-group.ert-reference-destination-scene .rt-scene-path {
     stroke: var(--text-muted); stroke-width: 1.5px; stroke-dasharray: 5 3; vector-effect: non-scaling-stroke;
 }
-.ert-time-reference-origin.is-active .ert-time-reference-source-mark { stroke-width: 4px; }
-.ert-time-reference-filtered,
-.ert-time-reference.rt-non-selected { opacity: 0.08; pointer-events: none; }
-.ert-time-reference-connector.ert-time-reference-filtered,
-.ert-time-reference-connector.rt-non-selected { opacity: 0; }
-.ert-time-reference-filtered :is(.ert-time-reference-hit, .ert-time-reference-range),
-.ert-time-reference.rt-non-selected :is(.ert-time-reference-hit, .ert-time-reference-range) { pointer-events: none; }
-:is(.ert-time-reference-origin-label, .ert-time-reference-range, .ert-time-reference-count) {
-    fill: var(--text-normal); font-size: 13px; font-weight: 600; paint-order: stroke; stroke: var(--background-primary);
-}
-:is(.ert-time-reference-origin-label, .ert-time-reference-count) { stroke-width: 3px; }
-.ert-time-reference-range { stroke-width: 4px; stroke-linejoin: round; pointer-events: all; cursor: pointer; }
-.ert-time-reference-count { pointer-events: none; }
+
+/* A filter can hide one route while another source still uses the date. */
+:is(.ert-time-reference-filtered, .ert-time-reference.rt-non-selected) { opacity: 0.08; pointer-events: none; }
+.ert-time-reference-connector:is(.ert-time-reference-filtered, .rt-non-selected) { opacity: 0; }
+:is(.ert-time-reference-filtered, .ert-time-reference.rt-non-selected) :is(.ert-time-reference-hit, .ert-time-reference-range) { pointer-events: none; }
 
 /* A date marker's popover: a heading, then each reference as a block, label first, its passage last. */
 .ert-time-reference-popover {

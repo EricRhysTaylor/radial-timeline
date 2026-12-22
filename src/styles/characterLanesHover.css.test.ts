@@ -1,63 +1,71 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { cascade, cascadeNode as node, type CascadeNode } from '../../tests/helpers/cssCascade';
 
-/**
- * Narrative's character lanes step back with the muted scenes (Eric, 2026-12-16: on hover
- * the lanes stayed white after the muted scenes turned dark grey). Each way of muting the
- * scenes has its own colours, and the lanes take the colours of the one in force.
- */
+const host = node('div', 'radial-timeline-container');
+const hover = 'scene-hover';
+const spotlight = 'ert-scene-spotlight';
+const key = 'ert-show-lane-names';
 
-/** Every rule of a stylesheet as its selectors and its declarations (nested at-rule bodies are skipped). */
-function rulesOf(file: string) {
-    const css = readFileSync(resolve(__dirname, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-    return [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selectors, body]) => ({
-        selectors: selectors.split(',').map(s => s.trim().replace(/\s+/g, ' ')),
-        declarations: Object.fromEntries(body.split(';').map(d => d.split(':').map(p => p.trim())).filter(([k, v]) => k && v)) as Record<string, string>,
-    }));
+function wheel(classes: string[], runtime = false): CascadeNode {
+    return { ...node('svg', 'radial-timeline-svg', ...classes), attributes: { 'data-runtime-view': String(runtime) } };
 }
 
-const lanes = rulesOf('character-lanes.css');
-
-function declarationsFor(rules: ReturnType<typeof rulesOf>, selector: string) {
-    const rule = rules.find(r => r.selectors.includes(selector));
-    expect(rule, `no rule for ${selector}`).toBeDefined();
-    return rule!.declarations;
+function lanes(svg: CascadeNode) {
+    const group = node('g', 'ert-character-lanes');
+    const paint = (tag: string, part: string, ...keys: string[]) => cascade(
+        [host, svg, group, node(tag, 'ert-character-lane-' + part)], keys,
+    ).won;
+    return {
+        track: paint('circle', 'track', 'stroke', 'stroke-opacity'),
+        behind: paint('circle', 'hover-backdrop', 'stroke').stroke,
+        mark: paint('path', 'mark', 'fill', 'fill-opacity'),
+        names: paint('g', 'names', 'display').display,
+    };
 }
 
-describe('character lanes while a scene is hovered on the timeline', () => {
-    // The scenes mute to the theme while a scene is hovered.
-    const muted = declarationsFor(rulesOf('scenes.css'),
-        '.radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-scene-path.rt-non-selected:not(.rt-backdrop-segment)');
+function mutedSlice(svg: CascadeNode) {
+    return cascade([host, svg, node('path', 'rt-scene-path', 'rt-non-selected')], ['fill', 'stroke']).won;
+}
 
-    it('fill behind the lanes with the muted slice fill', () => {
-        expect(declarationsFor(lanes, '.radial-timeline-svg.scene-hover .ert-character-lane-hover-backdrop').stroke).toBe(muted.fill);
+describe('Character lanes', () => {
+    it.each([{ states: [hover] }, { states: [hover, spotlight] }])('follows muted scenes during $states', ({ states }) => {
+        const svg = wheel([key, ...states]);
+        const muted = mutedSlice(svg);
+        const lane = lanes(svg);
+        expect(muted).toEqual({ fill: 'var(--background-secondary)', stroke: 'var(--background-modifier-border)' });
+        expect(lane.behind).toBe(muted.fill);
+        expect(lane.track).toEqual({ stroke: muted.stroke, 'stroke-opacity': '1' });
+        expect(lane.mark.fill).toBe(muted.stroke);
+        expect(lane.names).toBe('none');
     });
 
-    it('draw the tracks and the other marks in the muted slice border', () => {
-        expect(declarationsFor(lanes, '.radial-timeline-svg.scene-hover .ert-character-lane-track').stroke).toBe(muted.stroke);
-        expect(declarationsFor(lanes, '.radial-timeline-svg.scene-hover .ert-character-lane-mark:not(:hover)').fill).toBe(muted.stroke);
+    it('follows the pale scene fill for a spotlight from another view', () => {
+        const svg = wheel([key, spotlight]);
+        const lane = lanes(svg);
+        expect(lane.behind).toBe('var(--ert-color-white)');
+        expect(lane.track.stroke).toBe(mutedSlice(svg).fill);
+        expect(lane.mark.fill).toBe(mutedSlice(svg).fill);
+        expect(lane.names).toBe('none');
     });
 
-    it('never turn white', () => {
-        const hoverRules = lanes.filter(r => r.selectors.some(s => /\.scene-hover(?![\w-])/.test(s)));
-        expect(hoverRules.length).toBeGreaterThan(0);
-        for (const rule of hoverRules) {
-            for (const value of Object.values(rule.declarations)) {
-                expect(value).not.toMatch(/white|#fff|--rt-color-empty-selected/i);
-            }
+    it('shows the names with the key and freezes the tracks during Runtime', () => {
+        const rest = lanes(wheel([]));
+        expect(rest.names).toBe('none');
+        expect(lanes(wheel([key])).names).toBe('inline');
+        for (const states of [[], [hover], [spotlight], [hover, spotlight]]) {
+            const runtime = lanes(wheel([key, ...states], true));
+            expect(runtime).toEqual({ ...rest, mark: { fill: 'var(--rt-color-runtime)', 'fill-opacity': '0.15' } });
         }
     });
-});
 
-describe('character lanes under a spotlight from another view', () => {
-    // A Timetable row or canvas card mutes the scenes to near-white, with no theme rule.
-    const spotlit = declarationsFor(rulesOf('base.css'),
-        '.radial-timeline-container .rt-scene-path.rt-non-selected:not(.rt-backdrop-segment)');
-
-    it('step back to the spotlit slices, not to the hover colours', () => {
-        expect(declarationsFor(lanes, '.radial-timeline-svg.ert-scene-spotlight .ert-character-lane-track').stroke).toBe(spotlit.fill);
-        expect(declarationsFor(lanes, '.radial-timeline-svg.ert-scene-spotlight .ert-character-lane-mark').fill).toBe(spotlit.fill);
-        expect(declarationsFor(lanes, '.radial-timeline-svg.ert-scene-spotlight .ert-character-lane-hover-backdrop').stroke).toBe('white');
+    it('uses the same swatch for each track and its name', () => {
+        const token = '--ert-character-lane-color';
+        const group = node('g', 'ert-character-lanes');
+        for (const index of ['0', '1', '2', '3']) {
+            for (const el of [node('g', 'ert-character-lane'), node('text', 'ert-character-lane-name')]) {
+                const item = { ...el, attributes: { 'data-lane': index } };
+                expect(cascade([host, group, item], [token]).won[token]).toBe(`var(${token}-${index})`);
+            }
+        }
     });
 });

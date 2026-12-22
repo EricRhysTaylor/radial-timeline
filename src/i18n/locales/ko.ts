@@ -3413,10 +3413,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             readSceneTimes: '장면 시간 알아보기',
             readWhenDates: 'When 날짜 알아보기',
         },
-        chronologueMode: {
-            sceneFallback: '장면',
-            missingWhenField: 'When 필드 누락',
-        },
         chronologuePlacementModal: {
             title: '장면을 시간에 배치',
             placeButton: '배치',

@@ -2,7 +2,7 @@ import type { RadialTimelineView } from '../../view/TimeLineView';
 import { currentTimelineColoring, currentTimelineLens, onTimelineOverlayChange } from '../../timetable/timetableRegistry';
 import { getActivePlanetaryProfile } from '../../utils/planetaryTime';
 import { openTimeReference } from './editor';
-import { onReferenceSelection, hoverTimeReference, pinTimeReference, currentReferenceSelection, selectsReference, type ReferenceSelection } from './selection';
+import { onReferenceSelection, hoverTimeReference, pinTimeReference, selectsReference, type ReferenceSelection } from './selection';
 import { readTimeReferences, type TimeReference } from './model';
 import { ReferencePopover, referencePopoverContent, sourcePopoverContent } from './popover';
 import { referenceSceneMatches } from './sceneMatches';
@@ -34,9 +34,9 @@ export function setupTimeReferenceInteractions(view: RadialTimelineView, svg: SV
     };
     // A shared date marker previews every relationship it contains.
     const selectionFor = (group: Element): ReferenceSelection | null => {
-        const reference = references.get(keysOf(group)[0]);
-        if (!reference) return null;
         const keys = keysOf(group);
+        const reference = references.get(keys[0]);
+        if (!reference) return null;
         return isSource(group) ? { path: reference.path, key: null }
             : { path: reference.path, key: reference.key, ...(keys.length > 1 ? { keys } : {}) };
     };
@@ -55,37 +55,12 @@ export function setupTimeReferenceInteractions(view: RadialTimelineView, svg: SV
             group.classList.toggle('ert-time-reference-filtered', (!!lens || picking) && candidates.every(candidate => outside(candidate.path)));
         });
     };
-    // Keep overflow beside its date label in the inner text lane. Measure the
-    // actual font so counts never climb the stack into the scene-title radius.
-    const positionOverflowCounts = (): void => {
-        svg.querySelectorAll<SVGGElement>('.ert-time-reference[data-reference-overflow]').forEach(group => {
-            const count = group.querySelector<SVGTextElement>('.ert-time-reference-count')!;
-            const slot = group.dataset.referenceSlot;
-            const labelGroup = Array.from(svg.querySelectorAll<SVGGElement>('.ert-time-reference'))
-                .find(candidate => candidate.dataset.referenceSlot === slot && candidate.querySelector('.ert-time-reference-label'));
-            const label = labelGroup?.querySelector<SVGTextElement>('.ert-time-reference-range');
-            const radius = Math.hypot(Number(group.dataset.referenceX), Number(group.dataset.referenceY));
-            let rotation = 0;
-            if (label && group.dataset.extent === 'earlier') {
-                labelGroup!.querySelector('.ert-time-reference-label')!
-                    .setAttribute('transform', `rotate(${-(count.getComputedTextLength() + 12) / radius * 180 / Math.PI})`);
-            } else if (label) {
-                rotation = (label.getComputedTextLength() + 12) / radius;
-                group.setAttribute('transform', `rotate(${rotation * 180 / Math.PI})`);
-            }
-            const bounds = count.getBBox(), x = bounds.x + bounds.width / 2, y = bounds.y + bounds.height / 2;
-            const hit = group.querySelector('.ert-time-reference-hit')!;
-            hit.setAttribute('x', String(x - 10)); hit.setAttribute('y', String(y - 10));
-            group.dataset.referenceX = String(x * Math.cos(rotation) - y * Math.sin(rotation));
-            group.dataset.referenceY = String(x * Math.sin(rotation) + y * Math.cos(rotation));
-        });
-    };
     update();
     view.renderScope.register(onTimelineOverlayChange(update));
     const applySelection = (selection: ReferenceSelection | null): void => {
         const holds = (group: Element): boolean => keysOf(group).some(key => selectsReference(selection, references.get(key)?.path, key));
-        svg.classList.toggle('ert-has-reference-selection', Array.from(references.values()).some(ref => selectsReference(selection, ref.path, ref.key)));
         const selectedReferences = Array.from(references.values()).filter(ref => selectsReference(selection, ref.path, ref.key));
+        svg.classList.toggle('ert-has-reference-selection', selectedReferences.length > 0);
         const sourcePaths = new Set(selectedReferences.map(ref => ref.path));
         const destinations = referenceSceneMatches(selectedReferences, view.sceneData);
         const sourceEncoded = new Set([...sourcePaths].map(encodeURIComponent));
@@ -96,7 +71,6 @@ export function setupTimeReferenceInteractions(view: RadialTimelineView, svg: SV
             const numbers = numbersByScene.get(id) ?? []; // SAFE: the scene's first number square starts its list
             numbers.push(el); numbersByScene.set(id, numbers);
         });
-        svg.querySelectorAll('.ert-time-reference-origin[data-source-path]').forEach(group => group.classList.toggle('is-active', holds(group)));
         svg.querySelectorAll<SVGElement>('.rt-scene-group[data-item-type="Scene"]').forEach(group => {
             const encoded = group.getAttribute('data-path') ?? ''; // SAFE: a scene group without a path is neither a source nor a target
             const source = sourceEncoded.has(encoded);
@@ -110,28 +84,14 @@ export function setupTimeReferenceInteractions(view: RadialTimelineView, svg: SV
                 el.classList.toggle('ert-reference-other-scene', selectedReferences.length > 0 && !source && !destination);
             });
         });
-        const markers = Array.from(svg.querySelectorAll<SVGElement>('.ert-time-reference'));
-        // One reference lights its own marker. A whole scene (its source circle) lights every route and marker it owns.
-        const key = selection?.keys ? undefined : selection?.key;
-        const selected = key ? markers.find(group => keysOf(group).includes(key)) : undefined;
-        svg.querySelectorAll<SVGElement>('.ert-time-reference-connector').forEach(connector => {
-            const active = holds(connector);
-            connector.classList.toggle('is-active', active);
-        });
-        markers.forEach(group => {
-            group.classList.toggle('is-active', selected ? group === selected : holds(group));
-            group.classList.toggle('is-date-active', selected ? group.dataset.referenceSlot === selected.dataset.referenceSlot : holds(group));
+        // A date has one marker, including when several sources share it.
+        svg.querySelectorAll('.ert-time-reference, .ert-time-reference-origin, .ert-time-reference-connector').forEach(group => {
+            group.classList.toggle('is-active', holds(group));
         });
     };
+    // Registration applies the current selection immediately, including pinned references.
     view.renderScope.register(onReferenceSelection(applySelection));
-    // The view attaches its fragment after interaction setup. Measure only once
-    // that SVG is attached, then refresh a selection that may target a count.
     const win = svg.ownerDocument.defaultView!;
-    const countFrame = win.requestAnimationFrame(() => {
-        positionOverflowCounts();
-        applySelection(currentReferenceSelection());
-    });
-    view.renderScope.register(() => win.cancelAnimationFrame(countFrame));
     // The popover: the references a marker or a source circle holds, readable, just outside the timeline.
     const doc = svg.ownerDocument;
     const popover = new ReferencePopover(doc);

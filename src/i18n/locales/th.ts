@@ -3420,10 +3420,6 @@ export const th: DeepPartial<TranslationKeys> = {
             readSceneTimes: 'อ่านเกี่ยวกับเวลาของฉาก',
             readWhenDates: 'อ่านเกี่ยวกับวันที่ใน When',
         },
-        "chronologueMode": {
-            "sceneFallback": "ฉาก",
-            "missingWhenField": "หายไปเมื่อฟิลด์"
-        },
         "chronologuePlacementModal": {
             "title": "วางฉากในเวลา",
             "placeButton": "วาง",

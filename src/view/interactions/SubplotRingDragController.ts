@@ -101,7 +101,7 @@ export class SubplotRingDragController {
     private outline: SVGGElement | null = null;
     private outlinedRing: number | null = null;
     private ringColors = new Map<number, string | undefined>();
-    private previewEl: HTMLElement | null = null;
+    private preview: { root: HTMLElement; action: HTMLElement; detail: HTMLElement } | null = null;
     /** Stops the current press's listeners on its own window (see listenOnOwnerWindow). */
     private endPress: (() => void) | null = null;
 
@@ -308,10 +308,11 @@ export class SubplotRingDragController {
         outline.classList.add('rt-membership-ring-outline');
         const color = this.ringColor(ring);
         if (color) outline.style.setProperty('--rt-membership-color', color);
+        const geometry = ringOutlinePath(innerR, outerR);
         for (const cls of ['rt-membership-ring-halo', 'rt-membership-ring-line']) {
             const path = doc.createElementNS(SVG_NS, 'path');
             path.classList.add(cls);
-            path.setAttribute('d', ringOutlinePath(innerR, outerR));
+            path.setAttribute('d', geometry);
             outline.appendChild(path);
         }
         const squares = this.svg.querySelector('.rt-number-squares');
@@ -351,23 +352,26 @@ export class SubplotRingDragController {
                 ? t('ui.subplotRingDragController.detailReleaseToMove', { subplots: formatMemberships(after) })
                 : t('ui.subplotRingDragController.detailHoldToAdd', { subplots: formatMemberships(after) }))
             : t('ui.subplotRingDragController.noChange');
-        if (!this.previewEl) {
-            this.previewEl = body.createDiv({ cls: 'rt-drag-membership-preview' });
-            this.previewEl.createDiv({ cls: 'rt-drag-membership-preview-action' });
-            this.previewEl.createDiv({ cls: 'rt-drag-membership-preview-detail' });
+        if (!this.preview) {
+            const root = body.createDiv({ cls: 'rt-drag-membership-preview' });
+            this.preview = {
+                root,
+                action: root.createDiv({ cls: 'rt-drag-membership-preview-action' }),
+                detail: root.createDiv({ cls: 'rt-drag-membership-preview-detail' }),
+            };
         }
-        const [actionEl, detailEl] = Array.from(this.previewEl.children) as HTMLElement[];
-        actionEl.setText(action);
-        detailEl.setText(detail);
+        const { root, action: actionEl, detail: detailEl } = this.preview;
+        if (actionEl.textContent !== action) actionEl.setText(action);
+        if (detailEl.textContent !== detail) detailEl.setText(detail);
         if (this.lastPointer) {
-            this.previewEl.style.setProperty('--rt-drag-preview-x', `${this.lastPointer.x + 16}px`);
-            this.previewEl.style.setProperty('--rt-drag-preview-y', `${this.lastPointer.y + 16}px`);
+            root.style.setProperty('--rt-drag-preview-x', `${this.lastPointer.x + 16}px`);
+            root.style.setProperty('--rt-drag-preview-y', `${this.lastPointer.y + 16}px`);
         }
     }
 
     private hidePreview(): void {
-        this.previewEl?.remove();
-        this.previewEl = null;
+        this.preview?.root.remove();
+        this.preview = null;
     }
 
     private async finishDrop(shift: boolean): Promise<void> {

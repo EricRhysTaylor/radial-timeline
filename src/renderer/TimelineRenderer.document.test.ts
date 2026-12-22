@@ -33,5 +33,6 @@ describe('createTimelineSVG with another window in front', () => {
         const plugin = { app: { workspace: { getLeavesOfType: () => [] } }, settings: { ...DEFAULT_SETTINGS, currentMode: 'narrative' }, openScenePaths: new Set<string>(), searchState: { active: false, results: new Set<string>() }, lastSceneData: scenes, calculateCompletionEstimate: () => null, desaturateColor: (color: string) => color } as unknown as PluginRendererFacade; // SAFE: the facade members a plain narrative draw reads
         const { svgString } = createTimelineSVG(plugin, scenes, { doc: timelineWindow });
         expect(svgString).toContain('#ff0000');
+        expect(svgString).toMatch(/class="rt-scene-title[^"]*"[^>]*color="var\(--ert-color-near-black\)"/);
     });
 });

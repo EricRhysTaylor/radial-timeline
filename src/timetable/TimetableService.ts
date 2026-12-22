@@ -276,9 +276,13 @@ export class TimetableService {
         const alreadyActive = this.plugin.settings.activeBookId === bookId && getTimelineScope(this.plugin.settings) === 'book';
         await this.plugin.setActiveBookId(bookId);
         if (alreadyActive) await this.followTimeline();
+        // A question may have been open meanwhile: the timeline can be on another book by now, or the file renamed.
+        const current = (): boolean => this.plugin.settings.activeBookId === bookId && file.path.endsWith('.base');
+        if (!current()) return;
         if (this.leafFilePath(leaf) !== file.path) {
             await this.ensureTimetableView(file, target.folders);
             const viewName = await this.viewNameOrAsk(file, true);
+            if (!current()) return;
             await leaf.setViewState({ type: BASES_LEAF_TYPE, state: { file: file.path, viewName }, active: true });
             this.following.add(leaf);
         }
@@ -303,8 +307,8 @@ export class TimetableService {
         if (moving.length === 0) return;
         await this.ensureTimetableView(file, target.folders);
         const viewName = await this.viewNameOrAsk(file, true);
-        // The timeline may have moved on to another book while a question was open.
-        if (this.resolveTarget({ quiet: true })?.key !== target.key) return;
+        // The timeline may have moved on to another book, or the file been renamed, while a question was open.
+        if (this.resolveTarget({ quiet: true })?.key !== target.key || !file.path.endsWith('.base')) return;
         for (const leaf of moving) {
             await leaf.setViewState({ type: BASES_LEAF_TYPE, state: { file: file.path, viewName }, active: false });
         }
@@ -523,6 +527,7 @@ export class TimetableService {
         const { workspace } = this.plugin.app;
         const restored = await this.ensureTimetableView(file, folders);
         const viewName = await this.viewNameOrAsk(file);
+        if (!file.path.endsWith('.base')) return; // renamed while the question was open
         const open = workspace.getLeavesOfType(BASES_LEAF_TYPE).find(leaf => this.leafFilePath(leaf) === file.path);
         if (open) {
             this.following.add(open);

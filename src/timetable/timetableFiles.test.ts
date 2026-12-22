@@ -190,26 +190,29 @@ describe('retargetFolderFilter', () => {
     });
 
     it('also finds the single-quoted form Obsidian may save', () => {
-        expect(retargetFolderFilter("- file.inFolder('Book 2')", 'Book 2', 'B')).toBe('- file.inFolder("B")');
-        expect(retargetFolderFilter("- file.inFolder('Eric\\'s Book')", "Eric's Book", 'B')).toBe('- file.inFolder("B")');
+        expect(retargetFolderFilter("filters:\n  - file.inFolder('Book 2')", 'Book 2', 'B')).toBe('filters:\n  - file.inFolder("B")');
+        expect(retargetFolderFilter("filters:\n  - file.inFolder('Eric\\'s Book')", "Eric's Book", 'B')).toBe('filters:\n  - file.inFolder("B")');
     });
 
     it.each([
-        '- file.inFolder("Story")', "- file.inFolder('Story')", `- 'file.inFolder("Story")'`, `- "file.inFolder('Story')"`,
-        '- "file.inFolder(\\"Story\\")"', '{"and": ["file.inFolder(\'Story\')"]}', '- >-\n  file.inFolder("Story")\n',
+        '\n  - file.inFolder("Story")', "\n  - file.inFolder('Story')", `\n  - 'file.inFolder("Story")'`, `\n  - "file.inFolder('Story')"`,
+        '\n  - "file.inFolder(\\"Story\\")"', ' ["file.inFolder(\'Story\')"]', ' [file.inFolder("Story")]', '\n  - >-\n    file.inFolder("Story")\n', '\n  - |\n    file.inFolder("Story")\nviews: []\n',
     ])('names a folder with an apostrophe, a comma or a colon in a way Bases can read (%s)', source => {
         for (const folder of ["Eric's Book", 'One, Two', 'Draft: Three #4']) {
-            const read = parse(retargetFolderFilter(source, 'Story', folder)!);
-            const [filter] = Array.isArray(read) ? read : read.and;
+            const [filter] = parse(retargetFolderFilter(`filters:${source}`, 'Story', folder)!).filters;
             expect(filter.trim()).toBe(`file.inFolder(${JSON.stringify(folder)})`);
         }
     });
 
-    it('leaves the author’s comments alone, and a file that no longer parses', () => {
-        const content = '# was file.inFolder("Book 2")\nfilters:\n  and:\n    - file.inFolder("Book 2") # file.inFolder("Book 2")\n';
+    it('leaves the author’s comments and formulas alone, and a file that no longer parses', () => {
+        const content = '# was file.inFolder("Book 2")\nfilters:\n  and:\n    - file.inFolder("Book 2") # file.inFolder("Book 2")\nformulas:\n  original: "file.inFolder(\\"Book 2\\")"\n';
         expect(retargetFolderFilter(content, 'Book 2', 'B')).toBe(content.replace('- file.inFolder("Book 2")', '- file.inFolder("B")'));
-        expect(retargetFolderFilter('- file.inFolder("Book 2")\nviews: [', 'Book 2', 'B')).toBeNull();
-        expect(retargetFolderFilter('a: file.inFolder("Book 2")\nviews: [*missing]', 'Book 2', 'B')).toBeNull();
+        for (const end of ['', 'views: []\n']) {
+            const block = `filters:\n  and:\n    - >- # keep file.inFolder("Book 2")\n      file.inFolder("Book 2")\n${end}`;
+            expect(retargetFolderFilter(block, 'Book 2', 'B')).toBe(block.replace('      file.inFolder("Book 2")', '      file.inFolder("B")'));
+        }
+        expect(retargetFolderFilter('filters:\n  - file.inFolder("Book 2")\nviews: [', 'Book 2', 'B')).toBeNull();
+        expect(retargetFolderFilter('filters:\n  - file.inFolder("Book 2")\nviews: [*missing]', 'Book 2', 'B')).toBeNull();
     });
 
     it('rewrites nothing when the author changed the filter', () => {

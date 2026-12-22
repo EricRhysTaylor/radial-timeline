@@ -337,6 +337,31 @@ describe('a table whose Radial Timetable view was deleted', () => {
         await fresh.followTimeline();
         expect(shown).toEqual({ file: 'Two.base', viewName: 'Radial Timetable' });
 
+        // While the question is open, the timeline goes to another book, or the file is renamed: the tab stays where it was.
+        const start = { file: 'One.base', viewName: 'Radial Timetable' };
+        const twoFile = { path: 'Two.base' };
+        plugin.app.vault.getFileByPath = (path: string) => (path === 'Two.base' ? twoFile : { path });
+        Object.assign(plugin, { setActiveBookId: async (id: string) => { plugin.settings.activeBookId = id; } });
+        plugin.settings.books.push({ id: 'three', title: 'Three', sourceFolder: 'Three' });
+        for (const meanwhile of [() => { plugin.settings.activeBookId = 'three'; }, () => { twoFile.path = 'Research.md'; }]) {
+            for (const answer of [true, false]) {
+                for (const go of [(s: TimetableService) => s.followTimeline(), (s: TimetableService) => s.selectBook('two', {} as HTMLElement, 'table')]) {
+                    stored = spreadsheetOnly.replace('file.inFolder("Story")', 'file.inFolder("Two/Act 1")');
+                    plugin.settings.activeBookId = 'two';
+                    twoFile.path = 'Two.base';
+                    shown = start;
+                    const asked = new TimetableService(plugin as never);
+                    (asked as unknown as { following: Set<unknown> }).following.add(leaf);
+                    vi.mocked(confirmWithErtModal).mockReset().mockImplementationOnce(async () => { meanwhile(); return answer; });
+                    await go(asked);
+                    expect(confirmWithErtModal).toHaveBeenCalledTimes(1);
+                    expect(shown).toBe(start);
+                }
+            }
+        }
+        plugin.settings.activeBookId = 'two';
+        twoFile.path = 'Two.base';
+
         stored = 'views: [*missing]\n';
         await switchToTwo();
         expect(shown).toEqual({ file: 'Two.base', viewName: undefined });
@@ -370,7 +395,7 @@ describe('selecting a book in a Timetable', () => {
         const plugin = {
             app: { workspace: { getLeavesOfType: () => [leaf] } },
             settings: { books: [], activeBookId: 'old', timelineScope: 'book' },
-            setActiveBookId: vi.fn().mockResolvedValue(undefined),
+            setActiveBookId: vi.fn(async (id: string) => { plugin.settings.activeBookId = id; }),
         };
         const service = new TimetableService(plugin as never);
         const internals = service as unknown as { resolveTarget: ReturnType<typeof vi.fn>; ensureFile: ReturnType<typeof vi.fn>; timetableViewName: ReturnType<typeof vi.fn> };
@@ -398,7 +423,7 @@ describe('selecting a book in a Timetable', () => {
         const plugin = {
             app: { workspace: { getLeavesOfType: () => [leaf] }, vault: { getFileByPath: () => null } },
             settings: { books: [], activeBookId: 'one', timelineScope: 'book' },
-            setActiveBookId: vi.fn().mockResolvedValue(undefined),
+            setActiveBookId: vi.fn(async (id: string) => { plugin.settings.activeBookId = id; }),
         };
         const service = new TimetableService(plugin as never);
         const internals = service as unknown as { resolveTarget: ReturnType<typeof vi.fn>; ensureFile: ReturnType<typeof vi.fn>; timetableViewName: ReturnType<typeof vi.fn> };

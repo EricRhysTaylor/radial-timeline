@@ -70,7 +70,7 @@ describe('restoring a Timetable view', () => {
         expect(result.content).toMatch(/views: {3}# mine\n {4}- type: radial-timeline-timetable\n {6}name: Radial Timetable\n/);
     });
 
-    it.each(['views: invalid\n', 'filters:\n  and: []\n', 'views: [\n  - type: table\n', '- a list\n', ''])('adds nothing to a file without a readable list of views (%j)', source => {
+    it.each(['views: [*missing]\n', 'views: invalid\n', 'filters:\n  and: []\n', 'views: [\n  - type: table\n', '- a list\n', ''])('adds nothing to a file without a readable list of views (%j)', source => {
         expect(withRestoredTimetableView(source, settings, 'Radial Timetable')).toBeNull();
     });
 });
@@ -190,10 +190,26 @@ describe('retargetFolderFilter', () => {
     });
 
     it('also finds the single-quoted form Obsidian may save', () => {
-        expect(retargetFolderFilter("- file.inFolder('Book 2')", 'Book 2', 'B')).toBe("- file.inFolder('B')");
-        // Inside a double-quoted YAML string, double quotes would end the string.
-        const quoted = retargetFolderFilter('- "file.inFolder(\'Book 2\')"', 'Book 2', "Eric's Book")!;
-        expect(parse(quoted)).toEqual(["file.inFolder('Eric''s Book')"]);
+        expect(retargetFolderFilter("- file.inFolder('Book 2')", 'Book 2', 'B')).toBe('- file.inFolder("B")');
+        expect(retargetFolderFilter("- file.inFolder('Eric\\'s Book')", "Eric's Book", 'B')).toBe('- file.inFolder("B")');
+    });
+
+    it.each([
+        '- file.inFolder("Story")', "- file.inFolder('Story')", `- 'file.inFolder("Story")'`, `- "file.inFolder('Story')"`,
+        '- "file.inFolder(\\"Story\\")"', '{"and": ["file.inFolder(\'Story\')"]}', '- >-\n  file.inFolder("Story")\n',
+    ])('names a folder with an apostrophe, a comma or a colon in a way Bases can read (%s)', source => {
+        for (const folder of ["Eric's Book", 'One, Two', 'Draft: Three #4']) {
+            const read = parse(retargetFolderFilter(source, 'Story', folder)!);
+            const [filter] = Array.isArray(read) ? read : read.and;
+            expect(filter.trim()).toBe(`file.inFolder(${JSON.stringify(folder)})`);
+        }
+    });
+
+    it('leaves the author’s comments alone, and a file that no longer parses', () => {
+        const content = '# was file.inFolder("Book 2")\nfilters:\n  and:\n    - file.inFolder("Book 2") # file.inFolder("Book 2")\n';
+        expect(retargetFolderFilter(content, 'Book 2', 'B')).toBe(content.replace('- file.inFolder("Book 2")', '- file.inFolder("B")'));
+        expect(retargetFolderFilter('- file.inFolder("Book 2")\nviews: [', 'Book 2', 'B')).toBeNull();
+        expect(retargetFolderFilter('a: file.inFolder("Book 2")\nviews: [*missing]', 'Book 2', 'B')).toBeNull();
     });
 
     it('rewrites nothing when the author changed the filter', () => {

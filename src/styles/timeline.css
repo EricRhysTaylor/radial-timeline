@@ -1662,7 +1662,7 @@
 .ert-timeline-search__button.clickable-icon:is(:hover, .is-clear),
 .ert-timeline-book:hover .ert-timeline-book__icon,
 .ert-timeline-tools > .clickable-icon:hover,
-.ert-timeline-subplot-key__trigger.clickable-icon:is(:hover, .is-pinned) {
+.ert-timeline-subplot-key__trigger.clickable-icon:hover {
   color: var(--ert-iconBtn-hover-color);
 }
 
@@ -2011,6 +2011,8 @@
   stroke-linecap: round;
 }
 
+/* Lit while what it opens is showing: the key opens on hover, a click, or while Shift is held. */
+.ert-timeline-subplot-key__trigger.clickable-icon[aria-expanded="true"],
 .ert-scene-details-toggle.clickable-icon[aria-pressed="true"] {
   color: var(--text-accent);
   background-color: var(--background-modifier-hover);

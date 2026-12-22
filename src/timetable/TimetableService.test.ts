@@ -72,6 +72,58 @@ describe('opening the first Timetable', () => {
             expect(h.read()).toContain('type: radial-timeline-timetable');
         });
 
+        it('asks once: opening it again goes straight to a table of its own', async () => {
+            const h = setUp();
+            vi.mocked(confirmWithErtModal).mockResolvedValue(false);
+            await h.open();
+            await h.open();
+            expect(vi.mocked(confirmWithErtModal).mock.calls.map(call => call[1].title)).toEqual(['Restore Radial Timetable view', 'Create the Timetable for Book?', 'Create the Timetable for Book?']);
+        });
+
+        it('writes nothing when another book takes the file while the question is open', async () => {
+            const h = setUp();
+            vi.mocked(confirmWithErtModal).mockImplementationOnce(async () => {
+                h.plugin.settings.timetableFiles = { other: { path: h.file.path, folders: ['Story'] } };
+                return true;
+            });
+            expect(await h.open()).toBeNull();
+            expect(h.read()).toBe(own);
+            expect(Object.keys(h.plugin.settings.timetableFiles)).toEqual(['other']);
+            expect(confirmWithErtModal).toHaveBeenCalledTimes(1);
+        });
+
+        it('writes nothing when the file is renamed while the question is open', async () => {
+            const h = setUp();
+            vi.mocked(confirmWithErtModal).mockImplementationOnce(async () => { h.file.path = 'Research.md'; return true; });
+            expect(await h.open()).toBeNull();
+            expect(h.read()).toBe(own);
+            expect(h.plugin.settings.timetableFiles).toEqual({});
+        });
+
+        it('offers no second table when the view could not be added', async () => {
+            const h = setUp();
+            h.plugin.app.vault.read.mockRejectedValue(new Error('disk'));
+            expect(await h.open()).toBeNull();
+            expect(confirmWithErtModal).not.toHaveBeenCalled();
+        });
+
+        it('a damaged record stops nothing', async () => {
+            const h = setUp({ 'book-id': { folders: ['Story'] }, gone: null, other: { path: 5 } });
+            vi.mocked(confirmWithErtModal).mockResolvedValue(true);
+            expect(await h.open()).toBe(h.file);
+        });
+
+        it('a file saved for two books belongs to the one whose folder it lists', async () => {
+            const h = setUp({ 'book-id': { path: 'Radial Timeline/Timetables/Book.base', folders: ['Before'] }, other: { path: 'Radial Timeline/Timetables/Book.base', folders: ['Story'] } });
+            expect(await h.open()).toBe(h.file); // it lists this book's folder
+
+            const service = new TimetableService(h.plugin as never);
+            const ensureFile = (service as unknown as { ensureFile: (target: unknown) => Promise<unknown> }).ensureFile.bind(service);
+            vi.mocked(confirmWithErtModal).mockResolvedValue(false);
+            expect(await ensureFile({ key: 'other', title: 'Other', folders: ['Moved'] })).toBeNull();
+            expect(h.read()).toBe(own);
+        });
+
         it('never takes another book’s table', async () => {
             const h = setUp({ other: { path: 'Radial Timeline/Timetables/Book.base', folders: ['Story'] } });
             vi.mocked(confirmWithErtModal).mockResolvedValue(false);
@@ -243,6 +295,52 @@ describe('a table whose Radial Timetable view was deleted', () => {
         expect(stored).toContain('type: radial-timeline-timetable');
         expect(shown).toEqual({ file: table, viewName: 'Radial Timetable' });
         expect(confirmWithErtModal).not.toHaveBeenCalled();
+    });
+
+    it('asks once about a changed table when the timeline switches to its book, and opens one that no longer parses', async () => {
+        let stored = spreadsheetOnly.replace('file.inFolder("Story")', 'file.inFolder("Two/Act 1")');
+        let shown = { file: 'One.base', viewName: 'Radial Timetable' as string | undefined };
+        const leaf = {
+            view: { containerEl: { contains: () => true } },
+            getViewState: () => ({ type: 'bases', state: shown }),
+            setViewState: vi.fn(async (state: { state: typeof shown }) => { shown = state.state; }),
+        };
+        const plugin = {
+            settings: {
+                books: [{ id: 'two', title: 'Two', sourceFolder: 'Two' }], activeBookId: 'two', timelineScope: 'book',
+                timetableFiles: { one: { path: 'One.base', folders: ['One'] }, two: { path: 'Two.base', folders: ['Two'] } },
+            },
+            app: {
+                vault: {
+                    getFileByPath: (path: string) => ({ path }),
+                    process: vi.fn(async (_file: unknown, change: (text: string) => string) => { stored = change(stored); return stored; }),
+                    cachedRead: async () => stored, read: async () => stored,
+                },
+                workspace: { getLeavesOfType: (type: string) => (type === 'bases' ? [leaf] : []), revealLeaf: vi.fn() },
+            },
+        };
+        const service = new TimetableService(plugin as never);
+        (service as unknown as { following: Set<unknown> }).following.add(leaf);
+        const switchToTwo = async () => { shown = { file: 'One.base', viewName: 'Radial Timetable' }; await service.followTimeline(); };
+
+        vi.mocked(confirmWithErtModal).mockReset().mockResolvedValue(false);
+        await switchToTwo();
+        await switchToTwo();
+        expect(confirmWithErtModal).toHaveBeenCalledTimes(1);
+        expect(shown).toEqual({ file: 'Two.base', viewName: undefined });
+        expect(stored).not.toContain('radial-timeline-timetable');
+
+        const fresh = new TimetableService(plugin as never);
+        (fresh as unknown as { following: Set<unknown> }).following.add(leaf);
+        shown = { file: 'One.base', viewName: 'Radial Timetable' };
+        vi.mocked(confirmWithErtModal).mockResolvedValue(true);
+        await fresh.followTimeline();
+        expect(shown).toEqual({ file: 'Two.base', viewName: 'Radial Timetable' });
+
+        stored = 'views: [*missing]\n';
+        await switchToTwo();
+        expect(shown).toEqual({ file: 'Two.base', viewName: undefined });
+        vi.mocked(confirmWithErtModal).mockReset();
     });
 
     it('leaves a whole table, and one that no longer parses, exactly as they are', async () => {

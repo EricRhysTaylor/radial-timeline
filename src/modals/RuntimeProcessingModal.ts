@@ -23,6 +23,7 @@ import { getLocalLlmSettings } from '../ai/localLlm/settings';
 import { t } from '../i18n';
 import { getMainPlotName } from '../utils/mainPlot';
 import { createModalBar } from '../ui/modalBar';
+import { hasDesktopFeatures } from '../platform/nodeModules';
 
 export type RuntimeScope = 'current' | 'subplot' | 'all';
 export type RuntimeMode = 'local' | 'ai';
@@ -281,18 +282,21 @@ export class RuntimeProcessingModal extends ErtModal {
         modeCard.createEl('h4', { text: t('sceneAnalysis.runtimeModal.sections.mode'), cls: 'ert-section-title' });
         this.modeDescEl = modeCard.createDiv({ cls: 'ert-runtime-section-desc' });
 
-        const modeRow = modeCard.createDiv({ cls: 'ert-runtime-mode-row' });
-        const modeDropdownContainer = modeRow.createDiv({ cls: 'ert-runtime-dropdown-container' });
-        const modeDropdown = new DropdownComponent(modeDropdownContainer);
-        modeDropdown.selectEl.addClass('ert-input', 'ert-input--md');
-        modeDropdown
-            .addOption('local', t('sceneAnalysis.runtimeModal.modes.local'))
-            .addOption('ai', t('sceneAnalysis.runtimeModal.modes.ai'))
-            .setValue(this.selectedMode)
-            .onChange((value) => {
-                this.selectedMode = value as RuntimeMode;
-                updateMode();
-            });
+        // Without AI (iPad, iPhone) there is one way to estimate, so nothing to choose.
+        if (hasDesktopFeatures()) {
+            const modeRow = modeCard.createDiv({ cls: 'ert-runtime-mode-row' });
+            const modeDropdownContainer = modeRow.createDiv({ cls: 'ert-runtime-dropdown-container' });
+            const modeDropdown = new DropdownComponent(modeDropdownContainer);
+            modeDropdown.selectEl.addClass('ert-input', 'ert-input--md');
+            modeDropdown
+                .addOption('local', t('sceneAnalysis.runtimeModal.modes.local'))
+                .addOption('ai', t('sceneAnalysis.runtimeModal.modes.ai'))
+                .setValue(this.selectedMode)
+                .onChange((value) => {
+                    this.selectedMode = value as RuntimeMode;
+                    updateMode();
+                });
+        }
         
         const setup = modeCard.createDiv();
 

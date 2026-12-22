@@ -6384,7 +6384,7 @@ export const fr: DeepPartial<TranslationKeys> = {
             "basesSavedViews": "Vues enregistrées",
             "basesHelp": "Obsidian gère les vues enregistrées. Tableau, Panneaux et Plan, ci-dessous, changent la disposition de Radial Timetable.",
             "restoreView": "Restaurer la vue Radial Timetable",
-            "restorePreview": "Ajouter « {{name}} » à {{file}} avec les réglages recommandés du planning. Les vues existantes, les filtres de la Base et les notes restent en place. Le fichier Base sera reformaté et ses commentaires YAML supprimés.",
+            "restorePreview": "Ajouter « {{name}} » à {{file}} avec les réglages recommandés du planning. Les vues existantes, les filtres de la Base et les notes restent en place.",
             "restoreButton": "Ajouter la vue restaurée",
             "restoreInvalid": "Cette Base ne contient pas de liste de vues valide.",
             "restoreChanged": "La Base a changé pendant que la boîte de dialogue était ouverte. Réessayez pour vérifier le fichier actuel.",

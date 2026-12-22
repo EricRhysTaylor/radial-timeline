@@ -11,7 +11,7 @@
  * book's folder. Views, columns and sorts the author changes are never touched.
  */
 
-import { isMap, isScalar, isSeq, parseDocument, stringify } from 'yaml';
+import { isMap, isScalar, isSeq, parseDocument, stringify, visit, type Scalar } from 'yaml';
 import type { RadialTimelineSettings } from '../types';
 import type { BookProfile } from '../types/settings';
 import { buildScenePropertyDefinitions } from '../sceneProperties/scenePropertyAdapter';
@@ -30,6 +30,13 @@ export const SAGA_TIMETABLE_KEY = 'saga';
 
 /** What RT remembers about a table file it wrote (plugin data, never YAML). */
 export type TimetableFileRecord = NonNullable<RadialTimelineSettings['timetableFiles']>[string];
+
+/** A saved record that names a Base and its folders. A damaged settings file can hold anything else. */
+export function isTimetableFileRecord(value: unknown): value is TimetableFileRecord {
+    if (!value || typeof value !== 'object') return false;
+    const { path, folders } = value as { path?: unknown; folders?: unknown };
+    return typeof path === 'string' && path.endsWith('.base') && Array.isArray(folders) && folders.every(folder => typeof folder === 'string');
+}
 
 /** View names written into a new table file, in the author's language. */
 export interface TimetableViewNames {
@@ -69,7 +76,8 @@ export function withRestoredTimetableView(source: string, settings: RadialTimeli
     const list = pair?.value;
     if (!pair || !isSeq(list) || !list.range) return null;
 
-    const before = document.toJS() as Record<string, unknown> & { views: unknown[] }; // SAFE: the contents are a map whose views is a list, both checked above
+    const before = plainValue(document) as (Record<string, unknown> & { views: unknown[] }) | null; // SAFE: the contents are a map whose views is a list, both checked above
+    if (!before) return null;
     const existing = new Set(before.views.flatMap((view: unknown) => view && typeof view === 'object' && typeof (view as { name?: unknown }).name === 'string' ? [(view as { name: string }).name] : []));
     let name = label;
     for (let number = 2; existing.has(name); number++) name = `${label} ${number}`;
@@ -94,8 +102,17 @@ export function withRestoredTimetableView(source: string, settings: RadialTimeli
     }
     const expected = { ...before, views: [view, ...before.views] };
     const after = parseDocument(content);
-    if (after.errors.length > 0 || JSON.stringify(after.toJS()) !== JSON.stringify(expected)) return null;
+    if (after.errors.length > 0 || JSON.stringify(plainValue(after)) !== JSON.stringify(expected)) return null;
     return { content, name };
+}
+
+/** What a parsed file holds, or null when it can't be read (an alias to an anchor that isn't there). */
+function plainValue(document: ReturnType<typeof parseDocument>): unknown {
+    try {
+        return document.toJS();
+    } catch {
+        return null; // SAFE: an unreadable file is never written to
+    }
 }
 
 /** Every table is limited to notes; images and PDFs in a book folder are never rows. */
@@ -318,22 +335,43 @@ export function buildSagaTimetableContent(
     };
 }
 
-/** The folder filter term for `folder` in each form Obsidian may save: RT's double quotes, or single quotes. */
+/** The folder filter term for `folder` in each form Obsidian reads: Radial Timeline's double quotes, or single quotes. */
 function folderFilterTerms(folder: string): string[] {
-    return [folderFilter(folder), `file.inFolder('${folder.replace(/'/g, "''")}')`];
+    return [folderFilter(folder), `file.inFolder('${folder.replace(/[\\']/g, '\\$&')}')`];
 }
 
 /**
- * Point a table file's folder filter at a book's new folder. Only the exact
- * filter term RT wrote is replaced, so the author's own filters, views and
- * columns stay byte-for-byte as they were. Returns null when the old term
- * isn't in the file (the author changed the filter), so nothing is rewritten.
+ * Point a table file's folder filter at a book's new folder. Only the values
+ * that hold the old folder's term change, each in the quotes it needs; the
+ * author's comments, filters, views and columns stay byte-for-byte as they
+ * were. Returns null when no value holds the old term (the author changed the
+ * filter), or when the result would not read as the same file with that term
+ * changed, so nothing is rewritten.
  */
 export function retargetFolderFilter(content: string, fromFolder: string, toFolder: string): string | null {
-    // The new term keeps the old one's quotes: the other kind can end the YAML string the term sits in.
-    const next = folderFilterTerms(toFolder);
-    for (const [form, term] of folderFilterTerms(fromFolder).entries()) {
-        if (content.includes(term)) return content.split(term).join(next[form]);
+    const document = parseDocument(content);
+    if (document.errors.length > 0) return null;
+    const terms = folderFilterTerms(fromFolder);
+    const changes: Array<{ from: number; to: number; type: Scalar['type']; value: string }> = [];
+    visit(document, {
+        Scalar(key, node) {
+            const old = node.value;
+            if (key === 'key' || typeof old !== 'string' || !node.range || !terms.some(term => old.includes(term))) return;
+            const value = terms.reduce((text, term) => text.split(term).join(folderFilter(toFolder)), old);
+            changes.push({ from: node.range[0], to: node.range[1], type: node.type, value });
+            node.value = value;
+        },
+    });
+    const expected = plainValue(document);
+    if (changes.length === 0 || expected === null) return null;
+    // An unquoted value stays unquoted when it still reads the same that way.
+    for (const quoted of [false, true]) {
+        const next = changes.reduceRight((text, { from, to, type, value }) => {
+            const written = type === 'QUOTE_SINGLE' ? `'${value.replace(/'/g, "''")}'` : type === 'PLAIN' && !quoted ? value : JSON.stringify(value);
+            return text.slice(0, from) + written + text.slice(to);
+        }, content);
+        const after = parseDocument(next);
+        if (after.errors.length === 0 && JSON.stringify(plainValue(after)) === JSON.stringify(expected)) return next;
     }
     return null;
 }

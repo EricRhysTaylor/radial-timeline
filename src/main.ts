@@ -1964,10 +1964,10 @@ export default class RadialTimelinePlugin extends Plugin {
         const live = this.settings;
         const ownPersisted = this.lastPersistedJson;
         const ownAiChoice = this.desktopAiChoice;
-        // As the file holds it: loading may change the object.
+        // Loading changes the object it is given, so it gets a copy: `read.data` stays as the file holds it.
         const arrivedJson = persistedJson(read.data);
         const ownAsLoaded = this.settingsAsLoaded;
-        let arriving = read.data;
+        let arriving = plainCopy(read.data);
         let noticeable = true;
         let putBack = false;
         let settled = false;

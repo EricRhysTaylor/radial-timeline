@@ -786,6 +786,30 @@ describe('Sync brings another computer’s settings while this one saves', () =>
         expect(titles(vault.read())[1]).toBe('Second, renamed on the laptop');
     });
 
+    it('still knows its own file, in an older format, after a restore that stopped', async () => {
+        const { vault, plugin } = await openVault();
+        const copy = await plugin.backUpSettingsNow();
+        await vault.syncBrings(data => { data.backdropYamlTemplates = { base: 'Class: Backdrop\nSynopsis:', advanced: '' }; });
+        await plugin.onExternalSettingsChange();
+        // The file can't be read just as the restore checks it again, and is whole soon after.
+        const whole = vault.files.get(DATA)!;
+        const load = plugin.loadSettings.bind(plugin);
+        vi.spyOn(plugin, 'loadSettings').mockImplementationOnce(async read => {
+            await load(read);
+            vault.files.set(DATA, whole.slice(0, 40));
+        });
+        await expect(plugin.restoreSettingsSnapshot(copy)).rejects.toThrow(t('ui.main.settingsRestoreChanged'));
+        vault.files.set(DATA, whole);
+        notices.length = 0;
+        const copies = syncCopies(vault).length;
+        const process = vi.spyOn(vault.adapter, 'process'); // SAFE: the test's own fake adapter
+        await plugin.onExternalSettingsChange();
+        expect(notices).toEqual([]);
+        expect(syncCopies(vault)).toHaveLength(copies);
+        expect(process).not.toHaveBeenCalled();
+        expect(vault.files.get(DATA)).toBe(whole);
+    });
+
     it('writes nothing when loading only tidied the other computer’s settings', async () => {
         const { vault, plugin } = await openVault();
         const from = vault.read();

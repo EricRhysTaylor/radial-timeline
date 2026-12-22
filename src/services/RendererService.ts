@@ -7,6 +7,7 @@ import { isCompleteStatus } from '../progress/progressSnapshot';
 import type { TimelineItem } from '../types';
 import type RadialTimelinePlugin from '../main';
 import { addHighlightRectangles } from '../view/interactions';
+import { skipDeletedBeats } from '../utils/beatSystemState';
 import { renderGossamerLayer } from '../renderer/gossamerLayer';
 import { renderGossamerMonthSpokes } from '../renderer/components/MonthSpokes';
 import { renderProgressRing, resolveProgressEstimate, resolveProgressRingDate } from '../renderer/components/ProgressRing';
@@ -28,7 +29,7 @@ import { updateNumberSquareStates } from '../renderer/dom/NumberSquareDOMUpdater
 import { updateSubplotLabels } from '../renderer/dom/SubplotLabelDOMUpdater';
 import { createTimelineSVG as buildTimelineSVG } from '../renderer/TimelineRenderer';
 import { adjustBeatLabelsAfterRender } from '../renderer/dom/BeatLabelAdjuster';
-import { PluginRendererFacade, isBeatNote, isSceneItem } from '../utils/sceneHelpers';
+import { PluginRendererFacade, isSceneItem } from '../utils/sceneHelpers';
 import type { CompletionEstimate } from './TimelineMetricsService';
 import { STAGE_ORDER, STAGES_FOR_GRID, STATUSES_FOR_GRID } from '../utils/constants';
 import { AuthorProgressService } from './AuthorProgressService';
@@ -314,8 +315,7 @@ export class RendererService {
             return true;
         }
 
-        const run = view.plugin._gossamerLastRun || null;
-        if (!run) {
+        if (!view.plugin._gossamerLastRun) {
             removeExisting();
             applyGossamerMask();
             return false;
@@ -325,25 +325,8 @@ export class RendererService {
             ? view.sceneData
             : (view.plugin.lastSceneData || []);
 
-        const anglesByBeat: Map<string, number> = view.plugin._beatAngles || new Map<string, number>();
-        const beatSlicesByName: Map<string, { startAngle: number; endAngle: number; innerR: number; outerR: number }>
-            = view.plugin._beatSlices || new Map<string, { startAngle: number; endAngle: number; innerR: number; outerR: number }>();
-
-        const beatPathByName = new Map<string, string>();
-        const publishStageColorByBeat = new Map<string, string>();
-        if (scenes.length > 0) {
-            scenes.forEach(s => {
-                if (!isBeatNote(s) || !s.title) return; // Modern 'Beat' + legacy 'Plot'
-                const titleWithoutNumber = (s.title || '').replace(/^\s*\d+(?:\.\d+)?\s+/, '').trim();
-                if (s.path) beatPathByName.set(titleWithoutNumber, s.path);
-            });
-        }
-
         const { innerRadius, outerRadius, outerRingInnerRadius } = captureGeometry();
         removeExisting();
-
-        const historicalRuns = view.plugin._gossamerHistoricalRuns || [];
-        const minMax = view.plugin._gossamerMinMax || undefined;
 
         const spokesHtml = renderGossamerMonthSpokes({
             innerRadius,
@@ -351,17 +334,8 @@ export class RendererService {
             numActs: this.plugin.settings?.actCount ?? 3
         });
         const layerHtml = renderGossamerLayer(
-            scenes || [],
-            run,
-            { innerRadius, outerRadius },
-            anglesByBeat.size ? anglesByBeat : undefined,
-            beatPathByName.size ? beatPathByName : undefined,
-            historicalRuns,
-            minMax,
-            outerRingInnerRadius,
-            publishStageColorByBeat.size ? publishStageColorByBeat : undefined,
-            beatSlicesByName,
-            this.plugin.settings?.publishStageColors
+            svg.ownerDocument, skipDeletedBeats(scenes, view.plugin.settings), view.plugin,
+            { innerRadius, outerRadius }, outerRingInnerRadius
         );
 
         const toNode = (html: string): SVGElement | null => {

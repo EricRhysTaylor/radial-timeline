@@ -415,8 +415,8 @@ export class TimetableService {
                 }
                 if (matches && !hasView && !this.declined.has(candidate.path)) {
                     const answer = await this.restoreView(candidate, free);
-                    if (answer === 'failed') return null;
-                    hasView = answer === 'added';
+                    if (answer !== 'added') return null; // a no ends it: no second question about a new file
+                    hasView = true;
                 }
                 if (matches && hasView && free()) {
                     await this.remember(target.key, { path: candidate.path, folders: target.folders });

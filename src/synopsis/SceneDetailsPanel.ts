@@ -4,9 +4,9 @@ import type { TimelineItem } from '../types';
 import { t } from '../i18n';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { scenePeople, type ScenePerson } from './scenePeople';
-import { bookNarrationMode } from '../utils/books';
+import { bookNarrationMode, getTimelineScope } from '../utils/books';
 import { isPathInExplicitFolderScope } from '../utils/pathScope';
-import { buildChronologueSceneSequence, isBeatNote } from '../utils/sceneHelpers';
+import { buildChronologueSceneSequence, buildStorySceneSequence, isBeatNote, usesWhenOrdering } from '../utils/sceneHelpers';
 import { mountPassageLookup } from '../sceneAnalysis/PassageLinkModal';
 import { activeLinks } from '../sceneAnalysis/PulsePassageStore';
 import { getModelDisplayName } from '../utils/modelResolver';
@@ -21,6 +21,7 @@ import { getOuterRingIndex, resolveSubplotColorFromGroup } from '../view/interac
 import { shouldHighlightMetadataTerm } from '../services/searchState';
 import { readPassages, type Passage } from '../services/searchHighlight';
 import { openSceneNote } from '../view/interactions/openSceneNote';
+import { isTouch } from '../view/interactions/touchTap';
 import { maybeHandleZeroDraftClick } from '../view/interactions/ZeroDraftHandler';
 import { visibleCompanion, exchangeCompanion } from '../timetable/readingPane';
 import { sceneTimeNotice, type SceneTimeNotice } from '../SynopsisManager';
@@ -45,18 +46,30 @@ function button(parent: HTMLElement, icon: string, name: string, click: (event: 
     return el;
 }
 
+/** The Scene details button in the timeline's header, and its picture in the finger hint. */
+export const SCENE_DETAILS_ICON = 'panel-left-open';
+
 // Each word is tangent to the rim. Keep the complete translated shortcut
 // available to assistive technology even when the wheel only fits the icons.
-function pinHint(root: HTMLElement) {
-    const hint = root.createDiv({ cls: 'ert-reference-hint', attr: { role: 'img' } });
+// A finger has no P key and no right-click: it gets the button's own picture,
+// and a tap on the hint pins too (`tap`).
+function pinHint(root: HTMLElement, tap?: () => void) {
+    const hint = root.createDiv({ cls: 'ert-reference-hint', attr: { role: tap ? 'button' : 'img' } });
     const mouse = t('ui.sceneDetails.rightClick');
-    setAccessibleLabel(hint, t('ui.sceneDetails.hint', { key: 'P', mouse }));
-    for (const part of t('ui.sceneDetails.hint').split(/(\{\{key\}\}|\{\{mouse\}\}|\s+)/)) {
+    setAccessibleLabel(hint, tap
+        ? t('ui.sceneDetails.hintTouch', { icon: t('ui.sceneDetails.toolbar') })
+        : t('ui.sceneDetails.hint', { key: 'P', mouse }));
+    const words = tap ? t('ui.sceneDetails.hintTouch') : t('ui.sceneDetails.hint');
+    for (const part of words.split(/(\{\{key\}\}|\{\{mouse\}\}|\{\{icon\}\}|\s+)/)) {
         if (part === '{{key}}') {
             hint.createEl('kbd', { cls: 'ert-welcome-keycap', text: 'P' }).dataset.kind = 'symbol';
         } else if (part === '{{mouse}}') {
             hint.createSpan({ cls: 'ert-reference-mouse' }).dataset.kind = 'symbol';
             hint.createSpan({ text: mouse }).dataset.kind = 'label';
+        } else if (part === '{{icon}}') {
+            const icon = hint.createSpan({ cls: 'ert-reference-tap' });
+            icon.dataset.kind = 'symbol';
+            setIcon(icon, SCENE_DETAILS_ICON);
         } else if (part.trim()) hint.createSpan({ text: part });
     }
     // A visual echo only. Keep a single accessible instruction.
@@ -65,6 +78,12 @@ function pinHint(root: HTMLElement) {
     echo.removeAttribute('aria-labelledby');
     echo.setAttribute('aria-hidden', 'true');
     root.appendChild(echo);
+    if (tap) {
+        for (const el of [hint, echo]) {
+            el.addClass('is-tap');
+            el.onclick = tap;
+        }
+    }
     const doc = root.ownerDocument.win;
     const backing = doc.createSvg('svg', { cls: 'ert-reference-hint-backing', attr: { 'aria-hidden': 'true' } });
     backing.append(doc.createSvg('path'), doc.createSvg('path'));
@@ -133,6 +152,8 @@ export class SceneDetails {
     pinned?: TFile;
     private hoverPath?: string;
     private hovered?: Element;
+    /** A finger, not a mouse, brought up the synopsis on show. */
+    private byFinger = false;
     /** Chronologue's rim is measured once the wheel is on screen: at mount it has no size yet. */
     private rimMarked = false;
     private right = false;
@@ -177,11 +198,12 @@ export class SceneDetails {
     }
 
     addToolbarButton(wrapper: HTMLElement) {
-        this.toolbar = button(wrapper, 'panel-left-open', t('ui.sceneDetails.toolbar'), () => {
+        this.toolbar = button(wrapper, SCENE_DETAILS_ICON, t('ui.sceneDetails.toolbar'), () => {
             const { app, leaf } = this.view;
             const editor = visibleCompanion(app, leaf);
             const first = this.ordered()[0];
-            const file = this.pinned ?? (editor && this.isScene(editor.file) ? editor.file :
+            // After a finger's tap the scene on show is still there: that is the one to pin.
+            const file = this.pinned ?? (this.byFinger ? this.target : undefined) ?? (editor && this.isScene(editor.file) ? editor.file :
                 first && app.vault.getFileByPath(first));
             if (!file) return;
             app.workspace.setActiveLeaf(leaf, { focus: true });
@@ -309,6 +331,7 @@ export class SceneDetails {
     hover(group: Element, event?: MouseEvent) {
         if (group === this.hovered) return;
         this.hovered = group;
+        this.byFinger = !!event && isTouch(event);
         this.hoverPath = decodeURIComponent(group.getAttribute('data-path') || '');
         const bounds = this.svg?.getBoundingClientRect();
         if (bounds && event) this.hoverRight = event.clientX < bounds.left + bounds.width / 2;
@@ -381,9 +404,17 @@ export class SceneDetails {
     }
 
     private ordered() {
-        return this.view.currentMode === 'chronologue'
-            ? buildChronologueSceneSequence(this.view.sceneData).map(scene => scene.path).filter((path): path is string => !!path)
-            : this.narrative;
+        const { currentMode, sceneData, plugin } = this.view;
+        const paths = (scenes: TimelineItem[]) => scenes.map(scene => scene.path).filter((path): path is string => !!path);
+        if (currentMode === 'chronologue') return paths(buildChronologueSceneSequence(sceneData));
+        // Progress spreads the scenes over the subplot rings, so its outer ring is not the whole book.
+        if (currentMode === 'progress') {
+            return paths(buildStorySceneSequence(sceneData, {
+                sortByWhen: usesWhenOrdering(plugin.settings),
+                isSagaScope: getTimelineScope(plugin.settings) === 'saga'
+            }));
+        }
+        return this.narrative;
     }
 
     private navigation() {
@@ -884,7 +915,9 @@ export class SceneDetails {
         if (hit?.reason) body.createDiv({ cls: 'ert-reference-reason', text: hit.reason });
         this.notes(body, scene, path, !!file);
         if (!file) this.groupPreview(body);
-        if (!file && !isBeatNote(scene) && scene.itemType !== 'Backdrop') pinHint(root);
+        if (!file && !isBeatNote(scene) && scene.itemType !== 'Backdrop') {
+            pinHint(root, this.byFinger ? () => { if (this.target) this.toggle(this.target); } : undefined);
+        }
         body.scrollTop = this.scroll;
         if (focused) root.focus({ preventScroll: true });
         this.layout();

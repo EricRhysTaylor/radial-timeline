@@ -8202,6 +8202,7 @@ export const ja: DeepPartial<TranslationKeys> = {
             single: '1 シーン',
             more: 'ほか {{count}} 件',
             hint: '{{key}} または {{mouse}} で固定',
+            hintTouch: '{{icon}} をタップして固定',
             rightClick: '右クリック',
             home: '舞台のタイムゾーン',
             pov: '視点',

@@ -8201,6 +8201,7 @@ export const ko: DeepPartial<TranslationKeys> = {
             single: '장면 1개',
             more: '외 {{count}}개',
             hint: '{{key}} 또는 {{mouse}}으로 고정',
+            hintTouch: '{{icon}} 탭하여 고정',
             rightClick: '오른쪽 클릭',
             home: '배경 시간대',
             pov: '시점',

@@ -8208,6 +8208,7 @@ export const fr: DeepPartial<TranslationKeys> = {
             single: '1 scène',
             more: '+{{count}} de plus',
             hint: 'Épingler avec {{key}} ou {{mouse}}',
+            hintTouch: 'Touchez {{icon}} pour épingler',
             rightClick: 'clic droit',
             home: 'Fuseau horaire du lieu du récit',
             pov: 'Point de vue',

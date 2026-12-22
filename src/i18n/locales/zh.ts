@@ -8203,6 +8203,7 @@ export const zh: DeepPartial<TranslationKeys> = {
             single: '1 个场景',
             more: '还有 {{count}} 项',
             hint: '按 {{key}} 或 {{mouse}}固定',
+            hintTouch: '轻点 {{icon}} 固定',
             rightClick: '右键点击',
             home: '故事发生地时区',
             pov: '视角',

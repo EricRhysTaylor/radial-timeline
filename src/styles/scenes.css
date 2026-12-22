@@ -964,6 +964,23 @@
   border-color: var(--background-modifier-border-hover);
   box-shadow: none;
 }
+/* The finger's hint pins when tapped. Each part reaches past its own edge, to finger size. */
+.ert-reference-hint.is-tap > * {
+  pointer-events: auto;
+}
+.ert-reference-hint.is-tap > *::before {
+  content: "";
+  position: absolute;
+  inset: -14px -4px;
+}
+.ert-reference-tap {
+  display: inline-flex;
+  color: var(--text-normal);
+}
+.ert-reference-tap svg {
+  width: 1.5em;
+  height: 1.5em;
+}
 .ert-reference-mouse {
   box-sizing: border-box;
   width: 0.96em;

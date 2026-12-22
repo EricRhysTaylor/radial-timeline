@@ -190,6 +190,26 @@ export function buildChronologueSceneSequence(scenes: TimelineItem[]): TimelineI
     return sortScenes(combined, true, true);
 }
 
+/**
+ * Every scene in the book (or the saga) once, in the order Narrative's outer
+ * ring draws them: act by act, or book by book, each in manuscript order.
+ */
+export function buildStorySceneSequence(
+    scenes: TimelineItem[],
+    { sortByWhen, isSagaScope }: { sortByWhen: boolean; isSagaScope: boolean }
+): TimelineItem[] {
+    const once = new Map<string, TimelineItem>();
+    for (const scene of scenes) {
+        if (isSceneItem(scene) && !once.has(sceneKey(scene))) once.set(sceneKey(scene), scene);
+    }
+    const sorted = sortScenes([...once.values()], sortByWhen, false, scenes);
+    if (sortByWhen) return sorted;
+    const segment = (scene: TimelineItem) => isSagaScope
+        ? (typeof scene.bookIndex === 'number' ? scene.bookIndex : 0)
+        : (scene.actNumber !== undefined ? scene.actNumber - 1 : 0);
+    return sorted.sort((a, b) => segment(a) - segment(b));
+}
+
 export interface PluginRendererFacade {
     settings: {
         publishStageColors: Record<string, string>;

@@ -68,6 +68,8 @@ describe('touch tap: read first, open second', () => {
         // A tap on a scene, or on a pinned synopsis card, keeps it.
         onTap({ pointerType: 'touch', target: scene });
         onTap({ pointerType: 'touch', target: card });
+        // Nor does the header button that pins it (the hint says to tap that icon).
+        onTap({ pointerType: 'touch', target: { closest: (sel: string) => (sel.split(', ').includes('.ert-scene-details-toggle') ? {} : null) } });
         // A mouse press is not a tap.
         onTap({ pointerType: 'mouse', target: blank });
         expect(clear).not.toHaveBeenCalled();

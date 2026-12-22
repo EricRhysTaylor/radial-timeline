@@ -7770,7 +7770,7 @@ export const en = {
             protected: 'Unpin the editor tab to swap', swapFailed: 'Could not swap scenes. The reference is unchanged.',
             narrative: 'Narrative', chrono: 'Chronologue', position: '{{index}} of {{total}}', outside: 'Outside results',
             matches: 'Matches only', all: 'All scenes', edit: 'Edit search', clear: 'Clear search',
-            count: '{{count}} scenes', single: '1 scene', more: '+{{count}} more', hint: 'Pin {{key}} or {{mouse}}', rightClick: 'right-click',
+            count: '{{count}} scenes', single: '1 scene', more: '+{{count}} more', hint: 'Pin {{key}} or {{mouse}}', hintTouch: 'Tap {{icon}} to pin', rightClick: 'right-click',
             home: 'Setting time zone', cast: 'Cast', pov: 'POV', pending: 'Pending edit', inquirySource: 'Inquiry', pulse: 'Pulse',
             overdue: 'Overdue', dueOn: 'due {{date}}', gossamerRun: 'Gossamer run {{run}}',
             noDate: 'No date', after: 'after {{scene}}', before: 'before {{scene}}', narrativeOrder: 'in narrative order',

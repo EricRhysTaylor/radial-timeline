@@ -14,7 +14,7 @@ import { registerWorldLinkRenames } from './services/worldLinkScenes';
  */
 
 import type { StageTargetDates } from './types/settings';
-import { ButtonComponent, Plugin, Notice, TAbstractFile, TFile, WorkspaceLeaf, addIcon } from "obsidian";
+import { ButtonComponent, Plugin, Notice, TAbstractFile, WorkspaceLeaf, addIcon } from "obsidian";
 import { EditorView, type ViewUpdate } from '@codemirror/view';
 import { getEmbeddedAssetText } from './utils/embeddedAssets';
 import { hasDesktopFeatures } from './platform/nodeModules';
@@ -560,9 +560,6 @@ export default class RadialTimelinePlugin extends Plugin {
         return this.timetableService.open(destination);
     }
 
-    public restoreTimetableView(file: TFile): Promise<void> {
-        return this.timetableService.restoreView(file);
-    }
 
     public selectTimetableBook(bookId: string, fromEl: HTMLElement, layout: 'table' | 'panels' | 'outline', sourceBookId?: string): Promise<void> {
         return this.timetableService.selectBook(bookId, fromEl, layout, sourceBookId);

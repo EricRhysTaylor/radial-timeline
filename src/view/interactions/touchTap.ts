@@ -65,7 +65,7 @@ export function firstTapShowsScene(svg: SVGSVGElement, group: Element, event: Ev
 }
 
 /**
- * A finger tap anywhere but a scene or a pinned synopsis puts away a synopsis
+ * A finger tap anywhere but a scene, a synopsis or the button that pins it puts away a synopsis
  * that a finger brought up, and the next tap on a scene reads again. A lifted
  * finger leaves the synopsis up (no pointerout), whether it tapped or swiped
  * across the scene, so both are remembered here. The timeline hears only taps
@@ -82,7 +82,7 @@ export function clearOnTapAway(
     scope.registerDomEvent(svg.ownerDocument, 'pointerdown', (event: PointerEvent) => {
         if (!isTouch(event) || !(raisedByFinger.has(svg) || shownByTap.has(svg))) return;
         const target = event.target as Element | null;
-        if (target?.closest && ((svg.contains(target) && isScene(target)) || target.closest('.ert-scene-details'))) return;
+        if (target?.closest && ((svg.contains(target) && isScene(target)) || target.closest('.ert-scene-details, .ert-scene-details-toggle'))) return;
         raisedByFinger.delete(svg);
         shownByTap.delete(svg);
         clear();

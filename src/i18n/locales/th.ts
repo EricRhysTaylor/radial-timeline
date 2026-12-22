@@ -8208,6 +8208,7 @@ export const th: DeepPartial<TranslationKeys> = {
             single: '1 ฉาก',
             more: 'เพิ่มอีก {{count}} รายการ',
             hint: 'ปักหมุดด้วย {{key}} หรือ {{mouse}}',
+            hintTouch: 'แตะ {{icon}} เพื่อปักหมุด',
             rightClick: 'คลิกขวา',
             home: 'เขตเวลาสถานที่ดำเนินเรื่อง',
             pov: 'มุมมอง',

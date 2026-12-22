@@ -152,7 +152,7 @@ beforeEach(() => {
     vi.stubGlobal('createFragment', () => ({ createDiv: () => undefined, createSpan: () => undefined, createEl: () => ({ onClickEvent: () => undefined }) }));
     vi.stubGlobal('__RT_DEV__', false);
 });
-afterEach(() => { Platform.isMobile = false; });
+afterEach(() => { Platform.isMobile = false; vi.useRealTimers(); });
 
 describe('Sync brings another computer’s settings while this one saves', () => {
     it('keeps both changes when the file arrives while the daily copy is written', async () => {
@@ -243,6 +243,17 @@ describe('Sync brings another computer’s settings while this one saves', () =>
         }
     });
 
+    it('keeps a change made here when the other computer saw the last save but its clock is behind', async () => {
+        const { vault, plugin } = await openVault();
+        plugin.settings.sceneOpenDestination = 'current';
+        plugin.settings.books[0].title = 'First, named here';
+        await plugin.saveSettings();
+        await vault.syncBrings(data => { data.books[1].title = 'Second, renamed on the laptop'; }, { date: Date.now() - 3_600_000 });
+        plugin.settings.books[0].title = 'First, named again here';
+        await plugin.saveSettings();
+        expect(titles(vault.read())).toEqual(['First, named again here', 'Second, renamed on the laptop']);
+    });
+
     it('takes a setting the other computer changed back after it saw this one’s save', async () => {
         const { vault, plugin } = await openVault();
         const from = vault.read();
@@ -270,6 +281,69 @@ describe('Sync brings another computer’s settings while this one saves', () =>
         await plugin.saveSettings();
         expect(vault.read()).toMatchObject({ sceneOpenDestination: 'current' });
         expect(titles(vault.read())[1]).toBe('Second 8');
+    });
+
+    it('keeps a change made before many quick saves the other computer had not seen', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        const { vault, plugin } = await openVault();
+        const from = vault.read();
+        vi.advanceTimersByTime(60_000);
+        plugin.settings.sceneOpenDestination = 'current';
+        await plugin.saveSettings();
+        // A field that saves at every key.
+        for (let i = 0; i < 25; i++) {
+            vi.advanceTimersByTime(150);
+            plugin.settings.books[0].title = `First${'!'.repeat(i)}`;
+            await plugin.saveSettings();
+        }
+        await vault.syncBrings(data => { data.books[1].title = 'Second, renamed on the laptop'; }, { from });
+        await plugin.onExternalSettingsChange();
+        expect(vault.read().sceneOpenDestination).toBe('current');
+        expect(titles(vault.read())[1]).toBe('Second, renamed on the laptop');
+    });
+
+    it('finds a file Obsidian says nothing about, dated before this save and written after it', async () => {
+        vi.useFakeTimers();
+        const { vault, plugin } = await openVault();
+        const from = vault.read();
+        plugin.settings.sceneOpenDestination = 'current';
+        await plugin.saveSettings();
+        await vault.syncBrings(data => { data.books[1].title = 'Second, renamed on the laptop'; }, { from, date: Date.now() - 2_000 });
+        expect(vault.read().sceneOpenDestination).toBe('beside');
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(vault.read().sceneOpenDestination).toBe('current');
+        expect(titles(vault.read())[1]).toBe('Second, renamed on the laptop');
+    });
+
+    it('writes a saved change again when that file stops a restore', async () => {
+        const { vault, plugin } = await openVault();
+        const from = vault.read();
+        const copy = await plugin.backUpSettingsNow();
+        plugin.settings.sceneOpenDestination = 'current';
+        await plugin.saveSettings();
+        vault.hooks.beforeWrite = path => {
+            if (!path.endsWith('before restore.json')) return;
+            vault.hooks.beforeWrite = () => {};
+            void vault.syncBrings(data => { data.books[1].title = 'Second, renamed on the laptop'; }, { from });
+        };
+        await expect(plugin.restoreSettingsSnapshot(copy)).rejects.toThrow(t('ui.main.settingsRestoreChanged'));
+        expect(vault.read().sceneOpenDestination).toBe('current');
+        expect(titles(vault.read())[1]).toBe('Second, renamed on the laptop');
+    });
+
+    it('writes nothing when loading only tidied the other computer’s settings', async () => {
+        const { vault, plugin } = await openVault();
+        const from = vault.read();
+        from.books[0].title = 'First ';
+        from.planetaryProfiles = [{ id: 'w1', label: 'W', looksLike: 'from a newer version', hoursPerDay: 24, minutesPerHour: 60, secondsPerMinute: 60, daysPerWeek: 7, daysPerYear: 365 }];
+        const process = vi.spyOn(vault.adapter, 'process'); // SAFE: the test's own fake adapter
+        for (let i = 0; i < 4; i++) {
+            await vault.syncBrings(data => { data.books[1].title = `Second ${i}`; }, { from, date: Date.now() + 60_000 * (i + 1) });
+            await plugin.onExternalSettingsChange();
+        }
+        expect(process).not.toHaveBeenCalled();
+        expect(vault.read().planetaryProfiles[0].looksLike).toBe('from a newer version');
+        expect(titles(plugin.settings)[1]).toBe('Second 3');
     });
 
     it('takes in a file whose older format is changed as it loads', async () => {

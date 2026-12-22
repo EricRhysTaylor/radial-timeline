@@ -88,6 +88,28 @@ function mergeValue(base: unknown, ours: unknown, theirs: unknown, path: string)
     return theirs;
 }
 
+/**
+ * `current` as data.json would hold it, had loading changed nothing. Loading tidies some settings (an older format,
+ * a value this version doesn't know), and that is not a change made here. `loaded` is the settings just after
+ * loading, `stored` what was loaded: a setting still as it loaded takes its stored value.
+ */
+export function asStored(loaded: unknown, current: unknown, stored: unknown): unknown {
+    if (same(loaded, current)) return stored;
+    if (same(loaded, stored) || current === undefined || stored === undefined) return current;
+    if (isRecord(current) && isRecord(stored)) {
+        const before = isRecord(loaded) ? loaded : {};
+        return Object.fromEntries([...new Set([...Object.keys(stored), ...Object.keys(current)])]
+            .map(key => [key, asStored(own(before, key), own(current, key), own(stored, key))])
+            .filter(([, value]) => value !== undefined));
+    }
+    const [loadedItems, currentItems, storedItems] = [itemsById(loaded), itemsById(current), itemsById(stored)];
+    if (!loadedItems || !currentItems || !storedItems) return current;
+    // An item that loading left out stays, after the ones that are here.
+    return [...new Set([...currentItems.keys(), ...storedItems.keys()])]
+        .map(id => asStored(loadedItems.get(id), currentItems.get(id), storedItems.get(id)))
+        .filter(item => item !== undefined);
+}
+
 /** How many single settings differ between two files. Items with ids are matched by id, not place. */
 export function countChanges(a: unknown, b: unknown): number {
     if (same(a, b)) return 0;

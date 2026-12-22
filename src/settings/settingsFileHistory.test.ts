@@ -16,6 +16,8 @@ describe('which data.json an arriving file grew from', () => {
     it('is the one from before the saves the other computer had not seen', () => {
         const history = twoSaves(1_000);
         expect(history.baseOf({ ...first, c: 9 }, AT + 1_500, file(third))).toEqual(first);
+        // A clock that is behind: it saw the last save, whatever its date says.
+        expect(history.baseOf({ ...third, c: 9 }, AT - 60_000, file(third))).toEqual(third);
         expect(history.baseOf({ ...second, c: 9 }, AT + 1_500, file(third))).toEqual(second);
         expect(history.baseOf({ ...third, c: 9 }, AT + 1_500, file(third))).toEqual(third);
     });
@@ -30,12 +32,18 @@ describe('which data.json an arriving file grew from', () => {
         expect(history.baseOf(first, AT, file(third))).toEqual(third);
         expect(history.baseOf(first, AT, null)).toBeNull();
     });
-    it('ignores a save that changed nothing, and remembers only recent ones', () => {
+    it('ignores a save that changed nothing, and keeps the files that lasted when it forgets some', () => {
         const history = new SettingsFileHistory();
         history.wrote(null, file(first), AT);
         history.wrote(file(first), file(first), AT);
         expect(history.baseOf(first, 0, file(third))).toEqual(third);
-        for (let i = 0; i < 25; i++) history.wrote(file({ i }), file({ i: i + 1 }), AT);
-        expect(history.baseOf({ i: 2 }, 0, file({ i: 25 }))).toEqual({ i: 5 });
+        history.clear();
+        const at = (i: number) => ({ a: i, b: i, c: i });
+        // One file from launch, one that lasted a minute, then 25 saves while typing.
+        history.wrote(file(at(0)), file(at(1)), AT - 60_000);
+        for (let i = 1; i <= 25; i++) history.wrote(file(at(i)), file(at(i + 1)), AT + i);
+        expect(history.baseOf({ ...at(1), c: 99 }, AT + 100, file(at(26)))).toEqual(at(1));
+        expect(history.baseOf({ ...at(25), c: 99 }, AT + 100, file(at(26)))).toEqual(at(25));
+        expect(history.baseOf({ ...at(0), c: 99 }, AT - 60_100, file(at(26)))).toEqual(at(0));
     });
 });

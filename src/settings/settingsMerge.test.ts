@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countChanges, mergeSettings } from './settingsMerge';
+import { asStored, countChanges, mergeSettings } from './settingsMerge';
 
 const book = (id: string, title: string, more: Record<string, unknown> = {}) => ({ id, title, ...more });
 
@@ -78,5 +78,20 @@ describe('how far apart two files are', () => {
         expect(countChanges({ books, mode: 1 }, { books: [books[0], { id: 'b', title: 'C', words: 3 }], mode: 2 })).toBe(3);
         expect(countChanges({ books }, { books: [books[0]], extra: {} })).toBe(2);
         expect(countChanges({ list: [1, 2, 3] }, { list: [1] })).toBe(1);
+    });
+});
+
+describe('what was changed here since loading', () => {
+    const stored = { title: 'First ', look: 'from a newer version', worlds: [{ id: 'a', name: 'A ' }, { id: 'new', kind: 'unknown' }], mode: 1 };
+    const loaded = { title: 'First', worlds: [{ id: 'a', name: 'A' }], mode: 1, added: true };
+    it('is nothing when loading only tidied', () => {
+        expect(asStored(loaded, { ...loaded }, stored)).toEqual(stored);
+    });
+    it('is each setting changed since, beside the stored ones', () => {
+        const current = { ...loaded, mode: 2, worlds: [{ id: 'b', name: 'B' }, { id: 'a', name: 'A', days: 3 }] };
+        expect(asStored(loaded, current, stored)).toEqual({ ...stored, mode: 2, worlds: [{ id: 'b', name: 'B' }, { id: 'a', name: 'A ', days: 3 }, { id: 'new', kind: 'unknown' }] });
+    });
+    it('is a removal, also of an item loading had tidied', () => {
+        expect(asStored(loaded, { ...loaded, worlds: [] }, stored)).toEqual({ ...stored, worlds: [{ id: 'new', kind: 'unknown' }] });
     });
 });

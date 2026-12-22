@@ -254,6 +254,42 @@ describe('Sync brings another computer’s settings while this one saves', () =>
         expect(titles(vault.read())).toEqual(['First, named again here', 'Second, renamed on the laptop']);
     });
 
+    // When this device's file wasn't uploaded yet, Sync itself puts the two files together, top-level key by key, and
+    // dates the result now. Obsidian 1.15 lets the server's keys win; its help page says this device's do.
+    it.each([
+        ['the server’s', (here: Data, server: Data): Data => ({ ...here, ...server })],
+        ['this device’s', (here: Data, server: Data): Data => ({ ...server, ...here })],
+    ])('keeps this save when the file is Sync’s own merge and %s keys win', async (_wins, merge) => {
+        const { vault, plugin } = await openVault();
+        const server = vault.read();
+        server.books[1].title = 'Second, renamed on the laptop';
+        server.onlyOnTheServer = 'kept';
+        plugin.settings.sceneOpenDestination = 'current';
+        plugin.settings.books[0].title = 'First, renamed here';
+        await plugin.saveSettings();
+        const merged = merge(vault.read(), server);
+        await vault.syncBrings(() => {}, { from: merged });
+        await plugin.onExternalSettingsChange();
+        expect(vault.read().sceneOpenDestination).toBe('current');
+        // A list is one key to Sync: where this device's keys win, the laptop's title never reaches the plugin.
+        expect(titles(vault.read())).toEqual(['First, renamed here', merged.books[1].title]);
+        expect(vault.read().onlyOnTheServer).toBe('kept');
+        expect(plugin.settings.sceneOpenDestination).toBe('current');
+    });
+
+    it('after a longer time offline, takes Sync’s merge, with a Notice and a copy of this computer’s settings', async () => {
+        const { vault, plugin } = await openVault();
+        const server = vault.read();
+        server.books[1].title = 'Second, renamed on the laptop';
+        plugin.settings.sceneOpenDestination = 'current';
+        await plugin.saveSettings();
+        await vault.syncBrings(() => {}, { from: { ...vault.read(), ...server }, date: Date.now() + 3_600_000 });
+        await plugin.onExternalSettingsChange();
+        expect(plugin.settings.sceneOpenDestination).toBe('beside');
+        expect(notices).toEqual([t('ui.main.settingsChangedElsewhere')]);
+        expect(syncCopies(vault).map(copy => copy.sceneOpenDestination)).toEqual(['current']);
+    });
+
     it('takes a setting the other computer changed back after it saw this one’s save', async () => {
         const { vault, plugin } = await openVault();
         const from = vault.read();

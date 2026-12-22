@@ -14,7 +14,6 @@ import { sceneMoment } from '../../utils/timeZones';
 import { parseWhenField, formatElapsedTime } from '../../utils/date';
 import { t } from '../../i18n';
 import {
-    chronologueBoundaryLineDy,
     SHIFT_BUTTON_POS_X,
     SHIFT_BUTTON_POS_Y
 } from '../../renderer/layout/LayoutConstants';
@@ -306,14 +305,9 @@ export function setupChronologueShiftController(view: RadialTimelineView, svg: S
                 if (!earthDateStr) return;
 
                 // Store original Earth label if not already stored
-                if (!label.getAttribute('data-earth-label')) {
-                    const tspans = textPath.querySelectorAll('tspan');
-                    if (tspans.length > 0) {
-                        const lines = Array.from(tspans).map(span => span.textContent || '');
-                        label.setAttribute('data-earth-label', lines.join('\n'));
-                    } else {
-                        label.setAttribute('data-earth-label', textPath.textContent || '');
-                    }
+                // A start or end date's second line can be empty, so ask whether it is stored, not what it holds.
+                if (!label.hasAttribute('data-earth-label')) {
+                    label.setAttribute('data-earth-label', textPath.textContent || '');
                 }
                 saveEarthLabelNodes(textPath);
 
@@ -345,14 +339,10 @@ export function setupChronologueShiftController(view: RadialTimelineView, svg: S
                         }
                         const alienLines = range ? (precision === 'year' || range.includes('Yr ') ? [range] : [yearLabel, range]) : [yearLabel, dateLabel].filter(Boolean);
 
+                        // Each line of a start or end date is its own label on the same path; this one shows its line.
+                        const lineIndex = Number(label.getAttribute('data-date-line')) || 0; // SAFE: a label with no line number is the first line
                         while (textPath.firstChild) textPath.removeChild(textPath.firstChild);
-                        alienLines.forEach((line, i) => {
-                            const tspan = doc.win.createSvg('tspan');
-                            tspan.setAttribute('x', '0');
-                            tspan.setAttribute('dy', chronologueBoundaryLineDy(i));
-                            tspan.textContent = line;
-                            textPath.appendChild(tspan);
-                        });
+                        textPath.textContent = alienLines[lineIndex] ?? ''; // SAFE: a one-line date leaves its second line empty
                     } else {
                         // Regular perimeter ticks use the new adaptive short format
                         const alienText = range ?? formatPlanetaryDateAdaptive(conversion, kind, precedingYear.has(label) && precedingYear.get(label) !== conversion.localYear);
@@ -364,19 +354,9 @@ export function setupChronologueShiftController(view: RadialTimelineView, svg: S
             } else {
                 // Restore Earth label
                 const earthLabel = label.getAttribute('data-earth-label');
-                if (!restoreEarthLabelNodes(textPath) && earthLabel) {
+                if (!restoreEarthLabelNodes(textPath) && earthLabel !== null) {
                     while (textPath.firstChild) textPath.removeChild(textPath.firstChild);
-                    if (earthLabel.includes('\n') || label.classList.contains('rt-date-boundary')) {
-                        earthLabel.split('\n').forEach((line, i) => {
-                            const tspan = doc.win.createSvg('tspan');
-                            tspan.setAttribute('x', '0');
-                            tspan.setAttribute('dy', chronologueBoundaryLineDy(i));
-                            tspan.textContent = line;
-                            textPath.appendChild(tspan);
-                        });
-                    } else {
-                        textPath.textContent = earthLabel;
-                    }
+                    textPath.textContent = earthLabel;
                 }
             }
         });

@@ -7,7 +7,8 @@
  * file arrives or the author chooses new settings.
  * (Command Center/Agent Runs/2026-11-30 Lost Community connection on a new Mac.md)
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Platform } from 'obsidian';
 
 const notices: Array<{ message: unknown; timeout?: number; hidden: boolean }> = [];
 
@@ -165,6 +166,65 @@ describe('a missing data.json in a vault that has used Radial Timeline', () => {
         expect(links.map(link => link.text)).toContain(t('ui.main.settingsArrivedReload'));
         await plugin.saveSettings();
         expect(writes).toEqual([]);
+    });
+});
+
+/*
+ * One data.json serves the Mac and the iPad through Sync. AI is off on the
+ * iPad, but a save there must never turn it off on the Mac.
+ */
+describe('AI on iPad or iPhone', () => {
+    const withAi = (on: boolean) => JSON.stringify({ books: [{ id: 'book-1', title: 'Book', sourceFolder: 'Book' }], activeBookId: 'book-1', sourcePath: 'Book', enableAiSceneAnalysis: on }, null, 2);
+    afterEach(() => { Platform.isMobile = false; });
+
+    it.each([true, false])('is off while the plugin runs, and a save keeps the Mac’s choice (%s)', async choice => {
+        Platform.isMobile = true;
+        const files = new Map([[DATA, withAi(choice)]]);
+        const { plugin } = makePlugin(files, new Set(['Radial Timeline']), { realSave: true });
+        await plugin.loadSettings();
+        expect(plugin.settings.enableAiSceneAnalysis).toBe(false);
+
+        plugin.settings.books[0].title = 'Renamed on the iPad';
+        await plugin.saveSettings();
+        const saved = JSON.parse(files.get(DATA)!);
+        expect(saved.books[0].title).toBe('Renamed on the iPad');
+        expect(saved.enableAiSceneAnalysis).toBe(choice);
+        expect(plugin.settings.enableAiSceneAnalysis).toBe(false);
+    });
+
+    it('follows the Mac when its choice arrives through Sync', async () => {
+        Platform.isMobile = true;
+        const files = new Map([[DATA, withAi(true)]]);
+        const { plugin } = makePlugin(files, new Set(['Radial Timeline']), { realSave: true });
+        await plugin.loadSettings();
+        files.set(DATA, withAi(false));
+        await plugin.onExternalSettingsChange();
+        expect(plugin.settings.enableAiSceneAnalysis).toBe(false);
+        await plugin.saveSettings();
+        expect(JSON.parse(files.get(DATA)!).enableAiSceneAnalysis).toBe(false);
+    });
+
+    it('keeps the Mac’s choice when a settings copy fails to restore on the iPad', async () => {
+        Platform.isMobile = true;
+        const files = new Map([[DATA, withAi(false)]]);
+        const { plugin } = makePlugin(files, new Set(['Radial Timeline']), { realSave: true });
+        await plugin.loadSettings();
+        // The copy says AI is on, and is damaged further in.
+        const damaged = { kind: 'loaded', data: { books: [null], enableAiSceneAnalysis: true } };
+        // SAFE: the private step behind Restore settings, so the failure happens where it does for an author
+        const restore = plugin as unknown as { loadSettingsFromAnotherComputer(read: unknown, source: 'restore'): Promise<void> };
+        await expect(restore.loadSettingsFromAnotherComputer(damaged, 'restore')).rejects.toThrow();
+        await plugin.saveSettings();
+        expect(JSON.parse(files.get(DATA)!).enableAiSceneAnalysis).toBe(false);
+    });
+
+    it('on a Mac or PC the setting loads and saves as it is', async () => {
+        const files = new Map([[DATA, withAi(true)]]);
+        const { plugin } = makePlugin(files, new Set(['Radial Timeline']), { realSave: true });
+        await plugin.loadSettings();
+        expect(plugin.settings.enableAiSceneAnalysis).toBe(true);
+        await plugin.saveSettings();
+        expect(JSON.parse(files.get(DATA)!).enableAiSceneAnalysis).toBe(true);
     });
 });
 

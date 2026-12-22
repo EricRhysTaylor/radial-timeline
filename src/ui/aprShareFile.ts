@@ -8,7 +8,7 @@
  * so both show the same file the same way.
  */
 import { App, FileSystemAdapter, Notice, arrayBufferToBase64, normalizePath, setIcon } from 'obsidian';
-import * as path from 'path'; // SAFE: Node path builds the absolute path the system file manager needs
+import { nodePath } from '../platform/nodeModules';
 import { copyImageToClipboard } from '../utils/bugReport';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { t } from '../i18n';
@@ -26,7 +26,7 @@ function mimeFor(fileName: string): string {
 function absolutePathFor(app: App, vaultPath: string): string | null {
     const adapter = app.vault.adapter; // SAFE: the adapter base path is the only way to locate the file on disk for the file manager
     if (adapter instanceof FileSystemAdapter) {
-        return path.join(adapter.getBasePath(), normalizePath(vaultPath));
+        return nodePath().join(adapter.getBasePath(), normalizePath(vaultPath));
     }
     return null;
 }

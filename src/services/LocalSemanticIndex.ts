@@ -1,4 +1,4 @@
-import { createHash } from 'crypto'; // SAFE: desktop-only fingerprints for the generated local search cache
+import { nodeCrypto } from '../platform/nodeModules';
 import type { DataAdapter } from 'obsidian';
 import type { AIRequestControl } from '../ai/types';
 import { extractKeywords, type ConceptSearchScene } from './ConceptSearchService';
@@ -19,7 +19,7 @@ interface QueryInput {
     signal?: AbortSignal;
     onProgress: (done: number, total: number) => void;
 }
-const fingerprint = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
+const fingerprint = (text: string) => nodeCrypto().createHash('sha256').update(text, 'utf8').digest('hex');
 
 /** Exact overlapping source excerpts. Building the index uses no model or network requests. */
 function passagesFor(text: string): string[] {

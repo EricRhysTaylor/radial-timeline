@@ -8,10 +8,7 @@ import { normalizePath, FileSystemAdapter, Platform, TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import type { PandocLayoutTemplate, LegacyPersistedSettings } from '../types';
 import type { ManuscriptSceneSelection, ManuscriptOrder } from './manuscript';
-import { execFile, execFileSync } from 'child_process'; // SAFE: Node child_process for Pandoc subprocess + font probes
-import * as fs from 'fs'; // SAFE: Node fs required for Pandoc temp files
-import * as os from 'os'; // SAFE: Node os required for temp directory resolution
-import * as path from 'path'; // SAFE: Node path required for temp/absolute paths
+import { nodeChildProcess, nodeFs, nodeOs, nodePath } from '../platform/nodeModules';
 import { formatRuntimeValue, RuntimeSettings } from './runtimeEstimator';
 import { getActiveBook } from './books';
 import type { BookPublishingPreferences, ExportProfile, RadialTimelineSettings } from '../types/settings';
@@ -53,11 +50,11 @@ export function getPandocFolder(plugin: RadialTimelinePlugin): string {
 
 export function readResolvedTemplateText(templatePath: string): { text: string; error?: string } {
     if (!templatePath.trim()) return { text: '', error: t('ui.exportFormats.noTemplatePath') };
-    if (!path.isAbsolute(templatePath) || !fs.existsSync(templatePath)) {
+    if (!nodePath().isAbsolute(templatePath) || !nodeFs().existsSync(templatePath)) {
         return { text: '', error: t('ui.exportFormats.templateFileNotFound', { path: templatePath }) };
     }
     try {
-        return { text: fs.readFileSync(templatePath, 'utf8') };
+        return { text: nodeFs().readFileSync(templatePath, 'utf8') };
     } catch (error) {
         return {
             text: '',
@@ -69,7 +66,7 @@ export function readResolvedTemplateText(templatePath: string): { text: string; 
 function getTemplatePathCandidates(plugin: RadialTimelinePlugin, templatePath: string): string[] {
     const trimmed = templatePath.trim();
     if (!trimmed) return [];
-    if (path.isAbsolute(trimmed)) return [trimmed];
+    if (nodePath().isAbsolute(trimmed)) return [trimmed];
 
     const normalized = normalizePath(trimmed.replace(/^\/+/, ''));
     if (!normalized) return [];
@@ -95,15 +92,15 @@ export function validatePandocLayout(
         return { valid: false, error: t('ui.exportFormats.noTemplatePath') };
     }
     const trimmed = layout.path.trim();
-    const ext = path.extname(trimmed).toLowerCase();
+    const ext = nodePath().extname(trimmed).toLowerCase();
     if (ext !== '.tex') {
         return { valid: false, error: t('ui.exportFormats.templateMustBeTex') };
     }
 
     // Absolute path: check via Node fs
-    if (path.isAbsolute(trimmed)) {
+    if (nodePath().isAbsolute(trimmed)) {
         try {
-            fs.accessSync(trimmed, fs.constants.R_OK);
+            nodeFs().accessSync(trimmed, nodeFs().constants.R_OK);
             return { valid: true };
         } catch {
             return { valid: false, error: t('ui.exportFormats.fileNotFound', { path: trimmed }) };
@@ -338,7 +335,7 @@ function resolveVaultAbsolutePath(plugin: Pick<RadialTimelinePlugin, 'app'>, vau
     const fileSystemAdapterCtor = FileSystemAdapter as unknown as (new (...args: unknown[]) => FileSystemAdapter) | undefined;
     if (fileSystemAdapterCtor && adapter instanceof fileSystemAdapterCtor) {
         const basePath = (adapter).getBasePath();
-        return path.join(basePath, normalizePath(vaultPath));
+        return nodePath().join(basePath, normalizePath(vaultPath));
     }
     return null;
 }
@@ -358,15 +355,15 @@ function resolvePandocBinary(options: PandocOptions): string {
         && !configured.startsWith('../')
     ) {
         const candidate = `/${configured.replace(/^\/+/, '')}`;
-        if (fs.existsSync(candidate)) {
+        if (nodeFs().existsSync(candidate)) {
             return candidate;
         }
     }
 
     if (
         configured !== 'pandoc'
-        && (path.isAbsolute(configured) || /^[A-Za-z]:[\\/]/.test(configured) || configured.includes('/') || configured.includes('\\'))
-        && !fs.existsSync(configured)
+        && (nodePath().isAbsolute(configured) || /^[A-Za-z]:[\\/]/.test(configured) || configured.includes('/') || configured.includes('\\'))
+        && !nodeFs().existsSync(configured)
     ) {
         // Fail clearly instead of spawning a dead path (which surfaces as an
         // opaque "spawn … ENOENT"). A stale configured path is a settings
@@ -381,12 +378,12 @@ function resolvePandocBinary(options: PandocOptions): string {
 export function isPandocAvailable(pandocPath?: string): boolean {
     try {
         const binary = resolvePandocBinary({ targetFormat: 'docx', pandocPath });
-        const resolved = path.isAbsolute(binary) || binary.includes('/') || binary.includes('\\')
+        const resolved = nodePath().isAbsolute(binary) || binary.includes('/') || binary.includes('\\')
             ? binary
-            : execFileSync(getCurrentPlatform() === 'win' ? 'where' : 'which', [binary], {
+            : nodeChildProcess().execFileSync(getCurrentPlatform() === 'win' ? 'where' : 'which', [binary], {
                 env: getPandocSubprocessEnv(), encoding: 'utf8', timeout: 1000, stdio: ['ignore', 'pipe', 'ignore'],
             }).trim().split(/\r?\n/)[0];
-        fs.accessSync(resolved, fs.constants.X_OK);
+        nodeFs().accessSync(resolved, nodeFs().constants.X_OK);
         return true;
     } catch {
         return false;
@@ -398,7 +395,7 @@ function getPandocSubprocessEnv(): NodeJS.ProcessEnv {
     const separator = getCurrentPlatform() === 'win' ? ';' : ':';
     const extraPaths = getCurrentPlatform() === 'win'
         ? ['C:\\Program Files\\MiKTeX\\miktex\\bin\\x64', 'C:\\Program Files\\texlive\\2024\\bin\\win32']
-        : ['/Library/TeX/texbin', '/opt/homebrew/bin', '/usr/local/bin', path.join(os.homedir(), '.local', 'bin'), '/usr/bin'];
+        : ['/Library/TeX/texbin', '/opt/homebrew/bin', '/usr/local/bin', nodePath().join(nodeOs().homedir(), '.local', 'bin'), '/usr/bin'];
     env.PATH = [env.PATH, ...extraPaths].filter(Boolean).join(separator);
     return env;
 }
@@ -428,9 +425,9 @@ let systemFontCatalogLoaded = false;
 function readTemplateText(templatePath?: string): string {
     if (!templatePath || !templatePath.trim()) return '';
     const trimmed = templatePath.trim();
-    if (!path.isAbsolute(trimmed) || !fs.existsSync(trimmed)) return '';
+    if (!nodePath().isAbsolute(trimmed) || !nodeFs().existsSync(trimmed)) return '';
     try {
-        return fs.readFileSync(trimmed, 'utf8');
+        return nodeFs().readFileSync(trimmed, 'utf8');
     } catch {
         return '';
     }
@@ -508,7 +505,7 @@ function extractExplicitPathFontStatus(
 ): { satisfied: string[]; missing: string[] } {
     const satisfied = new Set<string>();
     const missing = new Set<string>();
-    const templateDir = templatePath && path.isAbsolute(templatePath) ? path.dirname(templatePath) : process.cwd();
+    const templateDir = templatePath && nodePath().isAbsolute(templatePath) ? nodePath().dirname(templatePath) : process.cwd();
     const commandPattern = /\\(?:setmainfont|newfontface\\[A-Za-z@]+)(?:\[[^\]]*])?\{([^}]+)\}\s*\[([\s\S]*?)\]/g;
     let match: RegExpExecArray | null;
     while ((match = commandPattern.exec(tex)) !== null) {
@@ -519,14 +516,14 @@ function extractExplicitPathFontStatus(
 
         const rawRoot = pathMatch[1].trim();
         if (!rawRoot) continue;
-        const root = path.isAbsolute(rawRoot) ? rawRoot : path.resolve(templateDir, rawRoot);
+        const root = nodePath().isAbsolute(rawRoot) ? rawRoot : nodePath().resolve(templateDir, rawRoot);
         const fileMatches = Array.from(options.matchAll(/(?:UprightFont|ItalicFont|BoldFont|BoldItalicFont)\s*=\s*([^,\]\n]+)\s*,?/g));
         if (fileMatches.length === 0) continue;
 
         const anyMissing = fileMatches.some(fileMatch => {
             const fileName = fileMatch[1].trim();
             if (!fileName) return false;
-            return !fs.existsSync(path.resolve(root, fileName));
+            return !nodeFs().existsSync(nodePath().resolve(root, fileName));
         });
         if (anyMissing) missing.add(fontName);
         else satisfied.add(fontName);
@@ -549,7 +546,7 @@ function loadFontCatalogFromFcList(): string[] | null {
 
     for (const candidate of candidates) {
         try {
-            const output = execFileSync(candidate, [':', 'family'], {
+            const output = nodeChildProcess().execFileSync(candidate, [':', 'family'], {
                 encoding: 'utf8',
                 stdio: ['ignore', 'pipe', 'ignore'],
                 timeout: 3000,
@@ -615,9 +612,9 @@ function probeFontWithXelatex(fontName: string): boolean | null {
 
     let dir: string | undefined;
     try {
-        dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rt-fontprobe-'));
-        const texPath = path.join(dir, 'probe.tex');
-        fs.writeFileSync(texPath, [
+        dir = nodeFs().mkdtempSync(nodePath().join(nodeOs().tmpdir(), 'rt-fontprobe-'));
+        const texPath = nodePath().join(dir, 'probe.tex');
+        nodeFs().writeFileSync(texPath, [
             '\\documentclass{article}',
             '\\usepackage{fontspec}',
             `\\setmainfont{${fontName}}`,
@@ -625,12 +622,12 @@ function probeFontWithXelatex(fontName: string): boolean | null {
             '',
         ].join('\n'));
 
-        const engine = getEngineCandidatePaths('xelatex').find(candidate => fs.existsSync(candidate));
+        const engine = getEngineCandidatePaths('xelatex').find(candidate => nodeFs().existsSync(candidate));
         if (!engine) return null;
 
         let available = true;
         try {
-            execFileSync(engine, ['-interaction=nonstopmode', '-halt-on-error', 'probe.tex'], {
+            nodeChildProcess().execFileSync(engine, ['-interaction=nonstopmode', '-halt-on-error', 'probe.tex'], {
                 cwd: dir,
                 encoding: 'utf8',
                 stdio: ['ignore', 'pipe', 'pipe'],
@@ -647,7 +644,7 @@ function probeFontWithXelatex(fontName: string): boolean | null {
         return null;
     } finally {
         if (dir) {
-            try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* temp dir cleanup is best-effort */ }
+            try { nodeFs().rmSync(dir, { recursive: true, force: true }); } catch { /* temp dir cleanup is best-effort */ }
         }
     }
 }
@@ -692,13 +689,13 @@ function requiredSystemFontFileExists(fontName: string, platform: FontDiagnostic
         return [
             '/System/Library/Fonts/Supplemental/Arial.ttf',
             '/Library/Fonts/Arial.ttf',
-            path.join(os.homedir(), 'Library/Fonts/Arial.ttf'),
-        ].some(fontPath => fs.existsSync(fontPath));
+            nodePath().join(nodeOs().homedir(), 'Library/Fonts/Arial.ttf'),
+        ].some(fontPath => nodeFs().existsSync(fontPath));
     }
 
     if (platform === 'win') {
         const windowsRoot = process.env.WINDIR || process.env.SystemRoot || 'C:\\Windows';
-        return fs.existsSync(path.join(windowsRoot, 'Fonts', 'arial.ttf'));
+        return nodeFs().existsSync(nodePath().join(windowsRoot, 'Fonts', 'arial.ttf'));
     }
 
     return false;
@@ -1162,7 +1159,7 @@ export function buildMinimalSubprocessEnv(pathOverride?: string): NodeJS.Process
 
 function getEngineCandidatePaths(engine: PdfEngine): string[] {
     if (getCurrentPlatform() === 'win') {
-        const localAppData = path.join(os.homedir(), 'AppData', 'Local');
+        const localAppData = nodePath().join(nodeOs().homedir(), 'AppData', 'Local');
         const programFiles = 'C:\\Program Files';
         const programFilesX86 = 'C:\\Program Files (x86)';
         return [
@@ -1197,7 +1194,7 @@ export function selectPdfEngine(available: Array<{ engine: PdfEngine; path: stri
 export function getAutoPdfEngineSelection(templatePath?: string): PdfEngineSelection {
     const available: Array<{ engine: PdfEngine; path: string }> = [];
     for (const engine of ['pdflatex', 'xelatex', 'lualatex'] as const) {
-        const found = getEngineCandidatePaths(engine).find(candidate => fs.existsSync(candidate));
+        const found = getEngineCandidatePaths(engine).find(candidate => nodeFs().existsSync(candidate));
         if (found) available.push({ engine, path: found });
     }
     return selectPdfEngine(available, templateNeedsUnicodeEngine(templatePath));
@@ -1217,28 +1214,28 @@ export async function runPandocOnContent(
     const binary = resolvePandocBinary(options);
     const isPdf = options.targetFormat === 'pdf';
     // Stage beside the destination so final publication is atomic on the same filesystem.
-    const tmpDir = await fs.promises.mkdtemp(path.join(path.dirname(outputAbsolutePath), '.rt-export-'));
-    const tmpOutput = path.join(tmpDir, `output.${options.targetFormat}`);
-    const tmpInput = path.join(tmpDir, 'input.md');
+    const tmpDir = await nodeFs().promises.mkdtemp(nodePath().join(nodePath().dirname(outputAbsolutePath), '.rt-export-'));
+    const tmpOutput = nodePath().join(tmpDir, `output.${options.targetFormat}`);
+    const tmpInput = nodePath().join(tmpDir, 'input.md');
     try {
         const preparedContent = preparePandocContent(content, options);
-        await fs.promises.writeFile(tmpInput, preparedContent, 'utf8');
+        await nodeFs().promises.writeFile(tmpInput, preparedContent, 'utf8');
 
         // PDF defaults, then opt-in binding gutter and Pro custom LaTeX.
         // Written to its own temp file so `--include-in-header` can reference it, and
         // cleaned up alongside the markdown temp file in the finally block.
         let tmpHeader: string | null = null;
         if (isPdf) {
-            tmpHeader = path.join(tmpDir, 'header.tex');
+            tmpHeader = nodePath().join(tmpDir, 'header.tex');
             const header = [PDF_LITERAL_BLOCK_HEADER, options.documentContents ? documentContentsHeader(contentsDepth(options.tocDepth)) : '', options.headerIncludes?.trim()].filter(Boolean).join('\n');
-            await fs.promises.writeFile(tmpHeader, header, 'utf8');
+            await nodeFs().promises.writeFile(tmpHeader, header, 'utf8');
         }
 
         let tmpFilter: string | null = null;
         const luaFilter = buildPandocLuaFilter(options);
         if (luaFilter) {
-            tmpFilter = path.join(tmpDir, 'filter.lua');
-            await fs.promises.writeFile(tmpFilter, luaFilter, 'utf8');
+            tmpFilter = nodePath().join(tmpDir, 'filter.lua');
+            await nodeFs().promises.writeFile(tmpFilter, luaFilter, 'utf8');
         }
 
         const args = ['-f', 'markdown', '-t', options.targetFormat, '-o', tmpOutput, tmpInput];
@@ -1246,7 +1243,7 @@ export async function runPandocOnContent(
             args.push('--toc-depth', String(contentsDepth(options.tocDepth)));
             if (!isPdf) args.push('--toc');
             if (isPdf && /\\rt(?:SceneOpener|Chapter|Part|SceneSep)\b/.test(content) && options.templatePath
-                && !(await fs.promises.readFile(options.templatePath, 'utf8')).includes('\\providecommand{\\rtNavigationFlush}')) {
+                && !(await nodeFs().promises.readFile(options.templatePath, 'utf8')).includes('\\providecommand{\\rtNavigationFlush}')) {
                 throw new ExportFailure({ category: 'invalid_template', message: t('ui.exportFormats.contentsLayoutHooks') });
             }
         }
@@ -1283,7 +1280,7 @@ export async function runPandocOnContent(
 
         await new Promise<void>((resolve, reject) => {
             const env = getPandocSubprocessEnv();
-            execFile(binary, args, { cwd: options.workingDir, env }, (error, _stdout, stderr) => {
+            nodeChildProcess().execFile(binary, args, { cwd: options.workingDir, env }, (error, _stdout, stderr) => {
                 if (error) {
                     const failure = categorizeExportError(new Error(stderr || error.message));
                     failure.rawOutput = stderr || error.message;
@@ -1309,13 +1306,13 @@ export async function runPandocOnContent(
             });
         });
         if (options.targetFormat === 'docx' && options.transformDocx) {
-            const bytes = await fs.promises.readFile(tmpOutput);
-            await fs.promises.writeFile(tmpOutput, options.transformDocx(bytes));
+            const bytes = await nodeFs().promises.readFile(tmpOutput);
+            await nodeFs().promises.writeFile(tmpOutput, options.transformDocx(bytes));
         }
         return await publishRenderedExport(tmpOutput, outputAbsolutePath, options.targetFormat);
     } finally {
         try {
-            await fs.promises.rm(tmpDir, { recursive: true, force: true });
+            await nodeFs().promises.rm(tmpDir, { recursive: true, force: true });
         } catch (error) {
             console.warn('Could not remove export staging directory', tmpDir, error);
         }
@@ -1324,7 +1321,7 @@ export async function runPandocOnContent(
 
 /** Publish only a complete render, preserving every existing deliverable. */
 async function publishRenderedExport(stagedPath: string, requestedPath: string, format: 'pdf' | 'docx'): Promise<string> {
-    const file = await fs.promises.open(stagedPath, 'r');
+    const file = await nodeFs().promises.open(stagedPath, 'r');
     try {
         const header = Buffer.alloc(5);
         await file.read(header, 0, header.length, 0);
@@ -1335,13 +1332,13 @@ async function publishRenderedExport(stagedPath: string, requestedPath: string, 
     } finally {
         await file.close();
     }
-    const extension = path.extname(requestedPath);
+    const extension = nodePath().extname(requestedPath);
     const stem = requestedPath.slice(0, -extension.length);
     for (let copy = 1; ; copy++) {
         const destination = copy === 1 ? requestedPath : `${stem} (${copy})${extension}`;
         try {
             // link is an atomic, exclusive publication of the already-verified file.
-            await fs.promises.link(stagedPath, destination);
+            await nodeFs().promises.link(stagedPath, destination);
             return destination;
         } catch (error) {
             if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
@@ -1601,7 +1598,7 @@ export function resolveTemplatePath(plugin: RadialTimelinePlugin, templatePath: 
     const trimmed = templatePath.trim();
     
     // If path is already absolute, use it as-is
-    if (path.isAbsolute(trimmed)) {
+    if (nodePath().isAbsolute(trimmed)) {
         return trimmed;
     }
     

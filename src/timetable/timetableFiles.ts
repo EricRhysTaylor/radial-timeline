@@ -11,6 +11,8 @@
  * book's folder. Views, columns and sorts the author changes are never touched.
  */
 
+import { isMap, isPair, isScalar, isSeq, parseDocument, stringify, visit, type Alias, type Scalar } from 'yaml';
+import { escapeRegExp } from '../utils/regex';
 import type { RadialTimelineSettings } from '../types';
 import type { BookProfile } from '../types/settings';
 import { buildScenePropertyDefinitions } from '../sceneProperties/scenePropertyAdapter';
@@ -29,6 +31,13 @@ export const SAGA_TIMETABLE_KEY = 'saga';
 
 /** What RT remembers about a table file it wrote (plugin data, never YAML). */
 export type TimetableFileRecord = NonNullable<RadialTimelineSettings['timetableFiles']>[string];
+
+/** A saved record that names a Base and its folders. A damaged settings file can hold anything else. */
+export function isTimetableFileRecord(value: unknown): value is TimetableFileRecord {
+    if (!value || typeof value !== 'object') return false;
+    const { path, folders } = value as { path?: unknown; folders?: unknown };
+    return typeof path === 'string' && path.endsWith('.base') && Array.isArray(folders) && folders.every(folder => typeof folder === 'string');
+}
 
 /** View names written into a new table file, in the author's language. */
 export interface TimetableViewNames {
@@ -53,15 +62,58 @@ export interface BaseFileContent {
     views: BaseView[];
 }
 
-/** Add a fresh view without replacing the author's existing views or Base filters. */
-export function withRestoredTimetableView(parsed: Record<string, unknown>, settings: RadialTimelineSettings, label: string): { content: Record<string, unknown>; name: string } | null {
-    const views: unknown[] | null = Array.isArray(parsed.views) ? parsed.views : null;
-    if (!views || !label.trim()) return null;
-    const existing = new Set(views.flatMap((view: unknown) => view && typeof view === 'object' && typeof (view as { name?: unknown }).name === 'string' ? [(view as { name: string }).name] : []));
+/**
+ * A Base file's text with a fresh Timetable view added, first in its list of
+ * views. The view is typed into the text: every other character stays as the
+ * author left it, comments and layout included. Null when the file has no list
+ * of views, or when the result would not read as the same file with one more
+ * view; nothing may be written then.
+ */
+export function withRestoredTimetableView(source: string, settings: RadialTimelineSettings, label: string): { content: string; name: string } | null {
+    if (!label.trim()) return null;
+    const document = parseDocument(source, { keepSourceTokens: true });
+    if (document.errors.length > 0 || !isMap(document.contents)) return null;
+    const pair = document.contents.items.find(item => isScalar(item.key) && item.key.value === 'views');
+    const list = pair?.value;
+    if (!pair || !isSeq(list) || !list.range) return null;
+
+    const before = plainValue(document) as (Record<string, unknown> & { views: unknown[] }) | null; // SAFE: the contents are a map whose views is a list, both checked above
+    if (!before) return null;
+    const existing = new Set(before.views.flatMap((view: unknown) => view && typeof view === 'object' && typeof (view as { name?: unknown }).name === 'string' ? [(view as { name: string }).name] : []));
     let name = label;
     for (let number = 2; existing.has(name); number++) name = `${label} ${number}`;
     const view = { type: TIMETABLE_VIEW_TYPE, name, groupBy: { property: authorKeyFor('Act', settings), direction: 'ASC' }, order: tableColumns(settings).timetable };
-    return { content: { ...parsed, views: [view, ...views] }, name };
+
+    const insert = (at: number, text: string): string => source.slice(0, at) + text + source.slice(at);
+    let content: string;
+    if (list.flow) {
+        // `views: []`, or a list written on one line: JSON reads as YAML inside the brackets.
+        content = insert(list.range[0] + 1, JSON.stringify(view) + (list.items.length > 0 ? ', ' : ''));
+    } else {
+        const first = list.srcToken?.type === 'block-seq' ? list.srcToken.items[0]?.start.find(token => token.type === 'seq-item-ind') : undefined;
+        const keyEnd = isScalar(pair.key) ? pair.key.range?.[1] : undefined;
+        if (!first || keyEnd === undefined) return null;
+        const indent = source.slice(source.lastIndexOf('\n', first.offset - 1) + 1, first.offset);
+        // The line after `views:`, so a comment above the author's first view stays above that view.
+        const at = source.indexOf('\n', keyEnd) + 1;
+        if (/[^ ]/.test(indent) || at === 0 || at > first.offset) return null;
+        const newline = source[at - 2] === '\r' ? '\r\n' : '\n';
+        const lines = stringify([view], { lineWidth: 0 }).trimEnd().split('\n');
+        content = insert(at, lines.map(line => `${indent}${line}${newline}`).join(''));
+    }
+    const expected = { ...before, views: [view, ...before.views] };
+    const after = parseDocument(content);
+    if (after.errors.length > 0 || JSON.stringify(plainValue(after)) !== JSON.stringify(expected)) return null;
+    return { content, name };
+}
+
+/** What a parsed file holds, or null when it can't be read (an alias to an anchor that isn't there). */
+function plainValue(document: ReturnType<typeof parseDocument>): unknown {
+    try {
+        return document.toJS();
+    } catch {
+        return null; // SAFE: an unreadable file is never written to
+    }
 }
 
 /** Every table is limited to notes; images and PDFs in a book folder are never rows. */
@@ -284,22 +336,73 @@ export function buildSagaTimetableContent(
     };
 }
 
-/** The folder filter term for `folder` in each form Obsidian may save: RT's double quotes, or single quotes. */
+/** The folder filter term for `folder` in each form Obsidian reads: Radial Timeline's double quotes, or single quotes. */
 function folderFilterTerms(folder: string): string[] {
-    return [folderFilter(folder), `file.inFolder('${folder.replace(/'/g, "''")}')`];
+    return [folderFilter(folder), `file.inFolder('${folder.replace(/[\\']/g, '\\$&')}')`];
 }
 
 /**
- * Point a table file's folder filter at a book's new folder. Only the exact
- * filter term RT wrote is replaced, so the author's own filters, views and
- * columns stay byte-for-byte as they were. Returns null when the old term
- * isn't in the file (the author changed the filter), so nothing is rewritten.
+ * Point a table file's folder filter at a book's new folder. Only the filters
+ * that hold the old folder's term change, each in the quotes it needs; the
+ * author's comments, formulas, other filters, views and columns stay
+ * byte-for-byte as they were. Returns null when no filter holds the old term
+ * (the author changed it), or when the result would not read as the same file
+ * with that term changed, so nothing is rewritten.
  */
 export function retargetFolderFilter(content: string, fromFolder: string, toFolder: string): string | null {
-    for (const term of folderFilterTerms(fromFolder)) {
-        if (content.includes(term)) return content.split(term).join(folderFilter(toFolder));
+    const document = parseDocument(content);
+    if (document.errors.length > 0) return null;
+    const terms = folderFilterTerms(fromFolder);
+    const retarget = (text: string): string => terms.reduce((result, term) => result.split(term).join(folderFilter(toFolder)), text);
+    // Inside a block value the term may run over a line break.
+    const retargetLines = (lines: string): string => terms.reduce((result, term) => result.replace(
+        new RegExp(escapeRegExp(term).replace(/ /g, '\\s+'), 'g'), () => folderFilter(toFolder)), lines);
+    const changes: Array<{ from: number; to: number; type: Scalar['type']; value: string }> = [];
+    const change = (value: unknown, node: Scalar | Alias, type: Scalar['type'], parents: readonly unknown[]): string | null => {
+        if (typeof value !== 'string' || !node.range || !terms.some(term => value.includes(term))) return null;
+        const keys = parents.map(parent => (isPair(parent) && isScalar(parent.key) ? parent.key.value : null));
+        if (!keys.includes('filters') || keys.includes('formulas')) return null;
+        changes.push({ from: node.range[0], to: node.range[1], type, value: retarget(value) });
+        return retarget(value);
+    };
+    visit(document, {
+        Scalar(key, node, parents) {
+            const next = key === 'key' ? null : change(node.value, node, node.type, parents);
+            if (next !== null) node.value = next;
+        },
+        // A filter that borrows its text from elsewhere in the file (`*name`) gets its own.
+        Alias(_key, node, parents) {
+            const source = node.resolve(document);
+            const next = isScalar(source) ? change(source.value, node, 'PLAIN', parents) : null;
+            return next === null ? undefined : document.createNode(next);
+        },
+    });
+    const expected = plainValue(document);
+    if (changes.length === 0 || expected === null) return null;
+    // An unquoted value stays unquoted when it still reads the same that way.
+    for (const quoted of [false, true]) {
+        const next = changes.reduceRight((text, { from, to, type, value }) => {
+            // A block value (`>-` or `|`) has no quotes: its lines change in place, below its first line.
+            const body = text.indexOf('\n', from);
+            if (type === 'BLOCK_FOLDED' || type === 'BLOCK_LITERAL') return text.slice(0, body) + retargetLines(text.slice(body, to)) + text.slice(to);
+            const written = type === 'QUOTE_SINGLE' ? `'${value.replace(/'/g, "''")}'` : type === 'PLAIN' && !quoted ? value : JSON.stringify(value);
+            return text.slice(0, from) + written + text.slice(to);
+        }, content);
+        const after = parseDocument(next);
+        if (after.errors.length === 0 && JSON.stringify(plainValue(after)) === JSON.stringify(expected)) return next;
     }
     return null;
+}
+
+/** True when a parsed table is limited to exactly these books' folders: one book's own filter, or the saga's group. */
+export function limitsToFolders(parsed: unknown, folders: string[]): boolean {
+    if (folders.length === 1 && limitsToBookFolder(parsed, folders[0])) return true;
+    const filters = parsed && typeof parsed === 'object' ? (parsed as { filters?: { and?: unknown } | null }).filters?.and : undefined;
+    if (!Array.isArray(filters)) return false;
+    return filters.some((term: unknown) => {
+        const group = term && typeof term === 'object' ? (term as { or?: unknown }).or : undefined;
+        return Array.isArray(group) && isFolderGroup(group, folders);
+    });
 }
 
 /** True when `items` is the saga's book-folder group: one folder term per folder in `folders`, in any order. */
@@ -360,7 +463,12 @@ export function findTimetableViewName(parsed: unknown): string | null {
 
 /** Identify an unregistered, book-specific timetable without changing its contents. */
 export function matchesBookTimetable(parsed: unknown, folder: string): boolean {
-    if (!findTimetableViewName(parsed) || !parsed || typeof parsed !== 'object') return false;
+    return findTimetableViewName(parsed) !== null && limitsToBookFolder(parsed, folder);
+}
+
+/** A table limited to this one book folder, whichever saved views it still has. */
+export function limitsToBookFolder(parsed: unknown, folder: string): boolean {
+    if (!parsed || typeof parsed !== 'object') return false;
     const filters = (parsed as { filters?: { and?: unknown } }).filters?.and;
     if (!Array.isArray(filters)) return false;
     const folderTerms = filters.filter((term): term is string => typeof term === 'string' && /^\s*file\.inFolder\s*\(/.test(term));

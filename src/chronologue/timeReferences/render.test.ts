@@ -100,8 +100,10 @@ describe('reference occurrences across actual ring layouts', () => {
         expect(markup).not.toContain('ert-time-reference-halo');
         expect(markup).toContain('d="M22 12h-2.48');
         // Each Earlier and Later label runs through its mark's radius, its letters centered on it.
-        const labels = Array.from(markup.matchAll(/<text class="ert-time-reference-range"[^>]*dominant-baseline="central"[^>]*><textPath href="#([^"]+)"/g), m => m[1]);
+        // Centered by dy, not dominant-baseline, which WebKit (iPad) ignores on text that follows a path.
+        const labels = Array.from(markup.matchAll(/<text class="ert-time-reference-range"[^>]*dy="0\.39em"[^>]*><textPath href="#([^"]+)"/g), m => m[1]);
         expect(labels).toHaveLength(2);
+        expect(markup).not.toContain('dominant-baseline');
         const labelRadii = labels.map(id => Number(markup.match(new RegExp(`<path id="${id}" d="M [^A]+ A ([0-9.]+) `))![1]));
         expect(labelRadii[0]).toBeCloseTo(radii[0]);
         expect(labelRadii[1]).toBeCloseTo(radii[1]);
@@ -171,6 +173,32 @@ describe('reference occurrences across actual ring layouts', () => {
         // Each casing shares its line's keys and route, and is painted first.
         expect(casings).toEqual(lines);
         expect(markup.indexOf('ert-time-reference-casing')).toBeLessThan(markup.indexOf('class="ert-time-reference-connector"'));
+    });
+    it('sets a count across the ring from its mark, out of the lane the next mark sits in', () => {
+        const markup = render(['2026-10-14', '2026-10-14'], 400, 460);
+        const [, x, y] = markup.match(/<g class="ert-time-reference"[^>]*data-reference-x="([^"]+)" data-reference-y="([^"]+)"/)!.map(Number);
+        const [, countX, countY] = markup.match(/<text class="ert-time-reference-count" x="([^"]+)" y="([^"]+)" text-anchor="middle">2<\/text>/)!.map(Number);
+        // Size 9.6 in a 60-unit ring: clear of a selected mark's growth, plus 8 units. The text is centered 4.5 low.
+        expect(Math.hypot(countX, countY - 4.5)).toBeCloseTo(Math.hypot(x, y) + 9.6 * 1.35 + 8, 1);
+        expect(Math.atan2(countY - 4.5, countX)).toBeCloseTo(Math.atan2(y, x), 3);
+    });
+    it('leaves out an Earlier label where a date mark sits in its stretch, and shows the group\'s count instead', () => {
+        const scene = (path: string, when: string, dates: string[] = []): TimelineItem => ({ path, title: path, date: when, when: new Date(`${when}T12:00:00`),
+            whenHasClock: false, subplot: 'History', rawFrontmatter: { When: when, 'Time References': dates.map((When, i) => ({ Label: `Ref ${i}`, When, Kind: 'mention' })) } });
+        const book = (dates: string[]) => {
+            const items = [scene('first.md', '2026-06-01'), scene('source.md', '2026-06-04', dates), scene('last.md', '2026-06-07')];
+            const layout = computeChronologueLayout(400, 460, start, end, items);
+            return renderTimeReferenceMarkers(items, layout.positions, layout.slots, 400, 460, 0);
+        };
+        // Nothing beside the Earlier group: its label shows, and takes the place of a count.
+        const clear = book(['1952', '1986']);
+        expect(clear.match(/class="ert-time-reference-range"/g)).toHaveLength(1);
+        expect(clear).not.toContain('class="ert-time-reference-count"');
+        // The story's last day sits beside the group, where the label would run.
+        const crowded = book(['1952', '1986', '2026-06-07']);
+        expect(crowded).not.toContain('class="ert-time-reference-range"');
+        expect(crowded).toContain('<desc>Earlier · 2 dates.');
+        expect(crowded).toMatch(/data-extent="earlier"[^]*?<text class="ert-time-reference-count"[^>]*>2<\/text>/);
     });
     it('distinguishes multiple off-range dates from a same-date stack', () => {
         const markup = render(['1952', '1986', '1990']);

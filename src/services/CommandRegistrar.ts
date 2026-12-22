@@ -6,11 +6,9 @@ import { addMarkdownContents, contentsDepth } from '../publishing/documentConten
 
 import { App, Notice, TFile, type Menu } from 'obsidian';
 import { logoMenuTitle } from '../utils/nativeMenus';
-import { promises as fs } from 'fs'; // SAFE: local template and proof artifact fingerprints.
-import { randomUUID } from 'crypto'; // SAFE: unique local proof job folders.
+import { hasDesktopFeatures, nodeCrypto, nodeFsPromises, nodePath } from '../platform/nodeModules';
 import { hashProofInput, getManuscriptProofConfigurationKey, type ManuscriptProofReceipt, type ManuscriptProofDependency } from '../publishing/manuscriptProof';
 import { checkExportDelivery, ensureExportDestination } from '../publishing/exportDelivery';
-import * as path from 'path'; // SAFE: Node path normalizes published export filenames on every desktop platform.
 import type RadialTimelinePlugin from '../main';
 import type { BookLayoutOptions, BookProfile, ManuscriptExportCleanupOptions, PublishingValidationSnapshot } from '../types';
 import { assembleManuscript, countStoryWords, prependWordTitlePage, getSceneFilesByOrder, ManuscriptSceneSelection, type AssembledManuscript, type ManuscriptSceneHeadingMode, updateSceneWordCounts } from '../utils/manuscript';
@@ -83,6 +81,8 @@ export class CommandRegistrar {
 
     /** Opens the exporter; a note path opens it with that note as the source. */
     public openManuscriptExportModal(filePath?: string, start?: import('../utils/publishingProgress').PublishStart): void {
+        // Publish needs a Mac or PC. No button or command offers this on iPad or iPhone.
+        if (!hasDesktopFeatures()) return;
         new ManuscriptOptionsModal(this.app, this.plugin, (result) => this.handleManuscriptExport(result), filePath, start).open();
     }
 
@@ -90,9 +90,37 @@ export class CommandRegistrar {
         this.plugin.addRibbonIcon('rt-logo', t('ribbon.openTimeline'), () => {
             void this.plugin.getTimelineService().activateView();
         });
+        // Inquiry needs a Mac or PC: no Inquiry button on iPad or iPhone.
+        if (!hasDesktopFeatures()) return;
         this.plugin.addRibbonIcon('ri-logo', t('ribbon.openInquiry'), () => {
             void this.plugin.getInquiryService().activateView();
         });
+    }
+
+    /** Manuscript export: the command, and the item in every Markdown note's menus. Mac or PC only. */
+    private registerExport(): void {
+        this.plugin.addCommand({
+            id: 'manuscript-export',
+            name: t('commands.manuscriptExport'),
+            callback: () => {
+                this.openManuscriptExportModal();
+            }
+        });
+        // Every Markdown note's menus (its ⋯ menu, the file list, a right-click
+        // in the note) offer the exporter with that note as the source, in the
+        // Radial Timeline section. The logo, or the name where native menus
+        // hide it, says whose exporter it is: other plugins add export items too.
+        const addExportItem = (menu: Menu, file: TFile) => menu.addItem(item => item
+            .setTitle(logoMenuTitle(this.app, t('commands.manuscriptExport')))
+            .setSection('radial-timeline')
+            .setIcon('rt-logo')
+            .onClick(() => this.openManuscriptExportModal(file.path)));
+        this.plugin.registerEvent(this.app.workspace.on('file-menu', (menu, file) => {
+            if (file instanceof TFile && file.extension === 'md') addExportItem(menu, file);
+        }));
+        this.plugin.registerEvent(this.app.workspace.on('editor-menu', (menu, _editor, info) => {
+            if (info.file?.extension === 'md') addExportItem(menu, info.file);
+        }));
     }
 
     private registerCommands(): void {
@@ -113,20 +141,25 @@ export class CommandRegistrar {
                 this.plugin.getTimelineViews()[0]?.showWelcomeScreen();
             },
         });
-        this.plugin.addCommand({
-            id: 'open-inquiry-view',
-            name: t('commands.openInquiry'),
-            callback: () => {
-                void this.plugin.getInquiryService().activateView();
-            },
-        });
-        this.plugin.addCommand({
-            id: 'inquiry-ask-every-question',
-            name: t('commands.inquiryAskEveryQuestion'),
-            callback: async () => {
-                await this.plugin.getInquiryService().openAskEveryQuestion();
-            },
-        });
+        // Inquiry, Publish and AI need a Mac or PC: their commands are not
+        // offered on iPad or iPhone.
+        const desktop = hasDesktopFeatures();
+        if (desktop) {
+            this.plugin.addCommand({
+                id: 'open-inquiry-view',
+                name: t('commands.openInquiry'),
+                callback: () => {
+                    void this.plugin.getInquiryService().activateView();
+                },
+            });
+            this.plugin.addCommand({
+                id: 'inquiry-ask-every-question',
+                name: t('commands.inquiryAskEveryQuestion'),
+                callback: async () => {
+                    await this.plugin.getInquiryService().openAskEveryQuestion();
+                },
+            });
+        }
         this.plugin.addCommand({
             id: 'open-writing-studio',
             name: t('commands.openWritingStudio'),
@@ -209,28 +242,7 @@ export class CommandRegistrar {
             }
         });
 
-        this.plugin.addCommand({
-            id: 'manuscript-export',
-            name: t('commands.manuscriptExport'),
-            callback: () => {
-                this.openManuscriptExportModal();
-            }
-        });
-        // Every Markdown note's menus (its ⋯ menu, the file list, a right-click
-        // in the note) offer the exporter with that note as the source, in the
-        // Radial Timeline section. The logo, or the name where native menus
-        // hide it, says whose exporter it is: other plugins add export items too.
-        const addExportItem = (menu: Menu, file: TFile) => menu.addItem(item => item
-            .setTitle(logoMenuTitle(this.app, t('commands.manuscriptExport')))
-            .setSection('radial-timeline')
-            .setIcon('rt-logo')
-            .onClick(() => this.openManuscriptExportModal(file.path)));
-        this.plugin.registerEvent(this.app.workspace.on('file-menu', (menu, file) => {
-            if (file instanceof TFile && file.extension === 'md') addExportItem(menu, file);
-        }));
-        this.plugin.registerEvent(this.app.workspace.on('editor-menu', (menu, _editor, info) => {
-            if (info.file?.extension === 'md') addExportItem(menu, info.file);
-        }));
+        if (desktop) this.registerExport();
 
         this.plugin.addCommand({
             id: 'planetary-time-settings',
@@ -262,11 +274,13 @@ export class CommandRegistrar {
         });
 
         // Works with AI off too: it then says no AI job is running.
-        this.plugin.addCommand({
-            id: 'show-ai-activity',
-            name: t('commands.showAiActivity'),
-            callback: () => this.plugin.showAiActivity()
-        });
+        if (desktop) {
+            this.plugin.addCommand({
+                id: 'show-ai-activity',
+                name: t('commands.showAiActivity'),
+                callback: () => this.plugin.showAiActivity()
+            });
+        }
 
         // APR Command (Sentence case per Obsidian guidelines)
         this.plugin.addCommand({
@@ -571,7 +585,7 @@ export class CommandRegistrar {
             const extension = getExportFormatExtension(result.outputFormat);
             const baseOutputFolder = result.outputFolder ? await ensureExportDestination(this.app, result.outputFolder) : await ensureManuscriptOutputFolder(this.plugin);
             const outputFolder = isProof
-                ? `${baseOutputFolder}/Proofs/${randomUUID()}`
+                ? `${baseOutputFolder}/Proofs/${nodeCrypto().randomUUID()}`
                 : isSplitRun ? await this.createSplitOutputFolder(baseOutputFolder, baseTitle) : baseOutputFolder;
             if (isProof) await this.ensureVaultFolderPath(outputFolder);
             actualOutputFolder = outputFolder;
@@ -753,7 +767,7 @@ export class CommandRegistrar {
                         pandocPath: this.plugin.settings.pandocPath,
                         metadata: docxMetadata
                     });
-                    renderedPaths.push(`${outputFolder}/${path.basename(publishedPath)}`);
+                    renderedPaths.push(`${outputFolder}/${nodePath().basename(publishedPath)}`);
                 }
 
                 return await finish({
@@ -813,7 +827,7 @@ export class CommandRegistrar {
 
             const templatePath = resolveTemplatePath(this.plugin, layout.path);
             const shouldSaveMarkdown = !isProof && (result.saveMarkdownArtifact ?? true);
-            if (isProof) dependencies.set(templatePath, { kind: 'file', path: templatePath, sha256: hashProofInput(await fs.readFile(templatePath)) });
+            if (isProof) dependencies.set(templatePath, { kind: 'file', path: templatePath, sha256: hashProofInput(await nodeFsPromises().readFile(templatePath)) });
             // Headings, chapter and part markers, and structural macros are the
             // layout's decision (see buildLayoutAssemblyOptions).
             const modernClassicLayoutOptions = this.resolveModernClassicLayoutOptions(layout.id, bookSnapshot);
@@ -951,7 +965,7 @@ export class CommandRegistrar {
                     headerIncludes,
                     lineBreaksAsParagraphs: result.lineBreaksAsParagraphs === true,
                     disableShellEscape: isImportedLayout,
-                    workingDir: isProof ? path.dirname(path.dirname(absoluteOutputFolder)) : absoluteOutputFolder,
+                    workingDir: isProof ? nodePath().dirname(nodePath().dirname(absoluteOutputFolder)) : absoluteOutputFolder,
                     pandocPath: this.plugin.settings.pandocPath,
                     metadata: pandocMetadata
                 }).catch((error: unknown) => {
@@ -971,12 +985,12 @@ export class CommandRegistrar {
                     throw failure;
                 });
 
-                renderedPaths.push(`${outputFolder}/${path.basename(publishedPath)}`);
+                renderedPaths.push(`${outputFolder}/${nodePath().basename(publishedPath)}`);
             }
 
             if (isProof) {
                 for (const proofPath of renderedPaths) {
-                    dependencies.set(proofPath, { kind: 'vault', path: proofPath, sha256: hashProofInput(await fs.readFile(`${absoluteOutputFolder}/${path.basename(proofPath)}`)) });
+                    dependencies.set(proofPath, { kind: 'vault', path: proofPath, sha256: hashProofInput(await nodeFsPromises().readFile(`${absoluteOutputFolder}/${nodePath().basename(proofPath)}`)) });
                 }
                 const receipt: ManuscriptProofReceipt = {
                     schemaVersion: 1, generatedAt: new Date().toISOString(), configurationKey,

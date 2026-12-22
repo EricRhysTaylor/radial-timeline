@@ -17,7 +17,7 @@ import { showsHomeClock } from '../utils/sceneClock';
  */
 // --- Imports and constants added for standalone module ---
 import { executeCommandById, openSettingsTab } from '../utils/obsidianInternals';
-import { ItemView, WorkspaceLeaf, MarkdownView, TFile, Notice, setIcon, Menu, Component, getFrontMatterInfo } from 'obsidian';
+import { ItemView, WorkspaceLeaf, MarkdownView, TFile, Notice, setIcon, Menu, Component, Platform, getFrontMatterInfo } from 'obsidian';
 import { TimelineScaffoldModal } from '../modals/TimelineScaffoldModal';
 import { TimelineAuditModal } from '../modals/TimelineAuditModal';
 import { AuthorProgressModal } from '../modals/AuthorProgressModal';
@@ -27,6 +27,7 @@ import { bookStoryMaps, preferredStoryMap } from '../timetable/storyMapPaths';
 import { openWritingStudio } from '../writingStudio/openWritingStudio';
 import RadialTimelinePlugin from '../main';
 import { t, tCount } from '../i18n';
+import { hasDesktopFeatures } from '../platform/nodeModules';
 import type { SubplotAlignment, TimelineItem } from '../types';
 import { renderSvgFromString } from '../utils/svgDom';
 import { openOrRevealFileByPath } from '../utils/fileUtils';
@@ -663,7 +664,8 @@ export class RadialTimelineView extends ItemView {
                     menu.showAtPosition({ x: rect.left, y: rect.bottom }, anchor.ownerDocument);
                 } },
                 { label: t('ui.timeLineView.radialTimelineCommands'), icon: 'command', run: () => this.openRadialTimelineCommands() },
-                { label: t('commands.manuscriptExport'), icon: 'printer', run: () => this.plugin.openManuscriptExportModal() },
+                // Publish needs a Mac or PC: no printer on iPad or iPhone.
+                ...(hasDesktopFeatures() ? [{ label: t('commands.manuscriptExport'), icon: 'printer', run: () => this.plugin.openManuscriptExportModal() }] : []),
                 // Same action as the version-indicator fallback; only the
                 // trigger is duplicated here.
                 { label: t('ui.timeLineView.reportBug'), icon: 'bug', run: () => new BugReportModal(this.app, this.plugin, 'rt').open() },
@@ -2765,7 +2767,7 @@ export class RadialTimelineView extends ItemView {
         if (searchOptionsSignature(search.options) === searchOptionsSignature(options)) return;
 
         search.options = { ...options };
-        this.plugin.settings.timelineSearch = writeTimelineSearchSettings(search.options);
+        this.plugin.settings.timelineSearch = writeTimelineSearchSettings(search.options, this.plugin.settings.timelineSearch);
         const term = search.pendingTerm ?? search.term;
         if (term) {
             // Invalidate immediately, before asynchronous settings persistence.
@@ -2914,7 +2916,9 @@ export class RadialTimelineView extends ItemView {
             {
                 title: t('ui.sceneDetails.toolbar'),
                 rows: [
-                    { scenePin: true, label: t('ui.sceneDetails.pin'), detail: `P · ${t('ui.sceneDetails.rightClick')}` },
+                    Platform.isMobile
+                        ? { scenePin: true, label: t('ui.sceneDetails.pin'), detail: t('ui.sceneDetails.hintTouch', { icon: t('ui.sceneDetails.toolbar') }) }
+                        : { scenePin: true, label: t('ui.sceneDetails.pin'), detail: `P · ${t('ui.sceneDetails.rightClick')}` },
                     { icon: 'chevron-left', pairedIcon: 'chevron-right', label: [t('ui.sceneDetails.previous'), t('ui.sceneDetails.next')].join(' / ') },
                     { icon: 'arrow-left-right', label: t('ui.sceneDetails.swap') },
                     { icon: 'panel-left', pairedIcon: 'panel-right', label: [t('ui.sceneDetails.left'), t('ui.sceneDetails.right')].join(' / ') },

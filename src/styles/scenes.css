@@ -964,6 +964,29 @@
   border-color: var(--background-modifier-border-hover);
   box-shadow: none;
 }
+/* The finger's hint pins when tapped. Each part reaches past its own edge, to finger size. */
+.ert-reference-hint.is-tap > * {
+  pointer-events: auto;
+}
+.ert-reference-hint.is-tap > *::before {
+  content: "";
+  position: absolute;
+  inset: -14px -4px;
+}
+.ert-reference-hint.is-tap {
+  font-size: max(12px, 0.94em);
+}
+/* A set width: WebKit shrinks an icon to nothing inside a box that sizes to it. */
+.ert-reference-tap {
+  width: 1.5em;
+  height: 1.5em;
+  color: var(--text-normal);
+}
+.ert-reference-tap svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 .ert-reference-mouse {
   box-sizing: border-box;
   width: 0.96em;

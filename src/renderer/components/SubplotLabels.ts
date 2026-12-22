@@ -2,6 +2,18 @@ import { formatNumber, escapeXml } from '../../utils/svg';
 import { getSubplotLabelText } from '../modules/ModeRenderingHelpers';
 import type { PluginRendererFacade } from '../../utils/sceneHelpers';
 
+/**
+ * Moves the name's baseline inward so its letters sit in the middle of the ring.
+ * It is the central line of the Asimovian face: (ascent 1.0em - descent 0.3em) / 2.
+ *
+ * The name is drawn in a way both browser engines agree on (iPad runs on WebKit):
+ * - `dy`, because WebKit ignores `dominant-baseline` on text that follows a path;
+ * - from the start of the path, because WebKit drops letters when a stretched name
+ *   (`textLength`) is anchored at the path's end.
+ * The stretch fills the whole arc, so the name still ends at 12 o'clock.
+ */
+export const SUBPLOT_LABEL_BASELINE_SHIFT_EM = 0.35;
+
 export function renderSubplotLabels(params: {
   NUM_RINGS: number;
   ringStartRadii: number[];
@@ -37,8 +49,8 @@ export function renderSubplotLabels(params: {
     svg += `
       <path id="${labelPathId}" d="${d}" fill="none" />
       <g class="subplot-label-group" data-font-size="${fontSize}">
-        <text class="rt-subplot-ring-label-text" data-subplot-index="${ringOffset}" data-subplot-name="${escapeXml(subplot)}" data-ring="${ring}" data-subplot-color="${escapeXml(color)}" text-anchor="end">
-          <textPath href="#${labelPathId}" startOffset="100%" textLength="${formatNumber(arcPixelLength)}" lengthAdjust="spacingAndGlyphs">${escapeXml(labelRaw)}</textPath>
+        <text class="rt-subplot-ring-label-text" data-subplot-index="${ringOffset}" data-subplot-name="${escapeXml(subplot)}" data-ring="${ring}" data-subplot-color="${escapeXml(color)}" dy="${SUBPLOT_LABEL_BASELINE_SHIFT_EM}em">
+          <textPath href="#${labelPathId}" textLength="${formatNumber(arcPixelLength)}" lengthAdjust="spacingAndGlyphs">${escapeXml(labelRaw)}</textPath>
         </text>
       </g>
     `;

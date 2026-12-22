@@ -6,6 +6,7 @@ import path from "path";
 import { bundleCSS } from './scripts/bundle-css.mjs';
 import { generateEmbeddedAssets } from './scripts/embed-plugin-assets.mjs';
 import { describeSkippedTarget, selectBuildTargets } from './scripts/lib/vault-plugin-targets.mjs';
+import { checkTabletStart } from './scripts/check-tablet-start.mjs';
 
 // Regenerate src/generated/embeddedAssets.ts before bundling — main.js imports
 // it, and it is a gitignored build artifact like styles.css. Throws (failing
@@ -290,6 +291,12 @@ if (prod) {
 	} catch (err) {
 		logErrorDetails('esbuild production rebuild failed:', err);
 		throw err;
+	}
+	// main.js must load on iPad: no Node, Electron, Buffer or process while it loads.
+	const tabletStart = checkTabletStart(path.join(destDirs[0].path, "main.js"));
+	if (!tabletStart.ok) {
+		await context.dispose();
+		throw new Error(`Tablet start check failed: ${tabletStart.message} Load Node modules through src/platform/nodeModules.ts, inside the feature that needs them.`);
 	}
 	await copyBuildAssets();
 	console.log("Production build complete!");

@@ -12,7 +12,7 @@
  */
 
 import { normalizePath, TFile, TFolder } from 'obsidian';
-import { createHash } from 'crypto'; // SAFE: exact retired starter sample fingerprinting
+import { nodeCrypto } from '../platform/nodeModules';
 import type RadialTimelinePlugin from '../main';
 import { getPandocFolder, isPandocAvailable } from '../utils/exportFormats';
 import { compactTemplatePathForStorage } from '../utils/templateImport';
@@ -263,7 +263,7 @@ const RETIRED_BUNDLED_PERSONAL_MATTER_SAMPLE_HASHES_BY_NAME: Record<string, read
 };
 
 function sha256Hex(content: string): string {
-    return createHash('sha256').update(content, 'utf8').digest('hex');
+    return nodeCrypto().createHash('sha256').update(content, 'utf8').digest('hex');
 }
 
 /** True when a note body is byte-for-byte one of the sample bodies an earlier release generated. */

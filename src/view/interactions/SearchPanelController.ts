@@ -1,5 +1,6 @@
 import { setAccessibleLabel, setTooltip } from '../../utils/domTooltip';
 import { t } from '../../i18n';
+import { hasDesktopFeatures } from '../../platform/nodeModules';
 import type { TimelineSearchOptions, TimelineSearchState } from '../../services/searchState';
 import { hasSearchScope } from '../../services/searchState';
 
@@ -297,6 +298,8 @@ export class SearchPanelController {
 
     /** Keep availability separate from saved search intent: probes never change modes or start searches. */
     private async refreshLocalModelStatus(): Promise<void> {
+        // No Local LLM on iPad or iPhone: never looked for, and its rows and note stay hidden.
+        if (!hasDesktopFeatures()) return;
         const probeId = ++this.statusProbeId;
         let status: LocalModelStatus;
         try { status = await this.host.getLocalModelStatus(); }

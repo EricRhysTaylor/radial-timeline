@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { Component } from 'obsidian';
+import { Component, Platform } from 'obsidian';
 import { dirtyState } from './sections/beats/dirtyState';
 import { renderBeatPropertiesSection } from './sections/BeatPropertiesSection';
 import { renderProgressSection } from './sections/ProgressSection';
@@ -101,6 +101,28 @@ describe('settings-owned beat render lifetime', () => {
         expect(internal.dashboardEl).toBe(page.containerEl);
         page.hide();
         expect(internal.dashboardEl).toBeNull();
+    });
+    it('on iPad, finds and opens only the settings that are there', () => {
+        const names = (tab: { getSettingDefinitions(): unknown[] }) => (tab.getSettingDefinitions()
+            .find(item => (item as { type?: string }).type === 'group') as { items: Array<{ name: string }> }).items.map(item => item.name);
+        const { tab } = mount();
+        const onMac = names(tab);
+        Platform.isMobile = true;
+        try {
+            const onIpad = names(tab);
+            for (const name of ['AI provider and API keys', 'OpenAI API key', 'Pandoc manuscript export']) {
+                expect(onMac).toContain(name);
+                expect(onIpad).not.toContain(name);
+            }
+            expect(onIpad).toContain('Resources and bonus vaults');
+            // A link to a tab that isn't on the iPad opens Core, and looks for no section.
+            tab.revealSettingsSection('publishing', 'book-details');
+            const internal = tab as unknown as { _activeTab: string; _revealRequest: unknown }; // SAFE: read the private tab and request
+            expect(internal._activeTab).toBe('core');
+            expect(internal._revealRequest).toBeNull();
+        } finally {
+            Platform.isMobile = false;
+        }
     });
     it('unsubscribes the old render before mounting a replacement', () => {
         const { tab, listeners, cleanups } = mount();

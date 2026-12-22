@@ -1,5 +1,5 @@
 import { normalizePath, TFolder, type App } from 'obsidian';
-import { randomUUID } from 'crypto'; // SAFE: unique vault-local delivery records.
+import { nodeCrypto } from '../platform/nodeModules';
 import { strFromU8, unzipSync } from 'fflate';
 import type RadialTimelinePlugin from '../main';
 import type { ManuscriptExportOutcome, ManuscriptModalResult } from '../modals/ManuscriptOptionsModal';
@@ -151,7 +151,7 @@ export async function checkExportDelivery(plugin: RadialTimelinePlugin, result: 
     }
     const receipt: ExportDeliveryReceipt = {
         schemaVersion: 1, createdAt: new Date().toISOString(), checkedAt: new Date().toISOString(),
-        receiptPath: `${folder}/Receipts/${randomUUID()}.json`, destination, outputFolder: folder, format,
+        receiptPath: `${folder}/Receipts/${nodeCrypto().randomUUID()}.json`, destination, outputFolder: folder, format,
         expectedFiles: count, expectedWorkingFiles: format === 'pdf' && result.saveMarkdownArtifact !== false ? count * 2 : 0,
         sourceTitle, sourcePaths: [...sourcePaths], options: structuredClone(result), reviewedSourcePaths: result.reviewedSourcePaths ? [...result.reviewedSourcePaths] : undefined,
         files, problems: [], generationFailure,

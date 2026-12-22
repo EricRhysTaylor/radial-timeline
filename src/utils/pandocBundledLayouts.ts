@@ -1,6 +1,5 @@
 import { normalizePath, TFile } from 'obsidian';
-import * as fs from 'fs'; // SAFE: Node fs copies bundled plugin font assets into the user's vault-local Pandoc font folder during explicit install.
-import * as path from 'path'; // SAFE: Node path builds absolute desktop font paths required by XeLaTeX templates.
+import { nodeFs, nodePath } from '../platform/nodeModules';
 import type RadialTimelinePlugin from '../main';
 import type { HotfixHistoryEntry, PandocLayoutTemplate } from '../types';
 import { getPandocLayoutSortRank } from '../publishing/templateTiering';
@@ -371,7 +370,7 @@ export function getPandocFontVaultFolder(plugin: RadialTimelinePlugin): string {
 export function getPandocFontAbsoluteRoot(plugin: RadialTimelinePlugin): string | undefined {
     const basePath = getVaultBasePath(plugin);
     if (!basePath) return undefined;
-    return path.join(basePath, getPandocFontVaultFolder(plugin));
+    return nodePath().join(basePath, getPandocFontVaultFolder(plugin));
 }
 
 /**
@@ -449,28 +448,28 @@ export async function installBundledPandocFonts(
     }
 
     for (const [family, assetKeys] of Object.entries(BUNDLED_PANDOC_FONT_FILES)) {
-        const targetDir = path.join(targetRoot, family);
+        const targetDir = nodePath().join(targetRoot, family);
         try {
-            fs.mkdirSync(targetDir, { recursive: true });
+            nodeFs().mkdirSync(targetDir, { recursive: true });
             let changed = false;
             const verifiedFiles: BundledFontFileStatus[] = [];
             for (const assetKey of assetKeys) {
                 const file = assetKey.slice(assetKey.lastIndexOf('/') + 1);
-                const targetFile = path.join(targetDir, file);
+                const targetFile = nodePath().join(targetDir, file);
                 // The authoritative size is the embedded asset's decoded
                 // length — no source file exists on disk to stat against.
                 const expectedSize = getEmbeddedAssetByteLength(assetKey);
-                const needsWrite = !fs.existsSync(targetFile)
-                    || fs.statSync(targetFile).size !== expectedSize;
+                const needsWrite = !nodeFs().existsSync(targetFile)
+                    || nodeFs().statSync(targetFile).size !== expectedSize;
                 if (needsWrite) {
-                    fs.writeFileSync(targetFile, getEmbeddedAssetBytes(assetKey));
+                    nodeFs().writeFileSync(targetFile, getEmbeddedAssetBytes(assetKey));
                     changed = true;
                 }
                 // Verify the file on disk after writing (or after finding it
                 // already present) actually matches the embedded payload
                 // byte-for-byte in size. A short write or zero-byte file must
                 // never be reported as a successful install (GH #29).
-                const finalSize = fs.existsSync(targetFile) ? fs.statSync(targetFile).size : 0;
+                const finalSize = nodeFs().existsSync(targetFile) ? nodeFs().statSync(targetFile).size : 0;
                 if (finalSize === 0 || finalSize !== expectedSize) {
                     throw new Error(`Font file verification failed after write: ${targetFile} (expected ${expectedSize} bytes, found ${finalSize})`);
                 }
@@ -501,7 +500,7 @@ const MANUSCRIPT_REFERENCE_DOCX_ASSET: EmbeddedAssetKey = 'pandoc/reference-manu
 export function getManuscriptReferenceDocxAbsolutePath(plugin: RadialTimelinePlugin): string | undefined {
     const basePath = getVaultBasePath(plugin);
     if (!basePath) return undefined;
-    return path.join(basePath, normalizePath(`${getPandocFolder(plugin)}/${MANUSCRIPT_REFERENCE_DOCX}`));
+    return nodePath().join(basePath, normalizePath(`${getPandocFolder(plugin)}/${MANUSCRIPT_REFERENCE_DOCX}`));
 }
 
 /**
@@ -522,14 +521,14 @@ export function ensureManuscriptReferenceDocxInstalled(
         return { error: t('ui.pandocBundledLayouts.assetPathsUnavailable') };
     }
     try {
-        fs.mkdirSync(path.dirname(target), { recursive: true });
+        nodeFs().mkdirSync(nodePath().dirname(target), { recursive: true });
         const expectedSize = getEmbeddedAssetByteLength(MANUSCRIPT_REFERENCE_DOCX_ASSET);
-        const needsWrite = !fs.existsSync(target)
-            || fs.statSync(target).size !== expectedSize;
+        const needsWrite = !nodeFs().existsSync(target)
+            || nodeFs().statSync(target).size !== expectedSize;
         if (needsWrite) {
-            fs.writeFileSync(target, getEmbeddedAssetBytes(MANUSCRIPT_REFERENCE_DOCX_ASSET));
+            nodeFs().writeFileSync(target, getEmbeddedAssetBytes(MANUSCRIPT_REFERENCE_DOCX_ASSET));
         }
-        const finalSize = fs.existsSync(target) ? fs.statSync(target).size : 0;
+        const finalSize = nodeFs().existsSync(target) ? nodeFs().statSync(target).size : 0;
         if (finalSize === 0 || finalSize !== expectedSize) {
             return { error: t('ui.pandocBundledLayouts.referenceDocVerificationFailed', { path: target, expected: expectedSize, found: finalSize }) };
         }

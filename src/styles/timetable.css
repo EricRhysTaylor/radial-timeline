@@ -1317,6 +1317,8 @@
 /* Bases can move the caption and help button out of the Timetable root. */
 :is(.ert-timetable__bases-caption, .ert-timetable-panels__image-choice, .ert-timetable-panels__size) { color: var(--text-muted); font-size: var(--ert-control-font-size); white-space: nowrap; }
 .ert-timetable__bases-help { display: inline-flex; align-items: center; justify-content: center; width: var(--ert-iconBtn-size); height: var(--ert-iconBtn-size); padding: 0; color: var(--ert-iconBtn-color); background: transparent; box-shadow: none; }
+/* Obsidian pads every plain button on a tablet, which squeezes this icon to nothing. */
+.is-tablet button.ert-timetable__bases-help { padding: 0; }
 .ert-timetable__bases-help:hover { color: var(--ert-iconBtn-hover-color); background: var(--background-modifier-hover); }
 :is(.ert-timetable__bases-help, .ert-timetable__book-selector) .svg-icon,
 .ert-timetable :is(.ert-timetable-panels__view-switch, .ert-outline-workspace-button) .svg-icon { width: 16px; height: 16px; }

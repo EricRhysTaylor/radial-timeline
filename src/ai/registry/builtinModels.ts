@@ -47,9 +47,9 @@ export const BUILTIN_MODELS: ModelInfo[] = [
         //     prefill → 400 (RT never prefills).
         // New on 5.6, for Opus and Sonnet:
         //   - Output that never matches the schema ends with HTTP 200 and
-        //     stop_reason 'schema_enforcement_failed'. aiClient checks every
-        //     JSON answer against the full schema, so it is asked again once
-        //     (small requests) or rejected, like any malformed answer.
+        //     stop_reason 'schema_enforcement_failed'. aiClient refuses that
+        //     answer on the stop reason alone, even if its JSON reads as
+        //     valid: it is asked again once (small requests) or rejected.
         // Opus 5.6 is a Covered Model (so are the Fable models; Sonnet 5.6 is
         // not): it needs 30-day data retention. An organization on standard
         // retention already meets that; one with a zero-retention agreement can

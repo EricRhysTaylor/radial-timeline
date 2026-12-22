@@ -22,7 +22,7 @@ Released 2026-12-21. Tested against Claude Sonnet 5.5, the model it would replac
 - It costs more per run at the same price per token, because it thinks longer, and it is slower.
 - Pride & Prejudice: 7/7. No refusals in any run.
 - Live smoke: PASS, HTTP 200, with the Sonnet 5.5 request shape.
-- **Schema stop:** both 5.6 models can end with `stop_reason: "schema_enforcement_failed"` (HTTP 200) when output never matches the schema. `aiClient` checks every JSON answer against the full schema, so it is asked again once or rejected; `aiClient.schemaStop.test.ts` holds that. It did not happen in these runs. Sonnet 5.6 is not a Covered Model.
+- **Schema stop:** both 5.6 models can end with `stop_reason: "schema_enforcement_failed"` (HTTP 200) when output never matches the schema. `aiClient` refuses that answer on the stop reason alone, even if its JSON passes the full schema check: it is asked again once (small requests) or rejected; `aiClient.schemaStop.test.ts` holds that. It did not happen in these runs. Sonnet 5.6 is not a Covered Model.
 - Eric approved the promotion on 2026-12-21. Sonnet 5.5 retires.
 - The run used a temporary catalog entry in a scratch clone (certification only runs on catalog models). It was never committed. The JSON beside this file holds the first Tidewater run.
 

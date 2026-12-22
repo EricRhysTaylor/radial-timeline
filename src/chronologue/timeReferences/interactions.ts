@@ -90,11 +90,12 @@ export function setupTimeReferenceInteractions(view: RadialTimelineView, svg: SV
         const destinations = referenceSceneMatches(selectedReferences, view.sceneData);
         const sourceEncoded = new Set([...sourcePaths].map(encodeURIComponent));
         const destinationEncoded = new Set([...destinations].map(encodeURIComponent));
-        const numbersByScene = new Map<string, Element[]>();
-        svg.querySelectorAll('.rt-number-square[data-scene-id], .rt-number-text[data-scene-id]').forEach(el => {
+        // Number squares and the painted titles sit in their own layers, outside their scene's group.
+        const partsByScene = new Map<string, Element[]>();
+        svg.querySelectorAll('.rt-number-square[data-scene-id], .rt-number-text[data-scene-id], .rt-scene-title-use[data-scene-id]').forEach(el => {
             const id = el.getAttribute('data-scene-id')!;
-            const numbers = numbersByScene.get(id) ?? []; // SAFE: the scene's first number square starts its list
-            numbers.push(el); numbersByScene.set(id, numbers);
+            const parts = partsByScene.get(id) ?? []; // SAFE: the scene's first part starts its list
+            parts.push(el); partsByScene.set(id, parts);
         });
         svg.querySelectorAll('.ert-time-reference-origin[data-source-path]').forEach(group => group.classList.toggle('is-active', holds(group)));
         svg.querySelectorAll<SVGElement>('.rt-scene-group[data-item-type="Scene"]').forEach(group => {
@@ -103,7 +104,7 @@ export function setupTimeReferenceInteractions(view: RadialTimelineView, svg: SV
             const destination = !source && destinationEncoded.has(encoded);
             const targets: Element[] = [group];
             const sceneId = group.querySelector('.rt-scene-path')?.id;
-            if (sceneId) targets.push(...(numbersByScene.get(sceneId) ?? [])); // SAFE: a scene drawn without number squares has none to light
+            if (sceneId) targets.push(...(partsByScene.get(sceneId) ?? [])); // SAFE: a scene drawn without number squares or a title has none to light
             targets.forEach(el => {
                 el.classList.toggle('ert-reference-source-scene', source);
                 el.classList.toggle('ert-reference-destination-scene', destination);

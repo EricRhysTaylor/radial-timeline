@@ -16,13 +16,14 @@ vi.mock('./popover', async importOriginal => {
 });
 
 import { setupTimeReferenceInteractions } from './interactions';
+import { hoverTimeReference } from './selection';
 import type { RadialTimelineView } from '../../view/TimeLineView';
 
 class FakeNode {
     parent: FakeElement | null = null;
 }
 class FakeElement extends FakeNode {
-    classList = { contains: (name: string) => this.classes.has(name), toggle: () => {} };
+    classList = { contains: (name: string) => this.classes.has(name), toggle: (name: string, on: boolean) => { if (on) this.classes.add(name); else this.classes.delete(name); } };
     dataset: Record<string, string> = {};
     constructor(private readonly classes: Set<string>, private readonly attrs: Record<string, string> = {}) { super(); }
     instanceOf(type: typeof FakeNode): boolean { return this instanceof type; }
@@ -81,5 +82,34 @@ describe('time reference marker hover', () => {
         // Leaving and coming back opens it again.
         move(hit, outside);
         expect(shown).toEqual([marker, marker]);
+    });
+    it('steps an unrelated scene\'s painted title back with its number square, and brings both back afterwards', () => {
+        const key = JSON.stringify(['Book/01 Scene.md', 0, { Label: 'Ramsgate', When: '1811-07', Kind: 'recollection' }]);
+        const scene = (id: string, path: string) => {
+            const group = Object.assign(new FakeElement(new Set(['rt-scene-group']), { 'data-item-type': 'Scene', 'data-path': encodeURIComponent(path) }),
+                { querySelector: () => ({ id }) });
+            const parts = ['rt-number-square', 'rt-number-text', 'rt-scene-title-use'].map(cls => new FakeElement(new Set([cls]), { 'data-scene-id': id }));
+            return { group, parts, all: [group, ...parts] };
+        };
+        const source = scene('scene-1', 'Book/01 Scene.md'), other = scene('scene-2', 'Book/02 Scene.md');
+        const elements = [new FakeElement(new Set(['ert-time-reference']), { 'data-reference-keys': JSON.stringify([key]) }), ...source.all, ...other.all];
+        // Class and attribute names are all these selectors use.
+        const matches = (el: FakeElement, part: string): boolean => Array.from(part.matchAll(/\.([\w-]+)/g), m => m[1]).every(cls => el.classList.contains(cls))
+            && Array.from(part.matchAll(/\[([\w-]+)/g), m => m[1]).every(name => el.hasAttribute(name));
+        const svg = {
+            ownerDocument: { defaultView: { Node: FakeNode, Element: FakeElement, requestAnimationFrame: () => 1, cancelAnimationFrame: () => {} } },
+            classList: { toggle: () => {} },
+            querySelectorAll: (selector: string) => elements.filter(el => selector.split(',').some(part => matches(el, part))),
+        };
+        const cleanups: (() => void)[] = [];
+        const view = { sceneData: [], plugin: { settings: {} }, renderScope: { register: (cleanup: () => void) => cleanups.push(cleanup), registerDomEvent: () => {} } };
+        setupTimeReferenceInteractions(view as unknown as RadialTimelineView, svg as unknown as SVGSVGElement);
+        const muted = (els: FakeElement[]) => els.map(el => el.classList.contains('ert-reference-other-scene'));
+        hoverTimeReference({ path: 'Book/01 Scene.md', key });
+        expect(muted(other.all)).toEqual([true, true, true, true]);
+        expect(muted(source.all)).toEqual([false, false, false, false]);
+        hoverTimeReference(null);
+        expect(muted(other.all)).toEqual([false, false, false, false]);
+        cleanups.forEach(cleanup => cleanup());
     });
 });

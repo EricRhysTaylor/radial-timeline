@@ -178,9 +178,12 @@ describe('reference occurrences across actual ring layouts', () => {
         const markup = render(['2026-10-14', '2026-10-14'], 400, 460);
         const [, x, y] = markup.match(/<g class="ert-time-reference"[^>]*data-reference-x="([^"]+)" data-reference-y="([^"]+)"/)!.map(Number);
         const [, countX, countY] = markup.match(/<text class="ert-time-reference-count" x="([^"]+)" y="([^"]+)" text-anchor="middle">2<\/text>/)!.map(Number);
-        // Size 9.6 in a 60-unit ring: clear of a selected mark's growth, plus 8 units. The text is centered 4.5 low.
-        expect(Math.hypot(countX, countY - 4.5)).toBeCloseTo(Math.hypot(x, y) + 9.6 * 1.35 + 8, 1);
-        expect(Math.atan2(countY - 4.5, countX)).toBeCloseTo(Math.atan2(y, x), 3);
+        // Size 9.6 in a 60-unit ring: clear of a selected mark's growth by 2 units, then half the number's own height.
+        // The text is centered by dropping its baseline a little over a third of its size.
+        const size = 9.6 * 2.2, drop = size * .35;
+        expect(markup).toContain(`--ert-reference-count-size: ${Number(size.toFixed(3))}px`);
+        expect(Math.hypot(countX, countY - drop)).toBeCloseTo(Math.hypot(x, y) + 9.6 * 1.35 + size / 2 + 2, 1);
+        expect(Math.atan2(countY - drop, countX)).toBeCloseTo(Math.atan2(y, x), 3);
     });
     it('leaves out an Earlier label where a date mark sits in its stretch, and shows the group\'s count instead', () => {
         const scene = (path: string, when: string, dates: string[] = []): TimelineItem => ({ path, title: path, date: when, when: new Date(`${when}T12:00:00`),

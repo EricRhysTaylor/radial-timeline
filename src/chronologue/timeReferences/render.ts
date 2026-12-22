@@ -6,7 +6,7 @@ import { parseSceneTitle } from '../../utils/text';
 import { makeSceneId } from '../../utils/numberSquareHelpers';
 import type { PositionInfo } from '../../renderer/utils/SceneLayout';
 import { PATH_TEXT_CENTRAL_DY_EM } from '../../renderer/layout/LayoutConstants';
-import { REFERENCE_MARK, referenceConnector, referenceDateIdentity, referenceMarkHit, referenceMarkReach, referenceRingGeometry, referenceSourceAnchor, type LaneSpan, type ReferenceSlot } from './layout';
+import { REFERENCE_MARK, referenceConnector, referenceCountSize, referenceDateIdentity, referenceMarkHit, referenceMarkReach, referenceRingGeometry, referenceSourceAnchor, type LaneSpan, type ReferenceSlot } from './layout';
 import { parseReferenceDate, referenceDateLabel, type TimeReference } from './model';
 
 // Lucide Activity, matching the single-line icon convention used by the timeline indicators.
@@ -162,13 +162,15 @@ export function renderTimeReferenceMarkers(items: TimelineItem[], positions: Map
             const rangeLabel = showRange ? `<g class="ert-time-reference-label">${curvedReferenceLabel(labelId, radius, slot.angle, reach + 8, slot.extent === 'earlier', escapeXml(heading), 'ert-time-reference-range', textRadiusLimit, true)}</g>` : '';
             // A count sits across the ring from its mark, toward the ring's middle and clear of a selected mark's
             // 1.35 times growth, so it never lies in the lane where the next mark or a source circle sits.
-            const countRadius = radius + size * 1.35 + 8;
+            const countSize = referenceCountSize(size);
+            const countRadius = radius + size * 1.35 + countSize * .5 + 2;
+            const countStyle = `style="--ert-reference-count-size: ${num(countSize)}px"`; // SAFE: inline style used for the computed CSS variable that sizes the count to its mark
             const bookIndex = items[0]?.bookIndex ?? 0; // SAFE: a single-book timeline leaves bookIndex unset; it is book 0
-            return `<g class="ert-time-reference" ${attrs(choices)} data-extent="${slot.extent}" data-reference-slot="${ring}-${bookIndex}-${slotIndex}" data-reference-x="${x}" data-reference-y="${y}"${overflow ? ' data-reference-overflow="true"' : ''}${slot.clipped ? ' data-clipped="true"' : ''} role="button" tabindex="0"><desc>${title}</desc>
+            return `<g class="ert-time-reference" ${attrs(choices)} data-extent="${slot.extent}" data-reference-slot="${ring}-${bookIndex}-${slotIndex}" data-reference-x="${x}" data-reference-y="${y}"${overflow ? ' data-reference-overflow="true"' : ''}${slot.clipped ? ' data-clipped="true"' : ''} role="button" tabindex="0" ${countStyle}><desc>${title}</desc>
                 <rect class="ert-time-reference-hit" x="${num(x - hit)}" y="${num(y - hit)}" width="${num(2 * hit)}" height="${num(2 * hit)}" fill="transparent"/>
                 ${overflow ? curvedReferenceLabel(`${labelId}-overflow`, radius, slot.angle, size / 2 + 12, slot.extent === 'earlier', `+${choices.length}`, 'ert-time-reference-count', textRadiusLimit) : dateMark(x, y, size, direction, slot.extent === 'earlier' || slot.extent === 'later')}
                 ${rangeLabel}
-                ${mixed && !overflow && !showRange ? `<text class="ert-time-reference-count" x="${num(countRadius * Math.cos(slot.angle))}" y="${num(countRadius * Math.sin(slot.angle) + 4.5)}" text-anchor="middle">${refs.length}</text>` : ''}</g>`;
+                ${mixed && !overflow && !showRange ? `<text class="ert-time-reference-count" x="${num(countRadius * Math.cos(slot.angle))}" y="${num(countRadius * Math.sin(slot.angle) + countSize * .35)}" text-anchor="middle">${refs.length}</text>` : ''}</g>`;
         };
         shown.forEach((choices, index) => { markers += button(choices, terminalRadius(index), false, labelled.has(slot) && index === 0); });
         if (!mixed && refs.length > shown.length) markers += button(refs.slice(shown.length), terminalRadius(0), true);

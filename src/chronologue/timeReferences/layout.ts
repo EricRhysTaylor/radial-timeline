@@ -29,6 +29,11 @@ export const referenceMarkHit = (size: number): number => Math.max(10, reference
  * targets would overlap, so their dates share one mark with a count.
  */
 export const referenceMarkSpacing = (size: number): number => 2 * referenceMarkHit(size) + 4;
+/**
+ * The size of the number over a mark that holds several references. It follows the mark, so it reads at a glance on a
+ * wide ring (Eric, 2026-12-22: 13 units was too small) and still fits under the scene titles on a thin one.
+ */
+export const referenceCountSize = (size: number): number => Math.max(13, size * 2.2);
 /** A stretch of the marks' lane: a center angle and a half-width in SVG units along the ring. */
 export interface LaneSpan { angle: number; half: number }
 /** The shortest signed way round the ring from one angle to another. */

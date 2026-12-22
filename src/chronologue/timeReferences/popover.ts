@@ -1,14 +1,24 @@
 import { t } from '../../i18n';
+import { renderInstrumentHeader } from '../../ui/ErtModal';
 import { referenceDateIdentity } from './layout';
 import type { ReferenceDate, TimeReference } from './model';
 
 /**
- * A date marker's popover (Eric, 2026-11-10: the one-line tooltip was unreadable). A heading, then one block per
- * reference: its label, kind and date, the scene it comes from, and its passage. Over a group of references the same
- * popover, opened by a click, lets you choose one.
+ * A date marker's popover, drawn as an Instrument Panel (Eric, 2026-12-22): the dialogs' title bar with a quiet
+ * readout on the right, then one ruled zone per reference (its date and kind as a readout line, its label, the scene
+ * it comes from and its passage), and any notes in the footer. Over a group of references the same popover, opened by
+ * a click, lets you choose one.
  */
 export interface ReferencePopoverRow { reference: TimeReference; source: string }
-export interface ReferencePopoverContent { heading: string; rows: ReferencePopoverRow[]; notes: string[] }
+export interface ReferencePopoverContent {
+    title: string;
+    /** The title bar's readout: the group's side of the timeline, then its years, how many references it holds, or the kind of its only one. */
+    context: string;
+    rows: ReferencePopoverRow[];
+    /** False when the title is every row's date, so the rows don't repeat it. A lone row then leaves its kind to the title bar too. */
+    datedRows: boolean;
+    notes: string[];
+}
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -35,27 +45,42 @@ export function readableReferenceSpan(reference: TimeReference): string {
     return sameYear ? `${from.split(' ')[0]} – ${to}` : `${from} – ${to}`;
 }
 
+/** The years a group of references covers: 1865 – 1875, or one year when they share it. */
+export function referenceYears(references: TimeReference[]): string {
+    if (!references.length) return '';
+    const dates = references.flatMap(reference => reference.end ? [reference.when, reference.end] : [reference.when]);
+    const year = (date: ReferenceDate): string => readableReferenceDate({ ...date, precision: 'year' });
+    const from = year(dates.reduce((first, date) => date.start < first.start ? date : first));
+    const to = year(dates.reduce((last, date) => date.end > last.end ? date : last));
+    return from === to ? from : `${from} – ${to}`;
+}
+
 export function referencePopoverContent(extent: string | undefined, rows: ReferencePopoverRow[], options: { clipped: boolean; planetCalendar: boolean }): ReferencePopoverContent {
     const dates = new Set(rows.map(row => referenceDateIdentity(row.reference)));
+    const several = dates.size > 1;
     const extentLabel = extent === 'earlier' || extent === 'later' ? t(`timeReferences.${extent}`) : '';
-    const dateText = dates.size > 1 ? t('timeReferences.dateCount', { count: dates.size }) : rows[0] ? readableReferenceSpan(rows[0].reference) : '';
-    const count = dates.size === 1 && rows.length > 1 ? t('timeReferences.referenceCount', { count: rows.length }) : '';
+    const readout = several ? referenceYears(rows.map(row => row.reference))
+        : rows.length > 1 ? t('timeReferences.referenceCount', { count: rows.length })
+        : rows[0] ? t(`timeReferences.kinds.${rows[0].reference.kind}`) : '';
     return {
-        heading: [extentLabel, dateText, count].filter(Boolean).join(' · '),
+        title: several ? t('timeReferences.dateCount', { count: dates.size }) : rows[0] ? readableReferenceSpan(rows[0].reference) : '',
+        context: [extentLabel, readout].filter(Boolean).join(' · '),
         rows,
+        datedRows: several,
         notes: [options.clipped ? t('timeReferences.overlapsRange') : '', options.planetCalendar ? t('timeReferences.earthCalendar') : ''].filter(Boolean),
     };
 }
 
 /**
- * A source circle's popover: the scene as its heading, with how many references it has when there are several, then
- * each reference in the order the author declared them. The rows leave out the source, which the heading names.
+ * A source circle's popover: the scene as its title, with how many references it has when there are several, then
+ * each reference in the order the author declared them. The rows leave out the source, which the title names.
  */
 export function sourcePopoverContent(source: string, references: TimeReference[], options: { planetCalendar: boolean }): ReferencePopoverContent {
-    const count = references.length > 1 ? t('timeReferences.referenceCount', { count: references.length }) : '';
     return {
-        heading: [source, count].filter(Boolean).join(' · '),
+        title: source,
+        context: references.length > 1 ? t('timeReferences.referenceCount', { count: references.length }) : '',
         rows: references.map(reference => ({ reference, source: '' })),
+        datedRows: true,
         notes: options.planetCalendar ? [t('timeReferences.earthCalendar')] : [],
     };
 }
@@ -93,15 +118,20 @@ export class ReferencePopover {
     show(content: ReferencePopoverContent, anchor: Element, center: { x: number; y: number }, radius: number, choose?: (reference: TimeReference) => void,
         preview?: (reference: TimeReference | null) => void, presence?: (inside: boolean) => void): void {
         this.hide();
-        const el = this.doc.body.createDiv({ cls: 'ert-time-reference-popover' });
-        el.toggleClass('is-choosing', !!choose);
-        el.createDiv({ cls: 'ert-time-reference-popover__heading', text: content.heading });
+        const el = this.doc.body.createDiv({ cls: 'ert-ui ert-time-reference-popover' });
+        const panel = el.createDiv({ cls: 'ert-modal-container ert-modal-container--zoned' });
+        renderInstrumentHeader(panel, { title: content.title, context: content.context });
+        const body = panel.createDiv({ cls: 'ert-modal-body' });
         for (const { reference, source } of content.rows) {
             const row = choose
-                ? el.createEl('button', { cls: 'ert-time-reference-popover__row', attr: { type: 'button' } })
-                : el.createDiv({ cls: 'ert-time-reference-popover__row' });
+                ? body.createEl('button', { cls: 'ert-time-reference-popover__row', attr: { type: 'button' } })
+                : body.createDiv({ cls: 'ert-time-reference-popover__row' });
+            if (content.datedRows || content.rows.length > 1) {
+                const readout = row.createDiv({ cls: 'ert-time-reference-popover__readout' });
+                if (content.datedRows) readout.createSpan({ cls: 'ert-time-reference-popover__date', text: readableReferenceSpan(reference) });
+                readout.createSpan({ cls: 'ert-modal-context', text: t(`timeReferences.kinds.${reference.kind}`) });
+            }
             row.createDiv({ cls: 'ert-time-reference-popover__label', text: reference.label });
-            row.createDiv({ cls: 'ert-time-reference-popover__meta', text: `${t(`timeReferences.kinds.${reference.kind}`)} · ${readableReferenceSpan(reference)}` });
             if (source) row.createDiv({ cls: 'ert-time-reference-popover__source', text: source });
             if (reference.passage) row.createDiv({ cls: 'ert-time-reference-popover__passage', text: `“${reference.passage}”` });
             row.onpointerenter = () => preview?.(reference);
@@ -111,7 +141,10 @@ export class ReferencePopover {
                 row.onclick = () => { this.hide(); choose(reference); };
             }
         }
-        for (const note of content.notes) el.createDiv({ cls: 'ert-time-reference-popover__note', text: note });
+        if (content.notes.length) {
+            const footer = panel.createDiv({ cls: 'ert-modal-footer' });
+            for (const note of content.notes) footer.createSpan({ cls: 'ert-time-reference-popover__note', text: note });
+        }
         const win = this.doc.defaultView;
         const box = anchor.getBoundingClientRect();
         const at = popoverPosition(box, center, radius, { width: el.offsetWidth, height: el.offsetHeight }, { width: win?.innerWidth ?? 0, height: win?.innerHeight ?? 0 }); // SAFE: a document without a window has no viewport to fit; the popover stays at its anchor

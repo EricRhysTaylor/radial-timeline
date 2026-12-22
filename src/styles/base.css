@@ -1069,7 +1069,7 @@ body.rt-modal-open .radial-timeline-container * {
 }
 
 /* Paint the tile color behind each letter so dark Working motifs cannot cross it. */
-:where(.radial-timeline-svg[data-mode="progress"]) path[fill*="#plaidWorking"]:not(.ert-colored-by) ~ text[data-scene-id] {
+:where(.radial-timeline-svg[data-mode="progress"]) path[fill*="#plaidWorking"]:not(.ert-colored-by, [data-timetable-recede]) ~ text[data-scene-id] {
   paint-order: stroke fill;
   stroke: var(--rt-color-working);
   stroke-width: 2px;

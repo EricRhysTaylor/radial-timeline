@@ -241,6 +241,12 @@
   fill: var(--interactive-normal);
 }
 
+/* The neutral cell replaces the original paint. Include detached Chronologue titles.
+   Gossamer leaves scene titles quiet so its beats stay prominent. */
+svg[data-timetable-overlay]:not([data-mode="gossamer"]) :is([data-timetable-recede="scene"], [data-timetable-recede="title"]) {
+  --ert-scene-title-fill: var(--text-normal);
+}
+
 /* A receded scene still answers the pointer, so its title can be read. */
 .radial-timeline-container .radial-timeline-svg[data-timetable-overlay] [data-timetable-recede="scene"]:hover {
   opacity: 1;

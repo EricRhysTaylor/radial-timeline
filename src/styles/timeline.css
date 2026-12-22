@@ -326,6 +326,7 @@
 /* Keep the palettes on the wheel so referenced SVG titles inherit them. */
 .radial-timeline-svg[data-shift-mode="active"] {
   --rt-comparison-highlight: var(--interactive-accent);
+  --ert-scene-title-fill: var(--text-normal);
 }
 
 .radial-timeline-svg[data-shift-mode="alien"] {
@@ -381,6 +382,7 @@
 
 /* Restore separately rendered scene titles. */
 .radial-timeline-svg[data-shift-mode="active"] .rt-scene-title-use.rt-shift-active {
+  --ert-scene-title-fill: var(--text-on-accent);
   opacity: 1;
 }
 

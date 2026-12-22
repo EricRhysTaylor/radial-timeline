@@ -170,6 +170,25 @@ describe('SVG indicators and scene overlays', () => {
         }
     });
 
+    it('matches the Shift title to the neutral or accent surface', () => {
+        const svg = wheel({ 'data-mode': 'chronologue', 'data-shift-mode': 'active' });
+        const title = cascadeNode('use', 'rt-scene-title-use', 'rt-shift-active');
+        const ink = '--ert-scene-title-fill';
+        expect(cascade([svg], [ink]).won[ink]).toBe('var(--text-normal)');
+        expect(cascade([svg, title], [ink]).won[ink]).toBe('var(--text-on-accent)');
+    });
+
+    it('uses neutral text on receded cells and title copies while preserving Gossamer', () => {
+        const ink = '--ert-scene-title-fill';
+        for (const mode of ['progress', 'chronologue', 'narrative', 'gossamer']) {
+            const svg = wheel({ 'data-mode': mode, 'data-timetable-overlay': 'lens' });
+            for (const role of ['scene', 'title']) {
+                const element = { ...cascadeNode(role === 'title' ? 'use' : 'g'), attributes: { 'data-timetable-recede': role } };
+                expect(cascade([svg, element], [ink]).won[ink]).toBe(mode === 'gossamer' ? undefined : 'var(--text-normal)');
+            }
+        }
+    });
+
     it('lets pointer events through query marks and hides them in Chronologue Shift', () => {
         const shift = wheel({ 'data-mode': 'chronologue', 'data-shift-mode': 'active' });
         const icon = cascadeNode('svg', 'rt-query-icon', 'rt-query-mark');

@@ -123,7 +123,7 @@ export function applyTimetableOverlayToSvg(svg: Element, lens: TimelineLens | nu
     const groups = Array.from(svg.querySelectorAll('.rt-scene-group'));
     const lit = litScenes(groups.map(group => ({ path: scenePathOf(group), itemType: group.getAttribute('data-item-type') })), lens, coloring);
     const litIds = new Set<string>();
-    const titleInk = createSceneTitleInk(svg.ownerDocument);
+    const titleInk = createSceneTitleInk(svg.ownerDocument, svg.getAttribute('data-mode') ?? undefined);
     // Read the palette before writing any per-cell styles.
     const palette = new Map(coloring?.legend.map(({ colorIndex }) => {
         const fill = `var(--rt-subplot-colors-${colorIndex})`;

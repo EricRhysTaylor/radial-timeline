@@ -33,11 +33,12 @@ function chooseInk(color: string, doc?: Document): string {
 
 /** One lookup per distinct paint server or token in this draw, never a style read per scene. */
 export function createSceneTitleInk(doc?: Document, mode?: string): (fill: string) => string {
+    // Gossamer keeps scene titles quiet against the pale wheel so beats stand out.
+    if (mode === 'gossamer') return () => LIGHT;
+
     const paints = new Map<string, string>();
     let styles: CSSStyleDeclaration | undefined;
     return fill => {
-        // Gossamer masks every non-beat slice with the empty-cell color.
-        if (mode === 'gossamer') fill = 'var(--rt-color-empty-selected)';
         if (!fill) return LIGHT;
         // Working letters have a backing in the tile's base color, independent of the motif.
         const paint = fill.startsWith('url(#plaidWorking') ? STATUS_COLORS.Working

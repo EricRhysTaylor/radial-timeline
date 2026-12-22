@@ -6,7 +6,7 @@ import { PULSE_GRADE_FILLS } from './SceneFill';
 
 const tokens = cascade([cascadeNode('html')], [
     '--ert-color-white', '--ert-color-near-black', '--rt-legacy-black', '--rt-color-due',
-    '--rt-grade-a-color', '--rt-grade-b-color', '--rt-grade-c-color', '--rt-color-empty-selected',
+    '--rt-grade-a-color', '--rt-grade-b-color', '--rt-grade-c-color',
 ]).won;
 
 function palette(colors: Record<string, string>) {
@@ -56,12 +56,20 @@ describe('Scene title ink', () => {
         expect(createEl).toHaveBeenCalledTimes(1);
     });
 
-    it('uses the grade, overdue or Gossamer mask color actually displayed', () => {
+    it('uses the displayed grade or overdue color', () => {
         const { doc } = palette(tokens);
         const ink = createSceneTitleInk(doc);
         expect(ink(PULSE_GRADE_FILLS.A)).toBe('var(--ert-color-near-black)');
         expect(ink(PULSE_GRADE_FILLS.C)).toBe('var(--ert-color-white)');
         expect(ink('var(--rt-color-due, #000)')).toBe('var(--ert-color-near-black)');
-        expect(createSceneTitleInk(doc, 'gossamer')('#000')).toBe('var(--ert-color-near-black)');
+    });
+
+    it('leaves Gossamer scene titles white without consulting the palette', () => {
+        const { doc, getComputedStyle } = palette(tokens);
+        const ink = createSceneTitleInk(doc, 'gossamer');
+        for (const paint of ['#efefef', '#111', 'url(#plaidWorkingPress)', 'var(--rt-grade-a-color)']) {
+            expect(ink(paint)).toBe('var(--ert-color-white)');
+        }
+        expect(getComputedStyle).not.toHaveBeenCalled();
     });
 });

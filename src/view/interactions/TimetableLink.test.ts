@@ -112,7 +112,11 @@ describe('litScenes', () => {
         legend: [{ value: 'Earth', colorIndex: 5 }],
     };
 
-    it('pairs a temporary Timetable fill with its ink and clears both over a Working tile', () => {
+    it.each([
+        ['progress', '#1b2244', 'var(--ert-color-white)'],
+        ['progress', '#fff', 'var(--ert-color-near-black)'],
+        ['gossamer', '#fff', 'var(--ert-color-white)'],
+    ])('applies and clears the %s title treatment for a %s Timetable fill', (mode, fill, color) => {
         const title = { setCssProps: vi.fn() };
         const classes = new Set<string>();
         const group = {
@@ -125,15 +129,16 @@ describe('litScenes', () => {
             classList: { add: (key: string) => classes.add(key), remove: (key: string) => classes.delete(key) },
         };
         const svg = {
+            getAttribute: (key: string) => key === 'data-mode' ? mode : null,
             ownerDocument: { defaultView: { getComputedStyle: () => ({
-                getPropertyValue: (name: string) => name === '--rt-subplot-colors-5' ? '#1b2244' : '#fff',
+                getPropertyValue: (name: string) => name === '--rt-subplot-colors-5' ? fill : '',
             }) } },
             setAttribute: vi.fn(), removeAttribute: vi.fn(),
             querySelectorAll: (key: string) => key === '.rt-scene-group' ? [group] : classes.has(key.slice(1)) ? [cell] : [],
         } as unknown as SVGSVGElement; // SAFE: stub exposes only the overlay's DOM operations
         applyTimetableOverlayToSvg(svg, null, coloring as TimelineColoring); // SAFE: overlay reads only values and legend
         expect(cell.setCssProps).toHaveBeenCalledWith({ fill: 'var(--rt-subplot-colors-5)' });
-        expect(title.setCssProps).toHaveBeenCalledWith({ color: 'var(--ert-color-white)' });
+        expect(title.setCssProps).toHaveBeenCalledWith({ color });
         applyTimetableOverlayToSvg(svg, null, null);
         expect(cell.setCssProps).toHaveBeenLastCalledWith({ fill: '' });
         expect(title.setCssProps).toHaveBeenLastCalledWith({ color: '' });

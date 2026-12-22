@@ -82,11 +82,15 @@ describe('two computers’ changes to one settings file', () => {
             expect(mergeSettings(sessions(s(50)), sessions(writing), sessions(asleep))).toEqual(sessions(writing));
         });
         it('is paused by a pause by hand on either computer, or by both being idle', () => {
-            const byHand = s(5, { pausedAt: at(56), idleAuto: false });
+            // Pausing by hand is the author's latest activity (WritingSessionService.pause).
+            const byHand = s(56, { pausedAt: at(56), idleAuto: false, typedWords: 5 });
             expect(mergeSettings(sessions(s(5)), sessions(s(55)), sessions(byHand))).toEqual(sessions(byHand));
             const idle = s(5, { pausedAt: at(5), idleAuto: true });
             expect(mergeSettings(sessions(s(5)), sessions(idle), sessions(s(5, { lastSeenAt: at(9) })))).toEqual(sessions(idle));
             expect(mergeSettings(sessions(s(5)), sessions(s(5, { lastSeenAt: at(9) })), sessions(idle))).toEqual(sessions(idle));
+            // Midnight pauses a session too, and doesn't mark it as idle.
+            const midnight = s(5, { pausedAt: at(59), idleAuto: false });
+            expect(mergeSettings(sessions(s(5)), sessions(midnight), sessions(s(55)))).toEqual(sessions(s(55)));
         });
         it('stays when the other computer had not seen it, and goes when that one ended or discarded it', () => {
             expect(mergeSettings(sessions(null), sessions(s(5)), sessions(null, 'there'))).toEqual(sessions(s(5), 'there'));
@@ -104,11 +108,11 @@ describe('two computers’ changes to one settings file', () => {
             const next = { ...s(1), id: 'next' };
             expect(mergeSettings(sessions(s(5)), sessions(s(9)), sessions(next, 's'))).toEqual(sessions(next, 's'));
         });
-        it('is the same in two files when it is the same one, paused in both or in neither', () => {
-            expect(sameRunningSession(sessions(s(5)), sessions(s(9)))).toBe(true);
+        it('is the same in two files only when nothing in it differs', () => {
+            expect(sameRunningSession(sessions(s(5)), sessions(s(5)))).toBe(true);
             expect(sameRunningSession(sessions(null), {})).toBe(true);
+            expect(sameRunningSession(sessions(s(5)), sessions(s(9)))).toBe(false);
             expect(sameRunningSession(sessions(s(5)), sessions(null))).toBe(false);
-            expect(sameRunningSession(sessions(s(5)), sessions(s(5, { pausedAt: at(5) })))).toBe(false);
         });
     });
 
@@ -118,6 +122,14 @@ describe('two computers’ changes to one settings file', () => {
         expect(mergeSettings(null, waiting, ai('http://b'))).toEqual(ai('http://b'));
         expect(mergeSettings(null, waiting, { localBaseUrl: 'http://b' })).not.toHaveProperty('localApiKey');
         expect(mergeSettings(null, waiting, ai('http://b', { localApiKey: 'for b' }))).toEqual(ai('http://b', { localApiKey: 'for b' }));
+        // The other way round: the server was changed here, and the key waits there.
+        expect(mergeSettings(ai('http://a'), ai('http://b'), waiting)).toEqual(ai('http://b'));
+        expect(mergeSettings(ai('http://a'), ai('http://b', { localApiKey: 'for b' }), waiting)).toEqual(ai('http://b', { localApiKey: 'for b' }));
+        // Another place to keep the key is another key.
+        const elsewhere = { aiSettings: { localLlm: { backend: 'ollama', baseUrl: 'http://a' }, credentials: { ollamaSecretId: 'other' } } };
+        expect(mergeSettings(ai('http://a'), elsewhere, waiting)).not.toHaveProperty('localApiKey');
+        // A file in the old format names its server in the old field.
+        expect(mergeSettings(ai('http://a'), ai('http://a'), { localBaseUrl: 'http://b', localApiKey: 'for b' })).toMatchObject({ localBaseUrl: 'http://b', localApiKey: 'for b' });
         // The same server, or another setting: it still waits here.
         expect(mergeSettings(null, waiting, ai('http://a'))).toEqual(waiting);
         expect(mergeSettings(ai('http://a'), waiting, { ...ai('http://a'), other: 1 })).toEqual({ ...waiting, other: 1 });

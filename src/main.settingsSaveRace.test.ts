@@ -445,6 +445,19 @@ describe('Sync brings another computer’s settings while this one saves', () =>
         expect(vault.read()).toMatchObject({ sceneOpenDestination: 'current', writingSessions: { active: { id: 's' } } });
     });
 
+    it('writes back a running session with the author’s latest words when the arriving copy is older', async () => {
+        const { vault, plugin } = await openVault();
+        const session = (words: number) => ({ id: 's', startedAt: '2026-12-21T09:00:00.000Z', lastActivityAt: `2026-12-21T10:0${words / 100}:00.000Z`, typedWords: words });
+        plugin.settings.writingSessions!.active = session(300) as never; // SAFE: only these are read
+        await plugin.saveSettings();
+        const from = vault.read();
+        plugin.settings.writingSessions!.active = session(500) as never; // SAFE: only these are read
+        await plugin.saveSettings();
+        await vault.syncBrings(data => { data.sceneOpenDestination = 'current'; }, { from });
+        await plugin.onExternalSettingsChange();
+        expect(vault.read()).toMatchObject({ sceneOpenDestination: 'current', writingSessions: { active: { typedWords: 500 } } });
+    });
+
     it('never counts two saves with one number, though an earlier data.json is put back while Obsidian is closed', async () => {
         const { vault, plugin } = await openVault();
         const first = vault.files.get(DATA)!;
@@ -695,11 +708,14 @@ describe('two computers, with Sync bringing files late, out of step and unannoun
     };
     const RUNS = Number(process.env.SYNC_RUNS ?? 25);
 
-    it('a setting changed on one of them only ends as that one left it, on both', async () => {
+    it('a setting changed on one only ends as that one left it, on both; one changed on both is never lost without a copy', async () => {
         for (let seed = 1; seed <= RUNS; seed++) {
             const next = numbers(seed);
             const pick = (count: number) => Math.floor(next() * count);
             const start = twoBooks();
+            start.books.push({ id: 'shared', title: 'Shared', sourceFolder: 'Shared' });
+            // In the file, so the two don't share the plugin's one default object.
+            start.writingSessions = { records: [] };
             const sides = ['desktop', 'laptop'].map(name => {
                 const vault = makeVault(start);
                 return { name, vault, plugin: makePlugin(vault, {}, name), uploads: [] as string[], last: '' };
@@ -707,9 +723,10 @@ describe('two computers, with Sync bringing files late, out of step and unannoun
             for (const side of sides) await side.plugin.loadSettings();
             // Each changes its own book's title and its own setting, and adds books of its own.
             const mine = [
-                { title: '', added: [] as string[] },
-                { title: '', added: [] as string[] },
+                { title: '', shared: '', added: [] as string[], removed: [] as string[] },
+                { title: '', shared: '', added: [] as string[], removed: [] as string[] },
             ];
+            let words = 0;
             const story: string[] = [];
             const upload = (i: number) => {
                 const text = sides[i].vault.files.get(DATA)!;
@@ -732,11 +749,24 @@ describe('two computers, with Sync bringing files late, out of step and unannoun
             for (let step = 0; step < 30; step++) {
                 const i = pick(2);
                 const { plugin, name } = sides[i];
-                const action = pick(10);
-                if (action < 4) {
+                const action = pick(14);
+                if (action < 3) {
                     mine[i].title = `${name} ${step}`;
                     plugin.settings.books.find(book => book.id === `book-${i + 1}`)!.title = mine[i].title;
-                } else if (action === 4) {
+                } else if (action === 3) {
+                    mine[i].shared = `${name} shared ${step}`;
+                    plugin.settings.books.find(book => book.id === 'shared')!.title = mine[i].shared;
+                } else if (action === 4 && mine[i].added.length) {
+                    const id = mine[i].added.shift()!;
+                    mine[i].removed.push(id);
+                    plugin.settings.books.splice(plugin.settings.books.findIndex(book => book.id === id), 1);
+                } else if (action === 5) {
+                    // The author writes on the desktop; the laptop only shows the session and notes the time.
+                    const { active } = plugin.settings.writingSessions!;
+                    const now = new Date(Date.UTC(2026, 11, 21, 9, step)).toISOString();
+                    if (i === 0) plugin.settings.writingSessions!.active = { id: 's', startedAt: now, lastActivityAt: now, typedWords: ++words } as never; // SAFE: only these are read
+                    else if (active) active.lastSeenAt = now;
+                } else if (action === 6) {
                     mine[i].added.push(`${name}-${step}`);
                     plugin.settings.books.push({ id: `${name}-${step}`, title: name, sourceFolder: name });
                 } else {
@@ -747,26 +777,40 @@ describe('two computers, with Sync bringing files late, out of step and unannoun
                 story.push(`${name} saves ${JSON.stringify(sides[i].vault.read().savedBy)}`);
                 if (pick(3)) upload(i);
             }
-            // Sync catches up.
-            for (let turn = 0; turn < 12; turn++) {
-                for (const i of [0, 1]) {
-                    await sides[i].plugin.onExternalSettingsChange();
-                    await look(sides[i].plugin);
-                    upload(i);
-                    while (sides[i].uploads.length) await bring(i);
+            const catchUp = async () => {
+                for (let turn = 0; turn < 12; turn++) {
+                    for (const i of [0, 1]) {
+                        await sides[i].plugin.onExternalSettingsChange();
+                        await look(sides[i].plugin);
+                        upload(i);
+                        while (sides[i].uploads.length) await bring(i);
+                    }
                 }
-            }
+            };
+            await catchUp();
             const told = `seed ${seed}: ${story.join('; ')}`;
             for (const { vault } of sides) {
                 const { books } = vault.read() as { books: Array<{ id: string; title: string }> };
                 for (const i of [0, 1]) {
                     if (mine[i].title) expect(books.find(book => book.id === `book-${i + 1}`)?.title, told).toBe(mine[i].title);
-                    expect(books.map(book => book.id), told).toEqual(expect.arrayContaining(mine[i].added));
+                    const ids = books.map(book => book.id);
+                    expect(ids, told).toEqual(expect.arrayContaining(mine[i].added));
+                    expect(ids.filter(id => mine[i].removed.includes(id)), told).toEqual([]);
                 }
             }
-            // Books added on both at one moment can be in either order until the next save.
-            const [desktop, laptop] = sides.map(({ vault }) => (vault.read().books as Array<{ id: string }>).sort((x, y) => x.id < y.id ? -1 : 1));
-            expect(desktop, told).toEqual(laptop);
+            const onlyOne = mine.filter(({ shared }) => shared).length === 1 ? mine[0].shared || mine[1].shared : null;
+            sides.forEach(({ vault, name }, i) => {
+                if (words) expect(vault.read().writingSessions.active.typedWords, told).toBe(words);
+                const shared = (data: Data) => (data.books as Array<{ id: string; title: string }>).find(book => book.id === 'shared')?.title;
+                if (mine[i].shared) expect([vault.read(), ...syncCopies(vault)].map(shared), `${name}, ${told}`).toContain(mine[i].shared);
+                if (onlyOne) expect(shared(vault.read()), told).toBe(onlyOne);
+            });
+            // Each may hold the other's title for the book both renamed, and books added on both at one moment can be in
+            // either order: the next save settles it.
+            sides[0].plugin.settings.books.find(book => book.id === 'book-1')!.title = 'Settled';
+            await sides[0].plugin.saveSettings();
+            await catchUp();
+            expect(sides[0].vault.read().books, told).toEqual(sides[1].vault.read().books);
         }
     }, 120_000);
 });
@@ -783,6 +827,26 @@ describe('a save that changes nothing on disk', () => {
         vault.hooks.afterProcess = () => {};
         await look(plugin);
         expect(vault.read().sceneOpenDestination).toBe('current');
+        expect(syncCopies(vault)).toEqual([]);
+    });
+});
+
+describe('a save that is read back too early', () => {
+    it.each([['once', 1], ['until it fails', 3]])('is this computer’s own file, and the next change is kept: the old file %s', async (_what, times) => {
+        const { vault, plugin } = await openVault();
+        const before = vault.read();
+        let early = times;
+        vi.spyOn(plugin, 'loadData').mockImplementation(async () => early-- > 0 ? before : vault.read());
+        plugin.settings.books[0].title = 'Novel';
+        const saved = plugin.saveSettings();
+        if (times === 3) await expect(saved).rejects.toThrow();
+        else await saved;
+        notices.length = 0;
+        plugin.settings.sceneOpenDestination = 'current';
+        await plugin.saveSettings();
+        expect(vault.read().sceneOpenDestination).toBe('current');
+        expect(titles(vault.read())[0]).toBe('Novel');
+        expect(notices).toEqual([]);
         expect(syncCopies(vault)).toEqual([]);
     });
 });
@@ -923,6 +987,35 @@ describe('an old field that moves to secret storage', () => {
         await plugin.saveSettings();
         expect(saved).toEqual({});
         expect(vault.read()[FIELD]).toBe('old-value');
+    });
+
+    describe.each([
+        ['Restore settings', async (plugin: RadialTimelinePlugin, _vault: ReturnType<typeof makeVault>, _file: string, copy: string) => { await plugin.restoreSettingsSnapshot(copy); }],
+        ['an earlier data.json put back', async (plugin: RadialTimelinePlugin, vault: ReturnType<typeof makeVault>, file: string) => {
+            vault.files.set(DATA, file);
+            await plugin.onExternalSettingsChange();
+        }],
+    ])('for a Local server, through %s', (_way, bringBack) => {
+        it.each([['goes with its own server', 'http://localhost:1111', ['old-value']], ['never goes to another server', 'http://localhost:2222', []]])('%s', async (_what, earlierServer, stored) => {
+            const saved: Record<string, string> = {};
+            const extra: Data = {};
+            const vault = makeVault(twoBooks());
+            const plugin = makePlugin(vault, extra);
+            await plugin.loadSettings();
+            plugin.settings.aiSettings!.localLlm.baseUrl = earlierServer;
+            await plugin.saveSettings();
+            const [file, copy] = [vault.files.get(DATA)!, await plugin.backUpSettingsNow()];
+            // It waits here for this server, and then secret storage works again.
+            plugin.settings.aiSettings!.localLlm.baseUrl = 'http://localhost:1111';
+            Object.assign(plugin.settings, { localApiKey: 'old-value', sceneOpenDestination: 'current' });
+            await plugin.saveSettings();
+            expect(vault.read().localApiKey).toBe('old-value');
+            Object.assign(plugin.app, { secretStorage: storage('keeps', saved) });
+            await bringBack(plugin, vault, file, copy);
+            expect(vault.read()).toMatchObject({ sceneOpenDestination: 'beside', aiSettings: { localLlm: { baseUrl: earlierServer } } });
+            expect(Object.values(saved)).toEqual(stored);
+            expect(vault.read()).not.toHaveProperty('localApiKey');
+        });
     });
 
     it('stays through Restore settings', async () => {

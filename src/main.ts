@@ -299,6 +299,8 @@ export default class RadialTimelinePlugin extends Plugin {
     private saveTakingInFile = false;
     /** An arriving data.json that would not load. The author was told a change made here replaces it, so a save may. */
     private unloadableJson: string | null = null;
+    /** A save the disk had not taken when it was read back. */
+    private unconfirmedJson: string | null = null;
     /** What data.json held lately, for a file another computer made before it saw this one's last save. */
     private readonly settingsFileHistory = new SettingsFileHistory();
     /** The settings as they were just after loading, and the file they were loaded from. Null once saved: they are the same then. */
@@ -1884,7 +1886,7 @@ export default class RadialTimelinePlugin extends Plugin {
                 return;
             }
             if (this.settingsHold === null) {
-                if (isSameAsLastPersisted(this.lastPersistedJson, read.data) || isSameAsLastPersisted(this.unloadableJson, read.data)) return;
+                if ([this.lastPersistedJson, this.unconfirmedJson, this.unloadableJson].some(known => isSameAsLastPersisted(known, read.data))) return;
                 const loaded = await this.loadSettingsFromAnotherComputer(read, 'another-computer');
                 // The file on disk lacks a change this computer had already saved: write the two together. Counted,
                 // so two computers that never agree answer each other only now and then (lookAtSettingsFile).
@@ -1969,7 +1971,7 @@ export default class RadialTimelinePlugin extends Plugin {
                 copied = persistedJson(own);
             }
         }
-        // A session kept here counts too: a paused one saves nothing by itself.
+        // A session kept here counts too: nothing else may save it before Obsidian closes.
         const keptOwn = source === 'another-computer'
             && (putBack || changesAuthorSettings(arrivedJson, arriving) || !sameRunningSession(plainCopy(JSON.parse(arrivedJson)), arriving));
         const liveBefore = JSON.stringify(live);
@@ -2177,26 +2179,33 @@ export default class RadialTimelinePlugin extends Plugin {
         if (isNew) await adapter.append(path, '');
         const found = await writeOverKnownSettings(text, {
             process: change => adapter.process(path, change),
-            isKnown: data => isSameAsLastPersisted(this.lastPersistedJson, data) || isSameAsLastPersisted(this.unloadableJson, data),
+            isKnown: data => [this.lastPersistedJson, this.unconfirmedJson, this.unloadableJson].some(known => isSameAsLastPersisted(known, data)),
             wait: waitForSettingsFile,
         }, isNew);
         if (found) return found;
         const before = this.lastPersistedJson;
-        this.settingsFileHistory.holds(written);
+        this.settingsFileHistory.holds(written, false);
         this.lastPersistedJson = written;
         this.settingsAsLoaded = null;
         this.unloadableJson = null;
         this.saveOwed = false;
         // Reading the file back tells Obsidian this write was ours, so it doesn't redraw Settings for it. It also
         // marks a file Sync wrote just after as seen, so that one is handed back here.
+        let notWritten = false;
         for (let tries = 0; tries < 3; tries++) {
+            if (tries) await waitForSettingsFile();
             const now = parseSettingsText(JSON.stringify(await this.loadData().catch(() => null) ?? null)); // SAFE: a file that can't be read is looked at again, then the save fails
             // The file from before is a write that did nothing, not an earlier file someone put back.
-            const notWritten = now.kind === 'loaded' && before !== written && isSameAsLastPersisted(before, now.data);
-            if (now.kind === 'loaded' && !notWritten) return isSameAsLastPersisted(written, now.data) ? null : now.data;
-            this.lastPersistedJson = notWritten ? before : written;
-            await waitForSettingsFile();
+            notWritten = now.kind === 'loaded' && before !== written && isSameAsLastPersisted(before, now.data);
+            if (now.kind !== 'loaded' || notWritten) continue;
+            if (!isSameAsLastPersisted(written, now.data)) return now.data;
+            this.settingsFileHistory.holds(written);
+            this.unconfirmedJson = null;
+            return null;
         }
+        // The disk may still take it later, and then that is this computer's own file.
+        this.unconfirmedJson = written;
+        if (notWritten) this.lastPersistedJson = before;
         // It wasn't written, or something removed or damaged it since.
         this.saveOwed = true;
         throw new Error(t('ui.main.settingsWriteNotConfirmed'));

@@ -69,6 +69,18 @@ describe('which data.json an arriving file grew from', () => {
         expect(crossed().baseOf({ savedBy: { here: 3, there: 2 } })).toEqual({ title: 'No', other: 1, savedBy: { here: 3, there: 1 } });
     });
 
+    it('leaves out a setting that two crossed saves both changed', () => {
+        for (const [here, there] of [['a', 'b'], ['b', 'a']]) {
+            const history = new SettingsFileHistory();
+            history.holds(JSON.stringify({ title: 'Draft', look: 1, savedBy: { [here]: 1 } }));
+            history.holds(JSON.stringify({ title: 'Alpha', look: 2, savedBy: { [here]: 2 } }));
+            history.holds(JSON.stringify({ title: 'Beta', look: 1, savedBy: { [here]: 1, [there]: 1 } }), false);
+            history.holds(JSON.stringify({ title: 'Beta', look: 2, savedBy: { [here]: 3, [there]: 1 } }));
+            // The other computer took "Alpha" or "Beta": nothing here says which.
+            expect(history.baseOf({ savedBy: { [here]: 2, [there]: 2 } })).toEqual({ look: 2, savedBy: { [here]: 2, [there]: 1 } });
+        }
+    });
+
     it('is each computer’s own when both saved the same settings', () => {
         const history = new SettingsFileHistory();
         history.holds(JSON.stringify(file('Draft')));

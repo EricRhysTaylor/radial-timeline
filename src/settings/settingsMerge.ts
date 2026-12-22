@@ -19,6 +19,7 @@
  *   (main.ts, loadSettingsFromAnotherComputer).
  */
 
+import { buildDefaultAiSettings } from '../ai/settings/aiSettings';
 import { canonicalJson } from './externalSettingsChange';
 
 /** Which saves a settings file includes: for each computer, the number of its last one (settingsFileHistory.ts). */
@@ -73,15 +74,21 @@ function itemsById(value: unknown): Map<string, SettingsRecord> | null {
     return items;
 }
 
-function mergeRecords(base: SettingsRecord, ours: SettingsRecord, theirs: SettingsRecord): SettingsRecord {
+/**
+ * What a setting changed on both sides becomes: the arriving value; or nothing, when the merge is the file a third
+ * one grew from (settingsFileHistory.ts), which can't tell which of the two values that file's computer took.
+ */
+type Disputed = 'arriving' | 'unknown';
+
+function mergeRecords(base: SettingsRecord, ours: SettingsRecord, theirs: SettingsRecord, disputed: Disputed): SettingsRecord {
     const merged = new Map<string, unknown>();
     for (const key of new Set([...Object.keys(theirs), ...Object.keys(ours)])) {
-        merged.set(key, mergeValue(own(base, key), own(ours, key), own(theirs, key)));
+        merged.set(key, mergeValue(own(base, key), own(ours, key), own(theirs, key), disputed));
     }
     return Object.fromEntries([...merged].filter(([, value]) => value !== undefined));
 }
 
-function mergeLists(base: Map<string, SettingsRecord>, ours: Map<string, SettingsRecord>, theirs: Map<string, SettingsRecord>): unknown[] {
+function mergeLists(base: Map<string, SettingsRecord>, ours: Map<string, SettingsRecord>, theirs: Map<string, SettingsRecord>, disputed: Disputed): unknown[] {
     // The arriving order, unless only this computer moved items. An item the other list lacks follows the one before it.
     const both = [...base.keys()].filter(id => ours.has(id) && theirs.has(id));
     const movedThere = !same(both, [...theirs.keys()].filter(id => both.includes(id)));
@@ -95,12 +102,13 @@ function mergeLists(base: Map<string, SettingsRecord>, ours: Map<string, Setting
         order.splice(at, 0, id);
     });
     return order
-        .map(id => mergeValue(base.get(id), ours.get(id), theirs.get(id)))
+        .map(id => mergeValue(base.get(id), ours.get(id), theirs.get(id), disputed))
         .filter(item => item !== undefined);
 }
 
 /** `undefined` is a value that isn't there: never set, or removed. */
-function mergeValue(base: unknown, ours: unknown, theirs: unknown): unknown {
+function mergeValue(base: unknown, ours: unknown, theirs: unknown, disputed: Disputed): unknown {
+    const settled = disputed === 'arriving' ? theirs : undefined;
     if (same(base, ours) || same(ours, theirs)) return theirs;
     if (same(base, theirs)) return ours;
     if (ours === undefined) return theirs;
@@ -108,12 +116,12 @@ function mergeValue(base: unknown, ours: unknown, theirs: unknown): unknown {
     if (isRecord(ours) && isRecord(theirs)) {
         const before = isRecord(base) ? base : {};
         const identity = IDENTITY_KEYS.find(key => ours[key] !== undefined && theirs[key] !== undefined && ours[key] !== theirs[key]);
-        if (identity) return before[identity] === theirs[identity] ? ours : theirs;
-        return mergeRecords(before, ours, theirs);
+        if (identity) return before[identity] === theirs[identity] ? ours : settled;
+        return mergeRecords(before, ours, theirs, disputed);
     }
     const [ourItems, theirItems] = [itemsById(ours), itemsById(theirs)];
-    if (ourItems && theirItems) return mergeLists(itemsById(base) ?? new Map<string, SettingsRecord>(), ourItems, theirItems); // SAFE: no earlier list means every item is new
-    return theirs;
+    if (ourItems && theirItems) return mergeLists(itemsById(base) ?? new Map<string, SettingsRecord>(), ourItems, theirItems, disputed); // SAFE: no earlier list means every item is new
+    return settled;
 }
 
 const valueAt = (settings: SettingsRecord, path: string): unknown =>
@@ -128,9 +136,9 @@ function withValueAt(settings: SettingsRecord, [key, ...rest]: string[], value: 
     return next === undefined ? others : { ...settings, [key]: next };
 }
 
-/** When the author last did something in a session: wrote, resumed it, or paused it by hand. */
+/** When the author last did something in a session: started it, wrote, resumed it, or paused it by hand. */
 const lastActivity = (session: SettingsRecord): number => Math.max(0, ...[
-    session.startedAt, session.lastResumedAt, session.lastActivityAt, session.idleAuto ? undefined : session.pausedAt,
+    session.startedAt, session.lastResumedAt, session.lastActivityAt,
 ].map(time => (typeof time === 'string' && Date.parse(time)) || 0));
 
 /**
@@ -153,15 +161,26 @@ function mergeRunningSession(base: unknown, ours: unknown, theirs: unknown, fini
     return later > 0 || (later === 0 && here.pausedAt !== undefined && there.pausedAt === undefined) ? here : there;
 }
 
-/** The same session is running in both settings, or none, and it is paused in both or in neither. */
-export function sameRunningSession(a: SettingsRecord, b: SettingsRecord): boolean {
-    const [x, y] = [a, b].map(settings => ['id', 'pausedAt'].map(key => valueAt(settings, `writingSessions.active.${key}`)));
-    return same(x, y);
+/** Both settings hold the same copy of the running session, or none. */
+export const sameRunningSession = (a: SettingsRecord, b: SettingsRecord): boolean =>
+    same(valueAt(a, 'writingSessions.active'), valueAt(b, 'writingSessions.active'));
+
+/** The Local server the settings name, in the old fields or the new ones, and where its key is kept. */
+function localServer(settings: SettingsRecord): unknown[] {
+    const [old, current, backend, secret] = ['localBaseUrl', 'aiSettings.localLlm.baseUrl', 'aiSettings.localLlm.backend', 'aiSettings.credentials.ollamaSecretId'].map(path => valueAt(settings, path));
+    const defaults = buildDefaultAiSettings();
+    return [old || current || defaults.localLlm.baseUrl, backend ?? defaults.localLlm.backend, secret || defaults.credentials?.ollamaSecretId];
 }
 
-/** The Local server the settings name, in the old field or the new ones. */
-const localServer = (settings: SettingsRecord): unknown[] =>
-    ['localBaseUrl', 'aiSettings.localLlm.backend', 'aiSettings.localLlm.baseUrl'].map(path => valueAt(settings, path));
+/**
+ * `settings` with the old key field of the first of `sides` that names the same Local server, or without one: a key
+ * still waiting there for secret storage was given for one server, and never goes to another.
+ */
+export function withLocalKeyOf(settings: SettingsRecord, ...sides: SettingsRecord[]): SettingsRecord {
+    const holders = sides.filter(side => same(localServer(side), localServer(settings)));
+    if (holders.some(side => side.localApiKey === settings.localApiKey)) return settings;
+    return withValueAt(settings, ['localApiKey'], holders[0]?.localApiKey);
+}
 
 /**
  * `current` as data.json would hold it, had loading changed nothing. Loading tidies some settings (an older format,
@@ -189,16 +208,15 @@ export function asStored(loaded: unknown, current: unknown, stored: unknown): un
  * This computer's settings and the arriving file's, as one. `base` is the data.json both grew from
  * (settingsFileHistory.ts); null when it isn't known, and then every arriving value wins.
  */
-export function mergeSettings(base: SettingsRecord | null, ours: SettingsRecord, theirs: SettingsRecord): SettingsRecord {
+export function mergeSettings(base: SettingsRecord | null, ours: SettingsRecord, theirs: SettingsRecord, disputed: Disputed = 'arriving'): SettingsRecord {
     const from = base ?? {};
-    let merged = mergeRecords(from, ours, theirs);
+    let merged = mergeRecords(from, ours, theirs, disputed);
     for (const together of KEPT_TOGETHER) {
         const changed = (side: SettingsRecord) => together.some(path => !same(valueAt(from, path), valueAt(side, path)));
         if (!changed(ours) || !changed(theirs) || together.every(path => valueAt(theirs, path) === undefined)) continue;
-        for (const path of together) merged = withValueAt(merged, path.split('.'), valueAt(theirs, path));
+        for (const path of together) merged = withValueAt(merged, path.split('.'), disputed === 'arriving' ? valueAt(theirs, path) : undefined);
     }
-    // The old key field goes with its server too.
-    if (!same(localServer(merged), localServer(ours))) merged = withValueAt(merged, ['localApiKey'], theirs.localApiKey);
+    merged = withLocalKeyOf(merged, theirs, ours);
     if (ours.savedBy !== undefined || theirs.savedBy !== undefined) merged.savedBy = joinSavedBy(savedByOf(ours), savedByOf(theirs));
     const sessions = merged.writingSessions;
     if (isRecord(sessions)) {

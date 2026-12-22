@@ -103,9 +103,6 @@ export class SettingsFileHistory {
             if (!includes(saves, file.savedBy) || grewFrom.some(later => includes(later.savedBy, file.savedBy))) continue;
             grewFrom = [...grewFrom.filter(later => !includes(file.savedBy, later.savedBy)), file];
         }
-        // In the same order on every computer, so each makes the same one of them.
-        const order = (file: KnownFile) => JSON.stringify(Object.entries(file.savedBy).sort());
-        grewFrom.sort((a, b) => (order(a) < order(b) ? -1 : 1));
         let merged: Record<string, unknown> | null = null;
         for (const { savedBy, settings } of grewFrom) {
             if (!settings) return null;
@@ -117,7 +114,8 @@ export class SettingsFileHistory {
             }
             const base = this.fileWith(sharedSaves(savedByOf(merged), savedBy));
             if (!base) return null;
-            merged = mergeSettings(base, merged, file);
+            // A setting changed in both is left out: which of the two the arriving file's computer took isn't known.
+            merged = mergeSettings(base, merged, file, 'unknown');
         }
         return merged;
     }

@@ -1158,6 +1158,8 @@ export class WritingSessionService {
         const pausedAt = new Date();
         active.elapsedMsBeforePause = activeElapsedMs(active, pausedAt);
         active.pausedAt = pausedAt.toISOString();
+        // The author did this, so this copy of the session stands over one paused by the clock (settingsMerge.ts).
+        active.lastActivityAt = active.pausedAt;
         // Manual hold: auto-track must not silently resume or finalize this.
         active.idleAuto = false;
         await this.plugin.saveSettings();

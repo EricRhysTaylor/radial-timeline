@@ -11,12 +11,21 @@ vi.mock('../../renderer/utils/FontMetricsCache', () => ({ estimateBeatLabelWidth
 vi.mock('../../renderer/utils/subplotColors', () => ({ readSubplotColor: () => '#996699' }));
 afterEach(() => vi.unstubAllGlobals());
 
+/** How far 19-unit scene titles reach in from a ring's outer edge: the 22-unit inset and their descenders. */
+const TITLE_DEPTH = 22 + 19 * .2;
 const start = -Math.PI / 2, end = 3 * Math.PI / 2;
 const source = (subplot: string, dates = ['1952']): TimelineItem => ({ path: '12.md', title: '12 Source', date: '', when: new Date('2026-10-14T12:00:00'), subplot,
     rawFrontmatter: { When: '2026-10-14', 'Time References': dates.map((When, i) => ({ Label: `A <memory> ${i}`, When, Kind: 'recollection' })) } });
 const render = (dates: string[], inner = 400, outer = 460) => {
     const items = [source('History', dates)], layout = computeChronologueLayout(inner, outer, start, end, items);
-    return renderTimeReferenceMarkers(items, layout.positions, layout.slots, inner, outer, 0);
+    return renderTimeReferenceMarkers(items, layout.positions, layout.slots, inner, outer, 0, TITLE_DEPTH);
+};
+/** The one mark's center, its count's center and the count's size. Its baseline is dropped .35 of its size to center it. */
+const countOf = (markup: string) => {
+    const size = Number(markup.match(/--ert-reference-count-size: ([^p]+)px/)![1]);
+    const mark = markup.match(/<g class="ert-time-reference"[^>]*data-reference-x="([^"]+)" data-reference-y="([^"]+)"/)!.slice(1).map(Number);
+    const text = markup.match(/<text class="ert-time-reference-count" x="([^"]+)" y="([^"]+)" text-anchor="middle">2<\/text>/)!.slice(1).map(Number);
+    return { mark, count: [text[0], text[1] - size * .35], size };
 };
 describe('reference occurrences across actual ring layouts', () => {
     it.each(['fill', 'sequence'])('renders references once on All Scenes while preserving subplot scenes: %s', subplotAlignment => {
@@ -139,7 +148,7 @@ describe('reference occurrences across actual ring layouts', () => {
             whenHasClock: false, subplot: 'History', rawFrontmatter: { When: when, 'Time References': dates.map((When, i) => ({ Label: `Ref ${i}`, When, Kind: 'mention' })) } });
         const items = [scene('first.md', '2026-06-01'), scene('source.md', '2026-06-04', ['2026-06-02', '2026-06-04', '2026-06-06']), scene('last.md', '2026-06-07')];
         const layout = computeChronologueLayout(400, 460, start, end, items);
-        const within = renderTimeReferenceMarkers(items, layout.positions, layout.slots, 400, 460, 0);
+        const within = renderTimeReferenceMarkers(items, layout.positions, layout.slots, 400, 460, 0, TITLE_DEPTH);
         expect(Array.from(within.matchAll(/<g class="ert-time-reference-mark" data-direction="([^"]+)"(?: data-beyond="true")?>/g), m => m[1]))
             .toEqual(['back', 'both', 'forward']);
         expect(within).not.toContain('data-beyond');
@@ -149,7 +158,7 @@ describe('reference occurrences across actual ring layouts', () => {
             const ref = readTimeReferences([{ Label: 'x', When: direction === 'back' ? '2026-06-01' : '2026-06-07', Kind: 'mention' }], 's.md').references[0];
             expect(referenceDirection(ref, source)).toBe(direction);
             const slot = { angle: 0, extent: 'within' as const, seam: start, clipped: false, references: [ref] };
-            const markup = renderTimeReferenceMarkers([source], new Map([[0, layout.positions.get(1)!]]), [slot], 400, 460, 0);
+            const markup = renderTimeReferenceMarkers([source], new Map([[0, layout.positions.get(1)!]]), [slot], 400, 460, 0, TITLE_DEPTH);
             const points = markup.match(/class="ert-time-reference-slice" points="([^"]+)"/)![1].split(' ').map(p => p.split(',').map(Number));
             return points[1][1] - points[0][1];
         };
@@ -175,15 +184,21 @@ describe('reference occurrences across actual ring layouts', () => {
         expect(markup.indexOf('ert-time-reference-casing')).toBeLessThan(markup.indexOf('class="ert-time-reference-connector"'));
     });
     it('sets a count across the ring from its mark, out of the lane the next mark sits in', () => {
-        const markup = render(['2026-10-14', '2026-10-14'], 400, 460);
-        const [, x, y] = markup.match(/<g class="ert-time-reference"[^>]*data-reference-x="([^"]+)" data-reference-y="([^"]+)"/)!.map(Number);
-        const [, countX, countY] = markup.match(/<text class="ert-time-reference-count" x="([^"]+)" y="([^"]+)" text-anchor="middle">2<\/text>/)!.map(Number);
-        // Size 9.6 in a 60-unit ring: clear of a selected mark's growth by 2 units, then half the number's own height.
-        // The text is centered by dropping its baseline a little over a third of its size.
-        const size = 9.6 * 2.2, drop = size * .35;
-        expect(markup).toContain(`--ert-reference-count-size: ${Number(size.toFixed(3))}px`);
-        expect(Math.hypot(countX, countY - drop)).toBeCloseTo(Math.hypot(x, y) + 9.6 * 1.35 + size / 2 + 2, 1);
-        expect(Math.atan2(countY - drop, countX)).toBeCloseTo(Math.atan2(y, x), 3);
+        const markup = render(['2026-10-14', '2026-10-14'], 400, 520);
+        const { mark, count, size } = countOf(markup);
+        // Size 10 in a 120-unit ring: clear of a selected mark's growth by 2 units, then half the number's own height.
+        expect(size).toBeCloseTo(22);
+        expect(Math.hypot(...count)).toBeCloseTo(Math.hypot(...mark) + 13.5 + size / 2 + 2, 1);
+        expect(Math.atan2(count[1], count[0])).toBeCloseTo(Math.atan2(mark[1], mark[0]), 3);
+    });
+    it.each([72, 75, 80, 90, 120, 200])('keeps a count under the scene titles on a ring %i units thick', thickness => {
+        const { count, size } = countOf(render(['2026-10-14', '2026-10-14'], 400, 400 + thickness));
+        expect(size).toBeGreaterThan(13);
+        // The digits reach .36 of their size out from their center, and their outline 2 units more.
+        expect(Math.hypot(...count) + size * .36 + 2).toBeLessThanOrEqual(400 + thickness - TITLE_DEPTH + .01);
+    });
+    it('never draws a count smaller than 13 units, however thin the ring', () => {
+        for (const thickness of [40, 60, 66]) expect(countOf(render(['2026-10-14', '2026-10-14'], 400, 400 + thickness)).size).toBe(13);
     });
     it('leaves out an Earlier label where a date mark sits in its stretch, and shows the group\'s count instead', () => {
         const scene = (path: string, when: string, dates: string[] = []): TimelineItem => ({ path, title: path, date: when, when: new Date(`${when}T12:00:00`),
@@ -191,7 +206,7 @@ describe('reference occurrences across actual ring layouts', () => {
         const book = (dates: string[]) => {
             const items = [scene('first.md', '2026-06-01'), scene('source.md', '2026-06-04', dates), scene('last.md', '2026-06-07')];
             const layout = computeChronologueLayout(400, 460, start, end, items);
-            return renderTimeReferenceMarkers(items, layout.positions, layout.slots, 400, 460, 0);
+            return renderTimeReferenceMarkers(items, layout.positions, layout.slots, 400, 460, 0, TITLE_DEPTH);
         };
         // Nothing beside the Earlier group: its label shows, and takes the place of a count.
         const clear = book(['1952', '1986']);

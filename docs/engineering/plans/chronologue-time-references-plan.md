@@ -66,8 +66,9 @@ attached to that scene, with one or more rendered occurrences.
   - A count sits across the ring from its mark, toward the ring's middle, never
     beside it in the lane (Eric approved 2026-12-21). It used to sit to the
     right of the mark on screen wherever the mark was on the ring. It is sized
-    to its mark, 2.2 times the mark and never under 13 units (2026-12-22, Eric:
-    the numbers were too small).
+    to its mark, 2.2 times the mark (2026-12-22, Eric: the numbers were too
+    small). On a thin ring it shrinks to stay under the scene titles, never
+    below 13 units.
   - An Earlier or Later label shows only where its stretch of the lane is free
     of marks and source circles (Eric approved 2026-12-21).
     Otherwise it is left out, the group shows its count like any other mark,
@@ -222,14 +223,18 @@ The existing primary positions are returned unchanged even for dense references.
   and leaves the route in view. It is an Instrument Panel (2026-12-22, Eric).
   The title bar names the date or the date count (Nov 27, 1811; 3 dates), with
   a readout on the right: the side, then the years, the number of references on
-  one date, or a lone reference's kind (Earlier · 1807 – 1811). Each reference
+  one date, or a lone reference's kind (Earlier · 1807 – 1811; Earlier · 1194 BCE
+  – 1184 BCE). A long readout wraps. Each reference
   has a ruled zone: its date and kind on one line, its label, source scene, and
   passage (two lines at most). A date or kind that the title bar already shows
   is left out of the zone. Notes for an overlap with the displayed period or
   the Earth calendar sit in the footer. A long list scrolls between the two
   bars. Clicking a group opens the same popover with each
   reference as a button; it stays open until a choice, Escape, a click outside,
-  or a scroll. No "choose a reference" prompt.
+  or a scroll. No "choose a reference" prompt. A finger has no hover, so its
+  first tap on a lone reference opens the same popover, and a tap on the
+  reference or a second tap on its mark opens the scene (2026-12-22), as scenes
+  already do.
 - Precision bounds classify wholly off-range dates. A year-only reference that
   overlaps a one-week manuscript remains in range with an overlap explanation;
   its year is never presented as a known January 1 date. Periods keep their full

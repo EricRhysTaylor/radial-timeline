@@ -89,20 +89,23 @@
     padding: var(--ert-pad-tight) var(--ert-pad-md); border-bottom: 1px solid var(--ert-panel-border);
 }
 .ert-ui.ert-time-reference-popover .ert-modal-header__bar { row-gap: var(--ert-gap-2xs); }
+/* A long readout wraps, as in the dialogs: the panel would cut it off. */
+.ert-ui.ert-time-reference-popover .ert-modal-header .ert-modal-context { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .ert-ui.ert-time-reference-popover > .ert-modal-container > .ert-modal-body { padding: 0; }
 .ert-ui.ert-time-reference-popover > .ert-modal-container > .ert-modal-footer { gap: var(--ert-gap-xs) var(--ert-gap-md); padding: var(--ert-pad-xs) var(--ert-pad-md); }
-.ert-ui .ert-time-reference-popover__row {
+/* Three classes, to outrank the wider side padding Obsidian gives every button on a tablet. */
+.ert-ui.ert-time-reference-popover .ert-time-reference-popover__row {
     background: transparent; box-shadow: none; text-align: start;
     display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: var(--ert-gap-2xs);
     width: 100%; height: auto; box-sizing: border-box; padding: var(--ert-gap-cozy) var(--ert-pad-md);
     border: 0; border-radius: 0; color: inherit; font: inherit; white-space: normal;
 }
-.ert-ui .ert-time-reference-popover__row + .ert-time-reference-popover__row { border-top: 1px solid var(--ert-panel-border); }
-.ert-ui button.ert-time-reference-popover__row { cursor: pointer; }
-.ert-ui button.ert-time-reference-popover__row:is(:hover, :focus-visible),
+.ert-ui.ert-time-reference-popover .ert-time-reference-popover__row + .ert-time-reference-popover__row { border-top: 1px solid var(--ert-panel-border); }
+.ert-ui.ert-time-reference-popover button.ert-time-reference-popover__row { cursor: pointer; }
+.ert-ui.ert-time-reference-popover button.ert-time-reference-popover__row:is(:hover, :focus-visible),
 .ert-time-reference-row.is-reference-selected { background: var(--background-modifier-hover); }
 /* The row in hand carries an accent edge, so the keyboard's place shows too. */
-.ert-ui button.ert-time-reference-popover__row:is(:hover, :focus-visible) { box-shadow: inset 2px 0 0 var(--interactive-accent); }
+.ert-ui.ert-time-reference-popover button.ert-time-reference-popover__row:is(:hover, :focus-visible) { box-shadow: inset 2px 0 0 var(--interactive-accent); }
 .ert-time-reference-popover__readout { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--ert-gap-md); }
 .ert-time-reference-popover__date {
     font-family: var(--font-monospace); font-size: var(--font-ui-smaller); font-weight: var(--font-semibold); font-variant-numeric: tabular-nums;

@@ -117,11 +117,13 @@ describe('time reference popover', () => {
         expect(referencePopoverContent('earlier', [row(ramsgate), row(ramsgateMention)], { clipped: false, planetCalendar: false }))
             .toMatchObject({ title: 'Jul – Aug 1811', context: 'Earlier · 2 references', datedRows: false });
     });
-    it('reads out the years a group covers, one year when they share it, and BCE dates in their own words', () => {
+    it('reads out the years a group covers, one year when they share it, with BCE years marked', () => {
         expect(referenceYears([jane, father, bingley])).toBe('1807 – 1812');
         expect(referenceYears([ramsgate, bingley])).toBe('1811');
         const troy = readTimeReferences([{ Label: 'Troy falls', When: '1184-06-14 BCE', Kind: 'mention' }], 'Odyssey/1.md').references;
-        expect(referenceYears([bingley, ...troy])).toBe('1184-06-14 BCE – 1811');
+        expect(referenceYears([bingley, ...troy])).toBe('1184 BCE – 1811');
+        const siege = readTimeReferences([{ Label: 'The siege', When: '1194-05-01 09:00 BCE', End: '1184-06-14 14:30 BCE', Kind: 'mention' }], 'Odyssey/1.md').references;
+        expect(referenceYears([...troy, ...siege])).toBe('1194 BCE – 1184 BCE');
         expect(referenceYears([])).toBe('');
     });
     it('heads a source circle\'s popover with its scene, and leaves the scene out of each row', () => {

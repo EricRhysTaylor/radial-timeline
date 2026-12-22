@@ -45,11 +45,14 @@ export function readableReferenceSpan(reference: TimeReference): string {
     return sameYear ? `${from.split(' ')[0]} – ${to}` : `${from} – ${to}`;
 }
 
-/** The years a group of references covers: 1865 – 1875, or one year when they share it. */
+/** The years a group of references covers: 1865 – 1875, 1184 BCE – 1811, or one year when they share it. */
 export function referenceYears(references: TimeReference[]): string {
     if (!references.length) return '';
     const dates = references.flatMap(reference => reference.end ? [reference.when, reference.end] : [reference.when]);
-    const year = (date: ReferenceDate): string => readableReferenceDate({ ...date, precision: 'year' });
+    const year = (date: ReferenceDate): string => {
+        const value = new Date(date.start).getUTCFullYear();
+        return value < 1 ? `${1 - value} BCE` : String(value); // there is no year 0: 0 is 1 BCE
+    };
     const from = year(dates.reduce((first, date) => date.start < first.start ? date : first));
     const to = year(dates.reduce((last, date) => date.end > last.end ? date : last));
     return from === to ? from : `${from} – ${to}`;
@@ -113,6 +116,11 @@ export class ReferencePopover {
     contains(target: EventTarget | null): boolean {
         const view = this.doc.defaultView;
         return !!this.el && !!view && target instanceof view.Node && this.el.contains(target);
+    }
+
+    /** Whether it stands open, waiting for a choice, from this marker. */
+    openedFrom(marker: Element): boolean {
+        return this.pinned && this.anchor === marker;
     }
 
     show(content: ReferencePopoverContent, anchor: Element, center: { x: number; y: number }, radius: number, choose?: (reference: TimeReference) => void,

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import postcss from 'postcss';
 import { describe, expect, it } from 'vitest';
-import { bundleFiles, cascade, cascadeNode, modalChain } from '../../tests/helpers/cssCascade';
+import { bundleFiles, cascade, cascadeNode, modalChain, specificity } from '../../tests/helpers/cssCascade';
 
 const settings = [
     cascadeNode('html'),
@@ -1765,6 +1765,17 @@ describe('Instrument Panel scope and page previews', () => {
             expect(cascade([...panel, body, row, cascadeNode('div', 'ert-time-reference-popover__passage')], ['-webkit-line-clamp']).won)
                 .toEqual({ '-webkit-line-clamp': '2' });
         }
+    });
+
+    it('lines a time-reference row up with its title bar on a tablet, and wraps a long readout', () => {
+        const css = readFileSync(resolve(process.cwd(), 'src/styles/time-references.css'), 'utf8');
+        const selector = css.match(/([^}/]+)\{[^}]*padding: var\(--ert-gap-cozy\) var\(--ert-pad-md\)/)![1].trim();
+        // Obsidian's own tablet rule, .is-tablet button:not(.clickable-icon), sets a wider side padding.
+        expect(specificity(selector)[1]).toBeGreaterThan(specificity('.is-tablet button:not(.clickable-icon)')[1]);
+        const header = [cascadeNode('div', 'ert-ui', 'ert-time-reference-popover'), cascadeNode('div', 'ert-modal-container'), cascadeNode('div', 'ert-modal-header')];
+        expect(cascade(header, ['padding']).won.padding).toBe('var(--ert-pad-tight) var(--ert-pad-md)');
+        expect(cascade([...header, cascadeNode('span', 'ert-modal-context')], ['white-space', 'overflow-wrap']).won)
+            .toEqual({ 'white-space': 'normal', 'overflow-wrap': 'anywhere' });
     });
 
     it('steps an unrelated scene\'s painted title back as far as its number square while a reference is shown', () => {

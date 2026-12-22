@@ -6,6 +6,7 @@ import { onReferenceSelection, hoverTimeReference, pinTimeReference, currentRefe
 import { readTimeReferences, type TimeReference } from './model';
 import { ReferencePopover, referencePopoverContent, sourcePopoverContent } from './popover';
 import { referenceSceneMatches } from './sceneMatches';
+import { isTouchClick } from '../../view/interactions/touchTap';
 
 export function setupTimeReferenceInteractions(view: RadialTimelineView, svg: SVGSVGElement): void {
     const references = new Map<string, TimeReference>();
@@ -175,17 +176,19 @@ export function setupTimeReferenceInteractions(view: RadialTimelineView, svg: SV
             hideTimer = win.setTimeout(hidePreview, 250);
         } else hoverTimeReference(null);
     });
-    const activate = (group: Element): void => {
+    const activate = (group: Element, byFinger = false): void => {
         const choices = choicesOf(group);
         const open = (reference: TimeReference): void => { pinTimeReference({ path: reference.path, key: reference.key }); void openTimeReference(view.plugin, reference, group); };
-        if (choices.length === 1) { popover.hide(); open(choices[0]); }
+        // A finger has no hover: its first tap shows a lone reference, and a tap on the reference or its marker opens it.
+        const reads = byFinger && !popover.openedFrom(group);
+        if (choices.length === 1 && !reads) { popover.hide(); open(choices[0]); }
         // A group's references, to choose one: the same popover, with each reference a button.
         else showPopover(group, open);
     };
     view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'click', (event: Event) => {
         const group = groupOf(event.target);
         if (!group) { hoverTimeReference(null); pinTimeReference(null); popover.hide(); return; }
-        event.stopPropagation(); activate(group);
+        event.stopPropagation(); activate(group, isTouchClick(event));
     });
     view.renderScope.registerDomEvent(doc as unknown as HTMLElement, 'pointerdown', (event: Event) => {
         if (popover.pinned && !popover.contains(event.target) && !groupOf(event.target)) { popover.hide(); hoverTimeReference(null); }

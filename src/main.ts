@@ -1934,8 +1934,7 @@ export default class RadialTimelinePlugin extends Plugin {
         }
         // As the file holds it: loading may change the object.
         const arrivedJson = persistedJson(read.data);
-        const baseJson = this.settingsFileHistory.baseOf(fileDate, ownPersisted);
-        const base = baseJson === null ? null : plainCopy(JSON.parse(baseJson));
+        const base = this.settingsFileHistory.baseOf(read.data, fileDate, ownPersisted);
         const arriving = source === 'restore' ? read.data : mergeSettings(base, plainCopy(this.settingsForFile()), plainCopy(read.data));
         const keptOwn = source === 'another-computer' && changesAuthorSettings(arrivedJson, arriving);
         const liveBefore = JSON.stringify(live);

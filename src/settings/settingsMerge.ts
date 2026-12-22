@@ -88,6 +88,18 @@ function mergeValue(base: unknown, ours: unknown, theirs: unknown, path: string)
     return theirs;
 }
 
+/** How many single settings differ between two files. Items with ids are matched by id, not place. */
+export function countChanges(a: unknown, b: unknown): number {
+    if (same(a, b)) return 0;
+    const [aItems, bItems] = [itemsById(a), itemsById(b)];
+    if (aItems && bItems) return countRecordChanges(Object.fromEntries(aItems), Object.fromEntries(bItems));
+    return isRecord(a) && isRecord(b) ? countRecordChanges(a, b) : 1;
+}
+
+function countRecordChanges(a: SettingsRecord, b: SettingsRecord): number {
+    return [...new Set([...Object.keys(a), ...Object.keys(b)])].reduce((sum, key) => sum + countChanges(own(a, key), own(b, key)), 0);
+}
+
 /**
  * This computer's settings and the arriving file's, as one. `base` is data.json as this computer last wrote or
  * loaded it; null when it never held one, and then every arriving value wins.

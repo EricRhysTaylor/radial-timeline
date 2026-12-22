@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mergeSettings } from './settingsMerge';
+import { countChanges, mergeSettings } from './settingsMerge';
 
 const book = (id: string, title: string, more: Record<string, unknown> = {}) => ({ id, title, ...more });
 
@@ -68,5 +68,15 @@ describe('two computers’ changes to one settings file', () => {
         const theirs = JSON.parse('{"dominantSubplots":{"constructor":"x","__proto__":"y"}}') as Record<string, unknown>;
         const merged = mergeSettings({ dominantSubplots: {} }, { dominantSubplots: { toString: 'z' } }, theirs);
         expect(JSON.parse(JSON.stringify(merged))).toEqual(JSON.parse('{"dominantSubplots":{"constructor":"x","__proto__":"y","toString":"z"}}'));
+    });
+});
+
+describe('how far apart two files are', () => {
+    it('counts single settings, and matches items by id', () => {
+        const books = [{ id: 'a', title: 'A', words: 1 }, { id: 'b', title: 'B', words: 2 }];
+        expect(countChanges({ books }, { books: [...books].reverse() })).toBe(0);
+        expect(countChanges({ books, mode: 1 }, { books: [books[0], { id: 'b', title: 'C', words: 3 }], mode: 2 })).toBe(3);
+        expect(countChanges({ books }, { books: [books[0]], extra: {} })).toBe(2);
+        expect(countChanges({ list: [1, 2, 3] }, { list: [1] })).toBe(1);
     });
 });

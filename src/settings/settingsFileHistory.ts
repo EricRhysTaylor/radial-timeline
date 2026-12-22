@@ -8,8 +8,12 @@
  * Another computer can save its settings before it has seen this one's latest
  * save. Compared with that save, its file seems to undo it. Compared with the
  * file from before, only its own change shows. Sync keeps the date a file had
- * on the computer that wrote it, so the date tells which saves it can have seen.
+ * on the computer that wrote it, so the date tells which saves it may not have
+ * seen. Of the files from before those saves, and the latest one, it grew from
+ * the one it differs least from.
  */
+
+import { countChanges } from './settingsMerge';
 
 /** How long Sync needs, at the least, to carry a save to another computer and that one's answer to be written. */
 const SEEN_ELSEWHERE_AFTER_MS = 5_000;
@@ -18,7 +22,7 @@ const SEEN_ELSEWHERE_AFTER_MS = 5_000;
 const REMEMBERED_SAVES = 20;
 
 export class SettingsFileHistory {
-    /** What each recent save replaced, oldest first. A file dated before `seenFrom` was made without that save. */
+    /** What each recent save replaced, oldest first. A file dated before `seenFrom` may have been made without that save. */
     private replaced: Array<{ json: string; seenFrom: number }> = [];
 
     /** This computer wrote data.json at `now`, over a file that held `before`. */
@@ -33,8 +37,16 @@ export class SettingsFileHistory {
         this.replaced = [];
     }
 
-    /** The file that one dated `mtime` grew from; `latest` is data.json as this computer last wrote or loaded it. */
-    baseOf(mtime: number, latest: string | null): string | null {
-        return this.replaced.find(save => mtime < save.seenFrom)?.json ?? latest;
+    /** The file that `arriving`, dated `mtime`, grew from; `latest` is data.json as this computer last wrote or loaded it. */
+    baseOf(arriving: Record<string, unknown>, mtime: number, latest: string | null): Record<string, unknown> | null {
+        const earlier = this.replaced.filter(save => mtime < save.seenFrom).map(save => save.json);
+        let closest: { file: Record<string, unknown>; changes: number } | null = null;
+        // Equally close: the older one, which keeps more of what was changed here.
+        for (const json of latest === null ? earlier : [...earlier, latest]) {
+            const file = JSON.parse(json) as Record<string, unknown>; // SAFE: persistedJson wrote this text from a settings object
+            const changes = countChanges(file, arriving);
+            if (!closest || changes < closest.changes) closest = { file, changes };
+        }
+        return closest?.file ?? null;
     }
 }

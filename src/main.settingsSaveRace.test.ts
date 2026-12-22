@@ -228,6 +228,21 @@ describe('Sync brings another computer’s settings while this one saves', () =>
         }
     });
 
+    it('keeps both when the other computer saw one of two quick saves here', async () => {
+        const { vault, plugin } = await openVault();
+        plugin.settings.sceneOpenDestination = 'current';
+        plugin.settings.books[0].title = 'First, named here';
+        await plugin.saveSettings();
+        const from = vault.read();
+        plugin.settings.books[0].title = 'First, named again here';
+        await plugin.saveSettings();
+        await vault.syncBrings(data => { data.books[1].title = 'Second, renamed on the laptop'; }, { from });
+        await plugin.onExternalSettingsChange();
+        for (const settings of [vault.read(), plugin.settings]) {
+            expect(titles(settings)).toEqual(['First, named again here', 'Second, renamed on the laptop']);
+        }
+    });
+
     it('takes a setting the other computer changed back after it saw this one’s save', async () => {
         const { vault, plugin } = await openVault();
         const from = vault.read();

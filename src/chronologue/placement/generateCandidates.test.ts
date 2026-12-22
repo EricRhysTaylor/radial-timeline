@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { generateCandidates } from './generateCandidates';
 import type { PlacementInterval } from './types';
 import { createMarsPlanetaryProfile } from '../../utils/planetaryMars';
-import { FLOATING_ZONE } from '../../utils/timeZones';
+import { clockDate, parseWhenMoment } from '../../utils/date';
+import { FLOATING_ZONE, momentToWallClock, parseTimeZoneName } from '../../utils/timeZones';
 import { worldClockAt } from '../../utils/worldClock';
 
 function interval(lowerIso: string, upperIso: string): PlacementInterval {
@@ -139,5 +140,54 @@ describe('generateCandidates', () => {
         expect([after.localHours, after.localMinutes]).toEqual([before.localHours, before.localMinutes]);
         expect(keep.moment).toBeGreaterThan(bounds.lowerMs);
         expect(keep.moment).toBeLessThan(bounds.upperMs);
+    });
+});
+
+// Before standard time (1883 in the United States) a town kept its own mean time: New York ran
+// 4 h 56 min 2 s behind Greenwich. A whole minute on London's clock is not a whole minute there.
+describe('the same time for a scene whose clock is odd seconds from the home clock', () => {
+    const london = parseTimeZoneName('Europe/London')!;
+
+    it.each([
+        ['America/New_York', [0, 56]],
+        ['America/Los_Angeles', [3, 52]],
+    ])('keeps the minute of a %s scene dated 1875', (zoneName, homeClock) => {
+        const zone = parseTimeZoneName(zoneName)!;
+        const clock = { zone, home: london, away: true };
+        const scene = parseWhenMoment('1875-02-13 20:00', zone)!;
+        const bounds: PlacementInterval = {
+            lowerMs: parseWhenMoment('1875-02-22 10:00', zone)!,
+            upperMs: parseWhenMoment('1875-05-01 18:30', zone)!,
+            lowerNeighbor: null,
+            upperNeighbor: null,
+            usesMoments: true,
+        };
+        const homeWhen = clockDate(momentToWallClock(scene, london))!;
+
+        const keep = generateCandidates(bounds, homeWhen, null, clock, scene).find(c => c.id === 'keep-time')!;
+
+        expect(keep.label).toBe('Same time, next day');
+        expect(keep.storedWhen).toBe('1875-02-22 20:00');
+        expect(keep.moment).toBe(parseWhenMoment('1875-02-22 20:00', zone));
+        // Ten hours after the 10:00 scene before it, and the home clock reads the minute it read before.
+        expect(keep.moment! - bounds.lowerMs).toBe(10 * 60 * 60 * 1000);
+        expect([keep.when.getHours(), keep.when.getMinutes()]).toEqual(homeClock);
+        expect([homeWhen.getHours(), homeWhen.getMinutes()]).toEqual(homeClock);
+    });
+
+    it('still keeps the minute of a modern scene away from home', () => {
+        const zone = parseTimeZoneName('America/New_York')!;
+        const clock = { zone, home: london, away: true };
+        const scene = parseWhenMoment('2024-02-13 20:00', zone)!;
+        const bounds: PlacementInterval = {
+            lowerMs: parseWhenMoment('2024-02-22 10:00', zone)!,
+            upperMs: parseWhenMoment('2024-05-01 18:30', zone)!,
+            lowerNeighbor: null,
+            upperNeighbor: null,
+            usesMoments: true,
+        };
+        const keep = generateCandidates(bounds, clockDate(momentToWallClock(scene, london))!, null, clock, scene)
+            .find(c => c.id === 'keep-time')!;
+        expect(keep.storedWhen).toBe('2024-02-22 20:00');
     });
 });

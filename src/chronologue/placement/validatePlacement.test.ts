@@ -1,4 +1,5 @@
 import { parseTimeZoneName } from '../../utils/timeZones';
+import { parseWhenMoment } from '../../utils/date';
 import { describe, it, expect } from 'vitest';
 import { validatePlacement } from './validatePlacement';
 import type { PlacementInterval, PlacementNeighbor } from './types';
@@ -178,6 +179,35 @@ describe('placement across daylight-saving transitions', () => {
         const moment = Date.parse('2026-11-01T07:35:00Z');
         expect(validatePlacement(moment, interval, null, { zone: rome, home: chicago, away: true }))
             .toMatchObject({ kind: 'ok', storedWhen: '2026-11-01 08:35', moment });
+    });
+
+    // In 1875 New York's clock ran 4 h 56 min 2 s behind London's, so 12:56 AM in London is 7:59:58 PM there.
+    it('stores the minute an author picks on the home clock for a scene odd seconds away', () => {
+        const london = parseTimeZoneName('Europe/London')!;
+        const newYork = parseTimeZoneName('America/New_York')!;
+        const interval = {
+            lowerMs: parseWhenMoment('1875-02-22 10:00', newYork)!,
+            upperMs: parseWhenMoment('1875-05-01 18:30', newYork)!,
+            lowerNeighbor: null, upperNeighbor: null, usesMoments: true,
+        };
+        const clock = { zone: newYork, home: london, away: true };
+        const result = validatePlacement(parseWhenMoment('1875-02-23 00:56', london), interval, null, clock);
+        expect(result).toMatchObject({ kind: 'ok', storedWhen: '1875-02-22 20:00' });
+        if (result.kind !== 'ok') return;
+        expect([result.when.getHours(), result.when.getMinutes()]).toEqual([0, 56]);
+        // A minute after the scene before it reads on the home clock is a minute after it, not the same time.
+        expect(validatePlacement(parseWhenMoment('1875-02-22 14:57', london), interval, null, clock))
+            .toMatchObject({ kind: 'ok', storedWhen: '1875-02-22 10:01' });
+        expect(validatePlacement(parseWhenMoment('1875-02-22 14:56', london), interval, null, clock))
+            .toMatchObject({ kind: 'rejected', reason: 'outside_bounds' });
+    });
+
+    it('drops the seconds of a moment on clocks whole minutes apart, as before', () => {
+        const lowerMs = Date.parse('2024-03-05T08:00:00Z');
+        const upperMs = Date.parse('2024-03-05T18:00:00Z');
+        const interval = { lowerMs, upperMs, lowerNeighbor: null, upperNeighbor: null, usesMoments: true };
+        expect(validatePlacement(Date.parse('2024-03-05T12:00:45Z'), interval, null, { zone: rome, home: chicago, away: true }))
+            .toMatchObject({ kind: 'ok', storedWhen: '2024-03-05 13:00', moment: Date.parse('2024-03-05T12:00:00Z') });
     });
 
     it('rejects the second occurrence of a local time the When format cannot distinguish', () => {

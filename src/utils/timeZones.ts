@@ -255,6 +255,19 @@ export function zoneOffsetMs(zone: StoryZone, epochMs: number): number {
     }
 }
 
+const MINUTE_MS = 60 * 1000;
+
+/**
+ * The moment a zone's clock last turned a whole minute, at or before a moment.
+ * Two zones turn their minutes together only when they are whole minutes apart.
+ * Before standard time a town kept its own mean time: in 1875 New York ran
+ * 4 h 56 min 2 s behind Greenwich, so its minutes turn 2 seconds after London's.
+ */
+export function minuteStart(epochMs: number, zone: StoryZone): number {
+    const past = (epochMs + zoneOffsetMs(zone, epochMs)) % MINUTE_MS;
+    return epochMs - (past < 0 ? past + MINUTE_MS : past);
+}
+
 /**
  * The real moment a zone's clock reads `wall`.
  *

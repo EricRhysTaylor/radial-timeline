@@ -14,7 +14,7 @@
  */
 
 import { clockDate, formatWhenClock, formatWhenForYaml, parseWhenField, parseWhenMoment } from '../../utils/date';
-import { FLOATING_ZONE, momentToWallClock } from '../../utils/timeZones';
+import { FLOATING_ZONE, minuteStart, momentToWallClock, type StoryZone } from '../../utils/timeZones';
 import { showsHomeClock, type ZoneReading } from '../../utils/sceneClock';
 import { t } from '../../i18n';
 import type { OverlapWarning, PlacementInterval, PlacementVerdict } from './types';
@@ -23,7 +23,8 @@ import type { OverlapWarning, PlacementInterval, PlacementVerdict } from './type
  * Minimum interval width. Two minutes guarantees at least one whole minute
  * strictly between the bounds once seconds are truncated.
  */
-export const MIN_INTERVAL_MS = 2 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+export const MIN_INTERVAL_MS = 2 * MINUTE_MS;
 
 /**
  * Validate a candidate timestamp against the drop interval.
@@ -56,11 +57,11 @@ export function validatePlacement(
 
     // Round-trip through the stored form. This is the whole point of the check.
     const zone = clock?.zone ?? FLOATING_ZONE;
-    const wall = typeof candidate === 'number' ? momentToWallClock(candidate, zone) : null;
+    const shownZone = showsHomeClock(clock) ? clock!.home : zone;
+    const wall = typeof candidate === 'number' ? momentToWallClock(storedMinute(candidate, zone, shownZone), zone) : null;
     const storedWhen = candidate instanceof Date ? formatWhenForYaml(candidate) : formatWhenClock(wall!, 'minute');
     const moment = wall ? parseWhenMoment(storedWhen, zone) : null;
-    const readBack = moment === null ? parseWhenField(storedWhen)
-        : clockDate(momentToWallClock(moment, showsHomeClock(clock) ? clock!.home : zone));
+    const readBack = moment === null ? parseWhenField(storedWhen) : clockDate(momentToWallClock(moment, shownZone));
     // A repeated wall time parses to its first occurrence. Refuse to present
     // the second occurrence as a choice when When cannot store it.
     if (!readBack || (typeof candidate === 'number' && (moment === null || Math.abs(moment - candidate) >= 60000))) {
@@ -87,6 +88,24 @@ export function validatePlacement(
         ...(moment !== null ? { moment } : {}),
         overlapWarning: detectOverlap(storedMs, interval, draggedDurationMs)
     };
+}
+
+/**
+ * The moment a When stores for a moment picked in the window.
+ *
+ * The window shows whole minutes on one clock (`shownZone`: the book's home
+ * clock, or the scene's own in a book with no home). A When holds whole minutes
+ * on the scene's own clock (`zone`). The stored minute is the scene's whole
+ * minute inside the minute the window shows, so the window reads the minute the
+ * author picked. Clocks whole minutes apart turn together, and this is the
+ * picked minute with its seconds dropped. Clocks odd seconds apart (New York
+ * and London before 1883) do not: dropping the seconds on the scene's clock
+ * lands in the shown clock's minute before.
+ */
+function storedMinute(candidate: number, zone: StoryZone, shownZone: StoryZone): number {
+    const shown = minuteStart(candidate, shownZone);
+    const own = minuteStart(shown, zone);
+    return own === shown ? shown : own + MINUTE_MS;
 }
 
 function describeOutOfBounds(storedMs: number, interval: PlacementInterval): string {

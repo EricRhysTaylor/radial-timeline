@@ -805,8 +805,9 @@
   width: 0.45em;
   height: 0.75em;
   border-radius: 0.09em;
-  /* The transparent corner gives the tiny page its folded edge. */
-  background: linear-gradient(45deg, var(--ert-pulse-ink) 86%, transparent 86%);
+  /* The transparent corner gives the tiny page its folded edge. The two stops
+     sit 0.7px apart so the edge is smooth: one hard stop draws it as steps. */
+  background: linear-gradient(45deg, var(--ert-pulse-ink) calc(86% - 0.35px), transparent calc(86% + 0.35px));
   opacity: 0.27;
 }
 .ert-pulse-pages > .is-active {

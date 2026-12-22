@@ -13,14 +13,30 @@
  * - a list whose items have ids (books, worlds, saved beat systems, writing
  *   sessions) is merged item by item;
  * - an item changed on one side and removed on the other stays;
- * - a running writing session belongs to the computer it runs on (mergeRunningSession);
+ * - of the running writing session, the copy with the latest activity stands (mergeRunningSession);
  * - the same setting changed on both sides takes the arriving value. The
  *   caller keeps a copy of this computer's settings and tells the author
  *   (main.ts, loadSettingsFromAnotherComputer).
  */
 
 import { canonicalJson } from './externalSettingsChange';
-import { joinSavedBy, savedByOf } from './settingsFileHistory';
+
+/** Which saves a settings file includes: for each computer, the number of its last one (settingsFileHistory.ts). */
+export type SavedBy = Record<string, number>;
+
+/** The saves a settings file includes. A file from before `savedBy` includes none. */
+export function savedByOf(data: Record<string, unknown>): SavedBy {
+    const saved = data.savedBy;
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return {};
+    return Object.fromEntries(Object.entries(saved).filter((entry): entry is [string, number] => Number.isSafeInteger(entry[1])));
+}
+
+/** Both files' saves together. */
+export function joinSavedBy(a: SavedBy, b: SavedBy): SavedBy {
+    const joined = new Map(Object.entries(a));
+    for (const [computer, count] of Object.entries(b)) joined.set(computer, Math.max(count, joined.get(computer) ?? 0));
+    return Object.fromEntries(joined);
+}
 
 type SettingsRecord = Record<string, unknown>;
 
@@ -106,29 +122,46 @@ const valueAt = (settings: SettingsRecord, path: string): unknown =>
 /** `settings` with another value at `path`. The settings it was made from stay as they are. */
 function withValueAt(settings: SettingsRecord, [key, ...rest]: string[], value: unknown): SettingsRecord {
     const inner = own(settings, key);
+    if (value === undefined && (rest.length ? !isRecord(inner) : inner === undefined)) return settings;
     const next = rest.length ? withValueAt(isRecord(inner) ? inner : {}, rest, value) : value;
     const { [key]: _old, ...others } = settings;
     return next === undefined ? others : { ...settings, [key]: next };
 }
 
+/** When the author last did something in a session: wrote, resumed it, or paused it by hand. */
+const lastActivity = (session: SettingsRecord): number => Math.max(0, ...[
+    session.startedAt, session.lastResumedAt, session.lastActivityAt, session.idleAuto ? undefined : session.pausedAt,
+].map(time => (typeof time === 'string' && Date.parse(time)) || 0));
+
 /**
- * The writing session that is running. It belongs to the computer it runs on (`runsOn`): only there can it end, and
- * another one never takes its place. A session among the finished records never runs again.
+ * The writing session that is running. Every computer shows it and keeps noting its time, and one that heard nothing
+ * for a while pauses its copy, so the copy with the latest activity stands, whole. A session among the finished
+ * records never runs again.
  */
-function mergeRunningSession(base: unknown, ours: unknown, theirs: unknown, finished: ReadonlySet<unknown>, computer: string): unknown {
-    const before = isRecord(base) ? base : undefined;
+function mergeRunningSession(base: unknown, ours: unknown, theirs: unknown, finished: ReadonlySet<unknown>): unknown {
+    const before = isRecord(base) ? base.id : undefined;
     const running = (session: unknown) => isRecord(session) && !finished.has(session.id) ? session : undefined;
     const [here, there] = [running(ours), running(theirs)];
-    if (here && there && here.id === there.id) {
-        const from = before && before.id === here.id ? before : {};
-        // Both computers show the session and note its time. What the one it runs on noted stands.
-        return here.runsOn === computer ? mergeRecords(from, there, here) : mergeRecords(from, here, there);
+    if (here?.id !== there?.id) {
+        // Started, ended or discarded on one side only.
+        if (here?.id === before) return there;
+        if (there?.id === before) return here;
     }
-    if (here?.runsOn === computer) return here;
-    if (before?.id === here?.id) return there;
-    if (before?.id === there?.id) return here;
-    return there ?? here;
+    if (!here || !there) return here ?? there;
+    const later = lastActivity(here) - lastActivity(there);
+    // The same activity, and one copy has been paused since.
+    return later > 0 || (later === 0 && here.pausedAt !== undefined && there.pausedAt === undefined) ? here : there;
 }
+
+/** The same session is running in both settings, or none, and it is paused in both or in neither. */
+export function sameRunningSession(a: SettingsRecord, b: SettingsRecord): boolean {
+    const [x, y] = [a, b].map(settings => ['id', 'pausedAt'].map(key => valueAt(settings, `writingSessions.active.${key}`)));
+    return same(x, y);
+}
+
+/** The Local server the settings name, in the old field or the new ones. */
+const localServer = (settings: SettingsRecord): unknown[] =>
+    ['localBaseUrl', 'aiSettings.localLlm.backend', 'aiSettings.localLlm.baseUrl'].map(path => valueAt(settings, path));
 
 /**
  * `current` as data.json would hold it, had loading changed nothing. Loading tidies some settings (an older format,
@@ -154,10 +187,9 @@ export function asStored(loaded: unknown, current: unknown, stored: unknown): un
 
 /**
  * This computer's settings and the arriving file's, as one. `base` is the data.json both grew from
- * (settingsFileHistory.ts); null when it isn't known, and then every arriving value wins. `computer` is this one's
- * name in `savedBy`.
+ * (settingsFileHistory.ts); null when it isn't known, and then every arriving value wins.
  */
-export function mergeSettings(base: SettingsRecord | null, ours: SettingsRecord, theirs: SettingsRecord, computer: string): SettingsRecord {
+export function mergeSettings(base: SettingsRecord | null, ours: SettingsRecord, theirs: SettingsRecord): SettingsRecord {
     const from = base ?? {};
     let merged = mergeRecords(from, ours, theirs);
     for (const together of KEPT_TOGETHER) {
@@ -165,11 +197,13 @@ export function mergeSettings(base: SettingsRecord | null, ours: SettingsRecord,
         if (!changed(ours) || !changed(theirs) || together.every(path => valueAt(theirs, path) === undefined)) continue;
         for (const path of together) merged = withValueAt(merged, path.split('.'), valueAt(theirs, path));
     }
+    // The old key field goes with its server too.
+    if (!same(localServer(merged), localServer(ours))) merged = withValueAt(merged, ['localApiKey'], theirs.localApiKey);
     if (ours.savedBy !== undefined || theirs.savedBy !== undefined) merged.savedBy = joinSavedBy(savedByOf(ours), savedByOf(theirs));
     const sessions = merged.writingSessions;
     if (isRecord(sessions)) {
         const finished = new Set(Array.isArray(sessions.records) ? sessions.records.map((record: unknown) => isRecord(record) ? record.id : undefined) : []);
-        const active = mergeRunningSession(...[from, ours, theirs].map(side => valueAt(side, 'writingSessions.active')) as [unknown, unknown, unknown], finished, computer); // SAFE: three settings give three sessions
+        const active = mergeRunningSession(...[from, ours, theirs].map(side => valueAt(side, 'writingSessions.active')) as [unknown, unknown, unknown], finished); // SAFE: three settings give three sessions
         merged = withValueAt(merged, ['writingSessions', 'active'], active);
     }
     return merged;

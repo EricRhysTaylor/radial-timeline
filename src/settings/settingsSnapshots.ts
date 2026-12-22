@@ -22,9 +22,11 @@
  * - a copy by hand (Back up settings) and a copy taken before each restore.
  *   The author made those, so they are never removed.
  *
- * Every copy is of the file on disk (or what this computer last wrote to it),
+ * A daily copy is of the file on disk (or what this computer last wrote to it),
  * never of the settings in memory: while saving is held those are defaults, and
- * a copy of them would push good copies out of the seven.
+ * a copy of them would push good copies out of the seven. A copy from before
+ * another computer's settings holds memory, with a change not saved yet, and is
+ * never taken while saving is held.
  *
  * A restore keeps the current Community settings and writing sessions. Those
  * are records of what happened (the connection, what was sent, sessions

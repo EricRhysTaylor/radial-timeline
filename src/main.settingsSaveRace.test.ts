@@ -408,7 +408,7 @@ describe('Sync brings another computer’s settings while this one saves', () =>
         await plugin.saveSettings();
         const backup = vault.files.get(DATA)!;
         plugin.settings.books[0].title = 'The mistake';
-        plugin.settings.writingSessions!.active = { id: 's', runsOn: 'here' } as never; // SAFE: only these are read
+        plugin.settings.writingSessions!.active = { id: 's' } as never; // SAFE: only these are read
         await plugin.saveSettings();
         const { here } = vault.read().savedBy;
         vault.files.set(DATA, backup);
@@ -420,6 +420,29 @@ describe('Sync brings another computer’s settings while this one saves', () =>
         // It is a new save, so the other computers take it; the running session goes on, as after Restore settings.
         expect(vault.read()).toMatchObject({ savedBy: { here: here + 1 }, writingSessions: { active: { id: 's' } } });
         expect(titles(vault.read())[0]).toBe('Before the mistake');
+    });
+
+    it('loads an earlier data.json without books, and makes none', async () => {
+        const { vault, plugin } = await openVault({ ...twoBooks(), books: [], activeBookId: undefined, sourcePath: '' });
+        await plugin.saveSettings();
+        const backup = vault.files.get(DATA)!;
+        plugin.settings.books.push({ id: 'book-1', title: 'First', sourceFolder: 'Book' });
+        plugin.settings.activeBookId = 'book-1';
+        await plugin.saveSettings();
+        vault.files.set(DATA, backup);
+        await plugin.onExternalSettingsChange();
+        expect(plugin.settings.books).toEqual([]);
+        expect(vault.read().books).toEqual([]);
+    });
+
+    it('writes a paused session back at once when the other computer’s file lacks it', async () => {
+        const { vault, plugin } = await openVault();
+        const from = vault.read();
+        plugin.settings.writingSessions!.active = { id: 's', startedAt: '2026-12-21T09:00:00Z', pausedAt: '2026-12-21T09:30:00Z' } as never; // SAFE: only these are read
+        await plugin.saveSettings();
+        await vault.syncBrings(data => { data.sceneOpenDestination = 'current'; }, { from });
+        await plugin.onExternalSettingsChange();
+        expect(vault.read()).toMatchObject({ sceneOpenDestination: 'current', writingSessions: { active: { id: 's' } } });
     });
 
     it('never counts two saves with one number, though an earlier data.json is put back while Obsidian is closed', async () => {
@@ -664,6 +687,106 @@ describe('an ordinary save', () => {
     });
 });
 
+describe('two computers, with Sync bringing files late, out of step and unannounced', () => {
+    /** The same numbers each time, so a failure can be run again. */
+    const numbers = (seed: number) => () => {
+        seed = (seed * 1_664_525 + 1_013_904_223) % 4_294_967_296;
+        return seed / 4_294_967_296;
+    };
+    const RUNS = Number(process.env.SYNC_RUNS ?? 25);
+
+    it('a setting changed on one of them only ends as that one left it, on both', async () => {
+        for (let seed = 1; seed <= RUNS; seed++) {
+            const next = numbers(seed);
+            const pick = (count: number) => Math.floor(next() * count);
+            const start = twoBooks();
+            const sides = ['desktop', 'laptop'].map(name => {
+                const vault = makeVault(start);
+                return { name, vault, plugin: makePlugin(vault, {}, name), uploads: [] as string[], last: '' };
+            });
+            for (const side of sides) await side.plugin.loadSettings();
+            // Each changes its own book's title and its own setting, and adds books of its own.
+            const mine = [
+                { title: '', added: [] as string[] },
+                { title: '', added: [] as string[] },
+            ];
+            const story: string[] = [];
+            const upload = (i: number) => {
+                const text = sides[i].vault.files.get(DATA)!;
+                if (text === sides[i].last) return;
+                sides[i].last = text;
+                sides[i].uploads.push(text);
+            };
+            const bring = async (from: number) => {
+                const { uploads } = sides[from];
+                if (!uploads.length) return;
+                // Sync may skip versions, but never goes back.
+                const text = uploads.splice(0, 1 + pick(uploads.length)).pop()!;
+                const to = sides[1 - from];
+                to.vault.files.set(DATA, text);
+                to.last = text;
+                story.push(`${to.name} gets ${JSON.stringify(JSON.parse(text).savedBy)}`);
+                if (pick(3)) await to.plugin.onExternalSettingsChange();
+                upload(1 - from);
+            };
+            for (let step = 0; step < 30; step++) {
+                const i = pick(2);
+                const { plugin, name } = sides[i];
+                const action = pick(10);
+                if (action < 4) {
+                    mine[i].title = `${name} ${step}`;
+                    plugin.settings.books.find(book => book.id === `book-${i + 1}`)!.title = mine[i].title;
+                } else if (action === 4) {
+                    mine[i].added.push(`${name}-${step}`);
+                    plugin.settings.books.push({ id: `${name}-${step}`, title: name, sourceFolder: name });
+                } else {
+                    await bring(i);
+                    continue;
+                }
+                await plugin.saveSettings();
+                story.push(`${name} saves ${JSON.stringify(sides[i].vault.read().savedBy)}`);
+                if (pick(3)) upload(i);
+            }
+            // Sync catches up.
+            for (let turn = 0; turn < 12; turn++) {
+                for (const i of [0, 1]) {
+                    await sides[i].plugin.onExternalSettingsChange();
+                    await look(sides[i].plugin);
+                    upload(i);
+                    while (sides[i].uploads.length) await bring(i);
+                }
+            }
+            const told = `seed ${seed}: ${story.join('; ')}`;
+            for (const { vault } of sides) {
+                const { books } = vault.read() as { books: Array<{ id: string; title: string }> };
+                for (const i of [0, 1]) {
+                    if (mine[i].title) expect(books.find(book => book.id === `book-${i + 1}`)?.title, told).toBe(mine[i].title);
+                    expect(books.map(book => book.id), told).toEqual(expect.arrayContaining(mine[i].added));
+                }
+            }
+            // Books added on both at one moment can be in either order until the next save.
+            const [desktop, laptop] = sides.map(({ vault }) => (vault.read().books as Array<{ id: string }>).sort((x, y) => x.id < y.id ? -1 : 1));
+            expect(desktop, told).toEqual(laptop);
+        }
+    }, 120_000);
+});
+
+describe('a save that changes nothing on disk', () => {
+    it('fails, and is made once the disk takes it', async () => {
+        const { vault, plugin } = await openVault();
+        const before = vault.files.get(DATA)!;
+        plugin.settings.sceneOpenDestination = 'current';
+        vault.hooks.afterProcess = () => { vault.files.set(DATA, before); };
+        await expect(plugin.saveSettings()).rejects.toThrow(t('ui.main.settingsWriteNotConfirmed'));
+        expect(plugin.settings.sceneOpenDestination).toBe('current');
+        expect(notices).toEqual([t('ui.main.settingsSaveFailed', { reason: t('ui.main.settingsWriteNotConfirmed') })]);
+        vault.hooks.afterProcess = () => {};
+        await look(plugin);
+        expect(vault.read().sceneOpenDestination).toBe('current');
+        expect(syncCopies(vault)).toEqual([]);
+    });
+});
+
 describe('a data.json that stays damaged', () => {
     it('is written over with the settings in memory, which are whole', async () => {
         const { vault, plugin } = await openVault();
@@ -696,11 +819,17 @@ describe('a data.json that stays damaged', () => {
     it('is given time: Sync may still be writing it', async () => {
         const { vault, plugin } = await openVault();
         const from = vault.read();
-        vault.files.set(DATA, '{"books": [');
+        const cutShort = '{"books": [';
+        vault.files.set(DATA, cutShort);
         plugin.settings.sceneOpenDestination = 'current';
-        const saved = plugin.saveSettings();
-        await vault.syncBrings(data => { data.books[1].title = 'Second, renamed on the laptop'; }, { from });
-        await saved;
+        // Sync writes the rest once this save has looked at the file three times.
+        const seen: string[] = [];
+        vault.hooks.afterProcess = () => {
+            seen.push(vault.files.get(DATA)!);
+            if (seen.length === 3) void vault.syncBrings(data => { data.books[1].title = 'Second, renamed on the laptop'; }, { from });
+        };
+        await plugin.saveSettings();
+        expect(seen.slice(0, 3)).toEqual([cutShort, cutShort, cutShort]);
         expect(vault.read().sceneOpenDestination).toBe('current');
         expect(titles(vault.read())[1]).toBe('Second, renamed on the laptop');
     });

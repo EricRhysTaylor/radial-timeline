@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SettingsFileHistory, joinSavedBy, savedByOf } from './settingsFileHistory';
+import { SettingsFileHistory } from './settingsFileHistory';
 
 const file = (value: string, savedBy?: Record<string, number>) => ({ value, ...(savedBy ? { savedBy } : {}) });
 
@@ -50,10 +50,41 @@ describe('which data.json an arriving file grew from', () => {
         history.holds(JSON.stringify(file('launch')));
         for (let i = 1; i <= 2_000; i++) history.holds(JSON.stringify(saved(i, { id: 's', typedWords: i })));
         expect(history.baseOf({ savedBy: { there: 1 } })).toEqual(file('launch'));
-        expect(history.baseOf({ savedBy: { here: 900 } })).toEqual(saved(1, { id: 's', typedWords: 1 }));
-        // A pause is a file of its own.
-        history.holds(JSON.stringify(saved(2_001, { id: 's', typedWords: 9, pausedAt: 'noon' })));
-        expect(history.baseOf({ savedBy: { here: 2_001 } })).toEqual(saved(2_001, { id: 's', typedWords: 9, pausedAt: 'noon' }));
+        // Of the running session, only which one it is.
+        expect(history.baseOf({ savedBy: { here: 900 } })).toEqual(saved(1, { id: 's' }));
+    });
+
+    it('is both files, merged, when two saves crossed', () => {
+        const crossed = () => {
+            const history = new SettingsFileHistory();
+            const f = (title: string, other: number, savedBy: Record<string, number>) => ({ title, other, savedBy });
+            history.holds(JSON.stringify(f('', 0, { here: 1 })));
+            for (const [i, title] of ['N', 'No'].entries()) history.holds(JSON.stringify(f(title, 0, { here: i + 2 })));
+            // The other computer changed something else, before it saw "No".
+            history.holds(JSON.stringify(f('', 1, { here: 1, there: 1 })), false);
+            history.holds(JSON.stringify(f('Novel', 1, { here: 4, there: 1 })));
+            return history;
+        };
+        // It saw "No" then, and saved again.
+        expect(crossed().baseOf({ savedBy: { here: 3, there: 2 } })).toEqual({ title: 'No', other: 1, savedBy: { here: 3, there: 1 } });
+    });
+
+    it('is each computer’s own when both saved the same settings', () => {
+        const history = new SettingsFileHistory();
+        history.holds(JSON.stringify(file('Draft')));
+        history.holds(JSON.stringify(file('Novel', { here: 1 })));
+        history.holds(JSON.stringify(file('Novel', { there: 1 })));
+        history.holds(JSON.stringify(file('Revised', { here: 2, there: 1 })));
+        expect(history.baseOf(file('Novel', { there: 2 }))).toEqual(file('Novel', { there: 1 }));
+    });
+
+    it('is not known when one of the two files it grew from is forgotten', () => {
+        const history = new SettingsFileHistory();
+        history.holds(JSON.stringify(file('launch')));
+        for (let i = 1; i <= 600; i++) history.holds(JSON.stringify(file(`${i}`, { here: i })));
+        history.holds(JSON.stringify(file('theirs', { there: 1 })), false);
+        expect(history.baseOf(file('x', { here: 5, there: 1 }))).toBeNull();
+        expect(history.baseOf(file('x', { there: 1 }))).toEqual(file('theirs', { there: 1 }));
     });
 
     it('tells a file that was used here before, exactly, from one like it', () => {
@@ -65,11 +96,5 @@ describe('which data.json an arriving file grew from', () => {
         expect(history.held(JSON.stringify(file('first', { here: 1, there: 1 })))).toBe(false);
         // That one lacked a change of this computer's.
         expect(history.held(JSON.stringify(file('second', { here: 1, there: 1 })))).toBe(false);
-    });
-
-    it('reads only numbers, and joins two files’ saves', () => {
-        expect(savedByOf({ savedBy: { a: 1, b: 'x', c: null } })).toEqual({ a: 1 });
-        expect([savedByOf({}), savedByOf({ savedBy: [1] }), savedByOf({ savedBy: 'x' })]).toEqual([{}, {}, {}]);
-        expect(joinSavedBy({ a: 2, b: 1 }, { a: 1, c: 4 })).toEqual({ a: 2, b: 1, c: 4 });
     });
 });

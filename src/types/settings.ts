@@ -399,8 +399,6 @@ export interface WritingSessionDefaults {
 
 export interface ActiveWritingSession {
     id: string;
-    /** The computer it was started or last resumed on (`savedBy` has the same names). */
-    runsOn?: string;
     bookId?: string;
     bookTitle?: string;
     mode: WritingSessionMode;

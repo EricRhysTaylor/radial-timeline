@@ -72,8 +72,8 @@ import { keepDeskLampsOffFromSwitch } from './migrations/deskLampsOff';
 import { ensureBeatInThisBookTemplateField } from './utils/beatsTemplates';
 import { SettingsService } from './services/SettingsService';
 import { parseSettingsText, writeOverKnownSettings, type PersistedSettingsRead } from './settings/verifiedSave';
-import { asStored, mergeSettings } from './settings/settingsMerge';
-import { SettingsFileHistory, savedByOf } from './settings/settingsFileHistory';
+import { asStored, mergeSettings, sameRunningSession, savedByOf } from './settings/settingsMerge';
+import { SettingsFileHistory } from './settings/settingsFileHistory';
 import { DEFAULT_SETTINGS } from './settings/defaults';
 import { normalizeReadability } from './utils/readability';
 import { migrateSceneTemplates } from './utils/yamlTemplateNormalize';
@@ -1962,21 +1962,23 @@ export default class RadialTimelinePlugin extends Plugin {
             // settings from before the day's first change. One changed while the copy is written needs a new copy.
             for (let copied: string | null = null; ;) {
                 const own = this.settingsChangedHere();
-                arriving = putBack ? restoredSettings(plainCopy(read.data), own) : mergeSettings(base, own, plainCopy(read.data), this.settingsComputer());
+                arriving = putBack ? restoredSettings(plainCopy(read.data), own) : mergeSettings(base, own, plainCopy(read.data));
                 noticeable = changesAuthorSettings(persistedJson(own), arriving);
                 if (!noticeable || ownPersisted === null || (copied !== null && !changesAuthorSettings(copied, own))) break;
                 await this.snapshotSettingsBeforeSync(this.settingsForFile());
                 copied = persistedJson(own);
             }
         }
-        const keptOwn = source === 'another-computer' && (putBack || changesAuthorSettings(arrivedJson, arriving));
+        // A session kept here counts too: a paused one saves nothing by itself.
+        const keptOwn = source === 'another-computer'
+            && (putBack || changesAuthorSettings(arrivedJson, arriving) || !sameRunningSession(plainCopy(JSON.parse(arrivedJson)), arriving));
         const liveBefore = JSON.stringify(live);
         let changedMeanwhile: Record<string, unknown> | null = null;
         try {
             const stored = persistedJson(arriving);
             const incoming = withViewStateOf(live, arriving);
-            // A stale view folder would otherwise seed a new book in an empty restore.
-            if (source === 'restore' && Array.isArray(read.data.books) && !read.data.books.length) {
+            // This computer's view folder would otherwise seed a new book where there are none.
+            if (Array.isArray(arriving.books) && !arriving.books.length) {
                 incoming.sourcePath = '';
                 delete incoming.activeBookId;
             }
@@ -1992,7 +1994,7 @@ export default class RadialTimelinePlugin extends Plugin {
                 if (ownAiChoice !== undefined && !hasDesktopFeatures()) changedMeanwhile.enableAiSceneAnalysis = ownAiChoice;
             }
             const loaded = changedMeanwhile
-                ? mergeSettings(plainCopy(JSON.parse(liveBefore)), plainCopy(live), plainCopy(this.settings), this.settingsComputer())
+                ? mergeSettings(plainCopy(JSON.parse(liveBefore)), plainCopy(live), plainCopy(this.settings))
                 : this.settings;
             this.settings = replaceSettingsInPlace(live, loaded as unknown as RadialTimelineSettings); // SAFE: a merge of two settings objects
         } catch (error) {
@@ -2179,6 +2181,7 @@ export default class RadialTimelinePlugin extends Plugin {
             wait: waitForSettingsFile,
         }, isNew);
         if (found) return found;
+        const before = this.lastPersistedJson;
         this.settingsFileHistory.holds(written);
         this.lastPersistedJson = written;
         this.settingsAsLoaded = null;
@@ -2188,10 +2191,13 @@ export default class RadialTimelinePlugin extends Plugin {
         // marks a file Sync wrote just after as seen, so that one is handed back here.
         for (let tries = 0; tries < 3; tries++) {
             const now = parseSettingsText(JSON.stringify(await this.loadData().catch(() => null) ?? null)); // SAFE: a file that can't be read is looked at again, then the save fails
-            if (now.kind === 'loaded') return isSameAsLastPersisted(written, now.data) ? null : now.data;
+            // The file from before is a write that did nothing, not an earlier file someone put back.
+            const notWritten = now.kind === 'loaded' && before !== written && isSameAsLastPersisted(before, now.data);
+            if (now.kind === 'loaded' && !notWritten) return isSameAsLastPersisted(written, now.data) ? null : now.data;
+            this.lastPersistedJson = notWritten ? before : written;
             await waitForSettingsFile();
         }
-        // It was written, and then something removed or damaged it.
+        // It wasn't written, or something removed or damaged it since.
         this.saveOwed = true;
         throw new Error(t('ui.main.settingsWriteNotConfirmed'));
     }
@@ -2204,7 +2210,8 @@ export default class RadialTimelinePlugin extends Plugin {
     private async lookAtSettingsFile(): Promise<void> {
         if (this.saveOwed) {
             this.saveOwed = false;
-            await this.saveSettings().catch(() => undefined); // SAFE: notifySaveFailure already told the author
+            // Once: while saving keeps failing, a Notice every minute would help nobody.
+            await this.saveSettings().catch(() => { this.saveOwed = false; }); // SAFE: notifySaveFailure already told the author
             this.mergeSaves = RadialTimelinePlugin.SAVE_MERGE_TRIES - 1;
         }
         try {
@@ -2219,8 +2226,8 @@ export default class RadialTimelinePlugin extends Plugin {
         }
     }
 
-    /** This computer's name in `savedBy`, and in a writing session that runs here. */
-    settingsComputer(): string {
+    /** This computer's name in `savedBy`. */
+    private settingsComputer(): string {
         const stored: unknown = this.app.loadLocalStorage(RadialTimelinePlugin.SETTINGS_COMPUTER_STORAGE);
         if (typeof stored === 'string' && stored) return stored;
         const name = window.crypto.randomUUID().slice(0, 8);

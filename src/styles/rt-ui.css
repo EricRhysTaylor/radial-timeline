@@ -7545,15 +7545,22 @@
 }
 
 /* Ordinary canvases mount only the key. Story Maps add navigation controls. */
-.ert-story-navigator { position: absolute; z-index: 10; left: var(--ert-pad-sm); top: var(--ert-pad-sm); display: flex; align-items: center; gap: var(--ert-gap-cozy); max-width: 236px; padding: var(--size-4-2) var(--ert-gap-cozy); border-radius: var(--radius-m); background: var(--background-secondary); }
+.ert-story-navigator { --ert-story-tab-width: 30px; --ert-story-tab-height: 18px; position: absolute; z-index: 10; left: var(--ert-pad-sm); top: var(--ert-pad-sm); display: flex; align-items: center; gap: var(--ert-gap-cozy); max-width: 236px; padding: var(--size-4-2) var(--ert-gap-cozy); border-radius: var(--radius-m); background: var(--background-secondary); }
 .ert-story-navigator.is-story-map { left: 50%; transform: translateX(-50%); width: min(600px, calc(100% - 2 * var(--ert-pad-sm))); max-width: none; flex-wrap: wrap; }
 .ert-story-navigator__key, .ert-story-navigator__fit { flex: none; }
 /* Keep the slider steady while long scene titles truncate during a drag. */
 .ert-story-navigator__label, .ert-story-navigator__review-text { font-size: var(--font-ui-smaller); }
 .ert-story-navigator__label { flex: 1 1 0; min-width: 0; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ert-story-navigator__slider { flex: 0 0 160px; min-width: 50px; }
+/* Obsidian's track is 6px. Its own offset (--slider-thumb-y) is for its own tab, which is taller on a tablet. */
 .ert-story-navigator input.ert-story-navigator__slider::-webkit-slider-thumb,
-.ert-story-navigator input.ert-story-navigator__slider:is(:hover, :active)::-webkit-slider-thumb { width: 30px; height: 18px; border-radius: 999px; top: var(--slider-thumb-y); }
+.ert-story-navigator input.ert-story-navigator__slider:is(:hover, :active)::-webkit-slider-thumb { width: var(--ert-story-tab-width); height: var(--ert-story-tab-height); border-radius: 999px; top: calc((6px - var(--ert-story-tab-height)) / 2); }
+/* For a finger: the slider reaches 44px tall inside the same bar, and only the track is painted. */
+.is-mobile .ert-story-navigator { --ert-story-tab-width: 36px; --ert-story-tab-height: 24px; }
+.is-mobile .ert-story-navigator input.ert-story-navigator__slider { height: 44px; margin-block: -17px; background: none; touch-action: none; }
+.is-mobile .ert-story-navigator input.ert-story-navigator__slider::-webkit-slider-runnable-track { height: 6px; border-radius: 6px; background: var(--slider-track-background); }
+.is-tablet .ert-story-navigator.is-story-map { width: min(700px, calc(100% - 2 * var(--ert-pad-sm))); }
+.is-tablet .ert-story-navigator__slider { flex-basis: 260px; }
 .ert-story-navigator__review.is-out-of-date { color: var(--text-accent); background: var(--background-modifier-hover); }
 .ert-story-navigator__review-text { margin-inline-start: var(--ert-gap-xs); }
 [class~="canvas-node"].ert-story-act-heading:not([class~="is-selected"]):not(:hover):not(:focus-within) > [class~="canvas-node-container"] { background: transparent; border-color: transparent; box-shadow: none; }

@@ -20,9 +20,11 @@ export interface ModelRequestProfile {
      * structured output uses output_config.format instead of a forced tool.
      */
     thinkingAlwaysOn?: boolean;
+    /** Served only to organizations with 30-day data retention (Anthropic Covered Models). */
+    requires30DayRetention?: boolean;
     /**
      * Thinking defaults ON when the `thinking` field is omitted (Claude
-     * Opus 5) but remains configurable — the adapter emits an explicit
+     * Haiku 5.5) but remains configurable — the adapter emits an explicit
      * thinking:{type:'disabled'} on non-thinking paths to preserve the
      * Opus 4.8 request contract (thinking off for structured output and
      * budget-less prose).
@@ -93,6 +95,7 @@ function constraintsToProfileOverride(constraints: ModelInfo['constraints']): Pa
     if (constraints.preferredOpenAiEndpoint !== undefined) override.preferredOpenAiEndpoint = constraints.preferredOpenAiEndpoint;
     if (constraints.supportsAdaptiveThinking !== undefined) override.supportsAdaptiveThinking = constraints.supportsAdaptiveThinking;
     if (constraints.thinkingAlwaysOn !== undefined) override.thinkingAlwaysOn = constraints.thinkingAlwaysOn;
+    if (constraints.requires30DayRetention !== undefined) override.requires30DayRetention = constraints.requires30DayRetention;
     if (constraints.thinkingDefaultsOn !== undefined) override.thinkingDefaultsOn = constraints.thinkingDefaultsOn;
     if (constraints.supportsExplicitCache !== undefined) override.supportsExplicitCache = constraints.supportsExplicitCache;
     if (constraints.supportsCacheWriteOptOut !== undefined) override.supportsCacheWriteOptOut = constraints.supportsCacheWriteOptOut;
@@ -173,8 +176,19 @@ export function modelUsesAlwaysOnThinking(
 }
 
 /**
+ * Whether the provider refuses this model to organizations with zero data
+ * retention. Declared per-model via ModelInfo.constraints.requires30DayRetention.
+ */
+export function modelRequires30DayRetention(
+    provider: Exclude<AIProviderId, 'none'>,
+    modelId?: string
+): boolean {
+    return getModelRequestProfile(provider, modelId).requires30DayRetention === true;
+}
+
+/**
  * Whether thinking runs by default when the `thinking` field is omitted
- * (Claude Opus 5). On such models the adapter must send an explicit
+ * (Claude Haiku 5.5). On such models the adapter must send an explicit
  * thinking:{type:'disabled'} wherever RT expects a non-thinking request.
  * Declared per-model via ModelInfo.constraints.thinkingDefaultsOn.
  */

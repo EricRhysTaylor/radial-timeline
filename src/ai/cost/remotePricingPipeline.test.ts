@@ -71,7 +71,7 @@ describe('remote pricing pipeline — happy path', () => {
     it('fetched remote pricing is merged and drives active pricing table', async () => {
         const remotePayload = {
             models: [
-                { provider: 'anthropic', modelId: 'claude-opus-5', inputPer1M: 2.5, outputPer1M: 12.0 },
+                { provider: 'anthropic', modelId: 'claude-opus-5-5', inputPer1M: 2.5, outputPer1M: 12.0 },
                 { provider: 'openai', modelId: 'gpt-6.2-sol', inputPer1M: 2.8, outputPer1M: 9.0 }
             ]
         };
@@ -87,7 +87,7 @@ describe('remote pricing pipeline — happy path', () => {
 
         mergeRemotePricing(result.table!, result.source, result.fetchedAt);
 
-        expect(getProviderPricing('anthropic', 'claude-opus-5').inputPer1M).toBe(2.5);
+        expect(getProviderPricing('anthropic', 'claude-opus-5-5').inputPer1M).toBe(2.5);
         expect(getProviderPricing('openai', 'gpt-6.2-sol').inputPer1M).toBe(2.8);
         expect(getActivePricingMeta().source).toBe('remote');
     });
@@ -110,7 +110,7 @@ describe('remote pricing pipeline — happy path', () => {
         // New model should be accessible
         expect(getProviderPricing('anthropic', 'claude-future-7').inputPer1M).toBe(1.0);
         // Existing builtin should still be there
-        expect(getProviderPricing('anthropic', 'claude-opus-5').inputPer1M).toBe(5.0);
+        expect(getProviderPricing('anthropic', 'claude-opus-5-5').inputPer1M).toBe(4.0);
     });
 
     it('remote pricing overrides builtin pricing for same model', async () => {
@@ -156,14 +156,14 @@ describe('remote pricing pipeline — fallback behavior', () => {
             enabled: true,
             url: 'https://example.com/pricing.json',
             readCache: async () => staleCacheJson({
-                table: { anthropic: { 'claude-opus-5': { inputPer1M: 99, outputPer1M: 99 } } }
+                table: { anthropic: { 'claude-opus-5-5': { inputPer1M: 99, outputPer1M: 99 } } }
             }),
             writeCache: async () => undefined,
             fetchImpl: failingFetch(503)
         });
 
         expect(result.source).toBe('cache');
-        expect(result.table?.anthropic?.['claude-opus-5']?.inputPer1M).toBe(99);
+        expect(result.table?.anthropic?.['claude-opus-5-5']?.inputPer1M).toBe(99);
         expect(result.warning).toContain('503');
     });
 
@@ -247,8 +247,8 @@ describe('remote pricing pipeline — fallback behavior', () => {
         expect(result.table).toBeNull();
 
         // Active pricing should still be builtin
-        const opus = getProviderPricing('anthropic', 'claude-opus-5');
-        expect(opus.inputPer1M).toBe(5.0);
+        const opus = getProviderPricing('anthropic', 'claude-opus-5-5');
+        expect(opus.inputPer1M).toBe(4.0);
         expect(getActivePricingMeta().source).toBe('builtin');
     });
 });

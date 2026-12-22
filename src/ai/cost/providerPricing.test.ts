@@ -16,18 +16,8 @@ describe('providerPricing', () => {
         resetPricingToBuiltin();
     });
 
-    it('stores an explicit Claude Opus 5 pricing row', () => {
-        const pricing = getProviderPricing('anthropic', 'claude-opus-5');
-
-        expect(pricing.inputPer1M).toBe(5);
-        expect(pricing.outputPer1M).toBe(25);
-        expect(pricing.cacheWrite5mPer1M).toBe(6.25);
-        expect(pricing.cacheWrite1hPer1M).toBe(10);
-        expect(pricing.cacheReadPer1M).toBe(0.5);
-    });
-
-    it('stores Claude Opus 5.5 pricing with its 0.05× cache-read rate', () => {
-        const pricing = getProviderPricing('anthropic', 'claude-opus-5-5');
+    it.each(['claude-opus-5-6', 'claude-opus-5-5'])('stores %s pricing with its 0.05× cache-read rate', modelId => {
+        const pricing = getProviderPricing('anthropic', modelId);
 
         expect(pricing.inputPer1M).toBe(4);
         expect(pricing.outputPer1M).toBe(20);
@@ -171,8 +161,8 @@ describe('providerPricing', () => {
             }
         }, 'remote');
 
-        const pricing = getProviderPricing('anthropic', 'claude-opus-5');
-        expect(pricing.inputPer1M).toBe(5);
+        const pricing = getProviderPricing('anthropic', 'claude-opus-5-5');
+        expect(pricing.inputPer1M).toBe(4);
     });
 
     it('resetPricingToBuiltin restores original pricing', () => {
@@ -425,12 +415,12 @@ describe('providerPricing: dated price changes', () => {
         vi.useFakeTimers();
         vi.setSystemTime(LAST_FREE_INSTANT);
         const before = [
-            resolveProviderModelPricing('anthropic', 'claude-opus-5', 100_000),
+            resolveProviderModelPricing('anthropic', 'claude-opus-5-5', 100_000),
             resolveProviderModelPricing('openai', 'gpt-6.2-sol', 100_000)
         ];
         vi.setSystemTime(FIRST_PAID_INSTANT);
         expect([
-            resolveProviderModelPricing('anthropic', 'claude-opus-5', 100_000),
+            resolveProviderModelPricing('anthropic', 'claude-opus-5-5', 100_000),
             resolveProviderModelPricing('openai', 'gpt-6.2-sol', 100_000)
         ]).toEqual(before);
     });

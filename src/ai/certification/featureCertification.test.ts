@@ -19,7 +19,7 @@
  * Prejudice book (RT_CERT_VAULT + RT_CERT_BOOK below).
  *
  * Run (skipped unless live transport and the provider's key are present):
- *   RT_CERT_PROVIDER=anthropic RT_CERT_MODEL=claude-opus-5-5 npm run certify:features
+ *   RT_CERT_PROVIDER=anthropic RT_CERT_MODEL=claude-opus-5-6 npm run certify:features
  *
  * Env:
  *   RT_CERT_PROVIDER   anthropic | openai | google          (required)

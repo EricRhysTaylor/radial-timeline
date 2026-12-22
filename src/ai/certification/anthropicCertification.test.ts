@@ -36,7 +36,7 @@ type CertificationReport = {
 // promotion — the recorded report in docs/audits/ still reflects the last
 // live run's model until then. RT_CERT_ANTHROPIC_MODEL certifies another
 // catalog model (e.g. the continuity or pro-channel entry).
-const MODEL_ID = (process.env.RT_CERT_ANTHROPIC_MODEL ?? '').trim() || 'claude-opus-5-5';
+const MODEL_ID = (process.env.RT_CERT_ANTHROPIC_MODEL ?? '').trim() || 'claude-opus-5-6';
 const PINNED_ANTHROPIC_POLICY = { type: 'pinned', pinnedAlias: MODEL_ID } as const;
 const REPORT_JSON_PATH = resolve(process.cwd(), 'docs', 'audits', 'anthropic-certification.json');
 const REPORT_MD_PATH = resolve(process.cwd(), 'docs', 'audits', 'anthropic-certification.md');

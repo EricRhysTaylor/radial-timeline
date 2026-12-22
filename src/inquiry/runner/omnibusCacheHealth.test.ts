@@ -199,14 +199,14 @@ describe('omnibus cost accumulator', () => {
         acc = accumulateOmnibusPassCost(
             acc,
             'anthropic',
-            'claude-opus-5',
+            'claude-opus-5-5',
             anthropicUsage({ cacheCreationInputTokens: 90_000, cacheCreation1hInputTokens: 90_000 }),
             'created'
         );
         acc = accumulateOmnibusPassCost(
             acc,
             'anthropic',
-            'claude-opus-5',
+            'claude-opus-5-5',
             anthropicUsage({ cacheReadInputTokens: 90_000 }),
             'hit'
         );
@@ -224,7 +224,7 @@ describe('omnibus cost accumulator', () => {
 
     it('counts a pass as unpriced when usage is absent', () => {
         let acc = createOmnibusCostAccumulator();
-        acc = accumulateOmnibusPassCost(acc, 'anthropic', 'claude-opus-5', null, undefined);
+        acc = accumulateOmnibusPassCost(acc, 'anthropic', 'claude-opus-5-5', null, undefined);
         expect(acc.unpricedPasses).toBe(1);
     });
 });

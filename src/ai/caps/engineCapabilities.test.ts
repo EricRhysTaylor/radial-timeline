@@ -16,7 +16,7 @@ function byAlias(alias: string): ModelInfo {
 
 describe('resolveEngineCapabilities', () => {
     it('marks Anthropic Inquiry-relevant capabilities as available and batch as not yet used', () => {
-        const model = byAlias('claude-opus-5');
+        const model = byAlias('claude-opus-5-5');
         const resolved = resolveEngineCapabilities(model);
 
         expect(resolved.directManuscriptCitations.status).toBe('available');
@@ -78,20 +78,20 @@ describe('resolveEngineCapabilities', () => {
     });
 
     it('resolves by model reference and builds a per-model matrix row shape', () => {
-        const model = byAlias('claude-opus-5');
+        const model = byAlias('claude-opus-5-5');
         const byRef = resolveEngineCapabilitiesForRef(BUILTIN_MODELS, {
             provider: model.provider,
             modelId: model.id
         });
-        expect(byRef?.modelAlias).toBe('claude-opus-5');
+        expect(byRef?.modelAlias).toBe('claude-opus-5-5');
 
         const matrix = buildEngineCapabilityMatrix([model]);
         expect(matrix).toEqual([
             {
                 provider: 'anthropic',
-                modelId: 'claude-opus-5',
-                modelAlias: 'claude-opus-5',
-                modelLabel: 'Claude Opus 5',
+                modelId: 'claude-opus-5-5',
+                modelAlias: 'claude-opus-5-5',
+                modelLabel: 'Claude Opus 5.5',
                 contextWindow: 1000000,
                 directManuscriptCitations: 'available',
                 groundedToolAttribution: 'unavailable',
@@ -106,7 +106,7 @@ describe('resolveEngineCapabilities', () => {
 
 describe('getModelUiSignals', () => {
     it('returns citation and reuse labels for Anthropic model with exclusive constraint', () => {
-        const model = byAlias('claude-opus-5');
+        const model = byAlias('claude-opus-5-5');
         const signals = getModelUiSignals(model);
 
         // Sonnet 4.6 has cacheVsCitationsExclusive constraint
@@ -134,14 +134,14 @@ describe('getModelUiSignals', () => {
         vi.useFakeTimers();
         try {
             vi.setSystemTime(new Date('2027-01-11T23:59:59Z'));
-            for (const alias of ['gemini-4-carbon', 'gemini-4-hydrogen', 'gpt-6.2-sol', 'claude-opus-5']) {
+            for (const alias of ['gemini-4-carbon', 'gemini-4-hydrogen', 'gpt-6.2-sol', 'claude-opus-5-5']) {
                 expect(getModelUiSignals(byAlias(alias)).reuseLabel).toBe('Reuse · Provider cache');
             }
             vi.setSystemTime(new Date('2027-01-12T00:00:00Z'));
             expect(getModelUiSignals(byAlias('gemini-4-carbon')).reuseLabel).toBe('Reuse · No provider cache');
             expect(getModelUiSignals(byAlias('gemini-4-hydrogen')).reuseLabel).toBe('Reuse · No provider cache');
             expect(getModelUiSignals(byAlias('gpt-6.2-sol')).reuseLabel).toBe('Reuse · Provider cache');
-            expect(getModelUiSignals(byAlias('claude-opus-5')).reuseLabel).toBe('Reuse · Provider cache');
+            expect(getModelUiSignals(byAlias('claude-opus-5-5')).reuseLabel).toBe('Reuse · Provider cache');
             // What the model can do has not changed, only what Radial Timeline sends.
             expect(resolveEngineCapabilities(byAlias('gemini-4-carbon')).corpusReuse.status).toBe('available');
         } finally {
@@ -157,7 +157,7 @@ describe('getModelUiSignals', () => {
     });
 
     it('returns isPreview false for stable models', () => {
-        const stable = byAlias('claude-opus-5');
+        const stable = byAlias('claude-opus-5-5');
         expect(getModelUiSignals(stable).isPreview).toBe(false);
     });
 

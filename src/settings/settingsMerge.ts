@@ -152,10 +152,13 @@ function mergeValue(before: Before<unknown>, ours: unknown, theirs: unknown): un
     return changedThere ? theirs : ours;
 }
 
-/** Both sides' changes to a list of names. Null when one isn't such a list: then the usual rule stands. */
+/**
+ * Both sides' changes to a list of names. An earlier file without the list had no names in it. Null when one isn't
+ * such a list: then the usual rule stands.
+ */
 function mergeSets(before: Before<unknown>, ours: unknown, theirs: unknown): string[] | null {
     const isNames = (value: unknown): value is string[] => Array.isArray(value) && value.every(name => typeof name === 'string');
-    const { here, there, thereToo } = before;
+    const { here, there, thereToo } = part(before, list => list === undefined ? [] : list);
     if (!isNames(here) || !isNames(there) || !isNames(thereToo) || !isNames(ours) || !isNames(theirs)) return null;
     return [
         ...theirs.filter(name => ours.includes(name) || !here.includes(name)),
@@ -239,7 +242,8 @@ export function mergeSettings(grewFrom: GrewFrom | null, ours: SettingsRecord, t
         const whole = changed(before.here, ours) && !changed(before.there, theirs) && !changed(before.thereToo, theirs) ? ours : theirs;
         for (const path of together) merged = withValueAt(merged, path.split('.'), valueAt(whole, path));
     }
-    for (const path of SETS) {
+    // With no earlier file known, nothing tells what was added here, and the arriving list stands.
+    if (grewFrom) for (const path of SETS) {
         const names = mergeSets(part(before, side => valueAt(side, path)), valueAt(ours, path), valueAt(theirs, path));
         if (names) merged = withValueAt(merged, path.split('.'), names);
     }

@@ -200,4 +200,20 @@ describe('what was changed here since loading', () => {
         // Other lists of names are one setting.
         expect(mergeSettings({ bookPageOrder: ['a', 'b'] }, { bookPageOrder: ['b', 'a'] }, { bookPageOrder: ['a'] })).toEqual({ bookPageOrder: ['a'] });
     });
+
+    describe.each([
+        ['dismissed alerts', (names?: string[]) => (names ? { dismissedAlerts: names } : {})],
+        ['installed bonus vaults', (names?: string[]) => (names ? { installedBonusVaults: names } : {})],
+        ['books with an inherited narration', (names?: string[]) => (names ? { narrationDefaultsMigration: { schemaVersion: 1, inheritedBookIds: names } } : {})],
+        ['hidden developer countries', (names?: string[]) => ({ aiSettings: { localLlm: names ? { hiddenDeveloperCountries: names } : {} } })],
+    ])('the list of %s', (_what, settings) => {
+        it('keeps both sides’ names when the earlier file had no such list yet', () => {
+            expect(mergeSettings(settings(), settings(['here', 'both']), settings(['both', 'there']))).toEqual(settings(['both', 'there', 'here']));
+        });
+        it('keeps a name added here when only one of the earlier files lacks the list', () => {
+            const [without, withOne] = [settings(), settings(['both'])];
+            expect(mergeFrom({ here: withOne, there: without, thereToo: withOne }, settings(['both', 'here']), settings(['both', 'there'])))
+                .toEqual(settings(['both', 'there', 'here']));
+        });
+    });
 });

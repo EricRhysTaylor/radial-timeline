@@ -22,8 +22,8 @@ export function parseSettingsText(raw: string): PersistedSettingsRead {
     return { kind: 'loaded', data: parsed as Record<string, unknown> }; // SAFE: checked to be a plain object above
 }
 
-/** How often a data.json that is empty or cut short is looked at again before it counts as damaged. */
-const HALF_WRITTEN_TRIES = 3;
+/** How often a data.json that is empty or cut short is looked at again before the save writes over it. */
+const HALF_WRITTEN_TRIES = 8;
 
 /** What writeOverKnownSettings needs of data.json and of the caller. */
 export interface SettingsFileAccess {
@@ -34,19 +34,16 @@ export interface SettingsFileAccess {
     wait: () => Promise<void>;
 }
 
-/** data.json stays damaged. It can hold the only copy of another computer's change, so a save leaves it as it is. */
-export class DamagedSettingsError extends Error {
-    constructor(readonly reason: unknown) {
-        super('data.json is damaged.');
-    }
-}
-
 /**
  * Write `text` over data.json only while the file still holds what this
  * computer last wrote or loaded. Returns null once written, or the settings
  * found instead, with the file left as it was. `isNew` is a file the caller
- * just made, so an empty one is not waited on. Throws DamagedSettingsError
- * when the file stays damaged.
+ * just made, so an empty one is not waited on.
+ *
+ * A file that stays empty or cut short is written over: memory holds this
+ * computer's settings whole. A change of another computer's that was in it is
+ * not lost, since that computer finds its save missing from this file
+ * (settingsFileHistory.ts) and writes it again.
  *
  * Obsidian's `process` reads, decides and writes as one step in the same queue
  * Sync writes through, so a file Sync brings is seen here or lands after this
@@ -58,7 +55,7 @@ export async function writeOverKnownSettings(
     isNew = false,
 ): Promise<Record<string, unknown> | null> {
     for (let tries = 0; ; tries++) {
-        const seen: { other: Record<string, unknown> | null; unfinished: unknown } = { other: null, unfinished: null };
+        const seen: { other: Record<string, unknown> | null; unfinished: boolean } = { other: null, unfinished: false };
         await process(current => {
             const file = parseSettingsText(current);
             if (file.kind === 'loaded') {
@@ -66,14 +63,12 @@ export async function writeOverKnownSettings(
                 seen.other = file.data;
                 return current;
             }
-            // An empty file has nothing to lose.
-            if (file.kind === 'absent' && (isNew || tries >= HALF_WRITTEN_TRIES)) return text;
-            seen.unfinished = file.kind === 'unreadable' ? file.error : new Error('data.json is empty.');
+            if (tries >= HALF_WRITTEN_TRIES || (isNew && file.kind === 'absent')) return text;
+            seen.unfinished = true;
             return current;
         });
-        if (seen.unfinished === null) return seen.other;
+        if (!seen.unfinished) return seen.other;
         // Another program may be part way through writing it.
-        if (tries >= HALF_WRITTEN_TRIES) throw new DamagedSettingsError(seen.unfinished);
         await wait();
     }
 }

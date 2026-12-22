@@ -13,6 +13,7 @@
  * - a list whose items have ids (books, worlds, saved beat systems, writing
  *   sessions) is merged item by item;
  * - an item changed on one side and removed on the other stays;
+ * - a running writing session belongs to the computer it runs on (mergeRunningSession);
  * - the same setting changed on both sides takes the arriving value. The
  *   caller keeps a copy of this computer's settings and tells the author
  *   (main.ts, loadSettingsFromAnotherComputer).
@@ -26,13 +27,17 @@ type SettingsRecord = Record<string, unknown>;
 /** Two records that name different things are never mixed field by field. */
 const IDENTITY_KEYS = ['id', 'connectionId', 'profileId'] as const;
 
-/** Settings that only make sense as a set: changed on both sides, the whole set comes from one of them. */
-const KEPT_TOGETHER: Readonly<Record<string, readonly string[]>> = {
-    aiSettings: ['provider', 'modelPolicy'],
-};
-
-/** The writing session running here is this computer's own, and no settings copy holds it. */
-const THIS_COMPUTERS = 'writingSessions.active';
+/**
+ * Settings that only make sense as a set: changed on both sides, the whole set comes from the arriving file. A Local
+ * server's key and the permission for an unencrypted connection were given for one address, never for another.
+ */
+const KEPT_TOGETHER: ReadonlyArray<readonly string[]> = [
+    ['aiSettings.provider', 'aiSettings.modelPolicy'],
+    [
+        'aiSettings.localLlm.backend', 'aiSettings.localLlm.baseUrl', 'aiSettings.localLlm.defaultModelId',
+        'aiSettings.localLlm.allowUnencryptedNetwork', 'aiSettings.credentials.ollamaSecretId',
+    ],
+];
 
 const same = (a: unknown, b: unknown): boolean => a === b || canonicalJson(a) === canonicalJson(b);
 
@@ -52,19 +57,15 @@ function itemsById(value: unknown): Map<string, SettingsRecord> | null {
     return items;
 }
 
-function mergeRecords(base: SettingsRecord, ours: SettingsRecord, theirs: SettingsRecord, path: string): SettingsRecord {
+function mergeRecords(base: SettingsRecord, ours: SettingsRecord, theirs: SettingsRecord): SettingsRecord {
     const merged = new Map<string, unknown>();
     for (const key of new Set([...Object.keys(theirs), ...Object.keys(ours)])) {
-        merged.set(key, mergeValue(own(base, key), own(ours, key), own(theirs, key), path ? `${path}.${key}` : key));
-    }
-    const together = KEPT_TOGETHER[path];
-    if (together?.some(key => !same(base[key], ours[key])) && together.some(key => !same(base[key], theirs[key]))) {
-        for (const key of together) merged.set(key, theirs[key]);
+        merged.set(key, mergeValue(own(base, key), own(ours, key), own(theirs, key)));
     }
     return Object.fromEntries([...merged].filter(([, value]) => value !== undefined));
 }
 
-function mergeLists(base: Map<string, SettingsRecord>, ours: Map<string, SettingsRecord>, theirs: Map<string, SettingsRecord>, path: string): unknown[] {
+function mergeLists(base: Map<string, SettingsRecord>, ours: Map<string, SettingsRecord>, theirs: Map<string, SettingsRecord>): unknown[] {
     // The arriving order, unless only this computer moved items. An item the other list lacks follows the one before it.
     const both = [...base.keys()].filter(id => ours.has(id) && theirs.has(id));
     const movedThere = !same(both, [...theirs.keys()].filter(id => both.includes(id)));
@@ -78,25 +79,55 @@ function mergeLists(base: Map<string, SettingsRecord>, ours: Map<string, Setting
         order.splice(at, 0, id);
     });
     return order
-        .map(id => mergeValue(base.get(id), ours.get(id), theirs.get(id), `${path}[]`))
+        .map(id => mergeValue(base.get(id), ours.get(id), theirs.get(id)))
         .filter(item => item !== undefined);
 }
 
 /** `undefined` is a value that isn't there: never set, or removed. */
-function mergeValue(base: unknown, ours: unknown, theirs: unknown, path: string): unknown {
+function mergeValue(base: unknown, ours: unknown, theirs: unknown): unknown {
     if (same(base, ours) || same(ours, theirs)) return theirs;
-    if (same(base, theirs) || path === THIS_COMPUTERS) return ours;
+    if (same(base, theirs)) return ours;
     if (ours === undefined) return theirs;
     if (theirs === undefined) return ours;
     if (isRecord(ours) && isRecord(theirs)) {
         const before = isRecord(base) ? base : {};
         const identity = IDENTITY_KEYS.find(key => ours[key] !== undefined && theirs[key] !== undefined && ours[key] !== theirs[key]);
         if (identity) return before[identity] === theirs[identity] ? ours : theirs;
-        return mergeRecords(before, ours, theirs, path);
+        return mergeRecords(before, ours, theirs);
     }
     const [ourItems, theirItems] = [itemsById(ours), itemsById(theirs)];
-    if (ourItems && theirItems) return mergeLists(itemsById(base) ?? new Map<string, SettingsRecord>(), ourItems, theirItems, path); // SAFE: no earlier list means every item is new
+    if (ourItems && theirItems) return mergeLists(itemsById(base) ?? new Map<string, SettingsRecord>(), ourItems, theirItems); // SAFE: no earlier list means every item is new
     return theirs;
+}
+
+const valueAt = (settings: SettingsRecord, path: string): unknown =>
+    path.split('.').reduce<unknown>((value, key) => isRecord(value) ? own(value, key) : undefined, settings);
+
+/** `settings` with another value at `path`. The settings it was made from stay as they are. */
+function withValueAt(settings: SettingsRecord, [key, ...rest]: string[], value: unknown): SettingsRecord {
+    const inner = own(settings, key);
+    const next = rest.length ? withValueAt(isRecord(inner) ? inner : {}, rest, value) : value;
+    const { [key]: _old, ...others } = settings;
+    return next === undefined ? others : { ...settings, [key]: next };
+}
+
+/**
+ * The writing session that is running. It belongs to the computer it runs on (`runsOn`): only there can it end, and
+ * another one never takes its place. A session among the finished records never runs again.
+ */
+function mergeRunningSession(base: unknown, ours: unknown, theirs: unknown, finished: ReadonlySet<unknown>, computer: string): unknown {
+    const before = isRecord(base) ? base : undefined;
+    const running = (session: unknown) => isRecord(session) && !finished.has(session.id) ? session : undefined;
+    const [here, there] = [running(ours), running(theirs)];
+    if (here && there && here.id === there.id) {
+        const from = before && before.id === here.id ? before : {};
+        // Both computers show the session and note its time. What the one it runs on noted stands.
+        return here.runsOn === computer ? mergeRecords(from, there, here) : mergeRecords(from, here, there);
+    }
+    if (here?.runsOn === computer) return here;
+    if (before?.id === here?.id) return there;
+    if (before?.id === there?.id) return here;
+    return there ?? here;
 }
 
 /**
@@ -123,15 +154,23 @@ export function asStored(loaded: unknown, current: unknown, stored: unknown): un
 
 /**
  * This computer's settings and the arriving file's, as one. `base` is the data.json both grew from
- * (settingsFileHistory.ts); null when it isn't known, and then every arriving value wins.
+ * (settingsFileHistory.ts); null when it isn't known, and then every arriving value wins. `computer` is this one's
+ * name in `savedBy`.
  */
-export function mergeSettings(base: SettingsRecord | null, ours: SettingsRecord, theirs: SettingsRecord): SettingsRecord {
-    const merged = mergeRecords(base ?? {}, ours, theirs, '');
+export function mergeSettings(base: SettingsRecord | null, ours: SettingsRecord, theirs: SettingsRecord, computer: string): SettingsRecord {
+    const from = base ?? {};
+    let merged = mergeRecords(from, ours, theirs);
+    for (const together of KEPT_TOGETHER) {
+        const changed = (side: SettingsRecord) => together.some(path => !same(valueAt(from, path), valueAt(side, path)));
+        if (!changed(ours) || !changed(theirs) || together.every(path => valueAt(theirs, path) === undefined)) continue;
+        for (const path of together) merged = withValueAt(merged, path.split('.'), valueAt(theirs, path));
+    }
     if (ours.savedBy !== undefined || theirs.savedBy !== undefined) merged.savedBy = joinSavedBy(savedByOf(ours), savedByOf(theirs));
-    // Another session running there never takes the place of the one running here.
-    const [here, now] = [ours.writingSessions, merged.writingSessions];
-    if (isRecord(here) && isRecord(now) && isRecord(here.active) && isRecord(now.active) && here.active.id !== now.active.id) {
-        merged.writingSessions = { ...now, active: here.active };
+    const sessions = merged.writingSessions;
+    if (isRecord(sessions)) {
+        const finished = new Set(Array.isArray(sessions.records) ? sessions.records.map((record: unknown) => isRecord(record) ? record.id : undefined) : []);
+        const active = mergeRunningSession(...[from, ours, theirs].map(side => valueAt(side, 'writingSessions.active')) as [unknown, unknown, unknown], finished, computer); // SAFE: three settings give three sessions
+        merged = withValueAt(merged, ['writingSessions', 'active'], active);
     }
     return merged;
 }

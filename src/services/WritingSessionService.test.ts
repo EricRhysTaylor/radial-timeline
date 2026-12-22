@@ -314,6 +314,7 @@ describe('WritingSessionService pure helpers', () => {
                 }],
                 defaultRuntimeProfileId: 'default',
             },
+            settingsComputer: () => 'here',
             saveSettings: async () => undefined,
         };
         const service = new WritingSessionService(plugin as any);
@@ -350,6 +351,7 @@ describe('WritingSessionService pure helpers', () => {
                         records: [],
                     },
                 },
+                settingsComputer: () => 'here',
                 saveSettings: vi.fn(async () => undefined),
             };
             const service = new WritingSessionService(plugin as any);
@@ -396,6 +398,7 @@ describe('WritingSessionService pure helpers', () => {
                         records: [],
                     },
                 },
+                settingsComputer: () => 'here',
                 saveSettings: vi.fn(async () => undefined),
             };
             const service = new WritingSessionService(plugin as any);
@@ -425,6 +428,7 @@ describe('WritingSessionService pure helpers', () => {
                 { title: 'Zero pass', date: '', path: 'Book/Zero.md', status: 'Working', 'Publish Stage': 'Zero' },
                 { title: 'Author pass', date: '', path: 'Book/Author.md', status: 'Working', 'Publish Stage': 'Author' },
             ],
+            settingsComputer: () => 'here',
             saveSettings: async () => undefined,
         };
         const service = new WritingSessionService(plugin as any);
@@ -443,6 +447,7 @@ describe('WritingSessionService pure helpers', () => {
                     records: [],
                 },
             },
+            settingsComputer: () => 'here',
             saveSettings: async () => undefined,
         };
         const service = new WritingSessionService(plugin as any);
@@ -460,6 +465,7 @@ describe('WritingSessionService pure helpers', () => {
                     records: [],
                 },
             },
+            settingsComputer: () => 'here',
             saveSettings: async () => undefined,
         };
         const service = new WritingSessionService(plugin as any);
@@ -477,6 +483,7 @@ describe('WritingSessionService pure helpers', () => {
                     records: [],
                 },
             },
+            settingsComputer: () => 'here',
             saveSettings: async () => undefined,
         };
         const service = new WritingSessionService(plugin as any);
@@ -509,6 +516,7 @@ describe('WritingSessionService pure helpers', () => {
                 }],
                 defaultRuntimeProfileId: 'default',
             },
+            settingsComputer: () => 'here',
             saveSettings: async () => undefined,
         };
         const service = new WritingSessionService(plugin as any);
@@ -533,6 +541,7 @@ describe('WritingSessionService pure helpers', () => {
                     records: [],
                 },
             },
+            settingsComputer: () => 'here',
             saveSettings: async () => undefined,
         };
         const service = new WritingSessionService(plugin as any);
@@ -585,6 +594,7 @@ describe('WritingSessionService pure helpers', () => {
                         records: [],
                     },
                 },
+                settingsComputer: () => 'here',
                 saveSettings: vi.fn(async () => undefined),
             };
             const service = new WritingSessionService(plugin as any);
@@ -640,6 +650,7 @@ describe('WritingSessionService pure helpers', () => {
                 { title: 'Working', date: '', path: 'Book/Working.md', status: 'Working', 'Publish Stage': 'Author' },
                 { title: 'Modified', date: '', path: 'Book/Modified.md', status: 'Todo', 'Publish Stage': 'House' },
             ],
+            settingsComputer: () => 'here',
             saveSettings: async () => undefined,
         };
         const service = new WritingSessionService(plugin as any);
@@ -668,6 +679,7 @@ describe('WritingSessionService countdown sprint memory', () => {
             activeBookId: 'book-1',
             writingSessions: { defaults: { defaultMode: 'drafting', ...defaults }, records: [] },
         },
+        settingsComputer: () => 'here',
         saveSettings: vi.fn(async () => undefined),
     });
 
@@ -707,6 +719,7 @@ describe('WritingSessionService auto-track', () => {
             },
         },
         getSceneData: async () => [],
+        settingsComputer: () => 'here',
         saveSettings: vi.fn(async () => undefined),
         ...overrides,
     });
@@ -917,6 +930,7 @@ describe('WritingSessionService per-scene activity', () => {
                 records: [],
             },
         },
+        settingsComputer: () => 'here',
         saveSettings: vi.fn(async () => undefined),
     });
 
@@ -1082,6 +1096,7 @@ describe('portable session log corruption handling', () => {
                     },
                 },
             },
+            settingsComputer: () => 'here',
             saveSettings: async () => undefined,
             app: {
                 vault: {
@@ -1121,6 +1136,7 @@ describe('portable session log corruption handling', () => {
                     },
                 },
             },
+            settingsComputer: () => 'here',
             saveSettings: async () => undefined,
             app: {
                 vault: {
@@ -1153,6 +1169,7 @@ describe('today’s first session start', () => {
     });
     const serviceWith = (records: WritingSessionRecord[]) => new WritingSessionService({
         settings: { writingSessions: { defaults: { defaultMode: 'drafting' }, records } },
+        settingsComputer: () => 'here',
         saveSettings: async () => undefined,
     } as any);
     const noon = new Date(2026, 4, 12, 12, 0);

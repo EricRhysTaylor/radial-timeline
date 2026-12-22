@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DamagedSettingsError, writeOverKnownSettings } from './verifiedSave';
+import { writeOverKnownSettings } from './verifiedSave';
 
 describe('writing over data.json only when it is the file this computer knows', () => {
     /** One file behind a `process` like Obsidian's; `texts` are what each look at it finds. */
@@ -34,11 +34,11 @@ describe('writing over data.json only when it is the file this computer knows', 
         expect(file.looks).toBe(3);
         expect(file.text).toBe('{"mine":false}');
     });
-    it('leaves a file that stays damaged as it is', async () => {
+    it('writes over a file that stays damaged, after a while', async () => {
         const { file, process } = fileHolding('{"mi');
-        await expect(writeOverKnownSettings('new', access(process))).rejects.toThrow(DamagedSettingsError);
-        expect(file.looks).toBe(4);
-        expect(file.text).toBe('{"mi');
+        expect(await writeOverKnownSettings('new', access(process))).toBeNull();
+        expect(file.looks).toBe(9);
+        expect(file.text).toBe('new');
     });
     it('writes at once to a file it just made, and waits for another empty one', async () => {
         const made = fileHolding('');
@@ -46,7 +46,7 @@ describe('writing over data.json only when it is the file this computer knows', 
         expect(wait).not.toHaveBeenCalled();
         const empty = fileHolding('');
         await writeOverKnownSettings('new', access(empty.process));
-        expect(wait).toHaveBeenCalledTimes(3);
+        expect(wait).toHaveBeenCalledTimes(8);
         expect([made.file.text, empty.file.text]).toEqual(['new', 'new']);
     });
     it('passes on a write that fails', async () => {

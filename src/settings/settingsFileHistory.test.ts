@@ -7,9 +7,9 @@ describe('which data.json an arriving file grew from', () => {
     /** Loaded a file from before `savedBy`, then saved twice here. */
     function twoSaves() {
         const history = new SettingsFileHistory();
-        history.holds(JSON.stringify(file('first')), 0);
-        history.holds(JSON.stringify(file('second', { here: 1 })), 1);
-        history.holds(JSON.stringify(file('third', { here: 2 })), 2);
+        history.holds(JSON.stringify(file('first')));
+        history.holds(JSON.stringify(file('second', { here: 1 })));
+        history.holds(JSON.stringify(file('third', { here: 2 })));
         return history;
     }
 
@@ -23,37 +23,48 @@ describe('which data.json an arriving file grew from', () => {
 
     it('is a file from the other computer once that was loaded', () => {
         const history = twoSaves();
-        history.holds(JSON.stringify(file('theirs', { here: 1, there: 1 })), 3);
-        history.holds(JSON.stringify(file('both', { here: 3, there: 1 })), 4);
+        history.holds(JSON.stringify(file('theirs', { here: 1, there: 1 })));
+        history.holds(JSON.stringify(file('both', { here: 3, there: 1 })));
         expect(history.baseOf(file('x', { here: 1, there: 2 }))).toEqual(file('theirs', { here: 1, there: 1 }));
     });
 
     it('is not known when it is older than this launch', () => {
         const history = new SettingsFileHistory();
-        history.holds(JSON.stringify(file('now', { here: 5 })), 0);
+        history.holds(JSON.stringify(file('now', { here: 5 })));
         expect(history.baseOf(file('x', { here: 4, there: 1 }))).toBeNull();
         expect(history.baseOf(file('x'))).toBeNull();
     });
 
-    it('keeps the oldest file and those that lasted when it forgets some', () => {
+    it('is found among hundreds of quick saves, and never guessed once it is forgotten', () => {
         const history = new SettingsFileHistory();
-        history.holds(JSON.stringify(file('launch')), 0);
-        history.holds(JSON.stringify(file('lasted', { here: 1 })), 1_000);
-        // Saves at every key, a minute later.
-        for (let i = 2; i <= 60; i++) history.holds(JSON.stringify(file(`${i}`, { here: i })), 61_000 + i);
-        expect(history.baseOf(file('x', { there: 1 }))).toEqual(file('launch'));
-        expect(history.baseOf(file('x', { here: 1, there: 1 }))).toEqual(file('lasted', { here: 1 }));
-        expect(history.baseOf(file('x', { here: 60, there: 1 }))).toEqual(file('60', { here: 60 }));
+        history.holds(JSON.stringify(file('launch')));
+        // A field that saves at every key.
+        for (let i = 1; i <= 600; i++) history.holds(JSON.stringify(file(`${i}`, { here: i })));
+        for (const i of [150, 599]) expect(history.baseOf(file('x', { here: i, there: 1 }))).toEqual(file(`${i}`, { here: i }));
+        for (const i of [0, 5]) expect(history.baseOf(file('x', { here: i, there: 1 }))).toBeNull();
     });
 
-    it('keeps the latest files when saves are about equally far apart', () => {
+    it('is not pushed out by the saves of a running writing session', () => {
         const history = new SettingsFileHistory();
-        history.holds(JSON.stringify(file('launch')), 0);
-        // The running writing session saves about every 30 seconds; the latest ones a little sooner.
-        for (let i = 1; i <= 60; i++) history.holds(JSON.stringify(file(`${i}`, { here: i })), i * (30_000 - i));
-        for (const i of [45, 58, 59]) expect(history.baseOf(file('x', { here: i, there: 1 }))).toEqual(file(`${i}`, { here: i }));
-        // Too old to know: an earlier one.
-        expect(history.baseOf(file('x', { here: 5, there: 1 }))).toEqual(file('launch'));
+        const saved = (here: number, active: Record<string, unknown>) => ({ writingSessions: { records: [], active }, savedBy: { here } });
+        history.holds(JSON.stringify(file('launch')));
+        for (let i = 1; i <= 2_000; i++) history.holds(JSON.stringify(saved(i, { id: 's', typedWords: i })));
+        expect(history.baseOf({ savedBy: { there: 1 } })).toEqual(file('launch'));
+        expect(history.baseOf({ savedBy: { here: 900 } })).toEqual(saved(1, { id: 's', typedWords: 1 }));
+        // A pause is a file of its own.
+        history.holds(JSON.stringify(saved(2_001, { id: 's', typedWords: 9, pausedAt: 'noon' })));
+        expect(history.baseOf({ savedBy: { here: 2_001 } })).toEqual(saved(2_001, { id: 's', typedWords: 9, pausedAt: 'noon' }));
+    });
+
+    it('tells a file that was used here before, exactly, from one like it', () => {
+        const history = new SettingsFileHistory();
+        history.holds(JSON.stringify(file('first', { here: 1 })));
+        history.holds(JSON.stringify(file('second', { here: 1, there: 1 })), false);
+        history.holds(JSON.stringify(file('third', { here: 2, there: 1 })));
+        expect(history.held(JSON.stringify(file('first', { here: 1 })))).toBe(true);
+        expect(history.held(JSON.stringify(file('first', { here: 1, there: 1 })))).toBe(false);
+        // That one lacked a change of this computer's.
+        expect(history.held(JSON.stringify(file('second', { here: 1, there: 1 })))).toBe(false);
     });
 
     it('reads only numbers, and joins two files’ saves', () => {

@@ -819,6 +819,7 @@ export class WritingSessionService {
         if (active.pausedAt) {
             if (!active.idleAuto) return; // manual hold — respect the author's override
             active.pausedAt = undefined;
+            active.runsOn = this.plugin.settingsComputer();
             active.idleAuto = false;
             active.lastResumedAt = iso;
             active.lastSeenAt = iso;
@@ -1124,6 +1125,7 @@ export class WritingSessionService {
         const goalWords = positiveInteger(startOptions.goalWords);
         const active: ActiveWritingSession = {
             id: generateSessionId(),
+            runsOn: this.plugin.settingsComputer(),
             bookId: book?.id,
             bookTitle: book?.title,
             mode: coerceMode(startOptions.mode ?? settings.defaults.defaultMode),
@@ -1170,6 +1172,7 @@ export class WritingSessionService {
         if (!active) throw new Error(t('ui.writingSessionService.noActiveSession'));
         if (!active.pausedAt) return active;
         active.pausedAt = undefined;
+        active.runsOn = this.plugin.settingsComputer();
         active.idleAuto = false;
         active.lastResumedAt = nowIso();
         active.lastSeenAt = active.lastResumedAt;
@@ -1189,6 +1192,7 @@ export class WritingSessionService {
         active.elapsedMsBeforePause = elapsedBeforeNextSegment;
         active.countdownSegmentStartElapsedMs = elapsedBeforeNextSegment;
         active.pausedAt = undefined;
+        active.runsOn = this.plugin.settingsComputer();
         active.idleAuto = false;
         active.lastResumedAt = now.toISOString();
         active.lastSeenAt = active.lastResumedAt;

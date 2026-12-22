@@ -17,13 +17,12 @@
  * for a computer that was offline, and for a file Sync itself put together.
  */
 
+import { hashString } from '../inquiry/services/InquiryCorpusService';
+
 export type SavedBy = Record<string, number>;
 
-/** Files remembered: enough for a burst of saves. */
-const REMEMBERED_FILES = 20;
-
-/** Sync hardly carries a file that lasted less than this to another computer. */
-const BRIEF_MS = 5_000;
+/** Files remembered. One that only moved the running writing session on doesn't count. */
+const REMEMBERED_FILES = 500;
 
 /** The saves a settings file includes. A file from before `savedBy` includes none. */
 export function savedByOf(data: Record<string, unknown>): SavedBy {
@@ -42,22 +41,59 @@ export function joinSavedBy(a: SavedBy, b: SavedBy): SavedBy {
 const includes = (all: SavedBy, some: SavedBy): boolean =>
     Object.entries(some).every(([computer, count]) => (Object.prototype.hasOwnProperty.call(all, computer) ? all[computer] : 0) >= count);
 
-export class SettingsFileHistory {
-    /** What data.json has held since launch, oldest first, and from when. */
-    private known: Array<{ json: string; savedBy: SavedBy; from: number }> = [];
+/** One settings file, as the text of each setting. A text it shares with the file before is held once. */
+interface KnownFile {
+    savedBy: SavedBy;
+    settings: Map<string, string>;
+    /** The running writing session in full. `settings` has only which one it is, and whether it is paused. */
+    active: unknown;
+}
 
-    /** data.json holds `json` from `now` on: this computer wrote it, or loaded it. */
-    holds(json: string, now: number): void {
-        const last = this.known.length - 1;
-        if (last >= 0 && this.known[last].json === json) return;
+function knownFile(data: Record<string, unknown>, before: Map<string, string> | undefined): KnownFile {
+    const { savedBy: _savedBy, ...rest } = data;
+    const sessions = rest.writingSessions as { active?: { id?: unknown; pausedAt?: unknown } } | undefined; // SAFE: read only below, each step checked
+    const active = sessions?.active;
+    if (active) rest.writingSessions = { ...sessions, active: { id: active.id, pausedAt: active.pausedAt } };
+    const settings = new Map<string, string>();
+    for (const [key, value] of Object.entries(rest)) {
+        const text = JSON.stringify(value);
+        const same = before?.get(key);
+        settings.set(key, same === text ? same : text);
+    }
+    return { savedBy: savedByOf(data), settings, active };
+}
+
+const sameSettings = (a: Map<string, string>, b: Map<string, string>): boolean =>
+    a.size === b.size && [...a].every(([key, text]) => b.get(key) === text);
+
+/** What stands for one exact file: its saves, length and hash. */
+const markOf = (json: string, savedBy: SavedBy): string => `${JSON.stringify(Object.entries(savedBy).sort())} ${json.length} ${hashString(json)}`;
+
+export class SettingsFileHistory {
+    /** What data.json has held since launch, oldest first. */
+    private known: KnownFile[] = [];
+    private readonly marks = new Set<string>();
+
+    /**
+     * data.json holds `json` now: this computer wrote it, or loaded it. `whole` is false for a file that lacked a
+     * change of this computer's: only a merge was in use here, never that file.
+     */
+    holds(json: string, whole = true): void {
         const data = JSON.parse(json) as Record<string, unknown>; // SAFE: persistedJson wrote this text from a settings object
-        this.known.push({ json, savedBy: savedByOf(data), from: now });
-        if (this.known.length <= REMEMBERED_FILES) return;
-        // An old file goes, first one that lasted too short for another computer to start from it: saves made while
-        // typing in a field go this way. Never the oldest: an earlier file than the right one still shows both sides'
-        // changes.
-        const brief = this.known.findIndex((file, i) => i > 0 && i < this.known.length - 1 && this.known[i + 1].from - file.from < BRIEF_MS);
-        this.known.splice(brief > 0 ? brief : 1, 1);
+        const mark = markOf(json, savedByOf(data));
+        if (this.marks.has(mark)) return;
+        if (whole) this.marks.add(mark);
+        const last = this.known[this.known.length - 1];
+        const file = knownFile(data, last?.settings);
+        if (last && sameSettings(last.settings, file.settings)) return;
+        this.known.push(file);
+        // Only the oldest goes. A file that grew from it then has no known base, and never a wrong one.
+        if (this.known.length > REMEMBERED_FILES) this.known.shift();
+    }
+
+    /** These were the settings here before, exactly: someone put an earlier version of it back. */
+    held(json: string): boolean {
+        return this.marks.has(markOf(json, savedByOf(JSON.parse(json) as Record<string, unknown>))); // SAFE: persistedJson wrote this text from a settings object
     }
 
     /**
@@ -66,7 +102,10 @@ export class SettingsFileHistory {
      */
     baseOf(arriving: Record<string, unknown>): Record<string, unknown> | null {
         const saved = savedByOf(arriving);
-        const base = [...this.known].reverse().find(file => includes(saved, file.savedBy));
-        return base ? JSON.parse(base.json) as Record<string, unknown> : null; // SAFE: persistedJson wrote this text from a settings object
+        const file = [...this.known].reverse().find(known => includes(saved, known.savedBy));
+        if (!file) return null;
+        const base: Record<string, unknown> = Object.fromEntries([...file.settings].map(([key, text]) => [key, JSON.parse(text) as unknown]));
+        if (file.active) base.writingSessions = { ...(base.writingSessions as object), active: file.active }; // SAFE: a file with a running session has the object it is in
+        return Object.keys(file.savedBy).length ? { ...base, savedBy: file.savedBy } : base;
     }
 }

@@ -445,6 +445,36 @@ describe('Sync brings another computer’s settings while this one saves', () =>
         expect(vault.read()).toMatchObject({ sceneOpenDestination: 'current', writingSessions: { active: { id: 's' } } });
     });
 
+    it.each([['desktop', 'laptop'], ['laptop', 'desktop']])('takes the arriving order of books both moved, also after their files crossed: the %s here', async (here, there) => {
+        const three = () => ({ ...twoBooks(), books: [...twoBooks().books, { id: 'book-3', title: 'Third', sourceFolder: 'Third' }], savedBy: { [here]: 1, [there]: 1 } });
+        const [vaultHere, vaultThere] = [makeVault(three()), makeVault(three())];
+        const [plugin, other] = [makePlugin(vaultHere, {}, here), makePlugin(vaultThere, {}, there)];
+        await plugin.loadSettings();
+        await other.loadSettings();
+        const move = (one: RadialTimelinePlugin, order: number[]) => { one.settings.books = order.map(i => one.settings.books[i]); };
+        move(plugin, [1, 0, 2]);
+        move(other, [0, 2, 1]);
+        await plugin.saveSettings();
+        await other.saveSettings();
+        const [fromHere, fromThere] = [vaultHere, vaultThere].map(vault => vault.files.get(DATA)!);
+        vaultHere.files.set(DATA, fromThere);
+        vaultThere.files.set(DATA, fromHere);
+        await plugin.onExternalSettingsChange();
+        await other.onExternalSettingsChange();
+        expect(titles(vaultHere.read())).toEqual(['First', 'Third', 'Second']);
+        expect(titles(vaultThere.read())).toEqual(['Second', 'First', 'Third']);
+
+        other.settings.sceneOpenDestination = 'current';
+        await other.saveSettings();
+        notices.length = 0;
+        vaultHere.files.set(DATA, vaultThere.files.get(DATA)!);
+        await plugin.onExternalSettingsChange();
+        expect(vaultHere.read().sceneOpenDestination).toBe('current');
+        expect(titles(vaultHere.read())).toEqual(['Second', 'First', 'Third']);
+        expect(notices).toEqual([t('ui.main.settingsChangedElsewhere')]);
+        expect(syncCopies(vaultHere).map(titles)).toContainEqual(['First', 'Third', 'Second']);
+    });
+
     it('writes back a running session with the author’s latest words when the arriving copy is older', async () => {
         const { vault, plugin } = await openVault();
         const session = (words: number) => ({ id: 's', startedAt: '2026-12-21T09:00:00.000Z', lastActivityAt: `2026-12-21T10:0${words / 100}:00.000Z`, typedWords: words });
@@ -766,6 +796,8 @@ describe('two computers, with Sync bringing files late, out of step and unannoun
                     const now = new Date(Date.UTC(2026, 11, 21, 9, step)).toISOString();
                     if (i === 0) plugin.settings.writingSessions!.active = { id: 's', startedAt: now, lastActivityAt: now, typedWords: ++words } as never; // SAFE: only these are read
                     else if (active) active.lastSeenAt = now;
+                } else if (action === 7) {
+                    plugin.settings.books.unshift(plugin.settings.books.pop()!);
                 } else if (action === 6) {
                     mine[i].added.push(`${name}-${step}`);
                     plugin.settings.books.push({ id: `${name}-${step}`, title: name, sourceFolder: name });
@@ -1000,7 +1032,7 @@ describe('an old field that moves to secret storage', () => {
         expect(vault.read()[FIELD]).toBe('old-value');
     });
 
-    describe('for a Local server', () => {
+    describe.each([['a Mac', false], ['an iPad', true]])('for a Local server, on %s', (_device, iPad) => {
         const [ITS_OWN, ANOTHER] = ['http://localhost:1111', 'http://localhost:2222'];
         /** A key that waits here for ITS_OWN, as an older version left it, and an earlier file and copy that name `earlier`. */
         async function waiting(earlier: string) {
@@ -1009,21 +1041,25 @@ describe('an old field that moves to secret storage', () => {
             before.settings.aiSettings!.localLlm.baseUrl = earlier;
             await before.saveSettings();
             const [file, copy] = [vault.files.get(DATA)!, await before.backUpSettingsNow()];
-            const plugin = makePlugin(vault);
-            await plugin.loadSettings();
+            // Opened once more, so that no older format is left for the next launch to tidy and save.
+            await makePlugin(vault).loadSettings();
             await vault.syncBrings(data => {
                 data.aiSettings.localLlm.baseUrl = ITS_OWN;
                 data.localApiKey = 'old-value';
                 data.sceneOpenDestination = 'current';
             });
-            await plugin.onExternalSettingsChange();
-            await plugin.saveSettings();
-            expect(vault.read().localApiKey).toBe('old-value');
+            Platform.isMobile = iPad;
+            const plugin = makePlugin(vault);
+            await plugin.loadSettings();
+            expect(vault.read()).toMatchObject({ localApiKey: 'old-value' });
+            // The iPad saves nothing at launch, so its file doesn't say yet for which server the key is.
+            if (iPad) expect(vault.read()).not.toHaveProperty('localApiKeyServer');
             notices.length = 0;
-            return { vault, plugin, saved, file, copy, storageWorks: () => { Object.assign(plugin.app, { secretStorage: storage('keeps', saved) }); } };
+            return { vault, plugin, saved, file, copy };
         }
-        /** Secret storage works at the next launch. */
+        /** Secret storage works at the next launch, on a Mac. */
         async function relaunch(vault: ReturnType<typeof makeVault>, saved: Record<string, string>) {
+            Platform.isMobile = false;
             await makePlugin(vault, { secretStorage: storage('keeps', saved) }).loadSettings();
             expect(vault.read()).not.toHaveProperty('localApiKey');
             expect(vault.read()).not.toHaveProperty('localApiKeyServer');
@@ -1049,18 +1085,20 @@ describe('an old field that moves to secret storage', () => {
                 // Secret storage works just then, so loading the copy clears a key that is not for its server.
                 Object.assign(plugin.app, { secretStorage: storage('keeps', saved) });
                 await load(read);
-                expect(plugin.settings).not.toHaveProperty('localApiKey');
+                if (!iPad) expect(plugin.settings).not.toHaveProperty('localApiKey');
                 vault.files.set(DATA, JSON.stringify({ ...vault.read(), activeBookId: 'book-2' }));
             });
             await expect(plugin.restoreSettingsSnapshot(copy)).rejects.toThrow('changed');
-            expect(Object.values(saved)).toEqual(['old-value']);
+            expect(await relaunch(vault, saved)).toEqual(['old-value']);
         });
 
-        it('never goes to another server that is chosen here while it waits', async () => {
-            const { vault, plugin, saved, storageWorks } = await waiting(ANOTHER);
+        it.each([['', false], [', and a file arrives before that is saved', true]])('never goes to another server that is chosen here while it waits%s', async (_when, arrives) => {
+            const { vault, plugin, saved } = await waiting(ANOTHER);
             plugin.settings.aiSettings!.localLlm.baseUrl = ANOTHER;
+            if (arrives) await vault.syncBrings(data => { data.books[1].title = 'Renamed on the laptop'; });
             await plugin.saveSettings();
-            storageWorks();
+            expect(vault.read()).toMatchObject({ localApiKey: 'old-value', aiSettings: { localLlm: { baseUrl: ANOTHER } } });
+            if (arrives) expect(titles(vault.read())[1]).toBe('Renamed on the laptop');
             expect(await relaunch(vault, saved)).toEqual([]);
         });
 

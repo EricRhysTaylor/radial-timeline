@@ -2260,7 +2260,10 @@ export default class RadialTimelinePlugin extends Plugin {
         const current = plainCopy(this.settingsForFile());
         if (!this.settingsAsLoaded) return current;
         const { loaded, stored } = this.settingsAsLoaded;
-        return asStored(JSON.parse(loaded), current, JSON.parse(stored)) as Record<string, unknown>; // SAFE: three settings objects give one
+        const here = asStored(JSON.parse(loaded), current, JSON.parse(stored)) as Record<string, unknown>; // SAFE: three settings objects give one
+        // Loading notes which server a waiting Local key is for. The server may have been changed here since.
+        const localKey = localKeyOf(here) && (localKeyOf(current) ?? localKeyOf(plainCopy(JSON.parse(stored))));
+        return localKey ? { ...here, localApiKey: localKey[0], [LOCAL_KEY_SERVER_FIELD]: localKey[1] } : here;
     }
 
     /** Load the settings a save found in data.json. Another save asked for meanwhile follows this one. */

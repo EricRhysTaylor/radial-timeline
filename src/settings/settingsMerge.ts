@@ -80,6 +80,9 @@ function itemsById(value: unknown): Map<string, SettingsRecord> | null {
  */
 type Disputed = 'arriving' | 'unknown';
 
+/** Stands at the end of a list in such a file when both sides moved its items. No real list equals it, so a later order counts as moved. */
+const ORDER_UNKNOWN = 'order-unknown';
+
 function mergeRecords(base: SettingsRecord, ours: SettingsRecord, theirs: SettingsRecord, disputed: Disputed): SettingsRecord {
     const merged = new Map<string, unknown>();
     for (const key of new Set([...Object.keys(theirs), ...Object.keys(ours)])) {
@@ -90,9 +93,11 @@ function mergeRecords(base: SettingsRecord, ours: SettingsRecord, theirs: Settin
 
 function mergeLists(base: Map<string, SettingsRecord>, ours: Map<string, SettingsRecord>, theirs: Map<string, SettingsRecord>, disputed: Disputed): unknown[] {
     // The arriving order, unless only this computer moved items. An item the other list lacks follows the one before it.
-    const both = [...base.keys()].filter(id => ours.has(id) && theirs.has(id));
-    const movedThere = !same(both, [...theirs.keys()].filter(id => both.includes(id)));
-    const movedHere = !same(both, [...ours.keys()].filter(id => both.includes(id)));
+    const unsure = [ours, theirs].some(list => list.has(ORDER_UNKNOWN));
+    const both = [...base.keys()].filter(id => id !== ORDER_UNKNOWN && ours.has(id) && theirs.has(id));
+    const [orderHere, orderThere] = [ours, theirs].map(list => [...list.keys()].filter(id => both.includes(id)));
+    const movedThere = base.has(ORDER_UNKNOWN) || !same(both, orderThere);
+    const movedHere = base.has(ORDER_UNKNOWN) || !same(both, orderHere);
     const [first, second] = movedHere && !movedThere ? [ours, theirs] : [theirs, ours];
     const order = [...first.keys()];
     [...second.keys()].forEach((id, i, ids) => {
@@ -101,9 +106,12 @@ function mergeLists(base: Map<string, SettingsRecord>, ours: Map<string, Setting
         while (at < order.length && !second.has(order[at])) at++;
         order.splice(at, 0, id);
     });
-    return order
+    const items = order
+        .filter(id => id !== ORDER_UNKNOWN)
         .map(id => mergeValue(base.get(id), ours.get(id), theirs.get(id), disputed))
         .filter(item => item !== undefined);
+    const settled = disputed === 'arriving' || !(unsure || (movedHere && movedThere && !same(orderHere, orderThere)));
+    return settled ? items : [...items, { id: ORDER_UNKNOWN }];
 }
 
 /** `undefined` is a value that isn't there: never set, or removed. */

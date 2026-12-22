@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { mergeSettings } from './settingsMerge';
 import { SettingsFileHistory } from './settingsFileHistory';
 
 const file = (value: string, savedBy?: Record<string, number>) => ({ value, ...(savedBy ? { savedBy } : {}) });
@@ -78,6 +79,24 @@ describe('which data.json an arriving file grew from', () => {
             history.holds(JSON.stringify({ title: 'Beta', look: 2, savedBy: { [here]: 3, [there]: 1 } }));
             // The other computer took "Alpha" or "Beta": nothing here says which.
             expect(history.baseOf({ savedBy: { [here]: 2, [there]: 2 } })).toEqual({ look: 2, savedBy: { [here]: 2, [there]: 1 } });
+        }
+    });
+
+    it('doesn’t know the order of a list that two crossed saves both changed, so the arriving order stands', () => {
+        const list = (order: string, more = {}) => ({ nested: { books: [...order].map(id => ({ id })) }, ...more });
+        for (const [here, there] of [['a', 'b'], ['b', 'a']]) {
+            const history = new SettingsFileHistory();
+            history.holds(JSON.stringify(list('ABC', { savedBy: { [here]: 1 } })));
+            history.holds(JSON.stringify(list('BAC', { savedBy: { [here]: 2 } })));
+            history.holds(JSON.stringify(list('ACB', { savedBy: { [here]: 1, [there]: 1 } })));
+            // Each took the other's order. Then the other computer changed something else.
+            for (const order of ['BAC', 'ACB', 'CBA']) {
+                const arriving = list(order, { look: 1, savedBy: { [here]: 2, [there]: 2 } });
+                expect(mergeSettings(history.baseOf(arriving), list('ACB'), arriving)).toEqual(arriving);
+            }
+            // A book added here since stays, and one removed there goes.
+            const fewer = list('BC', { savedBy: { [here]: 2, [there]: 2 } });
+            expect(mergeSettings(history.baseOf(fewer), list('ACBD'), fewer)).toEqual(list('BDC', { savedBy: { [here]: 2, [there]: 2 } }));
         }
     });
 

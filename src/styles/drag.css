@@ -61,7 +61,7 @@
 
 /* Both edges of the ring and the preview must let the pointer reach the cells below. */
 .radial-timeline-svg .rt-membership-ring-outline,
-.rt-drag-membership-preview {
+.ert-drag-membership-preview {
   pointer-events: none;
 }
 
@@ -80,7 +80,7 @@
 }
 
 /* What the drop will do, beside the pointer: "Move A → D" / "Add D". */
-.rt-drag-membership-preview {
+.ert-drag-membership-preview {
   position: fixed;
   left: var(--rt-drag-preview-x, 0);
   top: var(--rt-drag-preview-y, 0);
@@ -93,12 +93,12 @@
   line-height: 1.35;
 }
 
-.rt-drag-membership-preview-action {
+.ert-drag-membership-preview-action {
   color: var(--text-normal);
   font-weight: var(--font-semibold, 600);
 }
 
-.rt-drag-membership-preview-detail {
+.ert-drag-membership-preview-detail {
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
 }

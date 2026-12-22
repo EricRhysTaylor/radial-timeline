@@ -353,11 +353,11 @@ export class SubplotRingDragController {
                 : t('ui.subplotRingDragController.detailHoldToAdd', { subplots: formatMemberships(after) }))
             : t('ui.subplotRingDragController.noChange');
         if (!this.preview) {
-            const root = body.createDiv({ cls: 'rt-drag-membership-preview' });
+            const root = body.createDiv({ cls: 'ert-drag-membership-preview' });
             this.preview = {
                 root,
-                action: root.createDiv({ cls: 'rt-drag-membership-preview-action' }),
-                detail: root.createDiv({ cls: 'rt-drag-membership-preview-detail' }),
+                action: root.createDiv({ cls: 'ert-drag-membership-preview-action' }),
+                detail: root.createDiv({ cls: 'ert-drag-membership-preview-detail' }),
             };
         }
         const { root, action: actionEl, detail: detailEl } = this.preview;

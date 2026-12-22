@@ -1,8 +1,8 @@
 /* Fixed steps shared with surfaces that can render outside .ert-ui.
    Density-dependent spacing stays in rt-ui.css. */
-:is(.ert-ui, .rt-welcome-view, .rt-welcome-cards, .ert-timeline-tools, .rt-tooltip,
-    .rt-gossamer-runs, .ert-story-navigator, .ert-timetable, .ert-canvas-story-card, .ert-briefing-theme-root,
-    .rt-drag-membership-preview, .ert-scene-details, .ert-timeline-legend, .ert-timeline-search) {
+:is(.ert-ui, .ert-welcome-view, .ert-welcome-cards, .ert-timeline-tools, .ert-tooltip,
+    .ert-gossamer-runs, .ert-story-navigator, .ert-timetable, .ert-canvas-story-card, .ert-briefing-theme-root,
+    .ert-drag-membership-preview, .ert-scene-details, .ert-timeline-legend, .ert-timeline-search) {
   --ert-gap-3xs: 1px;
   --ert-gap-2xs: 2px;
   --ert-gap-xs: 4px;
@@ -19,13 +19,17 @@
   --ert-pad-sm: 12px;
 }
 
+:is(.ert-ui, .ert-briefing-theme-root, .ert-briefing-print-root) {
+  --ert-pad-2xl: 30px;
+}
+
 :is(.ert-ui, .ert-canvas-story-card) {
   --ert-gap-sm: 8px;
 }
 
 /* Shared control dimensions for standalone surfaces and Instrument Panel. */
-:is(.ert-ui, .rt-welcome-view, .ert-timeline-legend, .ert-timetable__bases-help,
-    .rt-gossamer-runs, .ert-timetable, .ert-canvas-story-card) {
+:is(.ert-ui, .ert-welcome-view, .ert-timeline-legend, .ert-timetable__bases-help,
+    .ert-gossamer-runs, .ert-timetable, .ert-canvas-story-card) {
   --ert-control-radius: 8px;
   --ert-iconBtn-size: 28px;
 }
@@ -34,13 +38,13 @@
    the panel layout or the Settings density rules. */
 :is(.ert-ui, .ert-scene-details, .ert-timeline-subplot-key, .ert-timeline-session-panel, .ert-timeline-search,
     .ert-story-navigator, .ert-timetable, .ert-canvas-story-card, .ert-timeline-lens, .ert-time-reference-popover,
-    .ert-studio, .ert-marker-sidebar, .ert-marker-popover, .rt-gossamer-runs, .rt-drag-membership-preview) {
+    .ert-studio, .ert-marker-sidebar, .ert-marker-popover, .ert-gossamer-runs, .ert-drag-membership-preview) {
   --ert-panel-border: var(--background-modifier-border);
 }
 
 :is(.ert-ui, .ert-timeline-session-panel, .ert-scene-details, .ert-timeline-search,
     .ert-timetable, .ert-timetable__bases-caption, .ert-timeline-lens,
-    .ert-time-reference-popover, .ert-studio, .ert-marker-sidebar, .rt-drag-membership-preview) {
+    .ert-time-reference-popover, .ert-studio, .ert-marker-sidebar, .ert-drag-membership-preview) {
   --ert-control-font-size: var(--font-ui-small, 13px);
 }
 
@@ -49,14 +53,14 @@
 }
 
 :is(.ert-ui, .ert-timeline-header, .ert-timeline-session-panel, .ert-timeline-subplot-key,
-    .ert-timetable__bases-help, .ert-timetable, .ert-timeline-lens, .ert-marker-sidebar, .rt-gossamer-runs) {
+    .ert-timetable__bases-help, .ert-timetable, .ert-timeline-lens, .ert-marker-sidebar, .ert-gossamer-runs) {
   --ert-iconBtn-color: var(--text-muted);
   --ert-iconBtn-hover-color: var(--text-normal);
 }
 
 /* The unpinned scene preview sits directly on the wheel. */
 .ert-scene-details.is-pinned,
-:is(.ert-timeline-session-panel, .ert-timeline-subplot-key__surface, .ert-story-navigator, .ert-marker-popover, .rt-drag-membership-preview) {
+:is(.ert-timeline-session-panel, .ert-timeline-subplot-key__surface, .ert-story-navigator, .ert-marker-popover, .ert-drag-membership-preview) {
   border: 1px solid var(--ert-panel-border);
   box-shadow: var(--shadow-s);
 }
@@ -75,7 +79,7 @@
    WELCOME SCREEN
    ========================================================================== */
 
-.rt-welcome-view {
+.ert-welcome-view {
   align-items: center;
   /* safe: a welcome taller than the view starts at its top (scrollable)
      instead of centring its title off the top edge, out of reach */
@@ -203,7 +207,7 @@
 .ert-timeline-zero__welcome:hover { color: var(--text-muted); text-decoration: underline; }
 
 /* Background logo */
-.rt-welcome-bg-icon {
+.ert-welcome-bg-icon {
   position: absolute;
   top: 50%;
   left: 50%;
@@ -217,23 +221,23 @@
   z-index: 0;
 }
 
-:is(.rt-welcome-bg-icon, .rt-welcome-card-bg-icon, .rt-welcome-card-icon) svg {
+:is(.ert-welcome-bg-icon, .ert-welcome-card-bg-icon, .ert-welcome-card-icon) svg {
   width: 100%;
   height: 100%;
 }
 
-.rt-welcome-bg-icon svg {
+.ert-welcome-bg-icon svg {
   overflow: visible;
 }
 
 /* Keep the content above the background logo and card decorations. */
-:is(.rt-welcome-title, .rt-welcome-body, .rt-welcome-card-icon, .rt-welcome-card-title,
-    .rt-welcome-card-desc, .rt-welcome-card-cta, .rt-welcome-card-secondary) {
+:is(.ert-welcome-title, .ert-welcome-body, .ert-welcome-card-icon, .ert-welcome-card-title,
+    .ert-welcome-card-desc, .ert-welcome-card-cta, .ert-welcome-card-secondary) {
   position: relative;
   z-index: 1;
 }
 
-.rt-welcome-title {
+.ert-welcome-title {
   font-size: clamp(48px, 8vw, 92px);
   margin: 0 0 var(--size-4-3) 0;
   line-height: 0.85;
@@ -248,7 +252,7 @@
   background-clip: text;
 }
 
-.rt-welcome-body {
+.ert-welcome-body {
   width: 100%;
   max-width: clamp(640px, 72vw, 980px);
   margin: 0 auto var(--size-4-5) auto;
@@ -258,7 +262,7 @@
   gap: var(--size-4-3);
 }
 
-.rt-welcome-body p {
+.ert-welcome-body p {
   margin: 0;
   text-align: left;
   width: 100%;
@@ -321,7 +325,7 @@
   gap: var(--size-4-3);
 }
 
-:is(.ert-welcome-workflow-icon, .rt-welcome-card-icon, .rt-welcome-backup-icon) {
+:is(.ert-welcome-workflow-icon, .ert-welcome-card-icon, .ert-welcome-backup-icon) {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -338,7 +342,7 @@
   height: 18px;
 }
 
-.rt-welcome-body p,
+.ert-welcome-body p,
 .ert-welcome-workflow-text {
   font-size: 14px;
   line-height: 1.45;
@@ -370,7 +374,7 @@
 }
 
 /* Welcome actions */
-.rt-welcome-cards {
+.ert-welcome-cards {
   width: 100%;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
@@ -378,7 +382,7 @@
   margin: var(--size-4-2) 0;
 }
 
-.rt-welcome-card {
+.ert-welcome-card {
   position: relative;
   overflow: hidden;
   display: flex;
@@ -400,7 +404,7 @@
     0 10px 26px color-mix(in srgb, black 18%, transparent);
 }
 
-.rt-welcome-card:is(:hover, :focus-visible) {
+.ert-welcome-card:is(:hover, :focus-visible) {
   border-color: var(--interactive-accent);
   transform: translateY(-2px);
   box-shadow: var(--shadow-l);
@@ -408,7 +412,7 @@
 }
 
 /* The demo card is highlighted before detection completes. */
-.rt-welcome-card-hero {
+.ert-welcome-card-hero {
   border-color: color-mix(in srgb, var(--interactive-accent) 55%, var(--background-modifier-border));
   background:
     linear-gradient(180deg,
@@ -417,7 +421,7 @@
 }
 
 /* Detected sample vault */
-.rt-welcome-card-detected {
+.ert-welcome-card-detected {
   border-color: var(--interactive-accent);
   background:
     linear-gradient(180deg,
@@ -425,7 +429,7 @@
       color-mix(in srgb, var(--interactive-accent) 10%, var(--background-primary-alt)));
 }
 
-.rt-welcome-card::after {
+.ert-welcome-card::after {
   content: attr(data-card-number);
   position: absolute;
   top: 0;
@@ -439,7 +443,7 @@
   pointer-events: none;
 }
 
-.rt-welcome-card-bg-icon {
+.ert-welcome-card-bg-icon {
   position: absolute;
   left: -30px;
   top: -30px;
@@ -450,42 +454,42 @@
   pointer-events: none;
 }
 
-.rt-welcome-card-bg-icon svg {
+.ert-welcome-card-bg-icon svg {
   stroke-width: 4;
 }
 
-.rt-welcome-card-icon {
+.ert-welcome-card-icon {
   width: var(--ert-iconBtn-size);
   height: var(--ert-iconBtn-size);
 }
 
-.rt-welcome-card-icon svg {
+.ert-welcome-card-icon svg {
   stroke-width: 1.6;
 }
 
-.rt-welcome-card-title {
+.ert-welcome-card-title {
   font-size: 15px;
   font-weight: 700;
   line-height: 1.2;
   color: var(--text-normal);
 }
 
-.rt-welcome-card-desc {
+.ert-welcome-card-desc {
   font-size: 13.5px;
   line-height: 1.45;
   color: var(--text-muted);
   flex: 1 1 auto;
 }
 
-:is(.rt-welcome-card-secondary-row, .rt-welcome-card-edition) {
+:is(.ert-welcome-card-secondary-row, .ert-welcome-card-edition) {
   margin-top: var(--ert-gap-cozy);
 }
 
-:is(.rt-welcome-card-edition, .rt-welcome-card-secondary) {
+:is(.ert-welcome-card-edition, .ert-welcome-card-secondary) {
   font-size: 12.5px;
 }
 
-.rt-welcome-card-cta {
+.ert-welcome-card-cta {
   margin-top: var(--ert-gap-xs);
   align-self: stretch;
   text-align: center;
@@ -497,20 +501,20 @@
   border-radius: var(--ert-control-radius);
 }
 
-.rt-welcome-card:not(.rt-welcome-card-pending):is(:hover, :focus-visible) .rt-welcome-card-cta {
+.ert-welcome-card:not(.ert-welcome-card-pending):is(:hover, :focus-visible) .ert-welcome-card-cta {
   background: var(--interactive-accent-hover);
 }
 
-.rt-welcome-card-pending {
+.ert-welcome-card-pending {
   cursor: default;
 }
 
-.rt-welcome-card-pending .rt-welcome-card-cta {
+.ert-welcome-card-pending .ert-welcome-card-cta {
   color: var(--text-muted);
   background: var(--background-modifier-border);
 }
 
-.rt-welcome-card-secondary {
+.ert-welcome-card-secondary {
   display: inline-block;
   width: fit-content;
   color: var(--text-muted);
@@ -520,19 +524,19 @@
 }
 
 /* Keep host link underlines off on hover and keyboard focus. */
-.rt-welcome-card-secondary:is(:hover, :focus-visible) {
+.ert-welcome-card-secondary:is(:hover, :focus-visible) {
   color: var(--text-accent);
   border-bottom-color: transparent;
   text-decoration: none;
 }
 
-.rt-welcome-links-wrapper {
+.ert-welcome-links-wrapper {
   width: 100%;
   display: flex;
   justify-content: center;
 }
 
-.rt-welcome-links {
+.ert-welcome-links {
   display: flex;
   align-items: flex-start;
   gap: var(--size-4-9);
@@ -545,17 +549,17 @@
   gap: var(--size-2-3);
 }
 
-.rt-welcome-link-row {
+.ert-welcome-link-row {
   display: flex;
   align-items: center;
   gap: var(--size-2-3);
 }
 
-.rt-welcome-link-row::before {
+.ert-welcome-link-row::before {
   content: "→";
 }
 
-.rt-welcome-backup-notice {
+.ert-welcome-backup-notice {
   display: flex;
   align-items: center;
   gap: var(--size-4-4);
@@ -568,24 +572,24 @@
   text-align: left;
 }
 
-.rt-welcome-backup-icon {
+.ert-welcome-backup-icon {
   color: var(--text-muted);
   flex-shrink: 0;
 }
 
-.rt-welcome-backup-icon .svg-icon {
+.ert-welcome-backup-icon .svg-icon {
   width: 26px;
   height: 26px;
   stroke-width: 1;
 }
 
-.rt-welcome-backup-text {
+.ert-welcome-backup-text {
   font-size: 14px;
   line-height: 1.4;
   color: var(--text-muted);
 }
 
-.rt-welcome-backup-text strong {
+.ert-welcome-backup-text strong {
   color: var(--text-normal);
 }
 
@@ -633,18 +637,17 @@
   isolation: isolate;
 }
 
-body.rt-modal-open .radial-timeline-container {
+body.ert-modal-open .radial-timeline-container {
   transform: translateZ(0);
   backface-visibility: hidden;
 }
 
-body.rt-modal-open .radial-timeline-container * {
+body.ert-modal-open .radial-timeline-container * {
   animation-play-state: paused;
 }
 
 /* Loading and Error Messages (Consolidated) */
-.rt-loading-message,
-.rt-error-message {
+.ert-timeline-message {
   display: flex;
   justify-content: center;
   align-items: center;
@@ -656,7 +659,7 @@ body.rt-modal-open .radial-timeline-container * {
   text-align: center;
 }
 
-.rt-error-message {
+.ert-timeline-message.is-error {
   color: var(--text-error);
 }
 
@@ -717,7 +720,7 @@ body.rt-modal-open .radial-timeline-container * {
 }
 
 /* Both overlays fade at the wheel edge. Their geometry is set independently. */
-:is(.ert-recent-moves, .rt-gossamer-runs) {
+:is(.ert-recent-moves, .ert-gossamer-runs) {
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -822,7 +825,7 @@ body.rt-modal-open .radial-timeline-container * {
   overflow-wrap: anywhere;
 }
 
-.rt-gossamer-runs {
+.ert-gossamer-runs {
   gap: var(--ert-gap-cozy);
   /* Only the controls and run list intercept wheel hits. */
   pointer-events: none;
@@ -832,15 +835,15 @@ body.rt-modal-open .radial-timeline-container * {
   --_fade-width: var(--rt-gossamer-runs-fade-width, 110px);
 }
 
-:is(.rt-gossamer-runs__controls, .rt-gossamer-runs__signals) {
+:is(.ert-gossamer-runs__controls, .ert-gossamer-runs__signals) {
   pointer-events: auto;
   display: flex;
   align-items: center;
   gap: var(--size-4-3);
 }
 
-.rt-gossamer-runs .rt-gossamer-runs__button,
-.rt-gossamer-runs__signal,
+.ert-gossamer-runs .ert-gossamer-runs__button,
+.ert-gossamer-runs__signal,
 .ert-gossamer-cache-pill {
   display: inline-flex;
   align-items: center;
@@ -848,8 +851,8 @@ body.rt-modal-open .radial-timeline-container * {
   user-select: none;
 }
 
-.rt-gossamer-runs .rt-gossamer-runs__button,
-.rt-gossamer-runs__signal {
+.ert-gossamer-runs .ert-gossamer-runs__button,
+.ert-gossamer-runs__signal {
   appearance: none;
   margin: 0;
   box-shadow: none;
@@ -858,14 +861,14 @@ body.rt-modal-open .radial-timeline-container * {
   cursor: pointer;
 }
 
-.rt-gossamer-runs .rt-gossamer-runs__button,
+.ert-gossamer-runs .ert-gossamer-runs__button,
 .ert-gossamer-cache-pill {
   border-radius: 999px;
   font-family: var(--font-monospace);
   text-transform: uppercase;
 }
 
-.rt-gossamer-runs .rt-gossamer-runs__button {
+.ert-gossamer-runs .ert-gossamer-runs__button {
   outline: none;
   font-weight: inherit;
   min-height: 32px;
@@ -879,7 +882,7 @@ body.rt-modal-open .radial-timeline-container * {
   font-feature-settings: normal;
 }
 
-.rt-gossamer-runs .rt-gossamer-runs__button[data-state="latest"] {
+.ert-gossamer-runs .ert-gossamer-runs__button[data-state="latest"] {
   border-style: dashed;
 }
 
@@ -900,7 +903,7 @@ body.rt-modal-open .radial-timeline-container * {
   display: none;
 }
 
-.rt-gossamer-runs__signal {
+.ert-gossamer-runs__signal {
   justify-content: center;
   transform: none;
   width: 38px;
@@ -911,22 +914,22 @@ body.rt-modal-open .radial-timeline-container * {
   transition: background-color 120ms, color 120ms, border-color 120ms;
 }
 
-.rt-gossamer-runs .rt-gossamer-runs__button:hover,
-.rt-gossamer-runs__signal:is(:hover, :focus) {
+.ert-gossamer-runs .ert-gossamer-runs__button:hover,
+.ert-gossamer-runs__signal:is(:hover, :focus) {
   color: var(--ert-iconBtn-hover-color);
   outline: none;
   border-color: color-mix(in srgb, var(--interactive-accent) 80%, var(--ert-panel-border));
 }
 
 /* Selection wins over hover and focus at equal specificity. */
-.rt-gossamer-runs__signal.is-active {
+.ert-gossamer-runs__signal.is-active {
   background-color: var(--interactive-accent);
   color: var(--text-on-accent);
   border-color: var(--text-normal);
 }
 
 /* Keep both custom and Lucide icons above Obsidian's svg.svg-icon sizing. */
-.rt-gossamer-runs .rt-gossamer-runs__controls .rt-gossamer-runs__signals .rt-gossamer-runs__signal[data-signal] > svg:is(.rt-gossamer-runs__signal-icon, .svg-icon) {
+.ert-gossamer-runs .ert-gossamer-runs__controls .ert-gossamer-runs__signals .ert-gossamer-runs__signal[data-signal] > svg:is(.ert-gossamer-runs__signal-icon, .svg-icon) {
   width: var(--ert-iconBtn-size);
   height: var(--ert-iconBtn-size);
   min-width: var(--ert-iconBtn-size);
@@ -943,14 +946,14 @@ body.rt-modal-open .radial-timeline-container * {
   fill: none;
 }
 
-.rt-gossamer-runs__empty {
+.ert-gossamer-runs__empty {
   font-family: var(--font-monospace);
   font-size: 14px;
   color: var(--text-faint);
   padding: var(--size-2-3) var(--size-2-1) 0;
 }
 
-.rt-gossamer-runs__list {
+.ert-gossamer-runs__list {
   pointer-events: auto;
   display: flex;
   flex-direction: column;
@@ -959,14 +962,14 @@ body.rt-modal-open .radial-timeline-container * {
   padding-top: var(--ert-gap-xs);
 }
 
-.rt-gossamer-runs__divider {
+.ert-gossamer-runs__divider {
   height: 1px;
   margin: var(--size-4-1) var(--size-4-3);
   background: color-mix(in srgb, var(--text-faint) 45%, transparent);
   opacity: 0.5;
 }
 
-.rt-gossamer-runs__checkbox-row {
+.ert-gossamer-runs__checkbox-row {
   display: flex;
   align-items: center;
   gap: var(--size-4-2);
@@ -976,13 +979,13 @@ body.rt-modal-open .radial-timeline-container * {
   color: var(--text-normal);
 }
 
-.rt-gossamer-runs__checkbox-row > span {
+.ert-gossamer-runs__checkbox-row > span {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.rt-gossamer-runs__checkbox-row input[type="checkbox"] {
+.ert-gossamer-runs__checkbox-row input[type="checkbox"] {
   margin: 0;
 }
 

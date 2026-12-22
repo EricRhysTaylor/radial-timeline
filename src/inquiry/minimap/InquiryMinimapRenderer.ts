@@ -613,7 +613,7 @@ export class InquiryMinimapRenderer {
             }
             const elapsed = now - (this.runningAnimationStart ?? now);
             onFrame?.(elapsed);
-            if (styleSource.ownerDocument.body.classList.contains('rt-modal-open')) {
+            if (styleSource.ownerDocument.body.classList.contains('ert-modal-open')) {
                 this.runningAnimationFrame = window.requestAnimationFrame(animate);
                 return;
             }

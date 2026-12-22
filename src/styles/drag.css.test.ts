@@ -27,7 +27,7 @@ describe('Subplot drag feedback', () => {
 
     it('lets the pointer pass through the preview and both edges of the destination ring', () => {
         const outline = [wheel('progress'), node('g', 'rt-membership-ring-outline')];
-        const preview = node('div', 'rt-drag-membership-preview');
+        const preview = node('div', 'ert-drag-membership-preview');
         for (const chain of [outline, [preview]]) expect(cascade(chain, ['pointer-events']).won['pointer-events']).toBe('none');
         const edge = (name: string) => cascade([...outline, node('path', name)], ['fill', 'stroke', 'stroke-width']).won;
         expect(edge('rt-membership-ring-halo')).toEqual({ fill: 'none', stroke: 'var(--background-primary)', 'stroke-width': '7px' });

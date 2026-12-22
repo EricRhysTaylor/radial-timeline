@@ -106,7 +106,7 @@ export class FileTrackingService {
 
     private installModalStateObservers(): void {
         // Modals open in whichever window is active — observe every open
-        // document (including popouts opened later) so the rt-modal-open
+        // document (including popouts opened later) so the ert-modal-open
         // body class tracks the document the modal actually lives in.
         // Each window's observer stops when that window closes or the plugin unloads.
         bindToAllDocuments(this.plugin, (doc) => this.observeModalState(doc));
@@ -130,7 +130,7 @@ export class FileTrackingService {
             observer.disconnect();
             this.modalStateObservers.delete(doc);
             // A closing pop-out may already have lost its body.
-            doc.body?.classList.remove('rt-modal-open');
+            doc.body?.classList.remove('ert-modal-open');
         };
     }
 
@@ -143,7 +143,7 @@ export class FileTrackingService {
     }
 
     private syncModalOpenBodyClass(doc: Document): void {
-        doc.body.classList.toggle('rt-modal-open', this.isModalOpen(doc));
+        doc.body.classList.toggle('ert-modal-open', this.isModalOpen(doc));
     }
 
     private isAnyModalOrSettingsOpen(): boolean {

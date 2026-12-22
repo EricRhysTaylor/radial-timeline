@@ -95,7 +95,7 @@
   min-height: 48px;
   flex-wrap: wrap;
   gap: var(--ert-gap-sm);
-  margin-inline: -20px;
+  margin-inline: calc(-1 * var(--size-4-5));
   padding: var(--size-2-3) var(--size-4-12) var(--size-2-3) var(--size-4-5);
   background: var(--ert-briefing-bg);
 }
@@ -365,12 +365,12 @@ button.ert-briefing-nav-link:is(:hover, :focus-visible) {
 .ert-briefing-section {
   max-width: 700px;
   margin: 0 auto;
-  padding-top: 36px;
+  padding-top: var(--size-4-9);
   border-top: 1px solid var(--ert-briefing-line);
 }
 
 .ert-briefing-section + .ert-briefing-section {
-  margin-top: 40px;
+  margin-top: var(--size-4-10);
 }
 
 .ert-briefing-block {
@@ -394,7 +394,7 @@ button.ert-briefing-nav-link:is(:hover, :focus-visible) {
 }
 
 .ert-briefing-summary-label {
-  margin-bottom: 12px;
+  margin-bottom: var(--size-4-3);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 11px;
   font-weight: 700;
@@ -415,8 +415,8 @@ button.ert-briefing-nav-link:is(:hover, :focus-visible) {
   -webkit-font-smoothing: antialiased;
 }
 
-.ert-briefing-paragraph + .ert-briefing-paragraph {
-  margin-top: 16px;
+:is(.ert-briefing-paragraph, .ert-briefing-finding-meta) + .ert-briefing-paragraph {
+  margin-top: var(--size-4-4);
 }
 
 .ert-briefing-summary-text {
@@ -518,11 +518,11 @@ a.ert-briefing-scene-ref {
 }
 
 .ert-briefing-group {
-  margin-top: 20px;
+  margin-top: var(--size-4-5);
 }
 
 .ert-briefing-group + .ert-briefing-group {
-  margin-top: 30px;
+  margin-top: var(--ert-pad-2xl);
 }
 
 .ert-briefing-group-label {
@@ -553,10 +553,6 @@ a.ert-briefing-scene-ref {
   line-height: 1.5;
   letter-spacing: 0.02em;
   color: var(--ert-briefing-muted);
-}
-
-.ert-briefing-finding-meta + .ert-briefing-paragraph {
-  margin-top: 16px;
 }
 
 .ert-briefing-stack {
@@ -599,7 +595,7 @@ a.ert-briefing-scene-ref {
 }
 
 .ert-briefing-source-meta {
-  margin-top: 8px;
+  margin-top: var(--size-4-2);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 12px;
   line-height: 1.5;
@@ -616,7 +612,7 @@ a.ert-briefing-scene-ref {
   display: flex;
   align-items: center;
   gap: var(--size-4-2);
-  margin-bottom: 12px;
+  margin-bottom: var(--size-4-3);
 }
 
 .ert-briefing-note-link {

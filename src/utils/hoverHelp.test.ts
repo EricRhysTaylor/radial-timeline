@@ -88,7 +88,7 @@ class FakeEl {
     empty() { this.children = []; this.textContent = ''; }
     setText(text: string) { this.textContent = text; }
     getBoundingClientRect() {
-        if (this.parentElement !== this.ownerDocument.body || !this.classes.has('rt-tooltip')) {
+        if (this.parentElement !== this.ownerDocument.body || !this.classes.has('ert-tooltip')) {
             return { ...this.rect, right: this.rect.left + this.rect.width, bottom: this.rect.top + this.rect.height };
         }
         // The hover box: as wide as it is told to be, and as tall as its text then needs.
@@ -121,10 +121,10 @@ class FakeDoc {
     removeEventListener(name: string, handler: Handler) { if (this.handlers.get(name) === handler) this.handlers.delete(name); }
     createElementNS(ns: string) { const el = new FakeEl(this); el.namespaceURI = ns; return el; }
     fire(name: string, event: object = {}) { this.handlers.get(name)?.(event as Event); }
-    get tip() { return this.body.children.find(child => child.classes.has('rt-tooltip')) ?? null; }
+    get tip() { return this.body.children.find(child => child.classes.has('ert-tooltip')) ?? null; }
     get shownText() {
         const tip = this.tip;
-        if (!tip?.classes.has('rt-visible')) return null;
+        if (!tip?.classes.has('ert-tooltip--visible')) return null;
         return tip.children.length ? tip.children.map(child => child.textContent).join(' | ') : tip.textContent;
     }
 }
@@ -655,7 +655,7 @@ describe('hovering', () => {
     it('takes an unknown side as below', () => {
         const el = mark('Scene 4'); el.setAttribute('data-rt-tip-placement', 'centre');
         over(el);
-        expect(doc.tip!.classes.has('rt-placement-bottom')).toBe(true);
+        expect(doc.tip!.getAttribute('data-ert-side')).toBe('bottom');
         expect(doc.tip!.style.top).toBe('78px');
     });
 
@@ -676,8 +676,8 @@ describe('hovering', () => {
     it('shows a name on top of a card', () => {
         over(mark('Activity\n\nMeasures how much happens in the scene.'));
         expect(doc.shownText).toBe('Activity | Measures how much happens in the scene.');
-        expect(doc.tip!.classes.has('rt-tooltip--card')).toBe(true);
-        expect(doc.tip!.children.map(child => child.className)).toEqual(['rt-tooltip__name', 'rt-tooltip__body']);
+        expect(doc.tip!.classes.has('ert-tooltip--card')).toBe(true);
+        expect(doc.tip!.children.map(child => child.className)).toEqual(['ert-tooltip__name', 'ert-tooltip__body']);
     });
 
     it('narrows the box to the least width that keeps its lines', () => {
@@ -695,7 +695,7 @@ describe('hovering', () => {
         const tip = doc.tip!;
         // The control is 100–120 across and 50–70 down; the box is 200 by 17.
         expect([tip.style.left, tip.style.top]).toEqual(['10px', '78px']);
-        expect(tip.classes.has('rt-placement-bottom')).toBe(true);
+        expect(tip.getAttribute('data-ert-side')).toBe('bottom');
         expect(tip.style.props.get('--rt-tooltip-arrow')).toBe('100px');
     });
 
@@ -704,8 +704,7 @@ describe('hovering', () => {
         over(el);
         const tip = doc.tip!;
         expect(tip.style.top).toBe(`${570 - 8 - LINE_PX}px`);
-        expect(tip.classes.has('rt-placement-top')).toBe(true);
-        expect(tip.classes.has('rt-placement-bottom')).toBe(false);
+        expect(tip.getAttribute('data-ert-side')).toBe('top');
     });
 
     it('stays inside the window and keeps the arrow on the box', () => {

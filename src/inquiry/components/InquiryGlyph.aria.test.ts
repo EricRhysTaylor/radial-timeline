@@ -13,8 +13,8 @@ import { resolve } from 'path';
  * Inquiry question markers ("buttons of inquiry").
  *
  * SVG `<title>` is also banned: it renders the plain native OS tooltip instead
- * of the styled rt-tooltip. Marker labels must go through `addTooltipData`
- * (`data-rt-tip`), handled by the delegated rt-tooltip listener that
+ * of the styled ert-tooltip. Marker labels must go through `addTooltipData`
+ * (`data-rt-tip`), handled by the delegated ert-tooltip listener that
  * InquiryView registers on its root SVG.
  */
 describe('InquiryGlyph SVG accessibility discipline', () => {
@@ -32,7 +32,7 @@ describe('InquiryGlyph SVG accessibility discipline', () => {
         expect(code).not.toMatch(/createElementNS\([^)]*['"]title['"]/);
     });
 
-    it('labels its SVG markers via addTooltipData (styled rt-tooltip)', () => {
+    it('labels its SVG markers via addTooltipData (styled ert-tooltip)', () => {
         expect(code).toContain('addTooltipData');
     });
 });

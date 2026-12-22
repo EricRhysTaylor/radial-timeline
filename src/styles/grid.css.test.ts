@@ -6,13 +6,13 @@ const wheel = cascadeNode('svg', 'radial-timeline-svg');
 
 describe('Gossamer controls and progress grid', () => {
     it('keeps the wheel accessible behind the panel and the two interactive regions clickable', () => {
-        const panel = cascadeNode('section', 'rt-gossamer-runs');
+        const panel = cascadeNode('section', 'ert-gossamer-runs');
         const path = [host, wheel, cascadeNode('foreignObject', 'rt-gossamer-runs-fo'), panel];
         expect(cascade(path, ['pointer-events', '--ert-iconBtn-size', 'mask-image']).won).toEqual({
             'pointer-events': 'none', '--ert-iconBtn-size': '28px', 'mask-image': 'var(--_wheel-mask)',
         });
         for (const part of ['controls', 'list']) {
-            const row = cascadeNode('div', 'rt-gossamer-runs__' + part);
+            const row = cascadeNode('div', 'ert-gossamer-runs__' + part);
             expect(cascade([...path, row], ['pointer-events']).won['pointer-events']).toBe('auto');
         }
     });

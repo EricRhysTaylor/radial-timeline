@@ -1689,7 +1689,7 @@ export class SceneAnalysisProcessingModal extends Modal {
             const statusText = statusParts.join(' | ');
             this.statusSnapshotText = statusText;
             this.statusTextEl.setText(this.statusSnapshotText);
-            this.statusTextEl.removeClass('ert-error-text', 'ert-warning-text', 'ert-success-text');
+            this.statusTextEl.removeClass('ert-error-text', 'ert-warning-text');
             if (statusText && hasIssues) {
                 if (hasErrors && successCount === 0) {
                     this.statusTextEl.addClass('ert-error-text');

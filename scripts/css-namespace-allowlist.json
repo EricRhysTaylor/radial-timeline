@@ -34,15 +34,9 @@
         "src/view/TimeLineView.ts"
       ],
       "allowedRtClassPrefixes": [
-        "rt-loading-message",
-        "rt-error-message",
-        "rt-recent-moves",
-        "rt-recent-moves__",
-        "rt-gossamer-runs",
-        "rt-gossamer-runs__",
+        "rt-gossamer-runs-fo",
         "rt-non-selected",
-        "rt-scene-is-open",
-        "rt-visible"
+        "rt-scene-is-open"
       ]
     }
   },
@@ -50,6 +44,8 @@
     "description": "CSS files that have been fully migrated off rt-* and must stay that way. css-drift-check.mjs hard-FAILs on any rt-* selector here (apr-rt-* branding is exempt). This is the backslide guard the count-based WARN ratchet cannot provide on its own. When a file finishes migration, add it here.",
     "files": [
       "src/styles/settings.css",
+      "src/styles/inquiry.css",
+      "src/styles/pulse.css",
       "src/styles/modal.css",
       "src/styles/briefing.css",
       "src/styles/features/onboarding.css",

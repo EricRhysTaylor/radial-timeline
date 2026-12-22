@@ -54,7 +54,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--ert-gap-sm);
-  padding-right: 28px;
+  padding-right: var(--ert-iconBtn-size);
   margin-bottom: var(--ert-gap-sm);
 }
 
@@ -516,7 +516,7 @@
    message under the title line. */
 .ert-ui .ert-onb-scene__status {
   /* Balanced vertical spacing so the message never butts against the row border. */
-  padding: var(--ert-gap-xs) var(--ert-pad-cozy) var(--ert-pad-sm) calc(var(--ert-pad-cozy) + 28px);
+  padding: var(--ert-gap-xs) var(--ert-pad-cozy) var(--ert-pad-sm) calc(var(--ert-pad-cozy) + var(--ert-iconBtn-size));
   font-size: 12px;
   line-height: 1.4;
 }

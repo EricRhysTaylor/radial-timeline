@@ -393,7 +393,7 @@
   display: flex;
   align-items: baseline;
   gap: var(--ert-gap-xs);
-  margin-left: 5px;
+  margin-left: var(--ert-card-space-sm);
   padding: 0 var(--ert-gap-xs);
   border-radius: var(--radius-s);
   font-size: var(--font-ui-small);
@@ -406,7 +406,7 @@
 }
 
 .ert-planet-time__tag.is-left {
-  margin-left: -5px;
+  margin-left: calc(-1 * var(--ert-card-space-sm));
   transform: translateX(-100%);
 }
 

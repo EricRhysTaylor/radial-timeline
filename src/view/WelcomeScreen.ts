@@ -201,25 +201,25 @@ interface CardSpec {
 }
 
 const buildCard = (parent: HTMLElement, plugin: RadialTimelinePlugin, spec: CardSpec): CardRefs => {
-    const root = parent.createDiv({ cls: 'rt-welcome-card' });
-    if (spec.hero) root.addClass('rt-welcome-card-hero');
+    const root = parent.createDiv({ cls: 'ert-welcome-card' });
+    if (spec.hero) root.addClass('ert-welcome-card-hero');
     root.setAttr('role', 'button');
     root.setAttr('tabindex', '0');
     root.setAttr('data-card-number', spec.number);
 
-    const bgIconEl = root.createDiv({ cls: 'rt-welcome-card-bg-icon' });
+    const bgIconEl = root.createDiv({ cls: 'ert-welcome-card-bg-icon' });
     setIcon(bgIconEl, spec.icon);
 
-    const iconEl = root.createDiv({ cls: 'rt-welcome-card-icon' });
+    const iconEl = root.createDiv({ cls: 'ert-welcome-card-icon' });
     setIcon(iconEl, spec.icon);
 
-    const title = root.createDiv({ cls: 'rt-welcome-card-title', text: spec.title });
-    const desc = root.createDiv({ cls: 'rt-welcome-card-desc' });
-    desc.createDiv({ cls: 'rt-welcome-card-desc-text', text: spec.desc });
+    const title = root.createDiv({ cls: 'ert-welcome-card-title', text: spec.title });
+    const desc = root.createDiv({ cls: 'ert-welcome-card-desc' });
+    desc.createDiv({ text: spec.desc });
     if (spec.secondaryLabel && spec.onSecondaryActivate) {
-        const secondaryRow = desc.createDiv({ cls: 'rt-welcome-card-secondary-row' });
+        const secondaryRow = desc.createDiv({ cls: 'ert-welcome-card-secondary-row' });
         const secondary = secondaryRow.createEl('a', {
-            cls: 'rt-welcome-card-secondary',
+            cls: 'ert-welcome-card-secondary',
             href: '#',
             text: spec.secondaryLabel
         });
@@ -229,7 +229,7 @@ const buildCard = (parent: HTMLElement, plugin: RadialTimelinePlugin, spec: Card
             spec.onSecondaryActivate?.();
         });
     }
-    const cta = root.createDiv({ cls: 'rt-welcome-card-cta', text: spec.ctaLabel });
+    const cta = root.createDiv({ cls: 'ert-welcome-card-cta', text: spec.ctaLabel });
 
     // The whole card is the primary affordance; activate is rebindable so the
     // Sample Vault card can swap its action after async detection resolves.
@@ -423,7 +423,7 @@ const hydrateSampleVaultCard = async (
 ): Promise<void> => {
     const WELCOME_COPY = getWelcomeCopy();
     if (!(await isPackagedSampleVault(plugin))) {
-        refs.root.removeClass('rt-welcome-card-pending');
+        refs.root.removeClass('ert-welcome-card-pending');
         refs.title.setText(WELCOME_COPY.cards.sampleGet.title);
         refs.desc.setText(WELCOME_COPY.cards.sampleGet.desc);
         refs.cta.setText(WELCOME_COPY.cards.sampleGet.cta);
@@ -438,7 +438,7 @@ const hydrateSampleVaultCard = async (
     try {
         fallback = resolveSampleVaultConfig(plugin);
     } catch (error) {
-        refs.root.removeClass('rt-welcome-card-pending');
+        refs.root.removeClass('ert-welcome-card-pending');
         refs.title.setText(t('ui.welcomeScreen.sampleNeedsAttention'));
         refs.desc.setText(error instanceof Error ? error.message : t('ui.welcomeScreen.invalidSampleConfig'));
         refs.cta.setText(WELCOME_COPY.cards.design.cta);
@@ -457,8 +457,8 @@ const hydrateSampleVaultCard = async (
         : displayNameToBookTitle(config?.displayName, config?.bookFolder);
     const editionStatus = await getDemoEditionStatus(plugin.app, BONUS_VAULTS, config?.bookFolder);
 
-    refs.root.removeClass('rt-welcome-card-pending');
-    refs.root.addClass('rt-welcome-card-detected');
+    refs.root.removeClass('ert-welcome-card-pending');
+    refs.root.addClass('ert-welcome-card-detected');
     // Title leads with the detected book name ("Pride & Prejudice detected"),
     // capitalized for the generic fallback ("Sample vault detected").
     const titleName = name.charAt(0).toUpperCase() + name.slice(1);
@@ -467,7 +467,7 @@ const hydrateSampleVaultCard = async (
         ? t('ui.welcomeScreen.exploreAllBooks', { count: config.books.length, name })
         : WELCOME_COPY.cards.sampleOpen.desc(name));
     if (editionStatus) {
-        renderDemoEditionStatus(refs.desc, plugin, editionStatus, { line: 'rt-welcome-card-edition', link: 'rt-welcome-card-secondary' });
+        renderDemoEditionStatus(refs.desc, plugin, editionStatus, { line: 'ert-welcome-card-edition', link: 'ert-welcome-card-secondary' });
     }
     refs.cta.setText(WELCOME_COPY.cards.sampleOpen.cta);
     refs.setActivate(() => { void openSampleVault(plugin, config, refreshTimeline); });
@@ -484,7 +484,7 @@ const applyWelcomeCardOrder = (
 };
 
 export function renderWelcomeScreen({ container, plugin, refreshTimeline, dismiss, scope }: WelcomeScreenParams): void {
-    container.addClass('rt-welcome-view');
+    container.addClass('ert-welcome-view');
     const WELCOME_COPY = getWelcomeCopy();
 
     const close = container.createEl('button', { cls: 'ert-timeline-welcome-close', attr: { type: 'button' } });
@@ -494,19 +494,19 @@ export function renderWelcomeScreen({ container, plugin, refreshTimeline, dismis
     scope.registerDomEvent(close, 'click', dismiss);
 
     // Background RT logo - large and faint
-    const bgIcon = container.createDiv({ cls: 'rt-welcome-bg-icon' });
+    const bgIcon = container.createDiv({ cls: 'ert-welcome-bg-icon' });
     appendWelcomeBackgroundLogo(bgIcon);
 
     // Huge Welcome Title (custom styled block, not an H1)
-    container.createDiv({ cls: 'rt-welcome-title', text: t('ui.welcomeScreen.welcomeTitle') });
+    container.createDiv({ cls: 'ert-welcome-title', text: t('ui.welcomeScreen.welcomeTitle') });
 
-    const body = container.createDiv({ cls: 'rt-welcome-body' });
+    const body = container.createDiv({ cls: 'ert-welcome-body' });
 
     // Put the starting choices first; feedback links follow the quick start.
-    body.createEl('p', { cls: 'rt-welcome-paragraph', text: WELCOME_COPY.intro });
+    body.createEl('p', { text: WELCOME_COPY.intro });
 
     // Starting points: a finished demo, a new book, or an imported manuscript.
-    const cards = body.createDiv({ cls: 'rt-welcome-cards' });
+    const cards = body.createDiv({ cls: 'ert-welcome-cards' });
 
     // Two-pass numbering keeps badges 01..N sequential in the built order.
     let cardNumber = 0;
@@ -523,7 +523,7 @@ export function renderWelcomeScreen({ container, plugin, refreshTimeline, dismis
         secondaryLabel: t('ui.welcomeScreen.browseDemoProjects'),
         onSecondaryActivate: () => new DemoLibraryModal(plugin.app, plugin).open()
     });
-    sampleRefs.root.addClass('rt-welcome-card-pending');
+    sampleRefs.root.addClass('ert-welcome-card-pending');
 
     const designRefs = buildCard(cards, plugin, {
         number: nextNumber(),
@@ -596,19 +596,19 @@ export function renderWelcomeScreen({ container, plugin, refreshTimeline, dismis
         }
     }
 
-    const feedbackP = body.createEl('p', { cls: 'rt-welcome-paragraph rt-welcome-feedback' });
+    const feedbackP = body.createEl('p');
     appendTextWithLinks(feedbackP, WELCOME_COPY.feedback, [WELCOME_URLS.feedback], 'ert-welcome-step-link');
     feedbackP.appendText(' ');
     appendTextWithLinks(feedbackP, WELCOME_COPY.feedbackContact, [WELCOME_URLS.contact], 'ert-welcome-step-link');
 
     // Resource links, two columns, ABOVE the backup block.
     // Left column: YouTube, Wiki. Right column: Community, Bug reports.
-    const linksWrapper = body.createDiv({ cls: 'rt-welcome-links-wrapper' });
-    const links = linksWrapper.createDiv({ cls: 'rt-welcome-links' });
+    const linksWrapper = body.createDiv({ cls: 'ert-welcome-links-wrapper' });
+    const links = linksWrapper.createDiv({ cls: 'ert-welcome-links' });
     const linksColLeft = links.createDiv({ cls: 'ert-welcome-links-col' });
     const linksColRight = links.createDiv({ cls: 'ert-welcome-links-col' });
     const makeLinkRow = (col: HTMLElement, label: string, href: string) => {
-        const row = col.createDiv({ cls: 'rt-welcome-link-row' });
+        const row = col.createDiv({ cls: 'ert-welcome-link-row' });
         row.createEl('a', { href, text: label });
     };
     makeLinkRow(linksColLeft, t('ui.welcomeScreen.linkYoutube'), WELCOME_URLS.youtube);
@@ -617,11 +617,11 @@ export function renderWelcomeScreen({ container, plugin, refreshTimeline, dismis
     makeLinkRow(linksColRight, t('ui.welcomeScreen.linkIssues'), WELCOME_URLS.issues);
 
     // Backup Notice
-    const backupNotice = body.createDiv({ cls: 'rt-welcome-backup-notice' });
-    const iconContainer = backupNotice.createDiv({ cls: 'rt-welcome-backup-icon' });
+    const backupNotice = body.createDiv({ cls: 'ert-welcome-backup-notice' });
+    const iconContainer = backupNotice.createDiv({ cls: 'ert-welcome-backup-icon' });
     setIcon(iconContainer, 'archive-restore');
 
-    const backupText = backupNotice.createDiv({ cls: 'rt-welcome-backup-text' });
+    const backupText = backupNotice.createDiv({ cls: 'ert-welcome-backup-text' });
     const backupPara = backupText.createDiv();
     // Public copy names only Obsidian's own features, iCloud, Radial Timeline
     // and Editorialist: never a third-party plugin.

@@ -473,7 +473,7 @@ function hide(): void {
     shown = false;
     shownText = '';
     hiddenAt = Date.now();
-    tipEl?.classList.remove('rt-visible');
+    tipEl?.classList.remove('ert-tooltip--visible');
 }
 
 function ensureTip(doc: Document): HTMLElement {
@@ -481,7 +481,7 @@ function ensureTip(doc: Document): HTMLElement {
     // when the author hovers in a different window.
     if (tipEl?.ownerDocument === doc) return tipEl;
     tipEl?.remove();
-    tipEl = doc.body.createDiv({ cls: 'rt-tooltip' });
+    tipEl = doc.body.createDiv({ cls: 'ert-tooltip' });
     tipEl.setAttribute('role', 'tooltip');
     tipEl.id = TOOLTIP_ID;
     return tipEl;
@@ -561,7 +561,7 @@ function place(tip: HTMLElement, target: Element, cursor?: Point): void {
         ? clamp(centerX - left, ARROW_INSET_PX, box.width - ARROW_INSET_PX)
         : clamp(centerY - top, ARROW_INSET_PX, box.height - ARROW_INSET_PX);
 
-    for (const name of Object.keys(OPPOSITE)) tip.classList.toggle(`rt-placement-${name}`, name === side);
+    tip.setAttribute('data-ert-side', side);
     tip.style.setProperty('--rt-tooltip-arrow', `${Math.round(arrow)}px`);
     tip.style.left = `${Math.round(left)}px`;
     tip.style.top = `${Math.round(top)}px`;
@@ -578,20 +578,21 @@ function show(target: Element): void {
 
     tip.empty();
     if (content.name) {
-        tip.createDiv({ cls: 'rt-tooltip__name', text: content.name });
-        tip.createDiv({ cls: 'rt-tooltip__body', text: content.body });
+        tip.createDiv({ cls: 'ert-tooltip__name', text: content.name });
+        tip.createDiv({ cls: 'ert-tooltip__body', text: content.body });
     } else {
         tip.setText(content.body);
     }
 
     // Start from the plain box at the window's corner, so the last target's
     // size and place do not shape this measurement.
-    tip.className = 'rt-tooltip';
-    if (content.size === 'card') tip.classList.add('rt-tooltip--card');
+    tip.className = 'ert-tooltip';
+    tip.removeAttribute('data-ert-side');
+    if (content.size === 'card') tip.classList.add('ert-tooltip--card');
     tip.style.removeProperty('--rt-tooltip-tone-color');
     const tone = target.getAttribute(TONE_ATTR);
-    if (tone) {
-        tip.classList.add(`rt-tooltip-tone-${tone.replace(/[^a-z0-9_-]/gi, '').toLowerCase()}`);
+    if (tone === 'empty') {
+        tip.classList.add('ert-tooltip-tone-empty');
         const view = target.ownerDocument.defaultView ?? window;
         const toneColor = view.getComputedStyle(target).getPropertyValue('--ert-inquiry-minimap-tick-color').trim();
         if (toneColor) tip.style.setProperty('--rt-tooltip-tone-color', toneColor);
@@ -612,6 +613,6 @@ function show(target: Element): void {
     }
     shown = true;
     shownText = text;
-    tip.classList.add('rt-visible');
+    tip.classList.add('ert-tooltip--visible');
     if (watchTimer === null) watchTimer = window.setInterval(closeIfTargetGone, WATCH_MS);
 }

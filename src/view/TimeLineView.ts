@@ -3332,7 +3332,7 @@ export class RadialTimelineView extends ItemView {
                 
                 // Full render
                 const loadingEl = container.createDiv({
-                    cls: "rt-loading-message",
+                    cls: "ert-timeline-message",
                     text: t('timeline.loadingData')
                 });
                 
@@ -3355,7 +3355,7 @@ export class RadialTimelineView extends ItemView {
             })
             .catch(error => {
                 container.createDiv({
-                    cls: "rt-error-message",
+                    cls: "ert-timeline-message is-error",
                     text: t('ui.timeLineView.loadError', { message: error instanceof Error ? error.message : String(error) })
                 });
                 console.error("Failed to load timeline data", error);
@@ -3591,7 +3591,7 @@ export class RadialTimelineView extends ItemView {
         }
         this.resetRenderScope();
         container.empty();
-        container.removeClass('rt-welcome-view');
+        container.removeClass('ert-welcome-view');
         
         this.sceneData = scenes;
         this.syncClockToggle();
@@ -4017,17 +4017,17 @@ export class RadialTimelineView extends ItemView {
         foreignObject.classList.add('ert-pointer-events-none');
 
         const panel = doc.createElementNS(xhtmlNs, 'section');
-        panel.className = 'rt-gossamer-runs';
+        panel.className = 'ert-gossamer-runs';
         panel.style.setProperty('--rt-gossamer-runs-fade-center-x', `${-panelX}px`);
         panel.style.setProperty('--rt-gossamer-runs-fade-center-y', `${-panelY}px`);
         panel.style.setProperty('--rt-gossamer-runs-fade-radius', `${MONTH_LABEL_RADIUS}px`);
 
         const controlsRow = doc.createElementNS(xhtmlNs, 'div');
-        controlsRow.className = 'rt-gossamer-runs__controls';
+        controlsRow.className = 'ert-gossamer-runs__controls';
 
         // Pill: two states only — "LATEST" (latest only) or "{n} TRACES" (everything else).
         const button = doc.createElementNS(xhtmlNs, 'div') as HTMLDivElement;
-        button.className = 'rt-gossamer-runs__button';
+        button.className = 'ert-gossamer-runs__button';
         button.setAttribute('role', 'button');
         button.setAttribute('tabindex', '0');
         button.setAttribute('data-state', this.plugin.gossamerLatestOnly ? 'latest' : 'all');
@@ -4043,13 +4043,13 @@ export class RadialTimelineView extends ItemView {
 
         // Signal selector — 4 lucide icons, one per signal.
         const signalSelector = doc.createElementNS(xhtmlNs, 'div') as HTMLDivElement;
-        signalSelector.className = 'rt-gossamer-runs__signals';
+        signalSelector.className = 'ert-gossamer-runs__signals';
         signalSelector.setAttribute('role', 'tablist');
         const signalButtons: Array<{ el: HTMLDivElement; signal: GossamerSignalType }> = [];
         GOSSAMER_SIGNAL_TYPES.forEach((signalId) => {
             const meta = GOSSAMER_SIGNAL_METADATA[signalId];
             const btn = doc.createElementNS(xhtmlNs, 'div') as HTMLDivElement;
-            btn.className = 'rt-gossamer-runs__signal';
+            btn.className = 'ert-gossamer-runs__signal';
             btn.setAttribute('role', 'tab');
             btn.setAttribute('tabindex', '0');
             btn.setAttribute('aria-selected', signalId === activeSignal ? 'true' : 'false');
@@ -4064,7 +4064,7 @@ export class RadialTimelineView extends ItemView {
                 const iconSvg = doc.createElementNS(svgNs2, 'svg');
                 iconSvg.setAttribute('viewBox', '0 0 24 24');
                 iconSvg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-                iconSvg.setAttribute('class', 'rt-gossamer-runs__signal-icon');
+                iconSvg.setAttribute('class', 'ert-gossamer-runs__signal-icon');
                 iconSvg.setAttribute('width', '28');
                 iconSvg.setAttribute('height', '28');
                 iconSvg.setAttribute('fill', 'none');
@@ -4103,19 +4103,19 @@ export class RadialTimelineView extends ItemView {
 
         if (runs.length > 0) {
             const list = doc.createElementNS(xhtmlNs, 'div');
-            list.className = 'rt-gossamer-runs__list';
+            list.className = 'ert-gossamer-runs__list';
             displayedRuns.forEach((record, idx) => {
                 list.appendChild(this.buildGossamerRunToggleRow(record));
                 if (idx === 0 && displayedRuns.length > 1 && record.isLatest) {
                     const divider = doc.createElementNS(xhtmlNs, 'div');
-                    divider.className = 'rt-gossamer-runs__divider';
+                    divider.className = 'ert-gossamer-runs__divider';
                     list.appendChild(divider);
                 }
             });
             panel.appendChild(list);
         } else {
             const empty = doc.createElementNS(xhtmlNs, 'div') as HTMLDivElement;
-            empty.className = 'rt-gossamer-runs__empty';
+            empty.className = 'ert-gossamer-runs__empty';
             empty.textContent = t('ui.timeLineView.noTraces', { signal: GOSSAMER_SIGNAL_METADATA[activeSignal].label.toLowerCase() });
             panel.appendChild(empty);
         }
@@ -4178,7 +4178,7 @@ export class RadialTimelineView extends ItemView {
         const xhtmlNs = 'http://www.w3.org/1999/xhtml';
         const doc = this.containerEl.ownerDocument;
         const row = doc.createElementNS(xhtmlNs, 'label');
-        row.className = 'rt-gossamer-runs__checkbox-row';
+        row.className = 'ert-gossamer-runs__checkbox-row';
 
         const checkbox = doc.createElementNS(xhtmlNs, 'input') as HTMLInputElement;
         checkbox.type = 'checkbox';

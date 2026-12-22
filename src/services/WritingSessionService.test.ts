@@ -424,7 +424,8 @@ describe('WritingSessionService pure helpers', () => {
                 const settings = { writingSessions: { defaults: { defaultMode: 'drafting' }, active: session(), records: [] } };
                 return { settings, service: new WritingSessionService({ settings, saveSettings: vi.fn(async () => undefined) } as any) };
             };
-            const stands = (here: object, there: object) => (mergeSettings({ writingSessions: { active: session(), records: [] } }, here as Record<string, unknown>, there as Record<string, unknown>).writingSessions as { active: unknown }).active;
+            const before = { writingSessions: { active: session(), records: [] } };
+            const stands = (here: object, there: object) => (mergeSettings({ here: before, there: before }, here as Record<string, unknown>, there as Record<string, unknown>).writingSessions as { active: unknown }).active;
 
             const [writing, midnight, pausing] = [open(), open(), open()];
             vi.setSystemTime(minutes(8));

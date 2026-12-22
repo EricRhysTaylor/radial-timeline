@@ -1,7 +1,11 @@
 import { buildDefaultAiSettings } from '../ai/settings/aiSettings';
 import { localServerOf } from '../ai/settings/migrateAiSettings';
 import { describe, expect, it } from 'vitest';
-import { asStored, joinSavedBy, mergeSettings, sameRunningSession, savedByOf } from './settingsMerge';
+import { asStored, joinSavedBy, mergeSettings as mergeFrom, sameRunningSession, savedByOf } from './settingsMerge';
+
+type Settings = Record<string, unknown>;
+/** Both sides grew from the same file. */
+const mergeSettings = (base: Settings | null, ours: Settings, theirs: Settings) => mergeFrom(base && { here: base, there: base }, ours, theirs);
 
 const book = (id: string, title: string, more: Record<string, unknown> = {}) => ({ id, title, ...more });
 

@@ -132,6 +132,7 @@ const twoBooks = (): Data => ({
     sceneOpenDestination: 'beside',
     enableAiSceneAnalysis: true,
 });
+const savedOn = (text: string): Record<string, number> => JSON.parse(text).savedBy;
 const titles = (data: Data) => (data.books as Array<{ title: string }>).map(book => book.title);
 /** The settings copies kept in the vault from before another computer's file. */
 const syncCopies = (vault: ReturnType<typeof makeVault>): Data[] => [...vault.files]
@@ -504,21 +505,63 @@ describe('Sync brings another computer’s settings while this one saves', () =>
         }
     });
 
-    it('keeps a book both renamed that is renamed again here while it is removed there', async () => {
+    it.each(['Named again', 'Named 0', 'Second'])('keeps a book both renamed that is renamed again here while it is removed there: %s', async title => {
         const { sides, bring, cross } = await twoComputers({ ...twoBooks(), savedBy: { desktop: 1, laptop: 1 } });
         for (const [i, { plugin }] of sides.entries()) {
             plugin.settings.books[1].title = `Named ${i}`;
             await plugin.saveSettings();
         }
         await cross();
-        sides[0].plugin.settings.books[1].title = 'Named again';
+        sides[0].plugin.settings.books[1].title = title;
         await sides[0].plugin.saveSettings();
         sides[1].plugin.settings.books.splice(1, 1);
         await sides[1].plugin.saveSettings();
         await bring(1);
-        expect(titles(sides[0].vault.read())).toEqual(['First', 'Named again']);
+        expect(titles(sides[0].vault.read())).toEqual(['First', title]);
         await bring(0);
-        expect(titles(sides[1].vault.read())).toEqual(['First', 'Named again']);
+        expect(titles(sides[1].vault.read())).toEqual(['First', title]);
+    });
+
+    it('sends a setting that was cleared and set again, though a file with the same settings arrives over it', async () => {
+        const { sides, bring } = await twoComputers({ ...twoBooks(), savedBy: { desktop: 1, laptop: 1 } });
+        const [desktop, laptop] = sides;
+        const zone = (homeTimeZone: string | undefined) => Object.assign(laptop.plugin.settings.books[1], { homeTimeZone });
+        zone('Europe/London');
+        await laptop.plugin.saveSettings();
+        await bring(1);
+        const desktopFile = async () => { desktop.plugin.settings.sceneOpenDestination = 'current'; await desktop.plugin.saveSettings(); return desktop.vault.files.get(DATA)!; };
+        zone(undefined);
+        await laptop.plugin.saveSettings();
+        const cleared = laptop.vault.files.get(DATA)!;
+        zone('Europe/London');
+        laptop.plugin.settings.sceneOpenDestination = 'current';
+        await laptop.plugin.saveSettings();
+        // Sync brings the desktop's file before it has sent the laptop's last one, and then only the one before that.
+        await bring(0, await desktopFile());
+        await bring(1, cleared);
+        await bring(1);
+        for (const { vault } of sides) expect(vault.read()).toMatchObject({ sceneOpenDestination: 'current', books: [{ id: 'book-1' }, { homeTimeZone: 'Europe/London' }] });
+        // Then they agree, and nothing more is written.
+        const settled = laptop.vault.files.get(DATA)!;
+        await bring(0);
+        expect(laptop.vault.files.get(DATA)).toBe(desktop.vault.files.get(DATA));
+        expect(savedOn(settled)).toEqual(savedOn(desktop.vault.files.get(DATA)!));
+    });
+
+    it('keeps a book edited there while it is removed here, also when each value was one of the two before', async () => {
+        const { sides, bring, cross } = await twoComputers({ ...twoBooks(), savedBy: { desktop: 1, laptop: 1 } });
+        for (const [i, [title, homeTimeZone]] of [['Alpha', 'Europe/London'], ['Beta', 'America/New_York']].entries()) {
+            Object.assign(sides[i].plugin.settings.books[1], { title, homeTimeZone });
+            await sides[i].plugin.saveSettings();
+        }
+        await cross();
+        sides[0].plugin.settings.books.splice(1, 1);
+        await sides[0].plugin.saveSettings();
+        sides[1].plugin.settings.books[1].title = 'Beta';
+        await sides[1].plugin.saveSettings();
+        await bring(1);
+        await bring(0);
+        for (const { vault } of sides) expect(vault.read().books[1]).toMatchObject({ title: 'Beta', homeTimeZone: 'Europe/London' });
     });
 
     it('leaves the narration of two books not set when each was set so on one computer', async () => {
@@ -639,6 +682,31 @@ describe('Sync brings another computer’s settings while this one saves', () =>
         await look(plugin);
         expect(vault.read().sceneOpenDestination).toBe('current');
         expect(titles(vault.read())[1]).toBe('Second, renamed on the laptop');
+    });
+
+    it.each([['a save the author asked for', 0], ['a change that six files in a row lacked', 6]])('keeps trying to save, with one Notice, until the disk takes it: %s', async (_what, files) => {
+        const { vault, plugin } = await openVault();
+        const from = vault.read();
+        const failing = vi.fn(async () => { throw new Error('disk full'); });
+        const { process } = vault.adapter; // SAFE: the test's own fake adapter
+        plugin.settings.books[0].title = 'Renamed';
+        if (files) {
+            await plugin.saveSettings();
+            for (let i = 0; i < files; i++) {
+                await vault.syncBrings(data => { data.sceneOpenDestination = `${i}`; }, { from });
+                await plugin.onExternalSettingsChange();
+            }
+        }
+        Object.assign(vault.adapter, { process: failing }); // SAFE: the test's own fake adapter
+        notices.length = 0;
+        if (!files) await expect(plugin.saveSettings()).rejects.toThrow('disk full');
+        for (let i = 0; i < 4; i++) await look(plugin);
+        expect(failing.mock.calls.length).toBeGreaterThanOrEqual(4);
+        expect(titles(vault.read())[0]).toBe('First');
+        expect(notices).toEqual([t('ui.main.settingsSaveFailed', { reason: 'disk full' })]);
+        Object.assign(vault.adapter, { process }); // SAFE: the test's own fake adapter
+        await look(plugin);
+        expect(titles(vault.read())[0]).toBe('Renamed');
     });
 
     it('finds a file Obsidian says nothing about, dated before this save and written after it', async () => {
@@ -879,6 +947,15 @@ describe('two computers, with Sync bringing files late, out of step and unannoun
             ];
             let words = 0;
             const story: string[] = [];
+            /** Each one's saves that renamed the shared book, the one that removed it, and what each knew of the other's saves. */
+            const renames: Array<Array<{ save: number; knew: number; knewBefore: number; title: string; stood: boolean }>> = [[], []];
+            const names: Array<Array<{ save: number; title: string }>> = [[], []];
+            const noteName = (i: number) => {
+                const { books, savedBy } = sides[i].plugin.settings;
+                const title = books.find(book => book.id === 'shared')?.title;
+                if (title && !removed) names[i].push({ save: savedBy?.[sides[i].name] ?? 0, title });
+            };
+            let removed: { by: number; knew: number; title: string } | null = null;
             const upload = (i: number) => {
                 const text = sides[i].vault.files.get(DATA)!;
                 if (text === sides[i].last) return;
@@ -895,18 +972,29 @@ describe('two computers, with Sync bringing files late, out of step and unannoun
                 to.last = text;
                 story.push(`${to.name} gets ${JSON.stringify(JSON.parse(text).savedBy)}`);
                 if (pick(3)) await to.plugin.onExternalSettingsChange();
+                noteName(1 - from);
                 upload(1 - from);
             };
             for (let step = 0; step < 30; step++) {
                 const i = pick(2);
                 const { plugin, name } = sides[i];
                 const action = pick(14);
+                let renamed = false;
                 if (action < 3) {
                     mine[i].title = `${name} ${step}`;
                     plugin.settings.books.find(book => book.id === `book-${i + 1}`)!.title = mine[i].title;
                 } else if (action === 3) {
-                    mine[i].shared = `${name} shared ${step}`;
-                    plugin.settings.books.find(book => book.id === 'shared')!.title = mine[i].shared;
+                    // One of few names, so a name also comes back.
+                    const shared = plugin.settings.books.find(book => book.id === 'shared');
+                    if (!shared) continue;
+                    mine[i].shared = ['Alpha', 'Beta', 'Gamma'].filter(title => title !== shared.title)[pick(2)];
+                    shared.title = mine[i].shared;
+                    renamed = true;
+                } else if (action === 9 && step > 20 && !removed) {
+                    const at = plugin.settings.books.findIndex(book => book.id === 'shared');
+                    const [{ title }] = plugin.settings.books.splice(at, 1);
+                    removed = { by: i, knew: plugin.settings.savedBy?.[sides[1 - i].name] ?? 0, title };
+                    mine[i].shared = '';
                 } else if (action === 4 && mine[i].added.length) {
                     const id = mine[i].added.shift()!;
                     mine[i].removed.push(id);
@@ -931,8 +1019,16 @@ describe('two computers, with Sync bringing files late, out of step and unannoun
                     await bring(i);
                     continue;
                 }
+                const knewBefore = plugin.settings.savedBy?.[sides[1 - i].name] ?? 0;
                 await plugin.saveSettings();
-                story.push(`${name} saves ${JSON.stringify(sides[i].vault.read().savedBy)}`);
+                noteName(i);
+                const { savedBy, books } = sides[i].vault.read();
+                if (renamed) renames[i].push({
+                    save: savedBy[name], knew: savedBy[sides[1 - i].name] ?? 0, knewBefore, title: mine[i].shared,
+                    // A file this save found may have brought another name, or none, which stands then.
+                    stood: (books as Data[]).some(book => book.id === 'shared' && book.title === mine[i].shared),
+                });
+                story.push(`${name}${renamed ? ` names it ${mine[i].shared},` : ''}${removed?.by === i && action === 9 ? ' removes it,' : ''} saves ${JSON.stringify(sides[i].vault.read().savedBy)}`);
                 if (pick(3)) upload(i);
             }
             const catchUp = async () => {
@@ -957,9 +1053,33 @@ describe('two computers, with Sync bringing files late, out of step and unannoun
                     expect(ids.filter(id => mine[i].removed.includes(id)), told).toEqual([]);
                 }
             }
-            const onlyOne = mine.filter(({ shared }) => shared).length === 1 ? mine[0].shared || mine[1].shared : null;
+            if (removed) {
+                // It stays only if the other one renamed it by a save the remover didn't know.
+                const { by, knew, title: removedAs } = removed;
+                const unknown = renames[1 - by].filter(({ save }) => save > knew);
+                const there = sides.map(({ vault }) => (vault.read().books as Data[]).some(book => book.id === 'shared'));
+                // Or if both renamed it and those files crossed, so the other one took in another name since: nothing in a
+                // file tells a name taken in from one typed.
+                const swapped = renames.every(({ length }) => length) && names[1 - by].some(({ save, title }) => save > knew && title !== removedAs);
+                if (!unknown.length && !swapped) expect(there, told).toEqual([false, false]);
+                // Renamed twice it may have its old name, and a rename of the remover's own may have replaced this one.
+                const [rename, another] = unknown;
+                // The remover had given it the same name, unknown to the other one: nothing tells the two apart.
+                const both = rename && names[by].some(({ save, title }) => save >= rename.knewBefore && title === rename.title);
+                if (rename?.stood && !another && !both && renames[by].every(({ save }) => save <= rename.knew)) expect(there, told).toEqual([true, true]);
+                if (there[0] !== there[1]) {
+                    // Each took the other's side of it. The next save, of anything, brings them together.
+                    const { plugin } = sides[pick(2)];
+                    plugin.settings.sceneOpenDestination = 'current';
+                    await plugin.saveSettings();
+                    await catchUp();
+                    const [one, other] = sides.map(({ vault }) => (vault.read().books as Data[]).some(book => book.id === 'shared'));
+                    expect(one, told).toBe(other);
+                }
+            }
+            const onlyOne = !removed && mine.filter(({ shared }) => shared).length === 1 ? mine[0].shared || mine[1].shared : null;
             sides.forEach(({ vault, name }, i) => {
-                if (words) expect(vault.read().writingSessions.active.typedWords, told).toBe(words);
+                if (words) expect(vault.read().writingSessions.active?.typedWords, told).toBe(words);
                 const shared = (data: Data) => (data.books as Array<{ id: string; title: string }>).find(book => book.id === 'shared')?.title;
                 if (mine[i].shared) expect([vault.read(), ...syncCopies(vault)].map(shared), `${name}, ${told}`).toContain(mine[i].shared);
                 if (onlyOne) expect(shared(vault.read()), told).toBe(onlyOne);

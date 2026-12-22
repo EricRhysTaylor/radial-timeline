@@ -14,13 +14,15 @@
  * that loads the file carries the numbers on, and raises its own when it
  * saves. The file an arriving one grew from is then the one known here that
  * has the most of its saves and none it lacks. When two saves crossed, there
- * can be two such files, each without the other's save: the arriving one grew
- * from both, merged. No clock is involved, and it holds for a computer that
+ * can be two such files, each without the other's save. Each computer merged
+ * the other's file into its own then. What this one held after that is noted
+ * here, and what the other held is worked out: the two differ where both had
+ * changed the same setting. No clock is involved, and it holds for a computer that
  * was offline, and for a file Sync itself put together.
  */
 
 import { hashString } from '../inquiry/services/InquiryCorpusService';
-import { mergeSettings, savedByOf, type SavedBy } from './settingsMerge';
+import { mergeSettings, savedByOf, type GrewFrom, type SavedBy } from './settingsMerge';
 
 /** Files remembered. One that only moved the running writing session on doesn't count. */
 const REMEMBERED_FILES = 500;
@@ -37,6 +39,8 @@ interface KnownFile {
     savedBy: SavedBy;
     /** Null once forgotten. */
     settings: Map<string, string> | null;
+    /** Never a file: what this computer held after it took one in. */
+    merged: boolean;
 }
 
 /** Of the running writing session, only which one it is: it changes about every 30 seconds. */
@@ -55,6 +59,10 @@ function settingTexts(data: Record<string, unknown>, before: Map<string, string>
 
 const sameTexts = (a: Map<string, string>, b: Map<string, string>): boolean =>
     a.size === b.size && [...a].every(([key, text]) => b.get(key) === text);
+
+/** The settings in `json` are these, but for how far the running writing session is. */
+export const sameHeld = (json: string, settings: Record<string, unknown>): boolean =>
+    sameTexts(settingTexts(JSON.parse(json) as Record<string, unknown>, null), settingTexts(settings, null)); // SAFE: persistedJson wrote this text from a settings object
 
 /** What stands for one exact file: its saves, length and hash. */
 const markOf = (json: string, savedBy: SavedBy): string => `${JSON.stringify(Object.entries(savedBy).sort())} ${json.length} ${hashString(json)}`;
@@ -75,11 +83,24 @@ export class SettingsFileHistory {
         const mark = markOf(json, savedBy);
         if (this.marks.has(mark)) return;
         if (whole) this.marks.add(mark);
+        this.add(data, savedBy, false);
+    }
+
+    /** This computer took a file in, and holds these settings now, with no change of its own that isn't saved. */
+    took(json: string): void {
+        const data = JSON.parse(json) as Record<string, unknown>; // SAFE: persistedJson wrote this text from a settings object
+        this.add(data, savedByOf(data), true);
+    }
+
+    private add(data: Record<string, unknown>, savedBy: SavedBy, merged: boolean): void {
         const last = this.known[this.known.length - 1];
         const settings = settingTexts(data, last?.settings);
-        // The same settings saved on two computers are two files: each can be the one a later file grew from.
-        if (last?.settings && sameTexts(last.settings, settings) && includes(savedBy, last.savedBy)) return;
-        this.known.push({ savedBy, settings });
+        // The same settings again need no second place, unless this file also stands for one the last lacks: the same
+        // settings saved on two computers, or a change that this file takes back.
+        const standsFor = (file: KnownFile) => includes(savedBy, file.savedBy);
+        if (last?.settings && (merged || !last.merged) && sameTexts(last.settings, settings) && standsFor(last)
+            && this.known.every(file => !standsFor(file) || includes(last.savedBy, file.savedBy))) return;
+        this.known.push({ savedBy, settings, merged });
         // Its saves are still known, so a file that grew from it has no known base, and never a wrong one.
         if (this.known.length - this.forgotten > REMEMBERED_FILES) this.known[this.forgotten++].settings = null;
     }
@@ -90,33 +111,64 @@ export class SettingsFileHistory {
     }
 
     /**
+     * `arriving` lacks an older save of this computer's that differs from the settings `now`. That save may still reach
+     * the other computer, and nothing would tell it that a later one took the change back.
+     */
+    lacksOlderSave(arriving: Record<string, unknown>, now: Record<string, unknown>, computer: string): boolean {
+        const [seen, last] = [arriving, now].map(settings => savedByOf(settings)[computer] ?? 0);
+        const texts = settingTexts(now, null);
+        return this.known.some(({ savedBy, settings }) => {
+            const count = savedBy[computer] ?? 0;
+            return count > seen && count < last && (!settings || !sameTexts(settings, texts));
+        });
+    }
+
+    /**
      * The file `arriving` grew from. Null when it is older than this launch, or forgotten: then nothing tells whose
      * change is the later one, so the arriving values win and what only this computer has stays (mergeSettings).
      */
-    baseOf(arriving: Record<string, unknown>): Record<string, unknown> | null {
-        return this.fileWith(savedByOf(arriving));
+    baseOf(arriving: Record<string, unknown>): GrewFrom | null {
+        const saves = savedByOf(arriving);
+        // The computer that saved it last: its newest save is the one no file here has.
+        const author = Object.keys(saves).find(computer => !this.known.some(file => includes(file.savedBy, { [computer]: saves[computer] })));
+        return this.before(saves, author, new Map());
     }
 
-    private fileWith(saves: SavedBy): Record<string, unknown> | null {
-        let grewFrom: KnownFile[] = [];
+    /** `found` holds what was worked out for this arriving file: each earlier crossing is needed again and again. */
+    private before(saves: SavedBy, author: string | undefined, found: Map<string, GrewFrom | null>): GrewFrom | null {
+        const key = JSON.stringify(Object.entries(saves).sort());
+        const known = found.get(key);
+        if (known !== undefined) return known;
+        const here = this.heldWith(saves, author, 'here', found);
+        const there = here && this.heldWith(saves, author, 'there', found);
+        const before = here && there && { here, there };
+        found.set(key, before);
+        return before;
+    }
+
+    /** What a computer held once it knew exactly these saves. */
+    private heldWith(saves: SavedBy, author: string | undefined, side: keyof GrewFrom, found: Map<string, GrewFrom | null>): Record<string, unknown> | null {
+        let files: KnownFile[] = [];
         for (const file of [...this.known].reverse()) {
-            if (!includes(saves, file.savedBy) || grewFrom.some(later => includes(later.savedBy, file.savedBy))) continue;
-            grewFrom = [...grewFrom.filter(later => !includes(file.savedBy, later.savedBy)), file];
+            if ((file.merged && side === 'there') || !includes(saves, file.savedBy) || files.some(later => includes(later.savedBy, file.savedBy))) continue;
+            files = [file, ...files.filter(later => !includes(file.savedBy, later.savedBy))];
         }
-        let merged: Record<string, unknown> | null = null;
-        for (const { savedBy, settings } of grewFrom) {
+        // When saves crossed, each computer had its own file first, and took the other's in after it.
+        const ownOf = (file: KnownFile) => (author && file.savedBy[author]) || 0;
+        if (side === 'there') files.reverse().sort((a, b) => ownOf(b) - ownOf(a));
+        let held: Record<string, unknown> | null = null;
+        for (const { savedBy, settings } of files) {
             if (!settings) return null;
             const file: Record<string, unknown> = Object.fromEntries([...settings].map(([key, text]) => [key, JSON.parse(text) as unknown]));
             if (Object.keys(savedBy).length) file.savedBy = savedBy;
-            if (!merged) {
-                merged = file;
+            if (!held) {
+                held = file;
                 continue;
             }
-            const base = this.fileWith(sharedSaves(savedByOf(merged), savedBy));
-            if (!base) return null;
-            // Of a setting changed in both, which of the two the arriving file's computer took isn't known.
-            merged = mergeSettings(base, merged, file, 'unknown');
+            const before = this.before(sharedSaves(savedByOf(held), savedBy), author, found);
+            if (!before) return null;
+            held = mergeSettings(side === 'here' ? before : { here: before.there, there: before.here }, held, file);
         }
-        return merged;
+        return held;
     }
 }

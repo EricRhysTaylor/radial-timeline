@@ -73,7 +73,7 @@ import { ensureBeatInThisBookTemplateField } from './utils/beatsTemplates';
 import { SettingsService } from './services/SettingsService';
 import { parseSettingsText, writeOverKnownSettings, type PersistedSettingsRead } from './settings/verifiedSave';
 import { asStored, mergeSettings, sameRunningSession, savedByOf } from './settings/settingsMerge';
-import { SettingsFileHistory } from './settings/settingsFileHistory';
+import { sameHeld, SettingsFileHistory } from './settings/settingsFileHistory';
 import { DEFAULT_SETTINGS } from './settings/defaults';
 import { normalizeReadability } from './utils/readability';
 import { migrateSceneTemplates } from './utils/yamlTemplateNormalize';
@@ -303,6 +303,8 @@ export default class RadialTimelinePlugin extends Plugin {
     private unconfirmedJson: string | null = null;
     /** What data.json held lately, for a file another computer made before it saw this one's last save. */
     private readonly settingsFileHistory = new SettingsFileHistory();
+    /** The settings here when each change was last saved: written, loaded, or as they were after a file was taken in. */
+    private settingsSettled: string | null = null;
     /** The settings as they were just after loading, and the file they were loaded from. Null once saved: they are the same then. */
     private settingsAsLoaded: { loaded: string; stored: string } | null = null;
     /** The date data.json had when it was last looked at (lookAtSettingsFile). */
@@ -311,6 +313,9 @@ export default class RadialTimelinePlugin extends Plugin {
     private mergeSaves = 0;
     /** A change kept from here is not in data.json yet, and no save is on its way: the next look saves it. */
     private saveOwed = false;
+    private savingOwed = false;
+    /** The author has a Notice that saving failed, and no save has worked since. */
+    private saveFailureTold = false;
     /** The arriving data.json being taken in, so a second one waits for it. */
     private externalSettingsChange: Promise<void> | null = null;
     /** The day this session took, or tried, today's daily copy of data.json (settings/settingsSnapshots.ts). */
@@ -1155,7 +1160,10 @@ export default class RadialTimelinePlugin extends Plugin {
     async loadSettings(fromSync?: { kind: 'loaded'; data: Record<string, unknown> }) {
         const read = fromSync ?? await this.readPersistedSettings();
         if (read.kind === 'loaded') this.lastPersistedJson = persistedJson(read.data);
-        if (!fromSync && this.lastPersistedJson !== null) this.settingsFileHistory.holds(this.lastPersistedJson);
+        if (!fromSync && this.lastPersistedJson !== null) {
+            this.settingsFileHistory.holds(this.lastPersistedJson);
+            this.settingsSettled = this.lastPersistedJson;
+        }
         if (read.kind === 'unreadable') {
             // Blocked state: run on defaults so the UI is usable, but never
             // persist them. saveSettings() is latched off for this session so
@@ -1962,6 +1970,7 @@ export default class RadialTimelinePlugin extends Plugin {
         let arriving = read.data;
         let noticeable = true;
         let putBack = false;
+        let settled = false;
         if (source === 'another-computer') {
             const base = this.settingsFileHistory.baseOf(read.data);
             // From a backup or Sync's version history. Compared with itself it would seem to change nothing.
@@ -1973,6 +1982,7 @@ export default class RadialTimelinePlugin extends Plugin {
                 const own = this.settingsChangedHere();
                 arriving = putBack ? restoredSettings(plainCopy(read.data), own) : mergeSettings(base, own, plainCopy(read.data));
                 noticeable = changesAuthorSettings(persistedJson(own), arriving);
+                settled = !putBack && this.settingsSettled !== null && sameHeld(this.settingsSettled, own);
                 if (!noticeable || ownPersisted === null || (copied !== null && !changesAuthorSettings(copied, own))) break;
                 await this.snapshotSettingsBeforeSync(this.settingsForFile());
                 copied = persistedJson(own);
@@ -1980,11 +1990,12 @@ export default class RadialTimelinePlugin extends Plugin {
         }
         // A session kept here counts too: nothing else may save it before Obsidian closes.
         const keptOwn = source === 'another-computer'
-            && (putBack || changesAuthorSettings(arrivedJson, arriving) || !sameRunningSession(plainCopy(JSON.parse(arrivedJson)), arriving));
+            && (putBack || changesAuthorSettings(arrivedJson, arriving) || !sameRunningSession(plainCopy(JSON.parse(arrivedJson)), arriving)
+                || this.settingsFileHistory.lacksOlderSave(plainCopy(JSON.parse(arrivedJson)), arriving, this.settingsComputer()));
         const liveBefore = JSON.stringify(live);
+        const stored = persistedJson(arriving);
         let changedMeanwhile: Record<string, unknown> | null = null;
         try {
-            const stored = persistedJson(arriving);
             const incoming = withViewStateOf(live, arriving);
             // This computer's view folder would otherwise seed a new book where there are none.
             if (Array.isArray(arriving.books) && !arriving.books.length) {
@@ -2002,8 +2013,9 @@ export default class RadialTimelinePlugin extends Plugin {
                 delete changedMeanwhile.inquirySessionCache; // Never in a settings file (settingsForFile).
                 if (ownAiChoice !== undefined && !hasDesktopFeatures()) changedMeanwhile.enableAiSceneAnalysis = ownAiChoice;
             }
+            const before = plainCopy(JSON.parse(liveBefore));
             const loaded = changedMeanwhile
-                ? mergeSettings(plainCopy(JSON.parse(liveBefore)), plainCopy(live), plainCopy(this.settings))
+                ? mergeSettings({ here: before, there: before }, plainCopy(live), plainCopy(this.settings))
                 : this.settings;
             this.settings = replaceSettingsInPlace(live, loaded as unknown as RadialTimelineSettings); // SAFE: a merge of two settings objects
         } catch (error) {
@@ -2017,12 +2029,18 @@ export default class RadialTimelinePlugin extends Plugin {
             if (source === 'restore') throw error;
             this.saveDeferredByReload = false;
             this.unloadableJson = arrivedJson;
+            // The author was told. Their next change writes over that file, never this computer by itself.
+            this.saveOwed = false;
             console.error('[Radial Timeline] Could not load settings changed on another computer:', error);
             new Notice(t('ui.main.settingsChangedElsewhereFailed'), 0);
             return 'failed';
         }
         // A file that lacked a change of this computer's was never the settings here, so one like it is merged again.
         if (source === 'another-computer') this.settingsFileHistory.holds(arrivedJson, !keptOwn);
+        if (settled) {
+            this.settingsSettled = stored;
+            this.settingsFileHistory.took(stored);
+        }
         // The same setting may have changed here while the file loaded, after the copy above.
         if (changedMeanwhile && noticeable && changesAuthorSettings(liveBefore, changedMeanwhile)) await this.snapshotSettingsBeforeSync(changedMeanwhile);
         const result = keptOwn ? 'kept-own' : 'loaded';
@@ -2107,6 +2125,12 @@ export default class RadialTimelinePlugin extends Plugin {
      * stack dozens of dialogs; suppressed attempts still reach the console.
      */
     private notifySaveFailure(error: unknown): void {
+        // While saving keeps failing, a Notice every half minute would help nobody.
+        if (this.savingOwed && this.saveFailureTold) {
+            console.error('[Radial Timeline] Settings save failed again:', error);
+            return;
+        }
+        this.saveFailureTold = true;
         const now = Date.now();
         const withinWindow = now - this.lastSaveFailureNoticeAt < RadialTimelinePlugin.SAVE_FAILURE_NOTICE_WINDOW_MS;
         if (withinWindow && this.lastSaveFailureNoticeAt !== 0) {
@@ -2147,7 +2171,10 @@ export default class RadialTimelinePlugin extends Plugin {
         // The first save of the day keeps a copy of the file it is about to replace.
         await this.snapshotSettingsIfDue();
         for (let tries = 0; tries < RadialTimelinePlugin.SAVE_MERGE_TRIES; tries++) {
-            const found = await this.writeSettingsFile(this.settingsForFile());
+            const found = await this.writeSettingsFile(this.settingsForFile()).catch((error: unknown) => {
+                this.saveOwed = true;
+                throw error;
+            });
             if (!found) return;
             await this.takeInFoundSettings(found);
         }
@@ -2197,6 +2224,7 @@ export default class RadialTimelinePlugin extends Plugin {
         if (found) return found;
         const before = this.lastPersistedJson;
         this.settingsFileHistory.holds(written, false);
+        this.settingsSettled = written;
         this.lastPersistedJson = written;
         this.settingsAsLoaded = null;
         this.unloadableJson = null;
@@ -2212,13 +2240,13 @@ export default class RadialTimelinePlugin extends Plugin {
             if (!isSameAsLastPersisted(written, now.data)) return now.data;
             this.settingsFileHistory.holds(written);
             this.unconfirmedJson = null;
+            this.saveFailureTold = false;
             return null;
         }
         // The disk may still hold the file from before, or take this one later: both are this computer's own.
         this.unconfirmedJson = written;
         this.lastPersistedJson = before;
         // It wasn't written, or something removed or damaged it since.
-        this.saveOwed = true;
         throw new Error(t('ui.main.settingsWriteNotConfirmed'));
     }
 
@@ -2230,8 +2258,10 @@ export default class RadialTimelinePlugin extends Plugin {
     private async lookAtSettingsFile(): Promise<void> {
         if (this.saveOwed) {
             this.saveOwed = false;
-            // Once: while saving keeps failing, a Notice every minute would help nobody.
-            await this.saveSettings().catch(() => { this.saveOwed = false; }); // SAFE: notifySaveFailure already told the author
+            this.savingOwed = true;
+            // A save that fails is owed still, and tried again at the next look.
+            await this.saveSettings().catch(() => undefined); // SAFE: notifySaveFailure already told the author
+            this.savingOwed = false;
             this.mergeSaves = RadialTimelinePlugin.SAVE_MERGE_TRIES - 1;
         }
         try {

@@ -3,6 +3,7 @@ import { currentTimelineColoring, currentTimelineLens, onTimelineOverlayChange }
 import { getActivePlanetaryProfile } from '../../utils/planetaryTime';
 import { openTimeReference } from './editor';
 import { onReferenceSelection, hoverTimeReference, pinTimeReference, currentReferenceSelection, selectsReference, type ReferenceSelection } from './selection';
+import type { ReferenceDirection, ReferenceMark } from './layout';
 import { readTimeReferences, type TimeReference } from './model';
 import { ReferencePopover, referencePopoverContent, sourcePopoverContent } from './popover';
 import { referenceSceneMatches } from './sceneMatches';
@@ -10,11 +11,16 @@ import { isTouchClick } from '../../view/interactions/touchTap';
 
 export function setupTimeReferenceInteractions(view: RadialTimelineView, svg: SVGSVGElement): void {
     const references = new Map<string, TimeReference>();
+    // Each reference's own symbol, as the renderer worked it out, for the popover to repeat.
+    const marks = new Map<string, ReferenceMark>();
     // A rendered key contains the captured author declaration, not a second persisted record.
     svg.querySelectorAll('.ert-time-reference[data-reference-keys]').forEach(group => {
         const keys: unknown = JSON.parse(group.getAttribute('data-reference-keys')!);
         if (!Array.isArray(keys)) return;
-        keys.forEach((key: unknown) => {
+        const directions = group.getAttribute('data-directions')!.split(' ') as ReferenceDirection[];
+        const extent = group.getAttribute('data-extent');
+        keys.forEach((key: unknown, at) => {
+            if (typeof key === 'string') marks.set(key, { direction: directions[at], beyond: extent === 'earlier' || extent === 'later' });
             if (typeof key !== 'string') return;
             const parsed: unknown = JSON.parse(key);
             if (!Array.isArray(parsed)) return;
@@ -148,10 +154,10 @@ export function setupTimeReferenceInteractions(view: RadialTimelineView, svg: SV
         const choices = choicesOf(group);
         if (!choices.length) return;
         const planetCalendar = !!getActivePlanetaryProfile(view.plugin.settings);
+        const rows = choices.map(reference => ({ reference, source: isSource(group) ? '' : sourceTitle(reference.path), mark: marks.get(reference.key)! }));
         const content = isSource(group)
-            ? sourcePopoverContent(sourceTitle(choices[0].path), choices, { planetCalendar })
-            : referencePopoverContent(group.getAttribute('data-extent') ?? undefined,
-                choices.map(reference => ({ reference, source: sourceTitle(reference.path) })),
+            ? sourcePopoverContent(sourceTitle(choices[0].path), rows, { planetCalendar })
+            : referencePopoverContent(group.getAttribute('data-extent') ?? undefined, rows,
                 { clipped: group.hasAttribute('data-clipped'), planetCalendar });
         // The timeline's center on screen, and its reach: the drawing fills the shorter side of the SVG.
         const box = svg.getBoundingClientRect();

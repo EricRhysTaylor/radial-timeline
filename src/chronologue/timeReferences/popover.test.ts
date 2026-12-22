@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { ReferenceMark } from './layout';
 import { readTimeReferences } from './model';
 import { ReferencePopover, popoverPosition, readableReferenceSpan, referencePopoverContent, referenceYears, sourcePopoverContent } from './popover';
 import type { ReferencePopoverContent } from './popover';
@@ -11,7 +12,8 @@ const refs = readTimeReferences([
     { Label: 'Ramsgate, as Lady Catherine tells it', When: '1811-07', End: '1811-08', Kind: 'mention' },
 ], 'Pride & Prejudice/35 Darcy\'s Letter.md').references;
 const [father, ramsgate, bingley, jane, ramsgateMention] = refs;
-const row = (reference: typeof refs[number], source = '35 · Darcy’s Letter') => ({ reference, source });
+const back = { direction: 'back', beyond: false } as const, forward = { direction: 'forward', beyond: false } as const;
+const row = (reference: typeof refs[number], source = '35 · Darcy’s Letter', mark: ReferenceMark = back) => ({ reference, source, mark });
 
 /** Just enough of Obsidian's element helpers to read back what the popover built. */
 class FakeEl {
@@ -19,7 +21,21 @@ class FakeEl {
     offsetWidth = 360;
     offsetHeight = 300;
     text: string;
-    constructor(readonly cls: string, options?: { cls?: string; text?: string }, readonly tag = 'div') { this.text = options?.text ?? ''; }
+    attr: Record<string, string>;
+    constructor(readonly cls: string, options?: { cls?: string; text?: string; attr?: Record<string, string> }, readonly tag = 'div') { this.text = options?.text ?? ''; this.attr = options?.attr ?? {}; }
+    createSvg(tag: string, options?: { cls?: string; attr?: Record<string, string>; prepend?: boolean }): FakeEl {
+        const el = this.add(tag, options);
+        if (options?.prepend) this.children.unshift(this.children.pop()!);
+        return el;
+    }
+    /** The symbols it holds, in order: a circle, or an arrowhead or diamond by its shapes and the way its tip lies. */
+    get symbols(): string[] {
+        return this.all('ert-time-reference-popover__symbol').map(({ children }) => {
+            if (children[0].tag === 'circle') return 'circle';
+            const points = children[0].attr.points.split(' ').map(point => Number(point.split(',')[0]));
+            return points.length === 4 ? 'diamond' : `${points[1] < points[0] ? 'left' : 'right'}${children.length > 1 ? ' double' : ''}`;
+        });
+    }
     private add(tag: string, options?: { cls?: string; text?: string }): FakeEl {
         const el = new FakeEl(options?.cls ?? '', options, tag);
         this.children.push(el);
@@ -30,7 +46,8 @@ class FakeEl {
     createEl(tag: string, options?: { cls?: string; text?: string }): FakeEl { return this.add(tag, options); }
     addClass(): void {}
     setCssProps(): void {}
-    querySelector(): null { return null; }
+    querySelector(selector: string): FakeEl | null { return this.all(selector.slice(1))[0] ?? null; }
+    focus(): void {}
     all(cls: string): FakeEl[] { return this.children.flatMap(el => [...(el.cls.split(' ').includes(cls) ? [el] : []), ...el.all(cls)]); }
     get words(): string[] { return [this.text, ...this.children.flatMap(el => el.words)].filter(Boolean); }
 }
@@ -60,6 +77,24 @@ describe('time reference popover', () => {
         const pair = drawn(referencePopoverContent('within', [row(ramsgate), row(ramsgateMention)], { clipped: false, planetCalendar: false }));
         expect(pair.all('ert-time-reference-popover__readout').map(item => item.words)).toEqual([['Recollection'], ['Mention']]);
     });
+    it('repeats the timeline\'s own symbols beside each date and scene, so it reads as their key', () => {
+        // A mark holding dates that lie both ways is a diamond on the timeline, and in the title bar.
+        const mixed = drawn(referencePopoverContent('within', [row(father), row(bingley, '38 · Pemberley', forward)], { clipped: false, planetCalendar: false }));
+        expect(mixed.all('ert-modal-title')[0].symbols).toEqual(['diamond']);
+        expect(mixed.all('ert-time-reference-popover__row').map(item => item.symbols)).toEqual([['left', 'circle'], ['right', 'circle']]);
+        const earlier = { direction: 'back', beyond: true } as const;
+        const off = drawn(referencePopoverContent('earlier', [row(father, undefined, earlier), row(ramsgate, undefined, earlier)], { clipped: false, planetCalendar: false }));
+        expect(off.all('ert-modal-title')[0].symbols).toEqual(['left double']);
+        expect(off.all('ert-time-reference-popover__row').map(item => item.symbols)).toEqual([['left double', 'circle'], ['left double', 'circle']]);
+        // One date: its symbol stands beside the date in the title bar, and the row keeps its scene's circle.
+        const single = drawn(referencePopoverContent('within', [row(bingley, undefined, forward)], { clipped: false, planetCalendar: false }));
+        expect(single.all('ert-modal-title')[0].symbols).toEqual(['right']);
+        expect(single.all('ert-time-reference-popover__row')[0].symbols).toEqual(['circle']);
+        // A source circle's popover: the circle beside its scene, a mark beside each date.
+        const source = drawn(sourcePopoverContent('35 · Darcy’s Letter', [row(father), row(bingley, undefined, forward)], { planetCalendar: false }));
+        expect(source.all('ert-modal-title')[0].symbols).toEqual(['circle']);
+        expect(source.all('ert-time-reference-popover__row').map(item => item.symbols)).toEqual([['left'], ['right']]);
+    });
     it('recognizes popout-window elements and restores focus to their marker', () => {
         class PopoutNode {}
         class PopoutElement extends PopoutNode {
@@ -88,7 +123,7 @@ describe('time reference popover', () => {
         } as unknown as Document;
         const marker = new PopoutSvgElement();
         popover = new ReferencePopover(doc);
-        popover.show({ title: 'References', context: '', rows: [row(father)], datedRows: true, notes: [] }, marker as unknown as Element, { x: 500, y: 400 }, 200, () => {});
+        popover.show({ symbol: back, title: 'References', context: '', rows: [row(father)], datedRows: true, notes: [] }, marker as unknown as Element, { x: 500, y: 400 }, 200, () => {});
         expect(popover.contains(button as unknown as EventTarget)).toBe(true);
         expect(activeElement).toBe(button);
         focusedWhileReturning.length = 0;
@@ -127,12 +162,12 @@ describe('time reference popover', () => {
         expect(referenceYears([])).toBe('');
     });
     it('heads a source circle\'s popover with its scene, and leaves the scene out of each row', () => {
-        const content = sourcePopoverContent('35 · Darcy’s Letter', [father, ramsgate, bingley], { planetCalendar: false });
+        const content = sourcePopoverContent('35 · Darcy’s Letter', [row(father), row(ramsgate), row(bingley)], { planetCalendar: false });
         expect([content.title, content.context]).toEqual(['35 · Darcy’s Letter', '3 references']);
         expect(content.rows.map(item => item.reference.label)).toEqual(['Old Mr. Darcy dies', 'Ramsgate', 'Bingley leaves for London']);
         expect(content.rows.every(item => item.source === '')).toBe(true);
-        expect(sourcePopoverContent('35 · Darcy’s Letter', [bingley], { planetCalendar: true })).toEqual({
-            title: '35 · Darcy’s Letter', context: '', rows: [{ reference: bingley, source: '' }], datedRows: true, notes: ['Earth calendar'] });
+        expect(sourcePopoverContent('35 · Darcy’s Letter', [row(bingley)], { planetCalendar: true })).toEqual({
+            symbol: 'source', title: '35 · Darcy’s Letter', context: '', rows: [{ reference: bingley, source: '', mark: back }], datedRows: true, notes: ['Earth calendar'] });
     });
     it('notes an overlap with the displayed period, and the Earth calendar only while a planet calendar is on', () => {
         expect(referencePopoverContent('within', [row(jane)], { clipped: true, planetCalendar: true }).notes).toEqual(['Overlaps the displayed period', 'Earth calendar']);

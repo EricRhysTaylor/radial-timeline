@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TimelineItem } from '../../types';
 import { computeChronologueLayout } from '../../renderer/utils/SceneLayout';
 import { referenceDirection, renderTimeReferenceMarkers } from './render';
+import { referenceCountLift, referenceCountReach, referenceCountSize, referenceRingGeometry } from './layout';
 import { readTimeReferences } from './model';
 import { renderRings } from '../../renderer/renderers/RingRenderer';
 
@@ -196,6 +197,22 @@ describe('reference occurrences across actual ring layouts', () => {
         expect(size).toBeGreaterThan(13);
         // The digits reach .36 of their size out from their center, and their outline 2 units more.
         expect(Math.hypot(...count) + size * .36 + 2).toBeLessThanOrEqual(400 + thickness - TITLE_DEPTH + .01);
+    });
+    it('names each reference\'s own direction on a mark they share', () => {
+        const markup = render(['2026-10-14', '2026-10-14']);
+        expect(markup).toContain('data-directions="both both"');
+        expect(render(['1952', '1986'])).toContain('data-directions="back back" data-extent="earlier"');
+    });
+    it.each([0, Math.PI])('keeps an upright two-digit count under the scene titles and off its mark at the sides of the ring: %f', angle => {
+        for (const thickness of [75, 90, 120, 200]) {
+            const { size: mark, base } = referenceRingGeometry(400, 400 + thickness);
+            const reach = referenceCountReach(12, angle);
+            const size = referenceCountSize(mark, thickness - TITLE_DEPTH, reach);
+            // Upright digits lie across the ring here: two of them, .64 of the size each, and a 2-unit outline.
+            const center = base + referenceCountLift(mark, size, reach), half = size * .64 + 2;
+            expect(center + half).toBeLessThanOrEqual(400 + thickness - TITLE_DEPTH + .01);
+            expect(center - half).toBeGreaterThanOrEqual(base + mark * 1.35 - .01);
+        }
     });
     it('never draws a count smaller than 13 units, however thin the ring', () => {
         for (const thickness of [40, 60, 66]) expect(countOf(render(['2026-10-14', '2026-10-14'], 400, 400 + thickness)).size).toBe(13);

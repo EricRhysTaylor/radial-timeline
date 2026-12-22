@@ -1,6 +1,6 @@
 import { t } from '../../i18n';
 import { renderInstrumentHeader } from '../../ui/ErtModal';
-import { referenceDateIdentity } from './layout';
+import { referenceDateIdentity, referenceMarkShapes, sharedReferenceMark, type ReferenceMark } from './layout';
 import type { ReferenceDate, TimeReference } from './model';
 
 /**
@@ -8,9 +8,15 @@ import type { ReferenceDate, TimeReference } from './model';
  * readout on the right, then one ruled zone per reference (its date and kind as a readout line, its label, the scene
  * it comes from and its passage), and any notes in the footer. Over a group of references the same popover, opened by
  * a click, lets you choose one.
+ *
+ * It doubles as a key to the timeline's symbols (Eric, 2026-12-22): down its left edge, each date carries its own
+ * arrowhead or diamond, each scene its circle, and the title the symbol the popover opened from.
  */
-export interface ReferencePopoverRow { reference: TimeReference; source: string }
+export interface ReferencePopoverRow { reference: TimeReference; source: string; mark: ReferenceMark }
+/** A symbol of the timeline: a date's mark, or a scene's circle. */
+export type ReferenceSymbol = ReferenceMark | 'source';
 export interface ReferencePopoverContent {
+    symbol: ReferenceSymbol;
     title: string;
     /** The title bar's readout: the group's side of the timeline, then its years, how many references it holds, or the kind of its only one. */
     context: string;
@@ -66,6 +72,7 @@ export function referencePopoverContent(extent: string | undefined, rows: Refere
         : rows.length > 1 ? t('timeReferences.referenceCount', { count: rows.length })
         : rows[0] ? t(`timeReferences.kinds.${rows[0].reference.kind}`) : '';
     return {
+        symbol: sharedReferenceMark(rows.map(row => row.mark)),
         title: several ? t('timeReferences.dateCount', { count: dates.size }) : rows[0] ? readableReferenceSpan(rows[0].reference) : '',
         context: [extentLabel, readout].filter(Boolean).join(' · '),
         rows,
@@ -78,11 +85,12 @@ export function referencePopoverContent(extent: string | undefined, rows: Refere
  * A source circle's popover: the scene as its title, with how many references it has when there are several, then
  * each reference in the order the author declared them. The rows leave out the source, which the title names.
  */
-export function sourcePopoverContent(source: string, references: TimeReference[], options: { planetCalendar: boolean }): ReferencePopoverContent {
+export function sourcePopoverContent(source: string, rows: ReferencePopoverRow[], options: { planetCalendar: boolean }): ReferencePopoverContent {
     return {
+        symbol: 'source',
         title: source,
-        context: references.length > 1 ? t('timeReferences.referenceCount', { count: references.length }) : '',
-        rows: references.map(reference => ({ reference, source: '' })),
+        context: rows.length > 1 ? t('timeReferences.referenceCount', { count: rows.length }) : '',
+        rows: rows.map(row => ({ ...row, source: '' })),
         datedRows: true,
         notes: options.planetCalendar ? [t('timeReferences.earthCalendar')] : [],
     };
@@ -100,6 +108,13 @@ export function popoverPosition(anchor: { left: number; top: number; right: numb
     const left = Math.min(Math.max(margin, outward), viewport.width - size.width - margin);
     const top = Math.min(Math.max(margin, (anchor.top + anchor.bottom) / 2 - size.height / 2), viewport.height - size.height - margin);
     return { left, top };
+}
+
+/** Draws a symbol as the timeline shows it at the top of the ring: back in time points left, forward right. */
+function drawSymbol(parent: HTMLElement, symbol: ReferenceSymbol, prepend = false): void {
+    const svg = parent.createSvg('svg', { cls: 'ert-time-reference-popover__symbol', prepend, attr: { viewBox: '-8 -8 16 16', 'aria-hidden': 'true' } });
+    if (symbol === 'source') svg.createSvg('circle', { attr: { r: 5 } });
+    else for (const points of referenceMarkShapes(0, 0, -Math.PI / 2, 5, symbol)) svg.createSvg('polygon', { attr: { points } });
 }
 
 export class ReferencePopover {
@@ -128,19 +143,24 @@ export class ReferencePopover {
         this.hide();
         const el = this.doc.body.createDiv({ cls: 'ert-ui ert-time-reference-popover' });
         const panel = el.createDiv({ cls: 'ert-modal-container ert-modal-container--zoned' });
-        renderInstrumentHeader(panel, { title: content.title, context: content.context });
+        const header = renderInstrumentHeader(panel, { title: content.title, context: content.context });
+        drawSymbol(header.querySelector<HTMLElement>('.ert-modal-title')!, content.symbol, true);
         const body = panel.createDiv({ cls: 'ert-modal-body' });
-        for (const { reference, source } of content.rows) {
+        for (const { reference, source, mark } of content.rows) {
             const row = choose
                 ? body.createEl('button', { cls: 'ert-time-reference-popover__row', attr: { type: 'button' } })
                 : body.createDiv({ cls: 'ert-time-reference-popover__row' });
             if (content.datedRows || content.rows.length > 1) {
+                drawSymbol(row, mark);
                 const readout = row.createDiv({ cls: 'ert-time-reference-popover__readout' });
                 if (content.datedRows) readout.createSpan({ cls: 'ert-time-reference-popover__date', text: readableReferenceSpan(reference) });
                 readout.createSpan({ cls: 'ert-modal-context', text: t(`timeReferences.kinds.${reference.kind}`) });
             }
             row.createDiv({ cls: 'ert-time-reference-popover__label', text: reference.label });
-            if (source) row.createDiv({ cls: 'ert-time-reference-popover__source', text: source });
+            if (source) {
+                drawSymbol(row, 'source');
+                row.createDiv({ cls: 'ert-time-reference-popover__source', text: source });
+            }
             if (reference.passage) row.createDiv({ cls: 'ert-time-reference-popover__passage', text: `“${reference.passage}”` });
             row.onpointerenter = () => preview?.(reference);
             row.onpointerleave = () => preview?.(null);

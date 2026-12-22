@@ -227,7 +227,11 @@ The existing primary positions are returned unchanged even for dense references.
   – 1184 BCE). A long readout wraps. Each reference
   has a ruled zone: its date and kind on one line, its label, source scene, and
   passage (two lines at most). A date or kind that the title bar already shows
-  is left out of the zone. Notes for an overlap with the displayed period or
+  is left out of the zone. It doubles as a key to the timeline's symbols
+  (2026-12-22, Eric): in a column down its left edge each date carries its own
+  arrowhead, double arrowhead or diamond, each scene its circle, and the title
+  the symbol the popover opened from. They are drawn as they stand at the top of
+  the ring, so back points left and forward right. Notes for an overlap with the displayed period or
   the Earth calendar sit in the footer. A long list scrolls between the two
   bars. Clicking a group opens the same popover with each
   reference as a button; it stays open until a choice, Escape, a click outside,

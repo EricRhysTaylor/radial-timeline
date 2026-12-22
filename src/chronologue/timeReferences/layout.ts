@@ -29,18 +29,51 @@ export const referenceMarkHit = (size: number): number => Math.max(10, reference
  * targets would overlap, so their dates share one mark with a count.
  */
 export const referenceMarkSpacing = (size: number): number => 2 * referenceMarkHit(size) + 4;
+/**
+ * How far an upright count reaches across the ring from its own center, in multiples of its size: half its height at the
+ * top and bottom of the ring, half its width (a digit is .64 wide) at the sides, both in between.
+ */
+export const referenceCountReach = (count: number, angle: number): number =>
+    Math.abs(Math.cos(angle)) * String(count).length * .32 + Math.abs(Math.sin(angle)) * .36;
 /** From a mark's center to its count's, across the ring: clear of a selected mark's 1.35 times growth. */
-export const referenceCountLift = (size: number, countSize: number): number => size * 1.35 + countSize * .5 + 2;
+export const referenceCountLift = (size: number, countSize: number, reach: number): number => size * 1.35 + countSize * Math.max(.5, reach) + 2;
 /**
  * The size of the number over a mark that holds several references. It follows the mark, so it reads at a glance on a
  * wide ring (Eric, 2026-12-22: 13 units was too small). `room` is what the scene titles leave free, from the ring's
  * inner edge out: on a thin ring the count shrinks to stay under them, down to 13 units.
  */
-export function referenceCountSize(size: number, room: number): number {
-    // The mark's center is a size and a half in. The digits reach .36 of their size past their own center, and their
-    // outline 2 units more.
-    const fits = (room - size * 1.5 - referenceCountLift(size, 0) - 2) / (.5 + .36);
+export function referenceCountSize(size: number, room: number, reach: number): number {
+    // The mark's center is a size and a half in; the digits' outline is 2 units wide.
+    const fits = (room - size * 1.5 - referenceCountLift(size, 0, reach) - 2) / (Math.max(.5, reach) + reach);
     return Math.max(13, Math.min(size * 2.2, fits));
+}
+
+/**
+ * The way a date lies from its scene: back in time, forward, or both (around the scene's own time, or a mark whose
+ * references point both ways). `beyond` is a date before the timeline's start or after its end.
+ */
+export type ReferenceDirection = 'back' | 'forward' | 'both';
+export interface ReferenceMark { direction: ReferenceDirection; beyond: boolean }
+/** The mark several references share: their own when they agree, otherwise a diamond. */
+export function sharedReferenceMark(marks: ReferenceMark[]): ReferenceMark {
+    return marks.every(mark => mark.direction === marks[0].direction) ? marks[0] : { direction: 'both', beyond: false };
+}
+/**
+ * The outlines of a date's mark, as polygon points centered on (x, y), at `angle` on the ring: at the top (-π/2) back
+ * points left and forward right. The timeline and the popover both draw from here, so their symbols match.
+ */
+export function referenceMarkShapes(x: number, y: number, angle: number, size: number, { direction, beyond }: ReferenceMark): string[] {
+    const num = (value: number): number => Number(value.toFixed(2));
+    // Along the ring clockwise on screen (forward in time), and across it, outward.
+    const along = [-Math.sin(angle), Math.cos(angle)], across = [Math.cos(angle), Math.sin(angle)];
+    const at = (t: number, r: number) => `${num(x + along[0] * t + across[0] * r)},${num(y + along[1] * t + across[1] * r)}`;
+    const half = size * REFERENCE_MARK.span / 2, length = size * REFERENCE_MARK.length, gap = size * REFERENCE_MARK.gap;
+    if (direction === 'both') return [[at(length / 2, 0), at(0, half), at(-length / 2, 0), at(0, -half)].join(' ')];
+    const sign = direction === 'forward' ? 1 : -1;
+    return (beyond ? [-gap / 2, gap / 2] : [0]).map(shift => {
+        const center = shift * sign;
+        return [at(center - sign * length / 2, half), at(center + sign * length / 2, 0), at(center - sign * length / 2, -half)].join(' ');
+    });
 }
 /** A stretch of the marks' lane: a center angle and a half-width in SVG units along the ring. */
 export interface LaneSpan { angle: number; half: number }

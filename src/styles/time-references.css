@@ -77,8 +77,9 @@
    notes. The rows scroll between the two bars. On a tablet it stays below the status bar. */
 .ert-ui.ert-time-reference-popover {
     --ert-popover-safe-top: calc(env(safe-area-inset-top, 0px) + 8px);
+    --ert-popover-symbol: 16px;
     position: fixed; z-index: var(--layer-popover); left: var(--ert-popover-left, 0); top: max(var(--ert-popover-top, 0px), var(--ert-popover-safe-top));
-    box-sizing: border-box; gap: 0; width: max-content; min-width: min(280px, calc(100vw - 16px)); max-width: min(360px, calc(100vw - 16px));
+    box-sizing: border-box; gap: 0; width: max-content; min-width: min(280px, calc(100vw - 16px)); max-width: min(384px, calc(100vw - 16px));
     max-height: min(640px, calc(100vh - 8px - var(--ert-popover-safe-top))); overflow: hidden;
     border: 1px solid var(--ert-panel-border); border-radius: var(--ert-panel-radius);
     background: var(--ert-panel-bg); box-shadow: var(--shadow-l); color: var(--text-normal);
@@ -96,9 +97,18 @@
 /* Three classes, to outrank the wider side padding Obsidian gives every button on a tablet. */
 .ert-ui.ert-time-reference-popover .ert-time-reference-popover__row {
     background: transparent; box-shadow: none; text-align: start;
-    display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: var(--ert-gap-2xs);
+    display: grid; grid-template-columns: var(--ert-popover-symbol) minmax(0, 1fr); align-items: center; justify-content: stretch;
+    gap: var(--ert-gap-2xs) var(--ert-gap-sm);
     width: 100%; height: auto; box-sizing: border-box; padding: var(--ert-gap-cozy) var(--ert-pad-md);
     border: 0; border-radius: 0; color: inherit; font: inherit; white-space: normal;
+}
+/* The timeline's symbols keep to a column of their own, in the title bar too, so the popover reads as their key. */
+.ert-time-reference-popover__row > * { grid-column: 2; }
+.ert-time-reference-popover__row > .ert-time-reference-popover__symbol { grid-column: 1; }
+.ert-ui.ert-time-reference-popover .ert-modal-title { display: flex; align-items: center; gap: var(--ert-gap-sm); }
+.ert-ui.ert-time-reference-popover .ert-time-reference-popover__symbol {
+    flex: none; width: var(--ert-popover-symbol); height: var(--ert-popover-symbol);
+    fill: none; stroke: var(--text-normal); stroke-width: 1.75px; stroke-linejoin: round;
 }
 .ert-ui.ert-time-reference-popover .ert-time-reference-popover__row + .ert-time-reference-popover__row { border-top: 1px solid var(--ert-panel-border); }
 .ert-ui.ert-time-reference-popover button.ert-time-reference-popover__row { cursor: pointer; }

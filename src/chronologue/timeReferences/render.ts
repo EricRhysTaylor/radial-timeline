@@ -6,7 +6,7 @@ import { parseSceneTitle } from '../../utils/text';
 import { makeSceneId } from '../../utils/numberSquareHelpers';
 import type { PositionInfo } from '../../renderer/utils/SceneLayout';
 import { PATH_TEXT_CENTRAL_DY_EM } from '../../renderer/layout/LayoutConstants';
-import { REFERENCE_MARK, referenceConnector, referenceCountLift, referenceCountSize, referenceDateIdentity, referenceMarkHit, referenceMarkReach, referenceRingGeometry, referenceSourceAnchor, type LaneSpan, type ReferenceSlot } from './layout';
+import { referenceConnector, referenceCountLift, referenceCountReach, referenceCountSize, referenceDateIdentity, referenceMarkHit, referenceMarkReach, referenceMarkShapes, referenceRingGeometry, referenceSourceAnchor, sharedReferenceMark, type LaneSpan, type ReferenceDirection, type ReferenceMark, type ReferenceSlot } from './layout';
 import { parseReferenceDate, referenceDateLabel, type TimeReference } from './model';
 
 // Lucide Activity, matching the single-line icon convention used by the timeline indicators.
@@ -23,7 +23,6 @@ const ACTIVITY_PATH = 'M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-
  * takes a double arrowhead. A mark whose references point both ways, or a date around the scene's own time, takes a
  * diamond: the two arrowheads joined.
  */
-export type ReferenceDirection = 'back' | 'forward' | 'both';
 
 /** The room one character of an Earlier or Later label takes along the ring: 13-unit semibold text, a little over its average. */
 const RANGE_LABEL_CHARACTER = 7.5;
@@ -37,23 +36,9 @@ const sourceCircle = (x: number, y: number, size: number): string =>
     cased('circle', [`cx="${num(x)}" cy="${num(y)}" r="${num(size)}"`], 'ert-time-reference-source-mark');
 
 /** The date's end of a callout, centered on (x, y) and oriented along the ring through it. */
-function dateMark(x: number, y: number, size: number, direction: ReferenceDirection, double: boolean): string {
-    const angle = Math.atan2(y, x);
-    // Along the ring clockwise on screen (forward in time), and across it, outward.
-    const along = [-Math.sin(angle), Math.cos(angle)], across = [Math.cos(angle), Math.sin(angle)];
-    const at = (t: number, r: number) => `${num(x + along[0] * t + across[0] * r)},${num(y + along[1] * t + across[1] * r)}`;
-    const half = size * REFERENCE_MARK.span / 2, length = size * REFERENCE_MARK.length, gap = size * REFERENCE_MARK.gap;
-    let shapes: string[];
-    if (direction === 'both') {
-        shapes = [[at(length / 2, 0), at(0, half), at(-length / 2, 0), at(0, -half)].join(' ')];
-    } else {
-        const sign = direction === 'forward' ? 1 : -1;
-        shapes = (double ? [-gap / 2, gap / 2] : [0]).map(shift => {
-            const center = shift * sign;
-            return [at(center - sign * length / 2, half), at(center + sign * length / 2, 0), at(center - sign * length / 2, -half)].join(' ');
-        });
-    }
-    return `<g class="ert-time-reference-mark" data-direction="${direction}"${double ? ' data-beyond="true"' : ''}>${cased('polygon', shapes.map(points => `points="${points}"`), 'ert-time-reference-slice')}</g>`;
+function dateMark(x: number, y: number, size: number, mark: ReferenceMark): string {
+    const shapes = referenceMarkShapes(x, y, Math.atan2(y, x), size, mark).map(points => `points="${points}"`);
+    return `<g class="ert-time-reference-mark" data-direction="${mark.direction}"${mark.beyond ? ' data-beyond="true"' : ''}>${cased('polygon', shapes, 'ert-time-reference-slice')}</g>`;
 }
 
 /** Where a reference's date lies from its own scene's time: wholly before it, wholly after it, or around it. */
@@ -153,9 +138,9 @@ export function renderTimeReferenceMarkers(items: TimelineItem[], positions: Map
         }
         const button = (choices: TimeReference[], radius: number, overflow: boolean, showRange = false): string => {
             const x = radius * Math.cos(slot.angle), y = radius * Math.sin(slot.angle);
-            const directions = new Set(choices.map(ref => referenceDirection(ref, byPath.get(ref.path)!.item)));
-            const direction: ReferenceDirection = slot.extent === 'earlier' ? 'back' : slot.extent === 'later' ? 'forward'
-                : directions.size === 1 ? [...directions][0] : 'both';
+            const beyond = slot.extent === 'earlier' || slot.extent === 'later';
+            const marks = choices.map((ref): ReferenceMark => ({ beyond, direction: slot.extent === 'earlier' ? 'back' : slot.extent === 'later' ? 'forward'
+                : referenceDirection(ref, byPath.get(ref.path)!.item) }));
             // The marker's popover (interactions.ts) shows the references; the description is its plain-text twin.
             const title = escapeXml([heading, ...choices.map(ref => `${ref.label}, ${referenceDateLabel(ref)}, ${t(`timeReferences.kinds.${ref.kind}`)}`)].join('. '));
             const parent = byPath.get(choices[0].path)!;
@@ -165,13 +150,14 @@ export function renderTimeReferenceMarkers(items: TimelineItem[], positions: Map
             const rangeLabel = showRange ? `<g class="ert-time-reference-label">${curvedReferenceLabel(labelId, radius, slot.angle, reach + 8, slot.extent === 'earlier', escapeXml(heading), 'ert-time-reference-range', textRadiusLimit, true)}</g>` : '';
             // A count sits across the ring from its mark, toward the ring's middle, so it never lies in the lane where
             // the next mark or a source circle sits.
-            const countSize = referenceCountSize(size, thickness - titleDepth);
-            const countRadius = radius + referenceCountLift(size, countSize);
+            const countReach = referenceCountReach(refs.length, slot.angle);
+            const countSize = referenceCountSize(size, thickness - titleDepth, countReach);
+            const countRadius = radius + referenceCountLift(size, countSize, countReach);
             const countStyle = `style="--ert-reference-count-size: ${num(countSize)}px"`; // SAFE: inline style used for the computed CSS variable that sizes the count to its mark
             const bookIndex = items[0]?.bookIndex ?? 0; // SAFE: a single-book timeline leaves bookIndex unset; it is book 0
-            return `<g class="ert-time-reference" ${attrs(choices)} data-extent="${slot.extent}" data-reference-slot="${ring}-${bookIndex}-${slotIndex}" data-reference-x="${x}" data-reference-y="${y}"${overflow ? ' data-reference-overflow="true"' : ''}${slot.clipped ? ' data-clipped="true"' : ''} role="button" tabindex="0" ${countStyle}><desc>${title}</desc>
+            return `<g class="ert-time-reference" ${attrs(choices)} data-directions="${marks.map(mark => mark.direction).join(' ')}" data-extent="${slot.extent}" data-reference-slot="${ring}-${bookIndex}-${slotIndex}" data-reference-x="${x}" data-reference-y="${y}"${overflow ? ' data-reference-overflow="true"' : ''}${slot.clipped ? ' data-clipped="true"' : ''} role="button" tabindex="0" ${countStyle}><desc>${title}</desc>
                 <rect class="ert-time-reference-hit" x="${num(x - hit)}" y="${num(y - hit)}" width="${num(2 * hit)}" height="${num(2 * hit)}" fill="transparent"/>
-                ${overflow ? curvedReferenceLabel(`${labelId}-overflow`, radius, slot.angle, size / 2 + 12, slot.extent === 'earlier', `+${choices.length}`, 'ert-time-reference-count', textRadiusLimit) : dateMark(x, y, size, direction, slot.extent === 'earlier' || slot.extent === 'later')}
+                ${overflow ? curvedReferenceLabel(`${labelId}-overflow`, radius, slot.angle, size / 2 + 12, slot.extent === 'earlier', `+${choices.length}`, 'ert-time-reference-count', textRadiusLimit) : dateMark(x, y, size, sharedReferenceMark(marks))}
                 ${rangeLabel}
                 ${mixed && !overflow && !showRange ? `<text class="ert-time-reference-count" x="${num(countRadius * Math.cos(slot.angle))}" y="${num(countRadius * Math.sin(slot.angle) + countSize * .35)}" text-anchor="middle">${refs.length}</text>` : ''}</g>`;
         };

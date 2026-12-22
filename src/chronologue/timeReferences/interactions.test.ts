@@ -47,7 +47,7 @@ class FakeElement extends FakeNode {
 
 /** One marker holding the given references, on a timeline whose event handlers the test calls itself. */
 function oneMarker(keys: string[]) {
-    const marker = new FakeElement(new Set(['ert-time-reference']), { 'data-reference-keys': JSON.stringify(keys) });
+    const marker = new FakeElement(new Set(['ert-time-reference']), { 'data-reference-keys': JSON.stringify(keys), 'data-directions': keys.map(() => 'back').join(' ') });
     const doc = {
         defaultView: { Node: FakeNode, Element: FakeElement, requestAnimationFrame: () => 1, cancelAnimationFrame: () => {} },
     };
@@ -119,7 +119,7 @@ describe('time reference marker hover', () => {
             return { group, parts, all: [group, ...parts] };
         };
         const source = scene('scene-1', 'Book/01 Scene.md'), other = scene('scene-2', 'Book/02 Scene.md');
-        const elements = [new FakeElement(new Set(['ert-time-reference']), { 'data-reference-keys': JSON.stringify([key]) }), ...source.all, ...other.all];
+        const elements = [new FakeElement(new Set(['ert-time-reference']), { 'data-reference-keys': JSON.stringify([key]), 'data-directions': 'back' }), ...source.all, ...other.all];
         // Class and attribute names are all these selectors use.
         const matches = (el: FakeElement, part: string): boolean => Array.from(part.matchAll(/\.([\w-]+)/g), m => m[1]).every(cls => el.classList.contains(cls))
             && Array.from(part.matchAll(/\[([\w-]+)/g), m => m[1]).every(name => el.hasAttribute(name));

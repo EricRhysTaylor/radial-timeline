@@ -1046,7 +1046,9 @@ body.rt-modal-open .radial-timeline-container * {
   fill: var(--rt-color-empty-selected);
 }
 
-.rt-global-fade .rt-number-square:not(.rt-selected) {
+/* Muted cells lose the number outline and the Working pattern backing. */
+.rt-global-fade .rt-number-square:not(.rt-selected),
+.radial-timeline-svg[data-mode="progress"] .rt-scene-title.rt-non-selected {
   stroke: none;
   stroke-width: 0;
 }
@@ -1062,6 +1064,20 @@ body.rt-modal-open .radial-timeline-container * {
   opacity: var(--ert-scene-title-opacity, 1);
   font-size: calc(18px * var(--rt-font-scale, 1));
   pointer-events: none;
+}
+
+/* Progress uses pale status tiles in both themes. Follow the actual fill
+   so live status edits, overdue colors and subplot views stay in sync. */
+.radial-timeline-svg[data-mode="progress"] path:is([fill*="#plaidWorking"], [fill*="#plaidTodo"]) ~ text[data-scene-id] {
+  --ert-scene-title-fill: var(--ert-color-near-black);
+}
+
+/* Paint the tile color behind each letter so dark Working motifs cannot cross it. */
+:where(.radial-timeline-svg[data-mode="progress"]) path[fill*="#plaidWorking"] ~ text[data-scene-id] {
+  paint-order: stroke fill;
+  stroke: var(--rt-color-working);
+  stroke-width: 2px;
+  stroke-linejoin: round;
 }
 
 /* Keycap rendering used in settings descriptions to show keyboard

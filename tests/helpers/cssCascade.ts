@@ -11,12 +11,17 @@ import { resolve } from 'node:path';
  * properties are not resolved and nothing is inherited: a test asks for a property that a rule sets
  * on the element itself. background-color counts as the background.
  *
- * A selector this model cannot decide (an attribute, :has(), a sibling) is reported as undecided when
+ * A selector this model cannot decide (an attribute, :has(), an unspecified sibling) is reported as undecided when
  * it names one of the element's own classes and sets a property asked for, so a test can fail on it
  * rather than miss a rule.
  */
 
-export interface CascadeNode { tag: string; classes: string[]; attributes?: Record<string, string> }
+export interface CascadeNode {
+    tag: string;
+    classes: string[];
+    attributes?: Record<string, string>;
+    previousSiblings?: CascadeNode[];
+}
 /** true, false, or null when this simple model cannot decide. */
 export type Match = boolean | null;
 
@@ -141,6 +146,8 @@ function matchPart(part: Part, chain: CascadeNode[], at: number): Match {
             // with attributes lists every attribute it has.
             const present = /^\[([\w-]+)\]$/.exec(part.name);
             if (present) return node.attributes ? present[1] in node.attributes : null;
+            const contains = /^\[([\w-]+)\*="([^"]+)"\]$/.exec(part.name);
+            if (contains) return node.attributes?.[contains[1]]?.includes(contains[2]) ?? null;
             const pair = /^\[([\w-]+)="([^"]*)"\]$/.exec(part.name);
             if (!pair || !node.attributes || !(pair[1] in node.attributes)) return null;
             return node.attributes[pair[1]] === pair[2];
@@ -167,17 +174,21 @@ function matchCompound(text: string, chain: CascadeNode[], at: number): Match {
 export function matchComplexAt(selector: string, chain: CascadeNode[], at: number): Match {
     const compounds = parseComplex(selector);
     if (compounds.length === 0) return null;
-    const from = (ci: number, ni: number): Match => {
-        const here = matchCompound(compounds[ci].text, chain, ni);
+    const from = (ci: number, ni: number, nodes: CascadeNode[]): Match => {
+        const here = matchCompound(compounds[ci].text, nodes, ni);
         if (here === false || ci === 0) return here;
         const link = compounds[ci].combinator;
         let rest: Match;
-        if (link === '>') rest = ni > 0 ? from(ci - 1, ni - 1) : false;
-        else if (link === ' ') rest = or(Array.from({ length: ni }, (_, up) => from(ci - 1, up)));
-        else rest = null; // siblings are not modelled
+        if (link === '>') rest = ni > 0 ? from(ci - 1, ni - 1, nodes) : false;
+        else if (link === ' ') rest = or(Array.from({ length: ni }, (_, up) => from(ci - 1, up, nodes)));
+        else if (link === '~') {
+            const siblings = nodes[ni].previousSiblings;
+            rest = siblings ? or(siblings.map(sibling =>
+                from(ci - 1, ni, [...nodes.slice(0, ni), sibling]))) : null;
+        } else rest = null;
         return and([here, rest]);
     };
-    return from(compounds.length - 1, at);
+    return from(compounds.length - 1, at, chain);
 }
 
 /** Specificity [ids, classes, types] of a complex selector. */

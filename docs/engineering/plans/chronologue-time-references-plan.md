@@ -63,11 +63,11 @@ attached to that scene, with one or more rendered occurrences.
     group, steps to the group's far side.
   - A source circle takes the nearest place on the baseline in its own scene
     that is clear of every mark and of a shown Earlier or Later label.
-  - **Proposed, waiting for Eric's yes:** a count sits across the ring from its
-    mark, toward the ring's middle, never beside it in the lane. It used to sit
-    to the right of the mark on screen wherever the mark was on the ring.
-  - **Proposed, waiting for Eric's yes:** an Earlier or Later label shows only
-    where its stretch of the lane is free of marks and source circles.
+  - A count sits across the ring from its mark, toward the ring's middle, never
+    beside it in the lane (Eric approved 2026-12-21). It used to sit to the
+    right of the mark on screen wherever the mark was on the ring.
+  - An Earlier or Later label shows only where its stretch of the lane is free
+    of marks and source circles (Eric approved 2026-12-21).
     Otherwise it is left out, the group shows its count like any other mark,
     and its popover still opens with the heading (Earlier · 11 dates).
 - Reference relationships appear once on All Scenes. Subplot memberships still

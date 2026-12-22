@@ -2,6 +2,7 @@ import { TFile } from 'obsidian';
 import { openFromWheel } from '../../timetable/readingPane';
 import { buildSearchHighlight } from '../../services/searchHighlight';
 import { RadialTimelineView } from '../TimeLineView';
+import { clearOnTapAway, firstTapShowsScene, isTouch } from '../interactions/touchTap';
 
 export function setupGossamerMode(view: RadialTimelineView, svg: SVGSVGElement): void {
     let currentGroup: Element | null = null;
@@ -33,6 +34,8 @@ export function setupGossamerMode(view: RadialTimelineView, svg: SVGSVGElement):
 
     const beatSliceEnter = (group: Element, e: Event) => {
         if (group === currentGroup) return;
+        // A finger goes from beat to beat with no pointerout between, so the last beat's marks come down here.
+        if (currentGroup) showSliceMarks(currentGroup, false);
         currentGroup = group;
         svg.classList.add('scene-hover', 'gossamer-hover');
         view.sceneDetails.hover(group, e as MouseEvent);
@@ -46,6 +49,8 @@ export function setupGossamerMode(view: RadialTimelineView, svg: SVGSVGElement):
 
     const beatSliceOut = (e: PointerEvent) => {
         if (!currentGroup) return;
+        // A lifted finger leaves the beat's details up to read; a tap elsewhere puts them away.
+        if (isTouch(e)) return;
         const to = e.relatedTarget as Element | null;
         if (to && (currentGroup.contains(to) || to.closest('.rt-gossamer-score-text'))) return;
         svg.classList.remove('scene-hover');
@@ -71,9 +76,7 @@ export function setupGossamerMode(view: RadialTimelineView, svg: SVGSVGElement):
         if (beat) showBeatMarks(beat, true);
     };
 
-    const scoreOut = (e: PointerEvent) => {
-        const to = e.relatedTarget as Element | null;
-        if (to?.closest('.rt-scene-group[data-item-type="Beat"], .rt-gossamer-score-text')) return;
+    const clearBeatHover = () => {
         svg.classList.remove('scene-hover', 'gossamer-hover');
         view.sceneDetails.leave();
         currentGroup?.classList.remove('rt-gossamer-hover');
@@ -85,13 +88,26 @@ export function setupGossamerMode(view: RadialTimelineView, svg: SVGSVGElement):
         svg.querySelectorAll('.rt-gossamer-range-value.ert-hidden').forEach(el => el.classList.remove('ert-hidden'));
     };
 
+    const scoreOut = (e: PointerEvent) => {
+        if (isTouch(e)) return;
+        const to = e.relatedTarget as Element | null;
+        if (to?.closest('.rt-scene-group[data-item-type="Beat"], .rt-gossamer-score-text')) return;
+        clearBeatHover();
+    };
+
+    // A finger tap away from the beats and scores puts the details away.
+    clearOnTapAway(view.renderScope, svg,
+        target => target.closest('.rt-scene-group[data-item-type="Beat"], .rt-gossamer-score-text') !== null, clearBeatHover);
+
     // 3. Click handlers
     const beatSliceClick = async (e: MouseEvent) => {
         const g = (e.target as Element).closest('.rt-scene-group[data-item-type="Beat"]');
         if (!g) return;
-        
+
         e.stopPropagation();
-        
+        // A first finger tap shows the beat's details; the second opens its note.
+        if (firstTapShowsScene(svg, g, e)) return;
+
         const encodedPath = g.getAttribute('data-path');
         if (!encodedPath) return;
         
@@ -111,7 +127,10 @@ export function setupGossamerMode(view: RadialTimelineView, svg: SVGSVGElement):
         
         const encodedPath = score.getAttribute('data-path');
         if (!encodedPath) return;
-        
+        // A score stands for its beat: a first finger tap on either shows the details, the second opens the note.
+        const beatGroup = svg.querySelector(`.rt-scene-group[data-path="${CSS.escape(encodedPath)}"]`) ?? score; // SAFE: a score with no beat slice is its own tap target
+        if (firstTapShowsScene(svg, beatGroup, e)) return;
+
         const path = decodeURIComponent(encodedPath);
         const file = view.plugin.app.vault.getAbstractFileByPath(path);
         if (file instanceof TFile) {

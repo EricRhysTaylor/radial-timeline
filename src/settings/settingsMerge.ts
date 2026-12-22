@@ -19,7 +19,7 @@
  *   (main.ts, loadSettingsFromAnotherComputer).
  */
 
-import { buildDefaultAiSettings } from '../ai/settings/aiSettings';
+import { LOCAL_KEY_SERVER_FIELD, localKeyOf } from '../ai/settings/migrateAiSettings';
 import { canonicalJson } from './externalSettingsChange';
 
 /** Which saves a settings file includes: for each computer, the number of its last one (settingsFileHistory.ts). */
@@ -138,7 +138,7 @@ function withValueAt(settings: SettingsRecord, [key, ...rest]: string[], value: 
 
 /** When the author last did something in a session: started it, wrote, resumed it, or paused it by hand. */
 const lastActivity = (session: SettingsRecord): number => Math.max(0, ...[
-    session.startedAt, session.lastResumedAt, session.lastActivityAt,
+    session.startedAt, session.lastResumedAt, session.lastActivityAt, session.lastTypedAt,
 ].map(time => (typeof time === 'string' && Date.parse(time)) || 0));
 
 /**
@@ -164,23 +164,6 @@ function mergeRunningSession(base: unknown, ours: unknown, theirs: unknown, fini
 /** Both settings hold the same copy of the running session, or none. */
 export const sameRunningSession = (a: SettingsRecord, b: SettingsRecord): boolean =>
     same(valueAt(a, 'writingSessions.active'), valueAt(b, 'writingSessions.active'));
-
-/** The Local server the settings name, in the old fields or the new ones, and where its key is kept. */
-function localServer(settings: SettingsRecord): unknown[] {
-    const [old, current, backend, secret] = ['localBaseUrl', 'aiSettings.localLlm.baseUrl', 'aiSettings.localLlm.backend', 'aiSettings.credentials.ollamaSecretId'].map(path => valueAt(settings, path));
-    const defaults = buildDefaultAiSettings();
-    return [old || current || defaults.localLlm.baseUrl, backend ?? defaults.localLlm.backend, secret || defaults.credentials?.ollamaSecretId];
-}
-
-/**
- * `settings` with the old key field of the first of `sides` that names the same Local server, or without one: a key
- * still waiting there for secret storage was given for one server, and never goes to another.
- */
-export function withLocalKeyOf(settings: SettingsRecord, ...sides: SettingsRecord[]): SettingsRecord {
-    const holders = sides.filter(side => same(localServer(side), localServer(settings)));
-    if (holders.some(side => side.localApiKey === settings.localApiKey)) return settings;
-    return withValueAt(settings, ['localApiKey'], holders[0]?.localApiKey);
-}
 
 /**
  * `current` as data.json would hold it, had loading changed nothing. Loading tidies some settings (an older format,
@@ -216,7 +199,10 @@ export function mergeSettings(base: SettingsRecord | null, ours: SettingsRecord,
         if (!changed(ours) || !changed(theirs) || together.every(path => valueAt(theirs, path) === undefined)) continue;
         for (const path of together) merged = withValueAt(merged, path.split('.'), disputed === 'arriving' ? valueAt(theirs, path) : undefined);
     }
-    merged = withLocalKeyOf(merged, theirs, ours);
+    // A Local key still waiting in the old field, and the server it is for, are one setting.
+    const localKey = mergeValue(localKeyOf(from) ?? undefined, localKeyOf(ours) ?? undefined, localKeyOf(theirs) ?? undefined, disputed) as unknown[] | undefined; // SAFE: one of the three
+    if (localKey || localKeyOf(merged)) merged = withValueAt(merged, ['localApiKey'], localKey?.[0]);
+    if (localKey || merged[LOCAL_KEY_SERVER_FIELD] !== undefined) merged = withValueAt(merged, [LOCAL_KEY_SERVER_FIELD], localKey?.[1]);
     if (ours.savedBy !== undefined || theirs.savedBy !== undefined) merged.savedBy = joinSavedBy(savedByOf(ours), savedByOf(theirs));
     const sessions = merged.writingSessions;
     if (isRecord(sessions)) {

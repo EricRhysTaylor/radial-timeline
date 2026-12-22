@@ -77,7 +77,7 @@ import { SettingsFileHistory } from './settings/settingsFileHistory';
 import { DEFAULT_SETTINGS } from './settings/defaults';
 import { normalizeReadability } from './utils/readability';
 import { migrateSceneTemplates } from './utils/yamlTemplateNormalize';
-import { migrateAiSettings, stripLegacyAiSettings } from './ai/settings/migrateAiSettings';
+import { LEGACY_KEY_FIELDS, LOCAL_KEY_SERVER_FIELD, localKeyOf, migrateAiSettings, stripLegacyAiSettings } from './ai/settings/migrateAiSettings';
 import { validateAiSettings } from './ai/settings/validateAiSettings';
 import { buildDefaultAiSettings } from './ai/settings/aiSettings';
 import { getAIClient, disposeAIClient } from './ai/runtime/aiClient';
@@ -1380,6 +1380,10 @@ export default class RadialTimelinePlugin extends Plugin {
             timelineScopeMigrated = true;
         }
 
+        // Before anything changes the server: a Local key still in the old field was given for this one.
+        const localKey = localKeyOf(this.settings);
+        if (localKey) Object.assign(this.settings, { [LOCAL_KEY_SERVER_FIELD]: localKey[1] });
+
         // Canonical AI settings migration/validation.
         const aiMigration = migrateAiSettings(this.settings);
         this.settings.aiSettings = aiMigration.aiSettings;
@@ -1796,12 +1800,15 @@ export default class RadialTimelinePlugin extends Plugin {
                 // Sync can replace data.json while its callback waits behind this restore.
                 // Finish slow backup work first, then check the file again before saving.
                 await this.snapshotSettingsIfDue();
+                // Loading the copy can change these, and a restore that stops puts them back.
+                const own = plainCopy(this.settings);
+                const waitingKeys = Object.fromEntries([...LEGACY_KEY_FIELDS, LOCAL_KEY_SERVER_FIELD].map(key => [key, own[key]]));
                 const guard = async (applied: boolean) => {
                     const latest = await this.readPersistedSettings();
                     if (latest.kind === 'loaded' && isSameAsLastPersisted(persistedJson(read.data), latest.data)) return;
                     this.saveDeferredByReload = false;
                     if (applied) {
-                        const rollback = restoredSettings(read.data, plainCopy(this.settings));
+                        const rollback = restoredSettings(read.data, { ...plainCopy(this.settings), ...waitingKeys });
                         await this.loadSettingsFromAnotherComputer({ kind: 'loaded', data: rollback }, 'restore');
                         this.lastPersistedJson = persistedJson(read.data);
                     }
@@ -2191,21 +2198,20 @@ export default class RadialTimelinePlugin extends Plugin {
         this.saveOwed = false;
         // Reading the file back tells Obsidian this write was ours, so it doesn't redraw Settings for it. It also
         // marks a file Sync wrote just after as seen, so that one is handed back here.
-        let notWritten = false;
         for (let tries = 0; tries < 3; tries++) {
             if (tries) await waitForSettingsFile();
             const now = parseSettingsText(JSON.stringify(await this.loadData().catch(() => null) ?? null)); // SAFE: a file that can't be read is looked at again, then the save fails
             // The file from before is a write that did nothing, not an earlier file someone put back.
-            notWritten = now.kind === 'loaded' && before !== written && isSameAsLastPersisted(before, now.data);
+            const notWritten = now.kind === 'loaded' && before !== written && isSameAsLastPersisted(before, now.data);
             if (now.kind !== 'loaded' || notWritten) continue;
             if (!isSameAsLastPersisted(written, now.data)) return now.data;
             this.settingsFileHistory.holds(written);
             this.unconfirmedJson = null;
             return null;
         }
-        // The disk may still take it later, and then that is this computer's own file.
+        // The disk may still hold the file from before, or take this one later: both are this computer's own.
         this.unconfirmedJson = written;
-        if (notWritten) this.lastPersistedJson = before;
+        this.lastPersistedJson = before;
         // It wasn't written, or something removed or damaged it since.
         this.saveOwed = true;
         throw new Error(t('ui.main.settingsWriteNotConfirmed'));

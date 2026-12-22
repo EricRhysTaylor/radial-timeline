@@ -58,6 +58,8 @@ export const BOOKKEEPING_PATHS: readonly string[] = [
     'communityShare.timelineShares.*.updatesNoticeOwed',
     // Which computers' saves the file includes (settingsFileHistory.ts).
     'savedBy',
+    // Beside a key that waits for secret storage: the server it is for (ai/settings/migrateAiSettings.ts).
+    'localApiKeyServer',
     // The running writing session saves about every 30 seconds: its times, word counts and current scene.
     'writingSessions.active',
 ];

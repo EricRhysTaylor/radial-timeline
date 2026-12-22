@@ -832,13 +832,20 @@ describe('a save that changes nothing on disk', () => {
 });
 
 describe('a save that is read back too early', () => {
-    it.each([['once', 1], ['until it fails', 3]])('is this computer’s own file, and the next change is kept: the old file %s', async (_what, times) => {
+    it.each([['old once', 1, true], ['old, then missing, then cut short', 3, true], ['old, then missing, and never written', 3, false], ['old until it fails', 3, true]])('is this computer’s own file, and the next change is kept: %s', async (what, times, taken) => {
         const { vault, plugin } = await openVault();
-        const before = vault.read();
-        let early = times;
-        vi.spyOn(plugin, 'loadData').mockImplementation(async () => early-- > 0 ? before : vault.read());
+        const text = vault.files.get(DATA)!;
+        const [before, looks] = [vault.read(), [] as number[]];
+        vi.spyOn(plugin, 'loadData').mockImplementation(async () => {
+            if (looks.push(1) > times) return vault.read();
+            if (looks.length === 1 || !what.includes('missing')) return before;
+            if (looks.length === 2) return null;
+            throw new SyntaxError('cut short');
+        });
+        if (!taken) vault.hooks.afterProcess = () => { vault.files.set(DATA, text); };
         plugin.settings.books[0].title = 'Novel';
         const saved = plugin.saveSettings();
+        void saved.catch(() => undefined).then(() => { vault.hooks.afterProcess = () => {}; });
         if (times === 3) await expect(saved).rejects.toThrow();
         else await saved;
         notices.length = 0;
@@ -856,7 +863,11 @@ describe('a data.json that stays damaged', () => {
         const { vault, plugin } = await openVault();
         vault.files.set(DATA, '{"books": [');
         plugin.settings.sceneOpenDestination = 'current';
+        const waits = vi.spyOn(window, 'setTimeout');
         await plugin.saveSettings();
+        const waited = waits.mock.calls.reduce((sum, [, ms]) => sum + (ms ?? 0), 0);
+        waits.mockRestore();
+        expect(waited).toBe(2000);
         expect(vault.read()).toMatchObject({ sceneOpenDestination: 'current' });
         expect(titles(vault.read())).toEqual(['First', 'Second']);
         expect(notices).toEqual([]);
@@ -989,32 +1000,80 @@ describe('an old field that moves to secret storage', () => {
         expect(vault.read()[FIELD]).toBe('old-value');
     });
 
-    describe.each([
-        ['Restore settings', async (plugin: RadialTimelinePlugin, _vault: ReturnType<typeof makeVault>, _file: string, copy: string) => { await plugin.restoreSettingsSnapshot(copy); }],
-        ['an earlier data.json put back', async (plugin: RadialTimelinePlugin, vault: ReturnType<typeof makeVault>, file: string) => {
-            vault.files.set(DATA, file);
-            await plugin.onExternalSettingsChange();
-        }],
-    ])('for a Local server, through %s', (_way, bringBack) => {
-        it.each([['goes with its own server', 'http://localhost:1111', ['old-value']], ['never goes to another server', 'http://localhost:2222', []]])('%s', async (_what, earlierServer, stored) => {
+    describe('for a Local server', () => {
+        const [ITS_OWN, ANOTHER] = ['http://localhost:1111', 'http://localhost:2222'];
+        /** A key that waits here for ITS_OWN, as an older version left it, and an earlier file and copy that name `earlier`. */
+        async function waiting(earlier: string) {
             const saved: Record<string, string> = {};
-            const extra: Data = {};
-            const vault = makeVault(twoBooks());
-            const plugin = makePlugin(vault, extra);
+            const { vault, plugin: before } = await openVault();
+            before.settings.aiSettings!.localLlm.baseUrl = earlier;
+            await before.saveSettings();
+            const [file, copy] = [vault.files.get(DATA)!, await before.backUpSettingsNow()];
+            const plugin = makePlugin(vault);
             await plugin.loadSettings();
-            plugin.settings.aiSettings!.localLlm.baseUrl = earlierServer;
-            await plugin.saveSettings();
-            const [file, copy] = [vault.files.get(DATA)!, await plugin.backUpSettingsNow()];
-            // It waits here for this server, and then secret storage works again.
-            plugin.settings.aiSettings!.localLlm.baseUrl = 'http://localhost:1111';
-            Object.assign(plugin.settings, { localApiKey: 'old-value', sceneOpenDestination: 'current' });
+            await vault.syncBrings(data => {
+                data.aiSettings.localLlm.baseUrl = ITS_OWN;
+                data.localApiKey = 'old-value';
+                data.sceneOpenDestination = 'current';
+            });
+            await plugin.onExternalSettingsChange();
             await plugin.saveSettings();
             expect(vault.read().localApiKey).toBe('old-value');
-            Object.assign(plugin.app, { secretStorage: storage('keeps', saved) });
-            await bringBack(plugin, vault, file, copy);
-            expect(vault.read()).toMatchObject({ sceneOpenDestination: 'beside', aiSettings: { localLlm: { baseUrl: earlierServer } } });
-            expect(Object.values(saved)).toEqual(stored);
+            notices.length = 0;
+            return { vault, plugin, saved, file, copy, storageWorks: () => { Object.assign(plugin.app, { secretStorage: storage('keeps', saved) }); } };
+        }
+        /** Secret storage works at the next launch. */
+        async function relaunch(vault: ReturnType<typeof makeVault>, saved: Record<string, string>) {
+            await makePlugin(vault, { secretStorage: storage('keeps', saved) }).loadSettings();
             expect(vault.read()).not.toHaveProperty('localApiKey');
+            expect(vault.read()).not.toHaveProperty('localApiKeyServer');
+            return Object.values(saved);
+        }
+
+        describe.each([
+            ['Restore settings', (async ({ plugin, copy }) => { await plugin.restoreSettingsSnapshot(copy); })],
+            ['an earlier data.json put back', (async ({ plugin, vault, file }) => { vault.files.set(DATA, file); await plugin.onExternalSettingsChange(); })],
+        ] as Array<[string, (setup: Awaited<ReturnType<typeof waiting>>) => Promise<void>]>)('through %s', (_way, bringBack) => {
+            it.each([['goes with its own server', ITS_OWN, ['old-value']], ['never goes to another server', ANOTHER, []]])('%s', async (_what, earlier, stored) => {
+                const setup = await waiting(earlier);
+                await bringBack(setup);
+                expect(setup.vault.read()).toMatchObject({ sceneOpenDestination: 'beside', aiSettings: { localLlm: { baseUrl: earlier } } });
+                expect(await relaunch(setup.vault, setup.saved)).toEqual(stored);
+            });
+        });
+
+        it('stays when a restore to another server is stopped by an arriving file', async () => {
+            const { vault, plugin, saved, copy } = await waiting(ANOTHER);
+            const load = plugin.loadSettings.bind(plugin);
+            vi.spyOn(plugin, 'loadSettings').mockImplementationOnce(async read => {
+                // Secret storage works just then, so loading the copy clears a key that is not for its server.
+                Object.assign(plugin.app, { secretStorage: storage('keeps', saved) });
+                await load(read);
+                expect(plugin.settings).not.toHaveProperty('localApiKey');
+                vault.files.set(DATA, JSON.stringify({ ...vault.read(), activeBookId: 'book-2' }));
+            });
+            await expect(plugin.restoreSettingsSnapshot(copy)).rejects.toThrow('changed');
+            expect(Object.values(saved)).toEqual(['old-value']);
+        });
+
+        it('never goes to another server that is chosen here while it waits', async () => {
+            const { vault, plugin, saved, storageWorks } = await waiting(ANOTHER);
+            plugin.settings.aiSettings!.localLlm.baseUrl = ANOTHER;
+            await plugin.saveSettings();
+            storageWorks();
+            expect(await relaunch(vault, saved)).toEqual([]);
+        });
+
+        it.each([['comes with it when that file replaces this one', true, ITS_OWN, ['old-value']], ['stays behind when this server stays', false, ANOTHER, []]])('in an old-format file with its server, %s', async (_what, known, server, stored) => {
+            const saved: Record<string, string> = {};
+            const { vault, plugin } = await openVault();
+            plugin.settings.aiSettings!.localLlm.baseUrl = ANOTHER;
+            await plugin.saveSettings();
+            Object.assign(plugin.app, { secretStorage: storage('keeps', saved) });
+            vault.files.set(DATA, JSON.stringify({ ...twoBooks(), ...(known ? { savedBy: vault.read().savedBy } : {}), localBaseUrl: ITS_OWN, localApiKey: 'old-value' }));
+            await plugin.onExternalSettingsChange();
+            expect(plugin.settings.aiSettings!.localLlm.baseUrl).toBe(server);
+            expect(await relaunch(vault, saved)).toEqual(stored);
         });
     });
 

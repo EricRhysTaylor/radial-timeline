@@ -42,6 +42,9 @@ export interface MigrationResult {
 /** Where versions before secret storage kept each provider's key. */
 export const LEGACY_KEY_FIELDS = ['openaiApiKey', 'anthropicApiKey', 'geminiApiKey', 'localApiKey'] as const;
 
+/** Beside a waiting `localApiKey`: the Local server it was given for (localKeyOf). It is never used for another. */
+export const LOCAL_KEY_SERVER_FIELD = 'localApiKeyServer';
+
 export const LEGACY_AI_SETTING_FIELDS = [
     ...LEGACY_KEY_FIELDS,
     'anthropicModelId',
@@ -126,6 +129,19 @@ export function stripLegacyAiSettings(settings: RadialTimelineSettings): void {
     for (const field of LEGACY_AI_SETTING_FIELDS) {
         if (!waiting.has(field)) delete target[field];
     }
+    if (!waiting.has('localApiKey')) delete target[LOCAL_KEY_SERVER_FIELD];
+}
+
+/** The Local server that loading gives these settings, and where its key is kept, as one text. */
+export function localServerOf(settings: object): string {
+    const { localLlm, credentials } = validateAiSettings(migrateAiSettings(settings as RadialTimelineSettings).aiSettings).value; // SAFE: the same calls as loadSettings, which accept any file
+    return JSON.stringify([localLlm.backend, localLlm.baseUrl, credentials?.ollamaSecretId]);
+}
+
+/** The Local key still waiting in an old field, and the server it was given for. Null when none waits. */
+export function localKeyOf(settings: object): [key: unknown, server: unknown] | null {
+    const { localApiKey, [LOCAL_KEY_SERVER_FIELD]: server } = settings as Record<string, unknown>; // SAFE: settings are a plain object
+    return holdsText(localApiKey) ? [localApiKey, holdsText(server) ? server : localServerOf(settings)] : null;
 }
 
 export function hasLegacyAiKeys(settings: RadialTimelineSettings): boolean {

@@ -1,3 +1,5 @@
+import { buildDefaultAiSettings } from '../ai/settings/aiSettings';
+import { localServerOf } from '../ai/settings/migrateAiSettings';
 import { describe, expect, it } from 'vitest';
 import { asStored, joinSavedBy, mergeSettings, sameRunningSession, savedByOf } from './settingsMerge';
 
@@ -88,6 +90,9 @@ describe('two computers’ changes to one settings file', () => {
             const idle = s(5, { pausedAt: at(5), idleAuto: true });
             expect(mergeSettings(sessions(s(5)), sessions(idle), sessions(s(5, { lastSeenAt: at(9) })))).toEqual(sessions(idle));
             expect(mergeSettings(sessions(s(5)), sessions(s(5, { lastSeenAt: at(9) })), sessions(idle))).toEqual(sessions(idle));
+            // Words typed outside a scene count, though they are no scene activity.
+            const typed = s(5, { typedWords: 500, lastTypedAt: at(30) });
+            expect(mergeSettings(sessions(s(5)), sessions(typed), sessions(s(20)))).toEqual(sessions(typed));
             // Midnight pauses a session too, and doesn't mark it as idle.
             const midnight = s(5, { pausedAt: at(59), idleAuto: false });
             expect(mergeSettings(sessions(s(5)), sessions(midnight), sessions(s(55)))).toEqual(sessions(s(55)));
@@ -116,23 +121,22 @@ describe('two computers’ changes to one settings file', () => {
         });
     });
 
-    it('never gives an older key field for one Local server to another', () => {
-        const ai = (baseUrl: string, more = {}) => ({ aiSettings: { localLlm: { backend: 'ollama', baseUrl } }, ...more });
-        const waiting = ai('http://a', { localApiKey: 'for a' });
-        expect(mergeSettings(null, waiting, ai('http://b'))).toEqual(ai('http://b'));
-        expect(mergeSettings(null, waiting, { localBaseUrl: 'http://b' })).not.toHaveProperty('localApiKey');
-        expect(mergeSettings(null, waiting, ai('http://b', { localApiKey: 'for b' }))).toEqual(ai('http://b', { localApiKey: 'for b' }));
-        // The other way round: the server was changed here, and the key waits there.
-        expect(mergeSettings(ai('http://a'), ai('http://b'), waiting)).toEqual(ai('http://b'));
-        expect(mergeSettings(ai('http://a'), ai('http://b', { localApiKey: 'for b' }), waiting)).toEqual(ai('http://b', { localApiKey: 'for b' }));
-        // Another place to keep the key is another key.
-        const elsewhere = { aiSettings: { localLlm: { backend: 'ollama', baseUrl: 'http://a' }, credentials: { ollamaSecretId: 'other' } } };
-        expect(mergeSettings(ai('http://a'), elsewhere, waiting)).not.toHaveProperty('localApiKey');
-        // A file in the old format names its server in the old field.
-        expect(mergeSettings(ai('http://a'), ai('http://a'), { localBaseUrl: 'http://b', localApiKey: 'for b' })).toMatchObject({ localBaseUrl: 'http://b', localApiKey: 'for b' });
-        // The same server, or another setting: it still waits here.
-        expect(mergeSettings(null, waiting, ai('http://a'))).toEqual(waiting);
-        expect(mergeSettings(ai('http://a'), waiting, { ...ai('http://a'), other: 1 })).toEqual({ ...waiting, other: 1 });
+    it('keeps an older Local key field and the server it is for together', () => {
+        const ai = (baseUrl: string, more = {}) => ({ aiSettings: { ...buildDefaultAiSettings(), localLlm: { ...buildDefaultAiSettings().localLlm, baseUrl } }, ...more });
+        const [a, b] = ['http://a', 'http://b'].map(url => localServerOf(ai(url)));
+        expect(a).not.toBe(b);
+        const [forA, forB] = [{ localApiKey: 'one', localApiKeyServer: a }, { localApiKey: 'two', localApiKeyServer: b }];
+        const waiting = ai('http://a', { localApiKey: 'one' });
+        // Whatever server the two settle on, it is still marked for its own.
+        expect(mergeSettings(null, waiting, ai('http://b'))).toEqual(ai('http://b', forA));
+        expect(mergeSettings(ai('http://a'), ai('http://b'), waiting)).toEqual(ai('http://b', forA));
+        expect(mergeSettings(null, waiting, ai('http://b', { localApiKey: 'two' }))).toEqual(ai('http://b', forB));
+        expect(mergeSettings(ai('http://a'), ai('http://b', forB), waiting)).toEqual(ai('http://b', forA));
+        // The server was changed here while it waited.
+        expect(mergeSettings(waiting, ai('http://b', forA), ai('http://a', { localApiKey: 'one', other: 1 }))).toEqual(ai('http://b', { ...forA, other: 1 }));
+        // It reached secret storage on the other computer.
+        expect(mergeSettings(waiting, ai('http://a', forA), ai('http://a', { localApiKey: '' }))).toEqual(ai('http://a', { localApiKey: '' }));
+        expect(mergeSettings(waiting, ai('http://a', forA), ai('http://a'))).toEqual(ai('http://a'));
     });
 
     it('takes a Local server’s address, permission and key from one computer', () => {

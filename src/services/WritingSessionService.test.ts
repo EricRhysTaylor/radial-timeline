@@ -3,6 +3,7 @@ import { TFile, TFolder } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import type { TimelineItem } from '../types';
 import type { WritingSessionRecord } from '../types/settings';
+import { mergeSettings } from '../settings/settingsMerge';
 import {
     buildDailyWritingStats,
     buildDailyWritingSessionProgress,
@@ -405,6 +406,41 @@ describe('WritingSessionService pure helpers', () => {
             expect(plugin.settings.writingSessions.active?.pausedAt).toBe(midnight.toISOString());
             expect(plugin.settings.writingSessions.active?.elapsedMsBeforePause).toBe(10 * 60000);
             expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('marks what the author did, so that copy stands beside another computer’s: a pause by hand and words in any note, not midnight', async () => {
+        vi.useFakeTimers();
+        try {
+            const start = new Date(2026, 4, 20, 23, 50, 0);
+            const minutes = (count: number) => new Date(start.getTime() + count * 60000);
+            const session = () => ({
+                id: 's', mode: 'drafting', stage: 'Zero', stagePreference: 'Zero', elapsedMsBeforePause: 0,
+                startedAt: start.toISOString(), lastResumedAt: start.toISOString(), lastActivityAt: start.toISOString(),
+            });
+            const open = () => {
+                const settings = { writingSessions: { defaults: { defaultMode: 'drafting' }, active: session(), records: [] } };
+                return { settings, service: new WritingSessionService({ settings, saveSettings: vi.fn(async () => undefined) } as any) };
+            };
+            const stands = (here: object, there: object) => (mergeSettings({ writingSessions: { active: session(), records: [] } }, here as Record<string, unknown>, there as Record<string, unknown>).writingSessions as { active: unknown }).active;
+
+            const [writing, midnight, pausing] = [open(), open(), open()];
+            vi.setSystemTime(minutes(8));
+            writing.service.registerTypedWords(200);
+            const wrote = writing.settings.writingSessions.active;
+            expect(wrote).toMatchObject({ typedWords: 200, lastActivityAt: start.toISOString() });
+            vi.setSystemTime(minutes(11));
+            await midnight.service.markActiveSessionSeen();
+            expect(midnight.settings.writingSessions.active).toHaveProperty('pausedAt');
+            expect(stands(writing.settings, midnight.settings)).toEqual(wrote);
+            expect(stands(midnight.settings, writing.settings)).toEqual(wrote);
+
+            vi.setSystemTime(minutes(9));
+            await pausing.service.pause();
+            expect(stands(writing.settings, pausing.settings)).toEqual(pausing.settings.writingSessions.active);
+            expect(stands(pausing.settings, writing.settings)).toEqual(pausing.settings.writingSessions.active);
         } finally {
             vi.useRealTimers();
         }

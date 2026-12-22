@@ -42,10 +42,9 @@
 import { normalizePath } from 'obsidian';
 import { t } from '../i18n';
 import { looksLikeRawApiKey } from '../ai/credentials/rawKeyShape';
-import { LEGACY_KEY_FIELDS } from '../ai/settings/migrateAiSettings';
+import { LEGACY_KEY_FIELDS, LOCAL_KEY_SERVER_FIELD } from '../ai/settings/migrateAiSettings';
 import { systemFolderPath } from '../utils/systemFolder';
 import { sameAuthorSettings } from './externalSettingsChange';
-import { withLocalKeyOf } from './settingsMerge';
 
 // The first save after upgrading can still read plaintext legacy keys from disk.
 // Copy only recognized secret references, even when restoring an older backup.
@@ -85,7 +84,7 @@ export const SYNC_SNAPSHOT_DAYS = 7;
 export const SYNC_SNAPSHOTS_MAX = 50;
 
 /** Kept as they are now when a copy is restored, and left out of every copy. */
-export const KEPT_ON_RESTORE = ['communityShare', 'writingSessions', 'savedBy', ...LEGACY_KEY_FIELDS] as const;
+export const KEPT_ON_RESTORE = ['communityShare', 'writingSessions', 'savedBy', ...LEGACY_KEY_FIELDS, LOCAL_KEY_SERVER_FIELD] as const;
 
 export type SettingsSnapshotKind = 'daily' | 'by-hand' | 'before-restore' | 'before-sync';
 
@@ -269,12 +268,12 @@ export async function readSnapshot(files: SnapshotFiles, path: string): Promise<
     return snapshotData(parsed as Record<string, unknown>); // SAFE: validated settings object above
 }
 
-/** The copy's settings, with what a restore keeps (KEPT_ON_RESTORE) as `current` has it. An old Local key stays only with its server. */
+/** The copy's settings, with what a restore keeps (KEPT_ON_RESTORE) as `current` has it. */
 export function restoredSettings(snapshot: Record<string, unknown>, current: Record<string, unknown>): Record<string, unknown> {
     const restored = snapshotData(snapshot);
     for (const key of KEPT_ON_RESTORE) {
         if (current[key] === undefined) delete restored[key];
         else restored[key] = current[key];
     }
-    return withLocalKeyOf(restored, current);
+    return restored;
 }

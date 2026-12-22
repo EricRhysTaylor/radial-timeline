@@ -5,7 +5,7 @@ import {
     type CredentialSecretField,
     type CredentialSecretProvider
 } from '../settings/aiSettings';
-import { hasLegacyAiKeys } from '../settings/migrateAiSettings';
+import { hasLegacyAiKeys, localKeyOf, localServerOf } from '../settings/migrateAiSettings';
 import { validateAiSettings } from '../settings/validateAiSettings';
 import type { AIProviderId, AiSettingsV1 } from '../types';
 import { looksLikeRawApiKey } from './rawKeyShape';
@@ -123,6 +123,14 @@ export async function migrateLegacyKeysToSecretStorage(
     for (const provider of providers) {
         const legacy = getLegacyValue(plugin, provider);
         if (!legacy) {
+            result.skippedProviders.push(provider);
+            continue;
+        }
+
+        // The Local server was changed while its key waited: a key never goes to another server.
+        if (provider === 'ollama' && localKeyOf(plugin.settings)?.[1] !== localServerOf(plugin.settings)) {
+            (plugin.settings as unknown as Record<string, unknown>)[toLegacySettingField(provider)] = '';
+            changed = true;
             result.skippedProviders.push(provider);
             continue;
         }

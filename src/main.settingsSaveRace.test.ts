@@ -548,6 +548,24 @@ describe('Sync brings another computer’s settings while this one saves', () =>
         if (here === 'renamed') expect(syncCopies(desktop.vault).map(copy => titles(copy)[1])).toContain('Gamma');
     });
 
+    it('keeps a book given an earlier name again there while it is removed here', async () => {
+        const { sides, bring } = await twoComputers({ ...twoBooks(), savedBy: { desktop: 1, laptop: 1 } });
+        const [desktop, laptop] = sides;
+        for (const title of ['Alpha', 'Beta']) {
+            desktop.plugin.settings.books[1].title = title;
+            await desktop.plugin.saveSettings();
+            await bring(0);
+        }
+        laptop.plugin.settings.books[1].title = 'Alpha';
+        await laptop.plugin.saveSettings();
+        desktop.plugin.settings.books.splice(1, 1);
+        await desktop.plugin.saveSettings();
+        const files = sides.map(({ vault }) => vault.files.get(DATA)!);
+        for (const from of [0, 1]) await bring(from, files[from]);
+        for (const from of [0, 1]) await bring(from);
+        for (const { vault } of sides) expect(titles(vault.read())).toEqual(['First', 'Alpha']);
+    });
+
     it('sends a setting that was cleared and set again, though a file with the same settings arrives over it', async () => {
         const { sides, bring } = await twoComputers({ ...twoBooks(), savedBy: { desktop: 1, laptop: 1 } });
         const [desktop, laptop] = sides;
@@ -1087,13 +1105,12 @@ describe('two computers, with Sync bringing files late, out of step and unannoun
                 // typed since, so the book may stay or come back.
                 const crossed = renames[0].some(a => renames[1].some(b => a.save > b.knew && b.save > a.knew));
                 if (!unknown.length && !crossed) expect(there, told).toEqual([false, false]);
-                // It must stay when the other one's last rename, unknown to the remover, is a name the remover had never
-                // typed or seen on it, and no rename of the remover's own crossed it.
+                // It must stay when the other one's last rename, unknown to the remover, gave it another name than the one it
+                // was removed under, and no rename of the remover's own crossed that. Only where renames crossed can a name
+                // the remover had seen before be one taken in, not typed.
                 const last = unknown[unknown.length - 1];
-                const seen = last && (last.title === removedAs || names[by].some(({ title }) => title === last.title));
+                const seen = last && (last.title === removedAs || (crossed && names[by].some(({ title }) => title === last.title)));
                 if (last?.stood && !seen && renames[by].every(({ save }) => save <= last.knew)) expect(there, told).toEqual([true, true]);
-                // A name seen before too, where the remover had typed no name at all: then it can only be a new one.
-                if (last?.stood && last.title !== removedAs && !renames[by].length) expect(there, told).toEqual([true, true]);
                 if (there[0] !== there[1]) {
                     // Each took the other's side of it. The next save, of anything, brings them together.
                     const { plugin } = sides[pick(2)];

@@ -132,6 +132,7 @@ describe('Gossamer plot', () => {
     });
 
     it('preserves active range colors and the two levels of range label emphasis', () => {
+        expect(paint('line', ['rt-gossamer-ideal-range'], false)['stroke-width']).toBe('6px');
         for (const [state, stroke] of [['in', '#00AA00'], ['above', '#CC00CC'], ['below', '#AA0000']]) {
             const segment = ['rt-gossamer-range-segment', `rt-${state}-range`];
             expect(paint('line', segment).opacity).toBe('0.3');

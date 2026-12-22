@@ -1453,7 +1453,7 @@
   padding: var(--ert-gap-sm) var(--ert-gap-md);
   background: color-mix(in srgb, var(--background-secondary) 60%, transparent);
   border: 1px solid var(--background-modifier-border);
-  border-radius: var(--ert-radius-sm, 6px);
+  border-radius: var(--ert-gap-tight);
 }
 
 .ert-ui.ert-scope--modal .ert-omnibus-how-title {
@@ -1483,7 +1483,7 @@
   padding: var(--ert-gap-sm) var(--ert-gap-md);
   background: color-mix(in srgb, var(--ert-accent) 8%, var(--background-secondary));
   border: 1px solid color-mix(in srgb, var(--ert-accent) 30%, var(--background-modifier-border));
-  border-radius: var(--ert-radius-sm, 6px);
+  border-radius: var(--ert-gap-tight);
   font-size: 12px;
   color: var(--text-normal);
 }
@@ -1520,7 +1520,7 @@
 
 .ert-ui.ert-scope--modal .ert-omnibus-flashable.is-updated {
   animation: ert-omnibus-updated-flash 700ms ease-out 1;
-  border-radius: var(--ert-radius-sm, 6px);
+  border-radius: var(--ert-gap-tight);
 }
 
 /* Omnibus: running progress panel */
@@ -1630,7 +1630,7 @@
 .ert-ui.ert-scope--modal .ert-omnibus-result-error {
   padding: var(--ert-gap-md);
   border: 1px solid rgba(207, 34, 46, 0.50);
-  border-radius: var(--ert-radius-sm, 6px);
+  border-radius: var(--ert-gap-tight);
   background-color: rgba(207, 34, 46, 0.10);
   text-align: left;
 }

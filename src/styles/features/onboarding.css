@@ -82,7 +82,7 @@
  * so it reads in the affirmative colour rather than as muted cost text.
  */
 .ert-ui .ert-onb-spend.is-free {
-  color: var(--ert-color-success, var(--text-success, var(--text-muted)));
+  color: var(--ert-alert-success-color);
 }
 
 .ert-ui .ert-onb-steps {
@@ -137,7 +137,7 @@
   margin-bottom: var(--ert-gap-sm);
   padding: var(--ert-pad-sm) var(--ert-pad-cozy);
   border-left: 3px solid var(--interactive-accent);
-  border-radius: var(--ert-radius-sm, 4px);
+  border-radius: var(--radius-s);
   background: color-mix(in srgb, var(--interactive-accent) 6%, transparent);
   color: var(--text-muted);
   font-size: 12px;
@@ -154,7 +154,7 @@
   margin-right: var(--ert-gap-xs);
   padding: var(--ert-gap-3xs) var(--ert-pad-tight);
   border: 1px solid var(--background-modifier-border);
-  border-radius: var(--ert-radius-sm, 4px);
+  border-radius: var(--radius-s);
   background: var(--background-primary);
   color: var(--text-normal);
   font-family: var(--font-monospace);
@@ -409,7 +409,7 @@
   gap: var(--ert-gap-xs);
   padding: var(--ert-pad-sm) var(--ert-pad-cozy);
   border: 1px solid var(--background-modifier-border);
-  border-radius: var(--ert-radius-md, 8px);
+  border-radius: var(--ert-control-radius);
   background: var(--background-secondary);
 }
 
@@ -484,7 +484,7 @@
      their natural height and the list scrolls instead. */
   flex: 0 0 auto;
   border: 1px solid var(--background-modifier-border);
-  border-radius: var(--ert-radius-md, 8px);
+  border-radius: var(--ert-control-radius);
   background: var(--background-secondary);
   overflow: hidden;
   transition: border-color 120ms ease, box-shadow 120ms ease;
@@ -536,7 +536,7 @@
   gap: var(--ert-gap-sm);
   padding: var(--ert-pad-sm) var(--ert-pad-cozy);
   border-left: 3px solid var(--color-green);
-  border-radius: var(--ert-radius-sm, 4px);
+  border-radius: var(--radius-s);
   background: color-mix(in srgb, var(--color-green) 7%, transparent);
   color: var(--text-normal);
   font-size: 13px;

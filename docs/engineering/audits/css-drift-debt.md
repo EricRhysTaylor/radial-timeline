@@ -1,6 +1,6 @@
 # CSS Drift Debt
 
-Generated: 2026-12-22T21:23:24.986Z
+Generated: 2026-12-22T22:02:52.652Z
 
 Run `node scripts/css-drift-report.mjs` to refresh this list. It includes each source stylesheet under `src/styles` once.
 
@@ -62,8 +62,8 @@ src/styles/timetable.css:1695: .ert-panel-focus-vertical input[type="range"]::-w
 ### src/styles/rt-ui.css (5)
 
 ```
-src/styles/rt-ui.css:2354: .ert-ui.ert-scope--settings .ert-ai-local-models-country { padding: 0 var(--ert-pad-cozy) 0 9px }
-src/styles/rt-ui.css:2516: .ert-ui.ert-scope--settings .ert-ai-local-llm-model-legend { margin-top: -2px }
+src/styles/rt-ui.css:2355: .ert-ui.ert-scope--settings .ert-ai-local-models-country { padding: 0 var(--ert-pad-cozy) 0 9px }
+src/styles/rt-ui.css:2517: .ert-ui.ert-scope--settings .ert-ai-local-llm-model-legend { margin-top: -2px }
 src/styles/rt-ui.css:7523: .is-mobile .ert-story-navigator input.ert-story-navigator__slider { margin-block: -17px }
 src/styles/rt-ui.css:7535: .ert-story-act-label__description { margin-top: 2px }
 src/styles/rt-ui.css:7541: .ert-story-act-heading .markdown-rendered h1::before, .ert-story-act-heading--bold .markdown-rendered p:first-child::before { margin-right: 12px }

@@ -61,15 +61,8 @@ export interface GossamerRunRecord {
 export interface GossamerHistoricalRunOverlay {
   label: string;
   points: { beat: string; score: number }[];
-  color: string;
   stage?: string;
   runIndex: number;
-}
-
-/** Min/max confidence band across all runs, keyed by beat name. */
-export interface GossamerMinMaxBand {
-  min: { beat: string; score: number }[];
-  max: { beat: string; score: number }[];
 }
 
 export interface GossamerRunFilterState {
@@ -758,7 +751,7 @@ export function buildGossamerRunInventory(
 }
 
 /**
- * Build all gossamer runs (Gossamer1-30) and calculate min/max for band.
+ * Build all gossamer runs (Gossamer1-30).
  * Includes stage information for each run to enable stage-based coloring.
  */
 export function buildAllGossamerRuns(
@@ -768,7 +761,6 @@ export function buildAllGossamerRuns(
 ): { // SAFE: unknown type used for dynamic Gossamer1-30 field access
   current: GossamerRun;
   historical: GossamerHistoricalRunOverlay[];
-  minMax: GossamerMinMaxBand | null;
   hasAnyScores: boolean;
   runs: GossamerRunRecord[];
   visibleRuns: GossamerRunRecord[];
@@ -784,7 +776,6 @@ export function buildAllGossamerRuns(
     return {
       current: buildRunFromGossamerField(scenes, 'Gossamer1', selectedBeatModel, true),
       historical: [],
-      minMax: null,
       hasAnyScores: false,
       runs: [],
       visibleRuns: [],
@@ -824,62 +815,15 @@ export function buildAllGossamerRuns(
       })
     : buildRunFromDefault(scenes, selectedBeatModel, signal);
   
-  // Default gray color for runs without stage data (legacy fallback)
-  const historicalColor = '#c0c0c0'; // Same as --rt-color-muted-gray
-
   // Build historical runs from the remaining visible records (oldest to newest)
-  const historical: Array<{ label: string; points: { beat: string; score: number }[]; color: string; stage?: string; runIndex: number }> = [];
+  const historical: GossamerHistoricalRunOverlay[] = [];
   for (const record of visibleRuns.slice(0, -1)) {
     historical.push({
       label: record.label,
       points: record.run.beats.map((beat) => ({ beat: beat.beat, score: beat.score as number })),
-      color: historicalColor,
       stage: record.stage,
       runIndex: record.runIndex
     });
-  }
-  
-  // Calculate min/max if we have at least 2 runs
-  let minMax: { min: { beat: string; score: number }[]; max: { beat: string; score: number }[] } | null = null;
-  
-  if (historical.length > 0) {
-    // Get all beat names from current run
-    const beatNames = current.beats.map(b => b.beat);
-    
-    const minPoints: { beat: string; score: number }[] = [];
-    const maxPoints: { beat: string; score: number }[] = [];
-    
-    beatNames.forEach(beatName => {
-      // Collect all scores for this beat across all runs
-      const scores: number[] = [];
-      
-      // Current run (include both 'present' and 'outlineOnly' status)
-      const currentBeat = current.beats.find(b => b.beat === beatName);
-      if (currentBeat && (currentBeat.status === 'present' || currentBeat.status === 'outlineOnly')) {
-        scores.push(currentBeat.score as number);
-      }
-      
-      // Historical runs
-      historical.forEach(h => {
-        const point = h.points.find(p => p.beat === beatName);
-        if (point) {
-          scores.push(point.score);
-        }
-      });
-      
-      // Include ALL beats that have at least one score
-      // This ensures continuous min/max band even with missing data
-      if (scores.length >= 1) {
-        const min = Math.min(...scores);
-        const max = Math.max(...scores);
-        minPoints.push({ beat: beatName, score: min });
-        maxPoints.push({ beat: beatName, score: max });
-      }
-    });
-    
-    if (minPoints.length >= 3 && maxPoints.length >= 3) {
-      minMax = { min: minPoints, max: maxPoints };
-    }
   }
   
   const hasAnyCurrentScores = current.beats.some(b => b.status === 'present' && typeof b.score === 'number');
@@ -892,7 +836,6 @@ export function buildAllGossamerRuns(
   return {
     current,
     historical,
-    minMax,
     hasAnyScores,
     runs,
     visibleRuns,
@@ -902,12 +845,6 @@ export function buildAllGossamerRuns(
     beatSystemKey,
     signal
   };
-}
-
-export function extractPresentBeatScores(run: GossamerRun): { beat: string; score: number }[] {
-  return run.beats
-    .filter(b => b.status === 'present' && typeof b.score === 'number')
-    .map(b => ({ beat: b.beat, score: b.score as number }));
 }
 
 /**

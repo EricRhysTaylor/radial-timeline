@@ -107,7 +107,7 @@ import { DARIAN_MARS_MONTH_NAMES, MARS_TEMPLATE_ID, matchesLegacyMarsMonthNames,
 import { cleanWorldZones } from './utils/worldClock';
 import { isPlanetLook } from './utils/planetLook';
 import { cleanWorldLink } from './utils/worldLink';
-import type { GossamerHistoricalRunOverlay, GossamerMinMaxBand, GossamerRun, GossamerRunRecord } from './utils/gossamer';
+import type { GossamerHistoricalRunOverlay, GossamerRun, GossamerRunRecord } from './utils/gossamer';
 import { coerceGossamerSignal, DEFAULT_GOSSAMER_SIGNAL, type GossamerSignalType } from './types/gossamerSignals';
 import type { GossamerCacheEntry } from './gossamer/cacheWindow';
 import { detectBetaFeatures } from './settings/featureGate';
@@ -363,8 +363,6 @@ export default class RadialTimelinePlugin extends Plugin {
     public _gossamerLastRun?: GossamerRun;
     /** Historical Gossamer runs for overlay rendering (in-memory only; written by GossamerCommands). */
     public _gossamerHistoricalRuns?: GossamerHistoricalRunOverlay[];
-    /** Min/max band across Gossamer runs (in-memory only; written by GossamerCommands). */
-    public _gossamerMinMax?: GossamerMinMaxBand | null;
     /** Whether any Gossamer scores exist for the active signal (in-memory only; written by GossamerCommands). */
     public _gossamerHasAnyScores?: boolean;
     /** Beat label angles captured during ring rendering (in-memory only; written by the renderer). */

@@ -1947,10 +1947,6 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   border-radius: var(--ert-panel-radius);
 }
 
-:is(.ert-style-wizard__active-panel, .ert-style-wizard__preview) {
-  background: var(--ert-panel-bg-soft, transparent);
-}
-
 .ert-style-wizard__active-panel {
   overflow-y: auto;
   max-height: calc(100vh - var(--ert-pad-3xl) - var(--ert-pad-3xl) - var(--ert-pad-3xl));

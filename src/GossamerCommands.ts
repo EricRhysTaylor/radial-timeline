@@ -648,7 +648,6 @@ export async function syncGossamerPresentationState(
 
   setInMemoryRun(plugin, allRuns.current);
   plugin._gossamerHistoricalRuns = allRuns.historical;
-  plugin._gossamerMinMax = allRuns.minMax;
   plugin._gossamerHasAnyScores = allRuns.hasAnyScores;
 
   return allRuns;

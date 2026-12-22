@@ -799,7 +799,7 @@ export function createTimelineSVG(
         actualOuterRadius,
         ringStartRadii,
         numRings: NUM_RINGS,
-        publishStageColors: PUBLISH_STAGE_COLORS
+        doc: options.doc
     });
 
     svg += chronologueOverlaysHtml;

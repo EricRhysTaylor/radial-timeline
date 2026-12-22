@@ -6,7 +6,7 @@ import { parseSceneTitle } from '../../utils/text';
 import { makeSceneId } from '../../utils/numberSquareHelpers';
 import type { PositionInfo } from '../../renderer/utils/SceneLayout';
 import { PATH_TEXT_CENTRAL_DY_EM } from '../../renderer/layout/LayoutConstants';
-import { REFERENCE_MARK, referenceConnector, referenceDateIdentity, referenceMarkReach, referenceRingGeometry, referenceSourceAnchor, type ReferenceSlot } from './layout';
+import { REFERENCE_MARK, referenceConnector, referenceDateIdentity, referenceMarkHit, referenceMarkReach, referenceRingGeometry, referenceSourceAnchor, type LaneSpan, type ReferenceSlot } from './layout';
 import { parseReferenceDate, referenceDateLabel, type TimeReference } from './model';
 
 // Lucide Activity, matching the single-line icon convention used by the timeline indicators.
@@ -24,6 +24,9 @@ const ACTIVITY_PATH = 'M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-
  * diamond: the two arrowheads joined.
  */
 export type ReferenceDirection = 'back' | 'forward' | 'both';
+
+/** The room one character of an Earlier or Later label takes along the ring: 13-unit semibold text, a little over its average. */
+const RANGE_LABEL_CHARACTER = 7.5;
 
 const num = (value: number): number => Number(value.toFixed(2));
 const cased = (tag: 'circle' | 'polygon', shapes: string[], cls: string): string =>
@@ -88,13 +91,39 @@ export function renderTimeReferenceMarkers(items: TimelineItem[], positions: Map
     const thickness = outerR - innerR;
     const textRadiusLimit = innerR + thickness * .4;
     const { size, sourceSize, base } = referenceRingGeometry(innerR, outerR);
+    const reach = referenceMarkReach(size), hit = referenceMarkHit(size);
+    const apart = (a: number, b: number): number => Math.abs(2 * base * Math.sin((a - b) / 2));
+    const drawn = [...slots.entries()].flatMap(([slotIndex, slot]) => {
+        const refs = slot.references.filter(ref => byPath.get(ref.path)?.position);
+        if (!refs.length) return [];
+        const dateCount = new Set(refs.map(referenceDateIdentity)).size;
+        const extentLabel = slot.extent === 'within' ? '' : t(`timeReferences.${slot.extent}`);
+        const dateLabel = dateCount > 1 ? t('timeReferences.dateCount', { count: dateCount }) : referenceDateLabel(refs[0]);
+        const heading = extentLabel ? `${extentLabel} · ${dateLabel}` : dateLabel;
+        // An Earlier or Later label runs along the marks' own lane, from its mark away from the seam.
+        const width = heading.length * RANGE_LABEL_CHARACTER;
+        const label: LaneSpan | undefined = slot.extent === 'earlier' || slot.extent === 'later'
+            ? { angle: slot.angle + (slot.extent === 'earlier' ? -1 : 1) * (reach + 8 + width / 2) / base, half: width / 2 } : undefined;
+        return [{ slotIndex, slot, refs, heading, label }];
+    });
+    // The label shows only where its stretch of the lane is free. No other date mark sits in it...
+    const labelled = new Set(drawn.filter(({ slot, label }) => label && drawn.every(other =>
+        other.slot === slot || apart(label.angle, other.slot.angle) >= label.half + hit + 4)).map(entry => entry.slot));
+    // ...each scene's source circle then takes a place clear of the marks and of those labels...
+    const shownLabels = drawn.flatMap(({ slot, label }) => label && labelled.has(slot) ? [label] : []);
+    const anchors = new Map<string, { angle: number; radius: number }>();
+    for (const ref of drawn.flatMap(entry => entry.refs)) {
+        if (!anchors.has(ref.path)) anchors.set(ref.path, referenceSourceAnchor(innerR, outerR, byPath.get(ref.path)!.position!, slots, shownLabels));
+    }
+    // ...and a label gives way to a circle that a crowded scene left no other place. The mark's popover still names
+    // the group, and a group of several references shows its count like any other.
+    for (const { slot, label } of drawn) {
+        if (label && [...anchors.values()].some(anchor => apart(label.angle, anchor.angle) < label.half + size + 4)) labelled.delete(slot);
+    }
     let connectors = '', markers = '';
     // One source circle per scene, carrying every reference the scene declares across all its dates.
     const sources = new Map<string, { origin: { x: number; y: number }; radius: number; references: TimeReference[] }>();
-    for (const [slotIndex, slot] of slots.entries()) {
-        const refs = slot.references.filter(ref => byPath.get(ref.path)?.position);
-        if (!refs.length) continue;
-        const dateCount = new Set(refs.map(referenceDateIdentity)).size;
+    for (const { slotIndex, slot, refs, heading } of drawn) {
         // Coincident references share a selectable marker, keeping every connector on one baseline.
         const mixed = refs.length > 1;
         const shown = [refs];
@@ -103,7 +132,7 @@ export function renderTimeReferenceMarkers(items: TimelineItem[], positions: Map
         for (const path of new Set(refs.map(ref => ref.path))) {
             const owned = refs.filter(ref => ref.path === path), parent = byPath.get(path)!;
             const index = mixed ? 0 : Math.min(refs.findIndex(ref => ref.path === path), shown.length - 1);
-            const sourceAnchor = referenceSourceAnchor(innerR, outerR, parent.position!, slots);
+            const sourceAnchor = anchors.get(path)!;
             const route = referenceConnector(slot, terminalRadius(index), sourceAnchor);
             const source = sources.get(path);
             if (source) source.references.push(...owned);
@@ -119,33 +148,29 @@ export function renderTimeReferenceMarkers(items: TimelineItem[], positions: Map
                 }
             }
         }
-        const offRange = slot.extent === 'earlier' || slot.extent === 'later';
-        const extentLabel = slot.extent === 'within' ? '' : t(`timeReferences.${slot.extent}`);
-        const dateLabel = dateCount > 1 ? t('timeReferences.dateCount', { count: dateCount }) : referenceDateLabel(refs[0]);
-        const reach = referenceMarkReach(size);
         const button = (choices: TimeReference[], radius: number, overflow: boolean, showRange = false): string => {
             const x = radius * Math.cos(slot.angle), y = radius * Math.sin(slot.angle);
             const directions = new Set(choices.map(ref => referenceDirection(ref, byPath.get(ref.path)!.item)));
             const direction: ReferenceDirection = slot.extent === 'earlier' ? 'back' : slot.extent === 'later' ? 'forward'
                 : directions.size === 1 ? [...directions][0] : 'both';
             // The marker's popover (interactions.ts) shows the references; the description is its plain-text twin.
-            const heading = extentLabel ? `${extentLabel} · ${dateLabel}` : dateLabel;
             const title = escapeXml([heading, ...choices.map(ref => `${ref.label}, ${referenceDateLabel(ref)}, ${t(`timeReferences.kinds.${ref.kind}`)}`)].join('. '));
             const parent = byPath.get(choices[0].path)!;
             const labelId = `ert-reference-date-${slotIndex}-${makeSceneId(parent.item.bookIndex ?? 0, ring, parent.index, true, true, choices[0].path)}`;
             // The Earlier and Later label sits level with its mark, on the side away from the seam, where the route
             // (which arrives across the seam) never runs (Eric, 2026-11-10: line it up with the line and arrows).
             const rangeLabel = showRange ? `<g class="ert-time-reference-label">${curvedReferenceLabel(labelId, radius, slot.angle, reach + 8, slot.extent === 'earlier', escapeXml(heading), 'ert-time-reference-range', textRadiusLimit, true)}</g>` : '';
-            const mixedX = x + (slot.extent === 'earlier' ? -(reach + 6) : reach + 6);
-            const hit = Math.max(10, reach);
+            // A count sits across the ring from its mark, toward the ring's middle and clear of a selected mark's
+            // 1.35 times growth, so it never lies in the lane where the next mark or a source circle sits.
+            const countRadius = radius + size * 1.35 + 8;
             const bookIndex = items[0]?.bookIndex ?? 0; // SAFE: a single-book timeline leaves bookIndex unset; it is book 0
             return `<g class="ert-time-reference" ${attrs(choices)} data-extent="${slot.extent}" data-reference-slot="${ring}-${bookIndex}-${slotIndex}" data-reference-x="${x}" data-reference-y="${y}"${overflow ? ' data-reference-overflow="true"' : ''}${slot.clipped ? ' data-clipped="true"' : ''} role="button" tabindex="0"><desc>${title}</desc>
                 <rect class="ert-time-reference-hit" x="${num(x - hit)}" y="${num(y - hit)}" width="${num(2 * hit)}" height="${num(2 * hit)}" fill="transparent"/>
                 ${overflow ? curvedReferenceLabel(`${labelId}-overflow`, radius, slot.angle, size / 2 + 12, slot.extent === 'earlier', `+${choices.length}`, 'ert-time-reference-count', textRadiusLimit) : dateMark(x, y, size, direction, slot.extent === 'earlier' || slot.extent === 'later')}
                 ${rangeLabel}
-                ${mixed && !overflow && !showRange ? `<text class="ert-time-reference-count" x="${mixedX}" y="${y + 4}" text-anchor="${slot.extent === 'earlier' ? 'end' : 'start'}">${refs.length}</text>` : ''}</g>`;
+                ${mixed && !overflow && !showRange ? `<text class="ert-time-reference-count" x="${num(countRadius * Math.cos(slot.angle))}" y="${num(countRadius * Math.sin(slot.angle) + 4.5)}" text-anchor="middle">${refs.length}</text>` : ''}</g>`;
         };
-        shown.forEach((choices, index) => { markers += button(choices, terminalRadius(index), false, offRange && index === 0); });
+        shown.forEach((choices, index) => { markers += button(choices, terminalRadius(index), false, labelled.has(slot) && index === 0); });
         if (!mixed && refs.length > shown.length) markers += button(refs.slice(shown.length), terminalRadius(0), true);
     }
     // A source circle is a button too: hovering it shows all of its scene's routes at once (interactions.ts).

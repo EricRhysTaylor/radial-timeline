@@ -51,15 +51,14 @@ describe('opening the first Timetable', () => {
         };
         afterEach(() => { vi.mocked(confirmWithErtModal).mockReset(); });
 
-        it('leaves it alone when the author says no, and offers a table of its own', async () => {
+        it('leaves it alone when the author says no, and asks nothing more', async () => {
             const h = setUp();
             vi.mocked(confirmWithErtModal).mockResolvedValue(false);
             expect(await h.open()).toBeNull();
             expect(h.read()).toBe(own);
             expect(h.process).not.toHaveBeenCalled();
             expect(h.plugin.settings.timetableFiles).toEqual({});
-            expect(vi.mocked(confirmWithErtModal).mock.calls.map(call => call[1].title)).toEqual(['Restore Radial Timetable view', 'Create the Timetable for Book?']);
-            expect(vi.mocked(confirmWithErtModal).mock.calls[1][1].message).toContain('Book 2.base');
+            expect(vi.mocked(confirmWithErtModal).mock.calls.map(call => call[1].title)).toEqual(['Restore Radial Timetable view']);
         });
 
         it('adds the view and uses it when the author says yes, and keeps their comment', async () => {
@@ -72,12 +71,13 @@ describe('opening the first Timetable', () => {
             expect(h.read()).toContain('type: radial-timeline-timetable');
         });
 
-        it('asks once: opening it again goes straight to a table of its own', async () => {
+        it('after a no, opening it again offers a table of its own instead of the same question', async () => {
             const h = setUp();
             vi.mocked(confirmWithErtModal).mockResolvedValue(false);
             await h.open();
             await h.open();
-            expect(vi.mocked(confirmWithErtModal).mock.calls.map(call => call[1].title)).toEqual(['Restore Radial Timetable view', 'Create the Timetable for Book?', 'Create the Timetable for Book?']);
+            expect(vi.mocked(confirmWithErtModal).mock.calls.map(call => call[1].title)).toEqual(['Restore Radial Timetable view', 'Create the Timetable for Book?']);
+            expect(vi.mocked(confirmWithErtModal).mock.calls[1][1].message).toContain('Book 2.base');
         });
 
         it('writes nothing when another book takes the file while the question is open', async () => {

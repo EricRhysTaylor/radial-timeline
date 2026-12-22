@@ -56,6 +56,8 @@ export const BOOKKEEPING_PATHS: readonly string[] = [
     'communityShare.timelineShares.*.scenesWithoutStableId',
     'communityShare.timelineShares.*.sceneIdPaths',
     'communityShare.timelineShares.*.updatesNoticeOwed',
+    // Which computers' saves the file includes (settingsFileHistory.ts).
+    'savedBy',
     // The running writing session saves about every 30 seconds: its times, word counts and current scene.
     'writingSessions.active',
 ];

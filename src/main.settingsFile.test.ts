@@ -80,6 +80,8 @@ function makePlugin(files: Map<string, string>, folders: Set<string>, { realSave
     const plugin = new RadialTimelinePlugin(undefined as never, undefined as never);
     Object.assign(plugin, {
         app: {
+            loadLocalStorage: () => 'here',
+            saveLocalStorage: () => undefined,
             vault: {
                 adapter,
                 configDir: '.obsidian',
@@ -263,7 +265,8 @@ describe('data.json changed by another computer while this one runs', () => {
         const held = plugin.settings;
         writes.length = 0;
 
-        files.set(DATA, settingsFile('Written on the other computer'));
+        // The other computer had this one's file, with what loading added to it.
+        files.set(DATA, files.get(DATA)!.replace('Written here', 'Written on the other computer'));
         await plugin.onExternalSettingsChange();
 
         expect(plugin.settings).toBe(held);

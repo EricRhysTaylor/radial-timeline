@@ -82,7 +82,7 @@ export const SYNC_SNAPSHOT_DAYS = 7;
 export const SYNC_SNAPSHOTS_MAX = 50;
 
 /** Kept as they are now when a copy is restored, and left out of every copy. */
-export const KEPT_ON_RESTORE = ['communityShare', 'writingSessions', ...LEGACY_KEY_FIELDS] as const;
+export const KEPT_ON_RESTORE = ['communityShare', 'writingSessions', 'savedBy', ...LEGACY_KEY_FIELDS] as const;
 
 export type SettingsSnapshotKind = 'daily' | 'by-hand' | 'before-restore' | 'before-sync';
 

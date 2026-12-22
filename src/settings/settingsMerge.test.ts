@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asStored, countChanges, mergeSettings } from './settingsMerge';
+import { asStored, mergeSettings } from './settingsMerge';
 
 const book = (id: string, title: string, more: Record<string, unknown> = {}) => ({ id, title, ...more });
 
@@ -33,13 +33,20 @@ describe('two computers’ changes to one settings file', () => {
             .toEqual({ books: [book('2', 'Two, there'), book('1', 'One')] });
     });
 
+    it('keeps a new order made here when a book is added there, and the other way round', () => {
+        const [a, b, c] = [book('a', 'A'), book('b', 'B'), book('c', 'C')];
+        expect(mergeSettings({ books: [a, b] }, { books: [b, a] }, { books: [a, b, c] })).toEqual({ books: [b, c, a] });
+        expect(mergeSettings({ books: [a, b] }, { books: [a, c, b] }, { books: [b, a] })).toEqual({ books: [b, a, c] });
+        expect(mergeSettings({ books: [a, b] }, { books: [c, a, b] }, { books: [a, b], x: 1 })).toEqual({ books: [c, a, b], x: 1 });
+    });
+
     it('removes what one side removed, unless the other changed it', () => {
         const base = { books: [book('1', 'One'), book('2', 'Two')] };
         expect(mergeSettings(base, { books: [book('1', 'One')] }, { ...base, x: 1 })).toEqual({ books: [book('1', 'One')], x: 1 });
         expect(mergeSettings(base, { books: [book('1', 'One')] }, { books: [book('1', 'One'), book('2', 'Two, there')] }))
             .toEqual({ books: [book('1', 'One'), book('2', 'Two, there')] });
         expect(mergeSettings(base, { books: [book('1', 'One, here'), book('2', 'Two')] }, { books: [book('2', 'Two')] }))
-            .toEqual({ books: [book('2', 'Two'), book('1', 'One, here')] });
+            .toEqual({ books: [book('1', 'One, here'), book('2', 'Two')] });
     });
 
     it('never mixes two connections or two providers’ models', () => {
@@ -60,24 +67,24 @@ describe('two computers’ changes to one settings file', () => {
         const sessions = (active: unknown, ...ids: string[]) => ({ writingSessions: { ...(active ? { active } : {}), records: ids.map(id => ({ id })) } });
         expect(mergeSettings(sessions({ id: 's', typedWords: 1 }, 'a'), sessions({ id: 's', typedWords: 90 }, 'a', 'here'), sessions({ id: 's', typedWords: 5 }, 'a', 'there')))
             .toEqual(sessions({ id: 's', typedWords: 90 }, 'a', 'there', 'here'));
+        // Another one started there, before or after this one was saved.
+        expect(mergeSettings(sessions({ id: 's' }), sessions({ id: 's' }), sessions({ id: 'other' }))).toEqual(sessions({ id: 's' }));
+        expect(mergeSettings(sessions(null), sessions({ id: 's' }), sessions({ id: 'other' }))).toEqual(sessions({ id: 's' }));
+        // The other computer had not seen it; then it had, and ended it.
+        expect(mergeSettings(sessions(null), sessions({ id: 's' }), sessions(null, 'there'))).toEqual(sessions({ id: 's' }, 'there'));
+        expect(mergeSettings(sessions({ id: 's' }), sessions({ id: 's' }), sessions(null, 's'))).toEqual(sessions(null, 's'));
         // Ended here: the other computer's last note of it doesn't start it again.
         expect(mergeSettings(sessions({ id: 's', typedWords: 1 }), sessions(null, 's'), sessions({ id: 's', typedWords: 5 }))).toEqual(sessions(null, 's'));
+    });
+
+    it('joins which saves the two files include', () => {
+        expect(mergeSettings({ savedBy: { here: 1 } }, { savedBy: { here: 3 } }, { savedBy: { here: 1, there: 2 } })).toEqual({ savedBy: { here: 3, there: 2 } });
     });
 
     it('a name from the author that is also JavaScript’s is only a name', () => {
         const theirs = JSON.parse('{"dominantSubplots":{"constructor":"x","__proto__":"y"}}') as Record<string, unknown>;
         const merged = mergeSettings({ dominantSubplots: {} }, { dominantSubplots: { toString: 'z' } }, theirs);
         expect(JSON.parse(JSON.stringify(merged))).toEqual(JSON.parse('{"dominantSubplots":{"constructor":"x","__proto__":"y","toString":"z"}}'));
-    });
-});
-
-describe('how far apart two files are', () => {
-    it('counts single settings, and matches items by id', () => {
-        const books = [{ id: 'a', title: 'A', words: 1 }, { id: 'b', title: 'B', words: 2 }];
-        expect(countChanges({ books }, { books: [...books].reverse() })).toBe(0);
-        expect(countChanges({ books, mode: 1 }, { books: [books[0], { id: 'b', title: 'C', words: 3 }], mode: 2 })).toBe(3);
-        expect(countChanges({ books }, { books: [books[0]], extra: {} })).toBe(2);
-        expect(countChanges({ list: [1, 2, 3] }, { list: [1] })).toBe(1);
     });
 });
 

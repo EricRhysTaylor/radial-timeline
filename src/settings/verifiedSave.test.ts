@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { writeOverKnownSettings } from './verifiedSave';
+import { DamagedSettingsError, writeOverKnownSettings } from './verifiedSave';
 
 describe('writing over data.json only when it is the file this computer knows', () => {
     /** One file behind a `process` like Obsidian's; `texts` are what each look at it finds. */
@@ -15,9 +15,8 @@ describe('writing over data.json only when it is the file this computer knows', 
     }
     const known = (data: Record<string, unknown>) => data.mine === true;
     const wait = vi.fn(async () => undefined);
-    const keepDamaged = vi.fn(async (_text: string) => undefined);
-    const access = (process: (change: (current: string) => string) => Promise<string>) => ({ process, isKnown: known, keepDamaged, wait });
-    beforeEach(() => { wait.mockClear(); keepDamaged.mockClear(); });
+    const access = (process: (change: (current: string) => string) => Promise<string>) => ({ process, isKnown: known, wait });
+    beforeEach(() => { wait.mockClear(); });
 
     it('writes over the file it knows', async () => {
         const { file, process } = fileHolding('{"mine":true}');
@@ -35,21 +34,10 @@ describe('writing over data.json only when it is the file this computer knows', 
         expect(file.looks).toBe(3);
         expect(file.text).toBe('{"mine":false}');
     });
-    it('keeps a file that stays damaged before writing over it', async () => {
+    it('leaves a file that stays damaged as it is', async () => {
         const { file, process } = fileHolding('{"mi');
-        expect(await writeOverKnownSettings('new', access(process))).toBeNull();
-        expect(keepDamaged.mock.calls).toEqual([['{"mi']]);
-        expect(file.text).toBe('new');
-    });
-    it('looks again when the damaged file changes while it is being kept', async () => {
-        const { file, process } = fileHolding('{"mi', '{"mi', '{"mi', '{"mi', '{"mine":false}');
-        expect(await writeOverKnownSettings('new', access(process))).toEqual({ mine: false });
-        expect(file.text).toBe('{"mine":false}');
-    });
-    it('leaves a damaged file alone when it can not be kept', async () => {
-        const { file, process } = fileHolding('{"mi');
-        keepDamaged.mockRejectedValueOnce(new Error('disk full'));
-        await expect(writeOverKnownSettings('new', access(process))).rejects.toThrow('disk full');
+        await expect(writeOverKnownSettings('new', access(process))).rejects.toThrow(DamagedSettingsError);
+        expect(file.looks).toBe(4);
         expect(file.text).toBe('{"mi');
     });
     it('writes at once to a file it just made, and waits for another empty one', async () => {

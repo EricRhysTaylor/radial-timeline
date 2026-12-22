@@ -71,6 +71,8 @@ function makePlugin(files: Map<string, string>, folders: Set<string>, { gone = [
     const plugin = new RadialTimelinePlugin(undefined as never, undefined as never);
     Object.assign(plugin, {
         app: {
+            loadLocalStorage: () => 'here',
+            saveLocalStorage: () => undefined,
             vault: {
                 adapter,
                 configDir: '.obsidian',

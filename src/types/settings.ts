@@ -1620,6 +1620,9 @@ export interface RadialTimelineSettings {
     // Local writing sessions and accountability stats
     writingSessions?: WritingSessionsSettings;
 
+    /** The number of each computer's last save that is in this file (settings/settingsFileHistory.ts). */
+    savedBy?: Record<string, number>;
+
     // LLM Timing Calibration (for progress bar animation)
     pulseTimingStats?: LlmTimingStats;
 

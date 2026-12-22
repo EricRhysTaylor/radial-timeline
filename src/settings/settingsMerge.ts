@@ -6,9 +6,9 @@
  * Two computers' changes to one data.json
  * ---------------------------------------
  * Sync can bring another computer's data.json while this one holds a change
- * it has not written yet. Both files grew from the one this computer last
- * wrote or loaded, so each side's changes can be told from that file, and both
- * are kept:
+ * it has not written yet, or one it wrote and the other had not seen. Both
+ * files grew from an earlier one (settingsFileHistory.ts), so each side's
+ * changes can be told from that file, and both are kept:
  * - a setting changed on one side only takes that side's value;
  * - a list whose items have ids (books, worlds, saved beat systems, writing
  *   sessions) is merged item by item;
@@ -19,6 +19,7 @@
  */
 
 import { canonicalJson } from './externalSettingsChange';
+import { joinSavedBy, savedByOf } from './settingsFileHistory';
 
 type SettingsRecord = Record<string, unknown>;
 
@@ -64,9 +65,19 @@ function mergeRecords(base: SettingsRecord, ours: SettingsRecord, theirs: Settin
 }
 
 function mergeLists(base: Map<string, SettingsRecord>, ours: Map<string, SettingsRecord>, theirs: Map<string, SettingsRecord>, path: string): unknown[] {
-    // The arriving order, unless only this computer moved items.
-    const [first, second] = same([...base.keys()], [...theirs.keys()]) ? [ours, theirs] : [theirs, ours];
-    return [...new Set([...first.keys(), ...second.keys()])]
+    // The arriving order, unless only this computer moved items. An item the other list lacks follows the one before it.
+    const both = [...base.keys()].filter(id => ours.has(id) && theirs.has(id));
+    const movedThere = !same(both, [...theirs.keys()].filter(id => both.includes(id)));
+    const movedHere = !same(both, [...ours.keys()].filter(id => both.includes(id)));
+    const [first, second] = movedHere && !movedThere ? [ours, theirs] : [theirs, ours];
+    const order = [...first.keys()];
+    [...second.keys()].forEach((id, i, ids) => {
+        if (first.has(id)) return;
+        let at = i ? order.indexOf(ids[i - 1]) + 1 : 0;
+        while (at < order.length && !second.has(order[at])) at++;
+        order.splice(at, 0, id);
+    });
+    return order
         .map(id => mergeValue(base.get(id), ours.get(id), theirs.get(id), `${path}[]`))
         .filter(item => item !== undefined);
 }
@@ -110,22 +121,17 @@ export function asStored(loaded: unknown, current: unknown, stored: unknown): un
         .filter(item => item !== undefined);
 }
 
-/** How many single settings differ between two files. Items with ids are matched by id, not place. */
-export function countChanges(a: unknown, b: unknown): number {
-    if (same(a, b)) return 0;
-    const [aItems, bItems] = [itemsById(a), itemsById(b)];
-    if (aItems && bItems) return countRecordChanges(Object.fromEntries(aItems), Object.fromEntries(bItems));
-    return isRecord(a) && isRecord(b) ? countRecordChanges(a, b) : 1;
-}
-
-function countRecordChanges(a: SettingsRecord, b: SettingsRecord): number {
-    return [...new Set([...Object.keys(a), ...Object.keys(b)])].reduce((sum, key) => sum + countChanges(own(a, key), own(b, key)), 0);
-}
-
 /**
- * This computer's settings and the arriving file's, as one. `base` is data.json as this computer last wrote or
- * loaded it; null when it never held one, and then every arriving value wins.
+ * This computer's settings and the arriving file's, as one. `base` is the data.json both grew from
+ * (settingsFileHistory.ts); null when it isn't known, and then every arriving value wins.
  */
 export function mergeSettings(base: SettingsRecord | null, ours: SettingsRecord, theirs: SettingsRecord): SettingsRecord {
-    return mergeRecords(base ?? {}, ours, theirs, '');
+    const merged = mergeRecords(base ?? {}, ours, theirs, '');
+    if (ours.savedBy !== undefined || theirs.savedBy !== undefined) merged.savedBy = joinSavedBy(savedByOf(ours), savedByOf(theirs));
+    // Another session running there never takes the place of the one running here.
+    const [here, now] = [ours.writingSessions, merged.writingSessions];
+    if (isRecord(here) && isRecord(now) && isRecord(here.active) && isRecord(now.active) && here.active.id !== now.active.id) {
+        merged.writingSessions = { ...now, active: here.active };
+    }
+    return merged;
 }

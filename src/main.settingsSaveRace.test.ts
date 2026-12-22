@@ -78,17 +78,21 @@ function makeVault(data: Data) {
     const read = (): Data => JSON.parse(files.get(DATA)!);
     /**
      * The other computer's save arrives, with the date it was written there: `change` made to the file as it is
-     * now, or to `from`, the file that computer still had.
+     * now, or to `from`, the file that computer still had. An `older` version of the plugin there doesn't count its
+     * saves.
      */
-    const syncBrings = (change: (data: Data) => void, { from = read(), date = Date.now() }: { from?: Data; date?: number } = {}) => {
+    let laptopSaves = 0;
+    const syncBrings = (change: (data: Data) => void, { from = read(), date = Date.now(), older = false }: { from?: Data; date?: number; older?: boolean } = {}) => {
         const arriving = JSON.parse(JSON.stringify(from)) as Data; // SAFE: a copy of plain JSON
         change(arriving);
+        if (!older) arriving.savedBy = { ...arriving.savedBy, laptop: ++laptopSaves };
         return inTurn(() => { files.set(DATA, JSON.stringify(arriving, null, 2)); dates.set(DATA, date); });
     };
     return { files, adapter, hooks, read, syncBrings, inTurn };
 }
 
 function makePlugin(vault: ReturnType<typeof makeVault>, extra: Data = {}) {
+    const stored = new Map<string, unknown>([['radial-timeline-settings-computer', 'here']]);
     const plugin = new RadialTimelinePlugin(undefined as never, undefined as never);
     Object.assign(plugin, {
         app: {
@@ -105,6 +109,8 @@ function makePlugin(vault: ReturnType<typeof makeVault>, extra: Data = {}) {
             },
             metadataCache: { getFileCache: () => null, on: () => ({}) },
             workspace: { getLeavesOfType: () => [], on: () => ({}) },
+            loadLocalStorage: (key: string) => stored.get(key) ?? null,
+            saveLocalStorage: (key: string, value: unknown) => { stored.set(key, value); },
             ...extra,
         },
         manifest: { id: 'radial-timeline', dir: '.obsidian/plugins/radial-timeline', version: '9.2.0' },
@@ -254,6 +260,20 @@ describe('Sync brings another computer’s settings while this one saves', () =>
         expect(titles(vault.read())).toEqual(['First, named again here', 'Second, renamed on the laptop']);
     });
 
+    it.each([['', false], [' and has an older version of the plugin', true]])('keeps both however late the file comes, when the other computer was offline%s', async (_what, older) => {
+        const { vault, plugin } = await openVault();
+        const from = vault.read();
+        plugin.settings.sceneOpenDestination = 'current';
+        plugin.settings.books.push({ id: 'book-3', title: 'Added here', sourceFolder: 'Third' });
+        await plugin.saveSettings();
+        await vault.syncBrings(data => { data.books[1].title = 'Second, renamed on the laptop'; }, { from, date: Date.now() + 3_600_000, older });
+        await plugin.onExternalSettingsChange();
+        for (const settings of [vault.read(), plugin.settings]) {
+            expect(titles(settings)).toEqual(['First', 'Second, renamed on the laptop', 'Added here']);
+            expect(settings.sceneOpenDestination).toBe('current');
+        }
+    });
+
     // When this device's file wasn't uploaded yet, Sync itself puts the two files together, top-level key by key, and
     // dates the result now. Obsidian 1.15 lets the server's keys win; its help page says this device's do.
     it.each([
@@ -264,11 +284,12 @@ describe('Sync brings another computer’s settings while this one saves', () =>
         const server = vault.read();
         server.books[1].title = 'Second, renamed on the laptop';
         server.onlyOnTheServer = 'kept';
+        server.savedBy = { laptop: 1 };
         plugin.settings.sceneOpenDestination = 'current';
         plugin.settings.books[0].title = 'First, renamed here';
         await plugin.saveSettings();
         const merged = merge(vault.read(), server);
-        await vault.syncBrings(() => {}, { from: merged });
+        await vault.syncBrings(() => {}, { from: merged, date: Date.now() + 3_600_000, older: true });
         await plugin.onExternalSettingsChange();
         expect(vault.read().sceneOpenDestination).toBe('current');
         // A list is one key to Sync: where this device's keys win, the laptop's title never reaches the plugin.
@@ -277,25 +298,52 @@ describe('Sync brings another computer’s settings while this one saves', () =>
         expect(plugin.settings.sceneOpenDestination).toBe('current');
     });
 
-    it('after a longer time offline, takes Sync’s merge, with a Notice and a copy of this computer’s settings', async () => {
+    it('gives a change back that Sync’s merge on the other computer dropped', async () => {
         const { vault, plugin } = await openVault();
-        const server = vault.read();
-        server.books[1].title = 'Second, renamed on the laptop';
-        plugin.settings.sceneOpenDestination = 'current';
+        const from = vault.read();
+        plugin.settings.books[0].title = 'First, renamed here';
         await plugin.saveSettings();
-        await vault.syncBrings(() => {}, { from: { ...vault.read(), ...server }, date: Date.now() + 3_600_000 });
+        // The laptop's keys won there: its books list, and its count of saves, which lacks this one.
+        await vault.syncBrings(data => { data.books[1].title = 'Second, renamed on the laptop'; }, { from: { ...vault.read(), ...from, savedBy: {} } });
         await plugin.onExternalSettingsChange();
-        expect(plugin.settings.sceneOpenDestination).toBe('beside');
-        expect(notices).toEqual([t('ui.main.settingsChangedElsewhere')]);
-        expect(syncCopies(vault).map(copy => copy.sceneOpenDestination)).toEqual(['current']);
+        expect(titles(vault.read())).toEqual(['First, renamed here', 'Second, renamed on the laptop']);
     });
 
-    it('takes a setting the other computer changed back after it saw this one’s save', async () => {
+    it('takes the arriving value when the other computer chose, on its own, one this computer had in between', async () => {
+        const { vault, plugin } = await openVault();
+        const from = vault.read();
+        for (const title of ['Novel', 'Novel revised']) {
+            plugin.settings.books[0].title = title;
+            await plugin.saveSettings();
+        }
+        await vault.syncBrings(data => { data.books[0].title = 'Novel'; }, { from });
+        await plugin.onExternalSettingsChange();
+        expect(titles(vault.read())[0]).toBe('Novel');
+        expect(syncCopies(vault).map(copy => titles(copy)[0])).toEqual(['Novel revised']);
+        expect(notices).toEqual([t('ui.main.settingsChangedElsewhere')]);
+    });
+
+    it('a file made before this launch: its values win, with a copy, and what only this computer has stays', async () => {
         const { vault, plugin } = await openVault();
         const from = vault.read();
         plugin.settings.sceneOpenDestination = 'current';
+        plugin.settings.books.push({ id: 'book-3', title: 'Added here', sourceFolder: 'Third' });
         await plugin.saveSettings();
-        await vault.syncBrings(() => {}, { from, date: Date.now() + 60_000 });
+        const next = makePlugin(vault);
+        await next.loadSettings();
+        await vault.syncBrings(data => { data.books[1].title = 'Second, renamed on the laptop'; }, { from });
+        await next.onExternalSettingsChange();
+        expect(titles(vault.read())).toEqual(['First', 'Second, renamed on the laptop', 'Added here']);
+        expect(vault.read().sceneOpenDestination).toBe('beside');
+        expect(syncCopies(vault).map(copy => copy.sceneOpenDestination)).toEqual(['current']);
+        expect(notices).toEqual([t('ui.main.settingsChangedElsewhere')]);
+    });
+
+    it('takes a setting the other computer changed back after it saw this one’s save, however soon', async () => {
+        const { vault, plugin } = await openVault();
+        plugin.settings.sceneOpenDestination = 'current';
+        await plugin.saveSettings();
+        await vault.syncBrings(data => { data.sceneOpenDestination = 'beside'; }, { date: Date.now() - 60_000 });
         await plugin.onExternalSettingsChange();
         expect(plugin.settings.sceneOpenDestination).toBe('beside');
         expect(vault.read().sceneOpenDestination).toBe('beside');
@@ -339,16 +387,21 @@ describe('Sync brings another computer’s settings while this one saves', () =>
     });
 
     it('finds a file Obsidian says nothing about, dated before this save and written after it', async () => {
-        vi.useFakeTimers();
+        const look = (plugin: RadialTimelinePlugin) => (plugin as unknown as { lookAtSettingsFile: () => Promise<void> }).lookAtSettingsFile(); // SAFE: the timer in onload calls this
         const { vault, plugin } = await openVault();
         const from = vault.read();
         plugin.settings.sceneOpenDestination = 'current';
         await plugin.saveSettings();
         await vault.syncBrings(data => { data.books[1].title = 'Second, renamed on the laptop'; }, { from, date: Date.now() - 2_000 });
         expect(vault.read().sceneOpenDestination).toBe('beside');
-        await vi.advanceTimersByTimeAsync(10_000);
+        await look(plugin);
         expect(vault.read().sceneOpenDestination).toBe('current');
         expect(titles(vault.read())[1]).toBe('Second, renamed on the laptop');
+        // A file that has not changed since is not read again.
+        await look(plugin);
+        const read = vi.spyOn(vault.adapter, 'read'); // SAFE: the test's own fake adapter
+        await look(plugin);
+        expect(read).not.toHaveBeenCalled();
     });
 
     it('writes a saved change again when that file stops a restore', async () => {
@@ -458,6 +511,34 @@ describe('Sync brings another computer’s settings while a change here is not w
         expect(titles(vault.read())[1]).toBe('Second, renamed on the laptop');
     });
 
+    it('a setting changed again while the copy before sync is written is in a copy too', async () => {
+        const { vault, plugin } = await openVault();
+        plugin.settings.books[0].title = 'Named here';
+        await vault.syncBrings(data => { data.books[0].title = 'Named on the laptop'; });
+        vault.hooks.beforeWrite = path => {
+            if (!path.endsWith('before sync.json')) return;
+            vault.hooks.beforeWrite = () => {};
+            plugin.settings.books[0].title = 'Named here again';
+        };
+        await plugin.onExternalSettingsChange();
+        expect(titles(plugin.settings)[0]).toBe('Named on the laptop');
+        expect(syncCopies(vault).map(copy => titles(copy)[0]).sort()).toEqual(['Named here', 'Named here again']);
+    });
+
+    it('a setting changed again while the file loads is in a copy too', async () => {
+        const { vault, plugin } = await openVault();
+        const load = plugin.loadSettings.bind(plugin);
+        const live = plugin.settings;
+        vi.spyOn(plugin, 'loadSettings').mockImplementationOnce(async read => {
+            await load(read);
+            live.books[0].title = 'Named here just now';
+        });
+        await vault.syncBrings(data => { data.books[0].title = 'Named on the laptop'; });
+        await plugin.onExternalSettingsChange();
+        expect(titles(plugin.settings)[0]).toBe('Named on the laptop');
+        expect(syncCopies(vault).map(copy => titles(copy)[0])).toContain('Named here just now');
+    });
+
     it('keeps a change made while the arriving file is being loaded', async () => {
         const { vault, plugin } = await openVault();
         const load = plugin.loadSettings.bind(plugin);
@@ -477,6 +558,18 @@ describe('Sync brings another computer’s settings while a change here is not w
 });
 
 describe('an ordinary save', () => {
+    it('counts itself in the file only when a setting changed', async () => {
+        const { vault, plugin } = await openVault();
+        const count = () => vault.read().savedBy?.here ?? 0;
+        const before = count();
+        plugin.settings.sceneOpenDestination = 'current';
+        await plugin.saveSettings();
+        expect(count()).toBe(before + 1);
+        const text = vault.files.get(DATA);
+        await plugin.saveSettings();
+        expect(vault.files.get(DATA)).toBe(text);
+    });
+
     it('writes once and says nothing', async () => {
         const { vault, plugin } = await openVault();
         const process = vi.spyOn(vault.adapter, 'process'); // SAFE: the test's own fake adapter
@@ -502,13 +595,41 @@ describe('an ordinary save', () => {
 });
 
 describe('a data.json that stays damaged', () => {
-    it('is kept beside the new one', async () => {
+    it('is left as it is, the save says it failed, and a settings copy holds what is in memory', async () => {
         const { vault, plugin } = await openVault();
         vault.files.set(DATA, '{"books": [');
         plugin.settings.sceneOpenDestination = 'current';
+        await expect(plugin.saveSettings()).rejects.toThrow(t('ui.main.settingsWriteNotConfirmed'));
+        await expect(plugin.saveSettings()).rejects.toThrow();
+        expect(vault.files.get(DATA)).toBe('{"books": [');
+        expect([...vault.files.keys()].filter(path => path.includes('damaged'))).toEqual([]);
+        expect(notices).toEqual([t('ui.main.settingsSaveFailed', { reason: t('ui.main.settingsWriteNotConfirmed') })]);
+        expect(syncCopies(vault).map(copy => copy.sceneOpenDestination)).toEqual(['current']);
+    });
+
+    it('is no longer in the way once Sync has written all of it', async () => {
+        const { vault, plugin } = await openVault();
+        const from = vault.read();
+        vault.files.set(DATA, '{"books": [');
+        plugin.settings.sceneOpenDestination = 'current';
+        await expect(plugin.saveSettings()).rejects.toThrow();
+        await vault.syncBrings(data => { data.books[1].title = 'Second, renamed on the laptop'; }, { from });
+        await plugin.onExternalSettingsChange();
+        expect(vault.read().sceneOpenDestination).toBe('current');
+        expect(titles(vault.read())[1]).toBe('Second, renamed on the laptop');
+    });
+
+    it.each([['removed', null], ['cut short', '{"books": [']])('a file %s just after the write is not a finished save', async (_what, text) => {
+        const { vault, plugin } = await openVault();
+        vi.spyOn(plugin, 'loadData').mockImplementation(async () => vault.files.has(DATA) ? vault.read() : null);
+        vault.hooks.afterProcess = () => { void vault.inTurn(() => { if (text === null) vault.files.delete(DATA); else vault.files.set(DATA, text); }); };
+        plugin.settings.sceneOpenDestination = 'current';
+        await expect(plugin.saveSettings()).rejects.toThrow(t('ui.main.settingsWriteNotConfirmed'));
+        vault.hooks.afterProcess = () => {};
+        // The change is still here for the next save.
+        vault.files.delete(DATA);
         await plugin.saveSettings();
         expect(vault.read().sceneOpenDestination).toBe('current');
-        expect(vault.files.get(DATA.replace('data.json', 'data.damaged.json'))).toBe('{"books": [');
     });
 });
 

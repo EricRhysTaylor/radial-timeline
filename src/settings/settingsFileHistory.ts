@@ -7,64 +7,66 @@
  * ------------------------------------------
  * Another computer can save its settings before it has seen this one's latest
  * save. Compared with that save, its file seems to undo it. Compared with the
- * file from before, only its own change shows. Sync keeps the date a file had
- * on the computer that wrote it, so the date tells which saves it may not have
- * seen. Of the files from before those saves, and the latest one, it grew from
- * the one it differs least from.
+ * file it grew from, only its own change shows.
+ *
+ * So data.json says which saves it includes: `savedBy` holds, for each
+ * computer, the number of its last save that went into the file. A computer
+ * that loads the file carries the numbers on, and raises its own when it
+ * saves. The file an arriving one grew from is then the newest file known here
+ * that has no save the arriving one lacks. No clock is involved, and it holds
+ * for a computer that was offline, and for a file Sync itself put together.
  */
 
-import { countChanges } from './settingsMerge';
+export type SavedBy = Record<string, number>;
 
-/** How long Sync needs, at the least, to carry a save to another computer and that one's answer to be written. */
-const SEEN_ELSEWHERE_AFTER_MS = 5_000;
+/** Files remembered: enough for a burst of saves. */
+const REMEMBERED_FILES = 20;
 
-/** Files remembered while no other computer's arrives. */
-const REMEMBERED_FILES = 10;
+/** Sync hardly carries a file that lasted less than this to another computer. */
+const BRIEF_MS = 5_000;
+
+/** The saves a settings file includes. A file from before `savedBy` includes none. */
+export function savedByOf(data: Record<string, unknown>): SavedBy {
+    const saved = data.savedBy;
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return {};
+    return Object.fromEntries(Object.entries(saved).filter((entry): entry is [string, number] => Number.isSafeInteger(entry[1])));
+}
+
+/** Both files' saves together. */
+export function joinSavedBy(a: SavedBy, b: SavedBy): SavedBy {
+    const joined = new Map(Object.entries(a));
+    for (const [computer, count] of Object.entries(b)) joined.set(computer, Math.max(count, joined.get(computer) ?? 0));
+    return Object.fromEntries(joined);
+}
+
+const includes = (all: SavedBy, some: SavedBy): boolean =>
+    Object.entries(some).every(([computer, count]) => (Object.prototype.hasOwnProperty.call(all, computer) ? all[computer] : 0) >= count);
 
 export class SettingsFileHistory {
-    /**
-     * What each recent save replaced, oldest first, and how long data.json held it. Another computer can have
-     * started from it until `until`, when the save that replaced it had time to arrive there.
-     */
-    private replaced: Array<{ json: string; until: number; lasted: number }> = [];
-    private latestFrom = -Infinity;
+    /** What data.json has held since launch, oldest first, and from when. */
+    private known: Array<{ json: string; savedBy: SavedBy; from: number }> = [];
 
-    /** This computer wrote data.json at `now`, over a file that held `before`. */
-    wrote(before: string | null, after: string, now: number): void {
-        if (before === after) return;
-        if (before !== null) this.replaced.push({ json: before, until: now + SEEN_ELSEWHERE_AFTER_MS, lasted: now - this.latestFrom });
-        this.latestFrom = now;
-        if (this.replaced.length <= REMEMBERED_FILES) return;
-        // The file that lasted the shortest goes: another computer hardly started from it. Saves made while typing in
-        // a field go this way, and the file from before them stays.
-        const lasted = this.replaced.slice(0, -1).map(file => file.lasted);
-        const shortest = lasted.lastIndexOf(Math.min(...lasted));
-        this.replaced.splice(shortest, 1);
-    }
-
-    /** Another file was loaded: what comes next is compared with that one. */
-    clear(): void {
-        this.replaced = [];
-        this.latestFrom = -Infinity;
+    /** data.json holds `json` from `now` on: this computer wrote it, or loaded it. */
+    holds(json: string, now: number): void {
+        const last = this.known.length - 1;
+        if (last >= 0 && this.known[last].json === json) return;
+        const data = JSON.parse(json) as Record<string, unknown>; // SAFE: persistedJson wrote this text from a settings object
+        this.known.push({ json, savedBy: savedByOf(data), from: now });
+        if (this.known.length <= REMEMBERED_FILES) return;
+        // An old file goes, first one that lasted too short for another computer to start from it: saves made while
+        // typing in a field go this way. Never the oldest: an earlier file than the right one still shows both sides'
+        // changes.
+        const brief = this.known.findIndex((file, i) => i > 0 && i < this.known.length - 1 && this.known[i + 1].from - file.from < BRIEF_MS);
+        this.known.splice(brief > 0 ? brief : 1, 1);
     }
 
     /**
-     * The file that `arriving`, dated `mtime`, grew from; `latest` is data.json as this computer last wrote or loaded
-     * it. A file dated later than `until` may still have been made without the save, by a computer that was offline.
-     * It can't be told from one that changed the setting back, so it is compared with the latest file: the arriving
-     * settings win, and this computer's are in the copy made before sync.
+     * The file `arriving` grew from. Null when it is older than this launch: then nothing tells whose change is the
+     * later one, so the arriving values win and what only this computer has stays (mergeSettings).
      */
-    baseOf(arriving: Record<string, unknown>, mtime: number, latest: string | null): Record<string, unknown> | null {
-        const possible = this.replaced.filter(file => mtime < file.until).map(file => file.json);
-        // Always possible, whatever the date: the other computer's clock can be behind.
-        if (latest !== null) possible.push(latest);
-        let closest: { file: Record<string, unknown>; changes: number } | null = null;
-        // Equally close: the older one, which keeps more of what was changed here.
-        for (const json of possible) {
-            const file = JSON.parse(json) as Record<string, unknown>; // SAFE: persistedJson wrote this text from a settings object
-            const changes = countChanges(file, arriving);
-            if (!closest || changes < closest.changes) closest = { file, changes };
-        }
-        return closest?.file ?? null;
+    baseOf(arriving: Record<string, unknown>): Record<string, unknown> | null {
+        const saved = savedByOf(arriving);
+        const base = [...this.known].reverse().find(file => includes(saved, file.savedBy));
+        return base ? JSON.parse(base.json) as Record<string, unknown> : null; // SAFE: persistedJson wrote this text from a settings object
     }
 }

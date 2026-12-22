@@ -3,7 +3,7 @@
   "modelId": "claude-haiku-5-5",
   "vault": "/Users/ericrhystaylor/Documents/Radial Timeline LLC/Plugin/Test Vaults/Obsidian Vault AI Certification",
   "book": "Pride & Prejudice",
-  "generatedAt": "2026-10-12T17:31:35.095Z",
+  "generatedAt": "2026-12-19T04:44:50.318Z",
   "cases": [
     {
       "id": "pulse:16 Wickham's Story",
@@ -154,6 +154,154 @@
           "role": "target",
           "evidenceQuote": "The business of her life was to get her daughters married: its solace was visiting and news."
         }
+      }
+    },
+    {
+      "id": "date-audit:day-only correction",
+      "feature": "date-audit",
+      "durationMs": 2625,
+      "passed": true,
+      "usage": {
+        "inputTokens": 2621,
+        "outputTokens": 452,
+        "totalTokens": 3073,
+        "rawInputTokens": 2621,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "cacheCreation5mInputTokens": 0,
+        "cacheCreation1hInputTokens": 0
+      },
+      "costUSD": 0.0004881,
+      "summary": "Matched the expected date and precision.",
+      "sample": {
+        "model": "claude-haiku-5-5",
+        "role": "mainline",
+        "suggestedWhen": "1987-05-07",
+        "expected": {
+          "when": "1987-05-07"
+        }
+      }
+    },
+    {
+      "id": "date-audit:no date evidence",
+      "feature": "date-audit",
+      "durationMs": 2296,
+      "passed": true,
+      "usage": {
+        "inputTokens": 2605,
+        "outputTokens": 480,
+        "totalTokens": 3085,
+        "rawInputTokens": 2605,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "cacheCreation5mInputTokens": 0,
+        "cacheCreation1hInputTokens": 0
+      },
+      "costUSD": 0.0005005000000000001,
+      "summary": "Matched the expected date and precision.",
+      "sample": {
+        "model": "claude-haiku-5-5",
+        "role": "unclear",
+        "suggestedWhen": "",
+        "expected": {
+          "when": ""
+        }
+      }
+    },
+    {
+      "id": "date-audit:flashback",
+      "feature": "date-audit",
+      "durationMs": 2991,
+      "passed": true,
+      "usage": {
+        "inputTokens": 2685,
+        "outputTokens": 664,
+        "totalTokens": 3349,
+        "rawInputTokens": 2685,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "cacheCreation5mInputTokens": 0,
+        "cacheCreation1hInputTokens": 0
+      },
+      "costUSD": 0.0006005,
+      "summary": "Matched the expected date and precision.",
+      "sample": {
+        "model": "claude-haiku-5-5",
+        "role": "flashback",
+        "suggestedWhen": "1977-05-07 09:15",
+        "expected": {
+          "when": "1977-05-07 09:15",
+          "role": "flashback"
+        }
+      }
+    },
+    {
+      "id": "date-audit:16 Wickham's Story",
+      "feature": "date-audit",
+      "durationMs": 4330,
+      "passed": true,
+      "usage": {
+        "inputTokens": 11656,
+        "outputTokens": 889,
+        "totalTokens": 12545,
+        "rawInputTokens": 11656,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "cacheCreation5mInputTokens": 0,
+        "cacheCreation1hInputTokens": 0
+      },
+      "costUSD": 0.0016101,
+      "summary": "The scan read the scene and validated the answer.",
+      "sample": {
+        "model": "claude-haiku-5-5",
+        "role": "mainline",
+        "suggestedWhen": ""
+      }
+    },
+    {
+      "id": "date-audit:31 Easter at Rosings",
+      "feature": "date-audit",
+      "durationMs": 3240,
+      "passed": true,
+      "usage": {
+        "inputTokens": 8069,
+        "outputTokens": 727,
+        "totalTokens": 8796,
+        "rawInputTokens": 8069,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "cacheCreation5mInputTokens": 0,
+        "cacheCreation1hInputTokens": 0
+      },
+      "costUSD": 0.0011704,
+      "summary": "The scan read the scene and validated the answer.",
+      "sample": {
+        "model": "claude-haiku-5-5",
+        "role": "mainline",
+        "suggestedWhen": ""
+      }
+    },
+    {
+      "id": "date-audit:46 Jane's Letters",
+      "feature": "date-audit",
+      "durationMs": 4037,
+      "passed": true,
+      "usage": {
+        "inputTokens": 10208,
+        "outputTokens": 865,
+        "totalTokens": 11073,
+        "rawInputTokens": 10208,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "cacheCreation5mInputTokens": 0,
+        "cacheCreation1hInputTokens": 0
+      },
+      "costUSD": 0.0014533,
+      "summary": "The scan read the scene and validated the answer.",
+      "sample": {
+        "model": "claude-haiku-5-5",
+        "role": "mainline",
+        "suggestedWhen": ""
       }
     }
   ]

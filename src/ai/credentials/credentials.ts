@@ -9,7 +9,7 @@ import { hasLegacyAiKeys } from '../settings/migrateAiSettings';
 import { validateAiSettings } from '../settings/validateAiSettings';
 import type { AIProviderId, AiSettingsV1 } from '../types';
 import { looksLikeRawApiKey } from './rawKeyShape';
-import { getSecret, isSecretStorageAvailable, setSecret } from './secretStorage';
+import { getSecret, isSecretStorageAvailable, lookUpSecret, setSecret } from './secretStorage';
 
 export type CredentialProvider = AIProviderId;
 
@@ -136,10 +136,10 @@ export async function migrateLegacyKeysToSecretStorage(
         }
 
         // A key already in secret storage is the one in use, so an older one never replaces it. A new one is read
-        // back before the old field is emptied.
-        const inUse = await getSecret(plugin.app, secretId);
-        const stored = inUse !== null
-            || (await setSecret(plugin.app, secretId, legacy) && await getSecret(plugin.app, secretId) === legacy);
+        // back before the old field is emptied. While storage can't be read, neither is known, so nothing moves.
+        const inUse = await lookUpSecret(plugin.app, secretId);
+        const stored = inUse.entry !== null
+            || (!inUse.failed && await setSecret(plugin.app, secretId, legacy) && await getSecret(plugin.app, secretId) === legacy);
         if (!stored) {
             result.warnings.push(`${provider} key could not be saved privately.`);
             result.skippedProviders.push(provider);

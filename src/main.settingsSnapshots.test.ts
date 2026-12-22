@@ -57,6 +57,8 @@ function makePlugin(files: Map<string, string>, folders: Set<string>, { gone = [
             files.set(path, next);
             return next;
         },
+        append: async (path: string, body: string) => { files.set(path, (files.get(path) ?? '') + body); },
+        stat: async () => ({ mtime: Date.now() + 60_000 }),
         // The missing-settings check lists the vault root; the copies list their own folder.
         list: async (path: string) => ({ files: path === '/' ? [] : childrenOf(path), folders: [] }),
         mkdir: async (path: string) => { folders.add(path); },

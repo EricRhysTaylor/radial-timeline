@@ -72,6 +72,8 @@ function makePlugin(files: Map<string, string>, folders: Set<string>, { realSave
             if (next !== before) { writes.push(path); files.set(path, next); }
             return next;
         },
+        append: async (path: string, body: string) => { files.set(path, (files.get(path) ?? '') + body); },
+        stat: async () => ({ mtime: Date.now() + 60_000 }),
         list: async () => ({ files: [], folders: [] }),
         mkdir: async () => undefined,
     };

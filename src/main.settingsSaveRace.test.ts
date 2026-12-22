@@ -37,6 +37,7 @@ type Data = Record<string, any>; // SAFE: tests read and change plain JSON
 /** A vault whose adapter runs its writes one at a time, as Obsidian's does. Sync writes through the same line. */
 function makeVault(data: Data) {
     const files = new Map([[DATA, JSON.stringify(data, null, 2)]]);
+    const dates = new Map<string, number>();
     let line: Promise<unknown> = Promise.resolve();
     const inTurn = <T>(step: () => Promise<T> | T): Promise<T> => {
         const next = line.then(step, step);
@@ -54,26 +55,35 @@ function makeVault(data: Data) {
         read: async (path: string) => readNow(path),
         write: (path: string, body: string) => {
             hooks.beforeWrite(path);
-            return inTurn(() => { files.set(path, body); });
+            return inTurn(() => { files.set(path, body); dates.set(path, Date.now()); });
         },
         process: (path: string, change: (body: string) => string) => {
             hooks.beforeWrite(path);
             return inTurn(() => {
-                const next = change(readNow(path));
-                files.set(path, next);
+                const before = readNow(path);
+                const next = change(before);
+                if (next !== before) { files.set(path, next); dates.set(path, Date.now()); }
                 hooks.afterProcess();
                 return next;
             });
         },
+        append: (path: string, body: string) => {
+            hooks.beforeWrite(path);
+            return inTurn(() => { files.set(path, (files.get(path) ?? '') + body); });
+        },
+        stat: async (path: string) => files.has(path) ? { mtime: dates.get(path) ?? 0 } : null,
         list: async (path: string) => ({ files: path === '/' ? [] : [...files.keys()].filter(file => file.startsWith(`${path}/`)), folders: [] }),
         mkdir: async () => undefined,
     };
     const read = (): Data => JSON.parse(files.get(DATA)!);
-    /** The other computer's save arrives: `change` made to the file as it is now. */
-    const syncBrings = (change: (data: Data) => void) => {
-        const arriving = read();
+    /**
+     * The other computer's save arrives, with the date it was written there: `change` made to the file as it is
+     * now, or to `from`, the file that computer still had.
+     */
+    const syncBrings = (change: (data: Data) => void, { from = read(), date = Date.now() }: { from?: Data; date?: number } = {}) => {
+        const arriving = JSON.parse(JSON.stringify(from)) as Data; // SAFE: a copy of plain JSON
         change(arriving);
-        return inTurn(() => { files.set(DATA, JSON.stringify(arriving, null, 2)); });
+        return inTurn(() => { files.set(DATA, JSON.stringify(arriving, null, 2)); dates.set(DATA, date); });
     };
     return { files, adapter, hooks, read, syncBrings, inTurn };
 }
@@ -184,21 +194,93 @@ describe('Sync brings another computer’s settings while this one saves', () =>
         expect(plugin.settings.sceneOpenDestination).toBe('current');
     });
 
-    it('keeps a file that lands right after this computer’s write', async () => {
+    it('keeps both when the other computer’s file lands right after this write and was made without it', async () => {
         const { vault, plugin } = await openVault();
+        const from = vault.read();
         plugin.settings.sceneOpenDestination = 'current';
+        plugin.settings.books.push({ id: 'book-3', title: 'Added here', sourceFolder: 'Third' });
         vault.hooks.afterProcess = () => {
             vault.hooks.afterProcess = () => {};
-            void vault.syncBrings(data => { data.books[1].title = 'Second, renamed on the laptop'; });
+            void vault.syncBrings(data => { data.books[1].title = 'Second, renamed on the laptop'; }, { from });
         };
         // Obsidian reads after the write that was waiting.
         vi.spyOn(plugin, 'loadData').mockImplementation(() => vault.inTurn(() => vault.read()));
         await plugin.saveSettings();
-        await plugin.saveSettings();
 
-        expect(titles(plugin.settings)[1]).toBe('Second, renamed on the laptop');
-        expect(titles(vault.read())[1]).toBe('Second, renamed on the laptop');
+        for (const settings of [vault.read(), plugin.settings]) {
+            expect(titles(settings)).toEqual(['First', 'Second, renamed on the laptop', 'Added here']);
+            expect(settings.sceneOpenDestination).toBe('current');
+        }
+    });
+
+    it('keeps both when Obsidian brings that file a little later', async () => {
+        const { vault, plugin } = await openVault();
+        const from = vault.read();
+        plugin.settings.sceneOpenDestination = 'current';
+        plugin.settings.books.push({ id: 'book-3', title: 'Added here', sourceFolder: 'Third' });
+        await plugin.saveSettings();
+        await vault.syncBrings(data => { data.books[1].title = 'Second, renamed on the laptop'; }, { from });
+        await plugin.onExternalSettingsChange();
+
+        for (const settings of [vault.read(), plugin.settings]) {
+            expect(titles(settings)).toEqual(['First', 'Second, renamed on the laptop', 'Added here']);
+            expect(settings.sceneOpenDestination).toBe('current');
+        }
+    });
+
+    it('takes a setting the other computer changed back after it saw this one’s save', async () => {
+        const { vault, plugin } = await openVault();
+        const from = vault.read();
+        plugin.settings.sceneOpenDestination = 'current';
+        await plugin.saveSettings();
+        await vault.syncBrings(() => {}, { from, date: Date.now() + 60_000 });
+        await plugin.onExternalSettingsChange();
+        expect(plugin.settings.sceneOpenDestination).toBe('beside');
+        expect(vault.read().sceneOpenDestination).toBe('beside');
+    });
+
+    it('stops answering a computer that keeps sending a file without this one’s change', async () => {
+        const { vault, plugin } = await openVault();
+        const from = vault.read();
+        plugin.settings.sceneOpenDestination = 'current';
+        await plugin.saveSettings();
+        let answers = 0;
+        for (let i = 0; i < 9; i++) {
+            await vault.syncBrings(data => { data.books[1].title = `Second ${i}`; }, { from });
+            await plugin.onExternalSettingsChange();
+            if (vault.read().sceneOpenDestination === 'current') answers++;
+        }
+        expect(answers).toBe(5);
+        // The change is still here, and the next ordinary save writes it.
+        await plugin.saveSettings();
+        expect(vault.read()).toMatchObject({ sceneOpenDestination: 'current' });
+        expect(titles(vault.read())[1]).toBe('Second 8');
+    });
+
+    it('takes in a file whose older format is changed as it loads', async () => {
+        const { vault, plugin } = await openVault();
+        plugin.settings.sceneOpenDestination = 'current';
+        syncAsWriting(vault, path => path === DATA, data => { data.backdropYamlTemplates = { base: 'Class: Backdrop\nSynopsis:', advanced: '' }; });
+        const process = vi.spyOn(vault.adapter, 'process'); // SAFE: the test's own fake adapter
+        await plugin.saveSettings();
         expect(vault.read().sceneOpenDestination).toBe('current');
+        expect(vault.read().backdropYamlTemplates.base).toContain('Context:');
+        expect(process).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps a file Sync brings while a missing data.json is being made again', async () => {
+        const { vault, plugin } = await openVault();
+        const from = vault.read();
+        vault.files.delete(DATA);
+        plugin.settings.sceneOpenDestination = 'current';
+        vault.hooks.beforeWrite = path => {
+            if (path !== DATA) return;
+            vault.hooks.beforeWrite = () => {};
+            void vault.syncBrings(data => { data.books[1].title = 'Second, renamed on the laptop'; }, { from });
+        };
+        await plugin.saveSettings();
+        expect(vault.read().sceneOpenDestination).toBe('current');
+        expect(titles(vault.read())[1]).toBe('Second, renamed on the laptop');
     });
 
     it('the same setting changed on both: the arriving one loads, with a Notice and a copy of this computer’s', async () => {
@@ -294,6 +376,17 @@ describe('an ordinary save', () => {
     });
 });
 
+describe('a data.json that stays damaged', () => {
+    it('is kept beside the new one', async () => {
+        const { vault, plugin } = await openVault();
+        vault.files.set(DATA, '{"books": [');
+        plugin.settings.sceneOpenDestination = 'current';
+        await plugin.saveSettings();
+        expect(vault.read().sceneOpenDestination).toBe('current');
+        expect(vault.files.get(DATA.replace('data.json', 'data.damaged.json'))).toBe('{"books": [');
+    });
+});
+
 describe('an old field that moves to secret storage', () => {
     const FIELD = 'openaiApiKey';
     const withField = () => ({ ...twoBooks(), [FIELD]: 'old-value' });
@@ -347,6 +440,19 @@ describe('an old field that moves to secret storage', () => {
         const { vault } = await openVault(withField(), { secretStorage: storage('keeps', saved) });
         expect(saved[id]).toBe('newer-value');
         expect(vault.read()).not.toHaveProperty(FIELD);
+    });
+
+    it('stays, and replaces nothing, while secret storage can not be read', async () => {
+        const saved: Record<string, string> = {};
+        const working = storage('keeps', saved);
+        await openVault(withField(), { secretStorage: working });
+        const [id] = Object.keys(saved);
+        saved[id] = 'newer-value';
+        const { vault } = await openVault(withField(), {
+            secretStorage: { ...working, getSecret: () => { throw new Error('locked'); } },
+        });
+        expect(saved[id]).toBe('newer-value');
+        expect(vault.read()[FIELD]).toBe('old-value');
     });
 
     it('stays for the Mac when the iPad opens the vault first', async () => {

@@ -3639,7 +3639,7 @@ export class RadialTimelineView extends ItemView {
                 observer.observe(probe);
                 this.renderScope.register(() => observer.disconnect());
             }
-            const { svgString, maxStageColor: calculatedMaxStageColor } = renderer.renderTimeline(scenes, { fontPx, runtime: this.narrativeState.runtime, alien: this.chronologueState.alien, compressedTime: this.compressedTime && this.currentMode === 'chronologue' });
+            const { svgString, maxStageColor: calculatedMaxStageColor } = renderer.renderTimeline(scenes, { doc, fontPx, runtime: this.narrativeState.runtime, alien: this.chronologueState.alien, compressedTime: this.compressedTime && this.currentMode === 'chronologue' });
 
             // Expose the dominant publish-stage colour to CSS so rules can use var(--rt-max-publish-stage-color)
             if (calculatedMaxStageColor) {

@@ -65,7 +65,7 @@ export class RendererService {
         return plugin as unknown as PluginRendererFacade;
     }
 
-    public renderTimeline(scenes: TimelineItem[], mode: { runtime: boolean; alien: boolean; compressedTime?: boolean; fontPx?: number } = { runtime: false, alien: false }): RenderResult {
+    public renderTimeline(scenes: TimelineItem[], mode: { doc: Document; runtime: boolean; alien: boolean; compressedTime?: boolean; fontPx?: number }): RenderResult {
         const pluginFacade = RendererService.asFacade(this.plugin);
 
         // Check if APR needs refresh (stale check)
@@ -78,6 +78,7 @@ export class RendererService {
         }
         
         return buildTimelineSVG(pluginFacade, scenes, {
+            doc: mode.doc,
             aprNeedsRefresh,
             fontPx: mode.fontPx,
             runtimeModeActive: mode.runtime,
@@ -85,10 +86,6 @@ export class RendererService {
             compressedTime: mode.compressedTime,
             pendingNoteMigrations: pendingNoteMigrations(this.plugin.app, this.plugin.settings),
         });
-    }
-
-    public generateTimeline(scenes: TimelineItem[]): RenderResult {
-        return this.renderTimeline(scenes);
     }
 
     adjustBeatLabelsAfterRender(container: HTMLElement): void {

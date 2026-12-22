@@ -75,13 +75,16 @@ function itemsById(value: unknown): Map<string, SettingsRecord> | null {
 }
 
 /**
- * What a setting changed on both sides becomes: the arriving value; or nothing, when the merge is the file a third
- * one grew from (settingsFileHistory.ts), which can't tell which of the two values that file's computer took.
+ * What a setting changed on both sides becomes: the arriving value; or UNKNOWN, when the merge is the file a third one
+ * grew from (settingsFileHistory.ts), which can't tell which of the two values that file's computer took.
  */
 type Disputed = 'arriving' | 'unknown';
 
-/** Stands at the end of a list in such a file when both sides moved its items. No real list equals it, so a later order counts as moved. */
-const ORDER_UNKNOWN = 'order-unknown';
+/**
+ * Such a value; at the end of a list, as an item's id, it stands for the order. No real setting equals it, so whatever
+ * a later file holds there, and also that it holds nothing, counts as a change.
+ */
+const UNKNOWN = 'settings-merge:unknown';
 
 function mergeRecords(base: SettingsRecord, ours: SettingsRecord, theirs: SettingsRecord, disputed: Disputed): SettingsRecord {
     const merged = new Map<string, unknown>();
@@ -91,14 +94,10 @@ function mergeRecords(base: SettingsRecord, ours: SettingsRecord, theirs: Settin
     return Object.fromEntries([...merged].filter(([, value]) => value !== undefined));
 }
 
-function mergeLists(base: Map<string, SettingsRecord>, ours: Map<string, SettingsRecord>, theirs: Map<string, SettingsRecord>, disputed: Disputed): unknown[] {
-    // The arriving order, unless only this computer moved items. An item the other list lacks follows the one before it.
-    const unsure = [ours, theirs].some(list => list.has(ORDER_UNKNOWN));
-    const both = [...base.keys()].filter(id => id !== ORDER_UNKNOWN && ours.has(id) && theirs.has(id));
-    const [orderHere, orderThere] = [ours, theirs].map(list => [...list.keys()].filter(id => both.includes(id)));
-    const movedThere = base.has(ORDER_UNKNOWN) || !same(both, orderThere);
-    const movedHere = base.has(ORDER_UNKNOWN) || !same(both, orderHere);
-    const [first, second] = movedHere && !movedThere ? [ours, theirs] : [theirs, ours];
+type Items = Map<string, SettingsRecord>;
+
+/** The ids of both lists in the order of `first`. An item it lacks follows the one before it in `second`. */
+function orderOf(first: Items, second: Items): string[] {
     const order = [...first.keys()];
     [...second.keys()].forEach((id, i, ids) => {
         if (first.has(id)) return;
@@ -106,21 +105,37 @@ function mergeLists(base: Map<string, SettingsRecord>, ours: Map<string, Setting
         while (at < order.length && !second.has(order[at])) at++;
         order.splice(at, 0, id);
     });
-    const items = order
-        .filter(id => id !== ORDER_UNKNOWN)
-        .map(id => mergeValue(base.get(id), ours.get(id), theirs.get(id), disputed))
-        .filter(item => item !== undefined);
-    const settled = disputed === 'arriving' || !(unsure || (movedHere && movedThere && !same(orderHere, orderThere)));
-    return settled ? items : [...items, { id: ORDER_UNKNOWN }];
+    return order;
 }
 
-/** `undefined` is a value that isn't there: never set, or removed. */
+/** An item changed on one side and removed on the other stays: a book is never lost to a removal that didn't know the change. */
+function mergeItem(base: unknown, ours: unknown, theirs: unknown, disputed: Disputed): unknown {
+    const left = ours ?? theirs;
+    if (base !== undefined && (ours === undefined || theirs === undefined) && !same(base, left)) return left;
+    return mergeValue(base, ours, theirs, disputed);
+}
+
+function mergeLists(base: Items, ours: Items, theirs: Items, disputed: Disputed): unknown[] {
+    // The arriving order, unless only this computer moved items.
+    const both = [...base.keys()].filter(id => ours.has(id) && theirs.has(id));
+    const moved = (list: Items) => base.has(UNKNOWN) || !same(both, [...list.keys()].filter(id => both.includes(id)));
+    const [movedHere, movedThere] = [moved(ours), moved(theirs)];
+    const merge = (order: string[]) => order
+        .filter(id => id !== UNKNOWN)
+        .map(id => mergeItem(base.get(id), ours.get(id), theirs.get(id), disputed))
+        .filter(item => item !== undefined);
+    const items = merge(movedHere && !movedThere ? orderOf(ours, theirs) : orderOf(theirs, ours));
+    if (disputed === 'arriving') return items;
+    // The other computer merged the same two lists the other way round: with another order, which one stands isn't known.
+    const known = ![ours, theirs].some(list => list.has(UNKNOWN)) && (movedHere !== movedThere || same(items, merge(orderOf(ours, theirs))));
+    return known ? items : [...items, { id: UNKNOWN }];
+}
+
+/** `undefined` is a value that isn't there: never set, or cleared. */
 function mergeValue(base: unknown, ours: unknown, theirs: unknown, disputed: Disputed): unknown {
-    const settled = disputed === 'arriving' ? theirs : undefined;
+    const settled = disputed === 'arriving' ? theirs : UNKNOWN;
     if (same(base, ours) || same(ours, theirs)) return theirs;
     if (same(base, theirs)) return ours;
-    if (ours === undefined) return theirs;
-    if (theirs === undefined) return ours;
     if (isRecord(ours) && isRecord(theirs)) {
         const before = isRecord(base) ? base : {};
         const identity = IDENTITY_KEYS.find(key => ours[key] !== undefined && theirs[key] !== undefined && ours[key] !== theirs[key]);
@@ -205,10 +220,11 @@ export function mergeSettings(base: SettingsRecord | null, ours: SettingsRecord,
     for (const together of KEPT_TOGETHER) {
         const changed = (side: SettingsRecord) => together.some(path => !same(valueAt(from, path), valueAt(side, path)));
         if (!changed(ours) || !changed(theirs) || together.every(path => valueAt(theirs, path) === undefined)) continue;
-        for (const path of together) merged = withValueAt(merged, path.split('.'), disputed === 'arriving' ? valueAt(theirs, path) : undefined);
+        for (const path of together) merged = withValueAt(merged, path.split('.'), disputed === 'arriving' ? valueAt(theirs, path) : UNKNOWN);
     }
     // A Local key still waiting in the old field, and the server it is for, are one setting.
-    const localKey = mergeValue(localKeyOf(from) ?? undefined, localKeyOf(ours) ?? undefined, localKeyOf(theirs) ?? undefined, disputed) as unknown[] | undefined; // SAFE: one of the three
+    const keyThatStands = mergeValue(localKeyOf(from) ?? undefined, localKeyOf(ours) ?? undefined, localKeyOf(theirs) ?? undefined, disputed);
+    const localKey = keyThatStands === UNKNOWN ? [UNKNOWN, UNKNOWN] : keyThatStands as unknown[] | undefined; // SAFE: otherwise one of the three
     if (localKey || localKeyOf(merged)) merged = withValueAt(merged, ['localApiKey'], localKey?.[0]);
     if (localKey || merged[LOCAL_KEY_SERVER_FIELD] !== undefined) merged = withValueAt(merged, [LOCAL_KEY_SERVER_FIELD], localKey?.[1]);
     if (ours.savedBy !== undefined || theirs.savedBy !== undefined) merged.savedBy = joinSavedBy(savedByOf(ours), savedByOf(theirs));

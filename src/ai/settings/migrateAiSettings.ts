@@ -134,7 +134,7 @@ export function stripLegacyAiSettings(settings: RadialTimelineSettings): void {
 
 /** The Local server that loading gives these settings, and where its key is kept, as one text. */
 export function localServerOf(settings: object): string {
-    const { localLlm, credentials } = validateAiSettings(migrateAiSettings(settings as RadialTimelineSettings).aiSettings).value; // SAFE: the same calls as loadSettings, which accept any file
+    const { localLlm, credentials } = validateAiSettings(migrateAiSettings(JSON.parse(JSON.stringify(settings)) as RadialTimelineSettings).aiSettings).value; // SAFE: the same calls as loadSettings, which accept any file; on a copy, since they tidy what they are given
     return JSON.stringify([localLlm.backend, localLlm.baseUrl, credentials?.ollamaSecretId]);
 }
 

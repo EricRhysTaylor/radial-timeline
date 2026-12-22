@@ -70,7 +70,7 @@ describe('which data.json an arriving file grew from', () => {
         expect(crossed().baseOf({ savedBy: { here: 3, there: 2 } })).toEqual({ title: 'No', other: 1, savedBy: { here: 3, there: 1 } });
     });
 
-    it('leaves out a setting that two crossed saves both changed', () => {
+    it('doesn’t know a setting that two crossed saves both changed, so what arrives stands, also when it was cleared', () => {
         for (const [here, there] of [['a', 'b'], ['b', 'a']]) {
             const history = new SettingsFileHistory();
             history.holds(JSON.stringify({ title: 'Draft', look: 1, savedBy: { [here]: 1 } }));
@@ -78,7 +78,12 @@ describe('which data.json an arriving file grew from', () => {
             history.holds(JSON.stringify({ title: 'Beta', look: 1, savedBy: { [here]: 1, [there]: 1 } }), false);
             history.holds(JSON.stringify({ title: 'Beta', look: 2, savedBy: { [here]: 3, [there]: 1 } }));
             // The other computer took "Alpha" or "Beta": nothing here says which.
-            expect(history.baseOf({ savedBy: { [here]: 2, [there]: 2 } })).toEqual({ look: 2, savedBy: { [here]: 2, [there]: 1 } });
+            const savedBy = { [here]: 2, [there]: 2 };
+            for (const title of [{ title: 'Alpha' }, { title: 'Beta' }, {}]) {
+                const arriving = { ...title, look: 3, savedBy };
+                expect(mergeSettings(history.baseOf(arriving), { title: 'Gamma', look: 2 }, arriving)).toEqual(arriving);
+            }
+            expect(mergeSettings(history.baseOf({ savedBy }), { title: 'Beta', look: 3 }, { title: 'Alpha', look: 2, savedBy })).toEqual({ title: 'Alpha', look: 3, savedBy });
         }
     });
 
@@ -97,6 +102,19 @@ describe('which data.json an arriving file grew from', () => {
             // A book added here since stays, and one removed there goes.
             const fewer = list('BC', { savedBy: { [here]: 2, [there]: 2 } });
             expect(mergeSettings(history.baseOf(fewer), list('ACBD'), fewer)).toEqual(list('BDC', { savedBy: { [here]: 2, [there]: 2 } }));
+        }
+    });
+
+    it('doesn’t know the order of items that two crossed saves each added, so the arriving order stands', () => {
+        const list = (order: string, more = {}) => ({ books: [...order].map(id => ({ id })), ...more });
+        for (const [here, there] of [['a', 'b'], ['b', 'a']]) {
+            const history = new SettingsFileHistory();
+            history.holds(JSON.stringify(list('A', { savedBy: { [here]: 1, [there]: 1 } })));
+            history.holds(JSON.stringify(list('AX', { savedBy: { [here]: 2, [there]: 1 } })));
+            history.holds(JSON.stringify(list('AY', { savedBy: { [here]: 1, [there]: 2 } })), false);
+            history.holds(JSON.stringify(list('AYX', { savedBy: { [here]: 3, [there]: 2 } })));
+            const arriving = list('AXY', { savedBy: { [here]: 2, [there]: 3 } });
+            expect(mergeSettings(history.baseOf(arriving), list('AYX'), arriving)).toEqual(arriving);
         }
     });
 

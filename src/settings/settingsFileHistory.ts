@@ -114,7 +114,7 @@ export class SettingsFileHistory {
             }
             const base = this.fileWith(sharedSaves(savedByOf(merged), savedBy));
             if (!base) return null;
-            // A setting changed in both is left out: which of the two the arriving file's computer took isn't known.
+            // Of a setting changed in both, which of the two the arriving file's computer took isn't known.
             merged = mergeSettings(base, merged, file, 'unknown');
         }
         return merged;

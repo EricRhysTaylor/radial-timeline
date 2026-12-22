@@ -29,6 +29,7 @@ vi.mock('../tests/mocks/obsidian.ts', async importOriginal => {
 
 import RadialTimelinePlugin from './main';
 import { t } from './i18n';
+import type { SettingsFileHistory } from './settings/settingsFileHistory';
 import { SETTINGS_SNAPSHOT_FOLDER } from './settings/settingsSnapshots';
 
 const DATA = '.obsidian/plugins/radial-timeline/data.json';
@@ -445,6 +446,52 @@ describe('Sync brings another computer’s settings while this one saves', () =>
         expect(vault.read()).toMatchObject({ sceneOpenDestination: 'current', writingSessions: { active: { id: 's' } } });
     });
 
+    it.each([
+        ['cleared there and changed here', undefined, 'Europe/London', undefined],
+        ['changed there and cleared here', 'Europe/London', undefined, 'Europe/London'],
+    ])('takes the arriving side of a setting %s, with a copy', async (_what, there, here, stands) => {
+        const { vault, plugin } = await openVault();
+        plugin.settings.books[0].homeTimeZone = 'America/New_York';
+        await plugin.saveSettings();
+        const from = vault.read();
+        const set = (book: { homeTimeZone?: string }, zone: string | undefined) => { if (zone) book.homeTimeZone = zone; else delete book.homeTimeZone; };
+        set(plugin.settings.books[0], here);
+        await plugin.saveSettings();
+        await vault.syncBrings(data => { set(data.books[0], there); }, { from });
+        await plugin.onExternalSettingsChange();
+        await plugin.saveSettings();
+        expect(vault.read().books[0].homeTimeZone).toBe(stands);
+        expect(plugin.settings.books[0].homeTimeZone).toBe(stands);
+        expect(notices).toEqual([t('ui.main.settingsChangedElsewhere')]);
+        expect(syncCopies(vault).map(copy => copy.books[0].homeTimeZone)).toEqual([here]);
+    });
+
+    it.each([['desktop', 'laptop'], ['laptop', 'desktop']])('takes the arriving order of books each added, after their files crossed twice: the %s here', async (here, there) => {
+        const start = () => ({ ...twoBooks(), savedBy: { [here]: 1, [there]: 1 } });
+        const [vaultHere, vaultThere] = [makeVault(start()), makeVault(start())];
+        const [plugin, other] = [makePlugin(vaultHere, {}, here), makePlugin(vaultThere, {}, there)];
+        await plugin.loadSettings();
+        await other.loadSettings();
+        plugin.settings.books.push({ id: 'x', title: 'X', sourceFolder: 'X' });
+        other.settings.books.push({ id: 'y', title: 'Y', sourceFolder: 'Y' });
+        await plugin.saveSettings();
+        await other.saveSettings();
+        const [fromHere, fromThere] = [vaultHere, vaultThere].map(vault => vault.files.get(DATA)!);
+        vaultHere.files.set(DATA, fromThere);
+        vaultThere.files.set(DATA, fromHere);
+        await plugin.onExternalSettingsChange();
+        await other.onExternalSettingsChange();
+        // Each kept its own and saved the two together.
+        expect(titles(vaultHere.read())).toEqual(['First', 'Second', 'Y', 'X']);
+        expect(titles(vaultThere.read())).toEqual(['First', 'Second', 'X', 'Y']);
+        notices.length = 0;
+        vaultHere.files.set(DATA, vaultThere.files.get(DATA)!);
+        await plugin.onExternalSettingsChange();
+        expect(titles(vaultHere.read())).toEqual(['First', 'Second', 'X', 'Y']);
+        expect(notices).toEqual([t('ui.main.settingsChangedElsewhere')]);
+        expect(syncCopies(vaultHere).map(titles)).toContainEqual(['First', 'Second', 'Y', 'X']);
+    });
+
     it.each([['desktop', 'laptop'], ['laptop', 'desktop']])('takes the arriving order of books both moved, also after their files crossed: the %s here', async (here, there) => {
         const three = () => ({ ...twoBooks(), books: [...twoBooks().books, { id: 'book-3', title: 'Third', sourceFolder: 'Third' }], savedBy: { [here]: 1, [there]: 1 } });
         const [vaultHere, vaultThere] = [makeVault(three()), makeVault(three())];
@@ -751,10 +798,10 @@ describe('two computers, with Sync bringing files late, out of step and unannoun
                 return { name, vault, plugin: makePlugin(vault, {}, name), uploads: [] as string[], last: '' };
             });
             for (const side of sides) await side.plugin.loadSettings();
-            // Each changes its own book's title and its own setting, and adds books of its own.
+            // Each changes its own book's title, sets and clears its time zone, and adds books of its own.
             const mine = [
-                { title: '', shared: '', added: [] as string[], removed: [] as string[] },
-                { title: '', shared: '', added: [] as string[], removed: [] as string[] },
+                { title: '', shared: '', zone: undefined as string | undefined, added: [] as string[], removed: [] as string[] },
+                { title: '', shared: '', zone: undefined as string | undefined, added: [] as string[], removed: [] as string[] },
             ];
             let words = 0;
             const story: string[] = [];
@@ -796,6 +843,11 @@ describe('two computers, with Sync bringing files late, out of step and unannoun
                     const now = new Date(Date.UTC(2026, 11, 21, 9, step)).toISOString();
                     if (i === 0) plugin.settings.writingSessions!.active = { id: 's', startedAt: now, lastActivityAt: now, typedWords: ++words } as never; // SAFE: only these are read
                     else if (active) active.lastSeenAt = now;
+                } else if (action === 8) {
+                    const book = plugin.settings.books.find(({ id }) => id === `book-${i + 1}`)!;
+                    mine[i].zone = mine[i].zone ? undefined : 'Europe/London';
+                    if (mine[i].zone) book.homeTimeZone = mine[i].zone;
+                    else delete book.homeTimeZone;
                 } else if (action === 7) {
                     plugin.settings.books.unshift(plugin.settings.books.pop()!);
                 } else if (action === 6) {
@@ -822,8 +874,9 @@ describe('two computers, with Sync bringing files late, out of step and unannoun
             await catchUp();
             const told = `seed ${seed}: ${story.join('; ')}`;
             for (const { vault } of sides) {
-                const { books } = vault.read() as { books: Array<{ id: string; title: string }> };
+                const { books } = vault.read() as { books: Array<{ id: string; title: string; homeTimeZone?: string }> };
                 for (const i of [0, 1]) {
+                    expect(books.find(book => book.id === `book-${i + 1}`)?.homeTimeZone, told).toBe(mine[i].zone);
                     if (mine[i].title) expect(books.find(book => book.id === `book-${i + 1}`)?.title, told).toBe(mine[i].title);
                     const ids = books.map(book => book.id);
                     expect(ids, told).toEqual(expect.arrayContaining(mine[i].added));
@@ -1035,25 +1088,28 @@ describe('an old field that moves to secret storage', () => {
     describe.each([['a Mac', false], ['an iPad', true]])('for a Local server, on %s', (_device, iPad) => {
         const [ITS_OWN, ANOTHER] = ['http://localhost:1111', 'http://localhost:2222'];
         /** A key that waits here for ITS_OWN, as an older version left it, and an earlier file and copy that name `earlier`. */
-        async function waiting(earlier: string) {
+        async function waiting(earlier: string, oneLaunch = false) {
             const saved: Record<string, string> = {};
             const { vault, plugin: before } = await openVault();
             before.settings.aiSettings!.localLlm.baseUrl = earlier;
             await before.saveSettings();
-            const [file, copy] = [vault.files.get(DATA)!, await before.backUpSettingsNow()];
+            const copy = await before.backUpSettingsNow();
             // Opened once more, so that no older format is left for the next launch to tidy and save.
             await makePlugin(vault).loadSettings();
+            const file = vault.files.get(DATA)!;
+            Platform.isMobile = iPad;
+            const plugin = makePlugin(vault);
+            if (oneLaunch) await plugin.loadSettings();
             await vault.syncBrings(data => {
                 data.aiSettings.localLlm.baseUrl = ITS_OWN;
                 data.localApiKey = 'old-value';
                 data.sceneOpenDestination = 'current';
             });
-            Platform.isMobile = iPad;
-            const plugin = makePlugin(vault);
-            await plugin.loadSettings();
+            if (oneLaunch) await plugin.onExternalSettingsChange();
+            else await plugin.loadSettings();
             expect(vault.read()).toMatchObject({ localApiKey: 'old-value' });
-            // The iPad saves nothing at launch, so its file doesn't say yet for which server the key is.
-            if (iPad) expect(vault.read()).not.toHaveProperty('localApiKeyServer');
+            // Nothing is saved for an arriving file, or at launch on the iPad, so the file doesn't say yet for which server the key is.
+            if (iPad || oneLaunch) expect(vault.read()).not.toHaveProperty('localApiKeyServer');
             notices.length = 0;
             return { vault, plugin, saved, file, copy };
         }
@@ -1067,11 +1123,16 @@ describe('an old field that moves to secret storage', () => {
         }
 
         describe.each([
-            ['Restore settings', (async ({ plugin, copy }) => { await plugin.restoreSettingsSnapshot(copy); })],
-            ['an earlier data.json put back', (async ({ plugin, vault, file }) => { vault.files.set(DATA, file); await plugin.onExternalSettingsChange(); })],
-        ] as Array<[string, (setup: Awaited<ReturnType<typeof waiting>>) => Promise<void>]>)('through %s', (_way, bringBack) => {
+            ['Restore settings', false, (async ({ plugin, copy }) => { await plugin.restoreSettingsSnapshot(copy); })],
+            ['an earlier data.json put back', true, (async ({ plugin, vault, file }) => {
+                const { settingsFileHistory } = plugin as unknown as { settingsFileHistory: SettingsFileHistory }; // SAFE: only to see that this is the way through it
+                expect(settingsFileHistory.held(JSON.stringify(JSON.parse(file)))).toBe(true);
+                vault.files.set(DATA, file);
+                await plugin.onExternalSettingsChange();
+            })],
+        ] as Array<[string, boolean, (setup: Awaited<ReturnType<typeof waiting>>) => Promise<void>]>)('through %s', (_way, oneLaunch, bringBack) => {
             it.each([['goes with its own server', ITS_OWN, ['old-value']], ['never goes to another server', ANOTHER, []]])('%s', async (_what, earlier, stored) => {
-                const setup = await waiting(earlier);
+                const setup = await waiting(earlier, oneLaunch);
                 await bringBack(setup);
                 expect(setup.vault.read()).toMatchObject({ sceneOpenDestination: 'beside', aiSettings: { localLlm: { baseUrl: earlier } } });
                 expect(await relaunch(setup.vault, setup.saved)).toEqual(stored);

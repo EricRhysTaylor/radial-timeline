@@ -39,16 +39,16 @@ export interface MigrationResult {
     retiredPinSwap?: { from: string; to: string; toLabel: string };
 }
 
+/** Where versions before secret storage kept each provider's key. */
+export const LEGACY_KEY_FIELDS = ['openaiApiKey', 'anthropicApiKey', 'geminiApiKey', 'localApiKey'] as const;
+
 export const LEGACY_AI_SETTING_FIELDS = [
-    'openaiApiKey',
-    'anthropicApiKey',
+    ...LEGACY_KEY_FIELDS,
     'anthropicModelId',
-    'geminiApiKey',
     'geminiModelId',
     'defaultAiProvider',
     'localBaseUrl',
     'localModelId',
-    'localApiKey',
     'localLlmInstructions',
     'openaiModelId',
     'aiContextTemplates',
@@ -113,23 +113,24 @@ function normalizeRoleTemplates(rawTemplates: unknown): AIRoleTemplate[] {
     return normalized.length ? normalized : cloneBuiltInRoleTemplates();
 }
 
+const holdsText = (value: unknown): boolean => typeof value === 'string' && value.trim().length > 0;
+
+/**
+ * Remove the AI fields older versions wrote. A key field that still holds a
+ * value stays: migrateLegacyKeysToSecretStorage empties it once its value is
+ * in secret storage, and until then this is the only place that has it.
+ */
 export function stripLegacyAiSettings(settings: RadialTimelineSettings): void {
     const target = settings as unknown as Record<string, unknown>;
-    LEGACY_AI_SETTING_FIELDS.forEach(field => {
-        if (field in target) {
-            delete target[field];
-        }
-    });
+    const waiting = new Set<string>(LEGACY_KEY_FIELDS.filter(field => holdsText(target[field])));
+    for (const field of LEGACY_AI_SETTING_FIELDS) {
+        if (!waiting.has(field)) delete target[field];
+    }
 }
 
 export function hasLegacyAiKeys(settings: RadialTimelineSettings): boolean {
     const legacy = readLegacy(settings);
-    return [
-        legacy.openaiApiKey,
-        legacy.anthropicApiKey,
-        legacy.geminiApiKey,
-        legacy.localApiKey
-    ].some(value => typeof value === 'string' && value.trim().length > 0);
+    return LEGACY_KEY_FIELDS.some(field => holdsText(legacy[field]));
 }
 
 /**

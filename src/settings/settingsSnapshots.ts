@@ -40,6 +40,7 @@
 import { normalizePath } from 'obsidian';
 import { t } from '../i18n';
 import { looksLikeRawApiKey } from '../ai/credentials/rawKeyShape';
+import { LEGACY_KEY_FIELDS } from '../ai/settings/migrateAiSettings';
 import { systemFolderPath } from '../utils/systemFolder';
 import { sameAuthorSettings } from './externalSettingsChange';
 
@@ -50,7 +51,7 @@ import { sameAuthorSettings } from './externalSettingsChange';
 // (KEPT_ON_RESTORE), so a copy of them would never be used.
 function snapshotData(data: Record<string, unknown>): Record<string, unknown> {
     const copy = { ...data };
-    for (const key of ['openaiApiKey', 'anthropicApiKey', 'geminiApiKey', 'localApiKey', ...KEPT_ON_RESTORE]) delete copy[key];
+    for (const key of KEPT_ON_RESTORE) delete copy[key];
     const ai = copy.aiSettings;
     if (ai && typeof ai === 'object' && 'credentials' in ai) {
         const credentials: Record<string, string> = {};
@@ -80,8 +81,8 @@ export const SYNC_SNAPSHOT_DAYS = 7;
 /** The most of those copies kept, however recent: about 3 MB at a typical settings file's 60 KB. */
 export const SYNC_SNAPSHOTS_MAX = 50;
 
-/** Kept as they are now when a copy is restored. */
-export const KEPT_ON_RESTORE = ['communityShare', 'writingSessions'] as const;
+/** Kept as they are now when a copy is restored, and left out of every copy. */
+export const KEPT_ON_RESTORE = ['communityShare', 'writingSessions', ...LEGACY_KEY_FIELDS] as const;
 
 export type SettingsSnapshotKind = 'daily' | 'by-hand' | 'before-restore' | 'before-sync';
 
@@ -265,7 +266,7 @@ export async function readSnapshot(files: SnapshotFiles, path: string): Promise<
     return snapshotData(parsed as Record<string, unknown>); // SAFE: validated settings object above
 }
 
-/** The copy's settings, with this vault's current Community settings and writing sessions in place. */
+/** The copy's settings, with what a restore keeps (KEPT_ON_RESTORE) as `current` has it. */
 export function restoredSettings(snapshot: Record<string, unknown>, current: Record<string, unknown>): Record<string, unknown> {
     const restored = snapshotData(snapshot);
     for (const key of KEPT_ON_RESTORE) {

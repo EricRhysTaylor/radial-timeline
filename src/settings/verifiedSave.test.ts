@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { saveSettingsVerified } from './verifiedSave';
+import { saveSettingsVerified, writeOverKnownSettings } from './verifiedSave';
 
 describe('durable settings save', () => {
     it('rejects an Obsidian save that resolves without changing disk', async () => {
@@ -20,9 +19,45 @@ describe('durable settings save', () => {
         expect(read).not.toHaveBeenCalled();
         await expect(saveSettingsVerified({}, async () => undefined, async () => { throw new Error('read denied'); })).rejects.toThrow('read denied');
     });
-    it('verifies the shared plugin save boundary, not just one Publish caller', () => {
-        const source = readFileSync(new URL('../main.ts', import.meta.url), 'utf8');
-        expect(source).toContain('await saveSettingsVerified(persistedSettings');
-        expect(source).toContain('this.app.vault.adapter.read(this.getSettingsFilePath())'); // SAFE: source wiring assertion, no adapter access.
+});
+
+describe('writing over data.json only when it is the file this computer knows', () => {
+    /** One file behind a `process` like Obsidian's; `texts` are what each look at it finds. */
+    function fileHolding(...texts: string[]) {
+        const file = { text: texts[0], looks: 0 };
+        return {
+            file,
+            process: async (change: (current: string) => string) => {
+                file.text = change(texts[Math.min(file.looks++, texts.length - 1)]);
+                return file.text;
+            },
+        };
+    }
+    const known = (data: Record<string, unknown>) => data.mine === true;
+    const wait = vi.fn(async () => undefined);
+
+    it('writes over the file it knows', async () => {
+        const { file, process } = fileHolding('{"mine":true}');
+        expect(await writeOverKnownSettings('new', process, known, wait)).toBeNull();
+        expect(file.text).toBe('new');
+    });
+    it('hands back another computer’s settings and leaves the file as it is', async () => {
+        const { file, process } = fileHolding('{"mine":false}');
+        expect(await writeOverKnownSettings('new', process, known, wait)).toEqual({ mine: false });
+        expect(file.text).toBe('{"mine":false}');
+    });
+    it('waits for a file that is cut short, then sees whose it is', async () => {
+        const { file, process } = fileHolding('{"mi', '', '{"mine":false}');
+        expect(await writeOverKnownSettings('new', process, known, wait)).toEqual({ mine: false });
+        expect(file.looks).toBe(3);
+        expect(file.text).toBe('{"mine":false}');
+    });
+    it('writes over a file that stays damaged', async () => {
+        const { file, process } = fileHolding('{"mi');
+        expect(await writeOverKnownSettings('new', process, known, wait)).toBeNull();
+        expect(file.text).toBe('new');
+    });
+    it('passes on a write that fails', async () => {
+        await expect(writeOverKnownSettings('new', async () => { throw new Error('disk full'); }, known, wait)).rejects.toThrow('disk full');
     });
 });

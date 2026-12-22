@@ -71,7 +71,8 @@ import { addTimeZoneToSceneTemplateOnce } from './migrations/sceneTimeZoneTempla
 import { keepDeskLampsOffFromSwitch } from './migrations/deskLampsOff';
 import { ensureBeatInThisBookTemplateField } from './utils/beatsTemplates';
 import { SettingsService } from './services/SettingsService';
-import { saveSettingsVerified } from './settings/verifiedSave';
+import { parseSettingsText, saveSettingsVerified, writeOverKnownSettings, type PersistedSettingsRead } from './settings/verifiedSave';
+import { mergeSettings } from './settings/settingsMerge';
 import { DEFAULT_SETTINGS } from './settings/defaults';
 import { normalizeReadability } from './utils/readability';
 import { migrateSceneTemplates } from './utils/yamlTemplateNormalize';
@@ -160,6 +161,11 @@ function ensureButtonComponentCompatibility(): void {
     };
 }
 
+/** A copy that shares nothing with the settings in memory. */
+function plainCopy(settings: unknown): Record<string, unknown> {
+    return JSON.parse(JSON.stringify(settings)) as Record<string, unknown>; // SAFE: settings are plain JSON
+}
+
 function isWordCharacter(value: string): boolean {
     return WORD_START_PATTERN.test(value);
 }
@@ -178,15 +184,6 @@ function countTypedWordStarts(previousChar: string, inserted: string): number {
 // Search highlighting is centralized in TimeLineView.addHighlightRectangles() after SVG render.
 
 export type { GetSceneDataOptions } from './services/SceneDataService';
-
-/**
- * The three genuinely different states of the plugin's data.json, kept apart
- * so "the file is damaged" can never be mistaken for "the file is not there".
- */
-type PersistedSettingsRead =
-    | { kind: 'absent' }
-    | { kind: 'loaded'; data: Record<string, unknown> }
-    | { kind: 'unreadable'; error: unknown };
 
 /** Settings keys with no reader left. loadSettings deletes them from the persisted file. */
 const FINISHED_DEPRECATION_KEYS = [
@@ -295,6 +292,10 @@ export default class RadialTimelinePlugin extends Plugin {
     // a save waits until it is in, then runs once.
     private settingsReloading = false;
     private saveDeferredByReload = false;
+    /** The same hold while a save takes in a file it found on disk (takeInFoundSettings). */
+    private saveTakingInFile = false;
+    /** An arriving data.json that would not load. The author was told a change made here replaces it, so a save may. */
+    private unloadableJson: string | null = null;
     /** The arriving data.json being taken in, so a second one waits for it. */
     private externalSettingsChange: Promise<void> | null = null;
     /** The day this session took, or tried, today's daily copy of data.json (settings/settingsSnapshots.ts). */
@@ -304,6 +305,8 @@ export default class RadialTimelinePlugin extends Plugin {
     // saves (rapid toggling against a read-only vault or a full disk) must
     // produce one Notice, not one per attempt.
     private static readonly SAVE_FAILURE_NOTICE_WINDOW_MS = 60_000;
+    /** How many arriving files one save takes in before it gives up and says so. */
+    private static readonly SAVE_MERGE_TRIES = 5;
     private lastSaveFailureNoticeAt = 0;
 
     // Services
@@ -1118,19 +1121,7 @@ export default class RadialTimelinePlugin extends Plugin {
         } catch (error) {
             return { kind: 'unreadable', error };
         }
-        // A zero-byte or whitespace-only file carries no settings to lose, so
-        // it is treated as a fresh install rather than a blocked state.
-        if (raw.trim().length === 0) return { kind: 'absent' };
-        let parsed: unknown;
-        try {
-            parsed = JSON.parse(raw);
-        } catch (error) {
-            return { kind: 'unreadable', error };
-        }
-        if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-            return { kind: 'unreadable', error: new Error('data.json does not contain a JSON object.') };
-        }
-        return { kind: 'loaded', data: parsed as Record<string, unknown> };
+        return parseSettingsText(raw);
     }
 
     /**
@@ -1385,7 +1376,8 @@ export default class RadialTimelinePlugin extends Plugin {
             this.settings.aiSettings.upgradedBannerPending = true;
         }
 
-        if (needsLegacyKeyMigration(this)) {
+        // Not on iPad or iPhone: AI is off there, and the keys belong on the Mac or PC that uses them.
+        if (hasDesktopFeatures() && needsLegacyKeyMigration(this)) {
             const keyMigration = await migrateLegacyKeysToSecretStorage(this);
             if (keyMigration.warnings.length) {
                 const canonical = this.settings.aiSettings ?? buildDefaultAiSettings();
@@ -1784,10 +1776,7 @@ export default class RadialTimelinePlugin extends Plugin {
                     if (latest.kind === 'loaded' && isSameAsLastPersisted(persistedJson(read.data), latest.data)) return;
                     this.saveDeferredByReload = false;
                     if (applied) {
-                        const rollback = restoredSettings(read.data, {
-                            communityShare: this.settings.communityShare,
-                            writingSessions: this.settings.writingSessions,
-                        });
+                        const rollback = restoredSettings(read.data, plainCopy(this.settings));
                         await this.loadSettingsFromAnotherComputer({ kind: 'loaded', data: rollback }, 'restore');
                         this.lastPersistedJson = persistedJson(read.data);
                     }
@@ -1798,18 +1787,15 @@ export default class RadialTimelinePlugin extends Plugin {
                 await guard(false);
                 // Kept as they are in memory, not in data.json: a running writing session saves its words only
                 // every 30 seconds.
-                const current = JSON.parse(JSON.stringify({
-                    communityShare: this.settings.communityShare,
-                    writingSessions: this.settings.writingSessions,
-                })) as Record<string, unknown>; // SAFE: a plain copy of two settings objects
-                await this.loadSettingsFromAnotherComputer({ kind: 'loaded', data: restoredSettings(snapshot, current) }, 'restore');
+                await this.loadSettingsFromAnotherComputer({ kind: 'loaded', data: restoredSettings(snapshot, plainCopy(this.settings)) }, 'restore');
                 await guard(true);
                 loaded = true;
+                // The copy is only in memory: data.json still holds what was read above, and the save replaces that.
+                this.lastPersistedJson = persistedJson(read.data);
                 this.settingsReloading = false;
                 this.saveDeferredByReload = false;
                 // Keep callbacks queued until the verified write finishes.
                 saved = await this.saveSettings().then(() => true, () => false); // SAFE: notifySaveFailure explains the failure
-                if (!saved) this.lastPersistedJson = persistedJson(read.data);
             } finally {
                 this.settingsReloading = false;
                 const deferred = this.saveDeferredByReload;
@@ -1907,34 +1893,47 @@ export default class RadialTimelinePlugin extends Plugin {
      * already holds (same object), keeping this computer's own view (its
      * timeline mode and book). When a setting the author would notice changed,
      * redraw what shows them and say so in a short Notice; send stamps and sync
-     * times load quietly. Runs while saves are held (takeExternalSettings): a
-     * save asked for meanwhile runs once the new settings are in.
+     * times load quietly. Runs while saves are held (takeExternalSettings,
+     * takeInFoundSettings): a save asked for meanwhile runs once the new
+     * settings are in.
+     *
+     * A change made here that is not in data.json yet is kept beside the other
+     * computer's (settings/settingsMerge.ts). A restore replaces everything.
+     * Returns false when the file could not be loaded; the author has been told.
      */
     private async loadSettingsFromAnotherComputer(
         read: { kind: 'loaded'; data: Record<string, unknown> },
         source: 'another-computer' | 'restore' = 'another-computer'
-    ): Promise<void> {
+    ): Promise<boolean> {
         const live = this.settings;
         const ownPersisted = this.lastPersistedJson;
         const ownAiChoice = this.desktopAiChoice;
         const noticeable = source === 'restore' || changesAuthorSettings(ownPersisted, read.data);
-        // Sync has already written the other computer's file over this one's. What this computer last wrote is the
-        // file as it was: a copy before sync keeps it, in case the other computer's file is the older one. The daily
+        // Sync has already written the other computer's file over this one's. A copy before sync keeps this computer's
+        // settings, in case the other computer's file is the older one or both changed the same setting. The daily
         // copy can't: it holds only the settings from before the day's first change.
         if (source === 'another-computer' && noticeable && ownPersisted !== null) {
-            await this.snapshotSettingsBeforeSync(JSON.parse(ownPersisted) as Record<string, unknown>); // SAFE: persistedJson wrote this text from the settings object
+            await this.snapshotSettingsBeforeSync(this.settingsForFile());
         }
+        const base = ownPersisted === null ? null : plainCopy(JSON.parse(ownPersisted));
+        const arriving = source === 'restore' ? read.data : mergeSettings(base, plainCopy(this.settingsForFile()), read.data);
+        const liveBefore = JSON.stringify(live);
         try {
-            const incoming = withViewStateOf(live, read.data);
+            const incoming = withViewStateOf(live, arriving);
             // A stale view folder would otherwise seed a new book in an empty restore.
             if (source === 'restore' && Array.isArray(read.data.books) && !read.data.books.length) {
                 incoming.sourcePath = '';
                 delete incoming.activeBookId;
             }
             await this.loadSettings({ kind: 'loaded', data: incoming });
-            // What this computer last read is the other computer's file, as it arrived.
-            this.lastPersistedJson = persistedJson(read.data);
-            this.settings = replaceSettingsInPlace(live, this.settings);
+            // What this computer last read is the other computer's file, as it arrived. A restored copy is not in
+            // data.json yet.
+            this.lastPersistedJson = source === 'restore' ? ownPersisted : persistedJson(read.data);
+            // A setting changed here while the file loaded is still only in the old object.
+            const loaded = JSON.stringify(live) === liveBefore
+                ? this.settings
+                : mergeSettings(plainCopy(JSON.parse(liveBefore)), plainCopy(live), plainCopy(this.settings));
+            this.settings = replaceSettingsInPlace(live, loaded as unknown as RadialTimelineSettings); // SAFE: a merge of two settings objects
         } catch (error) {
             // A half-loaded object must not be saved over the other computer's file.
             this.settings = live;
@@ -1944,24 +1943,26 @@ export default class RadialTimelinePlugin extends Plugin {
             // saved (restoreSettingsSnapshot).
             if (source === 'restore') throw error;
             this.saveDeferredByReload = false;
+            this.unloadableJson = persistedJson(read.data);
             console.error('[Radial Timeline] Could not load settings changed on another computer:', error);
             new Notice(t('ui.main.settingsChangedElsewhereFailed'), 0);
-            return;
+            return false;
         }
         this.communityMailbox?.settingsChanged();
         this.deskLamps?.settingsChanged();
         this.aiActivityStatusBar?.settingsChanged();
-        if (!noticeable) return;
+        if (!noticeable) return true;
         this.searchState.options = readTimelineSearchSettings(this.settings.timelineSearch);
         this.setCSSColorVariables();
         this.sceneTimeHeader?.settingsChanged();
         this.refreshTimelineIfNeeded(null);
         this.settingsTab?.redrawIfOpen();
         if (source === 'another-computer') new Notice(t('ui.main.settingsChangedElsewhere'), 8000);
+        return true;
     }
 
     async saveSettings(): Promise<void> {
-        if (this.settingsReloading) {
+        if (this.settingsReloading || this.saveTakingInFile) {
             this.saveDeferredByReload = true;
             return;
         }
@@ -2042,37 +2043,89 @@ export default class RadialTimelinePlugin extends Plugin {
         );
     }
 
-    private async performSave(): Promise<void> {
+    /** The settings in memory, as data.json holds them. */
+    private settingsForFile(): Record<string, unknown> {
         this.syncGossamerRunFilterSettings();
         this.syncLegacySourcePathFromActiveBook();
         this.syncPublishingModelState();
         recordBookNarrations(this.settings);
         stripLegacyAiSettings(this.settings);
-        if (__RT_DEV__) {
-            try {
-                const serialized = JSON.stringify(this.settings);
-                const match = detectPlaintextCredentialPattern(serialized);
-                if (match) {
-                    console.error(
-                        `[AI][credentials] Plaintext credential detected in settings serialization: ${match}. `
-                        + 'Use saved keys and clear older key fields.'
-                    );
-                }
-            } catch (error) {
-                console.error('[AI][credentials] Failed to run plaintext credential scan.', error);
-            }
-        }
         // Inquiry sessions live in the vault sidecar (single source of truth),
         // never in data.json. Strip the in-memory mirror before writing so the
         // brief store has exactly one persisted home.
         const persistedSettings = { ...this.settings };
         delete persistedSettings.inquirySessionCache;
         if (!hasDesktopFeatures() && this.desktopAiChoice !== undefined) persistedSettings.enableAiSceneAnalysis = this.desktopAiChoice;
+        return persistedSettings;
+    }
+
+    /**
+     * Write the settings to data.json. A file Sync brought since this computer
+     * last wrote or loaded it is taken in first, then the two are written
+     * together, so neither side's change is lost.
+     */
+    private async performSave(): Promise<void> {
         // The first save of the day keeps a copy of the file it is about to replace.
         await this.snapshotSettingsIfDue();
-        await saveSettingsVerified(persistedSettings, data => this.saveData(data),
-            () => this.app.vault.adapter.read(this.getSettingsFilePath())); // SAFE: verify only this plugin's own settings file; Obsidian saveData suppresses write errors.
-        this.lastPersistedJson = persistedJson(persistedSettings);
+        for (let tries = 0; tries < RadialTimelinePlugin.SAVE_MERGE_TRIES; tries++) {
+            const found = await this.writeSettingsFile(this.settingsForFile());
+            if (!found) return;
+            await this.takeInFoundSettings(found);
+        }
+        throw new Error(t('ui.main.settingsWriteNotConfirmed'));
+    }
+
+    /** Returns null once data.json holds `settings`, or another computer's settings found there, left as they were. */
+    private async writeSettingsFile(settings: Record<string, unknown>): Promise<Record<string, unknown> | null> {
+        // The text is fixed before anything is awaited: a setting changed meanwhile goes in the next save.
+        const text = JSON.stringify(settings, null, 2);
+        const written = persistedJson(settings);
+        if (__RT_DEV__) {
+            const match = detectPlaintextCredentialPattern(written);
+            if (match) {
+                console.error(
+                    `[AI][credentials] Plaintext credential detected in settings serialization: ${match}. `
+                    + 'Use saved keys and clear older key fields.'
+                );
+            }
+        }
+        const path = this.getSettingsFilePath();
+        const adapter = this.app.vault.adapter; // SAFE: only this plugin's own settings file, which the Vault API can't reach
+        if (!(await adapter.exists(path))) {
+            await saveSettingsVerified(JSON.parse(text), data => this.saveData(data), () => adapter.read(path));
+            this.lastPersistedJson = written;
+            return null;
+        }
+        const found = await writeOverKnownSettings(
+            text,
+            change => adapter.process(path, change),
+            data => isSameAsLastPersisted(this.lastPersistedJson, data) || isSameAsLastPersisted(this.unloadableJson, data),
+            () => new Promise(resolve => window.setTimeout(resolve, 250)),
+        );
+        if (found) return found;
+        this.lastPersistedJson = written;
+        this.unloadableJson = null;
+        // Reading the file back tells Obsidian this write was ours, so it doesn't redraw Settings for it. It also
+        // marks a file Sync wrote just after as seen, so that one is taken in here.
+        const now = parseSettingsText(JSON.stringify(await this.loadData() ?? null));
+        if (now.kind === 'loaded' && !isSameAsLastPersisted(written, now.data)) await this.takeInFoundSettings(now.data);
+        return null;
+    }
+
+    /** Load the settings a save found in data.json. Another save asked for meanwhile follows this one. */
+    private async takeInFoundSettings(data: Record<string, unknown>): Promise<void> {
+        this.saveTakingInFile = true;
+        try {
+            // The author was told the file didn't load; saving now would replace it without their next change.
+            if (!(await this.loadSettingsFromAnotherComputer({ kind: 'loaded', data }))) throw new Error(t('ui.main.settingsWriteNotConfirmed'));
+        } finally {
+            this.saveTakingInFile = false;
+            // A reload in progress runs its own deferred save when it ends.
+            if (this.saveDeferredByReload && !this.settingsReloading) {
+                this.saveDeferredByReload = false;
+                this.saveRequested = true;
+            }
+        }
     }
 
     // Helper method to validate and remember folder paths

@@ -10,9 +10,9 @@
  * its own settings in memory, so its next save wrote over the other computer's
  * changes, and Sync carried that back. Now the plugin loads the arriving file.
  *
- * Nothing on this computer is lost by that: every change here is saved the
- * moment it is made, so what is in memory is what this computer last wrote.
- * (A change made on both computers at the same moment is Sync's to settle.)
+ * A change made here that is not in data.json yet is kept beside the other
+ * computer's (settingsMerge.ts). A save that finds another computer's file on
+ * disk does the same before it writes (main.ts, performSave).
  *
  * The settings are loaded into the same object the plugin already holds, so a
  * service that kept a reference to it (SceneDataService, ReleaseNotesService)
@@ -83,7 +83,7 @@ function removePath(value: unknown, path: readonly string[]): void {
 }
 
 /** JSON with every object's keys sorted, so two computers' files compare by content, not key order. */
-function canonicalJson(value: unknown): string {
+export function canonicalJson(value: unknown): string {
     return JSON.stringify(value, (_key, item: unknown) => item && typeof item === 'object' && !Array.isArray(item)
         ? Object.fromEntries(Object.entries(item as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) // SAFE: checked to be a plain object
         : item);

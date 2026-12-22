@@ -52,6 +52,11 @@ function makePlugin(files: Map<string, string>, folders: Set<string>, { gone = [
             return body;
         },
         write: async (path: string, body: string) => { files.set(path, body); afterWrite(path); },
+        process: async (path: string, change: (body: string) => string) => {
+            const next = change(files.get(path)!);
+            files.set(path, next);
+            return next;
+        },
         // The missing-settings check lists the vault root; the copies list their own folder.
         list: async (path: string) => ({ files: path === '/' ? [] : childrenOf(path), folders: [] }),
         mkdir: async (path: string) => { folders.add(path); },
@@ -86,6 +91,7 @@ function makePlugin(files: Map<string, string>, folders: Set<string>, { gone = [
     vi.spyOn(plugin, 'saveData').mockImplementation(async (data: unknown) => {
         files.set(DATA, JSON.stringify(data, null, 2));
     });
+    vi.spyOn(plugin, 'loadData').mockImplementation(async () => JSON.parse(files.get(DATA)!));
     return plugin;
 }
 

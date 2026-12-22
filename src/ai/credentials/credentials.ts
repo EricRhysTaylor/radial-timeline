@@ -135,7 +135,11 @@ export async function migrateLegacyKeysToSecretStorage(
             continue;
         }
 
-        const stored = await setSecret(plugin.app, secretId, legacy);
+        // A key already in secret storage is the one in use, so an older one never replaces it. A new one is read
+        // back before the old field is emptied.
+        const inUse = await getSecret(plugin.app, secretId);
+        const stored = inUse !== null
+            || (await setSecret(plugin.app, secretId, legacy) && await getSecret(plugin.app, secretId) === legacy);
         if (!stored) {
             result.warnings.push(`${provider} key could not be saved privately.`);
             result.skippedProviders.push(provider);

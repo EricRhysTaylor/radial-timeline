@@ -65,6 +65,13 @@ function makePlugin(files: Map<string, string>, folders: Set<string>, { realSave
             return body;
         },
         write: async (path: string, body: string) => { writes.push(path); files.set(path, body); },
+        // Obsidian writes nothing when the text comes back unchanged.
+        process: async (path: string, change: (body: string) => string) => {
+            const before = files.get(path)!;
+            const next = change(before);
+            if (next !== before) { writes.push(path); files.set(path, next); }
+            return next;
+        },
         list: async () => ({ files: [], folders: [] }),
         mkdir: async () => undefined,
     };
@@ -98,6 +105,7 @@ function makePlugin(files: Map<string, string>, folders: Set<string>, { realSave
             writes.push(DATA);
             files.set(DATA, JSON.stringify(data, null, 2));
         });
+        vi.spyOn(plugin, 'loadData').mockImplementation(async () => JSON.parse(files.get(DATA)!));
         return { plugin, writes, redraws };
     }
     // The save path under test is saveSettings' hold; what a real save writes is not.

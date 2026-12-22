@@ -853,8 +853,8 @@ export default class RadialTimelinePlugin extends Plugin {
         this.aiActivityStatusBar = new AiActivityStatusBar(this, this.aiActivity);
         this.aiActivityStatusBar.load();
         this.themeService = new ThemeService(this);
-        // Popout windows have their own document — apply RT CSS variables as each opens.
-        this.registerEvent(this.app.workspace.on('window-open', (win) => this.themeService.applyCssVariablesToDocument(win.doc)));
+        // Before any view is registered: a timeline tab that is already open draws as soon as its view is.
+        this.themeService.register();
         // A view moved to its own window keeps the elements it had, so nothing writes hover help there: start it now.
         this.registerEvent(this.app.workspace.on('window-open', (win) => listenForHoverHelp(win.doc)));
         this.registerEvent(this.app.workspace.on('window-close', (win) => stopHoverHelpForDocument(win.doc)));

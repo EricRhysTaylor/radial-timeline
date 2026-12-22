@@ -11,6 +11,17 @@ export function subplotPaletteColors(subplotColors: readonly string[]): string[]
 export class ThemeService {
     constructor(private plugin: RadialTimelinePlugin) { }
 
+    /**
+     * Color the main window now, and each pop-out window as it opens. Runs while the plugin loads, so the first
+     * timeline drawn has the author's colors: Obsidian adds styles.css only after the plugin has loaded, and
+     * opens the workspace's tabs before the layout is ready.
+     */
+    register(): void {
+        const { workspace } = this.plugin.app;
+        this.applyCssVariablesToDocument(workspace.containerEl.ownerDocument);
+        this.plugin.registerEvent(workspace.on('window-open', (win) => this.applyCssVariablesToDocument(win.doc)));
+    }
+
     /** Apply RT CSS variables to the main window and every open popout window. */
     applyCssVariables(): void {
         getOpenDocuments(this.plugin.app.workspace).forEach((doc) => this.applyCssVariablesToDocument(doc));

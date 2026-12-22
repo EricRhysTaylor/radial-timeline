@@ -90,6 +90,13 @@ export interface ModelInfo {
          */
         thinkingAlwaysOn?: boolean;
         /**
+         * The provider serves this model only to organizations that keep data
+         * for 30 days (Anthropic Covered Models: Opus 5.6 and Fable 5.2). One
+         * with zero data retention gets a 400 on every request. Default
+         * (absent) is false.
+         */
+        requires30DayRetention?: boolean;
+        /**
          * Thinking runs by default when the `thinking` field is omitted
          * (Claude Haiku 5.5). Unlike `thinkingAlwaysOn`, thinking IS
          * configurable: `thinking:{type:'disabled'}` is accepted at effort

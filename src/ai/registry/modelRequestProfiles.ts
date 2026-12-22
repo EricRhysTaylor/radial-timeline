@@ -20,6 +20,8 @@ export interface ModelRequestProfile {
      * structured output uses output_config.format instead of a forced tool.
      */
     thinkingAlwaysOn?: boolean;
+    /** Served only to organizations with 30-day data retention (Anthropic Covered Models). */
+    requires30DayRetention?: boolean;
     /**
      * Thinking defaults ON when the `thinking` field is omitted (Claude
      * Haiku 5.5) but remains configurable — the adapter emits an explicit
@@ -93,6 +95,7 @@ function constraintsToProfileOverride(constraints: ModelInfo['constraints']): Pa
     if (constraints.preferredOpenAiEndpoint !== undefined) override.preferredOpenAiEndpoint = constraints.preferredOpenAiEndpoint;
     if (constraints.supportsAdaptiveThinking !== undefined) override.supportsAdaptiveThinking = constraints.supportsAdaptiveThinking;
     if (constraints.thinkingAlwaysOn !== undefined) override.thinkingAlwaysOn = constraints.thinkingAlwaysOn;
+    if (constraints.requires30DayRetention !== undefined) override.requires30DayRetention = constraints.requires30DayRetention;
     if (constraints.thinkingDefaultsOn !== undefined) override.thinkingDefaultsOn = constraints.thinkingDefaultsOn;
     if (constraints.supportsExplicitCache !== undefined) override.supportsExplicitCache = constraints.supportsExplicitCache;
     if (constraints.supportsCacheWriteOptOut !== undefined) override.supportsCacheWriteOptOut = constraints.supportsCacheWriteOptOut;
@@ -170,6 +173,17 @@ export function modelUsesAlwaysOnThinking(
     modelId?: string
 ): boolean {
     return getModelRequestProfile(provider, modelId).thinkingAlwaysOn === true;
+}
+
+/**
+ * Whether the provider refuses this model to organizations with zero data
+ * retention. Declared per-model via ModelInfo.constraints.requires30DayRetention.
+ */
+export function modelRequires30DayRetention(
+    provider: Exclude<AIProviderId, 'none'>,
+    modelId?: string
+): boolean {
+    return getModelRequestProfile(provider, modelId).requires30DayRetention === true;
 }
 
 /**

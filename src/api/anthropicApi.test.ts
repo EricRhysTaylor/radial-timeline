@@ -186,6 +186,19 @@ describe('Claude Fable 5 always-on-thinking request shape', () => {
         expect(result.error).toContain('30-day data retention');
     });
 
+    it.each([['claude-opus-5-6', true], ['claude-opus-5-5', false], ['claude-sonnet-5-6', false]])('gives the retention hint only where the model needs 30-day retention: %s', async (modelId, hinted) => {
+        mockedRequestUrl.mockResolvedValue({
+            status: 400,
+            text: '',
+            json: { type: 'error', error: { type: 'invalid_request_error', message: 'Your credit balance is too low.' } }
+        } as never);
+
+        const result = await callAnthropicApi('test-key', modelId, null, 'Hi', 4000, true);
+        expect(result.success).toBe(false);
+        expect(result.error?.includes('30-day data retention')).toBe(hinted);
+        expect(result.error?.includes('Claude Opus 5.5 works with zero data retention')).toBe(hinted);
+    });
+
     it('does NOT add the retention hint when the 400 names a concrete parameter problem', async () => {
         mockedRequestUrl.mockResolvedValue({
             status: 400,

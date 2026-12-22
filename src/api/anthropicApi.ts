@@ -7,7 +7,7 @@
 import { requestProvider, ProviderTransportError } from './providerTransport';
 import { warnLegacyAccess } from './legacyAccessGuard';
 import { splitAtCacheBreak } from '../ai/prompts/composeEnvelope';
-import { modelSupportsAdaptiveThinking, modelThinkingDefaultsOn, modelUsesAlwaysOnThinking } from '../ai/registry/modelRequestProfiles';
+import { modelRequires30DayRetention, modelSupportsAdaptiveThinking, modelThinkingDefaultsOn, modelUsesAlwaysOnThinking } from '../ai/registry/modelRequestProfiles';
 import type { AIRequestControl, AnthropicCacheTtl, EvidenceDocument } from '../ai/types';
 import { fnv1a32Hex } from '../utils/hash';
 
@@ -524,9 +524,9 @@ function looksLikeRequestParamError(message: string): boolean {
 
 function annotateAnthropic400(modelId: string, status: number, message: string): string {
   if (status !== 400) return message;
-  if (!modelUsesAlwaysOnThinking('anthropic', modelId)) return message;
+  if (!modelRequires30DayRetention('anthropic', modelId)) return message;
   if (looksLikeRequestParamError(message)) return message;
-  return `${message} — If your Anthropic organization is configured for zero data retention, ${modelId} returns 400 on every request regardless of payload: it requires 30-day data retention. Verify the organization's retention setting if the request itself looks correct.`;
+  return `${message} — If your Anthropic organization is configured for zero data retention, ${modelId} returns 400 on every request regardless of payload: it requires 30-day data retention. Verify the organization's retention setting if the request itself looks correct. Claude Opus 5.5 works with zero data retention.`;
 }
 
 function buildAnthropicBetaHeader(): string {

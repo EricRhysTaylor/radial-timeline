@@ -78,7 +78,8 @@ export const BUILTIN_MODELS: ModelInfo[] = [
             supportsTemperature: false,
             supportsTopP: false,
             supportsAdaptiveThinking: true,
-            thinkingAlwaysOn: true
+            thinkingAlwaysOn: true,
+            requires30DayRetention: true
         }
     },
     {
@@ -188,7 +189,8 @@ export const BUILTIN_MODELS: ModelInfo[] = [
             supportsTemperature: false,
             supportsTopP: false,
             supportsAdaptiveThinking: true,
-            thinkingAlwaysOn: true
+            thinkingAlwaysOn: true,
+            requires30DayRetention: true
         }
     },
     {

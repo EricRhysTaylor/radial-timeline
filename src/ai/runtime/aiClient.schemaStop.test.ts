@@ -48,11 +48,13 @@ const pulse: AIRunRequest = {
 
 const CUT_OFF = '{"grade":"A","notes":["Strong open';
 const WRONG_SHAPE = '{"grade":"A","notes":"Strong opening"}';
+// A matching object can be cut out of this text, but the provider says the answer failed.
+const RECOVERABLE = 'Draft: {"grade":"A","notes":["Strong opening"]} and then';
 
 describe.each(['claude-opus-5-6', 'claude-sonnet-5-6'])('stop_reason schema_enforcement_failed on %s', alias => {
     beforeEach(() => send.mockReset());
 
-    it.each([['cut-off JSON', CUT_OFF], ['JSON of the wrong shape', WRONG_SHAPE]])('asks once more after %s and uses the good answer', async (_name, bad) => {
+    it.each([['cut-off JSON', CUT_OFF], ['JSON of the wrong shape', WRONG_SHAPE], ['a failed answer with matching JSON inside', RECOVERABLE]])('asks once more after %s and uses the good answer', async (_name, bad) => {
         send.mockResolvedValueOnce(reply('schema_enforcement_failed', bad));
         send.mockResolvedValueOnce(reply('end_turn', '{"grade":"B","notes":["Clear"]}'));
         const result = await new AIClient(makePlugin(alias)).run(pulse);
@@ -61,8 +63,8 @@ describe.each(['claude-opus-5-6', 'claude-sonnet-5-6'])('stop_reason schema_enfo
         expect(JSON.parse(result.content ?? '')).toEqual({ grade: 'B', notes: ['Clear'] });
     });
 
-    it('is rejected as an invalid response when the second answer fails too', async () => {
-        send.mockResolvedValue(reply('schema_enforcement_failed', CUT_OFF));
+    it.each([['cut-off JSON', CUT_OFF], ['matching JSON inside a failed answer', RECOVERABLE]])('is rejected as an invalid response when the second answer fails too: %s', async (_name, bad) => {
+        send.mockResolvedValue(reply('schema_enforcement_failed', bad));
         const result = await new AIClient(makePlugin(alias)).run(pulse);
         expect(send).toHaveBeenCalledTimes(2);
         expect(result.aiStatus).toBe('rejected');

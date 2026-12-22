@@ -32,7 +32,8 @@
         "supportsTemperature": false,
         "supportsTopP": false,
         "supportsAdaptiveThinking": true,
-        "thinkingAlwaysOn": true
+        "thinkingAlwaysOn": true,
+        "requires30DayRetention": true
       }
     },
     {
@@ -100,7 +101,8 @@
         "supportsTemperature": false,
         "supportsTopP": false,
         "supportsAdaptiveThinking": true,
-        "thinkingAlwaysOn": true
+        "thinkingAlwaysOn": true,
+        "requires30DayRetention": true
       }
     },
     {

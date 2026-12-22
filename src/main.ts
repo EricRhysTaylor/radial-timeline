@@ -294,6 +294,8 @@ export default class RadialTimelinePlugin extends Plugin {
     // While another computer's data.json is being loaded (onExternalSettingsChange),
     // a save waits until it is in, then runs once.
     private settingsReloading = false;
+    /** A restored copy is loaded, but can still be stopped: nothing moves to secret storage, which can't be undone. */
+    private restoreUndecided = false;
     private saveDeferredByReload = false;
     /** The same hold while a save takes in a file it found on disk (takeInFoundSettings). */
     private saveTakingInFile = false;
@@ -1411,17 +1413,7 @@ export default class RadialTimelinePlugin extends Plugin {
             this.settings.aiSettings.upgradedBannerPending = true;
         }
 
-        // Not on iPad or iPhone: AI is off there, and the keys belong on the Mac or PC that uses them.
-        if (hasDesktopFeatures() && needsLegacyKeyMigration(this)) {
-            const keyMigration = await migrateLegacyKeysToSecretStorage(this);
-            if (keyMigration.warnings.length) {
-                const canonical = this.settings.aiSettings ?? buildDefaultAiSettings();
-                const prior = new Set(canonical.migrationWarnings || []);
-                keyMigration.warnings.forEach(warning => prior.add(warning));
-                canonical.migrationWarnings = Array.from(prior);
-                this.settings.aiSettings = canonical;
-            }
-        }
+        if (!this.restoreUndecided) await this.moveWaitingKeys();
         stripLegacyAiSettings(this.settings);
 
         if (typeof this.settings.lastSeenReleaseNotesVersion !== 'string') {
@@ -1820,17 +1812,21 @@ export default class RadialTimelinePlugin extends Plugin {
                         await this.loadSettingsFromAnotherComputer({ kind: 'loaded', data: rollback }, 'restore');
                         this.lastPersistedJson = persistedJson(read.data);
                     }
+                    this.restoreUndecided = false;
                     // The restore stops here, but a change this computer had saved, and the file lacks, is written again.
                     if (latest.kind === 'loaded') keptOwn = await this.loadSettingsFromAnotherComputer(latest, 'another-computer') === 'kept-own';
                     this.saveDeferredByReload = false;
                     throw new Error(t('ui.main.settingsRestoreChanged'));
                 };
                 await guard(false);
+                this.restoreUndecided = true;
                 // Kept as they are in memory, not in data.json: a running writing session saves its words only
                 // every 30 seconds.
                 await this.loadSettingsFromAnotherComputer({ kind: 'loaded', data: restoredSettings(snapshot, plainCopy(this.settings)) }, 'restore');
                 await guard(true);
+                this.restoreUndecided = false;
                 loaded = true;
+                await this.moveWaitingKeys();
                 // The copy is only in memory: data.json still holds what was read above, and the save replaces that.
                 this.lastPersistedJson = persistedJson(read.data);
                 this.settingsReloading = false;
@@ -1838,6 +1834,7 @@ export default class RadialTimelinePlugin extends Plugin {
                 // Keep callbacks queued until the verified write finishes.
                 saved = await this.saveSettings().then(() => true, () => false); // SAFE: notifySaveFailure explains the failure
             } finally {
+                this.restoreUndecided = false;
                 this.settingsReloading = false;
                 const deferred = this.saveDeferredByReload;
                 this.saveDeferredByReload = false;
@@ -2144,6 +2141,19 @@ export default class RadialTimelinePlugin extends Plugin {
             t('ui.main.settingsSaveFailed', { reason }),
             0
         );
+    }
+
+    /**
+     * Older settings fields whose value belongs in secret storage move there. Not on iPad or iPhone: AI is off there,
+     * and those values belong on the Mac or PC that uses them.
+     */
+    private async moveWaitingKeys(): Promise<void> {
+        if (!hasDesktopFeatures() || !needsLegacyKeyMigration(this)) return;
+        const { warnings } = await migrateLegacyKeysToSecretStorage(this);
+        if (!warnings.length) return;
+        const canonical = this.settings.aiSettings ?? buildDefaultAiSettings();
+        canonical.migrationWarnings = [...new Set([...(canonical.migrationWarnings ?? []), ...warnings])];
+        this.settings.aiSettings = canonical;
     }
 
     /** The settings in memory, as data.json holds them. */

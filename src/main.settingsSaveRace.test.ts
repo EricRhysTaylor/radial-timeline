@@ -1414,14 +1414,33 @@ describe('an old field that moves to secret storage', () => {
             const { vault, plugin, saved, copy } = await waiting(ANOTHER);
             const load = plugin.loadSettings.bind(plugin);
             vi.spyOn(plugin, 'loadSettings').mockImplementationOnce(async read => {
-                // Secret storage works just then, so loading the copy clears a key that is not for its server.
+                // Secret storage works just then. The restore can still be stopped, so the key is neither moved nor cleared.
                 Object.assign(plugin.app, { secretStorage: storage('keeps', saved) });
                 await load(read);
-                if (!iPad) expect(plugin.settings).not.toHaveProperty('localApiKey');
+                expect(plugin.settings).toMatchObject({ localApiKey: 'old-value' });
                 vault.files.set(DATA, JSON.stringify({ ...vault.read(), activeBookId: 'book-2' }));
             });
             await expect(plugin.restoreSettingsSnapshot(copy)).rejects.toThrow('changed');
             expect(await relaunch(vault, saved)).toEqual(['old-value']);
+        });
+
+        it.each([[', which an arriving file stops', true, []], [', once that is done', false, ['old-value']]])('is moved for its own server by a restore%s', async (_what, stopped, stored) => {
+            const { vault, plugin, saved, copy } = await waiting(ITS_OWN);
+            plugin.settings.aiSettings!.localLlm.baseUrl = ANOTHER;
+            await plugin.saveSettings();
+            const load = plugin.loadSettings.bind(plugin);
+            vi.spyOn(plugin, 'loadSettings').mockImplementationOnce(async read => {
+                Object.assign(plugin.app, { secretStorage: storage('keeps', saved) });
+                await load(read);
+                if (stopped) vault.files.set(DATA, JSON.stringify({ ...vault.read(), activeBookId: 'book-2' }));
+            });
+            const restore = plugin.restoreSettingsSnapshot(copy);
+            if (stopped) await expect(restore).rejects.toThrow('changed');
+            else await restore;
+            expect(plugin.settings.aiSettings!.localLlm.baseUrl).toBe(stopped ? ANOTHER : ITS_OWN);
+            // Nothing is stored for a server that is not the one in use.
+            expect(Object.values(saved)).toEqual(iPad ? [] : stored);
+            expect(await relaunch(vault, saved)).toEqual(stored);
         });
 
         it.each([['', false], [', and a file arrives before that is saved', true]])('never goes to another server that is chosen here while it waits%s', async (_when, arrives) => {

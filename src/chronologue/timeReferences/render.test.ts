@@ -100,8 +100,10 @@ describe('reference occurrences across actual ring layouts', () => {
         expect(markup).not.toContain('ert-time-reference-halo');
         expect(markup).toContain('d="M22 12h-2.48');
         // Each Earlier and Later label runs through its mark's radius, its letters centered on it.
-        const labels = Array.from(markup.matchAll(/<text class="ert-time-reference-range"[^>]*dominant-baseline="central"[^>]*><textPath href="#([^"]+)"/g), m => m[1]);
+        // Centered by dy, not dominant-baseline, which WebKit (iPad) ignores on text that follows a path.
+        const labels = Array.from(markup.matchAll(/<text class="ert-time-reference-range"[^>]*dy="0\.39em"[^>]*><textPath href="#([^"]+)"/g), m => m[1]);
         expect(labels).toHaveLength(2);
+        expect(markup).not.toContain('dominant-baseline');
         const labelRadii = labels.map(id => Number(markup.match(new RegExp(`<path id="${id}" d="M [^A]+ A ([0-9.]+) `))![1]));
         expect(labelRadii[0]).toBeCloseTo(radii[0]);
         expect(labelRadii[1]).toBeCloseTo(radii[1]);

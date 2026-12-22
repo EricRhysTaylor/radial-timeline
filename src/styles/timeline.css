@@ -2,10 +2,11 @@
    - New Timeline chrome (legend, trigger, tooltip, panel, badge, overlay) should use ert-timeline-*.
    - Existing SVG renderer primitives in this legacy island may remain rt-* until intentionally migrated. */
 
+/* No dominant-baseline here: WebKit (iPad) ignores it on text that follows a path.
+   These labels are centered on their paths with dy (PATH_TEXT_MIDDLE_DY_EM). */
 .radial-timeline-container :is(.rt-month-label, .rt-month-label-outer, .rt-act-label) {
   pointer-events: none;
   text-anchor: middle;
-  dominant-baseline: middle;
 }
 
 .radial-timeline-container :is(.rt-month-label, .rt-month-label-outer) {

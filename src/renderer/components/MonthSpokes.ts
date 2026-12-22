@@ -1,5 +1,6 @@
 import { escapeXml, formatNumber } from '../../utils/svg';
 import { normalizeAngleSigned } from '../utils/angles';
+import { PATH_TEXT_MIDDLE_DY_EM } from '../layout/LayoutConstants';
 
 export function renderMonthSpokesAndInnerLabels(params: {
   months: { name: string; shortName: string; angle: number }[];
@@ -113,7 +114,7 @@ export function renderMonthSpokesAndInnerLabels(params: {
           pointer-events="all"
         />
         ` : ''}
-        <text class="rt-month-label" ${isPastMonth ? 'opacity="0.5"' : ''}>
+        <text class="rt-month-label" dy="${PATH_TEXT_MIDDLE_DY_EM}em" ${isPastMonth ? 'opacity="0.5"' : ''}>
           <textPath href="#${innerPathId}" startOffset="0" text-anchor="start">
             ${labelText}
           </textPath>

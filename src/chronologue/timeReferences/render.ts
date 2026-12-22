@@ -5,6 +5,7 @@ import { escapeXml } from '../../utils/svg';
 import { parseSceneTitle } from '../../utils/text';
 import { makeSceneId } from '../../utils/numberSquareHelpers';
 import type { PositionInfo } from '../../renderer/utils/SceneLayout';
+import { PATH_TEXT_CENTRAL_DY_EM } from '../../renderer/layout/LayoutConstants';
 import { REFERENCE_MARK, referenceConnector, referenceDateIdentity, referenceMarkReach, referenceRingGeometry, referenceSourceAnchor, type ReferenceSlot } from './layout';
 import { parseReferenceDate, referenceDateLabel, type TimeReference } from './model';
 
@@ -77,7 +78,7 @@ function curvedReferenceLabel(id: string, radius: number, angle: number, gap: nu
     const to = before !== reversed ? near : far;
     const point = (a: number) => `${labelRadius * Math.cos(a)} ${labelRadius * Math.sin(a)}`;
     return `<defs><path id="${id}" d="M ${point(from)} A ${labelRadius} ${labelRadius} 0 0 ${reversed ? 0 : 1} ${point(to)}" fill="none"/></defs>
-        <text class="${className}" text-anchor="${before !== reversed ? 'end' : 'start'}"${centered ? ' dominant-baseline="central"' : ''}><textPath href="#${id}" startOffset="${before !== reversed ? '100%' : '0%'}">${text}</textPath></text>`;
+        <text class="${className}" text-anchor="${before !== reversed ? 'end' : 'start'}"${centered ? ` dy="${PATH_TEXT_CENTRAL_DY_EM}em"` : ''}><textPath href="#${id}" startOffset="${before !== reversed ? '100%' : '0%'}">${text}</textPath></text>`;
 }
 
 /** Reference buttons are overlays, deliberately outside scene IDs, counts and drag targets. */

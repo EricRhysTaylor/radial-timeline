@@ -1,5 +1,6 @@
 import { readSceneTime } from '../../utils/sceneClock';
 import { parseTimeZoneName } from '../../utils/timeZones';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { outerLabelArc, renderMonthLabelDefs } from './Months';
 import { buildChronologueOuterLabels, fitChronologueLabels, renderOuterLabelTexts } from '../utils/Chronologue';
@@ -62,8 +63,23 @@ describe('renderOuterLabelTexts', () => {
         const { boundaryLabelsHtml } = renderOuterLabelTexts({ outerLabels: [
             { ...twelveOClock, shortName: '2025\n28 Sep', isFirst: true, boundaryAtSeam: true },
         ], isChronologueMode: true, currentMonthIndex: 0 });
-        const lines = [...boundaryLabelsHtml.matchAll(/<tspan x="0" dy="([^"]+)">([^<]+)<\/tspan>/g)].map(m => [m[1], m[2]]);
-        expect(lines).toEqual([['1.5', '2025'], ['1.1em', '28 Sep']]);
+        const lines = [...boundaryLabelsHtml.matchAll(/<text [^>]*data-date-line="(\d)" dy="([^"]+)"[^>]*>\s*<textPath [^>]+>([^<]*)<\/textPath>/g)].map(m => [m[1], m[2], m[3]]);
+        // 0.265em centers the line on its path, 1.5px of the 17px font keeps the year's top in place, 1.1em sets the date below.
+        expect(lines).toEqual([['0', '0.353em', '2025'], ['1', '1.453em', '28 Sep']]);
+    });
+
+    it('draws curved date labels the way both browser engines place alike (iPad runs on WebKit)', () => {
+        const { labelsSvg, boundaryLabelsHtml } = renderOuterLabelTexts({ outerLabels: [
+            { ...twelveOClock, shortName: '2025\n28 Sep', isFirst: true, boundaryAtSeam: true },
+            sixOClock,
+        ], isChronologueMode: true, currentMonthIndex: 0 });
+        // WebKit misplaces a <tspan x dy> inside a textPath and ignores dominant-baseline there.
+        expect(labelsSvg + boundaryLabelsHtml).not.toMatch(/<tspan|dominant-baseline/);
+        expect(labelsSvg).toMatch(/<text class="rt-month-label-outer" dy="0\.265em"/);
+        const css = readFileSync('src/styles/timeline.css', 'utf8');
+        const rule = css.match(/:is\(\.rt-month-label, \.rt-month-label-outer, \.rt-act-label\) \{[^}]*\}/)?.[0];
+        expect(rule).toBeDefined();
+        expect(rule).not.toContain('dominant-baseline');
     });
 
     it('keeps the start and end dates in their stage colors when their scenes are away from home', () => {
@@ -82,7 +98,9 @@ describe('renderOuterLabelTexts', () => {
         const { boundaryLabelsHtml } = renderOuterLabelTexts({ outerLabels: [
             { ...twelveOClock, shortName: '2025', isFirst: true, boundaryAtSeam: true },
         ], isChronologueMode: true, currentMonthIndex: 0 });
-        expect(boundaryLabelsHtml).toContain('<tspan x="0" dy="1.5">2025</tspan>');
+        expect(boundaryLabelsHtml).toMatch(/data-date-line="0" dy="0\.353em"[^>]*>\s*<textPath [^>]+>2025<\/textPath>/);
+        // The second line is drawn empty, so a swap to another calendar has a line to fill.
+        expect(boundaryLabelsHtml).toMatch(/data-date-line="1" dy="1\.453em"[^>]*>\s*<textPath [^>]+><\/textPath>/);
     });
 });
 

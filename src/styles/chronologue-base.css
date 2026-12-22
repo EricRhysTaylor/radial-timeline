@@ -137,7 +137,6 @@
 .rt-backdrop-micro-ring,
 .rt-backdrop-micro-tick {
   stroke-linecap: round;
-  opacity: 0.95;
   pointer-events: stroke;
   cursor: pointer;
 }

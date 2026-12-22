@@ -135,7 +135,10 @@ describe('Gossamer plot', () => {
         for (const [state, stroke] of [['in', '#00AA00'], ['above', '#CC00CC'], ['below', '#AA0000']]) {
             const segment = ['rt-gossamer-range-segment', `rt-${state}-range`];
             expect(paint('line', segment).opacity).toBe('0.3');
-            expect(paint('line', [...segment, 'rt-hover'])).toMatchObject({ stroke, opacity: '0.8', 'stroke-width': '6px' });
+            for (const line of [paint('line', segment, false), paint('line', [...segment, 'rt-hover'])]) {
+                expect(line).toMatchObject({ stroke, 'stroke-width': '6px' });
+                expect(line.opacity ?? '1').toBe('1');
+            }
         }
         expect(paint('text', ['rt-gossamer-range-value']).opacity).toBe('0.3');
         expect(paint('text', ['rt-gossamer-range-value', 'ert-hidden']).opacity).toBe('0.7');

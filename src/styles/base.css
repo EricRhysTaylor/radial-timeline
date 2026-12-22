@@ -910,14 +910,12 @@ body.rt-modal-open .radial-timeline-container * {
   height: 38px;
   padding: 0;
   border-radius: 7px;
-  color: color-mix(in srgb, var(--ert-iconBtn-color) 80%, transparent);
-  opacity: 0.7;
-  transition: background-color 120ms, opacity 120ms, color 120ms, border-color 120ms;
+  color: var(--ert-iconBtn-color);
+  transition: background-color 120ms, color 120ms, border-color 120ms;
 }
 
 .rt-gossamer-runs .rt-gossamer-runs__button:hover,
 .rt-gossamer-runs__signal:is(:hover, :focus) {
-  opacity: 1;
   color: var(--ert-iconBtn-hover-color);
   outline: none;
   border-color: color-mix(in srgb, var(--interactive-accent) 80%, var(--ert-panel-border));
@@ -928,7 +926,6 @@ body.rt-modal-open .radial-timeline-container * {
   background-color: var(--interactive-accent);
   color: var(--text-on-accent);
   border-color: var(--text-normal);
-  opacity: 1;
 }
 
 /* Keep both custom and Lucide icons above Obsidian's svg.svg-icon sizing. */
@@ -1023,7 +1020,6 @@ body.rt-modal-open .radial-timeline-container * {
 
 .radial-timeline-container .rt-void-cell {
   fill: var(--rt-color-empty-selected);
-  fill-opacity: 0.9;
   cursor: default;
   pointer-events: none;
 }

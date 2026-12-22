@@ -21,6 +21,14 @@ Close the general pruning round. Keep the reviewed exceptions below. Reopen a sp
 
 The earlier check counted seven spacing warnings. It missed 115 longhands such as `margin-top` and `padding-inline`. The new check reads CSS declarations, including nested rules and nonzero dimensions alongside zero values. The old baseline of 402 becomes 517 on unchanged input. Reusing fixed Instrument Panel steps removed 85 declarations from that count. The updated budget of 432 includes 30 longhands that were previously invisible.
 
+## Resting wheel opacity
+
+The December 22 follow-up lowered the maintenance budget to 430 warnings, including 368 legacy rules. The counts above record the original closure. The breakdown below records the same December 21 snapshot.
+
+Use solid colors at rest for empty cells, status tile backgrounds, runtime totals, range marks, micro rings and control icons. Check the SVG pattern and ancestor groups too. Their opacity can mute a fully opaque scene path or icon.
+
+Keep the subplot headings subdued and distinguish elapsed months, missing values, disabled actions and history. Working motifs, overlapping ranges, character guides, comparison modes and interaction fades still need independent control of their opacity. Test the normal and highlighted states together.
+
 ## What remains
 
 The [line-by-line report](../audits/css-drift-debt.md) gives the location of every warning. The [reviewed exceptions](../../../scripts/audit/css-exceptions.mjs) identify each allowed literal by stylesheet, selector, property and value, with reasons alongside the entries. Each reviewed occurrence can be used once.

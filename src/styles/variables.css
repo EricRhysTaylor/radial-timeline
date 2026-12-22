@@ -85,13 +85,11 @@
   --rt-color-search-fill: #f2bf00;
   /* Pure gold yellow for search highlighting */
 
-  /* Plaid Colors and Opacity */
+  /* Scene status backgrounds */
   --rt-color-working: #f3b3ef;
   /* Muted active-draft pink for Working scene fills */
   --rt-color-todo: #f6d8f3;
   /* Quiet Todo pink; no motif so Working carries the visual activity */
-  --rt-color-plaid-opacity: 0.82;
-  /* Current Stage Color motif set in SVG patterns */
 
   /* Readability controls */
   --rt-font-scale: 1;

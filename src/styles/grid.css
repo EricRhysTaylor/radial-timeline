@@ -61,7 +61,6 @@
   stroke-width: 6px;
 }
 
-.rt-gossamer-range-segment { opacity: 0.8; }
 .rt-gossamer-range-segment.rt-in-range { stroke: #00AA00; }
 .rt-gossamer-range-segment.rt-above-range { stroke: #CC00CC; }
 .rt-gossamer-range-segment.rt-below-range { stroke: #AA0000; }

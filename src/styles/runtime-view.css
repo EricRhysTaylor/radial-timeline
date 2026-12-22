@@ -71,7 +71,7 @@
 }
 
 /* The grid total doubles as a link to the estimator when no runtimes exist. */
-.rt-runtime-display .rt-runtime-total {
+.rt-runtime-missing .rt-runtime-total {
   fill: rgba(var(--rt-color-runtime-tick-rgb), 0.9);
 }
 
@@ -109,6 +109,7 @@
   stroke-width: 5px;
 }
 
+.rt-runtime-total,
 .rt-runtime-missing:hover .rt-runtime-total,
 .radial-timeline-svg[data-runtime-view="true"] .rt-elapsed-time-label,
 .rt-runtime-tick-label {

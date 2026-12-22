@@ -161,7 +161,7 @@ export const legacyHooks = {
         rt-backdrop-micro-ring-background rt-backdrop-micro-tick rt-backdrop-ring-background
         rt-backdrop-segment rt-chronologue-duration-ticks rt-duration-arc rt-duration-arc-unparseable
         rt-elapsed-arc-path rt-elapsed-endpoint-marker rt-elapsed-time-label rt-runtime-arcs
-        rt-runtime-button rt-runtime-display rt-runtime-icon-bg rt-runtime-icon-wrapper
+        rt-runtime-button rt-runtime-icon-bg rt-runtime-icon-wrapper
         rt-runtime-lucide-icon rt-runtime-missing rt-runtime-mode-active rt-runtime-no-data
         rt-runtime-outer-label rt-runtime-outer-label-first rt-runtime-outer-label-last rt-runtime-tick-label
         rt-runtime-tick-mark rt-runtime-total rt-scene-group rt-storybeat-title`,

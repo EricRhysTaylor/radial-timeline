@@ -7,11 +7,12 @@ import { createSceneTitleInk } from '../renderer/utils/sceneTitleInk';
 
 const colors = cascade([node('html')], ['--ert-color-near-black', '--rt-color-working', '--rt-color-todo']).won;
 
-function paint(status: string, mode = 'progress', muted = false, due?: string) {
+function paint(status: string, mode = 'progress', muted = false, due?: string, colored = false) {
     const scene = { status, due, 'Publish Stage': 'Press' } as TimelineItem;
     const fill = getFillForScene(scene, { Press: '#6FB971' });
     const wheel = { ...node('svg', 'radial-timeline-svg'), attributes: { 'data-mode': mode } };
     const path = { ...node('path', 'rt-scene-path'), attributes: { fill } };
+    if (colored) path.classes.push('ert-colored-by');
     const title = {
         ...node('text', 'rt-scene-title'), attributes: { 'data-scene-id': 'scene-1' },
         previousSiblings: [path, node('path'), node('clipPath')],
@@ -35,6 +36,7 @@ describe('Progress scene title contrast', () => {
 
     it('backs the letters only over the Working motif and removes the backing on muted scenes', () => {
         expect(paint('Working')).toMatchObject({ stroke: 'var(--rt-color-working)', 'paint-order': 'stroke fill' });
+        expect(paint('Working', 'progress', false, undefined, true).stroke).toBeUndefined();
         expect(paint('Todo').stroke).toBeUndefined();
         expect(paint('Working', 'progress', true)).toMatchObject({ fill: 'var(--text-muted)', stroke: 'none' });
     });

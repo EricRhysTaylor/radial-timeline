@@ -133,10 +133,10 @@ describe('litScenes', () => {
         } as unknown as SVGSVGElement; // SAFE: stub exposes only the overlay's DOM operations
         applyTimetableOverlayToSvg(svg, null, coloring as TimelineColoring); // SAFE: overlay reads only values and legend
         expect(cell.setCssProps).toHaveBeenCalledWith({ fill: 'var(--rt-subplot-colors-5)' });
-        expect(title.setCssProps).toHaveBeenCalledWith({ color: 'var(--ert-color-white)', stroke: 'none' });
+        expect(title.setCssProps).toHaveBeenCalledWith({ color: 'var(--ert-color-white)' });
         applyTimetableOverlayToSvg(svg, null, null);
         expect(cell.setCssProps).toHaveBeenLastCalledWith({ fill: '' });
-        expect(title.setCssProps).toHaveBeenLastCalledWith({ color: '', stroke: '' });
+        expect(title.setCssProps).toHaveBeenLastCalledWith({ color: '' });
     });
 
     it('lights the lens rows, beats included', () => {

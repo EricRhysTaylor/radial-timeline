@@ -111,7 +111,7 @@ export function applyTimetableOverlayToSvg(svg: Element, lens: TimelineLens | nu
     svg.querySelectorAll(`[${RECEDE_ATTR}]`).forEach(element => element.removeAttribute(RECEDE_ATTR));
     svg.querySelectorAll<SVGElement>(`.${COLORED}`).forEach(element => {
         element.setCssProps({ fill: '' });
-        element.parentElement?.querySelector<SVGElement>('.rt-scene-title')?.setCssProps({ color: '', stroke: '' });
+        element.parentElement?.querySelector<SVGElement>('.rt-scene-title')?.setCssProps({ color: '' });
         element.classList.remove(COLORED);
     });
     if (!lens && !coloring) {
@@ -143,7 +143,7 @@ export function applyTimetableOverlayToSvg(svg: Element, lens: TimelineLens | nu
         if (!paint) return;
         cell.setCssProps({ fill: paint.fill });
         // The overlay is temporary. Keep the underlying title color for when it clears.
-        group.querySelector<SVGElement>('.rt-scene-title')?.setCssProps({ color: paint.color, stroke: 'none' });
+        group.querySelector<SVGElement>('.rt-scene-title')?.setCssProps({ color: paint.color });
         cell.classList.add(COLORED);
     });
     // Numbers, and Chronologue's titles drawn above the rings, sit outside the scene groups.

@@ -28,6 +28,20 @@ describe('opening the first Timetable', () => {
         expect(confirmWithErtModal).not.toHaveBeenCalled();
     });
 
+    it('adopts the table of the book even after its Timetable view was deleted, and offers no second file', async () => {
+        const file = { path: 'Radial Timeline/Timetables/Book.base' };
+        const plugin = {
+            settings: { timetableFiles: {} },
+            app: { vault: { getFileByPath: vi.fn(() => file), cachedRead: vi.fn().mockResolvedValue('filters:\n  and:\n    - file.inFolder("Story")\nviews:\n  - type: table\n    name: Spreadsheet\n') } },
+            saveSettings: vi.fn().mockResolvedValue(undefined),
+        };
+        const service = new TimetableService(plugin as never);
+        const ensureFile = (service as unknown as { ensureFile: (target: unknown) => Promise<unknown> }).ensureFile.bind(service);
+        expect(await ensureFile({ key: 'book-id', title: 'Book', folders: ['Story'] })).toBe(file);
+        expect(plugin.settings.timetableFiles).toEqual({ 'book-id': { path: file.path, folders: ['Story'] } });
+        expect(confirmWithErtModal).not.toHaveBeenCalled();
+    });
+
     it('does not offer a duplicate when an existing timetable cannot be read', async () => {
         const file = { path: 'Radial Timeline/Timetables/Book.base' };
         const plugin = { settings: { timetableFiles: {} }, app: { vault: { getFileByPath: () => file, cachedRead: vi.fn().mockRejectedValue(new Error('read failed')) } } };
@@ -72,6 +86,68 @@ describe('opening the first Timetable', () => {
         await service.open('manuscript');
         expect(show).toHaveBeenCalledWith({ path: 'Story.base' });
         expect(plugin.app.loadLocalStorage).not.toHaveBeenCalled();
+    });
+});
+
+describe('a table whose Radial Timetable view was deleted', () => {
+    const spreadsheetOnly = 'filters:\n  and:\n    - file.inFolder("Story")\nviews:\n  - type: table\n    name: Spreadsheet\n    order:\n      - file.name\n';
+    const setUp = (content: string, openLeaf = true) => {
+        const file = { path: 'Radial Timeline/Timetables/Book.base' };
+        let stored = content;
+        const leaf = {
+            getViewState: () => ({ type: 'bases', state: { file: file.path } }),
+            setViewState: vi.fn().mockResolvedValue(undefined),
+            getRoot: () => null,
+        };
+        const plugin = {
+            settings: { timetableFiles: { book: { path: file.path, folders: ['Story'] } } },
+            app: {
+                vault: {
+                    process: vi.fn(async (_file: unknown, change: (text: string) => string) => { stored = change(stored); return stored; }),
+                    cachedRead: vi.fn(async () => stored),
+                },
+                workspace: {
+                    getLeavesOfType: (type: string) => (type === 'bases' && openLeaf ? [leaf] : []),
+                    revealLeaf: vi.fn().mockResolvedValue(undefined),
+                    setActiveLeaf: vi.fn(),
+                    getLeaf: () => leaf,
+                    rootSplit: {},
+                },
+            },
+        };
+        const service = new TimetableService(plugin as never);
+        const show = (service as unknown as { show: (target: unknown) => Promise<void> }).show.bind(service);
+        return { file, leaf, show, read: () => stored };
+    };
+
+    it('gets the view back, first in the list, when the Timetable is opened, and the open tab moves to it', async () => {
+        const { file, leaf, show, read } = setUp(spreadsheetOnly);
+        await show(file);
+        expect(read()).toMatch(/views:\n\s+- type: radial-timeline-timetable\n\s+name: Radial Timetable\n/);
+        // The author's other view and the Base's filter are kept.
+        expect(read()).toContain('name: Spreadsheet');
+        expect(read()).toContain('file.inFolder("Story")');
+        expect(leaf.setViewState).toHaveBeenCalledWith({ type: 'bases', state: { file: file.path, viewName: 'Radial Timetable' }, active: true });
+        expect(confirmWithErtModal).not.toHaveBeenCalled();
+    });
+
+    it('opens a closed table on the view it put back', async () => {
+        const { file, leaf, show } = setUp(spreadsheetOnly, false);
+        await show(file);
+        expect(leaf.setViewState).toHaveBeenCalledWith({ type: 'bases', state: { file: file.path, viewName: 'Radial Timetable' }, active: true });
+    });
+
+    it('leaves a whole table, and one that no longer parses, exactly as they are', async () => {
+        const whole = 'views:\n  - type: radial-timeline-timetable\n    name: My timetable\n    order:\n      - file.name\n';
+        const first = setUp(whole);
+        await first.show(first.file);
+        expect(first.read()).toBe(whole);
+        expect(first.leaf.setViewState).not.toHaveBeenCalled();
+
+        const broken = 'views: [\n  - type: table\n';
+        const second = setUp(broken);
+        await second.show(second.file);
+        expect(second.read()).toBe(broken);
     });
 });
 

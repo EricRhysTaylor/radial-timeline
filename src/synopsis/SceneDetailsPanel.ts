@@ -27,7 +27,7 @@ import { sceneTimeNotice, type SceneTimeNotice } from '../SynopsisManager';
 import { latestGossamerScore } from '../utils/gossamer';
 import { pulseRow, selectSavedPulseBlocks, isOverdueAndIncomplete, type SavedPulseKey } from './SynopsisData';
 import { formatSceneDetailDate, numericDateMatches, planetaryLineFor, planetaryParts, sceneFields, type DetailField } from './sceneDetails';
-import { SCENE_PIN_SHAPE, chronologuePin, sceneNavigation, previewBox, previewHintArc, previewHintBacking, previewSection } from './sceneNavigation';
+import { SCENE_PIN_SHAPE, badgeNow, pinBesideBadge, sceneNavigation, previewBox, previewHintArc, previewHintBacking, previewSection } from './sceneNavigation';
 import { tracesHoveredScene, markChronologueSides, markSceneBorderHover } from './previewSides';
 import { stripWikiLinks } from '../utils/text';
 import { pendingEditLines } from './pendingEdits';
@@ -507,21 +507,27 @@ export class SceneDetails {
                     `translate(${radius * Math.cos(angle)} ${radius * Math.sin(angle)}) rotate(42) scale(${scale})`);
             };
             group.appendChild(pin);
-            if (this.view.currentMode === 'chronologue') {
-                const id = group.querySelector('.rt-scene-path')?.id;
-                const badge = id && this.view.getSquareGroupForSceneId(svg, id)?.querySelector('rect');
-                const position = chronologuePin(Number(group.getAttribute('data-start-angle-raw')),
-                    Number(group.getAttribute('data-end-angle-raw')), inner, outer,
-                    badge ? badge.width.baseVal.value : 0, badge ? badge.height.baseVal.value : 0);
-                if (position) {
-                    place(position.angle, position.radius, position.scale);
-                    continue;
-                }
-            }
+            const id = group.querySelector('.rt-scene-path')?.id;
+            const badgeGroup = id ? this.view.getSquareGroupForSceneId(svg, id) : null;
+            const badgeRect = badgeGroup?.querySelector('rect');
             const sync = () => {
-                // The title arc moves with the wedge while hover redistributes space.
+                // The wedge, its title arc and its number square all move while a hovered title takes room.
                 const length = titleArc.getTotalLength();
                 const point = titleArc.getPointAtLength(length / 2);
+                const titleRadius = Math.hypot(point.x, point.y);
+                // Every mode: beside the number square, on the square's own track.
+                const badge = badgeGroup && badgeRect
+                    ? badgeNow(badgeGroup.getAttribute('transform'), badgeRect.width.baseVal.value, badgeRect.height.baseVal.value)
+                    : undefined;
+                const start = badge ? badge.start : Number(group.getAttribute('data-start-angle-raw'));
+                const beside = titleRadius > 0
+                    ? pinBesideBadge(start, start + length / titleRadius, inner, outer, badge ? badge.width : 0, badge ? badge.height : 0) // SAFE: a scene with no number square keeps the pin on the leading spoke
+                    : undefined;
+                if (beside) {
+                    place(beside.angle, beside.radius, beside.scale);
+                    return;
+                }
+                // No room beside the square: under the middle of the title.
                 const angle = Math.atan2(point.y, point.x);
                 const radius = inner + Math.min(18, thickness * 0.42);
                 const scale = Math.min(1, thickness / 28, length / 32);
@@ -530,6 +536,7 @@ export class SceneDetails {
             sync();
             const observer = new MutationObserver(sync);
             observer.observe(titleArc, { attributeFilter: ['d'] });
+            if (badgeGroup) observer.observe(badgeGroup, { attributeFilter: ['transform'] });
             this.outlineObservers.push(observer);
         }
     }

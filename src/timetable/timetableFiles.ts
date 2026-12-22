@@ -360,7 +360,12 @@ export function findTimetableViewName(parsed: unknown): string | null {
 
 /** Identify an unregistered, book-specific timetable without changing its contents. */
 export function matchesBookTimetable(parsed: unknown, folder: string): boolean {
-    if (!findTimetableViewName(parsed) || !parsed || typeof parsed !== 'object') return false;
+    return findTimetableViewName(parsed) !== null && limitsToBookFolder(parsed, folder);
+}
+
+/** A table limited to this one book folder, whichever saved views it still has. */
+export function limitsToBookFolder(parsed: unknown, folder: string): boolean {
+    if (!parsed || typeof parsed !== 'object') return false;
     const filters = (parsed as { filters?: { and?: unknown } }).filters?.and;
     if (!Array.isArray(filters)) return false;
     const folderTerms = filters.filter((term): term is string => typeof term === 'string' && /^\s*file\.inFolder\s*\(/.test(term));

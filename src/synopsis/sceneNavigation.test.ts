@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { chronologuePin, sceneNavigation, previewBox, previewHintArc, previewSection, previewWedgeSide, previewBoxSide } from './sceneNavigation';
+import { badgeNow, pinBesideBadge, sceneNavigation, previewBox, previewHintArc, previewSection, previewWedgeSide, previewBoxSide } from './sceneNavigation';
 
-describe('Chronologue pin placement', () => {
+describe('pin placement beside the number square', () => {
     it('clears the fitted badge and the double arrow at Happy Marriages', () => {
         const start = 4.609385942562076;
-        const pin = chronologuePin(start, 1.5 * Math.PI, 665, 750, 22, 18);
+        const pin = pinBesideBadge(start, 1.5 * Math.PI, 665, 750, 22, 18);
         expect(pin).toMatchObject({ radius: 707.5, scale: 1 });
         if (!pin) throw Error('missing pin');
         expect((pin.angle - start) * pin.radius).toBeGreaterThan(22);
@@ -13,16 +13,42 @@ describe('Chronologue pin placement', () => {
     });
 
     it('uses badge height on a vertical tangent and width on a horizontal tangent', () => {
-        const top = chronologuePin(-Math.PI / 2, 0, 400, 500, 38, 20);
-        const side = chronologuePin(0, Math.PI / 2, 400, 500, 38, 20);
+        const top = pinBesideBadge(-Math.PI / 2, 0, 400, 500, 38, 20);
+        const side = pinBesideBadge(0, Math.PI / 2, 400, 500, 38, 20);
         if (!top || !side) throw Error('missing pin');
         expect((top.angle + Math.PI / 2) * top.radius).toBeCloseTo(33);
         expect(side.angle * side.radius).toBeCloseTo(24);
     });
 
     it('moves outside the badge in a crowded slice and avoids invalid geometry', () => {
-        expect(chronologuePin(0, 0.04, 665, 750, 22, 18)).toEqual({ angle: 0, radius: 724.5, scale: 0.55 });
-        expect(chronologuePin(0, 0, 665, 750, 22, 18)).toBeUndefined();
+        expect(pinBesideBadge(0, 0.04, 665, 750, 22, 18)).toEqual({ angle: 0, radius: 724.5, scale: 0.55 });
+        expect(pinBesideBadge(0, 0, 665, 750, 22, 18)).toBeUndefined();
+    });
+});
+
+describe('the number square, read where it sits now', () => {
+    it('reads the square\'s spoke and drawn size from its transform', () => {
+        expect(badgeNow('translate(0, -500)', 22, 18)).toEqual({ start: -Math.PI / 2, width: 22, height: 18 });
+        // A hovered title squeezes the act: the square moves and is drawn smaller.
+        const squeezed = badgeNow('translate(300, 400) scale(0.5)', 30, 20);
+        expect(squeezed).toEqual({ start: Math.atan2(400, 300), width: 15, height: 10 });
+    });
+
+    it('has no answer for a square with no place', () => {
+        expect(badgeNow(null, 22, 18)).toBeUndefined();
+        expect(badgeNow('', 22, 18)).toBeUndefined();
+        expect(badgeNow('scale(2)', 22, 18)).toBeUndefined();
+    });
+
+    it('puts a Narrative or Progress pin beside the square, on the square\'s track', () => {
+        const badge = badgeNow('translate(0, -600)', 22, 18);
+        if (!badge) throw Error('missing badge');
+        const pin = pinBesideBadge(badge.start, badge.start + 0.4, 550, 650, badge.width, badge.height);
+        if (!pin) throw Error('missing pin');
+        expect(pin.radius).toBe(600);
+        // Past the square's half width (11) with a gap, and inside the scene.
+        expect((pin.angle - badge.start) * pin.radius).toBeGreaterThan(11 + 4);
+        expect(pin.angle).toBeLessThan(badge.start + 0.4);
     });
 });
 

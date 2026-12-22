@@ -1494,14 +1494,14 @@
   align-items: center;
 }
 
-.ert-ui.ert-scope--settings.ert-settings-root .setting-item:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-adv-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(.ert-setting-full-width-input) {
+.ert-ui.ert-scope--settings.ert-settings-root .setting-item:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-adv-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(:is(.ert-setting-full-width-input, .ert-bookmeta-primary-field)) {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--ert-gap-sm) var(--ert-gap-lg);
 }
 
-.ert-ui.ert-scope--settings.ert-settings-root .setting-item:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-adv-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(.ert-setting-full-width-input) .setting-item-info {
+.ert-ui.ert-scope--settings.ert-settings-root .setting-item:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-adv-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(:is(.ert-setting-full-width-input, .ert-bookmeta-primary-field)) .setting-item-info {
   flex: 1 1 var(--ert-setting-info-basis, 240px);
   min-width: 0;
 }
@@ -1515,7 +1515,7 @@
   }
 }
 
-.ert-ui.ert-scope--settings.ert-settings-root .setting-item:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-adv-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(.ert-setting-full-width-input) .setting-item-control {
+.ert-ui.ert-scope--settings.ert-settings-root .setting-item:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-adv-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(:is(.ert-setting-full-width-input, .ert-bookmeta-primary-field)) .setting-item-control {
   flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
@@ -6501,7 +6501,10 @@
   line-height: 1.35;
 }
 
+/* Title, Subtitle, Author, Description and Source start their values on one line. */
 .ert-ui.ert-scope--settings :is(.ert-bookmeta-primary-field, .ert-bookmeta-matter-row, .ert-bookmeta-source-row) {
+  display: grid;
+  grid-template-columns: minmax(6rem, 34%) minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--ert-gap-sm);
   padding-block: var(--size-4-3);
@@ -6509,9 +6512,8 @@
   font-size: var(--font-ui-small);
 }
 
-.ert-ui.ert-scope--settings :is(.ert-bookmeta-primary-field, .ert-bookmeta-matter-row) {
-  display: grid;
-  grid-template-columns: minmax(6rem, 34%) minmax(0, 1fr) auto;
+.ert-ui.ert-scope--settings .ert-bookmeta-primary-field > .setting-item-control {
+  grid-column: 2 / -1;
 }
 
 .ert-ui.ert-scope--settings .ert-bookmeta-detail-grid {
@@ -6575,12 +6577,7 @@
 }
 
 .ert-ui.ert-scope--settings .ert-bookmeta-source-row {
-  display: flex;
   color: var(--text-muted);
-}
-
-.ert-publish-panel .ert-bookmeta-source-row button {
-  margin-inline-start: auto;
 }
 
 /* Under Title: what Community shows for this book, with a link to its page. */
@@ -6607,6 +6604,7 @@
 }
 
 .ert-ui.ert-scope--settings .ert-bookmeta-description {
+  width: 100%;
   min-height: calc(var(--input-height) * 2);
   resize: vertical;
 }

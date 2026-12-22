@@ -39,6 +39,21 @@ describe('Publish settings Book Pages row layout', () => {
         });
     });
 
+    it('starts Description and Source on the same column as Title, Subtitle and Author', () => {
+        const root = [cascadeNode('div', 'ert-ui', 'ert-scope--settings', 'ert-settings-root'), cascadeNode('div', 'ert-publish-panel')];
+        const grid = ['display', 'grid-template-columns'];
+        const columns = { display: 'grid', 'grid-template-columns': 'minmax(6rem, 34%) minmax(0, 1fr) auto' };
+        const title = [...root, cascadeNode('div', 'ert-bookmeta-primary-field')];
+        const description = [...root, cascadeNode('div', 'setting-item', 'ert-bookmeta-primary-field')];
+        const sourceRow = [...root, cascadeNode('div', 'ert-bookmeta-source-row')];
+        for (const row of [title, description, sourceRow]) expect(cascade(row, grid).won).toEqual(columns);
+        const control = [...description, cascadeNode('div', 'setting-item-control')];
+        // No margin-left: auto from the shared Settings rows, which pushed the box to the far right.
+        expect(cascade(control, ['grid-column', 'margin-left']).won).toEqual({ 'grid-column': '2 / -1' });
+        const publicName = readFileSync(resolve(process.cwd(), 'src/settings/sections/publish/publicName.ts'), 'utf8');
+        expect(publicName).toMatch(/descriptionDesc'\)\)\s*\.setClass\('ert-bookmeta-primary-field'\)/);
+    });
+
     it('keeps tool detection in Paths and the book setup action in Export tools', () => {
         expect(source).toContain('const pandocSetting = new Setting(paths)');
         expect(source).toContain("button.setButtonText(t('ui.publishSection.autoLocateButton'))");

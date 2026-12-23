@@ -350,15 +350,17 @@ function isFinishedFilter(filter: unknown): boolean {
     return groups.length > 0 && groups.every(group => Array.isArray(group) && group.every(isFinishedFilter));
 }
 
-/** True when a filter says something, at any depth; `and: []` doesn't. */
-function hasFilterText(filter: unknown): boolean {
-    return typeof filter === 'string' || (filter !== null && typeof filter === 'object' && Object.values(filter).some(hasFilterText));
+/** True when a filter names a folder, at any depth. */
+function namesFolder(filter: unknown): boolean {
+    if (typeof filter === 'string') return /\bfile\.inFolder\s*\(/.test(filter);
+    return filter !== null && typeof filter === 'object' && Object.values(filter).some(namesFolder);
 }
 
 /**
  * What a table file holds, or null when it isn't a whole table: it doesn't
  * parse, or it was caught half-edited or half-synced, with a view or a filter
- * missing or unfinished. Every table Radial Timeline writes has both.
+ * unfinished or no folder filter at all. Every table Radial Timeline writes
+ * has one; its own "Not on Timeline" view's filter doesn't stand in for it.
  */
 export function readWholeBase(content: string): Record<string, unknown> | null {
     const document = parseDocument(content);
@@ -367,7 +369,7 @@ export function readWholeBase(content: string): Record<string, unknown> | null {
     if (!Array.isArray(views) || views.length === 0) return null;
     if (!views.every((view: unknown) => typeof (view as { type?: unknown } | null)?.type === 'string')) return null;
     const filters = [parsed, ...(views as object[])].flatMap(owner => (owner && 'filters' in owner ? [owner.filters] : []));
-    return filters.every(isFinishedFilter) && filters.some(hasFilterText) ? parsed : null;
+    return filters.every(isFinishedFilter) && filters.some(namesFolder) ? parsed : null;
 }
 
 /**

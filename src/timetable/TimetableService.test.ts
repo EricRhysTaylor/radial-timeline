@@ -2,6 +2,10 @@ import { designerSession, requestDesigner } from './designerSession';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TimetableService } from './TimetableService';
 import { timetableInElement } from './timetableRegistry';
+import { buildBookTimetableContent, buildSagaTimetableContent } from './timetableFiles';
+import { parse, stringify } from 'yaml';
+import { DEFAULT_SETTINGS } from '../settings/defaults';
+import type { RadialTimelineSettings } from '../types';
 import { ensureActiveBookFolder } from '../modals/EnsureFirstBookModal';
 import { confirmWithErtModal } from '../modals/ErtConfirmModal';
 
@@ -386,10 +390,16 @@ describe('a book folder that moves while the table file is broken', () => {
     const table = (group: string) => `filters:\n  and:\n${group}views:\n  - type: radial-timeline-timetable\n    name: Timetable\n`;
     const book = (folder: string) => table(`    - file.inFolder("${folder}")\n`);
     const saga = (folder: string) => table(`    - or:\n        - file.inFolder("${folder}")\n        - file.inFolder("Two")\n`);
+    // The tables as Radial Timeline writes them, with every view.
+    const names = { timetable: 'Timetable', table: 'Table', notOnTimeline: 'Not on the timeline', actBoard: 'Act board', statusBoard: 'Status board' };
+    const realBook = (folder: string) => stringify(buildBookTimetableContent({ sourceFolder: folder }, DEFAULT_SETTINGS as RadialTimelineSettings, names, true));
+    const realSaga = (folder: string) => stringify(buildSagaTimetableContent([{ sourceFolder: folder }, { sourceFolder: 'Two' }], DEFAULT_SETTINGS as RadialTimelineSettings, names));
 
     it.each([
         ['a book', 'one', book, (folder: string) => [folder]],
         ['the saga', 'saga', saga, (folder: string) => [folder, 'Two']],
+        ['a book, as written with every view', 'one', realBook, (folder: string) => [folder]],
+        ['the saga, as written with every view', 'saga', realSaga, (folder: string) => [folder, 'Two']],
     ])('follows it once the file of %s is repaired, wherever the folder is by then', async (_name, key, content, folders) => {
         const file = { path: 'Table.base' };
         const whole = content('Story');
@@ -400,9 +410,11 @@ describe('a book folder that moves while the table file is broken', () => {
             // The folder is there, but the group after it is cut off.
             whole.slice(0, whole.indexOf('views:')) + '    - or:\n', whole.slice(0, whole.indexOf('views:')) + '    -\n',
         ].map(filters => filters + views);
+        // The folder filter alone is missing; the file and view filters around it are there.
+        const noFolder = [stringify({ ...parse(whole), filters: { and: ['file.ext == "md"'] } }), stringify({ ...parse(whole), filters: { and: [{ or: [] }, 'file.ext == "md"'] } })];
         const cutOffView = [whole + '  - type:\n', whole + '  -\n', whole + '    filters:\n', whole + '    filters:\n      and:\n'];
         // Not YAML, empty, or valid YAML that is only part of the table.
-        for (const broken of ['filters: [', 'views: [*missing]\n', '', 'filters:\n', 'views: invalid\n', 'views:\n', whole.slice(0, whole.indexOf('views:')), views, ...unfinished, ...cutOffView]) {
+        for (const broken of ['filters: [', 'views: [*missing]\n', '', 'filters:\n', 'views: invalid\n', 'views:\n', whole.slice(0, whole.indexOf('views:')), views, ...unfinished, ...noFolder, ...cutOffView]) {
             let stored = broken;
             const plugin = {
                 settings: { timetableFiles: { [key]: { path: file.path, folders: folders('Story') } } },

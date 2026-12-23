@@ -32,7 +32,7 @@ import {
     limitsToBookFolder,
     isTimetableFileRecord,
     limitsToFolders,
-    readBase,
+    readWholeBase,
     retargetFolderFilter,
     retargetSagaFolderFilter,
     SAGA_TIMETABLE_KEY,
@@ -454,15 +454,15 @@ export class TimetableService {
      * Keep the table's folder filter on the book's folder when the book has
      * moved, or on the saga's books when the saga changes. Only the filter RT
      * wrote changes; if the author edited it, the file is left alone. A file
-     * that doesn't read as a Base just now is left alone too, and the old
-     * folders stay on record, so the move is made once the author repairs it.
+     * that isn't a whole table just now is left alone too, and the old folders
+     * stay on record, so the move is made once it is whole again.
      */
     private async followFolders(file: TFile, record: TimetableFileRecord, target: TimetableTarget): Promise<void> {
         if (record.folders.join('\n') === target.folders.join('\n')) return;
-        let readable = false;
+        let whole = false;
         await this.plugin.app.vault.process(file, content => {
-            const parsed = readBase(content);
-            readable = parsed !== null;
+            const parsed = readWholeBase(content);
+            whole = parsed !== null;
             if (!parsed) return content;
             if (target.key === SAGA_TIMETABLE_KEY) {
                 const next = retargetSagaFolderFilter(parsed, record.folders, target.folders);
@@ -471,7 +471,7 @@ export class TimetableService {
             if (record.folders.length !== 1) return content;
             return retargetFolderFilter(content, record.folders[0], target.folders[0]) ?? content;
         });
-        if (!readable) return;
+        if (!whole) return;
         await this.remember(target.key, { path: file.path, folders: target.folders });
     }
 

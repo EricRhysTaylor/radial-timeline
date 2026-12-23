@@ -341,11 +341,18 @@ function folderFilterTerms(folder: string): string[] {
     return [folderFilter(folder), `file.inFolder('${folder.replace(/[\\']/g, '\\$&')}')`];
 }
 
-/** What a table file holds, or null when it doesn't read as a Base: empty, or caught half-edited or half-synced. */
-export function readBase(content: string): Record<string, unknown> | null {
+/**
+ * What a table file holds, or null when it isn't a whole table: it doesn't
+ * parse, or it was caught half-edited or half-synced and lacks its views or
+ * any filter. Every table Radial Timeline writes has both.
+ */
+export function readWholeBase(content: string): Record<string, unknown> | null {
     const document = parseDocument(content);
-    if (document.errors.length > 0 || !isMap(document.contents)) return null;
-    return plainValue(document) as Record<string, unknown> | null;
+    const parsed = document.errors.length === 0 && isMap(document.contents) ? plainValue(document) as Record<string, unknown> | null : null;
+    const views = parsed?.views;
+    if (!Array.isArray(views) || views.length === 0) return null;
+    if (!views.every((view: unknown) => view !== null && typeof view === 'object')) return null;
+    return [parsed, ...(views as Array<{ filters?: unknown }>)].some(owner => owner?.filters) ? parsed : null;
 }
 
 /**

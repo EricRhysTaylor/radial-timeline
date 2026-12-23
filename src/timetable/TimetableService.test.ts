@@ -392,7 +392,9 @@ describe('a book folder that moves while the table file is broken', () => {
         ['the saga', 'saga', saga, (folder: string) => [folder, 'Two']],
     ])('follows it once the file of %s is repaired, wherever the folder is by then', async (_name, key, content, folders) => {
         const file = { path: 'Table.base' };
-        for (const broken of ['filters: [', 'views: [*missing]\n', '']) {
+        const whole = content('Story');
+        // Not YAML, empty, or valid YAML that is only part of the table.
+        for (const broken of ['filters: [', 'views: [*missing]\n', '', 'filters:\n', 'views: invalid\n', 'views:\n', whole.slice(0, whole.indexOf('views:')), whole.slice(whole.indexOf('views:'))]) {
             let stored = broken;
             const plugin = {
                 settings: { timetableFiles: { [key]: { path: file.path, folders: folders('Story') } } },

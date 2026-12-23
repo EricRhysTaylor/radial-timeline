@@ -16,9 +16,15 @@ interface Slice extends LensItem {
 }
 
 export interface SceneLens {
+    /** Fixed while walking adjacent titles. Rolling slices must not enlarge the capture area. */
+    bounds: LensItem;
     slices: Slice[];
     trail: Slice[];
     covered: Set<number>;
+}
+
+export function withinLens(lens: SceneLens, angle: number): boolean {
+    return angle >= lens.bounds.startAngle && angle < lens.bounds.endAngle;
 }
 
 const EPSILON = 1e-9;
@@ -161,7 +167,8 @@ export function openLens(items: LensItem[], hovered: number, pointer: number | u
         else edge += (i < slot ? leftUnit : rightUnit) * weights[i];
         return { index, startAngle, endAngle: edge };
     });
-    const lens: SceneLens = { slices, covered, trail: [] };
+    const bounds = previous?.bounds ?? { startAngle: start, endAngle: end };
+    const lens: SceneLens = { bounds, slices, covered, trail: [] };
     fillTrail(items, lens, -1, step);
     fillTrail(items, lens, 1, step);
     return lens;

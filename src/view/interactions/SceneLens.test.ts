@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { needsLens, openLens, type LensItem, type SceneLens } from './SceneLens';
+import { needsLens, openLens, withinLens, type LensItem, type SceneLens } from './SceneLens';
 
 const RADIUS = 715;
 const WIDTH = 170 / RADIUS;
@@ -77,6 +77,40 @@ describe('Dense scene hover', () => {
                 expect(lens.slices[2].index).toBe(index);
                 checkRing(items, lens);
             }
+        }
+    });
+
+    it.each([1, -1])('releases the original window on a continuous sweep in direction %i', dir => {
+        const items = ring(1000).slice(0, 334);
+        const stops = [40, 300, 35, 290, 28, 175].map(i => dir > 0 ? i : items.length - 1 - i);
+        let i = stops[0];
+        let lens = openLens(items, i, middle(items[i]), WIDTH);
+        for (const stop of stops.slice(1)) {
+            const step = Math.sign(stop - i);
+            const origin = lens.bounds;
+            const previous = i;
+            let handoffs = 0;
+            let focus = i;
+            for (i += step; i !== stop; i += step) {
+                const pointer = middle(items[i]);
+                if (!withinLens(lens, pointer)) break;
+                const hit = at(lens, pointer);
+                if (hit === undefined) break;
+                if (hit !== focus) {
+                    focus = hit;
+                    lens = openLens(items, hit, pointer, WIDTH, lens);
+                    handoffs++;
+                    expect(lens.bounds).toEqual(origin);
+                }
+            }
+            expect(handoffs).toBeGreaterThan(0);
+            expect(withinLens(lens, middle(items[stop]))).toBe(false);
+            // After the reset the pointer keeps moving over resting geometry
+            // until a new pause, even though it never left the ring.
+            i = stop;
+            lens = openLens(items, i, middle(items[i]), WIDTH);
+            expect(at(lens, middle(items[i]))).toBe(i);
+            expect(lens.covered.has(previous)).toBe(false);
         }
     });
 

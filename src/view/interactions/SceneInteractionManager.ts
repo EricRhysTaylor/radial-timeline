@@ -25,7 +25,7 @@ import {
 import { applySceneTitleGeometry } from '../../renderer/dom/SceneTitleOrientation';
 import { SCENE_TITLE_INSET } from '../../renderer/layout/LayoutConstants';
 import { setWheelDensity } from './WheelDensity';
-import { canGrowWindow, lensWidth, needsLens, openLens, type SceneLens } from './SceneLens';
+import { canGrowWindow, lensWidth, needsLens, openLens, withinLens, type SceneLens } from './SceneLens';
 import { beatStagePaths, type RingItem } from './beatStage';
 import { getOuterRingIndex } from './dragGeometry';
 import { wheelIndex } from '../../renderer/dom/SceneDOMIndex';
@@ -223,9 +223,16 @@ export class SceneInteractionManager {
     private doSceneHover(view: RadialTimelineView, group: Element, sceneId: string, mouseEvent?: MouseEvent): void {
         if (mouseEvent) this.pointer = { x: mouseEvent.clientX, y: mouseEvent.clientY };
         this.cancelLensTimer();
-        // Inside an open lens the next scene takes over in place. Otherwise an
-        // expanded state always returns to baseline first, which keeps
-        // consecutive hover transitions deterministic.
+        // A long sweep can land on a displaced neighbor or a trailing sliver.
+        // Restore both rings before deciding which scene to show at that point.
+        if (mouseEvent && this.lenses.size && this.outsideLens(group)) {
+            this.resetAngularRedistribution();
+            const hit = this.restingScene(mouseEvent);
+            if (hit) {
+                group = hit.group;
+                sceneId = hit.id;
+            }
+        }
         const inLens = this.isExpansionOn() && this.lenses.size > 0 &&
             group.getAttribute('data-ert-preview-side') === 'lens';
         if (!inLens && this.isGeometryChanged()) {
@@ -297,7 +304,16 @@ export class SceneInteractionManager {
      */
     onMouseMove(e: MouseEvent): void {
         this.pointer = { x: e.clientX, y: e.clientY };
-        // Still moving: a sweep opens no lens, and an open one stays put while the pointer aims in it.
+        // The original edge can fall inside a moving wedge. In that case
+        // pointerover alone would miss the exit until the next wedge.
+        if (this.lenses.size && this.currentGroup && this.currentGroup.contains(e.target as Node)
+            && this.outsideLens(this.currentGroup)) {
+            this.resetAngularRedistribution();
+            const hit = this.restingScene(e);
+            if (hit) this.onSceneHover(hit.group, hit.id, e);
+            return;
+        }
+        // While sweeping, wait for a pause before magnifying another scene.
         if (this.currentGroup && this.lensTimer !== null) this.scheduleLens(this.currentGroup);
         if (this.rafId !== null) return;
 
@@ -690,6 +706,25 @@ export class SceneInteractionManager {
     // ========================================================================
     // Crowded rings: the lens (SceneLens.ts)
     // ========================================================================
+
+    private outsideLens(group: Element): boolean {
+        const stretch = this.ringStretch(group);
+        const lens = stretch && this.lenses.get(stretch);
+        if (!stretch || !lens) return false;
+        const slice = lens.slices.find(s => stretch.groups[s.index] === group);
+        if (!slice) return lens.trail.some(s => stretch.groups[s.index] === group);
+        // Avoid reading the SVG transform for motion wholly inside the original five.
+        if (slice.startAngle >= lens.bounds.startAngle && slice.endAngle <= lens.bounds.endAngle) return false;
+        return !withinLens(lens, this.pointerAngle(stretch.items, slice.index));
+    }
+
+    private restingScene(event: MouseEvent): { group: Element; id: string } | null {
+        const hit = this.svg.ownerDocument.elementFromPoint(event.clientX, event.clientY);
+        const group = hit?.closest('.rt-scene-group');
+        if (!group || !this.svg.contains(group)) return null;
+        const id = group.querySelector('.rt-scene-path')?.id;
+        return id ? { group, id } : null;
+    }
 
     private cancelLensTimer(): void {
         if (this.lensTimer === null) return;

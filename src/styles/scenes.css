@@ -966,6 +966,13 @@ svg[data-timetable-overlay]:not([data-mode="gossamer"]) :is([data-timetable-rece
   stroke: var(--background-primary);
   stroke-linecap: round;
 }
+/* Keep the pin shortcut inside the magnified outer ring, clear of its numbers. */
+.radial-timeline-svg[data-ert-outer-lens] ~ .ert-scene-details:not(.is-pinned) :is(.ert-reference-hint:not(.is-echo), .ert-reference-hint-backing > path:first-child) {
+  translate: 0 calc(0.1 * var(--ert-preview-radius));
+}
+.radial-timeline-svg[data-ert-outer-lens] ~ .ert-scene-details:not(.is-pinned) :is(.ert-reference-hint.is-echo, .ert-reference-hint-backing > path:last-child) {
+  translate: 0 calc(-0.1 * var(--ert-preview-radius));
+}
 .ert-reference-hint.is-echo {
   opacity: 0.68;
 }

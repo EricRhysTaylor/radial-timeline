@@ -24,7 +24,7 @@ import {
 } from './SceneTitleExpansion';
 import { applySceneTitleGeometry } from '../../renderer/dom/SceneTitleOrientation';
 import { SCENE_TITLE_INSET } from '../../renderer/layout/LayoutConstants';
-import { LENS_NEIGHBOUR_PX, lensLayout, needsLens, openLens, shouldRecentre, type SceneLens } from './SceneLens';
+import { needsLens, openLens, type SceneLens } from './SceneLens';
 import { beatStagePaths, type RingItem } from './beatStage';
 import { getOuterRingIndex } from './dragGeometry';
 import { wheelIndex } from '../../renderer/dom/SceneDOMIndex';
@@ -36,8 +36,6 @@ let bandClipSeq = 0;
 
 /** How long the pointer rests on a scene of a crowded ring before the lens opens. */
 const LENS_DELAY_MS = 120;
-/** How long it keeps still near the end of an open lens before the lens moves along. */
-const LENS_RECENTRE_MS = 300;
 
 /** One act's stretch of a ring, in order. The drawing never changes under one manager. */
 interface RingStretch {
@@ -75,7 +73,7 @@ export class SceneInteractionManager {
     private selectionApplied = false;
 
     private readonly stretches = new Map<string, RingStretch>();
-    private lens: (SceneLens & { stretch: RingStretch; saved: Map<Element, Map<string, string | null>>; placed: Map<number, number> }) | null = null;
+    private lens: (SceneLens & { stretch: RingStretch; saved: Map<Element, Map<string, string | null>>; width: number }) | null = null;
     private lensTimer: number | null = null;
     private pointer: { x: number; y: number } | null = null;
 
@@ -225,7 +223,8 @@ export class SceneInteractionManager {
         // Inside an open lens the next scene takes over in place. Otherwise an
         // expanded state always returns to baseline first, which keeps
         // consecutive hover transitions deterministic.
-        const inLens = this.isExpansionOn() && this.lensIndex(group) !== -1;
+        const lens = this.lens;
+        const inLens = this.isExpansionOn() && lens?.slices.some(slice => lens.stretch.groups[slice.index] === group);
         if (!inLens && this.isGeometryChanged()) {
             this.resetAngularRedistribution();
         }
@@ -242,8 +241,7 @@ export class SceneInteractionManager {
 
         // Trace the final geometry even when the title already fits.
         if (inLens) {
-            this.layOutLens(group);
-            this.scheduleLens(group);
+            this.openLensAt(group);
         } else if (this.isExpansionOn()) {
             const sceneTitle = group.querySelector('.rt-scene-title');
             if (sceneTitle) {
@@ -297,7 +295,7 @@ export class SceneInteractionManager {
     onMouseMove(e: MouseEvent): void {
         this.pointer = { x: e.clientX, y: e.clientY };
         // Still moving: a sweep opens no lens, and an open one stays put while the pointer aims in it.
-        if (this.currentGroup && (this.lens || this.lensTimer !== null)) this.scheduleLens(this.currentGroup);
+        if (this.currentGroup && this.lensTimer !== null) this.scheduleLens(this.currentGroup);
         if (this.rafId !== null) return;
 
         const win = this.svg.ownerDocument.defaultView;
@@ -659,6 +657,12 @@ export class SceneInteractionManager {
         if (cached) return cached;
         const groups = Array.from(this.svg.querySelectorAll(`.rt-scene-group[data-act="${act}"][data-ring="${ring}"]`))
             .filter(member => member.querySelector('.rt-scene-path'));
+        const stretch = this.describeStretch(groups);
+        this.stretches.set(key, stretch);
+        return stretch;
+    }
+
+    private describeStretch(groups: Element[]): RingStretch {
         const items = groups.map(member => ({
             id: member.id,
             startAngle: this.getAngleAttr(member, 'data-start-angle-raw', 'data-start-angle'),
@@ -670,19 +674,24 @@ export class SceneInteractionManager {
         // A Sequence-aligned scene only ever grows into the gap after it.
         const crowded = !groups.some(member => member.getAttribute('data-aligned') === 'true')
             && items.length > 1 && needsLens(items, (items[0].innerRadius + items[0].outerRadius) / 2);
-        const stretch = { items, groups, crowded };
-        this.stretches.set(key, stretch);
-        return stretch;
+        return { items, groups, crowded };
     }
 
     // ========================================================================
     // Crowded rings: the lens (SceneLens.ts)
     // ========================================================================
 
-    private lensIndex(group: Element): number {
-        if (!this.lens) return -1;
-        const index = this.lens.stretch.groups.indexOf(group);
-        return index >= this.lens.first && index <= this.lens.last ? index : -1;
+    /** The lens can cross an act line, including the last-to-first seam. */
+    private lensRing(group: Element): RingStretch {
+        const ring = group.getAttribute('data-ring');
+        const key = 'lens|' + ring;
+        const cached = this.stretches.get(key);
+        if (cached) return cached;
+        const groups = Array.from(this.svg.querySelectorAll(`.rt-scene-group[data-ring="${ring}"]`))
+            .filter(member => member.querySelector('.rt-scene-path'));
+        const stretch = this.describeStretch(groups);
+        this.stretches.set(key, stretch);
+        return stretch;
     }
 
     private cancelLensTimer(): void {
@@ -691,89 +700,115 @@ export class SceneInteractionManager {
         this.lensTimer = null;
     }
 
-    /** Opens the lens once the pointer rests here, or opens it again further along. */
     private scheduleLens(group: Element): void {
-        const stretch = this.ringStretch(group);
         const win = this.svg.ownerDocument.defaultView;
-        if (!stretch || !win) return;
-        const index = stretch.groups.indexOf(group);
-        if (this.lens && !shouldRecentre(this.lens, index, stretch.items.length)) return;
+        if (!win) return;
         this.cancelLensTimer();
         const armed = win.performance.now();
-        const delay = this.lens ? LENS_RECENTRE_MS : LENS_DELAY_MS;
         this.lensTimer = win.setTimeout(() => {
             this.lensTimer = null;
             if (this.currentGroup !== group || !this.isExpansionOn()) return;
             // A slow frame held this timer up, and pointer moves may be waiting behind it.
-            if (win.performance.now() - armed > delay * 1.3) this.scheduleLens(group);
-            else this.openLensAt(group, stretch, index);
-        }, delay);
+            if (win.performance.now() - armed > LENS_DELAY_MS * 1.3) this.scheduleLens(group);
+            else {
+                this.openLensAt(group);
+                this.showHoverOutline(group);
+            }
+        }, LENS_DELAY_MS);
     }
 
-    private openLensAt(group: Element, stretch: RingStretch, index: number): void {
+    private openLensAt(group: Element): void {
+        const stretch = this.lens?.stretch ?? this.lensRing(group);
         const { items, groups } = stretch;
+        const index = groups.indexOf(group);
+        if (index < 0) return;
         const { innerRadius, outerRadius } = items[index];
         const inset = Number(group.getAttribute('data-title-inset') ?? SCENE_TITLE_INSET);
-        const neighbour = LENS_NEIGHBOUR_PX / ((innerRadius + outerRadius) / 2);
-        // One width for every title in reach, so the lens keeps its ends as the pointer walks it.
-        const reach = groups.slice(Math.max(0, index - 6), index + 7);
-        const longest = reach.reduce((a, b) =>
-            (b.querySelector('.rt-scene-title')?.textContent ?? '').length > (a.querySelector('.rt-scene-title')?.textContent ?? '').length ? b : a);
-        const width = Math.max(this.measureTitle(group) ?? 0, this.measureTitle(longest) ?? 0);
-        const titleSize = Math.max(neighbour, calculateTargetSize(width, Math.max(innerRadius, outerRadius - inset)));
-        const next = openLens(items, index, this.pointerAngle(items, index), titleSize, neighbour);
-        if (this.lens && !next.coversItsScenes) return;
+        const radius = Math.max(innerRadius, outerRadius - inset);
+        // Keep a stable scale for short titles and enough room for a nearby
+        // three- or four-digit number. A longer focus title can grow further.
+        const width = Math.min(0.48, Math.max(this.lens?.width ?? 0, calculateTargetSize(
+            Math.max(150, this.measureTitle(group) ?? 0), radius)));
+        const previous = this.lens;
+        const next = openLens(items, index, this.pointerAngle(items, index), width, previous ?? undefined);
+        this.lens = { ...next, stretch, width, saved: previous?.saved ?? new Map() };
+        if (!previous && Number(group.getAttribute('data-ring')) === getOuterRingIndex(this.svg)) {
+            this.svg.setAttribute('data-ert-outer-lens', '');
+        }
 
-        this.removeHoverOutline();
-        this.closeLens();
-        this.lens = { ...next, stretch, saved: new Map(), placed: new Map() };
-        items.forEach((item, i) => {
-            if (i >= next.first && i <= next.last) {
-                const scene = wheelIndex(this.svg).byId.get(groups[i].querySelector('.rt-scene-path')?.id ?? '');
-                this.setForLens(scene?.mark ?? null, 'display', 'none');
-                this.squareGroup(groups[i])?.classList.add('ert-number-in-lens');
-            } else if (item.endAngle > next.start + 1e-9 && item.startAngle < next.end - 1e-9) {
-                this.setForLens(groups[i], 'display', 'none');
-                this.setForLens(this.squareGroup(groups[i]), 'display', 'none');
-                this.setForLens(wheelIndex(this.svg).byId.get(groups[i].querySelector('.rt-scene-path')?.id ?? '')?.mark ?? null, 'display', 'none');
-            }
+        // Only touch members that change roles. In particular, most of
+        // the covered wedges stay hidden as the window walks the ring.
+        const drawn = new Map(next.trail.map(slice => [slice.index, slice]));
+        const focus = new Set(next.slices.map(slice => slice.index));
+        for (const slice of next.slices) drawn.set(slice.index, slice);
+        const wasFocus = new Set(previous?.slices.map(slice => slice.index));
+        const wasDrawn = new Set([...wasFocus, ...(previous?.trail.map(slice => slice.index) ?? [])]);
+        previous?.covered.forEach(i => {
+            if (!next.covered.has(i)) this.restoreLensMember(groups[i]);
         });
-        this.layOutLens(group);
-        this.showHoverOutline(group);
+        next.covered.forEach(i => {
+            const slice = drawn.get(i);
+            const member = groups[i];
+            const changed = !previous?.covered.has(i) || wasDrawn.has(i) !== !!slice || wasFocus.has(i) !== focus.has(i);
+            if (changed) {
+                if (previous?.covered.has(i)) this.restoreLensMember(member);
+                this.prepareLensMember(member, !!slice, focus.has(i));
+            }
+            if (slice) this.placeSlice(member, slice.startAngle, slice.endAngle);
+        });
     }
 
-    private layOutLens(group: Element): void {
-        const lens = this.lens;
-        const index = this.lensIndex(group);
-        if (!lens || index === -1) return;
-        lensLayout(lens, index).forEach(({ startAngle, endAngle }, i) => {
-            // Most neighbours keep their places; redrawing one restyles it.
-            if (lens.placed.get(i) === startAngle + endAngle) return;
-            lens.placed.set(i, startAngle + endAngle);
-            const member = lens.stretch.groups[lens.first + i];
-            this.rememberForLens(member.querySelector('.rt-scene-path'), 'd');
-            this.rememberForLens(member.querySelector('path[id^="textPath-"]'), 'd');
-            this.rememberForLens(member.querySelector('.rt-scene-title'), 'dy');
-            this.rememberForLens(this.squareGroup(member), 'transform');
-            this.placeSlice(member, startAngle, endAngle);
-        });
+    private prepareLensMember(member: Element, drawn: boolean, numbered: boolean): void {
+        const square = this.squareGroup(member);
+        const mark = this.sceneMark(member);
+        this.setForLens(mark, 'display', 'none');
+        if (!numbered) this.setForLens(square, 'display', 'none');
+        if (!drawn) {
+            this.setForLens(member, 'display', 'none');
+            return;
+        }
+        if (numbered) {
+            // A neighbour can cross onto the dimmed half of the wheel.
+            this.setForLens(member, 'data-ert-preview-side', 'lens');
+            this.setForLens(square, 'data-ert-preview-side', 'lens');
+            square?.classList.add('ert-number-in-lens');
+        }
+        this.rememberForLens(mark, 'transform');
+        this.rememberForLens(member.querySelector('.rt-scene-path'), 'd');
+        this.rememberForLens(member.querySelector('path[id^="textPath-"]'), 'd');
+        this.rememberForLens(member.querySelector('.rt-scene-title'), 'dy');
+        this.rememberForLens(square, 'transform');
+    }
+
+    private sceneMark(member: Element): Element | null {
+        const id = member.querySelector('.rt-scene-path')?.id ?? '';
+        return wheelIndex(this.svg).byId.get(id)?.mark ?? null;
+    }
+
+    private restoreLensMember(member: Element): void {
+        const square = this.squareGroup(member);
+        if (square?.classList.contains('ert-number-in-lens')) {
+            square.classList.remove('ert-number-in-lens');
+        }
+        for (const el of [member, square, this.sceneMark(member), member.querySelector('.rt-scene-path'),
+            member.querySelector('path[id^="textPath-"]'), member.querySelector('.rt-scene-title')]) {
+            if (!el) continue;
+            this.lens?.saved.get(el)?.forEach((value, name) => {
+                if (value === null) el.removeAttribute(name);
+                else el.setAttribute(name, value);
+            });
+            this.lens?.saved.delete(el);
+        }
     }
 
     private closeLens(): void {
         const lens = this.lens;
         if (!lens) return;
+        lens.covered.forEach(i => this.restoreLensMember(lens.stretch.groups[i]));
+        this.svg.removeAttribute('data-ert-outer-lens');
         this.lens = null;
-        lens.saved.forEach((attributes, element) => attributes.forEach((value, name) => {
-            if (value === null) element.removeAttribute(name);
-            else element.setAttribute(name, value);
-        }));
-        for (let i = lens.first; i <= lens.last; i++) {
-            this.squareGroup(lens.stretch.groups[i])?.classList.remove('ert-number-in-lens');
-            const item = lens.stretch.items[i];
-            const id = lens.stretch.groups[i].querySelector('.rt-scene-path')?.id ?? '';
-            wheelIndex(this.svg).byId.get(id)?.mark?.setAttribute('transform', sceneMarkTransform((item.startAngle + item.endAngle) / 2));
-        }
     }
+
 
     private squareGroup(group: Element): SVGGElement | null {
         const id = group.querySelector('.rt-scene-path')?.id;

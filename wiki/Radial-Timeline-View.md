@@ -104,3 +104,9 @@ The [Timetable](Timetable) opens beside the wheel from its title-bar table butto
 ## Writing Studio
 
 Click the open-book button, first in the title bar, to read the active book as one continuous text. See [Writing Studio](Writing-Studio).
+
+## Long books
+
+When a book has more scenes than its numbers have room for, the timeline shows round numbers only: every 10th at 300 scenes, every 20th at 1,000. Each scene keeps a small mark in its [Pulse](AI-Pulse-Analysis) grade color.
+
+Point at a scene to see its number. Scenes you have open, and scenes a search finds, show theirs too.

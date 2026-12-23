@@ -341,6 +341,13 @@ function folderFilterTerms(folder: string): string[] {
     return [folderFilter(folder), `file.inFolder('${folder.replace(/[\\']/g, '\\$&')}')`];
 }
 
+/** What a table file holds, or null when it doesn't read as a Base: empty, or caught half-edited or half-synced. */
+export function readBase(content: string): Record<string, unknown> | null {
+    const document = parseDocument(content);
+    if (document.errors.length > 0 || !isMap(document.contents)) return null;
+    return plainValue(document) as Record<string, unknown> | null;
+}
+
 /**
  * Point a table file's folder filter at a book's new folder. Only the filters
  * that hold the old folder's term change, each in the quotes it needs; the

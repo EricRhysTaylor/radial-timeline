@@ -60,6 +60,26 @@ export function startingPoint({ release, currentVersion, lastReleaseTag, bumpCom
     return { kind: 'new' };
 }
 
+/**
+ * Why a published version can't be repaired from this checkout, or null when
+ * it can. A repair replaces the files authors download, so what gets checked
+ * and built must be the commit the version's tag names, here and on GitHub.
+ * On a later main it would publish unreleased code under the old version.
+ */
+export function repairRefusal({ version, head, localTag, remoteTag, manifestVersion }) {
+    const short = sha => String(sha).slice(0, 9);
+    if (!remoteTag) return `Tag ${version} is not on GitHub.`;
+    if (localTag && localTag !== remoteTag) {
+        return `Tag ${version} names ${short(localTag)} here and ${short(remoteTag)} on GitHub.`;
+    }
+    if (!localTag) return `Tag ${version} is not in this checkout. Fetch it: git fetch origin tag ${version}`;
+    if (head !== remoteTag) {
+        return `This checkout is at ${short(head)}, not at the commit tag ${version} names (${short(remoteTag)}). A repair would publish other code as ${version}.`;
+    }
+    if (manifestVersion !== version) return `The manifest at tag ${version} says ${manifestVersion}.`;
+    return null;
+}
+
 /** Only "y" (any case, trimmed) is yes. Everything else, blank included, is no. */
 export function isYes(answer) {
     return typeof answer === 'string' && answer.trim().toLowerCase() === 'y';

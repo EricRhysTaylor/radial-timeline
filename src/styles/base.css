@@ -2,7 +2,7 @@
    Density-dependent spacing stays in rt-ui.css. */
 :is(.ert-ui, .ert-welcome-view, .ert-welcome-cards, .ert-timeline-tools, .ert-tooltip,
     .ert-gossamer-runs, .ert-story-navigator, .ert-timetable, .ert-canvas-story-card, .ert-briefing-theme-root,
-    .ert-drag-membership-preview, .ert-scene-details, .ert-timeline-legend, .ert-timeline-search) {
+    .ert-briefing-print-root, .ert-drag-membership-preview, .ert-scene-details, .ert-timeline-legend, .ert-timeline-search) {
   --ert-gap-3xs: 1px;
   --ert-gap-2xs: 2px;
   --ert-gap-xs: 4px;

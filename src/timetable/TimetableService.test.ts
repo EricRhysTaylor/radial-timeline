@@ -382,6 +382,55 @@ describe('a table whose Radial Timetable view was deleted', () => {
     });
 });
 
+describe('a book folder that moves while the table file is broken', () => {
+    const table = (group: string) => `filters:\n  and:\n${group}views:\n  - type: radial-timeline-timetable\n    name: Timetable\n`;
+    const book = (folder: string) => table(`    - file.inFolder("${folder}")\n`);
+    const saga = (folder: string) => table(`    - or:\n        - file.inFolder("${folder}")\n        - file.inFolder("Two")\n`);
+
+    it.each([
+        ['a book', 'one', book, (folder: string) => [folder]],
+        ['the saga', 'saga', saga, (folder: string) => [folder, 'Two']],
+    ])('follows it once the file of %s is repaired, wherever the folder is by then', async (_name, key, content, folders) => {
+        const file = { path: 'Table.base' };
+        for (const broken of ['filters: [', 'views: [*missing]\n', '']) {
+            let stored = broken;
+            const plugin = {
+                settings: { timetableFiles: { [key]: { path: file.path, folders: folders('Story') } } },
+                saveSettings: vi.fn(),
+                app: { vault: {
+                    getFileByPath: () => file,
+                    process: async (_file: unknown, change: (text: string) => string) => { stored = change(stored); },
+                } },
+            };
+            const service = new TimetableService(plugin as never) as unknown as { ensureFile: (target: unknown) => Promise<unknown> };
+            const open = (folder: string) => service.ensureFile({ key, title: 'Book', folders: folders(folder) });
+            await open('Moved');
+            expect(stored).toBe(broken);
+            await open('Moved again');
+            expect(stored).toBe(broken);
+            stored = content('Story');
+            await open('Moved again');
+            expect(stored).toContain('file.inFolder("Moved again")');
+            expect(stored).not.toContain('"Story"');
+            expect(plugin.settings.timetableFiles[key].folders).toEqual(folders('Moved again'));
+        }
+    });
+
+    it('still leaves a readable file alone for good when the author changed its filter', async () => {
+        const mine = book('Story/Act 1');
+        let stored = mine;
+        const file = { path: 'Table.base' };
+        const plugin = {
+            settings: { timetableFiles: { one: { path: file.path, folders: ['Story'] } } }, saveSettings: vi.fn(),
+            app: { vault: { getFileByPath: () => file, process: async (_file: unknown, change: (text: string) => string) => { stored = change(stored); } } },
+        };
+        const service = new TimetableService(plugin as never) as unknown as { ensureFile: (target: unknown) => Promise<unknown> };
+        await service.ensureFile({ key: 'one', title: 'Book', folders: ['Moved'] });
+        expect(stored).toBe(mine);
+        expect(plugin.settings.timetableFiles.one.folders).toEqual(['Moved']);
+    });
+});
+
 describe('selecting a book in a Timetable', () => {
     it('opens the target book in a manually opened table and retains Outline', async () => {
         const source = {} as HTMLElement;

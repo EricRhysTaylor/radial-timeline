@@ -175,7 +175,14 @@ describe('SVG indicators and scene overlays', () => {
         const title = cascadeNode('use', 'rt-scene-title-use', 'rt-shift-active');
         const ink = '--ert-scene-title-fill';
         expect(cascade([svg], [ink]).won[ink]).toBe('var(--text-normal)');
-        expect(cascade([svg, title], [ink]).won[ink]).toBe('var(--text-on-accent)');
+        expect(cascade([svg, title], [ink, '--ert-scene-title-lit']).won).toEqual({ [ink]: 'var(--ert-scene-title-lit, var(--text-on-accent))' });
+    });
+
+    it('keeps a lit title in the ink chosen for its Timetable color, which Shift leaves on the cell', () => {
+        const svg = wheel({ 'data-mode': 'chronologue', 'data-shift-mode': 'active', 'data-timetable-overlay': 'coloring' });
+        const title = cascadeNode('use', 'rt-scene-title-use', 'rt-shift-active', 'ert-colored-by');
+        expect(cascade([svg, title], ['--ert-scene-title-fill', '--ert-scene-title-lit']).won)
+            .toEqual({ '--ert-scene-title-fill': 'var(--ert-scene-title-lit, var(--text-on-accent))', '--ert-scene-title-lit': 'currentColor' });
     });
 
     it('uses neutral text on receded cells and title copies while preserving Gossamer', () => {

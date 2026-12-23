@@ -382,8 +382,13 @@
 
 /* Restore separately rendered scene titles. */
 .radial-timeline-svg[data-shift-mode="active"] .rt-scene-title-use.rt-shift-active {
-  --ert-scene-title-fill: var(--text-on-accent);
+  --ert-scene-title-fill: var(--ert-scene-title-lit, var(--text-on-accent));
   opacity: 1;
+}
+
+/* A cell colored from the Timetable keeps that color when Shift lights it, so its title keeps the ink chosen for it. */
+.ert-colored-by {
+  --ert-scene-title-lit: currentColor;
 }
 
 /* A restored square uses its subplot colour. */

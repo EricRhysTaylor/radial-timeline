@@ -71,7 +71,13 @@ describe('Narrative heatmap: the quick redraw after an edit', () => {
         const attrs = new Map<string, string>([['fill', 'var(--rt-subplot-colors-0)']]);
         const arc = { getAttribute: (k: string) => attrs.get(k) ?? null, setAttribute: (k: string, v: string) => attrs.set(k, v) };
         const title = { setAttribute: (k: string, v: string) => attrs.set('title-' + k, v) };
-        const group = { querySelector: (sel: string) => sel === '.rt-scene-title' ? title : arc, getAttribute: (k: string) => (k === 'data-subplot-color' ? 'var(--rt-subplot-colors-0)' : null) };
+        const group = {
+            querySelector: (sel: string) => sel === '.rt-scene-title' ? title : arc,
+            getAttribute: (key: string) => {
+                if (key === 'data-path') return encodeURIComponent('Book/8 Netherfield Dinner.md');
+                return key === 'data-subplot-color' ? 'var(--rt-subplot-colors-0)' : null;
+            }
+        };
         const svg = { querySelectorAll: (sel: string) => (sel.startsWith('.rt-scene-group') ? [group] : []), ownerDocument: undefined };
         return { svg: svg as unknown as SVGSVGElement, ink: () => attrs.get('title-color'), fill: () => attrs.get('fill') }; // SAFE: stub carries only what updateSceneFills reads
     }

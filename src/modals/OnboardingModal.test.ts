@@ -8,6 +8,7 @@ const probes = vi.hoisted(() => ({
   cloud: vi.fn(async () => ({ ok: true, provider: 'anthropic', label: 'Anthropic' })),
   refresh: vi.fn(),
   options: vi.fn(),
+  clicks: [] as Array<() => void>,
 }));
 vi.mock('../onboarding/OnboardingService', () => ({
   OnboardingService: class {
@@ -31,7 +32,7 @@ vi.mock('../../tests/mocks/obsidian', async (importOriginal) => {
     setCta() { return this; }
     setDestructive() { return this; }
     setDisabled() { return this; }
-    onClick() { return this; }
+    onClick(callback: () => void) { probes.clicks.push(callback); return this; }
   }
   return { ...original, DropdownComponent: Control, ButtonComponent: Control };
 });
@@ -44,6 +45,8 @@ import type { BatchStop } from '../ai/runtime/batchGuard';
 function element(): object {
   return { empty() {}, createDiv: element, createSpan: element };
 }
+/** A page part that accepts any drawing call. */
+const anyElement: object = new Proxy({}, { get: () => () => anyElement });
 // SAFE: expose private lifecycle methods only to exercise the real Prepare logic with UI doubles.
 type PrepareHarness = {
   useAi: boolean;
@@ -173,6 +176,20 @@ describe('onboarding AI opt-in', () => {
     await harness.selectSourceFolder('Saga/Book 1/Exports');
     expect(harness.showExistingBook).toHaveBeenCalledWith('Saga/Book 1/Exports', registered, 0, null);
     expect(harness.showPreflight).not.toHaveBeenCalled();
+  });
+  it('tells Welcome when it shows the book that is already open, so Welcome closes', async () => {
+    const registered = { id: 'b1', title: 'Book One', sourceFolder: 'Saga/Book 1' };
+    const onBookShown = vi.fn();
+    const harness = modal(vault(), { books: [registered], activeBookId: 'b1' });
+    const activateView = vi.fn(async () => undefined);
+    Object.assign(harness, { contentEl: anyElement, close: vi.fn(), options: { onBookShown } });
+    Object.assign(harness.plugin, { setActiveBookId: vi.fn(async () => undefined), getTimelineService: () => ({ activateView }) });
+    probes.clicks.length = 0;
+    harness.showExistingBook('Saga/Book 1', registered, 3);
+    expect(onBookShown).not.toHaveBeenCalled();
+    probes.clicks.at(-1)?.();
+    await vi.waitFor(() => expect(activateView).toHaveBeenCalledOnce());
+    expect(onBookShown).toHaveBeenCalledOnce();
   });
   it('imports an export folder saved on a card when that folder has no scene notes', async () => {
     const registered = { id: 'b1', title: 'Novel', sourceFolder: 'Imports/Novel' };

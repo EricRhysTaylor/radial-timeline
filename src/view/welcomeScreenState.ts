@@ -9,7 +9,9 @@
  *
  * - Asked for (the Welcome link or the Welcome screen command): always, even
  *   in a book with scenes, until closed or until another book opens
- *   (`welcomeBookKey`): a story added from Welcome shows its timeline.
+ *   (`welcomeBookKey`): a story added from Welcome shows its timeline. Book
+ *   Designer and Import close it themselves when they fill or show the book
+ *   that is already open.
  * - Otherwise once per vault: a vault with no scenes and no book folder yet
  *   opens on it until the author closes it (`welcomeScreenClosed`, saved in
  *   this vault's plugin data). After that the empty timeline shows instead.

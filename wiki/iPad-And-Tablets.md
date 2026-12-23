@@ -26,6 +26,8 @@ You can open your Radial Timeline vault on an iPad. Read your timeline, move sce
 2. With Obsidian Sync, turn on your community plugins in its settings, on both the computer and the iPad.
 3. Update Radial Timeline on every device you use.
 
+To import a Word document or Scrivener export on the iPad, turn on **Sync all other types** in Obsidian Sync's settings, on both devices.
+
 Then open your vault on the iPad. See [Writing on several computers](Writing-On-Several-Computers) for how settings travel between devices.
 
 ## Phones And Android Tablets

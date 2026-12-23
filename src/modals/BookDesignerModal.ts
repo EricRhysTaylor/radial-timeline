@@ -285,7 +285,8 @@ export class BookDesignerModal extends Modal {
     private footer!: HTMLElement;
     private expected = '';
 
-    constructor(app: App, private plugin: RadialTimelinePlugin, private targetBookId = '') {
+    /** `onCreated` runs once a batch has written at least one note, finished or not. */
+    constructor(app: App, private plugin: RadialTimelinePlugin, private targetBookId = '', private onCreated?: () => void) {
         super(app);
     }
 
@@ -804,7 +805,10 @@ export class BookDesignerModal extends Modal {
         } catch (error) {
             new Notice(copy('failed',{n,b,error:String(error)}),10000);
             if (!this.closed) this.render();
-        } finally { this.busy = false; }
+        } finally {
+            this.busy = false;
+            if (n) this.onCreated?.();
+        }
     }
     private sanitizeDemoFilenameSegment(value: string): string {
         return value.replace(/[/\\:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim();

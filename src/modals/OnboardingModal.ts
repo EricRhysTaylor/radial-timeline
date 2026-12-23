@@ -266,7 +266,7 @@ export class OnboardingModal extends Modal {
    * `folder` opens straight on a source the opener already found; `onClosed`
    * lets the opener refresh after an import (Book Manager redraws its list).
    */
-  constructor(app: App, plugin: RadialTimelinePlugin, private readonly options: { folder?: string; onClosed?: (report?: MaterializeReport) => void } = {}) {
+  constructor(app: App, plugin: RadialTimelinePlugin, private readonly options: { folder?: string; onClosed?: (report?: MaterializeReport) => void; onBookShown?: () => void } = {}) {
     super(app);
     this.plugin = plugin;
     this.service = new OnboardingService(plugin);
@@ -482,6 +482,7 @@ export class OnboardingModal extends Modal {
           new Notice(t('ui.onboardingModal.bookAddedNotice', { title: added.title }));
         }
         this.close();
+        this.options.onBookShown?.();
         await this.plugin.getTimelineService().activateView();
       })());
   }

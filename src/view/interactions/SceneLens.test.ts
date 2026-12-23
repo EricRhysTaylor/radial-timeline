@@ -36,6 +36,24 @@ function checkRing(items: LensItem[], lens: SceneLens) {
 }
 
 describe('Dense scene hover', () => {
+    it('walks through manuscript boundaries on a nonuniform time scale without moving its source angles', () => {
+        const items = ring(1000);
+        for (const i of [333, 667]) {
+            items[i].endAngle += 0.002;
+            items[i + 1].startAngle = items[i].endAngle;
+        }
+        const original = items.map(item => ({ ...item }));
+        for (const i of [333, 667]) {
+            const lens = openLens(items, i, middle(items[i]), WIDTH);
+            expect(lens.slices.map(s => s.index)).toEqual([i - 2, i - 1, i, i + 1, i + 2]);
+            const next = openLens(items, i + 1, middle(lens.slices[3]), WIDTH, lens);
+            const back = openLens(items, i, middle(next.slices[1]), WIDTH, next);
+            for (const window of [lens, next, back]) checkRing(items, window);
+            expect(back.slices.map(s => s.index)).toEqual(lens.slices.map(s => s.index));
+        }
+        expect(items).toEqual(original);
+    });
+
     it('keeps normal expansion for roomy rings', () => {
         expect(needsLens(ring(1000), RADIUS)).toBe(true);
         expect(needsLens(ring(300), RADIUS)).toBe(true);

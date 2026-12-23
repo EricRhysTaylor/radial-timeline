@@ -28,14 +28,12 @@ export function setupChronologueMode(view: RadialTimelineView, svg: SVGSVGElemen
         return;
     }
 
-    // Setup shift mode controller - pass view directly like yesterday
-    setupChronologueShiftController(view, svg);
+    // Restore the timeline before either calendar comparison takes over.
+    const stopHover = setupSceneHoverInteractions(view, svg);
+    setupChronologueShiftController(view, svg, stopHover);
 
     // Drag-to-re-date on the outer ring. Writes only When — never renumbers.
     setupChronologueDrag(view, svg);
-
-    // Standard scene hover interactions (will check shift mode internally)
-    setupSceneHoverInteractions(view, svg);
 
     // Scene click interactions (will delegate to shift mode if active)
     setupSceneClickInteractions(view, svg);
@@ -64,17 +62,12 @@ function setupChronologueDrag(view: RadialTimelineView, svg: SVGSVGElement): voi
 /**
  * Setup scene hover interactions for synopsis display
  */
-function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElement): void {
+function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElement): () => void {
     // Create scene interaction manager for title expansion
     const totalActs = Math.max(3, view.plugin.settings.actCount ?? 3);
     const manager = new SceneInteractionManager(view, svg, totalActs);
 
-    // ALWAYS DISABLE title expansion in Chronologue mode:
-    // - Not needed: Chronological order focuses on temporal relationships, not scene titles
-    // - Causes layout breaks: If a scene is expanded when entering shift mode, the expanded 
-    //   state persists and breaks the layout
-    // - User settings toggle is ignored for Chronologue mode
-    manager.setTitleExpansionEnabled(false);
+    manager.setTitleExpansionEnabled(true);
 
     const sceneIdCache = new WeakMap<Element, string>();
 
@@ -137,15 +130,6 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
                 scenesByPath.set(pathAttr, []);
             }
             scenesByPath.get(pathAttr)!.push(sceneId);
-        }
-    });
-
-    const fadeTargets: SVGElement[] = [];
-    const seen = new Set<SVGElement>();
-    svg.querySelectorAll<SVGElement>('.rt-scene-path, .rt-number-square, .rt-number-text, .rt-scene-title').forEach(el => {
-        if (!seen.has(el)) {
-            fadeTargets.push(el);
-            seen.add(el);
         }
     });
 
@@ -279,13 +263,16 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
         clearGlobalFade();
     };
 
+    const stopHover = () => {
+        if (!currentHoveredSceneId) return;
+        manager.onSceneLeave();
+        clearHoveredScene();
+    };
+
     // A finger tap away from the scenes puts the tapped synopsis away.
     clearOnTapAway(view.renderScope, svg,
         target => target.closest('.rt-scene-group[data-item-type="Scene"], .rt-scene-group[data-item-type="Backdrop"]') !== null,
-        () => {
-            manager.onSceneLeave();
-            clearHoveredScene();
-        });
+        stopHover);
 
     // Register hover handlers for Scene elements
     view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointerover', (e: PointerEvent) => {
@@ -330,6 +317,15 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
         manager.onSceneHover(g, sid, e);
     });
 
+    view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointermove', (e: PointerEvent) => {
+        if (!currentHoveredSceneId || isTouch(e) || view.chronologueState.shift || view.chronologueState.alien) return;
+        if (isSubplotDragActive() || svg.classList.contains('rt-dragging-outer')) {
+            stopHover();
+            return;
+        }
+        manager.onMouseMove(e);
+    });
+
     view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointerout', (e: PointerEvent) => {
         // A lifted finger leaves the tapped synopsis up, to be read.
         if (isTouch(e)) return;
@@ -347,9 +343,9 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
         const hoverPaused = view.chronologueState.shift || view.chronologueState.alien || isSubplotDragActive();
         if (toScene && !hoverPaused) return;
 
-        manager.onSceneLeave();
-        if (!toScene) clearHoveredScene();
+        stopHover();
     });
+    return stopHover;
 }
 
 /**

@@ -1,16 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const calls: string[] = [];
+let stopChronologueHover: () => void;
 vi.mock('../interactions/SceneInteractionManager', () => ({
     SceneInteractionManager: class {
         constructor(_: unknown, private readonly svg: SVGSVGElement) {}
         setTitleExpansionEnabled(): void {}
         onSceneHover(): void { this.svg.classList.add('scene-hover'); calls.push('hover'); }
         onSceneLeave(): void { calls.push('leave'); }
-        onMouseMove(): void {}
+        onMouseMove(): void { calls.push('move'); }
     },
 }));
-vi.mock('../interactions/ChronologueShiftController', () => ({ setupChronologueShiftController: () => {} }));
+vi.mock('../interactions/ChronologueShiftController', () => ({ setupChronologueShiftController: (_view: unknown, _svg: unknown, stop: () => void) => { stopChronologueHover = stop; } }));
 vi.mock('../../chronologue/timeReferences/interactions', () => ({ setupTimeReferenceInteractions: () => {} }));
 vi.mock('../interactions/SceneContextMenu', () => ({ setupSceneContextMenu: () => {} }));
 vi.mock('../interactions/TimetableLink', () => ({ linkSceneHoverToTimetable: () => {} }));
@@ -54,8 +55,24 @@ function timeline(mode: 'narrative' | 'progress' | 'chronologue') {
     else setupAllScenesDelegatedHover(view, { querySelector: () => svg } as unknown as HTMLElement, []); // SAFE: only finds the wheel
     const send = (type: string, target: unknown, relatedTarget: unknown = null) =>
         handlers.filter(([name]) => name === type).forEach(([, handler]) => handler({ target, relatedTarget, pointerType: 'mouse' }));
-    return { scenes, classes, send };
+    return { scenes, classes, send, view };
 }
+
+it.each(['shift', 'alien'] as const)('restores Chronologue before %s and resumes hover after it', key => {
+    const { scenes, classes, send, view } = timeline('chronologue');
+    calls.length = 0;
+    send('pointerover', scenes[0]);
+    send('pointermove', scenes[0]);
+    stopChronologueHover();
+    view.chronologueState[key] = true;
+    send('pointerover', scenes[1]);
+    send('pointermove', scenes[1]);
+    expect(calls).toEqual(['hover', 'move', 'leave']);
+    expect([...classes]).toEqual([]);
+    view.chronologueState[key] = false;
+    send('pointerover', scenes[0]);
+    expect(calls.at(-1)).toBe('hover');
+});
 
 describe.each(['narrative', 'progress', 'chronologue'] as const)('%s hover with two timelines open', mode => {
     beforeEach(() => { calls.length = 0; });

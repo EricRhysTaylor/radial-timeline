@@ -316,9 +316,12 @@ export function createTimelineSVG(
 
     // Create SVG root and expose the dominant publish-stage colour for CSS via a hidden <g> element
     const textStyle = `style="--ert-scene-title-size: ${sizes.title}px; --ert-label-scale: ${sizes.labelScale}"`; // SAFE: inline style used for the two computed numeric CSS variables shared with the layout.
+    // The hover lens must respect the same undated sector as the time scale.
+    const timeRing = isChronologueMode && shouldShowAllScenesInOuterRing(plugin) ? ` data-time-ring="${NUM_RINGS - 1}"` : '';
+    const datedEnd = compressedLayout?.undatedCount ? ` data-dated-end="${compressedLayout.datedEnd}"` : '';
     let svg = `<svg width="${size}" height="${size}" viewBox="-${size / 2} -${size / 2} ${size} ${size}" 
                        xmlns="http://www.w3.org/2000/svg" class="radial-timeline-svg" ${textStyle} data-num-acts="${numActs}" data-segment-count="${numActs}" data-segment-kind="${segmentKind}" data-subplot-alignment="${usesSequenceAlignment(plugin) ? 'sequence' : 'fill'}" data-line-inner-radius="${lineInnerRadius}"${isNarrativeRuntime ? ' data-runtime-view="true"' : ''}
-                       preserveAspectRatio="xMidYMid meet">`;
+                       ${timeRing}${datedEnd} preserveAspectRatio="xMidYMid meet">`;
 
 
     // Hidden config group consumed by the stylesheet (e.g. to tint buttons, etc.)

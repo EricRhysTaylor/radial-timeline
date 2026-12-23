@@ -1255,7 +1255,7 @@ a.ert-pending-source:hover {
 }
 
 /* Dense wheel sections retain all hit areas and title paths. */
-.radial-timeline-svg:not([data-shift-mode]) .rt-scene-title-use.ert-quiet-title:not(.rt-search-result),
+.radial-timeline-svg .rt-scene-title-use.ert-quiet-title:not(.rt-search-result, [data-ert-preview-side="lens"], .rt-shift-active),
 .rt-scene-group[data-ert-detail]:not([data-ert-preview-side="lens"]) .rt-scene-title:not(.rt-selected, .rt-search-result, .rt-shift-active) {
   visibility: hidden;
 }

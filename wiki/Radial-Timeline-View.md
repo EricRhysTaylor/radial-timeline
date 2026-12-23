@@ -91,6 +91,12 @@ The legend is a quick visual guide for the current mode.
 *   It includes mode-specific help for **Narrative**, **Progress**, and **Chronologue**.
 *   The right-click guidance includes **Add scene** alongside status, stage, and Pulse actions.
 
+## Touch screens
+
+On a computer with a touch screen, tap a scene to read its synopsis. Tap it again to open the note. Tap an empty part of the timeline to put the synopsis away.
+
+In [Narrative](Narrative-Mode), press and hold a scene on the outer ring, then drag it to move it.
+
 ## Timetable
 
 The [Timetable](Timetable) opens beside the wheel from its title-bar table button. It follows the active book or saga and links scene rows to the wheel’s hover highlight.

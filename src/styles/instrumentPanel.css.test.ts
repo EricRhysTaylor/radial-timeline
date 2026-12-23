@@ -1350,6 +1350,17 @@ describe('Instrument Panel scope and page previews', () => {
         }
     });
 
+    it('gives the printed briefing every spacing step the article uses, as in its pane', () => {
+        const css = readFileSync(resolve(__dirname, 'briefing.css'), 'utf8');
+        // --ert-gap-sm spaces only the action buttons, which print hides.
+        const steps = [...new Set([...css.matchAll(/var\((--ert-(?:gap|pad)-[\w-]+)\)/g)].map(match => match[1]))].filter(step => step !== '--ert-gap-sm');
+        expect(steps).toContain('--ert-gap-cozy');
+        const pane = cascade([cascadeNode('body'), cascadeNode('div', 'ert-briefing-pane', 'ert-briefing-theme-root')], steps).won;
+        const printed = cascade([cascadeNode('body'), cascadeNode('div', 'print', 'ert-briefing-print-root')], steps).won;
+        expect(Object.keys(pane).sort()).toEqual([...steps].sort());
+        expect(printed).toEqual(pane);
+    });
+
     it('shares fixed spacing with standalone views while compact Settings retains its own density', () => {
         const fixed = ['--ert-gap-cozy', '--ert-gap-loose', '--ert-gap-roomy'];
         for (const name of ['ert-welcome-cards', 'ert-gossamer-runs', 'ert-story-navigator', 'ert-briefing-theme-root']) {

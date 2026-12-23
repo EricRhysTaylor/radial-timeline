@@ -341,6 +341,48 @@ function folderFilterTerms(folder: string): string[] {
     return [folderFilter(folder), `file.inFolder('${folder.replace(/[\\']/g, '\\$&')}')`];
 }
 
+/** A filter with nothing missing: text, or groups (`and`, `or`, `not`) whose lists hold only such filters. */
+function isFinishedFilter(filter: unknown): boolean {
+    if (typeof filter === 'string') return filter.trim() !== '';
+    if (Array.isArray(filter)) return filter.every(isFinishedFilter);
+    if (!filter || typeof filter !== 'object') return false;
+    const groups = Object.values(filter);
+    return groups.length > 0 && groups.every(group => Array.isArray(group) && group.every(isFinishedFilter));
+}
+
+/** Every filter in a parsed table: the one for all views, then each view's own. */
+function tableFilters(parsed: Record<string, unknown>): unknown[] {
+    const views = Array.isArray(parsed.views) ? parsed.views as unknown[] : [];
+    return [parsed, ...views].flatMap(owner => (owner && typeof owner === 'object' && 'filters' in owner ? [owner.filters] : []));
+}
+
+/**
+ * What a table file holds, or null when it isn't a whole table: it doesn't
+ * parse, or it was caught half-edited or half-synced, with no views, or a view
+ * or a filter group that is unfinished.
+ */
+export function readWholeBase(content: string): Record<string, unknown> | null {
+    const document = parseDocument(content);
+    const parsed = document.errors.length === 0 && isMap(document.contents) ? plainValue(document) as Record<string, unknown> | null : null;
+    const views = parsed?.views;
+    if (!parsed || !Array.isArray(views) || views.length === 0) return null;
+    if (!views.every((view: unknown) => typeof (view as { type?: unknown } | null)?.type === 'string')) return null;
+    return tableFilters(parsed).every(isFinishedFilter) ? parsed : null;
+}
+
+/** True when a table's filters name a folder besides these: one the author chose. A cut-off filter names none. */
+export function namesOtherFolder(parsed: Record<string, unknown>, folders: string[]): boolean {
+    const known = folders.flatMap(folderFilterTerms);
+    const names = (filter: unknown): boolean => {
+        if (typeof filter === 'string') {
+            const calls = filter.match(/\bfile\.inFolder\s*\(\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')\s*\)/g) ?? [];
+            return calls.some(call => !known.includes(call));
+        }
+        return filter !== null && typeof filter === 'object' && Object.values(filter).some(names);
+    };
+    return tableFilters(parsed).some(names);
+}
+
 /**
  * Point a table file's folder filter at a book's new folder. Only the filters
  * that hold the old folder's term change, each in the quotes it needs; the

@@ -72,19 +72,26 @@ export async function openPage(url, { timeoutMs = 30000 } = {}) {
     const problems = [];
     let nextId = 0;
     let gone = null;
+    let loaded = () => {};
+    let loadFailed = () => {};
     const failAll = error => {
         gone = error;
+        loadFailed(error);
         for (const { reject } of pending.values()) reject(error);
         pending.clear();
     };
-    const exited = new Promise(resolve => child.once('exit', code => {
-        failAll(new Error(`The browser stopped (code ${code}).\n${stderr.trim()}`));
-        resolve();
-    }));
-    child.once('error', error => failAll(new Error(`Could not start ${program}: ${error.message}`)));
+    const exited = new Promise(resolve => {
+        child.once('exit', code => {
+            failAll(new Error(`The browser stopped (code ${code}).\n${stderr.trim()}`));
+            resolve();
+        });
+        child.once('error', error => {
+            failAll(new Error(`Could not start ${program}: ${error.message}`));
+            if (child.pid === undefined) resolve(); // It never ran, so it will never exit.
+        });
+    });
     child.stdio[3].on('error', () => {}); // The exit handler above reports a browser that went away.
 
-    let loaded = () => {};
     let buffer = Buffer.alloc(0);
     child.stdio[4].on('data', chunk => {
         buffer = Buffer.concat([buffer, chunk]);
@@ -130,10 +137,15 @@ export async function openPage(url, { timeoutMs = 30000 } = {}) {
         const send = (method, params = {}) => command(method, params, sessionId);
         await send('Page.enable');
         await send('Runtime.enable');
-        const load = new Promise(resolve => { loaded = resolve; });
-        const { errorText } = await send('Page.navigate', { url });
-        if (errorText) throw new Error(`Could not open ${url}: ${errorText}`);
-        await load;
+        const load = new Promise((resolve, reject) => {
+            const timer = setTimeout(() => reject(new Error(`${url} did not finish loading within ${timeoutMs / 1000} s.`)), timeoutMs);
+            loaded = () => { clearTimeout(timer); resolve(); };
+            loadFailed = error => { clearTimeout(timer); reject(error); };
+        });
+        const opened = send('Page.navigate', { url }).then(({ errorText }) => {
+            if (errorText) throw new Error(`Could not open ${url}: ${errorText}`);
+        });
+        await Promise.all([opened, load]).finally(() => loaded());
         const evaluate = async expression => {
             const { result, exceptionDetails } = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
             if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);

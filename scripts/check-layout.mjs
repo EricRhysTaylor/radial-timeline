@@ -47,8 +47,8 @@ const widest = widths => [...widths].sort((a, b) => b - a);
 const notInAPage = {
     name: 'not-in-a-page',
     setup(build) {
-        const names = [...builtinModules, 'electron', 'codemirror'].map(name => name.replace(/[/.]/g, '\\$&')).join('|');
-        build.onResolve({ filter: new RegExp(`^((node:)?(${names})|@codemirror/.*)$`) }, args => ({ path: args.path, namespace: 'absent' }));
+        const names = new Set([...builtinModules, ...builtinModules.map(name => `node:${name}`), 'electron', 'codemirror']);
+        build.onResolve({ filter: /^[^.]/ }, ({ path: name }) => names.has(name) || name.startsWith('@codemirror/') ? { path: name, namespace: 'absent' } : undefined);
         build.onLoad({ filter: /.*/, namespace: 'absent' }, () => ({
             contents: `const absent = () => new Proxy(function () {}, {
                 get: (target, key) => key === 'prototype' ? target.prototype : key === Symbol.toPrimitive ? () => '' : key === Symbol.iterator || key === 'then' || key === '__esModule' ? undefined : absent(),
@@ -111,6 +111,7 @@ async function openPanes(url) {
  * dragged), and in a window of its own (widening, which must give controls back).
  */
 async function checkHeaders(page, community, ownWindow) {
+    page.ownWindow = ownWindow;
     await page.call('buildHeaders', LANGUAGE, community);
     if (!ownWindow) return page.call('measureHeaders', widest(HEADER_WIDTHS));
     const problems = [];
@@ -128,7 +129,8 @@ async function checkStudios(page) {
 
 async function savePicture(page, where, width) {
     const header = where.startsWith('Timeline');
-    await page.setWindow(WIDE_WINDOW);
+    // In the window the problem was seen in: some widths follow the window, not the pane.
+    await page.setWindow(page.ownWindow ? width : WIDE_WINDOW);
     await page.call(header ? 'measureHeaders' : 'measureStudios', [width]);
     const clip = { x: 0, y: 0, width: header ? width : width + 24, height: header ? 120 : WINDOW_HEIGHT - 100, scale: 2 };
     const { data } = await page.send('Page.captureScreenshot', { format: 'png', clip });
@@ -149,7 +151,8 @@ async function main() {
         const results = await Promise.allSettled(checks.map(async check => {
             const page = await openPanes(url);
             pages.push(page);
-            return check(page);
+            page.found = await check(page);
+            return page.found;
         }));
         const failed = results.find(result => result.status === 'rejected');
         if (failed) throw failed.reason;
@@ -157,11 +160,14 @@ async function main() {
         const measured = HEADER_WIDTHS.length * 2 + STUDIO_WIDTHS.length;
 
         if (picture) {
-            const where = argument('--of') ?? problems[0]?.where ?? 'Timeline header, Chronologue';
-            let page;
-            for (const candidate of pages) if (await candidate.call('showOnly', where)) page ??= candidate;
+            const asked = argument('--of');
+            const shown = problems.find(problem => !asked || problem.where === asked);
+            const where = shown?.where ?? asked ?? 'Timeline header, Chronologue';
+            let page = pages.find(candidate => candidate.found.includes(shown));
+            for (const candidate of pages) if (!page && await candidate.call('showOnly', where)) page = candidate;
             if (!page) throw new Error(`There is no pane called "${where}".`);
-            await savePicture(page, where, problems.find(problem => problem.where === where)?.width ?? only?.[0] ?? 1300);
+            await page.call('showOnly', where);
+            await savePicture(page, where, shown?.width ?? only?.[0] ?? 1300);
         }
 
         const seconds = ((Date.now() - started) / 1000).toFixed(1);

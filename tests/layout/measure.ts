@@ -27,12 +27,16 @@ function nameOf(el: Element): string {
     return words ? `"${words}" (${kind})` : kind;
 }
 
-/** The icon inside the search field sits within the field by design; it must stay inside it. */
-function isSearchIconInField(a: Element, b: Element): boolean {
-    const [icon, field] = a.matches('.ert-timeline-search__button') ? [a, b] : [b, a];
-    if (!icon.matches('.ert-timeline-search__button') || !field.matches('.ert-timeline-search__input')) return false;
-    return beyond(icon.getBoundingClientRect(), field.getBoundingClientRect()).length === 0;
+const SEARCH_ICON = '.ert-timeline-search__button';
+const SEARCH_FIELD = '.ert-timeline-search__input';
+
+/** The icon sits inside the search field by design: it may cover the field, and must not leave it. */
+export function searchIconOutsideField(controls: Control[]): Problem[] {
+    const icon = controls.find(({ el }) => el.matches(SEARCH_ICON));
+    const field = controls.find(({ el }) => el.matches(SEARCH_FIELD));
+    return icon && field ? outside([icon], field.el, 'the search field') : [];
 }
+const isSearchPair = (a: Element, b: Element) => [[a, b], [b, a]].some(([icon, field]) => icon.matches(SEARCH_ICON) && field.matches(SEARCH_FIELD));
 
 function beyond(inner: DOMRect, outer: DOMRect, sidesOnly = false): string[] {
     const past: Array<[string, number]> = [
@@ -60,7 +64,7 @@ export function overlaps(controls: Control[]): Problem[] {
             const across = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
             const down = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
             if (across <= SLACK || down <= SLACK) continue;
-            if (a.el.contains(b.el) || b.el.contains(a.el) || isSearchIconInField(a.el, b.el)) continue;
+            if (a.el.contains(b.el) || b.el.contains(a.el) || isSearchPair(a.el, b.el)) continue;
             found.push({ what: `${a.name} and ${b.name} overlap by ${across.toFixed(1)} × ${down.toFixed(1)}` });
         }
     });

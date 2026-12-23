@@ -8,7 +8,7 @@ import { RadialTimelineView } from '../../src/view/TimeLineView';
 import { WritingStudioView } from '../../src/writingStudio/WritingStudioView';
 import { createSearchState } from '../../src/services/searchState';
 import { language, TFile } from './obsidian';
-import { overlaps, outside, visibleControls, type Problem } from './measure';
+import { overlaps, outside, searchIconOutsideField, visibleControls, type Problem } from './measure';
 
 const LONG_TITLE = 'The Unabridged Correspondence of Two Sisters, Volume Two';
 const BOOKS = [
@@ -156,7 +156,7 @@ async function measureHeaders(width: number): Promise<Problem[]> {
             .filter(([control]) => community || !COMMUNITY_ONLY.includes(control))
             .filter(([, selector]) => !controls.some(control => control.el.matches(selector)))
             .map(([control]) => ({ what: `${control} is not shown` }));
-        return [...missing, ...outside(controls, header, 'the header'), ...overlaps(controls)]
+        return [...missing, ...outside(controls, header, 'the header'), ...searchIconOutsideField(controls), ...overlaps(controls)]
             .map(problem => ({ ...problem, where: `Timeline header, ${name}`, width }));
     });
 }
@@ -200,7 +200,11 @@ async function buildStudios(code: string): Promise<void> {
         await view.onOpen();
         const root = view.containerEl.querySelector<HTMLElement>('.ert-studio')!;
         for (let tries = 0; !root.querySelector('.ert-studio__prose p') && tries < 200; tries++) await frame();
-        root.querySelector<HTMLElement>(`[data-studio-control="mode-${mode}"]`)?.click();
+        if (!root.querySelector('.ert-studio__prose p')) throw new Error('Writing Studio did not draw the sample book.');
+        const button = () => root.querySelector<HTMLElement>(`[data-studio-control="mode-${mode}"]`);
+        button()?.click();
+        for (let tries = 0; button()?.getAttribute('aria-pressed') !== 'true' && tries < 200; tries++) await frame();
+        if (button()?.getAttribute('aria-pressed') !== 'true') throw new Error(`Writing Studio did not switch to ${mode}.`);
         studios.push({ name: mode === 'time' ? 'Time' : 'Read', leaf, root });
     }
 }

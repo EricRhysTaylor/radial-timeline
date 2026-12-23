@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -91,9 +91,39 @@ describe('npm run release -- --repair 9.2.0', () => {
         git(repo, 'push', '-q', 'origin', 'main', '9.2.0');
 
         repair();
+        expect(calls()).toContain('npm run --silent release:prep -- --logs-only');
         expect(calls()).toMatch(new RegExp(`gh workflow run release-build\\.yml .*-f version=9\\.2\\.0 .*-f ref=${released}`));
         expect(git(origin, 'rev-parse', '9.2.0')).toBe(released);
         expect(git(repo, 'rev-parse', 'HEAD')).toBe(released);
         expect(git(repo, 'status', '--porcelain')).toBe('');
+    });
+});
+
+describe('the audit inside the release preflight', () => {
+    const SCRIPTS = path.resolve(__dirname, '../scripts');
+    const auditCommand = (...args: string[]): string => execFileSync(process.execPath, ['--input-type=module', '-e',
+        `import { steps } from ${JSON.stringify(path.join(SCRIPTS, 'release-preflight.mjs'))}; console.log(steps.find(step => /^audit/.test(step.id)).command);`,
+        '--', ...args], { cwd: path.resolve(SCRIPTS, '..'), encoding: 'utf8' }).trim();
+
+    it('is told to write to the logs only for a repair', () => {
+        expect(auditCommand('--logs-only')).toMatch(/^npm run --silent audit\w+ -- --logs-only$/);
+        expect(auditCommand()).toMatch(/^npm run --silent audit\w+$/);
+    });
+
+    it('commits, pushes and leaves nothing behind then, and still records its report otherwise', () => {
+        mkdirSync(path.join(repo, 'scripts'));
+        copyFileSync(path.join(SCRIPTS, 'run-audit-shortcut.mjs'), path.join(repo, 'scripts/run-audit-shortcut.mjs'));
+        write('scripts/run-gates.mjs', "import { mkdirSync, writeFileSync } from 'node:fs'; mkdirSync('.gate-logs', { recursive: true }); writeFileSync(process.argv.find(a => a.startsWith('--results-file=')).slice(15), '{\"steps\":[]}');");
+        write('backup.mjs', "import { execSync } from 'node:child_process'; execSync('git add -A && git commit -qm backup');");
+        const start = commit('Release version 9.2.0');
+        const audit = (...args: string[]) => spawnSync(process.execPath, ['scripts/run-audit-shortcut.mjs', 'daily', ...args], { cwd: repo, encoding: 'utf8', env: gitEnv() });
+
+        expect(audit('--logs-only').status).toBe(0);
+        expect(git(repo, 'rev-parse', 'HEAD')).toBe(start);
+        expect(git(repo, 'status', '--porcelain')).toBe('');
+        expect(readdirSync(path.join(repo, '.gate-logs')).some(name => name.endsWith('daily-control-tower.md'))).toBe(true);
+
+        expect(audit().status).toBe(0);
+        expect(git(repo, 'log', '-1', '--format=%s')).toBe('backup');
     });
 });

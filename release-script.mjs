@@ -486,7 +486,7 @@ async function repairRelease(version) {
 
 async function buildAndUpload(version, { isDraft, commit = null }) {
     // 3. Release preflight + verify. Both print their own one-line-per-check table.
-    await step("Release preflight", "npm run --silent release:prep", { inherit: true });
+    await step("Release preflight", `npm run --silent release:prep${commit ? ' -- --logs-only' : ''}`, { inherit: true });
     await step("Verify (build, standards, tests)", "npm run --silent verify", { inherit: true });
 
     // 4. Build, attest, and upload in CI. GitHub-hosted runners build the

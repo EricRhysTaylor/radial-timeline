@@ -21,6 +21,9 @@ function isBiweeklyDeepAuditDue(reference = new Date()) {
 
 const now = new Date();
 const primaryAudit = isFriday(now) ? 'auditFriday' : 'auditDaily';
+// The audit normally commits its report and pushes main. A repair must commit
+// nothing: it passes --logs-only.
+const auditOptions = process.argv.includes('--logs-only') ? ' -- --logs-only' : '';
 
 // The release script bumps package.json before this runs, so its version is the
 // one being released. Point releases may show new strings in English; a major
@@ -53,7 +56,7 @@ export const steps = [
   {
     id: primaryAudit,
     label: isFriday(now) ? 'Friday Release Gate audit' : 'Daily Control Tower audit',
-    command: `npm run --silent ${primaryAudit}`,
+    command: `npm run --silent ${primaryAudit}${auditOptions}`,
     summary: output => {
       const report = /\[audit\] Saved report: (\S+)/.exec(output)?.[1];
       const ship = /- Ship Readiness: (.+)/.exec(output)?.[1];

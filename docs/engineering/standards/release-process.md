@@ -49,10 +49,7 @@ refuses any other:
 - `npm run release -- --version 9.3.0` starts 9.3.0 (and says no to
   repairing the published current version), or picks up its stopped Phase 1.
 - `npm run release -- --finish 9.3.0` publishes the waiting 9.3.0 draft.
-- `npm run release -- --repair 9.2.0` repairs the published 9.2.0. It refuses
-  unless this checkout is at the commit tag 9.2.0 names, here and on GitHub.
-  It commits nothing (the audit report goes to the logs), never moves the
-  tag, and GitHub builds that commit by its ID. Once `main` has moved on, ship a new patch version instead.
+- `npm run release -- --repair 9.2.0` repairs the published 9.2.0.
 
 The `--` matters: without it npm takes the flag for itself.
 

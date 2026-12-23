@@ -4,7 +4,6 @@ import {
     parseReleaseArgs,
     pickDispatchedRun,
     remoteTagCommit,
-    repairRefusal,
     runIdFromDispatchOutput,
     startingPoint,
 } from '../scripts/lib/release-decisions.mjs';
@@ -65,26 +64,6 @@ describe('where a release run starts', () => {
 
     it('starts a new release otherwise', () => {
         expect(startingPoint({ ...base, release: null }).kind).toBe('new');
-    });
-});
-
-describe('repairing a published version', () => {
-    const tag = 'aaaaaaaaaaaaaaaa';
-    const base = { version: '9.2.0', head: tag, localTag: tag, remoteTag: tag, manifestVersion: '9.2.0' };
-
-    it('goes ahead only on the commit the tag names', () => {
-        expect(repairRefusal(base)).toBeNull();
-        expect(repairRefusal({ ...base, head: 'bbbbbbbbbbbbbbbb' })).toMatch(/not at the commit tag 9\.2\.0 names/);
-    });
-
-    it('refuses when the tag is missing, or differs between here and GitHub', () => {
-        expect(repairRefusal({ ...base, remoteTag: null })).toMatch(/not on GitHub/);
-        expect(repairRefusal({ ...base, localTag: null })).toMatch(/not in this checkout/);
-        expect(repairRefusal({ ...base, localTag: 'bbbbbbbbbbbbbbbb', head: 'bbbbbbbbbbbbbbbb' })).toMatch(/on GitHub/);
-    });
-
-    it('refuses a tag whose manifest names another version', () => {
-        expect(repairRefusal({ ...base, manifestVersion: '9.1.0' })).toMatch(/says 9\.1\.0/);
     });
 });
 

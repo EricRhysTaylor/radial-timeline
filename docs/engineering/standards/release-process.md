@@ -77,7 +77,8 @@ run on the same commit never stands in for it.
    the tag so the tagged commit contains the final notes. From here on nothing
    commits: the audit report goes to `.gate-logs/`, and the build skips its
    automatic backup. So if a later step stops, `--repair` still finds this
-   checkout on the tag's commit.
+   checkout on the tag's commit. It stops before changing anything if main
+   holds other changes since the tag, or the tag on GitHub isn't part of main.
 2. Runs `release:prep` (audits + review readiness + eyeball checklist) and
    `verify` locally as gates.
 3. Dispatches `.github/workflows/release-build.yml` and waits for it
@@ -279,11 +280,13 @@ validating workflow changes on main before a tag exists.
 
 ## Failure modes
 
-- **Workflow run fails**: fix the cause, then re-run phase 2. The script
-  re-detects the draft and re-dispatches. Asset upload uses `--clobber`, so
+- **Workflow run fails**: fix the cause, then re-run phase 2. If the fix is a
+  commit, push main and move the tag to it first; the script names the
+  commands. The script re-detects the draft and re-dispatches. Asset upload uses `--clobber`, so
   re-runs are idempotent.
 - **Tag content wrong** (e.g. notes committed after tagging): phase 2
-  force-moves the tag before dispatching, so re-running phase 2 self-heals.
+  force-moves the tag before dispatching when only the notes differ, so
+  re-running phase 2 self-heals.
 - **Do not** build locally and `gh release upload` by hand — the asset would
   ship without attestation and regress the scorecard.
 

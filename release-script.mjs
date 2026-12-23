@@ -423,6 +423,22 @@ async function refreshReleaseFolder(version) {
 
 // Finish the waiting draft: put the polished notes in the tag, then build and publish.
 async function finishRelease(version) {
+    // The tag on GitHub is what gets built. Only the notes may differ from it
+    // here: with any other change, the checks would run on code the release
+    // doesn't hold, or the tag would pick up code nobody approved.
+    const tagged = remoteTagSha(version);
+    if (!tagged) stopWith(`The draft for ${version} has no tag on GitHub.`);
+    if (tagged !== read('git rev-parse HEAD').trim()) {
+        await step(`Fetching the commit tagged ${version}`, `git fetch --no-tags origin refs/tags/${version}`);
+        if (gitStatusCode(`git merge-base --is-ancestor ${tagged} HEAD`) !== 0) {
+            stopWith(`Tag ${version} on GitHub names ${tagged.slice(0, 9)}, which is not part of main here. Check it with: git show ${tagged.slice(0, 9)}`);
+        }
+        const others = read(`git diff --name-only ${tagged} HEAD`).split('\n').filter(file => file && file !== EMBEDDED_RELEASE_NOTES_PATH);
+        if (others.length > 0) {
+            stopWith(`main has moved on since ${version} was tagged: ${others.length} other changed file(s), ${others.slice(0, 3).join(', ')}${others.length > 3 ? ', …' : ''}. If they belong in ${version}, push main, move the tag to it (git tag -f ${version}, then git push origin ${version} --force) and run this again. If not, finish from a main that is at the tag.`);
+        }
+    }
+
     // 0. Verify manifest version matches target version (Critical for Obsidian detection)
     const manifestPath = 'src/manifest.json';
     try {
@@ -453,15 +469,15 @@ async function finishRelease(version) {
     // 3. Move the tag to the commit with the final notes, main first, so the
     // tag, main here and main on GitHub are the same commit. Compared with the
     // tag on GitHub, so a run stopped partway picks up here.
-    const published = remoteTagSha(version);
-    if (published && gitStatusCode(`git diff --quiet ${published} HEAD -- ${EMBEDDED_RELEASE_NOTES_PATH}`) === 0) {
-        console.log(color('dim', `Tag ${version} on GitHub already has these notes.`));
+    if (read('git rev-parse HEAD').trim() === tagged) {
+        console.log(color('dim', `Tag ${version} on GitHub is already this commit.`));
     } else {
         await refreshReleaseFolder(version);
         await step('Pushing main (runs the pre-push gates)', 'git push origin main', { inherit: true });
         await step(`Moving tag ${version} to HEAD`, `git tag -f ${version}`);
         // Same commit the gates passed on the main push; don't run them twice.
-        await step(`Pushing tag ${version}`, `RT_SKIP_PREPUSH_GATES=1 git push origin ${version} --force`);
+        // The lease refuses if someone moved the tag on GitHub meanwhile.
+        await step(`Pushing tag ${version}`, `RT_SKIP_PREPUSH_GATES=1 git push origin refs/tags/${version} --force-with-lease=refs/tags/${version}:${tagged}`);
     }
 
     await buildAndUpload(version, { isDraft: true });

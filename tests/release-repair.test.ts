@@ -193,4 +193,33 @@ globalThis.fetch = async () => ({ status: Number(process.env.DOWNLOAD_STATUS) })
         expect(release('--finish', 200).status).toBe(0);
         expect([git(origin, 'rev-parse', '9.2.0'), git(origin, 'rev-parse', 'main')]).toEqual([notes, notes]);
     }, 60_000);
+
+    it('refuses to finish, and changes nothing, when main holds other work than the tag', () => {
+        const tagged = git(repo, 'rev-parse', '9.2.0');
+        write('src/main.ts', 'not approved for 9.2.0');
+        const later = commit('Next feature');
+        const run = release('--finish', 200);
+        expect(run.status).toBe(1);
+        expect(run.stderr).toContain('main has moved on since 9.2.0 was tagged');
+        expect(run.stderr).toContain('src/main.ts');
+        expect([git(repo, 'rev-parse', 'HEAD'), git(origin, 'rev-parse', '9.2.0'), git(origin, 'rev-parse', 'main')]).toEqual([later, tagged, tagged]);
+        expect(git(repo, 'status', '--porcelain')).toBe('');
+        expect(calls()).not.toMatch(/npm run|workflow run|release edit/);
+    }, 60_000);
+
+    it('never overwrites a tag on GitHub that names a commit this checkout does not know', () => {
+        const other = path.join(root, 'other');
+        git(root, 'clone', '-q', origin, other);
+        writeFileSync(path.join(other, 'elsewhere.txt'), 'x');
+        git(other, 'add', '-A');
+        git(other, 'commit', '-qm', 'Made on another computer');
+        git(other, 'tag', '-f', '9.2.0');
+        git(other, 'push', '-q', '--force', 'origin', '9.2.0');
+        const theirs = git(other, 'rev-parse', 'HEAD');
+        const run = release('--finish', 200);
+        expect(run.status).toBe(1);
+        expect(run.stderr).toContain('not part of main here');
+        expect(git(origin, 'rev-parse', '9.2.0')).toBe(theirs);
+        expect(calls()).not.toMatch(/workflow run|release edit/);
+    }, 60_000);
 });

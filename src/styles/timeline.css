@@ -1688,7 +1688,9 @@
                  (⇧ / ⌥ / RT, and the alignment chip's ◔ / ◍)
      --numerals  inactive modes show only their numeral
      --rows      the mode nav moves to a row of its own and names every mode
-     --tight     ...unless that row is too long: numerals again, and it wraps
+     --tight     ...unless that row is too long: numerals again, and it wraps;
+                 Mailbox drops to its icon, the session button loses its
+                 spare room, and the left controls wrap if they must
    Every one-row step uses fixed sizes, so the row is always exactly as wide as its
    content and the fit check can see when a step is not enough. */
 .view-header.ert-timeline-header--menu .ert-timeline-title-action.clickable-icon,
@@ -1768,6 +1770,36 @@
 .view-header.ert-timeline-header--tight .ert-timeline-mode-nav {
   flex-wrap: wrap;
   min-width: 0;
+  row-gap: var(--size-4-1);
+}
+
+.view-header.ert-timeline-header--tight .ert-timeline-mailbox__label {
+  display: none;
+}
+
+.view-header.ert-timeline-header--tight .ert-timeline-mailbox.clickable-icon {
+  width: 24px;
+  padding: 0;
+}
+
+/* The session button gives up its spare room, not its number. */
+.view-header.ert-timeline-header--tight .ert-timeline-session.clickable-icon:not(.is-icon-only) {
+  min-width: 0;
+  padding-inline: var(--size-4-1);
+}
+
+.view-header.ert-timeline-header--tight .ert-timeline-session__label {
+  min-width: 0;
+  padding-inline: var(--size-2-1);
+}
+
+/* As wide as its controls, so the tools still go below rather than squeeze it;
+   never wider than the bar, so a set that is too long wraps inside it. */
+.view-header.ert-timeline-header--tight .view-header-left {
+  flex: 1 0 auto;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
   row-gap: var(--size-4-1);
 }
 

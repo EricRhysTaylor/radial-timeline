@@ -56,11 +56,6 @@ checkouts could not run the check.
 
 ## What it does not check
 
-- **A known gap.** With Community connected, Mailbox and Desk Lamps make the
-  left controls too wide for a pane under about 340, or 380 when the session
-  button says Complete. The last ones run off the right edge. In German the
-  widths are about 360 and 430. The header with Community is measured only from those widths up: see
-  `COMMUNITY_FROM` in `tests/layout/panes.ts`.
 - The iPad: its larger buttons, and Safari's engine.
 - Languages other than English, unless you ask with `--language`.
 - Open menus and pop-ups, and every other view.

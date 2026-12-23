@@ -23,7 +23,8 @@ export const TITLE_BAR_FIT_STEPS = [
     'ert-timeline-header--numerals',
     // The mode nav takes a row of its own, with room for every name again.
     'ert-timeline-header--rows',
-    // Even that row is too long: numerals again, and it may wrap.
+    // Even that is too long: numerals again, Mailbox shows only its icon, the
+    // session button closes up, and either group may wrap.
     'ert-timeline-header--tight',
 ] as const;
 

@@ -98,11 +98,13 @@ async function openPanes(url) {
         if (page.problems.length) throw new Error(`The page reported an error:\n${page.problems.join('\n')}`);
         return result;
     };
-    if (page.problems.length) {
+    try {
+        if (page.problems.length) throw new Error(`The page did not start:\n${page.problems.join('\n')}`);
+        await setWindow(WIDE_WINDOW);
+    } catch (error) {
         await page.close();
-        throw new Error(`The page did not start:\n${page.problems.join('\n')}`);
+        throw error;
     }
-    await setWindow(WIDE_WINDOW);
     return { ...page, setWindow, call };
 }
 

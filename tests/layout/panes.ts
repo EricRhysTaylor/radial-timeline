@@ -86,10 +86,10 @@ function mount(view: { containerEl: HTMLElement }, type: string): HTMLElement {
 
 // ── Timeline header ──────────────────────────────────────────────────────
 
-interface HeaderPane { name: string; community: boolean; from: number; leaf: HTMLElement; header: HTMLElement }
+interface HeaderPane { name: string; community: boolean; leaf: HTMLElement; header: HTMLElement }
 
-/** One mode with everything it can show switched on; `from` is the narrowest pane it is held to. */
-function timelinePane(name: string, mode: string, session: Session, community: boolean, from: number): HeaderPane {
+/** One mode with everything it can show switched on. */
+function timelinePane(name: string, mode: string, session: Session, community: boolean): HeaderPane {
     const { app, plugin } = host(session, [], community);
     const view = new RadialTimelineView({ app } as never, plugin as never);
     const leaf = mount(view, 'radial-timeline');
@@ -101,7 +101,7 @@ function timelinePane(name: string, mode: string, session: Session, community: b
     if (mode === 'chronologue') view.showChronologueSubNav({ hasAlt: true });
     if (mode === 'narrative') view.showNarrativeSubNav({ runtimeNoData: false });
     if (view.subplotKeyTriggerEl) view.subplotKeyTriggerEl.hidden = false;
-    return { name, community, from, leaf, header: view.containerEl.querySelector<HTMLElement>('.view-header')! };
+    return { name, community, leaf, header: view.containerEl.querySelector<HTMLElement>('.view-header')! };
 }
 
 /** Controls an author must be able to reach at every width. One selector per control; a list means any one of them. */
@@ -126,14 +126,6 @@ const HEADER_MUST_SHOW: Record<string, string> = {
 
 const COMMUNITY_ONLY = ['Mailbox', 'Desk Lamps'];
 
-/**
- * Known gap, 2026-12-22: Mailbox and Desk Lamps make the left controls about
- * 340 wide, and "Complete" about 380. They do not wrap, so in a narrower pane
- * the last ones run off the right edge. Lower these to 300 when that is fixed.
- */
-const COMMUNITY_FROM = 340;
-const COMMUNITY_COMPLETE_FROM = 380;
-
 let headers: HeaderPane[] = [];
 
 /** One pane per mode, with or without Mailbox and Desk Lamps; the sessions differ so every width of that button is met. */
@@ -141,7 +133,6 @@ function buildHeaders(code: string, community: boolean): void {
     language.code = code;
     const pane = (mode: string, session: Session) => timelinePane(
         `${mode[0].toUpperCase()}${mode.slice(1)}${community ? ' with Community' : ''}`, mode, session, community,
-        !community ? 300 : session === 'complete' ? COMMUNITY_COMPLETE_FROM : COMMUNITY_FROM,
     );
     headers = [pane('progress', 'minutes'), pane('narrative', 'minutes'), pane('chronologue', 'complete'), pane('gossamer', 'icon')];
 }
@@ -150,7 +141,7 @@ function buildHeaders(code: string, community: boolean): void {
 async function measureHeaders(width: number): Promise<Problem[]> {
     headers.forEach(pane => { pane.leaf.style.width = `${width}px`; });
     await settled();
-    return headers.filter(pane => width >= pane.from).flatMap(({ name, community, header }) => {
+    return headers.flatMap(({ name, community, header }) => {
         const controls = visibleControls(header);
         const missing = Object.entries(HEADER_MUST_SHOW)
             .filter(([control]) => community || !COMMUNITY_ONLY.includes(control))

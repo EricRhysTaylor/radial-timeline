@@ -23,10 +23,10 @@ function at(lens: SceneLens, angle: number) {
 /** Include the resting wedges. Nothing may overlap or leave a hole on either side of twelve. */
 function checkRing(items: LensItem[], lens: SceneLens) {
     const all = [...items.filter((_, i) => !lens.covered.has(i)), ...lens.slices, ...lens.trail];
-    const norm = (a: number) => (a + 2 * TURN) % TURN;
-    all.sort((a, b) => norm(a.startAngle) - norm(b.startAngle));
-    const gaps = all.map((s, i) => Math.abs(delta(s.endAngle, all[(i + 1) % all.length].startAngle)));
-    expect(Math.max(...gaps)).toBeLessThan(1e-8);
+    all.sort((a, b) => a.startAngle - b.startAngle);
+    expect(all[0].startAngle).toBeCloseTo(items[0].startAngle, 9);
+    expect(all[all.length - 1].endAngle).toBeCloseTo(items[items.length - 1].endAngle, 9);
+    expect(all.slice(1).every((s, i) => Math.abs(s.startAngle - all[i].endAngle) < 1e-8)).toBe(true);
     expect(Math.min(...all.map(width))).toBeGreaterThan(0);
 }
 
@@ -38,12 +38,12 @@ describe('Dense scene hover', () => {
         expect(needsLens(ring(1), RADIUS)).toBe(false);
     });
 
-    it.each([0, 1, 176, 333, 665, 998, 999])('centres a symmetric five-scene bell at index %i', index => {
+    it.each([176, 333, 665])('centres a symmetric five-scene bell at index %i', index => {
         const items = ring(1000);
         const pointer = middle(items[index]);
         const lens = openLens(items, index, pointer, WIDTH);
         expect(at(lens, pointer)).toBe(index);
-        expect(lens.slices.map(s => s.index)).toEqual([-2, -1, 0, 1, 2].map(k => (1000 + index + k) % 1000));
+        expect(lens.slices.map(s => s.index)).toEqual([-2, -1, 0, 1, 2].map(k => index + k));
         const [a, b, c, d, e] = lens.slices.map(width);
         expect(a).toBeCloseTo(e, 10);
         expect(b).toBeCloseTo(d, 10);
@@ -53,9 +53,9 @@ describe('Dense scene hover', () => {
         checkRing(items, lens);
     });
 
-    it.each([1, -1])('lets the pointer walk across the seam and back, starting in direction %i', direction => {
+    it.each([1, -1])('lets the pointer walk through the interior and back, starting in direction %i', direction => {
         const items = ring(1000);
-        let index = direction === 1 ? 997 : 2;
+        let index = 500;
         let angle = middle(items[index]);
         let lens = openLens(items, index, angle, WIDTH);
         for (const dir of [direction, -direction]) {
@@ -84,7 +84,7 @@ describe('Dense scene hover', () => {
         const items = ring(300);
         items[1].isScene = false;
         const lens = openLens(items, 0, middle(items[0]), WIDTH);
-        expect(lens.slices.map(s => s.index)).toEqual([298, 299, 0, 2, 3]);
+        expect(lens.slices.map(s => s.index)).toEqual([0, 2, 3, 4, 5]);
         for (const target of lens.slices) {
             const pointer = middle(target);
             const next = openLens(items, target.index, pointer, WIDTH, lens);
@@ -93,9 +93,46 @@ describe('Dense scene hover', () => {
         }
     });
 
+    it.each([0, 1, 2])('keeps both ends of act %i selectable and contained', act => {
+        const items = ring(999).slice(act * 333, (act + 1) * 333);
+        for (const index of [0, 1, 4, 21, 310, 328, 331, 332]) {
+            const pointer = middle(items[index]);
+            const lens = openLens(items, index, pointer, WIDTH);
+            expect(at(lens, pointer)).toBe(index);
+            expect(lens.slices).toHaveLength(5);
+            checkRing(items, lens);
+            if (index === 332) expect(lens.slices.map(s => s.index)).toEqual([328, 329, 330, 331, 332]);
+            if (index === 0) expect(lens.slices.map(s => s.index)).toEqual([0, 1, 2, 3, 4]);
+            for (const target of lens.slices) {
+                for (const fraction of [0.01, 0.5, 0.99]) {
+                    const aim = target.startAngle + width(target) * fraction;
+                    const next = openLens(items, target.index, aim, WIDTH, lens);
+                    expect(at(next, aim)).toBe(target.index);
+                    checkRing(items, next);
+                }
+            }
+        }
+    });
+
+    it('leaves the last slivers selectable when approaching the spoke', () => {
+        const items = ring(1000).slice(666);
+        for (let i = items.length - 6; i < items.length - 1; i++) {
+            const lens = openLens(items, i, middle(items[i]), WIDTH);
+            expect(lens.covered.has(i + 1)).toBe(false);
+            expect(lens.slices[lens.slices.length - 1].endAngle).toBeCloseTo(items[i].endAngle);
+        }
+    });
+
+    it('fits a very short act without inventing more scenes', () => {
+        const items = ring(1000).slice(5, 8);
+        const lens = openLens(items, 2, middle(items[2]), WIDTH);
+        expect(lens.slices.map(s => s.index)).toEqual([0, 1, 2]);
+        checkRing(items, lens);
+    });
+
     it('does not wrap across a vacant portion of a ring', () => {
         const items = ring(300).slice(0, 100);
         const lens = openLens(items, 0, middle(items[0]), WIDTH);
-        expect(lens.slices.map(s => s.index)).toEqual([0, 1, 2]);
+        expect(lens.slices.map(s => s.index)).toEqual([0, 1, 2, 3, 4]);
     });
 });

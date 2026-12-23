@@ -22,13 +22,16 @@ const ring = (n: number) => Array.from({ length: n }, (_, i) => ({
 }));
 
 describe('Linked scene windows', () => {
-    it('uses each ring’s own neighbors across the seam', () => {
-        const outer = ring(1000);
-        const inner = ring(200);
-        const main = openLens(outer, 999, -0.003, lensWidth(outer[999], 0.23));
-        const subplot = openLens(inner, 199, -0.015, lensWidth(inner[199], 0.36));
-        expect(main.slices.map(s => s.index + 1)).toEqual([998, 999, 1000, 1, 2]);
-        expect(subplot.slices.map(s => (s.index + 1) * 5)).toEqual([990, 995, 1000, 5, 10]);
+    it('stops each copy independently when 996 ends its subplot before All Scenes', () => {
+        const outer = ring(1000).slice(666);
+        const inner = ring(200).slice(134);
+        const last = inner.length - 1;
+        const main = openLens(outer, outer.length - 5, undefined, 0.23);
+        const subplot = openLens(inner, last, inner[last].endAngle - 0.01, 0.36);
+        expect(main.slices.map(s => s.index + 667)).toEqual([994, 995, 996, 997, 998]);
+        expect(subplot.slices.map(s => 996 - (last - s.index) * 5)).toEqual([976, 981, 986, 991, 996]);
+        expect(subplot.slices[4].endAngle).toBe(inner[last].endAngle);
+        expect(main.slices[4].endAngle).toBeLessThanOrEqual(outer[outer.length - 1].endAngle);
     });
 
     it('keeps the neighbors readable when opening a single clipped title', () => {

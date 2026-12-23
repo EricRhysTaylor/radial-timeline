@@ -568,7 +568,7 @@ export class SceneInteractionManager {
         const hoveredData = actElements.find(e => e.id === hoveredGroup.id);
         if (!hoveredData?.isScene) return; // Don't expand plot slices
         // A crowded ring opens around the scene the pointer rests on, not under a sweep.
-        if (stretch.crowded || (this.needsSectionLens(hoveredGroup) && this.canMagnify(hoveredGroup))) {
+        if (stretch.crowded || (this.needsSectionLens(hoveredGroup) && this.canMagnify(hoveredGroup, stretch))) {
             this.scheduleLens(hoveredGroup);
             return;
         }
@@ -591,7 +591,7 @@ export class SceneInteractionManager {
         }
 
         // The same magnifier handles a clipped title on an otherwise roomy wheel.
-        if (this.canMagnify(hoveredGroup)) {
+        if (this.canMagnify(hoveredGroup, stretch)) {
             this.scheduleLens(hoveredGroup);
             return;
         }
@@ -691,19 +691,6 @@ export class SceneInteractionManager {
     // Crowded rings: the lens (SceneLens.ts)
     // ========================================================================
 
-    /** The lens can cross an act line, including the last-to-first seam. */
-    private lensRing(group: Element): RingStretch {
-        const ring = group.getAttribute('data-ring');
-        const key = 'lens|' + ring;
-        const cached = this.stretches.get(key);
-        if (cached) return cached;
-        const groups = Array.from(this.svg.querySelectorAll(`.rt-scene-group[data-ring="${ring}"]`))
-            .filter(member => member.querySelector('.rt-scene-path'));
-        const stretch = this.describeStretch(groups);
-        this.stretches.set(key, stretch);
-        return stretch;
-    }
-
     private cancelLensTimer(): void {
         if (this.lensTimer === null) return;
         this.svg.ownerDocument.defaultView?.clearTimeout(this.lensTimer);
@@ -728,15 +715,16 @@ export class SceneInteractionManager {
     }
 
     private openLensAt(group: Element): void {
-        const active = this.lensRing(group);
+        const active = this.ringStretch(group);
+        if (!active) return;
         const targets = new Map<RingStretch, Element>([[active, group]]);
         const path = group.getAttribute('data-path');
         if (path && this.svg.dataset.mode === 'narrative') {
             // Each drawing of the note has its own neighbors, often at another angle.
             for (const copy of wheelIndex(this.svg).byPath.get(decodeURIComponent(path)) ?? []) {
-                if (copy.group === group || !copy.title || !this.canMagnify(copy.group)) continue;
-                const ring = this.lensRing(copy.group);
-                if (!targets.has(ring)) targets.set(ring, copy.group);
+                if (copy.group === group || !copy.title || copy.group.getAttribute('data-act') !== group.getAttribute('data-act')) continue;
+                const ring = this.ringStretch(copy.group);
+                if (ring && !targets.has(ring) && this.canMagnify(copy.group, ring)) targets.set(ring, copy.group);
             }
         }
         for (const [stretch, old] of this.lenses) {
@@ -763,14 +751,13 @@ export class SceneInteractionManager {
             copy => copy.group.hasAttribute('data-ert-detail')) ?? false;
     }
 
-    private canMagnify(group: Element): boolean {
+    private canMagnify(group: Element, stretch: RingStretch): boolean {
         if (!['narrative', 'progress'].includes(this.svg.dataset.mode ?? '') ||
             group.getAttribute('data-aligned') === 'true') return false;
-        const stretch = this.lensRing(group);
         // Wide scenes and sparse, sequence-aligned rings have room to grow in
         // place. Moving those would make the neighboring titles smaller.
         const index = stretch.groups.indexOf(group);
-        if (index < 0 || stretch.items.length < 5) return false;
+        if (index < 0 || stretch.items.length < 2) return false;
         return canGrowWindow(stretch.items[index]);
     }
 
@@ -786,7 +773,7 @@ export class SceneInteractionManager {
         const previous = this.lenses.get(stretch);
         const required = calculateTargetSize(Math.max(150, this.measureTitle(group) ?? 0), radius);
         const width = lensWidth(items[index], required, previous?.width);
-        const at = driven ? this.pointerAngle(items, index) : (items[index].startAngle + items[index].endAngle) / 2;
+        const at = driven ? this.pointerAngle(items, index) : undefined;
         const next = openLens(items, index, at, width, driven ? previous : undefined);
         this.lenses.set(stretch, { ...next, width });
 

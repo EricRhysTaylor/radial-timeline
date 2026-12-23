@@ -11,7 +11,7 @@ function makeSnapshot(overrides: Partial<TimelineSnapshot> = {}): TimelineSnapsh
     sceneCount: 1,
     sceneHash: 'scene-hash',
     sceneVisualHash: 'scene-visual-hash',
-    pulseContextHash: 'pulse-context-hash',
+    detailsContentHash: 'details-content-hash',
     openFilePaths: new Set(),
     searchActive: false,
     searchTerm: '',
@@ -85,6 +85,48 @@ describe('detectChanges', () => {
     expect(result.changeTypes.has(ChangeType.TARGET_DATES)).toBe(true);
     expect(result.canUseSelectiveUpdate).toBe(true);
     expect(result.updateStrategy).toBe('selective');
+  });
+
+  describe('text in Scene Details', () => {
+    const snapshot = (fields: Record<string, unknown>, mode = 'narrative') => createSnapshot(
+      [{ path: 'note.md', title: 'Arrival', itemType: 'Scene', ...fields } as never],
+      new Set(), createSearchState(), mode, { books: [] } as never, null
+    );
+
+    it.each(['narrative', 'chronologue', 'progress', 'gossamer'])(
+      'refreshes added, edited and cleared text without rebuilding the %s wheel', mode => {
+        for (const [itemType, key] of [['Scene', 'synopsis'], ['Beat', 'Purpose'], ['Plot', 'Purpose']]) {
+          const empty = snapshot({ itemType }, mode);
+          const added = snapshot({ itemType, [key]: 'Opening: a | b' }, mode);
+          const edited = snapshot({ itemType, [key]: 'Closing' }, mode);
+          for (const [prev, next] of [[empty, added], [added, edited], [edited, empty]]) {
+            const change = detectChanges(prev, next);
+            expect(change.updateStrategy).toBe('selective');
+            expect(change.changeTypes).toEqual(new Set([ChangeType.SYNOPSIS]));
+          }
+          expect(detectChanges(edited, snapshot({ itemType, [key]: 'Closing' }, mode)).updateStrategy).toBe('none');
+        }
+      }
+    );
+
+    it('keeps visual edits selective and search highlights current in the same refresh', () => {
+      const prev = snapshot({ synopsis: 'Before', status: 'Todo' });
+      const next = snapshot({ synopsis: 'After', status: 'Working' });
+      next.searchResults.add('note.md');
+      const change = detectChanges(prev, next);
+      expect(change.updateStrategy).toBe('selective');
+      expect(change.changeTypes).toEqual(new Set([ChangeType.SYNOPSIS, ChangeType.SEARCH, ChangeType.SCENE_VISUAL]));
+    });
+
+    it('still redraws when an edit also changes a wheel label, placement or square state', () => {
+      const beat = snapshot({ itemType: 'Beat', Purpose: 'Before' });
+      const renamed = snapshot({ itemType: 'Beat', Purpose: 'After', title: 'Reversal' });
+      expect(detectChanges(beat, renamed).updateStrategy).toBe('full');
+      for (const field of [{ subplot: 'Mystery' }, { actNumber: 2 }, { pendingEdits: 'Revise' }, { currentSceneAnalysis: '1 A / Good' }]) {
+        const next = snapshot({ synopsis: 'After', ...field });
+        expect(detectChanges(snapshot({ synopsis: 'Before' }), next).updateStrategy).toBe('full');
+      }
+    });
   });
 
   it('uses a selective update when only scene visual data changes', () => {

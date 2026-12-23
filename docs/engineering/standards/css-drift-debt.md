@@ -31,6 +31,8 @@ Gossamer keeps white scene titles on its pale wheel to emphasize beats. Other mo
 
 ## Interface follow-up on December 22
 
+**Closed December 22, 2026 at `884c9ac3f` after #270 and #271.** The final check found 319 reviewed warnings, zero failures and zero unverified classes across 4,076 distinct classes. The inventory includes 186 reviewed dynamic classes and 23 host classes. Keep the maintenance and unused-class checks active. The [SVG redraw profile](../audits/2026-12-22-svg-redraw-profile.md) tracks the remaining performance work separately.
+
 This pass started at `c3c63ee5e` with 430 warnings. It retired 111 and tightened the maintenance budget to 319. The chart above describes the earlier closure.
 
 | Warning group | Before | After | What remains |

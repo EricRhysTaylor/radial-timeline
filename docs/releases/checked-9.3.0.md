@@ -29,7 +29,7 @@ Paths are relative to the Radial Timeline LLC folder. New pictures were taken in
 ## Checks
 
 - Gates: 14 of 14 at `b8c5e551b`, 9,705 tests. Release build and CI build matched byte for byte at `4de7c1221`.
-- Obsidian Community scan of `4de7c1221`, 2026-12-22: completed, with two warnings the 9.2.0-era scans did not have. Both are in `src/platform/nodeModules.ts`, nine places each (an unnecessary type assertion, and a `require()` import). The license warning stays on purpose; dependencies pass.
+- Obsidian Community scan of `aa71c7f3d`, 2026-12-22: completed, license warning only (it stays on purpose); dependencies pass. The two warnings on `4de7c1221`, both in `src/platform/nodeModules.ts`, are gone since #280.
 - Bundled PDF layouts (`publish:pdf-smoke`): all 4 layouts compile, at #280's head `b8c5e551b`. The check could not start before #280. By hand, A Study in Scarlet (14 scenes) exported to PDF in the Professional layout and to Word.
 
 ## Review

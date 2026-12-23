@@ -173,8 +173,9 @@ function renderDurationTickArcs(params: DurationTickArcParams): string | null {
             return;
         }
 
-        // Add 2px margins on both sides of the duration arc
-        const marginAngle = 2 / arcRadius; // Convert 2px to radians
+        // Add 2px margins on both sides of the duration arc, or less on a thin
+        // scene, so its arc never disappears.
+        const marginAngle = Math.min(2 / arcRadius, (outerRingPosition.endAngle - outerRingPosition.startAngle) * 0.15);
         const startAngle = outerRingPosition.startAngle + marginAngle;
         const endAngle = outerRingPosition.endAngle - marginAngle;
         const availableAngle = endAngle - startAngle;

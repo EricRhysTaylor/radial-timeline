@@ -26,6 +26,8 @@ import { applySceneTitleGeometry } from '../../renderer/dom/SceneTitleOrientatio
 import { SCENE_TITLE_INSET } from '../../renderer/layout/LayoutConstants';
 import { beatStagePaths, type RingItem } from './beatStage';
 import { getOuterRingIndex } from './dragGeometry';
+import { wheelIndex } from '../../renderer/dom/SceneDOMIndex';
+import { sceneMarkTransform } from '../../renderer/utils/DenseNumbers';
 import { tracesHoveredScene } from '../../synopsis/previewSides';
 
 /** Clip ids are document-wide, and two timelines can be open at once. */
@@ -52,14 +54,25 @@ export class SceneInteractionManager {
     // Original state storage for reset
     private originalAngles = new Map<string, { start: number; end: number; path: string | null }>();
     private originalSquareTransforms = new Map<string, string>();
+    private originalMarkTransforms = new Map<Element, string>();
+
+    /** Everything a hover can mute. The wheel's scene layers never change under one manager. */
+    private muteTargets?: Element[];
+    /** A hovered scene is lit, so the next one only swaps what differs. */
+    private selectionApplied = false;
 
     // Groups with suppressed pointer-events during expansion (prevents hover flickering)
     private suppressedGroups = new Set<string>();
 
     // Text measurement element (reused to avoid constant creation/destruction)
     private measurementText: SVGTextElement;
-    private hoverOutline?: SVGGElement;
-    private hoverOutlineOverBands?: SVGGElement;
+    /**
+     * The hover outline's two groups stay in the wheel and only their edges come
+     * and go: adding or removing a group restyles every layer drawn after it,
+     * about 400 ms each time at 1,000 scenes.
+     */
+    private outlineGroups?: SVGGElement[];
+    private outlineEdges: Element[] = [];
     private titleCopies?: ReadonlyArray<readonly [Element, Element | null]>;
     
     // Cleanup registration (for Obsidian's Component system)
@@ -89,7 +102,7 @@ export class SceneInteractionManager {
                 return;
             }
             if (state === 'pinned') {
-                if (this.originalAngles.size > 0 || this.hoverOutline) {
+                if (this.originalAngles.size > 0 || this.outlineEdges.length > 0) {
                     this.resetAngularRedistribution();
                 }
                 if (!tracesHoveredScene(this.view.currentMode)) {
@@ -98,7 +111,7 @@ export class SceneInteractionManager {
                 return;
             }
             if (hovered && tracesHoveredScene(this.view.currentMode)) {
-                if (this.originalAngles.size > 0 || this.hoverOutline) {
+                if (this.originalAngles.size > 0 || this.outlineEdges.length > 0) {
                     this.resetAngularRedistribution();
                 }
                 this.clearSelection();
@@ -188,12 +201,14 @@ export class SceneInteractionManager {
     private doSceneHover(view: RadialTimelineView, group: Element, sceneId: string, mouseEvent?: MouseEvent): void {
         // If an expanded state is already active, always return to baseline first.
         // This keeps consecutive hover transitions deterministic.
-        if (this.originalAngles.size > 0 || this.hoverOutline) {
+        if (this.originalAngles.size > 0 || this.outlineEdges.length > 0) {
             this.resetAngularRedistribution();
         }
         
         this.currentGroup = group;
         this.currentSceneId = sceneId;
+        // Before the details measure the page, so the first hover restyles the wheel once.
+        this.prepareOutline();
         view.sceneDetails.hover(group, mouseEvent);
         if (view.sceneDetails.pinned && !tracesHoveredScene(view.currentMode)) return;
         this.applySelection(group, sceneId);
@@ -219,7 +234,7 @@ export class SceneInteractionManager {
         const leave = () => {
             // Always reset expansion if we have stored angles
             // This ensures we clean up properly even if state changed during hover
-            if (this.originalAngles.size > 0 || this.hoverOutline) {
+            if (this.originalAngles.size > 0 || this.outlineEdges.length > 0) {
                 this.resetAngularRedistribution();
             }
 
@@ -305,7 +320,8 @@ export class SceneInteractionManager {
     // ========================================================================
     
     private clearSelection(): void {
-        const all = this.svg.querySelectorAll('.rt-scene-path, .rt-number-square, .rt-number-text, .rt-scene-title, .rt-discontinuity-marker');
+        this.selectionApplied = false;
+        const all = this.getMuteTargets();
         all.forEach(el => el.classList.remove('rt-selected'));
         
         // Only clear muted state when NOT in Gossamer mode
@@ -316,17 +332,19 @@ export class SceneInteractionManager {
         }
     }
 
+    private getMuteTargets(): Element[] {
+        return this.muteTargets ??= Array.from(this.svg.querySelectorAll(
+            '.rt-scene-path, .rt-number-square, .rt-number-text, .rt-scene-title, .rt-discontinuity-marker'));
+    }
+
     private applySelection(group: Element, sceneId: string): void {
         // Highlight the path
         const pathEl = group.querySelector('.rt-scene-path');
         if (pathEl) pathEl.classList.add('rt-selected');
         
         // Highlight number square and text
-        const numberSquare = this.svg.querySelector(`.rt-number-square[data-scene-id="${sceneId}"]`);
-        if (numberSquare) numberSquare.classList.add('rt-selected');
-        
-        const numberText = this.svg.querySelector(`.rt-number-text[data-scene-id="${sceneId}"]`);
-        if (numberText) numberText.classList.add('rt-selected');
+        const numbers = wheelIndex(this.svg).byId.get(sceneId)?.numbers ?? [];
+        numbers.forEach(number => number.classList.add('rt-selected'));
         
         const sceneTitle = group.querySelector('.rt-scene-title');
         if (sceneTitle) sceneTitle.classList.add('rt-selected');
@@ -342,15 +360,30 @@ export class SceneInteractionManager {
             for (const path of beatStagePaths(this.outerRingItems(), currentPathAttr)) this.keepPathLit(path, related, group);
         }
 
+        // Moving straight from another scene: that one is no longer selected.
+        // Chronologue lights the scene's other cells itself (highlightScene).
+        if (this.selectionApplied) {
+            const selected = new Set<Element | null>([pathEl, sceneTitle, ...numbers]);
+            const keepsCopies = this.view.currentMode === 'chronologue';
+            this.getMuteTargets().forEach(el => {
+                if (!el.classList.contains('rt-selected') || selected.has(el)) return;
+                if (keepsCopies && related.has(el) && el.classList.contains('rt-scene-path')) return;
+                el.classList.remove('rt-selected');
+            });
+        }
+        this.selectionApplied = true;
+
         // Mute everything else
-        const all = this.svg.querySelectorAll('.rt-scene-path, .rt-number-square, .rt-number-text, .rt-scene-title, .rt-discontinuity-marker');
-        all.forEach(el => {
+        this.getMuteTargets().forEach(el => {
             const lit = el.classList.contains('rt-selected') || related.has(el);
-            if (!lit) el.classList.add('rt-non-selected');
+            const muted = el.classList.contains('rt-non-selected');
+            if (!lit) {
+                if (!muted) el.classList.add('rt-non-selected');
+            }
             // A mode's own hover may have muted a scene that stays lit here,
             // such as the pinned scene in Chronologue: light it again.
             // Gossamer's muting is its own (clearSelection leaves it too).
-            else if (this.view.currentMode !== 'gossamer') el.classList.remove('rt-non-selected');
+            else if (muted && this.view.currentMode !== 'gossamer') el.classList.remove('rt-non-selected');
         });
         this.syncTitleCopies();
     }
@@ -376,20 +409,12 @@ export class SceneInteractionManager {
     
     /** Every drawing of the note at this (encoded) path, on any ring, joins the lit set. */
     private keepPathLit(encodedPath: string, related: Set<Element>, hovered: Element): void {
-        this.svg.querySelectorAll(`[data-path="${encodedPath}"]`).forEach(match => {
-            if (match === hovered) return;
-            const path = match.querySelector('.rt-scene-path');
-            if (path) related.add(path);
-            const title = match.querySelector('.rt-scene-title');
+        for (const { group, arc, title, numbers } of wheelIndex(this.svg).byPath.get(decodeURIComponent(encodedPath)) ?? []) {
+            if (group === hovered) continue;
+            if (arc) related.add(arc);
             if (title) related.add(title);
-            const id = (path as SVGPathElement | null)?.id;
-            if (id) {
-                const square = this.svg.querySelector(`.rt-number-square[data-scene-id="${id}"]`);
-                if (square) related.add(square);
-                const text = this.svg.querySelector(`.rt-number-text[data-scene-id="${id}"]`);
-                if (text) related.add(text);
-            }
-        });
+            numbers.forEach(number => related.add(number));
+        }
     }
 
     /** The outer ring's scenes and beats in book order (clockwise from the top). */
@@ -409,13 +434,14 @@ export class SceneInteractionManager {
     // Scene Title Expansion Logic
     // ========================================================================
     
-    private storeOriginalAngles(): void {
+    /** Only the hovered scene's act and ring can move, so only they are stored. */
+    private storeOriginalAngles(groups: Element[]): void {
         if (this.originalAngles.size > 0) return; // Already stored
         
         const view = this.view;
         if (!view) return;
         
-        this.svg.querySelectorAll('.rt-scene-group').forEach((group: Element) => {
+        groups.forEach((group: Element) => {
             const start = this.getAngleAttr(group, 'data-start-angle-raw', 'data-start-angle');
             const end = this.getAngleAttr(group, 'data-end-angle-raw', 'data-end-angle');
             const scenePathEl = group.querySelector<SVGPathElement>('.rt-scene-path');
@@ -424,6 +450,8 @@ export class SceneInteractionManager {
             // Store original number square transforms
             if (scenePathEl) {
                 const sceneId = scenePathEl.id;
+                const mark = wheelIndex(this.svg).byId.get(sceneId)?.mark;
+                if (mark) this.originalMarkTransforms.set(mark, mark.getAttribute('transform') ?? '');
                 const numberSquareGroup = view.getSquareGroupForSceneId(this.svg, sceneId);
                 
                 if (numberSquareGroup) {
@@ -435,10 +463,8 @@ export class SceneInteractionManager {
     }
     
     private removeHoverOutline(): void {
-        this.hoverOutline?.remove();
-        this.hoverOutline = undefined;
-        this.hoverOutlineOverBands?.remove();
-        this.hoverOutlineOverBands = undefined;
+        this.outlineEdges.forEach(edge => edge.remove());
+        this.outlineEdges = [];
     }
 
     private resetAngularRedistribution(): void {
@@ -484,43 +510,36 @@ export class SceneInteractionManager {
         this.suppressedGroups.clear();
 
         // Clear stored state after reset
+        this.originalMarkTransforms.forEach((transform, mark) => mark.setAttribute('transform', transform));
         this.originalAngles.clear();
         this.originalSquareTransforms.clear();
+        this.originalMarkTransforms.clear();
     }
     
     private redistributeActScenes(hoveredGroup: Element): void {
-        this.storeOriginalAngles();
-        
         const hoveredAct = hoveredGroup.getAttribute('data-act');
         const hoveredRing = hoveredGroup.getAttribute('data-ring');
         if (!hoveredAct || !hoveredRing) return;
+        const ringGroups = Array.from(this.svg.querySelectorAll('.rt-scene-group')).filter(group =>
+            group.getAttribute('data-act') === hoveredAct && group.getAttribute('data-ring') === hoveredRing);
+        this.storeOriginalAngles(ringGroups);
         
         // Find all elements in the same act and ring
         const actElements: SceneAngleData[] = [];
         const sceneElements: Element[] = [];
         
-        this.svg.querySelectorAll('.rt-scene-group').forEach((group: Element) => {
-            if (group.getAttribute('data-act') === hoveredAct && 
-                group.getAttribute('data-ring') === hoveredRing) {
-                const path = group.querySelector('.rt-scene-path');
-                if (path) {
-                    const sceneTitle = group.querySelector('.rt-scene-title');
-                    const isScene = !!sceneTitle;
-                    
-                    if (isScene) {
-                        sceneElements.push(group);
-                    }
-                    
-                    actElements.push({
-                        id: group.id,
-                        startAngle: this.getAngleAttr(group, 'data-start-angle-raw', 'data-start-angle'),
-                        endAngle: this.getAngleAttr(group, 'data-end-angle-raw', 'data-end-angle'),
-                        innerRadius: Number(group.getAttribute('data-inner-r')) || 0,
-                        outerRadius: Number(group.getAttribute('data-outer-r')) || 0,
-                        isScene
-                    });
-                }
-            }
+        ringGroups.forEach((group: Element) => {
+            if (!group.querySelector('.rt-scene-path')) return;
+            const isScene = !!group.querySelector('.rt-scene-title');
+            if (isScene) sceneElements.push(group);
+            actElements.push({
+                id: group.id,
+                startAngle: this.getAngleAttr(group, 'data-start-angle-raw', 'data-start-angle'),
+                endAngle: this.getAngleAttr(group, 'data-end-angle-raw', 'data-end-angle'),
+                innerRadius: Number(group.getAttribute('data-inner-r')) || 0,
+                outerRadius: Number(group.getAttribute('data-outer-r')) || 0,
+                isScene
+            });
         });
         
         if (actElements.length <= 1) return; // Need at least 2 elements
@@ -615,6 +634,8 @@ export class SceneInteractionManager {
                 if (view) {
                     view.setNumberSquareGroupPosition(this.svg, sceneId, squareX, squareY, true);
                 }
+                wheelIndex(this.svg).byId.get(sceneId)?.mark?.setAttribute('transform',
+                    sceneMarkTransform((result.newStartAngle + result.newEndAngle) / 2));
             }
         });
     }
@@ -622,12 +643,9 @@ export class SceneInteractionManager {
     private showHoverOutline(group: Element): void {
         if (!tracesHoveredScene(this.view.currentMode) || group.getAttribute('data-item-type') !== 'Scene') return;
         this.removeHoverOutline();
-        const layer = this.svg.querySelector('#timeline-scene-layer');
-        if (!layer) return;
+        const groups = this.prepareOutline();
+        if (!groups) return;
         const doc = this.svg.ownerDocument.win;
-        const outline = doc.createSvg('g');
-        outline.classList.add('ert-scene-expansion-outline');
-        outline.setAttribute('aria-hidden', 'true');
 
         // Neighbors can paint over shared edges on every ring, expanded or not.
         // Trace the settled geometry above the wedges and below the numbers.
@@ -639,11 +657,26 @@ export class SceneInteractionManager {
             const edge = doc.createSvg('path', { attr: { d } });
             const side = copy.getAttribute('data-ert-preview-side');
             if (side) edge.setAttribute('data-ert-preview-side', side);
-            outline.appendChild(edge);
+            groups.forEach((outline, i) => {
+                const drawn = i === 0 ? edge : edge.cloneNode(true) as Element;
+                outline.appendChild(drawn);
+                this.outlineEdges.push(drawn);
+            });
         }
+    }
+
+    /** The groups the outline is drawn in, added to the wheel once. */
+    private prepareOutline(): SVGGElement[] | undefined {
+        if (this.outlineGroups || !tracesHoveredScene(this.view.currentMode)) return this.outlineGroups;
+        const layer = this.svg.querySelector('#timeline-scene-layer');
+        if (!layer) return undefined;
+        const outline = this.svg.ownerDocument.win.createSvg('g');
+        outline.classList.add('ert-scene-expansion-outline');
+        outline.setAttribute('aria-hidden', 'true');
         layer.insertBefore(outline, layer.querySelector(':scope > .rt-number-squares'));
-        this.hoverOutline = outline;
-        this.hoverOutlineOverBands = this.traceOverBackdropBands(outline);
+        const overBands = this.traceOverBackdropBands(outline);
+        this.outlineGroups = overBands ? [outline, overBands] : [outline];
+        return this.outlineGroups;
     }
 
     /**

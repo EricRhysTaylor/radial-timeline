@@ -43,7 +43,7 @@
 :is(.ert-time-reference-hit, .ert-time-reference-range) { pointer-events: all; cursor: pointer; }
 
 /* A source has a solid outline. Matching scenes have dashed outlines. */
-.ert-has-reference-selection :is(.rt-scene-group, .rt-number-square, .rt-number-text).ert-reference-other-scene { opacity: .28; }
+.ert-has-reference-selection :is(.rt-scene-group, .rt-number-square, .rt-number-text, .ert-scene-mark).ert-reference-other-scene { opacity: .28; }
 .ert-has-reference-selection .rt-scene-group.ert-reference-source-scene .rt-scene-path {
     stroke: var(--text-normal); stroke-width: 2.5px; vector-effect: non-scaling-stroke;
 }

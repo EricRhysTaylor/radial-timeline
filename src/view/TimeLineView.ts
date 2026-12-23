@@ -52,6 +52,7 @@ import {
     SESSION_TIMER_RING_WIDTH,
     SVG_SIZE
 } from '../renderer/layout/LayoutConstants';
+import { wheelIndex } from '../renderer/dom/SceneDOMIndex';
 import { buildSessionTimerRingState, renderSessionTimerRingLayer, buildTabTimerDiscSvg } from '../renderer/components/SessionTimerRing';
 import { renderSessionLogList } from '../renderer/components/SessionLogList';
 import {
@@ -3124,10 +3125,7 @@ export class RadialTimelineView extends ItemView {
 
     // --- Helpers for number-square position (shared across modes) ---
     public getSquareGroupForSceneId(svg: SVGSVGElement, sceneId: string): SVGGElement | null {
-        const rect = svg.querySelector(`.rt-number-square[data-scene-id="${sceneId}"]`);
-        if (!rect) return null;
-        const group = rect.closest<SVGGElement>('.number-square-group');
-        return group;
+        return wheelIndex(svg).byId.get(sceneId)?.numbers[0]?.closest<SVGGElement>('.number-square-group') ?? null;
     }
 
     /**

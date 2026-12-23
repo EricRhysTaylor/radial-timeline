@@ -9,10 +9,13 @@ interface SceneCopy {
     arc: Element | null;
     title: Element | null;
     numbers: Element[];
+    /** The scene's grade mark, on a ring whose numbers are thinned. */
+    mark: Element | null;
 }
 
 interface WheelIndex {
     byPath: Map<string, SceneCopy[]>;
+    byId: Map<string, SceneCopy>;
     openPaths?: Set<string>;
 }
 
@@ -27,23 +30,27 @@ export function wheelIndex(svg: SVGSVGElement): WheelIndex {
     const byPath = new Map<string, SceneCopy[]>();
     const byId = new Map<string, SceneCopy>();
     svg.querySelectorAll('.rt-scene-group[data-path]').forEach(group => {
+        const arc = group.querySelector('.rt-scene-path');
+        const copy: SceneCopy = { group, arc, title: group.querySelector('.rt-scene-title'), numbers: [], mark: null };
+        if (arc?.id) byId.set(arc.id, copy);
         const encoded = group.getAttribute('data-path');
         if (!encoded) return;
         const path = decodeURIComponent(encoded);
-        const arc = group.querySelector('.rt-scene-path');
-        const copy: SceneCopy = { group, arc, title: group.querySelector('.rt-scene-title'), numbers: [] };
         const copies = byPath.get(path);
         if (copies) copies.push(copy);
         else byPath.set(path, [copy]);
-        if (arc?.id) byId.set(arc.id, copy);
     });
-    // Number squares and their text live in a separate SVG layer.
+    // Number squares, their text and the grade marks live in a separate SVG layer.
     svg.querySelectorAll('.rt-number-square, .rt-number-text').forEach(node => {
         const id = node.getAttribute('data-scene-id');
         if (id) byId.get(id)?.numbers.push(node);
     });
+    svg.querySelectorAll('.ert-scene-mark').forEach(node => {
+        const copy = byId.get(node.getAttribute('data-scene-id') ?? '');
+        if (copy) copy.mark = node;
+    });
 
-    const index = { byPath };
+    const index = { byPath, byId };
     wheels.set(svg, index);
     return index;
 }

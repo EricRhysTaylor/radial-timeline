@@ -151,7 +151,7 @@ export function applyTimetableOverlayToSvg(svg: Element, lens: TimelineLens | nu
         if (cell.id) coloredIds.add(cell.id);
     });
     // Numbers, and Chronologue's titles drawn above the rings, sit outside the scene groups.
-    const roles: Array<[string, string]> = [['rt-number-square', 'square'], ['rt-number-text', 'number'], ['rt-scene-title-use', 'title']];
+    const roles: Array<[string, string]> = [['rt-number-square', 'square'], ['rt-number-text', 'number'], ['ert-scene-mark', 'mark'], ['rt-scene-title-use', 'title']];
     for (const [cls, role] of roles) {
         svg.querySelectorAll(`.${cls}`).forEach(element => {
             if (!litIds.has(element.getAttribute('data-scene-id') ?? '')) recede(element, role);

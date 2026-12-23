@@ -254,7 +254,7 @@ export function setupChronologueShiftController(view: RadialTimelineView, svg: S
                 el.classList.remove('rt-selected', 'rt-non-selected');
             });
             // The hover outline from before Shift goes too: the scene is no longer hovered.
-            svg.querySelectorAll('.ert-scene-expansion-outline').forEach(el => el.remove());
+            svg.querySelectorAll('.ert-scene-expansion-outline > path').forEach(el => el.remove());
 
             view.sceneDetails.leave();
 

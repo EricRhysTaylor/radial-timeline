@@ -70,14 +70,13 @@ describe('Chronologue hover face', () => {
         const topLabel = new Mark(['.rt-month-label-outer'], {}, box(-30, 60));
         const arc = new Mark(['.rt-chronologue-duration-ticks > path'], {}, box(-400, 120));
         const gap = new Mark(['.rt-discontinuity-marker'], {}, box(-280, 20));
-        const undated = new Mark(['.rt-compressed-undated-label'], {}, box(-200, 60));
         const emptyRing = new Mark(['.ert-placeholder-ring'], {}, box(-240, 480));
         const backdrop = new Mark(['.rt-backdrop-ring'], {}, box(-260, 520));
         const unseen = new Mark(['.rt-backdrop-micro-rings'], {}, box(0, 0));
-        const marks = [leftTick, microArc, rightLabel, topLabel, arc, gap, undated, emptyRing, backdrop, unseen];
+        const marks = [leftTick, microArc, rightLabel, topLabel, arc, gap, emptyRing, backdrop, unseen];
         expect(markChronologueSides(wheel(marks).svg)).toBe(true);
         expect(marks.map(mark => mark.getAttribute('data-ert-preview-side')))
-            .toEqual(['left', 'right', 'right', 'split', 'left', 'left', 'left', 'split', 'split', null]);
+            .toEqual(['left', 'right', 'right', 'split', 'left', 'left', 'split', 'split', null]);
     });
 
     it('places a time-reference break by where its own transform puts it', () => {

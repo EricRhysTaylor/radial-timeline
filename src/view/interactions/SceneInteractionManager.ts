@@ -689,18 +689,10 @@ export class SceneInteractionManager {
         return this.measurementText.getBBox().width;
     }
 
-    /** A separate undated sector exists only on the compressed outer time ring. */
-    private isUndatedSector(group: Element): boolean {
-        const { timeRing, datedEnd } = this.svg.dataset;
-        return datedEnd !== undefined && group.getAttribute('data-ring') === timeRing &&
-            this.getAngleAttr(group, 'data-start-angle-raw', 'data-start-angle') >= Number(datedEnd);
-    }
-
-    /** Chronologue ignores manuscript acts. Only the ends of its time axis are stops. */
+    /** Chronologue follows one continuous sequence per ring, independent of acts. */
     private ringStretch(group: Element): RingStretch | null {
         const chronological = this.view.currentMode === 'chronologue';
-        const undated = chronological && this.isUndatedSector(group);
-        const act = chronological ? (undated ? 'undated' : 'time') : group.getAttribute('data-act');
+        const act = chronological ? 'time' : group.getAttribute('data-act');
         const ring = group.getAttribute('data-ring');
         if (!act || !ring || (chronological && group.getAttribute('data-item-type') !== 'Scene')) return null;
         const key = `${act}|${ring}`;
@@ -708,7 +700,7 @@ export class SceneInteractionManager {
         if (cached) return cached;
         const section = chronological ? '[data-item-type="Scene"]' : `[data-act="${act}"]`;
         const groups = Array.from(this.svg.querySelectorAll(`.rt-scene-group${section}[data-ring="${ring}"]`))
-            .filter(member => (!chronological || this.isUndatedSector(member) === undated) && member.querySelector('.rt-scene-path'));
+            .filter(member => member.querySelector('.rt-scene-path'));
         if (chronological) groups.sort((a, b) =>
             this.getAngleAttr(a, 'data-start-angle-raw', 'data-start-angle') -
             this.getAngleAttr(b, 'data-start-angle-raw', 'data-start-angle'));
@@ -1013,7 +1005,7 @@ export class SceneInteractionManager {
         // true start on the inside edge of the unchanged calendar.
         const outer = this.view.currentMode === 'chronologue' && this.lenses.size
             ? copies.find(copy => copy.getAttribute('data-ring') === this.svg.dataset.timeRing) : undefined;
-        if (outer && !this.isUndatedSector(outer)) {
+        if (outer && !outer.querySelector('.rt-scene-path[data-undated]')) {
             const angle = this.getAngleAttr(outer, 'data-start-angle-raw', 'data-start-angle');
             const radius = Number(outer.getAttribute('data-outer-r'));
             const marker = doc.createSvg('circle', { attr: {

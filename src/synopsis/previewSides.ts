@@ -73,7 +73,7 @@ export function markPreviewSides(svg: SVGSVGElement) {
 // crosses the vertical line through the centre is split there.
 const CHRONOLOGUE_MARKS = [
     '.rt-chronological-outer-ticks > line', '.rt-backdrop-micro-outer', '.rt-month-label-outer', '.rt-chronologue-duration-ticks > path',
-    '.rt-discontinuity-marker', '.rt-compressed-undated-label',
+    '.rt-discontinuity-marker',
     '.ert-time-reference-layer > *', '.ert-placeholder-ring', '.rt-backdrop-ring', '.rt-backdrop-micro-rings'
 ].join(', ');
 const SVG_NS = 'http://www.w3.org/2000/svg';

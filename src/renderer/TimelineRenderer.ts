@@ -1,5 +1,3 @@
-import { t } from '../i18n';
-import { escapeXml, formatNumber } from '../utils/svg';
 import { compressedRingLayout } from '../chronologue/compressedRingLayout';
 import { buildChronologueSceneSequence } from '../utils/sceneHelpers';
 import { isCompleteStatus } from '../progress/progressSnapshot';
@@ -316,12 +314,10 @@ export function createTimelineSVG(
 
     // Create SVG root and expose the dominant publish-stage colour for CSS via a hidden <g> element
     const textStyle = `style="--ert-scene-title-size: ${sizes.title}px; --ert-label-scale: ${sizes.labelScale}"`; // SAFE: inline style used for the two computed numeric CSS variables shared with the layout.
-    // The hover lens must respect the same undated sector as the time scale.
     const timeRing = isChronologueMode && shouldShowAllScenesInOuterRing(plugin) ? ` data-time-ring="${NUM_RINGS - 1}"` : '';
-    const datedEnd = compressedLayout?.undatedCount ? ` data-dated-end="${compressedLayout.datedEnd}"` : '';
     let svg = `<svg width="${size}" height="${size}" viewBox="-${size / 2} -${size / 2} ${size} ${size}" 
                        xmlns="http://www.w3.org/2000/svg" class="radial-timeline-svg" ${textStyle} data-num-acts="${numActs}" data-segment-count="${numActs}" data-segment-kind="${segmentKind}" data-subplot-alignment="${usesSequenceAlignment(plugin) ? 'sequence' : 'fill'}" data-line-inner-radius="${lineInnerRadius}"${isNarrativeRuntime ? ' data-runtime-view="true"' : ''}
-                       ${timeRing}${datedEnd} preserveAspectRatio="xMidYMid meet">`;
+                       ${timeRing} preserveAspectRatio="xMidYMid meet">`;
 
 
     // Hidden config group consumed by the stylesheet (e.g. to tint buttons, etc.)
@@ -585,14 +581,6 @@ export function createTimelineSVG(
 
     svg += renderPlaceholderRings(placeholderRings);
     svg += renderRings(ringRenderContext);
-    if (compressedLayout) {
-        const radius = outerBand.outerR + 3;
-        if (compressedLayout.undatedCount) {
-            const angle = (compressedLayout.datedEnd + 3 * Math.PI / 2) / 2;
-            const r = radius + 38;
-            svg += `<text class="rt-compressed-undated-label" x="${formatNumber(r * Math.cos(angle))}" y="${formatNumber(r * Math.sin(angle))}" text-anchor="middle" fill="var(--text-muted)">${escapeXml(t('ui.timeLineView.compressedUndated'))}</text>`;
-        }
-    }
 
     stopRingRender();
 

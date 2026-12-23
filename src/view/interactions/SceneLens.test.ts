@@ -212,6 +212,22 @@ describe('Dense scene hover', () => {
         }
     });
 
+    it.each([1, -1])('keeps a displaced shoulder selectable near the seam in direction %i', dir => {
+        const items = ring(1000);
+        const index = dir === 1 ? 968 : 31;
+        let lens = openLens(items, index, middle(items[index]), WIDTH);
+        for (const offset of [1, 2, 1, 0]) {
+            const next = index + dir * offset;
+            const target = lens.slices.find(s => s.index === next)!;
+            const pointer = middle(target);
+            lens = openLens(items, next, pointer, WIDTH, lens);
+            expect(at(lens, pointer)).toBe(next);
+            const focus = lens.slices.find(s => s.index === next)!;
+            expect(Math.min(pointer - focus.startAngle, focus.endAngle - pointer) * RADIUS).toBeGreaterThan(2);
+            checkRing(items, lens);
+        }
+    });
+
     it('leaves the last slivers selectable when approaching the spoke', () => {
         const items = ring(1000).slice(666);
         for (let i = items.length - 6; i < items.length - 3; i++) {

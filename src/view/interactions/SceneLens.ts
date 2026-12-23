@@ -111,8 +111,16 @@ export function openLens(items: LensItem[], hovered: number, pointer: number | u
     const left = neighbors(items, hovered, -1);
     const right = neighbors(items, hovered, 1);
     const unit = Math.min(width, (last - first) / (1 + 2 * (WIDTH[1] + WIDTH[2])));
-    const before = pointer === undefined ? left.length : slots(at - first, unit, left.length);
-    const after = pointer === undefined ? right.length : slots(last - at, unit, right.length);
+    const old = previous?.slices.find(s => s.index === hovered);
+    // A displaced neighbor can sit beyond its resting wedge. Closing the
+    // shoulder exactly under the pointer would hit a different resting scene.
+    // Keep the next neighbor reachable while there is still room to hand off.
+    const ahead = old && at > items[hovered].endAngle;
+    const behind = old && at < items[hovered].startAngle;
+    const before = pointer === undefined ? left.length : Math.max(slots(at - first, unit, left.length),
+        behind && left.length && at - first > unit * 0.4 ? 1 : 0);
+    const after = pointer === undefined ? right.length : Math.max(slots(last - at, unit, right.length),
+        ahead && right.length && last - at > unit * 0.4 ? 1 : 0);
     const slot = Math.min(before, Math.max(2, 4 - after));
     const indices = [...left.slice(0, slot).reverse(), hovered, ...right.slice(0, Math.min(after, 4 - slot))];
     // Stretch the original taper over any extra slots on the longer side.
@@ -128,15 +136,14 @@ export function openLens(items: LensItem[], hovered: number, pointer: number | u
 
     // Preserve the previous handoff when the next scene takes over. Leave the
     // remaining slivers selectable when the cursor is close to a spoke.
-    const old = previous?.slices.find(s => s.index === hovered);
     const aim = old ? (old.startAngle + old.endAngle) / 2 : at;
     const center = Math.max(at - unit * 0.16, Math.min(aim, at + unit * 0.16));
     const lo = indices[0], hi = indices[indices.length - 1];
     // With no shoulder toward the spoke, stop at the scene's own edge so
     // the very next unexpanded scene remains reachable without a skip.
-    const min = lo === hovered ? Math.min(items[lo].startAngle, at)
+    const min = lo === hovered ? Math.min(items[lo].startAngle, behind ? old.startAngle : at)
         : Math.min(items[lo].startAngle, first + unit * 0.2);
-    const max = hi === hovered ? Math.max(items[hi].endAngle, at)
+    const max = hi === hovered ? Math.max(items[hi].endAngle, ahead ? old.endAngle : at)
         : Math.max(items[hi].endAngle, last - unit * 0.2);
     const size = Math.min(unit * total, max - min);
     let start = Math.max(min, Math.min(center - unit * (lead + 0.5), max - size));
@@ -160,8 +167,10 @@ export function openLens(items: LensItem[], hovered: number, pointer: number | u
     const ideal = start + lead * step;
     const pinnedEdge = (slot > 0 && at < ideal && lo === 0)
         || (slot < indices.length - 1 && at > ideal + step && hi === items.length - 1);
+    const leftInset = behind ? Math.min(step * 0.18, (at - start) * 0.25) : step * 0.18;
+    const rightInset = ahead ? Math.min(step * 0.18, (end - at) * 0.25) : step * 0.18;
     const focus = pointer === undefined || pinnedEdge ? ideal : Math.max(start, Math.min(end - step,
-        Math.max(at - step * 0.82, Math.min(ideal, at - step * 0.18))));
+        Math.max(at - step + rightInset, Math.min(ideal, at - leftInset))));
     const tail = total - lead - 1;
     const leftUnit = slot ? (focus - start) / lead : 0;
     const rightUnit = slot < indices.length - 1 ? (end - focus - step) / tail : 0;

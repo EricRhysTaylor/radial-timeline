@@ -393,8 +393,16 @@ describe('a book folder that moves while the table file is broken', () => {
     ])('follows it once the file of %s is repaired, wherever the folder is by then', async (_name, key, content, folders) => {
         const file = { path: 'Table.base' };
         const whole = content('Story');
+        const views = whole.slice(whole.indexOf('views:'));
+        const unfinished = [
+            'filters:\n', 'filters: {}\n', "filters: ''\n", 'filters:\n  and:\n', 'filters:\n  and: []\n', 'filters:\n  and:\n    -\n',
+            'filters:\n  and:\n    - or:\n', 'filters:\n  and:\n    - or: []\n', 'filters:\n  and:\n    - or:\n        -\n',
+            // The folder is there, but the group after it is cut off.
+            whole.slice(0, whole.indexOf('views:')) + '    - or:\n', whole.slice(0, whole.indexOf('views:')) + '    -\n',
+        ].map(filters => filters + views);
+        const cutOffView = [whole + '  - type:\n', whole + '  -\n', whole + '    filters:\n', whole + '    filters:\n      and:\n'];
         // Not YAML, empty, or valid YAML that is only part of the table.
-        for (const broken of ['filters: [', 'views: [*missing]\n', '', 'filters:\n', 'views: invalid\n', 'views:\n', whole.slice(0, whole.indexOf('views:')), whole.slice(whole.indexOf('views:'))]) {
+        for (const broken of ['filters: [', 'views: [*missing]\n', '', 'filters:\n', 'views: invalid\n', 'views:\n', whole.slice(0, whole.indexOf('views:')), views, ...unfinished, ...cutOffView]) {
             let stored = broken;
             const plugin = {
                 settings: { timetableFiles: { [key]: { path: file.path, folders: folders('Story') } } },
@@ -416,6 +424,19 @@ describe('a book folder that moves while the table file is broken', () => {
             expect(stored).not.toContain('"Story"');
             expect(plugin.settings.timetableFiles[key].folders).toEqual(folders('Moved again'));
         }
+    });
+
+    it('follows at once when the rest of the file is whole, an emptied group in a view included', async () => {
+        let stored = book('Story') + '    filters:\n      and: []\n';
+        const file = { path: 'Table.base' };
+        const plugin = {
+            settings: { timetableFiles: { one: { path: file.path, folders: ['Story'] } } }, saveSettings: vi.fn(),
+            app: { vault: { getFileByPath: () => file, process: async (_file: unknown, change: (text: string) => string) => { stored = change(stored); } } },
+        };
+        const service = new TimetableService(plugin as never) as unknown as { ensureFile: (target: unknown) => Promise<unknown> };
+        await service.ensureFile({ key: 'one', title: 'Book', folders: ['Moved'] });
+        expect(stored).toBe(book('Moved') + '    filters:\n      and: []\n');
+        expect(plugin.settings.timetableFiles.one.folders).toEqual(['Moved']);
     });
 
     it('still leaves a readable file alone for good when the author changed its filter', async () => {

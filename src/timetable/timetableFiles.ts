@@ -341,18 +341,33 @@ function folderFilterTerms(folder: string): string[] {
     return [folderFilter(folder), `file.inFolder('${folder.replace(/[\\']/g, '\\$&')}')`];
 }
 
+/** A filter with nothing missing: text, or groups (`and`, `or`, `not`) whose lists hold only such filters. */
+function isFinishedFilter(filter: unknown): boolean {
+    if (typeof filter === 'string') return filter.trim() !== '';
+    if (Array.isArray(filter)) return filter.every(isFinishedFilter);
+    if (!filter || typeof filter !== 'object') return false;
+    const groups = Object.values(filter);
+    return groups.length > 0 && groups.every(group => Array.isArray(group) && group.every(isFinishedFilter));
+}
+
+/** True when a filter says something, at any depth; `and: []` doesn't. */
+function hasFilterText(filter: unknown): boolean {
+    return typeof filter === 'string' || (filter !== null && typeof filter === 'object' && Object.values(filter).some(hasFilterText));
+}
+
 /**
  * What a table file holds, or null when it isn't a whole table: it doesn't
- * parse, or it was caught half-edited or half-synced and lacks its views or
- * any filter. Every table Radial Timeline writes has both.
+ * parse, or it was caught half-edited or half-synced, with a view or a filter
+ * missing or unfinished. Every table Radial Timeline writes has both.
  */
 export function readWholeBase(content: string): Record<string, unknown> | null {
     const document = parseDocument(content);
     const parsed = document.errors.length === 0 && isMap(document.contents) ? plainValue(document) as Record<string, unknown> | null : null;
     const views = parsed?.views;
     if (!Array.isArray(views) || views.length === 0) return null;
-    if (!views.every((view: unknown) => view !== null && typeof view === 'object')) return null;
-    return [parsed, ...(views as Array<{ filters?: unknown }>)].some(owner => owner?.filters) ? parsed : null;
+    if (!views.every((view: unknown) => typeof (view as { type?: unknown } | null)?.type === 'string')) return null;
+    const filters = [parsed, ...(views as object[])].flatMap(owner => (owner && 'filters' in owner ? [owner.filters] : []));
+    return filters.every(isFinishedFilter) && filters.some(hasFilterText) ? parsed : null;
 }
 
 /**

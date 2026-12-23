@@ -26,6 +26,17 @@ const EPSILON = 1e-9;
 /** Centre, immediate neighbours, then the two outer shoulders of the bell. */
 const WIDTH = [1, 0.84, 0.54];
 
+/** Don't shrink the two shoulders on roomy wheels just to fit a longer title. */
+const MAX_FOCUS_ANGLE = 0.48;
+
+export function canGrowWindow(item: LensItem): boolean {
+    return item.endAngle - item.startAngle < MAX_FOCUS_ANGLE * WIDTH[2];
+}
+
+export function lensWidth(item: LensItem, required: number, previous = 0): number {
+    return Math.min(MAX_FOCUS_ANGLE, Math.max(required, previous, (item.endAngle - item.startAngle) / WIDTH[2]));
+}
+
 export function needsLens(items: LensItem[], radius: number): boolean {
     if (items.length < 2) return false;
     const span = items[items.length - 1].endAngle - items[0].startAngle;

@@ -1260,3 +1260,84 @@ a.ert-pending-source:hover {
 .ert-modal--pulse-passages progress {
     width: 100%;
 }
+
+/* Dense Narrative and Progress sections retain all hit areas and title paths. */
+.rt-scene-group[data-ert-detail]:not([data-ert-preview-side="lens"]) .rt-scene-title:not(.rt-selected, .rt-search-result) {
+  visibility: hidden;
+}
+
+.rt-scene-group[data-ert-detail="compact"] .rt-scene-path {
+  --ert-scene-line-opacity: 0.22;
+}
+
+.radial-timeline-container .rt-scene-group[data-ert-detail="overview"]:not([data-ert-preview-side="lens"]) .rt-scene-path:not(.rt-selected, .rt-search-result, .rt-scene-is-open) {
+  stroke: none;
+}
+
+.radial-timeline-svg:not(.scene-hover, .ert-scene-spotlight, [data-shift-mode], [data-runtime-view="true"]) .rt-subplot-ring-label-text.ert-readable-ring:not(.rt-non-selected) {
+  font-size: calc(var(--rt-subplot-font-size) * 0.78);
+  opacity: 0.72;
+  fill: var(--ert-ring-ink);
+}
+
+/* Keep the original character targets, including the character key's detailed view. */
+.ert-lane-runs {
+  fill: var(--ert-character-lane-color);
+  pointer-events: none;
+}
+
+.radial-timeline-svg:is(.scene-hover, .ert-scene-spotlight, .ert-show-lane-names, [data-runtime-view="true"]) .ert-lane-runs,
+.ert-character-lane.rt-non-selected .ert-lane-runs {
+  display: none;
+}
+
+.radial-timeline-svg:not(.scene-hover, .ert-scene-spotlight, .ert-show-lane-names, [data-runtime-view="true"]) .ert-character-lane:not(.rt-non-selected) .ert-lane-detail:not(:hover) {
+  fill: transparent;
+}
+
+.ert-density-rail {
+  fill: var(--background-secondary);
+  pointer-events: none;
+}
+
+.radial-timeline-svg:is(.scene-hover, .ert-scene-spotlight, [data-search-active="true"], [data-shift-mode], .rt-dragging-outer, .rt-dragging-subplot) .ert-density-rail,
+.ert-quiet-mark:not(.ert-mark-missing-when) {
+  display: none;
+}
+
+.radial-timeline-svg[data-ert-density="overview"]:not(.scene-hover, .ert-scene-spotlight, [data-search-active="true"], [data-shift-mode], .rt-dragging-outer, .rt-dragging-subplot) .ert-quiet-number[data-outer-ring="true"] {
+  translate: var(--ert-rail-x, 0px) var(--ert-rail-y, 0px);
+}
+
+.radial-timeline-svg[data-ert-density] .ert-quiet-number:not(.ert-number-in-lens) .rt-number-text:not(.rt-scene-is-open, .rt-search-result, .rt-missing-when, .rt-selected, .rt-non-selected) {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  stroke: none;
+  fill: var(--text-normal);
+}
+
+.radial-timeline-svg[data-ert-density] .ert-quiet-number:not(.ert-number-in-lens) .rt-number-square:not(.rt-scene-is-open, .rt-search-result, .rt-missing-when, .rt-selected, .rt-non-selected) {
+  fill: var(--background-primary);
+  stroke: var(--background-modifier-border);
+  stroke-width: 1.5px;
+  rx: 5px;
+}
+
+.radial-timeline-svg[data-ert-density]:not([data-shift-mode], [data-search-active="true"]) .ert-inner-number:not(.ert-number-in-lens) :is(.rt-number-square, .rt-number-text):not(.rt-scene-is-open, .rt-search-result, .rt-missing-when, .rt-selected) {
+  display: none;
+}
+
+.ert-chapter-marker:has(.ert-chapter-dot):not(:hover, :focus-within) .ert-chapter-marker-label,
+.ert-chapter-marker:is(:hover, :focus-within) .ert-chapter-dot {
+  display: none;
+}
+
+.ert-chapter-marker:has(.ert-chapter-dot):not(:hover, :focus-within) .ert-chapter-marker-badge {
+  fill: transparent;
+  stroke: none;
+}
+
+.ert-chapter-dot {
+  fill: var(--rt-max-publish-stage-color);
+  pointer-events: none;
+}

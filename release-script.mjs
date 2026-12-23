@@ -7,7 +7,7 @@ import os from "os";
 import path from "path";
 import readline from "readline";
 import { color, createSequence, openLogDir, rel, runStep, summaries } from "./scripts/lib/step-runner.mjs";
-import { isYes, parseReleaseArgs, pickDispatchedRun, remoteTagCommit, runIdFromDispatchOutput, startingPoint } from "./scripts/lib/release-decisions.mjs";
+import { isYes, parseReleaseArgs, pickDispatchedRun, remoteTagCommit, repairRefusal, runIdFromDispatchOutput, startingPoint } from "./scripts/lib/release-decisions.mjs";
 
 let ARGS;
 try {
@@ -370,7 +370,8 @@ function generateChangelog(fromTag, toRef = 'HEAD') {
 
 // CI build: dispatch the release-build workflow (build + attestation + asset
 // upload happen on GitHub-hosted runners so assets carry provenance).
-async function runReleaseWorkflowAndWait(version) {
+// The workflow builds the version's tag, or `commit` when one is given.
+async function runReleaseWorkflowAndWait(version, commit = null) {
     // The run to watch is the one this dispatch starts, never simply the
     // newest run: another run, started by hand or by another agent, could
     // otherwise stand in for ours and publish before our assets are uploaded.
@@ -378,7 +379,7 @@ async function runReleaseWorkflowAndWait(version) {
     const nonce = randomBytes(8).toString('hex');
     const dispatch = await step(
         "Dispatching the release build on GitHub",
-        `gh workflow run release-build.yml --ref main -f version=${version} -f nonce=${nonce}`
+        `gh workflow run release-build.yml --ref main -f version=${version} -f nonce=${nonce}${commit ? ` -f ref=${commit}` : ''}`
     );
 
     // gh prints the new run's URL when GitHub returns it: that is our run.
@@ -420,7 +421,8 @@ async function refreshReleaseFolder(version) {
     await step(`Building ./release for ${version} (no vault copies)`, 'RT_RELEASE_BUILD=1 node esbuild.config.mjs production');
 }
 
-async function performBuildAndUpload(version, isDraft = false) {
+// Finish the waiting draft: put the polished notes in the tag, then build and publish.
+async function finishRelease(version) {
     // 0. Verify manifest version matches target version (Critical for Obsidian detection)
     const manifestPath = 'src/manifest.json';
     try {
@@ -443,36 +445,59 @@ async function performBuildAndUpload(version, isDraft = false) {
     });
 
     // 2. Commit the synced notes (otherwise git status is dirty)
-    try {
-        await step('Staging synced release notes', 'git add src/data/releaseNotesBundle.json');
-        // We only commit if there are changes
-        const status = read('git status --porcelain');
-        if (status.includes('src/data/releaseNotesBundle.json')) {
-            await step('Committing release notes', `git commit -m "docs: sync release notes for ${version}"`);
-
-            // Move the tag to this new commit so the tag includes the notes.
-            // This is "history rewriting" but ensures the tag is "perfect".
-            // The push runs the pre-push gates on this new commit.
-            await step(`Moving tag ${version} to HEAD`, `git tag -f ${version}`);
-            await refreshReleaseFolder(version);
-            await step(`Pushing tag ${version} (runs the pre-push gates)`, `git push origin ${version} --force`, { inherit: true });
-        } else {
-            console.log(color('dim', 'Release notes already current; no commit needed.'));
-        }
-    } catch (e) {
-        console.warn(color('yellow', 'Could not commit synced notes or move tag. Proceeding anyway.'));
+    await step('Staging synced release notes', `git add ${EMBEDDED_RELEASE_NOTES_PATH}`);
+    if (gitStatusCode(`git diff --cached --quiet -- ${EMBEDDED_RELEASE_NOTES_PATH}`) !== 0) {
+        await step('Committing release notes', `git commit -m "docs: sync release notes for ${version}"`);
     }
 
-    // 3. Release preflight + verify. Both print their own one-line-per-check table.
-    await step("Release preflight", "npm run --silent release:prep", { inherit: true });
-    await step("Verify (build, standards, tests)", "npm run --silent verify", { inherit: true });
+    // 3. Move the tag to the commit with the final notes, main first, so the
+    // tag, main here and main on GitHub are the same commit. Compared with the
+    // tag on GitHub, so a run stopped partway picks up here.
+    const published = remoteTagSha(version);
+    if (published && gitStatusCode(`git diff --quiet ${published} HEAD -- ${EMBEDDED_RELEASE_NOTES_PATH}`) === 0) {
+        console.log(color('dim', `Tag ${version} on GitHub already has these notes.`));
+    } else {
+        await refreshReleaseFolder(version);
+        await step('Pushing main (runs the pre-push gates)', 'git push origin main', { inherit: true });
+        await step(`Moving tag ${version} to HEAD`, `git tag -f ${version}`);
+        // Same commit the gates passed on the main push; don't run them twice.
+        await step(`Pushing tag ${version}`, `RT_SKIP_PREPUSH_GATES=1 git push origin ${version} --force`);
+    }
 
-    // 4. Build, attest, and upload in CI. GitHub-hosted runners build the
+    await buildAndUpload(version, { isDraft: true });
+}
+
+// Build a published version's files again. Its tag never moves and nothing is
+// committed: the checks run on the tag's own commit, and GitHub builds that
+// commit by its ID.
+async function repairRelease(version) {
+    const head = read('git rev-parse HEAD').trim();
+    const refusal = repairRefusal({
+        version,
+        head,
+        localTag: localTagSha(version),
+        remoteTag: remoteTagSha(version),
+        manifestVersion: JSON.parse(readFileSync('src/manifest.json', 'utf8')).version,
+    });
+    if (refusal) stopWith(`${version} can't be repaired from here. ${refusal}`);
+    await buildAndUpload(version, { isDraft: false, commit: head });
+}
+
+async function buildAndUpload(version, { isDraft, commit = null }) {
+    // 4. Release preflight + verify. Both print their own one-line-per-check table.
+    // The tag is set by now, and a repair needs this checkout to stay on it, so
+    // neither may commit: the audit report goes to the logs, and the build and
+    // the audit skip their automatic backup, which commits and pushes main.
+    const noBackup = 'SKIP_BACKUP=1 RT_SKIP_AUTO_BACKUP=1';
+    await step("Release preflight", `${noBackup} npm run --silent release:prep -- --logs-only`, { inherit: true });
+    await step("Verify (build, standards, tests)", `${noBackup} npm run --silent verify`, { inherit: true });
+
+    // 5. Build, attest, and upload in CI. GitHub-hosted runners build the
     // assets from the pushed tag and sign a provenance attestation for each,
     // so the scorecard can verify the assets came from this repo's source.
-    await runReleaseWorkflowAndWait(version);
+    await runReleaseWorkflowAndWait(version, commit);
 
-    // 5. Publish (if it was a draft). Answering "Finish release" is the
+    // 6. Publish (if it was a draft). Answering "Finish release" is the
     // decision; there is no second publish prompt. A draft left behind here
     // is the costly failure: main's manifest already names this version, so
     // every Obsidian install/update 404s until the release is public (7.3.0
@@ -751,7 +776,7 @@ async function main() {
         if (!isYes(choice)) {
             stopWith(`Not finished. The draft for ${currentVersion} still waits; finish it with: npm run release -- --finish ${currentVersion}`);
         }
-        await performBuildAndUpload(currentVersion, true);
+        await finishRelease(currentVersion);
         closeInput();
         return;
     }
@@ -759,9 +784,9 @@ async function main() {
     if (start.kind === 'repair') {
         console.log(`Release ${currentVersion} is already published on GitHub.`);
         const preset = ARGS.repair ? 'y' : ARGS.version ? 'n' : undefined;
-        const choice = await ask(`Repair or update the assets for ${currentVersion}? This syncs the notes, builds and uploads, then publishes the wiki as it was at ${currentVersion}. (y = repair, N = start a new release):`, preset);
+        const choice = await ask(`Repair or update the assets for ${currentVersion}? This builds the commit tagged ${currentVersion} again and uploads it, then publishes the wiki as it was at ${currentVersion}. (y = repair, N = start a new release):`, preset);
         if (isYes(choice)) {
-            await performBuildAndUpload(currentVersion, false);
+            await repairRelease(currentVersion);
             closeInput();
             return;
         }

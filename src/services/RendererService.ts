@@ -24,6 +24,7 @@ import {
 } from '../renderer/layout/LayoutConstants';
 import { dateToAngle } from '../utils/date';
 // Import new DOM updaters
+import { updateOpenScenes } from '../renderer/dom/SceneDOMIndex';
 import { updateSceneFills } from '../renderer/dom/SceneDOMUpdater';
 import { updateNumberSquareStates } from '../renderer/dom/NumberSquareDOMUpdater';
 import { updateSubplotLabels } from '../renderer/dom/SubplotLabelDOMUpdater';
@@ -96,10 +97,10 @@ export class RendererService {
     /**
      * Update scene fills for visual-only YAML changes (DOM update)
      */
-    updateSceneFillsDOM(container: HTMLElement, plugin: RadialTimelinePlugin, changedScenes: TimelineItem[]): boolean {
+    updateSceneFillsDOM(container: HTMLElement, plugin: RadialTimelinePlugin, scenes: TimelineItem[]): boolean {
         const svg = container.querySelector<SVGSVGElement>('.radial-timeline-svg');
         if (!svg) return false;
-        return updateSceneFills(svg, RendererService.asFacade(plugin), changedScenes);
+        return updateSceneFills(svg, RendererService.asFacade(plugin), scenes);
     }
 
     /**
@@ -199,29 +200,7 @@ export class RendererService {
         const svg = container.querySelector<SVGSVGElement>('.radial-timeline-svg');
         if (!svg) return false;
 
-        const sceneGroups = Array.from(svg.querySelectorAll('.rt-scene-group'));
-        sceneGroups.forEach(group => {
-            const encPath = group.getAttribute('data-path');
-            const path = encPath ? decodeURIComponent(encPath) : '';
-            const isOpen: boolean = path !== '' && openPaths.has(path);
-
-            // Toggle group-level open class
-            group.classList.toggle('rt-scene-is-open', isOpen);
-
-            const scenePath = group.querySelector('.rt-scene-path');
-            const sceneTitle = group.querySelector('.rt-scene-title');
-            if (scenePath) scenePath.classList.toggle('rt-scene-is-open', isOpen);
-            if (sceneTitle) sceneTitle.classList.toggle('rt-scene-is-open', isOpen);
-
-            const sceneId = (scenePath as SVGPathElement | null)?.id;
-            if (sceneId) {
-                const numSquare = svg.querySelector(`.rt-number-square[data-scene-id="${sceneId}"]`);
-                const numText = svg.querySelector(`.rt-number-text[data-scene-id="${sceneId}"]`);
-                if (numSquare) numSquare.classList.toggle('rt-scene-is-open', isOpen);
-                if (numText) numText.classList.toggle('rt-scene-is-open', isOpen);
-            }
-        });
-
+        updateOpenScenes(svg, openPaths);
         return true;
     }
 

@@ -3741,78 +3741,9 @@ export class RadialTimelineView extends ItemView {
                     });
                 }
 
-                // Performance optimization: Use batch operations where possible
                 this.sceneDetails.mount(timelineContainer, svgElement);
-                const sceneGroups = Array.from(svgElement.querySelectorAll(".rt-scene-group"));
-                
-                // Track RAF IDs for cleanup
-                const sceneGroupRafIds: number[] = [];
-                
-                // Performance optimization: Process scene groups in chunks to avoid UI blocking
-                const CHUNK_SIZE = 20;
-                const processSceneGroups = (startIdx: number) => {
-                    const endIdx = Math.min(startIdx + CHUNK_SIZE, sceneGroups.length);
-                    
-                    for (let i = startIdx; i < endIdx; i++) {
-                        const group = sceneGroups[i];
-                    const encodedPath = group.getAttribute("data-path");
-                        
-                    if (encodedPath && encodedPath !== "") {
-                        const filePath = decodeURIComponent(encodedPath);
-                        
-                        // Check if this file is currently open in a tab
-                        if (this.openScenePaths.has(filePath)) {
-                            // Add a class to indicate this scene is open
-                            group.classList.add("rt-scene-is-open");
-                            
-                            // Mark the scene path element
-                            const scenePath = group.querySelector(".rt-scene-path");
-                            if (scenePath) {
-                                scenePath.classList.add("rt-scene-is-open");
-                            }
-                            
-                            // Mark the scene title text if present
-                            const sceneTitle = group.querySelector(".rt-scene-title");
-                            if (sceneTitle) {
-                                sceneTitle.classList.add("rt-scene-is-open");
-                            }
-                            
-                                // Get scene ID from path element
-                                const sceneId = scenePath?.id;
-                                if (sceneId) {
-                                    // Mark the number elements
-                                    const numberSquare = svgElement.querySelector(`.rt-number-square[data-scene-id="${sceneId}"]`);
-                            if (numberSquare) {
-                                numberSquare.classList.add("rt-scene-is-open");
-                            }
-                            
-                                    const numberText = svgElement.querySelector(`.rt-number-text[data-scene-id="${sceneId}"]`);
-                            if (numberText) {
-                                numberText.classList.add("rt-scene-is-open");
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    
-                    // Process next chunk if there are more scene groups
-                    if (endIdx < sceneGroups.length) {
-                        const rafId = window.requestAnimationFrame(() => processSceneGroups(endIdx));
-                        sceneGroupRafIds.push(rafId);
-                    }
-                };
-                
-                // Register cleanup for RAF IDs
-                this.renderScope.register(() => {
-                    sceneGroupRafIds.forEach(id => window.cancelAnimationFrame(id));
-                });
-                
-                // Start processing scene groups in chunks
-                processSceneGroups(0);
-                
-                // --- START: Add hover effect for scene paths to fade subplot labels ---
-                // Reuse the existing sceneGroups variable declared earlier
-                // const sceneGroups = svgElement.querySelectorAll('.scene-group'); // REMOVE this redeclaration
+                renderer.updateOpenClasses(timelineContainer, this.openScenePaths);
+
                 const subplotLabels = svgElement.querySelectorAll<SVGTextElement>('.rt-subplot-ring-label-text'); // Use type assertion for arching ring labels
 
                 if (subplotLabels.length > 0) {

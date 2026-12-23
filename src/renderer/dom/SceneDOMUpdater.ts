@@ -9,6 +9,7 @@ import type { PluginRendererFacade } from '../../utils/sceneHelpers';
 import { getMostAdvancedStageColor } from '../../utils/colour';
 import { createSceneTitleInk } from '../utils/sceneTitleInk';
 import { getFillForScene, isPulseHeatmapOn } from '../utils/SceneFill';
+import { wheelIndex } from './SceneDOMIndex';
 
 /**
  * Updates scene fills in the DOM without regenerating SVG.
@@ -17,7 +18,7 @@ import { getFillForScene, isPulseHeatmapOn } from '../utils/SceneFill';
 export function updateSceneFills(
     svg: SVGSVGElement,
     plugin: PluginRendererFacade,
-    changedScenes: TimelineItem[]
+    scenes: TimelineItem[]
 ): boolean {
     try {
         const publishStageColors = plugin.settings.publishStageColors || {};
@@ -28,19 +29,17 @@ export function updateSceneFills(
         const titleInk = createSceneTitleInk(svg.ownerDocument, currentMode);
         let updated = false;
         
-        changedScenes.forEach(scene => {
-            if (!scene.path) return;
-            
-            const encodedPath = encodeURIComponent(scene.path);
-            const sceneGroups = svg.querySelectorAll(`.rt-scene-group[data-path="${encodedPath}"]`);
-            
-            sceneGroups.forEach(group => {
-                const arc = group.querySelector('.rt-scene-path');
-                const title = group.querySelector('.rt-scene-title');
-                if (!arc || !title) return;
+        const { byPath } = wheelIndex(svg);
+        // A note can occur in several rings. Visit each copy once and use
+        // each copy's own subplot color. The stage summary still needs every row.
+        const notes = new Map<string, TimelineItem>();
+        for (const scene of scenes) if (scene.path) notes.set(scene.path, scene);
+        for (const [path, scene] of notes) {
+            for (const { group, arc, title } of byPath.get(path) ?? []) {
+                if (!arc || !title) continue;
                 // The render stamps every scene group with its subplot color.
                 const subplotColor = group.getAttribute('data-subplot-color');
-                if (subplotColor === null) return;
+                if (subplotColor === null) continue;
                 const subplotColorResolver = () => subplotColor;
                 
                 const fill = getFillForScene(
@@ -58,10 +57,10 @@ export function updateSceneFills(
                     title.setAttribute('color', titleInk(fill));
                     updated = true;
                 }
-            });
-        });
+            }
+        }
 
-        const dominantStageColor = getMostAdvancedStageColor(changedScenes, publishStageColors);
+        const dominantStageColor = getMostAdvancedStageColor(scenes, publishStageColors);
         const root = svg.ownerDocument?.documentElement;
         if (root) {
             root.style.setProperty('--rt-max-publish-stage-color', dominantStageColor);

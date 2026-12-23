@@ -3287,13 +3287,6 @@ export class RadialTimelineView extends ItemView {
                         updated = true;
                     }
                     
-                    // Handle search changes (highlight text + number square state)
-                    if (changeResult.changeTypes.has(ChangeType.SEARCH)) {
-                        this.rendererService.updateNumberSquaresDOM(container, this.plugin);
-                        this.rendererService.updateSearchHighlights(container);
-                        updated = true;
-                    }
-                    
                     // Handle time and progress target-date changes using selective update
                     if (changeResult.changeTypes.has(ChangeType.TIME) ||
                         changeResult.changeTypes.has(ChangeType.TARGET_DATES)) {
@@ -3318,6 +3311,12 @@ export class RadialTimelineView extends ItemView {
                         updated = this.rendererService.updateGossamerLayer(this) || updated;
                     }
                     
+                    // Search owns only its markers. If the wheel is missing, retry with a
+                    // full render even when another part of this refresh succeeded.
+                    if (changeResult.changeTypes.has(ChangeType.SEARCH)) {
+                        updated = this.rendererService.updateSearchHighlights(container);
+                    }
+
                     if (updated) {
                         if ([ChangeType.SEARCH, ChangeType.SYNOPSIS, ChangeType.SCENE_VISUAL, ChangeType.GOSSAMER]
                             .some(type => changeResult.changeTypes.has(type))) this.sceneDetails.refresh();

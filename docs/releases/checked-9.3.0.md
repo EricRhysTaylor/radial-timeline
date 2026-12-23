@@ -27,7 +27,8 @@ Paths are relative to the Radial Timeline LLC folder. New pictures were taken in
 ## Checks
 
 - Gates: 15 of 15 at `4de7c1221`, 9,684 tests. The translation check first stopped because the release build was missing, and passed once it was made. The release build and the CI build are the same file, byte for byte.
-- Obsidian Community scan of `4de7c1221`: started 2026-12-22, result not read yet.
+- Obsidian Community scan of `4de7c1221`, 2026-12-22: completed, with two warnings the 9.2.0-era scans did not have. Both are in `src/platform/nodeModules.ts`, nine places each (an unnecessary type assertion, and a `require()` import). The license warning stays on purpose; dependencies pass.
+- Bundled PDF layouts (`publish:pdf-smoke`): cannot start. The publishing code now loads `src/platform/nodeModules.ts`, which imports `obsidian`, and that package cannot load outside Obsidian. `npm run release` stops on this check.
 
 ## Review
 

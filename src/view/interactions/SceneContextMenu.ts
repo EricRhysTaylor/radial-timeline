@@ -1,5 +1,5 @@
 import { resolveSubplotColorFromGroup } from './dragGeometry';
-import { isTouchPressActive } from './OuterRingDragController';
+import { followSceneHolds, openMenuAfterHold, type SceneHoldScope } from './sceneHold';
 import { membershipOfRing } from './subplotRings';
 import { getFrontMatterInfo, parseYaml, Menu, Notice, TFile, type App } from 'obsidian';
 import { normalizeStatus } from '../../utils/text';
@@ -48,12 +48,7 @@ export type SceneMenuHost = {
     openNote?: (file: TFile) => Promise<void>;
 };
 
-type SceneContextMenuView = SceneMenuHost & {
-    renderScope: {
-        register: (cb: () => void) => void;
-        registerDomEvent: (el: HTMLElement, event: string, handler: (ev: Event) => void) => void;
-    };
-};
+type SceneContextMenuView = SceneMenuHost & { renderScope: SceneHoldScope };
 
 /**
  * The scene the menu acts on, wherever it was clicked. On the wheel it comes
@@ -823,6 +818,7 @@ export function showSceneContextMenu(view: SceneMenuHost, target: SceneMenuTarge
 }
 
 export function setupSceneContextMenu(view: SceneContextMenuView, svg: SVGSVGElement): void {
+    followSceneHolds(view.renderScope, svg);
     view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'contextmenu', (event: Event) => {
         const mouseEvent = event as MouseEvent;
         const group = (mouseEvent.target as Element | null)?.closest(SCENE_CONTEXT_SELECTOR);
@@ -830,13 +826,14 @@ export function setupSceneContextMenu(view: SceneContextMenuView, svg: SVGSVGEle
 
         mouseEvent.preventDefault();
         mouseEvent.stopPropagation();
-        // A finger held on an outer-ring scene is lifting it to move, not asking for the menu.
-        if (isTouchPressActive()) return;
-        const target = targetFromGroup(view, group);
-        if (!target) {
-            new Notice(t('ui.sceneContextMenu.sceneNoteNotFound'), 5000);
-            return;
-        }
-        showSceneContextMenu(view, target, mouseEvent);
+        // A held finger may be about to drag the scene: its menu waits until the finger lifts.
+        openMenuAfterHold(() => {
+            const target = targetFromGroup(view, group);
+            if (!target) {
+                new Notice(t('ui.sceneContextMenu.sceneNoteNotFound'), 5000);
+                return;
+            }
+            showSceneContextMenu(view, target, mouseEvent);
+        });
     });
 }

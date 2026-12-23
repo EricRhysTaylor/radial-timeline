@@ -17,6 +17,7 @@ import { formatNumber } from '../../utils/svg';
 import { membershipOfRing } from './subplotRings';
 import { t } from '../../i18n';
 import { listenOnOwnerWindow } from '../../utils/pressListeners';
+import { isHoldingStill } from './sceneHold';
 
 /**
  * Drag a scene from one subplot ring to another to change its subplots
@@ -207,7 +208,8 @@ export class SubplotRingDragController {
             this.holdTimer = null;
             this.beginDrag();
         }
-        if (!this.dragging) return;
+        // A finger that only drifts where it pressed is not over a drop target yet.
+        if (!this.dragging || isHoldingStill()) return;
         this.target = this.findTarget(evt);
         this.updateFeedback();
     }

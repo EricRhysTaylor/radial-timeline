@@ -53,6 +53,7 @@ import {
     resolveSubplotColorFromGroup
 } from './dragGeometry';
 import { listenOnOwnerWindow } from '../../utils/pressListeners';
+import { isHoldingStill } from './sceneHold';
 
 export interface ChronologueDragViewAdapter {
     chronologueState: { shift: boolean; alien: boolean };
@@ -246,6 +247,8 @@ export class ChronologueDragController {
             if (!this.dragging) return;
         }
 
+        // A finger that only drifts where it pressed is not over a drop target yet.
+        if (isHoldingStill()) return;
         this.setHighlight(this.findDropTarget(evt));
     }
 

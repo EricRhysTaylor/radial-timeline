@@ -26,6 +26,7 @@ import { DRAG_DROP_ARC_RADIUS } from '../../renderer/layout/LayoutConstants';
 import { t } from '../../i18n';
 import { askAboutAttachedSketches, applyAttachedSketchMove, runSceneMoveWithSketches } from '../../timetable/sketchSceneMove';
 import { listenOnOwnerWindow } from '../../utils/pressListeners';
+import { isHoldingStill } from './sceneHold';
 import { sameTimetableBeatOrder, timetableBeatDropIndex, timetableBeatKeepsOrder, type TimetableBeatOrder } from '../../timetable/timetablePlacement';
 import { showBeatOrderNotice } from '../../timetable/beatOrderNotice';
 
@@ -1159,7 +1160,8 @@ export class OuterRingDragController {
                 this.beginDrag();
             }
         }
-        if (this.dragging) {
+        // A finger that only drifts where it pressed is not over a drop target yet.
+        if (this.dragging && !isHoldingStill()) {
             const target = this.findDropTarget(evt);
             this.setHighlight(target);
             this.log('drag move', { targetType: target?.type });

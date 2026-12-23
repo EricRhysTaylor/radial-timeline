@@ -302,7 +302,7 @@ svg[data-timetable-overlay]:not([data-mode="gossamer"]) :is([data-timetable-rece
 }
 
 .radial-timeline-container .radial-timeline-svg[data-timetable-overlay] [data-timetable-recede="number"],
-.radial-timeline-svg[data-timetable-overlay] [data-timetable-recede="line"] {
+.radial-timeline-svg[data-timetable-overlay] :is([data-timetable-recede="line"], [data-timetable-recede="mark"]) {
   opacity: 0.25;
 }
 

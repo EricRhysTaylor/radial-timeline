@@ -185,7 +185,8 @@ export function setupAllScenesDelegatedHover(view: RadialTimelineView, container
         const toEl = e.relatedTarget as Element | null;
         // Straight onto another scene: its pointerover swaps the two, so the
         // wheel isn't lit and muted again for every scene the pointer crosses.
-        if (currentGroup && toEl && (currentGroup.contains(toEl) || sceneGroupFor(svg, toEl))) return;
+        // Another open timeline's scene has its own handler, so leave this one.
+        if (currentGroup && toEl && svg.contains(toEl) && (currentGroup.contains(toEl) || sceneGroupFor(svg, toEl))) return;
         svg.classList.remove('scene-hover');
         clearSelection();
     });

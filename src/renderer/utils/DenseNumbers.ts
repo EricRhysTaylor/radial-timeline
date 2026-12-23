@@ -76,17 +76,20 @@ export function thinDenseNumbers(inputs: DenseNumberInput[], options: {
     });
 
     // The book's usual number width. The widest would let one "1000" thin the whole wheel further.
-    const width = usualWidth(inputs.filter(input => input.outer && Number.isFinite(input.width)));
+    const measured = inputs.filter(input => Number.isFinite(input.width) && Number.isFinite(input.radius));
+    const onOuterRing = measured.filter(input => input.outer);
+    const width = usualWidth(onOuterRing.length ? onOuterRing : measured);
+    const wheelRadius = Math.max(...(onOuterRing.length ? onOuterRing.slice(0, 1) : measured).map(input => input.radius));
     const runs: number[][] = [];
     const crowdedRings = new Set<number>();
     acts.forEach(rings => {
         const members = [...rings.values()].flat();
         const outer = members.filter(i => inputs[i].outer);
-        if (!outer.length) return;
-        const radius = inputs[outer[0]].radius;
+        if (options.allScenesOuterRing && !outer.length) return;
+        // In Progress an act may have no scene in the first subplot, so count every ring's.
         const slice = options.allScenesOuterRing
-            ? outer.reduce((sum, i) => sum + inputs[i].endAngle - inputs[i].angle, 0) * radius / outer.length
-            : (TAU / options.segments) * radius / members.length;
+            ? outer.reduce((sum, i) => sum + inputs[i].endAngle - inputs[i].angle, 0) * wheelRadius / outer.length
+            : (TAU / options.segments) * wheelRadius / members.length;
         if (slice >= width) return;
 
         rings.forEach((ring, ringInner) => {
@@ -125,15 +128,17 @@ export function thinDenseNumbers(inputs: DenseNumberInput[], options: {
     });
 
     // Slices of uneven width (Chronologue's time scale) and the seams between
-    // acts can still bring two shown numbers together: drop the second.
+    // acts can still bring two shown numbers together: drop the second. An act
+    // with room keeps all its numbers, so the crowded act beside it gives way.
     shown.sort((a, b) => inputs[a].angle - inputs[b].angle);
-    const kept: number[] = [];
+    const touch = (a: DenseNumberInput, b: DenseNumberInput): boolean => {
+        const turn = Math.abs(a.angle - b.angle) % TAU;
+        return Math.min(turn, TAU - turn) * a.radius < (a.width + b.width) / 2;
+    };
+    const kept = shown.length ? inputs.filter((input, i) => input.outer && Number.isFinite(input.angle) && !results[i].mark) : [];
     for (const i of shown) {
-        const { angle, radius, width } = inputs[i];
-        const meetsLast = kept.length > 0 && (angle - inputs[kept[kept.length - 1]].angle) * radius < width;
-        const meetsFirst = kept.length > 0 && (inputs[kept[0]].angle + TAU - angle) * radius < width;
-        if (meetsLast || meetsFirst) results[i].thinned = true;
-        else kept.push(i);
+        if (kept.some(other => touch(inputs[i], other))) results[i].thinned = true;
+        else kept.push(inputs[i]);
     }
     return results;
 }

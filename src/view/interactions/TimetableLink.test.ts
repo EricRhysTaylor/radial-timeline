@@ -164,14 +164,18 @@ describe('litScenes', () => {
             return group;
         });
         const layer = { querySelector: () => null };
+        const marks = [element({ 'data-scene-id': 'one' }), element({ 'data-scene-id': 'two' })];
         copies.forEach(copy => { copy.parentElement = layer; });
         const svg = {
             getAttribute: () => 'chronologue', ownerDocument: {}, setAttribute: vi.fn(), removeAttribute: vi.fn(),
-            querySelectorAll: (key: string) => key === '.rt-scene-group' ? groups : key === '.rt-scene-title-use' ? copies
+            querySelectorAll: (key: string) => key === '.rt-scene-group' ? groups : key === '.rt-scene-title-use' ? copies : key === '.ert-scene-mark' ? marks
                 : key === '.ert-colored-by' ? [...cells, ...copies].filter(item => item.classes.has('ert-colored-by')) : [],
         } as unknown as SVGSVGElement; // SAFE: stub exposes only the overlay's DOM operations
         applyTimetableOverlayToSvg(svg, null, coloring as TimelineColoring); // SAFE: overlay reads only values and legend
         expect(copies.map(copy => copy.classes.has('ert-colored-by'))).toEqual([true, false]);
+        // On a long book, the grade mark of an uncolored scene fades too.
+        expect(marks[0].setAttribute).not.toHaveBeenCalled();
+        expect(marks[1].setAttribute).toHaveBeenCalledWith('data-timetable-recede', 'mark');
         applyTimetableOverlayToSvg(svg, null, null);
         expect(copies[0].classes.has('ert-colored-by')).toBe(false);
     });

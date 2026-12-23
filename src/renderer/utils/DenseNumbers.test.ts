@@ -75,6 +75,26 @@ describe('numbers on a crowded wheel', () => {
         expect(results.slice(300).every(result => !result.thinned && !result.mark)).toBe(true);
     });
 
+    it.each([[100, 30], [30, 100]])('keeps numbers apart where an act of %i scenes meets one of %i', (first, second) => {
+        const scenes = [...ring(first, {}, 0, 3), ...ring(second, {}, 1, 3), ...ring(first, {}, 2, 3)]
+            .map((scene, i) => ({ ...scene, number: String(i + 1) }));
+        const results = thinDenseNumbers(scenes, { allScenesOuterRing: true, segments: 3 });
+        const shown = scenes.filter((_, i) => !results[i].thinned);
+        expect(shown.filter(scene => (first === 30) === (scene.act !== 1))).toHaveLength(first === 30 ? 60 : 30);
+        shown.forEach((scene, k) => {
+            const gap = (shown[(k + 1) % shown.length].angle - scene.angle + TAU) % TAU;
+            expect(gap * 707).toBeGreaterThanOrEqual(32);
+        });
+    });
+
+    it('thins a crowded act that has no scene on the outermost ring', () => {
+        const options = { allScenesOuterRing: false, segments: 2 };
+        const inner = ring(200, { ringInner: 300, radius: 340, outer: false }, 1, 2);
+        const results = thinDenseNumbers([...ring(20, {}, 0, 2), ...inner], options);
+        expect(results.slice(0, 20).every(result => !result.thinned && !result.mark)).toBe(true);
+        expect(results.slice(20).every(result => result.thinned && result.mark)).toBe(true);
+    });
+
     it('hides every number on a crowded inner ring but keeps one whose numbers fit', () => {
         const inner = ring(200, { ringInner: 300, radius: 340, outer: false });
         const sparse = ring(10, { ringInner: 400, radius: 440, outer: false });

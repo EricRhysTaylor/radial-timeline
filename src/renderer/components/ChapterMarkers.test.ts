@@ -22,10 +22,10 @@ describe('chapter badges on a crowded wheel', () => {
         const { svg, places } = badges(1000);
         expect(places.length).toBeGreaterThan(200);
         expect(places.length).toBeLessThan(330);
-        places.forEach(([x, y], i) => {
-            const [nx, ny] = places[(i + 1) % places.length];
-            expect(Math.hypot(nx - x, ny - y)).toBeGreaterThan(15);
-        });
+        // The badges are upright 16px squares.
+        places.forEach(([x, y], i) => places.slice(i + 1).forEach(([nx, ny]) => {
+            expect(Math.max(Math.abs(nx - x), Math.abs(ny - y))).toBeGreaterThan(15.9);
+        }));
         for (let i = 1; i <= 1000; i++) expect(svg).toMatch(new RegExp(`Chapter: Chapter ${i}(?!\\d)`));
     });
 

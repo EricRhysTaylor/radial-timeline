@@ -36,7 +36,7 @@ describe('Chronologue time references', () => {
             node('path', 'rt-scene-path')], ['stroke', 'stroke-width', 'stroke-dasharray']).won;
         expect(outline('source')).toEqual({ stroke: 'var(--text-normal)', 'stroke-width': '2.5px' });
         expect(outline('destination')).toEqual({ stroke: 'var(--text-muted)', 'stroke-width': '1.5px', 'stroke-dasharray': '5 3' });
-        for (const type of ['rt-number-square', 'rt-number-text', 'rt-scene-group']) {
+        for (const type of ['rt-number-square', 'rt-number-text', 'ert-scene-mark', 'rt-scene-group']) {
             const other = node('g', type, 'ert-reference-other-scene');
             expect(cascade([wheel, other], ['opacity']).won.opacity).toBe('.28');
         }

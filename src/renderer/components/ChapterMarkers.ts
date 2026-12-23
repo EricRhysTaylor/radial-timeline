@@ -29,28 +29,37 @@ function badgeWidthFor(marker: AggregatedBoundaryMarker): number {
     return marker.hasPart && marker.hasChapter ? CHAPTER_MARKER_COMBINED_BADGE_WIDTH : CHAPTER_MARKER_BADGE_SIZE;
 }
 
+/** A badge's centre: on the marker circle, kept inside the square viewport at three and nine o'clock. */
+function badgeCentre(marker: AggregatedBoundaryMarker): { x: number; y: number } {
+    const limit = SVG_SIZE / 2 - badgeWidthFor(marker) / 2 - 1;
+    return {
+        x: Math.max(-limit, Math.min(limit, NARRATIVE_CHAPTER_MARKER_RADIUS * Math.cos(marker.startAngle))),
+        y: NARRATIVE_CHAPTER_MARKER_RADIUS * Math.sin(marker.startAngle),
+    };
+}
+
 /**
  * Where badges would overlap, keep one. Parts always keep theirs; a chapter
  * with no room gives its tooltip to the nearest badge, so its name can still
  * be read.
  */
 function mergeCrowdedMarkers(markers: AggregatedBoundaryMarker[]): AggregatedBoundaryMarker[] {
-    const gap = (a: AggregatedBoundaryMarker, b: AggregatedBoundaryMarker) => {
-        const turn = Math.abs(a.startAngle - b.startAngle) % (2 * Math.PI);
-        return Math.min(turn, 2 * Math.PI - turn) * NARRATIVE_CHAPTER_MARKER_RADIUS;
-    };
-    const kept = markers.filter(marker => marker.hasPart);
+    const kept = markers.filter(marker => marker.hasPart).map(marker => ({ marker, ...badgeCentre(marker) }));
     const chapters = markers.filter(marker => !marker.hasPart).sort((a, b) => a.startAngle - b.startAngle);
     for (const chapter of chapters) {
-        let nearest: AggregatedBoundaryMarker | undefined;
-        for (const badge of kept) if (!nearest || gap(badge, chapter) < gap(nearest, chapter)) nearest = badge;
-        if (nearest && gap(nearest, chapter) < (badgeWidthFor(nearest) + CHAPTER_MARKER_BADGE_SIZE) / 2) {
-            nearest.tooltipSections.push(...chapter.tooltipSections);
-        } else {
-            kept.push(chapter);
+        const at = badgeCentre(chapter);
+        let nearest: { marker: AggregatedBoundaryMarker; distance: number } | undefined;
+        for (const { marker, x, y } of kept) {
+            // Badges are upright squares, so compare their sides, not the distance round the wheel.
+            const overlaps = Math.abs(x - at.x) < (badgeWidthFor(marker) + CHAPTER_MARKER_BADGE_SIZE) / 2
+                && Math.abs(y - at.y) < CHAPTER_MARKER_BADGE_SIZE;
+            const distance = Math.hypot(x - at.x, y - at.y);
+            if (overlaps && (!nearest || distance < nearest.distance)) nearest = { marker, distance };
         }
+        if (nearest) nearest.marker.tooltipSections.push(...chapter.tooltipSections);
+        else kept.push({ marker: chapter, ...at });
     }
-    return kept;
+    return kept.map(({ marker }) => marker);
 }
 
 export function renderNarrativeChapterMarkers(params: {
@@ -102,10 +111,7 @@ export function renderNarrativeChapterMarkers(params: {
                 ? 'P'
                 : 'C';
         const badgeWidth = badgeWidthFor(marker);
-        // Keep the wider P•C badge inside the square viewport at three and nine o'clock.
-        const limit = SVG_SIZE / 2 - badgeWidth / 2 - 1;
-        const badgeX = Math.max(-limit, Math.min(limit, NARRATIVE_CHAPTER_MARKER_RADIUS * Math.cos(marker.startAngle)));
-        const badgeY = NARRATIVE_CHAPTER_MARKER_RADIUS * Math.sin(marker.startAngle);
+        const { x: badgeX, y: badgeY } = badgeCentre(marker);
         const tooltipText = escapeXml(marker.tooltipSections.join('\n\n'));
         const markerClasses = `ert-chapter-marker rt-tooltip-target${label.length > 1 ? ' ert-chapter-marker--combined' : ''}`;
         const titleAttr = marker.chapterTitles.length > 0 ? ` data-chapter-title="${escapeXml(marker.chapterTitles.join(' | '))}"` : '';

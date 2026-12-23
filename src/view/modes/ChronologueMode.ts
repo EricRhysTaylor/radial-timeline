@@ -341,9 +341,9 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
 
         const related = e.relatedTarget as Element | null;
 
-        // Straight onto another scene or backdrop: its pointerover swaps the two.
+        // Straight onto another scene or backdrop of this timeline: its pointerover swaps the two.
         // Shift, the planet calendar and a drag skip that handler, so clean up here.
-        const toScene = related?.closest('.rt-scene-group[data-item-type="Scene"], .rt-scene-group[data-item-type="Backdrop"]');
+        const toScene = related && svg.contains(related) && related.closest('.rt-scene-group[data-item-type="Scene"], .rt-scene-group[data-item-type="Backdrop"]');
         const hoverPaused = view.chronologueState.shift || view.chronologueState.alien || isSubplotDragActive();
         if (toScene && !hoverPaused) return;
 

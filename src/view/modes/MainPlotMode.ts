@@ -74,8 +74,8 @@ export function setupMainPlotMode(view: RadialTimelineView, svg: SVGSVGElement):
         if (suspendHoverUntilPointerMove || isTouch(e)) return;
 
         const toEl = e.relatedTarget as Element | null;
-        // Straight onto another scene: its pointerover swaps the two.
-        if (currentGroup && toEl && (currentGroup.contains(toEl)
+        // Straight onto another scene of this timeline: its pointerover swaps the two.
+        if (currentGroup && toEl && svg.contains(toEl) && (currentGroup.contains(toEl)
             || (!isSubplotDragActive() && toEl.closest('.rt-scene-group[data-item-type="Scene"]')))) return;
         
         // Remove scene-hover class to show subplot labels again

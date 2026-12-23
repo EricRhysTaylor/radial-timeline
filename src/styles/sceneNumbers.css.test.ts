@@ -323,6 +323,14 @@ describe('a crowded wheel', () => {
         }
     });
 
+    it('fades the marks a Timetable lens leaves out, and keeps the ones it lights', () => {
+        const opacity = (attributes: Record<string, string>) => cascade([
+            { ...cascadeNode('svg', 'radial-timeline-svg'), attributes: { 'data-timetable-overlay': 'lens' } },
+            { ...cascadeNode('rect', 'ert-scene-mark'), attributes }], ['opacity']).won.opacity;
+        expect(opacity({ 'data-timetable-recede': 'mark' })).toBe('0.25');
+        expect(opacity({})).toBeUndefined();
+    });
+
     it.each(['A', 'B', 'C'])('gives a mark its number square\'s colour for grade %s', grade => {
         const fill = (...classes: string[]) => cascade([cascadeNode('svg', 'radial-timeline-svg'),
             { ...cascadeNode('rect', 'ert-scene-mark', ...classes), attributes: { 'data-grade': grade } }], ['fill']).won.fill;

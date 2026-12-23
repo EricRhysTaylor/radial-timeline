@@ -1,6 +1,6 @@
 # 9.3.0 release verification
 
-**Not approved yet.** Eric has not seen the version, the notes or the one-way door below. Prepared on 2026-12-22 from `main` at `4de7c1221`.
+**Approved by Eric, 2026-12-22.** Version and notes: "these look great", then "Send 9.3.0 now" with the Gossamer and Custom CSS snippets lines added. Author files: "Yes, all three". Prepared on 2026-12-22 from `main` at `4de7c1221`.
 
 Paths are relative to the Radial Timeline LLC folder. New pictures were taken in Obsidian Test (1.15.1), dark theme unless the name says light, on a copy of the Sherlock Holmes demo vault with `main`'s build. No production vault was used.
 
@@ -18,6 +18,8 @@ Paths are relative to the Radial Timeline LLC folder. New pictures were taken in
 - **Time references** Demo Vaults/Testing Vaults/2026-12-22 9.3.0 release/Pictures/13 chronologue.png, Demo Vaults/Testing Vaults/2026-12-21 timeref overlap/pictures/before-top.png, Demo Vaults/Testing Vaults/2026-12-21 timeref overlap/pictures/after-top.png — compared with the overlapping labels before the change.
 - **Search** Command Center/Agent Runs/2026-12-20 match highlight/01-before-dark.png, Command Center/Agent Runs/2026-12-20 match highlight/03-after-dark.png, Command Center/Agent Runs/2026-12-20 match highlight/05-after-light.png — compared with 9.2.0, where the date line had no highlight. Demo Vaults/Testing Vaults/2026-12-22 9.3.0 release/Pictures/15 search.png shows a search on the wheel in this build.
 - **Pinned scenes** Demo Vaults/Testing Vaults/2026-12-22 9.3.0 release/Pictures/12 progress pinned.png — compared with the book's 12 scenes: the panel reads 9 of 12, and the pin sits beside the number square.
+- **Gossamer** Demo Vaults/Testing Vaults/2026-12-22 9.3.0 release/Pictures/14 gossamer.png — compared with 9.2.0's wheel, which looks the same. In #270's 20-beat test with four saved histories, style reads fell from 110 to 1. Drawing time was not measured, so the note gives no number.
+- **Custom CSS snippets** Command Center/Agent Runs/2026-12-21 CSS rewrite look check/1-beat-status-920-dark.png, Command Center/Agent Runs/2026-12-21 CSS rewrite look check/1-beat-status-main-dark.png — compared with 9.2.0 in both themes. #271 renamed interface classes, so a snippet that names an old one stops applying.
 
 ## Also looked at
 

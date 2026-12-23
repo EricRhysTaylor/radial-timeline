@@ -21,3 +21,5 @@ The timeline is easier to read in your own colors, at your own text size and in 
 - **Time references** no longer overlap in Chronologue.
 - **Search** highlights a matching date in scene details.
 - **Pinned scenes** in Progress step through the whole book.
+- **Gossamer** does less work each time it draws, most of all with saved score histories.
+- **Custom CSS snippets** for Radial Timeline may need a check. We tidied the plugin's styles this week, and some class names changed.

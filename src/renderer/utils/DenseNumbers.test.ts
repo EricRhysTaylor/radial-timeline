@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+import { numberStep, thinDenseNumbers, type DenseNumberInput } from './DenseNumbers';
+
+const TAU = 2 * Math.PI;
+
+/** `count` scenes spread evenly over one act's outer ring, at Chronologue's radius. */
+function ring(count: number, overrides: Partial<DenseNumberInput> = {}, act = 0, segments = 1): DenseNumberInput[] {
+    const span = TAU / segments;
+    return Array.from({ length: count }, (_, i) => ({
+        act, ringInner: 664, outer: true, radius: 707, width: 32,
+        angle: act * span + i * span / count,
+        endAngle: act * span + (i + 1) * span / count,
+        number: String(i + 1),
+        ...overrides,
+    }));
+}
+const chronologue = { allScenesOuterRing: true, segments: 1 };
+const shownNumbers = (inputs: DenseNumberInput[], options = chronologue) => {
+    const results = thinDenseNumbers(inputs, options);
+    return inputs.filter((_, i) => !results[i].thinned).map(input => Number(input.number));
+};
+
+describe('numbers on a crowded wheel', () => {
+    it('steps up in round numbers', () => {
+        expect([1.5, 3, 7, 18, 40, 90].map(numberStep)).toEqual([2, 5, 10, 20, 50, 100]);
+    });
+
+    it('leaves an ordinary book as it is', () => {
+        const results = thinDenseNumbers(ring(61), chronologue);
+        expect(results.every(result => !result.thinned && !result.mark)).toBe(true);
+    });
+
+    it('shows every 20th number at 1,000 scenes, and a mark for every scene', () => {
+        const scenes = ring(1000);
+        expect(shownNumbers(scenes)).toEqual(Array.from({ length: 50 }, (_, i) => (i + 1) * 20));
+        const marks = thinDenseNumbers(scenes, chronologue).map(result => result.mark!);
+        expect(marks).toHaveLength(1000);
+        // Each mark is centred on its scene and thinner than it, clear of the number at mid-ring.
+        marks.forEach((mark, i) => {
+            expect(mark.angle).toBeCloseTo((scenes[i].angle + scenes[i].endAngle) / 2);
+            expect(mark.width).toBeLessThan((scenes[i].endAngle - scenes[i].angle) * mark.radius);
+            expect(mark.radius + 6.5).toBeLessThan(707 - 18);
+        });
+    });
+
+    it('shows every 10th number at 300 and 500 scenes', () => {
+        expect(shownNumbers(ring(300)).slice(0, 3)).toEqual([10, 20, 30]);
+        expect(shownNumbers(ring(500)).slice(0, 3)).toEqual([10, 20, 30]);
+    });
+
+    it('still shows every 20th number when 1000 itself is wider than the rest', () => {
+        const scenes = ring(1000).map(scene => ({ ...scene, width: 12 + 7 * scene.number.length }));
+        expect(shownNumbers(scenes)).toEqual(Array.from({ length: 50 }, (_, i) => (i + 1) * 20));
+    });
+
+    it('treats a ring the same in every act, though Act 1 has shorter numbers', () => {
+        const wide = (scene: DenseNumberInput) => ({ ...scene, width: 12 + 7 * scene.number.length });
+        const book = [0, 1, 2].flatMap(act => ring(100, {}, act, 3)
+            .map((scene, i) => wide({ ...scene, number: String(act * 100 + i + 1) })));
+        // 20 scenes an act on an inner ring: 28 apart, so two digits fit and three do not.
+        const inner = [0, 1, 2].flatMap(act => ring(20, { ringInner: 240, radius: 270, outer: false }, act, 3)
+            .map((scene, i) => wide({ ...scene, number: String(act * 100 + i * 4 + 10) })));
+        const options = { allScenesOuterRing: true, segments: 3 };
+        expect(shownNumbers(book, options)).toEqual(Array.from({ length: 30 }, (_, i) => (i + 1) * 10));
+        const results = thinDenseNumbers([...book, ...inner], options).slice(300);
+        expect(results.every(result => result.thinned && result.mark)).toBe(true);
+    });
+
+    it('decides act by act how crowded the book is', () => {
+        const options = { allScenesOuterRing: true, segments: 2 };
+        const crowded = ring(300, {}, 0, 2);
+        const roomy = ring(20, {}, 1, 2);
+        const results = thinDenseNumbers([...crowded, ...roomy], options);
+        expect(results.slice(0, 300).some(result => result.thinned)).toBe(true);
+        expect(results.slice(300).every(result => !result.thinned && !result.mark)).toBe(true);
+    });
+
+    it('hides every number on a crowded inner ring but keeps one whose numbers fit', () => {
+        const inner = ring(200, { ringInner: 300, radius: 340, outer: false });
+        const sparse = ring(10, { ringInner: 400, radius: 440, outer: false });
+        const results = thinDenseNumbers([...ring(1000), ...inner, ...sparse], chronologue).slice(1000);
+        expect(results.slice(0, 200).every(result => result.thinned && result.mark)).toBe(true);
+        expect(results.slice(200).every(result => !result.thinned && !result.mark)).toBe(true);
+    });
+
+    it('keeps a crowded inner ring as it is in an ordinary book', () => {
+        const inner = ring(61, { ringInner: 200, radius: 220, outer: false });
+        expect(thinDenseNumbers([...ring(61), ...inner], chronologue).every(result => !result.thinned)).toBe(true);
+    });
+
+    it('never leaves two shown numbers touching when scenes have uneven widths', () => {
+        // Chronologue's time scale: a burst of scenes in one short stretch.
+        const burst = 600;
+        const at = (i: number) => i < burst ? i * 0.001 : 0.6 + (i - burst) * (TAU - 0.6) / 200;
+        const scenes = ring(800).map((scene, i) => ({ ...scene, angle: at(i), endAngle: at(i + 1) }));
+        const results = thinDenseNumbers(scenes, chronologue);
+        const shown = scenes.filter((_, i) => !results[i].thinned);
+        expect(shown.length).toBeGreaterThan(5);
+        shown.forEach((scene, k) => {
+            const next = shown[(k + 1) % shown.length];
+            const gap = (next.angle - scene.angle + TAU) % TAU;
+            expect(gap * 707).toBeGreaterThanOrEqual(32);
+        });
+    });
+});

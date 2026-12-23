@@ -79,14 +79,16 @@ export function updateSceneFills(
             }
         });
         
-        // Squares and numbers live in a separate layer. Join once across all ring copies.
+        // Squares, numbers and grade marks live in a separate layer. Join once across all ring copies.
         if (missingWhen.size) {
-            svg.querySelectorAll('.rt-number-square, .rt-number-text').forEach(node => {
+            const mark = (selector: string, warning: string) => svg.querySelectorAll(selector).forEach(node => {
                 const warn = missingWhen.get(node.getAttribute('data-scene-id') ?? '');
-                if (warn === undefined || node.classList.contains('rt-missing-when') === warn) return;
-                node.classList.toggle('rt-missing-when', warn);
+                if (warn === undefined || node.classList.contains(warning) === warn) return;
+                node.classList.toggle(warning, warn);
                 updated = true;
             });
+            mark('.rt-number-square, .rt-number-text', 'rt-missing-when');
+            mark('.ert-scene-mark', 'ert-mark-missing-when');
         }
 
         return updated;

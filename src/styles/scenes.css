@@ -63,6 +63,43 @@
   /* Draw stroke first, then fill covers inner half = "outside" border */
 }
 
+/* A crowded wheel hides most numbers at rest (DenseNumbers.ts). A scene that is
+   open, found or pointed at shows its number; so does one picked in Shift view (timeline.css). */
+.ert-number-thinned:not(.rt-scene-is-open, .rt-search-result, .rt-selected) {
+  display: var(--ert-thinned-number-display, none);
+}
+
+/* Each scene on a thinned ring keeps a mark in its square's colour. */
+.ert-scene-mark {
+  fill: var(--rt-color-muted-gray);
+  pointer-events: none;
+}
+
+.ert-scene-mark[data-grade="A"] {
+  fill: var(--rt-grade-a-color);
+}
+
+.ert-scene-mark[data-grade="B"] {
+  fill: var(--rt-grade-b-color);
+}
+
+.ert-scene-mark[data-grade="C"] {
+  fill: var(--rt-grade-c-color);
+}
+
+.ert-scene-mark.ert-mark-missing-when {
+  fill: var(--rt-color-due);
+}
+
+.ert-scene-mark.ert-mark-has-edits {
+  fill: var(--rt-color-muted-gray);
+}
+
+/* Marks recede with the numbers: hover, a search, Shift, Alt and Runtime. */
+.radial-timeline-svg:is(.scene-hover, .ert-scene-spotlight, [data-search-active="true"], [data-shift-mode], [data-runtime-view="true"]) .ert-scene-marks {
+  opacity: 0.25;
+}
+
 /* ============================================
    DRAG REORDER INDICATOR (tangent arrows above outer ring)
    ============================================ */

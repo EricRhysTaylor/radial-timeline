@@ -299,3 +299,35 @@ describe('search matches stand out on the wheel (Eric, 2026-12-17)', () => {
         }
     });
 });
+
+describe('a crowded wheel', () => {
+    const display = (shift: string | null, ...classes: string[]) => {
+        const svg = { ...cascadeNode('svg', 'radial-timeline-svg'), attributes: shift ? { 'data-shift-mode': shift } : {} };
+        return ['rect', 'text'].map(tag => {
+            const won = cascade([cascadeNode('div', 'radial-timeline-container'), svg,
+                cascadeNode(tag, tag === 'rect' ? 'rt-number-square' : 'rt-number-text', 'ert-number-thinned', ...classes)],
+                ['display', '--ert-thinned-number-display']).won;
+            return won.display === 'var(--ert-thinned-number-display, none)' ? won['--ert-thinned-number-display'] ?? 'none' : 'shown';
+        });
+    };
+
+    it('shows a hidden number for an open, found, pointed-at or Shift-picked scene only', () => {
+        expect(display(null)).toEqual(['none', 'none']);
+        expect(display(null, 'rt-non-selected')).toEqual(['none', 'none']);
+        for (const state of ['rt-scene-is-open', 'rt-search-result', 'rt-selected']) {
+            expect(display(null, state)).toEqual(['shown', 'shown']);
+        }
+        for (const shift of ['active', 'alien']) {
+            expect(display(shift)).toEqual(['none', 'none']);
+            expect(display(shift, 'rt-shift-active')).toEqual(['inline', 'inline']);
+        }
+    });
+
+    it.each(['A', 'B', 'C'])('gives a mark its number square\'s colour for grade %s', grade => {
+        const fill = (...classes: string[]) => cascade([cascadeNode('svg', 'radial-timeline-svg'),
+            { ...cascadeNode('rect', 'ert-scene-mark', ...classes), attributes: { 'data-grade': grade } }], ['fill']).won.fill;
+        expect(fill()).toBe(`var(--rt-grade-${grade.toLowerCase()}-color)`);
+        expect(fill('ert-mark-missing-when')).toBe('var(--rt-color-due)');
+        expect(fill('ert-mark-missing-when', 'ert-mark-has-edits')).toBe('var(--rt-color-muted-gray)');
+    });
+});

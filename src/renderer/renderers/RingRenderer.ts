@@ -62,6 +62,9 @@ export interface RingRenderContext {
     maxStageColor?: string; // Shared project stage color for Gossamer beat strokes.
 }
 
+/** A scene narrower than this at its outer edge gets a fainter outline, or the lines hide its color. */
+const THIN_SCENE_PX = 12;
+
 export function renderRings(ctx: RingRenderContext): string {
     const {
         plugin,
@@ -214,6 +217,7 @@ export function renderRings(ctx: RingRenderContext): string {
 
                     let sceneClasses = 'rt-scene-path';
                     if (scene.path && plugin.openScenePaths.has(scene.path)) sceneClasses += ' rt-scene-is-open';
+                    if ((sceneEndAngle - sceneStartAngle) * outerR < THIN_SCENE_PX) sceneClasses += ' ert-scene-thin';
 
                     // Beat title estimation
                     const rawTitleFull = (() => {
@@ -361,6 +365,7 @@ export function renderRings(ctx: RingRenderContext): string {
 
                     let sceneClasses = 'rt-scene-path';
                     if (scene.path && plugin.openScenePaths.has(scene.path)) sceneClasses += " rt-scene-is-open";
+                    if ((sceneEndAngle - sceneStartAngle) * outerR < THIN_SCENE_PX) sceneClasses += ' ert-scene-thin';
 
 
                     ringScenesSvg += `

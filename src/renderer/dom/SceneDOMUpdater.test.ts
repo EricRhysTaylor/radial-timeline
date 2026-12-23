@@ -37,6 +37,7 @@ function wheel() {
     const query = vi.fn((selector: string) => {
         if (selector === '.rt-scene-group[data-path]') return copies.map(c => c.group);
         if (selector === '.rt-number-square, .rt-number-text') return copies.flatMap(c => c.numbers).reverse();
+        if (selector === '.ert-scene-mark') return [];
         if (selector === '.rt-act-label') return [label];
         throw Error('Unexpected SVG scan ' + selector);
     });
@@ -55,7 +56,7 @@ describe('indexed wheel updates', () => {
         const paths = new Set([first]);
         copies[1].arc.classes.add(open);
         updateOpenScenes(svg, paths);
-        expect(query).toHaveBeenCalledTimes(2);
+        expect(query).toHaveBeenCalledTimes(3);
         for (const [i, copy] of copies.entries()) {
             for (const node of copy.nodes) expect(node.classes.has(open)).toBe(i !== 1);
         }
@@ -74,7 +75,7 @@ describe('indexed wheel updates', () => {
         for (const node of copies.flatMap(c => c.nodes)) {
             expect(node.classes).toEqual(new Set(['rt-selected', 'rt-search-result', 'rt-grade-B']));
         }
-        expect(query).toHaveBeenCalledTimes(2);
+        expect(query).toHaveBeenCalledTimes(3);
     });
 
     it('keeps separate indexes for simultaneous views and replacement SVG roots', () => {

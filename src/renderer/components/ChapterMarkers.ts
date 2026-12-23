@@ -25,6 +25,34 @@ interface AggregatedBoundaryMarker {
     scenePath?: string;
 }
 
+function badgeWidthFor(marker: AggregatedBoundaryMarker): number {
+    return marker.hasPart && marker.hasChapter ? CHAPTER_MARKER_COMBINED_BADGE_WIDTH : CHAPTER_MARKER_BADGE_SIZE;
+}
+
+/**
+ * Where badges would overlap, keep one. Parts always keep theirs; a chapter
+ * with no room gives its tooltip to the nearest badge, so its name can still
+ * be read.
+ */
+function mergeCrowdedMarkers(markers: AggregatedBoundaryMarker[]): AggregatedBoundaryMarker[] {
+    const gap = (a: AggregatedBoundaryMarker, b: AggregatedBoundaryMarker) => {
+        const turn = Math.abs(a.startAngle - b.startAngle) % (2 * Math.PI);
+        return Math.min(turn, 2 * Math.PI - turn) * NARRATIVE_CHAPTER_MARKER_RADIUS;
+    };
+    const kept = markers.filter(marker => marker.hasPart);
+    const chapters = markers.filter(marker => !marker.hasPart).sort((a, b) => a.startAngle - b.startAngle);
+    for (const chapter of chapters) {
+        let nearest: AggregatedBoundaryMarker | undefined;
+        for (const badge of kept) if (!nearest || gap(badge, chapter) < gap(nearest, chapter)) nearest = badge;
+        if (nearest && gap(nearest, chapter) < (badgeWidthFor(nearest) + CHAPTER_MARKER_BADGE_SIZE) / 2) {
+            nearest.tooltipSections.push(...chapter.tooltipSections);
+        } else {
+            kept.push(chapter);
+        }
+    }
+    return kept;
+}
+
 export function renderNarrativeChapterMarkers(params: {
     markers: TimelineChapterMarker[];
     boundaryGeometryByScenePath: Map<string, OuterRingChapterBoundaryGeometry>;
@@ -67,13 +95,13 @@ export function renderNarrativeChapterMarkers(params: {
         boundary.scenePath = marker.resolvedScenePath;
     }
 
-    const markerSvg = Array.from(markersByBoundary.values()).map((marker) => {
+    const markerSvg = mergeCrowdedMarkers(Array.from(markersByBoundary.values())).map((marker) => {
         const label = marker.hasPart && marker.hasChapter
             ? 'P•C'
             : marker.hasPart
                 ? 'P'
                 : 'C';
-        const badgeWidth = label.length > 1 ? CHAPTER_MARKER_COMBINED_BADGE_WIDTH : CHAPTER_MARKER_BADGE_SIZE;
+        const badgeWidth = badgeWidthFor(marker);
         // Keep the wider P•C badge inside the square viewport at three and nine o'clock.
         const limit = SVG_SIZE / 2 - badgeWidth / 2 - 1;
         const badgeX = Math.max(-limit, Math.min(limit, NARRATIVE_CHAPTER_MARKER_RADIUS * Math.cos(marker.startAngle)));

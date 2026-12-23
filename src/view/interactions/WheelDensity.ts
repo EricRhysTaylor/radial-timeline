@@ -147,9 +147,4 @@ export function setWheelDensity(svg: SVGSVGElement, segments: number): void {
         label.classList.add('ert-readable-ring');
     }
     if (lanes.size) simplifyLanes(svg, lanes);
-    if (overview.size) {
-        for (const marker of svg.querySelectorAll('.ert-chapter-marker:not(.ert-chapter-marker--combined)')) {
-            marker.appendChild(svg.ownerDocument.win.createSvg('circle', { cls: 'ert-chapter-dot', attr: { r: 3.2 } }));
-        }
-    }
 }

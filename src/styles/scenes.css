@@ -37,7 +37,7 @@
 
 .radial-timeline-container .ert-chapter-marker-label {
   fill: var(--rt-color-empty);
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 800;
   letter-spacing: 0;
   pointer-events: none;
@@ -1325,19 +1325,4 @@ a.ert-pending-source:hover {
 
 .radial-timeline-svg[data-ert-density]:not([data-shift-mode], [data-search-active="true"]) .ert-inner-number:not(.ert-number-in-lens) :is(.rt-number-square, .rt-number-text):not(.rt-scene-is-open, .rt-search-result, .rt-missing-when, .rt-selected) {
   display: none;
-}
-
-.ert-chapter-marker:has(.ert-chapter-dot):not(:hover, :focus-within) .ert-chapter-marker-label,
-.ert-chapter-marker:is(:hover, :focus-within) .ert-chapter-dot {
-  display: none;
-}
-
-.ert-chapter-marker:has(.ert-chapter-dot):not(:hover, :focus-within) .ert-chapter-marker-badge {
-  fill: transparent;
-  stroke: none;
-}
-
-.ert-chapter-dot {
-  fill: var(--rt-max-publish-stage-color);
-  pointer-events: none;
 }

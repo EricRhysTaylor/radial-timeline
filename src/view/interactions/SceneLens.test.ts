@@ -170,6 +170,30 @@ describe('Dense scene hover', () => {
         checkRing(items, next);
     });
 
+    it.each([334, 333, 67, 66])('reverses at both boundaries on a %i-scene section', count => {
+        // All Scenes and subplot rings have different counts and usable title radii.
+        const size = count > 100 ? WIDTH : 0.48;
+        for (let act = 0; act < 3; act++) {
+            const items = ring(count * 3).slice(act * count, (act + 1) * count);
+            for (const edge of [0, count - 1]) {
+                const near = edge === 0 ? 1 : count - 2;
+                let lens = openLens(items, near, middle(items[near]), size);
+                const bounds = lens.bounds;
+                for (const next of [edge, near, edge, near]) {
+                    const target = lens.slices.find(s => s.index === next)!;
+                    expect(width(target)).toBeGreaterThan(width(items[next]));
+                    const pointer = middle(target);
+                    expect(withinLens(lens, pointer)).toBe(true);
+                    lens = openLens(items, next, pointer, size, lens);
+                    expect(at(lens, pointer)).toBe(next);
+                    expect(lens.bounds).toEqual(bounds);
+                    expect(lens.slices).toHaveLength(5);
+                    checkRing(items, lens);
+                }
+            }
+        }
+    });
+
     it('leaves the last slivers selectable when approaching the spoke', () => {
         const items = ring(1000).slice(666);
         for (let i = items.length - 6; i < items.length - 3; i++) {

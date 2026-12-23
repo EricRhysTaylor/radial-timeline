@@ -64,7 +64,7 @@ export const producers = new Map(families.flatMap(([file, prefix, variants]) =>
 // Obsidian supplies the device, theme, reading mode, hidden select used for sizing,
 // settings, notices and window chrome. CodeMirror supplies the editor classes.
 export const hostClasses = new Set([
-    'is-mobile', 'is-tablet', 'theme-light', 'is-readable-line-width', 'is-measuring',
+    'is-mobile', 'is-tablet', 'is-phone', 'mod-root', 'workspace-leaf-content', 'theme-light', 'is-readable-line-width', 'is-measuring',
     'view-header-left', 'status-bar-item', 'view-content', 'setting-page', 'extra-setting-button',
     'mod-sidedock', 'side-dock-ribbon-action', 'mod-navigable', 'mod-action', 'mod-list',
     'modal-title', 'checkbox-container', 'modal-header', 'suggestion-item', 'menu-item-icon',

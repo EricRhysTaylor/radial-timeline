@@ -32,6 +32,7 @@ import {
     limitsToBookFolder,
     isTimetableFileRecord,
     limitsToFolders,
+    namesOtherFolder,
     readWholeBase,
     retargetFolderFilter,
     retargetSagaFolderFilter,
@@ -454,24 +455,28 @@ export class TimetableService {
      * Keep the table's folder filter on the book's folder when the book has
      * moved, or on the saga's books when the saga changes. Only the filter RT
      * wrote changes; if the author edited it, the file is left alone. A file
-     * that isn't a whole table just now is left alone too, and the old folders
-     * stay on record, so the move is made once it is whole again.
+     * that isn't a whole table just now is left alone too. The old folders stay
+     * on record until the filter has followed or shows a folder the author
+     * chose, so a file repaired or synced later still gets the move.
      */
     private async followFolders(file: TFile, record: TimetableFileRecord, target: TimetableTarget): Promise<void> {
         if (record.folders.join('\n') === target.folders.join('\n')) return;
-        let whole = false;
+        let settled = false;
         await this.plugin.app.vault.process(file, content => {
+            settled = false;
             const parsed = readWholeBase(content);
-            whole = parsed !== null;
             if (!parsed) return content;
+            let next: string | null = null;
             if (target.key === SAGA_TIMETABLE_KEY) {
-                const next = retargetSagaFolderFilter(parsed, record.folders, target.folders);
-                return next ? stringifyYaml(next) : content;
+                const saga = retargetSagaFolderFilter(parsed, record.folders, target.folders);
+                next = saga && stringifyYaml(saga);
+            } else if (record.folders.length === 1) {
+                next = retargetFolderFilter(content, record.folders[0], target.folders[0]);
             }
-            if (record.folders.length !== 1) return content;
-            return retargetFolderFilter(content, record.folders[0], target.folders[0]) ?? content;
+            settled = next !== null || limitsToFolders(parsed, target.folders) || namesOtherFolder(parsed, record.folders);
+            return next ?? content;
         });
-        if (!whole) return;
+        if (!settled) return;
         await this.remember(target.key, { path: file.path, folders: target.folders });
     }
 

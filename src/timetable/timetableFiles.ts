@@ -341,46 +341,46 @@ function folderFilterTerms(folder: string): string[] {
     return [folderFilter(folder), `file.inFolder('${folder.replace(/[\\']/g, '\\$&')}')`];
 }
 
-const FOLDER_CALL = 'file.inFolder(';
-
-/** False for a folder filter cut off anywhere: in the call's name, inside its quotes, or before it closes. */
-function isFinishedText(text: string): boolean {
-    if (!text || FOLDER_CALL.startsWith(text)) return false;
-    if (!namesFolder(text)) return true;
-    // Take out the quoted text, then every bracket must close.
-    const code = text.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '');
-    return !/["']/.test(code) && code.split('(').length === code.split(')').length;
-}
-
 /** A filter with nothing missing: text, or groups (`and`, `or`, `not`) whose lists hold only such filters. */
 function isFinishedFilter(filter: unknown): boolean {
-    if (typeof filter === 'string') return isFinishedText(filter.trim());
+    if (typeof filter === 'string') return filter.trim() !== '';
     if (Array.isArray(filter)) return filter.every(isFinishedFilter);
     if (!filter || typeof filter !== 'object') return false;
     const groups = Object.values(filter);
     return groups.length > 0 && groups.every(group => Array.isArray(group) && group.every(isFinishedFilter));
 }
 
-/** True when a filter names a folder, at any depth. */
-function namesFolder(filter: unknown): boolean {
-    if (typeof filter === 'string') return /\bfile\.inFolder\s*\(/.test(filter);
-    return filter !== null && typeof filter === 'object' && Object.values(filter).some(namesFolder);
+/** Every filter in a parsed table: the one for all views, then each view's own. */
+function tableFilters(parsed: Record<string, unknown>): unknown[] {
+    const views = Array.isArray(parsed.views) ? parsed.views as unknown[] : [];
+    return [parsed, ...views].flatMap(owner => (owner && typeof owner === 'object' && 'filters' in owner ? [owner.filters] : []));
 }
 
 /**
  * What a table file holds, or null when it isn't a whole table: it doesn't
- * parse, or it was caught half-edited or half-synced, with a view or a filter
- * unfinished or no folder filter at all. Every table Radial Timeline writes
- * has one; its own "Not on Timeline" view's filter doesn't stand in for it.
+ * parse, or it was caught half-edited or half-synced, with no views, or a view
+ * or a filter group that is unfinished.
  */
 export function readWholeBase(content: string): Record<string, unknown> | null {
     const document = parseDocument(content);
     const parsed = document.errors.length === 0 && isMap(document.contents) ? plainValue(document) as Record<string, unknown> | null : null;
     const views = parsed?.views;
-    if (!Array.isArray(views) || views.length === 0) return null;
+    if (!parsed || !Array.isArray(views) || views.length === 0) return null;
     if (!views.every((view: unknown) => typeof (view as { type?: unknown } | null)?.type === 'string')) return null;
-    const filters = [parsed, ...(views as object[])].flatMap(owner => (owner && 'filters' in owner ? [owner.filters] : []));
-    return filters.every(isFinishedFilter) && filters.some(namesFolder) ? parsed : null;
+    return tableFilters(parsed).every(isFinishedFilter) ? parsed : null;
+}
+
+/** True when a table's filters name a folder besides these: one the author chose. A cut-off filter names none. */
+export function namesOtherFolder(parsed: Record<string, unknown>, folders: string[]): boolean {
+    const known = folders.flatMap(folderFilterTerms);
+    const names = (filter: unknown): boolean => {
+        if (typeof filter === 'string') {
+            const calls = filter.match(/\bfile\.inFolder\s*\(\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')\s*\)/g) ?? [];
+            return calls.some(call => !known.includes(call));
+        }
+        return filter !== null && typeof filter === 'object' && Object.values(filter).some(names);
+    };
+    return tableFilters(parsed).some(names);
 }
 
 /**

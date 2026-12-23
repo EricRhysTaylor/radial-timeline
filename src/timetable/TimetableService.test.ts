@@ -412,12 +412,13 @@ describe('a book folder that moves while the table file is broken', () => {
         ].map(filters => filters + views);
         // The folder filter alone is missing; the file and view filters around it are there.
         const noFolder = [stringify({ ...parse(whole), filters: { and: ['file.ext == "md"'] } }), stringify({ ...parse(whole), filters: { and: [{ or: [] }, 'file.ext == "md"'] } })];
-        // One folder's filter is cut off, at every possible place.
+        // One folder's filter is cut off, at every possible place, or gone: a saga then still names its other book.
         const term = 'file.inFolder("Story")';
         const cutOffText = Array.from({ length: term.length }, (_, length) => stringify(parse(whole, (_key, value: unknown) => value === term ? term.slice(0, length) : value)));
+        const missingTerm = key === 'saga' ? [whole.replace(/ *- file\.inFolder\("Story"\)\n/, ''), whole.replace(/ *- file\.inFolder\("Two"\)\n/, '')] : [];
         const cutOffView = [whole + '  - type:\n', whole + '  -\n', whole + '    filters:\n', whole + '    filters:\n      and:\n'];
         // Not YAML, empty, or valid YAML that is only part of the table.
-        for (const broken of ['filters: [', 'views: [*missing]\n', '', 'filters:\n', 'views: invalid\n', 'views:\n', whole.slice(0, whole.indexOf('views:')), views, ...unfinished, ...noFolder, ...cutOffText, ...cutOffView]) {
+        for (const broken of ['filters: [', 'views: [*missing]\n', '', 'filters:\n', 'views: invalid\n', 'views:\n', whole.slice(0, whole.indexOf('views:')), views, ...unfinished, ...noFolder, ...cutOffText, ...missingTerm, ...cutOffView]) {
             let stored = broken;
             const plugin = {
                 settings: { timetableFiles: { [key]: { path: file.path, folders: folders('Story') } } },
@@ -441,8 +442,12 @@ describe('a book folder that moves while the table file is broken', () => {
         }
     });
 
-    it('follows at once when the rest of the file is whole, an emptied group in a view included', async () => {
-        let stored = book('Story') + '    filters:\n      and: []\n';
+    it.each([
+        ['an emptied group in a view', (folder: string) => book(folder) + '    filters:\n      and: []\n'],
+        ['a bracket in a pattern beside the folder', (folder: string) => table(`    - file.inFolder("${folder}") && !file.name.matches(/^\\(draft/)\n`)],
+        ['an apostrophe in a pattern beside the folder', (folder: string) => table(`    - file.inFolder("${folder}") && !file.name.matches(/don't/)\n`)],
+    ])('follows at once when the file is whole, %s included', async (_name, content) => {
+        let stored = content('Story');
         const file = { path: 'Table.base' };
         const plugin = {
             settings: { timetableFiles: { one: { path: file.path, folders: ['Story'] } } }, saveSettings: vi.fn(),
@@ -450,8 +455,23 @@ describe('a book folder that moves while the table file is broken', () => {
         };
         const service = new TimetableService(plugin as never) as unknown as { ensureFile: (target: unknown) => Promise<unknown> };
         await service.ensureFile({ key: 'one', title: 'Book', folders: ['Moved'] });
-        expect(stored).toBe(book('Moved') + '    filters:\n      and: []\n');
+        expect(stored).toBe(content('Moved'));
         expect(plugin.settings.timetableFiles.one.folders).toEqual(['Moved']);
+    });
+
+    it('follows the saga again after the author took a book out by hand and the saga did the same', async () => {
+        const one = (folder: string) => table(`    - or:\n        - file.inFolder("${folder}")\n`);
+        let stored = one('Story');
+        const file = { path: 'Table.base' };
+        const plugin = {
+            settings: { timetableFiles: { saga: { path: file.path, folders: ['Story', 'Two'] } } }, saveSettings: vi.fn(),
+            app: { vault: { getFileByPath: () => file, process: async (_file: unknown, change: (text: string) => string) => { stored = change(stored); } } },
+        };
+        const service = new TimetableService(plugin as never) as unknown as { ensureFile: (target: unknown) => Promise<unknown> };
+        await service.ensureFile({ key: 'saga', title: 'Saga', folders: ['Story'] });
+        expect(plugin.settings.timetableFiles.saga.folders).toEqual(['Story']);
+        await service.ensureFile({ key: 'saga', title: 'Saga', folders: ['Moved'] });
+        expect(parse(stored)).toEqual(parse(one('Moved')));
     });
 
     it.each([

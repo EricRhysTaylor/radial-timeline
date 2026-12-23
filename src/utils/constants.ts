@@ -18,6 +18,14 @@ export const STATUS_COLORS = {
     Complete: `var(--rt-color-complete, ${STATUS_HEX.Complete})`,
 } as const;
 
+/** Pulse grade colors as raw hex. Mirrors --rt-grade-* in variables.css, as STATUS_HEX does; None is a scene with no grade. */
+export const PULSE_GRADE_HEX = {
+    A: '#6f9a6a',
+    B: '#c99a3e',
+    C: '#b0524b',
+    None: '#8c8c8c',
+} as const;
+
 // Scene number info interface used across renderer, view, and main
 export interface SceneNumberInfo {
     number: string;

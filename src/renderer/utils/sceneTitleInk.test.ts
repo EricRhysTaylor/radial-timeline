@@ -2,11 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { cascade, cascadeNode } from '../../../tests/helpers/cssCascade';
 import { contrast, hex } from '../../../tests/helpers/colorContrast';
 import { createSceneTitleInk } from './sceneTitleInk';
-import { PULSE_GRADE_FILLS } from './SceneFill';
+import { PULSE_GRADE_FILLS, PULSE_UNGRADED_FILL } from './SceneFill';
 
 const tokens = cascade([cascadeNode('html')], [
     '--ert-color-white', '--ert-color-near-black', '--rt-legacy-black', '--rt-color-due',
-    '--rt-grade-a-color', '--rt-grade-b-color', '--rt-grade-c-color',
+    '--rt-grade-a-color', '--rt-grade-b-color', '--rt-grade-c-color', '--rt-grade-none-color',
 ]).won;
 
 function palette(colors: Record<string, string>) {
@@ -62,6 +62,15 @@ describe('Scene title ink', () => {
         expect(ink(PULSE_GRADE_FILLS.A)).toBe('var(--ert-color-near-black)');
         expect(ink(PULSE_GRADE_FILLS.C)).toBe('var(--ert-color-white)');
         expect(ink('var(--rt-color-due, #000)')).toBe('var(--ert-color-near-black)');
+    });
+
+    it('gives heatmap titles the same ink before and after Obsidian adds the stylesheet', () => {
+        const before = createSceneTitleInk(palette({}).doc);
+        const after = createSceneTitleInk(palette(tokens).doc);
+        for (const fill of [...Object.values(PULSE_GRADE_FILLS), PULSE_UNGRADED_FILL]) {
+            expect(before(fill), fill).toBe(after(fill));
+        }
+        expect(before(PULSE_GRADE_FILLS.B)).toBe('var(--ert-color-near-black)');
     });
 
     it('leaves Gossamer scene titles white without consulting the palette', () => {

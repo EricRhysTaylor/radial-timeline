@@ -731,7 +731,7 @@ export class SceneInteractionManager {
             Math.max(150, this.measureTitle(group) ?? 0), radius)));
         const previous = this.lens;
         const next = openLens(items, index, this.pointerAngle(items, index), width, previous ?? undefined);
-        this.lens = { ...next, stretch, width, saved: previous?.saved ?? new Map() };
+        this.lens = { ...next, stretch, width, saved: previous?.saved ?? new Map<Element, Map<string, string | null>>() };
         if (!previous && Number(group.getAttribute('data-ring')) === getOuterRingIndex(this.svg)) {
             this.svg.setAttribute('data-ert-outer-lens', '');
         }

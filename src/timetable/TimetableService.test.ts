@@ -412,9 +412,12 @@ describe('a book folder that moves while the table file is broken', () => {
         ].map(filters => filters + views);
         // The folder filter alone is missing; the file and view filters around it are there.
         const noFolder = [stringify({ ...parse(whole), filters: { and: ['file.ext == "md"'] } }), stringify({ ...parse(whole), filters: { and: [{ or: [] }, 'file.ext == "md"'] } })];
+        // One folder's filter is cut off, at every possible place.
+        const term = 'file.inFolder("Story")';
+        const cutOffText = Array.from({ length: term.length }, (_, length) => stringify(parse(whole, (_key, value: unknown) => value === term ? term.slice(0, length) : value)));
         const cutOffView = [whole + '  - type:\n', whole + '  -\n', whole + '    filters:\n', whole + '    filters:\n      and:\n'];
         // Not YAML, empty, or valid YAML that is only part of the table.
-        for (const broken of ['filters: [', 'views: [*missing]\n', '', 'filters:\n', 'views: invalid\n', 'views:\n', whole.slice(0, whole.indexOf('views:')), views, ...unfinished, ...noFolder, ...cutOffView]) {
+        for (const broken of ['filters: [', 'views: [*missing]\n', '', 'filters:\n', 'views: invalid\n', 'views:\n', whole.slice(0, whole.indexOf('views:')), views, ...unfinished, ...noFolder, ...cutOffText, ...cutOffView]) {
             let stored = broken;
             const plugin = {
                 settings: { timetableFiles: { [key]: { path: file.path, folders: folders('Story') } } },
@@ -451,8 +454,10 @@ describe('a book folder that moves while the table file is broken', () => {
         expect(plugin.settings.timetableFiles.one.folders).toEqual(['Moved']);
     });
 
-    it('still leaves a readable file alone for good when the author changed its filter', async () => {
-        const mine = book('Story/Act 1');
+    it.each([
+        ['another folder', book('Story/Act 1')],
+        ['a condition of their own, brackets and quotes in it', table('    - (file.inFolder("Story (old)") || file.name.contains("(")) && Words > 0\n    - file.name.matches(/"\\(/)\n')],
+    ])('still leaves a readable file alone for good when the author changed its filter to %s', async (_name, mine) => {
         let stored = mine;
         const file = { path: 'Table.base' };
         const plugin = {

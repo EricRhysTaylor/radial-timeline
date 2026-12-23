@@ -341,9 +341,20 @@ function folderFilterTerms(folder: string): string[] {
     return [folderFilter(folder), `file.inFolder('${folder.replace(/[\\']/g, '\\$&')}')`];
 }
 
+const FOLDER_CALL = 'file.inFolder(';
+
+/** False for a folder filter cut off anywhere: in the call's name, inside its quotes, or before it closes. */
+function isFinishedText(text: string): boolean {
+    if (!text || FOLDER_CALL.startsWith(text)) return false;
+    if (!namesFolder(text)) return true;
+    // Take out the quoted text, then every bracket must close.
+    const code = text.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '');
+    return !/["']/.test(code) && code.split('(').length === code.split(')').length;
+}
+
 /** A filter with nothing missing: text, or groups (`and`, `or`, `not`) whose lists hold only such filters. */
 function isFinishedFilter(filter: unknown): boolean {
-    if (typeof filter === 'string') return filter.trim() !== '';
+    if (typeof filter === 'string') return isFinishedText(filter.trim());
     if (Array.isArray(filter)) return filter.every(isFinishedFilter);
     if (!filter || typeof filter !== 'object') return false;
     const groups = Object.values(filter);

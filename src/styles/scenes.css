@@ -535,6 +535,7 @@ svg[data-timetable-overlay]:not([data-mode="gossamer"]) :is([data-timetable-rece
 .ert-scene-details.is-pinned .ert-reference-body {
   overflow-y: auto;
   overscroll-behavior: contain;
+  -webkit-user-select: text;
   user-select: text;
   scrollbar-gutter: stable;
 }

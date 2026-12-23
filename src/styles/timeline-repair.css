@@ -394,6 +394,13 @@
     color: var(--text-normal);
 }
 
+/* Finger-size on a tablet. */
+.is-mobile .ert-ui.ert-scope--modal .ert-timeline-repair-scene-card .ert-timeline-repair-row-btn,
+.is-mobile .ert-ui.ert-scope--modal .ert-timeline-repair-history-group .ert-timeline-repair-history-btn {
+    width: 36px;
+    height: 36px;
+}
+
 .ert-timeline-repair-row-btn svg {
     width: 14px;
     height: 14px;

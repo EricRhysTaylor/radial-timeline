@@ -5,8 +5,9 @@
  * variables. Wedge colors are the timeline's --rt-subplot-colors-* slots.
  *
  * Layout ladder (pane width, container queries):
- *   ≥1080px   navigator | text | scene details, each column scrolling on its own
- *   720–1079  navigator | text; scene details open from the header as a panel
+ *   ≥1000px   navigator | text | scene details, each column scrolling on its own
+ *             (a 13-inch iPad held upright gives the pane 1000–1008px)
+ *   720–999   navigator | text; scene details open from the header as a panel
  *   <720      one column: the navigator folds to a strip above the text
  */
 
@@ -307,6 +308,17 @@
   height: 22px;
   padding: 0;
   color: var(--text-faint);
+}
+
+/* Finger-height contents rows on a tablet. The arrow stays narrow: chapter names need the width. */
+.is-mobile .ert-studio .ert-studio__toc-fold {
+  width: 24px;
+  height: 36px;
+}
+
+.is-mobile .ert-studio .ert-studio__contents-link {
+  min-height: 36px;
+  align-items: center;
 }
 
 .ert-studio__toc-fold svg {
@@ -899,7 +911,7 @@
 
 /* ── Narrower panes ──────────────────────────────────────────────────── */
 
-@container ert-studio (max-width: 1079px) {
+@container ert-studio (max-width: 999px) {
   .ert-studio {
     grid-template-columns: var(--ert-studio-nav-w) minmax(0, 1fr);
     grid-template-areas: "nav main";

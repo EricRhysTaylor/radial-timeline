@@ -21,6 +21,39 @@ describe('Community CSS compatibility across all plugin styles', () => {
             /:has\(|\b(?:column-gap|clip-path|text-decoration-color)\s*:|display:\s*contents\b|text-decoration:\s*underline\s+var\(/i.test(line));
         expect(findings).toEqual([]);
     });
+
+    it.each(FILES)('%s spells selectable text for Safari’s engine too, which an iPad uses', file => {
+        const rules = readCss(file).match(/\{[^{}]*\}/g) ?? [];
+        const missing = rules.filter(rule => /(?<!-)\buser-select:\s*text/.test(rule) && !/-webkit-user-select:\s*text/.test(rule));
+        expect(missing).toEqual([]);
+    });
+});
+
+describe('Finger-size controls on a tablet', () => {
+    const page = (...state: string[]) => [cascadeNode('html'), cascadeNode('body', 'theme-dark', ...state)];
+    const size = (chain: CascadeNode[]) => cascade(chain, ['width', 'height']).won;
+    const dialog = (...state: string[]) => [...page(...state), cascadeNode('div', 'modal', 'ert-ui', 'ert-scope--modal')];
+
+    it('enlarges the Date scaffold row, undo and redo buttons only there', () => {
+        const row = [cascadeNode('div', 'ert-timeline-repair-scene-card'), cascadeNode('button', 'ert-iconBtn', 'ert-timeline-repair-row-btn')];
+        const history = [cascadeNode('div', 'ert-timeline-repair-history-group'), cascadeNode('button', 'ert-iconBtn', 'ert-timeline-repair-history-btn')];
+        for (const button of [row, history]) expect(size([...dialog('is-mobile'), ...button])).toEqual({ width: '36px', height: '36px' });
+        expect(size([...dialog(), ...row])).toEqual({ width: '24px', height: '24px' });
+    });
+
+    it('enlarges the Writing Studio fold arrows and contents rows only there', () => {
+        const studio = (...state: string[]) => [...page(...state), cascadeNode('div', 'ert-studio')];
+        const fold = cascadeNode('button', 'clickable-icon', 'ert-studio__toc-fold');
+        const link = cascadeNode('button', 'ert-studio__contents-link');
+        expect(size([...studio('is-mobile'), fold])).toEqual({ width: '24px', height: '36px' });
+        expect(size([...studio(), fold])).toEqual({ width: '22px', height: '22px' });
+        expect(cascade([...studio('is-mobile'), link], ['min-height']).won['min-height']).toBe('36px');
+        expect(cascade([...studio(), link], ['min-height']).won['min-height']).not.toBe('36px');
+    });
+
+    it('keeps the Writing Studio side column on an upright 13-inch iPad, whose pane is 1000 points or a little more', () => {
+        expect(readCss('writing-studio.css')).toContain('@container ert-studio (max-width: 999px)');
+    });
 });
 
 describe('Review panel and scene header', () => {

@@ -1,13 +1,13 @@
 /// <reference lib="dom.iterable" />
 import { hasDesktopFeatures } from '../platform/nodeModules';
-import { App, Component, Menu, Notice, TFile, setIcon, getFrontMatterInfo } from 'obsidian';
+import { App, Component, Menu, Notice, Platform, TFile, setIcon, getFrontMatterInfo } from 'obsidian';
 import { isOpaqueSceneId } from '../utils/sceneIds';
 import { stripEditorialistReviewBlocks } from '../utils/manuscriptSanitize';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { action, markDialog, passDialog, previewDialog, removeDialog, summaryDialog, type RevisionActions } from './reviewDialogs';
 import { checkSource, type CheckedItem } from './reviewSource';
 import { numberPass, reviewReference, firstRevision, summarizePass, type ReviewPass, decided, decisionFor, isClosed, type ReviewMark, type StudioItem, type MarkKind, type Passage } from './reviewModel';
-import { passageBar } from './passageBar';
+import { dockedBar, passageBar } from './passageBar';
 import { proseMap } from './reviewRanges';
 import { editorialist, label, report, ReviewConflict, ReviewStore } from './reviewStore';
 import type { StudioBook, StudioScene } from './studioModel';
@@ -280,8 +280,8 @@ export class StudioReview extends Component {
             }
         }
         bar.style.setProperty('--ert-review-width', width + 'px'); // SAFE: constrain controls to the reading pane.
-        const { x, y } = passageBar(box, bounds, bar.offsetWidth, bar.offsetHeight);
-        bar.style.setProperty('--ert-review-x', x + 'px'); // SAFE: place the toolbar beside the selection.
+        const { x, y } = (Platform.isMobile ? dockedBar : passageBar)(box, bounds, bar.offsetWidth, bar.offsetHeight);
+        bar.style.setProperty('--ert-review-x', x + 'px'); // SAFE: place the toolbar beside the selection, or docked on a tablet.
         bar.style.setProperty('--ert-review-y', Math.max(8, y) + 'px'); // SAFE: keep it in the viewport.
     }
 

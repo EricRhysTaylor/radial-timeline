@@ -1678,8 +1678,8 @@
   flex: 0 0 auto;
 }
 
-/* Narrow bars (small monitors, split panes): height is fixed, so the header
-   steps down instead of wrapping or overlapping. TitleBarFit.ts measures the
+/* Narrow bars (small monitors, split panes): the header steps down to stay on
+   one row, and takes a second row only when nothing smaller fits. TitleBarFit.ts measures the
    row and adds these classes in order until it fits, cheapest loss first:
      --menu      ⌘ / printer / bug / gear fold into one menu button
      --narrow    the search field and book selector give up some width
@@ -1687,7 +1687,9 @@
      --glyphs    mode-nav padding tightens, sub-nav labels drop to glyphs
                  (⇧ / ⌥ / RT, and the alignment chip's ◔ / ◍)
      --numerals  inactive modes show only their numeral
-   Every step uses fixed sizes, so the row is always exactly as wide as its
+     --rows      the mode nav moves to a row of its own and names every mode
+     --tight     ...unless that row is too long: numerals again, and it wraps
+   Every one-row step uses fixed sizes, so the row is always exactly as wide as its
    content and the fit check can see when a step is not enough. */
 .view-header.ert-timeline-header--menu .ert-timeline-title-action.clickable-icon,
 .view-header:not(.ert-timeline-header--menu) .ert-timeline-title-menu.clickable-icon {
@@ -1724,8 +1726,49 @@
 
 /* The active mode keeps its name so the row still says where you are; the
    others keep their numeral (the keyboard shortcut) and their tooltip. */
-.view-header.ert-timeline-header--numerals .ert-timeline-mode-nav__btn:not(.is-active) .ert-timeline-mode-nav__label {
+.view-header.ert-timeline-header--numerals:not(.ert-timeline-header--rows) .ert-timeline-mode-nav__btn:not(.is-active) .ert-timeline-mode-nav__label,
+.view-header.ert-timeline-header--tight .ert-timeline-mode-nav__btn:not(.is-active) .ert-timeline-mode-nav__label {
   display: none;
+}
+
+.view-header.ert-timeline-header.ert-timeline-header--rows {
+  flex-wrap: wrap;
+  row-gap: var(--size-4-1);
+  flex-shrink: 0;
+  height: auto;
+  min-height: var(--header-height);
+  padding-block: var(--size-4-1);
+}
+
+/* The book selector gives up width, down to 48px, so these tools stay on the
+   first row. The cluster keeps its content's width, so when even that does not
+   fit it wraps to a row below instead of overlapping the left controls. */
+.view-header.ert-timeline-header--rows .ert-timeline-book {
+  flex: 1 1 0;
+  min-width: max-content;
+  max-width: calc(88px + 15px + var(--size-4-1));
+}
+
+.view-header.ert-timeline-header--rows .ert-timeline-book__select {
+  flex: 1 1 48px;
+  width: 48px;
+}
+
+.view-header.ert-timeline-header--rows .ert-timeline-search {
+  flex: none;
+}
+
+.view-header.ert-timeline-header--rows .ert-timeline-mode-nav {
+  order: 1;
+  flex: 1 0 100%;
+  min-width: max-content;
+  justify-content: center;
+}
+
+.view-header.ert-timeline-header--tight .ert-timeline-mode-nav {
+  flex-wrap: wrap;
+  min-width: 0;
+  row-gap: var(--size-4-1);
 }
 
 .ert-timeline-legend.is-visible {

@@ -13,6 +13,7 @@ import { renderGossamerMonthSpokes } from '../renderer/components/MonthSpokes';
 import { renderProgressRing, resolveProgressEstimate, resolveProgressRingDate } from '../renderer/components/ProgressRing';
 import { renderTargetDateTick, type TargetTickEnhancedData } from '../renderer/components/ProgressTicks';
 import { renderEstimatedDateElements, renderEstimationArc } from '../renderer/components/Progress';
+import { refreshIndicator, refreshProgressLayers } from '../renderer/dom/ProgressDOMUpdater';
 import { renderCenterGrid } from '../renderer/components/Grid';
 import { computeGridData } from '../renderer/utils/GridData';
 import {
@@ -109,7 +110,7 @@ export class RendererService {
         const svg = container.querySelector<SVGSVGElement>('.radial-timeline-svg');
         if (!svg) return false;
 
-        const existingGrid = svg.querySelector('.rt-center-stage-grid');
+        const existingGrid = svg.querySelector<SVGGElement>('.rt-center-stage-grid');
         if (!existingGrid?.parentNode) return false;
 
         const {
@@ -158,10 +159,10 @@ export class RendererService {
 
         const parser = new DOMParser();
         const doc = parser.parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${gridHtml}</svg>`, 'image/svg+xml');
-        const newGrid = doc.documentElement.querySelector('.rt-center-stage-grid');
+        const newGrid = doc.documentElement.querySelector<SVGGElement>('.rt-center-stage-grid');
         if (!newGrid) return false;
 
-        existingGrid.parentNode.replaceChild(svg.ownerDocument.importNode(newGrid, true), existingGrid);
+        refreshIndicator(existingGrid, newGrid);
         return true;
     }
 
@@ -376,11 +377,6 @@ export class RendererService {
         const progressRadius = Number(baseCircle.getAttribute('r') || '0');
         if (!Number.isFinite(progressRadius) || progressRadius <= 0) return false;
 
-        svg.querySelectorAll('path.progress-ring-fill').forEach(n => n.parentNode?.removeChild(n));
-        svg.querySelectorAll('.rt-target-tick-group, line.target-date-tick, rect.target-date-marker, .rt-target-hotspot').forEach(n => n.parentNode?.removeChild(n));
-        svg.querySelectorAll('.rt-estimate-tick-group, line.estimated-date-tick, circle.estimated-date-dot, .rt-estimate-hotspot').forEach(n => n.parentNode?.removeChild(n));
-        svg.querySelectorAll('path.progress-ring-base').forEach(n => n.parentNode?.removeChild(n));
-
         const scenes: TimelineItem[] = this.plugin.lastSceneData || [];
         const now = resolveProgressRingDate(RendererService.asFacade(this.plugin), scenes);
         const startOfYear = new Date(now.getFullYear(), 0, 1);
@@ -419,14 +415,7 @@ export class RendererService {
 
         const parser = new DOMParser();
         const doc = parser.parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${combined}</svg>`, 'image/svg+xml');
-        const toInsert: Element[] = Array.from(doc.documentElement.children);
-        if (toInsert.length === 0) return true;
-
-        const parent = baseCircle.parentNode;
-        if (!parent) return false;
-        const nextSibling = baseCircle.nextSibling;
-        toInsert.forEach(el => parent.insertBefore(svg.ownerDocument.importNode(el, true), nextSibling));
-        return true;
+        return refreshProgressLayers(svg, baseCircle, doc.documentElement);
     }
     
     /**

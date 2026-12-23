@@ -3295,10 +3295,9 @@ export class RadialTimelineView extends ItemView {
                     }
                     
                     // Handle time and progress target-date changes using selective update
-                    if (changeResult.changeTypes.has(ChangeType.TIME) ||
-                        changeResult.changeTypes.has(ChangeType.TARGET_DATES)) {
-                        updated = this.rendererService.updateProgressAndTicks(container) || updated;
-                    }
+                    const visualChanged = changeResult.changeTypes.has(ChangeType.SCENE_VISUAL);
+                    const refreshProgress = visualChanged || changeResult.changeTypes.has(ChangeType.TIME) ||
+                        changeResult.changeTypes.has(ChangeType.TARGET_DATES);
                     
                     // Handle synopsis text changes
                     if (changeResult.changeTypes.has(ChangeType.SYNOPSIS)) {
@@ -3306,10 +3305,12 @@ export class RadialTimelineView extends ItemView {
                     }
 
                     // Handle visual-only scene YAML changes (status, due, publish stage)
-                    if (changeResult.changeTypes.has(ChangeType.SCENE_VISUAL)) {
+                    if (visualChanged) {
                         const scenes = this.sceneData || [];
                         updated = this.rendererService.updateSceneFillsDOM(container, this.plugin, scenes) || updated;
                         updated = this.rendererService.updateCenterGridDOM(container, scenes) || updated;
+                    }
+                    if (refreshProgress) {
                         updated = this.rendererService.updateProgressAndTicks(container) || updated;
                     }
 

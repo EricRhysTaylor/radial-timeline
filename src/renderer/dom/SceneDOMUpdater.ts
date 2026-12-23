@@ -5,7 +5,7 @@
  */
 
 import type { TimelineItem } from '../../types';
-import type { PluginRendererFacade } from '../../utils/sceneHelpers';
+import { shouldFillMissingWhenSquare, type PluginRendererFacade } from '../../utils/sceneHelpers';
 import { getMostAdvancedStageColor } from '../../utils/colour';
 import { createSceneTitleInk } from '../utils/sceneTitleInk';
 import { getFillForScene, isPulseHeatmapOn } from '../utils/SceneFill';
@@ -24,6 +24,7 @@ export function updateSceneFills(
         const currentMode = plugin.settings.currentMode || 'narrative';
         const forceSubplotFillColors = currentMode === 'narrative' || currentMode === 'chronologue';
         const pulseHeatmap = isPulseHeatmapOn(plugin.settings);
+        const missingWhen = new Map<string, boolean>();
         
         const titleInk = createSceneTitleInk(svg.ownerDocument, currentMode);
         let updated = false;
@@ -42,6 +43,11 @@ export function updateSceneFills(
                 const subplotColor = group.getAttribute('data-subplot-color');
                 if (subplotColor === null) return;
                 const subplotColorResolver = () => subplotColor;
+
+                // A status edit can change the warning even when the wedge fill stays the same.
+                if (currentMode === 'chronologue' && scene.missingWhen && arc.id) {
+                    missingWhen.set(arc.id, shouldFillMissingWhenSquare(scene, currentMode));
+                }
                 
                 const fill = getFillForScene(
                     scene,
@@ -74,6 +80,16 @@ export function updateSceneFills(
             }
         });
         
+        // Squares and numbers live in a separate layer. Join once across all ring copies.
+        if (missingWhen.size) {
+            svg.querySelectorAll('.rt-number-square, .rt-number-text').forEach(node => {
+                const warn = missingWhen.get(node.getAttribute('data-scene-id') ?? '');
+                if (warn === undefined || node.classList.contains('rt-missing-when') === warn) return;
+                node.classList.toggle('rt-missing-when', warn);
+                updated = true;
+            });
+        }
+
         return updated;
     } catch (error) {
         console.error('[SceneDOMUpdater] Failed to update scene fills:', error);

@@ -1740,10 +1740,22 @@
   padding-block: var(--size-4-1);
 }
 
-/* The book selector gives up width so these tools stay on the first row. */
-.view-header.ert-timeline-header--rows .ert-timeline-tools,
+/* The book selector gives up width, down to 48px, so these tools stay on the
+   first row. The cluster keeps its content's width, so when even that does not
+   fit it wraps to a row below instead of overlapping the left controls. */
+.view-header.ert-timeline-header--rows .ert-timeline-book {
+  flex: 1 1 0;
+  min-width: max-content;
+  max-width: calc(88px + 15px + var(--size-4-1));
+}
+
 .view-header.ert-timeline-header--rows .ert-timeline-book__select {
-  min-width: 0;
+  flex: 1 1 48px;
+  width: 48px;
+}
+
+.view-header.ert-timeline-header--rows .ert-timeline-search {
+  flex: none;
 }
 
 .view-header.ert-timeline-header--rows .ert-timeline-mode-nav {

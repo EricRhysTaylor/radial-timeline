@@ -144,7 +144,14 @@ describe('title bar controls and legend', () => {
         const nav = cascadeNode('div', 'ert-timeline-mode-nav');
         expect(cascade([rows, nav], ['order', 'flex', 'min-width']).won).toEqual({ order: '1', flex: '1 0 100%', 'min-width': 'max-content' });
         expect(cascade([tight, nav], ['flex-wrap', 'min-width']).won).toEqual({ 'flex-wrap': 'wrap', 'min-width': '0' });
-        expect(cascade([rows, cascadeNode('div', 'ert-timeline-tools')], ['min-width']).won['min-width']).toBe('0');
+        // Never narrower than its controls: it wraps instead of spilling over the left cluster.
+        for (const step of [rows, tight]) {
+            const tools = cascadeNode('div', 'ert-timeline-tools');
+            const book = cascadeNode('div', 'ert-timeline-book');
+            expect(cascade([step, tools], ['min-width']).won['min-width']).toBe('max-content');
+            expect(cascade([step, tools, book], ['min-width']).won['min-width']).toBe('max-content');
+            expect(cascade([step, tools, cascadeNode('div', 'ert-timeline-search')], ['flex']).won.flex).toBe('none');
+        }
         const oneRow = bar(...TITLE_BAR_FIT_STEPS.slice(0, 5));
         expect(cascade([oneRow], ['flex-wrap', 'height']).won).toEqual({});
         expect(cascade([oneRow, cascadeNode('div', 'ert-timeline-tools')], ['min-width']).won['min-width']).toBe('max-content');

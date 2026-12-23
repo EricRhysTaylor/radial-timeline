@@ -301,6 +301,7 @@ it('does not leak renderScope cleanups per pointermove frame in SceneInteraction
     const svg = {
         getAttribute: () => null,
         appendChild: vi.fn(),
+        querySelector: () => null,
         querySelectorAll: () => [],
         ownerDocument: { defaultView: popoutWin, win: popoutWin }
     } as unknown as SVGSVGElement;

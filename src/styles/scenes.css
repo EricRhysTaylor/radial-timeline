@@ -69,6 +69,11 @@
   display: var(--ert-thinned-number-display, none);
 }
 
+/* The hover lens (SceneLens.ts) makes room for its scenes' numbers. */
+.ert-number-in-lens {
+  --ert-thinned-number-display: inline;
+}
+
 /* Each scene on a thinned ring keeps a mark in its square's colour. */
 .ert-scene-mark {
   fill: var(--rt-color-muted-gray);

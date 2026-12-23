@@ -87,7 +87,7 @@ describe('Scene Details tells the timeline container what it shows', () => {
 
     it('updates the mark wherever the panel shows, hides, pins or changes side', () => {
         const source = readFileSync(resolve(__dirname, 'SceneDetailsPanel.ts'), 'utf8');
-        expect(source).toMatch(/root\.toggleClass\('is-pinned', !!file\);\s*this\.syncHost\(\);/);
+        expect(source).toMatch(/root\.hidden = false;\s*this\.syncHost\(\);/);
         expect(source).toMatch(/root\.classList\.toggle\('is-right', this\.right\);\s*this\.syncHost\(\);/);
         expect(source).toMatch(/this\.root\.hidden = true;\s*this\.syncHost\(\);/);
     });

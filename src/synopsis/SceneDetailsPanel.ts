@@ -328,13 +328,15 @@ export class SceneDetails {
         this.refresh();
     }
 
-    hover(group: Element, event?: MouseEvent) {
-        if (group === this.hovered) return;
+    /** `light` marks the wheel: after the one read below, before the details lay out, so both share a restyle. */
+    hover(group: Element, event?: MouseEvent, light?: () => void) {
+        if (group === this.hovered) { light?.(); return; }
         this.hovered = group;
         this.byFinger = !!event && isTouch(event);
         this.hoverPath = decodeURIComponent(group.getAttribute('data-path') || '');
         const bounds = this.svg?.getBoundingClientRect();
         if (bounds && event) this.hoverRight = event.clientX < bounds.left + bounds.width / 2;
+        light?.();
         if (this.pinned) return;
         this.right = this.hoverRight;
         this.refresh();
@@ -747,6 +749,8 @@ export class SceneDetails {
         }
         if (file && file === this.pendingRename) this.pendingRename = undefined;
         this.drawn = drawnProperties(sceneData, path);
+        root.hidden = false;
+        this.syncHost();
         const group = this.groups.get(path)?.[0];
         const color = group && resolveSubplotColorFromGroup(group);
         this.resetDetails();
@@ -758,10 +762,8 @@ export class SceneDetails {
         if (!this.rimMarked && this.svg?.isConnected && this.view.currentMode === 'chronologue') {
             this.rimMarked = markChronologueSides(this.svg);
         }
-        root.hidden = false;
         root.toggleClass('is-right', this.right);
         root.toggleClass('is-pinned', !!file);
-        this.syncHost();
         root.toggleClass('ert-follow-obsidian', plugin.settings.readabilityScale === 'follow');
         root.setCssProps({ '--ert-reference-color': color || 'var(--text-accent)' });
         if (file) {

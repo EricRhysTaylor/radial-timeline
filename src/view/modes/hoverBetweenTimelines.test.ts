@@ -3,8 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const calls: string[] = [];
 vi.mock('../interactions/SceneInteractionManager', () => ({
     SceneInteractionManager: class {
+        constructor(_: unknown, private readonly svg: SVGSVGElement) {}
         setTitleExpansionEnabled(): void {}
-        onSceneHover(): void { calls.push('hover'); }
+        onSceneHover(): void { this.svg.classList.add('scene-hover'); calls.push('hover'); }
         onSceneLeave(): void { calls.push('leave'); }
         onMouseMove(): void {}
     },

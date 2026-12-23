@@ -8,6 +8,7 @@ import { openSceneNote } from '../interactions/openSceneNote';
 import { isSubplotDragActive, wasRecentlyHandledBySubplotDrag } from '../interactions/SubplotRingDragController';
 import { setupSceneContextMenu } from '../interactions/SceneContextMenu';
 import { linkSceneHoverToTimetable } from '../interactions/TimetableLink';
+import { HoverLeave } from '../interactions/hoverLeave';
 import { clearOnTapAway, firstTapShowsScene, isTouch } from '../interactions/touchTap';
 import type { RadialTimelineView } from '../TimeLineView';
 import { characterLaneNameBeside } from '../../renderer/components/CharacterLanes';
@@ -102,7 +103,13 @@ export function setupAllScenesDelegatedHover(view: RadialTimelineView, container
     let rafId: number | null = null;
     let suspendHoverUntilPointerMove = false;
 
+    const hoverLeave = new HoverLeave(svg, () => {
+        svg.classList.remove('scene-hover');
+        clearSelection();
+    });
+    view.renderScope.register(() => hoverLeave.cancel());
     const clearSelection = () => {
+        hoverLeave.cancel();
         manager.onSceneLeave();
         currentGroup = null;
         updateLaneNameBeside(svg, null);
@@ -147,6 +154,7 @@ export function setupAllScenesDelegatedHover(view: RadialTimelineView, container
         
         const target = e.target as Element;
         const g = sceneGroupFor(svg, target);
+        if (g) hoverLeave.cancel();
         if (!g || g === currentGroup) {
             updateLaneNameBeside(svg, target);
             return;
@@ -158,7 +166,6 @@ export function setupAllScenesDelegatedHover(view: RadialTimelineView, container
         }
         // From rest, first drop any marks another view left on the wheel.
         if (!currentGroup) clearSelection();
-        svg.classList.add('scene-hover');
         currentGroup = g;
         
         // Use manager for hover interactions - pass mouse event to position synopsis immediately
@@ -187,8 +194,7 @@ export function setupAllScenesDelegatedHover(view: RadialTimelineView, container
         // wheel isn't lit and muted again for every scene the pointer crosses.
         // Another open timeline's scene has its own handler, so leave this one.
         if (currentGroup && toEl && svg.contains(toEl) && (currentGroup.contains(toEl) || sceneGroupFor(svg, toEl))) return;
-        svg.classList.remove('scene-hover');
-        clearSelection();
+        hoverLeave.from(toEl);
     });
 
     view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointermove', (e: PointerEvent) => {

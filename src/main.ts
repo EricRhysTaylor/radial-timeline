@@ -18,6 +18,7 @@ import { ButtonComponent, Plugin, Notice, TAbstractFile, WorkspaceLeaf, addIcon 
 import { EditorView, type ViewUpdate } from '@codemirror/view';
 import { getEmbeddedAssetText } from './utils/embeddedAssets';
 import { hasDesktopFeatures } from './platform/nodeModules';
+import { isPhoneScreen, startOnPhone } from './platform/phone';
 import { TimelineService } from './services/TimelineService';
 import { PulsePassageStore } from './sceneAnalysis/PulsePassageStore';
 import { SceneDataService, type GetSceneDataOptions } from './services/SceneDataService';
@@ -682,7 +683,15 @@ export default class RadialTimelinePlugin extends Plugin {
         this.releaseNotesService?.openReleaseNotesModal(this.app, this);
     }
 
+    /** Decided once, as the plugin loads: on a phone nothing else of it runs. */
+    private onPhone = false;
+
     async onload() {
+        this.onPhone = isPhoneScreen();
+        if (this.onPhone) {
+            startOnPhone(this);
+            return;
+        }
         // First, so everything drawn while the plugin loads gets its hover help.
         startHoverHelp();
         ensureButtonComponentCompatibility();
@@ -1840,6 +1849,7 @@ export default class RadialTimelinePlugin extends Plugin {
      * with them.
      */
     async onExternalSettingsChange(): Promise<void> {
+        if (this.onPhone) return;
         // One arriving file at a time: Sync can write data.json twice in quick succession.
         const previous = this.externalSettingsChange;
         const run = (async () => {
@@ -2166,6 +2176,7 @@ export default class RadialTimelinePlugin extends Plugin {
     }
 
     onunload() {
+        if (this.onPhone) return;
         disposeAIClient(this);
         // Settings can own a live local-model generation even when Obsidian
         // reloads the plugin without first calling PluginSettingTab.hide().

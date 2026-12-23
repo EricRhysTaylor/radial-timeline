@@ -1,12 +1,13 @@
 import { TooltipElement } from '../../tests/mocks/tooltipDom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type RadialTimelinePlugin from '../main';
-import type { App } from 'obsidian';
+import { Platform, type App } from 'obsidian';
 
 const probes = vi.hoisted(() => ({
   preflight: vi.fn(async () => ({ ok: true, tier: 2, reason: '', modelId: 'local-model' })),
   cloud: vi.fn(async () => ({ ok: true, provider: 'anthropic', label: 'Anthropic' })),
   refresh: vi.fn(),
+  options: vi.fn(),
 }));
 vi.mock('../onboarding/OnboardingService', () => ({
   OnboardingService: class {
@@ -22,7 +23,7 @@ vi.mock('../../tests/mocks/obsidian', async (importOriginal) => {
   const original = await importOriginal<typeof import('obsidian')>();
   class Control {
     selectEl = new TooltipElement();
-    addOptions() { return this; }
+    addOptions(options: object) { probes.options(options); return this; }
     setValue() { return this; }
     then(callback: (control: Control) => void) { callback(this); return this; }
     onChange() { return this; }
@@ -133,6 +134,19 @@ describe('onboarding AI opt-in', () => {
     expect(probes.preflight).not.toHaveBeenCalled();
     expect(probes.cloud).not.toHaveBeenCalled();
     expect(probes.refresh).not.toHaveBeenCalled();
+  });
+  it('offers AI on a computer and never on a tablet', async () => {
+    const harness = modal();
+    await harness.showPreflight();
+    expect(probes.options).toHaveBeenCalledWith(expect.objectContaining({ ai: 'AI assisted' }));
+    probes.options.mockClear();
+    Platform.isMobile = true;
+    try {
+      await harness.showPreflight();
+      expect(probes.options).not.toHaveBeenCalled();
+    } finally {
+      Platform.isMobile = false;
+    }
   });
   it('uses the chosen export without registering a source book or changing settings', async () => {
     const harness = modal();

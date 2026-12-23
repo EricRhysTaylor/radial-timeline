@@ -1,10 +1,12 @@
 # iPad and iPhone
 
-Status, 2026-12-21: not released for iPad. `manifest.json` still says `isDesktopOnly: true`, so Obsidian on an iPad won't load the plugin. It stays that way until the plugin has been tested on a real iPad (Eric, 2026-12-21). This page says what is already in place so that test can happen.
+Status, 2026-12-22: being prepared for its own iPad release, after the December 24 release (Eric, 2026-12-22: "Yes, get it ready"). `manifest.json` still says `isDesktopOnly: true`, so Obsidian on an iPad won't load the plugin. The switch changes in that release, with the platform rules in `scripts/check-obsidian-review-readiness.mjs`.
 
 ## What an iPad gets
 
 - The timeline in all four modes, the scene notes, Settings (Cor, Soc, Com, Adv, Res), Community.
+- Writing Studio, Timetable and Canvas.
+- Adding a free story, and importing a Word document or Scrivener export. The import is structure only: its AI choice is not offered.
 - A first tap on a scene shows its synopsis. A second tap opens the scene.
 - Press, hold and drag moves a scene on the Narrative outer ring.
 
@@ -17,6 +19,16 @@ Status, 2026-12-21: not released for iPad. `manifest.json` still says `isDesktop
 One `data.json` serves the Mac and the iPad through Sync. A save on the iPad writes the Mac's AI choice back unchanged (`desktopAiChoice` in `main.ts`), so an iPad never turns AI off on the Mac.
 
 Not built: moving a scene to another subplot by touch. On a Mac that is Shift + drag. A touch screen needs an on-screen control, and its design is Eric's choice.
+
+## What a phone gets
+
+Obsidian has one switch for tablets and phones, so the plugin also loads on a phone. `isPhoneScreen()` in `src/platform/phone.ts` finds one by the size of the device's screen. Don't use `Platform.isPhone` for this: it is also true on an iPad when Obsidian's window is narrow.
+
+On a phone `onload` stops after `startOnPhone()`. It shows "Radial Timeline needs a bigger screen" once per phone, and again in Settings, in a timeline or Writing Studio tab left open on a tablet, and when a Community link opens Obsidian. It reads no settings and writes none, so a phone can't change what the computer and tablet share.
+
+## Split View
+
+Below 600 px wide an iPad gets Obsidian's phone layout (`.is-phone`), with a floating bar at the bottom. The plugin runs in full there. `.radial-timeline-view` in `base.css` ends above that bar.
 
 ## The one rule for code
 
@@ -41,6 +53,8 @@ It covers loading `main.js`. It does not run `onload` or draw the timeline: Obsi
 2. Run `app.emulateMobile(true)`. The app reloads in its phone and tablet layout.
 3. Check: the timeline draws; the command list has no Inquiry, export or AI activity; Settings shows five tabs; a save leaves `enableAiSceneAnalysis` in `data.json` as it was.
 4. Run `app.emulateMobile(false)` before you quit. The setting is remembered in that profile.
+
+To see a given screen size, set it with CDP `Emulation.setDeviceMetricsOverride` (11-inch iPad: 1194 by 834; half-screen Split View: 592 by 834). Simulated mouse and touch input misses its target at an emulated size, so check that a button is reachable with `elementFromPoint`, then call its `click()`.
 
 Emulation is still Chromium with Node present. It can't show a WebKit difference or a missing Node module. The check above covers the second; only a real iPad covers the first.
 

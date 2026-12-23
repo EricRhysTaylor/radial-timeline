@@ -3331,8 +3331,10 @@ export const en = {
             newerEdition: 'A new edition of {{title}} is ready. [Download it] to open as its own vault beside this one.',
             prideCountLabel: '61 chapters',
             prideDescription: 'A good first story. Saved Pulse, four Gossamer signals, and three Inquiry briefings.',
+            prideDescriptionTablet: 'A good first story. Saved Pulse and four Gossamer signals.',
             odysseyCountLabel: '89 scenes',
             odysseyDescription: 'Explore the complete journey with saved Pulse, four Gossamer signals, and three Inquiry briefings.',
+            odysseyDescriptionTablet: 'Explore the complete journey with saved Pulse and four Gossamer signals.',
             sherlockCountLabel: '4 novels · 56 chapters',
             sherlockDescription: 'Our first collection: switch between four complete novels and their saved analyses.',
             inPreparation: 'In preparation',
@@ -4329,6 +4331,7 @@ export const en = {
         demoLibraryModal: {
             title: 'Explore a finished book',
             subtitle: 'Add a free Story Vault to this vault. Browse its scenes, beats, Pulse, Gossamer, and saved Inquiry briefings without an API key.',
+            subtitleTablet: 'Add a free Story Vault to this vault. Browse its scenes, beats, Pulse and Gossamer without an API key.',
             addedUnder: 'Stories are added under {{folder}}. Existing files are preserved.',
             close: 'Close',
             openDemo: 'Open story',
@@ -5707,6 +5710,11 @@ export const en = {
             overwriteConfirm: 'Overwrite',
             overwritePrompt: 'Overwrite existing output "{{path}}"? Existing content will be archived to a log snapshot first.',
             overwriteTitle: 'Overwrite existing output?',
+        },
+        phone: {
+            name: 'Radial Timeline',
+            title: 'Radial Timeline needs a bigger screen.',
+            body: 'Open this vault on a computer or a tablet to use it.',
         },
         main: {
             adoptedBeats: 'Adopted "{{name}}" beats from your manuscript.',

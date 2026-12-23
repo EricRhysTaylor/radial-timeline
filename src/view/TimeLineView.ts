@@ -42,7 +42,7 @@ import { TimelineMode } from '../modes/ModeDefinition';
 import { BugReportModal } from '../modals/BugReportModal';
 import { ModeInteractionController, createInteractionController } from '../modes/ModeInteractionController';
 import { renderWelcomeScreen } from './WelcomeScreen';
-import { shouldShowWelcomeScreen } from './welcomeScreenState';
+import { shouldShowWelcomeScreen, welcomeBookKey } from './welcomeScreenState';
 import { ZERO_STATE_CENTER_HALF } from '../renderer/layout/LayoutConstants';
 import {
     MONTH_LABEL_RADIUS,
@@ -176,19 +176,19 @@ export class RadialTimelineView extends ItemView {
     
     // Change detection snapshot for optimizing renders
     private lastSnapshot: TimelineSnapshot | null = null;
-    /** The author asked for the welcome screen (Welcome link or command); it shows until closed. */
-    private welcomeRequested = false;
+    /** The book open when the author asked for the welcome screen (Welcome link or command), or null. */
+    private welcomeRequestedOver: string | null = null;
 
-    /** Show the welcome screen in place of the timeline until the author closes it. */
+    /** Show the welcome screen in place of the timeline until the author closes it or opens another book. */
     showWelcomeScreen(): void {
-        this.welcomeRequested = true;
+        this.welcomeRequestedOver = welcomeBookKey(getActiveBook(this.plugin.settings));
         this.lastSnapshot = null;
         this.refreshTimeline();
     }
 
     /** Closing the welcome is remembered for this vault; the timeline returns as it was. */
     private async closeWelcomeScreen(): Promise<void> {
-        this.welcomeRequested = false;
+        this.welcomeRequestedOver = null;
         this.lastSnapshot = null;
         try {
             if (this.plugin.settings.welcomeScreenClosed !== true) {
@@ -3596,12 +3596,14 @@ export class RadialTimelineView extends ItemView {
         this.sceneData = scenes;
         this.syncClockToggle();
         const hasScenes = hasSceneNotes(scenes);
+        const activeBook = getActiveBook(this.plugin.settings);
+        if (this.welcomeRequestedOver !== welcomeBookKey(activeBook)) this.welcomeRequestedOver = null;
 
         if (shouldShowWelcomeScreen({
-            requested: this.welcomeRequested,
+            requested: this.welcomeRequestedOver !== null,
             hasScenes,
             closed: this.plugin.settings.welcomeScreenClosed === true,
-            hasSourceFolder: !!getActiveBook(this.plugin.settings)?.sourceFolder?.trim()
+            hasSourceFolder: !!activeBook?.sourceFolder?.trim()
         })) {
             renderWelcomeScreen({
                 container,

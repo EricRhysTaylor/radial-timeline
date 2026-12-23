@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TFile } from 'obsidian';
-import type { DragConfirmCurrentMoveSummary } from '../../modals/DragConfirmModal';
+import type { DragConfirmChoices, DragConfirmCurrentMoveSummary } from '../../modals/DragConfirmModal';
 import type { SceneUpdate } from '../../services/SceneReorderService';
 import { describeSubplotMembershipChange, type SubplotMembershipChange } from '../../services/SubplotMembership';
 import { t } from '../../i18n';
@@ -12,17 +12,22 @@ import { describeSceneFile, isSubplotDragActive, ringOutlinePath, SubplotRingDra
 const confirmation = vi.hoisted(() => ({
     hold: false,
     resolvers: [] as Array<(value: boolean) => void>,
+    /** The card the author taps before Begin. */
+    tap: null as number | null,
 }));
 const shown: DragConfirmCurrentMoveSummary[] = [];
 const accents: Array<string | undefined> = [];
+const offered: Array<DragConfirmChoices | undefined> = [];
 const renumbered: SceneUpdate[][] = [];
 const memberships: Array<{ path: string; change: SubplotMembershipChange }> = [];
 
 vi.mock('../../modals/DragConfirmModal', () => ({
     DragConfirmModal: class {
-        constructor(_app: unknown, summary: DragConfirmCurrentMoveSummary, _recent: unknown, _onHistory: unknown, accent?: string) {
+        constructor(_app: unknown, summary: DragConfirmCurrentMoveSummary, _recent: unknown, _onHistory: unknown, accent?: string, _item?: string, choices?: DragConfirmChoices) {
             shown.push(summary);
             accents.push(accent);
+            offered.push(choices);
+            if (confirmation.tap !== null) choices?.onChoose(confirmation.tap);
         }
         waitForBegin(): Promise<boolean> {
             return confirmation.hold
@@ -217,6 +222,8 @@ type SubplotInternals = {
     updateFeedback(): void;
     reset(): void;
     finishDrop(shift: boolean): Promise<void>;
+    byTouch: boolean;
+    previewDetail(change: SubplotMembershipChange, after: string[], before: string[]): string;
     onPointerUp(event: PointerEvent): Promise<void>;
 };
 
@@ -262,6 +269,8 @@ beforeEach(() => {
     confirmation.resolvers.length = 0;
     shown.length = 0;
     accents.length = 0;
+    offered.length = 0;
+    confirmation.tap = null;
     renumbered.length = 0;
     memberships.length = 0;
 });
@@ -319,6 +328,65 @@ describe('subplot ring drag — the membership contract', () => {
         const added = subplotDrag('narrative', { ...lighthouseSubplots, [path('11 Scene')]: KEEPERS });
         await added.drag('14 Scene', SHIPWRECK_RING, KEEPERS_RING, true);
         expect(shown[1].warning).toBeUndefined();
+    });
+});
+
+describe('subplot ring drag — the Move and Add cards', () => {
+    const MOVE = 0;
+    const ADD = 1;
+
+    it('opens on Move, and names what each card does', async () => {
+        await subplotDrag('narrative').drag('14 Scene', SHIPWRECK_RING, KEEPERS_RING, false);
+        expect(offered[0]?.chosen).toBe(MOVE);
+        expect(offered[0]?.options.map(({ title, detail }) => [title, detail])).toEqual([
+            ['Move', `Leaves ${SHIPWRECK} for ${KEEPERS}`],
+            ['Add', `Joins ${KEEPERS} and stays in ${SHIPWRECK}`],
+        ]);
+        expect(offered[0]?.options.map(option => option.move.contextChange)).toEqual([
+            `${SHIPWRECK} → ${KEEPERS}`,
+            `${SHIPWRECK} → ${SHIPWRECK}, ${KEEPERS}`,
+        ]);
+    });
+
+    it('a drop without Shift adds the subplot when the author taps Add', async () => {
+        confirmation.tap = ADD;
+        await subplotDrag('narrative').drag('14 Scene', SHIPWRECK_RING, KEEPERS_RING, false);
+        expect(memberships.map(entry => entry.change)).toEqual([{ kind: 'add', to: KEEPERS }]);
+    });
+
+    it('Shift opens on Add, and tapping Move moves the scene', async () => {
+        confirmation.tap = MOVE;
+        await subplotDrag('narrative').drag('14 Scene', SHIPWRECK_RING, KEEPERS_RING, true);
+        expect(offered[0]?.chosen).toBe(ADD);
+        expect(memberships.map(entry => entry.change)).toEqual([{ kind: 'move', from: SHIPWRECK, to: KEEPERS }]);
+    });
+
+    it('shows no cards for a scene already in both subplots: adding would do nothing', async () => {
+        await subplotDrag('narrative', { ...lighthouseSubplots, [path('14 Scene')]: [SHIPWRECK, KEEPERS] }).drag('14 Scene', SHIPWRECK_RING, KEEPERS_RING, false);
+        expect(shown).toHaveLength(1);
+        expect(offered[0]).toBeUndefined();
+    });
+
+    it('warns about the last scene on the Move card only', async () => {
+        await subplotDrag('narrative', { ...lighthouseSubplots, [path('11 Scene')]: KEEPERS }).drag('14 Scene', SHIPWRECK_RING, KEEPERS_RING, true);
+        expect(offered[0]?.options.map(option => Boolean(option.move.warning))).toEqual([true, false]);
+    });
+
+    it('the label under a finger never asks for Shift', () => {
+        const { internals } = subplotDrag('narrative');
+        const change = { kind: 'move', from: SHIPWRECK, to: KEEPERS } as const;
+        expect(internals.previewDetail(change, [KEEPERS], [SHIPWRECK])).toContain('hold Shift');
+        internals.byTouch = true;
+        expect(internals.previewDetail(change, [KEEPERS], [SHIPWRECK])).toBe('Let go to choose Move or Add');
+    });
+
+    it('the label offers no Add for a scene already in the destination', () => {
+        const { internals } = subplotDrag('narrative');
+        const change = { kind: 'move', from: SHIPWRECK, to: KEEPERS } as const;
+        for (const byTouch of [false, true]) {
+            internals.byTouch = byTouch;
+            expect(internals.previewDetail(change, [KEEPERS], [SHIPWRECK, KEEPERS])).toBe(`Subplots: ${KEEPERS}`);
+        }
     });
 });
 

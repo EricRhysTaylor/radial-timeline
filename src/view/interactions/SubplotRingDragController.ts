@@ -1,7 +1,7 @@
 import { TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import type { TimelineItem } from '../../types';
-import { DragConfirmModal } from '../../modals/DragConfirmModal';
+import { DragConfirmModal, type DragConfirmChoices } from '../../modals/DragConfirmModal';
 import {
     applySubplotMembershipChange,
     describeSubplotMembershipChange,
@@ -23,8 +23,9 @@ import { isHoldingStill } from './sceneHold';
  * Drag a scene from one subplot ring to another to change its subplots
  * (docs/engineering/plans/welcome-scrivener-and-subplot-ring-drag-plan.md,
  * Phase 3). The grabbed ring is the source membership: a drag moves it to the
- * destination ring, Shift at the drop adds the destination instead. Only the
- * scene's Subplot field changes — no renames, reorder, Act or When.
+ * destination ring, Shift at the drop adds the destination instead, and the
+ * confirmation offers both, so a finger can add too. Only the scene's Subplot
+ * field changes — no renames, reorder, Act or When.
  *
  * Only rings that stand for a subplot take part (see subplotRings). The outer
  * ring does in Progress mode, where it is Main Plot; in Narrative and
@@ -97,6 +98,8 @@ export class SubplotRingDragController {
     private startX = 0;
     private startY = 0;
     private shiftHeld = false;
+    /** A finger or Pencil has no Shift key: its label says where the choice is made. */
+    private byTouch = false;
     private lastPointer: { x: number; y: number } | null = null;
     private target: RingTarget | null = null;
     private outline: SVGGElement | null = null;
@@ -171,6 +174,7 @@ export class SubplotRingDragController {
         this.sourceSubplot = subplot;
         this.startX = evt.clientX;
         this.startY = evt.clientY;
+        this.byTouch = evt.pointerType === 'touch' || evt.pointerType === 'pen';
         subplotDragActive = true;
         if (this.holdTimer !== null) window.clearTimeout(this.holdTimer);
         this.holdTimer = window.setTimeout(() => {
@@ -270,7 +274,7 @@ export class SubplotRingDragController {
         this.showRingOutline(destination);
         this.setSourceFill(this.ringColor(destination !== null && change?.kind === 'move' ? destination : this.sourceRing));
         // No preview when the scene's note cannot be read.
-        this.updatePreview(current ? change : null, after);
+        this.updatePreview(current ? change : null, after, current?.before ?? []);
     }
 
     /** The colour a subplot ring is painted in, as its label carries it. */
@@ -342,18 +346,14 @@ export class SubplotRingDragController {
         return { file, before: readSubplotMemberships(this.view.plugin.app, file, getActiveFrontmatterMappings(this.view.plugin.settings)) };
     }
 
-    private updatePreview(change: MembershipDrop | null, after: string[] | null): void {
+    private updatePreview(change: MembershipDrop | null, after: string[] | null, before: string[]): void {
         const body = this.svg.ownerDocument?.body;
         if (!change || !body) {
             this.hidePreview();
             return;
         }
         const action = after ? describeSubplotMembershipChange(change) : t('ui.subplotRingDragController.alreadyIn', { subplot: change.to });
-        const detail = after
-            ? (this.shiftHeld
-                ? t('ui.subplotRingDragController.detailReleaseToMove', { subplots: formatMemberships(after) })
-                : t('ui.subplotRingDragController.detailHoldToAdd', { subplots: formatMemberships(after) }))
-            : t('ui.subplotRingDragController.noChange');
+        const detail = after ? this.previewDetail(change, after, before) : t('ui.subplotRingDragController.noChange');
         if (!this.preview) {
             const root = body.createDiv({ cls: 'ert-drag-membership-preview' });
             this.preview = {
@@ -371,6 +371,16 @@ export class SubplotRingDragController {
         }
     }
 
+    private previewDetail(change: MembershipDrop, after: string[], before: string[]): string {
+        const subplots = formatMemberships(after);
+        if (this.shiftHeld) return t('ui.subplotRingDragController.detailReleaseToMove', { subplots });
+        // Already in the destination: there is nothing to add.
+        if (!planSubplotMembership(before, { kind: 'add', to: change.to })) return t('ui.subplotRingDragController.detailSubplots', { subplots });
+        return this.byTouch
+            ? t('ui.subplotRingDragController.detailLetGo')
+            : t('ui.subplotRingDragController.detailHoldToAdd', { subplots });
+    }
+
     private hidePreview(): void {
         this.preview?.root.remove();
         this.preview = null;
@@ -378,10 +388,9 @@ export class SubplotRingDragController {
 
     private async finishDrop(shift: boolean): Promise<void> {
         const target = this.target;
-        const change = target ? this.changeFor(target.ring, shift) : null;
-        const current = change ? this.readCurrent() : null;
-        const after = change && current ? planSubplotMembership(current.before, change) : null;
-        if (!target || !change || !current || !after) {
+        const asked = target ? this.changeFor(target.ring, shift) : null;
+        const current = asked ? this.readCurrent() : null;
+        if (!target || !asked || !current || !planSubplotMembership(current.before, asked)) {
             this.reset();
             return;
         }
@@ -391,30 +400,20 @@ export class SubplotRingDragController {
         const accent = this.ringColor(target.ring);
         this.hidePreview();
 
-        // A subplot is its scenes: moving the last one out ends the subplot and
-        // its ring, so the confirmation says so before Begin. Read from the
-        // scenes these rings were drawn from.
-        const emptied = subplotLosingLastScene(this.view.sceneData, file.path, before, change);
+        // Both things this drop can do. A scene already in the destination can only leave its ring.
+        const drops = [this.changeFor(target.ring, false), this.changeFor(target.ring, true)].flatMap(change => {
+            const after = change ? planSubplotMembership(before, change) : null;
+            return change && after ? [this.describeDrop(file, itemLabel, before, change, after)] : [];
+        });
+        let picked = Math.max(0, drops.findIndex(drop => drop.change.kind === asked.kind));
+        const choices: DragConfirmChoices | undefined = drops.length > 1
+            ? { label: t('ui.subplotRingDragController.confirmTitle'), options: drops, chosen: picked, onChoose: index => { picked = index; } }
+            : undefined;
         this.confirming = true;
-        const modal = new DragConfirmModal(
-            this.view.plugin.app,
-            {
-                actionSummary: `${itemLabel}: ${describeSubplotMembershipChange(change)}`,
-                renameCount: 0,
-                showRenameImpact: false,
-                contextLabel: t('ui.subplotRingDragController.contextLabel'),
-                contextChange: `${formatMemberships(before)} → ${formatMemberships(after)}`,
-                badge: change.kind === 'add' ? t('ui.subplotRingDragController.badgeAdd') : t('ui.subplotRingDragController.badgeMove'),
-                title: t('ui.subplotRingDragController.confirmTitle'),
-                warning: emptied ? t('ui.subplotMembership.lastSceneWarning', { subplot: emptied }) : undefined,
-            },
-            [],
-            undefined,
-            accent,
-            'scene'
-        );
+        const modal = new DragConfirmModal(this.view.plugin.app, drops[picked].move, [], undefined, accent, 'scene', choices);
         try {
             if (!(await modal.waitForBegin())) return;
+            const { change, emptied } = drops[picked];
             this.log('apply', { path: file.path, change });
             await applySubplotMembershipChange(this.view.plugin.app, file, change, {
                 mappings: getActiveFrontmatterMappings(this.view.plugin.settings),
@@ -436,6 +435,34 @@ export class SubplotRingDragController {
         }
     }
 
+    /** One thing a drop can do: its card and the summary the confirmation shows for it. */
+    private describeDrop(file: TFile, itemLabel: string, before: string[], change: MembershipDrop, after: string[]) {
+        // A subplot is its scenes: moving the last one out ends the subplot and
+        // its ring, so the confirmation says so before Begin. Read from the
+        // scenes these rings were drawn from.
+        const emptied = subplotLosingLastScene(this.view.sceneData, file.path, before, change);
+        const from = this.sourceSubplot ?? ''; // SAFE: changeFor returned a change, so the grabbed ring has a subplot
+        const adds = change.kind === 'add';
+        return {
+            change,
+            emptied,
+            title: adds ? t('ui.subplotRingDragController.addChoice') : t('ui.subplotRingDragController.moveChoice'),
+            detail: adds
+                ? t('ui.subplotRingDragController.addChoiceDetail', { from, to: change.to })
+                : t('ui.subplotRingDragController.moveChoiceDetail', { from, to: change.to }),
+            move: {
+                actionSummary: `${itemLabel}: ${describeSubplotMembershipChange(change)}`,
+                renameCount: 0,
+                showRenameImpact: false,
+                contextLabel: t('ui.subplotRingDragController.contextLabel'),
+                contextChange: `${formatMemberships(before)} → ${formatMemberships(after)}`,
+                badge: adds ? t('ui.subplotRingDragController.badgeAdd') : t('ui.subplotRingDragController.badgeMove'),
+                title: t('ui.subplotRingDragController.confirmTitle'),
+                warning: emptied ? t('ui.subplotMembership.lastSceneWarning', { subplot: emptied }) : undefined,
+            },
+        };
+    }
+
     private reset(): void {
         if (this.holdTimer !== null) window.clearTimeout(this.holdTimer);
         this.holdTimer = null;
@@ -455,6 +482,7 @@ export class SubplotRingDragController {
         this.ringColors.clear();
         this.dragging = false;
         this.shiftHeld = false;
+        this.byTouch = false;
         this.lastPointer = null;
         subplotDragActive = false;
     }

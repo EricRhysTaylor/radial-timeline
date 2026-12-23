@@ -16,6 +16,8 @@ interface Slice extends LensItem {
 }
 
 export interface SceneLens {
+    /** If a spoke moves a neighbor under a stationary pointer, keep that point on the focus. */
+    displacedBy?: number;
     /** Fixed while walking adjacent titles. Rolling slices must not enlarge the capture area. */
     bounds: LensItem;
     slices: Slice[];
@@ -65,6 +67,8 @@ function neighbors(items: LensItem[], hovered: number, dir: number): number[] {
 /** A focus near a spoke needs to stay under the pointer. Fold the shoulders
  * onto the other side rather than moving the focus out from under it. */
 function slots(room: number, unit: number, count: number): number {
+    // Keep the last two same-act neighbors readable at the spoke.
+    if (count <= 2) return count;
     if (room < unit * 0.7) return 0;
     if (room < unit * 1.1) return Math.min(count, 1);
     return count;
@@ -154,7 +158,9 @@ export function openLens(items: LensItem[], hovered: number, pointer: number | u
     // Snapping or pinning an edge can put the pointer in a neighbor.
     // Move the focus back under it, scaling each shoulder independently.
     const ideal = start + lead * step;
-    const focus = pointer === undefined ? ideal : Math.max(start, Math.min(end - step,
+    const pinnedEdge = (slot > 0 && at < ideal && lo === 0)
+        || (slot < indices.length - 1 && at > ideal + step && hi === items.length - 1);
+    const focus = pointer === undefined || pinnedEdge ? ideal : Math.max(start, Math.min(end - step,
         Math.max(at - step * 0.82, Math.min(ideal, at - step * 0.18))));
     const tail = total - lead - 1;
     const leftUnit = slot ? (focus - start) / lead : 0;
@@ -169,6 +175,9 @@ export function openLens(items: LensItem[], hovered: number, pointer: number | u
     });
     const bounds = previous?.bounds ?? { startAngle: start, endAngle: end };
     const lens: SceneLens = { bounds, slices, covered, trail: [] };
+    if (pointer !== undefined && pinnedEdge) {
+        lens.displacedBy = slices.find(s => s.index !== hovered && s.startAngle <= at && at < s.endAngle)?.index;
+    }
     fillTrail(items, lens, -1, step);
     fillTrail(items, lens, 1, step);
     return lens;

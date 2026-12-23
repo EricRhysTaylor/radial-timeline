@@ -16,6 +16,11 @@ const middle = (s: LensItem) => (s.startAngle + s.endAngle) / 2;
 const width = (s: LensItem) => s.endAngle - s.startAngle;
 const delta = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
+function hitAtOpening(lens: SceneLens, angle: number, focus: number) {
+    const drawn = at(lens, angle);
+    return lens.displacedBy !== undefined && drawn === lens.displacedBy ? focus : drawn;
+}
+
 function at(lens: SceneLens, angle: number) {
     return lens.slices.find(s => Math.abs(delta(angle, middle(s))) < width(s) / 2)?.index;
 }
@@ -42,7 +47,7 @@ describe('Dense scene hover', () => {
         const items = ring(1000);
         const pointer = middle(items[index]);
         const lens = openLens(items, index, pointer, WIDTH);
-        expect(at(lens, pointer)).toBe(index);
+        expect(hitAtOpening(lens, pointer, index)).toBe(index);
         expect(lens.slices.map(s => s.index)).toEqual([-2, -1, 0, 1, 2].map(k => index + k));
         const [a, b, c, d, e] = lens.slices.map(width);
         expect(a).toBeCloseTo(e, 10);
@@ -122,7 +127,7 @@ describe('Dense scene hover', () => {
         for (const target of lens.slices) {
             const pointer = middle(target);
             const next = openLens(items, target.index, pointer, WIDTH, lens);
-            expect(at(next, pointer)).toBe(target.index);
+            expect(hitAtOpening(next, pointer, target.index)).toBe(target.index);
             checkRing(items, next);
         }
     });
@@ -132,7 +137,7 @@ describe('Dense scene hover', () => {
         for (const index of [0, 1, 4, 21, 310, 328, 331, 332]) {
             const pointer = middle(items[index]);
             const lens = openLens(items, index, pointer, WIDTH);
-            expect(at(lens, pointer)).toBe(index);
+            expect(hitAtOpening(lens, pointer, index)).toBe(index);
             expect(lens.slices).toHaveLength(5);
             checkRing(items, lens);
             if (index === 332) expect(lens.slices.map(s => s.index)).toEqual([328, 329, 330, 331, 332]);
@@ -141,16 +146,33 @@ describe('Dense scene hover', () => {
                 for (const fraction of [0.01, 0.5, 0.99]) {
                     const aim = target.startAngle + width(target) * fraction;
                     const next = openLens(items, target.index, aim, WIDTH, lens);
-                    expect(at(next, aim)).toBe(target.index);
+                    expect(hitAtOpening(next, aim, target.index)).toBe(target.index);
                     checkRing(items, next);
                 }
             }
         }
     });
 
+    it.each([1, 2, 331, 332])('makes room for the endpoint beside %i without crossing the spoke', index => {
+        const items = ring(1000).slice(666);
+        const pointer = middle(items[index]);
+        const lens = openLens(items, index, pointer, WIDTH);
+        const end = index < 3 ? 0 : items.length - 1;
+        const endpoint = lens.slices.find(s => s.index === end)!;
+        expect(width(endpoint)).toBeGreaterThanOrEqual(WIDTH * 0.53);
+        expect(width(lens.slices.find(s => s.index === index)!)).toBeGreaterThan(width(endpoint));
+        expect(lens.displacedBy).toBe(end);
+        expect(at(lens, pointer)).toBe(end);
+        const next = openLens(items, end, middle(endpoint), WIDTH, lens);
+        expect(at(next, middle(endpoint))).toBe(end);
+        expect(next.displacedBy).toBeUndefined();
+        checkRing(items, lens);
+        checkRing(items, next);
+    });
+
     it('leaves the last slivers selectable when approaching the spoke', () => {
         const items = ring(1000).slice(666);
-        for (let i = items.length - 6; i < items.length - 1; i++) {
+        for (let i = items.length - 6; i < items.length - 3; i++) {
             const lens = openLens(items, i, middle(items[i]), WIDTH);
             expect(lens.covered.has(i + 1)).toBe(false);
             expect(lens.slices[lens.slices.length - 1].endAngle).toBeCloseTo(items[i].endAngle);

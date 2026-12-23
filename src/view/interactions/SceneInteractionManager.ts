@@ -27,7 +27,7 @@ import { SCENE_TITLE_INSET } from '../../renderer/layout/LayoutConstants';
 import { setWheelDensity } from './WheelDensity';
 import { canGrowWindow, lensWidth, needsLens, openLens, withinLens, type SceneLens } from './SceneLens';
 import { beatStagePaths, type RingItem } from './beatStage';
-import { getOuterRingIndex } from './dragGeometry';
+import { getOuterRingIndex, setDisplayedCenter } from './dragGeometry';
 import { wheelIndex } from '../../renderer/dom/SceneDOMIndex';
 import { sceneMarkTransform } from '../../renderer/utils/DenseNumbers';
 import { tracesHoveredScene } from '../../synopsis/previewSides';
@@ -534,6 +534,7 @@ export class SceneInteractionManager {
             const group = this.svg.getElementById(groupId);
             if (!group) return;
             
+            setDisplayedCenter(group);
             // Restore the rendered path exactly, including its original radius precision.
             const path = group.querySelector('.rt-scene-path');
             if (path && angles.path !== null) path.setAttribute('d', angles.path);
@@ -653,6 +654,7 @@ export class SceneInteractionManager {
         const path = group.querySelector('.rt-scene-path');
         if (!path) return;
         path.setAttribute('d', buildArcPath(innerR, outerR, startAngle, endAngle));
+        setDisplayedCenter(group, (startAngle + endAngle) / 2);
         const squareRadius = (innerR + outerR) / 2;
         // Today's size while the act is squeezed; the reset restores the fitted size.
         this.view.setNumberSquareGroupPosition(this.svg, path.id,
@@ -750,6 +752,7 @@ export class SceneInteractionManager {
     }
 
     private openLensAt(group: Element): void {
+        this.clearPointerAnchor();
         const active = this.ringStretch(group);
         if (!active) return;
         const targets = new Map<RingStretch, Element>([[active, group]]);
@@ -832,6 +835,47 @@ export class SceneInteractionManager {
             }
             if (slice) this.placeSlice(member, slice.startAngle, slice.endAngle);
         });
+        if (driven && next.displacedBy !== undefined) this.anchorPointer(group, groups[next.displacedBy]);
+    }
+
+    // When the last scene grows inward from a spoke it can slide underneath
+    // the pointer that opened its neighbor. Keep only that tiny spot assigned
+    // to the original scene until the pointer moves. The original paths own
+    // click and drag handlers, so only their painted copies are non-interactive.
+    private readonly anchoredPaths = new Map<SVGPathElement, SVGPathElement>();
+
+    private anchorPointer(group: Element, neighbor: Element): void {
+        const matrix = this.svg.getScreenCTM()?.inverse();
+        const path = group.querySelector<SVGPathElement>('.rt-scene-path');
+        const other = neighbor.querySelector<SVGPathElement>('.rt-scene-path');
+        if (!path || !other || !matrix || !this.pointer) return;
+        const { x, y } = this.pointer;
+        const cx = matrix.a * x + matrix.c * y + matrix.e;
+        const cy = matrix.b * x + matrix.d * y + matrix.f;
+        const r = Math.hypot(matrix.a, matrix.b);
+        const spot = `M ${cx - r} ${cy} a ${r} ${r} 0 1 0 ${2*r} 0 a ${r} ${r} 0 1 0 ${-2*r} 0 Z`;
+        for (const hit of [path, other]) {
+            const paint = hit.cloneNode(false) as SVGPathElement;
+            paint.removeAttribute('id');
+            paint.setAttribute('pointer-events', 'none');
+            paint.setAttribute('aria-hidden', 'true');
+            hit.after(paint);
+            this.anchoredPaths.set(hit, paint);
+            hit.setAttribute('d', paint.getAttribute('d') + ' Z ' + spot);
+            hit.setAttribute('fill-rule', 'evenodd');
+            // Titles clip against this path via <use>. Hiding it would also hide the title.
+            hit.setAttribute('opacity', '0');
+            hit.setAttribute('pointer-events', 'fill');
+        }
+    }
+
+    private clearPointerAnchor(): void {
+        for (const [hit, paint] of this.anchoredPaths) {
+            hit.setAttribute('d', paint.getAttribute('d') ?? '');
+            for (const name of ['fill-rule', 'opacity', 'pointer-events']) hit.removeAttribute(name);
+            paint.remove();
+        }
+        this.anchoredPaths.clear();
     }
 
     private prepareLensMember(member: Element, drawn: boolean, numbered: boolean): void {
@@ -862,6 +906,7 @@ export class SceneInteractionManager {
     }
 
     private restoreLensMember(member: Element): void {
+        setDisplayedCenter(member);
         const square = this.squareGroup(member);
         if (square?.classList.contains('ert-number-in-lens')) {
             square.classList.remove('ert-number-in-lens');
@@ -878,6 +923,7 @@ export class SceneInteractionManager {
     }
 
     private closeLens(): void {
+        this.clearPointerAnchor();
         if (!this.lenses.size) return;
         for (const [stretch, lens] of this.lenses) {
             lens.covered.forEach(i => this.restoreLensMember(stretch.groups[i]));
@@ -930,7 +976,8 @@ export class SceneInteractionManager {
         const path = group.getAttribute('data-path');
         const copies = path ? wheelIndex(this.svg).byPath.get(decodeURIComponent(path))?.map(copy => copy.group) ?? [group] : [group];
         for (const copy of copies) {
-            const d = copy.querySelector('.rt-scene-path')?.getAttribute('d');
+            const pathEl = copy.querySelector<SVGPathElement>('.rt-scene-path');
+            const d = pathEl && (this.anchoredPaths.get(pathEl) ?? pathEl).getAttribute('d');
             if (!d) continue;
             const edge = doc.createSvg('path', { attr: { d } });
             const side = copy.getAttribute('data-ert-preview-side');

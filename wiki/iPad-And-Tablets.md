@@ -1,0 +1,35 @@
+You can open your Radial Timeline vault on an iPad. Read your timeline, move scenes and write, then carry on at your computer.
+
+## What You Can Do On An iPad
+
+- See your book in all four modes: Progress, Narrative, Chronologue and Gossamer.
+- Read and mark up your scenes in Writing Studio.
+- Use Timetable and Canvas.
+- Add a free Story Vault, or import a Word document or Scrivener export.
+- Share your progress on Community.
+
+## What Needs A Computer
+
+- Inquiry
+- AI, including new Pulse and Gossamer analysis. Results you saved on your computer show on the iPad.
+- Publish and export
+- Moving a scene to another subplot by dragging
+
+## Using Your Fingers
+
+- Tap a scene to see its synopsis. Tap it again to open the scene.
+- To move a scene, press and hold it on the outer ring in Narrative. Then drag it to its new place.
+
+## Setting Up
+
+1. Set up Obsidian Sync or iCloud on the iPad, and let your vault finish syncing.
+2. With Obsidian Sync, turn on your community plugins in its settings, on both the computer and the iPad.
+3. Update Radial Timeline on every device you use.
+
+Then open your vault on the iPad. See [Writing on several computers](Writing-On-Several-Computers) for how settings travel between devices.
+
+## Phones And Android Tablets
+
+A phone's screen is too small for the timeline. Open the vault on a phone and Radial Timeline shows a message instead.
+
+We test on iPad. We haven't tested an Android tablet yet.

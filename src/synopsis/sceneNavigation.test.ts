@@ -128,6 +128,12 @@ describe('pin shortcut on the upper rim', () => {
         { kind: 'symbol', width: 16 }, { kind: 'word', width: 9 },
         { kind: 'symbol', width: 10 }, { kind: 'label', width: 47 }
     ];
+    it('keeps the shortcut on one track on either side, clear of the outer number squares', () => {
+        const upper = previewHintArc(500, true, parts);
+        const other = previewHintArc(500, false, parts);
+        expect(upper.track).toBe(other.track);
+        expect(upper.track).toBeLessThan(450);
+    });
     it('mirrors the arc while keeping the instruction in reading order and above the title', () => {
         for (const right of [false, true]) {
             const { track, angles } = previewHintArc(400, right, parts);

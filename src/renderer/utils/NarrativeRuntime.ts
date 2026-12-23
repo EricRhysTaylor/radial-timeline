@@ -118,7 +118,7 @@ export function inclusiveRuntimeBetween(runtimes: Array<number | null>, indexA: 
  * NARRATIVE_RUNTIME_LABEL_GAP_RAD apart, and NARRATIVE_RUNTIME_TOTAL_GAP_RAD
  * before the total; the rest stay unlabelled ticks.
  */
-export function buildNarrativeRuntimeTicks(entries: NarrativeRuntimeEntry[]): NarrativeRuntimeTick[] {
+export function buildNarrativeRuntimeTicks(entries: NarrativeRuntimeEntry[], gap = NARRATIVE_RUNTIME_LABEL_GAP_RAD): NarrativeRuntimeTick[] {
     if (entries.length === 0) return [];
     const { before, total } = runtimeBeforeEachScene(entries.map(entry => entry.runtimeSeconds));
     const endAngle = entries[entries.length - 1].endAngle;
@@ -127,8 +127,8 @@ export function buildNarrativeRuntimeTicks(entries: NarrativeRuntimeEntry[]): Na
 
     entries.forEach((entry, index) => {
         const isFirst = index === 0;
-        const clearOfPrevious = entry.startAngle - lastLabelledAngle >= NARRATIVE_RUNTIME_LABEL_GAP_RAD;
-        const clearOfTotal = endAngle - entry.startAngle >= NARRATIVE_RUNTIME_TOTAL_GAP_RAD;
+        const clearOfPrevious = entry.startAngle - lastLabelledAngle >= gap;
+        const clearOfTotal = endAngle - entry.startAngle >= Math.max(NARRATIVE_RUNTIME_TOTAL_GAP_RAD, gap * 2);
         if (isFirst || (clearOfPrevious && clearOfTotal)) {
             ticks.push({ angle: entry.startAngle, label: formatRuntimeValue(before[index]), isFirst: isFirst || undefined });
             lastLabelledAngle = entry.startAngle;

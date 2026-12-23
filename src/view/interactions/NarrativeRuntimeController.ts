@@ -105,6 +105,25 @@ function setupRuntimeSelection(view: RadialTimelineView, svg: SVGSVGElement): vo
     const layer = svg.querySelector('.rt-runtime-overlay');
     let selected: TimelineItem[] = [];
 
+    // Both a subplot and All Scenes resolve to the same narrative time.
+    const readout = layer?.querySelector('.ert-runtime-readout');
+    const showDuration = (path: string | null, sceneId?: string | null) => {
+        if (!readout) return;
+        const index = path ? sliceIndexByPath.get(path) : undefined;
+        const slice = index === undefined ? undefined : slices[index];
+        if (!slice) {
+            readout.textContent = '';
+            return;
+        }
+        const angle = (slice.startAngle + slice.endAngle) / 2;
+        const degrees = angle * 180 / Math.PI + 90;
+        const flip = Math.sin(angle) > 0 ? 180 : 0;
+        readout.setAttribute('transform', `rotate(${degrees}) rotate(${flip} 0 ${readout.getAttribute('y')})`);
+        const number = sceneId && numberLookup.texts.get(sceneId)?.textContent?.trim();
+        const duration = slice.seconds > 0 ? formatRuntimeValue(slice.seconds) : '—';
+        readout.textContent = number ? `${number} · ${duration}` : duration;
+    };
+
     const isLocked = (encodedPath: string) => selected.some(scene => scene.path && encodeURIComponent(scene.path) === encodedPath);
 
     const showRuntimeBetween = () => {
@@ -129,9 +148,11 @@ function setupRuntimeSelection(view: RadialTimelineView, svg: SVGSVGElement): vo
         e.stopImmediatePropagation();
         svg.classList.add('rt-shift-scene-hover');
         const encodedPath = group.getAttribute('data-path');
+        const id = sceneIdOfGroup(group);
+        showDuration(encodedPath, id);
         if (!encodedPath || isLocked(encodedPath)) return;
         group.classList.add('rt-shift-hover');
-        setNumberSquareActive(sceneIdOfGroup(group), true, numberLookup);
+        setNumberSquareActive(id, true, numberLookup);
     }, { capture: true });
 
     view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointerout', (e: PointerEvent) => {
@@ -139,6 +160,7 @@ function setupRuntimeSelection(view: RadialTimelineView, svg: SVGSVGElement): vo
         if (!group) return;
         e.stopImmediatePropagation();
         svg.classList.remove('rt-shift-scene-hover');
+        showDuration(null);
         const encodedPath = group.getAttribute('data-path');
         if (!encodedPath || isLocked(encodedPath)) return;
         group.classList.remove('rt-shift-hover');

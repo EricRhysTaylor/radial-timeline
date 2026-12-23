@@ -966,13 +966,6 @@ svg[data-timetable-overlay]:not([data-mode="gossamer"]) :is([data-timetable-rece
   stroke: var(--background-primary);
   stroke-linecap: round;
 }
-/* Keep the pin shortcut inside the magnified outer ring, clear of its numbers. */
-.radial-timeline-svg[data-ert-outer-lens] ~ .ert-scene-details:not(.is-pinned) :is(.ert-reference-hint:not(.is-echo), .ert-reference-hint-backing > path:first-child) {
-  translate: 0 calc(0.1 * var(--ert-preview-radius));
-}
-.radial-timeline-svg[data-ert-outer-lens] ~ .ert-scene-details:not(.is-pinned) :is(.ert-reference-hint.is-echo, .ert-reference-hint-backing > path:last-child) {
-  translate: 0 calc(-0.1 * var(--ert-preview-radius));
-}
 .ert-reference-hint.is-echo {
   opacity: 0.68;
 }
@@ -1261,8 +1254,9 @@ a.ert-pending-source:hover {
     width: 100%;
 }
 
-/* Dense Narrative and Progress sections retain all hit areas and title paths. */
-.rt-scene-group[data-ert-detail]:not([data-ert-preview-side="lens"]) .rt-scene-title:not(.rt-selected, .rt-search-result) {
+/* Dense wheel sections retain all hit areas and title paths. */
+.radial-timeline-svg:not([data-shift-mode]) .rt-scene-title-use.ert-quiet-title:not(.rt-search-result),
+.rt-scene-group[data-ert-detail]:not([data-ert-preview-side="lens"]) .rt-scene-title:not(.rt-selected, .rt-search-result, .rt-shift-active) {
   visibility: hidden;
 }
 
@@ -1270,13 +1264,12 @@ a.ert-pending-source:hover {
   --ert-scene-line-opacity: 0.22;
 }
 
-.radial-timeline-container .rt-scene-group[data-ert-detail="overview"]:not([data-ert-preview-side="lens"]) .rt-scene-path:not(.rt-selected, .rt-search-result, .rt-scene-is-open) {
+.radial-timeline-container .rt-scene-group[data-ert-detail="overview"]:not([data-ert-preview-side="lens"]) .rt-scene-path:not(.rt-selected, .rt-search-result, .rt-scene-is-open, .rt-shift-locked) {
   stroke: none;
 }
 
 .radial-timeline-svg:not(.scene-hover, .ert-scene-spotlight, [data-shift-mode], [data-runtime-view="true"]) .rt-subplot-ring-label-text.ert-readable-ring:not(.rt-non-selected) {
   font-size: calc(var(--rt-subplot-font-size) * 0.78);
-  opacity: 0.72;
   fill: var(--ert-ring-ink);
 }
 
@@ -1309,20 +1302,29 @@ a.ert-pending-source:hover {
   translate: var(--ert-rail-x, 0px) var(--ert-rail-y, 0px);
 }
 
-.radial-timeline-svg[data-ert-density] .ert-quiet-number:not(.ert-number-in-lens) .rt-number-text:not(.rt-scene-is-open, .rt-search-result, .rt-missing-when, .rt-selected, .rt-non-selected) {
+.radial-timeline-svg[data-ert-density] .ert-quiet-number:not(.ert-number-in-lens) .rt-number-text:not(.rt-scene-is-open, .rt-search-result, .rt-missing-when, .rt-selected, .rt-non-selected, .rt-shift-active) {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   stroke: none;
   fill: var(--text-normal);
 }
 
-.radial-timeline-svg[data-ert-density] .ert-quiet-number:not(.ert-number-in-lens) .rt-number-square:not(.rt-scene-is-open, .rt-search-result, .rt-missing-when, .rt-selected, .rt-non-selected) {
+.radial-timeline-svg[data-ert-density] .ert-quiet-number:not(.ert-number-in-lens) .rt-number-square:not(.rt-scene-is-open, .rt-search-result, .rt-missing-when, .rt-selected, .rt-non-selected, .rt-shift-active) {
   fill: var(--background-primary);
   stroke: var(--background-modifier-border);
   stroke-width: 1.5px;
   rx: 5px;
 }
 
-.radial-timeline-svg[data-ert-density]:not([data-shift-mode], [data-search-active="true"]) .ert-inner-number:not(.ert-number-in-lens) :is(.rt-number-square, .rt-number-text):not(.rt-scene-is-open, .rt-search-result, .rt-missing-when, .rt-selected) {
+.radial-timeline-svg[data-ert-density]:not([data-shift-mode], [data-search-active="true"]) .ert-inner-number:not(.ert-number-in-lens) :is(.rt-number-square, .rt-number-text):not(.rt-scene-is-open, .rt-search-result, .rt-missing-when, .rt-selected, .rt-shift-active) {
   display: none;
+}
+
+/* Keep calendar labels, warnings and overlap arcs. Individual minor ticks merge at this scale. */
+.radial-timeline-svg[data-chronologue-mode="true"][data-ert-density="overview"]:not([data-shift-mode]) .rt-chronological-tick-minor {
+  display: none;
+}
+
+.radial-timeline-svg[data-ert-density="overview"]:not([data-shift-mode]) :is(.rt-chronologue-duration-ticks, .rt-runtime-arcs) .rt-duration-arc:not(.rt-duration-arc-overlap, .rt-duration-arc-unparseable) {
+  stroke-width: 3px;
 }

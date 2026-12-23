@@ -88,8 +88,10 @@ function numberRail(svg: SVGSVGElement, section: Section, segments: number): voi
 }
 
 export function setWheelDensity(svg: SVGSVGElement, segments: number): void {
-    if (!['narrative', 'progress'].includes(svg.getAttribute('data-mode') ?? '') ||
-        svg.hasAttribute('data-runtime-view') || svg.hasAttribute('data-ert-density')) return;
+    const mode = svg.getAttribute('data-mode');
+    if (!mode || !['narrative', 'progress', 'chronologue'].includes(mode) || svg.hasAttribute('data-ert-density')) return;
+    const runtime = svg.hasAttribute('data-runtime-view');
+    const chronological = mode === 'chronologue';
     const runs = new Map<string, Section>();
     let outer = -1;
     for (const group of svg.querySelectorAll<SVGGElement>('.rt-scene-group[data-item-type="Scene"]')) {
@@ -107,13 +109,13 @@ export function setWheelDensity(svg: SVGSVGElement, segments: number): void {
         if (section.sample.length < 200) section.sample += group.querySelector('.rt-scene-title')?.textContent?.trim() ?? '';
     }
     if (!runs.size) return;
-    const narrative = svg.dataset.mode === 'narrative';
+    const hasOuterBand = mode === 'narrative' || chronological;
     const levels = measureSections(svg, [...runs.values()]);
     const compact = new Set<number>();
     const overview = new Set<number>();
     const lanes = new Map<string, SVGGElement>();
     for (const [section, level] of levels) {
-        if (section.ring !== outer || !narrative) continue;
+        if (section.ring !== outer || !hasOuterBand) continue;
         if (level !== 'normal') compact.add(section.act);
         if (level === 'overview') overview.add(section.act);
     }
@@ -121,17 +123,26 @@ export function setWheelDensity(svg: SVGSVGElement, segments: number): void {
     const index = wheelIndex(svg);
     const quiet = new Set<number>();
     for (const [section, level] of levels) {
-        const allScenes = narrative && section.ring === outer;
+        const allScenes = hasOuterBand && section.ring === outer;
         const band = overview.has(section.act) || level === 'overview';
         if (!band && !compact.has(section.act) && level === 'normal') continue;
+        // With the slice borders gone, keep a thin divider between Runtime's blue rings.
+        if (runtime && band && !allScenes && !quiet.has(section.ring)) {
+            svg.querySelector('.rt-runtime-overlay')?.prepend(svg.ownerDocument.win.createSvg('circle', {
+                cls: 'ert-runtime-ring-edge', attr: { r: section.outer },
+            }));
+        }
         quiet.add(section.ring);
-        if (allScenes && band && section.outer - section.inner > 46) numberRail(svg, section, segments);
+        // Chronologue has one continuous turn, even when the book declares several acts.
+        if (!runtime && allScenes && band && section.outer - section.inner > 46) {
+            numberRail(svg, section, chronological ? 1 : segments);
+        }
         for (const group of section.groups) {
             group.dataset.ertDetail = band ? 'overview' : 'compact';
             const id = group.querySelector('.rt-scene-path')?.id;
             const copy = id && index.byId.get(id);
             if (!copy) continue;
-            if (allScenes && group.dataset.path) lanes.set(group.dataset.path, group);
+            if (!runtime && allScenes && group.dataset.path) lanes.set(group.dataset.path, group);
             const number = copy.numbers[0]?.closest('.number-square-group');
             number?.classList.add('ert-quiet-number');
             if (!allScenes && number) number.classList.add('ert-inner-number');
@@ -142,9 +153,17 @@ export function setWheelDensity(svg: SVGSVGElement, segments: number): void {
     svg.dataset.ertDensity = overview.size ? 'overview' : 'compact';
     for (const label of svg.querySelectorAll<SVGTextElement>('.rt-subplot-ring-label-text')) {
         const ring = Number(label.dataset.ring);
-        if (!quiet.has(ring) || (narrative && ring === outer)) continue;
+        if (!quiet.has(ring) || (hasOuterBand && ring === outer)) continue;
         label.style.setProperty('--ert-ring-ink', ink(label.dataset.subplotColor ?? ''));
         label.classList.add('ert-readable-ring');
+    }
+    if (chronological) {
+        // Chronologue paints titles in a separate foreground layer above its time arcs.
+        for (const title of svg.querySelectorAll<SVGUseElement>('.rt-scene-title-use')) {
+            if (index.byId.get(title.dataset.sceneId ?? '')?.group.hasAttribute('data-ert-detail')) {
+                title.classList.add('ert-quiet-title');
+            }
+        }
     }
     if (lanes.size) simplifyLanes(svg, lanes);
 }

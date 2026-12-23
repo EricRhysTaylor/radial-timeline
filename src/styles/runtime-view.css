@@ -169,3 +169,21 @@
 .radial-timeline-svg[data-runtime-view="true"] .ert-character-lane-mark {
   fill: var(--rt-color-runtime);
 }
+
+/* Duration is drawn once on the All Scenes rim for either copy of a scene. */
+.rt-runtime-tick-label.ert-runtime-readout {
+  font-size: 18px;
+  stroke-width: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ert-runtime-ring-edge {
+  fill: none;
+  stroke: var(--rt-comparison-grid);
+  stroke-width: 1px;
+  pointer-events: none;
+}
+
+.radial-timeline-svg[data-runtime-view="true"][data-ert-density] .ert-character-lane-mark {
+  display: none;
+}

@@ -770,16 +770,10 @@ export class SceneInteractionManager {
             old.covered.forEach(i => this.restoreLensMember(stretch.groups[i]));
             this.lenses.delete(stretch);
         }
-        const outer = this.outerRing ??= getOuterRingIndex(this.svg);
-        let hasOuter = false;
         for (const [stretch, member] of targets) {
             this.drawLens(stretch, member, stretch === active);
-            hasOuter ||= Number(member.getAttribute('data-ring')) === outer;
         }
-        this.svg.toggleAttribute('data-ert-outer-lens', hasOuter);
     }
-
-    private outerRing?: number;
 
     private needsSectionLens(group: Element): boolean {
         if (group.hasAttribute('data-ert-detail')) return true;
@@ -930,7 +924,6 @@ export class SceneInteractionManager {
         }
         this.lenses.clear();
         this.lensAttributes.clear();
-        this.svg.removeAttribute('data-ert-outer-lens');
     }
 
 

@@ -99,7 +99,8 @@ export function previewSection(radius: number, hub: number, right: boolean, top:
 // Lay words and key symbols on the upper rim. Measure in CSS pixels so the
 // keycap keeps its shape when a split changes the size of the wheel.
 export function previewHintArc(radius: number, right: boolean, parts: { width: number; kind: string }[]) {
-    const track = Math.max(1, radius - Math.max(13, radius * 0.065));
+    // Reserve the same track inside the number squares before and after magnification.
+    const track = Math.max(1, radius * 0.885);
     const gap = Math.max(3, Math.min(5, radius * 0.01));
     const limit = track * 0.48;
     const length = (widths: number[]) => widths.reduce((sum, width) => width ? sum + width + gap : sum, -gap);
@@ -109,7 +110,7 @@ export function previewHintArc(radius: number, right: boolean, parts: { width: n
     if (length(widths) > limit) widths = parts.map(part => part.kind === 'label' ? 0 : part.width);
     if (length(widths) > limit) widths = parts.map(part => part.kind === 'symbol' ? part.width : 0);
     const span = Math.max(0, length(widths)) / track;
-    const start = (right ? 0.36 : -0.36) - span / 2;
+    const start = (right ? 0.31 : -0.31) - span / 2;
     let angle = start;
     const angles = widths.map(width => {
         if (!width) return null;

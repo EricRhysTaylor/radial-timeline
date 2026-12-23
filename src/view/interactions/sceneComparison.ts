@@ -30,18 +30,17 @@ export function sceneIdOfGroup(group: Element): string | null {
 /** Index every scene's number square and text once per render. */
 export function buildSceneNumberLookup(svg: SVGSVGElement): SceneNumberLookup {
     const lookup: SceneNumberLookup = { squares: new Map(), texts: new Map(), titles: new Map() };
-    svg.querySelectorAll('.rt-scene-group[data-item-type="Scene"]').forEach(group => {
-        const sceneId = sceneIdOfGroup(group);
-        if (!sceneId) return;
-        const square = svg.querySelector<SVGElement>(`.rt-number-square[data-scene-id="${sceneId}"]`);
-        const text = svg.querySelector<SVGElement>(`.rt-number-text[data-scene-id="${sceneId}"]`);
-        // Chronologue paints each title above the rings through a <use>, outside
-        // the scene group, so the title lights with the scene's number square.
-        const title = svg.querySelector<SVGElement>(`.rt-scene-title-use[data-scene-id="${sceneId}"]`);
-        if (square) lookup.squares.set(sceneId, square);
-        if (text) lookup.texts.set(sceneId, text);
-        if (title) lookup.titles.set(sceneId, title);
-    });
+    // Read each layer once. Per-scene queries rescan the whole wheel thousands
+    // of times when entering Runtime or Shift on a large book.
+    const collect = (selector: string, map: Map<string, SVGElement>) => {
+        for (const node of svg.querySelectorAll<SVGElement>(selector)) {
+            const id = node.dataset.sceneId;
+            if (id && !map.has(id)) map.set(id, node);
+        }
+    };
+    collect('.rt-number-square[data-scene-id]', lookup.squares);
+    collect('.rt-number-text[data-scene-id]', lookup.texts);
+    collect('.rt-scene-title-use[data-scene-id]', lookup.titles);
     return lookup;
 }
 

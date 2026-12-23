@@ -149,7 +149,7 @@
 
 .rt-subplot-ring-label-text {
   fill: color-mix(in srgb, var(--rt-max-publish-stage-color) 72%, var(--ert-color-white));
-  opacity: .42;
+  opacity: .24;
   font-family: 'Asimovian', 'Impact', 'Arial Black', Arial, sans-serif;
   font-weight: 400;
   /* Regular weight */

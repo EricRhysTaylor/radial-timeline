@@ -47,7 +47,9 @@ import type { FrontmatterUpdate } from '../../timelineRepair/types';
 import { fileStem } from '../../utils/paths';
 import { ELAPSED_ARC_RADIUS } from '../../renderer/layout/LayoutConstants';
 import {
+    DragLabel,
     DragOverlays,
+    RingOutline,
     getOuterRingIndex,
     resolvePublishStageColorFromGroup,
     resolveSubplotColorFromGroup
@@ -89,6 +91,8 @@ interface DropTarget {
 
 export class ChronologueDragController {
     private readonly overlays: DragOverlays;
+    private readonly outline: RingOutline;
+    private readonly label: DragLabel;
     private outerRing = 0;
 
     private dragging = false;
@@ -123,6 +127,8 @@ export class ChronologueDragController {
     ) {
         // The Shift elapsed-time lane: clear of the month and date labels.
         this.overlays = new DragOverlays(svg, ELAPSED_ARC_RADIUS);
+        this.outline = new RingOutline(svg);
+        this.label = new DragLabel(svg);
     }
 
     attach(): void {
@@ -140,6 +146,7 @@ export class ChronologueDragController {
             if (this.holdTimer !== null) window.clearTimeout(this.holdTimer);
             this.holdTimer = null;
             this.stopPressListeners();
+            this.label.hide();
         });
 
         sources.forEach(group => {
@@ -250,6 +257,7 @@ export class ChronologueDragController {
         // A finger that only drifts where it pressed is not over a drop target yet.
         if (isHoldingStill()) return;
         this.setHighlight(this.findDropTarget(evt));
+        this.showWhereToDrop(this.isOverInnerRing(evt) ? { x: evt.clientX, y: evt.clientY } : null);
     }
 
     private async onPointerUp(evt: PointerEvent): Promise<void> {
@@ -308,6 +316,32 @@ export class ChronologueDragController {
         const startAngle = this.groupStartAngle(group);
         if (!Number.isFinite(startAngle)) return null;
         return { group, path, startAngle };
+    }
+
+    /** Over a scene or an empty cell of a ring that takes no drop from the outer ring. */
+    private isOverInnerRing(evt: PointerEvent): boolean {
+        const cell = this.svg.ownerDocument.elementFromPoint(evt.clientX, evt.clientY)?.closest('.rt-scene-group[data-ring], .rt-void-cell[data-ring]');
+        return !!cell && this.svg.contains(cell) && Number(cell.getAttribute('data-ring')) !== this.outerRing;
+    }
+
+    /**
+     * An inner ring takes no drop from this drag. While the pointer is over one,
+     * the outer ring is outlined and a label says what each ring is for. The
+     * subplot line shows only where scenes can be dragged between subplot rings.
+     */
+    private showWhereToDrop(pointer: { x: number; y: number } | null): void {
+        if (!pointer) {
+            this.outline.clear();
+            this.label.hide();
+            return;
+        }
+        this.outline.show(this.outerRing, this.accentColor);
+        const movesSubplots = this.svg.querySelector('.rt-scene-group[data-subplot-draggable="true"]') !== null;
+        this.label.show(
+            t('ui.chronologueDragController.dropOnOuterRing'),
+            movesSubplots ? t('ui.chronologueDragController.dragFromSubplotRing') : '',
+            pointer
+        );
     }
 
     private setHighlight(target: DropTarget | null): void {
@@ -635,6 +669,7 @@ export class ChronologueDragController {
 
         this.svg.classList.remove('rt-dragging-outer');
         this.overlays.clear();
+        this.showWhereToDrop(null);
     }
 }
 

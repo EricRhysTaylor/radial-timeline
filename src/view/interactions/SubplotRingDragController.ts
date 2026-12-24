@@ -13,7 +13,7 @@ import {
 } from '../../services/SubplotMembership';
 import { getActiveFrontmatterMappings } from '../../utils/frontmatter';
 import { sleep } from '../../utils/sleep';
-import { formatNumber } from '../../utils/svg';
+import { DragLabel, RingOutline } from './dragGeometry';
 import { membershipOfRing } from './subplotRings';
 import { t } from '../../i18n';
 import { listenOnOwnerWindow } from '../../utils/pressListeners';
@@ -66,16 +66,6 @@ type MembershipDrop = Exclude<SubplotMembershipChange, { kind: 'remove' }>;
 
 const HOLD_MS = 500;
 const MOVE_THRESHOLD_PX = 7;
-const SVG_NS = 'http://www.w3.org/2000/svg';
-
-/** A whole ring between two radii: both circles, each drawn as two half arcs. */
-export function ringOutlinePath(innerR: number, outerR: number): string {
-    const circle = (r: number): string => {
-        const x = formatNumber(r);
-        return `M ${x} 0 A ${x} ${x} 0 1 1 ${formatNumber(-r)} 0 A ${x} ${x} 0 1 1 ${x} 0 Z`;
-    };
-    return `${circle(outerR)} ${circle(innerR)}`;
-}
 
 /** "14 Scene" → "Scene 14"; "3 The Wreck" → "Scene 3 The Wreck". */
 export function describeSceneFile(basename: string): string {
@@ -102,10 +92,9 @@ export class SubplotRingDragController {
     private byTouch = false;
     private lastPointer: { x: number; y: number } | null = null;
     private target: RingTarget | null = null;
-    private outline: SVGGElement | null = null;
-    private outlinedRing: number | null = null;
+    private readonly outline: RingOutline;
+    private readonly label: DragLabel;
     private ringColors = new Map<number, string | undefined>();
-    private preview: { root: HTMLElement; action: HTMLElement; detail: HTMLElement } | null = null;
     /** Stops the current press's listeners on its own window (see listenOnOwnerWindow). */
     private endPress: (() => void) | null = null;
 
@@ -113,7 +102,10 @@ export class SubplotRingDragController {
         private readonly view: SubplotRingViewAdapter,
         private readonly svg: SVGSVGElement,
         private readonly options: SubplotRingDragOptions
-    ) {}
+    ) {
+        this.outline = new RingOutline(svg);
+        this.label = new DragLabel(svg);
+    }
 
     private membershipOf(ring: number): string | null {
         return membershipOfRing(this.svg, ring, this.options.mode);
@@ -137,7 +129,7 @@ export class SubplotRingDragController {
             if (this.holdTimer !== null) window.clearTimeout(this.holdTimer);
             this.holdTimer = null;
             this.stopPressListeners();
-            this.hidePreview();
+            this.label.hide();
             subplotDragActive = false;
         });
         for (const group of groups) {
@@ -271,7 +263,7 @@ export class SubplotRingDragController {
         const current = change ? this.readCurrent() : null;
         const after = change && current ? planSubplotMembership(current.before, change) : null;
         const destination = target && after ? target.ring : null;
-        this.showRingOutline(destination);
+        this.outline.show(destination, destination === null ? undefined : this.ringColor(destination));
         this.setSourceFill(this.ringColor(destination !== null && change?.kind === 'move' ? destination : this.sourceRing));
         // No preview when the scene's note cannot be read.
         this.updatePreview(current ? change : null, after, current?.before ?? []);
@@ -292,48 +284,6 @@ export class SubplotRingDragController {
         else this.sourceGroup.style.removeProperty('--rt-membership-color');
     }
 
-    private ringElements(ring: number): Element[] {
-        return Array.from(this.svg.querySelectorAll(`.rt-scene-group[data-ring="${ring}"], .rt-void-cell[data-ring="${ring}"]`));
-    }
-
-    /**
-     * One outline around the whole ring, laid over the rings and act spokes
-     * (under the number squares), so neighbouring rings cannot cover any edge.
-     */
-    private showRingOutline(ring: number | null): void {
-        if (ring === this.outlinedRing) return;
-        this.removeRingOutline();
-        if (ring === null) return;
-        const cells = this.ringElements(ring);
-        const innerR = Math.min(...cells.map(el => Number(el.getAttribute('data-inner-r'))));
-        const outerR = Math.max(...cells.map(el => Number(el.getAttribute('data-outer-r'))));
-        if (!Number.isFinite(innerR) || !Number.isFinite(outerR)) return;
-
-        const doc = this.svg.ownerDocument;
-        const outline = doc.createElementNS(SVG_NS, 'g');
-        outline.classList.add('rt-membership-ring-outline');
-        const color = this.ringColor(ring);
-        if (color) outline.style.setProperty('--rt-membership-color', color);
-        const geometry = ringOutlinePath(innerR, outerR);
-        for (const cls of ['rt-membership-ring-halo', 'rt-membership-ring-line']) {
-            const path = doc.createElementNS(SVG_NS, 'path');
-            path.classList.add(cls);
-            path.setAttribute('d', geometry);
-            outline.appendChild(path);
-        }
-        const squares = this.svg.querySelector('.rt-number-squares');
-        if (squares) squares.before(outline);
-        else this.svg.appendChild(outline);
-        this.outline = outline;
-        this.outlinedRing = ring;
-    }
-
-    private removeRingOutline(): void {
-        this.outline?.remove();
-        this.outline = null;
-        this.outlinedRing = null;
-    }
-
     private changeFor(ring: number, shift: boolean): MembershipDrop | null {
         const to = this.membershipOf(ring);
         if (!to || !this.sourceSubplot) return null;
@@ -347,28 +297,13 @@ export class SubplotRingDragController {
     }
 
     private updatePreview(change: MembershipDrop | null, after: string[] | null, before: string[]): void {
-        const body = this.svg.ownerDocument?.body;
-        if (!change || !body) {
-            this.hidePreview();
+        if (!change) {
+            this.label.hide();
             return;
         }
         const action = after ? describeSubplotMembershipChange(change) : t('ui.subplotRingDragController.alreadyIn', { subplot: change.to });
         const detail = after ? this.previewDetail(change, after, before) : t('ui.subplotRingDragController.noChange');
-        if (!this.preview) {
-            const root = body.createDiv({ cls: 'ert-drag-membership-preview' });
-            this.preview = {
-                root,
-                action: root.createDiv({ cls: 'ert-drag-membership-preview-action' }),
-                detail: root.createDiv({ cls: 'ert-drag-membership-preview-detail' }),
-            };
-        }
-        const { root, action: actionEl, detail: detailEl } = this.preview;
-        if (actionEl.textContent !== action) actionEl.setText(action);
-        if (detailEl.textContent !== detail) detailEl.setText(detail);
-        if (this.lastPointer) {
-            root.style.setProperty('--rt-drag-preview-x', `${this.lastPointer.x + 16}px`);
-            root.style.setProperty('--rt-drag-preview-y', `${this.lastPointer.y + 16}px`);
-        }
+        this.label.show(action, detail, this.lastPointer);
     }
 
     private previewDetail(change: MembershipDrop, after: string[], before: string[]): string {
@@ -379,11 +314,6 @@ export class SubplotRingDragController {
         return this.byTouch
             ? t('ui.subplotRingDragController.detailLetGo')
             : t('ui.subplotRingDragController.detailHoldToAdd', { subplots });
-    }
-
-    private hidePreview(): void {
-        this.preview?.root.remove();
-        this.preview = null;
     }
 
     private async finishDrop(shift: boolean): Promise<void> {
@@ -398,7 +328,7 @@ export class SubplotRingDragController {
         const itemLabel = describeSceneFile(file.basename);
         // The dialog wears the destination's colour: that is where the scene is going.
         const accent = this.ringColor(target.ring);
-        this.hidePreview();
+        this.label.hide();
 
         // Both things this drop can do. A scene already in the destination can only leave its ring.
         const drops = [this.changeFor(target.ring, false), this.changeFor(target.ring, true)].flatMap(change => {
@@ -467,8 +397,8 @@ export class SubplotRingDragController {
         if (this.holdTimer !== null) window.clearTimeout(this.holdTimer);
         this.holdTimer = null;
         this.stopPressListeners();
-        this.hidePreview();
-        this.removeRingOutline();
+        this.label.hide();
+        this.outline.clear();
         this.svg.classList.remove('rt-dragging-subplot');
         if (this.sourceGroup) {
             this.sourceGroup.classList.remove('rt-drag-source');

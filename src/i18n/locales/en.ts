@@ -3542,6 +3542,8 @@ export const en = {
             revealScheduleDesc: 'Choose when scene spokes, stage colors, and the full timeline appear.',
         },
         chronologueDragController: {
+            dropOnOuterRing: 'Drop on the outer ring to change its date',
+            dragFromSubplotRing: 'To change its subplot, drag it from its subplot ring',
             undatedNeighborNotice: 'Give "{{title}}" a When date before placing a scene next to it.',
             cannotDragUnplaced: '“{{title}}” can’t be dragged.',
             unplacedNeighborNotice: 'A scene can’t be placed next to “{{title}}”.',

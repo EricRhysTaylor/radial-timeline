@@ -37,6 +37,8 @@
   cursor: copy;
 }
 
+/* Chronologue's outer-ring drag says so over an inner ring's empty cells too. */
+.radial-timeline-svg[data-mode="chronologue"].rt-dragging-outer .rt-void-cell[data-ring],
 .radial-timeline-svg.rt-dragging-subplot .rt-void-cell[data-ring] {
   pointer-events: auto;
 }
@@ -79,13 +81,14 @@
   stroke-width: 3px;
 }
 
-/* What the drop will do, beside the pointer: "Move A → D" / "Add D". */
+/* What the drop will do, beside the pointer: "Move A → D" / "Add D", or where to drop. */
 .ert-drag-membership-preview {
   position: fixed;
   left: var(--rt-drag-preview-x, 0);
   top: var(--rt-drag-preview-y, 0);
   z-index: var(--layer-tooltip, 70);
-  max-width: 320px;
+  width: max-content;
+  max-width: min(26em, 100vw);
   padding: var(--size-2-3) var(--ert-gap-cozy);
   border-radius: var(--radius-s, 4px);
   background: var(--background-primary);

@@ -5,7 +5,8 @@ import type { SceneUpdate } from '../../services/SceneReorderService';
 import { describeSubplotMembershipChange, type SubplotMembershipChange } from '../../services/SubplotMembership';
 import { t } from '../../i18n';
 import { isDragInteractionActive, OuterRingDragController } from './OuterRingDragController';
-import { describeSceneFile, isSubplotDragActive, ringOutlinePath, SubplotRingDragController } from './SubplotRingDragController';
+import { ringOutlinePath } from './dragGeometry';
+import { describeSceneFile, isSubplotDragActive, SubplotRingDragController } from './SubplotRingDragController';
 
 // What the confirm dialog showed, what was renumbered, and which membership
 // edits were applied.

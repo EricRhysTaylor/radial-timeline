@@ -8,7 +8,7 @@ import type { TimelineItem } from '../../types';
 import { shouldFillMissingWhenSquare, type PluginRendererFacade } from '../../utils/sceneHelpers';
 import { getMostAdvancedStageColor } from '../../utils/colour';
 import { createSceneTitleInk } from '../utils/sceneTitleInk';
-import { getFillForScene, isPulseHeatmapOn } from '../utils/SceneFill';
+import { getFillForScene, sceneFillRules } from '../utils/SceneFill';
 import { wheelIndex } from './SceneDOMIndex';
 
 /**
@@ -23,12 +23,10 @@ export function updateSceneFills(
 ): boolean {
     try {
         const publishStageColors = plugin.settings.publishStageColors || {};
-        const currentMode = plugin.settings.currentMode || 'narrative';
-        const forceSubplotFillColors = currentMode === 'narrative' || currentMode === 'chronologue';
-        const pulseHeatmap = isPulseHeatmapOn(viewMode, plugin.settings);
+        const fillRules = sceneFillRules(viewMode, plugin.settings);
         const missingWhen = new Map<string, boolean>();
         
-        const titleInk = createSceneTitleInk(svg.ownerDocument, currentMode);
+        const titleInk = createSceneTitleInk(svg.ownerDocument, viewMode);
         let updated = false;
         
         const { byPath } = wheelIndex(svg);
@@ -45,18 +43,18 @@ export function updateSceneFills(
                 const subplotColorResolver = () => subplotColor;
 
                 // A status edit can change the warning even when the wedge fill stays the same.
-                if (currentMode === 'chronologue' && scene.missingWhen && arc.id) {
-                    missingWhen.set(arc.id, shouldFillMissingWhenSquare(scene, currentMode));
+                if (viewMode === 'chronologue' && scene.missingWhen && arc.id) {
+                    missingWhen.set(arc.id, shouldFillMissingWhenSquare(scene, viewMode));
                 }
                 
                 const fill = getFillForScene(
                     scene,
                     publishStageColors,
                     subplotColorResolver,
+                    fillRules.completedBySubplot,
+                    fillRules.bySubplot,
                     false,
-                    forceSubplotFillColors,
-                    false,
-                    pulseHeatmap
+                    fillRules.pulseHeatmap
                 );
                 
                 if (arc.getAttribute('fill') !== fill) {

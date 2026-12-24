@@ -110,4 +110,16 @@ describe('indexed wheel updates', () => {
         }
         expect(query.mock.calls).toEqual([['.rt-act-label'], ['.rt-act-label']]);
     });
+
+    it('fills a wheel by its own mode when another timeline was put in another mode last', () => {
+        const scenes: TimelineItem[] = [{ date: '', path: first, status: 'Todo' }, { date: '', path: other, status: 'Completed', 'Publish Stage': 'Press' }];
+        const progress = wheel();
+        updateSceneFills(progress.svg, plugin('narrative'), scenes, 'progress');
+        expect(progress.copies.map(c => c.arc.getAttribute('fill'))).toEqual(['url(#plaidTodoZero)', '#121212', 'url(#plaidTodoZero)']);
+        const narrative = wheel();
+        updateSceneFills(narrative.svg, plugin('gossamer'), scenes, 'narrative');
+        expect(narrative.copies.map(c => c.arc.getAttribute('fill'))).toEqual(['#111111', '#333333', '#eeeeee']);
+        // Gossamer titles are always light; a pale wedge in Narrative needs dark ones.
+        expect(narrative.copies[2].title.getAttribute('color')).toBe('var(--ert-color-near-black)');
+    });
 });

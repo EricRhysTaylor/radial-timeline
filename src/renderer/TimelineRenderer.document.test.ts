@@ -53,4 +53,17 @@ describe('createTimelineSVG with the Heatmap on and two timelines open', () => {
         const { svgString } = createTimelineSVG(plugin, scenes, { doc: fakeWindow(palette), viewMode });
         expect(svgString.includes(PULSE_UNGRADED_FILL)).toBe(graded);
     });
+
+    it.each(['Todo', 'Completed'])('fills a %s scene on a Progress timeline by its progress, whichever mode was chosen last', status => {
+        vi.stubGlobal('getComputedStyle', (el: { vars: Record<string, string> }) => ({ getPropertyValue: (name: string) => el.vars[name] ?? '' }));
+        vi.stubGlobal('createEl', () => ({ getContext: () => null }));
+        const fills = (currentMode: string) => {
+            const { plugin, scenes } = book({ currentMode, pulseHeatmap: true });
+            for (const scene of scenes) scene.status = status;
+            const { svgString } = createTimelineSVG(plugin, scenes, { doc: fakeWindow(palette), viewMode: 'progress' });
+            return new Set([...svgString.matchAll(/<path[^>]*class="rt-scene-path[^>]*>/g)].map(match => /fill="([^"]+)"/.exec(match[0])?.[1]));
+        };
+        const progress = status === 'Todo' ? 'url(#plaidTodoZero)' : DEFAULT_SETTINGS.publishStageColors.Zero;
+        for (const currentMode of ['progress', 'narrative', 'chronologue', 'gossamer']) expect([currentMode, ...fills(currentMode)]).toEqual([currentMode, progress]);
+    });
 });

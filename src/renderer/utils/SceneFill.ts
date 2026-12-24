@@ -4,6 +4,8 @@ import { normalizeStatus } from '../../utils/text';
 import { isOverdueDateString } from '../../utils/date';
 import { PULSE_GRADE_HEX, STATUS_COLORS, STATUS_HEX } from '../../utils/constants';
 import { getMainPlotName } from '../../utils/mainPlot';
+import type { TimelineMode } from '../../modes/ModeDefinition';
+import { modeHasAllScenesOuterRing } from '../modules/ModeRenderingHelpers';
 
 // Portable status colors are the raw hex source-of-truth (STATUS_HEX). The CSS-var form
 // (STATUS_COLORS) shares the same hex as its fallback, so timeline + APR stay locked together.
@@ -29,6 +31,18 @@ export const PULSE_UNGRADED_FILL = `var(--rt-grade-none-color, ${PULSE_GRADE_HEX
  */
 export function isPulseHeatmapOn(mode: string, settings: { pulseHeatmap?: boolean }): boolean {
     return mode === 'narrative' && settings.pulseHeatmap === true;
+}
+
+/**
+ * How a timeline colors its scenes, from its own mode. The full draw and the
+ * quick update both ask here, so they cannot color a scene differently.
+ */
+export function sceneFillRules(mode: string, settings: { pulseHeatmap?: boolean }): { bySubplot: boolean; completedBySubplot: boolean; pulseHeatmap: boolean } {
+    return {
+        bySubplot: mode === 'narrative' || mode === 'chronologue',
+        completedBySubplot: modeHasAllScenesOuterRing(mode as TimelineMode), // SAFE: a timeline's mode is always one of the registered modes
+        pulseHeatmap: isPulseHeatmapOn(mode, settings),
+    };
 }
 
 export function getFillForScene(

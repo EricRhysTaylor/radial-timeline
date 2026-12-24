@@ -9,6 +9,7 @@ import {
     readSceneCharacters,
     type SceneCharacters
 } from './CharacterLanes';
+import { renderCharacterLanes } from '../components/CharacterLanes';
 import { computeRingGeometry } from '../layout/Rings';
 import { CHARACTER_LANE_HEIGHT, CHARACTER_LANE_PADDING } from '../layout/LayoutConstants';
 
@@ -129,4 +130,16 @@ describe('character lane geometry', () => {
     it('takes no space without lanes', () => {
         expect(characterLaneBandWidth(0)).toBe(0);
     });
+});
+
+it('draws a lane mark for every scene at 1,000 scenes', () => {
+    const slice = 2 * Math.PI / 1000;
+    const svg = renderCharacterLanes({
+        entries: Array.from({ length: 1000 }, (_, i) => ({
+            scene: { path: `Book/${i + 1}.md` } as TimelineItem,
+            characters: scene(['Mara']), startAngle: i * slice, endAngle: (i + 1) * slice,
+        })),
+        characters: ['Mara'], ringInnerRadius: 420, outerRing: 5,
+    });
+    expect(svg.match(/class="ert-character-lane-mark /g)).toHaveLength(1000);
 });

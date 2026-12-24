@@ -91,6 +91,12 @@ The legend is a quick visual guide for the current mode.
 *   It includes mode-specific help for **Narrative**, **Progress**, and **Chronologue**.
 *   The right-click guidance includes **Add scene** alongside status, stage, and Pulse actions.
 
+## Touch screens
+
+On a computer with a touch screen, tap a scene to read its synopsis. Tap it again to open the note. Tap an empty part of the timeline to put the synopsis away.
+
+In [Narrative](Narrative-Mode), press and hold a scene on the outer ring, then drag it to move it.
+
 ## Timetable
 
 The [Timetable](Timetable) opens beside the wheel from its title-bar table button. It follows the active book or saga and links scene rows to the wheel’s hover highlight.
@@ -98,3 +104,9 @@ The [Timetable](Timetable) opens beside the wheel from its title-bar table butto
 ## Writing Studio
 
 Click the open-book button, first in the title bar, to read the active book as one continuous text. See [Writing Studio](Writing-Studio).
+
+## Long books
+
+When a book has more scenes than its numbers have room for, the timeline shows round numbers only: every 10th at 300 scenes, every 20th at 1,000. Each scene keeps a small mark in its [Pulse](AI-Pulse-Analysis) grade color.
+
+Point at a scene to see its number. Scenes you have open, and scenes a search finds, show theirs too.

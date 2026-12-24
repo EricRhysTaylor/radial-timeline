@@ -171,3 +171,44 @@ describe('renderNumberSquares — grade fill, Missing When and size', () => {
         expect(Math.min(...heights)).toBeGreaterThanOrEqual(18);
     });
 });
+
+describe('renderNumberSquares — a crowded book', () => {
+    function render(count: number) {
+        const plugin = makePlugin({ subplotAlignment: 'fill' });
+        const scenes = Array.from({ length: count }, (_, i) => scene(i + 1, i % 2 ? 'Voyage' : 'Main Plot'));
+        const values = computeCacheableValues(plugin as never, scenes, { ownSubplotColors: new Map() });
+        return renderNumberSquares({
+            plugin: plugin as never,
+            scenes,
+            scenesByActAndSubplot: values.scenesByActAndSubplot,
+            masterSubplotOrder: values.masterSubplotOrder,
+            ringStartRadii: values.ringStartRadii,
+            ringWidths: values.ringWidths,
+            sceneGrades: new Map<string, string>(),
+            sceneNumbersMap: new Map<string, SceneNumberInfo>(),
+            numberSquareVisualResolver: null,
+            shouldApplyNumberSquareColors: false,
+        });
+    }
+    const squares = (svg: string) => Array.from(svg.matchAll(/<rect[^>]*class="(rt-number-square[^"]*)"[^>]*>/g), m => m[1]);
+    const marks = (svg: string) => Array.from(svg.matchAll(/class="ert-scene-mark[ "]/g));
+
+    it('gives every scene a mark on each of its rings and hides most numbers without removing them', () => {
+        const svg = render(1000);
+        const all = squares(svg);
+        expect(all).toHaveLength(1500);
+        expect(marks(svg)).toHaveLength(1500);
+        const shown = all.filter(classes => !classes.includes('ert-number-thinned'));
+        expect(shown.length).toBeGreaterThan(10);
+        expect(shown.length).toBeLessThan(150);
+        // Hidden squares are drawn last, so one that shows on hover sits on top.
+        expect(all.slice(0, shown.length)).toEqual(shown);
+    });
+
+    it('draws an ordinary book with every number and no marks', () => {
+        const svg = render(61);
+        expect(squares(svg)).toHaveLength(91);
+        expect(svg).not.toContain('ert-number-thinned');
+        expect(svg).not.toContain('ert-scene-marks');
+    });
+});

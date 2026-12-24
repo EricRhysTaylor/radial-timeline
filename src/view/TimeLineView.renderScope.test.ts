@@ -420,11 +420,15 @@ it('traces the hovered scene in Progress, Narrative and Chronologue, and traces 
         setMode(view, mode);
         const group = sceneWedge('first.md');
         const outlines: unknown[] = [];
+        const edges = new Set<unknown>();
         const layer = { insertBefore: (outline: unknown) => outlines.push(outline), querySelector: () => null };
         const win = {
             requestAnimationFrame: vi.fn(() => 1),
             cancelAnimationFrame: vi.fn(),
-            createSvg: () => ({ classList: { add: vi.fn() }, setAttribute: vi.fn(), appendChild: vi.fn(), remove: vi.fn() })
+            createSvg: () => {
+                const el = { classList: { add: vi.fn() }, setAttribute: vi.fn(), appendChild: (edge: unknown) => edges.add(edge), remove: () => edges.delete(el) };
+                return el;
+            }
         };
         const svg = {
             getAttribute: () => null,
@@ -437,10 +441,13 @@ it('traces the hovered scene in Progress, Narrative and Chronologue, and traces 
         Object.assign(view.plugin.settings, { enableSceneTitleAutoExpand: false });
         const manager = new SceneInteractionManager(view, svg, 3);
         manager.onSceneHover(group, 'scene-1');
-        expect(outlines).toHaveLength(traced ? 1 : 0);
+        expect(edges.size).toBe(traced ? 1 : 0);
         manager.onSceneLeave();
+        expect(edges.size).toBe(0);
         view.sceneDetails.onPinStateChange?.('unpinned', group);
-        expect(outlines).toHaveLength((traced ? 1 : 0) + (relit ? 1 : 0));
+        expect(edges.size).toBe(relit ? 1 : 0);
+        // One group for the life of the wheel: adding or removing it restyles every layer drawn after it.
+        expect(outlines).toHaveLength(traced ? 1 : 0);
         view.unload();
     }
 });
@@ -536,8 +543,9 @@ it("draws the hovered scene's edges on Chronologue's backdrop band above the ban
     expect(d).toContain('M 497 0');
 
     manager.onSceneLeave();
-    expect(inLayer[0].removed).toBe(true);
-    expect(copy.removed).toBe(true);
+    expect(inLayer[0].children.every(edge => edge.removed)).toBe(true);
+    expect(copy.children.slice(1).every(edge => edge.removed)).toBe(true);
+    expect([inLayer[0].removed, copy.removed]).toEqual([false, false]);
     view.unload();
 });
 
@@ -555,7 +563,7 @@ it("draws the hovered scene's edges on Narrative's character-lane band above the
     expect(d).toContain('M 637.83 0');
 
     manager.onSceneLeave();
-    expect(copy.removed).toBe(true);
+    expect(copy.children.slice(1).every(edge => edge.removed)).toBe(true);
     view.unload();
 });
 
@@ -638,10 +646,9 @@ it('with a scene pinned, hovering another mutes the rest and keeps the pinned on
             classList: { add: vi.fn(), remove: vi.fn() },
             querySelector: () => null,
             querySelectorAll: (selector: string) => {
-                const path = selector.match(/^\[data-path="(.+)"\]$/)?.[1];
-                if (path) return scenes.filter(s => s.group.getAttribute('data-path') === path).map(s => s.group);
+                if (selector === '.rt-scene-group[data-path]') return scenes.map(s => s.group);
                 if (selector.startsWith('.rt-scene-title-use')) return scenes.map(s => s.copy);
-                return selector.includes('.rt-scene-path') ? scenes.map(s => s.wedge) : [];
+                return selector.includes('.rt-scene-path') ? scenes.flatMap(s => [s.wedge, s.title]) : [];
             },
             getElementById: (id: string) => scenes.find(s => s.title.id === id)?.title ?? null,
             ownerDocument: { defaultView: win, win }
@@ -655,6 +662,15 @@ it('with a scene pinned, hovering another mutes the rest and keeps the pinned on
         expect(pinned.wedge.classList.contains('rt-non-selected')).toBe(!hovers);
         // The copy Chronologue paints carries the selected mark, so its title turns bold.
         expect(hovered.copy.classList.contains('rt-selected')).toBe(mode === 'chronologue');
+        // Straight to another scene: only what differs changes, and nothing stays lit behind.
+        if (hovers) {
+            manager.onSceneHover(other.group, 'scene-3');
+            expect([hovered, other].map(s => [s.wedge.classList.contains('rt-selected'), s.wedge.classList.contains('rt-non-selected')]))
+                .toEqual([[false, true], [true, false]]);
+            expect(hovered.title.classList.contains('rt-selected')).toBe(false);
+            manager.onSceneHover(hovered.group, 'scene-2');
+            expect(other.wedge.classList.contains('rt-non-selected')).toBe(true);
+        }
         // The arrow keys move the pin: the new pinned scene lights, the old one mutes.
         if (hovers) {
             view.sceneDetails.pinned = { path: 'third.md' } as TFile;

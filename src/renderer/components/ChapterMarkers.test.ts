@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import { renderNarrativeChapterMarkers } from './ChapterMarkers';
+
+/** `count` chapters spread evenly round the wheel, with a part at the top if asked. */
+function badges(count: number, parts: number[] = []) {
+    const scenes = Array.from({ length: count }, (_, i) => `Book/${i + 1}.md`);
+    const svg = renderNarrativeChapterMarkers({
+        markers: scenes.map((path, i) => ({ title: `Chapter ${i + 1}`, resolvedScenePath: path })) as never, // SAFE: only these fields are read
+        boundaryGeometryByScenePath: new Map(scenes.map((path, i) => [path, { startAngle: i * 2 * Math.PI / count, outerR: 750 }])),
+        partMarkers: parts.map(startAngle => ({ startAngle, tooltip: 'Part One' })),
+    });
+    const places = Array.from(svg.matchAll(/ert-chapter-marker rt[^>]*translate\(([-\d.]+), ([-\d.]+)\)/g), m => [Number(m[1]), Number(m[2])]);
+    return { svg, places };
+}
+
+describe('chapter badges on a crowded wheel', () => {
+    it('keeps every badge when they have room', () => {
+        expect(badges(72).places).toHaveLength(72);
+    });
+
+    it('keeps badges from overlapping, and every chapter name in a tooltip', () => {
+        const { svg, places } = badges(1000);
+        expect(places.length).toBeGreaterThan(200);
+        expect(places.length).toBeLessThan(330);
+        // The badges are upright 16px squares.
+        places.forEach(([x, y], i) => places.slice(i + 1).forEach(([nx, ny]) => {
+            expect(Math.max(Math.abs(nx - x), Math.abs(ny - y))).toBeGreaterThan(15.9);
+        }));
+        for (let i = 1; i <= 1000; i++) expect(svg).toMatch(new RegExp(`Chapter: Chapter ${i}(?!\\d)`));
+    });
+
+    it('never drops a part for a chapter beside it', () => {
+        const { svg } = badges(1000, [0.001]);
+        expect(svg).toContain('>P<');
+        expect(svg).toContain('Part One');
+    });
+});

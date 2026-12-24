@@ -149,7 +149,7 @@ For sci-fi and fantasy authors, Chronologue mode includes a **Planetary Time** s
     *   **Epoch Offset**: Shift the start date of your calendar relative to Earth's Unix Epoch (1970-01-01).
     *   **Custom Labels**: Define custom names for months and days of the week.
 *   **Synopsis Hover**: With the Alt overlay off, hover over a scene: its synopsis shows the date converted to your active planetary profile, with the month named in full.
-*   **Planet time**: Use the command palette (`Cmd + P` on Mac, `Ctrl + P` on Windows/Linux) and search for **"Radial timeline: Planetary time calculator"**. It shows the book's scenes on Earth's bar and the world's bar, and one day at a cursor you drag, with every time zone the book uses. Its converter turns an Earth date into the world's date, or back. See [Planetary time calculator](Commands#planetary-time-calculator).
+*   **Planet time**: Use the command palette (`Cmd + P` on Mac, `Ctrl + P` on Windows/Linux) and search for **"Radial Timeline: Planetary time calculator"**. It shows the book's scenes on Earth's bar and the world's bar, and one day at a cursor you drag, with every time zone the book uses. Its converter turns an Earth date into the world's date, or back. See [Planetary time calculator](Commands#planetary-time-calculator).
 *   **Alt overlay**: Press `Alt` to enter the planetary wireframe for your active local time profile. The rim reads in planetary dates; hovering a scene lights it without a synopsis, and clicking two scenes measures the time between them in local units.
 *   **Alt + Shift**: This mirrors the standard Shift sub-mode in red, so you can compare elapsed time and discontinuities in local planetary time.
 *   **Active profile**: The selected profile in Settings controls which calendar is used for hover and conversion outputs.
@@ -175,7 +175,7 @@ Chronologue mode offers two ways to layer contextual information behind your sce
 ### Backdrop Notes
 Backdrop notes visualize major contextual events — historical wars, planetary alignments, or seasonal changes — that drive your plot but aren't specific scenes.
 
-*   **Create**: Use **Radial timeline: Note create** and choose **Story world** → **Backdrop** to generate a file with start/end times.
+*   **Create**: Use **Radial Timeline: Note create** and choose **Story world** → **Backdrop** to generate a file with start/end times.
 *   **Visualize**: These appear as a dedicated ring in Chronologue mode, grounding your scenes in their temporal context.
 *   **Overlaps**: Two backdrops may overlap partially, shown with a visual plaid pattern.
 

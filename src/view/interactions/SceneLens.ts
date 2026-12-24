@@ -6,13 +6,18 @@
 
 /**
  * The hover lens for a crowded ring (Eric, 2026-12-23: "an effect like the
- * macOS app dock"). Pausing on a scene opens a stretch of the ring around it:
- * the scene takes its title's width and its neighbours grow wide enough to
- * point at. The stretch lies over the scenes it covers; the rest of the ring
- * never moves, so a hover redraws a few dozen scenes, not the whole act.
+ * macOS app dock", then "sets of 5 adjacent scenes, in a bell curve").
  *
- * Moving inside the stretch hands the title's width to the next scene. Scenes
- * ahead of the pointer keep their places, so it lands on the one aimed at.
+ * Pausing on a scene opens it with two neighbours on each side: the scene is
+ * widest, the pair beside it narrower, the outer pair narrower again. The five
+ * lie over the scenes they cover, so a hover redraws a few dozen scenes and the
+ * rest of the ring never moves.
+ *
+ * On the way to a neighbour, the edge ahead of the pointer keeps its place and
+ * the set forms again around the new scene. So the pointer lands on the scene
+ * aimed at, and there is always a next one to aim at. The set runs across act
+ * lines, but the book's two ends are walls: a set presses its scenes together
+ * against one, and a pointer that reaches the wall is on the first or last scene.
  */
 
 export interface LensItem {
@@ -20,83 +25,91 @@ export interface LensItem {
     endAngle: number;
 }
 
-export interface SceneLens {
-    /** First and last opened scene, as indexes into the ring's items. */
-    first: number;
-    last: number;
-    start: number;
-    end: number;
-    /** A neighbour's width before and after the scene the lens opened on. */
-    widthBefore: number;
-    widthAfter: number;
-    origin: number;
-    /** It covers the places its scenes left. Opened too far from them, it would leave a hole. */
-    coversItsScenes: boolean;
+/** A redrawn scene. `opened`: part of the lens. Otherwise what the lens leaves of a scene at its end. */
+export interface LensSlice extends LensItem {
+    opened: boolean;
 }
 
-/** Opened neighbours on each side. */
-export const LENS_NEIGHBOURS = 6;
-/** A neighbour's width in wheel units: a three-digit number square with room around it. */
-export const LENS_NEIGHBOUR_PX = 30;
-/** Of the room left before an act's edge, the share its last scenes may take. */
-const EDGE_SHARE = 0.7;
+/** The scenes to redraw, by index; null hides a scene the lens covers. */
+export type LensLayout = Map<number, LensSlice | null>;
+
+/** In wheel units, at the middle of the ring. The hovered scene is at least FOCUS wide. */
+export const LENS_FOCUS_PX = 170;
+export const LENS_BELL_PX = [125, 85];
+/** Room for a three-digit number, the least a scene needs to be read and pointed at. */
+const ROOMY_PX = 30;
+/** Resting this near the book's first or last edge opens on the first or last scene. */
+export const LENS_END_PX = 45;
+/** With a set open, the pointer comes this near the edge to be on the first or last scene. */
+export const LENS_WALL_PX = 15;
+/** The least of the hovered scene on either side of the pointer when a set opens beside a wall. */
+const GRIP_PX = 12;
+
+const EPSILON = 1e-9;
 
 /** Scenes too thin to point at once one of them takes its title's width. */
 export function needsLens(items: LensItem[], radius: number): boolean {
     if (items.length < 2) return false;
     const span = items[items.length - 1].endAngle - items[0].startAngle;
-    return span * radius / items.length < LENS_NEIGHBOUR_PX;
+    return span * radius / items.length < ROOMY_PX;
 }
 
-export function openLens(items: LensItem[], hovered: number, pointer: number, titleSize: number, neighbourSize: number): SceneLens {
-    const actStart = items[0].startAngle;
-    const actEnd = items[items.length - 1].endAngle;
-    const first = Math.max(0, hovered - LENS_NEIGHBOURS);
-    const last = Math.min(items.length - 1, hovered + LENS_NEIGHBOURS);
-    const before = hovered - first;
-    const after = last - hovered;
-    // The hovered scene has to stay under the pointer, so near an act's edge its neighbours take what is left.
-    const fit = (count: number, room: number) => count ? Math.min(neighbourSize, Math.max(0, room) * EDGE_SHARE / count) : 0;
-    const widthBefore = fit(before, pointer - actStart);
-    const widthAfter = fit(after, actEnd - pointer);
-    const lowest = actStart + widthBefore * before;
-    const highest = actEnd - widthAfter * after;
-    let from = Math.max(lowest, pointer - titleSize / 2);
-    const to = Math.min(highest, from + titleSize);
-    from = Math.max(lowest, Math.min(from, to - titleSize));
-
-    // Whole scenes only: the lens ends where a scene it leaves alone begins.
-    const start = from - widthBefore * before;
-    const end = to + widthAfter * after;
-    const under = items.filter(item => item.endAngle > start && item.startAngle < end);
-    return {
-        first, last, widthBefore, widthAfter, origin: hovered,
-        coversItsScenes: start <= items[first].startAngle + 1e-9 && end >= items[last].endAngle - 1e-9,
-        start: Math.min(start, items[first].startAngle, under[0]?.startAngle ?? start),
-        end: Math.max(end, items[last].endAngle, under[under.length - 1]?.endAngle ?? end),
-    };
+/** The book's first or last scene when the pointer is at its edge, otherwise the hovered one. */
+export function lensFocus(items: LensItem[], hovered: number, pointer: number, reach: number): number {
+    if (items[items.length - 1].endAngle - pointer < reach) return items.length - 1;
+    if (pointer - items[0].startAngle < reach) return 0;
+    return hovered;
 }
 
-/** Where each opened scene sits while `hovered` has the title's width. */
-export function lensLayout(lens: SceneLens, hovered: number): LensItem[] {
-    const width = (i: number) => i < lens.origin ? lens.widthBefore : i > lens.origin ? lens.widthAfter
-        : Math.max(lens.widthBefore, lens.widthAfter);
-    const layout: LensItem[] = [];
-    let at = lens.start;
-    for (let i = lens.first; i < hovered; i++) {
-        layout[i - lens.first] = { startAngle: at, endAngle: at + width(i) };
-        at += width(i);
+/** Around the pointer, aside from a wall to leave its neighbours room. The first and last scenes lie against theirs. */
+export function openingSpan(items: LensItem[], focus: number, pointer: number, width: number, radius: number): LensItem {
+    const start = items[0].startAngle;
+    const end = items[items.length - 1].endAngle;
+    if (focus === items.length - 1) return { startAngle: end - width, endAngle: end };
+    if (focus === 0) return { startAngle: start, endAngle: start + width };
+    const beside = LENS_BELL_PX.reduce((sum, px) => sum + px, 0) / radius;
+    const grip = GRIP_PX / radius;
+    let from = pointer - width / 2;
+    from = Math.max(from, Math.min(pointer - grip, start + beside));
+    from = Math.min(from, Math.max(pointer + grip, end - beside) - width);
+    return { startAngle: from, endAngle: from + width };
+}
+
+/** The scene the pointer has just entered: its far edge stays, and it grows back over the pointer. */
+export function walkingSpan(from: number, to: number, drawn: LensItem, width: number): LensItem {
+    const size = Math.max(width, drawn.endAngle - drawn.startAngle);
+    return to > from
+        ? { startAngle: drawn.endAngle - size, endAngle: drawn.endAngle }
+        : { startAngle: drawn.startAngle, endAngle: drawn.startAngle + size };
+}
+
+/** Lays the set around the focus. */
+export function lensLayout(items: LensItem[], focus: number, span: LensItem, radius: number): LensLayout {
+    const layout: LensLayout = new Map([[focus, { ...span, opened: true }]]);
+    let { startAngle: start, endAngle: end } = span;
+    for (const dir of [-1, 1]) {
+        const beside = LENS_BELL_PX
+            .map((px, step) => ({ i: focus + dir * (step + 1), px }))
+            .filter(({ i }) => i >= 0 && i < items.length)
+            .map(({ i, px }) => ({ i, width: Math.max(px / radius, items[i].endAngle - items[i].startAngle) }));
+        const room = dir === 1 ? items[items.length - 1].endAngle - end : start - items[0].startAngle;
+        if (room <= EPSILON) continue;
+        const scale = Math.min(1, room / beside.reduce((sum, { width }) => sum + width, 0));
+        for (const { i, width } of beside) {
+            const size = width * scale;
+            layout.set(i, dir === 1
+                ? { startAngle: end, endAngle: end + size, opened: true }
+                : { startAngle: start - size, endAngle: start, opened: true });
+            if (dir === 1) end += size;
+            else start -= size;
+        }
     }
-    let back = lens.end;
-    for (let i = lens.last; i > hovered; i--) {
-        layout[i - lens.first] = { startAngle: back - width(i), endAngle: back };
-        back -= width(i);
-    }
-    layout[hovered - lens.first] = { startAngle: at, endAngle: back };
+
+    items.forEach(({ startAngle, endAngle }, i) => {
+        if (layout.has(i) || endAngle <= start + EPSILON || startAngle >= end - EPSILON) return;
+        if (startAngle < start - EPSILON) layout.set(i, { startAngle, endAngle: start, opened: false });
+        else if (endAngle > end + EPSILON) layout.set(i, { startAngle: end, endAngle, opened: false });
+        else layout.set(i, null);
+    });
     return layout;
-}
-
-/** The pointer walked near the lens's end and the ring goes on: open it again around the scene it is on. */
-export function shouldRecentre(lens: SceneLens, hovered: number, count: number): boolean {
-    return (hovered - lens.first < 3 && lens.first > 0) || (lens.last - hovered < 3 && lens.last < count - 1);
 }

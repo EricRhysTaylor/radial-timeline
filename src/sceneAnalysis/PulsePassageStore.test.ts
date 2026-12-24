@@ -66,6 +66,14 @@ describe('Pulse passage sidecars', () => {
         expect((await f.store.scanBook(() => false)).saved).toHaveLength(0);
         expect(f.json()).toHaveLength(0);
     });
+    it('verifies a run saved beside the author\'s words under an older name', async () => {
+        const f = fixture();
+        f.raw.set(f.current, f.raw.get(f.current)!.replace('Pulse Update:', 'Review Update: Sam read it\nPulse Update:'));
+        await f.run();
+        const saved = await f.read();
+        expect(saved.files.next).toBe(f.next);
+        expect(saved.analysisModel).toBe('Test');
+    });
     it('persists the linking model separately without modifying the old Pulse', async () => {
         const f = fixture();
         const raw = f.raw.get(f.current);

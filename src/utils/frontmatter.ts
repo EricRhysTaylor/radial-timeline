@@ -7,6 +7,7 @@ import type { RadialTimelineSettings } from '../types/settings';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
 import { getBaseKeys } from './yamlTemplateNormalize';
 import { isNarrationValue } from './pov';
+import { pulseUpdateKeyOf } from './pulseUpdate';
 
 export interface CanonicalAliasConflict {
   canonicalKey: string;
@@ -192,9 +193,7 @@ export function authorKeyFromMappings(canonical: string, mappings: Record<string
 
 /** The raw property a note uses for a canonical key (any letter case, alias or mapped name), if it has one. */
 export function authoredKeyOf(fm: Record<string, unknown>, canonicalKey: string, mappings?: Record<string, string>): string | undefined {
-  const keys = Object.fromEntries(Object.keys(fm).map(key => [key, key]));
-  const key = normalizeFrontmatterKeys(keys, mappings)[canonicalKey];
-  return typeof key === 'string' ? key : undefined;
+  return canonicalKeysOf(fm, mappings).get(canonicalKey);
 }
 
 /** The same raw property the scene reader maps to When, or the mapped When key for a new property. */
@@ -250,6 +249,25 @@ export function findCanonicalAliasConflicts(fm: Record<string, unknown>, customM
 }
 
 /**
+ * Each canonical name a note has, with the raw property that holds it. When
+ * several properties share a canonical name, the first one in the note counts.
+ * Pulse Update has its own rule (pulseUpdateKeyOf): an older name that holds
+ * the author's words is not Pulse Update, and keeps its own name here.
+ */
+function canonicalKeysOf(fm: Record<string, unknown>, customMappings?: Record<string, string>): Map<string, string> {
+  const keyMappings = buildFrontmatterKeyMappings(customMappings);
+  const canonicalOf = (key: string) => keyMappings[key.toLowerCase().replace(/[\s_-]/g, '')] || key;
+  const pulseKeys = Object.keys(fm).filter(key => canonicalOf(key) === 'Pulse Update');
+  const pulseKey = pulseUpdateKeyOf(fm, pulseKeys);
+  const found = new Map<string, string>();
+  for (const key of Object.keys(fm)) {
+    const canonical = pulseKeys.includes(key) ? (key === pulseKey ? 'Pulse Update' : key) : canonicalOf(key);
+    if (!found.has(canonical)) found.set(canonical, key);
+  }
+  return found;
+}
+
+/**
  * Normalize frontmatter keys to canonical case-insensitive format.
  * This allows users to write keys in any case (e.g., "class", "Class", "CLASS")
  * and the code will find them under the canonical name.
@@ -266,24 +284,7 @@ export function findCanonicalAliasConflicts(fm: Record<string, unknown>, customM
  * @param customMappings - Optional user-defined mappings (User Key -> Canonical Key)
  */
 export function normalizeFrontmatterKeys(fm: Record<string, unknown>, customMappings?: Record<string, string>): Record<string, unknown> {
-  const normalized: Record<string, unknown> = {};
-  const keyMappings = buildFrontmatterKeyMappings(customMappings);
-
-  // Process each key in the original frontmatter
-  for (const [key, value] of Object.entries(fm)) {
-    // Normalize to lowercase, remove spaces and special chars for lookup
-    const normalizedKey = key.toLowerCase().replace(/[\s_-]/g, '');
-
-    // Find canonical name or keep original if not in mapping
-    const canonicalKey = keyMappings[normalizedKey] || key;
-
-    // If canonical key already exists, prefer the first occurrence
-    if (!(canonicalKey in normalized)) {
-      normalized[canonicalKey] = value;
-    }
-  }
-
-  return normalized;
+  return Object.fromEntries([...canonicalKeysOf(fm, customMappings)].map(([canonical, key]) => [canonical, fm[key]]));
 }
 
 /**

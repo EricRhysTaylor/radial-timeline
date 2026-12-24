@@ -4,9 +4,11 @@ import type RadialTimelinePlugin from '../main';
 import {
     clearPulseUpdated,
     hasBeenProcessedForBeats,
-    isPulseStamp,
+    getPulseUpdateFlag,
     recordPulseUpdated
 } from './data';
+import { isPulseStamp, pulseStamp } from '../utils/pulseUpdate';
+import { normalizeFrontmatterKeys } from '../utils/frontmatter';
 import { updateSceneAnalysis } from './FileUpdater';
 import { purgePulseFields } from './Maintenance';
 
@@ -82,6 +84,28 @@ describe('saving a Pulse', () => {
         expect(isPulseStamp(frontmatter['Pulse Update'])).toBe(true);
     });
 
+    it('reads the stamp and a later flag, not the author\'s words under an older name', async () => {
+        // The author's property comes first in the note, as it does once a run adds Pulse Update.
+        const frontmatter: Record<string, unknown> = { 'Review Update': 'Sam read it, fix the ending', 'Beats Update': 'Yes' };
+        const { plugin, file } = setup(frontmatter);
+        expect(getPulseUpdateFlag(normalizeFrontmatterKeys(frontmatter))).toBe('Yes');
+        await updateSceneAnalysis({} as Vault, file, lines, plugin, 'Opus');
+        expect(getPulseUpdateFlag(normalizeFrontmatterKeys(frontmatter))).toBe(frontmatter['Pulse Update']);
+        // Flag Triplet Pulse writes this.
+        frontmatter['Pulse Update'] = 'Yes';
+        const normalized = normalizeFrontmatterKeys(frontmatter);
+        expect(normalized['Pulse Update']).toBe('Yes');
+        expect(getPulseUpdateFlag(normalized)).toBe('Yes');
+        expect(normalized['Review Update']).toBe('Sam read it, fix the ending');
+    });
+
+    it('never reads words under an older name as Pulse Update', () => {
+        const normalized = normalizeFrontmatterKeys({ 'beats_update': 'Redo by Friday' });
+        expect(normalized).toEqual({ 'beats_update': 'Redo by Friday' });
+        expect(getPulseUpdateFlag(normalized)).toBeUndefined();
+        expect(normalizeFrontmatterKeys({ 'beats_update': 'Yes' })).toEqual({ 'Pulse Update': 'Yes' });
+    });
+
     it('still replaces an old flag under its old name', async () => {
         const frontmatter: Record<string, unknown> = { 'Beats Update': 'Yes', 'Review Update': null };
         const { plugin, file } = setup(frontmatter);
@@ -123,16 +147,19 @@ describe('purging a scene\'s Pulse', () => {
         expect(frontmatter).toEqual({ 'Pulse Update': flag });
     });
 
-    it.each(['Redo by Friday', 'Rewritten by Sam in 2026', 'Read by Ana at 9:30', 'Moved 12.12.2026 by Sam', '2026-12-12 10:30 second rewrite by Sam'])('leaves the author\'s own words (%s)', words => {
+    it.each(['Redo by Friday', 'Rewritten by Sam in 2026', 'Read by Ana at 9:30', 'Moved 12.12.2026 by Sam', '2026-12-12 10:30 second rewrite by Sam', 'Revised 2026-12-12 10:30 by Sam', '2026-12-12 10:30 by Sam', 'Revised Dec 12, 2026, 9:00 AM by Sam', 'Dec 12, 2026, 9:00 AM, read by Sam', 'Dec 12, 2026, 9:00 AM by Claude Opus 5.6 API, redo the end', 'Dec 12, 2026, 9:00 AM by Claude Opus 5.6 API but redo'])('leaves the author\'s own words (%s)', words => {
         const frontmatter: Record<string, unknown> = { 'Pulse Update': words, 'Review Update': words, currentSceneAnalysis: ['b'] };
         expect(purgePulseFields(frontmatter)).toBe(true);
         expect(frontmatter).toEqual({ 'Pulse Update': words, 'Review Update': words });
     });
 
-    it.each(['en-US', 'en-GB', 'fr', 'fr-CA', 'de', 'es', 'pt-BR', 'it', 'da', 'bg', 'cs', 'pl', 'ru', 'uk', 'tr', 'ja', 'zh-CN', 'zh-TW', 'ko', 'th', 'vi', 'hi', 'ar-EG', 'fa', 'he'])('knows the stamp a run writes in %s', locale => {
-        for (const at of [noon, new Date(2026, 4, 3, 9, 5)]) {
-            const date = at.toLocaleString(locale, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
-            expect(isPulseStamp(`${date} by Opus`), date).toBe(true);
+    it.each(['en-US', 'en-GB', 'fr', 'fr-CA', 'de', 'es', 'es-MX', 'pt-BR', 'it', 'fi', 'da', 'bg', 'cs', 'pl', 'ru', 'uk', 'tr', 'ja', 'zh-CN', 'zh-TW', 'ko', 'th', 'vi', 'hi', 'ar-EG', 'fa', 'he'])('knows the stamp a run writes in %s', locale => {
+        for (let month = 0; month < 12; month++) for (const [day, hour] of [[1, 0], [9, 7], [30, 12], [18, 13], [27, 23]]) {
+            for (const model of ['Opus', 'Claude Opus 5.6 API', 'Local model qwen3:80b', 'GPT-6 (snapshot) API', null]) {
+                const stamp = pulseStamp(new Date(2026, month, day, hour, 45), model, locale);
+                expect(isPulseStamp(stamp), stamp).toBe(true);
+                expect(isPulseStamp(`Revised ${stamp}`), stamp).toBe(false);
+            }
         }
     });
 

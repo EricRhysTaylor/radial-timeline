@@ -9,6 +9,7 @@ import { getFrontMatterInfo, parseYaml, type Vault, type TFile } from 'obsidian'
 import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
 import { cleanEvidenceBody } from '../inquiry/utils/evidenceCleaning';
 import { normalizeBooleanValue } from '../utils/sceneHelpers';
+import { pulseUpdateKeyOf } from '../utils/pulseUpdate';
 import type RadialTimelinePlugin from '../main';
 import type { ProcessingMode } from '../modals/SceneAnalysisProcessingModal';
 import type { SceneData } from './types';
@@ -84,50 +85,10 @@ export function getSubplotNamesFromFM(fm: Record<string, unknown>): string[] {
     return [];
 }
 
-/** Every spelling of the Pulse Update property a scene note may carry, current name first. */
-export const PULSE_UPDATE_KEYS = [
-    'Pulse Update',
-    'PulseUpdate',
-    'pulseupdate',
-    'Beats Update',
-    'BeatsUpdate',
-    'beatsupdate',
-    'Review Update',
-    'ReviewUpdate',
-    'reviewupdate'
-];
-
+/** The note's Pulse Update value: its flag or its stamp. */
 export function getPulseUpdateFlag(fm: Record<string, unknown> | undefined): unknown {
-    if (!fm) return undefined;
-    for (const key of PULSE_UPDATE_KEYS) {
-        if (Object.prototype.hasOwnProperty.call(fm, key)) {
-            return (fm)[key];
-        }
-    }
-    return undefined;
-}
-
-/**
- * The stamp a finished run leaves in Pulse Update, "<date and time> by <model>",
- * as opposed to the author's flag or words. The date is in the author's
- * language, so this checks its parts: a four-digit year, a clock time, and no
- * more than one word (the month). "Redo by Friday" is the author's. In doubt
- * it is the author's: a stamp left behind does no harm, lost words do.
- */
-export function isPulseStamp(value: unknown): boolean {
-    if (typeof value !== 'string') return false;
-    const by = value.indexOf(' by ');
-    if (by < 0) return false;
-    const date = value.slice(0, by);
-    const year = /(?<!\p{Nd})\p{Nd}{4}(?!\p{Nd})/u;
-    const clock = /(?<!\p{Nd}|\p{Nd}\.)\p{Nd}{1,2}\s?[:.h]\s?\p{Nd}{2}(?!\.?\p{Nd})/u;
-    return year.test(date) && clock.test(date) && (date.match(/\p{Script=Latin}{3,}/gu) ?? []).length <= 1;
-}
-
-/** Whether a Pulse Update value is a flag or a stamp (or empty), so replacing it loses none of the author's words. */
-export function isPulseFlagOrStamp(value: unknown): boolean {
-    if (value === null || value === undefined || typeof value === 'boolean' || value === 0 || value === 1) return true;
-    return typeof value === 'string' && (/^\s*(yes|no|true|false|0|1)?\s*$/i.test(value) || isPulseStamp(value));
+    const key = fm && pulseUpdateKeyOf(fm);
+    return key === undefined ? undefined : fm?.[key];
 }
 
 /**

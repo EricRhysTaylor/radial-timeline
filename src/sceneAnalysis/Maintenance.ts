@@ -5,7 +5,8 @@
 
 import { App, Notice, Modal, ButtonComponent, type Vault } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
-import { PULSE_UPDATE_KEYS, clearPulseUpdated, getAllSceneData, getSubplotNamesFromFM, isPulseStamp } from './data';
+import { clearPulseUpdated, getAllSceneData, getSubplotNamesFromFM } from './data';
+import { PULSE_UPDATE_KEYS, isPulseStamp, pulseUpdateKeysIn } from '../utils/pulseUpdate';
 import type { SceneData } from './types';
 import { snapshotFrontmatterFields } from '../utils/logVaultOps';
 import { t, tCount } from '../i18n';
@@ -103,8 +104,7 @@ export function purgePulseFields(fmObj: Record<string, unknown>): boolean {
     const hadCurrent = fmObj['currentSceneAnalysis'] !== undefined;
     const hadNext = fmObj['nextSceneAnalysis'] !== undefined;
     const hadTimestamp = fmObj['Pulse Last Updated'] !== undefined || fmObj['Beats Last Updated'] !== undefined;
-    const normalizedPulseUpdate = new Set(PULSE_UPDATE_KEYS.map(key => key.toLowerCase().replace(/[\s_-]/g, '')));
-    const stampKeys = Object.keys(fmObj).filter(key => normalizedPulseUpdate.has(key.toLowerCase().replace(/[\s_-]/g, '')) && isPulseStamp(fmObj[key]));
+    const stampKeys = pulseUpdateKeysIn(fmObj).filter(key => isPulseStamp(fmObj[key]));
     const warningKeys = Object.keys(fmObj).filter(key => key.toLowerCase().replace(/[\s_-]/g, '') === 'pulsereviewwarning');
 
     delete fmObj['previousSceneAnalysis'];

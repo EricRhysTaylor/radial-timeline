@@ -1,7 +1,8 @@
 import type { Vault, TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { snapshotFrontmatterFields } from '../utils/logVaultOps';
-import { PULSE_UPDATE_KEYS, isPulseFlagOrStamp, recordPulseUpdated } from './data';
+import { recordPulseUpdated } from './data';
+import { isPulseFlagOrStamp, pulseStamp, pulseUpdateKeyOf, pulseUpdateKeysIn } from '../utils/pulseUpdate';
 import type { Triplet } from './TripletBuilder';
 import type { SceneData, PulseLines } from './types';
 
@@ -55,10 +56,7 @@ export async function updateSceneAnalysis(
       clearPulseReviewWarning(fmObj);
 
       // Use single-field pattern: replace flag with timestamp (cleaner than two fields)
-      const timestamp = now.toLocaleString(undefined, {
-        year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true
-      } as Intl.DateTimeFormatOptions);
-      stamp = `${timestamp}${attribution ? ` by ${attribution}` : ' by Unknown Model'}`;
+      stamp = pulseStamp(now, attribution);
 
       // Remove old separate "Pulse Last Updated" field if it exists (legacy cleanup)
       delete fmObj['Pulse Last Updated'];
@@ -67,12 +65,9 @@ export async function updateSceneAnalysis(
       // matching any case/spacing variant and clearing secondary legacy alias flags.
       // A property with a similar name that holds the author's words is theirs: it stays,
       // and the stamp goes in Pulse Update.
-      const normalizedTargets = new Set(PULSE_UPDATE_KEYS.map(key => key.toLowerCase().replace(/[\s_-]/g, '')));
-      const matchingKeys = Object.keys(fmObj).filter(key => normalizedTargets.has(key.toLowerCase().replace(/[\s_-]/g, '')));
+      const matchingKeys = pulseUpdateKeysIn(fmObj);
       const flagKeys = matchingKeys.filter(key => key === 'Pulse Update' || isPulseFlagOrStamp(fmObj[key]));
-      const targetKey = flagKeys.length < matchingKeys.length
-        ? 'Pulse Update'
-        : PULSE_UPDATE_KEYS.find(key => flagKeys.includes(key)) ?? flagKeys[0] ?? 'Pulse Update';
+      const targetKey = flagKeys.length < matchingKeys.length ? 'Pulse Update' : pulseUpdateKeyOf(fmObj) ?? 'Pulse Update';
       fmObj[targetKey] = stamp;
       for (const extraKey of flagKeys) {
         if (extraKey !== targetKey) delete fmObj[extraKey];

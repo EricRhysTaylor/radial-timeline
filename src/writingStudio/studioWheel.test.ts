@@ -50,6 +50,34 @@ describe('Writing Studio wheel', () => {
         }
     });
 
+    it('expands the shared scene in each ring’s own order and follows an inner neighbor', () => {
+        const act = Array.from({ length: 334 }, (_, i) => i + 666);
+        const angles = Array.from({ length: 1000 }, (_, i) => ({ start: i * 0.006, end: (i + 1) * 0.006 }));
+        const subplot = act.filter(i => i % 5 === 1);
+        const outer = studioWindow(act, act.indexOf(886), angles);
+        const inner = studioWindow(subplot, subplot.indexOf(886), angles, act, undefined, 0.28);
+        expect(outer.map(slot => slot.index + 1)).toEqual([885, 886, 887, 888, 889]);
+        expect(inner.map(slot => slot.index + 1)).toEqual([877, 882, 887, 892, 897]);
+        const next = inner[3];
+        const anchor = (next.start + next.end) / 2;
+        const linked = studioWindow(act, act.indexOf(next.index), angles, act, anchor);
+        expect(linked.map(slot => slot.index + 1)).toEqual([890, 891, 892, 893, 894]);
+        expect((linked[2].start + linked[2].end) / 2).toBeCloseTo(anchor);
+    });
+
+    it('uses only available subplot scenes and respects both spokes', () => {
+        const act = Array.from({ length: 300 }, (_, i) => i);
+        const angles = act.map(i => ({ start: i / 150, end: (i + 1) / 150 }));
+        const subplot = [0, 58, 87, 123, 152, 220, 299];
+        const first = studioWindow(subplot, 0, angles, act);
+        const last = studioWindow(subplot, 6, angles, act);
+        expect(first.map(s => s.index)).toEqual(subplot.slice(0, 5));
+        expect(first[0].start).toBeCloseTo(0);
+        expect(last.map(s => s.index)).toEqual(subplot.slice(-5));
+        expect(last[4].end).toBeCloseTo(2);
+        expect(studioWindow([123, 152], 0, angles, act).map(s => s.index)).toEqual([123, 152]);
+    });
+
     it('merges a subplot ring\'s empty scenes into one void cell per run, split at acts', () => {
         expect(wheelVoidRuns(book, 'Smugglers')).toEqual([{ first: 0, last: 1 }, { first: 3, last: 4 }]);
         expect(wheelVoidRuns(book, 'Main Plot')).toEqual([{ first: 2, last: 2 }, { first: 5, last: 5 }]);

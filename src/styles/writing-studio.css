@@ -141,10 +141,6 @@
   fill: var(--ert-marker-selected-hue);
 }
 
-.ert-studio-linked:not(.is-target) {
-  display: none;
-}
-
 .ert-studio-slot {
   cursor: pointer;
 }

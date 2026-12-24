@@ -3405,8 +3405,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "refreshing": "Cronología refrescante...",
             "placed": "colocado.",
             "keepFailed": "No se pudo mantener “{{title}}” en su lugar.",
-            "writeFollowerFailed": "No se pudo escribir cuándo “{{file}}”: {{error}}.",
-            "writeFollowersFailed": "No se pudo escribir cuando a las escenas que se quedan.",
             "placementLabel": "Colocación",
             "beforeOpening": "Antes de la escena de apertura",
             "afterClosing": "Después de la escena de cierre",

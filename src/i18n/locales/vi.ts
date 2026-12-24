@@ -3405,8 +3405,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "refreshing": "Dòng thời gian làm mới...",
             "placed": "đặt.",
             "keepFailed": "Không thể giữ “{{title}}” tại chỗ.",
-            "writeFollowerFailed": "Không thể viết khi nào vào “{{file}}”: {{error}}.",
-            "writeFollowersFailed": "Không thể viết khi nào đến những cảnh ở lại.",
             "placementLabel": "Vị trí",
             "beforeOpening": "Trước cảnh mở đầu",
             "afterClosing": "Sau cảnh kết thúc",

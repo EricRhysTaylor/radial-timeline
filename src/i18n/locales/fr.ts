@@ -3405,8 +3405,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "refreshing": "Calendrier rafraîchissant...",
             "placed": "placé.",
             "keepFailed": "Impossible de garder \"{{title}}\" en place.",
-            "writeFollowerFailed": "Impossible d'écrire quand à \"{{file}}\" : {{error}}.",
-            "writeFollowersFailed": "Impossible d'écrire quand les scènes qui restent.",
             "placementLabel": "Placement",
             "beforeOpening": "Avant la scène d'ouverture",
             "afterClosing": "Après la scène de clôture",

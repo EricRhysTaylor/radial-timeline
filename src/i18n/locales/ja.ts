@@ -3399,8 +3399,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             refreshing: 'タイムラインを更新中...',
             placed: '配置しました。',
             keepFailed: '「{{title}}」をその位置に保てませんでした。',
-            writeFollowerFailed: '「{{file}}」に When を書き込めませんでした：{{error}}。',
-            writeFollowersFailed: 'そのまま残るシーンに When を書き込めませんでした。',
             placementLabel: '配置',
             beforeOpening: '最初のシーンより前',
             afterClosing: '最後のシーンより後',

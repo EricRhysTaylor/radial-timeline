@@ -3400,8 +3400,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             refreshing: '正在刷新时间轴...',
             placed: '已放置。',
             keepFailed: '无法将“{{title}}”保留在原位。',
-            writeFollowerFailed: '无法将 When 写入“{{file}}”：{{error}}。',
-            writeFollowersFailed: '无法将 When 写入保留原位的场景。',
             placementLabel: '位置',
             beforeOpening: '开场场景之前',
             afterClosing: '结尾场景之后',

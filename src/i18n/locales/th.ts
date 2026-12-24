@@ -3405,8 +3405,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "refreshing": "ไทม์ไลน์สดชื่น...",
             "placed": "วาง.",
             "keepFailed": "ไม่สามารถเก็บ “{{title}}” ไว้ได้",
-            "writeFollowerFailed": "ไม่สามารถเขียนได้เมื่อถึง “{{file}}”: {{error}}.",
-            "writeFollowersFailed": "ไม่สามารถเขียนได้เมื่อถึงฉากที่เข้าพัก",
             "placementLabel": "การวางลูก",
             "beforeOpening": "ก่อนฉากเปิด",
             "afterClosing": "หลังฉากปิดฉาก",

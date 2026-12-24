@@ -3398,8 +3398,6 @@ export const de: DeepPartial<TranslationKeys> = {
             refreshing: 'Timeline wird aktualisiert...',
             placed: 'Platziert.',
             keepFailed: '„{{title}}“ konnte nicht an seiner Position gehalten werden.',
-            writeFollowerFailed: 'When konnte nicht in „{{file}}“ geschrieben werden: {{error}}.',
-            writeFollowersFailed: 'When konnte nicht in die verbleibenden Szenen geschrieben werden.',
             placementLabel: 'Platzierung',
             beforeOpening: 'Vor der Eröffnungsszene',
             afterClosing: 'Nach der Schlussszene',

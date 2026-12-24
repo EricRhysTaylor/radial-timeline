@@ -3398,8 +3398,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             refreshing: '타임라인 새로 고침 중...',
             placed: '배치했습니다.',
             keepFailed: '“{{title}}”을(를) 제자리에 유지할 수 없습니다.',
-            writeFollowerFailed: '“{{file}}”에 When을 기록할 수 없습니다: {{error}}.',
-            writeFollowersFailed: '제자리에 남는 장면에 When을 기록할 수 없습니다.',
             placementLabel: '배치',
             beforeOpening: '첫 장면 앞',
             afterClosing: '마지막 장면 뒤',

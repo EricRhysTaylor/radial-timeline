@@ -3559,8 +3559,6 @@ export const en = {
             refreshing: 'Refreshing timeline...',
             placed: 'Placed.',
             keepFailed: 'Could not keep “{{title}}” in place.',
-            writeFollowerFailed: 'Could not write When to “{{file}}”: {{error}}.',
-            writeFollowersFailed: 'Could not write When to the scenes that stay.',
             placementLabel: 'Placement',
             beforeOpening: 'Before the opening scene',
             afterClosing: 'After the closing scene',

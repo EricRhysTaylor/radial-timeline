@@ -1,4 +1,4 @@
-**Scene Builder** gives a book a starting structure. Run **Radial timeline: Scene Builder** or choose **Build a scene structure** in an empty [Book Designer](Book-Designer).
+**Scene Builder** gives a book a starting structure. Run **Radial Timeline: Scene Builder** or choose **Build a scene structure** in an empty [Book Designer](Book-Designer).
 
 ## Plan the outline
 

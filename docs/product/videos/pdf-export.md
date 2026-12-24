@@ -9,7 +9,7 @@
 
 - **Vault:** this video's own capture copy, `Demo Vaults/Video Simulation Vaults/Plugin tutorials/pdf export/Working/` (made 2026-11-18 from the Pandoc setup copy; see its `SCENARIO.md`), Pride and Prejudice active. It has Pandoc and LaTeX found, Book Details filled in, and chapter markers on all 61 scenes for shot 6.
 - **Pro:** nothing to do. The plugin turns Pro on in every vault (an open-beta key it sets at load), so the Customize pencil works for any viewer. Nothing on screen or in the voice mentions Pro, matching the wiki (Pro left the wiki on 2026-11-10, and no copy may suggest it costs money).
-- **Pandoc and LaTeX:** found. In the "Export manuscript" dialog the checks read "Export checks · Ready".
+- **Pandoc and LaTeX:** found. In the "Export to PDF, Word, Markdown" dialog the checks read "Export checks · Ready".
 - **Font:** Source Serif 4. It ships with Radial Timeline (the Standard layout uses it), so no install step appears. EB Garamond and Crimson Text are system-only: the "Font" menu lists them only on a computer that has them installed.
 - **Fresh name:** delete any earlier "Trade Paperback" style, or the saved name gets a suffix ("-2").
 - **Opening shot:** the finished PDF as a two-page spread at a chapter opening, rendered once beforehand with the new style.
@@ -55,9 +55,9 @@
 - Voice: "Save it, and it joins your layouts."
 
 **8. Open the export (0:52–1:00)**
-- Screen: open the command palette, type "manuscript", choose "Radial timeline: Manuscript export". The "Export manuscript" dialog opens; its badge reads "EXPORT — Pride & Prejudice • 61 scenes selected • 121,601 words" (in capitals on screen).
-- Caption: Command palette → Manuscript export
-- Voice: "Now export. Open Manuscript export from the command palette."
+- Screen: open the command palette, type "export", choose "Radial Timeline: Export to PDF, Word, Markdown". The "Export to PDF, Word, Markdown" dialog opens; its badge reads "EXPORT — Pride & Prejudice • 61 scenes selected • 121,601 words" (in capitals on screen).
+- Caption: Command palette → Export to PDF, Word, Markdown
+- Voice: "Now export. Open Export to PDF, Word, Markdown from the command palette."
 
 **9. Choose the output (1:00–1:12)**
 - Screen: "Who is it for?" → "Readers" (a clean reading copy, no scene IDs or notes). "Format" → PDF. "Layout" → "Trade Paperback". Turn on "Paperback binding margin" (it adds 0.25" to the inner margin).
@@ -97,7 +97,7 @@ The whole read, as one take:
 >
 > Save it, and it joins your layouts.
 >
-> Now export. Open Manuscript export from the command palette.
+> Now export. Open Export to PDF, Word, Markdown from the command palette.
 >
 > Choose who it's for, PDF, and your new style. For a printed copy, add the paperback binding margin.
 >

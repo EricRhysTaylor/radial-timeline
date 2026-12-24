@@ -16,7 +16,7 @@ Click **Download ZIP** on the same card in the Story Vault chooser, or download 
 1.  Unzip the download. You'll get a folder named **Pride & Prejudice Demo Vault**.
 2.  In Obsidian, choose **Open another vault → Open folder as vault** and select that folder.
 3.  Turn on community plugins when Obsidian asks, then install **Radial Timeline** from **Settings → Community plugins → Browse**.
-4.  The **Welcome screen** opens with the plugin. It detects the packaged book and shows **Open the sample vault**. Click it to drop straight into the finished story on the timeline. (If you skip the Welcome screen, point the plugin at the book yourself under **Settings → Core → Books**, then open the view with **Radial timeline: Open**.)
+4.  The **Welcome screen** opens with the plugin. It detects the packaged book and shows **Open the sample vault**. Click it to drop straight into the finished story on the timeline. (If you skip the Welcome screen, point the plugin at the book yourself under **Settings → Core → Books**, then open the view with **Radial Timeline: Timeline open**.)
 
 The download holds the book and its notes only, with no Obsidian settings or plugin files. You install the current plugin yourself in step 3.
 

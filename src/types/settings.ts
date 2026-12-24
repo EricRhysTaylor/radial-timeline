@@ -430,6 +430,12 @@ export interface ActiveWritingSession {
      */
     lastActivityAt?: string;
     /**
+     * ISO timestamp of the last words counted, in a scene or any other note.
+     * Of two computers' copies of a session, the one with the latest activity
+     * or typing stands (settings/settingsMerge.ts). Idle detection ignores it.
+     */
+    lastTypedAt?: string;
+    /**
      * True when the session is currently paused by idle auto-detection — it
      * resumes silently on the next activity. Distinguishes an idle pause from a
      * manual pause (the author's explicit hold), which auto-track never touches.
@@ -1619,6 +1625,9 @@ export interface RadialTimelineSettings {
 
     // Local writing sessions and accountability stats
     writingSessions?: WritingSessionsSettings;
+
+    /** The number of each computer's last save that is in this file (settings/settingsFileHistory.ts). */
+    savedBy?: Record<string, number>;
 
     // LLM Timing Calibration (for progress bar animation)
     pulseTimingStats?: LlmTimingStats;

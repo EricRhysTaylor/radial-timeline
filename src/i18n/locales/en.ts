@@ -7387,7 +7387,7 @@ export const en = {
             communitySendFailed: 'Not sent. {{reason}}',
             communityNameSent: 'Community now shows “{{title}}”.',
             communityOpenBook: 'Open on Community',
-            descriptionName: 'Description',
+            descriptionName: 'Description · {{book}}',
             descriptionDesc: 'Shows on this book’s Community page.',
             legacyLabelName: 'Public label: “{{label}}”',
             legacyLabelDesc: 'Your book used to be shown as “{{label}}”.',

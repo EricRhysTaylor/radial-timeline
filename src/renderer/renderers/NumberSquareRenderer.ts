@@ -168,5 +168,8 @@ export function renderNumberSquares(ctx: NumberSquareRenderContext): string {
     const sizes = ctx.sizes ?? timelineTextSizes();
     // Reserve the title band in both orientations, including flipped titles.
     const clearance = sceneTitleInset(sizes.title) + sizes.title * 0.8;
-    return renderNumberSquareSpecs(specs, clearance, sceneNumbersMap, sizes.labelScale);
+    return renderNumberSquareSpecs(specs, clearance, sceneNumbersMap, sizes.labelScale, {
+        allScenesOuterRing: shouldShowAllScenesInOuterRing(plugin),
+        segments: usesWhenOrdering(plugin.settings) ? 1 : totalSegments
+    });
 }

@@ -1,8 +1,9 @@
 import type { TimelineItem } from '../../types';
-import { formatNumber } from '../../utils/svg';
+import { escapeXml, formatNumber } from '../../utils/svg';
 import { getSceneState, buildSquareClasses, buildTextClasses, extractGradeFromScene, isBeatNote, type PluginRendererFacade, sceneKey, shouldFillMissingWhenSquare, usesWhenOrdering } from '../../utils/sceneHelpers';
 import { getScenePrefixNumber, getNumberSquareSize } from '../../utils/text';
 import { fitNumberSquareScales, generateNumberSquareGroup, makeSceneId } from '../../utils/numberSquareHelpers';
+import { sceneMarkTransform, thinDenseNumbers } from '../utils/DenseNumbers';
 import { getTimelineScope } from '../../utils/books';
 import { getTimelineSegmentCount } from '../utils/TimelineSegments';
 import { type PositionInfo } from '../utils/SceneLayout';
@@ -13,6 +14,7 @@ interface SubplotRingPlacement {
   segment: number;
   sceneIndex: number;
   startAngle: number;
+  endAngle: number;
   radius: number;
 }
 
@@ -70,14 +72,17 @@ function resolveSubplotRingPlacement(params: {
   // Sequence alignment: the square follows its arc to the outer-ring angle.
   // No counterpart means the arc was not drawn either, so neither is the square.
   let startAngle: number;
+  let endAngle: number;
   if (outerPositionByKey) {
     const aligned = outerPositionByKey.get(key);
     if (!aligned) return null;
     startAngle = aligned.startAngle;
+    endAngle = aligned.endAngle;
   } else {
     const segmentSpan = sortByWhen ? 2 * Math.PI : (2 * Math.PI) / totalSegments;
     const segmentStart = sortByWhen ? -Math.PI / 2 : (segment * 2 * Math.PI) / totalSegments - Math.PI / 2;
     startAngle = segmentStart + (sceneIndex * (segmentSpan / ringScenes.length));
+    endAngle = startAngle + segmentSpan / ringScenes.length;
   }
 
   const innerR = ringStartRadii[ring];
@@ -86,6 +91,7 @@ function resolveSubplotRingPlacement(params: {
     segment,
     sceneIndex,
     startAngle,
+    endAngle,
     radius: innerR + (ringWidths[ring] / 2)
   };
 }
@@ -100,6 +106,10 @@ export interface NumberSquareSpec {
   x: number;
   y: number;
   angle: number;
+  endAngle: number;
+  /** The act (or book) the square sits in, and whether its ring is the outermost. */
+  act: number;
+  outer: boolean;
   radius: number;
   /** The ring band the square sits on. */
   ringInner: number;
@@ -167,6 +177,9 @@ export function collectOuterRingNumberSquares(params: {
       x: radius * Math.cos(pos.startAngle),
       y: radius * Math.sin(pos.startAngle),
       angle: pos.startAngle,
+      endAngle: pos.endAngle,
+      act,
+      outer: true,
       radius,
       ringInner,
       ringWidth,
@@ -246,6 +259,9 @@ function collectSubplotRingNumberSquares(params: {
       x: placement.radius * Math.cos(placement.startAngle),
       y: placement.radius * Math.sin(placement.startAngle),
       angle: placement.startAngle,
+      endAngle: placement.endAngle,
+      act: placement.segment,
+      outer: placement.ring === NUM_RINGS - 1,
       radius: placement.radius,
       ringInner: ringStartRadii[placement.ring],
       ringWidth: ringWidths[placement.ring],
@@ -294,16 +310,38 @@ export function collectNumberSquaresStandard(params: {
   return collectSubplotRingNumberSquares({ ...params, skipOuterRing: false, readGrades: false, recordInMap: true });
 }
 
+/** Half of a mark's length along the spoke. */
+const MARK_HALF_LENGTH = 6.5;
+
+/**
+ * A scene's grade mark on a thinned ring: a short bar along its spoke, in the
+ * colour its number square would have. Turning the group moves it with its
+ * scene (SceneInteractionManager).
+ */
+function renderSceneMark(spec: NumberSquareSpec, mark: { radius: number; angle: number; width: number }): string {
+  const states = spec.squareClasses.split(' ');
+  const classes = ['ert-scene-mark'];
+  if (states.includes('rt-missing-when')) classes.push('ert-mark-missing-when');
+  if (states.includes('rt-has-edits')) classes.push('ert-mark-has-edits');
+  const grade = states.find(name => name.startsWith('rt-grade-'))?.slice('rt-grade-'.length);
+  const w = formatNumber(mark.width);
+  return `<rect class="${classes.join(' ')}"${grade ? ` data-grade="${escapeXml(grade)}"` : ''} data-scene-id="${escapeXml(spec.sceneId)}"`
+    + ` x="${formatNumber(mark.radius - MARK_HALF_LENGTH)}" y="${formatNumber(-mark.width / 2)}" width="${MARK_HALF_LENGTH * 2}" height="${w}"`
+    + ` rx="${formatNumber(mark.width * 0.35)}" transform="${sceneMarkTransform(mark.angle)}" />`;
+}
+
 /**
  * Fit every square to its ring (fitNumberSquareScales), then draw them in one
  * group. `titleClearance` is how far in from a ring's outer edge the scene
- * titles reach.
+ * titles reach. `dense` thins the numbers of a crowded act (DenseNumbers.ts);
+ * hidden squares are drawn last, so one that shows sits above its neighbours.
  */
 export function renderNumberSquareSpecs(
   specs: NumberSquareSpec[],
   titleClearance: number,
   sceneNumbersMap?: Map<string, { number: string; x: number; y: number; width: number; height: number }>,
-  labelScale = 1
+  labelScale = 1,
+  dense?: { allScenesOuterRing: boolean; segments: number }
 ): string {
   const scales = fitNumberSquareScales(specs.map(spec => ({
     ringInner: spec.ringInner,
@@ -314,8 +352,18 @@ export function renderNumberSquareSpecs(
     height: spec.size.height,
   })), titleClearance, labelScale);
 
+  const density = dense ? thinDenseNumbers(specs.map(spec => ({ ...spec, width: spec.size.width })), dense) : [];
+  const marks = specs.map((spec, i) => {
+    const mark = density[i]?.mark;
+    return mark ? renderSceneMark(spec, mark) : '';
+  }).join('');
+  const order = specs.map((_, i) => i).sort((a, b) => Number(!!density[a]?.thinned) - Number(!!density[b]?.thinned));
+
   let svg = '<g class="rt-number-squares">';
-  specs.forEach((spec, i) => {
+  if (marks) svg += `<g class="ert-scene-marks">${marks}</g>`;
+  order.forEach(i => {
+    const spec = specs[i];
+    const thinned = density[i]?.thinned ? ' ert-number-thinned' : '';
     const scale = scales[i];
     const size = { width: spec.size.width * scale, height: spec.size.height * scale };
     if (spec.recordInMap && sceneNumbersMap) {
@@ -325,10 +373,10 @@ export function renderNumberSquareSpecs(
       spec.x,
       spec.y,
       size,
-      spec.squareClasses,
+      spec.squareClasses + thinned,
       spec.sceneId,
       spec.number,
-      spec.textClasses,
+      spec.textClasses + thinned,
       spec.grade,
       {
         cornerRadius: 4,

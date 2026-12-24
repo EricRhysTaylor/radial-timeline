@@ -105,7 +105,9 @@ export function litScenes(
  * cells, spokes and the subplot ring titles. Receding elements carry
  * data-timetable-recede with their role, and the CSS keys on that under the
  * wheel's data-timetable-overlay attribute. A coloring's fill is set inline,
- * above the status and subplot fills, and clearing it restores them.
+ * above the status and subplot fills, and clearing it restores them. The copy
+ * of a colored scene's title is marked too: Shift lights that cell in its own
+ * color, not the accent, so its title keeps the ink chosen for that color.
  */
 export function applyTimetableOverlayToSvg(svg: Element, lens: TimelineLens | null, coloring: TimelineColoring | null): void {
     svg.querySelectorAll(`[${RECEDE_ATTR}]`).forEach(element => element.removeAttribute(RECEDE_ATTR));
@@ -123,6 +125,7 @@ export function applyTimetableOverlayToSvg(svg: Element, lens: TimelineLens | nu
     const groups = Array.from(svg.querySelectorAll('.rt-scene-group'));
     const lit = litScenes(groups.map(group => ({ path: scenePathOf(group), itemType: group.getAttribute('data-item-type') })), lens, coloring);
     const litIds = new Set<string>();
+    const coloredIds = new Set<string>();
     const titleInk = createSceneTitleInk(svg.ownerDocument, svg.getAttribute('data-mode') ?? undefined);
     // Read the palette before writing any per-cell styles.
     const palette = new Map(coloring?.legend.map(({ colorIndex }) => {
@@ -145,14 +148,18 @@ export function applyTimetableOverlayToSvg(svg: Element, lens: TimelineLens | nu
         // The overlay is temporary. Keep the underlying title color for when it clears.
         group.querySelector<SVGElement>('.rt-scene-title')?.setCssProps({ color: paint.color });
         cell.classList.add(COLORED);
+        if (cell.id) coloredIds.add(cell.id);
     });
     // Numbers, and Chronologue's titles drawn above the rings, sit outside the scene groups.
-    const roles: Array<[string, string]> = [['rt-number-square', 'square'], ['rt-number-text', 'number'], ['rt-scene-title-use', 'title']];
+    const roles: Array<[string, string]> = [['rt-number-square', 'square'], ['rt-number-text', 'number'], ['ert-scene-mark', 'mark'], ['rt-scene-title-use', 'title']];
     for (const [cls, role] of roles) {
         svg.querySelectorAll(`.${cls}`).forEach(element => {
             if (!litIds.has(element.getAttribute('data-scene-id') ?? '')) recede(element, role);
         });
     }
+    svg.querySelectorAll('.rt-scene-title-use').forEach(copy => {
+        if (coloredIds.has(copy.getAttribute('data-scene-id') ?? '')) copy.classList.add(COLORED);
+    });
     svg.querySelectorAll('.rt-void-cell').forEach(element => recede(element, 'void'));
     svg.querySelectorAll('.rt-subplot-ring-label-text').forEach(element => recede(element, 'label'));
     svg.querySelectorAll('.act-border, .rt-month-spoke-line').forEach(element => recede(element, 'line'));

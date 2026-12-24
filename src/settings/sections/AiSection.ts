@@ -2542,7 +2542,7 @@ export function renderAiSection(params: {
                     const migration = await migrateLegacyKeysToSecretStorage(plugin);
                     if (migration.migratedProviders.length) {
                         new Notice(t('ui.aiSection.securedKeysNotice', { count: migration.migratedProviders.length }));
-                    } else {
+                    } else if (!migration.warnings.length) {
                         new Notice(t('settings.ai.secureKey.noLegacyKeysNotice'));
                     }
                     if (migration.warnings.length) {

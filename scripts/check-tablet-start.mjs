@@ -71,6 +71,8 @@ export function checkTabletStart(mainJsPath) {
         IntersectionObserver: function IntersectionObserver() {},
         getComputedStyle: () => standIn('style'),
         matchMedia: () => standIn('mediaQuery'),
+        // An iPad's window has no loader. This one records the ask, so the failure names the module.
+        require: tabletRequire,
     };
     sandbox.window = sandbox;
     sandbox.self = sandbox;

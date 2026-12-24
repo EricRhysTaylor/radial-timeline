@@ -77,7 +77,8 @@ describe('template import dialog', () => {
 
     it('resolves dropped files with the public Electron API without File.path', async () => {
         const getPathForFile = vi.fn(() => SOURCE);
-        vi.stubGlobal('require', vi.fn(() => ({ webUtils: { getPathForFile } })));
+        const load = window.require;
+        vi.stubGlobal('require', (name: string) => name === 'electron' ? { webUtils: { getPathForFile } } : load(name as 'fs'));
         const dropped = { name: 'import-test.tex' } as File;
         await modal['handleDroppedTemplate']([dropped] as unknown as FileList);
         expect(getPathForFile).toHaveBeenCalledWith(dropped);

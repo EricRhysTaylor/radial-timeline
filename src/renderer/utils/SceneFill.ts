@@ -2,7 +2,7 @@ import type { TimelineItem } from '../../types';
 import { isBeatNote, readPulseGrade, type PulseGrade } from '../../utils/sceneHelpers';
 import { normalizeStatus } from '../../utils/text';
 import { isOverdueDateString } from '../../utils/date';
-import { STATUS_COLORS, STATUS_HEX } from '../../utils/constants';
+import { PULSE_GRADE_HEX, STATUS_COLORS, STATUS_HEX } from '../../utils/constants';
 import { getMainPlotName } from '../../utils/mainPlot';
 
 // Portable status colors are the raw hex source-of-truth (STATUS_HEX). The CSS-var form
@@ -11,14 +11,16 @@ const PORTABLE_STATUS_COLORS = STATUS_HEX;
 
 /**
  * Narrative heatmap fills. The same muted sage, amber and crimson the scene
- * number wears (variables.css), so a wedge and its number always match.
+ * number wears (variables.css), so a wedge and its number always match. The hex
+ * fallback lets a title pick its ink before Obsidian has added styles.css: after a
+ * plugin update an open timeline draws first.
  */
 export const PULSE_GRADE_FILLS: Record<PulseGrade, string> = {
-    A: 'var(--rt-grade-a-color)',
-    B: 'var(--rt-grade-b-color)',
-    C: 'var(--rt-grade-c-color)',
+    A: `var(--rt-grade-a-color, ${PULSE_GRADE_HEX.A})`,
+    B: `var(--rt-grade-b-color, ${PULSE_GRADE_HEX.B})`,
+    C: `var(--rt-grade-c-color, ${PULSE_GRADE_HEX.C})`,
 };
-export const PULSE_UNGRADED_FILL = 'var(--rt-grade-none-color)';
+export const PULSE_UNGRADED_FILL = `var(--rt-grade-none-color, ${PULSE_GRADE_HEX.None})`;
 
 /** The heatmap is a Narrative-mode view, saved in the plugin's settings. */
 export function isPulseHeatmapOn(settings: { currentMode?: string; pulseHeatmap?: boolean }): boolean {

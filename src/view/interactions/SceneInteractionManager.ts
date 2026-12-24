@@ -1062,18 +1062,41 @@ export class SceneInteractionManager {
             groups[0].appendChild(marker);
             this.outlineEdges.push(marker);
         }
-        for (const copy of copies) {
-            const pathEl = copy.querySelector<SVGPathElement>('.rt-scene-path');
-            const d = pathEl && (this.anchoredPaths.get(pathEl) ?? pathEl).getAttribute('d');
-            if (!d) continue;
-            const edge = doc.createSvg('path', { attr: { d } });
-            const side = copy.getAttribute('data-ert-preview-side');
-            if (side) edge.setAttribute('data-ert-preview-side', side);
+        const paintedPath = (member: Element) => {
+            const arc = member.querySelector<SVGPathElement>('.rt-scene-path');
+            return arc && (this.anchoredPaths.get(arc) ?? arc).getAttribute('d');
+        };
+        const trace = (edge: SVGPathElement) => {
             groups.forEach((outline, i) => {
                 const drawn = i === 0 ? edge : edge.cloneNode(true) as Element;
                 outline.appendChild(drawn);
                 this.outlineEdges.push(drawn);
             });
+        };
+
+        // The shade covers the original borders. Trace just the expanded title
+        // slots in one stroke so shared edges stay even and the trail stays quiet.
+        const neighbors: string[] = [];
+        for (const [stretch, lens] of this.lenses) {
+            for (const { index } of lens.slices) {
+                const member = stretch.groups[index];
+                if (copies.includes(member) || !member.hasAttribute('data-ert-detail')) continue;
+                const d = paintedPath(member);
+                if (d) neighbors.push(d);
+            }
+        }
+        if (neighbors.length) {
+            trace(doc.createSvg('path', { cls: 'ert-lens-borders', attr: {
+                d: neighbors.join(' '), 'data-ert-preview-side': 'lens'
+            } }));
+        }
+        for (const copy of copies) {
+            const d = paintedPath(copy);
+            if (!d) continue;
+            const edge = doc.createSvg('path', { attr: { d } });
+            const side = copy.getAttribute('data-ert-preview-side');
+            if (side) edge.setAttribute('data-ert-preview-side', side);
+            trace(edge);
         }
     }
 

@@ -500,7 +500,7 @@ function hoverOverBands(mode: string, bands: Array<{ r: string; width: string; g
     Object.assign(view.plugin.settings, { enableSceneTitleAutoExpand: false });
     const manager = new SceneInteractionManager(view, svg, 3);
     manager.onSceneHover(group, 'scene-1');
-    return { view, manager, inLayer };
+    return { view, manager, inLayer, group };
 }
 
 /** A band's group, which records what is placed right after it. */
@@ -565,6 +565,33 @@ it("draws the hovered scene's edges on Narrative's character-lane band above the
 
     manager.onSceneLeave();
     expect(copy.children.slice(1).every(edge => edge.removed)).toBe(true);
+    view.unload();
+});
+
+it('traces only dense title slots under the focused outline, using the painted edge at a spoke', () => {
+    const { view, manager, inLayer, group } = hoverOverBands('progress', []);
+    const member = (d: string, dense = true) => {
+        const arc = { getAttribute: () => d };
+        return { hasAttribute: () => dense, querySelector: () => arc };
+    };
+    const displaced = member('hit target');
+    const groups = [member('trail'), member('left'), group, displaced, member('normal', false)];
+    // SAFE: supply the geometry normally settled by the delayed lens timer.
+    const state = manager as unknown as {
+        lenses: Map<unknown, unknown>;
+        anchoredPaths: Map<unknown, unknown>;
+        showHoverOutline(group: Element): void;
+    };
+    state.lenses.set({ groups }, { slices: [1, 2, 3, 4].map(index => ({ index })) });
+    state.anchoredPaths.set(displaced.querySelector(), { getAttribute: () => 'right' });
+    state.showHoverOutline(group);
+    const active = inLayer[0].children.filter(edge => !edge.removed);
+    expect(active.map(edge => edge.attrs.d)).toEqual(['left right', 'M 0 0 L 1 1']);
+    expect(active[0].attrs['data-ert-preview-side']).toBe('lens');
+    state.anchoredPaths.clear();
+    state.lenses.clear();
+    manager.onSceneLeave();
+    expect(active.every(edge => edge.removed)).toBe(true);
     view.unload();
 });
 

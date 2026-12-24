@@ -1114,6 +1114,9 @@ a.ert-pending-source:hover {
   stroke-width: 1px;
   stroke-linejoin: round;
 }
+.ert-scene-expansion-outline > .ert-lens-borders {
+  stroke-opacity: 0.52;
+}
 .radial-timeline-svg .ert-scene-companion {
   stroke-width: 2px;
   stroke-dasharray: none;

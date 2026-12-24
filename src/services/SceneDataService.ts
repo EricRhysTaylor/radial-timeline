@@ -108,6 +108,7 @@ export class SceneDataService {
         const plotsToProcess: Array<{ file: TFile, metadata: Record<string, unknown>, beatMetadata: Record<string, unknown>, validActNumber: number }> = [];
         // Populated if a BookMeta note is found
         let bookMeta: BookMeta | null = null;
+        let bookMetaPath = '';
         // Reset metrics for this run
         this.migrationCounters.clear();
         // The book read here, for its home clock: the book whose folder this is.
@@ -311,7 +312,11 @@ export class SceneDataService {
                     // BookMeta note — central metadata source for the manuscript.
                     // Exactly one per book. Parsed and stored, NOT added to scenes array.
                     // Ignored by Timeline — used only during export.
-                    bookMeta = parseBookMetaFromFrontmatter(metadata, file.path);
+                    // With more than one, the first by path, as in getBookMetaStatus.
+                    if (!bookMeta || file.path.localeCompare(bookMetaPath) < 0) {
+                        bookMeta = parseBookMetaFromFrontmatter(metadata, file.path);
+                        bookMetaPath = file.path;
+                    }
 
                 } else if (metadata && isMatterClassValue(metadata.Class)) {
                     // Front-matter / back-matter notes – included in manuscript pipeline,

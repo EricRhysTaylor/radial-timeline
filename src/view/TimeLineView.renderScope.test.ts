@@ -602,6 +602,31 @@ it("draws the hovered scene's edges on Narrative's character-lane band above the
     view.unload();
 });
 
+it('opens each shared Progress subplot independently within the hovered act', () => {
+    const cell = (ring: number, act: number, path = 'shared.md') => ({
+        getAttribute: (name: string) => ({ 'data-path': path, 'data-act': String(act), 'data-ring': String(ring) } as Record<string, string>)[name],
+        querySelector: (selector: string) => selector === '.rt-scene-title' ? {} : null
+    });
+    const outer = cell(5, 2), inner = cell(0, 2), third = cell(3, 2);
+    const cells = [outer, inner, third, cell(1, 1), cell(4, 2, 'other.md')];
+    const drawLens = vi.fn();
+    const manager = Object.assign(Object.create(SceneInteractionManager.prototype), {
+        view: { currentMode: 'progress' },
+        svg: {
+            dataset: { mode: 'progress' },
+            querySelectorAll: (s: string) => s === '.rt-scene-group[data-path]' ? cells : []
+        },
+        anchoredPaths: new Map(), lenses: new Map(), drawLens,
+        ringStretch: (member: typeof outer) => member.getAttribute('data-ring'),
+        canMagnify: () => true
+    });
+    manager.openLensAt(outer);
+    expect(drawLens.mock.calls).toEqual([['5', outer, true], ['0', inner, false], ['3', third, false]]);
+    drawLens.mockClear();
+    manager.openLensAt(inner);
+    expect(drawLens.mock.calls).toEqual([['0', inner, true], ['5', outer, false], ['3', third, false]]);
+});
+
 it('traces only dense title slots under the focused outline, using the painted edge at a spoke', () => {
     const { view, manager, inLayer, group } = hoverOverBands('progress', []);
     const member = (d: string, dense = true) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { setWheelDensity, titleDetail } from './WheelDensity';
+import { setWheelDensity, spaceShiftGaps, titleDetail } from './WheelDensity';
 import { canGrowWindow, lensWidth, openLens } from './SceneLens';
 
 describe('Title space within an act', () => {
@@ -14,6 +14,27 @@ describe('Title space within an act', () => {
         expect(titleDetail(14, 10)).toBe('overview');
         expect(titleDetail(15, 10)).toBe('compact');
         expect(titleDetail(45, 10)).toBe('normal');
+    });
+});
+
+describe('Dense Shift gap labels', () => {
+    it('spaces actual gap positions around the entire circle, including across the angular seam', () => {
+        const markers = [0.01, Math.PI - 0.01, 0, -Math.PI + 0.01, 0.1].map(angle => {
+            const classes = new Set<string>();
+            const properties = new Map<string, string>();
+            return {
+                getAttribute: (key: string) => String(700 * (key === 'x' ? Math.cos(angle) : Math.sin(angle))),
+                classList: classes,
+                style: { setProperty: properties.set.bind(properties) },
+                properties,
+            };
+        });
+        const svg = { querySelectorAll: () => markers } as unknown as SVGSVGElement; // SAFE: gap layer only
+        spaceShiftGaps(svg, 650, 750);
+        expect(markers.map(m => m.classList.has('ert-shift-gap-hidden'))).toEqual([true, true, false, false, false]);
+        for (const m of markers.filter(m => m.classList.has('ert-shift-gap'))) {
+            expect(Number(m.properties.get('--ert-shift-gap-scale')) * 700).toBeCloseTo(736);
+        }
     });
 });
 

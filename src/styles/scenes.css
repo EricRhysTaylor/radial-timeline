@@ -1375,11 +1375,24 @@ a.ert-pending-source:hover {
   display: none;
 }
 
-/* Keep calendar labels, warnings and overlap arcs. Individual minor ticks merge at this scale. */
-.radial-timeline-svg[data-chronologue-mode="true"][data-ert-density="overview"]:not([data-shift-mode]) .rt-chronological-tick-minor {
+/* Keep the major dates and exceptional durations visible in dense Shift.
+   The gap symbols use their own radius, clear of the number badges. */
+.radial-timeline-svg[data-shift-mode="active"][data-ert-density="overview"] {
+  --ert-duration-width: 0px;
+}
+
+.radial-timeline-svg[data-shift-mode="active"] .ert-shift-gap {
+  transform-origin: 0 0;
+  transform: scale(var(--ert-shift-gap-scale));
+  font-size: 16px;
+  stroke: none;
+}
+
+.radial-timeline-svg[data-shift-mode="active"] .ert-shift-gap-hidden,
+.radial-timeline-svg[data-chronologue-mode="true"][data-ert-density="overview"]:not([data-shift-mode="alien"]) .rt-chronological-tick-minor {
   display: none;
 }
 
-.radial-timeline-svg[data-ert-density="overview"]:not([data-shift-mode]) :is(.rt-chronologue-duration-ticks, .rt-runtime-arcs) .rt-duration-arc:not(.rt-duration-arc-overlap, .rt-duration-arc-unparseable) {
-  stroke-width: 3px;
+.radial-timeline-svg[data-ert-density="overview"]:not([data-shift-mode="alien"]) :is(.rt-chronologue-duration-ticks, .rt-runtime-arcs) .rt-duration-arc:not(.rt-duration-arc-overlap, .rt-duration-arc-unparseable) {
+  stroke-width: var(--ert-duration-width, 3px);
 }

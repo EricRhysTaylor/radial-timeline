@@ -87,6 +87,33 @@ function numberRail(svg: SVGSVGElement, section: Section, segments: number): voi
     }
 }
 
+/** Keep one actual gap per crowded interval, including across the closing seam.
+ * Only the Shift display changes. All original gap positions remain available. */
+export function spaceShiftGaps(svg: SVGSVGElement, inner: number, outer: number): void {
+    const gaps = svg.querySelectorAll<SVGTextElement>('.rt-discontinuity-marker');
+    if (!gaps.length) return;
+    // Leave room for four-digit badges at mid-ring and duration arcs outside.
+    const middle = (inner + outer) / 2;
+    const radius = outer - middle >= 44 ? outer - 14 : inner - 20;
+    if (radius <= 0) return;
+    const spacing = 36 / radius;
+    const ordered = Array.from(gaps, marker => {
+        const x = Number(marker.getAttribute('x')), y = Number(marker.getAttribute('y'));
+        return { marker, angle: Math.atan2(y, x) };
+    }).sort((a, b) => a.angle - b.angle);
+    const end = ordered[0].angle + 2 * Math.PI - spacing;
+    let last = -Infinity;
+    for (const { marker, angle } of ordered) {
+        if (angle - last < spacing || angle > end) {
+            marker.classList.add('ert-shift-gap-hidden');
+            continue;
+        }
+        marker.classList.add('ert-shift-gap');
+        marker.style.setProperty('--ert-shift-gap-scale', String(radius / middle));
+        last = angle;
+    }
+}
+
 export function setWheelDensity(svg: SVGSVGElement, segments: number): void {
     const mode = svg.getAttribute('data-mode');
     if (!mode || !['narrative', 'progress', 'chronologue'].includes(mode) || svg.hasAttribute('data-ert-density')) return;
@@ -164,6 +191,8 @@ export function setWheelDensity(svg: SVGSVGElement, segments: number): void {
         label.classList.add('ert-readable-ring');
     }
     if (chronological) {
+        const rail = [...runs.values()].find(section => section.ring === outer);
+        if (rail && overview.size) spaceShiftGaps(svg, rail.inner, rail.outer);
         // Chronologue paints titles in a separate foreground layer above its time arcs.
         for (const title of svg.querySelectorAll<SVGUseElement>('.rt-scene-title-use')) {
             if (index.byId.get(title.dataset.sceneId ?? '')?.group.hasAttribute('data-ert-detail')) {

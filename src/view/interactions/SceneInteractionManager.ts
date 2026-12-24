@@ -826,7 +826,8 @@ export class SceneInteractionManager {
     }
 
     private linksSceneRings(): boolean {
-        return this.svg.dataset.mode === 'narrative' || this.svg.dataset.mode === 'chronologue';
+        const mode = this.svg.dataset.mode;
+        return mode === 'narrative' || mode === 'progress' || mode === 'chronologue';
     }
 
     private needsSectionLens(group: Element): boolean {
@@ -838,8 +839,7 @@ export class SceneInteractionManager {
     }
 
     private canMagnify(group: Element, stretch: RingStretch): boolean {
-        if ((!this.linksSceneRings() && this.svg.dataset.mode !== 'progress') ||
-            group.getAttribute('data-aligned') === 'true') return false;
+        if (!this.linksSceneRings() || group.getAttribute('data-aligned') === 'true') return false;
         // Wide scenes and sparse, sequence-aligned rings have room to grow in
         // place. Moving those would make the neighboring titles smaller.
         const index = stretch.groups.indexOf(group);

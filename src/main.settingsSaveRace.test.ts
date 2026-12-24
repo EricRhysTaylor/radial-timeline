@@ -1284,6 +1284,23 @@ describe('Restore settings while another computer’s file is there and Obsidian
         expect(vault.read().writingSessions.active).toMatchObject({ typedWords: 12 });
         expect(savedOn(vault.files.get(DATA)!).laptop).toBe(1);
     });
+
+    it('keeps a change in that copy that waits in memory after many files in a row', async () => {
+        const { vault, plugin } = await openVault();
+        const copy = await plugin.backUpSettingsNow();
+        const from = vault.read();
+        plugin.settings.books[0].title = 'First, renamed here';
+        await plugin.saveSettings();
+        // Each file lacks the change here, so each is answered with a save, until the plugin waits for its next look.
+        for (let i = 0; i < 8; i++) {
+            await vault.syncBrings(data => { data.books[1].title = `Second ${i}`; }, { from });
+            await plugin.onExternalSettingsChange();
+        }
+        expect(titles(vault.read())[0]).toBe('First');
+        const { before } = await plugin.restoreSettingsSnapshot(copy);
+        expect(titles(JSON.parse(vault.files.get(before)!))).toEqual(['First, renamed here', 'Second 7']);
+        expect(titles(vault.read())).toEqual(['First', 'Second']);
+    });
 });
 
 describe('a data.json that stays damaged', () => {

@@ -1794,6 +1794,8 @@ export default class RadialTimelinePlugin extends Plugin {
         // Another computer's file that Obsidian said nothing about is taken in first. Else the copy made below would
         // lack this computer's last change, and the restore would write over what that file brought.
         await this.onExternalSettingsChange();
+        // A change can still wait in memory for the next look (saveOwed). The copy is made from the file.
+        if (this.saveOwed) await this.saveSettings().catch(() => undefined); // SAFE: notifySaveFailure already told the author
         let before = '';
         let saved = false;
         // One change of the whole settings at a time: a file arriving from another computer waits for the

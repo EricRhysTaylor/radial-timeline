@@ -14,8 +14,8 @@
  * Acts divide the circle.
  *
  * Deliberately quieter than the timeline (Eric, 2026-11-26): every scene is
- * one muted gray and only the scene being read wears its subplot's palette
- * color. Three kinds of space stay distinct: scene cells (muted gray), a
+ * muted gray except the reading position and hover preview. Three kinds
+ * of space stay distinct: scene cells (muted gray), a
  * subplot ring's voids (a filled gray at half the scene gray, one cell per unbroken run within
  * an act), and empty padding rings (drawn as the timeline's placeholder rings).
  *
@@ -23,8 +23,8 @@
  * its scenes; the chapter being read wears the timeline's chapter-marker
  * color. Pressing an arc goes to the chapter's opening scene.
  *
- * The wheel draws no text: the caption under it names the scene. It marks
- * the scene being read and reports a press on any wedge or chapter arc.
+ * The hub shows the number and the caption names the scene. Dense acts
+ * open five stable click targets on hover without moving the chapter band.
  */
 
 import { sceneArcPath } from '../renderer/components/SceneArcs';
@@ -53,8 +53,48 @@ const CHAPTER_GAP = 0.03;
 const START = -Math.PI / 2;
 const TAU = Math.PI * 2;
 
+interface Span { start: number; end: number }
+
+/** Stop the gap from swallowing a short chapter, even a chapter of one scene. */
+export function chapterSpan(start: number, end: number): Span {
+    const inset = Math.min(CHAPTER_GAP / 2, (end - start) * 0.12);
+    return { start: start + inset, end: end - inset };
+}
+
+/** Five fixed targets, in sequence. Choose the slots that fit on either side
+ * of the pointer so a scene at a spoke opens toward the inside of its act.
+ * Keep the same slots when moving between them, including on linked rings. */
+export function studioWindow(act: number[], position: number, angles: Span[]): Array<Span & { index: number }> {
+    const span = angles[act[position]];
+    const first = angles[act[0]].start;
+    const end = angles[act[act.length - 1]].end;
+    const count = Math.min(5, act.length);
+    const width = Math.min(0.16, (end - first) / (count + 1));
+    const middle = (span.start + span.end) / 2;
+    const before = Math.floor((span.start - first) / width);
+    const after = Math.floor((end - span.end) / width);
+    const left = Math.min(before, position, Math.max(2, count - 1 - after));
+    const start = Math.max(first, Math.min(middle - (left + 0.5) * width, end - count * width));
+    return act.slice(position - left, position - left + count).map((index, i) => ({
+        index, start: start + width * i, end: start + width * (i + 1)
+    }));
+}
+
+/** A transparent stroke reaches at most halfway into the narrower adjacent
+ * void. Leave real neighbors, act spokes and other rings clear. */
+export function studioHitWidth(span: Span, previousEnd: number, nextStart: number, inner: number): number {
+    const room = Math.min(span.start - previousEnd, nextStart - span.end);
+    return Math.max(0, Math.min(RING_GAP, room * inner));
+}
+
+const MIN_CELL_WIDTH = 2.4;
+interface Band { inner: number; outer: number; all: boolean }
+
 export interface StudioWheelHandle {
     svg: SVGSVGElement;
+    previewScene(target: Element | null): void;
+    /** Paint a selected marker end on all dense copies without changing its click targets. */
+    markEndpoint: (index: number) => void;
     /** Mark the scene being read (by manuscript index), and its chapter, or none. */
     setCurrent(index: number | null): void;
 }
@@ -71,17 +111,23 @@ export function wheelPaddingRings(book: StudioBook): number {
     return placeholderRingCount(TimelineMode.NARRATIVE, wheelSubplotOrder(book).length);
 }
 
+function byAct(book: StudioBook): Map<number, number[]> {
+    const groups = new Map<number, number[]>(book.acts.map(act => [act, []]));
+    for (const scene of book.scenes) groups.get(scene.act)?.push(scene.index);
+    return groups;
+}
+
 /** Each scene's angular span, acts sharing the circle equally and scenes their act equally. */
-export function wheelAngles(book: StudioBook): Array<{ start: number; end: number }> {
+export function wheelAngles(book: StudioBook, groups = byAct(book)): Array<{ start: number; end: number }> {
     const actCount = Math.max(1, book.acts.length);
     const actSpan = TAU / actCount;
     const spans = new Array<{ start: number; end: number }>(book.scenes.length);
     book.acts.forEach((act, actIndex) => {
-        const members = book.scenes.filter(scene => scene.act === act);
+        const members = groups.get(act)!; // SAFE: each act has an entry, even when empty.
         const share = actSpan / Math.max(1, members.length);
-        members.forEach((scene, position) => {
+        members.forEach((index, position) => {
             const start = START + actIndex * actSpan + position * share;
-            spans[scene.index] = { start, end: start + share };
+            spans[index] = { start, end: start + share };
         });
     });
     return spans;
@@ -112,9 +158,8 @@ export function wheelVoidRuns(book: StudioBook, subplot: string): Array<{ first:
 const TIMELINE_RIM = 766;
 
 /**
- * Draw the wheel. `subplotColor` is the timeline's palette color for a
- * subplot; only the scene being read wears it (writing-studio.css), every
- * other scene is one quiet gray. Wedges and chapter arcs carry
+ * Draw the wheel. The reading position and hover preview reuse the timeline's
+ * subplot palette. Wedges, expanded targets and chapter arcs carry
  * `data-scene-index`; the host listens for clicks on it.
  */
 export function buildStudioWheel(
@@ -128,7 +173,10 @@ export function buildStudioWheel(
     svg.setAttribute('focusable', 'false');
     svg.classList.add('ert-studio-wheel-svg');
 
-    const angles = wheelAngles(book);
+    const members = byAct(book);
+    const angles = wheelAngles(book, members);
+    const bands = new Map<SVGPathElement, Band>();
+    const denseActs = new Set<number>();
     const subplots = wheelSubplotOrder(book);
     const scenesR = book.chapters.length > 0 ? SCENES_R_WITH_CHAPTERS : SCENES_R_WITHOUT_CHAPTERS;
     // One ring per subplot, as on the timeline: the outermost is All Scenes.
@@ -148,19 +196,50 @@ export function buildStudioWheel(
         return path;
     };
 
-    // A wedge carries its ring's subplot color; CSS shows it only on the scene being read.
-    const addWedge = (parent: SVGGElement, index: number, inner: number, outer: number, subplot: string): void => {
+    // The reading position and expanded hover preview reuse the ring's subplot color.
+    const addWedge = (parent: SVGGElement, index: number, inner: number, outer: number, subplot: string, hitWidth = 0): void => {
         const span = angles[index];
         if (!span) return;
         const path = arc(parent, inner, outer, span.start, span.end, 'ert-studio-wedge');
         path.style.setProperty('--ert-wedge-color', subplotColor(subplot)); // SAFE: CSS custom property carrying the timeline's subplot color to writing-studio.css
         path.dataset.sceneIndex = String(index);
         wedgesByScene[index].push(path);
+        // The normal 0.6-unit border obscures the fill once a scene gets this narrow.
+        if (denseActs.has(book.scenes[index].act)) {
+            path.classList.add('ert-studio-dense');
+            if (hitWidth > 0) path.style.setProperty('--ert-studio-hit-width', String(hitWidth));
+            bands.set(path, { inner, outer, all: parent === outerRing });
+        }
     };
 
     const outerRing = make('g');
     outerRing.classList.add('ert-studio-ring', 'ert-studio-ring--all');
+    // A continuous underlay avoids hairline seams between subpixel All Scenes targets.
+    for (const [number, act] of members) {
+        if (!act.length) continue;
+        const span = angles[act[0]];
+        if ((span.end - span.start) * outerInner < MIN_CELL_WIDTH) {
+            denseActs.add(number);
+            arc(outerRing, outerInner, scenesR, span.start, angles[act[act.length - 1]].end, 'ert-studio-underlay');
+        }
+    }
     for (const scene of book.scenes) addWedge(outerRing, scene.index, outerInner, scenesR, scene.subplots[0]);
+    // On the smallest navigator, several consecutive cells can occupy one
+    // pixel. At a spoke, offer the first or last scene on its own side.
+    // The enlarged window then exposes every cell covered by this target.
+    for (const act of denseActs) {
+        const indices = members.get(act)!; // SAFE: only populated acts are dense.
+        const first = indices[0], last = indices[indices.length - 1];
+        const step = angles[first].end - angles[first].start;
+        if (step >= 0.014 || indices.length < 10) continue;
+        const width = Math.min(5 * step, 0.032);
+        for (const index of [first, last]) {
+            const start = index === first ? angles[first].start : angles[last].end - width;
+            const edge = arc(outerRing, outerInner, scenesR, start, start + width, 'ert-studio-edge');
+            edge.classList.add('ert-studio-dense');
+            edge.dataset.sceneIndex = String(index);
+        }
+    }
     svg.appendChild(outerRing);
 
     // The other subplots, inward, in ring order; the first subplot's ring is All Scenes.
@@ -174,7 +253,15 @@ export function buildStudioWheel(
         for (const run of wheelVoidRuns(book, subplot)) {
             arc(ring, inner, outer, angles[run.first].start, angles[run.last].end, 'ert-studio-void');
         }
-        for (const scene of book.scenes) if (scene.subplots.includes(subplot)) addWedge(ring, scene.index, inner, outer, subplot);
+        for (const [act, indices] of members) {
+            const onRing = indices.filter(i => book.scenes[i].subplots.includes(subplot));
+            onRing.forEach((index, position) => {
+                const previousEnd = position ? angles[onRing[position - 1]].end : angles[indices[0]].start;
+                const nextStart = position + 1 < onRing.length ? angles[onRing[position + 1]].start : angles[indices[indices.length - 1]].end;
+                const hitWidth = denseActs.has(act) ? studioHitWidth(angles[index], previousEnd, nextStart, inner) : 0;
+                addWedge(ring, index, inner, outer, subplot, hitWidth);
+            });
+        }
         svg.appendChild(ring);
     });
 
@@ -205,9 +292,8 @@ export function buildStudioWheel(
         const chapters = make('g');
         chapters.classList.add('ert-studio-chapters');
         for (const chapter of book.chapters) {
-            const start = angles[chapter.firstScene].start + CHAPTER_GAP / 2;
-            const end = angles[chapter.lastScene].end - CHAPTER_GAP / 2;
-            const path = arc(chapters, CHAPTER_INNER_R, CHAPTER_OUTER_R, start, Math.max(start, end), 'ert-studio-chapter');
+            const { start, end } = chapterSpan(angles[chapter.firstScene].start, angles[chapter.lastScene].end);
+            const path = arc(chapters, CHAPTER_INNER_R, CHAPTER_OUTER_R, start, end, 'ert-studio-chapter');
             path.dataset.sceneIndex = String(chapter.firstScene);
             path.dataset.chapterIndex = String(chapter.index);
             chapterArcs.push(path);
@@ -238,19 +324,98 @@ export function buildStudioWheel(
     centerText.setAttribute('dominant-baseline', 'central');
     svg.appendChild(centerText);
 
+    // Paint selection above the dividers. The original paths still own all
+    // hit testing, including both ends of a link in the Markers sidebar.
+    const selection = make('g');
+    selection.classList.add('ert-studio-selection');
+    svg.appendChild(selection);
+    function markDenseScene(index: number, marker = false): void {
+        const span = angles[index];
+        if (!span) return;
+        const act = members.get(book.scenes[index].act);
+        if (!act) return;
+        const first = angles[act[0]].start;
+        const end = angles[act[act.length - 1]].end;
+        for (const wedge of wedgesByScene[index]) {
+            const band = bands.get(wedge);
+            if (!band) continue;
+            const { inner, outer } = band;
+            const width = Math.min(5.2 / ((inner + outer) / 2), end - first);
+            const start = Math.max(first, Math.min((span.start + span.end - width) / 2, end - width));
+            const mark = arc(selection, inner, outer, start, start + width, 'ert-studio-location');
+            if (marker) mark.classList.add('is-marker-end');
+            else mark.style.setProperty('--ert-wedge-color', wedge.style.getPropertyValue('--ert-wedge-color'));
+        }
+    }
+
+    const lens = make('g');
+    lens.classList.add('ert-studio-window');
+    svg.appendChild(lens);
+    let timer: number | undefined;
+    let preview: number | null = null;
+    const win = doc.defaultView;
+    const showNumber = (index: number | null) => {
+        const scene = index !== null ? book.scenes[index] : undefined;
+        centerText.textContent = scene ? (scene.prefix ?? String(scene.index + 1)) : '';
+        centerText.classList.toggle('is-long', centerText.textContent.length >= 4);
+    };
+    function focus(index: number | null): void {
+        preview = index;
+        showNumber(index ?? current);
+        for (const part of Array.from(lens.children)) {
+            part.classList.toggle('is-target', part.getAttribute('data-scene-index') === String(index));
+        }
+    }
+
+    function expand(index: number): void {
+        if (!svg.isConnected) return;
+        const act = members.get(book.scenes[index].act);
+        if (!act) return;
+        const slots = studioWindow(act, act.indexOf(index), angles);
+        // Keep all five targets stable. Only show the focused scene's linked
+        // copies, leaving the other subplot rings and their hit areas intact.
+        for (const slot of slots) {
+            for (const wedge of wedgesByScene[slot.index]) {
+                const band = bands.get(wedge);
+                if (!band) continue;
+                const path = arc(lens, band.inner, band.outer, slot.start, slot.end, 'ert-studio-slot');
+                if (!band.all) path.classList.add('ert-studio-linked');
+                path.dataset.sceneIndex = String(slot.index);
+                path.style.setProperty('--ert-wedge-color', wedge.style.getPropertyValue('--ert-wedge-color'));
+            }
+        }
+        focus(index);
+    }
+
+    function previewScene(target: Element | null): void {
+        win?.clearTimeout(timer);
+        if (target && lens.contains(target)) {
+            const value = target.getAttribute('data-scene-index');
+            focus(value === null ? null : Number(value));
+            return;
+        }
+        if (lens.childElementCount) lens.replaceChildren();
+        if (preview !== null) focus(null);
+        if (!win || !target?.classList.contains('ert-studio-dense')) return;
+        const index = Number(target.getAttribute('data-scene-index'));
+        timer = win.setTimeout(() => expand(index), 120);
+    }
+
     let current: number | null = null;
     return {
-        svg,
+        svg, previewScene, markEndpoint: index => markDenseScene(index, true),
         setCurrent(index) {
             if (index === current) return;
             if (current !== null) for (const wedge of wedgesByScene[current] ?? []) wedge.classList.remove('is-current'); // SAFE: a scene with no drawn wedge has none to unlight
             current = index;
+            selection.replaceChildren();
+            if (index !== null) markDenseScene(index);
             if (index !== null) for (const wedge of wedgesByScene[index] ?? []) wedge.classList.add('is-current'); // SAFE: a scene with no drawn wedge has none to light
             const scene = index !== null ? book.scenes[index] : undefined;
             for (const chapterArc of chapterArcs) {
                 chapterArc.classList.toggle('is-current', !!scene && scene.chapter === Number(chapterArc.dataset.chapterIndex));
             }
-            centerText.textContent = scene ? (scene.prefix ?? String(scene.index + 1)) : '';
+            showNumber(preview ?? current);
         },
     };
 }

@@ -64,6 +64,7 @@
 
 .ert-studio__wheel {
   flex: none;
+  container: studio-wheel / inline-size;
   width: min(100%, clamp(110px, 33cqh, 275px));
   margin: 0 auto;
 }
@@ -90,6 +91,63 @@
 .ert-studio-wedge {
   stroke: var(--background-primary);
   stroke-width: 0.6;
+}
+
+.ert-studio-edge {
+  display: none;
+}
+
+@container studio-wheel (width < 210px) {
+  .ert-studio-edge {
+    display: inline;
+    fill: transparent;
+    cursor: pointer;
+  }
+}
+
+.ert-studio-underlay {
+  fill: var(--ert-studio-muted-cell);
+  pointer-events: none;
+}
+
+.ert-studio-wedge.ert-studio-dense {
+  stroke: transparent;
+  stroke-width: var(--ert-studio-hit-width, 0);
+  stroke-linejoin: round;
+  fill: color-mix(in srgb, var(--text-normal) 33%, var(--background-primary));
+}
+
+.ert-studio-selection {
+  pointer-events: none;
+}
+
+.ert-studio-location,
+.ert-studio-slot.is-target {
+  fill: var(--ert-wedge-color);
+  stroke: var(--text-normal);
+  stroke-width: 0.65;
+}
+
+.ert-studio-location.is-marker-end {
+  fill: var(--ert-marker-selected-hue);
+}
+
+.ert-studio-linked:not(.is-target) {
+  display: none;
+}
+
+.ert-studio-slot {
+  cursor: pointer;
+}
+
+.ert-studio-slot:not(.is-target) {
+  fill: color-mix(in srgb, var(--text-normal) 46%, var(--background-primary));
+  stroke: var(--background-primary);
+  stroke-width: 0.6;
+}
+
+.ert-studio-wheel-center.is-long {
+  font-size: 16px;
 }
 
 .ert-studio-wedge.is-current {
@@ -168,7 +226,7 @@
   border: 1px solid var(--ert-studio-chip-color);
   border-radius: var(--radius-s);
   background: var(--ert-studio-chip-color);
-  color: var(--background-primary);
+  color: var(--ert-studio-chip-ink);
   font-weight: var(--font-semibold);
   text-align: center;
 }

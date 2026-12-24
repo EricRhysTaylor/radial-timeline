@@ -415,10 +415,18 @@ export class DesignerPanel extends Component {
         const paint = (fill: string) => ring.setCssProps({ '--ert-designer-ring': fill });
         paint(wheel.manuscript);
         if (!focus) setTooltip(b, msg('byScene'));
+        // On the thumbnail, one entry can occupy less than a pixel. A fixed
+        // width locator follows the exact angle without resizing the gradient.
         let last = -1;
+        const clearLocator = () => {
+            last = -1;
+            ring.removeClass('ert-designer-locating');
+            center.textContent = String(entries.length);
+        };
+        ring.onpointerleave = clearLocator;
         center.onpointerenter = event => {
             if (event.pointerType === 'touch') return;
-            last = -1;
+            clearLocator();
             paint(wheel.summary);
             // Anchor to the outer rim so the key never obscures the preview.
             setTooltip(ring, msg('byPlot') + '\n\n' + key);
@@ -433,6 +441,11 @@ export class DesignerPanel extends Component {
                 event.clientY - box.top - box.height / 2, entries.length);
             if (last === index) return;
             last = index;
+            if (Math.PI * box.width / entries.length < 1) {
+                ring.setCssProps({ '--ert-designer-angle': ((index + 0.5) * 360 / entries.length) + 'deg' });
+                ring.addClass('ert-designer-locating');
+                center.textContent = String(index + 1);
+            }
             const note = entries[index];
             const role = focus?.hits.get(note);
             let context: string | undefined;

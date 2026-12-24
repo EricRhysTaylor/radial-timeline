@@ -128,6 +128,11 @@
     color: var(--text-normal);
 }
 .ert-designer-ring { width: clamp(48px, 7cqw, 88px); aspect-ratio:1; background:var(--ert-designer-ring,var(--background-modifier-border)); border-radius:50%; display:grid; place-items:center; }
+.ert-designer-ring.ert-designer-locating {
+    background: conic-gradient(from calc(var(--ert-designer-angle) - 5deg),
+        var(--background-primary) 0deg 2deg, var(--text-normal) 2deg 8deg,
+        var(--background-primary) 8deg 10deg, transparent 10deg), var(--ert-designer-ring);
+}
 .ert-designer-thread > button:first-child svg { color: var(--ert-designer-plot, currentColor); }
 .ert-designer-ring > span { display:grid; place-items:center; width:72%; aspect-ratio:1; border-radius:50%; background:var(--background-primary); font-size:min(var(--font-ui-large), max(14px, 2cqw)); color:var(--text-normal); }
 .ert-designer-thread > button { flex-direction:row; padding:var(--size-2-3); }

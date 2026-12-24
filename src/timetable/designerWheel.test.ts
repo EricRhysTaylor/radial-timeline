@@ -8,7 +8,7 @@ const palette = new Map<string, SubplotColor>([
 ]);
 
 describe('Book Designer wheels', () => {
-    it.each([12, 32, 60, 100, 120, 200])('keeps %i borderless slices in order and a separate preview', count => {
+    it.each([12, 32, 60, 100, 120, 200, 1000])('keeps %i borderless slices in order and a separate preview', count => {
         const plots = Array.from({ length: count }, (_, i) => i % 4 === 0 ? 'Quest' : 'Shield');
         const wheel = bookWheel(plots, palette);
         expect(wheel.manuscript).not.toContain('transparent');

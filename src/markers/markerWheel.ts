@@ -189,7 +189,7 @@ export function buildMarkerWheel(
 ): SVGSVGElement {
     const make = <K extends keyof SVGElementTagNameMap>(tag: K): SVGElementTagNameMap[K] => doc.createElementNS(SVG_NS, tag);
     // The marker's color lights the wedges; the Studio's subplot colors stay unused.
-    const { svg } = buildStudioWheel(doc, book, () => '');
+    const { svg, markEndpoint } = buildStudioWheel(doc, book, () => '');
     svg.classList.add('ert-marker-wheel-svg');
 
     const wedges = new Map<number, SVGPathElement[]>();
@@ -212,7 +212,9 @@ export function buildMarkerWheel(
         // Its own name, so the other dots never inherit the selected marker's color.
         svg.style.setProperty('--ert-marker-selected-hue', markerHue(selected.number)); // SAFE: CSS custom property carrying the selected marker's theme color to markers.css
         for (const end of [selected.source, selected.linked]) {
-            if (end !== null) for (const wedge of wedges.get(end) ?? []) wedge.classList.add('is-marker-end'); // SAFE: a scene with no drawn wedge has none to light
+            if (end === null) continue;
+            markEndpoint(end);
+            for (const wedge of wedges.get(end) ?? []) wedge.classList.add('is-marker-end'); // SAFE: a scene with no drawn wedge has none to light
         }
         // A marker linked to its own scene has no distance to draw: its two circles share that scene.
         if (selected.source !== null && selected.linked !== null && selected.source !== selected.linked) {

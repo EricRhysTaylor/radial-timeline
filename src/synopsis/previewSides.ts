@@ -53,6 +53,10 @@ export function markPreviewSides(svg: SVGSVGElement) {
         const side = sides.get(rect.getAttribute('data-scene-id') ?? ''); // SAFE: a square with no id matches no scene
         if (side) rect.closest('.number-square-group')?.setAttribute('data-ert-preview-side', side);
     });
+    svg.querySelectorAll('.ert-scene-mark').forEach(mark => {
+        const side = sides.get(mark.getAttribute('data-scene-id') ?? ''); // SAFE: a mark with no id matches no scene
+        if (side) mark.setAttribute('data-ert-preview-side', side);
+    });
     // Chronologue paints each title again above the subplot headlines.
     svg.querySelectorAll('.rt-scene-title-use[data-scene-id]').forEach(title => {
         const side = sides.get(title.getAttribute('data-scene-id') ?? ''); // SAFE: a title with no id matches no scene

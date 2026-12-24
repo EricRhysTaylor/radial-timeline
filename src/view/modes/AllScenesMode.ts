@@ -40,15 +40,6 @@ export function setupSceneInteractions(view: RadialTimelineView, group: Element,
 
             await openSceneNote(view, file, group, evt);
         })(); });
-
-        view.renderScope.registerDomEvent(group as HTMLElement, 'mouseenter', () => {
-            const itemType = group.getAttribute('data-item-type');
-            if (view.currentMode === 'gossamer' && itemType !== 'Beat') return;
-        });
-        view.renderScope.registerDomEvent(group as HTMLElement, 'mouseleave', () => {
-            const itemType = group.getAttribute('data-item-type');
-            if (view.currentMode === 'gossamer' && itemType !== 'Beat') return;
-        });
     }
 }
 
@@ -160,9 +151,13 @@ export function setupAllScenesDelegatedHover(view: RadialTimelineView, container
             updateLaneNameBeside(svg, target);
             return;
         }
-        clearSelection();
         const sid = getSceneIdFromGroup(g);
-        if (!sid) return;
+        if (!sid) {
+            clearSelection();
+            return;
+        }
+        // From rest, first drop any marks another view left on the wheel.
+        if (!currentGroup) clearSelection();
         svg.classList.add('scene-hover');
         currentGroup = g;
         
@@ -188,7 +183,10 @@ export function setupAllScenesDelegatedHover(view: RadialTimelineView, container
         if (svgMode === 'gossamer') return;
         
         const toEl = e.relatedTarget as Element | null;
-        if (currentGroup && toEl && (currentGroup.contains(toEl) || sceneGroupFor(svg, toEl) === currentGroup)) return;
+        // Straight onto another scene: its pointerover swaps the two, so the
+        // wheel isn't lit and muted again for every scene the pointer crosses.
+        // Another open timeline's scene has its own handler, so leave this one.
+        if (currentGroup && toEl && svg.contains(toEl) && (currentGroup.contains(toEl) || sceneGroupFor(svg, toEl))) return;
         svg.classList.remove('scene-hover');
         clearSelection();
     });

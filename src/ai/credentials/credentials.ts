@@ -5,11 +5,11 @@ import {
     type CredentialSecretField,
     type CredentialSecretProvider
 } from '../settings/aiSettings';
-import { hasLegacyAiKeys } from '../settings/migrateAiSettings';
+import { hasLegacyAiKeys, localKeyOf, localServerOf } from '../settings/migrateAiSettings';
 import { validateAiSettings } from '../settings/validateAiSettings';
 import type { AIProviderId, AiSettingsV1 } from '../types';
 import { looksLikeRawApiKey } from './rawKeyShape';
-import { getSecret, isSecretStorageAvailable, setSecret } from './secretStorage';
+import { getSecret, isSecretStorageAvailable, lookUpSecret, setSecret } from './secretStorage';
 
 export type CredentialProvider = AIProviderId;
 
@@ -33,7 +33,7 @@ function toLegacySettingField(provider: CredentialSecretProvider): 'openaiApiKey
     return 'localApiKey';
 }
 
-function getAiSettings(plugin: RadialTimelinePlugin): AiSettingsV1 {
+function getAiSettings(plugin: KeyMigrationHost): AiSettingsV1 {
     const validated = validateAiSettings(plugin.settings.aiSettings ?? buildDefaultAiSettings());
     if (validated.warnings.length) {
         plugin.settings.aiSettings = validated.value;
@@ -41,7 +41,7 @@ function getAiSettings(plugin: RadialTimelinePlugin): AiSettingsV1 {
     return validated.value;
 }
 
-function getLegacyValue(plugin: RadialTimelinePlugin, provider: CredentialSecretProvider): string {
+function getLegacyValue(plugin: KeyMigrationHost, provider: CredentialSecretProvider): string {
     const field = toLegacySettingField(provider);
     const value = (plugin.settings as unknown as Record<string, unknown>)[field];
     return typeof value === 'string' ? value.trim() : '';
@@ -102,8 +102,11 @@ export interface KeyMigrationResult {
     warnings: string[];
 }
 
+/** What moving the older fields needs of the plugin. Loading gives it settings that are not the plugin's yet. */
+export type KeyMigrationHost = Pick<RadialTimelinePlugin, 'app' | 'settings' | 'saveSettings'>;
+
 export async function migrateLegacyKeysToSecretStorage(
-    plugin: RadialTimelinePlugin
+    plugin: KeyMigrationHost
 ): Promise<KeyMigrationResult> {
     const result: KeyMigrationResult = {
         migratedProviders: [],
@@ -127,6 +130,14 @@ export async function migrateLegacyKeysToSecretStorage(
             continue;
         }
 
+        // The Local server was changed while its key waited: a key never goes to another server.
+        if (provider === 'ollama' && localKeyOf(plugin.settings)?.[1] !== localServerOf(plugin.settings)) {
+            (plugin.settings as unknown as Record<string, unknown>)[toLegacySettingField(provider)] = '';
+            changed = true;
+            result.skippedProviders.push(provider);
+            continue;
+        }
+
         const field = toSecretField(provider);
         const secretId = (aiSettings.credentials?.[field] || '').trim();
         if (!secretId) {
@@ -135,7 +146,11 @@ export async function migrateLegacyKeysToSecretStorage(
             continue;
         }
 
-        const stored = await setSecret(plugin.app, secretId, legacy);
+        // A key already in secret storage is the one in use, so an older one never replaces it. A new one is read
+        // back before the old field is emptied. While storage can't be read, neither is known, so nothing moves.
+        const inUse = await lookUpSecret(plugin.app, secretId);
+        const stored = inUse.entry !== null
+            || (!inUse.failed && await setSecret(plugin.app, secretId, legacy) && await getSecret(plugin.app, secretId) === legacy);
         if (!stored) {
             result.warnings.push(`${provider} key could not be saved privately.`);
             result.skippedProviders.push(provider);
@@ -164,6 +179,6 @@ export async function migrateLegacyKeysToSecretStorage(
     return result;
 }
 
-export function needsLegacyKeyMigration(plugin: RadialTimelinePlugin): boolean {
+export function needsLegacyKeyMigration(plugin: Pick<KeyMigrationHost, 'settings'>): boolean {
     return hasLegacyAiKeys(plugin.settings);
 }

@@ -56,8 +56,8 @@ export function setupMainPlotMode(view: RadialTimelineView, svg: SVGSVGElement):
         const sid = getSceneIdFromGroup(g);
         if (!sid) return;
         
-        // Clear previous selection
-        clearSelection();
+        // From rest, first drop any marks another view left on the wheel.
+        if (!currentGroup) clearSelection();
         
         // Add scene-hover class to hide subplot labels during hover
         svg.classList.add('scene-hover');
@@ -74,7 +74,9 @@ export function setupMainPlotMode(view: RadialTimelineView, svg: SVGSVGElement):
         if (suspendHoverUntilPointerMove || leavesSynopsisUp(svg, e)) return;
 
         const toEl = e.relatedTarget as Element | null;
-        if (currentGroup && toEl && currentGroup.contains(toEl)) return;
+        // Straight onto another scene of this timeline: its pointerover swaps the two.
+        if (currentGroup && toEl && svg.contains(toEl) && (currentGroup.contains(toEl)
+            || (!isSubplotDragActive() && toEl.closest('.rt-scene-group[data-item-type="Scene"]')))) return;
         
         // Remove scene-hover class to show subplot labels again
         svg.classList.remove('scene-hover');

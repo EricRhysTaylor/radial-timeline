@@ -22,6 +22,8 @@ export interface CharacterLanesParams {
 
 /** Gap kept clear at each side of a slice, in pixels along the lane. */
 const SLICE_MARGIN_PX = 1.5;
+/** The gap never takes more than this share of a slice, so a thin scene keeps its mark. */
+const SLICE_MARGIN_SHARE = 0.2;
 /** Name size on the wheel; taller than a lane, so the names step along the arc instead of stacking. */
 const NAME_FONT_PX = 16;
 /** Rough width of one character of a name, as a share of the font size. */
@@ -66,9 +68,9 @@ export function renderCharacterLanes(params: CharacterLanesParams): string {
         const mid = (inner + outer) / 2;
         let lane = `<circle class="ert-character-lane-track" r="${formatNumber(mid)}" stroke-width="${CHARACTER_LANE_HEIGHT}" />`;
 
-        const margin = SLICE_MARGIN_PX / mid;
         entries.forEach(entry => {
             if (!entry.characters.present.includes(name)) return;
+            const margin = Math.min(SLICE_MARGIN_PX / mid, (entry.endAngle - entry.startAngle) * SLICE_MARGIN_SHARE);
             const start = entry.startAngle + margin;
             const end = entry.endAngle - margin;
             if (end <= start) return;

@@ -24,8 +24,8 @@ import {
 } from '../renderer/layout/LayoutConstants';
 import { dateToAngle } from '../utils/date';
 // Import new DOM updaters
+import { updateOpenScenes } from '../renderer/dom/SceneDOMIndex';
 import { updateSceneFills } from '../renderer/dom/SceneDOMUpdater';
-import { updateNumberSquareStates } from '../renderer/dom/NumberSquareDOMUpdater';
 import { updateSubplotLabels } from '../renderer/dom/SubplotLabelDOMUpdater';
 import { createTimelineSVG as buildTimelineSVG } from '../renderer/TimelineRenderer';
 import { adjustBeatLabelsAfterRender } from '../renderer/dom/BeatLabelAdjuster';
@@ -96,10 +96,10 @@ export class RendererService {
     /**
      * Update scene fills for visual-only YAML changes (DOM update)
      */
-    updateSceneFillsDOM(container: HTMLElement, plugin: RadialTimelinePlugin, changedScenes: TimelineItem[]): boolean {
+    updateSceneFillsDOM(container: HTMLElement, plugin: RadialTimelinePlugin, scenes: TimelineItem[]): boolean {
         const svg = container.querySelector<SVGSVGElement>('.radial-timeline-svg');
         if (!svg) return false;
-        return updateSceneFills(svg, RendererService.asFacade(plugin), changedScenes);
+        return updateSceneFills(svg, RendererService.asFacade(plugin), scenes);
     }
 
     /**
@@ -166,23 +166,6 @@ export class RendererService {
     }
 
     /**
-     * Update number square states (status, AI grades) (DOM update)
-     * Accepts either (container, plugin) or (container, plugin, scenes) for compatibility
-     */
-    updateNumberSquaresDOM(container: HTMLElement, pluginOrScenes: RadialTimelinePlugin | TimelineItem[], scenes?: TimelineItem[]): boolean {
-        const svg = container.querySelector<SVGSVGElement>('.radial-timeline-svg');
-        if (!svg) return false;
-        
-        // Handle both signatures: (container, plugin) and (container, plugin, scenes)
-        if (Array.isArray(pluginOrScenes)) {
-            return updateNumberSquareStates(svg, RendererService.asFacade(this.plugin), pluginOrScenes);
-        }
-        const plugin = pluginOrScenes;
-        const sceneData = scenes || plugin.lastSceneData || [];
-        return updateNumberSquareStates(svg, RendererService.asFacade(plugin), sceneData);
-    }
-
-    /**
      * Update subplot labels for mode changes (DOM update)
      */
     updateSubplotLabelsDOM(container: HTMLElement, newLabels: Map<string, string>): boolean {
@@ -199,49 +182,21 @@ export class RendererService {
         const svg = container.querySelector<SVGSVGElement>('.radial-timeline-svg');
         if (!svg) return false;
 
-        const sceneGroups = Array.from(svg.querySelectorAll('.rt-scene-group'));
-        sceneGroups.forEach(group => {
-            const encPath = group.getAttribute('data-path');
-            const path = encPath ? decodeURIComponent(encPath) : '';
-            const isOpen: boolean = path !== '' && openPaths.has(path);
-
-            // Toggle group-level open class
-            group.classList.toggle('rt-scene-is-open', isOpen);
-
-            const scenePath = group.querySelector('.rt-scene-path');
-            const sceneTitle = group.querySelector('.rt-scene-title');
-            if (scenePath) scenePath.classList.toggle('rt-scene-is-open', isOpen);
-            if (sceneTitle) sceneTitle.classList.toggle('rt-scene-is-open', isOpen);
-
-            const sceneId = (scenePath as SVGPathElement | null)?.id;
-            if (sceneId) {
-                const numSquare = svg.querySelector(`.rt-number-square[data-scene-id="${sceneId}"]`);
-                const numText = svg.querySelector(`.rt-number-text[data-scene-id="${sceneId}"]`);
-                if (numSquare) numSquare.classList.toggle('rt-scene-is-open', isOpen);
-                if (numText) numText.classList.toggle('rt-scene-is-open', isOpen);
-            }
-        });
-
+        updateOpenScenes(svg, openPaths);
         return true;
     }
 
-    /**
-     * Rebuild search highlights without full re-render.
-     * Repaint the wheel markers. SceneDetails renders the inline matches.
-     *
-     * Reads the term and scope from `plugin.searchState` — deliberately not a
-     * parameter, so a caller cannot pass one term while the state holds another.
-     */
-    updateSearchHighlights(containerEl: HTMLElement): boolean {
-        // Find actual container (may be wrapped)
-        const container = containerEl.children[1] as HTMLElement | undefined ?? containerEl;
+    /** The view passes its content container, which may also contain overlays. */
+    updateSearchHighlights(container: HTMLElement): boolean {
         const svg = container.querySelector<SVGSVGElement>('.radial-timeline-svg');
         if (!svg) return false;
-
         try {
             addHighlightRectangles(svg, this.plugin.searchState);
-        } catch { /* highlight refresh is best-effort */ }
-        return true;
+            return true;
+        } catch (error) {
+            console.error('[RendererService] Failed to update search highlights:', error);
+            return false;
+        }
     }
 
     /**

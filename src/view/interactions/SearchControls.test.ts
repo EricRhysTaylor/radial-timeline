@@ -3,8 +3,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { Platform } from 'obsidian';
 import { SearchPanelController } from './SearchPanelController';
 import { RadialTimelineView } from '../TimeLineView';
+import type RadialTimelinePlugin from '../../main';
+import { RendererService } from '../../services/RendererService';
 import { createSearchState } from '../../services/searchState';
 import { addHighlightRectangles } from './SearchInteractions';
+
+vi.mock('../../services/VersionCheckService', () => ({
+    getVersionCheckService: () => ({ isUpdateAvailable: () => false })
+}));
 
 function availabilityHarness(options = { timelineFields: true, body: false, llmAssist: true, semanticIndex: true }) {
     const panel = Object.create(SearchPanelController.prototype); // SAFE: exercise the controller state machine without an Obsidian leaf
@@ -264,25 +270,36 @@ describe('search and Gossamer (Eric, 2026-12-17)', () => {
         expect(box.input.disabled).toBe(false);
     });
 
-    /** A wheel with one scene and one beat; only the scene has a number square. */
-    function wheel(mode: string) {
-        const classes = (el: { cls: Set<string> }) => ({ add: (n: string) => el.cls.add(n), remove: (n: string) => el.cls.delete(n), contains: (n: string) => el.cls.has(n) });
-        const square = { cls: new Set<string>(['rt-number-square']) };
-        const text = { cls: new Set<string>(['rt-number-text']) };
-        const nodes = [square, text].map(el => Object.assign(el, { classList: classes(el) }));
-        const group = (path: string, id: string) => ({
+    function wheel(mode: string, paths = ['Scene.md']) {
+        const number = (id: string, type: string) => {
+            const cls = new Set([type]);
+            return {
+                cls,
+                getAttribute: (name: string) => name === 'data-scene-id' ? id : null,
+                classList: {
+                    contains: (name: string) => cls.has(name),
+                    remove: (name: string) => cls.delete(name),
+                    toggle: (name: string, on: boolean) => on ? cls.add(name) : cls.delete(name)
+                }
+            };
+        };
+        const groups = [...paths, 'Beat.md'].map((path, i) => ({
             getAttribute: (name: string) => name === 'data-path' ? encodeURIComponent(path) : null,
-            querySelector: () => ({ id })
-        });
+            querySelector: () => ({ id: 'scene-' + i })
+        }));
+        const nodes = paths.flatMap((_, i) => [
+            number('scene-' + i, 'rt-number-square'), number('scene-' + i, 'rt-number-text')
+        ]);
         const svg = new TooltipElement();
         svg.setAttribute('data-mode', mode);
-        Object.assign(svg, {
-            querySelectorAll: (sel: string) => sel === '.rt-scene-group'
-                ? [group('Scene.md', 'scene-1'), group('Beat.md', 'beat-1')]
-                : nodes.filter(el => el.cls.has('rt-search-result')),
-            querySelector: (sel: string) => sel.includes('"scene-1"') ? (sel.startsWith('.rt-number-square') ? square : text) : null
+        const querySelectorAll = vi.fn((selector: string) => {
+            if (selector === '.rt-scene-group') return groups;
+            if (selector === '.rt-number-square, .rt-number-text') return nodes;
+            if (selector === '.rt-search-result') return nodes.filter(el => el.cls.has('rt-search-result'));
+            throw Error('Unexpected wheel scan ' + selector);
         });
-        return { svg, square, text };
+        Object.assign(svg, { querySelectorAll });
+        return { svg, nodes, square: nodes[0], text: nodes[1], querySelectorAll };
     }
     function mark(svg: TooltipElement, hits: string[], active = true) {
         const search = createSearchState();
@@ -291,6 +308,83 @@ describe('search and Gossamer (Eric, 2026-12-17)', () => {
         for (const path of hits) search.hits.set(path, { path, source: 'timelineFields', evidence: [] });
         addHighlightRectangles(svg as unknown as SVGSVGElement, search); // SAFE: the test wheel provides the SVG lookup methods.
     }
+
+    it('updates both memberships and preserves non-search state through a changed query and clear', () => {
+        const path = 'Book/50% "Day" #3.md';
+        const w = wheel('chronologue', [path, 'Other.md', path]);
+        const keep = ['rt-grade-A', 'rt-scene-is-open', 'rt-has-edits', 'rt-missing-when', 'rt-selected'];
+        w.nodes.forEach(node => keep.forEach(name => node.cls.add(name)));
+        const original = w.nodes.map(node => new Set(node.cls));
+        const marked = () => w.nodes.map(node => node.cls.has('rt-search-result'));
+
+        mark(w.svg, [path]);
+        expect(marked()).toEqual([true, true, false, false, true, true]);
+        mark(w.svg, ['Other.md']);
+        expect(marked()).toEqual([false, false, true, true, false, false]);
+        mark(w.svg, [], false);
+        expect(w.nodes.map(node => node.cls)).toEqual(original);
+        expect(w.svg.hasAttribute('data-search-active')).toBe(false);
+    });
+
+    it('bounds wheel scans regardless of hit count and clears only marked elements', () => {
+        const paths = Array.from({ length: 500 }, (_, i) => i + '.md');
+        const w = wheel('narrative', paths);
+        mark(w.svg, paths);
+        expect(w.querySelectorAll).toHaveBeenCalledTimes(2);
+        expect(w.nodes.every(node => node.cls.has('rt-search-result'))).toBe(true);
+        w.querySelectorAll.mockClear();
+        mark(w.svg, []);
+        expect(w.querySelectorAll).toHaveBeenCalledTimes(1);
+        expect(w.querySelectorAll).toHaveBeenCalledWith('.rt-search-result');
+        expect(w.nodes.some(node => node.cls.has('rt-search-result'))).toBe(false);
+    });
+
+    it('refreshes an existing wheel and Scene Details through a mixed search and open-file change', async () => {
+        const w = wheel('narrative');
+        const container = {
+            children: [{}, { querySelector: () => null }], // an overlay after the wheel
+            querySelector: vi.fn((): TooltipElement | null => w.svg),
+            createDiv: vi.fn(() => ({ remove: vi.fn() })),
+            appendChild: vi.fn(), empty: vi.fn()
+        };
+        const searchState = createSearchState();
+        const plugin = {
+            settings: { books: [] }, searchState, openScenePaths: new Set<string>(),
+            getTimelineService: () => ({ deferRefresh: () => false }),
+            getTimelineSceneData: async () => []
+        };
+        const service = new RendererService(plugin as unknown as RadialTimelinePlugin); // SAFE: only searchState is read here.
+        const open = vi.spyOn(service, 'updateOpenClasses').mockReturnValue(true);
+        const view = Object.create(RadialTimelineView.prototype); // SAFE: hydrate the refresh path without an Obsidian leaf.
+        Object.assign(view, {
+            plugin, rendererService: service, containerEl: { children: [{}, container] },
+            _currentMode: 'narrative', narrativeState: { runtime: false },
+            updateOpenFilesTracking: vi.fn(), syncClockToggle: vi.fn(), renderTimeline: vi.fn(() => true),
+            sceneDetails: { mark: vi.fn(), refresh: vi.fn(), refreshIfChanged: vi.fn() }
+        });
+        view.refreshTimeline();
+        await Promise.resolve();
+        expect(view.renderTimeline).toHaveBeenCalledTimes(1);
+
+        searchState.active = true;
+        searchState.hits.set('Scene.md', { path: 'Scene.md', source: 'timelineFields', evidence: [] });
+        plugin.openScenePaths.add('Scene.md');
+        view.refreshTimeline();
+        await Promise.resolve();
+        expect(open).toHaveBeenCalledOnce();
+        expect(w.square.cls.has('rt-search-result')).toBe(true);
+        expect(view.sceneDetails.refresh).toHaveBeenCalledOnce();
+        expect(view.renderTimeline).toHaveBeenCalledTimes(1);
+
+        // A missing wheel must still trigger a rebuild if the open-file pass succeeded.
+        container.querySelector.mockReturnValueOnce(null);
+        plugin.openScenePaths.clear();
+        searchState.active = false;
+        searchState.hits.clear();
+        view.refreshTimeline();
+        await Promise.resolve();
+        expect(view.renderTimeline).toHaveBeenCalledTimes(2);
+    });
 
     it('marks the wheel only when one of its squares lights up', () => {
         const w = wheel('progress');

@@ -57,10 +57,15 @@ export async function getSecret(app: App, secretId: string): Promise<string | nu
 }
 
 export async function readSecretEntry(app: App, secretId: string): Promise<{ id: string; value: string } | null> {
+    return (await lookUpSecret(app, secretId)).entry;
+}
+
+/** `failed` when the storage could not be read, so a missing entry doesn't mean that nothing is stored. */
+export async function lookUpSecret(app: App, secretId: string): Promise<{ entry: { id: string; value: string } | null; failed: boolean }> {
     const storage = getStorage(app);
-    if (!storage) return null;
+    if (!storage) return { entry: null, failed: true };
     const candidates = getSecretCandidates(storage, secretId || '');
-    if (!candidates.length) return null;
+    let failed = false;
     for (const id of candidates) {
         try {
             const value = typeof storage.getSecret === 'function'
@@ -68,12 +73,14 @@ export async function readSecretEntry(app: App, secretId: string): Promise<{ id:
                 : await storage.get?.(id);
             if (!value || typeof value !== 'string') continue;
             const trimmed = value.trim();
-            if (trimmed.length) return { id, value: trimmed };
+            if (trimmed.length) return { entry: { id, value: trimmed }, failed: false };
         } catch {
+            // Obsidian refuses an older spelling it never stores (a dotted id), which says nothing about the storage.
+            if (id === candidates[0]) failed = true;
             continue;
         }
     }
-    return null;
+    return { entry: null, failed };
 }
 
 export async function hasSecret(app: App, secretId: string): Promise<boolean> {

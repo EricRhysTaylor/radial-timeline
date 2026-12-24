@@ -66,7 +66,7 @@ export function setupTimeReferenceInteractions(view: RadialTimelineView, svg: SV
         const sourceEncoded = new Set([...sourcePaths].map(encodeURIComponent));
         const destinationEncoded = new Set([...destinations].map(encodeURIComponent));
         const numbersByScene = new Map<string, Element[]>();
-        svg.querySelectorAll('.rt-number-square[data-scene-id], .rt-number-text[data-scene-id]').forEach(el => {
+        svg.querySelectorAll('.rt-number-square[data-scene-id], .rt-number-text[data-scene-id], .ert-scene-mark[data-scene-id]').forEach(el => {
             const id = el.getAttribute('data-scene-id')!;
             const numbers = numbersByScene.get(id) ?? []; // SAFE: the scene's first number square starts its list
             numbers.push(el); numbersByScene.set(id, numbers);

@@ -110,11 +110,14 @@
   pointer-events: none;
 }
 
+.ert-studio-ring--all .ert-studio-underlay {
+  fill: color-mix(in srgb, var(--text-normal) 30%, var(--background-primary));
+}
+
+/* Only the band paints at rest. Retain individual scene hit areas. */
 .ert-studio-wedge.ert-studio-dense {
-  stroke: transparent;
-  stroke-width: var(--ert-studio-hit-width, 0);
-  stroke-linejoin: round;
-  fill: color-mix(in srgb, var(--text-normal) 33%, var(--background-primary));
+  stroke: none;
+  fill: transparent;
 }
 
 .ert-studio-selection {
@@ -131,7 +134,7 @@
   pointer-events: none;
 }
 
-.ert-studio-location,
+.ert-studio-location.is-marker-end,
 .ert-studio-focus-outline {
   stroke: var(--text-normal);
   stroke-width: 0.65;
@@ -139,6 +142,17 @@
 
 .ert-studio-location.is-marker-end {
   fill: var(--ert-marker-selected-hue);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ert-studio-window:not(:empty) {
+    animation: ert-studio-reveal 60ms ease-out;
+  }
+}
+
+@keyframes ert-studio-reveal {
+  from { opacity: 0.78; }
+  to { opacity: 1; }
 }
 
 .ert-studio-slot {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TimelineItem } from '../types';
 import { buildStudioBook } from './studioModel';
-import { chapterSpan, studioHitWidth, studioWindow, wheelAngles, wheelPaddingRings, wheelSubplotOrder, wheelVoidRuns } from './studioWheel';
+import { chapterSpan, studioDenseBand, studioWindow, wheelAngles, wheelPaddingRings, wheelSubplotOrder, wheelVoidRuns } from './studioWheel';
 
 function scene(path: string, title: string, actNumber: number, subplot: string): TimelineItem {
     return { itemType: 'Scene', path, title, date: '', actNumber, subplot, rawFrontmatter: {} };
@@ -24,12 +24,30 @@ describe('Writing Studio wheel', () => {
         expect(chapterSpan(0, 1)).toEqual({ start: 0.015, end: 0.985 });
     });
 
-    it('borrows only empty space from both sides of a subplot wedge', () => {
-        const span = { start: 0.1, end: 0.106 };
-        expect(studioHitWidth(span, 0.09, 0.15, 30)).toBeCloseTo(0.3);
-        expect(studioHitWidth(span, 0.1, 0.15, 30)).toBe(0);
-        expect(studioHitWidth(span, 0, 0.106, 30)).toBe(0);
-        expect(studioHitWidth(span, 0, 1, 30)).toBe(1.2);
+    it('paints one continuous dense band with a separate target for every scene', () => {
+        const angles = Array.from({ length: 100 }, (_, i) => ({ start: i / 100, end: (i + 1) / 100 }));
+        const indices = [0, 2, 4, 6, 8];
+        const { cells, runs } = studioDenseBand(indices, angles, { start: 0, end: 1 }, 80);
+        expect(runs).toHaveLength(1);
+        expect(cells[0].start).toBe(0);
+        expect(cells).toHaveLength(indices.length);
+        cells.forEach((cell, i) => {
+            expect(cell.start).toBeLessThanOrEqual(angles[indices[i]].start);
+            expect(cell.end).toBeGreaterThanOrEqual(angles[indices[i]].end);
+            if (i) expect(cell.start).toBe(cells[i - 1].end);
+        });
+        expect(runs[0].end).toBe(cells[4].end);
+    });
+
+    it('leaves larger subplot voids open and clips dense targets at the act spokes', () => {
+        const angles = [{ start: 1, end: 1.005 }, { start: 1.995, end: 2 }];
+        const bounds = { start: 1, end: 2 };
+        const { cells, runs } = studioDenseBand([0, 1], angles, bounds, 30);
+        expect(runs).toEqual(cells);
+        expect(cells[0].start).toBe(1);
+        expect(cells[1].end).toBe(2);
+        expect(cells[0].end).toBeLessThan(cells[1].start);
+        expect(studioDenseBand([], angles, bounds, 30)).toEqual({ cells: [], runs: [] });
     });
 
     it('keeps the pointer inside its own slot and every expanded neighbor within the act', () => {
@@ -55,14 +73,29 @@ describe('Writing Studio wheel', () => {
         const angles = Array.from({ length: 1000 }, (_, i) => ({ start: i * 0.006, end: (i + 1) * 0.006 }));
         const subplot = act.filter(i => i % 5 === 1);
         const outer = studioWindow(act, act.indexOf(886), angles);
-        const inner = studioWindow(subplot, subplot.indexOf(886), angles, act, undefined, 0.28);
+        const inner = studioWindow(subplot, subplot.indexOf(886), angles, act, { maxWidth: 0.28 });
         expect(outer.map(slot => slot.index + 1)).toEqual([885, 886, 887, 888, 889]);
         expect(inner.map(slot => slot.index + 1)).toEqual([877, 882, 887, 892, 897]);
         const next = inner[3];
         const anchor = (next.start + next.end) / 2;
-        const linked = studioWindow(act, act.indexOf(next.index), angles, act, anchor);
+        const linked = studioWindow(act, act.indexOf(next.index), angles, act, { anchor });
         expect(linked.map(slot => slot.index + 1)).toEqual([890, 891, 892, 893, 894]);
         expect((linked[2].start + linked[2].end) / 2).toBeCloseTo(anchor);
+    });
+
+    it('keeps the full dense hit area inside the focused slot near either spoke', () => {
+        const act = Array.from({ length: 334 }, (_, i) => i);
+        const angles = act.map(i => ({ start: i * 0.0063, end: (i + 1) * 0.0063 }));
+        const bounds = { start: 0, end: angles[333].end };
+        const indices = act.filter(i => i % 5 === 0);
+        const { cells } = studioDenseBand(indices, angles, bounds, 30);
+        cells.forEach((hit, position) => {
+            const slots = studioWindow(indices, position, angles, act, { hit, maxWidth: 0.28 });
+            const focused = slots.find(slot => slot.index === indices[position])!;
+            expect(slots).toHaveLength(5);
+            expect(focused.start).toBeLessThanOrEqual(hit.start + 1e-8);
+            expect(focused.end).toBeGreaterThanOrEqual(hit.end - 1e-8);
+        });
     });
 
     it('uses only available subplot scenes and respects both spokes', () => {

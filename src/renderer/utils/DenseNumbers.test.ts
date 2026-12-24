@@ -95,6 +95,18 @@ describe('numbers on a crowded wheel', () => {
         expect(results.slice(20).every(result => result.thinned && result.mark)).toBe(true);
     });
 
+    it('judges a Progress act by its busiest ring, not by all its rings together', () => {
+        const options = { allScenesOuterRing: false, segments: 3 };
+        // Act 1 has 15 scenes on each of four rings: every number fits.
+        const roomy = [
+            ...ring(15, {}, 0, 3),
+            ...[300, 400, 500].flatMap(inner => ring(15, { ringInner: inner, radius: inner + 40, outer: false }, 0, 3)),
+        ];
+        const results = thinDenseNumbers([...roomy, ...ring(150, {}, 1, 3)], options);
+        expect(results.slice(0, roomy.length).every(result => !result.thinned && !result.mark)).toBe(true);
+        expect(results.slice(roomy.length).some(result => result.thinned)).toBe(true);
+    });
+
     it('hides every number on a crowded inner ring but keeps one whose numbers fit', () => {
         const inner = ring(200, { ringInner: 300, radius: 340, outer: false });
         const sparse = ring(10, { ringInner: 400, radius: 440, outer: false });

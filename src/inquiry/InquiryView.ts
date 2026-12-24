@@ -10808,7 +10808,7 @@ export class InquiryView extends ItemView {
             // Keep this pill clean — failure detail goes to the AI
             // Engine popover (the canonical error surface), NOT here.
             // See `getEngineFailureGuidance`.
-            return context.requestEstimateMethod === 'unavailable'
+            return context.requestEstimateMethod === 'unavailable' || this.getResolvedEngine().blocked
                 ? t('ui.inquiryView.previewRequestUnavailable')
                 : t('ui.inquiryView.previewRequestEstimating');
         }
@@ -10868,7 +10868,9 @@ export class InquiryView extends ItemView {
         if (!engine.blocked && !snapshot && estimateService.getFailureMessage()) {
             return t('ui.inquiryView.previewCostUnavailable');
         }
-        if (engine.blocked || !snapshot) {
+        // Nothing is being estimated while the engine can't run. The AI Engine popover says why.
+        if (engine.blocked) return t('ui.inquiryView.previewCostUnavailable');
+        if (!snapshot) {
             return t('ui.inquiryView.previewCostEstimating');
         }
         try {

@@ -8608,7 +8608,11 @@ export const en = {
             legendClickWhileComparingDetail: 'choose the scene pair',
             legendNumberSquareStates: 'Number Square States',
             legendMissingDate: 'Missing date',
-            legendMissingDateDetail: 'marked Complete but missing WHEN',
+            // When, Working and Complete are written this way in the author's notes.
+            legendMissingDateDetail: 'When · Working / Complete',
+            // P and Esc are keys on the keyboard.
+            legendPinDetail: 'P · {{rightClick}}',
+            legendCloseDetail: 'Esc',
             legendOpenInTab: 'Open in tab',
             legendOpenInTabDetail: 'scene is currently open',
             legendSearchMatch: 'Search match',

@@ -7573,7 +7573,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             legendClickWhileComparingDetail: '비교할 장면 쌍 선택',
             legendNumberSquareStates: '번호 사각형 상태',
             legendMissingDate: '날짜 누락',
-            legendMissingDateDetail: 'Complete로 표시되었지만 WHEN 누락',
             legendOpenInTab: '탭에서 열림',
             legendOpenInTabDetail: '장면이 현재 열려 있음',
             legendSearchMatch: '검색 일치',

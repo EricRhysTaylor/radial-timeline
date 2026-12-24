@@ -2919,12 +2919,12 @@ export class RadialTimelineView extends ItemView {
                 rows: [
                     Platform.isMobile
                         ? { scenePin: true, label: t('ui.sceneDetails.pin'), detail: t('ui.sceneDetails.hintTouch', { icon: t('ui.sceneDetails.toolbar') }) }
-                        : { scenePin: true, label: t('ui.sceneDetails.pin'), detail: `P · ${t('ui.sceneDetails.rightClick')}` },
+                        : { scenePin: true, label: t('ui.sceneDetails.pin'), detail: t('ui.timeLineView.legendPinDetail', { rightClick: t('ui.sceneDetails.rightClick') }) },
                     { icon: 'chevron-left', pairedIcon: 'chevron-right', label: [t('ui.sceneDetails.previous'), t('ui.sceneDetails.next')].join(' / ') },
                     { icon: 'arrow-left-right', label: t('ui.sceneDetails.swap') },
                     { icon: 'panel-left', pairedIcon: 'panel-right', label: [t('ui.sceneDetails.left'), t('ui.sceneDetails.right')].join(' / ') },
                     ...(this.plugin.searchState?.active ? [{ icon: 'list-filter', label: t('ui.sceneDetails.matches'), detail: t('ui.sceneDetails.all') }] : []),
-                    { icon: 'x', label: t('ui.sceneDetails.close'), detail: 'Esc' },
+                    { icon: 'x', label: t('ui.sceneDetails.close'), detail: t('ui.timeLineView.legendCloseDetail') },
                 ],
             },
         ];
@@ -2959,7 +2959,7 @@ export class RadialTimelineView extends ItemView {
                 ...(mode === 'chronologue' ? [{
                     swatch: { fill: 'var(--rt-color-due)', stroke: 'var(--rt-color-due)', text: this.randomSceneNumber(), textColor: 'var(--rt-color-empty)' },
                     label: t('ui.timeLineView.legendMissingDate'),
-                    detail: 'When · Working / Complete',
+                    detail: t('ui.timeLineView.legendMissingDateDetail'),
                 }] : []),
                 {
                     swatch: { fill: 'var(--interactive-accent)', text: this.randomSceneNumber(), textColor: 'var(--rt-color-empty)' },

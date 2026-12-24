@@ -7573,7 +7573,6 @@ export const de: DeepPartial<TranslationKeys> = {
             legendClickWhileComparingDetail: 'Szenenpaar auswählen',
             legendNumberSquareStates: 'Zustände der Nummernfelder',
             legendMissingDate: 'Fehlendes Datum',
-            legendMissingDateDetail: 'als Complete markiert, aber WHEN fehlt',
             legendOpenInTab: 'In Tab geöffnet',
             legendOpenInTabDetail: 'Szene ist derzeit geöffnet',
             legendSearchMatch: 'Suchtreffer',

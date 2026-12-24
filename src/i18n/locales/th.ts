@@ -7580,7 +7580,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "legendClickWhileComparingDetail": "เลือกฉากคู่",
             "legendNumberSquareStates": "หมายเลขสแควร์",
             "legendMissingDate": "วันที่หายไป",
-            "legendMissingDateDetail": "ทำเครื่องหมายว่าสมบูรณ์ แต่หายไปเมื่อ",
             "legendOpenInTab": "เปิดในแท็บ",
             "legendOpenInTabDetail": "ฉากเปิดอยู่",
             "legendSearchMatch": "ค้นหาการแข่งขัน",

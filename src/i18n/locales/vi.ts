@@ -7580,7 +7580,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "legendClickWhileComparingDetail": "Chọn cặp cảnh",
             "legendNumberSquareStates": "số trạng thái vuông",
             "legendMissingDate": "Ngày mất tích",
-            "legendMissingDateDetail": "được đánh dấu hoàn thành nhưng thiếu khi",
             "legendOpenInTab": "Mở trong tab",
             "legendOpenInTabDetail": "Cảnh hiện đang mở",
             "legendSearchMatch": "Đối sánh tìm kiếm",

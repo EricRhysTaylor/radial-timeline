@@ -7575,7 +7575,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             legendClickWhileComparingDetail: '选择场景对',
             legendNumberSquareStates: '编号方块状态',
             legendMissingDate: '缺少日期',
-            legendMissingDateDetail: '已标记为 Complete 但缺少 WHEN',
             legendOpenInTab: '已在标签页中打开',
             legendOpenInTabDetail: '场景当前已打开',
             legendSearchMatch: '搜索匹配',

@@ -7580,7 +7580,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "legendClickWhileComparingDetail": "Choisissez la paire de scènes",
             "legendNumberSquareStates": "Nombre d'états carrés",
             "legendMissingDate": "Date manquante",
-            "legendMissingDateDetail": "marqué complet mais manquant lorsque",
             "legendOpenInTab": "Ouvrir dans l'onglet",
             "legendOpenInTabDetail": "La scène est actuellement ouverte",
             "legendSearchMatch": "Rechercher un match",

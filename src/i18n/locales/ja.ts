@@ -7574,7 +7574,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             legendClickWhileComparingDetail: '比較するシーンのペアを選択',
             legendNumberSquareStates: '番号ボックスの状態',
             legendMissingDate: '日付なし',
-            legendMissingDateDetail: 'Complete になっているが WHEN がない',
             legendOpenInTab: 'タブで開いている',
             legendOpenInTabDetail: 'シーンが現在開かれている',
             legendSearchMatch: '検索に一致',

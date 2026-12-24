@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('./communityShareClient', () => ({
+vi.mock('./communityShareClient', async importOriginal => ({
+    CommunityShareError: (await importOriginal<typeof import('./communityShareClient')>()).CommunityShareError,
     fetchCommunityMailbox: vi.fn(),
     syncCommunityProjects: vi.fn()
 }));
 
-import { fetchCommunityMailbox, syncCommunityProjects, type CommunityMailboxAnswer } from './communityShareClient';
+import { CommunityShareError, fetchCommunityMailbox, syncCommunityProjects, type CommunityMailboxAnswer } from './communityShareClient';
 import { buildDefaultCommunityShareSettings } from './communityShareSettings';
 import type { CommunityShareSettings } from '../types/settings';
 import {
@@ -306,15 +307,15 @@ describe('Community sync row', () => {
     });
 
     it('asks to reconnect, not to sync again, when the connection key is missing', () => {
-        const missing = share({ bookListSyncError: 'The private connection secret is missing. Reconnect Community Share.' });
-        expect(rowFor(missing)).toEqual({
+        // The message can be in any language: the row never reads it.
+        const state = { status: 'failed', error: 'Falta el secreto.', keyMissing: true } as const;
+        expect(communitySyncRow(state, NOW)).toEqual({
             text: 'Reconnect Community',
             detail: 'This computer isn’t connected to Community. Click to open settings and paste a new connection code.',
             warning: true,
             canSync: false,
             reconnect: true
         });
-        const state = communitySyncState(missing, NOW, true)!;
         expect(communitySyncTooltip(state, NOW + MIN, NOW)).toBeNull();
         expect(communitySyncNativeText(state, NOW + MIN, NOW)).toBe('Reconnect Community. This computer isn’t connected: open settings to paste a new code.');
     });
@@ -500,6 +501,33 @@ describe('Community sync row', () => {
             mailbox.settingsChanged();
             expect(painted).toHaveBeenCalledTimes(1);
             expect(mailbox.view().sync?.status).toBe('failed');
+            mailbox.destroy();
+        });
+
+        it('asks to reconnect on a computer without the key, whatever language the message is in', async () => {
+            const noKey = new CommunityShareError('connection_secret_missing', 'Falta el secreto de la conexión privada.');
+            const reconnect = (mailbox: CommunityMailbox) => communitySyncRow(mailbox.view().sync!, Date.now()).reconnect;
+            fetchMock.mockReset().mockRejectedValue(noKey);
+            const plugin = connectedPlugin();
+            // Another computer's sync, carried here by Obsidian Sync, went well.
+            plugin.settings.communityShare.connection.bookListSyncedAt = new Date().toISOString();
+            const mailbox = new CommunityMailbox(plugin as never);
+            mailbox.subscribe(() => undefined);
+            await vi.waitFor(() => expect(reconnect(mailbox)).toBe(true));
+
+            // Connected again: the record is saved, and the key works.
+            fetchMock.mockReset().mockResolvedValue(EMPTY);
+            plugin.settings.communityShare.connection.connectedAt = new Date().toISOString();
+            mailbox.settingsChanged();
+            await vi.waitFor(() => expect(reconnect(mailbox)).toBeUndefined());
+
+            syncMock.mockReset().mockRejectedValue(noKey);
+            await mailbox.syncNow();
+            expect(reconnect(mailbox)).toBe(true);
+            // Any other failure is not about the key.
+            syncMock.mockReset().mockRejectedValue(new CommunityShareError('project_sync_timeout', noKey.message));
+            await mailbox.syncNow();
+            expect(reconnect(mailbox)).toBeUndefined();
             mailbox.destroy();
         });
 

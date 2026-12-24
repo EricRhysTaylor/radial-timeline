@@ -101,12 +101,15 @@ export class MarkerStore extends Component {
         if (!file) {
             this.records.delete(path);
             this.errors.delete(path);
+            // The marker is gone, deleted here or on another device: there is nothing left to link the sketch to.
+            this.clearSketchRetry(path.slice(MARKERS_FOLDER.length + 1, -'.json'.length));
         } else {
             try {
                 const marker = readMarker(await this.app.vault.read(file), file.name);
                 this.records.set(path, marker);
                 this.errors.delete(path);
-                if (this.pendingSketchLinks.get(marker.id) === marker.linkedSceneId) this.clearSketchRetry(marker.id);
+                // Linked already, to the sketch or to another scene: Retry could only fail.
+                if (marker.linkedSceneId) this.clearSketchRetry(marker.id);
             } catch {
                 this.records.delete(path);
                 if (!this.errors.has(path)) new Notice(t('markers.invalidFile', { file: file.name }));

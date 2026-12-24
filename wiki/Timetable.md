@@ -28,7 +28,7 @@ The **+**, lens and **✱** buttons below it add a sketch, light the table’s r
 
 A `.base` file can hold several views, and **Saved views** in the Bases toolbar switches between them. Obsidian manages that list; **Table**, **Panels** and **Outline** change the layout of the Radial Timetable view itself. New files name their views **Radial Timetable**, **Spreadsheet**, **Not on the timeline**, **Act board** and **Status board**.
 
-If you delete the Radial Timetable view, open the Timetable from the timeline and the view comes back. If you changed the view and want a fresh one, run **Radial timeline: Timetable restore a Radial Timetable view**. Your other views, the Base filters and your notes stay in place either way; the file is reformatted and YAML comments in it are removed.
+If you delete the Radial Timetable view, open the Timetable from the timeline and the view comes back. If you changed the view and want a fresh one, run **Radial timeline: Timetable restore a Radial Timetable view**. Your other views, the Base filters, your notes and any comments in the file stay in place either way.
 
 ## Read the rows
 

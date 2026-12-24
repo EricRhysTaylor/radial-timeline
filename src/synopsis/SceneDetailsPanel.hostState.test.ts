@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import type { TFile } from 'obsidian';
+import { MarkdownView, type TFile, type WorkspaceLeaf } from 'obsidian';
+import * as readingPane from '../timetable/readingPane';
 import { cascade, cascadeNode } from '../../tests/helpers/cssCascade';
 import { RadialTimelineView } from '../view/TimeLineView';
 import type RadialTimelinePlugin from '../main';
@@ -90,6 +91,48 @@ describe('Scene Details tells the timeline container what it shows', () => {
         expect(source).toMatch(/root\.hidden = false;\s*this\.syncHost\(\);/);
         expect(source).toMatch(/root\.classList\.toggle\('is-right', this\.right\);\s*this\.syncHost\(\);/);
         expect(source).toMatch(/this\.root\.hidden = true;\s*this\.syncHost\(\);/);
+    });
+});
+
+describe('Pinned scene exchange', () => {
+    it.each(['success', 'failure', 'repinned'])('follows the editor before openFile settles (%s)', async result => {
+        const { view, panel } = mountPanel();
+        try {
+            const reference = { path: '679.md' } as TFile;
+            const previous = { path: '696.md' } as TFile;
+            const other = { path: '680.md' } as TFile;
+            const editor = Object.assign(Object.create(MarkdownView.prototype) as MarkdownView, { file: previous });
+            const leaf = { view: editor } as WorkspaceLeaf;
+            let paint = () => {};
+            const win = { requestAnimationFrame: (fn: () => void) => { paint = fn; return 1; }, cancelAnimationFrame: vi.fn() };
+            Object.assign(panel.root!, { ownerDocument: { win } });
+            Object.assign(panel, { pinned: reference, isScene: () => true });
+            vi.spyOn(view.sceneDetails, 'refresh').mockImplementation(() => {});
+            vi.spyOn(view.sceneDetails, 'mark').mockImplementation(() => {});
+            vi.spyOn(readingPane, 'visibleCompanion').mockReturnValue({ leaf, file: previous, pinned: false });
+            let finish!: () => void;
+            const pending = new Promise<void>(resolve => { finish = resolve; });
+            vi.spyOn(readingPane, 'exchangeCompanion').mockImplementation(async () => {
+                await pending;
+                return result === 'success' ? { file: previous, state: {} } : undefined;
+            });
+            // SAFE: exercise the same handler as the swap button without an Obsidian window.
+            const swapping = (view.sceneDetails as unknown as { swap(): Promise<void> }).swap();
+            await Promise.resolve();
+            expect(panel.pinned).toBe(reference);
+            editor.file = reference;
+            paint();
+            expect(panel.pinned).toBe(previous);
+            if (result === 'repinned') panel.pinned = other;
+            finish();
+            await swapping;
+            expect(panel.pinned).toBe(result === 'success' ? previous : result === 'failure' ? reference : other);
+            expect(win.cancelAnimationFrame).toHaveBeenCalledWith(1);
+        } finally {
+            view.unload();
+            vi.restoreAllMocks();
+            vi.unstubAllGlobals();
+        }
     });
 });
 

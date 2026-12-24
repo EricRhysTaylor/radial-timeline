@@ -13,12 +13,13 @@ export function pinBesideBadge(start: number, end: number, inner: number, outer:
     const sin = Math.abs(Math.sin(start)), cos = Math.abs(Math.cos(start));
     const halfBadge = (sin * width + cos * height) / 2;
     const scale = Math.min(1, (outer - inner) / 40, (halfArc - halfBadge - 2) / 10);
-    if (scale < 0.55) {
-        // In a narrow scene, tuck a small pin against the outer edge of the
-        // badge. Leave the date references on the inner edge unobstructed.
+    if (scale < 1) {
+        // Let the pin span adjacent slivers. Keep its centre on this scene
+        // and leave room for the upright badge and inner date references.
         const reach = (cos * width + sin * height) / 2;
-        if (radius + reach + 12 > outer) return undefined;
-        return { angle: start, radius: radius + reach + 6, scale: 0.55 };
+        const pinScale = Math.min(1.65, (outer - radius - reach - 2) / 20);
+        if (pinScale < 1) return undefined;
+        return { angle: (start + end) / 2, radius: radius + reach + 2 + 10 * pinScale, scale: pinScale };
     }
     const offset = Math.min(halfArc, halfBadge + 4 + 10 * scale);
     return { angle: start + offset / radius, radius, scale };

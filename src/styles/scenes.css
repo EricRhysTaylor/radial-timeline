@@ -1089,7 +1089,8 @@ a.ert-pending-source:hover {
 .ert-reference-pin {
   fill: var(--text-normal);
   stroke: var(--background-primary);
-  stroke-width: 1.25px;
+  stroke-width: 3px;
+  stroke-linejoin: round;
   paint-order: stroke fill;
 }
 .radial-timeline-container[data-ert-preview="pinned"] .rt-scene-group:hover .rt-scene-title,

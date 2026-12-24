@@ -703,6 +703,9 @@ export function createTimelineSVG(
         shouldApplyNumberSquareColors
     };
 
+    // Keep the 2,000+ siblings in a large scene layer stable when the editor
+    // changes. Draw both markers above the wedges and below the numbers.
+    svg += '<g class="ert-reference-markers" aria-hidden="true"></g>';
     svg += renderNumberSquares(numberSquareContext);
 
     if (showChapterMarkers && ringRenderContext.outerRingChapterBoundaryGeometry) {

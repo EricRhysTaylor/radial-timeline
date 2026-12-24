@@ -1,4 +1,4 @@
-import { ItemView, Notice, setIcon, type EventRef, type TFile, type WorkspaceLeaf } from 'obsidian';
+import { ItemView, MarkdownView, Notice, setIcon, type EventRef, type TFile, type WorkspaceLeaf } from 'obsidian';
 import type { RadialTimelineView } from '../view/TimeLineView';
 import type { TimelineItem } from '../types';
 import { t } from '../i18n';
@@ -176,6 +176,7 @@ export class SceneDetails {
     private toolbar?: HTMLButtonElement;
     private swapButton?: HTMLButtonElement;
     private outlineObservers: MutationObserver[] = [];
+    private markers?: { layer: Element; editor?: string; pin?: string };
     private watching?: { leaf: WorkspaceLeaf; event: EventRef };
     private resume?: { file: TFile; state: Record<string, unknown> };
     private swapping = false;
@@ -465,20 +466,51 @@ export class SceneDetails {
         if (!reference || !editor || this.swapping || this.swapBlock(editor)) return;
         const exchange = async () => {
             if (!this.root || this.pinned !== reference || this.swapping || !this.isScene(editor.file)) return;
+            const win = this.root.ownerDocument.win;
+            let frame: number | undefined;
+            let generation = this.pinGeneration;
+            let shown = false;
+            const current = () => this.root && this.pinGeneration === generation &&
+                this.pinned === (shown ? editor.file : reference);
+            const showPrevious = () => {
+                shown = true;
+                this.pinned = editor.file;
+                this.changeScene(false);
+                generation = this.pinGeneration;
+            };
+            // Obsidian can paint the new note long before openFile resolves.
+            // Follow the verified tab on that frame, without guessing whether
+            // a protected or redirected open will actually change the file.
+            const followEditor = () => {
+                if (!current()) return;
+                const view = editor.leaf.view;
+                if (view instanceof MarkdownView && view.file === reference) showPrevious();
+                else frame = win.requestAnimationFrame(followEditor);
+            };
             this.swapping = true;
             this.mark();
+            let success = false;
             try {
                 const resume = this.resume?.file === reference ? this.resume.state : undefined;
-                const previous = await exchangeCompanion(app, leaf, editor, reference, resume);
-                if (this.pinned !== reference) return;
-                if (!previous) { new Notice(t('ui.sceneDetails.swapFailed')); return; }
+                const opening = exchangeCompanion(app, leaf, editor, reference, resume);
+                followEditor();
+                const previous = await opening;
+                success = !!previous;
+                if (!previous || !current()) return;
                 this.resume = previous;
-                this.pinned = previous.file;
-                this.changeScene(false);
+                if (!shown) showPrevious();
             } catch {
-                new Notice(t('ui.sceneDetails.swapFailed'));
+                success = false;
             } finally {
+                if (frame !== undefined) win.cancelAnimationFrame(frame);
                 this.swapping = false;
+                if (!success && current()) {
+                    if (shown) {
+                        this.pinned = reference;
+                        this.changeScene(false);
+                    }
+                    new Notice(t('ui.sceneDetails.swapFailed'));
+                }
                 this.mark();
             }
         };
@@ -490,13 +522,13 @@ export class SceneDetails {
     private clearOutlines() {
         for (const observer of this.outlineObservers) observer.disconnect();
         this.outlineObservers = [];
-        this.svg?.querySelectorAll('.ert-scene-companion, .ert-reference-pin').forEach(el => el.remove());
+        this.markers?.layer.replaceChildren();
+        this.markers = undefined;
     }
 
     mark() {
         const svg = this.svg;
         if (!svg) return;
-        this.clearOutlines();
         const editor = visibleCompanion(this.view.app, this.view.leaf);
         const editorPath = editor?.file.path;
         this.watchEditor(this.pinned ? editor?.leaf : undefined);
@@ -507,17 +539,22 @@ export class SceneDetails {
             setAccessibleLabel(this.swapButton, label);
             setTooltip(this.swapButton, reason ?? t('ui.sceneDetails.swap'));
         }
+        // A swap can fire file-open, layout-change and active-leaf-change
+        // together. The button can change even when both markers stay put.
+        const pinPath = this.pinned?.path;
+        if (editorPath === this.markers?.editor && pinPath === this.markers?.pin) return;
+        const layer = this.markers?.layer ?? svg.querySelector('.ert-reference-markers');
+        this.clearOutlines();
+        if (!layer) return;
+        this.markers = { layer, editor: editorPath, pin: pinPath };
         if (editorPath) this.groups.get(editorPath)?.forEach(group => {
             const path = group.querySelector('.rt-scene-path');
-            const layer = group.parentElement;
-            if (!path || !layer) return;
-            // A later wedge covers half a shared edge if painted after this
-            // stroke. Draw above all the cells, keeping number badges on top.
+            if (!path) return;
             const outline = svg.ownerDocument.win.createSvg('path');
             outline.classList.add('ert-scene-companion');
             const sync = () => outline.setAttribute('d', path.getAttribute('d') ?? '');
             sync();
-            layer.insertBefore(outline, layer.querySelector(':scope > .rt-number-squares'));
+            layer.appendChild(outline);
             // Title expansion temporarily redistributes neighboring arcs.
             const observer = new MutationObserver(sync);
             observer.observe(path, { attributeFilter: ['d'] });
@@ -539,7 +576,7 @@ export class SceneDetails {
                 pin.setAttribute('transform',
                     `translate(${radius * Math.cos(angle)} ${radius * Math.sin(angle)}) rotate(42) scale(${scale})`);
             };
-            group.appendChild(pin);
+            layer.appendChild(pin);
             const id = group.querySelector('.rt-scene-path')?.id;
             const badgeGroup = id ? this.view.getSquareGroupForSceneId(svg, id) : null;
             const badgeRect = badgeGroup?.querySelector('rect');
@@ -563,7 +600,7 @@ export class SceneDetails {
                 // No room beside the square: under the middle of the title.
                 const angle = Math.atan2(point.y, point.x);
                 const radius = inner + Math.min(18, thickness * 0.42);
-                const scale = Math.min(1, thickness / 28, length / 32);
+                const scale = Math.min(1.65, thickness / 22);
                 place(angle, radius, scale);
             };
             sync();

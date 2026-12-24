@@ -1098,7 +1098,7 @@ describe('Community Share activation client', () => {
         vi.spyOn(obsidian, 'requestUrl').mockResolvedValue({
             status: 200,
             text: JSON.stringify({
-                ok: true, created: 0, updated: 1,
+                ok: true, description_edits_supported: true, created: 0, updated: 1,
                 projects: [{ id: 'p-1', book_key: 'book-1', title: 'Rings', visibility: 'private' }],
                 descriptions_refused: [{ book_key: 'book-1', title: 'Rings', message }]
             })
@@ -1114,6 +1114,15 @@ describe('Community Share activation client', () => {
         await syncCommunityProjects(plugin as never);
 
         expect(notices).toEqual([`“Rings”: ${message}`]);
+        // A refusal after each deliberate rewrite still needs its own notice.
+        const book = plugin.settings.books![0];
+        for (const text of ['First rewrite', 'Second rewrite']) {
+            book.publicDescription = text;
+            requestDescriptionChange(plugin as never, book);
+            await syncCommunityProjects(plugin as never);
+            await syncCommunityProjects(plugin as never);
+        }
+        expect(notices).toEqual(Array(3).fill(`“Rings”: ${message}`));
         // The sync itself succeeded: nothing is recorded as a failure.
         expect(plugin.settings.communityShare.connection.bookListSyncError).toBeUndefined();
         noticeSpy.mockRestore();

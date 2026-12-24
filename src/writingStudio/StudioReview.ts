@@ -475,7 +475,7 @@ export class StudioReview extends Component {
                 if (this.host.folder() !== folder) throw new Error(label('conflict'));
                 await bridge.send({ title: pass.title, author: pass.author, items: selected, folder }, async (receipt, ids) => {
                     try {
-                        const linked = await this.store.linkReceipts(pass.id, receipt, selected.filter(item => ids.includes(item.id)));
+                        const linked = await this.store.linkReceipts(pass.id, receipt, selected.filter(item => ids.includes(item.id)), marks);
                         new Notice(label('sent') + ' · ' + label(receipt.type) + ' · ' + linked);
                         if (linked < ids.length) new Notice(label('notLinked', { count: ids.length - linked }));
                     } catch { throw new Error(label('linkedFailure')); }

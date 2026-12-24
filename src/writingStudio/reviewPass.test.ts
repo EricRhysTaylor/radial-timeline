@@ -111,7 +111,7 @@ describe('A review file changed by another window or Sync', () => {
     const item = { id: 'one', kind: 'edit' as const, sceneId: 'scene1', path: 'One.md', quote: 'Wait.', note: '', replacement: 'Stop.', tags: [] };
     it('records the receipt for marks already sent, so they are not offered again', async () => {
         const { vault, here } = await twoWindows();
-        expect(await here.linkReceipts('first', { type: 'batch', key: 'batch1' }, [item])).toBe(1);
+        expect(await here.linkReceipts('first', { type: 'batch', key: 'batch1' }, [item], [mark])).toBe(1);
         const saved = readReviewBook(vault.raw(), 'book').passes[0];
         expect(saved.marks.find(m => m.id === 'one')?.receipt).toEqual({ type: 'batch', key: 'batch1' });
         expect(saved.marks.find(m => m.id === 'theirs')).toBeDefined();
@@ -124,13 +124,13 @@ describe('A review file changed by another window or Sync', () => {
         await here.load();
         await other.load();
         await other.saveMark('first', mark, { ...mark, replacement: 'Halt.' }, false);
-        expect(await here.linkReceipts('first', { type: 'batch', key: 'batch1' }, [item])).toBe(0);
+        expect(await here.linkReceipts('first', { type: 'batch', key: 'batch1' }, [item], [mark])).toBe(0);
         expect(readReviewBook(vault.raw(), 'book').passes[0].marks[0].receipt).toBeUndefined();
     });
     it('keeps the receipt when the file could not be read again, and saves it with the next change', async () => {
         const { vault, here } = await twoWindows();
         vault.unreadable(true);
-        await expect(here.linkReceipts('first', { type: 'batch', key: 'batch1' }, [item])).rejects.toThrow();
+        await expect(here.linkReceipts('first', { type: 'batch', key: 'batch1' }, [item], [mark])).rejects.toThrow();
         expect(summarizePass(here.pass!.marks).unsent).toEqual([]);
         vault.unreadable(false);
         // The other window's note arrives; the sent one is still not offered again.
@@ -140,6 +140,28 @@ describe('A review file changed by another window or Sync', () => {
         const saved = readReviewBook(vault.raw(), 'book').passes[0];
         expect(saved.marks.find(m => m.id === 'one')?.receipt).toEqual({ type: 'batch', key: 'batch1' });
         expect(saved.marks.map(m => m.id)).toEqual(['one', 'theirs']);
+    });
+    it.each([
+        ['moved to another passage', { quote: 'Go.', prefix: 'Then ' }],
+        ['moved to the same words elsewhere', { prefix: 'Later, ' }],
+        ['moved to another scene', { sceneId: 'scene2', path: 'Two.md' }],
+        ['turned into a question', { kind: 'question' as const }],
+    ])('does not put a waiting receipt on a note that another window %s', async (_, change) => {
+        const vault = fixture();
+        const here = vault.store();
+        const other = vault.store();
+        await here.load();
+        await other.load();
+        await other.saveMark('first', mark, { ...mark, ...change }, false);
+        vault.unreadable(true);
+        await expect(here.linkReceipts('first', { type: 'batch', key: 'batch1' }, [item], [mark])).rejects.toThrow();
+        vault.unreadable(false);
+        await here.reloadIfChanged();
+        expect(summarizePass(here.pass!.marks).unsent.map(m => m.id)).toEqual(['one']);
+        await here.setFinished('first', true);
+        const saved = readReviewBook(vault.raw(), 'book').passes[0].marks[0];
+        expect(saved).toMatchObject(change);
+        expect(saved.receipt).toBeUndefined();
     });
     it('saves a note in its own pass without moving the other windows back to it', async () => {
         const vault = fixture();

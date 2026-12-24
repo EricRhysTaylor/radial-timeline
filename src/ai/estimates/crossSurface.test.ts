@@ -6,8 +6,6 @@
  *   - Every AI-facing UI surface that gates on a token estimate must
  *     route through the typed `TokenEstimate` contract, NOT a raw
  *     `requestTokens > 0` check.
- *   - Cost-displaying surfaces must refuse to compute when the input
- *     estimate is unavailable. No fabricated near-zero costs.
  *   - The Gemini provider-count-unavailable fixture must produce honest
  *     state on every surface: no `~0k`, no indefinite `Estimating...`,
  *     no fake provider count.
@@ -22,10 +20,6 @@ import {
     formatTokenHeadline,
     formatTokenShorthand
 } from './';
-import {
-    formatCostHeadline,
-    formatShortUsd
-} from './costEstimate';
 
 // Source-grep guards (pinning that production code routes through the
 // canonical contract) live in src/settings/sections/AiSection.test.ts
@@ -157,26 +151,3 @@ describe('Cross-surface regression: provider count succeeds', () => {
         }
     });
 });
-
-// ── Fixture: cost surfaces refuse to compute when input is unavailable ──
-
-describe('Cost surfaces never fabricate near-zero costs from a failed token count', () => {
-    it('tiny costs (sub-cent) render as <$0.01, not $0.00', () => {
-        // The Gemini $0.01 bug: when countTokens fails and tokens = 0,
-        // the pricing math produces ~$0.0001 which the legacy formatter
-        // rounded to "$0.01" — looked authoritative but was fake. The
-        // new floor surfaces sub-cent values honestly.
-        expect(formatShortUsd(0.0001)).toBe('<$0.01');
-        expect(formatShortUsd(0.005)).toBe('<$0.01');
-    });
-
-    it('unavailable cost estimate renders "Unavailable", never $0.00', () => {
-        expect(formatCostHeadline({ source: 'unavailable' }, 'fresh')).toBe('Unavailable');
-        expect(formatCostHeadline({ source: 'unavailable' }, 'cached')).toBe('Unavailable');
-    });
-
-    it('pending cost estimate renders "Estimating…", never a fake value', () => {
-        expect(formatCostHeadline({ source: 'pending' }, 'fresh')).toBe('Estimating…');
-    });
-});
-

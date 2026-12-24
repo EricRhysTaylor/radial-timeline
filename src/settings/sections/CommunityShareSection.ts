@@ -952,7 +952,7 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
     details.open = sharingDetailsOpen;
     details.addEventListener('toggle', () => { sharingDetailsOpen = details.open; });
     details.createEl('summary', { text: t('ui.communityShareSection.reviewSharingDetails') });
-    // The active book's public name: Publish's Title, an old label until Use as Title, then the Books name.
+    // The active book's public name (publicBookTitle): an old label until Use as Title, Publish's Title, then the Books name.
     // Its Community record, when there is one, gives the name Community shows.
     renderSharingDetails(details, {
         mode,

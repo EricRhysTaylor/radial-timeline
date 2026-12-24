@@ -145,9 +145,8 @@ describe('Community Share preview builder', () => {
             const report = (await buildCommunitySharePreview(plugin as never)).payload['project.title'];
             return [card, timeline, report];
         };
-        // With a Title, the Title everywhere: the old label is ignored.
-        expect(await names('The Real Title')).toEqual(['The Real Title', 'The Real Title', 'The Real Title']);
-        // With no Title, the old label everywhere, until Use as Title.
+        // The old label everywhere until Use as Title, with a different Title or with none.
+        expect(await names('The Real Title')).toEqual(['Old Label', 'Old Label', 'Old Label']);
         expect(await names(undefined)).toEqual(['Old Label', 'Old Label', 'Old Label']);
     });
 

@@ -11,7 +11,7 @@
  *   - the line under Title that says what Community shows, with a way to send
  *     this vault's name and a link to the book on Community;
  *   - the Description;
- *   - the one-time row that offers an old Public label as the Title.
+ *   - the row for an old Public label: use it as the Title, or send the Title instead.
  */
 
 import { ButtonComponent, Notice, Setting, type Component, type TFile } from 'obsidian';
@@ -25,7 +25,7 @@ import { communityBookPageUrl } from '../../../communityShare/communityMailbox';
 import { t } from '../../../i18n';
 import type { BookProfile } from '../../../types/settings';
 import { setAccessibleLabel } from '../../../utils/domTooltip';
-import { publicBookTitle } from '../../../utils/publicBookTitle';
+import { chosenPublicName, publicBookTitle, titleBehindLabel } from '../../../utils/publicBookTitle';
 
 /** What the Community line under Title says. */
 export type PublicNameLine =
@@ -42,11 +42,15 @@ export function publicNameLine(book: Pick<BookProfile, 'title' | 'publicLabel'>,
         : { kind: 'differs', projectId: community.projectId, communityTitle: community.title, vaultTitle };
 }
 
-/** The old Public label to offer as Title: set, not the Books name, and no Title yet. */
+/**
+ * The old Public label to offer as Title: one that keeps a different Title
+ * back, or, with no Title yet, one that is not just the Books name.
+ */
 export function legacyLabelToOffer(book: Pick<BookProfile, 'title' | 'publicLabel'>, publishTitle: string | undefined): string | undefined {
     const label = book.publicLabel?.trim();
-    if (!label || publishTitle?.trim() || label === book.title) return undefined;
-    return label;
+    if (!label) return undefined;
+    if (titleBehindLabel(book, publishTitle)) return label;
+    return chosenPublicName({}, publishTitle) || label === book.title ? undefined : label;
 }
 
 /**
@@ -104,8 +108,9 @@ async function sendName(plugin: RadialTimelinePlugin, book: BookProfile, title: 
 
 /**
  * A new Title was written to the book's Book Details note, or it was cleared.
- * The Title is the book's public name. With no Title, the name is an old Public
- * label, else the Books name (publicBookTitle).
+ * The Title is the book's public name, unless an old Public label is kept in
+ * front of it: then nothing is sent. With neither, it is the Books name
+ * (publicBookTitle).
  *
  * Once Obsidian has read the note again, a book Community lists for this
  * connection gets its new name at once, as Send does: the author chose it.
@@ -118,6 +123,11 @@ async function sendName(plugin: RadialTimelinePlugin, book: BookProfile, title: 
  * name the book by its Books name.
  */
 export async function publishTitleSaved(plugin: RadialTimelinePlugin, book: BookProfile, file: TFile, title: string | null, onReread?: () => Promise<void>): Promise<void> {
+    if (titleBehindLabel(book, title ?? undefined)) {
+        await whenNoteReread(plugin, file.path);
+        lineRedraws.get(book.id)?.();
+        return;
+    }
     const name = publicBookTitle(book, title ?? undefined);
     const listed = communityBookFor(plugin, book.id) !== undefined;
     // A new save replaces whatever the last send left on the line.
@@ -133,6 +143,15 @@ export async function publishTitleSaved(plugin: RadialTimelinePlugin, book: Book
     requestTitleChange(plugin, book, name);
     void scheduleCommunityProjectSync(plugin);
     lineRedraws.get(book.id)?.();
+}
+
+/**
+ * The author sends the Title an old Public label was kept in front of: the
+ * label is forgotten, and Community takes the Title.
+ */
+export async function sendTitleBehindLabel(plugin: RadialTimelinePlugin, book: BookProfile, title: string): Promise<boolean> {
+    await forgetLegacyLabel(plugin, book);
+    return sendName(plugin, book, title);
 }
 
 /** One drawing of the Community line, into its own element. */
@@ -255,26 +274,40 @@ export function renderDescriptionField(host: HTMLElement, scope: Component, plug
 }
 
 /**
- * The one-time offer of an old Public label as Title. `useAsTitle` writes the
- * label to the Book Details note; nothing is written until the author clicks.
+ * The row for an old Public label. `useAsTitle` writes the label to the Book
+ * Details note; nothing is written until the author clicks. When the label is
+ * kept in front of a different Title, a book Community lists can send that
+ * Title instead; `redraw` then draws the panel without the row.
  */
-export function renderLegacyLabelRow(host: HTMLElement, book: BookProfile, publishTitle: string | undefined, useAsTitle: (label: string) => Promise<void>): void {
+export function renderLegacyLabelRow(host: HTMLElement, plugin: RadialTimelinePlugin, book: BookProfile, publishTitle: string | undefined, useAsTitle: (label: string) => Promise<void>, redraw: () => void): void {
     const label = legacyLabelToOffer(book, publishTitle);
     if (!label) return;
-    new Setting(host)
+    const row = new Setting(host)
         .setName(t('ui.publishSection.legacyLabelName', { label }))
-        .setDesc(t('ui.publishSection.legacyLabelDesc', { label }))
-        .setClass('ert-bookmeta-legacy-label')
-        .addButton(button => button
-            .setButtonText(t('ui.publishSection.legacyLabelUse'))
-            .setCta()
+        .setClass('ert-bookmeta-legacy-label');
+    const title = titleBehindLabel(book, publishTitle);
+    // The description says the label is no longer shown, so it is left out while the label is still the name.
+    if (!title) row.setDesc(t('ui.publishSection.legacyLabelDesc', { label }));
+    if (title && communityBookFor(plugin, book.id)) {
+        row.addButton(button => button
+            .setButtonText(t('ui.publishSection.communitySendName', { title }))
             .onClick(async () => {
                 button.setDisabled(true);
-                await useAsTitle(label);
+                const sent = await sendTitleBehindLabel(plugin, book, title);
+                redraw();
+                if (sent) new Notice(t('ui.publishSection.communityNameSent', { title }));
             }));
+    }
+    row.addButton(button => button
+        .setButtonText(t('ui.publishSection.legacyLabelUse'))
+        .setCta()
+        .onClick(async () => {
+            button.setDisabled(true);
+            await useAsTitle(label);
+        }));
 }
 
-/** After the label became the Title: the label is no longer kept. */
+/** The author chose the Title as the public name: the label is no longer kept. */
 export async function forgetLegacyLabel(plugin: RadialTimelinePlugin, book: BookProfile): Promise<void> {
     delete book.publicLabel;
     await plugin.persistBookSettings();

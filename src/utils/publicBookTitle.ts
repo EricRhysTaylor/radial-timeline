@@ -1,18 +1,36 @@
 import type { BookProfile } from '../types/settings';
+import { DEFAULT_BOOK_TITLE } from './books';
+import { linkText } from './linkText';
 
 const PUBLIC_NAME_MAX = 140;
 
 /**
+ * A name as readers may see it: a link leaves as its shown text, never its
+ * vault path, and the starter "Untitled Manuscript" is no name at all.
+ */
+function readerName(value: string | undefined): string | undefined {
+    const name = linkText(value ?? '').slice(0, PUBLIC_NAME_MAX).trim(); // SAFE: an unset name has no text and is dropped below
+    return name && name !== DEFAULT_BOOK_TITLE ? name : undefined;
+}
+
+/**
  * The name the author chose for readers: the Title in Settings → Publish. A
- * book with no Title keeps an old Public label until the author clicks Use as
- * Title: that label is what readers saw, and the Books name may be a private
- * working name. With a Title, the label is ignored. Undefined when the author
- * chose neither. The weekly report uses this alone: it never names a book by
- * its Books name.
+ * book from before 9.0.0 with an old Public label keeps that label, over a
+ * different Title too, until the author clicks Use as Title or sends the Title
+ * (Eric, 2026-12-24): the label is what readers saw, and the Title may be a
+ * name the author never chose to share. No new label can be made. Undefined
+ * when the author chose neither. The weekly report uses this alone: it never
+ * names a book by its Books name.
  */
 export function chosenPublicName(book: Pick<BookProfile, 'publicLabel'>, publishTitle: string | undefined): string | undefined {
-    const name = publishTitle?.trim() || book.publicLabel?.trim();
-    return name ? name.slice(0, PUBLIC_NAME_MAX).trim() : undefined;
+    return readerName(book.publicLabel) ?? readerName(publishTitle);
+}
+
+/** The Title an old Public label is kept in front of: both are set, and they differ. */
+export function titleBehindLabel(book: Pick<BookProfile, 'publicLabel'>, publishTitle: string | undefined): string | undefined {
+    const label = readerName(book.publicLabel);
+    const title = readerName(publishTitle);
+    return label && title && title !== label ? title : undefined;
 }
 
 /**
@@ -22,5 +40,5 @@ export function chosenPublicName(book: Pick<BookProfile, 'publicLabel'>, publish
  * for a book's public name").
  */
 export function publicBookTitle(book: Pick<BookProfile, 'title' | 'publicLabel'>, publishTitle: string | undefined): string {
-    return chosenPublicName(book, publishTitle) ?? (book.title?.trim() || 'Untitled book').slice(0, PUBLIC_NAME_MAX).trim(); // SAFE: an unnamed book needs a title to sync
+    return chosenPublicName(book, publishTitle) ?? readerName(book.title) ?? 'Untitled book'; // SAFE: an unnamed book needs a title to sync
 }

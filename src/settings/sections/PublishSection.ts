@@ -1935,7 +1935,7 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
             void renderMatterPreview();
         };
 
-        // An old Public label, offered once as the Title: written only on the author's click.
+        // An old Public label, offered as the Title: written, over any other Title, only on the author's click.
         const useLabelAsTitle = async (label: string) => {
             // Busy from the first await: a second click could create the Book Details note twice.
             if (activeBookMetaEditBusy) return;
@@ -2108,7 +2108,7 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
 
         // Title is also the book's name on Community; the Description shows there too.
         if (publicBook) {
-            renderLegacyLabelRow(previewBody, publicBook, meta?.title, useLabelAsTitle);
+            renderLegacyLabelRow(previewBody, plugin, publicBook, meta?.title, useLabelAsTitle, () => renderBookMetaPreview());
             renderPublicNameLine(previewBody, plugin, publicBook, meta?.title);
             renderDescriptionField(previewBody, detailsScope, plugin, publicBook);
         }

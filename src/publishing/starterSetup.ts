@@ -16,6 +16,7 @@ import { nodeCrypto } from '../platform/nodeModules';
 import type RadialTimelinePlugin from '../main';
 import { getPandocFolder, isPandocAvailable } from '../utils/exportFormats';
 import { compactTemplatePathForStorage } from '../utils/templateImport';
+import { DEFAULT_BOOK_TITLE } from '../utils/books';
 import { isAbsolutePath } from '../utils/paths';
 import { getActiveBookExportContext } from '../utils/exportContext';
 import { resolveManuscriptOutputFolder } from '../utils/aiOutput';
@@ -185,7 +186,7 @@ export function buildBookMetaSampleContent(year: number): string {
         '---',
         'Class: BookMeta',
         'Book:',
-        '  title: "Untitled Manuscript"',
+        `  title: "${DEFAULT_BOOK_TITLE}"`,
         '  subtitle: ""',
         '  author: "Author"',
         'Rights:',

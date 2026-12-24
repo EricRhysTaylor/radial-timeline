@@ -1,7 +1,7 @@
 import type RadialTimelinePlugin from '../main';
 import { bookPublishTitle } from '../publishing/activeBookNotes';
 import type { BookProfile } from '../types/settings';
-import { publicBookTitle } from '../utils/publicBookTitle';
+import { chosenPublicName, publicBookTitle } from '../utils/publicBookTitle';
 
 /** The public name of a book in this vault (publicBookTitle), read from its Book Details note. */
 export function pluginBookTitle(plugin: RadialTimelinePlugin, book: Pick<BookProfile, 'title' | 'publicLabel' | 'sourceFolder'>): string {
@@ -19,11 +19,11 @@ function editKey(plugin: RadialTimelinePlugin, id: string): string | undefined {
  * After the author renames a book in Books: ask Community to take the new
  * name only while it is the public name. A Title in Publish names the book
  * instead. So does an old Public label until the author clicks Use as Title:
- * it was the name readers saw, and a Books name is a private working name
+ * it is the name readers saw, and a Books name is a private working name
  * until the author chooses it.
  */
 export function requestBooksRename(plugin: RadialTimelinePlugin, book: BookProfile): boolean {
-    if (bookPublishTitle(plugin, book) || book.publicLabel?.trim()) return false;
+    if (chosenPublicName(book, bookPublishTitle(plugin, book))) return false;
     requestTitleChange(plugin, book);
     return true;
 }

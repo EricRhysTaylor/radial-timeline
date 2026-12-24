@@ -55,7 +55,7 @@
 - Voice: "Save it, and it joins your layouts."
 
 **8. Open the export (0:52–1:00)**
-- Screen: open the command palette, type "manuscript", choose "Radial timeline: Manuscript export". The "Export manuscript" dialog opens; its badge reads "EXPORT — Pride & Prejudice • 61 scenes selected • 121,601 words" (in capitals on screen).
+- Screen: open the command palette, type "manuscript", choose "Radial Timeline: Manuscript export". The "Export manuscript" dialog opens; its badge reads "EXPORT — Pride & Prejudice • 61 scenes selected • 121,601 words" (in capitals on screen).
 - Caption: Command palette → Manuscript export
 - Voice: "Now export. Open Manuscript export from the command palette."
 

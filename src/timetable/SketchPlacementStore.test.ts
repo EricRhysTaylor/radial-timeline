@@ -165,6 +165,24 @@ describe('sketch placement sidecar', () => {
         expect(f.saved()?.sketches).toEqual({ 'Book/Renamed.md': { order: 20 }, 'Book/B.md': { order: 10 } });
     });
 
+    it('keeps no place for a note deleted while the notes are being read', async () => {
+        const f = fixture({
+            'Book/A.md': { Class: 'Sketch', 'Sketch order': 10 },
+            'Book/B.md': { Class: 'Sketch', 'Sketch order': 20 },
+        });
+        f.unindexed.add('Book/B.md');
+        const [a] = f.files();
+        const read = f.cachedRead.getMockImplementation()!;
+        f.cachedRead.mockImplementation(async file => {
+            f.fire('delete', a);
+            return read(file);
+        });
+        await f.start();
+        await f.settle();
+        expect(f.store.get('Book/A.md')).toBeUndefined();
+        expect(f.saved()?.sketches).toEqual({ 'Book/B.md': { order: 20 } });
+    });
+
     it('copies once when the import is asked for twice', async () => {
         const f = fixture({ 'Book/A.md': { Class: 'Sketch', 'Sketch order': 20 } });
         f.unindexed.add('Book/A.md');

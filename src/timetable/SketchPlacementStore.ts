@@ -87,7 +87,7 @@ export class SketchPlacementStore extends Component {
         const { vault, workspace } = this.plugin.app;
         workspace.onLayoutReady(() => { void this.importFromNotes(); });
         this.registerEvent(vault.on('rename', (file, oldPath) => this.moved(file, oldPath)));
-        this.registerEvent(vault.on('delete', file => this.deleted(file)));
+        this.registerEvent(vault.on('delete', file => { void this.deleted(file); }));
         // The sidecar changed on disk (another device synced it): read it again.
         this.registerEvent(vault.on('modify', file => { if (file.path === SKETCH_PLACEMENT_PATH) void this.reload(); }));
         this.registerEvent(vault.on('create', file => { if (file.path === SKETCH_PLACEMENT_PATH) void this.reload(); }));
@@ -202,10 +202,13 @@ export class SketchPlacementStore extends Component {
         }).catch(error => new Notice(String(error)));
     }
 
-    private deleted(file: TAbstractFile): void {
+    private async deleted(file: TAbstractFile): Promise<void> {
+        // The import, or a save still running, may be about to add this note: look once it has.
+        await this.importReady;
+        await this.pendingWrite;
         const gone = Object.keys(this.data.sketches).filter(path => path === file.path || (!(file instanceof TFile) && path.startsWith(`${file.path}/`)));
         if (gone.length === 0) return;
-        void this.write(data => { for (const path of gone) delete data.sketches[path]; }).catch(error => new Notice(String(error)));
+        await this.write(data => { for (const path of gone) delete data.sketches[path]; }).catch(error => new Notice(String(error)));
     }
 
     private reload(): Promise<void> {

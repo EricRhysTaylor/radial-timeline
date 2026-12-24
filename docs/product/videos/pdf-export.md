@@ -55,9 +55,9 @@
 - Voice: "Save it, and it joins your layouts."
 
 **8. Open the export (0:52–1:00)**
-- Screen: open the command palette, type "manuscript", choose "Radial Timeline: Manuscript export". The "Export manuscript" dialog opens; its badge reads "EXPORT — Pride & Prejudice • 61 scenes selected • 121,601 words" (in capitals on screen).
-- Caption: Command palette → Manuscript export
-- Voice: "Now export. Open Manuscript export from the command palette."
+- Screen: open the command palette, type "export", choose "Radial Timeline: Export to PDF, Word, Markdown". The "Export manuscript" dialog opens; its badge reads "EXPORT — Pride & Prejudice • 61 scenes selected • 121,601 words" (in capitals on screen).
+- Caption: Command palette → Export to PDF, Word, Markdown
+- Voice: "Now export. Open Export to PDF, Word, Markdown from the command palette."
 
 **9. Choose the output (1:00–1:12)**
 - Screen: "Who is it for?" → "Readers" (a clean reading copy, no scene IDs or notes). "Format" → PDF. "Layout" → "Trade Paperback". Turn on "Paperback binding margin" (it adds 0.25" to the inner margin).
@@ -97,7 +97,7 @@ The whole read, as one take:
 >
 > Save it, and it joins your layouts.
 >
-> Now export. Open Manuscript export from the command palette.
+> Now export. Open Export to PDF, Word, Markdown from the command palette.
 >
 > Choose who it's for, PDF, and your new style. For a printed copy, add the paperback binding margin.
 >

@@ -141,6 +141,13 @@ describe('Pulse lines read back as they were written', () => {
         expect(readPulseGrade({ currentSceneAnalysis: 'A quiet ending / No grade' } as TimelineItem)).toBeUndefined();
     });
 
+    it('keeps a comment that ends in " ?", as French writes a question', () => {
+        expect(readFindingLine('Le secret / Pourquoi le cacher ?')).toEqual({ label: 'Le secret', sign: null, comment: 'Pourquoi le cacher ?' });
+        expect(readFindingLine('Le secret + / Pourquoi le cacher ?')).toEqual({ label: 'Le secret', sign: '+', comment: 'Pourquoi le cacher ?' });
+        // With no comment on the line, the question mark is the sign.
+        expect(readFindingLine('Implant mystery ?')).toEqual({ label: 'Implant mystery', sign: '?', comment: '' });
+    });
+
     it('reads a minus sign typed as "−" as "-"', () => {
         expect(readFindingLine('Lost time − / Typed with a minus sign')).toMatchObject({ label: 'Lost time', sign: '-' });
     });

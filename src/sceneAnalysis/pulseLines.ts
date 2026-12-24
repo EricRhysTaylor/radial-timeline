@@ -116,6 +116,7 @@ function toSign(symbol: string): PulseSign {
 
 /**
  * The finding line's parts. A line with no sign keeps its whole head as the label.
+ * A " ?" that ends a comment is the comment's own question mark (French spacing), not a sign.
  * A leading "-" stays: a finding with no title is saved as "- / Comment".
  */
 export function readFindingLine(line: string): PulseFindingLine {
@@ -123,7 +124,7 @@ export function readFindingLine(line: string): PulseFindingLine {
     const signed = SIGN_BEFORE_DIVIDER.exec(text);
     if (!signed) {
         const endSign = text.match(SIGN_AT_END);
-        if (endSign) {
+        if (endSign && !(endSign[1] === '?' && text.includes(DIVIDER))) {
             return { label: text.slice(0, endSign.index).trimEnd(), sign: toSign(endSign[1]), comment: '' };
         }
     }

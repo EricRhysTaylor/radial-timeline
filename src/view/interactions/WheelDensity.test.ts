@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { titleDetail } from './WheelDensity';
+import { setWheelDensity, titleDetail } from './WheelDensity';
 import { canGrowWindow, lensWidth, openLens } from './SceneLens';
 
 describe('Title space within an act', () => {
@@ -14,6 +14,50 @@ describe('Title space within an act', () => {
         expect(titleDetail(14, 10)).toBe('overview');
         expect(titleDetail(15, 10)).toBe('compact');
         expect(titleDetail(45, 10)).toBe('normal');
+    });
+});
+
+describe('Missing dates in crowded subplot rings', () => {
+    it.each([
+        ['chronologue', 4, true],
+        ['chronologue', 24, false],
+        ['narrative', 4, false],
+        ['progress', 4, false],
+    ] as const)('checks %s with %i units of outer title space', (mode, width, showSlice) => {
+        const classes = (initial: string[] = []) => {
+            const names = new Set(initial);
+            return { add: (name: string) => names.add(name), contains: (name: string) => names.has(name) };
+        };
+        // One undated note drawn twice and a dated scene in the same subplot.
+        const cells = ['a', 'a', 'b'].map((path, i) => {
+            const arc = { id: 'arc' + i, classList: classes() };
+            const outer = i === 0;
+            const radius = outer ? 700 : 600;
+            const group = {
+                dataset: { act: '0', ring: outer ? '1' : '0', innerR: radius - 40, outerR: radius,
+                    startAngleRaw: 0, endAngleRaw: (outer ? width : 24) / radius, titleInset: 0 },
+                getAttribute: () => path,
+                querySelector: (sel: string) => sel === '.rt-scene-path' ? arc : null,
+            };
+            const mark = { getAttribute: () => arc.id, classList: classes(path === 'a' ? ['ert-mark-missing-when'] : []) };
+            return { group, arc, mark };
+        });
+        const svg = {
+            dataset: {}, hasAttribute: () => false, getAttribute: () => mode,
+            ownerDocument: { createElement: () => ({ getContext: () => null }) },
+            querySelector: () => null,
+            querySelectorAll: (sel: string) => {
+                if (sel.startsWith('.rt-scene-group')) return cells.map(c => c.group);
+                if (sel === '.ert-scene-mark') return cells.map(c => c.mark);
+                return [];
+            },
+        } as unknown as SVGSVGElement; // SAFE: minimal wheel with separate mark and scene layers
+        setWheelDensity(svg, 1);
+        for (const { arc, mark } of cells) {
+            const expected = showSlice && arc === cells[1].arc;
+            expect(arc.classList.contains('ert-undated-slice')).toBe(expected);
+            expect(mark.classList.contains('ert-undated-slice')).toBe(expected);
+        }
     });
 });
 

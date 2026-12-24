@@ -1308,6 +1308,16 @@ a.ert-pending-source:hover {
 
 .radial-timeline-container .rt-scene-group[data-ert-detail="overview"]:not([data-ert-preview-side="lens"]) .rt-scene-path:not(.rt-selected, .rt-search-result, .rt-scene-is-open, .rt-shift-locked) {
   stroke: none;
+
+  /* The same overview paths can carry a missing-date warning at rest. */
+  &.ert-undated-slice:where(.radial-timeline-svg:not(.scene-hover, .ert-scene-spotlight, [data-search-active="true"], [data-shift-mode]) *) {
+    fill: var(--rt-color-due);
+  }
+}
+
+/* A light dash keeps adjacent undated scenes countable, even on a red subplot. */
+.radial-timeline-svg:not(.scene-hover, .ert-scene-spotlight, [data-search-active="true"], [data-shift-mode]) .ert-scene-marks:not(.ert-hover-marks) .ert-undated-slice {
+  fill: var(--ert-color-white);
 }
 
 .radial-timeline-svg:not(.scene-hover, .ert-scene-spotlight, [data-shift-mode], [data-runtime-view="true"]) .rt-subplot-ring-label-text.ert-readable-ring:not(.rt-non-selected) {

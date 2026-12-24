@@ -147,6 +147,12 @@ export function setWheelDensity(svg: SVGSVGElement, segments: number): void {
             number?.classList.add('ert-quiet-number');
             if (!allScenes && number) number.classList.add('ert-inner-number');
             if (band || !allScenes) copy.mark?.classList.add('ert-quiet-mark');
+            // Only replace a thinned subplot warning. The All Scenes rail keeps its
+            // small red tick, and the lens still has the original subplot fill.
+            if (chronological && band && !allScenes && copy.arc && copy.mark?.classList.contains('ert-mark-missing-when')) {
+                copy.arc.classList.add('ert-undated-slice');
+                copy.mark.classList.add('ert-undated-slice');
+            }
         }
     }
     if (!quiet.size) return;

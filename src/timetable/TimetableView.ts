@@ -61,9 +61,9 @@ import { getActiveBook, getBookIdForPath, getSagaBooks, getTimelineScope } from 
 import { getConfiguredActCount, parseActLabels, resolveActLabel } from '../utils/acts';
 import { canonicalizeFrontmatterKey, getActiveFrontmatterMappings, normalizeFrontmatterKeys, readBeatPurpose } from '../utils/frontmatter';
 import { homeClockForFolder, placeZoneNotes, readNoteTiming, type NoteTiming } from '../utils/sceneTiming';
-import type { StoryZone } from '../utils/timeZones';
+import { FLOATING_ZONE, wallClockToMoment, type StoryZone } from '../utils/timeZones';
 import { listAuthorQueries } from '../utils/authorQueryComments';
-import { datesSpanEras, formatElapsedTime, formatStoryYear, parseLocalDateKey, parseWhenField } from '../utils/date';
+import { dateClock, datesSpanEras, formatElapsedTime, formatStoryYear, parseLocalDateKey, parseWhenField } from '../utils/date';
 import { formatCompactDuration, formatDueLabel, formatLongDate, formatSceneWhen, formatTableWhen, whenTextHasClock } from '../utils/whenFormat';
 import { normalizeStatus } from '../utils/text';
 import { isOverdueDateString } from '../utils/date';
@@ -1058,9 +1058,12 @@ export class TimetableView extends BasesView {
         return readNoteTiming(metadata, placeZoneNotes(app, settings, item.entry.file, metadata), home);
     }
 
-    /** A When in the table: the shared When format, or the planetary calendar when Alt is on. */
-    private formatWhen(when: Date, hasClock: boolean, profile: PlanetaryProfile | null): string {
-        const planetary = profile ? convertFromEarth(when, profile) : null;
+    /**
+     * A When in the table: the shared When format, or the planetary calendar when Alt is on.
+     * The calendar reads the real moment, as Scene details and the wheel do, never the wall clock.
+     */
+    private formatWhen(when: Date, hasClock: boolean, profile: PlanetaryProfile | null, moment: number | undefined): string {
+        const planetary = profile && moment !== undefined ? convertFromEarth(new Date(moment), profile) : null;
         return planetary ? planetary.formatted : formatSceneWhen(when, hasClock);
     }
 
@@ -2138,7 +2141,8 @@ export class TimetableView extends BasesView {
                         tooltip(cell, reasons.join('\n'), 'bottom');
                         continue;
                     }
-                    cell.setText(line.day ? this.formatWhen(line.day, false, chronologue?.profile ?? null) : t('ui.timetable.noWhen'));
+                    const zone = line.zone ?? FLOATING_ZONE; // SAFE: a dated heading carries its first row's clock; one with no day shows no date
+                    cell.setText(line.day ? this.formatWhen(line.day, false, chronologue?.profile ?? null, wallClockToMoment(dateClock(line.day), zone)) : t('ui.timetable.noWhen'));
                     continue;
                 }
                 const item = byPath.get(line.row.path);
@@ -3236,7 +3240,7 @@ export class TimetableView extends BasesView {
                 // A When on another world's calendar shows as written, on the scene's own clock.
                 const worldWhen = !when.when && this.noteTiming(item).clock?.worldWhen ? readFrontmatterProperty(frontmatter, authorKeyFor('When', this.plugin.settings)) : null;
                 if (when.when || worldWhen) {
-                    const date = when.when ? this.formatWhen(when.when, when.hasClock, mode.chronologue?.profile ?? null) : String(worldWhen).trim();
+                    const date = when.when ? this.formatWhen(when.when, when.hasClock, mode.chronologue?.profile ?? null, this.noteTiming(item).clock?.moment) : String(worldWhen).trim();
                     const dateLine = heading.createDiv({ cls: 'ert-timetable-panels__date' });
                     setIcon(dateLine.createSpan({ cls: 'ert-timetable-panels__date-icon' }), 'calendar-days');
                     dateLine.createSpan({ text: duration ? `${date} · ${duration}` : date });
@@ -4421,7 +4425,7 @@ export class TimetableView extends BasesView {
         }
         const hasClock = whenTextHasClock(text);
         const profile = cells.mode.chronologue?.profile ?? null;
-        const full = this.formatWhen(when, hasClock, profile);
+        const full = this.formatWhen(when, hasClock, profile, this.noteTiming(item).clock?.moment);
         cell.createSpan({ text: profile ? full : formatTableWhen(when, hasClock, cells.whenYear === null, undefined, cells.whenSpansEras) });
         otherClock();
         const durationRaw = cells.durationInWhen ? readFrontmatterProperty(item.frontmatter, authorKeyFor('Duration', this.plugin.settings)) : undefined;

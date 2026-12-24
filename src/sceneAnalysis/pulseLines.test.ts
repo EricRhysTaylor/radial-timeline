@@ -101,6 +101,11 @@ describe('Pulse lines read back as they were written', () => {
         [null, { title: 'Cause / Effect', sign: '+', comment: '' }],
         [14.5, { title: 'Self-made man', sign: '?', comment: 'Who knows? Maybe - maybe not.' }],
         [null, { title: 'Quiet ending', sign: '+', comment: '' }],
+        [null, { title: 'Cause / Effect', sign: '?', comment: '' }],
+        [13, { title: 'Pourquoi / comment ?', sign: '?', comment: '' }],
+        [null, { title: 'Qui le sait ? / Qui se tait ?', sign: '?', comment: '' }],
+        [null, { title: 'Qui le sait ? / Le silence', sign: '+', comment: '' }],
+        [null, { title: 'Le secret', sign: '?', comment: 'Pourquoi / comment le cacher ?' }],
         [2, { title: 'B', sign: '-', comment: 'A title that is a letter' }],
         [null, { title: '', sign: '-', comment: 'A finding with no title' }],
         [null, { title: '', sign: '+', comment: 'Another with no title' }]

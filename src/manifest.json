@@ -1,6 +1,6 @@
 {
 	"id": "radial-timeline",
-	"name": "Radial timeline",
+	"name": "Radial Timeline",
 	"version": "9.3.0",
 	"minAppVersion": "1.13.0",
 	"description": "Lay out your manuscript as an interactive circular timeline, then see every scene by act, subplot, and narrative or chronological order.",

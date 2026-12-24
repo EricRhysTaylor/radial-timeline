@@ -245,7 +245,12 @@ export class SceneDetails {
             if (Number(group.getAttribute('data-ring')) === outer && group.getAttribute('data-item-type') === 'Scene') narrative.add(path);
         }
         this.narrative = [...narrative];
-        const resize = new ResizeObserver(() => this.layout());
+        const resize = new ResizeObserver(() => {
+            // The rim now has a layout. Measure it before the first pointer
+            // event, keeping refresh() as the fallback for a hidden view.
+            if (this.svg === svg) this.markRim();
+            this.layout();
+        });
         const onKeyDown = (event: KeyboardEvent) => {
             if (app.workspace.getActiveViewOfType(ItemView) !== this.view || event.defaultPrevented || event.isComposing ||
                 event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.repeat) return;
@@ -611,6 +616,12 @@ export class SceneDetails {
         }
     }
 
+    private markRim() {
+        if (!this.rimMarked && this.svg?.isConnected && this.view.currentMode === 'chronologue') {
+            this.rimMarked = markChronologueSides(this.svg);
+        }
+    }
+
     private layout() {
         const { svg, root } = this;
         const host = root?.parentElement;
@@ -795,10 +806,7 @@ export class SceneDetails {
         this.userScrolled = false;
         const focused = root.contains(root.ownerDocument.activeElement);
         root.empty();
-        // A pinned scene shows again while the new wheel is still off screen: measure once it is on.
-        if (!this.rimMarked && this.svg?.isConnected && this.view.currentMode === 'chronologue') {
-            this.rimMarked = markChronologueSides(this.svg);
-        }
+        this.markRim();
         root.toggleClass('is-right', this.right);
         root.toggleClass('is-pinned', !!file);
         root.toggleClass('ert-follow-obsidian', plugin.settings.readabilityScale === 'follow');

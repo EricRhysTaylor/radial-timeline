@@ -135,12 +135,6 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
 
     let currentHoveredSceneId: string | null = null;
 
-    // Optimized: Use CSS class on parent instead of iterating all elements
-    const applyGlobalFade = () => {
-        if (svg.classList.contains('rt-global-fade')) return;
-        svg.classList.add('rt-global-fade');
-    };
-
     const clearGlobalFade = () => {
         if (!svg.classList.contains('rt-global-fade')) return;
         svg.classList.remove('rt-global-fade');
@@ -298,22 +292,15 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
         const previousSceneId = currentHoveredSceneId;
         // A finger lifted from the last scene without leaving it: leave it now.
         if (isTouch(e) && previousSceneId) manager.onSceneLeave();
-        // The global fade mutes every scene that isn't hovered, the pinned one
-        // too. With a pin, the shared hover below mutes the rest instead and
-        // keeps the pinned scene lit, as in Narrative.
-        if (!view.sceneDetails.pinned) applyGlobalFade();
         currentHoveredSceneId = sid;
 
         if (previousSceneId) {
             unhighlightScene(previousSceneId, true);
         }
 
-        // Add scene-hover class to hide subplot labels during hover
-        svg.classList.add('scene-hover');
-
         highlightScene(sid);
 
-        // Use manager for scene title expansion
+        // The manager measures the wheel before applying both wheel-wide hover classes.
         manager.onSceneHover(g, sid, e);
     });
 

@@ -245,6 +245,11 @@ export class SceneInteractionManager {
         const lights = !view.sceneDetails.pinned || tracesHoveredScene(view.currentMode);
         // Lit before the details measure the page, so entering the wheel restyles it once, not three times.
         view.sceneDetails.hover(group, mouseEvent, () => {
+            // Chronologue's global fade would also mute a pinned scene.
+            // Batch it with the selection after hover() reads the wheel bounds.
+            if (view.currentMode === 'chronologue' && !view.sceneDetails.pinned) {
+                this.svg.classList.add('rt-global-fade');
+            }
             this.svg.classList.add('scene-hover');
             if (lights) this.applySelection(group, sceneId);
         });

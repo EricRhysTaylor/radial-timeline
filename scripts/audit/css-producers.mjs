@@ -68,5 +68,8 @@ export const hostClasses = new Set([
     'view-header-left', 'status-bar-item', 'view-content', 'setting-page', 'extra-setting-button',
     'mod-sidedock', 'side-dock-ribbon-action', 'mod-navigable', 'mod-action', 'mod-list',
     'modal-title', 'checkbox-container', 'modal-header', 'suggestion-item', 'menu-item-icon',
+    // Native Canvas nodes and edges styled by Story Maps and Timetable.
+    'canvas-node', 'canvas-node-container', 'canvas-node-content', 'canvas-node-label',
+    'canvas-display-path', 'canvas-arrow',
     'cm-line', 'cm-gutter', 'cm-gutterElement'
 ]);

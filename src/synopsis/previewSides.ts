@@ -97,10 +97,13 @@ export function markChronologueSides(svg: SVGSVGElement): boolean {
     const marks = Array.from(svg.querySelectorAll<SVGGraphicsElement>(CHRONOLOGUE_MARKS));
     const boxes = marks.map(placedBox);
     if (marks.length > 0 && boxes.every(box => !(box.width > 0))) return false;
+    const split: SVGGraphicsElement[] = [];
     marks.forEach((mark, index) => {
         const side = previewBoxSide(boxes[index]);
         if (side) mark.setAttribute('data-ert-preview-side', side);
+        if (side === 'split') split.push(mark);
     });
+    if (!split.length) return true;
     const layer = svg.querySelector('#timeline-root');
     if (!layer || layer.querySelector(':scope > .ert-preview-face-masks')) return true;
     // Masks in the wheel's own coordinates, so a split falls exactly at x = 0.
@@ -110,7 +113,11 @@ export function markChronologueSides(svg: SVGSVGElement): boolean {
     for (const right of [false, true]) {
         const mask = defs.appendChild(svg.ownerDocument.createElementNS(SVG_NS, 'mask'));
         mask.id = `ert-preview-face-${right ? 'right' : 'left'}-${suffix}`;
-        svg.style.setProperty(`--ert-preview-face-${right ? 'right' : 'left'}`, `url(#${mask.id})`);
+        // Inheriting these variables from the SVG would restyle the entire
+        // timeline. Only marks spanning the centre line ever use a mask.
+        for (const mark of split) {
+            mark.style.setProperty(`--ert-preview-face-${right ? 'right' : 'left'}`, `url(#${mask.id})`);
+        }
         for (const [key, value] of Object.entries({ maskUnits: 'userSpaceOnUse', x: '-10000', y: '-10000', width: '20000', height: '20000' })) mask.setAttribute(key, value);
         for (const dimmed of [true, false]) {
             const rect = mask.appendChild(svg.ownerDocument.createElementNS(SVG_NS, 'rect'));

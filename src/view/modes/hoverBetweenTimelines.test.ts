@@ -6,7 +6,11 @@ vi.mock('../interactions/SceneInteractionManager', () => ({
     SceneInteractionManager: class {
         constructor(_: unknown, private readonly svg: SVGSVGElement) {}
         setTitleExpansionEnabled(): void {}
-        onSceneHover(): void { this.svg.classList.add('scene-hover'); calls.push('hover'); }
+        onSceneHover(): void {
+            if (this.svg.classList.contains('rt-global-fade')) calls.push('early fade');
+            this.svg.classList.add('scene-hover');
+            calls.push('hover');
+        }
         onSceneLeave(): void { calls.push('leave'); }
         onMouseMove(): void { calls.push('move'); }
     },
@@ -57,6 +61,13 @@ function timeline(mode: 'narrative' | 'progress' | 'chronologue') {
         handlers.filter(([name]) => name === type).forEach(([, handler]) => handler({ target, relatedTarget, pointerType: 'mouse' }));
     return { scenes, classes, send, view };
 }
+
+it('enters Chronologue without restyling the wheel before the manager measures it', () => {
+    const wheel = timeline('chronologue');
+    calls.length = 0;
+    wheel.send('pointerover', wheel.scenes[0]);
+    expect(calls).toEqual(['hover']);
+});
 
 it.each(['shift', 'alien'] as const)('restores Chronologue before %s and resumes hover after it', key => {
     const { scenes, classes, send, view } = timeline('chronologue');

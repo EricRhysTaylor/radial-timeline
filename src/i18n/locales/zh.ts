@@ -6986,7 +6986,7 @@ export const zh: DeepPartial<TranslationKeys> = {
             communitySendFailed: '未发送。{{reason}}',
             communityNameSent: '社区现在显示“{{title}}”。',
             communityOpenBook: '在社区上打开',
-            descriptionName: '简介',
+            descriptionName: '简介 · {{book}}',
             descriptionDesc: '显示在本书的社区页面上。',
             legacyLabelName: '公开标签：“{{label}}”',
             legacyLabelDesc: '您的图书过去显示为“{{label}}”。',

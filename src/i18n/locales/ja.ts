@@ -6985,7 +6985,7 @@ export const ja: DeepPartial<TranslationKeys> = {
             communitySendFailed: '送信されませんでした。{{reason}}',
             communityNameSent: 'Community に「{{title}}」と表示されるようになりました。',
             communityOpenBook: 'Community で開く',
-            descriptionName: '説明',
+            descriptionName: '説明 · {{book}}',
             descriptionDesc: 'この本の Community ページに表示されます。',
             legacyLabelName: '公開ラベル：「{{label}}」',
             legacyLabelDesc: 'この本は以前「{{label}}」として表示されていました。',

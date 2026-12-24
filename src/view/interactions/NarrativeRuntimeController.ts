@@ -59,10 +59,11 @@ export function setupNarrativeRuntimeController(view: RadialTimelineView, svg: S
 
     const syncHeader = () => view.syncNarrativeSubNav({ runtime: state.runtime });
 
-    const toggleRuntime = () => {
+    const toggleRuntime = ({ refresh = true } = {}) => {
         state.runtime = !state.runtime;
         updateRtButtonState(rtButton, state.runtime);
         syncHeader();
+        if (!refresh) return; // A simultaneous Heatmap change owns the refresh.
         // Re-render on the next frame so the keycap responds at once.
         const rafId = window.requestAnimationFrame(() => view.refreshTimeline());
         view.renderScope.register(() => window.cancelAnimationFrame(rafId));

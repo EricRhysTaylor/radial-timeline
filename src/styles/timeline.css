@@ -758,8 +758,8 @@
   color: var(--text-on-accent);
 }
 
-/* Unavailable Runtime and a Heatmap obscured by Runtime remain clickable. */
-.ert-timeline-subnav__btn:is(.is-no-data, .is-under-runtime) {
+/* Runtime remains clickable even when no scene has Runtime data. */
+.ert-timeline-subnav__btn.is-no-data {
   opacity: 0.5;
 }
 

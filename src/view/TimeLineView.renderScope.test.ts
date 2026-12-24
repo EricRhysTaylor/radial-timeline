@@ -53,6 +53,40 @@ describe('RadialTimelineView render scope', () => {
         second.unload();
     });
 
+    it.each([false, true])('opens Heatmap directly from Runtime with saved Heatmap %s', async saved => {
+        const view = makeView();
+        const refresh = vi.spyOn(view, 'refreshTimeline').mockImplementation(() => {});
+        const save = vi.fn().mockResolvedValue(undefined);
+        Object.assign(view.plugin, { saveSettings: save });
+        Object.assign(view.app, { workspace: { getLeavesOfType: () => [{ view }] } });
+        view.plugin.settings.pulseHeatmap = saved;
+        const button = () => ({ classList: { toggle: vi.fn() }, setAttribute: vi.fn() });
+        const heatmap = button();
+        Object.assign(view, { narrativeRuntimeBtn: button(), narrativeHeatmapBtn: heatmap });
+        view.narrativeState.runtime = true;
+        view.syncNarrativeSubNav(view.narrativeState);
+        expect(heatmap.setAttribute).toHaveBeenLastCalledWith('aria-pressed', 'false');
+        view.narrativeSubNav = {
+            toggleRuntime: ({ refresh: redraw = true } = {}) => {
+                view.narrativeState.runtime = !view.narrativeState.runtime;
+                view.syncNarrativeSubNav(view.narrativeState);
+                if (redraw) view.refreshTimeline();
+            }
+        };
+        // SAFE: exercise the private header action without creating a workspace tab.
+        const nav = view as unknown as { setPulseHeatmap(on: boolean): Promise<void> };
+        await nav.setPulseHeatmap(true);
+        expect(view.narrativeState.runtime).toBe(false);
+        expect(view.plugin.settings.pulseHeatmap).toBe(true);
+        expect(heatmap.setAttribute).toHaveBeenLastCalledWith('aria-pressed', 'true');
+        expect(save).toHaveBeenCalledTimes(saved ? 0 : 1);
+        expect(refresh).toHaveBeenCalledOnce();
+        await nav.setPulseHeatmap(false);
+        expect(heatmap.setAttribute).toHaveBeenLastCalledWith('aria-pressed', 'false');
+        expect(view.plugin.settings.pulseHeatmap).toBe(false);
+        view.unload();
+    });
+
     it('exiting Narrative turns off only the departing view\'s runtime view', async () => {
         const first = makeView();
         const second = makeView();

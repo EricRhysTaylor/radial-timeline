@@ -65,6 +65,32 @@ describe('saving a Pulse', () => {
         expect(String(frontmatter['Pulse Update']).endsWith(' by Opus')).toBe(true);
     });
 
+    it('leaves a similarly named property that holds the author\'s words, and stamps Pulse Update', async () => {
+        const frontmatter: Record<string, unknown> = { 'Review Update': 'Sam read it, fix the ending', 'Beats Update': 'Yes' };
+        const { plugin, file } = setup(frontmatter);
+        expect(await updateSceneAnalysis({} as Vault, file, lines, plugin, 'Opus')).toBe(true);
+        expect(frontmatter['Review Update']).toBe('Sam read it, fix the ending');
+        expect(isPulseStamp(frontmatter['Pulse Update'])).toBe(true);
+        expect(frontmatter).not.toHaveProperty('Beats Update');
+    });
+
+    it('keeps the author\'s words beside an existing Pulse Update', async () => {
+        const frontmatter: Record<string, unknown> = { 'Pulse Update': 'Yes', 'beats_update': 'Redo by Friday' };
+        const { plugin, file } = setup(frontmatter);
+        await updateSceneAnalysis({} as Vault, file, lines, plugin, 'Opus');
+        expect(frontmatter['beats_update']).toBe('Redo by Friday');
+        expect(isPulseStamp(frontmatter['Pulse Update'])).toBe(true);
+    });
+
+    it('still replaces an old flag under its old name', async () => {
+        const frontmatter: Record<string, unknown> = { 'Beats Update': 'Yes', 'Review Update': null };
+        const { plugin, file } = setup(frontmatter);
+        await updateSceneAnalysis({} as Vault, file, lines, plugin, 'Opus');
+        expect(isPulseStamp(frontmatter['Beats Update'])).toBe(true);
+        expect(frontmatter).not.toHaveProperty('Pulse Update');
+        expect(frontmatter).not.toHaveProperty('Review Update');
+    });
+
     it('records the write time independently of the language of the stamp', async () => {
         const { plugin, file } = setup({});
         await updateSceneAnalysis({} as Vault, file, lines, plugin, 'Opus');
@@ -95,6 +121,19 @@ describe('purging a scene\'s Pulse', () => {
         const frontmatter: Record<string, unknown> = { 'Pulse Update': flag, currentSceneAnalysis: ['b'] };
         expect(purgePulseFields(frontmatter)).toBe(true);
         expect(frontmatter).toEqual({ 'Pulse Update': flag });
+    });
+
+    it.each(['Redo by Friday', 'Rewritten by Sam in 2026', 'Read by Ana at 9:30', 'Moved 12.12.2026 by Sam', '2026-12-12 10:30 second rewrite by Sam'])('leaves the author\'s own words (%s)', words => {
+        const frontmatter: Record<string, unknown> = { 'Pulse Update': words, 'Review Update': words, currentSceneAnalysis: ['b'] };
+        expect(purgePulseFields(frontmatter)).toBe(true);
+        expect(frontmatter).toEqual({ 'Pulse Update': words, 'Review Update': words });
+    });
+
+    it.each(['en-US', 'en-GB', 'fr', 'fr-CA', 'de', 'es', 'pt-BR', 'it', 'da', 'bg', 'cs', 'pl', 'ru', 'uk', 'tr', 'ja', 'zh-CN', 'zh-TW', 'ko', 'th', 'vi', 'hi', 'ar-EG', 'fa', 'he'])('knows the stamp a run writes in %s', locale => {
+        for (const at of [noon, new Date(2026, 4, 3, 9, 5)]) {
+            const date = at.toLocaleString(locale, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
+            expect(isPulseStamp(`${date} by Opus`), date).toBe(true);
+        }
     });
 
     it('reports nothing purged for a scene with no Pulse', () => {

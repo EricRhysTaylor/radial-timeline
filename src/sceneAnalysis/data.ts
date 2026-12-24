@@ -107,9 +107,27 @@ export function getPulseUpdateFlag(fm: Record<string, unknown> | undefined): unk
     return undefined;
 }
 
-/** The stamp a finished run leaves in Pulse Update, "<date> by <model>", as opposed to the author's flag. */
+/**
+ * The stamp a finished run leaves in Pulse Update, "<date and time> by <model>",
+ * as opposed to the author's flag or words. The date is in the author's
+ * language, so this checks its parts: a four-digit year, a clock time, and no
+ * more than one word (the month). "Redo by Friday" is the author's. In doubt
+ * it is the author's: a stamp left behind does no harm, lost words do.
+ */
 export function isPulseStamp(value: unknown): boolean {
-    return typeof value === 'string' && value.includes(' by ');
+    if (typeof value !== 'string') return false;
+    const by = value.indexOf(' by ');
+    if (by < 0) return false;
+    const date = value.slice(0, by);
+    const year = /(?<!\p{Nd})\p{Nd}{4}(?!\p{Nd})/u;
+    const clock = /(?<!\p{Nd}|\p{Nd}\.)\p{Nd}{1,2}\s?[:.h]\s?\p{Nd}{2}(?!\.?\p{Nd})/u;
+    return year.test(date) && clock.test(date) && (date.match(/\p{Script=Latin}{3,}/gu) ?? []).length <= 1;
+}
+
+/** Whether a Pulse Update value is a flag or a stamp (or empty), so replacing it loses none of the author's words. */
+export function isPulseFlagOrStamp(value: unknown): boolean {
+    if (value === null || value === undefined || typeof value === 'boolean' || value === 0 || value === 1) return true;
+    return typeof value === 'string' && (/^\s*(yes|no|true|false|0|1)?\s*$/i.test(value) || isPulseStamp(value));
 }
 
 /**

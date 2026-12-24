@@ -1,7 +1,7 @@
 import type { Vault, TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { snapshotFrontmatterFields } from '../utils/logVaultOps';
-import { PULSE_UPDATE_KEYS, recordPulseUpdated } from './data';
+import { PULSE_UPDATE_KEYS, isPulseFlagOrStamp, recordPulseUpdated } from './data';
 import type { Triplet } from './TripletBuilder';
 import type { SceneData, PulseLines } from './types';
 
@@ -65,12 +65,16 @@ export async function updateSceneAnalysis(
 
       // Replace flag with timestamp string (interpreted as false by normalizeBooleanValue),
       // matching any case/spacing variant and clearing secondary legacy alias flags.
+      // A property with a similar name that holds the author's words is theirs: it stays,
+      // and the stamp goes in Pulse Update.
       const normalizedTargets = new Set(PULSE_UPDATE_KEYS.map(key => key.toLowerCase().replace(/[\s_-]/g, '')));
       const matchingKeys = Object.keys(fmObj).filter(key => normalizedTargets.has(key.toLowerCase().replace(/[\s_-]/g, '')));
-      const flagKey = PULSE_UPDATE_KEYS.find(key => Object.prototype.hasOwnProperty.call(fmObj, key)) ?? matchingKeys[0];
-      const targetKey = flagKey ?? 'Pulse Update';
+      const flagKeys = matchingKeys.filter(key => key === 'Pulse Update' || isPulseFlagOrStamp(fmObj[key]));
+      const targetKey = flagKeys.length < matchingKeys.length
+        ? 'Pulse Update'
+        : PULSE_UPDATE_KEYS.find(key => flagKeys.includes(key)) ?? flagKeys[0] ?? 'Pulse Update';
       fmObj[targetKey] = stamp;
-      for (const extraKey of matchingKeys) {
+      for (const extraKey of flagKeys) {
         if (extraKey !== targetKey) delete fmObj[extraKey];
       }
 

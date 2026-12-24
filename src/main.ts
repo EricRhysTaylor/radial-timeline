@@ -1791,12 +1791,9 @@ export default class RadialTimelinePlugin extends Plugin {
         if (this.settingsHold !== null) throw new Error(t('ui.main.settingsSnapshotHeld'));
         const files = this.snapshotFiles();
         const snapshot = await readSnapshot(files, path);
-        // Another computer's file that Obsidian said nothing about is taken in first. Else the copy made below would
-        // lack this computer's last change, and the restore would write over what that file brought.
+        // Another computer's file that Obsidian said nothing about is taken in first. Else the restore would write over
+        // what that file brought.
         await this.onExternalSettingsChange();
-        // A change can still wait in memory (saveOwed), and the copy is made from the file. If it can't be saved, nothing
-        // is restored: the change would be in neither.
-        if (this.saveOwed) await this.saveSettings();
         let before = '';
         let saved = false;
         // One change of the whole settings at a time: a file arriving from another computer waits for the
@@ -1818,19 +1815,18 @@ export default class RadialTimelinePlugin extends Plugin {
                     keptOwn = await this.loadSettingsFromAnotherComputer(read, 'another-computer') === 'kept-own';
                     throw new Error(t('ui.main.settingsRestoreChanged'));
                 }
-                before = await takeSnapshot(files, 'before-restore', read.data, new Date());
-                // Sync can replace data.json while its callback waits behind this restore.
-                // Finish slow backup work first, then check the file again before saving.
+                // One that would not load is not in the settings here, so it gets a copy of its own.
+                if (isSameAsLastPersisted(this.unloadableJson, read.data)) await takeSnapshot(files, 'before-restore', read.data, new Date());
                 await this.snapshotSettingsIfDue();
-                // Loading the copy can change these, and a restore that stops puts them back.
-                const own = plainCopy(this.settings);
-                const waitingKeys = Object.fromEntries([...LEGACY_KEY_FIELDS, LOCAL_KEY_SERVER_FIELD].map(key => [key, own[key]]));
+                let held = plainCopy(this.settingsForFile());
                 const guard = async (applied: boolean) => {
                     const latest = await this.readPersistedSettings();
                     if (latest.kind === 'loaded' && isSameAsLastPersisted(persistedJson(read.data), latest.data)) return;
                     this.saveDeferredByReload = false;
                     if (applied) {
-                        const rollback = restoredSettings(read.data, { ...plainCopy(this.settings), ...waitingKeys });
+                        // Loading the copy can change these, and a restore that stops puts them back.
+                        const waitingKeys = Object.fromEntries([...LEGACY_KEY_FIELDS, LOCAL_KEY_SERVER_FIELD].map(key => [key, held[key]]));
+                        const rollback = restoredSettings(held, { ...plainCopy(this.settings), ...waitingKeys });
                         await this.loadSettingsFromAnotherComputer({ kind: 'loaded', data: rollback }, 'restore');
                         this.lastPersistedJson = persistedJson(read.data);
                     }
@@ -1840,7 +1836,14 @@ export default class RadialTimelinePlugin extends Plugin {
                     this.saveDeferredByReload = false;
                     throw new Error(t('ui.main.settingsRestoreChanged'));
                 };
-                await guard(false);
+                // Made from memory: a change can wait there for its save. One made while the copy is written needs a new
+                // copy. Sync can replace data.json meanwhile, so the file is looked at again after each.
+                for (let copied = false; !copied || changesAuthorSettings(persistedJson(held), plainCopy(this.settingsForFile()));) {
+                    held = plainCopy(this.settingsForFile());
+                    before = await takeSnapshot(files, 'before-restore', held, new Date());
+                    copied = true;
+                    await guard(false);
+                }
                 this.restoreUndecided = true;
                 // Kept as they are in memory, not in data.json: a running writing session saves its words only
                 // every 30 seconds.

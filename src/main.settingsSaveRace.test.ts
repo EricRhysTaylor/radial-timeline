@@ -1302,18 +1302,46 @@ describe('Restore settings while another computer’s file is there and Obsidian
         expect(titles(vault.read())).toEqual(['First', 'Second']);
     });
 
-    it('does not restore while this computer’s last change cannot be saved', async () => {
+    it('keeps a change in that copy that could not be saved', async () => {
         const { vault, plugin } = await openVault();
         const copy = await plugin.backUpSettingsNow();
         const process = vi.spyOn(vault.adapter, 'process').mockRejectedValue(new Error('locked')); // SAFE: the test's own fake adapter
         plugin.settings.books[0].title = 'First, renamed here';
         await expect(plugin.saveSettings()).rejects.toThrow('locked');
-        await expect(plugin.restoreSettingsSnapshot(copy)).rejects.toThrow('locked');
-        expect(titles(plugin.settings)[0]).toBe('First, renamed here');
+        const { before, saved } = await plugin.restoreSettingsSnapshot(copy);
+        expect(saved).toBe(false);
+        expect(titles(JSON.parse(vault.files.get(before)!))[0]).toBe('First, renamed here');
         process.mockRestore();
+        await plugin.saveSettings();
+        expect(titles(vault.read())[0]).toBe('First');
+    });
+
+    it('keeps a change in that copy that is made while the copy is written', async () => {
+        const { vault, plugin } = await openVault();
+        const copy = await plugin.backUpSettingsNow();
+        vault.hooks.beforeWrite = path => {
+            if (!path.endsWith('before restore.json')) return;
+            vault.hooks.beforeWrite = () => {};
+            plugin.settings.books[0].title = 'First, renamed here';
+            void plugin.saveSettings();
+        };
         const { before } = await plugin.restoreSettingsSnapshot(copy);
         expect(titles(JSON.parse(vault.files.get(before)!))[0]).toBe('First, renamed here');
         expect(titles(vault.read())[0]).toBe('First');
+    });
+
+    it('puts a change back that was not saved yet when another file stops the restore', async () => {
+        const { vault, plugin } = await openVault();
+        const copy = await plugin.backUpSettingsNow();
+        const load = plugin.loadSettings.bind(plugin);
+        plugin.settings.books[0].title = 'First, renamed here';
+        vi.spyOn(plugin, 'loadSettings').mockImplementationOnce(async read => {
+            await load(read);
+            await vault.syncBrings(data => { data.books[1].title = 'Second, renamed on the laptop'; });
+        });
+        await expect(plugin.restoreSettingsSnapshot(copy)).rejects.toThrow(t('ui.main.settingsRestoreChanged'));
+        expect(titles(plugin.settings)).toEqual(['First, renamed here', 'Second, renamed on the laptop']);
+        expect(titles(vault.read())).toEqual(['First, renamed here', 'Second, renamed on the laptop']);
     });
 });
 

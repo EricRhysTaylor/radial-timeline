@@ -24,6 +24,7 @@ import {
 } from './SceneTitleExpansion';
 import { applySceneTitleGeometry } from '../../renderer/dom/SceneTitleOrientation';
 import { SCENE_TITLE_INSET } from '../../renderer/layout/LayoutConstants';
+import { ChronologueShade } from './ChronologueShade';
 import { setWheelDensity } from './WheelDensity';
 import { canGrowWindow, lensWidth, needsLens, openLens, withinLens, type SceneLens } from './SceneLens';
 import { beatStagePaths, type RingItem } from './beatStage';
@@ -68,6 +69,7 @@ export class SceneInteractionManager {
     private originalSquareTransforms = new Map<string, string>();
     private originalMarkTransforms = new Map<Element, string>();
 
+    readonly shade?: ChronologueShade;
     /** Everything a hover can mute. The wheel's scene layers never change under one manager. */
     private muteTargets?: Element[];
     /** A hovered scene is lit, so the next one only swaps what differs. */
@@ -112,6 +114,14 @@ export class SceneInteractionManager {
         // With the wheel's first drawing, so the first hover has no new group to restyle the wheel for.
         setWheelDensity(svg, this.totalSegments);
         this.prepareOutline();
+        this.shade = ChronologueShade.create(svg);
+        if (this.shade) {
+            const preview = this.shade.preview.bind(this.shade);
+            view.sceneDetails.onPreviewChange = preview;
+            this.register(() => {
+                if (view.sceneDetails.onPreviewChange === preview) view.sceneDetails.onPreviewChange = undefined;
+            });
+        }
         
         // Register cleanup for animation frames and pin-state callback
         const onPinStateChange = (state: 'pinned' | 'unpinned' | 'stepped', hovered?: Element) => {
@@ -120,12 +130,17 @@ export class SceneInteractionManager {
                 // mute the old one around the scene still under the pointer.
                 if (this.currentGroup && tracesHoveredScene(this.view.currentMode)) {
                     this.applySelection(this.currentGroup, this.currentSceneId ?? '');
+                    this.shade?.draw(this.currentGroup, this.view.sceneDetails.pinned?.path, this.anchoredPaths);
                 }
                 return;
             }
             if (state === 'pinned') {
                 if (this.isGeometryChanged()) {
                     this.resetAngularRedistribution();
+                }
+                if (this.shade) {
+                    this.cancelLensTimer();
+                    this.shade.clear();
                 }
                 if (!tracesHoveredScene(this.view.currentMode)) {
                     this.clearSelection();
@@ -140,7 +155,7 @@ export class SceneInteractionManager {
                 const sceneId = hovered.querySelector('.rt-scene-path')?.id ?? this.currentSceneId ?? '';
                 this.currentGroup = hovered;
                 this.currentSceneId = sceneId || null;
-                this.svg.classList.add('scene-hover');
+                if (!this.shade) this.svg.classList.add('scene-hover');
                 this.applySelection(hovered, sceneId);
                 if (this.isExpansionOn()) {
                     if (hovered.querySelector('.rt-scene-title')) this.redistributeActScenes(hovered);
@@ -247,10 +262,12 @@ export class SceneInteractionManager {
         view.sceneDetails.hover(group, mouseEvent, () => {
             // Chronologue's global fade would also mute a pinned scene.
             // Batch it with the selection after hover() reads the wheel bounds.
-            if (view.currentMode === 'chronologue' && !view.sceneDetails.pinned) {
-                this.svg.classList.add('rt-global-fade');
+            if (!this.shade) {
+                if (view.currentMode === 'chronologue' && !view.sceneDetails.pinned) {
+                    this.svg.classList.add('rt-global-fade');
+                }
+                this.svg.classList.add('scene-hover');
             }
-            this.svg.classList.add('scene-hover');
             if (lights) this.applySelection(group, sceneId);
         });
         if (!lights) return;
@@ -388,6 +405,10 @@ export class SceneInteractionManager {
     // ========================================================================
     
     private clearSelection(): void {
+        if (this.shade) {
+            this.shade.clear();
+            return;
+        }
         this.selectionApplied = false;
         const all = this.getMuteTargets();
         all.forEach(el => el.classList.remove('rt-selected'));
@@ -406,6 +427,10 @@ export class SceneInteractionManager {
     }
 
     private applySelection(group: Element, sceneId: string): void {
+        if (this.shade) {
+            this.shade.select(group, !!this.view.sceneDetails.pinned);
+            return;
+        }
         // Highlight the path
         const pathEl = group.querySelector('.rt-scene-path');
         if (pathEl) pathEl.classList.add('rt-selected');
@@ -903,6 +928,7 @@ export class SceneInteractionManager {
 
     private foregroundTitle(member: Element): Element | null {
         if (this.view.currentMode !== 'chronologue') return null;
+        if (this.shade) return this.shade.title(member);
         const title = member.querySelector('.rt-scene-title');
         return title ? this.foregroundTitles.get(title) ?? null : null;
     }
@@ -910,12 +936,19 @@ export class SceneInteractionManager {
     private prepareLensMember(member: Element, drawn: boolean, numbered: boolean): void {
         const square = this.squareGroup(member);
         const mark = this.sceneMark(member);
-        this.setForLens(mark, 'display', 'none');
-        if (!numbered) this.setForLens(square, 'display', 'none');
+        // Most covered cells in a dense calendar are already invisible.
+        // Leave hidden SVG title copies, grade marks and badges alone so
+        // folding the lens doesn't rebuild hundreds of text layouts.
+        if (!this.shade || mark?.classList.contains('ert-mark-missing-when')) this.setForLens(mark, 'display', 'none');
+        if (!numbered && (!this.shade || square?.matches('.ert-hover-badge, .ert-hover-focus'))) {
+            this.setForLens(square, 'display', 'none');
+        }
         const foreground = this.foregroundTitle(member);
         if (!drawn) {
-            this.setForLens(foreground, 'display', 'none');
-            this.setForLens(member, 'display', 'none');
+            if (!this.shade || foreground?.classList.contains('rt-search-result')) this.setForLens(foreground, 'display', 'none');
+            // Removing a whole group also tears down the referenced SVG text
+            // in the foreground. Only the path paints and receives hits here.
+            this.setForLens(this.shade ? member.querySelector('.rt-scene-path') : member, 'display', 'none');
             return;
         }
         if (numbered) {
@@ -997,6 +1030,7 @@ export class SceneInteractionManager {
 
     private showHoverOutline(group: Element): void {
         if (!tracesHoveredScene(this.view.currentMode) || group.getAttribute('data-item-type') !== 'Scene') return;
+        this.shade?.draw(group, this.view.sceneDetails.pinned?.path, this.anchoredPaths);
         this.removeHoverOutline();
         const groups = this.prepareOutline();
         if (!groups) return;

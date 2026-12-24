@@ -187,6 +187,7 @@ export class SceneDetails {
     private modifyTimer: number | null = null;
     private keydownDoc?: Document;
     private keydownHandler?: (event: KeyboardEvent) => void;
+    onPreviewChange?: (side: 'left' | 'right' | 'pinned' | undefined) => void;
     onPinStateChange?: (state: 'pinned' | 'unpinned' | 'stepped', hovered?: Element) => void;
 
     constructor(private view: RadialTimelineView) {}
@@ -362,6 +363,10 @@ export class SceneDetails {
         const host = root?.parentElement;
         if (!root || !host) return;
         const state = root.hidden ? undefined : this.pinned ? 'pinned' : this.right ? 'right' : 'left';
+        if (this.onPreviewChange) {
+            this.onPreviewChange(state);
+            return;
+        }
         if (host.dataset.ertPreview === state) return;
         if (state) host.dataset.ertPreview = state;
         else delete host.dataset.ertPreview;
@@ -377,7 +382,9 @@ export class SceneDetails {
         this.pinned = file;
         if (!tracesHoveredScene(this.view.currentMode)) this.hoverPath = undefined;
         this.svg?.classList.remove('rt-global-fade', 'scene-hover');
-        if (this.view.currentMode !== 'gossamer') {
+        // The dense calendar tracks the lit elements and clears them in
+        // onPinStateChange. Other wheels still use per-scene fading.
+        if (!this.onPreviewChange && this.view.currentMode !== 'gossamer') {
             this.svg?.querySelectorAll('.rt-non-selected, .rt-selected').forEach(el => el.classList.remove('rt-non-selected', 'rt-selected'));
         }
         this.onPinStateChange?.('pinned');
@@ -617,7 +624,7 @@ export class SceneDetails {
     }
 
     private markRim() {
-        if (!this.rimMarked && this.svg?.isConnected && this.view.currentMode === 'chronologue') {
+        if (!this.onPreviewChange && !this.rimMarked && this.svg?.isConnected && this.view.currentMode === 'chronologue') {
             this.rimMarked = markChronologueSides(this.svg);
         }
     }

@@ -1255,6 +1255,33 @@ a.ert-pending-source:hover {
     width: 100%;
 }
 
+/* The dense calendar paints one muted layer beneath the visible badges. */
+.ert-hover-hidden {
+  display: none;
+}
+.ert-hover-marks {
+  opacity: 0.25;
+}
+.ert-preview-muted:not(.ert-number-in-lens, .ert-hover-focus) {
+  opacity: 0.13;
+}
+.radial-timeline-svg[data-mode="chronologue"][data-ert-density="overview"] .ert-quiet-number[data-outer-ring="true"]:is(.ert-hover-badge, .ert-number-in-lens, .ert-hover-focus) {
+  translate: none;
+}
+.radial-timeline-svg[data-mode="chronologue"][data-ert-density="overview"] .ert-quiet-number:is(.ert-hover-badge, .ert-number-in-lens):not(.ert-hover-focus) > rect {
+  fill: var(--background-modifier-border);
+  stroke: none;
+}
+.radial-timeline-svg[data-mode="chronologue"][data-ert-density="overview"] .ert-quiet-number:is(.ert-hover-badge, .ert-number-in-lens):not(.ert-hover-focus) > text {
+  fill: var(--text-muted);
+}
+.radial-timeline-svg[data-mode="chronologue"] .ert-quiet-title.ert-hover-bold {
+  font-weight: var(--font-bold);
+}
+.radial-timeline-svg[data-mode="chronologue"] .ert-quiet-title[data-ert-preview-side="lens"]:not(.ert-hover-title) {
+  --ert-scene-title-fill: var(--text-muted);
+}
+
 /* Dense wheel sections retain all hit areas and title paths. */
 .radial-timeline-svg .rt-scene-title-use.ert-quiet-title:not(.rt-search-result, [data-ert-preview-side="lens"], .rt-shift-active),
 .rt-scene-group[data-ert-detail]:not([data-ert-preview-side="lens"]) .rt-scene-title:not(.rt-selected, .rt-search-result, .rt-shift-active) {

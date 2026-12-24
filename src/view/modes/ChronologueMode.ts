@@ -83,22 +83,6 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
         return sceneId;
     };
 
-    const numberSquareBySceneId = new Map<string, SVGElement>();
-    svg.querySelectorAll<SVGElement>('.rt-number-square[data-scene-id]').forEach(square => {
-        const sceneId = square.getAttribute('data-scene-id');
-        if (sceneId) {
-            numberSquareBySceneId.set(sceneId, square);
-        }
-    });
-
-    const numberTextBySceneId = new Map<string, SVGElement>();
-    svg.querySelectorAll<SVGElement>('.rt-number-text[data-scene-id]').forEach(text => {
-        const sceneId = text.getAttribute('data-scene-id');
-        if (sceneId) {
-            numberTextBySceneId.set(sceneId, text);
-        }
-    });
-
     interface SceneElementRefs {
         path: SVGPathElement | null;
         numberSquare: SVGElement | null;
@@ -109,29 +93,47 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
     const sceneElementRefs = new Map<string, SceneElementRefs>();
     const scenesByPath = new Map<string, string[]>(); // Cache: path -> array of sceneIds
 
-    svg.querySelectorAll<SVGGElement>('.rt-scene-group[data-item-type="Scene"], .rt-scene-group[data-item-type="Backdrop"]').forEach(group => {
-        const sceneId = getSceneIdFromGroup(group);
-        if (!sceneId) return;
-
-        const pathEl = group.querySelector<SVGPathElement>('.rt-scene-path');
-        const titleEl = group.querySelector<SVGTextElement>('.rt-scene-title');
-
-        sceneElementRefs.set(sceneId, {
-            path: pathEl,
-            numberSquare: numberSquareBySceneId.get(sceneId) ?? null,
-            numberText: numberTextBySceneId.get(sceneId) ?? null,
-            title: titleEl ?? null,
+    if (!manager.shade) {
+        const numberSquareBySceneId = new Map<string, SVGElement>();
+        svg.querySelectorAll<SVGElement>('.rt-number-square[data-scene-id]').forEach(square => {
+            const sceneId = square.getAttribute('data-scene-id');
+            if (sceneId) {
+                numberSquareBySceneId.set(sceneId, square);
+            }
         });
 
-        // Build path-to-sceneIds cache for fast lookups
-        const pathAttr = group.getAttribute('data-path');
-        if (pathAttr) {
-            if (!scenesByPath.has(pathAttr)) {
-                scenesByPath.set(pathAttr, []);
+        const numberTextBySceneId = new Map<string, SVGElement>();
+        svg.querySelectorAll<SVGElement>('.rt-number-text[data-scene-id]').forEach(text => {
+            const sceneId = text.getAttribute('data-scene-id');
+            if (sceneId) {
+                numberTextBySceneId.set(sceneId, text);
             }
-            scenesByPath.get(pathAttr)!.push(sceneId);
-        }
-    });
+        });
+
+        svg.querySelectorAll<SVGGElement>('.rt-scene-group[data-item-type="Scene"], .rt-scene-group[data-item-type="Backdrop"]').forEach(group => {
+            const sceneId = getSceneIdFromGroup(group);
+            if (!sceneId) return;
+
+            const pathEl = group.querySelector<SVGPathElement>('.rt-scene-path');
+            const titleEl = group.querySelector<SVGTextElement>('.rt-scene-title');
+
+            sceneElementRefs.set(sceneId, {
+                path: pathEl,
+                numberSquare: numberSquareBySceneId.get(sceneId) ?? null,
+                numberText: numberTextBySceneId.get(sceneId) ?? null,
+                title: titleEl ?? null,
+            });
+
+            // Build path-to-sceneIds cache for fast lookups
+            const pathAttr = group.getAttribute('data-path');
+            if (pathAttr) {
+                if (!scenesByPath.has(pathAttr)) {
+                    scenesByPath.set(pathAttr, []);
+                }
+                scenesByPath.get(pathAttr)!.push(sceneId);
+            }
+        });
+    }
 
     let currentHoveredSceneId: string | null = null;
 
@@ -248,7 +250,7 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
     /** The hovered scene goes back to rest: no highlight or fade. */
     const clearHoveredScene = (): void => {
         if (currentHoveredSceneId) {
-            unhighlightScene(currentHoveredSceneId, false);
+            if (!manager.shade) unhighlightScene(currentHoveredSceneId, false);
             currentHoveredSceneId = null;
         }
 
@@ -294,11 +296,12 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
         if (isTouch(e) && previousSceneId) manager.onSceneLeave();
         currentHoveredSceneId = sid;
 
-        if (previousSceneId) {
-            unhighlightScene(previousSceneId, true);
+        // The overview tracks just the lit copies, including any new
+        // target resolved when the pointer leaves a displaced lens.
+        if (!manager.shade) {
+            if (previousSceneId) unhighlightScene(previousSceneId, true);
+            highlightScene(sid);
         }
-
-        highlightScene(sid);
 
         // The manager measures the wheel before applying both wheel-wide hover classes.
         manager.onSceneHover(g, sid, e);

@@ -1822,6 +1822,7 @@ export default class RadialTimelinePlugin extends Plugin {
                 const guard = async (applied: boolean) => {
                     const latest = await this.readPersistedSettings();
                     if (latest.kind === 'loaded' && isSameAsLastPersisted(persistedJson(read.data), latest.data)) return;
+                    const asked = this.saveDeferredByReload;
                     this.saveDeferredByReload = false;
                     if (applied) {
                         // Loading the copy can change these, and a restore that stops puts them back.
@@ -1833,7 +1834,8 @@ export default class RadialTimelinePlugin extends Plugin {
                     this.restoreUndecided = false;
                     // The restore stops here, but a change this computer had saved, and the file lacks, is written again.
                     if (latest.kind === 'loaded') keptOwn = await this.loadSettingsFromAnotherComputer(latest, 'another-computer') === 'kept-own';
-                    this.saveDeferredByReload = false;
+                    // No other file was taken in, so a save asked for meanwhile still has to run.
+                    this.saveDeferredByReload = asked && latest.kind !== 'loaded';
                     throw new Error(t('ui.main.settingsRestoreChanged'));
                 };
                 // Made from memory: a change can wait there for its save. One made while the copy is written needs a new

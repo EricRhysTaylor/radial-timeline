@@ -1330,6 +1330,22 @@ describe('Restore settings while another computer’s file is there and Obsidian
         expect(titles(vault.read())[0]).toBe('First');
     });
 
+    it('saves a change made meanwhile when the file cannot be read and the restore stops', async () => {
+        const { vault, plugin } = await openVault();
+        const copy = await plugin.backUpSettingsNow();
+        vault.hooks.beforeWrite = path => {
+            if (!path.endsWith('before restore.json')) return;
+            vault.hooks.beforeWrite = () => {};
+            plugin.settings.books[0].title = 'First, renamed here';
+            void plugin.saveSettings();
+            const read = plugin.readPersistedSettings.bind(plugin);
+            vi.spyOn(plugin, 'readPersistedSettings').mockImplementationOnce(async () => ({ kind: 'unreadable', error: new Error('busy') })).mockImplementation(read);
+        };
+        await expect(plugin.restoreSettingsSnapshot(copy)).rejects.toThrow(t('ui.main.settingsRestoreChanged'));
+        expect(titles(plugin.settings)[0]).toBe('First, renamed here');
+        expect(titles(vault.read())[0]).toBe('First, renamed here');
+    });
+
     it('puts a change back that was not saved yet when another file stops the restore', async () => {
         const { vault, plugin } = await openVault();
         const copy = await plugin.backUpSettingsNow();

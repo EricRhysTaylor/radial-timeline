@@ -4,7 +4,7 @@
     /* Override default modal centering so transform can move it freely. */
     transition: none;
     /* Make room for the dragbar that sits at the top of the shell. */
-    padding-top: 24px;
+    padding-top: var(--ert-pad-xl);
     position: relative;
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { linkSceneHoverToTimetable, litScenes, queryMarkFor } from './TimetableLink';
-import { onLinkedScene, trackTimetable } from '../../timetable/timetableRegistry';
+import { applyTimetableOverlayToSvg, linkSceneHoverToTimetable, litScenes, queryMarkFor } from './TimetableLink';
+import { onLinkedScene, trackTimetable, type TimelineColoring } from '../../timetable/timetableRegistry';
 
 describe('timeline to Canvas', () => {
     it('pins the hovered scene on Shift and keeps normal hover events distinct', () => {
@@ -111,6 +111,74 @@ describe('litScenes', () => {
         values: new Map([['B/1 Bingley Arrives.md', 'Earth'], ['B/1.01 Opening Image.md', 'Earth']]),
         legend: [{ value: 'Earth', colorIndex: 5 }],
     };
+
+    it.each([
+        ['progress', '#1b2244', 'var(--ert-color-white)'],
+        ['progress', '#fff', 'var(--ert-color-near-black)'],
+        ['gossamer', '#fff', 'var(--ert-color-white)'],
+    ])('applies and clears the %s title treatment for a %s Timetable fill', (mode, fill, color) => {
+        const title = { setCssProps: vi.fn() };
+        const classes = new Set<string>();
+        const group = {
+            closest: () => group,
+            getAttribute: (key: string) => key === 'data-path' ? scenes[0].path : 'Scene',
+            querySelector: (key: string) => key === '.rt-scene-title' ? title : cell,
+        };
+        const cell = {
+            parentElement: group, setCssProps: vi.fn(),
+            classList: { add: (key: string) => classes.add(key), remove: (key: string) => classes.delete(key) },
+        };
+        const svg = {
+            getAttribute: (key: string) => key === 'data-mode' ? mode : null,
+            ownerDocument: { defaultView: { getComputedStyle: () => ({
+                getPropertyValue: (name: string) => name === '--rt-subplot-colors-5' ? fill : '',
+            }) } },
+            setAttribute: vi.fn(), removeAttribute: vi.fn(),
+            querySelectorAll: (key: string) => key === '.rt-scene-group' ? [group] : classes.has(key.slice(1)) ? [cell] : [],
+        } as unknown as SVGSVGElement; // SAFE: stub exposes only the overlay's DOM operations
+        applyTimetableOverlayToSvg(svg, null, coloring as TimelineColoring); // SAFE: overlay reads only values and legend
+        expect(cell.setCssProps).toHaveBeenCalledWith({ fill: 'var(--rt-subplot-colors-5)' });
+        expect(title.setCssProps).toHaveBeenCalledWith({ color });
+        applyTimetableOverlayToSvg(svg, null, null);
+        expect(cell.setCssProps).toHaveBeenLastCalledWith({ fill: '' });
+        expect(title.setCssProps).toHaveBeenLastCalledWith({ color: '' });
+    });
+
+    it('marks the Chronologue title copies of colored scenes, and unmarks them when the coloring ends', () => {
+        const element = (attributes: Record<string, string>) => {
+            const classes = new Set<string>();
+            return {
+                id: attributes.id, classes, setCssProps: vi.fn(), setAttribute: vi.fn(), parentElement: null as unknown,
+                getAttribute: (key: string) => attributes[key] ?? null,
+                classList: { add: (key: string) => classes.add(key), remove: (key: string) => classes.delete(key) },
+            };
+        };
+        const cells = [element({ id: 'one' }), element({ id: 'two' })];
+        const copies = [element({ 'data-scene-id': 'one' }), element({ 'data-scene-id': 'two' })];
+        const groups = cells.map((cell, index) => {
+            const group = {
+                ...element({ 'data-path': scenes[index].path, 'data-item-type': 'Scene' }), closest: () => group,
+                querySelector: (key: string) => key === '.rt-scene-path' ? cell : null, querySelectorAll: () => [cell],
+            };
+            cell.parentElement = group;
+            return group;
+        });
+        const layer = { querySelector: () => null };
+        const marks = [element({ 'data-scene-id': 'one' }), element({ 'data-scene-id': 'two' })];
+        copies.forEach(copy => { copy.parentElement = layer; });
+        const svg = {
+            getAttribute: () => 'chronologue', ownerDocument: {}, setAttribute: vi.fn(), removeAttribute: vi.fn(),
+            querySelectorAll: (key: string) => key === '.rt-scene-group' ? groups : key === '.rt-scene-title-use' ? copies : key === '.ert-scene-mark' ? marks
+                : key === '.ert-colored-by' ? [...cells, ...copies].filter(item => item.classes.has('ert-colored-by')) : [],
+        } as unknown as SVGSVGElement; // SAFE: stub exposes only the overlay's DOM operations
+        applyTimetableOverlayToSvg(svg, null, coloring as TimelineColoring); // SAFE: overlay reads only values and legend
+        expect(copies.map(copy => copy.classes.has('ert-colored-by'))).toEqual([true, false]);
+        // On a long book, the grade mark of an uncolored scene fades too.
+        expect(marks[0].setAttribute).not.toHaveBeenCalled();
+        expect(marks[1].setAttribute).toHaveBeenCalledWith('data-timetable-recede', 'mark');
+        applyTimetableOverlayToSvg(svg, null, null);
+        expect(copies[0].classes.has('ert-colored-by')).toBe(false);
+    });
 
     it('lights the lens rows, beats included', () => {
         const lens = { paths: new Set(['B/2 Mr Bennet Visits.md', 'B/1.01 Opening Image.md']) };

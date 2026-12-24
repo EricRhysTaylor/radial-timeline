@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { contrast, hex, type Rgb } from '../../tests/helpers/colorContrast';
 import { cascade, cascadeNode, modalChain, type CascadeNode } from '../../tests/helpers/cssCascade';
 
 // Use Obsidian Test's default theme colours. Grade backgrounds and ink come
 // from the same CSS as the scene hover. Test the winning styles for both
 // the small queue buttons and the larger result, including the scene number.
-type Rgb = [number, number, number];
 type Theme = 'theme-light' | 'theme-dark';
 
 const THEMES: Record<Theme, Record<string, string>> = {
@@ -14,19 +14,6 @@ const THEMES: Record<Theme, Record<string, string>> = {
     'theme-dark': {
         '--background-secondary': '#262626', '--text-normal': '#dadada', '--text-muted': '#b3b3b3',
     },
-};
-
-const hex = (value: string): Rgb => [1, 3, 5].map(i => parseInt(value.slice(i, i + 2), 16)) as Rgb;
-const luminance = (c: Rgb): number => {
-    const [r, g, b] = c.map(v => {
-        const s = v / 255;
-        return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-const contrast = (a: Rgb, b: Rgb): number => {
-    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-    return (hi + 0.05) / (lo + 0.05);
 };
 
 const tokens = cascade([cascadeNode('html')], [

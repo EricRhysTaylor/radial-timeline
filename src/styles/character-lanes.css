@@ -1,70 +1,60 @@
-/* Narrative: character lanes under the All Scenes ring (src/renderer/components/CharacterLanes.ts).
-   No transitions here: the lanes sit on the scene-hover path. */
+/* Character tracks, ring-key names and the name beside a hovered mark all use
+   the same four colors as the key swatches (base.css). */
+.ert-character-lanes [data-lane="0"] { --ert-character-lane-color: var(--ert-character-lane-color-0); }
+.ert-character-lanes [data-lane="1"] { --ert-character-lane-color: var(--ert-character-lane-color-1); }
+.ert-character-lanes [data-lane="2"] { --ert-character-lane-color: var(--ert-character-lane-color-2); }
+.ert-character-lanes [data-lane="3"] { --ert-character-lane-color: var(--ert-character-lane-color-3); }
 
-/* Lane colors are defined on .radial-timeline-container in base.css. */
-.ert-character-lane[data-lane="0"], .ert-character-lane-name[data-lane="0"] { --ert-character-lane-color: var(--ert-character-lane-color-0); }
-.ert-character-lane[data-lane="1"], .ert-character-lane-name[data-lane="1"] { --ert-character-lane-color: var(--ert-character-lane-color-1); }
-.ert-character-lane[data-lane="2"], .ert-character-lane-name[data-lane="2"] { --ert-character-lane-color: var(--ert-character-lane-color-2); }
-.ert-character-lane[data-lane="3"], .ert-character-lane-name[data-lane="3"] { --ert-character-lane-color: var(--ert-character-lane-color-3); }
-
-.ert-character-lane-track {
-  fill: none;
-  stroke: var(--background-modifier-border);
-  stroke-opacity: 0.5;
-  pointer-events: none;
-}
-
-/* A POV mark fills the lane; any other appearance fills its inner half. */
-.ert-character-lane-mark {
+:is(.ert-character-lane-mark, .ert-character-lane-name) {
   fill: var(--ert-character-lane-color);
 }
 
-/* Match the muted scene slices while a scene is in focus, so the lanes step
-   back with them. A scene hovered on the timeline (.scene-hover) mutes the
-   slices to the theme (scenes.css, "A faded wheel follows the theme"): the
-   lanes take the slice fill behind them and the slice border for the marks.
-   A spotlight from a Timetable row or canvas card (.ert-scene-spotlight,
-   SceneHighlighter) mutes the slices to near-white (base.css), and the lanes
-   follow that. The hover rules come last, so they win when both apply. */
-.ert-character-lane-hover-backdrop {
-  fill: none;
-  stroke: transparent;
+:is(.ert-character-lane-track, .ert-character-lane-hover-backdrop, .ert-character-lane-name) {
   pointer-events: none;
 }
 
-.radial-timeline-svg.ert-scene-spotlight .ert-character-lane-hover-backdrop {
-  stroke: white;
+:is(.ert-character-lane-track, .ert-character-lane-hover-backdrop) {
+  fill: none;
 }
 
-.radial-timeline-svg.ert-scene-spotlight .ert-character-lane-track {
-  stroke: var(--rt-color-empty-selected);
+.ert-character-lane-track {
+  stroke: var(--background-modifier-border);
+  stroke-opacity: 0.5;
+}
+
+.ert-character-lane-hover-backdrop {
+  stroke: transparent;
+}
+
+/* Runtime keeps the resting tracks. Otherwise a scene spotlight from another
+   view follows the pale slices in base.css. Local hover follows scenes.css. */
+.radial-timeline-svg:is(.scene-hover, .ert-scene-spotlight):not([data-runtime-view="true"]) .ert-character-lane-track {
   stroke-opacity: 1;
 }
 
-/* A spotlight from another view has no pointer on the timeline, so every
-   mark steps back. */
-.radial-timeline-svg.ert-scene-spotlight .ert-character-lane-mark {
+.radial-timeline-svg.ert-scene-spotlight:not([data-runtime-view="true"]) .ert-character-lane-hover-backdrop {
+  stroke: var(--ert-color-white);
+}
+
+.radial-timeline-svg.ert-scene-spotlight:not(.scene-hover, [data-runtime-view="true"]) .ert-character-lane-track {
+  stroke: var(--rt-color-empty-selected);
+}
+
+.radial-timeline-svg.ert-scene-spotlight:not([data-runtime-view="true"]) .ert-character-lane-mark {
   fill: var(--rt-color-empty-selected);
 }
 
-.radial-timeline-svg.scene-hover .ert-character-lane-hover-backdrop {
+.radial-timeline-svg.scene-hover:not([data-runtime-view="true"]) .ert-character-lane-hover-backdrop {
   stroke: var(--background-secondary);
 }
 
-.radial-timeline-svg.scene-hover .ert-character-lane-track {
-  stroke: var(--background-modifier-border);
-  stroke-opacity: 1;
-}
-
-/* The mark under the pointer is the active one: it keeps its color while every
-   other mark steps back with the muted slices, and its character's name shows
-   beside it (.ert-character-lane-beside, AllScenesMode). */
-.radial-timeline-svg.scene-hover .ert-character-lane-mark:not(:hover) {
+.radial-timeline-svg.scene-hover:not([data-runtime-view="true"]) .ert-character-lane-mark:not(:hover) {
   fill: var(--background-modifier-border);
 }
 
-/* The ring key's character spotlight dims the other lanes and their names. */
-.ert-character-lane.rt-non-selected .ert-character-lane-mark {
+/* The key dims the other characters. Runtime uses the same faint marks. */
+.ert-character-lane.rt-non-selected .ert-character-lane-mark,
+.radial-timeline-svg[data-runtime-view="true"] .ert-character-lane-mark {
   fill-opacity: 0.15;
 }
 
@@ -72,29 +62,21 @@
   opacity: 0.25;
 }
 
-/* Names show on the wheel only while the ring key is open (SubplotKeyController
-   sets the class), and step aside while a scene is hovered. A hovered mark's
-   name shows beside it instead (.ert-character-lane-beside, AllScenesMode). */
-.ert-character-lane-names {
+/* During hover the name beside the mark replaces the key's list. */
+.ert-character-lane-names,
+.radial-timeline-svg[data-runtime-view="true"] .ert-character-lane-beside {
   display: none;
 }
 
-.radial-timeline-svg.ert-show-lane-names .ert-character-lane-names {
+.radial-timeline-svg.ert-show-lane-names:not(.scene-hover, .ert-scene-spotlight, [data-runtime-view="true"]) .ert-character-lane-names {
   display: inline;
 }
 
-.radial-timeline-svg.ert-show-lane-names.scene-hover .ert-character-lane-names,
-.radial-timeline-svg.ert-show-lane-names.ert-scene-spotlight .ert-character-lane-names {
-  display: none;
-}
-
 .ert-character-lane-name {
-  fill: var(--ert-character-lane-color);
   font-size: 16px;
   font-weight: 700;
   dominant-baseline: central;
   stroke: var(--background-primary);
   stroke-width: 3px;
   paint-order: stroke;
-  pointer-events: none;
 }

@@ -1,5 +1,5 @@
 import type { TimelineItem } from '../../types';
-import { isBeatNote, type PluginRendererFacade } from '../../utils/sceneHelpers';
+import type { PluginRendererFacade } from '../../utils/sceneHelpers';
 import { renderGossamerMonthSpokes } from '../components/MonthSpokes';
 import { renderGossamerLayer } from '../gossamerLayer';
 import { skipDeletedBeats } from '../../utils/beatSystemState';
@@ -13,7 +13,7 @@ type GossamerOverlayOptions = {
     actualOuterRadius: number;
     ringStartRadii: number[];
     numRings: number;
-    publishStageColors: StageColorMap;
+    doc: Document;
 };
 
 export function renderGossamerOverlay({
@@ -23,7 +23,7 @@ export function renderGossamerOverlay({
     actualOuterRadius,
     ringStartRadii,
     numRings,
-    publishStageColors
+    doc
 }: GossamerOverlayOptions): string {
     if (numRings <= 0) {
         return '';
@@ -40,53 +40,10 @@ export function renderGossamerOverlay({
     let svg = '';
     const polar = { innerRadius, outerRadius: actualOuterRadius };
     const outerRingInnerRadius = ringStartRadii[numRings - 1];
-    const run = plugin._gossamerLastRun || null;
-    const anglesByBeat = plugin._beatAngles || new Map<string, number>();
-
-    const beatPathByName = new Map<string, string>();
-    scenes.forEach(scene => {
-        if (!isBeatNote(scene) || !scene.title || !scene.path) return;
-        const titleWithoutNumber = scene.title.replace(/^\s*\d+(?:\.\d+)?\s+/, '').trim();
-        beatPathByName.set(titleWithoutNumber, scene.path);
-    });
-
-    const publishStageColorByBeat = new Map<string, string>();
-    scenes.forEach(scene => {
-        if (!isBeatNote(scene) || !scene.title) return;
-        const titleWithoutNumber = scene.title.replace(/^\s*\d+(?:\.\d+)?\s+/, '').trim();
-        const publishStage = scene['Publish Stage'] || 'Zero';
-        const stageColor = publishStageColors[publishStage] || publishStageColors.Zero;
-        publishStageColorByBeat.set(titleWithoutNumber, stageColor);
-    });
-
-    const beatSlicesByName = plugin._beatSlices || new Map();
-
     // Render spokes before the gossamer traces so they sit beneath the data layer
     const numActs = Math.max(3, Math.floor(plugin.settings.actCount ?? 3));
     svg += renderGossamerMonthSpokes({ innerRadius, outerRadius: actualOuterRadius, numActs });
 
-    const historicalRuns = plugin._gossamerHistoricalRuns || [];
-    const minMax = plugin._gossamerMinMax || undefined;
-    const hasAnyScores = plugin._gossamerHasAnyScores || false;
-
-    // A beat deleted from the open beat set gets no spoke or score, though its note stays.
-    const layer = renderGossamerLayer(
-        skipDeletedBeats(scenes, plugin.settings),
-        run,
-        polar,
-        anglesByBeat.size ? anglesByBeat : undefined,
-        beatPathByName,
-        historicalRuns,
-        minMax,
-        outerRingInnerRadius,
-        publishStageColorByBeat,
-        beatSlicesByName,
-        publishStageColors,
-        hasAnyScores
-    );
-    if (layer) {
-        svg += layer;
-    }
-
+    svg += renderGossamerLayer(doc, skipDeletedBeats(scenes, plugin.settings), plugin, polar, outerRingInnerRadius);
     return svg;
 }

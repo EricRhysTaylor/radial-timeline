@@ -32,4 +32,23 @@ describe('bundled CSS checks', () => {
         expect(result.status).toBe(1);
         expect(result.stdout).toContain('Found 2 empty CSS ruleset(s)');
     });
+
+    it('rejects self-referencing tokens and repeated declarations, including in nested rules', () => {
+        const result = check('.root { &.panel { --radius: var(--radius, 8px); display: flex; display:flex; } }');
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain('Self-referencing token --radius');
+        expect(result.stderr).toContain('Repeated declaration display');
+    });
+
+    it('checks repeated lists within one condition and keeps separate scopes independent', () => {
+        expect(check('@media print { .a,.b { left: 0 } .b,.a { top: 0 } }').status).toBe(1);
+        expect(check('.a { left: 0 } @media print { .a { left: 1em } }').status).toBe(0);
+    });
+
+    it('flags adjacent identical blocks and preserves vendor-specific progress selectors', () => {
+        const decls = '{ color: red; background: black }';
+        expect(check(`.a ${decls} /* note */ .b ${decls}`).status).toBe(1);
+        expect(check(`@keyframes reveal { from ${decls} to ${decls} }`).status).toBe(0);
+        expect(check(`.a::-webkit-progress-value ${decls} .a::-moz-progress-bar ${decls}`).status).toBe(0);
+    });
 });

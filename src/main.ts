@@ -109,7 +109,7 @@ import { DARIAN_MARS_MONTH_NAMES, MARS_TEMPLATE_ID, matchesLegacyMarsMonthNames,
 import { cleanWorldZones } from './utils/worldClock';
 import { isPlanetLook } from './utils/planetLook';
 import { cleanWorldLink } from './utils/worldLink';
-import type { GossamerHistoricalRunOverlay, GossamerMinMaxBand, GossamerRun, GossamerRunRecord } from './utils/gossamer';
+import type { GossamerHistoricalRunOverlay, GossamerRun, GossamerRunRecord } from './utils/gossamer';
 import { coerceGossamerSignal, DEFAULT_GOSSAMER_SIGNAL, type GossamerSignalType } from './types/gossamerSignals';
 import type { GossamerCacheEntry } from './gossamer/cacheWindow';
 import { detectBetaFeatures } from './settings/featureGate';
@@ -393,8 +393,6 @@ export default class RadialTimelinePlugin extends Plugin {
     public _gossamerLastRun?: GossamerRun;
     /** Historical Gossamer runs for overlay rendering (in-memory only; written by GossamerCommands). */
     public _gossamerHistoricalRuns?: GossamerHistoricalRunOverlay[];
-    /** Min/max band across Gossamer runs (in-memory only; written by GossamerCommands). */
-    public _gossamerMinMax?: GossamerMinMaxBand | null;
     /** Whether any Gossamer scores exist for the active signal (in-memory only; written by GossamerCommands). */
     public _gossamerHasAnyScores?: boolean;
     /** Beat label angles captured during ring rendering (in-memory only; written by the renderer). */
@@ -884,8 +882,8 @@ export default class RadialTimelinePlugin extends Plugin {
         this.aiActivityStatusBar = new AiActivityStatusBar(this, this.aiActivity);
         this.aiActivityStatusBar.load();
         this.themeService = new ThemeService(this);
-        // Popout windows have their own document — apply RT CSS variables as each opens.
-        this.registerEvent(this.app.workspace.on('window-open', (win) => this.themeService.applyCssVariablesToDocument(win.doc)));
+        // Before any view is registered: a timeline tab that is already open draws as soon as its view is.
+        this.themeService.register();
         // A view moved to its own window keeps the elements it had, so nothing writes hover help there: start it now.
         this.registerEvent(this.app.workspace.on('window-open', (win) => listenForHoverHelp(win.doc)));
         this.registerEvent(this.app.workspace.on('window-close', (win) => stopHoverHelpForDocument(win.doc)));

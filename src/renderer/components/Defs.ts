@@ -32,7 +32,6 @@ export function renderDefs(
   // with the same hex as fallback — STATUS_HEX is the single source of truth.
   const workingFill = portableSvg ? STATUS_HEX.Working : `var(--rt-color-working, ${STATUS_HEX.Working})`;
   const todoFill = portableSvg ? STATUS_HEX.Todo : `var(--rt-color-todo, ${STATUS_HEX.Todo})`;
-  const plaidOpacity = portableSvg ? '0.82' : 'var(--rt-color-plaid-opacity, 0.82)';
 
   const fillRuleAttr = workingPattern.fillRule === 'evenodd' || workingPattern.fillRule === 'nonzero'
     ? ` fill-rule="${workingPattern.fillRule}"`
@@ -47,7 +46,7 @@ export function renderDefs(
     // by Steve Schoger. Motif chosen via `settings.workingPatternId`.
     const workingPath = `
       <pattern id="${idPrefix}plaidWorking${stage}" patternUnits="userSpaceOnUse" width="${workingW}" height="${workingH}">
-        <rect width="${workingW}" height="${workingH}" fill="${workingFill}" opacity="${plaidOpacity}"/>
+        <rect width="${workingW}" height="${workingH}" fill="${workingFill}"/>
         <g transform="scale(${patternScale})">
           <g fill="${color}" fill-opacity="${workingFillOpacity}"${fillRuleAttr}>
             ${heroPatternShapesToSvgString(workingPattern)}
@@ -55,10 +54,10 @@ export function renderDefs(
         </g>
       </pattern>`;
 
-    // Todo is intentionally quiet; Working carries the visual activity.
+    // Both tiles have a solid base. Only the Working motif blends into it.
     const todoPath = `
       <pattern id="${idPrefix}plaidTodo${stage}" patternUnits="userSpaceOnUse" width="${todoSize}" height="${todoSize}">
-        <rect width="${todoSize}" height="${todoSize}" fill="${todoFill}" opacity="${plaidOpacity}"/>
+        <rect width="${todoSize}" height="${todoSize}" fill="${todoFill}"/>
       </pattern>`;
 
     return workingPath + todoPath;

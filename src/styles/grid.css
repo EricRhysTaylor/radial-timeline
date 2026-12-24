@@ -6,16 +6,22 @@
   text-transform: uppercase;
 }
 
-/* Gossamer momentum styling */
+/* The plot passes pointer events through to beat slices. Only the current
+   scores opt back in. Historical dots and the band get their fills from SVG. */
 .rt-gossamer-layer {
   pointer-events: none;
 }
 
-.rt-gossamer-line {
+:is(.rt-gossamer-line, .rt-gossamer-spoke, .rt-gossamer-beat-outline) {
   stroke: var(--rt-max-publish-stage-color);
-  /* Use max publish stage color for connecting line */
-  stroke-width: var(--rt-gossamer-line-width);
+}
+
+:is(.rt-gossamer-line, .rt-gossamer-beat-outline) {
   fill: none;
+}
+
+.rt-gossamer-line {
+  stroke-width: var(--rt-gossamer-line-width);
 }
 
 .rt-gossamer-line.rt-gossamer-overlay {
@@ -23,109 +29,82 @@
   opacity: var(--rt-gossamer-line-historical-opacity);
 }
 
-/* Current scores are text. Only historical runs render dots. */
-.rt-gossamer-dot-historical.rt-hover {
-  stroke: white;
-  stroke-width: 3;
-}
-
-.rt-gossamer-dot-historical {
-  stroke-width: 1px;
-}
-
 .rt-gossamer-band {
-  /* Band showing min/max spread - color set inline */
   stroke: none;
-  pointer-events: none;
-  /* Don't interfere with hover on dots/slices */
+}
+
+:is(.rt-gossamer-spoke, .rt-gossamer-beat-outline, .rt-gossamer-ideal-range, .rt-gossamer-range-segment, .rt-gossamer-range-value) {
+  cursor: default;
 }
 
 .rt-gossamer-spoke {
-  stroke: var(--rt-max-publish-stage-color);
-  /* Use publish stage color for spokes */
   stroke-width: var(--rt-gossamer-spoke-width);
   stroke-dasharray: none;
-  pointer-events: none;
-  /* Spokes don't have their own hover, only respond to dot/slice hover */
-  cursor: default;
+}
+
+.rt-gossamer-beat-outline,
+.rt-gossamer-spoke.rt-gossamer-spoke-hover {
+  stroke-width: 2px;
+}
+
+.rt-gossamer-spoke.rt-gossamer-spoke-hover {
+  stroke: var(--ert-color-white);
+}
+
+.rt-gossamer-dot-historical.rt-hover,
+.rt-gossamer-beat-outline.rt-hover {
+  stroke: var(--ert-color-white);
+  stroke-width: 3px;
 }
 
 :is(.rt-gossamer-ideal-range, .rt-gossamer-range-segment) {
   stroke-width: 6px;
-  pointer-events: none;
-  cursor: default;
 }
-
-/* Range boundary values - numbers showing min/max range values with white stroke */
-.rt-gossamer-range-value {
-  font-size: 12px;
-  text-anchor: middle;
-  dominant-baseline: middle;
-  pointer-events: none;
-  cursor: default;
-  font-weight: 600;
-  fill: var(--rt-color-muted-gray);
-  stroke: white;
-  stroke-width: 5px;
-  paint-order: stroke fill;
-}
-
-
-/* Hide range values when JavaScript adds ert-hidden class on hover */
-.rt-gossamer-range-value.ert-hidden {
-  opacity: 0.7;
-}
-
-/* Score text - interactive numbers showing current beat scores */
-.rt-gossamer-score-text {
-  font-size: 16px;
-  text-anchor: middle;
-  dominant-baseline: middle;
-  pointer-events: all;
-  cursor: pointer;
-  font-weight: 600;
-  fill: var(--rt-max-publish-stage-color);
-  stroke: white;
-  stroke-width: 7px;
-  paint-order: stroke fill;
-}
-
-.rt-gossamer-score-text:hover,
-.rt-gossamer-score-text.rt-hover {
-  font-size: 20px;
-}
-
-/* Missing data scores use error color */
-.rt-gossamer-score-text.rt-gossamer-missing-data {
-  fill: var(--rt-gossamer-error-color);
-}
-
-.rt-gossamer-score-text.rt-gossamer-missing-data:hover {
-  opacity: 1;
-}
-
-.rt-gossamer-ideal-range { opacity: 1; }
-.rt-gossamer-range-segment { opacity: 0.8; }
 
 .rt-gossamer-range-segment.rt-in-range { stroke: #00AA00; }
 .rt-gossamer-range-segment.rt-above-range { stroke: #CC00CC; }
 .rt-gossamer-range-segment.rt-below-range { stroke: #AA0000; }
 
-.rt-gossamer-spoke.rt-gossamer-spoke-hover {
+/* Score and range values share a white outline over the plot. */
+:is(.rt-gossamer-score-text, .rt-gossamer-range-value) {
+  text-anchor: middle;
+  dominant-baseline: middle;
+  font-weight: 600;
   stroke: var(--ert-color-white);
-  /* Turn white when synchronized with dot/slice hover, override inline styles */
-  stroke-width: 2px;
+  paint-order: stroke fill;
 }
 
-/* Gossamer hover: softly mute non-hovered elements to reduce distraction */
-.radial-timeline-svg.gossamer-hover .rt-gossamer-line:not(.rt-hover),
-.radial-timeline-svg.gossamer-hover .rt-gossamer-band:not(.rt-hover),
+.rt-gossamer-range-value {
+  font-size: 12px;
+  fill: var(--rt-color-muted-gray);
+  stroke-width: 5px;
+}
+
+/* The active beat's limits stay legible beside the enlarged score. */
+.rt-gossamer-range-value.ert-hidden {
+  opacity: 0.7;
+}
+
+.rt-gossamer-score-text {
+  font-size: 16px;
+  pointer-events: all;
+  cursor: pointer;
+  fill: var(--rt-max-publish-stage-color);
+  stroke-width: 7px;
+}
+
+.rt-gossamer-score-text:is(:hover, .rt-hover) {
+  font-size: 20px;
+}
+
+.rt-gossamer-score-text.rt-gossamer-missing-data {
+  fill: var(--rt-gossamer-error-color);
+}
+
+/* Lines and the band span beats. Only individual marks can be highlighted. */
+.radial-timeline-svg.gossamer-hover :is(.rt-gossamer-line, .rt-gossamer-band),
 .radial-timeline-svg.gossamer-hover .rt-gossamer-spoke:not(.rt-gossamer-spoke-hover),
-.radial-timeline-svg.gossamer-hover .rt-gossamer-beat-outline:not(.rt-hover),
-.radial-timeline-svg.gossamer-hover .rt-gossamer-range-segment:not(.rt-hover),
-.radial-timeline-svg.gossamer-hover .rt-gossamer-ideal-range:not(.rt-hover),
-.radial-timeline-svg.gossamer-hover .rt-gossamer-dot-historical:not(.rt-hover),
-.radial-timeline-svg.gossamer-hover .rt-gossamer-score-text:not(.rt-hover),
+.radial-timeline-svg.gossamer-hover :is(.rt-gossamer-beat-outline, .rt-gossamer-range-segment, .rt-gossamer-ideal-range, .rt-gossamer-dot-historical, .rt-gossamer-score-text):not(.rt-hover),
 .radial-timeline-svg.gossamer-hover .rt-gossamer-range-value:not(.ert-hidden) {
   opacity: 0.3;
 }
@@ -195,47 +174,34 @@
   pointer-events: none;
 }
 
-/* Beat slice outlines in gossamer layer - purely visual, not interactive */
-.rt-gossamer-beat-outline {
-  stroke: var(--rt-max-publish-stage-color);
-  /* Use publish stage color for beat outlines */
-  stroke-width: 2px;
-  fill: none;
-  pointer-events: none;
-  /* Not interactive - fill area handles all hover/click */
-  cursor: default;
+/* Status letters change fill directly. Stage letters follow the user's palette. */
+:is(.status-header-letter, .stage-header-letter) {
+  transition-duration: 120ms;
+  text-decoration: none;
 }
 
-/* status header hover effect */
 .status-header-letter {
-  transition: transform 120ms ease, fill 120ms ease, text-decoration-color 120ms ease;
-  text-decoration: none;
+  transition-property: transform, fill, text-decoration-color;
+}
+
+.stage-header-letter {
+  color: var(--text-normal);
+  fill: currentColor;
+  transition-property: transform, color, text-decoration-color;
+}
+
+.status-header:hover .status-header-letter,
+.stage-header:hover .stage-header-letter {
+  text-decoration: underline;
 }
 
 .status-header:hover .status-header-letter {
   transform: scale(1.05);
   fill: var(--rt-color-empty);
-  text-decoration: underline;
 }
 
-/* count inside any grid cell (bottom-right) */
-.radial-timeline-container .grid-cell-count {
-  fill: var(--rt-legacy-black);
-  font-size: 14px;
-  pointer-events: none;
-}
-
-/* icon color for Completed grid cells */
-.radial-timeline-container .completed-icon {
-  color: var(--rt-legacy-black);
-}
-
-/* stage header hover effect */
-.stage-header-letter {
-  color: var(--text-normal);
-  fill: currentColor;
-  transition: transform 120ms ease, color 120ms ease, text-decoration-color 120ms ease;
-  text-decoration: none;
+.stage-header:hover .stage-header-letter {
+  transform: scale(1.07);
 }
 
 .stage-header-letter[data-stage="zero"] {
@@ -254,29 +220,34 @@
   color: var(--rt-publishStageColors-Press, var(--rt-color-press));
 }
 
-.stage-header:hover .stage-header-letter {
-  transform: scale(1.07);
-  text-decoration: underline;
+/* Counts pass hits through to the cell. Completion symbols use currentColor. */
+.radial-timeline-container .grid-cell-count {
+  fill: var(--rt-legacy-black);
+  font-size: 14px;
+  pointer-events: none;
 }
 
-/* Grid arrows - direction indicators for stage progression */
+.radial-timeline-container .completed-icon {
+  color: var(--rt-legacy-black);
+}
+
 .rt-grid-arrow {
   color: var(--text-muted, #666666);
 }
 
-/* Completed stage arrows use publish stage colors */
-.rt-grid-arrow.rt-grid-arrow-complete[data-stage="zero"] {
+/* Only completed arrows carry a stage. They retain the base palette. */
+.rt-grid-arrow-complete[data-stage="zero"] {
   color: var(--rt-color-zero);
 }
 
-.rt-grid-arrow.rt-grid-arrow-complete[data-stage="author"] {
+.rt-grid-arrow-complete[data-stage="author"] {
   color: var(--rt-color-author);
 }
 
-.rt-grid-arrow.rt-grid-arrow-complete[data-stage="house"] {
+.rt-grid-arrow-complete[data-stage="house"] {
   color: var(--rt-color-house);
 }
 
-.rt-grid-arrow.rt-grid-arrow-complete[data-stage="press"] {
+.rt-grid-arrow-complete[data-stage="press"] {
   color: var(--rt-color-press);
 }

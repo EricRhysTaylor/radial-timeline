@@ -3420,10 +3420,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             readSceneTimes: 'Đọc về thời gian cảnh',
             readWhenDates: 'Đọc về ngày When',
         },
-        "chronologueMode": {
-            "sceneFallback": "Cảnh",
-            "missingWhenField": "Thiếu khi trường"
-        },
         "chronologuePlacementModal": {
             "title": "Đặt cảnh trong thời gian",
             "placeButton": "Nơi",
@@ -6995,7 +6991,7 @@ export const vi: DeepPartial<TranslationKeys> = {
             communitySendFailed: 'Chưa gửi. {{reason}}',
             communityNameSent: 'Community giờ hiển thị “{{title}}”.',
             communityOpenBook: 'Mở trên Community',
-            descriptionName: 'Mô tả',
+            descriptionName: 'Mô tả · {{book}}',
             descriptionDesc: 'Hiển thị trên trang Community của sách này.',
             legacyLabelName: 'Nhãn công khai: “{{label}}”',
             legacyLabelDesc: 'Sách của bạn từng được hiển thị là “{{label}}”.',

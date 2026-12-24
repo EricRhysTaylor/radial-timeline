@@ -7,7 +7,7 @@
 import { requestProvider, ProviderTransportError } from './providerTransport';
 import { warnLegacyAccess } from './legacyAccessGuard';
 import { splitAtCacheBreak } from '../ai/prompts/composeEnvelope';
-import { modelSupportsAdaptiveThinking, modelThinkingDefaultsOn, modelUsesAlwaysOnThinking } from '../ai/registry/modelRequestProfiles';
+import { modelRequires30DayRetention, modelSupportsAdaptiveThinking, modelThinkingDefaultsOn, modelUsesAlwaysOnThinking } from '../ai/registry/modelRequestProfiles';
 import type { AIRequestControl, AnthropicCacheTtl, EvidenceDocument } from '../ai/types';
 import { fnv1a32Hex } from '../utils/hash';
 
@@ -464,7 +464,7 @@ function buildAnthropicMessageRequestBody(
       requestBody.thinking = { type: 'enabled', budget_tokens: thinkingBudget };
     }
   } else if (modelThinkingDefaultsOn('anthropic', input.modelId)) {
-    // Claude Opus 5: omitting `thinking` runs ADAPTIVE thinking by default —
+    // Claude Haiku 5.5: omitting `thinking` runs ADAPTIVE thinking by default —
     // the opposite of Opus 4.8/4.7, where omission meant no thinking. RT's
     // non-thinking paths (forced-tool structured output, budget-less prose)
     // depend on thinking being off: thinking spends inside max_tokens (we add
@@ -524,9 +524,9 @@ function looksLikeRequestParamError(message: string): boolean {
 
 function annotateAnthropic400(modelId: string, status: number, message: string): string {
   if (status !== 400) return message;
-  if (!modelUsesAlwaysOnThinking('anthropic', modelId)) return message;
+  if (!modelRequires30DayRetention('anthropic', modelId)) return message;
   if (looksLikeRequestParamError(message)) return message;
-  return `${message} — If your Anthropic organization is configured for zero data retention, ${modelId} returns 400 on every request regardless of payload: it requires 30-day data retention. Verify the organization's retention setting if the request itself looks correct.`;
+  return `${message} — If your Anthropic organization is configured for zero data retention, ${modelId} returns 400 on every request regardless of payload: it requires 30-day data retention. Verify the organization's retention setting if the request itself looks correct. Claude Opus 5.5 works with zero data retention.`;
 }
 
 function buildAnthropicBetaHeader(): string {

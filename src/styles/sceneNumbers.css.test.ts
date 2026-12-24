@@ -170,6 +170,32 @@ describe('SVG indicators and scene overlays', () => {
         }
     });
 
+    it('matches the Shift title to the neutral or accent surface', () => {
+        const svg = wheel({ 'data-mode': 'chronologue', 'data-shift-mode': 'active' });
+        const title = cascadeNode('use', 'rt-scene-title-use', 'rt-shift-active');
+        const ink = '--ert-scene-title-fill';
+        expect(cascade([svg], [ink]).won[ink]).toBe('var(--text-normal)');
+        expect(cascade([svg, title], [ink, '--ert-scene-title-lit']).won).toEqual({ [ink]: 'var(--ert-scene-title-lit, var(--text-on-accent))' });
+    });
+
+    it('keeps a lit title in the ink chosen for its Timetable color, which Shift leaves on the cell', () => {
+        const svg = wheel({ 'data-mode': 'chronologue', 'data-shift-mode': 'active', 'data-timetable-overlay': 'coloring' });
+        const title = cascadeNode('use', 'rt-scene-title-use', 'rt-shift-active', 'ert-colored-by');
+        expect(cascade([svg, title], ['--ert-scene-title-fill', '--ert-scene-title-lit']).won)
+            .toEqual({ '--ert-scene-title-fill': 'var(--ert-scene-title-lit, var(--text-on-accent))', '--ert-scene-title-lit': 'currentColor' });
+    });
+
+    it('uses neutral text on receded cells and title copies while preserving Gossamer', () => {
+        const ink = '--ert-scene-title-fill';
+        for (const mode of ['progress', 'chronologue', 'narrative', 'gossamer']) {
+            const svg = wheel({ 'data-mode': mode, 'data-timetable-overlay': 'lens' });
+            for (const role of ['scene', 'title']) {
+                const element = { ...cascadeNode(role === 'title' ? 'use' : 'g'), attributes: { 'data-timetable-recede': role } };
+                expect(cascade([svg, element], [ink]).won[ink]).toBe(mode === 'gossamer' ? undefined : 'var(--text-normal)');
+            }
+        }
+    });
+
     it('lets pointer events through query marks and hides them in Chronologue Shift', () => {
         const shift = wheel({ 'data-mode': 'chronologue', 'data-shift-mode': 'active' });
         const icon = cascadeNode('svg', 'rt-query-icon', 'rt-query-mark');
@@ -271,5 +297,45 @@ describe('search matches stand out on the wheel (Eric, 2026-12-17)', () => {
         for (const wheel of [{ classes: ['rt-dragging-outer'] }, { classes: ['rt-dragging-subplot'] }]) {
             expect(searchPaint(wheel, ['stroke'], 'rt-search-result').square.stroke).not.toBe('var(--rt-color-search-bright)');
         }
+    });
+});
+
+describe('a crowded wheel', () => {
+    const display = (shift: string | null, ...classes: string[]) => {
+        const svg = { ...cascadeNode('svg', 'radial-timeline-svg'), attributes: shift ? { 'data-shift-mode': shift } : {} };
+        return ['rect', 'text'].map(tag => {
+            const won = cascade([cascadeNode('div', 'radial-timeline-container'), svg,
+                cascadeNode(tag, tag === 'rect' ? 'rt-number-square' : 'rt-number-text', 'ert-number-thinned', ...classes)],
+                ['display', '--ert-thinned-number-display']).won;
+            return won.display === 'var(--ert-thinned-number-display, none)' ? won['--ert-thinned-number-display'] ?? 'none' : 'shown';
+        });
+    };
+
+    it('shows a hidden number for an open, found, pointed-at or Shift-picked scene only', () => {
+        expect(display(null)).toEqual(['none', 'none']);
+        expect(display(null, 'rt-non-selected')).toEqual(['none', 'none']);
+        for (const state of ['rt-scene-is-open', 'rt-search-result', 'rt-selected']) {
+            expect(display(null, state)).toEqual(['shown', 'shown']);
+        }
+        for (const shift of ['active', 'alien']) {
+            expect(display(shift)).toEqual(['none', 'none']);
+            expect(display(shift, 'rt-shift-active')).toEqual(['inline', 'inline']);
+        }
+    });
+
+    it('fades the marks a Timetable lens leaves out, and keeps the ones it lights', () => {
+        const opacity = (attributes: Record<string, string>) => cascade([
+            { ...cascadeNode('svg', 'radial-timeline-svg'), attributes: { 'data-timetable-overlay': 'lens' } },
+            { ...cascadeNode('rect', 'ert-scene-mark'), attributes }], ['opacity']).won.opacity;
+        expect(opacity({ 'data-timetable-recede': 'mark' })).toBe('0.25');
+        expect(opacity({})).toBeUndefined();
+    });
+
+    it.each(['A', 'B', 'C'])('gives a mark its number square\'s colour for grade %s', grade => {
+        const fill = (...classes: string[]) => cascade([cascadeNode('svg', 'radial-timeline-svg'),
+            { ...cascadeNode('rect', 'ert-scene-mark', ...classes), attributes: { 'data-grade': grade } }], ['fill']).won.fill;
+        expect(fill()).toBe(`var(--rt-grade-${grade.toLowerCase()}-color)`);
+        expect(fill('ert-mark-missing-when')).toBe('var(--rt-color-due)');
+        expect(fill('ert-mark-missing-when', 'ert-mark-has-edits')).toBe('var(--rt-color-muted-gray)');
     });
 });

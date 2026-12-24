@@ -226,7 +226,7 @@ function calculateTargetTickEnhancedData(
 export function createTimelineSVG(
     plugin: PluginRendererFacade,
     scenes: TimelineItem[],
-    options?: { fontPx?: number; aprNeedsRefresh?: boolean; runtimeModeActive?: boolean; alienModeActive?: boolean; compressedTime?: boolean; pendingNoteMigrations?: PendingNoteMigrations }
+    options: { /** The window the timeline is in, which its colors and fonts are read from. */ doc: Document; fontPx?: number; aprNeedsRefresh?: boolean; runtimeModeActive?: boolean; alienModeActive?: boolean; compressedTime?: boolean; pendingNoteMigrations?: PendingNoteMigrations }
 ): { svgString: string; maxStageColor: string } {
     const stopTotalPerf = startPerfSegment(plugin, 'timeline.total');
     const size = SVG_SIZE;
@@ -240,9 +240,9 @@ export function createTimelineSVG(
 
     // The runtime view belongs to Narrative mode: runtime follows the order the
     // book presents its scenes.
-    const isNarrativeRuntime = (settings.currentMode || 'narrative') === 'narrative' && options?.runtimeModeActive === true;
+    const isNarrativeRuntime = (settings.currentMode || 'narrative') === 'narrative' && options.runtimeModeActive === true;
 
-    const compressedLayout = settings.currentMode === 'chronologue' && options?.compressedTime
+    const compressedLayout = settings.currentMode === 'chronologue' && options.compressedTime
         ? compressedRingLayout(buildChronologueSceneSequence(scenes), -Math.PI / 2, 3 * Math.PI / 2) : null;
     const compressedAngleAt = compressedLayout?.angleAt;
     const stopPrepPerf = startPerfSegment(plugin, 'timeline.scene-prep');
@@ -270,7 +270,7 @@ export function createTimelineSVG(
     const NUM_RINGS = masterSubplotOrder.length;
     // The outer scene ring shares its width with the other scene rings.
     // Fixed backdrop bands have their own labels and do not constrain the type.
-    const sizes = timelineTextSizes(settings.readabilityScale, options?.fontPx, ringWidths[NUM_RINGS - 1]);
+    const sizes = timelineTextSizes(settings.readabilityScale, options.fontPx, ringWidths[NUM_RINGS - 1]);
     // The outermost band of the stack: the outer ring, or with no rings at all
     // (the zero state) the outermost placeholder.
     const outerBand = NUM_RINGS > 0
@@ -288,7 +288,7 @@ export function createTimelineSVG(
         const key = subplotName ?? ''; // SAFE: no subplot keys the main plot's color, as subplotColorOn paints it
         let color = subplotColorCache.get(key);
         if (color === undefined) {
-            color = readSubplotColorValue(activeDocument, subplotColorOn(subplotColors, subplotName));
+            color = readSubplotColorValue(options.doc, subplotColorOn(subplotColors, subplotName));
             subplotColorCache.set(key, color);
         }
         return color;
@@ -342,7 +342,7 @@ export function createTimelineSVG(
 
     let outerLabels: { name: string; shortName: string; angle: number; isMajor?: boolean; isFirst?: boolean; isLast?: boolean }[];
     if (isChronologueMode) {
-        outerLabels = buildChronologueOuterLabels(plugin, scenes, outerBand.innerR, outerBand.outerR, options?.compressedTime, sizes.labelScale);
+        outerLabels = buildChronologueOuterLabels(plugin, scenes, outerBand.innerR, outerBand.outerR, options.compressedTime, sizes.labelScale);
     } else {
         outerLabels = standardMonths;
     }
@@ -556,13 +556,14 @@ export function createTimelineSVG(
     const foregroundElements: string[] = [];
     const referenceElements: string[] = [];
     const ringRenderContext: RingRenderContext = {
+        document: options.doc,
         plugin,
         scenes,
         actsToRender,
         sortByWhen,
         isChronologueMode,
         forceChronological,
-        compressedTime: options?.compressedTime,
+        compressedTime: options.compressedTime,
         masterSubplotOrder,
         subplotColorFor,
         ringStartRadii,
@@ -606,7 +607,7 @@ export function createTimelineSVG(
             showChapterMarkers ? NARRATIVE_CHAPTER_MARKER_RADIUS + 16 : 0
         ) + 5;
         svg += renderNarrativeActLabels({
-            numActs, actLabels, maxStageColor, viewBoxHalf: size / 2, rim, document: activeDocument
+            numActs, actLabels, maxStageColor, viewBoxHalf: size / 2, rim, document: options.doc
         });
     }
 
@@ -699,7 +700,7 @@ export function createTimelineSVG(
     const numberSquareContext: NumberSquareRenderContext = {
         sizes,
         plugin,
-        compressedTime: options?.compressedTime,
+        compressedTime: options.compressedTime,
         scenes,
         scenesByActAndSubplot,
         masterSubplotOrder,
@@ -798,7 +799,7 @@ export function createTimelineSVG(
         actualOuterRadius,
         ringStartRadii,
         numRings: NUM_RINGS,
-        publishStageColors: PUBLISH_STAGE_COLORS
+        doc: options.doc
     });
 
     svg += chronologueOverlaysHtml;
@@ -823,7 +824,7 @@ export function createTimelineSVG(
     try {
         const versionService = getVersionCheckService();
         // The same pending note migrations Settings lists (pendingNoteMigrations).
-        const hasSettingsAlert = hasActiveAlerts(settings, options?.pendingNoteMigrations);
+        const hasSettingsAlert = hasActiveAlerts(settings, options.pendingNoteMigrations);
         const versionResult = renderVersionIndicator({
             version: versionService.getCurrentVersion(),
             hasUpdate: versionService.isUpdateAvailable(),
@@ -839,7 +840,7 @@ export function createTimelineSVG(
 
     // Add APR refresh indicator if needed (bottom-left, above version indicator)
     // Uses same X as version indicator to ensure vertical alignment
-    if (options?.aprNeedsRefresh) {
+    if (options.aprNeedsRefresh) {
         svg += renderAuthorProgressIndicator({ 
             needsRefresh: true,
             x: versionIndicatorX  // Align with version indicator

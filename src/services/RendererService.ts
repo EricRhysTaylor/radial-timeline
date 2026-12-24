@@ -7,6 +7,7 @@ import { isCompleteStatus } from '../progress/progressSnapshot';
 import type { TimelineItem } from '../types';
 import type RadialTimelinePlugin from '../main';
 import { addHighlightRectangles } from '../view/interactions';
+import { skipDeletedBeats } from '../utils/beatSystemState';
 import { renderGossamerLayer } from '../renderer/gossamerLayer';
 import { renderGossamerMonthSpokes } from '../renderer/components/MonthSpokes';
 import { renderProgressRing, resolveProgressEstimate, resolveProgressRingDate } from '../renderer/components/ProgressRing';
@@ -23,12 +24,12 @@ import {
 } from '../renderer/layout/LayoutConstants';
 import { dateToAngle } from '../utils/date';
 // Import new DOM updaters
+import { updateOpenScenes } from '../renderer/dom/SceneDOMIndex';
 import { updateSceneFills } from '../renderer/dom/SceneDOMUpdater';
-import { updateNumberSquareStates } from '../renderer/dom/NumberSquareDOMUpdater';
 import { updateSubplotLabels } from '../renderer/dom/SubplotLabelDOMUpdater';
 import { createTimelineSVG as buildTimelineSVG } from '../renderer/TimelineRenderer';
 import { adjustBeatLabelsAfterRender } from '../renderer/dom/BeatLabelAdjuster';
-import { PluginRendererFacade, isBeatNote, isSceneItem } from '../utils/sceneHelpers';
+import { PluginRendererFacade, isSceneItem } from '../utils/sceneHelpers';
 import type { CompletionEstimate } from './TimelineMetricsService';
 import { STAGE_ORDER, STAGES_FOR_GRID, STATUSES_FOR_GRID } from '../utils/constants';
 import { AuthorProgressService } from './AuthorProgressService';
@@ -65,7 +66,7 @@ export class RendererService {
         return plugin as unknown as PluginRendererFacade;
     }
 
-    public renderTimeline(scenes: TimelineItem[], mode: { runtime: boolean; alien: boolean; compressedTime?: boolean; fontPx?: number } = { runtime: false, alien: false }): RenderResult {
+    public renderTimeline(scenes: TimelineItem[], mode: { doc: Document; runtime: boolean; alien: boolean; compressedTime?: boolean; fontPx?: number }): RenderResult {
         const pluginFacade = RendererService.asFacade(this.plugin);
 
         // Check if APR needs refresh (stale check)
@@ -78,6 +79,7 @@ export class RendererService {
         }
         
         return buildTimelineSVG(pluginFacade, scenes, {
+            doc: mode.doc,
             aprNeedsRefresh,
             fontPx: mode.fontPx,
             runtimeModeActive: mode.runtime,
@@ -87,10 +89,6 @@ export class RendererService {
         });
     }
 
-    public generateTimeline(scenes: TimelineItem[]): RenderResult {
-        return this.renderTimeline(scenes);
-    }
-
     adjustBeatLabelsAfterRender(container: HTMLElement): void {
         adjustBeatLabelsAfterRender(container);
     }
@@ -98,10 +96,10 @@ export class RendererService {
     /**
      * Update scene fills for visual-only YAML changes (DOM update)
      */
-    updateSceneFillsDOM(container: HTMLElement, plugin: RadialTimelinePlugin, changedScenes: TimelineItem[]): boolean {
+    updateSceneFillsDOM(container: HTMLElement, plugin: RadialTimelinePlugin, scenes: TimelineItem[]): boolean {
         const svg = container.querySelector<SVGSVGElement>('.radial-timeline-svg');
         if (!svg) return false;
-        return updateSceneFills(svg, RendererService.asFacade(plugin), changedScenes);
+        return updateSceneFills(svg, RendererService.asFacade(plugin), scenes);
     }
 
     /**
@@ -168,23 +166,6 @@ export class RendererService {
     }
 
     /**
-     * Update number square states (status, AI grades) (DOM update)
-     * Accepts either (container, plugin) or (container, plugin, scenes) for compatibility
-     */
-    updateNumberSquaresDOM(container: HTMLElement, pluginOrScenes: RadialTimelinePlugin | TimelineItem[], scenes?: TimelineItem[]): boolean {
-        const svg = container.querySelector<SVGSVGElement>('.radial-timeline-svg');
-        if (!svg) return false;
-        
-        // Handle both signatures: (container, plugin) and (container, plugin, scenes)
-        if (Array.isArray(pluginOrScenes)) {
-            return updateNumberSquareStates(svg, RendererService.asFacade(this.plugin), pluginOrScenes);
-        }
-        const plugin = pluginOrScenes;
-        const sceneData = scenes || plugin.lastSceneData || [];
-        return updateNumberSquareStates(svg, RendererService.asFacade(plugin), sceneData);
-    }
-
-    /**
      * Update subplot labels for mode changes (DOM update)
      */
     updateSubplotLabelsDOM(container: HTMLElement, newLabels: Map<string, string>): boolean {
@@ -201,49 +182,21 @@ export class RendererService {
         const svg = container.querySelector<SVGSVGElement>('.radial-timeline-svg');
         if (!svg) return false;
 
-        const sceneGroups = Array.from(svg.querySelectorAll('.rt-scene-group'));
-        sceneGroups.forEach(group => {
-            const encPath = group.getAttribute('data-path');
-            const path = encPath ? decodeURIComponent(encPath) : '';
-            const isOpen: boolean = path !== '' && openPaths.has(path);
-
-            // Toggle group-level open class
-            group.classList.toggle('rt-scene-is-open', isOpen);
-
-            const scenePath = group.querySelector('.rt-scene-path');
-            const sceneTitle = group.querySelector('.rt-scene-title');
-            if (scenePath) scenePath.classList.toggle('rt-scene-is-open', isOpen);
-            if (sceneTitle) sceneTitle.classList.toggle('rt-scene-is-open', isOpen);
-
-            const sceneId = (scenePath as SVGPathElement | null)?.id;
-            if (sceneId) {
-                const numSquare = svg.querySelector(`.rt-number-square[data-scene-id="${sceneId}"]`);
-                const numText = svg.querySelector(`.rt-number-text[data-scene-id="${sceneId}"]`);
-                if (numSquare) numSquare.classList.toggle('rt-scene-is-open', isOpen);
-                if (numText) numText.classList.toggle('rt-scene-is-open', isOpen);
-            }
-        });
-
+        updateOpenScenes(svg, openPaths);
         return true;
     }
 
-    /**
-     * Rebuild search highlights without full re-render.
-     * Repaint the wheel markers. SceneDetails renders the inline matches.
-     *
-     * Reads the term and scope from `plugin.searchState` — deliberately not a
-     * parameter, so a caller cannot pass one term while the state holds another.
-     */
-    updateSearchHighlights(containerEl: HTMLElement): boolean {
-        // Find actual container (may be wrapped)
-        const container = containerEl.children[1] as HTMLElement | undefined ?? containerEl;
+    /** The view passes its content container, which may also contain overlays. */
+    updateSearchHighlights(container: HTMLElement): boolean {
         const svg = container.querySelector<SVGSVGElement>('.radial-timeline-svg');
         if (!svg) return false;
-
         try {
             addHighlightRectangles(svg, this.plugin.searchState);
-        } catch { /* highlight refresh is best-effort */ }
-        return true;
+            return true;
+        } catch (error) {
+            console.error('[RendererService] Failed to update search highlights:', error);
+            return false;
+        }
     }
 
     /**
@@ -317,8 +270,7 @@ export class RendererService {
             return true;
         }
 
-        const run = view.plugin._gossamerLastRun || null;
-        if (!run) {
+        if (!view.plugin._gossamerLastRun) {
             removeExisting();
             applyGossamerMask();
             return false;
@@ -328,25 +280,8 @@ export class RendererService {
             ? view.sceneData
             : (view.plugin.lastSceneData || []);
 
-        const anglesByBeat: Map<string, number> = view.plugin._beatAngles || new Map<string, number>();
-        const beatSlicesByName: Map<string, { startAngle: number; endAngle: number; innerR: number; outerR: number }>
-            = view.plugin._beatSlices || new Map<string, { startAngle: number; endAngle: number; innerR: number; outerR: number }>();
-
-        const beatPathByName = new Map<string, string>();
-        const publishStageColorByBeat = new Map<string, string>();
-        if (scenes.length > 0) {
-            scenes.forEach(s => {
-                if (!isBeatNote(s) || !s.title) return; // Modern 'Beat' + legacy 'Plot'
-                const titleWithoutNumber = (s.title || '').replace(/^\s*\d+(?:\.\d+)?\s+/, '').trim();
-                if (s.path) beatPathByName.set(titleWithoutNumber, s.path);
-            });
-        }
-
         const { innerRadius, outerRadius, outerRingInnerRadius } = captureGeometry();
         removeExisting();
-
-        const historicalRuns = view.plugin._gossamerHistoricalRuns || [];
-        const minMax = view.plugin._gossamerMinMax || undefined;
 
         const spokesHtml = renderGossamerMonthSpokes({
             innerRadius,
@@ -354,17 +289,8 @@ export class RendererService {
             numActs: this.plugin.settings?.actCount ?? 3
         });
         const layerHtml = renderGossamerLayer(
-            scenes || [],
-            run,
-            { innerRadius, outerRadius },
-            anglesByBeat.size ? anglesByBeat : undefined,
-            beatPathByName.size ? beatPathByName : undefined,
-            historicalRuns,
-            minMax,
-            outerRingInnerRadius,
-            publishStageColorByBeat.size ? publishStageColorByBeat : undefined,
-            beatSlicesByName,
-            this.plugin.settings?.publishStageColors
+            svg.ownerDocument, skipDeletedBeats(scenes, view.plugin.settings), view.plugin,
+            { innerRadius, outerRadius }, outerRingInnerRadius
         );
 
         const toNode = (html: string): SVGElement | null => {

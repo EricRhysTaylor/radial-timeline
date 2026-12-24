@@ -17,7 +17,7 @@ describe('saved pulse grades on the number squares', () => {
     });
 
     it('draws and keeps grade colors without reading the AI switch', () => {
-        for (const file of ['src/renderer/components/NumberSquares.ts', 'src/renderer/renderers/NumberSquareRenderer.ts', 'src/renderer/dom/NumberSquareDOMUpdater.ts']) {
+        for (const file of ['src/renderer/components/NumberSquares.ts', 'src/renderer/renderers/NumberSquareRenderer.ts', 'src/view/interactions/SearchInteractions.ts']) {
             expect(readFileSync(resolve(process.cwd(), file), 'utf8'), file).not.toContain('enableAiSceneAnalysis');
         }
         const helpers = readFileSync(resolve(process.cwd(), 'src/utils/sceneHelpers.ts'), 'utf8');

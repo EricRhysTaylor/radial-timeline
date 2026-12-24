@@ -1,8 +1,8 @@
 /* Fixed steps shared with surfaces that can render outside .ert-ui.
    Density-dependent spacing stays in rt-ui.css. */
-:is(.ert-ui, .rt-welcome-view, .rt-welcome-cards, .ert-timeline-tools, .rt-tooltip,
-    .rt-gossamer-runs, .ert-story-navigator, .ert-timetable, .ert-canvas-story-card, .ert-briefing-theme-root,
-    .rt-drag-membership-preview, .ert-scene-details, .ert-timeline-legend, .ert-timeline-search) {
+:is(.ert-ui, .ert-welcome-view, .ert-welcome-cards, .ert-timeline-tools, .ert-tooltip,
+    .ert-gossamer-runs, .ert-story-navigator, .ert-timetable, .ert-canvas-story-card, .ert-briefing-theme-root,
+    .ert-briefing-print-root, .ert-drag-membership-preview, .ert-scene-details, .ert-timeline-legend, .ert-timeline-search) {
   --ert-gap-3xs: 1px;
   --ert-gap-2xs: 2px;
   --ert-gap-xs: 4px;
@@ -19,13 +19,17 @@
   --ert-pad-sm: 12px;
 }
 
+:is(.ert-ui, .ert-briefing-theme-root, .ert-briefing-print-root) {
+  --ert-pad-2xl: 30px;
+}
+
 :is(.ert-ui, .ert-canvas-story-card) {
   --ert-gap-sm: 8px;
 }
 
 /* Shared control dimensions for standalone surfaces and Instrument Panel. */
-:is(.ert-ui, .rt-welcome-view, .ert-timeline-legend, .ert-timetable__bases-help,
-    .ert-timetable, .ert-canvas-story-card) {
+:is(.ert-ui, .ert-welcome-view, .ert-timeline-legend, .ert-timetable__bases-help,
+    .ert-gossamer-runs, .ert-timetable, .ert-canvas-story-card) {
   --ert-control-radius: 8px;
   --ert-iconBtn-size: 28px;
 }
@@ -34,13 +38,13 @@
    the panel layout or the Settings density rules. */
 :is(.ert-ui, .ert-scene-details, .ert-timeline-subplot-key, .ert-timeline-session-panel, .ert-timeline-search,
     .ert-story-navigator, .ert-timetable, .ert-canvas-story-card, .ert-timeline-lens, .ert-time-reference-popover,
-    .ert-studio, .ert-marker-sidebar, .ert-marker-popover) {
+    .ert-studio, .ert-marker-sidebar, .ert-marker-popover, .ert-gossamer-runs, .ert-drag-membership-preview) {
   --ert-panel-border: var(--background-modifier-border);
 }
 
 :is(.ert-ui, .ert-timeline-session-panel, .ert-scene-details, .ert-timeline-search,
     .ert-timetable, .ert-timetable__bases-caption, .ert-timeline-lens,
-    .ert-time-reference-popover, .ert-studio, .ert-marker-sidebar) {
+    .ert-time-reference-popover, .ert-studio, .ert-marker-sidebar, .ert-drag-membership-preview) {
   --ert-control-font-size: var(--font-ui-small, 13px);
 }
 
@@ -49,14 +53,14 @@
 }
 
 :is(.ert-ui, .ert-timeline-header, .ert-timeline-session-panel, .ert-timeline-subplot-key,
-    .ert-timetable__bases-help, .ert-timetable, .ert-timeline-lens, .ert-marker-sidebar) {
+    .ert-timetable__bases-help, .ert-timetable, .ert-timeline-lens, .ert-marker-sidebar, .ert-gossamer-runs) {
   --ert-iconBtn-color: var(--text-muted);
   --ert-iconBtn-hover-color: var(--text-normal);
 }
 
 /* The unpinned scene preview sits directly on the wheel. */
 .ert-scene-details.is-pinned,
-:is(.ert-timeline-session-panel, .ert-timeline-subplot-key__surface, .ert-story-navigator, .ert-marker-popover) {
+:is(.ert-timeline-session-panel, .ert-timeline-subplot-key__surface, .ert-story-navigator, .ert-marker-popover, .ert-drag-membership-preview) {
   border: 1px solid var(--ert-panel-border);
   box-shadow: var(--shadow-s);
 }
@@ -75,7 +79,7 @@
    WELCOME SCREEN
    ========================================================================== */
 
-.rt-welcome-view {
+.ert-welcome-view {
   align-items: center;
   /* safe: a welcome taller than the view starts at its top (scrollable)
      instead of centring its title off the top edge, out of reach */
@@ -203,7 +207,7 @@
 .ert-timeline-zero__welcome:hover { color: var(--text-muted); text-decoration: underline; }
 
 /* Background logo */
-.rt-welcome-bg-icon {
+.ert-welcome-bg-icon {
   position: absolute;
   top: 50%;
   left: 50%;
@@ -217,23 +221,23 @@
   z-index: 0;
 }
 
-:is(.rt-welcome-bg-icon, .rt-welcome-card-bg-icon, .rt-welcome-card-icon) svg {
+:is(.ert-welcome-bg-icon, .ert-welcome-card-bg-icon, .ert-welcome-card-icon) svg {
   width: 100%;
   height: 100%;
 }
 
-.rt-welcome-bg-icon svg {
+.ert-welcome-bg-icon svg {
   overflow: visible;
 }
 
 /* Keep the content above the background logo and card decorations. */
-:is(.rt-welcome-title, .rt-welcome-body, .rt-welcome-card-icon, .rt-welcome-card-title,
-    .rt-welcome-card-desc, .rt-welcome-card-cta, .rt-welcome-card-secondary) {
+:is(.ert-welcome-title, .ert-welcome-body, .ert-welcome-card-icon, .ert-welcome-card-title,
+    .ert-welcome-card-desc, .ert-welcome-card-cta, .ert-welcome-card-secondary) {
   position: relative;
   z-index: 1;
 }
 
-.rt-welcome-title {
+.ert-welcome-title {
   font-size: clamp(48px, 8vw, 92px);
   margin: 0 0 var(--size-4-3) 0;
   line-height: 0.85;
@@ -248,7 +252,7 @@
   background-clip: text;
 }
 
-.rt-welcome-body {
+.ert-welcome-body {
   width: 100%;
   max-width: clamp(640px, 72vw, 980px);
   margin: 0 auto var(--size-4-5) auto;
@@ -258,7 +262,7 @@
   gap: var(--size-4-3);
 }
 
-.rt-welcome-body p {
+.ert-welcome-body p {
   margin: 0;
   text-align: left;
   width: 100%;
@@ -321,7 +325,7 @@
   gap: var(--size-4-3);
 }
 
-:is(.ert-welcome-workflow-icon, .rt-welcome-card-icon, .rt-welcome-backup-icon) {
+:is(.ert-welcome-workflow-icon, .ert-welcome-card-icon, .ert-welcome-backup-icon) {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -338,7 +342,7 @@
   height: 18px;
 }
 
-.rt-welcome-body p,
+.ert-welcome-body p,
 .ert-welcome-workflow-text {
   font-size: 14px;
   line-height: 1.45;
@@ -370,7 +374,7 @@
 }
 
 /* Welcome actions */
-.rt-welcome-cards {
+.ert-welcome-cards {
   width: 100%;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
@@ -378,7 +382,7 @@
   margin: var(--size-4-2) 0;
 }
 
-.rt-welcome-card {
+.ert-welcome-card {
   position: relative;
   overflow: hidden;
   display: flex;
@@ -400,7 +404,7 @@
     0 10px 26px color-mix(in srgb, black 18%, transparent);
 }
 
-.rt-welcome-card:is(:hover, :focus-visible) {
+.ert-welcome-card:is(:hover, :focus-visible) {
   border-color: var(--interactive-accent);
   transform: translateY(-2px);
   box-shadow: var(--shadow-l);
@@ -408,7 +412,7 @@
 }
 
 /* The demo card is highlighted before detection completes. */
-.rt-welcome-card-hero {
+.ert-welcome-card-hero {
   border-color: color-mix(in srgb, var(--interactive-accent) 55%, var(--background-modifier-border));
   background:
     linear-gradient(180deg,
@@ -417,7 +421,7 @@
 }
 
 /* Detected sample vault */
-.rt-welcome-card-detected {
+.ert-welcome-card-detected {
   border-color: var(--interactive-accent);
   background:
     linear-gradient(180deg,
@@ -425,7 +429,7 @@
       color-mix(in srgb, var(--interactive-accent) 10%, var(--background-primary-alt)));
 }
 
-.rt-welcome-card::after {
+.ert-welcome-card::after {
   content: attr(data-card-number);
   position: absolute;
   top: 0;
@@ -439,7 +443,7 @@
   pointer-events: none;
 }
 
-.rt-welcome-card-bg-icon {
+.ert-welcome-card-bg-icon {
   position: absolute;
   left: -30px;
   top: -30px;
@@ -450,42 +454,42 @@
   pointer-events: none;
 }
 
-.rt-welcome-card-bg-icon svg {
+.ert-welcome-card-bg-icon svg {
   stroke-width: 4;
 }
 
-.rt-welcome-card-icon {
+.ert-welcome-card-icon {
   width: var(--ert-iconBtn-size);
   height: var(--ert-iconBtn-size);
 }
 
-.rt-welcome-card-icon svg {
+.ert-welcome-card-icon svg {
   stroke-width: 1.6;
 }
 
-.rt-welcome-card-title {
+.ert-welcome-card-title {
   font-size: 15px;
   font-weight: 700;
   line-height: 1.2;
   color: var(--text-normal);
 }
 
-.rt-welcome-card-desc {
+.ert-welcome-card-desc {
   font-size: 13.5px;
   line-height: 1.45;
   color: var(--text-muted);
   flex: 1 1 auto;
 }
 
-:is(.rt-welcome-card-secondary-row, .rt-welcome-card-edition) {
+:is(.ert-welcome-card-secondary-row, .ert-welcome-card-edition) {
   margin-top: var(--ert-gap-cozy);
 }
 
-:is(.rt-welcome-card-edition, .rt-welcome-card-secondary) {
+:is(.ert-welcome-card-edition, .ert-welcome-card-secondary) {
   font-size: 12.5px;
 }
 
-.rt-welcome-card-cta {
+.ert-welcome-card-cta {
   margin-top: var(--ert-gap-xs);
   align-self: stretch;
   text-align: center;
@@ -497,20 +501,20 @@
   border-radius: var(--ert-control-radius);
 }
 
-.rt-welcome-card:not(.rt-welcome-card-pending):is(:hover, :focus-visible) .rt-welcome-card-cta {
+.ert-welcome-card:not(.ert-welcome-card-pending):is(:hover, :focus-visible) .ert-welcome-card-cta {
   background: var(--interactive-accent-hover);
 }
 
-.rt-welcome-card-pending {
+.ert-welcome-card-pending {
   cursor: default;
 }
 
-.rt-welcome-card-pending .rt-welcome-card-cta {
+.ert-welcome-card-pending .ert-welcome-card-cta {
   color: var(--text-muted);
   background: var(--background-modifier-border);
 }
 
-.rt-welcome-card-secondary {
+.ert-welcome-card-secondary {
   display: inline-block;
   width: fit-content;
   color: var(--text-muted);
@@ -520,19 +524,19 @@
 }
 
 /* Keep host link underlines off on hover and keyboard focus. */
-.rt-welcome-card-secondary:is(:hover, :focus-visible) {
+.ert-welcome-card-secondary:is(:hover, :focus-visible) {
   color: var(--text-accent);
   border-bottom-color: transparent;
   text-decoration: none;
 }
 
-.rt-welcome-links-wrapper {
+.ert-welcome-links-wrapper {
   width: 100%;
   display: flex;
   justify-content: center;
 }
 
-.rt-welcome-links {
+.ert-welcome-links {
   display: flex;
   align-items: flex-start;
   gap: var(--size-4-9);
@@ -545,17 +549,17 @@
   gap: var(--size-2-3);
 }
 
-.rt-welcome-link-row {
+.ert-welcome-link-row {
   display: flex;
   align-items: center;
   gap: var(--size-2-3);
 }
 
-.rt-welcome-link-row::before {
+.ert-welcome-link-row::before {
   content: "→";
 }
 
-.rt-welcome-backup-notice {
+.ert-welcome-backup-notice {
   display: flex;
   align-items: center;
   gap: var(--size-4-4);
@@ -568,24 +572,24 @@
   text-align: left;
 }
 
-.rt-welcome-backup-icon {
+.ert-welcome-backup-icon {
   color: var(--text-muted);
   flex-shrink: 0;
 }
 
-.rt-welcome-backup-icon .svg-icon {
+.ert-welcome-backup-icon .svg-icon {
   width: 26px;
   height: 26px;
   stroke-width: 1;
 }
 
-.rt-welcome-backup-text {
+.ert-welcome-backup-text {
   font-size: 14px;
   line-height: 1.4;
   color: var(--text-muted);
 }
 
-.rt-welcome-backup-text strong {
+.ert-welcome-backup-text strong {
   color: var(--text-normal);
 }
 
@@ -633,17 +637,17 @@
   isolation: isolate;
 }
 
-body.rt-modal-open .radial-timeline-container {
+body.ert-modal-open .radial-timeline-container {
   transform: translateZ(0);
   backface-visibility: hidden;
 }
 
-body.rt-modal-open .radial-timeline-container * {
+body.ert-modal-open .radial-timeline-container * {
   animation-play-state: paused;
 }
 
 /* Loading and Error Messages (Consolidated) */
-.rt-loading-message {
+.ert-timeline-message {
   display: flex;
   justify-content: center;
   align-items: center;
@@ -655,16 +659,8 @@ body.rt-modal-open .radial-timeline-container * {
   text-align: center;
 }
 
-.rt-error-message {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  height: 100%;
-  width: 100%;
+.ert-timeline-message.is-error {
   color: var(--text-error);
-  font-size: 1.2em;
-  padding: var(--size-4-5);
-  text-align: center;
 }
 
 /* SVG Element Styles */
@@ -719,12 +715,19 @@ body.rt-modal-open .radial-timeline-container * {
   fill: none;
 }
 
-.ert-recent-moves-fo {
+:is(.ert-recent-moves-fo, .rt-gossamer-runs-fo) {
   overflow: visible;
 }
 
 /* Both overlays fade at the wheel edge. Their geometry is set independently. */
-:is(.ert-recent-moves, .rt-gossamer-runs) {
+:is(.ert-recent-moves, .ert-gossamer-runs) {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 0.35rem 0.5rem;
+  box-sizing: border-box;
+  overflow: hidden;
   --_wheel-mask: radial-gradient(
     circle var(--_fade-radius) at var(--_fade-center-x) var(--_fade-center-y),
     transparent 0,
@@ -737,15 +740,8 @@ body.rt-modal-open .radial-timeline-container * {
 }
 
 .ert-recent-moves {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
   gap: 0.22rem;
-  padding: 0.35rem 0.5rem;
   background: transparent;
-  box-sizing: border-box;
-  overflow: hidden;
   --_fade-radius: var(--rt-recent-moves-fade-radius, 790px);
   --_fade-center-x: var(--rt-recent-moves-fade-center-x, 800px);
   --_fade-center-y: var(--rt-recent-moves-fade-center-y, 800px);
@@ -829,188 +825,117 @@ body.rt-modal-open .radial-timeline-container * {
   overflow-wrap: anywhere;
 }
 
-.rt-gossamer-runs-fo {
-  overflow: visible;
-}
-
-.rt-gossamer-runs {
-  display: flex;
-  flex-direction: column;
+.ert-gossamer-runs {
   gap: var(--ert-gap-cozy);
-  width: 100%;
-  height: 100%;
-  padding: 0.35rem 0.5rem;
-  box-sizing: border-box;
-  /* pointer-events are re-enabled on interactive children so masked-out
-     regions let timeline hits through. */
+  /* Only the controls and run list intercept wheel hits. */
   pointer-events: none;
-  overflow: hidden;
   --_fade-radius: var(--rt-gossamer-runs-fade-radius, 790px);
   --_fade-center-x: var(--rt-gossamer-runs-fade-center-x, 800px);
   --_fade-center-y: var(--rt-gossamer-runs-fade-center-y, 800px);
   --_fade-width: var(--rt-gossamer-runs-fade-width, 110px);
 }
 
-.rt-gossamer-runs__controls {
+:is(.ert-gossamer-runs__controls, .ert-gossamer-runs__signals) {
   pointer-events: auto;
   display: flex;
   align-items: center;
   gap: var(--size-4-3);
 }
 
-.rt-gossamer-runs .rt-gossamer-runs__button {
-  /* explicit button reset (the 'all' property is flagged by the plugin scanner) */
-  appearance: none;
-  margin: 0;
-  outline: none;
-  box-shadow: none;
-  font-weight: inherit;
-  box-sizing: border-box;
+.ert-gossamer-runs .ert-gossamer-runs__button,
+.ert-gossamer-runs__signal,
+.ert-gossamer-cache-pill {
   display: inline-flex;
   align-items: center;
+  box-sizing: border-box;
+  user-select: none;
+}
+
+.ert-gossamer-runs .ert-gossamer-runs__button,
+.ert-gossamer-runs__signal {
+  appearance: none;
+  margin: 0;
+  box-shadow: none;
+  border: 1px solid color-mix(in srgb, var(--interactive-accent) 58%, var(--ert-panel-border));
+  background: transparent;
+  cursor: pointer;
+}
+
+.ert-gossamer-runs .ert-gossamer-runs__button,
+.ert-gossamer-cache-pill {
+  border-radius: 999px;
+  font-family: var(--font-monospace);
+  text-transform: uppercase;
+}
+
+.ert-gossamer-runs .ert-gossamer-runs__button {
+  outline: none;
+  font-weight: inherit;
   min-height: 32px;
   padding: var(--size-2-3) var(--ert-gap-loose);
-  border-width: 1px;
-  border-style: solid;
-  border-color: color-mix(in srgb, var(--interactive-accent) 58%, var(--background-modifier-border));
-  border-radius: 999px;
-  background: transparent;
-  background-color: transparent;
-  background-image: none;
   color: var(--text-normal);
-  font-family: var(--font-monospace);
   font-size: 20px;
   line-height: 20px;
-  text-transform: uppercase;
   letter-spacing: 0.08em;
   font-variant: normal;
   font-stretch: normal;
   font-feature-settings: normal;
-  cursor: pointer;
-  user-select: none;
 }
 
-.rt-gossamer-runs .rt-gossamer-runs__button > span {
-  font: inherit;
-  letter-spacing: inherit;
-  color: inherit;
-}
-
-.rt-gossamer-runs .rt-gossamer-runs__button:hover {
-  border-color: color-mix(in srgb, var(--interactive-accent) 80%, var(--background-modifier-border));
-}
-
-/* Latest-only: same text + border color as 3 RUNS, distinguished by dashed stroke. */
-.rt-gossamer-runs .rt-gossamer-runs__button[data-state="latest"] {
+.ert-gossamer-runs .ert-gossamer-runs__button[data-state="latest"] {
   border-style: dashed;
-  color: var(--text-normal);
 }
 
-/* Cache-window countdown pill. Sits beside the signal selector and shows the
-   remaining provider-cache window while it is open; collapsed when idle.
-   Padding is em-based: this lives in the timeline SVG foreignObject, outside
-   the .ert-ui scope where the --ert-pad-* tokens resolve (same reason the
-   sibling runs-header pill uses literal units). */
+/* The countdown scales with its own type inside the SVG foreignObject. */
 .ert-gossamer-cache-pill {
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
   min-height: 28px;
   padding: 0.27em 0.8em;
-  border: 1px dashed color-mix(in srgb, var(--interactive-accent) 50%, var(--background-modifier-border));
-  border-radius: 999px;
+  border: 1px dashed color-mix(in srgb, var(--interactive-accent) 50%, var(--ert-panel-border));
   background: color-mix(in srgb, var(--interactive-accent) 10%, transparent);
   color: var(--text-muted);
-  font-family: var(--font-monospace);
   font-size: 15px;
   line-height: 18px;
   letter-spacing: 0.06em;
-  text-transform: uppercase;
   pointer-events: auto;
-  user-select: none;
 }
 
 .ert-gossamer-cache-pill[data-state="idle"] {
   display: none;
 }
 
-.rt-gossamer-runs__signals {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--size-4-3);
-}
-
-/* Inactive: same border as the pill, muted icon. */
-.rt-gossamer-runs__signal {
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
+.ert-gossamer-runs__signal {
   justify-content: center;
+  transform: none;
   width: 38px;
   height: 38px;
   padding: 0;
-  margin: 0;
-  border-width: 1px;
-  border-style: solid;
-  border-color: color-mix(in srgb, var(--interactive-accent) 58%, var(--background-modifier-border));
   border-radius: 7px;
-  background: transparent;
-  background-color: transparent;
-  background-image: none;
-  box-shadow: none;
-  color: color-mix(in srgb, var(--text-muted) 80%, transparent);
-  opacity: 0.7;
-  cursor: pointer;
-  user-select: none;
-  -webkit-appearance: none;
-  appearance: none;
-  transition: background-color 120ms ease, opacity 120ms ease, color 120ms ease, border-color 120ms ease;
+  color: var(--ert-iconBtn-color);
+  transition: background-color 120ms, color 120ms, border-color 120ms;
 }
 
-.rt-gossamer-runs__signal:is(:hover, :focus, :focus-visible) {
-  background-image: none;
-  box-shadow: none;
-  opacity: 1;
-  color: var(--text-normal);
-  border-color: color-mix(in srgb, var(--interactive-accent) 80%, var(--background-modifier-border));
+.ert-gossamer-runs .ert-gossamer-runs__button:hover,
+.ert-gossamer-runs__signal:is(:hover, :focus) {
+  color: var(--ert-iconBtn-hover-color);
   outline: none;
-  transform: none;
+  border-color: color-mix(in srgb, var(--interactive-accent) 80%, var(--ert-panel-border));
 }
 
-.rt-gossamer-runs__signal:active {
-  background-image: none;
-  box-shadow: none;
-  transform: none;
-}
-
-/* Active: borrow the nav-button "on" treatment — bright accent fill, contrast icon. */
-.rt-gossamer-runs__signal.is-active {
-  background-color: var(--interactive-accent);
-  background-image: none;
-  box-shadow: none;
-  color: var(--text-on-accent);
-  border-color: var(--text-normal);
-  opacity: 1;
-}
-
-.rt-gossamer-runs__signal.is-active:is(:hover, :focus, :focus-visible) {
+/* Selection wins over hover and focus at equal specificity. */
+.ert-gossamer-runs__signal.is-active {
   background-color: var(--interactive-accent);
   color: var(--text-on-accent);
   border-color: var(--text-normal);
 }
 
-/* High-specificity lock for the custom-rendered lucide signal icons. Obsidian's
- * global `svg.svg-icon { height: var(--icon-size); width: var(--icon-size) }`
- * rule can win inside the foreignObject when inherited --icon-size differs
- * from what we expect. We chain the full panel path + data-signal to beat it. */
-.rt-gossamer-runs .rt-gossamer-runs__controls .rt-gossamer-runs__signals .rt-gossamer-runs__signal[data-signal] > svg.rt-gossamer-runs__signal-icon,
-.rt-gossamer-runs .rt-gossamer-runs__controls .rt-gossamer-runs__signals .rt-gossamer-runs__signal[data-signal] > svg.svg-icon {
-  width: 28px;
-  height: 28px;
-  min-width: 28px;
-  min-height: 28px;
-  max-width: 28px;
-  max-height: 28px;
+/* Keep both custom and Lucide icons above Obsidian's svg.svg-icon sizing. */
+.ert-gossamer-runs .ert-gossamer-runs__controls .ert-gossamer-runs__signals .ert-gossamer-runs__signal[data-signal] > svg:is(.ert-gossamer-runs__signal-icon, .svg-icon) {
+  width: var(--ert-iconBtn-size);
+  height: var(--ert-iconBtn-size);
+  min-width: var(--ert-iconBtn-size);
+  min-height: var(--ert-iconBtn-size);
+  max-width: var(--ert-iconBtn-size);
+  max-height: var(--ert-iconBtn-size);
   aspect-ratio: 1 / 1;
   display: block;
   flex: 0 0 auto;
@@ -1021,33 +946,30 @@ body.rt-modal-open .radial-timeline-container * {
   fill: none;
 }
 
-.rt-gossamer-runs__empty {
+.ert-gossamer-runs__empty {
   font-family: var(--font-monospace);
   font-size: 14px;
   color: var(--text-faint);
   padding: var(--size-2-3) var(--size-2-1) 0;
 }
 
-.rt-gossamer-runs__list {
+.ert-gossamer-runs__list {
   pointer-events: auto;
   display: flex;
   flex-direction: column;
   gap: var(--size-4-1);
   overflow: visible;
+  padding-top: var(--ert-gap-xs);
 }
 
-.rt-gossamer-runs__list--inline {
-  padding-top: 4px;
-}
-
-.rt-gossamer-runs__divider {
+.ert-gossamer-runs__divider {
   height: 1px;
   margin: var(--size-4-1) var(--size-4-3);
   background: color-mix(in srgb, var(--text-faint) 45%, transparent);
   opacity: 0.5;
 }
 
-.rt-gossamer-runs__checkbox-row {
+.ert-gossamer-runs__checkbox-row {
   display: flex;
   align-items: center;
   gap: var(--size-4-2);
@@ -1057,13 +979,13 @@ body.rt-modal-open .radial-timeline-container * {
   color: var(--text-normal);
 }
 
-.rt-gossamer-runs__checkbox-row > span {
+.ert-gossamer-runs__checkbox-row > span {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.rt-gossamer-runs__checkbox-row input[type="checkbox"] {
+.ert-gossamer-runs__checkbox-row input[type="checkbox"] {
   margin: 0;
 }
 
@@ -1088,16 +1010,17 @@ body.rt-modal-open .radial-timeline-container * {
 .radial-timeline-container .rt-void-cell {
   stroke: var(--ert-color-white);
   stroke-width: 1px;
+  stroke-opacity: var(--ert-scene-line-opacity, 1);
+  cursor: pointer;
 }
 
-.radial-timeline-container .rt-scene-path:not(.rt-backdrop-segment) {
-  cursor: pointer;
-  stroke-opacity: 1;
+/* Thin scenes: a full line at each edge would hide the scene's own color. */
+.ert-scene-thin {
+  --ert-scene-line-opacity: 0.25;
 }
 
 .radial-timeline-container .rt-void-cell {
   fill: var(--rt-color-empty-selected);
-  fill-opacity: 0.9;
   cursor: default;
   pointer-events: none;
 }
@@ -1124,7 +1047,9 @@ body.rt-modal-open .radial-timeline-container * {
   fill: var(--rt-color-empty-selected);
 }
 
-.rt-global-fade .rt-number-square:not(.rt-selected) {
+/* Muted cells lose the number outline and the Working pattern backing. */
+.rt-global-fade .rt-number-square:not(.rt-selected),
+.radial-timeline-svg[data-mode="progress"] .rt-scene-title.rt-non-selected {
   stroke: none;
   stroke-width: 0;
 }
@@ -1136,10 +1061,24 @@ body.rt-modal-open .radial-timeline-container * {
 /* SVG use instances need title rules that do not depend on external ancestors. */
 .rt-scene-title {
   cursor: pointer;
-  fill: var(--ert-scene-title-fill, var(--ert-color-white));
+  fill: var(--ert-scene-title-fill, currentColor);
   opacity: var(--ert-scene-title-opacity, 1);
   font-size: var(--ert-scene-title-size, 19px);
   pointer-events: none;
+}
+
+/* A spotlight or ring key fades the cell without entering scene hover.
+   Keep its title quiet, including Chronologue's referenced SVG text. */
+.rt-scene-title.rt-non-selected {
+  fill: var(--ert-scene-title-fill, var(--ert-color-white));
+}
+
+/* Paint the tile color behind each letter so dark Working motifs cannot cross it. */
+:where(.radial-timeline-svg[data-mode="progress"]) path[fill*="#plaidWorking"]:not(.ert-colored-by, [data-timetable-recede]) ~ text[data-scene-id] {
+  paint-order: stroke fill;
+  stroke: var(--rt-color-working);
+  stroke-width: 2px;
+  stroke-linejoin: round;
 }
 
 /* Keycap rendering used in settings descriptions to show keyboard

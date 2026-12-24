@@ -27,11 +27,14 @@
 .rt-version-indicator,
 .radial-timeline-container .rt-target-tick-group {
   cursor: pointer;
+}
+
+.rt-apr-indicator,
+.radial-timeline-container .rt-target-tick-group {
   opacity: 0.85;
 }
 
 .rt-apr-indicator:hover,
-.rt-version-indicator:hover,
 .radial-timeline-container .rt-target-tick-group:hover {
   opacity: 1;
 }
@@ -86,13 +89,11 @@
   fill: none;
   stroke: var(--text-muted);
   stroke-width: 1px;
-  opacity: 0.6;
-  transition: opacity 0.2s ease, stroke 0.2s ease, filter 0.2s ease;
+  transition: stroke 0.2s ease, filter 0.2s ease;
   cursor: pointer;
 }
 
 .rt-update-none:hover .rt-version-bug-icon {
-  opacity: 1;
   stroke: var(--text-normal);
 }
 
@@ -100,27 +101,18 @@
 .rt-version-alert-icon {
   fill: none;
   stroke-width: 1px;
-  opacity: 1;
-  transition: opacity 0.3s ease, stroke 0.2s ease;
+  transition: stroke 0.2s ease;
   cursor: pointer;
 }
 
-:is(.rt-update-minor, .rt-update-major) .rt-version-alert-icon {
+:is(.rt-update-minor, .rt-update-major) .rt-version-alert-icon,
+.rt-update-settings .rt-version-settings-icon {
   stroke: var(--_update-color);
 }
 
 :is(.rt-update-minor, .rt-update-major):hover .rt-version-alert-icon,
 .rt-apr-indicator:hover .rt-apr-alert-icon {
   stroke-width: 1.5px;
-}
-
-.rt-update-settings .rt-version-settings-icon {
-  stroke: var(--_update-color);
-  opacity: 0.85;
-}
-
-.rt-update-settings:hover .rt-version-settings-icon {
-  opacity: 1;
 }
 
 /* Progress Ring Base (thin gray track underneath) */

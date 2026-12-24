@@ -3,33 +3,33 @@
   "models": [
     {
       "provider": "anthropic",
+      "modelId": "claude-opus-5-6",
+      "inputPer1M": 4,
+      "outputPer1M": 20,
+      "cacheWrite5mPer1M": 5,
+      "cacheWrite1hPer1M": 8,
+      "cacheReadPer1M": 0.2,
+      "note": "Current depth model. Cache writes 1.25x (5m) / 2x (1h) input; cache reads 0.05x input. Verified against platform.claude.com/docs/en/about-claude/pricing on 2026-12-21."
+    },
+    {
+      "provider": "anthropic",
       "modelId": "claude-opus-5-5",
       "inputPer1M": 4,
       "outputPer1M": 20,
       "cacheWrite5mPer1M": 5,
       "cacheWrite1hPer1M": 8,
       "cacheReadPer1M": 0.2,
-      "note": "Current depth model. Cache writes 1.25x (5m) / 2x (1h) input; cache reads 0.05x input. Verified against platform.claude.com/docs/en/about-claude/pricing on 2026-12-17."
+      "note": "One-back depth model; same rates as Opus 5.6. Verified against platform.claude.com/docs/en/about-claude/pricing on 2026-12-21."
     },
     {
       "provider": "anthropic",
-      "modelId": "claude-opus-5",
-      "inputPer1M": 5,
-      "outputPer1M": 25,
-      "cacheWrite5mPer1M": 6.25,
-      "cacheWrite1hPer1M": 10,
-      "cacheReadPer1M": 0.5,
-      "note": "Verified against platform.claude.com/docs/en/models/opus-5/overview on 2026-12-17. Legacy model. Cache write 1.25x (5m) / 2x (1h), cache read 0.1x."
-    },
-    {
-      "provider": "anthropic",
-      "modelId": "claude-sonnet-5-5",
+      "modelId": "claude-sonnet-5-6",
       "inputPer1M": 2,
       "outputPer1M": 10,
       "cacheWrite5mPer1M": 2.5,
       "cacheWrite1hPer1M": 4,
       "cacheReadPer1M": 0.1,
-      "note": "Mid tier; input/output as Sonnet 5. Multipliers on $2: write 5m 1.25x, 1h 2x; cache hits and refreshes 0.05x (Opus 5.5 / Sonnet 5.5 rate). Verified against platform.claude.com/docs/en/about-claude/pricing on 2026-12-17."
+      "note": "Mid tier. Multipliers on $2: write 5m 1.25x, 1h 2x; cache hits and refreshes 0.05x. Verified against platform.claude.com/docs/en/about-claude/pricing on 2026-12-21."
     },
     {
       "provider": "anthropic",
@@ -57,7 +57,7 @@
       "cacheWrite5mPer1M": 10,
       "cacheWrite1hPer1M": 16,
       "cacheReadPer1M": 0.2,
-      "note": "Premium always-on-thinking model. 2x Opus 5.5 on input/output; cache writes 5m $10.00, 1h $16.00; cache reads $0.20 (0.025x input). No long-context tier. Verified against platform.claude.com/docs/en/about-claude/pricing on 2026-12-17."
+      "note": "Premium always-on-thinking model. 2x Opus 5.6 on input/output; cache writes 5m $10.00, 1h $16.00; cache reads $0.20 (0.025x input). No long-context tier. Verified against platform.claude.com/docs/en/about-claude/pricing on 2026-12-17."
     },
     {
       "provider": "openai",

@@ -58,7 +58,7 @@ describe('withdrawn onboarding pin — one-time migration', () => {
 
     it('LEAVES a different alias, an added provider, or added overrides', () => {
         const cases = [
-            { modelPolicy: { type: 'pinned', pinnedAlias: 'claude-sonnet-5-5' } },
+            { modelPolicy: { type: 'pinned', pinnedAlias: 'claude-sonnet-5-6' } },
             { provider: 'anthropic', modelPolicy: { ...SEEDED.modelPolicy } },
             { modelPolicy: { ...SEEDED.modelPolicy }, overrides: { jsonStrict: true } }
         ];
@@ -69,7 +69,7 @@ describe('withdrawn onboarding pin — one-time migration', () => {
     });
 
     it('does not disturb other feature profiles', () => {
-        const other = { modelPolicy: { type: 'pinned', pinnedAlias: 'claude-opus-5' } };
+        const other = { modelPolicy: { type: 'pinned', pinnedAlias: 'claude-opus-5-5' } };
         const out = applyWithdrawnOnboardingPinMigration(
             settingsWith({ Onboarding: { ...SEEDED }, InquiryMode: other })
         );

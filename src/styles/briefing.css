@@ -79,7 +79,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--size-4-6);
-  padding-bottom: 18px;
+  padding-bottom: var(--ert-gap-roomy);
   border-bottom: 1px solid var(--ert-briefing-line);
 }
 
@@ -95,7 +95,7 @@
   min-height: 48px;
   flex-wrap: wrap;
   gap: var(--ert-gap-sm);
-  margin-inline: -20px;
+  margin-inline: calc(-1 * var(--size-4-5));
   padding: var(--size-2-3) var(--size-4-12) var(--size-2-3) var(--size-4-5);
   background: var(--ert-briefing-bg);
 }
@@ -145,7 +145,7 @@
 }
 
 .ert-briefing-brand-subline {
-  margin-top: 2px;
+  margin-top: var(--ert-gap-2xs);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 11px;
   color: var(--ert-briefing-muted);
@@ -290,7 +290,9 @@ button.ert-briefing-nav-link:is(:hover, :focus-visible) {
   padding: 68px 0 28px;
 }
 
-.ert-briefing-kicker {
+.ert-briefing-kicker,
+.ert-briefing-section-label,
+.ert-briefing-note-label {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 11px;
   font-weight: 700;
@@ -300,7 +302,7 @@ button.ert-briefing-nav-link:is(:hover, :focus-visible) {
 }
 
 .ert-briefing-context {
-  margin-top: 10px;
+  margin-top: var(--ert-gap-cozy);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 11px;
   font-weight: 700;
@@ -363,21 +365,12 @@ button.ert-briefing-nav-link:is(:hover, :focus-visible) {
 .ert-briefing-section {
   max-width: 700px;
   margin: 0 auto;
-  padding-top: 36px;
+  padding-top: var(--size-4-9);
   border-top: 1px solid var(--ert-briefing-line);
 }
 
 .ert-briefing-section + .ert-briefing-section {
-  margin-top: 40px;
-}
-
-.ert-briefing-section-label {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--ert-briefing-subtle);
+  margin-top: var(--size-4-10);
 }
 
 .ert-briefing-block {
@@ -389,11 +382,11 @@ button.ert-briefing-nav-link:is(:hover, :focus-visible) {
 }
 
 .ert-briefing-block--lead {
-  padding-top: 18px;
+  padding-top: var(--ert-gap-roomy);
 }
 
 .ert-briefing-summary-stack {
-  margin-top: 10px;
+  margin-top: var(--ert-gap-cozy);
 }
 
 .ert-briefing-summary-block + .ert-briefing-summary-block {
@@ -401,7 +394,7 @@ button.ert-briefing-nav-link:is(:hover, :focus-visible) {
 }
 
 .ert-briefing-summary-label {
-  margin-bottom: 12px;
+  margin-bottom: var(--size-4-3);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 11px;
   font-weight: 700;
@@ -422,8 +415,8 @@ button.ert-briefing-nav-link:is(:hover, :focus-visible) {
   -webkit-font-smoothing: antialiased;
 }
 
-.ert-briefing-paragraph + .ert-briefing-paragraph {
-  margin-top: 16px;
+:is(.ert-briefing-paragraph, .ert-briefing-finding-meta) + .ert-briefing-paragraph {
+  margin-top: var(--size-4-4);
 }
 
 .ert-briefing-summary-text {
@@ -525,15 +518,15 @@ a.ert-briefing-scene-ref {
 }
 
 .ert-briefing-group {
-  margin-top: 20px;
+  margin-top: var(--size-4-5);
 }
 
 .ert-briefing-group + .ert-briefing-group {
-  margin-top: 30px;
+  margin-top: var(--ert-pad-2xl);
 }
 
 .ert-briefing-group-label {
-  margin-bottom: 2px;
+  margin-bottom: var(--ert-gap-2xs);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 11px;
   font-weight: 700;
@@ -554,7 +547,7 @@ a.ert-briefing-scene-ref {
 }
 
 .ert-briefing-finding-meta {
-  margin-top: 10px;
+  margin-top: var(--ert-gap-cozy);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 12px;
   line-height: 1.5;
@@ -562,12 +555,8 @@ a.ert-briefing-scene-ref {
   color: var(--ert-briefing-muted);
 }
 
-.ert-briefing-finding-meta + .ert-briefing-paragraph {
-  margin-top: 16px;
-}
-
 .ert-briefing-stack {
-  margin-top: 10px;
+  margin-top: var(--ert-gap-cozy);
 }
 
 .ert-briefing-source-header {
@@ -606,7 +595,7 @@ a.ert-briefing-scene-ref {
 }
 
 .ert-briefing-source-meta {
-  margin-top: 8px;
+  margin-top: var(--size-4-2);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 12px;
   line-height: 1.5;
@@ -615,7 +604,7 @@ a.ert-briefing-scene-ref {
 }
 
 .ert-briefing-source-excerpt {
-  margin-top: 14px;
+  margin-top: var(--ert-gap-loose);
   color: var(--ert-briefing-text);
 }
 
@@ -623,16 +612,7 @@ a.ert-briefing-scene-ref {
   display: flex;
   align-items: center;
   gap: var(--size-4-2);
-  margin-bottom: 12px;
-}
-
-.ert-briefing-note-label {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--ert-briefing-subtle);
+  margin-bottom: var(--size-4-3);
 }
 
 .ert-briefing-note-link {
@@ -691,7 +671,7 @@ a.ert-briefing-scene-ref {
 }
 
 .ert-briefing-action-list li + li {
-  margin-top: 18px;
+  margin-top: var(--ert-gap-roomy);
 }
 
 .ert-briefing-action-item {

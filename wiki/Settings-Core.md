@@ -208,7 +208,7 @@ Scenes from before Radial Timeline 8 may carry this property under its earlier n
 <a name="planetary-time"></a>
 ## Planetary calendar system
 
-Configure custom calendars for sci-fi and fantasy worlds. Its quick link in Settings → Core reads **Planet Calendar**.
+Configure custom calendars for sci-fi and fantasy worlds. Its quick link in Settings → Core reads **Planet**.
 
 *   **Enable planetary conversions**: Activates planetary time conversion features.
 *   **Active profile**: Selects which custom calendar profile is currently active.

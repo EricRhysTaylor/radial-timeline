@@ -112,7 +112,7 @@ export function renderNarrativeRuntimeOverlay(params: NarrativeRuntimeOverlayPar
         labelTexts += `<text class="${labelClass}"><textPath href="#${pathId}" ${offset}>${escapeXml(tick.label)}</textPath></text>`;
     });
 
-    return `<g class="rt-runtime-overlay">`
+    return `<g class="rt-runtime-overlay ert-pointer-events-none">`
         + `<defs>${labelDefs}</defs>`
         + tickSvg
         + `<g class="rt-runtime-outer-labels">${labelTexts}</g>`

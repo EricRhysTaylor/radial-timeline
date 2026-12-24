@@ -1,5 +1,6 @@
 /**
- * Keeps the timeline title bar on one line with nothing overlapping.
+ * Keeps every control in the timeline title bar on screen, with nothing
+ * overlapping: on one line while it fits, then on two.
  *
  * The bar is three clusters: the left controls, the mode nav in the middle,
  * and the right tools (search, book selector, action icons). CSS keeps each
@@ -20,6 +21,10 @@ export const TITLE_BAR_FIT_STEPS = [
     'ert-timeline-header--glyphs',
     // Inactive modes show only their numeral.
     'ert-timeline-header--numerals',
+    // The mode nav takes a row of its own, with room for every name again.
+    'ert-timeline-header--rows',
+    // Even that row is too long: numerals again, and it may wrap.
+    'ert-timeline-header--tight',
 ] as const;
 
 /**

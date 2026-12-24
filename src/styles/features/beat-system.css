@@ -11,7 +11,7 @@
   align-items: flex-end;
   border-bottom: 0;
   /* Overlap the panel top border by 1px so active tab merges seamlessly */
-  margin-bottom: -1px;
+  margin-bottom: calc(-1 * var(--ert-gap-3xs));
   position: relative;
   z-index: 2;
 }
@@ -30,11 +30,9 @@
   box-shadow: none;
   text-shadow: none;
   background-image: none;
-  padding: calc(var(--ert-gap-xs) + var(--ert-gap-3xs)) var(--ert-gap-md);
+  padding: var(--ert-card-space-sm) var(--ert-gap-md);
   border-radius: 0;
-  border: 1px solid var(--background-modifier-border);
-  /* Bottom border keeps inactive tabs looking "behind" the panel */
-  border-bottom-color: var(--background-modifier-border);
+  border: var(--ert-gap-3xs) solid var(--background-modifier-border);
   /* Slightly darker than active to recede visually */
   background: color-mix(in srgb, var(--background-secondary) 70%, var(--background-primary) 30%);
   color: var(--text-muted);
@@ -72,7 +70,7 @@
 
 /* Collapse border between adjacent tabs (no double border) */
 .ert-ui.ert-scope--settings button.ert-mini-tab:not(.ert-pillBtn):not(.ert-iconBtn):not(.ert-swatch) + button.ert-mini-tab:not(.ert-pillBtn):not(.ert-iconBtn):not(.ert-swatch) {
-  margin-left: -1px;
+  margin-left: calc(-1 * var(--ert-gap-3xs));
 }
 
 /* Panel directly beneath tabs — square off top-left so first tab sits flush */
@@ -96,14 +94,14 @@
   display: flex;
   flex-direction: column;
   gap: var(--ert-gap-2xs);
-  padding-bottom: var(--ert-pad-sm, 6px);
+  padding-bottom: var(--ert-pad-sm);
 }
 
 /* ── Workspace tab icon (lucide, 14px, inherits color) ─────────────── */
 .ert-ui.ert-scope--settings .ert-mini-tab-icon {
   display: inline-flex;
   align-items: center;
-  margin-right: 4px;
+  margin-right: var(--ert-gap-xs);
   vertical-align: middle;
 }
 
@@ -116,7 +114,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  margin-left: 8px;
+  margin-left: var(--ert-pad-xs);
   color: var(--text-faint);
   cursor: pointer;
 }
@@ -195,15 +193,15 @@
   opacity: 0.85;
 }
 
-/* ── Beat health status icon (in Custom system header) ───────────── */
-.ert-ui.ert-scope--settings .ert-beat-health-icon {
+/* Shared beat and scene property status icons */
+.ert-ui.ert-scope--settings :is(.ert-beat-health-icon, .ert-scene-properties-status) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   color: var(--text-faint);
 }
-.ert-ui.ert-scope--settings .ert-beat-health-icon svg {
+.ert-ui.ert-scope--settings :is(.ert-beat-health-icon, .ert-scene-properties-status) svg {
   width: 16px;
   height: 16px;
 }
@@ -353,7 +351,7 @@
   color: var(--text-muted);
 }
 .ert-ui.ert-scope--settings .ert-set-preview-status {
-  margin-top: 8px;
+  margin-top: var(--ert-pad-xs);
   color: var(--text-muted);
   font-size: 11px;
   font-weight: 500;
@@ -376,20 +374,20 @@
   font-size: 13px;
   font-weight: 500;
   line-height: 1.45;
-  margin-top: 4px;
-  margin-bottom: 8px;
+  margin-top: var(--ert-gap-xs);
+  margin-bottom: var(--ert-pad-xs);
 }
 .ert-ui.ert-scope--settings .ert-desc-body {
   color: var(--text-muted);
   font-size: 12.5px;
   line-height: 1.4;
-  margin-bottom: 6px;
+  margin-bottom: var(--ert-gap-tight);
 }
 .ert-ui.ert-scope--settings .ert-desc-fields {
   display: flex;
   flex-direction: column;
   gap: var(--ert-gap-2xs);
-  margin-bottom: 6px;
+  margin-bottom: var(--ert-gap-tight);
 }
 .ert-ui.ert-scope--settings .ert-desc-field {
   font-size: 12px;
@@ -407,13 +405,13 @@
   color: var(--text-faint);
   font-size: 12px;
   line-height: 1.35;
-  margin-bottom: 6px;
+  margin-bottom: var(--ert-gap-tight);
 }
 .ert-ui.ert-scope--settings .ert-desc-meta {
   color: var(--text-faint);
   font-size: 12px;
   font-weight: 500;
-  margin-top: 2px;
+  margin-top: var(--ert-gap-2xs);
 }
 
 /* ── Set origin tag (Design header) ──────────────────────────────── */
@@ -476,7 +474,7 @@
   font-size: 13px;
   font-weight: 600;
   color: var(--text-normal);
-  margin-bottom: 2px;
+  margin-bottom: var(--ert-gap-2xs);
 }
 
 .ert-ui.ert-scope--settings .ert-beat-template-examples {
@@ -487,7 +485,7 @@
 
 .ert-ui.ert-scope--settings .ert-beat-template-desc + .ert-beat-template-examples,
 .ert-ui.ert-scope--settings .ert-beat-template-examples + .ert-beat-template-examples {
-  margin-top: 10px;
+  margin-top: var(--ert-gap-cozy);
 }
 
 .ert-ui.ert-scope--settings .ert-beat-template-meta {
@@ -596,7 +594,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  margin-left: 4px;
+  margin-left: var(--ert-gap-xs);
   color: var(--text-faint);
 }
 

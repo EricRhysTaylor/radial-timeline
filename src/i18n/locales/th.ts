@@ -3420,10 +3420,6 @@ export const th: DeepPartial<TranslationKeys> = {
             readSceneTimes: 'อ่านเกี่ยวกับเวลาของฉาก',
             readWhenDates: 'อ่านเกี่ยวกับวันที่ใน When',
         },
-        "chronologueMode": {
-            "sceneFallback": "ฉาก",
-            "missingWhenField": "หายไปเมื่อฟิลด์"
-        },
         "chronologuePlacementModal": {
             "title": "วางฉากในเวลา",
             "placeButton": "วาง",
@@ -6995,7 +6991,7 @@ export const th: DeepPartial<TranslationKeys> = {
             communitySendFailed: 'ไม่ได้ส่ง {{reason}}',
             communityNameSent: 'ตอนนี้ Community แสดง “{{title}}” แล้ว',
             communityOpenBook: 'เปิดบน Community',
-            descriptionName: 'คำอธิบาย',
+            descriptionName: 'คำอธิบาย · {{book}}',
             descriptionDesc: 'แสดงในหน้า Community ของหนังสือเล่มนี้',
             legacyLabelName: 'ป้ายสาธารณะ: “{{label}}”',
             legacyLabelDesc: 'หนังสือของคุณเคยแสดงเป็น “{{label}}”',

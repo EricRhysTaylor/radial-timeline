@@ -25,11 +25,11 @@ md += `- **Total WARN hits:** ${total}\n`;
 for (const rule of Object.keys(buckets)) {
   md += `- \`${rule}\`: ${buckets[rule].length}\n`;
 }
-md += "\n## How to work a rule\n\n";
-md += "1. Open the section below for the rule.\n";
-md += "2. Fix one file's hits at a time (files are grouped together in line order).\n";
+md += "\n## Reviewing a change\n\n";
+md += "1. Check [the closure audit](../standards/css-drift-debt.md) for the scope and rationale of each exception.\n";
+md += "2. Remove retired entries from `scripts/audit/css-exceptions.mjs`. Document the reason for any new exception.\n";
 md += "3. Rebuild and re-run `npm run css-drift -- --maintenance` to confirm the count dropped.\n";
-md += "4. When a batch is done, run `npm run css-drift -- --maintenance --update-baseline`.\n\n";
+md += "4. After verifying a reduction, run `npm run css-drift -- --maintenance --update-baseline`.\n\n";
 md += "### Fix hints per rule\n\n";
 md += "- `spacing-px` — check the fixed steps and their scopes in `src/styles/base.css`. Inside `.ert-ui`, check the density tokens in `src/styles/rt-ui.css` in normal and compact mode. Use Obsidian’s `--size-*` scale where the values match.\n";
 md += "- `raw-hex` — use matching theme or plugin colors. Check SVG paint, print colors and fallbacks before changing them.\n";
@@ -61,4 +61,4 @@ for (const rule of Object.keys(buckets)) {
 }
 
 fs.writeFileSync(OUTPUT, md);
-console.log(`Wrote ${total} offenders to ${rel(OUTPUT)}`);
+console.log(`Wrote ${total} reviewed warnings to ${rel(OUTPUT)}`);

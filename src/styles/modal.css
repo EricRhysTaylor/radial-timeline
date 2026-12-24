@@ -843,8 +843,8 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: var(--ert-gap-md);
-  margin-top: 16px;
-  margin-bottom: 20px;
+  margin-top: var(--ert-gap-lg);
+  margin-bottom: var(--ert-gap-xl);
   width: 100%;
 }
 
@@ -879,7 +879,7 @@
 
 .ert-subplot-picker-label {
   display: block;
-  margin-bottom: 6px;
+  margin-bottom: var(--ert-gap-tight);
   color: var(--text-normal);
   font-weight: 600;
   font-size: 0.85rem;
@@ -889,7 +889,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--ert-gap-tight);
-  margin-bottom: 16px;
+  margin-bottom: var(--ert-gap-lg);
 }
 
 .ert-subplot-picker-dropdown .dropdown {
@@ -908,7 +908,7 @@
 }
 
 .ert-subplot-picker-summary {
-  margin-top: 10px;
+  margin-top: var(--ert-gap-cozy);
   font-size: 0.78rem;
   color: var(--text-muted);
 }
@@ -1165,7 +1165,7 @@
 
 .ert-purge-list {
   margin: 0;
-  padding-left: 20px;
+  padding-left: var(--ert-gap-xl);
   color: var(--text-normal);
   line-height: 1.6;
 }
@@ -1261,15 +1261,15 @@
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--interactive-accent) 30%, transparent);
 }
 
-/* Icon sub-component */
-.ert-ui.ert-scope--modal .ert-pillBtn__icon {
+/* Settings and modal pills share icon and label states. */
+.ert-ui:is(.ert-scope--modal, .ert-scope--settings) .ert-pillBtn__icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
 }
 
-.ert-ui.ert-scope--modal .ert-pillBtn__icon svg {
+.ert-ui:is(.ert-scope--modal, .ert-scope--settings) .ert-pillBtn__icon svg {
   width: 14px;
   height: 14px;
   color: var(--ert-pill-icon-color);
@@ -1277,18 +1277,18 @@
   transition: all 0.15s ease;
 }
 
-.ert-ui.ert-scope--modal .ert-pillBtn:hover:not(:disabled) .ert-pillBtn__icon svg {
+.ert-ui:is(.ert-scope--modal, .ert-scope--settings) .ert-pillBtn:hover:not(:disabled) .ert-pillBtn__icon svg {
   color: var(--ert-pill-icon-hover-color);
   opacity: 1;
 }
 
-.ert-ui.ert-scope--modal .ert-pillBtn.is-active .ert-pillBtn__icon svg {
+.ert-ui:is(.ert-scope--modal, .ert-scope--settings) .ert-pillBtn.is-active .ert-pillBtn__icon svg {
   color: var(--ert-pill-icon-active-color);
   opacity: 1;
 }
 
 /* Label sub-component */
-.ert-ui.ert-scope--modal .ert-pillBtn__label {
+.ert-ui:is(.ert-scope--modal, .ert-scope--settings) .ert-pillBtn__label {
   line-height: 1;
 }
 
@@ -1453,7 +1453,7 @@
   padding: var(--ert-gap-sm) var(--ert-gap-md);
   background: color-mix(in srgb, var(--background-secondary) 60%, transparent);
   border: 1px solid var(--background-modifier-border);
-  border-radius: var(--ert-radius-sm, 6px);
+  border-radius: var(--ert-gap-tight);
 }
 
 .ert-ui.ert-scope--modal .ert-omnibus-how-title {
@@ -1467,32 +1467,23 @@
 
 .ert-ui.ert-scope--modal .ert-omnibus-how-list {
   margin: 0;
-  padding-left: 18px;
+  padding-left: var(--ert-gap-roomy);
   font-size: 12px;
   line-height: 1.6;
   color: var(--text-muted);
 }
 
 .ert-ui.ert-scope--modal .ert-omnibus-how-list li {
-  margin-bottom: 2px;
+  margin-bottom: var(--ert-gap-2xs);
 }
 
-/* Omnibus: resume info note */
-.ert-ui.ert-scope--modal .ert-omnibus-resume-note {
-  padding: var(--ert-gap-sm) var(--ert-gap-md);
-  background: color-mix(in srgb, var(--ert-accent) 8%, var(--background-secondary));
-  border: 1px solid color-mix(in srgb, var(--ert-accent) 30%, var(--background-modifier-border));
-  border-radius: var(--ert-radius-sm, 6px);
-  font-size: 12px;
-  color: var(--text-normal);
-}
-
-/* Omnibus: already-answered suggestion note + warm-cache piggyback note */
+/* Omnibus resume and suggestion notes */
+.ert-ui.ert-scope--modal .ert-omnibus-resume-note,
 .ert-ui.ert-scope--modal .ert-omnibus-suggestion-note {
   padding: var(--ert-gap-sm) var(--ert-gap-md);
   background: color-mix(in srgb, var(--ert-accent) 8%, var(--background-secondary));
   border: 1px solid color-mix(in srgb, var(--ert-accent) 30%, var(--background-modifier-border));
-  border-radius: var(--ert-radius-sm, 6px);
+  border-radius: var(--ert-gap-tight);
   font-size: 12px;
   color: var(--text-normal);
 }
@@ -1508,7 +1499,8 @@
 
 /* Omnibus: post-run outcome states on the status pills (colors match the
    cache pill's confirmed state above). */
-.ert-ui.ert-scope--modal .ert-omnibus-status-pill.is-done {
+.ert-ui.ert-scope--modal .ert-omnibus-status-pill.is-done,
+.ert-ui.ert-scope--modal .ert-omnibus-cache-pill.is-confirmed {
   background-color: rgba(46, 160, 67, 0.20);
   color: rgb(35, 134, 54);
   border: 1px solid rgba(46, 160, 67, 0.55);
@@ -1528,7 +1520,7 @@
 
 .ert-ui.ert-scope--modal .ert-omnibus-flashable.is-updated {
   animation: ert-omnibus-updated-flash 700ms ease-out 1;
-  border-radius: var(--ert-radius-sm, 6px);
+  border-radius: var(--ert-gap-tight);
 }
 
 /* Omnibus: running progress panel */
@@ -1565,7 +1557,8 @@
   margin-bottom: var(--ert-gap-sm);
 }
 
-.ert-ui.ert-scope--modal .ert-omnibus-cache-pill {
+.ert-ui.ert-scope--modal .ert-omnibus-cache-pill,
+.ert-ui.ert-scope--modal .ert-omnibus-cost-pill {
   display: inline-flex;
   align-items: center;
   gap: 0.35em;
@@ -1592,12 +1585,6 @@
   border: 1px solid rgba(245, 188, 66, 0.45);
 }
 
-.ert-ui.ert-scope--modal .ert-omnibus-cache-pill.is-confirmed {
-  background-color: rgba(46, 160, 67, 0.20);
-  color: rgb(35, 134, 54);
-  border: 1px solid rgba(46, 160, 67, 0.55);
-}
-
 .ert-ui.ert-scope--modal .ert-omnibus-cache-pill.is-miss {
   background-color: rgba(207, 34, 46, 0.18);
   color: rgb(176, 30, 40);
@@ -1607,14 +1594,6 @@
 .ert-ui.ert-scope--modal .ert-omnibus-cache-pill.is-none {
   background-color: var(--background-modifier-border);
   color: var(--text-muted);
-}
-
-/* Omnibus: running-cost pill */
-.ert-ui.ert-scope--modal .ert-omnibus-cost-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35em;
-  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
 }
 
 .ert-ui.ert-scope--modal .ert-omnibus-cost-pill .ert-omnibus-cost-pill-label {
@@ -1651,7 +1630,7 @@
 .ert-ui.ert-scope--modal .ert-omnibus-result-error {
   padding: var(--ert-gap-md);
   border: 1px solid rgba(207, 34, 46, 0.50);
-  border-radius: var(--ert-radius-sm, 6px);
+  border-radius: var(--ert-gap-tight);
   background-color: rgba(207, 34, 46, 0.10);
   text-align: left;
 }
@@ -1752,66 +1731,8 @@
   box-shadow: none;
 }
 
-.ert-set-chapter-modal__chapter-icon {
-  width: 18px;
-  height: 18px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--interactive-accent);
-  flex: 0 0 auto;
-}
-
-.ert-set-chapter-modal__list-section {
-  display: grid;
-  gap: var(--ert-gap-sm);
-}
-
-.ert-set-chapter-modal__list-title {
-  color: var(--text-muted);
-  font-size: var(--font-ui-small);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.ert-set-chapter-modal__list {
-  display: grid;
-  gap: var(--ert-gap-xs);
-  max-height: min(320px, 42vh);
-  overflow: auto;
-}
-
-.ert-set-chapter-modal__chapter-row {
-  display: flex;
-  gap: var(--ert-gap-sm);
-  align-items: center;
-  padding: var(--ert-pad-xs) var(--ert-pad-cozy);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--ert-control-radius);
-  background: var(--background-secondary);
-}
-
-.ert-set-chapter-modal__chapter-body {
-  min-width: 0;
-}
-
-.ert-set-chapter-modal__chapter-name {
-  color: var(--text-normal);
-  font-weight: 650;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ert-set-chapter-modal__chapter-range,
-.ert-set-chapter-modal__empty {
-  color: var(--text-muted);
-  font-size: var(--font-ui-smaller);
-}
-
-/* Set part… — mirrors the chapter modal; Parts are the same kind of
-   author-placed marker, so they get the same visual treatment. */
+/* Chapters and parts share the marker list layout. */
+.ert-set-chapter-modal__chapter-icon,
 .ert-set-part-modal__part-icon {
   width: 18px;
   height: 18px;
@@ -1822,12 +1743,14 @@
   flex: 0 0 auto;
 }
 
+.ert-set-chapter-modal__list-section,
 .ert-set-part-modal__list-section,
 .ert-set-part-modal__layout-section {
   display: grid;
   gap: var(--ert-gap-sm);
 }
 
+.ert-set-chapter-modal__list-title,
 .ert-set-part-modal__list-title,
 .ert-set-part-modal__layout-title {
   color: var(--text-muted);
@@ -1837,6 +1760,7 @@
   text-transform: uppercase;
 }
 
+.ert-set-chapter-modal__list,
 .ert-set-part-modal__list {
   display: grid;
   gap: var(--ert-gap-xs);
@@ -1844,6 +1768,7 @@
   overflow: auto;
 }
 
+.ert-set-chapter-modal__chapter-row,
 .ert-set-part-modal__part-row {
   display: flex;
   gap: var(--ert-gap-sm);
@@ -1854,10 +1779,12 @@
   background: var(--background-secondary);
 }
 
+.ert-set-chapter-modal__chapter-body,
 .ert-set-part-modal__part-body {
   min-width: 0;
 }
 
+.ert-set-chapter-modal__chapter-name,
 .ert-set-part-modal__part-name {
   color: var(--text-normal);
   font-weight: 650;
@@ -1866,6 +1793,8 @@
   white-space: nowrap;
 }
 
+.ert-set-chapter-modal__chapter-range,
+.ert-set-chapter-modal__empty,
 .ert-set-part-modal__part-range,
 .ert-set-part-modal__empty,
 .ert-set-part-modal__layout-note {

@@ -63,40 +63,41 @@
   /* Draw stroke first, then fill covers inner half = "outside" border */
 }
 
-/* ============================================
-   VOID CELL DROP TARGET STYLING (Narrative Drag)
-   ============================================ */
-
-/* Enable pointer events on ALL void cells in narrative mode during drag */
-/* This allows dropping scenes into empty acts AND empty subplot rings */
-.radial-timeline-svg[data-mode="narrative"].rt-dragging-outer .rt-void-cell[data-act] {
-  pointer-events: auto;
-  cursor: copy;
+/* A crowded wheel hides most numbers at rest (DenseNumbers.ts). A scene that is
+   open, found or pointed at shows its number; so does one picked in Shift view (timeline.css). */
+.ert-number-thinned:not(.rt-scene-is-open, .rt-search-result, .rt-selected) {
+  display: var(--ert-thinned-number-display, none);
 }
 
-/* Void cell drop target highlight - fill only, no stroke to avoid visual artifacts */
-.radial-timeline-svg[data-mode="narrative"] .rt-void-cell.rt-drop-target {
-  fill: var(--rt-drag-stroke-color, var(--interactive-accent, var(--rt-accent-fallback)));
-  fill-opacity: 0.35;
-  stroke: none;
-  stroke-width: 0;
+/* Each scene on a thinned ring keeps a mark in its square's colour. */
+.ert-scene-mark {
+  fill: var(--rt-color-muted-gray);
+  pointer-events: none;
 }
 
-/* Scene group drag source styling - when dragging from scene cell */
-/* Fill with drag arc color instead of border to indicate drag source */
-.radial-timeline-svg[data-mode="narrative"] .rt-scene-group.rt-drag-source .rt-scene-path {
-  fill: var(--rt-drag-stroke-color, var(--interactive-accent, var(--rt-accent-fallback)));
-  fill-opacity: 1;
+.ert-scene-mark[data-grade="A"] {
+  fill: var(--rt-grade-a-color);
 }
 
-/* Narrative mode: grab cursor on outer ring scene/beat arcs (reorder); subplot-ring scenes: see drag.css */
-.radial-timeline-svg[data-mode="narrative"] .rt-scene-group[data-draggable="true"] .rt-scene-path {
-  cursor: grab;
+.ert-scene-mark[data-grade="B"] {
+  fill: var(--rt-grade-b-color);
 }
 
-/* During drag: grabbing cursor on outer ring scene/beat arcs */
-.radial-timeline-svg[data-mode="narrative"].rt-dragging-outer .rt-scene-group[data-draggable="true"] .rt-scene-path {
-  cursor: grabbing;
+.ert-scene-mark[data-grade="C"] {
+  fill: var(--rt-grade-c-color);
+}
+
+.ert-scene-mark.ert-mark-missing-when {
+  fill: var(--rt-color-due);
+}
+
+.ert-scene-mark.ert-mark-has-edits {
+  fill: var(--rt-color-muted-gray);
+}
+
+/* Marks recede with the numbers: hover, a search, Shift, Alt and Runtime. */
+.radial-timeline-svg:is(.scene-hover, .ert-scene-spotlight, [data-search-active="true"], [data-shift-mode], [data-runtime-view="true"]) .ert-scene-marks {
+  opacity: 0.25;
 }
 
 /* ============================================
@@ -277,6 +278,12 @@
   fill: var(--interactive-normal);
 }
 
+/* The neutral cell replaces the original paint. Include detached Chronologue titles.
+   Gossamer leaves scene titles quiet so its beats stay prominent. */
+svg[data-timetable-overlay]:not([data-mode="gossamer"]) :is([data-timetable-recede="scene"], [data-timetable-recede="title"]) {
+  --ert-scene-title-fill: var(--text-normal);
+}
+
 /* A receded scene still answers the pointer, so its title can be read. */
 .radial-timeline-container .radial-timeline-svg[data-timetable-overlay] [data-timetable-recede="scene"]:hover {
   opacity: 1;
@@ -295,7 +302,7 @@
 }
 
 .radial-timeline-container .radial-timeline-svg[data-timetable-overlay] [data-timetable-recede="number"],
-.radial-timeline-svg[data-timetable-overlay] [data-timetable-recede="line"] {
+.radial-timeline-svg[data-timetable-overlay] :is([data-timetable-recede="line"], [data-timetable-recede="mark"]) {
   opacity: 0.25;
 }
 
@@ -565,6 +572,7 @@
 .ert-scene-details.is-pinned .ert-reference-body {
   overflow-y: auto;
   overscroll-behavior: contain;
+  -webkit-user-select: text;
   user-select: text;
   scrollbar-gutter: stable;
 }
@@ -805,8 +813,9 @@
   width: 0.45em;
   height: 0.75em;
   border-radius: 0.09em;
-  /* The transparent corner gives the tiny page its folded edge. */
-  background: linear-gradient(45deg, var(--ert-pulse-ink) 86%, transparent 86%);
+  /* The transparent corner gives the tiny page its folded edge. The two stops
+     sit 0.7px apart so the edge is smooth: one hard stop draws it as steps. */
+  background: linear-gradient(45deg, var(--ert-pulse-ink) calc(86% - 0.35px), transparent calc(86% + 0.35px));
   opacity: 0.27;
 }
 .ert-pulse-pages > .is-active {

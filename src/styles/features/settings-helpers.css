@@ -491,7 +491,7 @@
   --ert-row-pad: 16px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) max-content;
-  gap: 0 var(--ert-gap, var(--ert-gap-lg));
+  gap: 0 var(--ert-gap-lg);
   align-items: start;
   padding: var(--ert-row-pad);
 }

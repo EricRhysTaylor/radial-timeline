@@ -20,35 +20,48 @@
   stroke-width: 3px;
 }
 
-/* ============================================
-   SUBPLOT MEMBERSHIP DROP (drag onto another subplot ring)
-   ============================================ */
-
-/* Subplot-ring scenes can be grabbed in Narrative, Chronologue and Progress. */
+/* The outer ring reorders scenes in Narrative. Subplot rings change membership. */
+.radial-timeline-svg[data-mode="narrative"] .rt-scene-group[data-draggable="true"] .rt-scene-path,
 .radial-timeline-svg .rt-scene-group[data-subplot-draggable="true"] .rt-scene-path {
   cursor: grab;
 }
 
+.radial-timeline-svg[data-mode="narrative"].rt-dragging-outer .rt-scene-group[data-draggable="true"] .rt-scene-path,
 .radial-timeline-svg.rt-dragging-subplot .rt-scene-group[data-subplot-draggable="true"] .rt-scene-path {
   cursor: grabbing;
 }
 
-/* During the drag, empty cells on subplot rings accept the drop. */
+/* Empty cells accept drops only for the active drag. */
+.radial-timeline-svg[data-mode="narrative"].rt-dragging-outer .rt-void-cell[data-act] {
+  pointer-events: auto;
+  cursor: copy;
+}
+
 .radial-timeline-svg.rt-dragging-subplot .rt-void-cell[data-ring] {
   pointer-events: auto;
 }
 
-/* The grabbed scene wears the colour of the ring it will belong to: its own
-   ring's, until it hovers a move, then the destination's. */
+.radial-timeline-svg[data-mode="narrative"] .rt-void-cell.rt-drop-target {
+  fill: var(--rt-drag-stroke-color, var(--interactive-accent, var(--rt-accent-fallback)));
+  fill-opacity: 0.35;
+  stroke: none;
+  stroke-width: 0;
+}
+
+.radial-timeline-svg[data-mode="narrative"] .rt-scene-group.rt-drag-source .rt-scene-path {
+  fill: var(--rt-drag-stroke-color, var(--interactive-accent, var(--rt-accent-fallback)));
+  fill-opacity: 1;
+}
+
+/* A move takes the destination color. Shift adds a membership and keeps the source color. */
 .radial-timeline-svg.rt-dragging-subplot .rt-scene-group.rt-drag-source .rt-scene-path {
   fill: var(--rt-membership-color, var(--interactive-accent));
   fill-opacity: 1;
 }
 
-/* One outline around the whole destination ring, laid over the rings so no
-   neighbour covers an edge. The halo in the page background keeps the line
-   clear of neighbouring rings whatever their colour. */
-.radial-timeline-svg .rt-membership-ring-outline {
+/* Both edges of the ring and the preview must let the pointer reach the cells below. */
+.radial-timeline-svg .rt-membership-ring-outline,
+.ert-drag-membership-preview {
   pointer-events: none;
 }
 
@@ -67,34 +80,32 @@
 }
 
 /* What the drop will do, beside the pointer: "Move A → D" / "Add D". */
-.rt-drag-membership-preview {
+.ert-drag-membership-preview {
   position: fixed;
   left: var(--rt-drag-preview-x, 0);
   top: var(--rt-drag-preview-y, 0);
   z-index: var(--layer-tooltip, 70);
-  pointer-events: none;
   max-width: 320px;
   padding: var(--size-2-3) var(--ert-gap-cozy);
-  border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-s, 4px);
   background: var(--background-primary);
-  box-shadow: var(--shadow-s);
-  font-size: var(--font-ui-small);
+  font-size: var(--ert-control-font-size);
   line-height: 1.35;
 }
 
-.rt-drag-membership-preview-action {
+.ert-drag-membership-preview-action {
   color: var(--text-normal);
   font-weight: var(--font-semibold, 600);
 }
 
-.rt-drag-membership-preview-detail {
+.ert-drag-membership-preview-detail {
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
 }
 
 /* A drag notice in parts: what happened, why, what to do. */
-.ert-notice-line + .ert-notice-line {
+.ert-notice-line + .ert-notice-line,
+.ert-notice-links {
   margin-top: var(--size-4-2);
 }
 
@@ -103,7 +114,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--size-4-1) var(--size-4-4);
-  margin-top: var(--size-4-2);
 }
 
 /* A note is inserted after this scene; outline only the target wedge. */

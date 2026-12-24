@@ -89,6 +89,15 @@ describe('reference occurrences across actual ring layouts', () => {
         expect(markup.match(/class="ert-time-reference-connector"/g)).toHaveLength(1);
         for (let i = 0; i < 5; i++) expect(markup).toContain(`A &lt;memory&gt; ${i}`);
     });
+    it('keeps a shared count on one button and uses a range label beyond the timeline', () => {
+        const shared = render(Array(5).fill('2026-10-14'));
+        expect(shared.match(/class="ert-time-reference"/g)).toHaveLength(1);
+        expect(shared).toMatch(/class="ert-time-reference-count"[^>]*>5<\/text>/);
+        expect(shared).not.toContain('ert-time-reference-range');
+        const earlier = render(['1940', '1950']);
+        expect(earlier).toContain('ert-time-reference-range');
+        expect(earlier).not.toContain('ert-time-reference-count');
+    });
     it('aligns earlier and later markers on the same baseline', () => {
         const markup = render(['1952', '2040']);
         const ends = Array.from(markup.matchAll(/<g class="ert-time-reference"[^>]*data-reference-x="([^"]+)" data-reference-y="([^"]+)"/g), m => m.slice(1).map(Number));

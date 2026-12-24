@@ -185,7 +185,8 @@
   font-weight: 600;
 }
 
-.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-preview-section .ert-ai-local-llm-status-header-summary {
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-preview-section .ert-ai-local-llm-status-header-summary,
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-disclosure__meta {
   margin-inline-start: auto;
   font-size: var(--font-ui-smaller);
   font-variant-numeric: tabular-nums;
@@ -263,14 +264,6 @@
   font-size: 13px;
   font-weight: 600;
   color: var(--text-normal);
-}
-
-.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-disclosure__meta {
-  margin-inline-start: auto;
-  font-size: var(--font-ui-smaller);
-  font-variant-numeric: tabular-nums;
-  color: var(--text-muted);
-  text-align: end;
 }
 
 /* Open, the summary hides; the chevron still sits on the right. */
@@ -439,6 +432,6 @@
 /* A green run's one actionable finding: readable, not alarming — nothing is
    wrong, there is simply a faster setting available. */
 .ert-ai-local-llm-checks-rollup.is-actionable {
-  margin-top: 4px;
+  margin-top: var(--ert-gap-xs);
   color: var(--text-normal);
 }

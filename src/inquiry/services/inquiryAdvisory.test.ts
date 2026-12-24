@@ -53,7 +53,7 @@ describe('computeInquiryAdvisoryContext', () => {
     });
 
     it('returns null when the current engine already has sources and fits in one pass', () => {
-        const currentModel = getModel('claude-opus-5');
+        const currentModel = getModel('claude-opus-5-5');
         const advisory = computeInquiryAdvisoryContext({
             scope: 'book',
             scopeLabel: 'B1',
@@ -110,7 +110,7 @@ describe('computeInquiryAdvisoryContext', () => {
             expect(computeInquiryAdvisoryContext({ ...base, models: [currentModel, getModel(geminiId)] })).toBeNull();
         }
         // A model that still reuses the corpus is recommended as before.
-        const withClaude = computeInquiryAdvisoryContext({ ...base, models: [currentModel, getModel('gemini-4-carbon'), getModel('claude-opus-5')] });
+        const withClaude = computeInquiryAdvisoryContext({ ...base, models: [currentModel, getModel('gemini-4-carbon'), getModel('claude-opus-5-5')] });
         expect(withClaude?.recommendation.reasonCode).toBe('cost_reuse_preferred');
         expect(withClaude?.recommendation.options.map(option => option.provider)).toEqual(['anthropic']);
     });
@@ -122,7 +122,7 @@ describe('computeInquiryAdvisoryContext', () => {
             scopeLabel: 'B1',
             resolvedEngine: buildResolvedEngine(currentModel, 'Google'),
             currentModel,
-            models: [currentModel, getModel('claude-opus-5')],
+            models: [currentModel, getModel('claude-opus-5-5')],
             estimatedInputTokens: 12000,
             corpusFingerprint: 'fp-reuse-gemini',
             corpusFingerprintReused: true,
@@ -166,7 +166,7 @@ describe('computeInquiryAdvisoryContext', () => {
     });
 
     it('does not suggest a single-pass switch for only a minor pass-count gain', () => {
-        const currentModel = getModel('claude-opus-5');
+        const currentModel = getModel('claude-opus-5-5');
         const advisory = computeInquiryAdvisoryContext({
             scope: 'book',
             scopeLabel: 'B1',
@@ -182,7 +182,7 @@ describe('computeInquiryAdvisoryContext', () => {
     });
 
     it('returns null when no meaningful advisory advantage exists', () => {
-        const currentModel = getModel('claude-opus-5');
+        const currentModel = getModel('claude-opus-5-5');
         const advisory = computeInquiryAdvisoryContext({
             scope: 'book',
             scopeLabel: 'B1',

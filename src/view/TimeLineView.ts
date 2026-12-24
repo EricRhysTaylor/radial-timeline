@@ -52,6 +52,7 @@ import {
     SESSION_TIMER_RING_WIDTH,
     SVG_SIZE
 } from '../renderer/layout/LayoutConstants';
+import { wheelIndex } from '../renderer/dom/SceneDOMIndex';
 import { buildSessionTimerRingState, renderSessionTimerRingLayer, buildTabTimerDiscSvg } from '../renderer/components/SessionTimerRing';
 import { renderSessionLogList } from '../renderer/components/SessionLogList';
 import {
@@ -3124,10 +3125,7 @@ export class RadialTimelineView extends ItemView {
 
     // --- Helpers for number-square position (shared across modes) ---
     public getSquareGroupForSceneId(svg: SVGSVGElement, sceneId: string): SVGGElement | null {
-        const rect = svg.querySelector(`.rt-number-square[data-scene-id="${sceneId}"]`);
-        if (!rect) return null;
-        const group = rect.closest<SVGGElement>('.number-square-group');
-        return group;
+        return wheelIndex(svg).byId.get(sceneId)?.numbers[0]?.closest<SVGGElement>('.number-square-group') ?? null;
     }
 
     /**
@@ -3287,13 +3285,6 @@ export class RadialTimelineView extends ItemView {
                         updated = true;
                     }
                     
-                    // Handle search changes (highlight text + number square state)
-                    if (changeResult.changeTypes.has(ChangeType.SEARCH)) {
-                        this.rendererService.updateNumberSquaresDOM(container, this.plugin);
-                        this.rendererService.updateSearchHighlights(container);
-                        updated = true;
-                    }
-                    
                     // Handle time and progress target-date changes using selective update
                     if (changeResult.changeTypes.has(ChangeType.TIME) ||
                         changeResult.changeTypes.has(ChangeType.TARGET_DATES)) {
@@ -3318,6 +3309,12 @@ export class RadialTimelineView extends ItemView {
                         updated = this.rendererService.updateGossamerLayer(this) || updated;
                     }
                     
+                    // Search owns only its markers. If the wheel is missing, retry with a
+                    // full render even when another part of this refresh succeeded.
+                    if (changeResult.changeTypes.has(ChangeType.SEARCH)) {
+                        updated = this.rendererService.updateSearchHighlights(container);
+                    }
+
                     if (updated) {
                         if ([ChangeType.SEARCH, ChangeType.SYNOPSIS, ChangeType.SCENE_VISUAL, ChangeType.GOSSAMER]
                             .some(type => changeResult.changeTypes.has(type))) this.sceneDetails.refresh();
@@ -3332,7 +3329,7 @@ export class RadialTimelineView extends ItemView {
                 
                 // Full render
                 const loadingEl = container.createDiv({
-                    cls: "rt-loading-message",
+                    cls: "ert-timeline-message",
                     text: t('timeline.loadingData')
                 });
                 
@@ -3355,7 +3352,7 @@ export class RadialTimelineView extends ItemView {
             })
             .catch(error => {
                 container.createDiv({
-                    cls: "rt-error-message",
+                    cls: "ert-timeline-message is-error",
                     text: t('ui.timeLineView.loadError', { message: error instanceof Error ? error.message : String(error) })
                 });
                 console.error("Failed to load timeline data", error);
@@ -3591,7 +3588,7 @@ export class RadialTimelineView extends ItemView {
         }
         this.resetRenderScope();
         container.empty();
-        container.removeClass('rt-welcome-view');
+        container.removeClass('ert-welcome-view');
         
         this.sceneData = scenes;
         this.syncClockToggle();
@@ -3639,7 +3636,7 @@ export class RadialTimelineView extends ItemView {
                 observer.observe(probe);
                 this.renderScope.register(() => observer.disconnect());
             }
-            const { svgString, maxStageColor: calculatedMaxStageColor } = renderer.renderTimeline(scenes, { fontPx, runtime: this.narrativeState.runtime, alien: this.chronologueState.alien, compressedTime: this.compressedTime && this.currentMode === 'chronologue' });
+            const { svgString, maxStageColor: calculatedMaxStageColor } = renderer.renderTimeline(scenes, { doc, fontPx, runtime: this.narrativeState.runtime, alien: this.chronologueState.alien, compressedTime: this.compressedTime && this.currentMode === 'chronologue' });
 
             // Expose the dominant publish-stage colour to CSS so rules can use var(--rt-max-publish-stage-color)
             if (calculatedMaxStageColor) {
@@ -3741,78 +3738,9 @@ export class RadialTimelineView extends ItemView {
                     });
                 }
 
-                // Performance optimization: Use batch operations where possible
                 this.sceneDetails.mount(timelineContainer, svgElement);
-                const sceneGroups = Array.from(svgElement.querySelectorAll(".rt-scene-group"));
-                
-                // Track RAF IDs for cleanup
-                const sceneGroupRafIds: number[] = [];
-                
-                // Performance optimization: Process scene groups in chunks to avoid UI blocking
-                const CHUNK_SIZE = 20;
-                const processSceneGroups = (startIdx: number) => {
-                    const endIdx = Math.min(startIdx + CHUNK_SIZE, sceneGroups.length);
-                    
-                    for (let i = startIdx; i < endIdx; i++) {
-                        const group = sceneGroups[i];
-                    const encodedPath = group.getAttribute("data-path");
-                        
-                    if (encodedPath && encodedPath !== "") {
-                        const filePath = decodeURIComponent(encodedPath);
-                        
-                        // Check if this file is currently open in a tab
-                        if (this.openScenePaths.has(filePath)) {
-                            // Add a class to indicate this scene is open
-                            group.classList.add("rt-scene-is-open");
-                            
-                            // Mark the scene path element
-                            const scenePath = group.querySelector(".rt-scene-path");
-                            if (scenePath) {
-                                scenePath.classList.add("rt-scene-is-open");
-                            }
-                            
-                            // Mark the scene title text if present
-                            const sceneTitle = group.querySelector(".rt-scene-title");
-                            if (sceneTitle) {
-                                sceneTitle.classList.add("rt-scene-is-open");
-                            }
-                            
-                                // Get scene ID from path element
-                                const sceneId = scenePath?.id;
-                                if (sceneId) {
-                                    // Mark the number elements
-                                    const numberSquare = svgElement.querySelector(`.rt-number-square[data-scene-id="${sceneId}"]`);
-                            if (numberSquare) {
-                                numberSquare.classList.add("rt-scene-is-open");
-                            }
-                            
-                                    const numberText = svgElement.querySelector(`.rt-number-text[data-scene-id="${sceneId}"]`);
-                            if (numberText) {
-                                numberText.classList.add("rt-scene-is-open");
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    
-                    // Process next chunk if there are more scene groups
-                    if (endIdx < sceneGroups.length) {
-                        const rafId = window.requestAnimationFrame(() => processSceneGroups(endIdx));
-                        sceneGroupRafIds.push(rafId);
-                    }
-                };
-                
-                // Register cleanup for RAF IDs
-                this.renderScope.register(() => {
-                    sceneGroupRafIds.forEach(id => window.cancelAnimationFrame(id));
-                });
-                
-                // Start processing scene groups in chunks
-                processSceneGroups(0);
-                
-                // --- START: Add hover effect for scene paths to fade subplot labels ---
-                // Reuse the existing sceneGroups variable declared earlier
-                // const sceneGroups = svgElement.querySelectorAll('.scene-group'); // REMOVE this redeclaration
+                renderer.updateOpenClasses(timelineContainer, this.openScenePaths);
+
                 const subplotLabels = svgElement.querySelectorAll<SVGTextElement>('.rt-subplot-ring-label-text'); // Use type assertion for arching ring labels
 
                 if (subplotLabels.length > 0) {
@@ -3936,7 +3864,6 @@ export class RadialTimelineView extends ItemView {
         panel.style.setProperty('--rt-recent-moves-fade-center-x', `${-panelX}px`);
         panel.style.setProperty('--rt-recent-moves-fade-center-y', `${-panelY}px`);
         panel.style.setProperty('--rt-recent-moves-fade-radius', `${MONTH_LABEL_RADIUS}px`);
-        panel.setCssProps({ '--rt-recent-moves-fade-width': '110px' });
 
         const header = doc.createElementNS(xhtmlNs, 'div');
         header.className = 'ert-recent-moves__header';
@@ -4018,18 +3945,17 @@ export class RadialTimelineView extends ItemView {
         foreignObject.classList.add('ert-pointer-events-none');
 
         const panel = doc.createElementNS(xhtmlNs, 'section');
-        panel.className = 'rt-gossamer-runs';
+        panel.className = 'ert-gossamer-runs';
         panel.style.setProperty('--rt-gossamer-runs-fade-center-x', `${-panelX}px`);
         panel.style.setProperty('--rt-gossamer-runs-fade-center-y', `${-panelY}px`);
         panel.style.setProperty('--rt-gossamer-runs-fade-radius', `${MONTH_LABEL_RADIUS}px`);
-        panel.setCssProps({ '--rt-gossamer-runs-fade-width': '110px' });
 
         const controlsRow = doc.createElementNS(xhtmlNs, 'div');
-        controlsRow.className = 'rt-gossamer-runs__controls';
+        controlsRow.className = 'ert-gossamer-runs__controls';
 
         // Pill: two states only — "LATEST" (latest only) or "{n} TRACES" (everything else).
         const button = doc.createElementNS(xhtmlNs, 'div') as HTMLDivElement;
-        button.className = 'rt-gossamer-runs__button';
+        button.className = 'ert-gossamer-runs__button';
         button.setAttribute('role', 'button');
         button.setAttribute('tabindex', '0');
         button.setAttribute('data-state', this.plugin.gossamerLatestOnly ? 'latest' : 'all');
@@ -4038,26 +3964,20 @@ export class RadialTimelineView extends ItemView {
             this.plugin.gossamerLatestOnly ? t('ui.timeLineView.showAllTraces') : t('ui.timeLineView.showLatestOnly'),
             'bottom'
         );
-        const buttonLabel = doc.createElementNS(xhtmlNs, 'span');
-        if (runs.length === 0) {
-            buttonLabel.textContent = t('ui.timeLineView.tracesCount', { count: 0 });
-        } else if (this.plugin.gossamerLatestOnly) {
-            buttonLabel.textContent = t('ui.timeLineView.latest');
-        } else {
-            buttonLabel.textContent = t('ui.timeLineView.tracesCount', { count: runs.length });
-        }
-        button.appendChild(buttonLabel);
+        button.textContent = runs.length > 0 && this.plugin.gossamerLatestOnly
+            ? t('ui.timeLineView.latest')
+            : t('ui.timeLineView.tracesCount', { count: runs.length });
         controlsRow.appendChild(button);
 
         // Signal selector — 4 lucide icons, one per signal.
         const signalSelector = doc.createElementNS(xhtmlNs, 'div') as HTMLDivElement;
-        signalSelector.className = 'rt-gossamer-runs__signals';
+        signalSelector.className = 'ert-gossamer-runs__signals';
         signalSelector.setAttribute('role', 'tablist');
         const signalButtons: Array<{ el: HTMLDivElement; signal: GossamerSignalType }> = [];
         GOSSAMER_SIGNAL_TYPES.forEach((signalId) => {
             const meta = GOSSAMER_SIGNAL_METADATA[signalId];
             const btn = doc.createElementNS(xhtmlNs, 'div') as HTMLDivElement;
-            btn.className = 'rt-gossamer-runs__signal';
+            btn.className = 'ert-gossamer-runs__signal';
             btn.setAttribute('role', 'tab');
             btn.setAttribute('tabindex', '0');
             btn.setAttribute('aria-selected', signalId === activeSignal ? 'true' : 'false');
@@ -4072,7 +3992,7 @@ export class RadialTimelineView extends ItemView {
                 const iconSvg = doc.createElementNS(svgNs2, 'svg');
                 iconSvg.setAttribute('viewBox', '0 0 24 24');
                 iconSvg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-                iconSvg.setAttribute('class', 'rt-gossamer-runs__signal-icon');
+                iconSvg.setAttribute('class', 'ert-gossamer-runs__signal-icon');
                 iconSvg.setAttribute('width', '28');
                 iconSvg.setAttribute('height', '28');
                 iconSvg.setAttribute('fill', 'none');
@@ -4111,19 +4031,19 @@ export class RadialTimelineView extends ItemView {
 
         if (runs.length > 0) {
             const list = doc.createElementNS(xhtmlNs, 'div');
-            list.className = 'rt-gossamer-runs__list rt-gossamer-runs__list--inline';
+            list.className = 'ert-gossamer-runs__list';
             displayedRuns.forEach((record, idx) => {
                 list.appendChild(this.buildGossamerRunToggleRow(record));
                 if (idx === 0 && displayedRuns.length > 1 && record.isLatest) {
                     const divider = doc.createElementNS(xhtmlNs, 'div');
-                    divider.className = 'rt-gossamer-runs__divider';
+                    divider.className = 'ert-gossamer-runs__divider';
                     list.appendChild(divider);
                 }
             });
             panel.appendChild(list);
         } else {
             const empty = doc.createElementNS(xhtmlNs, 'div') as HTMLDivElement;
-            empty.className = 'rt-gossamer-runs__empty';
+            empty.className = 'ert-gossamer-runs__empty';
             empty.textContent = t('ui.timeLineView.noTraces', { signal: GOSSAMER_SIGNAL_METADATA[activeSignal].label.toLowerCase() });
             panel.appendChild(empty);
         }
@@ -4186,7 +4106,7 @@ export class RadialTimelineView extends ItemView {
         const xhtmlNs = 'http://www.w3.org/1999/xhtml';
         const doc = this.containerEl.ownerDocument;
         const row = doc.createElementNS(xhtmlNs, 'label');
-        row.className = 'rt-gossamer-runs__checkbox-row';
+        row.className = 'ert-gossamer-runs__checkbox-row';
 
         const checkbox = doc.createElementNS(xhtmlNs, 'input') as HTMLInputElement;
         checkbox.type = 'checkbox';

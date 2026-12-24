@@ -49,6 +49,24 @@ describe('placedTextLength', () => {
         expect(placedTextLength(label, radius)).toBeCloseTo(withSpacing - spacing, 6);
     });
 
+    // A right-to-left name starts at the far end of its arc: each letter sits before the one it follows.
+    it.each([['Mac', true], ['iPad', false]])('measures a Hebrew name the short way, not around the ring (%s)', (_device, lengthsCountSpacing) => {
+        const widths: Record<string, number> = { ' ': 4, 'ו': 4.3, 'י': 4, 'ש': 11 };
+        const hebrew = Array.from('שיא הסיפור', letter => widths[letter] ?? 8.5);
+        const drawn = hebrew.reduce((sum, advance) => sum + advance + spacing, 0);
+        for (const startAngle of [-2.5, Math.PI - 0.05]) {
+            const leftToRight = labelOnArc({ advances: [...hebrew].reverse(), spacing, radius, lengthsCountSpacing, startAngle });
+            const label: MeasurableLabelText = {
+                ...leftToRight,
+                getStartPositionOfChar: (index: number) => leftToRight.getStartPositionOfChar(hebrew.length - 1 - index),
+                getSubStringLength: (index: number, count: number) => leftToRight.getSubStringLength(hebrew.length - index - count, count),
+            };
+            const length = placedTextLength(label, radius);
+            expect(length).toBeGreaterThanOrEqual(drawn - spacing - 1e-6);
+            expect(length).toBeLessThan(drawn + Math.max(...hebrew));
+        }
+    });
+
     it('leaves a one-letter or unmeasured label as the engine reports it', () => {
         expect(placedTextLength(labelOnArc({ advances: [9], spacing, radius, lengthsCountSpacing: false }), radius)).toBe(9);
         expect(placedTextLength(labelOnArc({ advances: [], spacing, radius, lengthsCountSpacing: false }), radius)).toBe(0);

@@ -1,0 +1,10 @@
+{
+  "//": "Run-time only, for tsx: the publish:pdf-* checks run the plugin's real publishing code outside Obsidian. That code asks nodeModules.ts for Node, and nodeModules.ts asks Obsidian's Platform whether this is a Mac or PC. The obsidian package holds types only, so the unit tests' stand-in answers. Typechecking stays in tsconfig.scripts.json, against the real types.",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "paths": { "obsidian": ["./tests/mocks/obsidian.ts"] }
+  },
+  "include": ["scripts/**/*.ts", "src/**/*.ts", "tests/**/*.ts"],
+  "exclude": []
+}

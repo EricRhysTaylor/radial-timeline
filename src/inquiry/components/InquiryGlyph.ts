@@ -560,7 +560,7 @@ export class InquiryGlyph {
                 if (prompt) {
                     marker.group.setAttribute('role', 'button');
                     marker.group.setAttribute('tabindex', '0');
-                    // Styled rt-tooltip via data-rt-tip (delegated handler on
+                    // Styled ert-tooltip via data-rt-tip (delegated handler on
                     // the Inquiry root SVG). NEVER aria-label: this is an SVG
                     // <g>, and aria-label would trigger Obsidian's tooltip
                     // handler -> HTMLElement.isShown() (which SVG lacks) ->

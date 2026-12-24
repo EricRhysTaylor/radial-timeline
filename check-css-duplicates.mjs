@@ -85,6 +85,7 @@ try {
   const root = postcss.parse(css, { from: cssPath });
   const selectors = new Map();
   const emptyRules = [];
+  const issues = [];
 
   root.walkRules(rule => {
     // A shared group and a narrower override can end with the same selector.
@@ -94,21 +95,49 @@ try {
     if (!rule.nodes.some(node => node.type !== 'comment')) {
       emptyRules.push({ selector, line });
     }
-    if (rule.parent !== root) return;
-    if (!selectors.has(selector)) selectors.set(selector, []);
-    selectors.get(selector).push(line);
+    // Nested selectors, media conditions and keyframes have their own scope.
+    if (!selectors.has(rule.parent)) selectors.set(rule.parent, new Map());
+    const siblings = selectors.get(rule.parent);
+    const key = rule.selectors.slice().sort().join(', ');
+    if (!siblings.has(key)) siblings.set(key, []);
+    siblings.get(key).push(line);
+
+    const declarations = new Set();
+    for (const decl of rule.nodes.filter(node => node.type === 'decl')) {
+      const prop = decl.prop;
+      if (prop.startsWith('--') && [...decl.value.matchAll(/var\(\s*(--[\w-]+)/g)].some(m => m[1] === prop)) {
+        issues.push(`Self-referencing token ${prop} at line ${decl.source.start.line}`);
+      }
+      const signature = JSON.stringify([prop, decl.value, Boolean(decl.important)]);
+      if (declarations.has(signature)) issues.push(`Repeated declaration ${prop} at line ${decl.source.start.line}`);
+      declarations.add(signature);
+    }
+
+    // One-line utility rules and engine-specific pseudo-elements often need
+    // independent selectors. Invalid vendor selectors can invalidate a group.
+    let prev = rule.prev();
+    while (prev?.type === 'comment') prev = prev.prev();
+    if (!rule.parent.name?.endsWith('keyframes') && prev?.type === 'rule' &&
+        !/::?-/.test(prev.selector + selector) &&
+        rule.nodes.every(n => n.type === 'decl') && rule.nodes.length >= 2 &&
+        rule.nodes.length === prev.nodes.length &&
+        rule.nodes.every((node, i) => node.prop === prev.nodes[i].prop &&
+          node.value === prev.nodes[i].value && node.important === prev.nodes[i].important)) {
+      issues.push(`Adjacent identical declaration blocks at lines ${prev.source.start.line}, ${line}`);
+    }
   });
 
   // Find duplicates
   const duplicates = [];
-  for (const [selector, lineNumbers] of selectors.entries()) {
-    if (lineNumbers.length > 1) {
-      duplicates.push({ selector, lines: lineNumbers });
+  for (const siblings of selectors.values()) {
+    for (const [selector, lines] of siblings) {
+      if (lines.length > 1) duplicates.push({ selector, lines });
     }
   }
   
   // Report results
-  let hasIssues = false;
+  let hasIssues = issues.length > 0;
+  for (const message of issues) console.error(message);
   
   // Check for !important violations first
   if (importantViolations.length > 0) {
@@ -151,4 +180,3 @@ try {
   console.error('Error reading styles.css:', error.message);
   process.exit(1);
 }
-

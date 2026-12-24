@@ -32,6 +32,8 @@ import {
     limitsToBookFolder,
     isTimetableFileRecord,
     limitsToFolders,
+    namesOtherFolder,
+    readWholeBase,
     retargetFolderFilter,
     retargetSagaFolderFilter,
     SAGA_TIMETABLE_KEY,
@@ -415,8 +417,8 @@ export class TimetableService {
                 }
                 if (matches && !hasView && !this.declined.has(candidate.path)) {
                     const answer = await this.restoreView(candidate, free);
-                    if (answer === 'failed') return null;
-                    hasView = answer === 'added';
+                    if (answer !== 'added') return null; // a no ends it: no second question about a new file
+                    hasView = true;
                 }
                 if (matches && hasView && free()) {
                     await this.remember(target.key, { path: candidate.path, folders: target.folders });
@@ -452,26 +454,29 @@ export class TimetableService {
     /**
      * Keep the table's folder filter on the book's folder when the book has
      * moved, or on the saga's books when the saga changes. Only the filter RT
-     * wrote changes; if the author edited it, the file is left alone.
+     * wrote changes; if the author edited it, the file is left alone. A file
+     * that isn't a whole table just now is left alone too. The old folders stay
+     * on record until the filter has followed or shows a folder the author
+     * chose, so a file repaired or synced later still gets the move.
      */
     private async followFolders(file: TFile, record: TimetableFileRecord, target: TimetableTarget): Promise<void> {
         if (record.folders.join('\n') === target.folders.join('\n')) return;
-        const { app } = this.plugin;
-        if (target.key === SAGA_TIMETABLE_KEY) {
-            await app.vault.process(file, content => {
-                let parsed: Record<string, unknown> | null;
-                try {
-                    parsed = parseYaml(content) as Record<string, unknown> | null;
-                } catch {
-                    return content; // SAFE: a hand-edited file that no longer parses is left alone
-                }
-                if (!parsed || typeof parsed !== 'object') return content;
-                const next = retargetSagaFolderFilter(parsed, record.folders, target.folders);
-                return next ? stringifyYaml(next) : content;
-            });
-        } else if (record.folders.length === 1) {
-            await app.vault.process(file, content => retargetFolderFilter(content, record.folders[0], target.folders[0]) ?? content);
-        }
+        let settled = false;
+        await this.plugin.app.vault.process(file, content => {
+            settled = false;
+            const parsed = readWholeBase(content);
+            if (!parsed) return content;
+            let next: string | null = null;
+            if (target.key === SAGA_TIMETABLE_KEY) {
+                const saga = retargetSagaFolderFilter(parsed, record.folders, target.folders);
+                next = saga && stringifyYaml(saga);
+            } else if (record.folders.length === 1) {
+                next = retargetFolderFilter(content, record.folders[0], target.folders[0]);
+            }
+            settled = next !== null || limitsToFolders(parsed, target.folders) || namesOtherFolder(parsed, record.folders);
+            return next ?? content;
+        });
+        if (!settled) return;
         await this.remember(target.key, { path: file.path, folders: target.folders });
     }
 

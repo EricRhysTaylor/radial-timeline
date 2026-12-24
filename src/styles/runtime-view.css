@@ -31,7 +31,70 @@
   pointer-events: none;
 }
 
-/* Runtime mode elapsed time arc and label - blue styling */
+/* RT keycap icon: centred in its rounded square; the keycap group takes the
+   pointer so its tooltip never sticks. */
+.rt-runtime-icon-wrapper {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rt-runtime-icon-wrapper .rt-runtime-lucide-icon {
+  width: 20px;
+  height: 20px;
+  stroke: var(--text-normal);
+  stroke-width: 2;
+  fill: none;
+}
+
+.rt-runtime-button:is(:hover, .rt-runtime-mode-active) .rt-runtime-icon-bg {
+  fill: rgba(var(--rt-color-runtime-rgb), 0.85);
+}
+
+.rt-runtime-button:is(:hover, .rt-runtime-mode-active) .rt-runtime-lucide-icon {
+  stroke: var(--text-on-accent);
+}
+
+/* Missing data wins over the blue active and hover states above. */
+.rt-runtime-button.rt-runtime-no-data :is(.rt-runtime-icon-bg, .rt-runtime-lucide-icon) {
+  stroke: var(--text-error);
+}
+
+.rt-runtime-button.rt-runtime-no-data .rt-runtime-icon-bg {
+  fill: rgba(200, 60, 60, 0.15);
+}
+
+.rt-runtime-button.rt-runtime-no-data:hover .rt-runtime-icon-bg {
+  fill: rgba(200, 60, 60, 0.3);
+}
+
+/* The grid total doubles as a link to the estimator when no runtimes exist. */
+.rt-runtime-missing .rt-runtime-total {
+  fill: rgba(var(--rt-color-runtime-tick-rgb), 0.9);
+}
+
+.rt-runtime-missing:hover .rt-runtime-total {
+  text-decoration: underline;
+}
+
+/* The wheel uses brighter ticks than the standalone overlay. */
+.rt-runtime-arcs .rt-duration-arc {
+  fill: none;
+  stroke: color-mix(in srgb, var(--rt-color-runtime) 80%, transparent);
+}
+
+.radial-timeline-container .radial-timeline-svg[data-runtime-view="true"] .rt-duration-arc {
+  stroke: rgba(var(--rt-color-runtime-tick-rgb), 0.8);
+}
+
+/* Missing durations stay red even when a scene overlaps its neighbour. */
+:is(.rt-chronologue-duration-ticks, .rt-runtime-arcs) .rt-duration-arc-unparseable,
+.radial-timeline-container .radial-timeline-svg[data-runtime-view="true"] .rt-duration-arc-unparseable {
+  stroke: var(--rt-color-due);
+}
+
 .radial-timeline-svg[data-runtime-view="true"] .rt-elapsed-arc-path {
   stroke: rgba(var(--rt-color-runtime-tick-rgb), 0.9);
 }
@@ -43,13 +106,18 @@
 }
 
 .radial-timeline-svg[data-runtime-view="true"] .rt-elapsed-time-label {
-  fill: rgb(var(--rt-color-runtime-tick-rgb));
   stroke-width: 5px;
 }
 
+.rt-runtime-total,
+.rt-runtime-missing:hover .rt-runtime-total,
+.radial-timeline-svg[data-runtime-view="true"] .rt-elapsed-time-label,
+.rt-runtime-tick-label {
+  fill: rgb(var(--rt-color-runtime-tick-rgb));
+}
+
 /* Labels share an outline over the wheel. */
-.rt-runtime-tick-label,
-.rt-runtime-outer-label {
+:is(.rt-runtime-tick-label, .rt-runtime-outer-label) {
   stroke: var(--background-primary);
   stroke-width: 3px;
   stroke-linejoin: round;
@@ -59,41 +127,7 @@
 .rt-runtime-tick-label {
   font-size: 11px;
   font-weight: 600;
-  fill: rgb(var(--rt-color-runtime-tick-rgb));
   stroke-linecap: round;
-  pointer-events: none;
-}
-
-/* RT Button Warning State (no runtime data) - clean, no glow */
-.rt-runtime-button.rt-runtime-no-data .rt-runtime-icon-bg {
-  fill: rgba(200, 60, 60, 0.15);
-  stroke: var(--text-error);
-}
-
-.rt-runtime-button.rt-runtime-no-data .rt-runtime-lucide-icon,
-.rt-runtime-button.rt-runtime-no-data:hover .rt-runtime-lucide-icon {
-  stroke: var(--text-error);
-}
-
-.rt-runtime-button.rt-runtime-no-data:hover .rt-runtime-icon-bg {
-  fill: rgba(200, 60, 60, 0.3);
-}
-
-/* Runtime view overlay: scene arcs inside each equal slice, and the running
-   totals around the perimeter. Pointer events pass through to the scenes. */
-.rt-runtime-overlay {
-  pointer-events: none;
-}
-
-.rt-runtime-arcs .rt-duration-arc {
-  fill: none;
-  stroke: color-mix(in srgb, var(--rt-color-runtime) 80%, transparent);
-  stroke-width: 6px;
-}
-
-/* A scene with no Runtime shows a short red stub */
-.rt-runtime-arcs .rt-duration-arc.rt-duration-arc-unparseable {
-  stroke: var(--rt-color-due);
 }
 
 .rt-runtime-outer-label {
@@ -102,8 +136,7 @@
 }
 
 /* Opening 0:00 and the closing total keep the Zero and Press stage colours */
-.rt-runtime-outer-label-first,
-.rt-runtime-outer-label-last {
+:is(.rt-runtime-outer-label-first, .rt-runtime-outer-label-last) {
   font-weight: 500;
 }
 
@@ -128,52 +161,11 @@
   display: none;
 }
 
-/* Character lanes freeze while the runtime view is on, as the backdrop rings
-   do: no hover (so no synopsis or name beside a mark), a faint runtime tint,
-   and the ring key's names stay off the wheel. Scene hover leaves them as
-   they are. */
+/* Runtime freezes the lanes. Their tracks keep the resting style. */
 .radial-timeline-svg[data-runtime-view="true"] .ert-character-lanes {
   pointer-events: none;
 }
 
-.radial-timeline-svg[data-runtime-view="true"] .ert-character-lane-mark,
-.radial-timeline-svg[data-runtime-view="true"].scene-hover .ert-character-lane-mark:not(:hover),
-.radial-timeline-svg[data-runtime-view="true"].ert-scene-spotlight .ert-character-lane-mark {
+.radial-timeline-svg[data-runtime-view="true"] .ert-character-lane-mark {
   fill: var(--rt-color-runtime);
-  fill-opacity: 0.15;
-}
-
-.radial-timeline-svg[data-runtime-view="true"]:is(.scene-hover, .ert-scene-spotlight) .ert-character-lane-track {
-  stroke: var(--background-modifier-border);
-  stroke-opacity: 0.5;
-}
-
-.radial-timeline-svg[data-runtime-view="true"]:is(.scene-hover, .ert-scene-spotlight) .ert-character-lane-hover-backdrop {
-  stroke: transparent;
-}
-
-/* The .ert-show-lane-names form outranks character-lanes.css, which is bundled
-   later and shows the names while the ring key is open. */
-.radial-timeline-svg[data-runtime-view="true"] .ert-character-lane-names,
-.radial-timeline-svg[data-runtime-view="true"].ert-show-lane-names .ert-character-lane-names,
-.radial-timeline-svg[data-runtime-view="true"] .ert-character-lane-beside {
-  display: none;
-}
-
-/* RT keycap icon: centred in its rounded square; the keycap group takes the
-   pointer so its tooltip never sticks. */
-.rt-runtime-icon-wrapper {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-}
-
-.rt-runtime-icon-wrapper .rt-runtime-lucide-icon {
-  width: 20px;
-  height: 20px;
-  stroke-width: 2;
-  fill: none;
 }

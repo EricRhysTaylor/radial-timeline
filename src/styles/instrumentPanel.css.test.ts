@@ -84,7 +84,7 @@ describe('Instrument Panel scope and page previews', () => {
         for (const [state, tone] of [['warning', 'warning'], ['error', 'critical']]) {
             const status = [...scene, cascadeNode('div', 'ert-pulse-run-line'),
                 cascadeNode('div', 'ert-pulse-status-text', `ert-${state}-text`)];
-            expect(cascade(status, ['color']).won.color).toContain(`var(--text-${state}`);
+            expect(cascade(status, ['color']).won.color).toBe(`var(--ert-alert-${tone}-color)`);
             const item = [...scene, cascadeNode('div', 'ert-glass-card', 'ert-pulse-summary'),
                 cascadeNode('div', 'ert-pulse-summary-list'),
                 cascadeNode('div', 'ert-pulse-summary-item', `ert-pulse-summary-item-${state}`)];
@@ -152,6 +152,13 @@ describe('Instrument Panel scope and page previews', () => {
             });
             expect(cascade([...pages, cascadeNode('span', 'is-active')], ['opacity']).won.opacity).toBe('1');
         }
+    });
+
+    it('draws the page symbol’s folded corner with a smooth edge', () => {
+        // One hard stop (86%, 86%) is drawn as steps; 9.2.0 cut the corner with a smooth edge.
+        const page = [cascadeNode('div', 'ert-reference-pulse'), cascadeNode('span', 'ert-pulse-pages'), cascadeNode('span')];
+        expect(cascade(page, ['background']).won.background)
+            .toBe('linear-gradient(45deg, var(--ert-pulse-ink) calc(86% - 0.35px), transparent calc(86% + 0.35px))');
     });
 
     it('keeps expanded findings muted and quote actions separate from their text', () => {
@@ -802,17 +809,17 @@ describe('Instrument Panel scope and page previews', () => {
 
     it('shares control dimensions without giving the Welcome view the panel layout', () => {
         const sizes = ['--ert-control-radius', '--ert-iconBtn-size', '--ert-gap-xs'];
-        const welcome = cascadeNode('div', 'radial-timeline-view', 'rt-welcome-view');
+        const welcome = cascadeNode('div', 'radial-timeline-view', 'ert-welcome-view');
         const defaults = cascade([cascadeNode('div', 'ert-ui')], sizes).won;
         expect(cascade([welcome], sizes).won).toEqual(defaults);
         expect(sizes.map(key => defaults[key])).toEqual(['8px', '28px', '4px']);
         expect(cascade([welcome], ['--ert-iconbtn-size']).won).toEqual({});
-        const cta = cascadeNode('div', 'rt-welcome-card-cta');
+        const cta = cascadeNode('div', 'ert-welcome-card-cta');
         const paint = (...states: string[]) => cascade([
-            welcome, cascadeNode('div', 'rt-welcome-card', 'rt-welcome-card-hero', ...states), cta,
+            welcome, cascadeNode('div', 'ert-welcome-card', 'ert-welcome-card-hero', ...states), cta,
         ], ['background', 'border-radius']).won;
         expect(paint()).toMatchObject({ background: 'var(--interactive-accent)', 'border-radius': 'var(--ert-control-radius)' });
-        expect(paint('rt-welcome-card-pending').background).toBe('var(--background-modifier-border)');
+        expect(paint('ert-welcome-card-pending').background).toBe('var(--background-modifier-border)');
     });
 
     it.each([
@@ -1168,6 +1175,18 @@ describe('Instrument Panel scope and page previews', () => {
         expect(pending('is-empty')).toEqual({ ...pending(), color: 'var(--text-faint)' });
     });
 
+    it('mutes the session heading and reserves metadata transitions for links', () => {
+        const root = modalChain('theme-dark', ['ert-modal--writing-session'], []);
+        const title = cascadeNode('div', 'ert-writing-session-scenes__title');
+        expect(cascade([...root, title], ['color']).won.color).toBe('var(--text-muted)');
+        const meta = (tag: string) => cascade([...manuscript, cascadeNode(tag, 'ert-modal-meta-item')], ['cursor', 'transition']).won;
+        expect(meta('span').cursor).not.toBe('pointer');
+        expect(meta('span').transition).toBeUndefined();
+        const icon = cascade([...manuscript, cascadeNode('button', 'ert-iconBtn')], ['transition']).won;
+        expect(icon.transition).toBeDefined();
+        expect(meta('a').transition).toBe(icon.transition);
+    });
+
     it('shares the session list scroll limit and keeps allocation fields compact when enabled', () => {
         const root = modalChain('theme-dark', ['ert-modal--writing-session'], [], ['ert-writing-session-activity']);
         const list = cascadeNode('div', 'ert-writing-session-activity__list');
@@ -1323,9 +1342,28 @@ describe('Instrument Panel scope and page previews', () => {
         });
     });
 
+    it('keeps the Briefing group gap when printing the article outside its pane or modal', () => {
+        const printRoot = cascadeNode('div', 'print', 'ert-briefing-print-root');
+        const pane = cascadeNode('div', 'ert-briefing-pane', 'ert-briefing-theme-root');
+        for (const host of [pane, printRoot]) {
+            expect(cascade([cascadeNode('body'), host], ['--ert-pad-2xl']).won['--ert-pad-2xl']).toBe('30px');
+        }
+    });
+
+    it('gives the printed briefing every spacing step the article uses, as in its pane', () => {
+        const css = readFileSync(resolve(__dirname, 'briefing.css'), 'utf8');
+        // --ert-gap-sm spaces only the action buttons, which print hides.
+        const steps = [...new Set([...css.matchAll(/var\((--ert-(?:gap|pad)-[\w-]+)\)/g)].map(match => match[1]))].filter(step => step !== '--ert-gap-sm');
+        expect(steps).toContain('--ert-gap-cozy');
+        const pane = cascade([cascadeNode('body'), cascadeNode('div', 'ert-briefing-pane', 'ert-briefing-theme-root')], steps).won;
+        const printed = cascade([cascadeNode('body'), cascadeNode('div', 'print', 'ert-briefing-print-root')], steps).won;
+        expect(Object.keys(pane).sort()).toEqual([...steps].sort());
+        expect(printed).toEqual(pane);
+    });
+
     it('shares fixed spacing with standalone views while compact Settings retains its own density', () => {
         const fixed = ['--ert-gap-cozy', '--ert-gap-loose', '--ert-gap-roomy'];
-        for (const name of ['rt-welcome-cards', 'rt-gossamer-runs', 'ert-story-navigator', 'ert-briefing-theme-root']) {
+        for (const name of ['ert-welcome-cards', 'ert-gossamer-runs', 'ert-story-navigator', 'ert-briefing-theme-root']) {
             const values = cascade([cascadeNode('div', name)], fixed).won;
             expect(fixed.map(step => values[step])).toEqual(['10px', '14px', '18px']);
         }
@@ -1962,6 +2000,6 @@ describe('Instrument Panel scope and page previews', () => {
         expect(font(settings)).toBe('0.74rem');
         expect(font(manuscript)).toBe('0.72rem');
         expect(border(settings)).toContain('var(--background-modifier-border)');
-        expect(border(manuscript)).toBe('var(--ert-spread-warning)');
+        expect(border(manuscript)).toBe('var(--ert-alert-warning-color)');
     });
 });

@@ -63,6 +63,7 @@
 .ert-designer-move small {
     display: block;
     margin-block-start: var(--size-4-1);
+    -webkit-user-select: text;
     user-select: text;
 }
 .ert-designer-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 26%); }
@@ -137,7 +138,6 @@
 .ert-designer-controls, .ert-designer-views, .ert-designer-filters, .ert-designer-actions {
     display: flex;
     align-items: center;
-    gap: var(--size-4-1);
 }
 .ert-designer-controls {
     flex-wrap: wrap;
@@ -160,6 +160,7 @@
 .ert-designer-actions, .ert-designer-filters {
     max-width: 100%;
     min-width: 0;
+    gap: var(--size-4-1);
 }
 .ert-designer-filters {
     padding-inline-start: var(--size-4-2);
@@ -324,6 +325,7 @@
     line-height: var(--line-height-normal);
     font-family: var(--font-text);
     font-size: var(--font-ui-medium);
+    -webkit-user-select: text;
     user-select: text;
 }
 .ert-designer-stop .ert-designer-role:is(:hover, :focus-visible) > span {

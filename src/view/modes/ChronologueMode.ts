@@ -17,7 +17,6 @@ import { setupSceneContextMenu } from '../interactions/SceneContextMenu';
 import { linkSceneHoverToTimetable } from '../interactions/TimetableLink';
 import { clearOnTapAway, firstTapShowsScene, isTouch } from '../interactions/touchTap';
 import type { RadialTimelineView } from '../TimeLineView';
-import { t } from '../../i18n';
 
 /**
  * Setup Chronologue Mode interactions
@@ -268,7 +267,7 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
         }
     };
 
-    /** The hovered scene goes back to rest: no highlight, no fade, no warning. */
+    /** The hovered scene goes back to rest: no highlight or fade. */
     const clearHoveredScene = (): void => {
         if (currentHoveredSceneId) {
             unhighlightScene(currentHoveredSceneId, false);
@@ -278,7 +277,6 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
         // Remove scene-hover class and restore default styling
         svg.classList.remove('scene-hover');
         clearGlobalFade();
-        hideWhenFieldWarning(svg);
     };
 
     // A finger tap away from the scenes puts the tapped synopsis away.
@@ -307,11 +305,6 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
 
         if (currentHoveredSceneId === sid) {
             view.sceneDetails.hover(g, e);
-            if (g.classList.contains('rt-chronologue-warning')) {
-                showWhenFieldWarning(svg, g, e);
-            } else {
-                hideWhenFieldWarning(svg);
-            }
             return;
         }
 
@@ -335,13 +328,6 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
 
         // Use manager for scene title expansion
         manager.onSceneHover(g, sid, e);
-
-        // Show warning for scenes without When field
-        if (g.classList.contains('rt-chronologue-warning')) {
-            showWhenFieldWarning(svg, g, e);
-        } else {
-            hideWhenFieldWarning(svg);
-        }
     });
 
     view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointerout', (e: PointerEvent) => {
@@ -355,15 +341,14 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
 
         const related = e.relatedTarget as Element | null;
 
-        // Always cleanup manager state (angles, etc.) even when moving to another scene
+        // Straight onto another scene or backdrop of this timeline: its pointerover swaps the two.
+        // Shift, the planet calendar and a drag skip that handler, so clean up here.
+        const toScene = related && svg.contains(related) && related.closest('.rt-scene-group[data-item-type="Scene"], .rt-scene-group[data-item-type="Backdrop"]');
+        const hoverPaused = view.chronologueState.shift || view.chronologueState.alien || isSubplotDragActive();
+        if (toScene && !hoverPaused) return;
+
         manager.onSceneLeave();
-
-        // If moving to another scene or backdrop, allow the other handler to take over without clearing shared state
-        if (related?.closest('.rt-scene-group[data-item-type="Scene"], .rt-scene-group[data-item-type="Backdrop"]')) {
-            return;
-        }
-
-        clearHoveredScene();
+        if (!toScene) clearHoveredScene();
     });
 }
 
@@ -415,56 +400,4 @@ function setupSceneClickInteractions(view: RadialTimelineView, svg: SVGSVGElemen
             }
         }
     })(); });
-}
-
-/**
- * Show warning tooltip for scenes without When field
- */
-function showWhenFieldWarning(svg: SVGSVGElement, sceneGroup: Element, event: MouseEvent): void {
-    // Remove existing warning
-    hideWhenFieldWarning(svg);
-
-    // Create warning tooltip
-    const svgNS = 'http://www.w3.org/2000/svg';
-    const doc = svg.ownerDocument;
-    const warning = doc.createElementNS(svgNS, 'g');
-    warning.setAttribute('class', 'rt-when-field-warning');
-
-    const x = event.clientX;
-    const y = event.clientY;
-
-    const rect = doc.createElementNS(svgNS, 'rect');
-    rect.setAttribute('x', String(x - 60));
-    rect.setAttribute('y', String(y - 30));
-    rect.setAttribute('width', '120');
-    rect.setAttribute('height', '20');
-    rect.setAttribute('rx', '4');
-    rect.setAttribute('fill', 'var(--background-primary)');
-    rect.setAttribute('stroke', 'var(--text-error)');
-    rect.setAttribute('stroke-width', '1');
-    warning.appendChild(rect);
-
-    const text = doc.createElementNS(svgNS, 'text');
-    text.setAttribute('x', String(x));
-    text.setAttribute('y', String(y - 15));
-    text.setAttribute('text-anchor', 'middle');
-    text.setAttribute('dominant-baseline', 'middle');
-    text.setAttribute('font-family', 'var(--font-text)');
-    text.setAttribute('font-size', '10');
-    text.setAttribute('font-weight', '600');
-    text.setAttribute('fill', 'var(--text-error)');
-    text.textContent = t('ui.chronologueMode.missingWhenField');
-    warning.appendChild(text);
-
-    svg.appendChild(warning);
-}
-
-/**
- * Hide warning tooltip
- */
-function hideWhenFieldWarning(svg: SVGSVGElement): void {
-    const existingWarning = svg.querySelector('.rt-when-field-warning');
-    if (existingWarning) {
-        existingWarning.remove();
-    }
 }

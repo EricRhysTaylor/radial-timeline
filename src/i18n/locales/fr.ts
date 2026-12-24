@@ -3420,10 +3420,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             readSceneTimes: 'En savoir plus sur les heures des scènes',
             readWhenDates: 'En savoir plus sur les dates When',
         },
-        "chronologueMode": {
-            "sceneFallback": "Scène",
-            "missingWhenField": "Manque quand le champ"
-        },
         "chronologuePlacementModal": {
             "title": "Placer la scène dans le temps",
             "placeButton": "Lieu",
@@ -6995,7 +6991,7 @@ export const fr: DeepPartial<TranslationKeys> = {
             communitySendFailed: 'Non envoyé. {{reason}}',
             communityNameSent: 'Community affiche maintenant « {{title}} ».',
             communityOpenBook: 'Ouvrir sur Community',
-            descriptionName: 'Description',
+            descriptionName: 'Description · {{book}}',
             descriptionDesc: 'S’affiche sur la page Community de ce livre.',
             legacyLabelName: 'Libellé public : « {{label}} »',
             legacyLabelDesc: 'Votre livre était auparavant affiché sous le nom « {{label}} ».',

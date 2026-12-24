@@ -1,7 +1,9 @@
 /**
  * A touch screen has no hover. On a finger tap, the first tap on a scene shows
  * its synopsis (what hovering shows with a mouse), and a second tap on the same
- * scene opens it. Mouse, trackpad and pen are unchanged.
+ * scene opens it. A pen that touches down without hovering first reads the same
+ * way; one that hovered over the scene has shown the synopsis already, so its
+ * tap opens the scene, as a mouse click does. Mouse and trackpad are unchanged.
  */
 
 import type { Component } from 'obsidian';
@@ -19,6 +21,18 @@ const raisedByFinger = new WeakSet<SVGSVGElement>();
  */
 const CLICK_AFTER_LIFT_MS = 700;
 
+/** How long a pen hovers over a scene before its synopsis counts as shown. Shorter is a pen on its way down to tap. */
+const PEN_HOVER_MS = 300;
+
+/** What a tap can land on: a scene, beat or backdrop, or a Gossamer score. */
+const TAP_TARGET = '.rt-scene-group, .rt-gossamer-score-text';
+
+/** The scene a pen (or the mouse some systems report for a hovering pen) came over, and when. */
+let hovered: { target: Element; at: number } | null = null;
+
+/** The pen came down without hovering over its scene first, so this tap reads as a finger's does. */
+let penTapsLikeFinger = false;
+
 /** The clicks already asked about, and the answer each got. Weak, so a click never keeps a closed timeline in memory. */
 const answered = new WeakMap<Event, boolean>();
 
@@ -30,8 +44,20 @@ export function isTouch(event: Event): boolean {
     return (event as PointerEvent).pointerType === 'touch';
 }
 
+export function isPen(event: Event): boolean {
+    return (event as PointerEvent).pointerType === 'pen';
+}
+
 /**
- * Whether a finger made this click. A click's own pointerType can't be trusted:
+ * Whether the synopsis stays up when this pointer leaves a scene: always for a
+ * lifted finger, and for a pen whose tap brought the synopsis up.
+ */
+export function leavesSynopsisUp(svg: SVGSVGElement, event: Event): boolean {
+    return isTouch(event) || (isPen(event) && (penTapsLikeFinger || shownByTap.has(svg)));
+}
+
+/**
+ * Whether a finger made this click, or a pen that taps like one. A click's own pointerType can't be trusted:
  * WebKit (iPad) builds the click after a tap from a mouse event it makes up, so
  * the click does not say 'touch'. The pointer that lifted just before it does.
  */
@@ -42,10 +68,27 @@ export function isTouchClick(click: Event): boolean {
     return lastLift.touch && since >= 0 && since <= CLICK_AFTER_LIFT_MS;
 }
 
-/** Remember each pointer as it lifts, before anything else hears of it. */
-function notePointerLifts(scope: Component, doc: Document): void {
+function tapTarget(event: Event): Element | null {
+    const target = event.target as Element | null;
+    return target?.closest?.(TAP_TARGET) ?? null; // SAFE: a document or window target has no closest, and is no scene
+}
+
+/** Follow a pen as it comes down, and remember each pointer as it lifts, before anything else hears of it. */
+function notePointers(scope: Component, doc: Document): void {
+    scope.registerDomEvent(doc, 'pointerover', (event: PointerEvent) => {
+        if (isTouch(event)) return;
+        const target = tapTarget(event);
+        if (target !== hovered?.target) hovered = target && { target, at: event.timeStamp };
+    }, { capture: true });
+    scope.registerDomEvent(doc, 'pointerdown', (event: PointerEvent) => {
+        if (!isPen(event)) return;
+        const target = tapTarget(event);
+        penTapsLikeFinger = !(target && hovered?.target === target && event.timeStamp - hovered.at >= PEN_HOVER_MS);
+    }, { capture: true });
     scope.registerDomEvent(doc, 'pointerup', (event: PointerEvent) => {
-        lastLift = { touch: isTouch(event), at: event.timeStamp };
+        lastLift = { touch: isTouch(event) || (isPen(event) && penTapsLikeFinger), at: event.timeStamp };
+        // A pen that lifts away is no longer over the scene. One that still hovers comes over it again.
+        if (isPen(event)) hovered = null;
     }, { capture: true });
 }
 
@@ -75,13 +118,25 @@ export function firstTapShowsScene(svg: SVGSVGElement, group: Element, event: Ev
 export function clearOnTapAway(
     scope: Component, svg: SVGSVGElement, isScene: (target: Element) => boolean, clear: () => void
 ): void {
-    notePointerLifts(scope, svg.ownerDocument);
+    notePointers(scope, svg.ownerDocument);
     scope.registerDomEvent(svg as unknown as HTMLElement, 'pointerover', (event: PointerEvent) => {
         const target = event.target as Element | null;
         if (isTouch(event) && target?.closest && isScene(target)) raisedByFinger.add(svg);
     });
+    scope.registerDomEvent(svg as unknown as HTMLElement, 'pointermove', (event: PointerEvent) => {
+        if (!isPen(event)) return;
+        // A pen hovering again reads as a mouse does: moving on to another scene lets go of the tapped one.
+        if (event.buttons === 0) {
+            penTapsLikeFinger = false;
+            const shown = shownByTap.get(svg);
+            const target = tapTarget(event);
+            if (shown && target && target !== shown && target.getAttribute('data-path') !== shown.getAttribute('data-path')) shownByTap.delete(svg);
+        } else if (penTapsLikeFinger && isScene(event.target as Element)) {
+            raisedByFinger.add(svg);
+        }
+    });
     scope.registerDomEvent(svg.ownerDocument, 'pointerdown', (event: PointerEvent) => {
-        if (!isTouch(event) || !(raisedByFinger.has(svg) || shownByTap.has(svg))) return;
+        if (!(isTouch(event) || isPen(event)) || !(raisedByFinger.has(svg) || shownByTap.has(svg))) return;
         const target = event.target as Element | null;
         if (target?.closest && ((svg.contains(target) && isScene(target)) || target.closest('.ert-scene-details, .ert-scene-details-toggle'))) return;
         raisedByFinger.delete(svg);

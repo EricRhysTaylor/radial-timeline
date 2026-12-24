@@ -15,7 +15,7 @@ import { SceneInteractionManager } from '../interactions/SceneInteractionManager
 import { openSceneNote } from '../interactions/openSceneNote';
 import { setupSceneContextMenu } from '../interactions/SceneContextMenu';
 import { linkSceneHoverToTimetable } from '../interactions/TimetableLink';
-import { clearOnTapAway, firstTapShowsScene, isTouch } from '../interactions/touchTap';
+import { clearOnTapAway, firstTapShowsScene, isPen, isTouch, leavesSynopsisUp } from '../interactions/touchTap';
 import type { RadialTimelineView } from '../TimeLineView';
 
 /**
@@ -309,8 +309,8 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
         }
 
         const previousSceneId = currentHoveredSceneId;
-        // A finger lifted from the last scene without leaving it: leave it now.
-        if (isTouch(e) && previousSceneId) manager.onSceneLeave();
+        // A finger or pen lifted from the last scene without leaving it: leave it now.
+        if ((isTouch(e) || isPen(e)) && previousSceneId) manager.onSceneLeave();
         // The global fade mutes every scene that isn't hovered, the pinned one
         // too. With a pin, the shared hover below mutes the rest instead and
         // keeps the pinned scene lit, as in Narrative.
@@ -332,7 +332,7 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
 
     view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointerout', (e: PointerEvent) => {
         // A lifted finger leaves the tapped synopsis up, to be read.
-        if (isTouch(e)) return;
+        if (leavesSynopsisUp(svg, e)) return;
         const g = (e.target as Element).closest('.rt-scene-group[data-item-type="Scene"], .rt-scene-group[data-item-type="Backdrop"]');
         if (!g) return;
 

@@ -281,14 +281,6 @@ export class RadialTimelineView extends ItemView {
     private readonly modeManager: ModeManager; // Centralized mode management
     private readonly interactionController: ModeInteractionController; // Interaction handler management
     
-    // Store event handler references for clean removal
-    private gossamerEventHandlers: Map<string, EventListener> = new Map();
-
-    // Expose a safe registrar for Gossamer handlers so external modules can record svg-level listeners
-    public registerGossamerHandler(key: string, handler: EventListener): void {
-        this.gossamerEventHandlers.set(key, handler);
-    }
-
     /**
      * Get the current timeline mode
      */
@@ -3875,29 +3867,6 @@ export class RadialTimelineView extends ItemView {
             // See: src/view/modes/ChronologueMode.ts
             // ============================================================================
             
-            // Set up Gossamer event listeners AFTER everything is rendered
-            if (this.currentMode === 'gossamer') {
-                const svg = container.querySelector('.radial-timeline-svg') as SVGSVGElement;
-                if (svg) {
-                    // Use DOUBLE requestAnimationFrame to ensure DOM is fully painted
-                    let gossamerOuterRafId: number | null = null;
-                    let gossamerInnerRafId: number | null = null;
-                    gossamerOuterRafId = window.requestAnimationFrame(() => {
-                        gossamerInnerRafId = window.requestAnimationFrame(() => {
-                            this.setupGossamerEventListeners(svg);
-                            gossamerOuterRafId = null;
-                            gossamerInnerRafId = null;
-                        });
-                    });
-                    
-                    // Register cleanup for gossamer RAF IDs
-                    this.renderScope.register(() => {
-                        if (gossamerOuterRafId !== null) window.cancelAnimationFrame(gossamerOuterRafId);
-                        if (gossamerInnerRafId !== null) window.cancelAnimationFrame(gossamerInnerRafId);
-                    });
-                }
-            }
-            
         } catch (error) {
             console.error("Error rendering timeline:", error);
             container.createDiv({
@@ -4313,35 +4282,6 @@ export class RadialTimelineView extends ItemView {
             return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(parsed));
         } catch {
             return t('ui.timeLineView.recently');
-        }
-    }
-
-    /**
-     * Remove all Gossamer-specific event listeners and restore normal mode.
-     * Public: invoked by GossamerCommands during the non-ModeManager exit path.
-     */
-    public removeGossamerEventListeners(svg: SVGSVGElement): void {
-        this.gossamerEventHandlers.forEach((handler, key) => {
-            const [eventType] = key.split('::');
-            // All handlers recorded here were attached to the SVG root via delegation
-            svg.removeEventListener(eventType, handler);
-        });
-        this.gossamerEventHandlers.clear();
-    }
-    
-    /**
-     * Setup Gossamer-specific event listeners
-     * These are simpler and don't have conditionals - just Plot slice and dot interactions.
-     * Public: invoked by GossamerCommands during the non-ModeManager enter path.
-     */
-    public setupGossamerEventListeners(svg: SVGSVGElement): void {
-        // Clear any existing Gossamer handlers first
-        this.removeGossamerEventListeners(svg);
-        
-        // Use ModeInteractionController system
-        if (this.interactionController) {
-            const modeDef = getModeDefinition(TimelineMode.GOSSAMER);
-            void this.interactionController.setupMode(modeDef, svg);
         }
     }
 }

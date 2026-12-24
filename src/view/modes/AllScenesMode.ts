@@ -8,7 +8,7 @@ import { openSceneNote } from '../interactions/openSceneNote';
 import { isSubplotDragActive, wasRecentlyHandledBySubplotDrag } from '../interactions/SubplotRingDragController';
 import { setupSceneContextMenu } from '../interactions/SceneContextMenu';
 import { linkSceneHoverToTimetable } from '../interactions/TimetableLink';
-import { clearOnTapAway, firstTapShowsScene, isTouch } from '../interactions/touchTap';
+import { clearOnTapAway, firstTapShowsScene, isPen, isTouch, leavesSynopsisUp } from '../interactions/touchTap';
 import type { RadialTimelineView } from '../TimeLineView';
 import { characterLaneNameBeside } from '../../renderer/components/CharacterLanes';
 
@@ -138,8 +138,8 @@ export function setupAllScenesDelegatedHover(view: RadialTimelineView, container
     };
 
     view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointerover', (e: PointerEvent) => {
-        // A finger has no hover to go stale: each tap shows what it lands on.
-        if (isTouch(e)) suspendHoverUntilPointerMove = false;
+        // A finger or pen has no hover to go stale: each tap shows what it lands on.
+        if (isTouch(e) || isPen(e)) suspendHoverUntilPointerMove = false;
         if (suspendHoverUntilPointerMove) return;
 
         if (isDragInteractionActive() || isSubplotDragActive()) {
@@ -173,7 +173,7 @@ export function setupAllScenesDelegatedHover(view: RadialTimelineView, container
 
     view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointerout', (e: PointerEvent) => {
         // A lifted finger leaves the tapped synopsis up, to be read.
-        if (suspendHoverUntilPointerMove || isTouch(e)) return;
+        if (suspendHoverUntilPointerMove || leavesSynopsisUp(svg, e)) return;
 
         if (isDragInteractionActive() || isSubplotDragActive()) {
             if (currentGroup) {

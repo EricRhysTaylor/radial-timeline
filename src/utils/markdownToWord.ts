@@ -48,11 +48,11 @@ type Delimiter = { piece: number; char: string; count: number; size: number; ope
 /** `$x$` or `$$x$$`, by Pandoc's rule: no space inside the dollars, and no digit after them ("$5 or $6"). */
 const MATH = /\$\$[^$]+\$\$|\$(?!\s)(?:\\[\s\S]|[^$\\])*(?:\\[\s\S]|[^\s$\\])\$(?!\d)/;
 /** The tags prose is formatted with. Each attribute needs its value, so `<a whisper>` is words, not a tag. */
-const TAG = new RegExp('</?(?:a|abbr|b|big|blockquote|center|cite|code|del|dfn|div|em|font|h[1-6]|hr|i|img|ins|kbd|li|mark|ol|p|pre|q|rp|rt|ruby|s|samp|small|span|strike|strong|sub|sup|table|tbody|td|tfoot|th|thead|tr|tt|u|ul|var|wbr)'
+const TAG = new RegExp('</?(?:a|abbr|b|big|blockquote|br|center|cite|code|del|dfn|div|em|font|h[1-6]|hr|i|img|ins|kbd|li|mark|ol|p|pre|q|rp|rt|ruby|s|samp|small|span|strike|strong|sub|sup|table|tbody|td|tfoot|th|thead|tr|tt|u|ul|var|wbr)'
     + '(?:\\s+[A-Za-z_:][\\w:.-]*\\s*=\\s*(?:"[^"]*"|\'[^\']*\'|[^\\s"\'=<>`]+))*\\s*/?>');
-/** What can start at a character that is not plain text, tried in this order. */
-const SPECIAL = new RegExp(/\\([!-/:-@[-`{-~])|(?:\\| {2,})\n|(`+)(?!`)([\s\S]*?[^`])\2(?!`)|&(#\d{1,7}|#[xX][\da-fA-F]{1,6}|[A-Za-z]\w{1,31});|<br[ \t]*\/?>|<((?:https?|mailto):[^\s<>]+)>/.source
-    + `|(${MATH.source})|${TAG.source}|` + /(\*+|_+|~~)|\n/.source, 'g');
+/** What can start at a character that is not plain text, tried in this order. Tags and link schemes count in either case. */
+const SPECIAL = new RegExp(/\\([!-/:-@[-`{-~])|(?:\\| {2,})\n|(`+)(?!`)([\s\S]*?[^`])\2(?!`)|&(#\d{1,7}|#[xX][\da-fA-F]{1,6}|[A-Za-z]\w{1,31});|<((?:https?|mailto):[^\s<>]+)>/.source
+    + `|(${MATH.source})|${TAG.source}|` + /(\*+|_+|~~)|\n/.source, 'gi');
 
 /** One paragraph's text as Word runs, by CommonMark's rules for emphasis. */
 export function wordRuns(source: string): WordRun[] {

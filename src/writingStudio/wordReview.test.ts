@@ -84,11 +84,16 @@ describe('the Word copy of Studio notes on a tablet', () => {
         expect(saved.size).toBe(0);
     });
 
-    it('counts a saved copy as done when the iPad will not open it, and says so', async () => {
+    it.each([
+        ['the iPad refuses it', () => vi.mocked(openWithDeviceApp).mockRejectedValueOnce(new Error('No app')), 1],
+        ['Obsidian has no way to open it', () => vi.mocked(openWithDeviceApp).mockResolvedValueOnce(false), 1],
+        ['it opens', () => vi.mocked(openWithDeviceApp).mockResolvedValueOnce(true), 0],
+    ])('counts a saved copy as done when %s, and speaks only if it stayed shut', async (_, answer, said) => {
         const { plugin } = setup([]);
+        notices.length = 0;
         vi.spyOn(console, 'error').mockImplementation(() => undefined);
-        vi.mocked(openWithDeviceApp).mockRejectedValueOnce(new Error('No app'));
+        answer();
         await expect(offerToWord(plugin.app, 'Exports/Studio review.docx')).resolves.toBeUndefined();
-        expect(notices).toEqual([t('ui.exportDeliveryReviewModal.fileNotOpened')]);
+        expect(notices).toEqual(Array(said).fill(t('ui.exportDeliveryReviewModal.fileNotOpened')));
     });
 });

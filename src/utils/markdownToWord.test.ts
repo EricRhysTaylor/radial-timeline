@@ -32,6 +32,8 @@ describe('scene prose as a Word document', () => {
         ['`code *here*`', 'code(code *here*)'],
         ['Fish &amp; chips &unknown; now', 'Fish & chips &unknown; now'],
         ['one  \ntwo\\\nthree<br>four\nfive', 'one|⏎|two|⏎|three|⏎|four five'],
+        ['one<BR>two<br clear="all">three<Br />four', 'one|⏎|two|⏎|three|⏎|four'],
+        ['a <I>word</I> and <Span class="ink">more</SPAN>', 'a word and more'],
         ['a <u>marked</u> word, 2 < 3 > 1', 'a marked word, 2 < 3 > 1'],
         ['<span class="red ink">Red</span> and <font color=blue>blue</font>', 'Red and blue'],
         ['"<Come here, now.>" he signed. <Stay>', '"<Come here, now.>" he signed. <Stay>'],

@@ -32,12 +32,13 @@ async function saveCopy(app: App, folder: string, bytes: Uint8Array, current: ()
 
 /** An iPad's Word is offered the saved file. It is saved either way, so a refusal is said and nothing is undone. */
 export async function offerToWord(app: App, file: string): Promise<void> {
+    let opened = false;
     try {
-        await openWithDeviceApp(app, file);
+        opened = await openWithDeviceApp(app, file);
     } catch (error) {
         console.error('Word copy saved but not opened:', error);
-        new Notice(t('ui.exportDeliveryReviewModal.fileNotOpened'));
     }
+    if (!opened) new Notice(t('ui.exportDeliveryReviewModal.fileNotOpened'));
 }
 
 export async function writeCopy(plugin: RadialTimelinePlugin, book: StudioBook, author: string,

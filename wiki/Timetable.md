@@ -7,7 +7,7 @@ Keep the book’s notes beside the wheel in an Obsidian Bases view. The Timetabl
 
 ## Open the Timetable
 
-Click the table button in the timeline title bar, or run **Radial timeline: Timetable open**. On first use, confirm creation of the book’s `.base` file in `Radial Timeline/Timetables/`. It opens beside the timeline. Switching books on the timeline switches a following Timetable tab to that book, and the book button in the Timetable’s toolbar switches it from the table. Saga scope opens a combined table grouped by book and act.
+Click the table button in the timeline title bar, or run **Radial Timeline: Timetable open**. On first use, confirm creation of the book’s `.base` file in `Radial Timeline/Timetables/`. It opens beside the timeline. Switching books on the timeline switches a following Timetable tab to that book, and the book button in the Timetable’s toolbar switches it from the table. Saga scope opens a combined table grouped by book and act.
 
 The `.base` file is yours to customize. Change its columns, filters, sorting, or views in Bases. Radial Timeline preserves those choices. When a book’s manuscript folder changes, or a book joins or leaves the saga, it updates only the folder filter it wrote, wherever you have moved it, provided you have not replaced that filter yourself.
 
@@ -28,7 +28,7 @@ The **+**, lens and **✱** buttons below it add a sketch, light the table’s r
 
 A `.base` file can hold several views, and **Saved views** in the Bases toolbar switches between them. Obsidian manages that list; **Table**, **Panels** and **Outline** change the layout of the Radial Timetable view itself. New files name their views **Radial Timetable**, **Spreadsheet**, **Not on the timeline**, **Act board** and **Status board**.
 
-If you delete the Radial Timetable view, open the Timetable from the timeline and the view comes back. If you changed the view and want a fresh one, run **Radial timeline: Timetable restore a Radial Timetable view**. Your other views, the Base filters and your notes stay in place either way; the file is reformatted and YAML comments in it are removed.
+If you delete the Radial Timetable view, open the Timetable from the timeline and the view comes back. If you changed the view and want a fresh one, run **Radial Timeline: Timetable restore a Radial Timetable view**. Your other views, the Base filters and your notes stay in place either way; the file is reformatted and YAML comments in it are removed.
 
 ## Read the rows
 
@@ -66,7 +66,7 @@ A new Timetable lists **When**, **Character**, **Place**, **Due**, and **Words**
 - **Fit to content:** right-click a column header and choose **Fit to content**, or **Fit every column**. Double-click a column’s resize handle to fit that column. Fitted widths stay between 48 and 300 px and are saved like a dragged width.
 - **Automatic fit:** a column you haven’t sized fits its header and cells while the table is open. It grows as you edit but shrinks only when the table reopens, and it isn’t saved to the `.base` file.
 - **Long text:** Synopsis, Summary, and Pending Edits keep their width and never fit automatically.
-- **Reset columns to recommended:** in the column header menu, or run **Radial timeline: Timetable reset columns to recommended**. After you confirm, that Timetable view gets the recommended columns for its scenes and loses its saved widths. Filters, sorts, grouping, and the file’s other views stay as they are.
+- **Reset columns to recommended:** in the column header menu, or run **Radial Timeline: Timetable reset columns to recommended**. After you confirm, that Timetable view gets the recommended columns for its scenes and loses its saved widths. Filters, sorts, grouping, and the file’s other views stay as they are.
 
 ### Time references within a scene
 
@@ -170,7 +170,7 @@ The layout and panel size are saved with the view. The image choices (**Image**,
 
 ## Book Designer
 
-Run **Radial timeline: Book Designer** or choose **Book Designer** in the Timetable toolbar. In an empty book, **Build a scene structure** opens [Scene Builder](Scene-Builder). Choose **Manuscript** to work in the current book or **Saga** to follow threads across books. The Outline documents tray stays hidden until you close Book Designer with the same toolbar button. Your attached documents stay in place. The standalone setup command is still available.
+Run **Radial Timeline: Book Designer** or choose **Book Designer** in the Timetable toolbar. In an empty book, **Build a scene structure** opens [Scene Builder](Scene-Builder). Choose **Manuscript** to work in the current book or **Saga** to follow threads across books. The Outline documents tray stays hidden until you close Book Designer with the same toolbar button. Your attached documents stay in place. The standalone setup command is still available.
 
 - Choose **Jot idea**, type a thought and press Enter. Keep typing to capture another idea. Escape closes the field and keeps unfinished text in the current view. Ideas are lines in `Radial Timeline/Book Designer/Ideas.md`. Leave the block ID at the end of each line intact. Choose **Develop idea** to give it a note. Check **Keep the idea for reuse** to try another version later.
 - Choose a note or select its row to inspect it. **Marker**, **Sketch** and **Scene** change the class of that note. Its draft, ID and filename stay in place. Use the act selector to change its act. Choosing another book previews a file move. Check the destination before confirming. A note that a passage marker relies on must stay in its original book.
@@ -273,7 +273,7 @@ Drop the text outside the lanes to make a sketch instead. Scenes drop onto branc
 
 ## Bring ideas from Canvas
 
-Open an Obsidian Canvas and select **Turn Canvas cards into scenes or sketches** in its title bar, or run **Radial timeline: Canvas convert cards to scenes or sketches**. You can also find the action in the active Canvas file’s menu. Choose the book, then what to **Create**. Each selected card becomes a note in the book folder; its text stays in the note body, and its Canvas card becomes a link to the same note. Its position and connections stay in place, and so does its color, except that a scene’s card takes its subplot’s timeline color. Cards you leave out stay on the Canvas as they are, and existing file cards are left alone. The first line suggests the note’s title.
+Open an Obsidian Canvas and select **Turn Canvas cards into scenes or sketches** in its title bar, or run **Radial Timeline: Canvas convert cards to scenes or sketches**. You can also find the action in the active Canvas file’s menu. Choose the book, then what to **Create**. Each selected card becomes a note in the book folder; its text stays in the note body, and its Canvas card becomes a link to the same note. Its position and connections stay in place, and so does its color, except that a scene’s card takes its subplot’s timeline color. Cards you leave out stay on the Canvas as they are, and existing file cards are left alone. The first line suggests the note’s title.
 
 **Scenes** suit a story you have mapped out. Each selected card becomes a numbered scene at the end of its act, with its subplot and the scene template, and the timeline opens.
 
@@ -317,7 +317,7 @@ Use **Promote to scene** on a sketch or a note with no Class. Review the propose
 
 A sketch placed after a scene is promoted into that spot, with a scene number that fits between its neighbors without renumbering them; when none fits, it is left as a sketch and says so. Promote placed sketches one at a time. **Open scene** in the finished dialog opens the new scene.
 
-You can also run **Radial timeline: Scene promote note** or use the file-explorer context menu, including a folder’s direct children or a multi-selection. Notes must be inside a registered book’s manuscript folder; notes outside every book are explained and skipped. The scene then appears on the wheel and in the Timetable.
+You can also run **Radial Timeline: Scene promote note** or use the file-explorer context menu, including a folder’s direct children or a multi-selection. Notes must be inside a registered book’s manuscript folder; notes outside every book are explained and skipped. The scene then appears on the wheel and in the Timetable.
 
 Sketches promoted together keep the order they have in the Timetable: each takes a scene number at the end of its act, and a sketch with no act joins Act 1. Whole numbers are used where they fit, and decimals in a narrower gap, so the scenes around them keep their numbers. A sketch that already has a number keeps it, and a note with no Class keeps its name.
 

@@ -97,13 +97,13 @@ describe('indexed wheel updates', () => {
         ];
         updateOpenScenes(svg, new Set([other]));
         query.mockClear();
-        expect(updateSceneFills(svg, plugin('narrative'), scenes)).toBe(true);
+        expect(updateSceneFills(svg, plugin('narrative'), scenes, 'narrative')).toBe(true);
         expect(copies.map(c => c.arc.getAttribute('fill'))).toEqual(['#111111', '#333333', '#eeeeee']);
         expect(copies[0].title.getAttribute('color')).toBe('var(--ert-color-white)');
         expect(copies[2].title.getAttribute('color')).toBe('var(--ert-color-near-black)');
         expect(label.getAttribute('fill')).toBe('#121212');
         expect(stage).toHaveBeenCalledWith('--rt-max-publish-stage-color', '#121212');
-        expect(updateSceneFills(svg, plugin('narrative'), scenes)).toBe(false);
+        expect(updateSceneFills(svg, plugin('narrative'), scenes, 'narrative')).toBe(false);
         for (const copy of copies) {
             expect(copy.group.querySelector).toHaveBeenCalledTimes(2);
             expect(copy.arc.setAttribute).toHaveBeenCalledTimes(1);

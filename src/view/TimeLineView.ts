@@ -3299,7 +3299,7 @@ export class RadialTimelineView extends ItemView {
                     // Handle visual-only scene YAML changes (status, due, publish stage)
                     if (changeResult.changeTypes.has(ChangeType.SCENE_VISUAL)) {
                         const scenes = this.sceneData || [];
-                        updated = this.rendererService.updateSceneFillsDOM(container, this.plugin, scenes) || updated;
+                        updated = this.rendererService.updateSceneFillsDOM(container, this.plugin, scenes, this.currentMode) || updated;
                         updated = this.rendererService.updateCenterGridDOM(container, scenes) || updated;
                         updated = this.rendererService.updateProgressAndTicks(container) || updated;
                     }
@@ -3636,7 +3636,7 @@ export class RadialTimelineView extends ItemView {
                 observer.observe(probe);
                 this.renderScope.register(() => observer.disconnect());
             }
-            const { svgString, maxStageColor: calculatedMaxStageColor } = renderer.renderTimeline(scenes, { doc, fontPx, runtime: this.narrativeState.runtime, alien: this.chronologueState.alien, compressedTime: this.compressedTime && this.currentMode === 'chronologue' });
+            const { svgString, maxStageColor: calculatedMaxStageColor } = renderer.renderTimeline(scenes, { doc, viewMode: this.currentMode, fontPx, runtime: this.narrativeState.runtime, alien: this.chronologueState.alien, compressedTime: this.compressedTime && this.currentMode === 'chronologue' });
 
             // Expose the dominant publish-stage colour to CSS so rules can use var(--rt-max-publish-stage-color)
             if (calculatedMaxStageColor) {

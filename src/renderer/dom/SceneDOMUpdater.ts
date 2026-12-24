@@ -18,13 +18,14 @@ import { wheelIndex } from './SceneDOMIndex';
 export function updateSceneFills(
     svg: SVGSVGElement,
     plugin: PluginRendererFacade,
-    scenes: TimelineItem[]
+    scenes: TimelineItem[],
+    viewMode: string
 ): boolean {
     try {
         const publishStageColors = plugin.settings.publishStageColors || {};
         const currentMode = plugin.settings.currentMode || 'narrative';
         const forceSubplotFillColors = currentMode === 'narrative' || currentMode === 'chronologue';
-        const pulseHeatmap = isPulseHeatmapOn(plugin.settings);
+        const pulseHeatmap = isPulseHeatmapOn(viewMode, plugin.settings);
         const missingWhen = new Map<string, boolean>();
         
         const titleInk = createSceneTitleInk(svg.ownerDocument, currentMode);

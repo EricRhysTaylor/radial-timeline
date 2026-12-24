@@ -22,9 +22,13 @@ export const PULSE_GRADE_FILLS: Record<PulseGrade, string> = {
 };
 export const PULSE_UNGRADED_FILL = `var(--rt-grade-none-color, ${PULSE_GRADE_HEX.None})`;
 
-/** The heatmap is a Narrative-mode view, saved in the plugin's settings. */
-export function isPulseHeatmapOn(settings: { currentMode?: string; pulseHeatmap?: boolean }): boolean {
-    return (settings.currentMode || 'narrative') === 'narrative' && settings.pulseHeatmap === true;
+/**
+ * The heatmap is a Narrative-mode view, saved in the plugin's settings. `mode` is
+ * the mode of the timeline being drawn: with two open, `settings.currentMode` is
+ * whichever was chosen last.
+ */
+export function isPulseHeatmapOn(mode: string, settings: { pulseHeatmap?: boolean }): boolean {
+    return mode === 'narrative' && settings.pulseHeatmap === true;
 }
 
 export function getFillForScene(

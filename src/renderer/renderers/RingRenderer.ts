@@ -32,6 +32,8 @@ import { getMainPlotName } from '../../utils/mainPlot';
 
 export interface RingRenderContext {
     plugin: PluginRendererFacade;
+    /** The mode of the timeline being drawn. */
+    viewMode: string;
     document?: Document;
     compressedTime?: boolean;
     scenes: TimelineItem[];
@@ -103,7 +105,7 @@ export function renderRings(ctx: RingRenderContext): string {
     // Check if we need to force subplot fill colors
     const currentMode = plugin.settings.currentMode || 'narrative';
     const forceSubplotFillColors = currentMode === 'narrative' || currentMode === 'chronologue';
-    const pulseHeatmap = isPulseHeatmapOn(plugin.settings);
+    const pulseHeatmap = isPulseHeatmapOn(ctx.viewMode, plugin.settings);
     const isSagaScope = getTimelineScope(plugin.settings) === 'saga';
     const isSequenceAlignment = usesSequenceAlignment(plugin);
 

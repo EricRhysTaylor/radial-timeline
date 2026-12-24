@@ -233,6 +233,7 @@ export interface PluginRendererFacade {
         discontinuityThreshold?: string;
         showCharacterLanes?: boolean;
         runtimeContentType?: 'novel' | 'screenplay';
+        pulseHeatmap?: boolean;
         currentMode?: string;
         sortByWhenDate?: boolean;
         subplotAlignment?: 'fill' | 'sequence';

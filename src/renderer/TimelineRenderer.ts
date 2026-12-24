@@ -226,7 +226,7 @@ function calculateTargetTickEnhancedData(
 export function createTimelineSVG(
     plugin: PluginRendererFacade,
     scenes: TimelineItem[],
-    options: { /** The window the timeline is in, which its colors and fonts are read from. */ doc: Document; fontPx?: number; aprNeedsRefresh?: boolean; runtimeModeActive?: boolean; alienModeActive?: boolean; compressedTime?: boolean; pendingNoteMigrations?: PendingNoteMigrations }
+    options: { /** The window the timeline is in, which its colors and fonts are read from. */ doc: Document; /** The mode of the timeline being drawn. */ viewMode: string; fontPx?: number; aprNeedsRefresh?: boolean; runtimeModeActive?: boolean; alienModeActive?: boolean; compressedTime?: boolean; pendingNoteMigrations?: PendingNoteMigrations }
 ): { svgString: string; maxStageColor: string } {
     const stopTotalPerf = startPerfSegment(plugin, 'timeline.total');
     const size = SVG_SIZE;
@@ -557,6 +557,7 @@ export function createTimelineSVG(
     const referenceElements: string[] = [];
     const ringRenderContext: RingRenderContext = {
         document: options.doc,
+        viewMode: options.viewMode,
         plugin,
         scenes,
         actsToRender,

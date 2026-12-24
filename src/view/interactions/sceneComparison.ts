@@ -88,7 +88,9 @@ export function removeSceneHighlights(svg: SVGSVGElement): void {
 export function updateSceneSelection(svg: SVGSVGElement, selectedScenes: TimelineItem[], lookup: SceneNumberLookup): void {
     const selectedPaths = new Set(selectedScenes.map(s => s.path ? encodeURIComponent(s.path) : '').filter(p => p));
 
-    svg.querySelectorAll('.rt-scene-group[data-item-type="Scene"]').forEach(group => {
+    // Only the previous endpoints can be locked. The current hover can
+    // be on a subplot copy of a newly selected endpoint.
+    svg.querySelectorAll('.rt-scene-group:is(.rt-shift-locked, .rt-shift-hover)').forEach(group => {
         group.classList.remove('rt-shift-locked');
         const path = group.querySelector('.rt-scene-path');
         if (path) {
@@ -177,7 +179,7 @@ export function drawComparisonArc(svg: SVGSVGElement, arc: ComparisonArc): void 
         arc.layer.appendChild(arcGroup);
         arc.layer.appendChild(labelGroup);
         // Move the layer to the end of its parent so it renders on top.
-        arc.layer.parentElement?.appendChild(arc.layer);
+        if (arc.layer.nextElementSibling) arc.layer.parentElement?.appendChild(arc.layer);
     } else {
         svg.appendChild(arcGroup);
         svg.appendChild(labelGroup);

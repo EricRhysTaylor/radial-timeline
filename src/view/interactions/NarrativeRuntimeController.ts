@@ -103,6 +103,9 @@ function setupRuntimeSelection(view: RadialTimelineView, svg: SVGSVGElement): vo
     const sliceIndexByPath = new Map(slices.flatMap((slice, index): Array<[string, number]> => (slice.path ? [[slice.path, index]] : [])));
     const runtimes = slices.map(slice => (slice.seconds > 0 ? slice.seconds : null));
     const layer = svg.querySelector('.rt-runtime-overlay');
+    // Keep the duration arcs and wheel mounted while the comparison
+    // comes and goes. Only these two small groups change on selection.
+    const comparison = layer?.appendChild(svg.ownerDocument.win.createSvg('g')) ?? null;
     let selected: TimelineItem[] = [];
 
     // Both a subplot and All Scenes resolve to the same narrative time.
@@ -127,10 +130,15 @@ function setupRuntimeSelection(view: RadialTimelineView, svg: SVGSVGElement): vo
     const isLocked = (encodedPath: string) => selected.some(scene => scene.path && encodeURIComponent(scene.path) === encodedPath);
 
     const showRuntimeBetween = () => {
-        removeComparisonArc(svg);
-        if (selected.length !== 2) return;
+        if (selected.length !== 2) {
+            removeComparisonArc(svg);
+            return;
+        }
         const indices = selected.map(scene => sliceIndexByPath.get(encodeURIComponent(scene.path ?? '')));
-        if (indices[0] === undefined || indices[1] === undefined) return;
+        if (indices[0] === undefined || indices[1] === undefined) {
+            removeComparisonArc(svg);
+            return;
+        }
         const first = slices[Math.min(indices[0], indices[1])];
         const last = slices[Math.max(indices[0], indices[1])];
         drawComparisonArc(svg, {
@@ -138,7 +146,7 @@ function setupRuntimeSelection(view: RadialTimelineView, svg: SVGSVGElement): vo
             endAngle: last.endAngle,
             markerAngles: [first.startAngle, last.endAngle],
             label: formatRuntimeValue(inclusiveRuntimeBetween(runtimes, indices[0], indices[1])),
-            layer
+            layer: comparison
         });
     };
 
@@ -146,7 +154,6 @@ function setupRuntimeSelection(view: RadialTimelineView, svg: SVGSVGElement): vo
         const group = (e.target as Element).closest('.rt-scene-group[data-item-type="Scene"]');
         if (!group) return;
         e.stopImmediatePropagation();
-        svg.classList.add('rt-shift-scene-hover');
         const encodedPath = group.getAttribute('data-path');
         const id = sceneIdOfGroup(group);
         showDuration(encodedPath, id);
@@ -159,7 +166,6 @@ function setupRuntimeSelection(view: RadialTimelineView, svg: SVGSVGElement): vo
         const group = (e.target as Element).closest('.rt-scene-group[data-item-type="Scene"]');
         if (!group) return;
         e.stopImmediatePropagation();
-        svg.classList.remove('rt-shift-scene-hover');
         showDuration(null);
         const encodedPath = group.getAttribute('data-path');
         if (!encodedPath || isLocked(encodedPath)) return;

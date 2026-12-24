@@ -1255,9 +1255,13 @@ a.ert-pending-source:hover {
     width: 100%;
 }
 
-/* The dense calendar paints one muted layer beneath the visible badges. */
+/* A dense wheel paints one muted layer beneath the visible badges. */
 .ert-hover-hidden {
   display: none;
+}
+.radial-timeline-svg.ert-shaded-wheel .ert-hover-spoke {
+  stroke: var(--ert-color-white);
+  opacity: 0.35;
 }
 .ert-hover-marks {
   opacity: 0.25;
@@ -1265,17 +1269,27 @@ a.ert-pending-source:hover {
 .ert-preview-muted:not(.ert-number-in-lens, .ert-hover-focus) {
   opacity: 0.13;
 }
-.radial-timeline-svg[data-mode="chronologue"][data-ert-density="overview"] .ert-quiet-number[data-outer-ring="true"]:is(.ert-hover-badge, .ert-number-in-lens, .ert-hover-focus) {
+.radial-timeline-svg.ert-shaded-wheel[data-ert-density] .ert-quiet-number[data-outer-ring="true"]:is(.ert-hover-badge, .ert-number-in-lens, .ert-hover-focus) {
   translate: none;
 }
-.radial-timeline-svg[data-mode="chronologue"][data-ert-density="overview"] .ert-quiet-number:is(.ert-hover-badge, .ert-number-in-lens):not(.ert-hover-focus) > rect {
+.radial-timeline-svg.ert-shaded-wheel[data-ert-density] .ert-quiet-number:is(.ert-hover-badge, .ert-number-in-lens):not(.ert-hover-focus) > rect {
   fill: var(--background-modifier-border);
   stroke: none;
 }
-.radial-timeline-svg[data-mode="chronologue"][data-ert-density="overview"] .ert-quiet-number:is(.ert-hover-badge, .ert-number-in-lens):not(.ert-hover-focus) > text {
+.radial-timeline-svg.ert-shaded-wheel[data-ert-density] .ert-quiet-number:is(.ert-hover-badge, .ert-number-in-lens):not(.ert-hover-focus) > text {
   fill: var(--text-muted);
 }
-.radial-timeline-svg[data-mode="chronologue"] .ert-quiet-title.ert-hover-bold {
+.radial-timeline-svg .ert-hover-neighbor[data-ert-detail] {
+  --ert-scene-title-fill: var(--text-muted);
+}
+.radial-timeline-svg .ert-hover-neighbor[data-ert-detail] > path:not([fill="none"]) {
+  fill: var(--background-secondary);
+  stroke: var(--background-modifier-border);
+}
+.radial-timeline-svg .ert-hover-neighbor[data-ert-detail] > text {
+  stroke: none;
+}
+.radial-timeline-svg .ert-hover-bold {
   font-weight: var(--font-bold);
 }
 .radial-timeline-svg[data-mode="chronologue"] .ert-quiet-title[data-ert-preview-side="lens"]:not(.ert-hover-title) {

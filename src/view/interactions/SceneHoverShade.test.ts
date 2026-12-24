@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ChronologueShade } from './ChronologueShade';
+import { SceneHoverShade } from './SceneHoverShade';
 
 // Only the SVG operations used by the shade. Use the real scene index so
 // both drawings of a note must resolve to the same path.
@@ -13,6 +13,7 @@ function node(attrs: Record<string, string> = {}) {
             remove: (...names: string[]) => names.forEach(name => classes.delete(name)),
             toggle: (name: string, on: boolean) => on ? classes.add(name) : classes.delete(name)
         },
+        hasAttribute: (key: string) => key in attrs,
         getAttribute: (key: string) => attrs[key] ?? null,
         setAttribute: (key: string, value: string) => { attrs[key] = value; },
         removeAttribute: (key: string) => { delete attrs[key]; },
@@ -27,18 +28,22 @@ function wheel(mode = 'chronologue', density = 'overview', gaps = false) {
     const markers = { before: (layer: ReturnType<typeof node>) => layers.push(layer) };
     const cells = ['a', 'a', 'b', 'b'].map((path, i) => {
         const arc = { ...node({ d: 'wedge' + i }), id: 'arc' + i };
+        const title = node();
         const group = {
             ...node({ 'data-path': path, 'data-inner-r': '200', 'data-outer-r': '750' }),
-            querySelector: (sel: string) => sel === '.rt-scene-path' ? arc : null
+            querySelector: (sel: string) => sel === '.rt-scene-path' ? arc : sel === '.rt-scene-title' ? title : null
         };
-        const badge = node({ 'data-ert-preview-side': i < 2 ? 'left' : 'right' });
+        const badge = {
+            ...node({ 'data-ert-preview-side': i < 2 ? 'left' : 'right', 'data-outer-ring': 'true', 'data-start-angle': String(i) }),
+            firstElementChild: node({ width: '30', height: '18' })
+        };
         const square = { ...node({ 'data-scene-id': arc.id }), parentElement: badge };
-        return { arc, group, badge, square };
+        return { arc, title, group, badge, square };
     });
     const svg = {
         ...node({ 'data-mode': mode, 'data-ert-density': density }),
         ownerDocument: { win: { createSvg: (_tag: string, options: { attr: Record<string, string> }) => node(options.attr) } },
-        querySelector: (sel: string) => sel === '#timeline-root' ? root : sel.includes('ert-reference-markers') ? markers :
+        querySelector: (sel: string) => sel === '#timeline-root' ? root : (sel.includes('ert-reference-markers') || sel.includes('subplot-labels-fixed')) ? markers :
             sel.includes('rt-void-cell') && gaps ? node() : null,
         querySelectorAll: (sel: string) => {
             if (sel === '.rt-scene-group[data-path]') return cells.map(c => c.group);
@@ -47,16 +52,61 @@ function wheel(mode = 'chronologue', density = 'overview', gaps = false) {
             return [];
         }
     } as unknown as SVGSVGElement; // SAFE: stub of a single mounted wheel
-    const shade = ChronologueShade.create(svg);
+    const shade = SceneHoverShade.create(svg);
     const group = (i: number) => cells[i].group as unknown as Element;
     return { layers, root, cells, shade, group, rail, label };
 }
 
-describe('Chronologue overview shading', () => {
+describe('Dense scene hover shading', () => {
     it('uses the regular shading for other layouts and incomplete rings', () => {
-        expect(wheel('narrative').shade).toBeUndefined();
+        expect(wheel('gossamer').shade).toBeUndefined();
+        expect(wheel('progress', 'compact', true).shade).toBeUndefined();
+        expect(wheel('narrative', 'overview', true).shade).toBeUndefined();
+        expect(wheel('narrative', 'compact').shade).toBeUndefined();
         expect(wheel('chronologue', 'compact').shade).toBeUndefined();
         expect(wheel('chronologue', 'overview', true).shade).toBeUndefined();
+    });
+
+    it.each(['narrative', 'progress'])('keeps inline titles and spokes visible in %s', mode => {
+        const { shade, group, cells, root, layers } = wheel(mode, mode === 'progress' ? 'compact' : 'overview');
+        expect(shade).toBeDefined();
+        const base = layers[0].children[1] as ReturnType<typeof node>;
+        expect(root.children).toHaveLength(0); // No calendar shade over the chapter markers.
+        shade!.select(group(0), false);
+        shade!.setLensMember(group(0), true);
+        shade!.setLensMember(group(2), true);
+        shade!.draw(group(0), undefined, new Map());
+        expect(base.attrs.d.match(/wedge\d/g)).toEqual(['wedge0', 'wedge1', 'wedge2']);
+        expect(cells[0].title.classList.contains('rt-selected')).toBe(true);
+        expect(cells[2].group.classList.contains('ert-hover-neighbor')).toBe(true);
+        shade!.select(group(2), true);
+        shade!.draw(group(2), 'a', new Map());
+        expect(cells[2].title.classList.contains('ert-hover-bold')).toBe(true);
+        expect(cells[2].group.classList.contains('ert-hover-neighbor')).toBe(false);
+        expect(cells[0].group.classList.contains('ert-hover-neighbor')).toBe(false);
+        expect(base.attrs.d.match(/wedge\d/g)).toHaveLength(4);
+        shade!.draw(group(2), undefined, new Map());
+        expect(cells[0].group.classList.contains('ert-hover-neighbor')).toBe(true);
+        shade!.clear();
+        expect(cells[0].group.classList.contains('ert-hover-neighbor')).toBe(false);
+        expect(cells[2].title.classList.contains('rt-selected')).toBe(false);
+    });
+
+    it('clears a collision at the leading edge, including across the seam, and restores the badge', () => {
+        const { shade, group, cells } = wheel('narrative');
+        const first = cells[2].badge;
+        const resting = cells[0].badge;
+        shade!.select(group(2), false);
+        first.classList.add('ert-number-in-lens');
+        const reserve = (angle: number) => shade!.reserveBadgeSpace(first as unknown as Element, angle, 700);
+        reserve(2 * Math.PI - 0.01);
+        expect(resting.classList.contains('ert-hover-hidden')).toBe(true);
+        expect(first.classList.contains('ert-hover-hidden')).toBe(false);
+        reserve(0.1);
+        expect(resting.classList.contains('ert-hover-hidden')).toBe(false);
+        reserve(0);
+        shade!.clear();
+        expect(resting.classList.contains('ert-hover-hidden')).toBe(false);
     });
 
     it('follows the lens on both rings and restores every layer on exit and re-entry', () => {

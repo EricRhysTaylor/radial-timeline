@@ -24,7 +24,7 @@ import {
 } from './SceneTitleExpansion';
 import { applySceneTitleGeometry } from '../../renderer/dom/SceneTitleOrientation';
 import { SCENE_TITLE_INSET } from '../../renderer/layout/LayoutConstants';
-import { ChronologueShade } from './ChronologueShade';
+import { SceneHoverShade } from './SceneHoverShade';
 import { setWheelDensity } from './WheelDensity';
 import { canGrowWindow, lensWidth, needsLens, openLens, withinLens, type SceneLens } from './SceneLens';
 import { beatStagePaths, type RingItem } from './beatStage';
@@ -69,7 +69,7 @@ export class SceneInteractionManager {
     private originalSquareTransforms = new Map<string, string>();
     private originalMarkTransforms = new Map<Element, string>();
 
-    readonly shade?: ChronologueShade;
+    readonly shade?: SceneHoverShade;
     /** Everything a hover can mute. The wheel's scene layers never change under one manager. */
     private muteTargets?: Element[];
     /** A hovered scene is lit, so the next one only swaps what differs. */
@@ -114,7 +114,7 @@ export class SceneInteractionManager {
         // With the wheel's first drawing, so the first hover has no new group to restyle the wheel for.
         setWheelDensity(svg, this.totalSegments);
         this.prepareOutline();
-        this.shade = ChronologueShade.create(svg);
+        this.shade = SceneHoverShade.create(svg);
         if (this.shade) {
             const preview = this.shade.preview.bind(this.shade);
             view.sceneDetails.onPreviewChange = preview;
@@ -883,6 +883,11 @@ export class SceneInteractionManager {
             }
             if (slice) this.placeSlice(member, slice.startAngle, slice.endAngle);
         });
+        const first = next.slices[0];
+        if (this.shade && first) {
+            const square = this.squareGroup(groups[first.index]);
+            if (square) this.shade.reserveBadgeSpace(square, first.startAngle, (innerRadius + outerRadius) / 2);
+        }
         if (driven && next.displacedBy !== undefined) this.anchorPointer(group, groups[next.displacedBy]);
     }
 
@@ -936,7 +941,7 @@ export class SceneInteractionManager {
     private prepareLensMember(member: Element, drawn: boolean, numbered: boolean): void {
         const square = this.squareGroup(member);
         const mark = this.sceneMark(member);
-        // Most covered cells in a dense calendar are already invisible.
+        // Most covered cells in a dense wheel are already invisible.
         // Leave hidden SVG title copies, grade marks and badges alone so
         // folding the lens doesn't rebuild hundreds of text layouts.
         if (!this.shade || mark?.classList.contains('ert-mark-missing-when')) this.setForLens(mark, 'display', 'none');
@@ -952,6 +957,7 @@ export class SceneInteractionManager {
             return;
         }
         if (numbered) {
+            this.shade?.setLensMember(member, true);
             // A neighbour can cross onto the dimmed half of the wheel.
             this.setForLens(member, 'data-ert-preview-side', 'lens');
             this.setForLens(square, 'data-ert-preview-side', 'lens');
@@ -971,6 +977,7 @@ export class SceneInteractionManager {
     }
 
     private restoreLensMember(member: Element): void {
+        this.shade?.setLensMember(member, false);
         setDisplayedCenter(member);
         const square = this.squareGroup(member);
         if (square?.classList.contains('ert-number-in-lens')) {
@@ -988,6 +995,7 @@ export class SceneInteractionManager {
     }
 
     private closeLens(): void {
+        this.shade?.clearBadgeOverlap();
         this.clearPointerAnchor();
         if (!this.lenses.size) return;
         for (const [stretch, lens] of this.lenses) {

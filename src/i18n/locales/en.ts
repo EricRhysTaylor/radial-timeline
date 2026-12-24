@@ -5711,6 +5711,7 @@ export const en = {
         main: {
             adoptedBeats: 'Adopted "{{name}}" beats from your manuscript.',
             sagaNeedsTwoBooks: 'Add at least two books in Book Manager to use Saga Timeline.',
+            largeTextGone: 'The Large text size is gone. Radial Timeline now follows Obsidian\'s font size. To make text bigger, open Obsidian\'s Settings → Appearance → Font size.',
             sceneIdsAdded: '🔑 Scene IDs added to {{scenes}}. No action required.',
             sceneCopyNewId: '“{{note}}” is a copy of “{{original}}”, so it now has its own ID.',
             sceneCopyNewIdFailed: '“{{note}}” is a copy of “{{original}}” and still has its ID. Change the ID property in the copy.',

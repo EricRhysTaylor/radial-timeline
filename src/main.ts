@@ -76,6 +76,7 @@ import { asStored, mergeSettings, sameRunningSession, savedByOf } from './settin
 import { sameHeld, SettingsFileHistory } from './settings/settingsFileHistory';
 import { DEFAULT_SETTINGS } from './settings/defaults';
 import { normalizeReadability } from './utils/readability';
+import { owesLargeTextNotice } from './settings/largeTextNotice';
 import { migrateSceneTemplates } from './utils/yamlTemplateNormalize';
 import { LEGACY_KEY_FIELDS, LOCAL_KEY_SERVER_FIELD, localKeyOf, migrateAiSettings, stripLegacyAiSettings } from './ai/settings/migrateAiSettings';
 import { validateAiSettings } from './ai/settings/validateAiSettings';
@@ -1636,10 +1637,33 @@ export default class RadialTimelinePlugin extends Plugin {
             legacyKeysStripped = true;
         }
 
+        const largeTextSettled = !fromSync && await this.settleLargeTextNotice(loadedSettings);
+
         if (!fromSync) this.rememberAsLoaded(this.lastPersistedJson);
-        if (!fromSync && (sceneTemplatesMigrated || freshInstallSeeded || gossamerRunFilterMigrated || aiSettingsMigrated || exportFolderMigrated || legacyKeysStripped || backdropTemplateMigrated || beatTemplateMigrated || pandocLayoutsMigrated || bundledPandocLayoutsRegistered || publishingModelMigrated || pandocLayoutReferenceMigrated || booksMigrated || canvasSubplotMemoryMigrated || timelineScopeMigrated || planetarySelectionMigrated || modeMigrated || stageTargetsMigrated || narrationDefaultsMigrated || contentLoggingReset || timeZoneTemplateAdded || deskLampsKeptOff)) {
+        if (!fromSync && (sceneTemplatesMigrated || freshInstallSeeded || gossamerRunFilterMigrated || aiSettingsMigrated || exportFolderMigrated || legacyKeysStripped || backdropTemplateMigrated || beatTemplateMigrated || pandocLayoutsMigrated || bundledPandocLayoutsRegistered || publishingModelMigrated || pandocLayoutReferenceMigrated || booksMigrated || canvasSubplotMemoryMigrated || timelineScopeMigrated || planetarySelectionMigrated || modeMigrated || stageTargetsMigrated || narrationDefaultsMigrated || contentLoggingReset || timeZoneTemplateAdded || deskLampsKeptOff || largeTextSettled)) {
             await this.saveSettings();
         }
+    }
+
+    /**
+     * Tell an author who had the Large text size, once, that it is gone. The
+     * record goes in data.json, so Sync carries it and another computer stays
+     * quiet. Returns whether there is something new to save.
+     */
+    private async settleLargeTextNotice(saved: Record<string, unknown>): Promise<boolean> {
+        if (this.settingsHold !== null) return false;
+        let owed: boolean | null;
+        try {
+            owed = await owesLargeTextNotice(saved, this.snapshotFiles());
+        } catch (error) {
+            // A settings copy couldn't be read, as while Sync is writing it: the next launch looks again.
+            console.warn('[Radial Timeline] Could not check the settings copies for the Large text size:', error);
+            return false;
+        }
+        if (owed === null) return false;
+        this.settings.largeTextNoticeSettled = true;
+        if (owed) new Notice(t('ui.main.largeTextGone'), 0);
+        return true;
     }
 
     /** True while saving is held: data.json was unreadable, or is missing from a vault that has used Radial Timeline. */

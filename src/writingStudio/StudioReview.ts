@@ -252,10 +252,8 @@ export class StudioReview extends Component {
                 const id = this.attaching;
                 this.dismiss();
                 if (!this.validScene(scene)) return;
-                void this.update(marks => {
-                    const mark = marks.find(m => m.id === id);
-                    if (mark && !mark.receipt) Object.assign(mark, anchor, { position, sceneId: scene.sceneId, path: scene.path });
-                }).then(() => { this.attaching = ''; }).catch(report);
+                void this.reattach(id, { ...anchor, position, sceneId: scene.sceneId, path: scene.path })
+                    .then(() => { this.attaching = ''; }).catch(report);
             }, true);
         } else {
             for (const [kind, icon] of [['comment', 'message-square'], ['question', 'circle-help'], ['edit', 'pencil'], ['reference', 'bookmark']] as const) {
@@ -318,6 +316,15 @@ export class StudioReview extends Component {
         if (this.sending) throw new Error(label('busy'));
         await this.store.change(pass => edit(pass.marks));
         this.host.refresh();
+    }
+
+    /** Move a note to the passage just selected. Says so when the note was removed, sent or left behind in another pass meanwhile. */
+    private async reattach(id: string, place: Partial<ReviewMark>) {
+        await this.update(marks => {
+            const mark = marks.find(m => m.id === id);
+            if (!mark || mark.receipt) throw new Error(label('conflict'));
+            Object.assign(mark, place);
+        });
     }
 
     private focus(mark: ReviewMark, panel = false) {

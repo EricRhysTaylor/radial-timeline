@@ -28,6 +28,8 @@ export class ReviewStore {
     private busy = false;
     /** The pass this window made up before any file existed; another window may have written the file first. */
     private unsavedPass?: string;
+    /** Receipts Editorialist gave that are not in the file yet. Every read shows them, and the next write saves them. */
+    private unsavedReceipts: Array<{ owner: string; receipt: NonNullable<ReviewMark['receipt']>; sent: StudioItem[] }> = [];
     readonly path: string;
     /** Called after the store reread the file because another window or Sync changed it. */
     onReload?: () => void;
@@ -60,6 +62,7 @@ export class ReviewStore {
 
     private apply(raw: string) {
         this.data = readReviewBook(raw, this.id);
+        this.applyReceipts(this.data);
         this.raw = raw;
     }
 
@@ -86,32 +89,52 @@ export class ReviewStore {
 
     /**
      * Record that Editorialist received these marks. A refused write is read again
-     * and retried once, because leaving the receipt unset would offer the marks again.
+     * and retried once. If that fails too, the receipt is kept and the next write
+     * saves it, because leaving it unset would offer the marks again.
      * Only a mark that still has no receipt and still says what was sent is linked.
      * Returns how many marks were linked.
      */
     async linkReceipts(owner: string, receipt: NonNullable<ReviewMark['receipt']>, sent: StudioItem[]): Promise<number> {
         let linked = 0;
         const edit = (_: ReviewPass, book: ReviewBook) => {
-            linked = 0;
             const pass = book.passes.find(p => p.id === owner);
             if (!pass) throw new Error(label('passGone'));
-            for (const m of pass.marks) {
-                const item = sent.find(s => s.id === m.id);
-                // The sent quote may be the scene's Markdown for the same words, so the
-                // note and the proposed wording are what show another window's edit.
-                if (!item || m.receipt || m.note !== item.note || (m.replacement ?? '') !== (item.replacement ?? '')) continue;
-                m.receipt = receipt;
-                if (item.quote !== m.quote) m.sourceQuote = item.quote;
-                linked++;
-            }
+            linked = this.link(pass, receipt, sent);
         };
-        try { await this.change(edit); }
-        catch (error) {
-            if (!(error instanceof ReviewConflict)) throw error;
-            await this.change(edit);
+        try {
+            try { await this.change(edit); }
+            catch (error) {
+                if (!(error instanceof ReviewConflict)) throw error;
+                await this.change(edit);
+            }
+        } catch (error) {
+            this.unsavedReceipts.push({ owner, receipt, sent });
+            if (this.data) this.applyReceipts(this.data);
+            throw error;
         }
         return linked;
+    }
+
+    private link(pass: ReviewPass, receipt: NonNullable<ReviewMark['receipt']>, sent: StudioItem[]): number {
+        let linked = 0;
+        for (const m of pass.marks) {
+            const item = sent.find(s => s.id === m.id);
+            // The sent quote may be the scene's Markdown for the same words, so the
+            // note and the proposed wording are what show another window's edit.
+            if (!item || m.receipt || m.note !== item.note || (m.replacement ?? '') !== (item.replacement ?? '')) continue;
+            m.receipt = receipt;
+            if (item.quote !== m.quote) m.sourceQuote = item.quote;
+            linked++;
+        }
+        return linked;
+    }
+
+    /** Put the receipts still waiting for a write on their marks. */
+    private applyReceipts(book: ReviewBook) {
+        for (const { owner, receipt, sent } of this.unsavedReceipts) {
+            const pass = book.passes.find(p => p.id === owner);
+            if (pass) this.link(pass, receipt, sent);
+        }
     }
 
     async setFinished(owner: string, finished: boolean) {
@@ -145,7 +168,6 @@ export class ReviewStore {
                 pass.marks.push(next);
             } else if (i < 0) pass.marks.push(next);
             else pass.marks[i] = next;
-            book.current = pass.id;
         });
     }
 
@@ -175,6 +197,8 @@ export class ReviewStore {
             } else throw new ReviewConflict();
             this.raw = content;
             this.data = next;
+            // `next` started from `this.data`, which already carried them.
+            this.unsavedReceipts = [];
         } catch (error) {
             if (error instanceof ReviewConflict) reloaded = await this.reread();
             throw error;

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { type App, TFile } from 'obsidian';
 import { numberPass, firstRevision, readReviewBook, summarizePass, type ReviewMark, type StudioBridge } from './reviewModel';
 import { ReviewConflict, ReviewStore } from './reviewStore';
+import { StudioReview } from './StudioReview';
 
 const mark: ReviewMark = {
     id: 'one', sceneId: 'scene1', path: 'One.md', kind: 'edit', quote: 'Wait.',
@@ -17,10 +18,12 @@ function fixture() {
         { id: 'later', title: 'Later', author: 'Author', marks: [] },
     ] });
     const app = { vault: {
-        getFileByPath: () => file, getAbstractFileByPath: () => file, read: async () => raw,
+        getFileByPath: () => file, getAbstractFileByPath: () => file,
+        read: async () => { if (unreadable) throw new Error('Unreadable'); return raw; },
         process: async (_file: TFile, edit: (current: string) => string) => { raw = edit(raw); },
     } } as unknown as App;
-    return { store: () => new ReviewStore(app, 'book'), raw: () => raw };
+    let unreadable = false;
+    return { store: () => new ReviewStore(app, 'book'), raw: () => raw, unreadable: (on: boolean) => { unreadable = on; } };
 }
 
 describe('Finishing a review pass', () => {
@@ -123,6 +126,47 @@ describe('A review file changed by another window or Sync', () => {
         await other.saveMark('first', mark, { ...mark, replacement: 'Halt.' }, false);
         expect(await here.linkReceipts('first', { type: 'batch', key: 'batch1' }, [item])).toBe(0);
         expect(readReviewBook(vault.raw(), 'book').passes[0].marks[0].receipt).toBeUndefined();
+    });
+    it('keeps the receipt when the file could not be read again, and saves it with the next change', async () => {
+        const { vault, here } = await twoWindows();
+        vault.unreadable(true);
+        await expect(here.linkReceipts('first', { type: 'batch', key: 'batch1' }, [item])).rejects.toThrow();
+        expect(summarizePass(here.pass!.marks).unsent).toEqual([]);
+        vault.unreadable(false);
+        // The other window's note arrives; the sent one is still not offered again.
+        await here.reloadIfChanged();
+        expect(summarizePass(here.pass!.marks).unsent.map(m => m.id)).toEqual(['theirs']);
+        await here.setFinished('first', true);
+        const saved = readReviewBook(vault.raw(), 'book').passes[0];
+        expect(saved.marks.find(m => m.id === 'one')?.receipt).toEqual({ type: 'batch', key: 'batch1' });
+        expect(saved.marks.map(m => m.id)).toEqual(['one', 'theirs']);
+    });
+    it('saves a note in its own pass without moving the other windows back to it', async () => {
+        const vault = fixture();
+        const here = vault.store();
+        await here.load();
+        const other = vault.store();
+        await other.load();
+        await other.change((_, book) => { book.current = 'later'; });
+        // The note was begun in the first pass before the other window moved on.
+        await here.saveMark('first', undefined, { ...mark, id: 'mine' }, true);
+        const saved = readReviewBook(vault.raw(), 'book');
+        expect(saved.passes[0].marks.map(m => m.id)).toEqual(['one', 'mine']);
+        expect(saved.current).toBe('later');
+    });
+    it('says so when the note being reattached is gone or was sent meanwhile', async () => {
+        const vault = fixture();
+        const store = vault.store();
+        await store.load();
+        const review = Object.assign(Object.create(StudioReview.prototype) as object, { store, sending: false, host: { refresh: vi.fn() } }) as unknown as {
+            reattach(id: string, place: Partial<ReviewMark>): Promise<void>;
+        }; // SAFE: the real move with only the store and the redraw it calls
+        await review.reattach('one', { quote: 'Go.' });
+        expect(store.pass?.marks[0].quote).toBe('Go.');
+        await expect(review.reattach('removed', { quote: 'No.' })).rejects.toThrow('changed elsewhere');
+        await store.change(pass => { pass.marks[0].receipt = { type: 'batch', key: 'batch1' }; });
+        await expect(review.reattach('one', { quote: 'No.' })).rejects.toThrow('changed elsewhere');
+        expect(store.pass?.marks[0].quote).toBe('Go.');
     });
     it('reads the file again when it changes on disk, and not after its own write', async () => {
         const { here } = await twoWindows();

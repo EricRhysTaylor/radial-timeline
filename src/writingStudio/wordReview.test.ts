@@ -6,7 +6,19 @@ import { runPandocOnContent } from '../utils/exportFormats';
 import type { ReviewMark } from './reviewModel';
 import type { StudioBook } from './studioModel';
 import { addWordNotes } from './wordNotes';
-import { writeCopy } from './wordReview';
+import { openWithDeviceApp } from '../utils/obsidianInternals';
+import { notices } from '../../tests/mocks/fakeDom';
+import { t } from '../i18n';
+import { offerToWord, writeCopy } from './wordReview';
+
+vi.mock('../../tests/mocks/obsidian', async original => {
+    const dom = await import('../../tests/mocks/fakeDom');
+    return { ...await original(), Notice: dom.FakeNotice };
+});
+vi.mock('../utils/obsidianInternals', async importOriginal => ({
+    ...await importOriginal<typeof import('../utils/obsidianInternals')>(),
+    openWithDeviceApp: vi.fn(),
+}));
 
 vi.mock('../utils/exportFormats', async importOriginal => ({
     ...await importOriginal<typeof import('../utils/exportFormats')>(),
@@ -25,7 +37,7 @@ const mark: ReviewMark = {
 };
 const book = { scenes: [{ sceneId: 'scn_aaaabbbb', path: 'Book/1 First.md', title: 'First', index: 0 }] } as unknown as StudioBook;
 
-function setup(existing: string[]) {
+function setup(existing: string[], onLook = () => {}) {
     const saved = new Map<string, ArrayBuffer>();
     const plugin = {
         settings: { manuscriptOutputFolder: 'Exports' },
@@ -34,11 +46,11 @@ function setup(existing: string[]) {
             read: async () => SCENE,
             createFolder: async () => undefined,
             createBinary: async (path: string, bytes: ArrayBuffer) => { saved.set(path, bytes); },
-            adapter: { exists: async (path: string) => existing.includes(path) || saved.has(path) },
+            adapter: { exists: async (path: string) => { onLook(); return existing.includes(path) || saved.has(path); } },
         } },
     } as unknown as RadialTimelinePlugin;
     const write = (current = () => true) => writeCopy(plugin, book, 'Writer', [{ mark, text: 'Studio · Question · Clear?' }], false, current);
-    return { saved, write };
+    return { saved, write, plugin };
 }
 
 describe('the Word copy of Studio notes on a tablet', () => {
@@ -63,5 +75,20 @@ describe('the Word copy of Studio notes on a tablet', () => {
         await expect(write()).rejects.toThrow('Cannot place');
         await expect(write(() => false)).rejects.toThrow();
         expect(saved.size).toBe(0);
+    });
+
+    it('saves nothing when the review moves on while the file name is chosen', async () => {
+        let current = true;
+        const { saved, write } = setup([], () => { current = false; });
+        await expect(write(() => current)).rejects.toThrow();
+        expect(saved.size).toBe(0);
+    });
+
+    it('counts a saved copy as done when the iPad will not open it, and says so', async () => {
+        const { plugin } = setup([]);
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        vi.mocked(openWithDeviceApp).mockRejectedValueOnce(new Error('No app'));
+        await expect(offerToWord(plugin.app, 'Exports/Studio review.docx')).resolves.toBeUndefined();
+        expect(notices).toEqual([t('ui.exportDeliveryReviewModal.fileNotOpened')]);
     });
 });

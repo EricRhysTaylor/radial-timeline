@@ -624,10 +624,6 @@ export class CommandRegistrar {
                     );
                     this.assertNoSceneReadFailures(assembled);
 
-                    if (!isProof && result.updateWordCounts && !plainSource) {
-                        await updateSceneWordCounts(this.app, partSelection.files, assembled.scenes);
-                    }
-
                     const cleanedText = sanitizeCompiledManuscript(assembled.text, cleanupOptions);
                     const sanitizedText = result.tocMode === 'document' ? addMarkdownContents(cleanedText, contentsDepth(result.tocDepth)) : cleanedText;
 
@@ -643,7 +639,12 @@ export class CommandRegistrar {
                         });
                     const vaultPath = `${outputFolder}/${filename}`;
                     const wrote = await writeOutput(vaultPath, sanitizedText, 'manuscript-export');
-                    if (wrote) savedPaths.push(vaultPath);
+                    if (!wrote) continue;
+                    savedPaths.push(vaultPath);
+                    // After the save, so an export the author turns down changes no scene note.
+                    if (!isProof && result.updateWordCounts && !plainSource) {
+                        await updateSceneWordCounts(this.app, partSelection.files, assembled.scenes);
+                    }
                 }
 
                 if (savedPaths.length === 0) {

@@ -11,8 +11,9 @@
  * written here. So the copy looks like the one Pandoc makes on a computer.
  *
  * It reads what prose uses: paragraphs, headings, scene breaks, quotes, lists,
- * code, bold, italic, strikethrough and line breaks. Anything else (a table, a
- * footnote, math) stays in the document as the author typed it: no words are
+ * code, bold, italic, strikethrough and line breaks. An HTML formatting tag
+ * goes and its words stay. Anything else (a table, a footnote, math, words in
+ * angle brackets) stays in the document as the author typed it: no words are
  * ever dropped.
  */
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
@@ -44,8 +45,14 @@ function entity(name: string): string | undefined {
 type Piece = { text: string; marks: Set<Mark>; lineBreak?: boolean };
 type Delimiter = { piece: number; char: string; count: number; size: number; opens: boolean; closes: boolean };
 
+/** `$x$` or `$$x$$`, by Pandoc's rule: no space inside the dollars, and no digit after them ("$5 or $6"). */
+const MATH = /\$\$[^$]+\$\$|\$(?!\s)(?:\\[\s\S]|[^$\\])*(?:\\[\s\S]|[^\s$\\])\$(?!\d)/;
+/** The tags prose is formatted with. Each attribute needs its value, so `<a whisper>` is words, not a tag. */
+const TAG = new RegExp('</?(?:a|abbr|b|big|blockquote|center|cite|code|del|dfn|div|em|font|h[1-6]|hr|i|img|ins|kbd|li|mark|ol|p|pre|q|rp|rt|ruby|s|samp|small|span|strike|strong|sub|sup|table|tbody|td|tfoot|th|thead|tr|tt|u|ul|var|wbr)'
+    + '(?:\\s+[A-Za-z_:][\\w:.-]*\\s*=\\s*(?:"[^"]*"|\'[^\']*\'|[^\\s"\'=<>`]+))*\\s*/?>');
 /** What can start at a character that is not plain text, tried in this order. */
-const SPECIAL = /\\([!-/:-@[-`{-~])|(?:\\| {2,})\n|(`+)(?!`)([\s\S]*?[^`])\2(?!`)|&(#\d{1,7}|#[xX][\da-fA-F]{1,6}|[A-Za-z]\w{1,31});|<br[ \t]*\/?>|<((?:https?|mailto):[^\s<>]+)>|<\/?[A-Za-z][\w-]*(?:[ \t\n][^<>]*)?\/?>|(\*+|_+|~~)|\n/g;
+const SPECIAL = new RegExp(/\\([!-/:-@[-`{-~])|(?:\\| {2,})\n|(`+)(?!`)([\s\S]*?[^`])\2(?!`)|&(#\d{1,7}|#[xX][\da-fA-F]{1,6}|[A-Za-z]\w{1,31});|<br[ \t]*\/?>|<((?:https?|mailto):[^\s<>]+)>/.source
+    + `|(${MATH.source})|${TAG.source}|` + /(\*+|_+|~~)|\n/.source, 'g');
 
 /** One paragraph's text as Word runs, by CommonMark's rules for emphasis. */
 export function wordRuns(source: string): WordRun[] {
@@ -54,13 +61,14 @@ export function wordRuns(source: string): WordRun[] {
     const add = (text: string, ...marks: Mark[]) => { if (text) pieces.push({ text, marks: new Set(marks) }); };
     let last = 0;
     for (const match of source.matchAll(SPECIAL)) {
-        const [raw, escaped, , code, name, link, run] = match;
+        const [raw, escaped, , code, name, link, math, run] = match;
         add(source.slice(last, match.index));
         last = match.index + raw.length;
         if (escaped !== undefined) add(escaped);
         else if (code !== undefined) add(code.replace(/\n/g, ' ').replace(/^ (.*\S.*) $/, '$1'), 'code');
         else if (name !== undefined) add(entity(name) ?? raw); // SAFE: an unknown entity stays as typed
         else if (link !== undefined) add(link);
+        else if (math !== undefined) add(math.replace(/\n/g, ' '));
         else if (run !== undefined) {
             const before = source.slice(0, match.index).at(-1) ?? ' '; // SAFE: the start of the text counts as a space
             const after = source.slice(last)[0] ?? ' '; // SAFE: so does its end
@@ -75,7 +83,7 @@ export function wordRuns(source: string): WordRun[] {
             add(run);
         } else if (raw === '\n') add(' ');
         else if (raw.endsWith('\n') || /^<br/i.test(raw)) pieces.push({ text: '', marks: new Set(), lineBreak: true });
-        // Any other tag goes, and the words it wraps stay.
+        // A formatting tag goes, and the words it wraps stay.
     }
     add(source.slice(last));
 

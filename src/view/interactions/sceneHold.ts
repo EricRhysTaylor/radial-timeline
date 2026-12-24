@@ -11,6 +11,7 @@
  * was a drag and no menu opens.
  */
 
+import { hasDesktopFeatures } from '../../platform/nodeModules';
 import { listenOnOwnerWindow } from '../../utils/pressListeners';
 
 /** How far a pressed finger may drift and still count as holding still. The drags lift a scene at the same distance. */
@@ -41,6 +42,16 @@ export function isHoldingStill(): boolean {
 export interface SceneHoldScope {
     register: (cb: () => void) => void;
     registerDomEvent: (el: HTMLElement, event: string, handler: (ev: Event) => void, options?: AddEventListenerOptions) => void;
+}
+
+/**
+ * Obsidian on a tablet reads a quick finger move as the swipe that opens a
+ * sidebar, and the sidebar then takes the drop. It leaves alone a touch that
+ * starts on an element with this inline style; a style sheet rule or an
+ * attribute on an SVG shape does not count. A computer has no such swipe.
+ */
+export function keepSwipeOffScene(group: SVGGElement): void {
+    group.setCssProps({ 'touch-action': hasDesktopFeatures() ? '' : 'none' });
 }
 
 /** Follow every finger or Pencil press on the timeline, before the drags hear of it. */

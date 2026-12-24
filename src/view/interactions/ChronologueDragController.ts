@@ -55,7 +55,7 @@ import {
     resolveSubplotColorFromGroup
 } from './dragGeometry';
 import { listenOnOwnerWindow } from '../../utils/pressListeners';
-import { isHoldingStill } from './sceneHold';
+import { isHoldingStill, keepSwipeOffScene } from './sceneHold';
 
 export interface ChronologueDragViewAdapter {
     chronologueState: { shift: boolean; alien: boolean };
@@ -138,7 +138,10 @@ export class ChronologueDragController {
         ).filter(group => this.isOnOuterRing(group));
         if (sources.length < 2) return;
 
-        sources.forEach(group => group.setAttribute('data-draggable', 'true'));
+        sources.forEach(group => {
+            group.setAttribute('data-draggable', 'true');
+            keepSwipeOffScene(group);
+        });
         this.overlays.createIndicator();
 
         // A press's timer and window listeners must not outlive the SVG it was pressed on.

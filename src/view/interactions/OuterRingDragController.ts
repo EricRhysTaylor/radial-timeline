@@ -26,7 +26,7 @@ import { DRAG_DROP_ARC_RADIUS } from '../../renderer/layout/LayoutConstants';
 import { t } from '../../i18n';
 import { askAboutAttachedSketches, applyAttachedSketchMove, runSceneMoveWithSketches } from '../../timetable/sketchSceneMove';
 import { listenOnOwnerWindow } from '../../utils/pressListeners';
-import { isHoldingStill } from './sceneHold';
+import { isHoldingStill, keepSwipeOffScene } from './sceneHold';
 import { sameTimetableBeatOrder, timetableBeatDropIndex, timetableBeatKeepsOrder, type TimetableBeatOrder } from '../../timetable/timetablePlacement';
 import { showBeatOrderNotice } from '../../timetable/beatOrderNotice';
 
@@ -167,7 +167,7 @@ export function isDragInteractionActive(): boolean {
     return dragInteractionActive;
 }
 
-/** A finger is pressed on an outer-ring scene: a long press lifts it to move. */
+/** A finger is pressed on an outer-ring scene, to tap it or to move it. */
 let touchPressActive = false;
 export function isTouchPressActive(): boolean {
     return touchPressActive;
@@ -236,7 +236,10 @@ export class OuterRingDragController {
         if (!draggableGroups.length) return;
 
         // Mark outer ring groups so CSS can scope grab cursor to them only
-        draggableGroups.forEach(g => g.setAttribute('data-draggable', 'true'));
+        draggableGroups.forEach(g => {
+            g.setAttribute('data-draggable', 'true');
+            keepSwipeOffScene(g);
+        });
 
         // Create the tangent-aligned drag reorder indicator (move-horizontal arrows)
         this.overlays.createIndicator();
@@ -256,9 +259,8 @@ export class OuterRingDragController {
             const scenePath = group.querySelector('.rt-scene-path');
             if (scenePath) {
                 this.view.renderScope.registerDomEvent(scenePath as unknown as HTMLElement, 'pointerdown', (evt: PointerEvent) => this.startDrag(evt, group));
-                // A finger holding a scene moves the scene, not the page. Chromium
+                // A finger on a scene moves the scene, not the page. Chromium
                 // ignores touch-action on SVG shapes, so the move is held back here.
-                // A swipe that ends the press first (onPointerMove) still scrolls.
                 // (A touchmove listener on an element, not the window, can cancel.)
                 this.view.renderScope.registerDomEvent(scenePath as unknown as HTMLElement, 'touchmove', (evt: Event) => {
                     if (touchPressActive && evt.cancelable) evt.preventDefault();
@@ -1146,13 +1148,6 @@ export class OuterRingDragController {
             const dx = evt.clientX - this.startX;
             const dy = evt.clientY - this.startY;
             if (Math.sqrt(dx * dx + dy * dy) >= this.MOVE_THRESHOLD_PX) {
-                // A finger must hold still before a scene lifts: a quick swipe
-                // moves nothing, and the tap that follows opens nothing.
-                if (touchPressActive) {
-                    lastInteractionTime = Date.now();
-                    this.resetState();
-                    return;
-                }
                 if (this.holdTimer !== null) {
                     window.clearTimeout(this.holdTimer);
                     this.holdTimer = null;

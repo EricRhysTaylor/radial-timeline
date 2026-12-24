@@ -1,5 +1,6 @@
 import { getFrontMatterInfo, Notice, parseYaml, type App } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
+import { t } from '../i18n';
 import { hasDesktopFeatures } from '../platform/nodeModules';
 import { setAccessibleLabel } from '../utils/domTooltip';
 import { ensureManuscriptOutputFolder } from '../utils/aiOutput';
@@ -19,12 +20,23 @@ import { addWordNotes, shareable, wordComment, type WordScene, type WordNote } f
 const FILE_STEM = 'Studio review';
 
 /** Save beside any earlier copy, never over one. */
-async function saveCopy(app: App, folder: string, bytes: Uint8Array): Promise<string> {
+async function saveCopy(app: App, folder: string, bytes: Uint8Array, current: () => boolean): Promise<string> {
     for (let copy = 1; ; copy++) {
         const path = `${folder}/${FILE_STEM}${copy === 1 ? '' : ` (${copy})`}.docx`;
         if (await app.vault.adapter.exists(path)) continue; // SAFE: a copy that Sync just brought may not be indexed yet
+        if (!current()) throw new Error(label('conflict'));
         await app.vault.createBinary(path, new Uint8Array(bytes).buffer);
         return path;
+    }
+}
+
+/** An iPad's Word is offered the saved file. It is saved either way, so a refusal is said and nothing is undone. */
+export async function offerToWord(app: App, file: string): Promise<void> {
+    try {
+        await openWithDeviceApp(app, file);
+    } catch (error) {
+        console.error('Word copy saved but not opened:', error);
+        new Notice(t('ui.exportDeliveryReviewModal.fileNotOpened'));
     }
 }
 
@@ -63,7 +75,7 @@ export async function writeCopy(plugin: RadialTimelinePlugin, book: StudioBook, 
     const folder = await ensureManuscriptOutputFolder(plugin);
     // An iPad can't run Pandoc, so there the plugin writes the file itself.
     if (!hasDesktopFeatures()) {
-        return saveCopy(plugin.app, folder, withComments(markdownToWord(text, getEmbeddedAssetBytes('pandoc/reference-manuscript.docx'))));
+        return saveCopy(plugin.app, folder, withComments(markdownToWord(text, getEmbeddedAssetBytes('pandoc/reference-manuscript.docx'))), current);
     }
     const dir = getVaultAbsolutePath(plugin, folder);
     if (!dir) throw new Error(label('wordDesktop'));
@@ -128,7 +140,7 @@ export function wordDialog(plugin: RadialTimelinePlugin, book: StudioBook, pass:
             const file = await writeCopy(plugin, book, pass.author, notes, whole, () => current() && el.isConnected);
             new Notice(label('wordSaved', { file }), 15000);
             // On an iPad the file is hard to find from Word, so offer it to Word here.
-            if (!hasDesktopFeatures()) await openWithDeviceApp(plugin.app, file);
+            if (!hasDesktopFeatures()) await offerToWord(plugin.app, file);
         } catch (error) {
             for (const input of inputs) input.disabled = false;
             save.setText(label('wordSave'));

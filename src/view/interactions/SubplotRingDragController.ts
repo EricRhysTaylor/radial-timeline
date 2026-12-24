@@ -9,6 +9,7 @@ import {
     planSubplotMembership,
     readSubplotMemberships,
     subplotLosingLastScene,
+    SubplotsChangedError,
     type SubplotMembershipChange,
 } from '../../services/SubplotMembership';
 import { getActiveFrontmatterMappings } from '../../utils/frontmatter';
@@ -17,7 +18,7 @@ import { DragLabel, RingOutline } from './dragGeometry';
 import { membershipOfRing } from './subplotRings';
 import { t } from '../../i18n';
 import { listenOnOwnerWindow } from '../../utils/pressListeners';
-import { isHoldingStill } from './sceneHold';
+import { isHoldingStill, keepSwipeOffScene } from './sceneHold';
 
 /**
  * Drag a scene from one subplot ring to another to change its subplots
@@ -134,6 +135,7 @@ export class SubplotRingDragController {
         });
         for (const group of groups) {
             group.setAttribute('data-subplot-draggable', 'true');
+            keepSwipeOffScene(group);
             const path = group.querySelector('.rt-scene-path');
             if (path) {
                 this.view.renderScope.registerDomEvent(path as unknown as HTMLElement, 'pointerdown', (evt: PointerEvent) => this.startDrag(evt, group));
@@ -340,6 +342,7 @@ export class SubplotRingDragController {
             ? { label: t('ui.subplotRingDragController.confirmTitle'), options: drops, chosen: picked, onChoose: index => { picked = index; } }
             : undefined;
         this.confirming = true;
+        let askAgain = false;
         const modal = new DragConfirmModal(this.view.plugin.app, drops[picked].move, [], undefined, accent, 'scene', choices);
         try {
             if (!(await modal.waitForBegin())) return;
@@ -348,6 +351,7 @@ export class SubplotRingDragController {
             await applySubplotMembershipChange(this.view.plugin.app, file, change, {
                 mappings: getActiveFrontmatterMappings(this.view.plugin.settings),
                 itemLabel,
+                expected: before,
                 note: emptied ? t('ui.subplotMembership.lastSceneNote', { subplot: emptied }) : undefined,
                 onChanged: () => {
                     // Let the metadata cache catch up before the timeline redraws.
@@ -357,12 +361,21 @@ export class SubplotRingDragController {
             // The Undo notice carries the result; no Dismiss step for a subplot change.
             modal.close();
         } catch (error) {
-            console.error('Subplot membership change failed:', error);
-            await modal.finishWithDismiss(t('ui.subplotRingDragController.changeFailed'), true);
+            if (error instanceof SubplotsChangedError) {
+                modal.close();
+                // Obsidian's own record of the note follows the file by a moment.
+                await sleep(100);
+                askAgain = true;
+            } else {
+                console.error('Subplot membership change failed:', error);
+                await modal.finishWithDismiss(t('ui.subplotRingDragController.changeFailed'), true);
+            }
         } finally {
             this.confirming = false;
-            this.reset();
+            if (!askAgain) this.reset();
         }
+        // The same drop, worked out from the subplots the scene has now.
+        if (askAgain) await this.finishDrop(drops[picked].change.kind === 'add');
     }
 
     /** One thing a drop can do: its card and the summary the confirmation shows for it. */

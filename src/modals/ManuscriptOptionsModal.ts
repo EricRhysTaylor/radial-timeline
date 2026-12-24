@@ -1959,20 +1959,25 @@ export class ManuscriptOptionsModal extends Modal {
     }
 
     /**
-     * True on a tablet when the choices last used were for a Word or PDF file.
-     * Settings sync, so they stay as they are: the computer opens on them again.
+     * True on a tablet when the choice last used everywhere was for a Word or PDF file.
+     * Settings sync, so it stays as it is: the computer opens on it again.
      */
     private lastUsedBelongsToComputer(): boolean {
-        if (this.desktop) return false;
+        const profile = this.findTemplateById(this.plugin.settings.lastUsedExportProfileId);
+        return !!profile && !this.isOffered(profile);
+    }
+
+    /** The same for this book's own choices, which come before the one used everywhere. */
+    private bookLastUsedBelongsToComputer(): boolean {
         const preferences = this.getActiveBookPublishingPreferences();
-        const ids = [preferences?.lastUsedExportProfileId, this.plugin.settings.lastUsedExportProfileId];
-        const lastUsed = [preferences?.lastUsedExportProfileSnapshot, ...ids.map(id => this.findTemplateById(id))];
+        if (!preferences) return this.lastUsedBelongsToComputer();
+        const lastUsed = [preferences.lastUsedExportProfileSnapshot, this.findTemplateById(preferences.lastUsedExportProfileId)];
         return lastUsed.some(profile => !!profile && !this.isOffered(profile));
     }
 
     private async rememberLastUsedTemplate(templateId: string | null): Promise<void> {
-        if (this.lastUsedBelongsToComputer()) return;
-        this.plugin.settings.lastUsedExportProfileId = templateId || undefined;
+        if (this.bookLastUsedBelongsToComputer()) return;
+        if (!this.lastUsedBelongsToComputer()) this.plugin.settings.lastUsedExportProfileId = templateId || undefined;
         const activeBook = this.getSourceBook();
         if (activeBook) {
             const preferences = Array.isArray(this.plugin.settings.bookPublishingPreferences)
@@ -2456,7 +2461,7 @@ export class ManuscriptOptionsModal extends Modal {
     }
 
     private async persistCurrentSnapshot(): Promise<void> {
-        if ((this.publishStart && !this.exportCompleted) || this.lastUsedBelongsToComputer()) return;
+        if ((this.publishStart && !this.exportCompleted) || this.bookLastUsedBelongsToComputer()) return;
         const activeBook = this.getSourceBook();
         if (!activeBook) return;
         const snapshot = this.buildCurrentSnapshot();

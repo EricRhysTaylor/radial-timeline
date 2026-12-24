@@ -33,6 +33,12 @@ describe('scene prose as a Word document', () => {
         ['Fish &amp; chips &unknown; now', 'Fish & chips &unknown; now'],
         ['one  \ntwo\\\nthree<br>four\nfive', 'one|⏎|two|⏎|three|⏎|four five'],
         ['a <u>marked</u> word, 2 < 3 > 1', 'a marked word, 2 < 3 > 1'],
+        ['<span class="red ink">Red</span> and <font color=blue>blue</font>', 'Red and blue'],
+        ['"<Come here, now.>" he signed. <Stay>', '"<Come here, now.>" he signed. <Stay>'],
+        ['<a whisper> and <i think so> and <time>', '<a whisper> and <i think so> and <time>'],
+        ['If $x<y + z>0$ then $a<b>c$ and $a*b*c_1$', 'If $x<y + z>0$ then $a<b>c$ and $a*b*c_1$'],
+        ['$$a<b>c$$', '$$a<b>c$$'],
+        ['It cost $5, *not* $6', 'It cost $5, |italic(not)| $6'],
     ])('reads %s', (markdown, expected) => expect(marked(markdown)).toBe(expected));
 
     it('keeps paragraphs, headings, scene breaks, quotes and lists', () => {

@@ -12,6 +12,7 @@ import { ManuscriptOptionsModal } from '../modals/ManuscriptOptionsModal';
 import { checkExportDelivery } from '../publishing/exportDelivery';
 import * as exportFormats from '../utils/exportFormats';
 import { ExportFailure } from '../utils/exportErrors';
+import { confirmWithErtModal } from '../modals/ErtConfirmModal';
 import { hashTemplateText } from '../publishing/importedTemplateCheck';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'; // SAFE: isolated local export fixtures, removed after verification.
 import { tmpdir } from 'node:os'; // SAFE: test-only temporary folder location.
@@ -33,6 +34,11 @@ vi.mock('../utils/pandocBundledLayouts', async (importOriginal) => ({
 vi.mock('../publishing/exportDelivery', async (importOriginal) => ({
     ...await importOriginal<typeof import('../publishing/exportDelivery')>(),
     checkExportDelivery: vi.fn(async () => ({ schemaVersion: 1, receiptPath: 'Exports/Receipts/test.json', files: [], problems: [], expectedFiles: 1 })),
+}));
+
+vi.mock('../modals/ErtConfirmModal', async (importOriginal) => ({
+    ...await importOriginal<typeof import('../modals/ErtConfirmModal')>(),
+    confirmWithErtModal: vi.fn(async () => true),
 }));
 
 beforeEach(() => vi.clearAllMocks());
@@ -84,9 +90,10 @@ describe('manuscript export on a tablet', () => {
     beforeEach(() => { Platform.isMobile = true; });
     afterEach(() => { Platform.isMobile = false; });
 
-    function tablet(lastUsed: { id?: string; format?: 'pdf' | 'docx' | 'markdown' }) {
+    function tablet(lastUsed: { id?: string; format?: 'pdf' | 'docx' | 'markdown'; everywhere?: string }) {
         const setup = fixture();
         const { settings } = setup.plugin;
+        settings.lastUsedExportProfileId = lastUsed.everywhere;
         const computer = new ManuscriptOptionsModal(setup.plugin.app, setup.plugin, async () => ({}));
         computer['outputFormat'] = lastUsed.format ?? 'markdown';
         computer['manuscriptPreset'] = 'screenplay';
@@ -139,6 +146,64 @@ describe('manuscript export on a tablet', () => {
         modal['manuscriptPreset'] = 'podcast';
         await modal['persistCurrentSnapshot']();
         expect(settings.bookPublishingPreferences?.[0].lastUsedExportProfileSnapshot?.usageContext).toBe('podcast');
+    });
+
+    it('remembers a Markdown book’s next choice when another book last used Word, and leaves that one alone', async () => {
+        const { modal, settings } = tablet({ format: 'markdown', everywhere: 'builtin:editor-round' });
+        await modal['restoreLastUsedTemplate']();
+        modal['manuscriptPreset'] = 'podcast';
+        await modal['persistCurrentSnapshot']();
+        await modal['rememberLastUsedTemplate']('builtin:ai-review');
+        expect(settings.bookPublishingPreferences?.[0]).toMatchObject({
+            lastUsedExportProfileId: 'builtin:ai-review', lastUsedExportProfileSnapshot: { usageContext: 'podcast' },
+        });
+        expect(settings.lastUsedExportProfileId).toBe('builtin:editor-round');
+    });
+
+    it('keeps this book’s Word choice when a Markdown choice was last used everywhere', async () => {
+        const { modal, settings, before } = tablet({ format: 'docx', everywhere: 'builtin:ai-review' });
+        await modal['persistCurrentSnapshot']();
+        await modal['rememberLastUsedTemplate']('builtin:ai-review');
+        expect(settings.bookPublishingPreferences).toEqual(before);
+    });
+
+    /** The real writer, over an export file the author wrote themselves. */
+    async function replaceExport(accepted: boolean) {
+        const { registrar, writer, options, files, plugin, writes } = fixture();
+        await registrar['handleManuscriptExport'](options);
+        const path = writer.mock.calls[0][0];
+        writer.mockRestore();
+        const old = Object.assign(new TFile(path), makeFile(path));
+        const log: string[] = [];
+        const notes = new Map(files.map(file => [file.path, { Class: 'Scene', Words: 1, Synopsis: 'Kept' } as Record<string, unknown>]));
+        const { vault, fileManager } = plugin.app as unknown as { vault: Record<string, unknown>; fileManager: Record<string, unknown> };
+        const find = vault.getAbstractFileByPath as (name: string) => unknown;
+        const read = vault.read as (file: { path: string }) => Promise<string>;
+        vault.getAbstractFileByPath = (name: string) => name === path ? old : find(name);
+        vault.read = async (file: { path: string }) => file.path === path ? 'My own earlier draft' : read(file);
+        vault.createFolder = async () => undefined;
+        vault.create = async (name: string, text: string) => { log.push(`archive ${text.includes('My own earlier draft')}`); return new TFile(name); };
+        vault.modify = async (file: { path: string }) => { log.push(`replace ${file.path === path}`); };
+        fileManager.processFrontMatter = async (file: { path: string }, change: (note: Record<string, unknown>) => void) => {
+            log.push(`count ${file.path}`);
+            change(notes.get(file.path)!);
+        };
+        expect(writes).not.toHaveBeenCalled();
+        vi.mocked(confirmWithErtModal).mockResolvedValueOnce(accepted);
+        await registrar['handleManuscriptExport']({ ...options, updateWordCounts: true });
+        return { log, notes: [...notes.values()] };
+    }
+
+    it('archives a file it replaces, then changes only the word count of each scene note', async () => {
+        const { log, notes } = await replaceExport(true);
+        expect(log).toEqual(['archive true', 'replace true', 'count Book/1 First.md', 'count Book/2 Second.md']);
+        expect(notes).toEqual([{ Class: 'Scene', Words: 3, Synopsis: 'Kept' }, { Class: 'Scene', Words: 3, Synopsis: 'Kept' }]);
+    });
+
+    it('changes no file at all when the author turns the replacement down', async () => {
+        const { log, notes } = await replaceExport(false);
+        expect(log).toEqual([]);
+        expect(notes.every(note => note.Words === 1)).toBe(true);
     });
 });
 

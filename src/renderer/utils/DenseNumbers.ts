@@ -86,12 +86,14 @@ export function thinDenseNumbers(inputs: DenseNumberInput[], options: {
         const members = [...rings.values()].flat();
         const outer = members.filter(i => inputs[i].outer);
         if (options.allScenesOuterRing && !outer.length) return;
-        // In Progress an act may have no scene in the first subplot, and each ring
-        // spreads its own scenes over the whole act, so its busiest ring decides.
-        const busiest = Math.max(...[...rings.values()].map(ring => ring.length));
+        // In Progress an act may have no scene in the first subplot, so count every
+        // ring's. Each ring also spreads its own scenes over the whole act, so a long
+        // act is crowded only if its tightest ring, at that ring's own radius, is.
+        const span = TAU / options.segments;
+        const tightest = Math.min(...[...rings.values()].map(ring => inputs[ring[0]].radius / ring.length));
         const slice = options.allScenesOuterRing
             ? outer.reduce((sum, i) => sum + inputs[i].endAngle - inputs[i].angle, 0) * wheelRadius / outer.length
-            : (TAU / options.segments) * wheelRadius / busiest;
+            : span * Math.max(wheelRadius / members.length, tightest);
         if (slice >= width) return;
 
         rings.forEach((ring, ringInner) => {

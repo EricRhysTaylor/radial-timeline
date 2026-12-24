@@ -95,6 +95,16 @@ describe('numbers on a crowded wheel', () => {
         expect(results.slice(20).every(result => result.thinned && result.mark)).toBe(true);
     });
 
+    it('measures a Progress ring at its own radius: a crowded inner ring under a roomy outer one', () => {
+        const options = { allScenesOuterRing: false, segments: 3 };
+        // 25 scenes an act: 59 apart on the outer ring, 28 apart on the inner one, under a 32-wide number.
+        const outer = ring(25, {}, 0, 3);
+        const inner = ring(25, { ringInner: 300, radius: 340, outer: false }, 0, 3);
+        const results = thinDenseNumbers([...outer, ...inner], options);
+        expect(results.slice(0, 25).every(result => !result.thinned && !result.mark)).toBe(true);
+        expect(results.slice(25).every(result => result.thinned && result.mark)).toBe(true);
+    });
+
     it('judges a Progress act by its busiest ring, not by all its rings together', () => {
         const options = { allScenesOuterRing: false, segments: 3 };
         // Act 1 has 15 scenes on each of four rings: every number fits.

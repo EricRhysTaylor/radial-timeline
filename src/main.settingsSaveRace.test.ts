@@ -116,6 +116,7 @@ function makePlugin(vault: ReturnType<typeof makeVault>, extra: Data = {}, name 
             ...extra,
         },
         manifest: { id: 'radial-timeline', dir: '.obsidian/plugins/radial-timeline', version: '9.2.0' },
+        themeService: {}, // As after onload; both redraws below do nothing.
     });
     vi.spyOn(plugin, 'refreshTimelineIfNeeded').mockImplementation(() => undefined);
     vi.spyOn(plugin, 'setCSSColorVariables').mockImplementation(() => undefined);
@@ -177,6 +178,21 @@ describe('Sync brings another computer’s settings while this one saves', () =>
         expect(titles(vault.read())).toEqual(['First, renamed here', 'Second, renamed on the laptop']);
         expect(titles(plugin.settings)).toEqual(['First, renamed here', 'Second, renamed on the laptop']);
         expect(notices).toContain(t('ui.main.settingsChangedElsewhere'));
+    });
+
+    it('starts the plugin when the file arrives during the first save, before there is anything to redraw', async () => {
+        const vault = makeVault(twoBooks());
+        const plugin = makePlugin(vault);
+        // The real redraw: onload makes what it draws with only after the settings are loaded.
+        Object.assign(plugin, { themeService: undefined });
+        vi.mocked(plugin.refreshTimelineIfNeeded).mockRestore();
+        vi.mocked(plugin.setCSSColorVariables).mockRestore();
+        syncAsWriting(vault, path => path.startsWith(SETTINGS_SNAPSHOT_FOLDER), data => { data.books[1].title = 'Second, renamed on the laptop'; });
+        await plugin.loadSettings();
+
+        expect(titles(plugin.settings)).toEqual(['First', 'Second, renamed on the laptop']);
+        expect(titles(vault.read())).toEqual(['First', 'Second, renamed on the laptop']);
+        expect(notices).toEqual([t('ui.main.settingsChangedElsewhere')]);
     });
 
     it('keeps both changes when Sync’s write is just ahead of this one', async () => {
@@ -696,6 +712,21 @@ describe('Sync brings another computer’s settings while this one saves', () =>
         expect(vault.read()).toMatchObject({ sceneOpenDestination: 'current', writingSessions: { active: { typedWords: 500 } } });
     });
 
+    it('keeps the words of a session carried on at a computer whose clock is behind', async () => {
+        const { vault, plugin } = await openVault();
+        const paused = { id: 's', startedAt: '2026-12-21T09:00:00.000Z', lastResumedAt: '2026-12-21T09:00:00.000Z', lastActivityAt: '2026-12-21T09:10:00.000Z', pausedAt: '2026-12-21T09:10:00.000Z', idleAuto: false, typedWords: 5 };
+        plugin.settings.writingSessions!.active = paused as never; // SAFE: only these are read
+        await plugin.saveSettings();
+        const { pausedAt: _pausedAt, ...rest } = paused;
+        const resumed = { ...rest, lastResumedAt: '2026-12-21T09:08:30.000Z', lastActivityAt: '2026-12-21T09:09:00.000Z', typedWords: 12 };
+        await vault.syncBrings(data => { data.writingSessions.active = resumed; });
+        await plugin.onExternalSettingsChange();
+        await look(plugin);
+        expect(plugin.settings.writingSessions!.active).toMatchObject({ typedWords: 12 });
+        expect(vault.read().writingSessions.active).toMatchObject({ typedWords: 12 });
+        expect(vault.read().writingSessions.active.pausedAt).toBeUndefined();
+    });
+
     it('never counts two saves with one number, though an earlier data.json is put back while Obsidian is closed', async () => {
         const { vault, plugin } = await openVault();
         const first = vault.files.get(DATA)!;
@@ -930,6 +961,29 @@ describe('Sync brings another computer’s settings while a change here is not w
         expect(syncCopies(vault).map(copy => titles(copy)[0])).toContain('Named here just now');
         // Inquiry sessions have their own file, so no settings copy holds them.
         expect(syncCopies(vault).some(copy => 'inquirySessionCache' in copy)).toBe(false);
+    });
+
+    it.each(['hydrateInquirySessionsFromVault', 'moveWaitingKeys'])('keeps a change made in Settings during %s when a second file is right behind', async step => {
+        const { vault, plugin } = await openVault();
+        const steps = plugin as unknown as Record<string, (...args: unknown[]) => Promise<void>>; // SAFE: private steps of the real plugin
+        const real = steps[step].bind(plugin);
+        let second: Promise<void> | undefined;
+        vi.spyOn(steps, step).mockImplementationOnce(async (...args) => {
+            await real(...args);
+            // A control sets the plugin's settings, whichever object they are now.
+            plugin.settings.sceneOpenDestination = 'current';
+            void plugin.saveSettings();
+            await vault.syncBrings(data => { data.books[0].title = 'First, renamed on the laptop'; });
+            second = plugin.onExternalSettingsChange();
+        });
+        await vault.syncBrings(data => { data.books[1].title = 'Second, renamed on the laptop'; });
+        await plugin.onExternalSettingsChange();
+        await second;
+        await look(plugin);
+
+        expect(plugin.settings.sceneOpenDestination).toBe('current');
+        expect(vault.read().sceneOpenDestination).toBe('current');
+        expect(titles(vault.read())).toEqual(['First, renamed on the laptop', 'Second, renamed on the laptop']);
     });
 
     it('keeps a change made while the arriving file is being loaded', async () => {
@@ -1208,6 +1262,27 @@ describe('a save that is read back too early', () => {
         expect(titles(vault.read())[0]).toBe('Novel');
         expect(notices).toEqual([]);
         expect(syncCopies(vault)).toEqual([]);
+    });
+});
+
+describe('Restore settings while another computer’s file is there and Obsidian has said nothing', () => {
+    it('keeps this computer’s last change in the copy from before the restore, and what the other computer wrote', async () => {
+        const { vault, plugin } = await openVault();
+        const copy = await plugin.backUpSettingsNow();
+        const from = vault.read();
+        plugin.settings.books[0].title = 'First, renamed here';
+        await plugin.saveSettings();
+        const session = { id: 's', startedAt: '2026-12-21T09:00:00.000Z', lastActivityAt: '2026-12-21T09:10:00.000Z', typedWords: 12 };
+        await vault.syncBrings(data => {
+            data.books[1].title = 'Second, renamed on the laptop';
+            data.writingSessions = { ...data.writingSessions, active: session };
+        }, { from });
+        const { before } = await plugin.restoreSettingsSnapshot(copy);
+
+        expect(titles(vault.read())).toEqual(['First', 'Second']);
+        expect(titles(JSON.parse(vault.files.get(before)!))).toEqual(['First, renamed here', 'Second, renamed on the laptop']);
+        expect(vault.read().writingSessions.active).toMatchObject({ typedWords: 12 });
+        expect(savedOn(vault.files.get(DATA)!).laptop).toBe(1);
     });
 });
 

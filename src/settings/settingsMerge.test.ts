@@ -101,6 +101,21 @@ describe('two computers’ changes to one settings file', () => {
             const midnight = s(5, { pausedAt: at(59), idleAuto: false });
             expect(mergeSettings(sessions(s(5)), sessions(midnight), sessions(s(55)))).toEqual(sessions(s(55)));
         });
+        it('goes by the clocks only when the author wrote on both computers since they last matched', () => {
+            // Paused by hand at ten past nine here, then carried on at a computer whose clock is behind.
+            const paused = s(10, { pausedAt: at(10), idleAuto: false, typedWords: 5 });
+            const resumed = s(8, { lastResumedAt: at(7), typedWords: 12 });
+            expect(mergeSettings(sessions(paused), sessions(paused), sessions(resumed))).toEqual(sessions(resumed));
+            expect(mergeSettings(sessions(paused), sessions(resumed), sessions(paused))).toEqual(sessions(resumed));
+            // Showing it, or pausing it after hearing nothing, is not the author writing.
+            const [shown, idle] = [s(10, { lastSeenAt: at(30) }), s(10, { pausedAt: at(10), idleAuto: true })];
+            const written = s(9, { typedWords: 12 });
+            for (const here of [shown, idle]) {
+                expect(mergeSettings(sessions(s(10)), sessions(here), sessions(written))).toEqual(sessions(written));
+                expect(mergeSettings(sessions(s(10)), sessions(written), sessions(here))).toEqual(sessions(written));
+            }
+            expect(mergeSettings(sessions(s(5)), sessions(s(20)), sessions(s(18)))).toEqual(sessions(s(20)));
+        });
         it('stays when the other computer had not seen it, and goes when that one ended or discarded it', () => {
             expect(mergeSettings(sessions(null), sessions(s(5)), sessions(null, 'there'))).toEqual(sessions(s(5), 'there'));
             expect(mergeSettings(sessions(s(5)), sessions(s(6)), sessions(null))).toEqual(sessions(null));

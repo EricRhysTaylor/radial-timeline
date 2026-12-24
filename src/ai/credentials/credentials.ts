@@ -33,7 +33,7 @@ function toLegacySettingField(provider: CredentialSecretProvider): 'openaiApiKey
     return 'localApiKey';
 }
 
-function getAiSettings(plugin: RadialTimelinePlugin): AiSettingsV1 {
+function getAiSettings(plugin: KeyMigrationHost): AiSettingsV1 {
     const validated = validateAiSettings(plugin.settings.aiSettings ?? buildDefaultAiSettings());
     if (validated.warnings.length) {
         plugin.settings.aiSettings = validated.value;
@@ -41,7 +41,7 @@ function getAiSettings(plugin: RadialTimelinePlugin): AiSettingsV1 {
     return validated.value;
 }
 
-function getLegacyValue(plugin: RadialTimelinePlugin, provider: CredentialSecretProvider): string {
+function getLegacyValue(plugin: KeyMigrationHost, provider: CredentialSecretProvider): string {
     const field = toLegacySettingField(provider);
     const value = (plugin.settings as unknown as Record<string, unknown>)[field];
     return typeof value === 'string' ? value.trim() : '';
@@ -102,8 +102,11 @@ export interface KeyMigrationResult {
     warnings: string[];
 }
 
+/** What moving the older fields needs of the plugin. Loading gives it settings that are not the plugin's yet. */
+export type KeyMigrationHost = Pick<RadialTimelinePlugin, 'app' | 'settings' | 'saveSettings'>;
+
 export async function migrateLegacyKeysToSecretStorage(
-    plugin: RadialTimelinePlugin
+    plugin: KeyMigrationHost
 ): Promise<KeyMigrationResult> {
     const result: KeyMigrationResult = {
         migratedProviders: [],
@@ -176,6 +179,6 @@ export async function migrateLegacyKeysToSecretStorage(
     return result;
 }
 
-export function needsLegacyKeyMigration(plugin: RadialTimelinePlugin): boolean {
+export function needsLegacyKeyMigration(plugin: Pick<KeyMigrationHost, 'settings'>): boolean {
     return hasLegacyAiKeys(plugin.settings);
 }

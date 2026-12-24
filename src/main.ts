@@ -1092,19 +1092,19 @@ export default class RadialTimelinePlugin extends Plugin {
      * sidecar once; thereafter `performSave` strips the field from `data.json`.
      * The vault wins on key collisions.
      */
-    private async hydrateInquirySessionsFromVault(): Promise<void> {
+    private async hydrateInquirySessionsFromVault(settings: RadialTimelineSettings): Promise<void> {
         // Move the sidecar out of the hidden .radial-timeline/ dotfolder into the
         // visible Radial Timeline/Inquiry/Sessions/ folder before reading it.
         await migrateInquirySidecarToVisible(this.app);
         const vaultSessions = await readInquirySessionsFromVault(this.app);
-        const legacySessions = (this.settings.inquirySessionCache?.sessions ?? []) as unknown as InquirySession[]; // SAFE: migration reads the pre-store session shape, which the settings type no longer describes
+        const legacySessions = (settings.inquirySessionCache?.sessions ?? []) as unknown as InquirySession[]; // SAFE: migration reads the pre-store session shape, which the settings type no longer describes
 
         const byKey = new Map<string, InquirySession>();
         for (const session of legacySessions) byKey.set(session.key, session);
         for (const session of vaultSessions) byKey.set(session.key, session);
         const merged = Array.from(byKey.values());
 
-        this.settings.inquirySessionCache = {
+        settings.inquirySessionCache = {
             sessions: merged,
             max: DEFAULT_INQUIRY_HISTORY_LIMIT
         };
@@ -1113,7 +1113,7 @@ export default class RadialTimelinePlugin extends Plugin {
             legacy => !vaultSessions.some(vaultSession => vaultSession.key === legacy.key)
         );
         if (legacyOnly) {
-            const activeBook = getActiveBook(this.settings);
+            const activeBook = getActiveBook(settings);
             const vaultIdentity = activeBook
                 ? { displayName: activeBook.title, bookFolder: activeBook.sourceFolder }
                 : undefined;
@@ -1160,6 +1160,19 @@ export default class RadialTimelinePlugin extends Plugin {
      * in a loop. (A change made here that the file lacks is: takeExternalSettings.)
      */
     async loadSettings(fromSync?: { kind: 'loaded'; data: Record<string, unknown> }) {
+        const live = this.settings;
+        // While a step waits, a control can change `this.settings`. In a reload that must be the settings the author
+        // sees, not the half-loaded ones, where the change would pass for part of the file. loadSettingsFromAnotherComputer
+        // merges it in.
+        const waitFor = async (step: (loading: RadialTimelineSettings) => Promise<void>): Promise<void> => {
+            const loading = this.settings;
+            if (fromSync) this.settings = live;
+            try {
+                await step(loading);
+            } finally {
+                this.settings = loading;
+            }
+        };
         const read = fromSync ?? await this.readPersistedSettings();
         if (read.kind === 'loaded') this.lastPersistedJson = persistedJson(read.data);
         if (!fromSync && this.lastPersistedJson !== null) {
@@ -1213,7 +1226,7 @@ export default class RadialTimelinePlugin extends Plugin {
         this.settings.subplotColors = sanitizeSubplotColors(this.settings.subplotColors, DEFAULT_SETTINGS.subplotColors);
         this.settings.customWorkingPatterns = sanitizeStoredHeroPatterns(this.settings.customWorkingPatterns);
         syncSubplotPalette(subplotPaletteColors(this.settings.subplotColors));
-        await this.hydrateInquirySessionsFromVault();
+        await waitFor(loading => this.hydrateInquirySessionsFromVault(loading));
         if (this.settings.publishStageColors?.House === '#DA7847') {
             this.settings.publishStageColors.House = '#F2863C';
         }
@@ -1413,7 +1426,7 @@ export default class RadialTimelinePlugin extends Plugin {
             this.settings.aiSettings.upgradedBannerPending = true;
         }
 
-        if (!this.restoreUndecided) await this.moveWaitingKeys();
+        if (!this.restoreUndecided) await waitFor(loading => this.moveWaitingKeys(loading));
         stripLegacyAiSettings(this.settings);
 
         if (typeof this.settings.lastSeenReleaseNotesVersion !== 'string') {
@@ -1780,6 +1793,9 @@ export default class RadialTimelinePlugin extends Plugin {
         if (this.settingsHold !== null) throw new Error(t('ui.main.settingsSnapshotHeld'));
         const files = this.snapshotFiles();
         const snapshot = await readSnapshot(files, path);
+        // Another computer's file that Obsidian said nothing about is taken in first. Else the copy made below would
+        // lack this computer's last change, and the restore would write over what that file brought.
+        await this.onExternalSettingsChange();
         let before = '';
         let saved = false;
         // One change of the whole settings at a time: a file arriving from another computer waits for the
@@ -1796,6 +1812,11 @@ export default class RadialTimelinePlugin extends Plugin {
                 await this.saveInFlight?.catch(() => undefined); // SAFE: a failed save already raised its own Notice (notifySaveFailure)
                 const read = await this.readPersistedSettings();
                 if (read.kind !== 'loaded') throw new Error(t('ui.main.settingsSnapshotNoFile'));
+                if (!this.isKnownSettingsFile(read.data)) {
+                    // One more arrived just now.
+                    keptOwn = await this.loadSettingsFromAnotherComputer(read, 'another-computer') === 'kept-own';
+                    throw new Error(t('ui.main.settingsRestoreChanged'));
+                }
                 before = await takeSnapshot(files, 'before-restore', read.data, new Date());
                 // Sync can replace data.json while its callback waits behind this restore.
                 // Finish slow backup work first, then check the file again before saving.
@@ -1826,7 +1847,7 @@ export default class RadialTimelinePlugin extends Plugin {
                 await guard(true);
                 this.restoreUndecided = false;
                 loaded = true;
-                await this.moveWaitingKeys();
+                await this.moveWaitingKeys(this.settings);
                 // The copy is only in memory: data.json still holds what was read above, and the save replaces that.
                 this.lastPersistedJson = persistedJson(read.data);
                 this.settingsReloading = false;
@@ -1898,7 +1919,7 @@ export default class RadialTimelinePlugin extends Plugin {
                 return;
             }
             if (this.settingsHold === null) {
-                if ([this.lastPersistedJson, this.unconfirmedJson, this.unloadableJson].some(known => isSameAsLastPersisted(known, read.data))) return;
+                if (this.isKnownSettingsFile(read.data)) return;
                 const loaded = await this.loadSettingsFromAnotherComputer(read, 'another-computer');
                 // The file on disk lacks a change this computer had already saved: write the two together. Counted,
                 // so two computers that never agree answer each other only now and then (lookAtSettingsFile).
@@ -1918,6 +1939,11 @@ export default class RadialTimelinePlugin extends Plugin {
                 if (!asked) this.mergeSaves = mergeSaves + 1;
             }
         }
+    }
+
+    /** data.json as this computer last wrote or read it, not one that arrived since. */
+    private isKnownSettingsFile(data: Record<string, unknown>): boolean {
+        return [this.lastPersistedJson, this.unconfirmedJson, this.unloadableJson].some(known => isSameAsLastPersisted(known, data));
     }
 
     /** The settings a held vault was waiting for have arrived: one Notice asks for a reload. */
@@ -2046,12 +2072,17 @@ export default class RadialTimelinePlugin extends Plugin {
         this.aiActivityStatusBar?.settingsChanged();
         if (!noticeable) return result;
         this.searchState.options = readTimelineSearchSettings(this.settings.timelineSearch);
+        // A file can arrive while onload still loads the settings: it draws everything later, with these.
+        if (this.themeService) this.redrawForSettings();
+        if (source === 'another-computer') new Notice(t('ui.main.settingsChangedElsewhere'), 8000);
+        return result;
+    }
+
+    private redrawForSettings(): void {
         this.setCSSColorVariables();
         this.sceneTimeHeader?.settingsChanged();
         this.refreshTimelineIfNeeded(null);
         this.settingsTab?.redrawIfOpen();
-        if (source === 'another-computer') new Notice(t('ui.main.settingsChangedElsewhere'), 8000);
-        return result;
     }
 
     async saveSettings(): Promise<void> {
@@ -2147,13 +2178,13 @@ export default class RadialTimelinePlugin extends Plugin {
      * Older settings fields whose value belongs in secret storage move there. Not on iPad or iPhone: AI is off there,
      * and those values belong on the Mac or PC that uses them.
      */
-    private async moveWaitingKeys(): Promise<void> {
-        if (!hasDesktopFeatures() || !needsLegacyKeyMigration(this)) return;
-        const { warnings } = await migrateLegacyKeysToSecretStorage(this);
+    private async moveWaitingKeys(settings: RadialTimelineSettings): Promise<void> {
+        if (!hasDesktopFeatures() || !needsLegacyKeyMigration({ settings })) return;
+        const { warnings } = await migrateLegacyKeysToSecretStorage({ app: this.app, settings, saveSettings: () => this.saveSettings() });
         if (!warnings.length) return;
-        const canonical = this.settings.aiSettings ?? buildDefaultAiSettings();
+        const canonical = settings.aiSettings ?? buildDefaultAiSettings();
         canonical.migrationWarnings = [...new Set([...(canonical.migrationWarnings ?? []), ...warnings])];
-        this.settings.aiSettings = canonical;
+        settings.aiSettings = canonical;
     }
 
     /** The settings in memory, as data.json holds them. */
@@ -2228,7 +2259,7 @@ export default class RadialTimelinePlugin extends Plugin {
         if (isNew) await adapter.append(path, '');
         const found = await writeOverKnownSettings(textOver, {
             process: change => adapter.process(path, change),
-            isKnown: data => [this.lastPersistedJson, this.unconfirmedJson, this.unloadableJson].some(known => isSameAsLastPersisted(known, data)),
+            isKnown: data => this.isKnownSettingsFile(data),
             wait: waitForSettingsFile,
         }, isNew);
         if (found) return found;

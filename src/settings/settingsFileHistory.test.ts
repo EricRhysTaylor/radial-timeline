@@ -63,6 +63,18 @@ describe('which data.json an arriving file grew from', () => {
         expect(baseOf(history, { savedBy: { here: 900 } })).toEqual(saved(1, { id: 's' }));
     });
 
+    it('knows when the author last wrote in the running session, unless two saves crossed', () => {
+        const history = new SettingsFileHistory();
+        const wrote = (minute: number) => ({ id: 's', lastActivityAt: `2026-12-21T09:0${minute}:00.000Z` });
+        const saved = (minute: number, savedBy: Record<string, number>) => ({ writingSessions: { records: [], active: wrote(minute) }, savedBy });
+        for (let i = 1; i <= 4; i++) history.holds(JSON.stringify(saved(i, { here: i })));
+        const session = (savedBy: Record<string, number>) => (history.baseOf({ savedBy })?.there.writingSessions as { active: unknown }).active; // SAFE: the files above hold one
+        expect(session({ here: 3, there: 1 })).toEqual(wrote(3));
+        history.holds(JSON.stringify(saved(5, { here: 2, there: 1 })), false);
+        expect(session({ here: 2, there: 2 })).toEqual(wrote(5));
+        expect(session({ here: 4, there: 2 })).toEqual({ id: 's' });
+    });
+
     it('is both files, merged, when two saves crossed', () => {
         const crossed = () => {
             const history = new SettingsFileHistory();

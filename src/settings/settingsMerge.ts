@@ -178,15 +178,18 @@ function withValueAt(settings: SettingsRecord, [key, ...rest]: string[], value: 
     return next === undefined ? others : { ...settings, [key]: next };
 }
 
-/** When the author last did something in a session: started it, wrote, resumed it, or paused it by hand. */
-const lastActivity = (session: SettingsRecord): number => Math.max(0, ...[
-    session.startedAt, session.lastResumedAt, session.lastActivityAt, session.lastTypedAt,
-].map(time => (typeof time === 'string' && Date.parse(time)) || 0));
+/** The times the author did something in a session: started it, resumed it, wrote, or paused it by hand. */
+export const ACTIVITY_TIMES = ['startedAt', 'lastResumedAt', 'lastActivityAt', 'lastTypedAt'] as const;
+const activityTimes = (session: unknown): unknown[] => ACTIVITY_TIMES.map(key => isRecord(session) ? session[key] : undefined);
+
+const lastActivity = (session: SettingsRecord): number =>
+    Math.max(0, ...activityTimes(session).map(time => (typeof time === 'string' && Date.parse(time)) || 0));
 
 /**
  * The writing session that is running. Every computer shows it and keeps noting its time, and one that heard nothing
- * for a while pauses its copy, so the copy with the latest activity stands, whole. A session among the finished
- * records never runs again.
+ * for a while pauses its copy, so the copy the author wrote in stands, whole. If the author wrote in both, it is the
+ * one with the latest activity: only then do the two computers' clocks count. A session among the finished records
+ * never runs again.
  */
 function mergeRunningSession(before: Before<unknown>, ours: unknown, theirs: unknown, finished: ReadonlySet<unknown>): unknown {
     const was = part(before, session => isRecord(session) ? session.id : undefined);
@@ -198,6 +201,10 @@ function mergeRunningSession(before: Before<unknown>, ours: unknown, theirs: unk
         if (there?.id === was.there && there?.id === was.thereToo) return here;
     }
     if (!here || !there) return here ?? there;
+    const wroteSince = (was: unknown, is: unknown) => !same(activityTimes(was), activityTimes(is));
+    const wroteHere = wroteSince(before.here, here);
+    const wroteThere = wroteSince(before.there, there) || wroteSince(before.thereToo, there);
+    if (wroteHere !== wroteThere) return wroteHere ? here : there;
     const later = lastActivity(here) - lastActivity(there);
     // The same activity, and one copy has been paused since.
     return later > 0 || (later === 0 && here.pausedAt !== undefined && there.pausedAt === undefined) ? here : there;

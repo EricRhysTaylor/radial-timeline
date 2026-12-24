@@ -23,10 +23,12 @@
  */
 
 import { hashString } from '../inquiry/services/InquiryCorpusService';
-import { mergeSettings, savedByOf, type GrewFrom, type SavedBy } from './settingsMerge';
+import { ACTIVITY_TIMES, mergeSettings, savedByOf, type GrewFrom, type SavedBy } from './settingsMerge';
 
 /** Files remembered. One that only moved the running writing session on doesn't count. */
 const REMEMBERED_FILES = 500;
+/** Saves of a running writing session remembered: about sixteen hours of writing. */
+const REMEMBERED_SESSIONS = 2_000;
 
 const includes = (all: SavedBy, some: SavedBy): boolean =>
     Object.entries(some).every(([computer, count]) => (Object.prototype.hasOwnProperty.call(all, computer) ? all[computer] : 0) >= count);
@@ -44,7 +46,13 @@ interface KnownFile {
     merged: boolean;
 }
 
-/** Of the running writing session, only which one it is: it changes about every 30 seconds. */
+/** The running writing session in one file: which one, and when the author last did something in it. */
+interface KnownSession {
+    savedBy: SavedBy;
+    active: Record<string, unknown> | null;
+}
+
+/** Of the running writing session, only which one it is: it changes about every 30 seconds (KnownSession). */
 function settingTexts(data: Record<string, unknown>, before: Map<string, string> | null | undefined): Map<string, string> {
     const { savedBy: _savedBy, ...rest } = data;
     const sessions = rest.writingSessions as { active?: { id?: unknown } } | undefined; // SAFE: read only below, each step checked
@@ -73,6 +81,7 @@ export class SettingsFileHistory {
     private known: KnownFile[] = [];
     private forgotten = 0;
     private readonly marks = new Set<string>();
+    private sessions: KnownSession[] = [];
 
     /**
      * data.json holds `json` now: this computer wrote it, or loaded it. `whole` is false for a file that lacked a
@@ -85,6 +94,17 @@ export class SettingsFileHistory {
         if (this.marks.has(mark)) return;
         if (whole) this.marks.add(mark);
         this.add(data, savedBy, false);
+        const active = (data.writingSessions as { active?: Record<string, unknown> } | undefined)?.active; // SAFE: only these keys are read, each may be missing
+        const session = active ? Object.fromEntries(['id', ...ACTIVITY_TIMES].filter(key => active[key] !== undefined).map(key => [key, active[key]])) : null;
+        this.sessions.push({ savedBy, active: session });
+        if (this.sessions.length > REMEMBERED_SESSIONS) this.sessions.shift();
+    }
+
+    /** The running session in the newest file that these saves include. Null when there was none, or two saves crossed. */
+    private sessionWith(saves: SavedBy): Record<string, unknown> | null {
+        const read = this.sessions.filter(({ savedBy }) => includes(saves, savedBy));
+        const newest = read[read.length - 1];
+        return newest && read.every(({ savedBy }) => includes(newest.savedBy, savedBy)) ? newest.active : null;
     }
 
     /** This computer took a file in, and holds these settings now, with no change of its own that isn't saved. */
@@ -132,7 +152,14 @@ export class SettingsFileHistory {
         const saves = savedByOf(arriving);
         // The computer that saved it last: its newest save is the one no file here has.
         const author = Object.keys(saves).find(computer => !this.known.some(file => includes(file.savedBy, { [computer]: saves[computer] })));
-        return this.before(saves, author, new Map());
+        const before = this.before(saves, author, new Map());
+        const active = this.sessionWith(saves);
+        if (!before || !active) return before;
+        const withTimes = (settings: Record<string, unknown>) => {
+            const sessions = settings.writingSessions as { active?: { id?: unknown } } | undefined; // SAFE: read only here, each step checked
+            return sessions?.active && sessions.active.id === active.id ? { ...settings, writingSessions: { ...sessions, active } } : settings;
+        };
+        return { here: withTimes(before.here), there: withTimes(before.there), thereToo: withTimes(before.thereToo) };
     }
 
     /** `found` holds what was worked out for this arriving file: each earlier crossing is needed again and again. */

@@ -99,6 +99,7 @@ function makePlugin(files: Map<string, string>, folders: Set<string>, { realSave
         manifest: { id: 'radial-timeline', dir: '.obsidian/plugins/radial-timeline', version: '8.5.0' },
     });
     // Views and colours are not built in these tests; their redraws only need to be asked for.
+    Object.assign(plugin, { themeService: {} }); // As after onload; the redraws below do nothing.
     const redraws = {
         timeline: vi.spyOn(plugin, 'refreshTimelineIfNeeded').mockImplementation(() => undefined),
         colours: vi.spyOn(plugin, 'setCSSColorVariables').mockImplementation(() => undefined),

@@ -236,6 +236,25 @@ describe('Story beats Design tab', () => {
     });
 });
 
+describe('Beat properties', () => {
+    beforeEach(() => vi.mocked(confirmPropertyReset).mockReset());
+
+    it('keeps Chapter\'s Hover tick on Reset, and drops the custom properties with theirs', async () => {
+        vi.mocked(confirmPropertyReset).mockResolvedValue(true);
+        const settings = makeSettings();
+        const chapter = { key: 'Chapter', label: 'Chapter', icon: 'book-open', enabled: true };
+        const config = settings.books[0].beatWorkspace.tabsById['tab-a'].config as { beatYamlAdvanced: string; beatHoverMetadataFields: unknown[] };
+        config.beatYamlAdvanced = 'Mood: Dark';
+        config.beatHoverMetadataFields = [chapter, { key: 'Mood', label: 'Mood', icon: 'cloud', enabled: true }];
+        const view = mount(settings);
+        view.container.find('ert-prop-table__reset')[0].click();
+        await settle();
+        const after = view.settings.books[0].beatWorkspace.tabsById['tab-a'].config;
+        expect(after.beatYamlAdvanced).toBe('');
+        expect(after.beatHoverMetadataFields).toEqual([chapter]);
+    });
+});
+
 describe('Backdrop properties', () => {
     beforeEach(() => vi.mocked(confirmPropertyReset).mockReset());
 

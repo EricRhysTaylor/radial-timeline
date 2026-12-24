@@ -1301,6 +1301,20 @@ describe('Restore settings while another computer’s file is there and Obsidian
         expect(titles(JSON.parse(vault.files.get(before)!))).toEqual(['First, renamed here', 'Second 7']);
         expect(titles(vault.read())).toEqual(['First', 'Second']);
     });
+
+    it('does not restore while this computer’s last change cannot be saved', async () => {
+        const { vault, plugin } = await openVault();
+        const copy = await plugin.backUpSettingsNow();
+        const process = vi.spyOn(vault.adapter, 'process').mockRejectedValue(new Error('locked')); // SAFE: the test's own fake adapter
+        plugin.settings.books[0].title = 'First, renamed here';
+        await expect(plugin.saveSettings()).rejects.toThrow('locked');
+        await expect(plugin.restoreSettingsSnapshot(copy)).rejects.toThrow('locked');
+        expect(titles(plugin.settings)[0]).toBe('First, renamed here');
+        process.mockRestore();
+        const { before } = await plugin.restoreSettingsSnapshot(copy);
+        expect(titles(JSON.parse(vault.files.get(before)!))[0]).toBe('First, renamed here');
+        expect(titles(vault.read())[0]).toBe('First');
+    });
 });
 
 describe('a data.json that stays damaged', () => {

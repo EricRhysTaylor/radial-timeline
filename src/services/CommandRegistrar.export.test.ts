@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { App, ButtonComponent, DropdownComponent } from 'obsidian';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Platform, type App, type ButtonComponent, type DropdownComponent } from 'obsidian';
 import { TFile, TFolder } from '../../tests/mocks/obsidian';
 import { makeFile } from '../../tests/helpers/obsidianFixtures';
 import type RadialTimelinePlugin from '../main';
@@ -79,6 +79,68 @@ function formattedFixture() {
     setup.plugin.getPublishingValidationService = () => service;
     return setup;
 }
+
+describe('manuscript export on a tablet', () => {
+    beforeEach(() => { Platform.isMobile = true; });
+    afterEach(() => { Platform.isMobile = false; });
+
+    function tablet(lastUsed: { id?: string; format?: 'pdf' | 'docx' | 'markdown' }) {
+        const setup = fixture();
+        const { settings } = setup.plugin;
+        const computer = new ManuscriptOptionsModal(setup.plugin.app, setup.plugin, async () => ({}));
+        computer['outputFormat'] = lastUsed.format ?? 'markdown';
+        computer['manuscriptPreset'] = 'screenplay';
+        settings.bookPublishingPreferences = [{
+            bookId: 'book', lastUsedExportProfileId: lastUsed.id,
+            lastUsedExportProfileSnapshot: lastUsed.format && computer['buildCurrentSnapshot'](),
+        }];
+        const before = structuredClone(settings.bookPublishingPreferences);
+        const modal = new ManuscriptOptionsModal(setup.plugin.app, setup.plugin, async () => ({}));
+        modal['refreshExportProfileState']();
+        return { ...setup, settings, before, modal };
+    }
+
+    it('exports Markdown and refuses Word and PDF manuscripts', async () => {
+        const { registrar, writer, options } = fixture();
+        vi.spyOn(registrar as unknown as { ensureVaultFolderPath(path: string): Promise<void> }, 'ensureVaultFolderPath').mockResolvedValue(undefined);
+        await registrar['handleManuscriptExport'](options);
+        expect(writer).toHaveBeenCalledOnce();
+        expect(writer.mock.calls[0][1]).toContain('First scene prose.');
+        for (const outputFormat of ['pdf', 'docx'] as const) {
+            expect(await registrar['handleManuscriptExport']({ ...options, outputFormat })).toEqual({});
+        }
+        expect(runPandocOnContent).not.toHaveBeenCalled();
+        expect(writer).toHaveBeenCalledOnce();
+    });
+
+    it('offers only the purposes that make Markdown', () => {
+        expect(tablet({}).modal['offeredPurposes']().map(purpose => purpose.id)).toEqual(['ai-review']);
+        Platform.isMobile = false;
+        expect(tablet({}).modal['offeredPurposes']()).toHaveLength(3);
+    });
+
+    it.each([
+        [{ format: 'pdf' as const }], [{ format: 'docx' as const }], [{ id: 'builtin:editor-round' }], [{ id: 'builtin:readers', format: 'pdf' as const }],
+    ])('starts on Markdown after %o on the computer, and leaves that choice for the computer', async lastUsed => {
+        const { modal, settings, before } = tablet(lastUsed);
+        await modal['restoreLastUsedTemplate']();
+        expect(modal['outputFormat']).toBe('markdown');
+        expect(modal['manuscriptPreset']).toBe('novel');
+        await modal['applyTemplateById']('builtin:ai-review');
+        await modal['persistCurrentSnapshot']();
+        expect(settings.bookPublishingPreferences).toEqual(before);
+        expect(settings.lastUsedExportProfileId).toBeUndefined();
+    });
+
+    it('opens on a Markdown export last used on the computer, and remembers the next one', async () => {
+        const { modal, settings } = tablet({ format: 'markdown' });
+        await modal['restoreLastUsedTemplate']();
+        expect(modal['manuscriptPreset']).toBe('screenplay');
+        modal['manuscriptPreset'] = 'podcast';
+        await modal['persistCurrentSnapshot']();
+        expect(settings.bookPublishingPreferences?.[0].lastUsedExportProfileSnapshot?.usageContext).toBe('podcast');
+    });
+});
 
 describe('manuscript export UI-to-runner contract', () => {
     it.each(['file', 'folder'] as const)('keeps Editor round matched when a %s export suppresses scene IDs', async kind => {

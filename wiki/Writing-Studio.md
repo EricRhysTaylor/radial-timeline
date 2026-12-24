@@ -76,7 +76,7 @@ To send your notes to an editor who works in Word:
 
 <p align="center"><img src="images/release-9-2-export-for-word.webp" alt="The Export for Word dialog for the pass First read-through by Author, with four notes on Bingley Arrives checked, the Cut note unchecked, and Comments (4) · Scenes (1) beside Create Word copy" width="560"></p>
 
-Tags, references and unchecked notes stay out of the copy. Creating it needs desktop Obsidian and Pandoc; see [Publishing](Publishing).
+Tags, references and unchecked notes stay out of the copy. On a computer, creating it needs Pandoc; see [Publishing](Publishing). On an iPad it needs nothing else, and the iPad offers to open the copy in Word.
 
 Ask your editor to reply to each comment in Word and keep the scene headings. When the file comes back, choose **Get feedback → Import replies**. Editorialist shows each reply before it's added to its scene.
 

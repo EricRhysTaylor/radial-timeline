@@ -7,12 +7,14 @@ You can open your Radial Timeline vault on an iPad. Read your timeline, move sce
 - Use Timetable and Canvas.
 - Add a free Story Vault, or import a Word document or Scrivener export.
 - Share your progress on Community.
+- Export your manuscript to Markdown.
+- Send your Writing Studio notes to an editor as a Word file. See [Notes as Word comments](Writing-Studio#notes-as-word-comments).
 
 ## What Needs A Computer
 
 - Inquiry
 - AI, including new Pulse and Gossamer analysis. Results you saved on your computer show on the iPad.
-- Publish and export
+- PDF and Word manuscripts
 
 ## Using Your Fingers
 

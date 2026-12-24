@@ -27,7 +27,7 @@ import { bookStoryMaps, preferredStoryMap } from '../timetable/storyMapPaths';
 import { openWritingStudio } from '../writingStudio/openWritingStudio';
 import RadialTimelinePlugin from '../main';
 import { t, tCount } from '../i18n';
-import { hasDesktopFeatures } from '../platform/nodeModules';
+import { exportTitle } from '../utils/exportTitle';
 import type { SubplotAlignment, TimelineItem } from '../types';
 import { renderSvgFromString } from '../utils/svgDom';
 import { openOrRevealFileByPath } from '../utils/fileUtils';
@@ -656,8 +656,7 @@ export class RadialTimelineView extends ItemView {
                     menu.showAtPosition({ x: rect.left, y: rect.bottom }, anchor.ownerDocument);
                 } },
                 { label: t('ui.timeLineView.radialTimelineCommands'), icon: 'command', run: () => this.openRadialTimelineCommands() },
-                // Publish needs a Mac or PC: no printer on iPad or iPhone.
-                ...(hasDesktopFeatures() ? [{ label: t('commands.manuscriptExport'), icon: 'printer', run: () => this.plugin.openManuscriptExportModal() }] : []),
+                { label: exportTitle(), icon: 'printer', run: () => this.plugin.openManuscriptExportModal() },
                 // Same action as the version-indicator fallback; only the
                 // trigger is duplicated here.
                 { label: t('ui.timeLineView.reportBug'), icon: 'bug', run: () => new BugReportModal(this.app, this.plugin, 'rt').open() },

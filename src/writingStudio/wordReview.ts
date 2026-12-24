@@ -1,10 +1,14 @@
-import { getFrontMatterInfo, Notice, parseYaml } from 'obsidian';
+import { getFrontMatterInfo, Notice, parseYaml, type App } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
+import { hasDesktopFeatures } from '../platform/nodeModules';
 import { setAccessibleLabel } from '../utils/domTooltip';
 import { ensureManuscriptOutputFolder } from '../utils/aiOutput';
+import { getEmbeddedAssetBytes } from '../utils/embeddedAssets';
 import { getVaultAbsolutePath, runPandocOnContent } from '../utils/exportFormats';
+import { markdownToWord } from '../utils/markdownToWord';
 import { ensureManuscriptReferenceDocxInstalled } from '../utils/pandocBundledLayouts';
 import { sanitizeCompiledManuscriptForPdf } from '../utils/manuscriptSanitize';
+import { openWithDeviceApp } from '../utils/obsidianInternals';
 import { isOpaqueSceneId, readSceneId } from '../utils/sceneIds';
 import { ReviewDialog, dialogIntro, selectionCount } from './reviewDialogs';
 import { editorialist, label, report } from './reviewStore';
@@ -12,7 +16,19 @@ import type { ReviewMark, ReviewPass } from './reviewModel';
 import type { StudioBook } from './studioModel';
 import { addWordNotes, shareable, wordComment, type WordScene, type WordNote } from './wordNotes';
 
-async function writeCopy(plugin: RadialTimelinePlugin, book: StudioBook, author: string,
+const FILE_STEM = 'Studio review';
+
+/** Save beside any earlier copy, never over one. */
+async function saveCopy(app: App, folder: string, bytes: Uint8Array): Promise<string> {
+    for (let copy = 1; ; copy++) {
+        const path = `${folder}/${FILE_STEM}${copy === 1 ? '' : ` (${copy})`}.docx`;
+        if (await app.vault.adapter.exists(path)) continue; // SAFE: a copy that Sync just brought may not be indexed yet
+        await app.vault.createBinary(path, new Uint8Array(bytes).buffer);
+        return path;
+    }
+}
+
+export async function writeCopy(plugin: RadialTimelinePlugin, book: StudioBook, author: string,
     selected: WordNote[], whole: boolean, current: () => boolean) {
     const scenes: WordScene[] = [];
     const parts: string[] = [];
@@ -37,19 +53,25 @@ async function writeCopy(plugin: RadialTimelinePlugin, book: StudioBook, author:
         parts.push('# ' + heading, body);
     }
     if (!current()) throw new Error(label('conflict'));
+    const text = parts.join('\n\n');
+    const withComments = (bytes: Uint8Array) => {
+        if (!current()) throw new Error(label('conflict'));
+        return addWordNotes(bytes, scenes, author, note => new Error(note
+            ? label('wordAnchor', { quote: (note.mark.quote || note.text).slice(0, 70) })
+            : label('wordFailed')));
+    };
     const folder = await ensureManuscriptOutputFolder(plugin);
+    // An iPad can't run Pandoc, so there the plugin writes the file itself.
+    if (!hasDesktopFeatures()) {
+        return saveCopy(plugin.app, folder, withComments(markdownToWord(text, getEmbeddedAssetBytes('pandoc/reference-manuscript.docx'))));
+    }
     const dir = getVaultAbsolutePath(plugin, folder);
     if (!dir) throw new Error(label('wordDesktop'));
     const ref = ensureManuscriptReferenceDocxInstalled(plugin);
     if (!ref.path) throw new Error(ref.error ?? label('wordFailed'));
-    const output = await runPandocOnContent(parts.join('\n\n'), dir + '/Studio review.docx', {
+    const output = await runPandocOnContent(text, `${dir}/${FILE_STEM}.docx`, {
         targetFormat: 'docx', workingDir: dir, pandocPath: plugin.settings.pandocPath, referenceDocPath: ref.path,
-        transformDocx: bytes => {
-            if (!current()) throw new Error(label('conflict'));
-            return addWordNotes(bytes, scenes, author, note => new Error(note
-                ? label('wordAnchor', { quote: (note.mark.quote || note.text).slice(0, 70) })
-                : label('wordFailed')));
-        },
+        transformDocx: withComments,
     });
     return folder + '/' + output.split(/[\\/]/).pop();
 }
@@ -105,6 +127,8 @@ export function wordDialog(plugin: RadialTimelinePlugin, book: StudioBook, pass:
         try {
             const file = await writeCopy(plugin, book, pass.author, notes, whole, () => current() && el.isConnected);
             new Notice(label('wordSaved', { file }), 15000);
+            // On an iPad the file is hard to find from Word, so offer it to Word here.
+            if (!hasDesktopFeatures()) await openWithDeviceApp(plugin.app, file);
         } catch (error) {
             for (const input of inputs) input.disabled = false;
             save.setText(label('wordSave'));

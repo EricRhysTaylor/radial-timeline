@@ -2,6 +2,8 @@
 
 ![A saved folder manuscript with title, author, reviewed note selection, and a rendered PDF proof beside the export controls](images/release-7-5-publishing-proof.png)
 
+On an iPad the command is **Export to Markdown**. To make a PDF or Word manuscript, export on a computer.
+
 ## What It Can Export
 
 Choose from:

@@ -61,9 +61,9 @@ import { getActiveBook, getBookIdForPath, getSagaBooks, getTimelineScope } from 
 import { getConfiguredActCount, parseActLabels, resolveActLabel } from '../utils/acts';
 import { canonicalizeFrontmatterKey, getActiveFrontmatterMappings, normalizeFrontmatterKeys, readBeatPurpose } from '../utils/frontmatter';
 import { homeClockForFolder, placeZoneNotes, readNoteTiming, type NoteTiming } from '../utils/sceneTiming';
-import { FLOATING_ZONE, wallClockToMoment, type StoryZone } from '../utils/timeZones';
+import type { StoryZone } from '../utils/timeZones';
 import { listAuthorQueries } from '../utils/authorQueryComments';
-import { dateClock, datesSpanEras, formatElapsedTime, formatStoryYear, parseLocalDateKey, parseWhenField } from '../utils/date';
+import { datesSpanEras, formatElapsedTime, formatStoryYear, parseLocalDateKey, parseWhenField } from '../utils/date';
 import { formatCompactDuration, formatDueLabel, formatLongDate, formatSceneWhen, formatTableWhen, whenTextHasClock } from '../utils/whenFormat';
 import { normalizeStatus } from '../utils/text';
 import { isOverdueDateString } from '../utils/date';
@@ -1056,6 +1056,11 @@ export class TimetableView extends BasesView {
         const book = settings.books.find(profile => profile.id === getBookIdForPath(settings.books, item.row.path));
         const home = homeClockForFolder(settings, book?.sourceFolder ?? ''); // SAFE: a note in no book reads on the floating clock, as the wheel's own folder does
         return readNoteTiming(metadata, placeZoneNotes(app, settings, item.entry.file, metadata), home);
+    }
+
+    /** A day's heading. On the planetary calendar it reads its first row's real moment, so the two agree. */
+    private dayHeading(line: Extract<TimetableLine, { type: 'day' }>, profile: PlanetaryProfile | null): string {
+        return line.day ? this.formatWhen(line.day, false, profile, line.moment) : t('ui.timetable.noWhen');
     }
 
     /**
@@ -2141,8 +2146,7 @@ export class TimetableView extends BasesView {
                         tooltip(cell, reasons.join('\n'), 'bottom');
                         continue;
                     }
-                    const zone = line.zone ?? FLOATING_ZONE; // SAFE: a dated heading carries its first row's clock; one with no day shows no date
-                    cell.setText(line.day ? this.formatWhen(line.day, false, chronologue?.profile ?? null, wallClockToMoment(dateClock(line.day), zone)) : t('ui.timetable.noWhen'));
+                    cell.setText(this.dayHeading(line, chronologue?.profile ?? null));
                     continue;
                 }
                 const item = byPath.get(line.row.path);

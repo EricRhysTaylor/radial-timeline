@@ -21,6 +21,8 @@ import { TimetableView } from './TimetableView';
 import { planetaryParts } from '../synopsis/sceneDetails';
 import type { TimelineItem } from '../types';
 import { createMarsPlanetaryProfile } from '../utils/planetaryMars';
+import { convertFromEarth } from '../utils/planetaryTime';
+import { storyTime, withDayDividers } from './timetableModel';
 import { homeClockForFolder, readNoteTiming } from '../utils/sceneTiming';
 
 const WHEN = '1977-07-20 14:15';
@@ -45,5 +47,19 @@ describe('Timetable on the planetary calendar', () => {
         const clock = /\d{2}:\d{2}$/.exec(details!.date)![0];
         expect(shown).toHaveLength(1);
         expect(shown[0]).toContain(clock);
+    });
+
+    it('names the day by its first row\'s own moment when the clocks go back', () => {
+        const mars = createMarsPlanetaryProfile();
+        const settings = { books: [{ id: 'b', title: 'Book', sourceFolder: 'Book', homeTimeZone: 'America/Chicago' }] };
+        const view = Object.create(TimetableView.prototype) as unknown as {
+            dayHeading(line: unknown, profile: unknown): string;
+        }; // SAFE: the heading reads only its arguments
+        // The second 1:30 AM of that night in Chicago.
+        const timing = storyTime(readNoteTiming({ Class: 'Scene', When: '2025-11-02 08:30', 'Time zone': 'Europe/Rome' }, [], homeClockForFolder(settings as never, 'Book'))); // SAFE: only the book is read
+        const [heading] = withDayDividers([{ row: {} as never, ...timing }]); // SAFE: the divider never reads the row
+        const shown = convertFromEarth(new Date(Date.UTC(2025, 10, 2, 7, 30)), mars)!.formatted;
+        expect(view.dayHeading(heading, mars)).toBe(shown);
+        expect(convertFromEarth(new Date(Date.UTC(2025, 10, 2, 6, 30)), mars)!.formatted).not.toBe(shown);
     });
 });

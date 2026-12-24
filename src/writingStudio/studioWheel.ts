@@ -350,7 +350,10 @@ export function buildStudioWheel(
 
     const lens = make('g');
     lens.classList.add('ert-studio-window');
-    svg.appendChild(lens);
+    // Paint the focus border above both neighbors without reordering hit targets.
+    const outline = make('path');
+    outline.classList.add('ert-studio-focus-outline');
+    svg.append(lens, outline);
     let timer: number | undefined;
     let preview: number | null = null;
     const win = doc.defaultView;
@@ -362,9 +365,14 @@ export function buildStudioWheel(
     function focus(index: number | null): void {
         preview = index;
         showNumber(index ?? current);
+        const edges: string[] = [];
         for (const part of Array.from(lens.children)) {
-            part.classList.toggle('is-target', part.getAttribute('data-scene-index') === String(index));
+            const active = part.getAttribute('data-scene-index') === String(index);
+            part.classList.toggle('is-target', active);
+            if (active) edges.push(part.getAttribute('d') + ' Z');
         }
+        if (edges.length) outline.setAttribute('d', edges.join(' '));
+        else outline.removeAttribute('d');
     }
 
     function expand(index: number): void {

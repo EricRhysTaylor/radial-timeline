@@ -124,6 +124,15 @@
 .ert-studio-location,
 .ert-studio-slot.is-target {
   fill: var(--ert-wedge-color);
+}
+
+.ert-studio-focus-outline {
+  fill: none;
+  pointer-events: none;
+}
+
+.ert-studio-location,
+.ert-studio-focus-outline {
   stroke: var(--text-normal);
   stroke-width: 0.65;
 }

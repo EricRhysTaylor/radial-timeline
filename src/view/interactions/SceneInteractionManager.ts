@@ -781,6 +781,7 @@ export class SceneInteractionManager {
             if (before.has(i) && (slice === was || (slice && was && slice.opened === was.opened
                 && Math.abs(slice.startAngle - was.startAngle) < 1e-7 && Math.abs(slice.endAngle - was.endAngle) < 1e-7))) return;
             const group = lens.ring.groups[i];
+            const item = lens.ring.items[i];
             const square = this.squareGroup(group);
             const mark = wheelIndex(this.svg).byId.get(group.querySelector('.rt-scene-path')?.id ?? '')?.mark ?? null;
             if (!lens.saved.has(i)) {
@@ -797,7 +798,8 @@ export class SceneInteractionManager {
             };
             show(group, !!slice);
             show(square, !!slice?.opened);
-            show(mark, false);
+            // A scene that only gives up its number keeps its grade.
+            show(mark, slice?.startAngle === item.startAngle && slice.endAngle === item.endAngle);
             square?.classList.toggle('ert-number-in-lens', !!slice?.opened);
             if (slice) this.placeSlice(group, slice.startAngle, slice.endAngle);
         });

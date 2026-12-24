@@ -68,7 +68,9 @@ describe('the set of five', () => {
         items.forEach((item, i) => {
             if (i >= 498 && i <= 502) return;
             const slice = layout.get(i);
-            if (item.endAngle <= start || item.startAngle >= end) expect(slice).toBeUndefined();
+            // Just before the set, a scene keeps its place and gives up its number.
+            if (item.endAngle <= start && start - item.startAngle < 30 / RADIUS) expect(slice).toEqual({ ...item, opened: false });
+            else if (item.endAngle <= start || item.startAngle >= end) expect(slice).toBeUndefined();
             else if (item.startAngle >= start && item.endAngle <= end) expect(slice).toBeNull();
             else expect(slice).toMatchObject({ opened: false });
         });

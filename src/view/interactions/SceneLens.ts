@@ -25,7 +25,7 @@ export interface LensItem {
     endAngle: number;
 }
 
-/** A redrawn scene. `opened`: part of the lens. Otherwise what the lens leaves of a scene at its end. */
+/** A redrawn scene. `opened`: part of the lens. Otherwise a scene at its end, or what it leaves of one, without its number. */
 export interface LensSlice extends LensItem {
     opened: boolean;
 }
@@ -36,7 +36,7 @@ export type LensLayout = Map<number, LensSlice | null>;
 /** In wheel units, at the middle of the ring. The hovered scene is at least FOCUS wide. */
 export const LENS_FOCUS_PX = 170;
 export const LENS_BELL_PX = [125, 85];
-/** Room for a three-digit number, the least a scene needs to be read and pointed at. */
+/** Room for a scene number, the least a scene needs to be read and pointed at. */
 const ROOMY_PX = 30;
 /** Resting this near the book's first or last edge opens on the first or last scene. */
 export const LENS_END_PX = 45;
@@ -106,7 +106,12 @@ export function lensLayout(items: LensItem[], focus: number, span: LensItem, rad
     }
 
     items.forEach(({ startAngle, endAngle }, i) => {
-        if (layout.has(i) || endAngle <= start + EPSILON || startAngle >= end - EPSILON) return;
+        if (layout.has(i) || startAngle >= end - EPSILON) return;
+        if (endAngle <= start + EPSILON) {
+            // A number stands at its scene's start, so one just before the set would run into the set's first.
+            if (start - startAngle < ROOMY_PX / radius) layout.set(i, { startAngle, endAngle, opened: false });
+            return;
+        }
         if (startAngle < start - EPSILON) layout.set(i, { startAngle, endAngle: start, opened: false });
         else if (endAngle > end + EPSILON) layout.set(i, { startAngle: end, endAngle, opened: false });
         else layout.set(i, null);

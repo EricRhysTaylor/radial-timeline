@@ -214,8 +214,9 @@ agent must run a post-feature audit, cleanup, and harden pass per:
 - `docs/engineering/standards/feature-audit-playbook.md`
 
 This pass is report-first (no edits without approval), does not add
-features, and verifies via `build-only` / `tsc --noEmit` / `vitest` —
-never `npm run build` (it auto-commits).
+features, and verifies via `tsc --noEmit` / `vitest`, with
+`env CI=true npm run build` when a build is needed. Never run plain
+`npm run build` or `build-only`: they copy the plugin into Eric's own vaults.
 
 Or use the `/feature-audit` slash command which loads the playbook and
 supporting doctrine automatically.

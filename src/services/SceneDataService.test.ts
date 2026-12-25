@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { App } from 'obsidian';
 import { SceneDataService } from './SceneDataService';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
+import { getBookMetaStatus } from '../publishing/activeBookNotes';
+import type RadialTimelinePlugin from '../main';
 
 describe('SceneDataService beat ingest', () => {
     it('loads legacy Description as canonical Purpose without carrying Description internally', async () => {
@@ -96,5 +98,19 @@ describe('SceneDataService numeric YAML When', () => {
         expect(backdrop?.when).toBeInstanceOf(Date);
         expect(Number.isNaN(backdrop?.when?.getTime())).toBe(false);
         expect(backdrop?.whenHasClock).toBe(false);
+    });
+});
+
+describe('SceneDataService Book Details', () => {
+    it.each([[['Story/A.md', 'Story/B.md']], [['Story/B.md', 'Story/A.md']]])('uses the first note by path, as Publish does (%s)', async paths => {
+        const app = {
+            vault: { getMarkdownFiles: () => paths.map(path => makeFile(path)) },
+            metadataCache: { getFileCache: (file: { path: string }) => ({ frontmatter: { Class: 'BookMeta', Book: { title: file.path } } }) },
+        } as unknown as App; // SAFE: the reader only lists the notes and reads their frontmatter
+        const settings = { ...DEFAULT_SETTINGS, sourcePath: 'Story' };
+        const { bookMeta } = await new SceneDataService(app, settings).getSceneDataWithBookMeta();
+        const publish = getBookMetaStatus({ app, settings } as unknown as RadialTimelinePlugin, 'Story'); // SAFE: as above
+        expect(bookMeta?.title).toBe('Story/A.md');
+        expect(bookMeta).toEqual(publish.bookMeta);
     });
 });

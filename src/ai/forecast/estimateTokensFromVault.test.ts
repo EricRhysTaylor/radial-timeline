@@ -7,6 +7,7 @@ import { cleanEvidenceBody } from '../../inquiry/utils/evidenceCleaning';
 import {
     FORECAST_CHARS_PER_TOKEN,
     buildCanonicalGossamerExecutionEstimate,
+    estimateGossamerTokens,
     estimateInquiryTokens
 } from './estimateTokensFromVault';
 
@@ -130,6 +131,33 @@ This very long body should not be counted when summary mode is selected.`;
             }));
         } finally {
             spy.mockRestore();
+        }
+    });
+
+    it('logs why the Gossamer request could not be estimated', async () => {
+        const spy = vi.spyOn(aiClientModule, 'getAIClient').mockReturnValue({
+            prepareRunEstimate: async () => { throw new Error('No such model. Authorization: Bearer abcdefgh12345678'); },
+        } as unknown as ReturnType<typeof aiClientModule.getAIClient>); // SAFE: the estimate calls only this method
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const vault = makeVault({ [file.path]: 'Scene text.' });
+        const metadataCache = makeMetadataCache({ [file.path]: { Class: 'Scene' } });
+        try {
+            const result = await estimateGossamerTokens({
+                plugin: {
+                    app: { vault: { ...vault, getAbstractFileByPath: () => file }, metadataCache },
+                    settings: { sourcePath: 'Book 1', books: [], activeBookId: '' },
+                    getSceneData: async () => [{ itemType: 'Scene', path: file.path, title: '01 Scene' }],
+                } as unknown as RadialTimelinePlugin, // SAFE: the forecast reads only the scenes and their notes
+                vault, metadataCache, provider: 'anthropic', modelId: 'claude-opus-5-5',
+                beatSystem: 'Save The Cat', beats: [{ beatName: 'Opening Image', beatNumber: 1, idealRange: '0-1' }],
+            });
+            expect(result.providerExecutionEstimate.method).toBe('unavailable');
+            const logged = warn.mock.calls.find(call => String(call[0]).includes('Could not estimate the Gossamer request'));
+            expect(logged?.[1]).toMatch(/^No such model\./);
+            expect(logged?.[1]).not.toContain('abcdefgh12345678');
+        } finally {
+            spy.mockRestore();
+            warn.mockRestore();
         }
     });
 });

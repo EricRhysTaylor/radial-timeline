@@ -3,7 +3,7 @@ The Radial Timeline View is the main workspace: you work with scenes, subplots, 
 <p align="center"><img src="images/view-radialtimeline-chronologue.png" alt="Radial Timeline View in Chronologue mode" width="720"></p>
 <p align="center"><sub>Radial Timeline View — shown in Chronologue mode</sub></p>
 
-**Open**: Command palette → **`Radial timeline: Timeline open`**, or click the Radial Timeline logo icon in the ribbon.
+**Open**: Command palette → **`Radial Timeline: Timeline open`**, or click the Radial Timeline logo icon in the ribbon.
 
 ## Overview
 

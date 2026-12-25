@@ -32,7 +32,7 @@ async function getTimelineSubplotColors(plugin: RadialTimelinePlugin): Promise<M
     const ownSubplotColors = timelineOwnSubplotColors(plugin.settings);
     const scenes = Array.isArray(plugin.lastSceneData) ? plugin.lastSceneData : null;
     if (scenes && scenes.length > 0) {
-        return computeCacheableValues(plugin as unknown as PluginRendererFacade, scenes, { ownSubplotColors }).subplotColors; // SAFE: the plugin satisfies the renderer facade at runtime; the structural type is narrower than the class
+        return computeCacheableValues(plugin as unknown as PluginRendererFacade, scenes, { viewMode: 'narrative', ownSubplotColors }).subplotColors; // SAFE: the plugin satisfies the renderer facade at runtime; the structural type is narrower than the class. Every mode has the same colors
     }
 
     await sleep(150);
@@ -45,7 +45,7 @@ async function getTimelineSubplotColors(plugin: RadialTimelinePlugin): Promise<M
     const hydrated = Array.isArray(fetched) ? fetched : null;
     if (!hydrated || hydrated.length === 0) return new Map();
 
-    return computeCacheableValues(plugin as unknown as PluginRendererFacade, hydrated, { ownSubplotColors }).subplotColors; // SAFE: the plugin satisfies the renderer facade at runtime; the structural type is narrower than the class
+    return computeCacheableValues(plugin as unknown as PluginRendererFacade, hydrated, { viewMode: 'narrative', ownSubplotColors }).subplotColors; // SAFE: the plugin satisfies the renderer facade at runtime; the structural type is narrower than the class. Every mode has the same colors
 }
 
 /** Save a subplot color change and repaint every surface that shows subplot colors. */

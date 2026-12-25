@@ -2,7 +2,7 @@
 
 ## Open Book Designer
 
-Run **Radial timeline: Book Designer**. If you have a Designer session open, the command returns to it with your selection intact. A fresh session opens the current book in Outline with Book Designer expanded. The ordinary Timetable command still remembers your preferred layout.
+Run **Radial Timeline: Book Designer**. If you have a Designer session open, the command returns to it with your selection intact. A fresh session opens the current book in Outline with Book Designer expanded. The ordinary Timetable command still remembers your preferred layout.
 
 Use **Book Manager** to choose a manuscript folder. In a new book, jot an idea, add a sketch or a scene, [import an existing draft](Onboard-Existing-Manuscript), or choose **Build a scene structure**. You can return to Scene Builder from the command palette at any time.
 

@@ -114,11 +114,14 @@ export const legacyHooks = {
         rt-runtime-outer-label rt-runtime-outer-label-first rt-runtime-outer-label-last rt-runtime-tick-label
         rt-runtime-tick-mark rt-runtime-total rt-scene-group rt-storybeat-title`,
     "scenes.css": `rt-backdrop-border rt-backdrop-label rt-backdrop-overlap rt-backdrop-ring-background
-        rt-backdrop-segment rt-drag-reorder-indicator rt-dragging-outer rt-dragging-subplot rt-global-fade
+        rt-backdrop-segment rt-chronological-tick-minor rt-chronologue-duration-ticks
+        rt-drag-reorder-indicator rt-dragging-outer rt-dragging-subplot rt-duration-arc
+        rt-duration-arc-overlap rt-duration-arc-unparseable rt-global-fade
         rt-gossamer-hover rt-grade-A rt-grade-B rt-grade-C rt-has-edits rt-missing-when rt-non-selected
-        rt-number-square rt-number-text rt-query-dot rt-query-icon rt-query-mark rt-scene-group
-        rt-scene-is-open rt-scene-path rt-scene-title rt-scene-title-use rt-search-result rt-selected
-        rt-storybeat-title rt-subplot-dominance-flag rt-subplot-dominance-flags rt-visible rt-void-cell`,
+        rt-number-square rt-number-text rt-query-dot rt-query-icon rt-query-mark rt-runtime-arcs
+        rt-scene-group rt-scene-is-open rt-scene-path rt-scene-title rt-scene-title-use rt-search-result
+        rt-selected rt-shift-active rt-shift-locked rt-storybeat-title rt-subplot-dominance-flag
+        rt-subplot-dominance-flags rt-subplot-ring-label-text rt-visible rt-void-cell`,
     "time-references.css": `rt-non-selected rt-number-square rt-number-text rt-scene-group rt-scene-path`,
     "timeline.css": `rt-act-boundary rt-act-label rt-active rt-alt-button rt-chronological-tick
         rt-chronological-tick-major rt-chronological-tick-minor rt-date-away rt-date-boundary rt-date-first

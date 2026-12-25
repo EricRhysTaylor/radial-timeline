@@ -55,7 +55,3 @@ export function sceneTimeNotice(scene: TimelineItem, context: TimelineItem[]): S
         message: t(anchor.beforeAnchor ? 'sceneTime.label.undatedBefore' : 'sceneTime.label.undatedAfter', { scene: title })
     };
 }
-
-export function buildMissingWhenMessage(scene: TimelineItem, context: TimelineItem[]): string | null {
-    return sceneTimeNotice(scene, context)?.message ?? null;
-}

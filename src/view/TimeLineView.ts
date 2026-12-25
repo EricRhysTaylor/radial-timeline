@@ -29,7 +29,7 @@ import RadialTimelinePlugin from '../main';
 import { t, tCount } from '../i18n';
 import { hasDesktopFeatures } from '../platform/nodeModules';
 import type { SubplotAlignment, TimelineItem } from '../types';
-import { renderSvgFromString } from '../utils/svgDom';
+import { ownWheelIds, renderSvgFromString } from '../utils/svgDom';
 import { openOrRevealFileByPath } from '../utils/fileUtils';
 import { setupModeToggleController, setupVersionIndicatorController, setupTooltips, setupSubplotKeyController, setupBeatNameKeyController, setupTitleBarFit } from './interactions';
 import { setupPlaceholderRingCreation } from './interactions/PlaceholderRingController';
@@ -1064,7 +1064,7 @@ export class RadialTimelineView extends ItemView {
         const btn = this.alignmentToggleBtn;
         if (!group || !btn) return;
 
-        group.hidden = !modeHasAllScenesOuterRing(this._currentMode as TimelineMode);
+        group.hidden = !modeHasAllScenesOuterRing(this._currentMode);
 
         const active: SubplotAlignment = this.plugin.settings.subplotAlignment ?? 'fill';
         const other: SubplotAlignment = active === 'sequence' ? 'fill' : 'sequence';
@@ -2926,12 +2926,12 @@ export class RadialTimelineView extends ItemView {
                 rows: [
                     Platform.isMobile
                         ? { scenePin: true, label: t('ui.sceneDetails.pin'), detail: t('ui.sceneDetails.hintTouch', { icon: t('ui.sceneDetails.toolbar') }) }
-                        : { scenePin: true, label: t('ui.sceneDetails.pin'), detail: `P · ${t('ui.sceneDetails.rightClick')}` },
+                        : { scenePin: true, label: t('ui.sceneDetails.pin'), detail: t('ui.timeLineView.legendPinDetail', { rightClick: t('ui.sceneDetails.rightClick') }) },
                     { icon: 'chevron-left', pairedIcon: 'chevron-right', label: [t('ui.sceneDetails.previous'), t('ui.sceneDetails.next')].join(' / ') },
                     { icon: 'arrow-left-right', label: t('ui.sceneDetails.swap') },
                     { icon: 'panel-left', pairedIcon: 'panel-right', label: [t('ui.sceneDetails.left'), t('ui.sceneDetails.right')].join(' / ') },
                     ...(this.plugin.searchState?.active ? [{ icon: 'list-filter', label: t('ui.sceneDetails.matches'), detail: t('ui.sceneDetails.all') }] : []),
-                    { icon: 'x', label: t('ui.sceneDetails.close'), detail: 'Esc' },
+                    { icon: 'x', label: t('ui.sceneDetails.close'), detail: t('ui.timeLineView.legendCloseDetail') },
                 ],
             },
         ];
@@ -2966,7 +2966,7 @@ export class RadialTimelineView extends ItemView {
                 ...(mode === 'chronologue' ? [{
                     swatch: { fill: 'var(--rt-color-due)', stroke: 'var(--rt-color-due)', text: this.randomSceneNumber(), textColor: 'var(--rt-color-empty)' },
                     label: t('ui.timeLineView.legendMissingDate'),
-                    detail: 'When · Working / Complete',
+                    detail: t('ui.timeLineView.legendMissingDateDetail'),
                 }] : []),
                 {
                     swatch: { fill: 'var(--interactive-accent)', text: this.randomSceneNumber(), textColor: 'var(--rt-color-empty)' },
@@ -3306,7 +3306,7 @@ export class RadialTimelineView extends ItemView {
                     // Handle visual-only scene YAML changes (status, due, publish stage)
                     if (changeResult.changeTypes.has(ChangeType.SCENE_VISUAL)) {
                         const scenes = this.sceneData || [];
-                        updated = this.rendererService.updateSceneFillsDOM(container, this.plugin, scenes) || updated;
+                        updated = this.rendererService.updateSceneFillsDOM(container, this.plugin, scenes, this.currentMode) || updated;
                         updated = this.rendererService.updateCenterGridDOM(container, scenes) || updated;
                         updated = this.rendererService.updateProgressAndTicks(container) || updated;
                     }
@@ -3643,7 +3643,7 @@ export class RadialTimelineView extends ItemView {
                 observer.observe(probe);
                 this.renderScope.register(() => observer.disconnect());
             }
-            const { svgString, maxStageColor: calculatedMaxStageColor } = renderer.renderTimeline(scenes, { doc, fontPx, runtime: this.narrativeState.runtime, alien: this.chronologueState.alien, compressedTime: this.compressedTime && this.currentMode === 'chronologue' });
+            const { svgString, maxStageColor: calculatedMaxStageColor } = renderer.renderTimeline(scenes, { doc, viewMode: this.currentMode, fontPx, runtime: this.narrativeState.runtime, alien: this.chronologueState.alien, compressedTime: this.compressedTime && this.currentMode === 'chronologue' });
 
             // Expose the dominant publish-stage colour to CSS so rules can use var(--rt-max-publish-stage-color)
             if (calculatedMaxStageColor) {
@@ -3651,7 +3651,7 @@ export class RadialTimelineView extends ItemView {
             }
             
             // Render directly into the container
-            const svgElement = renderSvgFromString(svgString, timelineContainer);
+            const svgElement = renderSvgFromString(ownWheelIds(svgString), timelineContainer);
             // Markup that does not parse draws nothing: say so instead of a blank view.
             if (!svgElement) throw new Error('The timeline SVG is not well-formed, so nothing could be drawn.');
 

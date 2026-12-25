@@ -4,6 +4,7 @@ import { CHRONOLOGUE_MODE } from '../modes/definitions/ChronologueMode';
 import { NARRATIVE_MODE } from '../modes/definitions/AllScenesMode';
 import { describe, expect, it, vi } from 'vitest';
 import { Component, type TFile } from 'obsidian';
+import { en } from '../i18n/locales/en';
 import { RadialTimelineView } from './TimeLineView';
 import { SceneInteractionManager } from './interactions/SceneInteractionManager';
 import type { LegendSection } from './interactions/LegendPanel';
@@ -397,6 +398,12 @@ it('keeps Timeline Key swatches, pin and missing When warning aligned with the a
             expect.objectContaining({ icon: 'x', detail: 'Esc' }),
         ]));
         expect(swatches.some(item => item?.fill === 'var(--rt-color-due)')).toBe(mode === 'chronologue');
+        // Each detail is the locale's own string, so a translation reaches the key.
+        expect(controls?.find(row => row.scenePin)?.detail).toBe(en.ui.timeLineView.legendPinDetail.replace('{{rightClick}}', en.ui.sceneDetails.rightClick));
+        expect(controls?.find(row => row.icon === 'x')?.detail).toBe(en.ui.timeLineView.legendCloseDetail);
+        if (mode === 'chronologue') {
+            expect(rows.find(row => row.label === en.ui.timeLineView.legendMissingDate)?.detail).toBe(en.ui.timeLineView.legendMissingDateDetail);
+        }
         expect(swatches).toContainEqual(expect.objectContaining({
             fill: 'var(--interactive-accent)', textColor: 'var(--rt-color-empty)'
         }));

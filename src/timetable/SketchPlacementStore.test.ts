@@ -295,6 +295,19 @@ describe('sketch placement sidecar', () => {
         expect(f.saved()?.sketches).toEqual({ 'Book/B.md': { order: 20 } });
     });
 
+    it('saves that the only copied place was cleared during the first copy, so the next start does not copy it again', async () => {
+        const notes = { 'Book/A.md': { Class: 'Sketch', 'Sketch order': 10 } };
+        const f = fixture(notes);
+        const cleared = f.store.set([['Book/A.md', null]]);
+        await f.start();
+        await cleared;
+        expect(f.saved()).toEqual({ schemaVersion: 1, sketches: {} });
+        const again = fixture(notes);
+        f.disk.forEach((text, path) => again.disk.set(path, text));
+        await again.start();
+        expect(again.store.get('Book/A.md')).toBeUndefined();
+    });
+
     it('writes nothing and shows no notice when a deleted note had no place', async () => {
         const f = fixture({ 'Book/Scene.md': { Class: 'Scene' } });
         await f.start();

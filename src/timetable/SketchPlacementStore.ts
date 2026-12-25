@@ -175,7 +175,11 @@ export class SketchPlacementStore extends Component {
         return found;
     }
 
-    /** Put the copied placements in, then the author's own over them. Returns false when that changes nothing. */
+    /**
+     * Put the copied placements in, then the author's own over them. Returns
+     * false when there is nothing to save. A copied place the author cleared is
+     * saved even when none is left: with no file, the next start copies it again.
+     */
     private finishImport(sketches: PlacementFile['sketches'], found: Array<[TFile, SketchPlacement]>): void | false {
         const before = JSON.stringify(sketches);
         const { placed, events } = this.early ?? { placed: new Map<string, SketchPlacement | null>(), events: [] };
@@ -190,11 +194,15 @@ export class SketchPlacementStore extends Component {
                 if (this.plugin.app.vault.getAbstractFileByPath(file.path) === file) sketches[file.path] = placement;
             }
         }
+        let cleared = false;
         for (const [path, placement] of placed) {
             if (placement) sketches[path] = placement;
-            else delete sketches[path];
+            else if (sketches[path]) {
+                delete sketches[path];
+                cleared = true;
+            }
         }
-        if (JSON.stringify(sketches) === before) return false;
+        if (!cleared && JSON.stringify(sketches) === before) return false;
     }
 
     /**

@@ -114,6 +114,12 @@ const steps = [
         command: 'npm run test:quiet',
         summary: summaries.vitest,
     },
+    {
+        id: 'layout',
+        label: 'Layout in a browser',
+        command: 'node scripts/check-layout.mjs',
+        summary: output => output.match(/at \d+ sizes/)?.[0] ?? '',
+    },
     // Steps below are profile-scoped extras (release/deep only). They are NOT
     // part of the default `npm run gates` set that every backup runs.
     {
@@ -153,7 +159,7 @@ const CORE = [
     'api-features', 'model-coverage', 'css-duplicates-pre',
     'shipped-assets', 'build', 'quality', 'obsidian-review',
     'lint-obsidian-enforced', 'lint-obsidian', 'css-drift', 'unused-css', 'compliance',
-    'spec-coverage', 'tests',
+    'spec-coverage', 'tests', 'layout',
 ];
 const RELEASE = [...CORE, 'i18n-release'];
 const PROFILES = {

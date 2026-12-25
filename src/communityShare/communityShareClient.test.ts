@@ -27,6 +27,7 @@ import {
     beginCommunitySharing,
     canPostSessionsToFeed,
     connectedVaultConnectionId,
+    connectionKeysStoredHere,
     isThisComputersKeyProblem,
     confirmCommunityShareActivation,
     disconnectCommunityShare,
@@ -2482,9 +2483,14 @@ describe('One vault on several computers', () => {
         const before = JSON.parse(JSON.stringify(plugin.settings.communityShare)) as Record<string, unknown>;
         vi.clearAllMocks();
         vi.spyOn(obsidian, 'requestUrl').mockResolvedValue(confirmAnswer(true));
+        const keys = connectionKeysStoredHere();
+        let keysAtSave = keys;
+        plugin.saveSettings.mockImplementation(async () => { keysAtSave = connectionKeysStoredHere(); });
 
         await confirmCommunityShareActivation(plugin as never, 'activation-token-from-website');
 
+        // The settings don't change, so this count is how the Mailbox learns of the new key.
+        expect(keysAtSave).toBe(keys + 1);
         expect(secrets.get('rt-community-share-connection-secret')).toBe('rtcs_this-computer');
         const after = plugin.settings.communityShare;
         // A pause made on the other computer stands.
@@ -2497,11 +2503,13 @@ describe('One vault on several computers', () => {
     it('a key this computer cannot save leaves the vault connected on its other computers', async () => {
         const { plugin } = connectedHarness({}, { failConnectionSecretStorage: true });
         const before = JSON.parse(JSON.stringify(plugin.settings.communityShare)) as Record<string, unknown>;
+        const keys = connectionKeysStoredHere();
         vi.clearAllMocks();
         const request = vi.spyOn(obsidian, 'requestUrl').mockResolvedValue(confirmAnswer(true));
 
         await expect(confirmCommunityShareActivation(plugin as never, 'activation-token-from-website'))
             .rejects.toMatchObject({ code: 'secret_storage_failed', message: expect.stringContaining('Your other computers stay connected') });
+        expect(connectionKeysStoredHere()).toBe(keys);
 
         const urls = request.mock.calls.map(([options]) => (options as { url: string }).url);
         expect(urls.some(url => url.endsWith('community-share-disconnect'))).toBe(false);

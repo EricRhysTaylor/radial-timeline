@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { TFile, type App } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import { forecastVaultFeatures, resolveGossamerProviderCount } from './vaultForecast';
@@ -82,6 +82,7 @@ describe('Gossamer card total', () => {
         expect(forecasts.gossamer.sceneCount).toBe(1);
         expect(forecasts.gossamer.corpusTokens).toBeGreaterThan(3_000);
 
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
         // Non-corpus estimator errors fall back to unavailable providerCount without misclassifying as Inquiry setup error.
         const nonSetupForecasts = await forecastVaultFeatures({
             plugin,
@@ -110,6 +111,9 @@ describe('Gossamer card total', () => {
         });
         expect(nonSetupForecasts.inquiry.error).toBeUndefined();
         expect(nonSetupForecasts.inquiry.providerCount).toEqual({ source: 'unavailable' });
+        // The reason reaches the console, so "unavailable" can be looked into.
+        expect(warn).toHaveBeenCalledWith('[Radial Timeline] Could not estimate the Inquiry request.', 'Token estimate unavailable');
+        warn.mockRestore();
     });
 
     it('knows a setup problem by its type, not by words that look like one', async () => {

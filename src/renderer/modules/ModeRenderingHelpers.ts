@@ -29,16 +29,16 @@ type PluginFacade = PluginRendererFacade;
 /**
  * Check if story beats should be shown in the outer ring
  * 
+ * @param mode - The mode of the timeline being drawn
  * @param plugin - Plugin facade with settings
  * @returns true if beats should be shown, false if they should be hidden/removed
  */
-export function shouldRenderStoryBeats(plugin: PluginFacade): boolean {
+export function shouldRenderStoryBeats(mode: string, plugin: PluginFacade): boolean {
     if (getTimelineScope(plugin.settings) === 'saga') {
         return false;
     }
 
-    const currentMode = plugin.settings.currentMode || TimelineMode.NARRATIVE;
-    const modeDef = getModeDefinition(currentMode as TimelineMode);
+    const modeDef = getModeDefinition(mode as TimelineMode);
     
     // Check if beats are shown in this mode
     return modeDef.rendering.beatDisplay !== 'none';
@@ -47,40 +47,26 @@ export function shouldRenderStoryBeats(plugin: PluginFacade): boolean {
 /**
  * Check if subplot rings should be shown
  * 
- * @param plugin - Plugin facade with settings
+ * @param mode - The mode of the timeline being drawn
  * @returns true if subplot rings should be shown, false if hidden
  */
-export function shouldShowSubplotRings(plugin: PluginFacade): boolean {
-    const currentMode = plugin.settings.currentMode || TimelineMode.NARRATIVE;
-    const modeDef = getModeDefinition(currentMode as TimelineMode);
+export function shouldShowSubplotRings(mode: string): boolean {
+    const modeDef = getModeDefinition(mode as TimelineMode);
     
     // Check if inner rings are visible (not hidden)
     return modeDef.rendering.innerRingContent !== 'hidden';
 }
 
 /**
- * Check if all scenes should be shown in the outer ring
- * (vs. only main plot scenes)
- * 
- * @param plugin - Plugin facade with settings
- * @returns true if all scenes shown, false if only main plot
- */
-export function shouldShowAllScenesInOuterRing(plugin: PluginFacade): boolean {
-    const currentMode = plugin.settings.currentMode || TimelineMode.NARRATIVE;
-    return modeHasAllScenesOuterRing(currentMode as TimelineMode);
-}
-
-/**
  * Whether a mode's outer ring holds every scene rather than Main Plot only.
  *
- * Asked by the renderer through the plugin facade above, and by the header
- * (which knows a mode id, not a plugin) to decide whether the subplot
+ * Asked by the renderer, and by the header to decide whether the subplot
  * alignment toggle applies. One answer, two callers.
  *
  * 'narrative' → true, 'chronologue' → true, 'subplot-only' → false
  */
-export function modeHasAllScenesOuterRing(mode: TimelineMode): boolean {
-    const modeDef = getModeDefinition(mode);
+export function modeHasAllScenesOuterRing(mode: string): boolean {
+    const modeDef = getModeDefinition(mode as TimelineMode);
     return modeDef.rendering.outerRingContent === 'narrative' ||
            modeDef.rendering.outerRingContent === 'chronologue';
 }
@@ -138,30 +124,30 @@ export function placeholderRingCount(mode: string, sceneRingCount: number): numb
  * only Main Plot scenes, so there is nothing to align to and the setting has
  * no effect there.
  *
+ * @param mode - The mode of the timeline being drawn
  * @param plugin - Plugin facade with settings
  * @returns true if subplot scenes should be drawn at their outer-ring angles
  */
-export function usesSequenceAlignment(plugin: PluginFacade): boolean {
+export function usesSequenceAlignment(mode: string, plugin: PluginFacade): boolean {
     if (plugin.settings.subplotAlignment !== 'sequence') return false;
-    return shouldShowAllScenesInOuterRing(plugin);
+    return modeHasAllScenesOuterRing(mode);
 }
 
 /**
  * Get the subplot label text for a given subplot name and ring position
  * 
- * @param plugin - Plugin facade with settings
+ * @param mode - The mode of the timeline being drawn
  * @param subplot - Subplot name
  * @param isOuterRing - Whether this is the outer ring
  * @returns Label text (uppercase)
  */
-export function getSubplotLabelText(plugin: PluginFacade, subplot: string, isOuterRing: boolean): string {
+export function getSubplotLabelText(mode: string, subplot: string, isOuterRing: boolean): string {
     if (!isOuterRing) {
         return subplot.toUpperCase();
     }
     
     // Outer ring label depends on mode
-    const currentMode = plugin.settings.currentMode || TimelineMode.NARRATIVE;
-    const modeDef = getModeDefinition(currentMode as TimelineMode);
+    const modeDef = getModeDefinition(mode as TimelineMode);
     
     // Check outer ring content type
     if (modeDef.rendering.outerRingContent === 'narrative') {

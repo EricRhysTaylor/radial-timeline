@@ -138,10 +138,11 @@ export function sceneKey(item: Pick<TimelineItem, 'path' | 'title' | 'number' | 
  * Chronologue is always chronological; every other mode follows the setting.
  * This decides both the sort and the segmentation (When ordering collapses all
  * acts into one full-circle segment), so it must be answered identically
- * everywhere — it is the `sortByWhen` argument to sortScenes below.
+ * everywhere — it is the `sortByWhen` argument to sortScenes below. `mode` is
+ * the mode of the timeline being drawn.
  */
-export function usesWhenOrdering(settings: { currentMode?: string; sortByWhenDate?: boolean }): boolean {
-    if (settings.currentMode === 'chronologue') return true;
+export function usesWhenOrdering(mode: string, settings: { sortByWhenDate?: boolean }): boolean {
+    if (mode === 'chronologue') return true;
     return settings.sortByWhenDate ?? false;
 }
 
@@ -233,7 +234,7 @@ export interface PluginRendererFacade {
         discontinuityThreshold?: string;
         showCharacterLanes?: boolean;
         runtimeContentType?: 'novel' | 'screenplay';
-        currentMode?: string;
+        pulseHeatmap?: boolean;
         sortByWhenDate?: boolean;
         subplotAlignment?: 'fill' | 'sequence';
         showChapterMarkers?: boolean;
@@ -268,12 +269,6 @@ export interface PluginRendererFacade {
     _gossamerHistoricalRuns?: GossamerHistoricalRunOverlay[];
     /** Whether any Gossamer scores exist for the active signal; set by GossamerCommands. */
     _gossamerHasAnyScores?: boolean;
-    /** Minimal workspace access used to detect Gossamer mode across timeline views. */
-    app: {
-        workspace: {
-            getLeavesOfType(viewType: string): Array<{ view: { currentMode?: string } }>;
-        };
-    };
 }
 
 export interface SceneState {
@@ -380,8 +375,8 @@ export function shouldDisplayMissingWhenWarning(scene?: TimelineItem): boolean {
  * only, the mode that places scenes by When. The hover warning
  * (shouldDisplayMissingWhenWarning) still shows in every mode.
  */
-export function shouldFillMissingWhenSquare(scene: TimelineItem | undefined, currentMode: string | undefined): boolean {
-    return currentMode === 'chronologue' && shouldDisplayMissingWhenWarning(scene);
+export function shouldFillMissingWhenSquare(scene: TimelineItem | undefined, mode: string): boolean {
+    return mode === 'chronologue' && shouldDisplayMissingWhenWarning(scene);
 }
 
 /** Display placement only. These keys never become a scene's When or elapsed time. */

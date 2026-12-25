@@ -147,7 +147,7 @@ export type TimetableLine =
     | { type: 'act'; act: number | null }
     /** `unplaced`: the rows whose When can't be placed in time (a Time zone the plugin can't read). */
     /** `zone`: the clock the day is counted on, the one its first row is labelled on. */
-    | { type: 'day'; day: Date | null; unplaced?: boolean; zone?: StoryZone }
+    | { type: 'day'; day: Date | null; unplaced?: boolean; zone?: StoryZone; /** The real moment of the row that opened the day. */ moment?: number }
     | TimetableChapterLine;
 
 /** A chapter heading in the Narrative outline, above its first scene row in each act. */
@@ -365,7 +365,7 @@ export function withDayDividers(items: Array<{ row: TimetableRow; when: Date | n
         const day = item.when ? item.when.getFullYear() * 10_000 + item.when.getMonth() * 100 + item.when.getDate() : null;
         if (kind !== group || (day !== null && day > lastDay)) {
             lines.push(kind === 'unplaced' ? { type: 'day', day: null, unplaced: true }
-                : { type: 'day', day: item.when, ...(item.clock ? { zone: shownSceneZone(item.clock) } : {}) });
+                : { type: 'day', day: item.when, ...(item.clock ? { zone: shownSceneZone(item.clock), moment: item.clock.moment } : {}) });
             group = kind;
             if (day !== null) lastDay = day;
         }

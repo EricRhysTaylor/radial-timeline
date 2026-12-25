@@ -101,6 +101,7 @@ function makeView(notesReadAtOpen: boolean) {
         activeSession: InquiryActiveSessionState;
         corpusSnapshot: InquiryCorpusSnapshotController;
         onOpen(): Promise<void>;
+        refreshUI(options?: { skipCorpus?: boolean }): void;
     };
     view.selection = new InquirySelectionState(view, {
         getPersistedLastMode: () => 'depth', setPersistedLastMode: vi.fn(),
@@ -174,5 +175,20 @@ describe('Inquiry opened before Obsidian has read the notes', () => {
         view.state.isRunning = false;
         finishReadingNotes();
         expect(view.corpus?.scenes).toHaveLength(2);
+    });
+
+    it('reads the scenes when the run ends, with no later `resolved`', async () => {
+        const { view, finishReadingNotes } = makeView(false);
+        await view.onOpen();
+        view.state.isRunning = true;
+        // The last `resolved` Obsidian sends until the author changes a note.
+        finishReadingNotes();
+        // A refresh while the question still runs leaves its corpus alone.
+        view.refreshUI({ skipCorpus: true });
+        expect(view.corpus?.scenes).toEqual([]);
+        view.state.isRunning = false;
+        view.refreshUI({ skipCorpus: true });
+        expect(view.corpus?.scenes).toHaveLength(2);
+        expect(view.guidanceState).toBe('ready');
     });
 });

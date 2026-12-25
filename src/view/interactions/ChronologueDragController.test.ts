@@ -8,6 +8,7 @@ import { FLOATING_ZONE } from '../../utils/timeZones';
 import { createMarsPlanetaryProfile } from '../../utils/planetaryMars';
 import type { PlacementResult } from '../../modals/ChronologuePlacementModal';
 import { ChronologueDragController, wasRecentlyHandledByChronologueDrag } from './ChronologueDragController';
+import { beside } from './dragGeometry';
 import { formatUpdateWhen } from '../../timelineRepair/frontmatterWriter';
 import { formatWorldWhen, parseWorldWhen, worldClockMoment, worldWhenAt } from '../../utils/worldClock';
 
@@ -106,6 +107,7 @@ function harness(): DragHarness {
         },
         options: { onRefresh: vi.fn() },
         overlays: { clear: vi.fn(), showTick: vi.fn(), showArc: vi.fn() },
+        outline: { show: vi.fn(), clear: vi.fn() }, label: { show: vi.fn(), hide: vi.fn() },
         svg: element(),
         dragging: true,
         sourceGroup: element(), sourcePath: 'A.md', sourceStartAngle: 0,
@@ -255,6 +257,8 @@ describe('a Chronologue timeline in a popout window follows each press there', (
         Object.assign(view.plugin.app, { metadataCache: { getFileCache: () => null } });
         Object.assign(drag, { dragging: false, sourceGroup: null, sourcePath: null, currentTarget: null });
         Object.assign((drag as unknown as { overlays: object }).overlays, { hideIndicator: vi.fn() });
+        const { svg } = drag as unknown as { svg: { ownerDocument?: object } };
+        svg.ownerDocument ??= { elementFromPoint: () => null };
         const group = Object.assign(element(), {
             win: popout,
             ownerDocument: { documentElement: {} },
@@ -300,6 +304,69 @@ describe('a Chronologue timeline in a popout window follows each press there', (
         expect(pending.writes).not.toHaveBeenCalled();
     });
 
+    /** Drag from the outer ring (4) with the timeline answering what is under the pointer. */
+    function dragOver(subplotDrag = true) {
+        const cell = (kind: string, ring: number | null) => ({
+            closest: (selector: string) => (ring !== null && selector.includes(`.${kind}[data-ring]`) ? { getAttribute: () => String(ring) } : null),
+        });
+        const under = { now: null as ReturnType<typeof cell> | null };
+        const outline = { show: vi.fn(), clear: vi.fn() };
+        const label = { show: vi.fn(), hide: vi.fn() };
+        const drag = press((_scenes, controller) => Object.assign(controller, {
+            outerRing: 4, outline, label,
+            svg: Object.assign(element(), {
+                ownerDocument: { elementFromPoint: () => under.now },
+                contains: () => true,
+                querySelector: () => (subplotDrag ? {} : null),
+            }),
+        }));
+        vi.spyOn(drag, 'findDropTarget').mockReturnValue(null);
+        const moveOver = (kind: string, ring: number | null) => {
+            under.now = cell(kind, ring);
+            [outline.show, outline.clear, label.show, label.hide].forEach(fn => fn.mockClear());
+            popout.dispatchEvent(pointer('pointermove', 30, 40));
+        };
+        return { drag, outline, label, moveOver };
+    }
+
+    it.each(['rt-scene-group', 'rt-void-cell'])('over an inner ring (%s) it says where to drop and outlines the outer ring', kind => {
+        const { outline, label, moveOver } = dragOver();
+        moveOver(kind, 2);
+        expect(outline.show).toHaveBeenCalledWith(4, expect.any(String));
+        expect(label.show).toHaveBeenCalledWith(
+            'Drop on the outer ring to change its date',
+            'To change its subplot, drag it from its subplot ring',
+            { x: 30, y: 40 },
+        );
+    });
+
+    it.each([['back on the outer ring', 'rt-scene-group', 4], ['off the rings', 'rt-scene-group', null]])('takes the sign away %s', (_label, kind, ring) => {
+        const { outline, label, moveOver } = dragOver();
+        moveOver('rt-scene-group', 2);
+        moveOver(kind, ring);
+        expect(label.show).not.toHaveBeenCalled();
+        expect(label.hide).toHaveBeenCalled();
+        expect(outline.clear).toHaveBeenCalled();
+    });
+
+    it('leaves out the subplot line where scenes can’t be dragged between subplot rings', () => {
+        const { label, moveOver } = dragOver(false);
+        moveOver('rt-scene-group', 2);
+        expect(label.show).toHaveBeenCalledWith('Drop on the outer ring to change its date', '', { x: 30, y: 40 });
+    });
+
+    it('letting go over an inner ring clears the sign and changes nothing', async () => {
+        const { drag, outline, label, moveOver } = dragOver();
+        moveOver('rt-scene-group', 2);
+        popout.dispatchEvent(pointer('pointerup', 30, 40));
+        await vi.runAllTimersAsync();
+        expect(label.hide).toHaveBeenCalled();
+        expect(outline.clear).toHaveBeenCalled();
+        expect(drag.sourcePath).toBeNull();
+        expect(pending.resolvers).toHaveLength(0);
+        expect(pending.writes).not.toHaveBeenCalled();
+    });
+
     it.each([['moving', 'move'], ['holding', 'hold']])('refuses a scene on a world with no link to Earth as the drag starts, by %s', (_label, how) => {
         const drag = press(scenes => onMars(scenes[0], '2025-12-11 08:00'));
         const findTarget = vi.spyOn(drag, 'findDropTarget');
@@ -336,6 +403,17 @@ describe('a Chronologue timeline in a popout window follows each press there', (
         popout.dispatchEvent(pointer('pointerup'));
         expect(pending.notices).toHaveLength(0);
         expect(drag.dragging).toBe(false);
+    });
+});
+
+describe('the drag label stays inside the window', () => {
+    it.each([
+        ['after the pointer when it fits', 100, 300, 1000, 116],
+        ['before the pointer when the window ends first', 900, 300, 1000, 584],
+        ['against the window’s start when neither side fits', 200, 300, 400, 0],
+        ['from the window’s start when it is wider than the window', 200, 500, 400, 0],
+    ])('%s', (_label, pointer, size, room, start) => {
+        expect(beside(pointer, size, room)).toBe(start);
     });
 });
 

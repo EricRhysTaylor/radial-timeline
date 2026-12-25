@@ -366,7 +366,14 @@
 }
 
 .ert-ui .ert-onb-map__choice {
+  position: relative;
   min-width: 0;
+}
+
+/* Obsidian measures the longest option in a hidden select. Kept inside this
+   column, it no longer makes the window scroll sideways. */
+.ert-ui .ert-onb-map__choice .dropdown.is-measuring {
+  inset-inline-start: 0;
 }
 
 .ert-ui .ert-onb-map__choice select {

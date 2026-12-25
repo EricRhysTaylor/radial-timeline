@@ -128,13 +128,11 @@ Shorts:
 - Download the latest main.js, styles.css, and manifest.json from the [releases](https://github.com/EricRhysTaylor/radial-timeline/releases) page.
 - Extract the files to your vault's .obsidian/plugins/radial-timeline (may be hidden by file system).
 
-## Desktop & Platform Support
+## Computers, Tablets and Phones
 
-Radial Timeline is a **desktop-only** Obsidian plugin.
-
-- Supported target: Obsidian Desktop
-- Not intended for: Obsidian Mobile
-- Some publishing and file-reveal workflows depend on desktop filesystem and native shell access
+- **Computer (Mac, Windows or Linux):** everything in Radial Timeline.
+- **Tablet:** the timeline, Writing Studio, Timetable, Canvas and Community. Inquiry, AI, and PDF and Word manuscripts need a computer. Tested on iPad.
+- **Phone:** the screen is too small. Radial Timeline shows a message and stays out of the way.
 
 ## Language Support
 

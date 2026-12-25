@@ -21,7 +21,7 @@ import { getOuterRingIndex, resolveSubplotColorFromGroup } from '../view/interac
 import { shouldHighlightMetadataTerm } from '../services/searchState';
 import { readPassages, type Passage } from '../services/searchHighlight';
 import { openSceneNote } from '../view/interactions/openSceneNote';
-import { isTouch } from '../view/interactions/touchTap';
+import { isPen, isTouch } from '../view/interactions/touchTap';
 import { maybeHandleZeroDraftClick } from '../view/interactions/ZeroDraftHandler';
 import { visibleCompanion, exchangeCompanion } from '../timetable/readingPane';
 import { sceneTimeNotice, type SceneTimeNotice } from '../SynopsisManager';
@@ -331,7 +331,7 @@ export class SceneDetails {
     hover(group: Element, event?: MouseEvent) {
         if (group === this.hovered) return;
         this.hovered = group;
-        this.byFinger = !!event && isTouch(event);
+        this.byFinger = !!event && (isTouch(event) || isPen(event));
         this.hoverPath = decodeURIComponent(group.getAttribute('data-path') || '');
         const bounds = this.svg?.getBoundingClientRect();
         if (bounds && event) this.hoverRight = event.clientX < bounds.left + bounds.width / 2;

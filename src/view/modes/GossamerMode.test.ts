@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { setupGossamerMode } from './GossamerMode';
 
@@ -28,13 +29,14 @@ function wheel() {
     const all = beats.flatMap(beat => Object.values(beat));
     const find = (selector: string) => all.filter(one => selector.includes(`.${['rt-scene-group', 'rt-gossamer-score-text', 'rt-gossamer-spoke'].find(cls => one.classList.contains(cls))}[`)
         && (selector.includes(`"${one.getAttribute('data-path')}"`) || selector.includes(`"${one.getAttribute('data-beat')}"`)));
-    const svg = { ...mark('radial-timeline-svg', {}), ownerDocument: {}, querySelector: (selector: string) => find(selector)[0] ?? null, querySelectorAll: () => [] };
+    const svg = { ...mark('radial-timeline-svg', {}), contains: () => true, ownerDocument: {}, querySelector: (selector: string) => find(selector)[0] ?? null, querySelectorAll: () => [] };
     const listeners: Array<{ type: string; run: (event: unknown) => void }> = [];
     const listen = (_el: unknown, type: string, run: (event: unknown) => void) => { listeners.push({ type, run }); };
-    const view = { renderScope: { registerDomEvent: listen }, registerGossamerHandler: () => undefined, sceneDetails: { hover: vi.fn(), leave: vi.fn() } };
+    const view = { renderScope: { registerDomEvent: listen }, sceneDetails: { hover: vi.fn(), leave: vi.fn() } };
     setupGossamerMode(view as never, svg as never); // SAFE: only what Gossamer's highlighting reads
     const over = (target: unknown) => listeners.filter(one => one.type === 'pointerover').forEach(one => one.run({ pointerType: 'touch', target }));
-    return { beats, over };
+    const down = (target: unknown) => listeners.filter(one => one.type === 'pointerdown').forEach(one => one.run({ pointerType: 'touch', target }));
+    return { beats, over, down, details: view.sceneDetails };
 }
 
 describe('Gossamer scores under a finger', () => {
@@ -52,5 +54,23 @@ describe('Gossamer scores under a finger', () => {
         expect(first.group.classList.contains('rt-gossamer-hover')).toBe(false);
         expect(second.score.classList.contains('rt-hover')).toBe(true);
         expect(second.spoke.classList.contains('rt-gossamer-spoke-hover')).toBe(true);
+    });
+
+    it('a beat tapped, put away by a tap elsewhere, and tapped again shows its details again', () => {
+        const { beats: [beat], over, down, details } = wheel();
+        over(beat.group);
+        expect(details.hover).toHaveBeenCalledTimes(1);
+        down({ closest: () => null });
+        expect(details.leave).toHaveBeenCalled();
+        expect(beat.group.classList.contains('rt-gossamer-hover')).toBe(false);
+        over(beat.group);
+        expect(details.hover).toHaveBeenCalledTimes(2);
+    });
+
+    // Two setups on one timeline each remember the shown beat, and a tap away resets only one of them.
+    it('a drawn timeline sets up its mode once', () => {
+        const source = readFileSync(new URL('../TimeLineView.ts', import.meta.url), 'utf8');
+        expect(source.match(/interactionController\.setupMode\(/g)).toHaveLength(1);
+        expect(source.match(/this\.setupInteractionsForMode\(/g)).toHaveLength(1);
     });
 });

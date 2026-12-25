@@ -1,9 +1,7 @@
 import { normalizePath, TFolder, type App } from 'obsidian';
-import { nodeCrypto } from '../platform/nodeModules';
 import { strFromU8, unzipSync } from 'fflate';
 import type RadialTimelinePlugin from '../main';
 import type { ManuscriptExportOutcome, ManuscriptModalResult } from '../modals/ManuscriptOptionsModal';
-import { hashProofInput } from './manuscriptProof';
 import { readPdfPageCount } from './ManuscriptProofPreview';
 import { isPathInFolderScope } from '../utils/pathScope';
 import { ExportFailure } from '../utils/exportErrors';
@@ -75,13 +73,19 @@ export function deliveryFormat(result: Pick<ManuscriptModalResult, 'exportType' 
     return result.outputFormat;
 }
 
+/** A file's SHA-256, made by the browser's own digest so an iPad can check its exports too. */
+async function fingerprint(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+    return Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
 async function checkFile(app: App, path: string, primary: boolean, format: DeliveryFormat): Promise<DeliveryFile> {
     const file: DeliveryFile = { path, primary, available: false, bytes: 0 };
     try {
         const bytes = new Uint8Array(await app.vault.adapter.readBinary(path)); // SAFE: exact local generated artifacts may not yet be indexed by Obsidian.
         file.available = true;
         file.bytes = bytes.byteLength;
-        file.sha256 = hashProofInput(bytes);
+        file.sha256 = await fingerprint(bytes);
         if (!bytes.length) throw new Error(t('ui.exportDelivery.fileEmpty'));
         const extension = format === 'markdown' ? 'md' : format;
         if (primary && !path.toLowerCase().endsWith(`.${extension}`)) throw new Error(t('ui.exportDelivery.wrongExtension', { extension }));
@@ -151,7 +155,7 @@ export async function checkExportDelivery(plugin: RadialTimelinePlugin, result: 
     }
     const receipt: ExportDeliveryReceipt = {
         schemaVersion: 1, createdAt: new Date().toISOString(), checkedAt: new Date().toISOString(),
-        receiptPath: `${folder}/Receipts/${nodeCrypto().randomUUID()}.json`, destination, outputFolder: folder, format,
+        receiptPath: `${folder}/Receipts/${crypto.randomUUID()}.json`, destination, outputFolder: folder, format,
         expectedFiles: count, expectedWorkingFiles: format === 'pdf' && result.saveMarkdownArtifact !== false ? count * 2 : 0,
         sourceTitle, sourcePaths: [...sourcePaths], options: structuredClone(result), reviewedSourcePaths: result.reviewedSourcePaths ? [...result.reviewedSourcePaths] : undefined,
         files, problems: [], generationFailure,

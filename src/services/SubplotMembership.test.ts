@@ -8,6 +8,7 @@ import {
     planSubplotMembership,
     readSubplotMemberships,
     restoreSubplotField,
+    SubplotsChangedError,
     writeSubplotMemberships,
 } from './SubplotMembership';
 
@@ -131,6 +132,17 @@ describe('subplot mutation concurrency', () => {
             { kind: 'add', to: 'B' }, { itemLabel: 'Scene 14' });
         expect(after).toEqual(['A', 'C', 'B']);
         expect(live).toEqual({ Subplot: ['A', 'C', 'B'], Act: 2, When: '2026-10-08', AuthorCustom: 'keep me' });
+    });
+
+    it('writes nothing when the note has other subplots than the author was shown', async () => {
+        const live = { Subplot: ['A', 'C'] };
+        const writes: Record<string, unknown>[] = [];
+        const app = appWithStaleCache(live, { Subplot: ['A'] }, writes);
+        await expect((async () => applySubplotMembershipChange(app, file, { kind: 'add', to: 'B' }, { itemLabel: 'Scene 14', expected: ['A'] }))())
+            .rejects.toBeInstanceOf(SubplotsChangedError);
+        expect(live.Subplot).toEqual(['A', 'C']);
+        expect(writes).toEqual([]);
+        expect(await applySubplotMembershipChange(app, file, { kind: 'add', to: 'B' }, { itemLabel: 'Scene 14', expected: ['A', 'C'] })).toEqual(['A', 'C', 'B']);
     });
 
     it('does not skip a requested add because the stale cache already has that membership', async () => {

@@ -44,8 +44,8 @@ declare global {
 }
 
 /**
- * True on a Mac or PC. False on iPad and iPhone, where Publish and export,
- * AI and Inquiry are not offered.
+ * True on a Mac or PC. False on iPad and iPhone, where PDF and Word
+ * manuscripts, the Publish settings, AI and Inquiry are not offered.
  */
 export function hasDesktopFeatures(): boolean {
     return !Platform.isMobile;

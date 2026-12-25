@@ -90,8 +90,8 @@ function place(doc: XMLDocument, paragraphs: Element[], note: WordNote, id: stri
     boundary(a.node, range.from - a.start, false, error).before(marker('commentRangeStart'));
 }
 
-// Only process the local Pandoc output, before it is published. Pandoc already
-// registers the comments part and its relationships in the Word package.
+// Only process the Word file just made (by Pandoc, or by markdownToWord on a
+// tablet), before it is saved. Its package already registers the comments part.
 export function addWordNotes(bytes: Uint8Array, scenes: WordScene[], author: string, failed: (note?: WordNote) => Error) {
     const parts = unzipSync(bytes);
     function read(name: string) {

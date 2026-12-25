@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { clearOnTapAway, firstTapShowsScene, isTouch, isTouchClick } from './touchTap';
+import { clearOnTapAway, firstTapShowsScene, isTouch, isTouchClick, leavesSynopsisUp } from './touchTap';
 
 const finger = () => ({ pointerType: 'touch' } as unknown as Event);
 const mouse = () => ({ pointerType: 'mouse' } as unknown as Event);
@@ -157,6 +157,83 @@ describe('touch tap: read first, open second', () => {
         // A mouse press before a bare click opens at once.
         handlers.pointerup({ pointerType: 'mouse', timeStamp: 15000 });
         expect(firstTapShowsScene(svg, scene, bareClick(15004))).toBe(false);
+    });
+
+    describe('a pen (Apple Pencil)', () => {
+        /** A timeline with two scenes, and every listener on it, called in the order the page would. */
+        const penTimeline = () => {
+            const handlers: Record<string, ((e: unknown) => void)[]> = {};
+            const scope = { registerDomEvent: (_el: unknown, type: string, handler: (e: unknown) => void) => { (handlers[type] ??= []).push(handler); } };
+            const scene = (path: string) => {
+                const el = { getAttribute: () => path, closest: (sel: string) => (sel.includes('.rt-scene-group') ? el : null) };
+                return el as unknown as Element;
+            };
+            const [a, b, blank] = [scene('a.md'), scene('b.md'), { closest: () => null } as unknown as Element];
+            const svg = { ownerDocument: {}, contains: () => true } as unknown as SVGSVGElement;
+            const clear = vi.fn();
+            clearOnTapAway(scope as never, svg, target => target !== blank, clear);
+            const send = (type: string, target: Element, at: number, buttons = 0, pointerType = 'pen') => {
+                const event = { type, target, timeStamp: at, buttons, pointerType } as unknown as Event;
+                handlers[type]?.forEach(handler => handler(event));
+                return event;
+            };
+            /** Down and up with nothing before it, as a Pencil that can't hover sends it. Answers: does the synopsis stay, and is this a first tap? */
+            const tap = (target: Element, at: number) => {
+                send('pointerover', target, at);
+                send('pointerdown', target, at, 1);
+                send('pointerup', target, at + 60);
+                const stays = leavesSynopsisUp(svg, { pointerType: 'pen' } as unknown as Event);
+                const first = target !== blank && firstTapShowsScene(svg, target, { pointerType: 'mouse', timeStamp: at + 62 } as unknown as Event);
+                return { stays, first };
+            };
+            return { svg, a, b, blank, clear, send, tap };
+        };
+
+        it('that does not hover reads first and opens second, and its synopsis stays up when it lifts', () => {
+            const { a, b, tap } = penTimeline();
+            expect(tap(a, 20000)).toEqual({ stays: true, first: true });
+            expect(tap(a, 22000).first).toBe(false);
+            expect(tap(a, 24000)).toEqual({ stays: true, first: true });
+            expect(tap(b, 26000)).toEqual({ stays: true, first: true });
+        });
+
+        it('that hovered over the scene has shown it already, so one tap opens it', () => {
+            const { svg, a, send } = penTimeline();
+            send('pointerover', a, 30000);
+            send('pointermove', a, 30500);
+            send('pointerdown', a, 30600, 1);
+            send('pointerup', a, 30660);
+            expect(firstTapShowsScene(svg, a, { pointerType: 'mouse', timeStamp: 30662 } as unknown as Event)).toBe(false);
+            expect(leavesSynopsisUp(svg, { pointerType: 'pen' } as unknown as Event)).toBe(false);
+        });
+
+        it('that only passed on its way down reads first, and the synopsis outlasts it lifting away', () => {
+            const { svg, a, send } = penTimeline();
+            send('pointerover', a, 40000);
+            send('pointermove', a, 40050);
+            send('pointerdown', a, 40120, 1);
+            send('pointerup', a, 40180);
+            expect(firstTapShowsScene(svg, a, { pointerType: 'mouse', timeStamp: 40182 } as unknown as Event)).toBe(true);
+            send('pointermove', a, 40220);
+            expect(leavesSynopsisUp(svg, { pointerType: 'pen' } as unknown as Event)).toBe(true);
+        });
+
+        it('hovering on to another scene lets go of the tapped one', () => {
+            const { svg, a, b, send, tap } = penTimeline();
+            expect(tap(a, 50000).first).toBe(true);
+            send('pointerover', b, 51000);
+            send('pointermove', b, 51010);
+            expect(leavesSynopsisUp(svg, { pointerType: 'pen' } as unknown as Event)).toBe(false);
+        });
+
+        it('tapping away from the scenes puts the synopsis away', () => {
+            const { a, blank, clear, tap } = penTimeline();
+            tap(a, 60000);
+            expect(clear).not.toHaveBeenCalled();
+            tap(blank, 61000);
+            expect(clear).toHaveBeenCalledTimes(1);
+            expect(tap(a, 62000).first).toBe(true);
+        });
     });
 
     it('only a finger counts as touch', () => {

@@ -98,7 +98,7 @@ ensure(typeof packageJson.scripts?.['review:obsidian'] === 'string', 'package.js
 ensure(typeof packageJson.scripts?.['release:eyeball'] === 'string', 'package.json must expose `npm run release:eyeball`.', failures);
 
 ensure(includesAll(readme, [
-  '## Desktop & Platform Support',
+  '## Computers, Tablets and Phones',
   '## Privacy & Security',
   '## External Services & Network Access'
 ]), 'README must include desktop, privacy, and network disclosure sections.', failures);

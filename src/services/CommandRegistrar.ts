@@ -60,6 +60,7 @@ import { registerCanvasSketches } from '../timetable/CanvasSketchEntry';
 import { registerFormattingKey } from '../view/interactions/FormattingKey';
 import { getMainPlotName } from '../utils/mainPlot';
 import { openWritingStudio } from '../writingStudio/openWritingStudio';
+import { exportTitle } from '../utils/exportTitle';
 import { openBookRenumber } from './BookRenumberService';
 
 export class CommandRegistrar {
@@ -81,8 +82,6 @@ export class CommandRegistrar {
 
     /** Opens the exporter; a note path opens it with that note as the source. */
     public openManuscriptExportModal(filePath?: string, start?: import('../utils/publishingProgress').PublishStart): void {
-        // Publish needs a Mac or PC. No button or command offers this on iPad or iPhone.
-        if (!hasDesktopFeatures()) return;
         new ManuscriptOptionsModal(this.app, this.plugin, (result) => this.handleManuscriptExport(result), filePath, start).open();
     }
 
@@ -97,11 +96,11 @@ export class CommandRegistrar {
         });
     }
 
-    /** Manuscript export: the command, and the item in every Markdown note's menus. Mac or PC only. */
+    /** Manuscript export: the command, and the item in every Markdown note's menus. */
     private registerExport(): void {
         this.plugin.addCommand({
             id: 'manuscript-export',
-            name: t('commands.manuscriptExport'),
+            name: exportTitle(),
             callback: () => {
                 this.openManuscriptExportModal();
             }
@@ -111,7 +110,7 @@ export class CommandRegistrar {
         // Radial Timeline section. The logo, or the name where native menus
         // hide it, says whose exporter it is: other plugins add export items too.
         const addExportItem = (menu: Menu, file: TFile) => menu.addItem(item => item
-            .setTitle(logoMenuTitle(this.app, t('commands.manuscriptExport')))
+            .setTitle(logoMenuTitle(this.app, exportTitle()))
             .setSection('radial-timeline')
             .setIcon('rt-logo')
             .onClick(() => this.openManuscriptExportModal(file.path)));
@@ -141,7 +140,7 @@ export class CommandRegistrar {
                 this.plugin.getTimelineViews()[0]?.showWelcomeScreen();
             },
         });
-        // Inquiry, Publish and AI need a Mac or PC: their commands are not
+        // Inquiry and AI need a Mac or PC: their commands are not
         // offered on iPad or iPhone.
         const desktop = hasDesktopFeatures();
         if (desktop) {
@@ -242,7 +241,7 @@ export class CommandRegistrar {
             }
         });
 
-        if (desktop) this.registerExport();
+        this.registerExport();
 
         this.plugin.addCommand({
             id: 'planetary-time-settings',
@@ -625,10 +624,6 @@ export class CommandRegistrar {
                     );
                     this.assertNoSceneReadFailures(assembled);
 
-                    if (!isProof && result.updateWordCounts && !plainSource) {
-                        await updateSceneWordCounts(this.app, partSelection.files, assembled.scenes);
-                    }
-
                     const cleanedText = sanitizeCompiledManuscript(assembled.text, cleanupOptions);
                     const sanitizedText = result.tocMode === 'document' ? addMarkdownContents(cleanedText, contentsDepth(result.tocDepth)) : cleanedText;
 
@@ -644,7 +639,12 @@ export class CommandRegistrar {
                         });
                     const vaultPath = `${outputFolder}/${filename}`;
                     const wrote = await writeOutput(vaultPath, sanitizedText, 'manuscript-export');
-                    if (wrote) savedPaths.push(vaultPath);
+                    if (!wrote) continue;
+                    savedPaths.push(vaultPath);
+                    // After the save, so an export the author turns down changes no scene note.
+                    if (!isProof && result.updateWordCounts && !plainSource) {
+                        await updateSceneWordCounts(this.app, partSelection.files, assembled.scenes);
+                    }
                 }
 
                 if (savedPaths.length === 0) {
@@ -1304,6 +1304,8 @@ export class CommandRegistrar {
 
     private isUnsupportedExportConfig(options: ManuscriptModalResult): boolean {
         if (options.outputFormat !== 'markdown' && options.outputFormat !== 'pdf' && options.outputFormat !== 'docx') return true;
+        // Pandoc makes the PDF and Word manuscripts, and an iPad can't run it.
+        if (options.exportType === 'manuscript' && options.outputFormat !== 'markdown' && !hasDesktopFeatures()) return true;
         return false;
     }
 

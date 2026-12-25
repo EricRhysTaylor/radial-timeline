@@ -1525,6 +1525,16 @@ describe('Instrument Panel scope and page previews', () => {
         expect(row('is-chosen')['box-shadow']).toBe('0 0 0 1px var(--interactive-accent)');
     });
 
+    it('rings the chosen Move or Add card in the destination subplot colour', () => {
+        const cards = modalChain('theme-dark', [], ['ert-drag-confirm-modal'], ['ert-drag-confirm-choices']);
+        const card = (...state: string[]) => cascade([...cards,
+            cascadeNode('button', 'ert-modal-choice', 'ert-drag-confirm-choice', ...state),
+        ], ['box-shadow', 'white-space']).won;
+        expect(card()['white-space']).toBe('normal');
+        expect(card()['box-shadow']).toBe('var(--ert-panel-shadow)');
+        expect(card('is-chosen')['box-shadow']).toBe('0 0 0 1px var(--ert-confirm-accent, var(--interactive-accent))');
+    });
+
     it('stacks the metadata label above its value and aligns the release count beside its title', () => {
         const summary = (name: string) => cascade([...settings, cascadeNode('summary', 'ert-community-' + name + '__summary')],
             ['display', 'gap', 'flex-direction', 'align-items', 'justify-content', 'list-style']).won;

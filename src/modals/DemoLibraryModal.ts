@@ -5,6 +5,7 @@ import { ErtModal } from '../ui/ErtModal';
 import { BONUS_VAULTS, type BonusVaultDef } from '../settings/bonusVaults';
 import { DEMO_PROJECTS_FOLDER, demoProjectFolder } from '../demoVaults/demoImportPlan';
 import { importDemoVault } from '../demoVaults/importDemoVault';
+import { hasDesktopFeatures } from '../platform/nodeModules';
 import { t } from '../i18n';
 
 /** A direct route from an empty vault to a finished, browsable project. */
@@ -28,7 +29,8 @@ export class DemoLibraryModal extends ErtModal {
         });
         this.mountHeader({
             title: this.selectedDemo?.title ?? t('ui.demoLibraryModal.title'),
-            subtitle: t('ui.demoLibraryModal.subtitle')
+            // Inquiry, and its saved briefings, need a Mac or PC.
+            subtitle: t(hasDesktopFeatures() ? 'ui.demoLibraryModal.subtitle' : 'ui.demoLibraryModal.subtitleTablet')
         });
         const statusRow = this.contentEl.createEl('p', {
             cls: 'ert-modal-subtitle ert-demo-library__status',

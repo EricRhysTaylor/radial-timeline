@@ -14,6 +14,7 @@
 import { TFile, type App } from 'obsidian';
 import { arcPath } from '../../renderer/layout/Paths';
 import { DRAG_DROP_TICK_INSET, DRAG_DROP_TICK_LENGTH } from '../../renderer/layout/LayoutConstants';
+import { formatNumber } from '../../utils/svg';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -84,6 +85,102 @@ export function resolveSubplotColorFromGroup(group: Element): string | undefined
     const fillAttr = scenePath?.getAttribute('fill')?.trim();
     if (fillAttr && !fillAttr.startsWith('url(')) return fillAttr;
     return undefined;
+}
+
+/** A whole ring between two radii: both circles, each drawn as two half arcs. */
+export function ringOutlinePath(innerR: number, outerR: number): string {
+    const circle = (r: number): string => {
+        const x = formatNumber(r);
+        return `M ${x} 0 A ${x} ${x} 0 1 1 ${formatNumber(-r)} 0 A ${x} ${x} 0 1 1 ${x} 0 Z`;
+    };
+    return `${circle(outerR)} ${circle(innerR)}`;
+}
+
+/**
+ * One outline around a whole ring, marking where a drop works. Laid over the
+ * rings and act spokes (under the number squares), so neighbouring rings
+ * cannot cover any edge.
+ */
+export class RingOutline {
+    private element: SVGGElement | null = null;
+    private ring: number | null = null;
+
+    constructor(private readonly svg: SVGSVGElement) {}
+
+    show(ring: number | null, color?: string): void {
+        if (ring === this.ring) return;
+        this.clear();
+        if (ring === null) return;
+        const cells = Array.from(this.svg.querySelectorAll(`.rt-scene-group[data-ring="${ring}"], .rt-void-cell[data-ring="${ring}"]`));
+        const innerR = Math.min(...cells.map(el => Number(el.getAttribute('data-inner-r'))));
+        const outerR = Math.max(...cells.map(el => Number(el.getAttribute('data-outer-r'))));
+        if (!Number.isFinite(innerR) || !Number.isFinite(outerR)) return;
+
+        const doc = this.svg.ownerDocument;
+        const outline = doc.createElementNS(SVG_NS, 'g');
+        outline.classList.add('rt-membership-ring-outline');
+        if (color) outline.style.setProperty('--rt-membership-color', color);
+        const geometry = ringOutlinePath(innerR, outerR);
+        for (const cls of ['rt-membership-ring-halo', 'rt-membership-ring-line']) {
+            const path = doc.createElementNS(SVG_NS, 'path');
+            path.classList.add(cls);
+            path.setAttribute('d', geometry);
+            outline.appendChild(path);
+        }
+        const squares = this.svg.querySelector('.rt-number-squares');
+        if (squares) squares.before(outline);
+        else this.svg.appendChild(outline);
+        this.element = outline;
+        this.ring = ring;
+    }
+
+    clear(): void {
+        this.element?.remove();
+        this.element = null;
+        this.ring = null;
+    }
+}
+
+const LABEL_GAP = 16;
+
+/** Where a label starts: after the pointer, or before it when the window ends first. */
+export function beside(pointer: number, size: number, room: number): number {
+    const after = pointer + LABEL_GAP;
+    if (after + size <= room) return after;
+    return Math.max(0, Math.min(pointer - LABEL_GAP - size, room - size));
+}
+
+/** The label beside the pointer during a drag: what the drop will do, then a quieter second line. */
+export class DragLabel {
+    private parts: { root: HTMLElement; action: HTMLElement; detail: HTMLElement } | null = null;
+
+    constructor(private readonly svg: SVGSVGElement) {}
+
+    show(action: string, detail: string, pointer: { x: number; y: number } | null): void {
+        const body = this.svg.ownerDocument?.body;
+        if (!body) return;
+        if (!this.parts) {
+            const root = body.createDiv({ cls: 'ert-drag-membership-preview' });
+            this.parts = {
+                root,
+                action: root.createDiv({ cls: 'ert-drag-membership-preview-action' }),
+                detail: root.createDiv({ cls: 'ert-drag-membership-preview-detail' }),
+            };
+        }
+        const { root, action: actionEl, detail: detailEl } = this.parts;
+        if (actionEl.textContent !== action) actionEl.setText(action);
+        if (detailEl.textContent !== detail) detailEl.setText(detail);
+        if (pointer) {
+            const view = this.svg.win;
+            root.style.setProperty('--rt-drag-preview-x', `${beside(pointer.x, root.offsetWidth, view.innerWidth)}px`);
+            root.style.setProperty('--rt-drag-preview-y', `${beside(pointer.y, root.offsetHeight, view.innerHeight)}px`);
+        }
+    }
+
+    hide(): void {
+        this.parts?.root.remove();
+        this.parts = null;
+    }
 }
 
 /**

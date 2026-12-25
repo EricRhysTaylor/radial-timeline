@@ -1,6 +1,7 @@
 import { getEmbeddedAssetDataUri } from '../utils/embeddedAssets';
 import type { SampleBookDefinition } from '../utils/sampleVault';
 import type { PlanetaryProfile } from '../types/settings';
+import { hasDesktopFeatures } from '../platform/nodeModules';
 import { t } from '../i18n';
 
 export interface DemoArchive {
@@ -73,7 +74,7 @@ export const BONUS_VAULTS: readonly BonusVaultDef[] = [
         status: 'available',
         get thumb() { return getEmbeddedAssetDataUri('demo-vaults/pride-and-prejudice.jpg'); },
         pageUrl: 'https://community.radialtimeline.com/go/rt-settings-classic-pride',
-        get description() { return t('ui.bonusVaults.prideDescription'); },
+        get description() { return t(hasDesktopFeatures() ? 'ui.bonusVaults.prideDescription' : 'ui.bonusVaults.prideDescriptionTablet'); },
         // Austen's narrator stays close to Elizabeth: third person.
         books: [{ title: 'Pride & Prejudice', sourceFolder: 'Pride & Prejudice', narrationMode: 'third', homeTimeZone: 'Europe/London' }],
         archive: {
@@ -93,7 +94,7 @@ export const BONUS_VAULTS: readonly BonusVaultDef[] = [
         status: 'available',
         get thumb() { return getEmbeddedAssetDataUri('demo-vaults/odyssey.jpg'); },
         pageUrl: 'https://community.radialtimeline.com/go/rt-settings-classic-odyssey',
-        get description() { return t('ui.bonusVaults.odysseyDescription'); },
+        get description() { return t(hasDesktopFeatures() ? 'ui.bonusVaults.odysseyDescription' : 'ui.bonusVaults.odysseyDescriptionTablet'); },
         // Homer's narrator sees everything; the scenes Odysseus tells himself (Books 9 to 12) say first.
         books: [{ title: 'The Odyssey', sourceFolder: 'The Odyssey', narrationMode: 'omni', homeTimeZone: 'Europe/Athens' }],
         worlds: [ODYSSEY_OTHERWORLD],

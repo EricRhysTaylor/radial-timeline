@@ -3,6 +3,7 @@ import { ErtModal } from '../ui/ErtModal';
 import type { StructuralMoveHistoryEntry } from '../types/settings';
 import { t, tCount } from '../i18n';
 import { createModalBar } from '../ui/modalBar';
+import { setAccessibleLabel } from '../utils/domTooltip';
 
 const ICON_SHUFFLE = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-shuffle-icon lucide-shuffle"><path d="m18 14 4 4-4 4"/><path d="m18 2 4 4-4 4"/><path d="M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22"/><path d="M2 6h1.972a4 4 0 0 1 3.6 2.2"/><path d="M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45"/></svg>`;
 const ICON_LIST_ORDERED = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-list-ordered-icon lucide-list-ordered"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></svg>`;
@@ -34,6 +35,14 @@ export interface DragConfirmCurrentMoveSummary {
     warning?: string;
 }
 
+/** Two or more things one drop can do, shown as cards. The summary below them follows the chosen card. */
+export interface DragConfirmChoices {
+    label: string;
+    options: { title: string; detail: string; move: DragConfirmCurrentMoveSummary }[];
+    chosen: number;
+    onChoose: (index: number) => void;
+}
+
 /** The ripple rename card: how many other scene files the move renames. */
 export function formatRippleRenameImpact(otherCount: number): string {
     if (otherCount <= 0) return t('ui.dragConfirmModal.rippleRenameNoOtherFiles');
@@ -41,7 +50,7 @@ export function formatRippleRenameImpact(otherCount: number): string {
 }
 
 export class DragConfirmModal extends ErtModal {
-    private readonly currentMove: DragConfirmCurrentMoveSummary;
+    private currentMove: DragConfirmCurrentMoveSummary;
     private readonly recentMoves: StructuralMoveHistoryEntry[];
     private readonly onHistoryClick?: (entry: StructuralMoveHistoryEntry) => Promise<void> | void;
     private readonly accent?: string;
@@ -52,6 +61,7 @@ export class DragConfirmModal extends ErtModal {
     private dismissResolver: (() => void) | null = null;
     private primaryButtonEl: HTMLButtonElement | null = null;
     private cancelButtonEl: HTMLButtonElement | null = null;
+    private choiceEls: HTMLButtonElement[] = [];
     private statusRowEl: HTMLElement | null = null;
     private statusTextEl: HTMLElement | null = null;
     private backdropGuard: ((evt: MouseEvent) => void) | null = null;
@@ -62,7 +72,8 @@ export class DragConfirmModal extends ErtModal {
         recentMoves: StructuralMoveHistoryEntry[],
         onHistoryClick?: (entry: StructuralMoveHistoryEntry) => Promise<void> | void,
         accent?: string,
-        itemLabel?: string
+        itemLabel?: string,
+        private readonly choices?: DragConfirmChoices
     ) {
         super(app);
         this.currentMove = currentMove;
@@ -107,7 +118,7 @@ export class DragConfirmModal extends ErtModal {
         // Header — differentiates between scene and beat moves
         const isBeat = this.itemLabel === 'beat';
         const header = createModalBar(contentEl, 'ert-modal-header');
-        header.createSpan({
+        const badge = header.createSpan({
             cls: 'ert-modal-badge',
             text: this.currentMove.badge ?? (isBeat ? t('ui.dragConfirmModal.reorderBeatBadge') : t('ui.dragConfirmModal.reorderSceneBadge'))
         });
@@ -121,28 +132,33 @@ export class DragConfirmModal extends ErtModal {
         const currentMoveSection = listDiv.createDiv({ cls: 'ert-drag-confirm-section' });
         currentMoveSection.createDiv({ cls: 'ert-drag-confirm-section-title', text: this.currentMove.sectionTitle ?? t('ui.dragConfirmModal.currentMoveTitle') });
 
-        const actionRow = currentMoveSection.createDiv({ cls: 'ert-drag-confirm-row' });
-        const actionIcon = actionRow.createDiv({ cls: 'ert-drag-confirm-row-icon' });
-        this.setIcon(actionIcon, ICON_SHUFFLE);
-        const actionSummary = actionRow.createDiv({ cls: 'ert-drag-confirm-row-text' });
-        this.renderMoveSummary(actionSummary, this.currentMove.actionSummary);
-
-        const impactGrid = currentMoveSection.createDiv({ cls: 'ert-drag-confirm-impact-grid' });
-        if (this.currentMove.newBeatNumber) {
-            this.createImpactCard(impactGrid, t('ui.dragConfirmModal.newBeatNumber'), this.currentMove.newBeatNumber, ICON_LIST_ORDERED);
-        }
-        if (this.currentMove.showRenameImpact !== false) {
-            this.createImpactCard(impactGrid, t('ui.dragConfirmModal.renameImpactLabel'), this.formatRenameImpact(this.currentMove.renameCount), ICON_LIST_ORDERED);
-        }
-        if (this.currentMove.contextChange) {
-            this.createImpactCard(impactGrid, this.currentMove.contextLabel ?? t('ui.dragConfirmModal.contextChangeLabel'), this.currentMove.contextChange, ICON_BLOCKS);
-        }
-        if (this.currentMove.rippleRename) {
-            this.createImpactCard(impactGrid, t('ui.dragConfirmModal.extraEffectLabel'), formatRippleRenameImpact(this.currentMove.rippleRenameOtherCount ?? 0), ICON_WAVES);
-        }
-
-        if (this.currentMove.warning) {
-            currentMoveSection.createDiv({ cls: 'ert-drag-confirm-warning', text: this.currentMove.warning, attr: { role: 'note' } });
+        const choices = this.choices;
+        const cards = choices ? currentMoveSection.createDiv({ cls: 'ert-drag-confirm-choices', attr: { role: 'radiogroup' } }) : null;
+        const moveEl = currentMoveSection.createDiv({ cls: 'ert-drag-confirm-move' });
+        this.renderCurrentMove(moveEl);
+        if (choices && cards) {
+            setAccessibleLabel(cards, choices.label);
+            const show = (index: number): void => {
+                this.choiceEls.forEach((card, at) => {
+                    card.toggleClass('is-chosen', at === index);
+                    card.setAttr('aria-checked', at === index ? 'true' : 'false');
+                });
+            };
+            this.choiceEls = choices.options.map((option, index) => {
+                const card = cards.createEl('button', { cls: 'ert-modal-choice ert-drag-confirm-choice', attr: { type: 'button', role: 'radio' } });
+                card.createDiv({ cls: 'ert-drag-confirm-choice-title', text: option.title });
+                card.createDiv({ cls: 'ert-drag-confirm-choice-detail', text: option.detail });
+                card.addEventListener('click', () => {
+                    if (this.phase !== 'confirm') return;
+                    this.currentMove = option.move;
+                    choices.onChoose(index);
+                    show(index);
+                    if (option.move.badge) badge.setText(option.move.badge);
+                    this.renderCurrentMove(moveEl);
+                });
+                return card;
+            });
+            show(choices.chosen);
         }
 
         if (this.currentMove.renames?.length) {
@@ -196,6 +212,7 @@ export class DragConfirmModal extends ErtModal {
         primaryBtn.addEventListener('click', () => {
             if (this.phase === 'confirm') {
                 this.phase = 'running';
+                this.choiceEls.forEach(card => { card.disabled = true; });
                 this.setCloseControlDisabled(true);
                 this.showStatusRow('is-live');
                 if (this.primaryButtonEl) {
@@ -220,6 +237,34 @@ export class DragConfirmModal extends ErtModal {
             this.resolveBegin(false);
             this.close();
         });
+    }
+
+    /** What the move does: its summary, its effects and any warning. */
+    private renderCurrentMove(container: HTMLElement): void {
+        container.empty();
+        const actionRow = container.createDiv({ cls: 'ert-drag-confirm-row' });
+        const actionIcon = actionRow.createDiv({ cls: 'ert-drag-confirm-row-icon' });
+        this.setIcon(actionIcon, ICON_SHUFFLE);
+        const actionSummary = actionRow.createDiv({ cls: 'ert-drag-confirm-row-text' });
+        this.renderMoveSummary(actionSummary, this.currentMove.actionSummary);
+
+        const impactGrid = container.createDiv({ cls: 'ert-drag-confirm-impact-grid' });
+        if (this.currentMove.newBeatNumber) {
+            this.createImpactCard(impactGrid, t('ui.dragConfirmModal.newBeatNumber'), this.currentMove.newBeatNumber, ICON_LIST_ORDERED);
+        }
+        if (this.currentMove.showRenameImpact !== false) {
+            this.createImpactCard(impactGrid, t('ui.dragConfirmModal.renameImpactLabel'), this.formatRenameImpact(this.currentMove.renameCount), ICON_LIST_ORDERED);
+        }
+        if (this.currentMove.contextChange) {
+            this.createImpactCard(impactGrid, this.currentMove.contextLabel ?? t('ui.dragConfirmModal.contextChangeLabel'), this.currentMove.contextChange, ICON_BLOCKS);
+        }
+        if (this.currentMove.rippleRename) {
+            this.createImpactCard(impactGrid, t('ui.dragConfirmModal.extraEffectLabel'), formatRippleRenameImpact(this.currentMove.rippleRenameOtherCount ?? 0), ICON_WAVES);
+        }
+
+        if (this.currentMove.warning) {
+            container.createDiv({ cls: 'ert-drag-confirm-warning', text: this.currentMove.warning, attr: { role: 'note' } });
+        }
     }
 
     private setIcon(container: HTMLElement, svgString: string): void {
@@ -284,6 +329,8 @@ export class DragConfirmModal extends ErtModal {
         return await new Promise<boolean>((resolve) => {
             this.beginResolver = resolve;
             this.open();
+            // Obsidian focuses the first button, which with choices is a card: Return must confirm, not choose.
+            this.primaryButtonEl?.focus();
         });
     }
 

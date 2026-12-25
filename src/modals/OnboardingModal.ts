@@ -65,6 +65,7 @@ import {
   getOnboardingEntityJsonSchema
 } from '../ai/prompts/onboarding';
 import { measureRequestEnvelopeChars } from '../ai/runtime/aiClient';
+import { hasDesktopFeatures } from '../platform/nodeModules';
 import { resolveSpendLabel } from '../onboarding/spendLabel';
 import { captureSpendFields, applySpendFields } from '../onboarding/sessionSpend';
 import type { EntityKind } from '../utils/entityNotes';
@@ -265,7 +266,7 @@ export class OnboardingModal extends Modal {
    * `folder` opens straight on a source the opener already found; `onClosed`
    * lets the opener refresh after an import (Book Manager redraws its list).
    */
-  constructor(app: App, plugin: RadialTimelinePlugin, private readonly options: { folder?: string; onClosed?: (report?: MaterializeReport) => void } = {}) {
+  constructor(app: App, plugin: RadialTimelinePlugin, private readonly options: { folder?: string; onClosed?: (report?: MaterializeReport) => void; onBookShown?: () => void } = {}) {
     super(app);
     this.plugin = plugin;
     this.service = new OnboardingService(plugin);
@@ -481,6 +482,7 @@ export class OnboardingModal extends Modal {
           new Notice(t('ui.onboardingModal.bookAddedNotice', { title: added.title }));
         }
         this.close();
+        this.options.onBookShown?.();
         await this.plugin.getTimelineService().activateView();
       })());
   }
@@ -672,16 +674,19 @@ export class OnboardingModal extends Modal {
       ? t('ui.onboardingModal.cloudEngine', { provider: cloud.label })
       : preflightOk ? t('ui.onboardingModal.localModelReady', { tier })
         : preflightAdvice ? t('ui.onboardingModal.localModelNoAnswer') : t('ui.onboardingModal.localModelNotConnected');
-    const modeRow = status.createDiv({ cls: 'ert-row ert-onb-stagerow' });
-    modeRow.createSpan({ text: t('ui.onboardingModal.importModeLabel'), cls: 'ert-section-desc' });
-    new DropdownComponent(modeRow)
-      .addOptions({ structure: t('ui.onboardingModal.modeStructureOnly'), ai: t('ui.onboardingModal.modeAiAssisted') })
-      .setValue(this.useAi ? 'ai' : 'structure')
-      .then((dropdown) => setAccessibleLabel(dropdown.selectEl, t('ui.onboardingModal.importModeAria')))
-      .onChange((value) => {
-        this.useAi = value === 'ai';
-        void this.showPreflight();
-      });
+    // AI needs a Mac or PC: on a tablet the import is always structure only.
+    if (hasDesktopFeatures()) {
+      const modeRow = status.createDiv({ cls: 'ert-row ert-onb-stagerow' });
+      modeRow.createSpan({ text: t('ui.onboardingModal.importModeLabel'), cls: 'ert-section-desc' });
+      new DropdownComponent(modeRow)
+        .addOptions({ structure: t('ui.onboardingModal.modeStructureOnly'), ai: t('ui.onboardingModal.modeAiAssisted') })
+        .setValue(this.useAi ? 'ai' : 'structure')
+        .then((dropdown) => setAccessibleLabel(dropdown.selectEl, t('ui.onboardingModal.importModeAria')))
+        .onChange((value) => {
+          this.useAi = value === 'ai';
+          void this.showPreflight();
+        });
+    }
     if (this.useAi) this.renderStatusRow(status, t('ui.onboardingModal.aiEngineLabel'), engineValue, this.aiAvailable);
     if (this.useAi && this.engine === 'local' && preflightOk && preflightWarning) {
       status.createDiv({ cls: 'ert-onb-warn', text: preflightWarning });

@@ -1,3 +1,4 @@
+import { setAccessibleLabel } from '../utils/domTooltip';
 import { t } from '../i18n';
 import { moveBreak, type BuilderChapter, type BuilderDraft, type BuilderEntry } from './sceneBuilderPlan';
 
@@ -19,10 +20,26 @@ function slice(r: number, outer: number, start: number, end: number) {
         + ' L ' + xy(r,end) + arc(r) + ' 0 ' + xy(r,start) + ' Z';
 }
 
+// The mark is part of the slice's hit area. Keep the same target for hover, drag and keyboard.
+function titleMark(parent: SVGElement, radius: number, angle: number, span: number, size: number) {
+    const { x, y } = point(radius,angle);
+    parent.createSvg('circle', { cls:'ert-builder-title-mark', attr:{
+        cx:x, cy:y, r:Math.min(size, radius * span * .34)
+    } });
+}
+
 export function drawBuilderWheel(host: HTMLElement, draft: BuilderDraft, rows: BuilderEntry[], beats: { name: string; prefix: string }[],
     chapters: BuilderChapter[], rename: (index: number) => void, commit: (starts: number[]) => void,
     edit: (row: BuilderEntry) => void, move: (row: BuilderEntry, act: number, subplot: number) => void) {
     host.empty();
+    const tip = host.createDiv({ cls:'ert-builder-tip' });
+    tip.hidden = true;
+    const reveal = (title: string, context: string) => {
+        tip.empty();
+        tip.createEl('strong',{ text:title });
+        tip.createDiv({ text:context });
+        tip.hidden = false;
+    };
     const svg = host.createSvg('svg', { attr: { viewBox: '0 0 480 480' } });
     const outer = chapters.length ? 176 : 195, inner = 78, width = (outer-inner) / draft.subplots.length;
     const span = turn / draft.selectedActs.length;
@@ -38,7 +55,7 @@ export function drawBuilderWheel(host: HTMLElement, draft: BuilderDraft, rows: B
     const count = label(240,243,'ert-builder-total',String(rows.length));
     const noun = t(draft.entryKind === 'Sketch' ? 'sceneBuilder.sketches' : 'sceneBuilder.scenes');
     const caption = label(240,268,'ert-builder-caption',noun);
-    const reset = () => { count.textContent = String(rows.length); caption.textContent = noun; };
+    const reset = () => { tip.hidden = true; count.textContent = String(rows.length); caption.textContent = noun; };
     const show = (row: BuilderEntry, subplot: string) => {
         count.textContent = String(row.number);
         caption.textContent = subplot.length > 15 ? subplot.slice(0,14) + '…' : subplot;
@@ -58,13 +75,24 @@ export function drawBuilderWheel(host: HTMLElement, draft: BuilderDraft, rows: B
             const gap = Math.min(.009,step*.055);
             const wedge = svg.createSvg('path', { cls:'ert-builder-wedge', attr: {
                 tabindex:0, role:'button', fill:color, d:slice(r-width*.96,r-width*.04,a+gap,a+step-gap) } });
-            wedge.createSvg('title').textContent = row.number + ' ' + row.name + ' · ' + row.subplot + ' · ' + t('designer.act') + ' ' + act;
+            const context = t('designer.act') + ' ' + act + ' · ' + row.subplot;
+            const title = row.number + ' ' + row.name;
+            setAccessibleLabel(wedge,title + ' · ' + context);
             const middle = r-width/2;
-            if (width >= 15 && step*middle > String(row.number).length*7.5+2) {
-                const pos = point(middle, a+step/2);
+            const wide = step * middle > 48;
+            const offset = row.titled && !wide ? Math.min(5,width*.14) : 0;
+            if (row.titled) {
+                const radius = wide ? middle : r - width*.2;
+                titleMark(svg,radius,a+step*(wide ? .19 : .5),step,Math.min(3.5,width*.11));
+            }
+            if (width >= (offset ? 29 : 15) && step*middle > String(row.number).length*7.5+2) {
+                const pos = point(middle-offset, a+step/2);
                 label(pos.x,pos.y+4,'ert-builder-digit',String(row.number));
             }
-            wedge.onfocus = wedge.onpointerenter = () => show(row,row.subplot);
+            wedge.onfocus = wedge.onpointerenter = () => {
+                show(row,row.subplot);
+                reveal(title,context);
+            };
             wedge.onblur = wedge.onpointerleave = reset;
             wedge.onkeydown = e => {
                 if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); edit(row); }
@@ -72,6 +100,7 @@ export function drawBuilderWheel(host: HTMLElement, draft: BuilderDraft, rows: B
             wedge.onpointerdown = e => {
                 if (!e.isPrimary || e.button !== 0) return;
                 e.preventDefault();
+                tip.hidden = true;
                 wedge.setPointerCapture(e.pointerId);
                 const target = (event: PointerEvent) => {
                     const matrix = svg.getScreenCTM();
@@ -117,7 +146,8 @@ export function drawBuilderWheel(host: HTMLElement, draft: BuilderDraft, rows: B
         svg.createSvg('rect', { attr: { x:x-4,y:y-4,width:8,height:8,transform:'rotate(45 '+x+' '+y+')',
             fill:'var(--text-normal)', stroke:'var(--background-primary)' } }).createSvg('title').textContent = names.join('\n');
     });
-    if (chapters.length) chapterBand(svg,rows,angles,chapters,rename,commit,(number,range) => {
+    if (chapters.length) chapterBand(svg,rows,angles,chapters,rename,commit,(number,range,title) => {
+        reveal(title,range);
         count.textContent = String(number);
         caption.textContent = range;
     },reset);
@@ -126,7 +156,7 @@ export function drawBuilderWheel(host: HTMLElement, draft: BuilderDraft, rows: B
 /** Keep the handles mounted during a drag. Angles come from the actual act wedges, not an equal-scene approximation. */
 function chapterBand(svg: SVGSVGElement, rows: BuilderEntry[], angles: Map<number,number>, chapters: BuilderChapter[],
     rename: (index: number) => void, commit: (starts: number[]) => void,
-    show: (number: number, range: string) => void, reset: () => void) {
+    show: (number: number, range: string, title: string) => void, reset: () => void) {
     const edges = rows.map(row => angles.get(row.number)!); // SAFE: the wheel records every row before drawing chapters
     edges.push(turn);
     const original = chapters.map(c => c.start);
@@ -148,8 +178,9 @@ function chapterBand(svg: SVGSVGElement, rows: BuilderEntry[], angles: Map<numbe
             const arc = arcs.createSvg('path',{ cls:'ert-builder-chapter',attr:{
                 d:slice(187,207,start+gap,end-gap),role:'button',tabindex:0
             } });
-            arc.createSvg('title').textContent = chapter.title + ' · ' + range(i);
-            const inspect = () => show(chapter.number,range(i));
+            setAccessibleLabel(arc,chapter.title + ' · ' + range(i));
+            if (chapter.titled) titleMark(arcs,197,start+(end-start)*.25,end-start,2.8);
+            const inspect = () => show(chapter.number,range(i),chapter.title);
             arc.onpointerenter = arc.onfocus = inspect;
             arc.onpointerleave = arc.onblur = reset;
             arc.onclick = () => rename(i);
@@ -178,7 +209,7 @@ function chapterBand(svg: SVGSVGElement, rows: BuilderEntry[], angles: Map<numbe
         const hit = Math.min(11,Math.max(3,95*Math.min(edges[chapter.start]-edges[chapter.start-1],edges[chapter.start+1]-edges[chapter.start])));
         handle.createSvg('circle',{attr:{r:hit,fill:'transparent'}});
         handle.createSvg('circle',{cls:'ert-builder-grip',attr:{r:Math.min(4.5,hit*.8)}});
-        handle.onfocus = handle.onpointerenter = () => show(chapter.number,range(i));
+        handle.onfocus = handle.onpointerenter = () => show(chapter.number,range(i),chapter.title);
         handle.onblur = handle.onpointerleave = reset;
         handle.onkeydown = event => {
             const delta = ['ArrowLeft','ArrowDown'].includes(event.key) ? -1 : ['ArrowRight','ArrowUp'].includes(event.key) ? 1 : 0;
@@ -210,7 +241,7 @@ function chapterBand(svg: SVGSVGElement, rows: BuilderEntry[], angles: Map<numbe
                     proposed = moveBreak(original,rows.length,i,nearest);
                     paint();
                 }
-                show(chapter.number,range(i));
+                show(chapter.number,range(i),chapter.title);
             };
             const clear = () => {
                 handle.onpointermove = handle.onpointerup = handle.onlostpointercapture = null;

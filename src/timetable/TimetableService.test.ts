@@ -610,7 +610,7 @@ describe('Book Designer destination', () => {
         expect(ensureFile).toHaveBeenCalledWith(expect.objectContaining({ key:'six' }),true);
         expect(plugin.setActiveBookId).toHaveBeenCalledWith('six');
         expect(leaf.setViewState).toHaveBeenCalledWith(expect.objectContaining({ state:{ file:'Six.base', viewName:'Radial Timetable' } }));
-        expect(designerSession(leaf as never)).toMatchObject({ open:true, matrix:false, selected:'scn_abcdef12', outlinePath:'Six.base' });
+        expect(designerSession(leaf as never)).toMatchObject({ open:true, matrix:false, selected:'scn_abcdef12', revealOnOpen:'scn_abcdef12', outlinePath:'Six.base' });
     });
     it('only changes the destination session and retains a pending idea', () => {
         const first = {} as HTMLElement;

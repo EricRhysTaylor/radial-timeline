@@ -20,7 +20,7 @@ import {
     PREVIEW_SHIMMER_OVERHANG,
     PREVIEW_SHIMMER_WIDTH
 } from '../constants/inquiryLayout';
-import { answerLines, floorLineHeight } from '../inquiryPaneLayout';
+import { answerLines, floorLineHeight, footerGrowth } from '../inquiryPaneLayout';
 import { clearSvgChildren, createSvgElement } from '../minimap/svgUtils';
 import type { InquiryLens, InquiryZone } from '../state';
 import type { InquiryPreviewRow } from '../types/inquiryViewTypes';
@@ -87,9 +87,8 @@ export function renderInquiryPromptPreviewLayout(args: {
     const isResultsPreview = refs.previewGroup.classList.contains('is-results');
     const heroLineHeight = floorLineHeight(PREVIEW_HERO_LINE_HEIGHT, PREVIEW_HERO_SIZE, args.textFloor);
     const metaLineHeight = floorLineHeight(PREVIEW_META_LINE_HEIGHT, 12, args.textFloor);
-    const contentOffsetY = args.runningNoteGrowth === null
-        ? 0
-        : PREVIEW_RUNNING_CONTENT_OFFSET_Y + args.runningNoteGrowth;
+    let contentOffsetY = isResultsPreview ? footerGrowth(args.textFloor) : 0;
+    if (args.runningNoteGrowth !== null) contentOffsetY = PREVIEW_RUNNING_CONTENT_OFFSET_Y + args.runningNoteGrowth;
     refs.previewHero.setAttribute('y', String(PREVIEW_PANEL_PADDING_Y + contentOffsetY));
 
     let heroLines = 0;

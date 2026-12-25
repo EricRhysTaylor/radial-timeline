@@ -270,6 +270,36 @@ it('keeps the scenes a run sent, and reads them again when it ends', async () =>
     expect(root.find('ert-inquiry-cc-class-label')[0].content).toContain('390');
 });
 
+it('keeps a selected scene that is deleted during a run until the run ends', async () => {
+    Object.assign(pane, { width: 420, height: 800 });
+    const { view, root, files, resize, changeNote } = await openInquiry();
+    view.startRunningAnimations = () => undefined;
+    const selected = view.corpus.scenes[3].sceneId;
+    view.state.targetSceneIds = [selected];
+    view.state.isRunning = true;
+    files.splice(3, 1);
+    changeNote();
+    resize(421);
+    await new Promise(settled => window.setTimeout(settled, 20));
+    expect(view.state.targetSceneIds).toEqual([selected]);
+    expect(view.corpus.scenes).toHaveLength(400);
+    expect(root.find('ert-inquiry-cc-class-label')[0].content).toContain('400');
+    view.applySession({ result: answer([]) }, 'fresh');
+    await new Promise(settled => window.setTimeout(settled, 20));
+    expect(view.state.targetSceneIds).toEqual([]);
+    expect(view.corpus.scenes).toHaveLength(399);
+});
+
+it.each([[352, 352], [352, 520], [1400, 900]])('starts an answer below the line that dismisses it in a pane of %i by %i', async (width, height) => {
+    Object.assign(pane, { width, height });
+    const { view, root } = await openInquiry();
+    view.showResultsPreview(answer([]));
+    const y = (cls: string) => Number(root.find(cls)[0].getAttribute('y'));
+    // Both lines hang from their y.
+    const footerBottom = y('ert-inquiry-preview-footer') + Math.max(14, view.paneLayout.textFloor);
+    expect(y('ert-inquiry-preview-hero')).toBeGreaterThan(footerBottom);
+});
+
 it('wraps the line under an answer in a sidebar-sized pane', async () => {
     Object.assign(pane, { width: 352, height: 778 });
     const { view, root } = await openInquiry();

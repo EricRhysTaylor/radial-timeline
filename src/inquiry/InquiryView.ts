@@ -3850,7 +3850,8 @@ export class InquiryView extends ItemView {
             && typeof (item as { filePath?: string }).filePath === 'string'
             && wordCounts[index] <= emptyMax
         ));
-        const prunedEmptyTargets = this.removeEmptyTargetSceneItems(emptySceneItems);
+        // A run keeps the scenes it sent. The refresh that ends it checks them again.
+        const prunedEmptyTargets = !this.state.isRunning && this.removeEmptyTargetSceneItems(emptySceneItems);
         this.minimap.applyEmptyStates(wordCounts, emptyMax);
         this.updateMinimapTargetStates(this.state.activeResult);
         if (prunedEmptyTargets) {

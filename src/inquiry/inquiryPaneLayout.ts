@@ -9,6 +9,7 @@ import {
     CC_BOTTOM_MARGIN,
     CC_PAGE_BASE_SIZE,
     CC_RIGHT_MARGIN,
+    PREVIEW_FOOTER_HEIGHT,
     PREVIEW_HERO_LINE_HEIGHT,
     PREVIEW_HERO_SIZE,
     PREVIEW_HERO_MAX_LINES,
@@ -108,11 +109,16 @@ export function answerLines(answerWidth: number, textFloor: number): number {
     return Math.ceil(PREVIEW_HERO_MAX_LINES * PREVIEW_RESULTS_HERO_MAX_WIDTH * enlarged / answerWidth);
 }
 
-/** Extra height those lines need. */
+/** How far the line that dismisses an answer, enlarged for a small pane, pushes the answer down. */
+export function footerGrowth(textFloor: number): number {
+    return floorLineHeight(PREVIEW_FOOTER_HEIGHT, 14, textFloor) - PREVIEW_FOOTER_HEIGHT;
+}
+
+/** Extra height the answer needs, with the line above it. */
 function answerGrowth(answerWidth: number, textFloor: number): number {
     const enlarged = Math.max(1, textFloor / PREVIEW_HERO_SIZE);
     const lines = answerLines(answerWidth, textFloor);
-    return Math.ceil(lines * PREVIEW_HERO_LINE_HEIGHT * enlarged - PREVIEW_HERO_MAX_LINES * PREVIEW_HERO_LINE_HEIGHT);
+    return Math.ceil(lines * PREVIEW_HERO_LINE_HEIGHT * enlarged - PREVIEW_HERO_MAX_LINES * PREVIEW_HERO_LINE_HEIGHT + footerGrowth(textFloor));
 }
 
 function minimapTop(rows: number, paged: boolean): number {

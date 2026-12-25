@@ -43,7 +43,7 @@ it('updates both Chronologue warning marks on every copy when only Status change
     const plugin = { settings: { currentMode: 'chronologue' } } as PluginRendererFacade;
     const refresh = (status: string) => updateSceneFills(svg, plugin, [
         { path, title: '3 Dispatch', itemType: 'Scene', missingWhen: true, status } as TimelineItem,
-    ]);
+    ], 'chronologue');
     const warnings = () => numbers.map(n => n.marks.has('rt-missing-when'));
     refresh('Todo');
     expect(warnings()).toEqual([false, false, false, false, false]);

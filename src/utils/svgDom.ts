@@ -26,6 +26,23 @@ export function mountSvgPreview(container: HTMLElement, svgMarkup: string): SVGS
     return svg;
 }
 
+let wheelCount = 0;
+
+/**
+ * Each wheel gets its own ids for the curves its text follows and the scene shapes its titles are
+ * cut to. A reference such as href="#id" finds the first match in the window, so with two timelines
+ * open one would bend its text along the other's curves. Paints and icons are the same in every
+ * wheel, and parts redrawn in place look them up by name, so those keep their ids.
+ */
+export function ownWheelIds(svgMarkup: string): string {
+    const shapes = new Set(Array.from(
+        svgMarkup.matchAll(/<textPath\b[^>]*?\shref="#([^"]+)"|\shref="#(scene-[^"]+)"|\sclip-path="url\(#([^)"]+)\)"/g),
+        match => match[1] ?? match[2] ?? match[3]));
+    const suffix = `-wheel${++wheelCount}`;
+    return svgMarkup.replace(/(\s(?:id|data-scene-id|href|clip-path)="(?:#|url\(#)?)([^")]+)/g,
+        (whole, start: string, id: string) => shapes.has(id) ? `${start}${id}${suffix}` : whole);
+}
+
 /** Mount a timeline SVG with its fixed viewport contract. */
 export function renderSvgFromString(svgContent: string, container: HTMLElement): SVGSVGElement | null {
     const svg = mountSvgMarkup(container, svgContent);

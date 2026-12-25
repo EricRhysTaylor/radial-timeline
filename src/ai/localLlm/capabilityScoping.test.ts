@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { buildDefaultAiSettings } from '../settings/aiSettings';
 import { validateAiSettings } from '../settings/validateAiSettings';
-import { getLocalLlmSettings, withDeclaredCapabilitiesForActiveModel, withContextWindowForActiveModel } from './settings';
+import { getLocalLlmSettings, withContextWindowForActiveModel } from './settings';
 import { buildLocalLlmModelIdentity } from './identity';
 import { chunkBudgetFor } from '../../services/ConceptSearchService';
-import type { AiSettingsV1 } from '../types';
+import type { AiSettingsV1, DeclarableLocalCapability } from '../types';
 
 /**
  * A capability declaration is a claim about ONE model on ONE server.
@@ -20,10 +20,16 @@ const settingsFor = (backend: 'ollama' | 'lmStudio' | 'openaiCompatible', baseUr
     return base;
 };
 
+/** Settings as saved after a declaration was made for the model selected in `ai`. */
+const declare = (ai: AiSettingsV1, declared: DeclarableLocalCapability[]): void => {
+    const { backend, baseUrl, defaultModelId } = ai.localLlm;
+    ai.localLlm.capabilitiesByModel = { [buildLocalLlmModelIdentity(backend, baseUrl, defaultModelId)]: declared };
+};
+
 describe('local LLM capability scoping', () => {
     it('does not carry a declaration onto a different model', () => {
         let ai = settingsFor('openaiCompatible', 'http://localhost:8080/v1', 'big-80b');
-        ai.localLlm = withDeclaredCapabilitiesForActiveModel(getLocalLlmSettings(ai), ['longContext']);
+        declare(ai, ['longContext']);
         expect(getLocalLlmSettings(ai).declaredCapabilities).toEqual(['longContext']);
 
         // Same server, different model — the claim was never made about this one.
@@ -33,14 +39,14 @@ describe('local LLM capability scoping', () => {
 
     it('does not carry a declaration onto a different server', () => {
         const ai = settingsFor('openaiCompatible', 'http://localhost:8080/v1', 'big-80b');
-        ai.localLlm = withDeclaredCapabilitiesForActiveModel(getLocalLlmSettings(ai), ['longContext']);
+        declare(ai, ['longContext']);
         const moved = { ...ai, localLlm: { ...ai.localLlm, baseUrl: 'http://localhost:1234/v1' } };
         expect(getLocalLlmSettings(moved).declaredCapabilities).toEqual([]);
     });
 
     it('restores the original declaration when the author switches back', () => {
         const ai = settingsFor('openaiCompatible', 'http://localhost:8080/v1', 'big-80b');
-        ai.localLlm = withDeclaredCapabilitiesForActiveModel(getLocalLlmSettings(ai), ['longContext', 'reasoningStrong']);
+        declare(ai, ['longContext', 'reasoningStrong']);
         const away = { ...ai, localLlm: { ...ai.localLlm, defaultModelId: 'small-3b' } };
         expect(getLocalLlmSettings(away).declaredCapabilities).toEqual([]);
         const back = { ...away, localLlm: { ...away.localLlm, defaultModelId: 'big-80b' } };
@@ -49,7 +55,7 @@ describe('local LLM capability scoping', () => {
 
     it('keeps ConceptSearch on the small budget after a model change', () => {
         const ai = settingsFor('openaiCompatible', 'http://localhost:8080/v1', 'big-80b');
-        ai.localLlm = withDeclaredCapabilitiesForActiveModel(getLocalLlmSettings(ai), ['longContext']);
+        declare(ai, ['longContext']);
         ai.localLlm = withContextWindowForActiveModel(ai.localLlm, 32768);
         const wide = chunkBudgetFor(getLocalLlmSettings(ai));
 

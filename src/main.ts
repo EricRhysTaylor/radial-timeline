@@ -71,11 +71,14 @@ import { addTimeZoneToSceneTemplateOnce } from './migrations/sceneTimeZoneTempla
 import { keepDeskLampsOffFromSwitch } from './migrations/deskLampsOff';
 import { ensureBeatInThisBookTemplateField } from './utils/beatsTemplates';
 import { SettingsService } from './services/SettingsService';
-import { saveSettingsVerified } from './settings/verifiedSave';
+import { parseSettingsText, writeOverKnownSettings, type PersistedSettingsRead } from './settings/verifiedSave';
+import { asStored, mergeSettings, sameRunningSession, savedByOf } from './settings/settingsMerge';
+import { sameHeld, SettingsFileHistory } from './settings/settingsFileHistory';
 import { DEFAULT_SETTINGS } from './settings/defaults';
 import { normalizeReadability } from './utils/readability';
+import { owesLargeTextNotice } from './settings/largeTextNotice';
 import { migrateSceneTemplates } from './utils/yamlTemplateNormalize';
-import { migrateAiSettings, stripLegacyAiSettings } from './ai/settings/migrateAiSettings';
+import { LEGACY_KEY_FIELDS, LOCAL_KEY_SERVER_FIELD, localKeyOf, migrateAiSettings, stripLegacyAiSettings } from './ai/settings/migrateAiSettings';
 import { validateAiSettings } from './ai/settings/validateAiSettings';
 import { buildDefaultAiSettings } from './ai/settings/aiSettings';
 import { getAIClient, disposeAIClient } from './ai/runtime/aiClient';
@@ -160,6 +163,13 @@ function ensureButtonComponentCompatibility(): void {
     };
 }
 
+const waitForSettingsFile = (): Promise<void> => new Promise(resolve => window.setTimeout(resolve, 250));
+
+/** A copy that shares nothing with the settings in memory. */
+function plainCopy(settings: unknown): Record<string, unknown> {
+    return JSON.parse(JSON.stringify(settings)) as Record<string, unknown>; // SAFE: settings are plain JSON
+}
+
 function isWordCharacter(value: string): boolean {
     return WORD_START_PATTERN.test(value);
 }
@@ -178,15 +188,6 @@ function countTypedWordStarts(previousChar: string, inserted: string): number {
 // Search highlighting is centralized in TimeLineView.addHighlightRectangles() after SVG render.
 
 export type { GetSceneDataOptions } from './services/SceneDataService';
-
-/**
- * The three genuinely different states of the plugin's data.json, kept apart
- * so "the file is damaged" can never be mistaken for "the file is not there".
- */
-type PersistedSettingsRead =
-    | { kind: 'absent' }
-    | { kind: 'loaded'; data: Record<string, unknown> }
-    | { kind: 'unreadable'; error: unknown };
 
 /** Settings keys with no reader left. loadSettings deletes them from the persisted file. */
 const FINISHED_DEPRECATION_KEYS = [
@@ -294,7 +295,30 @@ export default class RadialTimelinePlugin extends Plugin {
     // While another computer's data.json is being loaded (onExternalSettingsChange),
     // a save waits until it is in, then runs once.
     private settingsReloading = false;
+    /** A restored copy is loaded, but can still be stopped: nothing moves to secret storage, which can't be undone. */
+    private restoreUndecided = false;
     private saveDeferredByReload = false;
+    /** The same hold while a save takes in a file it found on disk (takeInFoundSettings). */
+    private saveTakingInFile = false;
+    /** An arriving data.json that would not load. The author was told a change made here replaces it, so a save may. */
+    private unloadableJson: string | null = null;
+    /** A save the disk had not taken when it was read back. */
+    private unconfirmedJson: string | null = null;
+    /** What data.json held lately, for a file another computer made before it saw this one's last save. */
+    private readonly settingsFileHistory = new SettingsFileHistory();
+    /** The settings here when each change was last saved: written, loaded, or as they were after a file was taken in. */
+    private settingsSettled: string | null = null;
+    /** The settings as they were just after loading, and the file they were loaded from. Null once saved: they are the same then. */
+    private settingsAsLoaded: { loaded: string; stored: string } | null = null;
+    /** The date data.json had when it was last looked at (lookAtSettingsFile). */
+    private settingsFileSeen: number | null = null;
+    /** Saves made only to put a change kept from here back in an arriving file, since the last ordinary save. */
+    private mergeSaves = 0;
+    /** A change kept from here is not in data.json yet, and no save is on its way: the next look saves it. */
+    private saveOwed = false;
+    private savingOwed = false;
+    /** The author has a Notice that saving failed, and no save has worked since. */
+    private saveFailureTold = false;
     /** The arriving data.json being taken in, so a second one waits for it. */
     private externalSettingsChange: Promise<void> | null = null;
     /** The day this session took, or tried, today's daily copy of data.json (settings/settingsSnapshots.ts). */
@@ -304,6 +328,13 @@ export default class RadialTimelinePlugin extends Plugin {
     // saves (rapid toggling against a read-only vault or a full disk) must
     // produce one Notice, not one per attempt.
     private static readonly SAVE_FAILURE_NOTICE_WINDOW_MS = 60_000;
+    /** How many arriving files one save takes in before it gives up and says so; also the most merge saves in a row. */
+    private static readonly SAVE_MERGE_TRIES = 5;
+    private static readonly SETTINGS_FILE_LOOK_MS = 30_000;
+    /** Where this computer keeps its own name for `savedBy`: a random word, in this vault's local storage, never synced. */
+    private static readonly SETTINGS_COMPUTER_STORAGE = 'radial-timeline-settings-computer';
+    /** Beside it, how many saves it has counted, so an earlier data.json put back never makes it use a number twice. */
+    private static readonly SETTINGS_SAVES_STORAGE = 'radial-timeline-settings-saves';
     private lastSaveFailureNoticeAt = 0;
 
     // Services
@@ -688,6 +719,7 @@ export default class RadialTimelinePlugin extends Plugin {
         ensureButtonComponentCompatibility();
         this.settingsService = new SettingsService(this);
         await this.loadSettings();
+        this.registerInterval(window.setInterval(() => void this.lookAtSettingsFile(), RadialTimelinePlugin.SETTINGS_FILE_LOOK_MS));
         // Every AI request (cloud, key check, local server, model data)
         // asserts this gate first: while AI is off, nothing leaves.
         this.register(bindAiNetworkGate(() => this.settings.enableAiSceneAnalysis === true));
@@ -1059,19 +1091,19 @@ export default class RadialTimelinePlugin extends Plugin {
      * sidecar once; thereafter `performSave` strips the field from `data.json`.
      * The vault wins on key collisions.
      */
-    private async hydrateInquirySessionsFromVault(): Promise<void> {
+    private async hydrateInquirySessionsFromVault(settings: RadialTimelineSettings): Promise<void> {
         // Move the sidecar out of the hidden .radial-timeline/ dotfolder into the
         // visible Radial Timeline/Inquiry/Sessions/ folder before reading it.
         await migrateInquirySidecarToVisible(this.app);
         const vaultSessions = await readInquirySessionsFromVault(this.app);
-        const legacySessions = (this.settings.inquirySessionCache?.sessions ?? []) as unknown as InquirySession[]; // SAFE: migration reads the pre-store session shape, which the settings type no longer describes
+        const legacySessions = (settings.inquirySessionCache?.sessions ?? []) as unknown as InquirySession[]; // SAFE: migration reads the pre-store session shape, which the settings type no longer describes
 
         const byKey = new Map<string, InquirySession>();
         for (const session of legacySessions) byKey.set(session.key, session);
         for (const session of vaultSessions) byKey.set(session.key, session);
         const merged = Array.from(byKey.values());
 
-        this.settings.inquirySessionCache = {
+        settings.inquirySessionCache = {
             sessions: merged,
             max: DEFAULT_INQUIRY_HISTORY_LIMIT
         };
@@ -1080,7 +1112,7 @@ export default class RadialTimelinePlugin extends Plugin {
             legacy => !vaultSessions.some(vaultSession => vaultSession.key === legacy.key)
         );
         if (legacyOnly) {
-            const activeBook = getActiveBook(this.settings);
+            const activeBook = getActiveBook(settings);
             const vaultIdentity = activeBook
                 ? { displayName: activeBook.title, bookFolder: activeBook.sourceFolder }
                 : undefined;
@@ -1116,30 +1148,36 @@ export default class RadialTimelinePlugin extends Plugin {
         } catch (error) {
             return { kind: 'unreadable', error };
         }
-        // A zero-byte or whitespace-only file carries no settings to lose, so
-        // it is treated as a fresh install rather than a blocked state.
-        if (raw.trim().length === 0) return { kind: 'absent' };
-        let parsed: unknown;
-        try {
-            parsed = JSON.parse(raw);
-        } catch (error) {
-            return { kind: 'unreadable', error };
-        }
-        if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-            return { kind: 'unreadable', error: new Error('data.json does not contain a JSON object.') };
-        }
-        return { kind: 'loaded', data: parsed as Record<string, unknown> };
+        return parseSettingsText(raw);
     }
 
     /**
      * Load settings from data.json. `fromSync` is a file another computer
      * wrote, already read by onExternalSettingsChange: it is loaded the same
-     * way, but nothing is saved, so two computers on different plugin versions
-     * never rewrite each other's file through Sync in a loop.
+     * way, but what loading changes in it is not saved, so two computers on
+     * different plugin versions never rewrite each other's file through Sync
+     * in a loop. (A change made here that the file lacks is: takeExternalSettings.)
      */
     async loadSettings(fromSync?: { kind: 'loaded'; data: Record<string, unknown> }) {
+        const live = this.settings;
+        // While a step waits, a control can change `this.settings`. In a reload that must be the settings the author
+        // sees, not the half-loaded ones, where the change would pass for part of the file. loadSettingsFromAnotherComputer
+        // merges it in.
+        const waitFor = async (step: (loading: RadialTimelineSettings) => Promise<void>): Promise<void> => {
+            const loading = this.settings;
+            if (fromSync) this.settings = live;
+            try {
+                await step(loading);
+            } finally {
+                this.settings = loading;
+            }
+        };
         const read = fromSync ?? await this.readPersistedSettings();
         if (read.kind === 'loaded') this.lastPersistedJson = persistedJson(read.data);
+        if (!fromSync && this.lastPersistedJson !== null) {
+            this.settingsFileHistory.holds(this.lastPersistedJson);
+            this.settingsSettled = this.lastPersistedJson;
+        }
         if (read.kind === 'unreadable') {
             // Blocked state: run on defaults so the UI is usable, but never
             // persist them. saveSettings() is latched off for this session so
@@ -1187,7 +1225,7 @@ export default class RadialTimelinePlugin extends Plugin {
         this.settings.subplotColors = sanitizeSubplotColors(this.settings.subplotColors, DEFAULT_SETTINGS.subplotColors);
         this.settings.customWorkingPatterns = sanitizeStoredHeroPatterns(this.settings.customWorkingPatterns);
         syncSubplotPalette(subplotPaletteColors(this.settings.subplotColors));
-        await this.hydrateInquirySessionsFromVault();
+        await waitFor(loading => this.hydrateInquirySessionsFromVault(loading));
         if (this.settings.publishStageColors?.House === '#DA7847') {
             this.settings.publishStageColors.House = '#F2863C';
         }
@@ -1364,6 +1402,10 @@ export default class RadialTimelinePlugin extends Plugin {
             timelineScopeMigrated = true;
         }
 
+        // Before anything changes the server: a Local key still in the old field was given for this one.
+        const localKey = localKeyOf(this.settings);
+        if (localKey) Object.assign(this.settings, { [LOCAL_KEY_SERVER_FIELD]: localKey[1] });
+
         // Canonical AI settings migration/validation.
         const aiMigration = migrateAiSettings(this.settings);
         this.settings.aiSettings = aiMigration.aiSettings;
@@ -1383,16 +1425,7 @@ export default class RadialTimelinePlugin extends Plugin {
             this.settings.aiSettings.upgradedBannerPending = true;
         }
 
-        if (needsLegacyKeyMigration(this)) {
-            const keyMigration = await migrateLegacyKeysToSecretStorage(this);
-            if (keyMigration.warnings.length) {
-                const canonical = this.settings.aiSettings ?? buildDefaultAiSettings();
-                const prior = new Set(canonical.migrationWarnings || []);
-                keyMigration.warnings.forEach(warning => prior.add(warning));
-                canonical.migrationWarnings = Array.from(prior);
-                this.settings.aiSettings = canonical;
-            }
-        }
+        if (!this.restoreUndecided) await waitFor(loading => this.moveWaitingKeys(loading));
         stripLegacyAiSettings(this.settings);
 
         if (typeof this.settings.lastSeenReleaseNotesVersion !== 'string') {
@@ -1604,9 +1637,35 @@ export default class RadialTimelinePlugin extends Plugin {
             legacyKeysStripped = true;
         }
 
-        if (!fromSync && (sceneTemplatesMigrated || freshInstallSeeded || gossamerRunFilterMigrated || aiSettingsMigrated || exportFolderMigrated || legacyKeysStripped || backdropTemplateMigrated || beatTemplateMigrated || pandocLayoutsMigrated || bundledPandocLayoutsRegistered || publishingModelMigrated || pandocLayoutReferenceMigrated || booksMigrated || canvasSubplotMemoryMigrated || timelineScopeMigrated || planetarySelectionMigrated || modeMigrated || stageTargetsMigrated || narrationDefaultsMigrated || contentLoggingReset || timeZoneTemplateAdded || deskLampsKeptOff)) {
+        if (!fromSync) this.rememberAsLoaded(this.lastPersistedJson);
+        // After what was loaded is remembered: its record is a change made here, so a merge with a file Sync brings keeps it.
+        const largeTextNoticeShown = !fromSync && await this.settleLargeTextNotice(loadedSettings);
+        if (!fromSync && (sceneTemplatesMigrated || freshInstallSeeded || gossamerRunFilterMigrated || aiSettingsMigrated || exportFolderMigrated || legacyKeysStripped || backdropTemplateMigrated || beatTemplateMigrated || pandocLayoutsMigrated || bundledPandocLayoutsRegistered || publishingModelMigrated || pandocLayoutReferenceMigrated || booksMigrated || canvasSubplotMemoryMigrated || timelineScopeMigrated || planetarySelectionMigrated || modeMigrated || stageTargetsMigrated || narrationDefaultsMigrated || contentLoggingReset || timeZoneTemplateAdded || deskLampsKeptOff || largeTextNoticeShown)) {
             await this.saveSettings();
         }
+    }
+
+    /**
+     * Tell an author who had the Large text size, once, that it is gone. The
+     * record goes in data.json, so Sync carries it and another computer stays
+     * quiet. Returns whether the notice was shown, which is saved at once. That
+     * none is owed goes with the next save the author's own change makes.
+     */
+    private async settleLargeTextNotice(saved: Record<string, unknown>): Promise<boolean> {
+        if (this.settingsHold !== null) return false;
+        let owed: boolean | null;
+        try {
+            owed = await owesLargeTextNotice(saved, this.snapshotFiles());
+        } catch (error) {
+            // A settings copy couldn't be read, as while Sync is writing it: the next launch looks again.
+            console.warn('[Radial Timeline] Could not check the settings copies for the Large text size:', error);
+            return false;
+        }
+        // Another computer's file may have come in while the copies were read, with the record in it.
+        if (owed === null || this.settings.largeTextNoticeSettled === true) return false;
+        this.settings.largeTextNoticeSettled = true;
+        if (owed) new Notice(t('ui.main.largeTextGone'), 0);
+        return owed;
     }
 
     /** True while saving is held: data.json was unreadable, or is missing from a vault that has used Radial Timeline. */
@@ -1758,6 +1817,9 @@ export default class RadialTimelinePlugin extends Plugin {
         if (this.settingsHold !== null) throw new Error(t('ui.main.settingsSnapshotHeld'));
         const files = this.snapshotFiles();
         const snapshot = await readSnapshot(files, path);
+        // Another computer's file that Obsidian said nothing about is taken in first. Else the restore would write over
+        // what that file brought.
+        await this.onExternalSettingsChange();
         let before = '';
         let saved = false;
         // One change of the whole settings at a time: a file arriving from another computer waits for the
@@ -1769,51 +1831,68 @@ export default class RadialTimelinePlugin extends Plugin {
             // As when another computer's file arrives: a save asked for meanwhile waits until the copy is in.
             this.settingsReloading = true;
             let loaded = false;
+            let keptOwn = false;
             try {
                 await this.saveInFlight?.catch(() => undefined); // SAFE: a failed save already raised its own Notice (notifySaveFailure)
                 const read = await this.readPersistedSettings();
                 if (read.kind !== 'loaded') throw new Error(t('ui.main.settingsSnapshotNoFile'));
-                before = await takeSnapshot(files, 'before-restore', read.data, new Date());
-                // Sync can replace data.json while its callback waits behind this restore.
-                // Finish slow backup work first, then check the file again before saving.
+                if (!this.isKnownSettingsFile(read.data)) {
+                    // One more arrived just now.
+                    keptOwn = await this.loadSettingsFromAnotherComputer(read, 'another-computer') === 'kept-own';
+                    throw new Error(t('ui.main.settingsRestoreChanged'));
+                }
+                // One that would not load is not in the settings here, so it gets a copy of its own.
+                if (isSameAsLastPersisted(this.unloadableJson, read.data)) await takeSnapshot(files, 'before-restore', read.data, new Date());
                 await this.snapshotSettingsIfDue();
+                let held = plainCopy(this.settingsForFile());
                 const guard = async (applied: boolean) => {
                     const latest = await this.readPersistedSettings();
                     if (latest.kind === 'loaded' && isSameAsLastPersisted(persistedJson(read.data), latest.data)) return;
+                    const asked = this.saveDeferredByReload;
                     this.saveDeferredByReload = false;
                     if (applied) {
-                        const rollback = restoredSettings(read.data, {
-                            communityShare: this.settings.communityShare,
-                            writingSessions: this.settings.writingSessions,
-                        });
+                        // Loading the copy can change these, and a restore that stops puts them back.
+                        const waitingKeys = Object.fromEntries([...LEGACY_KEY_FIELDS, LOCAL_KEY_SERVER_FIELD].map(key => [key, held[key]]));
+                        const rollback = restoredSettings(held, { ...plainCopy(this.settings), ...waitingKeys });
                         await this.loadSettingsFromAnotherComputer({ kind: 'loaded', data: rollback }, 'restore');
                         this.lastPersistedJson = persistedJson(read.data);
                     }
-                    if (latest.kind === 'loaded') await this.loadSettingsFromAnotherComputer(latest);
-                    this.saveDeferredByReload = false;
+                    this.restoreUndecided = false;
+                    // The restore stops here, but a change this computer had saved, and the file lacks, is written again.
+                    if (latest.kind === 'loaded') keptOwn = await this.loadSettingsFromAnotherComputer(latest, 'another-computer') === 'kept-own';
+                    // No other file was taken in, so a save asked for meanwhile still has to run.
+                    this.saveDeferredByReload = asked && latest.kind !== 'loaded';
                     throw new Error(t('ui.main.settingsRestoreChanged'));
                 };
-                await guard(false);
+                // Made from memory: a change can wait there for its save. One made while the copy is written needs a new
+                // copy. Sync can replace data.json meanwhile, so the file is looked at again after each.
+                for (let copied = false; !copied || changesAuthorSettings(persistedJson(held), plainCopy(this.settingsForFile()));) {
+                    held = plainCopy(this.settingsForFile());
+                    before = await takeSnapshot(files, 'before-restore', held, new Date());
+                    copied = true;
+                    await guard(false);
+                }
+                this.restoreUndecided = true;
                 // Kept as they are in memory, not in data.json: a running writing session saves its words only
                 // every 30 seconds.
-                const current = JSON.parse(JSON.stringify({
-                    communityShare: this.settings.communityShare,
-                    writingSessions: this.settings.writingSessions,
-                })) as Record<string, unknown>; // SAFE: a plain copy of two settings objects
-                await this.loadSettingsFromAnotherComputer({ kind: 'loaded', data: restoredSettings(snapshot, current) }, 'restore');
+                await this.loadSettingsFromAnotherComputer({ kind: 'loaded', data: restoredSettings(snapshot, plainCopy(this.settings)) }, 'restore');
                 await guard(true);
+                this.restoreUndecided = false;
                 loaded = true;
+                await this.moveWaitingKeys(this.settings);
+                // The copy is only in memory: data.json still holds what was read above, and the save replaces that.
+                this.lastPersistedJson = persistedJson(read.data);
                 this.settingsReloading = false;
                 this.saveDeferredByReload = false;
                 // Keep callbacks queued until the verified write finishes.
                 saved = await this.saveSettings().then(() => true, () => false); // SAFE: notifySaveFailure explains the failure
-                if (!saved) this.lastPersistedJson = persistedJson(read.data);
             } finally {
+                this.restoreUndecided = false;
                 this.settingsReloading = false;
                 const deferred = this.saveDeferredByReload;
                 this.saveDeferredByReload = false;
                 // A failed restore still saves a change made meanwhile unless Sync superseded it.
-                if (!loaded && deferred) await this.saveSettings().catch(() => undefined); // SAFE: notifySaveFailure already told the author
+                if (!loaded && (deferred || keptOwn)) await this.saveSettings().catch(() => undefined); // SAFE: notifySaveFailure already told the author
             }
         })();
         this.externalSettingsChange = run;
@@ -1860,26 +1939,43 @@ export default class RadialTimelinePlugin extends Plugin {
         // already on its way finishes first, so it is not taken for the other
         // computer's.
         this.settingsReloading = true;
+        const mergeSaves = this.mergeSaves;
+        let keptOwn = false;
         try {
             await this.saveInFlight?.catch(() => undefined); // SAFE: a failed save already raised its own Notice (notifySaveFailure)
             const read = await this.readPersistedSettings();
-            // A file still arriving (empty or half written) is left alone: Obsidian calls again when it changes.
-            if (read.kind !== 'loaded') return;
+            // A file still arriving (empty or half written), or one that can't be read just now, is left alone and
+            // looked at again (lookAtSettingsFile).
+            if (read.kind !== 'loaded') {
+                this.settingsFileSeen = null;
+                return;
+            }
             if (this.settingsHold === null) {
-                if (isSameAsLastPersisted(this.lastPersistedJson, read.data)) return;
-                await this.loadSettingsFromAnotherComputer(read);
+                if (this.isKnownSettingsFile(read.data)) return;
+                const loaded = await this.loadSettingsFromAnotherComputer(read, 'another-computer');
+                // The file on disk lacks a change this computer had already saved: write the two together. Counted,
+                // so two computers that never agree answer each other only now and then (lookAtSettingsFile).
+                keptOwn = loaded === 'kept-own' && mergeSaves < RadialTimelinePlugin.SAVE_MERGE_TRIES;
+                if (loaded === 'kept-own' && !keptOwn) this.saveOwed = true;
                 return;
             }
             this.showSettingsArrivedNotice();
         } finally {
             this.settingsReloading = false;
-            if (this.saveDeferredByReload) {
+            const asked = this.saveDeferredByReload;
+            if (asked || keptOwn) {
                 this.saveDeferredByReload = false;
                 // A failed save already raised its own Notice (notifySaveFailure); a throw here would
                 // replace this read's own error and reject Obsidian's un-awaited onExternalSettingsChange.
                 await this.saveSettings().catch(() => undefined); // SAFE: notifySaveFailure already told the author
+                if (!asked) this.mergeSaves = mergeSaves + 1;
             }
         }
+    }
+
+    /** data.json as this computer last wrote or read it, not one that arrived since. */
+    private isKnownSettingsFile(data: Record<string, unknown>): boolean {
+        return [this.lastPersistedJson, this.unconfirmedJson, this.unloadableJson].some(known => isSameAsLastPersisted(known, data));
     }
 
     /** The settings a held vault was waiting for have arrived: one Notice asks for a reload. */
@@ -1905,64 +2001,128 @@ export default class RadialTimelinePlugin extends Plugin {
      * already holds (same object), keeping this computer's own view (its
      * timeline mode and book). When a setting the author would notice changed,
      * redraw what shows them and say so in a short Notice; send stamps and sync
-     * times load quietly. Runs while saves are held (takeExternalSettings): a
-     * save asked for meanwhile runs once the new settings are in.
+     * times load quietly. Runs while saves are held (takeExternalSettings,
+     * takeInFoundSettings): a save asked for meanwhile runs once the new
+     * settings are in.
+     *
+     * A change made here that is not in data.json yet is kept beside the other
+     * computer's (settings/settingsMerge.ts), and so is one the other computer
+     * had not seen (settings/settingsFileHistory.ts). A restore replaces
+     * everything. Returns 'failed' when the file could not be loaded (the
+     * author has been told), and 'kept-own' when a setting was kept that the
+     * file does not hold.
      */
     private async loadSettingsFromAnotherComputer(
         read: { kind: 'loaded'; data: Record<string, unknown> },
-        source: 'another-computer' | 'restore' = 'another-computer'
-    ): Promise<void> {
+        source: 'another-computer' | 'restore'
+    ): Promise<'loaded' | 'kept-own' | 'failed'> {
         const live = this.settings;
         const ownPersisted = this.lastPersistedJson;
         const ownAiChoice = this.desktopAiChoice;
-        const noticeable = source === 'restore' || changesAuthorSettings(ownPersisted, read.data);
-        // Sync has already written the other computer's file over this one's. What this computer last wrote is the
-        // file as it was: a copy before sync keeps it, in case the other computer's file is the older one. The daily
-        // copy can't: it holds only the settings from before the day's first change.
-        if (source === 'another-computer' && noticeable && ownPersisted !== null) {
-            await this.snapshotSettingsBeforeSync(JSON.parse(ownPersisted) as Record<string, unknown>); // SAFE: persistedJson wrote this text from the settings object
+        // Loading changes the object it is given, so it gets a copy: `read.data` stays as the file holds it.
+        const arrivedJson = persistedJson(read.data);
+        const ownAsLoaded = this.settingsAsLoaded;
+        let arriving = plainCopy(read.data);
+        let noticeable = true;
+        let putBack = false;
+        let settled = false;
+        if (source === 'another-computer') {
+            const base = this.settingsFileHistory.baseOf(read.data);
+            // From a backup or Sync's version history. Compared with itself it would seem to change nothing.
+            putBack = this.settingsFileHistory.held(arrivedJson);
+            // Sync has already written the other computer's file over this one's. A copy before sync keeps this
+            // computer's settings, in case both changed the same setting. The daily copy can't: it holds only the
+            // settings from before the day's first change. One changed while the copy is written needs a new copy.
+            for (let copied: string | null = null; ;) {
+                const own = this.settingsChangedHere();
+                arriving = putBack ? restoredSettings(plainCopy(read.data), own) : mergeSettings(base, own, plainCopy(read.data));
+                noticeable = changesAuthorSettings(persistedJson(own), arriving);
+                settled = !putBack && this.settingsSettled !== null && sameHeld(this.settingsSettled, own);
+                if (!noticeable || ownPersisted === null || (copied !== null && !changesAuthorSettings(copied, own))) break;
+                await this.snapshotSettingsBeforeSync(this.settingsForFile());
+                copied = persistedJson(own);
+            }
         }
+        // A session kept here counts too: nothing else may save it before Obsidian closes.
+        const keptOwn = source === 'another-computer'
+            && (putBack || changesAuthorSettings(arrivedJson, arriving) || !sameRunningSession(plainCopy(JSON.parse(arrivedJson)), arriving)
+                || this.settingsFileHistory.lacksOlderSave(plainCopy(JSON.parse(arrivedJson)), arriving, this.settingsComputer()));
+        const liveBefore = JSON.stringify(live);
+        const stored = persistedJson(arriving);
+        let changedMeanwhile: Record<string, unknown> | null = null;
         try {
-            const incoming = withViewStateOf(live, read.data);
-            // A stale view folder would otherwise seed a new book in an empty restore.
-            if (source === 'restore' && Array.isArray(read.data.books) && !read.data.books.length) {
+            const incoming = withViewStateOf(live, arriving);
+            // This computer's view folder would otherwise seed a new book where there are none.
+            if (Array.isArray(arriving.books) && !arriving.books.length) {
                 incoming.sourcePath = '';
                 delete incoming.activeBookId;
             }
             await this.loadSettings({ kind: 'loaded', data: incoming });
-            // What this computer last read is the other computer's file, as it arrived.
-            this.lastPersistedJson = persistedJson(read.data);
-            this.settings = replaceSettingsInPlace(live, this.settings);
+            // What this computer last read is the other computer's file, as it arrived. A restored copy is not in
+            // data.json yet.
+            this.lastPersistedJson = source === 'restore' ? ownPersisted : arrivedJson;
+            this.rememberAsLoaded(stored);
+            // A setting changed here while the file loaded is still only in the old object.
+            if (JSON.stringify(live) !== liveBefore) {
+                changedMeanwhile = plainCopy(live);
+                delete changedMeanwhile.inquirySessionCache; // Never in a settings file (settingsForFile).
+                if (ownAiChoice !== undefined && !hasDesktopFeatures()) changedMeanwhile.enableAiSceneAnalysis = ownAiChoice;
+            }
+            const before = plainCopy(JSON.parse(liveBefore));
+            const loaded = changedMeanwhile
+                ? mergeSettings({ here: before, there: before, thereToo: before }, plainCopy(live), plainCopy(this.settings))
+                : this.settings;
+            this.settings = replaceSettingsInPlace(live, loaded as unknown as RadialTimelineSettings); // SAFE: a merge of two settings objects
         } catch (error) {
             // A half-loaded object must not be saved over the other computer's file.
             this.settings = live;
             this.lastPersistedJson = ownPersisted;
+            this.settingsAsLoaded = ownAsLoaded;
             this.desktopAiChoice = ownAiChoice;
             // Restore settings says why itself. data.json is still this computer's own, so a change made meanwhile is
             // saved (restoreSettingsSnapshot).
             if (source === 'restore') throw error;
             this.saveDeferredByReload = false;
+            this.unloadableJson = arrivedJson;
+            // The author was told. Their next change writes over that file, never this computer by itself.
+            this.saveOwed = false;
             console.error('[Radial Timeline] Could not load settings changed on another computer:', error);
             new Notice(t('ui.main.settingsChangedElsewhereFailed'), 0);
-            return;
+            return 'failed';
         }
+        // A file that lacked a change of this computer's was never the settings here, so one like it is merged again.
+        if (source === 'another-computer') this.settingsFileHistory.holds(arrivedJson, !keptOwn);
+        if (settled) {
+            this.settingsSettled = stored;
+            this.settingsFileHistory.took(stored);
+        }
+        // The same setting may have changed here while the file loaded, after the copy above.
+        if (changedMeanwhile && noticeable && changesAuthorSettings(liveBefore, changedMeanwhile)) await this.snapshotSettingsBeforeSync(changedMeanwhile);
+        const result = keptOwn ? 'kept-own' : 'loaded';
         this.communityMailbox?.settingsChanged();
         this.deskLamps?.settingsChanged();
         this.aiActivityStatusBar?.settingsChanged();
-        if (!noticeable) return;
+        if (!noticeable) return result;
         this.searchState.options = readTimelineSearchSettings(this.settings.timelineSearch);
+        // A file can arrive while onload still loads the settings: it draws everything later, with these.
+        if (this.themeService) this.redrawForSettings();
+        if (source === 'another-computer') new Notice(t('ui.main.settingsChangedElsewhere'), 8000);
+        return result;
+    }
+
+    private redrawForSettings(): void {
         this.setCSSColorVariables();
         this.sceneTimeHeader?.settingsChanged();
         this.refreshTimelineIfNeeded(null);
         this.settingsTab?.redrawIfOpen();
-        if (source === 'another-computer') new Notice(t('ui.main.settingsChangedElsewhere'), 8000);
     }
 
     async saveSettings(): Promise<void> {
-        if (this.settingsReloading) {
+        if (this.settingsReloading || this.saveTakingInFile) {
             this.saveDeferredByReload = true;
             return;
         }
+        this.mergeSaves = 0;
         syncMainPlotName(this.settings);
         syncSubplotPalette(subplotPaletteColors(this.settings.subplotColors));
         // Redraw the Scene time strips only when a setting they draw from changed, not on every writing-session save.
@@ -2025,6 +2185,11 @@ export default class RadialTimelinePlugin extends Plugin {
      * stack dozens of dialogs; suppressed attempts still reach the console.
      */
     private notifySaveFailure(error: unknown): void {
+        // While saving keeps failing, a Notice every half minute would help nobody.
+        if (this.savingOwed && this.saveFailureTold) {
+            console.error('[Radial Timeline] Settings save failed again:', error);
+            return;
+        }
         const now = Date.now();
         const withinWindow = now - this.lastSaveFailureNoticeAt < RadialTimelinePlugin.SAVE_FAILURE_NOTICE_WINDOW_MS;
         if (withinWindow && this.lastSaveFailureNoticeAt !== 0) {
@@ -2032,6 +2197,7 @@ export default class RadialTimelinePlugin extends Plugin {
             return;
         }
         this.lastSaveFailureNoticeAt = now;
+        this.saveFailureTold = true;
         console.error('[Radial Timeline] Settings save failed:', error);
         const reason = error instanceof Error ? error.message : String(error);
         new Notice(
@@ -2040,37 +2206,189 @@ export default class RadialTimelinePlugin extends Plugin {
         );
     }
 
-    private async performSave(): Promise<void> {
+    /**
+     * Older settings fields whose value belongs in secret storage move there. Not on iPad or iPhone: AI is off there,
+     * and those values belong on the Mac or PC that uses them.
+     */
+    private async moveWaitingKeys(settings: RadialTimelineSettings): Promise<void> {
+        if (!hasDesktopFeatures() || !needsLegacyKeyMigration({ settings })) return;
+        const { warnings } = await migrateLegacyKeysToSecretStorage({ app: this.app, settings, saveSettings: () => this.saveSettings() });
+        if (!warnings.length) return;
+        const canonical = settings.aiSettings ?? buildDefaultAiSettings();
+        canonical.migrationWarnings = [...new Set([...(canonical.migrationWarnings ?? []), ...warnings])];
+        settings.aiSettings = canonical;
+    }
+
+    /** The settings in memory, as data.json holds them. */
+    private settingsForFile(): Record<string, unknown> {
         this.syncGossamerRunFilterSettings();
         this.syncLegacySourcePathFromActiveBook();
         this.syncPublishingModelState();
         recordBookNarrations(this.settings);
         stripLegacyAiSettings(this.settings);
-        if (__RT_DEV__) {
-            try {
-                const serialized = JSON.stringify(this.settings);
-                const match = detectPlaintextCredentialPattern(serialized);
-                if (match) {
-                    console.error(
-                        `[AI][credentials] Plaintext credential detected in settings serialization: ${match}. `
-                        + 'Use saved keys and clear older key fields.'
-                    );
-                }
-            } catch (error) {
-                console.error('[AI][credentials] Failed to run plaintext credential scan.', error);
-            }
-        }
         // Inquiry sessions live in the vault sidecar (single source of truth),
         // never in data.json. Strip the in-memory mirror before writing so the
         // brief store has exactly one persisted home.
         const persistedSettings = { ...this.settings };
         delete persistedSettings.inquirySessionCache;
         if (!hasDesktopFeatures() && this.desktopAiChoice !== undefined) persistedSettings.enableAiSceneAnalysis = this.desktopAiChoice;
+        return persistedSettings;
+    }
+
+    /**
+     * Write the settings to data.json. A file Sync brought since this computer
+     * last wrote or loaded it is taken in first, then the two are written
+     * together, so neither side's change is lost.
+     */
+    private async performSave(): Promise<void> {
         // The first save of the day keeps a copy of the file it is about to replace.
         await this.snapshotSettingsIfDue();
-        await saveSettingsVerified(persistedSettings, data => this.saveData(data),
-            () => this.app.vault.adapter.read(this.getSettingsFilePath())); // SAFE: verify only this plugin's own settings file; Obsidian saveData suppresses write errors.
-        this.lastPersistedJson = persistedJson(persistedSettings);
+        for (let tries = 0; tries < RadialTimelinePlugin.SAVE_MERGE_TRIES; tries++) {
+            const found = await this.writeSettingsFile(this.settingsForFile()).catch((error: unknown) => {
+                this.saveOwed = true;
+                throw error;
+            });
+            if (!found) return;
+            await this.takeInFoundSettings(found);
+        }
+        this.saveOwed = true;
+        throw new Error(t('ui.main.settingsWriteNotConfirmed'));
+    }
+
+    /** Returns null once data.json holds `settings`, or another computer's settings found there. */
+    private async writeSettingsFile(settings: Record<string, unknown>): Promise<Record<string, unknown> | null> {
+        // The text is fixed before anything is awaited: a setting changed meanwhile goes in the next save.
+        const own = JSON.stringify(settings);
+        let written = persistedJson(settings);
+        if (__RT_DEV__) {
+            const match = detectPlaintextCredentialPattern(written);
+            if (match) {
+                console.error(
+                    `[AI][credentials] Plaintext credential detected in settings serialization: ${match}. `
+                    + 'Use saved keys and clear older key fields.'
+                );
+            }
+        }
+        // One more save of this computer's, unless the file holds the same: then the same text is written again. Over a
+        // damaged file the same settings count too, or they would look like an earlier file someone put back.
+        const textOver = (data: Record<string, unknown> | null): string => {
+            const next = JSON.parse(own) as Record<string, unknown>; // SAFE: the settings object written just above
+            if (!data || !isSameAsLastPersisted(written, data)) {
+                const saved = savedByOf(next);
+                const computer = this.settingsComputer();
+                const counted = Number(this.app.loadLocalStorage(RadialTimelinePlugin.SETTINGS_SAVES_STORAGE)) || 0;
+                const count = Math.max(counted, saved[computer] ?? 0) + 1;
+                this.app.saveLocalStorage(RadialTimelinePlugin.SETTINGS_SAVES_STORAGE, count);
+                this.settings.savedBy = next.savedBy = { ...saved, [computer]: count };
+                written = persistedJson(next);
+            }
+            return JSON.stringify(next, null, 2);
+        };
+        const path = this.getSettingsFilePath();
+        const adapter = this.app.vault.adapter; // SAFE: only this plugin's own settings file, which the Vault API can't reach
+        // `process` needs a file. Adding nothing to it makes one, and leaves a file Sync brings meanwhile as it is.
+        const isNew = !(await adapter.exists(path));
+        if (isNew) await adapter.append(path, '');
+        const found = await writeOverKnownSettings(textOver, {
+            process: change => adapter.process(path, change),
+            isKnown: data => this.isKnownSettingsFile(data),
+            wait: waitForSettingsFile,
+        }, isNew);
+        if (found) return found;
+        const before = this.lastPersistedJson;
+        this.settingsFileHistory.holds(written, false);
+        this.settingsSettled = written;
+        this.lastPersistedJson = written;
+        this.settingsAsLoaded = null;
+        this.unloadableJson = null;
+        this.saveOwed = false;
+        // Reading the file back tells Obsidian this write was ours, so it doesn't redraw Settings for it. It also
+        // marks a file Sync wrote just after as seen, so that one is handed back here.
+        for (let tries = 0; tries < 3; tries++) {
+            if (tries) await waitForSettingsFile();
+            const now = parseSettingsText(JSON.stringify(await this.loadData().catch(() => null) ?? null)); // SAFE: a file that can't be read is looked at again, then the save fails
+            // The file from before is a write that did nothing, not an earlier file someone put back.
+            const notWritten = now.kind === 'loaded' && before !== written && isSameAsLastPersisted(before, now.data);
+            if (now.kind !== 'loaded' || notWritten) continue;
+            if (!isSameAsLastPersisted(written, now.data)) return now.data;
+            this.settingsFileHistory.holds(written);
+            this.unconfirmedJson = null;
+            this.saveFailureTold = false;
+            return null;
+        }
+        // The disk may still hold the file from before, or take this one later: both are this computer's own.
+        this.unconfirmedJson = written;
+        this.lastPersistedJson = before;
+        // It wasn't written, or something removed or damaged it since.
+        throw new Error(t('ui.main.settingsWriteNotConfirmed'));
+    }
+
+    /**
+     * Obsidian says nothing about a file dated before this computer's last save, and Sync keeps the date a file had on
+     * the computer that wrote it. So the plugin looks for itself now and then, and reads the file when its date changed.
+     * It also makes the save that `saveOwed` stands for.
+     */
+    private async lookAtSettingsFile(): Promise<void> {
+        if (this.saveOwed) {
+            this.saveOwed = false;
+            this.savingOwed = true;
+            // A save that fails is owed still, and tried again at the next look.
+            await this.saveSettings().catch(() => undefined); // SAFE: notifySaveFailure already told the author
+            this.savingOwed = false;
+            this.mergeSaves = RadialTimelinePlugin.SAVE_MERGE_TRIES - 1;
+        }
+        try {
+            const adapter = this.app.vault.adapter; // SAFE: only this plugin's own settings file, which the Vault API can't reach
+            const date = (await adapter.stat(this.getSettingsFilePath()))?.mtime ?? null;
+            if (date === null || date === this.settingsFileSeen) return;
+            this.settingsFileSeen = date;
+            await this.onExternalSettingsChange();
+        } catch (error) {
+            this.settingsFileSeen = null;
+            console.error('[Radial Timeline] Could not look at the settings file:', error);
+        }
+    }
+
+    /** This computer's name in `savedBy`. */
+    private settingsComputer(): string {
+        const stored: unknown = this.app.loadLocalStorage(RadialTimelinePlugin.SETTINGS_COMPUTER_STORAGE);
+        if (typeof stored === 'string' && stored) return stored;
+        const name = window.crypto.randomUUID().slice(0, 8);
+        this.app.saveLocalStorage(RadialTimelinePlugin.SETTINGS_COMPUTER_STORAGE, name);
+        return name;
+    }
+
+    /** `stored` is the file, or the settings, that memory was just loaded from. */
+    private rememberAsLoaded(stored: string | null): void {
+        this.settingsAsLoaded = stored === null ? null : { loaded: persistedJson(this.settingsForFile()), stored };
+    }
+
+    /** This computer's settings for a merge: what loading tidied counts as unchanged. */
+    private settingsChangedHere(): Record<string, unknown> {
+        const current = plainCopy(this.settingsForFile());
+        if (!this.settingsAsLoaded) return current;
+        const { loaded, stored } = this.settingsAsLoaded;
+        const here = asStored(JSON.parse(loaded), current, JSON.parse(stored)) as Record<string, unknown>; // SAFE: three settings objects give one
+        // Loading notes which server a waiting Local key is for. The server may have been changed here since.
+        const localKey = localKeyOf(here) && (localKeyOf(current) ?? localKeyOf(plainCopy(JSON.parse(stored))));
+        return localKey ? { ...here, localApiKey: localKey[0], [LOCAL_KEY_SERVER_FIELD]: localKey[1] } : here;
+    }
+
+    /** Load the settings a save found in data.json. Another save asked for meanwhile follows this one. */
+    private async takeInFoundSettings(data: Record<string, unknown>): Promise<void> {
+        this.saveTakingInFile = true;
+        try {
+            // The author was told the file didn't load; saving now would replace it without their next change.
+            const loaded = await this.loadSettingsFromAnotherComputer({ kind: 'loaded', data }, 'another-computer');
+            if (loaded === 'failed') throw new Error(t('ui.main.settingsWriteNotConfirmed'));
+        } finally {
+            this.saveTakingInFile = false;
+            // A reload in progress runs its own deferred save when it ends.
+            if (this.saveDeferredByReload && !this.settingsReloading) {
+                this.saveDeferredByReload = false;
+                this.saveRequested = true;
+            }
+        }
     }
 
     // Helper method to validate and remember folder paths

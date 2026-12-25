@@ -2,6 +2,7 @@ import { isTimelinePreviewDocument, type TimelinePreviewDocument } from './timel
 import { SCENE_AUTHOR_AGREEMENT_VERSION } from './sceneAgreement';
 import { apiVersion, normalizePath, Notice, Platform, requestUrl } from 'obsidian';
 import { communityBookKeys } from './bookKeys';
+import { finishDescriptionChange, pendingDescriptionChange } from './bookDescription';
 import { clearTitleChange, hasTitleChange, pluginBookTitle } from './bookTitle';
 import { checkBookRecognitionQuietly, recognitionHoldFor } from './bookRecognition';
 import { clearKeyRefusedHere, recordKeyRefusedHere, warnIfCommunityNotConnectedHere } from './connectionHere';
@@ -263,6 +264,17 @@ function isReportActionSuccess(value: unknown): value is ReportActionSuccess {
     return body?.ok === true && typeof body.status === 'string';
 }
 
+let keysStoredHere = 0;
+
+/**
+ * How many connection keys this computer has stored since Obsidian started.
+ * Adding this computer to a vault again leaves the vault's settings as they
+ * are, so this is the only sign that a different key is in use.
+ */
+export function connectionKeysStoredHere(): number {
+    return keysStoredHere;
+}
+
 function connectionSecretId(): string {
     return CONNECTION_SECRET_ID;
 }
@@ -514,6 +526,7 @@ export async function confirmCommunityShareActivation(
             t('ui.communityShareClient.secretSaveFailed')
         );
     }
+    keysStoredHere++;
 
     const current = normalizeCommunityShareSettings(plugin.settings.communityShare);
     // This computer joined the vault's own connection: the vault's record
@@ -672,6 +685,7 @@ interface AprUploadSuccess {
 }
 
 interface ProjectSyncSuccess {
+    description_edits_supported?: boolean;
     ok: boolean;
     created: number;
     updated: number;
@@ -1163,12 +1177,12 @@ let projectSyncQueue: Promise<unknown> = Promise.resolve();
 export const PROJECT_SYNC_TIMEOUT_MS = 60 * 1000;
 
 /** The book-list request, or a failure once Community has taken too long. A late answer is ignored. */
-function postCommunityProjectsInTime(plugin: RadialTimelinePlugin, shareAsNewBookKey: string | undefined): Promise<ProjectSyncSuccess | null> {
+function postCommunityProjectsInTime(plugin: RadialTimelinePlugin, edits: Map<string, string>, shareAsNewBookKey: string | undefined): Promise<ProjectSyncSuccess | null> {
     let timer: number | undefined;
     const timeout = new Promise<never>((_resolve, reject) => {
         timer = window.setTimeout(() => reject(new CommunityShareError('project_sync_timeout', t('ui.communityShareClient.projectSyncTimeout'))), PROJECT_SYNC_TIMEOUT_MS);
     });
-    return Promise.race([postCommunityProjects(plugin, shareAsNewBookKey), timeout])
+    return Promise.race([postCommunityProjects(plugin, edits, shareAsNewBookKey), timeout])
         .finally(() => window.clearTimeout(timer));
 }
 
@@ -1178,9 +1192,10 @@ async function syncCommunityProjectsNow(
 ): Promise<ProjectSyncSuccess> {
     const attemptConnectionId = normalizeCommunityShareSettings(plugin.settings.communityShare).connection.connectionId;
     const requestedAt = Date.now();
+    const edits = new Map<string, string>();
     let parsed: ProjectSyncSuccess | null;
     try {
-        parsed = await postCommunityProjectsInTime(plugin, options.shareAsNewBookKey);
+        parsed = await postCommunityProjectsInTime(plugin, edits, options.shareAsNewBookKey);
     } catch (error) {
         // A problem with this computer's key stops this computer only: the
         // connection record travels to the vault's other computers, so it
@@ -1198,6 +1213,7 @@ async function syncCommunityProjectsNow(
         for (const project of parsed.projects) {
             // postCommunityProjects already names books by this vault's own ids.
             const bookId = project.book_key;
+            if (parsed.description_edits_supported === true) finishDescriptionChange(plugin, bookId, edits.get(bookId));
             communityBooks.set(bookId, { connectionId: attemptConnectionId, projectId: project.id, title: project.title });
             const book = plugin.settings.books?.find(candidate => candidate.id === bookId);
             if (book && hasTitleChange(plugin, book) && pluginBookTitle(plugin, book) === project.title) {
@@ -1208,20 +1224,20 @@ async function syncCommunityProjectsNow(
         // drop its request rather than send it on every later sync.
         for (const disconnected of parsed.disconnected ?? []) { // SAFE: absent on servers before 2026-11-22, which list no disconnected books
             clearTitleChange(plugin, disconnected.book_key);
+            finishDescriptionChange(plugin, disconnected.book_key, edits.get(disconnected.book_key));
         }
     }
     await recordBookListSync(plugin, attemptConnectionId, { synced: parsed, requestedAt });
-    // A refused Description is the author's to edit: say so, naming the book,
-    // once per book while Obsidian stays open (the list syncs many times a day).
+    // Tell the author about every refused edit. De-duplicate background notices only.
     for (const refused of parsed.descriptions_refused ?? []) { // SAFE: absent on servers before 2026-12-11, which refuse none
-        if (refusedDescriptionsShown.has(refused.book_key)) continue;
+        if (!edits.has(refused.book_key) && refusedDescriptionsShown.has(refused.book_key)) continue;
         refusedDescriptionsShown.add(refused.book_key);
         new Notice(`“${refused.title}”: ${refused.message}`, 12000);
     }
     return parsed;
 }
 
-/** Books whose refused Description was already named this session. */
+/** Suppress repeated background notices after naming the book this session. */
 const refusedDescriptionsShown = new Set<string>();
 
 /**
@@ -1312,7 +1328,7 @@ async function recordBookListSync(
  * sent. `shareAsNewBookKey` marks the one book the author chose to send as a
  * new book after it was disconnected on Community (syncCommunityProjects).
  */
-async function postCommunityProjects(plugin: RadialTimelinePlugin, shareAsNewBookKey?: string): Promise<ProjectSyncSuccess | null> {
+async function postCommunityProjects(plugin: RadialTimelinePlugin, edits: Map<string, string>, shareAsNewBookKey?: string): Promise<ProjectSyncSuccess | null> {
     const { connectionId, currentSecret, connection } = await requireActiveConnection(plugin);
 
     const books = (plugin.settings.books ?? []).slice(0, 50); // SAFE: no books configured means nothing to sync; the empty-list branch below returns early
@@ -1329,6 +1345,10 @@ async function postCommunityProjects(plugin: RadialTimelinePlugin, shareAsNewBoo
     assertStillSendable(plugin, connection);
 
     const keys = communityBookKeys(plugin);
+    for (const book of books) {
+        const edit = pendingDescriptionChange(plugin, book);
+        if (edit) edits.set(book.id, edit);
+    }
     const answer = await postCommunityFunction(
         plugin,
         'community-project-sync',
@@ -1339,9 +1359,8 @@ async function postCommunityProjects(plugin: RadialTimelinePlugin, shareAsNewBoo
                 book_key: keys.send(book.id),
                 title: pluginBookTitle(plugin, book),
                 rename_title: hasTitleChange(plugin, book),
-                // The Description from Settings → Publish shows with the book
-                // on Community (Eric, 2026-12-11). null clears the server copy.
-                description: cleanPublicString(book.publicDescription, 500) ?? null, // SAFE: an unset or blank Description is sent as null, which clears it on Community
+                // An initial value can fill a new book or an empty first claim. Only edits can clear.
+                [edits.has(book.id) ? 'description_edit' : 'initial_description']: cleanPublicString(book.publicDescription, 500) ?? null,
                 // Book Manager array order — the website renders books in this order.
                 order_index: index,
                 zero_target_date: targetDate(book.stageTargetDates?.Zero),

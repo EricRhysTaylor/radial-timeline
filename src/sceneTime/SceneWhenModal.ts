@@ -1073,8 +1073,9 @@ export class SceneWhenModal extends Modal {
         this.close();
     }
 
-    /** Open again, after a link change: the scene may now be read on its world. */
+    /** Open again, after a link change: the scene may now be read on its world. Closed since, it stays closed. */
     private reopen(): void {
+        if (this.closed) return;
         const start = this.initialFields;
         const typed = {
             calendar: this.calendar,

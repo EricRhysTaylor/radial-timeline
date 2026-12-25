@@ -205,3 +205,18 @@ describe('The header button after a finger tap', () => {
         expect(pressButton('mouse', false)).toBe('Book/1 Warning.md');
     });
 });
+
+describe('Scene Details beside a timeline in another mode', () => {
+    it('steps through Progress in story order when Chronologue was chosen last', () => {
+        const { view, panel } = mountPanel();
+        try {
+            view.currentMode = 'progress';
+            view.plugin.settings.currentMode = 'chronologue';
+            view.sceneData = [
+                { itemType: 'Scene', title: '1 Later', path: '1.md', date: '', actNumber: 1, when: new Date(2026, 4, 1) },
+                { itemType: 'Scene', title: '2 Earlier', path: '2.md', date: '', actNumber: 1, when: new Date(2026, 0, 1) },
+            ];
+            expect((panel as unknown as { ordered(): string[] }).ordered()).toEqual(['1.md', '2.md']); // SAFE: the order the panel's arrows step through
+        } finally { view.unload(); vi.unstubAllGlobals(); }
+    });
+});

@@ -1813,6 +1813,7 @@ export class InquiryView extends ItemView {
     }
 
     private getSelectedSceneOverrideEntries(): Array<{ entryKey: string; mode: SceneInclusion }> {
+        if (this.corpusService.itemOverrideCount === 0) return [];
         const entries = this.getCorpusCcEntries().filter(entry => entry.classKey === 'scene');
         const selected: Array<{ entryKey: string; mode: SceneInclusion }> = [];
         entries.forEach(entry => {
@@ -2433,10 +2434,7 @@ export class InquiryView extends ItemView {
     private getCurrentBriefSequence(): InquiryBriefingNeighbor[] {
         const engine = this.resolveEngineSelectionForRun();
         const briefs: InquiryBriefingNeighbor[] = [];
-        // Every question reads the same notes, so the vault is listed once per
-        // kind of question here rather than once per question.
-        this.corpusEntryMemo = new Map();
-        try {
+        this.withCorpusListedOnce(() => {
             for (const question of this.getOmnibusQuestions()) {
                 const described = this.describeQuestionForRun(question, engine.modelId);
                 const session = described.session;
@@ -2449,10 +2447,21 @@ export class InquiryView extends ItemView {
                     zone: question.zone
                 });
             }
+        });
+        return briefs;
+    }
+
+    /**
+     * Runs work that reads the same notes many times, listing the vault once per
+     * kind of question. The list lives only for this call, so it can't go stale.
+     */
+    private withCorpusListedOnce(work: () => void): void {
+        this.corpusEntryMemo = new Map();
+        try {
+            work();
         } finally {
             this.corpusEntryMemo = null;
         }
-        return briefs;
     }
 
     /** Rebuilds a docked briefing after a reload, when the side panel has only its file path. */
@@ -3048,14 +3057,14 @@ export class InquiryView extends ItemView {
             onPromptHover: (zone, promptId, promptText) => {
                 if (this.isInquiryRunDisabled()) return;
                 const prompt = this.getPromptOptions(zone).find(item => item.id === promptId);
-                this.showPromptPreview(
+                this.withCorpusListedOnce(() => this.showPromptPreview(
                     zone,
                     this.state.mode,
                     prompt
                         ? this.resolveQuestionPromptForRun(prompt, this.getSelectionMode(this.getActiveTargetSceneIds()), this.getEffectivePromptOverride(promptId))
                         : promptText,
                     prompt?.id
-                );
+                ));
             },
             onPromptHoverEnd: () => {
                 if (this.isInquiryRunDisabled()) return;

@@ -302,7 +302,6 @@
 
 .ert-inquiry-minimap-tick-base {
   fill: transparent;
-  transition: fill 160ms ease;
 }
 
 .ert-inquiry-minimap-tick-icon {
@@ -314,7 +313,6 @@
   stroke-linejoin: round;
   shape-rendering: geometricPrecision;
   pointer-events: none;
-  transition: stroke 160ms ease, opacity 160ms ease;
 }
 
 .ert-inquiry-minimap-tick-icon use {
@@ -329,7 +327,6 @@
 .ert-inquiry-cc-page-glyph-inner {
   transform-box: fill-box;
   transform-origin: center;
-  transition: transform 160ms ease;
 }
 
 .ert-inquiry-minimap-tick:hover .ert-inquiry-minimap-tick-icon-inner,
@@ -412,7 +409,7 @@
   opacity: 0.88;
 }
 
-.ert-inquiry-svg.is-running .ert-inquiry-minimap-pass-label {
+.ert-inquiry-svg:is(.is-running, .is-results) .ert-inquiry-minimap-pass-label {
   display: none;
 }
 
@@ -908,6 +905,8 @@
   --ert-inquiry-minimap-tick-color: var(--ert-inquiry-empty);
 }
 
+/* Hover states in this SVG change at once. A transition inside it repaints every
+   scene and page on each frame, which drags on a long book. */
 .ert-inquiry-zones {
   pointer-events: auto;
 }
@@ -915,7 +914,6 @@
 .inq-zone-control {
   transform-box: view-box;
   transform-origin: 0 0;
-  transition: transform 220ms ease;
 }
 
 .inq-zone-segment-wrap--setup,
@@ -943,7 +941,7 @@
   fill: var(--ert-inquiry-zone-fill, var(--ert-inquiry-zone-inactive-fill));
   fill-opacity: 1;
   stroke: var(--ert-inquiry-zone-stroke, #d6c3ad);
-  transition: fill 200ms ease, fill-opacity 200ms ease, stroke 200ms ease;
+  transition: fill-opacity 200ms ease;
 }
 
 .inq-zone-segment-glass {
@@ -1018,7 +1016,6 @@
   stroke: var(--ert-inquiry-zone-stroke, var(--text-normal));
   stroke-width: 1;
   filter: none;
-  transition: stroke 160ms ease, filter 160ms ease;
 }
 
 .ert-inquiry-svg.is-running .inq-zone-dot-circle {
@@ -1046,7 +1043,6 @@
 .inq-zone-dot-text {
   font-size: clamp(16px, var(--ert-inquiry-text-floor), 22px);
   pointer-events: none;
-  transition: fill 160ms ease, opacity 160ms ease, filter 160ms ease;
 }
 
 .inq-zone-dot.is-active .inq-zone-dot-text {
@@ -1217,24 +1213,11 @@
 .ert-inquiry-scene-dossier {
   opacity: 0;
   pointer-events: none;
-  transition: opacity 180ms ease-out;
 }
 
 .ert-inquiry-scene-dossier.is-visible {
   opacity: 1;
 }
-
-.ert-inquiry-scene-dossier-composition {
-  transform-box: fill-box;
-  transform-origin: center center;
-  transform: scale(0.98);
-  transition: transform 220ms cubic-bezier(0.2, 0.72, 0.2, 1);
-}
-
-.ert-inquiry-scene-dossier.is-visible .ert-inquiry-scene-dossier-composition {
-  transform: scale(1);
-}
-
 .ert-inquiry-scene-dossier-focus-core {
   fill: var(--background-primary);
   opacity: 0.96;
@@ -1323,7 +1306,6 @@
 .ert-inquiry-preview {
   opacity: 0;
   pointer-events: none;
-  transition: opacity 160ms ease;
 }
 
 .ert-inquiry-preview-hitbox {

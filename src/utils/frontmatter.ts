@@ -7,7 +7,7 @@ import type { RadialTimelineSettings } from '../types/settings';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
 import { getBaseKeys } from './yamlTemplateNormalize';
 import { isNarrationValue } from './pov';
-import { compact, isFlagged, isMappedElsewhere, isPulseFlagOrStamp, isPulseStamp, isPulseUpdateKey, mappedTargetOf, pulseUpdateKeyOf, pulseUpdateKeysIn } from './pulseUpdate';
+import { compact, isFlagged, isMappedAnalysisField, isMappedElsewhere, isPulseFlagOrStamp, isPulseStamp, isPulseUpdateKey, mappedTargetOf, pulseUpdateKeyOf, pulseUpdateKeysIn } from './pulseUpdate';
 
 export interface CanonicalAliasConflict {
   canonicalKey: string;
@@ -216,21 +216,20 @@ const NEVER_MISSING_TEMPLATE_KEYS = new Set(['time zone']);
  *
  * It also counts as present when the note already uses the name it would be
  * added under, for something else: a property mapped to Pulse Update that holds
- * the author's words. Nor can it be added under a name the author mapped to
- * another field. That one field is left out, and the rest can go in.
+ * the author's words. A field's built-in name the author mapped to another
+ * field doesn't count when the field would be added under their own name. Nor
+ * can it be added under a name they mapped to another field. That one field is
+ * left out, and the rest can go in.
  */
 export function findMissingTemplateKeys(
   templateKeys: string[],
   frontmatter: Record<string, unknown> | undefined,
   mappings: Record<string, string> | undefined
 ): string[] {
-  const present = new Set<string>();
-  if (frontmatter) {
-    for (const key of Object.keys(frontmatter)) present.add(compact(key));
-    for (const key of Object.keys(normalizeFrontmatterKeys(frontmatter, mappings))) present.add(compact(key));
-  }
+  const inUse = new Set(Object.keys(frontmatter ?? {}).map(compact)); // SAFE: a note with no properties uses no names
+  const present = new Set(Object.keys(normalizeFrontmatterKeys(frontmatter ?? {}, mappings)).map(compact)); // SAFE: as above
   return templateKeys.filter(key => key.toLowerCase() !== 'class' && !NEVER_MISSING_TEMPLATE_KEYS.has(key.toLowerCase())
-    && !present.has(compact(key)) && !present.has(compact(authorKeyFromMappings(key, mappings)))
+    && !present.has(compact(key)) && !inUse.has(compact(authorKeyFromMappings(key, mappings)))
     && !isMappedElsewhere(authorKeyFromMappings(key, mappings), key, mappings));
 }
 
@@ -324,6 +323,8 @@ function canonicalKeysOf(fm: Record<string, unknown>, customMappings?: Record<st
   const pulseKey = pulseUpdateKeyOf(fm, [...names.keys()].filter(key => names.get(key) === 'Pulse Update' && !disputed(key)));
   const found = new Map<string, string>();
   for (const [key, canonical] of names) {
+    // An analysis list's name the author mapped, holding their words: no Pulse.
+    if (canonical === key && isMappedAnalysisField(key, customMappings)) continue;
     if (disputed(key) || (canonical === 'Pulse Update' && key !== pulseKey)) continue;
     const first = found.get(canonical);
     if (first === undefined || (canonical === 'Pulse Last Updated' && oldStampRank(fm[key]) > oldStampRank(fm[first]))) found.set(canonical, key);

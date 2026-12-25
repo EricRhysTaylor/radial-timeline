@@ -118,6 +118,24 @@ describe('Pulse passage sidecars', () => {
         expect(await rerun('Redo by Friday', 'Read by Sam')).toBeUndefined();
         expect(f.raw.get(f.current)).toContain('Read by Sam');
     });
+    it('takes a list whose name the author mapped for their words: no finding, and changing them changes no saved Pulse', async () => {
+        const f = fixture();
+        const mapped = (plugin: RadialTimelinePlugin, name?: string) => Object.assign(plugin.settings, { enableCustomMetadataMapping: true, frontmatterMappings: name ? { [name]: 'Pulse Update' } : {} });
+        const words = (text: string) => { f.raw.set(f.current, f.raw.get(f.current)!.replace(/nextSceneAnalysis: .*/, `nextSceneAnalysis: ${text}`)); };
+        const lines = { ...f.lines, nextSceneAnalysis: [] };
+        mapped(f.plugin, 'nextSceneAnalysis');
+        words('Redo by Friday');
+        await f.store.recordRun(f.triplet as never, lines, 'Dec 12, 2026, 9:00 AM by Claude Opus 5.6 API');
+        const { saved, skipped } = await f.store.scanBook(() => true);
+        expect([saved.length, skipped]).toEqual([1, 0]);
+        expect(saved[0].findings.map(finding => finding.scene)).toEqual(['current']);
+        expect(saved[0].files.current).toBe(f.current);
+        words('Done on Monday');
+        expect((await f.store.load(f.current, lines, true)).files.current).toBe(f.current);
+        // Nothing but their words: no saved Pulse at all.
+        f.raw.set(f.current, f.raw.get(f.current)!.replace(/currentSceneAnalysis: .*\n/, ''));
+        expect(await f.store.scanBook(() => true)).toEqual({ saved: [], skipped: 0 });
+    });
     it('persists the linking model separately without modifying the old Pulse', async () => {
         const f = fixture();
         const raw = f.raw.get(f.current);

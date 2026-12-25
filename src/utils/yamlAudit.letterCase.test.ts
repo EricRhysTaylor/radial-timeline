@@ -41,5 +41,9 @@ describe('YAML audit letter case', () => {
         const mapped = { enableAiSceneAnalysis: true, enableCustomMetadataMapping: true, frontmatterMappings: { 'Pulse Update': 'Status', Progress: 'Pulse Update' } };
         expect((await auditNote({ Class: 'Scene', 'Beats Update': 'Yes' }, mapped)).missingFields).not.toContain('Pulse Update');
         expect((await auditNote({ Class: 'Scene' }, mapped)).missingFields).toContain('Pulse Update');
+        // The name Pulse Update is this author's Status, so it doesn't stand for Pulse Update.
+        const draft = await auditNote({ Class: 'Scene', 'Pulse Update': 'Draft' }, mapped);
+        expect(draft.missingFields).toContain('Pulse Update');
+        expect(draft.missingFields).not.toContain('Status');
     });
 });

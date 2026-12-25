@@ -9,7 +9,7 @@ import { getFrontMatterInfo, parseYaml, type Vault, type TFile } from 'obsidian'
 import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
 import { cleanEvidenceBody } from '../inquiry/utils/evidenceCleaning';
 import { normalizeBooleanValue } from '../utils/sceneHelpers';
-import { isFlagged, isMappedElsewhere, isPulseStamp, pulseUpdateKeyOf } from '../utils/pulseUpdate';
+import { ANALYSIS_FIELDS, isFlagged, isPulseStamp, pulseUpdateKeyOf } from '../utils/pulseUpdate';
 import type RadialTimelinePlugin from '../main';
 import type { ProcessingMode } from '../modals/SceneAnalysisProcessingModal';
 import type { SceneData } from './types';
@@ -164,16 +164,15 @@ export function hasProcessableContent(fm: Record<string, unknown> | undefined): 
 
 /**
  * A scene that already has Pulse: saved analysis, or a timestamp from before
- * the stamp moved into Pulse Update. An analysis name the author mapped to
- * another field holds their own words.
+ * the stamp moved into Pulse Update. It takes the properties as the reader has
+ * them (normalizeFrontmatterKeys), without the author's own.
  */
-export function hasBeenProcessedForBeats(frontmatter: Record<string, unknown> | undefined, mappings?: Record<string, string>): boolean {
+export function hasBeenProcessedForBeats(frontmatter: Record<string, unknown> | undefined): boolean {
     if (!frontmatter) return false;
 
     // Anything else there is the author's own words, and says nothing about a run.
     const hasTimestamp = [frontmatter['Pulse Last Updated'], frontmatter['Beats Last Updated']].some(value => isPulseStamp(value) || isFlagged(value));
-    const hasAnalysis = ['previousSceneAnalysis', 'currentSceneAnalysis', 'nextSceneAnalysis']
-        .some(name => !!frontmatter[name] && !isMappedElsewhere(name, name, mappings));
+    const hasAnalysis = ANALYSIS_FIELDS.some(name => !!frontmatter[name]);
 
     return hasTimestamp || hasAnalysis;
 }
@@ -262,7 +261,7 @@ export async function pulseScenePaths(plugin: RadialTimelinePlugin, vault: Vault
     }
 
     if (mode === 'unprocessed') {
-        return processableScenes.filter(scene => !hasBeenProcessedForBeats(scene.frontmatter, getActiveFrontmatterMappings(plugin.settings)))
+        return processableScenes.filter(scene => !hasBeenProcessedForBeats(scene.frontmatter))
             .map(scene => scene.file.path);
     }
     return [];
@@ -283,7 +282,7 @@ export async function calculateFlaggedCount(
     }
     if (mode === 'force-all') return allScenes.length;
     if (mode === 'unprocessed') {
-        return allScenes.filter(s => hasProcessableContent(s.frontmatter) && !hasBeenProcessedForBeats(s.frontmatter, getActiveFrontmatterMappings(plugin.settings))).length;
+        return allScenes.filter(s => hasProcessableContent(s.frontmatter) && !hasBeenProcessedForBeats(s.frontmatter)).length;
     }
     return 0;
 }

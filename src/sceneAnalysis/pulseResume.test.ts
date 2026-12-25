@@ -320,8 +320,19 @@ describe('purging a scene\'s Pulse', () => {
     });
 
     // With no saved text, a name the plugin doesn't know may be the author's, so it stays.
-    it.each(['claude2@example.com', 'Claude Monet 4', 'claude-3-sam', 'Claude Sonnet 5.5 API redo', 'None', 'Unknown Model', 'Local model ibm/granite-4-h-tiny', 'Local model my-novel-model', 'Local model qwen3.8:27b redo', 'Local model qwen3.8:27b-redo', 'qwen3.8:27b@q4_k_m_redo_the_end'])('takes "%s" after "by" for the author\'s', name => {
+    it.each(['claude2@example.com', 'Claude Monet 4', 'claude-3-sam', 'Claude Sonnet 5.5 API redo', 'None', 'Unknown Model redo', 'Unknown model', 'Unknown', 'Local model ibm/granite-4-h-tiny', 'Local model my-novel-model', 'Local model qwen3.8:27b redo', 'Local model qwen3.8:27b-redo', 'qwen3.8:27b@q4_k_m_redo_the_end'])('takes "%s" after "by" for the author\'s', name => {
         expect(isPulseStamp(`Dec 12, 2026, 9:00 AM by ${name}`)).toBe(false);
+    });
+
+    it('knows the stamp of a run that did not know its model, but only as the plugin writes it', () => {
+        const stamp = pulseStamp(noon, null);
+        expect(stamp).toMatch(/ by Unknown Model$/);
+        expect(isPulseStamp(stamp)).toBe(true);
+        for (const words of [`${stamp}, redo`, `Revised ${stamp}`, 'Friday by Unknown Model']) expect(isPulseStamp(words), words).toBe(false);
+        const note: Record<string, unknown> = { 'Pulse Update': stamp, currentSceneAnalysis: ['b'] };
+        expect(flagPulseUpdate({ ...note })).toBe('flagged');
+        expect(purgePulseFields(note)).toBe(true);
+        expect(note).toEqual({ 'Pulse Update': null });
     });
 
     it('knows every cloud model it offers, by its name and its ID', () => {

@@ -45,6 +45,19 @@ export function isMappedElsewhere(name: string, field: string, mappings: Record<
     return mappedTargetsOf(name, mappings).some(target => target !== field);
 }
 
+/** The lists a Pulse run saves its lines in. */
+export const ANALYSIS_FIELDS = ['previousSceneAnalysis', 'currentSceneAnalysis', 'nextSceneAnalysis'] as const;
+
+/**
+ * Whether this property has the name of an analysis list, but the author
+ * mapped that name to another field: it is theirs, and no Pulse. The one check
+ * for it. The reader (frontmatter.ts) leaves such a property out, so nothing
+ * that reads a scene takes it for analysis; a run and a purge ask it too.
+ */
+export function isMappedAnalysisField(name: string, mappings: Record<string, string> | undefined): boolean {
+    return ANALYSIS_FIELDS.some(field => compact(field) === compact(name)) && isMappedElsewhere(name, name, mappings);
+}
+
 /**
  * A note's properties whose name, in any case or spacing, is Pulse Update, one
  * of its older names, or a name the author mapped to it: the ones a change may
@@ -61,9 +74,12 @@ const STAMP_DATE: Intl.DateTimeFormatOptions = {
     year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true
 };
 
+/** What a stamp says after "by" when the run didn't know its model. */
+const UNKNOWN_MODEL = 'Unknown Model';
+
 /** The stamp a finished run leaves in Pulse Update: "<date and time> by <model>". */
 export function pulseStamp(at: Date, attribution: string | null, locale?: string): string {
-    return `${at.toLocaleString(locale, STAMP_DATE)} by ${attribution || 'Unknown Model'}`;
+    return `${at.toLocaleString(locale, STAMP_DATE)} by ${attribution || UNKNOWN_MODEL}`;
 }
 
 /**
@@ -132,10 +148,10 @@ function isRunDate(date: string): boolean {
     });
 }
 
-/** Whether the part after "by" is a model the plugin knows by name: a cloud model, a recommended local one, or the author's own in Settings. */
+/** Whether the part after "by" is a model the plugin knows by name: a cloud model, a recommended local one, or the author's own in Settings. So is what a run writes when it doesn't know its model. */
 function isKnownModel(model: string): boolean {
     const local = [stampSettings().aiSettings?.localLlm?.defaultModelId, ...getLocalModelList().models.flatMap(({ get }) => [get.ollama, get.huggingFace])];
-    return isKnownCloudModel(model) || local.some(id => !!id && (model === id || model === describeAiRunModel('ollama', id)));
+    return model === UNKNOWN_MODEL || isKnownCloudModel(model) || local.some(id => !!id && (model === id || model === describeAiRunModel('ollama', id)));
 }
 
 /**

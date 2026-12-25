@@ -3,7 +3,7 @@ import type RadialTimelinePlugin from '../main';
 import { snapshotFrontmatterFields } from '../utils/logVaultOps';
 import { getPulseUpdateFlag, recordPulseUpdated } from './data';
 import { fieldsChangedBy, getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
-import { compact, isMappedElsewhere, isPulseStamp, mappedTargetOf, pulseStamp, rememberPulseStamps, removablePulseFields, stampPulseUpdate } from '../utils/pulseUpdate';
+import { compact, isMappedAnalysisField, isPulseStamp, mappedTargetOf, pulseStamp, rememberPulseStamps, removablePulseFields, stampPulseUpdate } from '../utils/pulseUpdate';
 import { sections } from './passageLookup';
 import type { Triplet } from './TripletBuilder';
 import type { SceneData, PulseLines } from './types';
@@ -11,7 +11,7 @@ import type { SceneData, PulseLines } from './types';
 export const PULSE_REVIEW_WARNING_FIELD = 'Pulse Review Warning';
 /** The analysis lists a run writes and a purge removes: not one whose name the author mapped to another field. */
 export function analysisFieldsOf(mappings: Record<string, string> | undefined): Array<typeof sections[number]> {
-  return sections.filter(key => !isMappedElsewhere(key, key, mappings));
+  return sections.filter(key => !isMappedAnalysisField(key, mappings));
 }
 
 /** Put a run's lines and its stamp in a scene's properties. */

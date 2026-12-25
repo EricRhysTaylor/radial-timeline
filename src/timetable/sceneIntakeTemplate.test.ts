@@ -29,6 +29,14 @@ describe('scene intake template', () => {
         expect(result).toMatch(/^Status:/m);
     });
 
+    it('adds a field under the author\'s name for it when its built-in name is another field in the note', () => {
+        const mapped = { ...DEFAULT_SETTINGS, enableCustomMetadataMapping: true, frontmatterMappings: { 'Pulse Update': 'Status', Progress: 'Pulse Update' } };
+        const result = addSceneIntakeTemplate('---\nPulse Update: Draft\n---\nBody', mapped);
+        expect(result).toContain('Pulse Update: Draft\n');
+        expect(result.match(/^Progress:/gm)).toHaveLength(1);
+        expect(result).not.toMatch(/^Status:/m);
+    });
+
     it('takes a note with the author\'s words under an old update name beside Pulse Update', () => {
         const source = '---\nReview Update: Sam read it\nPulse Update: Yes\n---\nBody';
         expect(addSceneIntakeTemplate(source, DEFAULT_SETTINGS)).toContain('Review Update: Sam read it\n');

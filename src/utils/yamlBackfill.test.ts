@@ -270,6 +270,17 @@ describe('backfill keeps the author\'s YAML', () => {
         expect(result).toMatchObject({ updated: 1, failed: 0 });
     });
 
+    it('adds a field under the author\'s name for it when its built-in name is another field in the note', async () => {
+        const mappings = { 'Pulse Update': 'Status', Progress: 'Pulse Update' };
+        const fieldsToInsert = { Status: '', 'Pulse Update': '', Act: '' };
+        const { content } = await run('---\nClass: Scene\nPulse Update: Draft\n---\nBody', { fieldsToInsert, mappings });
+        expect(content).toBe('---\nClass: Scene\nPulse Update: Draft\nProgress:\nAct:\n---\nBody');
+        expect((await run(content, { fieldsToInsert, mappings })).content).toBe(content);
+        // Each named after the other.
+        const swapped = await run('---\nClass: Scene\nPulse Update: Draft\n---\nBody', { fieldsToInsert, mappings: { 'Pulse Update': 'Status', Status: 'Pulse Update' } });
+        expect(swapped.content).toBe('---\nClass: Scene\nPulse Update: Draft\nStatus:\nAct:\n---\nBody');
+    });
+
     it.each(['Review_Note', 'review-note', 'ReviewNote'])('counts the mapped name as used in another spelling: %s', async name => {
         const { content } = await run(`---\nClass: Scene\n${name}: Sam read it\n---\nBody`, {
             fieldsToInsert: { 'Pulse Update': '', Act: '' }, mappings: { 'Review Note': 'Pulse Update' },

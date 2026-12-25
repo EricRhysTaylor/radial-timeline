@@ -11,10 +11,12 @@ const CONTROLS = 'button, select, input, textarea, a[href], [role="button"], .er
 /** Pop-ups hang over the bar on purpose, and are measured where they open. */
 const POPUPS = '.ert-timeline-legend, .ert-timeline-search-panel';
 
-/** Has a size. The browser calls a control visible even when it is squeezed to nothing. */
+const drawn = (el: Element) => el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+
+/** Drawn, and with a size: the browser calls a control visible even when it is squeezed to nothing. */
 export function shown(el: Element): boolean {
     const { width, height } = el.getBoundingClientRect();
-    return width > 0 && height > 0;
+    return drawn(el) && width > 0 && height > 0;
 }
 
 /** What the author must be able to reach and cannot: gone, hidden, or squeezed to nothing. */
@@ -28,7 +30,7 @@ export function missing(controls: Control[], mustShow: Array<[string, string]>):
 export function visibleControls(region: Element, scrolls = false): Control[] {
     return Array.from(region.querySelectorAll(CONTROLS))
         .filter(el => !el.closest(POPUPS))
-        .filter(el => el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }))
+        .filter(drawn)
         .filter(el => el.getBoundingClientRect().width > 0 || !scrolls)
         .map(el => ({ el, name: nameOf(el) }));
 }

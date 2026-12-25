@@ -10,7 +10,9 @@ import { bookDetailsVault } from '../../../../tests/helpers/bookDetailsVault';
 import { pluginBookTitle, hasTitleChange, requestBooksRename } from '../../../communityShare/bookTitle';
 import { chosenPublicName, publicBookTitle } from '../../../utils/publicBookTitle';
 import { bookPublishTitle } from '../../../publishing/activeBookNotes';
-import { forgetLegacyLabel, legacyLabelToOffer, nameSendState, publicNameLine, publishTitleSaved, sendTitleBehindLabel } from './publicName';
+import { keepTitleBehindLabel, legacyLabelToOffer, mayReplaceTitle, nameSendState, publicNameLine, publishTitleSaved } from './publicName';
+import { confirmWithErtModal } from '../../../modals/ErtConfirmModal';
+import { forgetLegacyLabel } from '../../../communityShare/bookTitle';
 import { communityBookFor, CommunityShareError, scheduleCommunityProjectSync } from '../../../communityShare/communityShareClient';
 import { sendPublicTitle } from '../../../communityShare/bookRecognition';
 
@@ -23,6 +25,8 @@ vi.mock('../../../communityShare/bookRecognition', async importOriginal => ({
     ...(await importOriginal<typeof import('../../../communityShare/bookRecognition')>()),
     sendPublicTitle: vi.fn(async () => undefined),
 }));
+
+vi.mock('../../../modals/ErtConfirmModal', () => ({ confirmWithErtModal: vi.fn(async () => true) }));
 
 describe('a book\'s public name', () => {
     it('is the Title in Publish, over the Books name', () => {
@@ -202,12 +206,69 @@ describe('a Title an old Public label is kept in front of', () => {
         expect(pluginBookTitle(plugin as never, book)).toBe('The Long Night');
     });
 
-    it('is sent when the author clicks Send, and the label is forgotten', async () => {
+    it('can be kept when Community hasn\'t listed the book: the label goes, and nothing is sent at once', async () => {
         const { book, plugin } = setup();
-        expect(await sendTitleBehindLabel(plugin as never, book as never, 'My Real Title')).toBe(true);
+        const local = new Map<string, unknown>();
+        Object.assign(plugin.app, { loadLocalStorage: (key: string) => local.get(key) ?? null, saveLocalStorage: (key: string, value: unknown) => { local.set(key, value); } });
+        Object.assign(plugin.settings, { communityShare: { connection: { profileId: 'profile-1' } } });
+        await keepTitleBehindLabel(plugin as never, book as never);
         expect(book).not.toHaveProperty('publicLabel');
-        expect(sendPublicTitle).toHaveBeenCalledWith(plugin, 'b1', 'My Real Title');
         expect(pluginBookTitle(plugin as never, book)).toBe('My Real Title');
+        expect(hasTitleChange(plugin as never, book as never)).toBe(true);
+        expect(sendPublicTitle).not.toHaveBeenCalled();
+        expect(scheduleCommunityProjectSync).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays held back if the Title was cleared meanwhile, so the Books name never goes', async () => {
+        const { book, plugin } = setup();
+        Object.assign(plugin.app, bookDetailsVault({ 'Book 1': undefined }));
+        await keepTitleBehindLabel(plugin as never, book as never);
+        expect(book.publicLabel).toBe('The Long Night');
+        expect(scheduleCommunityProjectSync).not.toHaveBeenCalled();
+    });
+
+    it('is replaced by the label only after a question that names both', async () => {
+        const { book, plugin } = setup();
+        const ask = vi.mocked(confirmWithErtModal).mockReset().mockResolvedValue(false);
+        expect(await mayReplaceTitle(plugin as never, book as never, 'The Long Night')).toBe(false);
+        expect(ask.mock.calls[0][1]).toEqual({
+            title: 'Replace the Title?',
+            message: 'The Title “My Real Title” in your Book Details note becomes “The Long Night”. Your title page and exports use it too.',
+            confirmText: 'Replace',
+            cancelText: 'Cancel',
+        });
+        ask.mockResolvedValue(true);
+        expect(await mayReplaceTitle(plugin as never, book as never, 'The Long Night')).toBe(true);
+        // The note changed on another device while the question was open.
+        ask.mockImplementation(async () => { Object.assign(plugin.app, bookDetailsVault({ 'Book 1': 'A Newer Title' })); return true; });
+        expect(await mayReplaceTitle(plugin as never, book as never, 'The Long Night')).toBe(false);
+    });
+
+    it('needs no question when there is no Title', async () => {
+        const { book, plugin } = setup();
+        const ask = vi.mocked(confirmWithErtModal).mockReset();
+        Object.assign(plugin.app, bookDetailsVault({ 'Book 1': undefined }));
+        expect(await mayReplaceTitle(plugin as never, book as never, 'The Long Night')).toBe(true);
+        expect(ask).not.toHaveBeenCalled();
+    });
+});
+
+describe('an old Public label that is no name, such as "Untitled Manuscript"', () => {
+    const book = { id: 'b1', title: 'Draft 3', publicLabel: 'Untitled Manuscript', sourceFolder: 'Book 1' };
+    const plugin = { app: bookDetailsVault({ 'Book 1': 'My Real Title' }), settings: {} };
+
+    it('lets neither the Title nor the Books name out until the author chooses', () => {
+        expect(pluginBookTitle(plugin as never, book)).toBe('Untitled book');
+        expect(publicBookTitle(book, undefined)).toBe('Untitled book');
+        expect(chosenPublicName(book, 'My Real Title')).toBeUndefined();
+        expect(requestBooksRename(plugin as never, book as never)).toBe(false);
+    });
+
+    it('offers the choice for the Title, and no name to send on the Community line', () => {
+        expect(legacyLabelToOffer(book, 'My Real Title')).toBe('Untitled Manuscript');
+        expect(legacyLabelToOffer(book, undefined)).toBeUndefined();
+        expect(publicNameLine(book, 'My Real Title', { projectId: 'p-1', title: 'Untitled Manuscript' }))
+            .toEqual({ kind: 'differs', projectId: 'p-1', communityTitle: 'Untitled Manuscript' });
     });
 });
 

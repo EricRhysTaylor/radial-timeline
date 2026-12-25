@@ -35,6 +35,8 @@ import { CommunityShareError, assertStillSendable, postCommunityFunction, requir
 import { COMMUNITY_UUID_RE } from './communityShareSettings';
 import { communityBookKeys, rememberCommunityBookKey } from './bookKeys';
 import { clearTitleChange, pluginBookTitle, requestTitleChange } from './bookTitle';
+import { bookPublishTitle } from '../publishing/activeBookNotes';
+import { titleBehindLabel } from '../utils/publicBookTitle';
 import { bookDisconnectedNote } from './sharingWords';
 import { bestMatchPerCard, bookCheckRequests, vaultBookSceneIds } from './pickVault';
 
@@ -273,12 +275,14 @@ export async function answerSameBook(plugin: RadialTimelinePlugin, match: BookMa
  */
 export async function sendPublicTitle(plugin: RadialTimelinePlugin, bookId: string, shown: string): Promise<void> {
     const book = plugin.settings.books?.find(candidate => candidate.id === bookId);
-    const title = book && pluginBookTitle(plugin, book);
+    // Send on the row of an old Public label: the Title kept behind it.
+    const overLabel = book !== undefined && titleBehindLabel(book, bookPublishTitle(plugin, book)) === shown;
+    const title = overLabel ? shown : book && pluginBookTitle(plugin, book);
     if (!book || title !== shown || openBookMatchFor(plugin, bookId)) {
         throw new CommunityShareError('book_changed', t('ui.communityShareSection.bookTitleChanged'));
     }
-    requestTitleChange(plugin, book, title);
-    const answer = await syncCommunityProjects(plugin);
+    if (!overLabel) requestTitleChange(plugin, book, title);
+    const answer = await syncCommunityProjects(plugin, overLabel ? { titleOverLabel: { bookId, title } } : {});
     // The answer names books by this vault's own ids (syncCommunityProjects).
     const disconnected = answer.disconnected?.find(row => row.book_key === bookId);
     if (disconnected) throw new CommunityShareError('book_disconnected', bookDisconnectedNote(disconnected.at));

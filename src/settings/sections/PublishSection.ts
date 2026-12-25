@@ -29,7 +29,8 @@ import { resolveBookPages, applyBookPageOrder, inferRoleFromFilename, type BookP
 import { resolveManuscriptOutputFolder } from '../../utils/aiOutput';
 import { systemFolderPath } from '../../utils/systemFolder';
 import { updateBookMetaField, type EditableBookMetaFieldKey } from '../../utils/bookMetaEditing';
-import { forgetLegacyLabel, publishTitleSaved, renderDescriptionField, renderLegacyLabelRow, renderPublicNameLine } from './publish/publicName';
+import { forgetLegacyLabel } from '../../communityShare/bookTitle';
+import { publishTitleSaved, renderDescriptionField, renderLegacyLabelRow, renderPublicNameLine } from './publish/publicName';
 import {
     bookChapterContext,
     buildTimelineChapterResolverItems,
@@ -1935,7 +1936,7 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
             void renderMatterPreview();
         };
 
-        // An old Public label, offered as the Title: written, over any other Title, only on the author's click.
+        // An old Public label, offered as the Title: written only on the author's click. A different Title is replaced after a question (mayReplaceTitle).
         const useLabelAsTitle = async (label: string) => {
             // Busy from the first await: a second click could create the Book Details note twice.
             if (activeBookMetaEditBusy) return;

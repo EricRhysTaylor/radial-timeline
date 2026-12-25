@@ -205,6 +205,42 @@ describe('Share timeline', () => {
         expect(record?.lastSentHash).toBeTruthy();
     });
 
+    it.each([
+        ['the label', 'The Label', 'The Label'],
+        ['the Title, once Community already shows it', 'Public Name', 'Public Name'],
+    ])('names a book with an old Public label by %s', async (_what, shown, expected) => {
+        const h = harness();
+        await started(h);
+        const book: { publicLabel?: string } = h.book;
+        book.publicLabel = 'The Label';
+        // A new session: Community's book list has not been read yet.
+        h.plugin.settings.communityShare.connection.connectionId = `conn-${shown}`;
+        h.vault.files.push({ path: 'Books/Private Path/000 Book Details.md' });
+        h.plugin.app.metadataCache.getFileCache = ((file: { path: string }) => ({
+            frontmatter: file.path.endsWith('Details.md') ? { Class: 'BookMeta', Book: { title: 'Public Name' } } : {}
+        })) as never;
+        Object.assign(h.plugin, { persistBookSettings: async () => undefined });
+        const project = { id: PROJECT_ID, book_key: 'book-1', title: shown, visibility: 'private' };
+        const request = vi.spyOn(obsidian, 'requestUrl');
+        request.mockReset();
+        let listed = false;
+        request.mockImplementation((async (options: { url: string }) => {
+            if (isRecognize(options)) return RECOGNIZE_NONE;
+            const sync = options.url.endsWith('community-project-sync');
+            if (sync && !listed) { listed = true; return { status: 503, text: '{}' }; }
+            return { status: 200, text: JSON.stringify(sync ? { ok: true, created: 0, updated: 1, projects: [project] } : answer()) };
+        }) as never);
+        h.scenes[0].synopsis = 'A new synopsis.';
+        // Community can't be asked: nothing goes under either name.
+        await syncCommunityTimelinesIfDue(h.plugin as never);
+        expect(timelineCalls(request)).toHaveLength(0);
+        await syncCommunityTimelinesIfDue(h.plugin as never);
+        const [body] = timelineCalls(request);
+        const sent = JSON.stringify(body);
+        expect(sent).toContain(expected);
+        expect(sent).not.toContain(expected === 'The Label' ? 'Public Name' : 'The Label');
+    });
+
     it('sends the public book name, no vault path, and no status of its own', async () => {
         const h = harness();
         const request = respondToProjectSyncAndTimeline(answer());

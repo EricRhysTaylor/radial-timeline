@@ -335,6 +335,26 @@ describe('purging a scene\'s Pulse', () => {
         expect(note).toEqual({ 'Pulse Update': null });
     });
 
+    // What the AI jobs beta (7.6.3 to 8.10.0) wrote after "by": what the author's Claude app called itself, or this when it gave no name.
+    it.each(['Claude app · Opus 5.5', 'local agent'])('knows a stamp the AI jobs beta wrote "by %s", with nothing added', client => {
+        const stamp = `Oct 2, 2026, 9:00 AM by ${client}`;
+        const note: Record<string, unknown> = { 'Pulse Update': stamp, currentSceneAnalysis: ['b'] };
+        expect(flagPulseUpdate({ ...note })).toBe('flagged');
+        expect(purgePulseFields(note)).toBe(true);
+        expect(note).toEqual({ 'Pulse Update': null });
+        for (const words of [`${stamp}, redo`, `${stamp} redo`, `Redo ${stamp}`, `${stamp}\nredo`, `Friday by ${client}`, `Oct 2, 2026 by ${client}`, client]) {
+            expect(isPulseStamp(words), words).toBe(false);
+            const own: Record<string, unknown> = { 'Pulse Update': words };
+            expect(flagPulseUpdate(own), words).toBe('words');
+            purgePulseFields(own);
+            expect(own).toEqual({ 'Pulse Update': words });
+        }
+    });
+
+    it.each(['Claude app', 'Claude app · Sam', 'Claude app · Opus', 'Claude app · Opus 5.5 and me', 'Claude app · Opus 99', 'Claude app · Opus 5.5 API', 'Sam · Opus 5.5', 'Local agent', 'my local agent', 'local agents'])('takes "%s" after "by" for the author\'s, as the AI jobs beta did not write it', name => {
+        expect(isPulseStamp(`Oct 2, 2026, 9:00 AM by ${name}`)).toBe(false);
+    });
+
     it('knows every cloud model it offers, by its name and its ID', () => {
         for (const { id, label } of BUILTIN_MODELS.filter(model => model.provider !== 'none' && model.provider !== 'ollama')) for (const name of [id, label, `${label} API`]) {
             expect(isPulseStamp(`Dec 12, 2026, 9:00 AM by ${name}`), name).toBe(true);

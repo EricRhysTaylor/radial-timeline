@@ -24,7 +24,7 @@ const palette = Object.fromEntries(DEFAULT_SETTINGS.subplotColors.map((color, i)
 /** A three-scene book as the renderer reads it. */
 function book(settings: Partial<typeof DEFAULT_SETTINGS>) {
     const scenes = [1, 2, 3].map(n => ({
-        itemType: 'Scene', title: `${n} Scene`, path: `Book/${n} Scene.md`, date: '', subplot: 'Main Plot', act: '1', actNumber: 1, status: 'Todo', 'Publish Stage': 'Zero', due: '2027-01-01',
+        itemType: 'Scene', title: `${n} Scene`, path: `Book/${n} Scene.md`, date: '', subplot: 'Main Plot', act: '1', actNumber: 1, status: 'Todo', 'Publish Stage': 'Zero',
     })) as unknown as TimelineItem[]; // SAFE: the fields a plain scene note yields
     const plugin = { app: { workspace: { getLeavesOfType: () => [] } }, settings: { ...DEFAULT_SETTINGS, ...settings }, openScenePaths: new Set<string>(), searchState: { active: false, results: new Set<string>() }, lastSceneData: scenes, calculateCompletionEstimate: () => null, desaturateColor: (color: string) => color } as unknown as PluginRendererFacade; // SAFE: the facade members a plain narrative draw reads
     return { plugin, scenes };

@@ -3,9 +3,9 @@ import { SCENE_AUTHOR_AGREEMENT_VERSION } from './sceneAgreement';
 import { apiVersion, normalizePath, Notice, Platform, requestUrl } from 'obsidian';
 import { communityBookKeys } from './bookKeys';
 import { finishDescriptionChange, pendingDescriptionChange } from './bookDescription';
-import { clearTitleChange, forgetLabelIfChosen, forgetLegacyLabel, hasTitleChange, pluginBookTitle, requestTitleChange } from './bookTitle';
-import { hasOldLabel, titleBehindLabel } from '../utils/publicBookTitle';
-import { bookPublishTitle } from '../publishing/activeBookNotes';
+import { bookIfUnchanged, clearTitleChange, forgetLabel, forgetLabelIfChosen, hasTitleChange, pluginBookTitle, requestTitleChange, titleToSend, type LabelChoice } from './bookTitle';
+import { hasOldLabel, readerName, titleBehindLabel } from '../utils/publicBookTitle';
+import { bookPublishTitle, unreadNoteIn } from '../publishing/activeBookNotes';
 import { checkBookRecognitionQuietly, recognitionHoldFor } from './bookRecognition';
 import { clearKeyRefusedHere, recordKeyRefusedHere, warnIfCommunityNotConnectedHere } from './connectionHere';
 import type RadialTimelinePlugin from '../main';
@@ -1166,7 +1166,7 @@ export function syncCommunityProjects(
 interface ProjectSyncOptions {
     shareAsNewBookKey?: string;
     /** The author sends the Title an old Public label is kept in front of. The label stays until Community has the name. */
-    titleOverLabel?: { bookId: string; title: string };
+    titleOverLabel?: LabelChoice;
 }
 
 let projectSyncQueue: Promise<unknown> = Promise.resolve();
@@ -1195,8 +1195,9 @@ async function syncCommunityProjectsNow(
     if (chosen) {
         // Checked now: the Title may have changed while this sync waited its turn.
         const book = plugin.settings.books?.find(candidate => candidate.id === chosen.bookId);
-        if (book && pluginBookTitle(plugin, book) === chosen.title) requestTitleChange(plugin, book, chosen.title);
-        else if (!book || titleBehindLabel(book, bookPublishTitle(plugin, book)) !== chosen.title) {
+        const title = readerName(chosen.title);
+        if (book && title && !hasOldLabel(book) && pluginBookTitle(plugin, book) === title) requestTitleChange(plugin, book, title);
+        else if (!title || !(await bookIfUnchanged(plugin, chosen))) {
             throw new CommunityShareError('book_changed', t('ui.communityShareSection.bookTitleChanged'));
         }
     }
@@ -1225,7 +1226,8 @@ async function syncCommunityProjectsNow(
             communityBooks.set(bookId, { connectionId: attemptConnectionId, projectId: project.id, title: project.title });
             const book = plugin.settings.books?.find(candidate => candidate.id === bookId);
             if (book && hasOldLabel(book)) {
-                if (chosen?.bookId === bookId && chosen.title === project.title) await forgetLegacyLabel(plugin, book);
+                // The Title may have changed since it was sent: then the label stays.
+                if (chosen?.bookId === bookId && readerName(chosen.title) === project.title) await forgetLabel(plugin, chosen);
                 else await forgetLabelIfChosen(plugin, book, project.title);
             }
             if (book && hasTitleChange(plugin, book) && pluginBookTitle(plugin, book) === project.title) {
@@ -1379,7 +1381,7 @@ async function postCommunityProjects(plugin: RadialTimelinePlugin, edits: Map<st
         const edit = pendingDescriptionChange(plugin, book);
         if (edit) edits.set(book.id, edit);
     }
-    const overLabel = (book: BookProfile) => titleOverLabel?.bookId === book.id && hasOldLabel(book) ? titleOverLabel.title : undefined;
+    const overLabel = (book: BookProfile) => titleOverLabel?.bookId === book.id && hasOldLabel(book) ? readerName(titleOverLabel.title) : undefined;
     const answer = await postCommunityFunction(
         plugin,
         'community-project-sync',
@@ -1388,7 +1390,7 @@ async function postCommunityProjects(plugin: RadialTimelinePlugin, edits: Map<st
             current_secret: currentSecret,
             projects: books.map((book, index) => ({
                 book_key: keys.send(book.id),
-                title: overLabel(book) ?? pluginBookTitle(plugin, book),
+                title: overLabel(book) ?? titleToSend(plugin, book),
                 rename_title: overLabel(book) !== undefined || hasTitleChange(plugin, book),
                 // An initial value can fill a new book or an empty first claim. Only edits can clear.
                 [edits.has(book.id) ? 'description_edit' : 'initial_description']: cleanPublicString(book.publicDescription, 500) ?? null,
@@ -2051,11 +2053,11 @@ export type TimelineScanHold =
     | { kind: 'unread'; notePath: string };
 
 export function timelineScanHold(plugin: RadialTimelinePlugin, book: Pick<BookProfile, 'sourceFolder'>): TimelineScanHold | null {
-    const { workspace, vault, metadataCache } = plugin.app;
+    const { workspace, vault } = plugin.app;
     if (!workspace.layoutReady) return { kind: 'layout' };
     const folder = normalizePath(book.sourceFolder);
     if (!vault.getFolderByPath(folder)) return { kind: 'folder' };
-    const unread = vault.getMarkdownFiles().find(file => isPathInFolderScope(file.path, folder) && metadataCache.getFileCache(file) === null);
+    const unread = unreadNoteIn(plugin, folder);
     return unread ? { kind: 'unread', notePath: unread.path } : null;
 }
 

@@ -11,13 +11,20 @@
 
 export function bookDetailsVault(titles: Record<string, string | undefined> = {}) {
     const files = Object.keys(titles).map(folder => ({ path: `${folder}/000 Book Details.md`, basename: '000 Book Details', folder }));
+    const frontmatter = (folder: string) => ({ Class: 'BookMeta', Book: titles[folder] === undefined ? {} : { title: titles[folder] } });
     return {
-        vault: { getMarkdownFiles: () => files },
+        // The vault is open and its notes are read.
+        workspace: { layoutReady: true },
+        vault: {
+            getMarkdownFiles: () => files,
+            getFileByPath: (path: string) => files.find(file => file.path === path) ?? null,
+            /** The note as its file has it. JSON is YAML. */
+            read: async (file: { folder: string }) => `---\nClass: BookMeta\nBook: ${JSON.stringify(frontmatter(file.folder).Book)}\n---\n`,
+        },
         metadataCache: {
             getFileCache: (file: { folder?: string }) => {
                 if (file.folder === undefined || !(file.folder in titles)) return null;
-                const title = titles[file.folder];
-                return { frontmatter: { Class: 'BookMeta', Book: title === undefined ? {} : { title } } };
+                return { frontmatter: frontmatter(file.folder) };
             },
         },
     };

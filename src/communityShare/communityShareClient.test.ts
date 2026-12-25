@@ -17,7 +17,8 @@ vi.mock('./communitySharePreview', async (importOriginal) => {
 
 import * as obsidian from 'obsidian';
 import { requestDescriptionChange } from './bookDescription';
-import { hasTitleChange, requestTitleChange } from './bookTitle';
+import { hasTitleChange, pluginBookTitle, requestTitleChange } from './bookTitle';
+import { keepTitleBehindLabel } from '../settings/sections/publish/publicName';
 import { sendPublicTitle } from './bookRecognition';
 import { bookDetailsVault } from '../../tests/helpers/bookDetailsVault';
 import { checkCommunityConnectionHere, warnIfCommunityNotConnectedHere } from './connectionHere';
@@ -1084,6 +1085,7 @@ describe('Community Share activation client', () => {
 
     describe('an old Public label in front of a different Title', () => {
         let connection = 0;
+        const SEEN = { bookId: 'book-1', label: 'The Label', title: 'The Title', path: 'Books/One/000 Book Details.md' };
         /** One listed book. Community shows `shown`, takes a rename, and answers in order. */
         const setup = (shown: string) => {
             const { plugin, secrets, local } = createPluginHarness();
@@ -1110,6 +1112,14 @@ describe('Community Share activation client', () => {
             return { plugin, local, titles, book, state, sent };
         };
 
+        /** Obsidian has not read the notes yet; the answer is how it reads them. */
+        const unread = (plugin: { app: object }) => {
+            const { metadataCache } = plugin.app as ReturnType<typeof bookDetailsVault>;
+            const cached = metadataCache.getFileCache;
+            metadataCache.getFileCache = () => null;
+            return () => { metadataCache.getFileCache = cached; };
+        };
+
         it('stays while Community shows the label', async () => {
             const { plugin, book, sent } = setup('The Label');
             await syncCommunityProjects(plugin as never);
@@ -1125,28 +1135,67 @@ describe('Community Share activation client', () => {
         });
 
         it('is forgotten for a rename to the Title that is waiting, and the rename goes', async () => {
-            const { plugin, book, titles, sent } = setup('The Label');
+            const { plugin, book, sent } = setup('The Label');
             requestTitleChange(plugin as never, book as never, 'The Title');
-            // The first sync runs before Obsidian has read the notes.
-            titles['Books/One'] = undefined;
+            const read = unread(plugin);
             await syncCommunityProjects(plugin as never);
             expect(sent[0]).toMatchObject({ title: 'The Label', rename_title: false });
-            titles['Books/One'] = 'The Title';
+            read();
             await syncCommunityProjects(plugin as never);
             expect(sent[1]).toMatchObject({ title: 'The Title', rename_title: true });
             expect(book).not.toHaveProperty('publicLabel');
             expect(hasTitleChange(plugin as never, book as never)).toBe(false);
         });
 
+        it.each([
+            ['before Obsidian opens the vault', (plugin: { app: object }) => {
+                const { vault, workspace } = plugin.app as ReturnType<typeof bookDetailsVault>;
+                const files = vault.getMarkdownFiles;
+                workspace.layoutReady = false;
+                vault.getMarkdownFiles = () => [];
+                return () => { workspace.layoutReady = true; vault.getMarkdownFiles = files; };
+            }],
+            ['before Obsidian reads the note', (plugin: { app: object }) => unread(plugin)],
+        ])('Keep the Title survives a sync %s: the rename goes with the next one', async (_when, hide) => {
+            const { plugin, book, sent, state } = setup('The Label');
+            // Clicked offline, and Obsidian closed.
+            state.online = false;
+            await keepTitleBehindLabel(plugin as never, SEEN);
+            await syncCommunityProjects(plugin as never).catch(() => undefined);
+            expect(book).not.toHaveProperty('publicLabel');
+            state.online = true;
+            const read = hide(plugin);
+            await syncCommunityProjects(plugin as never);
+            // The Books name never goes meanwhile.
+            expect(sent[0]).toMatchObject({ title: 'The Title', rename_title: false });
+            read();
+            await syncCommunityProjects(plugin as never);
+            expect(sent[1]).toMatchObject({ title: 'The Title', rename_title: true });
+            expect(hasTitleChange(plugin as never, book as never)).toBe(false);
+        });
+
+        it.each([
+            ['Title', (titles: Record<string, string | undefined>) => { titles['Books/One'] = 'A Private New Title'; }],
+            ['label', (_titles: object, book: { publicLabel?: string }) => { book.publicLabel = 'Another Label'; }],
+        ])('Send keeps the label when the %s changes before Community answers', async (_what, change) => {
+            const { plugin, book, titles, state } = setup('The Label');
+            const post = vi.mocked(obsidian.requestUrl).getMockImplementation()!;
+            vi.mocked(obsidian.requestUrl).mockImplementation((async (request: never) => { change(titles, book); return post(request); }) as never);
+            await sendPublicTitle(plugin as never, 'book-1', 'The Title', SEEN);
+            expect(state.shown).toBe('The Title');
+            expect(book.publicLabel).toBeDefined();
+            expect(pluginBookTitle(plugin as never, book)).toBe(book.publicLabel);
+        });
+
         it('Send keeps the label until Community has the Title', async () => {
             const { plugin, book, state, sent } = setup('The Label');
             state.online = false;
-            await expect(sendPublicTitle(plugin as never, 'book-1', 'The Title')).rejects.toThrow();
+            await expect(sendPublicTitle(plugin as never, 'book-1', 'The Title', SEEN)).rejects.toThrow();
             expect(book.publicLabel).toBe('The Label');
             state.online = true;
             await syncCommunityProjects(plugin as never);
             expect(sent[0]).toEqual({ title: 'The Label', rename_title: false, labelThen: 'The Label' });
-            await sendPublicTitle(plugin as never, 'book-1', 'The Title');
+            await sendPublicTitle(plugin as never, 'book-1', 'The Title', SEEN);
             expect(sent[1]).toEqual({ title: 'The Title', rename_title: true, labelThen: 'The Label' });
             expect(book).not.toHaveProperty('publicLabel');
         });
@@ -1170,7 +1219,7 @@ describe('Community Share activation client', () => {
         it('Send refuses a Title that changed since the button was drawn', async () => {
             const { plugin, book, titles, sent } = setup('The Label');
             titles['Books/One'] = 'A Private New Title';
-            await expect(sendPublicTitle(plugin as never, 'book-1', 'The Title')).rejects.toThrow('The book changed.');
+            await expect(sendPublicTitle(plugin as never, 'book-1', 'The Title', SEEN)).rejects.toThrow('The book changed.');
             expect(sent).toEqual([]);
             expect(book.publicLabel).toBe('The Label');
         });

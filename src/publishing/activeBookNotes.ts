@@ -9,6 +9,7 @@
  */
 
 import type RadialTimelinePlugin from '../main';
+import type { TFile } from 'obsidian';
 import type { BookMeta } from '../types';
 import type { MatterNoteSummary } from '../utils/bookPagesResolver';
 import { getActiveBookExportContext } from '../utils/exportContext';
@@ -38,6 +39,24 @@ export function getActiveBookMetaStatus(plugin: RadialTimelinePlugin): ActiveBoo
 export function bookPublishTitle(plugin: RadialTimelinePlugin, book: { sourceFolder?: string }): string | undefined {
     const title = getBookMetaStatus(plugin, book.sourceFolder ?? '').bookMeta?.title?.trim(); // SAFE: a book with no folder has no Book Details note
     return title || undefined;
+}
+
+/** The Title in a Book Details note's own properties, read as bookPublishTitle reads it from Obsidian's cache. */
+export function titleInBookDetails(plugin: RadialTimelinePlugin, frontmatter: Record<string, unknown>, path: string): string | undefined {
+    const normalized = normalizeFrontmatterKeys(frontmatter, getActiveFrontmatterMappings(plugin.settings));
+    return parseBookMetaFromFrontmatter(normalized, path).title?.trim() || undefined;
+}
+
+/** A note in this folder that Obsidian has not read since it opened the vault, if any. */
+export function unreadNoteIn(plugin: RadialTimelinePlugin, folder: string): TFile | undefined {
+    const { vault, metadataCache } = plugin.app;
+    return vault.getMarkdownFiles().find(file => isPathInFolderScope(file.path, folder) && metadataCache.getFileCache(file) === null);
+}
+
+/** Whether Obsidian has opened the vault and read this book's notes. Before that, a missing Title proves nothing. */
+export function bookNotesRead(plugin: RadialTimelinePlugin, book: { sourceFolder?: string }): boolean {
+    const folder = book.sourceFolder?.trim();
+    return Boolean(plugin.app.workspace?.layoutReady) && (!folder || !unreadNoteIn(plugin, folder));
 }
 
 /** The first `Class: BookMeta` note (by path) inside a book's source folder. */

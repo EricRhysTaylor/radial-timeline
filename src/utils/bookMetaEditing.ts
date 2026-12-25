@@ -183,16 +183,23 @@ export function applyBookMetaFieldUpdate(
     }
 }
 
+/**
+ * Write one field. `allowed` is asked with the file's own properties just before
+ * they change, and a no leaves the note as it is.
+ */
 export async function updateBookMetaField(
     app: App,
     file: TFile,
     field: EditableBookMetaFieldKey,
-    rawValue: string
+    rawValue: string,
+    allowed?: (frontmatter: Record<string, unknown>) => boolean
 ): Promise<BookMetaEditNormalizationResult> {
     const normalized = normalizeBookMetaEditValue(field, rawValue);
     if (!normalized.ok) return normalized;
 
     await app.fileManager.processFrontMatter(file, (frontmatter: Record<string, unknown>) => {
+        // Thrown, so Obsidian writes nothing at all.
+        if (allowed && !allowed(frontmatter)) throw new Error(t('ui.communityShareSection.bookTitleChanged'));
         applyBookMetaFieldUpdate(frontmatter, field, normalized.normalizedValue);
     });
 

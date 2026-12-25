@@ -220,6 +220,10 @@ describe('Share timeline', () => {
             frontmatter: file.path.endsWith('Details.md') ? { Class: 'BookMeta', Book: { title: 'Public Name' } } : {}
         })) as never;
         Object.assign(h.plugin, { persistBookSettings: async () => undefined });
+        Object.assign(h.plugin.app.vault, {
+            getFileByPath: (path: string) => h.vault.files.find(file => file.path === path) ?? null,
+            read: async () => '---\nClass: BookMeta\nBook:\n  title: Public Name\n---\n',
+        });
         const project = { id: PROJECT_ID, book_key: 'book-1', title: shown, visibility: 'private' };
         const request = vi.spyOn(obsidian, 'requestUrl');
         request.mockReset();

@@ -74,18 +74,37 @@ function stampDatePattern(locale: string | undefined): RegExp {
     return pattern;
 }
 
-/** The model part of a stamp: "Claude Opus 5.6 API", "Local model qwen3:80b", or the plain name older runs wrote. */
+/** Words that follow a brand and version in a model's name, over every version of the plugin. */
+const MODEL_WORDS = 'Pro|Mini|mini|Nano|Turbo|Flash|Lite|Ultra|Chat|Codex|Preview|Experimental|Exp|Latest|Sol|Luna|Terra|Astra|Argon|Carbon|Hydrogen';
+/** "Claude Opus 4.5", "GPT-5.6 Sol", "Gemini 3.1 Pro Preview", "GPT-5.1 (Latest)", "Gemini 3 Pro (via latest)". */
+const MODEL_NAME = `(?:Claude [A-Z][a-z]+ \\d+(?:\\.\\d+)?|(?:GPT|gpt|ChatGPT)-\\d[\\w.]*(?: (?:${MODEL_WORDS}))*|(?:Gemini|Google) (?:\\d+(?:\\.\\d+)?|Pro|Flash)(?: (?:${MODEL_WORDS}))*|[oO]\\d(?: (?:${MODEL_WORDS}))*)`
+    + '(?: \\((?:snapshot|via latest|via alias|Latest|[A-Z][a-z]{2} \\d{4} build|\\d{4}-\\d{2}-\\d{2})\\))?';
+
+const STAMP_MODELS = [
+    /^Unknown Model$/,
+    // Now: a server on the author's computer, or a provider's model and "API".
+    /^Local model \S+$/,
+    new RegExp(`^${MODEL_NAME} API$`),
+    /^(?:Claude|GPT-\d|ChatGPT-\d|Gemini|O\d)[\w.]*(?: [A-Z\d][\w.]*){0,6}(?: \((?:snapshot|via latest|via alias)\))? API$/,
+    // Before: the model's name, or its ID as the provider or the local server gives it.
+    new RegExp(`^${MODEL_NAME}$`),
+    /^(?:[\w.-]+\/)*(?:claude|chatgpt|gpt|gemini|gemma|llama|codellama|tinyllama|mistral|mixtral|ministral|magistral|codestral|devstral|qwen|qwq|phi|deepseek|command-r|granite|falcon|vicuna|hermes|nous-hermes|openhermes|dolphin|solar|zephyr|aya|olmo|smollm|glm|kimi|nemotron)(?=[\w.:@-]*(?:\d|-latest|:))[\w.:@-]*$/i,
+    /^o\d(?:-[\w.-]+)?$/,
+    /^local-model$/,
+    // The AI jobs beta (2026-09 to 2026-12): the app's name for itself and its model.
+    new RegExp(`^(?:Claude|Codex|ChatGPT|Gemini|Antigravity)(?: [A-Za-z]+){0,2} · (?:${MODEL_NAME}|[A-Z][a-z]+ \\d+(?:\\.\\d+)?)$`),
+    /^local agent$/,
+];
+
+/** Whether the part after "by" is a model as some version of the plugin has written it. A person's name is not. */
 function isStampModel(model: string): boolean {
-    if (/[,;!?\n]|\.\s/.test(model)) return false;
-    if (model.startsWith('Local model ')) return /^Local model \S+$/.test(model);
-    if (/\bAPI\b/.test(model)) return /^(?:(?!\bAPI\b).)+ API$/.test(model);
-    return /^\S+(?: \S+){0,4}$/.test(model);
+    return STAMP_MODELS.some(pattern => pattern.test(model));
 }
 
 /**
  * Whether a value is a stamp a run wrote, and nothing else. "Redo by Friday",
- * "Revised 2026-12-12 10:30 by Sam" and a stamp the author added words to are
- * the author's.
+ * "Dec 12, 2026, 9:00 AM by Sam" and a stamp the author added words to are the
+ * author's.
  */
 export function isPulseStamp(value: unknown): boolean {
     if (typeof value !== 'string') return false;
@@ -102,6 +121,11 @@ export function isPulseFlagOrStamp(value: unknown): boolean {
     return typeof value === 'string' && (/^\s*(yes|no|true|false|0|1)?\s*$/i.test(value) || isPulseStamp(value));
 }
 
+/** Whether this property, known by its name to be one of Pulse Update's, is the plugin's and not the author's words. */
+export function isPulseUpdateKey(fm: Record<string, unknown>, key: string): boolean {
+    return key === 'Pulse Update' || isPulseFlagOrStamp(fm[key]);
+}
+
 /**
  * The property that is a note's Pulse Update: the real one, else an older name
  * that holds a flag or a stamp. One that holds the author's words is theirs,
@@ -109,6 +133,6 @@ export function isPulseFlagOrStamp(value: unknown): boolean {
  */
 export function pulseUpdateKeyOf(fm: Record<string, unknown>, candidates: string[] = pulseUpdateKeysIn(fm)): string | undefined {
     if (Object.prototype.hasOwnProperty.call(fm, 'Pulse Update')) return 'Pulse Update';
-    const owned = candidates.filter(key => isPulseFlagOrStamp(fm[key]));
+    const owned = candidates.filter(key => isPulseUpdateKey(fm, key));
     return PULSE_UPDATE_KEYS.find(key => owned.includes(key)) ?? owned[0];
 }

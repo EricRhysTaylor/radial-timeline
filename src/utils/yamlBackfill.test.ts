@@ -252,6 +252,16 @@ describe('backfill keeps the author\'s YAML', () => {
         expect(result.updated).toBe(1);
     });
 
+    it.each([
+        ['alone', 'Review Update: Sam read it', 'Review Update: Sam read it\nPulse Update:\nAct:'],
+        ['beside a stamp', 'Review Update: Sam read it\nPulse Update: Dec 12, 2026, 9:00 AM by Claude Opus 5.6 API', 'Review Update: Sam read it\nPulse Update: Dec 12, 2026, 9:00 AM by Claude Opus 5.6 API\nAct:'],
+        ['beside an old flag', 'Review Update: Sam read it\nBeats Update: Yes', 'Review Update: Sam read it\nPulse Update: Yes\nAct:'],
+    ])('keeps the author\'s words under an old update name, %s, and still inserts', async (_where, fields, expected) => {
+        const { content, result } = await run(`---\nClass: Scene\n${fields}\n---\nBody`, { fieldsToInsert: { 'Pulse Update': '', Act: '' } });
+        expect(content).toBe(`---\nClass: Scene\n${expected}\n---\nBody`);
+        expect(result.failed).toBe(0);
+    });
+
     it('fails on a broken note and leaves it alone', async () => {
         const source = '---\nClass: [\n---\nBody';
         const { content, result } = await run(source, { fieldsToInsert: { Act: '' } });

@@ -7,7 +7,7 @@ import type { RadialTimelineSettings } from '../types/settings';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
 import { getBaseKeys } from './yamlTemplateNormalize';
 import { isNarrationValue } from './pov';
-import { pulseUpdateKeyOf } from './pulseUpdate';
+import { isPulseUpdateKey, pulseUpdateKeyOf } from './pulseUpdate';
 
 export interface CanonicalAliasConflict {
   canonicalKey: string;
@@ -227,13 +227,28 @@ export function findMissingTemplateKeys(
   return templateKeys.filter(key => key.toLowerCase() !== 'class' && !NEVER_MISSING_TEMPLATE_KEYS.has(key.toLowerCase()) && !present.has(key.toLowerCase()));
 }
 
+/**
+ * The canonical name of each property in a note, by its raw name. Unlike
+ * canonicalizeFrontmatterKey it knows the values, so an older Pulse Update
+ * name that holds the author's words keeps its own name: it is their property,
+ * never renamed, merged or counted as Pulse Update.
+ */
+export function canonicalNamesIn(fm: Record<string, unknown>, customMappings?: Record<string, string>): Map<string, string> {
+  const keyMappings = buildFrontmatterKeyMappings(customMappings);
+  return new Map(Object.keys(fm).map(key => {
+    const canonical = keyMappings[key.toLowerCase().replace(/[\s_-]/g, '')] || key;
+    return [key, canonical === 'Pulse Update' && !isPulseUpdateKey(fm, key) ? key : canonical];
+  }));
+}
+
 export function findCanonicalAliasConflicts(fm: Record<string, unknown>, customMappings?: Record<string, string>): CanonicalAliasConflict[] {
   const seen = new Map<string, string[]>();
+  const names = canonicalNamesIn(fm, customMappings);
   const legacyConflictCanonical = (key: string): string => {
     const normalized = key.toLowerCase().replace(/[\s_-]/g, '');
     if (normalized === 'description' || normalized === 'purpose') return 'Purpose';
     if (normalized === 'synopsis' || normalized === 'context') return 'Context';
-    return canonicalizeFrontmatterKey(key, customMappings);
+    return names.get(key) ?? key;
   };
 
   for (const key of Object.keys(fm)) {
@@ -250,18 +265,15 @@ export function findCanonicalAliasConflicts(fm: Record<string, unknown>, customM
 
 /**
  * Each canonical name a note has, with the raw property that holds it. When
- * several properties share a canonical name, the first one in the note counts.
- * Pulse Update has its own rule (pulseUpdateKeyOf): an older name that holds
- * the author's words is not Pulse Update, and keeps its own name here.
+ * several properties share a canonical name, the first one in the note counts,
+ * except for Pulse Update, which has its own order (pulseUpdateKeyOf).
  */
 function canonicalKeysOf(fm: Record<string, unknown>, customMappings?: Record<string, string>): Map<string, string> {
-  const keyMappings = buildFrontmatterKeyMappings(customMappings);
-  const canonicalOf = (key: string) => keyMappings[key.toLowerCase().replace(/[\s_-]/g, '')] || key;
-  const pulseKeys = Object.keys(fm).filter(key => canonicalOf(key) === 'Pulse Update');
-  const pulseKey = pulseUpdateKeyOf(fm, pulseKeys);
+  const names = canonicalNamesIn(fm, customMappings);
+  const pulseKey = pulseUpdateKeyOf(fm, [...names.keys()].filter(key => names.get(key) === 'Pulse Update'));
   const found = new Map<string, string>();
-  for (const key of Object.keys(fm)) {
-    const canonical = pulseKeys.includes(key) ? (key === pulseKey ? 'Pulse Update' : key) : canonicalOf(key);
+  for (const [key, canonical] of names) {
+    if (canonical === 'Pulse Update' && key !== pulseKey) continue;
     if (!found.has(canonical)) found.set(canonical, key);
   }
   return found;

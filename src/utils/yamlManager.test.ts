@@ -116,6 +116,21 @@ describe('yamlManager reorder', () => {
         });
     });
 
+    it.each([
+        ['alone', ['Review Update: Sam read it', 'Class: Scene'], ['Review Update: Sam read it', 'Class: Scene']],
+        ['beside a stamp', ['Pulse Update: Yes', 'Review Update: Sam read it', 'Class: Scene'], ['Class: Scene', 'Pulse Update: Yes', 'Review Update: Sam read it']],
+    ])('keeps the author\'s words under an old update name, %s, and still reorders', async (_where, before, after) => {
+        const note = (lines: string[]) => ['---', ...lines, 'ID: scn_d23a3033', '---', 'Body'].join('\n');
+        const app = createInMemoryApp({ 'Books/A/1.md': note(['Beta: 1', ...before]) });
+        const file = app.vault.getMarkdownFiles()[0];
+        const order = ['Class', 'Pulse Update', 'ID'];
+        const preview = previewReorder(app as never, file, order, noDynamic);
+        expect(preview?.after ?? before.map(line => line.split(':')[0])).toContain('Review Update');
+        const result = await runYamlReorder({ app: app as never, files: [file], canonicalOrder: order, isDynamic: noDynamic });
+        expect(result.failed).toBe(0);
+        expect(await readFile(app, 'Books/A/1.md')).toBe(note(['Beta: 1', ...after]));
+    });
+
     it('refuses reorder when duplicate canonical aliases would collapse author data', async () => {
         const app = createInMemoryApp({
             'Books/BookA/Backdrop.md': [

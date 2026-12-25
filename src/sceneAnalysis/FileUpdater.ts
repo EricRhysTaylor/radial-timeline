@@ -2,7 +2,7 @@ import type { Vault, TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { snapshotFrontmatterFields } from '../utils/logVaultOps';
 import { recordPulseUpdated } from './data';
-import { isPulseFlagOrStamp, pulseStamp, pulseUpdateKeyOf, pulseUpdateKeysIn } from '../utils/pulseUpdate';
+import { isPulseUpdateKey, pulseStamp, pulseUpdateKeyOf, pulseUpdateKeysIn } from '../utils/pulseUpdate';
 import type { Triplet } from './TripletBuilder';
 import type { SceneData, PulseLines } from './types';
 
@@ -66,7 +66,7 @@ export async function updateSceneAnalysis(
       // A property with a similar name that holds the author's words is theirs: it stays,
       // and the stamp goes in Pulse Update.
       const matchingKeys = pulseUpdateKeysIn(fmObj);
-      const flagKeys = matchingKeys.filter(key => key === 'Pulse Update' || isPulseFlagOrStamp(fmObj[key]));
+      const flagKeys = matchingKeys.filter(key => isPulseUpdateKey(fmObj, key));
       const targetKey = flagKeys.length < matchingKeys.length ? 'Pulse Update' : pulseUpdateKeyOf(fmObj) ?? 'Pulse Update';
       fmObj[targetKey] = stamp;
       for (const extraKey of flagKeys) {

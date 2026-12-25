@@ -19,7 +19,7 @@ import {
     type FrontmatterSafetyResult,
     scanFrontmatterSafety,
 } from './yamlSafety';
-import { canonicalizeFrontmatterKey, findCanonicalAliasConflicts, frontmatterValueToText } from './frontmatter';
+import { canonicalNamesIn, findCanonicalAliasConflicts, frontmatterValueToText } from './frontmatter';
 import { formatAliasConflictMessage } from './frontmatterWriteSafety';
 import {
     applyFrontmatterEdits,
@@ -316,17 +316,20 @@ interface ReorderPlan {
 
 function planReorder(
     noteKeys: string[],
+    values: Record<string, unknown>,
     canonicalOrder: string[],
     isDynamic: (key: string) => boolean,
     mappings?: Record<string, string>
 ): ReorderPlan {
-    const noteKeyFor = new Map(noteKeys.map(key => [canonicalizeFrontmatterKey(key, mappings), key]));
+    const names = canonicalNamesIn(values, mappings);
+    const builtInNames = canonicalNamesIn(values);
+    const noteKeyFor = new Map(noteKeys.map(key => [names.get(key) ?? key, key]));
     const keys = buildOrderedKeyList([...noteKeyFor.keys()], canonicalOrder, isDynamic)
         .map(key => noteKeyFor.get(key)!); // SAFE: buildOrderedKeyList only returns keys it was given
     const canonicalSet = new Set(canonicalOrder);
     const renames = new Map<string, string>();
     for (const key of noteKeys) {
-        const canonical = canonicalizeFrontmatterKey(key);
+        const canonical = builtInNames.get(key) ?? key;
         if (canonical !== key && canonicalSet.has(canonical)) renames.set(key, canonical);
     }
     return { keys, renames, changed: renames.size > 0 || !arraysEqual(noteKeys, keys) };
@@ -360,11 +363,12 @@ export function reorderFrontmatterContent(
 ): string {
     const text = readFrontmatterText(content);
     if (!text) return content;
-    const conflicts = findCanonicalAliasConflicts(frontmatterValues(text), mappings);
+    const values = frontmatterValues(text);
+    const conflicts = findCanonicalAliasConflicts(values, mappings);
     if (conflicts.length > 0) {
         throw new Error(`Refused rewrite due to duplicate canonical aliases: ${formatAliasConflictMessage(conflicts)}`);
     }
-    const plan = planReorder(text.fields.map(field => field.key), canonicalOrder, isDynamic, mappings);
+    const plan = planReorder(text.fields.map(field => field.key), values, canonicalOrder, isDynamic, mappings);
     return plan.changed ? reorderFrontmatterFields(text, plan.keys, plan.renames) : content;
 }
 
@@ -508,7 +512,7 @@ export function previewReorder(
     if (!cache?.frontmatter) return null;
 
     const before = Object.keys(cache.frontmatter as Record<string, unknown>).filter(k => k !== 'position');
-    const plan = planReorder(before, canonicalOrder, isDynamic, mappings);
+    const plan = planReorder(before, cache.frontmatter as Record<string, unknown>, canonicalOrder, isDynamic, mappings);
     if (!plan.changed) return null;
     return { before, after: plan.keys.map(key => plan.renames.get(key) ?? key) };
 }

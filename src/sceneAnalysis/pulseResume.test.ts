@@ -36,7 +36,7 @@ describe('Pulse update time', () => {
 describe('a scene that has Pulse', () => {
     it('is one with saved analysis, whenever it was written', () => {
         expect(hasBeenProcessedForBeats({ currentSceneAnalysis: ['24 B / Tighten'] })).toBe(true);
-        expect(hasBeenProcessedForBeats({ 'Pulse Update': 'Dec 1, 2026, 9:00 AM by Opus' })).toBe(false);
+        expect(hasBeenProcessedForBeats({ 'Pulse Update': 'Dec 1, 2026, 9:00 AM by Claude Opus 5.6 API' })).toBe(false);
         expect(hasBeenProcessedForBeats({})).toBe(false);
     });
 });
@@ -58,19 +58,19 @@ describe('saving a Pulse', () => {
     it('writes the lines as lists and replaces the flag with a stamp', async () => {
         const frontmatter: Record<string, unknown> = { 'Pulse Update': 'Yes', nextSceneAnalysis: ['old'], 'Pulse Review Warning': 'old' };
         const { plugin, file } = setup(frontmatter);
-        expect(await updateSceneAnalysis({} as Vault, file, lines, plugin, 'Opus')).toBe(true);
+        expect(await updateSceneAnalysis({} as Vault, file, lines, plugin, 'Claude Opus 5.6 API')).toBe(true);
         expect(frontmatter.previousSceneAnalysis).toEqual(lines.previousSceneAnalysis);
         expect(frontmatter.currentSceneAnalysis).toEqual(lines.currentSceneAnalysis);
         expect(frontmatter).not.toHaveProperty('nextSceneAnalysis');
         expect(frontmatter).not.toHaveProperty('Pulse Review Warning');
         expect(isPulseStamp(frontmatter['Pulse Update'])).toBe(true);
-        expect(String(frontmatter['Pulse Update']).endsWith(' by Opus')).toBe(true);
+        expect(String(frontmatter['Pulse Update']).endsWith(' by Claude Opus 5.6 API')).toBe(true);
     });
 
     it('leaves a similarly named property that holds the author\'s words, and stamps Pulse Update', async () => {
         const frontmatter: Record<string, unknown> = { 'Review Update': 'Sam read it, fix the ending', 'Beats Update': 'Yes' };
         const { plugin, file } = setup(frontmatter);
-        expect(await updateSceneAnalysis({} as Vault, file, lines, plugin, 'Opus')).toBe(true);
+        expect(await updateSceneAnalysis({} as Vault, file, lines, plugin, 'Claude Opus 5.6 API')).toBe(true);
         expect(frontmatter['Review Update']).toBe('Sam read it, fix the ending');
         expect(isPulseStamp(frontmatter['Pulse Update'])).toBe(true);
         expect(frontmatter).not.toHaveProperty('Beats Update');
@@ -79,7 +79,7 @@ describe('saving a Pulse', () => {
     it('keeps the author\'s words beside an existing Pulse Update', async () => {
         const frontmatter: Record<string, unknown> = { 'Pulse Update': 'Yes', 'beats_update': 'Redo by Friday' };
         const { plugin, file } = setup(frontmatter);
-        await updateSceneAnalysis({} as Vault, file, lines, plugin, 'Opus');
+        await updateSceneAnalysis({} as Vault, file, lines, plugin, 'Claude Opus 5.6 API');
         expect(frontmatter['beats_update']).toBe('Redo by Friday');
         expect(isPulseStamp(frontmatter['Pulse Update'])).toBe(true);
     });
@@ -89,7 +89,7 @@ describe('saving a Pulse', () => {
         const frontmatter: Record<string, unknown> = { 'Review Update': 'Sam read it, fix the ending', 'Beats Update': 'Yes' };
         const { plugin, file } = setup(frontmatter);
         expect(getPulseUpdateFlag(normalizeFrontmatterKeys(frontmatter))).toBe('Yes');
-        await updateSceneAnalysis({} as Vault, file, lines, plugin, 'Opus');
+        await updateSceneAnalysis({} as Vault, file, lines, plugin, 'Claude Opus 5.6 API');
         expect(getPulseUpdateFlag(normalizeFrontmatterKeys(frontmatter))).toBe(frontmatter['Pulse Update']);
         // Flag Triplet Pulse writes this.
         frontmatter['Pulse Update'] = 'Yes';
@@ -109,7 +109,7 @@ describe('saving a Pulse', () => {
     it('still replaces an old flag under its old name', async () => {
         const frontmatter: Record<string, unknown> = { 'Beats Update': 'Yes', 'Review Update': null };
         const { plugin, file } = setup(frontmatter);
-        await updateSceneAnalysis({} as Vault, file, lines, plugin, 'Opus');
+        await updateSceneAnalysis({} as Vault, file, lines, plugin, 'Claude Opus 5.6 API');
         expect(isPulseStamp(frontmatter['Beats Update'])).toBe(true);
         expect(frontmatter).not.toHaveProperty('Pulse Update');
         expect(frontmatter).not.toHaveProperty('Review Update');
@@ -117,7 +117,7 @@ describe('saving a Pulse', () => {
 
     it('records the write time independently of the language of the stamp', async () => {
         const { plugin, file } = setup({});
-        await updateSceneAnalysis({} as Vault, file, lines, plugin, 'Opus');
+        await updateSceneAnalysis({} as Vault, file, lines, plugin, 'Claude Opus 5.6 API');
         expect(Date.parse(plugin.settings.aiUpdateTimestamps?.[file.path]?.pulseUpdated ?? '')).toBeGreaterThan(0);
     });
 
@@ -125,17 +125,25 @@ describe('saving a Pulse', () => {
         const { plugin, file } = setup({});
         vi.spyOn(console, 'error').mockImplementation(() => {});
         vi.mocked(plugin.app.fileManager.processFrontMatter).mockRejectedValue(new Error('disk full'));
-        expect(await updateSceneAnalysis({} as Vault, file, lines, plugin, 'Opus')).toBe(false);
+        expect(await updateSceneAnalysis({} as Vault, file, lines, plugin, 'Claude Opus 5.6 API')).toBe(false);
         expect(plugin.settings.aiUpdateTimestamps?.[file.path]?.pulseUpdated).toBeUndefined();
     });
 });
+
+/** One of each form some version of the plugin has written after "by". */
+const MODELS = [
+    'Claude Opus 5.6 API', 'GPT-6.2 Astra API', 'GPT-6 (snapshot) API', 'Gemini 4 Carbon API', 'Gemini 3.1 Pro Preview (via latest) API',
+    'Claude 3 5 Sonnet 20240620 API', 'Local model qwen3:80b', 'Local model muse-glimmer-1.5:30b', 'claude-sonnet-4-5-20250929', 'claude-opus-5', 'gpt-4.1', 'gpt-4o-mini',
+    'o4-mini', 'gemini-2.5-pro', 'gemini-pro-latest', 'models/gemini-2.5-pro', 'llama3', 'qwen3:80b', 'qwen/qwen3-30b', 'local-model', 'Claude Sonnet 4.5',
+    'GPT-5.4 Pro (2026-03-05)', 'Claude app · Opus 5.5', 'Codex app · GPT-6.1 Sol', 'local agent', null
+];
 
 describe('purging a scene\'s Pulse', () => {
     it('removes the analysis and clears the stamp a run left in Pulse Update', () => {
         const frontmatter: Record<string, unknown> = {
             Synopsis: 'Kept',
             previousSceneAnalysis: ['a'], currentSceneAnalysis: ['b'], nextSceneAnalysis: ['c'],
-            'Pulse Last Updated': 'old', 'Pulse Update': 'Dec 12, 2026, 9:00 AM by Opus'
+            'Pulse Last Updated': 'old', 'Pulse Update': 'Dec 12, 2026, 9:00 AM by Claude Opus 5.6 API'
         };
         expect(purgePulseFields(frontmatter)).toBe(true);
         expect(frontmatter).toEqual({ Synopsis: 'Kept', 'Pulse Update': null });
@@ -147,7 +155,7 @@ describe('purging a scene\'s Pulse', () => {
         expect(frontmatter).toEqual({ 'Pulse Update': flag });
     });
 
-    it.each(['Redo by Friday', 'Rewritten by Sam in 2026', 'Read by Ana at 9:30', 'Moved 12.12.2026 by Sam', '2026-12-12 10:30 second rewrite by Sam', 'Revised 2026-12-12 10:30 by Sam', '2026-12-12 10:30 by Sam', 'Revised Dec 12, 2026, 9:00 AM by Sam', 'Dec 12, 2026, 9:00 AM, read by Sam', 'Dec 12, 2026, 9:00 AM by Claude Opus 5.6 API, redo the end', 'Dec 12, 2026, 9:00 AM by Claude Opus 5.6 API but redo'])('leaves the author\'s own words (%s)', words => {
+    it.each(['Redo by Friday', 'Rewritten by Sam in 2026', 'Read by Ana at 9:30', 'Moved 12.12.2026 by Sam', '2026-12-12 10:30 second rewrite by Sam', 'Revised 2026-12-12 10:30 by Sam', '2026-12-12 10:30 by Sam', 'Dec 12, 2026, 9:00 AM by Sam', 'Dec 12, 2026, 9:00 AM by Sam needs another rewrite', 'Dec 12, 2026, 9:00 AM by Claude', 'Dec 12, 2026, 9:00 AM by Claude Opus 5.6 needs another rewrite', 'Dec 12, 2026, 9:00 AM by GPT-5 Sam', 'Revised Dec 12, 2026, 9:00 AM by Sam', 'Dec 12, 2026, 9:00 AM, read by Sam', 'Dec 12, 2026, 9:00 AM by Claude Opus 5.6 API, redo the end', 'Dec 12, 2026, 9:00 AM by Claude Opus 5.6 API but redo'])('leaves the author\'s own words (%s)', words => {
         const frontmatter: Record<string, unknown> = { 'Pulse Update': words, 'Review Update': words, currentSceneAnalysis: ['b'] };
         expect(purgePulseFields(frontmatter)).toBe(true);
         expect(frontmatter).toEqual({ 'Pulse Update': words, 'Review Update': words });
@@ -155,7 +163,7 @@ describe('purging a scene\'s Pulse', () => {
 
     it.each(['en-US', 'en-GB', 'fr', 'fr-CA', 'de', 'es', 'es-MX', 'pt-BR', 'it', 'fi', 'da', 'bg', 'cs', 'pl', 'ru', 'uk', 'tr', 'ja', 'zh-CN', 'zh-TW', 'ko', 'th', 'vi', 'hi', 'ar-EG', 'fa', 'he'])('knows the stamp a run writes in %s', locale => {
         for (let month = 0; month < 12; month++) for (const [day, hour] of [[1, 0], [9, 7], [30, 12], [18, 13], [27, 23]]) {
-            for (const model of ['Opus', 'Claude Opus 5.6 API', 'Local model qwen3:80b', 'GPT-6 (snapshot) API', null]) {
+            for (const model of MODELS) {
                 const stamp = pulseStamp(new Date(2026, month, day, hour, 45), model, locale);
                 expect(isPulseStamp(stamp), stamp).toBe(true);
                 expect(isPulseStamp(`Revised ${stamp}`), stamp).toBe(false);

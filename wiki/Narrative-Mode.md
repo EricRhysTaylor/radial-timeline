@@ -88,7 +88,7 @@ Click **Heatmap** beside **Runtime** in the mode row. Click it again to get your
 *   **Gray**: a scene with no grade yet.
 *   **White**: a beat note. Beats have no grade.
 
-Each scene's number square takes the same color as its scene.
+Each scene’s number square takes the same color as its scene. On a long book, where the timeline shows round numbers only, each scene’s small mark takes that color.
 
 <p align="center"><img src="images/release-8-8-graded-number-squares.webp" alt="Pride and Prejudice in Narrative mode with Heatmap on, dark theme: the Heatmap chip beside Runtime in the mode row, scenes in green, amber and red by Pulse grade, scenes with no grade in gray, white beat notes, and each number square in its scene's color" width="640"></p>
 <p align="center"><sub>Heatmap on: each scene in the color of its Pulse grade</sub></p>
@@ -164,7 +164,8 @@ The lanes take a little room from the rings. Turn them on with the eye button in
 
 When a scene belongs to multiple subplots, the outer All Scenes ring must choose one color. You control which subplot wins:
 
-*   **Click a scene**: Sets its dominant subplot. That subplot's color is used for the scene on the outer ring, taking precedence over all others.
+*   Click a scene in a subplot ring to use that subplot's color for all its shared scenes on the outer ring.
+*   To restore Main Plot for scenes it shares with other subplots, click a Main Plot colored scene on **All Scenes**. Clicking any other color on that ring leaves your choices unchanged.
 *   **Folded corner indicator**: Each subplot ring shows a small folded corner motif at its start. The corner has three states:
     *   **Missing** — the subplot is not assigned to this scene.
     *   **Gray** — the subplot is assigned but is not dominant.

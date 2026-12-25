@@ -1,6 +1,5 @@
 import { formatNumber, escapeXml } from '../../utils/svg';
 import { getSubplotLabelText } from '../modules/ModeRenderingHelpers';
-import type { PluginRendererFacade } from '../../utils/sceneHelpers';
 
 /**
  * Moves the name's baseline inward so its letters sit in the middle of the ring.
@@ -21,9 +20,10 @@ export function renderSubplotLabels(params: {
   masterSubplotOrder: string[];
   /** The render's one subplot color lookup; the key and ring drag read each ring's color back from its label. */
   subplotColorFor: (subplot: string) => string;
-  plugin: PluginRendererFacade;
+  /** The mode of the timeline being drawn; it names the outer ring. */
+  viewMode: string;
 }): string {
-  const { NUM_RINGS, ringStartRadii, ringWidths, masterSubplotOrder, subplotColorFor, plugin } = params;
+  const { NUM_RINGS, ringStartRadii, ringWidths, masterSubplotOrder, subplotColorFor, viewMode } = params;
   const totalRings = NUM_RINGS;
   const subplotCount = masterSubplotOrder.length;
   const ringsToUse = Math.min(subplotCount, totalRings);
@@ -44,7 +44,7 @@ export function renderSubplotLabels(params: {
     const arcPixelLength = labelRadius * arcLength;
     const d = `M ${formatNumber(labelRadius * Math.cos(startAngle))} ${formatNumber(labelRadius * Math.sin(startAngle))} A ${formatNumber(labelRadius)} ${formatNumber(labelRadius)} 0 0 1 ${formatNumber(labelRadius * Math.cos(endAngle))} ${formatNumber(labelRadius * Math.sin(endAngle))}`;
     const isOuterRing = ringOffset === 0;
-    const labelRaw = getSubplotLabelText(plugin, subplot, isOuterRing);
+    const labelRaw = getSubplotLabelText(viewMode, subplot, isOuterRing);
     const color = subplotColorFor(subplot);
     svg += `
       <path id="${labelPathId}" d="${d}" fill="none" />

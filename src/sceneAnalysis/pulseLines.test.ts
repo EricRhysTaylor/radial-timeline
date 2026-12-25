@@ -1,3 +1,4 @@
+import { LOCAL_LLM_REVIEW_WARNING } from './safeWritePolicy';
 import { describe, expect, it } from 'vitest';
 import { formatFindingLine, formatGradeLine, formatPulseLines, readFindingLine, readGradeLine, readSavedGrade } from './pulseLines';
 import { extractSceneNumberLabel } from './data';
@@ -88,7 +89,7 @@ describe('Pulse lines saved in a scene note', () => {
     });
 
     it('purges Pulse Review Warning fields alongside Pulse analysis', () => {
-        const fm: Record<string, unknown> = { 'Pulse Review Warning': 'Check JSON', Title: 'Keep' };
+        const fm: Record<string, unknown> = { 'Pulse Review Warning': LOCAL_LLM_REVIEW_WARNING, Title: 'Keep' };
         expect(purgePulseFields(fm)).toBe(true);
         expect(fm).toEqual({ Title: 'Keep' });
     });
@@ -101,6 +102,11 @@ describe('Pulse lines read back as they were written', () => {
         [null, { title: 'Cause / Effect', sign: '+', comment: '' }],
         [14.5, { title: 'Self-made man', sign: '?', comment: 'Who knows? Maybe - maybe not.' }],
         [null, { title: 'Quiet ending', sign: '+', comment: '' }],
+        [null, { title: 'Cause / Effect', sign: '?', comment: '' }],
+        [13, { title: 'Pourquoi / comment ?', sign: '?', comment: '' }],
+        [null, { title: 'Qui le sait ? / Qui se tait ?', sign: '?', comment: '' }],
+        [null, { title: 'Qui le sait ? / Le silence', sign: '+', comment: '' }],
+        [null, { title: 'Le secret', sign: '?', comment: 'Pourquoi / comment le cacher ?' }],
         [2, { title: 'B', sign: '-', comment: 'A title that is a letter' }],
         [null, { title: '', sign: '-', comment: 'A finding with no title' }],
         [null, { title: '', sign: '+', comment: 'Another with no title' }]
@@ -139,6 +145,24 @@ describe('Pulse lines read back as they were written', () => {
         expect(readSavedGrade('14 Chapter B / Earlier')).toBeUndefined();
         expect(readSavedGrade('14 B + / A finding, not a grade')).toBeUndefined();
         expect(readPulseGrade({ currentSceneAnalysis: 'A quiet ending / No grade' } as TimelineItem)).toBeUndefined();
+    });
+
+    it('keeps a comment that ends in " ?", as French writes a question', () => {
+        expect(readFindingLine('Le secret + / Pourquoi le cacher ?')).toEqual({ label: 'Le secret', sign: '+', comment: 'Pourquoi le cacher ?' });
+        // With no comment on the line, the question mark is the sign.
+        expect(readFindingLine('Implant mystery ?')).toEqual({ label: 'Implant mystery', sign: '?', comment: '' });
+    });
+
+    it('reads a line that 9.3.0 saved for a title with a slash, a "?" sign and no comment', () => {
+        // Every version up to 9.3.0 wrote { title: 'Cause / Effect', sign: '?', comment: '' } as this line.
+        expect(readFindingLine('Cause / Effect ?')).toEqual({ label: 'Cause / Effect', sign: '?', comment: '' });
+        expect(readFindingLine('13 Pourquoi / comment ? ?')).toEqual({ label: '13 Pourquoi / comment ?', sign: '?', comment: '' });
+        // The plugin always writes a sign before a comment. A line typed by hand without one reads as the same shape.
+        expect(readFindingLine('Le secret / Pourquoi le cacher ?')).toEqual({ label: 'Le secret / Pourquoi le cacher', sign: '?', comment: '' });
+    });
+
+    it('writes a title with a slash, a "?" sign and no comment as 9.3.0 did', () => {
+        expect(formatFindingLine(null, { title: 'Cause / Effect', sign: '?', comment: '' })).toBe('Cause / Effect ?');
     });
 
     it('reads a minus sign typed as "−" as "-"', () => {

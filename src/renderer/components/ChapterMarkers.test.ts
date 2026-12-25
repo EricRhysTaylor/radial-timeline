@@ -15,16 +15,22 @@ function badges(count: number, parts: number[] = []) {
 
 describe('chapter badges on a crowded wheel', () => {
     it('keeps every badge when they have room', () => {
-        expect(badges(72).places).toHaveLength(72);
+        const { svg, places } = badges(72, [0]);
+        expect(places).toHaveLength(72);
+        expect(svg).toContain('width="18" height="18"');
+        expect(svg).toContain('width="34" height="18"');
+        expect(svg).toContain('>P•C<');
+        expect(places[0][0] + 17).toBeLessThan(800);
+        for (const [x, y] of places) expect(Math.max(Math.abs(x), Math.abs(y)) + 9).toBeLessThan(800);
     });
 
     it('keeps badges from overlapping, and every chapter name in a tooltip', () => {
         const { svg, places } = badges(1000);
         expect(places.length).toBeGreaterThan(200);
         expect(places.length).toBeLessThan(330);
-        // The badges are upright 16px squares.
+        // The badges are upright 18px squares.
         places.forEach(([x, y], i) => places.slice(i + 1).forEach(([nx, ny]) => {
-            expect(Math.max(Math.abs(nx - x), Math.abs(ny - y))).toBeGreaterThan(15.9);
+            expect(Math.max(Math.abs(nx - x), Math.abs(ny - y))).toBeGreaterThan(17.9);
         }));
         for (let i = 1; i <= 1000; i++) expect(svg).toMatch(new RegExp(`Chapter: Chapter ${i}(?!\\d)`));
     });
@@ -32,6 +38,7 @@ describe('chapter badges on a crowded wheel', () => {
     it('never drops a part for a chapter beside it', () => {
         const { svg } = badges(1000, [0.001]);
         expect(svg).toContain('>P<');
+        expect(svg).toContain('width="18" height="18"');
         expect(svg).toContain('Part One');
     });
 });

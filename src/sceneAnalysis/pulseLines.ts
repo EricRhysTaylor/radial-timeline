@@ -15,6 +15,8 @@
  *                                                  neighbor list's first line has a number
  * Sign is "+" positive, "-" negative, "?" neutral. A title or comment may
  * contain " / ": on a finding line the divider is the one right after the sign.
+ * With no comment, a title such as "Why ? / Who" would read as a sign and a comment;
+ * that line ends in the divider's own " /", so its sign is still the one right before it.
  */
 
 import type { Triplet } from './TripletBuilder';
@@ -64,7 +66,10 @@ export function formatGradeLine(sceneNumber: number | string | null, grade: Puls
 
 /** "[Number] Title Sign / Comment". */
 export function formatFindingLine(sceneNumber: number | string | null, finding: PulseFinding): string {
-    return joinLine([numberText(sceneNumber), oneLine(finding.title), finding.sign], finding.comment);
+    const line = joinLine([numberText(sceneNumber), oneLine(finding.title), finding.sign], finding.comment);
+    if (oneLine(finding.comment)) return line;
+    const read = readFindingLine(line);
+    return read.comment ? `${line} /` : line;
 }
 
 function findingLines(findings: PulseFinding[], sceneNumber: number | string | null): string[] {
@@ -109,6 +114,8 @@ export function readGradeLine(line: string): PulseGradeLine | null {
 /** A sign standing alone right before the divider. "−" (minus sign) reads as "-". */
 const SIGN_BEFORE_DIVIDER = /(?:^|\s)([+?−-])(?= \/ )/u;
 const SIGN_AT_END = /(?:^|\s)([+?−-])$/u;
+/** A line with no comment that keeps its divider: everything before the sign is the title. */
+const SIGN_WITHOUT_COMMENT = /(?:^|\s)([+?−-]) \/$/u;
 
 function toSign(symbol: string): PulseSign {
     return symbol === '−' ? '-' : symbol as PulseSign;
@@ -116,10 +123,14 @@ function toSign(symbol: string): PulseSign {
 
 /**
  * The finding line's parts. A line with no sign keeps its whole head as the label.
+ * With no sign before a divider, a sign that ends the line is the line's sign: "Cause / Effect ?" is the title
+ * "Cause / Effect" with no comment, as every version has saved it. The plugin always writes a sign before a comment.
  * A leading "-" stays: a finding with no title is saved as "- / Comment".
  */
 export function readFindingLine(line: string): PulseFindingLine {
     const text = line.trim();
+    const bare = SIGN_WITHOUT_COMMENT.exec(text);
+    if (bare) return { label: text.slice(0, bare.index).trimEnd(), sign: toSign(bare[1]), comment: '' };
     const signed = SIGN_BEFORE_DIVIDER.exec(text);
     if (!signed) {
         const endSign = text.match(SIGN_AT_END);

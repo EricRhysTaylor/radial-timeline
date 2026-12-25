@@ -183,6 +183,29 @@ export class DragLabel {
     }
 }
 
+// The indicator can appear before or after a hover window moves the wedge.
+// Keep the displayed midpoint separate from the angles used for drop ordering.
+const displayedCenters = new WeakMap<Element, number>();
+const visibleIndicators = new WeakMap<Element, SVGGElement>();
+
+export function setDisplayedCenter(group: Element, angle?: number): void {
+    if (angle === undefined) displayedCenters.delete(group);
+    else displayedCenters.set(group, angle);
+    const indicator = visibleIndicators.get(group);
+    if (indicator) positionIndicator(group, indicator);
+}
+
+function positionIndicator(group: Element, indicator: SVGGElement): void {
+    const centerAngle = displayedCenters.get(group) ??
+        (Number(group.getAttribute('data-start-angle')) + Number(group.getAttribute('data-end-angle'))) / 2;
+    const r = Number(group.getAttribute('data-outer-r')) + INDICATOR_OFFSET;
+    if (!Number.isFinite(centerAngle) || !Number.isFinite(r)) return;
+    const x = r * Math.cos(centerAngle);
+    const y = r * Math.sin(centerAngle);
+    const rotDeg = (centerAngle * 180) / Math.PI + 90;
+    indicator.setAttribute('transform', `translate(${x}, ${y}) rotate(${rotDeg})`);
+}
+
 /**
  * Drop tick, drop arc and hover indicator for one SVG.
  *
@@ -193,6 +216,7 @@ export class DragOverlays {
     private tick: SVGPathElement | null = null;
     private arc: SVGPathElement | null = null;
     private indicator: SVGGElement | null = null;
+    private indicatorOwner: SVGGElement | null = null;
 
     /**
      * @param arcRadius - Where the drag arc runs. Each mode keeps it clear of its
@@ -217,18 +241,10 @@ export class DragOverlays {
 
     showIndicator(group: SVGGElement, color: string | undefined): void {
         if (!this.indicator) return;
-        const startAngle = Number(group.getAttribute('data-start-angle') ?? '');
-        const endAngle = Number(group.getAttribute('data-end-angle') ?? '');
-        const outerR = Number(group.getAttribute('data-outer-r') ?? '');
-        if (!Number.isFinite(startAngle) || !Number.isFinite(endAngle) || !Number.isFinite(outerR)) return;
-
-        const centerAngle = (startAngle + endAngle) / 2;
-        const r = outerR + INDICATOR_OFFSET;
-        const x = r * Math.cos(centerAngle);
-        const y = r * Math.sin(centerAngle);
-        const rotDeg = (centerAngle * 180) / Math.PI + 90;
-
-        this.indicator.setAttribute('transform', `translate(${x}, ${y}) rotate(${rotDeg})`);
+        if (this.indicatorOwner) visibleIndicators.delete(this.indicatorOwner);
+        this.indicatorOwner = group;
+        visibleIndicators.set(group, this.indicator);
+        positionIndicator(group, this.indicator);
         if (color) {
             this.indicator.style.setProperty('--rt-drag-indicator-color', color);
         } else {
@@ -239,6 +255,8 @@ export class DragOverlays {
 
     hideIndicator(): void {
         if (!this.indicator) return;
+        if (this.indicatorOwner) visibleIndicators.delete(this.indicatorOwner);
+        this.indicatorOwner = null;
         this.indicator.classList.remove('rt-visible');
         this.indicator.style.removeProperty('--rt-drag-indicator-color');
     }

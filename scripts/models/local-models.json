@@ -1,6 +1,6 @@
 {
   "schema": "rt-local-models/1",
-  "updated": "2026-12-08",
+  "updated": "2026-12-24",
   "note": "Local models Radial Timeline recommends, by memory size. Edit only after Eric approves; see docs/engineering/plans/local-model-curation-plan.md. Memory figures are 4-bit downloads plus about 32k tokens of context, estimated. developerCountry and baseCountry are ISO 3166-1 alpha-2 codes for the developer's headquarters: a fact, never a rating. lastTested is the date of our last test run (YYYY-MM-DD, or YYYY-MM when only the month is on record); it is present exactly when evidence is tested.",
   "models": [
     {
@@ -46,6 +46,27 @@
       "source": "https://huggingface.co/Qwen/Qwen3.8-27B"
     },
     {
+      "id": "inkling-2-mini",
+      "name": "Inkling 2 Mini",
+      "developer": "Thinking Machines Lab",
+      "developerCountry": "US",
+      "baseCountry": "US",
+      "license": "Apache-2.0",
+      "params": { "totalB": 26.4, "activeB": 3.4 },
+      "contextNative": 1048576,
+      "memoryGB": 22,
+      "tier": 3,
+      "strengths": ["light", "longContext"],
+      "editorialist": "fair",
+      "evidence": "researched",
+      "match": ["inkling-2-mini"],
+      "get": { "ollama": "inkling-2-mini:26b-a5b", "huggingFace": "thinkingmachines/Inkling-2-Mini" },
+      "recommendedFor": [{ "tierGB": 32, "rank": 3 }, { "tierGB": 64, "rank": 6 }],
+      "released": "2026-11",
+      "added": "2026-12-24",
+      "source": "https://huggingface.co/thinkingmachines/Inkling-2-Mini"
+    },
+    {
       "id": "gpt-oss-20b",
       "name": "gpt-oss 20B",
       "developer": "OpenAI",
@@ -61,7 +82,7 @@
       "evidence": "researched",
       "match": ["gpt-oss-20b"],
       "get": { "ollama": "gpt-oss:20b", "huggingFace": "openai/gpt-oss-20b" },
-      "recommendedFor": [{ "tierGB": 32, "rank": 3 }],
+      "recommendedFor": [{ "tierGB": 32, "rank": 4 }],
       "released": "2025-08",
       "added": "2026-12-06",
       "source": "https://huggingface.co/openai/gpt-oss-20b"
@@ -88,25 +109,25 @@
       "source": "https://huggingface.co/google/gemma-4-31B-it"
     },
     {
-      "id": "muse-glimmer-30b",
-      "name": "Muse Glimmer 30B",
+      "id": "muse-glimmer-1.5-30b",
+      "name": "Muse Glimmer 1.5 30B",
       "developer": "Meta",
       "developerCountry": "US",
       "baseCountry": "US",
       "license": "Apache-2.0",
       "params": { "totalB": 29.6, "activeB": null },
-      "contextNative": 131072,
-      "memoryGB": 24,
+      "contextNative": 1048576,
+      "memoryGB": 25,
       "tier": 4,
       "strengths": ["longContext"],
       "editorialist": "fair",
       "evidence": "researched",
-      "match": ["muse-glimmer-30b"],
-      "get": { "ollama": "muse-glimmer:30b", "huggingFace": "meta-models/Muse-Glimmer-30B" },
+      "match": ["muse-glimmer-1.5"],
+      "get": { "ollama": "muse-glimmer-1.5:30b", "huggingFace": "meta-models/Muse-Glimmer-1.5-30B" },
       "recommendedFor": [{ "tierGB": 64, "rank": 3 }],
-      "released": "2026-08",
-      "added": "2026-12-06",
-      "source": "https://huggingface.co/meta-models/Muse-Glimmer-30B"
+      "released": "2026-12",
+      "added": "2026-12-24",
+      "source": "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B"
     },
     {
       "id": "qwen3-next-80b-a3b",
@@ -335,11 +356,11 @@
       "editorialist": "fair",
       "evidence": "researched",
       "match": ["deepseek-v4.1-flash"],
-      "get": { "huggingFace": "deepseek-ai/DeepSeek-V4.1-Flash" },
+      "get": { "huggingFace": "deepseek-ai/DeepSeek-V4.1-Flash-1214" },
       "recommendedFor": [{ "tierGB": 512, "rank": 3 }],
-      "released": "2026-11",
+      "released": "2026-12",
       "added": "2026-12-06",
-      "source": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash"
+      "source": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214"
     }
   ]
 }

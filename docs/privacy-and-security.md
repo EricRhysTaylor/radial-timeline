@@ -12,7 +12,7 @@ Radial Timeline runs in Obsidian on computers and tablets. AI and PDF or Word ma
 
 AI ships off by default in new vaults.
 
-Enable **Settings → AI → Enable AI LLM features** and configure a cloud
+Enable **Settings → AI → Enable AI features** and configure a cloud
 provider or local AI server to use AI-assisted commands. Existing vaults
 retain the setting the author chose.
 

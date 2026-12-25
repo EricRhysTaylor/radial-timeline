@@ -12,7 +12,7 @@
 import { t } from '../i18n';
 import type { PlanetaryProfile, TimelineItem } from '../types';
 import { formatSceneWhen } from './whenFormat';
-import { showsHomeClock, type SceneClock, type ZoneProblem } from './sceneClock';
+import type { SceneClock, ZoneProblem } from './sceneClock';
 import { momentToWallClock, sameZone, zoneName, zoneOffsetMs, type StoryZone } from './timeZones';
 import { formatWorldWhen, worldProfile, worldWhenAt, type WorldClock } from './worldClock';
 
@@ -60,21 +60,6 @@ export function sameSceneClock(a: SceneClock, b: SceneClock): boolean {
         return !!aWorld && !!bWorld && aWorld.worldId === bWorld.worldId && aWorld.zone.toLowerCase() === bWorld.zone.toLowerCase();
     }
     return sameZone(a.zone, b.zone);
-}
-
-/**
- * The hover's When for a scene away from home: its own clock, where, and the
- * home clock at the same moment. A book with no Home time zone has no home
- * clock, so the hover gives the scene's own clock and place alone. Null for a
- * scene at home (its When reads as before).
- */
-export function awaySceneWhen(scene: Pick<TimelineItem, 'clock' | 'when' | 'whenHasClock'>): string | null {
-    if (!scene.clock?.away || !scene.when) return null;
-    const hasClock = scene.whenHasClock ?? true; // SAFE: a When read without a recorded clock flag was parsed as a full date and time
-    const local = formatSceneWhen(scene.clock.localWall ?? scene.clock.local, hasClock);
-    const place = sceneClockPlace(scene);
-    if (!showsHomeClock(scene.clock)) return t('ui.sceneClock.localWhen', { local, place });
-    return t('ui.sceneClock.awayWhen', { local, place, home: formatSceneWhen(momentToWallClock(scene.clock.moment, scene.clock.home), hasClock) });
 }
 
 /** A time on a zone's clock, and where: "… in Rome", or "… with no time zone" on the floating clock. */

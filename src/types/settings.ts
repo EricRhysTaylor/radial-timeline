@@ -1556,6 +1556,8 @@ export interface RadialTimelineSettings {
 
     // Internal AI update timestamps (per-scene, keyed by file path)
     aiUpdateTimestamps?: Record<string, { synopsisUpdated?: string; summaryUpdated?: string; pulseUpdated?: string }>
+    /** The exact text of every stamp a Pulse run wrote or replaced, so the plugin knows its own (isPulseStamp). Nothing is taken out. */
+    pulseStamps?: string[];
     cachedReleaseNotes?: EmbeddedReleaseNotesBundle | null;
     releaseNotesLastFetched?: string;
     enablePlanetaryTime?: boolean;
@@ -1694,6 +1696,9 @@ export interface RadialTimelineSettings {
 
     // Refactor Alerts System
     dismissedAlerts?: string[];
+
+    /** The notice that the Large text size is gone was shown, or an earlier settings copy says it isn't owed (settings/largeTextNotice.ts). */
+    largeTextNoticeSettled?: boolean;
 
     // Snapshot of refactor-alert IDs that existed when the plugin was first
     // installed into this vault. Set once, on a brand-new install, so the

@@ -7,6 +7,7 @@ import type { RadialTimelineSettings } from '../types/settings';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
 import { getBaseKeys } from './yamlTemplateNormalize';
 import { isNarrationValue } from './pov';
+import { compact, isFlagged, isMappedAnalysisField, isMappedElsewhere, isPulseFlagOrStamp, isPulseStamp, isPulseUpdateKey, mappedTargetOf, pulseUpdateKeyOf, pulseUpdateKeysIn } from './pulseUpdate';
 
 export interface CanonicalAliasConflict {
   canonicalKey: string;
@@ -192,9 +193,7 @@ export function authorKeyFromMappings(canonical: string, mappings: Record<string
 
 /** The raw property a note uses for a canonical key (any letter case, alias or mapped name), if it has one. */
 export function authoredKeyOf(fm: Record<string, unknown>, canonicalKey: string, mappings?: Record<string, string>): string | undefined {
-  const keys = Object.fromEntries(Object.keys(fm).map(key => [key, key]));
-  const key = normalizeFrontmatterKeys(keys, mappings)[canonicalKey];
-  return typeof key === 'string' ? key : undefined;
+  return canonicalKeysOf(fm, mappings).get(canonicalKey);
 }
 
 /** The same raw property the scene reader maps to When, or the mapped When key for a new property. */
@@ -212,29 +211,89 @@ const NEVER_MISSING_TEMPLATE_KEYS = new Set(['time zone']);
 
 /**
  * Template keys (other than Class) that the note does not have. A key counts as
- * present under any letter case, built-in alias, or custom name the author
- * mapped to it, so nothing ever adds a duplicate of a property the author has.
+ * present under any letter case or spacing, built-in alias, or custom name the
+ * author mapped to it, so nothing ever adds a duplicate of a property the author has.
+ *
+ * It also counts as present when the note already uses the name it would be
+ * added under, for something else: a property mapped to Pulse Update that holds
+ * the author's words. A field's built-in name the author mapped to another
+ * field doesn't count when the field would be added under their own name. Nor
+ * can it be added under a name they mapped to another field. That one field is
+ * left out, and the rest can go in.
  */
 export function findMissingTemplateKeys(
   templateKeys: string[],
   frontmatter: Record<string, unknown> | undefined,
   mappings: Record<string, string> | undefined
 ): string[] {
-  const present = new Set<string>();
-  if (frontmatter) {
-    for (const key of Object.keys(frontmatter)) present.add(key.toLowerCase());
-    for (const key of Object.keys(normalizeFrontmatterKeys(frontmatter, mappings))) present.add(key.toLowerCase());
+  const inUse = new Set(Object.keys(frontmatter ?? {}).map(compact)); // SAFE: a note with no properties uses no names
+  const present = new Set(Object.keys(normalizeFrontmatterKeys(frontmatter ?? {}, mappings)).map(compact)); // SAFE: as above
+  return templateKeys.filter(key => key.toLowerCase() !== 'class' && !NEVER_MISSING_TEMPLATE_KEYS.has(key.toLowerCase())
+    && !present.has(compact(key)) && !inUse.has(compact(authorKeyFromMappings(key, mappings)))
+    && !isMappedElsewhere(authorKeyFromMappings(key, mappings), key, mappings));
+}
+
+/**
+ * The canonical name of each property in a note, by its raw name. Unlike
+ * canonicalizeFrontmatterKey it knows the values, so an older Pulse Update
+ * name that holds the author's words keeps its own name: it is their property,
+ * never renamed, merged or counted as Pulse Update. Nor is a name the author
+ * mapped twice, to Pulse Update and to another field.
+ */
+export function canonicalNamesIn(fm: Record<string, unknown>, customMappings?: Record<string, string>): Map<string, string> {
+  const keyMappings = buildFrontmatterKeyMappings(customMappings);
+  return new Map(Object.keys(fm).map(key => {
+    const canonical = keyMappings[key.toLowerCase().replace(/[\s_-]/g, '')] || key;
+    return [key, canonical === 'Pulse Update' && (!isPulseUpdateKey(fm, key) || isMappedElsewhere(key, canonical, customMappings)) ? key : canonical];
+  }));
+}
+
+/**
+ * The same names, for a change that rewrites the note. When Pulse Update holds
+ * the author's words, another property with a flag keeps its own name: it is
+ * no copy of theirs, and must not be renamed onto it.
+ */
+export function rewriteNamesIn(fm: Record<string, unknown>, customMappings?: Record<string, string>): Map<string, string> {
+  const names = canonicalNamesIn(fm, customMappings);
+  if (names.has('Pulse Update') && !isPulseFlagOrStamp(fm['Pulse Update'])) {
+    for (const [key, canonical] of names) if (canonical === 'Pulse Update') names.set(key, key);
   }
-  return templateKeys.filter(key => key.toLowerCase() !== 'class' && !NEVER_MISSING_TEMPLATE_KEYS.has(key.toLowerCase()) && !present.has(key.toLowerCase()));
+  return names;
+}
+
+/**
+ * Whether a property may be respelled to its built-in name. Not one whose name
+ * the author mapped, nor to a name they mapped to another field.
+ */
+export function mayRespell(key: string, canonical: string, mappings: Record<string, string> | undefined): boolean {
+  return mappedTargetOf(key, mappings) === undefined && !isMappedElsewhere(canonical, canonical, mappings);
+}
+
+/**
+ * The note's property that has an older name of this field, when Insert missing
+ * may give it the current one. The audit asks the same, so it never reports
+ * what Insert can't do. Undefined when the note has the current name or the one
+ * the author mapped, or when they mapped either name. Of several old Pulse
+ * Update names only the one that is read as Pulse Update counts, and never one
+ * that holds the author's words.
+ */
+export function oldNameToRespell(fm: Record<string, unknown>, canonical: string, mappings: Record<string, string> | undefined): string | undefined {
+  const current = [compact(canonical), compact(authorKeyFromMappings(canonical, mappings))];
+  const keys = Object.keys(fm);
+  if (keys.some(key => current.includes(compact(key)))) return undefined;
+  const names = canonicalNamesIn(fm);
+  const pulseKey = pulseUpdateKeyOf(fm, pulseUpdateKeysIn(fm, mappings));
+  return keys.find(key => names.get(key) === canonical && (canonical !== 'Pulse Update' || key === pulseKey) && mayRespell(key, canonical, mappings));
 }
 
 export function findCanonicalAliasConflicts(fm: Record<string, unknown>, customMappings?: Record<string, string>): CanonicalAliasConflict[] {
   const seen = new Map<string, string[]>();
+  const names = rewriteNamesIn(fm, customMappings);
   const legacyConflictCanonical = (key: string): string => {
     const normalized = key.toLowerCase().replace(/[\s_-]/g, '');
     if (normalized === 'description' || normalized === 'purpose') return 'Purpose';
     if (normalized === 'synopsis' || normalized === 'context') return 'Context';
-    return canonicalizeFrontmatterKey(key, customMappings);
+    return names.get(key) ?? key;
   };
 
   for (const key of Object.keys(fm)) {
@@ -247,6 +306,30 @@ export function findCanonicalAliasConflicts(fm: Record<string, unknown>, customM
   return Array.from(seen.entries())
     .filter(([, keys]) => new Set(keys.map(key => key.toLowerCase())).size > 1)
     .map(([canonicalKey, keys]) => ({ canonicalKey, keys }));
+}
+
+const oldStampRank = (value: unknown) => (isPulseStamp(value) ? 2 : isFlagged(value) ? 1 : 0);
+
+/**
+ * Each canonical name a note has, with the raw property that holds it. When
+ * several properties share a canonical name, the first one in the note counts,
+ * except for Pulse Update, which has its own order (pulseUpdateKeyOf), and
+ * Pulse Last Updated, where a stamp comes before a flag, and both before words.
+ */
+function canonicalKeysOf(fm: Record<string, unknown>, customMappings?: Record<string, string>): Map<string, string> {
+  const names = canonicalNamesIn(fm, customMappings);
+  // Mapped to Pulse Update and to another field too: it is read as neither, as nothing writes it.
+  const disputed = (key: string) => mappedTargetOf(key, customMappings) === 'Pulse Update' && isMappedElsewhere(key, 'Pulse Update', customMappings);
+  const pulseKey = pulseUpdateKeyOf(fm, [...names.keys()].filter(key => names.get(key) === 'Pulse Update' && !disputed(key)));
+  const found = new Map<string, string>();
+  for (const [key, canonical] of names) {
+    // An analysis list's name the author mapped, holding their words: no Pulse.
+    if (canonical === key && isMappedAnalysisField(key, customMappings)) continue;
+    if (disputed(key) || (canonical === 'Pulse Update' && key !== pulseKey)) continue;
+    const first = found.get(canonical);
+    if (first === undefined || (canonical === 'Pulse Last Updated' && oldStampRank(fm[key]) > oldStampRank(fm[first]))) found.set(canonical, key);
+  }
+  return found;
 }
 
 /**
@@ -266,24 +349,7 @@ export function findCanonicalAliasConflicts(fm: Record<string, unknown>, customM
  * @param customMappings - Optional user-defined mappings (User Key -> Canonical Key)
  */
 export function normalizeFrontmatterKeys(fm: Record<string, unknown>, customMappings?: Record<string, string>): Record<string, unknown> {
-  const normalized: Record<string, unknown> = {};
-  const keyMappings = buildFrontmatterKeyMappings(customMappings);
-
-  // Process each key in the original frontmatter
-  for (const [key, value] of Object.entries(fm)) {
-    // Normalize to lowercase, remove spaces and special chars for lookup
-    const normalizedKey = key.toLowerCase().replace(/[\s_-]/g, '');
-
-    // Find canonical name or keep original if not in mapping
-    const canonicalKey = keyMappings[normalizedKey] || key;
-
-    // If canonical key already exists, prefer the first occurrence
-    if (!(canonicalKey in normalized)) {
-      normalized[canonicalKey] = value;
-    }
-  }
-
-  return normalized;
+  return Object.fromEntries([...canonicalKeysOf(fm, customMappings)].map(([canonical, key]) => [canonical, fm[key]]));
 }
 
 /**
@@ -519,4 +585,11 @@ export function extractFrontmatterObject(content: string): Record<string, unknow
   } catch {
     return null;
   }
+}
+
+/** The properties an edit removes or changes in this note, as the note has them: what its recovery copy holds. */
+export function fieldsChangedBy(fm: Record<string, unknown>, edit: (copy: Record<string, unknown>) => void): Record<string, unknown> {
+  const after = { ...fm };
+  edit(after);
+  return Object.fromEntries(Object.entries(fm).filter(([key, value]) => !(key in after) || after[key] !== value));
 }

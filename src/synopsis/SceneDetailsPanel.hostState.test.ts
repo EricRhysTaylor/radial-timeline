@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import type { TFile } from 'obsidian';
+import { MarkdownView, type TFile, type WorkspaceLeaf } from 'obsidian';
+import * as readingPane from '../timetable/readingPane';
 import { cascade, cascadeNode } from '../../tests/helpers/cssCascade';
 import { RadialTimelineView } from '../view/TimeLineView';
 import type RadialTimelinePlugin from '../main';
@@ -72,6 +73,32 @@ describe('Scene Details tells the timeline container what it shows', () => {
         }
     });
 
+    it('hands a pin between the container and the dense shade across redraws and resizes', () => {
+        const { view, host, panel } = mountPanel();
+        try {
+            panel.root!.hidden = false;
+            panel.pinned = { path: 'a.md' } as TFile;
+            panel.syncHost();
+            expect(host.dataset.ertPreview).toBe('pinned');
+            const preview = vi.fn();
+            view.sceneDetails.onPreviewChange = preview;
+            expect(host.dataset.ertPreview).toBeUndefined();
+            expect(preview).toHaveBeenLastCalledWith('pinned');
+            view.sceneDetails.onPreviewChange = undefined;
+            expect(host.dataset.ertPreview).toBe('pinned');
+            view.sceneDetails.onPreviewChange = preview;
+            panel.pinned = undefined;
+            view.sceneDetails.leave();
+            expect(preview).toHaveBeenLastCalledWith(undefined);
+            expect(host.dataset.ertPreview).toBeUndefined();
+            view.sceneDetails.onPreviewChange = undefined;
+            expect(host.dataset.ertPreview).toBeUndefined();
+        } finally {
+            view.unload();
+            vi.unstubAllGlobals();
+        }
+    });
+
     it('clears the mark when the wheel is redrawn or the view closes', () => {
         const { view, host, panel } = mountPanel();
         try {
@@ -87,9 +114,92 @@ describe('Scene Details tells the timeline container what it shows', () => {
 
     it('updates the mark wherever the panel shows, hides, pins or changes side', () => {
         const source = readFileSync(resolve(__dirname, 'SceneDetailsPanel.ts'), 'utf8');
-        expect(source).toMatch(/root\.toggleClass\('is-pinned', !!file\);\s*this\.syncHost\(\);/);
+        expect(source).toMatch(/root\.hidden = false;\s*this\.syncHost\(\);/);
         expect(source).toMatch(/root\.classList\.toggle\('is-right', this\.right\);\s*this\.syncHost\(\);/);
         expect(source).toMatch(/this\.root\.hidden = true;\s*this\.syncHost\(\);/);
+    });
+});
+
+describe('Pinned scene exchange', () => {
+    it('outlines the painted arc without the extra pointer target at a spoke', () => {
+        const { view, panel } = mountPanel();
+        try {
+            const file = { path: '887.md' } as TFile;
+            vi.spyOn(readingPane, 'visibleCompanion').mockReturnValue({ leaf: view.leaf, file, pinned: false });
+            const attrs = new Map([['d', 'arc Z pointer'], ['data-ert-painted-d', 'arc']]);
+            const path = { getAttribute: (name: string) => attrs.get(name) };
+            const outline = { classList: { add: vi.fn() }, setAttribute: vi.fn(), removeAttribute: vi.fn() };
+            const layer = { appendChild: vi.fn(), replaceChildren: vi.fn() };
+            const svg = { querySelector: () => layer, ownerDocument: { win: { createSvg: () => outline } } };
+            let covered = false;
+            const group = { querySelector: () => path, getAttribute: (name: string) => name === 'display' && covered ? 'none' : null };
+            Object.assign(panel, { svg, groups: new Map([[file.path, [group]]]) });
+            let sync = () => {};
+            vi.stubGlobal('MutationObserver', class {
+                constructor(callback: () => void) { sync = callback; }
+                observe() {}
+                disconnect() {}
+            });
+            view.sceneDetails.mark();
+            expect(outline.setAttribute).toHaveBeenLastCalledWith('d', 'arc');
+            attrs.set('display', 'none');
+            sync();
+            expect(outline.setAttribute).toHaveBeenLastCalledWith('display', 'none');
+            attrs.delete('display');
+            covered = true;
+            sync();
+            expect(outline.setAttribute).toHaveBeenLastCalledWith('display', 'none');
+            covered = false;
+            attrs.delete('data-ert-painted-d');
+            attrs.set('d', 'resting arc');
+            sync();
+            expect(outline.removeAttribute).toHaveBeenCalledWith('display');
+            expect(outline.setAttribute).toHaveBeenLastCalledWith('d', 'resting arc');
+        } finally {
+            view.unload();
+            vi.restoreAllMocks();
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it.each(['success', 'failure', 'repinned'])('follows the editor before openFile settles (%s)', async result => {
+        const { view, panel } = mountPanel();
+        try {
+            const reference = { path: '679.md' } as TFile;
+            const previous = { path: '696.md' } as TFile;
+            const other = { path: '680.md' } as TFile;
+            const editor = Object.assign(Object.create(MarkdownView.prototype) as MarkdownView, { file: previous });
+            const leaf = { view: editor } as WorkspaceLeaf;
+            let paint = () => {};
+            const win = { requestAnimationFrame: (fn: () => void) => { paint = fn; return 1; }, cancelAnimationFrame: vi.fn() };
+            Object.assign(panel.root!, { ownerDocument: { win } });
+            Object.assign(panel, { pinned: reference, isScene: () => true });
+            vi.spyOn(view.sceneDetails, 'refresh').mockImplementation(() => {});
+            vi.spyOn(view.sceneDetails, 'mark').mockImplementation(() => {});
+            vi.spyOn(readingPane, 'visibleCompanion').mockReturnValue({ leaf, file: previous, pinned: false });
+            let finish!: () => void;
+            const pending = new Promise<void>(resolve => { finish = resolve; });
+            vi.spyOn(readingPane, 'exchangeCompanion').mockImplementation(async () => {
+                await pending;
+                return result === 'success' ? { file: previous, state: {} } : undefined;
+            });
+            // SAFE: exercise the same handler as the swap button without an Obsidian window.
+            const swapping = (view.sceneDetails as unknown as { swap(): Promise<void> }).swap();
+            await Promise.resolve();
+            expect(panel.pinned).toBe(reference);
+            editor.file = reference;
+            paint();
+            expect(panel.pinned).toBe(previous);
+            if (result === 'repinned') panel.pinned = other;
+            finish();
+            await swapping;
+            expect(panel.pinned).toBe(result === 'success' ? previous : result === 'failure' ? reference : other);
+            expect(win.cancelAnimationFrame).toHaveBeenCalledWith(1);
+        } finally {
+            view.unload();
+            vi.restoreAllMocks();
+            vi.unstubAllGlobals();
+        }
     });
 });
 
@@ -160,5 +270,20 @@ describe('The header button after a finger tap', () => {
 
     it('still pins the first scene with a mouse, whose hover ends before it reaches the button', () => {
         expect(pressButton('mouse', false)).toBe('Book/1 Warning.md');
+    });
+});
+
+describe('Scene Details beside a timeline in another mode', () => {
+    it('steps through Progress in story order when Chronologue was chosen last', () => {
+        const { view, panel } = mountPanel();
+        try {
+            view.currentMode = 'progress';
+            view.plugin.settings.currentMode = 'chronologue';
+            view.sceneData = [
+                { itemType: 'Scene', title: '1 Later', path: '1.md', date: '', actNumber: 1, when: new Date(2026, 4, 1) },
+                { itemType: 'Scene', title: '2 Earlier', path: '2.md', date: '', actNumber: 1, when: new Date(2026, 0, 1) },
+            ];
+            expect((panel as unknown as { ordered(): string[] }).ordered()).toEqual(['1.md', '2.md']); // SAFE: the order the panel's arrows step through
+        } finally { view.unload(); vi.unstubAllGlobals(); }
     });
 });

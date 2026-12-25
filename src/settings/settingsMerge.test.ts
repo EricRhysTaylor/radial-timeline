@@ -56,6 +56,43 @@ describe('two computers’ changes to one settings file', () => {
             .toEqual({ books: [book('1', 'One, here'), book('2', 'Two')] });
     });
 
+    describe('each computer gave a different book the same folder', () => {
+        const at = (one: string, two: string) => ({ books: [book('1', 'One', { sourceFolder: one }), book('2', 'Two', { sourceFolder: two })] });
+        const base = at('One', 'Two');
+
+        it('the arriving book keeps the folder, and the book changed here goes back to its folder in the arriving file', () => {
+            expect(mergeSettings(base, at('Third', 'Two'), at('One', 'Third'))).toEqual(at('One', 'Third'));
+            expect(mergeSettings(null, at('Third', 'Two'), at('One', 'Third'))).toEqual(at('One', 'Third'));
+        });
+
+        it('also when one folder is inside the other', () => {
+            expect(mergeSettings(base, at('Saga/Part one', 'Two'), at('One', 'Saga'))).toEqual(at('One', 'Saga'));
+            expect(mergeSettings(base, at('Saga', 'Two'), at('One', 'Saga/Part one'))).toEqual(at('One', 'Saga/Part one'));
+        });
+
+        it('keeps this computer’s other changes to that book', () => {
+            const ours = { books: [book('1', 'One, renamed here', { sourceFolder: 'Third' }), base.books[1]] };
+            expect(mergeSettings(base, ours, at('One', 'Third')))
+                .toEqual({ books: [book('1', 'One, renamed here', { sourceFolder: 'One' }), book('2', 'Two', { sourceFolder: 'Third' })] });
+        });
+
+        it('a book added here, which the arriving file lacks, is left with no folder', () => {
+            const added = book('3', 'Added here', { sourceFolder: 'Third' });
+            expect(mergeSettings(base, { books: [...base.books, added] }, at('One', 'Third')))
+                .toEqual({ books: [...at('One', 'Third').books, { ...added, sourceFolder: '' }] });
+        });
+
+        it('undoes a second folder change here that the first one’s return runs into', () => {
+            // Here, One moved to Third and Two took One's old folder. There, Two moved to Third.
+            expect(mergeSettings(base, at('Third', 'One'), at('One', 'Third'))).toEqual(at('One', 'Third'));
+        });
+
+        it('leaves two folders that never meet, and two books that already shared one in a file', () => {
+            expect(mergeSettings(base, at('Third', 'Two'), at('One', 'Fourth'))).toEqual(at('Third', 'Fourth'));
+            expect(mergeSettings(at('Same', 'Same'), { ...at('Same', 'Same'), x: 1 }, at('Same', 'Same'))).toEqual({ ...at('Same', 'Same'), x: 1 });
+        });
+    });
+
     it('never mixes two connections or two providers’ models', () => {
         const connection = (connectionId: string, lastSyncedPayloadHash: string) => ({ communityShare: { connection: { connectionId, lastSyncedPayloadHash } } });
         expect(mergeSettings(connection('old', 'h0'), connection('new', ''), connection('old', 'h1'))).toEqual(connection('new', ''));

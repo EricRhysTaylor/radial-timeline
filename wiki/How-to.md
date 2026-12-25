@@ -91,7 +91,7 @@ Drag a scene on Chronologue’s outer All Scenes ring, then review its new date 
 
 ## Manage Subplots in Bulk
 
-Need to rename or delete a subplot across dozens of scenes? Use the **[Subplot manager](Commands#manage-subplots)** command (command palette → "Radial timeline: Subplot manager"). The panel lets you:
+Need to rename or delete a subplot across dozens of scenes? Use the **[Subplot manager](Commands#manage-subplots)** command (command palette → "Radial Timeline: Subplot manager"). The panel lets you:
 
 * Rename a subplot and automatically update the frontmatter of every scene using it.
 * Delete a subplot and strip the tag from all scenes in one action.
@@ -120,7 +120,7 @@ Comments and callouts are left out of PDF and Word exports by default, so they s
 <p align="center"><img src="images/ui-search-results.png" alt="Search results with highlighted scene numbers on the timeline" width="500"></p>
 <p align="center"><sub>Search — matching scenes highlighted in yellow across all subplot rings</sub></p>
 
-Open **Radial timeline: Timeline search**, choose **Search options**, and press **Enter** to search.
+Open **Radial Timeline: Timeline search**, choose **Search options**, and press **Enter** to search.
 
 *   **Timeline fields** searches scene titles, synopses, characters, subplots, durations, dates, planetary-time text, and custom properties enabled in hover metadata.
 *   **Scene body** searches the prose. Open a matching scene to see the matching passages highlighted in the editor.

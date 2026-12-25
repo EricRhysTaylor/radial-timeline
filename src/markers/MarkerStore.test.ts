@@ -224,6 +224,28 @@ describe('linked sketch recovery', () => {
         expect(f.process).not.toHaveBeenCalled();
     });
 
+    it('clears the retry when another device links the marker to a different scene', async () => {
+        const f = fixture([[path, JSON.stringify(marker)]]);
+        f.process.mockRejectedValueOnce(new Error('disk full'));
+        await f.store.createLinkedSketch(marker, async () => sceneId);
+        f.files.set(path, JSON.stringify({ ...marker, linkedSceneId: 'another_scene' }));
+        f.handlers.get('modify')!(f.fileFor(path));
+        await vi.waitFor(() => expect(f.store.list()[0]?.linkedSceneId).toBe('another_scene'));
+        expect(f.store.pendingSketchLink(marker.id)).toBeUndefined();
+        expect(f.storage.size).toBe(0);
+    });
+
+    it('clears the retry when the marker is deleted on another device', async () => {
+        const f = fixture([[path, JSON.stringify(marker)]]);
+        f.process.mockRejectedValueOnce(new Error('disk full'));
+        await f.store.createLinkedSketch(marker, async () => sceneId);
+        const file = f.fileFor(path);
+        f.files.delete(path);
+        f.handlers.get('delete')!(file);
+        await vi.waitFor(() => expect(f.store.pendingSketchLink(marker.id)).toBeUndefined());
+        expect(f.storage.size).toBe(0);
+    });
+
     it('attaches the sketch even when local recovery storage is unavailable', async () => {
         const f = fixture([[path, JSON.stringify(marker)]]);
         vi.spyOn(console, 'warn').mockImplementationOnce(() => undefined).mockImplementationOnce(() => undefined);

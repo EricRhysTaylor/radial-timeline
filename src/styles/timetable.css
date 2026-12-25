@@ -1520,9 +1520,9 @@
 }
 
 /* Optional story-focused presentation for native Canvas file nodes. */
-.ert-canvas-story-node:not(.is-editing) > [class~="canvas-node-container"] > [class~="canvas-node-content"],
-.ert-canvas-story-node:not(.is-editing) > [class~="canvas-node-content"] { visibility: hidden; }
-.ert-canvas-story-node [class~="canvas-node-label"],
+.ert-canvas-story-node:not(.is-editing) > .canvas-node-container > .canvas-node-content,
+.ert-canvas-story-node:not(.is-editing) > .canvas-node-content { visibility: hidden; }
+.ert-canvas-story-node .canvas-node-label,
 .ert-canvas-story-node.is-editing .ert-canvas-story-card { display: none; }
 .ert-canvas-story-card {
     border: 1px solid var(--background-modifier-border-hover);
@@ -1566,13 +1566,13 @@
 .ert-canvas-story-node:not(.is-selected) {
     box-shadow: 0 4px 14px color-mix(in srgb, var(--rt-legacy-black) 18%, transparent);
 }
-.ert-canvas-card-view [class~="canvas-display-path"],
-.ert-canvas-card-view [class~="canvas-arrow"] {
+.ert-canvas-card-view .canvas-display-path,
+.ert-canvas-card-view .canvas-arrow {
     stroke-linecap: round;
     stroke-linejoin: round;
 }
 
-.ert-canvas-card-view [class~="canvas-display-path"] {
+.ert-canvas-card-view .canvas-display-path {
     stroke-width: 1.5px;
 }
 

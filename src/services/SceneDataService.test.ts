@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { App } from 'obsidian';
 import { SceneDataService } from './SceneDataService';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
+import { getBookMetaStatus } from '../publishing/activeBookNotes';
+import type RadialTimelinePlugin from '../main';
 
 describe('SceneDataService beat ingest', () => {
     it('loads legacy Description as canonical Purpose without carrying Description internally', async () => {
@@ -62,6 +64,18 @@ describe('SceneDataService beat ingest', () => {
     });
 });
 
+it.each(['previousSceneAnalysis', 'currentSceneAnalysis', 'nextSceneAnalysis'] as const)('the timeline never shows the author\'s words in %s as Pulse, once they mapped that name', async name => {
+    const analysis = { previousSceneAnalysis: ['1 A / Old'], currentSceneAnalysis: ['1 B / Tighten'], nextSceneAnalysis: ['2 A / Good'] };
+    const app = {
+        vault: { getMarkdownFiles: () => [makeFile('Story/1 Opening.md')], getAbstractFileByPath: () => null },
+        metadataCache: { getFileCache: () => ({ frontmatter: { Class: 'Scene', ...analysis, [name]: 'Redo by Friday' } }) },
+    } as unknown as App;
+    const read = async (frontmatterMappings: Record<string, string>) =>
+        (await new SceneDataService(app, { ...DEFAULT_SETTINGS, sourcePath: 'Story', enableCustomMetadataMapping: true, frontmatterMappings }).getSceneData()).find(item => item.itemType === 'Scene');
+    expect(await read({ [name]: 'Pulse Update' })).toMatchObject({ ...Object.fromEntries(Object.entries(analysis).map(([key, [line]]) => [key, line])), [name]: undefined });
+    expect((await read({}))?.[name]).toBe('Redo by Friday');
+});
+
 describe('SceneDataService numeric YAML When', () => {
     it('treats an unquoted YAML year number as date-only, not a clock time', async () => {
         const sceneFile = makeFile('Story/1 Opening.md');
@@ -96,5 +110,19 @@ describe('SceneDataService numeric YAML When', () => {
         expect(backdrop?.when).toBeInstanceOf(Date);
         expect(Number.isNaN(backdrop?.when?.getTime())).toBe(false);
         expect(backdrop?.whenHasClock).toBe(false);
+    });
+});
+
+describe('SceneDataService Book Details', () => {
+    it.each([[['Story/A.md', 'Story/B.md']], [['Story/B.md', 'Story/A.md']]])('uses the first note by path, as Publish does (%s)', async paths => {
+        const app = {
+            vault: { getMarkdownFiles: () => paths.map(path => makeFile(path)) },
+            metadataCache: { getFileCache: (file: { path: string }) => ({ frontmatter: { Class: 'BookMeta', Book: { title: file.path } } }) },
+        } as unknown as App; // SAFE: the reader only lists the notes and reads their frontmatter
+        const settings = { ...DEFAULT_SETTINGS, sourcePath: 'Story' };
+        const { bookMeta } = await new SceneDataService(app, settings).getSceneDataWithBookMeta();
+        const publish = getBookMetaStatus({ app, settings } as unknown as RadialTimelinePlugin, 'Story'); // SAFE: as above
+        expect(bookMeta?.title).toBe('Story/A.md');
+        expect(bookMeta).toEqual(publish.bookMeta);
     });
 });

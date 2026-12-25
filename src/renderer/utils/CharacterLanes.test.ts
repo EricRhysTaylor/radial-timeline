@@ -98,11 +98,10 @@ describe('collectCharacterLaneEntries', () => {
 
 describe('characterLanesActive', () => {
     it('applies only in Narrative mode, once turned on', () => {
-        expect(characterLanesActive({ currentMode: 'narrative', showCharacterLanes: true })).toBe(true);
-        expect(characterLanesActive({ showCharacterLanes: true })).toBe(true);
-        expect(characterLanesActive({ currentMode: 'chronologue', showCharacterLanes: true })).toBe(false);
-        expect(characterLanesActive({ currentMode: 'progress', showCharacterLanes: true })).toBe(false);
-        expect(characterLanesActive({ currentMode: 'narrative' })).toBe(false);
+        expect(characterLanesActive('narrative', { showCharacterLanes: true })).toBe(true);
+        expect(characterLanesActive('chronologue', { showCharacterLanes: true })).toBe(false);
+        expect(characterLanesActive('progress', { showCharacterLanes: true })).toBe(false);
+        expect(characterLanesActive('narrative', {})).toBe(false);
     });
 });
 

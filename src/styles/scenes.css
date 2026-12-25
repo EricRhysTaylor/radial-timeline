@@ -14,14 +14,6 @@
   fill: var(--text-faint);
 }
 
-.radial-timeline-svg.ert-scene-spotlight .rt-storybeat-title.rt-selected,
-.radial-timeline-container .rt-storybeat-title:hover,
-.radial-timeline-container .rt-scene-group.beats:hover .rt-storybeat-title,
-.rt-scene-group.rt-gossamer-hover .rt-storybeat-title,
-.radial-timeline-svg[data-gossamer-mode="true"] .rt-scene-group:is(.beats, [data-item-type="Beat"]):hover .rt-storybeat-title {
-  fill: var(--rt-color-empty);
-}
-
 .radial-timeline-container .ert-chapter-marker {
   cursor: default;
   pointer-events: auto;
@@ -37,7 +29,7 @@
 
 .radial-timeline-container .ert-chapter-marker-label {
   fill: var(--rt-color-empty);
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 800;
   letter-spacing: 0;
   pointer-events: none;
@@ -64,9 +56,15 @@
 }
 
 /* A crowded wheel hides most numbers at rest (DenseNumbers.ts). A scene that is
-   open, found or pointed at shows its number; so does one picked in Shift view (timeline.css). */
+   open, found, pointed at, picked in Shift or missing a date keeps its badge. */
+.ert-spaced-number > :not(.rt-scene-is-open, .rt-search-result, .rt-selected, .rt-shift-active, .rt-missing-when),
 .ert-number-thinned:not(.rt-scene-is-open, .rt-search-result, .rt-selected) {
   display: var(--ert-thinned-number-display, none);
+}
+
+/* The hover lens (SceneLens.ts) makes room for its scenes' numbers. */
+.ert-number-in-lens {
+  --ert-thinned-number-display: inline;
 }
 
 /* Each scene on a thinned ring keeps a mark in its square's colour. */
@@ -159,9 +157,6 @@
 }
 
 /* A plain grade has white text and a fitted border. Selection supplies its own stroke. */
-.rt-number-text:is(.rt-grade-A, .rt-grade-B, .rt-grade-C):where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected)) {
-  fill: var(--rt-color-empty);
-}
 
 .rt-number-square:is(.rt-grade-A, .rt-grade-B, .rt-grade-C):where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected, .rt-selected)) {
   stroke: var(--rt-number-grade-border);
@@ -197,6 +192,7 @@
   font-weight: bold;
 }
 
+.rt-number-text:is(.rt-grade-A, .rt-grade-B, .rt-grade-C):where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected)),
 .rt-number-text.rt-non-selected,
 .rt-number-text.rt-scene-is-open,
 .rt-number-text.rt-scene-is-open.rt-selected,
@@ -256,12 +252,6 @@
   fill: color-mix(in srgb, var(--flag-color), var(--rt-legacy-black) 25%);
 }
 
-/* Comparison modes and scene hover hide the whole flag. */
-.radial-timeline-svg:is([data-mode="progress"], [data-gossamer-mode="true"],
-    [data-shift-mode="active"], [data-shift-mode="alien"], [data-runtime-view="true"], .scene-hover) .rt-subplot-dominance-flag {
-  display: none;
-}
-
 /* A Timetable lens or coloring ([data-timetable-overlay]): the scenes it lights
    stand out and the rest of the wheel recedes, as in Chronologue's Shift mode.
    The overlay pass marks each receding element with its role
@@ -307,17 +297,9 @@ svg[data-timetable-overlay]:not([data-mode="gossamer"]) :is([data-timetable-rece
 }
 
 /* Open author queries use a bubble or, in a narrow cell, a dot. */
-.radial-timeline-svg[data-mode="chronologue"][data-shift-mode] .rt-query-mark {
-  display: none;
-}
-
 .rt-query-icon {
   color: var(--rt-legacy-black);
   overflow: visible;
-}
-
-.rt-query-icon > path:first-child, .rt-query-dot {
-  fill: var(--rt-color-empty);
 }
 
 .rt-query-dot {
@@ -1084,7 +1066,8 @@ a.ert-pending-source:hover {
 .ert-reference-pin {
   fill: var(--text-normal);
   stroke: var(--background-primary);
-  stroke-width: 1.25px;
+  stroke-width: 3px;
+  stroke-linejoin: round;
   paint-order: stroke fill;
 }
 .radial-timeline-container[data-ert-preview="pinned"] .rt-scene-group:hover .rt-scene-title,
@@ -1107,6 +1090,9 @@ a.ert-pending-source:hover {
   vector-effect: non-scaling-stroke;
   stroke-width: 1px;
   stroke-linejoin: round;
+}
+.ert-scene-expansion-outline > .ert-lens-borders {
+  stroke-opacity: 0.52;
 }
 .radial-timeline-svg .ert-scene-companion {
   stroke-width: 2px;
@@ -1152,7 +1138,13 @@ a.ert-pending-source:hover {
 .radial-timeline-svg[data-shift-mode] .ert-scene-expansion-outline {
   display: none;
 }
-/* The hovered backdrop's name stays white on its coloured band. */
+/* Use the same light ink for highlighted titles and query symbols. */
+.radial-timeline-svg.ert-scene-spotlight .rt-storybeat-title.rt-selected,
+.radial-timeline-container .rt-storybeat-title:hover,
+.radial-timeline-container .rt-scene-group.beats:hover .rt-storybeat-title,
+.rt-scene-group.rt-gossamer-hover .rt-storybeat-title,
+.radial-timeline-svg[data-gossamer-mode="true"] .rt-scene-group:is(.beats, [data-item-type="Beat"]):hover .rt-storybeat-title,
+.rt-query-icon > path:first-child, .rt-query-dot,
 .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-scene-group[data-item-type="Backdrop"]:hover .rt-backdrop-label {
   fill: var(--rt-color-empty);
 }
@@ -1179,7 +1171,7 @@ a.ert-pending-source:hover {
   stroke: var(--rt-color-search-bright);
   stroke-width: calc(2px * var(--rt-number-square-scale, 1));
 }
-.radial-timeline-svg[data-search-active="true"]:not([data-shift-mode="active"], [data-shift-mode="alien"], .scene-hover, .rt-dragging-outer, .rt-dragging-subplot, .ert-has-reference-selection, [data-timetable-overlay]) :is(.rt-number-square, .rt-number-text):not(.rt-search-result) {
+.radial-timeline-svg[data-search-active="true"]:not([data-shift-mode="active"], [data-shift-mode="alien"], .scene-hover, .rt-dragging-outer, .rt-dragging-subplot, .ert-has-reference-selection, [data-timetable-overlay]) :is(.rt-number-square, .rt-number-text):not(.rt-search-result, .ert-hover-focus > *, .ert-number-in-lens > *) {
   opacity: 0.3;
 }
 
@@ -1247,4 +1239,135 @@ a.ert-pending-source:hover {
 }
 .ert-modal--pulse-passages progress {
     width: 100%;
+}
+
+/* A dense wheel paints one muted layer beneath the visible badges. */
+.ert-hover-hidden {
+  display: none;
+}
+.radial-timeline-svg.ert-shaded-wheel .ert-hover-spoke {
+  stroke: var(--ert-color-white);
+  opacity: 0.35;
+}
+.ert-hover-marks {
+  opacity: 0.25;
+}
+.ert-preview-muted:not(.ert-number-in-lens, .ert-hover-focus) {
+  opacity: 0.13;
+}
+.radial-timeline-svg.ert-shaded-wheel[data-ert-density] .ert-quiet-number[data-outer-ring="true"]:is(.ert-hover-badge, .ert-number-in-lens, .ert-hover-focus) {
+  translate: none;
+}
+.radial-timeline-svg.ert-shaded-wheel[data-ert-density] .ert-quiet-number:is(.ert-hover-badge, .ert-number-in-lens):not(.ert-hover-focus) > rect {
+  fill: var(--background-modifier-border);
+  stroke: none;
+}
+.radial-timeline-svg.ert-shaded-wheel[data-ert-density] .ert-quiet-number:is(.ert-hover-badge, .ert-number-in-lens):not(.ert-hover-focus) > text {
+  fill: var(--text-muted);
+}
+.radial-timeline-svg .ert-hover-neighbor[data-ert-detail] {
+  --ert-scene-title-fill: var(--text-muted);
+}
+.radial-timeline-svg .ert-hover-neighbor[data-ert-detail] > path:not([fill="none"]) {
+  fill: var(--background-secondary);
+  stroke: var(--background-modifier-border);
+}
+.radial-timeline-svg .ert-hover-bold {
+  font-weight: var(--font-bold);
+}
+.radial-timeline-svg[data-mode="chronologue"] .ert-quiet-title[data-ert-preview-side="lens"]:not(.ert-hover-title) {
+  --ert-scene-title-fill: var(--text-muted);
+}
+
+/* Dense wheel sections retain all hit areas and title paths. */
+.radial-timeline-svg .rt-scene-title-use.ert-quiet-title:not(.rt-search-result, [data-ert-preview-side="lens"], .rt-shift-active),
+.rt-scene-group[data-ert-detail]:not([data-ert-preview-side="lens"]) .rt-scene-title:not(.rt-selected, .rt-search-result, .rt-shift-active) {
+  visibility: hidden;
+}
+
+.rt-scene-group[data-ert-detail="compact"] .rt-scene-path {
+  --ert-scene-line-opacity: var(--ert-compact-edge, 0.22);
+}
+
+.radial-timeline-container .rt-scene-group[data-ert-detail="overview"]:not([data-ert-preview-side="lens"]) .rt-scene-path:not(.rt-selected, .rt-search-result, .rt-scene-is-open, .rt-shift-locked) {
+  stroke: none;
+
+  /* The same overview paths can carry a missing-date warning at rest. */
+  &.ert-undated-slice:where(.radial-timeline-svg:not(.scene-hover, .ert-scene-spotlight, [data-search-active="true"], [data-shift-mode]) *) {
+    fill: var(--rt-color-due);
+  }
+}
+
+/* A light dash keeps adjacent undated scenes countable, even on a red subplot. */
+.radial-timeline-svg:not(.scene-hover, .ert-scene-spotlight, [data-search-active="true"], [data-shift-mode]) .ert-scene-marks:not(.ert-hover-marks) .ert-undated-slice {
+  fill: var(--ert-color-white);
+}
+
+.radial-timeline-svg:not(.scene-hover, .ert-scene-spotlight, [data-shift-mode], [data-runtime-view="true"]) .rt-subplot-ring-label-text.ert-readable-ring:not(.rt-non-selected) {
+  font-size: calc(var(--rt-subplot-font-size) * 0.78);
+  fill: var(--ert-ring-ink);
+}
+
+/* Keep the original character targets, including the character key's detailed view. */
+.ert-lane-runs {
+  fill: var(--ert-character-lane-color);
+  pointer-events: none;
+}
+
+.radial-timeline-svg:not(.scene-hover, .ert-scene-spotlight, .ert-show-lane-names, [data-runtime-view="true"]) .ert-character-lanes:not(.ert-hover-lanes) .ert-character-lane:not(.rt-non-selected) .ert-lane-detail:not(:hover) {
+  fill: transparent;
+}
+
+.ert-density-rail {
+  fill: var(--background-secondary);
+  pointer-events: none;
+}
+
+.radial-timeline-svg[data-ert-density="overview"]:not(.scene-hover, .ert-scene-spotlight, [data-search-active="true"], [data-shift-mode], .rt-dragging-outer, .rt-dragging-subplot) .ert-quiet-number[data-outer-ring="true"] {
+  translate: var(--ert-rail-x, 0px) var(--ert-rail-y, 0px);
+}
+
+.radial-timeline-svg[data-ert-density] .ert-quiet-number:not(.ert-number-in-lens) .rt-number-text:not(.rt-scene-is-open, .rt-search-result, .rt-missing-when, .rt-selected, .rt-non-selected, .rt-shift-active) {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  stroke: none;
+  fill: var(--text-normal);
+}
+
+.radial-timeline-svg[data-ert-density] .ert-quiet-number:not(.ert-number-in-lens) .rt-number-square:not(.rt-scene-is-open, .rt-search-result, .rt-missing-when, .rt-selected, .rt-non-selected, .rt-shift-active) {
+  fill: var(--background-primary);
+  stroke: var(--background-modifier-border);
+  stroke-width: 1.5px;
+  rx: 5px;
+}
+
+/* Keep the major dates and exceptional durations visible in dense Shift.
+   The gap symbols use their own radius, clear of the number badges. */
+.radial-timeline-svg[data-shift-mode="active"][data-ert-density="overview"] {
+  --ert-duration-width: 0px;
+}
+
+.radial-timeline-svg[data-shift-mode="active"] .ert-shift-gap {
+  transform-origin: 0 0;
+  transform: scale(var(--ert-shift-gap-scale));
+  font-size: 16px;
+  stroke: none;
+}
+
+/* Hide flags, queries and secondary marks where the current view takes their place. */
+.radial-timeline-svg:is([data-mode="progress"], [data-gossamer-mode="true"],
+    [data-shift-mode="active"], [data-shift-mode="alien"], [data-runtime-view="true"], .scene-hover) .rt-subplot-dominance-flag,
+.radial-timeline-svg[data-mode="chronologue"][data-shift-mode] .rt-query-mark,
+.radial-timeline-svg:is(.scene-hover, .ert-scene-spotlight, .ert-show-lane-names, [data-runtime-view="true"]) .ert-lane-runs,
+.ert-character-lane.rt-non-selected .ert-lane-runs,
+.radial-timeline-svg:is(.scene-hover, .ert-scene-spotlight, [data-search-active="true"], [data-shift-mode], .rt-dragging-outer, .rt-dragging-subplot) .ert-density-rail,
+.ert-quiet-mark:not(.ert-mark-missing-when),
+.radial-timeline-svg[data-ert-density]:not([data-shift-mode], [data-search-active="true"]) .ert-inner-number:not(.ert-number-in-lens) :is(.rt-number-square, .rt-number-text):not(.rt-scene-is-open, .rt-search-result, .rt-missing-when, .rt-selected, .rt-shift-active),
+.radial-timeline-svg[data-shift-mode="active"] .ert-shift-gap-hidden,
+.radial-timeline-svg[data-chronologue-mode="true"][data-ert-density="overview"]:not([data-shift-mode="alien"]) .rt-chronological-tick-minor {
+  display: none;
+}
+
+.radial-timeline-svg[data-ert-density="overview"]:not([data-shift-mode="alien"]) :is(.rt-chronologue-duration-ticks, .rt-runtime-arcs) .rt-duration-arc:not(.rt-duration-arc-overlap, .rt-duration-arc-unparseable) {
+  stroke-width: var(--ert-duration-width, 3px);
 }

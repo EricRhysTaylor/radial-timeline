@@ -648,6 +648,15 @@ export class GossamerProcessingModal extends ErtModal {
     }
 
     /**
+     * Say why the run ended. A step that already showed this reason, such as a
+     * refused or failed AI call, is not repeated.
+     */
+    public addRunFailure(error: string): void {
+        if (this.errorMessages.includes(error.trim())) return;
+        this.addError(t('gossamer.notices.processingFailed', { error }));
+    }
+
+    /**
      * Append a clickable link to the run's log file inside the error zone so
      * the user can open it with one click, copy the full payload, and send it
      * along with a bug report. Only shown when an error has already been

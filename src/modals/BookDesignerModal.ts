@@ -282,6 +282,7 @@ export class BookDesignerModal extends Modal {
     private busy = false;
     private closed = false;
     private preview!: HTMLElement;
+    private wheelObserver?: ResizeObserver;
     private footer!: HTMLElement;
     private expected = '';
 
@@ -319,6 +320,7 @@ export class BookDesignerModal extends Modal {
     }
     onClose(): void {
         this.closed = true;
+        this.wheelObserver?.disconnect();
         // The batch finishes after the window closes (create); say so, so nobody starts a second one meanwhile.
         if (this.busy) new Notice(copy('stillCreating'));
         this.contentEl.empty();
@@ -640,11 +642,12 @@ export class BookDesignerModal extends Modal {
     private paint(plan = this.snapshot()) {
         const d = this.draft;
         this.expected = plan.signature;
+        this.wheelObserver?.disconnect();
         this.preview.empty();
         const top = line(this.preview,copy('preview'));
         if (d.assignments.length) button(top,copy('reset'),() => { d.assignments = []; this.render(); },'rotate-ccw');
         else top.createSpan({text:copy('auto')});
-        drawBuilderWheel(this.preview.createDiv({cls:'ert-builder-wheel'}),d,plan.rows,plan.beats.map((name,i) => ({ name, prefix:plan.prefixes[i] })),
+        this.wheelObserver = drawBuilderWheel(this.preview.createDiv({cls:'ert-builder-wheel'}),d,plan.rows,plan.beats.map((name,i) => ({ name, prefix:plan.prefixes[i] })),
             plan.chapters,
             index => { this.editing = undefined; this.editingChapter = index; this.paint(); },
             starts => { d.chapterStarts = starts; this.paint(); },

@@ -3,6 +3,7 @@ import { SceneInteractionManager } from '../interactions/SceneInteractionManager
 import { openSceneNote } from '../interactions/openSceneNote';
 import { setupSceneContextMenu } from '../interactions/SceneContextMenu';
 import { linkSceneHoverToTimetable } from '../interactions/TimetableLink';
+import { HoverLeave } from '../interactions/hoverLeave';
 import { isSubplotDragActive, wasRecentlyHandledBySubplotDrag } from '../interactions/SubplotRingDragController';
 import { clearOnTapAway, firstTapShowsScene, isPen, isTouch, leavesSynopsisUp } from '../interactions/touchTap';
 import type { RadialTimelineView } from '../TimeLineView';
@@ -25,10 +26,19 @@ export function setupMainPlotMode(view: RadialTimelineView, svg: SVGSVGElement):
     linkSceneHoverToTimetable(view, svg);
 
     let currentGroup: Element | null = null;
+    manager.onHoverResolved = group => { currentGroup = group; };
     let rafId: number | null = null;
     let suspendHoverUntilPointerMove = false;
 
+    // Removing scene-hover shows the subplot labels again.
+    const hoverLeave = new HoverLeave(svg, () => {
+        svg.classList.remove('scene-hover');
+        clearSelection();
+    });
+    manager.onHoverMiss = () => hoverLeave.from(null);
+    view.renderScope.register(() => hoverLeave.cancel());
     const clearSelection = () => {
+        hoverLeave.cancel();
         manager.onSceneLeave();
         currentGroup = null;
     };
@@ -51,6 +61,7 @@ export function setupMainPlotMode(view: RadialTimelineView, svg: SVGSVGElement):
         if (suspendHoverUntilPointerMove || isSubplotDragActive()) return;
 
         const g = (e.target as Element).closest('.rt-scene-group[data-item-type="Scene"]');
+        if (g) hoverLeave.cancel();
         if (!g || g === currentGroup) return;
         
         const sid = getSceneIdFromGroup(g);
@@ -58,12 +69,7 @@ export function setupMainPlotMode(view: RadialTimelineView, svg: SVGSVGElement):
         
         // From rest, first drop any marks another view left on the wheel.
         if (!currentGroup) clearSelection();
-        
-        // Add scene-hover class to hide subplot labels during hover
-        svg.classList.add('scene-hover');
-        
-        currentGroup = g;
-        
+
         // Use manager for hover interactions (handles title expansion and styling)
         // Pass mouse event to position synopsis immediately and prevent flicker
         manager.onSceneHover(g, sid, e);
@@ -78,10 +84,7 @@ export function setupMainPlotMode(view: RadialTimelineView, svg: SVGSVGElement):
         if (currentGroup && toEl && svg.contains(toEl) && (currentGroup.contains(toEl)
             || (!isSubplotDragActive() && toEl.closest('.rt-scene-group[data-item-type="Scene"]')))) return;
         
-        // Remove scene-hover class to show subplot labels again
-        svg.classList.remove('scene-hover');
-        
-        clearSelection();
+        hoverLeave.from(toEl);
     });
 
     view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointermove', (e: PointerEvent) => {

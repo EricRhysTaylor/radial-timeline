@@ -26,7 +26,7 @@ export async function bookRingColors(plugin: RadialTimelinePlugin, book: BookPro
     return computeCacheableValues(
         plugin as unknown as PluginRendererFacade, // SAFE: the plugin satisfies the renderer facade at runtime; the structural type is narrower than the class
         scenes.map(scene => ({ ...scene, bookId: book.id, bookIndex: 0 })),
-        { ownSubplotColors: bookOwnSubplotColors(book) },
+        { viewMode: 'narrative', ownSubplotColors: bookOwnSubplotColors(book) }, // Every mode has the same colors.
     ).subplotColors;
 }
 

@@ -1319,7 +1319,7 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
         return;
       }
       const errorMsg = (e as Error)?.message || t('ui.gossamerCommands.unknownError');
-      modal.addError(t('gossamer.notices.processingFailed', { error: errorMsg }));
+      modal.addRunFailure(errorMsg);
       modal.completeProcessing(false, t('ui.gossamerCommands.processingFailed'));
       new Notice(t('gossamer.notices.aiAnalysisFailed', { error: errorMsg }));
       console.error('[Gossamer AI]', sanitizeLogPayload(e).sanitized);

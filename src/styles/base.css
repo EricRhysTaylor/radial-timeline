@@ -1057,7 +1057,8 @@ body.ert-modal-open .radial-timeline-container * {
 
 /* Muted cells lose the number outline and the Working pattern backing. */
 .rt-global-fade .rt-number-square:not(.rt-selected),
-.radial-timeline-svg[data-mode="progress"] .rt-scene-title.rt-non-selected {
+.radial-timeline-svg[data-mode="progress"] .rt-scene-title.rt-non-selected,
+.radial-timeline-svg.ert-shaded-wheel .ert-hover-neighbor[data-ert-detail] > text {
   stroke: none;
   stroke-width: 0;
 }

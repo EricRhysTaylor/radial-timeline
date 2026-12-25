@@ -176,7 +176,7 @@ export class AuthorProgressCampaignService {
 
         const attemptedAt = new Date().toISOString();
         campaign.lastCommunityUploadAttemptAt = attemptedAt;
-        campaign.lastCommunityUploadError = undefined;
+        // An earlier failure stays on record, and is retried, until a send gets through.
         await this.plugin.saveSettings();
 
         const current = this.renderService.getReport(campaign.id);

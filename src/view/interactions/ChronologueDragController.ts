@@ -530,7 +530,9 @@ export class ChronologueDragController {
 
         try {
             if (placement.keepFollowers && typeof followerUpdates === 'string') {
-                await modal.finishWithDismiss(followerUpdates, true);
+                await modal.finishWithDismiss(t('ui.chronologueDragController.notMoved', {
+                    error: followerUpdates, title: draggedScene.title || file.basename, // SAFE: filename identity again, same rule as the modal title
+                }), true);
                 return;
             }
             const pinned = placement.keepFollowers && Array.isArray(followerUpdates) ? followerUpdates : [];

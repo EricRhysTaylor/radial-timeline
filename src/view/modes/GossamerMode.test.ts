@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
+import { watchGossamerDensity } from '../interactions/GossamerDensity';
 import { setupGossamerMode } from './GossamerMode';
 
 vi.mock('../TimeLineView', () => ({ RadialTimelineView: class {} }));
@@ -38,6 +39,28 @@ function wheel() {
     const down = (target: unknown) => listeners.filter(one => one.type === 'pointerdown').forEach(one => one.run({ pointerType: 'touch', target }));
     return { beats, over, down, details: view.sceneDetails };
 }
+
+it('watches a Gossamer wheel once across both setup passes and releases both observers', () => {
+    const observe = vi.fn(), disconnect = vi.fn();
+    class Observer { observe = observe; disconnect = disconnect; }
+    vi.stubGlobal('MutationObserver', Observer);
+    const svg = {
+        dataset: {}, ownerDocument: { defaultView: { ResizeObserver: Observer } },
+        getAttribute: () => null, querySelector: () => null,
+    } as unknown as SVGSVGElement; // SAFE: no scene data, only the observer lifecycle
+    try {
+        const release = watchGossamerDensity(svg);
+        const second = watchGossamerDensity(svg);
+        expect(observe).toHaveBeenCalledTimes(2);
+        second();
+        release();
+        expect(disconnect).toHaveBeenCalledTimes(2);
+        watchGossamerDensity(svg)();
+        expect(disconnect).toHaveBeenCalledTimes(4);
+    } finally {
+        vi.unstubAllGlobals();
+    }
+});
 
 describe('Gossamer scores under a finger', () => {
     it('going from one score to the next takes the first one’s marks down', () => {

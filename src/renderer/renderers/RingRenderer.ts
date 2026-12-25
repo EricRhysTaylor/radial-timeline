@@ -7,6 +7,7 @@ import {
     type PluginRendererFacade,
     sceneKey
 } from '../../utils/sceneHelpers';
+import { sceneMoment } from '../../utils/timeZones';
 import { makeSceneId } from '../../utils/numberSquareHelpers';
 import {
     TEXTPATH_START_OFFSET_PX,
@@ -17,13 +18,13 @@ import {
 import { alignPositionsToOuterRing, computePositions, computeVoidSpans, type PositionInfo } from '../utils/SceneLayout';
 import { buildOuterRingSequence } from '../utils/OuterRingSequence';
 import { createSceneTitleInk } from '../utils/sceneTitleInk';
-import { getFillForScene, isPulseHeatmapOn } from '../utils/SceneFill';
+import { getFillForScene, sceneFillRules } from '../utils/SceneFill';
 import { toBeatRingLabel } from '../utils/LabelMetrics';
 import { estimateBeatLabelWidth } from '../utils/FontMetricsCache';
 import { sceneArcPath, renderVoidCellPath } from '../components/SceneArcs';
 import { buildTextPath, FLIPPED_TITLE_DY, isTitleFlipped } from '../components/SceneTitlePath';
 import { renderSceneGroup } from '../components/Scenes';
-import { shouldRenderStoryBeats, shouldShowAllScenesInOuterRing, usesSequenceAlignment } from '../modules/ModeRenderingHelpers';
+import { modeHasAllScenesOuterRing, shouldRenderStoryBeats, usesSequenceAlignment } from '../modules/ModeRenderingHelpers';
 import type { StageColorMap } from '../utils/Gossamer';
 import { timelineTextSizes } from '../../utils/readability';
 import type { OuterRingChapterBoundaryGeometry } from '../components/ChapterMarkers';
@@ -32,6 +33,8 @@ import { getMainPlotName } from '../../utils/mainPlot';
 
 export interface RingRenderContext {
     plugin: PluginRendererFacade;
+    /** The mode of the timeline being drawn. */
+    viewMode: string;
     document?: Document;
     compressedTime?: boolean;
     scenes: TimelineItem[];
@@ -84,7 +87,7 @@ export function renderRings(ctx: RingRenderContext): string {
     } = ctx;
 
     let svg = '';
-    const titleInk = createSceneTitleInk(ctx.document, plugin.settings.currentMode);
+    const titleInk = createSceneTitleInk(ctx.document, ctx.viewMode);
     // Keep the live title in its scene group for hover, clipping and updates.
     // A single SVG use paints that same title above the fixed subplot headlines.
     const renderTitle = (sceneId: string, pathId: string, text: string, fill: string, isOpen: boolean, flipped: boolean): string => {
@@ -100,12 +103,9 @@ export function renderRings(ctx: RingRenderContext): string {
     const NUM_RINGS = masterSubplotOrder.length;
     const beatTextRadius = ctx.beatTextRadius ?? BEAT_TEXT_RADIUS;
 
-    // Check if we need to force subplot fill colors
-    const currentMode = plugin.settings.currentMode || 'narrative';
-    const forceSubplotFillColors = currentMode === 'narrative' || currentMode === 'chronologue';
-    const pulseHeatmap = isPulseHeatmapOn(plugin.settings);
+    const fillRules = sceneFillRules(ctx.viewMode, plugin.settings);
     const isSagaScope = getTimelineScope(plugin.settings) === 'saga';
-    const isSequenceAlignment = usesSequenceAlignment(plugin);
+    const isSequenceAlignment = usesSequenceAlignment(ctx.viewMode, plugin);
 
     // Loop through Acts
     for (let act = 0; act < actsToRender; act++) {
@@ -143,7 +143,7 @@ export function renderRings(ctx: RingRenderContext): string {
             const isOuterRing = ringOffset === 0;
 
             // --- Outer Ring Special Handling ---
-            if (isOuterRing && shouldShowAllScenesInOuterRing(plugin)) {
+            if (isOuterRing && modeHasAllScenesOuterRing(ctx.viewMode)) {
                 const sequence = buildOuterRingSequence({
                     scenes,
                     segment: act,
@@ -151,7 +151,7 @@ export function renderRings(ctx: RingRenderContext): string {
                     sortByWhen,
                     forceChronological,
                     compressedTime: ctx.compressedTime,
-                    includeBeats: !isChronologueMode && shouldRenderStoryBeats(plugin),
+                    includeBeats: !isChronologueMode && shouldRenderStoryBeats(ctx.viewMode, plugin),
                     masterSubplotOrder,
                     dominantSubplots: plugin.settings.dominantSubplots,
                     innerR,
@@ -184,8 +184,9 @@ export function renderRings(ctx: RingRenderContext): string {
 
                     const effectiveOuterR = isBeatNote(scene) ? (outerR + 2) : outerR;
 
-                    // Capture beat angles for Gossamer
-                    if (isBeatNote(scene) && scene.title) {
+                    // Capture beat angles for Gossamer. A timeline in another mode has its own
+                    // rings, so it leaves the Gossamer timeline's angles alone.
+                    if (ctx.viewMode === 'gossamer' && isBeatNote(scene) && scene.title) {
                         const titleWithoutNumber = scene.title.replace(/^\s*\d+(?:\.\d+)?\s+/, '').trim();
                         const center = (sceneStartAngle + sceneEndAngle) / 2;
                         plugin._beatAngles?.set(titleWithoutNumber, center);
@@ -202,7 +203,7 @@ export function renderRings(ctx: RingRenderContext): string {
                     const textPathRadius = Math.max(innerR, outerR - titleInset);
                     const titleFlipped = isTitleFlipped(sceneStartAngle, sceneEndAngle);
 
-                    const color = getFillForScene(scene, PUBLISH_STAGE_COLORS, subplotColorFor, true, forceSubplotFillColors, false, pulseHeatmap);
+                    const color = getFillForScene(scene, PUBLISH_STAGE_COLORS, subplotColorFor, fillRules.completedBySubplot, fillRules.bySubplot, false, fillRules.pulseHeatmap);
                     const arcPathStr = sceneArcPath(innerR, effectiveOuterR, sceneStartAngle, sceneEndAngle);
                     const sceneUniqueKey = sceneKey(scene);
                     const sceneId = makeSceneId(act, ring, idx, true, true, sceneUniqueKey);
@@ -249,7 +250,7 @@ export function renderRings(ctx: RingRenderContext): string {
                     const plotStrokeAttr = (() => {
                         if (isBeatNote(scene)) {
                             // In Gossamer mode, use the same project stage color as the rest of the timeline.
-                            const isGossamerMode = currentMode === 'gossamer';
+                            const isGossamerMode = ctx.viewMode === 'gossamer';
                             if (isGossamerMode && ctx.maxStageColor) {
                                 return `stroke="${ctx.maxStageColor}" stroke-width="2"`;
                             }
@@ -278,7 +279,7 @@ export function renderRings(ctx: RingRenderContext): string {
                             <path id="${sceneId}"
                                   d="${arcPathStr}" 
                                   fill="${color}" 
-                                  ${plotStrokeAttr}
+                                  ${plotStrokeAttr}${isChronologueMode && sceneMoment(scene) === null ? ' data-undated="true"' : ''}
                                   class="${sceneClasses}"/>
                             ${!isBeatNote(scene) ? `
                             <path id="textPath-${act}-${ring}-outer-${idx}" 
@@ -321,7 +322,6 @@ export function renderRings(ctx: RingRenderContext): string {
             const currentScenes = subplot ? (scenesByActAndSubplot[act][subplot] || []) : [];
 
             if (currentScenes && currentScenes.length > 0) {
-                const isAllScenesMode = shouldShowAllScenesInOuterRing(plugin);
                 const effectiveScenes = currentScenes.filter(scene => !isBeatNote(scene));
 
                 // Sequence: each scene sits at its outer-ring angle, leaving real
@@ -347,10 +347,10 @@ export function renderRings(ctx: RingRenderContext): string {
                         scene,
                         PUBLISH_STAGE_COLORS,
                         subplotColorFor,
-                        isAllScenesMode,
-                        forceSubplotFillColors,
+                        fillRules.completedBySubplot,
+                        fillRules.bySubplot,
                         false,
-                        pulseHeatmap
+                        fillRules.pulseHeatmap
                     );
 
                     const arcPathStr = sceneArcPath(innerR, outerR, sceneStartAngle, sceneEndAngle);

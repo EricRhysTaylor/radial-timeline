@@ -6,7 +6,7 @@ Pulse analyzes each scene with its previous and next scenes, then saves grades a
 
 **Modes**: Progress mode (key `1`), Narrative mode (key `2`), Chronologue mode (key `3`)
 **Command**: `Scene pulse analysis (manuscript order)`, `Scene pulse analysis (subplot order)`
-**Settings**: [Settings → AI](Settings-AI) — enable **Enable AI LLM features** and choose a provider
+**Settings**: [Settings → AI](Settings-AI) — enable **Enable AI features** and choose a provider
 
 <p align="center"><img src="images/feature-pulse.png" alt="Pulse triplet output in scene hover metadata" width="720"></p>
 <p align="center"><sub>Pulse triplet output — previous, current, and next scene grades surfaced in hover</sub></p>

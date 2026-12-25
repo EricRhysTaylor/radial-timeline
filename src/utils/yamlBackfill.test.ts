@@ -252,6 +252,47 @@ describe('backfill keeps the author\'s YAML', () => {
         expect(result.updated).toBe(1);
     });
 
+    it.each([
+        ['alone', 'Review Update: Sam read it', 'Review Update: Sam read it\nPulse Update:\nAct:'],
+        ['beside a stamp', 'Review Update: Sam read it\nPulse Update: Dec 12, 2026, 9:00 AM by Claude Opus 5.6 API', 'Review Update: Sam read it\nPulse Update: Dec 12, 2026, 9:00 AM by Claude Opus 5.6 API\nAct:'],
+        ['beside an old flag', 'Review Update: Sam read it\nBeats Update: Yes', 'Review Update: Sam read it\nPulse Update: Yes\nAct:'],
+    ])('keeps the author\'s words under an old update name, %s, and still inserts', async (_where, fields, expected) => {
+        const { content, result } = await run(`---\nClass: Scene\n${fields}\n---\nBody`, { fieldsToInsert: { 'Pulse Update': '', Act: '' } });
+        expect(content).toBe(`---\nClass: Scene\n${expected}\n---\nBody`);
+        expect(result.failed).toBe(0);
+    });
+
+    it('leaves out only the field whose mapped name the note already uses for the author\'s words', async () => {
+        const { content, result } = await run('---\nClass: Scene\nReview Note: Sam read it\n---\nBody', {
+            fieldsToInsert: { 'Pulse Update': '', Act: '' }, mappings: { 'Review Note': 'Pulse Update' },
+        });
+        expect(content).toBe('---\nClass: Scene\nReview Note: Sam read it\nAct:\n---\nBody');
+        expect(result).toMatchObject({ updated: 1, failed: 0 });
+    });
+
+    it('adds a field under the author\'s name for it when its built-in name is another field in the note', async () => {
+        const mappings = { 'Pulse Update': 'Status', Progress: 'Pulse Update' };
+        const fieldsToInsert = { Status: '', 'Pulse Update': '', Act: '' };
+        const { content } = await run('---\nClass: Scene\nPulse Update: Draft\n---\nBody', { fieldsToInsert, mappings });
+        expect(content).toBe('---\nClass: Scene\nPulse Update: Draft\nProgress:\nAct:\n---\nBody');
+        expect((await run(content, { fieldsToInsert, mappings })).content).toBe(content);
+        // Each named after the other.
+        const swapped = await run('---\nClass: Scene\nPulse Update: Draft\n---\nBody', { fieldsToInsert, mappings: { 'Pulse Update': 'Status', Status: 'Pulse Update' } });
+        expect(swapped.content).toBe('---\nClass: Scene\nPulse Update: Draft\nStatus:\nAct:\n---\nBody');
+    });
+
+    it.each(['Review_Note', 'review-note', 'ReviewNote'])('counts the mapped name as used in another spelling: %s', async name => {
+        const { content } = await run(`---\nClass: Scene\n${name}: Sam read it\n---\nBody`, {
+            fieldsToInsert: { 'Pulse Update': '', Act: '' }, mappings: { 'Review Note': 'Pulse Update' },
+        });
+        expect(content).toBe(`---\nClass: Scene\n${name}: Sam read it\nAct:\n---\nBody`);
+    });
+
+    it('does not rename an old flag onto a name the note already has, in another letter case', async () => {
+        const { content, result } = await run('---\nClass: Scene\npulse update: Redo by Friday\nBeats Update: Yes\n---\nBody', { fieldsToInsert: { 'Pulse Update': '', Act: '' } });
+        expect(content).toBe('---\nClass: Scene\npulse update: Redo by Friday\nBeats Update: Yes\nAct:\n---\nBody');
+        expect(result.failed).toBe(0);
+    });
     it('fails on a broken note and leaves it alone', async () => {
         const source = '---\nClass: [\n---\nBody';
         const { content, result } = await run(source, { fieldsToInsert: { Act: '' } });

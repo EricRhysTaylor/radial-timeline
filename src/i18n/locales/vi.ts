@@ -401,7 +401,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "resetModal": {
                 "badge": "Cảnh báo",
                 "title": "Đặt lại thuộc tính nhịp",
-                "subtitle": "Việc đặt lại sẽ xóa tất cả các thuộc tính nhịp tùy chỉnh, biểu tượng Lucide và khôi phục về mặc định.",
                 "confirmText": "Bạn có chắc chắn muốn đặt lại? Hành động này không thể hoàn tác.",
                 "resetText": "Đặt lại về mặc định"
             },
@@ -1261,7 +1260,6 @@ export const vi: DeepPartial<TranslationKeys> = {
         done: 'Xong',
     },
     "notices": {
-        "aiTurnedOff": "Các tính năng AI bị tắt. Bật \"Bật tính năng AI LLM\" trong Cài đặt → AI để sử dụng tính năng này.",
         "retiredPinSwapped": "Mô hình AI được ghim của bạn \"{{from}}\" đã nghỉ hưu. Radial Timeline đã chuyển mã PIN sang người kế nhiệm của nó, {{to}}."
     },
     "manuscriptModal": {
@@ -3405,8 +3403,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "refreshing": "Dòng thời gian làm mới...",
             "placed": "đặt.",
             "keepFailed": "Không thể giữ “{{title}}” tại chỗ.",
-            "writeFollowerFailed": "Không thể viết khi nào vào “{{file}}”: {{error}}.",
-            "writeFollowersFailed": "Không thể viết khi nào đến những cảnh ở lại.",
             "placementLabel": "Vị trí",
             "beforeOpening": "Trước cảnh mở đầu",
             "afterClosing": "Sau cảnh kết thúc",
@@ -5139,7 +5135,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             setupNoScenesDetail: 'Kiểm tra thư mục của sách đang mở và thuộc tính Class trong các ghi chú cảnh của sách đó.',
             setupOpenMaterialRules: 'Mở quy tắc nội dung',
             setupAiOffTitle: 'Các tính năng AI đang tắt',
-            setupAiOffDetail: 'Bật tính năng AI LLM rồi chọn mô hình mà bạn muốn Inquiry sử dụng.',
             setupEngineTitle: 'Kết nối mô hình AI',
             titleBarScope: 'Phạm vi Inquiry · {{scope}}',
             titleBarBookShort: 'Sách {{book}}',
@@ -7236,7 +7231,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "migrationCompleteNotice": "Di chuyển hoàn tất. cảnh báo bị loại bỏ.",
             "resetModalBadge": "Thuộc tính cảnh",
             "resetModalTitle": "Đặt lại các thuộc tính nâng cao",
-            "resetModalSubtitle": "Đặt lại sẽ loại bỏ các thuộc tính nâng cao đã được đổi tên và tùy chỉnh, xóa các biểu tượng di chuột và khôi phục các thuộc tính nâng cao được tích hợp sẵn.",
             "resetModalWarning": "điều này không thể được hoàn tác.",
             "resetButton": "Đặt lại về mặc định"
         },
@@ -7582,7 +7576,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "legendClickWhileComparingDetail": "Chọn cặp cảnh",
             "legendNumberSquareStates": "số trạng thái vuông",
             "legendMissingDate": "Ngày mất tích",
-            "legendMissingDateDetail": "được đánh dấu hoàn thành nhưng thiếu khi",
             "legendOpenInTab": "Mở trong tab",
             "legendOpenInTabDetail": "Cảnh hiện đang mở",
             "legendSearchMatch": "Đối sánh tìm kiếm",
@@ -7641,7 +7634,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             clockSwitchTab: 'Múi giờ',
             clockHome: 'Nơi diễn ra truyện',
             clockLocalAria: 'Hiển thị giờ tại nơi từng cảnh diễn ra, theo múi giờ của cảnh hoặc của ghi chú địa điểm. Nếu cả hai đều không có, ứng dụng dùng Múi giờ nơi diễn ra truyện và không bao giờ dùng múi giờ máy tính. Các cảnh giữ nguyên thứ tự xảy ra.',
-            compressedUndated: 'Chưa có ngày',
             compressedUnavailable: 'Thang thời gian cần ít nhất hai vị trí có ngày khác nhau hoặc một khoảng ngày.',
             subNavHeatmap: 'Bản đồ nhiệt',
             subNavHeatmapAria: 'Tô màu từng cảnh theo điểm Pulse. A màu xanh lá, B màu hổ phách và C màu đỏ. Cảnh chưa có điểm chuyển sang màu xám.',

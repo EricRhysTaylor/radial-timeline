@@ -22,6 +22,16 @@ describe('Chronologue markers', () => {
         }
     });
 
+    it('keeps the missing When warning when the outer numbers are spaced apart', () => {
+        const group = cascadeNode('g', 'number-square-group', 'ert-spaced-number');
+        for (const [tag, name] of [['rect', 'rt-number-square'], ['text', 'rt-number-text']]) {
+            const display = (...classes: string[]) =>
+                cascade([wheel(''), group, cascadeNode(tag, name, ...classes)], ['display']).won.display;
+            expect(display()).toBe('var(--ert-thinned-number-display, none)');
+            expect(display('rt-missing-when')).not.toBe('var(--ert-thinned-number-display, none)');
+        }
+    });
+
     it('shows the missing When warning on the scene number', () => {
         const square = cascadeNode('rect', 'rt-number-square', 'rt-missing-when');
         const text = cascadeNode('text', 'rt-number-text', 'rt-missing-when');

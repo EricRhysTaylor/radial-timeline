@@ -24,11 +24,18 @@ function fixture(notes: Record<string, Record<string, unknown>>, sidecar?: unkno
         return `---\n${Object.entries(notes[file.path]).map(([key, value]) => `${key}: ${String(value)}`).join('\n')}\n---\nThe note's text.\n`;
     });
     let layoutReady: (() => void) | null = null;
+    let duringWrite: (() => void) | null = null;
     const adapter = {
         exists: vi.fn(async (path: string) => disk.has(path)),
         read: vi.fn(async (path: string) => disk.get(path)!),
         mkdir: vi.fn(async (path: string) => { disk.set(path, ''); }),
-        write: vi.fn(async (path: string, content: string) => { disk.set(path, content); }),
+        write: vi.fn(async (path: string, content: string) => {
+            const act = duringWrite;
+            duringWrite = null;
+            act?.();
+            await Promise.resolve();
+            disk.set(path, content);
+        }),
     };
     const processFrontMatter = vi.fn();
     const process = vi.fn();
@@ -37,7 +44,8 @@ function fixture(notes: Record<string, Record<string, unknown>>, sidecar?: unkno
         app: {
             vault: {
                 adapter, process, cachedRead,
-                getMarkdownFiles: () => files(),
+                getMarkdownFiles: () => [...files()],
+                getAbstractFileByPath: (path: string) => files().find(file => file.path === path) ?? null,
                 on: (name: string, handler: Handler) => { handlers.set(name, handler); return {}; },
             },
             metadataCache: {
@@ -63,7 +71,10 @@ function fixture(notes: Record<string, Record<string, unknown>>, sidecar?: unkno
     /** Obsidian's own signal. The store no longer listens for it; a test sends it as Obsidian does. */
     const fireCache = (name: string) => cacheHandlers.get(name)?.();
     const layout = () => layoutReady?.();
-    return { store, disk, saved, start, fire, fireCache, layout, files, unindexed, unreadable, cachedRead, settle, processFrontMatter, process, notes };
+    const beforeNextWrite = (act: () => void) => { duringWrite = act; };
+    /** The vault's own list, to delete, rename or add notes in. */
+    const liveFiles = files;
+    return { store, disk, saved, start, fire, fireCache, layout, files, liveFiles, beforeNextWrite, unindexed, unreadable, cachedRead, settle, processFrontMatter, process, notes };
 }
 
 describe('sketch placement sidecar', () => {
@@ -149,6 +160,33 @@ describe('sketch placement sidecar', () => {
         expect(f.store.get('Book/B.md')).toBeUndefined();
     });
 
+    it.each([
+        ['a deletion', 'before', 'delete', { 'Book/A.md': { order: 5 } }],
+        ['a rename', 'before', 'rename', { 'Book/A.md': { order: 5 } }],
+        ['a deletion', 'after', 'delete', {}],
+        ['a rename', 'after', 'rename', { 'Book/Moved.md': { order: 5 } }],
+    ] as const)('%s %s a sidecar syncs in applies only to what was there then (%s)', async (_what, when, event, expected) => {
+        const f = fixture({ 'Book/B.md': { Class: 'Sketch' } });
+        f.unindexed.add('Book/B.md');
+        const change = () => (event === 'delete' ? f.fire('delete', new TFile('Book/A.md')) : f.fire('rename', new TFile('Book/Moved.md'), 'Book/A.md'));
+        f.cachedRead.mockImplementationOnce(async () => {
+            if (when === 'before') change();
+            // Another device made a new note at the path, and gave it its place.
+            f.disk.set(SKETCH_PLACEMENT_PATH, JSON.stringify({ schemaVersion: 1, sketches: { 'Book/A.md': { order: 5 } } }));
+            f.fire('create', new TFile(SKETCH_PLACEMENT_PATH));
+            // Obsidian has said the file is here; the store may still be reading it.
+            if (when === 'after') change();
+            await f.settle();
+            return '---\nClass: Sketch\n---\n';
+        });
+        await f.store.initialize();
+        f.store.load();
+        f.layout();
+        await f.store.assertWritable();
+        expect(f.saved()?.sketches).toEqual(expected);
+        expect(f.store.get('Book/A.md')).toEqual((expected as Record<string, unknown>)['Book/A.md']);
+    });
+
     it('saves a note renamed while the notes are being read under its new name', async () => {
         const f = fixture({ 'Book/A.md': { Class: 'Sketch', 'Sketch order': 20 }, 'Book/B.md': { Class: 'Sketch', 'Sketch order': 10 } });
         f.unindexed.add('Book/B.md');
@@ -163,6 +201,169 @@ describe('sketch placement sidecar', () => {
         f.layout();
         await f.store.assertWritable();
         expect(f.saved()?.sketches).toEqual({ 'Book/Renamed.md': { order: 20 }, 'Book/B.md': { order: 10 } });
+    });
+
+    describe('a deleted note whose path is used again', () => {
+        /** Delete Book/A.md as Obsidian does, then give its path to Book/B.md or to a new note. */
+        const reuse = (f: ReturnType<typeof fixture>, how: 'rename' | 'create' | 'nothing') => {
+            const files = f.liveFiles();
+            const a = files.find(file => file.path === 'Book/A.md')!;
+            files.splice(files.indexOf(a), 1);
+            f.fire('delete', a);
+            if (how === 'rename') {
+                files.find(file => file.path === 'Book/B.md')!.path = 'Book/A.md';
+                f.fire('rename', files.find(file => file.path === 'Book/A.md'), 'Book/B.md');
+            }
+            if (how === 'create') files.push(new TFile('Book/A.md'));
+        };
+        const C = { order: 30 };
+
+        it.each([
+            ['nothing', { 'Book/B.md': { order: 20 }, 'Book/C.md': C }],
+            ['rename', { 'Book/A.md': { order: 20 }, 'Book/C.md': C }],
+            ['create', { 'Book/B.md': { order: 20 }, 'Book/C.md': C }],
+        ] as const)('during the first copy (%s)', async (how, expected) => {
+            const f = fixture({
+                'Book/A.md': { Class: 'Sketch', 'Sketch order': 10 },
+                'Book/B.md': { Class: 'Sketch', 'Sketch order': 20 },
+                'Book/C.md': { Class: 'Sketch', 'Sketch order': 30 },
+            });
+            f.unindexed.add('Book/C.md');
+            const read = f.cachedRead.getMockImplementation()!;
+            f.cachedRead.mockImplementation(async file => { reuse(f, how); return read(file); });
+            await f.start();
+            await f.settle();
+            expect(f.saved()?.sketches).toEqual(expected);
+        });
+
+        it.each([
+            ['nothing', { 'Book/B.md': { order: 20 } }],
+            ['rename', { 'Book/A.md': { order: 20 } }],
+            ['create', { 'Book/A.md': { order: 99 }, 'Book/B.md': { order: 20 } }],
+        ] as const)('during the save of the first copy (%s)', async (how, expected) => {
+            const f = fixture({
+                'Book/A.md': { Class: 'Sketch', 'Sketch order': 10 },
+                'Book/B.md': { Class: 'Sketch', 'Sketch order': 20 },
+            });
+            let placed: Promise<void> | undefined;
+            f.beforeNextWrite(() => {
+                reuse(f, how);
+                if (how === 'create') placed = f.store.set([['Book/A.md', { order: 99 }]]);
+            });
+            await f.start();
+            await placed;
+            await f.settle();
+            expect(f.saved()?.sketches).toEqual(expected);
+        });
+
+        it.each([
+            ['nothing', { 'Book/B.md': { order: 21 } }],
+            ['rename', { 'Book/A.md': { order: 21 } }],
+            ['create', { 'Book/A.md': { order: 99 }, 'Book/B.md': { order: 21 } }],
+        ] as const)('during a running save (%s)', async (how, expected) => {
+            const f = fixture({ 'Book/A.md': { Class: 'Sketch' }, 'Book/B.md': { Class: 'Sketch' } },
+                { schemaVersion: 1, sketches: { 'Book/B.md': { order: 20 } } });
+            await f.start();
+            let placed: Promise<void> | undefined;
+            f.beforeNextWrite(() => {
+                reuse(f, how);
+                if (how === 'create') placed = f.store.set([['Book/A.md', { order: 99 }]]);
+            });
+            // A gets its place in the very save that is running when it is deleted.
+            await f.store.set([['Book/A.md', { order: 11 }], ['Book/B.md', { order: 21 }]]);
+            await placed;
+            await f.settle();
+            expect(f.saved()?.sketches).toEqual(expected);
+        });
+    });
+
+    it.each([
+        ['then deletes it, and a new note takes its path', (f: ReturnType<typeof fixture>, a: TFile) => {
+            f.liveFiles().splice(0, 1);
+            f.fire('delete', a);
+            f.liveFiles().push(new TFile('Book/A.md'));
+        }, { 'Book/B.md': { order: 20 } }],
+        ['then deletes it, and another sketch takes its path', (f: ReturnType<typeof fixture>, a: TFile) => {
+            const [, b] = f.liveFiles();
+            f.liveFiles().splice(0, 1);
+            f.fire('delete', a);
+            b.path = 'Book/A.md';
+            f.fire('rename', b, 'Book/B.md');
+        }, { 'Book/A.md': { order: 20 } }],
+        ['then renames it', (f: ReturnType<typeof fixture>, a: TFile) => {
+            a.path = 'Book/New.md';
+            f.fire('rename', a, 'Book/A.md');
+        }, { 'Book/New.md': { order: 99 }, 'Book/B.md': { order: 20 } }],
+    ] as const)('follows a sketch the author places during the first copy, %s', async (_what, act, expected) => {
+        const f = fixture({
+            'Book/A.md': { Class: 'Sketch', 'Sketch order': 10 },
+            'Book/B.md': { Class: 'Sketch', 'Sketch order': 20 },
+            'Book/C.md': { Class: 'Scene' },
+        });
+        f.unindexed.add('Book/C.md');
+        let placed: Promise<void> | undefined;
+        const read = f.cachedRead.getMockImplementation()!;
+        f.cachedRead.mockImplementation(async file => {
+            placed = f.store.set([['Book/A.md', { order: 99 }]]);
+            act(f, f.liveFiles()[0]);
+            return read(file);
+        });
+        await f.start();
+        await placed;
+        await f.settle();
+        expect(f.saved()?.sketches).toEqual(expected);
+    });
+
+    it('a sidecar that syncs in twice with the same places drops a deletion from between the two', async () => {
+        const f = fixture({ 'Book/A.md': { Class: 'Sketch', 'Sketch order': 10 }, 'Book/C.md': { Class: 'Scene' } });
+        f.unindexed.add('Book/C.md');
+        const synced = JSON.stringify({ schemaVersion: 1, sketches: { 'Book/A.md': { order: 30 } } });
+        const read = f.cachedRead.getMockImplementation()!;
+        f.cachedRead.mockImplementation(async file => {
+            const [a] = f.liveFiles();
+            f.disk.set(SKETCH_PLACEMENT_PATH, synced);
+            f.fire('modify', new TFile(SKETCH_PLACEMENT_PATH));
+            await new Promise(resolve => setTimeout(resolve));
+            f.liveFiles().splice(0, 1);
+            f.fire('delete', a);
+            // The other device's sketch takes the path, with the same place.
+            f.liveFiles().push(new TFile('Book/A.md'));
+            f.fire('modify', new TFile(SKETCH_PLACEMENT_PATH));
+            return read(file);
+        });
+        await f.start();
+        await f.settle();
+        expect(f.store.get('Book/A.md')).toEqual({ order: 30 });
+        expect(f.saved()?.sketches).toEqual({ 'Book/A.md': { order: 30 } });
+    });
+
+    it('keeps a place the author cleared during the first copy cleared', async () => {
+        const f = fixture({ 'Book/A.md': { Class: 'Sketch', 'Sketch order': 10 }, 'Book/B.md': { Class: 'Sketch', 'Sketch order': 20 } });
+        const cleared = f.store.set([['Book/A.md', null]]);
+        await f.start();
+        await cleared;
+        expect(f.saved()?.sketches).toEqual({ 'Book/B.md': { order: 20 } });
+    });
+
+    it('saves that the only copied place was cleared during the first copy, so the next start does not copy it again', async () => {
+        const notes = { 'Book/A.md': { Class: 'Sketch', 'Sketch order': 10 } };
+        const f = fixture(notes);
+        const cleared = f.store.set([['Book/A.md', null]]);
+        await f.start();
+        await cleared;
+        expect(f.saved()).toEqual({ schemaVersion: 1, sketches: {} });
+        const again = fixture(notes);
+        f.disk.forEach((text, path) => again.disk.set(path, text));
+        await again.start();
+        expect(again.store.get('Book/A.md')).toBeUndefined();
+    });
+
+    it('writes nothing and shows no notice when a deleted note had no place', async () => {
+        const f = fixture({ 'Book/Scene.md': { Class: 'Scene' } });
+        await f.start();
+        f.fire('delete', f.files()[0]);
+        await f.settle();
+        expect(f.saved()).toBeNull();
     });
 
     it('copies once when the import is asked for twice', async () => {

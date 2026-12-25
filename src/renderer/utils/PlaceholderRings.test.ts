@@ -6,10 +6,9 @@ import { MIN_TIMELINE_RINGS, placeholderRingCount } from '../modules/ModeRenderi
 import { placeholderRingGeometry, renderPlaceholderRings } from '../components/PlaceholderRings';
 import { INNER_RADIUS, SUBPLOT_OUTER_RADIUS_STANDARD } from '../layout/LayoutConstants';
 
-function makePlugin(currentMode: string) {
+function makePlugin() {
     return {
         settings: {
-            currentMode,
             publishStageColors: { Zero: '#9900ff', Author: '#3366ff', House: '#33aa44', Press: '#ffaa00' },
             subplotColors: ['#eeeeee'],
             enableAiSceneAnalysis: false,
@@ -31,9 +30,9 @@ function book(subplots: string[]): TimelineItem[] {
 }
 
 function rings(mode: string, scenes: TimelineItem[], settings: Record<string, unknown> = {}) {
-    const plugin = makePlugin(mode);
+    const plugin = makePlugin();
     Object.assign(plugin.settings, settings);
-    const values = computeCacheableValues(plugin as never, scenes, { ownSubplotColors: new Map() });
+    const values = computeCacheableValues(plugin as never, scenes, { viewMode: mode, ownSubplotColors: new Map() });
     return { real: values.masterSubplotOrder.length, placeholders: values.placeholderRings.length, values };
 }
 

@@ -57,11 +57,11 @@ describe('Narrative heatmap: Pulse grade → wedge fill', () => {
     });
 
     it('is on only in Narrative mode, and only when chosen', () => {
-        expect(isPulseHeatmapOn({ currentMode: 'narrative', pulseHeatmap: true })).toBe(true);
-        expect(isPulseHeatmapOn({ currentMode: 'narrative', pulseHeatmap: false })).toBe(false);
-        expect(isPulseHeatmapOn({ currentMode: 'narrative' })).toBe(false);
-        expect(isPulseHeatmapOn({ currentMode: 'chronologue', pulseHeatmap: true })).toBe(false);
-        expect(isPulseHeatmapOn({ currentMode: 'progress', pulseHeatmap: true })).toBe(false);
+        expect(isPulseHeatmapOn('narrative', { pulseHeatmap: true })).toBe(true);
+        expect(isPulseHeatmapOn('narrative', { pulseHeatmap: false })).toBe(false);
+        expect(isPulseHeatmapOn('narrative', {})).toBe(false);
+        expect(isPulseHeatmapOn('chronologue', { pulseHeatmap: true })).toBe(false);
+        expect(isPulseHeatmapOn('progress', { pulseHeatmap: true })).toBe(false);
     });
 });
 
@@ -87,10 +87,10 @@ describe('Narrative heatmap: the quick redraw after an edit', () => {
         const settings = { currentMode: 'progress', publishStageColors: { ...STAGES, Author: '#14214e' } };
         const plugin = { settings } as unknown as PluginRendererFacade; // SAFE: the quick redraw reads only settings
         const notes = [scene(undefined)];
-        updateSceneFills(svg, plugin, notes);
+        updateSceneFills(svg, plugin, notes, 'progress');
         expect([fill(), ink()]).toEqual(['#14214e', 'var(--ert-color-white)']);
         settings.publishStageColors.Author = '#f9e784';
-        updateSceneFills(svg, plugin, notes);
+        updateSceneFills(svg, plugin, notes, 'progress');
         expect([fill(), ink()]).toEqual(['#f9e784', 'var(--ert-color-near-black)']);
     });
 
@@ -100,7 +100,17 @@ describe('Narrative heatmap: the quick redraw after an edit', () => {
     ])('a status edit with the heatmap %s leaves the wedge at %s', (heatmap, fill) => {
         const { svg, fill: currentFill } = wedgeSvg();
         const plugin = { settings: { currentMode: 'narrative', pulseHeatmap: heatmap, publishStageColors: STAGES } } as unknown as PluginRendererFacade; // SAFE: the quick redraw reads only these settings
-        updateSceneFills(svg, plugin, [scene('8 B / Pace sags', { status: 'Working' })]);
+        updateSceneFills(svg, plugin, [scene('8 B / Pace sags', { status: 'Working' })], 'narrative');
+        expect(currentFill()).toBe(fill);
+    });
+
+    it.each([
+        ['narrative', 'chronologue', PULSE_GRADE_FILLS.B],
+        ['chronologue', 'narrative', 'var(--rt-subplot-colors-0)'],
+    ])('follows its own timeline, in %s, when another was last put in %s', (own, lastChosen, fill) => {
+        const { svg, fill: currentFill } = wedgeSvg();
+        const plugin = { settings: { currentMode: lastChosen, pulseHeatmap: true, publishStageColors: STAGES } } as unknown as PluginRendererFacade; // SAFE: the quick redraw reads only these settings
+        updateSceneFills(svg, plugin, [scene('8 B / Pace sags')], own);
         expect(currentFill()).toBe(fill);
     });
 });

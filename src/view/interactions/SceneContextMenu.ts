@@ -39,6 +39,8 @@ import type RadialTimelinePlugin from '../../main';
 
 /** What the menu needs from whoever opens it: the wheel's view, or the Timetable. */
 export type SceneMenuHost = {
+    /** The timeline's own mode; the Timetable has none. */
+    currentMode?: string;
     sceneDetails?: { pinned?: TFile; toggle(file: TFile): void };
     plugin: {
         app: App;
@@ -415,11 +417,11 @@ function resolvePrimarySubplotFromGroup(group: Element): string | undefined {
 // ── Subplot membership (same mutation path as dragging between rings) ──
 
 /** The subplot the clicked ring stands for; null on a ring that lists every scene. */
-function ringSubplotForGroup(view: SceneMenuHost, group: Element): string | null {
+export function ringSubplotForGroup(view: Pick<SceneMenuHost, 'currentMode'>, group: Element): string | null {
     const svg = group.instanceOf(SVGElement) ? group.ownerSVGElement : null;
     const ring = group.getAttribute('data-ring');
     if (!svg || ring === null) return null;
-    return membershipOfRing(svg, Number(ring), view.plugin.settings.currentMode);
+    return membershipOfRing(svg, Number(ring), view.currentMode);
 }
 
 function knownSubplots(group: Element): string[] {

@@ -23,6 +23,7 @@ import { getAIClient } from '../runtime/aiClient';
 import { featureRequiredCapabilities } from '../runtime/featureCapabilities';
 import { resolveCitationsEnabled } from '../caps/computeCaps';
 import { buildUnifiedBeatAnalysisPrompt, type UnifiedBeatInfo, getUnifiedBeatAnalysisJsonSchema } from '../prompts/unifiedBeatAnalysis';
+import { redactSensitiveValue } from '../credentials/redactSensitive';
 import { estimateTokensFromChars, DEFAULT_CHARS_PER_TOKEN } from '../estimates';
 
 // Alias of the canonical DEFAULT_CHARS_PER_TOKEN (ai/estimates). Kept as a
@@ -677,7 +678,8 @@ export async function estimateGossamerTokens(params: {
                 promptText: buildUnifiedBeatAnalysisPrompt(evidence.text, params.beats ?? [], params.beatSystem)
             });
             providerExecutionIsCanonical = true;
-        } catch {
+        } catch (error) {
+            console.warn('[Radial Timeline] Could not estimate the Gossamer request.', redactSensitiveValue(error instanceof Error ? error.message : String(error)));
             providerExecutionEstimate = {
                 estimatedTokens: 0,
                 method: 'unavailable',

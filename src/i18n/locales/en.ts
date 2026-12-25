@@ -3559,8 +3559,6 @@ export const en = {
             refreshing: 'Refreshing timeline...',
             placed: 'Placed.',
             keepFailed: 'Could not keep “{{title}}” in place.',
-            writeFollowerFailed: 'Could not write When to “{{file}}”: {{error}}.',
-            writeFollowersFailed: 'Could not write When to the scenes that stay.',
             placementLabel: 'Placement',
             beforeOpening: 'Before the opening scene',
             afterClosing: 'After the closing scene',
@@ -5711,6 +5709,7 @@ export const en = {
         main: {
             adoptedBeats: 'Adopted "{{name}}" beats from your manuscript.',
             sagaNeedsTwoBooks: 'Add at least two books in Book Manager to use Saga Timeline.',
+            largeTextGone: 'The Large text size is gone. Radial Timeline now follows Obsidian\'s font size. To make text bigger, open Obsidian\'s Settings → Appearance → Font size.',
             sceneIdsAdded: '🔑 Scene IDs added to {{scenes}}. No action required.',
             sceneCopyNewId: '“{{note}}” is a copy of “{{original}}”, so it now has its own ID.',
             sceneCopyNewIdFailed: '“{{note}}” is a copy of “{{original}}” and still has its ID. Change the ID property in the copy.',
@@ -8612,7 +8611,11 @@ export const en = {
             legendClickWhileComparingDetail: 'choose the scene pair',
             legendNumberSquareStates: 'Number Square States',
             legendMissingDate: 'Missing date',
-            legendMissingDateDetail: 'marked Complete but missing WHEN',
+            // When, Working and Complete are written this way in the author's notes.
+            legendMissingDateDetail: 'When · Working / Complete',
+            // P and Esc are keys on the keyboard.
+            legendPinDetail: 'P · {{rightClick}}',
+            legendCloseDetail: 'Esc',
             legendOpenInTab: 'Open in tab',
             legendOpenInTabDetail: 'scene is currently open',
             legendSearchMatch: 'Search match',

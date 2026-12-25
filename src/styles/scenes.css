@@ -1293,8 +1293,8 @@ a.ert-pending-source:hover {
   stroke: none;
 
   /* The same overview paths can carry a missing-date warning at rest. */
-  &.ert-undated-slice:not(.rt-non-selected):where(.radial-timeline-svg:not(.scene-hover, .ert-scene-spotlight, [data-search-active="true"], [data-shift-mode], [data-timetable-overlay]) *) {
-    fill: var(--rt-color-due);
+  &.ert-undated-slice:where(.radial-timeline-svg:not(.scene-hover, .ert-scene-spotlight, [data-search-active="true"], [data-shift-mode], [data-timetable-overlay]) *) {
+    fill: var(--ert-undated-fill, var(--rt-color-due));
   }
 }
 

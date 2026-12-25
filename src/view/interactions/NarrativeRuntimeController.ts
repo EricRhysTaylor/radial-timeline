@@ -59,10 +59,11 @@ export function setupNarrativeRuntimeController(view: RadialTimelineView, svg: S
 
     const syncHeader = () => view.syncNarrativeSubNav({ runtime: state.runtime });
 
-    const toggleRuntime = () => {
+    const toggleRuntime = ({ refresh = true } = {}) => {
         state.runtime = !state.runtime;
         updateRtButtonState(rtButton, state.runtime);
         syncHeader();
+        if (!refresh) return; // A simultaneous Heatmap change owns the refresh.
         // Re-render on the next frame so the keycap responds at once.
         const rafId = window.requestAnimationFrame(() => view.refreshTimeline());
         view.renderScope.register(() => window.cancelAnimationFrame(rafId));
@@ -103,15 +104,42 @@ function setupRuntimeSelection(view: RadialTimelineView, svg: SVGSVGElement): vo
     const sliceIndexByPath = new Map(slices.flatMap((slice, index): Array<[string, number]> => (slice.path ? [[slice.path, index]] : [])));
     const runtimes = slices.map(slice => (slice.seconds > 0 ? slice.seconds : null));
     const layer = svg.querySelector('.rt-runtime-overlay');
+    // Keep the duration arcs and wheel mounted while the comparison
+    // comes and goes. Only these two small groups change on selection.
+    const comparison = layer?.appendChild(svg.ownerDocument.win.createSvg('g')) ?? null;
     let selected: TimelineItem[] = [];
+
+    // Both a subplot and All Scenes resolve to the same narrative time.
+    const readout = layer?.querySelector('.ert-runtime-readout');
+    const showDuration = (path: string | null, sceneId?: string | null) => {
+        if (!readout) return;
+        const index = path ? sliceIndexByPath.get(path) : undefined;
+        const slice = index === undefined ? undefined : slices[index];
+        if (!slice) {
+            readout.textContent = '';
+            return;
+        }
+        const angle = (slice.startAngle + slice.endAngle) / 2;
+        const degrees = angle * 180 / Math.PI + 90;
+        const flip = Math.sin(angle) > 0 ? 180 : 0;
+        readout.setAttribute('transform', `rotate(${degrees}) rotate(${flip} 0 ${readout.getAttribute('y')})`);
+        const number = sceneId && numberLookup.texts.get(sceneId)?.textContent?.trim();
+        const duration = slice.seconds > 0 ? formatRuntimeValue(slice.seconds) : '—';
+        readout.textContent = number ? `${number} · ${duration}` : duration;
+    };
 
     const isLocked = (encodedPath: string) => selected.some(scene => scene.path && encodeURIComponent(scene.path) === encodedPath);
 
     const showRuntimeBetween = () => {
-        removeComparisonArc(svg);
-        if (selected.length !== 2) return;
+        if (selected.length !== 2) {
+            removeComparisonArc(svg);
+            return;
+        }
         const indices = selected.map(scene => sliceIndexByPath.get(encodeURIComponent(scene.path ?? '')));
-        if (indices[0] === undefined || indices[1] === undefined) return;
+        if (indices[0] === undefined || indices[1] === undefined) {
+            removeComparisonArc(svg);
+            return;
+        }
         const first = slices[Math.min(indices[0], indices[1])];
         const last = slices[Math.max(indices[0], indices[1])];
         drawComparisonArc(svg, {
@@ -119,7 +147,7 @@ function setupRuntimeSelection(view: RadialTimelineView, svg: SVGSVGElement): vo
             endAngle: last.endAngle,
             markerAngles: [first.startAngle, last.endAngle],
             label: formatRuntimeValue(inclusiveRuntimeBetween(runtimes, indices[0], indices[1])),
-            layer
+            layer: comparison
         });
     };
 
@@ -127,18 +155,19 @@ function setupRuntimeSelection(view: RadialTimelineView, svg: SVGSVGElement): vo
         const group = (e.target as Element).closest('.rt-scene-group[data-item-type="Scene"]');
         if (!group) return;
         e.stopImmediatePropagation();
-        svg.classList.add('rt-shift-scene-hover');
         const encodedPath = group.getAttribute('data-path');
+        const id = sceneIdOfGroup(group);
+        showDuration(encodedPath, id);
         if (!encodedPath || isLocked(encodedPath)) return;
         group.classList.add('rt-shift-hover');
-        setNumberSquareActive(sceneIdOfGroup(group), true, numberLookup);
+        setNumberSquareActive(id, true, numberLookup);
     }, { capture: true });
 
     view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointerout', (e: PointerEvent) => {
         const group = (e.target as Element).closest('.rt-scene-group[data-item-type="Scene"]');
         if (!group) return;
         e.stopImmediatePropagation();
-        svg.classList.remove('rt-shift-scene-hover');
+        showDuration(null);
         const encodedPath = group.getAttribute('data-path');
         if (!encodedPath || isLocked(encodedPath)) return;
         group.classList.remove('rt-shift-hover');

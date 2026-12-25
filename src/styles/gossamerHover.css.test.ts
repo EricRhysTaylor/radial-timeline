@@ -108,6 +108,10 @@ describe('Gossamer plot', () => {
         ]).won;
     }
 
+    it('dims crowded score dots with the other unselected scores', () => {
+        expect(paint('circle', ['ert-score-dot']).opacity).toBe('0.3');
+    });
+
     it('fades both runs and their spread without losing the historical line width', () => {
         const history = ['rt-gossamer-line', 'rt-gossamer-overlay'];
         expect(paint('path', history, false).opacity).toBe('var(--rt-gossamer-line-historical-opacity)');
@@ -127,7 +131,7 @@ describe('Gossamer plot', () => {
         expect(dot).toMatchObject({ stroke: 'var(--ert-color-white)', 'stroke-width': '3px' });
         expect(dot.opacity).toBeUndefined();
         expect(paint('text', ['rt-gossamer-score-text', 'rt-hover', 'rt-gossamer-missing-data'])).toMatchObject({
-            'pointer-events': 'all', 'font-size': '20px', fill: 'var(--rt-gossamer-error-color)',
+            'pointer-events': 'all', 'font-size': 'max(20px, calc(1.25 * var(--ert-score-size, 0px)))', fill: 'var(--rt-gossamer-error-color)',
         });
     });
 

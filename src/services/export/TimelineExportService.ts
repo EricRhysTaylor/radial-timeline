@@ -91,7 +91,7 @@ const STROKE_DEP_PROPS: readonly string[] = [
  */
 const OTHER_PAINT_PROPS: readonly string[] = [
     'opacity',
-    'transform', 'transform-origin', 'transform-box',
+    'translate', 'transform', 'transform-origin', 'transform-box',
     'mix-blend-mode', 'paint-order', 'vector-effect', 'shape-rendering',
     'filter', 'clip-path', 'marker-start', 'marker-mid', 'marker-end',
 ];
@@ -138,6 +138,7 @@ const INERT_DEFAULTS: Readonly<Record<string, string>> = {
     'marker-start': 'none',
     'marker-mid': 'none',
     'marker-end': 'none',
+    'translate': 'none',
     'transform': 'none',
 };
 

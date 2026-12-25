@@ -184,6 +184,22 @@ describe('renderNarrativeRuntimeOverlay', () => {
         ]);
     });
 
+    it('shares one duration readout on a dense rim while keeping the timeline and missing runtimes', () => {
+        const names = Array.from({ length: 1500 }, (_, i) => i + '.md');
+        const entries = collectNarrativeRuntimeEntries(
+            names.map((name, i) => i === 0 ? scene(name) : scene(name, '6:00')), equalSlices(names)
+        );
+        const svg = renderNarrativeRuntimeOverlay({ entries, ...params });
+        expect(svg.match(/rt-runtime-tick-label/g)).toHaveLength(1);
+        expect(svg).toContain('ert-runtime-readout');
+        expect(svg).not.toContain('rt-runtime-tick-mark');
+        expect(svg.match(/class="rt-runtime-scene"/g)).toHaveLength(names.length);
+        expect(svg).toContain('rt-duration-arc-unparseable');
+        expect(svg.match(/class="rt-runtime-outer-label/g)!.length).toBeLessThan(30);
+        expect(svg).toContain('>0:00<');
+        expect(svg).toContain('>149:54:00<');
+    });
+
     it('renders nothing without scenes', () => {
         expect(renderNarrativeRuntimeOverlay({ entries: [], ...params })).toBe('');
     });

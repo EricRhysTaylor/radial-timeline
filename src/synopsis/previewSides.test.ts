@@ -7,6 +7,8 @@ type Matrix = { a: number; c: number; e: number };
 
 /** A drawn mark: what it matches, its attributes, and its box around the wheel's centre. */
 class Mark {
+    readonly properties = new Map<string, string>();
+    readonly style = { setProperty: (name: string, value: string) => this.properties.set(name, value) };
     readonly attrs = new Map<string, string>();
     readonly children: Mark[] = [];
     readonly classes = new Set<string>();
@@ -70,14 +72,13 @@ describe('Chronologue hover face', () => {
         const topLabel = new Mark(['.rt-month-label-outer'], {}, box(-30, 60));
         const arc = new Mark(['.rt-chronologue-duration-ticks > path'], {}, box(-400, 120));
         const gap = new Mark(['.rt-discontinuity-marker'], {}, box(-280, 20));
-        const undated = new Mark(['.rt-compressed-undated-label'], {}, box(-200, 60));
         const emptyRing = new Mark(['.ert-placeholder-ring'], {}, box(-240, 480));
         const backdrop = new Mark(['.rt-backdrop-ring'], {}, box(-260, 520));
         const unseen = new Mark(['.rt-backdrop-micro-rings'], {}, box(0, 0));
-        const marks = [leftTick, microArc, rightLabel, topLabel, arc, gap, undated, emptyRing, backdrop, unseen];
+        const marks = [leftTick, microArc, rightLabel, topLabel, arc, gap, emptyRing, backdrop, unseen];
         expect(markChronologueSides(wheel(marks).svg)).toBe(true);
         expect(marks.map(mark => mark.getAttribute('data-ert-preview-side')))
-            .toEqual(['left', 'right', 'right', 'split', 'left', 'left', 'left', 'split', 'split', null]);
+            .toEqual(['left', 'right', 'right', 'split', 'left', 'left', 'split', 'split', null]);
     });
 
     it('places a time-reference break by where its own transform puts it', () => {
@@ -98,13 +99,17 @@ describe('Chronologue hover face', () => {
     });
 
     it('cuts a split mark at the centre line with masks of its own wheel, dimming the side the preview covers', () => {
-        const first = wheel([]);
+        const crossing = new Mark(['.rt-month-label-outer'], {}, box(-20, 40));
+        const left = new Mark(['.rt-month-label-outer'], {}, box(-200, 40));
+        const first = wheel([crossing, left]);
         markChronologueSides(first.svg);
         markChronologueSides(first.svg);
         expect(first.layer.children).toHaveLength(1);
+        expect(first.style.size).toBe(0);
+        expect(left.properties.size).toBe(0);
         const masks = first.layer.children[0].children;
         const dimmedHalf = (side: 'left' | 'right') => {
-            const id = /^url\(#(.+)\)$/.exec(first.style.get(`--ert-preview-face-${side}`) ?? '')?.[1]; // SAFE: no property fails the match below
+            const id = /^url\(#(.+)\)$/.exec(crossing.properties.get(`--ert-preview-face-${side}`) ?? '')?.[1]; // SAFE: no property fails the match below
             const rect = masks.find(mask => mask.id === id)?.children.find(child => child.getAttribute('class') === 'ert-preview-face-dim');
             return rect && [rect.getAttribute('x'), rect.getAttribute('width')];
         };
@@ -112,9 +117,10 @@ describe('Chronologue hover face', () => {
         expect(dimmedHalf('left')).toEqual(['-10000', '10000']);
 
         // A second view's wheel gets other ids, so neither borrows the other's masks.
-        const second = wheel([]);
+        const other = new Mark(['.rt-month-label-outer'], {}, box(-20, 40));
+        const second = wheel([other]);
         markChronologueSides(second.svg);
-        expect(second.style.get('--ert-preview-face-right')).not.toBe(first.style.get('--ert-preview-face-right'));
+        expect(other.properties.get('--ert-preview-face-right')).not.toBe(crossing.properties.get('--ert-preview-face-right'));
 
         // The stylesheet uses these masks for split marks, and the half-disc only on a wheel not marked by side.
         const css = readFileSync(resolve(__dirname, '../styles/scenes.css'), 'utf8');

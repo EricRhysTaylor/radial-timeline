@@ -53,9 +53,46 @@ describe('compressed interactive ring geometry', () => {
         const endTime = layout.scale.segments.at(-1)!.endMs;
         expect(layout.angleAt(startTime)).toBeGreaterThanOrEqual(p[0].startAngle);
         expect(layout.angleAt(startTime)).toBeLessThanOrEqual(p[1].endAngle);
-        expect(layout.angleAt(endTime)).toBeLessThanOrEqual(layout.datedEnd);
+        expect(layout.angleAt(endTime)).toBeCloseTo(p[2].startAngle, 7);
         expect(layout.angleAt(startTime)).toBeLessThan(layout.angleAt(endTime));
     });
+    it('keeps 970 beside 969 and ends the 1,000-scene ring at twelve despite ten missing dates', () => {
+        const items = Array.from({ length: 1000 }, (_, i) => {
+            const n = i + 1;
+            const when = new Date(1911, 2, n, 9);
+            return n % 97 === 0 ? scene(String(n)) : {
+                ...scene(String(n)), when, rawFrontmatter: { When: when.toISOString() }
+            };
+        });
+        const top = 3 * Math.PI / 2;
+        const layout = compressedRingLayout(items, -Math.PI / 2, top)!;
+        expect(layout.undatedCount).toBe(10);
+        expect(layout.scale.ranges).toHaveLength(990);
+        let edge = -Math.PI / 2;
+        items.forEach((item, index) => {
+            const p = layout.positions.get(index)!;
+            expect(p.startAngle).toBeCloseTo(edge, 10);
+            expect(p.angularSize).toBeGreaterThan(0);
+            const moment = sceneMoment(item);
+            if (moment !== null) expect(layout.angleAt(moment)).toBeCloseTo(p.startAngle, 8);
+            edge = p.endAngle;
+        });
+        expect(edge).toBe(top);
+        expect(items[969].when).toBeUndefined();
+    });
+
+    it('keeps leading, consecutive and trailing undated slots in place around simultaneous scenes', () => {
+        const items = [scene('a'), scene('b', '2000-01-01'), scene('c'), scene('d'),
+            scene('e', '2000-01-01'), scene('f', '2000-01-02'), scene('g')];
+        const layout = compressedRingLayout(items, -1, 1)!;
+        const p = items.map((_, i) => layout.positions.get(i)!);
+        expect(p[0].startAngle).toBe(-1);
+        expect(p.at(-1)!.endAngle).toBe(1);
+        p.slice(1).forEach((position, i) => expect(position.startAngle).toBeCloseTo(p[i].endAngle, 10));
+        expect(layout.angleAt(sceneMoment(items[1])!)).toBeCloseTo(p[1].startAngle, 9);
+        expect(layout.angleAt(sceneMoment(items[5])!)).toBeCloseTo(p[5].startAngle, 9);
+    });
+
     it('lays references, backdrops, and configured ranges on the same scale as scene dates', () => {
         const start = -Math.PI / 2;
         const end = 3 * Math.PI / 2;

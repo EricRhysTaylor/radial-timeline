@@ -64,6 +64,7 @@
 
 .ert-studio__wheel {
   flex: none;
+  container: studio-wheel / inline-size;
   width: min(100%, clamp(110px, 33cqh, 275px));
   margin: 0 auto;
 }
@@ -89,7 +90,76 @@
 
 .ert-studio-wedge {
   stroke: var(--background-primary);
+  stroke-width: var(--ert-studio-divider, 0.6);
+}
+
+.ert-studio-edge {
+  fill: transparent;
+  cursor: pointer;
+}
+
+.ert-studio-underlay {
+  fill: var(--ert-studio-muted-cell);
+  pointer-events: none;
+}
+
+.ert-studio-ring--all .ert-studio-underlay {
+  fill: color-mix(in srgb, var(--text-normal) var(--ert-studio-outer-tone, 30%), var(--background-primary));
+}
+
+/* Shared paint avoids hairline seams. Keep the individual hit targets
+   and taper their dividers independently of hover expansion. */
+.ert-studio-merged .ert-studio-wedge {
+  fill: transparent;
+}
+
+.ert-studio-selection {
+  pointer-events: none;
+}
+
+.ert-studio-location,
+.ert-studio-slot.is-target {
+  fill: var(--ert-wedge-color);
+}
+
+.ert-studio-focus-outline {
+  fill: none;
+  pointer-events: none;
+}
+
+.ert-studio-location.is-marker-end,
+.ert-studio-focus-outline {
+  stroke: var(--text-normal);
+  stroke-width: 0.65;
+}
+
+.ert-studio-location.is-marker-end {
+  fill: var(--ert-marker-selected-hue);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ert-studio-window:not(:empty) {
+    animation: ert-studio-reveal 60ms ease-out;
+  }
+}
+
+@keyframes ert-studio-reveal {
+  from { opacity: 0.78; }
+  to { opacity: 1; }
+}
+
+.ert-studio-slot {
+  cursor: pointer;
+}
+
+.ert-studio-slot:not(.is-target) {
+  fill: color-mix(in srgb, var(--text-normal) 46%, var(--background-primary));
+  stroke: var(--background-primary);
   stroke-width: 0.6;
+}
+
+.ert-studio-wheel-center.is-long {
+  font-size: 16px;
 }
 
 .ert-studio-wedge.is-current {
@@ -168,7 +238,7 @@
   border: 1px solid var(--ert-studio-chip-color);
   border-radius: var(--radius-s);
   background: var(--ert-studio-chip-color);
-  color: var(--background-primary);
+  color: var(--ert-studio-chip-ink);
   font-weight: var(--font-semibold);
   text-align: center;
 }

@@ -7,9 +7,9 @@ export interface OuterRingChapterBoundaryGeometry {
     outerR: number;
 }
 
-const CHAPTER_MARKER_BADGE_SIZE = 16;
-const CHAPTER_MARKER_COMBINED_BADGE_WIDTH = 32;
-const CHAPTER_MARKER_BADGE_CORNER_RADIUS = 2;
+const CHAPTER_MARKER_BADGE_SIZE = 18;
+const CHAPTER_MARKER_COMBINED_BADGE_WIDTH = 34;
+const CHAPTER_MARKER_BADGE_CORNER_RADIUS = 3;
 
 export interface NarrativePartMarker {
     startAngle: number;
@@ -29,12 +29,15 @@ function badgeWidthFor(marker: AggregatedBoundaryMarker): number {
     return marker.hasPart && marker.hasChapter ? CHAPTER_MARKER_COMBINED_BADGE_WIDTH : CHAPTER_MARKER_BADGE_SIZE;
 }
 
-/** A badge's centre: on the marker circle, kept inside the square viewport at three and nine o'clock. */
+/** A badge's centre: on the marker circle, kept inside the square viewport at all four edges. */
 function badgeCentre(marker: AggregatedBoundaryMarker): { x: number; y: number } {
-    const limit = SVG_SIZE / 2 - badgeWidthFor(marker) / 2 - 1;
+    const clamp = (value: number, size: number) => {
+        const limit = SVG_SIZE / 2 - size / 2 - 1;
+        return Math.max(-limit, Math.min(limit, value));
+    };
     return {
-        x: Math.max(-limit, Math.min(limit, NARRATIVE_CHAPTER_MARKER_RADIUS * Math.cos(marker.startAngle))),
-        y: NARRATIVE_CHAPTER_MARKER_RADIUS * Math.sin(marker.startAngle),
+        x: clamp(NARRATIVE_CHAPTER_MARKER_RADIUS * Math.cos(marker.startAngle), badgeWidthFor(marker)),
+        y: clamp(NARRATIVE_CHAPTER_MARKER_RADIUS * Math.sin(marker.startAngle), CHAPTER_MARKER_BADGE_SIZE),
     };
 }
 

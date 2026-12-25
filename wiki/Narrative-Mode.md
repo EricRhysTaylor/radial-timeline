@@ -164,7 +164,9 @@ The lanes take a little room from the rings. Turn them on with the eye button in
 
 When a scene belongs to multiple subplots, the outer All Scenes ring must choose one color. You control which subplot wins:
 
-*   **Click a scene**: Sets its dominant subplot. That subplot's color is used for the scene on the outer ring, taking precedence over all others.
+*   Click a scene in a subplot ring to use that subplot's color for all its shared scenes on the outer ring.
+*   To restore Main Plot for scenes it shares with other subplots, click a Main Plot colored scene on **All Scenes**. Opening a beat or a scene in another color on that ring leaves your choices unchanged.
+*   If every Main Plot scene has another color, right-click a shared scene and choose **Restore default subplot color**. This restores that scene alone. Click its Main Plot color on **All Scenes** to restore the others.
 *   **Folded corner indicator**: Each subplot ring shows a small folded corner motif at its start. The corner has three states:
     *   **Missing** — the subplot is not assigned to this scene.
     *   **Gray** — the subplot is assigned but is not dominant.

@@ -7,6 +7,13 @@ const paint = (...nodes: CascadeNode[]) => cascade([host, wheel, ...nodes],
     ['opacity', 'fill-opacity', 'stroke-opacity', 'color', 'fill']).won;
 
 describe('Resting wheel opacity', () => {
+    it('keeps subplot headings muted even with contrast ink on dense rings', () => {
+        for (const label of [node('text', 'rt-subplot-ring-label-text'),
+            node('text', 'rt-subplot-ring-label-text', 'ert-readable-ring')]) {
+            expect(Number(paint(label).opacity)).toBeCloseTo(0.24);
+        }
+    });
+
     it('uses solid gap fills and keeps the micro-ring tooltip fade', () => {
         const gap = paint(node('path', 'rt-void-cell'));
         expect(gap.fill).toBe('var(--rt-color-empty-selected)');

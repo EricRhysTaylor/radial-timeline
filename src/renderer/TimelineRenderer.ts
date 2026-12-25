@@ -1,5 +1,3 @@
-import { t } from '../i18n';
-import { escapeXml, formatNumber } from '../utils/svg';
 import { compressedRingLayout } from '../chronologue/compressedRingLayout';
 import { buildChronologueSceneSequence } from '../utils/sceneHelpers';
 import { isCompleteStatus } from '../progress/progressSnapshot';
@@ -69,7 +67,7 @@ import { renderActLabels, renderNarrativeActLabels, usesCenteredActLabels } from
 import { renderTargetDateTick, type TargetTickEnhancedData } from './components/ProgressTicks';
 import { renderProgressRing, resolveProgressEstimate, resolveProgressRingDate } from './components/ProgressRing';
 import { renderCalendarSpokesLayer } from './utils/MonthSpokes';
-import { shouldShowSubplotRings, usesSequenceAlignment } from './modules/ModeRenderingHelpers';
+import { modeHasAllScenesOuterRing, shouldShowSubplotRings, usesSequenceAlignment } from './modules/ModeRenderingHelpers';
 import { collectNarrativeRuntimeEntries } from './utils/NarrativeRuntime';
 import { renderCharacterLanes } from './components/CharacterLanes';
 import { collectCharacterLaneEntries } from './utils/CharacterLanes';
@@ -307,6 +305,8 @@ export function createTimelineSVG(
     const isChronologueMode = currentMode === 'chronologue';
     const isSagaScope = getTimelineScope(settings) === 'saga';
     const sortByWhen = usesWhenOrdering(currentMode, settings);
+    // Report the same geometry to the hover lens and number rail that the rings use.
+    const actsToRender = sortByWhen ? 1 : numActs;
     const centeredActLabels = usesCenteredActLabels({ currentMode, isNarrativeRuntime, isSagaScope, sortByWhen });
     const beatLabelFontSize = (centeredActLabels ? NARRATIVE_BEAT_LABEL_FONT_SIZE_PX : BEAT_LABEL_FONT_SIZE_PX)
         * sizes.labelScale;
@@ -317,9 +317,10 @@ export function createTimelineSVG(
 
     // Create SVG root and expose the dominant publish-stage colour for CSS via a hidden <g> element
     const textStyle = `style="--ert-scene-title-size: ${sizes.title}px; --ert-label-scale: ${sizes.labelScale}"`; // SAFE: inline style used for the two computed numeric CSS variables shared with the layout.
-    let svg = `<svg width="${size}" height="${size}" viewBox="-${size / 2} -${size / 2} ${size} ${size}" 
-                       xmlns="http://www.w3.org/2000/svg" class="radial-timeline-svg" ${textStyle} data-num-acts="${numActs}" data-segment-count="${numActs}" data-segment-kind="${segmentKind}" data-subplot-alignment="${usesSequenceAlignment(currentMode, plugin) ? 'sequence' : 'fill'}" data-line-inner-radius="${lineInnerRadius}"${isNarrativeRuntime ? ' data-runtime-view="true"' : ''}
-                       preserveAspectRatio="xMidYMid meet">`;
+    const timeRing = isChronologueMode && modeHasAllScenesOuterRing(currentMode) ? ` data-time-ring="${NUM_RINGS - 1}"` : '';
+    let svg = `<svg width="${size}" height="${size}" viewBox="-${size / 2} -${size / 2} ${size} ${size}"
+                       xmlns="http://www.w3.org/2000/svg" class="radial-timeline-svg" ${textStyle} data-num-acts="${numActs}" data-segment-count="${actsToRender}" data-segment-kind="${segmentKind}" data-subplot-alignment="${usesSequenceAlignment(currentMode, plugin) ? 'sequence' : 'fill'}" data-line-inner-radius="${lineInnerRadius}"${isNarrativeRuntime ? ' data-runtime-view="true"' : ''}
+                       ${timeRing} preserveAspectRatio="xMidYMid meet">`;
 
 
     // Hidden config group consumed by the stylesheet (e.g. to tint buttons, etc.)
@@ -542,11 +543,6 @@ export function createTimelineSVG(
     // draw from it; RingRenderer fills it from the sequence it already built.
     const outerRingPositionByKey: Map<string, PositionInfo> | undefined = (isChronologueMode || isNarrativeRuntime || characterLanes.length > 0) ? new Map() : undefined;
 
-    // Determine how many acts to render based on sorting method
-    // When date sorting: Use full 360° circle (only "act 0")
-    // Manuscript order: Use configured Act zones
-    const actsToRender = sortByWhen ? 1 : numActs;
-
     const stopRingRender = startPerfSegment(plugin, 'timeline.render-rings');
 
     const foregroundElements: string[] = [];
@@ -579,14 +575,6 @@ export function createTimelineSVG(
 
     svg += renderPlaceholderRings(placeholderRings);
     svg += renderRings(ringRenderContext);
-    if (compressedLayout) {
-        const radius = outerBand.outerR + 3;
-        if (compressedLayout.undatedCount) {
-            const angle = (compressedLayout.datedEnd + 3 * Math.PI / 2) / 2;
-            const r = radius + 38;
-            svg += `<text class="rt-compressed-undated-label" x="${formatNumber(r * Math.cos(angle))}" y="${formatNumber(r * Math.sin(angle))}" text-anchor="middle" fill="var(--text-muted)">${escapeXml(t('ui.timeLineView.compressedUndated'))}</text>`;
-        }
-    }
 
     stopRingRender();
 
@@ -710,6 +698,9 @@ export function createTimelineSVG(
         shouldApplyNumberSquareColors
     };
 
+    // Keep the 2,000+ siblings in a large scene layer stable when the editor
+    // changes. Draw both markers above the wedges and below the numbers.
+    svg += '<g class="ert-reference-markers" aria-hidden="true"></g>';
     svg += renderNumberSquares(numberSquareContext);
 
     if (showChapterMarkers && ringRenderContext.outerRingChapterBoundaryGeometry) {

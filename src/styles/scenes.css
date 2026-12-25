@@ -1171,7 +1171,7 @@ a.ert-pending-source:hover {
   stroke: var(--rt-color-search-bright);
   stroke-width: calc(2px * var(--rt-number-square-scale, 1));
 }
-.radial-timeline-svg[data-search-active="true"]:not([data-shift-mode="active"], [data-shift-mode="alien"], .scene-hover, .rt-dragging-outer, .rt-dragging-subplot, .ert-has-reference-selection, [data-timetable-overlay]) :is(.rt-number-square, .rt-number-text):not(.rt-search-result) {
+.radial-timeline-svg[data-search-active="true"]:not([data-shift-mode="active"], [data-shift-mode="alien"], .scene-hover, .rt-dragging-outer, .rt-dragging-subplot, .ert-has-reference-selection, [data-timetable-overlay]) :is(.rt-number-square, .rt-number-text):not(.rt-search-result, .ert-hover-focus > *, .ert-number-in-lens > *) {
   opacity: 0.3;
 }
 
@@ -1317,7 +1317,7 @@ a.ert-pending-source:hover {
   pointer-events: none;
 }
 
-.radial-timeline-svg:not(.scene-hover, .ert-scene-spotlight, .ert-show-lane-names, [data-runtime-view="true"]) .ert-character-lane:not(.rt-non-selected) .ert-lane-detail:not(:hover) {
+.radial-timeline-svg:not(.scene-hover, .ert-scene-spotlight, .ert-show-lane-names, [data-runtime-view="true"]) .ert-character-lanes:not(.ert-hover-lanes) .ert-character-lane:not(.rt-non-selected) .ert-lane-detail:not(:hover) {
   fill: transparent;
 }
 

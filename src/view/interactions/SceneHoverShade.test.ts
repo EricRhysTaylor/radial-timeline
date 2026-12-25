@@ -24,7 +24,7 @@ function node(attrs: Record<string, string> = {}) {
 
 function wheel(mode = 'chronologue', density = 'overview', gaps = false) {
     const root = node(), key = node();
-    const rail = node(), label = node();
+    const rail = node(), label = node(), lanes = node();
     const layers: ReturnType<typeof node>[] = [];
     const markers = { before: (layer: ReturnType<typeof node>) => layers.push(layer) };
     const cells = ['a', 'a', 'b', 'b'].map((path, i) => {
@@ -45,7 +45,7 @@ function wheel(mode = 'chronologue', density = 'overview', gaps = false) {
         parentElement: { querySelector: (selector: string) => selector.includes('ert-timeline-subplot-key') ? key : null },
         ...node({ 'data-mode': mode, 'data-ert-density': density }),
         ownerDocument: { win: { createSvg: (_tag: string, options: { attr: Record<string, string> }) => node(options.attr) } },
-        querySelector: (sel: string) => sel === '#timeline-root' ? root : (sel.includes('ert-reference-markers') || sel.includes('subplot-labels-fixed')) ? markers :
+        querySelector: (sel: string) => sel === '.ert-character-lanes' ? lanes : sel === '#timeline-root' ? root : (sel.includes('ert-reference-markers') || sel.includes('subplot-labels-fixed')) ? markers :
             sel.includes('rt-void-cell') && gaps ? node() : null,
         querySelectorAll: (sel: string) => {
             if (sel === '.rt-scene-group[data-path]') return cells.map(c => c.group);
@@ -56,10 +56,35 @@ function wheel(mode = 'chronologue', density = 'overview', gaps = false) {
     } as unknown as SVGSVGElement; // SAFE: stub of a single mounted wheel
     const shade = SceneHoverShade.create(svg);
     const group = (i: number) => cells[i].group as unknown as Element;
-    return { layers, root, cells, shade, group, rail, label, key };
+    return { layers, root, cells, shade, group, rail, label, key, lanes };
 }
 
 describe('Dense scene hover shading', () => {
+    it('mutes character marks locally and restores their resting style on exit', () => {
+        const { shade, group, lanes } = wheel('narrative');
+        const fill = () => cascade([
+            { ...cascadeNode('svg', 'radial-timeline-svg', 'ert-shaded-wheel'), attributes: { 'data-runtime-view': 'false' } },
+            cascadeNode('g', 'ert-character-lanes', ...(lanes.classList.contains('ert-hover-lanes') ? ['ert-hover-lanes'] : [])),
+            cascadeNode('g', 'ert-character-lane'),
+            cascadeNode('path', 'ert-character-lane-mark', 'ert-lane-detail')
+        ], ['fill']).won.fill;
+        shade!.select(group(0), false);
+        expect(fill()).toBe('var(--background-modifier-border)');
+        shade!.clear();
+        expect(fill()).toBe('transparent');
+    });
+
+    it('keeps expanded numbers legible during search while other misses stay dim', () => {
+        const svg = { ...cascadeNode('svg', 'radial-timeline-svg', 'ert-shaded-wheel'), attributes: { 'data-search-active': 'true', 'data-shift-mode': '', 'data-runtime-view': 'false' } };
+        for (const [tag, name] of [['rect', 'rt-number-square'], ['text', 'rt-number-text']]) {
+            const opacity = (...flags: string[]) => cascade([svg, cascadeNode('g', 'number-square-group', ...flags),
+                cascadeNode(tag, name)], ['opacity']).won.opacity;
+            expect(opacity()).toBe('0.3');
+            expect(opacity('ert-hover-focus')).not.toBe('0.3');
+            expect(opacity('ert-number-in-lens')).not.toBe('0.3');
+        }
+    });
+
     it('lets the synopsis through a pinned ring key, except while Shift holds it open', () => {
         const { shade, group, key } = wheel();
         const style = (...classes: string[]) => cascade([{

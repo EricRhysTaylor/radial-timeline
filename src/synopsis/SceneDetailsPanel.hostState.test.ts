@@ -121,6 +121,36 @@ describe('Scene Details tells the timeline container what it shows', () => {
 });
 
 describe('Pinned scene exchange', () => {
+    it('outlines the painted arc without the extra pointer target at a spoke', () => {
+        const { view, panel } = mountPanel();
+        try {
+            const file = { path: '887.md' } as TFile;
+            vi.spyOn(readingPane, 'visibleCompanion').mockReturnValue({ leaf: view.leaf, file, pinned: false });
+            const attrs = new Map([['d', 'arc Z pointer'], ['data-ert-painted-d', 'arc']]);
+            const path = { getAttribute: (name: string) => attrs.get(name) };
+            const outline = { classList: { add: vi.fn() }, setAttribute: vi.fn() };
+            const layer = { appendChild: vi.fn(), replaceChildren: vi.fn() };
+            const svg = { querySelector: () => layer, ownerDocument: { win: { createSvg: () => outline } } };
+            Object.assign(panel, { svg, groups: new Map([[file.path, [{ querySelector: () => path }]]]) });
+            let sync = () => {};
+            vi.stubGlobal('MutationObserver', class {
+                constructor(callback: () => void) { sync = callback; }
+                observe() {}
+                disconnect() {}
+            });
+            view.sceneDetails.mark();
+            expect(outline.setAttribute).toHaveBeenLastCalledWith('d', 'arc');
+            attrs.delete('data-ert-painted-d');
+            attrs.set('d', 'resting arc');
+            sync();
+            expect(outline.setAttribute).toHaveBeenLastCalledWith('d', 'resting arc');
+        } finally {
+            view.unload();
+            vi.restoreAllMocks();
+            vi.unstubAllGlobals();
+        }
+    });
+
     it.each(['success', 'failure', 'repinned'])('follows the editor before openFile settles (%s)', async result => {
         const { view, panel } = mountPanel();
         try {

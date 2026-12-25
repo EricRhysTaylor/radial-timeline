@@ -169,8 +169,9 @@ export function openLens(items: LensItem[], hovered: number, pointer: number | u
     // the shoulder when it includes every scene on that side, even then.
     const pinnedEdge = (slot > 0 && at < ideal && slot === left.length)
         || (slot < indices.length - 1 && at > ideal + step && indices.length - slot - 1 === right.length);
-    const leftInset = behind ? Math.min(step * 0.18, (at - start) * 0.25) : step * 0.18;
-    const rightInset = ahead ? Math.min(step * 0.18, (end - at) * 0.25) : step * 0.18;
+    // Snapping across a long time gap can inflate step even on the first hover.
+    const leftInset = Math.min(step * 0.18, (at - start) * 0.25);
+    const rightInset = Math.min(step * 0.18, (end - at) * 0.25);
     const focus = pointer === undefined || pinnedEdge ? ideal : Math.max(start, Math.min(end - step,
         Math.max(at - step + rightInset, Math.min(ideal, at - leftInset))));
     const tail = total - lead - 1;

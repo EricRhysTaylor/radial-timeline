@@ -36,6 +36,18 @@ function checkRing(items: LensItem[], lens: SceneLens) {
 }
 
 describe('Dense scene hover', () => {
+    it.each([false, true])('keeps both shoulders open when a wide time gap snaps the edge (reverse %s)', reverse => {
+        const items = ring(1000).slice(0, 20);
+        items.push({ startAngle: items[19].endAngle, endAngle: 3 * Math.PI / 2 });
+        if (reverse) items.reverse().forEach(item => {
+            [item.startAngle, item.endAngle] = [-item.endAngle, -item.startAngle];
+        });
+        const i = reverse ? items.length - 1 - 9 : 9;
+        const lens = openLens(items, i, middle(items[i]), 0.05);
+        expect(lens.slices).toHaveLength(5);
+        checkRing(items, lens);
+    });
+
     it('walks through manuscript boundaries on a nonuniform time scale without moving its source angles', () => {
         const items = ring(1000);
         for (const i of [333, 667]) {

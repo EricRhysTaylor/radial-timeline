@@ -262,13 +262,15 @@ function paintDensity(svg: SVGSVGElement, segments: number, levels: Map<Section,
     const ink = createSceneTitleInk(svg.ownerDocument);
     const index = wheelIndex(svg);
     const quiet = new Set<number>();
+    const runtimeEdges = new Set<number>();
     for (const [section, level] of levels) {
         const allScenes = hasOuterBand && section.ring === outer;
         if (level === 'normal') continue;
         const band = level === 'overview';
         if (allScenes && band) overview = true;
         // With the slice borders gone, keep a thin divider between Runtime's blue rings.
-        if (runtime && band && !allScenes && !quiet.has(section.ring)) {
+        if (runtime && band && !allScenes && !runtimeEdges.has(section.ring)) {
+            runtimeEdges.add(section.ring);
             svg.querySelector('.rt-runtime-overlay')?.prepend(svg.ownerDocument.win.createSvg('circle', {
                 cls: 'ert-runtime-ring-edge', attr: { r: section.outer },
             }));

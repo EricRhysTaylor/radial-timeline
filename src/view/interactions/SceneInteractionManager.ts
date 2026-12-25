@@ -957,7 +957,10 @@ export class SceneInteractionManager {
             paint.setAttribute('aria-hidden', 'true');
             hit.after(paint);
             this.anchoredPaths.set(hit, paint);
-            hit.setAttribute('d', paint.getAttribute('d') + ' Z ' + spot);
+            // The companion outline follows the painted arc, excluding the pointer hit area.
+            const arc = paint.getAttribute('d') ?? '';
+            hit.setAttribute('data-ert-painted-d', arc);
+            hit.setAttribute('d', arc + ' Z ' + spot);
             hit.setAttribute('fill-rule', 'evenodd');
             // Titles clip against this path via <use>. Hiding it would also hide the title.
             hit.setAttribute('opacity', '0');
@@ -968,7 +971,7 @@ export class SceneInteractionManager {
     private clearPointerAnchor(): void {
         for (const [hit, paint] of this.anchoredPaths) {
             hit.setAttribute('d', paint.getAttribute('d') ?? '');
-            for (const name of ['fill-rule', 'opacity', 'pointer-events']) hit.removeAttribute(name);
+            for (const name of ['data-ert-painted-d', 'fill-rule', 'opacity', 'pointer-events']) hit.removeAttribute(name);
             paint.remove();
         }
         this.anchoredPaths.clear();

@@ -47,6 +47,7 @@ export class SceneHoverShade {
     private readonly regularBadges: Element[];
     private badges: Element[] = [];
     private readonly obscured = new Set<Element>();
+    private readonly lanes: Element | null;
     private readonly marks: Element | null;
     private warnings: Element[] = [];
     private readonly titles = new Map<string, Element>();
@@ -85,6 +86,7 @@ export class SceneHoverShade {
         this.spokes = svg.querySelectorAll('.act-border, .rt-month-spoke-line');
         this.regularBadges = Array.from(svg.querySelectorAll('.rt-number-square:not(.ert-number-thinned)')).flatMap(
             el => el.parentElement ? [el.parentElement] : []);
+        this.lanes = svg.querySelector('.ert-character-lanes');
         this.marks = svg.querySelector('.ert-scene-marks');
     }
 
@@ -120,6 +122,7 @@ export class SceneHoverShade {
         else key?.removeAttribute('data-ert-key-muted');
         this.decorations.forEach(el => el.classList.toggle('ert-hover-hidden', on));
         this.spokes.forEach(el => el.classList.toggle('ert-hover-spoke', on));
+        this.lanes?.classList.toggle('ert-hover-lanes', on);
         this.marks?.classList.toggle('ert-hover-marks', on);
         if (on) {
             // Status edits, open notes and search results can change between visits.

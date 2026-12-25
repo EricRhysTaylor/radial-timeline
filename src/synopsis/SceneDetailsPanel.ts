@@ -582,7 +582,7 @@ export class SceneDetails {
             if (!path) return;
             const outline = svg.ownerDocument.win.createSvg('path');
             outline.classList.add('ert-scene-companion');
-            const sync = () => outline.setAttribute('d', path.getAttribute('d') ?? '');
+            const sync = () => outline.setAttribute('d', path.getAttribute('data-ert-painted-d') ?? path.getAttribute('d') ?? '');
             sync();
             layer.appendChild(outline);
             // Title expansion temporarily redistributes neighboring arcs.

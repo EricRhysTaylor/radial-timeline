@@ -62,6 +62,25 @@ describe('Dense Shift gap labels', () => {
 });
 
 describe('Resizing a mounted wheel', () => {
+    it('draws one Runtime edge when only later acts on the same ring need it', () => {
+        const edges: number[] = [];
+        const cells = [105, 105, 60, 60, 60, 60].map((arc, i) => ({
+            dataset: { act: String(i >> 1), ring: String(i % 2), innerR: 560, outerR: 600,
+                startAngleRaw: 0, endAngleRaw: arc / 600, titleInset: 0 },
+            style: { setProperty: () => undefined },
+            getAttribute: () => null, querySelector: () => null
+        }));
+        const svg = {
+            dataset: {}, hasAttribute: (name: string) => name === 'data-runtime-view', getAttribute: () => 'narrative',
+            ownerDocument: { win: { createEl: () => ({ getContext: () => null }),
+                createSvg: (_tag: string, opts: { attr: { r: number } }) => opts.attr.r } },
+            querySelector: (sel: string) => sel === '.rt-runtime-overlay' ? { prepend: (r: number) => edges.push(r) } : null,
+            querySelectorAll: (sel: string) => sel.startsWith('.rt-scene-group') ? cells : [],
+        } as unknown as SVGSVGElement; // SAFE: three acts with two rings each
+        setWheelDensity(svg, 3, 0.1);
+        expect(edges).toEqual([600]);
+    });
+
     it.each(['narrative', 'gossamer'])('uses resting arcs and restores only the matching act in %s', mode => {
         const cells = [60, 125, 100, 105].map((arc, i) => ({
             dataset: { act: String(i >> 1), ring: i % 2 ? '0' : '1', innerR: 660, outerR: 700,

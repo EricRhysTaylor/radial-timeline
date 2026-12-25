@@ -5,8 +5,9 @@ import { pulseProse } from '../services/pulsePassage';
 import { readGradeLine, savedPulseLines } from './pulseLines';
 import { sceneSourceRevision as digest } from './data';
 import type { PulseLines } from './types';
+import { ANALYSIS_FIELDS } from '../utils/pulseUpdate';
 
-export const sections = ['previousSceneAnalysis', 'currentSceneAnalysis', 'nextSceneAnalysis'] as const;
+export const sections = ANALYSIS_FIELDS;
 export const roles = ['previous', 'current', 'next'] as const;
 export type Role = typeof roles[number];
 export type PassageQuote = { scene: Role; quote: string; context: string; linker?: string };

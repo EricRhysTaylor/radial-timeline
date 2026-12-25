@@ -3,6 +3,7 @@ import { FakeElement } from '../../../../tests/mocks/fakeDom';
 import type RadialTimelinePlugin from '../../../main';
 import type { App } from 'obsidian';
 import { DEFAULT_SETTINGS } from '../../defaults';
+import { confirmPropertyReset } from '../../propertyRows';
 import { renderScenePropertiesSection } from './ScenePropertiesSection';
 
 vi.mock('../../../../tests/mocks/obsidian', async original => {
@@ -13,6 +14,7 @@ vi.mock('../../../utils/domTooltip', () => ({
     setAccessibleLabel: vi.fn(), setTooltip: vi.fn(),
     withAccessibleLabel: (el: unknown) => el, withTooltip: (el: unknown) => el,
 }));
+vi.mock('../../propertyRows', async original => ({ ...await original<typeof import('../../propertyRows')>(), confirmPropertyReset: vi.fn() }));
 vi.mock('../../wikiLink', () => ({ addHeadingIcon: vi.fn(), addWikiLink: vi.fn(), applyErtHeaderLayout: vi.fn() }));
 
 function setup(templates: { base: string; advanced: string }, extra: Record<string, unknown> = {}) {
@@ -155,5 +157,17 @@ describe('Advanced properties rows', () => {
         const { card } = open();
         const footer = card.find('ert-prop-table__footer')[0];
         expect(footer.children.map(el => el.content)).toEqual(['Add property', 'Reset to built-in']);
+    });
+
+    it('keeps Chapter\'s Hover tick on Reset, says so, and drops the other hover choices', async () => {
+        vi.mocked(confirmPropertyReset).mockResolvedValue(true);
+        const { card, settings, plugin } = open();
+        const chapter = { key: 'Chapter', label: 'Chapter', icon: 'book-open', enabled: true };
+        settings.hoverMetadataFields = [chapter, ...hover()];
+        card.find('ert-prop-table__reset')[0].click();
+        await vi.waitFor(() => expect(plugin.saveSettings).toHaveBeenCalled());
+        expect(settings.hoverMetadataFields).toEqual([chapter]);
+        expect(rowFor(card, 'Chapter').checkboxes[0].checked).toBe(true);
+        expect(vi.mocked(confirmPropertyReset).mock.calls[0][1].subtitle).toMatch(/ Chapter keeps its hover choice\.$/);
     });
 });

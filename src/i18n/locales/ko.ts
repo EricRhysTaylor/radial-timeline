@@ -415,7 +415,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             resetModal: {
                 badge: '경고',
                 title: '비트 속성 초기화',
-                subtitle: '초기화하면 모든 사용자 지정 비트 속성과 Lucide 아이콘이 삭제되고 기본값이 복원됩니다.',
                 confirmText: '초기화하시겠습니까? 이 작업은 되돌릴 수 없습니다.',
                 resetText: '기본값으로 초기화',
             },
@@ -7225,7 +7224,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             migrationCompleteNotice: '마이그레이션이 완료되었습니다. 알림을 닫았습니다.',
             resetModalBadge: '장면 속성',
             resetModalTitle: '고급 속성 초기화',
-            resetModalSubtitle: '초기화하면 이름을 바꾼 고급 속성과 사용자 지정 고급 속성이 제거되고, 호버 아이콘이 지워지며, 기본 제공 고급 속성이 복원됩니다.',
             resetModalWarning: '이 작업은 되돌릴 수 없습니다.',
             resetButton: '기본값으로 초기화',
         },

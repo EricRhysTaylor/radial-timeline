@@ -16,7 +16,10 @@ import { readPartMarker, SHARED_PART_FIELD_KEY } from '../../utils/timelineParts
 import { describeParts } from '../../publishing/layoutVisuals';
 import { resolveActiveNovelPandocLayout } from '../../utils/exportFormats';
 import { readSharedChapterTitle, SHARED_CHAPTER_FIELD_KEY } from '../../utils/timelineChapters';
-import { canonicalizeFrontmatterKey, frontmatterValueToText, getActiveFrontmatterMappings } from '../../utils/frontmatter';
+import { canonicalizeFrontmatterKey, frontmatterValueToText, getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../../utils/frontmatter';
+import { flagPulseUpdate, isPulseStamp, rememberPulseStamps } from '../../utils/pulseUpdate';
+import { normalizeBooleanValue } from '../../utils/sceneHelpers';
+import { getPulseUpdateFlag } from '../../sceneAnalysis/data';
 import {
     applySubplotMembershipChange,
     planSubplotMembership,
@@ -44,6 +47,7 @@ export type SceneMenuHost = {
         settings: RadialTimelineSettings;
         getSceneData?: () => Promise<TimelineItem[]>;
         refreshTimelineIfNeeded?: (file: TFile | null, delayMs?: number) => void;
+        saveSettings: () => Promise<void>;
     };
     refreshTimeline?: () => void;
     /** Where a note the menu creates opens: the Timetable's reading pane. Without it, as the wheel opens notes. */
@@ -160,6 +164,46 @@ async function updateSceneFrontmatter(
     } catch (error) {
         console.error('[SceneContextMenu] Failed to update scene frontmatter:', error);
         new Notice(t('ui.sceneContextMenu.updateFailed', { name: file.basename }), 7000);
+    }
+}
+
+/** Whether a scene is flagged for Pulse, read as a flagged run reads it. */
+function isFlaggedForPulse(frontmatter: Record<string, unknown>, mappings: Record<string, string> | undefined): boolean {
+    return normalizeBooleanValue(getPulseUpdateFlag(normalizeFrontmatterKeys(frontmatter, mappings)));
+}
+
+/** Flag Triplet Pulse. A scene with no free property for the flag, or flagged already, is left as it is. */
+export async function flagSceneForPulse(view: SceneMenuHost, file: TFile): Promise<void> {
+    const mappings = getActiveFrontmatterMappings(view.plugin.settings);
+    const flagged = t('ui.sceneContextMenu.flaggedTripletPulse', { name: file.basename });
+    let unchanged: string | undefined;
+    let stamps: string[] = [];
+    try {
+        await view.plugin.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+            stamps = Object.values(fm).filter(isPulseStamp);
+            if (isFlaggedForPulse(fm, mappings)) unchanged = flagged;
+            else {
+                const result = flagPulseUpdate(fm, mappings);
+                if (result !== 'flagged') unchanged = t(result === 'words' ? 'ui.sceneContextMenu.pulseUpdateHoldsWords' : 'ui.sceneContextMenu.pulseUpdateIsMapped');
+            }
+            // Thrown, so Obsidian writes nothing at all.
+            if (unchanged !== undefined) throw new Error(unchanged);
+        });
+        // Kept, as a run and a purge do: a copy of this scene is known by the stamp the flag replaced.
+        rememberPulseStamps(view.plugin.settings, stamps);
+        refreshTimelineView(view, file);
+        new Notice(flagged);
+    } catch (error) {
+        if (unchanged === undefined) console.error('[SceneContextMenu] Failed to update scene frontmatter:', error);
+        new Notice(unchanged ?? t('ui.sceneContextMenu.updateFailed', { name: file.basename }), 7000);
+        return;
+    }
+    if (!stamps.length) return;
+    try {
+        await view.plugin.saveSettings();
+    } catch (error) {
+        // The note has its flag, and saveSettings has told the author the settings weren't saved.
+        console.warn('[SceneContextMenu] Failed to save the replaced Pulse stamp:', error);
     }
 }
 
@@ -740,8 +784,7 @@ export function showSceneContextMenu(view: SceneMenuHost, target: SceneMenuTarge
     const currentPartLabel = currentPartMarker
         ? (currentPartMarker.title ?? t('ui.sceneContextMenu.partNumeralOnly'))
         : undefined;
-    const pulseFlag = normalizeScalar(frontmatter['Pulse Update']);
-    const pulseAlreadyFlagged = /^(yes|true|1)$/i.test(pulseFlag);
+    const pulseAlreadyFlagged = isFlaggedForPulse(frontmatter, getActiveFrontmatterMappings(view.plugin.settings));
 
     const menu = new Menu();
 
@@ -801,14 +844,7 @@ export function showSceneContextMenu(view: SceneMenuHost, target: SceneMenuTarge
         item.setIcon('sparkles');
         item.setTitle(menuTitle(t('ui.sceneContextMenu.flagTripletPulse'), pulseAlreadyFlagged));
         item.onClick(() => {
-            void updateSceneFrontmatter(
-                view,
-                file,
-                (fm) => {
-                    fm['Pulse Update'] = 'Yes';
-                },
-                t('ui.sceneContextMenu.flaggedTripletPulse', { name: file.basename })
-            );
+            void flagSceneForPulse(view, file);
         });
     });
 

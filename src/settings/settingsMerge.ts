@@ -60,7 +60,7 @@ const KEPT_TOGETHER: ReadonlyArray<readonly string[]> = [
 /** Lists of plain names whose order says nothing: a name added or taken out on one side is a change of its own. */
 const SETS = [
     'narrationDefaultsMigration.inheritedBookIds', 'dismissedAlerts', 'installedBonusVaults',
-    'aiSettings.localLlm.hiddenDeveloperCountries',
+    'aiSettings.localLlm.hiddenDeveloperCountries', 'pulseStamps',
 ] as const;
 
 const same = (a: unknown, b: unknown): boolean => a === b || canonicalJson(a) === canonicalJson(b);

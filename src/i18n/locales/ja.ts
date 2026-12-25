@@ -416,7 +416,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             resetModal: {
                 badge: '警告',
                 title: 'ビートプロパティをリセット',
-                subtitle: 'リセットすると、すべてのカスタムビートプロパティと Lucide アイコンが削除され、デフォルトに戻ります。',
                 confirmText: 'リセットしてもよろしいですか？この操作は元に戻せません。',
                 resetText: 'デフォルトにリセット',
             },
@@ -7226,7 +7225,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             migrationCompleteNotice: '移行が完了しました。アラートを閉じました。',
             resetModalBadge: 'シーンプロパティ',
             resetModalTitle: '高度なプロパティをリセット',
-            resetModalSubtitle: 'リセットすると、名前を変更したものやカスタムの高度なプロパティが削除され、ホバーアイコンがクリアされ、組み込みの高度なプロパティが復元されます。',
             resetModalWarning: 'この操作は元に戻せません。',
             resetButton: 'デフォルトにリセット',
         },

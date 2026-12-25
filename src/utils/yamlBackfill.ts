@@ -11,7 +11,7 @@
  */
 import type { App, TFile } from 'obsidian';
 import type { FieldEntryValue } from './yamlTemplateNormalize';
-import { authorKeyFromMappings, canonicalizeFrontmatterKey, findMissingTemplateKeys, normalizeFrontmatterKeys, type getActiveFrontmatterMappings } from './frontmatter';
+import { authorKeyFromMappings, canonicalNamesIn, canonicalizeFrontmatterKey, findMissingTemplateKeys, normalizeFrontmatterKeys, oldNameToRespell, type getActiveFrontmatterMappings } from './frontmatter';
 import { applyFrontmatterEdits, formatYamlField, frontmatterValues, insertFieldEdits, isBlankFrontmatterValue, readFrontmatterText, replaceValueEdit, yamlScalar, type FrontmatterText, type TextEdit } from './frontmatterText';
 
 // ─── Types ──────────────────────────────────────────────────────────────
@@ -111,16 +111,15 @@ export function normalizeDefault(value: FieldEntryValue | undefined | null): str
     return value;
 }
 
-/** The audit does not accept the old names of these keys, so insert renames them. */
+/** The audit does not accept the old names of these keys, so insert renames them (oldNameToRespell). */
 const RENAMED_WHEN_REQUESTED = ['Pulse Update', 'Summary Update'];
 
-function deprecatedKeyEdits(text: FrontmatterText, requested: string[]): TextEdit[] {
-    const compact = (key: string) => key.toLowerCase().replace(/[\s_-]/g, '');
-    return text.fields.flatMap(field => {
-        const canonical = canonicalizeFrontmatterKey(field.key);
-        const deprecated = RENAMED_WHEN_REQUESTED.includes(canonical) && requested.includes(canonical)
-            && compact(field.key) !== compact(canonical);
-        return deprecated ? [{ start: field.keyStart, end: field.keyEnd, text: canonical }] : [];
+function deprecatedKeyEdits(text: FrontmatterText, requested: string[], mappings: Record<string, string> | undefined): TextEdit[] {
+    const values = frontmatterValues(text);
+    return RENAMED_WHEN_REQUESTED.filter(canonical => requested.includes(canonical)).flatMap(canonical => {
+        const old = oldNameToRespell(values, canonical, mappings);
+        const field = old === undefined ? undefined : text.fields.find(candidate => candidate.key === old);
+        return field ? [{ start: field.keyStart, end: field.keyEnd, text: canonical }] : [];
     });
 }
 
@@ -160,8 +159,10 @@ export async function runYamlBackfill(options: BackfillOptions): Promise<Backfil
             await app.vault.process(file, (content) => {
                 const text = readFrontmatterText(content);
                 if (!text) return content;
-                const missing = findMissingTemplateKeys(keysToInsert, frontmatterValues(text), mappings);
-                const renames = deprecatedKeyEdits(text, keysToInsert);
+                const values = frontmatterValues(text);
+                const names = canonicalNamesIn(values, mappings);
+                const missing = findMissingTemplateKeys(keysToInsert, values, mappings);
+                const renames = deprecatedKeyEdits(text, keysToInsert, mappings);
                 if (missing.length === 0 && renames.length === 0) return content;
                 didInsert = true;
                 const additions = missing.map(key => ({
@@ -169,7 +170,7 @@ export async function runYamlBackfill(options: BackfillOptions): Promise<Backfil
                     lines: formatYamlField(authorKeyFromMappings(key, mappings), normalizeDefault(fieldsToInsert[key])),
                 }));
                 return applyFrontmatterEdits(text, [...renames, ...insertFieldEdits(text, additions, order
-                    ? { order, isDynamic, canonicalOf: key => canonicalizeFrontmatterKey(key, mappings) }
+                    ? { order, isDynamic, canonicalOf: key => names.get(key) ?? canonicalizeFrontmatterKey(key, mappings) }
                     : undefined)]);
             });
 

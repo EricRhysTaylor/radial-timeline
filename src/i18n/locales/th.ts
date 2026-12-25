@@ -401,7 +401,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "resetModal": {
                 "badge": "คำเตือน",
                 "title": "รีเซ็ตคุณสมบัติบีท",
-                "subtitle": "การรีเซ็ตจะลบคุณสมบัติบีทที่กำหนดเอง ไอคอน Lucide และคืนค่าเริ่มต้น",
                 "confirmText": "คุณแน่ใจหรือไม่ว่าต้องการรีเซ็ต? การกระทำนี้ไม่สามารถยกเลิกได้",
                 "resetText": "รีเซ็ตเป็นค่าเริ่มต้น"
             },
@@ -7232,7 +7231,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "migrationCompleteNotice": "การย้ายถิ่นเสร็จสมบูรณ์ การแจ้งเตือนถูกยกเลิก",
             "resetModalBadge": "คุณสมบัติของฉาก",
             "resetModalTitle": "รีเซ็ตคุณสมบัติขั้นสูง",
-            "resetModalSubtitle": "การรีเซ็ตจะลบคุณสมบัติขั้นสูงที่เปลี่ยนชื่อและกำหนดเอง ล้างไอคอนโฮเวอร์ และกู้คืนคุณสมบัติขั้นสูงในตัว",
             "resetModalWarning": "นี้ไม่สามารถยกเลิกได้",
             "resetButton": "รีเซ็ตเป็นค่าเริ่มต้น"
         },

@@ -10,7 +10,7 @@
 import type { RadialTimelineSettings } from '../types';
 import { computeCanonicalOrder, getSceneTemplate } from '../utils/yamlTemplateNormalize';
 import { splitTemplateFields } from '../utils/templateMerge';
-import { authorKeyFromMappings, canonicalizeFrontmatterKey, findMissingTemplateKeys, getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
+import { authorKeyFromMappings, canonicalNamesIn, canonicalizeFrontmatterKey, findMissingTemplateKeys, getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
 import { formatLocalDateKey } from '../utils/date';
 import { generateSceneContent } from '../utils/sceneGenerator';
 import { generateSceneId } from '../utils/sceneIds';
@@ -36,7 +36,8 @@ function findField(text: FrontmatterText, canonical: string, mappings: Record<st
 }
 
 function hasDuplicateProperty(text: FrontmatterText, mappings: Record<string, string> | undefined): boolean {
-    const keys = text.fields.map(field => canonicalizeFrontmatterKey(field.key, mappings).toLowerCase());
+    const names = canonicalNamesIn(frontmatterValues(text), mappings);
+    const keys = text.fields.map(field => (names.get(field.key) ?? field.key).toLowerCase());
     return new Set(keys).size !== keys.length;
 }
 
@@ -90,9 +91,10 @@ export function addSceneIntakeTemplate(content: string, settings: RadialTimeline
         });
     if (!idField) additions.unshift({ key: 'ID', lines: `ID: ${generateSceneId()}` });
 
+    const names = canonicalNamesIn(frontmatter, mappings);
     edits.push(...insertFieldEdits(text, additions, {
         order: computeCanonicalOrder('Scene', settings),
-        canonicalOf: key => canonicalizeFrontmatterKey(key, mappings),
+        canonicalOf: key => names.get(key) ?? canonicalizeFrontmatterKey(key, mappings),
     }));
     return applyFrontmatterEdits(text, edits);
 }

@@ -1,28 +1,29 @@
 import type { Vault, TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { snapshotFrontmatterFields } from '../utils/logVaultOps';
-import { PULSE_UPDATE_KEYS, recordPulseUpdated } from './data';
+import { getPulseUpdateFlag, recordPulseUpdated } from './data';
+import { fieldsChangedBy, getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
+import { compact, isMappedAnalysisField, isPulseStamp, mappedTargetOf, pulseStamp, rememberPulseStamps, removablePulseFields, stampPulseUpdate } from '../utils/pulseUpdate';
+import { sections } from './passageLookup';
 import type { Triplet } from './TripletBuilder';
 import type { SceneData, PulseLines } from './types';
 
 export const PULSE_REVIEW_WARNING_FIELD = 'Pulse Review Warning';
-const PULSE_REVIEW_WARNING_KEYS = [
-  PULSE_REVIEW_WARNING_FIELD,
-  'PulseReviewWarning',
-  'pulsereviewwarning'
-];
-const SCENE_ANALYSIS_MANAGED_FIELDS = [
-  'previousSceneAnalysis',
-  'currentSceneAnalysis',
-  'nextSceneAnalysis',
-  'Pulse Last Updated',
-  ...PULSE_REVIEW_WARNING_KEYS
-];
+/** The analysis lists a run writes and a purge removes: not one whose name the author mapped to another field. */
+export function analysisFieldsOf(mappings: Record<string, string> | undefined): Array<typeof sections[number]> {
+  return sections.filter(key => !isMappedAnalysisField(key, mappings));
+}
 
-function clearPulseReviewWarning(fmObj: Record<string, unknown>): void {
-  PULSE_REVIEW_WARNING_KEYS.forEach(key => {
-    delete fmObj[key];
-  });
+/** Put a run's lines and its stamp in a scene's properties. */
+function writePulse(fmObj: Record<string, unknown>, lines: PulseLines, stamp: string, mappings: Record<string, string> | undefined): void {
+  analysisFieldsOf(mappings).forEach(key => { delete fmObj[key]; });
+
+  // An earlier run's warning, and the stamp's own fields before it moved into Pulse Update.
+  removablePulseFields(fmObj, [PULSE_REVIEW_WARNING_FIELD, 'Pulse Last Updated', 'Beats Last Updated'], mappings).forEach(key => { delete fmObj[key]; });
+
+  stampPulseUpdate(fmObj, stamp, mappings);
+
+  for (const key of analysisFieldsOf(mappings)) if (lines[key].length) fmObj[key] = lines[key];
 }
 
 export async function updateSceneAnalysis(
@@ -35,55 +36,37 @@ export async function updateSceneAnalysis(
   triplet?: Triplet<SceneData>
 ): Promise<boolean> {
   try {
+    const now = new Date();
+    const stamp = pulseStamp(now, attribution);
+    const mappings = getActiveFrontmatterMappings(plugin.settings);
+    const taken = sections.filter(key => lines[key].length && !analysisFieldsOf(mappings).includes(key));
+    // Nothing is written then: a scene without its lines must not look done.
+    if (taken.length) throw new Error(`The author mapped ${taken.join(', ')} to another property.`);
     await snapshotFrontmatterFields(plugin.app, [file], {
       operation: 'scene-analysis-refresh',
-      fields: SCENE_ANALYSIS_MANAGED_FIELDS,
+      selectFields: frontmatter => fieldsChangedBy(frontmatter, copy => writePulse(copy, lines, stamp, mappings)),
       meta: {
         scope: 'scene-note',
         path: file.path
       }
     });
 
-    const now = new Date();
-    let stamp = '';
+    let saved: Record<string, unknown> = {};
+    let replaced: string[] = [];
     await plugin.app.fileManager.processFrontMatter(file, (fm) => {
       assertSourcesCurrent?.();
       const fmObj = fm as Record<string, unknown>;
-      delete fmObj['previousSceneAnalysis'];
-      delete fmObj['currentSceneAnalysis'];
-      delete fmObj['nextSceneAnalysis'];
-      clearPulseReviewWarning(fmObj);
-
-      // Use single-field pattern: replace flag with timestamp (cleaner than two fields)
-      const timestamp = now.toLocaleString(undefined, {
-        year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true
-      } as Intl.DateTimeFormatOptions);
-      stamp = `${timestamp}${attribution ? ` by ${attribution}` : ' by Unknown Model'}`;
-
-      // Remove old separate "Pulse Last Updated" field if it exists (legacy cleanup)
-      delete fmObj['Pulse Last Updated'];
-
-      // Replace flag with timestamp string (interpreted as false by normalizeBooleanValue),
-      // matching any case/spacing variant and clearing secondary legacy alias flags.
-      const normalizedTargets = new Set(PULSE_UPDATE_KEYS.map(key => key.toLowerCase().replace(/[\s_-]/g, '')));
-      const matchingKeys = Object.keys(fmObj).filter(key => normalizedTargets.has(key.toLowerCase().replace(/[\s_-]/g, '')));
-      const flagKey = PULSE_UPDATE_KEYS.find(key => Object.prototype.hasOwnProperty.call(fmObj, key)) ?? matchingKeys[0];
-      const targetKey = flagKey ?? 'Pulse Update';
-      fmObj[targetKey] = stamp;
-      for (const extraKey of matchingKeys) {
-        if (extraKey !== targetKey) delete fmObj[extraKey];
-      }
-
-      if (lines.previousSceneAnalysis.length) fmObj['previousSceneAnalysis'] = lines.previousSceneAnalysis;
-      if (lines.currentSceneAnalysis.length) fmObj['currentSceneAnalysis'] = lines.currentSceneAnalysis;
-      if (lines.nextSceneAnalysis.length) fmObj['nextSceneAnalysis'] = lines.nextSceneAnalysis;
+      replaced = Object.values(fmObj).filter(isPulseStamp);
+      writePulse(fmObj, lines, stamp, mappings);
+      saved = { ...fmObj };
     });
     // The note's stamp is for the author; Resume reads this time instead.
     recordPulseUpdated(plugin.settings, file.path, now);
+    rememberPulseStamps(plugin.settings, [...replaced, stamp]);
     // This metadata is optional. A failed sidecar must never turn a saved Pulse into a failed run.
     if (triplet) {
       try {
-        await plugin.pulsePassages.recordRun(triplet, lines, stamp);
+        await plugin.pulsePassages.recordRun(triplet, lines, getPulseUpdateFlag(normalizeFrontmatterKeys(saved, mappings)));
       } catch {
         console.warn('[Pulse] Could not record passage sources.');
       }
@@ -102,12 +85,16 @@ export async function setSceneAnalysisReviewWarning(
   warning: string
 ): Promise<boolean> {
   try {
+    const mappings = getActiveFrontmatterMappings(plugin.settings);
+    let written = false;
     await plugin.app.fileManager.processFrontMatter(file, (fm) => {
       const fmObj = fm as Record<string, unknown>;
-      clearPulseReviewWarning(fmObj);
-      fmObj[PULSE_REVIEW_WARNING_FIELD] = warning;
+      removablePulseFields(fmObj, [PULSE_REVIEW_WARNING_FIELD], mappings).forEach(key => { delete fmObj[key]; });
+      // Still there: the author's words. Mapped: their other field's name. Neither is written over.
+      written = !Object.keys(fmObj).some(key => compact(key) === compact(PULSE_REVIEW_WARNING_FIELD)) && mappedTargetOf(PULSE_REVIEW_WARNING_FIELD, mappings) === undefined;
+      if (written) fmObj[PULSE_REVIEW_WARNING_FIELD] = warning;
     });
-    return true;
+    return written;
   } catch (e) {
     console.error('[setSceneAnalysisReviewWarning] Error updating warning marker:', e);
     return false;

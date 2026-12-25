@@ -401,7 +401,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "resetModal": {
                 "badge": "Advertencia",
                 "title": "Restablecer propiedades de beat",
-                "subtitle": "Restablecer eliminará todas las propiedades personalizadas de beat, los iconos Lucide y restaurará los valores predeterminados.",
                 "confirmText": "¿Estás seguro de que deseas restablecer? Esto no se puede deshacer.",
                 "resetText": "Restablecer a valores predeterminados"
             },
@@ -7232,7 +7231,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "migrationCompleteNotice": "Migración completa. Alerta descartada.",
             "resetModalBadge": "Propiedades de la escena",
             "resetModalTitle": "Restablecer propiedades avanzadas",
-            "resetModalSubtitle": "Restablecer eliminará las propiedades avanzadas renombradas y personalizadas, borrará los iconos de desplazamiento y restaurará las propiedades avanzadas integradas.",
             "resetModalWarning": "Esto no se puede deshacer.",
             "resetButton": "Restablecer a valores predeterminados"
         },

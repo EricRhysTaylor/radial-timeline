@@ -401,7 +401,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "resetModal": {
                 "badge": "Avertissement",
                 "title": "Réinitialiser les propriétés de beat",
-                "subtitle": "La réinitialisation supprimera toutes les propriétés personnalisées de beat, les icônes Lucide et restaurera les valeurs par défaut.",
                 "confirmText": "Êtes-vous sûr de vouloir réinitialiser ? Cette action est irréversible.",
                 "resetText": "Réinitialiser aux valeurs par défaut"
             },
@@ -7232,7 +7231,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "migrationCompleteNotice": "Migration terminée. Alerte rejetée.",
             "resetModalBadge": "Propriétés de la scène",
             "resetModalTitle": "Réinitialiser les propriétés avancées",
-            "resetModalSubtitle": "La réinitialisation supprimera les propriétés avancées renommées et personnalisées, efface les icônes de survol et restaure les propriétés avancées intégrées.",
             "resetModalWarning": "Cela ne peut pas être annulé.",
             "resetButton": "Réinitialiser aux valeurs par défaut"
         },

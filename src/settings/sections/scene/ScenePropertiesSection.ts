@@ -394,7 +394,8 @@ export function renderScenePropertiesSection(params: {
                         base: getTemplateParts('Scene', plugin.settings).base,
                         advanced: defaultTemplate,
                     };
-                    plugin.settings.hoverMetadataFields = [];
+                    // Chapter is built in and keeps its Hover choice.
+                    plugin.settings.hoverMetadataFields = (plugin.settings.hoverMetadataFields ?? []).filter(field => field.key === SHARED_CHAPTER_FIELD_KEY);
                     await plugin.saveSettings();
                     rerender(parseAdvancedEntries(defaultTemplate).filter((entry) => !isCoreKey(entry.key)));
                     renderHoverPreview();

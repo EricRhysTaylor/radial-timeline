@@ -9,6 +9,7 @@ import { getFrontMatterInfo, parseYaml, type Vault, type TFile } from 'obsidian'
 import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
 import { cleanEvidenceBody } from '../inquiry/utils/evidenceCleaning';
 import { normalizeBooleanValue } from '../utils/sceneHelpers';
+import { ANALYSIS_FIELDS, isFlagged, isPulseStamp, pulseUpdateKeyOf } from '../utils/pulseUpdate';
 import type RadialTimelinePlugin from '../main';
 import type { ProcessingMode } from '../modals/SceneAnalysisProcessingModal';
 import type { SceneData } from './types';
@@ -84,32 +85,10 @@ export function getSubplotNamesFromFM(fm: Record<string, unknown>): string[] {
     return [];
 }
 
-/** Every spelling of the Pulse Update property a scene note may carry, current name first. */
-export const PULSE_UPDATE_KEYS = [
-    'Pulse Update',
-    'PulseUpdate',
-    'pulseupdate',
-    'Beats Update',
-    'BeatsUpdate',
-    'beatsupdate',
-    'Review Update',
-    'ReviewUpdate',
-    'reviewupdate'
-];
-
+/** The note's Pulse Update value: its flag or its stamp. */
 export function getPulseUpdateFlag(fm: Record<string, unknown> | undefined): unknown {
-    if (!fm) return undefined;
-    for (const key of PULSE_UPDATE_KEYS) {
-        if (Object.prototype.hasOwnProperty.call(fm, key)) {
-            return (fm)[key];
-        }
-    }
-    return undefined;
-}
-
-/** The stamp a finished run leaves in Pulse Update, "<date> by <model>", as opposed to the author's flag. */
-export function isPulseStamp(value: unknown): boolean {
-    return typeof value === 'string' && value.includes(' by ');
+    const key = fm && pulseUpdateKeyOf(fm);
+    return key === undefined ? undefined : fm?.[key];
 }
 
 /**
@@ -183,15 +162,17 @@ export function hasProcessableContent(fm: Record<string, unknown> | undefined): 
     return false;
 }
 
-/** A scene that already has Pulse: saved analysis, or a timestamp from before the stamp moved into Pulse Update. */
+/**
+ * A scene that already has Pulse: saved analysis, or a timestamp from before
+ * the stamp moved into Pulse Update. It takes the properties as the reader has
+ * them (normalizeFrontmatterKeys), without the author's own.
+ */
 export function hasBeenProcessedForBeats(frontmatter: Record<string, unknown> | undefined): boolean {
     if (!frontmatter) return false;
 
-    const hasTimestamp = !!(frontmatter['Pulse Last Updated'] ?? frontmatter['Beats Last Updated']);
-    const hasAnalysis =
-        !!frontmatter['previousSceneAnalysis'] ||
-        !!frontmatter['currentSceneAnalysis'] ||
-        !!frontmatter['nextSceneAnalysis'];
+    // Anything else there is the author's own words, and says nothing about a run.
+    const hasTimestamp = [frontmatter['Pulse Last Updated'], frontmatter['Beats Last Updated']].some(value => isPulseStamp(value) || isFlagged(value));
+    const hasAnalysis = ANALYSIS_FIELDS.some(name => !!frontmatter[name]);
 
     return hasTimestamp || hasAnalysis;
 }

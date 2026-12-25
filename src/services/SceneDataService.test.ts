@@ -64,6 +64,18 @@ describe('SceneDataService beat ingest', () => {
     });
 });
 
+it.each(['previousSceneAnalysis', 'currentSceneAnalysis', 'nextSceneAnalysis'] as const)('the timeline never shows the author\'s words in %s as Pulse, once they mapped that name', async name => {
+    const analysis = { previousSceneAnalysis: ['1 A / Old'], currentSceneAnalysis: ['1 B / Tighten'], nextSceneAnalysis: ['2 A / Good'] };
+    const app = {
+        vault: { getMarkdownFiles: () => [makeFile('Story/1 Opening.md')], getAbstractFileByPath: () => null },
+        metadataCache: { getFileCache: () => ({ frontmatter: { Class: 'Scene', ...analysis, [name]: 'Redo by Friday' } }) },
+    } as unknown as App;
+    const read = async (frontmatterMappings: Record<string, string>) =>
+        (await new SceneDataService(app, { ...DEFAULT_SETTINGS, sourcePath: 'Story', enableCustomMetadataMapping: true, frontmatterMappings }).getSceneData()).find(item => item.itemType === 'Scene');
+    expect(await read({ [name]: 'Pulse Update' })).toMatchObject({ ...Object.fromEntries(Object.entries(analysis).map(([key, [line]]) => [key, line])), [name]: undefined });
+    expect((await read({}))?.[name]).toBe('Redo by Friday');
+});
+
 describe('SceneDataService numeric YAML When', () => {
     it('treats an unquoted YAML year number as date-only, not a clock time', async () => {
         const sceneFile = makeFile('Story/1 Opening.md');

@@ -401,7 +401,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "resetModal": {
                 "badge": "Cảnh báo",
                 "title": "Đặt lại thuộc tính nhịp",
-                "subtitle": "Việc đặt lại sẽ xóa tất cả các thuộc tính nhịp tùy chỉnh, biểu tượng Lucide và khôi phục về mặc định.",
                 "confirmText": "Bạn có chắc chắn muốn đặt lại? Hành động này không thể hoàn tác.",
                 "resetText": "Đặt lại về mặc định"
             },
@@ -7232,7 +7231,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "migrationCompleteNotice": "Di chuyển hoàn tất. cảnh báo bị loại bỏ.",
             "resetModalBadge": "Thuộc tính cảnh",
             "resetModalTitle": "Đặt lại các thuộc tính nâng cao",
-            "resetModalSubtitle": "Đặt lại sẽ loại bỏ các thuộc tính nâng cao đã được đổi tên và tùy chỉnh, xóa các biểu tượng di chuột và khôi phục các thuộc tính nâng cao được tích hợp sẵn.",
             "resetModalWarning": "điều này không thể được hoàn tác.",
             "resetButton": "Đặt lại về mặc định"
         },

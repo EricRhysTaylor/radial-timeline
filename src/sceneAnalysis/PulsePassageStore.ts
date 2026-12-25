@@ -7,7 +7,7 @@ import { isPathInExplicitFolderScope, rebaseVaultPath } from '../utils/pathScope
 import { isSceneClassFrontmatter, readSceneId } from '../utils/sceneIds';
 import { systemFolderPath } from '../utils/systemFolder';
 import { pulseHighlight } from '../services/pulsePassage';
-import { getPulseUpdateFlag, sceneSourceRevision as digest } from './data';
+import { getPulseUpdateFlag, moveUpdateTimestamps, sceneSourceRevision as digest } from './data';
 import { validPhrase } from './passageExcerpt';
 import { passageFindings, passageInput, pulseLinesFrom, roles, type PassageLinks, type PassageQuote, type Role } from './passageLookup';
 import type { PulseLines, SceneData } from './types';
@@ -73,6 +73,7 @@ export class PulsePassageStore {
         plugin.registerEvent(vault.on('rename', (file, old) => {
             if (file instanceof TFolder || old.endsWith('.md')) {
                 this.rebase(old, file instanceof TFolder || file.path.endsWith('.md') ? file.path : undefined);
+                if (moveUpdateTimestamps(plugin.settings, old, file.path)) void plugin.saveSettings();
             }
         }));
         plugin.registerEvent(vault.on('delete', file => {
@@ -305,9 +306,8 @@ export class PulsePassageStore {
         }
         const update = getPulseUpdateFlag(fields);
         // "Read by Sam" is the author's, not a model's name.
-        const analysisModel = [isPulseStamp(update) ? update : undefined, fields['Pulse Last Updated'], fields['Beats Last Updated']]
-            .map(stamp => typeof stamp === 'string' ? stamp.match(/\sby\s+(.+)$/i)?.[1].trim() : undefined)
-            .find(Boolean);
+        const stamp = [update, fields['Pulse Last Updated'], fields['Beats Last Updated']].find(isPulseStamp);
+        const analysisModel = stamp?.slice(stamp.indexOf(' by ') + 4);
         return { record, files, findings, analysisModel, version, liveLinks };
     }
 

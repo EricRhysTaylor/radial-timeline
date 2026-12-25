@@ -1,3 +1,4 @@
+import { LOCAL_LLM_REVIEW_WARNING } from './safeWritePolicy';
 import { describe, expect, it } from 'vitest';
 import { formatFindingLine, formatGradeLine, formatPulseLines, readFindingLine, readGradeLine, readSavedGrade } from './pulseLines';
 import { extractSceneNumberLabel } from './data';
@@ -88,7 +89,7 @@ describe('Pulse lines saved in a scene note', () => {
     });
 
     it('purges Pulse Review Warning fields alongside Pulse analysis', () => {
-        const fm: Record<string, unknown> = { 'Pulse Review Warning': 'Check JSON', Title: 'Keep' };
+        const fm: Record<string, unknown> = { 'Pulse Review Warning': LOCAL_LLM_REVIEW_WARNING, Title: 'Keep' };
         expect(purgePulseFields(fm)).toBe(true);
         expect(fm).toEqual({ Title: 'Keep' });
     });

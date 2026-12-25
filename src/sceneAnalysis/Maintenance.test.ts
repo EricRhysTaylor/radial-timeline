@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { parse, stringify } from 'yaml';
 import type { TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
-import { updateSceneAnalysis } from './FileUpdater';
+import { setSceneAnalysisReviewWarning, updateSceneAnalysis } from './FileUpdater';
 import { purgeScenesBeats } from './Maintenance';
 import type { SceneData } from './types';
 
 type Fields = Record<string, unknown>;
 const STAMP = 'Dec 12, 2026, 9:00 AM by Claude Opus 5.6 API';
+const WARNING = 'Local LLM result needs review. See logs.';
 
 /** Change one scene in a vault of files, and give back the note and its recovery copy. */
 async function changeScene<T>(before: Fields, mappings: Record<string, string>, change: (plugin: RadialTimelinePlugin, file: TFile) => Promise<T>) {
@@ -41,7 +42,7 @@ const purge = (before: Fields, mappings: Record<string, string>) =>
 
 describe('the recovery copy of a Pulse run', () => {
     it.each<[string, Fields, Record<string, string>]>([
-        ['the usual name', { 'Pulse Update': 'Yes', 'Pulse Last Updated': STAMP, 'Pulse Review Warning': 'Check' }, {}],
+        ['the usual name', { 'Pulse Update': 'Yes', 'Pulse Last Updated': STAMP, 'Pulse Review Warning': WARNING }, {}],
         ['a name the author mapped', { Progress: 'Yes' }, { Progress: 'Pulse Update' }],
         ['a mapped name and older ones', { Progress: STAMP, 'Beats Update': 'Yes', 'pulse update': '' }, { Progress: 'Pulse Update' }],
     ])('puts back everything it changed: %s', async (_what, fields, mappings) => {
@@ -60,7 +61,7 @@ describe('the recovery copy of a Pulse purge', () => {
     it.each<[string, Fields, Record<string, string>]>([
         ['the usual names', { 'Pulse Update': STAMP, 'Pulse Last Updated': STAMP, 'Beats Last Updated': STAMP }, {}],
         ['a name the author mapped', { Progress: STAMP }, { Progress: 'Pulse Update' }],
-        ['other spellings', { 'pulse update': STAMP, 'beats-update': STAMP, 'pulse review warning': 'Check', 'Pulse-Review-Warning': 'Again' }, {}],
+        ['other spellings', { 'pulse update': STAMP, 'beats-update': STAMP, 'pulse review warning': WARNING, 'Pulse-Review-Warning': WARNING }, {}],
         ['a name mapped to another field, which stays', { 'Pulse Update': STAMP, 'Review Update': STAMP }, { 'Pulse Update': 'Status' }],
     ])('puts back everything it changed: %s', async (_what, fields, mappings) => {
         const before: Fields = { Class: 'Scene', Synopsis: 'Mine', currentSceneAnalysis: ['1 B / Tighten'], nextSceneAnalysis: ['2 A / Good'], ...fields };
@@ -81,8 +82,8 @@ describe('the recovery copy of a Pulse purge', () => {
     });
 });
 
-describe('the old fields that held a Pulse stamp', () => {
-    const OLD = ['Pulse Last Updated', 'Beats Last Updated'];
+describe('the old Pulse fields', () => {
+    const OLD = ['Pulse Last Updated', 'Beats Last Updated', 'Pulse Review Warning', 'pulse-review-warning'];
     const refresh = (before: Fields, mappings: Record<string, string>) => changeScene(before, mappings, (plugin, file) =>
         updateSceneAnalysis({} as never, file, { previousSceneAnalysis: [], currentSceneAnalysis: ['1 C / New'], nextSceneAnalysis: [] }, plugin, 'Claude Opus 5.6 API')); // SAFE: a run's write reads nothing from the vault itself
 
@@ -91,8 +92,16 @@ describe('the old fields that held a Pulse stamp', () => {
             const analysis = { Class: 'Scene', currentSceneAnalysis: ['1 B / Tighten'] };
             expect((await change({ ...analysis, [name]: 'Redo by Friday' }, {})).after).toMatchObject({ [name]: 'Redo by Friday' });
             expect((await change({ ...analysis, [name]: 'Redo by Friday' }, { [name]: 'Pulse Update' })).after).toMatchObject({ [name]: 'Redo by Friday' });
-            expect((await change({ ...analysis, [name]: STAMP }, { [name]: 'Status' })).after).toMatchObject({ [name]: STAMP });
+            for (const value of [STAMP, WARNING]) expect((await change({ ...analysis, [name]: value }, { [name]: 'Status' })).after).toMatchObject({ [name]: value });
         }
+    });
+
+    it('a review warning is never written over the author\'s words, nor in a name they mapped', async () => {
+        const warn = (before: Fields, mappings: Record<string, string>) => changeScene(before, mappings, (plugin, file) => setSceneAnalysisReviewWarning({} as never, file, plugin, WARNING)); // SAFE: the warning reads nothing from the vault itself
+        for (const [before, mappings] of [[{ 'Pulse Review Warning': 'Redo by Friday' }, {}], [{ Class: 'Scene' }, { 'Pulse Review Warning': 'Status' }]] as Array<[Fields, Record<string, string>]>) {
+            expect((await warn(before, mappings)).after).toEqual(before);
+        }
+        expect((await warn({ 'pulse review warning': WARNING }, {})).after).toEqual({ 'Pulse Review Warning': WARNING });
     });
 
     it('go when they hold a stamp', async () => {

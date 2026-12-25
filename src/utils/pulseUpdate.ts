@@ -8,7 +8,10 @@
  * writes it and everything that reads it ask here, so they always agree.
  */
 
-import { BUILTIN_MODELS } from '../ai/registry/builtinModels';
+import type { RadialTimelineSettings } from '../types';
+import { getLocalModelList } from '../ai/localLlm/localModelList';
+import { LOCAL_LLM_REVIEW_WARNING } from '../sceneAnalysis/safeWritePolicy';
+import { describeAiRunModel, isKnownCloudModel } from './modelResolver';
 
 /** Every spelling of the Pulse Update property a scene note may carry, current name first. */
 export const PULSE_UPDATE_KEYS = [
@@ -53,22 +56,14 @@ export function pulseUpdateKeysIn(fm: Record<string, unknown>, mappings?: Record
         && (mappedTargetOf(key, mappings) !== undefined || PULSE_UPDATE_NAMES.has(compact(key))));
 }
 
-const LOCAL_MODEL = 'Local model ';
-
 /** How a run writes the date in a stamp, in the language of the author's computer. */
 const STAMP_DATE: Intl.DateTimeFormatOptions = {
     year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true
 };
 
-/**
- * The stamp a finished run leaves in Pulse Update: "<date and time> by <model>".
- * A local model's ID can hold spaces. They are written as no-break spaces, so
- * words the author adds after the ID can be told from it.
- */
+/** The stamp a finished run leaves in Pulse Update: "<date and time> by <model>". */
 export function pulseStamp(at: Date, attribution: string | null, locale?: string): string {
-    const said = attribution || 'Unknown Model';
-    const model = said.startsWith(LOCAL_MODEL) ? LOCAL_MODEL + said.slice(LOCAL_MODEL.length).trim().replace(/\s/g, '\u00a0') : said;
-    return `${at.toLocaleString(locale, STAMP_DATE)} by ${model}`;
+    return `${at.toLocaleString(locale, STAMP_DATE)} by ${attribution || 'Unknown Model'}`;
 }
 
 /**
@@ -106,91 +101,32 @@ function stampDatePattern(locale: string | undefined): RegExp {
     return pattern;
 }
 
-/** Words that follow a brand and version in a model's name, over every version of the plugin. */
-const MODEL_WORDS = 'Pro|Mini|mini|Nano|Turbo|Flash|Lite|Ultra|Chat|Codex|Preview|Experimental|Exp|Latest|Sol|Luna|Terra|Astra|Argon|Carbon|Hydrogen';
-const CLAUDE_NAMES = 'Opus|Sonnet|Haiku|Fable|Instant';
-const VERSION = '\\d+(?:\\.\\d+)?';
-/** "Claude Opus 4.5", "Claude 3 5 Sonnet 20240620", "GPT-5.6 Sol", "Gemini 3.1 Pro Preview", "GPT-5.1 (Latest)", "Gemini 3 Pro (via latest)". */
-const MODEL_NAME = `(?:Claude (?:${CLAUDE_NAMES}) ${VERSION}|Claude \\d(?:[ .]\\d)? (?:${CLAUDE_NAMES})(?: (?:\\d{8}|Latest))?|(?:GPT|gpt|ChatGPT)-${VERSION}o?(?: (?:${MODEL_WORDS}))*|(?:Gemini|Google) (?:${VERSION}|Pro|Flash)(?: (?:${MODEL_WORDS}))*|[oO]\\d(?: (?:${MODEL_WORDS}))*)`
-    + '(?: \\((?:snapshot|via latest|via alias|Latest|[A-Z][a-z]{2} \\d{4} build|\\d{4}-\\d{2}-\\d{2})\\))?';
+type StampSettings = Pick<RadialTimelineSettings, 'aiUpdateTimestamps' | 'aiSettings'>;
+let stampSettings: () => StampSettings = () => ({});
 
-/** Parts of a model's ID after its family: versions, sizes, dates, quantisations and the words makers use. */
-const ID_PART = new RegExp('[-_:.@]?(?:\\d+x\\d+b|\\d+bit|\\d+(?:\\.\\d+)*(?:[bkmno](?![a-z]))?|a\\d+b|[evr]\\d+(?:\\.\\d+)*(?:b(?![a-z]))?|i?q\\d+(?:_[a-z\\d]+)*|fp16|bf16|'
-    + 'opus|sonnet|haiku|fable|instant|instruct|it|chat|text|base|coder|codex|code|math|vision|vl|omni|audio|thinking|reasoning|reasoner|distill|preview|experimental|exp|latest|'
-    + 'pro|plus|max|mini|nano|micro|tiny|small|medium|large|xl|ultra|turbo|flash|lite|air|next|nemo|scout|maverick|super|oss|rl|qat|awq|gptq|gguf|mlx)', 'iy');
-const ID_FAMILIES = 'claude|chatgpt|gpt|gemini|gemma|llama|codellama|tinyllama|mistral|mixtral|ministral|magistral|codestral|devstral|qwen|qwq|phi|deepseek|command-r|granite|falcon|vicuna|hermes|nous-hermes|openhermes|dolphin|solar|zephyr|aya|olmo|smollm|glm|kimi|nemotron|nvidia-nemotron|muse-glimmer|mimo|inkling';
-const ID_OWNERS = 'models|anthropic|openai|google|meta|meta-llama|mistralai|qwen|microsoft|deepseek|deepseek-ai|nousresearch|lmstudio-community|mlx-community|bartowski|unsloth|ibm|ibm-granite|nvidia|allenai|moonshotai|zai-org|cohere|huggingfacetb';
-const ID_START = new RegExp(`^(?:(?:${ID_OWNERS})/)?(?:${ID_FAMILIES})`, 'i');
+/** Where the saved stamps and the author's local model are read. The plugin sets it once, as it loads. */
+export function readStampsFrom(settings: () => StampSettings): void {
+    stampSettings = settings;
+}
 
-/** Whether everything from `start` on is parts of a model's ID. Read part by part and never back, so a long value takes no longer than its length. */
-function isIdPartsFrom(id: string, start: number): boolean {
-    ID_PART.lastIndex = start;
-    while (ID_PART.lastIndex < id.length) if (!ID_PART.test(id)) return false;
-    return true;
+/** Whether the part after "by" is a model the plugin knows by name: a cloud model, a recommended local one, or the author's own in Settings. */
+function isKnownModel(model: string): boolean {
+    const local = [stampSettings().aiSettings?.localLlm?.defaultModelId, ...getLocalModelList().models.flatMap(({ get }) => [get.ollama, get.huggingFace])];
+    return isKnownCloudModel(model) || local.some(id => !!id && (model === id || model === describeAiRunModel('ollama', id)));
 }
 
 /**
- * "claude-sonnet-4-5-20250929", "gpt-4o-mini", "models/gemini-2.5-pro", "qwen2.5:14b-instruct-q4_K_M".
- * Nothing else may follow, so an email address is no ID.
+ * Whether a value is a stamp a run wrote, and nothing else. A run saves the
+ * exact text of its stamp, so the same text is the plugin's in any note: a
+ * renamed scene or a copy of it carries it along. A stamp from before that is
+ * known by its date and a model the plugin knows. Anything else, a stamp with
+ * words added included, is the author's.
  */
-function isModelId(id: string): boolean {
-    const start = ID_START.exec(id)?.[0].length;
-    return start !== undefined && start < id.length && /\d|latest/i.test(id) && isIdPartsFrom(id, start);
-}
-
-const MODEL_FILE = /^[\p{L}\p{N}_. \u00a0+()-]+\.(?:gguf|ggml|safetensors|bin|mlx)$/iu;
-const FILE_THEN_MORE = /\.(?:gguf|ggml|safetensors|bin|mlx)[^a-z\d/\\]/i;
-const PATH_START = /^(?:~?[\\/]|\.{1,2}[\\/]|[a-z]:[\\/]|file:\/)/i;
-
-/**
- * Whether what follows "Local model " is a model's ID and nothing else: a model
- * file, an ID of a known family, or any name with a tag that is a size or a
- * version ("my-novel-model:8b"). Words joined on with a dash or a comma make it
- * the author's, and so does a name that can't be told from words: in doubt
- * nothing of theirs is replaced.
- */
-function isLocalModelId(id: string): boolean {
-    if (/[\t\r\n]| [\\/]|[\\/] /.test(id) || FILE_THEN_MORE.test(id)) return false;
-    const last = id.slice(Math.max(id.lastIndexOf('/'), id.lastIndexOf('\\')) + 1);
-    if (!PATH_START.test(id) && !/^[\w./-]*$/.test(id.slice(0, id.length - last.length))) return false;
-    if (MODEL_FILE.test(last)) return true;
-    const name = last.replace(/[ \u00a0]/g, '-');
-    const tag = /^[\w.-]+:(?=.*(?:\d|latest))/i.exec(last.replace(/\u00a0/g, '-'))?.[0].length;
-    return isModelId(name) || (tag !== undefined && isIdPartsFrom(name, tag));
-}
-
-const STAMP_MODELS = [
-    /^Unknown Model$/,
-    // Now: a provider's model and "API". A server on the author's computer: isLocalModelId.
-    new RegExp(`^${MODEL_NAME} API$`),
-    // Before: the model's name, or its ID as the provider or the local server gives it.
-    new RegExp(`^${MODEL_NAME}$`),
-    /^o\d(?:-(?:mini|pro|preview|high|medium|low))*(?:-\d{4}-\d{2}-\d{2})?$/,
-    /^local-model$/,
-    // The AI jobs beta (2026-09 to 2026-12): the app's name for itself and its model.
-    new RegExp(`^(?:Claude|Codex|ChatGPT|Gemini|Antigravity)(?: (?:app|App|Code|Codex|CLI|Desktop|Cowork))* · (?:${MODEL_NAME}|(?:${CLAUDE_NAMES}) ${VERSION})$`),
-    /^local agent$/,
-];
-const CURRENT_MODELS = new Set(BUILTIN_MODELS.map(model => `${model.label} API`));
-
-/** Whether the part after "by" is a model as some version of the plugin has written it. A person's name is not. */
-function isStampModel(model: string): boolean {
-    if (model.startsWith(LOCAL_MODEL)) return isLocalModelId(model.slice(LOCAL_MODEL.length));
-    return CURRENT_MODELS.has(model) || isModelId(model) || STAMP_MODELS.some(pattern => pattern.test(model));
-}
-
-/**
- * Whether a value is a stamp a run wrote, and nothing else. "Redo by Friday",
- * "Dec 12, 2026, 9:00 AM by Sam" and a stamp the author added words to are the
- * author's.
- */
-export function isPulseStamp(value: unknown): boolean {
+export function isPulseStamp(value: unknown): value is string {
     if (typeof value !== 'string') return false;
+    if (Object.values(stampSettings().aiUpdateTimestamps ?? {}).some(saved => saved.pulseStamp === value)) return true; // SAFE: no runs yet means no saved stamps
     const by = value.indexOf(' by ');
-    const date = value.slice(0, by);
-    // Cheap first look; every language below writes a four-digit year.
-    if (by < 0 || !/\p{Nd}{4}/u.test(date) || !isStampModel(value.slice(by + 4))) return false;
-    return STAMP_LOCALES.some(locale => stampDatePattern(locale).test(date));
+    return by > 0 && isKnownModel(value.slice(by + 4)) && STAMP_LOCALES.some(locale => stampDatePattern(locale).test(value.slice(0, by)));
 }
 
 /** Whether a Pulse Update value is a flag or a stamp (or empty), so replacing it loses none of the author's words. */
@@ -205,9 +141,14 @@ function pulseUpdateHoldsWords(fm: Record<string, unknown>): boolean {
     return Object.keys(fm).some(key => compact(key) === 'pulseupdate' && !isPulseFlagOrStamp(fm[key]));
 }
 
-/** Which of these old Pulse fields a run or a purge may remove: not one whose name the author mapped, nor one that holds their words. */
+/**
+ * The note's old Pulse fields of these names, in any case or spacing, that a
+ * run or a purge may remove: not one whose name the author mapped, nor one
+ * that holds their words. The plugin's own review warning is not theirs.
+ */
 export function removablePulseFields(fm: Record<string, unknown>, names: string[], mappings: Record<string, string> | undefined): string[] {
-    return names.filter(name => name in fm && mappedTargetOf(name, mappings) === undefined && isPulseFlagOrStamp(fm[name]));
+    return Object.keys(fm).filter(key => names.some(name => compact(name) === compact(key)) && mappedTargetOf(key, mappings) === undefined
+        && (isPulseFlagOrStamp(fm[key]) || fm[key] === LOCAL_LLM_REVIEW_WARNING));
 }
 
 /** Whether this property, known by its name to be one of Pulse Update's, is the plugin's and not the author's words. */

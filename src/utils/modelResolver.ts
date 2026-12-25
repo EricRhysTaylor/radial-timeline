@@ -97,6 +97,16 @@ export function describeAiRunModel(provider: Exclude<AIProviderId, 'none'>, mode
     return provider === 'ollama' ? `Local model ${modelId}` : `${getModelDisplayName(modelId)} API`;
 }
 
+const KNOWN_CLOUD_MODELS = new Set([
+    ...BUILTIN_MODELS.filter(model => model.provider !== 'none' && model.provider !== 'ollama').flatMap(model => [model.id, model.label]),
+    ...Object.entries(LATEST_ALIAS_DISPLAY_NAMES).flat()
+].flatMap(name => [name, `${name} API`]));
+
+/** Whether this is exactly a cloud model's ID or name, as a stamp has it: with or without "API". */
+export function isKnownCloudModel(name: string): boolean {
+    return KNOWN_CLOUD_MODELS.has(name);
+}
+
 /**
  * The provider recorded on a Gossamer run that came back through AI jobs, a
  * beta feature removed on 2026-12-11. The model recorded with it is the AI

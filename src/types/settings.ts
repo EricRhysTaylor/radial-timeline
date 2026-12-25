@@ -1555,7 +1555,7 @@ export interface RadialTimelineSettings {
     synopsisGenerationMaxLines?: number; // @deprecated Legacy line-based synopsis limiter
 
     // Internal AI update timestamps (per-scene, keyed by file path)
-    aiUpdateTimestamps?: Record<string, { synopsisUpdated?: string; summaryUpdated?: string; pulseUpdated?: string }>
+    aiUpdateTimestamps?: Record<string, { synopsisUpdated?: string; summaryUpdated?: string; pulseUpdated?: string; /** The exact stamp the last run wrote in the note. */ pulseStamp?: string }>
     cachedReleaseNotes?: EmbeddedReleaseNotesBundle | null;
     releaseNotesLastFetched?: string;
     enablePlanetaryTime?: boolean;

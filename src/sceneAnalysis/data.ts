@@ -9,6 +9,7 @@ import { getFrontMatterInfo, parseYaml, type Vault, type TFile } from 'obsidian'
 import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
 import { cleanEvidenceBody } from '../inquiry/utils/evidenceCleaning';
 import { normalizeBooleanValue } from '../utils/sceneHelpers';
+import { rebaseVaultPath } from '../utils/pathScope';
 import { pulseUpdateKeyOf } from '../utils/pulseUpdate';
 import type RadialTimelinePlugin from '../main';
 import type { ProcessingMode } from '../modals/SceneAnalysisProcessingModal';
@@ -98,14 +99,28 @@ export function getPulseUpdateFlag(fm: Record<string, unknown> | undefined): unk
  */
 type PulseTimestamps = Pick<RadialTimelinePlugin['settings'], 'aiUpdateTimestamps'>;
 
-export function recordPulseUpdated(settings: PulseTimestamps, path: string, at: Date = new Date()): void {
+/** After a run: when it wrote, and the exact stamp, so the plugin knows its own text again (isPulseStamp). */
+export function recordPulseUpdated(settings: PulseTimestamps, path: string, at: Date, pulseStamp: string): void {
     const timestamps = settings.aiUpdateTimestamps ?? (settings.aiUpdateTimestamps = {});
-    timestamps[path] = { ...timestamps[path], pulseUpdated: at.toISOString() };
+    timestamps[path] = { ...timestamps[path], pulseUpdated: at.toISOString(), pulseStamp };
 }
 
 export function clearPulseUpdated(settings: PulseTimestamps, path: string): void {
     const sceneTimestamps = settings.aiUpdateTimestamps?.[path];
-    if (sceneTimestamps) delete sceneTimestamps.pulseUpdated;
+    if (!sceneTimestamps) return;
+    delete sceneTimestamps.pulseUpdated;
+    delete sceneTimestamps.pulseStamp;
+}
+
+/** A renamed scene, or every scene in a renamed folder, keeps its times and its stamp. Returns whether there were any. */
+export function moveUpdateTimestamps(settings: PulseTimestamps, old: string, to: string): boolean {
+    const timestamps = settings.aiUpdateTimestamps ?? {}; // SAFE: no runs yet means nothing to move
+    const moved = Object.keys(timestamps).filter(path => rebaseVaultPath(path, old, to) !== path);
+    for (const path of moved) {
+        timestamps[rebaseVaultPath(path, old, to)] = timestamps[path];
+        delete timestamps[path];
+    }
+    return moved.length > 0;
 }
 
 /**

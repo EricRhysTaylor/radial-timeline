@@ -113,7 +113,11 @@ export const legacyHooks = {
         rt-runtime-lucide-icon rt-runtime-missing rt-runtime-mode-active rt-runtime-no-data
         rt-runtime-outer-label rt-runtime-outer-label-first rt-runtime-outer-label-last rt-runtime-tick-label
         rt-runtime-tick-mark rt-runtime-total rt-scene-group rt-storybeat-title`,
-    "scenes.css": `rt-backdrop-border rt-backdrop-label rt-backdrop-overlap rt-backdrop-ring-background
+    // Dense scenes follow the active Shift target, ring names, calendar and duration arcs.
+    // Existing SVG hooks in sceneComparison, SubplotLabels, Chronologue, ChronologueTimeline and NarrativeRuntimeOverlay.
+    "scenes.css": `rt-shift-active rt-shift-locked rt-subplot-ring-label-text rt-chronological-tick-minor
+        rt-chronologue-duration-ticks rt-runtime-arcs rt-duration-arc rt-duration-arc-overlap rt-duration-arc-unparseable
+        rt-backdrop-border rt-backdrop-label rt-backdrop-overlap rt-backdrop-ring-background
         rt-backdrop-segment rt-drag-reorder-indicator rt-dragging-outer rt-dragging-subplot rt-global-fade
         rt-gossamer-hover rt-grade-A rt-grade-B rt-grade-C rt-has-edits rt-missing-when rt-non-selected
         rt-number-square rt-number-text rt-query-dot rt-query-icon rt-query-mark rt-scene-group

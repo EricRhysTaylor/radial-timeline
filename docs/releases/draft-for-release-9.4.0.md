@@ -2,8 +2,8 @@ Long books read clearly on the timeline and answer quickly, and settings you cha
 
 ## What's new
 
-- **Long books.** When a book has more scenes than its numbers have room for, the timeline shows round numbers only: every 10th at 300 scenes, every 20th at 1,000. Point at a scene to see its number.
-- **A faster timeline.** In a book of 1,000 scenes, pointing at a scene or searching now answers at once. Before, each took more than a second.
+- **Long books.** When a book has more scenes than its numbers have room for, the outer ring shows only some of them: every 10th at 300 scenes, every 20th at 1,000. Point at a scene to see its number.
+- **A faster timeline.** In a book of 1,000 scenes, moving from scene to scene or searching now answers at once. Before, each took more than a second.
 - **Settings on two devices.** Change one setting on your laptop and another on your desktop, and both are kept when Obsidian Sync brings them together. Before, the last save won.
 - **Book details name the book.** **Settings → Publish → Book details** shows which book you are editing, in the heading and beside **Description**.
 - **Local AI models.** **Recommended models** adds Inkling 2 Mini and Muse Glimmer 1.5 30B.
@@ -21,7 +21,6 @@ Long books read clearly on the timeline and answer quickly, and settings you cha
 - **Two timelines** side by side each keep their own mode.
 - **Heatmap** titles stay readable after a plugin update.
 - **Large text size.** If you used **Large**, a Notice now says where to set text size.
-- **Inquiry** says "unavailable" when the AI engine can't run, not "Estimating…".
 - **Scene time** stays closed after you save a planet link.
 - **Timetable** shows the same planetary date as Scene details.
 - **Community Mailbox** asks you to reconnect when this computer's key is missing or refused.

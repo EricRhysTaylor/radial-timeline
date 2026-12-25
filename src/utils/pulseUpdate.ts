@@ -78,7 +78,7 @@ function stampDatePattern(locale: string | undefined): RegExp {
 function isStampModel(model: string): boolean {
     if (/[,;!?\n]|\.\s/.test(model)) return false;
     if (model.startsWith('Local model ')) return /^Local model \S+$/.test(model);
-    if (/\bAPI\b/.test(model)) return model.endsWith(' API') && model.indexOf(' API') === model.length - 4;
+    if (/\bAPI\b/.test(model)) return /^(?:(?!\bAPI\b).)+ API$/.test(model);
     return /^\S+(?: \S+){0,4}$/.test(model);
 }
 

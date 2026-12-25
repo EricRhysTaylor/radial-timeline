@@ -16,6 +16,7 @@ import {
     getExcludeKeyPredicate,
 } from './yamlTemplateNormalize';
 import type { RadialTimelineSettings } from '../types/settings';
+import { isMappedElsewhere } from './pulseUpdate';
 import { authorKeyFromMappings, canonicalizeFrontmatterKey, findMissingTemplateKeys, getActiveFrontmatterMappings, normalizeFrontmatterKeys, readUnrecognizedNarration } from './frontmatter';
 import { t } from '../i18n';
 import { getOptionalManagedKeys, isOptionalManagedKey } from './optionalManagedKeys';
@@ -138,8 +139,10 @@ function stripSceneNumberPrefix(title: string): string {
  * Whether the note uses the field's current name, or the property the author
  * mapped to it. An older name doesn't count: Insert missing renames that one.
  */
+/** Whether nothing is left to do for this field: the note has its current name, or can't have it (the author mapped that name to another field). */
 function usesCurrentName(frontmatter: Record<string, unknown>, field: string, mappings: Record<string, string> | undefined): boolean {
     const compact = (key: string) => key.toLowerCase().replace(/[\s_-]/g, '');
+    if (isMappedElsewhere(authorKeyFromMappings(field, mappings), field, mappings)) return true;
     const names = [compact(field), compact(authorKeyFromMappings(field, mappings))];
     return Object.keys(frontmatter).some(key => names.includes(compact(key)));
 }

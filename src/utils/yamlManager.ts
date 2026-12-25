@@ -19,7 +19,7 @@ import {
     type FrontmatterSafetyResult,
     scanFrontmatterSafety,
 } from './yamlSafety';
-import { rewriteNamesIn, findCanonicalAliasConflicts, frontmatterValueToText } from './frontmatter';
+import { rewriteNamesIn, findCanonicalAliasConflicts, mayRespell, frontmatterValueToText } from './frontmatter';
 import { formatAliasConflictMessage } from './frontmatterWriteSafety';
 import {
     applyFrontmatterEdits,
@@ -329,14 +329,19 @@ function planReorder(
         const canonical = known.get(key) ?? key;
         return taken(key, canonical) ? key : canonical;
     };
-    const noteKeyFor = new Map(noteKeys.map(key => [nameOf(key, names), key]));
+    const noteKeyFor = new Map<string, string>();
+    for (const key of noteKeys) {
+        const name = nameOf(key, names);
+        // Two spellings of one mapped name: the second is ordered under its own.
+        noteKeyFor.set(noteKeyFor.has(name) ? key : name, key);
+    }
     const keys = buildOrderedKeyList([...noteKeyFor.keys()], canonicalOrder, isDynamic)
         .map(key => noteKeyFor.get(key)!); // SAFE: buildOrderedKeyList only returns keys it was given
     const canonicalSet = new Set(canonicalOrder);
     const renames = new Map<string, string>();
     for (const key of noteKeys) {
         const canonical = nameOf(key, builtInNames);
-        if (canonical !== key && canonicalSet.has(canonical)) renames.set(key, canonical);
+        if (canonical !== key && canonicalSet.has(canonical) && mayRespell(key, canonical, mappings)) renames.set(key, canonical);
     }
     return { keys, renames, changed: renames.size > 0 || !arraysEqual(noteKeys, keys) };
 }

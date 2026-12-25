@@ -160,6 +160,33 @@ describe('sketch placement sidecar', () => {
         expect(f.store.get('Book/B.md')).toBeUndefined();
     });
 
+    it.each([
+        ['a deletion', 'before', 'delete', { 'Book/A.md': { order: 5 } }],
+        ['a rename', 'before', 'rename', { 'Book/A.md': { order: 5 } }],
+        ['a deletion', 'after', 'delete', {}],
+        ['a rename', 'after', 'rename', { 'Book/Moved.md': { order: 5 } }],
+    ] as const)('%s %s a sidecar syncs in applies only to what was there then (%s)', async (_what, when, event, expected) => {
+        const f = fixture({ 'Book/B.md': { Class: 'Sketch' } });
+        f.unindexed.add('Book/B.md');
+        const change = () => (event === 'delete' ? f.fire('delete', new TFile('Book/A.md')) : f.fire('rename', new TFile('Book/Moved.md'), 'Book/A.md'));
+        f.cachedRead.mockImplementationOnce(async () => {
+            if (when === 'before') change();
+            // Another device made a new note at the path, and gave it its place.
+            f.disk.set(SKETCH_PLACEMENT_PATH, JSON.stringify({ schemaVersion: 1, sketches: { 'Book/A.md': { order: 5 } } }));
+            f.fire('create', new TFile(SKETCH_PLACEMENT_PATH));
+            // Obsidian has said the file is here; the store may still be reading it.
+            if (when === 'after') change();
+            await f.settle();
+            return '---\nClass: Sketch\n---\n';
+        });
+        await f.store.initialize();
+        f.store.load();
+        f.layout();
+        await f.store.assertWritable();
+        expect(f.saved()?.sketches).toEqual(expected);
+        expect(f.store.get('Book/A.md')).toEqual((expected as Record<string, unknown>)['Book/A.md']);
+    });
+
     it('saves a note renamed while the notes are being read under its new name', async () => {
         const f = fixture({ 'Book/A.md': { Class: 'Sketch', 'Sketch order': 20 }, 'Book/B.md': { Class: 'Sketch', 'Sketch order': 10 } });
         f.unindexed.add('Book/B.md');

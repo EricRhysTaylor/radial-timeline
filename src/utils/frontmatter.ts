@@ -7,7 +7,7 @@ import type { RadialTimelineSettings } from '../types/settings';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
 import { getBaseKeys } from './yamlTemplateNormalize';
 import { isNarrationValue } from './pov';
-import { isPulseFlagOrStamp, isPulseUpdateKey, pulseUpdateKeyOf } from './pulseUpdate';
+import { isMappedElsewhere, isPulseFlagOrStamp, isPulseUpdateKey, mappedTargetOf, pulseUpdateKeyOf } from './pulseUpdate';
 
 export interface CanonicalAliasConflict {
   canonicalKey: string;
@@ -216,7 +216,8 @@ const NEVER_MISSING_TEMPLATE_KEYS = new Set(['time zone']);
  *
  * It also counts as present when the note already uses the name it would be
  * added under, for something else: a property mapped to Pulse Update that holds
- * the author's words. That one field is left out, and the rest can go in.
+ * the author's words. Nor can it be added under a name the author mapped to
+ * another field. That one field is left out, and the rest can go in.
  */
 export function findMissingTemplateKeys(
   templateKeys: string[],
@@ -229,7 +230,8 @@ export function findMissingTemplateKeys(
     for (const key of Object.keys(normalizeFrontmatterKeys(frontmatter, mappings))) present.add(key.toLowerCase());
   }
   return templateKeys.filter(key => key.toLowerCase() !== 'class' && !NEVER_MISSING_TEMPLATE_KEYS.has(key.toLowerCase())
-    && !present.has(key.toLowerCase()) && !present.has(authorKeyFromMappings(key, mappings).toLowerCase()));
+    && !present.has(key.toLowerCase()) && !present.has(authorKeyFromMappings(key, mappings).toLowerCase())
+    && !isMappedElsewhere(authorKeyFromMappings(key, mappings), key, mappings));
 }
 
 /**
@@ -257,6 +259,14 @@ export function rewriteNamesIn(fm: Record<string, unknown>, customMappings?: Rec
     for (const [key, canonical] of names) if (canonical === 'Pulse Update') names.set(key, key);
   }
   return names;
+}
+
+/**
+ * Whether a property may be respelled to its built-in name. Not one whose name
+ * the author mapped, nor to a name they mapped to another field.
+ */
+export function mayRespell(key: string, canonical: string, mappings: Record<string, string> | undefined): boolean {
+  return mappedTargetOf(key, mappings) === undefined && !isMappedElsewhere(canonical, canonical, mappings);
 }
 
 export function findCanonicalAliasConflicts(fm: Record<string, unknown>, customMappings?: Record<string, string>): CanonicalAliasConflict[] {

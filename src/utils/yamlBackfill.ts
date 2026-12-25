@@ -11,8 +11,8 @@
  */
 import type { App, TFile } from 'obsidian';
 import type { FieldEntryValue } from './yamlTemplateNormalize';
-import { pulseUpdateKeyOf } from './pulseUpdate';
-import { authorKeyFromMappings, canonicalNamesIn, canonicalizeFrontmatterKey, findMissingTemplateKeys, normalizeFrontmatterKeys, type getActiveFrontmatterMappings } from './frontmatter';
+import { pulseUpdateKeyOf, pulseUpdateKeysIn } from './pulseUpdate';
+import { authorKeyFromMappings, canonicalNamesIn, canonicalizeFrontmatterKey, findMissingTemplateKeys, mayRespell, normalizeFrontmatterKeys, type getActiveFrontmatterMappings } from './frontmatter';
 import { applyFrontmatterEdits, formatYamlField, frontmatterValues, insertFieldEdits, isBlankFrontmatterValue, readFrontmatterText, replaceValueEdit, yamlScalar, type FrontmatterText, type TextEdit } from './frontmatterText';
 
 // ─── Types ──────────────────────────────────────────────────────────────
@@ -116,21 +116,22 @@ export function normalizeDefault(value: FieldEntryValue | undefined | null): str
  * The audit does not accept the old names of these keys, so insert renames
  * them. Of several old Pulse Update names, only the one that is read as Pulse
  * Update; one that holds the author's words is never renamed. Nor is any, when
- * the note already has the current name.
+ * the note already has the current name, or when the author mapped either name.
  */
 const RENAMED_WHEN_REQUESTED = ['Pulse Update', 'Summary Update'];
 
-function deprecatedKeyEdits(text: FrontmatterText, requested: string[]): TextEdit[] {
+function deprecatedKeyEdits(text: FrontmatterText, requested: string[], mappings: Record<string, string> | undefined): TextEdit[] {
     const compact = (key: string) => key.toLowerCase().replace(/[\s_-]/g, '');
     const values = frontmatterValues(text);
     const names = canonicalNamesIn(values);
-    const pulseKey = pulseUpdateKeyOf(values);
+    const pulseKey = pulseUpdateKeyOf(values, pulseUpdateKeysIn(values, mappings));
     const taken = new Set(text.fields.map(field => field.key.toLowerCase()));
     return text.fields.flatMap(field => {
         const canonical = names.get(field.key) ?? field.key;
         if (canonical === 'Pulse Update' && field.key !== pulseKey) return [];
         const deprecated = RENAMED_WHEN_REQUESTED.includes(canonical) && requested.includes(canonical)
-            && compact(field.key) !== compact(canonical) && !taken.has(canonical.toLowerCase());
+            && compact(field.key) !== compact(canonical) && !taken.has(canonical.toLowerCase())
+            && mayRespell(field.key, canonical, mappings);
         return deprecated ? [{ start: field.keyStart, end: field.keyEnd, text: canonical }] : [];
     });
 }
@@ -174,7 +175,7 @@ export async function runYamlBackfill(options: BackfillOptions): Promise<Backfil
                 const values = frontmatterValues(text);
                 const names = canonicalNamesIn(values, mappings);
                 const missing = findMissingTemplateKeys(keysToInsert, values, mappings);
-                const renames = deprecatedKeyEdits(text, keysToInsert);
+                const renames = deprecatedKeyEdits(text, keysToInsert, mappings);
                 if (missing.length === 0 && renames.length === 0) return content;
                 didInsert = true;
                 const additions = missing.map(key => ({

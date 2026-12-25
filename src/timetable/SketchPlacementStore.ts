@@ -66,7 +66,8 @@ export class SketchPlacementStore extends Component {
     /**
      * Until the one-time import has read the notes: the author's own changes,
      * apart from what is copied, and the renames and deletions seen meanwhile.
-     * Both follow the notes in the order things happen. Null from then on.
+     * Both follow the notes in the order things happen. A sidecar that syncs in
+     * drops the ones before it: they are about what was there then. Null from then on.
      */
     private early: { placed: Map<string, SketchPlacement | null>; events: Array<(sketches: PlacementFile['sketches']) => void> } | null = { placed: new Map(), events: [] };
     /** The save that ends the import, with the early changes in it. */
@@ -185,7 +186,8 @@ export class SketchPlacementStore extends Component {
         const { placed, events } = this.early ?? { placed: new Map<string, SketchPlacement | null>(), events: [] };
         this.early = null;
         if (this.hasFile) {
-            // Reading the notes takes time. A sidecar another device synced in meanwhile wins outright.
+            // Reading the notes takes time. A sidecar another device synced in meanwhile
+            // wins outright, and only what happened after it came is followed (reload).
             for (const follow of events) follow(sketches);
         } else {
             // A note renamed meanwhile is saved under its new name. One deleted
@@ -272,6 +274,7 @@ export class SketchPlacementStore extends Component {
     }
 
     private reload(): Promise<void> {
+        const before = new Set(this.early?.events);
         const operation = this.pendingWrite.then(async () => {
             const io = this.plugin.app.vault.adapter; // SAFE: the sidecar is read directly, as at load
             if (!(await io.exists(SKETCH_PLACEMENT_PATH))) return;
@@ -279,6 +282,7 @@ export class SketchPlacementStore extends Component {
             this.hasFile = true;
             this.error = null;
             if (JSON.stringify(next) === JSON.stringify(this.data)) return;
+            if (this.early) this.early.events = this.early.events.filter(event => !before.has(event));
             this.data = next;
             this.notify();
         });

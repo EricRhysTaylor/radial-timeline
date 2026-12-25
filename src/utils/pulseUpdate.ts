@@ -26,15 +26,25 @@ export const PULSE_UPDATE_KEYS = [
 const compact = (key: string) => key.toLowerCase().replace(/[\s_-]/g, '');
 const PULSE_UPDATE_NAMES = new Set(PULSE_UPDATE_KEYS.map(compact));
 
+/** What the author mapped this property name to, in any case or spacing, if they mapped it. */
+export function mappedTargetOf(name: string, mappings: Record<string, string> | undefined): string | undefined {
+    return Object.entries(mappings ?? {}).find(([mapped]) => compact(mapped) === compact(name))?.[1]; // SAFE: no field mappings means no mapped name
+}
+
+/** Whether a property with this name would be read as another field: the author mapped the name to one. */
+export function isMappedElsewhere(name: string, field: string, mappings: Record<string, string> | undefined): boolean {
+    const target = mappedTargetOf(name, mappings);
+    return target !== undefined && target !== field;
+}
+
 /**
  * A note's properties whose name, in any case or spacing, is Pulse Update, one
  * of its older names, or a name the author mapped to it. A name the author
  * mapped to something else is not.
  */
 export function pulseUpdateKeysIn(fm: Record<string, unknown>, mappings?: Record<string, string>): string[] {
-    const mapped = new Map(Object.entries(mappings ?? {}).map(([name, target]) => [compact(name), target])); // SAFE: no field mappings means only the built-in names
     return Object.keys(fm).filter(key => {
-        const target = mapped.get(compact(key));
+        const target = mappedTargetOf(key, mappings);
         return target === undefined ? PULSE_UPDATE_NAMES.has(compact(key)) : target === 'Pulse Update';
     });
 }
@@ -177,7 +187,9 @@ export function pulseUpdateKeyOf(fm: Record<string, unknown>, candidates: string
  * The stamp goes in the property the author mapped to Pulse Update, if the
  * note has it, so they can flag the scene there again; else in Pulse Update;
  * else in an older name, where that is all there is. When Pulse Update itself
- * holds words, there is nowhere for the stamp and it is left out.
+ * holds words, there is nowhere for the stamp and it is left out. When the
+ * author mapped the name Pulse Update to another field, it is not written: the
+ * stamp goes in an older name the note has, or is left out.
  */
 export function stampPulseUpdate(fm: Record<string, unknown>, stamp: string, mappings?: Record<string, string>): void {
     const keys = pulseUpdateKeysIn(fm, mappings);
@@ -185,7 +197,9 @@ export function stampPulseUpdate(fm: Record<string, unknown>, stamp: string, map
     const mappedNames = new Set(Object.entries(mappings ?? {}).filter(([, name]) => name === 'Pulse Update').map(([name]) => compact(name))); // SAFE: no field mappings means no mapped property
     const mapped = owned.filter(key => mappedNames.has(compact(key)));
     let target = pulseUpdateKeyOf(fm, mapped) ?? owned.find(key => key === 'Pulse Update');
-    if (!target && !pulseUpdateHoldsWords(fm)) {
+    if (!target && isMappedElsewhere('Pulse Update', 'Pulse Update', mappings)) {
+        target = pulseUpdateKeyOf(fm, owned);
+    } else if (!target && !pulseUpdateHoldsWords(fm)) {
         target = owned.find(key => key.toLowerCase() === 'pulse update')
             ?? (owned.length < keys.length ? undefined : pulseUpdateKeyOf(fm, owned))
             ?? 'Pulse Update';

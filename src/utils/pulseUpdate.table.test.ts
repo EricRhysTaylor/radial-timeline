@@ -35,9 +35,9 @@ const sameNames = (fields: Fields) => Object.keys(fields).length - new Set(Objec
 const note = (fields: Fields) => `---\n${stringify(fields)}---\nBody`;
 const read = (content: string) => parse(content.split('---\n')[1]) as Fields;
 
-async function run(fields: Fields): Promise<Fields> {
+async function run(fields: Fields, mappings: Record<string, string> = MAPPINGS): Promise<Fields> {
     const plugin = {
-        settings: { enableCustomMetadataMapping: true, frontmatterMappings: MAPPINGS },
+        settings: { enableCustomMetadataMapping: true, frontmatterMappings: mappings },
         app: { fileManager: { processFrontMatter: async (_file: TFile, fn: (fm: Fields) => void) => fn(fields) } }
     } as unknown as RadialTimelinePlugin;
     const lines = { previousSceneAnalysis: [], currentSceneAnalysis: ['1 B / Tighten'], nextSceneAnalysis: [] };
@@ -112,4 +112,65 @@ describe.each(TABLE)('Pulse Update, %s', (_what, before) => {
         expect(sameNames(after)).toBe(sameNames(before));
         expect(Object.values(after).map(String).sort()).toEqual([...Object.values(before), 'Scene'].map(String).sort());
     });
+});
+
+/** The author gave one of the property's names, or several, to another field: it is that field, whatever it holds. */
+describe.each<[string, Record<string, string>]>([
+    ['Pulse Update', { 'Pulse Update': 'Status' }],
+    ['Pulse Update, with another name for the Pulse', { 'Pulse Update': 'Status', Progress: 'Pulse Update' }],
+    ['an older name', { 'Beats Update': 'Status' }],
+    ['every name in the note', { 'Pulse Update': 'Status', 'Beats Update': 'Due', Progress: 'Synopsis' }],
+])('a name mapped to another field: %s', (_what, mappings) => {
+    const compact = (key: string) => key.toLowerCase().replace(/ /g, '');
+    const elsewhere = new Set(Object.entries(mappings).filter(([, field]) => field !== 'Pulse Update').map(([name]) => compact(name)));
+    const other = (fields: Fields) => Object.fromEntries(Object.entries(fields).filter(([key]) => elsewhere.has(compact(key))));
+    const missing = { 'Pulse Update': '', 'Summary Update': '', Act: '' };
+
+    it.each<[string, (fields: Fields) => Promise<Fields>]>([
+        ['a run', fields => run({ ...fields }, mappings)],
+        ['a purge', async fields => { const after = { ...fields }; purgePulseFields(after, mappings); return after; }],
+        ['Insert missing fields', async fields => {
+            let content = note({ Class: 'Scene', ...fields });
+            const app = { vault: { process: async (_file: TFile, edit: (text: string) => string) => { content = edit(content); } } } as unknown as App;
+            expect(await runYamlBackfill({ app, files: [{ path: 'Book/1.md', basename: '1' } as TFile], fieldsToInsert: missing, mappings })).toMatchObject({ updated: 1, failed: 0 });
+            return read(content);
+        }],
+        ['Reorder', async fields => {
+            const source = note({ ...fields, Class: 'Scene' });
+            try {
+                return read(reorderFrontmatterContent(source, ['Class', 'Pulse Update', 'Status', 'Due'], () => false, mappings));
+            } catch (error) {
+                // Two properties for one field: it changes nothing.
+                expect(String(error)).toMatch(/duplicate canonical aliases/);
+                return read(source);
+            }
+        }],
+    ])('%s leaves it as it is, and never makes one', async (_op, change) => {
+        for (const [what, before] of [['nothing', {}] as [string, Fields], ...TABLE]) {
+            const after = await change(before);
+            expect(other(after), what).toEqual(other(before));
+            expect(after, what).toMatchObject(wordsIn(before));
+        }
+    });
+
+    it('a run still stamps the names that are left, and clears their flags', async () => {
+        for (const [what, before] of TABLE) {
+            const after = await run({ ...before }, mappings);
+            const pulse = Object.entries(update(after)).filter(([key, value]) => !elsewhere.has(compact(key)) && value !== WORDS);
+            const had = Object.entries(before).some(([key, value]) => !elsewhere.has(compact(key)) && (key !== 'Progress' || mappings.Progress === 'Pulse Update') && value !== WORDS);
+            if (mappings.Progress === 'Pulse Update') {
+                expect(pulse.length, what).toBe(had ? 1 : 0);
+                if (had) expect(isPulseStamp(pulse[0][1]), what).toBe(true);
+            }
+        }
+    });
+});
+
+it('a spelling the author mapped is never respelled, and a rename never lands on a name they mapped', async () => {
+    const reordered = (fields: Fields, mappings: Record<string, string>) => Object.keys(read(reorderFrontmatterContent(note(fields), ['Status', 'Iteration', 'Pulse Update'], () => false, mappings)));
+    expect(reordered({ 'Review Update': 'Yes' }, { 'Review Update': 'Status' })).toEqual(['Review Update']);
+    expect(reordered({ 'Review Update': 'Yes' }, { 'Pulse Update': 'Status' })).toEqual(['Review Update']);
+    expect(reordered({ Revision: 2 }, { Iteration: 'Status' })).toEqual(['Revision']);
+    // With nothing mapped, the old names are still brought up to date.
+    expect(reordered({ 'Review Update': 'Yes', Revision: 2 }, {})).toEqual(['Iteration', 'Pulse Update']);
 });

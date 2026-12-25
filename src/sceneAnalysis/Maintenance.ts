@@ -6,27 +6,12 @@
 import { App, Notice, Modal, ButtonComponent, type Vault } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { clearPulseUpdated, getAllSceneData, getSubplotNamesFromFM } from './data';
-import { PULSE_UPDATE_KEYS, isPulseStamp, pulseUpdateKeysIn } from '../utils/pulseUpdate';
+import { isPulseStamp, pulseUpdateKeysIn } from '../utils/pulseUpdate';
 import type { SceneData } from './types';
 import { getActiveFrontmatterMappings } from '../utils/frontmatter';
 import { snapshotFrontmatterFields } from '../utils/logVaultOps';
 import { t, tCount } from '../i18n';
 import { createModalBar } from '../ui/modalBar';
-
-const SCENE_ANALYSIS_SNAPSHOT_FIELDS = [
-    '1beats',
-    '2beats',
-    '3beats',
-    'previousSceneAnalysis',
-    'currentSceneAnalysis',
-    'nextSceneAnalysis',
-    'Pulse Last Updated',
-    'Beats Last Updated',
-    ...PULSE_UPDATE_KEYS,
-    'Pulse Review Warning',
-    'PulseReviewWarning',
-    'pulsereviewwarning'
-];
 
 class PurgeConfirmationModal extends Modal {
     constructor(
@@ -120,14 +105,22 @@ export function purgePulseFields(fmObj: Record<string, unknown>, mappings?: Reco
     return [hadPrevious, hadCurrent, hadNext, hadTimestamp, stampKeys.length > 0, warningKeys.length > 0].some(Boolean);
 }
 
-async function purgeScenesBeats(
+/** Every property a purge removes or empties in this note, as the note has it: what its recovery copy holds. */
+export function fieldsPurgeChanges(fmObj: Record<string, unknown>, mappings?: Record<string, string>): Record<string, unknown> {
+    const after = { ...fmObj };
+    purgePulseFields(after, mappings);
+    return Object.fromEntries(Object.entries(fmObj).filter(([key, value]) => !(key in after) || after[key] !== value));
+}
+
+export async function purgeScenesBeats(
     plugin: RadialTimelinePlugin,
     vault: Vault,
     scenes: SceneData[]
 ): Promise<{ purgedCount: number; snapshotPath: string | null }> {
+    const mappings = getActiveFrontmatterMappings(plugin.settings);
     const snapshotPath = await snapshotFrontmatterFields(plugin.app, scenes.map(scene => scene.file), {
         operation: 'scene-analysis-purge',
-        fields: SCENE_ANALYSIS_SNAPSHOT_FIELDS,
+        selectFields: frontmatter => fieldsPurgeChanges(frontmatter, mappings),
         meta: {
             scope: 'scene-note',
             sceneCount: scenes.length
@@ -138,7 +131,7 @@ async function purgeScenesBeats(
     for (const scene of scenes) {
         try {
             await plugin.app.fileManager.processFrontMatter(scene.file, (fm) => {
-                if (purgePulseFields(fm as Record<string, unknown>, getActiveFrontmatterMappings(plugin.settings))) {
+                if (purgePulseFields(fm as Record<string, unknown>, mappings)) {
                     purgedCount++;
                 }
             });

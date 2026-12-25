@@ -35,6 +35,7 @@ export class SceneHoverShade {
         return new SceneHoverShade(svg, markers, root, inner, outer, calendar);
     }
 
+    private readonly layer: SVGGElement;
     private readonly base: SVGPathElement;
     private readonly dim: SVGPathElement;
     private readonly rim?: SVGPathElement;
@@ -69,6 +70,7 @@ export class SceneHoverShade {
         this.dim = layer.appendChild(doc.createSvg('path', { attr: {
             fill: 'var(--background-primary)', opacity: 0.87, 'clip-path': 'url(#' + id + ')'
         } }));
+        this.layer = layer;
         markers.before(layer);
         // The calendar is drawn above the scenes. Shade its half separately
         // so it stays fixed while the lens redistributes the scene paths.
@@ -219,6 +221,13 @@ export class SceneHoverShade {
             el.classList.remove('rt-selected', 'rt-non-selected', 'ert-hover-title', 'ert-hover-bold', 'ert-hover-focus');
         }
         this.selected.clear();
+    }
+
+    dispose(): void {
+        this.clear();
+        this.layer.remove();
+        this.rim?.remove();
+        this.svg.classList.remove('ert-shaded-wheel');
     }
 
     clear() {

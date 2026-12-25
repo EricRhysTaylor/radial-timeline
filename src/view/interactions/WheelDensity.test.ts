@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { setWheelDensity, spaceShiftGaps, titleDetail } from './WheelDensity';
+import { dividerOpacity, setWheelDensity, spaceShiftGaps, titleCapacity, titleDetail, wheelScale } from './WheelDensity';
 import { canGrowWindow, lensWidth, openLens } from './SceneLens';
 
 describe('Title space within an act', () => {
@@ -8,6 +8,25 @@ describe('Title space within an act', () => {
         expect(titleDetail(24, 9)).toBe('compact');
         expect(titleDetail(45, 9)).toBe('normal');
         expect(titleDetail(45, 12)).toBe('compact');
+    });
+
+    it('uses rendered CSS pixels while respecting the actual lettering on large wheels', () => {
+        const svg = { getScreenCTM: () => ({ a: 0.3, b: 0.4 }) } as unknown as SVGSVGElement;
+        expect(wheelScale(svg)).toBeCloseTo(0.5);
+        expect(titleDetail(50, 9, 1)).toBe('normal');
+        expect(titleDetail(50, 9, wheelScale(svg))).toBe('compact');
+        expect(titleDetail(50, 9, 0.13)).toBe('overview');
+        expect(titleDetail(24, 9, 2)).toBe('compact');
+        expect(titleDetail(10, 9, 2)).toBe('overview');
+    });
+
+    it('gradually fades borders between 28 and 7 screen pixels', () => {
+        const opacity = (px: number) => dividerOpacity(titleCapacity(60, 9, px / 60));
+        expect(opacity(28)).toBe(1);
+        expect(opacity(21)).toBeGreaterThan(opacity(14));
+        expect(opacity(14)).toBeGreaterThan(0);
+        expect(opacity(7)).toBe(0);
+        expect(opacity(18.3) - opacity(18)).toBeLessThan(0.06);
     });
 
     it('reserves the title start offset before counting letters', () => {
@@ -24,7 +43,7 @@ describe('Dense Shift gap labels', () => {
             const properties = new Map<string, string>();
             return {
                 getAttribute: (key: string) => String(700 * (key === 'x' ? Math.cos(angle) : Math.sin(angle))),
-                classList: classes,
+                classList: { has: classes.has.bind(classes), add: classes.add.bind(classes), remove: (...names: string[]) => names.forEach(name => classes.delete(name)) },
                 style: { setProperty: properties.set.bind(properties) },
                 properties,
             };
@@ -35,6 +54,40 @@ describe('Dense Shift gap labels', () => {
         for (const m of markers.filter(m => m.classList.has('ert-shift-gap'))) {
             expect(Number(m.properties.get('--ert-shift-gap-scale')) * 700).toBeCloseTo(736);
         }
+        spaceShiftGaps(svg, 650, 750, 0.15);
+        expect(markers[4].classList.has('ert-shift-gap-hidden')).toBe(true);
+        spaceShiftGaps(svg, 650, 750, 1);
+        expect(markers[4].classList.has('ert-shift-gap-hidden')).toBe(false);
+    });
+});
+
+describe('Resizing a mounted wheel', () => {
+    it('uses resting arcs, restores all labels, and limits only the matching act', () => {
+        const cells = [60, 125, 100, 105].map((arc, i) => ({
+            dataset: { act: String(i >> 1), ring: i % 2 ? '0' : '1', innerR: 660, outerR: 700,
+                startAngleRaw: 0, endAngleRaw: arc / 700, titleInset: 0 } as Record<string, string | number>,
+            style: { setProperty: () => undefined, removeProperty: () => undefined },
+            getAttribute: () => null,
+            querySelector: () => null
+        }));
+        const svg = {
+            dataset: {}, hasAttribute: () => false, getAttribute: () => 'narrative',
+            ownerDocument: { createElement: () => ({ getContext: () => null }) },
+            querySelector: () => null,
+            querySelectorAll: (sel: string) => sel.startsWith('.rt-scene-group') || sel === '[data-ert-detail]' ? cells : [],
+        } as unknown as SVGSVGElement; // SAFE: two acts, no number or label layers
+        const resize = setWheelDensity(svg, 2, 1)!;
+        const levels = () => cells.map(c => c.dataset.ertDetail);
+        expect(levels()).toEqual([undefined, undefined, undefined, undefined]);
+        cells[0].dataset.endAngleRaw = 1; // A displaced scene must not affect the measurements.
+        expect(resize(0.4)).toBe(true);
+        expect(levels()).toEqual(['compact', 'compact', undefined, undefined]);
+        expect(resize(0.35)).toBe(false);
+        expect(resize(0.1)).toBe(true);
+        expect(levels()).toEqual(['overview', 'overview', 'compact', 'compact']);
+        expect(resize(1)).toBe(true);
+        expect(levels()).toEqual([undefined, undefined, undefined, undefined]);
+        expect(svg.dataset.ertDensity).toBeUndefined();
     });
 });
 
@@ -57,6 +110,7 @@ describe('Missing dates in crowded subplot rings', () => {
             const group = {
                 dataset: { act: '0', ring: outer ? '1' : '0', innerR: radius - 40, outerR: radius,
                     startAngleRaw: 0, endAngleRaw: (outer ? width : 24) / radius, titleInset: 0 },
+                style: { setProperty: () => undefined },
                 getAttribute: () => path,
                 querySelector: (sel: string) => sel === '.rt-scene-path' ? arc : null,
             };
@@ -73,7 +127,8 @@ describe('Missing dates in crowded subplot rings', () => {
                 return [];
             },
         } as unknown as SVGSVGElement; // SAFE: minimal wheel with separate mark and scene layers
-        setWheelDensity(svg, 1);
+        const resize = setWheelDensity(svg, 1);
+        expect(resize?.(1)).toBe(false);
         for (const { arc, mark } of cells) {
             const expected = showSlice && arc === cells[1].arc;
             expect(arc.classList.contains('ert-undated-slice')).toBe(expected);

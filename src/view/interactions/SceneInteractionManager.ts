@@ -25,7 +25,7 @@ import {
 import { applySceneTitleGeometry } from '../../renderer/dom/SceneTitleOrientation';
 import { SCENE_TITLE_INSET } from '../../renderer/layout/LayoutConstants';
 import { SceneHoverShade } from './SceneHoverShade';
-import { setWheelDensity } from './WheelDensity';
+import { setWheelDensity, wheelScale } from './WheelDensity';
 import { canGrowWindow, lensWidth, needsLens, openLens, withinLens, type SceneLens } from './SceneLens';
 import { beatStagePaths, type RingItem } from './beatStage';
 import { getOuterRingIndex, setDisplayedCenter } from './dragGeometry';
@@ -69,7 +69,9 @@ export class SceneInteractionManager {
     private originalSquareTransforms = new Map<string, string>();
     private originalMarkTransforms = new Map<Element, string>();
 
-    readonly shade?: SceneHoverShade;
+    shade?: SceneHoverShade;
+    private scale = 1;
+    private pendingFit?: () => void;
     /** Everything a hover can mute. The wheel's scene layers never change under one manager. */
     private muteTargets?: Element[];
     /** A hovered scene is lit, so the next one only swaps what differs. */
@@ -112,14 +114,45 @@ export class SceneInteractionManager {
         this.measurementText.classList.add('rt-measure-text');
         svg.appendChild(this.measurementText);
         // With the wheel's first drawing, so the first hover has no new group to restyle the wheel for.
-        setWheelDensity(svg, this.totalSegments);
+        this.scale = wheelScale(svg);
+        const resize = setWheelDensity(svg, this.totalSegments, this.scale);
         this.prepareOutline();
         this.shade = SceneHoverShade.create(svg);
-        if (this.shade) {
-            const preview = this.shade.preview.bind(this.shade);
-            view.sceneDetails.onPreviewChange = preview;
+        const preview = (side: Parameters<SceneHoverShade['preview']>[0]) => this.shade?.preview(side);
+        if (this.shade) view.sceneDetails.onPreviewChange = preview;
+        this.register(() => {
+            if (view.sceneDetails?.onPreviewChange === preview) view.sceneDetails.onPreviewChange = undefined;
+        });
+        const win = svg.ownerDocument.defaultView;
+        if (resize && win?.ResizeObserver) {
+            // Refit on a settled pane size, never on a pointer move. Defer
+            // switching the hover renderer until the current scene is at rest.
+            const fit = () => {
+                this.pendingFit = undefined;
+                if (!svg.isConnected) return;
+                const scale = wheelScale(svg);
+                if (Math.abs(scale - this.scale) < 0.0001) return;
+                if (this.currentGroup) {
+                    this.pendingFit = fit;
+                    return;
+                }
+                this.scale = scale;
+                if (!resize(scale)) return;
+                this.shade?.dispose();
+                this.shade = SceneHoverShade.create(svg);
+                if (this.shade) view.sceneDetails.onPreviewChange = preview;
+                else if (view.sceneDetails.onPreviewChange === preview) view.sceneDetails.onPreviewChange = undefined;
+            };
+            let timer: number | undefined;
+            const observer = new win.ResizeObserver(() => {
+                win.clearTimeout(timer);
+                timer = win.setTimeout(fit, 80);
+            });
+            observer.observe(svg);
             this.register(() => {
-                if (view.sceneDetails.onPreviewChange === preview) view.sceneDetails.onPreviewChange = undefined;
+                observer.disconnect();
+                win.clearTimeout(timer);
+                this.pendingFit = undefined;
             });
         }
         
@@ -316,6 +349,7 @@ export class SceneInteractionManager {
             this.currentGroup = null;
             view?.sceneDetails.leave();
             this.currentSceneId = null;
+            this.pendingFit?.();
         };
         if (view) {
             measureInteraction(view.plugin, 'hover.leave', win, leave);
@@ -857,7 +891,7 @@ export class SceneInteractionManager {
         // Keep a stable scale for short titles and enough room for a nearby
         // three- or four-digit number. A longer focus title can grow further.
         const previous = this.lenses.get(stretch);
-        const required = calculateTargetSize(Math.max(150, this.measureTitle(group) ?? 0), radius);
+        const required = calculateTargetSize(Math.max(150, 72 / this.scale, this.measureTitle(group) ?? 0), radius);
         const width = lensWidth(items[index], required, previous?.width);
         const at = driven ? this.pointerAngle(items, index) : undefined;
         const next = openLens(items, index, at, width, driven ? previous : undefined);

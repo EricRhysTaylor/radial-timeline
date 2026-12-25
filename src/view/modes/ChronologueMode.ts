@@ -93,7 +93,9 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
     const sceneElementRefs = new Map<string, SceneElementRefs>();
     const scenesByPath = new Map<string, string[]>(); // Cache: path -> array of sceneIds
 
-    if (!manager.shade) {
+    // A pane resize can switch out of the overview without rebuilding the wheel.
+    const indexScenes = () => {
+        if (sceneElementRefs.size) return;
         const numberSquareBySceneId = new Map<string, SVGElement>();
         svg.querySelectorAll<SVGElement>('.rt-number-square[data-scene-id]').forEach(square => {
             const sceneId = square.getAttribute('data-scene-id');
@@ -133,7 +135,8 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
                 scenesByPath.get(pathAttr)!.push(sceneId);
             }
         });
-    }
+    };
+    if (!manager.shade) indexScenes();
 
     let currentHoveredSceneId: string | null = null;
 
@@ -299,6 +302,7 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
         // The overview tracks just the lit copies, including any new
         // target resolved when the pointer leaves a displaced lens.
         if (!manager.shade) {
+            indexScenes();
             if (previousSceneId) unhighlightScene(previousSceneId, true);
             highlightScene(sid);
         }

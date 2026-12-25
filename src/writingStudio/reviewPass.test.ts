@@ -146,6 +146,9 @@ describe('A review file changed by another window or Sync', () => {
         ['moved to the same words elsewhere', { prefix: 'Later, ' }],
         ['moved to another scene', { sceneId: 'scene2', path: 'Two.md' }],
         ['turned into a question', { kind: 'question' as const }],
+        ['tagged', { tags: ['pacing'] }],
+        ['gave another note', { note: 'Too slow.' }],
+        ['gave another replacement', { replacement: 'Halt.' }],
     ])('does not put a waiting receipt on a note that another window %s', async (_, change) => {
         const vault = fixture();
         const here = vault.store();
@@ -162,6 +165,21 @@ describe('A review file changed by another window or Sync', () => {
         const saved = readReviewBook(vault.raw(), 'book').passes[0].marks[0];
         expect(saved).toMatchObject(change);
         expect(saved.receipt).toBeUndefined();
+    });
+    it('still puts a waiting receipt on its note when the scene was only renamed', async () => {
+        const vault = fixture();
+        const here = vault.store();
+        const other = vault.store();
+        await here.load();
+        await other.load();
+        await other.saveMark('first', mark, { ...mark, path: 'Renamed.md' }, false);
+        vault.unreadable(true);
+        // The sent words were the scene's Markdown, and the marks sent are this window's own.
+        await expect(here.linkReceipts('first', { type: 'batch', key: 'batch1' }, [{ ...item, quote: '*Wait.*' }], here.pass!.marks)).rejects.toThrow();
+        vault.unreadable(false);
+        await here.reloadIfChanged();
+        await here.setFinished('first', true);
+        expect(readReviewBook(vault.raw(), 'book').passes[0].marks[0]).toMatchObject({ path: 'Renamed.md', receipt: { key: 'batch1' }, sourceQuote: '*Wait.*' });
     });
     it('saves a note in its own pass without moving the other windows back to it', async () => {
         const vault = fixture();

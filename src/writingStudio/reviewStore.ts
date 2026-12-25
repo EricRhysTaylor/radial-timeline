@@ -1,7 +1,7 @@
 import { App, Notice, TFile } from 'obsidian';
 import { t } from '../i18n';
 import { systemFolderPath } from '../utils/systemFolder';
-import { readReviewBook, type ReviewBook, type ReviewMark, type ReviewPass, type StudioBridge, type StudioItem } from './reviewModel';
+import { readReviewBook, type Passage, type ReviewBook, type ReviewMark, type ReviewPass, type StudioBridge, type StudioItem } from './reviewModel';
 
 export const label = (key: string, vars?: Record<string, string | number>) => t('ui.studioReview.' + key, vars);
 
@@ -14,8 +14,21 @@ export function report(error: unknown): void {
     new Notice(error instanceof Error ? error.message : label('failed'));
 }
 
-/** What a receipt is for: the note's words, its kind, and the passage it sits on. */
-const SENT_FIELDS = ['sceneId', 'kind', 'quote', 'prefix', 'suffix', 'note', 'replacement'] as const;
+/**
+ * What a receipt is for: every field StudioReview.item() sends, and the passage
+ * the note sits on. The type makes a new StudioItem field a compile error here.
+ * `id` finds the mark. `path` is not compared: the scene is its sceneId, and
+ * renaming the scene's note changes only the path.
+ */
+const SENT_FIELDS = {
+    sceneId: true, kind: true, note: true, replacement: true, tags: true,
+    quote: true, sourceQuote: true, prefix: true, suffix: true,
+} satisfies Record<Exclude<keyof StudioItem, 'id' | 'path'> | keyof Passage | 'sourceQuote', true>;
+
+function isAsSent(mark: ReviewMark, sent: ReviewMark): boolean {
+    return (Object.keys(SENT_FIELDS) as Array<keyof typeof SENT_FIELDS>)
+        .every(field => JSON.stringify(mark[field]) === JSON.stringify(sent[field]));
+}
 
 export class ReviewConflict extends Error {
     constructor() { super(label('conflict')); }
@@ -99,6 +112,8 @@ export class ReviewStore {
      * Returns how many marks were linked.
      */
     async linkReceipts(owner: string, receipt: NonNullable<ReviewMark['receipt']>, sent: StudioItem[], marks: ReviewMark[]): Promise<number> {
+        // A copy: showing a waiting receipt writes on this window's marks, which may be these.
+        marks = structuredClone(marks);
         let linked = 0;
         const edit = (_: ReviewPass, book: ReviewBook) => {
             const pass = book.passes.find(p => p.id === owner);
@@ -126,7 +141,7 @@ export class ReviewStore {
             // The sent quote may be the scene's Markdown for the same words, so another
             // window's edit or move shows against the mark, not against the item.
             const before = marks.find(s => s.id === m.id);
-            if (!item || !before || m.receipt || SENT_FIELDS.some(field => m[field] !== before[field])) continue;
+            if (!item || !before || m.receipt || !isAsSent(m, before)) continue;
             m.receipt = receipt;
             if (item.quote !== m.quote) m.sourceQuote = item.quote;
             linked++;

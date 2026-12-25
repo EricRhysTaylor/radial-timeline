@@ -13,6 +13,15 @@ interface SceneCopy {
     mark: Element | null;
 }
 
+/** At overview density only the subplot copies replace their red tick with a full wedge. */
+export function syncUndatedSlice(copy: SceneCopy, warning: boolean, timeRing: string | undefined): void {
+    if (!copy.arc || !copy.mark) return;
+    const show = warning && copy.group.getAttribute('data-ert-detail') === 'overview'
+        && copy.group.getAttribute('data-ring') !== timeRing;
+    copy.arc.classList.toggle('ert-undated-slice', show);
+    copy.mark.classList.toggle('ert-undated-slice', show);
+}
+
 interface WheelIndex {
     byPath: Map<string, SceneCopy[]>;
     byId: Map<string, SceneCopy>;

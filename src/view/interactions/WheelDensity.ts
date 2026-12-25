@@ -1,6 +1,6 @@
 import { wheelScale, wheelDetail } from '../../renderer/utils/wheelPixels';
 import { sceneArcPath } from '../../renderer/components/SceneArcs';
-import { wheelIndex } from '../../renderer/dom/SceneDOMIndex';
+import { syncUndatedSlice, wheelIndex } from '../../renderer/dom/SceneDOMIndex';
 import { TEXTPATH_START_NUDGE_PX, TEXTPATH_START_OFFSET_PX } from '../../renderer/layout/LayoutConstants';
 import { createSceneTitleInk } from '../../renderer/utils/sceneTitleInk';
 import { getSegmentBoundaries } from './SceneTitleExpansion';
@@ -288,11 +288,8 @@ function paintDensity(svg: SVGSVGElement, segments: number, levels: Map<Section,
             number?.classList.add('ert-quiet-number');
             if (!allScenes && number) number.classList.add('ert-inner-number');
             if (band || !allScenes) copy.mark?.classList.add('ert-quiet-mark');
-            // Only replace a thinned subplot warning. The All Scenes rail keeps its
-            // small red tick, and the lens still has the original subplot fill.
-            if (chronological && band && !allScenes && copy.arc && copy.mark?.classList.contains('ert-mark-missing-when')) {
-                copy.arc.classList.add('ert-undated-slice');
-                copy.mark.classList.add('ert-undated-slice');
+            if (chronological && copy.mark?.classList.contains('ert-mark-missing-when')) {
+                syncUndatedSlice(copy, true, String(outer));
             }
         }
     }

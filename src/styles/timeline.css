@@ -2160,7 +2160,8 @@
    being actively held open with Shift. The panel is a following sibling
    of the SVG inside the container (cheap selector; :has() here made every
    hover force wide style invalidation). Instant, not transitioned. */
-.radial-timeline-svg.scene-hover ~ .ert-timeline-subplot-key.is-visible:not(.is-key-held) {
+.radial-timeline-svg.scene-hover ~ .ert-timeline-subplot-key.is-visible:not(.is-key-held),
+.ert-timeline-subplot-key.is-visible[data-ert-key-muted="true"]:not(.is-key-held) {
   opacity: 0.12;
   pointer-events: none;
 }

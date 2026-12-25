@@ -48,7 +48,7 @@ export class SceneHoverShade {
     private badges: Element[] = [];
     private readonly obscured = new Set<Element>();
     private readonly marks: Element | null;
-    private readonly warnings: NodeListOf<Element>;
+    private warnings: Element[] = [];
     private readonly titles = new Map<string, Element>();
     private readonly selected = new Set<Element>();
     private active = false;
@@ -86,7 +86,6 @@ export class SceneHoverShade {
         this.regularBadges = Array.from(svg.querySelectorAll('.rt-number-square:not(.ert-number-thinned)')).flatMap(
             el => el.parentElement ? [el.parentElement] : []);
         this.marks = svg.querySelector('.ert-scene-marks');
-        this.warnings = svg.querySelectorAll('.ert-mark-missing-when');
     }
 
     preview(side: Side) {
@@ -115,11 +114,16 @@ export class SceneHoverShade {
     private setActive(on: boolean) {
         if (on === this.active) return;
         this.active = on;
+        // The key mounts beside the SVG. Only touch the panel, keeping scene styles stable.
+        const key = this.svg.parentElement?.querySelector('.ert-timeline-subplot-key');
+        if (on) key?.setAttribute('data-ert-key-muted', 'true');
+        else key?.removeAttribute('data-ert-key-muted');
         this.decorations.forEach(el => el.classList.toggle('ert-hover-hidden', on));
         this.spokes.forEach(el => el.classList.toggle('ert-hover-spoke', on));
         this.marks?.classList.toggle('ert-hover-marks', on);
         if (on) {
-            // Open notes and search results can change between visits.
+            // Status edits, open notes and search results can change between visits.
+            this.warnings = Array.from(this.marks?.querySelectorAll('.ert-mark-missing-when') ?? []);
             const extra = this.svg.querySelectorAll('.rt-number-square.ert-number-thinned:is(.rt-scene-is-open, .rt-search-result)');
             this.badges = [...this.regularBadges];
             for (const el of extra) if (el.parentElement) this.badges.push(el.parentElement);

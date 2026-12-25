@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { cascade, cascadeNode } from '../../../tests/helpers/cssCascade';
 import { SceneHoverShade } from './SceneHoverShade';
 
 // Only the SVG operations used by the shade. Use the real scene index so
@@ -22,7 +23,7 @@ function node(attrs: Record<string, string> = {}) {
 }
 
 function wheel(mode = 'chronologue', density = 'overview', gaps = false) {
-    const root = node();
+    const root = node(), key = node();
     const rail = node(), label = node();
     const layers: ReturnType<typeof node>[] = [];
     const markers = { before: (layer: ReturnType<typeof node>) => layers.push(layer) };
@@ -41,6 +42,7 @@ function wheel(mode = 'chronologue', density = 'overview', gaps = false) {
         return { arc, title, group, badge, square };
     });
     const svg = {
+        parentElement: { querySelector: (selector: string) => selector.includes('ert-timeline-subplot-key') ? key : null },
         ...node({ 'data-mode': mode, 'data-ert-density': density }),
         ownerDocument: { win: { createSvg: (_tag: string, options: { attr: Record<string, string> }) => node(options.attr) } },
         querySelector: (sel: string) => sel === '#timeline-root' ? root : (sel.includes('ert-reference-markers') || sel.includes('subplot-labels-fixed')) ? markers :
@@ -54,10 +56,23 @@ function wheel(mode = 'chronologue', density = 'overview', gaps = false) {
     } as unknown as SVGSVGElement; // SAFE: stub of a single mounted wheel
     const shade = SceneHoverShade.create(svg);
     const group = (i: number) => cells[i].group as unknown as Element;
-    return { layers, root, cells, shade, group, rail, label };
+    return { layers, root, cells, shade, group, rail, label, key };
 }
 
 describe('Dense scene hover shading', () => {
+    it('lets the synopsis through a pinned ring key, except while Shift holds it open', () => {
+        const { shade, group, key } = wheel();
+        const style = (...classes: string[]) => cascade([{
+            ...cascadeNode('div', 'ert-timeline-subplot-key', 'is-visible', ...classes),
+            attributes: key.attrs,
+        }], ['opacity', 'pointer-events']).won;
+        shade!.select(group(0), false);
+        expect(style()).toMatchObject({ opacity: '0.12', 'pointer-events': 'none' });
+        expect(style('is-key-held').opacity).not.toBe('0.12');
+        shade!.clear();
+        expect(style().opacity).not.toBe('0.12');
+    });
+
     it('uses the regular shading for other layouts and incomplete rings', () => {
         expect(wheel('gossamer').shade).toBeUndefined();
         expect(wheel('progress', 'compact', true).shade).toBeUndefined();

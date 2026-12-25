@@ -9,7 +9,7 @@ import { shouldFillMissingWhenSquare, type PluginRendererFacade } from '../../ut
 import { getMostAdvancedStageColor } from '../../utils/colour';
 import { createSceneTitleInk } from '../utils/sceneTitleInk';
 import { getFillForScene, sceneFillRules } from '../utils/SceneFill';
-import { wheelIndex } from './SceneDOMIndex';
+import { syncUndatedSlice, wheelIndex } from './SceneDOMIndex';
 
 /**
  * Updates scene fills in the DOM without regenerating SVG.
@@ -24,10 +24,14 @@ export function updateSceneFills(
     try {
         const publishStageColors = plugin.settings.publishStageColors || {};
         const fillRules = sceneFillRules(viewMode, plugin.settings);
-        const missingWhen = new Map<string, boolean>();
+        let updated = false;
+        const setWarning = (node: Element, name: string, warn: boolean) => {
+            if (node.classList.contains(name) === warn) return;
+            node.classList.toggle(name, warn);
+            updated = true;
+        };
         
         const titleInk = createSceneTitleInk(svg.ownerDocument, viewMode);
-        let updated = false;
         
         const { byPath } = wheelIndex(svg);
         // A note can occur in several rings. Visit each copy once and use
@@ -35,7 +39,8 @@ export function updateSceneFills(
         const notes = new Map<string, TimelineItem>();
         for (const scene of scenes) if (scene.path) notes.set(scene.path, scene);
         for (const [path, scene] of notes) {
-            for (const { group, arc, title } of byPath.get(path) ?? []) {
+            for (const copy of byPath.get(path) ?? []) {
+                const { group, arc, title } = copy;
                 if (!arc || !title) continue;
                 // The render stamps every scene group with its subplot color.
                 const subplotColor = group.getAttribute('data-subplot-color');
@@ -44,7 +49,10 @@ export function updateSceneFills(
 
                 // A status edit can change the warning even when the wedge fill stays the same.
                 if (viewMode === 'chronologue' && scene.missingWhen && arc.id) {
-                    missingWhen.set(arc.id, shouldFillMissingWhenSquare(scene, viewMode));
+                    const warn = shouldFillMissingWhenSquare(scene, viewMode);
+                    for (const number of copy.numbers) setWarning(number, 'rt-missing-when', warn);
+                    if (copy.mark) setWarning(copy.mark, 'ert-mark-missing-when', warn);
+                    syncUndatedSlice(copy, warn, svg.dataset.timeRing);
                 }
                 
                 const fill = getFillForScene(
@@ -78,18 +86,6 @@ export function updateSceneFills(
             }
         });
         
-        // Squares, numbers and grade marks live in a separate layer. Join once across all ring copies.
-        if (missingWhen.size) {
-            const mark = (selector: string, warning: string) => svg.querySelectorAll(selector).forEach(node => {
-                const warn = missingWhen.get(node.getAttribute('data-scene-id') ?? '');
-                if (warn === undefined || node.classList.contains(warning) === warn) return;
-                node.classList.toggle(warning, warn);
-                updated = true;
-            });
-            mark('.rt-number-square, .rt-number-text', 'rt-missing-when');
-            mark('.ert-scene-mark', 'ert-mark-missing-when');
-        }
-
         return updated;
     } catch (error) {
         console.error('[SceneDOMUpdater] Failed to update scene fills:', error);

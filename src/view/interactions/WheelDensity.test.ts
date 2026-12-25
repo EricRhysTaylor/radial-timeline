@@ -100,7 +100,10 @@ describe('Missing dates in crowded subplot rings', () => {
     ] as const)('checks %s with %i units of outer title space', (mode, width, showSlice) => {
         const classes = (initial: string[] = []) => {
             const names = new Set(initial);
-            return { add: (name: string) => names.add(name), contains: (name: string) => names.has(name) };
+            return {
+                add: (name: string) => names.add(name), contains: (name: string) => names.has(name),
+                toggle: (name: string, on: boolean) => on ? names.add(name) : names.delete(name),
+            };
         };
         // One undated note drawn twice and a dated scene in the same subplot.
         const cells = ['a', 'a', 'b'].map((path, i) => {
@@ -108,10 +111,14 @@ describe('Missing dates in crowded subplot rings', () => {
             const outer = i === 0;
             const radius = outer ? 700 : 600;
             const group = {
-                dataset: { act: '0', ring: outer ? '1' : '0', innerR: radius - 40, outerR: radius,
+                dataset: { ertDetail: undefined as string | undefined, act: '0', ring: outer ? '1' : '0', innerR: radius - 40, outerR: radius,
                     startAngleRaw: 0, endAngleRaw: (outer ? width : 24) / radius, titleInset: 0 },
                 style: { setProperty: () => undefined },
-                getAttribute: () => path,
+                getAttribute(key: string): string | undefined {
+                    if (key === 'data-ert-detail') return this.dataset.ertDetail;
+                    if (key === 'data-ring') return this.dataset.ring;
+                    return path;
+                },
                 querySelector: (sel: string) => sel === '.rt-scene-path' ? arc : null,
             };
             const mark = { getAttribute: () => arc.id, classList: classes(path === 'a' ? ['ert-mark-missing-when'] : []) };

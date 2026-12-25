@@ -271,7 +271,7 @@ export function updateInquiryPreviewClickTargetLayout(args: {
     const clickTarget = args.refs.previewClickTarget;
     if (!clickTarget) return;
     const baseHeight = Math.max(args.refs.previewPanelHeight, PREVIEW_PILL_HEIGHT * 2);
-    const startX = -PREVIEW_PANEL_WIDTH / 2;
+    let width: number = PREVIEW_PANEL_WIDTH;
     let startY = 0;
     let height = baseHeight;
 
@@ -291,11 +291,12 @@ export function updateInquiryPreviewClickTargetLayout(args: {
             startY = minY;
             height = maxY - minY;
         }
+        width = Math.max(width, args.refs.previewHero?.getBBox().width ?? 0); // SAFE: without an answer the panel's own width stands
     }
 
-    clickTarget.setAttribute('x', String(startX));
+    clickTarget.setAttribute('x', String(-width / 2));
     clickTarget.setAttribute('y', String(startY));
-    clickTarget.setAttribute('width', String(PREVIEW_PANEL_WIDTH));
+    clickTarget.setAttribute('width', String(width));
     // The zone buttons stay clickable under a long answer.
     clickTarget.setAttribute('height', String(Math.max(0, Math.min(height, UPPER_ZONES_TOP - args.panelY - startY))));
 }

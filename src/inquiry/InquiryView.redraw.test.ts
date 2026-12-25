@@ -396,6 +396,20 @@ it('keeps the scenes a run sent when a demo is added, and reads them when it end
     expect(root.find('ert-inquiry-cc-class-label')[0].content).toContain('390');
 });
 
+it('explains a corrected scene reference, and dismisses an answer, wherever its text is', async () => {
+    Object.assign(pane, { width: 1400, height: 900 });
+    const { view } = await openInquiry();
+    const area = view.previewClickTarget;
+    const tooltip = () => area.children.filter((part: Node) => part.tag === 'title').length;
+    view.previewHero.getBBox = () => ({ x: -600, y: 0, width: 1200, height: 90 });
+    view.showResultsPreview({ ...answer([]), refNormalizationCount: 2 });
+    expect(tooltip()).toBe(1);
+    expect(Number(area.getAttribute('x'))).toBeLessThanOrEqual(-600);
+    expect(Number(area.getAttribute('width'))).toBeGreaterThanOrEqual(1200);
+    view.showResultsPreview(answer([]));
+    expect(tooltip()).toBe(0);
+});
+
 it.each([[352, 352], [352, 778], [600, 600], [1400, 900]])('gives the page arrows and their counter room for the text at %i by %i', async (width, height) => {
     Object.assign(pane, { width, height });
     const { view, root, files, resize, changeNote } = await openInquiry();

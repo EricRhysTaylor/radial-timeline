@@ -76,6 +76,8 @@ export type InquiryPaneContent = {
 export const MINIMUM_TEXT_PX = 11;
 /** The square Inquiry was first drawn in. No pane draws smaller than this square would. */
 export const BASE_SIZE = 1600;
+/** A pane can pass through a few pixels while a split is dragged. This drawing then shrinks to fit. */
+const SMALLEST_PANE = 120;
 const MAX_SCALE = 1.25;
 const SCALE_STEP = 0.005;
 /** A corpus is split into pages only to reach this scale, or this much more than the square's. */
@@ -264,7 +266,9 @@ function withMostAnswerRoom(width: number, height: number, content: InquiryPaneC
     return base;
 }
 
-export function buildInquiryPaneLayout(width: number, height: number, content: InquiryPaneContent): InquiryPaneLayout {
+export function buildInquiryPaneLayout(paneWidth: number, paneHeight: number, content: InquiryPaneContent): InquiryPaneLayout {
+    const width = Math.max(paneWidth, SMALLEST_PANE);
+    const height = Math.max(paneHeight, SMALLEST_PANE);
     const baseScale = Math.min(width, height) / BASE_SIZE;
     const base = wideCandidate(width, height, baseScale, content, 0);
     if (!base) throw new Error(`Inquiry has no layout for a pane of ${width} by ${height}.`);

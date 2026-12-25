@@ -1001,7 +1001,6 @@ export class InquiryView extends ItemView {
         this.wrapRunningNote();
         this.updatePromptPreview(...this.previewContent);
         if (!this.previewGroup.classList.contains('is-results')) return;
-        if (this.state.activeResult) this.setPreviewHeroNormalizationTooltip(this.state.activeResult);
         this.updateResultsFooterPosition();
     }
 
@@ -9983,21 +9982,21 @@ export class InquiryView extends ItemView {
         const emptyRows = Array(this.previewRows.length || 6).fill(''); // SAFE: rows not built yet — render six placeholder rows
         this.resetPreviewRowLabels();
         this.updatePromptPreview(zone, mode, hero, emptyRows, meta, { hideEmpty: true });
-        this.setPreviewHeroNormalizationTooltip(result);
+        this.setNormalizationTooltip(result);
         const scopeTypeLabel = result.scope === 'saga' ? t('settings.inquiry.classTable.saga') : t('settings.inquiry.classTable.book');
         const resultScopeLabel = result.scopeLabel || this.getScopeLabel();
         this.setPreviewFooterText(t('inquiry.findings.previewFooterDismiss', { scopeTypeLabel, resultScopeLabel }));
         this.updateResultsFooterPosition();
     }
 
-    private setPreviewHeroNormalizationTooltip(result: InquiryResult): void {
-        if (!this.previewHero) return;
-        const existing = this.previewHero.querySelector('title');
-        if (existing) existing.remove();
+    /** Explains the * after an answer. The click area over the answer is what the pointer meets. */
+    private setNormalizationTooltip(result: InquiryResult): void {
+        if (!this.previewClickTarget) return;
+        this.previewClickTarget.querySelector('title')?.remove();
         if ((result.refNormalizationCount ?? 0) > 0) { // SAFE: older results lack the count — 0 hides the normalization tooltip
-            const title = this.previewHero.ownerDocument.win.createSvg('title');
+            const title = createSvgElement('title');
             title.textContent = t('inquiry.findings.referencesNormalized');
-            this.previewHero.appendChild(title);
+            this.previewClickTarget.appendChild(title);
         }
     }
 

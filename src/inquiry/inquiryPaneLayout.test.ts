@@ -99,6 +99,14 @@ describe('Inquiry pane layout', () => {
         expect(answerTop + sixLines).toBeLessThan(ZONE_TOP);
     });
 
+    it.each([[1, 1], [20, 160], [60, 60], [60, 900], [100, 60], [900, 20], [120, 120]])('draws every book in a pane that a dragged split leaves at %i by %i', (width, height) => {
+        for (const content of Object.values(BOOKS)) {
+            const layout = buildInquiryPaneLayout(width, height, content);
+            expect(layout.corpus.rows).toBeGreaterThan(0);
+            expect(Number.isFinite(corpusPages(layout, content.corpus))).toBe(true);
+        }
+    });
+
     it('puts the corpus beside the wheel in a wide pane and under it in a tall one', () => {
         const arrangement = (pane: string, book: string): string =>
             buildInquiryPaneLayout(...PANES[pane], BOOKS[book]).corpus.arrangement;

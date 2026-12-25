@@ -78,6 +78,7 @@
 		"pretest": "node scripts/embed-plugin-assets.mjs --quiet",
 		"embed-assets": "node scripts/embed-plugin-assets.mjs",
 		"check-shipped-assets": "node scripts/check-shipped-assets.mjs",
+		"check-layout": "node scripts/check-layout.mjs",
 		"typecheck:scripts": "tsc --noEmit -p tsconfig.scripts.json"
 	},
 	"keywords": [

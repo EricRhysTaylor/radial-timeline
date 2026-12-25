@@ -7,7 +7,7 @@ import type { RadialTimelineSettings } from '../types/settings';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
 import { getBaseKeys } from './yamlTemplateNormalize';
 import { isNarrationValue } from './pov';
-import { compact, isMappedElsewhere, isPulseFlagOrStamp, isPulseUpdateKey, mappedTargetOf, pulseUpdateKeyOf, pulseUpdateKeysIn } from './pulseUpdate';
+import { compact, isFlagged, isMappedElsewhere, isPulseFlagOrStamp, isPulseStamp, isPulseUpdateKey, mappedTargetOf, pulseUpdateKeyOf, pulseUpdateKeysIn } from './pulseUpdate';
 
 export interface CanonicalAliasConflict {
   canonicalKey: string;
@@ -309,10 +309,13 @@ export function findCanonicalAliasConflicts(fm: Record<string, unknown>, customM
     .map(([canonicalKey, keys]) => ({ canonicalKey, keys }));
 }
 
+const oldStampRank = (value: unknown) => (isPulseStamp(value) ? 2 : isFlagged(value) ? 1 : 0);
+
 /**
  * Each canonical name a note has, with the raw property that holds it. When
  * several properties share a canonical name, the first one in the note counts,
- * except for Pulse Update, which has its own order (pulseUpdateKeyOf).
+ * except for Pulse Update, which has its own order (pulseUpdateKeyOf), and
+ * Pulse Last Updated, where a stamp comes before a flag, and both before words.
  */
 function canonicalKeysOf(fm: Record<string, unknown>, customMappings?: Record<string, string>): Map<string, string> {
   const names = canonicalNamesIn(fm, customMappings);
@@ -322,7 +325,8 @@ function canonicalKeysOf(fm: Record<string, unknown>, customMappings?: Record<st
   const found = new Map<string, string>();
   for (const [key, canonical] of names) {
     if (disputed(key) || (canonical === 'Pulse Update' && key !== pulseKey)) continue;
-    if (!found.has(canonical)) found.set(canonical, key);
+    const first = found.get(canonical);
+    if (first === undefined || (canonical === 'Pulse Last Updated' && oldStampRank(fm[key]) > oldStampRank(fm[first]))) found.set(canonical, key);
   }
   return found;
 }

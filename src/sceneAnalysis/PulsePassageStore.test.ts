@@ -92,6 +92,8 @@ describe('Pulse passage sidecars', () => {
         expect(await model('Pulse Last Updated: Read by Sam')).toBeUndefined();
         expect(await model('Beats Last Updated: Read by Sam')).toBeUndefined();
         expect(await model('Pulse Last Updated: Dec 12, 2026, 9:00 AM by Claude Opus 5.6 API')).toBe('Claude Opus 5.6 API');
+        expect(await model('Pulse Last Updated: Read by Sam\nBeats Last Updated: Dec 12, 2026, 9:00 AM by Claude Opus 5.6 API')).toBe('Claude Opus 5.6 API');
+        expect(await model('Beats Last Updated: Read by Sam\nPulse Last Updated: Dec 12, 2026, 9:00 AM by Claude Opus 5.6 API')).toBe('Claude Opus 5.6 API');
     });
     it('persists the linking model separately without modifying the old Pulse', async () => {
         const f = fixture();

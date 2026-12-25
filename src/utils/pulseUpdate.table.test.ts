@@ -67,14 +67,14 @@ const IS_MAPPED = 'Pulse Update is mapped to another property, so the scene wasn
 const HOLDS_WORDS = 'Pulse Update in this scene holds your own words, so the scene wasn’t flagged.';
 
 /** Flag Triplet Pulse in the scene menu: the note after it, whether it was written, and what the author is told. */
-async function flag(before: Fields, mappings: Record<string, string> = MAPPINGS, settings: Record<string, unknown> = {}) {
+async function flag(before: Fields, mappings: Record<string, string> = MAPPINGS, settings: Record<string, unknown> = {}, saveSettings: () => Promise<void> = async () => undefined) {
     const fields = { ...before };
     let written = false;
     const file = { path: 'Book/1.md', basename: '1' } as TFile;
     const plugin = {
         settings: { enableCustomMetadataMapping: true, frontmatterMappings: mappings, ...settings },
         refreshTimelineIfNeeded: () => undefined,
-        saveSettings: vi.fn(async () => undefined),
+        saveSettings: vi.fn(saveSettings),
         app: {
             metadataCache: { getFileCache: () => ({ frontmatter: before }) },
             fileManager: { processFrontMatter: async (_file: TFile, fn: (fm: Fields) => void) => { fn(fields); written = true; } },
@@ -281,4 +281,12 @@ it('Flag Triplet Pulse keeps the stamp it replaces, so a copy of the scene is st
     // Nothing replaced, nothing saved.
     expect((await flag({ 'Pulse Update': null }, {})).saves).toBe(0);
     expect((await flag({ 'Pulse Update': WORDS }, {})).saves).toBe(0);
+});
+
+it('Flag Triplet Pulse says the scene is flagged when only the settings could not be saved', async () => {
+    vi.spyOn(console, 'warn').mockImplementationOnce(() => {});
+    // saveSettings tells the author itself that the settings weren't saved.
+    const after = await flag({ 'Pulse Update': VALUES.stamp }, {}, {}, () => Promise.reject(new Error('disk full')));
+    expect(after).toMatchObject({ after: { 'Pulse Update': 'Yes' }, written: true, saves: 1 });
+    expect(after.told).toEqual([expect.stringContaining('Flagged')]);
 });

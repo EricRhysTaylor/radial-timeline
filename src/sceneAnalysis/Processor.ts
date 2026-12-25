@@ -24,6 +24,7 @@ import {
     hasProcessableContent,
     getPulseUpdateFlag
 } from './data';
+import { getActiveFrontmatterMappings } from '../utils/frontmatter';
 import { normalizeBooleanValue } from '../utils/sceneHelpers';
 import { buildSceneAnalysisPrompt } from '../ai/prompts/sceneAnalysis';
 import { callAiProvider, PulseRunStoppedError } from './aiProvider';
@@ -258,7 +259,7 @@ export async function processWithModal(
             shouldProcess = true;
         } else if (mode === 'unprocessed') {
             // Resumed or not, a scene that has Pulse is done.
-            shouldProcess = !hasBeenProcessedForBeats(triplet.current.frontmatter);
+            shouldProcess = !hasBeenProcessedForBeats(triplet.current.frontmatter, getActiveFrontmatterMappings(plugin.settings));
         }
 
         return { triplet, shouldProcess };

@@ -4,6 +4,7 @@ import type { TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { setSceneAnalysisReviewWarning, updateSceneAnalysis } from './FileUpdater';
 import { purgeScenesBeats } from './Maintenance';
+import { calculateFlaggedCount, pulseScenePaths } from './data';
 import { readStampsFrom } from '../utils/pulseUpdate';
 import type { SceneData } from './types';
 
@@ -116,6 +117,23 @@ describe('the old Pulse fields', () => {
 
 describe('an analysis field whose name the author mapped', () => {
     const LINES = { previousSceneAnalysis: ['1 A / Old'], currentSceneAnalysis: ['1 B / Tighten'], nextSceneAnalysis: ['2 A / Good'] };
+
+    it.each(Object.keys(LINES))('%s holding the author\'s words is no saved Pulse: after a purge the scene is there to run again', async name => {
+        const before: Fields = { Class: 'Scene', Status: 'Complete', Words: 900, ...LINES, [name]: 'Redo by Friday' };
+        for (const mapped of [name, name.toUpperCase()]) {
+            const mappings = { [mapped]: 'Pulse Update' };
+            /** The scenes an unprocessed run takes, read from the note's file, and how many it says there are. */
+            const waiting = async (note: Fields) => {
+                const vault = { getMarkdownFiles: () => [{ path: 'Book/1.md', name: '1.md', basename: '1' }], read: async () => `---\n${stringify(note)}---\nBody` } as never; // SAFE: only what a count reads
+                const plugin = { settings: { sourcePath: 'Book', enableCustomMetadataMapping: true, frontmatterMappings: mappings } } as never; // SAFE: only what a count reads
+                return [await pulseScenePaths(plugin, vault, 'unprocessed'), await calculateFlaggedCount(plugin, vault, 'unprocessed')];
+            };
+            expect(await waiting(before)).toEqual([[], 0]);
+            const { after } = await purge(before, mappings);
+            expect(after[name]).toBe('Redo by Friday');
+            expect(await waiting(after)).toEqual([['Book/1.md'], 1]);
+        }
+    });
 
     it.each(Object.keys(LINES) as Array<keyof typeof LINES>)('%s is not removed by a purge, nor written or removed by a run', async name => {
         for (const field of ['Pulse Update', 'Status']) {

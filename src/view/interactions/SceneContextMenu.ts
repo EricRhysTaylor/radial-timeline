@@ -193,10 +193,17 @@ export async function flagSceneForPulse(view: SceneMenuHost, file: TFile): Promi
         rememberPulseStamps(view.plugin.settings, stamps);
         refreshTimelineView(view, file);
         new Notice(flagged);
-        if (stamps.length) await view.plugin.saveSettings();
     } catch (error) {
         if (unchanged === undefined) console.error('[SceneContextMenu] Failed to update scene frontmatter:', error);
         new Notice(unchanged ?? t('ui.sceneContextMenu.updateFailed', { name: file.basename }), 7000);
+        return;
+    }
+    if (!stamps.length) return;
+    try {
+        await view.plugin.saveSettings();
+    } catch (error) {
+        // The note has its flag, and saveSettings has told the author the settings weren't saved.
+        console.warn('[SceneContextMenu] Failed to save the replaced Pulse stamp:', error);
     }
 }
 

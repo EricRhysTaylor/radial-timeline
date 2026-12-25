@@ -50,6 +50,14 @@ describe('a scene that has Pulse', () => {
             for (const words of ['Redo by Friday', ['Sam', 'Ana'], null]) expect(hasBeenProcessedForBeats({ [name]: words })).toBe(false);
         }
         expect(hasBeenProcessedForBeats({ 'Pulse Last Updated': 'Redo by Friday', 'Beats Last Updated': 'Nov 2, 2026, 9:00 AM by claude-opus-5-5' })).toBe(true);
+        // Read from a note with both old names, the stamp counts whichever comes first, and a flag before words.
+        for (const real of ['Nov 2, 2026, 9:00 AM by claude-opus-5-5', 'Yes']) for (const words of ['Redo by Friday', null]) {
+            for (const note of [{ 'Pulse Last Updated': words, 'Beats Last Updated': real }, { 'Beats Last Updated': words, 'Pulse Last Updated': real }]) {
+                const read = normalizeFrontmatterKeys(note);
+                expect(read).toEqual({ 'Pulse Last Updated': real });
+                expect(hasBeenProcessedForBeats(read)).toBe(true);
+            }
+        }
         // A name the author mapped is read as their field.
         for (const name of ['currentSceneAnalysis', 'Pulse Last Updated']) {
             const read = normalizeFrontmatterKeys({ [name]: 'Yes' }, { [name]: 'Status' });

@@ -9,7 +9,7 @@ import { getFrontMatterInfo, parseYaml, type Vault, type TFile } from 'obsidian'
 import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
 import { cleanEvidenceBody } from '../inquiry/utils/evidenceCleaning';
 import { normalizeBooleanValue } from '../utils/sceneHelpers';
-import { isFlagged, isPulseStamp, pulseUpdateKeyOf } from '../utils/pulseUpdate';
+import { isFlagged, isMappedElsewhere, isPulseStamp, pulseUpdateKeyOf } from '../utils/pulseUpdate';
 import type RadialTimelinePlugin from '../main';
 import type { ProcessingMode } from '../modals/SceneAnalysisProcessingModal';
 import type { SceneData } from './types';
@@ -162,16 +162,18 @@ export function hasProcessableContent(fm: Record<string, unknown> | undefined): 
     return false;
 }
 
-/** A scene that already has Pulse: saved analysis, or a timestamp from before the stamp moved into Pulse Update. */
-export function hasBeenProcessedForBeats(frontmatter: Record<string, unknown> | undefined): boolean {
+/**
+ * A scene that already has Pulse: saved analysis, or a timestamp from before
+ * the stamp moved into Pulse Update. An analysis name the author mapped to
+ * another field holds their own words.
+ */
+export function hasBeenProcessedForBeats(frontmatter: Record<string, unknown> | undefined, mappings?: Record<string, string>): boolean {
     if (!frontmatter) return false;
 
     // Anything else there is the author's own words, and says nothing about a run.
     const hasTimestamp = [frontmatter['Pulse Last Updated'], frontmatter['Beats Last Updated']].some(value => isPulseStamp(value) || isFlagged(value));
-    const hasAnalysis =
-        !!frontmatter['previousSceneAnalysis'] ||
-        !!frontmatter['currentSceneAnalysis'] ||
-        !!frontmatter['nextSceneAnalysis'];
+    const hasAnalysis = ['previousSceneAnalysis', 'currentSceneAnalysis', 'nextSceneAnalysis']
+        .some(name => !!frontmatter[name] && !isMappedElsewhere(name, name, mappings));
 
     return hasTimestamp || hasAnalysis;
 }
@@ -260,7 +262,7 @@ export async function pulseScenePaths(plugin: RadialTimelinePlugin, vault: Vault
     }
 
     if (mode === 'unprocessed') {
-        return processableScenes.filter(scene => !hasBeenProcessedForBeats(scene.frontmatter))
+        return processableScenes.filter(scene => !hasBeenProcessedForBeats(scene.frontmatter, getActiveFrontmatterMappings(plugin.settings)))
             .map(scene => scene.file.path);
     }
     return [];
@@ -281,7 +283,7 @@ export async function calculateFlaggedCount(
     }
     if (mode === 'force-all') return allScenes.length;
     if (mode === 'unprocessed') {
-        return allScenes.filter(s => hasProcessableContent(s.frontmatter) && !hasBeenProcessedForBeats(s.frontmatter)).length;
+        return allScenes.filter(s => hasProcessableContent(s.frontmatter) && !hasBeenProcessedForBeats(s.frontmatter, getActiveFrontmatterMappings(plugin.settings))).length;
     }
     return 0;
 }

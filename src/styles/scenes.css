@@ -1289,7 +1289,8 @@ a.ert-pending-source:hover {
   --ert-scene-line-opacity: var(--ert-compact-edge, 0.22);
 }
 
-.radial-timeline-container .rt-scene-group[data-ert-detail="overview"]:not([data-ert-preview-side="lens"]) .rt-scene-path:not(.rt-selected, .rt-search-result, .rt-scene-is-open, .rt-shift-locked) {
+/* Resting borders yield to reference endpoints and comparison hover. */
+:where(.radial-timeline-container) .rt-scene-group[data-ert-detail="overview"]:not([data-ert-preview-side="lens"], .ert-reference-source-scene, .ert-reference-destination-scene) .rt-scene-path:not(.rt-selected, .rt-search-result, .rt-scene-is-open, .rt-shift-locked) {
   stroke: none;
 
   /* The same overview paths can carry a missing-date warning at rest. */

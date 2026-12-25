@@ -48,7 +48,7 @@ describe('Timeline number colors', () => {
     ])('restores hovered and locked scenes in %s=%s', (attr, value) => {
         const svg = { ...cascadeNode('svg', 'radial-timeline-svg'), attributes: { [attr]: value } };
         for (const state of ['rt-shift-hover', 'rt-shift-locked']) {
-            const group = { ...cascadeNode('g', 'rt-scene-group', state), attributes: { 'data-item-type': 'Scene' } };
+            const group = { ...cascadeNode('g', 'rt-scene-group', state), attributes: { 'data-item-type': 'Scene', 'data-ert-detail': 'overview' } };
             expect(cascade([svg, group], ['opacity', 'transition']).won)
                 .toEqual({ opacity: '1', transition: 'none' });
         }
@@ -135,11 +135,23 @@ describe('SVG indicators and scene overlays', () => {
         const svg = wheel({ [attr]: value });
         expect(cascade([svg], ['--rt-comparison-highlight']).won['--rt-comparison-highlight']).toBe(highlight);
         for (const state of ['rt-shift-hover', 'rt-shift-locked']) {
-            const group = { ...cascadeNode('g', 'rt-scene-group', state), attributes: { 'data-item-type': 'Scene' } };
+            const group = { ...cascadeNode('g', 'rt-scene-group', state), attributes: { 'data-item-type': 'Scene', 'data-ert-detail': 'overview' } };
             const path = cascadeNode('path', 'rt-scene-path');
             if (state === 'rt-shift-locked') path.classes.push(state);
             expect(cascade([container, svg, group, path], ['fill', 'stroke', 'stroke-width']).won)
                 .toEqual({ fill: 'var(--rt-comparison-highlight)', stroke: 'var(--rt-comparison-highlight)', 'stroke-width': '2px' });
+        }
+    });
+
+    it('distinguishes both time reference endpoints on an overview wheel', () => {
+        const svg = wheel({ 'data-mode': 'chronologue' });
+        svg.classes.push('ert-has-reference-selection');
+        for (const [endpoint, stroke, width] of [['source', 'var(--text-normal)', '2.5px'], ['destination', 'var(--text-muted)', '1.5px']]) {
+            const group = { ...cascadeNode('g', 'rt-scene-group', `ert-reference-${endpoint}-scene`),
+                attributes: { 'data-item-type': 'Scene', 'data-ert-detail': 'overview' } };
+            const path = cascadeNode('path', 'rt-scene-path');
+            expect(cascade([container, svg, group, path], ['stroke', 'stroke-width']).won)
+                .toEqual({ stroke, 'stroke-width': width });
         }
     });
 

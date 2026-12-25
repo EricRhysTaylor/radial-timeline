@@ -561,3 +561,10 @@ export function extractFrontmatterObject(content: string): Record<string, unknow
     return null;
   }
 }
+
+/** The properties an edit removes or changes in this note, as the note has them: what its recovery copy holds. */
+export function fieldsChangedBy(fm: Record<string, unknown>, edit: (copy: Record<string, unknown>) => void): Record<string, unknown> {
+  const after = { ...fm };
+  edit(after);
+  return Object.fromEntries(Object.entries(fm).filter(([key, value]) => !(key in after) || after[key] !== value));
+}

@@ -8,7 +8,7 @@ import type RadialTimelinePlugin from '../main';
 import { clearPulseUpdated, getAllSceneData, getSubplotNamesFromFM } from './data';
 import { isPulseStamp, pulseUpdateKeysIn } from '../utils/pulseUpdate';
 import type { SceneData } from './types';
-import { getActiveFrontmatterMappings } from '../utils/frontmatter';
+import { fieldsChangedBy, getActiveFrontmatterMappings } from '../utils/frontmatter';
 import { snapshotFrontmatterFields } from '../utils/logVaultOps';
 import { t, tCount } from '../i18n';
 import { createModalBar } from '../ui/modalBar';
@@ -105,13 +105,6 @@ export function purgePulseFields(fmObj: Record<string, unknown>, mappings?: Reco
     return [hadPrevious, hadCurrent, hadNext, hadTimestamp, stampKeys.length > 0, warningKeys.length > 0].some(Boolean);
 }
 
-/** Every property a purge removes or empties in this note, as the note has it: what its recovery copy holds. */
-export function fieldsPurgeChanges(fmObj: Record<string, unknown>, mappings?: Record<string, string>): Record<string, unknown> {
-    const after = { ...fmObj };
-    purgePulseFields(after, mappings);
-    return Object.fromEntries(Object.entries(fmObj).filter(([key, value]) => !(key in after) || after[key] !== value));
-}
-
 export async function purgeScenesBeats(
     plugin: RadialTimelinePlugin,
     vault: Vault,
@@ -120,7 +113,7 @@ export async function purgeScenesBeats(
     const mappings = getActiveFrontmatterMappings(plugin.settings);
     const snapshotPath = await snapshotFrontmatterFields(plugin.app, scenes.map(scene => scene.file), {
         operation: 'scene-analysis-purge',
-        selectFields: frontmatter => fieldsPurgeChanges(frontmatter, mappings),
+        selectFields: frontmatter => fieldsChangedBy(frontmatter, copy => { purgePulseFields(copy, mappings); }),
         meta: {
             scope: 'scene-note',
             sceneCount: scenes.length

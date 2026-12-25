@@ -314,6 +314,29 @@ describe('sketch placement sidecar', () => {
         expect(f.saved()?.sketches).toEqual(expected);
     });
 
+    it('a sidecar that syncs in twice with the same places drops a deletion from between the two', async () => {
+        const f = fixture({ 'Book/A.md': { Class: 'Sketch', 'Sketch order': 10 }, 'Book/C.md': { Class: 'Scene' } });
+        f.unindexed.add('Book/C.md');
+        const synced = JSON.stringify({ schemaVersion: 1, sketches: { 'Book/A.md': { order: 30 } } });
+        const read = f.cachedRead.getMockImplementation()!;
+        f.cachedRead.mockImplementation(async file => {
+            const [a] = f.liveFiles();
+            f.disk.set(SKETCH_PLACEMENT_PATH, synced);
+            f.fire('modify', new TFile(SKETCH_PLACEMENT_PATH));
+            await new Promise(resolve => setTimeout(resolve));
+            f.liveFiles().splice(0, 1);
+            f.fire('delete', a);
+            // The other device's sketch takes the path, with the same place.
+            f.liveFiles().push(new TFile('Book/A.md'));
+            f.fire('modify', new TFile(SKETCH_PLACEMENT_PATH));
+            return read(file);
+        });
+        await f.start();
+        await f.settle();
+        expect(f.store.get('Book/A.md')).toEqual({ order: 30 });
+        expect(f.saved()?.sketches).toEqual({ 'Book/A.md': { order: 30 } });
+    });
+
     it('keeps a place the author cleared during the first copy cleared', async () => {
         const f = fixture({ 'Book/A.md': { Class: 'Sketch', 'Sketch order': 10 }, 'Book/B.md': { Class: 'Sketch', 'Sketch order': 20 } });
         const cleared = f.store.set([['Book/A.md', null]]);

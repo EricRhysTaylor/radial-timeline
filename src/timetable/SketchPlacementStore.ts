@@ -281,8 +281,9 @@ export class SketchPlacementStore extends Component {
             const next = parsePlacementFile(await io.read(SKETCH_PLACEMENT_PATH));
             this.hasFile = true;
             this.error = null;
-            if (JSON.stringify(next) === JSON.stringify(this.data)) return;
+            // Even when it says the same: what happened before it came is not about what it holds.
             if (this.early) this.early.events = this.early.events.filter(event => !before.has(event));
+            if (JSON.stringify(next) === JSON.stringify(this.data)) return;
             this.data = next;
             this.notify();
         });

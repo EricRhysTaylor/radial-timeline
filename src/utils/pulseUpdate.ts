@@ -26,27 +26,30 @@ export const PULSE_UPDATE_KEYS = [
 const compact = (key: string) => key.toLowerCase().replace(/[\s_-]/g, '');
 const PULSE_UPDATE_NAMES = new Set(PULSE_UPDATE_KEYS.map(compact));
 
-/** What the author mapped this property name to, in any case or spacing, if they mapped it. */
-export function mappedTargetOf(name: string, mappings: Record<string, string> | undefined): string | undefined {
-    return Object.entries(mappings ?? {}).find(([mapped]) => compact(mapped) === compact(name))?.[1]; // SAFE: no field mappings means no mapped name
+/** Every field the author mapped this property name to, in any case or spacing. Two mappings can differ only in letter case. */
+function mappedTargetsOf(name: string, mappings: Record<string, string> | undefined): string[] {
+    return Object.entries(mappings ?? {}).filter(([mapped]) => compact(mapped) === compact(name)).map(([, field]) => field); // SAFE: no field mappings means no mapped name
 }
 
-/** Whether a property with this name would be read as another field: the author mapped the name to one. */
+/** What the author mapped this property name to, if they mapped it: the last such mapping, as the reader has it (frontmatter.ts). */
+export function mappedTargetOf(name: string, mappings: Record<string, string> | undefined): string | undefined {
+    return mappedTargetsOf(name, mappings).at(-1);
+}
+
+/** Whether the author mapped this name to another field. When their mappings disagree it counts, so nothing is written there. */
 export function isMappedElsewhere(name: string, field: string, mappings: Record<string, string> | undefined): boolean {
-    const target = mappedTargetOf(name, mappings);
-    return target !== undefined && target !== field;
+    return mappedTargetsOf(name, mappings).some(target => target !== field);
 }
 
 /**
  * A note's properties whose name, in any case or spacing, is Pulse Update, one
- * of its older names, or a name the author mapped to it. A name the author
- * mapped to something else is not.
+ * of its older names, or a name the author mapped to it: the ones a change may
+ * write to. A name the author mapped to something else is not, nor one they
+ * mapped twice to different fields.
  */
 export function pulseUpdateKeysIn(fm: Record<string, unknown>, mappings?: Record<string, string>): string[] {
-    return Object.keys(fm).filter(key => {
-        const target = mappedTargetOf(key, mappings);
-        return target === undefined ? PULSE_UPDATE_NAMES.has(compact(key)) : target === 'Pulse Update';
-    });
+    return Object.keys(fm).filter(key => !isMappedElsewhere(key, 'Pulse Update', mappings)
+        && (mappedTargetOf(key, mappings) !== undefined || PULSE_UPDATE_NAMES.has(compact(key))));
 }
 
 /** How a run writes the date in a stamp, in the language of the author's computer. */
@@ -180,18 +183,17 @@ export function pulseUpdateKeyOf(fm: Record<string, unknown>, candidates: string
 }
 
 /**
- * After a finished run: the stamp takes the place of the flag, and every other
- * flag, stamp or empty copy goes, so the scene is not flagged any more. A
- * property that holds the author's words is never touched.
+ * Where a run's stamp goes, or undefined when nothing is free, and the
+ * properties that hold a flag, a stamp or nothing.
  *
- * The stamp goes in the property the author mapped to Pulse Update, if the
+ * It goes in the property the author mapped to Pulse Update, if the
  * note has it, so they can flag the scene there again; else in Pulse Update;
  * else in an older name, where that is all there is. When Pulse Update itself
  * holds words, there is nowhere for the stamp and it is left out. When the
  * author mapped the name Pulse Update to another field, it is not written: the
  * stamp goes in an older name the note has, or is left out.
  */
-export function stampPulseUpdate(fm: Record<string, unknown>, stamp: string, mappings?: Record<string, string>): void {
+function stampTarget(fm: Record<string, unknown>, mappings?: Record<string, string>): { target?: string; owned: string[] } {
     const keys = pulseUpdateKeysIn(fm, mappings);
     const owned = keys.filter(key => isPulseFlagOrStamp(fm[key]));
     const mappedNames = new Set(Object.entries(mappings ?? {}).filter(([, name]) => name === 'Pulse Update').map(([name]) => compact(name))); // SAFE: no field mappings means no mapped property
@@ -204,6 +206,23 @@ export function stampPulseUpdate(fm: Record<string, unknown>, stamp: string, map
             ?? (owned.length < keys.length ? undefined : pulseUpdateKeyOf(fm, owned))
             ?? 'Pulse Update';
     }
+    return { target, owned };
+}
+
+/**
+ * After a finished run: the stamp takes the place of the flag, and every other
+ * flag, stamp or empty copy goes, so the scene is not flagged any more. A
+ * property that holds the author's words is never touched.
+ */
+export function stampPulseUpdate(fm: Record<string, unknown>, stamp: string, mappings?: Record<string, string>): void {
+    const { target, owned } = stampTarget(fm, mappings);
     for (const key of owned) if (key !== target) delete fm[key];
     if (target) fm[target] = stamp;
+}
+
+/** Flag a scene for Pulse, in the property a run would stamp. False, with nothing changed, when none is free. */
+export function flagPulseUpdate(fm: Record<string, unknown>, mappings?: Record<string, string>): boolean {
+    const { target } = stampTarget(fm, mappings);
+    if (target) fm[target] = 'Yes';
+    return target !== undefined;
 }

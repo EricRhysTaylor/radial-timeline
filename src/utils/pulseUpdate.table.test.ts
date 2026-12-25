@@ -14,8 +14,25 @@ import { isPulseStamp } from './pulseUpdate';
 import { normalizeBooleanValue } from './sceneHelpers';
 import { runYamlBackfill } from './yamlBackfill';
 import { reorderFrontmatterContent } from './yamlManager';
+import { flagSceneForPulse, showSceneContextMenu } from '../view/interactions/SceneContextMenu';
 
 vi.mock('./logVaultOps', () => ({ snapshotFrontmatterFields: vi.fn(async () => null) }));
+
+const notices: string[] = [];
+const menuTitles: string[] = [];
+vi.mock('../../tests/mocks/obsidian.ts', async importOriginal => ({
+    ...(await importOriginal<Record<string, unknown>>()),
+    Notice: class { constructor(message: string) { notices.push(message); } },
+    Menu: class {
+        addItem(build: (item: unknown) => void) {
+            const item: unknown = new Proxy({}, { get: (_target, name) => (value: unknown) => { if (name === 'setTitle') menuTitles.push(String(value)); return item; } });
+            build(item);
+            return this;
+        }
+        addSeparator() { return this; }
+        showAtMouseEvent() { return this; }
+    },
+}));
 
 type Fields = Record<string, unknown>;
 const MAPPINGS = { Progress: 'Pulse Update' };
@@ -43,6 +60,30 @@ async function run(fields: Fields, mappings: Record<string, string> = MAPPINGS):
     const lines = { previousSceneAnalysis: [], currentSceneAnalysis: ['1 B / Tighten'], nextSceneAnalysis: [] };
     expect(await updateSceneAnalysis({} as Vault, { path: 'Book/1.md' } as TFile, lines, plugin, 'Claude Opus 5.6 API')).toBe(true);
     return fields;
+}
+
+const FLAGGED = 'Flagged 1 for triplet pulse.';
+const HOLDS_WORDS = 'Pulse Update in this scene holds your own words, so the scene wasn’t flagged.';
+
+/** Flag Triplet Pulse in the scene menu: the note after it, whether it was written, and what the author is told. */
+async function flag(before: Fields, mappings: Record<string, string> = MAPPINGS) {
+    const fields = { ...before };
+    let written = false;
+    const file = { path: 'Book/1.md', basename: '1' } as TFile;
+    const plugin = {
+        settings: { enableCustomMetadataMapping: true, frontmatterMappings: mappings },
+        refreshTimelineIfNeeded: () => undefined,
+        app: {
+            metadataCache: { getFileCache: () => ({ frontmatter: before }) },
+            fileManager: { processFrontMatter: async (_file: TFile, fn: (fm: Fields) => void) => { fn(fields); written = true; } },
+        },
+    };
+    menuTitles.length = 0;
+    showSceneContextMenu({ plugin } as never, { file, itemType: 'Backdrop' } as never, {} as never);
+    const title = menuTitles.find(text => text.includes('Flag Triplet Pulse'));
+    notices.length = 0;
+    await flagSceneForPulse({ plugin } as never, file);
+    return { after: fields, written, told: [...notices], ticked: title !== 'Flag Triplet Pulse' };
 }
 
 describe.each(TABLE)('Pulse Update, %s', (_what, before) => {
@@ -76,6 +117,23 @@ describe.each(TABLE)('Pulse Update, %s', (_what, before) => {
 
     it('is read as flagged whichever property holds the flag', () => {
         expect(flagged(before)).toBe(Object.values(before).includes('Yes'));
+    });
+
+    it('Flag Triplet Pulse flags the property a run would stamp, and never replaces words', async () => {
+        const { after, written, told, ticked } = await flag(before);
+        expect(ticked).toBe(flagged(before));
+        expect(after).toMatchObject(wordsIn(before));
+        const ran = update(await run({ ...before }));
+        const target = Object.keys(ran).find(key => ran[key] !== WORDS);
+        if (flagged(before)) {
+            expect({ after, written, told }).toEqual({ after: before, written: false, told: [FLAGGED] });
+        } else if (target) {
+            expect({ after, written, told }).toEqual({ after: { ...before, [target]: 'Yes' }, written: true, told: [FLAGGED] });
+            expect(flagged(after)).toBe(true);
+            expect(flagged(await run({ ...after }))).toBe(false);
+        } else {
+            expect({ after, written, told }).toEqual({ after: before, written: false, told: [HOLDS_WORDS] });
+        }
     });
 
     it('a purge clears stamps, and keeps flags and words', () => {
@@ -119,6 +177,9 @@ describe.each<[string, Record<string, string>]>([
     ['Pulse Update', { 'Pulse Update': 'Status' }],
     ['Pulse Update, with another name for the Pulse', { 'Pulse Update': 'Status', Progress: 'Pulse Update' }],
     ['an older name', { 'Beats Update': 'Status' }],
+    ['one name, mapped twice', { Progress: 'Pulse Update', progress: 'Status' }],
+    ['one name, mapped twice the other way', { progress: 'Status', Progress: 'Pulse Update' }],
+    ['Pulse Update, mapped twice', { 'Pulse Update': 'Pulse Update', 'pulse update': 'Status' }],
     ['every name in the note', { 'Pulse Update': 'Status', 'Beats Update': 'Due', Progress: 'Synopsis' }],
 ])('a name mapped to another field: %s', (_what, mappings) => {
     const compact = (key: string) => key.toLowerCase().replace(/ /g, '');
@@ -128,6 +189,7 @@ describe.each<[string, Record<string, string>]>([
 
     it.each<[string, (fields: Fields) => Promise<Fields>]>([
         ['a run', fields => run({ ...fields }, mappings)],
+        ['Flag Triplet Pulse', async fields => (await flag(fields, mappings)).after],
         ['a purge', async fields => { const after = { ...fields }; purgePulseFields(after, mappings); return after; }],
         ['Insert missing fields', async fields => {
             let content = note({ Class: 'Scene', ...fields });
@@ -158,7 +220,7 @@ describe.each<[string, Record<string, string>]>([
             const after = await run({ ...before }, mappings);
             const pulse = Object.entries(update(after)).filter(([key, value]) => !elsewhere.has(compact(key)) && value !== WORDS);
             const had = Object.entries(before).some(([key, value]) => !elsewhere.has(compact(key)) && (key !== 'Progress' || mappings.Progress === 'Pulse Update') && value !== WORDS);
-            if (mappings.Progress === 'Pulse Update') {
+            if (mappings.Progress === 'Pulse Update' && mappings['Pulse Update']) {
                 expect(pulse.length, what).toBe(had ? 1 : 0);
                 if (had) expect(isPulseStamp(pulse[0][1]), what).toBe(true);
             }

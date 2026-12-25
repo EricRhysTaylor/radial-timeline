@@ -2,14 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { parse, stringify } from 'yaml';
 import type { TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
+import { updateSceneAnalysis } from './FileUpdater';
 import { purgeScenesBeats } from './Maintenance';
 import type { SceneData } from './types';
 
 type Fields = Record<string, unknown>;
 const STAMP = 'Dec 12, 2026, 9:00 AM by Claude Opus 5.6 API';
 
-/** Purge one scene in a vault of files, and give back the note and its recovery copy. */
-async function purge(before: Fields, mappings: Record<string, string>) {
+/** Change one scene in a vault of files, and give back the note and its recovery copy. */
+async function changeScene<T>(before: Fields, mappings: Record<string, string>, change: (plugin: RadialTimelinePlugin, file: TFile) => Promise<T>) {
     let note = `---\n${stringify(before)}---\nBody`;
     const read = () => parse(note.split('---\n')[1]) as Fields;
     const created: string[] = [];
@@ -30,10 +31,30 @@ async function purge(before: Fields, mappings: Record<string, string>) {
         },
     };
     const plugin = { app, settings: { enableCustomMetadataMapping: true, frontmatterMappings: mappings } } as unknown as RadialTimelinePlugin; // SAFE: only what a purge reads
-    const result = await purgeScenesBeats(plugin, {} as never, [{ file } as SceneData]); // SAFE: a purge reads only the scene's file
+    const result = await change(plugin, file);
     const copy = created[0] ? (JSON.parse(created[0]) as { entries: Array<{ path: string; fields: Fields }> }).entries[0] : undefined;
     return { after: read(), copy, result };
 }
+
+const purge = (before: Fields, mappings: Record<string, string>) =>
+    changeScene(before, mappings, (plugin, file) => purgeScenesBeats(plugin, {} as never, [{ file } as SceneData])); // SAFE: a purge reads only the scene's file
+
+describe('the recovery copy of a Pulse run', () => {
+    it.each<[string, Fields, Record<string, string>]>([
+        ['the usual name', { 'Pulse Update': 'Yes', 'Pulse Last Updated': 'x', 'Pulse Review Warning': 'Check' }, {}],
+        ['a name the author mapped', { Progress: 'Yes' }, { Progress: 'Pulse Update' }],
+        ['a mapped name and older ones', { Progress: STAMP, 'Beats Update': 'Yes', 'pulse update': '' }, { Progress: 'Pulse Update' }],
+    ])('puts back everything it changed: %s', async (_what, fields, mappings) => {
+        const before: Fields = { Class: 'Scene', Synopsis: 'Mine', previousSceneAnalysis: ['1 A / Old'], currentSceneAnalysis: ['1 B / Tighten'], ...fields };
+        const lines = { previousSceneAnalysis: [], currentSceneAnalysis: ['1 C / New'], nextSceneAnalysis: [] };
+        const { after, copy, result } = await changeScene(before, mappings, (plugin, file) => updateSceneAnalysis({} as never, file, lines, plugin, 'Claude Opus 5.6 API')); // SAFE: a run's write reads nothing from the vault itself
+        expect(result).toBe(true);
+        expect(after.currentSceneAnalysis).toEqual(['1 C / New']);
+        expect({ ...after, ...copy?.fields }).toMatchObject(before);
+        expect(copy?.fields).toMatchObject(fields);
+        expect(copy?.fields).not.toHaveProperty('Synopsis');
+    });
+});
 
 describe('the recovery copy of a Pulse purge', () => {
     it.each<[string, Fields, Record<string, string>]>([

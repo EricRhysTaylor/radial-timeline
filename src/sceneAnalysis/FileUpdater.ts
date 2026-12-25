@@ -2,7 +2,7 @@ import type { Vault, TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { snapshotFrontmatterFields } from '../utils/logVaultOps';
 import { getPulseUpdateFlag, recordPulseUpdated } from './data';
-import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
+import { fieldsChangedBy, getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
 import { pulseStamp, stampPulseUpdate } from '../utils/pulseUpdate';
 import type { Triplet } from './TripletBuilder';
 import type { SceneData, PulseLines } from './types';
@@ -13,18 +13,28 @@ const PULSE_REVIEW_WARNING_KEYS = [
   'PulseReviewWarning',
   'pulsereviewwarning'
 ];
-const SCENE_ANALYSIS_MANAGED_FIELDS = [
-  'previousSceneAnalysis',
-  'currentSceneAnalysis',
-  'nextSceneAnalysis',
-  'Pulse Last Updated',
-  ...PULSE_REVIEW_WARNING_KEYS
-];
 
 function clearPulseReviewWarning(fmObj: Record<string, unknown>): void {
   PULSE_REVIEW_WARNING_KEYS.forEach(key => {
     delete fmObj[key];
   });
+}
+
+/** Put a run's lines and its stamp in a scene's properties. */
+function writePulse(fmObj: Record<string, unknown>, lines: PulseLines, stamp: string, mappings: Record<string, string> | undefined): void {
+  delete fmObj['previousSceneAnalysis'];
+  delete fmObj['currentSceneAnalysis'];
+  delete fmObj['nextSceneAnalysis'];
+  clearPulseReviewWarning(fmObj);
+
+  // Remove old separate "Pulse Last Updated" field if it exists (legacy cleanup)
+  delete fmObj['Pulse Last Updated'];
+
+  stampPulseUpdate(fmObj, stamp, mappings);
+
+  if (lines.previousSceneAnalysis.length) fmObj['previousSceneAnalysis'] = lines.previousSceneAnalysis;
+  if (lines.currentSceneAnalysis.length) fmObj['currentSceneAnalysis'] = lines.currentSceneAnalysis;
+  if (lines.nextSceneAnalysis.length) fmObj['nextSceneAnalysis'] = lines.nextSceneAnalysis;
 }
 
 export async function updateSceneAnalysis(
@@ -37,36 +47,25 @@ export async function updateSceneAnalysis(
   triplet?: Triplet<SceneData>
 ): Promise<boolean> {
   try {
+    const now = new Date();
+    const stamp = pulseStamp(now, attribution);
+    const mappings = getActiveFrontmatterMappings(plugin.settings);
     await snapshotFrontmatterFields(plugin.app, [file], {
       operation: 'scene-analysis-refresh',
-      fields: SCENE_ANALYSIS_MANAGED_FIELDS,
+      selectFields: frontmatter => fieldsChangedBy(frontmatter, copy => writePulse(copy, lines, stamp, mappings)),
       meta: {
         scope: 'scene-note',
         path: file.path
       }
     });
 
-    const now = new Date();
     /** What Pulse Update holds after the write: the stamp, or the author's words. */
     let savedUpdate: unknown;
     await plugin.app.fileManager.processFrontMatter(file, (fm) => {
       assertSourcesCurrent?.();
       const fmObj = fm as Record<string, unknown>;
-      delete fmObj['previousSceneAnalysis'];
-      delete fmObj['currentSceneAnalysis'];
-      delete fmObj['nextSceneAnalysis'];
-      clearPulseReviewWarning(fmObj);
-
-      // Remove old separate "Pulse Last Updated" field if it exists (legacy cleanup)
-      delete fmObj['Pulse Last Updated'];
-
-      const mappings = getActiveFrontmatterMappings(plugin.settings);
-      stampPulseUpdate(fmObj, pulseStamp(now, attribution), mappings);
+      writePulse(fmObj, lines, stamp, mappings);
       savedUpdate = getPulseUpdateFlag(normalizeFrontmatterKeys(fmObj, mappings));
-
-      if (lines.previousSceneAnalysis.length) fmObj['previousSceneAnalysis'] = lines.previousSceneAnalysis;
-      if (lines.currentSceneAnalysis.length) fmObj['currentSceneAnalysis'] = lines.currentSceneAnalysis;
-      if (lines.nextSceneAnalysis.length) fmObj['nextSceneAnalysis'] = lines.nextSceneAnalysis;
     });
     // The note's stamp is for the author; Resume reads this time instead.
     recordPulseUpdated(plugin.settings, file.path, now);

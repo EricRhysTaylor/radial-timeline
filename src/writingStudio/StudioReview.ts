@@ -323,16 +323,19 @@ export class StudioReview extends Component {
      * failed for another reason (a save under way) keeps it, for another try.
      */
     private async reattach(id: string, place: Partial<ReviewMark>) {
-        const leave = () => { if (this.attaching === id) this.attaching = ''; };
-        await this.update(marks => {
-            const mark = marks.find(m => m.id === id);
-            if (!mark || mark.receipt) {
-                leave();
-                throw new Error(label('conflict'));
-            }
-            Object.assign(mark, place);
-        });
-        leave();
+        let moved = false;
+        try {
+            await this.update(marks => {
+                const mark = marks.find(m => m.id === id);
+                if (!mark || mark.receipt) throw new Error(label('conflict'));
+                Object.assign(mark, place);
+            });
+            moved = true;
+        } finally {
+            // A write that another window's change refused has read the file again: the note may be gone only now.
+            const mark = this.store.pass?.marks.find(m => m.id === id);
+            if ((moved || !mark || mark.receipt) && this.attaching === id) this.attaching = '';
+        }
     }
 
     private focus(mark: ReviewMark, panel = false) {

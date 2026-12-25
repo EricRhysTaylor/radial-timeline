@@ -234,6 +234,30 @@ describe('A review file changed by another window or Sync', () => {
         await expect(review.reattach('one', { quote: 'No.' })).rejects.toThrow('changed elsewhere');
         expect(review.attaching).toBe('');
     });
+    it.each([
+        ['removed', (marks: ReviewMark[]) => { marks.splice(0, 1); }, ''],
+        ['sent', (marks: ReviewMark[]) => { marks[0].receipt = { type: 'batch', key: 'batch1' }; }, ''],
+        // The note is still there to move: the next try works.
+        ['left alone, adding a note of its own', (marks: ReviewMark[]) => { marks.push({ ...mark, id: 'theirs' }); }, 'one'],
+    ])('leaves attach mode when another window has %s the note and this one has not read the file again yet', async (_what, change, attaching) => {
+        const vault = fixture();
+        const store = vault.store();
+        const other = vault.store();
+        await store.load();
+        await other.load();
+        const review = Object.assign(Object.create(StudioReview.prototype) as object, { store, sending: false, attaching: 'one', host: { refresh: vi.fn() } }) as unknown as {
+            attaching: string;
+            reattach(id: string, place: Partial<ReviewMark>): Promise<void>;
+        }; // SAFE: the real move with only the store and the redraw it calls
+        await other.change(pass => change(pass.marks));
+        // This window still holds the note as it was, so the move is refused only when it is written.
+        await expect(review.reattach('one', { quote: 'Go.' })).rejects.toThrow(ReviewConflict);
+        expect(review.attaching).toBe(attaching);
+        if (!attaching) return;
+        await review.reattach('one', { quote: 'Go.' });
+        expect(review.attaching).toBe('');
+        expect(readReviewBook(vault.raw(), 'book').passes[0].marks.map(m => [m.id, m.quote])).toEqual([['one', 'Go.'], ['theirs', 'Wait.']]);
+    });
     it('reads the file again when it changes on disk, and not after its own write', async () => {
         const { here } = await twoWindows();
         expect(await here.reloadIfChanged()).toBe(true);

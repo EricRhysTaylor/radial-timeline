@@ -43,15 +43,15 @@ Paths are relative to the Radial Timeline LLC folder. Pictures 01 to 33 were tak
 
 - Build: the CI build of `4df0f5bdd`, used for pictures 01 to 33. The final hover repair passed 14 gates including 11,827 tests.
 - Notes check (`scripts/check-release-notes.mjs 9.4.0`): run on this branch; see the release report for what it said.
-- Obsidian Community scan: 7f673a3cf95c9c0059239ff3d9895fc3ef3293b4 submitted December 25, 2026. The earlier scan at 397888eac had only the existing license warning.
+- Obsidian Community scan: e6de3acc74cd3cf6ff5b7422739b55066239a659 submitted December 25, 2026. The earlier scan at 7f673a3cf had only the existing license warning.
 
 ## Review
 
-Reviewed by: Fresh Claude review of the production changes from 9.3.0 to 397888eac found no blocking issue. Claude and Gemini reviewed #307. Claude identified the delayed frame case in #311. The fix uses the guarded rest timer. Claude and Gemini cleared d2bba4fc6, and all six GitHub checks passed. Claude and Gemini cleared d2bba4fc6, and all six GitHub checks passed.
+Reviewed by: Fresh Claude review of the production changes from 9.3.0 to 397888eac found no blocking issue. Claude and Gemini reviewed #307. Claude identified the delayed frame case in #311. The fix uses the guarded rest timer. Claude and Gemini cleared d2bba4fc6 and the Pulse repair in #313 at 102477590. Both passed all six GitHub checks. Twelve new regression checks failed before the Pulse repair. All 1,640 focused checks passed with it.
 
 ## One-way doors
 
-One-way doors: author-files. Eric approved the settings writes on December 24 and the expanded release on December 25 including Pulse changes to scene notes, the one-time Large preference record and adaptive title hiding. The checks used copies of the Sherlock Holmes and dense timeline demo vaults. The December 24 decision accepts the three limits on older Pulse timestamps and conflicting properties. The public notes and guide explain how to avoid losing attached text. The automated pattern does not detect every settings write, so the list includes a manual review.
+One-way doors: author-files. Eric approved the settings writes on December 24 and the expanded release on December 25 including Pulse changes to scene notes, the one-time Large preference record and adaptive title hiding. The checks used copies of the Sherlock Holmes and dense timeline demo vaults. The follow-up in #313 preserves unknown legacy model stamps even when their dates match a saved update time. The automated pattern does not detect every settings write, so the list includes a manual review.
 
 What this release writes that 9.3.0 did not:
 
@@ -60,5 +60,5 @@ What this release writes that 9.3.0 did not:
 - **A book's folder.** When the arriving settings give a folder to another book, this computer's book goes back to the folder it has in the arriving file, or is left with no folder if it is only on this computer (#305).
 - **Old AI key entries.** Keys left in the settings file by old versions are moved to Obsidian's secret storage and the entries emptied (#291).
 - **A record that Large text was in use**, so its Notice shows once.
-- **Pulse fields.** Pulse, Purge, Flag Triplet Pulse and Insert missing fields distinguish generated entries from author text and respect remapped properties. A few unusual older model names can leave a date behind or make attached text look like part of a generated entry. A conflicting analysis property can prevent a save. Restoring older settings can also cause a newer stamp to be treated as author text.
+- **Pulse fields.** Pulse, Purge, Flag Triplet Pulse and Insert missing fields distinguish generated entries from author text and respect remapped properties. An unrecognized older model name can leave a date behind. A conflicting analysis property can prevent a save. Restoring older settings can also cause a newer stamp to be treated as author text.
 - The crowded timeline and the hover repair change display and hit testing only.

@@ -19,7 +19,7 @@ The timeline makes more room for long books. If you change different settings on
 
 ## Fixes
 
-- **Pulse Update.** A reminder such as “Redo by Friday” stays in place when you flag a scene or run Purge. Keep reminders separate from old timestamps. If you added text directly to a local model name, such as `-redo` or `_check`, move it elsewhere first. Pulse can read it as part of the model name and remove it.
+- **Pulse Update.** A reminder such as “Redo by Friday” stays in place when you flag a scene or run Purge. Pulse also leaves an old timestamp alone if it can’t recognize the local model name. You may see an older date there.
 - **AI model limits.** If Gossamer needs more room than the selected model allows, the message explains how to choose a model that can handle the book.
 - **Book descriptions** on Community are no longer replaced by an older copy from another computer. A description you edit or clear here reaches your book's Community page after Community's next update.
 - **Two timelines** side by side each keep their own mode.

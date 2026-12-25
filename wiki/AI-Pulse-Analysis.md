@@ -59,4 +59,4 @@ For the command-specific batch workflows, see:
 
 ## Reminders in Pulse Update
 
-Keep a reminder on its own, separate from any date and model name. If you added words directly to the end of a local model name in an old timestamp, copy them elsewhere before running Pulse, flagging the scene or using Purge. A suffix such as `-redo` or `_check` can look like part of the model name and be removed.
+You can leave a reminder such as “Redo by Friday” in **Pulse Update**. If you added a suffix such as `-redo` to an older model name and Pulse can’t recognize the complete entry, Pulse leaves it in the scene. Flagging and Purge also leave it alone. You may see an old date there even after a new analysis. Keep reminders separate from generated dates so they’re easy to spot.

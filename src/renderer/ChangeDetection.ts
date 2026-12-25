@@ -32,7 +32,7 @@ export enum ChangeType {
     GOSSAMER = 'gossamer',            // Gossamer data updated
     DOMINANT_SUBPLOT = 'dominant_subplot',  // Dominant subplot changed (full render)
     SCENE_VISUAL = 'scene_visual',    // Scene fill/status/due/stage changed without layout changes
-    SYNOPSIS = 'synopsis',            // Synopsis text changed
+    SYNOPSIS = 'synopsis',            // Scene Details content changed
     UPDATE_STATUS = 'update_status',  // Plugin update available
     RECENT_MOVES = 'recent_moves',    // Recent structural moves list updated
 }
@@ -45,7 +45,7 @@ export interface TimelineSnapshot {
     sceneCount: number;
     sceneHash: string;
     sceneVisualHash: string;
-    pulseContextHash: string;
+    detailsContentHash: string;
     
     // UI state
     openFilePaths: Set<string>;
@@ -134,18 +134,22 @@ export function createSnapshot(
     gossamerRun: GossamerRun | null | undefined,
     runtimeModeActive = false
 ): TimelineSnapshot {
-    // A failed run can write only a warning, and a retry can replace just
-    // the neighbors. These changes affect the details, not the SVG.
-    const pulseContext = [String(settings.showFullTripletAnalysis !== false)];
-    // Create a structural hash for fields that affect scene presence, ordering, geometry, labels, or layout.
+    // Scene Details reads these values from the latest rows, even while pinned.
+    // Keep field boundaries and the row index so moving or clearing text is detectable.
+    const detailsContent = [String(settings.showFullTripletAnalysis !== false)];
     const sceneHash = scenes
-        .map(s => {
+        .map((s, index) => {
             const warning = s.rawFrontmatter?.['Pulse Review Warning'];
-            if (s.previousSceneAnalysis || s.nextSceneAnalysis || warning) {
-                pulseContext.push(JSON.stringify([s.path, s.previousSceneAnalysis, s.nextSceneAnalysis, warning]));
+            if (s.synopsis || s.Purpose || s.previousSceneAnalysis || s.nextSceneAnalysis || warning) {
+                detailsContent.push(JSON.stringify([
+                    index, s.synopsis, s.Purpose, s.previousSceneAnalysis, s.nextSceneAnalysis, warning
+                ]));
             }
+            // A beat's title can change alongside its Purpose without a file rename.
             const parts = [
-                s.path || s.title || '',
+                s.path || '',
+                s.title || '',
+                s.itemType || '',
                 s.bookId || '',
                 typeof s.bookIndex === 'number' ? String(s.bookIndex) : '',
                 s.actNumber || '',
@@ -165,10 +169,8 @@ export function createSnapshot(
                 s.Duration || '',
                 // Runtime drives the Narrative runtime view
                 s.Runtime || '',
-                s.synopsis || '',
                 // Pending Edits affects number square color (gray)
                 s.pendingEdits || '',
-                s.Purpose || '',
                 // Beat hover lead line; join() writes an absent one as empty
                 s['In This Book'],
                 s.Context || '',
@@ -281,7 +283,7 @@ export function createSnapshot(
         sceneCount: scenes.length,
         sceneHash,
         sceneVisualHash,
-        pulseContextHash: pulseContext.join('|'),
+        detailsContentHash: detailsContent.join('|'),
         openFilePaths: new Set(openFilePaths),
         searchActive: searchState.active,
         searchTerm: searchState.term,
@@ -363,7 +365,7 @@ export function detectChanges(
         changeTypes.add(ChangeType.SCENE_VISUAL);
     }
     
-    if (prev.pulseContextHash !== current.pulseContextHash || prev.detailsSettingsHash !== current.detailsSettingsHash) {
+    if (prev.detailsContentHash !== current.detailsContentHash || prev.detailsSettingsHash !== current.detailsSettingsHash) {
         changeTypes.add(ChangeType.SYNOPSIS);
     }
 
@@ -463,7 +465,7 @@ export function detectChanges(
         ChangeType.TIME,
         ChangeType.TARGET_DATES,
         ChangeType.SCENE_VISUAL,
-        ChangeType.SYNOPSIS          // DOM update for synopsis text
+        ChangeType.SYNOPSIS          // Refresh the panel on the mounted wheel
     ];
     const canUseSelectiveUpdate = hasChanges && 
         Array.from(changeTypes).every(type => selectiveChangeTypes.includes(type));

@@ -7633,7 +7633,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             clockSwitchTab: '时区',
             clockHome: '故事发生地',
             clockLocalAria: '按场景自身或地点笔记的时区显示各场景发生地的时间。两者均未设置时使用故事发生地时区，始终不使用计算机时区。场景仍按发生先后排列。',
-            compressedUndated: '未定日期',
             compressedUnavailable: '时间刻度需要至少两个日期不同的位置或一个日期范围。',
             subNavHeatmap: '热力图',
             subNavHeatmapAria: '按 Pulse 评级为每个场景着色。A 为绿色，B 为琥珀色，C 为红色。未评级的场景显示为灰色。',

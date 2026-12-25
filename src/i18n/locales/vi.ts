@@ -7638,7 +7638,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             clockSwitchTab: 'Múi giờ',
             clockHome: 'Nơi diễn ra truyện',
             clockLocalAria: 'Hiển thị giờ tại nơi từng cảnh diễn ra, theo múi giờ của cảnh hoặc của ghi chú địa điểm. Nếu cả hai đều không có, ứng dụng dùng Múi giờ nơi diễn ra truyện và không bao giờ dùng múi giờ máy tính. Các cảnh giữ nguyên thứ tự xảy ra.',
-            compressedUndated: 'Chưa có ngày',
             compressedUnavailable: 'Thang thời gian cần ít nhất hai vị trí có ngày khác nhau hoặc một khoảng ngày.',
             subNavHeatmap: 'Bản đồ nhiệt',
             subNavHeatmapAria: 'Tô màu từng cảnh theo điểm Pulse. A màu xanh lá, B màu hổ phách và C màu đỏ. Cảnh chưa có điểm chuyển sang màu xám.',

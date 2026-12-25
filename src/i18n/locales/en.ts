@@ -8506,7 +8506,6 @@ export const en = {
             clockHomeAria: 'Show every scene\'s time on the book\'s Setting time zone, set in Book setup. Scenes stay in the order they happen.',
             clockLocal: 'Scene',
             clockLocalAria: 'Show each scene\'s time where it happens: its Time zone, or its Place note\'s. A scene with neither uses the book\'s Setting time zone, never your computer\'s. Scenes stay in the order they happen.',
-            compressedUndated: 'Undated',
             compressedUnavailable: 'Time scale needs at least two distinct dated positions or a date range.',
             subNavAlt: 'Alt',
             subNavAltAria: 'Alt — planetary calendar',

@@ -7631,7 +7631,6 @@ export const de: DeepPartial<TranslationKeys> = {
             clockSwitchTab: 'ZZ',
             clockHome: 'Schauplatz',
             clockLocalAria: 'Zeigt die Uhrzeit jeder Szene dort an, wo sie spielt. Maßgeblich ist die Zeitzone der Szene oder ihrer Ortsnotiz. Ist keine der beiden gesetzt, gilt die Zeitzone des Schauplatzes. Die Zeitzone des Computers wird nie verwendet. Die Szenen bleiben in der Reihenfolge, in der sie stattfinden.',
-            compressedUndated: 'Undatiert',
             compressedUnavailable: 'Die Zeitskala benötigt mindestens zwei unterschiedliche Datumspositionen oder einen Datumsbereich.',
             subNavHeatmap: 'Heatmap',
             subNavHeatmapAria: 'Färbt jede Szene nach ihrer Pulse-Note ein. A ist grün, B gelb und C rot. Szenen ohne Note werden grau.',

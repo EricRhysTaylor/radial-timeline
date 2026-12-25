@@ -187,7 +187,19 @@ export class SceneDetails {
     private modifyTimer: number | null = null;
     private keydownDoc?: Document;
     private keydownHandler?: (event: KeyboardEvent) => void;
-    onPreviewChange?: (side: 'left' | 'right' | 'pinned' | undefined) => void;
+    private previewHandler?: (side: 'left' | 'right' | 'pinned' | undefined) => void;
+
+    get onPreviewChange() { return this.previewHandler; }
+
+    // The shade can be installed after mount or replaced during a resize.
+    // A new shade needs the current state even when the callback is reused.
+    set onPreviewChange(handler: SceneDetails['previewHandler']) {
+        this.previewHandler = handler;
+        const host = this.root?.parentElement;
+        if (handler && host) delete host.dataset.ertPreview;
+        this.syncHost();
+    }
+
     onPinStateChange?: (state: 'pinned' | 'unpinned' | 'stepped', hovered?: Element) => void;
 
     constructor(private view: RadialTimelineView) {}

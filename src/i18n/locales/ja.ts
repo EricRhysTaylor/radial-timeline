@@ -7632,7 +7632,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             clockSwitchTab: '時区',
             clockHome: '舞台',
             clockLocalAria: 'シーンまたは場所ノートのタイムゾーンを使い、各シーンの時刻をそのシーンが起こる場所の時刻で表示します。どちらも未設定の場合は舞台のタイムゾーンを使います。コンピューターのタイムゾーンは使いません。シーンは発生順のままです。',
-            compressedUndated: '日付未設定',
             compressedUnavailable: '時間スケールには、異なる日付の位置が少なくとも 2 つ、または日付範囲が必要です。',
             subNavHeatmap: 'ヒートマップ',
             subNavHeatmapAria: '各シーンを Pulse の評価に応じて色分けします。A は緑、B は黄橙色、C は赤です。未評価のシーンは灰色になります。',

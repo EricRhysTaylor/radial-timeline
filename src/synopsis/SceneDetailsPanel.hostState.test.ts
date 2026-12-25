@@ -73,6 +73,32 @@ describe('Scene Details tells the timeline container what it shows', () => {
         }
     });
 
+    it('hands a pin between the container and the dense shade across redraws and resizes', () => {
+        const { view, host, panel } = mountPanel();
+        try {
+            panel.root!.hidden = false;
+            panel.pinned = { path: 'a.md' } as TFile;
+            panel.syncHost();
+            expect(host.dataset.ertPreview).toBe('pinned');
+            const preview = vi.fn();
+            view.sceneDetails.onPreviewChange = preview;
+            expect(host.dataset.ertPreview).toBeUndefined();
+            expect(preview).toHaveBeenLastCalledWith('pinned');
+            view.sceneDetails.onPreviewChange = undefined;
+            expect(host.dataset.ertPreview).toBe('pinned');
+            view.sceneDetails.onPreviewChange = preview;
+            panel.pinned = undefined;
+            view.sceneDetails.leave();
+            expect(preview).toHaveBeenLastCalledWith(undefined);
+            expect(host.dataset.ertPreview).toBeUndefined();
+            view.sceneDetails.onPreviewChange = undefined;
+            expect(host.dataset.ertPreview).toBeUndefined();
+        } finally {
+            view.unload();
+            vi.unstubAllGlobals();
+        }
+    });
+
     it('clears the mark when the wheel is redrawn or the view closes', () => {
         const { view, host, panel } = mountPanel();
         try {

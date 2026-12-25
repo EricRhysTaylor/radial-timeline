@@ -7638,7 +7638,6 @@ export const es: DeepPartial<TranslationKeys> = {
             clockHome: 'Escenario',
             clockLocal: 'Escena',
             clockLocalAria: 'Muestra cada escena en la hora del lugar donde ocurre, según la zona horaria de la escena o la de su nota de lugar. Si no tiene ninguna de las dos, usa la zona horaria del escenario y nunca la del equipo. Las escenas conservan el orden en que ocurren.',
-            compressedUndated: 'Sin fecha',
             compressedUnavailable: 'La escala temporal necesita al menos dos posiciones con fechas distintas o un intervalo de fechas.',
             subNavHeatmap: 'Mapa de calor',
             subNavHeatmapAria: 'Colorea cada escena según su calificación en Pulse. A en verde, B en ámbar y C en rojo. Las escenas sin calificación quedan en gris.',

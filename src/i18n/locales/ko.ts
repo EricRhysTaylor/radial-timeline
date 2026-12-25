@@ -7631,7 +7631,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             clockSwitchTab: '시간대',
             clockHome: '배경',
             clockLocalAria: '장면 자체나 장소 노트의 시간대를 사용하여 각 장면이 일어나는 곳의 시간을 표시합니다. 둘 다 없으면 배경 시간대를 사용합니다. 컴퓨터 시간대는 사용하지 않습니다. 장면의 발생 순서는 유지됩니다.',
-            compressedUndated: '날짜 없음',
             compressedUnavailable: '시간 눈금에는 날짜가 서로 다른 위치가 두 개 이상 있거나 날짜 범위가 있어야 합니다.',
             subNavHeatmap: '히트맵',
             subNavHeatmapAria: '장면마다 Pulse 등급에 따라 색상을 표시합니다. A는 녹색, B는 황색, C는 빨간색입니다. 등급이 없는 장면은 회색으로 표시됩니다.',

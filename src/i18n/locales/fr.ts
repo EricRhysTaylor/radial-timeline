@@ -7638,7 +7638,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             clockHome: 'Lieu du récit',
             clockLocal: 'Scène',
             clockLocalAria: 'Affiche l’heure de chaque scène là où elle se déroule, selon le fuseau de la scène ou de sa note de lieu. Si aucun des deux n’est défini, le fuseau horaire du lieu du récit s’applique. Le fuseau de l’ordinateur n’est jamais utilisé. Les scènes restent dans l’ordre où elles se déroulent.',
-            compressedUndated: 'Non daté',
             compressedUnavailable: 'L’échelle de temps nécessite au moins deux positions datées distinctes ou une plage de dates.',
             subNavHeatmap: 'Carte thermique',
             subNavHeatmapAria: 'Colore chaque scène selon sa note Pulse. A en vert, B en orange et C en rouge. Les scènes sans note deviennent grises.',

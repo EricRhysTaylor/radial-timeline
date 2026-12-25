@@ -411,6 +411,7 @@ type InquirySingleRunOutcome =
 // The cache countdown sits under the left end of the minimap, clear of its 0.
 const HUD_OFFSET_X = 44;
 const HUD_OFFSET_Y = 50;
+const HUD_TEXT_SIZE = 18; // As in .ert-inquiry-engine-timer.
 const GUIDED_COUNTDOWN_MS = 8000;
 
 type CorpusEntryLists = Map<string, { entries: CorpusManifestEntry[]; resolvedRoots: string[] }>;
@@ -3473,6 +3474,7 @@ export class InquiryView extends ItemView {
     private invalidateRefreshCycleCaches(): void {
         this._resolvedEngine = null;
         this._currentCorpusContext = null;
+        this.drawnCorpus = null;
     }
 
     private refreshDataDependencies(skipCorpus = false): void {
@@ -3892,6 +3894,7 @@ export class InquiryView extends ItemView {
         const fit = [answerWidth, textFloor, this.minimap.layoutLength].join('|');
         if (fit === this.previewFit) return;
         this.previewFit = fit;
+        this.updateRunningHud();
         this.reflowPreview();
     }
 
@@ -4088,6 +4091,8 @@ export class InquiryView extends ItemView {
             keepEntryKey: pageStep ? undefined : this.ccFirstEntryKey,
             onPageStep: delta => {
                 if (this.state.isRunning) return;
+                // A note changed since the last drawing, so list the corpus again first.
+                if (!this.drawnCorpus) this.drawAgain();
                 this.renderCorpusCcStrip(delta);
             },
             createIconUse: this.createIconUse.bind(this),
@@ -9725,7 +9730,8 @@ export class InquiryView extends ItemView {
 
     private buildContextCountdownLabel(): string | null {
         const session = this.getLatestCacheSessionForResolvedEngine();
-        return formatContextCountdownLabelPure(session, Date.now());
+        // Enlarged for a small pane, the words would run into the line that dismisses an answer.
+        return formatContextCountdownLabelPure(session, Date.now(), this.paneLayout.textFloor > HUD_TEXT_SIZE);
     }
 
     private clearContextWindow(): void {

@@ -129,10 +129,12 @@ export function createInquiryDesktopShell(args: {
         args.buildDebugOverlay(svg);
     }
 
-    const hudGroup = createSvgGroup(svg, 'ert-inquiry-hud');
-    hudGroup.setAttribute('id', 'inq-hud');
     const canvasGroup = createSvgGroup(svg, 'ert-inquiry-canvas');
     canvasGroup.setAttribute('id', 'inq-canvas');
+
+    // Over the canvas, so an answer's click area never covers the cache countdown.
+    const hudGroup = createSvgGroup(svg, 'ert-inquiry-hud');
+    hudGroup.setAttribute('id', 'inq-hud');
 
     const engineTimerIcon = createSvgElement('use');
     engineTimerIcon.classList.add('ert-inquiry-engine-timer-icon', 'ert-hidden');

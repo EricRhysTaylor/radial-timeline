@@ -212,3 +212,49 @@ it('shows every built-in question to its last word in a sidebar-sized pane', asy
         }
     }
 });
+
+it('lists the corpus again when a page is turned after a note changed', async () => {
+    Object.assign(pane, { width: 420, height: 800 });
+    const { root, files, changeNote } = await openInquiry();
+    const [previous, , next] = root.find('ert-inquiry-cc-pager-frame')[0].find('ert-inquiry-pager')[0].children;
+    const count = () => root.find('ert-inquiry-cc-class-label')[0].content;
+    expect(count()).toContain('400');
+    files.length = 390;
+    changeNote();
+    next.click();
+    expect(count()).toContain('390');
+    previous.click();
+    expect(count()).toContain('390');
+});
+
+it('counts summaries under a new metadata mapping in the first refresh', async () => {
+    const { view, readNote } = await openInquiry();
+    readNote.mockImplementation((file: TFile) => ({ frontmatter: { Class: 'Scene', ID: file.path, Words: 1200, Gist: 'Penelope waits.' } }));
+    view.refreshUI();
+    const path = view.corpus.scenes[0].filePath;
+    expect(view.getEntrySummary(path)).toBe('');
+    view.plugin.settings.enableCustomMetadataMapping = true;
+    view.plugin.settings.frontmatterMappings = { Gist: 'Summary' };
+    const counted: string[] = [];
+    const refreshPayloadStats = view.refreshPayloadStats.bind(view);
+    view.refreshPayloadStats = () => { counted.push(view.getEntrySummary(path)); refreshPayloadStats(); };
+    view.refreshUI();
+    expect(counted[0]).toBe('Penelope waits.');
+});
+
+it('draws the cache countdown over the click area of an answer', async () => {
+    const { root } = await openInquiry();
+    const layers = root.find('ert-inquiry-svg')[0].children.map(layer => layer.cls);
+    expect(layers.indexOf('ert-inquiry-hud')).toBeGreaterThan(layers.indexOf('ert-inquiry-canvas'));
+});
+
+it('shortens the cache countdown to its clock in a narrow pane', async () => {
+    Object.assign(pane, { width: 1400, height: 900 });
+    const { view, root, resize } = await openInquiry();
+    view.getLatestCacheSessionForResolvedEngine = () => ({ cacheWindowExpiresAt: Date.now() + 3_630_000 });
+    view.updateRunningHud();
+    const countdown = () => root.find('ert-inquiry-engine-timer')[0].textContent;
+    expect(countdown()).toBe('01:00 remaining');
+    resize(352);
+    expect(countdown()).toBe('01:00');
+});

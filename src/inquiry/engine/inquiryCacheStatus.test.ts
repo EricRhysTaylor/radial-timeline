@@ -327,6 +327,8 @@ describe('resolveActiveCacheWindowExpiry / formatContextCountdownLabel', () => {
         expect(formatContextCountdownLabel(sw(NOW + 60_000), NOW)).toMatch(/ remaining$/);
         expect(formatContextCountdownLabel(sw(NOW), NOW)).toBe('Cache expired'); // remainingMs = 0, not > 0
         expect(formatContextCountdownLabel(sw(NOW - 5), NOW)).toBe('Cache expired');
+        expect(formatContextCountdownLabel(sw(NOW + 3_600_000), NOW, true)).toBe('01:00');
+        expect(formatContextCountdownLabel(sw(NOW - 5), NOW, true)).toBe('00:00');
     });
 });
 
@@ -336,7 +338,7 @@ describe('InquiryView chunk-3b wrappers delegate while keeping lookups/guards', 
         expect(src.includes('return mapSessionToPersistedReuseContextPure(session, engine.provider, engine.modelLabel, Date.now());')).toBe(true);
         expect(src.includes('return matchLiveReuseAdvancedContextPure(context, engine.provider, engine.modelLabel);')).toBe(true);
         expect(src.includes('return resolveActiveCacheWindowExpiryPure(session, Date.now());')).toBe(true);
-        expect(src.includes('return formatContextCountdownLabelPure(session, Date.now());')).toBe(true);
+        expect(src.includes('return formatContextCountdownLabelPure(session, Date.now(), this.paneLayout.textFloor > HUD_TEXT_SIZE);')).toBe(true);
         // Impure boundary stays in the view.
         expect(src.includes('const engine = this.getResolvedEngine();')).toBe(true);
         expect(src.includes('this.sessionStore.getLatestActiveCacheSessionForEngine(engine.provider, engine.modelId, {')).toBe(true);

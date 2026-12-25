@@ -250,6 +250,51 @@ describe('sketch placement sidecar', () => {
         });
     });
 
+    it.each([
+        ['then deletes it, and a new note takes its path', (f: ReturnType<typeof fixture>, a: TFile) => {
+            f.liveFiles().splice(0, 1);
+            f.fire('delete', a);
+            f.liveFiles().push(new TFile('Book/A.md'));
+        }, { 'Book/B.md': { order: 20 } }],
+        ['then deletes it, and another sketch takes its path', (f: ReturnType<typeof fixture>, a: TFile) => {
+            const [, b] = f.liveFiles();
+            f.liveFiles().splice(0, 1);
+            f.fire('delete', a);
+            b.path = 'Book/A.md';
+            f.fire('rename', b, 'Book/B.md');
+        }, { 'Book/A.md': { order: 20 } }],
+        ['then renames it', (f: ReturnType<typeof fixture>, a: TFile) => {
+            a.path = 'Book/New.md';
+            f.fire('rename', a, 'Book/A.md');
+        }, { 'Book/New.md': { order: 99 }, 'Book/B.md': { order: 20 } }],
+    ] as const)('follows a sketch the author places during the first copy, %s', async (_what, act, expected) => {
+        const f = fixture({
+            'Book/A.md': { Class: 'Sketch', 'Sketch order': 10 },
+            'Book/B.md': { Class: 'Sketch', 'Sketch order': 20 },
+            'Book/C.md': { Class: 'Scene' },
+        });
+        f.unindexed.add('Book/C.md');
+        let placed: Promise<void> | undefined;
+        const read = f.cachedRead.getMockImplementation()!;
+        f.cachedRead.mockImplementation(async file => {
+            placed = f.store.set([['Book/A.md', { order: 99 }]]);
+            act(f, f.liveFiles()[0]);
+            return read(file);
+        });
+        await f.start();
+        await placed;
+        await f.settle();
+        expect(f.saved()?.sketches).toEqual(expected);
+    });
+
+    it('keeps a place the author cleared during the first copy cleared', async () => {
+        const f = fixture({ 'Book/A.md': { Class: 'Sketch', 'Sketch order': 10 }, 'Book/B.md': { Class: 'Sketch', 'Sketch order': 20 } });
+        const cleared = f.store.set([['Book/A.md', null]]);
+        await f.start();
+        await cleared;
+        expect(f.saved()?.sketches).toEqual({ 'Book/B.md': { order: 20 } });
+    });
+
     it('writes nothing and shows no notice when a deleted note had no place', async () => {
         const f = fixture({ 'Book/Scene.md': { Class: 'Scene' } });
         await f.start();

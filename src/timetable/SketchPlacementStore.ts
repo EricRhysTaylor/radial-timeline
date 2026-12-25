@@ -63,16 +63,25 @@ export class SketchPlacementStore extends Component {
     private hasFile = false;
     private importStarted = false;
     private importDone!: () => void;
-    /** While the import reads the notes; what happens to a note then is seen by the copy itself. */
-    private readingNotes = false;
-    private copiedFromNotes = false;
-    /** Writes wait for the one-time import, so it never misses a note. */
+    /**
+     * Until the one-time import has read the notes: the author's own changes,
+     * apart from what is copied, and the renames and deletions seen meanwhile.
+     * Both follow the notes in the order things happen. Null from then on.
+     */
+    private early: { placed: Map<string, SketchPlacement | null>; events: Array<(sketches: PlacementFile['sketches']) => void> } | null = { placed: new Map(), events: [] };
+    /** The save that ends the import, with the early changes in it. */
+    private earlySaved!: { resolve: () => void; reject: (error: unknown) => void };
+    private readonly earlySave = new Promise<void>((resolve, reject) => { this.earlySaved = { resolve, reject }; });
+    /** Moves wait for the one-time import, so it never misses a note. */
     private readonly importReady = new Promise<void>(resolve => { this.importDone = resolve; });
     private pendingWrite: Promise<void> = Promise.resolve();
     private readonly listeners = new Set<() => void>();
     error: string | null = null;
 
-    constructor(private readonly plugin: RadialTimelinePlugin) { super(); }
+    constructor(private readonly plugin: RadialTimelinePlugin) {
+        super();
+        this.earlySave.catch(() => undefined); // SAFE: copyFromNotes shows the failure; each early change also gets it
+    }
 
     /** Read the sidecar, before the vault index is ready. */
     async initialize(): Promise<void> {
@@ -108,10 +117,13 @@ export class SketchPlacementStore extends Component {
 
     /** Set or clear several sketches' placements in one write. A null placement clears it. */
     set(changes: Iterable<readonly [string, SketchPlacement | null]>): Promise<void> {
-        const list = [...changes];
+        const list = [...changes].map(([path, placement]) => [path, placement ? cleanPlacement(placement) : null] as const);
+        if (this.early) {
+            for (const [path, clean] of list) this.early.placed.set(path, clean);
+            return this.earlySave;
+        }
         return this.write(data => {
-            for (const [path, placement] of list) {
-                const clean = placement ? cleanPlacement(placement) : null;
+            for (const [path, clean] of list) {
                 if (clean) data.sketches[path] = clean;
                 else delete data.sketches[path];
             }
@@ -140,32 +152,49 @@ export class SketchPlacementStore extends Component {
 
     private async copyFromNotes(): Promise<void> {
         try {
-            if (this.hasFile || this.error) return;
-            const { app, settings } = this.plugin;
-            const found: Array<[TFile, SketchPlacement]> = [];
-            this.readingNotes = true;
-            for (const file of app.vault.getMarkdownFiles()) {
-                const frontmatter = await this.noteProperties(file);
-                const placement = legacyNotePlacement(frontmatter);
-                if (placement && buildTableRow(file.path, file.basename, frontmatter, settings).kind === 'sketch') found.push([file, placement]);
-            }
-            // Reading the notes takes time. A sidecar another device synced in meanwhile wins outright.
-            if (found.length === 0 || this.hasFile) return;
-            await this.writeNow(data => {
-                // The sidecar wins over anything a note still says. A note renamed meanwhile is saved under its new name.
-                // One deleted meanwhile is left out, even when another note has its path now.
-                for (const [file, placement] of found) {
-                    if (app.vault.getAbstractFileByPath(file.path) === file) data.sketches[file.path] ??= placement;
-                }
-                this.readingNotes = false;
-                this.copiedFromNotes = true;
-            });
+            const found = this.hasFile || this.error ? [] : await this.placementsInNotes();
+            await this.write(data => this.finishImport(data.sketches, found));
+            this.earlySaved.resolve();
         } catch (error) {
             console.error('[Sketch placement] Could not copy the sketch positions from the notes', error);
+            this.earlySaved.reject(error);
             showWriteFailedNotice(error);
         } finally {
-            this.readingNotes = false;
+            this.early = null;
         }
+    }
+
+    private async placementsInNotes(): Promise<Array<[TFile, SketchPlacement]>> {
+        const { app, settings } = this.plugin;
+        const found: Array<[TFile, SketchPlacement]> = [];
+        for (const file of app.vault.getMarkdownFiles()) {
+            const frontmatter = await this.noteProperties(file);
+            const placement = legacyNotePlacement(frontmatter);
+            if (placement && buildTableRow(file.path, file.basename, frontmatter, settings).kind === 'sketch') found.push([file, placement]);
+        }
+        return found;
+    }
+
+    /** Put the copied placements in, then the author's own over them. Returns false when that changes nothing. */
+    private finishImport(sketches: PlacementFile['sketches'], found: Array<[TFile, SketchPlacement]>): void | false {
+        const before = JSON.stringify(sketches);
+        const { placed, events } = this.early ?? { placed: new Map<string, SketchPlacement | null>(), events: [] };
+        this.early = null;
+        if (this.hasFile) {
+            // Reading the notes takes time. A sidecar another device synced in meanwhile wins outright.
+            for (const follow of events) follow(sketches);
+        } else {
+            // A note renamed meanwhile is saved under its new name. One deleted
+            // meanwhile is left out, even when another note has its path now.
+            for (const [file, placement] of found) {
+                if (this.plugin.app.vault.getAbstractFileByPath(file.path) === file) sketches[file.path] = placement;
+            }
+        }
+        for (const [path, placement] of placed) {
+            if (placement) sketches[path] = placement;
+            else delete sketches[path];
+        }
+        if (JSON.stringify(sketches) === before) return false;
     }
 
     /**
@@ -197,17 +226,11 @@ export class SketchPlacementStore extends Component {
     }
 
     private moved(file: TAbstractFile, oldPath: string): void {
-        const newPath = file.path;
-        this.follow(file, oldPath, (data, paths) => {
-            for (const path of paths) {
-                data.sketches[`${newPath}${path.slice(oldPath.length)}`] = data.sketches[path];
-                delete data.sketches[path];
-            }
-        });
+        this.follow(file, oldPath, file.path);
     }
 
     private deleted(file: TAbstractFile): void {
-        this.follow(file, file.path, (data, paths) => { for (const path of paths) delete data.sketches[path]; });
+        this.follow(file, file.path, null);
     }
 
     /**
@@ -216,14 +239,28 @@ export class SketchPlacementStore extends Component {
      * comes: a save still running may add one. A note that takes over the path
      * later is changed later, so its own place is safe.
      */
-    private follow(file: TAbstractFile, oldPath: string, change: (data: PlacementFile, paths: string[]) => void): void {
-        const seenByCopy = this.readingNotes;
-        void this.write(data => {
-            if (seenByCopy && this.copiedFromNotes) return false;
-            const paths = Object.keys(data.sketches).filter(path => path === oldPath || (!(file instanceof TFile) && path.startsWith(`${oldPath}/`)));
+    private follow(file: TAbstractFile, oldPath: string, newPath: string | null): void {
+        const oldPaths = (paths: Iterable<string>) => [...paths].filter(path => path === oldPath || (!(file instanceof TFile) && path.startsWith(`${oldPath}/`)));
+        const change = (sketches: PlacementFile['sketches']): void | false => {
+            const paths = oldPaths(Object.keys(sketches));
+            for (const path of paths) {
+                const placement = sketches[path];
+                delete sketches[path];
+                if (newPath !== null) sketches[`${newPath}${path.slice(oldPath.length)}`] = placement;
+            }
             if (paths.length === 0) return false;
-            change(data, paths);
-        }).catch(error => new Notice(String(error)));
+        };
+        if (this.early) {
+            const { placed, events } = this.early;
+            events.push(change);
+            for (const path of oldPaths(placed.keys())) {
+                const placement = placed.get(path) ?? null;
+                placed.delete(path);
+                if (newPath !== null) placed.set(`${newPath}${path.slice(oldPath.length)}`, placement);
+            }
+            return;
+        }
+        void this.write(data => change(data.sketches)).catch(error => new Notice(String(error)));
     }
 
     private reload(): Promise<void> {
@@ -244,13 +281,8 @@ export class SketchPlacementStore extends Component {
         return this.pendingWrite;
     }
 
-    private async write(update: (data: PlacementFile) => void | false): Promise<void> {
-        await this.importReady;
-        return this.writeNow(update);
-    }
-
     /** An update that returns false had nothing to change: nothing is written. */
-    private writeNow(update: (data: PlacementFile) => void | false): Promise<void> {
+    private write(update: (data: PlacementFile) => void | false): Promise<void> {
         const operation = this.pendingWrite.then(async () => {
             const next = parsePlacementFile(JSON.stringify(this.data));
             if (update(next) === false) return;

@@ -51,7 +51,9 @@ export const INQUIRY_PREVIEW_LAYOUT = {
 
 export const INQUIRY_LENS_BACKDROP_LAYOUT = {
     viewBox: 2048,
-    size: 1750
+    size: 1750,
+    /** Clear space around the glyph, which covers a zone's growth on hover. */
+    glyphMargin: 16
 } as const;
 
 export const INQUIRY_SCENE_DOSSIER_LAYOUT = {
@@ -147,6 +149,7 @@ export const PREVIEW_RESULTS_FOOTER_OFFSET = INQUIRY_PREVIEW_LAYOUT.resultsFoote
 export const PREVIEW_SHIMMER_WIDTH = INQUIRY_PREVIEW_LAYOUT.shimmerWidth;
 export const PREVIEW_SHIMMER_OVERHANG = INQUIRY_PREVIEW_LAYOUT.shimmerOverhang;
 export const LENS_BACKDROP_VIEWBOX = INQUIRY_LENS_BACKDROP_LAYOUT.viewBox;
+export const LENS_BACKDROP_GLYPH_MARGIN = INQUIRY_LENS_BACKDROP_LAYOUT.glyphMargin;
 export const LENS_BACKDROP_SIZE = INQUIRY_LENS_BACKDROP_LAYOUT.size;
 export const SCENE_DOSSIER_CANVAS_Y = INQUIRY_SCENE_DOSSIER_LAYOUT.canvasY;
 export const SCENE_DOSSIER_TEXT_GROUP_Y = INQUIRY_SCENE_DOSSIER_LAYOUT.textGroupY;

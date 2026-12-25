@@ -9,8 +9,8 @@
  */
 
 import type { InquiryMinimapRenderer } from '../minimap/InquiryMinimapRenderer';
-import { ZONE_RING_THICKNESS, ZONE_SEGMENT_RADIUS } from '../components/InquiryGlyph';
-import { LENS_BACKDROP_SIZE, VIEWBOX_MAX } from '../constants/inquiryLayout';
+import { buildGlyphFootprint, ZONE_RING_THICKNESS, ZONE_SEGMENT_RADIUS } from '../components/InquiryGlyph';
+import { LENS_BACKDROP_GLYPH_MARGIN, LENS_BACKDROP_SIZE, VIEWBOX_MAX } from '../constants/inquiryLayout';
 import { getBackboneStartColors, toRgbString } from '../minimap/InquiryMinimapRenderer';
 import { createSvgElement } from '../minimap/svgUtils';
 import { InquiryZone } from '../state';
@@ -60,7 +60,7 @@ export function buildIconSymbols(defs: SVGDefsElement, createIconSymbol: (defs: 
     return ids;
 }
 
-/** Fades the lens backdrop out toward its edges, into the background's dots. */
+/** Fades the lens backdrop out toward its edges, into the background's dots, and hides it behind the glyph. */
 export function buildLensBackdropMask(defs: SVGDefsElement): void {
     const radius = LENS_BACKDROP_SIZE / 2;
     const fade = createSvgElement('radialGradient');
@@ -84,6 +84,12 @@ export function buildLensBackdropMask(defs: SVGDefsElement): void {
         el.setAttribute('height', String(radius * 2));
     }
     mask.appendChild(area);
+    for (const part of buildGlyphFootprint()) {
+        part.setAttribute('fill', '#000000');
+        part.setAttribute('stroke', '#000000');
+        part.setAttribute('stroke-width', String(LENS_BACKDROP_GLYPH_MARGIN));
+        mask.appendChild(part);
+    }
     defs.append(fade, mask);
 }
 

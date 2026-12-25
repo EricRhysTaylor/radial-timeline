@@ -177,7 +177,10 @@ export async function flagSceneForPulse(view: SceneMenuHost, file: TFile): Promi
     try {
         await view.plugin.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
             if (isFlaggedForPulse(fm, mappings)) unchanged = flagged;
-            else if (!flagPulseUpdate(fm, mappings)) unchanged = t('ui.sceneContextMenu.pulseUpdateHoldsWords');
+            else {
+                const result = flagPulseUpdate(fm, mappings);
+                if (result !== 'flagged') unchanged = t(result === 'words' ? 'ui.sceneContextMenu.pulseUpdateHoldsWords' : 'ui.sceneContextMenu.pulseUpdateIsMapped');
+            }
             // Thrown, so Obsidian writes nothing at all.
             if (unchanged !== undefined) throw new Error(unchanged);
         });

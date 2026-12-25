@@ -63,6 +63,7 @@ async function run(fields: Fields, mappings: Record<string, string> = MAPPINGS):
 }
 
 const FLAGGED = 'Flagged 1 for triplet pulse.';
+const IS_MAPPED = 'Pulse Update is mapped to another property, so the scene wasn’t flagged.';
 const HOLDS_WORDS = 'Pulse Update in this scene holds your own words, so the scene wasn’t flagged.';
 
 /** Flag Triplet Pulse in the scene menu: the note after it, whether it was written, and what the author is told. */
@@ -216,16 +217,39 @@ describe.each<[string, Record<string, string>]>([
     });
 
     it('a run still stamps the names that are left, and clears their flags', async () => {
-        for (const [what, before] of TABLE) {
+        for (const [what, before] of [['nothing', {}] as [string, Fields], ...TABLE]) {
             const after = await run({ ...before }, mappings);
             const pulse = Object.entries(update(after)).filter(([key, value]) => !elsewhere.has(compact(key)) && value !== WORDS);
-            const had = Object.entries(before).some(([key, value]) => !elsewhere.has(compact(key)) && (key !== 'Progress' || mappings.Progress === 'Pulse Update') && value !== WORDS);
             if (mappings.Progress === 'Pulse Update' && mappings['Pulse Update']) {
-                expect(pulse.length, what).toBe(had ? 1 : 0);
-                if (had) expect(isPulseStamp(pulse[0][1]), what).toBe(true);
+                // Progress is the name the author chose: it is used, and added when the note lacks it.
+                if (before.Progress !== WORDS) expect(pulse.map(([key]) => key), what).toEqual(['Progress']);
+                for (const [, value] of pulse) expect(isPulseStamp(value), what).toBe(true);
             }
         }
     });
+});
+
+it.each([[{ progress: 'Status', Progress: 'Pulse Update' }], [{ Progress: 'Pulse Update', progress: 'Status' }], [{ 'pulse update': 'Status', 'Pulse Update': 'Pulse Update' }], [{ 'review-update': 'Due', 'Review Update': 'Pulse Update' }]] as Array<[Record<string, string>]>)('a name mapped to Pulse Update and to another field is neither a flag nor written: %j', async mappings => {
+    const reads = (fields: Fields) => normalizeBooleanValue(getPulseUpdateFlag(normalizeFrontmatterKeys(fields, mappings)));
+    for (const name of Object.keys(mappings)) {
+        const before = { [name]: 'Yes', Synopsis: 'Mine' };
+        expect(reads(before), name).toBe(false);
+        // Saved, read again and run again.
+        const once = read(note(await run({ ...before }, mappings)));
+        expect(once, name).toMatchObject(before);
+        expect(reads(once), name).toBe(false);
+        expect(read(note(await run({ ...once }, mappings))), name).toMatchObject(before);
+    }
+});
+
+it('says why a scene can\'t be flagged: the author\'s words, or their mapping', async () => {
+    const elsewhere = { 'Pulse Update': 'Status' };
+    for (const before of [{}, { 'Pulse Update': 'Draft' }, { 'Review Update': WORDS }]) {
+        expect(await flag(before, elsewhere)).toMatchObject({ after: before, written: false, told: [IS_MAPPED] });
+    }
+    const another = { 'Pulse Update': 'Status', Progress: 'Pulse Update' };
+    expect(await flag({ 'Pulse Update': 'Draft' }, another)).toMatchObject({ after: { 'Pulse Update': 'Draft', Progress: 'Yes' }, written: true, told: [FLAGGED] });
+    expect(await flag({ Progress: WORDS }, another)).toMatchObject({ after: { Progress: WORDS }, written: false, told: [HOLDS_WORDS] });
 });
 
 it('a spelling the author mapped is never respelled, and a rename never lands on a name they mapped', async () => {

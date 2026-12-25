@@ -52,14 +52,22 @@ export function pulseUpdateKeysIn(fm: Record<string, unknown>, mappings?: Record
         && (mappedTargetOf(key, mappings) !== undefined || PULSE_UPDATE_NAMES.has(compact(key))));
 }
 
+const LOCAL_MODEL = 'Local model ';
+
 /** How a run writes the date in a stamp, in the language of the author's computer. */
 const STAMP_DATE: Intl.DateTimeFormatOptions = {
     year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true
 };
 
-/** The stamp a finished run leaves in Pulse Update: "<date and time> by <model>". */
+/**
+ * The stamp a finished run leaves in Pulse Update: "<date and time> by <model>".
+ * A local model's ID can hold spaces. They are written as no-break spaces, so
+ * words the author adds after the ID can be told from it.
+ */
 export function pulseStamp(at: Date, attribution: string | null, locale?: string): string {
-    return `${at.toLocaleString(locale, STAMP_DATE)} by ${attribution || 'Unknown Model'}`;
+    const said = attribution || 'Unknown Model';
+    const model = said.startsWith(LOCAL_MODEL) ? LOCAL_MODEL + said.slice(LOCAL_MODEL.length).trim().replace(/\s/g, '\u00a0') : said;
+    return `${at.toLocaleString(locale, STAMP_DATE)} by ${model}`;
 }
 
 /**
@@ -106,22 +114,50 @@ const MODEL_NAME = `(?:Claude (?:${CLAUDE_NAMES}) ${VERSION}|Claude \\d(?:[ .]\\
     + '(?: \\((?:snapshot|via latest|via alias|Latest|[A-Z][a-z]{2} \\d{4} build|\\d{4}-\\d{2}-\\d{2})\\))?';
 
 /** Parts of a model's ID after its family: versions, sizes, dates, quantisations and the words makers use. */
-const ID_PART = '(?:\\d+(?:\\.\\d+)*[bkmno]?|[evr]\\d+(?:\\.\\d+)*b?|a\\d+b|\\d+x\\d+b|i?q\\d+(?:_[a-z\\d]+)*|fp16|bf16|\\d+bit|'
-    + 'opus|sonnet|haiku|fable|instant|instruct|it|chat|text|base|coder|code|codex|math|vision|vl|omni|audio|thinking|reasoning|reasoner|distill|preview|experimental|exp|latest|'
-    + 'pro|plus|max|mini|nano|micro|tiny|small|medium|large|xl|ultra|turbo|flash|lite|air|next|nemo|scout|maverick|oss|qat|awq|gptq|gguf|mlx)';
+const ID_PART = new RegExp('[-_:.]?(?:\\d+x\\d+b|\\d+bit|\\d+(?:\\.\\d+)*(?:[bkmno](?![a-z]))?|a\\d+b|[evr]\\d+(?:\\.\\d+)*(?:b(?![a-z]))?|i?q\\d+(?:_[a-z\\d]+)*|fp16|bf16|'
+    + 'opus|sonnet|haiku|fable|instant|instruct|it|chat|text|base|coder|codex|code|math|vision|vl|omni|audio|thinking|reasoning|reasoner|distill|preview|experimental|exp|latest|'
+    + 'pro|plus|max|mini|nano|micro|tiny|small|medium|large|xl|ultra|turbo|flash|lite|air|next|nemo|scout|maverick|oss|qat|awq|gptq|gguf|mlx)', 'iy');
 const ID_FAMILIES = 'claude|chatgpt|gpt|gemini|gemma|llama|codellama|tinyllama|mistral|mixtral|ministral|magistral|codestral|devstral|qwen|qwq|phi|deepseek|command-r|granite|falcon|vicuna|hermes|nous-hermes|openhermes|dolphin|solar|zephyr|aya|olmo|smollm|glm|kimi|nemotron';
 const ID_OWNERS = 'models|anthropic|openai|google|meta|meta-llama|mistralai|qwen|microsoft|deepseek|deepseek-ai|nousresearch|lmstudio-community|mlx-community|bartowski|unsloth|ibm|ibm-granite|nvidia|allenai|moonshotai|zai-org|cohere|huggingfacetb';
-/** "claude-sonnet-4-5-20250929", "gpt-4o-mini", "models/gemini-2.5-pro", "qwen2.5:14b-instruct-q4_K_M". Nothing else may follow, so an email address is no ID. */
-const MODEL_ID = new RegExp(`^(?:(?:${ID_OWNERS})/)?(?=.*(?:\\d|latest))(?:${ID_FAMILIES})(?:[-_:.]?${ID_PART})+$`, 'i');
+const ID_START = new RegExp(`^(?:(?:${ID_OWNERS})/)?(?:${ID_FAMILIES})`, 'i');
+
+/**
+ * "claude-sonnet-4-5-20250929", "gpt-4o-mini", "models/gemini-2.5-pro", "qwen2.5:14b-instruct-q4_K_M".
+ * Nothing else may follow, so an email address is no ID. Read part by part and
+ * never back, so a long value takes no longer than its length.
+ */
+function isModelId(id: string): boolean {
+    const start = ID_START.exec(id)?.[0].length;
+    if (start === undefined || start === id.length || !/\d|latest/i.test(id)) return false;
+    ID_PART.lastIndex = start;
+    while (ID_PART.lastIndex < id.length) if (!ID_PART.test(id)) return false;
+    return true;
+}
+
+const MODEL_FILE = /\.(?:gguf|ggml|safetensors|bin|mlx)$/i;
+const FILE_THEN_WORDS = /\.(?:gguf|ggml|safetensors|bin|mlx) /i;
+const PATH_START = /^(?:~?[\\/]|\.{1,2}[\\/]|[a-z]:[\\/]|file:\/)/i;
+
+/**
+ * A local model's ID after "Local model ". A run writes no plain space in one
+ * (pulseStamp). Before, it did: then only a path or name that ends as a model
+ * does is one, because other words after a space may be the author's.
+ */
+function isLocalModelId(id: string): boolean {
+    const isPath = PATH_START.test(id);
+    if (!/[ \t\r\n]/.test(id)) return isPath || /^[^@]+(?:@[\w-]+)?$/.test(id);
+    if (/[\t\r\n]| [\\/]|[\\/] /.test(id) || FILE_THEN_WORDS.test(id)) return false;
+    const last = id.slice(Math.max(id.lastIndexOf('/'), id.lastIndexOf('\\')) + 1);
+    if (MODEL_FILE.test(last)) return isPath || !id.includes('@');
+    return isModelId((isPath ? last : id).replace(/ /g, '-'));
+}
 
 const STAMP_MODELS = [
     /^Unknown Model$/,
-    // Now: a server on the author's computer, or a provider's model and "API".
-    /^Local model [^\s@]+(?:@[\w-]+)?$/,
+    // Now: a provider's model and "API". A server on the author's computer: isLocalModelId.
     new RegExp(`^${MODEL_NAME} API$`),
     // Before: the model's name, or its ID as the provider or the local server gives it.
     new RegExp(`^${MODEL_NAME}$`),
-    MODEL_ID,
     /^o\d(?:-(?:mini|pro|preview|high|medium|low))*(?:-\d{4}-\d{2}-\d{2})?$/,
     /^local-model$/,
     // The AI jobs beta (2026-09 to 2026-12): the app's name for itself and its model.
@@ -132,7 +168,8 @@ const CURRENT_MODELS = new Set(BUILTIN_MODELS.map(model => `${model.label} API`)
 
 /** Whether the part after "by" is a model as some version of the plugin has written it. A person's name is not. */
 function isStampModel(model: string): boolean {
-    return CURRENT_MODELS.has(model) || STAMP_MODELS.some(pattern => pattern.test(model));
+    if (model.startsWith(LOCAL_MODEL)) return isLocalModelId(model.slice(LOCAL_MODEL.length));
+    return CURRENT_MODELS.has(model) || isModelId(model) || STAMP_MODELS.some(pattern => pattern.test(model));
 }
 
 /**
@@ -183,30 +220,37 @@ export function pulseUpdateKeyOf(fm: Record<string, unknown>, candidates: string
 }
 
 /**
- * Where a run's stamp goes, or undefined when nothing is free, and the
- * properties that hold a flag, a stamp or nothing.
+ * Where a run's stamp goes, or why nothing is free for it, and the properties
+ * that hold a flag, a stamp or nothing.
  *
  * It goes in the property the author mapped to Pulse Update, if the
  * note has it, so they can flag the scene there again; else in Pulse Update;
  * else in an older name, where that is all there is. When Pulse Update itself
  * holds words, there is nowhere for the stamp and it is left out. When the
  * author mapped the name Pulse Update to another field, it is not written: the
- * stamp goes in an older name the note has, or is left out.
+ * stamp goes in the name they mapped to Pulse Update, added if the note lacks
+ * it; else in an older name the note has; else it is left out.
  */
-function stampTarget(fm: Record<string, unknown>, mappings?: Record<string, string>): { target?: string; owned: string[] } {
+function stampTarget(fm: Record<string, unknown>, mappings?: Record<string, string>): { target?: string; held?: 'words' | 'mapping'; owned: string[] } {
     const keys = pulseUpdateKeysIn(fm, mappings);
     const owned = keys.filter(key => isPulseFlagOrStamp(fm[key]));
-    const mappedNames = new Set(Object.entries(mappings ?? {}).filter(([, name]) => name === 'Pulse Update').map(([name]) => compact(name))); // SAFE: no field mappings means no mapped property
-    const mapped = owned.filter(key => mappedNames.has(compact(key)));
-    let target = pulseUpdateKeyOf(fm, mapped) ?? owned.find(key => key === 'Pulse Update');
-    if (!target && isMappedElsewhere('Pulse Update', 'Pulse Update', mappings)) {
-        target = pulseUpdateKeyOf(fm, owned);
-    } else if (!target && !pulseUpdateHoldsWords(fm)) {
-        target = owned.find(key => key.toLowerCase() === 'pulse update')
-            ?? (owned.length < keys.length ? undefined : pulseUpdateKeyOf(fm, owned))
-            ?? 'Pulse Update';
+    const mappedNames = Object.entries(mappings ?? {}) // SAFE: no field mappings means no mapped property
+        .filter(([name, field]) => field === 'Pulse Update' && !isMappedElsewhere(name, field, mappings)).map(([name]) => name);
+    const isMapped = (key: string) => mappedNames.some(name => compact(name) === compact(key));
+    const target = pulseUpdateKeyOf(fm, owned.filter(isMapped)) ?? owned.find(key => key === 'Pulse Update');
+    if (target) return { target, owned };
+    if (isMappedElsewhere('Pulse Update', 'Pulse Update', mappings)) {
+        const mappedHoldsWords = keys.some(isMapped);
+        const free = (mappedHoldsWords ? undefined : mappedNames[0]) ?? pulseUpdateKeyOf(fm, owned);
+        return free ? { target: free, owned } : { held: mappedHoldsWords ? 'words' : 'mapping', owned };
     }
-    return { target, owned };
+    if (pulseUpdateHoldsWords(fm)) return { held: 'words', owned };
+    return {
+        target: owned.find(key => key.toLowerCase() === 'pulse update')
+            ?? (owned.length < keys.length ? undefined : pulseUpdateKeyOf(fm, owned))
+            ?? 'Pulse Update',
+        owned
+    };
 }
 
 /**
@@ -220,9 +264,10 @@ export function stampPulseUpdate(fm: Record<string, unknown>, stamp: string, map
     if (target) fm[target] = stamp;
 }
 
-/** Flag a scene for Pulse, in the property a run would stamp. False, with nothing changed, when none is free. */
-export function flagPulseUpdate(fm: Record<string, unknown>, mappings?: Record<string, string>): boolean {
-    const { target } = stampTarget(fm, mappings);
-    if (target) fm[target] = 'Yes';
-    return target !== undefined;
+/** Flag a scene for Pulse, in the property a run would stamp. When none is free nothing is changed, and it says why: the author's words, or their mapping. */
+export function flagPulseUpdate(fm: Record<string, unknown>, mappings?: Record<string, string>): 'flagged' | 'words' | 'mapping' {
+    const { target, held } = stampTarget(fm, mappings);
+    if (!target) return held ?? 'words';
+    fm[target] = 'Yes';
+    return 'flagged';
 }

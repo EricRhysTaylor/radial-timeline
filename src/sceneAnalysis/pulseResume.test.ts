@@ -159,7 +159,8 @@ const MODELS = [
     'Claude Opus 5.6 API', 'GPT-6.2 Astra API', 'GPT-6 (snapshot) API', 'Gemini 4 Carbon API', 'Gemini 3.1 Pro Preview (via latest) API',
     'Claude 3 5 Sonnet 20240620 API', 'Local model qwen3:80b', 'Local model muse-glimmer-1.5:30b', 'claude-sonnet-4-5-20250929', 'claude-opus-5', 'gpt-4.1', 'gpt-4o-mini',
     'o4-mini', 'gemini-2.5-pro', 'gemini-pro-latest', 'models/gemini-2.5-pro', 'llama3', 'qwen3:80b', 'qwen/qwen3-30b', 'local-model', 'Claude Sonnet 4.5',
-    'GPT-5.4 Pro (2026-03-05)', 'Claude app · Opus 5.5', 'Codex app · GPT-6.1 Sol', 'local agent', null
+    'GPT-5.4 Pro (2026-03-05)', 'Claude app · Opus 5.5', 'Codex app · GPT-6.1 Sol', 'local agent', null,
+    'Local model /Users/ana/My Models/qwen3.gguf', 'Local model /Users/ana@home/models/Qwen 3', 'Local model C:\\AI Models\\My Model', 'Local model My Favourite Model', 'Local model qwen@q4_k_m'
 ];
 
 describe('purging a scene\'s Pulse', () => {
@@ -185,6 +186,24 @@ describe('purging a scene\'s Pulse', () => {
 
     it.each(['claude-3-5-sonnet-20241022', 'claude-opus-4-5-20251101', 'claude-3-opus-latest', 'chatgpt-4o-latest', 'gpt-5.2-pro-2025-12-11', 'gemini-3-pro-preview', 'llama3.1:8b-instruct-q4_K_M', 'qwen2.5-coder:14b', 'mistral:latest', 'mlx-community/Qwen3-30B-A3B-4bit', 'gemma-3n-e4b-it', 'deepseek-r1:32b', 'gpt-oss:20b', 'phi3.5', 'command-r-plus:104b', 'o3-mini-2025-01-31', ...BUILTIN_MODELS.map(model => `${model.label} API`)])('knows the model %s', name => {
         expect(isPulseStamp(`Dec 12, 2026, 9:00 AM by ${name}`)).toBe(true);
+    });
+
+    it.each(['/Users/ana/My Models/qwen3.gguf', '~/My Models/Qwen3-30B', 'C:\\AI Models\\llama 3.gguf', 'Qwen3 30B Instruct', 'My qwen3.gguf'])('knows a local model whose ID an earlier version wrote with spaces: %s', id => {
+        expect(isPulseStamp(`Dec 12, 2026, 9:00 AM by Local model ${id}`)).toBe(true);
+    });
+
+    it.each(['qwen3:80b redo the end', 'qwen3.gguf but redo', '/Users/ana/My Models/qwen3.gguf but redo', '/Users/ana/My Models/qwen3 redo the end', '/Users/ana/qwen3.gguf see /notes/2', '/Users/ana/My\u00a0Models/qwen3.gguf but redo', 'My\u00a0Model but redo'])('leaves words the author added after a local model: %s', id => {
+        expect(isPulseStamp(`Dec 12, 2026, 9:00 AM by Local model ${id}`)).toBe(false);
+    });
+
+    it('reads a model ID of 100,000 characters at once', () => {
+        const digits = '1'.repeat(100_000);
+        const started = performance.now();
+        for (const id of [`gpt-${digits}!`, `gpt-${'1-'.repeat(50_000)}!`, `gpt-${'1.'.repeat(50_000)}!`, `qwen-q4${'_k'.repeat(50_000)}!`, `Local model ${digits}@!`, `Local model ${'a '.repeat(50_000)}`, `Local model /${'a/'.repeat(50_000)} `, `Claude Opus ${digits}!`, `GPT-5${' Pro'.repeat(25_000)}!`, `o3${'-mini'.repeat(20_000)}!`]) {
+            expect(isPulseStamp(`Dec 12, 2026, 9:00 AM by ${id}`)).toBe(false);
+        }
+        expect(isPulseStamp(`Dec 12, 2026, 9:00 AM by gpt-${digits}`)).toBe(true);
+        expect(performance.now() - started).toBeLessThan(1000);
     });
 
     it.each(['Redo by Friday', 'Rewritten by Sam in 2026', 'Read by Ana at 9:30', 'Moved 12.12.2026 by Sam', '2026-12-12 10:30 second rewrite by Sam', 'Revised 2026-12-12 10:30 by Sam', '2026-12-12 10:30 by Sam', 'Dec 12, 2026, 9:00 AM by Sam', 'Dec 12, 2026, 9:00 AM by Sam needs another rewrite', 'Dec 12, 2026, 9:00 AM by Claude', 'Dec 12, 2026, 9:00 AM by Claude Opus 5.6 needs another rewrite', 'Dec 12, 2026, 9:00 AM by GPT-5 Sam', 'Revised Dec 12, 2026, 9:00 AM by Sam', 'Dec 12, 2026, 9:00 AM, read by Sam', 'Dec 12, 2026, 9:00 AM by Claude Opus 5.6 API, redo the end', 'Dec 12, 2026, 9:00 AM by Claude Opus 5.6 API but redo'])('leaves the author\'s own words (%s)', words => {

@@ -238,13 +238,14 @@ export function findMissingTemplateKeys(
  * The canonical name of each property in a note, by its raw name. Unlike
  * canonicalizeFrontmatterKey it knows the values, so an older Pulse Update
  * name that holds the author's words keeps its own name: it is their property,
- * never renamed, merged or counted as Pulse Update.
+ * never renamed, merged or counted as Pulse Update. Nor is a name the author
+ * mapped twice, to Pulse Update and to another field.
  */
 export function canonicalNamesIn(fm: Record<string, unknown>, customMappings?: Record<string, string>): Map<string, string> {
   const keyMappings = buildFrontmatterKeyMappings(customMappings);
   return new Map(Object.keys(fm).map(key => {
     const canonical = keyMappings[key.toLowerCase().replace(/[\s_-]/g, '')] || key;
-    return [key, canonical === 'Pulse Update' && !isPulseUpdateKey(fm, key) ? key : canonical];
+    return [key, canonical === 'Pulse Update' && (!isPulseUpdateKey(fm, key) || isMappedElsewhere(key, canonical, customMappings)) ? key : canonical];
   }));
 }
 
@@ -298,10 +299,12 @@ export function findCanonicalAliasConflicts(fm: Record<string, unknown>, customM
  */
 function canonicalKeysOf(fm: Record<string, unknown>, customMappings?: Record<string, string>): Map<string, string> {
   const names = canonicalNamesIn(fm, customMappings);
-  const pulseKey = pulseUpdateKeyOf(fm, [...names.keys()].filter(key => names.get(key) === 'Pulse Update'));
+  // Mapped to Pulse Update and to another field too: it is read as neither, as nothing writes it.
+  const disputed = (key: string) => mappedTargetOf(key, customMappings) === 'Pulse Update' && isMappedElsewhere(key, 'Pulse Update', customMappings);
+  const pulseKey = pulseUpdateKeyOf(fm, [...names.keys()].filter(key => names.get(key) === 'Pulse Update' && !disputed(key)));
   const found = new Map<string, string>();
   for (const [key, canonical] of names) {
-    if (canonical === 'Pulse Update' && key !== pulseKey) continue;
+    if (disputed(key) || (canonical === 'Pulse Update' && key !== pulseKey)) continue;
     if (!found.has(canonical)) found.set(canonical, key);
   }
   return found;

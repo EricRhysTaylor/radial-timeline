@@ -184,14 +184,15 @@ export async function titleInFile(plugin: RadialTimelinePlugin, { path }: LabelC
  * author chose, by a click (`chosen`) or a request still waiting here, the old
  * Public label is no longer kept. The only place that forgets one. It stays
  * when anything differs from what the author chose, and when the book would
- * have another name without it (a link in the Title).
+ * have another name without it (a link in the Title), and when the vault is no longer
+ * connected as it was when Community answered (`stillConnected`).
  */
-export async function settleLabel(plugin: RadialTimelinePlugin, book: BookProfile, confirmed: string, chosen?: LabelChoice): Promise<void> {
+export async function settleLabel(plugin: RadialTimelinePlugin, book: BookProfile, confirmed: string, stillConnected: () => boolean, chosen?: LabelChoice): Promise<void> {
     if (!hasOldLabel(book)) return;
     const choice = chosen?.bookId === book.id ? chosen : hasTitleChange(plugin, book) ? labelChoiceNow(plugin, book) : undefined;
     if (!choice?.title || readerName(choice.title) !== confirmed || publicBookTitle({ title: book.title }, choice.title) !== confirmed) return;
     const current = await bookIfUnchanged(plugin, choice);
-    if (!current) return;
+    if (!current || !stillConnected()) return;
     delete current.publicLabel;
     await plugin.persistBookSettings();
 }

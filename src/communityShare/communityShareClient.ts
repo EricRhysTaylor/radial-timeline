@@ -1248,7 +1248,9 @@ async function syncCommunityProjectsNow(
         if (leftOut?.bookIds.size) await recordBookListSync(plugin, attemptConnectionId, 'held');
         return { ok: true, created: 0, updated: 0, projects: [] };
     }
-    if (plugin.settings.communityShare?.connection.connectionId === attemptConnectionId) {
+    // The answer is this connection's: asked again after every wait below, as the vault can be connected elsewhere meanwhile.
+    const stillConnected = () => plugin.settings.communityShare?.connection.connectionId === attemptConnectionId;
+    if (stillConnected()) {
         communityBooks.clear();
         for (const project of parsed.projects) {
             // postCommunityProjects already names books by this vault's own ids.
@@ -1256,7 +1258,8 @@ async function syncCommunityProjectsNow(
             if (parsed.description_edits_supported === true) finishDescriptionChange(plugin, bookId, edits.get(bookId));
             communityBooks.set(bookId, { connectionId: attemptConnectionId, projectId: project.id, title: project.title, visibility: project.visibility });
             const book = plugin.settings.books?.find(candidate => candidate.id === bookId);
-            if (book) await settleLabel(plugin, book, project.title, chosen);
+            if (book) await settleLabel(plugin, book, project.title, stillConnected, chosen);
+            if (!stillConnected()) return parsed;
             if (book && hasTitleChange(plugin, book) && pluginBookTitle(plugin, book) === project.title) {
                 clearTitleChange(plugin, book.id);
             }
@@ -1269,6 +1272,7 @@ async function syncCommunityProjectsNow(
         }
     }
     await recordBookListSync(plugin, attemptConnectionId, { synced: parsed, requestedAt });
+    if (!stillConnected()) return parsed;
     // Tell the author about every refused edit. De-duplicate background notices only.
     for (const refused of parsed.descriptions_refused ?? []) { // SAFE: absent on servers before 2026-12-11, which refuse none
         if (!edits.has(refused.book_key) && refusedDescriptionsShown.has(refused.book_key)) continue;

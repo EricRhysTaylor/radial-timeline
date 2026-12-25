@@ -1301,6 +1301,44 @@ describe('Community Share activation client', () => {
             expect(plugin.settings.communityShare.connection.bookListSyncError).toBeUndefined();
         });
 
+        it.each(['its note is read', 'its settings are saved'])('an answer clears and records nothing once the vault is connected elsewhere while %s', async when => {
+            const { plugin, book, state, local } = setup('The Label');
+            const others = [{ id: 'book-2', title: 'Second', sourceFolder: '' }, { id: 'book-3', title: 'Third', sourceFolder: '' }];
+            Object.assign(plugin.settings, { books: [book, ...others] });
+            const answered = vi.mocked(obsidian.requestUrl).getMockImplementation()!;
+            const disconnected = [{ book_key: 'book-3', at: '2026-12-20T10:00:00.000Z' }];
+            vi.mocked(obsidian.requestUrl).mockImplementation((async (request: { url: string }) => {
+                const response = await answered(request as never);
+                if (!request.url.endsWith('community-project-sync')) return response;
+                const body = JSON.parse(response.text) as { projects: unknown[] };
+                return { status: 200, text: JSON.stringify({ ...body, projects: [...body.projects, { id: 'p-2', book_key: 'book-2', title: 'Second', visibility: 'private' }], disconnected }) };
+            }) as never);
+            // The other account has requests of its own waiting for the same books.
+            const connectElsewhere = () => {
+                const { connection } = plugin.settings.communityShare;
+                plugin.settings.communityShare.connection = { ...connection, connectionId: `${connection.connectionId}-b`, profileId: 'profile-2' };
+                for (const other of others) requestTitleChange(plugin as never, other as never, other.title);
+            };
+            const { vault } = plugin.app as unknown as ReturnType<typeof bookDetailsVault>;
+            const read = vault.read;
+            let answeredYet = false;
+            const post = vi.mocked(obsidian.requestUrl).getMockImplementation()!;
+            vi.mocked(obsidian.requestUrl).mockImplementation((async (request: { url: string }) => {
+                const response = await post(request as never);
+                if (request.url.endsWith('community-project-sync')) answeredYet = true;
+                return response;
+            }) as never);
+            if (when === 'its note is read') vault.read = async file => { if (answeredYet) { answeredYet = false; connectElsewhere(); } return read(file); };
+            else Object.assign(plugin, { persistBookSettings: vi.fn(async () => { connectElsewhere(); }) });
+            await sendPublicTitle(plugin as never, 'book-1', 'The Title', SEEN);
+            expect(state.shown).toBe('The Title');
+            // The label goes only when it was still this account's answer.
+            expect(book.publicLabel).toBe(when === 'its note is read' ? 'The Label' : undefined);
+            for (const other of others) expect(local.get(`rt.community-share.title-edit:profile-2:${other.id}`)).toBe(other.title);
+            expect(plugin.settings.communityShare.connection.bookListSyncedAt).toBeUndefined();
+            expect(communityBookFor(plugin as never, 'book-2')).toBeUndefined();
+        });
+
         it('Use as Title sends nothing when the vault was connected elsewhere after the click', async () => {
             const its = setup('The Label');
             its.titles['Books/One'] = 'The Label';

@@ -512,7 +512,7 @@ export function previewReorder(
     if (!cache?.frontmatter) return null;
 
     const before = Object.keys(cache.frontmatter as Record<string, unknown>).filter(k => k !== 'position');
-    const plan = planReorder(before, cache.frontmatter as Record<string, unknown>, canonicalOrder, isDynamic, mappings);
+    const plan = planReorder(before, cache.frontmatter, canonicalOrder, isDynamic, mappings);
     if (!plan.changed) return null;
     return { before, after: plan.keys.map(key => plan.renames.get(key) ?? key) };
 }

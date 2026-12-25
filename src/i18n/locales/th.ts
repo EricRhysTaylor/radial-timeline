@@ -401,7 +401,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "resetModal": {
                 "badge": "คำเตือน",
                 "title": "รีเซ็ตคุณสมบัติบีท",
-                "subtitle": "การรีเซ็ตจะลบคุณสมบัติบีทที่กำหนดเอง ไอคอน Lucide และคืนค่าเริ่มต้น",
                 "confirmText": "คุณแน่ใจหรือไม่ว่าต้องการรีเซ็ต? การกระทำนี้ไม่สามารถยกเลิกได้",
                 "resetText": "รีเซ็ตเป็นค่าเริ่มต้น"
             },
@@ -1261,7 +1260,6 @@ export const th: DeepPartial<TranslationKeys> = {
         done: 'เสร็จสิ้น',
     },
     "notices": {
-        "aiTurnedOff": "คุณสมบัติ AI ถูกปิด เปิด \"เปิดใช้งานคุณสมบัติ AI LLM\" ในการตั้งค่า → AI เพื่อใช้สิ่งนี้",
         "retiredPinSwapped": "โมเดล AI ที่ตรึงไว้ของคุณ \"{{from}}\" ได้เลิกใช้แล้ว Radial Timelineเปลี่ยนพินเป็นตัวตาย {{to}}"
     },
     "manuscriptModal": {
@@ -5137,7 +5135,6 @@ export const th: DeepPartial<TranslationKeys> = {
             setupNoScenesDetail: 'ตรวจสอบโฟลเดอร์ของหนังสือที่ใช้อยู่และพร็อพเพอร์ตี Class ในโน้ตฉาก',
             setupOpenMaterialRules: 'เปิดกฎของเนื้อหา',
             setupAiOffTitle: 'ฟีเจอร์ AI ถูกปิดอยู่',
-            setupAiOffDetail: 'เปิดใช้ฟีเจอร์ AI LLM แล้วเลือกโมเดลที่ต้องการให้ Inquiry ใช้',
             setupEngineTitle: 'เชื่อมต่อโมเดล AI',
             titleBarScope: 'ขอบเขต Inquiry · {{scope}}',
             titleBarBookShort: 'หนังสือ {{book}}',
@@ -7234,7 +7231,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "migrationCompleteNotice": "การย้ายถิ่นเสร็จสมบูรณ์ การแจ้งเตือนถูกยกเลิก",
             "resetModalBadge": "คุณสมบัติของฉาก",
             "resetModalTitle": "รีเซ็ตคุณสมบัติขั้นสูง",
-            "resetModalSubtitle": "การรีเซ็ตจะลบคุณสมบัติขั้นสูงที่เปลี่ยนชื่อและกำหนดเอง ล้างไอคอนโฮเวอร์ และกู้คืนคุณสมบัติขั้นสูงในตัว",
             "resetModalWarning": "นี้ไม่สามารถยกเลิกได้",
             "resetButton": "รีเซ็ตเป็นค่าเริ่มต้น"
         },

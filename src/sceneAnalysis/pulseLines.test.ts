@@ -1,3 +1,4 @@
+import { LOCAL_LLM_REVIEW_WARNING } from './safeWritePolicy';
 import { describe, expect, it } from 'vitest';
 import { formatFindingLine, formatGradeLine, formatPulseLines, readFindingLine, readGradeLine, readSavedGrade } from './pulseLines';
 import { extractSceneNumberLabel } from './data';
@@ -88,7 +89,7 @@ describe('Pulse lines saved in a scene note', () => {
     });
 
     it('purges Pulse Review Warning fields alongside Pulse analysis', () => {
-        const fm: Record<string, unknown> = { 'Pulse Review Warning': 'Check JSON', Title: 'Keep' };
+        const fm: Record<string, unknown> = { 'Pulse Review Warning': LOCAL_LLM_REVIEW_WARNING, Title: 'Keep' };
         expect(purgePulseFields(fm)).toBe(true);
         expect(fm).toEqual({ Title: 'Keep' });
     });
@@ -147,10 +148,21 @@ describe('Pulse lines read back as they were written', () => {
     });
 
     it('keeps a comment that ends in " ?", as French writes a question', () => {
-        expect(readFindingLine('Le secret / Pourquoi le cacher ?')).toEqual({ label: 'Le secret', sign: null, comment: 'Pourquoi le cacher ?' });
         expect(readFindingLine('Le secret + / Pourquoi le cacher ?')).toEqual({ label: 'Le secret', sign: '+', comment: 'Pourquoi le cacher ?' });
         // With no comment on the line, the question mark is the sign.
         expect(readFindingLine('Implant mystery ?')).toEqual({ label: 'Implant mystery', sign: '?', comment: '' });
+    });
+
+    it('reads a line that 9.3.0 saved for a title with a slash, a "?" sign and no comment', () => {
+        // Every version up to 9.3.0 wrote { title: 'Cause / Effect', sign: '?', comment: '' } as this line.
+        expect(readFindingLine('Cause / Effect ?')).toEqual({ label: 'Cause / Effect', sign: '?', comment: '' });
+        expect(readFindingLine('13 Pourquoi / comment ? ?')).toEqual({ label: '13 Pourquoi / comment ?', sign: '?', comment: '' });
+        // The plugin always writes a sign before a comment. A line typed by hand without one reads as the same shape.
+        expect(readFindingLine('Le secret / Pourquoi le cacher ?')).toEqual({ label: 'Le secret / Pourquoi le cacher', sign: '?', comment: '' });
+    });
+
+    it('writes a title with a slash, a "?" sign and no comment as 9.3.0 did', () => {
+        expect(formatFindingLine(null, { title: 'Cause / Effect', sign: '?', comment: '' })).toBe('Cause / Effect ?');
     });
 
     it('reads a minus sign typed as "−" as "-"', () => {

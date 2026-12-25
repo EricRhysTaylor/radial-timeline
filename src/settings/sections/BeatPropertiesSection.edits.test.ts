@@ -236,6 +236,26 @@ describe('Story beats Design tab', () => {
     });
 });
 
+describe('Beat properties', () => {
+    beforeEach(() => vi.mocked(confirmPropertyReset).mockReset());
+
+    it.each([true, false])('keeps Chapter\'s hover choice (%s) on Reset, says so, and drops the custom properties with theirs', async enabled => {
+        vi.mocked(confirmPropertyReset).mockResolvedValue(true);
+        const settings = makeSettings();
+        const chapter = { key: 'Chapter', label: 'Chapter', icon: 'book-open', enabled };
+        const config = settings.books[0].beatWorkspace.tabsById['tab-a'].config as { beatYamlAdvanced: string; beatHoverMetadataFields: unknown[] };
+        config.beatYamlAdvanced = 'Mood: Dark';
+        config.beatHoverMetadataFields = [chapter, { key: 'Mood', label: 'Mood', icon: 'cloud', enabled: true }];
+        const view = mount(settings);
+        view.container.find('ert-prop-table__reset')[0].click();
+        await settle();
+        const after = view.settings.books[0].beatWorkspace.tabsById['tab-a'].config;
+        expect(after.beatYamlAdvanced).toBe('');
+        expect(after.beatHoverMetadataFields).toEqual([chapter]);
+        expect(vi.mocked(confirmPropertyReset).mock.calls[0][1].subtitle).toBe('Resetting will remove all custom beat properties and their hover icons, and restore the defaults. Chapter keeps its hover choice.');
+    });
+});
+
 describe('Backdrop properties', () => {
     beforeEach(() => vi.mocked(confirmPropertyReset).mockReset());
 

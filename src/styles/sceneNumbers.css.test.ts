@@ -143,6 +143,18 @@ describe('SVG indicators and scene overlays', () => {
         }
     });
 
+    it('clears the overview number rail and its offset together for references and Timetable', () => {
+        for (const state of ['rest', 'reference', 'lens', 'coloring']) {
+            const svg = wheel({ 'data-ert-density': 'overview', 'data-mode': 'chronologue', 'data-search-active': 'false' });
+            if (state === 'reference') svg.classes.push('ert-has-reference-selection');
+            if (state === 'lens' || state === 'coloring') svg.attributes['data-timetable-overlay'] = state;
+            const rail = cascadeNode('path', 'ert-density-rail');
+            const badge = { ...cascadeNode('g', 'ert-quiet-number'), attributes: { 'data-outer-ring': 'true' } };
+            expect(cascade([container, svg, rail], ['display']).won.display === 'none').toBe(state !== 'rest');
+            expect(Boolean(cascade([container, svg, badge], ['translate']).won.translate)).toBe(state === 'rest');
+        }
+    });
+
     it('distinguishes both time reference endpoints on an overview wheel', () => {
         const svg = wheel({ 'data-mode': 'chronologue' });
         svg.classes.push('ert-has-reference-selection');

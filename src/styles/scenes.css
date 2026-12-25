@@ -1324,7 +1324,7 @@ a.ert-pending-source:hover {
   pointer-events: none;
 }
 
-.radial-timeline-svg[data-ert-density="overview"]:not(.scene-hover, .ert-scene-spotlight, [data-search-active="true"], [data-shift-mode], .rt-dragging-outer, .rt-dragging-subplot) .ert-quiet-number[data-outer-ring="true"] {
+.radial-timeline-svg[data-ert-density="overview"]:not(.scene-hover, .ert-scene-spotlight, [data-search-active="true"], [data-shift-mode], .ert-has-reference-selection, [data-timetable-overlay], .rt-dragging-outer, .rt-dragging-subplot) .ert-quiet-number[data-outer-ring="true"] {
   translate: var(--ert-rail-x, 0px) var(--ert-rail-y, 0px);
 }
 
@@ -1361,7 +1361,7 @@ a.ert-pending-source:hover {
 .radial-timeline-svg[data-mode="chronologue"][data-shift-mode] .rt-query-mark,
 .radial-timeline-svg:is(.scene-hover, .ert-scene-spotlight, .ert-show-lane-names, [data-runtime-view="true"]) .ert-lane-runs,
 .ert-character-lane.rt-non-selected .ert-lane-runs,
-.radial-timeline-svg:is(.scene-hover, .ert-scene-spotlight, [data-search-active="true"], [data-shift-mode], .rt-dragging-outer, .rt-dragging-subplot) .ert-density-rail,
+.radial-timeline-svg:is(.scene-hover, .ert-scene-spotlight, [data-search-active="true"], [data-shift-mode], .ert-has-reference-selection, [data-timetable-overlay], .rt-dragging-outer, .rt-dragging-subplot) .ert-density-rail,
 .ert-quiet-mark:not(.ert-mark-missing-when),
 .radial-timeline-svg[data-ert-density]:not([data-shift-mode], [data-search-active="true"]) .ert-inner-number:not(.ert-number-in-lens) :is(.rt-number-square, .rt-number-text):not(.rt-scene-is-open, .rt-search-result, .rt-missing-when, .rt-selected, .rt-shift-active),
 .radial-timeline-svg[data-shift-mode="active"] .ert-shift-gap-hidden,

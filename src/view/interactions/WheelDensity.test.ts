@@ -72,7 +72,7 @@ describe('Resizing a mounted wheel', () => {
         }));
         const svg = {
             dataset: {}, hasAttribute: () => false, getAttribute: () => mode,
-            ownerDocument: { createElement: () => ({ getContext: () => null }) },
+            ownerDocument: { win: { createEl: () => ({ getContext: () => null }) } },
             querySelector: () => null,
             querySelectorAll: (sel: string) => sel.startsWith('.rt-scene-group') || sel === '[data-ert-detail]' ? cells : [],
         } as unknown as SVGSVGElement; // SAFE: two acts, no number or label layers
@@ -119,7 +119,7 @@ describe('Missing dates in crowded subplot rings', () => {
         });
         const svg = {
             dataset: {}, hasAttribute: () => false, getAttribute: () => mode,
-            ownerDocument: { createElement: () => ({ getContext: () => null }) },
+            ownerDocument: { win: { createEl: () => ({ getContext: () => null }) } },
             querySelector: () => null,
             querySelectorAll: (sel: string) => {
                 if (sel.startsWith('.rt-scene-group')) return cells.map(c => c.group);

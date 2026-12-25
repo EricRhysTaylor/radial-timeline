@@ -50,7 +50,7 @@ function titleArc(g: SVGGElement): number {
 function measureSections(svg: SVGSVGElement, sections: Section[]): Map<Section, number> {
     const title = svg.querySelector('.rt-scene-title');
     const style = title && svg.ownerDocument.defaultView?.getComputedStyle(title);
-    const context = svg.ownerDocument.createElement('canvas').getContext('2d');
+    const context = svg.ownerDocument.win.createEl('canvas').getContext('2d');
     if (context && style) context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
     const fallback = (parseFloat(style?.fontSize ?? '') || 19) * 0.52;
     return new Map(sections.map(section => {

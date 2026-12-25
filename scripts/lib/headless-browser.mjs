@@ -51,6 +51,25 @@ export function findBrowser() {
     return found;
 }
 
+/**
+ * Delete a killed browser's profile. Its helper processes outlive it for a
+ * moment and go on writing there, which fails a removal under way with
+ * ENOTEMPTY. Node's own retries don't look for new files, so each try here
+ * starts the removal again.
+ */
+async function removeProfile(profile, { timeoutMs = 10000 } = {}) {
+    const stopAt = Date.now() + timeoutMs;
+    for (;;) {
+        try {
+            fs.rmSync(profile, { recursive: true, force: true });
+            return;
+        } catch (error) {
+            if (error.code !== 'ENOTEMPTY' || Date.now() > stopAt) throw error;
+        }
+        await new Promise(resolve => setTimeout(resolve, 100));
+    }
+}
+
 /** Open one page. Returns { send, evaluate, close }; send is a raw DevTools call. */
 export async function openPage(url, { timeoutMs = 30000 } = {}) {
     const program = findBrowser();
@@ -128,7 +147,7 @@ export async function openPage(url, { timeoutMs = 30000 } = {}) {
     const close = async () => {
         if (!gone) child.kill('SIGKILL');
         await exited;
-        fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+        await removeProfile(profile);
     };
 
     try {

@@ -1272,9 +1272,6 @@ a.ert-pending-source:hover {
   fill: var(--background-secondary);
   stroke: var(--background-modifier-border);
 }
-.radial-timeline-svg .ert-hover-neighbor[data-ert-detail] > text {
-  stroke: none;
-}
 .radial-timeline-svg .ert-hover-bold {
   font-weight: var(--font-bold);
 }

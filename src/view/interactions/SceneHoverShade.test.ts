@@ -60,6 +60,17 @@ function wheel(mode = 'chronologue', density = 'overview', gaps = false) {
 }
 
 describe('Dense scene hover shading', () => {
+    it('clears the Working halo only on muted Progress neighbors', () => {
+        const svg = { ...cascadeNode('svg', 'radial-timeline-svg', 'ert-shaded-wheel'), attributes: { 'data-mode': 'progress' } };
+        const path = { ...cascadeNode('path', 'rt-scene-path'), attributes: { fill: 'url(#plaidWorking-1)' } };
+        const title = { ...cascadeNode('text', 'rt-scene-title'), attributes: { 'data-scene-id': 'a' }, previousSiblings: [path] };
+        const paint = (...flags: string[]) => cascade([svg, {
+            ...cascadeNode('g', 'rt-scene-group', ...flags), attributes: { 'data-ert-detail': 'overview' }
+        }, title], ['stroke', 'stroke-width']).won;
+        expect(paint().stroke).toBe('var(--rt-color-working)');
+        expect(paint('ert-hover-neighbor')).toEqual({ stroke: 'none', 'stroke-width': '0' });
+    });
+
     it('mutes character marks locally and restores their resting style on exit', () => {
         const { shade, group, lanes } = wheel('narrative');
         const fill = () => cascade([

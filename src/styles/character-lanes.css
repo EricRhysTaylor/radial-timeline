@@ -71,7 +71,7 @@
   display: none;
 }
 
-.radial-timeline-svg.ert-show-lane-names:not(.scene-hover, .ert-scene-spotlight, [data-runtime-view="true"]) .ert-character-lane-names {
+.radial-timeline-svg.ert-show-lane-names:not(.scene-hover, .ert-scene-spotlight, [data-runtime-view="true"]) .ert-character-lane-names:not(.ert-hover-hidden) {
   display: inline;
 }
 

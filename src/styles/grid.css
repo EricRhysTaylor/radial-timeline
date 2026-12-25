@@ -130,6 +130,7 @@
 }
 
 /* Lines and the band span beats. Only individual marks can be highlighted. */
+.radial-timeline-svg.gossamer-hover .ert-score-dot,
 .radial-timeline-svg.gossamer-hover :is(.rt-gossamer-line, .rt-gossamer-band),
 .radial-timeline-svg.gossamer-hover .rt-gossamer-spoke:not(.rt-gossamer-spoke-hover),
 .radial-timeline-svg.gossamer-hover :is(.rt-gossamer-beat-outline, .rt-gossamer-range-segment, .rt-gossamer-ideal-range, .rt-gossamer-dot-historical, .rt-gossamer-score-text):not(.rt-hover),

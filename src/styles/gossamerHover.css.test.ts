@@ -108,6 +108,10 @@ describe('Gossamer plot', () => {
         ]).won;
     }
 
+    it('dims crowded score dots with the other unselected scores', () => {
+        expect(paint('circle', ['ert-score-dot']).opacity).toBe('0.3');
+    });
+
     it('fades both runs and their spread without losing the historical line width', () => {
         const history = ['rt-gossamer-line', 'rt-gossamer-overlay'];
         expect(paint('path', history, false).opacity).toBe('var(--rt-gossamer-line-historical-opacity)');

@@ -15,6 +15,10 @@ Pulse analyzes each scene with its previous and next scenes, then saves grades a
 
 When AI is on, click **AI activity** in the bottom status bar. During a run, the same button shows progress. You can also run **AI activity** from the command palette. The panel keeps active jobs above your run history. When two jobs run at once, each counts only its own requests. Use **Open window** to return to a running job. **Stop** prevents further requests. Your provider may still charge for work already sent.
 
+When you choose an AI model in **Link Pulse findings**, look for **Pulse links** in the status bar. Click **AI activity** in the window to see the estimate, even after the links are saved. **Stop lookup** and the panel’s **Stop** button both stop the lookup. Closing the window also stops it. If you link passages as part of Pulse analysis, those calls count toward the Pulse run.
+
+For individual calls, look for **Pulse Passage Lookup** in `Radial Timeline/Logs/Pulse`.
+
 **Today** estimates what you’ve spent in this vault on this device. It includes individual requests as well as batches. The total survives a restart and starts over at local midnight. A reply that comes back after **Stop** still counts toward the run that sent it.
 
 Choose **7 days** or **30 days** for daily spending and request counts. Use the arrows below the bars to browse earlier dates. Each reply counts on the local day it arrives. The run appears on the day it ended with its full cost.
@@ -31,8 +35,8 @@ Pin a scene in **Scene details** to read its Pulse feedback. Click **Open passag
 
 To link a scene's findings to passages, pin the scene, click **Locate passages** above its Pulse feedback and choose how to search:
 
-*   **Local search · No extra AI call** looks for passages that share key words with each finding, on this computer.
-*   **Search with AI…** sends the scene text and findings to your AI provider. A window shows how many findings it will check before anything is sent, and says that charges may apply.
+*   **Text search · No AI** looks for passages that share key words with each finding, on this computer.
+*   Choose a model under **Passage linking** to use AI. With a cloud model, **Find passages** sends the scene text and findings to your provider. Charges may apply.
 
 A Pulse run can link passages as it goes. Choose a search under **Link findings to passages** in the run window, or **Off for this run**. Links are saved in `Radial Timeline/Pulse/Passages`. Your scene text and properties stay as you wrote them. If you rewrite a passage, its link says **This passage changed**; click **Refresh links** to find it again.
 

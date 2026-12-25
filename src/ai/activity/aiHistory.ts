@@ -9,6 +9,7 @@ import type { AiJobOutcome } from './aiActivity';
 import { emptySpend, localDay, type AiSpend } from './aiSpend';
 
 export interface HistoryRun extends AiSpend {
+    rowId?: string;
     name: string;
     model?: string;
     startedAt: number;
@@ -21,6 +22,7 @@ export interface HistoryDay extends AiSpend {
     day: string;
     requests: number;
     runs: HistoryRun[];
+    version?: string;
 }
 
 export type HistoryRange = 1 | 7 | 30;
@@ -109,6 +111,26 @@ export class AiHistory {
         }
     }
 
+    /** A previous plugin instance can still receive a reply after a reload.
+     * Reconcile before adding a delta or editing a row, including on a new day. */
+    refresh(day: string, spend?: AiSpend): void {
+        if (!this.storage || this.unavailable) return;
+        const latest = this.load(STORAGE + '.' + day) as HistoryDay | null; // SAFE: validated before use below
+        if (!latest || latest.day !== day || !validSpend(latest) || !Array.isArray(latest.runs)
+            || !Number.isSafeInteger(latest.requests) || latest.requests < 0) return;
+        const cached = this.cache.get(day);
+        if (cached && cached.version === latest.version) return;
+        const bucket = { ...latest, runs: latest.runs.filter(validRun) };
+        this.cache.set(day, bucket);
+        this.dates.add(day);
+        if (spend) {
+            spend.costUSD = bucket.costUSD;
+            spend.pricedCalls = bucket.pricedCalls;
+            spend.unknownCalls = bucket.unknownCalls;
+        }
+        this.revision++;
+    }
+
     private read(day: string): HistoryDay {
         const cached = this.cache.get(day);
         if (cached) return cached;
@@ -123,9 +145,14 @@ export class AiHistory {
 
     private write(bucket: HistoryDay): void {
         if (!this.dates.has(bucket.day)) {
+            const index = this.load(STORAGE);
+            if (Array.isArray(index)) {
+                for (const key of index) if (typeof key === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(key)) this.dates.add(key);
+            }
             this.dates.add(bucket.day);
             this.save(STORAGE, [...this.dates]);
         }
+        bucket.version = crypto.randomUUID();
         this.save(STORAGE + '.' + bucket.day, bucket);
         this.revision++;
     }
@@ -140,6 +167,8 @@ export class AiHistory {
     }
 
     finish(run: HistoryRun): void {
+        run.rowId = crypto.randomUUID();
+        this.refresh(localDay(run.endedAt));
         const bucket = this.read(localDay(run.endedAt));
         bucket.runs.unshift(run);
         this.write(bucket);
@@ -147,8 +176,12 @@ export class AiHistory {
 
     /** Late replies share the row's spend but never add a second session. */
     changed(run: HistoryRun): void {
+        this.refresh(localDay(run.endedAt));
         const bucket = this.read(localDay(run.endedAt));
-        if (bucket.runs.includes(run)) this.write(bucket);
+        const index = bucket.runs.findIndex(item => item === run || (run.rowId && item.rowId === run.rowId));
+        if (index < 0) return;
+        bucket.runs[index] = run;
+        this.write(bucket);
     }
 
     range(day: string, size: HistoryRange, offset: number): HistoryDay[] {

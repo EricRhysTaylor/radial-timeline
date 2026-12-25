@@ -1,13 +1,17 @@
-import { AiBatchGuard, type BatchFailure } from '../ai/runtime/batchGuard';
+import { AiBatchGuard, type BatchFailure, type BatchStopReason } from '../ai/runtime/batchGuard';
 import type RadialTimelinePlugin from '../main';
 
 /** Linking failures are independent of successful analysis calls between scenes. */
 export class PassageBatch {
     private readonly guard = new AiBatchGuard();
-    textOnly = false;
+    stopReason: BatchStopReason | null = null;
+
+    constructor(readonly activityJobId?: number) {}
+
+    get textOnly(): boolean { return this.stopReason !== null; }
 
     recordFailure(failure: BatchFailure): void {
-        if (this.guard.recordFailure(failure)) this.textOnly = true;
+        this.stopReason ??= this.guard.recordFailure(failure);
     }
 
     recordSuccess(): void {

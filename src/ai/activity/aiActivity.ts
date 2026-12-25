@@ -246,6 +246,7 @@ export class AiActivity {
         const key = localDay(this.now());
         if (this.day?.key !== key) this.day = { key, spend: readStoredDay(this.readStore(), key) };
         this.history.startDay(key, this.day.spend);
+        this.history.refresh(key, this.day.spend);
         return this.day;
     }
 

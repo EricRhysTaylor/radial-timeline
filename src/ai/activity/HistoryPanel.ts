@@ -4,6 +4,7 @@
  * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
  */
 
+import { getModelDisplayName } from '../../utils/modelResolver';
 import { setIcon } from 'obsidian';
 import { t } from '../../i18n';
 import { setAccessibleLabel, setTooltip } from '../../utils/domTooltip';
@@ -43,6 +44,7 @@ export class HistoryPanel {
     private focusable = new Map<HistoryRun | string, HTMLElement>();
     /** The control that had focus when the whole panel was emptied. */
     private carried?: FocusKey;
+    private carriedScroll?: number;
     private period = '';
     private controls = new Map<HistoryRange, HTMLButtonElement>();
     private body!: HTMLElement;
@@ -73,6 +75,7 @@ export class HistoryPanel {
     /** The whole panel is about to be emptied and drawn again: note which control has focus. */
     keepFocus(): void {
         this.carried = this.focused();
+        this.carriedScroll = this.list?.scrollTop;
     }
 
     private focused(): FocusKey | undefined {
@@ -98,7 +101,8 @@ export class HistoryPanel {
         this.drawn = key;
         for (const [size, button] of this.controls) button.setAttr('aria-pressed', String(size === this.size));
         const period = [day, this.size, this.offset].join('/');
-        const scroll = period === this.period ? this.list?.scrollTop : 0;
+        const scroll = period === this.period ? this.carriedScroll ?? this.list?.scrollTop : 0;
+        this.carriedScroll = undefined;
         this.period = period;
         const held = this.focused() ?? this.carried;
         this.carried = undefined;
@@ -204,7 +208,7 @@ export class HistoryPanel {
         main.createSpan({ cls: 'ert-ai-history__cost', text: amount(run) });
         const details = row.createDiv({ cls: 'ert-ai-history__details' });
         details.createSpan({ text: time });
-        if (run.model) details.createSpan({ cls: 'ert-ai-history__model', text: run.model });
+        if (run.model) details.createSpan({ cls: 'ert-ai-history__model', text: getModelDisplayName(run.model) });
         details.createSpan({ text: formatElapsed(run.endedAt - run.startedAt) });
         const status = details.createSpan({ text: t(`ui.aiActivity.outcome.${run.outcome}`) });
         status.toggleClass('is-warning', run.outcome !== 'finished');

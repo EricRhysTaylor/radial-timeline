@@ -4,7 +4,7 @@
  * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
  */
 
-import { Notice, type TFile } from 'obsidian';
+import { Notice, Scope, type TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import { t } from '../../i18n';
 import { openSetup } from '../../ui/modalSetup';
@@ -32,6 +32,7 @@ export class AiActivityStatusBar {
     private ringEl: SVGElement | null = null;
     private labelEl: HTMLElement | null = null;
     private panelEl: HTMLElement | null = null;
+    private panelScope?: Scope;
     /** The parts of each drawn job that change while it runs. */
     private jobEls = new Map<number, { elapsed: HTMLElement; line: HTMLElement; fill: HTMLElement | null }>();
     private lastLineEl: HTMLElement | null = null;
@@ -77,9 +78,6 @@ export class AiActivityStatusBar {
             if (target && (this.panelEl.contains(target) || this.chipEl?.contains(target))) return;
             this.closePanel();
         });
-        this.plugin.registerDomEvent(doc, 'keydown', (event: KeyboardEvent) => {
-            if (event.key === 'Escape' && this.panelEl) this.closePanel();
-        });
 
         this.aiEnabled = this.plugin.settings.enableAiSceneAnalysis === true;
         this.unsubscribe = this.activity.onChange(() => this.render());
@@ -117,6 +115,15 @@ export class AiActivityStatusBar {
             panel.setCssProps({ '--ert-ai-panel-bottom': `${bottom}px` });
         }
         this.panelEl = panel;
+        // Obsidian dispatches shortcuts before DOM listeners. Give the panel its
+        // own scope so Escape cannot reach the window running the lookup.
+        const scope = new Scope(this.plugin.app.scope);
+        scope.register([], 'Escape', () => {
+            this.closePanel();
+            return false;
+        });
+        this.plugin.app.keymap.pushScope(scope);
+        this.panelScope = scope;
         this.chipEl.addClass('is-open');
         this.chipEl.setAttr('aria-expanded', 'true');
         this.renderPanel();
@@ -140,6 +147,8 @@ export class AiActivityStatusBar {
             window.clearInterval(this.tickInterval);
             this.tickInterval = undefined;
         }
+        if (this.panelScope) this.plugin.app.keymap.popScope(this.panelScope);
+        this.panelScope = undefined;
         this.panelEl?.remove();
         this.panelEl = null;
         this.jobEls.clear();

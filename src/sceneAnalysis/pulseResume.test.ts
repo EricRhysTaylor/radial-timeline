@@ -209,12 +209,16 @@ describe('saving a Pulse', () => {
         const at = new Date(2026, 11, 12, 9, 0, 30);
         const before = (pulseUpdated = at) => ({ aiUpdateTimestamps: { 'Book/1.md': { pulseUpdated: pulseUpdated.toISOString() } }, pulseStamps: undefined as string[] | undefined });
 
-        it.each(['en-US', 'de', 'ja', 'ar-EG'])('is the plugin\'s when a run wrote at its date and minute (%s)', locale => {
-            const stamp = pulseStamp(at, 'Local model my-novel-model', locale);
+        it.each(['en-US', 'de', 'ja', 'ar-EG'])('leaves unknown model text alone even in the minute of a run (%s)', locale => {
             readStampsFrom(() => before());
-            expect(isPulseStamp(stamp)).toBe(true);
-            readStampsFrom(() => before(new Date(2026, 11, 12, 9, 1, 0)));
-            expect(isPulseStamp(stamp)).toBe(false);
+            for (const suffix of ['', '-redo', '_check', '@draft']) {
+                const value = pulseStamp(at, `Local model my-novel-model${suffix}`, locale);
+                const fields = { 'Pulse Update': value };
+                expect(isPulseStamp(value)).toBe(false);
+                expect(flagPulseUpdate(fields)).toBe('words');
+                purgePulseFields(fields);
+                expect(fields['Pulse Update']).toBe(value);
+            }
         });
 
         it.each(['my-novel-model redo the end', 'my-novel-model, redo', 'my-novel-model\u2014redo'])('is the author\'s with words after it: %s', model => {
@@ -224,10 +228,10 @@ describe('saving a Pulse', () => {
         });
 
         const PATHS = ['/Users/ana/My Models/qwen3.gguf', '~/My Models/qwen3 8b.Q4_K_M.gguf', 'C:\\Models\\My qwen3.gguf', 'd:/models/llama.bin', '/m/Qwen3.gguf/model-00001-of-00002.safetensors'];
-        it.each(PATHS)('may name the model by its file: %s', path => {
+        it.each(PATHS)('leaves unsaved model paths alone: %s', path => {
             const stamp = pulseStamp(at, `Local model ${path}`);
             readStampsFrom(() => ({ ...before(), ...ANOTHER_MODEL }));
-            expect(isPulseStamp(stamp)).toBe(true);
+            expect(isPulseStamp(stamp)).toBe(false);
             for (const added of [' redo', ', redo', ' redo.gguf', '-redo', '\nredo']) expect(isPulseStamp(`${stamp}${added}`), added).toBe(false);
             readStampsFrom(() => ({ ...before(new Date(2026, 11, 12, 9, 1, 0)), ...ANOTHER_MODEL }));
             expect(isPulseStamp(stamp)).toBe(false);
@@ -245,28 +249,16 @@ describe('saving a Pulse', () => {
             expect(isPulseStamp(`${stamp}-redo`)).toBe(false);
         });
 
-        it('is replaced by a run, and its text kept for a copy', async () => {
-            const stamp = pulseStamp(at, 'Local model my-novel-model');
+        it('keeps the old value during analysis and does not register it as a generated stamp', async () => {
+            const stamp = pulseStamp(at, 'Local model my-novel-model-redo');
             const frontmatter: Record<string, unknown> = { 'Pulse Update': stamp };
             const { plugin, file } = setup(frontmatter);
             plugin.settings.aiUpdateTimestamps = { [file.path]: { pulseUpdated: at.toISOString() } };
             await updateSceneAnalysis({} as Vault, file, lines, plugin, 'Claude Opus 5.6 API');
-            expect(plugin.settings.pulseStamps).toEqual([stamp, frontmatter['Pulse Update']]);
-            expect(isPulseStamp(stamp)).toBe(true);
+            expect(frontmatter['Pulse Update']).toBe(stamp);
+            expect(plugin.settings.pulseStamps ?? []).not.toContain(stamp);
+            expect(isPulseStamp(stamp)).toBe(false);
         });
-    });
-
-    it('formats each run\'s time once per language, however many scenes are checked', () => {
-        const runs = Object.fromEntries(Array.from({ length: 1000 }, (_v, i) => [`${i}.md`, { pulseUpdated: new Date(2026, 11, 12, 9, i).toISOString() }]));
-        readStampsFrom(() => ({ aiUpdateTimestamps: runs }));
-        const format = vi.spyOn(Date.prototype, 'toLocaleString');
-        const check = () => { for (let i = 0; i < 100; i++) expect(isPulseStamp(`Dec 12, 2025, 9:00 AM by Local model my-model-${i}`)).toBe(false); };
-        check();
-        expect(format).toHaveBeenCalled();
-        format.mockClear();
-        check();
-        expect(format).not.toHaveBeenCalled();
-        format.mockRestore();
     });
 
     it.each(['Claude Opus 5.6 API', 'Local model my-novel-model', 'Local model qwen3.8:27b'])('keeps a stamp the author added a word to (%s)', async model => {

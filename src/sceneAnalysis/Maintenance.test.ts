@@ -159,12 +159,12 @@ describe('an analysis field whose name the author mapped', () => {
     });
 });
 
-it.each(['', ' and the original was flagged again', ' and another model ran in that minute'])('purges a scene and its copy in either order, when only the original\'s time is saved%s', async since => {
+it.each(['', ' and the original was flagged again', ' and another model ran in that minute'])('purges a scene and its copy in either order, when the exact stamps are saved%s', async since => {
     const stamp = 'Dec 12, 2026, 9:00 AM by Local model my-novel-model';
     for (const order of [['a.md', 'b.md'], ['b.md', 'a.md']]) {
         const notes: Record<string, Fields> = { 'a.md': { 'Pulse Update': since.includes('flagged') ? 'Yes' : since ? stamp.replace('my-novel', 'another') : stamp }, 'b.md': { 'Pulse Update': stamp } };
         const plugin = {
-            settings: { aiUpdateTimestamps: { 'a.md': { pulseUpdated: new Date(2026, 11, 12, 9, 0, 20).toISOString() } } },
+            settings: { pulseStamps: [stamp, stamp.replace('my-novel', 'another')], aiUpdateTimestamps: { 'a.md': { pulseUpdated: new Date(2026, 11, 12, 9, 0, 20).toISOString() } } },
             app: { vault: { getAbstractFileByPath: () => null, getFileByPath: () => null, createFolder: async () => undefined, create: async () => undefined, adapter: { exists: async () => true } }, metadataCache: { getFileCache: (file: TFile) => ({ frontmatter: notes[file.path] }) },
                 fileManager: { processFrontMatter: async (file: TFile, change: (fm: Fields) => void) => change(notes[file.path]) } },
         } as unknown as RadialTimelinePlugin; // SAFE: only what a purge reads

@@ -171,6 +171,22 @@ describe('Dense scene hover', () => {
         }
     });
 
+    it.each([2, 331])('keeps the endpoint scene wide beside %i when beats bookend the act', index => {
+        const items = ring(1000).slice(666);
+        items[0].isScene = items[items.length - 1].isScene = false;
+        const endpoint = index === 2 ? 1 : items.length - 2;
+        const pointer = middle(items[index]);
+        const lens = openLens(items, index, pointer, WIDTH);
+        const neighbor = lens.slices.find(s => s.index === endpoint)!;
+        expect(lens.slices).toHaveLength(5);
+        expect(width(neighbor)).toBeGreaterThanOrEqual(WIDTH * 0.53);
+        expect(hitAtOpening(lens, pointer, index)).toBe(index);
+        const next = openLens(items, endpoint, middle(neighbor), WIDTH, lens);
+        expect(at(next, middle(neighbor))).toBe(endpoint);
+        checkRing(items, lens);
+        checkRing(items, next);
+    });
+
     it.each([1, 2, 331, 332])('makes room for the endpoint beside %i without crossing the spoke', index => {
         const items = ring(1000).slice(666);
         const pointer = middle(items[index]);

@@ -165,8 +165,10 @@ export function openLens(items: LensItem[], hovered: number, pointer: number | u
     // Snapping or pinning an edge can put the pointer in a neighbor.
     // Move the focus back under it, scaling each shoulder independently.
     const ideal = start + lead * step;
-    const pinnedEdge = (slot > 0 && at < ideal && lo === 0)
-        || (slot < indices.length - 1 && at > ideal + step && hi === items.length - 1);
+    // A beat can sit between the spoke and the first or last scene. Pin
+    // the shoulder when it includes every scene on that side, even then.
+    const pinnedEdge = (slot > 0 && at < ideal && slot === left.length)
+        || (slot < indices.length - 1 && at > ideal + step && indices.length - slot - 1 === right.length);
     const leftInset = behind ? Math.min(step * 0.18, (at - start) * 0.25) : step * 0.18;
     const rightInset = ahead ? Math.min(step * 0.18, (end - at) * 0.25) : step * 0.18;
     const focus = pointer === undefined || pinnedEdge ? ideal : Math.max(start, Math.min(end - step,

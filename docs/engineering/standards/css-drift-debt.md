@@ -35,7 +35,7 @@ Gossamer keeps white scene titles on its pale wheel to emphasize beats. Other mo
 
 This pass started at `c3c63ee5e` with 430 warnings. It retired 111 and tightened the maintenance budget to 319. The chart above describes the earlier closure.
 
-The December 24 dense-timeline round raised the budget to 333, with 299 legacy rules. It adds 14 rules that quiet, hide or restyle existing renderer marks on crowded wheels, so they select existing `rt-*` SVG classes. `scenes.css` now lists nine renderer hooks that other stylesheets already used: the Shift comparison marks, the subplot ring label, Chronologue's minor ticks and the duration arcs. The table below records the December 22 snapshot.
+The December 24 dense-timeline changes keep the budget at 319 warnings, including 285 legacy rules. Shared paint rules cover the extra states on small wheels. The nine SVG classes newly used in scenes.css already belong to the renderer and are listed in scripts/audit/css-exceptions.mjs.
 
 | Warning group | Before | After | What remains |
 | --- | ---: | ---: | --- |

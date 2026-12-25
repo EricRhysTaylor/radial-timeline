@@ -8,7 +8,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Setting } from 'obsidian';
 import { bookDetailsVault } from '../../../../tests/helpers/bookDetailsVault';
-import { pluginBookTitle, hasTitleChange, nameToSend, requestBooksRename, requestTitleChange } from '../../../communityShare/bookTitle';
+import { bookIfUnchanged, pluginBookTitle, hasTitleChange, nameToSend, requestBooksRename, requestTitleChange } from '../../../communityShare/bookTitle';
 import { labelUnsettled, ownPublicName, shownName } from '../../../communityShare/publicLabel';
 import { bookPublishTitle } from '../../../publishing/activeBookNotes';
 import { labelStillReplaces, legacyLabelToOffer, mayReplaceTitle, nameSendState, publicNameLine, publishTitleSaved, renderLegacyLabelRow } from './publicName';
@@ -16,6 +16,7 @@ import { confirmWithErtModal } from '../../../modals/ErtConfirmModal';
 import { replaceBookTitle } from '../../../utils/bookMetaEditing';
 import { communityBookFor, CommunityShareError, scheduleCommunityProjectSync } from '../../../communityShare/communityShareClient';
 import { sendPublicTitle } from '../../../communityShare/bookRecognition';
+import { mergeSettings } from '../../settingsMerge';
 
 vi.mock('../../../communityShare/communityShareClient', async importOriginal => ({
     ...(await importOriginal<typeof import('../../../communityShare/communityShareClient')>()),
@@ -178,6 +179,44 @@ describe('saving a Title in Publish', () => {
 
 });
 
+describe('a labelled book whose folder goes back because another computer gave it to another book', () => {
+    const labelled = { id: 'b1', title: 'Draft 3', publicLabel: 'The Long Night', sourceFolder: 'Third' };
+    const other = { id: 'b2', title: 'Draft 4', sourceFolder: 'Book 2' };
+    const notes = { 'Book 1': 'First Title', Third: 'Third Title' };
+    const NOTE = 'Third/000 Book Details.md';
+
+    it.each([
+        ['its folder in the arriving file', [{ ...labelled, sourceFolder: 'Book 1' }], 'Book 1', undefined],
+        // With no folder it has no Title: its label, never its Books name, is what a new card gets.
+        ['no folder, as that file lacks the book', [], '', 'The Long Night'],
+    ])('%s: it keeps its label and its name on Community, and an earlier click no longer counts', async (_where, before, folder, newCard) => {
+        const theirs = { books: [...before, { ...other, sourceFolder: 'Third' }] };
+        const was = { books: [...before, other] };
+        const { books } = mergeSettings({ here: was, there: was, thereToo: was }, { books: [labelled, other] }, theirs) as { books: typeof labelled[] };
+        const book = books.find(({ id }) => id === 'b1')!;
+        expect(books.map(({ id, sourceFolder }) => [id, sourceFolder]).sort()).toEqual([['b1', folder], ['b2', 'Third']]);
+        expect(book.publicLabel).toBe('The Long Night');
+
+        const local = new Map<string, unknown>();
+        const plugin = {
+            app: { ...bookDetailsVault(notes), loadLocalStorage: (key: string) => local.get(key) ?? null, saveLocalStorage: (key: string, value: unknown) => { local.set(key, value); } },
+            settings: { books, communityShare: { connection: { connectionId: 'c-1', profileId: 'p' } } },
+        };
+        vi.mocked(communityBookFor).mockReturnValue(undefined);
+        expect(nameToSend(plugin as never, book)).toBe(newCard);
+        vi.mocked(communityBookFor).mockReturnValue({ projectId: 'p-1', title: 'Named On Community' });
+        expect(nameToSend(plugin as never, book)).toBe('Named On Community');
+        expect(nameToSend(plugin as never, books.find(({ id }) => id === 'b2')!)).toBe('Third Title');
+        // What the author clicked or asked for was the Title in the folder that is the other book's now.
+        requestTitleChange(plugin as never, book, 'Third Title');
+        expect(hasTitleChange(plugin as never, book)).toBe(false);
+        const seen = { bookId: 'b1', label: 'The Long Night', title: 'Third Title', path: NOTE, written: 'Third Title' };
+        expect(await bookIfUnchanged(plugin as never, seen)).toBeUndefined();
+        expect(labelStillReplaces(plugin as never, seen, { Class: 'BookMeta', Book: { title: 'Third Title' } }, NOTE)).toBe(false);
+        vi.mocked(communityBookFor).mockReset();
+    });
+});
+
 describe('a Title an old Public label is kept in front of', () => {
     const NOTE_PATH = 'Book 1/000 Book Details.md';
     /** What the row showed when it was drawn. */
@@ -255,8 +294,10 @@ describe('a Title an old Public label is kept in front of', () => {
         ])('Send tells the author again, before it makes a new book, when the %s is another one since', async (_what, { title = 'My Real Title', ...since }: { title?: string; connectionId?: string; label?: string; path?: string }) => {
             const asNew = () => (vi.mocked(sendPublicTitle).mock.calls.at(-1)![3] as { asNewBook?: true }).asNewBook;
             const disconnected = () => vi.mocked(sendPublicTitle).mockRejectedValueOnce(new CommunityShareError('book_disconnected', 'Disconnected.'));
+            const first = row('My Real Title').buttons.get('Send “My Real Title”')!;
             disconnected();
-            await row('My Real Title').buttons.get('Send “My Real Title”')!();
+            await first();
+            expect(nameSendState('b1')).toMatchObject({ kind: 'failed', reason: 'Disconnected.' });
             const send = row(title, since).buttons.get(`Send “${title}”`)!;
             disconnected();
             await send();

@@ -15,7 +15,7 @@
  */
 
 import { ButtonComponent, Notice, Setting, type Component, type TFile } from 'obsidian';
-import { bookPublishTitle, titleInBookDetails } from '../../../publishing/activeBookNotes';
+import { bookPublishTitle, readBookDetails } from '../../../publishing/activeBookNotes';
 import type RadialTimelinePlugin from '../../../main';
 import { requestDescriptionChange } from '../../../communityShare/bookDescription';
 import { bookWithLabel, forgetLabel, requestTitleChange, type LabelChoice } from '../../../communityShare/bookTitle';
@@ -25,6 +25,7 @@ import { communityBookPageUrl } from '../../../communityShare/communityMailbox';
 import { t } from '../../../i18n';
 import type { BookProfile } from '../../../types/settings';
 import { confirmWithErtModal } from '../../../modals/ErtConfirmModal';
+import { isPathInFolderScope } from '../../../utils/pathScope';
 import { setAccessibleLabel } from '../../../utils/domTooltip';
 import { chosenPublicName, publicBookTitle, publicNameHeld, readerName, titleBehindLabel } from '../../../utils/publicBookTitle';
 
@@ -179,12 +180,15 @@ export async function mayReplaceTitle(plugin: RadialTimelinePlugin, { title, lab
 
 /**
  * Whether the label may still go into this note: called inside the write, with
- * the file's own properties. A note made by this click has only the starter
+ * the file's own properties. It must be this book's own Book Details note, with
+ * the Title the author saw. A note made by this click has only the starter
  * Title, which is no name.
  */
 export function labelStillReplaces(plugin: RadialTimelinePlugin, seen: LabelChoice, frontmatter: Record<string, unknown>, path: string): boolean {
-    if (!bookWithLabel(plugin, seen)) return false;
-    const title = titleInBookDetails(plugin, frontmatter, path);
+    const book = bookWithLabel(plugin, seen);
+    const details = readBookDetails(plugin, frontmatter, path);
+    if (!book?.sourceFolder || !details || !isPathInFolderScope(path, book.sourceFolder)) return false;
+    const { title } = details;
     return seen.path === undefined ? !readerName(title) : path === seen.path && title === seen.title;
 }
 

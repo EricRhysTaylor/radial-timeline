@@ -1,8 +1,8 @@
 import type RadialTimelinePlugin from '../main';
-import { bookNotesRead, bookPublishTitle, getBookMetaStatus, titleInBookDetails } from '../publishing/activeBookNotes';
+import { bookNotesRead, bookPublishTitle, getBookMetaStatus, readBookDetails } from '../publishing/activeBookNotes';
 import type { BookProfile } from '../types/settings';
 import { frontmatterValues, readFrontmatterText } from '../utils/frontmatterText';
-import { chosenPublicName, hasOldLabel, publicBookTitle, readerName, titleBehindLabel } from '../utils/publicBookTitle';
+import { chosenPublicName, hasOldLabel, knownPublicName, publicBookTitle, readerName, titleBehindLabel } from '../utils/publicBookTitle';
 
 /** The public name of a book in this vault (publicBookTitle), read from its Book Details note. */
 export function pluginBookTitle(plugin: RadialTimelinePlugin, book: Pick<BookProfile, 'title' | 'publicLabel' | 'sourceFolder'>): string {
@@ -22,12 +22,35 @@ function editKey(plugin: RadialTimelinePlugin, id: string): string | undefined {
  * instead. So does an old Public label until the author clicks Use as Title:
  * it is the name readers saw, and a Books name is a private working name
  * until the author chooses it. Until Obsidian has read the book's notes, a
- * Title may still name it, and a rename to that Title may be waiting.
+ * Title may still name it, so the rename waits (askWaitingBooksRename).
  */
 export function requestBooksRename(plugin: RadialTimelinePlugin, book: BookProfile): boolean {
-    if (hasOldLabel(book) || chosenPublicName(book, bookPublishTitle(plugin, book)) || !bookNotesRead(plugin, book)) return false;
+    if (hasOldLabel(book) || chosenPublicName(book, bookPublishTitle(plugin, book))) return false;
+    if (!bookNotesRead(plugin, book)) {
+        const key = booksRenameKey(plugin, book.id);
+        if (key) plugin.app.saveLocalStorage(key, true);
+        return false;
+    }
     requestTitleChange(plugin, book);
     return true;
+}
+
+/** A rename in Books made before the notes were read: the note says only that there was one. */
+function booksRenameKey(plugin: RadialTimelinePlugin, id: string): string | undefined {
+    const profile = plugin.settings.communityShare?.connection?.profileId;
+    if (profile) return `rt.community-share.books-rename:${profile}:${id}`;
+}
+
+/**
+ * Once the notes are read, a rename that waited in Books is asked for, if the
+ * Books name is still the public name. With a Title or an old label it is
+ * dropped, and a rename to that Title that is waiting stays.
+ */
+export function askWaitingBooksRename(plugin: RadialTimelinePlugin, book: BookProfile): void {
+    const key = booksRenameKey(plugin, book.id);
+    if (!key || plugin.app.loadLocalStorage?.(key) !== true || !bookNotesRead(plugin, book)) return;
+    plugin.app.saveLocalStorage(key, null);
+    requestBooksRename(plugin, book);
 }
 
 /**
@@ -55,24 +78,15 @@ function waitingTitle(plugin: RadialTimelinePlugin, id: string): string | undefi
 export function hasTitleChange(plugin: RadialTimelinePlugin, book: BookProfile): boolean {
     const requested = waitingTitle(plugin, book.id);
     if (requested === undefined) return false;
-    if (requested === pluginBookTitle(plugin, book)) return true;
+    // Read as readers may see it: an earlier version could store a name with a link in it.
+    const name = readerName(requested);
+    if (name && name === knownPublicName(book, bookPublishTitle(plugin, book))) return true;
     if (bookNotesRead(plugin, book)) clearTitleChange(plugin, book.id);
     return false;
 }
 
-/**
- * The name to send for a book. Before Obsidian has read its notes, a book with
- * a rename waiting goes by that name: the author chose it, and the Books name
- * may be private.
- */
-export function titleToSend(plugin: RadialTimelinePlugin, book: BookProfile): string {
-    const waiting = hasOldLabel(book) || bookNotesRead(plugin, book) ? undefined : waitingTitle(plugin, book.id);
-    return waiting ?? pluginBookTitle(plugin, book);
-}
-
 export function clearTitleChange(plugin: RadialTimelinePlugin, id: string): void {
-    const key = editKey(plugin, id);
-    if (key) plugin.app.saveLocalStorage(key, null);
+    for (const key of [editKey(plugin, id), booksRenameKey(plugin, id)]) if (key) plugin.app.saveLocalStorage(key, null);
 }
 
 /** What the author saw on the row of an old Public label. Each action there carries it. */
@@ -112,12 +126,20 @@ export async function bookIfUnchanged(plugin: RadialTimelinePlugin, seen: LabelC
     if (!file) return undefined;
     try {
         const text = readFrontmatterText(await plugin.app.vault.read(file));
-        if (!text || titleInBookDetails(plugin, frontmatterValues(text), file.path) !== seen.title) return undefined;
+        const details = text && readBookDetails(plugin, frontmatterValues(text), file.path);
+        if (!details || details.title !== seen.title) return undefined;
     } catch {
         // A note that can't be read can't be shown to hold the same Title.
         return undefined;
     }
     return current();
+}
+
+const chosenLabelKey = (id: string) => `rt.community-share.label-chosen:${id}`;
+
+/** Remember which label the author chose the Title over: only that one may be forgotten without a new click. */
+export function rememberLabelChoice(plugin: RadialTimelinePlugin, seen: LabelChoice): void {
+    plugin.app.saveLocalStorage?.(chosenLabelKey(seen.bookId), seen.label);
 }
 
 /**
@@ -130,6 +152,7 @@ export async function forgetLabel(plugin: RadialTimelinePlugin, seen: LabelChoic
     const book = await bookIfUnchanged(plugin, seen);
     if (!book) return false;
     delete book.publicLabel;
+    rememberLabelChoice(plugin, seen);
     if (rename !== undefined) requestTitleChange(plugin, book, rename);
     await plugin.persistBookSettings();
     return true;
@@ -139,10 +162,14 @@ export async function forgetLabel(plugin: RadialTimelinePlugin, seen: LabelChoic
  * Forget an old Public label when the author already chose the Title over it,
  * as a Title saved in 9.0.0 or later did: Community shows the Title
  * (`shown`), or a rename to it is waiting on this computer. That rename stays.
+ * A label other than the one the author last chose the Title over stays too:
+ * it came later, so only a new click settles it.
  */
 export async function forgetLabelIfChosen(plugin: RadialTimelinePlugin, book: BookProfile, shown: string | undefined): Promise<void> {
     const title = titleBehindLabel(book, bookPublishTitle(plugin, book));
     if (!title) return;
+    const chosenOver: unknown = plugin.app.loadLocalStorage?.(chosenLabelKey(book.id));
+    if (typeof chosenOver === 'string' && chosenOver !== book.publicLabel?.trim()) return;
     const waiting = readerName(waitingTitle(plugin, book.id)) === title;
     if (!waiting && readerName(shown) !== title) return;
     await forgetLabel(plugin, labelChoiceNow(plugin, book), waiting ? title : undefined);

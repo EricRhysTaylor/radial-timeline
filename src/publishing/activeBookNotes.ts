@@ -9,7 +9,7 @@
  */
 
 import type RadialTimelinePlugin from '../main';
-import type { TFile } from 'obsidian';
+import { normalizePath, type TFile } from 'obsidian';
 import type { BookMeta } from '../types';
 import type { MatterNoteSummary } from '../utils/bookPagesResolver';
 import { getActiveBookExportContext } from '../utils/exportContext';
@@ -41,10 +41,14 @@ export function bookPublishTitle(plugin: RadialTimelinePlugin, book: { sourceFol
     return title || undefined;
 }
 
-/** The Title in a Book Details note's own properties, read as bookPublishTitle reads it from Obsidian's cache. */
-export function titleInBookDetails(plugin: RadialTimelinePlugin, frontmatter: Record<string, unknown>, path: string): string | undefined {
+/**
+ * A Book Details note's own properties, read as bookPublishTitle reads them
+ * from Obsidian's cache. Undefined when the note is not a Book Details note.
+ */
+export function readBookDetails(plugin: RadialTimelinePlugin, frontmatter: Record<string, unknown>, path: string): { title?: string } | undefined {
     const normalized = normalizeFrontmatterKeys(frontmatter, getActiveFrontmatterMappings(plugin.settings));
-    return parseBookMetaFromFrontmatter(normalized, path).title?.trim() || undefined;
+    if (normalized.Class !== 'BookMeta') return undefined;
+    return { title: parseBookMetaFromFrontmatter(normalized, path).title?.trim() || undefined };
 }
 
 /** A note in this folder that Obsidian has not read since it opened the vault, if any. */
@@ -53,10 +57,14 @@ export function unreadNoteIn(plugin: RadialTimelinePlugin, folder: string): TFil
     return vault.getMarkdownFiles().find(file => isPathInFolderScope(file.path, folder) && metadataCache.getFileCache(file) === null);
 }
 
-/** Whether Obsidian has opened the vault and read this book's notes. Before that, a missing Title proves nothing. */
+/**
+ * Whether Obsidian has opened the vault and read this book's notes. Before
+ * that, a missing Title proves nothing. A folder that isn't in the vault yet
+ * may still be on its way through Sync, so its notes are not read either.
+ */
 export function bookNotesRead(plugin: RadialTimelinePlugin, book: { sourceFolder?: string }): boolean {
     const folder = book.sourceFolder?.trim();
-    return Boolean(plugin.app.workspace?.layoutReady) && (!folder || !unreadNoteIn(plugin, folder));
+    return Boolean(plugin.app.workspace?.layoutReady) && (!folder || (plugin.app.vault.getFolderByPath(normalizePath(folder)) !== null && !unreadNoteIn(plugin, folder)));
 }
 
 /** The first `Class: BookMeta` note (by path) inside a book's source folder. */

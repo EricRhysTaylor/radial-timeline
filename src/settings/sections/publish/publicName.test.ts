@@ -258,6 +258,18 @@ describe('a Title an old Public label is kept in front of', () => {
         expect(await write(NOTE_PATH, 'My Real Title')).toEqual({ refused: true, title: 'My Real Title' });
     });
 
+    it('Use as Title writes only to this book\'s own Book Details note', () => {
+        const { plugin } = setup();
+        const noNote = { ...SEEN, title: undefined, path: undefined };
+        const may = (fm: Record<string, unknown>, path = NOTE_PATH, seen: typeof SEEN | typeof noNote = noNote) => labelStillReplaces(plugin as never, seen, fm, path);
+        expect(may({ Class: 'BookMeta', Book: { title: 'Untitled Manuscript' } })).toBe(true);
+        // A note of the author's that has the file name, but is something else.
+        expect(may({ Class: 'Scene' })).toBe(false);
+        expect(may({})).toBe(false);
+        expect(may({ Class: 'BookMeta', Book: {} }, 'Book 2/000 BookMeta.md')).toBe(false);
+        expect(may({ Class: 'Scene', Book: { title: 'My Real Title' } }, NOTE_PATH, SEEN)).toBe(false);
+    });
+
     it('is replaced by the label only after a question that names both', async () => {
         const { plugin } = setup();
         const ask = vi.mocked(confirmWithErtModal).mockReset().mockResolvedValue(false);
@@ -342,7 +354,7 @@ describe('renaming a book in Books', () => {
         requestTitleChange(plugin as never, book as never);
         plugin.app.metadataCache.getFileCache = () => null;
         expect(requestBooksRename(plugin as never, book as never)).toBe(false);
-        expect([...local.values()]).toEqual(['My Real Title']);
+        expect([...local.values()]).toEqual(['My Real Title', true]);
     });
 
     it('leaves the name to Publish when the book has a Title', () => {

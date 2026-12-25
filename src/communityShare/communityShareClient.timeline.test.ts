@@ -69,6 +69,8 @@ function harness() {
     };
     const plugin = {
         manifest: { version: '7.4.0' },
+        registerEvent: () => undefined,
+        register: () => undefined,
         app: {
             secretStorage: {
                 getSecret: (id: string) => secrets.get(id) ?? null,
@@ -78,12 +80,13 @@ function harness() {
             },
             loadLocalStorage: (key: string) => local.get(key) ?? null,
             saveLocalStorage: (key: string, data: unknown) => { local.set(key, data); },
-            workspace: { layoutReady: true },
+            workspace: { layoutReady: true, onLayoutReady: (run: () => void) => run() },
             vault: {
                 getFolderByPath: (path: string) => (vault.folders.has(path) ? { path } : null),
                 getMarkdownFiles: () => vault.files,
             },
             metadataCache: {
+                on: () => ({}),
                 getFileCache: (file: { path: string }) => (vault.unread.has(file.path) ? null : { frontmatter: {} }),
             },
         },
@@ -1095,6 +1098,7 @@ describe('Refusals say who and when', () => {
     it('turning Keep timeline updated on is the author\'s choice: that one book goes as a new book', async () => {
         const h = harness();
         h.plugin.settings.books = [h.book, { id: 'book-2', title: 'Other', sourceFolder: 'Books/Other' }] as never;
+        h.vault.folders.add('Books/Other');
         const request = respondByAction({});
         await startTimelineSharing(h.plugin as never, h.book as never);
         const sync = calls(request).find(call => call.endpoint === 'community-project-sync')!;

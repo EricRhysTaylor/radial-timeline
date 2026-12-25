@@ -48,6 +48,11 @@ export function titleBehindLabel(book: Pick<BookProfile, 'publicLabel'>, publish
     return hasOldLabel(book) && title && title !== shownName(book.publicLabel) ? title : undefined;
 }
 
+/** The book's name for readers, or undefined when it has none: an unsettled label, or only a placeholder. */
+export function knownPublicName(book: Pick<BookProfile, 'title' | 'publicLabel'>, publishTitle: string | undefined): string | undefined {
+    return chosenPublicName(book, publishTitle) ?? (publicNameHeld(book) ? undefined : readerName(book.title));
+}
+
 /**
  * A book's public name: the name the author chose (chosenPublicName), else the
  * book's name from Settings → Books. Community's book card, the shared timeline
@@ -55,5 +60,5 @@ export function titleBehindLabel(book: Pick<BookProfile, 'publicLabel'>, publish
  * for a book's public name").
  */
 export function publicBookTitle(book: Pick<BookProfile, 'title' | 'publicLabel'>, publishTitle: string | undefined): string {
-    return chosenPublicName(book, publishTitle) ?? (publicNameHeld(book) ? undefined : readerName(book.title)) ?? 'Untitled book'; // SAFE: an unnamed book needs a title to sync
+    return knownPublicName(book, publishTitle) ?? 'Untitled book'; // SAFE: an unnamed book needs a title to sync
 }

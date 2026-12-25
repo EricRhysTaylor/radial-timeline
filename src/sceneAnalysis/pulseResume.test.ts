@@ -222,12 +222,17 @@ describe('saving a Pulse', () => {
         });
     });
 
-    it('checks 1,000 scenes against 1,000 runs quickly', () => {
+    it('formats each run\'s time once per language, however many scenes are checked', () => {
         const runs = Object.fromEntries(Array.from({ length: 1000 }, (_v, i) => [`${i}.md`, { pulseUpdated: new Date(2026, 11, 12, 9, i).toISOString() }]));
         readStampsFrom(() => ({ aiUpdateTimestamps: runs }));
-        const started = performance.now();
-        for (let i = 0; i < 1000; i++) expect(isPulseStamp(`Dec 12, 2025, 9:00 AM by Local model my-model-${i}`)).toBe(false);
-        expect(performance.now() - started).toBeLessThan(3000);
+        const format = vi.spyOn(Date.prototype, 'toLocaleString');
+        const check = () => { for (let i = 0; i < 100; i++) expect(isPulseStamp(`Dec 12, 2025, 9:00 AM by Local model my-model-${i}`)).toBe(false); };
+        check();
+        expect(format).toHaveBeenCalled();
+        format.mockClear();
+        check();
+        expect(format).not.toHaveBeenCalled();
+        format.mockRestore();
     });
 
     it.each(['Claude Opus 5.6 API', 'Local model my-novel-model', 'Local model qwen3.8:27b'])('keeps a stamp the author added a word to (%s)', async model => {

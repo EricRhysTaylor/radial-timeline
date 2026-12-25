@@ -21,10 +21,6 @@
   font-size: calc(18px * var(--ert-label-scale, 1));
 }
 
-.radial-timeline-svg:not([data-mode="chronologue"]) .rt-month-label-outer {
-  opacity: 0;
-}
-
 /* First and last date labels (beginning/ending dates). The line spacing and the
    year line's shift in LayoutConstants.ts are set for this size. */
 .radial-timeline-container .rt-month-label-outer.rt-date-boundary {
@@ -141,12 +137,6 @@
   opacity: 0.7;
 }
 
-/* Chronologue uses calendar boundaries in place of acts. */
-.radial-timeline-svg[data-chronologue-mode="true"] :is(.act-border, .rt-act-label),
-.radial-timeline-svg[data-chronologue-mode="true"] .rt-month-spoke-line.rt-act-boundary {
-  display: none;
-}
-
 .rt-subplot-ring-label-text {
   fill: color-mix(in srgb, var(--rt-max-publish-stage-color) 72%, var(--ert-color-white));
   opacity: .24;
@@ -171,17 +161,21 @@
 }
 
 /* Keep ring labels out of the way while inspecting scenes or overlays. */
+.radial-timeline-svg:not([data-mode="chronologue"]) .rt-month-label-outer,
 .radial-timeline-svg:is([data-gossamer-mode="true"], .scene-hover, .ert-scene-spotlight,
     [data-shift-mode="active"], [data-shift-mode="alien"], [data-runtime-view="true"]) .rt-subplot-ring-label-text {
   opacity: 0;
 }
 
-/* Mode selector grid.
+/* Chronologue replaces acts with calendar boundaries.
+   Mode selector grid.
    The mode selector now lives in the view title bar (.ert-timeline-mode-nav); this
    in-canvas SVG grid is hidden so there is a single, unambiguous mode control.
    The grid is still rendered (its keyboard 1–4 handler and switch state ride
    along in ModeToggleController), so hiding here is fully reversible pending a
    decision to delete the SVG grid entirely. */
+.radial-timeline-svg[data-chronologue-mode="true"] :is(.act-border, .rt-act-label),
+.radial-timeline-svg[data-chronologue-mode="true"] .rt-month-spoke-line.rt-act-boundary,
 .rt-mode-selector-grid {
   display: none;
 }
@@ -197,14 +191,6 @@
   stroke: var(--text-normal);
   stroke-width: 2px;
   transition: fill 0.2s ease;
-}
-
-.rt-mode-option:hover .rt-document-bg {
-  fill: var(--interactive-accent);
-}
-
-.rt-mode-option:hover .rt-mode-acronym-text {
-  fill: var(--text-on-accent);
 }
 
 .rt-mode-option .rt-mode-acronym-text {
@@ -295,11 +281,13 @@
   transition: fill 0.2s ease;
 }
 
+.rt-mode-option:hover .rt-document-bg,
 .rt-shift-mode-button:hover .rt-shift-button-bg,
 .rt-shift-mode-active:not(.rt-alt-button) .rt-shift-button-bg {
   fill: var(--interactive-accent);
 }
 
+.rt-mode-option:hover .rt-mode-acronym-text,
 .rt-shift-mode-button:hover .rt-shift-button-text,
 .rt-shift-mode-active:not(.rt-alt-button) .rt-shift-button-text {
   fill: var(--text-on-accent);

@@ -14,14 +14,6 @@
   fill: var(--text-faint);
 }
 
-.radial-timeline-svg.ert-scene-spotlight .rt-storybeat-title.rt-selected,
-.radial-timeline-container .rt-storybeat-title:hover,
-.radial-timeline-container .rt-scene-group.beats:hover .rt-storybeat-title,
-.rt-scene-group.rt-gossamer-hover .rt-storybeat-title,
-.radial-timeline-svg[data-gossamer-mode="true"] .rt-scene-group:is(.beats, [data-item-type="Beat"]):hover .rt-storybeat-title {
-  fill: var(--rt-color-empty);
-}
-
 .radial-timeline-container .ert-chapter-marker {
   cursor: default;
   pointer-events: auto;
@@ -165,9 +157,6 @@
 }
 
 /* A plain grade has white text and a fitted border. Selection supplies its own stroke. */
-.rt-number-text:is(.rt-grade-A, .rt-grade-B, .rt-grade-C):where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected)) {
-  fill: var(--rt-color-empty);
-}
 
 .rt-number-square:is(.rt-grade-A, .rt-grade-B, .rt-grade-C):where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected, .rt-selected)) {
   stroke: var(--rt-number-grade-border);
@@ -203,6 +192,7 @@
   font-weight: bold;
 }
 
+.rt-number-text:is(.rt-grade-A, .rt-grade-B, .rt-grade-C):where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected)),
 .rt-number-text.rt-non-selected,
 .rt-number-text.rt-scene-is-open,
 .rt-number-text.rt-scene-is-open.rt-selected,
@@ -262,12 +252,6 @@
   fill: color-mix(in srgb, var(--flag-color), var(--rt-legacy-black) 25%);
 }
 
-/* Comparison modes and scene hover hide the whole flag. */
-.radial-timeline-svg:is([data-mode="progress"], [data-gossamer-mode="true"],
-    [data-shift-mode="active"], [data-shift-mode="alien"], [data-runtime-view="true"], .scene-hover) .rt-subplot-dominance-flag {
-  display: none;
-}
-
 /* A Timetable lens or coloring ([data-timetable-overlay]): the scenes it lights
    stand out and the rest of the wheel recedes, as in Chronologue's Shift mode.
    The overlay pass marks each receding element with its role
@@ -313,17 +297,9 @@ svg[data-timetable-overlay]:not([data-mode="gossamer"]) :is([data-timetable-rece
 }
 
 /* Open author queries use a bubble or, in a narrow cell, a dot. */
-.radial-timeline-svg[data-mode="chronologue"][data-shift-mode] .rt-query-mark {
-  display: none;
-}
-
 .rt-query-icon {
   color: var(--rt-legacy-black);
   overflow: visible;
-}
-
-.rt-query-icon > path:first-child, .rt-query-dot {
-  fill: var(--rt-color-empty);
 }
 
 .rt-query-dot {
@@ -1162,7 +1138,13 @@ a.ert-pending-source:hover {
 .radial-timeline-svg[data-shift-mode] .ert-scene-expansion-outline {
   display: none;
 }
-/* The hovered backdrop's name stays white on its coloured band. */
+/* Use the same light ink for highlighted titles and query symbols. */
+.radial-timeline-svg.ert-scene-spotlight .rt-storybeat-title.rt-selected,
+.radial-timeline-container .rt-storybeat-title:hover,
+.radial-timeline-container .rt-scene-group.beats:hover .rt-storybeat-title,
+.rt-scene-group.rt-gossamer-hover .rt-storybeat-title,
+.radial-timeline-svg[data-gossamer-mode="true"] .rt-scene-group:is(.beats, [data-item-type="Beat"]):hover .rt-storybeat-title,
+.rt-query-icon > path:first-child, .rt-query-dot,
 .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-scene-group[data-item-type="Backdrop"]:hover .rt-backdrop-label {
   fill: var(--rt-color-empty);
 }
@@ -1335,11 +1317,6 @@ a.ert-pending-source:hover {
   pointer-events: none;
 }
 
-.radial-timeline-svg:is(.scene-hover, .ert-scene-spotlight, .ert-show-lane-names, [data-runtime-view="true"]) .ert-lane-runs,
-.ert-character-lane.rt-non-selected .ert-lane-runs {
-  display: none;
-}
-
 .radial-timeline-svg:not(.scene-hover, .ert-scene-spotlight, .ert-show-lane-names, [data-runtime-view="true"]) .ert-character-lane:not(.rt-non-selected) .ert-lane-detail:not(:hover) {
   fill: transparent;
 }
@@ -1347,11 +1324,6 @@ a.ert-pending-source:hover {
 .ert-density-rail {
   fill: var(--background-secondary);
   pointer-events: none;
-}
-
-.radial-timeline-svg:is(.scene-hover, .ert-scene-spotlight, [data-search-active="true"], [data-shift-mode], .rt-dragging-outer, .rt-dragging-subplot) .ert-density-rail,
-.ert-quiet-mark:not(.ert-mark-missing-when) {
-  display: none;
 }
 
 .radial-timeline-svg[data-ert-density="overview"]:not(.scene-hover, .ert-scene-spotlight, [data-search-active="true"], [data-shift-mode], .rt-dragging-outer, .rt-dragging-subplot) .ert-quiet-number[data-outer-ring="true"] {
@@ -1372,10 +1344,6 @@ a.ert-pending-source:hover {
   rx: 5px;
 }
 
-.radial-timeline-svg[data-ert-density]:not([data-shift-mode], [data-search-active="true"]) .ert-inner-number:not(.ert-number-in-lens) :is(.rt-number-square, .rt-number-text):not(.rt-scene-is-open, .rt-search-result, .rt-missing-when, .rt-selected, .rt-shift-active) {
-  display: none;
-}
-
 /* Keep the major dates and exceptional durations visible in dense Shift.
    The gap symbols use their own radius, clear of the number badges. */
 .radial-timeline-svg[data-shift-mode="active"][data-ert-density="overview"] {
@@ -1389,6 +1357,15 @@ a.ert-pending-source:hover {
   stroke: none;
 }
 
+/* Hide flags, queries and secondary marks where the current view takes their place. */
+.radial-timeline-svg:is([data-mode="progress"], [data-gossamer-mode="true"],
+    [data-shift-mode="active"], [data-shift-mode="alien"], [data-runtime-view="true"], .scene-hover) .rt-subplot-dominance-flag,
+.radial-timeline-svg[data-mode="chronologue"][data-shift-mode] .rt-query-mark,
+.radial-timeline-svg:is(.scene-hover, .ert-scene-spotlight, .ert-show-lane-names, [data-runtime-view="true"]) .ert-lane-runs,
+.ert-character-lane.rt-non-selected .ert-lane-runs,
+.radial-timeline-svg:is(.scene-hover, .ert-scene-spotlight, [data-search-active="true"], [data-shift-mode], .rt-dragging-outer, .rt-dragging-subplot) .ert-density-rail,
+.ert-quiet-mark:not(.ert-mark-missing-when),
+.radial-timeline-svg[data-ert-density]:not([data-shift-mode], [data-search-active="true"]) .ert-inner-number:not(.ert-number-in-lens) :is(.rt-number-square, .rt-number-text):not(.rt-scene-is-open, .rt-search-result, .rt-missing-when, .rt-selected, .rt-shift-active),
 .radial-timeline-svg[data-shift-mode="active"] .ert-shift-gap-hidden,
 .radial-timeline-svg[data-chronologue-mode="true"][data-ert-density="overview"]:not([data-shift-mode="alien"]) .rt-chronological-tick-minor {
   display: none;

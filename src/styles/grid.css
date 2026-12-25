@@ -12,10 +12,6 @@
   pointer-events: none;
 }
 
-:is(.rt-gossamer-line, .rt-gossamer-spoke, .rt-gossamer-beat-outline) {
-  stroke: var(--rt-max-publish-stage-color);
-}
-
 :is(.rt-gossamer-line, .rt-gossamer-beat-outline) {
   fill: none;
   stroke-width: 2px;
@@ -174,6 +170,7 @@
 .theme-light .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-scene-group.rt-gossamer-hover .rt-storybeat-title {
   fill: var(--text-normal);
 }
+:is(.rt-gossamer-line, .rt-gossamer-spoke, .rt-gossamer-beat-outline),
 .theme-light .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-gossamer-beat-outline.rt-hover {
   stroke: var(--rt-max-publish-stage-color);
 }

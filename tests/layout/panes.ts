@@ -86,7 +86,7 @@ function mount(view: { containerEl: HTMLElement }, type: string): HTMLElement {
 
 // ── Timeline header ──────────────────────────────────────────────────────
 
-interface HeaderPane { name: string; community: boolean; leaf: HTMLElement; header: HTMLElement }
+interface HeaderPane { name: string; mode: string; community: boolean; leaf: HTMLElement; header: HTMLElement }
 
 /** One mode with everything it can show switched on. */
 function timelinePane(name: string, mode: string, session: Session, community: boolean): HeaderPane {
@@ -101,7 +101,7 @@ function timelinePane(name: string, mode: string, session: Session, community: b
     if (mode === 'chronologue') view.showChronologueSubNav({ hasAlt: true });
     if (mode === 'narrative') view.showNarrativeSubNav({ runtimeNoData: false });
     if (view.subplotKeyTriggerEl) view.subplotKeyTriggerEl.hidden = false;
-    return { name, community, leaf, header: view.containerEl.querySelector<HTMLElement>('.view-header')! };
+    return { name, mode, community, leaf, header: view.containerEl.querySelector<HTMLElement>('.view-header')! };
 }
 
 /** Controls an author must be able to reach at every width. One selector per control; a list means any one of them. */
@@ -126,6 +126,19 @@ const HEADER_MUST_SHOW: Record<string, string> = {
 
 const COMMUNITY_ONLY = ['Mailbox', 'Desk Lamps'];
 
+const TIMELINE_KEY = { 'Timeline key': '.ert-timeline-legend__trigger' };
+const ALIGNMENT = { 'Subplot alignment': '[data-alignment]' };
+/** What each mode adds, with everything timelinePane switches on for it. */
+const MODE_MUST_SHOW: Record<string, Record<string, string>> = {
+    progress: TIMELINE_KEY,
+    narrative: { ...TIMELINE_KEY, ...ALIGNMENT, 'Runtime': '[data-submode="runtime"]', 'Pulse heatmap': '[data-submode="heatmap"]' },
+    chronologue: {
+        ...TIMELINE_KEY, ...ALIGNMENT, 'Shift': '[data-submode="shift"]', 'Alt': '[data-submode="alt"]', 'Compressed time': '[data-submode="time"]',
+        'Home clock': '[data-submode="clock-home"]', 'Local clock': '[data-submode="clock-local"]',
+    },
+    gossamer: ALIGNMENT,
+};
+
 let headers: HeaderPane[] = [];
 
 /** One pane per mode, with or without Mailbox and Desk Lamps; the sessions differ so every width of that button is met. */
@@ -141,10 +154,11 @@ function buildHeaders(code: string, community: boolean): void {
 async function measureHeaders(width: number): Promise<Problem[]> {
     headers.forEach(pane => { pane.leaf.style.width = `${width}px`; });
     await settled();
-    return headers.flatMap(({ name, community, header }) => {
+    return headers.flatMap(({ name, mode, community, leaf, header }) => {
         const controls = visibleControls(header);
-        const mustShow = Object.entries(HEADER_MUST_SHOW).filter(([control]) => community || !COMMUNITY_ONLY.includes(control));
-        return [...missing(controls, mustShow), ...outside(controls, header, 'the header'), ...searchIconOutsideField(controls), ...overlaps(controls)]
+        const mustShow = Object.entries({ ...HEADER_MUST_SHOW, ...MODE_MUST_SHOW[mode] }).filter(([control]) => community || !COMMUNITY_ONLY.includes(control));
+        const bar = outside([{ el: header, name: 'the header' }], leaf, 'the pane', 'sides');
+        return [...missing(controls, mustShow), ...bar, ...outside(controls, header, 'the header'), ...searchIconOutsideField(controls), ...overlaps(controls)]
             .map(problem => ({ ...problem, where: `Timeline header, ${name}`, width }));
     });
 }
@@ -261,11 +275,12 @@ async function measureStudios(width: number): Promise<Problem[]> {
     }
     await settled();
     const found: Problem[] = [];
-    for (const { name, root } of studios) {
+    for (const { name, leaf, root } of studios) {
         const head = root.querySelector<HTMLElement>('.ert-studio__head')!;
         const controls = visibleControls(head);
         const problems: Problem[] = [
             ...studioColumns(root, width).map(what => ({ what })),
+            ...outside([{ el: root, name: 'Writing Studio' }], leaf, 'the pane', 'sides'),
             ...missing(controls, Object.entries(STUDIO_MUST_SHOW)),
             ...outside(controls, head, 'the reading header'),
             ...overlaps(controls),

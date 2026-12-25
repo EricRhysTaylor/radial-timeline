@@ -127,7 +127,7 @@ The card is folded until you need it. Folded, it shows the numbers in use, such 
 
 **Recommended models** lists models that fit your computer. Download one with Ollama or LM Studio, then choose it in **Engine → Model**. The card sits under **Advanced**.
 
-<p align="center"><img src="images/settings-ai-recommended-models.png" alt="The Recommended models card in the dark theme, set to 64 GB: the Developer country chips China 8, France 1, United States 8 and Not recorded, each with a small flag and a check, and cards for Gemma 4 31B, Qwen3.8 27B and Muse Glimmer 1.5 30B, each with Copy buttons for Ollama and LM Studio search" width="600"></p>
+<p align="center"><img src="images/settings-ai-recommended-models.png" alt="The Recommended models card in the dark theme, set to 64 GB: the Developer country chips China 8, France 1, United States 7 and Not recorded, each with a small flag and a check, and cards for Gemma 4 31B, Qwen3.8 27B and Muse Glimmer 30B, each with Copy buttons for Ollama and LM Studio search" width="600"></p>
 <p align="center"><sub>Recommended models for a computer with 64 GB of memory</sub></p>
 
 *   **Your computer's memory**: On a Mac with Apple silicon, Radial Timeline reads it for you. On another computer, choose your graphics card's memory. Choose 32, 64, 128, 256 or 512 GB to see the picks for that size.

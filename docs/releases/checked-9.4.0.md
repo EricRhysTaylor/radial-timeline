@@ -1,8 +1,8 @@
 # 9.4.0 release verification
 
-**Approved by Eric: TODO (conductor).** Prepared on 2026-12-24 from `main` at `4df0f5bdd`.
+**Approved by Eric on 2026-12-25.** The release decision covers the prepared notes, the additional changes below and repairs through publication.
 
-Paths are relative to the Radial Timeline LLC folder. New pictures were taken in Obsidian Test (1.15.1 for pictures 01 to 20, 1.16.2 from 21 on), dark theme, with the build of `main` at `4df0f5bdd`. Pictures 01 to 26 are on a copy of the Sherlock Holmes demo vault. Pictures 27 to 33 are on a copy of the dense wheel test books: Pride & Prejudice (61 scenes), Three Hundred (300) and Thousand Scenes (1,000). No production vault was used. Community was not connected.
+Paths are relative to the Radial Timeline LLC folder. Pictures 01 to 33 were taken in Obsidian Test (1.15.1 for pictures 01 to 20, 1.16.2 from 21 on), dark theme, with the build of `main` at `4df0f5bdd`. Pictures 01 to 26 are on a copy of the Sherlock Holmes demo vault. Pictures 27 to 33 are on a copy of the dense wheel test books: Pride & Prejudice (61 scenes), Three Hundred (300) and Thousand Scenes (1,000). No production vault was used. Community was not connected.
 
 ## Evidence for the release notes
 
@@ -19,6 +19,14 @@ Paths are relative to the Radial Timeline LLC folder. New pictures were taken in
 - **Scene time** Demo Vaults/Testing Vaults/2026-12-24 9.4.0 release/Pictures/23 Scene time open on a scene.png — compared with #296's test, `src/sceneTime/sceneWhenLink.test.ts`. The picture shows Scene time open on a scene; **Cancel** closed it. Saving a planet link after closing it was not done by hand.
 - **Timetable** Demo Vaults/Testing Vaults/2026-12-24 9.4.0 release/Pictures/22 Timetable planetary date beside Scene details - Mars.png — compared with Scene details for the same scene of The Valley of Fear on Mars: both read Sol Year -43, MAR Vrishika 25, 18:45. Test: `src/timetable/TimetableView.planetary.test.ts`.
 - **Community Mailbox** Demo Vaults/Testing Vaults/2026-12-24 9.4.0 release/Pictures/24 Mailbox asks to reconnect when this computer has no key.png — compared with #296's test, `src/communityShare/communityMailbox.test.ts`. The settings were written as another connected computer would sync them, with no key on this computer. The **Mailbox** menu shows "Reconnect Community" in place of the other computer's sync. A refused key needs a server and was not looked at.
+- **Pulse Update.** Command Center/Agent Runs/Agent Work/2026-12-24/action-items/39-pulse-own-words-notice.png, Command Center/Agent Runs/Agent Work/2026-12-24/action-items/40-pulse-own-words-after-purge.png — compared with the Sherlock Holmes scene's reminder before the operations. Flagging explains why it stopped. “Redo by Friday” remains after Purge. — wiki: AI-Pulse-Analysis
+- **AI model limits.** Command Center/Agent Runs/Agent Work/2026-12-24/action-items/38-model-too-small.png — compared with the selected model in the Gossamer run. The message names the model and directs the author to a larger context window. — wiki: none needed (error wording)
+
+## Final timeline verification
+
+- Command Center/Agent Runs/2026-12-25 Dispatch releases/940-hover-119.png — compared with the earlier build on the same Thousand Scenes copy. In Narrative the paused walk from 116 jumped from 118 to a distant scene. With #311 at d2bba4fc6 the selection followed 116, 117, 118, 119, 118, 117, 116 with both direct moves and a slow pointer. Sweeping across the act also reached the intended scenes at 116, 275, 45 and 215.
+- In the same directory, 940-new-rest.png, 940-new-medium.png, 940-new-pride.png, 940-chronologue.png and 940-new-progress.png show the three book sizes and the different modes in Obsidian Test 1.16.2. Crowding is evaluated per act. A pause reveals nearby titles.
+- 940-search-results.png shows Quiet House in Thousand Scenes. One run took 697 ms from committing the search through two animation frames with the marks present. The older comparison above is specific to the earlier build.
 
 ## Also looked at
 
@@ -33,17 +41,17 @@ Paths are relative to the Radial Timeline LLC folder. New pictures were taken in
 
 ## Checks
 
-- Build: the CI build of `4df0f5bdd`, used for every picture.
+- Build: the CI build of `4df0f5bdd`, used for pictures 01 to 33. The final hover repair passed 14 gates including 11,827 tests.
 - Notes check (`scripts/check-release-notes.mjs 9.4.0`): run on this branch; see the release report for what it said.
-- Obsidian Community scan: TODO (conductor).
+- Obsidian Community scan: 7f673a3cf95c9c0059239ff3d9895fc3ef3293b4 submitted December 25, 2026. The earlier scan at 397888eac had only the existing license warning.
 
 ## Review
 
-TODO (conductor): the `Reviewed by:` line goes here.
+Reviewed by: Fresh Claude review of the production changes from 9.3.0 to 397888eac found no blocking issue. Claude and Gemini reviewed #307. Claude identified the delayed frame case in #311. The fix uses the guarded rest timer. Claude and Gemini cleared d2bba4fc6, and all six GitHub checks passed. Claude and Gemini cleared d2bba4fc6, and all six GitHub checks passed.
 
 ## One-way doors
 
-One-way doors: author-files (the plugin writing to an author's files). Eric's answer, 2026-12-24, on a question card in the session "Radial Timeline iPad compatibility": "Yes, allow it (Recommended)". The card named the joined settings file, the copy saved first, a book's folder given back, and old AI keys moved to secret storage. It did not name the Large text record or anything the dense timeline round writes. The conductor read the answer in that session's transcript. On the same card he approved the new paragraph in wiki/Writing-On-Several-Computers.md: "Yes, use it (Recommended)". Asked by hand: the notes check printed no door for 9.3.0 to `4df0f5bdd`, because its pattern does not name the calls #291 uses (`adapter.process`, `adapter.append`). The fresh review found that gap; the pattern gets fixed after this release.
+One-way doors: author-files. Eric approved the settings writes on December 24 and the expanded release on December 25 including Pulse changes to scene notes, the one-time Large preference record and adaptive title hiding. The checks used copies of the Sherlock Holmes and dense timeline demo vaults. The automated pattern does not detect every settings write, so the list includes a manual review.
 
 What this release writes that 9.3.0 did not:
 
@@ -52,8 +60,5 @@ What this release writes that 9.3.0 did not:
 - **A book's folder.** When the arriving settings give a folder to another book, this computer's book goes back to the folder it has in the arriving file, or is left with no folder if it is only on this computer (#305).
 - **Old AI key entries.** Keys left in the settings file by old versions are moved to Obsidian's secret storage and the entries emptied (#291).
 - **A record that Large text was in use**, so its Notice shows once.
-- No scene note is written in a new way.
-
-TODO (conductor): add what the dense timeline round writes, if anything, once it is merged.
-
-TODO (conductor): #295 and #302 were merged into `main` on 2026-12-24 at 22:02 and 22:03 PST by the scheduled-runs session, after this file was prepared (`main` is `279915fce`). #295 changes what Pulse, Purge, **Flag Triplet Pulse** and **Insert missing fields** write to scene notes: the author-files door for it has not been asked. Eric accepted its three limits (Command Center/Decisions/2026-12-24 Answers to the scheduled runs' open questions.md, item 15). Its and #302's pictures are in Command Center/Agent Runs/Agent Work/2026-12-24/action-items (36, 38, 39, 40). Both need notes lines and evidence lines here. #303 (README wording) merges with this release.
+- **Pulse fields.** Pulse, Purge, Flag Triplet Pulse and Insert missing fields distinguish generated entries from author text and respect remapped properties. A few unusual older model names can leave a date behind or make attached text look like part of a generated entry. A conflicting analysis property can prevent a save. Restoring older settings can also cause a newer stamp to be treated as author text.
+- The crowded timeline and the hover repair change display and hit testing only.

@@ -1,11 +1,11 @@
 Merry Christmas!
 
-Long books read clearly on the timeline and answer quickly, and settings you change on two devices are both kept.
+The timeline makes more room for long books. If you change different settings on two devices, you can keep both changes.
 
 ## What's new
 
-- **Long books.** When a book has more scenes than its numbers have room for, the outer ring shows only some of them: every 10th at 300 scenes, every 20th at 1,000. Point at a scene to see its number.
-- **A faster timeline.** In a book of 1,000 scenes, moving from scene to scene or searching now answers at once. Before, each took more than a second.
+- **Long books.** When a book has more scenes than its numbers have room for, the outer ring shows only some of them: every 10th at 300 scenes, every 20th at 1,000. When an act gets crowded, the timeline hides titles that would overlap. Pause on a scene to see its number and read nearby titles. Move to the next title to keep reading.
+- **A faster timeline.** Moving between scenes and searching a long book take less time.
 - **Settings on two devices.** Change one setting on your laptop and another on your desktop, and both are kept when Obsidian Sync brings them together. Before, the last save won.
 - **Book details name the book.** **Settings → Publish → Book details** shows which book you are editing, in the heading and beside **Description**.
 - **Local AI models.** **Recommended models** adds Inkling 2 Mini and Muse Glimmer 1.5 30B.
@@ -19,6 +19,8 @@ Long books read clearly on the timeline and answer quickly, and settings you cha
 
 ## Fixes
 
+- **Pulse Update.** If you have written a reminder in this field, flagging a scene leaves it in place and tells you why. Purge also keeps your reminder.
+- **AI model limits.** If Gossamer needs more room than the selected model allows, the message explains how to choose a model that can handle the book.
 - **Book descriptions** on Community are no longer replaced by an older copy from another computer. A description you edit or clear here reaches your book's Community page after Community's next update.
 - **Two timelines** side by side each keep their own mode.
 - **Heatmap** titles stay readable after a plugin update.

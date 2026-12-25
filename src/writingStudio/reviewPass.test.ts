@@ -19,11 +19,17 @@ function fixture() {
     ] });
     const app = { vault: {
         getFileByPath: () => file, getAbstractFileByPath: () => file,
-        read: async () => { if (unreadable) throw new Error('Unreadable'); return raw; },
+        read: async () => { if (unreadable) throw new Error('Unreadable'); await held; return raw; },
         process: async (_file: TFile, edit: (current: string) => string) => { raw = edit(raw); },
-    } } as unknown as App;
+        on: () => ({}),
+    }, workspace: { on: () => ({}) } } as unknown as App;
     let unreadable = false;
-    return { store: () => new ReviewStore(app, 'book'), raw: () => raw, unreadable: (on: boolean) => { unreadable = on; } };
+    let held: Promise<void> | undefined;
+    return {
+        app, store: () => new ReviewStore(app, 'book'), raw: () => raw, unreadable: (on: boolean) => { unreadable = on; },
+        /** The next reads take until `until` settles, as a read from disk takes a moment. */
+        holdReads: (until: Promise<void>) => { held = until; },
+    };
 }
 
 describe('Finishing a review pass', () => {
@@ -257,6 +263,39 @@ describe('A review file changed by another window or Sync', () => {
         await review.reattach('one', { quote: 'Go.' });
         expect(review.attaching).toBe('');
         expect(readReviewBook(vault.raw(), 'book').passes[0].marks.map(m => [m.id, m.quote])).toEqual([['one', 'Go.'], ['theirs', 'Wait.']]);
+    });
+    it.each([
+        ['removed', (marks: ReviewMark[]) => { marks.splice(0, 1); }, ''],
+        ['sent', (marks: ReviewMark[]) => { marks[0].receipt = { type: 'batch', key: 'batch1' }; }, ''],
+        ['left alone, adding a note of its own', (marks: ReviewMark[]) => { marks.push({ ...mark, id: 'theirs' }); }, 'one'],
+    ])('leaves attach mode once the file is read again, when another window has %s the note and the move came during that read', async (_what, change, attaching) => {
+        const vault = fixture();
+        const refresh = vi.fn();
+        const host = { text: { ownerDocument: {}, parentElement: {}, win: {} }, enabled: () => true, refresh };
+        // The real Studio review, loaded as Writing Studio loads it: its own store, and its own answer to a reread.
+        const studio = new StudioReview(vault.app, host as unknown as ConstructorParameters<typeof StudioReview>[1], 'book'); // SAFE: only what loading and a reread use
+        studio.load();
+        await vi.waitFor(() => expect(refresh).toHaveBeenCalled());
+        const review = studio as unknown as {
+            attaching: string;
+            store: ReviewStore;
+            reattach(id: string, place: Partial<ReviewMark>): Promise<void>;
+        }; // SAFE: the private state and move of the real review
+        const other = vault.store();
+        await other.load();
+        await other.change(pass => change(pass.marks));
+        review.attaching = 'one';
+        // The file changed, so this window reads it again. The author picks the new passage before that ends.
+        let finishRead = () => {};
+        vault.holdReads(new Promise(resolve => { finishRead = resolve; }));
+        const reread = review.store.reloadIfChanged();
+        await expect(review.reattach('one', { quote: 'Go.' })).rejects.toThrow('A review is saving');
+        // Nothing is known yet: this window still holds the note as it was.
+        expect(review.attaching).toBe('one');
+        finishRead();
+        expect(await reread).toBe(true);
+        expect(review.attaching).toBe(attaching);
+        studio.unload();
     });
     it('reads the file again when it changes on disk, and not after its own write', async () => {
         const { here } = await twoWindows();

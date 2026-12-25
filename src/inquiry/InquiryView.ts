@@ -949,8 +949,7 @@ export class InquiryView extends ItemView {
         const fits = size?.width === this.paneSize.width && size?.height === this.paneSize.height;
         if (!size || (fits && !this.drawnWhileHidden)) return;
         this.hideSceneDossier(true);
-        this.drawMinimapAndCorpus();
-        this.updateFindingsIndicators();
+        this.drawAgain();
         this.positionGuidedPanel();
     }
 
@@ -3859,7 +3858,13 @@ export class InquiryView extends ItemView {
         this.drawMinimapAndCorpus();
     }
 
-    /** Draws from the notes already read, which is all that a new pane size needs. */
+    /** For a new pane size or page: the same notes and answer, drawn on new scene icons. */
+    private drawAgain(): void {
+        this.drawMinimapAndCorpus();
+        this.updateFindingsIndicators();
+    }
+
+    /** Draws from the notes already read. */
     private drawMinimapAndCorpus(): void {
         const readNotes = !this.drawnCorpus;
         this.drawnCorpus ??= { lists: new Map() };
@@ -3945,7 +3950,7 @@ export class InquiryView extends ItemView {
                 if (this.state.isRunning) return;
                 const pageSize = getMinimapPageSize(this.paneLayout.minimap);
                 this.minimapFirstIndex = Math.max(0, (Math.floor(this.minimapFirstIndex / pageSize) + delta) * pageSize);
-                this.renderMinimapTicks();
+                this.drawAgain();
             },
             onTickLeave: () => {
                 this.clearHoverText();
@@ -10529,18 +10534,24 @@ export class InquiryView extends ItemView {
         let tspan = getNextTspan(true);
         let truncated = false;
 
-        for (const word of words) {
-            const testLine = line ? `${line} ${word}` : word;
+        const width = (content: string): number => {
             this.perfCounters.svgTextWrites++;
-            tspan.textContent = testLine;
-            if (tspan.getComputedTextLength() > maxWidth && line) {
+            tspan.textContent = content;
+            return tspan.getComputedTextLength();
+        };
+        const pieces = words.flatMap(word => this.breakWideWord(word, maxWidth, width)
+            .map((piece, index) => ({ piece, gap: index ? '' : ' ' })));
+
+        for (const { piece, gap } of pieces) {
+            const testLine = line ? `${line}${gap}${piece}` : piece;
+            if (width(testLine) > maxWidth && line) {
                 tspan.textContent = line;
                 lineIndex += 1;
                 if (lineIndex >= maxLines) {
                     truncated = true;
                     break;
                 }
-                line = word;
+                line = piece;
                 tspan = getNextTspan(false);
             } else {
                 line = testLine;
@@ -10570,6 +10581,21 @@ export class InquiryView extends ItemView {
         });
 
         return stampWrapCache(Math.max(truncated ? maxLines : lineIndex + 1, 1));
+    }
+
+    /** Chinese and Japanese sentences have no spaces, so a word can be wider than its line. */
+    private breakWideWord(word: string, maxWidth: number, width: (content: string) => number): string[] {
+        if (width(word) <= maxWidth) return [word];
+        const pieces: string[] = [];
+        let piece = '';
+        for (const char of word) {
+            if (piece && width(piece + char) > maxWidth) {
+                pieces.push(piece);
+                piece = '';
+            }
+            piece += char;
+        }
+        return [...pieces, piece];
     }
 
     private applyEllipsis(tspan: SVGTSpanElement, maxWidth: number): void {

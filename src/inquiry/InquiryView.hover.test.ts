@@ -17,10 +17,11 @@ class SvgText extends FakeElement {
 /** A real InquiryView whose question preview asks for the book's notes several times, as the pills and gauge do. */
 function hoverQuestion() {
     const getMarkdownFiles = vi.fn(() => []);
+    const processFrontMatter = vi.fn();
     let handlers: { onPromptHover: (zone: string, id: string, text: string) => void } | undefined;
     const view = Object.assign(Object.create(InquiryView.prototype), {
         state: createDefaultInquiryState(),
-        app: { vault: { getMarkdownFiles, getAbstractFileByPath: () => null, getAllLoadedFiles: () => [] } },
+        app: { vault: { getMarkdownFiles, getAbstractFileByPath: () => null, getAllLoadedFiles: () => [] }, fileManager: { processFrontMatter } },
         plugin: { settings: { books: [] } },
         settingsAccessor: { getSources: () => ({}), getPromptConfig: () => ({ setup: [], pressure: [], payoff: [] }) },
         corpusEntryMemo: null,
@@ -39,7 +40,7 @@ function hoverQuestion() {
     };
     view.updateGlyphPromptState();
     handlers?.onPromptHover('setup', 'q1', 'What must be true?');
-    return { view, getMarkdownFiles };
+    return { view, getMarkdownFiles, processFrontMatter };
 }
 
 it('lists the vault once for a question hover, and forgets the list afterwards', () => {
@@ -50,19 +51,20 @@ it('lists the vault once for a question hover, and forgets the list afterwards',
 });
 
 it('draws a new pane size from the notes already read, and writes to none', () => {
-    const { view, getMarkdownFiles } = hoverQuestion();
+    const { view, getMarkdownFiles, processFrontMatter } = hoverQuestion();
     getMarkdownFiles.mockClear();
-    const processFrontMatter = vi.fn();
+    const markFindings = vi.fn();
     const layOut = vi.fn(() => view.buildCorpusEntryList('minimap-subset'));
     Object.assign(view, {
-        app: { ...view.app, fileManager: { processFrontMatter } },
         drawnCorpus: null,
         paneSize: { width: 800, height: 600 },
         measurePane: () => ({ width: 900, height: 600 }),
         buildCorpusCcGroups: () => { view.buildCorpusEntryList('cc-preview'); return []; },
         layOutMinimapAndCorpus: layOut,
         hideSceneDossier: () => undefined,
-        updateFindingsIndicators: () => undefined,
+        updateFindingsIndicators: markFindings,
+        paneLayout: { minimap: { length: 400, rows: 1 } },
+        minimapFirstIndex: 0,
         positionGuidedPanel: () => undefined
     });
     view.renderMinimapTicks();
@@ -71,17 +73,27 @@ it('draws a new pane size from the notes already read, and writes to none', () =
     view.fitPane();
     expect(layOut).toHaveBeenCalledTimes(3);
     expect(getMarkdownFiles).toHaveBeenCalledOnce();
+    // A new page has new scene icons, so the answer's findings are marked again.
+    markFindings.mockClear();
+    view.buildMinimapRenderCallbacks().onPageStep(1);
+    expect(layOut).toHaveBeenCalledTimes(4);
+    expect(markFindings).toHaveBeenCalledOnce();
+    expect(getMarkdownFiles).toHaveBeenCalledOnce();
     view.drawnCorpus = null;
     view.fitPane();
     expect(getMarkdownFiles).toHaveBeenCalledTimes(2);
     expect(processFrontMatter).not.toHaveBeenCalled();
 });
 
-it('shortens a status that needs more lines than it has, instead of one long line', () => {
+it.each([
+    ['German', 'Die Analyse deines Manuskripts dauert voraussichtlich noch drei Minuten'],
+    ['Chinese', '正在分析整部书稿的全部场景大约还需要三到五分钟时间请稍候片刻正在阅读这本书的后半部分内容然后总结每个场景的作用并给出最后的评价'],
+    ['Japanese', '原稿全体を分析しています。残り時間はおよそ三分から五分です。現在は本の後半を読み込んでいる途中です']
+])('shortens a %s status that needs more lines than it has, instead of one long line', (_, status) => {
     const view = Object.assign(Object.create(InquiryView.prototype), { perfCounters: {} });
     vi.stubGlobal('activeDocument', { createElementNS: (_: string, tag: string) => new SvgText(tag) });
     const text = new SvgText('text');
-    const lines = view.setWrappedSvgText(text, 'Die Analyse deines Manuskripts dauert voraussichtlich noch drei Minuten', 160, 3, 12);
+    const lines = view.setWrappedSvgText(text, status, 160, 3, 12);
     vi.unstubAllGlobals();
     expect(lines).toBe(3);
     const spans = text.children;

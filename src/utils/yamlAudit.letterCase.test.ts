@@ -36,4 +36,10 @@ describe('YAML audit letter case', () => {
         // An older name still counts as missing: Insert missing renames it.
         expect((await auditNote({ Class: 'Scene', 'Beats Update': 'Yes' }, mapped)).missingFields).toContain('Pulse Update');
     });
+
+    it('never reports an old name that Insert missing can\'t rename', async () => {
+        const mapped = { enableAiSceneAnalysis: true, enableCustomMetadataMapping: true, frontmatterMappings: { 'Pulse Update': 'Status', Progress: 'Pulse Update' } };
+        expect((await auditNote({ Class: 'Scene', 'Beats Update': 'Yes' }, mapped)).missingFields).not.toContain('Pulse Update');
+        expect((await auditNote({ Class: 'Scene' }, mapped)).missingFields).toContain('Pulse Update');
+    });
 });

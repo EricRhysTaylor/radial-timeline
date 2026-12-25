@@ -13,6 +13,7 @@ import { normalizeBooleanValue } from '../utils/sceneHelpers';
 import { updateSceneAnalysis } from './FileUpdater';
 import { purgePulseFields } from './Maintenance';
 import { BUILTIN_MODELS } from '../ai/registry/builtinModels';
+import LOCAL_MODELS from '../../scripts/models/local-models.json';
 
 vi.mock('../utils/logVaultOps', () => ({ snapshotFrontmatterFields: vi.fn(async () => null) }));
 
@@ -160,7 +161,7 @@ const MODELS = [
     'Claude 3 5 Sonnet 20240620 API', 'Local model qwen3:80b', 'Local model muse-glimmer-1.5:30b', 'claude-sonnet-4-5-20250929', 'claude-opus-5', 'gpt-4.1', 'gpt-4o-mini',
     'o4-mini', 'gemini-2.5-pro', 'gemini-pro-latest', 'models/gemini-2.5-pro', 'llama3', 'qwen3:80b', 'qwen/qwen3-30b', 'local-model', 'Claude Sonnet 4.5',
     'GPT-5.4 Pro (2026-03-05)', 'Claude app · Opus 5.5', 'Codex app · GPT-6.1 Sol', 'local agent', null,
-    'Local model /Users/ana/My Models/qwen3.gguf', 'Local model /Users/ana@home/models/Qwen 3', 'Local model C:\\AI Models\\My Model', 'Local model My Favourite Model', 'Local model qwen@q4_k_m'
+    'Local model /Users/ana/My Models/qwen3.gguf', 'Local model /Users/ana@home/models/Qwen 3', 'Local model C:\\AI Models\\llama 3', 'Local model my-novel-model:8b', 'Local model my-novel-model:latest', 'Local model qwen@q4_k_m'
 ];
 
 describe('purging a scene\'s Pulse', () => {
@@ -168,7 +169,7 @@ describe('purging a scene\'s Pulse', () => {
         const frontmatter: Record<string, unknown> = {
             Synopsis: 'Kept',
             previousSceneAnalysis: ['a'], currentSceneAnalysis: ['b'], nextSceneAnalysis: ['c'],
-            'Pulse Last Updated': 'old', 'Pulse Update': 'Dec 12, 2026, 9:00 AM by Claude Opus 5.6 API'
+            'Pulse Last Updated': 'Nov 2, 2026, 9:00 AM by claude-opus-5', 'Pulse Update': 'Dec 12, 2026, 9:00 AM by Claude Opus 5.6 API'
         };
         expect(purgePulseFields(frontmatter)).toBe(true);
         expect(frontmatter).toEqual({ Synopsis: 'Kept', 'Pulse Update': null });
@@ -192,8 +193,17 @@ describe('purging a scene\'s Pulse', () => {
         expect(isPulseStamp(`Dec 12, 2026, 9:00 AM by Local model ${id}`)).toBe(true);
     });
 
-    it.each(['qwen3:80b redo the end', 'qwen3.gguf but redo', '/Users/ana/My Models/qwen3.gguf but redo', '/Users/ana/My Models/qwen3 redo the end', '/Users/ana/qwen3.gguf see /notes/2', '/Users/ana/My\u00a0Models/qwen3.gguf but redo', 'My\u00a0Model but redo'])('leaves words the author added after a local model: %s', id => {
+    it.each(['qwen3:80b redo the end', 'qwen3.gguf but redo', '/Users/ana/My Models/qwen3.gguf but redo', '/Users/ana/My Models/qwen3 redo the end', '/Users/ana/qwen3.gguf see /notes/2', '/Users/ana/My\u00a0Models/qwen3.gguf but redo', 'My\u00a0Model but redo',
+        'qwen3:80b—redo', 'qwen3:80b-redo', 'qwen3:80b,redo', 'qwen3:80b;redo', 'qwen3:80b_redo', 'qwen3:80b/redo', 'qwen3:80b(redo)', 'qwen3:80b.Redo', 'qwen3:80b–see-notes-2', 'qwen3:80b,redo/gemma3', 'qwen3-redo', 'my-novel-model:8b-redo', 'qwen3.gguf—redo', 'qwen3.gguf-redo', 'qwen3:80b,like-gemma3.gguf', '/Users/ana/qwen3.gguf-redo', '/Users/ana/models/qwen3—redo',
+        // A name that can't be told from words.
+        'My Favourite Model', 'my-novel-model', 'C:\\AI Models\\My Model'])('leaves words the author added after a local model: %s', id => {
         expect(isPulseStamp(`Dec 12, 2026, 9:00 AM by Local model ${id}`)).toBe(false);
+    });
+
+    it('knows every local model the plugin recommends, by each of its names', () => {
+        for (const { get } of LOCAL_MODELS.models as Array<{ get: Record<string, string> }>) for (const id of Object.values(get)) {
+            expect(isPulseStamp(`Dec 12, 2026, 9:00 AM by Local model ${id}`), id).toBe(true);
+        }
     });
 
     it('reads a model ID of 100,000 characters at once', () => {

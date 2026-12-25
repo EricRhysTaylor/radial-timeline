@@ -270,6 +270,13 @@ describe('backfill keeps the author\'s YAML', () => {
         expect(result).toMatchObject({ updated: 1, failed: 0 });
     });
 
+    it.each(['Review_Note', 'review-note', 'ReviewNote'])('counts the mapped name as used in another spelling: %s', async name => {
+        const { content } = await run(`---\nClass: Scene\n${name}: Sam read it\n---\nBody`, {
+            fieldsToInsert: { 'Pulse Update': '', Act: '' }, mappings: { 'Review Note': 'Pulse Update' },
+        });
+        expect(content).toBe(`---\nClass: Scene\n${name}: Sam read it\nAct:\n---\nBody`);
+    });
+
     it('does not rename an old flag onto a name the note already has, in another letter case', async () => {
         const { content, result } = await run('---\nClass: Scene\npulse update: Redo by Friday\nBeats Update: Yes\n---\nBody', { fieldsToInsert: { 'Pulse Update': '', Act: '' } });
         expect(content).toBe('---\nClass: Scene\npulse update: Redo by Friday\nBeats Update: Yes\nAct:\n---\nBody');

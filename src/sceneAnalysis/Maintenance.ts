@@ -6,7 +6,7 @@
 import { App, Notice, Modal, ButtonComponent, type Vault } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { clearPulseUpdated, getAllSceneData, getSubplotNamesFromFM } from './data';
-import { isPulseStamp, pulseUpdateKeysIn } from '../utils/pulseUpdate';
+import { isPulseStamp, pulseUpdateKeysIn, removablePulseFields } from '../utils/pulseUpdate';
 import type { SceneData } from './types';
 import { fieldsChangedBy, getActiveFrontmatterMappings } from '../utils/frontmatter';
 import { snapshotFrontmatterFields } from '../utils/logVaultOps';
@@ -82,27 +82,27 @@ class PurgeConfirmationModal extends Modal {
 /**
  * Remove a scene's Pulse from its frontmatter: the three analysis lists, the
  * old timestamp properties, and the stamp a run left in Pulse Update. The
- * author's own Pulse Update flag is left as it is. Returns whether anything
+ * author's own Pulse Update flag is left as it is, and so are their words and
+ * a name they mapped. Returns whether anything
  * was there to remove.
  */
 export function purgePulseFields(fmObj: Record<string, unknown>, mappings?: Record<string, string>): boolean {
     const hadPrevious = fmObj['previousSceneAnalysis'] !== undefined;
     const hadCurrent = fmObj['currentSceneAnalysis'] !== undefined;
     const hadNext = fmObj['nextSceneAnalysis'] !== undefined;
-    const hadTimestamp = fmObj['Pulse Last Updated'] !== undefined || fmObj['Beats Last Updated'] !== undefined;
+    const timestampKeys = removablePulseFields(fmObj, ['Pulse Last Updated', 'Beats Last Updated'], mappings);
     const stampKeys = pulseUpdateKeysIn(fmObj, mappings).filter(key => isPulseStamp(fmObj[key]));
     const warningKeys = Object.keys(fmObj).filter(key => key.toLowerCase().replace(/[\s_-]/g, '') === 'pulsereviewwarning');
 
     delete fmObj['previousSceneAnalysis'];
     delete fmObj['currentSceneAnalysis'];
     delete fmObj['nextSceneAnalysis'];
-    delete fmObj['Pulse Last Updated'];
-    delete fmObj['Beats Last Updated'];
+    timestampKeys.forEach(key => { delete fmObj[key]; });
     warningKeys.forEach(key => { delete fmObj[key]; });
     // The property stays, empty, as the scene template has it.
     stampKeys.forEach(key => { fmObj[key] = null; });
 
-    return [hadPrevious, hadCurrent, hadNext, hadTimestamp, stampKeys.length > 0, warningKeys.length > 0].some(Boolean);
+    return [hadPrevious, hadCurrent, hadNext, timestampKeys.length > 0, stampKeys.length > 0, warningKeys.length > 0].some(Boolean);
 }
 
 export async function purgeScenesBeats(

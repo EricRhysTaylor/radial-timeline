@@ -20,6 +20,7 @@ import {
     scanFrontmatterSafety,
 } from './yamlSafety';
 import { rewriteNamesIn, findCanonicalAliasConflicts, mayRespell, frontmatterValueToText } from './frontmatter';
+import { compact } from './pulseUpdate';
 import { formatAliasConflictMessage } from './frontmatterWriteSafety';
 import {
     applyFrontmatterEdits,
@@ -323,8 +324,8 @@ function planReorder(
 ): ReorderPlan {
     const names = rewriteNamesIn(values, mappings);
     const builtInNames = rewriteNamesIn(values);
-    /** The note may have the canonical name already, in another letter case: then this property keeps its own. */
-    const taken = (key: string, canonical: string) => noteKeys.some(other => other !== key && other.toLowerCase() === canonical.toLowerCase());
+    /** The note may have the canonical name already, in another case or spacing: then this property keeps its own. */
+    const taken = (key: string, canonical: string) => noteKeys.some(other => other !== key && compact(other) === compact(canonical));
     const nameOf = (key: string, known: Map<string, string>) => {
         const canonical = known.get(key) ?? key;
         return taken(key, canonical) ? key : canonical;

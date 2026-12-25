@@ -7,7 +7,7 @@ import type { RadialTimelineSettings } from '../types/settings';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
 import { getBaseKeys } from './yamlTemplateNormalize';
 import { isNarrationValue } from './pov';
-import { isMappedElsewhere, isPulseFlagOrStamp, isPulseUpdateKey, mappedTargetOf, pulseUpdateKeyOf } from './pulseUpdate';
+import { compact, isMappedElsewhere, isPulseFlagOrStamp, isPulseUpdateKey, mappedTargetOf, pulseUpdateKeyOf, pulseUpdateKeysIn } from './pulseUpdate';
 
 export interface CanonicalAliasConflict {
   canonicalKey: string;
@@ -211,8 +211,8 @@ const NEVER_MISSING_TEMPLATE_KEYS = new Set(['time zone']);
 
 /**
  * Template keys (other than Class) that the note does not have. A key counts as
- * present under any letter case, built-in alias, or custom name the author
- * mapped to it, so nothing ever adds a duplicate of a property the author has.
+ * present under any letter case or spacing, built-in alias, or custom name the
+ * author mapped to it, so nothing ever adds a duplicate of a property the author has.
  *
  * It also counts as present when the note already uses the name it would be
  * added under, for something else: a property mapped to Pulse Update that holds
@@ -226,11 +226,11 @@ export function findMissingTemplateKeys(
 ): string[] {
   const present = new Set<string>();
   if (frontmatter) {
-    for (const key of Object.keys(frontmatter)) present.add(key.toLowerCase());
-    for (const key of Object.keys(normalizeFrontmatterKeys(frontmatter, mappings))) present.add(key.toLowerCase());
+    for (const key of Object.keys(frontmatter)) present.add(compact(key));
+    for (const key of Object.keys(normalizeFrontmatterKeys(frontmatter, mappings))) present.add(compact(key));
   }
   return templateKeys.filter(key => key.toLowerCase() !== 'class' && !NEVER_MISSING_TEMPLATE_KEYS.has(key.toLowerCase())
-    && !present.has(key.toLowerCase()) && !present.has(authorKeyFromMappings(key, mappings).toLowerCase())
+    && !present.has(compact(key)) && !present.has(compact(authorKeyFromMappings(key, mappings)))
     && !isMappedElsewhere(authorKeyFromMappings(key, mappings), key, mappings));
 }
 
@@ -268,6 +268,23 @@ export function rewriteNamesIn(fm: Record<string, unknown>, customMappings?: Rec
  */
 export function mayRespell(key: string, canonical: string, mappings: Record<string, string> | undefined): boolean {
   return mappedTargetOf(key, mappings) === undefined && !isMappedElsewhere(canonical, canonical, mappings);
+}
+
+/**
+ * The note's property that has an older name of this field, when Insert missing
+ * may give it the current one. The audit asks the same, so it never reports
+ * what Insert can't do. Undefined when the note has the current name or the one
+ * the author mapped, or when they mapped either name. Of several old Pulse
+ * Update names only the one that is read as Pulse Update counts, and never one
+ * that holds the author's words.
+ */
+export function oldNameToRespell(fm: Record<string, unknown>, canonical: string, mappings: Record<string, string> | undefined): string | undefined {
+  const current = [compact(canonical), compact(authorKeyFromMappings(canonical, mappings))];
+  const keys = Object.keys(fm);
+  if (keys.some(key => current.includes(compact(key)))) return undefined;
+  const names = canonicalNamesIn(fm);
+  const pulseKey = pulseUpdateKeyOf(fm, pulseUpdateKeysIn(fm, mappings));
+  return keys.find(key => names.get(key) === canonical && (canonical !== 'Pulse Update' || key === pulseKey) && mayRespell(key, canonical, mappings));
 }
 
 export function findCanonicalAliasConflicts(fm: Record<string, unknown>, customMappings?: Record<string, string>): CanonicalAliasConflict[] {

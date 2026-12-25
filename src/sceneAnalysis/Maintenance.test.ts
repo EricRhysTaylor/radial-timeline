@@ -41,7 +41,7 @@ const purge = (before: Fields, mappings: Record<string, string>) =>
 
 describe('the recovery copy of a Pulse run', () => {
     it.each<[string, Fields, Record<string, string>]>([
-        ['the usual name', { 'Pulse Update': 'Yes', 'Pulse Last Updated': 'x', 'Pulse Review Warning': 'Check' }, {}],
+        ['the usual name', { 'Pulse Update': 'Yes', 'Pulse Last Updated': STAMP, 'Pulse Review Warning': 'Check' }, {}],
         ['a name the author mapped', { Progress: 'Yes' }, { Progress: 'Pulse Update' }],
         ['a mapped name and older ones', { Progress: STAMP, 'Beats Update': 'Yes', 'pulse update': '' }, { Progress: 'Pulse Update' }],
     ])('puts back everything it changed: %s', async (_what, fields, mappings) => {
@@ -58,7 +58,7 @@ describe('the recovery copy of a Pulse run', () => {
 
 describe('the recovery copy of a Pulse purge', () => {
     it.each<[string, Fields, Record<string, string>]>([
-        ['the usual names', { 'Pulse Update': STAMP, 'Pulse Last Updated': 'x', 'Beats Last Updated': 'y' }, {}],
+        ['the usual names', { 'Pulse Update': STAMP, 'Pulse Last Updated': STAMP, 'Beats Last Updated': STAMP }, {}],
         ['a name the author mapped', { Progress: STAMP }, { Progress: 'Pulse Update' }],
         ['other spellings', { 'pulse update': STAMP, 'beats-update': STAMP, 'pulse review warning': 'Check', 'Pulse-Review-Warning': 'Again' }, {}],
         ['a name mapped to another field, which stays', { 'Pulse Update': STAMP, 'Review Update': STAMP }, { 'Pulse Update': 'Status' }],
@@ -78,5 +78,25 @@ describe('the recovery copy of a Pulse purge', () => {
         expect(after).toEqual({ Class: 'Scene', 'Pulse Update': 'Yes' });
         expect(copy).toBeUndefined();
         expect(result).toEqual({ purgedCount: 0, snapshotPath: null });
+    });
+});
+
+describe('the old fields that held a Pulse stamp', () => {
+    const OLD = ['Pulse Last Updated', 'Beats Last Updated'];
+    const refresh = (before: Fields, mappings: Record<string, string>) => changeScene(before, mappings, (plugin, file) =>
+        updateSceneAnalysis({} as never, file, { previousSceneAnalysis: [], currentSceneAnalysis: ['1 C / New'], nextSceneAnalysis: [] }, plugin, 'Claude Opus 5.6 API')); // SAFE: a run's write reads nothing from the vault itself
+
+    it.each(OLD)('stay when they hold the author\'s words, or a name the author mapped: %s', async name => {
+        for (const change of [refresh, purge]) {
+            const analysis = { Class: 'Scene', currentSceneAnalysis: ['1 B / Tighten'] };
+            expect((await change({ ...analysis, [name]: 'Redo by Friday' }, {})).after).toMatchObject({ [name]: 'Redo by Friday' });
+            expect((await change({ ...analysis, [name]: 'Redo by Friday' }, { [name]: 'Pulse Update' })).after).toMatchObject({ [name]: 'Redo by Friday' });
+            expect((await change({ ...analysis, [name]: STAMP }, { [name]: 'Status' })).after).toMatchObject({ [name]: STAMP });
+        }
+    });
+
+    it('go when they hold a stamp', async () => {
+        const before = { Class: 'Scene', currentSceneAnalysis: ['1 B / Tighten'], 'Pulse Last Updated': STAMP };
+        for (const change of [refresh, purge]) expect((await change(before, {})).after).not.toHaveProperty('Pulse Last Updated');
     });
 });

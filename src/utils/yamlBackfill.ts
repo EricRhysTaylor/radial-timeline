@@ -11,8 +11,7 @@
  */
 import type { App, TFile } from 'obsidian';
 import type { FieldEntryValue } from './yamlTemplateNormalize';
-import { pulseUpdateKeyOf, pulseUpdateKeysIn } from './pulseUpdate';
-import { authorKeyFromMappings, canonicalNamesIn, canonicalizeFrontmatterKey, findMissingTemplateKeys, mayRespell, normalizeFrontmatterKeys, type getActiveFrontmatterMappings } from './frontmatter';
+import { authorKeyFromMappings, canonicalNamesIn, canonicalizeFrontmatterKey, findMissingTemplateKeys, normalizeFrontmatterKeys, oldNameToRespell, type getActiveFrontmatterMappings } from './frontmatter';
 import { applyFrontmatterEdits, formatYamlField, frontmatterValues, insertFieldEdits, isBlankFrontmatterValue, readFrontmatterText, replaceValueEdit, yamlScalar, type FrontmatterText, type TextEdit } from './frontmatterText';
 
 // ─── Types ──────────────────────────────────────────────────────────────
@@ -112,27 +111,15 @@ export function normalizeDefault(value: FieldEntryValue | undefined | null): str
     return value;
 }
 
-/**
- * The audit does not accept the old names of these keys, so insert renames
- * them. Of several old Pulse Update names, only the one that is read as Pulse
- * Update; one that holds the author's words is never renamed. Nor is any, when
- * the note already has the current name, or when the author mapped either name.
- */
+/** The audit does not accept the old names of these keys, so insert renames them (oldNameToRespell). */
 const RENAMED_WHEN_REQUESTED = ['Pulse Update', 'Summary Update'];
 
 function deprecatedKeyEdits(text: FrontmatterText, requested: string[], mappings: Record<string, string> | undefined): TextEdit[] {
-    const compact = (key: string) => key.toLowerCase().replace(/[\s_-]/g, '');
     const values = frontmatterValues(text);
-    const names = canonicalNamesIn(values);
-    const pulseKey = pulseUpdateKeyOf(values, pulseUpdateKeysIn(values, mappings));
-    const taken = new Set(text.fields.map(field => field.key.toLowerCase()));
-    return text.fields.flatMap(field => {
-        const canonical = names.get(field.key) ?? field.key;
-        if (canonical === 'Pulse Update' && field.key !== pulseKey) return [];
-        const deprecated = RENAMED_WHEN_REQUESTED.includes(canonical) && requested.includes(canonical)
-            && compact(field.key) !== compact(canonical) && !taken.has(canonical.toLowerCase())
-            && mayRespell(field.key, canonical, mappings);
-        return deprecated ? [{ start: field.keyStart, end: field.keyEnd, text: canonical }] : [];
+    return RENAMED_WHEN_REQUESTED.filter(canonical => requested.includes(canonical)).flatMap(canonical => {
+        const old = oldNameToRespell(values, canonical, mappings);
+        const field = old === undefined ? undefined : text.fields.find(candidate => candidate.key === old);
+        return field ? [{ start: field.keyStart, end: field.keyEnd, text: canonical }] : [];
     });
 }
 

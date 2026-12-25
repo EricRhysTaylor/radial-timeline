@@ -260,3 +260,8 @@ it('a spelling the author mapped is never respelled, and a rename never lands on
     // With nothing mapped, the old names are still brought up to date.
     expect(reordered({ 'Review Update': 'Yes', Revision: 2 }, {})).toEqual(['Iteration', 'Pulse Update']);
 });
+
+it.each(['Pulse_Update', 'pulse-update', 'PulseUpdate'])('words in Pulse Update spelled %s are words in Pulse Update', async name => {
+    expect(await flag({ [name]: WORDS }, {})).toMatchObject({ after: { [name]: WORDS }, written: false, told: [HOLDS_WORDS] });
+    expect(update(await run({ [name]: WORDS }, {}))).toEqual({});
+});

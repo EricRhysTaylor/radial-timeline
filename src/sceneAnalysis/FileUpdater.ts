@@ -3,7 +3,7 @@ import type RadialTimelinePlugin from '../main';
 import { snapshotFrontmatterFields } from '../utils/logVaultOps';
 import { getPulseUpdateFlag, recordPulseUpdated } from './data';
 import { fieldsChangedBy, getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
-import { pulseStamp, stampPulseUpdate } from '../utils/pulseUpdate';
+import { pulseStamp, removablePulseFields, stampPulseUpdate } from '../utils/pulseUpdate';
 import type { Triplet } from './TripletBuilder';
 import type { SceneData, PulseLines } from './types';
 
@@ -27,8 +27,8 @@ function writePulse(fmObj: Record<string, unknown>, lines: PulseLines, stamp: st
   delete fmObj['nextSceneAnalysis'];
   clearPulseReviewWarning(fmObj);
 
-  // Remove old separate "Pulse Last Updated" field if it exists (legacy cleanup)
-  delete fmObj['Pulse Last Updated'];
+  // The stamp's own field, before it moved into Pulse Update.
+  removablePulseFields(fmObj, ['Pulse Last Updated'], mappings).forEach(key => { delete fmObj[key]; });
 
   stampPulseUpdate(fmObj, stamp, mappings);
 

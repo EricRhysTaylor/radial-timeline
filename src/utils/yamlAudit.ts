@@ -16,8 +16,7 @@ import {
     getExcludeKeyPredicate,
 } from './yamlTemplateNormalize';
 import type { RadialTimelineSettings } from '../types/settings';
-import { isMappedElsewhere } from './pulseUpdate';
-import { authorKeyFromMappings, canonicalizeFrontmatterKey, findMissingTemplateKeys, getActiveFrontmatterMappings, normalizeFrontmatterKeys, readUnrecognizedNarration } from './frontmatter';
+import { canonicalizeFrontmatterKey, findMissingTemplateKeys, getActiveFrontmatterMappings, normalizeFrontmatterKeys, oldNameToRespell, readUnrecognizedNarration } from './frontmatter';
 import { t } from '../i18n';
 import { getOptionalManagedKeys, isOptionalManagedKey } from './optionalManagedKeys';
 import { normalizeBeatSetNameInput, toBeatModelMatchKey } from './beatsInputNormalize';
@@ -133,18 +132,6 @@ function getStringField(fm: Record<string, unknown>, key: string): string | unde
 
 function stripSceneNumberPrefix(title: string): string {
     return title.replace(/^\d+(?:\.\d+)?\s+/, '').trim();
-}
-
-/**
- * Whether the note uses the field's current name, or the property the author
- * mapped to it. An older name doesn't count: Insert missing renames that one.
- */
-/** Whether nothing is left to do for this field: the note has its current name, or can't have it (the author mapped that name to another field). */
-function usesCurrentName(frontmatter: Record<string, unknown>, field: string, mappings: Record<string, string> | undefined): boolean {
-    const compact = (key: string) => key.toLowerCase().replace(/[\s_-]/g, '');
-    if (isMappedElsewhere(authorKeyFromMappings(field, mappings), field, mappings)) return true;
-    const names = [compact(field), compact(authorKeyFromMappings(field, mappings))];
-    return Object.keys(frontmatter).some(key => names.includes(compact(key)));
 }
 
 function collectSceneTitleIndex(app: App, settings: RadialTimelineSettings): string[] {
@@ -436,13 +423,12 @@ export async function runYamlAudit(options: YamlAuditOptions): Promise<YamlAudit
         // Missing: template keys not present in note. This is the test Insert
         // missing uses, so a key in another letter case is present to both.
         const missingFields = findMissingTemplateKeys([...allTemplateKeys], rawFm, mappings);
-        // For Scene notes, legacy aliases like "Beats Update" are deprecated and
-        // should not satisfy the canonical "Pulse Update" schema key.
-        if (noteType === 'Scene' && aiEnabled && !usesCurrentName(rawFm, 'Pulse Update', mappings) && !missingFields.includes('Pulse Update')) {
-            missingFields.push('Pulse Update');
-        }
-        if (noteType === 'Scene' && aiEnabled && !usesCurrentName(rawFm, 'Summary Update', mappings) && !missingFields.includes('Summary Update')) {
-            missingFields.push('Summary Update');
+        // In Scene notes an older name such as "Beats Update" is reported while Insert missing can rename it.
+        if (noteType === 'Scene' && aiEnabled) {
+            for (const field of ['Pulse Update', 'Summary Update']) {
+                if (missingFields.includes(field)) continue;
+                if (findMissingTemplateKeys([field], rawFm, mappings).length || oldNameToRespell(rawFm, field, mappings) !== undefined) missingFields.push(field);
+            }
         }
         // Check both raw and normalized frontmatter so user-defined key mappings
         // cannot accidentally hide an existing system reference id.

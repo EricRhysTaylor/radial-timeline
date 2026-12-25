@@ -1,6 +1,6 @@
 import { kebabSlug } from '../../utils/slug';
 import type RadialTimelinePlugin from '../../main';
-import type { AiSettingsV1, DeclarableLocalCapability, LocalLlmBackendId, LocalLlmJsonMode, LocalLlmSettings, ModelInfo, ModelSelectionResult } from '../types';
+import type { AiSettingsV1, LocalLlmBackendId, LocalLlmJsonMode, LocalLlmSettings, ModelInfo, ModelSelectionResult } from '../types';
 import { buildDefaultAiSettings, cloneDefaultLocalLlmSettings } from '../settings/aiSettings';
 import { validateAiSettings } from '../settings/validateAiSettings';
 import { BUILTIN_MODELS } from '../registry/builtinModels';
@@ -43,23 +43,6 @@ export function getCanonicalLocalLlmSettings(plugin: RadialTimelinePlugin): Loca
 
 export function getLocalLlmSettings(aiSettings: AiSettingsV1): LocalLlmSettings {
     return withScopedCapabilities(validateAiSettings(aiSettings).value.localLlm);
-}
-
-/**
- * Record a declaration against the ACTIVE model identity. Callers must use this
- * rather than assigning `declaredCapabilities`, which reads resolve from the map
- * and would therefore discard.
- */
-export function withDeclaredCapabilitiesForActiveModel(
-    localLlm: LocalLlmSettings,
-    declared: DeclarableLocalCapability[]
-): LocalLlmSettings {
-    const identity = buildLocalLlmModelIdentity(localLlm.backend, localLlm.baseUrl, localLlm.defaultModelId);
-    return {
-        ...localLlm,
-        declaredCapabilities: [...declared],
-        capabilitiesByModel: { ...localLlm.capabilitiesByModel, [identity]: [...declared] }
-    };
 }
 
 function buildCustomLocalModelInfo(modelId: string): ModelInfo {

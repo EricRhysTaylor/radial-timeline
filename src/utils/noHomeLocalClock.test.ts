@@ -12,7 +12,7 @@ import { makeFile } from '../../tests/helpers/obsidianFixtures';
 import { SceneDataService } from '../services/SceneDataService';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
 import { sortScenesChronologically } from './sceneHelpers';
-import { awaySceneWhen } from './sceneClockLabel';
+import { sceneClocks } from '../synopsis/sceneDetails';
 import { buildStudioBook } from '../writingStudio/studioModel';
 import { resolvePlacementNeighbors } from '../chronologue/placement/resolveNeighbors';
 import { homeDateToSceneWhen, placementDateFromShown, shownPlacementDate, showsHomeClock } from './sceneClock';
@@ -57,7 +57,7 @@ const clockOf = (date: Date | null | undefined) => date ? [date.getHours(), date
 describe('a book with no Setting time zone: scene clocks only', () => {
     it('hovers The Villa on its own clock alone, with no Setting time', async () => {
         const villa = villaOf(await scenesOf());
-        expect(awaySceneWhen(villa)).toBe('Tue Dec 9, 2025 @ 10:15PM in Rome');
+        expect(sceneClocks(villa).map(row => row.text)).toEqual(['Tue Dec 9, 2025 @ 10:15PM · Rome']);
     });
 
     it('shows The Villa at 10:15 PM in the Writing Studio', async () => {
@@ -110,7 +110,7 @@ describe('a book with a Setting time zone keeps both clocks', () => {
     it('hovers The Villa with Rome and the setting, shows the Setting time in the Studio, and shows TZ', async () => {
         const scenes = await scenesOf('America/Chicago');
         const villa = villaOf(scenes);
-        expect(awaySceneWhen(villa)).toBe('Tue Dec 9, 2025 @ 10:15PM in Rome · Tue Dec 9, 2025 @ 3:15PM in the Setting time zone');
+        expect(sceneClocks(villa).map(row => row.text)).toEqual(['Tue Dec 9, 2025 @ 10:15PM · Rome', 'Tue Dec 9, 2025 @ 3:15PM · Chicago']);
         const studio = buildStudioBook(scenes).scenes.find(item => item.title === '14 The Villa')!;
         expect(clockOf(studio.when)).toEqual([15, 15]);
         expect(scenes.some(item => showsHomeClock(item.clock))).toBe(true);

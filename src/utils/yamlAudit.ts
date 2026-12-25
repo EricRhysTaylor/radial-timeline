@@ -16,7 +16,7 @@ import {
     getExcludeKeyPredicate,
 } from './yamlTemplateNormalize';
 import type { RadialTimelineSettings } from '../types/settings';
-import { canonicalizeFrontmatterKey, findMissingTemplateKeys, getActiveFrontmatterMappings, normalizeFrontmatterKeys, readUnrecognizedNarration } from './frontmatter';
+import { authorKeyFromMappings, canonicalizeFrontmatterKey, findMissingTemplateKeys, getActiveFrontmatterMappings, normalizeFrontmatterKeys, readUnrecognizedNarration } from './frontmatter';
 import { t } from '../i18n';
 import { getOptionalManagedKeys, isOptionalManagedKey } from './optionalManagedKeys';
 import { normalizeBeatSetNameInput, toBeatModelMatchKey } from './beatsInputNormalize';
@@ -134,16 +134,14 @@ function stripSceneNumberPrefix(title: string): string {
     return title.replace(/^\d+(?:\.\d+)?\s+/, '').trim();
 }
 
-function hasCanonicalPulseUpdateKey(frontmatter: Record<string, unknown>): boolean {
-    return Object.keys(frontmatter).some((key) => (
-        key.toLowerCase().replace(/[\s_-]/g, '') === 'pulseupdate'
-    ));
-}
-
-function hasCanonicalSummaryUpdateKey(frontmatter: Record<string, unknown>): boolean {
-    return Object.keys(frontmatter).some((key) => (
-        key.toLowerCase().replace(/[\s_-]/g, '') === 'summaryupdate'
-    ));
+/**
+ * Whether the note uses the field's current name, or the property the author
+ * mapped to it. An older name doesn't count: Insert missing renames that one.
+ */
+function usesCurrentName(frontmatter: Record<string, unknown>, field: string, mappings: Record<string, string> | undefined): boolean {
+    const compact = (key: string) => key.toLowerCase().replace(/[\s_-]/g, '');
+    const names = [compact(field), compact(authorKeyFromMappings(field, mappings))];
+    return Object.keys(frontmatter).some(key => names.includes(compact(key)));
 }
 
 function collectSceneTitleIndex(app: App, settings: RadialTimelineSettings): string[] {
@@ -437,10 +435,10 @@ export async function runYamlAudit(options: YamlAuditOptions): Promise<YamlAudit
         const missingFields = findMissingTemplateKeys([...allTemplateKeys], rawFm, mappings);
         // For Scene notes, legacy aliases like "Beats Update" are deprecated and
         // should not satisfy the canonical "Pulse Update" schema key.
-        if (noteType === 'Scene' && aiEnabled && !hasCanonicalPulseUpdateKey(rawFm) && !missingFields.includes('Pulse Update')) {
+        if (noteType === 'Scene' && aiEnabled && !usesCurrentName(rawFm, 'Pulse Update', mappings) && !missingFields.includes('Pulse Update')) {
             missingFields.push('Pulse Update');
         }
-        if (noteType === 'Scene' && aiEnabled && !hasCanonicalSummaryUpdateKey(rawFm) && !missingFields.includes('Summary Update')) {
+        if (noteType === 'Scene' && aiEnabled && !usesCurrentName(rawFm, 'Summary Update', mappings) && !missingFields.includes('Summary Update')) {
             missingFields.push('Summary Update');
         }
         // Check both raw and normalized frontmatter so user-defined key mappings

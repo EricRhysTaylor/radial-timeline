@@ -647,6 +647,8 @@ export class InquiryView extends ItemView {
     private svgDefs?: SVGDefsElement;
     private startupFreshMode = false;
     private freshModeTouchedBookIds = new Set<string>();
+    /** The scenes to read again when the running question ends: the notes were read while it ran. */
+    private refreshAfterRun?: () => void;
     // lastTargetSceneIdsByBookId + targetPersistTimer moved into
     // InquirySelectionState (Slice 2b). See selection.* method calls.
     // Corpus snapshot lifecycle (Slice 1) — the InquiryCorpusSnapshotController
@@ -848,16 +850,22 @@ export class InquiryView extends ItemView {
         const { vault, metadataCache } = this.app;
         const notesRead = (): boolean => vault.getMarkdownFiles().every(file => metadataCache.getFileCache(file) !== null);
         if (notesRead()) return;
-        const ref = metadataCache.on('resolved', () => {
-            // A submitted corpus stays as it was sent, as in onBookSettingsChanged.
-            if (this.state.isRunning || !notesRead()) return;
+        const readScenesAgain = (): void => {
             metadataCache.offref(ref);
+            this.refreshAfterRun = undefined;
             this.refreshUI({ reason: 'vault notes read' });
             for (const leaf of this.app.workspace?.getLeavesOfType?.(INQUIRY_BRIEFING_VIEW_TYPE) ?? []) {
                 if (leaf.view instanceof InquiryBriefingPaneView) {
                     leaf.view.refreshRestoredFromInquiry(this);
                 }
             }
+        };
+        const ref = metadataCache.on('resolved', () => {
+            if (!notesRead()) return;
+            // A submitted corpus stays as it was sent, as in onBookSettingsChanged:
+            // the refresh that ends the run reads the scenes.
+            if (this.state.isRunning) this.refreshAfterRun = readScenesAgain;
+            else readScenesAgain();
         });
         this.registerEvent(ref);
     }
@@ -3394,6 +3402,11 @@ export class InquiryView extends ItemView {
     }
 
     private refreshUI(options?: { skipCorpus?: boolean, reason?: string }): void {
+        if (this.refreshAfterRun && !this.state.isRunning) {
+            // The notes were read during the run that just ended. This refresh reads the scenes too.
+            this.refreshAfterRun();
+            return;
+        }
         this.perfCounters.refreshUICalls++;
         this.invalidateRefreshCycleCaches();
         const projectChanged = this.syncProjectSelection();
@@ -10859,7 +10872,7 @@ export class InquiryView extends ItemView {
             // Keep this pill clean — failure detail goes to the AI
             // Engine popover (the canonical error surface), NOT here.
             // See `getEngineFailureGuidance`.
-            return context.requestEstimateMethod === 'unavailable'
+            return context.requestEstimateMethod === 'unavailable' || this.getResolvedEngine().blocked
                 ? t('ui.inquiryView.previewRequestUnavailable')
                 : t('ui.inquiryView.previewRequestEstimating');
         }
@@ -10919,7 +10932,9 @@ export class InquiryView extends ItemView {
         if (!engine.blocked && !snapshot && estimateService.getFailureMessage()) {
             return t('ui.inquiryView.previewCostUnavailable');
         }
-        if (engine.blocked || !snapshot) {
+        // Nothing is being estimated while the engine can't run. The AI Engine popover says why.
+        if (engine.blocked) return t('ui.inquiryView.previewCostUnavailable');
+        if (!snapshot) {
             return t('ui.inquiryView.previewCostEstimating');
         }
         try {

@@ -174,6 +174,14 @@ Researched 2026-12-06 from Hugging Face model cards, the Ollama library and deve
 
 **Every tier has a non-Chinese pick.** At 256 GB and 512 GB the strongest picks are Chinese, so an author who hides China gets a weaker model there. The panel should say that plainly when the filter removes the first pick.
 
+### Changes since the first list
+
+**2026-12-24** (Eric approved; facts read that day on each developer's Hugging Face page and the Ollama library; none of these has been run by us):
+
+- **32 GB:** Inkling 2 Mini (Thinking Machines Lab, US) is third; gpt-oss 20B moves to fourth.
+- **64 GB:** Muse Glimmer 1.5 30B replaces Muse Glimmer 30B in third place; Inkling 2 Mini is added last.
+- **512 GB:** DeepSeek-V4.1-Flash points at its 1214 checkpoint. `totalB` stays 763: that is what the 1214 page shows for the whole download. The 552B on the original V4.1-Flash card is the backbone alone; the card lists 196B of Engram memory beside it. The 16B active figure comes from the original card, because the 1214 page gives none.
+
 ### Facts the panel and wiki must carry
 
 - **Send a JSON schema, always.** Ollama (`format`) and LM Studio (`response_format`, grammar for GGUF, Outlines for MLX) constrain the reply to a schema. This matters more than the model. Check that our **Response format** mode sends the full schema, not only `json_object`.

@@ -2,7 +2,7 @@
 
 Use [Planetary Time](Chronologue-Mode#planetary-time) to convert Earth dates into your story’s calendar. Configure day length, year length, labels, and an epoch offset in Settings → Core.
 
-1. Enter `When` dates in Earth time for chronology and elapsed-time calculations.
+1. Write `When` on Earth’s calendar or the world’s own. To link the world to Earth, right-click a scene whose When is on the world’s calendar and choose **Link [world] through this scene…** Chronologue then places every scene at its real moment.
 2. Use the Planetary Time display and calculator to translate dates for your prose.
 3. Add Backdrop notes or micro-backdrop rings for seasons, tidal windows, eras, and other world events.
 

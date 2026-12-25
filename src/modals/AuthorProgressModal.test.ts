@@ -67,6 +67,7 @@ vi.mock('../communityShare/communityShareClient', () => ({
 }));
 
 import { uploadAprToCommunity } from '../communityShare/communityShareClient';
+import { AuthorProgressCampaignService } from '../services/authorProgress/AuthorProgressCampaignService';
 import { AuthorProgressRenderService, aprOutputFingerprint } from '../services/authorProgress/AuthorProgressRenderService';
 import { migrateAuthorProgressSettings } from '../authorProgress/authorProgressConfig';
 import type { App } from 'obsidian';
@@ -379,6 +380,17 @@ describe('AuthorProgressModal publisher workflow', () => {
         await content.buttonNamed('Retry send').click();
         expect(uploadAprToCommunity).not.toHaveBeenCalled();
         expect(notices.join(' ')).toContain('destination changed');
+    });
+
+    it('keeps the last send failure on record when the destination changes just before the send', async () => {
+        const fixture = makeFixture({ withCampaigns: true, communityOnKickstarter: true });
+        const { plugin, kickstarter } = fixture;
+        kickstarter.lastCommunityUploadError = 'Offline';
+        const service = new AuthorProgressCampaignService(plugin as unknown as RadialTimelinePlugin, new AuthorProgressRenderService(plugin as unknown as RadialTimelinePlugin, fixture.app));
+        plugin.saveSettings.mockImplementationOnce(async () => { plugin.settings.communityShare.sharingPaused = true; });
+        await expect(service.sendCampaignToCommunity(kickstarter.id, { silent: true })).rejects.toThrow('destination changed');
+        expect(uploadAprToCommunity).not.toHaveBeenCalled();
+        expect(kickstarter.lastCommunityUploadError).toBe('Offline');
     });
 
     it('keeps a confirmed receipt when persisting it and refreshing the UI both fail', async () => {

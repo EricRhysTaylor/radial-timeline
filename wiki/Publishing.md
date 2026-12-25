@@ -333,6 +333,8 @@ If you're migrating a manuscript that already carries Pandoc/LaTeX markup, this 
 
 **I set a part but no badge appears on the timeline.** Turn on **Settings → Advanced → Chapters & scene notes → Show part and chapter markers**. The markers are saved either way; that toggle only controls whether the ring displays them.
 
+**I set a chapter and its badge is missing on a long book.** Where chapter badges would overlap, the timeline keeps one. Point at the nearest badge: its tooltip lists every chapter that starts there.
+
 **Chapter numbering is wrong.** The exporter numbers chapters by the order `Chapter:` values appear in the timeline. If a `Chapter:` value appears out of order, renumbering will reflect that. Check narrative order in [Narrative Mode](Narrative-Mode).
 
 **Epigraph fields are greyed out.** Epigraphs are per-book. Make sure you have an **active book** selected before editing them.

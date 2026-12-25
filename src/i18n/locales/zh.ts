@@ -417,7 +417,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             resetModal: {
                 badge: '警告',
                 title: '重置节拍属性',
-                subtitle: '重置将删除所有自定义节拍属性和 Lucide 图标，并恢复默认设置。',
                 confirmText: '确定要重置吗？此操作无法撤销。',
                 resetText: '重置为默认',
             },
@@ -1278,7 +1277,6 @@ export const zh: DeepPartial<TranslationKeys> = {
         done: '完成',
     },
     notices: {
-        aiTurnedOff: 'AI 功能已关闭。如需使用，请在设置 → AI 中开启「启用 AI LLM 功能」。',
         retiredPinSwapped: '你固定的 AI 模型「{{from}}」已停用。Radial Timeline 已将固定模型切换为其后继模型 {{to}}。',
     },
     manuscriptModal: {
@@ -5132,7 +5130,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             setupNoScenesDetail: '请检查当前图书的文件夹及场景笔记中的 Class 属性。',
             setupOpenMaterialRules: '打开素材规则',
             setupAiOffTitle: 'AI 功能已关闭',
-            setupAiOffDetail: '启用 AI 大语言模型功能，然后选择要供 Inquiry 使用的模型。',
             setupEngineTitle: '连接 AI 模型',
             titleBarScope: 'Inquiry 范围 · {{scope}}',
             titleBarBookShort: '图书 {{book}}',
@@ -7229,7 +7226,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             migrationCompleteNotice: '迁移完成。提醒已关闭。',
             resetModalBadge: '场景属性',
             resetModalTitle: '重置高级属性',
-            resetModalSubtitle: '重置将移除已重命名和自定义的高级属性，清除悬停图标，并恢复内置的高级属性。',
             resetModalWarning: '此操作无法撤销。',
             resetButton: '重置为默认',
         },

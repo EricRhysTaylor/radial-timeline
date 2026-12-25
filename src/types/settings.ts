@@ -1557,6 +1557,8 @@ export interface RadialTimelineSettings {
 
     // Internal AI update timestamps (per-scene, keyed by file path)
     aiUpdateTimestamps?: Record<string, { synopsisUpdated?: string; summaryUpdated?: string; pulseUpdated?: string }>
+    /** The exact text of every stamp a Pulse run wrote or replaced, so the plugin knows its own (isPulseStamp). Nothing is taken out. */
+    pulseStamps?: string[];
     cachedReleaseNotes?: EmbeddedReleaseNotesBundle | null;
     releaseNotesLastFetched?: string;
     enablePlanetaryTime?: boolean;

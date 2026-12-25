@@ -416,7 +416,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             resetModal: {
                 badge: '警告',
                 title: 'ビートプロパティをリセット',
-                subtitle: 'リセットすると、すべてのカスタムビートプロパティと Lucide アイコンが削除され、デフォルトに戻ります。',
                 confirmText: 'リセットしてもよろしいですか？この操作は元に戻せません。',
                 resetText: 'デフォルトにリセット',
             },
@@ -1277,7 +1276,6 @@ export const ja: DeepPartial<TranslationKeys> = {
         done: '完了',
     },
     notices: {
-        aiTurnedOff: 'AI 機能はオフになっています。使用するには、設定 → AI で「AI LLM 機能を有効にする」をオンにしてください。',
         retiredPinSwapped: '固定していた AI モデル「{{from}}」は提供終了になりました。Radial Timeline は固定先を後継モデル {{to}} に切り替えました。',
     },
     manuscriptModal: {
@@ -5130,7 +5128,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             setupNoScenesDetail: '現在の本のフォルダーと、シーンノートの Class プロパティを確認してください。',
             setupOpenMaterialRules: '資料ルールを開く',
             setupAiOffTitle: 'AI 機能が無効です',
-            setupAiOffDetail: 'AI LLM 機能を有効にして、Inquiry で使うモデルを選択してください。',
             setupEngineTitle: 'AI モデルを接続',
             titleBarScope: 'Inquiry の範囲 · {{scope}}',
             titleBarBookShort: '本 {{book}}',
@@ -7228,7 +7225,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             migrationCompleteNotice: '移行が完了しました。アラートを閉じました。',
             resetModalBadge: 'シーンプロパティ',
             resetModalTitle: '高度なプロパティをリセット',
-            resetModalSubtitle: 'リセットすると、名前を変更したものやカスタムの高度なプロパティが削除され、ホバーアイコンがクリアされ、組み込みの高度なプロパティが復元されます。',
             resetModalWarning: 'この操作は元に戻せません。',
             resetButton: 'デフォルトにリセット',
         },

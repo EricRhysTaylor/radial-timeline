@@ -136,6 +136,20 @@ export function resolveLocalOutputTokens(model: Pick<ModelInfo, 'contextWindow' 
     return Math.max(LOCAL_ANSWER_LIMIT_MIN, Math.min(model.maxOutput || PROVIDER_CAPS.ollama.providerMaxOutputTokens, halfContext));
 }
 
+/**
+ * The most input one request to this model may carry. A run is stopped above
+ * it, and a model is suggested for a request only when the request is within it.
+ */
+export function effectiveInputCeiling(
+    model: Pick<ModelInfo, 'contextWindow'>,
+    caps: Pick<ComputedCaps, 'maxInputTokens' | 'maxOutputTokens'>
+): number {
+    return Math.max(0, Math.min(
+        Math.floor(caps.maxInputTokens * INPUT_TOKEN_GUARD_FACTOR),
+        model.contextWindow - caps.maxOutputTokens
+    ));
+}
+
 export function computeCaps(input: ComputeCapsInput): ComputedCaps {
     if (input.provider === 'none') {
         return {

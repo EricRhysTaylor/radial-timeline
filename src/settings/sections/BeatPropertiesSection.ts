@@ -2352,10 +2352,10 @@ export function renderBeatPropertiesSection(params: {
                     });
                     if (!confirmed) return;
 
-                    // The built-in set has no custom beat properties and no hover choices.
+                    // The built-in set has no custom beat properties. Chapter is built in and keeps its Hover choice.
                     updateConfigForCurrentSystem((config) => {
                         config.beatYamlAdvanced = '';
-                        config.beatHoverMetadataFields = [];
+                        config.beatHoverMetadataFields = config.beatHoverMetadataFields.filter(field => field.key === SHARED_CHAPTER_FIELD_KEY);
                     });
                     await plugin.saveSettings();
                     rerenderBeatYaml([]);

@@ -88,7 +88,7 @@ Click **Heatmap** beside **Runtime** in the mode row. Click it again to get your
 *   **Gray**: a scene with no grade yet.
 *   **White**: a beat note. Beats have no grade.
 
-Each scene's number square takes the same color as its scene.
+Each scene’s number square takes the same color as its scene. On a long book, where the timeline shows round numbers only, each scene’s small mark takes that color.
 
 <p align="center"><img src="images/release-8-8-graded-number-squares.webp" alt="Pride and Prejudice in Narrative mode with Heatmap on, dark theme: the Heatmap chip beside Runtime in the mode row, scenes in green, amber and red by Pulse grade, scenes with no grade in gray, white beat notes, and each number square in its scene's color" width="640"></p>
 <p align="center"><sub>Heatmap on: each scene in the color of its Pulse grade</sub></p>

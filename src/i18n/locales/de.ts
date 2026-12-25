@@ -415,7 +415,6 @@ export const de: DeepPartial<TranslationKeys> = {
             resetModal: {
                 badge: 'Warnung',
                 title: 'Beat-Eigenschaften zurücksetzen',
-                subtitle: 'Beim Zurücksetzen werden alle eigenen Beat-Eigenschaften und Lucide-Symbole gelöscht und die Standards wiederhergestellt.',
                 confirmText: 'Sind Sie sicher, dass Sie zurücksetzen möchten? Dies kann nicht rückgängig gemacht werden.',
                 resetText: 'Auf Standard zurücksetzen',
             },
@@ -1276,7 +1275,6 @@ export const de: DeepPartial<TranslationKeys> = {
         done: 'Fertig',
     },
     notices: {
-        aiTurnedOff: 'KI-Funktionen sind ausgeschaltet. Schalten Sie "KI-LLM-Funktionen aktivieren" unter Einstellungen → AI ein, um dies zu nutzen.',
         retiredPinSwapped: 'Ihr fest gewähltes KI-Modell "{{from}}" wurde eingestellt. Radial Timeline hat die Auswahl auf den Nachfolger {{to}} umgestellt.',
     },
     manuscriptModal: {
@@ -5129,7 +5127,6 @@ export const de: DeepPartial<TranslationKeys> = {
             setupNoScenesDetail: 'Prüfe den Ordner des aktiven Buchs und die Eigenschaft Class in den Szenennotizen.',
             setupOpenMaterialRules: 'Materialregeln öffnen',
             setupAiOffTitle: 'KI-Funktionen sind deaktiviert',
-            setupAiOffDetail: 'Aktiviere die LLM-Funktionen und wähle das Modell für Inquiry.',
             setupEngineTitle: 'KI-Modell verbinden',
             titleBarScope: 'Inquiry-Umfang · {{scope}}',
             titleBarBookShort: 'Buch {{book}}',
@@ -7227,7 +7224,6 @@ export const de: DeepPartial<TranslationKeys> = {
             migrationCompleteNotice: 'Migration abgeschlossen. Hinweis geschlossen.',
             resetModalBadge: 'SZENENEIGENSCHAFTEN',
             resetModalTitle: 'Erweiterte Eigenschaften zurücksetzen',
-            resetModalSubtitle: 'Beim Zurücksetzen werden umbenannte und eigene erweiterte Eigenschaften entfernt, Hover-Symbole gelöscht und die integrierten erweiterten Eigenschaften wiederhergestellt.',
             resetModalWarning: 'Dies kann nicht rückgängig gemacht werden.',
             resetButton: 'Auf Standard zurücksetzen',
         },

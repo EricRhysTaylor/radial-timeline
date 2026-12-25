@@ -415,7 +415,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             resetModal: {
                 badge: '경고',
                 title: '비트 속성 초기화',
-                subtitle: '초기화하면 모든 사용자 지정 비트 속성과 Lucide 아이콘이 삭제되고 기본값이 복원됩니다.',
                 confirmText: '초기화하시겠습니까? 이 작업은 되돌릴 수 없습니다.',
                 resetText: '기본값으로 초기화',
             },
@@ -1276,7 +1275,6 @@ export const ko: DeepPartial<TranslationKeys> = {
         done: '완료',
     },
     notices: {
-        aiTurnedOff: 'AI 기능이 꺼져 있습니다. 사용하려면 설정 → AI에서 "AI LLM 기능 활성화"를 켜세요.',
         retiredPinSwapped: '고정해 둔 AI 모델 "{{from}}"이(가) 지원 종료되었습니다. Radial Timeline이 고정 모델을 후속 모델 {{to}}(으)로 바꿨습니다.',
     },
     manuscriptModal: {
@@ -5129,7 +5127,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             setupNoScenesDetail: '활성 책의 폴더와 해당 장면 노트의 Class 속성을 확인하세요.',
             setupOpenMaterialRules: '자료 규칙 열기',
             setupAiOffTitle: 'AI 기능이 꺼져 있습니다',
-            setupAiOffDetail: 'AI LLM 기능을 켜고 Inquiry에서 사용할 모델을 선택하세요.',
             setupEngineTitle: 'AI 모델 연결',
             titleBarScope: 'Inquiry 범위 · {{scope}}',
             titleBarBookShort: '책 {{book}}',
@@ -7227,7 +7224,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             migrationCompleteNotice: '마이그레이션이 완료되었습니다. 알림을 닫았습니다.',
             resetModalBadge: '장면 속성',
             resetModalTitle: '고급 속성 초기화',
-            resetModalSubtitle: '초기화하면 이름을 바꾼 고급 속성과 사용자 지정 고급 속성이 제거되고, 호버 아이콘이 지워지며, 기본 제공 고급 속성이 복원됩니다.',
             resetModalWarning: '이 작업은 되돌릴 수 없습니다.',
             resetButton: '기본값으로 초기화',
         },

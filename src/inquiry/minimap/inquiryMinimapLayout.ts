@@ -4,7 +4,7 @@ export const MINIMAP_ROW_GAP = 9;
 export const MINIMAP_BASELINE_GAP = 13; // From the bottom row to the backbone.
 export const MINIMAP_DEFAULT_LENGTH = 1000;
 const MINIMAP_TICK_INSET = 42; // Distance from an endcap to the center of its first tick.
-const MINIMAP_PAGER_RISE = 50; // The pager sits on top of a full page of rows.
+const MINIMAP_PAGER_GAP = 6; // The pager sits on top of a full page of rows.
 const MINIMAP_ROW_STEP = MINIMAP_TICK_SIZE + MINIMAP_ROW_GAP;
 
 export type InquiryMinimapRegion = {
@@ -23,8 +23,8 @@ export function getMinimapPageSize(region: InquiryMinimapRegion): number {
 }
 
 /** Y of the pager, above a full page of rows, so it stays put when the last page is shorter. */
-export function getMinimapPagerY(maxRows: number): number {
-    return -(MINIMAP_BASELINE_GAP + MINIMAP_ROW_STEP * maxRows + MINIMAP_PAGER_RISE);
+export function getMinimapPagerY(maxRows: number, pagerHeight: number): number {
+    return -(MINIMAP_BASELINE_GAP + MINIMAP_ROW_STEP * maxRows + MINIMAP_PAGER_GAP + pagerHeight);
 }
 
 export function getMinimapTopTickY(rowCount: number): number {

@@ -1,8 +1,7 @@
 import { setAccessibleLabel } from '../../utils/domTooltip';
 import { t } from '../../i18n';
+import { pagerSize } from '../inquiryPaneLayout';
 import { createSvgElement } from '../minimap/svgUtils';
-
-export const INQUIRY_PAGER_WIDTH = 144;
 
 export type InquiryPager = {
     frame: SVGForeignObjectElement;
@@ -20,8 +19,6 @@ export function createInquiryPager(
 ): InquiryPager {
     const frame = createSvgElement('foreignObject');
     frame.classList.add('ert-inquiry-pager-frame', partClass);
-    frame.setAttribute('width', String(INQUIRY_PAGER_WIDTH));
-    frame.setAttribute('height', '44');
     const controls = parent.ownerDocument.win.createDiv({ cls: 'ert-inquiry-pager' });
     const previous = controls.createEl('button', { text: '‹', attr: { type: 'button' } });
     const counter = controls.createSpan({ attr: { 'aria-live': 'polite' } });
@@ -35,11 +32,14 @@ export function createInquiryPager(
     return { frame, previous, counter, next };
 }
 
-export function updateInquiryPager(pager: InquiryPager, page: number, pageCount: number, x: number, y: number): void {
+export function updateInquiryPager(pager: InquiryPager, page: number, pageCount: number, x: number, y: number, textFloor: number): void {
     const { frame, previous, next, counter } = pager;
     frame.classList.toggle('ert-hidden', pageCount <= 1);
     frame.setAttribute('x', String(x));
     frame.setAttribute('y', String(y));
+    const { width, height } = pagerSize(textFloor);
+    frame.setAttribute('width', String(width));
+    frame.setAttribute('height', String(height));
     counter.textContent = t('ui.inquiryCorpusStripRenderer.pageNumber', { current: page + 1, total: pageCount });
     previous.disabled = page === 0;
     next.disabled = page + 1 >= pageCount;

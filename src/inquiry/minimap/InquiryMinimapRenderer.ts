@@ -26,6 +26,7 @@ import { addTooltipData } from '../../utils/tooltip';
 import { buildPassSegments } from '../services/readiness';
 import { t } from '../../i18n';
 import { buildMinimapSubsetResult } from '../services/minimapSubset';
+import { pagerSize } from '../inquiryPaneLayout';
 import { createInquiryPager, updateInquiryPager, type InquiryPager } from '../dom/inquiryPager';
 import {
     buildMinimapTickLayout,
@@ -1159,7 +1160,7 @@ export class InquiryMinimapRenderer {
             }, callbacks.onPageStep, callbacks.registerDomEvent);
         }
         if (this.tickPager) {
-            updateInquiryPager(this.tickPager, layout.page, layout.pageCount, baselineStart, getMinimapPagerY(region.maxRows));
+            updateInquiryPager(this.tickPager, layout.page, layout.pageCount, baselineStart, getMinimapPagerY(region.maxRows, pagerSize(this.textFloor).height), this.textFloor);
         }
         this.minimapBaseline.setAttribute('x1', String(baselineStart));
         this.minimapBaseline.setAttribute('y1', '0');

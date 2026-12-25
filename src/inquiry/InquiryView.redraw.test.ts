@@ -11,7 +11,8 @@ import { ko } from '../i18n/locales/ko';
 import { th } from '../i18n/locales/th';
 import { vi as vietnamese } from '../i18n/locales/vi';
 import { zh } from '../i18n/locales/zh';
-import { PREVIEW_RESULTS_FOOTER_OFFSET } from './constants/inquiryLayout';
+import { CC_PAGE_BASE_SIZE, PREVIEW_RESULTS_FOOTER_OFFSET } from './constants/inquiryLayout';
+import { CORPUS_COLUMN_STEP } from './corpus/inquiryCorpusPacking';
 import { UPPER_ZONES_TOP } from './inquiryPaneLayout';
 import { AiActivity } from '../ai/activity/aiActivity';
 import { InquiryView } from './InquiryView';
@@ -393,6 +394,29 @@ it('keeps the scenes a run sent when a demo is added, and reads them when it end
     view.refreshUI({ skipCorpus: true });
     expect(view.corpus.scenes).toHaveLength(390);
     expect(root.find('ert-inquiry-cc-class-label')[0].content).toContain('390');
+});
+
+it.each([[352, 352], [352, 778], [600, 600], [1400, 900]])('gives the page arrows and their counter room for the text at %i by %i', async (width, height) => {
+    Object.assign(pane, { width, height });
+    const { view, root, files, resize, changeNote } = await openInquiry();
+    for (let i = files.length; i < 1200; i++) files.push(Object.assign(new TFile(`Book/${i + 1} Scene.md`), { basename: `${i + 1} Scene`, stat: { mtime: 1 } }));
+    changeNote();
+    resize(width + 1);
+    const { viewBox, textFloor, corpus } = view.paneLayout;
+    const text = Math.max(17, textFloor);
+    const shown = root.find('ert-inquiry-pager-frame').filter(frame => !frame.hasClass('ert-hidden'));
+    expect(shown.length).toBeGreaterThan(0);
+    for (const frame of shown) {
+        const at = (name: string) => Number(frame.getAttribute(name));
+        // Two arrows and "10 / 12", with a gap on each side of the counter.
+        expect(at('width')).toBeGreaterThan(2 * Math.max(38, 1.6 * textFloor) + 3.4 * text);
+        expect(at('height')).toBeGreaterThanOrEqual(1.4 * textFloor);
+    }
+    for (const frame of root.find('ert-inquiry-cc-pager-frame').filter(frame => !frame.hasClass('ert-hidden'))) {
+        const y = Number(frame.getAttribute('y'));
+        expect(y).toBeGreaterThanOrEqual(corpus.top + (corpus.rows - 1) * CORPUS_COLUMN_STEP + CC_PAGE_BASE_SIZE);
+        expect(y + Number(frame.getAttribute('height'))).toBeLessThanOrEqual(viewBox.y + viewBox.height);
+    }
 });
 
 it.each([200, 260, 339])('puts the dismiss line under the countdown in a pane %i wide', async width => {

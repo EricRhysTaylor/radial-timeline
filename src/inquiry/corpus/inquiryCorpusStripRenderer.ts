@@ -1,7 +1,8 @@
 import type { SceneInclusion } from '../../types/settings';
 import { t } from '../../i18n';
 import { addTooltipData } from '../../utils/tooltip';
-import { createInquiryPager, INQUIRY_PAGER_WIDTH, updateInquiryPager, type InquiryPager } from '../dom/inquiryPager';
+import { pagerSize } from '../inquiryPaneLayout';
+import { createInquiryPager, updateInquiryPager, type InquiryPager } from '../dom/inquiryPager';
 import {
     CC_HEADER_ICON_GAP,
     CC_HEADER_ICON_OFFSET,
@@ -664,8 +665,9 @@ export function renderInquiryCorpusStrip(args: {
     }
     if (refs.ccPager) {
         const paneRight = args.pane.viewBox.x + args.pane.viewBox.width;
-        const pagerX = Math.min(layout.pagerX - INQUIRY_PAGER_WIDTH / 2, paneRight - INQUIRY_PAGER_WIDTH);
-        updateInquiryPager(refs.ccPager, layout.page, layout.pageCount, pagerX, layout.pagerY);
+        const { width } = pagerSize(args.pane.textFloor);
+        const pagerX = Math.min(layout.pagerX - width / 2, paneRight - width);
+        updateInquiryPager(refs.ccPager, layout.page, layout.pageCount, pagerX, layout.pagerY, args.pane.textFloor);
     }
 
     const classLayouts = headingGroup

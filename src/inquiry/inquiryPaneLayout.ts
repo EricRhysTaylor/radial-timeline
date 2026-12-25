@@ -86,7 +86,9 @@ const MINIMAP_Y = -520;
 const WIDE_MINIMAP_ROWS = 6;
 const TOP_MARGIN = 28;
 const PAGER_TOP_MARGIN = 7;
+const PAGER_WIDTH = 144;
 const PAGER_HEIGHT = 44;
+const PAGER_TEXT_SIZE = 17;
 const PAGER_GAP = 3;
 const WHEEL_BOTTOM = SCENE_DOSSIER_FOCUS_RADIUS + SCENE_DOSSIER_CANVAS_Y + 10;
 const WHEEL_WIDTH = SCENE_DOSSIER_WIDTH + 20;
@@ -138,8 +140,16 @@ function minimapMinLength(textFloor: number): number {
     return MINIMAP_DEFAULT_LENGTH * Math.max(1, textFloor / CACHE_COUNTDOWN_SIZE);
 }
 
-function minimapTop(rows: number, paged: boolean): number {
-    return paged ? getMinimapPagerY(rows) - PAGER_TOP_MARGIN : getMinimapTopTickY(rows) - TOP_MARGIN;
+/** The page arrows and their counter grow with the text in a small pane. */
+export function pagerSize(textFloor: number): { width: number; height: number } {
+    return {
+        width: PAGER_WIDTH * Math.max(1, textFloor / PAGER_TEXT_SIZE),
+        height: Math.max(PAGER_HEIGHT, 1.5 * textFloor)
+    };
+}
+
+function minimapTop(rows: number, paged: boolean, textFloor: number): number {
+    return paged ? getMinimapPagerY(rows, pagerSize(textFloor).height) - PAGER_TOP_MARGIN : getMinimapTopTickY(rows) - TOP_MARGIN;
 }
 
 function wideCandidate(
@@ -162,13 +172,19 @@ function wideCandidate(
     const maxLength = viewWidth - 2 * CC_RIGHT_MARGIN;
     const rowsNeeded = Math.max(1, Math.ceil(content.scenes / getMinimapColumns(maxLength)));
     const minimapPages = Math.ceil(rowsNeeded / WIDE_MINIMAP_ROWS);
-    const y = minimapY + minimapTop(Math.min(rowsNeeded, WIDE_MINIMAP_ROWS), minimapPages > 1);
+    const y = minimapY + minimapTop(Math.min(rowsNeeded, WIDE_MINIMAP_ROWS), minimapPages > 1, textFloor);
     const bottom = y + viewHeight;
     if (bottom < WHEEL_BOTTOM) return null;
 
-    const corpusBottom = bottom - CC_BOTTOM_MARGIN;
-    const rows = Math.floor((corpusBottom - COLUMNS_TOP + CORPUS_COLUMN_STEP - CC_PAGE_BASE_SIZE) / CORPUS_COLUMN_STEP);
-    const corpusPages = packCorpusColumns(content.corpus, rows, sideWidth, textFloor).length;
+    const rowsAbove = (edge: number): number =>
+        Math.floor((edge - COLUMNS_TOP + CORPUS_COLUMN_STEP - CC_PAGE_BASE_SIZE) / CORPUS_COLUMN_STEP);
+    const pagerHeight = pagerSize(textFloor).height;
+    let rows = rowsAbove(bottom - CC_BOTTOM_MARGIN);
+    let corpusPages = packCorpusColumns(content.corpus, rows, sideWidth, textFloor).length;
+    if (corpusPages > 1) {
+        rows = rowsAbove(bottom - pagerHeight - 2 * PAGER_GAP);
+        corpusPages = packCorpusColumns(content.corpus, rows, sideWidth, textFloor).length;
+    }
     return {
         scale,
         viewBox: { x: -viewWidth / 2, y, width: viewWidth, height: viewHeight },
@@ -177,7 +193,7 @@ function wideCandidate(
         footerDrop,
         minimapY,
         minimap: { minLength: minimapMinLength(textFloor), maxLength, maxRows: WIDE_MINIMAP_ROWS },
-        corpus: { arrangement: 'columns', top: COLUMNS_TOP, rows, outerEdge, sideWidth, pagerY: corpusBottom + PAGER_GAP },
+        corpus: { arrangement: 'columns', top: COLUMNS_TOP, rows, outerEdge, sideWidth, pagerY: bottom - pagerHeight - PAGER_GAP },
         minimapPages,
         corpusPages
     };
@@ -199,12 +215,14 @@ function tallCandidate(width: number, height: number, scale: number, content: In
     const headingY = WHEEL_BOTTOM + HEADING_GAP + floorText(15, textFloor) / 2;
     const top = headingY + floorText(15, textFloor) / 2 + HEADING_GAP;
 
+    const pagerHeight = pagerSize(textFloor).height;
+
     // Share the height between the two, giving the minimap no more pages than it needs.
     let best: Candidate | null = null;
     for (let minimapPages = 1; minimapPages <= minimapRowsNeeded; minimapPages++) {
         if (best && minimapPages >= best.minimapPages + best.corpusPages) break;
         const minimapRows = Math.ceil(minimapRowsNeeded / minimapPages);
-        const y = minimapY + minimapTop(minimapRows, minimapPages > 1);
+        const y = minimapY + minimapTop(minimapRows, minimapPages > 1, textFloor);
         const bottom = y + viewHeight;
         const rowsAbove = (edge: number): number =>
             Math.floor((edge - top + CORPUS_COLUMN_STEP - CC_PAGE_BASE_SIZE) / CORPUS_COLUMN_STEP);
@@ -213,7 +231,7 @@ function tallCandidate(width: number, height: number, scale: number, content: In
         let rows = rowsWithoutPager;
         let corpusPages = packCorpusRows(content.corpus, columns, rows, textFloor).length;
         if (corpusPages > 1) {
-            rows = rowsAbove(bottom - CC_BOTTOM_MARGIN);
+            rows = rowsAbove(bottom - pagerHeight - 2 * PAGER_GAP);
             if (rows < MIN_CORPUS_ROWS) continue;
             corpusPages = packCorpusRows(content.corpus, columns, rows, textFloor).length;
         }
@@ -228,7 +246,7 @@ function tallCandidate(width: number, height: number, scale: number, content: In
             minimap: { minLength: minimapMinLength(textFloor), maxLength, maxRows: minimapRows },
             corpus: {
                 arrangement: 'rows', top, rows, columns, headingY,
-                pagerY: bottom - PAGER_HEIGHT - PAGER_GAP
+                pagerY: bottom - pagerHeight - PAGER_GAP
             },
             minimapPages,
             corpusPages

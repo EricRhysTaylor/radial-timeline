@@ -11,6 +11,8 @@ import { ko } from '../i18n/locales/ko';
 import { th } from '../i18n/locales/th';
 import { vi as vietnamese } from '../i18n/locales/vi';
 import { zh } from '../i18n/locales/zh';
+import { PREVIEW_RESULTS_FOOTER_OFFSET } from './constants/inquiryLayout';
+import { UPPER_ZONES_TOP } from './inquiryPaneLayout';
 import { AiActivity } from '../ai/activity/aiActivity';
 import { InquiryView } from './InquiryView';
 import { ALL_CANONICAL_QUESTIONS } from './questions/canonicalQuestions';
@@ -374,6 +376,45 @@ it('reads new source settings when the run ends, not during it', async () => {
     view.applySession({ result: answer([]) }, 'fresh');
     expect(view.corpus.scenes).toHaveLength(390);
     expect(root.find('ert-inquiry-cc-class-label')[0].content).toContain('390');
+});
+
+it('keeps the scenes a run sent when a demo is added, and reads them when it ends', async () => {
+    Object.assign(pane, { width: 420, height: 800 });
+    const { view, root, files } = await openInquiry();
+    view.startRunningAnimations = () => undefined;
+    view.sessionStore.hydrate = async () => undefined;
+    view.plugin.aiActivity.begin = () => ({ end: () => undefined });
+    view.setRunning(true);
+    files.length = 390;
+    await view.onDemoProjectsChanged();
+    expect(view.corpus.scenes).toHaveLength(400);
+    expect(root.find('ert-inquiry-cc-class-label')[0].content).toContain('400');
+    view.setRunning(false);
+    view.refreshUI({ skipCorpus: true });
+    expect(view.corpus.scenes).toHaveLength(390);
+    expect(root.find('ert-inquiry-cc-class-label')[0].content).toContain('390');
+});
+
+it.each([200, 260, 339])('puts the dismiss line under the countdown in a pane %i wide', async width => {
+    Object.assign(pane, { width, height: 600 });
+    const { view, root } = await openInquiry();
+    view.showResultsPreview(answer([]));
+    const { textFloor, minimapY } = view.paneLayout;
+    const y = (cls: string) => Number(root.find(cls)[0].getAttribute('y'));
+    const besideCountdown = minimapY + view.minimap.backboneBottomEdge + PREVIEW_RESULTS_FOOTER_OFFSET - view.minimap.getPreviewPanelTargetY();
+    expect(y('ert-inquiry-preview-footer') - besideCountdown).toBeGreaterThan(textFloor);
+    expect(y('ert-inquiry-preview-hero')).toBeGreaterThan(y('ert-inquiry-preview-footer') + textFloor);
+});
+
+it.each([[352, 352], [352, 778], [1400, 900]])('leaves the zone buttons clickable under a long answer at %i by %i', async (width, height) => {
+    Object.assign(pane, { width, height });
+    const { view } = await openInquiry();
+    view.showResultsPreview(answer([]));
+    view.previewPanelHeight = 2000;
+    view.updateResultsFooterPosition();
+    const area = view.previewClickTarget;
+    const bottom = view.minimap.getPreviewPanelTargetY() + Number(area.getAttribute('y')) + Number(area.getAttribute('height'));
+    expect(bottom).toBeCloseTo(UPPER_ZONES_TOP, 1);
 });
 
 it.each([[352, 352], [352, 520], [420, 800]])('keeps the countdown at the left end of a short book clear of the dismiss line at %i by %i', async (width, height) => {

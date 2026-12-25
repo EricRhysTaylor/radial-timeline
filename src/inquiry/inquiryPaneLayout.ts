@@ -59,6 +59,8 @@ export type InquiryPaneLayout = {
     /** Smallest text size, in drawing units. */
     textFloor: number;
     answerWidth: number;
+    /** How far the line that dismisses an answer drops, to pass under the cache countdown in a narrow pane. */
+    footerDrop: number;
     minimapY: number;
     minimap: InquiryMinimapRegion;
     corpus: InquiryCorpusRegion;
@@ -93,7 +95,11 @@ const TALL_ANSWER_MARGIN = 50;
 const HEADING_GAP = 20;
 /** Leaves a gutter beyond the scene comment for its large braces. */
 const COLUMNS_INNER_EDGE = SCENE_DOSSIER_WIDTH / 2 + 54;
-const COLUMNS_TOP = Math.round(Math.min(ZONE_LAYOUT.setup.y, ZONE_LAYOUT.pressure.y) - ZONE_SEGMENT_HALF_HEIGHT);
+/** Top of the two upper zone buttons. */
+export const UPPER_ZONES_TOP = Math.round(Math.min(ZONE_LAYOUT.setup.y, ZONE_LAYOUT.pressure.y) - ZONE_SEGMENT_HALF_HEIGHT);
+const COLUMNS_TOP = UPPER_ZONES_TOP;
+/** Narrower panes, in pixels, have no room for the cache countdown and the dismiss line side by side. */
+const ONE_LINE_FOOTER_WIDTH = 340;
 const MIN_CORPUS_ROWS = 3;
 
 export function floorText(size: number, textFloor: number): number {
@@ -116,11 +122,15 @@ export function footerGrowth(textFloor: number): number {
     return floorLineHeight(PREVIEW_FOOTER_HEIGHT, 14, textFloor) - PREVIEW_FOOTER_HEIGHT;
 }
 
+function footerDropFor(width: number, textFloor: number): number {
+    return width < ONE_LINE_FOOTER_WIDTH ? 1.3 * floorText(CACHE_COUNTDOWN_SIZE, textFloor) : 0;
+}
+
 /** Extra height the answer needs, with the line above it. */
-function answerGrowth(answerWidth: number, textFloor: number): number {
+function answerGrowth(answerWidth: number, textFloor: number, footerDrop: number): number {
     const enlarged = Math.max(1, textFloor / PREVIEW_HERO_SIZE);
     const lines = answerLines(answerWidth, textFloor);
-    return Math.ceil(lines * PREVIEW_HERO_LINE_HEIGHT * enlarged - PREVIEW_HERO_MAX_LINES * PREVIEW_HERO_LINE_HEIGHT + footerGrowth(textFloor));
+    return Math.ceil(lines * PREVIEW_HERO_LINE_HEIGHT * enlarged - PREVIEW_HERO_MAX_LINES * PREVIEW_HERO_LINE_HEIGHT + footerGrowth(textFloor) + footerDrop);
 }
 
 /** Keeps the cache countdown, at the minimap's left end, clear of the line that dismisses an answer. */
@@ -146,8 +156,9 @@ function wideCandidate(
     if (sideWidth < CC_PAGE_BASE_SIZE) return null;
 
     const textFloor = MINIMUM_TEXT_PX / scale;
+    const footerDrop = footerDropFor(width, textFloor);
     const answerWidth = Math.min(PREVIEW_RESULTS_HERO_MAX_WIDTH, viewWidth - 2 * ANSWER_MARGIN);
-    const minimapY = MINIMAP_Y - answerRoom * answerGrowth(answerWidth, textFloor);
+    const minimapY = MINIMAP_Y - answerRoom * answerGrowth(answerWidth, textFloor, footerDrop);
     const maxLength = viewWidth - 2 * CC_RIGHT_MARGIN;
     const rowsNeeded = Math.max(1, Math.ceil(content.scenes / getMinimapColumns(maxLength)));
     const minimapPages = Math.ceil(rowsNeeded / WIDE_MINIMAP_ROWS);
@@ -163,6 +174,7 @@ function wideCandidate(
         viewBox: { x: -viewWidth / 2, y, width: viewWidth, height: viewHeight },
         textFloor,
         answerWidth,
+        footerDrop,
         minimapY,
         minimap: { minLength: minimapMinLength(textFloor), maxLength, maxRows: WIDE_MINIMAP_ROWS },
         corpus: { arrangement: 'columns', top: COLUMNS_TOP, rows, outerEdge, sideWidth, pagerY: corpusBottom + PAGER_GAP },
@@ -177,8 +189,9 @@ function tallCandidate(width: number, height: number, scale: number, content: In
     if (viewWidth < WHEEL_WIDTH) return null;
 
     const textFloor = MINIMUM_TEXT_PX / scale;
+    const footerDrop = footerDropFor(width, textFloor);
     const answerWidth = Math.min(PREVIEW_RESULTS_HERO_MAX_WIDTH, viewWidth - 2 * TALL_ANSWER_MARGIN);
-    const minimapY = MINIMAP_Y - answerGrowth(answerWidth, textFloor);
+    const minimapY = MINIMAP_Y - answerGrowth(answerWidth, textFloor, footerDrop);
     const maxLength = viewWidth - 2 * CC_RIGHT_MARGIN;
     const minimapColumns = getMinimapColumns(maxLength);
     const minimapRowsNeeded = Math.max(1, Math.ceil(content.scenes / minimapColumns));
@@ -210,6 +223,7 @@ function tallCandidate(width: number, height: number, scale: number, content: In
             viewBox: { x: -viewWidth / 2, y, width: viewWidth, height: viewHeight },
             textFloor,
             answerWidth,
+            footerDrop,
             minimapY,
             minimap: { minLength: minimapMinLength(textFloor), maxLength, maxRows: minimapRows },
             corpus: {

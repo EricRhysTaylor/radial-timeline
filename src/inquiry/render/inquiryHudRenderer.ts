@@ -20,7 +20,7 @@ import {
     PREVIEW_SHIMMER_OVERHANG,
     PREVIEW_SHIMMER_WIDTH
 } from '../constants/inquiryLayout';
-import { answerLines, floorLineHeight, footerGrowth } from '../inquiryPaneLayout';
+import { answerLines, floorLineHeight, footerGrowth, UPPER_ZONES_TOP } from '../inquiryPaneLayout';
 import { clearSvgChildren, createSvgElement } from '../minimap/svgUtils';
 import type { InquiryLens, InquiryZone } from '../state';
 import type { InquiryPreviewRow } from '../types/inquiryViewTypes';
@@ -48,6 +48,7 @@ export function renderInquiryPromptPreviewLayout(args: {
     metaOverride?: string;
     hideEmpty?: boolean;
     answerWidth: number;
+    footerDrop: number;
     textFloor: number;
     /** Extra height of a running status that wraps or moves down in a small pane. Null without a status. */
     runningNoteGrowth: number | null;
@@ -87,7 +88,7 @@ export function renderInquiryPromptPreviewLayout(args: {
     const isResultsPreview = refs.previewGroup.classList.contains('is-results');
     const heroLineHeight = floorLineHeight(PREVIEW_HERO_LINE_HEIGHT, PREVIEW_HERO_SIZE, args.textFloor);
     const metaLineHeight = floorLineHeight(PREVIEW_META_LINE_HEIGHT, 12, args.textFloor);
-    let contentOffsetY = isResultsPreview ? footerGrowth(args.textFloor) : 0;
+    let contentOffsetY = isResultsPreview ? footerGrowth(args.textFloor) + args.footerDrop : 0;
     if (args.runningNoteGrowth !== null) contentOffsetY = PREVIEW_RUNNING_CONTENT_OFFSET_Y + args.runningNoteGrowth;
     refs.previewHero.setAttribute('y', String(PREVIEW_PANEL_PADDING_Y + contentOffsetY));
 
@@ -199,6 +200,7 @@ export function updateInquiryPreviewShimmerText(args: {
 export function updateInquiryPreviewShimmerLayout(args: {
     refs: InquiryPreviewRendererRefs;
     isRunning: boolean;
+    panelY: number;
 }): void {
     if (!args.refs.previewShimmerMaskRect || !args.refs.previewShimmerGroup) return;
     const height = Math.max(args.refs.previewPanelHeight, PREVIEW_PILL_HEIGHT * 2);
@@ -237,7 +239,8 @@ export function updateInquiryPreviewShimmerLayout(args: {
 
     updateInquiryPreviewClickTargetLayout({
         refs: args.refs,
-        isRunning: args.isRunning
+        isRunning: args.isRunning,
+        panelY: args.panelY
     });
 }
 
@@ -247,20 +250,23 @@ export function updateInquiryResultsFooterPosition(args: {
     minimapY: number;
     panelY: number;
     backboneBottom: number;
+    footerDrop: number;
 }): void {
     if (!args.refs.previewFooter || !args.refs.previewGroup) return;
     if (!args.refs.previewGroup.classList.contains('is-results')) return;
-    const footerY = (args.minimapY + args.backboneBottom + PREVIEW_RESULTS_FOOTER_OFFSET) - args.panelY;
+    const footerY = (args.minimapY + args.backboneBottom + PREVIEW_RESULTS_FOOTER_OFFSET + args.footerDrop) - args.panelY;
     args.refs.previewFooter.setAttribute('y', footerY.toFixed(2));
     updateInquiryPreviewClickTargetLayout({
         refs: args.refs,
-        isRunning: args.isRunning
+        isRunning: args.isRunning,
+        panelY: args.panelY
     });
 }
 
 export function updateInquiryPreviewClickTargetLayout(args: {
     refs: InquiryPreviewRendererRefs;
     isRunning: boolean;
+    panelY: number;
 }): void {
     const clickTarget = args.refs.previewClickTarget;
     if (!clickTarget) return;
@@ -290,7 +296,8 @@ export function updateInquiryPreviewClickTargetLayout(args: {
     clickTarget.setAttribute('x', String(startX));
     clickTarget.setAttribute('y', String(startY));
     clickTarget.setAttribute('width', String(PREVIEW_PANEL_WIDTH));
-    clickTarget.setAttribute('height', String(height));
+    // The zone buttons stay clickable under a long answer.
+    clickTarget.setAttribute('height', String(Math.max(0, Math.min(height, UPPER_ZONES_TOP - args.panelY - startY))));
 }
 
 function layoutInquiryPreviewPills(args: {

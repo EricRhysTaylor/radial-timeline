@@ -3441,8 +3441,12 @@ export class InquiryView extends ItemView {
         this.perfCounters.refreshUICalls++;
         this.invalidateRefreshCycleCaches();
         const projectChanged = this.syncProjectSelection();
-        const readScenes = projectChanged || (this.scenesChanged && !this.state.isRunning);
-        this.refreshDataDependencies(readScenes ? false : options?.skipCorpus);
+        if (this.state.isRunning && this.corpus) {
+            // A run keeps the scenes it sent. The refresh that ends it reads them again.
+            if (!options?.skipCorpus) this.scenesChanged = true;
+        } else {
+            this.refreshDataDependencies(!projectChanged && !this.scenesChanged && options?.skipCorpus);
+        }
         this.refreshDerivedViewState();
         this.refreshVisualChrome();
     }
@@ -9931,6 +9935,7 @@ export class InquiryView extends ItemView {
             metaOverride,
             hideEmpty: layoutOptions?.hideEmpty,
             answerWidth: this.paneLayout.answerWidth,
+            footerDrop: this.paneLayout.footerDrop,
             textFloor: this.paneLayout.textFloor,
             // The status is set before the run starts, so its text says whether there is one.
             runningNoteGrowth: this.runningNoteText ? this.runningNoteGrowth : null,
@@ -10329,7 +10334,8 @@ export class InquiryView extends ItemView {
                 previewShimmerMaskRect: this.previewShimmerMaskRect,
                 previewPanelHeight: this.previewPanelHeight
             },
-            isRunning: this.state.isRunning
+            isRunning: this.state.isRunning,
+            panelY: this.minimap.getPreviewPanelTargetY()
         });
     }
 
@@ -10353,7 +10359,8 @@ export class InquiryView extends ItemView {
             isRunning: this.state.isRunning,
             minimapY: this.paneLayout.minimapY,
             panelY,
-            backboneBottom: this.minimap.backboneBottomEdge
+            backboneBottom: this.minimap.backboneBottomEdge,
+            footerDrop: this.paneLayout.footerDrop
         });
     }
 

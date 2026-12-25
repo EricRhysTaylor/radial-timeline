@@ -4120,6 +4120,7 @@ export const en = {
             updateHeld: 'Update held on Community on {{date}}. Review it on the book\'s Share page.',
             takenOffline: 'Taken offline on Community on {{date}}.',
             bookDisconnected: 'Disconnected from this vault on Community on {{date}}. It stays on Community, edited there. Turn Keep timeline updated on to send this vault\'s book as a new one.',
+            bookDisconnectedSend: 'Disconnected from this vault on Community on {{date}}. Click Send again to send it as a new book.',
             disconnectedCommunity: 'Disconnected on Community on {{date}}. Connect again with a new connection code.',
             disconnectedVault: 'Disconnected in Radial Timeline on {{date}}. Connect again with a new connection code.',
             disconnectedReplaced: 'Disconnected on {{date}}, when another vault connected to this book. Connect again with a new connection code.',

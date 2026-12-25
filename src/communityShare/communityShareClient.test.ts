@@ -1162,12 +1162,19 @@ describe('Community Share activation client', () => {
         it('Send again, once told the book is disconnected on Community, sends it as a new book under its Title', async () => {
             const { plugin, book, state, sent } = setup(undefined);
             state.disconnected = true;
-            await expect(sendPublicTitle(plugin as never, 'book-1', 'The Title', SEEN)).rejects.toMatchObject({ code: 'book_disconnected' });
+            await expect(sendPublicTitle(plugin as never, 'book-1', 'The Title', SEEN)).rejects.toMatchObject({ code: 'book_disconnected', message: expect.stringMatching(/^Disconnected from this vault on Community on .*2026.*\. Click Send again to send it as a new book\.$/) });
             expect(book.publicLabel).toBe('The Label');
             await sendPublicTitle(plugin as never, 'book-1', 'The Title', { ...SEEN, asNewBook: true });
             expect(sent.map(row => row.title)).toEqual(['The Title', 'The Title']);
             expect(state.shown).toBe('The Title');
             expect(book).not.toHaveProperty('publicLabel');
+        });
+
+        it('Use as Title of a disconnected book points to Keep timeline updated, as it has no Send', async () => {
+            const { plugin, titles, state } = setup(undefined);
+            state.disconnected = true;
+            titles['Books/One'] = 'The Label';
+            await expect(sendPublicTitle(plugin as never, 'book-1', 'The Label', { ...SEEN, title: 'The Label' })).rejects.toThrow('Turn Keep timeline updated on');
         });
 
         it('an older failure leaves the Mailbox once Community answers and every book is held, and no sync is recorded', async () => {

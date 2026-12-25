@@ -36,7 +36,7 @@ import { COMMUNITY_UUID_RE } from './communityShareSettings';
 import { communityBookKeys, rememberCommunityBookKey } from './bookKeys';
 import { bookIfUnchanged, clearTitleChange, pluginBookTitle, requestTitleChange, type LabelChoice } from './bookTitle';
 import { readerName } from './publicLabel';
-import { bookDisconnectedNote } from './sharingWords';
+import { bookDisconnectedNote, labelledBookDisconnectedNote } from './sharingWords';
 import { bestMatchPerCard, bookCheckRequests, vaultBookSceneIds } from './pickVault';
 
 export interface BookMatch {
@@ -284,7 +284,11 @@ export async function sendPublicTitle(plugin: RadialTimelinePlugin, bookId: stri
     const answer = await syncCommunityProjects(plugin, overLabel ? { titleOverLabel: overLabel, ...(overLabel.asNewBook ? { shareAsNewBookKey: bookId } : {}) } : {});
     // The answer names books by this vault's own ids (syncCommunityProjects).
     const disconnected = answer.disconnected?.find(row => row.book_key === bookId);
-    if (disconnected) throw new CommunityShareError('book_disconnected', bookDisconnectedNote(disconnected.at));
+    if (disconnected) {
+        // After Use as Title the label is the Title: its Send is gone, and Keep timeline updated can send the book.
+        const sendIsThere = overLabel && overLabel.title !== overLabel.label;
+        throw new CommunityShareError('book_disconnected', (sendIsThere ? labelledBookDisconnectedNote : bookDisconnectedNote)(disconnected.at));
+    }
     if (!answer.projects.some(project => project.book_key === bookId && project.title === title)) {
         throw new CommunityShareError('title_not_synced', t('ui.communityShareSection.titleNotSynced'));
     }

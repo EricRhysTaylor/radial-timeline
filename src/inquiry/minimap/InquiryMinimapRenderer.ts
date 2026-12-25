@@ -51,6 +51,8 @@ type BackboneColors = [RgbColor, RgbColor, RgbColor];
 // ── Constants ────────────────────────────────────────────────────────
 
 export const MINIMAP_TOKEN_CAP_Y = 7;
+/** Room for the run clock at the right end of the line under the minimap. */
+export const MINIMAP_CLOCK_WIDTH = 185;
 export const MINIMAP_TOKEN_CAP_BAR_HEIGHT = 4;
 export const MINIMAP_TOKEN_CAP_ENDCAP_HEIGHT = 10;
 export const MINIMAP_BACKBONE_ENDCAP_OFFSET_Y = 2;
@@ -204,11 +206,23 @@ function appendMinimapLucideIcon(parent: SVGElement, name: MinimapIconName, widt
 
 // ── Renderer class ──────────────────────────────────────────────────
 
+export type MinimapTickCallbacks = {
+    getItemTitle: (item: InquiryCorpusItem) => string;
+    registerDomEvent: (el: HTMLElement, event: string, handler: (e: Event) => void) => void;
+    onTickClick: (item: InquiryCorpusItem, event: MouseEvent) => void;
+    onTickContextMenu: (item: InquiryCorpusItem, event: MouseEvent) => void;
+    onTickHover: (item: InquiryCorpusItem, label: string, fullLabel: string) => void;
+    onTickLeave: () => void;
+    onPageStep: (delta: number) => void;
+};
+
 export class InquiryMinimapRenderer {
 
     // ── SVG element refs (private — written via initElements) ────────
 
     private minimapTicksEl?: SVGGElement;
+    private tickCallbacks?: MinimapTickCallbacks;
+    private readonly tickDetails = new WeakMap<Element, { item: InquiryCorpusItem; label: string; fullLabel: string }>();
     private minimapBaseline?: SVGLineElement;
     private minimapEndCapStart?: SVGRectElement;
     private minimapEndCapEnd?: SVGRectElement;
@@ -307,10 +321,10 @@ export class InquiryMinimapRenderer {
 
         this.runClockFrame = createSvgElement('foreignObject');
         this.runClockFrame.classList.add('ert-inquiry-minimap-clock-frame', 'ert-hidden');
-        this.runClockFrame.setAttribute('x', String(baselineStartX + baselineLength - 185));
+        this.runClockFrame.setAttribute('x', String(baselineStartX + baselineLength - MINIMAP_CLOCK_WIDTH));
         // The running note begins at y=33 in the existing preview band.
         this.runClockFrame.setAttribute('y', '30');
-        this.runClockFrame.setAttribute('width', '185');
+        this.runClockFrame.setAttribute('width', String(MINIMAP_CLOCK_WIDTH));
         this.runClockFrame.setAttribute('height', '44');
         this.runClock = parentGroup.ownerDocument.win.createDiv({
             cls: 'ert-inquiry-minimap-clock',
@@ -325,6 +339,29 @@ export class InquiryMinimapRenderer {
         parentGroup.appendChild(this.minimapTokenCapCachedOverlay);
 
         this.minimapTicksEl = createSvgGroup(parentGroup, 'ert-inquiry-minimap-ticks', baselineStartX, 0);
+        this.tickCallbacks = undefined;
+    }
+
+    /** One set of handlers for every tick: ticks are drawn again at each step of a resize. */
+    private bindTickEvents(ticks: SVGGElement, registerDomEvent: MinimapTickCallbacks['registerDomEvent']): void {
+        const on = <E extends MouseEvent>(
+            type: string,
+            handler: (callbacks: MinimapTickCallbacks, tick: { item: InquiryCorpusItem; label: string; fullLabel: string }, event: E) => void
+        ): void => {
+            registerDomEvent(ticks as unknown as HTMLElement, type, (event: Event) => {
+                const tick = (event.target as Element | null)?.closest('.ert-inquiry-minimap-tick');
+                const details = tick && this.tickDetails.get(tick);
+                if (!details || !this.tickCallbacks) return;
+                // Moving between the parts of one tick neither enters nor leaves it.
+                const crossing = type === 'pointerover' || type === 'pointerout';
+                if (crossing && tick.contains((event as PointerEvent).relatedTarget as Node | null)) return;
+                handler(this.tickCallbacks, details, event as E);
+            });
+        };
+        on<MouseEvent>('click', (callbacks, { item }, event) => callbacks.onTickClick(item, event));
+        on<MouseEvent>('contextmenu', (callbacks, { item }, event) => callbacks.onTickContextMenu(item, event));
+        on<PointerEvent>('pointerover', (callbacks, { item, label, fullLabel }) => callbacks.onTickHover(item, label, fullLabel));
+        on<PointerEvent>('pointerout', callbacks => callbacks.onTickLeave());
     }
 
     /** Create the backbone clip-path in the <defs> section.
@@ -348,6 +385,13 @@ export class InquiryMinimapRenderer {
         this.groupY = pane.minimapY;
         this.textFloor = pane.textFloor;
         this.minimapGroup?.setAttribute('transform', `translate(0 ${pane.minimapY})`);
+        this.runClockFrame?.setAttribute('y', String(30 + this.labelDrop));
+        this.minimapPassLabel?.setAttribute('y', String(29 + this.labelDrop));
+    }
+
+    /** How far the token labels, enlarged for a small pane, reach below their usual line. */
+    get labelDrop(): number {
+        return Math.max(0, this.textFloor * 0.85 - 12);
     }
 
     /** Whether the minimap SVG group has been initialized. */
@@ -769,7 +813,7 @@ export class InquiryMinimapRenderer {
 
         const baselineStart = Math.round(this.minimapLayout.startX);
         const length = this.minimapLayout.length;
-        const labelY = MINIMAP_TOKEN_CAP_Y + MINIMAP_TOKEN_CAP_ENDCAP_HEIGHT + Math.max(12, this.textFloor * 0.85);
+        const labelY = MINIMAP_TOKEN_CAP_Y + MINIMAP_TOKEN_CAP_ENDCAP_HEIGHT + 12 + this.labelDrop;
 
         // Left endcap label: "0"
         const leftLabel = createSvgText(this.minimapTokenCapLabelGroup, 'ert-inquiry-minimap-tokencap-label', '0', baselineStart, labelY);
@@ -1076,15 +1120,7 @@ export class InquiryMinimapRenderer {
         items: InquiryCorpusItem[],
         scope: InquiryScope,
         region: InquiryPaneLayout['minimap'],
-        callbacks: {
-            getItemTitle: (item: InquiryCorpusItem) => string;
-            registerDomEvent: (el: HTMLElement, event: string, handler: (e: Event) => void) => void;
-            onTickClick: (item: InquiryCorpusItem, event: MouseEvent) => void;
-            onTickContextMenu: (item: InquiryCorpusItem, event: MouseEvent) => void;
-            onTickHover: (item: InquiryCorpusItem, label: string, fullLabel: string) => void;
-            onTickLeave: () => void;
-            onPageStep: (delta: number) => void;
-        },
+        callbacks: MinimapTickCallbacks,
         page: number
     ): {
         tickLayouts: Array<{ x: number; y: number; width: number; height: number; rowIndex: number }>;
@@ -1092,6 +1128,8 @@ export class InquiryMinimapRenderer {
         page: number;
     } | null {
         if (!this.minimapGroup || !this.minimapTicksEl || !this.minimapLayout || !this.minimapBaseline) return null;
+        if (!this.tickCallbacks) this.bindTickEvents(this.minimapTicksEl, callbacks.registerDomEvent);
+        this.tickCallbacks = callbacks;
         clearSvgChildren(this.minimapTicksEl);
         this.minimapTicks = [];
         this.minimapSweepTicks = [];
@@ -1113,7 +1151,7 @@ export class InquiryMinimapRenderer {
             clearSvgChildren(this.minimapStagesGroup);
         }
         this.minimapLayout = { startX: baselineStart, length };
-        this.runClockFrame?.setAttribute('x', String(baselineEnd - 185));
+        this.runClockFrame?.setAttribute('x', String(baselineEnd - MINIMAP_CLOCK_WIDTH));
         if (layout.pageCount > 1 && !this.tickPager) {
             this.tickPager = createInquiryPager(this.minimapGroup, 'ert-inquiry-minimap-pager-frame', {
                 previous: t('ui.inquiryView.previousMinimapPage'),
@@ -1226,18 +1264,7 @@ export class InquiryMinimapRenderer {
             }
             addTooltipData(tick, fullLabel, 'bottom');
             tick.setAttribute('data-rt-tip-offset-y', '6');
-            callbacks.registerDomEvent(tick as unknown as HTMLElement, 'click', (event: Event) => {
-                callbacks.onTickClick(item, event as MouseEvent);
-            });
-            callbacks.registerDomEvent(tick as unknown as HTMLElement, 'contextmenu', (event: Event) => {
-                callbacks.onTickContextMenu(item, event as MouseEvent);
-            });
-            callbacks.registerDomEvent(tick as unknown as HTMLElement, 'pointerenter', () => {
-                callbacks.onTickHover(item, label, fullLabel);
-            });
-            callbacks.registerDomEvent(tick as unknown as HTMLElement, 'pointerleave', () => {
-                callbacks.onTickLeave();
-            });
+            this.tickDetails.set(tick, { item, label, fullLabel });
             this.minimapTicks.push(tick);
             tickLayouts.push({ x, y, width: tickWidth, height: tickHeight, rowIndex });
         }

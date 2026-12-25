@@ -585,6 +585,9 @@ export function renderInquiryCorpusStrip(args: {
         refs.ccClassLabels.push({ group: headerGroup, hit, icon, iconOuter, iconInner, text: label });
     }
 
+    // A hidden header measures zero wide, so show the ones in use before measuring them.
+    refs.ccClassLabels.forEach((header, index) => header.group.classList.toggle('ert-hidden', index >= classLabelCount));
+
     // ── Position labels ──
     refs.ccLabel.textContent = args.getScopeLabel();
     // Letter spacing adds a trailing gap that text-anchor: middle counts, so the title is centered by hand.
@@ -708,7 +711,6 @@ export function renderInquiryCorpusStrip(args: {
         header.hit.setAttribute('y', String(Math.round(classLayout.y - (hitHeight / 2))));
         header.hit.setAttribute('width', String(Math.round(totalWidth + (hitPaddingX * 2))));
         header.hit.setAttribute('height', String(Math.round(hitHeight)));
-        header.group.classList.remove('ert-hidden');
         addTooltipData(
             header.group,
             args.getHeaderTooltip(group.className, group.mode, group.count, group.headerTooltipLabel),
@@ -774,11 +776,6 @@ export function renderInquiryCorpusStrip(args: {
         slot.hit.setAttribute('width', String(layout.pageWidth));
         slot.hit.setAttribute('height', String(layout.pageHeight));
         sizeCorpusPageGlyph(slot.page, layout.pageWidth);
-    });
-
-    refs.ccClassLabels.forEach((header, index) => {
-        if (index < classLayouts.length) return;
-        header.group.classList.add('ert-hidden');
     });
 
     // Ensure legend panel paints on top of corpus cells (SVG z-order = DOM order)

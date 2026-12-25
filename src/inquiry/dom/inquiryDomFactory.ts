@@ -3,6 +3,7 @@ import {
     DEBUG_SVG_OVERLAY,
     GLYPH_OFFSET_Y,
     PREVIEW_PANEL_PADDING_Y,
+    PREVIEW_RUNNING_NOTE_Y,
     PREVIEW_PANEL_WIDTH,
     PREVIEW_PANEL_Y,
     PREVIEW_PILL_HEIGHT,
@@ -179,9 +180,8 @@ export function createInquiryPromptPreviewPanel(args: {
     // pointer-events controlled by CSS — only enabled when preview is visible + results
     panel.appendChild(clickTarget);
 
-    const runningNote = createSvgText(panel, 'ert-inquiry-preview-running-note ert-hidden', '', 0, -24);
+    const runningNote = createSvgText(panel, 'ert-inquiry-preview-running-note ert-hidden', '', 0, PREVIEW_RUNNING_NOTE_Y);
     runningNote.setAttribute('text-anchor', 'start');
-    runningNote.setAttribute('dy', '12');
     runningNote.setAttribute('dominant-baseline', 'hanging');
 
     const hero = createSvgText(panel, 'ert-inquiry-preview-hero', '', 0, PREVIEW_PANEL_PADDING_Y);

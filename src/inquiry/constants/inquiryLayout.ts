@@ -24,6 +24,11 @@ export const INQUIRY_PREVIEW_LAYOUT = {
     paddingX: 32,
     paddingY: 20,
     runningContentOffsetY: -3,
+    runningNoteY: -12,
+    runningNoteSize: 12,
+    runningNoteLineHeight: 15,
+    runningNoteMaxLines: 5,
+    runningNoteClockGap: 20,
     heroSize: 22,
     heroLineHeight: 30,
     heroMaxLines: 4,
@@ -117,6 +122,11 @@ export const PREVIEW_PANEL_Y = INQUIRY_PREVIEW_LAYOUT.panelY;
 export const PREVIEW_PANEL_MINIMAP_GAP = INQUIRY_PREVIEW_LAYOUT.minimapGap;
 export const PREVIEW_PANEL_PADDING_X = INQUIRY_PREVIEW_LAYOUT.paddingX;
 export const PREVIEW_PANEL_PADDING_Y = INQUIRY_PREVIEW_LAYOUT.paddingY;
+export const PREVIEW_RUNNING_NOTE_Y = INQUIRY_PREVIEW_LAYOUT.runningNoteY;
+export const PREVIEW_RUNNING_NOTE_SIZE = INQUIRY_PREVIEW_LAYOUT.runningNoteSize;
+export const PREVIEW_RUNNING_NOTE_LINE_HEIGHT = INQUIRY_PREVIEW_LAYOUT.runningNoteLineHeight;
+export const PREVIEW_RUNNING_NOTE_MAX_LINES = INQUIRY_PREVIEW_LAYOUT.runningNoteMaxLines;
+export const PREVIEW_RUNNING_NOTE_CLOCK_GAP = INQUIRY_PREVIEW_LAYOUT.runningNoteClockGap;
 export const PREVIEW_RUNNING_CONTENT_OFFSET_Y = INQUIRY_PREVIEW_LAYOUT.runningContentOffsetY;
 export const PREVIEW_HERO_SIZE = INQUIRY_PREVIEW_LAYOUT.heroSize;
 export const PREVIEW_HERO_LINE_HEIGHT = INQUIRY_PREVIEW_LAYOUT.heroLineHeight;

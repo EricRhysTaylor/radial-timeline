@@ -51,6 +51,8 @@ export function renderInquiryPromptPreviewLayout(args: {
     isRunning: boolean;
     answerWidth: number;
     textFloor: number;
+    /** Extra height of a running status that wraps or moves down in a small pane. */
+    runningNoteGrowth: number;
     setBalancedHeroText: (
         textEl: SVGTextElement,
         text: string,
@@ -88,7 +90,9 @@ export function renderInquiryPromptPreviewLayout(args: {
     const heroTargetLines = 3;
     const heroLineHeight = floorLineHeight(PREVIEW_HERO_LINE_HEIGHT, PREVIEW_HERO_SIZE, args.textFloor);
     const metaLineHeight = floorLineHeight(PREVIEW_META_LINE_HEIGHT, 12, args.textFloor);
-    const contentOffsetY = args.isRunning ? PREVIEW_RUNNING_CONTENT_OFFSET_Y : 0;
+    const contentOffsetY = args.isRunning
+        ? PREVIEW_RUNNING_CONTENT_OFFSET_Y + args.runningNoteGrowth
+        : 0;
     refs.previewHero.setAttribute('y', String(PREVIEW_PANEL_PADDING_Y + contentOffsetY));
 
     let heroLines = 0;
@@ -278,7 +282,7 @@ export function updateInquiryPreviewClickTargetLayout(args: {
     let height = baseHeight;
 
     if (args.isRunning && args.refs.previewRunningNote && !args.refs.previewRunningNote.classList.contains('ert-hidden')) {
-        const noteTop = Number(args.refs.previewRunningNote.getAttribute('y') ?? '-24');
+        const noteTop = Number(args.refs.previewRunningNote.getAttribute('y') ?? '0');
         if (Number.isFinite(noteTop)) {
             startY = Math.min(startY, noteTop);
             height = Math.max(height, baseHeight - startY);

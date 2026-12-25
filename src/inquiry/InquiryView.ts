@@ -79,7 +79,7 @@ import { HoverPopoverController } from './dom/hoverPopoverController';
 import { anchorPanelNearTrigger } from './dom/panelAnchoring';
 import { createInquiryTitleBar, type InquiryTitleBar } from './dom/inquiryTitleBar';
 import { getMinimapPageSize } from './minimap/inquiryMinimapLayout';
-import { BASE_SIZE, buildInquiryPaneLayout, type InquiryPaneLayout } from './inquiryPaneLayout';
+import { BASE_SIZE, buildInquiryPaneLayout, floorLineHeight, type InquiryPaneLayout } from './inquiryPaneLayout';
 import { deriveBriefingArtifactClassFlags } from './briefing/briefingArtifactStatus';
 import { DisposableRegistry, clearTrackedTimer } from '../core/disposable';
 import { SceneDossierController } from './render/sceneDossierController';
@@ -189,6 +189,7 @@ import {
 import { createSvgElement, createSvgGroup, createSvgText, clearSvgChildren } from './minimap/svgUtils';
 import {
     InquiryMinimapRenderer,
+    MINIMAP_CLOCK_WIDTH,
     MIN_PROCESSING_MS,
     getExecutionColorValue,
 } from './minimap/InquiryMinimapRenderer';
@@ -254,6 +255,11 @@ import {
     GLYPH_PLACEHOLDER_FLOW,
     LENS_BACKDROP_SIZE,
     LENS_BACKDROP_VIEWBOX,
+    PREVIEW_RUNNING_NOTE_CLOCK_GAP,
+    PREVIEW_RUNNING_NOTE_LINE_HEIGHT,
+    PREVIEW_RUNNING_NOTE_MAX_LINES,
+    PREVIEW_RUNNING_NOTE_SIZE,
+    PREVIEW_RUNNING_NOTE_Y,
     SCENE_DOSSIER_CANVAS_Y,
     SCENE_DOSSIER_HIDE_DELAY_MS,
     SCENE_DOSSIER_HOVER_DELAY_MS,
@@ -520,6 +526,10 @@ export class InquiryView extends ItemView {
     private paneSize = { width: BASE_SIZE, height: BASE_SIZE };
     private paneResizeFrame?: number;
     private paneBackground?: SVGRectElement;
+    /** A hidden leaf measures all text as zero wide, so its drawing is laid out again once shown. */
+    private drawnWhileHidden = false;
+    /** The widths and text size the visible question or answer was wrapped for. */
+    private previewFit = '';
     private hudGroup?: SVGGElement;
     private minimapFirstIndex = 0;
     private minimapPageScope?: string;
@@ -575,6 +585,8 @@ export class InquiryView extends ItemView {
     private previewHero?: SVGTextElement;
     private previewMeta?: SVGTextElement;
     private previewRunningNote?: SVGTextElement;
+    private runningNoteText = '';
+    private runningNoteGrowth = 0;
     private previewFooter?: SVGTextElement;
     private previewClickTarget?: SVGRectElement;
     private previewRows: InquiryPreviewRow[] = [];
@@ -816,6 +828,7 @@ export class InquiryView extends ItemView {
         // active-leaf-change re-render pattern in TimeLineView.
         this.registerEvent(this.app.workspace.on('active-leaf-change', () => {
             if (this.app.workspace.getActiveViewOfType(InquiryView) !== this) return;
+            this.fitPane();
             if (this.isResultsState() && this.state.activeResult) {
                 this.showResultsPreview(this.state.activeResult);
             }
@@ -912,11 +925,11 @@ export class InquiryView extends ItemView {
     /** Lay the drawing out again when the pane has a new size. */
     private fitPane(): void {
         const size = this.measurePane();
-        if (!size || (size.width === this.paneSize.width && size.height === this.paneSize.height)) return;
+        const fits = size?.width === this.paneSize.width && size?.height === this.paneSize.height;
+        if (!size || (fits && !this.drawnWhileHidden)) return;
         this.hideSceneDossier(true);
         this.renderMinimapTicks();
         this.updateFindingsIndicators();
-        this.reflowPreview();
         this.positionGuidedPanel();
     }
 
@@ -928,7 +941,9 @@ export class InquiryView extends ItemView {
 
     private updatePaneLayout(scenes: number): void {
         if (!this.rootSvg) return;
-        this.paneSize = this.measurePane() ?? this.paneSize;
+        const size = this.measurePane();
+        this.drawnWhileHidden = !size;
+        this.paneSize = size ?? this.paneSize;
         const layout = buildInquiryPaneLayout(this.paneSize.width, this.paneSize.height, {
             scenes,
             corpus: this.ccGroups.map(group => ({
@@ -950,6 +965,7 @@ export class InquiryView extends ItemView {
         // The caches know the wrap width but not the text size, which also follows the pane.
         this.previewHero?.removeAttribute('data-rt-wrap-cache');
         this.previewHero?.removeAttribute('data-rt-hero-cache');
+        this.wrapRunningNote();
         this.updatePromptPreview(...this.previewContent);
         if (!this.previewGroup.classList.contains('is-results')) return;
         if (this.state.activeResult) this.setPreviewHeroNormalizationTooltip(this.state.activeResult);
@@ -3804,6 +3820,12 @@ export class InquiryView extends ItemView {
         if (result && result.page !== page) this.minimapFirstIndex = result.page * pageSize;
         this.hudGroup?.setAttribute('transform', `translate(${this.minimap.startX + HUD_OFFSET_X} ${this.paneLayout.minimapY + HUD_OFFSET_Y})`);
         this.applyMinimapRenderOutcome(items, result);
+        // The scale follows the book as well as the pane, so a new corpus can change the wrap.
+        const { answerWidth, textFloor } = this.paneLayout;
+        const fit = [answerWidth, textFloor, this.minimap.layoutLength, this.drawnWhileHidden].join('|');
+        if (fit === this.previewFit) return;
+        this.previewFit = fit;
+        this.reflowPreview();
     }
 
     private buildMinimapRenderCallbacks(): Parameters<InquiryMinimapRenderer['renderTicks']>[3] {
@@ -9288,8 +9310,33 @@ export class InquiryView extends ItemView {
     private setPreviewRunningNoteText(text: string): void {
         if (!this.previewRunningNote) return;
         const note = text.trim();
-        this.setTextIfChanged(this.previewRunningNote, note, 'hudTextWrites');
+        if (note === this.runningNoteText) return;
+        this.runningNoteText = note;
         this.toggleClassIfChanged(this.previewRunningNote, 'ert-hidden', !note, 'hudAttrWrites');
+        this.wrapRunningNote();
+    }
+
+    /** The status shares its line with the run clock, so it wraps beside the clock in a narrow pane. */
+    private wrapRunningNote(): void {
+        const width = (this.minimap.layoutLength ?? 0) - MINIMAP_CLOCK_WIDTH - PREVIEW_RUNNING_NOTE_CLOCK_GAP; // SAFE: the minimap has no length until its first render, which wraps the note again
+        if (!this.previewRunningNote || width <= 0) return;
+        if (!this.runningNoteText) {
+            clearSvgChildren(this.previewRunningNote);
+            this.previewRunningNote.removeAttribute('data-rt-wrap-cache');
+            this.runningNoteGrowth = 0;
+            return;
+        }
+        const lineHeight = floorLineHeight(PREVIEW_RUNNING_NOTE_LINE_HEIGHT, PREVIEW_RUNNING_NOTE_SIZE, this.paneLayout.textFloor);
+        const drop = this.minimap.labelDrop;
+        this.previewRunningNote.setAttribute('y', String(PREVIEW_RUNNING_NOTE_Y + drop));
+        const lines = this.setWrappedSvgText(
+            this.previewRunningNote,
+            this.runningNoteText,
+            width,
+            PREVIEW_RUNNING_NOTE_MAX_LINES,
+            lineHeight
+        );
+        this.runningNoteGrowth = drop + lines * lineHeight - PREVIEW_RUNNING_NOTE_LINE_HEIGHT;
     }
 
     private updateRunProgress(progress: InquiryRunProgressEvent | null): void {
@@ -9312,7 +9359,9 @@ export class InquiryView extends ItemView {
     private applyRunningProgressPreviewState(progress: InquiryRunProgressEvent | null): void {
         this.reconcileRunningEstimate(progress);
         const questionText = this.previewLast?.question || this.getCurrentPromptQuestion() || ''; // SAFE: no question text available — running note renders without it
+        const growth = this.runningNoteGrowth;
         this.setPreviewRunningNoteText(this.buildRunningStatusNote(questionText));
+        if (this.runningNoteGrowth !== growth && this.previewContent) this.updatePromptPreview(...this.previewContent);
         this.setPreviewFooterText('');
     }
 
@@ -9783,6 +9832,7 @@ export class InquiryView extends ItemView {
             isRunning: this.state.isRunning,
             answerWidth: this.paneLayout.answerWidth,
             textFloor: this.paneLayout.textFloor,
+            runningNoteGrowth: this.runningNoteGrowth,
             setBalancedHeroText: this.setBalancedHeroText.bind(this),
             setWrappedSvgText: this.setWrappedSvgText.bind(this),
             onSvgClear: () => {

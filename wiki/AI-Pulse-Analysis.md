@@ -56,3 +56,7 @@ For the command-specific batch workflows, see:
 *   [Scene pulse analysis (manuscript order)](Commands#scene-pulse-analysis-manuscript-order)
 *   [Scene pulse analysis (subplot order)](Commands#scene-pulse-analysis-subplot-order)
 *   [Summary scene refresh](Commands#summary-refresh)
+
+## Reminders in Pulse Update
+
+Keep a reminder on its own, separate from any date and model name. If you added words directly to the end of a local model name in an old timestamp, copy them elsewhere before running Pulse, flagging the scene or using Purge. A suffix such as `-redo` or `_check` can look like part of the model name and be removed.

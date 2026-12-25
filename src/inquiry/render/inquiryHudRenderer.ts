@@ -115,18 +115,19 @@ export function renderInquiryPromptPreviewLayout(args: {
         );
     }
 
+    let metaLines = 1;
     if (refs.previewMeta) {
         const metaY = PREVIEW_PANEL_PADDING_Y + contentOffsetY + (heroLines * heroLineHeight) + PREVIEW_META_GAP;
         const metaText = args.metaOverride ?? `${zoneLabel} + ${modeLabel}`.toUpperCase();
-        refs.previewMeta.textContent = metaText;
         refs.previewMeta.setAttribute('y', String(metaY));
+        metaLines = args.setWrappedSvgText(refs.previewMeta, metaText, args.answerWidth, 2, metaLineHeight, { preferFrontLoaded: true });
     }
 
     const detailStartY = PREVIEW_PANEL_PADDING_Y
         + contentOffsetY
         + (heroLines * heroLineHeight)
         + PREVIEW_META_GAP
-        + metaLineHeight
+        + (metaLines * metaLineHeight)
         + PREVIEW_DETAIL_GAP;
     const pillHeight = floorLineHeight(PREVIEW_PILL_HEIGHT, PREVIEW_PILL_TEXT_SIZE, args.textFloor);
     const rowCount = layoutInquiryPreviewPills({

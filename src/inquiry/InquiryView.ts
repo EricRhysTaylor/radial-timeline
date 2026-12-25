@@ -3859,6 +3859,11 @@ export class InquiryView extends ItemView {
 
     /** For a new pane size or page: the same notes and answer, drawn on new scene icons. */
     private drawAgain(): void {
+        // A note changed since the last drawing, so the scenes may have too. A run keeps the scenes it sent.
+        if (!this.drawnCorpus && !this.state.isRunning) {
+            this.refreshUI({ reason: 'note changed' });
+            return;
+        }
         this.drawMinimapAndCorpus();
         this.updateFindingsIndicators();
     }
@@ -4091,7 +4096,6 @@ export class InquiryView extends ItemView {
             keepEntryKey: pageStep ? undefined : this.ccFirstEntryKey,
             onPageStep: delta => {
                 if (this.state.isRunning) return;
-                // A note changed since the last drawing, so list the corpus again first.
                 if (!this.drawnCorpus) this.drawAgain();
                 this.renderCorpusCcStrip(delta);
             },

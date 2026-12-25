@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { TFile } from 'obsidian';
 import { FakeElement, FakeWindow } from '../../tests/mocks/fakeDom';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
+import { AiActivity } from '../ai/activity/aiActivity';
 import { InquiryView } from './InquiryView';
 import { ALL_CANONICAL_QUESTIONS } from './questions/canonicalQuestions';
 
@@ -96,7 +97,7 @@ async function openInquiry() {
             getAllLoadedFiles: () => files,
             getAbstractFileByPath: (path: string) => files.find(file => file.path === path) ?? null,
             on: () => ({}),
-            adapter: { exists: async () => false, write }, modify: write, process: write, append: write, create: write
+            adapter: { exists: async () => false, mkdir: async () => undefined, write }, modify: write, process: write, append: write, create: write
         },
         fileManager: { processFrontMatter: write },
         metadataCache: { getFileCache: readNote, on: (type: string, run: () => void) => { if (type === 'changed') noteChanged = run; }, offref: () => undefined },
@@ -108,6 +109,7 @@ async function openInquiry() {
             inquirySources: { classScope: ['scene'], scanRoots: [], classes: [{ className: 'scene', enabled: true, bookScope: 'full', sagaScope: 'full', referenceScope: 'excluded' }] }
         },
         saveSettings: async () => undefined,
+        aiActivity: new AiActivity(),
         consumeInquiryFreshLaunchPending: () => false,
         getInquiryEstimateService: () => ({ getSnapshot: () => null, getFailureMessage: () => null, requestSnapshot: async () => null, isPending: () => false, invalidate: () => undefined })
     };
@@ -225,6 +227,72 @@ it('lists the corpus again when a page is turned after a note changed', async ()
     expect(count()).toContain('390');
     previous.click();
     expect(count()).toContain('390');
+});
+
+it.each([
+    ['a page is turned', (root: Node) => nextPage(root).click()],
+    ['the pane is resized', (_: Node, resize: (width: number) => void) => resize(421)]
+])('takes a deleted scene off the minimap and the corpus when %s', async (_, redraw) => {
+    Object.assign(pane, { width: 420, height: 800 });
+    const { view, root, files, resize, changeNote } = await openInquiry();
+    files.length = 390;
+    changeNote();
+    redraw(root, resize);
+    expect(view.corpus.scenes).toHaveLength(390);
+    expect(root.find('ert-inquiry-cc-class-label')[0].content).toContain('390');
+});
+
+it('keeps the scenes a run sent when the pane is resized during it', async () => {
+    Object.assign(pane, { width: 420, height: 800 });
+    const { view, files, resize, changeNote } = await openInquiry();
+    view.state.isRunning = true;
+    files.length = 390;
+    changeNote();
+    resize(421);
+    expect(view.corpus.scenes).toHaveLength(400);
+});
+
+it('wraps the line under an answer in a sidebar-sized pane', async () => {
+    Object.assign(pane, { width: 352, height: 778 });
+    const { view, root } = await openInquiry();
+    letterWidth = view.paneLayout.textFloor * 0.8;
+    const line = 'PRESSURE · DISCOVER · FLOW 100 · DEPTH 100';
+    view.updatePromptPreview('pressure', 'flow', 'Yes.', [], line);
+    const lines = (root.find('ert-inquiry-preview-meta')[0] as Node).children.map(part => part.textContent);
+    expect(lines).toEqual(['PRESSURE · DISCOVER ·', 'FLOW 100 · DEPTH 100']);
+    for (const part of lines) expect(part.length * letterWidth).toBeLessThanOrEqual(view.paneLayout.answerWidth);
+});
+
+it.each([
+    ['writes Pending Edits when the setting is on and the author asks', true, undefined, 1],
+    ['writes to no scene when the setting is off', false, undefined, 0],
+    ['writes to no scene in an unattended run, even with the setting on', true, { skipAutoPopulate: true }, 0]
+])('%s', async (_, settingOn, options, writes) => {
+    const { view, files } = await openInquiry();
+    const writeProperties = vi.fn(async (_file: TFile, change: (properties: Record<string, unknown>) => void) => change({}));
+    view.app.fileManager.processFrontMatter = writeProperties;
+    view.app.vault.read = async () => '---\nClass: Scene\n---\nPenelope waits.';
+    view.plugin.settings.inquiryActionNotesAutoPopulate = settingOn;
+    const question = view.getPromptOptions('setup')[0];
+    const result = answer([{ ...finding(files[3].path), recommendedAction: 'Say who told Penelope.' }], { questionId: question.id, aiStatus: 'success' });
+    Object.assign(view, {
+        runner: { runWithTrace: async () => ({ result, trace: { notes: [] } }) },
+        startRunningAnimations: () => undefined,
+        isInquiryReadOnly: () => false,
+        isInquiryRunDisabled: () => false,
+        saveInquiryLog: async () => undefined,
+        saveBrief: async () => undefined
+    });
+    vi.useFakeTimers();
+    try {
+        const run = view.runInquiry(question, { bypassTokenGuard: true, ...options });
+        await vi.advanceTimersByTimeAsync(6000);
+        expect((await run).kind).toBe('answered');
+    } finally {
+        vi.useRealTimers();
+    }
+    expect(writeProperties).toHaveBeenCalledTimes(writes);
+    if (writes) expect(writeProperties.mock.calls[0][0].path).toBe(files[3].path);
 });
 
 it('counts summaries under a new metadata mapping in the first refresh', async () => {

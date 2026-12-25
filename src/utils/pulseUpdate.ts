@@ -101,12 +101,35 @@ function stampDatePattern(locale: string | undefined): RegExp {
     return pattern;
 }
 
-type StampSettings = Pick<RadialTimelineSettings, 'aiUpdateTimestamps' | 'aiSettings'>;
+type StampSettings = Pick<RadialTimelineSettings, 'aiUpdateTimestamps' | 'pulseStamps' | 'aiSettings'>;
 let stampSettings: () => StampSettings = () => ({});
 
 /** Where the saved stamps and the author's local model are read. The plugin sets it once, as it loads. */
 export function readStampsFrom(settings: () => StampSettings): void {
     stampSettings = settings;
+}
+
+/** Keep the exact text of these stamps. */
+export function rememberPulseStamps(settings: StampSettings, stamps: string[]): void {
+    settings.pulseStamps = [...new Set([...(settings.pulseStamps ?? []), ...stamps])]; // SAFE: none saved before the first run
+}
+
+const spaced = (text: string) => text.replace(/\s+/g, ' ');
+/** Each saved time as a stamp has it, by language. Kept, as every scene is checked against every run's time. */
+const runDates = new Map<string | undefined, Map<string, string>>();
+
+/** Whether a run in this vault wrote its lines at this date and minute (a run's time is saved since 2026-12-12). */
+function isRunDate(date: string): boolean {
+    const text = spaced(date);
+    const times = Object.values(stampSettings().aiUpdateTimestamps ?? {}).flatMap(({ pulseUpdated }) => pulseUpdated ?? []); // SAFE: no runs yet means no times
+    return STAMP_LOCALES.filter(locale => stampDatePattern(locale).test(date)).some(locale => {
+        const known = runDates.get(locale) ?? new Map<string, string>();
+        runDates.set(locale, known);
+        return times.some(iso => {
+            if (!known.has(iso)) known.set(iso, spaced(new Date(iso).toLocaleString(locale, STAMP_DATE)));
+            return known.get(iso) === text;
+        });
+    });
 }
 
 /** Whether the part after "by" is a model the plugin knows by name: a cloud model, a recommended local one, or the author's own in Settings. */
@@ -116,17 +139,23 @@ function isKnownModel(model: string): boolean {
 }
 
 /**
- * Whether a value is a stamp a run wrote, and nothing else. A run saves the
- * exact text of its stamp, so the same text is the plugin's in any note: a
- * renamed scene or a copy of it carries it along. A stamp from before that is
- * known by its date and a model the plugin knows. Anything else, a stamp with
- * words added included, is the author's.
+ * Whether a value is a stamp a run wrote, and nothing else. The text of every
+ * stamp is saved, and the same text is the plugin's in any note: a renamed
+ * scene or a copy of it carries it along. A stamp from before that is known by
+ * its date and a model the plugin knows, or by the minute a run wrote when a
+ * local model the plugin doesn't know follows. Once a stamp of that minute is
+ * saved, only its exact text counts. Anything else, a stamp with words added
+ * included, is the author's.
  */
 export function isPulseStamp(value: unknown): value is string {
     if (typeof value !== 'string') return false;
-    if (Object.values(stampSettings().aiUpdateTimestamps ?? {}).some(saved => saved.pulseStamp === value)) return true; // SAFE: no runs yet means no saved stamps
+    const saved = stampSettings().pulseStamps ?? []; // SAFE: no runs yet means no saved stamps
+    if (saved.includes(value)) return true;
     const by = value.indexOf(' by ');
-    return by > 0 && isKnownModel(value.slice(by + 4)) && STAMP_LOCALES.some(locale => stampDatePattern(locale).test(value.slice(0, by)));
+    if (by <= 0) return false;
+    const [date, model] = [value.slice(0, by), value.slice(by + 4)];
+    if (isKnownModel(model)) return STAMP_LOCALES.some(locale => stampDatePattern(locale).test(date));
+    return /^Local model [\w./:@+-]+$/.test(model) && !saved.some(stamp => stamp.startsWith(value.slice(0, by + 4))) && isRunDate(date);
 }
 
 /** Whether a Pulse Update value is a flag or a stamp (or empty), so replacing it loses none of the author's words. */

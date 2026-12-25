@@ -7,7 +7,7 @@ import { isPathInExplicitFolderScope, rebaseVaultPath } from '../utils/pathScope
 import { isSceneClassFrontmatter, readSceneId } from '../utils/sceneIds';
 import { systemFolderPath } from '../utils/systemFolder';
 import { pulseHighlight } from '../services/pulsePassage';
-import { getPulseUpdateFlag, moveUpdateTimestamps, sceneSourceRevision as digest } from './data';
+import { getPulseUpdateFlag, sceneSourceRevision as digest } from './data';
 import { validPhrase } from './passageExcerpt';
 import { passageFindings, passageInput, pulseLinesFrom, roles, type PassageLinks, type PassageQuote, type Role } from './passageLookup';
 import type { PulseLines, SceneData } from './types';
@@ -73,7 +73,6 @@ export class PulsePassageStore {
         plugin.registerEvent(vault.on('rename', (file, old) => {
             if (file instanceof TFolder || old.endsWith('.md')) {
                 this.rebase(old, file instanceof TFolder || file.path.endsWith('.md') ? file.path : undefined);
-                if (moveUpdateTimestamps(plugin.settings, old, file.path)) void plugin.saveSettings();
             }
         }));
         plugin.registerEvent(vault.on('delete', file => {

@@ -1555,7 +1555,9 @@ export interface RadialTimelineSettings {
     synopsisGenerationMaxLines?: number; // @deprecated Legacy line-based synopsis limiter
 
     // Internal AI update timestamps (per-scene, keyed by file path)
-    aiUpdateTimestamps?: Record<string, { synopsisUpdated?: string; summaryUpdated?: string; pulseUpdated?: string; /** The exact stamp the last run wrote in the note. */ pulseStamp?: string }>
+    aiUpdateTimestamps?: Record<string, { synopsisUpdated?: string; summaryUpdated?: string; pulseUpdated?: string }>
+    /** The exact text of every stamp a Pulse run wrote or replaced, so the plugin knows its own (isPulseStamp). Nothing is taken out. */
+    pulseStamps?: string[];
     cachedReleaseNotes?: EmbeddedReleaseNotesBundle | null;
     releaseNotesLastFetched?: string;
     enablePlanetaryTime?: boolean;

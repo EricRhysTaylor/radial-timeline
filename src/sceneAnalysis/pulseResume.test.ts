@@ -25,16 +25,15 @@ const noon = new Date(2026, 11, 12, 12, 0, 0);
 describe('Pulse update time', () => {
     it('is kept in the plugin settings as an ISO time, beside the Summary times', () => {
         const settings = { aiUpdateTimestamps: { 'a.md': { summaryUpdated: '2026-12-01T00:00:00.000Z' } } };
-        recordPulseUpdated(settings, 'a.md', noon, 'the stamp');
+        recordPulseUpdated(settings, 'a.md', noon);
         expect(settings.aiUpdateTimestamps['a.md']).toEqual({
             summaryUpdated: '2026-12-01T00:00:00.000Z',
-            pulseUpdated: noon.toISOString(),
-            pulseStamp: 'the stamp'
+            pulseUpdated: noon.toISOString()
         });
     });
 
     it('is forgotten when the scene is purged, and the Summary time is kept', () => {
-        const settings = { aiUpdateTimestamps: { 'a.md': { summaryUpdated: 'x', pulseUpdated: noon.toISOString(), pulseStamp: 'the stamp' } } };
+        const settings = { aiUpdateTimestamps: { 'a.md': { summaryUpdated: 'x', pulseUpdated: noon.toISOString() } } };
         clearPulseUpdated(settings, 'a.md');
         expect(settings.aiUpdateTimestamps['a.md']).toEqual({ summaryUpdated: 'x' });
     });
@@ -155,7 +154,7 @@ describe('saving a Pulse', () => {
             await run();
             const stamp = String(frontmatter[name]);
             expect(stamp.endsWith(` by Local model ${model}`)).toBe(true);
-            expect(plugin.settings.aiUpdateTimestamps?.[file.path]?.pulseStamp).toBe(stamp);
+            expect(plugin.settings.pulseStamps).toEqual([stamp]);
             expect(recordRun.mock.calls[0][2]).toBe(stamp);
             expect(flagPulseUpdate(frontmatter)).toBe('flagged');
             expect(frontmatter[name]).toBe('Yes');
@@ -167,6 +166,68 @@ describe('saving a Pulse', () => {
             purgePulseFields(frontmatter);
             expect(frontmatter).toEqual({ [name]: null });
         }
+    });
+
+    it('knows a stamp in a copy or a renamed scene after the original ran again or was purged', async () => {
+        const frontmatter: Record<string, unknown> = {};
+        const { plugin, file } = setup(frontmatter);
+        vi.useFakeTimers({ now: noon });
+        try {
+            await updateSceneAnalysis({} as Vault, file, lines, plugin, 'Local model my-novel-model');
+            const copy = { ...frontmatter };
+            vi.setSystemTime(new Date(2026, 11, 13, 9, 0));
+            await updateSceneAnalysis({} as Vault, file, lines, plugin, 'Local model another-model');
+            clearPulseUpdated(plugin.settings, file.path);
+            expect(plugin.settings.pulseStamps).toHaveLength(2);
+            for (const note of [copy, frontmatter]) {
+                purgePulseFields(note);
+                expect(note).toEqual({ 'Pulse Update': null });
+            }
+        } finally { vi.useRealTimers(); }
+    });
+
+    describe('a stamp from before the texts were saved, by a local model the plugin doesn\'t know', () => {
+        const at = new Date(2026, 11, 12, 9, 0, 30);
+        const before = (pulseUpdated = at) => ({ aiUpdateTimestamps: { 'Book/1.md': { pulseUpdated: pulseUpdated.toISOString() } }, pulseStamps: undefined as string[] | undefined });
+
+        it.each(['en-US', 'de', 'ja', 'ar-EG'])('is the plugin\'s when a run wrote at its date and minute (%s)', locale => {
+            const stamp = pulseStamp(at, 'Local model my-novel-model', locale);
+            readStampsFrom(() => before());
+            expect(isPulseStamp(stamp)).toBe(true);
+            readStampsFrom(() => before(new Date(2026, 11, 12, 9, 1, 0)));
+            expect(isPulseStamp(stamp)).toBe(false);
+        });
+
+        it.each(['my-novel-model redo the end', 'my-novel-model, redo', 'my-novel-model\u2014redo'])('is the author\'s with words after it: %s', model => {
+            readStampsFrom(() => before());
+            expect(isPulseStamp(pulseStamp(at, `Local model ${model}`))).toBe(false);
+            expect(isPulseStamp(pulseStamp(at, 'Sam'))).toBe(false);
+        });
+
+        it('counts only by its exact text once that is saved', () => {
+            const stamp = pulseStamp(at, 'Local model my-novel-model');
+            readStampsFrom(() => ({ ...before(), pulseStamps: [stamp] }));
+            expect(isPulseStamp(stamp)).toBe(true);
+            expect(isPulseStamp(`${stamp}-redo`)).toBe(false);
+        });
+
+        it('is replaced by a run, and its text kept for a copy', async () => {
+            const stamp = pulseStamp(at, 'Local model my-novel-model');
+            const frontmatter: Record<string, unknown> = { 'Pulse Update': stamp };
+            const { plugin, file } = setup(frontmatter);
+            plugin.settings.aiUpdateTimestamps = { [file.path]: { pulseUpdated: at.toISOString() } };
+            await updateSceneAnalysis({} as Vault, file, lines, plugin, 'Claude Opus 5.6 API');
+            expect(plugin.settings.pulseStamps).toEqual([stamp, frontmatter['Pulse Update']]);
+            expect(isPulseStamp(stamp)).toBe(true);
+        });
+    });
+
+    it('checks 1,000 scenes against 1,000 runs quickly', () => {
+        const runs = Object.fromEntries(Array.from({ length: 1000 }, (_v, i) => [`${i}.md`, { pulseUpdated: new Date(2026, 11, 12, 9, i).toISOString() }]));
+        readStampsFrom(() => ({ aiUpdateTimestamps: runs }));
+        const started = performance.now();
+        for (let i = 0; i < 1000; i++) expect(isPulseStamp(`Dec 12, 2025, 9:00 AM by Local model my-model-${i}`)).toBe(false);
+        expect(performance.now() - started).toBeLessThan(3000);
     });
 
     it.each(['Claude Opus 5.6 API', 'Local model my-novel-model', 'Local model qwen3.8:27b'])('keeps a stamp the author added a word to (%s)', async model => {
@@ -198,7 +259,7 @@ describe('saving a Pulse', () => {
 });
 
 /** What a stamp from before the plugin saved its text may have after "by": every model the plugin knows by name. */
-const MODELS = ['Claude Opus 5.6 API', 'Claude Opus 5.6', 'claude-opus-5-6', 'GPT-6.2 Astra API', 'gpt-5.5', 'gemini-pro-latest', 'Local model qwen3.8:27b', 'qwen3.8:27b', 'Local model my-novel-model'];
+const MODELS = ['Claude Opus 5.6 API', 'Claude Opus 5.6', 'claude-opus-5-6', 'GPT-6.2 Astra API', 'gpt-5.5', 'gemini-pro-latest', 'Claude Sonnet 5.5 API', 'Claude Haiku 4.5 API', 'Claude Opus 4.8 API', 'Gemini 3.8 Flash API', 'Gemini 3.1 Pro Preview (via latest) API', 'claude-3-7-sonnet-20250219', 'gpt-4.1', 'Local model qwen3.8:27b', 'qwen3.8:27b', 'Local model my-novel-model'];
 const AUTHORS_MODEL = { aiSettings: { localLlm: { defaultModelId: 'my-novel-model' } } } as unknown as RadialTimelinePlugin['settings']; // SAFE: only what the stamp check reads
 
 describe('purging a scene\'s Pulse', () => {
@@ -219,7 +280,7 @@ describe('purging a scene\'s Pulse', () => {
     });
 
     // With no saved text, a name the plugin doesn't know may be the author's, so it stays.
-    it.each(['claude2@example.com', 'Claude Monet 4', 'claude-3-sam', 'claude-3-5-sonnet-20241022', 'None', 'Unknown Model', 'Local model ibm/granite-4-h-tiny', 'Local model my-novel-model', 'Local model qwen3.8:27b redo', 'Local model qwen3.8:27b-redo', 'qwen3.8:27b@q4_k_m_redo_the_end'])('takes "%s" after "by" for the author\'s', name => {
+    it.each(['claude2@example.com', 'Claude Monet 4', 'claude-3-sam', 'Claude Sonnet 5.5 API redo', 'None', 'Unknown Model', 'Local model ibm/granite-4-h-tiny', 'Local model my-novel-model', 'Local model qwen3.8:27b redo', 'Local model qwen3.8:27b-redo', 'qwen3.8:27b@q4_k_m_redo_the_end'])('takes "%s" after "by" for the author\'s', name => {
         expect(isPulseStamp(`Dec 12, 2026, 9:00 AM by ${name}`)).toBe(false);
     });
 

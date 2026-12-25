@@ -6,8 +6,8 @@
 import { App, Notice, Modal, ButtonComponent, type Vault } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { clearPulseUpdated, getAllSceneData, getSubplotNamesFromFM } from './data';
-import { PULSE_REVIEW_WARNING_FIELD } from './FileUpdater';
-import { isPulseStamp, pulseUpdateKeysIn, removablePulseFields } from '../utils/pulseUpdate';
+import { analysisFieldsOf, PULSE_REVIEW_WARNING_FIELD } from './FileUpdater';
+import { isPulseStamp, pulseUpdateKeysIn, rememberPulseStamps, removablePulseFields } from '../utils/pulseUpdate';
 import type { SceneData } from './types';
 import { fieldsChangedBy, getActiveFrontmatterMappings } from '../utils/frontmatter';
 import { snapshotFrontmatterFields } from '../utils/logVaultOps';
@@ -88,20 +88,15 @@ class PurgeConfirmationModal extends Modal {
  * was there to remove.
  */
 export function purgePulseFields(fmObj: Record<string, unknown>, mappings?: Record<string, string>): boolean {
-    const hadPrevious = fmObj['previousSceneAnalysis'] !== undefined;
-    const hadCurrent = fmObj['currentSceneAnalysis'] !== undefined;
-    const hadNext = fmObj['nextSceneAnalysis'] !== undefined;
+    const lists = analysisFieldsOf(mappings).filter(key => fmObj[key] !== undefined);
     const oldKeys = removablePulseFields(fmObj, ['Pulse Last Updated', 'Beats Last Updated', PULSE_REVIEW_WARNING_FIELD], mappings);
     const stampKeys = pulseUpdateKeysIn(fmObj, mappings).filter(key => isPulseStamp(fmObj[key]));
 
-    delete fmObj['previousSceneAnalysis'];
-    delete fmObj['currentSceneAnalysis'];
-    delete fmObj['nextSceneAnalysis'];
-    oldKeys.forEach(key => { delete fmObj[key]; });
+    [...lists, ...oldKeys].forEach(key => { delete fmObj[key]; });
     // The property stays, empty, as the scene template has it.
     stampKeys.forEach(key => { fmObj[key] = null; });
 
-    return [hadPrevious, hadCurrent, hadNext, oldKeys.length > 0, stampKeys.length > 0].some(Boolean);
+    return lists.length + oldKeys.length + stampKeys.length > 0;
 }
 
 export async function purgeScenesBeats(
@@ -123,6 +118,8 @@ export async function purgeScenesBeats(
     for (const scene of scenes) {
         try {
             await plugin.app.fileManager.processFrontMatter(scene.file, (fm) => {
+                // Kept, so a copy of this scene is still known by its stamp once this one's time is gone.
+                rememberPulseStamps(plugin.settings, Object.values(fm as Record<string, unknown>).filter(isPulseStamp));
                 if (purgePulseFields(fm as Record<string, unknown>, mappings)) {
                     purgedCount++;
                 }

@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { parse, stringify } from 'yaml';
 import type { TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { setSceneAnalysisReviewWarning, updateSceneAnalysis } from './FileUpdater';
 import { purgeScenesBeats } from './Maintenance';
+import { readStampsFrom } from '../utils/pulseUpdate';
 import type { SceneData } from './types';
 
 type Fields = Record<string, unknown>;
@@ -101,6 +102,9 @@ describe('the old Pulse fields', () => {
         for (const [before, mappings] of [[{ 'Pulse Review Warning': 'Redo by Friday' }, {}], [{ Class: 'Scene' }, { 'Pulse Review Warning': 'Status' }]] as Array<[Fields, Record<string, string>]>) {
             expect((await warn(before, mappings)).after).toEqual(before);
         }
+        const words = await warn({ 'pulse review warning': 'Redo by Friday' }, {});
+        expect(words.after).toEqual({ 'pulse review warning': 'Redo by Friday' });
+        expect(words.result).toBe(false);
         expect((await warn({ 'pulse review warning': WARNING }, {})).after).toEqual({ 'Pulse Review Warning': WARNING });
     });
 
@@ -108,4 +112,44 @@ describe('the old Pulse fields', () => {
         const before = { Class: 'Scene', currentSceneAnalysis: ['1 B / Tighten'], 'Pulse Last Updated': STAMP };
         for (const change of [refresh, purge]) expect((await change(before, {})).after).not.toHaveProperty('Pulse Last Updated');
     });
+});
+
+describe('an analysis field whose name the author mapped', () => {
+    const LINES = { previousSceneAnalysis: ['1 A / Old'], currentSceneAnalysis: ['1 B / Tighten'], nextSceneAnalysis: ['2 A / Good'] };
+
+    it.each(Object.keys(LINES) as Array<keyof typeof LINES>)('%s is not removed by a purge, nor written or removed by a run', async name => {
+        for (const field of ['Pulse Update', 'Status']) {
+            const before: Fields = { Class: 'Scene', ...LINES, [name]: 'Redo by Friday' };
+            const { [name]: _taken, ...others } = LINES;
+            const purged = (await purge(before, { [name]: field })).after;
+            expect(purged[name]).toBe('Redo by Friday');
+            for (const other of Object.keys(others)) expect(purged).not.toHaveProperty(other);
+
+            const run = (lines: typeof LINES) => changeScene(before, { [name]: field }, (plugin, file) => updateSceneAnalysis({} as never, file, lines, plugin, 'Claude Opus 5.6 API')); // SAFE: a run's write reads nothing from the vault itself
+            // Its lines have nowhere to go: nothing is written, and the scene is reported as failed.
+            vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+            const failed = await run(LINES);
+            expect([failed.result, failed.after, failed.copy]).toEqual([false, before, undefined]);
+            const saved = await run({ ...LINES, [name]: [] });
+            expect(saved.result).toBe(true);
+            expect(saved.after).toMatchObject({ ...others, [name]: 'Redo by Friday' });
+        }
+    });
+});
+
+it('purges a scene and its copy in either order, when only the original\'s time is saved', async () => {
+    const stamp = 'Dec 12, 2026, 9:00 AM by Local model my-novel-model';
+    for (const order of [['a.md', 'b.md'], ['b.md', 'a.md']]) {
+        const notes: Record<string, Fields> = { 'a.md': { 'Pulse Update': stamp }, 'b.md': { 'Pulse Update': stamp } };
+        const plugin = {
+            settings: { aiUpdateTimestamps: { 'a.md': { pulseUpdated: new Date(2026, 11, 12, 9, 0, 20).toISOString() } } },
+            app: { vault: { getAbstractFileByPath: () => null, getFileByPath: () => null, createFolder: async () => undefined, create: async () => undefined, adapter: { exists: async () => true } }, metadataCache: { getFileCache: (file: TFile) => ({ frontmatter: notes[file.path] }) },
+                fileManager: { processFrontMatter: async (file: TFile, change: (fm: Fields) => void) => change(notes[file.path]) } },
+        } as unknown as RadialTimelinePlugin; // SAFE: only what a purge reads
+        readStampsFrom(() => plugin.settings);
+        const { purgedCount } = await purgeScenesBeats(plugin, {} as never, order.map(path => ({ file: { path } } as SceneData))); // SAFE: a purge reads only the scene's file
+        readStampsFrom(() => ({}));
+        expect(purgedCount).toBe(2);
+        expect(notes).toEqual({ 'a.md': { 'Pulse Update': null }, 'b.md': { 'Pulse Update': null } });
+    }
 });

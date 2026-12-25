@@ -93,20 +93,6 @@ describe('Pulse passage sidecars', () => {
         expect(await model('Beats Last Updated: Read by Sam')).toBeUndefined();
         expect(await model('Pulse Last Updated: Dec 12, 2026, 9:00 AM by Claude Opus 5.6 API')).toBe('Claude Opus 5.6 API');
     });
-    it('keeps a renamed scene\'s times and stamp with it, through a swap of names', () => {
-        const f = fixture();
-        const saveSettings = f.plugin.saveSettings = vi.fn(async () => undefined);
-        const [a, b] = [{ pulseUpdated: 'a', pulseStamp: 'stamp a' }, { summaryUpdated: 'b' }];
-        f.plugin.settings.aiUpdateTimestamps = { 'Book/2.md': a, 'Book/9.md': b };
-        const rename = (old: string, to: string) => f.handlers.get('rename')!(Object.assign(Object.create(TFile.prototype) as TFile, { path: to }), old);
-        rename('Book/2.md', 'Book/tmp.md');
-        rename('Book/9.md', 'Book/2.md');
-        rename('Book/tmp.md', 'Book/9.md');
-        expect(f.plugin.settings.aiUpdateTimestamps).toEqual({ 'Book/9.md': a, 'Book/2.md': b });
-        expect(saveSettings).toHaveBeenCalledTimes(3);
-        rename('Book/5.md', 'Book/6.md');
-        expect(saveSettings).toHaveBeenCalledTimes(3);
-    });
     it('persists the linking model separately without modifying the old Pulse', async () => {
         const f = fixture();
         const raw = f.raw.get(f.current);

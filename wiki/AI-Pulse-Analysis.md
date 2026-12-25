@@ -60,3 +60,5 @@ For the command-specific batch workflows, see:
 ## Reminders in Pulse Update
 
 You can leave a reminder such as “Redo by Friday” in **Pulse Update**. If you added a suffix such as `-redo` to an older model name and Pulse can’t recognize the complete entry, Pulse leaves it in the scene. Flagging and Purge also leave it alone. You may see an old date there even after a new analysis. Keep reminders separate from generated dates so they’re easy to spot.
+
+**Before you choose Flag Triplet Pulse**, copy any date you want to keep. Flagging can replace a recognized Pulse timestamp with a flag without saving a separate copy first. Pulse analysis and Purge save a copy of the fields they change. If Pulse leaves an older date in place, check the analysis itself to see what changed.

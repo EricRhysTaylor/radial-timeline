@@ -267,9 +267,18 @@ it.each(['Pulse_Update', 'pulse-update', 'PulseUpdate'])('words in Pulse Update 
     expect(update(await run({ [name]: WORDS }, {}))).toEqual({});
 });
 
+it.each(['-redo', '_check'])('Flag Triplet Pulse leaves an old local model reminder intact (%s)', async suffix => {
+    const fields = { 'Pulse Update': 'Dec 12, 2026, 9:00 AM by Local model my-novel-model' + suffix };
+    const saved = { aiUpdateTimestamps: { 'Book/1.md': { pulseUpdated: new Date(2026, 11, 12, 9, 0, 20).toISOString() } } };
+    readStampsFrom(() => saved);
+    try {
+        expect(await flag(fields, {}, saved)).toMatchObject({ written: false, after: fields, saves: 0, told: [HOLDS_WORDS] });
+    } finally { readStampsFrom(() => ({})); }
+});
+
 it('Flag Triplet Pulse keeps the stamp it replaces, so a copy of the scene is still known by it', async () => {
     const stamp = 'Dec 12, 2026, 9:00 AM by Local model my-novel-model';
-    const saved = { aiUpdateTimestamps: { 'Book/1.md': { pulseUpdated: new Date(2026, 11, 12, 9, 0, 20).toISOString() } } };
+    const saved = { aiSettings: { localLlm: { defaultModelId: 'my-novel-model' } }, aiUpdateTimestamps: { 'Book/1.md': { pulseUpdated: new Date(2026, 11, 12, 9, 0, 20).toISOString() } } };
     readStampsFrom(() => saved);
     const after = await flag({ 'Pulse Update': stamp }, {}, saved);
     expect(after.after).toEqual({ 'Pulse Update': 'Yes' });

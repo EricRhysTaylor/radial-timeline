@@ -42,8 +42,8 @@ Paths are relative to the Radial Timeline LLC folder. Pictures 01 to 33 were tak
 ## Checks
 
 - Build: the CI build of `4df0f5bdd`, used for pictures 01 to 33. The final hover repair passed 14 gates including 11,827 tests.
-- Notes check (`scripts/check-release-notes.mjs 9.4.0`): run on this branch; see the release report for what it said.
-- Obsidian Community scan: e6de3acc74cd3cf6ff5b7422739b55066239a659 submitted December 25, 2026. The earlier scan at 7f673a3cf had only the existing license warning.
+- Notes check (`scripts/check-release-notes.mjs 9.4.0`): passed, identifying the approved scene writes below. All six preflight steps and seven verification steps passed on eeb1076ee, including four PDF layouts and 11,828 tests. All six GitHub checks passed.
+- Obsidian Community scan: e6de3acc74cd3cf6ff5b7422739b55066239a659 completed December 25, 2026. Only the existing warning that the license is not recognized.
 
 ## Review
 
@@ -51,7 +51,7 @@ Reviewed by: Fresh Claude review of the production changes from 9.3.0 to 397888e
 
 ## One-way doors
 
-One-way doors: author-files. Eric approved the settings writes on December 24 and the expanded release on December 25 including Pulse changes to scene notes, the one-time Large preference record and adaptive title hiding. The checks used copies of the Sherlock Holmes and dense timeline demo vaults. The follow-up in #313 preserves unknown legacy model stamps even when their dates match a saved update time. The automated pattern does not detect every settings write, so the list includes a manual review.
+One-way doors: author-files. Eric approved the settings writes on December 24 and the expanded release on December 25 including Pulse changes to scene notes, the one-time Large preference record and adaptive title hiding. The checks used copies of the Sherlock Holmes and dense timeline demo vaults. Both packaging reviewers verified that the earlier defects were fixed at eeb1076ee. They called out the approved writes below because withdrawing a release cannot undo them. The packaging diff from the scanned commit changes no manuscript or settings logic. The follow-up in #313 preserves unknown legacy model stamps even when their dates match a saved update time. The automated pattern does not detect every settings write, so the list includes a manual review.
 
 What this release writes that 9.3.0 did not:
 
@@ -60,5 +60,5 @@ What this release writes that 9.3.0 did not:
 - **A book's folder.** When the arriving settings give a folder to another book, this computer's book goes back to the folder it has in the arriving file, or is left with no folder if it is only on this computer (#305).
 - **Old AI key entries.** Keys left in the settings file by old versions are moved to Obsidian's secret storage and the entries emptied (#291).
 - **A record that Large text was in use**, so its Notice shows once.
-- **Pulse fields.** Pulse, Purge, Flag Triplet Pulse and Insert missing fields distinguish generated entries from author text and respect remapped properties. An unrecognized older model name can leave a date behind. A conflicting analysis property can prevent a save. Restoring older settings can also cause a newer stamp to be treated as author text.
+- **Pulse fields.** Pulse, Purge, Flag Triplet Pulse and Insert missing fields distinguish generated entries from author text and respect remapped properties. Pulse and Purge archive fields before changing them. Flagging can replace a recognized stamp with a flag without that archive. An unrecognized older model name can leave a date behind. A conflicting analysis property can prevent a save. Restoring older settings can also cause a newer stamp to be treated as author text.
 - The crowded timeline and the hover repair change display and hit testing only.

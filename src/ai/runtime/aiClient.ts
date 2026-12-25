@@ -1,6 +1,6 @@
 import type RadialTimelinePlugin from '../../main';
 import type { RadialTimelineSettings } from '../../types';
-import { computeCaps, INPUT_TOKEN_GUARD_FACTOR, type ComputedCaps } from '../caps/computeCaps';
+import { computeCaps, effectiveInputCeiling as inputCeilingFor, type ComputedCaps } from '../caps/computeCaps';
 import { mapErrorToUserMessage, mapProviderFailureToError, MalformedJsonError } from '../errors';
 import { compilePrompt } from '../prompts/compilePrompt';
 import { composeEnvelope, CACHE_BREAK_DELIMITER, splitAtCacheBreak } from '../prompts/composeEnvelope';
@@ -15,7 +15,7 @@ import { mergeRemotePricing } from '../cost/providerPricing';
 import { loadRemoteDataFile, type RemoteDataFileResult } from '../registry/remoteDataFile';
 import { LOCAL_MODEL_LIST_SCHEMA, parseLocalModelFile, useRemoteLocalModelList, type LocalModelList } from '../localLlm/localModelList';
 import { cacheResolvedModel } from '../../utils/modelResolver';
-import { PinnedModelCannotRunError, selectModel } from '../router/selectModel';
+import { modelTooSmallError, PinnedModelCannotRunError, selectModel } from '../router/selectModel';
 import { describeModelCannotRun } from './featureCapabilities';
 import { resolveActiveRoleTemplate, buildNeutralRoleTemplate } from '../roleTemplate';
 import { buildDefaultAiSettings } from '../settings/aiSettings';
@@ -789,6 +789,7 @@ export class AIClient {
         const heuristicEstimate = Number.isFinite(request.tokenEstimateInput)
             ? Math.max(0, Math.floor(request.tokenEstimateInput as number))
             : estimateHeuristicInputTokens({ systemPrompt, userPrompt, evidenceDocuments, jsonSchema: request.responseSchema });
+        const overrides = mergeOverrides(aiSettings.overrides, request, featureProfile?.overrides);
         let initialSelection: ModelSelectionResult;
         try {
             initialSelection = provider === 'ollama'
@@ -799,7 +800,8 @@ export class AIClient {
                     requiredCapabilities,
                     feature: request.feature,
                     contextTokensNeeded: heuristicEstimate,
-                    outputTokensNeeded: 0
+                    outputTokensNeeded: 0,
+                    overrides
                 });
         } catch (error) {
             // The author's model can't do this job. Nothing is sent, and no
@@ -829,7 +831,6 @@ export class AIClient {
         // cut off at the Answer limit. Cloud providers still pick a model
         // through selectModel's capability filter.
 
-        const overrides = mergeOverrides(aiSettings.overrides, request, featureProfile?.overrides);
         const caps = computeCaps({
             provider,
             model: initialSelection.model,
@@ -837,10 +838,7 @@ export class AIClient {
             overrides,
             userCitationsEnabled: aiSettings.citationsEnabled
         });
-        const effectiveInputCeiling = Math.max(0, Math.min(
-            Math.floor(caps.maxInputTokens * INPUT_TOKEN_GUARD_FACTOR),
-            initialSelection.model.contextWindow - caps.maxOutputTokens
-        ));
+        const effectiveInputCeiling = inputCeilingFor(initialSelection.model, caps);
 
         // Estimation never reads credentials or contacts a provider. Count the
         // composed request locally, including evidence and output-schema overhead.
@@ -974,6 +972,18 @@ export class AIClient {
                 ? ' Raise Context window or lower Answer limit in Settings → AI → Local LLM Configuration.'
                 : '';
             const message = `Input token estimate ${tokenEstimateInput} exceeds safe threshold (${effectiveInputCeiling}).${localAdvice}`;
+            // The author reads which model is too small and what to choose; the
+            // numbers stay in the log's warnings. A Local model has its own advice.
+            const authorMessage = provider === 'ollama'
+                ? message
+                : describeModelCannotRun(modelTooSmallError(this.registry.getAll(), modelSelection.model, {
+                    provider,
+                    policy: { type: 'pinned', pinnedAlias: modelSelection.model.alias },
+                    requiredCapabilities: estimate.requiredCapabilities,
+                    feature: request.feature,
+                    contextTokensNeeded: tokenEstimateInput,
+                    overrides: estimate.resolvedOverrides
+                }), request.feature);
             return withRunValidation(request, estimate, {
                 content: null,
                 responseData: null,
@@ -985,7 +995,7 @@ export class AIClient {
                 aiReason: 'truncated',
                 warnings: [...modelSelection.warnings, message],
                 reason: `${modelSelection.reason} Token guard rejected request before execution.`,
-                error: message,
+                error: authorMessage,
                 advancedContext: {
                     roleTemplateName: estimate.roleTemplateName,
                     provider,

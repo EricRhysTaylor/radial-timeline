@@ -1,3 +1,4 @@
+import { computeCaps, effectiveInputCeiling } from '../caps/computeCaps';
 import type { Capability, ModelInfo, ModelSelectionRequest, ModelSelectionResult } from '../types';
 import { compareNewestModels, selectLatestModelByReleaseChannel } from '../registry/releaseChannels';
 import { resolveRetiredAlias } from '../registry/retiredModels';
@@ -39,6 +40,18 @@ function fitsRequestSize(model: ModelInfo, request: ModelSelectionRequest): bool
         && (request.outputTokensNeeded ?? 0) <= model.maxOutput;
 }
 
+/** One request to this model can carry the whole text: the same ceiling the run is held to. */
+function holdsRequestText(model: ModelInfo, request: ModelSelectionRequest): boolean {
+    if (request.contextTokensNeeded === undefined) return true;
+    const caps = computeCaps({
+        provider: model.provider,
+        model,
+        feature: request.feature ?? '', // SAFE: only a run names its feature; without one the general answer size applies
+        overrides: request.overrides
+    });
+    return request.contextTokensNeeded <= effectiveInputCeiling(model, caps);
+}
+
 function filterEligible(models: ModelInfo[], request: ModelSelectionRequest): ModelInfo[] {
     return models
         .filter(model => model.provider === request.provider)
@@ -62,13 +75,15 @@ function priceKey(model: ModelInfo): [number, number] {
  * feature: the cheapest model that can (its capabilities meet the feature,
  * or it passed the feature's certification), from the chosen model's
  * provider when one there can. The author picked a model for its cost, so
- * the suggestion should not jump to the dearest one.
+ * the suggestion should not jump to the dearest one. None is named when no
+ * model can take the request's text.
  */
 function suggestAlternative(models: ModelInfo[], chosen: ModelInfo, request: ModelSelectionRequest): ModelInfo | null {
     const canRun = models.filter(model => model !== chosen
         && model.provider !== 'ollama' && model.provider !== 'none'
         && model.status !== 'deprecated'
         && fitsRequestSize(model, request)
+        && holdsRequestText(model, request)
         && (hasCapabilities(model, request.requiredCapabilities) || isModelCertifiedFor(model, request.feature)));
     const sameProvider = canRun.filter(model => model.provider === chosen.provider);
     const pool = sameProvider.length ? sameProvider : canRun;
@@ -77,6 +92,11 @@ function suggestAlternative(models: ModelInfo[], chosen: ModelInfo, request: Mod
         const [bIn, bOut] = priceKey(b);
         return aIn - bIn || aOut - bOut || a.alias.localeCompare(b.alias);
     })[0] ?? null;
+}
+
+/** The refusal for a model that is cleared for the feature but can't hold this request's text. */
+export function modelTooSmallError(models: ModelInfo[], chosen: ModelInfo, request: ModelSelectionRequest): PinnedModelCannotRunError {
+    return new PinnedModelCannotRunError(chosen, [], suggestAlternative(models, chosen, request), true);
 }
 
 function inferLine(model: ModelInfo): string {
@@ -139,9 +159,9 @@ export function selectModel(models: ModelInfo[], request: ModelSelectionRequest)
                 eligible = [...capable, chosen];
             } else {
                 const missing = request.requiredCapabilities.filter(cap => !chosen.capabilities.includes(cap));
-                const tooSmall = (certified || !missing.length)
-                    && (request.contextTokensNeeded ?? 0) > chosen.contextWindow;
-                throw new PinnedModelCannotRunError(chosen, missing, suggestAlternative(models, chosen, request), tooSmall);
+                const cleared = certified || !missing.length;
+                if (cleared && !holdsRequestText(chosen, request)) throw modelTooSmallError(models, chosen, request);
+                throw new PinnedModelCannotRunError(chosen, missing, suggestAlternative(models, chosen, request), false);
             }
         }
     }

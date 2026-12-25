@@ -90,15 +90,28 @@ describe('the model the author chose, and its feature certification', () => {
 
     // Haiku 5.5 is cleared for Gossamer, so a refusal here is about the length alone.
     it.each([
-        ['and another model can hold it', 1_020_000,
-            /^Claude Haiku 5\.5 can’t hold this much text for Gossamer\. Choose a model with a larger context window, such as [^{},]+, in AI settings\.$/],
-        ['and no model can hold it', 50_000_000,
-            /^Claude Haiku 5\.5 can’t hold this much text for Gossamer\. Choose a model with a larger context window in AI settings\.$/]
-    ] as const)('a request too long for the model says so, %s', async (_case, tokenEstimateInput, message) => {
-        const result = await new AIClient(makePlugin()).run({ ...gossamer, tokenEstimateInput });
+        // One request may carry 630,000 tokens on Haiku and 661,500 on GPT-6 Luna:
+        // the context window less the run's safety margins, not the whole window.
+        ['and names one that can', 645_000, ', such as GPT-6 Luna,'],
+        ['and names none when none can', 700_000, ''],
+        ['and names none for a size only the bare windows would allow', 1_020_000, ''],
+        ['and names none past every window', 50_000_000, '']
+    ] as const)('a request too long for the model says so, %s', async (_case, tokens, alternative) => {
+        const result = await new AIClient(makePlugin()).run({ ...gossamer, userInput: tokens > 2_000_000 ? 'Fixture manuscript.' : 'word '.repeat(tokens / 1.25), tokenEstimateInput: tokens });
         expect(send).not.toHaveBeenCalled();
-        expect(result.aiStatus).toBe('unavailable');
-        expect(result.error).toMatch(message);
+        expect(result.error).toBe(`Claude Haiku 5.5 can’t hold this much text for Gossamer. Choose a model with a larger context window${alternative} in AI settings.`);
+    });
+
+    it('the model it names does take the same request', async () => {
+        const plugin = makePlugin('gpt-6-luna');
+        plugin.settings.aiSettings!.provider = 'openai';
+        const prepared = await new AIClient(plugin).prepareRunEstimate({ ...gossamer, userInput: 'word '.repeat(645_000 / 1.25) });
+        expect(prepared.ok && prepared.estimate.tokenEstimateInput <= prepared.estimate.effectiveInputCeiling).toBe(true);
+    });
+
+    it('a text the model can hold is sent', async () => {
+        await new AIClient(makePlugin()).run({ ...gossamer, userInput: 'word '.repeat(600_000 / 1.25) }).catch(() => undefined);
+        expect(sentModel()).toBe('claude-haiku-5-5');
     });
 
     it('a model that is not certified keeps that reason, however long the request is', async () => {

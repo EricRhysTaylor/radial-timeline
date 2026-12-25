@@ -33,8 +33,8 @@ export interface SceneCharacters {
 }
 
 /** Character lanes are a Narrative feature, turned on in the Narration settings. */
-export function characterLanesActive(settings: { currentMode?: string; showCharacterLanes?: boolean }): boolean {
-    return settings.showCharacterLanes === true && (settings.currentMode || 'narrative') === 'narrative';
+export function characterLanesActive(mode: string, settings: { showCharacterLanes?: boolean }): boolean {
+    return settings.showCharacterLanes === true && mode === 'narrative';
 }
 
 /** One scene on the outer ring, with its slice and who is in it. */

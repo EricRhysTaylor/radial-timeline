@@ -23,7 +23,7 @@ import { estimateBeatLabelWidth } from '../utils/FontMetricsCache';
 import { sceneArcPath, renderVoidCellPath } from '../components/SceneArcs';
 import { buildTextPath, FLIPPED_TITLE_DY, isTitleFlipped } from '../components/SceneTitlePath';
 import { renderSceneGroup } from '../components/Scenes';
-import { shouldRenderStoryBeats, shouldShowAllScenesInOuterRing, usesSequenceAlignment } from '../modules/ModeRenderingHelpers';
+import { modeHasAllScenesOuterRing, shouldRenderStoryBeats, usesSequenceAlignment } from '../modules/ModeRenderingHelpers';
 import type { StageColorMap } from '../utils/Gossamer';
 import { timelineTextSizes } from '../../utils/readability';
 import type { OuterRingChapterBoundaryGeometry } from '../components/ChapterMarkers';
@@ -104,7 +104,7 @@ export function renderRings(ctx: RingRenderContext): string {
 
     const fillRules = sceneFillRules(ctx.viewMode, plugin.settings);
     const isSagaScope = getTimelineScope(plugin.settings) === 'saga';
-    const isSequenceAlignment = usesSequenceAlignment(plugin);
+    const isSequenceAlignment = usesSequenceAlignment(ctx.viewMode, plugin);
 
     // Loop through Acts
     for (let act = 0; act < actsToRender; act++) {
@@ -142,7 +142,7 @@ export function renderRings(ctx: RingRenderContext): string {
             const isOuterRing = ringOffset === 0;
 
             // --- Outer Ring Special Handling ---
-            if (isOuterRing && shouldShowAllScenesInOuterRing(plugin)) {
+            if (isOuterRing && modeHasAllScenesOuterRing(ctx.viewMode)) {
                 const sequence = buildOuterRingSequence({
                     scenes,
                     segment: act,
@@ -150,7 +150,7 @@ export function renderRings(ctx: RingRenderContext): string {
                     sortByWhen,
                     forceChronological,
                     compressedTime: ctx.compressedTime,
-                    includeBeats: !isChronologueMode && shouldRenderStoryBeats(plugin),
+                    includeBeats: !isChronologueMode && shouldRenderStoryBeats(ctx.viewMode, plugin),
                     masterSubplotOrder,
                     dominantSubplots: plugin.settings.dominantSubplots,
                     innerR,
@@ -183,8 +183,9 @@ export function renderRings(ctx: RingRenderContext): string {
 
                     const effectiveOuterR = isBeatNote(scene) ? (outerR + 2) : outerR;
 
-                    // Capture beat angles for Gossamer
-                    if (isBeatNote(scene) && scene.title) {
+                    // Capture beat angles for Gossamer. A timeline in another mode has its own
+                    // rings, so it leaves the Gossamer timeline's angles alone.
+                    if (ctx.viewMode === 'gossamer' && isBeatNote(scene) && scene.title) {
                         const titleWithoutNumber = scene.title.replace(/^\s*\d+(?:\.\d+)?\s+/, '').trim();
                         const center = (sceneStartAngle + sceneEndAngle) / 2;
                         plugin._beatAngles?.set(titleWithoutNumber, center);

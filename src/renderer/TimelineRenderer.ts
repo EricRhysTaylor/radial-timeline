@@ -69,7 +69,7 @@ import { renderActLabels, renderNarrativeActLabels, usesCenteredActLabels } from
 import { renderTargetDateTick, type TargetTickEnhancedData } from './components/ProgressTicks';
 import { renderProgressRing, resolveProgressEstimate, resolveProgressRingDate } from './components/ProgressRing';
 import { renderCalendarSpokesLayer } from './utils/MonthSpokes';
-import { shouldShowSubplotRings, shouldShowAllScenesInOuterRing, usesSequenceAlignment } from './modules/ModeRenderingHelpers';
+import { shouldShowSubplotRings, usesSequenceAlignment } from './modules/ModeRenderingHelpers';
 import { collectNarrativeRuntimeEntries } from './utils/NarrativeRuntime';
 import { renderCharacterLanes } from './components/CharacterLanes';
 import { collectCharacterLaneEntries } from './utils/CharacterLanes';
@@ -235,18 +235,20 @@ export function createTimelineSVG(
     const chronologueDateRadius = CHRONOLOGUE_DATE_RADIUS;
     const monthTickStart = MONTH_TICK_START;
     const monthTickEnd = MONTH_TICK_END;
-    const settings = plugin.settings as RadialTimelineSettings;
+    // The mode is the drawn timeline's own; `settings.currentMode` is the one chosen last, in any timeline.
+    const settings: Omit<RadialTimelineSettings, 'currentMode'> = plugin.settings as RadialTimelineSettings;
+    const currentMode = options.viewMode;
 
 
     // The runtime view belongs to Narrative mode: runtime follows the order the
     // book presents its scenes.
-    const isNarrativeRuntime = (settings.currentMode || 'narrative') === 'narrative' && options.runtimeModeActive === true;
+    const isNarrativeRuntime = currentMode === 'narrative' && options.runtimeModeActive === true;
 
-    const compressedLayout = settings.currentMode === 'chronologue' && options.compressedTime
+    const compressedLayout = currentMode === 'chronologue' && options.compressedTime
         ? compressedRingLayout(buildChronologueSceneSequence(scenes), -Math.PI / 2, 3 * Math.PI / 2) : null;
     const compressedAngleAt = compressedLayout?.angleAt;
     const stopPrepPerf = startPerfSegment(plugin, 'timeline.scene-prep');
-    const precomputed = computeCacheableValues(plugin, scenes, { runtimeView: isNarrativeRuntime, compressedAngleAt, ownSubplotColors: timelineOwnSubplotColors(settings) });
+    const precomputed = computeCacheableValues(plugin, scenes, { viewMode: currentMode, runtimeView: isNarrativeRuntime, compressedAngleAt, ownSubplotColors: timelineOwnSubplotColors(settings) });
     stopPrepPerf();
 
     // Extract precomputed values
@@ -278,7 +280,6 @@ export function createTimelineSVG(
         : placeholderRings[placeholderRings.length - 1];
     // A book with no scenes yet: the view puts its invitation where the grid would be.
     const hasSceneItems = hasSceneNotes(scenes);
-    const currentMode = settings.currentMode || 'narrative';
     const shouldApplyNumberSquareColors = currentMode !== 'gossamer';
 
     // The one subplot color lookup for this render: rings, labels, number squares and flags all paint from it.
@@ -305,7 +306,7 @@ export function createTimelineSVG(
     const segmentKind = timelineSegments[0]?.kind ?? 'act';
     const isChronologueMode = currentMode === 'chronologue';
     const isSagaScope = getTimelineScope(settings) === 'saga';
-    const sortByWhen = usesWhenOrdering(settings);
+    const sortByWhen = usesWhenOrdering(currentMode, settings);
     const centeredActLabels = usesCenteredActLabels({ currentMode, isNarrativeRuntime, isSagaScope, sortByWhen });
     const beatLabelFontSize = (centeredActLabels ? NARRATIVE_BEAT_LABEL_FONT_SIZE_PX : BEAT_LABEL_FONT_SIZE_PX)
         * sizes.labelScale;
@@ -317,7 +318,7 @@ export function createTimelineSVG(
     // Create SVG root and expose the dominant publish-stage colour for CSS via a hidden <g> element
     const textStyle = `style="--ert-scene-title-size: ${sizes.title}px; --ert-label-scale: ${sizes.labelScale}"`; // SAFE: inline style used for the two computed numeric CSS variables shared with the layout.
     let svg = `<svg width="${size}" height="${size}" viewBox="-${size / 2} -${size / 2} ${size} ${size}" 
-                       xmlns="http://www.w3.org/2000/svg" class="radial-timeline-svg" ${textStyle} data-num-acts="${numActs}" data-segment-count="${numActs}" data-segment-kind="${segmentKind}" data-subplot-alignment="${usesSequenceAlignment(plugin) ? 'sequence' : 'fill'}" data-line-inner-radius="${lineInnerRadius}"${isNarrativeRuntime ? ' data-runtime-view="true"' : ''}
+                       xmlns="http://www.w3.org/2000/svg" class="radial-timeline-svg" ${textStyle} data-num-acts="${numActs}" data-segment-count="${numActs}" data-segment-kind="${segmentKind}" data-subplot-alignment="${usesSequenceAlignment(currentMode, plugin) ? 'sequence' : 'fill'}" data-line-inner-radius="${lineInnerRadius}"${isNarrativeRuntime ? ' data-runtime-view="true"' : ''}
                        preserveAspectRatio="xMidYMid meet">`;
 
 
@@ -345,11 +346,6 @@ export function createTimelineSVG(
         outerLabels = buildChronologueOuterLabels(plugin, scenes, outerBand.innerR, outerBand.outerR, options.compressedTime, sizes.labelScale);
     } else {
         outerLabels = standardMonths;
-    }
-
-    // After radii are known, compute global stacking map (outer-ring narrative only)
-    if (shouldShowAllScenesInOuterRing(plugin)) {
-        // No global stacking computation
     }
 
     // Access the publishStageColors from settings
@@ -495,7 +491,7 @@ export function createTimelineSVG(
         // Get the scenes for this act and subplot to determine correct index
         // When using When date sorting, all scenes are in act 0
         // When using manuscript order, use the scene's actual act
-        const sortByWhen = usesWhenOrdering(settings);
+        const sortByWhen = usesWhenOrdering(currentMode, settings);
 
         const sceneActNumber = scene.actNumber !== undefined ? scene.actNumber : 1;
         const rawActIndex = sortByWhen
@@ -539,7 +535,7 @@ export function createTimelineSVG(
     }
 
     // Initialize beat angles map for Gossamer (clear any stale data from previous render)
-    plugin._beatAngles = new Map();
+    if (currentMode === 'gossamer') plugin._beatAngles = new Map();
 
     // Where each scene sits on the all-scenes outer ring, keyed canonically.
     // Chronologue's duration and backbone arcs and the Narrative runtime view
@@ -557,7 +553,7 @@ export function createTimelineSVG(
     const referenceElements: string[] = [];
     const ringRenderContext: RingRenderContext = {
         document: options.doc,
-        viewMode: options.viewMode,
+        viewMode: currentMode,
         plugin,
         scenes,
         actsToRender,
@@ -598,7 +594,7 @@ export function createTimelineSVG(
     // above the scene fill, below everything drawn on the scenes, so number
     // squares, their numbers and scene titles read over them (Eric, 2026-12-08).
     svg += `<g class="background-layer subplot-labels-fixed">`;
-    svg += renderSubplotLabels({ NUM_RINGS, ringStartRadii, ringWidths, masterSubplotOrder, subplotColorFor, plugin });
+    svg += renderSubplotLabels({ NUM_RINGS, ringStartRadii, ringWidths, masterSubplotOrder, subplotColorFor, viewMode: currentMode });
     svg += `</g>`;
 
     if (centeredActLabels) {
@@ -623,7 +619,7 @@ export function createTimelineSVG(
         });
     }
 
-    if (shouldShowSubplotRings(plugin)) {
+    if (shouldShowSubplotRings(currentMode)) {
         svg += renderSubplotDominanceIndicators({
             masterSubplotOrder,
             ringStartRadii,
@@ -701,6 +697,7 @@ export function createTimelineSVG(
     const numberSquareContext: NumberSquareRenderContext = {
         sizes,
         plugin,
+        viewMode: currentMode,
         compressedTime: options.compressedTime,
         scenes,
         scenesByActAndSubplot,
@@ -795,6 +792,7 @@ export function createTimelineSVG(
     // --- Gossamer momentum layer ---
     svg += renderGossamerOverlay({
         plugin,
+        viewMode: currentMode,
         scenes,
         innerRadius,
         actualOuterRadius,

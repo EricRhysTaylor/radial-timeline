@@ -1064,7 +1064,7 @@ export class RadialTimelineView extends ItemView {
         const btn = this.alignmentToggleBtn;
         if (!group || !btn) return;
 
-        group.hidden = !modeHasAllScenesOuterRing(this._currentMode as TimelineMode);
+        group.hidden = !modeHasAllScenesOuterRing(this._currentMode);
 
         const active: SubplotAlignment = this.plugin.settings.subplotAlignment ?? 'fill';
         const other: SubplotAlignment = active === 'sequence' ? 'fill' : 'sequence';

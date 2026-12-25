@@ -1981,7 +1981,7 @@ export class TimetableView extends BasesView {
         }
         if (generation !== this.ringsGeneration) return;
         const own = sharedOwnSubplotColors(books);
-        const { masterSubplotOrder } = computeCacheableValues(this.plugin as unknown as PluginRendererFacade, scenes, { ownSubplotColors: own }); // SAFE: the plugin satisfies the renderer facade at runtime; the structural type is narrower than the class
+        const { masterSubplotOrder } = computeCacheableValues(this.plugin as unknown as PluginRendererFacade, scenes, { viewMode: 'narrative', ownSubplotColors: own }); // SAFE: the plugin satisfies the renderer facade at runtime; the structural type is narrower than the class. Every mode has the same subplot order
         const next: WheelRings = { key: ids.join('|'), order: masterSubplotOrder, own };
         const changed = !this.rings
             || this.rings.key !== next.key

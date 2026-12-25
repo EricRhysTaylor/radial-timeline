@@ -26,6 +26,7 @@ export function setupMainPlotMode(view: RadialTimelineView, svg: SVGSVGElement):
     linkSceneHoverToTimetable(view, svg);
 
     let currentGroup: Element | null = null;
+    manager.onHoverResolved = group => { currentGroup = group; };
     let rafId: number | null = null;
     let suspendHoverUntilPointerMove = false;
 
@@ -67,9 +68,7 @@ export function setupMainPlotMode(view: RadialTimelineView, svg: SVGSVGElement):
         
         // From rest, first drop any marks another view left on the wheel.
         if (!currentGroup) clearSelection();
-        
-        currentGroup = g;
-        
+
         // Use manager for hover interactions (handles title expansion and styling)
         // Pass mouse event to position synopsis immediately and prevent flicker
         manager.onSceneHover(g, sid, e);

@@ -100,6 +100,7 @@ export function setupAllScenesDelegatedHover(view: RadialTimelineView, container
     linkSceneHoverToTimetable(view, svg);
 
     let currentGroup: Element | null = null;
+    manager.onHoverResolved = group => { currentGroup = group; };
     let rafId: number | null = null;
     let suspendHoverUntilPointerMove = false;
 
@@ -166,7 +167,6 @@ export function setupAllScenesDelegatedHover(view: RadialTimelineView, container
         }
         // From rest, first drop any marks another view left on the wheel.
         if (!currentGroup) clearSelection();
-        currentGroup = g;
         
         // Use manager for hover interactions - pass mouse event to position synopsis immediately
         manager.onSceneHover(g, sid, e);

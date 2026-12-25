@@ -58,6 +58,8 @@ export class SceneInteractionManager {
     private totalSegments: number = 3;
     
     // State tracking
+    /** A lens exit can resolve a different scene from the event target, even on pointermove. */
+    onHoverResolved?: (group: Element, sceneId: string) => void;
     private currentGroup: Element | null = null;
     private currentSceneId: string | null = null;
     private rafId: number | null = null;
@@ -130,6 +132,9 @@ export class SceneInteractionManager {
             const fit = () => {
                 this.pendingFit = undefined;
                 if (!svg.isConnected) return;
+                // The tab may have folded since the observer scheduled this fit.
+                const bounds = svg.getBoundingClientRect();
+                if (!bounds.width || !bounds.height) return;
                 const scale = wheelScale(svg);
                 if (Math.abs(scale - this.scale) < 0.0001) return;
                 if (this.currentGroup) {
@@ -144,8 +149,9 @@ export class SceneInteractionManager {
                 else if (view.sceneDetails.onPreviewChange === preview) view.sceneDetails.onPreviewChange = undefined;
             };
             let timer: number | undefined;
-            const observer = new win.ResizeObserver(() => {
+            const observer = new win.ResizeObserver(([entry]) => {
                 win.clearTimeout(timer);
+                if (!entry?.contentRect.width || !entry.contentRect.height) return;
                 timer = win.setTimeout(fit, 80);
             });
             observer.observe(svg);
@@ -290,6 +296,7 @@ export class SceneInteractionManager {
         
         this.currentGroup = group;
         this.currentSceneId = sceneId;
+        this.onHoverResolved?.(group, sceneId);
         const lights = !view.sceneDetails.pinned || tracesHoveredScene(view.currentMode);
         // Lit before the details measure the page, so entering the wheel restyles it once, not three times.
         view.sceneDetails.hover(group, mouseEvent, () => {

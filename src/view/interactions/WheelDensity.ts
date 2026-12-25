@@ -97,7 +97,9 @@ function numberRail(svg: SVGSVGElement, section: Section, segments: number): voi
     const rail = svg.ownerDocument.win.createSvg('path', {
         cls: 'ert-density-rail', attr: { d: sceneArcPath(inner, edge, start, end) },
     });
-    squares.parentNode.insertBefore(rail, squares);
+    // The rail masks scene paint, never the editor outline, pin or numbers.
+    const anchor = svg.querySelector('.ert-reference-markers') ?? squares;
+    anchor.parentNode?.insertBefore(rail, anchor);
     const offset = (edge - outer) / 2;
     for (const square of squares.querySelectorAll<SVGGElement>(`.number-square-group[data-outer-ring="true"][data-act="${act}"]`)) {
         const angle = Number(square.dataset.startAngle);

@@ -6,7 +6,10 @@ vi.mock('../interactions/SceneInteractionManager', () => ({
     SceneInteractionManager: class {
         constructor(_: unknown, private readonly svg: SVGSVGElement) {}
         setTitleExpansionEnabled(): void {}
-        onSceneHover(): void {
+        onHoverResolved?: (group: Element, id: string) => void;
+        onSceneHover(group: Element, id: string, event: { resting?: Element }): void {
+            const resolved = event.resting ?? group;
+            this.onHoverResolved?.(resolved, resolved.querySelector('.rt-scene-path')?.id ?? id);
             if (this.svg.classList.contains('rt-global-fade')) calls.push('early fade');
             this.svg.classList.add('scene-hover');
             calls.push('hover');
@@ -57,8 +60,8 @@ function timeline(mode: 'narrative' | 'progress' | 'chronologue') {
     if (mode === 'chronologue') setupChronologueMode(view, wheel);
     else if (mode === 'progress') setupMainPlotMode(view, wheel);
     else setupAllScenesDelegatedHover(view, { querySelector: () => svg } as unknown as HTMLElement, []); // SAFE: only finds the wheel
-    const send = (type: string, target: unknown, relatedTarget: unknown = null) =>
-        handlers.filter(([name]) => name === type).forEach(([, handler]) => handler({ target, relatedTarget, pointerType: 'mouse' }));
+    const send = (type: string, target: unknown, relatedTarget: unknown = null, resting?: unknown) =>
+        handlers.filter(([name]) => name === type).forEach(([, handler]) => handler({ target, relatedTarget, resting, pointerType: 'mouse' }));
     return { scenes, classes, send, view };
 }
 
@@ -96,6 +99,14 @@ describe.each(['narrative', 'progress', 'chronologue'] as const)('%s hover with 
         here.send('pointerout', here.scenes[0], there.scenes[0]);
         expect(calls).toEqual(['leave']);
         expect([...here.classes]).toEqual([]);
+    });
+
+    it('can immediately re-enter a scene displaced by the previous lens', () => {
+        const { scenes, send } = timeline(mode);
+        send('pointerover', scenes[0], null, scenes[1]);
+        calls.length = 0;
+        send('pointerover', scenes[0]);
+        expect(calls).toEqual(['hover']);
     });
 
     it('swaps scenes in one timeline without leaving first', () => {

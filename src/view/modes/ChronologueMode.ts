@@ -262,6 +262,17 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
         clearGlobalFade();
     };
 
+    // Use the hit after the manager restores displaced wedges, including
+    // exits that happen during pointermove without a new pointerover.
+    manager.onHoverResolved = (_, sceneId) => {
+        if (!manager.shade) {
+            indexScenes();
+            if (currentHoveredSceneId) unhighlightScene(currentHoveredSceneId, true);
+            highlightScene(sceneId);
+        }
+        currentHoveredSceneId = sceneId;
+    };
+
     const stopHover = () => {
         if (!currentHoveredSceneId) return;
         manager.onSceneLeave();
@@ -294,18 +305,8 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
             return;
         }
 
-        const previousSceneId = currentHoveredSceneId;
         // A finger lifted from the last scene without leaving it: leave it now.
-        if (isTouch(e) && previousSceneId) manager.onSceneLeave();
-        currentHoveredSceneId = sid;
-
-        // The overview tracks just the lit copies, including any new
-        // target resolved when the pointer leaves a displaced lens.
-        if (!manager.shade) {
-            indexScenes();
-            if (previousSceneId) unhighlightScene(previousSceneId, true);
-            highlightScene(sid);
-        }
+        if (isTouch(e) && currentHoveredSceneId) stopHover();
 
         // The manager measures the wheel before applying both wheel-wide hover classes.
         manager.onSceneHover(g, sid, e);

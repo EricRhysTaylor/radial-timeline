@@ -197,6 +197,7 @@ export class SceneDetails {
         this.previewHandler = handler;
         const host = this.root?.parentElement;
         if (handler && host) delete host.dataset.ertPreview;
+        if (!handler) this.markRim();
         this.syncHost();
     }
 

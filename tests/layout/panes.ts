@@ -120,7 +120,6 @@ const HEADER_MUST_SHOW: Record<string, string> = {
     'Search field': '.ert-timeline-search__input',
     'Search button': '.ert-timeline-search__button',
     'Book selector': '.ert-timeline-book__select',
-    'Timeline actions': '.ert-timeline-title-menu, .ert-timeline-title-action',
     'More options': '.view-action',
 };
 
@@ -150,6 +149,14 @@ function buildHeaders(code: string, community: boolean): void {
     headers = [pane('progress', 'minutes'), pane('narrative', 'minutes'), pane('chronologue', 'complete'), pane('gossamer', 'icon')];
 }
 
+/** Settings, Help and the rest: each has its own button, or one menu holds them all. */
+function missingActions(header: HTMLElement): Problem[] {
+    if (shown(header.querySelector('.ert-timeline-title-menu')!)) return [];
+    const buttons = Array.from(header.querySelectorAll('.ert-timeline-title-action'));
+    if (!buttons.length) return [{ what: 'Timeline actions is not shown' }];
+    return buttons.filter(button => !shown(button)).map(button => ({ what: `${button.getAttribute('aria-label')} is not shown, and nor is the menu that holds it` }));
+}
+
 /** Resize every timeline pane, let each refit itself, and measure it. */
 async function measureHeaders(width: number): Promise<Problem[]> {
     headers.forEach(pane => { pane.leaf.style.width = `${width}px`; });
@@ -158,7 +165,7 @@ async function measureHeaders(width: number): Promise<Problem[]> {
         const controls = visibleControls(header);
         const mustShow = Object.entries({ ...HEADER_MUST_SHOW, ...MODE_MUST_SHOW[mode] }).filter(([control]) => community || !COMMUNITY_ONLY.includes(control));
         const bar = outside([{ el: header, name: 'the header' }], leaf, 'the pane', 'sides');
-        return [...missing(controls, mustShow), ...bar, ...outside(controls, header, 'the header'), ...searchIconOutsideField(controls), ...overlaps(controls)]
+        return [...missing(controls, mustShow), ...missingActions(header), ...bar, ...outside(controls, header, 'the header'), ...searchIconOutsideField(controls), ...overlaps(controls)]
             .map(problem => ({ ...problem, where: `Timeline header, ${name}`, width }));
     });
 }
@@ -249,10 +256,11 @@ async function studioPanel(root: HTMLElement, name: string): Promise<Problem[]> 
     const { button, panel } = STUDIO_PANELS[name];
     const toggle = root.querySelector<HTMLElement>(button)!;
     if (!shown(toggle)) return [{ what: `the button that opens the ${name} is not shown` }];
+    const problems = outside([{ el: toggle, name: `the button that opens the ${name}` }], root, 'the pane');
     toggle.click();
     await settled();
     const el = root.querySelector<HTMLElement>(panel)!;
-    const problems: Problem[] = shown(el) ? outside([{ el, name: `the open ${name} panel` }], root, 'the pane') : [{ what: `the ${name} did not open` }];
+    problems.push(...shown(el) ? outside([{ el, name: `the open ${name} panel` }], root, 'the pane') : [{ what: `the ${name} did not open` }]);
     problems.push(...outside(visibleControls(el, true), el, `the open ${name} panel`, 'sides'));
     root.querySelector<HTMLElement>(button)!.click();
     await settled();

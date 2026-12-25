@@ -793,7 +793,7 @@ export class InquiryView extends ItemView {
         super.onload();
         // A resize draws from the notes read last, so an edited note makes the next one read again.
         const forgetDrawnCorpus = (): void => {
-            this.drawnCorpus = null;
+            this.forgetDrawnCorpus();
             this.scenesChanged = true;
         };
         this.registerEvent(this.app.metadataCache.on('changed', forgetDrawnCorpus));
@@ -3483,7 +3483,7 @@ export class InquiryView extends ItemView {
     private invalidateRefreshCycleCaches(): void {
         this._resolvedEngine = null;
         this._currentCorpusContext = null;
-        this.drawnCorpus = null;
+        this.forgetDrawnCorpus();
     }
 
     private refreshDataDependencies(skipCorpus = false): void {
@@ -3864,7 +3864,7 @@ export class InquiryView extends ItemView {
 
     /** Reads the notes again, then draws. */
     private renderMinimapTicks(): void {
-        this.drawnCorpus = null;
+        this.forgetDrawnCorpus();
         this.drawMinimapAndCorpus();
     }
 
@@ -3883,7 +3883,7 @@ export class InquiryView extends ItemView {
         const readNotes = !this.drawnCorpus;
         this.drawnCorpus ??= { lists: new Map(), properties: new Map() };
         this.withCorpusListedOnce(() => {
-            if (readNotes && !this.state.isRunning) this.ccGroups = this.buildCorpusCcGroups();
+            if (readNotes) this.ccGroups = this.buildCorpusCcGroups();
             this.layOutMinimapAndCorpus();
         }, this.drawnCorpus.lists);
     }
@@ -5796,9 +5796,15 @@ export class InquiryView extends ItemView {
         });
     }
 
-    /** Lists the corpus as this run sends it. The strip keeps this list until the run ends. */
+    /** Lists the corpus as this run sends it. */
     private listCorpusForRun(): void {
-        this.withCorpusListedOnce(() => { this.ccGroups = this.buildCorpusCcGroups(); });
+        this.drawnCorpus = { lists: new Map(), properties: new Map() };
+        this.withCorpusListedOnce(() => { this.ccGroups = this.buildCorpusCcGroups(); }, this.drawnCorpus.lists);
+    }
+
+    /** The next drawing reads the notes again. A run keeps drawing the notes it sent. */
+    private forgetDrawnCorpus(): void {
+        if (!this.state.isRunning) this.drawnCorpus = null;
     }
 
     /** Ends the run's AI activity entry. The first outcome given stands. */
@@ -5895,8 +5901,8 @@ export class InquiryView extends ItemView {
             this.notifyInteraction(t('inquiry.interaction.running'));
             return { kind: 'not-run', reason: t('inquiry.interaction.running') };
         }
-        // Start from the notes as they are now, so the drawing shows the scenes this run sends.
-        if (this.scenesChanged) this.refreshUI({ reason: 'run started' });
+        // Start from the scenes as they are now. A full refresh would clear the estimate the run is checked against.
+        if (this.scenesChanged) this.refreshCorpus();
         if (this.state.scope === 'book' && this.corpus && !this.corpus.bookResolved) {
             this.notifyInteraction(t('inquiry.interaction.bookScopeUnresolved'));
             return { kind: 'not-run', reason: t('inquiry.interaction.bookScopeUnresolved') };

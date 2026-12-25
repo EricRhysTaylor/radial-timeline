@@ -2,6 +2,15 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { TFile } from 'obsidian';
 import { FakeElement, FakeWindow } from '../../tests/mocks/fakeDom';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
+import { de } from '../i18n/locales/de';
+import { en } from '../i18n/locales/en';
+import { es } from '../i18n/locales/es';
+import { fr } from '../i18n/locales/fr';
+import { ja } from '../i18n/locales/ja';
+import { ko } from '../i18n/locales/ko';
+import { th } from '../i18n/locales/th';
+import { vi as vietnamese } from '../i18n/locales/vi';
+import { zh } from '../i18n/locales/zh';
 import { AiActivity } from '../ai/activity/aiActivity';
 import { InquiryView } from './InquiryView';
 import { ALL_CANONICAL_QUESTIONS } from './questions/canonicalQuestions';
@@ -289,13 +298,62 @@ it('shows the scenes a run sends when a note changed just before it', async () =
     const listed: unknown[] = [];
     const build = view.buildCorpusCcGroups.bind(view);
     view.buildCorpusCcGroups = () => { listed.push(view.state.activeQuestionId); return build(); };
+    // A new estimate request clears the last estimate, and a run without one is refused.
+    let estimated = true;
+    view.requestEstimateSnapshot = async () => { estimated = false; };
+    const readiness = view.buildReadinessUiState.bind(view);
+    view.buildReadinessUiState = () => {
+        const state = readiness();
+        return { ...state, readiness: { ...state.readiness, state: estimated ? 'ready' : 'blocked' } };
+    };
     files.length = 390;
     changeNote();
-    await view.runInquiry(question, { bypassTokenGuard: true });
+    await view.runInquiry(question);
     expect(shown.slice(0, 2)).toEqual([390, 390]);
     expect(shown[2]).toContain('390');
     // Listed for the question being asked, which can add characters, places and powers.
     expect(listed[listed.length - 1]).toBe(question.id);
+});
+
+it('keeps the scenes a run sent marked as sent when one is deleted and the pane is resized', async () => {
+    Object.assign(pane, { width: 420, height: 800 });
+    const { view, root, files, resize, changeNote } = await openInquiry();
+    view.startRunningAnimations = () => undefined;
+    const excluded = () => ticks(root).filter(tick => tick.hasClass('is-excluded')).length;
+    const before = ticks(root).length;
+    expect(excluded()).toBe(0);
+    view.plugin.aiActivity.begin = () => ({ end: () => undefined });
+    view.setRunning(true);
+    view.refreshUI({ skipCorpus: true });
+    files.splice(3, 5);
+    changeNote();
+    resize(421);
+    view.refreshUI({ skipCorpus: true });
+    expect(ticks(root)).toHaveLength(before);
+    expect(excluded()).toBe(0);
+});
+
+/** Letter widths as measured in Obsidian. Marks above and below a letter take none. */
+const textWidth = (text: string, size: number): number =>
+    [...text.normalize('NFD').replace(/\p{Mn}/gu, '').normalize('NFC')].reduce((sum, letter) => sum + (letter > '\u2e80' ? 1 : /[\u0e00-\u0e7f]/.test(letter) ? 0.58 : 0.47) * size, 0);
+
+it.each([[352, 352], [352, 520], [352, 778], [700, 700]])('keeps the dismiss line clear of the countdown in every language, in a short book at %i by %i', async (width, height) => {
+    Object.assign(pane, { width, height });
+    const { view, root, files, resize, changeNote } = await openInquiry();
+    files.length = 12;
+    changeNote();
+    resize(width + 1);
+    const { textFloor, scale } = view.paneLayout;
+    const hudX = Number(/translate\((\S+)/.exec(root.find('ert-inquiry-hud')[0].getAttribute('transform') ?? '')?.[1]);
+    const countdownRight = hudX + 29 + 2.65 * Math.max(18, textFloor);
+    for (const { inquiry, settings } of [en, de, es, fr, ja, ko, th, vietnamese, zh]) {
+        for (const [type, label] of [[settings?.inquiry?.classTable?.book, 'B1'], [settings?.inquiry?.classTable?.saga, 'Σ']]) {
+            const line = (inquiry?.findings?.previewFooterDismiss ?? '').replace('{{scopeTypeLabel}}', type ?? '').replace('{{resultScopeLabel}}', label ?? '');
+            expect(line.length).toBeGreaterThan(5);
+            const gap = -textWidth(line, Math.max(14, textFloor)) / 2 - countdownRight;
+            expect(gap * scale).toBeGreaterThan(10);
+        }
+    }
 });
 
 it('reads new source settings when the run ends, not during it', async () => {

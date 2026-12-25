@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
     CC_PAGE_BASE_SIZE,
+    PREVIEW_HERO_LINE_HEIGHT,
+    PREVIEW_HERO_SIZE,
     SCENE_DOSSIER_CANVAS_Y,
     SCENE_DOSSIER_FOCUS_RADIUS,
     SCENE_DOSSIER_WIDTH
@@ -11,7 +13,9 @@ import {
     packCorpusRows,
     type CorpusPackingGroup
 } from './corpus/inquiryCorpusPacking';
-import { BASE_SIZE, buildInquiryPaneLayout, MINIMUM_TEXT_PX, type InquiryPaneLayout } from './inquiryPaneLayout';
+import { BASE_SIZE, buildInquiryPaneLayout, footerGrowth, MINIMUM_TEXT_PX, type InquiryPaneLayout } from './inquiryPaneLayout';
+import { ZONE_SEGMENT_HALF_HEIGHT } from './components/InquiryGlyph';
+import { ZONE_LAYOUT } from './zoneLayout';
 import { buildMinimapTickLayout, getMinimapTopTickY } from './minimap/inquiryMinimapLayout';
 
 /** The drawing area Inquiry gets in windows from a 3440 by 1440 display to a sidebar. */
@@ -20,6 +24,9 @@ const PANES: Record<string, [number, number]> = {
     small: [1212, 598], short: [1532, 479], square: [932, 878], halfHd: [892, 958],
     halfLaptop: [652, 778], tall: [532, 1177], sidebar: [352, 778]
 };
+
+/** Top of the upper zone buttons. */
+const ZONE_TOP = Math.min(ZONE_LAYOUT.setup.y, ZONE_LAYOUT.pressure.y) - ZONE_SEGMENT_HALF_HEIGHT;
 
 const scenes = (count: number): CorpusPackingGroup[] => [{ count, label: `S${count}` }];
 const BOOKS: Record<string, { scenes: number; corpus: CorpusPackingGroup[] }> = {
@@ -82,6 +89,14 @@ describe('Inquiry pane layout', () => {
             expect(corpus.columns * CORPUS_COLUMN_STEP).toBeLessThan(viewBox.width);
         }
         expect(wheelBottom).toBeLessThan(bottom);
+    });
+
+    it.each([[352, 352], [400, 400], [1532, 479]])('keeps room for a long answer above the wheel at %i by %i', (width, height) => {
+        const { minimapY, textFloor } = buildInquiryPaneLayout(width, height, BOOKS.medium);
+        const heroSize = Math.max(PREVIEW_HERO_SIZE, textFloor);
+        const answerTop = minimapY + 60 + footerGrowth(textFloor);
+        const sixLines = 6 * PREVIEW_HERO_LINE_HEIGHT * heroSize / PREVIEW_HERO_SIZE;
+        expect(answerTop + sixLines).toBeLessThan(ZONE_TOP);
     });
 
     it('puts the corpus beside the wheel in a wide pane and under it in a tall one', () => {

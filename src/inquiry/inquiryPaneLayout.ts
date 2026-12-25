@@ -137,7 +137,7 @@ function wideCandidate(
     height: number,
     scale: number,
     content: InquiryPaneContent,
-    reserveAnswer: boolean
+    answerRoom: number
 ): Candidate | null {
     const viewWidth = width / scale;
     const viewHeight = height / scale;
@@ -147,7 +147,7 @@ function wideCandidate(
 
     const textFloor = MINIMUM_TEXT_PX / scale;
     const answerWidth = Math.min(PREVIEW_RESULTS_HERO_MAX_WIDTH, viewWidth - 2 * ANSWER_MARGIN);
-    const minimapY = MINIMAP_Y - (reserveAnswer ? answerGrowth(answerWidth, textFloor) : 0);
+    const minimapY = MINIMAP_Y - answerRoom * answerGrowth(answerWidth, textFloor);
     const maxLength = viewWidth - 2 * CC_RIGHT_MARGIN;
     const rowsNeeded = Math.max(1, Math.ceil(content.scenes / getMinimapColumns(maxLength)));
     const minimapPages = Math.ceil(rowsNeeded / WIDE_MINIMAP_ROWS);
@@ -223,15 +223,24 @@ function tallCandidate(width: number, height: number, scale: number, content: In
     return best;
 }
 
+/** At the smallest scale, as much room for an answer as the pane has without more corpus pages. */
+function withMostAnswerRoom(width: number, height: number, content: InquiryPaneContent, base: Candidate): Candidate {
+    for (let percent = 100; percent > 0; percent -= 5) {
+        const candidate = wideCandidate(width, height, base.scale, content, percent / 100);
+        if (candidate && candidate.corpusPages <= base.corpusPages) return candidate;
+    }
+    return base;
+}
+
 export function buildInquiryPaneLayout(width: number, height: number, content: InquiryPaneContent): InquiryPaneLayout {
     const baseScale = Math.min(width, height) / BASE_SIZE;
-    const base = wideCandidate(width, height, baseScale, content, false);
+    const base = wideCandidate(width, height, baseScale, content, 0);
     if (!base) throw new Error(`Inquiry has no layout for a pane of ${width} by ${height}.`);
-    const square = wideCandidate(BASE_SIZE, BASE_SIZE, 1, content, false) ?? base;
+    const square = wideCandidate(BASE_SIZE, BASE_SIZE, 1, content, 0) ?? base;
     const largest = (from: number, downTo: number, maxCorpusPages: number): Candidate | null => {
         for (let scale = from; scale > downTo; scale -= SCALE_STEP) {
             const candidates = [
-                wideCandidate(width, height, scale, content, true),
+                wideCandidate(width, height, scale, content, 1),
                 tallCandidate(width, height, scale, content)
             ].filter((candidate): candidate is Candidate => candidate !== null
                 && candidate.minimapPages <= square.minimapPages
@@ -244,5 +253,5 @@ export function buildInquiryPaneLayout(width: number, height: number, content: I
     // The whole corpus on one page, unless that makes a large book too small to read.
     return largest(MAX_SCALE, Math.max(baseScale, READABLE_SCALE), 1)
         ?? largest(Math.max(baseScale * READABLE_GAIN, READABLE_SCALE), baseScale, square.corpusPages)
-        ?? base;
+        ?? withMostAnswerRoom(width, height, content, base);
 }

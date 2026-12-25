@@ -8,7 +8,7 @@ import { RadialTimelineView } from '../../src/view/TimeLineView';
 import { WritingStudioView } from '../../src/writingStudio/WritingStudioView';
 import { createSearchState } from '../../src/services/searchState';
 import { language, TFile } from './obsidian';
-import { overlaps, outside, searchIconOutsideField, visibleControls, type Problem } from './measure';
+import { missing, overlaps, outside, searchIconOutsideField, shown, visibleControls, type Problem } from './measure';
 
 const LONG_TITLE = 'The Unabridged Correspondence of Two Sisters, Volume Two';
 const BOOKS = [
@@ -143,11 +143,8 @@ async function measureHeaders(width: number): Promise<Problem[]> {
     await settled();
     return headers.flatMap(({ name, community, header }) => {
         const controls = visibleControls(header);
-        const missing = Object.entries(HEADER_MUST_SHOW)
-            .filter(([control]) => community || !COMMUNITY_ONLY.includes(control))
-            .filter(([, selector]) => !controls.some(control => control.el.matches(selector)))
-            .map(([control]) => ({ what: `${control} is not shown` }));
-        return [...missing, ...outside(controls, header, 'the header'), ...searchIconOutsideField(controls), ...overlaps(controls)]
+        const mustShow = Object.entries(HEADER_MUST_SHOW).filter(([control]) => community || !COMMUNITY_ONLY.includes(control));
+        return [...missing(controls, mustShow), ...outside(controls, header, 'the header'), ...searchIconOutsideField(controls), ...overlaps(controls)]
             .map(problem => ({ ...problem, where: `Timeline header, ${name}`, width }));
     });
 }
@@ -201,7 +198,6 @@ async function buildStudios(code: string): Promise<void> {
 }
 
 const box = (el: Element) => el.getBoundingClientRect();
-const shown = (el: Element) => box(el).width > 0 && box(el).height > 0;
 
 /** The three layouts writing-studio.css promises, by Writing Studio's own width: the pane less Obsidian's padding. */
 function studioColumns(root: HTMLElement, width: number): string[] {
@@ -228,8 +224,15 @@ function studioColumns(root: HTMLElement, width: number): string[] {
     return wrong;
 }
 
+/** The parts that fold away in a narrow pane, each with the button that opens it. */
+const STUDIO_PANELS: Record<string, { button: string; panel: string }> = {
+    'scene details': { button: '.ert-studio__details-toggle', panel: '.ert-studio__details' },
+    'contents': { button: '.ert-studio__strip', panel: '.ert-studio__nav-panel' },
+};
+
 /** Open a folded panel with its own button, measure it, and close it again. */
-async function studioPanel(root: HTMLElement, button: string, panel: string, name: string): Promise<Problem[]> {
+async function studioPanel(root: HTMLElement, name: string): Promise<Problem[]> {
+    const { button, panel } = STUDIO_PANELS[name];
     const toggle = root.querySelector<HTMLElement>(button)!;
     if (!shown(toggle)) return [{ what: `the button that opens the ${name} is not shown` }];
     toggle.click();
@@ -240,7 +243,15 @@ async function studioPanel(root: HTMLElement, button: string, panel: string, nam
     root.querySelector<HTMLElement>(button)!.click();
     await settled();
     if (shown(el)) problems.push({ what: `the ${name} did not close` });
-    return problems;
+    return problems.map(problem => ({ ...problem, panel: name }));
+}
+
+/** Leave a panel open for a picture: measuring closed it again. */
+async function openStudioPanel(where: string, name: string): Promise<void> {
+    const { button, panel } = STUDIO_PANELS[name];
+    const { root } = studios.find(pane => `Writing Studio, ${pane.name}` === where)!;
+    if (!shown(root.querySelector(panel)!)) root.querySelector<HTMLElement>(button)!.click();
+    await settled();
 }
 
 async function measureStudios(width: number): Promise<Problem[]> {
@@ -255,17 +266,15 @@ async function measureStudios(width: number): Promise<Problem[]> {
         const controls = visibleControls(head);
         const problems: Problem[] = [
             ...studioColumns(root, width).map(what => ({ what })),
-            ...Object.entries(STUDIO_MUST_SHOW)
-                .filter(([, selector]) => !controls.some(control => control.el.matches(selector)))
-                .map(([control]) => ({ what: `${control} is not shown` })),
+            ...missing(controls, Object.entries(STUDIO_MUST_SHOW)),
             ...outside(controls, head, 'the reading header'),
             ...overlaps(controls),
             ...outside([{ el: head, name: 'the reading header' }], root, 'the pane'),
             ...['nav', 'main', 'details'].map(part => root.querySelector<HTMLElement>(`.ert-studio__${part}`)!)
                 .filter(shown).flatMap(el => outside([{ el, name: el.className }], root, 'the pane')),
         ];
-        if (width < 1000) problems.push(...await studioPanel(root, '.ert-studio__details-toggle', '.ert-studio__details', 'scene details'));
-        if (width < 720) problems.push(...await studioPanel(root, '.ert-studio__strip', '.ert-studio__nav-panel', 'contents'));
+        if (width < 1000) problems.push(...await studioPanel(root, 'scene details'));
+        if (width < 720) problems.push(...await studioPanel(root, 'contents'));
         found.push(...problems.map(problem => ({ ...problem, where: `Writing Studio, ${name}`, width })));
     }
     return found;
@@ -286,4 +295,4 @@ const each = (measure: (width: number) => Promise<Problem[]>) => async (widths: 
     return found;
 };
 
-Object.assign(window, { layoutCheck: { buildHeaders, measureHeaders: each(measureHeaders), buildStudios, measureStudios: each(measureStudios), showOnly } });
+Object.assign(window, { layoutCheck: { buildHeaders, measureHeaders: each(measureHeaders), buildStudios, measureStudios: each(measureStudios), openStudioPanel, showOnly } });

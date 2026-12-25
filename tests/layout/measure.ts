@@ -1,7 +1,8 @@
 /** What "nothing overlaps and nothing falls off" means, in the browser's own measurements. */
 
 export interface Control { el: Element; name: string }
-export interface Problem { what: string; where?: string; width?: number }
+/** `panel` is the folded panel a problem was seen in, so a picture can open it again. */
+export interface Problem { what: string; where?: string; width?: number; panel?: string }
 
 /** Browsers place edges on fractions of a point; less than this is not an overlap anyone could see. */
 const SLACK = 0.75;
@@ -9,6 +10,19 @@ const SLACK = 0.75;
 const CONTROLS = 'button, select, input, textarea, a[href], [role="button"], .ert-timeline-book__icon';
 /** Pop-ups hang over the bar on purpose, and are measured where they open. */
 const POPUPS = '.ert-timeline-legend, .ert-timeline-search-panel';
+
+/** Has a size. The browser calls a control visible even when it is squeezed to nothing. */
+export function shown(el: Element): boolean {
+    const { width, height } = el.getBoundingClientRect();
+    return width > 0 && height > 0;
+}
+
+/** What the author must be able to reach and cannot: gone, hidden, or squeezed to nothing. */
+export function missing(controls: Control[], mustShow: Array<[string, string]>): Problem[] {
+    return mustShow
+        .filter(([, selector]) => !controls.some(({ el }) => el.matches(selector) && shown(el)))
+        .map(([control]) => ({ what: `${control} is not shown` }));
+}
 
 /** Every control the author can see inside a region, whatever it is and whoever added it. */
 export function visibleControls(region: Element, scrolls = false): Control[] {

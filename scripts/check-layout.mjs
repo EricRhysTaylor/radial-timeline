@@ -129,11 +129,12 @@ async function checkStudios(page) {
     return page.call('measureStudios', widest(STUDIO_WIDTHS));
 }
 
-async function savePicture(page, where, width) {
+async function savePicture(page, where, width, panel) {
     const header = where.startsWith('Timeline');
     // In the window the problem was seen in: some widths follow the window, not the pane.
     await page.setWindow(page.ownWindow ? width : WIDE_WINDOW);
     await page.call(header ? 'measureHeaders' : 'measureStudios', [width]);
+    if (panel) await page.call('openStudioPanel', where, panel);
     const clip = { x: 0, y: 0, width: header ? width : width + 24, height: header ? 120 : WINDOW_HEIGHT - 100, scale: 2 };
     const { data } = await page.send('Page.captureScreenshot', { format: 'png', clip });
     fs.writeFileSync(path.resolve(picture), Buffer.from(data, 'base64'));
@@ -169,7 +170,7 @@ async function main() {
             for (const candidate of pages) if (!page && await candidate.call('showOnly', where)) page = candidate;
             if (!page) throw new Error(`There is no pane called "${where}".`);
             await page.call('showOnly', where);
-            await savePicture(page, where, shown?.width ?? only?.[0] ?? 1300);
+            await savePicture(page, where, shown?.width ?? only?.[0] ?? 1300, shown?.panel);
         }
 
         const seconds = ((Date.now() - started) / 1000).toFixed(1);

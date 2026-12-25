@@ -131,7 +131,7 @@ Shorts:
 ## Computers, Tablets and Phones
 
 - **Computer (Mac, Windows or Linux):** everything in Radial Timeline.
-- **Tablet:** the timeline, Writing Studio, Timetable, Canvas and Community. Inquiry, AI and Publish need a computer. Tested on iPad.
+- **Tablet:** the timeline, Writing Studio, Timetable, Canvas and Community. Inquiry, AI, and PDF and Word manuscripts need a computer. Tested on iPad.
 - **Phone:** the screen is too small. Radial Timeline shows a message and stays out of the way.
 
 ## Language Support

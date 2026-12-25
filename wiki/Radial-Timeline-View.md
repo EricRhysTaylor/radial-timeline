@@ -95,7 +95,7 @@ The legend is a quick visual guide for the current mode.
 
 On a computer with a touch screen, tap a scene to read its synopsis. Tap it again to open the note. Tap an empty part of the timeline to put the synopsis away.
 
-In [Narrative](Narrative-Mode), press and hold a scene on the outer ring, then drag it to move it.
+In [Narrative](Narrative-Mode), drag a scene along the outer ring to move it.
 
 ## Timetable
 

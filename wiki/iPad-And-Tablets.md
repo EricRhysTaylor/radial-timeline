@@ -19,10 +19,9 @@ You can open your Radial Timeline vault on an iPad. Read your timeline, move sce
 ## Using Your Fingers
 
 - Tap a scene to see its synopsis. Tap it again to open the scene.
-- To move a scene, press and hold it on the outer ring in Narrative. Then drag it to its new place.
-- To change a scene's subplot, press and hold it on its subplot ring. Drag it to another ring, then choose **Move** or **Add**.
+- To move a scene, drag it along the outer ring in Narrative.
+- To change a scene's subplot, drag it from its subplot ring to another ring. Then choose **Move** or **Add**.
 - To reorder a list in Settings, press and hold the dotted grip until the row lifts. Then drag it.
-- Apple Pencil works like a finger: tap once to read a scene's synopsis, and again to open it.
 
 ## Setting Up
 

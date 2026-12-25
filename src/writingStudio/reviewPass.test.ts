@@ -243,6 +243,32 @@ describe('A review file changed by another window or Sync', () => {
         await expect(review.reattach('one', { quote: 'No.' })).rejects.toThrow('changed elsewhere');
         expect(store.pass?.marks[0].quote).toBe('Go.');
     });
+    it('leaves attach mode when the note to move is gone or was sent, and keeps it while the store is busy', async () => {
+        const vault = fixture();
+        const store = vault.store();
+        await store.load();
+        const review = Object.assign(Object.create(StudioReview.prototype) as object, { store, sending: false, attaching: '', host: { refresh: vi.fn() } }) as unknown as {
+            attaching: string;
+            sending: boolean;
+            reattach(id: string, place: Partial<ReviewMark>): Promise<void>;
+        }; // SAFE: the real move with only the store and the redraw it calls
+        review.attaching = 'removed';
+        await expect(review.reattach('removed', { quote: 'No.' })).rejects.toThrow('changed elsewhere');
+        expect(review.attaching).toBe('');
+
+        review.attaching = 'one';
+        review.sending = true;
+        await expect(review.reattach('one', { quote: 'Go.' })).rejects.toThrow();
+        expect(review.attaching).toBe('one');
+        review.sending = false;
+        await review.reattach('one', { quote: 'Go.' });
+        expect(review.attaching).toBe('');
+
+        await store.change(pass => { pass.marks[0].receipt = { type: 'batch', key: 'batch1' }; });
+        review.attaching = 'one';
+        await expect(review.reattach('one', { quote: 'No.' })).rejects.toThrow('changed elsewhere');
+        expect(review.attaching).toBe('');
+    });
     it('reads the file again when it changes on disk, and not after its own write', async () => {
         const { here } = await twoWindows();
         expect(await here.reloadIfChanged()).toBe(true);

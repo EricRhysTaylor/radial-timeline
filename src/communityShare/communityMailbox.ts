@@ -41,7 +41,7 @@ import type RadialTimelinePlugin from '../main';
 import { getFormattingLocale, t } from '../i18n';
 import { tooltip as applyTooltip } from '../utils/tooltip';
 import type { CommunityShareSettings } from '../types/settings';
-import { fetchCommunityMailbox, syncCommunityProjects, timelineHeldNote, type CommunityMailboxAnswer } from './communityShareClient';
+import { fetchCommunityMailbox, heldBookNote, syncCommunityProjects, type CommunityMailboxAnswer } from './communityShareClient';
 import { expectsBookListSync, hasCommunityConnection, normalizeCommunityShareSettings } from './communityShareSettings';
 
 export const COMMUNITY_SITE_URL = 'https://community.radialtimeline.com';
@@ -72,8 +72,8 @@ export const COMMUNITY_SYNC_OVERDUE_MS = 7 * 24 * 60 * 60e3;
  * the overdue window. `failed`: the latest attempt failed (the reason is the
  * stored error). `overdue`: no success for longer than the window. `pending`:
  * no sync has succeeded yet on a connection younger than the window.
- * `syncing`: a Sync now is on its way. `held` says why a book is left out of
- * the list for now (timelineHeldNote).
+ * `syncing`: a Sync now is on its way. `held` says why a book with an old
+ * Public label is left out of the list (heldBookNote).
  */
 export type CommunitySyncState =
     | { status: 'healthy'; syncedAt: number; held?: string }
@@ -451,9 +451,9 @@ export class CommunityMailbox {
         let sync: CommunitySyncState | null = null;
         if (visible) {
             sync = communitySyncState(normalizeCommunityShareSettings(this.plugin.settings.communityShare), now, this.hasBooks());
-            const held = this.heldNote();
+            const held = heldBookNote(this.plugin);
             if (sync && this.syncing) sync = { status: 'syncing' };
-            else if (sync && held && sync.status !== 'failed' && sync.status !== 'syncing') sync = { ...sync, held };
+            else if (held && sync && sync.status !== 'failed' && sync.status !== 'syncing') sync = { ...sync, held };
         }
         const startedAt = this.plugin.communitySyncIntervalStartedAt;
         const nextAutoSync = sync && typeof startedAt === 'number' ? nextAutoSyncAt(startedAt, now) : null;
@@ -481,7 +481,7 @@ export class CommunityMailbox {
         this.syncKey = this.currentSyncKey();
         this.emit();
         new Notice(failure === null
-            ? this.heldNote() ?? t('ui.communityMailbox.syncedJustNow')
+            ? heldBookNote(this.plugin) ?? t('ui.communityMailbox.syncedJustNow')
             : t('ui.communityMailbox.syncFailedWithReason', { error: failure }));
     }
 
@@ -543,16 +543,7 @@ export class CommunityMailbox {
     private currentSyncKey(): string {
         const share = normalizeCommunityShareSettings(this.plugin.settings.communityShare);
         const { bookListSyncedAt, bookListSyncError, bookListSyncFailedAt, connectedAt } = share.connection;
-        return JSON.stringify([expectsBookListSync(share), this.hasBooks(), bookListSyncedAt, bookListSyncError, bookListSyncFailedAt, connectedAt]);
-    }
-
-    /** Why the first held book is left out of the book list, if one is. */
-    private heldNote(): string | null {
-        for (const book of this.plugin.settings.books ?? []) { // SAFE: no books, none held
-            const note = timelineHeldNote(this.plugin, book);
-            if (note) return note;
-        }
-        return null;
+        return JSON.stringify([expectsBookListSync(share), this.hasBooks(), bookListSyncedAt, bookListSyncError, bookListSyncFailedAt, connectedAt, heldBookNote(this.plugin)]);
     }
 
     /** Whether the Book Manager has a book list to sync. */

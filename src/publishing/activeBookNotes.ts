@@ -9,7 +9,6 @@
  */
 
 import type RadialTimelinePlugin from '../main';
-import { normalizePath, type TFile } from 'obsidian';
 import type { BookMeta } from '../types';
 import type { MatterNoteSummary } from '../utils/bookPagesResolver';
 import { getActiveBookExportContext } from '../utils/exportContext';
@@ -49,27 +48,6 @@ export function readBookDetails(plugin: RadialTimelinePlugin, frontmatter: Recor
     const normalized = normalizeFrontmatterKeys(frontmatter, getActiveFrontmatterMappings(plugin.settings));
     if (normalized.Class !== 'BookMeta') return undefined;
     return { title: parseBookMetaFromFrontmatter(normalized, path).title?.trim() || undefined };
-}
-
-/** A note in this folder that Obsidian has not read since it opened the vault, if any. */
-export function unreadNoteIn(plugin: RadialTimelinePlugin, folder: string): TFile | undefined {
-    const { vault, metadataCache } = plugin.app;
-    return vault.getMarkdownFiles().find(file => isPathInFolderScope(file.path, folder) && metadataCache.getFileCache(file) === null);
-}
-
-/** Whether any note is in this folder. An empty one may still be filling through Sync. */
-export function folderHasNotes(plugin: RadialTimelinePlugin, folder: string): boolean {
-    return plugin.app.vault.getMarkdownFiles().some(file => isPathInFolderScope(file.path, folder));
-}
-
-/**
- * Whether Obsidian has opened the vault and read this book's notes. Before
- * that, a missing Title proves nothing. A folder that isn't in the vault yet
- * may still be on its way through Sync, so its notes are not read either.
- */
-export function bookNotesRead(plugin: RadialTimelinePlugin, book: { sourceFolder?: string }): boolean {
-    const folder = book.sourceFolder?.trim();
-    return Boolean(plugin.app.workspace?.layoutReady) && (!folder || (plugin.app.vault.getFolderByPath(normalizePath(folder)) !== null && !unreadNoteIn(plugin, folder)));
 }
 
 /** The first `Class: BookMeta` note (by path) inside a book's source folder. */

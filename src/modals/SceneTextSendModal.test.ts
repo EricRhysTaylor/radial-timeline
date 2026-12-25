@@ -60,7 +60,6 @@ function harness(options: { content?: string; request?: Partial<SceneTextRequest
     const app = {
         loadLocalStorage: () => null, saveLocalStorage: () => {}, secretStorage: { getSecret: () => 'rtcs_current-secret' },
         // The book's Title in Settings → Publish is its public name.
-        workspace: { layoutReady: true },
         metadataCache: bookDetailsVault({ Book: 'The Long Night' }).metadataCache,
         vault: {
             ...bookDetailsVault({ Book: 'The Long Night' }).vault,

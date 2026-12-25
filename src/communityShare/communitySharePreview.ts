@@ -15,9 +15,10 @@ import { buildProgressSnapshot } from '../progress/progressSnapshot';
 import { STAGE_ORDER, type Stage } from '../utils/constants';
 import { isSceneInBook } from '../utils/books';
 import { COMMUNITY_SHARE_FIELD_KEYS, normalizeCommunityShareSettings } from './communityShareSettings';
-import { bookNotesRead, bookPublishTitle } from '../publishing/activeBookNotes';
+import { bookPublishTitle } from '../publishing/activeBookNotes';
 import { chosenPublicName } from '../utils/publicBookTitle';
 import { nameToSend } from './bookTitle';
+import { hasOldLabel } from './publicLabel';
 // Used only inside functions, so the import cycle with the client is safe.
 import { loadBookCards } from './communityShareClient';
 import { formatLocalDateKey } from '../utils/date';
@@ -291,7 +292,7 @@ export async function buildCommunitySharePreview(plugin: RadialTimelinePlugin): 
     let title = book ? chosenPublicName(book, bookPublishTitle(plugin, book)) : undefined;
     // With an old Public label the author may not have chosen: the name on the
     // book's Community card, or none.
-    if (book?.publicLabel?.trim() && (!title || !bookNotesRead(plugin, book))) {
+    if (book && hasOldLabel(book)) {
         await loadBookCards(plugin, [book]);
         title = nameToSend(plugin, book);
     }

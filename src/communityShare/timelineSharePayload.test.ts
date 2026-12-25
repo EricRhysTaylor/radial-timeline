@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TimelineItem } from '../types';
-import { linkText } from '../utils/linkText';
-import { buildTimelineSharePayload, sceneIdHolders, timelinePayloadFingerprint } from './timelineSharePayload';
+import { buildTimelineSharePayload, linkText, sceneIdHolders, timelinePayloadFingerprint } from './timelineSharePayload';
 
 const SCENE_TEXT = 'The rain came in under the door and she did not look up.';
 
@@ -29,7 +28,6 @@ function build(items: TimelineItem[], overrides: Partial<Parameters<typeof build
         items,
         bookMeta: null,
         book: { title: 'Private Working Title' },
-        title: 'Public Name',
         actCount: 3,
         pluginVersion: '7.4.0',
         exportId: 'export-1',
@@ -204,8 +202,8 @@ describe('buildTimelineSharePayload', () => {
         });
         expect(payload.items[0].status).toEqual(['Complete']);
         expect(payload.items[0]['Publish Stage']).toBe('Press');
-        expect(payload.bookMeta).toEqual({ title: 'Public Name', subtitle: 'A Tale', author: 'A. Writer' });
-        expect(payload.context.bookTitle).toBe('Public Name');
+        expect(payload.bookMeta).toEqual({ title: 'The Book', subtitle: 'A Tale', author: 'A. Writer' });
+        expect(payload.context.bookTitle).toBe('The Book');
     });
 
     it('sends markdown links in cast and subplots by their shown text', () => {
@@ -243,18 +241,32 @@ describe('buildTimelineSharePayload', () => {
         expect(context.itemCount).toBe(1);
     });
 
-    it('names the book by the name it is given, never its Books name, old label or Title', () => {
-        const payload = build([scene()], { title: 'Community Name', book: { title: 'Private Working Title', publicLabel: 'Old Label' }, bookMeta: { title: 'The Real Title' } as never });
-        expect(payload.bookMeta.title).toBe('Community Name');
-        expect(payload.context.bookTitle).toBe('Community Name');
-        expect(JSON.stringify(payload)).not.toMatch(/Private Working Title|Old Label|The Real Title/);
+    it('names the book by its Title in Publish, over the Books name', () => {
+        const payload = build([scene()], { book: { title: 'Private Working Title' }, bookMeta: { title: 'Public Name' } as never });
+        expect(payload.bookMeta.title).toBe('Public Name');
+        expect(JSON.stringify(payload)).not.toContain('Private Working Title');
+    });
+
+    it('a book with no Title is named by its old Public label, never its private Books name', () => {
+        const book = { title: 'Working Title', publicLabel: 'Old Label' };
+        const payload = build([scene()], { book });
+        expect(payload.bookMeta.title).toBe('Old Label');
+        expect(JSON.stringify(payload)).not.toContain('Working Title');
+    });
+
+    it('the Title in Publish names the timeline over an old Public label', () => {
+        const book = { title: 'Working Title', publicLabel: 'Old Label' };
+        const payload = build([scene()], { book, bookMeta: { title: 'The Real Title' } as never });
+        expect(payload.bookMeta.title).toBe('The Real Title');
+        expect(JSON.stringify(payload)).not.toContain('Old Label');
+        expect(JSON.stringify(payload)).not.toContain('Working Title');
     });
 
     it('sends only the title, subtitle and author of the book metadata', () => {
         const payload = build([scene()], {
             bookMeta: { title: 'Book', author: 'A. Writer', rights: { copyright_holder: 'Holder' } } as never,
         });
-        expect(payload.bookMeta).toEqual({ title: 'Public Name', author: 'A. Writer' });
+        expect(payload.bookMeta).toEqual({ title: 'Book', author: 'A. Writer' });
     });
 });
 

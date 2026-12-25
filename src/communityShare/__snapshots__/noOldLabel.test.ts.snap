@@ -1,0 +1,390 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a book without an old Public label is as it was before the rule for old labels > a Title saved or cleared in Publish 1`] = `
+""Draft" / undefined: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft" rename; Community "Draft"; left []
+"Draft" / "The Title": sends 0 "First", 1 "The Title" | 0 "First", 1 "The Title" rename; Community "The Title"; left []
+"Draft" / "Untitled Manuscript": sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript" rename; Community "Untitled Manuscript"; left []
+"Draft" / "[[Private/nb|The Night]]": sends 0 "First", 1 "[[Private/nb|The Night]]" | 0 "First", 1 "[[Private/nb|The Night]]" rename; Community "[[Private/nb|The Night]]"; left []
+"Untitled Manuscript" / undefined: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript" rename; Community "Untitled Manuscript"; left []
+"Untitled Manuscript" / "The Title": sends 0 "First", 1 "The Title" | 0 "First", 1 "The Title" rename; Community "The Title"; left []
+"Untitled Manuscript" / "Untitled Manuscript": sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript" rename; Community "Untitled Manuscript"; left []
+"Untitled Manuscript" / "[[Private/nb|The Night]]": sends 0 "First", 1 "[[Private/nb|The Night]]" | 0 "First", 1 "[[Private/nb|The Night]]" rename; Community "[[Private/nb|The Night]]"; left []"
+`;
+
+exports[`a book without an old Public label is as it was before the rule for old labels > renamed with Obsidian still opening 1`] = `
+""Draft" / undefined, in Books: true ["Draft"]; sends 0 "First", 1 "Draft" rename; left []
+"Draft" / undefined, stale: false []
+"Draft" / undefined, Send: sent; sends 0 "First", 1 "Draft" rename; Community "Draft"
+"Draft" / "The Title", in Books: true ["Draft"]; sends 0 "First", 1 "Draft" rename; left []
+"Draft" / "The Title", stale: false []
+"Draft" / "The Title", Send: sent; sends 0 "First", 1 "Draft" rename; Community "Draft"
+"Draft" / "Untitled Manuscript", in Books: true ["Draft"]; sends 0 "First", 1 "Draft" rename; left []
+"Draft" / "Untitled Manuscript", stale: false []
+"Draft" / "Untitled Manuscript", Send: sent; sends 0 "First", 1 "Draft" rename; Community "Draft"
+"Draft" / "[[Private/nb|The Night]]", in Books: true ["Draft"]; sends 0 "First", 1 "Draft" rename; left []
+"Draft" / "[[Private/nb|The Night]]", stale: false []
+"Draft" / "[[Private/nb|The Night]]", Send: sent; sends 0 "First", 1 "Draft" rename; Community "Draft"
+"Untitled Manuscript" / undefined, in Books: true ["Untitled Manuscript"]; sends 0 "First", 1 "Untitled Manuscript" rename; left []
+"Untitled Manuscript" / undefined, stale: false []
+"Untitled Manuscript" / undefined, Send: sent; sends 0 "First", 1 "Untitled Manuscript" rename; Community "Untitled Manuscript"
+"Untitled Manuscript" / "The Title", in Books: true ["Untitled Manuscript"]; sends 0 "First", 1 "Untitled Manuscript" rename; left []
+"Untitled Manuscript" / "The Title", stale: false []
+"Untitled Manuscript" / "The Title", Send: sent; sends 0 "First", 1 "Untitled Manuscript" rename; Community "Untitled Manuscript"
+"Untitled Manuscript" / "Untitled Manuscript", in Books: true ["Untitled Manuscript"]; sends 0 "First", 1 "Untitled Manuscript" rename; left []
+"Untitled Manuscript" / "Untitled Manuscript", stale: false []
+"Untitled Manuscript" / "Untitled Manuscript", Send: sent; sends 0 "First", 1 "Untitled Manuscript" rename; Community "Untitled Manuscript"
+"Untitled Manuscript" / "[[Private/nb|The Night]]", in Books: true ["Untitled Manuscript"]; sends 0 "First", 1 "Untitled Manuscript" rename; left []
+"Untitled Manuscript" / "[[Private/nb|The Night]]", stale: false []
+"Untitled Manuscript" / "[[Private/nb|The Night]]", Send: sent; sends 0 "First", 1 "Untitled Manuscript" rename; Community "Untitled Manuscript""
+`;
+
+exports[`a book without an old Public label is as it was before the rule for old labels > renamed with a note not read 1`] = `
+""Draft" / undefined, in Books: true ["Draft"]; sends 0 "First", 1 "Draft" rename; left []
+"Draft" / undefined, stale: false []
+"Draft" / undefined, Send: sent; sends 0 "First", 1 "Draft" rename; Community "Draft"
+"Draft" / "The Title", in Books: false []; sends 0 "First", 1 "The Title"; left []
+"Draft" / "The Title", stale: false []
+"Draft" / "The Title", Send: sent; sends 0 "First", 1 "The Title" rename; Community "The Title"
+"Draft" / "Untitled Manuscript", in Books: false []; sends 0 "First", 1 "Untitled Manuscript"; left []
+"Draft" / "Untitled Manuscript", stale: false []
+"Draft" / "Untitled Manuscript", Send: sent; sends 0 "First", 1 "Untitled Manuscript" rename; Community "Untitled Manuscript"
+"Draft" / "[[Private/nb|The Night]]", in Books: false []; sends 0 "First", 1 "[[Private/nb|The Night]]"; left []
+"Draft" / "[[Private/nb|The Night]]", stale: false []
+"Draft" / "[[Private/nb|The Night]]", Send: sent; sends 0 "First", 1 "[[Private/nb|The Night]]" rename; Community "[[Private/nb|The Night]]"
+"Untitled Manuscript" / undefined, in Books: true ["Untitled Manuscript"]; sends 0 "First", 1 "Untitled Manuscript" rename; left []
+"Untitled Manuscript" / undefined, stale: false []
+"Untitled Manuscript" / undefined, Send: sent; sends 0 "First", 1 "Untitled Manuscript" rename; Community "Untitled Manuscript"
+"Untitled Manuscript" / "The Title", in Books: false []; sends 0 "First", 1 "The Title"; left []
+"Untitled Manuscript" / "The Title", stale: false []
+"Untitled Manuscript" / "The Title", Send: sent; sends 0 "First", 1 "The Title" rename; Community "The Title"
+"Untitled Manuscript" / "Untitled Manuscript", in Books: false []; sends 0 "First", 1 "Untitled Manuscript"; left []
+"Untitled Manuscript" / "Untitled Manuscript", stale: false []
+"Untitled Manuscript" / "Untitled Manuscript", Send: sent; sends 0 "First", 1 "Untitled Manuscript" rename; Community "Untitled Manuscript"
+"Untitled Manuscript" / "[[Private/nb|The Night]]", in Books: false []; sends 0 "First", 1 "[[Private/nb|The Night]]"; left []
+"Untitled Manuscript" / "[[Private/nb|The Night]]", stale: false []
+"Untitled Manuscript" / "[[Private/nb|The Night]]", Send: sent; sends 0 "First", 1 "[[Private/nb|The Night]]" rename; Community "[[Private/nb|The Night]]""
+`;
+
+exports[`a book without an old Public label is as it was before the rule for old labels > renamed with folder empty 1`] = `
+""Draft" / undefined, in Books: true ["Draft"]; sends 0 "First", 1 "Draft" rename; left []
+"Draft" / undefined, stale: false []
+"Draft" / undefined, Send: sent; sends 0 "First", 1 "Draft" rename; Community "Draft"
+"Draft" / "The Title", in Books: true ["Draft"]; sends 0 "First", 1 "Draft" rename; left []
+"Draft" / "The Title", stale: false []
+"Draft" / "The Title", Send: sent; sends 0 "First", 1 "Draft" rename; Community "Draft"
+"Draft" / "Untitled Manuscript", in Books: true ["Draft"]; sends 0 "First", 1 "Draft" rename; left []
+"Draft" / "Untitled Manuscript", stale: false []
+"Draft" / "Untitled Manuscript", Send: sent; sends 0 "First", 1 "Draft" rename; Community "Draft"
+"Draft" / "[[Private/nb|The Night]]", in Books: true ["Draft"]; sends 0 "First", 1 "Draft" rename; left []
+"Draft" / "[[Private/nb|The Night]]", stale: false []
+"Draft" / "[[Private/nb|The Night]]", Send: sent; sends 0 "First", 1 "Draft" rename; Community "Draft"
+"Untitled Manuscript" / undefined, in Books: true ["Untitled Manuscript"]; sends 0 "First", 1 "Untitled Manuscript" rename; left []
+"Untitled Manuscript" / undefined, stale: false []
+"Untitled Manuscript" / undefined, Send: sent; sends 0 "First", 1 "Untitled Manuscript" rename; Community "Untitled Manuscript"
+"Untitled Manuscript" / "The Title", in Books: true ["Untitled Manuscript"]; sends 0 "First", 1 "Untitled Manuscript" rename; left []
+"Untitled Manuscript" / "The Title", stale: false []
+"Untitled Manuscript" / "The Title", Send: sent; sends 0 "First", 1 "Untitled Manuscript" rename; Community "Untitled Manuscript"
+"Untitled Manuscript" / "Untitled Manuscript", in Books: true ["Untitled Manuscript"]; sends 0 "First", 1 "Untitled Manuscript" rename; left []
+"Untitled Manuscript" / "Untitled Manuscript", stale: false []
+"Untitled Manuscript" / "Untitled Manuscript", Send: sent; sends 0 "First", 1 "Untitled Manuscript" rename; Community "Untitled Manuscript"
+"Untitled Manuscript" / "[[Private/nb|The Night]]", in Books: true ["Untitled Manuscript"]; sends 0 "First", 1 "Untitled Manuscript" rename; left []
+"Untitled Manuscript" / "[[Private/nb|The Night]]", stale: false []
+"Untitled Manuscript" / "[[Private/nb|The Night]]", Send: sent; sends 0 "First", 1 "Untitled Manuscript" rename; Community "Untitled Manuscript""
+`;
+
+exports[`a book without an old Public label is as it was before the rule for old labels > renamed with folder missing 1`] = `
+""Draft" / undefined, in Books: true ["Draft"]; sends 0 "First", 1 "Draft" rename; left []
+"Draft" / undefined, stale: false []
+"Draft" / undefined, Send: sent; sends 0 "First", 1 "Draft" rename; Community "Draft"
+"Draft" / "The Title", in Books: true ["Draft"]; sends 0 "First", 1 "Draft" rename; left []
+"Draft" / "The Title", stale: false []
+"Draft" / "The Title", Send: sent; sends 0 "First", 1 "Draft" rename; Community "Draft"
+"Draft" / "Untitled Manuscript", in Books: true ["Draft"]; sends 0 "First", 1 "Draft" rename; left []
+"Draft" / "Untitled Manuscript", stale: false []
+"Draft" / "Untitled Manuscript", Send: sent; sends 0 "First", 1 "Draft" rename; Community "Draft"
+"Draft" / "[[Private/nb|The Night]]", in Books: true ["Draft"]; sends 0 "First", 1 "Draft" rename; left []
+"Draft" / "[[Private/nb|The Night]]", stale: false []
+"Draft" / "[[Private/nb|The Night]]", Send: sent; sends 0 "First", 1 "Draft" rename; Community "Draft"
+"Untitled Manuscript" / undefined, in Books: true ["Untitled Manuscript"]; sends 0 "First", 1 "Untitled Manuscript" rename; left []
+"Untitled Manuscript" / undefined, stale: false []
+"Untitled Manuscript" / undefined, Send: sent; sends 0 "First", 1 "Untitled Manuscript" rename; Community "Untitled Manuscript"
+"Untitled Manuscript" / "The Title", in Books: true ["Untitled Manuscript"]; sends 0 "First", 1 "Untitled Manuscript" rename; left []
+"Untitled Manuscript" / "The Title", stale: false []
+"Untitled Manuscript" / "The Title", Send: sent; sends 0 "First", 1 "Untitled Manuscript" rename; Community "Untitled Manuscript"
+"Untitled Manuscript" / "Untitled Manuscript", in Books: true ["Untitled Manuscript"]; sends 0 "First", 1 "Untitled Manuscript" rename; left []
+"Untitled Manuscript" / "Untitled Manuscript", stale: false []
+"Untitled Manuscript" / "Untitled Manuscript", Send: sent; sends 0 "First", 1 "Untitled Manuscript" rename; Community "Untitled Manuscript"
+"Untitled Manuscript" / "[[Private/nb|The Night]]", in Books: true ["Untitled Manuscript"]; sends 0 "First", 1 "Untitled Manuscript" rename; left []
+"Untitled Manuscript" / "[[Private/nb|The Night]]", stale: false []
+"Untitled Manuscript" / "[[Private/nb|The Night]]", Send: sent; sends 0 "First", 1 "Untitled Manuscript" rename; Community "Untitled Manuscript""
+`;
+
+exports[`a book without an old Public label is as it was before the rule for old labels > renamed with no Book Details note 1`] = `
+""Draft" / undefined, in Books: true ["Draft"]; sends 0 "First", 1 "Draft" rename; left []
+"Draft" / undefined, stale: false []
+"Draft" / undefined, Send: sent; sends 0 "First", 1 "Draft" rename; Community "Draft"
+"Draft" / "The Title", in Books: true ["Draft"]; sends 0 "First", 1 "Draft" rename; left []
+"Draft" / "The Title", stale: false []
+"Draft" / "The Title", Send: sent; sends 0 "First", 1 "Draft" rename; Community "Draft"
+"Draft" / "Untitled Manuscript", in Books: true ["Draft"]; sends 0 "First", 1 "Draft" rename; left []
+"Draft" / "Untitled Manuscript", stale: false []
+"Draft" / "Untitled Manuscript", Send: sent; sends 0 "First", 1 "Draft" rename; Community "Draft"
+"Draft" / "[[Private/nb|The Night]]", in Books: true ["Draft"]; sends 0 "First", 1 "Draft" rename; left []
+"Draft" / "[[Private/nb|The Night]]", stale: false []
+"Draft" / "[[Private/nb|The Night]]", Send: sent; sends 0 "First", 1 "Draft" rename; Community "Draft"
+"Untitled Manuscript" / undefined, in Books: true ["Untitled Manuscript"]; sends 0 "First", 1 "Untitled Manuscript" rename; left []
+"Untitled Manuscript" / undefined, stale: false []
+"Untitled Manuscript" / undefined, Send: sent; sends 0 "First", 1 "Untitled Manuscript" rename; Community "Untitled Manuscript"
+"Untitled Manuscript" / "The Title", in Books: true ["Untitled Manuscript"]; sends 0 "First", 1 "Untitled Manuscript" rename; left []
+"Untitled Manuscript" / "The Title", stale: false []
+"Untitled Manuscript" / "The Title", Send: sent; sends 0 "First", 1 "Untitled Manuscript" rename; Community "Untitled Manuscript"
+"Untitled Manuscript" / "Untitled Manuscript", in Books: true ["Untitled Manuscript"]; sends 0 "First", 1 "Untitled Manuscript" rename; left []
+"Untitled Manuscript" / "Untitled Manuscript", stale: false []
+"Untitled Manuscript" / "Untitled Manuscript", Send: sent; sends 0 "First", 1 "Untitled Manuscript" rename; Community "Untitled Manuscript"
+"Untitled Manuscript" / "[[Private/nb|The Night]]", in Books: true ["Untitled Manuscript"]; sends 0 "First", 1 "Untitled Manuscript" rename; left []
+"Untitled Manuscript" / "[[Private/nb|The Night]]", stale: false []
+"Untitled Manuscript" / "[[Private/nb|The Night]]", Send: sent; sends 0 "First", 1 "Untitled Manuscript" rename; Community "Untitled Manuscript""
+`;
+
+exports[`a book without an old Public label is as it was before the rule for old labels > renamed with no note read 1`] = `
+""Draft" / undefined, in Books: true ["Draft"]; sends 0 "First", 1 "Draft" rename; left []
+"Draft" / undefined, stale: false []
+"Draft" / undefined, Send: sent; sends 0 "First", 1 "Draft" rename; Community "Draft"
+"Draft" / "The Title", in Books: true ["Draft"]; sends 0 "First", 1 "Draft" rename; left []
+"Draft" / "The Title", stale: false []
+"Draft" / "The Title", Send: sent; sends 0 "First", 1 "Draft" rename; Community "Draft"
+"Draft" / "Untitled Manuscript", in Books: true ["Draft"]; sends 0 "First", 1 "Draft" rename; left []
+"Draft" / "Untitled Manuscript", stale: false []
+"Draft" / "Untitled Manuscript", Send: sent; sends 0 "First", 1 "Draft" rename; Community "Draft"
+"Draft" / "[[Private/nb|The Night]]", in Books: true ["Draft"]; sends 0 "First", 1 "Draft" rename; left []
+"Draft" / "[[Private/nb|The Night]]", stale: false []
+"Draft" / "[[Private/nb|The Night]]", Send: sent; sends 0 "First", 1 "Draft" rename; Community "Draft"
+"Untitled Manuscript" / undefined, in Books: true ["Untitled Manuscript"]; sends 0 "First", 1 "Untitled Manuscript" rename; left []
+"Untitled Manuscript" / undefined, stale: false []
+"Untitled Manuscript" / undefined, Send: sent; sends 0 "First", 1 "Untitled Manuscript" rename; Community "Untitled Manuscript"
+"Untitled Manuscript" / "The Title", in Books: true ["Untitled Manuscript"]; sends 0 "First", 1 "Untitled Manuscript" rename; left []
+"Untitled Manuscript" / "The Title", stale: false []
+"Untitled Manuscript" / "The Title", Send: sent; sends 0 "First", 1 "Untitled Manuscript" rename; Community "Untitled Manuscript"
+"Untitled Manuscript" / "Untitled Manuscript", in Books: true ["Untitled Manuscript"]; sends 0 "First", 1 "Untitled Manuscript" rename; left []
+"Untitled Manuscript" / "Untitled Manuscript", stale: false []
+"Untitled Manuscript" / "Untitled Manuscript", Send: sent; sends 0 "First", 1 "Untitled Manuscript" rename; Community "Untitled Manuscript"
+"Untitled Manuscript" / "[[Private/nb|The Night]]", in Books: true ["Untitled Manuscript"]; sends 0 "First", 1 "Untitled Manuscript" rename; left []
+"Untitled Manuscript" / "[[Private/nb|The Night]]", stale: false []
+"Untitled Manuscript" / "[[Private/nb|The Night]]", Send: sent; sends 0 "First", 1 "Untitled Manuscript" rename; Community "Untitled Manuscript""
+`;
+
+exports[`a book without an old Public label is as it was before the rule for old labels > renamed with notes read 1`] = `
+""Draft" / undefined, in Books: true ["Draft"]; sends 0 "First", 1 "Draft" rename; left []
+"Draft" / undefined, stale: false []
+"Draft" / undefined, Send: sent; sends 0 "First", 1 "Draft" rename; Community "Draft"
+"Draft" / "The Title", in Books: false []; sends 0 "First", 1 "The Title"; left []
+"Draft" / "The Title", stale: false []
+"Draft" / "The Title", Send: sent; sends 0 "First", 1 "The Title" rename; Community "The Title"
+"Draft" / "Untitled Manuscript", in Books: false []; sends 0 "First", 1 "Untitled Manuscript"; left []
+"Draft" / "Untitled Manuscript", stale: false []
+"Draft" / "Untitled Manuscript", Send: sent; sends 0 "First", 1 "Untitled Manuscript" rename; Community "Untitled Manuscript"
+"Draft" / "[[Private/nb|The Night]]", in Books: false []; sends 0 "First", 1 "[[Private/nb|The Night]]"; left []
+"Draft" / "[[Private/nb|The Night]]", stale: false []
+"Draft" / "[[Private/nb|The Night]]", Send: sent; sends 0 "First", 1 "[[Private/nb|The Night]]" rename; Community "[[Private/nb|The Night]]"
+"Untitled Manuscript" / undefined, in Books: true ["Untitled Manuscript"]; sends 0 "First", 1 "Untitled Manuscript" rename; left []
+"Untitled Manuscript" / undefined, stale: false []
+"Untitled Manuscript" / undefined, Send: sent; sends 0 "First", 1 "Untitled Manuscript" rename; Community "Untitled Manuscript"
+"Untitled Manuscript" / "The Title", in Books: false []; sends 0 "First", 1 "The Title"; left []
+"Untitled Manuscript" / "The Title", stale: false []
+"Untitled Manuscript" / "The Title", Send: sent; sends 0 "First", 1 "The Title" rename; Community "The Title"
+"Untitled Manuscript" / "Untitled Manuscript", in Books: false []; sends 0 "First", 1 "Untitled Manuscript"; left []
+"Untitled Manuscript" / "Untitled Manuscript", stale: false []
+"Untitled Manuscript" / "Untitled Manuscript", Send: sent; sends 0 "First", 1 "Untitled Manuscript" rename; Community "Untitled Manuscript"
+"Untitled Manuscript" / "[[Private/nb|The Night]]", in Books: false []; sends 0 "First", 1 "[[Private/nb|The Night]]"; left []
+"Untitled Manuscript" / "[[Private/nb|The Night]]", stale: false []
+"Untitled Manuscript" / "[[Private/nb|The Night]]", Send: sent; sends 0 "First", 1 "[[Private/nb|The Night]]" rename; Community "[[Private/nb|The Night]]""
+`;
+
+exports[`a book without an old Public label is as it was before the rule for old labels > with Obsidian still opening 1`] = `
+""Draft" / undefined, card On Community: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"Draft"}; row healthy status,syncedAt
+"Draft" / undefined, card undefined: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"same","projectId":"p-1"}; row healthy status,syncedAt
+"Draft" / undefined: report undefined; timeline "Draft"; asked 0
+"Draft" / "The Title", card On Community: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"The Title"}; row healthy status,syncedAt
+"Draft" / "The Title", card undefined: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"Draft","vaultTitle":"The Title"}; row healthy status,syncedAt
+"Draft" / "The Title": report undefined; timeline "The Title"; asked 0
+"Draft" / "Untitled Manuscript", card On Community: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"Untitled Manuscript"}; row healthy status,syncedAt
+"Draft" / "Untitled Manuscript", card undefined: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"Draft","vaultTitle":"Untitled Manuscript"}; row healthy status,syncedAt
+"Draft" / "Untitled Manuscript": report undefined; timeline "Untitled Manuscript"; asked 0
+"Draft" / "[[Private/nb|The Night]]", card On Community: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"[[Private/nb|The Night]]"}; row healthy status,syncedAt
+"Draft" / "[[Private/nb|The Night]]", card undefined: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"Draft","vaultTitle":"[[Private/nb|The Night]]"}; row healthy status,syncedAt
+"Draft" / "[[Private/nb|The Night]]": report undefined; timeline "The Night"; asked 0
+"Untitled Manuscript" / undefined, card On Community: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"Untitled Manuscript"}; row healthy status,syncedAt
+"Untitled Manuscript" / undefined, card undefined: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"same","projectId":"p-1"}; row healthy status,syncedAt
+"Untitled Manuscript" / undefined: report undefined; timeline "Untitled Manuscript"; asked 0
+"Untitled Manuscript" / "The Title", card On Community: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"The Title"}; row healthy status,syncedAt
+"Untitled Manuscript" / "The Title", card undefined: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"Untitled Manuscript","vaultTitle":"The Title"}; row healthy status,syncedAt
+"Untitled Manuscript" / "The Title": report undefined; timeline "The Title"; asked 0
+"Untitled Manuscript" / "Untitled Manuscript", card On Community: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"Untitled Manuscript"}; row healthy status,syncedAt
+"Untitled Manuscript" / "Untitled Manuscript", card undefined: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"same","projectId":"p-1"}; row healthy status,syncedAt
+"Untitled Manuscript" / "Untitled Manuscript": report undefined; timeline "Untitled Manuscript"; asked 0
+"Untitled Manuscript" / "[[Private/nb|The Night]]", card On Community: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"[[Private/nb|The Night]]"}; row healthy status,syncedAt
+"Untitled Manuscript" / "[[Private/nb|The Night]]", card undefined: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"Untitled Manuscript","vaultTitle":"[[Private/nb|The Night]]"}; row healthy status,syncedAt
+"Untitled Manuscript" / "[[Private/nb|The Night]]": report undefined; timeline "The Night"; asked 0"
+`;
+
+exports[`a book without an old Public label is as it was before the rule for old labels > with a note not read 1`] = `
+""Draft" / undefined, card On Community: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"Draft"}; row healthy status,syncedAt
+"Draft" / undefined, card undefined: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"same","projectId":"p-1"}; row healthy status,syncedAt
+"Draft" / undefined: report undefined; timeline "Draft"; asked 0
+"Draft" / "The Title", card On Community: sends 0 "First", 1 "The Title" | 0 "First", 1 "The Title"; shows "The Title"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"The Title"}; row healthy status,syncedAt
+"Draft" / "The Title", card undefined: sends 0 "First", 1 "The Title" | 0 "First", 1 "The Title"; shows "The Title"; line {"kind":"same","projectId":"p-1"}; row healthy status,syncedAt
+"Draft" / "The Title": report "The Title"; timeline "The Title"; asked 0
+"Draft" / "Untitled Manuscript", card On Community: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"Untitled Manuscript"}; row healthy status,syncedAt
+"Draft" / "Untitled Manuscript", card undefined: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"same","projectId":"p-1"}; row healthy status,syncedAt
+"Draft" / "Untitled Manuscript": report "Untitled Manuscript"; timeline "Untitled Manuscript"; asked 0
+"Draft" / "[[Private/nb|The Night]]", card On Community: sends 0 "First", 1 "[[Private/nb|The Night]]" | 0 "First", 1 "[[Private/nb|The Night]]"; shows "[[Private/nb|The Night]]"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"[[Private/nb|The Night]]"}; row healthy status,syncedAt
+"Draft" / "[[Private/nb|The Night]]", card undefined: sends 0 "First", 1 "[[Private/nb|The Night]]" | 0 "First", 1 "[[Private/nb|The Night]]"; shows "[[Private/nb|The Night]]"; line {"kind":"same","projectId":"p-1"}; row healthy status,syncedAt
+"Draft" / "[[Private/nb|The Night]]": report "[[Private/nb|The Night]]"; timeline "The Night"; asked 0
+"Untitled Manuscript" / undefined, card On Community: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"Untitled Manuscript"}; row healthy status,syncedAt
+"Untitled Manuscript" / undefined, card undefined: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"same","projectId":"p-1"}; row healthy status,syncedAt
+"Untitled Manuscript" / undefined: report undefined; timeline "Untitled Manuscript"; asked 0
+"Untitled Manuscript" / "The Title", card On Community: sends 0 "First", 1 "The Title" | 0 "First", 1 "The Title"; shows "The Title"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"The Title"}; row healthy status,syncedAt
+"Untitled Manuscript" / "The Title", card undefined: sends 0 "First", 1 "The Title" | 0 "First", 1 "The Title"; shows "The Title"; line {"kind":"same","projectId":"p-1"}; row healthy status,syncedAt
+"Untitled Manuscript" / "The Title": report "The Title"; timeline "The Title"; asked 0
+"Untitled Manuscript" / "Untitled Manuscript", card On Community: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"Untitled Manuscript"}; row healthy status,syncedAt
+"Untitled Manuscript" / "Untitled Manuscript", card undefined: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"same","projectId":"p-1"}; row healthy status,syncedAt
+"Untitled Manuscript" / "Untitled Manuscript": report "Untitled Manuscript"; timeline "Untitled Manuscript"; asked 0
+"Untitled Manuscript" / "[[Private/nb|The Night]]", card On Community: sends 0 "First", 1 "[[Private/nb|The Night]]" | 0 "First", 1 "[[Private/nb|The Night]]"; shows "[[Private/nb|The Night]]"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"[[Private/nb|The Night]]"}; row healthy status,syncedAt
+"Untitled Manuscript" / "[[Private/nb|The Night]]", card undefined: sends 0 "First", 1 "[[Private/nb|The Night]]" | 0 "First", 1 "[[Private/nb|The Night]]"; shows "[[Private/nb|The Night]]"; line {"kind":"same","projectId":"p-1"}; row healthy status,syncedAt
+"Untitled Manuscript" / "[[Private/nb|The Night]]": report "[[Private/nb|The Night]]"; timeline "The Night"; asked 0"
+`;
+
+exports[`a book without an old Public label is as it was before the rule for old labels > with folder empty 1`] = `
+""Draft" / undefined, card On Community: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"Draft"}; row healthy status,syncedAt
+"Draft" / undefined, card undefined: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"same","projectId":"p-1"}; row healthy status,syncedAt
+"Draft" / undefined: report undefined; timeline "Draft"; asked 0
+"Draft" / "The Title", card On Community: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"The Title"}; row healthy status,syncedAt
+"Draft" / "The Title", card undefined: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"Draft","vaultTitle":"The Title"}; row healthy status,syncedAt
+"Draft" / "The Title": report undefined; timeline "The Title"; asked 0
+"Draft" / "Untitled Manuscript", card On Community: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"Untitled Manuscript"}; row healthy status,syncedAt
+"Draft" / "Untitled Manuscript", card undefined: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"Draft","vaultTitle":"Untitled Manuscript"}; row healthy status,syncedAt
+"Draft" / "Untitled Manuscript": report undefined; timeline "Untitled Manuscript"; asked 0
+"Draft" / "[[Private/nb|The Night]]", card On Community: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"[[Private/nb|The Night]]"}; row healthy status,syncedAt
+"Draft" / "[[Private/nb|The Night]]", card undefined: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"Draft","vaultTitle":"[[Private/nb|The Night]]"}; row healthy status,syncedAt
+"Draft" / "[[Private/nb|The Night]]": report undefined; timeline "The Night"; asked 0
+"Untitled Manuscript" / undefined, card On Community: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"Untitled Manuscript"}; row healthy status,syncedAt
+"Untitled Manuscript" / undefined, card undefined: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"same","projectId":"p-1"}; row healthy status,syncedAt
+"Untitled Manuscript" / undefined: report undefined; timeline "Untitled Manuscript"; asked 0
+"Untitled Manuscript" / "The Title", card On Community: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"The Title"}; row healthy status,syncedAt
+"Untitled Manuscript" / "The Title", card undefined: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"Untitled Manuscript","vaultTitle":"The Title"}; row healthy status,syncedAt
+"Untitled Manuscript" / "The Title": report undefined; timeline "The Title"; asked 0
+"Untitled Manuscript" / "Untitled Manuscript", card On Community: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"Untitled Manuscript"}; row healthy status,syncedAt
+"Untitled Manuscript" / "Untitled Manuscript", card undefined: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"same","projectId":"p-1"}; row healthy status,syncedAt
+"Untitled Manuscript" / "Untitled Manuscript": report undefined; timeline "Untitled Manuscript"; asked 0
+"Untitled Manuscript" / "[[Private/nb|The Night]]", card On Community: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"[[Private/nb|The Night]]"}; row healthy status,syncedAt
+"Untitled Manuscript" / "[[Private/nb|The Night]]", card undefined: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"Untitled Manuscript","vaultTitle":"[[Private/nb|The Night]]"}; row healthy status,syncedAt
+"Untitled Manuscript" / "[[Private/nb|The Night]]": report undefined; timeline "The Night"; asked 0"
+`;
+
+exports[`a book without an old Public label is as it was before the rule for old labels > with folder missing 1`] = `
+""Draft" / undefined, card On Community: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"Draft"}; row healthy status,syncedAt
+"Draft" / undefined, card undefined: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"same","projectId":"p-1"}; row healthy status,syncedAt
+"Draft" / undefined: report undefined; timeline "Draft"; asked 0
+"Draft" / "The Title", card On Community: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"The Title"}; row healthy status,syncedAt
+"Draft" / "The Title", card undefined: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"Draft","vaultTitle":"The Title"}; row healthy status,syncedAt
+"Draft" / "The Title": report undefined; timeline "The Title"; asked 0
+"Draft" / "Untitled Manuscript", card On Community: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"Untitled Manuscript"}; row healthy status,syncedAt
+"Draft" / "Untitled Manuscript", card undefined: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"Draft","vaultTitle":"Untitled Manuscript"}; row healthy status,syncedAt
+"Draft" / "Untitled Manuscript": report undefined; timeline "Untitled Manuscript"; asked 0
+"Draft" / "[[Private/nb|The Night]]", card On Community: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"[[Private/nb|The Night]]"}; row healthy status,syncedAt
+"Draft" / "[[Private/nb|The Night]]", card undefined: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"Draft","vaultTitle":"[[Private/nb|The Night]]"}; row healthy status,syncedAt
+"Draft" / "[[Private/nb|The Night]]": report undefined; timeline "The Night"; asked 0
+"Untitled Manuscript" / undefined, card On Community: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"Untitled Manuscript"}; row healthy status,syncedAt
+"Untitled Manuscript" / undefined, card undefined: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"same","projectId":"p-1"}; row healthy status,syncedAt
+"Untitled Manuscript" / undefined: report undefined; timeline "Untitled Manuscript"; asked 0
+"Untitled Manuscript" / "The Title", card On Community: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"The Title"}; row healthy status,syncedAt
+"Untitled Manuscript" / "The Title", card undefined: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"Untitled Manuscript","vaultTitle":"The Title"}; row healthy status,syncedAt
+"Untitled Manuscript" / "The Title": report undefined; timeline "The Title"; asked 0
+"Untitled Manuscript" / "Untitled Manuscript", card On Community: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"Untitled Manuscript"}; row healthy status,syncedAt
+"Untitled Manuscript" / "Untitled Manuscript", card undefined: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"same","projectId":"p-1"}; row healthy status,syncedAt
+"Untitled Manuscript" / "Untitled Manuscript": report undefined; timeline "Untitled Manuscript"; asked 0
+"Untitled Manuscript" / "[[Private/nb|The Night]]", card On Community: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"[[Private/nb|The Night]]"}; row healthy status,syncedAt
+"Untitled Manuscript" / "[[Private/nb|The Night]]", card undefined: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"Untitled Manuscript","vaultTitle":"[[Private/nb|The Night]]"}; row healthy status,syncedAt
+"Untitled Manuscript" / "[[Private/nb|The Night]]": report undefined; timeline "The Night"; asked 0"
+`;
+
+exports[`a book without an old Public label is as it was before the rule for old labels > with no Book Details note 1`] = `
+""Draft" / undefined, card On Community: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"Draft"}; row healthy status,syncedAt
+"Draft" / undefined, card undefined: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"same","projectId":"p-1"}; row healthy status,syncedAt
+"Draft" / undefined: report undefined; timeline "Draft"; asked 0
+"Draft" / "The Title", card On Community: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"The Title"}; row healthy status,syncedAt
+"Draft" / "The Title", card undefined: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"Draft","vaultTitle":"The Title"}; row healthy status,syncedAt
+"Draft" / "The Title": report undefined; timeline "The Title"; asked 0
+"Draft" / "Untitled Manuscript", card On Community: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"Untitled Manuscript"}; row healthy status,syncedAt
+"Draft" / "Untitled Manuscript", card undefined: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"Draft","vaultTitle":"Untitled Manuscript"}; row healthy status,syncedAt
+"Draft" / "Untitled Manuscript": report undefined; timeline "Untitled Manuscript"; asked 0
+"Draft" / "[[Private/nb|The Night]]", card On Community: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"[[Private/nb|The Night]]"}; row healthy status,syncedAt
+"Draft" / "[[Private/nb|The Night]]", card undefined: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"Draft","vaultTitle":"[[Private/nb|The Night]]"}; row healthy status,syncedAt
+"Draft" / "[[Private/nb|The Night]]": report undefined; timeline "The Night"; asked 0
+"Untitled Manuscript" / undefined, card On Community: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"Untitled Manuscript"}; row healthy status,syncedAt
+"Untitled Manuscript" / undefined, card undefined: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"same","projectId":"p-1"}; row healthy status,syncedAt
+"Untitled Manuscript" / undefined: report undefined; timeline "Untitled Manuscript"; asked 0
+"Untitled Manuscript" / "The Title", card On Community: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"The Title"}; row healthy status,syncedAt
+"Untitled Manuscript" / "The Title", card undefined: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"Untitled Manuscript","vaultTitle":"The Title"}; row healthy status,syncedAt
+"Untitled Manuscript" / "The Title": report undefined; timeline "The Title"; asked 0
+"Untitled Manuscript" / "Untitled Manuscript", card On Community: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"Untitled Manuscript"}; row healthy status,syncedAt
+"Untitled Manuscript" / "Untitled Manuscript", card undefined: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"same","projectId":"p-1"}; row healthy status,syncedAt
+"Untitled Manuscript" / "Untitled Manuscript": report undefined; timeline "Untitled Manuscript"; asked 0
+"Untitled Manuscript" / "[[Private/nb|The Night]]", card On Community: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"[[Private/nb|The Night]]"}; row healthy status,syncedAt
+"Untitled Manuscript" / "[[Private/nb|The Night]]", card undefined: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"Untitled Manuscript","vaultTitle":"[[Private/nb|The Night]]"}; row healthy status,syncedAt
+"Untitled Manuscript" / "[[Private/nb|The Night]]": report undefined; timeline "The Night"; asked 0"
+`;
+
+exports[`a book without an old Public label is as it was before the rule for old labels > with no note read 1`] = `
+""Draft" / undefined, card On Community: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"Draft"}; row healthy status,syncedAt
+"Draft" / undefined, card undefined: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"same","projectId":"p-1"}; row healthy status,syncedAt
+"Draft" / undefined: report undefined; timeline "Draft"; asked 0
+"Draft" / "The Title", card On Community: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"The Title"}; row healthy status,syncedAt
+"Draft" / "The Title", card undefined: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"Draft","vaultTitle":"The Title"}; row healthy status,syncedAt
+"Draft" / "The Title": report undefined; timeline "The Title"; asked 0
+"Draft" / "Untitled Manuscript", card On Community: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"Untitled Manuscript"}; row healthy status,syncedAt
+"Draft" / "Untitled Manuscript", card undefined: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"Draft","vaultTitle":"Untitled Manuscript"}; row healthy status,syncedAt
+"Draft" / "Untitled Manuscript": report undefined; timeline "Untitled Manuscript"; asked 0
+"Draft" / "[[Private/nb|The Night]]", card On Community: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"[[Private/nb|The Night]]"}; row healthy status,syncedAt
+"Draft" / "[[Private/nb|The Night]]", card undefined: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"Draft","vaultTitle":"[[Private/nb|The Night]]"}; row healthy status,syncedAt
+"Draft" / "[[Private/nb|The Night]]": report undefined; timeline "The Night"; asked 0
+"Untitled Manuscript" / undefined, card On Community: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"Untitled Manuscript"}; row healthy status,syncedAt
+"Untitled Manuscript" / undefined, card undefined: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"same","projectId":"p-1"}; row healthy status,syncedAt
+"Untitled Manuscript" / undefined: report undefined; timeline "Untitled Manuscript"; asked 0
+"Untitled Manuscript" / "The Title", card On Community: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"The Title"}; row healthy status,syncedAt
+"Untitled Manuscript" / "The Title", card undefined: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"Untitled Manuscript","vaultTitle":"The Title"}; row healthy status,syncedAt
+"Untitled Manuscript" / "The Title": report undefined; timeline "The Title"; asked 0
+"Untitled Manuscript" / "Untitled Manuscript", card On Community: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"Untitled Manuscript"}; row healthy status,syncedAt
+"Untitled Manuscript" / "Untitled Manuscript", card undefined: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"same","projectId":"p-1"}; row healthy status,syncedAt
+"Untitled Manuscript" / "Untitled Manuscript": report undefined; timeline "Untitled Manuscript"; asked 0
+"Untitled Manuscript" / "[[Private/nb|The Night]]", card On Community: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"[[Private/nb|The Night]]"}; row healthy status,syncedAt
+"Untitled Manuscript" / "[[Private/nb|The Night]]", card undefined: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"Untitled Manuscript","vaultTitle":"[[Private/nb|The Night]]"}; row healthy status,syncedAt
+"Untitled Manuscript" / "[[Private/nb|The Night]]": report undefined; timeline "The Night"; asked 0"
+`;
+
+exports[`a book without an old Public label is as it was before the rule for old labels > with notes read 1`] = `
+""Draft" / undefined, card On Community: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"Draft"}; row healthy status,syncedAt
+"Draft" / undefined, card undefined: sends 0 "First", 1 "Draft" | 0 "First", 1 "Draft"; shows "Draft"; line {"kind":"same","projectId":"p-1"}; row healthy status,syncedAt
+"Draft" / undefined: report undefined; timeline "Draft"; asked 0
+"Draft" / "The Title", card On Community: sends 0 "First", 1 "The Title" | 0 "First", 1 "The Title"; shows "The Title"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"The Title"}; row healthy status,syncedAt
+"Draft" / "The Title", card undefined: sends 0 "First", 1 "The Title" | 0 "First", 1 "The Title"; shows "The Title"; line {"kind":"same","projectId":"p-1"}; row healthy status,syncedAt
+"Draft" / "The Title": report "The Title"; timeline "The Title"; asked 0
+"Draft" / "Untitled Manuscript", card On Community: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"Untitled Manuscript"}; row healthy status,syncedAt
+"Draft" / "Untitled Manuscript", card undefined: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"same","projectId":"p-1"}; row healthy status,syncedAt
+"Draft" / "Untitled Manuscript": report "Untitled Manuscript"; timeline "Untitled Manuscript"; asked 0
+"Draft" / "[[Private/nb|The Night]]", card On Community: sends 0 "First", 1 "[[Private/nb|The Night]]" | 0 "First", 1 "[[Private/nb|The Night]]"; shows "[[Private/nb|The Night]]"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"[[Private/nb|The Night]]"}; row healthy status,syncedAt
+"Draft" / "[[Private/nb|The Night]]", card undefined: sends 0 "First", 1 "[[Private/nb|The Night]]" | 0 "First", 1 "[[Private/nb|The Night]]"; shows "[[Private/nb|The Night]]"; line {"kind":"same","projectId":"p-1"}; row healthy status,syncedAt
+"Draft" / "[[Private/nb|The Night]]": report "[[Private/nb|The Night]]"; timeline "The Night"; asked 0
+"Untitled Manuscript" / undefined, card On Community: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"Untitled Manuscript"}; row healthy status,syncedAt
+"Untitled Manuscript" / undefined, card undefined: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"same","projectId":"p-1"}; row healthy status,syncedAt
+"Untitled Manuscript" / undefined: report undefined; timeline "Untitled Manuscript"; asked 0
+"Untitled Manuscript" / "The Title", card On Community: sends 0 "First", 1 "The Title" | 0 "First", 1 "The Title"; shows "The Title"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"The Title"}; row healthy status,syncedAt
+"Untitled Manuscript" / "The Title", card undefined: sends 0 "First", 1 "The Title" | 0 "First", 1 "The Title"; shows "The Title"; line {"kind":"same","projectId":"p-1"}; row healthy status,syncedAt
+"Untitled Manuscript" / "The Title": report "The Title"; timeline "The Title"; asked 0
+"Untitled Manuscript" / "Untitled Manuscript", card On Community: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"Untitled Manuscript"}; row healthy status,syncedAt
+"Untitled Manuscript" / "Untitled Manuscript", card undefined: sends 0 "First", 1 "Untitled Manuscript" | 0 "First", 1 "Untitled Manuscript"; shows "Untitled Manuscript"; line {"kind":"same","projectId":"p-1"}; row healthy status,syncedAt
+"Untitled Manuscript" / "Untitled Manuscript": report "Untitled Manuscript"; timeline "Untitled Manuscript"; asked 0
+"Untitled Manuscript" / "[[Private/nb|The Night]]", card On Community: sends 0 "First", 1 "[[Private/nb|The Night]]" | 0 "First", 1 "[[Private/nb|The Night]]"; shows "[[Private/nb|The Night]]"; line {"kind":"differs","projectId":"p-1","communityTitle":"On Community","vaultTitle":"[[Private/nb|The Night]]"}; row healthy status,syncedAt
+"Untitled Manuscript" / "[[Private/nb|The Night]]", card undefined: sends 0 "First", 1 "[[Private/nb|The Night]]" | 0 "First", 1 "[[Private/nb|The Night]]"; shows "[[Private/nb|The Night]]"; line {"kind":"same","projectId":"p-1"}; row healthy status,syncedAt
+"Untitled Manuscript" / "[[Private/nb|The Night]]": report "[[Private/nb|The Night]]"; timeline "The Night"; asked 0"
+`;

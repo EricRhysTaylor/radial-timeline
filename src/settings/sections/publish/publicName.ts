@@ -20,21 +20,21 @@ import type RadialTimelinePlugin from '../../../main';
 import { requestDescriptionChange } from '../../../communityShare/bookDescription';
 import { bookWithLabel, forgetLabel, requestTitleChange, type LabelChoice } from '../../../communityShare/bookTitle';
 import { sendPublicTitle } from '../../../communityShare/bookRecognition';
-import { communityBookFor, communityShareErrorText, scheduleCommunityProjectSync, timelineHeldNote } from '../../../communityShare/communityShareClient';
+import { communityBookFor, communityShareErrorText, heldBookNote, scheduleCommunityProjectSync } from '../../../communityShare/communityShareClient';
 import { communityBookPageUrl } from '../../../communityShare/communityMailbox';
-import { expectsBookListSync, normalizeCommunityShareSettings } from '../../../communityShare/communityShareSettings';
 import { t } from '../../../i18n';
 import type { BookProfile } from '../../../types/settings';
 import { confirmWithErtModal } from '../../../modals/ErtConfirmModal';
+import { DEFAULT_BOOK_TITLE } from '../../../utils/books';
 import { isPathInFolderScope } from '../../../utils/pathScope';
 import { setAccessibleLabel } from '../../../utils/domTooltip';
-import { labelUnsettled, labelWithoutTitle, ownPublicName, readerName, titleBehindLabel } from '../../../utils/publicBookTitle';
+import { labelUnsettled, labelWithoutTitle, ownPublicName, readerName, titleBehindLabel } from '../../../communityShare/publicLabel';
 
 /** What the Community line under Title says. */
 export type PublicNameLine =
     | { kind: 'none' }
     | { kind: 'same'; projectId: string }
-    | { kind: 'differs'; projectId: string; communityTitle: string; /** Unset when this vault has no name of its own for the book: nothing to send. */ vaultTitle?: string };
+    | { kind: 'differs'; projectId: string; communityTitle: string; /** Unset while an old Public label is not settled: nothing to send. */ vaultTitle?: string };
 
 /** Compare this vault's public name with the one Community showed at the last book-list sync. */
 export function publicNameLine(book: Pick<BookProfile, 'title' | 'publicLabel'>, publishTitle: string | undefined, community: { projectId: string; title: string } | undefined): PublicNameLine {
@@ -117,7 +117,7 @@ async function sendName(plugin: RadialTimelinePlugin, book: BookProfile, title: 
 /**
  * A new Title was written to the book's Book Details note, or it was cleared.
  * The Title is the book's public name, unless an old Public label differs from
- * it: then the author hasn't chosen, and nothing is sent. With neither, it is
+ * it: then the author hasn't chosen, and nothing is sent. With no Title, it is
  * the Books name (ownPublicName).
  *
  * Once Obsidian has read the note again, a book Community lists for this
@@ -175,9 +175,9 @@ export async function keepTitleBehindLabel(plugin: RadialTimelinePlugin, seen: L
     else new Notice(t('ui.communityShareSection.bookTitleChanged'));
 }
 
-/** Ask before the label replaces any Title text in the note, readable or not. True when there is none, or the author agrees. */
+/** Ask before the label replaces the Title in the note. True when there is none or only the starter Title, or the author agrees. */
 export async function mayReplaceTitle(plugin: RadialTimelinePlugin, { title, label }: LabelChoice): Promise<boolean> {
-    if (!title) return true;
+    if (!title || title === DEFAULT_BOOK_TITLE) return true;
     return confirmWithErtModal(plugin.app, {
         title: t('ui.publishSection.replaceTitleHeading'),
         message: t('ui.publishSection.replaceTitleBody', { title, label }),
@@ -189,23 +189,23 @@ export async function mayReplaceTitle(plugin: RadialTimelinePlugin, { title, lab
 /**
  * Whether the label may still go into this note: called inside the write, with
  * the file's own properties. It must be this book's own Book Details note, with
- * the Title the author saw. A note made by this click has only the starter
- * Title, which is no name.
+ * the Title the author saw. A note made by this click has exactly the starter
+ * Title.
  */
 export function labelStillReplaces(plugin: RadialTimelinePlugin, seen: LabelChoice, frontmatter: Record<string, unknown>, path: string): boolean {
     const book = bookWithLabel(plugin, seen);
     const details = readBookDetails(plugin, frontmatter, path);
     if (!book?.sourceFolder || !details || !isPathInFolderScope(path, book.sourceFolder)) return false;
     const { title } = details;
-    return seen.path === undefined ? !readerName(title) : path === seen.path && title === seen.title;
+    return seen.path === undefined ? title === DEFAULT_BOOK_TITLE : path === seen.path && title === seen.title;
 }
 
 /** One drawing of the Community line, into its own element. */
 function drawPublicNameLine(slot: HTMLElement, plugin: RadialTimelinePlugin, book: BookProfile, publishTitle: string | undefined): void {
     slot.empty();
     const line = publicNameLine(book, publishTitle, communityBookFor(plugin, book.id));
-    // The book list leaves this book out for now: the line says why, listed or not.
-    const held = expectsBookListSync(normalizeCommunityShareSettings(plugin.settings.communityShare)) ? timelineHeldNote(plugin, book) : null;
+    // Why the last book list left out a book with an old Public label.
+    const held = heldBookNote(plugin, book.id);
     if (line.kind === 'none' && !held) return;
     const state = sendStates.get(book.id);
     const row = slot.createDiv({ cls: 'ert-bookmeta-community' });

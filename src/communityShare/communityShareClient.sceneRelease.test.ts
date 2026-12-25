@@ -135,9 +135,9 @@ function harness() {
                 read: readNote,
                 cachedRead: readNote,
                 getFolderByPath: (path: string) => ({ path }),
-                getMarkdownFiles: () => [{ path: 'Books/Private Path/1 Scene.md' }, { path: 'Books/Private Path/000 Book Details.md' }],
+                getMarkdownFiles: () => [{ path: 'Books/Private Path/1 Scene.md' }],
             },
-            metadataCache: { getFileCache: (file: { path: string }) => ({ frontmatter: file.path.endsWith('Details.md') ? { Class: 'BookMeta', Book: { title: 'Public Name' } } : {} }) },
+            metadataCache: { getFileCache: () => ({ frontmatter: {} }) },
             // Obsidian's local storage for the vault (this computer only).
             loadLocalStorage: (key: string) => local.get(key) ?? null,
             saveLocalStorage: (key: string, data: unknown) => { local.set(key, data); },

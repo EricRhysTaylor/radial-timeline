@@ -8,7 +8,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { bookDetailsVault } from '../../../../tests/helpers/bookDetailsVault';
 import { pluginBookTitle, hasTitleChange, nameToSend, requestBooksRename, requestTitleChange } from '../../../communityShare/bookTitle';
-import { chosenPublicName, ownPublicName } from '../../../utils/publicBookTitle';
+import { labelUnsettled, ownPublicName, shownName } from '../../../communityShare/publicLabel';
 import { bookPublishTitle } from '../../../publishing/activeBookNotes';
 import { keepTitleBehindLabel, labelStillReplaces, legacyLabelToOffer, mayReplaceTitle, nameSendState, publicNameLine, publishTitleSaved } from './publicName';
 import { confirmWithErtModal } from '../../../modals/ErtConfirmModal';
@@ -62,22 +62,6 @@ describe('a book\'s public name', () => {
         expect(pluginBookTitle(plugin as never, { title: 'Draft 3', publicLabel: 'Night Book', sourceFolder: 'Book 1' })).toBe('Night Book');
     });
 
-    it('never sends the starter title "Untitled Manuscript" as a book\'s name', () => {
-        const plugin = { app: bookDetailsVault({ 'Book 1': 'Untitled Manuscript' }), settings: {} };
-        expect(pluginBookTitle(plugin as never, { title: 'The Paper Orchard', sourceFolder: 'Book 1' })).toBe('The Paper Orchard');
-        expect(chosenPublicName({}, 'Untitled Manuscript')).toBeUndefined();
-        // A new book in Books starts with the same words.
-        expect(ownPublicName({ title: 'Untitled Manuscript' }, undefined)).toBeUndefined();
-    });
-
-    it('sends the words a link shows, never its vault path', () => {
-        const plugin = { app: bookDetailsVault({ 'Book 1': '[[Private Drafts/Night Book]]' }), settings: {} };
-        expect(pluginBookTitle(plugin as never, { title: 'Draft 3', sourceFolder: 'Book 1' })).toBe('Night Book');
-        expect(chosenPublicName({}, '[[Private Drafts/nb|The Long Night]]')).toBe('The Long Night');
-        expect(chosenPublicName({ publicLabel: '[[Aliases/Night]]' }, 'Night')).toBe('Night');
-        expect(ownPublicName({ title: '[[Private Drafts/Night Book]]' }, undefined)).toBe('Night Book');
-    });
-
     it('reads each book\'s own Book Details note, not the active book\'s', () => {
         const plugin = { app: bookDetailsVault({ 'Book 1': 'Shail + Trisan', 'Book 2': 'Saturn & Jupiter' }), settings: { activeBookId: 'b1' } };
         expect(pluginBookTitle(plugin as never, { title: 'Book 2 Saturn & Jupiter', sourceFolder: 'Book 2' })).toBe('Saturn & Jupiter');
@@ -92,14 +76,12 @@ describe('a book\'s public name', () => {
         expect(ownPublicName(book, title)).toBe('1984');
     });
 
-    it('a Books name of only spaces is no name', () => {
-        expect(ownPublicName({ title: '   ' }, undefined)).toBeUndefined();
-    });
-
-    it('a name with link syntax left in it is no name, and a Title like that never falls back to the Books name', () => {
-        for (const link of ['[Public](https://example.com/private(a(b)c))', '[[Private Drafts/Night', '![[cover.png]]']) {
-            expect(ownPublicName({ title: 'Draft 3' }, link)).toBeUndefined();
-            expect(ownPublicName({ title: link }, undefined)).toBeUndefined();
+    it('a labelled book\'s name goes as the words its link shows, and is held with any other link in it', () => {
+        expect(shownName('[[Private Drafts/nb|The Long Night]]')).toBe('The Long Night');
+        expect(shownName('[Night](https://example.com/private)')).toBe('Night');
+        expect(labelUnsettled({ title: 'Draft', publicLabel: '[[Aliases/Night]]' }, 'Night')).toBe(false);
+        for (const link of ['[Public](https://example.com/private(a(b)c))', '[Public](https://example.com/a\\)private)', '[Public](a "b) private")', '[[Private Drafts/Night', '![[cover.png]]', 'https://example.com/private']) {
+            expect(shownName(link)).toBeUndefined();
         }
     });
 });
@@ -205,14 +187,6 @@ describe('saving a Title in Publish', () => {
         expect(local.size).toBe(0);
     });
 
-    it('clearing the Title of a book still named "Untitled Manuscript" sends nothing', async () => {
-        const { plugin, reread } = setup('Old Title');
-        vi.mocked(communityBookFor).mockReturnValue({ projectId: 'p-1', title: 'Old Title' });
-        const saved = publishTitleSaved(plugin as never, { id: 'b1', title: 'Untitled Manuscript', sourceFolder: 'Book 1' } as never, { path: NOTE } as never, null);
-        reread(undefined);
-        await saved;
-        expect(sendPublicTitle).not.toHaveBeenCalled();
-    });
 });
 
 describe('a Title an old Public label is kept in front of', () => {
@@ -296,6 +270,8 @@ describe('a Title an old Public label is kept in front of', () => {
         const noNote = { ...SEEN, title: undefined, path: undefined };
         const may = (fm: Record<string, unknown>, path = NOTE_PATH, seen: typeof SEEN | typeof noNote = noNote) => labelStillReplaces(plugin as never, seen, fm, path);
         expect(may({ Class: 'BookMeta', Book: { title: 'Untitled Manuscript' } })).toBe(true);
+        // Written into the new note before the label could be.
+        for (const title of ['![[cover.png]]', 'My Own', undefined]) expect(may({ Class: 'BookMeta', Book: { title } })).toBe(false);
         // A note of the author's that has the file name, but is something else.
         expect(may({ Class: 'Scene' })).toBe(false);
         expect(may({})).toBe(false);
@@ -309,7 +285,7 @@ describe('a Title an old Public label is kept in front of', () => {
         expect(await mayReplaceTitle(plugin as never, SEEN)).toBe(false);
         expect(ask.mock.calls[0][1]).toEqual({
             title: 'Replace the Title?',
-            message: 'The Title “My Real Title” in your Book Details note becomes “The Long Night”. Your title page and exports use it too.',
+            message: 'The Title “My Real Title” in your Book Details note becomes “The Long Night”. Your title page and exports use it too. The old Title isn’t kept.',
             confirmText: 'Replace',
             cancelText: 'Cancel',
         });
@@ -317,17 +293,18 @@ describe('a Title an old Public label is kept in front of', () => {
         expect(await mayReplaceTitle(plugin as never, SEEN)).toBe(true);
     });
 
-    it.each(['Untitled Manuscript', '![[cover.png]]', '[Public](https://example.com/private(a(b)c))'])('is asked about even when readers never see it: %s', async title => {
+    it.each(['Untitled Manuscript II', '![[cover.png]]', '[Public](https://example.com/private(a(b)c))'])('is asked about even when readers never see it: %s', async title => {
         const { plugin } = setup();
         const ask = vi.mocked(confirmWithErtModal).mockReset().mockResolvedValue(false);
         expect(await mayReplaceTitle(plugin as never, { ...SEEN, title })).toBe(false);
         expect(ask).toHaveBeenCalledTimes(1);
     });
 
-    it('needs no question when there is no Title', async () => {
+    it('needs no question when there is no Title, or exactly the starter one', async () => {
         const { plugin } = setup();
         const ask = vi.mocked(confirmWithErtModal).mockReset();
         expect(await mayReplaceTitle(plugin as never, { ...SEEN, title: undefined })).toBe(true);
+        expect(await mayReplaceTitle(plugin as never, { ...SEEN, title: 'Untitled Manuscript' })).toBe(true);
         expect(ask).not.toHaveBeenCalled();
     });
 });
@@ -339,8 +316,6 @@ describe('an old Public label that is no name, such as "Untitled Manuscript"', (
     it('lets neither the Title nor the Books name out until the author chooses', () => {
         vi.mocked(communityBookFor).mockReset().mockReturnValue(undefined);
         expect(nameToSend(plugin as never, book)).toBeUndefined();
-        expect(ownPublicName(book, undefined)).toBeUndefined();
-        expect(chosenPublicName(book, 'My Real Title')).toBeUndefined();
         expect(requestBooksRename(plugin as never, book as never)).toBe(false);
     });
 
@@ -382,22 +357,6 @@ describe('renaming a book in Books', () => {
         expect(local.size).toBe(0);
     });
 
-    it('asks for the new name while the Title is still the starter "Untitled Manuscript"', () => {
-        const { plugin, local } = vaultWith({ 'Book 1': 'Untitled Manuscript' });
-        const book = { id: 'b1', title: 'The Paper Orchard', sourceFolder: 'Book 1' };
-        expect(requestBooksRename(plugin as never, book as never)).toBe(true);
-        expect([...local.values()]).toEqual(['The Paper Orchard']);
-    });
-
-    it('waits while Obsidian has not read the notes, and keeps a rename to the Title that is waiting', () => {
-        const { plugin, local } = vaultWith({ 'Book 1': 'My Real Title' });
-        const book = { id: 'b1', title: 'Draft 3', sourceFolder: 'Book 1' };
-        requestTitleChange(plugin as never, book as never, 'My Real Title');
-        plugin.app.metadataCache.getFileCache = () => null;
-        expect(requestBooksRename(plugin as never, book as never)).toBe(false);
-        expect([...local.values()]).toEqual(['My Real Title', true]);
-    });
-
     it('leaves the name to Publish when the book has a Title', () => {
         const { plugin, local } = vaultWith({ 'Book 1': 'The Long Night' });
         const book = { id: 'b1', title: 'Draft 3', sourceFolder: 'Book 1' };
@@ -421,12 +380,10 @@ describe('Publish → Title, the Community line', () => {
             .toEqual({ kind: 'differs', projectId: 'p-1', communityTitle: 'Book 2', vaultTitle: 'Shail + Trisan' });
     });
 
-    it('offers no name to send while an old label is not settled, or when there is none', () => {
+    it('offers no name to send while an old label is not settled', () => {
         const community = { projectId: 'p-1', title: 'On Community' };
         const nothingToSend = { kind: 'differs', projectId: 'p-1', communityTitle: 'On Community' };
         expect(publicNameLine({ title: 'Draft', publicLabel: 'The Label' }, 'The Title', community)).toEqual(nothingToSend);
-        expect(publicNameLine({ title: 'Untitled Manuscript' }, undefined, community)).toEqual(nothingToSend);
-        expect(publicNameLine({ title: 'Draft' }, '![[cover.png]]', community)).toEqual(nothingToSend);
         expect(publicNameLine({ title: 'Draft', publicLabel: 'The Label' }, 'The Title', { projectId: 'p-1', title: 'The Title' })).toEqual({ kind: 'same', projectId: 'p-1' });
     });
 });

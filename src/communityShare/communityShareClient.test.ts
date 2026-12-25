@@ -17,15 +17,17 @@ vi.mock('./communitySharePreview', async (importOriginal) => {
 
 import * as obsidian from 'obsidian';
 import { requestDescriptionChange } from './bookDescription';
-import { hasTitleChange, pluginBookTitle, requestBooksRename, requestTitleChange } from './bookTitle';
+import { pluginBookTitle, requestTitleChange } from './bookTitle';
 import { keepTitleBehindLabel } from '../settings/sections/publish/publicName';
 import { sendPublicTitle } from './bookRecognition';
+import { CommunityMailbox } from './communityMailbox';
 import { bookDetailsVault } from '../../tests/helpers/bookDetailsVault';
 import { checkCommunityConnectionHere, warnIfCommunityNotConnectedHere } from './connectionHere';
 import { buildDefaultCommunityShareSettings, normalizeCommunityShareSettings } from './communityShareSettings';
 import { COMMUNITY_DAILY_BACKFILL_VERSION, buildCommunitySharePreview } from './communitySharePreview';
 import type { CommunityDailyBackfillRecord } from '../types/settings';
 import {
+    heldBookNote,
     answeredRevision,
     beginCommunitySharing,
     canPostSessionsToFeed,
@@ -60,8 +62,6 @@ function createPluginHarness(options: {
     const local = new Map<string, unknown>();
     const plugin = {
         manifest: { version: '7.3.2' },
-        registerEvent: () => undefined,
-        register: () => undefined,
         app: {
             // The book's public name is its Title in Settings → Publish.
             ...bookDetailsVault({ 'Books/Private Path': 'Public Project Alias' }),
@@ -1102,28 +1102,23 @@ describe('Community Share activation client', () => {
             Object.assign(plugin.app, bookDetailsVault(titles));
             Object.assign(plugin.settings, { books: [book] });
             Object.assign(plugin, { persistBookSettings: vi.fn(async () => undefined) });
-            const state: { shown?: string; online: boolean } = { shown, online: true };
+            const state: { shown?: string; online: boolean; cards: boolean } = { shown, online: true, cards: true };
             const sent: Array<{ title: string; rename_title: boolean; labelThen?: string }> = [];
             vi.spyOn(obsidian, 'requestUrl').mockImplementation(async request => {
                 if (!state.online) throw new Error('offline');
                 const { url, body } = request as { url: string; body: string };
                 if (url.endsWith('community-share-context')) {
+                    if (!state.cards) return { status: 503, text: '{}' } as never;
                     return { status: 200, text: JSON.stringify({ ok: true, connected_project_id: null, profile: null, projects: state.shown ? [{ id: 'p-1', plugin_book_key: 'book-1', title: state.shown, visibility: 'private' }] : [] }) } as never;
                 }
-                const [row] = JSON.parse(body).projects;
+                const rows = JSON.parse(body).projects;
+                const row = rows.find((candidate: { book_key: string }) => candidate.book_key === 'book-1');
+                if (!row) return { status: 200, text: JSON.stringify({ ok: true, created: 0, updated: 1, projects: rows.map((other: { book_key: string; title: string }) => ({ id: 'p-0', book_key: other.book_key, title: other.title, visibility: 'private' })) }) } as never;
                 sent.push({ title: row.title, rename_title: row.rename_title, labelThen: book.publicLabel });
                 if (row.rename_title || !state.shown) state.shown = row.title;
                 return { status: 200, text: JSON.stringify({ ok: true, created: 0, updated: 1, projects: [{ id: 'p-1', book_key: 'book-1', title: state.shown, visibility: 'private' }] }) } as never;
             });
             return { plugin, local, titles, book, state, sent };
-        };
-
-        /** Obsidian has not read the notes yet; the answer is how it reads them. */
-        const unread = (plugin: { app: object }) => {
-            const { metadataCache } = plugin.app as ReturnType<typeof bookDetailsVault>;
-            const cached = metadataCache.getFileCache;
-            metadataCache.getFileCache = () => null;
-            return () => { metadataCache.getFileCache = cached; };
         };
 
         it.each([
@@ -1143,10 +1138,63 @@ describe('Community Share activation client', () => {
             const { plugin, book, sent } = setup(undefined);
             await syncCommunityProjects(plugin as never);
             expect(sent).toEqual([]);
+            expect(heldBookNote(plugin as never)).toBe('Choose a public name in Publish.');
             await keepTitleBehindLabel(plugin as never, SEEN);
             await syncCommunityProjects(plugin as never);
             expect(sent[0]).toMatchObject({ title: 'The Title', rename_title: true });
             expect(book).not.toHaveProperty('publicLabel');
+            expect(heldBookNote(plugin as never)).toBeNull();
+        });
+
+        it('says "Choose a public name in Publish." in the Mailbox and after Sync now, never "just now", when nothing was sent', async () => {
+            const { plugin } = setup(undefined);
+            const told: string[] = [];
+            const notice = vi.spyOn(obsidian, 'Notice').mockImplementation(function (this: object, message: unknown) { told.push(String(message)); } as never);
+            const mailbox = new CommunityMailbox(plugin as never);
+            await mailbox.syncNow();
+            notice.mockRestore();
+            expect(told).toEqual(['Choose a public name in Publish.']);
+            expect(mailbox.view().sync).toMatchObject({ status: 'pending', held: 'Choose a public name in Publish.' });
+        });
+
+        it('says it waits for the notes while a Title may still be unread', async () => {
+            const { plugin, sent } = setup(undefined);
+            const { metadataCache } = plugin.app as unknown as ReturnType<typeof bookDetailsVault>;
+            const cached = metadataCache.getFileCache;
+            metadataCache.getFileCache = () => null;
+            await syncCommunityProjects(plugin as never);
+            expect(sent).toEqual([]);
+            expect(heldBookNote(plugin as never)).toContain('Updates held until Obsidian finishes reading Books/One/000 Book Details.md');
+            metadataCache.getFileCache = cached;
+            expect(heldBookNote(plugin as never)).toBe('Choose a public name in Publish.');
+        });
+
+        it.each([true, false])('never holds a book without a label, whether or not Community answers for the cards (%s)', async cards => {
+            const { plugin, book, state } = setup(undefined);
+            state.cards = cards;
+            Object.assign(plugin.settings, { books: [{ id: 'book-0', title: 'Untitled Manuscript', sourceFolder: 'Books/On its way' }, book, { id: 'book-2', title: 'Third', sourceFolder: '' }] });
+            await syncCommunityProjects(plugin as never);
+            const lists = vi.mocked(obsidian.requestUrl).mock.calls.map(([request]) => request as { url: string; body: string }).filter(request => request.url.endsWith('community-project-sync'));
+            expect(lists).toHaveLength(1);
+            expect(JSON.parse(lists[0].body).projects).toMatchObject([{ title: 'Untitled Manuscript', order_index: 0 }, { title: 'Third', order_index: 2 }]);
+            expect(heldBookNote(plugin as never)).toBe('Choose a public name in Publish.');
+        });
+
+        it('says why nothing was sent when the only book needs its card and Community can\'t be asked', async () => {
+            const { plugin, state, sent } = setup('The Label');
+            state.cards = false;
+            await expect(syncCommunityProjects(plugin as never)).rejects.toThrow();
+            expect(sent).toEqual([]);
+        });
+
+        it.each(['[Public](https://example.com/private(a(b)c))', '[Public](https://example.com/a\\)private)', '[[Private Drafts/Night', 'https://example.com/private'])('holds a book whose label has a link left in it: %s', async label => {
+            const { plugin, book, titles, sent } = setup(undefined);
+            book.publicLabel = label;
+            for (const title of [undefined, 'The Title', label]) {
+                titles['Books/One'] = title;
+                await syncCommunityProjects(plugin as never);
+            }
+            expect(sent).toEqual([]);
         });
 
         it('a label another computer brings back is kept, and undoes nothing on Community', async () => {
@@ -1173,96 +1221,6 @@ describe('Community Share activation client', () => {
             expect(sent[1]).toMatchObject({ title: 'The Title', rename_title: true });
         });
 
-        it('Send says why the book is held, and sends nothing', async () => {
-            const { plugin, sent } = setup('The Label');
-            const { vault, metadataCache } = plugin.app as unknown as ReturnType<typeof bookDetailsVault>;
-            const [files, cached] = [vault.getMarkdownFiles(), metadataCache.getFileCache];
-            const other = { path: 'Books/One/2 Scene.md', basename: '2 Scene', folder: 'Books/One' };
-            vault.getMarkdownFiles = () => [...files, other];
-            metadataCache.getFileCache = (file: { folder?: string }) => (file === other ? null : cached(file));
-            await expect(sendPublicTitle(plugin as never, 'book-1', 'The Title', SEEN)).rejects.toThrow('2 Scene');
-            expect(sent).toEqual([]);
-        });
-
-        it.each([
-            ['a link in it that cannot be taken apart', '[Public](https://example.com/private(a(b)c))'],
-            ['only the starter Title and Books name', 'Untitled Manuscript'],
-        ])('holds a book with no card and %s', async (_what, title) => {
-            const { plugin, book, titles, sent } = setup(undefined);
-            delete book.publicLabel;
-            book.title = title;
-            titles['Books/One'] = title;
-            await syncCommunityProjects(plugin as never);
-            expect(sent).toEqual([]);
-        });
-
-        it('a book whose folder came through Sync without its notes, and with no card, is held', async () => {
-            const { plugin, book, sent } = setup(undefined);
-            delete book.publicLabel;
-            (plugin.app as unknown as ReturnType<typeof bookDetailsVault>).vault.getMarkdownFiles = () => [];
-            await syncCommunityProjects(plugin as never);
-            expect(sent).toEqual([]);
-        });
-
-        it('a book with no Book Details note keeps the name on its card, and a waiting rename stays', async () => {
-            const { plugin, book, titles, sent } = setup('The Label');
-            delete book.publicLabel;
-            requestTitleChange(plugin as never, book as never, 'The Title');
-            const app = plugin.app as unknown as ReturnType<typeof bookDetailsVault>;
-            const { getMarkdownFiles } = app.vault;
-            // Sync brought the folder, not yet its notes.
-            app.vault.getMarkdownFiles = () => [];
-            await syncCommunityProjects(plugin as never);
-            expect(sent).toMatchObject([{ title: 'The Label', rename_title: false }]);
-            app.vault.getMarkdownFiles = getMarkdownFiles;
-            expect(titles['Books/One']).toBe('The Title');
-            await syncCommunityProjects(plugin as never);
-            expect(sent[1]).toMatchObject({ title: 'The Title', rename_title: true });
-        });
-
-        it.each([
-            ['before Obsidian opens the vault', (plugin: { app: object }) => {
-                const { vault, workspace } = plugin.app as ReturnType<typeof bookDetailsVault>;
-                const files = vault.getMarkdownFiles;
-                workspace.layoutReady = false;
-                vault.getMarkdownFiles = () => [];
-                return () => { workspace.layoutReady = true; vault.getMarkdownFiles = files; };
-            }],
-            ['before Obsidian reads the note', (plugin: { app: object }) => unread(plugin)],
-            ['before Sync brings the folder', (plugin: { app: object }) => {
-                const { vault } = plugin.app as ReturnType<typeof bookDetailsVault>;
-                const { getMarkdownFiles, getFolderByPath } = vault;
-                Object.assign(vault, { getMarkdownFiles: () => [], getFolderByPath: () => null });
-                return () => { Object.assign(vault, { getMarkdownFiles, getFolderByPath }); };
-            }],
-        ])('Keep the Title survives a sync %s: no name goes then, and the rename goes by itself after', async (_when, hide) => {
-            const { plugin, book, sent, state } = setup('The Label');
-            // Clicked offline, and Obsidian closed.
-            state.online = false;
-            await keepTitleBehindLabel(plugin as never, SEEN);
-            await syncCommunityProjects(plugin as never).catch(() => undefined);
-            expect(book).not.toHaveProperty('publicLabel');
-            state.online = true;
-            const read = hide(plugin);
-            const resolved: Array<() => void> = [];
-            Object.assign((plugin.app as unknown as ReturnType<typeof bookDetailsVault>).metadataCache, { on: (_event: string, run: () => void) => { resolved.push(run); return {}; } });
-            vi.useFakeTimers();
-            try {
-                await syncCommunityProjects(plugin as never);
-                resolved.forEach(run => run());
-                await vi.advanceTimersByTimeAsync(5000);
-                expect(sent).toEqual([]);
-                read();
-                // Obsidian says it has read the notes: nobody asks for a sync.
-                resolved.forEach(run => run());
-                await vi.advanceTimersByTimeAsync(5000);
-            } finally {
-                vi.useRealTimers();
-            }
-            expect(sent).toEqual([{ title: 'The Title', rename_title: true, labelThen: undefined }]);
-            expect(hasTitleChange(plugin as never, book as never)).toBe(false);
-        });
-
         it.each([
             ['Title', (titles: Record<string, string | undefined>) => { titles['Books/One'] = 'A Private New Title'; }],
             ['label', (_titles: object, book: { publicLabel?: string }) => { book.publicLabel = 'Another Label'; }],
@@ -1285,47 +1243,6 @@ describe('Community Share activation client', () => {
             const title = titles['Books/One']!;
             await sendPublicTitle(plugin as never, 'book-1', title, { ...SEEN, label: kept, title });
             expect(book).not.toHaveProperty('publicLabel');
-        });
-
-        it('a waiting rename stored with a link by an earlier version goes as the words it shows', async () => {
-            const { plugin, book, titles, sent } = setup('The Label');
-            delete book.publicLabel;
-            titles['Books/One'] = '[[Private/Path|The Title]]';
-            requestTitleChange(plugin as never, book as never, '[[Private/Path|The Title]]');
-            const read = unread(plugin);
-            await syncCommunityProjects(plugin as never);
-            expect(sent).toEqual([]);
-            read();
-            await syncCommunityProjects(plugin as never);
-            expect(sent[0]).toMatchObject({ title: 'The Title', rename_title: true });
-        });
-
-        it.each([
-            ['goes once they are read', undefined, undefined, { title: 'New Books Name', rename_title: true }],
-            ['stays private when the book has a Title', 'The Title', undefined, { title: 'The Title', rename_title: false }],
-            ['never replaces a waiting rename to the Title', 'The Title', 'The Title', { title: 'The Title', rename_title: true }],
-        ])('a rename in Books before the notes are read %s', async (_what, title, waiting, expected) => {
-            const { plugin, book, titles, sent } = setup('Draft');
-            delete book.publicLabel;
-            titles['Books/One'] = title;
-            if (waiting) requestTitleChange(plugin as never, book as never, waiting);
-            const read = unread(plugin);
-            book.title = 'New Books Name';
-            requestBooksRename(plugin as never, book as never);
-            await syncCommunityProjects(plugin as never);
-            expect(sent).toEqual([]);
-            read();
-            await syncCommunityProjects(plugin as never);
-            expect(sent[0]).toMatchObject(expected);
-        });
-
-        it('a book whose notes are not read is left out, and the others go', async () => {
-            const { plugin, book } = setup('The Label');
-            Object.assign(plugin.settings, { books: [{ id: 'book-0', title: 'Private Working Name', sourceFolder: 'Books/On its way' }, book] });
-            await syncCommunityProjects(plugin as never);
-            const { body } = vi.mocked(obsidian.requestUrl).mock.calls.map(([request]) => request as { url: string; body: string }).find(request => request.url.endsWith('community-project-sync'))!;
-            expect(body).not.toContain('Private Working Name');
-            expect(JSON.parse(body).projects).toMatchObject([{ title: 'The Label', order_index: 1 }]);
         });
 
         it('Send keeps the label until Community has the Title', async () => {

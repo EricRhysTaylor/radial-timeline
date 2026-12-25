@@ -3,10 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('./communityShareClient', () => ({
     fetchCommunityMailbox: vi.fn(),
     syncCommunityProjects: vi.fn(),
-    timelineHeldNote: vi.fn(() => null)
+    heldBookNote: vi.fn(() => null)
 }));
 
-import { fetchCommunityMailbox, syncCommunityProjects, timelineHeldNote, type CommunityMailboxAnswer } from './communityShareClient';
+import { fetchCommunityMailbox, syncCommunityProjects, type CommunityMailboxAnswer } from './communityShareClient';
 import { buildDefaultCommunityShareSettings } from './communityShareSettings';
 import type { CommunityShareSettings } from '../types/settings';
 import {
@@ -292,21 +292,11 @@ describe('Community sync row', () => {
     });
 
     it('says why a book is left out, under when the list last synced', () => {
-        const held = 'Updates held until Obsidian finishes reading 2 Scene.';
+        const held = 'Choose a public name in Publish.';
         for (const state of [{ status: 'healthy', syncedAt: NOW - 5 * MIN }, { status: 'overdue', syncedAt: NOW - 9 * DAY }, { status: 'overdue', syncedAt: null }, { status: 'pending' }] as const) {
             const plain = communitySyncRow(state, NOW)!;
             expect(communitySyncRow({ ...state, held }, NOW)).toEqual({ ...plain, detail: held });
             expect(communitySyncNativeText({ ...state, held }, null, NOW)).toContain(`${plain.text} · ${held}`);
-        }
-    });
-
-    it('takes the reason from the first held book', () => {
-        const plugin = connectedPlugin({ books: [{ id: 'b1' }, { id: 'b2' }] });
-        vi.mocked(timelineHeldNote).mockImplementation((_plugin, book) => ((book as { id?: string }).id === 'b2' ? 'Held: b2' : null));
-        try {
-            expect(new CommunityMailbox(plugin as never).view()).toMatchObject({ sync: { held: 'Held: b2' } });
-        } finally {
-            vi.mocked(timelineHeldNote).mockImplementation(() => null);
         }
     });
 

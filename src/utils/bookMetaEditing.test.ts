@@ -81,6 +81,10 @@ describe('Use as Title changes only the Title', () => {
         expect(withBookTitle(wrap('Book:\n  title: >-\n    Old\n    name\n  author: A # me\n'), 'New Name')).toBe(wrap('Book:\n  title: New Name\n  author: A # me\n'));
     });
 
+    it('a Title over several lines that only looks like it has comments', () => {
+        expect(withBookTitle(wrap('Book:\n  title: |\n    # Old\n    # name\n  # who\n  author: A\n'), 'New Name')).toBe(wrap('Book:\n  title: New Name\n  # who\n  author: A\n'));
+    });
+
     it('adds the group when the note has no Book', () => {
         expect(withBookTitle(wrap('Class: BookMeta # mine\n'), 'New Name')).toBe(wrap('Class: BookMeta # mine\nBook:\n  title: New Name\n'));
     });
@@ -95,6 +99,7 @@ describe('Use as Title changes only the Title', () => {
 
     it.each([
         ['Book is plain text', 'Class: BookMeta\nBook: My book\n'],
+        ['a comment sits on a Title over several lines', 'Book:\n  title: >- # keep this\n    Old\n    name\n'],
         ['another property takes the Title from it', 'Book:\n  title: &name Old\nAlias: *name\n'],
     ])('writes nothing when %s', (_what, before) => {
         expect(() => withBookTitle(wrap(before), 'New Name')).toThrow();

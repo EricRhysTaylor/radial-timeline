@@ -1,4 +1,4 @@
-import { isMap, isScalar, parseDocument } from 'yaml';
+import { isMap, isScalar, Lexer, parseDocument } from 'yaml';
 import { applyFrontmatterEdits, frontmatterValues, insertFieldEdits, isBlankFrontmatterValue, readFrontmatterText, yamlScalar, type TextEdit } from './frontmatterText';
 import type { App, TFile } from 'obsidian';
 import { t } from '../i18n';
@@ -231,12 +231,17 @@ export function withBookTitle(content: string, title: string): string {
         }
     }
     const next = applyFrontmatterEdits(text, [edit]);
-    // Nothing but the Title may read differently.
+    // Nothing but the Title may read differently, and no comment may go with it (`title: >- # like this`).
     const before = frontmatterValues(text);
     const expected = { ...before, Book: { ...(isRecord(before.Book) ? before.Book : {}), title } };
     const after = readFrontmatterText(next);
-    if (!after || !sameValues(frontmatterValues(after), expected)) throw new Error(t('ui.timetable.timelineDropComplexProperty'));
+    if (!after || !sameValues(frontmatterValues(after), expected) || !sameValues(commentsIn(after.raw), commentsIn(text.raw))) throw new Error(t('ui.timetable.timelineDropComplexProperty'));
     return next;
+}
+
+/** The author's comments, in order. */
+function commentsIn(yaml: string): string[] {
+    return [...new Lexer().lex(yaml)].filter(token => token.startsWith('#'));
 }
 
 function sameValues(a: unknown, b: unknown): boolean {

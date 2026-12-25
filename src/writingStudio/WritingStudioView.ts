@@ -236,6 +236,7 @@ export class WritingStudioView extends ItemView {
             this.hovered = hovered;
             this.renderCaption();
         });
+        this.registerDomEvent(this.wheelHostEl, 'pointermove', () => this.wheel?.continueCrossing());
         this.registerDomEvent(this.wheelHostEl, 'pointerleave', () => {
             this.wheel?.previewScene(null);
             this.hovered = null;
@@ -388,6 +389,17 @@ export class WritingStudioView extends ItemView {
                 }
             });
             observer.observe(this.contentEl);
+            // The wheel follows panel height as well as width. Observe its
+            // actual CSS size, including when a folded navigator reopens.
+            const wheelObserver = new win.ResizeObserver(entries => {
+                const width = entries[0]?.contentRect.width;
+                if (width && this.wheel?.resize(width) && this.hovered !== null) {
+                    this.hovered = null;
+                    this.renderCaption();
+                }
+            });
+            wheelObserver.observe(this.wheelHostEl);
+            this.register(() => wheelObserver.disconnect());
             const contentsObserver = new win.ResizeObserver(() => this.keepCurrentInContents());
             contentsObserver.observe(this.contentsEl);
             this.register(() => contentsObserver.disconnect());
@@ -477,7 +489,7 @@ export class WritingStudioView extends ItemView {
         this.paintSceneColor();
 
         this.wheelHostEl.empty();
-        this.wheel = buildStudioWheel(this.contentEl.ownerDocument, book, colorFor);
+        this.wheel = buildStudioWheel(this.contentEl.ownerDocument, book, colorFor, this.wheelHostEl.getBoundingClientRect().width || 275);
         this.wheel.svg.setAttribute('role', 'img');
         setAccessibleLabel(this.wheel.svg, t('ui.writingStudio.wheelLabel', { book: this.bookTitle }));
         this.wheelHostEl.appendChild(this.wheel.svg);

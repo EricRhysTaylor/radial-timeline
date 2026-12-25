@@ -90,19 +90,12 @@
 
 .ert-studio-wedge {
   stroke: var(--background-primary);
-  stroke-width: 0.6;
+  stroke-width: var(--ert-studio-divider, 0.6);
 }
 
 .ert-studio-edge {
-  display: none;
-}
-
-@container studio-wheel (width < 210px) {
-  .ert-studio-edge {
-    display: inline;
-    fill: transparent;
-    cursor: pointer;
-  }
+  fill: transparent;
+  cursor: pointer;
 }
 
 .ert-studio-underlay {
@@ -111,12 +104,12 @@
 }
 
 .ert-studio-ring--all .ert-studio-underlay {
-  fill: color-mix(in srgb, var(--text-normal) 30%, var(--background-primary));
+  fill: color-mix(in srgb, var(--text-normal) var(--ert-studio-outer-tone, 30%), var(--background-primary));
 }
 
-/* Only the band paints at rest. Retain individual scene hit areas. */
-.ert-studio-wedge.ert-studio-dense {
-  stroke: none;
+/* Shared paint avoids hairline seams. Keep the individual hit targets
+   and taper their dividers independently of hover expansion. */
+.ert-studio-merged .ert-studio-wedge {
   fill: transparent;
 }
 

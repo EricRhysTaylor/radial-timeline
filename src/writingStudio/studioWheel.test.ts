@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TimelineItem } from '../types';
 import { buildStudioBook } from './studioModel';
-import { chapterSpan, studioDenseBand, studioWindow, wheelAngles, wheelPaddingRings, wheelSubplotOrder, wheelVoidRuns } from './studioWheel';
+import { chapterSpan, studioDenseBand, studioDensity, studioWindow, wheelAngles, wheelPaddingRings, wheelSubplotOrder } from './studioWheel';
 
 function scene(path: string, title: string, actNumber: number, subplot: string): TimelineItem {
     return { itemType: 'Scene', path, title, date: '', actNumber, subplot, rawFrontmatter: {} };
@@ -111,9 +111,34 @@ describe('Writing Studio wheel', () => {
         expect(studioWindow([123, 152], 0, angles, act).map(s => s.index)).toEqual([123, 152]);
     });
 
-    it('merges a subplot ring\'s empty scenes into one void cell per run, split at acts', () => {
-        expect(wheelVoidRuns(book, 'Smugglers')).toEqual([{ first: 0, last: 1 }, { first: 3, last: 4 }]);
-        expect(wheelVoidRuns(book, 'Main Plot')).toEqual([{ first: 2, last: 2 }, { first: 5, last: 5 }]);
+    it('adapts hover to the rendered arc width of each act', () => {
+        const density = (scenes: number, diameter: number) =>
+            studioDensity(2 * Math.PI / 3 / scenes, 83.5, 83.5, diameter);
+        expect(density(20, 275).expand).toBe(false);
+        expect(density(20, 110).expand).toBe(true);
+        expect(density(50, 275).expand).toBe(true);
+        expect([30, 120, 30].map(n => density(n, 275).expand)).toEqual([false, true, false]);
+        expect([30, 120, 30].map(n => density(n, 110).expand)).toEqual([true, true, true]);
+        expect(density(50, 275).stroke).toBeGreaterThan(0);
+        expect(density(50, 275).stroke).toBeLessThan(density(20, 275).stroke);
+        expect(density(50, 110).stroke).toBe(0);
+        expect(density(72, 275).stroke - density(73, 275).stroke).toBeLessThan(0.03);
+    });
+
+    it('thins borders and shares narrow gaps progressively toward the hub', () => {
+        const pitches = [60, 150, 216, 219, 300, 600, 1000].map(n =>
+            studioDensity(2 * Math.PI / n, 83.5, 31, 275));
+        for (let i = 1; i < pitches.length; i++) {
+            expect(pitches[i].stroke).toBeLessThanOrEqual(pitches[i - 1].stroke);
+            expect(pitches[i].join).toBeGreaterThanOrEqual(pitches[i - 1].join);
+        }
+        const step = 2 * Math.PI / 150;
+        const outer = studioDensity(step, 83.5, 83.5, 275);
+        const inner = studioDensity(step, 83.5, 31, 275);
+        expect(inner.join).toBeGreaterThan(outer.join);
+        expect(inner.stroke).toBeLessThan(outer.stroke);
+        expect(inner.slot).toBeGreaterThan(outer.slot);
+        expect(studioDensity(step, 83.5, 83.5, 110).slot).toBeGreaterThan(outer.slot);
     });
 
     it('never draws fewer than three rings: All Scenes, then subplots or empty rings', () => {

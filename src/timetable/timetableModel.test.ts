@@ -234,6 +234,14 @@ describe('Chronologue order by the real moment', () => {
         expect(days(book(noHome))).toEqual([8, 9]);
     });
 
+    it('gives each day heading its first row\'s own moment, in the hour the clocks repeat', () => {
+        // 8:30 AM in Rome is the second 1:30 AM of that night in Chicago.
+        const second = entry('1 Late Call', { When: '2025-11-02 08:30', [TIME_ZONE_KEY]: 'Europe/Rome' });
+        expect(second.when!.getHours()).toBe(1);
+        const [heading] = withDayDividers([second]);
+        expect(heading).toMatchObject({ type: 'day', moment: Date.UTC(2025, 10, 2, 7, 30) });
+    });
+
     // Eric, 2026-12-14: "Only forward". No day appears twice.
     it('opens a divider only when the day moves forward, so Night Train (6 PM Monday) stays under Tuesday after The Villa', () => {
         const noHome: BookHomeClock = { text: undefined, zone: homeZoneOf(undefined), worlds: [mars] };

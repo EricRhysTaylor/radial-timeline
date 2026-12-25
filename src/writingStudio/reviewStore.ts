@@ -1,7 +1,7 @@
 import { App, Notice, TFile } from 'obsidian';
 import { t } from '../i18n';
 import { systemFolderPath } from '../utils/systemFolder';
-import { readReviewBook, type ReviewBook, type ReviewMark, type ReviewPass, type StudioBridge, type StudioItem } from './reviewModel';
+import { readReviewBook, type Passage, type ReviewBook, type ReviewMark, type ReviewPass, type StudioBridge, type StudioItem } from './reviewModel';
 
 export const label = (key: string, vars?: Record<string, string | number>) => t('ui.studioReview.' + key, vars);
 
@@ -12,6 +12,22 @@ export function editorialist(app: App): StudioBridge | undefined {
 
 export function report(error: unknown): void {
     new Notice(error instanceof Error ? error.message : label('failed'));
+}
+
+/**
+ * What a receipt is for: every field StudioReview.item() sends, and the passage
+ * the note sits on. The type makes a new StudioItem field a compile error here.
+ * `id` finds the mark. `path` is not compared: the scene is its sceneId, and
+ * renaming the scene's note changes only the path.
+ */
+const SENT_FIELDS = {
+    sceneId: true, kind: true, note: true, replacement: true, tags: true,
+    quote: true, sourceQuote: true, prefix: true, suffix: true,
+} satisfies Record<Exclude<keyof StudioItem, 'id' | 'path'> | keyof Passage | 'sourceQuote', true>;
+
+function isAsSent(mark: ReviewMark, sent: ReviewMark): boolean {
+    return (Object.keys(SENT_FIELDS) as Array<keyof typeof SENT_FIELDS>)
+        .every(field => JSON.stringify(mark[field]) === JSON.stringify(sent[field]));
 }
 
 export class ReviewConflict extends Error {
@@ -26,8 +42,13 @@ export class ReviewStore {
     private raw: string | null = null;
     private data?: ReviewBook;
     private busy = false;
+    /** Settles when the read or write under way ends. */
+    private idle: Promise<void> = Promise.resolve();
+    private endIdle = () => {};
     /** The pass this window made up before any file existed; another window may have written the file first. */
     private unsavedPass?: string;
+    /** Receipts Editorialist gave that are not in the file yet. Every read shows them, and the next write saves them. */
+    private unsavedReceipts: Array<{ owner: string; receipt: NonNullable<ReviewMark['receipt']>; sent: StudioItem[]; marks: ReviewMark[] }> = [];
     readonly path: string;
     /** Called after the store reread the file because another window or Sync changed it. */
     onReload?: () => void;
@@ -38,6 +59,15 @@ export class ReviewStore {
     get book() { return this.data; }
     get pass() { return this.data?.passes.find(pass => pass.id === this.data?.current); }
     get locked() { return this.busy; }
+
+    private lock() {
+        this.busy = true;
+        this.idle = new Promise(resolve => { this.endIdle = resolve; });
+    }
+    private unlock() {
+        this.busy = false;
+        this.endIdle();
+    }
 
     async load(): Promise<void> {
         const file = this.app.vault.getFileByPath(this.path);
@@ -54,12 +84,13 @@ export class ReviewStore {
     /** Read the file when Studio opens, holding the lock so a background reread cannot land in between. */
     async open(): Promise<void> {
         if (this.busy) throw new Error(label('busy'));
-        this.busy = true;
-        try { await this.load(); } finally { this.busy = false; }
+        this.lock();
+        try { await this.load(); } finally { this.unlock(); }
     }
 
     private apply(raw: string) {
         this.data = readReviewBook(raw, this.id);
+        this.applyReceipts(this.data);
         this.raw = raw;
     }
 
@@ -68,12 +99,12 @@ export class ReviewStore {
         if (this.busy) return false;
         const file = this.app.vault.getFileByPath(this.path);
         if (!file) return false;
-        this.busy = true;
+        this.lock();
         let changed = false;
         try {
             const raw = await this.app.vault.read(file);
             if (raw !== this.raw) { this.apply(raw); changed = true; }
-        } finally { this.busy = false; }
+        } finally { this.unlock(); }
         if (changed) this.onReload?.();
         return changed;
     }
@@ -85,33 +116,56 @@ export class ReviewStore {
     }
 
     /**
-     * Record that Editorialist received these marks. A refused write is read again
-     * and retried once, because leaving the receipt unset would offer the marks again.
-     * Only a mark that still has no receipt and still says what was sent is linked.
+     * Record that Editorialist received these marks. The receipt shows at once and
+     * waits its turn behind a read or write under way. A refused write is read again
+     * and retried once. If the write fails, the receipt is kept and the next write
+     * saves it, because leaving it unset would offer the marks again.
+     * `marks` are the marks as they were when sent. Only a mark that still has no
+     * receipt and is still that same mark is linked.
      * Returns how many marks were linked.
      */
-    async linkReceipts(owner: string, receipt: NonNullable<ReviewMark['receipt']>, sent: StudioItem[]): Promise<number> {
-        let linked = 0;
-        const edit = (_: ReviewPass, book: ReviewBook) => {
-            linked = 0;
-            const pass = book.passes.find(p => p.id === owner);
+    async linkReceipts(owner: string, receipt: NonNullable<ReviewMark['receipt']>, sent: StudioItem[], marks: ReviewMark[]): Promise<number> {
+        const waiting = { owner, receipt, sent, marks };
+        this.unsavedReceipts.push(waiting);
+        if (this.data) this.applyReceipts(this.data);
+        const ownPass = (book?: ReviewBook) => {
+            const pass = book?.passes.find(p => p.id === owner);
             if (!pass) throw new Error(label('passGone'));
-            for (const m of pass.marks) {
-                const item = sent.find(s => s.id === m.id);
-                // The sent quote may be the scene's Markdown for the same words, so the
-                // note and the proposed wording are what show another window's edit.
-                if (!item || m.receipt || m.note !== item.note || (m.replacement ?? '') !== (item.replacement ?? '')) continue;
-                m.receipt = receipt;
-                if (item.quote !== m.quote) m.sourceQuote = item.quote;
-                linked++;
-            }
+            return pass;
         };
-        try { await this.change(edit); }
-        catch (error) {
-            if (!(error instanceof ReviewConflict)) throw error;
-            await this.change(edit);
+        let retried = false;
+        for (;;) {
+            while (this.busy) await this.idle;
+            // Another write may have saved it meanwhile: each one saves every waiting receipt.
+            if (!this.unsavedReceipts.includes(waiting)) break;
+            try { await this.change((_, book) => { ownPass(book); }); }
+            catch (error) {
+                if (retried || !(error instanceof ReviewConflict)) throw error;
+                retried = true;
+            }
         }
-        return linked;
+        return ownPass(this.data).marks.filter(m => sent.some(s => s.id === m.id)
+            && m.receipt?.type === receipt.type && m.receipt.key === receipt.key).length;
+    }
+
+    /** Linked marks are new objects: an open edit dialog compares against the one it was opened on. */
+    private link(pass: ReviewPass, receipt: NonNullable<ReviewMark['receipt']>, sent: StudioItem[], marks: ReviewMark[]) {
+        pass.marks = pass.marks.map(m => {
+            const item = sent.find(s => s.id === m.id);
+            // The sent quote may be the scene's Markdown for the same words, so another
+            // window's edit or move shows against the mark, not against the item.
+            const before = marks.find(s => s.id === m.id);
+            if (!item || !before || m.receipt || !isAsSent(m, before)) return m;
+            return { ...m, receipt, ...(item.quote !== m.quote && { sourceQuote: item.quote }) };
+        });
+    }
+
+    /** Put the receipts still waiting for a write on their marks. */
+    private applyReceipts(book: ReviewBook) {
+        for (const { owner, receipt, sent, marks } of this.unsavedReceipts) {
+            const pass = book.passes.find(p => p.id === owner);
+            if (pass) this.link(pass, receipt, sent, marks);
+        }
     }
 
     async setFinished(owner: string, finished: boolean) {
@@ -128,8 +182,8 @@ export class ReviewStore {
         // even when another window wrote the file first.
         const firstSave = !baseline && (this.raw === null || owner === this.unsavedPass);
         if (retry) {
-            this.busy = true;
-            try { await this.load(); } finally { this.busy = false; }
+            this.lock();
+            try { await this.load(); } finally { this.unlock(); }
         }
         await this.change((current, book) => {
             const pass = book.passes.find(p => p.id === owner) ?? (firstSave ? current : undefined);
@@ -145,17 +199,18 @@ export class ReviewStore {
                 pass.marks.push(next);
             } else if (i < 0) pass.marks.push(next);
             else pass.marks[i] = next;
-            book.current = pass.id;
         });
     }
 
     async change(edit: (pass: ReviewPass, book: ReviewBook) => void): Promise<void> {
         if (!this.data || this.busy) throw new Error(label('busy'));
-        this.busy = true;
+        this.lock();
         let reloaded = false;
         try {
             // The text this edit is based on, taken with the data in one step.
             const base = this.raw;
+            // `this.data` carries these; one that arrives during the write waits for the next.
+            const saving = new Set(this.unsavedReceipts);
             const next = readReviewBook(JSON.stringify(this.data), this.id);
             const pass = next.passes.find(p => p.id === next.current);
             if (!pass) throw new Error(label('failed'));
@@ -175,11 +230,13 @@ export class ReviewStore {
             } else throw new ReviewConflict();
             this.raw = content;
             this.data = next;
+            this.unsavedReceipts = this.unsavedReceipts.filter(r => !saving.has(r));
+            this.applyReceipts(next);
         } catch (error) {
             if (error instanceof ReviewConflict) reloaded = await this.reread();
             throw error;
         } finally {
-            this.busy = false;
+            this.unlock();
             if (reloaded) this.onReload?.();
         }
     }

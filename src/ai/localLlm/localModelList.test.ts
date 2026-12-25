@@ -70,6 +70,26 @@ describe('the bundled local-models.json', () => {
     });
 });
 
+describe('the list Eric approved on 2026-12-24', () => {
+    const ranked = (tierGB: number) => getLocalModelList().models
+        .flatMap(entry => entry.recommendedFor.filter(pick => pick.tierGB === tierGB).map(pick => ({ id: entry.id, rank: pick.rank })))
+        .sort((a, b) => a.rank - b.rank)
+        .map(({ id }) => id);
+
+    it('ranks the 32, 64 and 512 GB models', () => {
+        expect(ranked(32)).toEqual(['gemma-4-26b-a4b', 'qwen3.8-27b', 'inkling-2-mini', 'gpt-oss-20b']);
+        expect(ranked(64)).toEqual(['gemma-4-31b', 'qwen3.8-27b', 'muse-glimmer-1.5-30b', 'qwen3-next-80b-a3b', 'qwen4-35b-a3b', 'inkling-2-mini']);
+        expect(ranked(512)).toEqual(['glm-5.3', 'inkling-2-small', 'deepseek-v4.1-flash']);
+    });
+
+    it('knows the new models by their download names, and not an older Muse Glimmer', () => {
+        expect(matchLocalModel('inkling-2-mini:26b-a5b')?.id).toBe('inkling-2-mini');
+        expect(matchLocalModel('muse-glimmer-1.5:30b')?.id).toBe('muse-glimmer-1.5-30b');
+        expect(matchLocalModel('muse-glimmer:30b')).toBeNull();
+        expect(matchLocalModel('deepseek-ai/DeepSeek-V4.1-Flash-1214')?.id).toBe('deepseek-v4.1-flash');
+    });
+});
+
 describe('parseLocalModelFile', () => {
     it('refuses a file with another schema stamp', () => {
         const file = clone();

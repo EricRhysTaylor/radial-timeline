@@ -123,6 +123,8 @@ export function computeCacheableValues(
     plugin: PluginRendererFacade,
     scenes: TimelineItem[],
     options: {
+        /** The mode of the timeline the values are for. */
+        viewMode: string;
         runtimeView?: boolean;
         compressedAngleAt?: (time: number) => number;
         /** The own colors of the books these scenes come from (see renderer/utils/subplotColors). */
@@ -131,11 +133,11 @@ export function computeCacheableValues(
 ): PrecomputedRenderValues {
     const stopPrecompute = startPerfSegment(plugin, 'timeline.precompute');
 
-    const currentMode = plugin.settings.currentMode || 'narrative';
+    const currentMode = options.viewMode;
     const isChronologueMode = currentMode === 'chronologue';
     const isSagaScope = getTimelineScope(plugin.settings) === 'saga';
     const segmentCount = getTimelineSegmentCount(plugin.settings);
-    const sortByWhen = usesWhenOrdering(plugin.settings);
+    const sortByWhen = usesWhenOrdering(currentMode, plugin.settings);
     const forceChronological = isChronologueMode;
 
     const hasBackdrops = scenes.some(scene => scene.itemType === 'Backdrop');
@@ -171,7 +173,7 @@ export function computeCacheableValues(
     }
     const backdropLaneCount = backdropLayout?.laneCount ?? 0;
 
-    const shouldShowBeats = shouldRenderStoryBeats(plugin);
+    const shouldShowBeats = shouldRenderStoryBeats(currentMode, plugin);
     const allScenesPlotNotes = shouldShowBeats ? scenes.filter(s => isBeatNote(s)) : [];
     const totalPlotNotes = allScenesPlotNotes.length;
     const plotIndexByKey = new Map<string, number>();
@@ -315,7 +317,7 @@ export function computeCacheableValues(
     }
 
     // Chosen in the order the wheel presents the book, which breaks ties.
-    const characterLanes = characterLanesActive(plugin.settings)
+    const characterLanes = characterLanesActive(currentMode, plugin.settings)
         ? chooseLaneCharacters(sortScenes(laneScenes(scenes), sortByWhen, forceChronological, scenes)
             .map(scene => readSceneCharacters(scene, plugin.settings)))
         : [];

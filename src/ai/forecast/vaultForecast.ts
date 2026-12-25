@@ -13,6 +13,7 @@ import type RadialTimelinePlugin from '../../main';
 import type { AIProviderId, RTCorpusTokenBreakdown } from '../types';
 import type { InquiryCurrentCorpusContext } from '../../inquiry/types';
 import type { TokenEstimateMethod } from '../tokens/inputTokenEstimate';
+import { redactSensitiveValue } from '../credentials/redactSensitive';
 import { estimateTokensFromChars, tokenEstimateFromMethod, type TokenEstimate } from '../estimates';
 import { buildInquiryPromptParts, INQUIRY_ROLE_TEMPLATE_GUARDRAIL } from '../../inquiry/promptScaffold';
 import { INQUIRY_CANONICAL_ESTIMATE_QUESTION } from '../../inquiry/constants';
@@ -127,6 +128,8 @@ export async function forecastVaultFeatures(params: {
             inquiryExecutionEstimate = null;
             if (isInquiryCorpusSetupError(error)) {
                 inquiryError = error;
+            } else {
+                console.warn('[Radial Timeline] Could not estimate the Inquiry request.', redactSensitiveValue(error instanceof Error ? error.message : String(error)));
             }
         }
     }
@@ -142,7 +145,9 @@ export async function forecastVaultFeatures(params: {
               metadataCache: app.metadataCache,
               frontmatterMappings
           }).catch((error: unknown) => {
-              if (!inquiryError && isInquiryCorpusSetupError(error)) {
+              if (!isInquiryCorpusSetupError(error)) {
+                  console.warn('[Radial Timeline] Could not count the Inquiry corpus.', redactSensitiveValue(error instanceof Error ? error.message : String(error)));
+              } else if (!inquiryError) {
                   inquiryError = error;
               }
               return corpus.corpus;

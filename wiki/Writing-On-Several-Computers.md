@@ -43,7 +43,7 @@ If the new settings can't be loaded, you see this instead:
 
 Reload Obsidian before you change anything else.
 
-If you change settings on both computers at the same moment, Sync decides which change is kept. Writing on one computer at a time avoids this.
+If you change one setting on each computer before Sync catches up, both changes are kept. If you change the same setting on both, the change that arrives through Sync is kept. Radial Timeline first saves a copy of this computer's settings. To go back to it, choose it in **Settings → Advanced → Restore settings**. See [Backups](Backups).
 
 ## Community On Each Computer
 
@@ -88,3 +88,14 @@ Once Sync has caught up on that computer, its next update goes through as usual.
 ## Keep Your Own Backups
 
 Sync is not a backup. A mistake on one computer travels to the others. See [Backups](Backups) for what to back up.
+
+## What travels with your settings
+
+When you sync plugin settings, these details can reach your other devices.
+
+- A random label identifies each computer and the number of its last save. Even if you use one computer, Radial Timeline keeps that count. Each computer also remembers its own label and count locally.
+- Pulse remembers the dates and model names it uses in scene properties. It keeps each distinct stamp as written, including stamps it recognizes when you flag a scene or run Purge. This list has no automatic expiry. An older copy of your settings may lack a stamp, so Pulse may leave an old date in a scene.
+- During a writing session, the time of the last words counted helps Radial Timeline compare copies of the session. This includes typing in notes outside a scene while the session is running.
+- A setting records whether the Large text notice has already appeared or was unnecessary.
+
+A request to change your public book description stays on the computer where you made it. That computer keeps the pending description and a reference for the edit until it is sent or found to be out of date.

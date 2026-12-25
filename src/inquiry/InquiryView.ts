@@ -413,6 +413,8 @@ const HUD_OFFSET_X = 44;
 const HUD_OFFSET_Y = 50;
 const GUIDED_COUNTDOWN_MS = 8000;
 
+type CorpusEntryLists = Map<string, { entries: CorpusManifestEntry[]; resolvedRoots: string[] }>;
+
 export class InquiryView extends ItemView {
     static readonly viewType = INQUIRY_VIEW_TYPE;
 
@@ -489,7 +491,9 @@ export class InquiryView extends ItemView {
     // view instance can be reopened after onClose without leaking.
     private viewDisposables = new DisposableRegistry();
     /** Set only while the briefing bar lists the current briefs; see getCurrentBriefSequence. */
-    private corpusEntryMemo: Map<string, { entries: CorpusManifestEntry[]; resolvedRoots: string[] }> | null = null;
+    private corpusEntryMemo: CorpusEntryLists | null = null;
+    /** The notes behind the current drawing, for a resize to use again. Null once a note changes. */
+    private drawnCorpus: { lists: CorpusEntryLists; wordCounts?: number[] } | null = null;
     private readonly briefingPurgeScanner = new InquiryBriefingPurgeScanner({
         getScenes: () => this.corpus?.scenes ?? [], // SAFE: corpus not loaded yet — purge scanner sees no scenes
         getScope: () => this.state.scope,
@@ -782,6 +786,15 @@ export class InquiryView extends ItemView {
         return 'ri-logo';
     }
 
+    onload(): void {
+        super.onload();
+        // A resize draws from the notes read last, so an edited note makes the next one read again.
+        const forgetDrawnCorpus = (): void => { this.drawnCorpus = null; };
+        this.registerEvent(this.app.metadataCache.on('changed', forgetDrawnCorpus));
+        this.registerEvent(this.app.vault.on('delete', forgetDrawnCorpus));
+        this.registerEvent(this.app.vault.on('rename', forgetDrawnCorpus));
+    }
+
     async onOpen(): Promise<void> {
         let ok = false;
         try {
@@ -936,7 +949,7 @@ export class InquiryView extends ItemView {
         const fits = size?.width === this.paneSize.width && size?.height === this.paneSize.height;
         if (!size || (fits && !this.drawnWhileHidden)) return;
         this.hideSceneDossier(true);
-        this.renderMinimapTicks();
+        this.drawMinimapAndCorpus();
         this.updateFindingsIndicators();
         this.positionGuidedPanel();
     }
@@ -2453,14 +2466,15 @@ export class InquiryView extends ItemView {
 
     /**
      * Runs work that reads the same notes many times, listing the vault once per
-     * kind of question. The list lives only for this call, so it can't go stale.
+     * kind of question. The lists live only for this call unless the caller keeps them.
      */
-    private withCorpusListedOnce(work: () => void): void {
-        this.corpusEntryMemo = new Map();
+    private withCorpusListedOnce(work: () => void, lists: CorpusEntryLists = new Map()): void {
+        const outer = this.corpusEntryMemo;
+        this.corpusEntryMemo = lists;
         try {
             work();
         } finally {
-            this.corpusEntryMemo = null;
+            this.corpusEntryMemo = outer;
         }
     }
 
@@ -3776,6 +3790,12 @@ export class InquiryView extends ItemView {
         if (!items.length) return;
         const thresholds = this.getCorpusThresholds();
         const emptyMax = thresholds.emptyMax;
+        const drawn = this.drawnCorpus;
+        if (drawn?.wordCounts) {
+            this.minimap.applyEmptyStates(drawn.wordCounts, emptyMax);
+            this.updateMinimapTargetStates(this.state.activeResult);
+            return;
+        }
         const markdownFiles = this.app.vault.getMarkdownFiles();
         const sceneFiles = markdownFiles.filter(file => this.isSceneFile(file));
         const scenePathsByRoot = new Map<string, string[]>();
@@ -3818,6 +3838,7 @@ export class InquiryView extends ItemView {
         }));
 
         if (!this.minimap.isCurrentEmptyUpdate(updateId)) return;
+        if (drawn) drawn.wordCounts = wordCounts;
 
         const emptySceneItems = items.filter((item, index) => (
             !!item.sceneId
@@ -3832,14 +3853,29 @@ export class InquiryView extends ItemView {
         }
     }
 
+    /** Reads the notes again, then draws. */
     private renderMinimapTicks(): void {
+        this.drawnCorpus = null;
+        this.drawMinimapAndCorpus();
+    }
+
+    /** Draws from the notes already read, which is all that a new pane size needs. */
+    private drawMinimapAndCorpus(): void {
+        const readNotes = !this.drawnCorpus;
+        this.drawnCorpus ??= { lists: new Map() };
+        this.withCorpusListedOnce(() => {
+            if (readNotes) this.ccGroups = this.buildCorpusCcGroups();
+            this.layOutMinimapAndCorpus();
+        }, this.drawnCorpus.lists);
+    }
+
+    private layOutMinimapAndCorpus(): void {
         const items = this.getCurrentItems();
         const scope = this.getCorpusCcScopeLabel();
         if (this.minimapPageScope !== scope) {
             this.minimapPageScope = scope;
             this.minimapFirstIndex = 0;
         }
-        this.ccGroups = this.buildCorpusCcGroups();
         this.updatePaneLayout(items.length);
         const region = this.paneLayout.minimap;
         const pageSize = getMinimapPageSize(region);
@@ -9055,7 +9091,9 @@ export class InquiryView extends ItemView {
 
         const best = solve(0, maxLines);
         textEl.textContent = '';
-        return best.lines.length ? best.lines : [words.join(' ')];
+        if (Number.isFinite(best.cost)) return best.lines;
+        // With a line limit, no lines tells the caller to shorten the text instead.
+        return options?.maxLines ? [] : [words.join(' ')];
     }
 
     private setPositionedDossierTextBlock(

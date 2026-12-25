@@ -31,7 +31,7 @@ function makeView() {
         hideSceneDossier: () => undefined,
         updateFindingsIndicators: () => undefined,
         positionGuidedPanel: () => undefined,
-        renderMinimapTicks: drawAgain,
+        drawMinimapAndCorpus: drawAgain,
         syncHistoryRowLabel: () => undefined,
         getPreviewPayloadRows: () => [],
         updatePreviewShimmerLayout: () => undefined,

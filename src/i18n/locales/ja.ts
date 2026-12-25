@@ -7228,7 +7228,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             migrationCompleteNotice: '移行が完了しました。アラートを閉じました。',
             resetModalBadge: 'シーンプロパティ',
             resetModalTitle: '高度なプロパティをリセット',
-            resetModalSubtitle: 'リセットすると、名前を変更したものやカスタムの高度なプロパティが削除され、ホバーアイコンがクリアされ、組み込みの高度なプロパティが復元されます。',
             resetModalWarning: 'この操作は元に戻せません。',
             resetButton: 'デフォルトにリセット',
         },

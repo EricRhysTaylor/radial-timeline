@@ -7234,7 +7234,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "migrationCompleteNotice": "การย้ายถิ่นเสร็จสมบูรณ์ การแจ้งเตือนถูกยกเลิก",
             "resetModalBadge": "คุณสมบัติของฉาก",
             "resetModalTitle": "รีเซ็ตคุณสมบัติขั้นสูง",
-            "resetModalSubtitle": "การรีเซ็ตจะลบคุณสมบัติขั้นสูงที่เปลี่ยนชื่อและกำหนดเอง ล้างไอคอนโฮเวอร์ และกู้คืนคุณสมบัติขั้นสูงในตัว",
             "resetModalWarning": "นี้ไม่สามารถยกเลิกได้",
             "resetButton": "รีเซ็ตเป็นค่าเริ่มต้น"
         },

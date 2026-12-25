@@ -7234,7 +7234,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "migrationCompleteNotice": "Migration terminée. Alerte rejetée.",
             "resetModalBadge": "Propriétés de la scène",
             "resetModalTitle": "Réinitialiser les propriétés avancées",
-            "resetModalSubtitle": "La réinitialisation supprimera les propriétés avancées renommées et personnalisées, efface les icônes de survol et restaure les propriétés avancées intégrées.",
             "resetModalWarning": "Cela ne peut pas être annulé.",
             "resetButton": "Réinitialiser aux valeurs par défaut"
         },

@@ -7234,7 +7234,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "migrationCompleteNotice": "Di chuyển hoàn tất. cảnh báo bị loại bỏ.",
             "resetModalBadge": "Thuộc tính cảnh",
             "resetModalTitle": "Đặt lại các thuộc tính nâng cao",
-            "resetModalSubtitle": "Đặt lại sẽ loại bỏ các thuộc tính nâng cao đã được đổi tên và tùy chỉnh, xóa các biểu tượng di chuột và khôi phục các thuộc tính nâng cao được tích hợp sẵn.",
             "resetModalWarning": "điều này không thể được hoàn tác.",
             "resetButton": "Đặt lại về mặc định"
         },

@@ -7227,7 +7227,6 @@ export const de: DeepPartial<TranslationKeys> = {
             migrationCompleteNotice: 'Migration abgeschlossen. Hinweis geschlossen.',
             resetModalBadge: 'SZENENEIGENSCHAFTEN',
             resetModalTitle: 'Erweiterte Eigenschaften zurücksetzen',
-            resetModalSubtitle: 'Beim Zurücksetzen werden umbenannte und eigene erweiterte Eigenschaften entfernt, Hover-Symbole gelöscht und die integrierten erweiterten Eigenschaften wiederhergestellt.',
             resetModalWarning: 'Dies kann nicht rückgängig gemacht werden.',
             resetButton: 'Auf Standard zurücksetzen',
         },

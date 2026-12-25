@@ -8092,7 +8092,7 @@ export const en = {
             migrationCompleteNotice: 'Migration complete. Alert dismissed.',
             resetModalBadge: 'SCENE PROPERTIES',
             resetModalTitle: 'Reset advanced properties',
-            resetModalSubtitle: 'Resetting will remove renamed and custom advanced properties, clear hover icons, and restore the built-in advanced properties.',
+            resetModalSubtitle: 'Resetting will remove renamed and custom advanced properties and their hover icons, and restore the built-in advanced properties. Chapter keeps its hover choice.',
             resetModalWarning: 'This cannot be undone.',
             resetButton: 'Reset to default',
         },

@@ -316,6 +316,7 @@ export class SceneInteractionManager {
         // Trace the final geometry even when the title already fits.
         if (inLens) {
             this.openLensAt(group);
+            this.scheduleLens(group);
         } else if (this.isExpansionOn()) {
             const sceneTitle = group.querySelector('.rt-scene-title');
             if (sceneTitle) {
@@ -381,7 +382,7 @@ export class SceneInteractionManager {
             return;
         }
         // While sweeping, wait for a pause before magnifying another scene.
-        if (this.currentGroup && this.lensTimer !== null) this.scheduleLens(this.currentGroup);
+        if (this.currentGroup && (this.lensTimer !== null || this.lenses.size)) this.scheduleLens(this.currentGroup);
         if (this.rafId !== null) return;
 
         const win = this.svg.ownerDocument.defaultView;
@@ -840,7 +841,14 @@ export class SceneInteractionManager {
             if (this.currentGroup !== group || !this.isExpansionOn()) return;
             // A slow frame held this timer up, and pointer moves may be waiting behind it.
             if (win.performance.now() - armed > LENS_DELAY_MS * 1.3) this.scheduleLens(group);
-            else {
+            else if (this.lenses.size) {
+                // Only a real pause starts a new sweep from the visible titles.
+                // Keep the boundary fixed through motion, including slow frames.
+                for (const lens of this.lenses.values()) {
+                    const { slices } = lens;
+                    lens.bounds = { startAngle: slices[0].startAngle, endAngle: slices[slices.length - 1].endAngle };
+                }
+            } else {
                 this.openLensAt(group);
                 this.showHoverOutline(group);
             }
@@ -1048,6 +1056,7 @@ export class SceneInteractionManager {
         this.shade?.clearBadgeOverlap();
         this.clearPointerAnchor();
         if (!this.lenses.size) return;
+        this.cancelLensTimer();
         for (const [stretch, lens] of this.lenses) {
             lens.covered.forEach(i => this.restoreLensMember(stretch.groups[i]));
         }

@@ -7,6 +7,7 @@ import { Component, type TFile } from 'obsidian';
 import { en } from '../i18n/locales/en';
 import { RadialTimelineView } from './TimeLineView';
 import { SceneHoverShade } from './interactions/SceneHoverShade';
+import { openLens } from './interactions/SceneLens';
 import { SceneInteractionManager } from './interactions/SceneInteractionManager';
 import type { LegendSection } from './interactions/LegendPanel';
 import type RadialTimelinePlugin from '../main';
@@ -348,6 +349,43 @@ it('only measures the Chronologue rim on a live shade change, never on teardown'
         view.unload();
         create.mockRestore();
     }
+});
+
+it.each(['sweep', 'pause', 'late timer'])('uses only a real pause to reset the sweep boundary (%s)', motion => {
+    const items = Array.from({ length: 1000 }, (_, i) => ({
+        startAngle: i * Math.PI / 500, endAngle: (i + 1) * Math.PI / 500,
+    }));
+    const groups = items.map(() => ({ contains: () => true }));
+    const stretch = { items, groups };
+    let angle = items[115].startAngle + Math.PI / 1000;
+    let lens = openLens(items, 115, angle, 0.18);
+    const lenses = new Map([[stretch, lens]]);
+    const reset = vi.fn();
+    let clock = 0;
+    let fire: (() => void) | undefined;
+    const win = {
+        performance: { now: () => clock },
+        setTimeout: (fn: () => void) => { fire = fn; return 1; },
+        clearTimeout: () => { fire = undefined; },
+    };
+    // SAFE: use the real pointer boundary check with a synthetic ring and no paint.
+    const manager = Object.assign(Object.create(SceneInteractionManager.prototype), {
+        svg: { ownerDocument: { defaultView: win } }, isExpansionOn: () => true,
+        lenses, ringStretch: () => stretch, pointerAngle: () => angle, rafId: 1, lensTimer: null,
+        resetAngularRedistribution: reset, restingScene: () => null,
+    }) as SceneInteractionManager;
+    for (const index of [115, 116, 117, 118, 117, 116, 115]) {
+        const target = lens.slices.find(s => s.index === index)!;
+        angle = (target.startAngle + target.endAngle) / 2;
+        Object.assign(manager, { currentGroup: groups[index] });
+        manager.onMouseMove({ timeStamp: clock } as MouseEvent);
+        if (reset.mock.calls.length) break;
+        lens = openLens(items, index, angle, 0.18, lens);
+        lenses.set(stretch, lens);
+        clock += motion === 'sweep' ? 20 : motion === 'pause' ? 120 : 300;
+        if (motion !== 'sweep') fire?.();
+    }
+    expect(reset).toHaveBeenCalledTimes(motion === 'pause' ? 0 : 1);
 });
 
 it('resolves a lane mark after a lens closes and leaves the highlight on an empty gap', () => {

@@ -10,7 +10,7 @@ import { getPulseUpdateFlag } from '../sceneAnalysis/data';
 import { updateSceneAnalysis } from '../sceneAnalysis/FileUpdater';
 import { purgePulseFields } from '../sceneAnalysis/Maintenance';
 import { normalizeFrontmatterKeys } from './frontmatter';
-import { isPulseStamp } from './pulseUpdate';
+import { isPulseStamp, readStampsFrom } from './pulseUpdate';
 import { normalizeBooleanValue } from './sceneHelpers';
 import { runYamlBackfill } from './yamlBackfill';
 import { reorderFrontmatterContent } from './yamlManager';
@@ -67,13 +67,14 @@ const IS_MAPPED = 'Pulse Update is mapped to another property, so the scene wasn
 const HOLDS_WORDS = 'Pulse Update in this scene holds your own words, so the scene wasn’t flagged.';
 
 /** Flag Triplet Pulse in the scene menu: the note after it, whether it was written, and what the author is told. */
-async function flag(before: Fields, mappings: Record<string, string> = MAPPINGS) {
+async function flag(before: Fields, mappings: Record<string, string> = MAPPINGS, settings: Record<string, unknown> = {}) {
     const fields = { ...before };
     let written = false;
     const file = { path: 'Book/1.md', basename: '1' } as TFile;
     const plugin = {
-        settings: { enableCustomMetadataMapping: true, frontmatterMappings: mappings },
+        settings: { enableCustomMetadataMapping: true, frontmatterMappings: mappings, ...settings },
         refreshTimelineIfNeeded: () => undefined,
+        saveSettings: vi.fn(async () => undefined),
         app: {
             metadataCache: { getFileCache: () => ({ frontmatter: before }) },
             fileManager: { processFrontMatter: async (_file: TFile, fn: (fm: Fields) => void) => { fn(fields); written = true; } },
@@ -84,7 +85,7 @@ async function flag(before: Fields, mappings: Record<string, string> = MAPPINGS)
     const title = menuTitles.find(text => text.includes('Flag Triplet Pulse'));
     notices.length = 0;
     await flagSceneForPulse({ plugin } as never, file);
-    return { after: fields, written, told: [...notices], ticked: title !== 'Flag Triplet Pulse' };
+    return { after: fields, written, told: [...notices], ticked: title !== 'Flag Triplet Pulse', settings: plugin.settings as { pulseStamps?: string[] }, saves: plugin.saveSettings.mock.calls.length };
 }
 
 describe.each(TABLE)('Pulse Update, %s', (_what, before) => {
@@ -264,4 +265,20 @@ it('a spelling the author mapped is never respelled, and a rename never lands on
 it.each(['Pulse_Update', 'pulse-update', 'PulseUpdate'])('words in Pulse Update spelled %s are words in Pulse Update', async name => {
     expect(await flag({ [name]: WORDS }, {})).toMatchObject({ after: { [name]: WORDS }, written: false, told: [HOLDS_WORDS] });
     expect(update(await run({ [name]: WORDS }, {}))).toEqual({});
+});
+
+it('Flag Triplet Pulse keeps the stamp it replaces, so a copy of the scene is still known by it', async () => {
+    const stamp = 'Dec 12, 2026, 9:00 AM by Local model my-novel-model';
+    const saved = { aiUpdateTimestamps: { 'Book/1.md': { pulseUpdated: new Date(2026, 11, 12, 9, 0, 20).toISOString() } } };
+    readStampsFrom(() => saved);
+    const after = await flag({ 'Pulse Update': stamp }, {}, saved);
+    expect(after.after).toEqual({ 'Pulse Update': 'Yes' });
+    expect([after.settings.pulseStamps, after.saves]).toEqual([[stamp], 1]);
+    // The next run replaces the scene's time: only the text is left to know the copy by.
+    readStampsFrom(() => ({ pulseStamps: after.settings.pulseStamps }));
+    expect(isPulseStamp(stamp)).toBe(true);
+    readStampsFrom(() => ({}));
+    // Nothing replaced, nothing saved.
+    expect((await flag({ 'Pulse Update': null }, {})).saves).toBe(0);
+    expect((await flag({ 'Pulse Update': WORDS }, {})).saves).toBe(0);
 });

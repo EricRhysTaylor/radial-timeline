@@ -137,10 +137,10 @@ describe('an analysis field whose name the author mapped', () => {
     });
 });
 
-it('purges a scene and its copy in either order, when only the original\'s time is saved', async () => {
+it.each(['', ' and the original was flagged again', ' and another model ran in that minute'])('purges a scene and its copy in either order, when only the original\'s time is saved%s', async since => {
     const stamp = 'Dec 12, 2026, 9:00 AM by Local model my-novel-model';
     for (const order of [['a.md', 'b.md'], ['b.md', 'a.md']]) {
-        const notes: Record<string, Fields> = { 'a.md': { 'Pulse Update': stamp }, 'b.md': { 'Pulse Update': stamp } };
+        const notes: Record<string, Fields> = { 'a.md': { 'Pulse Update': since.includes('flagged') ? 'Yes' : since ? stamp.replace('my-novel', 'another') : stamp }, 'b.md': { 'Pulse Update': stamp } };
         const plugin = {
             settings: { aiUpdateTimestamps: { 'a.md': { pulseUpdated: new Date(2026, 11, 12, 9, 0, 20).toISOString() } } },
             app: { vault: { getAbstractFileByPath: () => null, getFileByPath: () => null, createFolder: async () => undefined, create: async () => undefined, adapter: { exists: async () => true } }, metadataCache: { getFileCache: (file: TFile) => ({ frontmatter: notes[file.path] }) },
@@ -149,7 +149,10 @@ it('purges a scene and its copy in either order, when only the original\'s time 
         readStampsFrom(() => plugin.settings);
         const { purgedCount } = await purgeScenesBeats(plugin, {} as never, order.map(path => ({ file: { path } } as SceneData))); // SAFE: a purge reads only the scene's file
         readStampsFrom(() => ({}));
-        expect(purgedCount).toBe(2);
-        expect(notes).toEqual({ 'a.md': { 'Pulse Update': null }, 'b.md': { 'Pulse Update': null } });
+        const flagged = since.includes('flagged');
+        expect(purgedCount).toBe(flagged ? 1 : 2);
+        expect(plugin.settings.aiUpdateTimestamps?.['a.md']?.pulseUpdated).toBeUndefined();
+        expect(plugin.settings.pulseStamps).toContain(stamp);
+        expect(notes).toEqual({ 'a.md': { 'Pulse Update': flagged ? 'Yes' : null }, 'b.md': { 'Pulse Update': null } });
     }
 });

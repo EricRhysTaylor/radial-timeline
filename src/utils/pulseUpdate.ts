@@ -139,6 +139,14 @@ function isKnownModel(model: string): boolean {
 }
 
 /**
+ * What may follow the minute of a run whose text wasn't saved: a local model's
+ * ID, or the path of a model file, which may have spaces but ends at its one file ending.
+ */
+const MODEL_FILE = '\\.(?:gguf|ggml|bin|safetensors|llamafile)';
+const PATH_START = '(?:[/~]|[a-z]:[\\\\/])';
+const LOCAL_MODEL = new RegExp(`^Local model (?!${PATH_START}.*${MODEL_FILE}[^\\\\/])(?:[\\w./:@+-]+|${PATH_START}.+${MODEL_FILE})$`, 'i');
+
+/**
  * Whether a value is a stamp a run wrote, and nothing else. The text of every
  * stamp is saved, and the same text is the plugin's in any note: a renamed
  * scene or a copy of it carries it along. A stamp from before that is known by
@@ -155,7 +163,7 @@ export function isPulseStamp(value: unknown): value is string {
     if (by <= 0) return false;
     const [date, model] = [value.slice(0, by), value.slice(by + 4)];
     if (isKnownModel(model)) return STAMP_LOCALES.some(locale => stampDatePattern(locale).test(date));
-    return /^Local model [\w./:@+-]+$/.test(model) && !saved.some(stamp => stamp.startsWith(value.slice(0, by + 4))) && isRunDate(date);
+    return LOCAL_MODEL.test(model) && !saved.some(stamp => stamp.startsWith(value.slice(0, by + 4))) && isRunDate(date);
 }
 
 /** Whether a Pulse Update value is a flag or a stamp (or empty), so replacing it loses none of the author's words. */
@@ -185,7 +193,8 @@ export function isPulseUpdateKey(fm: Record<string, unknown>, key: string): bool
     return key === 'Pulse Update' || isPulseFlagOrStamp(fm[key]);
 }
 
-const isFlagged = (value: unknown) => value === true || value === 1 || (typeof value === 'string' && /^\s*(?:yes|true|1)\s*$/i.test(value));
+/** Whether a Pulse value is a flag that is on. */
+export const isFlagged = (value: unknown) => value === true || value === 1 || (typeof value === 'string' && /^\s*(?:yes|true|1)\s*$/i.test(value));
 
 /**
  * The property that is a note's Pulse Update. One that holds the author's

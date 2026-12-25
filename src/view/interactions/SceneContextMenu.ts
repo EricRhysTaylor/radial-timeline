@@ -17,7 +17,7 @@ import { describeParts } from '../../publishing/layoutVisuals';
 import { resolveActiveNovelPandocLayout } from '../../utils/exportFormats';
 import { readSharedChapterTitle, SHARED_CHAPTER_FIELD_KEY } from '../../utils/timelineChapters';
 import { canonicalizeFrontmatterKey, frontmatterValueToText, getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../../utils/frontmatter';
-import { flagPulseUpdate } from '../../utils/pulseUpdate';
+import { flagPulseUpdate, isPulseStamp, rememberPulseStamps } from '../../utils/pulseUpdate';
 import { normalizeBooleanValue } from '../../utils/sceneHelpers';
 import { getPulseUpdateFlag } from '../../sceneAnalysis/data';
 import {
@@ -47,6 +47,7 @@ export type SceneMenuHost = {
         settings: RadialTimelineSettings;
         getSceneData?: () => Promise<TimelineItem[]>;
         refreshTimelineIfNeeded?: (file: TFile | null, delayMs?: number) => void;
+        saveSettings: () => Promise<void>;
     };
     refreshTimeline?: () => void;
     /** Where a note the menu creates opens: the Timetable's reading pane. Without it, as the wheel opens notes. */
@@ -176,8 +177,10 @@ export async function flagSceneForPulse(view: SceneMenuHost, file: TFile): Promi
     const mappings = getActiveFrontmatterMappings(view.plugin.settings);
     const flagged = t('ui.sceneContextMenu.flaggedTripletPulse', { name: file.basename });
     let unchanged: string | undefined;
+    let stamps: string[] = [];
     try {
         await view.plugin.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+            stamps = Object.values(fm).filter(isPulseStamp);
             if (isFlaggedForPulse(fm, mappings)) unchanged = flagged;
             else {
                 const result = flagPulseUpdate(fm, mappings);
@@ -186,8 +189,11 @@ export async function flagSceneForPulse(view: SceneMenuHost, file: TFile): Promi
             // Thrown, so Obsidian writes nothing at all.
             if (unchanged !== undefined) throw new Error(unchanged);
         });
+        // Kept, as a run and a purge do: a copy of this scene is known by the stamp the flag replaced.
+        rememberPulseStamps(view.plugin.settings, stamps);
         refreshTimelineView(view, file);
         new Notice(flagged);
+        if (stamps.length) await view.plugin.saveSettings();
     } catch (error) {
         if (unchanged === undefined) console.error('[SceneContextMenu] Failed to update scene frontmatter:', error);
         new Notice(unchanged ?? t('ui.sceneContextMenu.updateFailed', { name: file.basename }), 7000);

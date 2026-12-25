@@ -44,6 +44,17 @@ describe('a scene that has Pulse', () => {
         expect(hasBeenProcessedForBeats({ currentSceneAnalysis: ['24 B / Tighten'] })).toBe(true);
         expect(hasBeenProcessedForBeats({ 'Pulse Update': 'Dec 1, 2026, 9:00 AM by Claude Opus 5.6 API' })).toBe(false);
         expect(hasBeenProcessedForBeats({})).toBe(false);
+        for (const name of ['Pulse Last Updated', 'Beats Last Updated']) {
+            expect(hasBeenProcessedForBeats({ [name]: 'Nov 2, 2026, 9:00 AM by claude-opus-5-5' })).toBe(true);
+            expect(hasBeenProcessedForBeats({ [name]: 'Yes' })).toBe(true);
+            for (const words of ['Redo by Friday', ['Sam', 'Ana'], null]) expect(hasBeenProcessedForBeats({ [name]: words })).toBe(false);
+        }
+        expect(hasBeenProcessedForBeats({ 'Pulse Last Updated': 'Redo by Friday', 'Beats Last Updated': 'Nov 2, 2026, 9:00 AM by claude-opus-5-5' })).toBe(true);
+        // A name the author mapped is read as their field.
+        for (const name of ['currentSceneAnalysis', 'Pulse Last Updated']) {
+            const read = normalizeFrontmatterKeys({ [name]: 'Yes' }, { [name]: 'Status' });
+            expect(hasBeenProcessedForBeats(read)).toBe(false);
+        }
     });
 });
 
@@ -204,6 +215,21 @@ describe('saving a Pulse', () => {
             expect(isPulseStamp(pulseStamp(at, 'Sam'))).toBe(false);
         });
 
+        const PATHS = ['/Users/ana/My Models/qwen3.gguf', '~/My Models/qwen3 8b.Q4_K_M.gguf', 'C:\\Models\\My qwen3.gguf', 'd:/models/llama.bin', '/m/Qwen3.gguf/model-00001-of-00002.safetensors'];
+        it.each(PATHS)('may name the model by its file: %s', path => {
+            const stamp = pulseStamp(at, `Local model ${path}`);
+            readStampsFrom(() => ({ ...before(), ...ANOTHER_MODEL }));
+            expect(isPulseStamp(stamp)).toBe(true);
+            for (const added of [' redo', ', redo', ' redo.gguf', '-redo', '\nredo']) expect(isPulseStamp(`${stamp}${added}`), added).toBe(false);
+            readStampsFrom(() => ({ ...before(new Date(2026, 11, 12, 9, 1, 0)), ...ANOTHER_MODEL }));
+            expect(isPulseStamp(stamp)).toBe(false);
+        });
+
+        it.each(['My Models/qwen3.gguf', '/Users/ana/redo the end', '/Users/ana/My notes.md', 'see /Models/qwen3.gguf'])('is the author\'s when that is no model file\'s path: %s', path => {
+            readStampsFrom(() => before());
+            expect(isPulseStamp(pulseStamp(at, `Local model ${path}`))).toBe(false);
+        });
+
         it('counts only by its exact text once that is saved', () => {
             const stamp = pulseStamp(at, 'Local model my-novel-model');
             readStampsFrom(() => ({ ...before(), pulseStamps: [stamp] }));
@@ -265,6 +291,7 @@ describe('saving a Pulse', () => {
 
 /** What a stamp from before the plugin saved its text may have after "by": every model the plugin knows by name. */
 const MODELS = ['Claude Opus 5.6 API', 'Claude Opus 5.6', 'claude-opus-5-6', 'GPT-6.2 Astra API', 'gpt-5.5', 'gemini-pro-latest', 'Claude Sonnet 5.5 API', 'Claude Haiku 4.5 API', 'Claude Opus 4.8 API', 'Gemini 3.8 Flash API', 'Gemini 3.1 Pro Preview (via latest) API', 'claude-3-7-sonnet-20250219', 'gpt-4.1', 'Local model qwen3.8:27b', 'qwen3.8:27b', 'Local model my-novel-model'];
+const ANOTHER_MODEL = { aiSettings: { localLlm: { defaultModelId: 'another-model' } } } as unknown as RadialTimelinePlugin['settings']; // SAFE: only what the stamp check reads
 const AUTHORS_MODEL = { aiSettings: { localLlm: { defaultModelId: 'my-novel-model' } } } as unknown as RadialTimelinePlugin['settings']; // SAFE: only what the stamp check reads
 
 describe('purging a scene\'s Pulse', () => {

@@ -9,7 +9,7 @@ import { getFrontMatterInfo, parseYaml, type Vault, type TFile } from 'obsidian'
 import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
 import { cleanEvidenceBody } from '../inquiry/utils/evidenceCleaning';
 import { normalizeBooleanValue } from '../utils/sceneHelpers';
-import { pulseUpdateKeyOf } from '../utils/pulseUpdate';
+import { isFlagged, isPulseStamp, pulseUpdateKeyOf } from '../utils/pulseUpdate';
 import type RadialTimelinePlugin from '../main';
 import type { ProcessingMode } from '../modals/SceneAnalysisProcessingModal';
 import type { SceneData } from './types';
@@ -166,7 +166,8 @@ export function hasProcessableContent(fm: Record<string, unknown> | undefined): 
 export function hasBeenProcessedForBeats(frontmatter: Record<string, unknown> | undefined): boolean {
     if (!frontmatter) return false;
 
-    const hasTimestamp = !!(frontmatter['Pulse Last Updated'] ?? frontmatter['Beats Last Updated']);
+    // Anything else there is the author's own words, and says nothing about a run.
+    const hasTimestamp = [frontmatter['Pulse Last Updated'], frontmatter['Beats Last Updated']].some(value => isPulseStamp(value) || isFlagged(value));
     const hasAnalysis =
         !!frontmatter['previousSceneAnalysis'] ||
         !!frontmatter['currentSceneAnalysis'] ||

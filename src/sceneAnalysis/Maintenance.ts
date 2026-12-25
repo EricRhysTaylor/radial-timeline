@@ -115,16 +115,18 @@ export async function purgeScenesBeats(
     });
 
     let purgedCount = 0;
+    // Kept once every scene is done: a time is what a copy's stamp may be known by, wherever the copy comes in the batch.
+    const stamps: string[] = [];
+    const purged: string[] = [];
     for (const scene of scenes) {
         try {
             await plugin.app.fileManager.processFrontMatter(scene.file, (fm) => {
-                // Kept, so a copy of this scene is still known by its stamp once this one's time is gone.
-                rememberPulseStamps(plugin.settings, Object.values(fm as Record<string, unknown>).filter(isPulseStamp));
+                stamps.push(...Object.values(fm as Record<string, unknown>).filter(isPulseStamp));
                 if (purgePulseFields(fm as Record<string, unknown>, mappings)) {
                     purgedCount++;
                 }
             });
-            clearPulseUpdated(plugin.settings, scene.file.path);
+            purged.push(scene.file.path);
             await plugin.pulsePassages?.clear(scene.file.path).catch(() => {
                 console.warn('[Pulse] Could not retire the passage file.');
             });
@@ -132,6 +134,8 @@ export async function purgeScenesBeats(
             console.error(`[purgeScenesBeats] Error purging beats from ${scene.file.path}:`, error);
         }
     }
+    rememberPulseStamps(plugin.settings, stamps);
+    purged.forEach(path => clearPulseUpdated(plugin.settings, path));
     return { purgedCount, snapshotPath };
 }
 

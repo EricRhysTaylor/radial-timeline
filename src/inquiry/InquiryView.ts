@@ -939,11 +939,18 @@ export class InquiryView extends ItemView {
         return rect?.width && rect.height ? { width: rect.width, height: rect.height } : null;
     }
 
+    /** True while the leaf is hidden. fitPane then draws everything again once it is shown. */
+    private markHiddenDrawing(): boolean {
+        if (this.measurePane()) return false;
+        this.drawnWhileHidden = true;
+        this.previewFit = '';
+        return true;
+    }
+
     private updatePaneLayout(scenes: number): void {
         if (!this.rootSvg) return;
-        const size = this.measurePane();
-        this.drawnWhileHidden = !size;
-        this.paneSize = size ?? this.paneSize;
+        this.drawnWhileHidden = false;
+        if (!this.markHiddenDrawing()) this.paneSize = this.measurePane() ?? this.paneSize;
         const layout = buildInquiryPaneLayout(this.paneSize.width, this.paneSize.height, {
             scenes,
             corpus: this.ccGroups.map(group => ({
@@ -3822,7 +3829,7 @@ export class InquiryView extends ItemView {
         this.applyMinimapRenderOutcome(items, result);
         // The scale follows the book as well as the pane, so a new corpus can change the wrap.
         const { answerWidth, textFloor } = this.paneLayout;
-        const fit = [answerWidth, textFloor, this.minimap.layoutLength, this.drawnWhileHidden].join('|');
+        const fit = [answerWidth, textFloor, this.minimap.layoutLength].join('|');
         if (fit === this.previewFit) return;
         this.previewFit = fit;
         this.reflowPreview();
@@ -9319,7 +9326,7 @@ export class InquiryView extends ItemView {
     /** The status shares its line with the run clock, so it wraps beside the clock in a narrow pane. */
     private wrapRunningNote(): void {
         const width = (this.minimap.layoutLength ?? 0) - MINIMAP_CLOCK_WIDTH - PREVIEW_RUNNING_NOTE_CLOCK_GAP; // SAFE: the minimap has no length until its first render, which wraps the note again
-        if (!this.previewRunningNote || width <= 0) return;
+        if (!this.previewRunningNote || width <= 0 || this.markHiddenDrawing()) return;
         if (!this.runningNoteText) {
             clearSvgChildren(this.previewRunningNote);
             this.previewRunningNote.removeAttribute('data-rt-wrap-cache');
@@ -9809,6 +9816,7 @@ export class InquiryView extends ItemView {
     ): void {
         this.previewContent = [zone, mode, question, rowsOverride, metaOverride, layoutOptions];
         this.syncHistoryRowLabel();
+        this.markHiddenDrawing();
         this.previewPanelHeight = renderInquiryPromptPreviewLayout({
             refs: {
                 previewGroup: this.previewGroup,
@@ -9829,10 +9837,10 @@ export class InquiryView extends ItemView {
             rows: rowsOverride ?? this.getPreviewPayloadRows(zone, this.previewLast?.questionId),
             metaOverride,
             hideEmpty: layoutOptions?.hideEmpty,
-            isRunning: this.state.isRunning,
             answerWidth: this.paneLayout.answerWidth,
             textFloor: this.paneLayout.textFloor,
-            runningNoteGrowth: this.runningNoteGrowth,
+            // The status is set before the run starts, so its text says whether there is one.
+            runningNoteGrowth: this.runningNoteText ? this.runningNoteGrowth : null,
             setBalancedHeroText: this.setBalancedHeroText.bind(this),
             setWrappedSvgText: this.setWrappedSvgText.bind(this),
             onSvgClear: () => {

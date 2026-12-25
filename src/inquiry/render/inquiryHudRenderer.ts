@@ -48,11 +48,10 @@ export function renderInquiryPromptPreviewLayout(args: {
     rows: string[];
     metaOverride?: string;
     hideEmpty?: boolean;
-    isRunning: boolean;
     answerWidth: number;
     textFloor: number;
-    /** Extra height of a running status that wraps or moves down in a small pane. */
-    runningNoteGrowth: number;
+    /** Extra height of a running status that wraps or moves down in a small pane. Null without a status. */
+    runningNoteGrowth: number | null;
     setBalancedHeroText: (
         textEl: SVGTextElement,
         text: string,
@@ -90,9 +89,9 @@ export function renderInquiryPromptPreviewLayout(args: {
     const heroTargetLines = 3;
     const heroLineHeight = floorLineHeight(PREVIEW_HERO_LINE_HEIGHT, PREVIEW_HERO_SIZE, args.textFloor);
     const metaLineHeight = floorLineHeight(PREVIEW_META_LINE_HEIGHT, 12, args.textFloor);
-    const contentOffsetY = args.isRunning
-        ? PREVIEW_RUNNING_CONTENT_OFFSET_Y + args.runningNoteGrowth
-        : 0;
+    const contentOffsetY = args.runningNoteGrowth === null
+        ? 0
+        : PREVIEW_RUNNING_CONTENT_OFFSET_Y + args.runningNoteGrowth;
     refs.previewHero.setAttribute('y', String(PREVIEW_PANEL_PADDING_Y + contentOffsetY));
 
     let heroLines = 0;

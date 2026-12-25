@@ -47,6 +47,8 @@ import type { SceneTimeChange } from '../sceneTime/SceneTimeService';
 
 import { StudioReview } from './StudioReview';
 import { inMarginWindow, type MarginMode } from './reviewModel';
+import { roundReplyDialog } from './roundReplyDialog';
+declare const __RT_ROUND_IMPORT__: boolean;
 import { label as reviewLabel } from './reviewStore';
 
 interface StudioState {
@@ -1032,6 +1034,12 @@ export class WritingStudioView extends ItemView {
                 });
             }
             tabs.appendChild(close);
+            if (typeof __RT_ROUND_IMPORT__ !== 'undefined' && __RT_ROUND_IMPORT__ && !this.showFacts && scene.sceneId) {
+                const replies = card.createEl('button', { cls: 'ert-review-action', text: reviewLabel('roundReplies') });
+                events.registerDomEvent(replies, 'click', () => roundReplyDialog(this.plugin, this.reviewBook, scene, () =>
+                    this.rootEl.isConnected && this.mode === 'review' && this.book?.scenes[this.current] === scene &&
+                    book.scenes.filter(s => s.sceneId === scene.sceneId).length === 1));
+            }
             if (!this.showFacts) { this.review.render(card); return; }
         }
         card.addClass('ert-studio__scene-details');

@@ -281,6 +281,7 @@ const context = await esbuild.context({
 		// Hand-picked public-domain examples for a copied Obsidian Test vault only.
 		'__RT_PULSE_PASSAGES__': isCI && !isReleaseBuild && process.env.RT_PULSE_FIXTURE === '1'
 			? fs.readFileSync('tests/fixtures/pulse-passages.json', 'utf8') : 'undefined',
+		'__RT_ROUND_IMPORT__': String(isCI && !isReleaseBuild && process.env.RT_ROUND_IMPORT === '1'),
 		'__RT_DEV__': String(!prod)  // false for production, true for dev
 	}
 });

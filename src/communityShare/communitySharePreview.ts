@@ -16,8 +16,7 @@ import { STAGE_ORDER, type Stage } from '../utils/constants';
 import { isSceneInBook } from '../utils/books';
 import { COMMUNITY_SHARE_FIELD_KEYS, normalizeCommunityShareSettings } from './communityShareSettings';
 import { bookPublishTitle } from '../publishing/activeBookNotes';
-import { chosenPublicName } from '../utils/publicBookTitle';
-import { nameToSend } from './bookTitle';
+import { reportName } from './bookTitle';
 import { hasOldLabel } from './publicLabel';
 // Used only inside functions, so the import cycle with the client is safe.
 import { loadBookCards } from './communityShareClient';
@@ -286,16 +285,13 @@ export async function buildCommunitySharePreview(plugin: RadialTimelinePlugin): 
     const stats = await plugin.getWritingSessionService().getRangeStats(7, end);
     const scenes = await plugin.getSceneData();
     const stageMix = buildCurrentStageMix(scenes, book);
-    // The public report names the book only by a name the author chose for
-    // readers (chosenPublicName), the same name as the book card and the
-    // shared timeline. Never by its Books name.
-    let title = book ? chosenPublicName(book, bookPublishTitle(plugin, book)) : undefined;
-    // With an old Public label the author may not have chosen: the name on the
-    // book's Community card, or none. Not asked for when the report has no name in it.
+    // Not asked for when the report has no name in it.
     if (book && hasOldLabel(book) && (shouldIncludeField('project.title', settings) || shouldIncludeField('project.alias', settings))) {
-        await loadBookCards(plugin, [book]);
-        title = nameToSend(plugin, book);
+        await loadBookCards(plugin, [book], { askAgain: true });
     }
+    // Read again: another computer's settings can have replaced the book while Community was asked.
+    const live = book && plugin.settings.books.find(candidate => candidate.id === book.id);
+    const title = live && reportName(plugin, live);
 
     const fieldManifest: CommunitySharePreviewBuild['fieldManifest'] = {};
     const payload: Record<string, unknown> = {};

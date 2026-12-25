@@ -92,7 +92,7 @@ describe('Community Share preview builder', () => {
     describe('a book with an old Public label', () => {
         let connection = 0;
         /** The report's name for it, when Community shows `shown`, has no card (null), or can't be asked. */
-        const reportName = async (publishTitle: string | undefined, shown: string | null | 'offline', unreadNote = false, shareName = true) => {
+        const reportName = async (publishTitle: string | undefined, shown: string | null | 'offline', unreadNote = false, shareName = true, visibility = 'public', whileAsked: (settings: { books: Array<{ title: string; publicLabel?: string }> }) => void = () => undefined) => {
             const settings = buildDefaultCommunityShareSettings();
             Object.assign(settings, { enabled: true, tier: 3, audience: 'public' });
             // Its own connection: the client remembers the names Community showed for each.
@@ -103,14 +103,16 @@ describe('Community Share preview builder', () => {
                 const files = app.vault.getMarkdownFiles();
                 app.vault.getMarkdownFiles = () => [...files, { path: 'Books/Old/2 Scene.md', basename: '2 Scene', folder: 'elsewhere' }];
             }
+            const vault = { activeBookId: 'book-1', books: [{ id: 'book-1', title: 'Working Title', publicLabel: 'Old Label', sourceFolder: 'Books/Old' }], communityShare: settings };
             vi.spyOn(obsidian, 'requestUrl').mockImplementation((async () => {
+                whileAsked(vault);
                 if (shown === 'offline') throw new Error('offline');
-                return { status: 200, text: JSON.stringify({ ok: true, connected_project_id: null, profile: null, projects: shown ? [{ id: 'p-1', plugin_book_key: 'book-1', title: shown, visibility: 'private' }] : [] }) };
+                return { status: 200, text: JSON.stringify({ ok: true, connected_project_id: null, profile: null, projects: shown ? [{ id: 'p-1', plugin_book_key: 'book-1', title: shown, visibility }] : [] }) };
             }) as never);
             const { payload } = await buildCommunitySharePreview({
                 manifest: { version: '9.4.0' },
                 app: { ...app, loadLocalStorage: () => null, saveLocalStorage: () => undefined, secretStorage: { getSecret: () => 'rtcs_current-secret' } },
-                settings: { activeBookId: 'book-1', books: [{ id: 'book-1', title: 'Working Title', publicLabel: 'Old Label', sourceFolder: 'Books/Old' }], communityShare: settings },
+                settings: vault,
                 getWritingSessionService: () => ({ getRangeStats: async () => emptyWeek }),
                 getSceneData: async () => []
             } as never);
@@ -128,6 +130,21 @@ describe('Community Share preview builder', () => {
         it('has no name in the report when Community has no card, or the label when there is no Title to choose', async () => {
             expect(await reportName('The Real Title', null)).toBeUndefined();
             expect(await reportName(undefined, null)).toBe('Old Label');
+        });
+
+        it.each(['private', 'circle', ''])('leaves out the name of a card that is not public (%s)', async visibility => {
+            expect(await reportName('The Real Title', 'A Name Given On Community', false, true, visibility)).toBeUndefined();
+            expect(await reportName(undefined, 'Old Label', false, true, visibility)).toBeUndefined();
+            // A Title that is the label too is the author's own choice.
+            expect(await reportName('Old Label', 'Old Label', false, true, visibility)).toBe('Old Label');
+        });
+
+        it('names the book as the settings have it once Community answered', async () => {
+            const forget = (vault: { books: Array<{ title: string; publicLabel?: string }> }) => { vault.books = vault.books.map(({ publicLabel: _gone, ...book }) => book); };
+            expect(await reportName('The Real Title', 'Old Label', false, true, 'public', forget)).toBe('The Real Title');
+            // Never the Books name.
+            expect(await reportName(undefined, 'Old Label', false, true, 'public', forget)).toBeUndefined();
+            expect(await reportName('The Real Title', 'Old Label', false, true, 'public', vault => { vault.books = []; })).toBeUndefined();
         });
 
         it('makes no report when Community can\'t be asked', async () => {

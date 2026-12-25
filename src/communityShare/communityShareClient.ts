@@ -1140,7 +1140,7 @@ export async function fileBugReportToCommunity(plugin: RadialTimelinePlugin, rep
  * before the send. The sync was no longer due, so they are not a failed sync
  * and are not recorded on the connection.
  */
-const BOOK_LIST_SYNC_NOT_DUE = new Set(['connection_required', 'sharing_paused', 'connection_changed']);
+const BOOK_LIST_SYNC_NOT_DUE = new Set(['connection_required', 'sharing_paused', 'connection_changed', 'book_changed']);
 
 /**
  * Sync every Book Manager book to the community website as a project shell.
@@ -1200,6 +1200,17 @@ function postCommunityProjectsInTime(plugin: RadialTimelinePlugin, edits: Map<st
         .finally(() => window.clearTimeout(timer));
 }
 
+/** Refuses the Title the author sent when the label, the Title or the note is no longer what they saw. */
+async function assertChoiceHolds(plugin: RadialTimelinePlugin, chosen: LabelChoice): Promise<void> {
+    const book = plugin.settings.books?.find(candidate => candidate.id === chosen.bookId);
+    const title = readerName(chosen.title);
+    const now = book && bookPublishTitle(plugin, book);
+    if (book && title && !labelUnsettled(book, now) && readerName(now) === title) requestTitleChange(plugin, book, title);
+    else if (!title || !(await bookIfUnchanged(plugin, chosen))) {
+        throw new CommunityShareError('book_changed', t('ui.communityShareSection.bookTitleChanged'));
+    }
+}
+
 async function syncCommunityProjectsNow(
     plugin: RadialTimelinePlugin,
     options: ProjectSyncOptions
@@ -1208,16 +1219,8 @@ async function syncCommunityProjectsNow(
     const requestedAt = Date.now();
     const edits = new Map<string, string>();
     const chosen = options.titleOverLabel;
-    if (chosen) {
-        // Checked now: the Title may have changed while this sync waited its turn.
-        const book = plugin.settings.books?.find(candidate => candidate.id === chosen.bookId);
-        const title = readerName(chosen.title);
-        const now = book && bookPublishTitle(plugin, book);
-        if (book && title && !labelUnsettled(book, now) && readerName(now) === title) requestTitleChange(plugin, book, title);
-        else if (!title || !(await bookIfUnchanged(plugin, chosen))) {
-            throw new CommunityShareError('book_changed', t('ui.communityShareSection.bookTitleChanged'));
-        }
-    }
+    // Checked now: the Title may have changed while this sync waited its turn.
+    if (chosen) await assertChoiceHolds(plugin, chosen);
     let parsed: ProjectSyncSuccess | null;
     try {
         parsed = await postCommunityProjectsInTime(plugin, edits, options);
@@ -1243,7 +1246,7 @@ async function syncCommunityProjectsNow(
             // postCommunityProjects already names books by this vault's own ids.
             const bookId = project.book_key;
             if (parsed.description_edits_supported === true) finishDescriptionChange(plugin, bookId, edits.get(bookId));
-            communityBooks.set(bookId, { connectionId: attemptConnectionId, projectId: project.id, title: project.title });
+            communityBooks.set(bookId, { connectionId: attemptConnectionId, projectId: project.id, title: project.title, visibility: project.visibility });
             const book = plugin.settings.books?.find(candidate => candidate.id === bookId);
             if (book) await settleLabel(plugin, book, project.title, chosen);
             if (book && hasTitleChange(plugin, book) && pluginBookTitle(plugin, book) === project.title) {
@@ -1270,17 +1273,23 @@ async function syncCommunityProjectsNow(
 /**
  * Ask Community for the cards of books with an old Public label that this vault
  * can't name by itself, when the last book list didn't answer them. Only reads.
- * Throws when they can't be had, so nothing goes under a guessed name.
+ * `askAgain` asks even when the last book list answered: a card can have
+ * been made private since. Throws when they can't be had, so nothing goes
+ * under a guessed name.
  */
-export async function loadBookCards(plugin: RadialTimelinePlugin, books: BookProfile[], beyondList = true): Promise<void> {
+export async function loadBookCards(plugin: RadialTimelinePlugin, books: BookProfile[], { beyondList = true, askAgain = false } = {}): Promise<void> {
     if (!expectsBookListSync(normalizeCommunityShareSettings(plugin.settings.communityShare))) return; // SAFE: with no connection to send on there is no card to read; every sender checks that itself
-    if (!books.some(book => needsCardName(plugin, book, beyondList) && !communityBookFor(plugin, book.id))) return;
+    if (!books.some(book => needsCardName(plugin, book, beyondList) && (askAgain || !communityBookFor(plugin, book.id)))) return;
+    const before = new Map(books.filter(book => askAgain || !communityBookFor(plugin, book.id)).map(book => [book.id, communityBooks.get(book.id)]));
     const { connectionId } = plugin.settings.communityShare!.connection; // SAFE: expectsBookListSync is false without a connection
     const { projects } = await fetchCommunityShareContext(plugin);
     if (plugin.settings.communityShare?.connection.connectionId !== connectionId) return;
-    for (const { plugin_book_key: bookId, id, title } of projects) {
-        // Only the books asked about, and a book list answered meanwhile is newer.
-        if (books.some(book => book.id === bookId && !communityBookFor(plugin, book.id))) communityBooks.set(bookId!, { connectionId, projectId: id, title }); // SAFE: it equals a book's id
+    for (const [bookId, card] of before) {
+        // A book list answered meanwhile is newer.
+        if (communityBooks.get(bookId) !== card) continue;
+        const project = projects.find(candidate => candidate.plugin_book_key === bookId);
+        if (project) communityBooks.set(bookId, { connectionId, projectId: project.id, title: project.title, visibility: project.visibility });
+        else communityBooks.delete(bookId);
     }
 }
 
@@ -1311,18 +1320,18 @@ const refusedDescriptionsShown = new Set<string>();
  * by local book ID: the name Community shows and the card's ID. Memory only:
  * Settings → Publish reads it to say what Community shows.
  */
-const communityBooks = new Map<string, { connectionId: string | undefined; projectId: string; title: string }>();
+const communityBooks = new Map<string, { connectionId: string | undefined; projectId: string; title: string; visibility: string }>();
 
 /**
  * The name Community showed for this book at the last book-list sync, and its
  * card. Nothing once the vault is disconnected, connected elsewhere or paused:
  * the card then may not be this vault's, and no name can be sent.
  */
-export function communityBookFor(plugin: RadialTimelinePlugin, bookId: string): { projectId: string; title: string } | undefined {
+export function communityBookFor(plugin: RadialTimelinePlugin, bookId: string): { projectId: string; title: string; visibility: string } | undefined {
     const current = normalizeCommunityShareSettings(plugin.settings.communityShare);
     const card = communityBooks.get(bookId);
     if (!card || current.sharingPaused || !hasCommunityConnection(current) || current.connection.connectionId !== card.connectionId) return undefined;
-    return { projectId: card.projectId, title: card.title };
+    return { projectId: card.projectId, title: card.title, visibility: card.visibility };
 }
 
 /**
@@ -1405,11 +1414,14 @@ async function postCommunityProjects(plugin: RadialTimelinePlugin, edits: Map<st
     const { shareAsNewBookKey, titleOverLabel } = options;
     const { connectionId, currentSecret, connection } = await requireActiveConnection(plugin);
 
-    const listed = (plugin.settings.books ?? []).slice(0, 50); // SAFE: no books configured means nothing to sync; the empty-list branch below returns early
+    const listNow = () => (plugin.settings.books ?? []).slice(0, 50); // SAFE: no books configured means nothing to sync; the empty-list branch below returns early
     const overLabel = (book: BookProfile) => (titleOverLabel?.bookId === book.id && book.publicLabel?.trim() === titleOverLabel.label ? readerName(titleOverLabel.title) : undefined);
-    const noCards = await loadBookCards(plugin, listed.filter(book => overLabel(book) === undefined), false)
+    const noCards = await loadBookCards(plugin, listNow().filter(book => overLabel(book) === undefined), { beyondList: false })
         .then(() => undefined, (error: unknown) => (error instanceof Error ? error : new Error(String(error))));
+    if (titleOverLabel) await assertChoiceHolds(plugin, titleOverLabel);
     assertInTime();
+    // Read again: another computer's settings can have replaced the books while Community was asked.
+    const listed = listNow();
     // From here to the request nothing waits, so each name is the one the book has as it is sent.
     const books = listed.filter(book => (overLabel(book) ?? nameToSend(plugin, book)) !== undefined);
     // Without the cards, only the books that need one stay behind.

@@ -2,7 +2,7 @@ import type RadialTimelinePlugin from '../main';
 import { bookPublishTitle, getBookMetaStatus, readBookDetails } from '../publishing/activeBookNotes';
 import type { BookProfile } from '../types/settings';
 import { frontmatterValues, readFrontmatterText } from '../utils/frontmatterText';
-import { publicBookTitle } from '../utils/publicBookTitle';
+import { chosenPublicName, publicBookTitle } from '../utils/publicBookTitle';
 import { hasOldLabel, labelUnsettled, labelWithoutTitle, readerName, shownName } from './publicLabel';
 // Used only inside functions, so the import cycle with the client is safe.
 import { communityBookFor, timelineScanHold } from './communityShareClient';
@@ -33,6 +33,18 @@ export function nameToSend(plugin: RadialTimelinePlugin, book: BookProfile): str
     if (!hasOldLabel(book)) return publicBookTitle(book, bookPublishTitle(plugin, book));
     const { own, newCard } = labelledName(plugin, book);
     return own ?? shownName(communityBookFor(plugin, book.id)?.title) ?? newCard;
+}
+
+/**
+ * The public report names the book only by a name the author chose for readers
+ * (chosenPublicName), never by its Books name. With an old Public label they
+ * may not have chosen: then by the name on the book's Community card, only
+ * while that card is public.
+ */
+export function reportName(plugin: RadialTimelinePlugin, book: BookProfile): string | undefined {
+    if (!hasOldLabel(book)) return chosenPublicName(book, bookPublishTitle(plugin, book));
+    const card = needsCardName(plugin, book, true) ? communityBookFor(plugin, book.id) : undefined;
+    return card && card.visibility !== 'public' ? undefined : nameToSend(plugin, book);
 }
 
 /** Whether only the book's Community card can name it, in the book list or (`beyondList`) in what readers get. */

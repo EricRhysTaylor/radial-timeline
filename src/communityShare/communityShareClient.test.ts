@@ -28,6 +28,7 @@ import { COMMUNITY_DAILY_BACKFILL_VERSION, buildCommunitySharePreview } from './
 import type { CommunityDailyBackfillRecord } from '../types/settings';
 import {
     heldBookNote,
+    loadBookCards,
     answeredRevision,
     beginCommunitySharing,
     canPostSessionsToFeed,
@@ -1073,7 +1074,7 @@ describe('Community Share activation client', () => {
         expect(result.created).toBe(2);
 
         // Settings → Publish says what Community shows, from this answer...
-        expect(communityBookFor(plugin as never, 'book-1')).toEqual({ projectId: 'p-1', title: 'Public Title' });
+        expect(communityBookFor(plugin as never, 'book-1')).toEqual({ projectId: 'p-1', title: 'Public Title', visibility: 'private' });
         // ...only while this vault can send to that card. (The sync saved new settings.)
         const live = () => plugin.settings.communityShare;
         live().sharingPaused = true;
@@ -1103,14 +1104,14 @@ describe('Community Share activation client', () => {
             Object.assign(plugin.app, bookDetailsVault(titles));
             Object.assign(plugin.settings, { books: [book] });
             Object.assign(plugin, { persistBookSettings: vi.fn(async () => undefined) });
-            const state: { shown?: string; online: boolean; cards: boolean; disconnected?: boolean } = { shown, online: true, cards: true };
+            const state: { shown?: string; online: boolean; cards: boolean; disconnected?: boolean; visibility?: string } = { shown, online: true, cards: true };
             const sent: Array<{ title: string; rename_title: boolean; labelThen?: string }> = [];
             vi.spyOn(obsidian, 'requestUrl').mockImplementation(async request => {
                 if (!state.online) throw new Error('offline');
                 const { url, body } = request as { url: string; body: string };
                 if (url.endsWith('community-share-context')) {
                     if (!state.cards) return { status: 503, text: '{}' } as never;
-                    return { status: 200, text: JSON.stringify({ ok: true, connected_project_id: null, profile: null, projects: state.shown ? [{ id: 'p-1', plugin_book_key: 'book-1', title: state.shown, visibility: 'private' }] : [] }) } as never;
+                    return { status: 200, text: JSON.stringify({ ok: true, connected_project_id: null, profile: null, projects: state.shown ? [{ id: 'p-1', plugin_book_key: 'book-1', title: state.shown, visibility: state.visibility ?? 'private' }] : [] }) } as never;
                 }
                 const rows = JSON.parse(body).projects;
                 const row = rows.find((candidate: { book_key: string }) => candidate.book_key === 'book-1');
@@ -1119,7 +1120,7 @@ describe('Community Share activation client', () => {
                 if (state.disconnected && row.share_as_new_book !== true) return { status: 200, text: JSON.stringify({ ok: true, created: 0, updated: 0, projects: [], disconnected: [{ book_key: 'book-1', at: '2026-12-20T10:00:00.000Z' }] }) } as never;
                 state.disconnected = false;
                 if (row.rename_title || !state.shown) state.shown = row.title;
-                return { status: 200, text: JSON.stringify({ ok: true, created: 0, updated: 1, projects: [{ id: 'p-1', book_key: 'book-1', title: state.shown, visibility: 'private' }] }) } as never;
+                return { status: 200, text: JSON.stringify({ ok: true, created: 0, updated: 1, projects: [{ id: 'p-1', book_key: 'book-1', title: state.shown, visibility: state.visibility ?? 'private' }] }) } as never;
             });
             return { plugin, local, titles, book, state, sent };
         };
@@ -1222,6 +1223,53 @@ describe('Community Share activation client', () => {
             expect(lists).toHaveLength(1);
             expect(JSON.parse(lists[0].body).projects).toMatchObject([{ title: 'Untitled Manuscript', order_index: 0 }, { title: 'Third', order_index: 2 }]);
             expect(heldBookNote(plugin as never)).toBe('Choose a public name in Publish.');
+        });
+
+        it('asks again for the report, as a card can have been made private since the last sync', async () => {
+            const { plugin, state } = setup('The Label');
+            state.visibility = 'public';
+            await syncCommunityProjects(plugin as never);
+            expect(communityBookFor(plugin as never, 'book-1')?.visibility).toBe('public');
+            state.visibility = 'private';
+            await loadBookCards(plugin as never, plugin.settings.books as never);
+            expect(communityBookFor(plugin as never, 'book-1')?.visibility).toBe('public');
+            await loadBookCards(plugin as never, plugin.settings.books as never, { askAgain: true });
+            expect(communityBookFor(plugin as never, 'book-1')?.visibility).toBe('private');
+        });
+
+        /** Runs `change` while the plugin waits for the cards. */
+        const whileCardsLoad = (change: () => void) => {
+            const answer = vi.mocked(obsidian.requestUrl).getMockImplementation()!;
+            vi.mocked(obsidian.requestUrl).mockImplementation((async (request: { url: string }) => {
+                if (request.url.endsWith('community-share-context')) change();
+                return answer(request as never);
+            }) as never);
+        };
+
+        it('posts the books as they are after the card lookup: none removed, none under an older name', async () => {
+            const { plugin, book, sent } = setup('The Label');
+            const others = [{ id: 'book-2', title: 'Removed', sourceFolder: '' }, { id: 'book-3', title: 'Older Name', sourceFolder: '' }];
+            Object.assign(plugin.settings, { books: [book, ...others] });
+            // Another computer's settings arrive.
+            whileCardsLoad(() => { Object.assign(plugin.settings, { books: [{ ...book }, { ...others[1], title: 'Newer Name' }] }); });
+            await syncCommunityProjects(plugin as never);
+            const list = vi.mocked(obsidian.requestUrl).mock.calls.map(([request]) => request as { url: string; body: string }).find(request => request.url.endsWith('community-project-sync'))!;
+            expect(JSON.parse(list.body).projects.map((row: { title: string }) => row.title)).toEqual(['The Label', 'Newer Name']);
+            expect(sent).toHaveLength(1);
+        });
+
+        it.each<[string, (its: ReturnType<typeof setup>) => void]>([
+            ['Title', its => { its.titles['Books/One'] = 'A Private New Title'; }],
+            ['label', its => { its.book.publicLabel = 'Another Label'; }],
+            ['book', its => { Object.assign(its.plugin.settings, { books: [] }); }],
+        ])('Send posts nothing when the %s changed during the card lookup, and records no failed sync', async (_what, change) => {
+            const its = setup('The Label');
+            // A second book that only its card can name, so the cards are asked for.
+            Object.assign(its.plugin.settings, { books: [its.book, { id: 'book-2', title: 'Other', publicLabel: 'https://example.com/private', sourceFolder: '' }] });
+            whileCardsLoad(() => change(its));
+            await expect(sendPublicTitle(its.plugin as never, 'book-1', 'The Title', SEEN)).rejects.toMatchObject({ code: 'book_changed' });
+            expect(its.sent).toEqual([]);
+            expect(its.plugin.settings.communityShare.connection.bookListSyncError).toBeUndefined();
         });
 
         it('says why nothing was sent when the only book needs its card and Community can\'t be asked', async () => {

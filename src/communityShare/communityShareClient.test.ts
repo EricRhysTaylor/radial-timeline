@@ -1272,6 +1272,19 @@ describe('Community Share activation client', () => {
             expect(its.plugin.settings.communityShare.connection.bookListSyncError).toBeUndefined();
         });
 
+        it.each<[string, (its: ReturnType<typeof setup>) => void]>([
+            ['gone and the Title is a link', its => { delete its.book.publicLabel; its.titles['Books/One'] = '[[Private/Draft|The Label]]'; }],
+            ['gone', its => { delete its.book.publicLabel; }],
+            ['kept, but the Title in the file is newer', its => { Object.assign(its.plugin.app.vault, { read: async () => '---\nClass: BookMeta\nBook:\n  title: Newer in the file\n---\n' }); }],
+        ])('Use as Title posts nothing when the label is %s, though Obsidian still shows the same name', async (_what, change) => {
+            const its = setup(undefined);
+            its.titles['Books/One'] = 'The Label';
+            Object.assign(its.plugin.settings, { books: [its.book, { id: 'book-2', title: 'Other', publicLabel: 'https://example.com/private', sourceFolder: '' }] });
+            whileCardsLoad(() => change(its));
+            await expect(sendPublicTitle(its.plugin as never, 'book-1', 'The Label', { ...SEEN, title: 'The Label' })).rejects.toMatchObject({ code: 'book_changed' });
+            expect(its.sent).toEqual([]);
+        });
+
         it('says why nothing was sent when the only book needs its card and Community can\'t be asked', async () => {
             const { plugin, state, sent } = setup('The Label');
             state.cards = false;

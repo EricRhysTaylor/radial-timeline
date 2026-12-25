@@ -1202,13 +1202,11 @@ function postCommunityProjectsInTime(plugin: RadialTimelinePlugin, edits: Map<st
 
 /** Refuses the Title the author sent when the label, the Title or the note is no longer what they saw. */
 async function assertChoiceHolds(plugin: RadialTimelinePlugin, chosen: LabelChoice): Promise<void> {
-    const book = plugin.settings.books?.find(candidate => candidate.id === chosen.bookId);
     const title = readerName(chosen.title);
-    const now = book && bookPublishTitle(plugin, book);
-    if (book && title && !labelUnsettled(book, now) && readerName(now) === title) requestTitleChange(plugin, book, title);
-    else if (!title || !(await bookIfUnchanged(plugin, chosen))) {
-        throw new CommunityShareError('book_changed', t('ui.communityShareSection.bookTitleChanged'));
-    }
+    const book = title && await bookIfUnchanged(plugin, chosen);
+    if (!title || !book) throw new CommunityShareError('book_changed', t('ui.communityShareSection.bookTitleChanged'));
+    // Label and Title agree (Use as Title): asked for until Community has it, also when this send can't reach it.
+    if (!labelUnsettled(book, chosen.title)) requestTitleChange(plugin, book, title);
 }
 
 async function syncCommunityProjectsNow(
@@ -2225,7 +2223,21 @@ export function timelineCatchUpDue(): boolean {
     return (catchUp?.triesLeft ?? 0) > 0;
 }
 
-async function pushTimeline(plugin: RadialTimelinePlugin, book: BookProfile, create: boolean): Promise<TimelineShareAnswer | null> {
+/** The book as it is now, or a refusal when it is gone or reads its scenes from another folder than `asked`. */
+function bookStillThere(plugin: RadialTimelinePlugin, asked: Pick<BookProfile, 'id' | 'sourceFolder'>): BookProfile {
+    const book = plugin.settings.books?.find(candidate => candidate.id === asked.id);
+    if (book && book.sourceFolder === asked.sourceFolder) return book;
+    throw new CommunityShareError('book_changed', t('ui.communityShareSection.bookTitleChanged'));
+}
+
+/** What the author named this book: in Books, in its old Public label, and in Publish. */
+const nameChoice = (plugin: RadialTimelinePlugin, book: BookProfile): string =>
+    JSON.stringify([book.title, book.publicLabel, bookPublishTitle(plugin, book)]);
+
+async function pushTimeline(plugin: RadialTimelinePlugin, asked: Pick<BookProfile, 'id' | 'sourceFolder'>, create: boolean): Promise<TimelineShareAnswer | null> {
+    // Copied: the settings may change this book while its scenes are read, and what is sent is checked against the copy.
+    const book = { ...bookStillThere(plugin, asked) };
+    const named = nameChoice(plugin, book);
     const { connectionId, currentSecret, connection } = await requireActiveConnection(plugin);
     const profileId = connection.profileId;
     if (!profileId) throw new CommunityShareError('connection_required', t('ui.communityShareClient.connectBeforeSync'));
@@ -2310,6 +2322,11 @@ async function pushTimeline(plugin: RadialTimelinePlugin, book: BookProfile, cre
     if (!canShareTimelineToCommunity(live)) {
         throw new CommunityShareError('sharing_level_required', t('ui.communityShareClient.timelineLevelRequired'));
     }
+    // Nothing waits from here to the request: another computer's settings can have changed the book since its scenes were read.
+    const bookNow = bookStillThere(plugin, book);
+    if (nameChoice(plugin, bookNow) !== named || (labelledTitle && nameToSend(plugin, bookNow) !== labelledTitle)) {
+        throw new CommunityShareError('book_changed', t('ui.communityShareSection.bookTitleChanged'));
+    }
     let answer: TimelineShareAnswer;
     try {
         answer = await postTimelineShare(plugin, {
@@ -2361,8 +2378,9 @@ export async function startTimelineSharing(plugin: RadialTimelinePlugin, book: B
     if (!canShareTimelineToCommunity(current)) {
         throw new CommunityShareError('sharing_level_required', t('ui.communityShareClient.timelineLevelRequired'));
     }
+    const asked = { id: book.id, sourceFolder: book.sourceFolder };
     await syncCommunityProjects(plugin, { shareAsNewBookKey: book.id });
-    const answer = await pushTimeline(plugin, book, true);
+    const answer = await pushTimeline(plugin, asked, true);
     if (!answer) throw new CommunityShareError('invalid_response', t('ui.communityShareClient.timelineShareUnexpected'));
     return answer;
 }
@@ -2497,9 +2515,10 @@ async function runTimelineSync(plugin: RadialTimelinePlugin): Promise<void> {
             if (code === 'sharing_paused' || code === 'connection_changed' || code === 'connection_disconnected') return;
             // This computer's key: the vault's other computers keep sending.
             if (isThisComputersKeyProblem(code)) return;
-            // A book that cannot be read whole yet is held here, with nothing
-            // sent and nothing recorded, and tried again on the next cycle.
-            if (code === TIMELINE_SCAN_HELD) continue;
+            // A book that cannot be read whole yet, or that changed while it was
+            // read, is held here, with nothing sent and nothing recorded, and
+            // tried again on the next cycle.
+            if (code === TIMELINE_SCAN_HELD || code === 'book_changed') continue;
             const message = error instanceof Error ? error.message : t('ui.communityShareClient.timelineShareFailed');
             const removed = code === 'timeline_not_shared';
             // Disconnected from this vault on Community: updates stop here, with when.

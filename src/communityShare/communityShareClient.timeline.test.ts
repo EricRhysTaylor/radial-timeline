@@ -655,6 +655,59 @@ describe('Pause is a full outbound freeze', () => {
     });
 });
 
+describe('A book that changes while its timeline is read', () => {
+    beforeEach(() => vi.clearAllMocks());
+    type Harness = ReturnType<typeof harness>;
+    /** Another computer's settings, as Sync brings them: new objects, not the ones in use. */
+    const arrive = (h: Harness, change: Record<string, unknown>) => { h.plugin.settings.books = [{ ...h.book, ...change }]; };
+    const CHANGES: Array<[string, (h: Harness) => void]> = [
+        ['is removed', h => { h.plugin.settings.books = []; }],
+        ['gets another source folder', h => arrive(h, { sourceFolder: 'Books/Other' })],
+        ['gets another source folder in place', h => { h.book.sourceFolder = 'Books/Other'; }],
+        ['gets another Books name', h => arrive(h, { title: 'Another Name' })],
+        ['gets an old Public label', h => arrive(h, { publicLabel: 'A Label' })],
+        ['gets another Title', h => { h.plugin.app.metadataCache.getFileCache = () => ({ frontmatter: { Class: 'BookMeta', Book: { title: 'Another Title' } } }); }],
+    ];
+    const during = (h: Harness, change: (h: Harness) => void) => h.sceneData.mockImplementationOnce(async () => {
+        change(h);
+        return { items: h.scenes, bookMeta: { title: 'Public Name' } };
+    });
+
+    it.each(CHANGES)('an update sends nothing when the book %s, and records no failure', async (_what, change) => {
+        const h = harness();
+        await started(h);
+        h.scenes[0].synopsis = 'Changed.';
+        const request = respondWith({ body: answer() });
+        during(h, change);
+        await syncCommunityTimelinesIfDue(h.plugin as never);
+        expect(timelineCalls(request)).toEqual([]);
+        const record = timelineShareFor(h.plugin.settings.communityShare, 'book-1');
+        expect(record?.enabled).toBe(true);
+        expect(record?.lastError).toBeUndefined();
+    });
+
+    it.each(CHANGES)('turning it on says the book changed when it %s', async (_what, change) => {
+        const h = harness();
+        const request = respondToProjectSyncAndTimeline(answer());
+        during(h, change);
+        await expect(startTimelineSharing(h.plugin as never, h.book as never)).rejects.toMatchObject({ code: 'book_changed' });
+        expect(timelineCalls(request)).toEqual([]);
+    });
+
+    it('turning it on sends nothing when the source folder changed while the book list was sent', async () => {
+        const h = harness();
+        const request = respondToProjectSyncAndTimeline(answer());
+        const respond = request.getMockImplementation()!;
+        request.mockImplementation((async (options: { url: string }) => {
+            if (options.url.endsWith('community-project-sync')) h.book.sourceFolder = 'Books/Other';
+            return respond(options as never);
+        }) as never);
+        h.vault.folders.add('Books/Other');
+        await expect(startTimelineSharing(h.plugin as never, h.book as never)).rejects.toMatchObject({ code: 'book_changed' });
+        expect(timelineCalls(request)).toEqual([]);
+    });
+});
+
 describe('Timeline details', () => {
     beforeEach(() => vi.clearAllMocks());
 

@@ -35,6 +35,7 @@ export function setupMainPlotMode(view: RadialTimelineView, svg: SVGSVGElement):
         svg.classList.remove('scene-hover');
         clearSelection();
     });
+    manager.onHoverMiss = () => hoverLeave.from(null);
     view.renderScope.register(() => hoverLeave.cancel());
     const clearSelection = () => {
         hoverLeave.cancel();

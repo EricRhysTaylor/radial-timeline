@@ -24,7 +24,11 @@ function fitScores(layer: Element, scale: number): void {
     }
 }
 
+// Interaction setup can run again after paint. Both passes share the render scope.
+const watched = new WeakSet<SVGSVGElement>();
+
 export function watchGossamerDensity(svg: SVGSVGElement): () => void {
+    if (watched.has(svg)) return () => undefined;
     const segments = Number(svg.dataset.segmentCount || svg.dataset.numActs) || 3;
     const resize = setWheelDensity(svg, segments);
     const fitLayer = (scale: number) => {
@@ -45,7 +49,9 @@ export function watchGossamerDensity(svg: SVGSVGElement): () => void {
             node.nodeType === 1 && (node as Element).classList.contains('rt-gossamer-layer')))) fitLayer(wheelScale(svg));
     });
     changes.observe(root, { childList: true });
+    watched.add(svg);
     return () => {
+        watched.delete(svg);
         observer?.disconnect();
         changes.disconnect();
     };

@@ -1,3 +1,4 @@
+import { sceneGroupFor } from '../../renderer/dom/SceneDOMIndex';
 import { TFile } from 'obsidian';
 import { registerSceneDrop } from '../../timetable/timetableRegistry';
 import type { TimelineItem } from '../../types';
@@ -42,21 +43,6 @@ export function setupSceneInteractions(view: RadialTimelineView, group: Element,
             await openSceneNote(view, file, group, evt);
         })(); });
     }
-}
-
-/**
- * The scene cell a pointer target belongs to. A character-lane mark stands for
- * its scene's cell on the All Scenes ring, so hovering it hovers that scene.
- */
-function sceneGroupFor(svg: SVGSVGElement, target: Element | null): Element | null {
-    if (!target) return null;
-    const group = target.closest('.rt-scene-group');
-    if (group) return group;
-    const mark = target.closest('.ert-character-lane-mark[data-path]');
-    const ring = mark?.closest('.ert-character-lanes')?.getAttribute('data-ring');
-    const path = mark?.getAttribute('data-path');
-    if (!ring || !path) return null;
-    return svg.querySelector(`.rt-scene-group[data-ring="${ring}"][data-path="${path}"]`);
 }
 
 /** Names a hovered lane mark's character right beside the mark; any other target hides the name. */
@@ -108,6 +94,7 @@ export function setupAllScenesDelegatedHover(view: RadialTimelineView, container
         svg.classList.remove('scene-hover');
         clearSelection();
     });
+    manager.onHoverMiss = () => hoverLeave.from(null);
     view.renderScope.register(() => hoverLeave.cancel());
     const clearSelection = () => {
         hoverLeave.cancel();

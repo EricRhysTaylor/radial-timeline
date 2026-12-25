@@ -350,6 +350,30 @@ it('only measures the Chronologue rim on a live shade change, never on teardown'
     }
 });
 
+it('resolves a lane mark after a lens closes and leaves the highlight on an empty gap', () => {
+    const group = { querySelector: () => ({ id: 'scene-7' }) };
+    const lane = { getAttribute: () => '2' };
+    const mark = { getAttribute: () => '7.md', closest: (s: string): unknown =>
+        s === '.rt-scene-group' ? null : s === '.ert-character-lanes' ? lane : mark };
+    const hit = vi.fn().mockReturnValueOnce(mark).mockReturnValue(null);
+    const svg = {
+        ownerDocument: { elementFromPoint: hit },
+        contains: (el: unknown) => el === group || el === mark,
+        querySelector: (selector: string) => selector.includes('[data-ring="2"][data-path="7.md"]') ? group : null,
+    };
+    const onSceneHover = vi.fn(), onSceneLeave = vi.fn();
+    // SAFE: exercise the actual exit hit-test, with a lens already open, without painting the wheel.
+    const manager = Object.assign(Object.create(SceneInteractionManager.prototype), {
+        svg, currentGroup: { contains: () => true }, lenses: new Map([[1, {}]]), outsideLens: () => true,
+        resetAngularRedistribution: vi.fn(), onSceneHover, onSceneLeave,
+    }) as SceneInteractionManager;
+    const event = { clientX: 5, clientY: 4 } as MouseEvent;
+    manager.onMouseMove(event);
+    expect(onSceneHover).toHaveBeenCalledWith(group, 'scene-7', event);
+    manager.onMouseMove(event);
+    expect(onSceneLeave).toHaveBeenCalledOnce();
+});
+
 it('does not leak renderScope cleanups per pointermove frame in SceneInteractionManager', () => {
     const view = makeView();
     const registerSpy = vi.spyOn(view.renderScope, 'register');

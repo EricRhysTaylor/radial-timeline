@@ -305,6 +305,8 @@ export function createTimelineSVG(
     const isChronologueMode = currentMode === 'chronologue';
     const isSagaScope = getTimelineScope(settings) === 'saga';
     const sortByWhen = usesWhenOrdering(currentMode, settings);
+    // Report the same geometry to the hover lens and number rail that the rings use.
+    const actsToRender = sortByWhen ? 1 : numActs;
     const centeredActLabels = usesCenteredActLabels({ currentMode, isNarrativeRuntime, isSagaScope, sortByWhen });
     const beatLabelFontSize = (centeredActLabels ? NARRATIVE_BEAT_LABEL_FONT_SIZE_PX : BEAT_LABEL_FONT_SIZE_PX)
         * sizes.labelScale;
@@ -317,7 +319,7 @@ export function createTimelineSVG(
     const textStyle = `style="--ert-scene-title-size: ${sizes.title}px; --ert-label-scale: ${sizes.labelScale}"`; // SAFE: inline style used for the two computed numeric CSS variables shared with the layout.
     const timeRing = isChronologueMode && modeHasAllScenesOuterRing(currentMode) ? ` data-time-ring="${NUM_RINGS - 1}"` : '';
     let svg = `<svg width="${size}" height="${size}" viewBox="-${size / 2} -${size / 2} ${size} ${size}"
-                       xmlns="http://www.w3.org/2000/svg" class="radial-timeline-svg" ${textStyle} data-num-acts="${numActs}" data-segment-count="${numActs}" data-segment-kind="${segmentKind}" data-subplot-alignment="${usesSequenceAlignment(currentMode, plugin) ? 'sequence' : 'fill'}" data-line-inner-radius="${lineInnerRadius}"${isNarrativeRuntime ? ' data-runtime-view="true"' : ''}
+                       xmlns="http://www.w3.org/2000/svg" class="radial-timeline-svg" ${textStyle} data-num-acts="${numActs}" data-segment-count="${actsToRender}" data-segment-kind="${segmentKind}" data-subplot-alignment="${usesSequenceAlignment(currentMode, plugin) ? 'sequence' : 'fill'}" data-line-inner-radius="${lineInnerRadius}"${isNarrativeRuntime ? ' data-runtime-view="true"' : ''}
                        ${timeRing} preserveAspectRatio="xMidYMid meet">`;
 
 
@@ -540,11 +542,6 @@ export function createTimelineSVG(
     // Chronologue's duration and backbone arcs and the Narrative runtime view
     // draw from it; RingRenderer fills it from the sequence it already built.
     const outerRingPositionByKey: Map<string, PositionInfo> | undefined = (isChronologueMode || isNarrativeRuntime || characterLanes.length > 0) ? new Map() : undefined;
-
-    // Determine how many acts to render based on sorting method
-    // When date sorting: Use full 360° circle (only "act 0")
-    // Manuscript order: Use configured Act zones
-    const actsToRender = sortByWhen ? 1 : numActs;
 
     const stopRingRender = startPerfSegment(plugin, 'timeline.render-rings');
 

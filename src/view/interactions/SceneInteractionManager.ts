@@ -29,7 +29,7 @@ import { setWheelDensity, wheelScale } from './WheelDensity';
 import { canGrowWindow, lensWidth, needsLens, openLens, withinLens, type SceneLens } from './SceneLens';
 import { beatStagePaths, type RingItem } from './beatStage';
 import { getOuterRingIndex, setDisplayedCenter } from './dragGeometry';
-import { wheelIndex } from '../../renderer/dom/SceneDOMIndex';
+import { sceneGroupFor, wheelIndex } from '../../renderer/dom/SceneDOMIndex';
 import { sceneMarkTransform } from '../../renderer/utils/DenseNumbers';
 import { tracesHoveredScene } from '../../synopsis/previewSides';
 
@@ -60,6 +60,7 @@ export class SceneInteractionManager {
     // State tracking
     /** A lens exit can resolve a different scene from the event target, even on pointermove. */
     onHoverResolved?: (group: Element, sceneId: string) => void;
+    onHoverMiss?: () => void;
     private currentGroup: Element | null = null;
     private currentSceneId: string | null = null;
     private rafId: number | null = null;
@@ -281,10 +282,9 @@ export class SceneInteractionManager {
         if (mouseEvent && this.lenses.size && this.outsideLens(group)) {
             this.resetAngularRedistribution();
             const hit = this.restingScene(mouseEvent);
-            if (hit) {
-                group = hit.group;
-                sceneId = hit.id;
-            }
+            if (!hit) return;
+            group = hit.group;
+            sceneId = hit.id;
         }
         const inLens = this.isExpansionOn() && this.lenses.size > 0 &&
             group.getAttribute('data-ert-preview-side') === 'lens';
@@ -810,10 +810,14 @@ export class SceneInteractionManager {
 
     private restingScene(event: MouseEvent): { group: Element; id: string } | null {
         const hit = this.svg.ownerDocument.elementFromPoint(event.clientX, event.clientY);
-        const group = hit?.closest('.rt-scene-group');
-        if (!group || !this.svg.contains(group)) return null;
-        const id = group.querySelector('.rt-scene-path')?.id;
-        return id ? { group, id } : null;
+        const group = hit && this.svg.contains(hit) ? sceneGroupFor(this.svg, hit) : null;
+        const id = group?.querySelector('.rt-scene-path')?.id;
+        if (group && id) return { group, id };
+        // The displaced wedge can uncover empty space. Clear the mode's cache
+        // along with the manager's shade, just as on an ordinary pointer exit.
+        if (this.onHoverMiss) this.onHoverMiss();
+        else this.onSceneLeave();
+        return null;
     }
 
     private cancelLensTimer(): void {

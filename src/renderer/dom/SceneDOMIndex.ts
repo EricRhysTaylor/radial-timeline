@@ -4,6 +4,21 @@
  * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
  */
 
+/**
+ * The scene cell a pointer target belongs to. A character-lane mark stands for
+ * its scene's cell on the All Scenes ring, so hovering it hovers that scene.
+ */
+export function sceneGroupFor(svg: SVGSVGElement, target: Element | null): Element | null {
+    if (!target) return null;
+    const group = target.closest('.rt-scene-group');
+    if (group) return group;
+    const mark = target.closest('.ert-character-lane-mark[data-path]');
+    const ring = mark?.closest('.ert-character-lanes')?.getAttribute('data-ring');
+    const path = mark?.getAttribute('data-path');
+    if (!ring || !path) return null;
+    return svg.querySelector(`.rt-scene-group[data-ring="${ring}"][data-path="${path}"]`);
+}
+
 interface SceneCopy {
     group: Element;
     arc: Element | null;

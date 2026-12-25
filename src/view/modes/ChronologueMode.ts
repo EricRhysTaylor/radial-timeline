@@ -279,6 +279,8 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
         clearHoveredScene();
     };
 
+    manager.onHoverMiss = stopHover;
+
     // A finger tap away from the scenes puts the tapped synopsis away.
     clearOnTapAway(view.renderScope, svg,
         target => target.closest('.rt-scene-group[data-item-type="Scene"], .rt-scene-group[data-item-type="Backdrop"]') !== null,

@@ -1985,7 +1985,7 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
             activeBookMetaEditSourcePath = file.path;
             activeBookMetaPreviewOverride = applyBookMetaEditToPreview(meta, 'title', seen.label, file.path);
             // The label goes once Community has the name (settleLabel).
-            titleSaved('title', file, seen.label, { bookId: seen.bookId, label: seen.label, title: seen.label, path: file.path });
+            titleSaved('title', file, seen.label, { bookId: seen.bookId, label: seen.label, title: seen.label, path: file.path, connectionId: seen.connectionId });
             renderBookMetaPreview();
             refreshPublishingStatusCard();
             void renderMatterPreview();

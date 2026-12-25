@@ -686,6 +686,23 @@ describe('A book that changes while its timeline is read', () => {
         expect(record?.lastError).toBeUndefined();
     });
 
+    it('an update sends nothing when Keep timeline updated is turned off, and leaves it off', async () => {
+        const h = harness();
+        await started(h);
+        const request = respondWith({ body: answer() });
+        during(h, () => {
+            h.scenes[0].synopsis = 'Changed.';
+            // Another computer's settings, or this one's switch.
+            const live = h.plugin.settings.communityShare as { timelineShares?: Record<string, object> };
+            live.timelineShares = { ...live.timelineShares, 'book-1': { ...live.timelineShares?.['book-1'], enabled: false } };
+        });
+        await syncCommunityTimelinesIfDue(h.plugin as never);
+        expect(timelineCalls(request)).toEqual([]);
+        const record = timelineShareFor(h.plugin.settings.communityShare, 'book-1');
+        expect(record?.enabled).toBe(false);
+        expect(record?.lastError).toBeUndefined();
+    });
+
     it.each(CHANGES)('turning it on says the book changed when it %s', async (_what, change) => {
         const h = harness();
         const request = respondToProjectSyncAndTimeline(answer());

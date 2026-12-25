@@ -34,7 +34,7 @@ import { t } from '../i18n';
 import { CommunityShareError, assertStillSendable, postCommunityFunction, requireActiveConnection, syncCommunityProjects, timelineScanHold } from './communityShareClient';
 import { COMMUNITY_UUID_RE } from './communityShareSettings';
 import { communityBookKeys, rememberCommunityBookKey } from './bookKeys';
-import { bookIfUnchanged, clearTitleChange, pluginBookTitle, requestTitleChange, type LabelChoice } from './bookTitle';
+import { bookIfUnchanged, clearTitleChange, connectionIdNow, pluginBookTitle, requestTitleChange, type LabelChoice } from './bookTitle';
 import { readerName } from './publicLabel';
 import { bookDisconnectedNote, labelledBookDisconnectedNote } from './sharingWords';
 import { bestMatchPerCard, bookCheckRequests, vaultBookSceneIds } from './pickVault';
@@ -275,13 +275,15 @@ export async function answerSameBook(plugin: RadialTimelinePlugin, match: BookMa
  * label is kept in front of.
  */
 export async function sendPublicTitle(plugin: RadialTimelinePlugin, bookId: string, shown: string, overLabel?: LabelChoice): Promise<void> {
+    // Taken at the click: this send may wait behind another, and the connection can change meanwhile.
+    const connectionId = overLabel?.connectionId === undefined ? connectionIdNow(plugin) : overLabel.connectionId;
     const book = plugin.settings.books?.find(candidate => candidate.id === bookId);
     const title = overLabel ? await bookIfUnchanged(plugin, overLabel) && readerName(overLabel.title) : book && pluginBookTitle(plugin, book);
     if (!book || !title || title !== shown || openBookMatchFor(plugin, bookId)) {
         throw new CommunityShareError('book_changed', t('ui.communityShareSection.bookTitleChanged'));
     }
     if (!overLabel) requestTitleChange(plugin, book, title);
-    const answer = await syncCommunityProjects(plugin, overLabel ? { titleOverLabel: overLabel, ...(overLabel.asNewBook ? { shareAsNewBookKey: bookId } : {}) } : {});
+    const answer = await syncCommunityProjects(plugin, { connectionId, ...(overLabel ? { titleOverLabel: overLabel, ...(overLabel.asNewBook ? { shareAsNewBookKey: bookId } : {}) } : {}) });
     // The answer names books by this vault's own ids (syncCommunityProjects).
     const disconnected = answer.disconnected?.find(row => row.book_key === bookId);
     if (disconnected) {

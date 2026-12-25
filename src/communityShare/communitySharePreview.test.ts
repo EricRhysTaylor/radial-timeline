@@ -9,6 +9,7 @@ import {
     buildCommunityHourModeMixEntries,
     buildCommunitySharePreview
 } from './communitySharePreview';
+import { loadBookCards } from './communityShareClient';
 
 const emptyWeek = {
     startDate: '2026-06-21', endDate: '2026-06-27', days: 7, targetMode: 'words', minutesLogged: 0, sessionsCompleted: 0,
@@ -92,7 +93,7 @@ describe('Community Share preview builder', () => {
     describe('a book with an old Public label', () => {
         let connection = 0;
         /** The report's name for it, when Community shows `shown`, has no card (null), or can't be asked. */
-        const reportName = async (publishTitle: string | undefined, shown: string | null | 'offline', unreadNote = false, shareName = true, visibility = 'public', whileAsked: (settings: { books: Array<{ title: string; publicLabel?: string }> }) => void = () => undefined) => {
+        const reportName = async (publishTitle: string | undefined, shown: string | null | 'offline', unreadNote = false, shareName = true, visibility = 'public', whileAsked: (settings: { books: Array<{ title: string; publicLabel?: string }>; communityShare: ReturnType<typeof buildDefaultCommunityShareSettings> }, plugin: unknown) => void | Promise<void> = () => undefined) => {
             const settings = buildDefaultCommunityShareSettings();
             Object.assign(settings, { enabled: true, tier: 3, audience: 'public' });
             // Its own connection: the client remembers the names Community showed for each.
@@ -105,17 +106,18 @@ describe('Community Share preview builder', () => {
             }
             const vault = { activeBookId: 'book-1', books: [{ id: 'book-1', title: 'Working Title', publicLabel: 'Old Label', sourceFolder: 'Books/Old' }], communityShare: settings };
             vi.spyOn(obsidian, 'requestUrl').mockImplementation((async () => {
-                whileAsked(vault);
+                await whileAsked(vault, plugin);
                 if (shown === 'offline') throw new Error('offline');
                 return { status: 200, text: JSON.stringify({ ok: true, connected_project_id: null, profile: null, projects: shown ? [{ id: 'p-1', plugin_book_key: 'book-1', title: shown, visibility }] : [] }) };
             }) as never);
-            const { payload } = await buildCommunitySharePreview({
+            const plugin = {
                 manifest: { version: '9.4.0' },
                 app: { ...app, loadLocalStorage: () => null, saveLocalStorage: () => undefined, secretStorage: { getSecret: () => 'rtcs_current-secret' } },
                 settings: vault,
                 getWritingSessionService: () => ({ getRangeStats: async () => emptyWeek }),
                 getSceneData: async () => []
-            } as never);
+            };
+            const { payload } = await buildCommunitySharePreview(plugin as never);
             expect(JSON.stringify(payload)).not.toContain('Working Title');
             return payload['project.title'];
         };
@@ -145,6 +147,27 @@ describe('Community Share preview builder', () => {
             // Never the Books name.
             expect(await reportName(undefined, 'Old Label', false, true, 'public', forget)).toBeUndefined();
             expect(await reportName('The Real Title', 'Old Label', false, true, 'public', vault => { vault.books = []; })).toBeUndefined();
+        });
+
+        it.each([
+            ['private, and an older answer said public', 'private', { title: 'Old Label', visibility: 'public' }],
+            ['public, and another answer says private', 'public', { title: 'Old Label', visibility: 'private' }],
+            ['public, and another answer names it differently', 'public', { title: 'Another Name', visibility: 'public' }],
+        ])('has no name when Community says the card is %s', async (_what, visibility, other) => {
+            /** Another card lookup is answered while the report's own one is out. */
+            const overtake = async (vault: { books: unknown[]; communityShare: unknown }, plugin: unknown) => {
+                const own = vi.mocked(obsidian.requestUrl).getMockImplementation()!;
+                vi.mocked(obsidian.requestUrl).mockImplementation((async () => ({ status: 200, text: JSON.stringify({ ok: true, connected_project_id: null, profile: null, projects: [{ id: 'p-1', plugin_book_key: 'book-1', ...other }] }) })) as never);
+                await loadBookCards(plugin as never, vault.books as never, { askAgain: true });
+                vi.mocked(obsidian.requestUrl).mockImplementation(own);
+            };
+            expect(await reportName('The Real Title', 'Old Label', false, true, visibility, overtake)).toBeUndefined();
+            expect(await reportName(undefined, 'Old Label', false, true, visibility, overtake)).toBeUndefined();
+        });
+
+        it('has no name when the vault was connected elsewhere while Community was asked', async () => {
+            const reconnect = (vault: { communityShare: { connection: object } }) => { vault.communityShare.connection = { ...vault.communityShare.connection, connectionId: 'elsewhere' }; };
+            expect(await reportName(undefined, 'Old Label', false, true, 'public', reconnect)).toBeUndefined();
         });
 
         it('makes no report when Community can\'t be asked', async () => {

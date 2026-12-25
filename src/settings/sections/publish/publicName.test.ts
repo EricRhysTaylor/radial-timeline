@@ -271,6 +271,30 @@ describe('a Title an old Public label is kept in front of', () => {
             expect(labelStillReplaces(plugin as never, seen, { Class: 'BookMeta', Book: { title: written } }, NOTE_PATH)).toBe(true);
             expect(labelStillReplaces(plugin as never, seen, { Class: 'BookMeta', Book: { title: ['Other'] } }, NOTE_PATH)).toBe(false);
         });
+
+        it('Use as Title asks about the Title that is in the note when it is clicked, and may replace that one', async () => {
+            const ask = vi.mocked(confirmWithErtModal).mockReset().mockResolvedValue(true);
+            // The author changed the Title in Publish: the row has the new one, Obsidian hasn't read the note again.
+            const { buttons, use, plugin } = row('A Newer Title', { written: 'My Real Title' });
+            const file = (title: string) => { plugin.app.vault.read = async () => `---\nClass: BookMeta\nBook: ${JSON.stringify({ title })}\n---\n`; };
+            const click = async () => {
+                await buttons.get('Use as Title')!();
+                return (use.mock.calls as unknown as [typeof SEEN][]).at(-1)![0];
+            };
+            for (const title of ['A Newer Title', 'From Another Computer']) {
+                file(title);
+                const seen = await click();
+                expect(ask.mock.calls.at(-1)![1].message).toContain(`The Title “${title}” in`);
+                expect(seen).toMatchObject({ label: 'The Long Night', title, connectionId: 'c-1' });
+                expect(labelStillReplaces(plugin as never, seen, { Class: 'BookMeta', Book: { title } }, NOTE_PATH)).toBe(true);
+                expect(labelStillReplaces(plugin as never, seen, { Class: 'BookMeta', Book: { title: 'My Real Title' } }, NOTE_PATH)).toBe(false);
+            }
+            // The note has the label already: nothing is replaced, so nothing is asked.
+            ask.mockClear();
+            file('The Long Night');
+            expect(await click()).toMatchObject({ title: 'The Long Night' });
+            expect(ask).not.toHaveBeenCalled();
+        });
     });
 
     it('Use as Title replaces only the Title the author saw, checked in the file as it is written', async () => {

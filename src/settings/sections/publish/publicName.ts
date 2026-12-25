@@ -18,7 +18,7 @@ import { ButtonComponent, Notice, Setting, type Component, type TFile } from 'ob
 import { bookPublishTitle, readBookDetails, writtenBookTitle } from '../../../publishing/activeBookNotes';
 import type RadialTimelinePlugin from '../../../main';
 import { requestDescriptionChange } from '../../../communityShare/bookDescription';
-import { bookWithLabel, requestTitleChange, type LabelChoice } from '../../../communityShare/bookTitle';
+import { bookWithLabel, connectionIdNow, requestTitleChange, titleInFile, type LabelChoice } from '../../../communityShare/bookTitle';
 import { sendPublicTitle } from '../../../communityShare/bookRecognition';
 import { communityBookFor, CommunityShareError, communityShareErrorText, heldBookNote, scheduleCommunityProjectSync } from '../../../communityShare/communityShareClient';
 import { communityBookPageUrl } from '../../../communityShare/communityMailbox';
@@ -157,9 +157,9 @@ export async function publishTitleSaved(plugin: RadialTimelinePlugin, book: Book
     lineRedraws.get(book.id)?.();
 }
 
-/** Ask before the label replaces what the note's Title holds. True when that is nothing or only the starter Title, or the author agrees. */
+/** Ask before the label replaces what the note's Title holds. True when that is nothing, the label already or only the starter Title, or the author agrees. */
 export async function mayReplaceTitle(plugin: RadialTimelinePlugin, { written, label }: LabelChoice): Promise<boolean> {
-    if (!written || written === DEFAULT_BOOK_TITLE) return true;
+    if (!written || written === label || written === DEFAULT_BOOK_TITLE) return true;
     return confirmWithErtModal(plugin.app, {
         title: t('ui.publishSection.replaceTitleHeading'),
         message: t('ui.publishSection.replaceTitleBody', { title: written, label }),
@@ -315,7 +315,8 @@ export function renderDescriptionField(host: HTMLElement, scope: Component, plug
  * ("Untitled Manuscript") is not offered as Title. Only a vault that shares
  * with Community has the row: nothing else uses the label.
  * Each button carries the label, Title and note drawn here (LabelChoice), and
- * changes nothing if any of them is no longer the same.
+ * changes nothing if any of them is no longer the same. Use as Title takes the
+ * Title from the note's file as it is clicked.
  */
 export function renderLegacyLabelRow(host: HTMLElement, plugin: RadialTimelinePlugin, book: BookProfile, note: { title?: string; path?: string }, useAsTitle: (seen: LabelChoice) => Promise<void>, redraw: () => void): void {
     if (!hasActiveCommunityConnection(normalizeCommunityShareSettings(plugin.settings.communityShare))) return;
@@ -350,7 +351,10 @@ export function renderLegacyLabelRow(host: HTMLElement, plugin: RadialTimelinePl
         .setCta()
         .onClick(async () => {
             button.setDisabled(true);
-            if (await mayReplaceTitle(plugin, seen)) await useAsTitle(seen);
+            const connectionId = connectionIdNow(plugin);
+            // The Title may be newer than this row: the question names the one that is in the note now.
+            const now: LabelChoice = { ...seen, ...await titleInFile(plugin, seen), connectionId };
+            if (await mayReplaceTitle(plugin, now)) await useAsTitle(now);
             else redraw();
         }));
 }

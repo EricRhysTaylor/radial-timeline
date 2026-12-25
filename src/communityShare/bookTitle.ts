@@ -1,11 +1,11 @@
 import type RadialTimelinePlugin from '../main';
-import { bookPublishTitle, getBookMetaStatus, readBookDetails } from '../publishing/activeBookNotes';
+import { bookPublishTitle, getBookMetaStatus, readBookDetails, writtenBookTitle } from '../publishing/activeBookNotes';
 import type { BookProfile } from '../types/settings';
 import { frontmatterValues, readFrontmatterText } from '../utils/frontmatterText';
 import { chosenPublicName, publicBookTitle } from '../utils/publicBookTitle';
 import { hasOldLabel, labelUnsettled, labelWithoutTitle, readerName, shownName } from './publicLabel';
 // Used only inside functions, so the import cycle with the client is safe.
-import { communityBookFor, timelineScanHold } from './communityShareClient';
+import { communityBookFor, timelineScanHold, type BookCard } from './communityShareClient';
 
 /**
  * What this vault can call a book with an old Public label. `own`: its Title,
@@ -39,12 +39,17 @@ export function nameToSend(plugin: RadialTimelinePlugin, book: BookProfile): str
  * The public report names the book only by a name the author chose for readers
  * (chosenPublicName), never by its Books name. With an old Public label they
  * may not have chosen: then by the name on the book's Community card, only
- * while that card is public.
+ * while that card is public. `answered` is what Community said for this report
+ * (loadBookCards): with no answer for the book, or another one here since, the
+ * report has no name.
  */
-export function reportName(plugin: RadialTimelinePlugin, book: BookProfile): string | undefined {
+export function reportName(plugin: RadialTimelinePlugin, book: BookProfile, answered: Map<string, BookCard | null>): string | undefined {
     if (!hasOldLabel(book)) return chosenPublicName(book, bookPublishTitle(plugin, book));
-    const card = needsCardName(plugin, book, true) ? communityBookFor(plugin, book.id) : undefined;
-    return card && card.visibility !== 'public' ? undefined : nameToSend(plugin, book);
+    if (!needsCardName(plugin, book, true)) return nameToSend(plugin, book);
+    const card = answered.get(book.id);
+    const known = communityBookFor(plugin, book.id);
+    if (card === undefined || card?.title !== known?.title || (card && card.visibility !== 'public') || (known && known.visibility !== 'public')) return undefined;
+    return nameToSend(plugin, book);
 }
 
 /** Whether only the book's Community card can name it, in the book list or (`beyondList`) in what readers get. */
@@ -122,6 +127,13 @@ export interface LabelChoice {
     written?: string;
     /** The author was just told this book is disconnected on Community, and clicked Send again: it goes as a new book. */
     asNewBook?: true;
+    /** The Community connection at the click, null for none (connectionIdNow). */
+    connectionId?: string | null;
+}
+
+/** This vault's Community connection, null for none. */
+export function connectionIdNow(plugin: RadialTimelinePlugin): string | null {
+    return plugin.settings.communityShare?.connection?.connectionId ?? null;
 }
 
 /** The label, Title and note as this computer has them now. */
@@ -147,17 +159,24 @@ export async function bookIfUnchanged(plugin: RadialTimelinePlugin, seen: LabelC
         return now?.title === seen.title && now?.path === seen.path ? book : undefined;
     };
     if (!current()) return undefined;
-    const file = seen.path ? plugin.app.vault.getFileByPath(seen.path) : null;
+    const inFile = await titleInFile(plugin, seen);
+    if (!inFile || inFile.title !== seen.title) return undefined;
+    return current();
+}
+
+/** The Title the choice's Book Details note has in its file, which Obsidian may not have read yet. Undefined when the file can't be read, or isn't one. */
+export async function titleInFile(plugin: RadialTimelinePlugin, { path }: LabelChoice): Promise<Pick<LabelChoice, 'title' | 'written'> | undefined> {
+    const file = path ? plugin.app.vault.getFileByPath(path) : null;
     if (!file) return undefined;
     try {
         const text = readFrontmatterText(await plugin.app.vault.read(file));
-        const details = text && readBookDetails(plugin, frontmatterValues(text), file.path);
-        if (!details || details.title !== seen.title) return undefined;
-    } catch {
-        // A note that can't be read can't be shown to hold the same Title.
+        if (!text) return undefined;
+        const frontmatter = frontmatterValues(text);
+        const details = readBookDetails(plugin, frontmatter, file.path);
+        return details ? { title: details.title, written: writtenBookTitle(plugin, frontmatter) } : undefined;
+    } catch { // SAFE: a note that can't be read can't be shown to hold any Title, so nothing is sent or replaced on its account
         return undefined;
     }
-    return current();
 }
 
 /**

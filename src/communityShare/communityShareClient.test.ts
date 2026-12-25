@@ -1272,6 +1272,42 @@ describe('Community Share activation client', () => {
             expect(its.plugin.settings.communityShare.connection.bookListSyncError).toBeUndefined();
         });
 
+        it.each([['the Title of a labelled book', SEEN], ['a name with no old label', undefined]])('a Send that waited its turn stops when the vault was connected elsewhere meanwhile: %s', async (_what, choice) => {
+            const { plugin, book, sent, local } = setup('The Label');
+            if (!choice) delete book.publicLabel;
+            const { connection } = plugin.settings.communityShare;
+            const elsewhere = { ...connection, connectionId: `${connection.connectionId}-b`, profileId: 'profile-2' };
+            const answer = vi.mocked(obsidian.requestUrl).getMockImplementation()!;
+            // An earlier sync is out; while it is, the author clicks Send and then connects another account.
+            let release: () => void = () => undefined;
+            const held = new Promise<void>(resolve => { release = resolve; });
+            let posts = 0;
+            vi.mocked(obsidian.requestUrl).mockImplementation((async (request: { url: string }) => {
+                if (request.url.endsWith('community-project-sync') && posts++ === 0) await held;
+                return answer(request as never);
+            }) as never);
+            const earlier = syncCommunityProjects(plugin as never);
+            await vi.waitFor(() => expect(posts).toBe(1));
+            const send = sendPublicTitle(plugin as never, 'book-1', 'The Title', choice).then(() => undefined, (error: unknown) => error);
+            // Past the send's own look at the note.
+            await new Promise(resolve => setTimeout(resolve, 0));
+            plugin.settings.communityShare.connection = elsewhere;
+            release();
+            await earlier;
+            expect(await send).toMatchObject({ code: 'connection_changed' });
+            expect(posts).toBe(1);
+            expect(sent).toHaveLength(1);
+            expect([...local.keys()].filter(key => key.includes('title-edit:profile-2'))).toEqual([]);
+            expect(plugin.settings.communityShare.connection.bookListSyncError).toBeUndefined();
+        });
+
+        it('Use as Title sends nothing when the vault was connected elsewhere after the click', async () => {
+            const its = setup('The Label');
+            its.titles['Books/One'] = 'The Label';
+            await expect(sendPublicTitle(its.plugin as never, 'book-1', 'The Label', { ...SEEN, title: 'The Label', connectionId: 'the-one-at-the-click' })).rejects.toMatchObject({ code: 'connection_changed' });
+            expect(its.sent).toEqual([]);
+        });
+
         it.each<[string, (its: ReturnType<typeof setup>) => void]>([
             ['gone and the Title is a link', its => { delete its.book.publicLabel; its.titles['Books/One'] = '[[Private/Draft|The Label]]'; }],
             ['gone', its => { delete its.book.publicLabel; }],

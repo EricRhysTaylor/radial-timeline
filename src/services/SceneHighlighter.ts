@@ -3,6 +3,25 @@ import { sceneCellColor } from '../utils/sceneCellColor';
 
 const SPOTLIGHT_SELECTOR = '.rt-scene-path, .rt-number-square, .rt-number-text, .rt-scene-title, .rt-storybeat-title, .rt-discontinuity-marker';
 
+function resetSpotlight(svg: Element): NodeListOf<Element> {
+    svg.classList.remove('ert-scene-spotlight');
+    const all = svg.querySelectorAll(SPOTLIGHT_SELECTOR);
+    const gossamer = svg.getAttribute('data-mode') === 'gossamer';
+    all.forEach(element => {
+        element.classList.remove('rt-selected');
+        if (!gossamer) element.classList.remove('rt-non-selected');
+    });
+    return all;
+}
+
+/** A wheel taking over from Timetable must only clear its own external spotlight.
+ * Ordinary dense hovers never scan the scene elements. */
+export function clearExternalSpotlight(svg: Element): boolean {
+    if (!svg.classList.contains('ert-scene-spotlight')) return false;
+    resetSpotlight(svg);
+    return true;
+}
+
 export class SceneHighlighter {
     constructor(private plugin: RadialTimelinePlugin) {}
 
@@ -17,13 +36,7 @@ export class SceneHighlighter {
     spotlight(filePath: string | null): string | null {
         let color: string | null = null;
         for (const svg of this.timelineSvgs()) {
-            svg.classList.remove('ert-scene-spotlight');
-            const all = svg.querySelectorAll(SPOTLIGHT_SELECTOR);
-            const gossamer = svg.getAttribute('data-mode') === 'gossamer';
-            all.forEach(element => {
-                element.classList.remove('rt-selected');
-                if (!gossamer) element.classList.remove('rt-non-selected');
-            });
+            const all = resetSpotlight(svg);
             if (!filePath) continue;
             const groups = svg.querySelectorAll(`.rt-scene-group[data-path="${encodeURIComponent(filePath)}"]`);
             if (groups.length === 0) continue;

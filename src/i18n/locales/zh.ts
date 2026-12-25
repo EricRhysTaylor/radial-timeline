@@ -7624,7 +7624,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             clockLocal: '场景',
             radialTimelineCommands: '命令面板',
             subNavCompressed: '时间刻度',
-            subNavCompressedAria: '按故事时间分配外环空间。跨越较长故事时间的场景占据环上更多空间，较短的场景则占用更少。未定日期的场景单独显示。',
             clockSwitchAria: '显示场景时间所用的时区',
             clockSwitchTab: '时区',
             clockHome: '故事发生地',

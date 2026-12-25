@@ -7629,7 +7629,6 @@ export const th: DeepPartial<TranslationKeys> = {
             clockLocal: 'ฉาก',
             radialTimelineCommands: 'จานคำสั่ง',
             subNavCompressed: 'มาตราส่วนเวลา',
-            subNavCompressedAria: 'ปรับขนาดส่วนของวงแหวนด้านนอกตามเวลาในเรื่อง ฉากที่ครอบคลุมเวลานานจะใช้พื้นที่วงแหวนมากกว่า ส่วนฉากสั้นจะใช้น้อยกว่า ฉากที่ไม่ระบุวันที่มีส่วนแยกต่างหาก',
             clockSwitchAria: 'เขตเวลาที่ใช้แสดงเวลาของฉาก',
             clockSwitchTab: 'เขตเวลา',
             clockHome: 'สถานที่ดำเนินเรื่อง',

@@ -7623,7 +7623,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             clockLocal: 'シーン',
             radialTimelineCommands: 'コマンドパレット',
             subNavCompressed: '時間スケール',
-            subNavCompressedAria: '物語内の時間に合わせて外側のリングの表示幅を調整します。長い時間にわたるシーンほどリングを広く使い、短いシーンは狭く表示します。日付がないシーンには専用の区画があります。',
             clockSwitchAria: 'シーンの時刻を表示するタイムゾーン',
             clockSwitchTab: '時区',
             clockHome: '舞台',

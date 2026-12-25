@@ -7628,7 +7628,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "legendTimeReferenceBothDetail": "un intervalo alrededor del tiempo propio de la escena, o fechas a ambos lados",
             radialTimelineCommands: 'Paleta de comandos',
             subNavCompressed: 'Escala temporal',
-            subNavCompressedAria: 'Ajusta el anillo exterior al tiempo de la historia. Las escenas que abarcan más tiempo ocupan una parte mayor del anillo y las breves, una menor. Las escenas sin fecha tienen su propia sección.',
             clockSwitchAria: 'Zona horaria usada para mostrar la hora de las escenas',
             clockSwitchTab: 'ZH',
             clockHome: 'Escenario',

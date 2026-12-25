@@ -12,6 +12,7 @@
  */
 
 import type { RadialTimelineView } from '../TimeLineView';
+import { clearExternalSpotlight } from '../../services/SceneHighlighter';
 import { measureInteraction } from '../../renderer/utils/Performance';
 import {
     SceneAngleData,
@@ -163,6 +164,7 @@ export class SceneInteractionManager {
         
         // Register cleanup for animation frames and pin-state callback
         const onPinStateChange = (state: 'pinned' | 'unpinned' | 'stepped', hovered?: Element) => {
+            if (clearExternalSpotlight(this.svg)) this.syncTitleCopies();
             if (state === 'stepped') {
                 // The arrow keys moved the pin: light the new pinned scene and
                 // mute the old one around the scene still under the pointer.
@@ -295,6 +297,7 @@ export class SceneInteractionManager {
         this.currentGroup = group;
         this.currentSceneId = sceneId;
         this.onHoverResolved?.(group, sceneId);
+        if (clearExternalSpotlight(this.svg)) this.syncTitleCopies();
         const lights = !view.sceneDetails.pinned || tracesHoveredScene(view.currentMode);
         // Lit before the details measure the page, so entering the wheel restyles it once, not three times.
         view.sceneDetails.hover(group, mouseEvent, () => {
@@ -444,6 +447,7 @@ export class SceneInteractionManager {
     // ========================================================================
     
     private clearSelection(): void {
+        if (clearExternalSpotlight(this.svg)) this.syncTitleCopies();
         if (this.shade) {
             this.shade.clear();
             return;

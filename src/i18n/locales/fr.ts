@@ -7628,7 +7628,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "legendTimeReferenceBothDetail": "une période autour du moment de la scène, ou des dates de part et d'autre",
             radialTimelineCommands: 'Palette de commandes',
             subNavCompressed: 'Échelle de temps',
-            subNavCompressedAria: 'Dimensionne l’anneau extérieur selon le temps du récit. Une scène qui couvre une longue durée occupe plus de place sur l’anneau et une scène brève en occupe moins. Les scènes non datées ont leur propre section.',
             clockSwitchAria: 'Fuseau horaire utilisé pour afficher l’heure des scènes',
             clockSwitchTab: 'FH',
             clockHome: 'Lieu du récit',

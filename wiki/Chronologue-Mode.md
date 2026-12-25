@@ -118,7 +118,7 @@ The **alignment chip** at the left of the mode row switches subplot rings betwee
 
 ## Time scale
 
-Select **Time scale** beside **Fill** to size the outer All Scenes ring by story time. A scene that covers a long stretch of story time takes more of the ring, and a brief one takes less. Scenes at the same moment stay separate, and undated scenes get a section of their own. Subplot rings keep their usual layout. Time scale needs at least two different dates, or a date range.
+Select **Time scale** beside **Fill** to size the outer All Scenes ring by story time. A scene that covers a long stretch of story time takes more of the ring, and a brief one takes less. Scenes at the same moment stay separate. Undated scenes stay in sequence. Each gets a small, equal space that represents no elapsed time. Subplot rings keep their usual layout. Time scale needs at least two different dates, or a date range.
 
 ---
 

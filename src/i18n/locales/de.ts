@@ -7622,7 +7622,6 @@ export const de: DeepPartial<TranslationKeys> = {
             clockLocal: 'Szene',
             radialTimelineCommands: 'Befehlspalette',
             subNavCompressed: 'Zeitskala',
-            subNavCompressedAria: 'Passt den äußeren Ring an die erzählte Zeit an. Szenen, die einen langen Zeitraum abdecken, belegen einen größeren Teil des Rings. Kurze Szenen belegen weniger. Szenen ohne Datum erhalten einen eigenen Abschnitt.',
             clockSwitchAria: 'Zeitzone: Uhrzeitbezug der Szenen',
             clockSwitchTab: 'ZZ',
             clockHome: 'Schauplatz',

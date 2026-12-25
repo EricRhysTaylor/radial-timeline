@@ -8503,7 +8503,7 @@ export const en = {
             subNavShift: 'Shift',
             subNavShiftAria: 'Shift — elapsed time comparison',
             subNavCompressed: 'Time scale',
-            subNavCompressedAria: 'Size the outer ring by story time: a scene that covers a long stretch of story time takes more of the ring, and a brief one takes less. Undated scenes get a section of their own.',
+            subNavCompressedAria: 'Size the outer ring by story time: a scene that covers a long stretch of story time takes more of the ring, and a brief one takes less. Undated scenes stay in sequence. Each gets a small, equal space that represents no elapsed time.',
             clockSwitchAria: 'Time zone: which clock the scene times read',
             clockSwitchTab: 'TZ',
             clockHome: 'Setting',

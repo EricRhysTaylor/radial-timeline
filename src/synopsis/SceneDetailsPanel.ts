@@ -201,6 +201,11 @@ export class SceneDetails {
         this.syncHost();
     }
 
+    // A discarded wheel needs no new host state or rim measurements.
+    releasePreviewHandler(handler: NonNullable<SceneDetails['previewHandler']>) {
+        if (this.previewHandler === handler) this.previewHandler = undefined;
+    }
+
     onPinStateChange?: (state: 'pinned' | 'unpinned' | 'stepped', hovered?: Element) => void;
 
     constructor(private view: RadialTimelineView) {}

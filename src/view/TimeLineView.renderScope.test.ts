@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Component, type TFile } from 'obsidian';
 import { en } from '../i18n/locales/en';
 import { RadialTimelineView } from './TimeLineView';
+import { SceneHoverShade } from './interactions/SceneHoverShade';
 import { SceneInteractionManager } from './interactions/SceneInteractionManager';
 import type { LegendSection } from './interactions/LegendPanel';
 import type RadialTimelinePlugin from '../main';
@@ -317,6 +318,35 @@ it('keeps P (including CapsLock) and Escape working when a timeline header contr
     } finally {
         view.unload();
         vi.unstubAllGlobals();
+    }
+});
+
+it('only measures the Chronologue rim on a live shade change, never on teardown', () => {
+    const view = makeView();
+    setMode(view, 'chronologue');
+    const getBBox = vi.fn(() => ({ x: 20, width: 5 }));
+    const tick = { getBBox, setAttribute: vi.fn() };
+    const win = { createSvg: () => ({ classList: { add: vi.fn() } }) };
+    const svg = {
+        isConnected: true, ownerDocument: { defaultView: win, win },
+        getAttribute: () => null, appendChild: vi.fn(), querySelector: () => null,
+        querySelectorAll: (selector: string) => selector.includes('.rt-chronological-outer-ticks') ? [tick] : []
+    } as unknown as SVGSVGElement; // SAFE: a connected wheel with one measurable rim tick
+    Object.assign(view.sceneDetails, { svg });
+    const create = vi.spyOn(SceneHoverShade, 'create').mockReturnValue({ preview: vi.fn() } as unknown as SceneHoverShade);
+    try {
+        new SceneInteractionManager(view, svg, 3);
+        expect(view.sceneDetails.onPreviewChange).toBeDefined();
+        resetRenderScope(view);
+        expect(view.sceneDetails.onPreviewChange).toBeUndefined();
+        expect(getBBox).not.toHaveBeenCalled();
+
+        new SceneInteractionManager(view, svg, 3);
+        view.sceneDetails.onPreviewChange = undefined;
+        expect(getBBox).toHaveBeenCalledTimes(1);
+    } finally {
+        view.unload();
+        create.mockRestore();
     }
 });
 

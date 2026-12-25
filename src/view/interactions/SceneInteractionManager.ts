@@ -122,9 +122,7 @@ export class SceneInteractionManager {
         this.shade = SceneHoverShade.create(svg);
         const preview = (side: Parameters<SceneHoverShade['preview']>[0]) => this.shade?.preview(side);
         if (this.shade) view.sceneDetails.onPreviewChange = preview;
-        this.register(() => {
-            if (view.sceneDetails?.onPreviewChange === preview) view.sceneDetails.onPreviewChange = undefined;
-        });
+        this.register(() => view.sceneDetails?.releasePreviewHandler(preview));
         const win = svg.ownerDocument.defaultView;
         if (resize && win?.ResizeObserver) {
             // Refit on a settled pane size, never on a pointer move. Defer

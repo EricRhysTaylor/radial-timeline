@@ -65,12 +65,23 @@ function makePlugin(files: Map<string, string>, folders: Set<string>, { realSave
             return body;
         },
         write: async (path: string, body: string) => { writes.push(path); files.set(path, body); },
+        // Obsidian writes nothing when the text comes back unchanged.
+        process: async (path: string, change: (body: string) => string) => {
+            const before = files.get(path)!;
+            const next = change(before);
+            if (next !== before) { writes.push(path); files.set(path, next); }
+            return next;
+        },
+        append: async (path: string, body: string) => { files.set(path, (files.get(path) ?? '') + body); },
+        stat: async () => ({ mtime: Date.now() + 60_000 }),
         list: async () => ({ files: [], folders: [] }),
         mkdir: async () => undefined,
     };
     const plugin = new RadialTimelinePlugin(undefined as never, undefined as never);
     Object.assign(plugin, {
         app: {
+            loadLocalStorage: () => 'here',
+            saveLocalStorage: () => undefined,
             vault: {
                 adapter,
                 configDir: '.obsidian',
@@ -88,6 +99,7 @@ function makePlugin(files: Map<string, string>, folders: Set<string>, { realSave
         manifest: { id: 'radial-timeline', dir: '.obsidian/plugins/radial-timeline', version: '8.5.0' },
     });
     // Views and colours are not built in these tests; their redraws only need to be asked for.
+    Object.assign(plugin, { themeService: {} }); // As after onload; the redraws below do nothing.
     const redraws = {
         timeline: vi.spyOn(plugin, 'refreshTimelineIfNeeded').mockImplementation(() => undefined),
         colours: vi.spyOn(plugin, 'setCSSColorVariables').mockImplementation(() => undefined),
@@ -98,6 +110,7 @@ function makePlugin(files: Map<string, string>, folders: Set<string>, { realSave
             writes.push(DATA);
             files.set(DATA, JSON.stringify(data, null, 2));
         });
+        vi.spyOn(plugin, 'loadData').mockImplementation(async () => JSON.parse(files.get(DATA)!));
         return { plugin, writes, redraws };
     }
     // The save path under test is saveSettings' hold; what a real save writes is not.
@@ -253,7 +266,8 @@ describe('data.json changed by another computer while this one runs', () => {
         const held = plugin.settings;
         writes.length = 0;
 
-        files.set(DATA, settingsFile('Written on the other computer'));
+        // The other computer had this one's file, with what loading added to it.
+        files.set(DATA, files.get(DATA)!.replace('Written here', 'Written on the other computer'));
         await plugin.onExternalSettingsChange();
 
         expect(plugin.settings).toBe(held);

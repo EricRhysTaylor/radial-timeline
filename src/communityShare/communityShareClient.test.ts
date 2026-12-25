@@ -16,6 +16,7 @@ vi.mock('./communitySharePreview', async (importOriginal) => {
 });
 
 import * as obsidian from 'obsidian';
+import { requestDescriptionChange } from './bookDescription';
 import { bookDetailsVault } from '../../tests/helpers/bookDetailsVault';
 import { checkCommunityConnectionHere, warnIfCommunityNotConnectedHere } from './connectionHere';
 import { buildDefaultCommunityShareSettings, normalizeCommunityShareSettings } from './communityShareSettings';
@@ -26,6 +27,7 @@ import {
     beginCommunitySharing,
     canPostSessionsToFeed,
     connectedVaultConnectionId,
+    connectionKeysStoredHere,
     isThisComputersKeyProblem,
     confirmCommunityShareActivation,
     disconnectCommunityShare,
@@ -937,6 +939,34 @@ describe('Community Share activation client', () => {
         }
     });
 
+    it('sends only this computer’s edits and clears for the mapped book, until acknowledged', async () => {
+        const { plugin, secrets } = createPluginHarness();
+        vi.clearAllMocks();
+        const settings = plugin.settings.communityShare;
+        settings.enabled = true;
+        settings.connection = { status: 'connected', connectionId: 'conn-1', profileId: 'profile-1', projectId: 'p-1', secretId: 'rt.community-share.connection-secret' };
+        secrets.set('rt-community-share-connection-secret', 'rtcs_current-secret');
+        const book = { id: 'book-1', title: 'First', publicDescription: 'New description' };
+        Object.assign(plugin.settings, { books: [book, { id: 'book-2', title: 'Second' }] });
+        settings.recognizedBookKeys = [{ profileId: 'profile-1', bookId: book.id, key: 'original' }];
+        const requests: Record<string, unknown>[][] = [];
+        vi.spyOn(obsidian, 'requestUrl').mockImplementation(async request => {
+            requests.push(JSON.parse((request as { body: string }).body).projects);
+            if (requests.length === 2) {
+                book.publicDescription = '';
+                requestDescriptionChange(plugin as never, book);
+            }
+            return { status: 200, text: JSON.stringify({
+                ok: true, description_edits_supported: requests.length !== 1, updated: 1, created: 0,
+                projects: [{ id: 'p-1', book_key: 'original', title: 'First', visibility: 'private' }]
+            }) } as never;
+        });
+        requestDescriptionChange(plugin as never, book);
+        for (let i = 0; i < 4; i++) await syncCommunityProjects(plugin as never);
+        expect(requests.map(rows => rows[0].description_edit)).toEqual(['New description', 'New description', null, undefined]);
+        expect(requests.every(rows => rows[0].book_key === 'original' && !('description_edit' in rows[1]))).toBe(true);
+    });
+
     it('syncs Book Manager books as private community project shells', async () => {
         const { plugin, secrets } = createPluginHarness();
         vi.clearAllMocks();
@@ -996,7 +1026,7 @@ describe('Community Share activation client', () => {
             title: 'Public Title',
             // The Description from Book details shows with the book on
             // Community (Eric, 2026-12-11), cleaned to one line.
-            description: 'A pilot crosses the sea.',
+            initial_description: 'A pilot crosses the sea.',
             order_index: 0,
             // Each book carries its OWN targets; malformed/missing dates go as
             // null (clears server value), never as garbage.
@@ -1015,12 +1045,13 @@ describe('Community Share activation client', () => {
         expect(JSON.stringify(body)).not.toContain('Second Book');
         // The website's logline is its own field: the book list never sets it.
         expect(body.projects[0]).not.toHaveProperty('logline');
-        // A book without a Description sends null, which clears Community's copy.
-        expect(body.projects[1].description).toBeNull();
+        // The initial value can only seed a new project.
+        expect(body.projects[1].initial_description).toBeNull();
+        expect(body.projects.every(row => !('description' in row) && !('description_edit' in row))).toBe(true);
         // Community keeps 500 characters; the plugin cuts it there first.
-        expect(body.projects[2].description).toHaveLength(500);
+        expect(body.projects[2].initial_description).toHaveLength(500);
         // The cut counts characters, so an emoji at the edge stays whole.
-        expect(body.projects[3].description).toBe('abcd'.repeat(125).slice(0, 499) + '🌊');
+        expect(body.projects[3].initial_description).toBe('abcd'.repeat(125).slice(0, 499) + '🌊');
         // A book with neither a Title nor a label sends its working title: the
         // contract's share-surfaces amendment stores every book as a PRIVATE
         // shell that only the author can see on My Books until they switch it
@@ -1068,7 +1099,7 @@ describe('Community Share activation client', () => {
         vi.spyOn(obsidian, 'requestUrl').mockResolvedValue({
             status: 200,
             text: JSON.stringify({
-                ok: true, created: 0, updated: 1,
+                ok: true, description_edits_supported: true, created: 0, updated: 1,
                 projects: [{ id: 'p-1', book_key: 'book-1', title: 'Rings', visibility: 'private' }],
                 descriptions_refused: [{ book_key: 'book-1', title: 'Rings', message }]
             })
@@ -1084,6 +1115,15 @@ describe('Community Share activation client', () => {
         await syncCommunityProjects(plugin as never);
 
         expect(notices).toEqual([`“Rings”: ${message}`]);
+        // A refusal after each deliberate rewrite still needs its own notice.
+        const book = plugin.settings.books![0];
+        for (const text of ['First rewrite', 'Second rewrite']) {
+            book.publicDescription = text;
+            requestDescriptionChange(plugin as never, book);
+            await syncCommunityProjects(plugin as never);
+            await syncCommunityProjects(plugin as never);
+        }
+        expect(notices).toEqual(Array(3).fill(`“Rings”: ${message}`));
         // The sync itself succeeded: nothing is recorded as a failure.
         expect(plugin.settings.communityShare.connection.bookListSyncError).toBeUndefined();
         noticeSpy.mockRestore();
@@ -2443,9 +2483,14 @@ describe('One vault on several computers', () => {
         const before = JSON.parse(JSON.stringify(plugin.settings.communityShare)) as Record<string, unknown>;
         vi.clearAllMocks();
         vi.spyOn(obsidian, 'requestUrl').mockResolvedValue(confirmAnswer(true));
+        const keys = connectionKeysStoredHere();
+        let keysAtSave = keys;
+        plugin.saveSettings.mockImplementation(async () => { keysAtSave = connectionKeysStoredHere(); });
 
         await confirmCommunityShareActivation(plugin as never, 'activation-token-from-website');
 
+        // The settings don't change, so this count is how the Mailbox learns of the new key.
+        expect(keysAtSave).toBe(keys + 1);
         expect(secrets.get('rt-community-share-connection-secret')).toBe('rtcs_this-computer');
         const after = plugin.settings.communityShare;
         // A pause made on the other computer stands.
@@ -2458,11 +2503,13 @@ describe('One vault on several computers', () => {
     it('a key this computer cannot save leaves the vault connected on its other computers', async () => {
         const { plugin } = connectedHarness({}, { failConnectionSecretStorage: true });
         const before = JSON.parse(JSON.stringify(plugin.settings.communityShare)) as Record<string, unknown>;
+        const keys = connectionKeysStoredHere();
         vi.clearAllMocks();
         const request = vi.spyOn(obsidian, 'requestUrl').mockResolvedValue(confirmAnswer(true));
 
         await expect(confirmCommunityShareActivation(plugin as never, 'activation-token-from-website'))
             .rejects.toMatchObject({ code: 'secret_storage_failed', message: expect.stringContaining('Your other computers stay connected') });
+        expect(connectionKeysStoredHere()).toBe(keys);
 
         const urls = request.mock.calls.map(([options]) => (options as { url: string }).url);
         expect(urls.some(url => url.endsWith('community-share-disconnect'))).toBe(false);

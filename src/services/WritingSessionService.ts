@@ -483,6 +483,7 @@ export function normalizeWritingSessionsSettings(settings: WritingSessionsSettin
                     ? Math.max(0, Math.round(active.countdownSegmentStartElapsedMs ?? 0))
                     : undefined,
                 lastActivityAt: typeof active.lastActivityAt === 'string' ? active.lastActivityAt : undefined,
+                lastTypedAt: typeof active.lastTypedAt === 'string' ? active.lastTypedAt : undefined,
                 idleAuto: active.idleAuto === true,
                 sceneActivity: normalizeSceneActivityMap(active.sceneActivity),
                 currentScenePath: typeof active.currentScenePath === 'string' ? active.currentScenePath : undefined,
@@ -791,6 +792,7 @@ export class WritingSessionService {
         if (!active || active.pausedAt || count <= 0) return;
         const words = Math.round(count);
         active.typedWords = Math.max(0, Math.round(active.typedWords || 0)) + words;
+        active.lastTypedAt = nowIso();
         // Per-scene attribution only when the typing happened in a scene file.
         if (scenePath) addSceneActivity(active, scenePath, { typedWords: words });
     }
@@ -1158,6 +1160,8 @@ export class WritingSessionService {
         const pausedAt = new Date();
         active.elapsedMsBeforePause = activeElapsedMs(active, pausedAt);
         active.pausedAt = pausedAt.toISOString();
+        // The author did this, so this copy of the session stands over one paused by the clock (settingsMerge.ts).
+        active.lastActivityAt = active.pausedAt;
         // Manual hold: auto-track must not silently resume or finalize this.
         active.idleAuto = false;
         await this.plugin.saveSettings();

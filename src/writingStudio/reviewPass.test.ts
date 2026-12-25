@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { type App, TFile } from 'obsidian';
 import { numberPass, firstRevision, readReviewBook, summarizePass, type ReviewMark, type StudioBridge } from './reviewModel';
 import { ReviewConflict, ReviewStore } from './reviewStore';
+import { StudioReview } from './StudioReview';
 
 const mark: ReviewMark = {
     id: 'one', sceneId: 'scene1', path: 'One.md', kind: 'edit', quote: 'Wait.',
@@ -17,10 +18,12 @@ function fixture() {
         { id: 'later', title: 'Later', author: 'Author', marks: [] },
     ] });
     const app = { vault: {
-        getFileByPath: () => file, getAbstractFileByPath: () => file, read: async () => raw,
+        getFileByPath: () => file, getAbstractFileByPath: () => file,
+        read: async () => { if (unreadable) throw new Error('Unreadable'); return raw; },
         process: async (_file: TFile, edit: (current: string) => string) => { raw = edit(raw); },
     } } as unknown as App;
-    return { store: () => new ReviewStore(app, 'book'), raw: () => raw };
+    let unreadable = false;
+    return { store: () => new ReviewStore(app, 'book'), raw: () => raw, unreadable: (on: boolean) => { unreadable = on; } };
 }
 
 describe('Finishing a review pass', () => {
@@ -108,7 +111,7 @@ describe('A review file changed by another window or Sync', () => {
     const item = { id: 'one', kind: 'edit' as const, sceneId: 'scene1', path: 'One.md', quote: 'Wait.', note: '', replacement: 'Stop.', tags: [] };
     it('records the receipt for marks already sent, so they are not offered again', async () => {
         const { vault, here } = await twoWindows();
-        expect(await here.linkReceipts('first', { type: 'batch', key: 'batch1' }, [item])).toBe(1);
+        expect(await here.linkReceipts('first', { type: 'batch', key: 'batch1' }, [item], [mark])).toBe(1);
         const saved = readReviewBook(vault.raw(), 'book').passes[0];
         expect(saved.marks.find(m => m.id === 'one')?.receipt).toEqual({ type: 'batch', key: 'batch1' });
         expect(saved.marks.find(m => m.id === 'theirs')).toBeDefined();
@@ -121,8 +124,89 @@ describe('A review file changed by another window or Sync', () => {
         await here.load();
         await other.load();
         await other.saveMark('first', mark, { ...mark, replacement: 'Halt.' }, false);
-        expect(await here.linkReceipts('first', { type: 'batch', key: 'batch1' }, [item])).toBe(0);
+        expect(await here.linkReceipts('first', { type: 'batch', key: 'batch1' }, [item], [mark])).toBe(0);
         expect(readReviewBook(vault.raw(), 'book').passes[0].marks[0].receipt).toBeUndefined();
+    });
+    it('keeps the receipt when the file could not be read again, and saves it with the next change', async () => {
+        const { vault, here } = await twoWindows();
+        vault.unreadable(true);
+        await expect(here.linkReceipts('first', { type: 'batch', key: 'batch1' }, [item], [mark])).rejects.toThrow();
+        expect(summarizePass(here.pass!.marks).unsent).toEqual([]);
+        vault.unreadable(false);
+        // The other window's note arrives; the sent one is still not offered again.
+        await here.reloadIfChanged();
+        expect(summarizePass(here.pass!.marks).unsent.map(m => m.id)).toEqual(['theirs']);
+        await here.setFinished('first', true);
+        const saved = readReviewBook(vault.raw(), 'book').passes[0];
+        expect(saved.marks.find(m => m.id === 'one')?.receipt).toEqual({ type: 'batch', key: 'batch1' });
+        expect(saved.marks.map(m => m.id)).toEqual(['one', 'theirs']);
+    });
+    it.each([
+        ['moved to another passage', { quote: 'Go.', prefix: 'Then ' }],
+        ['moved to the same words elsewhere', { prefix: 'Later, ' }],
+        ['moved to another scene', { sceneId: 'scene2', path: 'Two.md' }],
+        ['turned into a question', { kind: 'question' as const }],
+        ['tagged', { tags: ['pacing'] }],
+        ['gave another note', { note: 'Too slow.' }],
+        ['gave another replacement', { replacement: 'Halt.' }],
+    ])('does not put a waiting receipt on a note that another window %s', async (_, change) => {
+        const vault = fixture();
+        const here = vault.store();
+        const other = vault.store();
+        await here.load();
+        await other.load();
+        await other.saveMark('first', mark, { ...mark, ...change }, false);
+        vault.unreadable(true);
+        await expect(here.linkReceipts('first', { type: 'batch', key: 'batch1' }, [item], [mark])).rejects.toThrow();
+        vault.unreadable(false);
+        await here.reloadIfChanged();
+        expect(summarizePass(here.pass!.marks).unsent.map(m => m.id)).toEqual(['one']);
+        await here.setFinished('first', true);
+        const saved = readReviewBook(vault.raw(), 'book').passes[0].marks[0];
+        expect(saved).toMatchObject(change);
+        expect(saved.receipt).toBeUndefined();
+    });
+    it('still puts a waiting receipt on its note when the scene was only renamed', async () => {
+        const vault = fixture();
+        const here = vault.store();
+        const other = vault.store();
+        await here.load();
+        await other.load();
+        await other.saveMark('first', mark, { ...mark, path: 'Renamed.md' }, false);
+        vault.unreadable(true);
+        // The sent words were the scene's Markdown, and the marks sent are this window's own.
+        await expect(here.linkReceipts('first', { type: 'batch', key: 'batch1' }, [{ ...item, quote: '*Wait.*' }], here.pass!.marks)).rejects.toThrow();
+        vault.unreadable(false);
+        await here.reloadIfChanged();
+        await here.setFinished('first', true);
+        expect(readReviewBook(vault.raw(), 'book').passes[0].marks[0]).toMatchObject({ path: 'Renamed.md', receipt: { key: 'batch1' }, sourceQuote: '*Wait.*' });
+    });
+    it('saves a note in its own pass without moving the other windows back to it', async () => {
+        const vault = fixture();
+        const here = vault.store();
+        await here.load();
+        const other = vault.store();
+        await other.load();
+        await other.change((_, book) => { book.current = 'later'; });
+        // The note was begun in the first pass before the other window moved on.
+        await here.saveMark('first', undefined, { ...mark, id: 'mine' }, true);
+        const saved = readReviewBook(vault.raw(), 'book');
+        expect(saved.passes[0].marks.map(m => m.id)).toEqual(['one', 'mine']);
+        expect(saved.current).toBe('later');
+    });
+    it('says so when the note being reattached is gone or was sent meanwhile', async () => {
+        const vault = fixture();
+        const store = vault.store();
+        await store.load();
+        const review = Object.assign(Object.create(StudioReview.prototype) as object, { store, sending: false, host: { refresh: vi.fn() } }) as unknown as {
+            reattach(id: string, place: Partial<ReviewMark>): Promise<void>;
+        }; // SAFE: the real move with only the store and the redraw it calls
+        await review.reattach('one', { quote: 'Go.' });
+        expect(store.pass?.marks[0].quote).toBe('Go.');
+        await expect(review.reattach('removed', { quote: 'No.' })).rejects.toThrow('changed elsewhere');
+        await store.change(pass => { pass.marks[0].receipt = { type: 'batch', key: 'batch1' }; });
+        await expect(review.reattach('one', { quote: 'No.' })).rejects.toThrow('changed elsewhere');
+        expect(store.pass?.marks[0].quote).toBe('Go.');
     });
     it('reads the file again when it changes on disk, and not after its own write', async () => {
         const { here } = await twoWindows();
@@ -142,9 +226,11 @@ describe('Rereading and writing the review file one at a time', () => {
         let raw = initial;
         const gates: Array<() => void> = [];
         let held = false;
+        let failing = false;
         const read = async () => {
             const snapshot = raw;
             if (held) await new Promise<void>(resolve => gates.push(resolve));
+            if (failing) { failing = false; throw new Error('Vault write failed'); }
             return snapshot as string;
         };
         const app = { vault: {
@@ -158,6 +244,8 @@ describe('Rereading and writing the review file one at a time', () => {
         return {
             store: () => new ReviewStore(app, 'book'), raw: () => raw, set: (next: string) => { raw = next; },
             hold: (on: boolean) => { held = on; }, release: () => gates.shift()?.(),
+            /** The held step fails once released. */
+            fail: () => { failing = true; },
         };
     }
     const settle = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
@@ -196,5 +284,119 @@ describe('Rereading and writing the review file one at a time', () => {
         await expect(here.saveMark(owner, undefined, { ...mark, id: 'mine' }, false)).rejects.toThrow(ReviewConflict);
         await here.saveMark(owner, undefined, { ...mark, id: 'mine' }, true);
         expect(readReviewBook(vault.raw()!, 'book').passes[0].marks.map(m => m.id)).toEqual(['theirs', 'mine']);
+    });
+
+    const itemOf = (m: ReviewMark) => ({ id: m.id, kind: m.kind, sceneId: m.sceneId, path: m.path, quote: m.quote, note: m.note, replacement: m.replacement, tags: m.tags });
+    const receiptOf = (id: string) => ({ type: 'batch' as const, key: 'batch-' + id });
+    const linkIn = (store: ReviewStore, m: ReviewMark) => store.linkReceipts('first', receiptOf(m.id), [itemOf(m)], [m]);
+    const saved = (raw: string | null) => Object.fromEntries(readReviewBook(raw!, 'book').passes[0].marks.map(m => [m.id, m.receipt?.key]));
+    const two = { ...mark, id: 'two' };
+    const three = { ...mark, id: 'three' };
+    /** Let every held vault step finish, however many the store makes. */
+    async function drain(vault: ReturnType<typeof gatedVault>) {
+        for (let i = 0; i < 20; i++) { vault.release(); await settle(); }
+    }
+
+    it.each([
+        ['two', [mark, two]],
+        ['three', [mark, two, three]],
+    ])('saves %s receipts that arrive while the first is still being written', async (_, marks) => {
+        const vault = gatedVault(book(marks));
+        const here = vault.store();
+        await here.load();
+        vault.hold(true);
+        const linking = Promise.allSettled(marks.map(m => linkIn(here, m)));
+        await settle();
+        // Shown as sent at once, and still after the first write replaced this window's data.
+        expect(summarizePass(here.pass!.marks).unsent).toEqual([]);
+        vault.release();
+        await settle();
+        expect(summarizePass(here.pass!.marks).unsent).toEqual([]);
+        await drain(vault);
+        expect(await linking).toEqual(marks.map(() => ({ status: 'fulfilled', value: 1 })));
+        const all = Object.fromEntries(marks.map(m => [m.id, 'batch-' + m.id]));
+        expect(saved(vault.raw())).toEqual(all);
+        const reopened = vault.store();
+        vault.hold(false);
+        await reopened.load();
+        expect(summarizePass(reopened.pass!.marks).unsent).toEqual([]);
+    });
+    it('saves a waiting receipt, and the failed one with it, when the write before it fails', async () => {
+        const vault = gatedVault(book([mark, two]));
+        const here = vault.store();
+        await here.load();
+        vault.hold(true);
+        const first = linkIn(here, mark);
+        const second = linkIn(here, two);
+        const outcome = Promise.allSettled([first, second]);
+        await settle();
+        vault.fail();
+        await drain(vault);
+        expect((await outcome).map(o => o.status)).toEqual(['rejected', 'fulfilled']);
+        expect(saved(vault.raw())).toEqual({ one: 'batch-one', two: 'batch-two' });
+    });
+    it('saves both receipts when another window changed the file before the first write', async () => {
+        const vault = gatedVault(book([mark, two]));
+        const here = vault.store();
+        await here.load();
+        vault.set(book([mark, two, { ...mark, id: 'theirs' }]));
+        vault.hold(true);
+        const linking = Promise.all([linkIn(here, mark), linkIn(here, two)]);
+        await settle();
+        await drain(vault);
+        expect(await linking).toEqual([1, 1]);
+        expect(saved(vault.raw())).toEqual({ one: 'batch-one', two: 'batch-two', theirs: undefined });
+    });
+    it('keeps a receipt that arrives while another pass is made current', async () => {
+        const vault = gatedVault(JSON.stringify({ schemaVersion: 1, bookId: 'book', current: 'first', passes: [
+            { id: 'first', title: 'First', author: 'Author', marks: [mark] },
+            { id: 'later', title: 'Later', author: 'Author', marks: [] },
+        ] }));
+        const here = vault.store();
+        await here.load();
+        vault.hold(true);
+        const switching = here.change((_, b) => { b.current = 'later'; });
+        await settle();
+        const linking = linkIn(here, mark);
+        await drain(vault);
+        await switching;
+        expect(await linking).toBe(1);
+        expect(readReviewBook(vault.raw()!, 'book').current).toBe('later');
+        expect(saved(vault.raw())).toEqual({ one: 'batch-one' });
+    });
+    it('does not link a mark that the write in progress edits or removes', async () => {
+        const vault = gatedVault(book([mark, two]));
+        const here = vault.store();
+        await here.load();
+        vault.hold(true);
+        const changing = here.change(pass => {
+            pass.marks = pass.marks.filter(m => m.id !== 'two');
+            pass.marks[0].replacement = 'Halt.';
+        });
+        await settle();
+        const linking = Promise.all([linkIn(here, mark), linkIn(here, two)]);
+        await drain(vault);
+        await changing;
+        expect(await linking).toEqual([0, 0]);
+        expect(readReviewBook(vault.raw()!, 'book').passes[0].marks).toMatchObject([{ id: 'one', replacement: 'Halt.' }]);
+        expect(saved(vault.raw())).toEqual({ one: undefined });
+    });
+    it('refuses an edit begun before the note was sent, while its receipt still waits', async () => {
+        const vault = gatedVault(book([mark]));
+        const here = vault.store();
+        await here.load();
+        // The edit dialog holds this window's own mark, and copies it when it opens.
+        const baseline = here.pass!.marks[0];
+        const next = { ...baseline, note: 'Too slow.' };
+        vault.hold(true);
+        const linking = linkIn(here, mark).catch(() => undefined);
+        await settle();
+        vault.fail();
+        await drain(vault);
+        await linking;
+        vault.hold(false);
+        await expect(here.saveMark('first', baseline, next, false)).rejects.toThrow(ReviewConflict);
+        await here.setFinished('first', true);
+        expect(saved(vault.raw())).toEqual({ one: 'batch-one' });
     });
 });

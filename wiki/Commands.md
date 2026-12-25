@@ -1,4 +1,4 @@
-Open the Obsidian Command Palette and type `Radial timeline` to filter the list:
+Open the Obsidian Command Palette and type `Radial Timeline` to filter the list:
 *   **Mac**: `Cmd + P`
 *   **Windows/Linux**: `Ctrl + P`
 
@@ -7,7 +7,7 @@ Open the Obsidian Command Palette and type `Radial timeline` to filter the list:
 
 ## Command Index
 
-To browse alphabetically, leave the search box empty and scroll to **Radial timeline**. Recently used commands appear at the top. Once you type, Obsidian ranks the results by how closely they match. Type a feature name like `Inquiry` or `Timetable` to narrow the list.
+To browse alphabetically, leave the search box empty and scroll to **Radial Timeline**. Recently used commands appear at the top. Once you type, Obsidian ranks the results by how closely they match. Type a feature name like `Inquiry` or `Timetable` to narrow the list.
 
 1. **[Author progress report (APR)](Author-Progress-Report)** ← standalone guide
 2. **[Book Designer](Book-Designer)** opens your story workspace. **Book Manager** organizes books and folders. **[Scene Builder](Scene-Builder)** creates a starting outline.
@@ -282,25 +282,25 @@ Related: [AI Pulse Triplet Analysis](AI-Pulse-Analysis), [Summary scene refresh]
 
 ## Timetable open
 
-**Radial timeline: Timetable open** opens or focuses the Bases view for the timeline’s current book or saga. Enable the Bases core plugin first. See [Timetable](Timetable).
+**Radial Timeline: Timetable open** opens or focuses the Bases view for the timeline’s current book or saga. Enable the Bases core plugin first. See [Timetable](Timetable).
 
 ---
 
 ## Timetable reset columns to recommended
 
-**Radial timeline: Timetable reset columns to recommended** gives the active Timetable view the recommended columns for its scenes, after a confirm, and clears its saved column widths. Filters, sorts, grouping, and the file’s other views stay as they are. The same action is in the column header menu. See [Columns](Timetable#columns).
+**Radial Timeline: Timetable reset columns to recommended** gives the active Timetable view the recommended columns for its scenes, after a confirm, and clears its saved column widths. Filters, sorts, grouping, and the file’s other views stay as they are. The same action is in the column header menu. See [Columns](Timetable#columns).
 
 ---
 
 ## Timetable restore a Radial Timetable view
 
-**Radial timeline: Timetable restore a Radial Timetable view** adds a fresh **Radial Timetable** view to the open `.base` file with the recommended settings, for when you have deleted or reshaped yours. Your other views, the Base filters and your notes stay as they are. The same action is in the `.base` file’s menu and under the **?** beside **Saved views**. See [Saved views](Timetable#saved-views).
+**Radial Timeline: Timetable restore a Radial Timetable view** adds a fresh **Radial Timetable** view to the open `.base` file with the recommended settings, for when you have deleted or reshaped yours. Your other views, the Base filters and your notes stay as they are. The same action is in the `.base` file’s menu and under the **?** beside **Saved views**. See [Saved views](Timetable#saved-views).
 
 ---
 
 ## Scene promote note
 
-**Radial timeline: Scene promote note** reviews a sketch or unclassified note for conversion to a scene, preserving its text and existing properties. See [Promoting notes](Timetable#promote-a-note-to-a-scene).
+**Radial Timeline: Scene promote note** reviews a sketch or unclassified note for conversion to a scene, preserving its text and existing properties. See [Promoting notes](Timetable#promote-a-note-to-a-scene).
 
 ---
 
@@ -312,11 +312,11 @@ Related: [AI Pulse Triplet Analysis](AI-Pulse-Analysis), [Summary scene refresh]
 
 ## Canvas convert cards to scenes or sketches
 
-**Radial timeline: Canvas convert cards to scenes or sketches** turns text cards on the open Canvas into scenes or sketches in a book. See [Bring ideas from Canvas](Timetable#bring-ideas-from-canvas).
+**Radial Timeline: Canvas convert cards to scenes or sketches** turns text cards on the open Canvas into scenes or sketches in a book. See [Bring ideas from Canvas](Timetable#bring-ideas-from-canvas).
 
 ---
 
 <a name="welcome-screen"></a>
 ## Welcome screen
 
-**Radial timeline: Welcome screen** shows the welcome screen in the timeline view, in any vault, even one with scenes. Close it with the **×** in its corner to return to the timeline as it was. A new vault shows the welcome once; after you close it, an empty book opens on the empty timeline, whose small **Welcome** link brings it back.
+**Radial Timeline: Welcome screen** shows the welcome screen in the timeline view, in any vault, even one with scenes. Close it with the **×** in its corner to return to the timeline as it was. A new vault shows the welcome once; after you close it, an empty book opens on the empty timeline, whose small **Welcome** link brings it back.

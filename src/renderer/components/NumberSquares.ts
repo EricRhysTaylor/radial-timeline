@@ -131,7 +131,7 @@ export interface NumberSquareSpec {
  * State classes for a square and its number. A graded square carries its
  * grade on both: the square takes the grade fill, the number turns white.
  */
-function squareStateClasses(scene: TimelineItem, plugin: PluginRendererFacade, grade: string | undefined): { squareClasses: string; textClasses: string } {
+function squareStateClasses(scene: TimelineItem, plugin: PluginRendererFacade, viewMode: string, grade: string | undefined): { squareClasses: string; textClasses: string } {
   const { isSceneOpen, isSearchMatch, hasEdits } = getSceneState(scene, plugin);
   let squareClasses = buildSquareClasses(isSceneOpen, isSearchMatch, hasEdits);
   let textClasses = buildTextClasses(isSceneOpen, isSearchMatch, hasEdits);
@@ -139,7 +139,7 @@ function squareStateClasses(scene: TimelineItem, plugin: PluginRendererFacade, g
     squareClasses += ` rt-grade-${grade}`;
     textClasses += ` rt-grade-${grade}`;
   }
-  if (shouldFillMissingWhenSquare(scene, plugin.settings.currentMode)) {
+  if (shouldFillMissingWhenSquare(scene, viewMode)) {
     squareClasses += ' rt-missing-when';
     textClasses += ' rt-missing-when';
   }
@@ -149,6 +149,8 @@ function squareStateClasses(scene: TimelineItem, plugin: PluginRendererFacade, g
 /** The outer all-scenes ring, one segment (act or book) at a time. */
 export function collectOuterRingNumberSquares(params: {
   plugin: PluginRendererFacade;
+  /** The mode of the timeline being drawn. */
+  viewMode: string;
   act: number;
   ringOuter: number;
   ringInner: number;
@@ -159,7 +161,7 @@ export function collectOuterRingNumberSquares(params: {
   enableSubplotColors?: boolean;
   resolveSubplotVisual?: (scene: TimelineItem) => { subplotColor: string } | null;
 }): NumberSquareSpec[] {
-  const { plugin, act, ringOuter, ringInner, ringWidth, positions, combined, sceneGrades, enableSubplotColors = false, resolveSubplotVisual } = params;
+  const { plugin, viewMode, act, ringOuter, ringInner, ringWidth, positions, combined, sceneGrades, enableSubplotColors = false, resolveSubplotVisual } = params;
   const radius = ringInner + ringWidth / 2;
   const specs: NumberSquareSpec[] = [];
 
@@ -184,7 +186,7 @@ export function collectOuterRingNumberSquares(params: {
       ringInner,
       ringWidth,
       size: getNumberSquareSize(number),
-      ...squareStateClasses(scene, plugin, grade),
+      ...squareStateClasses(scene, plugin, viewMode, grade),
       sceneId,
       number,
       grade,
@@ -205,6 +207,8 @@ export function collectOuterRingNumberSquares(params: {
 
 function collectSubplotRingNumberSquares(params: {
   plugin: PluginRendererFacade;
+  /** The mode of the timeline being drawn. */
+  viewMode: string;
   NUM_RINGS: number;
   masterSubplotOrder: string[];
   ringStartRadii: number[];
@@ -221,10 +225,10 @@ function collectSubplotRingNumberSquares(params: {
   readGrades: boolean;
   recordInMap: boolean;
 }): NumberSquareSpec[] {
-  const { plugin, NUM_RINGS, masterSubplotOrder, ringStartRadii, ringWidths, scenesByActAndSubplot, scenes, sceneGrades, enableSubplotColors = false, resolveSubplotVisual, outerPositionByKey, skipOuterRing, readGrades, recordInMap } = params;
+  const { plugin, viewMode, NUM_RINGS, masterSubplotOrder, ringStartRadii, ringWidths, scenesByActAndSubplot, scenes, sceneGrades, enableSubplotColors = false, resolveSubplotVisual, outerPositionByKey, skipOuterRing, readGrades, recordInMap } = params;
   const isSagaScope = getTimelineScope(plugin.settings) === 'saga';
   const totalSegments = getTimelineSegmentCount(plugin.settings);
-  const sortByWhen = usesWhenOrdering(plugin.settings);
+  const sortByWhen = usesWhenOrdering(viewMode, plugin.settings);
   const specs: NumberSquareSpec[] = [];
 
   scenes.forEach((scene) => {
@@ -266,7 +270,7 @@ function collectSubplotRingNumberSquares(params: {
       ringInner: ringStartRadii[placement.ring],
       ringWidth: ringWidths[placement.ring],
       size: getNumberSquareSize(number),
-      ...squareStateClasses(scene, plugin, grade),
+      ...squareStateClasses(scene, plugin, viewMode, grade),
       sceneId,
       number,
       grade,
@@ -280,6 +284,8 @@ function collectSubplotRingNumberSquares(params: {
 /** The subplot rings inside the outer all-scenes ring (All Scenes mode). */
 export function collectInnerRingsNumberSquaresAllScenes(params: {
   plugin: PluginRendererFacade;
+  /** The mode of the timeline being drawn. */
+  viewMode: string;
   NUM_RINGS: number;
   masterSubplotOrder: string[];
   ringStartRadii: number[];
@@ -297,6 +303,8 @@ export function collectInnerRingsNumberSquaresAllScenes(params: {
 /** Every subplot ring, each scene on its own subplot's ring (standard mode). */
 export function collectNumberSquaresStandard(params: {
   plugin: PluginRendererFacade;
+  /** The mode of the timeline being drawn. */
+  viewMode: string;
   NUM_RINGS: number;
   masterSubplotOrder: string[];
   ringStartRadii: number[];

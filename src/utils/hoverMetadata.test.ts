@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { TimelineItem } from '../types';
 import type { RadialTimelineSettings } from '../types/settings';
 import {
-    collectHoverMetadataText,
     formatDateForDisplay,
     formatHoverMetadataValue,
+    hoverMetadataRows,
     readFrontmatterFieldValue,
     resolveHoverMetadataFields
 } from './hoverMetadata';
@@ -106,11 +106,11 @@ describe('resolveHoverMetadataFields', () => {
     });
 });
 
-describe('collectHoverMetadataText', () => {
+describe('hoverMetadataRows', () => {
     it('returns the displayed strings for enabled fields only', () => {
         const settings = settingsWith({ hoverMetadataFields: [field('Place'), field('Mood', false)] });
         const scene = sceneWith({ Place: '[[Place/Diego]]', Mood: 'Tense' });
-        expect(collectHoverMetadataText(settings, scene)).toEqual(['Diego']);
+        expect(hoverMetadataRows(settings, scene).map(row => row.text)).toEqual(['Diego']);
     });
 
     it('omits empty values, matching the hover synopsis skipping them', () => {
@@ -118,6 +118,6 @@ describe('collectHoverMetadataText', () => {
             hoverMetadataFields: [field('Place'), field('Mood'), field('Cast')]
         });
         const scene = sceneWith({ Place: 'Diego', Mood: '', Cast: [] });
-        expect(collectHoverMetadataText(settings, scene)).toEqual(['Diego']);
+        expect(hoverMetadataRows(settings, scene).map(row => row.text)).toEqual(['Diego']);
     });
 });

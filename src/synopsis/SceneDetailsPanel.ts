@@ -425,7 +425,7 @@ export class SceneDetails {
         // Progress spreads the scenes over the subplot rings, so its outer ring is not the whole book.
         if (currentMode === 'progress') {
             return paths(buildStorySceneSequence(sceneData, {
-                sortByWhen: usesWhenOrdering(plugin.settings),
+                sortByWhen: usesWhenOrdering(currentMode, plugin.settings),
                 isSagaScope: getTimelineScope(plugin.settings) === 'saga'
             }));
         }

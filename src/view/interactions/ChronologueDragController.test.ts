@@ -15,6 +15,8 @@ const pending = vi.hoisted(() => ({
     resolvers: [] as Array<(result: PlacementResult | null) => void>,
     writes: vi.fn(),
     notices: [] as string[],
+    /** What the placement dialog says as it ends. */
+    finished: [] as string[],
     links: [] as NoticeLink[],
     sceneTimeOpened: [] as string[],
     /** The Planet time window, with the Link panel it was asked for. */
@@ -64,7 +66,7 @@ vi.mock('../../modals/ChronologuePlacementModal', () => ({
             return new Promise(resolve => pending.resolvers.push(resolve));
         }
         updateProgress(): void {}
-        finishWithDismiss(): Promise<void> { return Promise.resolve(); }
+        finishWithDismiss(message: string): Promise<void> { pending.finished.push(message); return Promise.resolve(); }
     },
 }));
 vi.mock('../../timelineRepair/frontmatterWriter', async importOriginal => ({
@@ -201,6 +203,27 @@ describe('Chronologue placement owns the pointer while confirmation is open', ()
         await place;
         expect(pending.writes).toHaveBeenCalledTimes(1);
         expect(pending.writes.mock.calls[0][1]).toMatchObject([{ expectedWhenRaw: null }, { expectedWhenRaw: '2026-01-01 09:00' }]);
+    });
+
+    it('says the dragged scene was not moved when an undated scene cannot keep its place', async () => {
+        const drag = harness();
+        drag.view.sceneData[1].when = undefined;
+        drag.view.sceneData[1].rawFrontmatter = {};
+        drag.view.sceneData.push({
+            ...drag.view.sceneData[2], path: 'D.md', title: 'D', when: new Date(2026, 0, 4, 9),
+        });
+        drag.currentTarget!.path = 'D.md';
+        const { vault } = (drag.view as unknown as { plugin: { app: { vault: { getAbstractFileByPath(path: string): TFile | null } } } }).plugin.app; // SAFE: the harness's own vault
+        // B's note is gone, so its date can't be written.
+        vault.getAbstractFileByPath = path => path === 'B.md' ? null : new TFile(path);
+        pending.writes.mockClear();
+        pending.finished.length = 0;
+        const place = drag.onPointerUp({} as PointerEvent);
+        pending.resolvers[0]({ when: new Date(2026, 0, 2, 12), storedWhen: '2026-01-02 12:00', keepFollowers: true });
+        await place;
+        expect(pending.writes).not.toHaveBeenCalled();
+        expect(pending.finished).toHaveLength(1);
+        expect(pending.finished[0]).toMatch(/“?B”?.* A was not moved\.$/);
     });
 
     it('keeps the drop target while the pointer moves into the dialog', async () => {

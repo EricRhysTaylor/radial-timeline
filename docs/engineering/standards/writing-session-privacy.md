@@ -68,7 +68,8 @@ choosing Private turns Community off. Shells already on the website stay
 there as they were; the plugin never deletes them (below).
 
 - the book's public label, or its **working title** when no public label is set
-- the Description from Book details (`publicDescription`), up to 500 characters, or null when unset (null clears it on Community). Once the author makes the book public, Community shows it with the book (Eric, 2026-12-11)
+- The Description from Settings → Publish → Book details (`publicDescription`, up to 500 characters). Community displays it when the book is public. An ordinary sync sends `initial_description` to fill a new book or an unconfirmed blank website book on first connection. An empty value on refresh cannot clear a saved description.
+- Only a deliberate edit on this computer sends `description_edit` to replace an existing description. An explicit clear sends null. While connected, the plugin stores the pending text and a random edit ID locally for this vault, Community profile and book. The ID stays on this computer. The matching acknowledgement retires the edit, including a refusal, which the plugin shows to the author. A changed local value invalidates an old request. The plugin also drops a request for a book Community reports as disconnected.
 - Book Manager order
 - the four stage target dates (Zero / Author / House / Press), value or null
 - the vault-global zero-draft flag, on the active book only

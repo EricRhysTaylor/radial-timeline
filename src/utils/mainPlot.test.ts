@@ -9,7 +9,6 @@ import { SubplotManagementService } from '../services/SubplotManagementService';
 import { formatMemberships, planSubplotMembership } from '../services/SubplotMembership';
 import { computeCacheableValues } from '../renderer/utils/Precompute';
 import { getSubplotLabelText } from '../renderer/modules/ModeRenderingHelpers';
-import type { PluginRendererFacade } from './sceneHelpers';
 import { t } from '../i18n';
 import { DEFAULT_MAIN_PLOT_NAME, getMainPlotName, resolveMainPlotName, syncMainPlotName, toSagaMainPlot } from './mainPlot';
 import { isSubplotNameTaken } from '../services/SubplotManagementService';
@@ -22,9 +21,9 @@ afterEach(() => syncMainPlotName({}));
 /** Settings for a book timeline whose active book calls its main plot `name`. */
 const named = (name: string) => ({ books: [{ id: 'a', title: 'A', sourceFolder: 'Book', mainPlotName: name }], activeBookId: 'a' });
 
-function rendererPlugin(currentMode: string) {
+function rendererPlugin() {
     return {
-        settings: { ...DEFAULT_SETTINGS, currentMode, actCount: 1 },
+        settings: { ...DEFAULT_SETTINGS, actCount: 1 },
         searchState: createSearchState(),
         openScenePaths: new Set<string>(),
     };
@@ -113,7 +112,7 @@ describe('a renamed main plot', () => {
             scene(5, 'Main Plot'), scene(6, 'Main Plot'),
         ];
 
-        const { masterSubplotOrder } = computeCacheableValues(rendererPlugin('narrative') as never, scenes, { ownSubplotColors: new Map() });
+        const { masterSubplotOrder } = computeCacheableValues(rendererPlugin() as never, scenes, { viewMode: 'narrative', ownSubplotColors: new Map() });
 
         expect(masterSubplotOrder).toEqual(['The Heist', 'Romance', 'Main Plot']);
     });
@@ -126,9 +125,8 @@ describe('a renamed main plot', () => {
     });
 
     it('labels the Progress outer ring by its name; the default keeps the translated label', () => {
-        const plugin = rendererPlugin('progress') as unknown as PluginRendererFacade;
-        expect(getSubplotLabelText(plugin, DEFAULT_MAIN_PLOT_NAME, true)).toBe(t('timeline.subplotRing.mainPlot'));
-        expect(getSubplotLabelText(plugin, 'The Heist', true)).toBe('THE HEIST');
+        expect(getSubplotLabelText('progress', DEFAULT_MAIN_PLOT_NAME, true)).toBe(t('timeline.subplotRing.mainPlot'));
+        expect(getSubplotLabelText('progress', 'The Heist', true)).toBe('THE HEIST');
     });
 });
 

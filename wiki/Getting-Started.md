@@ -12,7 +12,7 @@ The Welcome screen offers these starting points:
 3.  **Import a manuscript** — bring an existing draft in from a [Scrivener export, a Word document, or one big file](Onboard-Existing-Manuscript), with **Structure only — no AI** as the default.
 4.  **Visit the website** — [radialtimeline.com](https://radialtimeline.com) for support docs and the [Community](Settings-Community), where you can share your writing journey at your own comfort level.
 
-The Welcome screen shows once in a new vault. Close it and an empty book opens on an empty timeline that says **Your timeline is ready**, with three empty rings waiting for your scenes and subplots. Drag a note or a block of text onto it to add a sketch or scene, or **Open Timetable** to start from an outline. The small **Welcome** link under it, or **Radial timeline: Welcome screen** in the Command Palette, brings the Welcome screen back.
+The Welcome screen shows once in a new vault. Close it and an empty book opens on an empty timeline that says **Your timeline is ready**, with three empty rings waiting for your scenes and subplots. Drag a note or a block of text onto it to add a sketch or scene, or **Open Timetable** to start from an outline. The small **Welcome** link under it, or **Radial Timeline: Welcome screen** in the Command Palette, brings the Welcome screen back.
 
 The timeline always shows at least three rings in Narrative, Progress and Chronologue. Until your book has enough subplots to fill them, the inner rings are empty placeholders; each new subplot takes one.
 
@@ -29,7 +29,7 @@ Choose a vault layout and stick with it: a single-book vault, a single vault wit
 
 **2. Bring in scenes.**
 
-*   *Fresh vault:* run **Radial timeline: Scene Builder** to plan sketches or scenes (acts, subplots, optional beats), or run **Radial timeline: Note create → Scene → Core scene** to start with a single scene.
+*   *Fresh vault:* run **Radial Timeline: Scene Builder** to plan sketches or scenes (acts, subplots, optional beats), or run **Radial Timeline: Note create → Scene → Core scene** to start with a single scene.
 *   *Existing vault:* your scene notes should use `Class: Scene`. The main scene properties are `Act`, `Synopsis`, and `Subplot`. Chronologue uses `When` and `Duration`; Progress uses `Status` and `Publish Stage`. If your vault uses different property names, enable **Remap frontmatter field keys** under **Settings → Advanced → Schema & manuscript**.
 
 **3. Choose a beat system (optional).** Pick from the built-in systems (**Save the Cat**, **Hero's Journey**, **Classic Dramatic Structure**, plus podcast, video, documentary, romance, and thriller arcs) or build a **Custom** system in [Settings → Core → Story beats system](Settings-Core#story-beats-system). Use **Create beat notes** to generate beat notes, and **Repair beat notes** to realign existing ones after changes.

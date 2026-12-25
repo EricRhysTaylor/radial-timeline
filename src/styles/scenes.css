@@ -56,8 +56,8 @@
 }
 
 /* A crowded wheel hides most numbers at rest (DenseNumbers.ts). A scene that is
-   open, found or pointed at shows its number; so does one picked in Shift view (timeline.css). */
-.ert-spaced-number > :not(.rt-scene-is-open, .rt-search-result, .rt-selected, .rt-shift-active),
+   open, found, pointed at, picked in Shift or missing a date keeps its badge. */
+.ert-spaced-number > :not(.rt-scene-is-open, .rt-search-result, .rt-selected, .rt-shift-active, .rt-missing-when),
 .ert-number-thinned:not(.rt-scene-is-open, .rt-search-result, .rt-selected) {
   display: var(--ert-thinned-number-display, none);
 }

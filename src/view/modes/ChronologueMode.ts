@@ -286,13 +286,15 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
         target => target.closest('.rt-scene-group[data-item-type="Scene"], .rt-scene-group[data-item-type="Backdrop"]') !== null,
         stopHover);
 
+    const dragging = () => isSubplotDragActive() || svg.classList.contains('rt-dragging-outer');
+
     // Register hover handlers for Scene elements
     view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointerover', (e: PointerEvent) => {
         // Suspend hover synopsis reveal while Shift or the planet calendar
         // (Alt) owns the hover: Alt shows the planet's dates on the rim, and
         // the normal hover (Alt off) carries the planet date in its synopsis.
         // CHECK THIS FIRST before any other work!
-        if (view.chronologueState.shift || view.chronologueState.alien || isSubplotDragActive()) {
+        if (view.chronologueState.shift || view.chronologueState.alien || dragging()) {
             return;
         }
 
@@ -316,7 +318,7 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
 
     view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointermove', (e: PointerEvent) => {
         if (!currentHoveredSceneId || isTouch(e) || view.chronologueState.shift || view.chronologueState.alien) return;
-        if (isSubplotDragActive() || svg.classList.contains('rt-dragging-outer')) {
+        if (dragging()) {
             stopHover();
             return;
         }
@@ -337,7 +339,7 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
         // Straight onto another scene or backdrop of this timeline: its pointerover swaps the two.
         // Shift, the planet calendar and a drag skip that handler, so clean up here.
         const toScene = related && svg.contains(related) && related.closest('.rt-scene-group[data-item-type="Scene"], .rt-scene-group[data-item-type="Backdrop"]');
-        const hoverPaused = view.chronologueState.shift || view.chronologueState.alien || isSubplotDragActive();
+        const hoverPaused = view.chronologueState.shift || view.chronologueState.alien || dragging();
         if (toScene && !hoverPaused) return;
 
         stopHover();

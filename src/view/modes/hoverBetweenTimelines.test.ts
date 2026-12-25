@@ -72,6 +72,20 @@ it('enters Chronologue without restyling the wheel before the manager measures i
     expect(calls).toEqual(['hover']);
 });
 
+it('skips Chronologue hover across scenes during a date drag and resumes after release', () => {
+    const { scenes, classes, send } = timeline('chronologue');
+    calls.length = 0;
+    classes.add('rt-dragging-outer');
+    for (const scene of scenes) {
+        send('pointerover', scene);
+        send('pointermove', scene);
+    }
+    expect(calls).toEqual([]);
+    classes.delete('rt-dragging-outer');
+    send('pointerover', scenes[0]);
+    expect(calls).toEqual(['hover']);
+});
+
 it.each(['shift', 'alien'] as const)('restores Chronologue before %s and resumes hover after it', key => {
     const { scenes, classes, send, view } = timeline('chronologue');
     calls.length = 0;

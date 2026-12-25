@@ -242,14 +242,32 @@ it.each([
     expect(root.find('ert-inquiry-cc-class-label')[0].content).toContain('390');
 });
 
-it('keeps the scenes a run sent when the pane is resized during it', async () => {
+it('takes a deleted scene off both when an answer is dismissed', async () => {
     Object.assign(pane, { width: 420, height: 800 });
-    const { view, files, resize, changeNote } = await openInquiry();
+    const { view, root, files, changeNote } = await openInquiry();
+    view.state.activeResult = answer([]);
+    files.length = 390;
+    changeNote();
+    view.dismissResults();
+    expect(view.corpus.scenes).toHaveLength(390);
+    expect(root.find('ert-inquiry-cc-class-label')[0].content).toContain('390');
+});
+
+it('keeps the scenes a run sent, and reads them again when it ends', async () => {
+    Object.assign(pane, { width: 420, height: 800 });
+    const { view, root, files, resize, changeNote } = await openInquiry();
+    view.startRunningAnimations = () => undefined;
     view.state.isRunning = true;
     files.length = 390;
     changeNote();
     resize(421);
+    view.refreshUI({ skipCorpus: true });
     expect(view.corpus.scenes).toHaveLength(400);
+    expect(root.find('ert-inquiry-cc-class-label')[0].content).toContain('400');
+    view.applySession({ result: answer([]) }, 'fresh');
+    expect(view.corpus.scenes).toHaveLength(390);
+    nextPage(root).click();
+    expect(root.find('ert-inquiry-cc-class-label')[0].content).toContain('390');
 });
 
 it('wraps the line under an answer in a sidebar-sized pane', async () => {

@@ -28,7 +28,6 @@ function makeView() {
         runningNoteGrowth: 0,
         previewFit: 'drawn',
         drawnWhileHidden: false,
-        drawnCorpus: {},
         hideSceneDossier: () => undefined,
         updateFindingsIndicators: () => undefined,
         positionGuidedPanel: () => undefined,

@@ -654,6 +654,8 @@ export class InquiryView extends ItemView {
     private freshModeTouchedBookIds = new Set<string>();
     /** The scenes to read again when the running question ends: the notes were read while it ran. */
     private refreshAfterRun?: () => void;
+    /** A note changed since the scenes were last read. Kept through a run, which keeps the scenes it sent. */
+    private scenesChanged = false;
     // lastTargetSceneIdsByBookId + targetPersistTimer moved into
     // InquirySelectionState (Slice 2b). See selection.* method calls.
     // Corpus snapshot lifecycle (Slice 1) — the InquiryCorpusSnapshotController
@@ -790,7 +792,10 @@ export class InquiryView extends ItemView {
     onload(): void {
         super.onload();
         // A resize draws from the notes read last, so an edited note makes the next one read again.
-        const forgetDrawnCorpus = (): void => { this.drawnCorpus = null; };
+        const forgetDrawnCorpus = (): void => {
+            this.drawnCorpus = null;
+            this.scenesChanged = true;
+        };
         this.registerEvent(this.app.metadataCache.on('changed', forgetDrawnCorpus));
         this.registerEvent(this.app.vault.on('delete', forgetDrawnCorpus));
         this.registerEvent(this.app.vault.on('rename', forgetDrawnCorpus));
@@ -3433,7 +3438,8 @@ export class InquiryView extends ItemView {
         this.perfCounters.refreshUICalls++;
         this.invalidateRefreshCycleCaches();
         const projectChanged = this.syncProjectSelection();
-        this.refreshDataDependencies(projectChanged ? false : options?.skipCorpus);
+        const readScenes = projectChanged || (this.scenesChanged && !this.state.isRunning);
+        this.refreshDataDependencies(readScenes ? false : options?.skipCorpus);
         this.refreshDerivedViewState();
         this.refreshVisualChrome();
     }
@@ -3525,6 +3531,7 @@ export class InquiryView extends ItemView {
     }
 
     private refreshCorpus(): void {
+        this.scenesChanged = false;
         this.briefingPurgeScanner.invalidate();
         // Controller resolves the snapshot, writes through to `this.corpus`,
         // and returns it. The local binding lets the reconcile chain below
@@ -3859,8 +3866,7 @@ export class InquiryView extends ItemView {
 
     /** For a new pane size or page: the same notes and answer, drawn on new scene icons. */
     private drawAgain(): void {
-        // A note changed since the last drawing, so the scenes may have too. A run keeps the scenes it sent.
-        if (!this.drawnCorpus && !this.state.isRunning) {
+        if (this.scenesChanged && !this.state.isRunning) {
             this.refreshUI({ reason: 'note changed' });
             return;
         }
@@ -3873,7 +3879,7 @@ export class InquiryView extends ItemView {
         const readNotes = !this.drawnCorpus;
         this.drawnCorpus ??= { lists: new Map(), properties: new Map() };
         this.withCorpusListedOnce(() => {
-            if (readNotes) this.ccGroups = this.buildCorpusCcGroups();
+            if (readNotes && !this.state.isRunning) this.ccGroups = this.buildCorpusCcGroups();
             this.layOutMinimapAndCorpus();
         }, this.drawnCorpus.lists);
     }
@@ -4096,7 +4102,7 @@ export class InquiryView extends ItemView {
             keepEntryKey: pageStep ? undefined : this.ccFirstEntryKey,
             onPageStep: delta => {
                 if (this.state.isRunning) return;
-                if (!this.drawnCorpus) this.drawAgain();
+                if (!this.drawnCorpus || this.scenesChanged) this.drawAgain();
                 this.renderCorpusCcStrip(delta);
             },
             createIconUse: this.createIconUse.bind(this),

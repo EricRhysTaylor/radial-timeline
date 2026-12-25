@@ -45,7 +45,7 @@ export const en = {
         aiModelNotCertified: '{{model}} isn’t certified for {{feature}} yet. Choose a model that is, such as {{alternative}}, in AI settings.',
         aiModelNotCertifiedNoAlternative: '{{model}} isn’t certified for {{feature}} yet. Choose another model in AI settings.',
         aiModelTooSmall: '{{model}} can’t hold this much text for {{feature}}. Choose a model with a larger context window, such as {{alternative}}, in AI settings.',
-        aiModelTooSmallNoAlternative: '{{model}} can’t hold this much text for {{feature}}. Choose a model with a larger context window in AI settings.',
+        aiModelTooSmallNoAlternative: '{{model}} can’t hold this much text for {{feature}}, and no other cloud model in the list can either.',
         featureNames: {
             gossamer: 'Gossamer',
             pulse: 'Pulse',

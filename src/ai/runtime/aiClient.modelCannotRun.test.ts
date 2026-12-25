@@ -88,18 +88,20 @@ describe('the model the author chose, and its feature certification', () => {
         expect(result.error).toBe(`Claude Haiku 5.5 isn’t certified for ${name} yet. Choose a model that is, such as ${alternative}, in AI settings.`);
     });
 
+    const NAMES_LUNA = 'Claude Haiku 5.5 can’t hold this much text for Gossamer. Choose a model with a larger context window, such as GPT-6 Luna, in AI settings.';
+    const NO_OTHER = 'Claude Haiku 5.5 can’t hold this much text for Gossamer, and no other cloud model in the list can either.';
     // Haiku 5.5 is cleared for Gossamer, so a refusal here is about the length alone.
     it.each([
         // One request may carry 630,000 tokens on Haiku and 661,500 on GPT-6 Luna:
         // the context window less the run's safety margins, not the whole window.
-        ['and names one that can', 645_000, ', such as GPT-6 Luna,'],
-        ['and names none when none can', 700_000, ''],
-        ['and names none for a size only the bare windows would allow', 1_020_000, ''],
-        ['and names none past every window', 50_000_000, '']
-    ] as const)('a request too long for the model says so, %s', async (_case, tokens, alternative) => {
+        ['and names one that can', 645_000, NAMES_LUNA],
+        ['and says no other can when none can', 700_000, NO_OTHER],
+        ['and says no other can for a size only the bare windows would allow', 1_020_000, NO_OTHER],
+        ['and says no other can past every window', 50_000_000, NO_OTHER]
+    ] as const)('a request too long for the model says so, %s', async (_case, tokens, message) => {
         const result = await new AIClient(makePlugin()).run({ ...gossamer, userInput: tokens > 2_000_000 ? 'Fixture manuscript.' : 'word '.repeat(tokens / 1.25), tokenEstimateInput: tokens });
         expect(send).not.toHaveBeenCalled();
-        expect(result.error).toBe(`Claude Haiku 5.5 can’t hold this much text for Gossamer. Choose a model with a larger context window${alternative} in AI settings.`);
+        expect(result.error).toBe(message);
     });
 
     it('the model it names does take the same request', async () => {

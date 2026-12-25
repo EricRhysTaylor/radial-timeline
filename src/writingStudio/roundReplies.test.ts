@@ -31,6 +31,15 @@ describe('single round reply', () => {
         await keepReply({ ...args, current: () => current, fresh: async () => { current = false; return preview; } });
         expect(args.bridge.importReaderFeedback).not.toHaveBeenCalled();
     });
+    it('checks for an existing task after the network recheck', async () => {
+        const args = make();
+        const result = await keepReply({ ...args, fresh: async () => {
+            args.bridge.savedReaderFeedback.mockResolvedValue({ [meta.id]: 'Already.md' });
+            return preview;
+        } });
+        expect(result).toEqual({ type: 'file', key: 'Already.md' });
+        expect(args.bridge.importReaderFeedback).not.toHaveBeenCalled();
+    });
     it('keeps only the chosen feedback with its original context and recovers the same file on retry', async () => {
         const args = make();
         const saved = await keepReply(args);

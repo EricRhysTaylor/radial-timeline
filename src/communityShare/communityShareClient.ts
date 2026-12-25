@@ -41,8 +41,8 @@ import type { BookProfile, CommunityShareConnectionSettings, CommunityShareField
 import type { SessionFeedPost } from '../services/WritingSessionLog';
 
 // Only the opt-in, non-release CI build for a dedicated TEST vault uses TEST.
-declare const __RT_ROUND_IMPORT__: boolean;
-const FUNCTIONS_BASE_URL = typeof __RT_ROUND_IMPORT__ !== 'undefined' && __RT_ROUND_IMPORT__
+declare const __RT_COMMUNITY_TEST__: boolean;
+const FUNCTIONS_BASE_URL = typeof __RT_COMMUNITY_TEST__ !== 'undefined' && __RT_COMMUNITY_TEST__
     ? 'https://bzdtwxckbacjvgmsuyrm.supabase.co/functions/v1'
     : 'https://gjffqdfjcjdmqxuqlzsj.supabase.co/functions/v1';
 const INSTALLATION_SECRET_ID = 'rt.community-share.installation-id';

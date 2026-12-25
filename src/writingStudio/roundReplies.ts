@@ -60,10 +60,10 @@ export async function keepReply(args: {
         id: preview.id, sceneId: scene, path, kind: 'comment', tags: [], replacement: '',
         quote: '', note: context, answer: '@' + preview.handle + ' · ' + preview.note,
     }] };
-    const saved = await bridge.savedReaderFeedback(input);
-    if (!current()) return null;
     const now = await args.fresh();
     if (!now || !current() || Object.entries(preview).some(([key, value]) => now[key as keyof Reply] !== value)) return null;
+    const saved = await bridge.savedReaderFeedback(input);
+    if (!current()) return null;
     if (saved[preview.id]) return { type: 'file', key: saved[preview.id] };
     return bridge.importReaderFeedback(input);
 }

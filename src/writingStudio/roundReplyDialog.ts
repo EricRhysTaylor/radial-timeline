@@ -1,3 +1,4 @@
+import { isPathInFolderScope } from '../utils/pathScope';
 import { Notice } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { postSceneRelease } from '../communityShare/communityShareClient';
@@ -34,7 +35,7 @@ export function roundReplyDialog(plugin: RadialTimelinePlugin, bookId: string, s
         const state = settings();
         const file = app.vault.getFileByPath(scene.path);
         return el.isConnected && inView() && active?.id === bookId && active.sourceFolder === folder &&
-            !!folder && scene.path.startsWith(folder.replace(/\/$/, '') + '/') &&
+            isPathInFolderScope(scene.path, folder) &&
             hasActiveCommunityConnection(state) && canShareSceneText(state) && !state.sharingPaused &&
             state.connection.secretId === connection.secretId && state.connection.profileId === connection.profileId && state.connection.connectionId === connection.connectionId &&
             communityBookKeys(plugin).send(bookId) === key && bridge === editorialist(app) &&

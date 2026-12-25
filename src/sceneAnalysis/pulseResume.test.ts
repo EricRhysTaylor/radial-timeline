@@ -12,6 +12,7 @@ import { normalizeFrontmatterKeys } from '../utils/frontmatter';
 import { normalizeBooleanValue } from '../utils/sceneHelpers';
 import { updateSceneAnalysis } from './FileUpdater';
 import { purgePulseFields } from './Maintenance';
+import { BUILTIN_MODELS } from '../ai/registry/builtinModels';
 
 vi.mock('../utils/logVaultOps', () => ({ snapshotFrontmatterFields: vi.fn(async () => null) }));
 
@@ -80,7 +81,6 @@ describe('saving a Pulse', () => {
     it.each([
         ['Pulse Update', { 'Pulse Update': 'Redo by Friday' }],
         ['pulse update', { 'pulse update': 'Redo by Friday' }],
-        ['Pulse Update', { 'Pulse Update': 'Redo by Friday', 'Beats Update': 'Yes' }],
         ['Pulse Update', { 'Pulse Update': ['Sam', 'Ana'] }],
     ])('leaves the author\'s words in %s itself: the lines are saved, with no stamp', async (_key, before) => {
         const frontmatter: Record<string, unknown> = { ...before };
@@ -177,6 +177,14 @@ describe('purging a scene\'s Pulse', () => {
         const frontmatter: Record<string, unknown> = { 'Pulse Update': flag, currentSceneAnalysis: ['b'] };
         expect(purgePulseFields(frontmatter)).toBe(true);
         expect(frontmatter).toEqual({ 'Pulse Update': flag });
+    });
+
+    it.each(['claude2@example.com', 'claude-2@example.com', 'gemini3@mail.com', 'gpt-5.example.com', 'sam/claude-3', 'Claude Monet 4', 'Local model sam@example.com', 'claude-3-sam', 'phi4 and me', 'o3-sam', 'Claude Sam · Opus 5.5'])('takes "%s" after "by" for the author\'s', name => {
+        expect(isPulseStamp(`Dec 12, 2026, 9:00 AM by ${name}`)).toBe(false);
+    });
+
+    it.each(['claude-3-5-sonnet-20241022', 'claude-opus-4-5-20251101', 'claude-3-opus-latest', 'chatgpt-4o-latest', 'gpt-5.2-pro-2025-12-11', 'gemini-3-pro-preview', 'llama3.1:8b-instruct-q4_K_M', 'qwen2.5-coder:14b', 'mistral:latest', 'mlx-community/Qwen3-30B-A3B-4bit', 'gemma-3n-e4b-it', 'deepseek-r1:32b', 'gpt-oss:20b', 'phi3.5', 'command-r-plus:104b', 'o3-mini-2025-01-31', ...BUILTIN_MODELS.map(model => `${model.label} API`)])('knows the model %s', name => {
+        expect(isPulseStamp(`Dec 12, 2026, 9:00 AM by ${name}`)).toBe(true);
     });
 
     it.each(['Redo by Friday', 'Rewritten by Sam in 2026', 'Read by Ana at 9:30', 'Moved 12.12.2026 by Sam', '2026-12-12 10:30 second rewrite by Sam', 'Revised 2026-12-12 10:30 by Sam', '2026-12-12 10:30 by Sam', 'Dec 12, 2026, 9:00 AM by Sam', 'Dec 12, 2026, 9:00 AM by Sam needs another rewrite', 'Dec 12, 2026, 9:00 AM by Claude', 'Dec 12, 2026, 9:00 AM by Claude Opus 5.6 needs another rewrite', 'Dec 12, 2026, 9:00 AM by GPT-5 Sam', 'Revised Dec 12, 2026, 9:00 AM by Sam', 'Dec 12, 2026, 9:00 AM, read by Sam', 'Dec 12, 2026, 9:00 AM by Claude Opus 5.6 API, redo the end', 'Dec 12, 2026, 9:00 AM by Claude Opus 5.6 API but redo'])('leaves the author\'s own words (%s)', words => {

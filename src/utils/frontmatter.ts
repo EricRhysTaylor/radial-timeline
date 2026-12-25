@@ -7,7 +7,7 @@ import type { RadialTimelineSettings } from '../types/settings';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
 import { getBaseKeys } from './yamlTemplateNormalize';
 import { isNarrationValue } from './pov';
-import { isPulseUpdateKey, pulseUpdateKeyOf } from './pulseUpdate';
+import { isPulseFlagOrStamp, isPulseUpdateKey, pulseUpdateKeyOf } from './pulseUpdate';
 
 export interface CanonicalAliasConflict {
   canonicalKey: string;
@@ -246,9 +246,22 @@ export function canonicalNamesIn(fm: Record<string, unknown>, customMappings?: R
   }));
 }
 
+/**
+ * The same names, for a change that rewrites the note. When Pulse Update holds
+ * the author's words, another property with a flag keeps its own name: it is
+ * no copy of theirs, and must not be renamed onto it.
+ */
+export function rewriteNamesIn(fm: Record<string, unknown>, customMappings?: Record<string, string>): Map<string, string> {
+  const names = canonicalNamesIn(fm, customMappings);
+  if (names.has('Pulse Update') && !isPulseFlagOrStamp(fm['Pulse Update'])) {
+    for (const [key, canonical] of names) if (canonical === 'Pulse Update') names.set(key, key);
+  }
+  return names;
+}
+
 export function findCanonicalAliasConflicts(fm: Record<string, unknown>, customMappings?: Record<string, string>): CanonicalAliasConflict[] {
   const seen = new Map<string, string[]>();
-  const names = canonicalNamesIn(fm, customMappings);
+  const names = rewriteNamesIn(fm, customMappings);
   const legacyConflictCanonical = (key: string): string => {
     const normalized = key.toLowerCase().replace(/[\s_-]/g, '');
     if (normalized === 'description' || normalized === 'purpose') return 'Purpose';

@@ -19,7 +19,7 @@ import {
     type FrontmatterSafetyResult,
     scanFrontmatterSafety,
 } from './yamlSafety';
-import { canonicalNamesIn, findCanonicalAliasConflicts, frontmatterValueToText } from './frontmatter';
+import { rewriteNamesIn, findCanonicalAliasConflicts, frontmatterValueToText } from './frontmatter';
 import { formatAliasConflictMessage } from './frontmatterWriteSafety';
 import {
     applyFrontmatterEdits,
@@ -321,15 +321,21 @@ function planReorder(
     isDynamic: (key: string) => boolean,
     mappings?: Record<string, string>
 ): ReorderPlan {
-    const names = canonicalNamesIn(values, mappings);
-    const builtInNames = canonicalNamesIn(values);
-    const noteKeyFor = new Map(noteKeys.map(key => [names.get(key) ?? key, key]));
+    const names = rewriteNamesIn(values, mappings);
+    const builtInNames = rewriteNamesIn(values);
+    /** The note may have the canonical name already, in another letter case: then this property keeps its own. */
+    const taken = (key: string, canonical: string) => noteKeys.some(other => other !== key && other.toLowerCase() === canonical.toLowerCase());
+    const nameOf = (key: string, known: Map<string, string>) => {
+        const canonical = known.get(key) ?? key;
+        return taken(key, canonical) ? key : canonical;
+    };
+    const noteKeyFor = new Map(noteKeys.map(key => [nameOf(key, names), key]));
     const keys = buildOrderedKeyList([...noteKeyFor.keys()], canonicalOrder, isDynamic)
         .map(key => noteKeyFor.get(key)!); // SAFE: buildOrderedKeyList only returns keys it was given
     const canonicalSet = new Set(canonicalOrder);
     const renames = new Map<string, string>();
     for (const key of noteKeys) {
-        const canonical = builtInNames.get(key) ?? key;
+        const canonical = nameOf(key, builtInNames);
         if (canonical !== key && canonicalSet.has(canonical)) renames.set(key, canonical);
     }
     return { keys, renames, changed: renames.size > 0 || !arraysEqual(noteKeys, keys) };

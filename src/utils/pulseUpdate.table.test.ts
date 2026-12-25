@@ -1,0 +1,115 @@
+/**
+ * The whole Pulse Update rule in one table: each name the property can have,
+ * with each kind of value, alone and in pairs, through everything that writes it.
+ */
+import { describe, expect, it, vi } from 'vitest';
+import { parse, stringify } from 'yaml';
+import type { App, TFile, Vault } from 'obsidian';
+import type RadialTimelinePlugin from '../main';
+import { getPulseUpdateFlag } from '../sceneAnalysis/data';
+import { updateSceneAnalysis } from '../sceneAnalysis/FileUpdater';
+import { purgePulseFields } from '../sceneAnalysis/Maintenance';
+import { normalizeFrontmatterKeys } from './frontmatter';
+import { isPulseStamp } from './pulseUpdate';
+import { normalizeBooleanValue } from './sceneHelpers';
+import { runYamlBackfill } from './yamlBackfill';
+import { reorderFrontmatterContent } from './yamlManager';
+
+vi.mock('./logVaultOps', () => ({ snapshotFrontmatterFields: vi.fn(async () => null) }));
+
+type Fields = Record<string, unknown>;
+const MAPPINGS = { Progress: 'Pulse Update' };
+const NAMES = { exact: 'Pulse Update', 'other letter case': 'pulse update', older: 'Beats Update', mapped: 'Progress' };
+const VALUES: Record<string, unknown> = { empty: null, flag: 'Yes', stamp: 'Dec 12, 2026, 9:00 AM by Claude Opus 5.6 API', words: 'Redo by Friday' };
+const WORDS = VALUES.words;
+
+const singles = Object.entries(NAMES).flatMap(([kind, name]) => Object.entries(VALUES).map(([held, value]) => ({ what: `${kind}: ${held}`, name, fields: { [name]: value } as Fields })));
+const pairs = singles.flatMap(a => singles.filter(b => b.name !== a.name).map(b => ({ what: `${a.what} + ${b.what}`, fields: { ...a.fields, ...b.fields } })));
+const TABLE: Array<[string, Fields]> = [...singles, ...pairs].map(({ what, fields }) => [what, fields]);
+
+const wordsIn = (fields: Fields) => Object.fromEntries(Object.entries(fields).filter(([, value]) => value === WORDS));
+const flagged = (fields: Fields) => normalizeBooleanValue(getPulseUpdateFlag(normalizeFrontmatterKeys(fields, MAPPINGS)));
+const update = (fields: Fields) => Object.fromEntries(Object.entries(fields).filter(([key]) => Object.values(NAMES).includes(key)));
+/** No two properties whose names differ only in letter case, unless the note came with them. */
+const sameNames = (fields: Fields) => Object.keys(fields).length - new Set(Object.keys(fields).map(key => key.toLowerCase())).size;
+const note = (fields: Fields) => `---\n${stringify(fields)}---\nBody`;
+const read = (content: string) => parse(content.split('---\n')[1]) as Fields;
+
+async function run(fields: Fields): Promise<Fields> {
+    const plugin = {
+        settings: { enableCustomMetadataMapping: true, frontmatterMappings: MAPPINGS },
+        app: { fileManager: { processFrontMatter: async (_file: TFile, fn: (fm: Fields) => void) => fn(fields) } }
+    } as unknown as RadialTimelinePlugin;
+    const lines = { previousSceneAnalysis: [], currentSceneAnalysis: ['1 B / Tighten'], nextSceneAnalysis: [] };
+    expect(await updateSceneAnalysis({} as Vault, { path: 'Book/1.md' } as TFile, lines, plugin, 'Claude Opus 5.6 API')).toBe(true);
+    return fields;
+}
+
+describe.each(TABLE)('Pulse Update, %s', (_what, before) => {
+    it('a run stamps it, clears every flag and keeps the words', async () => {
+        const after = update(await run({ ...before }));
+        expect(after).toMatchObject(wordsIn(before));
+        expect(flagged(after)).toBe(false);
+        // What is left is the words and at most one stamp.
+        const stamps = Object.entries(after).filter(([, value]) => value !== WORDS);
+        expect(stamps.length).toBeLessThanOrEqual(1);
+        for (const [, value] of stamps) expect(isPulseStamp(value)).toBe(true);
+        // The author's own property gets it; it is left out only when Pulse Update itself holds words.
+        const mappedIsFree = 'Progress' in before && before.Progress !== WORDS;
+        const exactIsFree = 'Pulse Update' in before && before['Pulse Update'] !== WORDS;
+        const wordsInPulseUpdate = before['Pulse Update'] === WORDS || before['pulse update'] === WORDS;
+        if (mappedIsFree) expect(stamps[0]?.[0]).toBe('Progress');
+        else if (exactIsFree) expect(stamps[0]?.[0]).toBe('Pulse Update');
+        else expect(stamps).toHaveLength(wordsInPulseUpdate ? 0 : 1);
+    });
+
+    it('the author can flag it again after a run, and the next run clears that', async () => {
+        const after = await run({ ...before });
+        for (const key of Object.keys(update(after)).filter(name => after[name] !== WORDS)) {
+            const again = { ...after, [key]: 'Yes' };
+            expect(flagged(again)).toBe(true);
+            const done = await run(again);
+            expect(flagged(done)).toBe(false);
+            expect(Object.keys(update(done)).sort()).toEqual(Object.keys(update(after)).sort());
+        }
+    });
+
+    it('is read as flagged whichever property holds the flag', () => {
+        expect(flagged(before)).toBe(Object.values(before).includes('Yes'));
+    });
+
+    it('a purge clears stamps, and keeps flags and words', () => {
+        const after = { ...before };
+        purgePulseFields(after, MAPPINGS);
+        expect(after).toEqual(Object.fromEntries(Object.entries(before).map(([key, value]) => [key, isPulseStamp(value) ? null : value])));
+    });
+
+    it('Insert missing fields keeps every value, and never adds a name the note has', async () => {
+        let content = note({ Class: 'Scene', ...before });
+        const app = { vault: { process: async (_file: TFile, edit: (text: string) => string) => { content = edit(content); } } } as unknown as App;
+        const result = await runYamlBackfill({ app, files: [{ path: 'Book/1.md', basename: '1' } as TFile], fieldsToInsert: { 'Pulse Update': '', Act: '' }, mappings: MAPPINGS });
+        expect(result).toMatchObject({ updated: 1, failed: 0 });
+        const after = read(content);
+        expect(after).toMatchObject(wordsIn(before));
+        expect('Act' in after).toBe(true);
+        expect(flagged(after)).toBe(flagged(before));
+        expect(sameNames(after)).toBe(sameNames(before));
+        for (const value of Object.values(before)) expect(Object.values(after)).toContain(value);
+    });
+
+    it('Reorder keeps every value, and never renames onto a name the note has', () => {
+        const source = note({ ...before, Class: 'Scene' });
+        const free = Object.values(before).filter(value => value !== WORDS).length;
+        const reorder = () => reorderFrontmatterContent(source, ['Class', 'Pulse Update'], () => false, MAPPINGS);
+        // Two copies that both hold the plugin's own value: it won't choose between them. A run leaves one.
+        if (free > 1 && !('pulse update' in before && 'Pulse Update' in before)) {
+            expect(reorder).toThrow(/duplicate canonical aliases/);
+            return;
+        }
+        const after = read(reorder());
+        expect(after).toMatchObject(wordsIn(before));
+        expect(flagged(after)).toBe(flagged(before));
+        expect(sameNames(after)).toBe(sameNames(before));
+        expect(Object.values(after).map(String).sort()).toEqual([...Object.values(before), 'Scene'].map(String).sort());
+    });
+});

@@ -8,6 +8,8 @@
  * writes it and everything that reads it ask here, so they always agree.
  */
 
+import { BUILTIN_MODELS } from '../ai/registry/builtinModels';
+
 /** Every spelling of the Pulse Update property a scene note may carry, current name first. */
 export const PULSE_UPDATE_KEYS = [
     'Pulse Update',
@@ -24,9 +26,17 @@ export const PULSE_UPDATE_KEYS = [
 const compact = (key: string) => key.toLowerCase().replace(/[\s_-]/g, '');
 const PULSE_UPDATE_NAMES = new Set(PULSE_UPDATE_KEYS.map(compact));
 
-/** A note's properties whose name, in any case or spacing, is Pulse Update or one of its older names. */
-export function pulseUpdateKeysIn(fm: Record<string, unknown>): string[] {
-    return Object.keys(fm).filter(key => PULSE_UPDATE_NAMES.has(compact(key)));
+/**
+ * A note's properties whose name, in any case or spacing, is Pulse Update, one
+ * of its older names, or a name the author mapped to it. A name the author
+ * mapped to something else is not.
+ */
+export function pulseUpdateKeysIn(fm: Record<string, unknown>, mappings?: Record<string, string>): string[] {
+    const mapped = new Map(Object.entries(mappings ?? {}).map(([name, target]) => [compact(name), target])); // SAFE: no field mappings means only the built-in names
+    return Object.keys(fm).filter(key => {
+        const target = mapped.get(compact(key));
+        return target === undefined ? PULSE_UPDATE_NAMES.has(compact(key)) : target === 'Pulse Update';
+    });
 }
 
 /** How a run writes the date in a stamp, in the language of the author's computer. */
@@ -76,29 +86,40 @@ function stampDatePattern(locale: string | undefined): RegExp {
 
 /** Words that follow a brand and version in a model's name, over every version of the plugin. */
 const MODEL_WORDS = 'Pro|Mini|mini|Nano|Turbo|Flash|Lite|Ultra|Chat|Codex|Preview|Experimental|Exp|Latest|Sol|Luna|Terra|Astra|Argon|Carbon|Hydrogen';
-/** "Claude Opus 4.5", "GPT-5.6 Sol", "Gemini 3.1 Pro Preview", "GPT-5.1 (Latest)", "Gemini 3 Pro (via latest)". */
-const MODEL_NAME = `(?:Claude [A-Z][a-z]+ \\d+(?:\\.\\d+)?|(?:GPT|gpt|ChatGPT)-\\d[\\w.]*(?: (?:${MODEL_WORDS}))*|(?:Gemini|Google) (?:\\d+(?:\\.\\d+)?|Pro|Flash)(?: (?:${MODEL_WORDS}))*|[oO]\\d(?: (?:${MODEL_WORDS}))*)`
+const CLAUDE_NAMES = 'Opus|Sonnet|Haiku|Fable|Instant';
+const VERSION = '\\d+(?:\\.\\d+)?';
+/** "Claude Opus 4.5", "Claude 3 5 Sonnet 20240620", "GPT-5.6 Sol", "Gemini 3.1 Pro Preview", "GPT-5.1 (Latest)", "Gemini 3 Pro (via latest)". */
+const MODEL_NAME = `(?:Claude (?:${CLAUDE_NAMES}) ${VERSION}|Claude \\d(?:[ .]\\d)? (?:${CLAUDE_NAMES})(?: (?:\\d{8}|Latest))?|(?:GPT|gpt|ChatGPT)-${VERSION}o?(?: (?:${MODEL_WORDS}))*|(?:Gemini|Google) (?:${VERSION}|Pro|Flash)(?: (?:${MODEL_WORDS}))*|[oO]\\d(?: (?:${MODEL_WORDS}))*)`
     + '(?: \\((?:snapshot|via latest|via alias|Latest|[A-Z][a-z]{2} \\d{4} build|\\d{4}-\\d{2}-\\d{2})\\))?';
+
+/** Parts of a model's ID after its family: versions, sizes, dates, quantisations and the words makers use. */
+const ID_PART = '(?:\\d+(?:\\.\\d+)*[bkmno]?|[evr]\\d+(?:\\.\\d+)*b?|a\\d+b|\\d+x\\d+b|i?q\\d+(?:_[a-z\\d]+)*|fp16|bf16|\\d+bit|'
+    + 'opus|sonnet|haiku|fable|instant|instruct|it|chat|text|base|coder|code|codex|math|vision|vl|omni|audio|thinking|reasoning|reasoner|distill|preview|experimental|exp|latest|'
+    + 'pro|plus|max|mini|nano|micro|tiny|small|medium|large|xl|ultra|turbo|flash|lite|air|next|nemo|scout|maverick|oss|qat|awq|gptq|gguf|mlx)';
+const ID_FAMILIES = 'claude|chatgpt|gpt|gemini|gemma|llama|codellama|tinyllama|mistral|mixtral|ministral|magistral|codestral|devstral|qwen|qwq|phi|deepseek|command-r|granite|falcon|vicuna|hermes|nous-hermes|openhermes|dolphin|solar|zephyr|aya|olmo|smollm|glm|kimi|nemotron';
+const ID_OWNERS = 'models|anthropic|openai|google|meta|meta-llama|mistralai|qwen|microsoft|deepseek|deepseek-ai|nousresearch|lmstudio-community|mlx-community|bartowski|unsloth|ibm|ibm-granite|nvidia|allenai|moonshotai|zai-org|cohere|huggingfacetb';
+/** "claude-sonnet-4-5-20250929", "gpt-4o-mini", "models/gemini-2.5-pro", "qwen2.5:14b-instruct-q4_K_M". Nothing else may follow, so an email address is no ID. */
+const MODEL_ID = new RegExp(`^(?:(?:${ID_OWNERS})/)?(?=.*(?:\\d|latest))(?:${ID_FAMILIES})(?:[-_:.]?${ID_PART})+$`, 'i');
 
 const STAMP_MODELS = [
     /^Unknown Model$/,
     // Now: a server on the author's computer, or a provider's model and "API".
-    /^Local model \S+$/,
+    /^Local model [^\s@]+(?:@[\w-]+)?$/,
     new RegExp(`^${MODEL_NAME} API$`),
-    /^(?:Claude|GPT-\d|ChatGPT-\d|Gemini|O\d)[\w.]*(?: [A-Z\d][\w.]*){0,6}(?: \((?:snapshot|via latest|via alias)\))? API$/,
     // Before: the model's name, or its ID as the provider or the local server gives it.
     new RegExp(`^${MODEL_NAME}$`),
-    /^(?:[\w.-]+\/)*(?:claude|chatgpt|gpt|gemini|gemma|llama|codellama|tinyllama|mistral|mixtral|ministral|magistral|codestral|devstral|qwen|qwq|phi|deepseek|command-r|granite|falcon|vicuna|hermes|nous-hermes|openhermes|dolphin|solar|zephyr|aya|olmo|smollm|glm|kimi|nemotron)(?=[\w.:@-]*(?:\d|-latest|:))[\w.:@-]*$/i,
-    /^o\d(?:-[\w.-]+)?$/,
+    MODEL_ID,
+    /^o\d(?:-(?:mini|pro|preview|high|medium|low))*(?:-\d{4}-\d{2}-\d{2})?$/,
     /^local-model$/,
     // The AI jobs beta (2026-09 to 2026-12): the app's name for itself and its model.
-    new RegExp(`^(?:Claude|Codex|ChatGPT|Gemini|Antigravity)(?: [A-Za-z]+){0,2} · (?:${MODEL_NAME}|[A-Z][a-z]+ \\d+(?:\\.\\d+)?)$`),
+    new RegExp(`^(?:Claude|Codex|ChatGPT|Gemini|Antigravity)(?: (?:app|App|Code|Codex|CLI|Desktop|Cowork))* · (?:${MODEL_NAME}|(?:${CLAUDE_NAMES}) ${VERSION})$`),
     /^local agent$/,
 ];
+const CURRENT_MODELS = new Set(BUILTIN_MODELS.map(model => `${model.label} API`));
 
 /** Whether the part after "by" is a model as some version of the plugin has written it. A person's name is not. */
 function isStampModel(model: string): boolean {
-    return STAMP_MODELS.some(pattern => pattern.test(model));
+    return CURRENT_MODELS.has(model) || STAMP_MODELS.some(pattern => pattern.test(model));
 }
 
 /**
@@ -122,11 +143,8 @@ export function isPulseFlagOrStamp(value: unknown): boolean {
     return typeof value === 'string' && (/^\s*(yes|no|true|false|0|1)?\s*$/i.test(value) || isPulseStamp(value));
 }
 
-/**
- * Whether the note's Pulse Update itself, in any letter case, holds the
- * author's words. Then no run writes there: it saves its lines and leaves no stamp.
- */
-export function pulseUpdateHoldsWords(fm: Record<string, unknown>): boolean {
+/** Whether Pulse Update itself, in any letter case, holds the author's words. */
+function pulseUpdateHoldsWords(fm: Record<string, unknown>): boolean {
     return Object.keys(fm).some(key => key.toLowerCase() === 'pulse update' && !isPulseFlagOrStamp(fm[key]));
 }
 
@@ -135,13 +153,43 @@ export function isPulseUpdateKey(fm: Record<string, unknown>, key: string): bool
     return key === 'Pulse Update' || isPulseFlagOrStamp(fm[key]);
 }
 
+const isFlagged = (value: unknown) => value === true || value === 1 || (typeof value === 'string' && /^\s*(?:yes|true|1)\s*$/i.test(value));
+
 /**
- * The property that is a note's Pulse Update: the real one, else an older name
- * that holds a flag or a stamp. One that holds the author's words is theirs,
- * never Pulse Update. `candidates` are the note's properties to choose from.
+ * The property that is a note's Pulse Update. One that holds the author's
+ * words is theirs, so it counts only when it is Pulse Update and no other
+ * holds a flag or a stamp. Of the others, a flag that is on comes first, so a
+ * scene the author flagged is read as flagged whichever property they used.
+ * `candidates` are the note's properties to choose from.
  */
 export function pulseUpdateKeyOf(fm: Record<string, unknown>, candidates: string[] = pulseUpdateKeysIn(fm)): string | undefined {
-    if (Object.prototype.hasOwnProperty.call(fm, 'Pulse Update')) return 'Pulse Update';
-    const owned = candidates.filter(key => isPulseUpdateKey(fm, key));
-    return PULSE_UPDATE_KEYS.find(key => owned.includes(key)) ?? owned[0];
+    const owned = candidates.filter(key => isPulseFlagOrStamp(fm[key]));
+    const flagged = owned.filter(key => isFlagged(fm[key]));
+    const from = flagged.length ? flagged : owned;
+    return PULSE_UPDATE_KEYS.find(key => from.includes(key)) ?? from[0] ?? candidates.find(key => key === 'Pulse Update');
+}
+
+/**
+ * After a finished run: the stamp takes the place of the flag, and every other
+ * flag, stamp or empty copy goes, so the scene is not flagged any more. A
+ * property that holds the author's words is never touched.
+ *
+ * The stamp goes in the property the author mapped to Pulse Update, if the
+ * note has it, so they can flag the scene there again; else in Pulse Update;
+ * else in an older name, where that is all there is. When Pulse Update itself
+ * holds words, there is nowhere for the stamp and it is left out.
+ */
+export function stampPulseUpdate(fm: Record<string, unknown>, stamp: string, mappings?: Record<string, string>): void {
+    const keys = pulseUpdateKeysIn(fm, mappings);
+    const owned = keys.filter(key => isPulseFlagOrStamp(fm[key]));
+    const mappedNames = new Set(Object.entries(mappings ?? {}).filter(([, name]) => name === 'Pulse Update').map(([name]) => compact(name))); // SAFE: no field mappings means no mapped property
+    const mapped = owned.filter(key => mappedNames.has(compact(key)));
+    let target = pulseUpdateKeyOf(fm, mapped) ?? owned.find(key => key === 'Pulse Update');
+    if (!target && !pulseUpdateHoldsWords(fm)) {
+        target = owned.find(key => key.toLowerCase() === 'pulse update')
+            ?? (owned.length < keys.length ? undefined : pulseUpdateKeyOf(fm, owned))
+            ?? 'Pulse Update';
+    }
+    for (const key of owned) if (key !== target) delete fm[key];
+    if (target) fm[target] = stamp;
 }

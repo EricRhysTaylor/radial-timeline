@@ -3,7 +3,7 @@ import type RadialTimelinePlugin from '../main';
 import { snapshotFrontmatterFields } from '../utils/logVaultOps';
 import { getPulseUpdateFlag, recordPulseUpdated } from './data';
 import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
-import { isPulseUpdateKey, pulseStamp, pulseUpdateHoldsWords, pulseUpdateKeyOf, pulseUpdateKeysIn } from '../utils/pulseUpdate';
+import { pulseStamp, stampPulseUpdate } from '../utils/pulseUpdate';
 import type { Triplet } from './TripletBuilder';
 import type { SceneData, PulseLines } from './types';
 
@@ -60,21 +60,9 @@ export async function updateSceneAnalysis(
       // Remove old separate "Pulse Last Updated" field if it exists (legacy cleanup)
       delete fmObj['Pulse Last Updated'];
 
-      // Replace flag with timestamp string (interpreted as false by normalizeBooleanValue),
-      // matching any case/spacing variant and clearing secondary legacy alias flags.
-      // A property with a similar name that holds the author's words is theirs: it stays,
-      // and the stamp goes in Pulse Update.
-      // When Pulse Update itself holds the author's words, there is nowhere for the stamp: it is left out.
-      if (!pulseUpdateHoldsWords(fmObj)) {
-        const matchingKeys = pulseUpdateKeysIn(fmObj);
-        const flagKeys = matchingKeys.filter(key => isPulseUpdateKey(fmObj, key));
-        const targetKey = flagKeys.length < matchingKeys.length ? 'Pulse Update' : pulseUpdateKeyOf(fmObj) ?? 'Pulse Update';
-        fmObj[targetKey] = pulseStamp(now, attribution);
-        for (const extraKey of flagKeys) {
-          if (extraKey !== targetKey) delete fmObj[extraKey];
-        }
-      }
-      savedUpdate = getPulseUpdateFlag(normalizeFrontmatterKeys(fmObj, getActiveFrontmatterMappings(plugin.settings)));
+      const mappings = getActiveFrontmatterMappings(plugin.settings);
+      stampPulseUpdate(fmObj, pulseStamp(now, attribution), mappings);
+      savedUpdate = getPulseUpdateFlag(normalizeFrontmatterKeys(fmObj, mappings));
 
       if (lines.previousSceneAnalysis.length) fmObj['previousSceneAnalysis'] = lines.previousSceneAnalysis;
       if (lines.currentSceneAnalysis.length) fmObj['currentSceneAnalysis'] = lines.currentSceneAnalysis;

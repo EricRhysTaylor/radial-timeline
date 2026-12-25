@@ -8,6 +8,7 @@ import type RadialTimelinePlugin from '../main';
 import { clearPulseUpdated, getAllSceneData, getSubplotNamesFromFM } from './data';
 import { PULSE_UPDATE_KEYS, isPulseStamp, pulseUpdateKeysIn } from '../utils/pulseUpdate';
 import type { SceneData } from './types';
+import { getActiveFrontmatterMappings } from '../utils/frontmatter';
 import { snapshotFrontmatterFields } from '../utils/logVaultOps';
 import { t, tCount } from '../i18n';
 import { createModalBar } from '../ui/modalBar';
@@ -99,12 +100,12 @@ class PurgeConfirmationModal extends Modal {
  * author's own Pulse Update flag is left as it is. Returns whether anything
  * was there to remove.
  */
-export function purgePulseFields(fmObj: Record<string, unknown>): boolean {
+export function purgePulseFields(fmObj: Record<string, unknown>, mappings?: Record<string, string>): boolean {
     const hadPrevious = fmObj['previousSceneAnalysis'] !== undefined;
     const hadCurrent = fmObj['currentSceneAnalysis'] !== undefined;
     const hadNext = fmObj['nextSceneAnalysis'] !== undefined;
     const hadTimestamp = fmObj['Pulse Last Updated'] !== undefined || fmObj['Beats Last Updated'] !== undefined;
-    const stampKeys = pulseUpdateKeysIn(fmObj).filter(key => isPulseStamp(fmObj[key]));
+    const stampKeys = pulseUpdateKeysIn(fmObj, mappings).filter(key => isPulseStamp(fmObj[key]));
     const warningKeys = Object.keys(fmObj).filter(key => key.toLowerCase().replace(/[\s_-]/g, '') === 'pulsereviewwarning');
 
     delete fmObj['previousSceneAnalysis'];
@@ -137,7 +138,7 @@ async function purgeScenesBeats(
     for (const scene of scenes) {
         try {
             await plugin.app.fileManager.processFrontMatter(scene.file, (fm) => {
-                if (purgePulseFields(fm as Record<string, unknown>)) {
+                if (purgePulseFields(fm as Record<string, unknown>, getActiveFrontmatterMappings(plugin.settings))) {
                     purgedCount++;
                 }
             });

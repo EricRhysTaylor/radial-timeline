@@ -64,6 +64,46 @@ describe('GossamerProcessingModal error presentation', () => {
         expect(source).toContain('this.errorMessages');
         expect(source).not.toContain('ert-gossamer-proc-error-item');
     });
+
+    async function errorWindow() {
+        const { GossamerProcessingModal } = await import('./GossamerProcessingModal');
+        let shown = '';
+        // SAFE: the real error methods, with only the drawn elements supplied.
+        const modal = Object.assign(Object.create(GossamerProcessingModal.prototype), {
+            errorMessages: [],
+            errorListEl: { hasClass: () => false },
+            errorMessageEl: { setText: (text: string) => { shown = text; } }
+        }) as InstanceType<typeof GossamerProcessingModal>;
+        return { modal, shown: () => shown };
+    }
+
+    it('shows a failed AI call once, though the run then ends with the same reason', async () => {
+        const { modal, shown } = await errorWindow();
+        const reason = 'Claude Haiku 5.5 can’t hold this much text for Gossamer.';
+        modal.apiCallError(reason);
+        modal.addRunFailure(reason);
+        expect(shown()).toBe(reason);
+    });
+
+    it('keeps the details of an answer that did not match, and says the reason once', async () => {
+        const { modal, shown } = await errorWindow();
+        modal.apiCallError('No scores were written.');
+        modal.addError('Beat 3 is missing.');
+        modal.addRunFailure('No scores were written.');
+        expect(shown()).toBe('No scores were written. Beat 3 is missing.');
+    });
+
+    it('still shows a failure that no step has shown', async () => {
+        const { modal, shown } = await errorWindow();
+        modal.addRunFailure('The note could not be saved.');
+        expect(shown()).toBe('Processing failed: The note could not be saved.');
+    });
+
+    it('the run reports its end through that one method', () => {
+        const command = readFileSync(resolve(process.cwd(), 'src/GossamerCommands.ts'), 'utf8');
+        expect(command).toContain('modal.addRunFailure(errorMsg)');
+        expect(command).not.toContain("addError(t('gossamer.notices.processingFailed'");
+    });
 });
 
 describe('GossamerProcessingModal corpus tokens stat — TokenEstimate contract', () => {

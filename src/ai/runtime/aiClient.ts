@@ -709,7 +709,7 @@ export class AIClient {
     }
 
     /**
-     * The master switch (Settings → AI → Enable AI LLM features). Every AI
+     * The master switch (Settings → AI → Enable AI features). Every AI
      * execution passes through run(). Estimate preparation is always local
      * and does not require permission to transmit manuscript content.
      */

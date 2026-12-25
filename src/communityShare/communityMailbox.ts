@@ -41,7 +41,7 @@ import type RadialTimelinePlugin from '../main';
 import { getFormattingLocale, t } from '../i18n';
 import { tooltip as applyTooltip } from '../utils/tooltip';
 import type { CommunityShareSettings } from '../types/settings';
-import { CommunityShareError, fetchCommunityMailbox, syncCommunityProjects, type CommunityMailboxAnswer } from './communityShareClient';
+import { CommunityShareError, fetchCommunityMailbox, isThisComputersKeyProblem, syncCommunityProjects, type CommunityMailboxAnswer } from './communityShareClient';
 import { expectsBookListSync, hasCommunityConnection, normalizeCommunityShareSettings } from './communityShareSettings';
 
 export const COMMUNITY_SITE_URL = 'https://community.radialtimeline.com';
@@ -418,9 +418,9 @@ export function openMailboxMenu(anchor: HTMLElement, view: MailboxView, onSyncNo
     menu.showAtPosition({ x: rect.left, y: rect.bottom }, doc);
 }
 
-/** The message of a call that stopped because this computer has no connection key; null for anything else. */
+/** The message of a call that stopped because this computer's connection key is missing or refused; null for anything else. */
 function keyMissingMessage(error: unknown): string | null {
-    return error instanceof CommunityShareError && error.code === 'connection_secret_missing' ? error.message : null;
+    return error instanceof CommunityShareError && isThisComputersKeyProblem(error.code) ? error.message : null;
 }
 
 /**
@@ -431,7 +431,7 @@ export class CommunityMailbox {
     private answer: CommunityMailboxAnswer | null = null;
     private error: string | null = null;
     /**
-     * Set while this computer has no connection key, from the latest call's error
+     * Set while this computer's connection key is missing or refused, from the latest call's error
      * code. It is this computer's own state, so it is never saved in the settings,
      * which travel to the vault's other computers.
      */

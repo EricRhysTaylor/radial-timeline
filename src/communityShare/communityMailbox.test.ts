@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('./communityShareClient', async importOriginal => ({
-    CommunityShareError: (await importOriginal<typeof import('./communityShareClient')>()).CommunityShareError,
+    ...await importOriginal<typeof import('./communityShareClient')>(),
     fetchCommunityMailbox: vi.fn(),
     syncCommunityProjects: vi.fn()
 }));
@@ -504,8 +504,10 @@ describe('Community sync row', () => {
             mailbox.destroy();
         });
 
-        it('asks to reconnect on a computer without the key, whatever language the message is in', async () => {
-            const noKey = new CommunityShareError('connection_secret_missing', 'Falta el secreto de la conexión privada.');
+        it.each([
+            'connection_secret_missing', 'connection_secret_invalid', 'connection_secret_expired', 'computer_removed',
+        ])('asks to reconnect on a computer whose key fails with %s, whatever language the message is in', async code => {
+            const noKey = new CommunityShareError(code, 'Falta el secreto de la conexión privada.');
             const reconnect = (mailbox: CommunityMailbox) => communitySyncRow(mailbox.view().sync!, Date.now()).reconnect;
             fetchMock.mockReset().mockRejectedValue(noKey);
             const plugin = connectedPlugin();

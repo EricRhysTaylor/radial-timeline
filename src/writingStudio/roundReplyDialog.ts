@@ -9,7 +9,7 @@ import { isOpaqueSceneId, readSceneId } from '../utils/sceneIds';
 import type { StudioScene } from './studioModel';
 import { action, dialogIntro, ReviewDialog } from './reviewDialogs';
 import { editorialist, label } from './reviewStore';
-import { keepReply, selectedReply, validList, type List, type ReaderBridge } from './roundReplies';
+import { keepBatch, selectedBatch, validList, type List, type Reply, type ReaderBridge } from './roundReplies';
 
 export function roundReplyDialog(plugin: RadialTimelinePlugin, bookId: string, scene: StudioScene, inView: () => boolean) {
     const { app } = plugin;
@@ -41,52 +41,92 @@ export function roundReplyDialog(plugin: RadialTimelinePlugin, bookId: string, s
             communityBookKeys(plugin).send(bookId) === key && bridge === editorialist(app) &&
             !!file && readSceneId(app.metadataCache.getFileCache(file)?.frontmatter) === sceneId;
     };
-    const read = async (selected: string | null) => {
-        if (!current()) throw Error(label('roundStale'));
-        const value = await postSceneRelease(plugin, profile, {
-            action: 'round_replies', scene_id: sceneId, reply_id: selected,
-        }, (result): result is List => validList(result, sceneId, selected));
-        if (!current()) throw Error(label('roundStale'));
-        return value;
-    };
     const fail = () => {
         if (!el.isConnected) return;
         el.empty();
         el.createEl('p', { text: label('roundStale'), attr: { role: 'alert' } });
         action(el, 'cancel', () => dialog.close());
     };
-    const preview = async (index: List, id: string) => {
+    const loading = () => {
         el.empty();
-        const fresh = async () => selectedReply(index, id, await read(id));
-        const reply = await fresh();
-        if (!reply) return fail();
-        const date = new Date(reply.sentAt).toISOString().slice(0, 10);
-        const version = label('roundVersion', { title: reply.title, v: reply.version, date });
-        const context = [version, reply.question, reply.quote && '“' + reply.quote + '”',
-            reply.pasted && label('roundPasted')].filter(Boolean).join(' · ');
-        dialogIntro(el, version, reply.question ?? '');
-        if (reply.quote) el.createEl('blockquote', { text: reply.quote });
-        el.createEl('strong', { text: '@' + reply.handle + (reply.pasted ? ' · ' + label('roundPasted') : '') });
-        el.createEl('p', { text: reply.note });
+        el.createEl('p', { text: label('roundLoading'), attr: { role: 'status' } });
+    };
+    const version = (reply: Reply) => label('roundVersion', {
+        title: reply.title, v: reply.version, date: new Date(reply.sentAt).toISOString().slice(0, 16).replace('T', ' '),
+    });
+    const context = (reply: Reply) => [version(reply), reply.question, reply.quote && '“' + reply.quote + '”',
+        reply.pasted && label('roundPasted')].filter(Boolean).join(' · ');
+    const preview = async (index: List, ids: string[]) => {
+        loading();
+        const fresh = async () => {
+            if (!current()) return null;
+            const result = await postSceneRelease(plugin, profile, {
+                action: 'round_batch', scene_id: sceneId, reply_ids: ids,
+            }, (data): data is List<Reply> => !!selectedBatch(index, ids, data));
+            return current() ? selectedBatch(index, ids, result) : null;
+        };
+        const replies = await fresh();
+        if (!replies) return fail();
+        el.empty();
+        dialogIntro(el, label('selectedCount', { count: replies.length }), replies[0].question ?? '');
+        for (const reply of replies) {
+            el.createEl('strong', { text: '@' + reply.handle + (reply.pasted ? ' · ' + label('roundPasted') : '') });
+            el.createEl('small', { text: ' · ' + version(reply) });
+            if (reply.quote) el.createEl('blockquote', { text: reply.quote });
+            el.createEl('p', { text: reply.note });
+        }
         el.createEl('p', { cls: 'ert-review-warning', text: label('roundPrivacy') });
         dialog.controls('roundKeep', async () => {
-            const result = await keepReply({ preview: reply, folder, path: scene.path, scene: sceneId,
+            const result = await keepBatch({ preview: replies, folder, path: scene.path, scene: sceneId,
                 current, fresh, context, bridge: bridge as ReaderBridge }).catch(() => null);
-            if (!result || result.type !== 'file') throw Error(label('roundStale'));
-            new Notice(label('roundSaved', { file: result.key }));
+            if (!result) throw Error(label('roundStale'));
+            new Notice(label('roundSaved', { saved: result.saved, skipped: result.skipped, file: result.files.join(', ') }));
         });
     };
     dialog.open();
-    el.createEl('p', { text: label('roundLoading'), attr: { role: 'status' } });
-    void read(null).then(index => {
+    loading();
+    void postSceneReleaseIndex().catch(fail);
+    async function postSceneReleaseIndex() {
+        if (!current() || !profile || !sceneId) return fail();
+        const index = await postSceneRelease(plugin, profile, {
+            action: 'round_replies', scene_id: sceneId, reply_id: null,
+        }, (result): result is List => validList(result, sceneId, null));
+        if (!current()) return fail();
         el.empty();
         dialogIntro(el, scene.title, label(index.replies.length ? 'roundChoose' : 'roundEmpty'));
+        const groups = new Map<string, List['replies']>();
         for (const row of index.replies) {
-            if (row.question) el.createEl('strong', { text: row.question });
-            const line = el.createDiv({ cls: 'ert-review-actions' });
-            line.createSpan({ text: '@' + row.handle + ' · v' + row.version + ' · ' + new Date(row.sentAt).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' });
-            action(line, 'roundPreview', () => void preview(index, row.id).catch(fail));
+            const group = groups.get(row.item) ?? [];
+            group.push(row);
+            groups.set(row.item, group);
+        }
+        for (const rows of groups.values()) {
+            const group = el.createEl('fieldset');
+            const first = rows[0];
+            group.createEl('legend', { text: 'v' + first.version + ' · ' + (first.question || first.title) });
+            const chosen = new Set<string>();
+            const boxes = rows.map(row => {
+                const line = group.createEl('label');
+                const box = line.createEl('input', { type: 'checkbox' });
+                line.createSpan({ text: ' @' + row.handle + ' · ' + new Date(row.sentAt).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' });
+                group.createEl('br');
+                box.onchange = () => {
+                    if (box.checked) chosen.add(row.id);
+                    else chosen.delete(row.id);
+                    update();
+                };
+                return box;
+            });
+            const footer = group.createDiv({ cls: 'ert-review-actions' });
+            const count = footer.createSpan({ attr: { 'aria-live': 'polite' } });
+            const button = action(footer, 'roundPreview', () => void preview(index, [...chosen]).catch(fail));
+            function update() {
+                for (const box of boxes) box.disabled = !box.checked && chosen.size >= 50;
+                button.disabled = !chosen.size;
+                count.setText(label('selectedCount', { count: chosen.size }));
+            }
+            update();
         }
         action(el, 'cancel', () => dialog.close());
-    }).catch(fail);
+    }
 }

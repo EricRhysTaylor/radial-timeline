@@ -424,8 +424,8 @@ describe('the notice that the Large text size is gone', () => {
     const told = () => notices.filter(message => message === LARGE_TEXT_NOTICE).length;
     const saved = (files: Map<string, string>) => JSON.parse(files.get(DATA)!) as { readabilityScale?: string; largeTextNoticeSettled?: boolean };
     const copy = (day: string) => `${SETTINGS_SNAPSHOT_FOLDER}/settings ${day}.json`;
-    const launch = async (files: Map<string, string>) => {
-        const plugin = makePlugin(files, new Set([SETTINGS_SNAPSHOT_FOLDER]));
+    const launch = async (files: Map<string, string>, options?: Parameters<typeof makePlugin>[2]) => {
+        const plugin = makePlugin(files, new Set([SETTINGS_SNAPSHOT_FOLDER]), options);
         await plugin.loadSettings();
         return plugin;
     };
@@ -465,6 +465,57 @@ describe('the notice that the Large text size is gone', () => {
         await launch(new Map([[DATA, settingsFile('Book', { readabilityScale: 'normal' })], [copy('2026-12-18'), settingsFile('Book', { readabilityScale: 'large' })]]));
         await launch(new Map([[DATA, settingsFile('Book')]]));
         expect(told()).toBe(0);
+    });
+
+    it('a computer with no earlier copy settles nothing, so one that has the copy still tells the author', async () => {
+        const follow = settingsFile('Book', { readabilityScale: 'follow' });
+        const tablet = new Map([[DATA, follow], [copy('2026-12-23'), follow]]);
+        const plugin = await launch(tablet);
+        plugin.settings.books[0].title = 'Changed on the tablet';
+        await plugin.saveSettings();
+        expect(told()).toBe(0);
+        expect(saved(tablet)).not.toHaveProperty('largeTextNoticeSettled');
+        // Sync carries its data.json to the computer that has the copy.
+        const mac = new Map([[DATA, tablet.get(DATA)!], [copy('2026-12-22'), settingsFile('Book', { readabilityScale: 'large' })]]);
+        await launch(mac);
+        await launch(mac);
+        expect(told()).toBe(1);
+        expect(saved(mac).largeTextNoticeSettled).toBe(true);
+    });
+
+    it('writes nothing when no notice is owed; the author\'s next change carries the record', async () => {
+        // A file an earlier launch has already brought up to date, so only the notice could save it.
+        const files = new Map([[DATA, settingsFile('Book', { readabilityScale: 'normal' })]]);
+        await launch(files);
+        await launch(files);
+        for (const path of copiesIn(files)) files.delete(path);
+        files.set(DATA, JSON.stringify({ ...saved(files), readabilityScale: 'follow' }, null, 2));
+        files.set(copy('2026-12-22'), settingsFile('Book', { readabilityScale: 'normal' }));
+        const before = new Map(files);
+        const plugin = await launch(files);
+        expect(files).toEqual(before);
+        plugin.settings.books[0].title = 'Changed';
+        await plugin.saveSettings();
+        expect(saved(files).largeTextNoticeSettled).toBe(true);
+        expect(told()).toBe(0);
+    });
+
+    it('shows once even when Sync replaces data.json before the first save lands', async () => {
+        const files = new Map([[DATA, settingsFile('Book', { readabilityScale: 'large' })]]);
+        let synced = false;
+        await launch(files, {
+            // The save copies the old file first; the other computer's file arrives then.
+            afterWrite: path => {
+                if (synced || path === DATA) return;
+                synced = true;
+                files.set(DATA, settingsFile('Renamed on the other computer', { readabilityScale: 'large' }));
+            },
+        });
+        expect(synced).toBe(true);
+        expect(bookTitle(files.get(DATA))).toBe('Renamed on the other computer');
+        expect(saved(files).largeTextNoticeSettled).toBe(true);
+        await launch(files);
+        expect(told()).toBe(1);
     });
 
     it('stays shown after the author restores a copy that still says Large', async () => {

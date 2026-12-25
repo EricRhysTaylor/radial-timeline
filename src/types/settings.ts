@@ -1695,7 +1695,7 @@ export interface RadialTimelineSettings {
     // Refactor Alerts System
     dismissedAlerts?: string[];
 
-    /** The notice that the Large text size is gone was shown, or isn't owed (settings/largeTextNotice.ts). */
+    /** The notice that the Large text size is gone was shown, or an earlier settings copy says it isn't owed (settings/largeTextNotice.ts). */
     largeTextNoticeSettled?: boolean;
 
     // Snapshot of refactor-alert IDs that existed when the plugin was first

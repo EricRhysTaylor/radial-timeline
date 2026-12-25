@@ -1637,10 +1637,10 @@ export default class RadialTimelinePlugin extends Plugin {
             legacyKeysStripped = true;
         }
 
-        const largeTextSettled = !fromSync && await this.settleLargeTextNotice(loadedSettings);
-
         if (!fromSync) this.rememberAsLoaded(this.lastPersistedJson);
-        if (!fromSync && (sceneTemplatesMigrated || freshInstallSeeded || gossamerRunFilterMigrated || aiSettingsMigrated || exportFolderMigrated || legacyKeysStripped || backdropTemplateMigrated || beatTemplateMigrated || pandocLayoutsMigrated || bundledPandocLayoutsRegistered || publishingModelMigrated || pandocLayoutReferenceMigrated || booksMigrated || canvasSubplotMemoryMigrated || timelineScopeMigrated || planetarySelectionMigrated || modeMigrated || stageTargetsMigrated || narrationDefaultsMigrated || contentLoggingReset || timeZoneTemplateAdded || deskLampsKeptOff || largeTextSettled)) {
+        // After what was loaded is remembered: its record is a change made here, so a merge with a file Sync brings keeps it.
+        const largeTextNoticeShown = !fromSync && await this.settleLargeTextNotice(loadedSettings);
+        if (!fromSync && (sceneTemplatesMigrated || freshInstallSeeded || gossamerRunFilterMigrated || aiSettingsMigrated || exportFolderMigrated || legacyKeysStripped || backdropTemplateMigrated || beatTemplateMigrated || pandocLayoutsMigrated || bundledPandocLayoutsRegistered || publishingModelMigrated || pandocLayoutReferenceMigrated || booksMigrated || canvasSubplotMemoryMigrated || timelineScopeMigrated || planetarySelectionMigrated || modeMigrated || stageTargetsMigrated || narrationDefaultsMigrated || contentLoggingReset || timeZoneTemplateAdded || deskLampsKeptOff || largeTextNoticeShown)) {
             await this.saveSettings();
         }
     }
@@ -1648,7 +1648,8 @@ export default class RadialTimelinePlugin extends Plugin {
     /**
      * Tell an author who had the Large text size, once, that it is gone. The
      * record goes in data.json, so Sync carries it and another computer stays
-     * quiet. Returns whether there is something new to save.
+     * quiet. Returns whether the notice was shown, which is saved at once. That
+     * none is owed goes with the next save the author's own change makes.
      */
     private async settleLargeTextNotice(saved: Record<string, unknown>): Promise<boolean> {
         if (this.settingsHold !== null) return false;
@@ -1660,10 +1661,11 @@ export default class RadialTimelinePlugin extends Plugin {
             console.warn('[Radial Timeline] Could not check the settings copies for the Large text size:', error);
             return false;
         }
-        if (owed === null) return false;
+        // Another computer's file may have come in while the copies were read, with the record in it.
+        if (owed === null || this.settings.largeTextNoticeSettled === true) return false;
         this.settings.largeTextNoticeSettled = true;
         if (owed) new Notice(t('ui.main.largeTextGone'), 0);
-        return true;
+        return owed;
     }
 
     /** True while saving is held: data.json was unreadable, or is missing from a vault that has used Radial Timeline. */

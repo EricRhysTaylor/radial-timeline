@@ -16,7 +16,8 @@ import { listSnapshots, readSnapshot, type SnapshotFiles } from './settingsSnaps
  * Settings still saved as Large say so themselves. 9.3.0 already saved others
  * as Follow Obsidian, the same as an author who chose it. Those are told apart
  * only by a settings copy: the newest one from before Follow Obsidian must say
- * Large. With no such copy the answer is no, never a guess.
+ * Large. With no such copy on this computer nothing is settled: Sync may still
+ * bring one, or another computer of the author's may have it.
  */
 export async function owesLargeTextNotice(
     saved: { readabilityScale?: unknown; largeTextNoticeSettled?: unknown },
@@ -29,5 +30,5 @@ export async function owesLargeTextNotice(
         const { readabilityScale } = await readSnapshot(files, copy.path);
         if (readabilityScale !== 'follow') return readabilityScale === 'large';
     }
-    return false;
+    return null;
 }

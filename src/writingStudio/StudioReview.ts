@@ -252,8 +252,7 @@ export class StudioReview extends Component {
                 const id = this.attaching;
                 this.dismiss();
                 if (!this.validScene(scene)) return;
-                void this.reattach(id, { ...anchor, position, sceneId: scene.sceneId, path: scene.path })
-                    .then(() => { this.attaching = ''; }).catch(report);
+                void this.reattach(id, { ...anchor, position, sceneId: scene.sceneId, path: scene.path }).catch(report);
             }, true);
         } else {
             for (const [kind, icon] of [['comment', 'message-square'], ['question', 'circle-help'], ['edit', 'pencil'], ['reference', 'bookmark']] as const) {
@@ -318,13 +317,22 @@ export class StudioReview extends Component {
         this.host.refresh();
     }
 
-    /** Move a note to the passage just selected. Says so when the note was removed, sent or left behind in another pass meanwhile. */
+    /**
+     * Move a note to the passage just selected, and leave attach mode. Says so when the note was removed, sent or left
+     * behind in another pass meanwhile: nothing is left to move then, so that leaves attach mode too. A move that
+     * failed for another reason (a save under way) keeps it, for another try.
+     */
     private async reattach(id: string, place: Partial<ReviewMark>) {
+        const leave = () => { if (this.attaching === id) this.attaching = ''; };
         await this.update(marks => {
             const mark = marks.find(m => m.id === id);
-            if (!mark || mark.receipt) throw new Error(label('conflict'));
+            if (!mark || mark.receipt) {
+                leave();
+                throw new Error(label('conflict'));
+            }
             Object.assign(mark, place);
         });
+        leave();
     }
 
     private focus(mark: ReviewMark, panel = false) {

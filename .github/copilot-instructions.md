@@ -5,7 +5,7 @@ Use these notes so Copilot stays aligned with the Radial Timeline Obsidian plugi
 ## Project primer
 - TypeScript Obsidian plugin with heavy SVG/D3 rendering; entry point `src/main.ts`.
 - Styles live in `src/styles/*.css`; release bundle outputs to `release/`.
-- Install deps with `npm install`. Run `npm run dev` for watch, `npm run build` for prod, `npm run standards` for full checks, `npm run scripts` to list tasks.
+- Install deps with `npm install`. Follow `CLAUDE.md` for worktrees and release rules. Run `CI=true npm run build` for verification, `npm run standards` for full checks, `npm run scripts` to list tasks.
 
 ## Do
 - Scope ALL CSS with `rt-` or `radial-timeline-` prefixes; avoid global selectors and Obsidian core/plugin-list selectors. Prefer container-scoped selectors like `.radial-timeline-container .rt-*`.

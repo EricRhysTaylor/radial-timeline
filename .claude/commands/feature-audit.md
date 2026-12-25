@@ -16,8 +16,8 @@ without changing intended behavior.
    `npx tsc --noEmit` and `npx vitest run`.
 
 3. Default to REPORT-ONLY. Produce the prioritized audit report and get
-   approval before editing. Verify only with `build-only` / `tsc --noEmit` /
-   `vitest` — never `npm run build` (it auto-commits).
+   approval before editing. Verify with `CI=true npm run build-only` or
+   `npx tsc --noEmit` and `npx vitest run`.
 
 4. Work the 9 audit dimensions and produce the required output sections
    exactly as defined in `feature-audit-playbook.md`.

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { deepAuditCommand } from './lib/audit-commands.mjs';
 import { execSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -38,7 +39,7 @@ const audits = [
   },
   {
     name: 'Biweekly Deep Audit',
-    command: 'CI=true RT_RELEASE_BUILD=1 node esbuild.config.mjs production && CI=true npm run auditDeep -- --no-record',
+    command: deepAuditCommand,
     backupNote: 'Biweekly Deep Audit',
     markers: [
       'Biweekly Deep Audit',

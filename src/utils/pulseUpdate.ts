@@ -23,7 +23,7 @@ export const PULSE_UPDATE_KEYS = [
     'reviewupdate'
 ];
 
-/** A property name as the mappings compare it: any case, no spaces, underscores or hyphens. */
+/** A property name as the mappings compare it: lower case, with no spaces, underscores or hyphens. */
 export const compact = (key: string) => key.toLowerCase().replace(/[\s_-]/g, '');
 const PULSE_UPDATE_NAMES = new Set(PULSE_UPDATE_KEYS.map(compact));
 

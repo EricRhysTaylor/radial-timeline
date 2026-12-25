@@ -18,7 +18,7 @@ interface Slice extends LensItem {
 export interface SceneLens {
     /** If a spoke moves a neighbor under a stationary pointer, keep that point on the focus. */
     displacedBy?: number;
-    /** Fixed while walking adjacent titles. Rolling slices must not enlarge the capture area. */
+    /** Fixed during each continuous sweep. Rolling slices must not enlarge the capture area. */
     bounds: LensItem;
     slices: Slice[];
     trail: Slice[];

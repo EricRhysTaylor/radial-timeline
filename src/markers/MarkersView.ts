@@ -10,6 +10,7 @@ import { isPathInFolderScope } from '../utils/pathScope';
 import { bookChapterContext } from '../utils/timelineChapters';
 import { buildStudioBook, type StudioBook } from '../writingStudio/studioModel';
 import { SVG_NS } from '../inquiry/minimap/svgUtils';
+import { watchWheelScale } from '../renderer/utils/wheelPixels';
 import { buildMarkerWheel, inBookOrder, markerColor, markerDot, type WheelMarker } from './markerWheel';
 import { createMarkerSketch } from './createMarkerSketch';
 import { MarkerStore } from './MarkerStore';
@@ -141,6 +142,7 @@ export class MarkersView extends ItemView {
     private loadToken = 0;
     /** The book whose scenes failed to load, so the notice shows once, not on every save. */
     private failedFolder: string | null = null;
+    private wheelObserver?: ResizeObserver;
     /** The marker lit on the wheel, by ID. */
     private selectedId: string | null = null;
     /** The next refresh reads the book's scenes again, not only redraws. */
@@ -181,6 +183,7 @@ export class MarkersView extends ItemView {
     }
 
     async onClose(): Promise<void> {
+        this.wheelObserver?.disconnect();
         this.dispose?.();
         window.clearTimeout(this.timer);
         // A load still running draws nothing into the closed pane.
@@ -265,6 +268,8 @@ export class MarkersView extends ItemView {
         const focused = body.ownerDocument.activeElement;
         const focusedBadge = focused && body.contains(focused) && focused.matches('button.ert-marker-number')
             ? focused.getAttribute('data-marker-id') : null;
+        this.wheelObserver?.disconnect();
+        this.wheelObserver = undefined;
         body.empty();
         body.addClass('ert-marker-sidebar');
         const book = this.book;
@@ -354,10 +359,12 @@ export class MarkersView extends ItemView {
 
     private renderWheel(parent: HTMLElement, book: StudioBook, markers: WheelMarker[], title: string): void {
         const host = parent.createDiv({ cls: 'ert-marker-wheel' });
-        const svg = buildMarkerWheel(parent.ownerDocument, book, markers, this.selectedId);
+        const wheel = buildMarkerWheel(parent.ownerDocument, book, markers, this.selectedId);
+        const { svg } = wheel;
         svg.setAttribute('role', 'img');
         setAccessibleLabel(svg, t('markers.wheelLabel', { book: title }));
         host.appendChild(svg);
+        this.wheelObserver = watchWheelScale(svg, scale => wheel.layout(scale));
         svg.addEventListener('click', event => {
             const target = event.target as Element;
             const dot = target.closest<SVGGElement>('.ert-marker-wheel-dot');

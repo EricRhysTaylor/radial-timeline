@@ -1,8 +1,11 @@
+import { wheelScale, wheelDetail } from '../../renderer/utils/wheelPixels';
 import { sceneArcPath } from '../../renderer/components/SceneArcs';
 import { wheelIndex } from '../../renderer/dom/SceneDOMIndex';
 import { TEXTPATH_START_NUDGE_PX, TEXTPATH_START_OFFSET_PX } from '../../renderer/layout/LayoutConstants';
 import { createSceneTitleInk } from '../../renderer/utils/sceneTitleInk';
 import { getSegmentBoundaries } from './SceneTitleExpansion';
+
+export { wheelScale } from '../../renderer/utils/wheelPixels';
 
 type Detail = 'normal' | 'compact' | 'overview';
 interface Section {
@@ -13,12 +16,6 @@ interface Section {
     groups: SVGGElement[];
     length: number;
     sample: string;
-}
-
-/** Scale from wheel coordinates to CSS pixels, including viewBox fitting and pane zoom. */
-export function wheelScale(svg: SVGSVGElement): number {
-    const matrix = svg.getScreenCTM?.();
-    return matrix ? Math.hypot(matrix.a, matrix.b) || 1 : 1;
 }
 
 /** A scene must have room for both its own lettering and a legible target.
@@ -40,8 +37,7 @@ function detail(capacity: number): Detail {
 /** Fade the borders between overview and full detail. Quantize to avoid
  * restyling every wedge for fractional changes during a resize. */
 export function dividerOpacity(capacity: number): number {
-    const t = Math.max(0, Math.min(1, (capacity - 1) / 3));
-    return Math.round(24 * t * t * (3 - 2 * t)) / 24;
+    return Math.round(24 * wheelDetail(capacity, 1, 4)) / 24;
 }
 
 function titleArc(g: SVGGElement): number {
@@ -190,7 +186,7 @@ function numberSpacing(svg: SVGSVGElement, radius: number) {
  * sections and glyph metrics, even when a hover has displaced five scenes. */
 export function setWheelDensity(svg: SVGSVGElement, segments: number, initialScale = wheelScale(svg)): ((scale: number) => boolean) | undefined {
     const mode = svg.getAttribute('data-mode');
-    if (!mode || !['narrative', 'progress', 'chronologue'].includes(mode) || svg.hasAttribute('data-ert-density')) return;
+    if (!mode || !['narrative', 'progress', 'chronologue', 'gossamer'].includes(mode) || svg.hasAttribute('data-ert-density')) return;
     const runtime = svg.hasAttribute('data-runtime-view');
     const chronological = mode === 'chronologue';
     const runs = new Map<string, Section>();
@@ -210,10 +206,10 @@ export function setWheelDensity(svg: SVGSVGElement, segments: number, initialSca
         if (section.sample.length < 200) section.sample += group.querySelector('.rt-scene-title')?.textContent?.trim() ?? '';
     }
     if (!runs.size) return;
-    const hasOuterBand = mode === 'narrative' || chronological;
+    const hasOuterBand = mode === 'narrative' || chronological || mode === 'gossamer';
     const characters = measureSections(svg, [...runs.values()]);
     const rail = [...runs.values()].find(section => section.ring === outer);
-    const spaceNumbers = rail && hasOuterBand ? numberSpacing(svg, (rail.inner + rail.outer) / 2) : undefined;
+    const spaceNumbers = rail && hasOuterBand && mode !== 'gossamer' ? numberSpacing(svg, (rail.inner + rail.outer) / 2) : undefined;
     let lastLevels: Map<Section, Detail> | undefined;
     const edges = new Map<Section, number>();
     const resize = (scale: number) => {
@@ -258,6 +254,7 @@ export function setWheelDensity(svg: SVGSVGElement, segments: number, initialSca
 
 function paintDensity(svg: SVGSVGElement, segments: number, levels: Map<Section, Detail>, outer: number,
     chronological: boolean, runtime: boolean, hasOuterBand: boolean): void {
+    const gossamer = svg.dataset.mode === 'gossamer';
     const lanes = new Map<string, SVGGElement>();
     let overview = false;
     const ink = createSceneTitleInk(svg.ownerDocument);
@@ -276,7 +273,7 @@ function paintDensity(svg: SVGSVGElement, segments: number, levels: Map<Section,
         }
         quiet.add(section.ring);
         // Chronologue has one continuous turn, even when the book declares several acts.
-        if (!runtime && allScenes && band && section.outer - section.inner > 46) {
+        if (!runtime && !gossamer && allScenes && band && section.outer - section.inner > 46) {
             numberRail(svg, section, chronological ? 1 : segments);
         }
         for (const group of section.groups) {
@@ -284,7 +281,7 @@ function paintDensity(svg: SVGSVGElement, segments: number, levels: Map<Section,
             const id = group.querySelector('.rt-scene-path')?.id;
             const copy = id && index.byId.get(id);
             if (!copy) continue;
-            if (!runtime && allScenes && group.dataset.path) lanes.set(group.dataset.path, group);
+            if (!runtime && !gossamer && allScenes && group.dataset.path) lanes.set(group.dataset.path, group);
             const number = copy.numbers[0]?.closest('.number-square-group');
             number?.classList.add('ert-quiet-number');
             if (!allScenes && number) number.classList.add('ert-inner-number');
@@ -299,6 +296,8 @@ function paintDensity(svg: SVGSVGElement, segments: number, levels: Map<Section,
     }
     if (!quiet.size) return;
     svg.dataset.ertDensity = overview ? 'overview' : 'compact';
+    // A rail or high-contrast subplot name would cover the beat outlines and scores.
+    if (gossamer) return;
     for (const label of svg.querySelectorAll<SVGTextElement>('.rt-subplot-ring-label-text')) {
         const ring = Number(label.dataset.ring);
         if (!quiet.has(ring) || (hasOuterBand && ring === outer)) continue;

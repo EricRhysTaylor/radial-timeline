@@ -12,7 +12,7 @@ import { createMarkerId } from '../markers/model';
 import { SetupChecks, canMoveSetup, openSetupDialog, repairSetup } from './designerSetup';
 import { describeError } from '../markers/sceneContext';
 import { noteClasses, toggleConnection, type Idea, type NoteClass, type Thread } from './designerModel';
-import { bookWheel, characterColors, characterFocus, focusColors, threadFocus, wheelIndex, type CharacterFocus, type CharacterRole, type WheelFocus, type WheelRole } from './designerWheel';
+import { bookWheel, characterColors, characterFocus, focusColors, threadFocus, wheelIndex, wheelLocator, type CharacterFocus, type CharacterRole, type WheelFocus, type WheelRole } from './designerWheel';
 import { designerCharacters, designerGroups, designerNotes, indexDesigner, relatedCharacters, type DesignerCharacter, type AppearanceRole, type Entry } from './designerIndex';
 import { stripFrontmatter } from '../utils/frontmatterDocument';
 import { continuityFile, type Note } from './DesignerStore';
@@ -415,9 +415,7 @@ export class DesignerPanel extends Component {
         const paint = (fill: string) => ring.setCssProps({ '--ert-designer-ring': fill });
         paint(wheel.manuscript);
         if (!focus) setTooltip(b, msg('byScene'));
-        // On the thumbnail, one entry can occupy less than a pixel. A fixed
-        // width locator follows the exact angle without resizing the gradient.
-        let last = -1;
+        let last = -1, lastWidth = 0;
         const clearLocator = () => {
             last = -1;
             ring.removeClass('ert-designer-locating');
@@ -439,12 +437,21 @@ export class DesignerPanel extends Component {
             const box = ring.getBoundingClientRect();
             const index = wheelIndex(event.clientX - box.left - box.width / 2,
                 event.clientY - box.top - box.height / 2, entries.length);
-            if (last === index) return;
+            if (last === index && lastWidth === box.width) return;
             last = index;
-            if (Math.PI * box.width / entries.length < 1) {
-                ring.setCssProps({ '--ert-designer-angle': ((index + 0.5) * 360 / entries.length) + 'deg' });
+            lastWidth = box.width;
+            const locator = wheelLocator(box.width, entries.length);
+            if (locator.opacity > 0) {
+                ring.setCssProps({
+                    '--ert-designer-angle': ((index + 0.5) * 360 / entries.length) + 'deg',
+                    '--ert-locator-width': locator.degrees + 'deg',
+                    '--ert-locator-opacity': String(locator.opacity),
+                });
                 ring.addClass('ert-designer-locating');
                 center.textContent = String(index + 1);
+            } else {
+                ring.removeClass('ert-designer-locating');
+                center.textContent = String(entries.length);
             }
             const note = entries[index];
             const role = focus?.hits.get(note);

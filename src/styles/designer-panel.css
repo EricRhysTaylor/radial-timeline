@@ -129,9 +129,12 @@
 }
 .ert-designer-ring { width: clamp(48px, 7cqw, 88px); aspect-ratio:1; background:var(--ert-designer-ring,var(--background-modifier-border)); border-radius:50%; display:grid; place-items:center; }
 .ert-designer-ring.ert-designer-locating {
-    background: conic-gradient(from calc(var(--ert-designer-angle) - 5deg),
-        var(--background-primary) 0deg 2deg, var(--text-normal) 2deg 8deg,
-        var(--background-primary) 8deg 10deg, transparent 10deg), var(--ert-designer-ring);
+    --ert-locator-edge: color-mix(in srgb, var(--background-primary) calc(var(--ert-locator-opacity) * 100%), transparent);
+    --ert-locator-ink: color-mix(in srgb, var(--text-normal) calc(var(--ert-locator-opacity) * 100%), transparent);
+    background: conic-gradient(from calc(var(--ert-designer-angle) - var(--ert-locator-width) / 2),
+        var(--ert-locator-edge) 0deg calc(var(--ert-locator-width) * 0.2),
+        var(--ert-locator-ink) 0deg calc(var(--ert-locator-width) * 0.8),
+        var(--ert-locator-edge) 0deg var(--ert-locator-width), transparent 0deg), var(--ert-designer-ring);
 }
 .ert-designer-thread > button:first-child svg { color: var(--ert-designer-plot, currentColor); }
 .ert-designer-ring > span { display:grid; place-items:center; width:72%; aspect-ratio:1; border-radius:50%; background:var(--background-primary); font-size:min(var(--font-ui-large), max(14px, 2cqw)); color:var(--text-normal); }

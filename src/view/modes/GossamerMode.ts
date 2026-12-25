@@ -1,3 +1,4 @@
+import { watchGossamerDensity } from '../interactions/GossamerDensity';
 import { TFile } from 'obsidian';
 import { openFromWheel } from '../../timetable/readingPane';
 import { buildSearchHighlight } from '../../services/searchHighlight';
@@ -5,6 +6,7 @@ import { RadialTimelineView } from '../TimeLineView';
 import { clearOnTapAway, firstTapShowsScene, isTouch } from '../interactions/touchTap';
 
 export function setupGossamerMode(view: RadialTimelineView, svg: SVGSVGElement): void {
+    if (svg.ownerDocument.defaultView) view.renderScope.register(watchGossamerDensity(svg));
     let currentGroup: Element | null = null;
 
     // A score and its beat slice share the same marks. Only historical runs draw dots.
@@ -53,7 +55,7 @@ export function setupGossamerMode(view: RadialTimelineView, svg: SVGSVGElement):
         if (isTouch(e)) return;
         const to = e.relatedTarget as Element | null;
         if (to && (currentGroup.contains(to) || to.closest('.rt-gossamer-score-text'))) return;
-        svg.classList.remove('scene-hover');
+        svg.classList.remove('scene-hover', 'gossamer-hover');
         view.sceneDetails.leave();
         showSliceMarks(currentGroup, false);
         currentGroup = null;
@@ -188,4 +190,3 @@ export function setupGossamerMode(view: RadialTimelineView, svg: SVGSVGElement):
         view.renderScope.registerDomEvent(el as HTMLElement, 'click', (ev) => beatSliceClick(ev as MouseEvent));
     });
 }
-

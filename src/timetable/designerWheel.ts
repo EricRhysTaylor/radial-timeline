@@ -1,3 +1,4 @@
+import { wheelDetail } from '../renderer/utils/wheelPixels';
 import { subplotColorCss, type SubplotColor } from '../renderer/utils/subplotColors';
 import type { Note } from './DesignerStore';
 import type { Appearance, AppearanceRole, DesignerCharacter, Entry } from './designerIndex';
@@ -59,6 +60,17 @@ export function focusColors(entries: Note[], focus: WheelFocus) {
         if (role === 'setup' || role === 'echo' || role === 'payoff') return 'var(--ert-wheel-' + role + ')';
         return 'var(--text-normal)';
     });
+}
+
+/** At the middle of the thumbnail ring, the radius is 43% of its width.
+ * Restore the manuscript gradually as each entry approaches six pixels. */
+export function wheelLocator(width: number, count: number) {
+    const radius = width * 0.43;
+    const pitch = radius * 2 * Math.PI / count;
+    return {
+        degrees: 5 * 180 / (Math.PI * radius),
+        opacity: 1 - wheelDetail(pitch, 1, 6),
+    };
 }
 
 /** Clockwise from twelve, matching the conic gradient. Offsets are relative to the center. */

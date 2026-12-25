@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SubplotColor } from '../renderer/utils/subplotColors';
-import { bookWheel, wheelIndex } from './designerWheel';
+import { bookWheel, wheelIndex, wheelLocator } from './designerWheel';
 
 const palette = new Map<string, SubplotColor>([
     ['Shield', { kind: 'own', color: '#eeaa00' }],
@@ -8,6 +8,14 @@ const palette = new Map<string, SubplotColor>([
 ]);
 
 describe('Book Designer wheels', () => {
+    it('adjusts the locator to actual arc pixels without changing the indexed angle', () => {
+        expect(wheelLocator(88, 32).opacity).toBe(0);
+        expect(wheelLocator(48, 32).opacity).toBeGreaterThan(0);
+        expect(wheelLocator(48, 32).opacity).toBeLessThan(1);
+        expect(wheelLocator(88, 1000).opacity).toBe(1);
+        expect(wheelLocator(48, 1000).degrees * 48).toBeCloseTo(wheelLocator(88, 1000).degrees * 88);
+    });
+
     it.each([12, 32, 60, 100, 120, 200, 1000])('keeps %i borderless slices in order and a separate preview', count => {
         const plots = Array.from({ length: count }, (_, i) => i % 4 === 0 ? 'Quest' : 'Shield');
         const wheel = bookWheel(plots, palette);

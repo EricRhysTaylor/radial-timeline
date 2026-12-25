@@ -62,7 +62,7 @@ describe('Dense Shift gap labels', () => {
 });
 
 describe('Resizing a mounted wheel', () => {
-    it('uses resting arcs, restores all labels, and limits only the matching act', () => {
+    it.each(['narrative', 'gossamer'])('uses resting arcs and restores only the matching act in %s', mode => {
         const cells = [60, 125, 100, 105].map((arc, i) => ({
             dataset: { act: String(i >> 1), ring: i % 2 ? '0' : '1', innerR: 660, outerR: 700,
                 startAngleRaw: 0, endAngleRaw: arc / 700, titleInset: 0 } as Record<string, string | number>,
@@ -71,7 +71,7 @@ describe('Resizing a mounted wheel', () => {
             querySelector: () => null
         }));
         const svg = {
-            dataset: {}, hasAttribute: () => false, getAttribute: () => 'narrative',
+            dataset: {}, hasAttribute: () => false, getAttribute: () => mode,
             ownerDocument: { createElement: () => ({ getContext: () => null }) },
             querySelector: () => null,
             querySelectorAll: (sel: string) => sel.startsWith('.rt-scene-group') || sel === '[data-ert-detail]' ? cells : [],

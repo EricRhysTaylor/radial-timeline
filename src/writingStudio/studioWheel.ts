@@ -26,6 +26,7 @@
  * open five stable click targets on hover without moving the chapter band.
  */
 
+import { wheelDetail } from '../renderer/utils/wheelPixels';
 import { sceneArcPath } from '../renderer/components/SceneArcs';
 import { SVG_NS } from '../inquiry/minimap/svgUtils';
 import { compareSubplotOrder } from '../renderer/utils/Precompute';
@@ -34,7 +35,8 @@ import { placeholderRingGeometry } from '../renderer/components/PlaceholderRings
 import { TimelineMode } from '../modes/ModeDefinition';
 import type { StudioBook } from './studioModel';
 
-const VIEW_R = 100;
+export const STUDIO_VIEW_DIAMETER = 200;
+const VIEW_R = STUDIO_VIEW_DIAMETER / 2;
 /** The wheel's outer edge (the chapter band's rim), in viewBox units. */
 export const STUDIO_WHEEL_RIM = 99;
 /** The hub's radius: the rings start outside it. */
@@ -93,19 +95,15 @@ export function studioDensity(step: number, outerInner: number, inner: number, d
     const scale = diameter / (VIEW_R * 2);
     const outerPx = step * outerInner * scale;
     const cellPx = step * inner * scale;
-    const fade = (from: number, to: number, px: number) => {
-        const t = Math.max(0, Math.min(1, (from - px) / (from - to)));
-        return t * t * (3 - 2 * t);
-    };
     const expand = outerPx < 7 && step < 0.16;
-    const stroke = 0.6 * (1 - fade(8, 2.5, cellPx));
+    const stroke = 0.6 * wheelDetail(cellPx, 2.5, 8);
     // Share at most 1.7 CSS px on either side. Limit the reach on the
     // smallest wheels so a whole hit area still fits in its expanded slot.
-    const join = expand ? Math.min(3.4 / scale, 3.6) * fade(3.5, 0.8, cellPx) : 0;
+    const join = expand ? Math.min(3.4 / scale, 3.6) * (1 - wheelDetail(cellPx, 0.8, 3.5)) : 0;
     const slot = Math.min(0.32, Math.max(0.16, 14 / inner, 10 / (inner * scale)));
     return {
         expand, stroke, join, slot, outerPx,
-        strength: fade(6, 1.5, outerPx)
+        strength: 1 - wheelDetail(outerPx, 1.5, 6)
     };
 }
 
@@ -192,7 +190,8 @@ export function buildStudioWheel(
     doc: Document,
     book: StudioBook,
     subplotColor: (subplot: string) => string,
-    initialWidth?: number,
+    initialWidth: number,
+    navigation: 'studio' | 'markers' = 'studio',
 ): StudioWheelHandle {
     const make = <K extends keyof SVGElementTagNameMap>(tag: K): SVGElementTagNameMap[K] => doc.createElementNS(SVG_NS, tag);
     const svg = make('svg');
@@ -222,8 +221,6 @@ export function buildStudioWheel(
         return path;
     };
 
-    // The Markers sidebar uses the same drawing without hover or a Studio
-    // host. Preserve its existing geometry when no measured width is supplied.
     let diameter = initialWidth;
     const layouts: Array<() => void> = [];
     function drawBand(ring: SVGGElement, act: number[], band: Band): void {
@@ -251,11 +248,8 @@ export function buildStudioWheel(
         let lastJoin: number | undefined;
         let merged = false;
         const layout = () => {
-            const density = studioDensity(step, outerInner, inner, diameter ?? VIEW_R * 2);
-            const markers = diameter === undefined;
-            const expand = markers ? step * outerInner < 2.4 : density.expand;
-            const stroke = markers ? (expand ? 0 : 0.6) : density.stroke;
-            const gap = markers ? (expand ? 2.4 : 0) : density.join;
+            const density = studioDensity(step, outerInner, inner, diameter);
+            const { expand, stroke, join: gap } = density;
             const join = subplot ? Math.round(gap * 10) / 10 : 0;
             band.slotWidth = density.slot;
             if (band.expand !== expand) {
@@ -264,7 +258,7 @@ export function buildStudioWheel(
             }
             group.style.setProperty('--ert-studio-divider', String(stroke));
             if (!subplot) {
-                const strength = markers ? (expand ? 1 : 0) : density.strength;
+                const strength = density.strength;
                 group.style.setProperty('--ert-studio-outer-tone', (20 + 10 * strength) + '%');
             }
             // Resize only the artwork that changed. Never replace a live
@@ -292,7 +286,7 @@ export function buildStudioWheel(
             }
             // On subpixel cells keep both ends of the act reachable. The
             // five-scene preview exposes every scene this covers.
-            if (subplot || markers || indices.length < 10) return;
+            if (subplot || navigation === 'markers' || indices.length < 10) return;
             if (density.outerPx < 0.85) {
                 const width = Math.min(5 * step, 1.65 * step / density.outerPx);
                 for (const side of [0, 1]) {

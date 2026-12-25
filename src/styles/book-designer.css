@@ -171,6 +171,9 @@
     font-weight: 650;
     fill: var(--text-normal);
 }
+.ert-builder-wheel :is(.ert-builder-digit, .ert-builder-chapter-number) {
+    opacity: var(--ert-builder-number-detail, 1);
+}
 .ert-builder-wheel .ert-builder-digit {
     fill: var(--ert-builder-ink);
     font-weight: 650;

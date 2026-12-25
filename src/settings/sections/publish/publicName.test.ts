@@ -217,6 +217,18 @@ describe('a labelled book whose folder goes back because another computer gave i
     });
 });
 
+describe('an old label gone on one computer, while the other changed something else about the book', () => {
+    const before = { books: [{ id: 'b1', title: 'Draft 3', publicLabel: 'The Long Night', sourceFolder: 'Book 1' }] };
+    const settled = { books: [{ id: 'b1', title: 'Draft 3', sourceFolder: 'Book 1' }] };
+    const other = { books: [{ ...before.books[0], publicDescription: 'A night at sea.' }] };
+
+    it.each([['the computer that sent the Title', settled, other], ['the other computer', other, settled]])('stays gone on %s, which keeps both changes', (_where, ours, theirs) => {
+        const { books: [book] } = mergeSettings({ here: before, there: before, thereToo: before }, ours, theirs) as { books: [{ title: string; publicDescription?: string }] };
+        expect(book).toEqual({ id: 'b1', title: 'Draft 3', sourceFolder: 'Book 1', publicDescription: 'A night at sea.' });
+        expect(nameToSend({ app: bookDetailsVault({ 'Book 1': 'My Real Title' }), settings: {} } as never, book)).toBe('My Real Title');
+    });
+});
+
 describe('a Title an old Public label is kept in front of', () => {
     const NOTE_PATH = 'Book 1/000 Book Details.md';
     /** What the row showed when it was drawn. */

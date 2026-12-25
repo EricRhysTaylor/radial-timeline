@@ -7381,7 +7381,6 @@ export const en = {
             legacyLabelName: 'Public label: “{{label}}”',
             legacyLabelDesc: 'Your book used to be shown as “{{label}}”.',
             legacyLabelUse: 'Use as Title',
-            legacyLabelKeepTitle: 'Keep the Title',
             replaceTitleHeading: 'Replace the Title?',
             replaceTitleBody: 'The Title “{{title}}” in your Book Details note becomes “{{label}}”. Your title page and exports use it too. The old Title isn’t kept.',
             replaceTitleConfirm: 'Replace',

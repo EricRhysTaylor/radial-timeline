@@ -47,6 +47,12 @@ export function titleBehindLabel(book: Labelled, publishTitle: string | undefine
     return labelUnsettled(book, publishTitle) ? readerName(publishTitle) : undefined;
 }
 
+/** The Title the author can send over the label: one the book keeps as its name once the label is gone, so none with a link in it. */
+export function titleToSend(book: Labelled, publishTitle: string | undefined): string | undefined {
+    const title = titleBehindLabel(book, publishTitle);
+    return title === publicBookTitle({ title: book.title }, publishTitle) ? title : undefined;
+}
+
 /** The old Public label, while the book has no Title to choose instead. */
 export function labelWithoutTitle(book: Labelled, publishTitle: string | undefined): string | undefined {
     const title = publishTitle?.trim();

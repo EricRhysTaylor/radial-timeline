@@ -2,15 +2,16 @@
  * One home for a book's public name (Decision 2026-12-14): the Title in
  * Settings → Publish, else the Books name. While an old Public label differs
  * from the Title, the author hasn't chosen: the name Community shows stays
- * (Eric, 2026-12-24) until a click on Use as Title, Send or Keep the Title.
+ * (Eric, 2026-12-24) until a click on Use as Title or Send.
  */
 
 import { describe, expect, it, vi } from 'vitest';
+import { Setting } from 'obsidian';
 import { bookDetailsVault } from '../../../../tests/helpers/bookDetailsVault';
 import { pluginBookTitle, hasTitleChange, nameToSend, requestBooksRename, requestTitleChange } from '../../../communityShare/bookTitle';
 import { labelUnsettled, ownPublicName, shownName } from '../../../communityShare/publicLabel';
 import { bookPublishTitle } from '../../../publishing/activeBookNotes';
-import { keepTitleBehindLabel, labelStillReplaces, legacyLabelToOffer, mayReplaceTitle, nameSendState, publicNameLine, publishTitleSaved } from './publicName';
+import { labelStillReplaces, legacyLabelToOffer, mayReplaceTitle, nameSendState, publicNameLine, publishTitleSaved, renderLegacyLabelRow } from './publicName';
 import { confirmWithErtModal } from '../../../modals/ErtConfirmModal';
 import { replaceBookTitle } from '../../../utils/bookMetaEditing';
 import { communityBookFor, CommunityShareError, scheduleCommunityProjectSync } from '../../../communityShare/communityShareClient';
@@ -151,29 +152,17 @@ describe('saving a Title in Publish', () => {
         expect(scheduleCommunityProjectSync).toHaveBeenCalledTimes(1);
     });
 
-    it('Use as Title keeps the label until the note is read again, so the Books name never goes', async () => {
+    it.each([['a book Community lists', { projectId: 'p-1', title: 'Old Name' }], ['one it doesn\'t', undefined]])('Use as Title sends the name of %s once the note is read again, and leaves the label to the answer', async (_what, card) => {
         const { plugin, reread } = setup(undefined);
-        const book: { id: string; title: string; publicLabel?: string; sourceFolder: string } = { id: 'b1', title: 'Draft 3', publicLabel: 'The Long Night', sourceFolder: 'Book 1' };
-        const forget = vi.fn(async () => { delete book.publicLabel; return true; });
-        const saved = publishTitleSaved(plugin as never, book as never, { path: NOTE } as never, 'The Long Night', forget);
-        // Before Obsidian reads the note, a sync still names the book by its label.
-        expect(forget).not.toHaveBeenCalled();
-        expect(pluginBookTitle(plugin as never, book)).toBe('The Long Night');
-        reread('The Long Night');
-        await saved;
-        expect(forget).toHaveBeenCalledTimes(1);
-        expect(pluginBookTitle(plugin as never, book)).toBe('The Long Night');
-    });
-
-    it('Use as Title sends nothing when the label could not be settled', async () => {
-        const { plugin, reread } = setup(undefined);
-        vi.mocked(communityBookFor).mockReturnValue({ projectId: 'p-1', title: 'Old Title' });
+        vi.mocked(communityBookFor).mockReturnValue(card);
         const book = { id: 'b1', title: 'Draft 3', publicLabel: 'The Long Night', sourceFolder: 'Book 1' };
-        const saved = publishTitleSaved(plugin as never, book as never, { path: NOTE } as never, 'The Long Night', async () => false);
+        const used = { bookId: 'b1', label: 'The Long Night', title: 'The Long Night', path: NOTE };
+        const saved = publishTitleSaved(plugin as never, book as never, { path: NOTE } as never, 'The Long Night', used);
+        expect(sendPublicTitle).not.toHaveBeenCalled();
         reread('The Long Night');
         await saved;
-        expect(sendPublicTitle).not.toHaveBeenCalled();
-        expect(nameSendState('b1')).toBeUndefined();
+        expect(sendPublicTitle).toHaveBeenCalledWith(plugin, 'b1', 'The Long Night', used);
+        expect(book.publicLabel).toBe('The Long Night');
     });
 
     it('clearing the Title of a book with an old label sends nothing', async () => {
@@ -192,7 +181,7 @@ describe('saving a Title in Publish', () => {
 describe('a Title an old Public label is kept in front of', () => {
     const NOTE_PATH = 'Book 1/000 Book Details.md';
     /** What the row showed when it was drawn. */
-    const SEEN = { bookId: 'b1', label: 'The Long Night', title: 'My Real Title', path: NOTE_PATH };
+    const SEEN = { bookId: 'b1', label: 'The Long Night', title: 'My Real Title', path: NOTE_PATH, written: 'My Real Title' };
     const setup = () => {
         const book: { id: string; title: string; publicLabel?: string; sourceFolder: string } = { id: 'b1', title: 'Draft 3', publicLabel: 'The Long Night', sourceFolder: 'Book 1' };
         const plugin = { app: bookDetailsVault({ 'Book 1': 'My Real Title' }), settings: { books: [book] }, persistBookSettings: vi.fn(async () => undefined) };
@@ -214,36 +203,58 @@ describe('a Title an old Public label is kept in front of', () => {
         expect(pluginBookTitle(plugin as never, book)).toBe('The Long Night');
     });
 
-    it('can be kept when Community hasn\'t listed the book: the label goes, and nothing is sent at once', async () => {
-        const { book, plugin } = setup();
-        const local = new Map<string, unknown>();
-        Object.assign(plugin.app, { loadLocalStorage: (key: string) => local.get(key) ?? null, saveLocalStorage: (key: string, value: unknown) => { local.set(key, value); } });
-        Object.assign(plugin.settings, { communityShare: { connection: { profileId: 'profile-1' } } });
-        await keepTitleBehindLabel(plugin as never, SEEN);
-        expect(book).not.toHaveProperty('publicLabel');
-        expect(pluginBookTitle(plugin as never, book)).toBe('My Real Title');
-        expect(hasTitleChange(plugin as never, book as never)).toBe(true);
-        expect(sendPublicTitle).not.toHaveBeenCalled();
-        expect(scheduleCommunityProjectSync).toHaveBeenCalledTimes(1);
-    });
+    describe('its row', () => {
+        /** The row's buttons, by name. */
+        const row = (title: string | undefined, { connected = true, card = undefined as string | undefined, label = 'The Long Night', written = title as unknown } = {}) => {
+            const { book, plugin } = setup();
+            book.publicLabel = label;
+            Object.assign(plugin.app, bookDetailsVault({ 'Book 1': written as string }));
+            Object.assign(plugin.settings, { communityShare: { enabled: true, tier: 1, connection: { status: connected ? 'connected' : 'disconnected', connectionId: 'c-1', secretId: 's-1' } } });
+            vi.mocked(communityBookFor).mockReturnValue(card === undefined ? undefined : { projectId: 'p-1', title: card });
+            const buttons = new Map<string, () => Promise<void>>();
+            const add = vi.spyOn(Setting.prototype, 'addButton').mockImplementation(function (this: Setting, build: (button: never) => void) {
+                let name = '';
+                const button = { setButtonText: (text: string) => { name = text; return button; }, setCta: () => button, setDisabled: () => button, onClick: (run: () => Promise<void>) => { buttons.set(name, run); return button; } };
+                build(button as never);
+                return this;
+            } as never);
+            const use = vi.fn(async () => undefined);
+            renderLegacyLabelRow({} as never, plugin as never, book as never, { title, path: NOTE_PATH }, use, () => undefined);
+            add.mockRestore();
+            return { buttons, use, plugin };
+        };
 
-    it.each([
-        ['the Title was cleared', (plugin: { app: object }) => { Object.assign(plugin.app, bookDetailsVault({ 'Book 1': undefined })); }],
-        ['the Title was changed', (plugin: { app: object }) => { Object.assign(plugin.app, bookDetailsVault({ 'Book 1': 'A Private New Title' })); }],
-        ['the file has a newer Title that Obsidian has not read', (plugin: { app: { vault: object } }) => { Object.assign(plugin.app.vault, { read: bookDetailsVault({ 'Book 1': 'A Private New Title' }).vault.read }); }],
-        ['the label was changed', (_plugin: object, book: { publicLabel?: string }) => { book.publicLabel = 'Another Label'; }],
-        ['another note is the Book Details note now', (plugin: { app: { vault: object } }) => {
-            const [file] = bookDetailsVault({ 'Book 1': 'My Real Title' }).vault.getMarkdownFiles();
-            Object.assign(plugin.app.vault, { getMarkdownFiles: () => [{ ...file, path: 'Book 1/001 Moved.md' }] });
-        }],
-    ])('Keep the Title changes nothing when %s since the row was drawn', async (_what, change) => {
-        const { book, plugin } = setup();
-        change(plugin, book);
-        const before = { ...book };
-        await keepTitleBehindLabel(plugin as never, SEEN);
-        expect(book).toEqual(before);
-        expect(plugin.persistBookSettings).not.toHaveBeenCalled();
-        expect(scheduleCommunityProjectSync).not.toHaveBeenCalled();
+        it.each([undefined, 'The Long Night'])('has Send and Use as Title, whether or not Community lists the book (%s)', async card => {
+            const { buttons, plugin } = row('My Real Title', { card });
+            expect([...buttons.keys()]).toEqual(['Send “My Real Title”', 'Use as Title']);
+            await buttons.get('Send “My Real Title”')!();
+            expect(sendPublicTitle).toHaveBeenCalledWith(plugin, 'b1', 'My Real Title', expect.objectContaining(SEEN));
+        });
+
+        it('is not shown in a vault that is not connected', () => {
+            expect(row('My Real Title', { connected: false }).buttons.size).toBe(0);
+            expect(row(undefined, { connected: false }).buttons.size).toBe(0);
+        });
+
+        it.each(['[[Private/nb|The Night]]', '[Night](https://example.com/private)', 'https://example.com/private'])('has no Send for a Title with a link in it: %s', title => {
+            expect([...row(title).buttons.keys()]).toEqual(['Use as Title']);
+            expect(row(title, { label: 'Untitled Manuscript' }).buttons.size).toBe(0);
+        });
+
+        it.each([[true, 'true'], [false, 'false'], [0, '0'], [1984, '1984'], [['A', 'B'], '["A","B"]']])('Use as Title asks about a Title that holds %j', async (written, shown) => {
+            const ask = vi.mocked(confirmWithErtModal).mockReset().mockResolvedValue(false);
+            const title = typeof written === 'number' ? String(written) : undefined;
+            const { buttons, use, plugin } = row(title, { written });
+            await buttons.get('Use as Title')!();
+            expect(ask.mock.calls[0][1].message).toContain(`The Title “${shown}” in`);
+            expect(use).not.toHaveBeenCalled();
+            // A yes to one value is no yes to another.
+            ask.mockResolvedValue(true);
+            await buttons.get('Use as Title')!();
+            const [[seen]] = use.mock.calls as unknown as [[typeof SEEN]];
+            expect(labelStillReplaces(plugin as never, seen, { Class: 'BookMeta', Book: { title: written } }, NOTE_PATH)).toBe(true);
+            expect(labelStillReplaces(plugin as never, seen, { Class: 'BookMeta', Book: { title: ['Other'] } }, NOTE_PATH)).toBe(false);
+        });
     });
 
     it('Use as Title replaces only the Title the author saw, checked in the file as it is written', async () => {
@@ -267,7 +278,7 @@ describe('a Title an old Public label is kept in front of', () => {
 
     it('Use as Title writes only to this book\'s own Book Details note', () => {
         const { plugin } = setup();
-        const noNote = { ...SEEN, title: undefined, path: undefined };
+        const noNote = { ...SEEN, title: undefined, path: undefined, written: undefined };
         const may = (fm: Record<string, unknown>, path = NOTE_PATH, seen: typeof SEEN | typeof noNote = noNote) => labelStillReplaces(plugin as never, seen, fm, path);
         expect(may({ Class: 'BookMeta', Book: { title: 'Untitled Manuscript' } })).toBe(true);
         // Written into the new note before the label could be.
@@ -296,15 +307,15 @@ describe('a Title an old Public label is kept in front of', () => {
     it.each(['Untitled Manuscript II', '![[cover.png]]', '[Public](https://example.com/private(a(b)c))'])('is asked about even when readers never see it: %s', async title => {
         const { plugin } = setup();
         const ask = vi.mocked(confirmWithErtModal).mockReset().mockResolvedValue(false);
-        expect(await mayReplaceTitle(plugin as never, { ...SEEN, title })).toBe(false);
+        expect(await mayReplaceTitle(plugin as never, { ...SEEN, written: title })).toBe(false);
         expect(ask).toHaveBeenCalledTimes(1);
     });
 
     it('needs no question when there is no Title, or exactly the starter one', async () => {
         const { plugin } = setup();
         const ask = vi.mocked(confirmWithErtModal).mockReset();
-        expect(await mayReplaceTitle(plugin as never, { ...SEEN, title: undefined })).toBe(true);
-        expect(await mayReplaceTitle(plugin as never, { ...SEEN, title: 'Untitled Manuscript' })).toBe(true);
+        expect(await mayReplaceTitle(plugin as never, { ...SEEN, written: undefined })).toBe(true);
+        expect(await mayReplaceTitle(plugin as never, { ...SEEN, written: 'Untitled Manuscript' })).toBe(true);
         expect(ask).not.toHaveBeenCalled();
     });
 });

@@ -29,7 +29,8 @@ import { resolveBookPages, applyBookPageOrder, inferRoleFromFilename, type BookP
 import { resolveManuscriptOutputFolder } from '../../utils/aiOutput';
 import { systemFolderPath } from '../../utils/systemFolder';
 import { replaceBookTitle, updateBookMetaField, type EditableBookMetaFieldKey } from '../../utils/bookMetaEditing';
-import { bookWithLabel, forgetLabel, type LabelChoice } from '../../communityShare/bookTitle';
+import { bookWithLabel, type LabelChoice } from '../../communityShare/bookTitle';
+import { getActiveFrontmatterMappings } from '../../utils/frontmatter';
 import { labelStillReplaces, publishTitleSaved, renderDescriptionField, renderLegacyLabelRow, renderPublicNameLine } from './publish/publicName';
 import {
     bookChapterContext,
@@ -1893,10 +1894,10 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
         };
 
         // The Title is the book's public name: a new one goes to Community too.
-        const titleSaved = (field: EditableBookMetaFieldKey, file: TFile, value: string | number | null, settleLabel?: () => Promise<boolean>) => {
+        const titleSaved = (field: EditableBookMetaFieldKey, file: TFile, value: string | number | null, usedLabel?: LabelChoice) => {
             const book = getActiveBook(plugin.settings);
             if (field !== 'title' || !book) return;
-            void publishTitleSaved(plugin, book, file, typeof value === 'string' ? value : null, settleLabel);
+            void publishTitleSaved(plugin, book, file, typeof value === 'string' ? value : null, usedLabel);
         };
 
         const clearBookMetaField = async (field: EditableBookMetaFieldKey) => {
@@ -1972,7 +1973,7 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
                 await replaceBookTitle(plugin.app, file, seen.label, frontmatter => {
                     changed = !labelStillReplaces(plugin, seen, frontmatter, found.path);
                     return !changed;
-                });
+                }, getActiveFrontmatterMappings(plugin.settings));
             } catch (error) {
                 const reason = error instanceof Error ? error.message : String(error);
                 new Notice(changed ? reason : t('ui.publishSection.updateFailed', { error: reason }));
@@ -1983,8 +1984,8 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
             }
             activeBookMetaEditSourcePath = file.path;
             activeBookMetaPreviewOverride = applyBookMetaEditToPreview(meta, 'title', seen.label, file.path);
-            // The label names the book until Obsidian has read the new Title, and stays if that Title was changed again.
-            titleSaved('title', file, seen.label, () => forgetLabel(plugin, { ...seen, title: seen.label, path: file.path }));
+            // The label goes once Community has the name (settleLabel).
+            titleSaved('title', file, seen.label, { bookId: seen.bookId, label: seen.label, title: seen.label, path: file.path });
             renderBookMetaPreview();
             refreshPublishingStatusCard();
             void renderMatterPreview();

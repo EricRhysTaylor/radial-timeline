@@ -72,6 +72,7 @@ describe('Use as Title changes only the Title', () => {
         ['a Title in braces', 'Class: BookMeta\nBook: { title: Old, author: A } # one line\n', 'Class: BookMeta\nBook: { title: New Name, author: A } # one line\n'],
         ['an empty Title', 'Class: BookMeta\nBook:\n  title:\n  author: A # me\n', 'Class: BookMeta\nBook:\n  title: New Name\n  author: A # me\n'],
         ['no Title', 'Class: BookMeta\nBook:\n  # who\n  author: A # me\n', 'Class: BookMeta\nBook:\n  # who\n  title: New Name\n  author: A # me\n'],
+        ['a lowercase book', 'Class: BookMeta\nbook:\n  title: Old # mine\n', 'Class: BookMeta\nbook:\n  title: New Name # mine\n'],
         ['an empty Book', 'Class: BookMeta\nBook:\nRights:\n  year: 2026 # now\n', 'Class: BookMeta\nBook:\n  title: New Name\nRights:\n  year: 2026 # now\n'],
     ])('%s', (_what, before, after) => {
         for (const eol of ['\n', '\r\n']) expect(withBookTitle(wrap(before, eol), 'New Name')).toBe(wrap(after, eol));

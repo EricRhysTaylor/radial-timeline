@@ -106,6 +106,8 @@ export interface LabelChoice {
     title?: string;
     /** The Book Details note, if the book had one. */
     path?: string;
+    /** What the note's Title held, as text, a name or not (writtenBookTitle). */
+    written?: string;
 }
 
 /** The label, Title and note as this computer has them now. */
@@ -145,16 +147,18 @@ export async function bookIfUnchanged(plugin: RadialTimelinePlugin, seen: LabelC
 }
 
 /**
- * The author clicked: the old Public label is no longer kept. The only place
- * that forgets one, and only a click reaches it. Does nothing, and says so,
- * when anything differs from what the author saw. `rename` is a name to ask
- * Community for from now on.
+ * Community has confirmed a name for this book. When that is the Title the
+ * author chose, by a click (`chosen`) or a request still waiting here, the old
+ * Public label is no longer kept. The only place that forgets one. It stays
+ * when anything differs from what the author chose, and when the book would
+ * have another name without it (a link in the Title).
  */
-export async function forgetLabel(plugin: RadialTimelinePlugin, seen: LabelChoice, rename?: string): Promise<boolean> {
-    const book = await bookIfUnchanged(plugin, seen);
-    if (!book) return false;
-    delete book.publicLabel;
-    if (rename !== undefined) requestTitleChange(plugin, book, rename);
+export async function settleLabel(plugin: RadialTimelinePlugin, book: BookProfile, confirmed: string, chosen?: LabelChoice): Promise<void> {
+    if (!hasOldLabel(book)) return;
+    const choice = chosen?.bookId === book.id ? chosen : hasTitleChange(plugin, book) ? labelChoiceNow(plugin, book) : undefined;
+    if (!choice?.title || readerName(choice.title) !== confirmed || publicBookTitle({ title: book.title }, choice.title) !== confirmed) return;
+    const current = await bookIfUnchanged(plugin, choice);
+    if (!current) return;
+    delete current.publicLabel;
     await plugin.persistBookSettings();
-    return true;
 }

@@ -3,7 +3,7 @@ import { SCENE_AUTHOR_AGREEMENT_VERSION } from './sceneAgreement';
 import { apiVersion, normalizePath, Notice, Platform, requestUrl } from 'obsidian';
 import { communityBookKeys } from './bookKeys';
 import { finishDescriptionChange, pendingDescriptionChange } from './bookDescription';
-import { bookIfUnchanged, clearTitleChange, forgetLabel, hasTitleChange, nameToSend, needsCardName, pluginBookTitle, requestTitleChange, titleMayBeUnread, type LabelChoice } from './bookTitle';
+import { bookIfUnchanged, clearTitleChange, hasTitleChange, nameToSend, needsCardName, pluginBookTitle, requestTitleChange, settleLabel, titleMayBeUnread, type LabelChoice } from './bookTitle';
 import { hasOldLabel, labelUnsettled, readerName } from './publicLabel';
 import { bookPublishTitle } from '../publishing/activeBookNotes';
 import { checkBookRecognitionQuietly, recognitionHoldFor } from './bookRecognition';
@@ -1175,10 +1175,16 @@ export const PROJECT_SYNC_TIMEOUT_MS = 60 * 1000;
 /** The book-list request, or a failure once Community has taken too long. A late answer is ignored. */
 function postCommunityProjectsInTime(plugin: RadialTimelinePlugin, edits: Map<string, string>, options: ProjectSyncOptions): Promise<ProjectSyncSuccess | null> {
     let timer: number | undefined;
+    let timedOut: CommunityShareError | undefined;
     const timeout = new Promise<never>((_resolve, reject) => {
-        timer = window.setTimeout(() => reject(new CommunityShareError('project_sync_timeout', t('ui.communityShareClient.projectSyncTimeout'))), PROJECT_SYNC_TIMEOUT_MS);
+        timer = window.setTimeout(() => {
+            timedOut = new CommunityShareError('project_sync_timeout', t('ui.communityShareClient.projectSyncTimeout'));
+            reject(timedOut);
+        }, PROJECT_SYNC_TIMEOUT_MS);
     });
-    return Promise.race([postCommunityProjects(plugin, edits, options), timeout])
+    // The next sync has gone by then, so an older one must not post after it.
+    const assertInTime = () => { if (timedOut) throw timedOut; };
+    return Promise.race([postCommunityProjects(plugin, edits, options, assertInTime), timeout])
         .finally(() => window.clearTimeout(timer));
 }
 
@@ -1223,8 +1229,7 @@ async function syncCommunityProjectsNow(
             if (parsed.description_edits_supported === true) finishDescriptionChange(plugin, bookId, edits.get(bookId));
             communityBooks.set(bookId, { connectionId: attemptConnectionId, projectId: project.id, title: project.title });
             const book = plugin.settings.books?.find(candidate => candidate.id === bookId);
-            // The author sent this Title over the label. Either may have changed since: then the label stays.
-            if (chosen?.bookId === bookId && readerName(chosen.title) === project.title) await forgetLabel(plugin, chosen);
+            if (book) await settleLabel(plugin, book, project.title, chosen);
             if (book && hasTitleChange(plugin, book) && pluginBookTitle(plugin, book) === project.title) {
                 clearTitleChange(plugin, book.id);
             }
@@ -1374,7 +1379,7 @@ async function recordBookListSync(
  * it (nameToSend). `shareAsNewBookKey` marks the one book the author chose to send as a
  * new book after it was disconnected on Community (syncCommunityProjects).
  */
-async function postCommunityProjects(plugin: RadialTimelinePlugin, edits: Map<string, string>, options: ProjectSyncOptions): Promise<ProjectSyncSuccess | null> {
+async function postCommunityProjects(plugin: RadialTimelinePlugin, edits: Map<string, string>, options: ProjectSyncOptions, assertInTime: () => void): Promise<ProjectSyncSuccess | null> {
     const { shareAsNewBookKey, titleOverLabel } = options;
     const { connectionId, currentSecret, connection } = await requireActiveConnection(plugin);
 
@@ -1382,6 +1387,7 @@ async function postCommunityProjects(plugin: RadialTimelinePlugin, edits: Map<st
     const overLabel = (book: BookProfile) => (titleOverLabel?.bookId === book.id && book.publicLabel?.trim() === titleOverLabel.label ? readerName(titleOverLabel.title) : undefined);
     const noCards = await loadBookCards(plugin, listed.filter(book => overLabel(book) === undefined), false)
         .then(() => undefined, (error: unknown) => (error instanceof Error ? error : new Error(String(error))));
+    assertInTime();
     // From here to the request nothing waits, so each name is the one the book has as it is sent.
     const books = listed.filter(book => (overLabel(book) ?? nameToSend(plugin, book)) !== undefined);
     // Without the cards, only the books that need one stay behind.

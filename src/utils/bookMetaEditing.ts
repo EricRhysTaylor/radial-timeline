@@ -1,3 +1,4 @@
+import { authoredKeyOf } from './frontmatter';
 import { isMap, isScalar, Lexer, parseDocument } from 'yaml';
 import { applyFrontmatterEdits, frontmatterValues, insertFieldEdits, isBlankFrontmatterValue, readFrontmatterText, yamlScalar, type TextEdit } from './frontmatterText';
 import type { App, TFile } from 'obsidian';
@@ -202,17 +203,20 @@ export async function updateBookMetaField(
 }
 
 /** The note with this Title, and every other character as it was. Throws when the Title can't be changed that way. */
-export function withBookTitle(content: string, title: string): string {
+export function withBookTitle(content: string, title: string, mappings?: Record<string, string>): string {
     const text = readFrontmatterText(content);
     if (!text) throw new Error(t('ui.timetable.noteDropInvalidYaml'));
     const value = yamlScalar(title);
-    const book = text.fields.find(field => field.key === 'Book');
+    const before = frontmatterValues(text);
+    // The group as the note spells it: the one the Title is read from.
+    const groupKey = authoredKeyOf(before, 'Book', mappings) ?? 'Book';
+    const book = text.fields.find(field => field.key === groupKey);
     let edit: TextEdit;
     if (!book) {
         [edit] = insertFieldEdits(text, [{ key: 'Book', lines: `Book:\n  title: ${value}` }]);
     } else {
         const root = parseDocument(text.raw).contents;
-        const group = isMap(root) ? root.get('Book', true) : undefined;
+        const group = isMap(root) ? root.get(groupKey, true) : undefined;
         const pair = isMap(group) ? group.items.find(item => isScalar(item.key) && item.key.value === 'title') : undefined;
         if (isMap(group) && pair && isScalar(pair.key) && isScalar(pair.value) && pair.value.range && pair.key.range) {
             const [start] = pair.value.range;
@@ -232,8 +236,8 @@ export function withBookTitle(content: string, title: string): string {
     }
     const next = applyFrontmatterEdits(text, [edit]);
     // Nothing but the Title may read differently, and no comment may go with it (`title: >- # like this`).
-    const before = frontmatterValues(text);
-    const expected = { ...before, Book: { ...(isRecord(before.Book) ? before.Book : {}), title } };
+    const values = before[groupKey];
+    const expected = { ...before, [groupKey]: { ...(isRecord(values) ? values : {}), title } };
     const after = readFrontmatterText(next);
     if (!after || !sameValues(frontmatterValues(after), expected) || !sameValues(commentsIn(after.raw), commentsIn(text.raw))) throw new Error(t('ui.timetable.timelineDropComplexProperty'));
     return next;
@@ -256,11 +260,11 @@ function sameValues(a: unknown, b: unknown): boolean {
  * Change only the Title line of a Book Details note. `allowed` is asked with
  * the file's own properties as it is written, and a no leaves the note as it is.
  */
-export async function replaceBookTitle(app: App, file: TFile, title: string, allowed: (frontmatter: Record<string, unknown>) => boolean): Promise<void> {
+export async function replaceBookTitle(app: App, file: TFile, title: string, allowed: (frontmatter: Record<string, unknown>) => boolean, mappings?: Record<string, string>): Promise<void> {
     await app.vault.process(file, content => {
         const text = readFrontmatterText(content);
         // Thrown, so Obsidian writes nothing at all.
         if (!text || !allowed(frontmatterValues(text))) throw new Error(t('ui.communityShareSection.bookTitleChanged'));
-        return withBookTitle(content, title);
+        return withBookTitle(content, title, mappings);
     });
 }

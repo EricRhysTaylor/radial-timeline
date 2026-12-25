@@ -50,6 +50,14 @@ export function readBookDetails(plugin: RadialTimelinePlugin, frontmatter: Recor
     return { title: parseBookMetaFromFrontmatter(normalized, path).title?.trim() || undefined };
 }
 
+/** What a Book Details note's Title holds, as text, also when it is no name (a yes/no, a list). Undefined when it is empty. */
+export function writtenBookTitle(plugin: RadialTimelinePlugin, frontmatter: Record<string, unknown>): string | undefined {
+    const book = normalizeFrontmatterKeys(frontmatter, getActiveFrontmatterMappings(plugin.settings)).Book as { title?: unknown } | null | undefined;
+    const value = book?.title;
+    if (value === undefined || value === null) return undefined;
+    return (typeof value === 'string' ? value : JSON.stringify(value)).trim() || undefined;
+}
+
 /** The first `Class: BookMeta` note (by path) inside a book's source folder. */
 export function getBookMetaStatus(plugin: RadialTimelinePlugin, folder: string): ActiveBookMetaStatus {
     const sourceFolder = folder.trim();

@@ -2,7 +2,7 @@
 
 Authoritative policy for fallback / silent-default code in this codebase.
 Enforced by `scripts/fallback-gate.mjs` and the `npm run fallback-gate`
-convenience script. Wired into `npm run gates`.
+convenience script. Wired into `CI=true npm run gates`.
 
 ## Why this exists
 

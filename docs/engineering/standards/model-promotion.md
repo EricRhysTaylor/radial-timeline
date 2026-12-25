@@ -52,7 +52,7 @@ A new model enters the catalog only when **all** of these hold:
 
 3. **The full curation checklist in [`ai-model-curation.md`](ai-model-curation.md) is met** — registry entry, pricing entry, request profile, capability declarations, all updated in lockstep.
 
-4. **All 11 gates pass**, including the catalog dispatch contract test ([`modelCatalogContract.test.ts`](../../../src/ai/registry/modelCatalogContract.test.ts)) and the model coverage gate ([`check-model-coverage.mjs`](../../../scripts/check-model-coverage.mjs)).
+4. **All gates pass**, including the catalog dispatch contract test ([`modelCatalogContract.test.ts`](../../../src/ai/registry/modelCatalogContract.test.ts)) and the model coverage gate ([`check-model-coverage.mjs`](../../../scripts/check-model-coverage.mjs)).
 
 ## When NOT to promote
 
@@ -94,7 +94,7 @@ A model promotion is a single PR with the following shape:
    - Corresponding curated picker entry swapped (if applicable)
    - registry.json drift snapshot updated
    - Any tests that pinned the old model id get updated or removed
-4. **Verify**: `npm run gates` passes — all 11 steps green.
+4. **Verify**: `CI=true npm run gates` passes — all steps green.
 
 ## Why this works
 

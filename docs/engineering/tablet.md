@@ -29,7 +29,7 @@ An iPad has no Node and no Electron. A plugin whose `main.js` asks for `fs`, `pa
 
 ## The check
 
-`scripts/check-tablet-start.mjs` loads the built `main.js` with no Node, no Electron, no `Buffer` and no `process`, the way an iPad would, and fails if the file asks for any of them while loading. Every production build runs it (`esbuild.config.mjs`), so `npm run build-only` and the gates fail with the list of modules asked for.
+`scripts/check-tablet-start.mjs` loads the built `main.js` with no Node, no Electron, no `Buffer` and no `process`, the way an iPad would, and fails if the file asks for any of them while loading. Every production build runs it (`esbuild.config.mjs`), so `CI=true npm run build-only` and the gates fail with the list of modules asked for.
 
 It covers loading `main.js`. It does not run `onload` or draw the timeline: Obsidian is a stand-in there. What runs after loading is checked in Obsidian Test with `app.emulateMobile(true)`, and in the end on a real iPad.
 

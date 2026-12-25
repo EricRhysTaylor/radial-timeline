@@ -74,7 +74,7 @@ Deprecated guidance:
 
 ## Verification
 Before shipping meaningful changes:
-- run `npm run verify` for the full build + standards + tests path
+- run `CI=true npm run verify` for the full build + standards + tests path
 - run `npm run css-drift -- --maintenance` when touching shared CSS
 
 For UI and CSS enforcement details, see `css-guidelines.md`.

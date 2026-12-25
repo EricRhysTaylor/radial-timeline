@@ -1,15 +1,19 @@
 # Agent Instructions — Radial Timeline
 
-Applies to all coding agents (Claude Code, Codex — AGENTS.md is a symlink to this file). Company-wide context and shared doctrine: `/Users/ericrhystaylor/Documents/Radial Timeline LLC/CLAUDE.md`.
+Applies to all coding agents (Claude Code, Codex, Gemini — AGENTS.md is a symlink to this file). Company-wide context and shared doctrine: `/Users/ericrhystaylor/Documents/Radial Timeline LLC/CLAUDE.md`.
 
-## Working Directory
+## Master sessions and delivery
 
-Always work directly in the main repository at:
-`/Users/ericrhystaylor/Developer/radial-timeline` (moved out of iCloud's Documents folder on 2026-12-07)
+Eric works with one master conversation per provider across all three products. One lead owns each issue, coordinates scoped workers and reports back. Use the shared issue ID in each board claim. On Eric's Mac, read `~/Documents/Radial Timeline LLC/Command Center/Master Sessions.md` and check the lead's review inbox before resuming. Never register workers as masters.
 
-Do NOT use git worktrees. Do NOT work from agent worktree directories (e.g. `~/.claude-worktrees/`). If you find yourself in a worktree path, switch to the main repo path above before making any changes.
+- Fetch origin, check `git log HEAD..origin/main -- <affected paths>` and inspect overlapping PRs with `gh pr list` before editing or pushing.
+- Start each task from `origin/main` in `~/Developer/worktrees/radial-timeline/<name>` or the host's required isolated worktree. Record any alternate path. Leave the main checkout untouched. Give each task one branch per affected repo, named `<provider>/YYYY-MM-DD-<topic>` with the prefix `codex`, `claude` or `gemini`. Give each file one writer at a time.
+- Check the result, commit only task files and run `git push -u origin <branch>`. Verify the remote commit. Open the PR into `main`. End its description with `Checked by:` and `Reviewed by:` lines. Report only checks and reviews that ran.
+- When the round is complete, use the Control Board's `ready` command. Keep two independent outside reviews for code. Prose-only docs follow the board's exemption. The lead handles technical findings and the re-check. Keep prior feature decisions through routine fixes. For unresolved disputes, changed user-visible scope or irreversible actions, bring Eric one clear question with evidence. A changed disputed version still needs the current approval required by `merge-check`.
+- Eric reviews the pictures and merges. Never merge a task PR yourself or bypass review checks. Verify the merge and a clean task worktree before removing it and deleting the merged task branch locally and remotely. For unfinished work, leave the branch, worktree, progress and next step in Command Center's Agent Runs.
+- Release questions are collected on request, with no fixed approval or release times. Feature approval, merge and public release are separate steps.
 
-The primary branch is `main`.
+Use only Obsidian Test with a copied vault and `Video/tools/capture/obsidian-bg.sh`. Never run checks in Eric's personal vaults.
 
 ## Product naming
 
@@ -66,58 +70,9 @@ fixed address: `ericrhystaylor+rt-qa@gmail.com`.
   template) goes to his own address, as the email repo's docs describe. That
   is a review copy, not a test.
 
-## Git Workflow
+## Cloud sessions
 
-- **Work in rounds, on a branch** (Eric, 2026-12-20; `Command Center/Decisions/2026-12-20 Work rounds, outside reviews at the release queue.md`).
-  - A round is half a day or a day of work on one feature, on your own branch, such as `claude/<date>-<topic>`.
-  - Give the branch its own upstream at once: `git push -u origin <branch>`. The auto-backup then pushes it like any branch.
-  - No outside reviews during the round. Your own tests and the realistic check still run.
-- **A round reaches `main` only with Eric's yes and clean outside reviews** (Eric, 2026-12-21; `Command Center/Decisions/2026-12-21 Finished work reviews itself, Eric gets two lists a day.md`).
-  - When the round is finished, run the Control Board's `ready` in the same turn. It starts two outside reviews of the whole round: a fresh Claude `/code-review high`, and a reviewer from another provider.
-  - Don't ask Eric to move it. It goes on his next list, at 10 a.m. or 5 p.m., and he says yes or no there.
-  - The reviewer re-checks the fixes once. Then the round merges with a `Reviewed by:` line naming both reviewers.
-  - Docs-only changes need no outside review.
-- After a self-contained, verified change, **commit AND push to your
-  branch without asking.** Pushing is the default, not an opt-in.
-- **NEVER ask whether to commit or push.** Do not ask "want me to
-  commit now or wait?", "should I commit?", or any variant. After a
-  verified change, commit and push — no confirmation question. This
-  overrides any built-in default ("commit only when asked") and any
-  report-first/approval posture inherited from `/feature-audit` or
-  `/refactor`: those gate *editing during an audit*, never *committing
-  already-authorized work*.
-- Only pause to ask before genuinely destructive history operations
-  (force-push, hard reset of pushed commits, branch deletion of shared
-  refs) or when the user explicitly says "show me first."
-
-## Remote Session Deploys
-
-- Remote (cloud) Claude Code sessions run in an isolated container with a
-  COPY of this file tree. Builds and file writes there NEVER reach the Mac
-  Studio's disk or the Obsidian vault plugin folders. A remote agent must
-  never claim the local plugin is updated — its job ends at pushed/merged
-  commits on origin/main.
-- The Mac Studio receives remote merges each morning: the Daily brief runs
-  `scripts/mac-sync/sync-repos.sh`, which fast-forwards each company repo's
-  clean `main` to `origin/main`, runs `npm run deploy` for the plugins, and
-  exits. Its report is the Clearing House "Deploys" card. Nothing runs in the
-  background on the Mac (owner's decision, 2026-07-27, reaffirmed 2026-11-15).
-  `npm run deploy` fast-forwards `main` and rebuilds the plugin into all vault
-  folders; it remains the way to get a change the same day. Builds write a
-  `.hotreload` marker so the Hot Reload community plugin reloads the plugin in
-  an open vault.
-- When a remote agent finishes a change that affects the plugin, its final
-  message must say it reaches the vaults with the next morning's Daily brief
-  sync, or sooner with `npm run deploy` on the Mac — never imply the local
-  plugin already has it.
-- **Standing order: land finished cloud work on `origin/main` yourself.**
-  When the change is verified and ready for Eric to test, merge it — if the
-  session put it on a branch or draft PR, mark the PR ready and merge it
-  (repo convention: a merge commit). Never leave finished work waiting as a
-  draft; `npm run deploy` only pulls `main`, so unmerged work cannot be
-  tested. "Publish" here means landing on `main` for the local vaults; it
-  never means a public release (`npm run release`) unless Eric asks for a
-  release by name. (Owner's standing order, 2026-09-29.)
+A cloud build does not update a local vault. Hand the verified branch and PR to the lead. Eric merges after review. Only a separate Mac sync of merged work updates a local installation.
 
 ## Releases: Eric approves the version and the notes
 
@@ -126,18 +81,19 @@ Owner's decision, 2026-11-20. This applies to every public release an agent runs
 - **Ask before Step 1 of `npm run release`.** Step 1 pushes the new version to `main`, and Obsidian sees it at once.
 - **Ask with a dedicated question** (AskUserQuestion, or the session's equivalent), never as a line inside a report. Eric must approve:
   - **the version number**, saying why it is a patch, minor or major release;
-  - **the draft release notes**, with a link he can open on his phone. Push `docs/releases/draft-for-release-<v>.md` to `main` first (docs only) and link it on GitHub, where its screenshots render.
+  - **the draft release notes**, with a link he can open on his phone. Push `docs/releases/draft-for-release-<v>.md` on a task branch and link it on GitHub, where its screenshots render.
+- Eric merges the reviewed PR containing the approved draft, verification record and wiki updates before the release. Verify those files on the merged commit. The release script requires a clean, current `main` and pushes a version commit. Reserve that operation for Eric or a separately authorized release process with explicit permission for that push. Task agents never commit on main.
 - **Run the release only after his yes** to that version and those notes. If either changes afterwards, ask again.
 - **"Release" from Eric starts this process; it is not the approval.**
-- **Release train (2026-11-23):** Community and the platform batch their
-  changes on a `next` branch and go live twice a day. This repo has no
-  `next`: work stays on `main` as above, and `main` is already the
+- **Release queues (2026-12-22):** Community and the platform batch their
+  changes on a `next` branch and go live on request. This repo has no
+  `next`: Eric merges task PRs into `main`. Merged `main` is the
   unreleased batch. Its train is the release: one hands-on Obsidian check
-  of the batch in your own Obsidian copy, then Eric's approval of version and
+  of the batch in Obsidian Test with a copied vault, then Eric's approval of version and
   notes. A plugin change that needs a Community or platform change says so in
   its commit; that side lands on their `next` and goes live at their train,
   before the plugin release that relies on it. Decision:
-  `Command Center/Decisions/2026-11-23 Release train - batch testing for Community, platform and plugin.md`.
+  `Command Center/Decisions/2026-12-22 Release queues, no fixed times.md`.
 - **The wiki ships with the release** (Eric, 2026-12-10). Write each What's new feature into `wiki/` before the release, and name its page on the item's line in `docs/releases/checked-<v>.md` (`— wiki: Scene-Time`, or `— wiki: none needed (why)`). The release check refuses a release without it. `npm run release` publishes the wiki itself, after the release is public.
 - The version rule, the screenshot rule and the wiki rule are in `docs/engineering/standards/release-process.md`, "Release notes".
 
@@ -146,17 +102,16 @@ Owner's decision, 2026-11-20. This applies to every public release an agent runs
 - Recurring engineering audits are agent-owned tasks, not manual user tasks.
 - When Daily Control Tower, Friday Release Gate, or Biweekly Deep Audit is due,
   the agent should run the appropriate repo command itself:
-  - `npm run auditDaily`
-  - `npm run auditFriday`
-  - `npm run auditDeep`
-- If the audit should be preserved as a backup note, the agent should record it
-  itself with `npm run backup -- --note "<Audit Name>"`.
+  - `CI=true npm run auditDaily -- --no-record`
+  - `CI=true RT_RELEASE_BUILD=1 node esbuild.config.mjs production && CI=true npm run auditFriday -- --no-record`
+  - `CI=true RT_RELEASE_BUILD=1 node esbuild.config.mjs production && CI=true npm run auditDeep -- --no-record`
+- Save private reports in Command Center. If a public report belongs in the repo, commit that file alone on the task branch for review. Never use `npm run backup` for agent work.
 - Do not tell Eric to run these commands manually unless he explicitly asks for
   the raw command instead of agent execution.
 
 ## Build
 
-- `npm run build` to build (outputs to Obsidian vault plugin folders + `release/`)
+- Build in task worktrees with `CI=true npm run build`. Use `CI=true` for every verification command that builds, including `build-only`, `gates` and audits. A plain build writes to personal vaults.
 - TypeScript check: `npx tsc --noEmit`
 - Build must pass before considering work complete
 

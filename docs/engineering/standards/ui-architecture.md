@@ -115,7 +115,7 @@ Avoid:
 ## Enforcement Summary
 Current enforcement comes from code and scripts, not just docs.
 
-- `npm run verify`
+- `CI=true npm run verify`
   Runs build, CSS drift, standards checks, and tests.
 - CSS drift
   `scripts/css-drift-check.mjs` checks `rt-ui.css`, `settings.css`, `modal.css`, and legacy CSS files.

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { deepAuditCommand } from './lib/audit-commands.mjs';
 import { execSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -15,7 +16,7 @@ const reportsDirs = [
 const audits = [
   {
     name: 'Daily Control Tower',
-    command: 'npm run auditDaily',
+    command: 'CI=true npm run auditDaily -- --no-record',
     backupNote: 'Daily Control Tower',
     markers: [
       'Daily Control Tower',
@@ -26,7 +27,7 @@ const audits = [
   },
   {
     name: 'Friday Release Gate',
-    command: 'npm run auditFriday',
+    command: 'CI=true RT_RELEASE_BUILD=1 node esbuild.config.mjs production && CI=true npm run auditFriday -- --no-record',
     backupNote: 'Friday Release Gate',
     markers: [
       'Friday Release Gate',
@@ -38,7 +39,7 @@ const audits = [
   },
   {
     name: 'Biweekly Deep Audit',
-    command: 'npm run auditDeep',
+    command: deepAuditCommand,
     backupNote: 'Biweekly Deep Audit',
     markers: [
       'Biweekly Deep Audit',
@@ -69,7 +70,7 @@ if (overdue.length > 0) {
     const lastRunText = item.lastRun ? formatLocal(item.lastRun.date) : 'none found';
     console.log(`- ${item.audit.name} is overdue since ${formatLocal(item.dueAt)}. Last detected run: ${lastRunText}.`);
     console.log(`  Run: ${item.audit.command}`);
-    console.log(`  That command now saves the report and records the audit automatically.`);
+    console.log(`  This saves a local report. Keep it with the task and protect private findings.`);
   }
 }
 

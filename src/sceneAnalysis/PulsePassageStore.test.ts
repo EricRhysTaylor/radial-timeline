@@ -1,3 +1,4 @@
+import { updateSceneAnalysis } from './FileUpdater';
 import { describe, expect, it, vi } from 'vitest';
 import { TFile, getFrontMatterInfo, parseYaml } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
@@ -54,6 +55,8 @@ function fixture() {
     return { raw, add, handlers, current, next, lines, triplet, json, vault, plugin, store, read, run, link };
 }
 
+vi.mock('../utils/logVaultOps', async original => ({ ...await original<typeof import('../utils/logVaultOps')>(), snapshotFrontmatterFields: vi.fn(async () => null) }));
+
 describe('Pulse passage sidecars', () => {
     it('scans the active book, reads the saved model and keeps legacy neighbor guesses out', async () => {
         const f = fixture();
@@ -94,6 +97,26 @@ describe('Pulse passage sidecars', () => {
         expect(await model('Pulse Last Updated: Dec 12, 2026, 9:00 AM by Claude Opus 5.6 API')).toBe('Claude Opus 5.6 API');
         expect(await model('Pulse Last Updated: Read by Sam\nBeats Last Updated: Dec 12, 2026, 9:00 AM by Claude Opus 5.6 API')).toBe('Claude Opus 5.6 API');
         expect(await model('Beats Last Updated: Read by Sam\nPulse Last Updated: Dec 12, 2026, 9:00 AM by Claude Opus 5.6 API')).toBe('Claude Opus 5.6 API');
+    });
+    it.each(['Pulse Last Updated', 'Beats Last Updated'])('never credits a new run to the model of the run before it: %s', async name => {
+        const f = fixture();
+        Object.assign(f.plugin.app.fileManager, { processFrontMatter: async (file: TFile, update: (fm: Record<string, unknown>) => void) => {
+            const fields = parseYaml(getFrontMatterInfo(f.raw.get(file)!).frontmatter) as Record<string, unknown>;
+            update(fields);
+            f.raw.set(file, f.raw.get(file)!.replace(/^---\n[\s\S]*?\n---/, `---\n${JSON.stringify(fields)}\n---`));
+        } });
+        const note = f.raw.get(f.current)!;
+        const rerun = async (update: string, old: string) => {
+            f.raw.set(f.current, note.replace(/Pulse Update: .*/, `Pulse Update: ${update}\n${name}: ${old}`));
+            expect(await updateSceneAnalysis(f.vault as never, f.current, f.lines, f.plugin, 'Claude Opus 5.6 API', undefined, f.triplet as never)).toBe(true);
+            return (await f.read()).analysisModel;
+        };
+        const earlier = 'Nov 2, 2026, 9:00 AM by Gemini 3.8 Flash API';
+        // Words in Pulse Update leave the new run no place for its own stamp.
+        expect(await rerun('Redo by Friday', earlier)).toBeUndefined();
+        expect(await rerun('Yes', earlier)).toBe('Claude Opus 5.6 API');
+        expect(await rerun('Redo by Friday', 'Read by Sam')).toBeUndefined();
+        expect(f.raw.get(f.current)).toContain('Read by Sam');
     });
     it('persists the linking model separately without modifying the old Pulse', async () => {
         const f = fixture();

@@ -109,9 +109,13 @@ describe('the old Pulse fields', () => {
         expect((await warn({ 'pulse review warning': WARNING }, {})).after).toEqual({ 'Pulse Review Warning': WARNING });
     });
 
-    it('go when they hold a stamp', async () => {
-        const before = { Class: 'Scene', currentSceneAnalysis: ['1 B / Tighten'], 'Pulse Last Updated': STAMP };
-        for (const change of [refresh, purge]) expect((await change(before, {})).after).not.toHaveProperty('Pulse Last Updated');
+    it.each(['Pulse Last Updated', 'Beats Last Updated', 'beats last updated'])('go when they hold a stamp, which the recovery copy keeps: %s', async name => {
+        const before = { Class: 'Scene', currentSceneAnalysis: ['1 B / Tighten'], [name]: STAMP };
+        for (const change of [refresh, purge]) {
+            const { after, copy } = await change(before, {});
+            expect(after).not.toHaveProperty(name);
+            expect(copy?.fields).toMatchObject({ [name]: STAMP });
+        }
     });
 });
 

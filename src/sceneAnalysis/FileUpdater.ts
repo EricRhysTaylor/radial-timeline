@@ -18,8 +18,8 @@ export function analysisFieldsOf(mappings: Record<string, string> | undefined): 
 function writePulse(fmObj: Record<string, unknown>, lines: PulseLines, stamp: string, mappings: Record<string, string> | undefined): void {
   analysisFieldsOf(mappings).forEach(key => { delete fmObj[key]; });
 
-  // An earlier run's warning, and the stamp's own field before it moved into Pulse Update.
-  removablePulseFields(fmObj, [PULSE_REVIEW_WARNING_FIELD, 'Pulse Last Updated'], mappings).forEach(key => { delete fmObj[key]; });
+  // An earlier run's warning, and the stamp's own fields before it moved into Pulse Update.
+  removablePulseFields(fmObj, [PULSE_REVIEW_WARNING_FIELD, 'Pulse Last Updated', 'Beats Last Updated'], mappings).forEach(key => { delete fmObj[key]; });
 
   stampPulseUpdate(fmObj, stamp, mappings);
 

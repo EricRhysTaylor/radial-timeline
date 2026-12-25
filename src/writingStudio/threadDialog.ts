@@ -6,7 +6,7 @@ import { isClosed, type ReviewMark, type ReviewPass } from './reviewModel';
 import { editorialist, label, report } from './reviewStore';
 
 export function threadDialog(app: App, pass: ReviewPass, mark: ReviewMark, folder: string,
-    key: string | undefined, follow: (id: string) => void, askReader: (id: string) => Promise<void>, active = true, aiEnabled = true) {
+    key: string | undefined, follow: (id: string) => void, askReader: ((id: string) => Promise<void>) | undefined, active = true, aiEnabled = true) {
     const modal = new ReviewDialog(app, 'thread');
     const el = modal.contentEl;
     const exchange = el.createDiv({ cls: 'ert-review-exchange' });
@@ -54,7 +54,7 @@ export function threadDialog(app: App, pass: ReviewPass, mark: ReviewMark, folde
                 if (turn.followUp && !turns.some(t => t.parent === turn.id)) {
                     row.createEl('strong', { text: label('readerSent') });
                     row.createEl('p', { text: turn.followUp });
-                } else if (active && !isClosed(mark) && mark.kind !== 'reference' && !turn.followUp) {
+                } else if (askReader && active && !isClosed(mark) && mark.kind !== 'reference' && !turn.followUp) {
                     const followButton = action(buttons, 'readerFollow', () => {
                         followButton.disabled = true;
                         void askReader(turn.id).then(() => modal.close()).catch(error => {

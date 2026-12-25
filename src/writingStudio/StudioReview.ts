@@ -35,6 +35,10 @@ interface ReviewHost {
     panel: (open: boolean) => void;
 }
 
+// Only the isolated Community TEST builder may opt into reader questions.
+declare const __RT_STUDIO_READERS__: boolean;
+const allowReaders = typeof __RT_STUDIO_READERS__ !== 'undefined' && __RT_STUDIO_READERS__;
+
 type MenuEntry = [string, string, () => void];
 
 function menuButton(parent: HTMLElement, key: string, icon: string, populate: (menu: Menu) => void, showText = false) {
@@ -42,6 +46,8 @@ function menuButton(parent: HTMLElement, key: string, icon: string, populate: (m
         const menu = new Menu();
         populate(menu);
         const rect = button.getBoundingClientRect();
+        button.setAttribute('aria-expanded', 'true');
+        menu.onHide(() => button.setAttribute('aria-expanded', 'false'));
         menu.showAtPosition({ x: rect.right, y: rect.bottom, left: true }, button.ownerDocument);
     });
     button.setAttribute('aria-haspopup', 'menu');
@@ -86,8 +92,10 @@ export class StudioReview extends Component {
 
     onload() {
         const doc = this.host.text.ownerDocument;
-        this.registerDomEvent(this.host.text.win, 'focus', () => { void this.checkReaders(); });
-        this.registerInterval(window.setInterval(() => { void this.checkReaders(); }, 300000));
+        if (allowReaders) {
+            this.registerDomEvent(this.host.text.win, 'focus', () => { void this.checkReaders(); });
+            this.registerInterval(window.setInterval(() => { void this.checkReaders(); }, 300000));
+        }
         this.register(() => { window.clearTimeout(this.readerTimer); window.clearTimeout(this.readerRefresh); this.readerCheck++; });
         this.registerDomEvent(doc, 'selectionchange', () => {
             if (!this.host.enabled()) return;
@@ -262,10 +270,11 @@ export class StudioReview extends Component {
         if (this.attaching) {
             action(bar, 'attach', () => {
                 const id = this.attaching;
+                this.attaching = '';
                 this.dismiss();
                 if (!this.validScene(scene)) return;
                 void this.reattach(id, { ...anchor, position, sceneId: scene.sceneId, path: scene.path })
-                    .then(() => { this.attaching = ''; }).catch(report);
+                    .catch(report);
             }, true);
         } else {
             for (const [kind, icon] of [['comment', 'message-square'], ['question', 'circle-help'], ['edit', 'pencil'], ['reference', 'bookmark']] as const) {
@@ -473,13 +482,14 @@ export class StudioReview extends Component {
         threadDialog(this.app, pass, mark, this.host.folder(), key, parent => {
             if (pass !== this.store.pass || !this.host.enabled()) throw new Error(label('conflict'));
             this.ask(pass, [mark], parent);
-        }, id => this.readers(pass, { mark, id }), pass === this.store.pass, this.host.plugin.settings.enableAiSceneAnalysis === true);
+        }, this.sharingEnabled() ? id => this.readers(pass, { mark, id }) : undefined, pass === this.store.pass, this.host.plugin.settings.enableAiSceneAnalysis === true);
     }
 
     private alertButton?: HTMLButtonElement;
     private feedbackLabel?: HTMLElement;
 
     readerAlert(location: HTMLElement) {
+        if (!allowReaders) return;
         const button = location.createEl('button', { cls: 'clickable-icon ert-studio__reader-alert', attr: { type: 'button', 'data-studio-control': 'replies' } });
         button.onclick = () => {
             const pass = this.store.pass;
@@ -534,11 +544,13 @@ export class StudioReview extends Component {
     }
 
     private sharingEnabled() {
+        if (!allowReaders) return false;
         const settings = normalizeCommunityShareSettings(this.host.plugin.settings.communityShare);
         return hasCommunityConnection(settings) && !settings.sharingPaused && canShareSceneText(settings);
     }
 
     private readerService() {
+        if (!allowReaders) throw new Error(label('readerNotEnabled'));
         return readerService(this.host.plugin, this.store.id);
     }
 
@@ -755,7 +767,7 @@ export class StudioReview extends Component {
                 .onClick(() => importWord(this.host.plugin, this.host.folder())));
         }, true);
         this.showUnread(this.unread, this.staleCount);
-        if (!this.readerTimer) this.readerTimer = window.setTimeout(() => {
+        if (allowReaders && !this.readerTimer) this.readerTimer = window.setTimeout(() => {
             this.readerTimer = 0;
             void this.checkReaders();
         }, 900);

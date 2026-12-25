@@ -418,6 +418,7 @@
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  -webkit-user-select: text;
   user-select: text;
   padding: var(--size-4-3);
   background: var(--background-secondary);
@@ -429,6 +430,7 @@
   background: var(--background-secondary);
   border-radius: var(--radius-m);
   font-size: var(--font-ui-small);
+  -webkit-user-select: text;
   user-select: text;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -460,6 +462,7 @@
   margin-block: var(--size-4-4);
   max-height: 52vh;
   overflow-y: auto;
+  -webkit-user-select: text;
   user-select: text;
 }
 
@@ -713,6 +716,7 @@
 .ert-review-history {
   max-height: 48vh;
   overflow-y: auto;
+  -webkit-user-select: text;
   user-select: text;
 }
 

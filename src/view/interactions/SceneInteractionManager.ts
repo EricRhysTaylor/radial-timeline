@@ -85,7 +85,7 @@ export class SceneInteractionManager {
     private readonly lenses = new Map<RingStretch, SceneLens & { width: number }>();
     private readonly lensAttributes = new Map<Element, Map<string, string | null>>();
     private lensTimer: number | null = null;
-    private pointer: { x: number; y: number } | null = null;
+    private pointer: { x: number; y: number; timeStamp: number } | null = null;
 
     // Groups with suppressed pointer-events during expansion (prevents hover flickering)
     private suppressedGroups = new Set<string>();
@@ -277,7 +277,7 @@ export class SceneInteractionManager {
     }
 
     private doSceneHover(view: RadialTimelineView, group: Element, sceneId: string, mouseEvent?: MouseEvent): void {
-        if (mouseEvent) this.pointer = { x: mouseEvent.clientX, y: mouseEvent.clientY };
+        if (mouseEvent) this.trackPointer(mouseEvent);
         this.cancelLensTimer();
         // A long sweep can land on a displaced neighbor or a trailing sliver.
         // Restore both rings before deciding which scene to show at that point.
@@ -370,7 +370,7 @@ export class SceneInteractionManager {
      * Update synopsis position on mouse move
      */
     onMouseMove(e: MouseEvent): void {
-        this.pointer = { x: e.clientX, y: e.clientY };
+        this.trackPointer(e);
         // The original edge can fall inside a moving wedge. In that case
         // pointerover alone would miss the exit until the next wedge.
         if (this.lenses.size && this.currentGroup && this.currentGroup.contains(e.target as Node)
@@ -800,6 +800,18 @@ export class SceneInteractionManager {
     // ========================================================================
     // Crowded rings: the lens (SceneLens.ts)
     // ========================================================================
+
+    private trackPointer(event: MouseEvent): void {
+        const last = this.pointer?.timeStamp;
+        this.pointer = { x: event.clientX, y: event.clientY, timeStamp: event.timeStamp };
+        // After a pause, start the next sweep from the five visible scenes.
+        // During continuous motion keep the fixed edge, even as the titles roll.
+        if (last === undefined || event.timeStamp - last < LENS_DELAY_MS) return;
+        for (const lens of this.lenses.values()) {
+            const { slices } = lens;
+            lens.bounds = { startAngle: slices[0].startAngle, endAngle: slices[slices.length - 1].endAngle };
+        }
+    }
 
     private outsideLens(group: Element): boolean {
         const stretch = this.ringStretch(group);

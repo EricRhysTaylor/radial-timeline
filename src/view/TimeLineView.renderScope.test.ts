@@ -7,6 +7,7 @@ import { Component, type TFile } from 'obsidian';
 import { en } from '../i18n/locales/en';
 import { RadialTimelineView } from './TimeLineView';
 import { SceneHoverShade } from './interactions/SceneHoverShade';
+import { openLens } from './interactions/SceneLens';
 import { SceneInteractionManager } from './interactions/SceneInteractionManager';
 import type { LegendSection } from './interactions/LegendPanel';
 import type RadialTimelinePlugin from '../main';
@@ -348,6 +349,35 @@ it('only measures the Chronologue rim on a live shade change, never on teardown'
         view.unload();
         create.mockRestore();
     }
+});
+
+it.each([20, 300])('keeps the original boundary only during uninterrupted motion (%i ms)', delay => {
+    const items = Array.from({ length: 1000 }, (_, i) => ({
+        startAngle: i * Math.PI / 500, endAngle: (i + 1) * Math.PI / 500,
+    }));
+    const groups = items.map(() => ({ contains: () => true }));
+    const stretch = { items, groups };
+    let angle = items[115].startAngle + Math.PI / 1000;
+    let lens = openLens(items, 115, angle, 0.18);
+    const lenses = new Map([[stretch, lens]]);
+    const reset = vi.fn();
+    // SAFE: use the real pointer boundary check with a synthetic ring and no paint.
+    const manager = Object.assign(Object.create(SceneInteractionManager.prototype), {
+        lenses, ringStretch: () => stretch, pointerAngle: () => angle, rafId: 1, lensTimer: null,
+        resetAngularRedistribution: reset, restingScene: () => null,
+    }) as SceneInteractionManager;
+    let timeStamp = 10;
+    for (const index of [115, 116, 117, 118, 117, 116, 115]) {
+        const target = lens.slices.find(s => s.index === index)!;
+        angle = (target.startAngle + target.endAngle) / 2;
+        Object.assign(manager, { currentGroup: groups[index] });
+        manager.onMouseMove({ timeStamp } as MouseEvent);
+        if (reset.mock.calls.length) break;
+        timeStamp += delay;
+        lens = openLens(items, index, angle, 0.18, lens);
+        lenses.set(stretch, lens);
+    }
+    expect(reset).toHaveBeenCalledTimes(delay === 20 ? 1 : 0);
 });
 
 it('resolves a lane mark after a lens closes and leaves the highlight on an empty gap', () => {

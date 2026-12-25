@@ -38,6 +38,41 @@ describe('Finishing a review pass', () => {
         expect(numberPass([first, second]).numbers.get(second)).toBe(2);
     });
 
+    it('refuses malformed new conversation data before writing any bytes', async () => {
+        const vault = fixture();
+        const store = vault.store();
+        await store.open();
+        const before = vault.raw();
+        await expect(store.change(pass => {
+            pass.marks[0].thread = [{ id: 'id', kind: 'ai', by: 'AI', text: 'Yes', at: 1, file: '',
+                quote: '', question: '', prompt: '' }];
+        })).rejects.toThrow(/Invalid/);
+        expect(vault.raw()).toBe(before);
+        expect(store.pass?.marks[0].thread).toBeUndefined();
+    });
+
+    it('merges a Word turn received while a note is being edited without duplicating the note', async () => {
+        const store = fixture().store();
+        await store.open();
+        const baseline = store.pass!.marks[0];
+        await store.change(pass => {
+            pass.marks[0].thread = [{ id: 'id', kind: 'word', by: 'June', text: 'Yes', at: 1,
+                batch: 'a', key: 'k', quote: '', prompt: '' }];
+        });
+        await store.saveMark('first', baseline, { ...baseline, note: 'New wording' }, false);
+        expect(store.pass?.marks).toMatchObject([{ note: 'New wording', thread: [{ key: 'k' }] }]);
+    });
+    it('invalidates a sharing preview when another window changes the pass', async () => {
+        const vault = fixture();
+        const viewer = vault.store();
+        const writer = vault.store();
+        await viewer.load();
+        await writer.load();
+        const pass = viewer.pass!;
+        expect(await viewer.unchanged(pass)).toBe(true);
+        await writer.setFinished('first', true);
+        expect(await viewer.unchanged(pass)).toBe(false);
+    });
     it('persists completion for one pass, preserves the notes and supports reopening', async () => {
         const vault = fixture();
         const initial = vault.store();

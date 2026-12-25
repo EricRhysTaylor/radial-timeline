@@ -862,6 +862,17 @@ export class WritingStudioView extends ItemView {
 
     // ── Header and details ───────────────────────────────────────────────
 
+    threadReview(id: string) {
+        return this.reviewBook === id ? this.review : undefined;
+    }
+
+    async openThread(id: string, key: string) {
+        if (!this.book || this.reviewBook !== id) await this.reload();
+        if (!this.book || this.reviewBook !== id) throw new Error(reviewLabel('sameBook'));
+        this.changeMode('review');
+        await this.review?.openThread(key);
+    }
+
     private startReview(): void {
         if (this.review) return;
         const id = this.reviewBook;
@@ -934,6 +945,7 @@ export class WritingStudioView extends ItemView {
             });
             events.registerDomEvent(button, 'click', () => { if (this.mode !== key) this.changeMode(key); });
         }
+        if (this.mode === 'review') this.review?.readerAlert(tools);
         const toggle = tools.createEl('button', { cls: 'clickable-icon ert-studio__details-toggle', attr: { type: 'button', 'aria-expanded': String(this.rootEl.dataset.detailsOpen === 'true'), 'data-studio-control': 'details' } });
         setIcon(toggle, 'panel-right');
         const details = this.mode === 'review' ? reviewLabel('reviewPanel') : t('ui.writingStudio.details');

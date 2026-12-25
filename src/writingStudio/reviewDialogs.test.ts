@@ -1,0 +1,215 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { FakeElement, FakeModal, notices, resetFakeDom } from '../../tests/mocks/fakeDom';
+import type RadialTimelinePlugin from '../main';
+import { aiDialog } from './aiReview';
+import { wordDialog } from './wordReview';
+import { replyKey, type Reply } from './readerNotes';
+import { followDialog, readerDialog } from './readerReview';
+import { label } from './reviewStore';
+import type { ReviewMark } from './reviewModel';
+import type { StudioBook } from './studioModel';
+
+const mocks = vi.hoisted(() => ({ prepareRunEstimate: vi.fn(), run: vi.fn(), pandoc: vi.fn() }));
+vi.mock('../utils/domTooltip', () => ({ setAccessibleLabel: (el: FakeElement) => el }));
+vi.mock('../ai/runtime/aiClient', () => ({ getAIClient: () => mocks }));
+vi.mock('../utils/aiOutput', () => ({ ensureManuscriptOutputFolder: async () => 'Output' }));
+vi.mock('../utils/exportFormats', () => ({ getVaultAbsolutePath: () => '/output', runPandocOnContent: mocks.pandoc }));
+vi.mock('../utils/pandocBundledLayouts', () => ({ ensureManuscriptReferenceDocxInstalled: () => ({ path: 'layout' }) }));
+vi.mock('../communityShare/sceneReleaseVault', () => ({
+    readSceneReleaseDraft: async () => ({ hash: 'hash', blocks: [{ kind: 'p', runs: ['A pause.'] }] }),
+}));
+vi.mock('../../tests/mocks/obsidian', async original => {
+    const dom = await import('../../tests/mocks/fakeDom');
+    class Dialog extends dom.FakeModal {
+        setTitle(title: string) { this.titleEl.setText(title); }
+    }
+    Object.defineProperties(dom.FakeElement.prototype, {
+        parentElement: { get(this: FakeElement) { return this.parent; } },
+        isConnected: { get() { return true; } },
+    });
+    return { ...await original<typeof import('obsidian')>(), Modal: Dialog, Notice: dom.FakeNotice,
+        getFrontMatterInfo: () => ({ exists: true, frontmatter: 'id', contentStart: 0 }),
+        parseYaml: () => ({ id: 'scn_1234abcd' }) };
+});
+
+const mark: ReviewMark = { id: 'one', sceneId: 'scn_1234abcd', path: '1.md', note: 'Private', kind: 'edit',
+    replacement: 'Unreleased', position: 0, prefix: '', suffix: '', tags: ['secret'], quote: 'A pause.', resolved: false };
+const marks = [mark, { ...mark, id: 'two', note: 'Second' }];
+const pass = { author: 'Jane', title: 'Pass', id: 'pass', marks };
+const book = { scenes: [{ path: mark.path, title: 'Meeting', sceneId: mark.sceneId, index: 0 }] } as unknown as StudioBook;
+const current = () => FakeModal.opened.at(-1)!.contentEl;
+const button = (key: string) => current().all().find(el => el.tag === 'button' && el.text === label(key))!;
+const tick = async () => { await new Promise(resolve => setTimeout(resolve, 0)); };
+async function press(key: string) {
+    const el = button(key);
+    expect(el?.disabled, key).toBe(false);
+    (el as unknown as { onclick(): void }).onclick();
+    await tick();
+}
+function select(index = 0) {
+    const box = current().find('ert-review-choices')[0].all().filter(el => el.type === 'checkbox')[index];
+    box.checked = true;
+    (box as unknown as { onchange(): void }).onchange();
+}
+function fixture() {
+    const bridge = { savedReaderFeedback: vi.fn(), importReaderFeedback: vi.fn(), checkFeedback: vi.fn(), importFeedback: vi.fn().mockResolvedValue({ key: 'AI.md' }), open: vi.fn() };
+    const job = { id: 'job', end: vi.fn(), markStopping: vi.fn() };
+    const settings = { enableAiSceneAnalysis: true, aiSettings: { provider: 'ollama', unrelated: 1 } };
+    const plugin = { settings, aiActivity: { begin: () => job }, app: {
+        plugins: { plugins: { editorialist: { writingStudioV1: bridge } } },
+        vault: { getFileByPath: () => ({}), read: async () => 'A pause.' },
+    } } as unknown as RadialTimelinePlugin;
+    const guard = { current: () => true, unchanged: vi.fn().mockResolvedValue(true), record: vi.fn(), refresh: vi.fn() };
+    const start = () => {
+        aiDialog(plugin, book, pass, marks, 'Book', guard);
+        expect(button('aiPreview').disabled).toBe(true);
+        select();
+    };
+    return { plugin, settings, job, bridge, guard, start };
+}
+beforeEach(() => {
+    resetFakeDom();
+    vi.resetAllMocks();
+    mocks.prepareRunEstimate.mockImplementation(({ userInput }) => ({ ok: true, estimate: {
+        provider: 'ollama', model: { id: 'local' }, tokenEstimateInput: 5, effectiveInputCeiling: 100, userPrompt: userInput,
+    } }));
+});
+
+describe('Studio feedback dialogs', () => {
+    it('refuses AI off, an unlocatable note, and a review changed before Send', async () => {
+        const { settings, guard, start, bridge } = fixture();
+        start();
+        settings.enableAiSceneAnalysis = false;
+        await press('aiPreview');
+        expect(notices).toContain(label('aiOff'));
+        settings.enableAiSceneAnalysis = true;
+        bridge.checkFeedback.mockRejectedValueOnce(new Error('Note 1 in Meeting needs a locatable quotation.'));
+        await press('aiPreview');
+        expect(notices.at(-1)).toContain('Meeting');
+        expect(mocks.prepareRunEstimate).not.toHaveBeenCalled();
+        await press('aiPreview');
+        guard.unchanged.mockResolvedValue(false);
+        await press('aiSend');
+        expect(mocks.run).not.toHaveBeenCalled();
+    });
+    it('marks a pending job as stopping and rejects a late reply', async () => {
+        const { job, start, bridge } = fixture();
+        start();
+        await press('aiPreview');
+        let finish!: () => void;
+        mocks.run.mockImplementation(() => new Promise<void>(resolve => { finish = resolve; }));
+        await press('aiSend');
+        await press('aiStop');
+        expect(job.markStopping).toHaveBeenCalledOnce();
+        expect(mocks.run.mock.calls[0][0].shouldAbort()).toBe(true);
+        finish();
+        await tick();
+        expect(job.end).toHaveBeenCalledWith('stopped');
+        expect(bridge.importFeedback).not.toHaveBeenCalled();
+    });
+    it('imports only selected answers and closes after a failed conversation save', async () => {
+        const { settings, start, guard, bridge } = fixture();
+        start();
+        select(1);
+        await press('aiPreview');
+        settings.aiSettings.unrelated++;
+        mocks.run.mockResolvedValue({ aiStatus: 'success', content: JSON.stringify({
+            replies: [{ id: 'N1', answer: 'First' }, { id: 'N2', answer: 'Last' }],
+        }) });
+        await press('aiSend');
+        expect(button('aiImport').disabled).toBe(true);
+        select(1);
+        guard.record.mockRejectedValueOnce(new Error('conflict'));
+        await press('aiImport');
+        expect(bridge.importFeedback.mock.calls[0][0].items).toMatchObject([{ note: expect.stringContaining('Second'), answer: 'Last' }]);
+        expect(notices).toContain(label('feedbackSaved'));
+        expect(FakeModal.opened.at(-1)?.isOpen).toBe(false);
+    });
+    it('exports checked notes through the shared Word picker', async () => {
+        const { plugin } = fixture();
+        wordDialog(plugin, book, pass, marks, () => true);
+        expect(button('wordSave').disabled).toBe(true);
+        select();
+        mocks.pandoc.mockResolvedValue('/output/Test.docx');
+        await press('wordSave');
+        expect(mocks.pandoc).toHaveBeenCalledOnce();
+        expect(mocks.pandoc.mock.calls[0][0]).toContain('A pause.');
+    });
+    const reply: Reply = { id: 'answer', handle: 'jane', text: 'Yes', pasted: false, prompt: 'Too much?', unread: false,
+        stamp: 's', revision: 'rev', waiting: null, parent_id: null };
+    const owner: ReviewMark = { ...mark, readerShares: [{ id: 'q', project: 'book', release: 'r', version: 1,
+        prompt: reply.prompt, quote: mark.quote }] };
+    function readerService(replies: Reply[]) {
+        const data = { project_id: 'book', audiences: [], questions: [{ id: 'q', scene_id: mark.sceneId, release_id: 'r',
+            version: 1, recipients: ['jane'], replies, prompt: reply.prompt }] };
+        return { list: vi.fn().mockResolvedValue(data), status: vi.fn(), updates: vi.fn(), write: vi.fn() };
+    }
+    it('recovers existing answers before importing new ones and links a changed follow-up by ID', async () => {
+        const { plugin, bridge, guard } = fixture();
+        const id = await replyKey('q', reply);
+        const local = [structuredClone(owner)];
+        bridge.savedReaderFeedback.mockResolvedValue({ [id]: 'Old.md' });
+        bridge.importReaderFeedback.mockResolvedValue({ key: 'New.md' });
+        guard.record.mockImplementation(edit => edit(local));
+        const service = readerService([reply, { ...reply, id: 'child', parent_id: reply.id, text: 'Later', prompt: 'Where?' }]);
+        await readerDialog(plugin.app, book, [owner], 'Book', service, guard, true);
+        expect(service.status).not.toHaveBeenCalled();
+        for (const box of current().find('ert-reader-reply').map(row => row.querySelector('input')!)) {
+            box.checked = true;
+            (box as unknown as { onchange(): void }).onchange();
+        }
+        await press('readerImport');
+        expect(bridge.importReaderFeedback.mock.calls[0][0].items).toMatchObject([{ answer: '@jane · Later' }]);
+        expect(local[0].thread).toMatchObject([{ id, followUp: 'Where?', file: 'Old.md' }, { parent: id, file: 'New.md' }]);
+    });
+    it('persists a pending follow-up before posting and reconciles a lost response without posting twice', async () => {
+        const { plugin, guard } = fixture();
+        const id = await replyKey('q', reply);
+        const local: ReviewMark = { ...owner, thread: [{ kind: 'reader', id, questionId: 'q', feedbackId: reply.id,
+            by: '@jane', text: reply.text, prompt: reply.prompt, quote: mark.quote, pasted: false, at: 1, file: 'Old.md' }] };
+        const service = readerService([reply]);
+        guard.record.mockImplementation(edit => edit([local]));
+        service.write.mockRejectedValueOnce(new Error('timeout'));
+        await followDialog(plugin.app, [local], local, id, service, guard);
+        const input = current().querySelector('textarea')!;
+        input.value = 'Where?';
+        (input as unknown as { oninput(): void }).oninput();
+        await press('readerSend');
+        expect(guard.record.mock.invocationCallOrder[0]).toBeLessThan(service.write.mock.invocationCallOrder[0]);
+        expect(local.thread?.[0]).toMatchObject({ pendingFollowUp: 'Where?' });
+        const next = readerService([{ ...reply, waiting: 'Where?', revision: null }]);
+        await followDialog(plugin.app, [local], local, id, next, guard);
+        expect(next.write).not.toHaveBeenCalled();
+        expect(local.thread?.[0]).toMatchObject({ followUp: 'Where?' });
+        expect(local.thread?.[0]).not.toHaveProperty('pendingFollowUp');
+    });
+    it('sends only explicit wording and recipients, saves first and reuses the ID on retry', async () => {
+        const { plugin, guard } = fixture();
+        const local = structuredClone(marks);
+        const release = { scene_id: mark.sceneId, version: 1, text_hash: 'hash', id: 'release', readers: 2 };
+        const people = [{ id: 'a', handle: 'jane' }, { id: 'b', handle: 'liz' }];
+        const data = { project_id: 'book', questions: [], audiences: [{ release_id: release.id, revision: 'rev', people }] };
+        const write = vi.fn().mockRejectedValueOnce(new Error('timeout')).mockResolvedValue({ ok: true });
+        const service = { write, status: vi.fn().mockResolvedValue({ project_id: 'book', releases: [release] }),
+            list: vi.fn().mockResolvedValue(data), updates: vi.fn() };
+        guard.record.mockImplementation(edit => edit(local));
+        await readerDialog(plugin.app, book, marks, 'Book', service, guard);
+        select();
+        await press('readerPreview');
+        const input = current().querySelector('textarea')!;
+        expect(input.value).toBe('');
+        expect(button('readerPost').disabled).toBe(true);
+        input.value = 'Too much?';
+        const box = current().find('ert-review-recipients')[0].all().find(el => el.type === 'checkbox')!;
+        box.checked = true;
+        (box as unknown as { onchange(): void }).onchange();
+        await press('readerPost');
+        await press('readerPost');
+        expect(write).toHaveBeenCalledTimes(2);
+        expect(guard.record.mock.invocationCallOrder[0]).toBeLessThan(write.mock.invocationCallOrder[0]);
+        expect(write.mock.calls[0]).toEqual(write.mock.calls[1]);
+        expect(write.mock.calls[0][0].items).toMatchObject([{ recipient_ids: ['a'], prompt: 'Too much?' }]);
+        expect(JSON.stringify(write.mock.calls[0])).not.toMatch(/Private|Unreleased|secret|A pause/);
+        expect(local[0].readerShares).toHaveLength(1);
+    });
+});

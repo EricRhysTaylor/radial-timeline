@@ -8,7 +8,7 @@ Eric works with one master conversation per provider across all three products. 
 
 - Fetch origin, check `git log HEAD..origin/main -- <affected paths>` and inspect overlapping PRs with `gh pr list` before editing or pushing.
 - Start each task from `origin/main` in `~/Developer/worktrees/radial-timeline/<name>` or the host's required isolated worktree. Record any alternate path. Leave the main checkout untouched. Give each task one branch per affected repo, named `<provider>/YYYY-MM-DD-<topic>` with the prefix `codex`, `claude` or `gemini`. Give each file one writer at a time.
-- Check the result, commit only task files and run `git push -u origin <branch>`. Verify the remote commit. Open the PR into `main`. End its description with `Checked by:` and `Reviewed by:` lines. Report only checks and reviews that ran.
+- Check the result, commit only task files and run `git push -u origin <branch>`. Verify the remote commit. Never force-push. If rejected, fetch and integrate the remote changes first. Open the PR into `main`. End its description with `Checked by:` and `Reviewed by:` lines. Report only checks and reviews that ran.
 - When the round is complete, use the Control Board's `ready` command. Keep two independent outside reviews for code. Prose-only docs follow the board's exemption. The lead handles technical findings and the re-check. Keep prior feature decisions through routine fixes. For unresolved disputes, changed user-visible scope or irreversible actions, bring Eric one clear question with evidence. A changed disputed version still needs the current approval required by `merge-check`.
 - Eric reviews the pictures and merges. Never merge a task PR yourself or bypass review checks. Verify the merge and a clean task worktree before removing it and deleting the merged task branch locally and remotely. For unfinished work, leave the branch, worktree, progress and next step in Command Center's Agent Runs.
 - Release questions are collected on request, with no fixed approval or release times. Feature approval, merge and public release are separate steps.
@@ -82,11 +82,12 @@ Owner's decision, 2026-11-20. This applies to every public release an agent runs
 - **Ask with a dedicated question** (AskUserQuestion, or the session's equivalent), never as a line inside a report. Eric must approve:
   - **the version number**, saying why it is a patch, minor or major release;
   - **the draft release notes**, with a link he can open on his phone. Push `docs/releases/draft-for-release-<v>.md` on a task branch and link it on GitHub, where its screenshots render.
+- Eric merges the reviewed PR containing the approved draft, verification record and wiki updates before the release. Verify those files on the merged commit. The release script requires a clean, current `main` and pushes a version commit. Reserve that operation for Eric or a separately authorized release process with explicit permission for that push. Task agents never commit on main.
 - **Run the release only after his yes** to that version and those notes. If either changes afterwards, ask again.
 - **"Release" from Eric starts this process; it is not the approval.**
 - **Release queues (2026-12-22):** Community and the platform batch their
   changes on a `next` branch and go live on request. This repo has no
-  `next`: work stays on `main` as above, and `main` is already the
+  `next`: Eric merges task PRs into `main`. Merged `main` is the
   unreleased batch. Its train is the release: one hands-on Obsidian check
   of the batch in Obsidian Test with a copied vault, then Eric's approval of version and
   notes. A plugin change that needs a Community or platform change says so in
@@ -101,17 +102,16 @@ Owner's decision, 2026-11-20. This applies to every public release an agent runs
 - Recurring engineering audits are agent-owned tasks, not manual user tasks.
 - When Daily Control Tower, Friday Release Gate, or Biweekly Deep Audit is due,
   the agent should run the appropriate repo command itself:
-  - `npm run auditDaily`
-  - `npm run auditFriday`
-  - `npm run auditDeep`
-- If the audit should be preserved as a backup note, the agent should record it
-  itself with `npm run backup -- --note "<Audit Name>"`.
+  - `CI=true npm run auditDaily -- --no-record`
+  - `CI=true npm run auditFriday -- --no-record`
+  - `CI=true npm run auditDeep -- --no-record`
+- Save private reports in Command Center. If a public report belongs in the repo, commit that file alone on the task branch for review. Never use `npm run backup` for agent work.
 - Do not tell Eric to run these commands manually unless he explicitly asks for
   the raw command instead of agent execution.
 
 ## Build
 
-- Build in task worktrees with `CI=true npm run build`. A plain build writes to personal vaults.
+- Build in task worktrees with `CI=true npm run build`. Use `CI=true` for every verification command that builds, including `build-only`, `gates` and audits. A plain build writes to personal vaults.
 - TypeScript check: `npx tsc --noEmit`
 - Build must pass before considering work complete
 

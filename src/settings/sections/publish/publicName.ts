@@ -15,7 +15,7 @@
  */
 
 import { ButtonComponent, Notice, Setting, type Component, type TFile } from 'obsidian';
-import { bookPublishTitle, readBookDetails, writtenBookTitle } from '../../../publishing/activeBookNotes';
+import { bookPublishTitle, getBookMetaStatus, readBookDetails, writtenBookTitle } from '../../../publishing/activeBookNotes';
 import type RadialTimelinePlugin from '../../../main';
 import { requestDescriptionChange } from '../../../communityShare/bookDescription';
 import { bookWithLabel, connectionIdNow, requestTitleChange, titleInFile, type LabelChoice } from '../../../communityShare/bookTitle';
@@ -179,14 +179,17 @@ export async function mayReplaceTitle(plugin: RadialTimelinePlugin, { written, l
 
 /**
  * Whether the label may still go into this note: called inside the write, with
- * the file's own properties. It must be this book's own Book Details note, with
- * the Title the author saw. A note made by this click has exactly the starter
- * Title.
+ * the file's own properties. It must be the Book Details note this book is read
+ * from, with the Title the author saw. A note made by this click has exactly the
+ * starter Title, and Obsidian may not have read it yet.
  */
 export function labelStillReplaces(plugin: RadialTimelinePlugin, seen: LabelChoice, frontmatter: Record<string, unknown>, path: string): boolean {
     const book = bookWithLabel(plugin, seen);
     const details = readBookDetails(plugin, frontmatter, path);
     if (!book?.sourceFolder || !details || !isPathInFolderScope(path, book.sourceFolder)) return false;
+    // Sync can bring a second note that is read before this one.
+    const selected = getBookMetaStatus(plugin, book.sourceFolder).path;
+    if (selected !== path && (seen.path !== undefined || selected !== undefined)) return false;
     const { title } = details;
     return seen.path === undefined ? title === DEFAULT_BOOK_TITLE : path === seen.path && title === seen.title && writtenBookTitle(plugin, frontmatter) === seen.written;
 }
@@ -336,7 +339,7 @@ export function renderLegacyLabelRow(host: HTMLElement, plugin: RadialTimelinePl
     if (!label || (!title && !usable)) return;
     const file = note.path ? plugin.app.vault.getFileByPath(note.path) : null;
     const frontmatter = file && plugin.app.metadataCache.getFileCache(file)?.frontmatter;
-    const seen: LabelChoice = { bookId: book.id, label, title: publishTitle, path: note.path, written: frontmatter ? writtenBookTitle(plugin, frontmatter) : undefined };
+    const seen: LabelChoice = { bookId: book.id, label, title: publishTitle, path: note.path, folder: book.sourceFolder, written: frontmatter ? writtenBookTitle(plugin, frontmatter) : undefined };
     const row = new Setting(host)
         .setName(t('ui.publishSection.legacyLabelName', { label }))
         .setClass('ert-bookmeta-legacy-label');

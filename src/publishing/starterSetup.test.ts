@@ -72,6 +72,24 @@ describe('creating a Book Details note', () => {
     });
 });
 
+describe('creating a Book Details note for the book and folder the author saw', () => {
+    it.each(['before the click', 'while its folder is made'])('makes none when Sync gave the book another folder %s', async when => {
+        const book = { id: 'b1', title: 'Draft', sourceFolder: 'Book 1' };
+        const create = vi.fn();
+        const createFolder = vi.fn(async () => { book.sourceFolder = 'Book 2'; });
+        const app = bookDetailsVault({});
+        Object.assign(app.vault, { create, createFolder, getAbstractFileByPath: () => null });
+        const plugin = { app, settings: { activeBookId: 'b1', books: [book] } } as unknown as RadialTimelinePlugin;
+        if (when === 'before the click') book.sourceFolder = 'Book 2';
+        expect(await createBookMetaOnly(plugin, { bookId: 'b1', folder: 'Book 1' })).toEqual({ created: false, reason: 'The book changed. Check the active book and try again.' });
+        expect(createFolder).toHaveBeenCalledTimes(when === 'before the click' ? 0 : 1);
+        expect(create).not.toHaveBeenCalled();
+        // The same book and folder: the note is made there.
+        await createBookMetaOnly(plugin, { bookId: 'b1', folder: 'Book 2' });
+        expect(create).toHaveBeenCalledWith(`Book 2/${BOOK_META_NOTE_NAME}`, expect.any(String));
+    });
+});
+
 describe('starter matter samples', () => {
     it('are front matter before back matter, every one inline LaTeX with the deletable-example comment', () => {
         const samples = buildStarterMatterSamples();

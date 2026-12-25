@@ -345,7 +345,7 @@ describe('a Title an old Public label is kept in front of', () => {
                 file(title);
                 const seen = await click();
                 expect(ask.mock.calls.at(-1)![1].message).toContain(`The Title “${title}” in`);
-                expect(seen).toMatchObject({ label: 'The Long Night', title, connectionId: 'c-1' });
+                expect(seen).toMatchObject({ label: 'The Long Night', title, folder: 'Book 1', connectionId: 'c-1' });
                 expect(labelStillReplaces(plugin as never, seen, { Class: 'BookMeta', Book: { title } }, NOTE_PATH)).toBe(true);
                 expect(labelStillReplaces(plugin as never, seen, { Class: 'BookMeta', Book: { title: 'My Real Title' } }, NOTE_PATH)).toBe(false);
             }
@@ -388,6 +388,19 @@ describe('a Title an old Public label is kept in front of', () => {
         expect(may({})).toBe(false);
         expect(may({ Class: 'BookMeta', Book: {} }, 'Book 2/000 BookMeta.md')).toBe(false);
         expect(may({ Class: 'Scene', Book: { title: 'My Real Title' } }, NOTE_PATH, SEEN)).toBe(false);
+    });
+
+    it('Use as Title changes nothing when Sync has brought a second Book Details note that the book is read from now', () => {
+        const { plugin } = setup();
+        const may = (seen: Partial<typeof SEEN>, title: string) => labelStillReplaces(plugin as never, { ...SEEN, ...seen } as never, { Class: 'BookMeta', Book: { title } }, NOTE_PATH);
+        const noNote = { title: undefined, path: undefined, written: undefined };
+        const ownNote = plugin.app.vault.getMarkdownFiles();
+        // A note this click made, which Obsidian hasn't read yet.
+        plugin.app.vault.getMarkdownFiles = () => [];
+        expect(may(noNote, 'Untitled Manuscript')).toBe(true);
+        plugin.app.vault.getMarkdownFiles = () => [...ownNote, { ...ownNote[0], path: 'Book 1/000 Arrived.md' }];
+        expect(may({}, 'My Real Title')).toBe(false);
+        expect(may(noNote, 'Untitled Manuscript')).toBe(false);
     });
 
     it('is replaced by the label only after a question that names both', async () => {

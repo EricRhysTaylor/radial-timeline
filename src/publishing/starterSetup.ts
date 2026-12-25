@@ -16,7 +16,7 @@ import { nodeCrypto } from '../platform/nodeModules';
 import type RadialTimelinePlugin from '../main';
 import { getPandocFolder, isPandocAvailable } from '../utils/exportFormats';
 import { compactTemplatePathForStorage } from '../utils/templateImport';
-import { DEFAULT_BOOK_TITLE } from '../utils/books';
+import { DEFAULT_BOOK_TITLE, getActiveBook } from '../utils/books';
 import { isAbsolutePath } from '../utils/paths';
 import { getActiveBookExportContext } from '../utils/exportContext';
 import { resolveManuscriptOutputFolder } from '../utils/aiOutput';
@@ -224,14 +224,24 @@ export interface CreateBookMetaResult {
     reason?: string;
 }
 
-/** Create the starter Book Details note in the active book's source folder unless one is already there. */
-export async function createBookMetaOnly(plugin: RadialTimelinePlugin): Promise<CreateBookMetaResult> {
+/**
+ * Create the starter Book Details note in the active book's source folder unless one is already there.
+ * With `seen`, only while that book is the active one and still has the folder the author saw.
+ */
+export async function createBookMetaOnly(plugin: RadialTimelinePlugin, seen?: { bookId: string; folder?: string }): Promise<CreateBookMetaResult> {
+    const changed = () => {
+        const active = getActiveBook(plugin.settings);
+        return seen !== undefined && (active?.id !== seen.bookId || active.sourceFolder !== seen.folder);
+    };
+    const refused = { created: false, reason: t('ui.communityShareSection.bookTitleChanged') };
+    if (changed()) return refused;
     const sourceFolder = getActiveBookExportContext(plugin).sourceFolder.trim();
     if (!sourceFolder) return { created: false, reason: t('ui.starterSetup.sourceFolderNotSet') };
 
     const vault = plugin.app.vault;
     const normalizedFolder = normalizePath(sourceFolder);
     await ensureVaultFolderPath(plugin, normalizedFolder);
+    if (changed()) return refused;
 
     const bookMetaPath = normalizePath(`${normalizedFolder}/${BOOK_META_NOTE_NAME}`);
     // Under any file name: one may have come since the panel was drawn (Sync), and a second would be read before it.

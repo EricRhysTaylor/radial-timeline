@@ -1955,7 +1955,7 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
                 let editPath = seen.path;
                 if (!editPath) {
                     // The row was drawn with no note. One that is there now may hold a Title the author hasn't been asked about.
-                    const created = await createBookMetaOnly(plugin);
+                    const created = await createBookMetaOnly(plugin, seen);
                     if (!created.created) {
                         new Notice(created.path ? t('ui.communityShareSection.bookTitleChanged') : created.reason || t('ui.publishSection.bookMetaNotCreated'));
                         redrawFromNote();

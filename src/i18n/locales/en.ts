@@ -460,7 +460,7 @@ export const en = {
             resetModal: {
                 badge: 'Warning',
                 title: 'Reset beat properties',
-                subtitle: 'Resetting will delete all custom beat properties, lucide icons, and restore the defaults.',
+                subtitle: 'Resetting will remove all custom beat properties and their hover icons, and restore the defaults. Chapter keeps its hover choice.',
                 confirmText: 'Are you sure you want to reset? This cannot be undone.',
                 resetText: 'Reset to default',
             },

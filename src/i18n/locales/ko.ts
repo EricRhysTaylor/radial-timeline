@@ -415,7 +415,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             resetModal: {
                 badge: '경고',
                 title: '비트 속성 초기화',
-                subtitle: '초기화하면 모든 사용자 지정 비트 속성과 Lucide 아이콘이 삭제되고 기본값이 복원됩니다.',
                 confirmText: '초기화하시겠습니까? 이 작업은 되돌릴 수 없습니다.',
                 resetText: '기본값으로 초기화',
             },

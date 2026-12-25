@@ -401,7 +401,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "resetModal": {
                 "badge": "Advertencia",
                 "title": "Restablecer propiedades de beat",
-                "subtitle": "Restablecer eliminará todas las propiedades personalizadas de beat, los iconos Lucide y restaurará los valores predeterminados.",
                 "confirmText": "¿Estás seguro de que deseas restablecer? Esto no se puede deshacer.",
                 "resetText": "Restablecer a valores predeterminados"
             },

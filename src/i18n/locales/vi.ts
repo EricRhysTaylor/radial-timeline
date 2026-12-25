@@ -401,7 +401,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "resetModal": {
                 "badge": "Cảnh báo",
                 "title": "Đặt lại thuộc tính nhịp",
-                "subtitle": "Việc đặt lại sẽ xóa tất cả các thuộc tính nhịp tùy chỉnh, biểu tượng Lucide và khôi phục về mặc định.",
                 "confirmText": "Bạn có chắc chắn muốn đặt lại? Hành động này không thể hoàn tác.",
                 "resetText": "Đặt lại về mặc định"
             },

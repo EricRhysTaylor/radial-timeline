@@ -416,7 +416,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             resetModal: {
                 badge: '警告',
                 title: 'ビートプロパティをリセット',
-                subtitle: 'リセットすると、すべてのカスタムビートプロパティと Lucide アイコンが削除され、デフォルトに戻ります。',
                 confirmText: 'リセットしてもよろしいですか？この操作は元に戻せません。',
                 resetText: 'デフォルトにリセット',
             },

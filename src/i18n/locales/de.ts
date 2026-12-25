@@ -415,7 +415,6 @@ export const de: DeepPartial<TranslationKeys> = {
             resetModal: {
                 badge: 'Warnung',
                 title: 'Beat-Eigenschaften zurücksetzen',
-                subtitle: 'Beim Zurücksetzen werden alle eigenen Beat-Eigenschaften und Lucide-Symbole gelöscht und die Standards wiederhergestellt.',
                 confirmText: 'Sind Sie sicher, dass Sie zurücksetzen möchten? Dies kann nicht rückgängig gemacht werden.',
                 resetText: 'Auf Standard zurücksetzen',
             },

@@ -417,7 +417,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             resetModal: {
                 badge: '警告',
                 title: '重置节拍属性',
-                subtitle: '重置将删除所有自定义节拍属性和 Lucide 图标，并恢复默认设置。',
                 confirmText: '确定要重置吗？此操作无法撤销。',
                 resetText: '重置为默认',
             },

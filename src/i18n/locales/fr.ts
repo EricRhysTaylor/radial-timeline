@@ -401,7 +401,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "resetModal": {
                 "badge": "Avertissement",
                 "title": "Réinitialiser les propriétés de beat",
-                "subtitle": "La réinitialisation supprimera toutes les propriétés personnalisées de beat, les icônes Lucide et restaurera les valeurs par défaut.",
                 "confirmText": "Êtes-vous sûr de vouloir réinitialiser ? Cette action est irréversible.",
                 "resetText": "Réinitialiser aux valeurs par défaut"
             },

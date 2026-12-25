@@ -260,7 +260,7 @@ export async function answerSameBook(plugin: RadialTimelinePlugin, match: BookMa
         if (!book) throw new CommunityShareError('book_changed', t('ui.communityShareSection.bookTitleChanged'));
         // Disconnect can land while the answer is out: the link is saved, nothing more is sent.
         assertStillSendable(plugin, connection, true, true);
-        await syncCommunityProjects(plugin);
+        await syncCommunityProjects(plugin, { connectionId });
         return { title: match.title };
     } catch (syncError) {
         return { title: match.title, syncError };

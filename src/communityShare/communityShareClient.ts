@@ -2254,11 +2254,13 @@ function bookStillThere(plugin: RadialTimelinePlugin, asked: Pick<BookProfile, '
 const nameChoice = (plugin: RadialTimelinePlugin, book: BookProfile): string =>
     JSON.stringify([book.title, book.publicLabel, bookPublishTitle(plugin, book)]);
 
-async function pushTimeline(plugin: RadialTimelinePlugin, asked: Pick<BookProfile, 'id' | 'sourceFolder'>, create: boolean): Promise<TimelineShareAnswer | null> {
+async function pushTimeline(plugin: RadialTimelinePlugin, asked: Pick<BookProfile, 'id' | 'sourceFolder'>, create: boolean, clicked?: ProjectSyncOptions['connectionId']): Promise<TimelineShareAnswer | null> {
     // Copied: the settings may change this book while its scenes are read, and what is sent is checked against the copy.
     const book = { ...bookStillThere(plugin, asked) };
     const named = nameChoice(plugin, book);
     const { connectionId, currentSecret, connection } = await requireActiveConnection(plugin);
+    // From here on the connection is this one (assertStillSendable, before the request).
+    assertClickedConnection(plugin, clicked);
     const profileId = connection.profileId;
     if (!profileId) throw new CommunityShareError('connection_required', t('ui.communityShareClient.connectBeforeSync'));
 
@@ -2401,8 +2403,10 @@ export async function startTimelineSharing(plugin: RadialTimelinePlugin, book: B
         throw new CommunityShareError('sharing_level_required', t('ui.communityShareClient.timelineLevelRequired'));
     }
     const asked = { id: book.id, sourceFolder: book.sourceFolder };
-    await syncCommunityProjects(plugin, { shareAsNewBookKey: book.id });
-    const answer = await pushTimeline(plugin, asked, true);
+    // Taken at the click: the book list may wait behind another sync, and the connection can change meanwhile.
+    const connectionId = connectionIdNow(plugin);
+    await syncCommunityProjects(plugin, { shareAsNewBookKey: book.id, connectionId });
+    const answer = await pushTimeline(plugin, asked, true, connectionId);
     if (!answer) throw new CommunityShareError('invalid_response', t('ui.communityShareClient.timelineShareUnexpected'));
     return answer;
 }

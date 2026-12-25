@@ -42,6 +42,7 @@ import { getFormattingLocale, t } from '../i18n';
 import { tooltip as applyTooltip } from '../utils/tooltip';
 import type { CommunityShareSettings } from '../types/settings';
 import { CommunityShareError, connectionKeysStoredHere, fetchCommunityMailbox, heldBookNote, isThisComputersKeyProblem, syncCommunityProjects, type CommunityMailboxAnswer } from './communityShareClient';
+import { connectionIdNow } from './bookTitle';
 import { expectsBookListSync, hasCommunityConnection, normalizeCommunityShareSettings } from './communityShareSettings';
 
 export const COMMUNITY_SITE_URL = 'https://community.radialtimeline.com';
@@ -486,7 +487,7 @@ export class CommunityMailbox {
         let failure: string | null = null;
         let keyMissing: string | null = null;
         try {
-            await syncCommunityProjects(this.plugin);
+            await syncCommunityProjects(this.plugin, { connectionId: connectionIdNow(this.plugin) });
         } catch (e) {
             keyMissing = keyMissingMessage(e);
             failure = e instanceof Error ? e.message : String(e);

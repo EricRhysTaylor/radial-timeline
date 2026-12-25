@@ -12,6 +12,7 @@ import { buildDefaultCommunityShareSettings, normalizeCommunityShareSettings, ti
 import { formatCommunityDate } from './sharingWords';
 import { t } from '../i18n';
 import { openBookMatchFor } from './bookRecognition';
+import { CommunityMailbox } from './communityMailbox';
 import {
     fetchTimelineShareStatus,
     fetchVaultSharingState,
@@ -20,6 +21,7 @@ import {
     setTimelineShareDetails,
     startTimelineSharing,
     stopTimelineSharing,
+    syncCommunityProjects,
     syncCommunityProjectsIfConnected,
     syncCommunityTimelinesIfDue,
     timelineCatchUpDue,
@@ -722,6 +724,77 @@ describe('A book that changes while its timeline is read', () => {
         h.vault.folders.add('Books/Other');
         await expect(startTimelineSharing(h.plugin as never, h.book as never)).rejects.toMatchObject({ code: 'book_changed' });
         expect(timelineCalls(request)).toEqual([]);
+    });
+});
+
+describe('A click that waits behind another book-list sync', () => {
+    beforeEach(() => vi.clearAllMocks());
+    type Harness = ReturnType<typeof harness>;
+    const reconnect = (h: Harness, change: Record<string, unknown>) => {
+        h.plugin.settings.communityShare = { ...h.plugin.settings.communityShare, connection: { ...h.plugin.settings.communityShare.connection, ...change } };
+    };
+    const ELSEWHERE: Array<[string, Record<string, unknown>]> = [
+        ['another account', { connectionId: 'conn-2', profileId: 'profile-2' }],
+        ['the same account again', { connectionId: 'conn-2' }],
+    ];
+    const lists = (request: { mock: { calls: unknown[][] } }) => request.mock.calls.filter(([options]) => (options as { url: string }).url.endsWith('community-project-sync'));
+    /** Holds book list number `held` (from 0) until `release` is called. */
+    const holdList = (request: ReturnType<typeof respondToProjectSyncAndTimeline>, held: number) => {
+        const respond = request.getMockImplementation()!;
+        let release: () => void = () => undefined;
+        const gate = new Promise<void>(resolve => { release = resolve; });
+        request.mockImplementation((async (options: { url: string }) => {
+            if (options.url.endsWith('community-project-sync') && lists(request).length === held + 1) await gate;
+            return respond(options as never);
+        }) as never);
+        return () => release();
+    };
+
+    it.each(ELSEWHERE)('turning on Keep timeline updated sends and records nothing once the vault is connected to %s while it waits', async (_what, change) => {
+        const h = harness();
+        const request = respondToProjectSyncAndTimeline(answer());
+        const release = holdList(request, 0);
+        const earlier = syncCommunityProjects(h.plugin as never);
+        await vi.waitFor(() => expect(lists(request)).toHaveLength(1));
+        const start = startTimelineSharing(h.plugin as never, h.book as never).then(() => undefined, (error: unknown) => error);
+        reconnect(h, change);
+        release();
+        await earlier;
+        expect(await start).toMatchObject({ code: 'connection_changed', message: t('ui.communityShareClient.connectionChangedBeforeSend') });
+        expect(lists(request)).toHaveLength(1);
+        expect(timelineCalls(request)).toEqual([]);
+        expect(h.plugin.settings.communityShare.timelineShares?.['book-1']).toBeUndefined();
+        expect(h.plugin.settings.communityShare.connection.bookListSyncError).toBeUndefined();
+    });
+
+    it.each(ELSEWHERE)('nor once it is connected to %s while its own book list is out', async (_what, change) => {
+        const h = harness();
+        const request = respondToProjectSyncAndTimeline(answer());
+        const release = holdList(request, 0);
+        const start = startTimelineSharing(h.plugin as never, h.book as never).then(() => undefined, (error: unknown) => error);
+        await vi.waitFor(() => expect(lists(request)).toHaveLength(1));
+        reconnect(h, change);
+        release();
+        expect(await start).toMatchObject({ code: 'connection_changed' });
+        expect(timelineCalls(request)).toEqual([]);
+        expect(h.plugin.settings.communityShare.timelineShares?.['book-1']).toBeUndefined();
+    });
+
+    it.each(ELSEWHERE)('Sync now in the Mailbox sends nothing to %s', async (_what, change) => {
+        const h = harness();
+        const request = respondToProjectSyncAndTimeline(answer());
+        const release = holdList(request, 0);
+        const earlier = syncCommunityProjects(h.plugin as never);
+        await vi.waitFor(() => expect(lists(request)).toHaveLength(1));
+        const mailbox = new CommunityMailbox(h.plugin as never);
+        const syncing = mailbox.syncNow();
+        reconnect(h, change);
+        mailbox.settingsChanged();
+        release();
+        await earlier;
+        await syncing;
+        expect(lists(request)).toHaveLength(1);
+        mailbox.destroy();
     });
 });
 

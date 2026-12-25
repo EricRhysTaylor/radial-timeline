@@ -13,7 +13,7 @@ Inquiry sends your selected manuscript material to your configured cloud provide
 
 **Settings**: [Inquiry settings](Settings-Inquiry)
 
-Inquiry opens whether or not AI is turned on. With AI off you can still read every saved session and briefing, including the ones in the [Story Vaults](Sample-Vault). To run a new question, turn on **Settings → AI → Enable AI LLM features** and set up a provider.
+Inquiry opens whether or not AI is turned on. With AI off you can still read every saved session and briefing, including the ones in the [Story Vaults](Sample-Vault). To run a new question, turn on **Settings → AI → Enable AI features** and set up a provider.
 
 ---
 
@@ -295,7 +295,7 @@ When Inquiry is missing something it needs, it shows a **Set up Inquiry** card w
 If the Inquiry view looks disabled or won't run, work down this list:
 
 *   **No book selected yet.** Inquiry scopes to the active book, so opening it in a fresh vault — before the plugin knows where your manuscript lives — leaves it with nothing to scan. Step 1 is always: point the plugin at your book in **Settings → Core → Books** (Book Manager). In a downloaded [Story Vault](Sample-Vault), skip the settings trip entirely: open the **Welcome screen** and click **Open the sample vault** — it detects the packaged book and drops you straight into the timeline.
-*   **AI toggle.** Inquiry opens with AI off, and saved sessions stay readable. To run a new question, turn on **Settings → AI → Enable AI LLM features**.
+*   **AI toggle.** Inquiry opens with AI off, and saved sessions stay readable. To run a new question, turn on **Settings → AI → Enable AI features**.
 *   **Provider setup.** Add a cloud provider key or configure and validate a **Local LLM** under **Settings → AI** to run new inquiries. Saved briefings and session history remain browsable while you set up a provider, including in the [Story Vaults](Sample-Vault).
 *   **The selected model can't run Inquiry.** A cloud model needs structured output and a large context. Open the [AI Engine popover](#ai-engine-popover) and check the readiness strip; if it shows blocked, it names the reason. Every Local model may try Inquiry. A small one may fail to write the JSON Inquiry needs, or run out of room for its answer. The run then stops and says why.
 *   **Empty corpus.** If the scanned corpus finds no scenes, check [Sources & Material Rules](#scan-folders-and-class-scope) and the Corpus Manager — the scan folder must contain your scene notes, and the class scope must include them.

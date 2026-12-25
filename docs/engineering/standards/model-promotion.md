@@ -72,6 +72,7 @@ A model leaves the catalog when:
 When you retire a model, the cleanup pass covers:
 
 - `src/ai/registry/builtinModels.ts` — remove the entry
+- `src/ai/registry/shippedModels.ts` — nothing to remove: every model ID and name stays, so older stamps are still known. A new model joins this list when it enters the catalog
 - `scripts/models/pricing.json` — remove the pricing entry (the only price table; the plugin bundles it and fetches its live copy)
 - `src/data/aiModels.ts` — remove the curated picker entry
 - `scripts/models/registry.json` — remove from the drift snapshot

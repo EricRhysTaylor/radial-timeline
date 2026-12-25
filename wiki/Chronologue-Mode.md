@@ -139,14 +139,14 @@ Chronologue mode includes two sub-modes, each rendering a distinct wireframe ove
 <a name="planetary-time"></a>
 ### Alt sub-mode: Planetary Time
 
-For sci-fi and fantasy authors, Chronologue mode includes a **Planetary Time** system. While Radial Timeline requires Earth time (Gregorian calendar) for its internal logic and physics, you can create custom "Local Time" profiles to translate these dates into your world's calendar.
+For sci-fi and fantasy authors, Chronologue mode includes a **Planetary Time** system. Give a world its own calendar and write each scene’s `When` on Earth’s calendar or the world’s. Chronologue places every scene at its real moment. See [Link a world](#scenes-on-other-worlds), above.
 
 **Features:**
 *   **Settings**: Define custom planetary profiles with specific astronomical facts:
     *   **Hours per day** (e.g., 26 hours on Bajor)
     *   **Days per week** (e.g., 5-day week)
     *   **Days per year** (e.g., 400 days)
-    *   **Epoch Offset**: Shift the start date of your calendar relative to Earth's Unix Epoch (1970-01-01).
+    *   **Epoch offset (Earth days)** holds the world’s link to Earth as a number. Link the world through two scenes and Radial Timeline fills it in.
     *   **Custom Labels**: Define custom names for months and days of the week.
 *   **Synopsis Hover**: With the Alt overlay off, hover over a scene: its synopsis shows the date converted to your active planetary profile, with the month named in full.
 *   **Planet time**: Use the command palette (`Cmd + P` on Mac, `Ctrl + P` on Windows/Linux) and search for **"Radial Timeline: Planetary time calculator"**. It shows the book's scenes on Earth's bar and the world's bar, and one day at a cursor you drag, with every time zone the book uses. Its converter turns an Earth date into the world's date, or back. See [Planetary time calculator](Commands#planetary-time-calculator).
@@ -154,10 +154,7 @@ For sci-fi and fantasy authors, Chronologue mode includes a **Planetary Time** s
 *   **Alt + Shift**: This mirrors the standard Shift sub-mode in red, so you can compare elapsed time and discontinuities in local planetary time.
 *   **Active profile**: The selected profile in Settings controls which calendar is used for hover and conversion outputs.
 *   **Sticky Planet Calendar**: Settings -> Core -> Chronologue can make Planet Calendar the default Chronologue display when planetary time is enabled and a valid profile is active.
-*   **Translation layer**: Scene timings still derive from Earth timestamps; Planetary Time converts them for display and writing support.
-
-> [!NOTE]
-> You must still plan and enter metadata using standard Earth format (`When: 2045-05-20`). This feature provides a "translation layer" to help you write scene content (e.g., "The sun set at 19:00 local time") without breaking the timeline's chronological structure.
+*   Write `When` on either calendar: `2045-05-20 16:00` on Earth, or a date on the world’s own calendar. Scene time writes either form for you.
 
 <p align="center"><img src="images/mode-chronologue-planet.jpg" alt="Planetary Time overlay in Chronologue" width="420"></p>
 <p align="center"><sub>Planetary Time — red planetary overlay for the active local time profile</sub></p>

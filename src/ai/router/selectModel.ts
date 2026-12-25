@@ -1,3 +1,4 @@
+import { computeCaps, effectiveInputCeiling } from '../caps/computeCaps';
 import type { Capability, ModelInfo, ModelSelectionRequest, ModelSelectionResult } from '../types';
 import { compareNewestModels, selectLatestModelByReleaseChannel } from '../registry/releaseChannels';
 import { resolveRetiredAlias } from '../registry/retiredModels';
@@ -21,19 +22,34 @@ export class PinnedModelCannotRunError extends Error {
     readonly missingCapabilities: Capability[];
     /** The model the router would use without the author's choice, if any. */
     readonly capableModel: ModelInfo | null;
+    /** The model is cleared for the feature, and only the request's text is too long for it. */
+    readonly tooSmall: boolean;
 
-    constructor(pinned: ModelInfo, missingCapabilities: Capability[], capableModel: ModelInfo | null) {
+    constructor(pinned: ModelInfo, missingCapabilities: Capability[], capableModel: ModelInfo | null, tooSmall: boolean) {
         super(`${pinned.label} cannot run this request${capableModel ? `; ${capableModel.label} can` : ''}.`);
         this.name = 'PinnedModelCannotRunError';
         this.pinned = pinned;
         this.missingCapabilities = missingCapabilities;
         this.capableModel = capableModel;
+        this.tooSmall = tooSmall;
     }
 }
 
 function fitsRequestSize(model: ModelInfo, request: ModelSelectionRequest): boolean {
     return (request.contextTokensNeeded === undefined || request.contextTokensNeeded <= model.contextWindow)
         && (request.outputTokensNeeded ?? 0) <= model.maxOutput;
+}
+
+/** One request to this model can carry the whole text: the same ceiling the run is held to. */
+function holdsRequestText(model: ModelInfo, request: ModelSelectionRequest): boolean {
+    if (request.contextTokensNeeded === undefined) return true;
+    const caps = computeCaps({
+        provider: model.provider,
+        model,
+        feature: request.feature ?? '', // SAFE: only a run names its feature; without one the general answer size applies
+        overrides: request.overrides
+    });
+    return request.contextTokensNeeded <= effectiveInputCeiling(model, caps);
 }
 
 function filterEligible(models: ModelInfo[], request: ModelSelectionRequest): ModelInfo[] {
@@ -59,13 +75,15 @@ function priceKey(model: ModelInfo): [number, number] {
  * feature: the cheapest model that can (its capabilities meet the feature,
  * or it passed the feature's certification), from the chosen model's
  * provider when one there can. The author picked a model for its cost, so
- * the suggestion should not jump to the dearest one.
+ * the suggestion should not jump to the dearest one. None is named when no
+ * model can take the request's text.
  */
 function suggestAlternative(models: ModelInfo[], chosen: ModelInfo, request: ModelSelectionRequest): ModelInfo | null {
     const canRun = models.filter(model => model !== chosen
         && model.provider !== 'ollama' && model.provider !== 'none'
         && model.status !== 'deprecated'
         && fitsRequestSize(model, request)
+        && holdsRequestText(model, request)
         && (hasCapabilities(model, request.requiredCapabilities) || isModelCertifiedFor(model, request.feature)));
     const sameProvider = canRun.filter(model => model.provider === chosen.provider);
     const pool = sameProvider.length ? sameProvider : canRun;
@@ -74,6 +92,11 @@ function suggestAlternative(models: ModelInfo[], chosen: ModelInfo, request: Mod
         const [bIn, bOut] = priceKey(b);
         return aIn - bIn || aOut - bOut || a.alias.localeCompare(b.alias);
     })[0] ?? null;
+}
+
+/** The refusal for a model that is cleared for the feature but can't hold this request's text. */
+export function modelTooSmallError(models: ModelInfo[], chosen: ModelInfo, request: ModelSelectionRequest): PinnedModelCannotRunError {
+    return new PinnedModelCannotRunError(chosen, [], suggestAlternative(models, chosen, request), true);
 }
 
 function inferLine(model: ModelInfo): string {
@@ -131,11 +154,14 @@ export function selectModel(models: ModelInfo[], request: ModelSelectionRequest)
             : undefined;
         const chosen = inCatalog(pinnedAlias) ?? inCatalog(successorAlias);
         if (chosen && chosen.status !== 'deprecated' && !capable.includes(chosen)) {
-            if (fitsRequestSize(chosen, request) && isModelCertifiedFor(chosen, request.feature)) {
+            const certified = isModelCertifiedFor(chosen, request.feature);
+            if (fitsRequestSize(chosen, request) && certified) {
                 eligible = [...capable, chosen];
             } else {
                 const missing = request.requiredCapabilities.filter(cap => !chosen.capabilities.includes(cap));
-                throw new PinnedModelCannotRunError(chosen, missing, suggestAlternative(models, chosen, request));
+                const cleared = certified || !missing.length;
+                if (cleared && !holdsRequestText(chosen, request)) throw modelTooSmallError(models, chosen, request);
+                throw new PinnedModelCannotRunError(chosen, missing, suggestAlternative(models, chosen, request), false);
             }
         }
     }

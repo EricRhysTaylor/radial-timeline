@@ -15,8 +15,8 @@
  *                                                  neighbor list's first line has a number
  * Sign is "+" positive, "-" negative, "?" neutral. A title or comment may
  * contain " / ": on a finding line the divider is the one right after the sign.
- * With no comment, such a title can look like "Title / Comment ?"; that line ends
- * in the divider's own " /", so its sign is still the one right before it.
+ * With no comment, a title such as "Why ? / Who" would read as a sign and a comment;
+ * that line ends in the divider's own " /", so its sign is still the one right before it.
  */
 
 import type { Triplet } from './TripletBuilder';
@@ -123,7 +123,8 @@ function toSign(symbol: string): PulseSign {
 
 /**
  * The finding line's parts. A line with no sign keeps its whole head as the label.
- * A " ?" that ends a comment is the comment's own question mark (French spacing), not a sign.
+ * With no sign before a divider, a sign that ends the line is the line's sign: "Cause / Effect ?" is the title
+ * "Cause / Effect" with no comment, as every version has saved it. The plugin always writes a sign before a comment.
  * A leading "-" stays: a finding with no title is saved as "- / Comment".
  */
 export function readFindingLine(line: string): PulseFindingLine {
@@ -133,7 +134,7 @@ export function readFindingLine(line: string): PulseFindingLine {
     const signed = SIGN_BEFORE_DIVIDER.exec(text);
     if (!signed) {
         const endSign = text.match(SIGN_AT_END);
-        if (endSign && !(endSign[1] === '?' && text.includes(DIVIDER))) {
+        if (endSign) {
             return { label: text.slice(0, endSign.index).trimEnd(), sign: toSign(endSign[1]), comment: '' };
         }
     }

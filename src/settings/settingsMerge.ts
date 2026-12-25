@@ -20,6 +20,7 @@
  */
 
 import { LOCAL_KEY_SERVER_FIELD, localKeyOf } from '../ai/settings/migrateAiSettings';
+import { isPathInFolderScope } from '../utils/pathScope';
 import { canonicalJson } from './externalSettingsChange';
 
 /** Which saves a settings file includes: for each computer, the number of its last one (settingsFileHistory.ts). */
@@ -59,7 +60,7 @@ const KEPT_TOGETHER: ReadonlyArray<readonly string[]> = [
 /** Lists of plain names whose order says nothing: a name added or taken out on one side is a change of its own. */
 const SETS = [
     'narrationDefaultsMigration.inheritedBookIds', 'dismissedAlerts', 'installedBonusVaults',
-    'aiSettings.localLlm.hiddenDeveloperCountries',
+    'aiSettings.localLlm.hiddenDeveloperCountries', 'pulseStamps',
 ] as const;
 
 const same = (a: unknown, b: unknown): boolean => a === b || canonicalJson(a) === canonicalJson(b);
@@ -166,6 +167,27 @@ function mergeSets(before: Before<unknown>, ours: unknown, theirs: unknown): str
     ];
 }
 
+/**
+ * Each computer can give a different book the same folder, or one inside the other. Each choice is allowed alone;
+ * together, two books would own the same scenes. As for a setting changed on both sides, the arriving one stands: a
+ * book whose folder is this computer's goes back to its folder in the arriving file, or to none when that file lacks
+ * the book. Two books that already shared a folder in one of the files are left as they are.
+ */
+function oneBookPerFolder(books: unknown, ours: unknown, theirs: unknown): unknown {
+    const [merged, here, there] = [itemsById(books), itemsById(ours), itemsById(theirs)];
+    if (!merged || !here || !there) return books;
+    const folderOf = (book: SettingsRecord | undefined): string => typeof book?.sourceFolder === 'string' ? book.sourceFolder : '';
+    const meet = (a: string, b: string) => isPathInFolderScope(a, b) || isPathInFolderScope(b, a);
+    const metIn = (side: Items, a: string, b: string) => side.has(a) && side.has(b) && meet(folderOf(side.get(a)), folderOf(side.get(b)));
+    // Each turn gives one book its arriving folder for good, so this ends.
+    for (;;) {
+        const undone = [...merged].find(([id, book]) => folderOf(book) !== folderOf(there.get(id))
+            && [...merged].some(([other, its]) => other !== id && meet(folderOf(book), folderOf(its)) && !metIn(here, id, other) && !metIn(there, id, other)));
+        if (!undone) return [...merged.values()];
+        merged.set(undone[0], { ...undone[1], sourceFolder: folderOf(there.get(undone[0])) });
+    }
+}
+
 const valueAt = (settings: SettingsRecord, path: string): unknown =>
     path.split('.').reduce<unknown>((value, key) => isRecord(value) ? own(value, key) : undefined, settings);
 
@@ -243,6 +265,7 @@ export function asStored(loaded: unknown, current: unknown, stored: unknown): un
 export function mergeSettings(grewFrom: GrewFrom | null, ours: SettingsRecord, theirs: SettingsRecord): SettingsRecord {
     const before = grewFrom ?? { here: {}, there: {}, thereToo: {} };
     let merged = mergeRecords(before, ours, theirs);
+    if (merged.books !== undefined) merged.books = oneBookPerFolder(merged.books, ours.books, theirs.books);
     for (const together of KEPT_TOGETHER) {
         if (together.every(path => valueAt(theirs, path) === undefined)) continue;
         const changed = (was: SettingsRecord, is: SettingsRecord) => together.some(path => !same(valueAt(was, path), valueAt(is, path)));

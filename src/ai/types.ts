@@ -475,6 +475,8 @@ export interface ModelSelectionRequest {
      */
     contextTokensNeeded?: number;
     outputTokensNeeded?: number;
+    /** The run's overrides: its answer size is part of how much text a model can take. */
+    overrides?: Partial<AIOverrides>;
 }
 
 export interface ModelSelectionResult {

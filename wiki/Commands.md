@@ -46,7 +46,7 @@ To browse alphabetically, leave the search box empty and scroll to **Radial Time
 
 Some commands are hidden until their required feature is enabled. Others remain visible but stop with a setup message if prerequisites are missing:
 
-*   **Scene pulse analysis**, **Summary scene refresh**, and **Gossamer analysis** appear only when **AI LLM features** are enabled in [Settings → AI](Settings-AI).
+*   **Scene pulse analysis**, **Summary scene refresh**, and **Gossamer analysis** appear only when **AI features** are enabled in [Settings → AI](Settings-AI).
 *   **Inquiry open** stays listed and opens with AI off, so you can read saved sessions, including the Story Vaults', without an API key. Running a new question needs AI turned on and a provider. See [Inquiry](Inquiry).
 *   **Gossamer analysis** also needs an active beat system, story beats, and scene content. To score by hand without AI, use **[Gossamer score manager](#gossamer-score-manager)**.
 *   **Runtime estimator** configuration lives in [Settings → Core](Settings-Core#runtime-estimation).
@@ -193,7 +193,7 @@ Related: [How to → Search](How-to#search).
 <a name="gossamer-analysis"></a>
 ## Gossamer analysis
 
-Runs the built-in AI scoring workflow for the active Gossamer signal. Appears only when AI LLM features are on; to score by hand, use [Gossamer score manager](#gossamer-score-manager).
+Runs the built-in AI scoring workflow for the active Gossamer signal. Appears only when AI features are on; to score by hand, use [Gossamer score manager](#gossamer-score-manager).
 
 Works against the active beat system and the active signal — Momentum, Tension, Activity, or Interiority. AI scores the supplied manuscript material independently of your visual Momentum ranges.
 

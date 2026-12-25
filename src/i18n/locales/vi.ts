@@ -401,7 +401,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "resetModal": {
                 "badge": "Cảnh báo",
                 "title": "Đặt lại thuộc tính nhịp",
-                "subtitle": "Việc đặt lại sẽ xóa tất cả các thuộc tính nhịp tùy chỉnh, biểu tượng Lucide và khôi phục về mặc định.",
                 "confirmText": "Bạn có chắc chắn muốn đặt lại? Hành động này không thể hoàn tác.",
                 "resetText": "Đặt lại về mặc định"
             },
@@ -1261,7 +1260,6 @@ export const vi: DeepPartial<TranslationKeys> = {
         done: 'Xong',
     },
     "notices": {
-        "aiTurnedOff": "Các tính năng AI bị tắt. Bật \"Bật tính năng AI LLM\" trong Cài đặt → AI để sử dụng tính năng này.",
         "retiredPinSwapped": "Mô hình AI được ghim của bạn \"{{from}}\" đã nghỉ hưu. Radial Timeline đã chuyển mã PIN sang người kế nhiệm của nó, {{to}}."
     },
     "manuscriptModal": {
@@ -5133,7 +5131,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             setupNoScenesDetail: 'Kiểm tra thư mục của sách đang mở và thuộc tính Class trong các ghi chú cảnh của sách đó.',
             setupOpenMaterialRules: 'Mở quy tắc nội dung',
             setupAiOffTitle: 'Các tính năng AI đang tắt',
-            setupAiOffDetail: 'Bật tính năng AI LLM rồi chọn mô hình mà bạn muốn Inquiry sử dụng.',
             setupEngineTitle: 'Kết nối mô hình AI',
             titleBarScope: 'Phạm vi Inquiry · {{scope}}',
             titleBarBookShort: 'Sách {{book}}',
@@ -7230,7 +7227,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "migrationCompleteNotice": "Di chuyển hoàn tất. cảnh báo bị loại bỏ.",
             "resetModalBadge": "Thuộc tính cảnh",
             "resetModalTitle": "Đặt lại các thuộc tính nâng cao",
-            "resetModalSubtitle": "Đặt lại sẽ loại bỏ các thuộc tính nâng cao đã được đổi tên và tùy chỉnh, xóa các biểu tượng di chuột và khôi phục các thuộc tính nâng cao được tích hợp sẵn.",
             "resetModalWarning": "điều này không thể được hoàn tác.",
             "resetButton": "Đặt lại về mặc định"
         },

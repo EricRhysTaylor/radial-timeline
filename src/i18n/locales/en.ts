@@ -44,6 +44,8 @@ export const en = {
         aiModel: 'Choose an available model for this feature in AI settings.',
         aiModelNotCertified: '{{model}} isn’t certified for {{feature}} yet. Choose a model that is, such as {{alternative}}, in AI settings.',
         aiModelNotCertifiedNoAlternative: '{{model}} isn’t certified for {{feature}} yet. Choose another model in AI settings.',
+        aiModelTooSmall: '{{model}} can’t hold this much text for {{feature}}. Choose a model with a larger context window, such as {{alternative}}, in AI settings.',
+        aiModelTooSmallNoAlternative: '{{model}} can’t hold this much text for {{feature}}, and no other cloud model in the list can either.',
         featureNames: {
             gossamer: 'Gossamer',
             pulse: 'Pulse',
@@ -460,7 +462,7 @@ export const en = {
             resetModal: {
                 badge: 'Warning',
                 title: 'Reset beat properties',
-                subtitle: 'Resetting will delete all custom beat properties, lucide icons, and restore the defaults.',
+                subtitle: 'Resetting will remove all custom beat properties and their hover icons, and restore the defaults. Chapter keeps its hover choice.',
                 confirmText: 'Are you sure you want to reset? This cannot be undone.',
                 resetText: 'Reset to default',
             },
@@ -1168,7 +1170,7 @@ export const en = {
         },
     },
     notices: {
-        aiTurnedOff: 'AI features are turned off. Turn on "Enable AI LLM features" in Settings → AI to use this.',
+        aiTurnedOff: 'AI features are turned off. Turn on "Enable AI features" in Settings → AI to use this.',
         retiredPinSwapped: 'Your pinned AI model "{{from}}" has retired. Radial Timeline switched the pin to its successor, {{to}}.',
         aiBatchStopped: {
             auth: 'Stopped: the AI provider did not accept your API key. Check it in Settings → AI. No more scenes were sent.',
@@ -5311,7 +5313,7 @@ export const en = {
             setupNoScenesDetail: 'Check the active book folder and the Class property on its scene notes.',
             setupOpenMaterialRules: 'Open Material rules',
             setupAiOffTitle: 'AI features are off',
-            setupAiOffDetail: 'Turn on Enable AI LLM features and choose the model you want Inquiry to use.',
+            setupAiOffDetail: 'Turn on Enable AI features and choose the model you want Inquiry to use.',
             setupEngineTitle: 'Connect an AI model',
             setupOpenAi: 'Open AI settings',
             engineMetaDemo: 'Saved briefings · Story Vault: {{vault}}',
@@ -7824,6 +7826,8 @@ export const en = {
             stageSet: 'Set {{name}} publish stage to {{stage}}.',
             flagTripletPulse: 'Flag Triplet Pulse',
             flaggedTripletPulse: 'Flagged {{name}} for triplet pulse.',
+            pulseUpdateHoldsWords: 'Pulse Update in this scene holds your own words, so the scene wasn’t flagged.',
+            pulseUpdateIsMapped: 'Pulse Update is mapped to another property, so the scene wasn’t flagged.',
             removeFromTimeline: 'Remove from timeline',
             removedFromTimeline: 'Removed {{name}} from the timeline. The note stays in its folder and in the Timetable; Promote to scene puts it back.',
         },
@@ -8086,7 +8090,7 @@ export const en = {
             migrationCompleteNotice: 'Migration complete. Alert dismissed.',
             resetModalBadge: 'SCENE PROPERTIES',
             resetModalTitle: 'Reset advanced properties',
-            resetModalSubtitle: 'Resetting will remove renamed and custom advanced properties, clear hover icons, and restore the built-in advanced properties.',
+            resetModalSubtitle: 'Resetting will remove renamed and custom advanced properties and their hover icons, and restore the built-in advanced properties. Chapter keeps its hover choice.',
             resetModalWarning: 'This cannot be undone.',
             resetButton: 'Reset to default',
         },

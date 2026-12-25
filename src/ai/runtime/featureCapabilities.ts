@@ -47,11 +47,20 @@ export function featureName(feature: string): string | null {
 /**
  * The author-facing reason a chosen model isn't used for a feature, by name:
  * "Claude Haiku 5.5 isn't certified for Summary yet. Choose a model that is,
- * such as Claude Sonnet 5.6, in AI settings."
+ * such as Claude Sonnet 5.6, in AI settings." A model that is cleared for the
+ * feature but too small for this request gets its own reason. Another model is
+ * named only when one can run the request.
  */
 export function describeModelCannotRun(error: PinnedModelCannotRunError, feature: string): string {
     const name = featureName(feature) ?? t('modalSetup.featureNames.fallback');
-    return error.capableModel
-        ? t('modalSetup.aiModelNotCertified', { model: error.pinned.label, feature: name, alternative: error.capableModel.label })
-        : t('modalSetup.aiModelNotCertifiedNoAlternative', { model: error.pinned.label, feature: name });
+    const values = { model: error.pinned.label, feature: name };
+    const alternative = error.capableModel?.label;
+    if (error.tooSmall) {
+        return alternative
+            ? t('modalSetup.aiModelTooSmall', { ...values, alternative })
+            : t('modalSetup.aiModelTooSmallNoAlternative', values);
+    }
+    return alternative
+        ? t('modalSetup.aiModelNotCertified', { ...values, alternative })
+        : t('modalSetup.aiModelNotCertifiedNoAlternative', values);
 }

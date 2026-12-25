@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { PinnedModelCannotRunError, selectModel } from './selectModel';
+import { modelTooSmallError, PinnedModelCannotRunError, selectModel } from './selectModel';
+import { computeCaps, effectiveInputCeiling } from '../caps/computeCaps';
+import { FEATURE_REQUIRED_CAPABILITIES } from '../runtime/featureCapabilities';
 import { BUILTIN_MODELS } from '../registry/builtinModels';
-import type { Capability } from '../types';
+import type { Capability, ModelInfo } from '../types';
 
 describe('selectModel', () => {
     it('returns pinned alias when eligible', () => {
@@ -128,6 +130,29 @@ describe('selectModel', () => {
             feature: 'Gossamer',
             contextTokensNeeded: 2_000_000
         })).toThrow(PinnedModelCannotRunError);
+    });
+
+    // The message without a named model says no other cloud model can hold the
+    // text. That is true only while every model that could is also cleared.
+    it('names no model only when no cloud model could hold the text, for every feature', () => {
+        const cloud = BUILTIN_MODELS.filter(model => model.provider !== 'ollama' && model.provider !== 'none');
+        for (const [feature, required] of Object.entries(FEATURE_REQUIRED_CAPABILITIES)) {
+            const ceiling = (model: ModelInfo) => effectiveInputCeiling(model, computeCaps({ provider: model.provider, model, feature }));
+            for (const chosen of cloud) {
+                for (const contextTokensNeeded of cloud.flatMap(model => [ceiling(model), ceiling(model) + 1])) {
+                    if (contextTokensNeeded <= ceiling(chosen)) continue;
+                    const refusal = modelTooSmallError(BUILTIN_MODELS, chosen, {
+                        provider: chosen.provider,
+                        policy: { type: 'pinned', pinnedAlias: chosen.alias },
+                        requiredCapabilities: [...required],
+                        feature,
+                        contextTokensNeeded
+                    });
+                    expect(Boolean(refusal.capableModel), `${feature}, ${chosen.alias}, ${contextTokensNeeded}`)
+                        .toBe(cloud.some(model => ceiling(model) >= contextTokensNeeded));
+                }
+            }
+        }
     });
 
     it('certification does not change automatic selection', () => {

@@ -1261,7 +1261,6 @@ export const th: DeepPartial<TranslationKeys> = {
         done: 'เสร็จสิ้น',
     },
     "notices": {
-        "aiTurnedOff": "คุณสมบัติ AI ถูกปิด เปิด \"เปิดใช้งานคุณสมบัติ AI LLM\" ในการตั้งค่า → AI เพื่อใช้สิ่งนี้",
         "retiredPinSwapped": "โมเดล AI ที่ตรึงไว้ของคุณ \"{{from}}\" ได้เลิกใช้แล้ว Radial Timelineเปลี่ยนพินเป็นตัวตาย {{to}}"
     },
     "manuscriptModal": {
@@ -5137,7 +5136,6 @@ export const th: DeepPartial<TranslationKeys> = {
             setupNoScenesDetail: 'ตรวจสอบโฟลเดอร์ของหนังสือที่ใช้อยู่และพร็อพเพอร์ตี Class ในโน้ตฉาก',
             setupOpenMaterialRules: 'เปิดกฎของเนื้อหา',
             setupAiOffTitle: 'ฟีเจอร์ AI ถูกปิดอยู่',
-            setupAiOffDetail: 'เปิดใช้ฟีเจอร์ AI LLM แล้วเลือกโมเดลที่ต้องการให้ Inquiry ใช้',
             setupEngineTitle: 'เชื่อมต่อโมเดล AI',
             titleBarScope: 'ขอบเขต Inquiry · {{scope}}',
             titleBarBookShort: 'หนังสือ {{book}}',

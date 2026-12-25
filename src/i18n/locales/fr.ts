@@ -1261,7 +1261,6 @@ export const fr: DeepPartial<TranslationKeys> = {
         done: 'Terminé',
     },
     "notices": {
-        "aiTurnedOff": "Les fonctionnalités d'IA sont désactivées. Activez \"Activer les fonctionnalités d'AI LLM\" dans Paramètres → AI pour l'utiliser.",
         "retiredPinSwapped": "Votre modèle d'IA épinglé \"{{from}}\" a pris sa retraite. Radial Timeline A changé la broche sur son successeur, {{to}}."
     },
     "manuscriptModal": {
@@ -5135,7 +5134,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             setupNoScenesDetail: 'Vérifiez le dossier du livre actif et la propriété Class de ses notes de scène.',
             setupOpenMaterialRules: 'Ouvrir les règles de contenu',
             setupAiOffTitle: 'Les fonctions d’IA sont désactivées',
-            setupAiOffDetail: 'Activez les fonctions d’IA basées sur les LLM, puis choisissez le modèle qu’Inquiry doit utiliser.',
             setupEngineTitle: 'Connecter un modèle d’IA',
             titleBarScope: 'Périmètre d’Inquiry · {{scope}}',
             titleBarBookShort: 'Livre {{book}}',

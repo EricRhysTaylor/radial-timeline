@@ -104,7 +104,7 @@ ensure(includesAll(readme, [
 ]), 'README must include desktop, privacy, and network disclosure sections.', failures);
 
 ensure(includesAll(privacyDoc, [
-  'Enable AI LLM features',
+  'Enable AI features',
   'ships off by default',
   'Community Share',
   'No telemetry'

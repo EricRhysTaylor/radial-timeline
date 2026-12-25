@@ -1278,7 +1278,6 @@ export const zh: DeepPartial<TranslationKeys> = {
         done: '完成',
     },
     notices: {
-        aiTurnedOff: 'AI 功能已关闭。如需使用，请在设置 → AI 中开启「启用 AI LLM 功能」。',
         retiredPinSwapped: '你固定的 AI 模型「{{from}}」已停用。Radial Timeline 已将固定模型切换为其后继模型 {{to}}。',
     },
     manuscriptModal: {
@@ -5132,7 +5131,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             setupNoScenesDetail: '请检查当前图书的文件夹及场景笔记中的 Class 属性。',
             setupOpenMaterialRules: '打开素材规则',
             setupAiOffTitle: 'AI 功能已关闭',
-            setupAiOffDetail: '启用 AI 大语言模型功能，然后选择要供 Inquiry 使用的模型。',
             setupEngineTitle: '连接 AI 模型',
             titleBarScope: 'Inquiry 范围 · {{scope}}',
             titleBarBookShort: '图书 {{book}}',

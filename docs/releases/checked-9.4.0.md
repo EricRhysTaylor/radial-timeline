@@ -59,6 +59,15 @@ What this release writes that 9.3.0 did not:
 - **"Before sync" copies.** Before it does, it saves this computer's settings in `Radial Timeline/Recover/Settings`. **Restore settings** reads them (#291).
 - **A book's folder.** When the arriving settings give a folder to another book, this computer's book goes back to the folder it has in the arriving file, or is left with no folder if it is only on this computer (#305).
 - **Old AI key entries.** Keys left in the settings file by old versions are moved to Obsidian's secret storage and the entries emptied (#291).
-- **A record that Large text was in use**, so its Notice shows once.
+Compared directly with tag 9.3.0, these four settings records are new in 9.4.0. They travel with plugin settings if those settings sync.
+
+- **Save history (savedBy).** A changed save, even on a single computer, records the latest save number under a random device identifier. This computer also keeps its own identifier and counter in local storage. The settings file retains the latest number for each device.
+- **Pulse stamps (pulseStamps).** The settings hold the exact text of distinct stamps that Pulse writes or recognizes during an update, including recognized stamps encountered by Purge and Flag Triplet Pulse. These date and model strings are kept indefinitely, with no automatic pruning. The saved text helps identify a generated entry later. Restoring an older settings file may lose that recognition.
+- **Last typing time (lastTypedAt).** While a writing session is active and running, counting words in a scene or another note updates the time on that session. It helps compare two copies of the session.
+- **Large text notice (largeTextNoticeSettled).** A flag records that the notice was shown or was not needed. It can be present even if Large was never used.
+
+Other local and scene writes
+
+- **Community book description.** An explicit edit for a connected profile stores the pending public description (including an empty value for a clear) and a random edit ID locally on that computer. The receipt is cleared when that edit is sent or found to no longer match. Receiving settings alone does not request a change.
 - **Pulse fields.** Pulse, Purge, Flag Triplet Pulse and Insert missing fields distinguish generated entries from author text and respect remapped properties. Pulse and Purge archive fields before changing them. Flagging can replace a recognized stamp with a flag without that archive. An unrecognized older model name can leave a date behind. A conflicting analysis property can prevent a save. Restoring older settings can also cause a newer stamp to be treated as author text.
 - The crowded timeline and the hover repair change display and hit testing only.

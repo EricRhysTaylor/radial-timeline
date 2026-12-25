@@ -8,6 +8,8 @@ const MINIMAP_PAGER_RISE = 50; // The pager sits on top of a full page of rows.
 const MINIMAP_ROW_STEP = MINIMAP_TICK_SIZE + MINIMAP_ROW_GAP;
 
 export type InquiryMinimapRegion = {
+    /** Length for a short book. It grows with the text beneath it in a small pane. */
+    minLength: number;
     maxLength: number;
     maxRows: number;
 };
@@ -43,7 +45,7 @@ export function buildMinimapTickLayout(count: number, region: InquiryMinimapRegi
 
     // Widen before starting another row. Keep the axis stable when advancing pages.
     const oneRowLength = 2 * MINIMAP_TICK_INSET + Math.max(0, count - 1) * minStep;
-    const length = Math.min(maxLength, Math.max(MINIMAP_DEFAULT_LENGTH, oneRowLength));
+    const length = Math.min(maxLength, Math.max(region.minLength, oneRowLength));
     const usableLength = length - 2 * MINIMAP_TICK_INSET;
     const columnStep = columnCount > 1 ? Math.floor(usableLength / (columnCount - 1)) : 0;
     const firstCenter = (length - columnStep * (columnCount - 1)) / 2;

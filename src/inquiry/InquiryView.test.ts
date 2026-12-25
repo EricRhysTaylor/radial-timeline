@@ -287,7 +287,7 @@ describe('InquiryView payload accounting', () => {
         expect(viewSource.includes('private getLatestCacheSessionForResolvedEngine(): InquirySession | null {')).toBe(true);
         // R1 chunk 3b: countdown label shaping moved to the pure module;
         // InquiryView delegates after the session lookup.
-        expect(viewSource.includes('return formatContextCountdownLabelPure(session, Date.now(), this.paneLayout.textFloor > HUD_TEXT_SIZE);')).toBe(true);
+        expect(viewSource.includes('return formatContextCountdownLabelPure(session, Date.now(), this.paneLayout.textFloor > CACHE_COUNTDOWN_SIZE);')).toBe(true);
         const statusSource = readFileSync(resolve(process.cwd(), 'src/inquiry/engine/inquiryCacheStatus.ts'), 'utf8');
         expect(statusSource.includes("return 'Cache expired';")).toBe(true);
         expect(viewSource.includes('scope: this.state.scope')).toBe(true);

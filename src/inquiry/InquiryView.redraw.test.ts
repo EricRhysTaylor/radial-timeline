@@ -270,6 +270,64 @@ it('keeps the scenes a run sent, and reads them again when it ends', async () =>
     expect(root.find('ert-inquiry-cc-class-label')[0].content).toContain('390');
 });
 
+it('shows the scenes a run sends when a note changed just before it', async () => {
+    Object.assign(pane, { width: 420, height: 800 });
+    const { view, root, files, changeNote } = await openInquiry();
+    const question = view.getPromptOptions('setup')[0];
+    const shown: unknown[] = [];
+    Object.assign(view, {
+        startRunningAnimations: () => undefined,
+        isInquiryReadOnly: () => false,
+        isInquiryRunDisabled: () => false,
+        runner: { runWithTrace: async (sent: { corpus: { entries: unknown[] } }) => {
+            shown.push(sent.corpus.entries.length, view.corpus.scenes.length, root.find('ert-inquiry-cc-class-label')[0].content);
+            view.cancelledByTest = true;
+            return { result: answer([]), trace: { notes: [] } };
+        } },
+        shouldDiscardInquiryRunOutcome: () => view.cancelledByTest === true
+    });
+    const listed: unknown[] = [];
+    const build = view.buildCorpusCcGroups.bind(view);
+    view.buildCorpusCcGroups = () => { listed.push(view.state.activeQuestionId); return build(); };
+    files.length = 390;
+    changeNote();
+    await view.runInquiry(question, { bypassTokenGuard: true });
+    expect(shown.slice(0, 2)).toEqual([390, 390]);
+    expect(shown[2]).toContain('390');
+    // Listed for the question being asked, which can add characters, places and powers.
+    expect(listed[listed.length - 1]).toBe(question.id);
+});
+
+it('reads new source settings when the run ends, not during it', async () => {
+    Object.assign(pane, { width: 420, height: 800 });
+    const { view, root, files } = await openInquiry();
+    view.startRunningAnimations = () => undefined;
+    view.state.isRunning = true;
+    files.length = 390;
+    vi.useFakeTimers();
+    try {
+        view.onSourcesSettingsChanged();
+        await vi.advanceTimersByTimeAsync(300);
+    } finally {
+        vi.useRealTimers();
+    }
+    expect(view.corpus.scenes).toHaveLength(400);
+    expect(root.find('ert-inquiry-cc-class-label')[0].content).toContain('400');
+    view.applySession({ result: answer([]) }, 'fresh');
+    expect(view.corpus.scenes).toHaveLength(390);
+    expect(root.find('ert-inquiry-cc-class-label')[0].content).toContain('390');
+});
+
+it.each([[352, 352], [352, 520], [420, 800]])('keeps the countdown at the left end of a short book clear of the dismiss line at %i by %i', async (width, height) => {
+    Object.assign(pane, { width, height });
+    const { view, files, resize, changeNote } = await openInquiry();
+    files.length = 12;
+    changeNote();
+    resize(width + 1);
+    // The minimap spans the pane, as a longer book's does.
+    expect(view.minimap.layoutLength).toBe(view.paneLayout.minimap.maxLength);
+});
+
 it('keeps a selected scene that is deleted during a run until the run ends', async () => {
     Object.assign(pane, { width: 420, height: 800 });
     const { view, root, files, resize, changeNote } = await openInquiry();

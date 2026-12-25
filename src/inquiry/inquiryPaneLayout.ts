@@ -6,6 +6,7 @@
  * columns beside it in a wide pane and lies in rows under it in a tall one.
  */
 import {
+    CACHE_COUNTDOWN_SIZE,
     CC_BOTTOM_MARGIN,
     CC_PAGE_BASE_SIZE,
     CC_RIGHT_MARGIN,
@@ -27,6 +28,7 @@ import {
     type CorpusPackingGroup
 } from './corpus/inquiryCorpusPacking';
 import {
+    MINIMAP_DEFAULT_LENGTH,
     getMinimapColumns,
     getMinimapPagerY,
     getMinimapTopTickY,
@@ -121,6 +123,11 @@ function answerGrowth(answerWidth: number, textFloor: number): number {
     return Math.ceil(lines * PREVIEW_HERO_LINE_HEIGHT * enlarged - PREVIEW_HERO_MAX_LINES * PREVIEW_HERO_LINE_HEIGHT + footerGrowth(textFloor));
 }
 
+/** Keeps the cache countdown, at the minimap's left end, clear of the line that dismisses an answer. */
+function minimapMinLength(textFloor: number): number {
+    return MINIMAP_DEFAULT_LENGTH * Math.max(1, textFloor / CACHE_COUNTDOWN_SIZE);
+}
+
 function minimapTop(rows: number, paged: boolean): number {
     return paged ? getMinimapPagerY(rows) - PAGER_TOP_MARGIN : getMinimapTopTickY(rows) - TOP_MARGIN;
 }
@@ -157,7 +164,7 @@ function wideCandidate(
         textFloor,
         answerWidth,
         minimapY,
-        minimap: { maxLength, maxRows: WIDE_MINIMAP_ROWS },
+        minimap: { minLength: minimapMinLength(textFloor), maxLength, maxRows: WIDE_MINIMAP_ROWS },
         corpus: { arrangement: 'columns', top: COLUMNS_TOP, rows, outerEdge, sideWidth, pagerY: corpusBottom + PAGER_GAP },
         minimapPages,
         corpusPages
@@ -204,7 +211,7 @@ function tallCandidate(width: number, height: number, scale: number, content: In
             textFloor,
             answerWidth,
             minimapY,
-            minimap: { maxLength, maxRows: minimapRows },
+            minimap: { minLength: minimapMinLength(textFloor), maxLength, maxRows: minimapRows },
             corpus: {
                 arrangement: 'rows', top, rows, columns, headingY,
                 pagerY: bottom - PAGER_HEIGHT - PAGER_GAP

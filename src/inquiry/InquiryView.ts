@@ -250,6 +250,7 @@ import {
 } from './render/inquiryHudRenderer';
 import { buildInquiryContentLogContent, buildInquiryLogContent } from './render/inquiryLogBuilders';
 import {
+    CACHE_COUNTDOWN_SIZE,
     GLYPH_EMPTY_STATE_STUB,
     GLYPH_PLACEHOLDER_DEPTH,
     GLYPH_PLACEHOLDER_FLOW,
@@ -411,7 +412,6 @@ type InquirySingleRunOutcome =
 // The cache countdown sits under the left end of the minimap, clear of its 0.
 const HUD_OFFSET_X = 44;
 const HUD_OFFSET_Y = 50;
-const HUD_TEXT_SIZE = 18; // As in .ert-inquiry-engine-timer.
 const GUIDED_COUNTDOWN_MS = 8000;
 
 type CorpusEntryLists = Map<string, { entries: CorpusManifestEntry[]; resolvedRoots: string[] }>;
@@ -3425,6 +3425,9 @@ export class InquiryView extends ItemView {
         }
         this.sourcesRefreshTimer = window.setTimeout(() => {
             this.sourcesRefreshTimer = undefined;
+            this.scenesChanged = true;
+            // A run keeps the scenes it sent. The refresh that ends it reads the new sources.
+            if (this.state.isRunning) return;
             this.refreshUI({ reason: 'sources settings changed' });
         }, 250);
     }
@@ -5778,6 +5781,7 @@ export class InquiryView extends ItemView {
      * status bar icon) follows Inquiry with its tab open or closed.
      */
     private setRunning(running: boolean, outcome: AiJobOutcome = 'finished'): void {
+        if (running) this.listCorpusForRun();
         this.state.isRunning = running;
         if (!running) {
             this.endAiJob(outcome);
@@ -5790,6 +5794,11 @@ export class InquiryView extends ItemView {
             stop: () => { void this.handleRunningPreviewCancelClick(); },
             openWindow: () => { void this.plugin.getInquiryService().activateView(); }
         });
+    }
+
+    /** Lists the corpus as this run sends it. The strip keeps this list until the run ends. */
+    private listCorpusForRun(): void {
+        this.withCorpusListedOnce(() => { this.ccGroups = this.buildCorpusCcGroups(); });
     }
 
     /** Ends the run's AI activity entry. The first outcome given stands. */
@@ -5886,6 +5895,8 @@ export class InquiryView extends ItemView {
             this.notifyInteraction(t('inquiry.interaction.running'));
             return { kind: 'not-run', reason: t('inquiry.interaction.running') };
         }
+        // Start from the notes as they are now, so the drawing shows the scenes this run sends.
+        if (this.scenesChanged) this.refreshUI({ reason: 'run started' });
         if (this.state.scope === 'book' && this.corpus && !this.corpus.bookResolved) {
             this.notifyInteraction(t('inquiry.interaction.bookScopeUnresolved'));
             return { kind: 'not-run', reason: t('inquiry.interaction.bookScopeUnresolved') };
@@ -9742,7 +9753,7 @@ export class InquiryView extends ItemView {
     private buildContextCountdownLabel(): string | null {
         const session = this.getLatestCacheSessionForResolvedEngine();
         // Enlarged for a small pane, the words would run into the line that dismisses an answer.
-        return formatContextCountdownLabelPure(session, Date.now(), this.paneLayout.textFloor > HUD_TEXT_SIZE);
+        return formatContextCountdownLabelPure(session, Date.now(), this.paneLayout.textFloor > CACHE_COUNTDOWN_SIZE);
     }
 
     private clearContextWindow(): void {

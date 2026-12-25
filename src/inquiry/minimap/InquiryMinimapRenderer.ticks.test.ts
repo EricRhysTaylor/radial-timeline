@@ -36,7 +36,7 @@ function setup() {
         onTickLeave: () => calls.push('leave'),
         onPageStep: () => undefined
     };
-    const draw = () => minimap.renderTicks(items, 'book', { maxLength: 800, maxRows: 6 }, callbacks, 0);
+    const draw = () => minimap.renderTicks(items, 'book', { minLength: 800, maxLength: 800, maxRows: 6 }, callbacks, 0);
     const send = (type: string, target: unknown, relatedTarget: unknown = null) => listeners
         .filter(listener => listener.type === type)
         .forEach(listener => listener.run({ target, relatedTarget } as unknown as Event));

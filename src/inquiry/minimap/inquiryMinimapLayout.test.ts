@@ -7,7 +7,7 @@ import {
     MINIMAP_TICK_SIZE
 } from './inquiryMinimapLayout';
 
-const REGION = { maxLength: VIEWBOX_SIZE - 2 * CC_RIGHT_MARGIN, maxRows: 6 };
+const REGION = { minLength: MINIMAP_DEFAULT_LENGTH, maxLength: VIEWBOX_SIZE - 2 * CC_RIGHT_MARGIN, maxRows: 6 };
 
 describe('Inquiry desktop minimap layout', () => {
     it('keeps sparse books and empty corpora on the original width', () => {
@@ -42,7 +42,7 @@ describe('Inquiry desktop minimap layout', () => {
     });
 
     it('takes as many rows as a tall pane gives it before it turns to pages', () => {
-        const tall = buildMinimapTickLayout(300, { maxLength: 900, maxRows: 11 }, 0);
+        const tall = buildMinimapTickLayout(300, { minLength: MINIMAP_DEFAULT_LENGTH, maxLength: 900, maxRows: 11 }, 0);
         expect(tall.rowCount).toBe(11);
         expect(tall.pageCount).toBe(1);
     });

@@ -1,4 +1,4 @@
-import type { HoverMetadataField, RadialTimelineSettings } from '../types/settings';
+import type { RadialTimelineSettings } from '../types/settings';
 import {
     getBaseKeys,
     getCustomKeys,
@@ -8,29 +8,7 @@ import {
 } from '../utils/yamlTemplateNormalize';
 import { splitTemplateFields, templateFieldKey } from '../utils/templateMerge';
 import { formatYamlField, yamlKey } from '../utils/frontmatterText';
-import type {
-    ScenePropertyDefinition,
-    ScenePropertyDefinitions,
-    SerializedAdvancedSceneProperties,
-} from './types';
-
-const DEFAULT_HOVER_ICON = 'align-vertical-space-around';
-
-function buildYamlFromDefinitions(definitions: ScenePropertyDefinition[]): string {
-    const lines: string[] = [];
-    for (const definition of definitions) {
-        if (Array.isArray(definition.defaultValue)) {
-            lines.push(`${definition.key}:`);
-            for (const value of definition.defaultValue) {
-                lines.push(`  - ${value}`);
-            }
-            continue;
-        }
-        const value = definition.defaultValue ?? '';
-        lines.push(`${definition.key}: ${value}`);
-    }
-    return lines.join('\n');
-}
+import type { ScenePropertyDefinitions } from './types';
 
 export function buildScenePropertyDefinitions(
     settings: RadialTimelineSettings
@@ -65,30 +43,6 @@ export function buildScenePropertyDefinitions(
     });
 
     return { core, advanced };
-}
-
-export function serializeAdvancedSceneProperties(
-    advanced: ScenePropertyDefinition[],
-    previousHoverMetadataFields: HoverMetadataField[] = []
-): SerializedAdvancedSceneProperties {
-    const advancedTemplate = buildYamlFromDefinitions(
-        advanced.map((definition) => ({ ...definition, source: 'advanced' }))
-    );
-    const advancedKeySet = new Set(advanced.map((definition) => definition.key));
-    const preservedLegacyEntries = previousHoverMetadataFields.filter(
-        (field) => !advancedKeySet.has(field.key)
-    );
-    const advancedHoverEntries: HoverMetadataField[] = advanced.map((definition) => ({
-        key: definition.key,
-        label: definition.hoverLabel ?? definition.key,
-        icon: definition.hoverIcon ?? DEFAULT_HOVER_ICON,
-        enabled: definition.revealInHover,
-    }));
-
-    return {
-        advancedTemplate,
-        hoverMetadataFields: [...advancedHoverEntries, ...preservedLegacyEntries],
-    };
 }
 
 /** One row of the Advanced editor. `lines` is the template text it writes back. */

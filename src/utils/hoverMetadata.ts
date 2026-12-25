@@ -145,7 +145,3 @@ export function hoverMetadataRows(settings: RadialTimelineSettings, scene: Timel
         return text ? [{ field, raw, text }] : [];
     });
 }
-
-export function collectHoverMetadataText(settings: RadialTimelineSettings, scene: TimelineItem): string[] {
-    return hoverMetadataRows(settings, scene).map(row => row.text);
-}

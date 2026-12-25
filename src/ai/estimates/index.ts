@@ -6,7 +6,7 @@
 
 /**
  * Canonical AI estimate contracts — shared across every AI-facing UI
- * surface. See doctrine in `./tokenEstimate.ts` and `./costEstimate.ts`.
+ * surface. See doctrine in `./tokenEstimate.ts`.
  */
 
 export {
@@ -20,11 +20,3 @@ export {
     estimateTokensFromChars,
     DEFAULT_CHARS_PER_TOKEN
 } from './tokenEstimate';
-
-export {
-    type CostEstimate,
-    COST_ESTIMATE_DISCLOSURE,
-    formatShortUsd,
-    formatCostHeadline,
-    describeCostSource
-} from './costEstimate';

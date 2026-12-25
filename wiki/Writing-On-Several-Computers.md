@@ -43,7 +43,7 @@ If the new settings can't be loaded, you see this instead:
 
 Reload Obsidian before you change anything else.
 
-If you change settings on both computers at the same moment, Sync decides which change is kept. Writing on one computer at a time avoids this.
+If you change one setting on each computer before Sync catches up, both changes are kept. If you change the same setting on both, the change that arrives through Sync is kept. Radial Timeline first saves a copy of this computer's settings. To go back to it, choose it in **Settings → Advanced → Restore settings**. See [Backups](Backups).
 
 ## Community On Each Computer
 

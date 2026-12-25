@@ -266,6 +266,17 @@ function isReportActionSuccess(value: unknown): value is ReportActionSuccess {
     return body?.ok === true && typeof body.status === 'string';
 }
 
+let keysStoredHere = 0;
+
+/**
+ * How many connection keys this computer has stored since Obsidian started.
+ * Adding this computer to a vault again leaves the vault's settings as they
+ * are, so this is the only sign that a different key is in use.
+ */
+export function connectionKeysStoredHere(): number {
+    return keysStoredHere;
+}
+
 function connectionSecretId(): string {
     return CONNECTION_SECRET_ID;
 }
@@ -517,6 +528,7 @@ export async function confirmCommunityShareActivation(
             t('ui.communityShareClient.secretSaveFailed')
         );
     }
+    keysStoredHere++;
 
     const current = normalizeCommunityShareSettings(plugin.settings.communityShare);
     // This computer joined the vault's own connection: the vault's record

@@ -101,6 +101,11 @@ describe('Pulse lines read back as they were written', () => {
         [null, { title: 'Cause / Effect', sign: '+', comment: '' }],
         [14.5, { title: 'Self-made man', sign: '?', comment: 'Who knows? Maybe - maybe not.' }],
         [null, { title: 'Quiet ending', sign: '+', comment: '' }],
+        [null, { title: 'Cause / Effect', sign: '?', comment: '' }],
+        [13, { title: 'Pourquoi / comment ?', sign: '?', comment: '' }],
+        [null, { title: 'Qui le sait ? / Qui se tait ?', sign: '?', comment: '' }],
+        [null, { title: 'Qui le sait ? / Le silence', sign: '+', comment: '' }],
+        [null, { title: 'Le secret', sign: '?', comment: 'Pourquoi / comment le cacher ?' }],
         [2, { title: 'B', sign: '-', comment: 'A title that is a letter' }],
         [null, { title: '', sign: '-', comment: 'A finding with no title' }],
         [null, { title: '', sign: '+', comment: 'Another with no title' }]
@@ -139,6 +144,13 @@ describe('Pulse lines read back as they were written', () => {
         expect(readSavedGrade('14 Chapter B / Earlier')).toBeUndefined();
         expect(readSavedGrade('14 B + / A finding, not a grade')).toBeUndefined();
         expect(readPulseGrade({ currentSceneAnalysis: 'A quiet ending / No grade' } as TimelineItem)).toBeUndefined();
+    });
+
+    it('keeps a comment that ends in " ?", as French writes a question', () => {
+        expect(readFindingLine('Le secret / Pourquoi le cacher ?')).toEqual({ label: 'Le secret', sign: null, comment: 'Pourquoi le cacher ?' });
+        expect(readFindingLine('Le secret + / Pourquoi le cacher ?')).toEqual({ label: 'Le secret', sign: '+', comment: 'Pourquoi le cacher ?' });
+        // With no comment on the line, the question mark is the sign.
+        expect(readFindingLine('Implant mystery ?')).toEqual({ label: 'Implant mystery', sign: '?', comment: '' });
     });
 
     it('reads a minus sign typed as "−" as "-"', () => {

@@ -24,7 +24,7 @@ describe('reference occurrences across actual ring layouts', () => {
         const scenes = [source('Family', ['1952', '2040']), source('History', ['1952', '2040'])].map(item => ({ ...item, actNumber: 1 }));
         const plugin = { settings: { currentMode: 'chronologue', subplotAlignment, actCount: 1 }, openScenePaths: new Set() };
         const foregroundElements: string[] = [], referenceElements: string[] = [];
-        const scenesMarkup = renderRings({ plugin: plugin as never, scenes, actsToRender: 1, sortByWhen: true,
+        const scenesMarkup = renderRings({ plugin: plugin as never, viewMode: 'chronologue', scenes, actsToRender: 1, sortByWhen: true,
             isChronologueMode: true, forceChronological: true, masterSubplotOrder: ['Main Plot', 'Family', 'History'],
             subplotColorFor: () => '#996699',
             ringStartRadii: [200, 400, 600], ringWidths: [200, 200, 200],

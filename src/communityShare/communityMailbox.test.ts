@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('./communityShareClient', () => ({
+vi.mock('./communityShareClient', async importOriginal => ({
+    ...await importOriginal<typeof import('./communityShareClient')>(),
     fetchCommunityMailbox: vi.fn(),
     syncCommunityProjects: vi.fn(),
-    heldBookNote: vi.fn(() => null)
+    heldBookNote: vi.fn(() => null),
+    connectionKeysStoredHere: vi.fn(() => 0)
 }));
 
-import { fetchCommunityMailbox, syncCommunityProjects, type CommunityMailboxAnswer } from './communityShareClient';
+import { CommunityShareError, connectionKeysStoredHere, fetchCommunityMailbox, syncCommunityProjects, type CommunityMailboxAnswer } from './communityShareClient';
 import { buildDefaultCommunityShareSettings } from './communityShareSettings';
 import type { CommunityShareSettings } from '../types/settings';
 import {
@@ -52,8 +54,9 @@ function connectedPlugin(options: { connected?: boolean; books?: Array<{ id: str
 
 function deferred<T>() {
     let resolve!: (value: T) => void;
-    const promise = new Promise<T>(r => { resolve = r; });
-    return { promise, resolve };
+    let reject!: (error: unknown) => void;
+    const promise = new Promise<T>((r, no) => { resolve = r; reject = no; });
+    return { promise, resolve, reject };
 }
 
 describe('mailboxBadge works like the website account chip', () => {
@@ -316,15 +319,15 @@ describe('Community sync row', () => {
     });
 
     it('asks to reconnect, not to sync again, when the connection key is missing', () => {
-        const missing = share({ bookListSyncError: 'The private connection secret is missing. Reconnect Community Share.' });
-        expect(rowFor(missing)).toEqual({
+        // The message can be in any language: the row never reads it.
+        const state = { status: 'failed', error: 'Falta el secreto.', keyMissing: true } as const;
+        expect(communitySyncRow(state, NOW)).toEqual({
             text: 'Reconnect Community',
             detail: 'This computer isn’t connected to Community. Click to open settings and paste a new connection code.',
             warning: true,
             canSync: false,
             reconnect: true
         });
-        const state = communitySyncState(missing, NOW, true)!;
         expect(communitySyncTooltip(state, NOW + MIN, NOW)).toBeNull();
         expect(communitySyncNativeText(state, NOW + MIN, NOW)).toBe('Reconnect Community. This computer isn’t connected: open settings to paste a new code.');
     });
@@ -511,6 +514,118 @@ describe('Community sync row', () => {
             expect(painted).toHaveBeenCalledTimes(1);
             expect(mailbox.view().sync?.status).toBe('failed');
             mailbox.destroy();
+        });
+
+        it.each([
+            'connection_secret_missing', 'connection_secret_invalid', 'connection_secret_expired', 'computer_removed',
+        ])('asks to reconnect on a computer whose key fails with %s, whatever language the message is in', async code => {
+            const noKey = new CommunityShareError(code, 'Falta el secreto de la conexión privada.');
+            const reconnect = (mailbox: CommunityMailbox) => communitySyncRow(mailbox.view().sync!, Date.now()).reconnect;
+            fetchMock.mockReset().mockRejectedValue(noKey);
+            const plugin = connectedPlugin();
+            // Another computer's sync, carried here by Obsidian Sync, went well.
+            plugin.settings.communityShare.connection.bookListSyncedAt = new Date().toISOString();
+            const mailbox = new CommunityMailbox(plugin as never);
+            mailbox.subscribe(() => undefined);
+            await vi.waitFor(() => expect(reconnect(mailbox)).toBe(true));
+
+            // Connected again: the record is saved, and the key works.
+            fetchMock.mockReset().mockResolvedValue(EMPTY);
+            plugin.settings.communityShare.connection.connectedAt = new Date().toISOString();
+            mailbox.settingsChanged();
+            await vi.waitFor(() => expect(reconnect(mailbox)).toBeUndefined());
+
+            syncMock.mockReset().mockRejectedValue(noKey);
+            await mailbox.syncNow();
+            expect(reconnect(mailbox)).toBe(true);
+            // Any other failure is not about the key.
+            syncMock.mockReset().mockRejectedValue(new CommunityShareError('project_sync_timeout', noKey.message));
+            await mailbox.syncNow();
+            expect(reconnect(mailbox)).toBeUndefined();
+            mailbox.destroy();
+        });
+
+        describe.each([
+            ['as a new connection', (plugin: ReturnType<typeof connectedPlugin>) => { plugin.settings.communityShare.connection.connectionId = 'conn-2'; }],
+            // Adding this computer to the vault again changes nothing in the settings: only its key is new.
+            ['with a new key for the same connection', () => undefined],
+        ])('when the author reconnects %s before an earlier call ends', (_, change) => {
+            const refused = () => new CommunityShareError('connection_secret_invalid', 'The key is not valid.');
+            const row = (mailbox: CommunityMailbox) => communitySyncRow(mailbox.view().sync!, Date.now());
+            const SYNCED = { ok: true, created: 0, updated: 0, projects: [] } as never;
+            let stored = 0;
+            beforeEach(() => { stored = 0; vi.mocked(connectionKeysStoredHere).mockImplementation(() => stored); });
+            afterEach(() => { vi.mocked(connectionKeysStoredHere).mockImplementation(() => 0); });
+            function reconnect(plugin: ReturnType<typeof connectedPlugin>, mailbox: CommunityMailbox) {
+                change(plugin);
+                stored++;
+                mailbox.settingsChanged();
+            }
+            async function syncingMailbox() {
+                const plugin = connectedPlugin();
+                plugin.settings.communityShare.connection.bookListSyncedAt = new Date().toISOString();
+                const mailbox = new CommunityMailbox(plugin as never);
+                mailbox.subscribe(() => undefined);
+                await vi.waitFor(() => expect(mailbox.view().answer).toEqual(EMPTY));
+                const old = deferred<never>();
+                syncMock.mockReturnValueOnce(old.promise);
+                return { plugin, mailbox, old, syncing: mailbox.syncNow() };
+            }
+
+            it('drops a sync that fails late', async () => {
+                const { plugin, mailbox, old, syncing } = await syncingMailbox();
+                reconnect(plugin, mailbox);
+                expect(row(mailbox).canSync).toBe(true);
+                old.reject(refused());
+                await syncing;
+                expect(row(mailbox).reconnect).toBeUndefined();
+                expect(mailbox.view().sync?.status).toBe('healthy');
+                mailbox.destroy();
+            });
+
+            it('drops a sync that succeeds late, so it cannot hide that the new key is refused', async () => {
+                const { plugin, mailbox, old, syncing } = await syncingMailbox();
+                fetchMock.mockReset().mockRejectedValue(refused());
+                reconnect(plugin, mailbox);
+                await vi.waitFor(() => expect(row(mailbox).reconnect).toBe(true));
+                old.resolve(SYNCED);
+                await syncing;
+                expect(row(mailbox).reconnect).toBe(true);
+                mailbox.destroy();
+            });
+
+            it('keeps showing the new sync as under way when the earlier one ends', async () => {
+                const { plugin, mailbox, old, syncing } = await syncingMailbox();
+                reconnect(plugin, mailbox);
+                const next = deferred<never>();
+                syncMock.mockReturnValueOnce(next.promise);
+                const syncingNext = mailbox.syncNow();
+                expect(syncMock).toHaveBeenCalledTimes(2);
+                old.reject(refused());
+                await syncing;
+                expect(mailbox.view().sync).toEqual({ status: 'syncing' });
+                next.resolve(SYNCED);
+                await syncingNext;
+                expect(mailbox.view().sync?.status).toBe('healthy');
+                mailbox.destroy();
+            });
+
+            it('checks again at once, and drops a check that fails late', async () => {
+                const old = deferred<CommunityMailboxAnswer>();
+                fetchMock.mockReset().mockReturnValueOnce(old.promise).mockResolvedValue(EMPTY);
+                const plugin = connectedPlugin();
+                plugin.settings.communityShare.connection.bookListSyncedAt = new Date().toISOString();
+                const mailbox = new CommunityMailbox(plugin as never);
+                mailbox.subscribe(() => undefined);
+                reconnect(plugin, mailbox);
+                await vi.waitFor(() => expect(mailbox.view().answer).toEqual(EMPTY));
+                old.reject(refused());
+                await old.promise.catch(() => undefined);
+                await Promise.resolve();
+                expect(row(mailbox).reconnect).toBeUndefined();
+                expect(mailbox.view().error).toBeNull();
+                mailbox.destroy();
+            });
         });
 
         it('leaves the row out with no books, and repaints with it when the first book arrives', () => {

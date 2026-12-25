@@ -8,6 +8,8 @@ export type StageColorMap = Record<string, string> & { Zero: string };
 
 type GossamerOverlayOptions = {
     plugin: PluginRendererFacade;
+    /** The mode of the timeline being drawn. */
+    viewMode: string;
     scenes: TimelineItem[];
     innerRadius: number;
     actualOuterRadius: number;
@@ -18,6 +20,7 @@ type GossamerOverlayOptions = {
 
 export function renderGossamerOverlay({
     plugin,
+    viewMode,
     scenes,
     innerRadius,
     actualOuterRadius,
@@ -25,15 +28,7 @@ export function renderGossamerOverlay({
     numRings,
     doc
 }: GossamerOverlayOptions): string {
-    if (numRings <= 0) {
-        return '';
-    }
-
-    // Detect whether any timeline view is in Gossamer mode
-    const views = plugin.app.workspace.getLeavesOfType('radial-timeline');
-    const isGossamerMode = views.some(leaf => leaf.view?.currentMode === 'gossamer');
-
-    if (!isGossamerMode) {
+    if (numRings <= 0 || viewMode !== 'gossamer') {
         return '';
     }
 

@@ -8,7 +8,7 @@ import {
 } from '../../utils/sceneHelpers';
 import { makeSceneId } from '../../utils/numberSquareHelpers';
 import { buildOuterRingSequence } from '../utils/OuterRingSequence';
-import { shouldRenderStoryBeats, shouldShowAllScenesInOuterRing, usesSequenceAlignment } from '../modules/ModeRenderingHelpers';
+import { modeHasAllScenesOuterRing, shouldRenderStoryBeats, usesSequenceAlignment } from '../modules/ModeRenderingHelpers';
 import type { PositionInfo } from '../utils/SceneLayout';
 import {
     collectOuterRingNumberSquares,
@@ -28,6 +28,8 @@ export type NumberSquareVisualResolver = (scene: TimelineItem) => { subplotColor
 
 export interface NumberSquareRenderContext {
     plugin: PluginRendererFacade;
+    /** The mode of the timeline being drawn. */
+    viewMode: string;
     compressedTime?: boolean;
     sizes?: ReturnType<typeof timelineTextSizes>;
     scenes: TimelineItem[];
@@ -44,6 +46,7 @@ export interface NumberSquareRenderContext {
 export function renderNumberSquares(ctx: NumberSquareRenderContext): string {
     const {
         plugin,
+        viewMode,
         scenes,
         scenesByActAndSubplot,
         masterSubplotOrder,
@@ -60,12 +63,12 @@ export function renderNumberSquares(ctx: NumberSquareRenderContext): string {
     const NUM_RINGS = masterSubplotOrder.length;
     const totalSegments = getTimelineSegmentCount(plugin.settings);
 
-    if (shouldShowAllScenesInOuterRing(plugin)) {
+    if (modeHasAllScenesOuterRing(viewMode)) {
         // In outer-ring-narrative mode, draw number squares for ALL rings
 
         // Sequence alignment: subplot squares follow their arcs to the outer
         // ring, so collect every segment's angles as the outer pass builds them.
-        const isSequenceAlignment = usesSequenceAlignment(plugin);
+        const isSequenceAlignment = usesSequenceAlignment(viewMode, plugin);
         const outerPositionByKey = new Map<string, PositionInfo>();
 
         // First, draw squares for the outer ring (all scenes combined)
@@ -74,8 +77,8 @@ export function renderNumberSquares(ctx: NumberSquareRenderContext): string {
         const outerROuter = innerROuter + ringWidths[ringOuter];
 
         // Determine number of acts to iterate based on sorting method
-        const isChronologueMode = (plugin.settings.currentMode || 'narrative') === 'chronologue';
-        const sortByWhen = usesWhenOrdering(plugin.settings);
+        const isChronologueMode = viewMode === 'chronologue';
+        const sortByWhen = usesWhenOrdering(viewMode, plugin.settings);
         const actsToRender = sortByWhen ? 1 : totalSegments;
 
         for (let act = 0; act < actsToRender; act++) {
@@ -100,7 +103,7 @@ export function renderNumberSquares(ctx: NumberSquareRenderContext): string {
                 sortByWhen,
                 forceChronological: isChronologueMode,
                 compressedTime: ctx.compressedTime,
-                includeBeats: !isChronologueMode && shouldRenderStoryBeats(plugin),
+                includeBeats: !isChronologueMode && shouldRenderStoryBeats(viewMode, plugin),
                 masterSubplotOrder,
                 dominantSubplots: plugin.settings.dominantSubplots,
                 innerR: innerROuter,
@@ -123,6 +126,7 @@ export function renderNumberSquares(ctx: NumberSquareRenderContext): string {
             // Draw squares for non-Plot scenes that have a number
             specs.push(...collectOuterRingNumberSquares({
                 plugin,
+                viewMode,
                 act,
                 ringOuter,
                 ringInner: innerROuter,
@@ -139,6 +143,7 @@ export function renderNumberSquares(ctx: NumberSquareRenderContext): string {
         // subplot, whose ring is the all-scenes ring squared above)
         specs.push(...collectInnerRingsNumberSquaresAllScenes({
             plugin,
+            viewMode,
             NUM_RINGS,
             masterSubplotOrder,
             ringStartRadii,
@@ -153,6 +158,7 @@ export function renderNumberSquares(ctx: NumberSquareRenderContext): string {
     } else {
         specs.push(...collectNumberSquaresStandard({
             plugin,
+            viewMode,
             NUM_RINGS,
             masterSubplotOrder,
             ringStartRadii,
@@ -169,7 +175,7 @@ export function renderNumberSquares(ctx: NumberSquareRenderContext): string {
     // Reserve the title band in both orientations, including flipped titles.
     const clearance = sceneTitleInset(sizes.title) + sizes.title * 0.8;
     return renderNumberSquareSpecs(specs, clearance, sceneNumbersMap, sizes.labelScale, {
-        allScenesOuterRing: shouldShowAllScenesInOuterRing(plugin),
-        segments: usesWhenOrdering(plugin.settings) ? 1 : totalSegments
+        allScenesOuterRing: modeHasAllScenesOuterRing(viewMode),
+        segments: usesWhenOrdering(viewMode, plugin.settings) ? 1 : totalSegments
     });
 }

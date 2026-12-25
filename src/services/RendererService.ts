@@ -66,7 +66,7 @@ export class RendererService {
         return plugin as unknown as PluginRendererFacade;
     }
 
-    public renderTimeline(scenes: TimelineItem[], mode: { doc: Document; runtime: boolean; alien: boolean; compressedTime?: boolean; fontPx?: number }): RenderResult {
+    public renderTimeline(scenes: TimelineItem[], mode: { doc: Document; viewMode: string; runtime: boolean; alien: boolean; compressedTime?: boolean; fontPx?: number }): RenderResult {
         const pluginFacade = RendererService.asFacade(this.plugin);
 
         // Check if APR needs refresh (stale check)
@@ -80,6 +80,7 @@ export class RendererService {
         
         return buildTimelineSVG(pluginFacade, scenes, {
             doc: mode.doc,
+            viewMode: mode.viewMode,
             aprNeedsRefresh,
             fontPx: mode.fontPx,
             runtimeModeActive: mode.runtime,
@@ -96,10 +97,10 @@ export class RendererService {
     /**
      * Update scene fills for visual-only YAML changes (DOM update)
      */
-    updateSceneFillsDOM(container: HTMLElement, plugin: RadialTimelinePlugin, scenes: TimelineItem[]): boolean {
+    updateSceneFillsDOM(container: HTMLElement, plugin: RadialTimelinePlugin, scenes: TimelineItem[], viewMode: string): boolean {
         const svg = container.querySelector<SVGSVGElement>('.radial-timeline-svg');
         if (!svg) return false;
-        return updateSceneFills(svg, RendererService.asFacade(plugin), scenes);
+        return updateSceneFills(svg, RendererService.asFacade(plugin), scenes, viewMode);
     }
 
     /**

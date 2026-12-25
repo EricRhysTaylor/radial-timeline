@@ -21,6 +21,14 @@ describe('scene intake template', () => {
     const templates = { base: 'Class: Scene\nAct: {{Act}}\nWhen: {{When}}\nSynopsis:\nTotal Time:', advanced: 'Place:\nCustom Mood: hopeful' };
     const source = '---\r\nClass: Scene\r\nAct: 3 # keep\r\nSynopsis: Original # retain\r\nUnrelated: yes\r\n---\r\n\r\nOriginal prose.\r\n';
 
+    it('leaves out only the field whose mapped name the note already uses for the author\'s words', () => {
+        const mapped = { ...DEFAULT_SETTINGS, enableCustomMetadataMapping: true, frontmatterMappings: { 'Review Note': 'Pulse Update' } };
+        const result = addSceneIntakeTemplate('---\nReview Note: Sam read it\n---\nBody', mapped);
+        expect(result.match(/^Review Note:/gm)).toHaveLength(1);
+        expect(result).toContain('Review Note: Sam read it\n');
+        expect(result).toMatch(/^Status:/m);
+    });
+
     it('takes a note with the author\'s words under an old update name beside Pulse Update', () => {
         const source = '---\nReview Update: Sam read it\nPulse Update: Yes\n---\nBody';
         expect(addSceneIntakeTemplate(source, DEFAULT_SETTINGS)).toContain('Review Update: Sam read it\n');

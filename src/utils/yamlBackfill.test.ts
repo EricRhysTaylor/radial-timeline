@@ -262,6 +262,20 @@ describe('backfill keeps the author\'s YAML', () => {
         expect(result.failed).toBe(0);
     });
 
+    it('leaves out only the field whose mapped name the note already uses for the author\'s words', async () => {
+        const { content, result } = await run('---\nClass: Scene\nReview Note: Sam read it\n---\nBody', {
+            fieldsToInsert: { 'Pulse Update': '', Act: '' }, mappings: { 'Review Note': 'Pulse Update' },
+        });
+        expect(content).toBe('---\nClass: Scene\nReview Note: Sam read it\nAct:\n---\nBody');
+        expect(result).toMatchObject({ updated: 1, failed: 0 });
+    });
+
+    it('does not rename an older name onto one the note already has', async () => {
+        const { content, result } = await run('---\nClass: Scene\nSynopsis Update: Yes\nSummary Update: No\n---\nBody', { fieldsToInsert: { 'Summary Update': '', Act: '' } });
+        expect(content).toBe('---\nClass: Scene\nSynopsis Update: Yes\nSummary Update: No\nAct:\n---\nBody');
+        expect(result.failed).toBe(0);
+    });
+
     it('fails on a broken note and leaves it alone', async () => {
         const source = '---\nClass: [\n---\nBody';
         const { content, result } = await run(source, { fieldsToInsert: { Act: '' } });

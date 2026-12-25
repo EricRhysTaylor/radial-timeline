@@ -2,6 +2,7 @@ import { getFrontMatterInfo, parseYaml, TFile, TFolder } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { buildSceneRefIndex } from '../ai/references/sceneRefNormalizer';
 import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
+import { isPulseStamp } from '../utils/pulseUpdate';
 import { isPathInExplicitFolderScope, rebaseVaultPath } from '../utils/pathScope';
 import { isSceneClassFrontmatter, readSceneId } from '../utils/sceneIds';
 import { systemFolderPath } from '../utils/systemFolder';
@@ -111,7 +112,7 @@ export class PulsePassageStore {
         return digest(text);
     }
 
-    async recordRun(triplet: Triplet<SceneData>, lines: PulseLines, stamp: string) {
+    async recordRun(triplet: Triplet<SceneData>, lines: PulseLines, stamp: unknown) {
         const path = triplet.current.file.path;
         this.unavailable.add(path);
         const source = (scene: SceneData) => identity(scene.file, scene.frontmatter);
@@ -302,7 +303,9 @@ export class PulsePassageStore {
             }
             if (live.length) liveLinks[finding.key] = live;
         }
-        const analysisModel = [getPulseUpdateFlag(fields), fields['Pulse Last Updated'], fields['Beats Last Updated']]
+        const update = getPulseUpdateFlag(fields);
+        // "Read by Sam" is the author's, not a model's name.
+        const analysisModel = [isPulseStamp(update) ? update : undefined, fields['Pulse Last Updated'], fields['Beats Last Updated']]
             .map(stamp => typeof stamp === 'string' ? stamp.match(/\sby\s+(.+)$/i)?.[1].trim() : undefined)
             .find(Boolean);
         return { record, files, findings, analysisModel, version, liveLinks };

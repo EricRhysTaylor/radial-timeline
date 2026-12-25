@@ -1,8 +1,9 @@
 import type { Vault, TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { snapshotFrontmatterFields } from '../utils/logVaultOps';
-import { recordPulseUpdated } from './data';
-import { isPulseUpdateKey, pulseStamp, pulseUpdateKeyOf, pulseUpdateKeysIn } from '../utils/pulseUpdate';
+import { getPulseUpdateFlag, recordPulseUpdated } from './data';
+import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
+import { isPulseUpdateKey, pulseStamp, pulseUpdateHoldsWords, pulseUpdateKeyOf, pulseUpdateKeysIn } from '../utils/pulseUpdate';
 import type { Triplet } from './TripletBuilder';
 import type { SceneData, PulseLines } from './types';
 
@@ -46,7 +47,8 @@ export async function updateSceneAnalysis(
     });
 
     const now = new Date();
-    let stamp = '';
+    /** What Pulse Update holds after the write: the stamp, or the author's words. */
+    let savedUpdate: unknown;
     await plugin.app.fileManager.processFrontMatter(file, (fm) => {
       assertSourcesCurrent?.();
       const fmObj = fm as Record<string, unknown>;
@@ -55,9 +57,6 @@ export async function updateSceneAnalysis(
       delete fmObj['nextSceneAnalysis'];
       clearPulseReviewWarning(fmObj);
 
-      // Use single-field pattern: replace flag with timestamp (cleaner than two fields)
-      stamp = pulseStamp(now, attribution);
-
       // Remove old separate "Pulse Last Updated" field if it exists (legacy cleanup)
       delete fmObj['Pulse Last Updated'];
 
@@ -65,13 +64,17 @@ export async function updateSceneAnalysis(
       // matching any case/spacing variant and clearing secondary legacy alias flags.
       // A property with a similar name that holds the author's words is theirs: it stays,
       // and the stamp goes in Pulse Update.
-      const matchingKeys = pulseUpdateKeysIn(fmObj);
-      const flagKeys = matchingKeys.filter(key => isPulseUpdateKey(fmObj, key));
-      const targetKey = flagKeys.length < matchingKeys.length ? 'Pulse Update' : pulseUpdateKeyOf(fmObj) ?? 'Pulse Update';
-      fmObj[targetKey] = stamp;
-      for (const extraKey of flagKeys) {
-        if (extraKey !== targetKey) delete fmObj[extraKey];
+      // When Pulse Update itself holds the author's words, there is nowhere for the stamp: it is left out.
+      if (!pulseUpdateHoldsWords(fmObj)) {
+        const matchingKeys = pulseUpdateKeysIn(fmObj);
+        const flagKeys = matchingKeys.filter(key => isPulseUpdateKey(fmObj, key));
+        const targetKey = flagKeys.length < matchingKeys.length ? 'Pulse Update' : pulseUpdateKeyOf(fmObj) ?? 'Pulse Update';
+        fmObj[targetKey] = pulseStamp(now, attribution);
+        for (const extraKey of flagKeys) {
+          if (extraKey !== targetKey) delete fmObj[extraKey];
+        }
       }
+      savedUpdate = getPulseUpdateFlag(normalizeFrontmatterKeys(fmObj, getActiveFrontmatterMappings(plugin.settings)));
 
       if (lines.previousSceneAnalysis.length) fmObj['previousSceneAnalysis'] = lines.previousSceneAnalysis;
       if (lines.currentSceneAnalysis.length) fmObj['currentSceneAnalysis'] = lines.currentSceneAnalysis;
@@ -82,7 +85,7 @@ export async function updateSceneAnalysis(
     // This metadata is optional. A failed sidecar must never turn a saved Pulse into a failed run.
     if (triplet) {
       try {
-        await plugin.pulsePassages.recordRun(triplet, lines, stamp);
+        await plugin.pulsePassages.recordRun(triplet, lines, savedUpdate);
       } catch {
         console.warn('[Pulse] Could not record passage sources.');
       }

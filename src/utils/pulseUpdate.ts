@@ -118,7 +118,16 @@ export function isPulseStamp(value: unknown): boolean {
 /** Whether a Pulse Update value is a flag or a stamp (or empty), so replacing it loses none of the author's words. */
 export function isPulseFlagOrStamp(value: unknown): boolean {
     if (value === null || value === undefined || typeof value === 'boolean' || value === 0 || value === 1) return true;
+    if (Array.isArray(value)) return value.length === 0;
     return typeof value === 'string' && (/^\s*(yes|no|true|false|0|1)?\s*$/i.test(value) || isPulseStamp(value));
+}
+
+/**
+ * Whether the note's Pulse Update itself, in any letter case, holds the
+ * author's words. Then no run writes there: it saves its lines and leaves no stamp.
+ */
+export function pulseUpdateHoldsWords(fm: Record<string, unknown>): boolean {
+    return Object.keys(fm).some(key => key.toLowerCase() === 'pulse update' && !isPulseFlagOrStamp(fm[key]));
 }
 
 /** Whether this property, known by its name to be one of Pulse Update's, is the plugin's and not the author's words. */

@@ -115,7 +115,8 @@ export function normalizeDefault(value: FieldEntryValue | undefined | null): str
 /**
  * The audit does not accept the old names of these keys, so insert renames
  * them. Of several old Pulse Update names, only the one that is read as Pulse
- * Update; one that holds the author's words is never renamed.
+ * Update; one that holds the author's words is never renamed. Nor is any, when
+ * the note already has the current name.
  */
 const RENAMED_WHEN_REQUESTED = ['Pulse Update', 'Summary Update'];
 
@@ -124,11 +125,12 @@ function deprecatedKeyEdits(text: FrontmatterText, requested: string[]): TextEdi
     const values = frontmatterValues(text);
     const names = canonicalNamesIn(values);
     const pulseKey = pulseUpdateKeyOf(values);
+    const taken = new Set(text.fields.map(field => field.key.toLowerCase()));
     return text.fields.flatMap(field => {
         const canonical = names.get(field.key) ?? field.key;
         if (canonical === 'Pulse Update' && field.key !== pulseKey) return [];
         const deprecated = RENAMED_WHEN_REQUESTED.includes(canonical) && requested.includes(canonical)
-            && compact(field.key) !== compact(canonical);
+            && compact(field.key) !== compact(canonical) && !taken.has(canonical.toLowerCase());
         return deprecated ? [{ start: field.keyStart, end: field.keyEnd, text: canonical }] : [];
     });
 }

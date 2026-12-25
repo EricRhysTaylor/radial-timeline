@@ -16,7 +16,7 @@ function fixture() {
         return file;
     }
     const lines = pulseLinesFrom({ currentSceneAnalysis: ['2 A / Keep it.', 'A pin + / Notice it.'], nextSceneAnalysis: '9 Change - / Mismatch.' });
-    const stamp = 'Yesterday by Test';
+    const stamp = 'Dec 12, 2026, 9:00 AM by Claude Opus 5.6 API';
     const current = add('Book/2.md', '---\nClass: Scene\nID: scn_a0000001\nPulse Update: ' + stamp +
         '\ncurrentSceneAnalysis: ' + JSON.stringify(lines.currentSceneAnalysis) + '\nnextSceneAnalysis: ' +
         JSON.stringify(lines.nextSceneAnalysis) + '\n---\nHis pin caught the light.');
@@ -44,7 +44,7 @@ function fixture() {
     } as unknown as RadialTimelinePlugin;
     const store = plugin.pulsePassages = new PulsePassageStore(plugin);
     const read = (full = true) => store.load(current, lines, full);
-    const run = () => store.recordRun(triplet, lines, stamp);
+    const run = (update: unknown = stamp) => store.recordRun(triplet, lines, update);
     const link = async () => {
         const plan = await store.prepare(await read());
         const answers = { F1: 'NONE', F2: 'N1', F2b: 'NONE' };
@@ -61,7 +61,7 @@ describe('Pulse passage sidecars', () => {
         const { saved, skipped } = await f.store.scanBook(() => true);
         expect(skipped).toBe(0);
         expect(saved).toHaveLength(1);
-        expect(saved[0].analysisModel).toBe('Test');
+        expect(saved[0].analysisModel).toBe('Claude Opus 5.6 API');
         expect(saved[0].findings.map(point => point.scene)).toEqual(['current']);
         expect((await f.store.scanBook(() => false)).saved).toHaveLength(0);
         expect(f.json()).toHaveLength(0);
@@ -72,7 +72,15 @@ describe('Pulse passage sidecars', () => {
         await f.run();
         const saved = await f.read();
         expect(saved.files.next).toBe(f.next);
-        expect(saved.analysisModel).toBe('Test');
+        expect(saved.analysisModel).toBe('Claude Opus 5.6 API');
+    });
+    it('verifies a run saved while Pulse Update holds the author\'s words, and never takes them for a model', async () => {
+        const f = fixture();
+        f.raw.set(f.current, f.raw.get(f.current)!.replace(/Pulse Update: .*/, 'Pulse Update: Read by Sam'));
+        await f.run('Read by Sam');
+        const saved = await f.read();
+        expect(saved.files.next).toBe(f.next);
+        expect(saved.analysisModel).toBeUndefined();
     });
     it('persists the linking model separately without modifying the old Pulse', async () => {
         const f = fixture();
@@ -82,7 +90,7 @@ describe('Pulse passage sidecars', () => {
         expect(await plan.commit(links, () => true, 'gpt-6-luna')).toBe(true);
         const saved = await f.read();
         expect(saved.record.links[saved.findings[0].key][0].linker).toBe('gpt-6-luna');
-        expect(saved.analysisModel).toBe('Test');
+        expect(saved.analysisModel).toBe('Claude Opus 5.6 API');
         expect(f.raw.get(f.current)).toBe(raw);
     });
     it('limits an old Pulse or a hidden triplet to current prose and findings', async () => {
@@ -140,7 +148,7 @@ describe('Pulse passage sidecars', () => {
         f.raw.set(f.next, text);
         await f.run();
         expect(await plan.commit({}, () => true)).toBe(false);
-        f.raw.set(f.current, f.raw.get(f.current)!.replace('Yesterday', 'Today'));
+        f.raw.set(f.current, f.raw.get(f.current)!.replace('Dec 12', 'Dec 13'));
         expect((await f.read()).files.next).toBeUndefined();
     });
     it('does not use a duplicate ID or a replacement at the same path', async () => {
@@ -184,7 +192,7 @@ describe('Pulse passage sidecars', () => {
             currentSceneAnalysis: ['2 A / Keep it.', 'Continuity - / Compare pin and module.', 'Pin + / Notice it.'],
             nextSceneAnalysis: '9 Change - / Mismatch.'
         });
-        const stamp = 'Yesterday by Test';
+        const stamp = 'Dec 12, 2026, 9:00 AM by Claude Opus 5.6 API';
         const setCurrent = (body: string) => f.raw.set(f.current, '---\nClass: Scene\nID: scn_a0000001\nPulse Update: ' + stamp +
             '\ncurrentSceneAnalysis: ' + JSON.stringify(compareLines.currentSceneAnalysis) + '\nnextSceneAnalysis: ' +
             JSON.stringify(compareLines.nextSceneAnalysis) + '\n---\n' + body);

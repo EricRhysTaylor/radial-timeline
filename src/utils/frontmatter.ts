@@ -213,6 +213,10 @@ const NEVER_MISSING_TEMPLATE_KEYS = new Set(['time zone']);
  * Template keys (other than Class) that the note does not have. A key counts as
  * present under any letter case, built-in alias, or custom name the author
  * mapped to it, so nothing ever adds a duplicate of a property the author has.
+ *
+ * It also counts as present when the note already uses the name it would be
+ * added under, for something else: a property mapped to Pulse Update that holds
+ * the author's words. That one field is left out, and the rest can go in.
  */
 export function findMissingTemplateKeys(
   templateKeys: string[],
@@ -224,7 +228,8 @@ export function findMissingTemplateKeys(
     for (const key of Object.keys(frontmatter)) present.add(key.toLowerCase());
     for (const key of Object.keys(normalizeFrontmatterKeys(frontmatter, mappings))) present.add(key.toLowerCase());
   }
-  return templateKeys.filter(key => key.toLowerCase() !== 'class' && !NEVER_MISSING_TEMPLATE_KEYS.has(key.toLowerCase()) && !present.has(key.toLowerCase()));
+  return templateKeys.filter(key => key.toLowerCase() !== 'class' && !NEVER_MISSING_TEMPLATE_KEYS.has(key.toLowerCase())
+    && !present.has(key.toLowerCase()) && !present.has(authorKeyFromMappings(key, mappings).toLowerCase()));
 }
 
 /**

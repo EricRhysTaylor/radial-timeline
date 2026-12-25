@@ -9,6 +9,7 @@ import {
 } from './data';
 import { isPulseStamp, pulseStamp } from '../utils/pulseUpdate';
 import { normalizeFrontmatterKeys } from '../utils/frontmatter';
+import { normalizeBooleanValue } from '../utils/sceneHelpers';
 import { updateSceneAnalysis } from './FileUpdater';
 import { purgePulseFields } from './Maintenance';
 
@@ -74,6 +75,29 @@ describe('saving a Pulse', () => {
         expect(frontmatter['Review Update']).toBe('Sam read it, fix the ending');
         expect(isPulseStamp(frontmatter['Pulse Update'])).toBe(true);
         expect(frontmatter).not.toHaveProperty('Beats Update');
+    });
+
+    it.each([
+        ['Pulse Update', { 'Pulse Update': 'Redo by Friday' }],
+        ['pulse update', { 'pulse update': 'Redo by Friday' }],
+        ['Pulse Update', { 'Pulse Update': 'Redo by Friday', 'Beats Update': 'Yes' }],
+        ['Pulse Update', { 'Pulse Update': ['Sam', 'Ana'] }],
+    ])('leaves the author\'s words in %s itself: the lines are saved, with no stamp', async (_key, before) => {
+        const frontmatter: Record<string, unknown> = { ...before };
+        const { plugin, file } = setup(frontmatter);
+        const recordRun = vi.fn(async (..._args: unknown[]) => undefined);
+        Object.assign(plugin, { pulsePassages: { recordRun } });
+        expect(await updateSceneAnalysis({} as Vault, file, lines, plugin, 'Claude Opus 5.6 API', undefined, {} as never)).toBe(true);
+        expect(frontmatter).toEqual({ ...before, previousSceneAnalysis: lines.previousSceneAnalysis, currentSceneAnalysis: lines.currentSceneAnalysis });
+        // The passage links are checked against what the note says.
+        expect(recordRun.mock.calls[0][2]).toEqual(getPulseUpdateFlag(normalizeFrontmatterKeys(frontmatter)));
+        // It has Pulse and is not flagged, so neither kind of run picks it again.
+        expect(hasBeenProcessedForBeats(frontmatter)).toBe(true);
+        expect(normalizeBooleanValue(getPulseUpdateFlag(normalizeFrontmatterKeys(frontmatter)))).toBe(false);
+        expect(plugin.settings.aiUpdateTimestamps?.[file.path]?.pulseUpdated).toBeTruthy();
+        // Purge takes the lines and leaves the words.
+        purgePulseFields(frontmatter);
+        expect(frontmatter).toEqual(before);
     });
 
     it('keeps the author\'s words beside an existing Pulse Update', async () => {

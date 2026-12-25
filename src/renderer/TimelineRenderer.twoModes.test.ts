@@ -9,6 +9,7 @@ vi.mock('./utils/FontMetricsCache', () => ({ estimateBeatLabelWidth: (title: str
 import { DEFAULT_SETTINGS } from '../settings/defaults';
 import type { TimelineItem } from '../types';
 import type { PluginRendererFacade } from '../utils/sceneHelpers';
+import { ownWheelIds } from '../utils/svgDom';
 import { createTimelineSVG } from './TimelineRenderer';
 
 const MODES = ['narrative', 'progress', 'chronologue', 'gossamer'];
@@ -84,6 +85,22 @@ describe('what the other mode used to take from a timeline', () => {
     it('leaves the Gossamer lines to the Gossamer timeline', () => {
         expect(draw('gossamer', 'narrative', {})).toContain('rt-gossamer-layer');
         expect(draw('narrative', 'gossamer', {})).not.toContain('rt-gossamer-layer');
+    });
+    it.each(['narrative', 'progress', 'chronologue', 'gossamer'])('gives %s its own text curves and scene shapes when another timeline is open', mode => {
+        const drawn = draw(mode, mode, { showCharacterLanes: true });
+        const wheels = [ownWheelIds(drawn), ownWheelIds(drawn)];
+        const ids = wheels.map(wheel => Array.from(wheel.matchAll(/\sid="([^"]+)"/g), match => match[1]));
+        for (const [i, wheel] of wheels.entries()) {
+            const shapes = Array.from(wheel.matchAll(/<textPath[^>]*?href="#([^"]+)"|<use href="#(scene-[^"]+)"|clip-path="url\(#([^)]+)\)"/g), m => m[1] ?? m[2] ?? m[3]);
+            expect(shapes.length).toBeGreaterThan(20);
+            // Every one is drawn in this wheel, and the other wheel has nothing by that name.
+            expect(shapes.filter(id => !ids[i].includes(id) || ids[1 - i].includes(id))).toEqual([]);
+            // Badges and title copies still name a scene of this wheel, and nothing but the names changed.
+            expect(Array.from(wheel.matchAll(/data-scene-id="([^"]+)"/g), m => m[1]).filter(id => !ids[i].includes(id))).toEqual(
+                Array.from(drawn.matchAll(/data-scene-id="([^"]+)"/g), m => m[1]).filter(id => !drawn.includes(` id="${id}"`)));
+            expect(wheel.replace(/-wheel\d+/g, '')).toBe(drawn);
+        }
+        expect(wheels[0]).toContain('id="linearColors1"');
     });
     it.each(['narrative', 'progress', 'chronologue'])('leaves the beat positions Gossamer updates its lines from alone when %s draws', mode => {
         const plugin = open('gossamer', mode, { showCharacterLanes: true });

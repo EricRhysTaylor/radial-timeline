@@ -29,7 +29,7 @@ import RadialTimelinePlugin from '../main';
 import { t, tCount } from '../i18n';
 import { hasDesktopFeatures } from '../platform/nodeModules';
 import type { SubplotAlignment, TimelineItem } from '../types';
-import { renderSvgFromString } from '../utils/svgDom';
+import { ownWheelIds, renderSvgFromString } from '../utils/svgDom';
 import { openOrRevealFileByPath } from '../utils/fileUtils';
 import { setupModeToggleController, setupVersionIndicatorController, setupTooltips, setupSubplotKeyController, setupBeatNameKeyController, setupTitleBarFit } from './interactions';
 import { setupPlaceholderRingCreation } from './interactions/PlaceholderRingController';
@@ -3644,7 +3644,7 @@ export class RadialTimelineView extends ItemView {
             }
             
             // Render directly into the container
-            const svgElement = renderSvgFromString(svgString, timelineContainer);
+            const svgElement = renderSvgFromString(ownWheelIds(svgString), timelineContainer);
             // Markup that does not parse draws nothing: say so instead of a blank view.
             if (!svgElement) throw new Error('The timeline SVG is not well-formed, so nothing could be drawn.');
 

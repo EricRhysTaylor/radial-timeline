@@ -48,7 +48,7 @@ describe('Timeline number colors', () => {
     ])('restores hovered and locked scenes in %s=%s', (attr, value) => {
         const svg = { ...cascadeNode('svg', 'radial-timeline-svg'), attributes: { [attr]: value } };
         for (const state of ['rt-shift-hover', 'rt-shift-locked']) {
-            const group = { ...cascadeNode('g', 'rt-scene-group', state), attributes: { 'data-item-type': 'Scene' } };
+            const group = { ...cascadeNode('g', 'rt-scene-group', state), attributes: { 'data-item-type': 'Scene', 'data-ert-detail': 'overview' } };
             expect(cascade([svg, group], ['opacity', 'transition']).won)
                 .toEqual({ opacity: '1', transition: 'none' });
         }
@@ -135,11 +135,35 @@ describe('SVG indicators and scene overlays', () => {
         const svg = wheel({ [attr]: value });
         expect(cascade([svg], ['--rt-comparison-highlight']).won['--rt-comparison-highlight']).toBe(highlight);
         for (const state of ['rt-shift-hover', 'rt-shift-locked']) {
-            const group = { ...cascadeNode('g', 'rt-scene-group', state), attributes: { 'data-item-type': 'Scene' } };
+            const group = { ...cascadeNode('g', 'rt-scene-group', state), attributes: { 'data-item-type': 'Scene', 'data-ert-detail': 'overview' } };
             const path = cascadeNode('path', 'rt-scene-path');
             if (state === 'rt-shift-locked') path.classes.push(state);
             expect(cascade([container, svg, group, path], ['fill', 'stroke', 'stroke-width']).won)
                 .toEqual({ fill: 'var(--rt-comparison-highlight)', stroke: 'var(--rt-comparison-highlight)', 'stroke-width': '2px' });
+        }
+    });
+
+    it('clears the overview number rail and its offset together for references and Timetable', () => {
+        for (const state of ['rest', 'reference', 'lens', 'coloring']) {
+            const svg = wheel({ 'data-ert-density': 'overview', 'data-mode': 'chronologue', 'data-search-active': 'false' });
+            if (state === 'reference') svg.classes.push('ert-has-reference-selection');
+            if (state === 'lens' || state === 'coloring') svg.attributes['data-timetable-overlay'] = state;
+            const rail = cascadeNode('path', 'ert-density-rail');
+            const badge = { ...cascadeNode('g', 'ert-quiet-number'), attributes: { 'data-outer-ring': 'true' } };
+            expect(cascade([container, svg, rail], ['display']).won.display === 'none').toBe(state !== 'rest');
+            expect(Boolean(cascade([container, svg, badge], ['translate']).won.translate)).toBe(state === 'rest');
+        }
+    });
+
+    it('distinguishes both time reference endpoints on an overview wheel', () => {
+        const svg = wheel({ 'data-mode': 'chronologue' });
+        svg.classes.push('ert-has-reference-selection');
+        for (const [endpoint, stroke, width] of [['source', 'var(--text-normal)', '2.5px'], ['destination', 'var(--text-muted)', '1.5px']]) {
+            const group = { ...cascadeNode('g', 'rt-scene-group', `ert-reference-${endpoint}-scene`),
+                attributes: { 'data-item-type': 'Scene', 'data-ert-detail': 'overview' } };
+            const path = cascadeNode('path', 'rt-scene-path');
+            expect(cascade([container, svg, group, path], ['stroke', 'stroke-width']).won)
+                .toEqual({ stroke, 'stroke-width': width });
         }
     });
 
@@ -168,6 +192,19 @@ describe('SVG indicators and scene overlays', () => {
             expect(cascade([...root, role('label')], ['opacity']).won.opacity).toBe('0');
             expect(cascade([...root, cascadeNode('g', 'rt-scene-group')], ['opacity']).won.opacity).toBeUndefined();
         }
+    });
+
+    it.each(['coloring', 'lens'])('keeps receded dense badges and missing dates quiet under %s', overlay => {
+        const svg = wheel({ 'data-mode': 'chronologue', 'data-ert-density': 'overview', 'data-timetable-overlay': overlay });
+        const badge = [container, svg, cascadeNode('g', 'ert-quiet-number')];
+        const square = { ...cascadeNode('rect', 'rt-number-square'), attributes: { 'data-timetable-recede': 'square' } };
+        const number = { ...cascadeNode('text', 'rt-number-text'), attributes: { 'data-timetable-recede': 'number' } };
+        expect(cascade([...badge, square], ['fill', 'stroke']).won)
+            .toEqual({ fill: 'var(--interactive-normal)', stroke: 'none' });
+        expect(cascade([...badge, number], ['fill']).won.fill).toBe('var(--text-muted)');
+        const group = { ...cascadeNode('g', 'rt-scene-group'), attributes: { 'data-ert-detail': 'overview', 'data-timetable-recede': 'scene' } };
+        const cell = { ...cascadeNode('path', 'rt-scene-path', 'ert-undated-slice'), attributes: { 'data-timetable-recede': 'cell' } };
+        expect(cascade([container, svg, group, cell], ['fill']).won.fill).toBe('var(--interactive-normal)');
     });
 
     it('matches the Shift title to the neutral or accent surface', () => {

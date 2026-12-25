@@ -242,7 +242,7 @@ export class RadialTimelineView extends ItemView {
     // Populated by NarrativeRuntimeController each Narrative render (the single
     // owner of the runtime view toggle); the header chip routes through it.
     public narrativeSubNav?: {
-        toggleRuntime: () => void;
+        toggleRuntime: (options?: { refresh?: boolean }) => void;
     };
     private timelineSearchInput?: HTMLInputElement;
     private timelineSearchButton?: HTMLButtonElement;
@@ -1304,14 +1304,12 @@ export class RadialTimelineView extends ItemView {
             this.narrativeSubNav?.toggleRuntime();
         });
 
-        // Heatmap is a saved view preference, so the chip reads the setting
-        // rather than any per-render controller state.
         const heatmap = this.makeSubNavButton(doc, 'heatmap', t('ui.timeLineView.subNavHeatmap'), '', t('ui.timeLineView.subNavHeatmapAria'), 'flame');
         applyTooltip(heatmap, t('ui.timeLineView.subNavHeatmapAria'), 'bottom');
         this.registerDomEvent(heatmap, 'click', (evt: MouseEvent) => {
             evt.preventDefault();
             evt.stopPropagation();
-            void this.setPulseHeatmap(this.plugin.settings.pulseHeatmap !== true);
+            void this.setPulseHeatmap(this.narrativeState.runtime || this.plugin.settings.pulseHeatmap !== true);
         });
 
         subNav.appendChild(runtime);
@@ -1324,11 +1322,11 @@ export class RadialTimelineView extends ItemView {
         this.syncHeatmapChip();
     }
 
-    /** Reflect the saved heatmap choice on its Narrative chip. */
+    /** Only the coloring visible on this wheel should appear pressed. */
     private syncHeatmapChip(): void {
         const btn = this.narrativeHeatmapBtn;
         if (!btn) return;
-        const on = this.plugin.settings.pulseHeatmap === true;
+        const on = !this.narrativeState.runtime && this.plugin.settings.pulseHeatmap === true;
         btn.classList.toggle('is-active', on);
         btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     }
@@ -1338,8 +1336,15 @@ export class RadialTimelineView extends ItemView {
      * re-rendered; ChangeDetection carries pulseHeatmap so the render runs.
      */
     private async setPulseHeatmap(on: boolean): Promise<void> {
-        if ((this.plugin.settings.pulseHeatmap === true) === on) return;
+        const changed = (this.plugin.settings.pulseHeatmap === true) !== on;
+        if (this.narrativeState.runtime) {
+            // Reveal the saved colors immediately. When the preference changes,
+            // the save below already refreshes every view, including this one.
+            this.narrativeSubNav?.toggleRuntime({ refresh: !changed });
+        }
+        if (!changed) return;
         this.plugin.settings.pulseHeatmap = on;
+        this.syncHeatmapChip();
         try {
             await this.plugin.saveSettings();
         } catch {
@@ -1380,7 +1385,6 @@ export class RadialTimelineView extends ItemView {
         if (!btn) return;
         btn.classList.remove('is-active');
         btn.setAttribute('aria-pressed', 'false');
-        this.narrativeHeatmapBtn?.classList.remove('is-under-runtime');
     }
 
     /** Mirror the runtime view's state onto the Narrative sub-nav. */
@@ -1390,7 +1394,7 @@ export class RadialTimelineView extends ItemView {
         if (!btn) return;
         btn.classList.toggle('is-active', state.runtime);
         btn.setAttribute('aria-pressed', state.runtime ? 'true' : 'false');
-        this.narrativeHeatmapBtn?.classList.toggle('is-under-runtime', state.runtime);
+        this.syncHeatmapChip();
     }
 
     /**
@@ -1398,7 +1402,10 @@ export class RadialTimelineView extends ItemView {
      * canonical switch path); the currentMode setter updates the nav state.
      */
     private async switchTimelineModeFromNav(modeId: string): Promise<void> {
-        if (modeId === this._currentMode) return;
+        if (modeId === this._currentMode) {
+            if (modeId === 'narrative' && this.narrativeState.runtime) this.narrativeSubNav?.toggleRuntime();
+            return;
+        }
         this.closeWritingSessionPanel();
         await this.modeManager.switchMode(modeId as TimelineMode);
     }

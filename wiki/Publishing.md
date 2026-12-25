@@ -86,7 +86,7 @@ Only installed templates can be used for export. The export panel and **Settings
 
 ## Book Details and Matter Pages
 
-**Settings → Publish → Book details** shows the book name from **Books** in the heading and beside **Description**. Check that name before you type. Editing or clearing the description updates that book’s Community page on sync. Opening the same book on another computer leaves the published description alone. Update Radial Timeline on each computer before editing there.
+**Settings → Publish → Book details** shows the book name from **Books** in the heading and beside **Description**. Check that name before you type. Opening the same book on another computer leaves the published description alone. Update Radial Timeline on each computer before editing there.
 
 Open **Settings → Publish → Export tools**. In the **Templates and starter notes** row, click **Set up this book**. It finds Pandoc and LaTeX and installs the bundled PDF layouts and fonts in the vault. Then it asks whether to add starter notes: choose **Create starter notes** to add a Book Details note and sample pages.
 

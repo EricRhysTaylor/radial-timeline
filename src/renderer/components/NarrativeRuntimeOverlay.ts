@@ -51,9 +51,13 @@ export function renderNarrativeRuntimeOverlay(params: NarrativeRuntimeOverlayPar
     if (entries.length === 0) return '';
 
     const longest = entries.reduce((max, entry) => Math.max(max, entry.runtimeSeconds ?? 0), 0);
-    const marginAngle = SLICE_MARGIN_PX / arcRadius;
+    // A radial duration needs a line of type plus breathing room. When it
+    // cannot fit, reserve one shared readout and space out elapsed labels.
+    const pitch = (entries[entries.length - 1].endAngle - entries[0].startAngle) * arcRadius / entries.length;
+    const compact = pitch < 20;
 
     const sceneGroups = entries.map((entry, index) => {
+        const marginAngle = Math.min(SLICE_MARGIN_PX / arcRadius, (entry.endAngle - entry.startAngle) * 0.15);
         const sliceStart = entry.startAngle + marginAngle;
         const sliceEnd = entry.endAngle - marginAngle;
         const available = sliceEnd - sliceStart;
@@ -71,7 +75,7 @@ export function renderNarrativeRuntimeOverlay(params: NarrativeRuntimeOverlayPar
             const arcClass = hasRuntime ? 'rt-duration-arc' : 'rt-duration-arc rt-duration-arc-unparseable';
             body += `<path d="${arcPath(arcRadius, sliceStart, arcEnd)}" class="${arcClass}" />`;
         }
-        if (hasRuntime && span > 0) {
+        if (!compact && hasRuntime && span > 0) {
             body += renderRuntimeHead(arcRadius, arcEnd, formatRuntimeValue(seconds));
         }
 
@@ -79,9 +83,9 @@ export function renderNarrativeRuntimeOverlay(params: NarrativeRuntimeOverlayPar
         return `<g class="rt-runtime-scene" data-path="${path}" data-runtime-index="${index}" data-runtime-seconds="${seconds ?? 0}" data-start-angle="${entry.startAngle.toFixed(6)}" data-end-angle="${entry.endAngle.toFixed(6)}">${body}</g>`;
     });
 
-    const ticks = buildNarrativeRuntimeTicks(entries);
+    const ticks = buildNarrativeRuntimeTicks(entries, compact ? 190 / labelRadius : undefined);
     const tickSvg = renderChronologueOuterTicks({
-        outerLabels: ticks.map(tick => ({
+        outerLabels: ticks.filter(tick => !compact || tick.label !== null).map(tick => ({
             name: tick.label ?? '',
             shortName: tick.label ?? '',
             angle: tick.angle,
@@ -117,6 +121,7 @@ export function renderNarrativeRuntimeOverlay(params: NarrativeRuntimeOverlayPar
         + tickSvg
         + `<g class="rt-runtime-outer-labels">${labelTexts}</g>`
         + `<g class="rt-runtime-arcs">${sceneGroups.join('')}</g>`
+        + (compact ? `<text class="rt-runtime-tick-label ert-runtime-readout" text-anchor="middle" dominant-baseline="middle" y="-${arcRadius - 22}"></text>` : '')
         + `</g>`;
 }
 

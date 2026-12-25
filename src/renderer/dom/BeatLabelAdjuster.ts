@@ -4,6 +4,7 @@
  * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
  */
 
+import { wheelScale } from '../utils/wheelPixels';
 import { formatNumber } from '../../utils/svg';
 import { BEAT_LABEL_BREATHING_ROOM_PX } from '../layout/LayoutConstants';
 
@@ -37,6 +38,25 @@ function readLabelGeometry(pathElement: SVGPathElement): { originalStartAngle: n
 }
 
 const TWO_PI = 2 * Math.PI;
+
+/** Labels start at their beat and run clockwise. Reserve the first label
+ * across twelve o'clock too. Hidden names still open from either target. */
+export function beatLabels(labels: { angle: number; length: number; radius: number }[], scale: number): boolean[] {
+    let free = -Infinity;
+    const seam = labels.length ? labels[0].angle + 2 * Math.PI : 0;
+    return labels.map(({ angle, length, radius }) => {
+        const end = angle + length + 5 / (scale * radius);
+        if (angle < free || end > seam) return false;
+        free = end;
+        return true;
+    });
+}
+
+const fitNames = new WeakMap<SVGSVGElement, (scale: number) => void>();
+
+export function resizeGossamerNames(svg: SVGSVGElement, scale: number): void {
+    fitNames.get(svg)?.(scale);
+}
 
 /** An angle folded into [0, 2π). */
 function ringAngle(angle: number): number {
@@ -170,7 +190,7 @@ export function adjustBeatLabelsAfterRender(container: HTMLElement, attempt: num
         radius: number;
     }
 
-    const svgRoot = container.querySelector('svg.radial-timeline-svg');
+    const svgRoot = container.querySelector<SVGSVGElement>('svg.radial-timeline-svg');
     const isHidden = !svgRoot || svgRoot.getBoundingClientRect().width === 0 || container.ownerDocument.visibilityState === 'hidden';
     const MAX_ATTEMPTS = 10;
     const signature = getLabelSignature(container);
@@ -278,6 +298,29 @@ export function adjustBeatLabelsAfterRender(container: HTMLElement, attempt: num
         lastEnd = startAngle + textAngleSpan + (SPACE_AFTER_DASH / Math.max(1, data.radius));
         adjustments.push({ data, newStartAngle: startAngle, needsDash, dashAngle, pathAngleSpan });
     });
+
+    if (svgRoot?.dataset?.mode === 'gossamer' && seamLabel) {
+        // A cascade longer than one turn drifts away from the actual beats.
+        // Re-anchor the names and omit collisions instead of wrapping twice.
+        const overflow = lastEnd > seamLabel.originalStartAngle + TWO_PI;
+        const labels = adjustments.map(item => {
+            const { data } = item;
+            if (overflow) {
+                item.newStartAngle = seamLabel.originalStartAngle + ringAngle(data.originalStartAngle - seamLabel.originalStartAngle);
+                item.needsDash = false;
+            }
+            return { angle: item.newStartAngle, radius: data.radius,
+                length: (TEXT_START_OFFSET + data.textLength) / data.radius };
+        });
+        const fit = (scale: number) => {
+            const visible = beatLabels(labels, scale);
+            adjustments.forEach(({ data }, i) => {
+                data.element.parentElement?.classList.toggle('ert-beat-crowded', !visible[i]);
+            });
+        };
+        fitNames.set(svgRoot, fit);
+        fit(wheelScale(svgRoot));
+    }
 
     adjustments.forEach(({ data, newStartAngle, needsDash, dashAngle, pathAngleSpan }) => {
         const pathElement = data.pathElement;

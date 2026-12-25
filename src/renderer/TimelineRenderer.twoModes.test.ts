@@ -70,6 +70,11 @@ describe.each(SETTINGS)('two timelines in different modes, with %s', (_, setting
 });
 
 describe('what the other mode used to take from a timeline', () => {
+    it('gives date-sorted Narrative one continuous segment while keeping the configured acts', () => {
+        const svg = draw('narrative', 'progress', { sortByWhenDate: true, actCount: 3 });
+        expect(svg).toContain('data-num-acts="3" data-segment-count="1"');
+        expect(draw('narrative', 'chronologue', { actCount: 3 })).toContain('data-segment-count="3"');
+    });
     it('keeps Chronologue in time order with its warning, beside Progress', () => {
         const svg = draw('chronologue', 'progress', {});
         expect(svg).toContain('rt-missing-when');

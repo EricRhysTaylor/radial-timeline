@@ -28,6 +28,12 @@ function mutedSlice(svg: CascadeNode) {
 }
 
 describe('Character lanes', () => {
+    it('hides pinned key names during shaded scene hover', () => {
+        const svg = wheel([key, 'ert-shaded-wheel']);
+        const names = node('g', 'ert-character-lane-names', 'ert-hover-hidden');
+        expect(cascade([host, svg, node('g', 'ert-character-lanes', 'ert-hover-lanes'), names], ['display']).won.display).toBe('none');
+    });
+
     it.each([{ states: [hover] }, { states: [hover, spotlight] }])('follows muted scenes during $states', ({ states }) => {
         const svg = wheel([key, ...states]);
         const muted = mutedSlice(svg);

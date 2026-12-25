@@ -65,6 +65,15 @@ function styleGetter(map: Record<string, string>): (prop: string) => string {
 }
 
 describe('buildBakedStyleDeclaration', () => {
+    it('keeps the dense outer number rail offset independent of the scene transform', () => {
+        const decl = buildBakedStyleDeclaration(styleGetter({
+            translate: '12px -8px', transform: 'matrix(1, 0, 0, 1, 300, 200)'
+        }), false);
+        expect(decl).toContain('translate:12px -8px');
+        expect(decl).toContain('transform:matrix(1, 0, 0, 1, 300, 200)');
+        expect(buildBakedStyleDeclaration(styleGetter({ translate: 'none' }), false)).not.toContain('translate:');
+    });
+
     it('always emits fill but drops inert paint defaults', () => {
         const decl = buildBakedStyleDeclaration(
             styleGetter({

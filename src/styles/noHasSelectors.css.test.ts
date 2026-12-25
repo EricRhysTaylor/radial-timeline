@@ -22,6 +22,14 @@ describe('Community CSS compatibility across all plugin styles', () => {
         expect(findings).toEqual([]);
     });
 
+    // A class-token attribute on a Canvas ancestor made Chromium restyle
+    // all 37,000 wheel elements on every Obsidian pane class change.
+    // Use .name for exact class tokens so unrelated changes stay cheap.
+    it('uses direct class selectors for individual class tokens', () => {
+        const offenders = FILES.filter(file => /\[\s*class\s*~=/i.test(readCss(file)));
+        expect(offenders).toEqual([]);
+    });
+
     it.each(FILES)('%s spells selectable text for Safari’s engine too, which an iPad uses', file => {
         const rules = readCss(file).match(/\{[^{}]*\}/g) ?? [];
         const missing = rules.filter(rule => /(?<!-)\buser-select:\s*text/.test(rule) && !/-webkit-user-select:\s*text/.test(rule));

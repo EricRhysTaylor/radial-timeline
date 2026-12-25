@@ -159,7 +159,7 @@ export function buildChronologueOuterLabels(
             moment,
             precision: tick.precision,
             labelKind: tick.labelKind,
-            boundaryAtSeam: (!compressed || compressed.undatedCount === 0) && !!(tick.isFirst || tick.isLast),
+            boundaryAtSeam: !!(tick.isFirst || tick.isLast),
             // A scene on another world is away from home too.
             away: showsHomeClock(clock) || !!clock?.world,
             world: clock?.world ? { worldId: clock.world.worldId, offsetMinutes: clock.world.offsetMinutes } : undefined,

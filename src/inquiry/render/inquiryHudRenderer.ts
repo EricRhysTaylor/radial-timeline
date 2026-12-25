@@ -3,7 +3,6 @@ import {
     PREVIEW_FOOTER_GAP,
     PREVIEW_FOOTER_HEIGHT,
     PREVIEW_HERO_LINE_HEIGHT,
-    PREVIEW_HERO_MAX_LINES,
     PREVIEW_HERO_SIZE,
     PREVIEW_META_GAP,
     PREVIEW_META_LINE_HEIGHT,
@@ -21,7 +20,7 @@ import {
     PREVIEW_SHIMMER_OVERHANG,
     PREVIEW_SHIMMER_WIDTH
 } from '../constants/inquiryLayout';
-import { floorLineHeight } from '../inquiryPaneLayout';
+import { answerLines, floorLineHeight } from '../inquiryPaneLayout';
 import { clearSvgChildren, createSvgElement } from '../minimap/svgUtils';
 import type { InquiryLens, InquiryZone } from '../state';
 import type { InquiryPreviewRow } from '../types/inquiryViewTypes';
@@ -86,7 +85,6 @@ export function renderInquiryPromptPreviewLayout(args: {
     const zoneLabel = args.zone === 'setup' ? 'Setup' : args.zone === 'pressure' ? 'Pressure' : 'Payoff';
     const modeLabel = args.mode === 'flow' ? 'Flow' : 'Depth';
     const isResultsPreview = refs.previewGroup.classList.contains('is-results');
-    const heroTargetLines = 3;
     const heroLineHeight = floorLineHeight(PREVIEW_HERO_LINE_HEIGHT, PREVIEW_HERO_SIZE, args.textFloor);
     const metaLineHeight = floorLineHeight(PREVIEW_META_LINE_HEIGHT, 12, args.textFloor);
     const contentOffsetY = args.runningNoteGrowth === null
@@ -113,17 +111,8 @@ export function renderInquiryPromptPreviewLayout(args: {
             args.question,
             args.answerWidth,
             heroLineHeight,
-            PREVIEW_HERO_MAX_LINES
+            answerLines(args.answerWidth, args.textFloor)
         );
-        if (heroLines > heroTargetLines) {
-            heroLines = args.setBalancedHeroText(
-                refs.previewHero,
-                args.question,
-                args.answerWidth,
-                heroLineHeight,
-                heroTargetLines
-            );
-        }
     }
 
     if (refs.previewMeta) {

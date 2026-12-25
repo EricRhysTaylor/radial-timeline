@@ -1,0 +1,214 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { TFile } from 'obsidian';
+import { FakeElement, FakeWindow } from '../../tests/mocks/fakeDom';
+import { DEFAULT_SETTINGS } from '../settings/defaults';
+import { InquiryView } from './InquiryView';
+import { ALL_CANONICAL_QUESTIONS } from './questions/canonicalQuestions';
+
+/** An element that also answers what the view asks of SVG. Every letter is `letterWidth` wide. */
+class Node extends FakeElement {
+    get nodeName(): string { return this.tag; }
+    get childNodes(): FakeElement[] { return this.children; }
+    get lastChild(): FakeElement | undefined { return this.children[this.children.length - 1]; }
+    get parentElement(): FakeElement | null { return this.parent; }
+    dataset: Record<string, string> = {};
+    style = Object.assign(Object.create({
+        setProperty(this: Record<string, string>, name: string, value: string) { this[name] = value; },
+        removeProperty(this: Record<string, string>, name: string) { delete this[name]; },
+        getPropertyValue(this: Record<string, string>, name: string) { return this[name] ?? ''; }
+    }) as Record<string, string>);
+    ownerDocument = Object.assign(this.ownerDocument, { createElementNS: (_: string, tag: string) => new Node(tag), win: Object.assign(new FakeWindow(), {
+        createDiv: (options?: string) => new Node('div').createDiv(options),
+        createSpan: (options?: string) => new Node('div').createSpan(options)
+    }) });
+    private make(tag: string, options: { cls?: string | string[]; text?: string; attr?: Record<string, string> } | string = {}): Node {
+        const o = typeof options === 'string' ? { cls: options } : options;
+        const el = new Node(tag);
+        el.cls = [o.cls ?? []].flat().join(' ');
+        el.text = o.text ?? '';
+        Object.assign(el.attributes, o.attr);
+        this.appendChild(el);
+        return el;
+    }
+    createDiv(options?: string): Node { return this.make('div', options); }
+    createSpan(options?: string): Node { return this.make('span', options); }
+    createEl(tag: string, options?: string): Node { return this.make(tag, options); }
+    createSvg(tag: string, options?: string): Node { return this.make(tag, options); }
+    appendChild(child: FakeElement): FakeElement { child.remove(); return this.insertBefore(child, null); }
+    append(...children: FakeElement[]): void { children.forEach(child => this.appendChild(child)); }
+    removeChild(child: FakeElement): FakeElement { child.remove(); return child; }
+    replaceChildren(...children: FakeElement[]): void { this.empty(); this.append(...children); }
+    setAttributeNS(_: string | null, name: string, value: string): void { this.setAttribute(name, value); }
+    cloneNode(): Node {
+        const copy = Object.assign(new Node(this.tag), { text: this.text });
+        copy.cls = this.cls;
+        Object.assign(copy.attributes, this.attributes);
+        copy.append(...this.children.map(child => (child as Node).cloneNode()));
+        return copy;
+    }
+    hasAttribute(name: string): boolean { return name in this.attributes; }
+    get width() { return { baseVal: { value: Number(this.getAttribute('width')) } }; }
+    get height() { return { baseVal: { value: Number(this.getAttribute('height')) } }; }
+    getComputedTextLength(): number { return this.textContent.length * letterWidth; }
+    getBBox() { return { x: 0, y: 0, width: this.getComputedTextLength(), height: 10 }; }
+    getBoundingClientRect() { return { left: 0, top: 0, right: pane.width, bottom: pane.height, ...pane }; }
+    closest(selector: string): FakeElement | null {
+        const names = selector.split(',').map(name => name.trim().slice(1));
+        let node: FakeElement | null = this;
+        while (node && !names.some(name => node?.hasClass(name))) node = node.parent;
+        return node;
+    }
+    querySelector(selector: string): FakeElement | null {
+        return selector.startsWith('#') ? this.all().find(el => el.getAttribute('id') === selector.slice(1)) ?? null : super.querySelector(selector);
+    }
+    querySelectorAll(selector: string): FakeElement[] {
+        return selector.split(',').flatMap(name => this.find(name.trim().slice(1)));
+    }
+}
+
+const pane = { width: 1200, height: 800 };
+let letterWidth = 10;
+beforeEach(() => {
+    letterWidth = 10;
+    const doc = {
+        createElementNS: (_: string, tag: string) => new Node(tag),
+        createElement: (tag: string) => new Node(tag),
+        documentElement: new Node('html'),
+        body: new Node('body')
+    };
+    vi.stubGlobal('activeDocument', doc);
+    vi.stubGlobal('document', doc);
+    vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '' }));
+    vi.stubGlobal('window', globalThis);
+    vi.stubGlobal('requestAnimationFrame', (draw: () => void) => { draw(); });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+/** A real InquiryView opened on a book of 400 scenes, with a spy on every way to write a note. */
+async function openInquiry() {
+    const files = Array.from({ length: 400 }, (_, i) => Object.assign(new TFile(`Book/${i + 1} Scene.md`), { basename: `${i + 1} Scene`, stat: { mtime: 1 } }));
+    const readNote = vi.fn((file: TFile) => ({ frontmatter: { Class: 'Scene', ID: file.path, Words: 1200, Summary: 'Penelope waits.' } }));
+    const write = vi.fn();
+    let noteChanged = (): void => undefined;
+    const app = {
+        vault: {
+            getMarkdownFiles: () => files,
+            getAllLoadedFiles: () => files,
+            getAbstractFileByPath: (path: string) => files.find(file => file.path === path) ?? null,
+            on: () => ({}),
+            adapter: { exists: async () => false, write }, modify: write, process: write, append: write, create: write
+        },
+        fileManager: { processFrontMatter: write },
+        metadataCache: { getFileCache: readNote, on: (type: string, run: () => void) => { if (type === 'changed') noteChanged = run; }, offref: () => undefined },
+        workspace: { on: () => ({}), getActiveViewOfType: () => null, getLeavesOfType: () => [] }
+    };
+    const plugin = {
+        app,
+        settings: { ...structuredClone(DEFAULT_SETTINGS), activeBookId: 'book', books: [{ id: 'book', title: 'Book', sourceFolder: 'Book' }],
+            inquirySources: { classScope: ['scene'], scanRoots: [], classes: [{ className: 'scene', enabled: true, bookScope: 'full', sagaScope: 'full', referenceScope: 'excluded' }] }
+        },
+        saveSettings: async () => undefined,
+        consumeInquiryFreshLaunchPending: () => false,
+        getInquiryEstimateService: () => ({ getSnapshot: () => null, getFailureMessage: () => null, requestSnapshot: async () => null, isPending: () => false, invalidate: () => undefined })
+    };
+    Object.assign(InquiryView.prototype, { addAction: () => new Node('a') });
+    const view = new InquiryView({ app } as never, plugin as never) as any; // SAFE: the test reads the view's private drawing.
+    const root = new Node('div');
+    Object.assign(view, {
+        contentEl: root,
+        containerEl: new Node('div'),
+        getResolvedEngine: () => ({ provider: 'anthropic', modelId: 'claude', modelLabel: 'Claude', hasCredential: true, blocked: false })
+    });
+    view.onload();
+    await view.openView();
+    await new Promise(settled => window.setTimeout(settled));
+    readNote.mockClear();
+    const resize = (width: number): void => { pane.width = width; view.onResize(); };
+    return { view, root, files, readNote, write, resize, changeNote: () => noteChanged() };
+}
+
+const finding = (refId: string) => ({
+    refId, kind: 'loose_end', status: 'introduced', impact: 'high', assessmentConfidence: 'high',
+    headline: 'Who told Penelope?', bullets: [], related: [], evidenceType: 'scene', lens: 'both', role: 'target'
+});
+const answer = (findings: unknown[], extra = {}) => ({
+    runId: 'run', scope: 'book', scopeLabel: 'B1', mode: 'flow', questionId: 'q', questionZone: 'setup', summary: 'One thread is loose.',
+    verdict: { flow: 60, depth: 60, impact: 'high', assessmentConfidence: 'high' }, findings, corpusFingerprint: 'print', ...extra
+});
+const ticks = (root: Node) => root.find('ert-inquiry-minimap-tick');
+const marked = (root: Node) => root.find('ert-inquiry-minimap-tick').filter(tick => tick.hasClass('is-finding')).length;
+
+const nextPage = (root: Node) => root.find('ert-inquiry-minimap-pager-frame')[0].all().filter(el => el.tag === 'button')[1];
+const errorBar = (root: Node) => Number(root.find('ert-inquiry-minimap-backbone-glow')[0].getAttribute('width'));
+
+it('hovers, resizes and turns pages without reading the notes again or writing to one', async () => {
+    Object.assign(pane, { width: 420, height: 800 });
+    const { view, root, files, readNote, write, resize, changeNote } = await openInquiry();
+    const drawn = ticks(root).length;
+    expect(drawn).toBeGreaterThan(100);
+    expect(drawn).toBeLessThan(files.length);
+
+    // With an answer on screen, a scene with a finding opens its card.
+    view.state.activeResult = answer([finding(files[3].path)]);
+    const scenes = ticks(root)[0].parent as Node;
+    scenes.dispatch('pointerover', { target: ticks(root)[3], relatedTarget: null });
+    await vi.waitFor(() => expect(root.find('ert-inquiry-scene-dossier')[0].content).toContain('Who told Penelope?'));
+    scenes.dispatch('pointerout', { target: ticks(root)[3], relatedTarget: null });
+    view.state.activeResult = null;
+    for (const dot of root.find('inq-zone-dot')) {
+        dot.dispatch('pointerenter');
+        expect(root.find('ert-inquiry-preview-hero')[0].content).not.toBe('');
+        dot.dispatch('pointerleave');
+    }
+    readNote.mockClear();
+    resize(900);
+    expect(ticks(root).length).toBeGreaterThan(drawn);
+    resize(420);
+    nextPage(root).click();
+    await new Promise(settled => window.setTimeout(settled));
+    expect(readNote).not.toHaveBeenCalled();
+
+    changeNote();
+    resize(500);
+    expect(readNote).toHaveBeenCalled();
+    expect(write).not.toHaveBeenCalled();
+});
+
+it('marks the scenes with findings again on another page', async () => {
+    Object.assign(pane, { width: 420, height: 800 });
+    const { view, root, files, resize } = await openInquiry();
+    const pageSize = ticks(root).length;
+    view.state.activeResult = answer([0, 5, pageSize + 1].map(index => finding(files[index].path)));
+    resize(421);
+    expect(marked(root)).toBe(2);
+    nextPage(root).click();
+    expect(marked(root)).toBe(1);
+});
+
+it('keeps the red bar of a failed run after a resize and on another page', async () => {
+    Object.assign(pane, { width: 420, height: 800 });
+    const { view, root, resize } = await openInquiry();
+    expect(errorBar(root)).toBe(0);
+    view.state.activeResult = answer([], { aiStatus: 'timeout' });
+    view.showErrorPreview(view.state.activeResult);
+    const full = errorBar(root);
+    expect(full).toBeGreaterThan(0);
+    resize(500);
+    expect(errorBar(root)).toBeGreaterThan(full);
+    nextPage(root).click();
+    expect(errorBar(root)).toBeGreaterThan(full);
+});
+
+it('shows every built-in question to its last word in a sidebar-sized pane', async () => {
+    Object.assign(pane, { width: 352, height: 778 });
+    const { view, root } = await openInquiry();
+    letterWidth = view.paneLayout.textFloor * 0.55;
+    for (const { standardPrompt, focusedPrompt } of ALL_CANONICAL_QUESTIONS) {
+        for (const question of [standardPrompt, focusedPrompt]) {
+            if (!question) continue;
+            view.updatePromptPreview('pressure', 'flow', question, []);
+            const lines = (root.find('ert-inquiry-preview-hero')[0].children).map(line => line.textContent);
+            expect(lines.join(' ')).toBe(question);
+        }
+    }
+});

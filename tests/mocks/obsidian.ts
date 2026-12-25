@@ -320,7 +320,7 @@ export class ItemView extends Component {
   
   constructor(_leaf: unknown) {
     super();
-    this.app = {};
+    this.app = (_leaf as { app?: unknown } | null)?.app ?? {};
     this.leaf = _leaf;
     this.containerEl = {} as HTMLElement;
     this.contentEl = {} as HTMLElement;

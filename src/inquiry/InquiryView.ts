@@ -493,7 +493,7 @@ export class InquiryView extends ItemView {
     /** Set only while the briefing bar lists the current briefs; see getCurrentBriefSequence. */
     private corpusEntryMemo: CorpusEntryLists | null = null;
     /** The notes behind the current drawing, for a resize to use again. Null once a note changes. */
-    private drawnCorpus: { lists: CorpusEntryLists; wordCounts?: number[] } | null = null;
+    private drawnCorpus: { lists: CorpusEntryLists; properties: Map<string, Record<string, unknown> | null>; wordCounts?: number[] } | null = null;
     private readonly briefingPurgeScanner = new InquiryBriefingPurgeScanner({
         getScenes: () => this.corpus?.scenes ?? [], // SAFE: corpus not loaded yet — purge scanner sees no scenes
         getScope: () => this.state.scope,
@@ -3706,7 +3706,7 @@ export class InquiryView extends ItemView {
         if (!filePath) return null;
         const file = this.app.vault.getAbstractFileByPath(filePath);
         if (!file || !this.isTFile(file)) return null;
-        const fm = this.getNormalizedFrontmatter(file);
+        const fm = this.getDrawnProperties(file);
         if (!fm) return null;
         const raw = fm['Words'] ?? fm['words'];
         if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
@@ -3777,11 +3777,8 @@ export class InquiryView extends ItemView {
     }
 
     private isSceneFile(file: TFile): boolean {
-        const frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter;
-        if (!frontmatter) return false;
-        const normalized = normalizeFrontmatterKeys(frontmatter, getActiveFrontmatterMappings(this.plugin.settings));
-        const classValues = this.extractClassValues(normalized);
-        return classValues.includes('scene');
+        const properties = this.getDrawnProperties(file);
+        return !!properties && this.extractClassValues(properties).includes('scene');
     }
 
     private async refreshMinimapEmptyStates(items: InquiryCorpusItem[]): Promise<void> {
@@ -3867,7 +3864,7 @@ export class InquiryView extends ItemView {
     /** Draws from the notes already read. */
     private drawMinimapAndCorpus(): void {
         const readNotes = !this.drawnCorpus;
-        this.drawnCorpus ??= { lists: new Map() };
+        this.drawnCorpus ??= { lists: new Map(), properties: new Map() };
         this.withCorpusListedOnce(() => {
             if (readNotes) this.ccGroups = this.buildCorpusCcGroups();
             this.layOutMinimapAndCorpus();
@@ -3999,14 +3996,17 @@ export class InquiryView extends ItemView {
     }
 
     private applyMinimapSubsetShading(items: InquiryCorpusItem[]): void {
-        const manifest = this.buildCorpusManifest('minimap-subset', {
-            questionZone: this.state.activeZone ?? undefined,
-            applyOverrides: true
-        });
-        this.minimap.applySubsetShading(items, this.state.scope, manifest);
+        const included = this.buildCorpusEntryList('minimap-subset', { questionZone: this.state.activeZone ?? undefined });
+        this.minimap.applySubsetShading(items, this.state.scope, included);
     }
 
     private updateMinimapPressureGauge(): void {
+        this.drawMinimapPressureGauge();
+        // A failed run keeps its red bar until the author dismisses it.
+        if (this.isErrorState()) this.minimap.showErrorState(this.getStyleSource());
+    }
+
+    private drawMinimapPressureGauge(): void {
         const readinessUi = this.buildReadinessUiState();
         const progress = this.state.isRunning ? this.currentRunProgress : null;
         // While the estimate is pending, reset the gauge — never show stale data.
@@ -4973,7 +4973,7 @@ export class InquiryView extends ItemView {
         }
         const mtime = file.stat.mtime ?? 0; // SAFE: missing mtime treated as 0 — cache lookup simply misses
         const title = this.getDocumentTitle(file);
-        const frontmatter = this.getNormalizedFrontmatter(file) ?? {}; // SAFE: file without frontmatter — status fields read from an empty object
+        const frontmatter = this.getDrawnProperties(file) ?? {}; // SAFE: file without frontmatter — status fields read from an empty object
         const { statusRaw, due } = getDocumentStatusFields(frontmatter);
         const cached = this.ccWordCache.get(filePath);
         if (cached && cached.mtime === mtime && cached.statusRaw === statusRaw && cached.due === due && cached.title === title) {
@@ -5030,15 +5030,9 @@ export class InquiryView extends ItemView {
     }
 
     private getDocumentTitle(file: TFile): string {
-        const frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter;
-        if (frontmatter) {
-            const normalized = normalizeFrontmatterKeys(frontmatter, getActiveFrontmatterMappings(this.plugin.settings));
-            const rawTitle = normalized['Title'] ?? normalized['title'];
-            if (typeof rawTitle === 'string' && rawTitle.trim()) {
-                return rawTitle.trim();
-            }
-        }
-        return file.basename;
+        const properties = this.getDrawnProperties(file);
+        const rawTitle = properties?.['Title'] ?? properties?.['title'];
+        return typeof rawTitle === 'string' && rawTitle.trim() ? rawTitle.trim() : file.basename;
     }
 
     private getStyleSource(): Element {
@@ -10829,7 +10823,7 @@ export class InquiryView extends ItemView {
     private getEntrySummary(path: string): string {
         const file = this.app.vault.getAbstractFileByPath(path);
         if (!file || !this.isTFile(file)) return '';
-        const frontmatter = this.getNormalizedFrontmatter(file);
+        const frontmatter = this.getDrawnProperties(file);
         if (!frontmatter) return '';
         return extractSummary(frontmatter);
     }
@@ -10880,6 +10874,16 @@ export class InquiryView extends ItemView {
             }
         })();
         this.entryBodyCharLoads.set(file.path, load);
+    }
+
+    /** A note's properties, read once for every drawing until a note changes. */
+    private getDrawnProperties(file: TFile): Record<string, unknown> | null {
+        const read = this.drawnCorpus?.properties;
+        const known = read?.get(file.path);
+        if (known !== undefined) return known;
+        const properties = this.getNormalizedFrontmatter(file);
+        read?.set(file.path, properties);
+        return properties;
     }
 
     private getNormalizedFrontmatter(file: TFile): Record<string, unknown> | null {

@@ -11,6 +11,7 @@ import {
     CC_RIGHT_MARGIN,
     PREVIEW_HERO_LINE_HEIGHT,
     PREVIEW_HERO_SIZE,
+    PREVIEW_HERO_MAX_LINES,
     PREVIEW_RESULTS_HERO_MAX_WIDTH,
     SCENE_DOSSIER_CANVAS_Y,
     SCENE_DOSSIER_FOCUS_RADIUS,
@@ -84,7 +85,6 @@ const PAGER_HEIGHT = 44;
 const PAGER_GAP = 3;
 const WHEEL_BOTTOM = SCENE_DOSSIER_FOCUS_RADIUS + SCENE_DOSSIER_CANVAS_Y + 10;
 const WHEEL_WIDTH = SCENE_DOSSIER_WIDTH + 20;
-const ANSWER_LINES = 4; // A full answer at PREVIEW_RESULTS_HERO_MAX_WIDTH.
 const ANSWER_MARGIN = 80;
 const TALL_ANSWER_MARGIN = 50;
 const HEADING_GAP = 20;
@@ -102,11 +102,17 @@ export function floorLineHeight(lineHeight: number, size: number, textFloor: num
     return lineHeight * Math.max(1, textFloor / size);
 }
 
-/** Extra height an answer needs once it wraps to a narrower pane. */
+/** Lines that a full answer or question takes once it wraps to a narrower pane. */
+export function answerLines(answerWidth: number, textFloor: number): number {
+    const enlarged = Math.max(1, textFloor / PREVIEW_HERO_SIZE);
+    return Math.ceil(PREVIEW_HERO_MAX_LINES * PREVIEW_RESULTS_HERO_MAX_WIDTH * enlarged / answerWidth);
+}
+
+/** Extra height those lines need. */
 function answerGrowth(answerWidth: number, textFloor: number): number {
     const enlarged = Math.max(1, textFloor / PREVIEW_HERO_SIZE);
-    const lines = Math.ceil(ANSWER_LINES * PREVIEW_RESULTS_HERO_MAX_WIDTH * enlarged / answerWidth);
-    return Math.ceil(lines * PREVIEW_HERO_LINE_HEIGHT * enlarged - ANSWER_LINES * PREVIEW_HERO_LINE_HEIGHT);
+    const lines = answerLines(answerWidth, textFloor);
+    return Math.ceil(lines * PREVIEW_HERO_LINE_HEIGHT * enlarged - PREVIEW_HERO_MAX_LINES * PREVIEW_HERO_LINE_HEIGHT);
 }
 
 function minimapTop(rows: number, paged: boolean): number {

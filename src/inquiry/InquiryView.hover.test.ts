@@ -17,11 +17,10 @@ class SvgText extends FakeElement {
 /** A real InquiryView whose question preview asks for the book's notes several times, as the pills and gauge do. */
 function hoverQuestion() {
     const getMarkdownFiles = vi.fn(() => []);
-    const processFrontMatter = vi.fn();
     let handlers: { onPromptHover: (zone: string, id: string, text: string) => void } | undefined;
     const view = Object.assign(Object.create(InquiryView.prototype), {
         state: createDefaultInquiryState(),
-        app: { vault: { getMarkdownFiles, getAbstractFileByPath: () => null, getAllLoadedFiles: () => [] }, fileManager: { processFrontMatter } },
+        app: { vault: { getMarkdownFiles, getAbstractFileByPath: () => null, getAllLoadedFiles: () => [] } },
         plugin: { settings: { books: [] } },
         settingsAccessor: { getSources: () => ({}), getPromptConfig: () => ({ setup: [], pressure: [], payoff: [] }) },
         corpusEntryMemo: null,
@@ -40,7 +39,7 @@ function hoverQuestion() {
     };
     view.updateGlyphPromptState();
     handlers?.onPromptHover('setup', 'q1', 'What must be true?');
-    return { view, getMarkdownFiles, processFrontMatter };
+    return { view, getMarkdownFiles };
 }
 
 it('lists the vault once for a question hover, and forgets the list afterwards', () => {
@@ -48,41 +47,6 @@ it('lists the vault once for a question hover, and forgets the list afterwards',
     expect(getMarkdownFiles).toHaveBeenCalledOnce();
     view.buildCorpusEntryList('estimate-snapshot');
     expect(getMarkdownFiles).toHaveBeenCalledTimes(2);
-});
-
-it('draws a new pane size from the notes already read, and writes to none', () => {
-    const { view, getMarkdownFiles, processFrontMatter } = hoverQuestion();
-    getMarkdownFiles.mockClear();
-    const markFindings = vi.fn();
-    const layOut = vi.fn(() => view.buildCorpusEntryList('minimap-subset'));
-    Object.assign(view, {
-        drawnCorpus: null,
-        paneSize: { width: 800, height: 600 },
-        measurePane: () => ({ width: 900, height: 600 }),
-        buildCorpusCcGroups: () => { view.buildCorpusEntryList('cc-preview'); return []; },
-        layOutMinimapAndCorpus: layOut,
-        hideSceneDossier: () => undefined,
-        updateFindingsIndicators: markFindings,
-        paneLayout: { minimap: { length: 400, rows: 1 } },
-        minimapFirstIndex: 0,
-        positionGuidedPanel: () => undefined
-    });
-    view.renderMinimapTicks();
-    expect(getMarkdownFiles).toHaveBeenCalledOnce();
-    view.fitPane();
-    view.fitPane();
-    expect(layOut).toHaveBeenCalledTimes(3);
-    expect(getMarkdownFiles).toHaveBeenCalledOnce();
-    // A new page has new scene icons, so the answer's findings are marked again.
-    markFindings.mockClear();
-    view.buildMinimapRenderCallbacks().onPageStep(1);
-    expect(layOut).toHaveBeenCalledTimes(4);
-    expect(markFindings).toHaveBeenCalledOnce();
-    expect(getMarkdownFiles).toHaveBeenCalledOnce();
-    view.drawnCorpus = null;
-    view.fitPane();
-    expect(getMarkdownFiles).toHaveBeenCalledTimes(2);
-    expect(processFrontMatter).not.toHaveBeenCalled();
 });
 
 it.each([

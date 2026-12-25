@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { TFile } from 'obsidian';
+import { describe, expect, it, vi } from 'vitest';
+import { TFile, TFolder } from 'obsidian';
+import { bookDetailsVault } from '../../tests/helpers/bookDetailsVault';
 import type RadialTimelinePlugin from '../main';
 import { parseBookMetaFromFrontmatter } from '../services/PublishingValidationService';
 import {
@@ -7,6 +8,7 @@ import {
     buildBookMetaSampleContent,
     buildStarterMatterSamples,
     buildTemplatePathCandidates,
+    createBookMetaOnly,
     isRetiredBundledPersonalMatterSample,
     resolveExistingTemplateVaultPath,
     resolveTargetTemplateVaultPath
@@ -56,6 +58,17 @@ describe('starter Book Details note', () => {
         expect(meta.identifiers?.isbn_paperback).toBe('000-0-00-000000-0');
         expect(meta.publisher?.imprint).toBe('Imprint');
         expect(meta.sourcePath).toBe(`Book/${BOOK_META_NOTE_NAME}`);
+    });
+});
+
+describe('creating a Book Details note', () => {
+    it('makes no second one when the book has one under another file name', async () => {
+        const app = bookDetailsVault({ 'Book 1': 'My Title' });
+        const create = vi.fn();
+        Object.assign(app.vault, { create, getAbstractFileByPath: (path: string) => (path === 'Book 1' ? new (TFolder as unknown as new (path: string) => TFolder)(path) : null) });
+        const plugin = { app, settings: { activeBookId: 'b1', books: [{ id: 'b1', title: 'Draft', sourceFolder: 'Book 1' }] } } as unknown as RadialTimelinePlugin;
+        expect(await createBookMetaOnly(plugin)).toMatchObject({ created: false, path: 'Book 1/000 Book Details.md' });
+        expect(create).not.toHaveBeenCalled();
     });
 });
 

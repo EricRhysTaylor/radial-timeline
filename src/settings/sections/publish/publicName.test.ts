@@ -231,6 +231,22 @@ describe('a Title an old Public label is kept in front of', () => {
             expect(sendPublicTitle).toHaveBeenCalledWith(plugin, 'b1', 'My Real Title', expect.objectContaining(SEEN));
         });
 
+        it('Send goes as a new book only on the click after the author was told the book is disconnected', async () => {
+            const { buttons } = row('My Real Title');
+            const send = buttons.get('Send “My Real Title”')!;
+            const asNew = () => (vi.mocked(sendPublicTitle).mock.calls.at(-1)![3] as { asNewBook?: true }).asNewBook;
+            vi.mocked(sendPublicTitle).mockRejectedValueOnce(new Error('offline'));
+            await send();
+            expect(asNew()).toBeUndefined();
+            vi.mocked(sendPublicTitle).mockRejectedValueOnce(new CommunityShareError('book_disconnected', 'Disconnected.'));
+            await send();
+            expect(asNew()).toBeUndefined();
+            await send();
+            expect(asNew()).toBe(true);
+            await send();
+            expect(asNew()).toBeUndefined();
+        });
+
         it('is not shown in a vault that is not connected', () => {
             expect(row('My Real Title', { connected: false }).buttons.size).toBe(0);
             expect(row(undefined, { connected: false }).buttons.size).toBe(0);

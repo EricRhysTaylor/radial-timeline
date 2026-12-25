@@ -108,6 +108,8 @@ export interface LabelChoice {
     path?: string;
     /** What the note's Title held, as text, a name or not (writtenBookTitle). */
     written?: string;
+    /** The author was just told this book is disconnected on Community, and clicked Send again: it goes as a new book. */
+    asNewBook?: true;
 }
 
 /** The label, Title and note as this computer has them now. */

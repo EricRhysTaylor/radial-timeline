@@ -281,7 +281,7 @@ export async function sendPublicTitle(plugin: RadialTimelinePlugin, bookId: stri
         throw new CommunityShareError('book_changed', t('ui.communityShareSection.bookTitleChanged'));
     }
     if (!overLabel) requestTitleChange(plugin, book, title);
-    const answer = await syncCommunityProjects(plugin, overLabel ? { titleOverLabel: overLabel } : {});
+    const answer = await syncCommunityProjects(plugin, overLabel ? { titleOverLabel: overLabel, ...(overLabel.asNewBook ? { shareAsNewBookKey: bookId } : {}) } : {});
     // The answer names books by this vault's own ids (syncCommunityProjects).
     const disconnected = answer.disconnected?.find(row => row.book_key === bookId);
     if (disconnected) throw new CommunityShareError('book_disconnected', bookDisconnectedNote(disconnected.at));

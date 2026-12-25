@@ -1220,7 +1220,11 @@ async function syncCommunityProjectsNow(
         }
         throw error;
     }
-    if (!parsed) return { ok: true, created: 0, updated: 0, projects: [] };
+    if (!parsed) {
+        // Every book is held, and Community answered for their cards: an older failure is over, but no list was synced.
+        if (leftOut?.bookIds.size) await recordBookListSync(plugin, attemptConnectionId, 'held');
+        return { ok: true, created: 0, updated: 0, projects: [] };
+    }
     if (plugin.settings.communityShare?.connection.connectionId === attemptConnectionId) {
         communityBooks.clear();
         for (const project of parsed.projects) {
@@ -1312,7 +1316,7 @@ export function communityBookFor(plugin: RadialTimelinePlugin, bookId: string): 
 /**
  * Store one book-list sync outcome on the live connection and save. An
  * outcome for a connection that changed while the sync was out is dropped:
- * it belongs to the old connection.
+ * it belongs to the old connection. `held` only clears an older failure.
  *
  * A success also stores the server's binding. The binding is authoritative
  * on every sync: a connection activated without a book is bound to the first
@@ -1331,12 +1335,18 @@ export function communityBookFor(plugin: RadialTimelinePlugin, bookId: string): 
 async function recordBookListSync(
     plugin: RadialTimelinePlugin,
     attemptConnectionId: string | undefined,
-    outcome: { synced: ProjectSyncSuccess; requestedAt: number } | { failed: string }
+    outcome: { synced: ProjectSyncSuccess; requestedAt: number } | { failed: string } | 'held'
 ): Promise<void> {
     const live = normalizeCommunityShareSettings(plugin.settings.communityShare);
     if (!attemptConnectionId || live.connection.connectionId !== attemptConnectionId) return;
     const at = new Date().toISOString();
-    if ('failed' in outcome) {
+    if (outcome === 'held') {
+        if (!live.connection.bookListSyncError) return;
+        commitCommunityShare(plugin, current => ({
+            ...current,
+            connection: { ...current.connection, bookListSyncError: undefined, bookListSyncFailedAt: undefined }
+        }));
+    } else if ('failed' in outcome) {
         commitCommunityShare(plugin, current => ({
             ...current,
             connection: { ...current.connection, bookListSyncError: outcome.failed, bookListSyncFailedAt: at }

@@ -92,12 +92,12 @@ describe('Community Share preview builder', () => {
     describe('a book with an old Public label', () => {
         let connection = 0;
         /** The report's name for it, when Community shows `shown`, has no card (null), or can't be asked. */
-        const reportName = async (publishTitle: string | undefined, shown: string | null | 'offline', unreadNote = false) => {
+        const reportName = async (publishTitle: string | undefined, shown: string | null | 'offline', unreadNote = false, shareName = true) => {
             const settings = buildDefaultCommunityShareSettings();
             Object.assign(settings, { enabled: true, tier: 3, audience: 'public' });
             // Its own connection: the client remembers the names Community showed for each.
             settings.connection = { status: 'connected', connectionId: `report-${++connection}`, profileId: 'profile-1', projectId: 'p-1', secretId: 'rt.community-share.connection-secret' };
-            settings.fieldPolicy['project.title'] = true;
+            settings.fieldPolicy['project.title'] = shareName;
             const app = bookDetailsVault({ 'Books/Old': publishTitle });
             if (unreadNote) {
                 const files = app.vault.getMarkdownFiles();
@@ -132,6 +132,10 @@ describe('Community Share preview builder', () => {
 
         it('makes no report when Community can\'t be asked', async () => {
             await expect(reportName('The Real Title', 'offline')).rejects.toThrow();
+        });
+
+        it('doesn\'t ask Community for the name when the report has none in it', async () => {
+            expect(await reportName('The Real Title', 'offline', false, false)).toBeUndefined();
         });
     });
 

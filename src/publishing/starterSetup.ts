@@ -26,6 +26,7 @@ import {
     getBundledPandocLayouts,
     installBundledPandocLayouts
 } from '../utils/pandocBundledLayouts';
+import { getBookMetaStatus } from './activeBookNotes';
 import { scanSystemPaths } from './toolchainScan';
 import { t } from '../i18n';
 
@@ -233,9 +234,9 @@ export async function createBookMetaOnly(plugin: RadialTimelinePlugin): Promise<
     await ensureVaultFolderPath(plugin, normalizedFolder);
 
     const bookMetaPath = normalizePath(`${normalizedFolder}/${BOOK_META_NOTE_NAME}`);
-    if (vault.getAbstractFileByPath(bookMetaPath)) {
-        return { created: false, path: bookMetaPath, reason: t('ui.starterSetup.bookMetaExists') };
-    }
+    // Under any file name: one may have come since the panel was drawn (Sync), and a second would be read before it.
+    const existing = getBookMetaStatus(plugin, sourceFolder).path ?? (vault.getAbstractFileByPath(bookMetaPath) ? bookMetaPath : undefined);
+    if (existing) return { created: false, path: existing, reason: t('ui.starterSetup.bookMetaExists') };
     await vault.create(bookMetaPath, buildBookMetaSampleContent(new Date().getFullYear()));
     return { created: true, path: bookMetaPath };
 }

@@ -291,8 +291,8 @@ export async function buildCommunitySharePreview(plugin: RadialTimelinePlugin): 
     // shared timeline. Never by its Books name.
     let title = book ? chosenPublicName(book, bookPublishTitle(plugin, book)) : undefined;
     // With an old Public label the author may not have chosen: the name on the
-    // book's Community card, or none.
-    if (book && hasOldLabel(book)) {
+    // book's Community card, or none. Not asked for when the report has no name in it.
+    if (book && hasOldLabel(book) && (shouldIncludeField('project.title', settings) || shouldIncludeField('project.alias', settings))) {
         await loadBookCards(plugin, [book]);
         title = nameToSend(plugin, book);
     }

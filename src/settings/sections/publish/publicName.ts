@@ -20,7 +20,7 @@ import type RadialTimelinePlugin from '../../../main';
 import { requestDescriptionChange } from '../../../communityShare/bookDescription';
 import { bookWithLabel, requestTitleChange, type LabelChoice } from '../../../communityShare/bookTitle';
 import { sendPublicTitle } from '../../../communityShare/bookRecognition';
-import { communityBookFor, communityShareErrorText, heldBookNote, scheduleCommunityProjectSync } from '../../../communityShare/communityShareClient';
+import { communityBookFor, CommunityShareError, communityShareErrorText, heldBookNote, scheduleCommunityProjectSync } from '../../../communityShare/communityShareClient';
 import { communityBookPageUrl } from '../../../communityShare/communityMailbox';
 import { t } from '../../../i18n';
 import type { BookProfile } from '../../../types/settings';
@@ -82,8 +82,8 @@ function whenNoteReread(plugin: RadialTimelinePlugin, path: string, ms = 3000): 
     });
 }
 
-/** Per book: the name on its way to Community, or why the last send failed. */
-export type NameSendState = { kind: 'sending'; title: string } | { kind: 'failed'; reason: string };
+/** Per book: the name on its way to Community, or why the last send failed. `disconnected`: Community said the labelled book is disconnected there. */
+export type NameSendState = { kind: 'sending'; title: string } | { kind: 'failed'; reason: string; disconnected?: true };
 
 const sendStates = new Map<string, NameSendState>();
 /** Per book: draw its Community line again in place. The latest render sets it. */
@@ -109,7 +109,11 @@ async function sendName(plugin: RadialTimelinePlugin, book: BookProfile, title: 
         sendStates.delete(book.id);
         sent = true;
     } catch (error) {
-        sendStates.set(book.id, { kind: 'failed', reason: communityShareErrorText(error, t('ui.communityShareSection.titleNotSynced')) });
+        sendStates.set(book.id, {
+            kind: 'failed',
+            reason: communityShareErrorText(error, t('ui.communityShareSection.titleNotSynced')),
+            ...(overLabel && error instanceof CommunityShareError && error.code === 'book_disconnected' ? { disconnected: true } : {}),
+        });
     }
     lineRedraws.get(book.id)?.();
     return sent;
@@ -333,7 +337,9 @@ export function renderLegacyLabelRow(host: HTMLElement, plugin: RadialTimelinePl
             .setButtonText(t('ui.publishSection.communitySendName', { title }))
             .onClick(async () => {
                 button.setDisabled(true);
-                const sent = await sendName(plugin, book, title, seen);
+                // Told that the book is disconnected, a second click sends it as a new one: Keep timeline updated can't, with no name chosen.
+                const last = sendStates.get(book.id);
+                const sent = await sendName(plugin, book, title, last?.kind === 'failed' && last.disconnected ? { ...seen, asNewBook: true } : seen);
                 redraw();
                 if (sent) new Notice(t('ui.publishSection.communityNameSent', { title }));
             }));

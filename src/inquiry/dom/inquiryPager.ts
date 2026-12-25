@@ -2,6 +2,8 @@ import { setAccessibleLabel } from '../../utils/domTooltip';
 import { t } from '../../i18n';
 import { createSvgElement } from '../minimap/svgUtils';
 
+export const INQUIRY_PAGER_WIDTH = 144;
+
 export type InquiryPager = {
     frame: SVGForeignObjectElement;
     previous: HTMLButtonElement;
@@ -18,7 +20,7 @@ export function createInquiryPager(
 ): InquiryPager {
     const frame = createSvgElement('foreignObject');
     frame.classList.add('ert-inquiry-pager-frame', partClass);
-    frame.setAttribute('width', '144');
+    frame.setAttribute('width', String(INQUIRY_PAGER_WIDTH));
     frame.setAttribute('height', '44');
     const controls = parent.ownerDocument.win.createDiv({ cls: 'ert-inquiry-pager' });
     const previous = controls.createEl('button', { text: '‹', attr: { type: 'button' } });

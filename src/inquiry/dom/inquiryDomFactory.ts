@@ -12,7 +12,6 @@ import {
     VIEWBOX_MIN,
     VIEWBOX_SIZE
 } from '../constants/inquiryLayout';
-import { MINIMAP_GROUP_Y } from '../minimap/InquiryMinimapRenderer';
 import { createSvgElement, createSvgGroup, createSvgText } from '../minimap/svgUtils';
 import type { InquiryPreviewRow } from '../types/inquiryViewTypes';
 import { t } from '../../i18n';
@@ -20,6 +19,7 @@ import { t } from '../../i18n';
 export type InquiryDesktopShellRefs = {
     rootSvg: SVGSVGElement;
     svgDefs: SVGDefsElement;
+    background: SVGRectElement;
     hudGroup: SVGGElement;
     canvasGroup: SVGGElement;
     minimapGroup: SVGGElement;
@@ -101,7 +101,6 @@ export function createInquiryDesktopShell(args: {
 
     const svg = createSvgElement('svg');
     svg.classList.add('ert-ui', 'ert-inquiry-svg');
-    svg.setAttribute('viewBox', `${VIEWBOX_MIN} ${VIEWBOX_MIN} ${VIEWBOX_SIZE} ${VIEWBOX_SIZE}`);
     svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
     args.contentEl.appendChild(svg);
 
@@ -111,10 +110,6 @@ export function createInquiryDesktopShell(args: {
 
     const background = createSvgElement('rect');
     background.classList.add('ert-inquiry-bg');
-    background.setAttribute('x', String(VIEWBOX_MIN));
-    background.setAttribute('y', String(VIEWBOX_MIN));
-    background.setAttribute('width', String(VIEWBOX_SIZE));
-    background.setAttribute('height', String(VIEWBOX_SIZE));
     svg.appendChild(background);
 
     const bgImage = createSvgElement('image');
@@ -133,20 +128,15 @@ export function createInquiryDesktopShell(args: {
         args.buildDebugOverlay(svg);
     }
 
-    const hudOffsetX = -760;
-    const hudOffsetY = -740;
-    const hudGroup = createSvgGroup(svg, 'ert-inquiry-hud', hudOffsetX, hudOffsetY);
+    const hudGroup = createSvgGroup(svg, 'ert-inquiry-hud');
     hudGroup.setAttribute('id', 'inq-hud');
     const canvasGroup = createSvgGroup(svg, 'ert-inquiry-canvas');
     canvasGroup.setAttribute('id', 'inq-canvas');
 
-    const iconSize = 56;
-    const iconGap = 16;
-    const engineBadgeX = iconSize + iconGap;
     const engineTimerIcon = createSvgElement('use');
     engineTimerIcon.classList.add('ert-inquiry-engine-timer-icon', 'ert-hidden');
-    engineTimerIcon.setAttribute('x', String(engineBadgeX + iconSize + 9));
-    engineTimerIcon.setAttribute('y', '15');
+    engineTimerIcon.setAttribute('x', '0');
+    engineTimerIcon.setAttribute('y', '-13');
     engineTimerIcon.setAttribute('width', '34');
     engineTimerIcon.setAttribute('height', '34');
     engineTimerIcon.setAttribute('href', '#ert-icon-flame-kindling');
@@ -155,18 +145,19 @@ export function createInquiryDesktopShell(args: {
 
     const engineTimerLabel = createSvgElement('text');
     engineTimerLabel.classList.add('ert-inquiry-engine-timer', 'ert-hidden');
-    engineTimerLabel.setAttribute('x', String(engineBadgeX + iconSize + 38));
-    engineTimerLabel.setAttribute('y', '28');
+    engineTimerLabel.setAttribute('x', '29');
+    engineTimerLabel.setAttribute('y', '0');
     engineTimerLabel.setAttribute('dominant-baseline', 'central');
     engineTimerLabel.setAttribute('text-anchor', 'start');
     hudGroup.appendChild(engineTimerLabel);
 
-    const minimapGroup = createSvgGroup(canvasGroup, 'ert-inquiry-minimap', 0, MINIMAP_GROUP_Y);
+    const minimapGroup = createSvgGroup(canvasGroup, 'ert-inquiry-minimap');
     const glyphAnchor = createSvgGroup(canvasGroup, 'ert-inquiry-focus-area', 0, GLYPH_OFFSET_Y);
 
     return {
         rootSvg: svg,
         svgDefs: defs,
+        background,
         hudGroup,
         canvasGroup,
         minimapGroup,

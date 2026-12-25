@@ -1336,10 +1336,6 @@ export const en = {
             noPreviousBook: 'No previous book.',
             noNextBook: 'No next book.',
         },
-        navTooltip: {
-            flowLens: 'Switch to Flow lens.',
-            depthLens: 'Switch to Depth lens.',
-        },
         runner: {
             contactingProvider: 'Inquiry: contacting AI provider.',
             running: 'Running now ({{evidenceMode}}). Rough ETA {{estimateLabel}}.',

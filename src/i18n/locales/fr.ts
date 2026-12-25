@@ -1423,10 +1423,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "noPreviousBook": "Pas de livre précédent.",
             "noNextBook": "Pas de livre suivant."
         },
-        "navTooltip": {
-            "flowLens": "Passez à la lentille de flux.",
-            "depthLens": "Passez à la lentille de profondeur."
-        },
         "runner": {
             "contactingProvider": "Inquiry : Contacter le fournisseur d'IA.",
             "running": "Exécution maintenant ({{evidenceMode}}). brute eta {{estimateLabel}}.",

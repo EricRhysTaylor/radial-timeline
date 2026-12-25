@@ -10,7 +10,7 @@
 
 import type { InquiryMinimapRenderer } from '../minimap/InquiryMinimapRenderer';
 import { ZONE_RING_THICKNESS, ZONE_SEGMENT_RADIUS } from '../components/InquiryGlyph';
-import { VIEWBOX_MAX } from '../constants/inquiryLayout';
+import { LENS_BACKDROP_SIZE, VIEWBOX_MAX } from '../constants/inquiryLayout';
 import { getBackboneStartColors, toRgbString } from '../minimap/InquiryMinimapRenderer';
 import { createSvgElement } from '../minimap/svgUtils';
 import { InquiryZone } from '../state';
@@ -58,6 +58,33 @@ export function buildIconSymbols(defs: SVGDefsElement, createIconSymbol: (defs: 
         }
     });
     return ids;
+}
+
+/** Fades the lens backdrop out toward its edges, into the background's dots. */
+export function buildLensBackdropMask(defs: SVGDefsElement): void {
+    const radius = LENS_BACKDROP_SIZE / 2;
+    const fade = createSvgElement('radialGradient');
+    fade.setAttribute('id', 'ert-inquiry-lens-backdrop-fade');
+    for (const [offset, opacity] of [['35%', '1'], ['85%', '0']]) {
+        const stop = createSvgElement('stop');
+        stop.setAttribute('offset', offset);
+        stop.setAttribute('stop-color', '#ffffff');
+        stop.setAttribute('stop-opacity', opacity);
+        fade.appendChild(stop);
+    }
+    const mask = createSvgElement('mask');
+    mask.setAttribute('id', 'ert-inquiry-lens-backdrop-mask');
+    mask.setAttribute('maskUnits', 'userSpaceOnUse');
+    const area = createSvgElement('rect');
+    area.setAttribute('fill', 'url(#ert-inquiry-lens-backdrop-fade)');
+    for (const el of [mask, area]) {
+        el.setAttribute('x', String(-radius));
+        el.setAttribute('y', String(-radius));
+        el.setAttribute('width', String(radius * 2));
+        el.setAttribute('height', String(radius * 2));
+    }
+    mask.appendChild(area);
+    defs.append(fade, mask);
 }
 
 export function buildZoneGradients(defs: SVGDefsElement, deps: ZoneGradientDeps): void {

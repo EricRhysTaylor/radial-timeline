@@ -4,6 +4,8 @@
   height: 100%;
   display: block;
   --ert-inquiry-texture-opacity: 0.12;
+  /* 11 screen pixels in drawing units; the view sets it for each pane. */
+  --ert-inquiry-text-floor: 11px;
   --ert-inquiry-neutral: color-mix(in srgb, var(--text-muted) 70%, transparent);
   --ert-inquiry-alert: var(--rt-color-due);
   --ert-inquiry-empty: color-mix(in srgb, var(--rt-color-due) 60%, var(--text-muted));
@@ -93,70 +95,39 @@
   opacity: var(--ert-inquiry-texture-opacity);
 }
 
-.ert-inquiry-mode-icons {
-  color: var(--text-normal);
-  pointer-events: all;
+.ert-inquiry-lens-backdrop {
+  pointer-events: none;
 }
 
-.ert-inquiry-mode-icon {
-  --ert-inquiry-mode-icon-color: var(--text-normal);
-  color: var(--ert-inquiry-mode-icon-color);
+.ert-inquiry-lens-backdrop-art {
+  fill: none;
+  stroke: var(--ert-inquiry-lens-backdrop-color, var(--text-normal));
+  stroke-width: 1px;
   opacity: 0;
-  pointer-events: none;
-  cursor: default;
-  transform-box: fill-box;
-  transform-origin: center center;
-  transition: opacity 180ms ease, color 180ms ease, filter 180ms ease, transform 180ms ease;
+  transition: opacity 180ms ease;
 }
 
-.ert-inquiry-mode-icon-hit {
-  fill: transparent;
-  pointer-events: all;
-  cursor: pointer;
+/* The rings are pale before an answer, too pale for a thin line on a light page. */
+.theme-light .ert-inquiry-lens-backdrop-art {
+  stroke: color-mix(in srgb, var(--ert-inquiry-lens-backdrop-color, var(--text-normal)) 50%, var(--text-normal));
 }
 
-.ert-inquiry-mode-icon path {
-  fill: currentColor;
-  pointer-events: visiblePainted;
+.ert-inquiry-lens-backdrop-art path {
+  vector-effect: non-scaling-stroke;
 }
 
-.ert-inquiry-svg.is-mode-icon-covered .ert-inquiry-mode-icons,
-.ert-inquiry-svg.is-mode-icon-covered .ert-inquiry-mode-icon-hit,
-.ert-inquiry-svg.is-mode-icon-covered .ert-inquiry-mode-icon path {
-  pointer-events: none;
+.ert-inquiry-svg.is-mode-flow .ert-inquiry-lens-backdrop-art--flow {
+  --ert-inquiry-lens-backdrop-color: var(--ert-inquiry-flow-ring-color, var(--text-normal));
+  opacity: 0.26;
 }
 
-.ert-inquiry-svg.is-mode-flow .ert-inquiry-mode-icon--flow {
-  --ert-inquiry-mode-icon-color: var(--ert-inquiry-flow-ring-color, var(--text-normal));
-  opacity: 0.36;
+.ert-inquiry-svg.is-mode-depth .ert-inquiry-lens-backdrop-art--depth {
+  --ert-inquiry-lens-backdrop-color: var(--ert-inquiry-depth-ring-color, var(--text-normal));
+  opacity: 0.26;
 }
 
-.ert-inquiry-svg.is-mode-depth .ert-inquiry-mode-icon--depth {
-  --ert-inquiry-mode-icon-color: var(--ert-inquiry-depth-ring-color, var(--text-normal));
-  opacity: 0.36;
-}
-
-.ert-inquiry-svg.is-mode-icon-hover:not(.is-guidance-lockout):not(.is-running).is-mode-flow .ert-inquiry-mode-icon--flow {
-  opacity: 0.78;
-  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--ert-inquiry-flow-ring-color, var(--text-normal)) 72%, transparent));
-  transform: scale(1.03);
-}
-
-.ert-inquiry-svg.is-mode-icon-hover:not(.is-guidance-lockout):not(.is-running).is-mode-depth .ert-inquiry-mode-icon--depth {
-  opacity: 0.78;
-  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--ert-inquiry-depth-ring-color, var(--text-normal)) 72%, transparent));
-  transform: scale(1.03);
-}
-
-.ert-inquiry-svg.is-guidance-lockout .ert-inquiry-mode-icon,
-.ert-inquiry-svg.is-guidance-lockout .ert-inquiry-mode-icon-hit {
-  pointer-events: none;
-  cursor: default;
-}
-
-.ert-inquiry-svg.is-guidance-lockout.is-mode-flow .ert-inquiry-mode-icon--flow,
-.ert-inquiry-svg.is-guidance-lockout.is-mode-depth .ert-inquiry-mode-icon--depth {
-  opacity: 0.12;
+.ert-inquiry-svg.is-guidance-lockout .ert-inquiry-lens-backdrop {
+  opacity: 0.4;
 }
 
 .ert-inquiry-debug {
@@ -261,7 +232,7 @@
 
 /* ── Token cap context labels ── */
 .ert-inquiry-minimap-tokencap-label {
-  font-size: 13px;
+  font-size: max(13px, var(--ert-inquiry-text-floor));
   font-weight: 500;
   opacity: 0.55;
   letter-spacing: 0.06em;
@@ -532,7 +503,7 @@
   gap: var(--size-2-3);
   height: 100%;
   color: var(--text-muted);
-  font: 600 17px var(--font-interface);
+  font: 600 max(17px, var(--ert-inquiry-text-floor)) var(--font-interface);
   font-variant-numeric: tabular-nums;
 }
 
@@ -558,6 +529,12 @@
   pointer-events: none;
 }
 
+/* Icons hold no text. A constant here keeps a resize from restyling every one of them. */
+.ert-inquiry-minimap-ticks,
+.ert-inquiry-cc-cells {
+  --ert-inquiry-text-floor: 0px;
+}
+
 .ert-inquiry-cc-cell {
   pointer-events: auto;
   cursor: pointer;
@@ -576,7 +553,7 @@
 }
 
 .ert-inquiry-cc-corpus-title {
-  font-size: 15px;
+  font-size: max(15px, var(--ert-inquiry-text-floor));
   font-weight: 700;
   letter-spacing: 0.10em;
   text-transform: uppercase;
@@ -601,7 +578,7 @@
 }
 
 .ert-inquiry-cc-label {
-  font-size: 13px;
+  font-size: max(13px, var(--ert-inquiry-text-floor));
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -720,7 +697,7 @@
 }
 
 .ert-inquiry-cc-class-label {
-  font-size: 12px;
+  font-size: max(12px, var(--ert-inquiry-text-floor));
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1065,7 +1042,9 @@
   filter: drop-shadow(0 0 8px color-mix(in srgb, var(--ert-inquiry-zone-color) 85%, transparent));
 }
 
+/* No larger than its circle. */
 .inq-zone-dot-text {
+  font-size: clamp(16px, var(--ert-inquiry-text-floor), 22px);
   pointer-events: none;
   transition: fill 160ms ease, opacity 160ms ease, filter 160ms ease;
 }
@@ -1296,14 +1275,14 @@
 }
 
 .ert-inquiry-svg text.ert-inquiry-scene-dossier-anchor {
-  font-size: 19px;
+  font-size: max(19px, var(--ert-inquiry-text-floor));
   font-style: italic;
   letter-spacing: 0.02em;
   fill: color-mix(in srgb, var(--text-normal) 84%, #f1dcc2);
 }
 
 .ert-inquiry-scene-dossier-body {
-  font-size: 21px;
+  font-size: max(21px, var(--ert-inquiry-text-floor));
   font-weight: 500;
 }
 
@@ -1315,14 +1294,14 @@
 }
 
 .ert-inquiry-svg text.ert-inquiry-scene-dossier-body--secondary {
-  font-size: 17px;
+  font-size: max(17px, var(--ert-inquiry-text-floor));
   fill: color-mix(in srgb, var(--text-normal) 72%, #d9b489);
   opacity: 0.8;
 }
 
 .ert-inquiry-svg text:is(.ert-inquiry-scene-dossier-footer, .ert-inquiry-scene-dossier-source) {
   font-family: var(--font-monospace), "SFMono-Regular", "IBM Plex Mono", monospace;
-  font-size: 12px;
+  font-size: max(12px, var(--ert-inquiry-text-floor));
 }
 
 .ert-inquiry-svg text.ert-inquiry-scene-dossier-footer {
@@ -1385,13 +1364,13 @@
 }
 
 .ert-inquiry-preview-hero {
-  font-size: 22px;
+  font-size: max(22px, var(--ert-inquiry-text-floor));
   font-weight: 750;
   font-style: italic;
 }
 
 .ert-inquiry-preview-running-note {
-  font-size: 12px;
+  font-size: max(12px, var(--ert-inquiry-text-floor));
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1400,7 +1379,7 @@
 }
 
 .ert-inquiry-preview-meta {
-  font-size: 12px;
+  font-size: max(12px, var(--ert-inquiry-text-floor));
   font-weight: 500;
   letter-spacing: 0.18em;
   text-transform: uppercase;
@@ -1422,7 +1401,7 @@
 }
 
 .ert-inquiry-preview-pill-text {
-  font-size: 14px;
+  font-size: max(14px, var(--ert-inquiry-text-floor));
   font-weight: 500;
   letter-spacing: 0.02em;
   opacity: var(--ert-inquiry-pill-text-opacity);
@@ -1470,7 +1449,7 @@
 }
 
 .ert-inquiry-preview-pill.is-history-slot .ert-inquiry-preview-pill-text {
-  font-size: 12px;
+  font-size: max(12px, var(--ert-inquiry-text-floor));
 }
 
 .ert-inquiry-preview-pill.is-token-amber .ert-inquiry-preview-pill-bg {
@@ -1498,7 +1477,7 @@
 }
 
 .ert-inquiry-preview-footer {
-  font-size: 14px;
+  font-size: max(14px, var(--ert-inquiry-text-floor));
 }
 
 .ert-inquiry-preview-shimmer-band {
@@ -1608,7 +1587,7 @@
 }
 
 .ert-inquiry-engine-timer {
-  font-size: 18px;
+  font-size: max(18px, var(--ert-inquiry-text-floor));
   font-weight: 200;
   letter-spacing: 0.01em;
   user-select: none;

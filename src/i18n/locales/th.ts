@@ -1423,10 +1423,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "noPreviousBook": "ไม่มีหนังสือเล่มก่อนหน้า",
             "noNextBook": "ไม่มีหนังสือเล่มต่อไป"
         },
-        "navTooltip": {
-            "flowLens": "เปลี่ยนเป็นเลนส์ไหล",
-            "depthLens": "เปลี่ยนเป็นเลนส์ความลึก"
-        },
         "runner": {
             "contactingProvider": "Inquiry: ติดต่อผู้ให้บริการ AI",
             "running": "วิ่งตอนนี้ ({{evidenceMode}}). ETA หยาบ {{estimateLabel}}.",

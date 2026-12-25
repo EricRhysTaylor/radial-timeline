@@ -1,12 +1,10 @@
 import {
-    MINIMAP_GROUP_Y
-} from '../minimap/InquiryMinimapRenderer';
-import {
     PREVIEW_DETAIL_GAP,
     PREVIEW_FOOTER_GAP,
     PREVIEW_FOOTER_HEIGHT,
     PREVIEW_HERO_LINE_HEIGHT,
     PREVIEW_HERO_MAX_LINES,
+    PREVIEW_HERO_SIZE,
     PREVIEW_META_GAP,
     PREVIEW_META_LINE_HEIGHT,
     PREVIEW_PANEL_PADDING_X,
@@ -16,13 +14,14 @@ import {
     PREVIEW_PILL_GAP_Y,
     PREVIEW_PILL_HEIGHT,
     PREVIEW_PILL_PADDING_X,
+    PREVIEW_PILL_TEXT_SIZE,
     PREVIEW_RESULTS_FOOTER_OFFSET,
     PREVIEW_RESULTS_HERO_MAX_LINES,
-    PREVIEW_RESULTS_HERO_MAX_WIDTH,
     PREVIEW_RUNNING_CONTENT_OFFSET_Y,
     PREVIEW_SHIMMER_OVERHANG,
     PREVIEW_SHIMMER_WIDTH
 } from '../constants/inquiryLayout';
+import { floorLineHeight } from '../inquiryPaneLayout';
 import { clearSvgChildren, createSvgElement } from '../minimap/svgUtils';
 import type { InquiryLens, InquiryZone } from '../state';
 import type { InquiryPreviewRow } from '../types/inquiryViewTypes';
@@ -50,7 +49,8 @@ export function renderInquiryPromptPreviewLayout(args: {
     metaOverride?: string;
     hideEmpty?: boolean;
     isRunning: boolean;
-    minimapLayoutLength?: number;
+    answerWidth: number;
+    textFloor: number;
     setBalancedHeroText: (
         textEl: SVGTextElement,
         text: string,
@@ -86,46 +86,45 @@ export function renderInquiryPromptPreviewLayout(args: {
     const modeLabel = args.mode === 'flow' ? 'Flow' : 'Depth';
     const isResultsPreview = refs.previewGroup.classList.contains('is-results');
     const heroTargetLines = 3;
-    const heroBaseWidth = args.minimapLayoutLength ?? (PREVIEW_PANEL_WIDTH - (PREVIEW_PANEL_PADDING_X * 2));
+    const heroLineHeight = floorLineHeight(PREVIEW_HERO_LINE_HEIGHT, PREVIEW_HERO_SIZE, args.textFloor);
+    const metaLineHeight = floorLineHeight(PREVIEW_META_LINE_HEIGHT, 12, args.textFloor);
     const contentOffsetY = args.isRunning ? PREVIEW_RUNNING_CONTENT_OFFSET_Y : 0;
     refs.previewHero.setAttribute('y', String(PREVIEW_PANEL_PADDING_Y + contentOffsetY));
 
     let heroLines = 0;
     if (isResultsPreview) {
-        const resultsWidth = Math.max(heroBaseWidth, PREVIEW_RESULTS_HERO_MAX_WIDTH);
         heroLines = args.setWrappedSvgText(
             refs.previewHero,
             args.question,
-            resultsWidth,
+            args.answerWidth,
             PREVIEW_RESULTS_HERO_MAX_LINES,
-            PREVIEW_HERO_LINE_HEIGHT,
+            heroLineHeight,
             {
                 preferFrontLoaded: true,
                 minNonFinalFillRatio: 0.72
             }
         );
     } else {
-        const hoverHeroWidth = Math.max(heroBaseWidth, PREVIEW_RESULTS_HERO_MAX_WIDTH);
         heroLines = args.setBalancedHeroText(
             refs.previewHero,
             args.question,
-            hoverHeroWidth,
-            PREVIEW_HERO_LINE_HEIGHT,
+            args.answerWidth,
+            heroLineHeight,
             PREVIEW_HERO_MAX_LINES
         );
         if (heroLines > heroTargetLines) {
             heroLines = args.setBalancedHeroText(
                 refs.previewHero,
                 args.question,
-                hoverHeroWidth,
-                PREVIEW_HERO_LINE_HEIGHT,
+                args.answerWidth,
+                heroLineHeight,
                 heroTargetLines
             );
         }
     }
 
     if (refs.previewMeta) {
-        const metaY = PREVIEW_PANEL_PADDING_Y + contentOffsetY + (heroLines * PREVIEW_HERO_LINE_HEIGHT) + PREVIEW_META_GAP;
+        const metaY = PREVIEW_PANEL_PADDING_Y + contentOffsetY + (heroLines * heroLineHeight) + PREVIEW_META_GAP;
         const metaText = args.metaOverride ?? `${zoneLabel} + ${modeLabel}`.toUpperCase();
         refs.previewMeta.textContent = metaText;
         refs.previewMeta.setAttribute('y', String(metaY));
@@ -133,20 +132,23 @@ export function renderInquiryPromptPreviewLayout(args: {
 
     const detailStartY = PREVIEW_PANEL_PADDING_Y
         + contentOffsetY
-        + (heroLines * PREVIEW_HERO_LINE_HEIGHT)
+        + (heroLines * heroLineHeight)
         + PREVIEW_META_GAP
-        + PREVIEW_META_LINE_HEIGHT
+        + metaLineHeight
         + PREVIEW_DETAIL_GAP;
+    const pillHeight = floorLineHeight(PREVIEW_PILL_HEIGHT, PREVIEW_PILL_TEXT_SIZE, args.textFloor);
     const rowCount = layoutInquiryPreviewPills({
         rows: refs.previewRows,
         values: args.rows,
         startY: detailStartY,
+        availableWidth: args.answerWidth,
+        pillHeight,
         hideEmpty: args.hideEmpty,
         onSvgClear: args.onSvgClear,
         onSvgNodeCreate: args.onSvgNodeCreate
     });
     const rowsBlockHeight = rowCount
-        ? (rowCount * PREVIEW_PILL_HEIGHT) + ((rowCount - 1) * PREVIEW_PILL_GAP_Y)
+        ? (rowCount * pillHeight) + ((rowCount - 1) * PREVIEW_PILL_GAP_Y)
         : 0;
     const footerY = detailStartY + rowsBlockHeight + PREVIEW_FOOTER_GAP;
     if (refs.previewFooter) {
@@ -250,12 +252,13 @@ export function updateInquiryPreviewShimmerLayout(args: {
 export function updateInquiryResultsFooterPosition(args: {
     refs: InquiryPreviewRendererRefs;
     isRunning: boolean;
+    minimapY: number;
     panelY: number;
     backboneBottom: number;
 }): void {
     if (!args.refs.previewFooter || !args.refs.previewGroup) return;
     if (!args.refs.previewGroup.classList.contains('is-results')) return;
-    const footerY = (MINIMAP_GROUP_Y + args.backboneBottom + PREVIEW_RESULTS_FOOTER_OFFSET) - args.panelY;
+    const footerY = (args.minimapY + args.backboneBottom + PREVIEW_RESULTS_FOOTER_OFFSET) - args.panelY;
     args.refs.previewFooter.setAttribute('y', footerY.toFixed(2));
     updateInquiryPreviewClickTargetLayout({
         refs: args.refs,
@@ -302,6 +305,8 @@ function layoutInquiryPreviewPills(args: {
     rows: InquiryPreviewRow[];
     values: string[];
     startY: number;
+    availableWidth: number;
+    pillHeight: number;
     hideEmpty?: boolean;
     onSvgClear: () => void;
     onSvgNodeCreate: () => void;
@@ -322,9 +327,10 @@ function layoutInquiryPreviewPills(args: {
         const textWidth = row.text.getComputedTextLength();
         const width = Math.ceil(textWidth + (PREVIEW_PILL_PADDING_X * 2));
         row.bg.setAttribute('width', String(width));
-        row.bg.setAttribute('height', String(PREVIEW_PILL_HEIGHT));
-        row.bg.setAttribute('rx', String(PREVIEW_PILL_HEIGHT / 2));
-        row.bg.setAttribute('ry', String(PREVIEW_PILL_HEIGHT / 2));
+        row.bg.setAttribute('height', String(args.pillHeight));
+        row.bg.setAttribute('rx', String(args.pillHeight / 2));
+        row.bg.setAttribute('ry', String(args.pillHeight / 2));
+        row.text.setAttribute('y', String(args.pillHeight / 2 + 1));
         row.bg.setAttribute('x', '0');
         row.bg.setAttribute('y', '0');
         items.push({ row, width });
@@ -335,14 +341,22 @@ function layoutInquiryPreviewPills(args: {
     const splitIndex = items.length > 3
         ? pickInquiryPillSplit(items.map(item => item.width), maxRowWidth)
         : items.length;
-    const rows = [items.slice(0, splitIndex), items.slice(splitIndex)].filter(row => row.length);
+    const balanced = [items.slice(0, splitIndex), items.slice(splitIndex)].filter(row => row.length);
+    const rowWidth = (row: typeof items): number =>
+        row.reduce((sum, item) => sum + item.width, 0) + (PREVIEW_PILL_GAP_X * (row.length - 1));
+    const rows = balanced.every(row => rowWidth(row) <= args.availableWidth) ? balanced : [];
+    if (!rows.length) {
+        for (const item of items) {
+            const last = rows[rows.length - 1];
+            if (last && rowWidth([...last, item]) <= args.availableWidth) last.push(item);
+            else rows.push([item]);
+        }
+    }
 
     rows.forEach((row, rowIndex) => {
         const widths = row.map(item => item.width);
-        const totalWidth = widths.reduce((sum, value) => sum + value, 0);
-        const rowWidth = totalWidth + (PREVIEW_PILL_GAP_X * (row.length - 1));
-        let cursor = -rowWidth / 2;
-        const rowY = args.startY + (rowIndex * (PREVIEW_PILL_HEIGHT + PREVIEW_PILL_GAP_Y));
+        let cursor = -rowWidth(row) / 2;
+        const rowY = args.startY + (rowIndex * (args.pillHeight + PREVIEW_PILL_GAP_Y));
         row.forEach((item, index) => {
             item.row.group.setAttribute('transform', `translate(${cursor.toFixed(2)} ${rowY.toFixed(2)})`);
             cursor += widths[index] + PREVIEW_PILL_GAP_X;

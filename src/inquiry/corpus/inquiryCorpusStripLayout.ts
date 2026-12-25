@@ -1,88 +1,141 @@
-import {
-    CC_BOTTOM_MARGIN,
-    CC_COLUMN_GAP_EXTRA,
-    CC_PAGE_BASE_SIZE,
-    CC_RIGHT_MARGIN,
-    SCENE_DOSSIER_WIDTH,
-    VIEWBOX_MAX
-} from '../constants/inquiryLayout';
-import { ZONE_LAYOUT } from '../zoneLayout';
-import { ZONE_SEGMENT_HALF_HEIGHT } from '../components/InquiryGlyph';
+import { CC_PAGE_BASE_SIZE } from '../constants/inquiryLayout';
+import type { InquiryCorpusRegion } from '../inquiryPaneLayout';
 import type { CorpusCcEntry, CorpusCcGroup } from '../types/inquiryViewTypes';
 import { CORPUS_PAGE_ASPECT } from './inquiryCorpusPageGlyph';
+import {
+    CORPUS_COLUMN_STEP,
+    packCorpusColumns,
+    packCorpusRows
+} from './inquiryCorpusPacking';
 
-type CorpusSide = 'left' | 'right';
-
-type CorpusColumn = {
-    group: CorpusCcGroup;
-    entries: CorpusCcEntry[];
-};
+const LABEL_LINE = 20;
 
 type CorpusClassLayout = {
     group: CorpusCcGroup;
-    side: CorpusSide;
-    centerX: number;
     x: number;
+    y: number;
+    align: 'center' | 'start';
 };
 
-export function buildCorpusStripLayout(classGroups: CorpusCcGroup[], requestedPage: number) {
+type CorpusPlacement = { entry: CorpusCcEntry; x: number; y: number };
+
+export type CorpusStripLayout = {
+    page: number;
+    pageCount: number;
+    pageWidth: number;
+    pageHeight: number;
+    placements: CorpusPlacement[];
+    classLayouts: CorpusClassLayout[];
+    heading: {
+        arrangement: 'stacked';
+        centerX: number;
+        titleY: number;
+        scopeY: number;
+        legendX: number;
+        legendY: number;
+    } | {
+        arrangement: 'line';
+        y: number;
+        /** The only class, when its label belongs in the heading. */
+        group?: CorpusCcGroup;
+    };
+    pagerX: number;
+    pagerY: number;
+};
+
+/** Positions of the corpus icons and labels, in drawing units. */
+export function buildCorpusStripLayout(args: {
+    classGroups: CorpusCcGroup[];
+    region: InquiryCorpusRegion;
+    textFloor: number;
+    getLabel: (group: CorpusCcGroup) => string;
+    requestedPage: number;
+}): CorpusStripLayout {
+    const { classGroups, region, textFloor } = args;
     const pageWidth = CC_PAGE_BASE_SIZE;
     const pageHeight = Math.round(pageWidth * CORPUS_PAGE_ASPECT);
-    const gap = pageWidth;
-    const columnGap = pageWidth + CC_COLUMN_GAP_EXTRA;
-    const columnStep = pageWidth + columnGap;
-    const titleY = gap;
-    const docStartY = titleY + gap;
-    const zoneTop = Math.round(Math.min(ZONE_LAYOUT.setup.y, ZONE_LAYOUT.pressure.y) - ZONE_SEGMENT_HALF_HEIGHT);
-    const top = zoneTop - docStartY;
-    const bottom = VIEWBOX_MAX - CC_BOTTOM_MARGIN;
-    const rowStep = pageHeight + gap;
-    const rowsPerColumn = Math.floor((bottom - zoneTop + gap) / rowStep);
+    const packing = classGroups.map(group => ({ count: group.items.length, label: args.getLabel(group) }));
+    const base = { pageWidth, pageHeight, pagerY: region.pagerY };
+    const clampPage = (pageCount: number): number => Math.max(0, Math.min(args.requestedPage, pageCount - 1));
 
-    // Leave a gutter beyond the dossier panel for the large braces and their font metrics.
-    const innerEdge = SCENE_DOSSIER_WIDTH / 2 + 54;
-    const rightBlockRight = VIEWBOX_MAX - CC_RIGHT_MARGIN;
-    const anchorRightX = rightBlockRight - pageWidth;
-    const columnsPerSide = Math.floor((anchorRightX - innerEdge) / columnStep) + 1;
-    const columnsPerPage = columnsPerSide * 2;
-    const columns: CorpusColumn[] = [];
-    for (const group of classGroups) {
-        // An empty class can still carry the existing class-level control.
-        const count = Math.max(1, Math.ceil(group.items.length / rowsPerColumn));
-        for (let index = 0; index < count; index++) {
-            const start = index * rowsPerColumn;
-            columns.push({ group, entries: group.items.slice(start, start + rowsPerColumn) });
+    if (region.arrangement === 'rows') {
+        const pages = packCorpusRows(packing, region.columns, region.rows, textFloor);
+        const page = clampPage(pages.length);
+        const left = -(region.columns * CORPUS_COLUMN_STEP - (CORPUS_COLUMN_STEP - pageWidth)) / 2;
+        const placements: CorpusPlacement[] = [];
+        const classLayouts: CorpusClassLayout[] = [];
+        for (const slot of pages[page]) {
+            const group = classGroups[slot.group];
+            const x = left + slot.column * CORPUS_COLUMN_STEP;
+            const y = region.top + slot.row * CORPUS_COLUMN_STEP;
+            if (slot.entry === null) classLayouts.push({ group, x, y: y + pageHeight / 2, align: 'start' });
+            else placements.push({ entry: group.items[slot.entry], x, y });
         }
+        return {
+            ...base,
+            page,
+            pageCount: pages.length,
+            placements,
+            classLayouts,
+            heading: { arrangement: 'line', y: region.headingY, group: classGroups.length === 1 ? classGroups[0] : undefined },
+            pagerX: 0
+        };
     }
 
-    const pageCount = Math.max(1, Math.ceil(columns.length / columnsPerPage));
-    const page = Math.max(0, Math.min(requestedPage, pageCount - 1));
-    const columnStart = page * columnsPerPage;
-    const placements: Array<{ entry: CorpusCcEntry; x: number; y: number }> = [];
+    const pages = packCorpusColumns(packing, region.rows, region.sideWidth, textFloor);
+    const page = clampPage(pages.length);
+    const line = Math.max(LABEL_LINE, textFloor * 1.4);
+    const classY = region.top - Math.max(pageWidth, textFloor * 1.1);
+    const scopeY = classY - line;
+    const titleY = scopeY - line;
+    const placements: CorpusPlacement[] = [];
     const classLayouts: CorpusClassLayout[] = [];
-    let rightBlockLeft = anchorRightX;
-
-    columns.slice(columnStart, columnStart + columnsPerPage).forEach(({ group, entries }, index) => {
-        const side: CorpusSide = index < columnsPerSide ? 'right' : 'left';
-        const column = index % columnsPerSide;
-        const distance = column * columnStep;
-        const x = side === 'right' ? anchorRightX - distance : -rightBlockRight + distance;
-        if (side === 'right') rightBlockLeft = x;
-
-        const lastClass = classLayouts[classLayouts.length - 1];
-        if (lastClass?.group === group && lastClass.side === side) {
-            lastClass.centerX = (lastClass.x + x + pageWidth) / 2;
+    const rightmostX = region.outerEdge - pageWidth;
+    let rightBlockLeft = rightmostX;
+    let runGroup = -1;
+    let runSide = '';
+    let runX = 0;
+    for (const slot of pages[page]) {
+        const group = classGroups[slot.group];
+        const x = slot.side === 'right' ? rightmostX - slot.distance : -region.outerEdge + slot.distance;
+        if (slot.side === 'right') rightBlockLeft = x;
+        if (runGroup === slot.group && runSide === slot.side) {
+            classLayouts[classLayouts.length - 1].x = (runX + x + pageWidth) / 2;
         } else {
-            classLayouts.push({ group, side, x, centerX: x + pageWidth / 2 });
+            runGroup = slot.group;
+            runSide = slot.side;
+            runX = x;
+            classLayouts.push({ group, x: x + pageWidth / 2, y: classY, align: 'center' });
         }
-
-        entries.forEach((entry, row) => {
-            placements.push({ entry, x, y: docStartY + row * rowStep });
-        });
-    });
-
+        for (let row = 0; row < slot.count; row++) {
+            placements.push({ entry: group.items[slot.start + row], x, y: region.top + row * CORPUS_COLUMN_STEP });
+        }
+    }
+    const centerX = (rightBlockLeft + region.outerEdge) / 2;
     return {
-        page, pageCount, pageWidth, pageHeight, top, titleY, anchorRightX,
-        placements, classLayouts, rightBlockLeft, rightBlockRight
+        ...base,
+        page,
+        pageCount: pages.length,
+        placements,
+        classLayouts,
+        heading: {
+            arrangement: 'stacked', centerX, titleY, scopeY,
+            legendX: rightmostX + pageWidth / 2, legendY: titleY - line * 2
+        },
+        pagerX: centerX
     };
+}
+
+/** The page that shows an entry, so a resize keeps the author's place. */
+export function findCorpusStripPage(
+    args: Parameters<typeof buildCorpusStripLayout>[0],
+    entryKey: string
+): number {
+    let page = 0;
+    for (;;) {
+        const layout = buildCorpusStripLayout({ ...args, requestedPage: page });
+        if (layout.placements.some(({ entry }) => entry.entryKey === entryKey)) return page;
+        page += 1;
+        if (page >= layout.pageCount) return args.requestedPage;
+    }
 }

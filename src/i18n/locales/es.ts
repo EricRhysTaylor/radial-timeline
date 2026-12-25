@@ -1423,10 +1423,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "noPreviousBook": "Sin libro anterior.",
             "noNextBook": "Ningún libro siguiente."
         },
-        "navTooltip": {
-            "flowLens": "Cambiar a lente de flujo.",
-            "depthLens": "Cambie a la lente de profundidad."
-        },
         "runner": {
             "contactingProvider": "Inquiry: Contactando con el proveedor de IA.",
             "running": "Corriendo ahora ({{evidenceMode}}). Eta áspera {{estimateLabel}}.",

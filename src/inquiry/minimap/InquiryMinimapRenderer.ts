@@ -27,7 +27,16 @@ import { buildPassSegments } from '../services/readiness';
 import { t } from '../../i18n';
 import { buildMinimapSubsetResult } from '../services/minimapSubset';
 import { createInquiryPager, updateInquiryPager, type InquiryPager } from '../dom/inquiryPager';
-import { buildMinimapTickLayout, getDefaultMinimapWidth, MINIMAP_MAX_ROWS, MINIMAP_TICK_SIZE } from './inquiryMinimapLayout';
+import {
+    buildMinimapTickLayout,
+    getMinimapPagerY,
+    getMinimapTopTickY,
+    MINIMAP_BASELINE_GAP,
+    MINIMAP_DEFAULT_LENGTH,
+    MINIMAP_ROW_GAP,
+    MINIMAP_TICK_SIZE
+} from './inquiryMinimapLayout';
+import type { InquiryPaneLayout } from '../inquiryPaneLayout';
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -41,7 +50,6 @@ type BackboneColors = [RgbColor, RgbColor, RgbColor];
 
 // ── Constants ────────────────────────────────────────────────────────
 
-export const MINIMAP_GROUP_Y = -520;
 export const MINIMAP_TOKEN_CAP_Y = 7;
 export const MINIMAP_TOKEN_CAP_BAR_HEIGHT = 4;
 export const MINIMAP_TOKEN_CAP_ENDCAP_HEIGHT = 10;
@@ -56,8 +64,6 @@ export const BACKBONE_FADE_OUT_MS = 800;
 const PREVIEW_PANEL_MINIMAP_GAP = 60;
 const PREVIEW_PANEL_PADDING_Y = 20;
 const MINIMAP_LUCIDE_VIEWBOX_SIZE = 24;
-const MINIMAP_LUCIDE_FILE_BOTTOM_INSET = 2;
-const MINIMAP_BOTTOM_ROW_BACKBONE_EXTRA_GAP = 2;
 
 type MinimapIconName = 'file-text' | 'file-x-corner' | 'book';
 
@@ -214,6 +220,8 @@ export class InquiryMinimapRenderer {
     private minimapTicks: SVGGElement[] = [];
     private minimapGroup?: SVGGElement;
     private minimapLayout?: { startX: number; length: number };
+    private groupY = 0;
+    private textFloor = 0;
     private tickPager?: InquiryPager;
     private lastTokenCapFillRatio = 0;
 
@@ -266,9 +274,9 @@ export class InquiryMinimapRenderer {
 
     /** Create the structural SVG elements for the minimap.
      *  Called once during InquiryView.buildSvg. */
-    initElements(parentGroup: SVGGElement, viewboxSize: number): void {
+    initElements(parentGroup: SVGGElement): void {
         this.minimapGroup = parentGroup;
-        const baselineLength = getDefaultMinimapWidth(viewboxSize);
+        const baselineLength = MINIMAP_DEFAULT_LENGTH;
         const baselineStartX = -(baselineLength / 2);
         this.minimapLayout = { startX: baselineStartX, length: baselineLength };
 
@@ -335,9 +343,21 @@ export class InquiryMinimapRenderer {
 
     // ── Read-only accessors ──────────────────────────────────────────
 
+    /** Move the minimap to its place in this pane's layout. */
+    setPane(pane: InquiryPaneLayout): void {
+        this.groupY = pane.minimapY;
+        this.textFloor = pane.textFloor;
+        this.minimapGroup?.setAttribute('transform', `translate(0 ${pane.minimapY})`);
+    }
+
     /** Whether the minimap SVG group has been initialized. */
     get hasGroup(): boolean {
         return !!this.minimapGroup;
+    }
+
+    /** Left end of the minimap, in drawing units. */
+    get startX(): number {
+        return this.minimapLayout?.startX ?? 0; // SAFE: the minimap has no start until initElements
     }
 
     /** Current minimap layout length, or undefined if not yet laid out. */
@@ -749,7 +769,7 @@ export class InquiryMinimapRenderer {
 
         const baselineStart = Math.round(this.minimapLayout.startX);
         const length = this.minimapLayout.length;
-        const labelY = MINIMAP_TOKEN_CAP_Y + MINIMAP_TOKEN_CAP_ENDCAP_HEIGHT + 12;
+        const labelY = MINIMAP_TOKEN_CAP_Y + MINIMAP_TOKEN_CAP_ENDCAP_HEIGHT + Math.max(12, this.textFloor * 0.85);
 
         // Left endcap label: "0"
         const leftLabel = createSvgText(this.minimapTokenCapLabelGroup, 'ert-inquiry-minimap-tokencap-label', '0', baselineStart, labelY);
@@ -964,7 +984,7 @@ export class InquiryMinimapRenderer {
     // ── Preview panel position ───────────────────────────────────────
 
     getPreviewPanelTargetY(): number {
-        return MINIMAP_GROUP_Y
+        return this.groupY
             + this.minimapBottomOffset
             + PREVIEW_PANEL_MINIMAP_GAP
             - PREVIEW_PANEL_PADDING_Y;
@@ -1055,7 +1075,7 @@ export class InquiryMinimapRenderer {
     renderTicks(
         items: InquiryCorpusItem[],
         scope: InquiryScope,
-        viewboxSize: number,
+        region: InquiryPaneLayout['minimap'],
         callbacks: {
             getItemTitle: (item: InquiryCorpusItem) => string;
             registerDomEvent: (el: HTMLElement, event: string, handler: (e: Event) => void) => void;
@@ -1069,7 +1089,6 @@ export class InquiryMinimapRenderer {
     ): {
         tickLayouts: Array<{ x: number; y: number; width: number; height: number; rowIndex: number }>;
         tickWidth: number;
-        topTickY: number;
         page: number;
     } | null {
         if (!this.minimapGroup || !this.minimapTicksEl || !this.minimapLayout || !this.minimapBaseline) return null;
@@ -1078,7 +1097,7 @@ export class InquiryMinimapRenderer {
         this.minimapSweepTicks = [];
         this.pendingSweepLayout = undefined;
 
-        const layout = buildMinimapTickLayout(items.length, viewboxSize, page);
+        const layout = buildMinimapTickLayout(items.length, region, page);
         const { length, rowCount, columnCount } = layout;
         const visibleItems = items.slice(layout.firstIndex, layout.firstIndex + layout.visibleCount);
         const tickWidth = MINIMAP_TICK_SIZE;
@@ -1086,10 +1105,7 @@ export class InquiryMinimapRenderer {
         const capWidth = 2;
         const capHalfWidth = Math.round(capWidth / 2);
         const isSaga = scope === 'saga';
-        const rowGap = 9;
-        const baselineGap = rowGap + MINIMAP_LUCIDE_FILE_BOTTOM_INSET + MINIMAP_BOTTOM_ROW_BACKBONE_EXTRA_GAP;
-        const topTickY = -(baselineGap + tickHeight * rowCount + rowGap * (rowCount - 1));
-        const capHeight = Math.max(30, -topTickY + 8);
+        const capHeight = Math.max(30, -getMinimapTopTickY(rowCount) + 8);
 
         const baselineStart = -Math.round(length / 2);
         const baselineEnd = baselineStart + length;
@@ -1105,8 +1121,7 @@ export class InquiryMinimapRenderer {
             }, callbacks.onPageStep, callbacks.registerDomEvent);
         }
         if (this.tickPager) {
-            const pagerY = -(baselineGap + (tickHeight + rowGap) * MINIMAP_MAX_ROWS + 50);
-            updateInquiryPager(this.tickPager, layout.page, layout.pageCount, baselineStart, pagerY);
+            updateInquiryPager(this.tickPager, layout.page, layout.pageCount, baselineStart, getMinimapPagerY(region.maxRows));
         }
         this.minimapBaseline.setAttribute('x1', String(baselineStart));
         this.minimapBaseline.setAttribute('y1', '0');
@@ -1173,7 +1188,7 @@ export class InquiryMinimapRenderer {
             const rowIndex = Math.floor(i / columnCount);
             const colIndex = i % columnCount;
             const pos = layout.firstCenter + layout.columnStep * colIndex;
-            const rowY = -(baselineGap + tickHeight + ((rowCount - 1 - rowIndex) * (tickHeight + rowGap)));
+            const rowY = -(MINIMAP_BASELINE_GAP + tickHeight + ((rowCount - 1 - rowIndex) * (tickHeight + MINIMAP_ROW_GAP)));
             const x = Math.round(pos - (tickWidth / 2));
             const y = Math.round(rowY);
             const tick = createSvgGroup(this.minimapTicksEl, 'ert-inquiry-minimap-tick', x, y);
@@ -1227,7 +1242,7 @@ export class InquiryMinimapRenderer {
             tickLayouts.push({ x, y, width: tickWidth, height: tickHeight, rowIndex });
         }
 
-        return { tickLayouts, tickWidth, topTickY, page: layout.page };
+        return { tickLayouts, tickWidth, page: layout.page };
     }
 
     // ── Finding states ───────────────────────────────────────────────

@@ -1439,10 +1439,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             noPreviousBook: '前の書籍はありません。',
             noNextBook: '次の書籍はありません。',
         },
-        navTooltip: {
-            flowLens: 'Flow レンズに切り替え。',
-            depthLens: 'Depth レンズに切り替え。',
-        },
         runner: {
             contactingProvider: 'Inquiry: AI プロバイダーに接続中。',
             running: '現在実行中（{{evidenceMode}}）。概算 ETA {{estimateLabel}}。',

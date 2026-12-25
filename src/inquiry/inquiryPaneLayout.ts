@@ -1,0 +1,229 @@
+/**
+ * The shape of the Inquiry drawing for one pane.
+ *
+ * The drawing has the pane's own shape. Its scale is the largest at which the wheel, the
+ * minimap and the corpus fit. The wheel stays centred on the origin. The corpus stands in
+ * columns beside it in a wide pane and lies in rows under it in a tall one.
+ */
+import {
+    CC_BOTTOM_MARGIN,
+    CC_PAGE_BASE_SIZE,
+    CC_RIGHT_MARGIN,
+    PREVIEW_HERO_LINE_HEIGHT,
+    PREVIEW_HERO_SIZE,
+    PREVIEW_RESULTS_HERO_MAX_WIDTH,
+    SCENE_DOSSIER_CANVAS_Y,
+    SCENE_DOSSIER_FOCUS_RADIUS,
+    SCENE_DOSSIER_WIDTH
+} from './constants/inquiryLayout';
+import { ZONE_LAYOUT } from './zoneLayout';
+import { ZONE_SEGMENT_HALF_HEIGHT } from './components/InquiryGlyph';
+import {
+    CORPUS_COLUMN_STEP,
+    packCorpusColumns,
+    packCorpusRows,
+    type CorpusPackingGroup
+} from './corpus/inquiryCorpusPacking';
+import {
+    getMinimapColumns,
+    getMinimapPagerY,
+    getMinimapTopTickY,
+    type InquiryMinimapRegion
+} from './minimap/inquiryMinimapLayout';
+
+export type InquiryCorpusRegion = {
+    arrangement: 'columns';
+    /** Top of the first icon. */
+    top: number;
+    rows: number;
+    outerEdge: number;
+    sideWidth: number;
+    pagerY: number;
+} | {
+    arrangement: 'rows';
+    top: number;
+    rows: number;
+    columns: number;
+    headingY: number;
+    pagerY: number;
+};
+
+export type InquiryPaneLayout = {
+    /** Pixels per drawing unit. */
+    scale: number;
+    viewBox: { x: number; y: number; width: number; height: number };
+    /** Smallest text size, in drawing units. */
+    textFloor: number;
+    answerWidth: number;
+    minimapY: number;
+    minimap: InquiryMinimapRegion;
+    corpus: InquiryCorpusRegion;
+};
+
+type Candidate = InquiryPaneLayout & { minimapPages: number; corpusPages: number };
+
+export type InquiryPaneContent = {
+    scenes: number;
+    corpus: CorpusPackingGroup[];
+};
+
+export const MINIMUM_TEXT_PX = 11;
+/** The square Inquiry was first drawn in. No pane draws smaller than this square would. */
+export const BASE_SIZE = 1600;
+const MAX_SCALE = 1.25;
+const SCALE_STEP = 0.005;
+/** A corpus is split into pages only to reach this scale, or this much more than the square's. */
+const READABLE_SCALE = 0.5;
+const READABLE_GAIN = 1.15;
+
+const MINIMAP_Y = -520;
+const WIDE_MINIMAP_ROWS = 6;
+const TOP_MARGIN = 28;
+const PAGER_TOP_MARGIN = 7;
+const PAGER_HEIGHT = 44;
+const PAGER_GAP = 3;
+const WHEEL_BOTTOM = SCENE_DOSSIER_FOCUS_RADIUS + SCENE_DOSSIER_CANVAS_Y + 10;
+const WHEEL_WIDTH = SCENE_DOSSIER_WIDTH + 20;
+const ANSWER_LINES = 4; // A full answer at PREVIEW_RESULTS_HERO_MAX_WIDTH.
+const ANSWER_MARGIN = 80;
+const TALL_ANSWER_MARGIN = 50;
+const HEADING_GAP = 20;
+/** Leaves a gutter beyond the scene comment for its large braces. */
+const COLUMNS_INNER_EDGE = SCENE_DOSSIER_WIDTH / 2 + 54;
+const COLUMNS_TOP = Math.round(Math.min(ZONE_LAYOUT.setup.y, ZONE_LAYOUT.pressure.y) - ZONE_SEGMENT_HALF_HEIGHT);
+const MIN_CORPUS_ROWS = 3;
+
+export function floorText(size: number, textFloor: number): number {
+    return Math.max(size, textFloor);
+}
+
+/** Line height for text whose size may have been raised to the floor. */
+export function floorLineHeight(lineHeight: number, size: number, textFloor: number): number {
+    return lineHeight * Math.max(1, textFloor / size);
+}
+
+/** Extra height an answer needs once it wraps to a narrower pane. */
+function answerGrowth(answerWidth: number, textFloor: number): number {
+    const enlarged = Math.max(1, textFloor / PREVIEW_HERO_SIZE);
+    const lines = Math.ceil(ANSWER_LINES * PREVIEW_RESULTS_HERO_MAX_WIDTH * enlarged / answerWidth);
+    return Math.ceil(lines * PREVIEW_HERO_LINE_HEIGHT * enlarged - ANSWER_LINES * PREVIEW_HERO_LINE_HEIGHT);
+}
+
+function minimapTop(rows: number, paged: boolean): number {
+    return paged ? getMinimapPagerY(rows) - PAGER_TOP_MARGIN : getMinimapTopTickY(rows) - TOP_MARGIN;
+}
+
+function wideCandidate(
+    width: number,
+    height: number,
+    scale: number,
+    content: InquiryPaneContent,
+    reserveAnswer: boolean
+): Candidate | null {
+    const viewWidth = width / scale;
+    const viewHeight = height / scale;
+    const outerEdge = viewWidth / 2 - CC_RIGHT_MARGIN;
+    const sideWidth = outerEdge - COLUMNS_INNER_EDGE;
+    if (sideWidth < CC_PAGE_BASE_SIZE) return null;
+
+    const textFloor = MINIMUM_TEXT_PX / scale;
+    const answerWidth = Math.min(PREVIEW_RESULTS_HERO_MAX_WIDTH, viewWidth - 2 * ANSWER_MARGIN);
+    const minimapY = MINIMAP_Y - (reserveAnswer ? answerGrowth(answerWidth, textFloor) : 0);
+    const maxLength = viewWidth - 2 * CC_RIGHT_MARGIN;
+    const rowsNeeded = Math.max(1, Math.ceil(content.scenes / getMinimapColumns(maxLength)));
+    const minimapPages = Math.ceil(rowsNeeded / WIDE_MINIMAP_ROWS);
+    const y = minimapY + minimapTop(Math.min(rowsNeeded, WIDE_MINIMAP_ROWS), minimapPages > 1);
+    const bottom = y + viewHeight;
+    if (bottom < WHEEL_BOTTOM) return null;
+
+    const corpusBottom = bottom - CC_BOTTOM_MARGIN;
+    const rows = Math.floor((corpusBottom - COLUMNS_TOP + CORPUS_COLUMN_STEP - CC_PAGE_BASE_SIZE) / CORPUS_COLUMN_STEP);
+    const corpusPages = packCorpusColumns(content.corpus, rows, sideWidth, textFloor).length;
+    return {
+        scale,
+        viewBox: { x: -viewWidth / 2, y, width: viewWidth, height: viewHeight },
+        textFloor,
+        answerWidth,
+        minimapY,
+        minimap: { maxLength, maxRows: WIDE_MINIMAP_ROWS },
+        corpus: { arrangement: 'columns', top: COLUMNS_TOP, rows, outerEdge, sideWidth, pagerY: corpusBottom + PAGER_GAP },
+        minimapPages,
+        corpusPages
+    };
+}
+
+function tallCandidate(width: number, height: number, scale: number, content: InquiryPaneContent): Candidate | null {
+    const viewWidth = width / scale;
+    const viewHeight = height / scale;
+    if (viewWidth < WHEEL_WIDTH) return null;
+
+    const textFloor = MINIMUM_TEXT_PX / scale;
+    const answerWidth = Math.min(PREVIEW_RESULTS_HERO_MAX_WIDTH, viewWidth - 2 * TALL_ANSWER_MARGIN);
+    const minimapY = MINIMAP_Y - answerGrowth(answerWidth, textFloor);
+    const maxLength = viewWidth - 2 * CC_RIGHT_MARGIN;
+    const minimapColumns = getMinimapColumns(maxLength);
+    const minimapRowsNeeded = Math.max(1, Math.ceil(content.scenes / minimapColumns));
+    const columns = Math.floor((maxLength + CORPUS_COLUMN_STEP - CC_PAGE_BASE_SIZE) / CORPUS_COLUMN_STEP);
+    const headingY = WHEEL_BOTTOM + HEADING_GAP + floorText(15, textFloor) / 2;
+    const top = headingY + floorText(15, textFloor) / 2 + HEADING_GAP;
+
+    // Share the height between the two, giving the minimap no more pages than it needs.
+    let best: Candidate | null = null;
+    for (let minimapPages = 1; minimapPages <= minimapRowsNeeded; minimapPages++) {
+        if (best && minimapPages >= best.minimapPages + best.corpusPages) break;
+        const minimapRows = Math.ceil(minimapRowsNeeded / minimapPages);
+        const y = minimapY + minimapTop(minimapRows, minimapPages > 1);
+        const bottom = y + viewHeight;
+        const rowsAbove = (edge: number): number =>
+            Math.floor((edge - top + CORPUS_COLUMN_STEP - CC_PAGE_BASE_SIZE) / CORPUS_COLUMN_STEP);
+        const rowsWithoutPager = rowsAbove(bottom - CC_BOTTOM_MARGIN / 2);
+        if (rowsWithoutPager < 1) continue;
+        let rows = rowsWithoutPager;
+        let corpusPages = packCorpusRows(content.corpus, columns, rows, textFloor).length;
+        if (corpusPages > 1) {
+            rows = rowsAbove(bottom - CC_BOTTOM_MARGIN);
+            if (rows < MIN_CORPUS_ROWS) continue;
+            corpusPages = packCorpusRows(content.corpus, columns, rows, textFloor).length;
+        }
+        if (best && best.minimapPages + best.corpusPages <= minimapPages + corpusPages) continue;
+        best = {
+            scale,
+            viewBox: { x: -viewWidth / 2, y, width: viewWidth, height: viewHeight },
+            textFloor,
+            answerWidth,
+            minimapY,
+            minimap: { maxLength, maxRows: minimapRows },
+            corpus: {
+                arrangement: 'rows', top, rows, columns, headingY,
+                pagerY: bottom - PAGER_HEIGHT - PAGER_GAP
+            },
+            minimapPages,
+            corpusPages
+        };
+    }
+    return best;
+}
+
+export function buildInquiryPaneLayout(width: number, height: number, content: InquiryPaneContent): InquiryPaneLayout {
+    const baseScale = Math.min(width, height) / BASE_SIZE;
+    const base = wideCandidate(width, height, baseScale, content, false);
+    if (!base) throw new Error(`Inquiry has no layout for a pane of ${width} by ${height}.`);
+    const square = wideCandidate(BASE_SIZE, BASE_SIZE, 1, content, false) ?? base;
+    const largest = (from: number, downTo: number, maxCorpusPages: number): Candidate | null => {
+        for (let scale = from; scale > downTo; scale -= SCALE_STEP) {
+            const candidates = [
+                wideCandidate(width, height, scale, content, true),
+                tallCandidate(width, height, scale, content)
+            ].filter((candidate): candidate is Candidate => candidate !== null
+                && candidate.minimapPages <= square.minimapPages
+                && candidate.corpusPages <= maxCorpusPages);
+            candidates.sort((a, b) => (a.minimapPages + a.corpusPages) - (b.minimapPages + b.corpusPages));
+            if (candidates.length) return candidates[0];
+        }
+        return null;
+    };
+    // The whole corpus on one page, unless that makes a large book too small to read.
+    return largest(MAX_SCALE, Math.max(baseScale, READABLE_SCALE), 1)
+        ?? largest(Math.max(baseScale * READABLE_GAIN, READABLE_SCALE), baseScale, square.corpusPages)
+        ?? base;
+}

@@ -1438,10 +1438,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             noPreviousBook: '이전 책이 없습니다.',
             noNextBook: '다음 책이 없습니다.',
         },
-        navTooltip: {
-            flowLens: 'Flow 렌즈로 전환합니다.',
-            depthLens: 'Depth 렌즈로 전환합니다.',
-        },
         runner: {
             contactingProvider: 'Inquiry: AI 제공자에 연결 중.',
             running: '현재 실행 중 ({{evidenceMode}}). 예상 ETA {{estimateLabel}}.',

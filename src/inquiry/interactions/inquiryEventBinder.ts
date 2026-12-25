@@ -19,15 +19,10 @@ export function bindInquiryDesktopShellEvents(args: {
     glyphHit?: SVGRectElement;
     flowRingHit?: SVGCircleElement;
     depthRingHit?: SVGCircleElement;
-    modeIconToggleHit?: SVGRectElement;
     onBackgroundClick: (event: MouseEvent) => void;
     onGlyphClick: () => void;
     onFlowRingClick: () => void;
     onDepthRingClick: () => void;
-    onModeIconClick: () => void;
-    onModeIconEnter: () => void;
-    onModeIconLeave: () => void;
-    onModeIconKeydown: (event: KeyboardEvent) => void;
     onGlyphEnter: () => void;
     onGlyphLeave: () => void;
     onFlowRingEnter: () => void;
@@ -48,14 +43,6 @@ export function bindInquiryDesktopShellEvents(args: {
     args.registerSvgEvent(args.flowRingHit, 'pointerleave', () => args.onFlowRingLeave());
     args.registerSvgEvent(args.depthRingHit, 'pointerenter', () => args.onDepthRingEnter());
     args.registerSvgEvent(args.depthRingHit, 'pointerleave', () => args.onDepthRingLeave());
-
-    if (!args.modeIconToggleHit) return;
-    args.registerSvgEvent(args.modeIconToggleHit, 'click', () => args.onModeIconClick());
-    args.registerSvgEvent(args.modeIconToggleHit, 'pointerenter', () => args.onModeIconEnter());
-    args.registerSvgEvent(args.modeIconToggleHit, 'pointerleave', () => args.onModeIconLeave());
-    args.registerSvgEvent(args.modeIconToggleHit, 'keydown', (event: Event) => {
-        args.onModeIconKeydown(event as KeyboardEvent);
-    });
 }
 
 export function bindInquiryPreviewPanelEvents(args: {

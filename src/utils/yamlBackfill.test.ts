@@ -270,12 +270,11 @@ describe('backfill keeps the author\'s YAML', () => {
         expect(result).toMatchObject({ updated: 1, failed: 0 });
     });
 
-    it('does not rename an older name onto one the note already has', async () => {
-        const { content, result } = await run('---\nClass: Scene\nSynopsis Update: Yes\nSummary Update: No\n---\nBody', { fieldsToInsert: { 'Summary Update': '', Act: '' } });
-        expect(content).toBe('---\nClass: Scene\nSynopsis Update: Yes\nSummary Update: No\nAct:\n---\nBody');
+    it('does not rename an old flag onto a name the note already has, in another letter case', async () => {
+        const { content, result } = await run('---\nClass: Scene\npulse update: Redo by Friday\nBeats Update: Yes\n---\nBody', { fieldsToInsert: { 'Pulse Update': '', Act: '' } });
+        expect(content).toBe('---\nClass: Scene\npulse update: Redo by Friday\nBeats Update: Yes\nAct:\n---\nBody');
         expect(result.failed).toBe(0);
     });
-
     it('fails on a broken note and leaves it alone', async () => {
         const source = '---\nClass: [\n---\nBody';
         const { content, result } = await run(source, { fieldsToInsert: { Act: '' } });

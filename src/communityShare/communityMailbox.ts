@@ -41,7 +41,7 @@ import type RadialTimelinePlugin from '../main';
 import { getFormattingLocale, t } from '../i18n';
 import { tooltip as applyTooltip } from '../utils/tooltip';
 import type { CommunityShareSettings } from '../types/settings';
-import { CommunityShareError, fetchCommunityMailbox, isThisComputersKeyProblem, syncCommunityProjects, type CommunityMailboxAnswer } from './communityShareClient';
+import { CommunityShareError, connectionKeysStoredHere, fetchCommunityMailbox, isThisComputersKeyProblem, syncCommunityProjects, type CommunityMailboxAnswer } from './communityShareClient';
 import { expectsBookListSync, hasCommunityConnection, normalizeCommunityShareSettings } from './communityShareSettings';
 
 export const COMMUNITY_SITE_URL = 'https://community.radialtimeline.com';
@@ -438,7 +438,7 @@ export class CommunityMailbox {
     private keyMissing: string | null = null;
     /** The connection the mailbox belongs to; null = hidden. */
     private connectionKey: string | null = null;
-    /** Bumped whenever the connection changes, so an older answer is dropped. */
+    /** Bumped whenever the connection or its key here changes, so an older answer is dropped. */
     private generation = 0;
     private inFlightGeneration: number | null = null;
     private lastAttemptAt = 0;
@@ -477,18 +477,21 @@ export class CommunityMailbox {
      */
     async syncNow(): Promise<void> {
         if (this.destroyed || this.syncing) return;
+        const generation = this.generation;
         this.syncing = true;
         this.emit();
         let failure: string | null = null;
+        let keyMissing: string | null = null;
         try {
             await syncCommunityProjects(this.plugin);
-            this.keyMissing = null;
         } catch (e) {
-            this.keyMissing = keyMissingMessage(e);
+            keyMissing = keyMissingMessage(e);
             failure = e instanceof Error ? e.message : String(e);
         }
+        // The author reconnected (or the plugin unloaded) while this was out.
+        if (this.destroyed || generation !== this.generation) return;
         this.syncing = false;
-        if (this.destroyed) return;
+        this.keyMissing = keyMissing;
         this.syncKey = this.currentSyncKey();
         this.emit();
         new Notice(failure === null
@@ -529,6 +532,7 @@ export class CommunityMailbox {
         this.answer = null;
         this.error = null;
         this.keyMissing = null;
+        this.syncing = false;
         this.clearTimer();
         this.emit();
         if (key !== null && this.listeners.size > 0) void this.refresh();
@@ -550,7 +554,7 @@ export class CommunityMailbox {
     private currentKey(): string | null {
         const share = normalizeCommunityShareSettings(this.plugin.settings.communityShare);
         if (!hasCommunityConnection(share)) return null;
-        return `${share.connection.connectionId}|${share.connection.secretId}`;
+        return `${share.connection.connectionId}|${share.connection.secretId}|${connectionKeysStoredHere()}`;
     }
 
     /** Everything the Community sync row reads from settings, as one comparable string. */

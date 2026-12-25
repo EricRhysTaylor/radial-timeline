@@ -3,10 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('./communityShareClient', async importOriginal => ({
     ...await importOriginal<typeof import('./communityShareClient')>(),
     fetchCommunityMailbox: vi.fn(),
-    syncCommunityProjects: vi.fn()
+    syncCommunityProjects: vi.fn(),
+    connectionKeysStoredHere: vi.fn(() => 0)
 }));
 
-import { CommunityShareError, fetchCommunityMailbox, syncCommunityProjects, type CommunityMailboxAnswer } from './communityShareClient';
+import { CommunityShareError, connectionKeysStoredHere, fetchCommunityMailbox, syncCommunityProjects, type CommunityMailboxAnswer } from './communityShareClient';
 import { buildDefaultCommunityShareSettings } from './communityShareSettings';
 import type { CommunityShareSettings } from '../types/settings';
 import {
@@ -52,8 +53,9 @@ function connectedPlugin(options: { connected?: boolean; books?: Array<{ id: str
 
 function deferred<T>() {
     let resolve!: (value: T) => void;
-    const promise = new Promise<T>(r => { resolve = r; });
-    return { promise, resolve };
+    let reject!: (error: unknown) => void;
+    const promise = new Promise<T>((r, no) => { resolve = r; reject = no; });
+    return { promise, resolve, reject };
 }
 
 describe('mailboxBadge works like the website account chip', () => {
@@ -531,6 +533,89 @@ describe('Community sync row', () => {
             await mailbox.syncNow();
             expect(reconnect(mailbox)).toBeUndefined();
             mailbox.destroy();
+        });
+
+        describe.each([
+            ['as a new connection', (plugin: ReturnType<typeof connectedPlugin>) => { plugin.settings.communityShare.connection.connectionId = 'conn-2'; }],
+            // Adding this computer to the vault again changes nothing in the settings: only its key is new.
+            ['with a new key for the same connection', () => undefined],
+        ])('when the author reconnects %s before an earlier call ends', (_, change) => {
+            const refused = () => new CommunityShareError('connection_secret_invalid', 'The key is not valid.');
+            const row = (mailbox: CommunityMailbox) => communitySyncRow(mailbox.view().sync!, Date.now());
+            const SYNCED = { ok: true, created: 0, updated: 0, projects: [] } as never;
+            let stored = 0;
+            beforeEach(() => { stored = 0; vi.mocked(connectionKeysStoredHere).mockImplementation(() => stored); });
+            afterEach(() => { vi.mocked(connectionKeysStoredHere).mockImplementation(() => 0); });
+            function reconnect(plugin: ReturnType<typeof connectedPlugin>, mailbox: CommunityMailbox) {
+                change(plugin);
+                stored++;
+                mailbox.settingsChanged();
+            }
+            async function syncingMailbox() {
+                const plugin = connectedPlugin();
+                plugin.settings.communityShare.connection.bookListSyncedAt = new Date().toISOString();
+                const mailbox = new CommunityMailbox(plugin as never);
+                mailbox.subscribe(() => undefined);
+                await vi.waitFor(() => expect(mailbox.view().answer).toEqual(EMPTY));
+                const old = deferred<never>();
+                syncMock.mockReturnValueOnce(old.promise);
+                return { plugin, mailbox, old, syncing: mailbox.syncNow() };
+            }
+
+            it('drops a sync that fails late', async () => {
+                const { plugin, mailbox, old, syncing } = await syncingMailbox();
+                reconnect(plugin, mailbox);
+                expect(row(mailbox).canSync).toBe(true);
+                old.reject(refused());
+                await syncing;
+                expect(row(mailbox).reconnect).toBeUndefined();
+                expect(mailbox.view().sync?.status).toBe('healthy');
+                mailbox.destroy();
+            });
+
+            it('drops a sync that succeeds late, so it cannot hide that the new key is refused', async () => {
+                const { plugin, mailbox, old, syncing } = await syncingMailbox();
+                fetchMock.mockReset().mockRejectedValue(refused());
+                reconnect(plugin, mailbox);
+                await vi.waitFor(() => expect(row(mailbox).reconnect).toBe(true));
+                old.resolve(SYNCED);
+                await syncing;
+                expect(row(mailbox).reconnect).toBe(true);
+                mailbox.destroy();
+            });
+
+            it('keeps showing the new sync as under way when the earlier one ends', async () => {
+                const { plugin, mailbox, old, syncing } = await syncingMailbox();
+                reconnect(plugin, mailbox);
+                const next = deferred<never>();
+                syncMock.mockReturnValueOnce(next.promise);
+                const syncingNext = mailbox.syncNow();
+                expect(syncMock).toHaveBeenCalledTimes(2);
+                old.reject(refused());
+                await syncing;
+                expect(mailbox.view().sync).toEqual({ status: 'syncing' });
+                next.resolve(SYNCED);
+                await syncingNext;
+                expect(mailbox.view().sync?.status).toBe('healthy');
+                mailbox.destroy();
+            });
+
+            it('checks again at once, and drops a check that fails late', async () => {
+                const old = deferred<CommunityMailboxAnswer>();
+                fetchMock.mockReset().mockReturnValueOnce(old.promise).mockResolvedValue(EMPTY);
+                const plugin = connectedPlugin();
+                plugin.settings.communityShare.connection.bookListSyncedAt = new Date().toISOString();
+                const mailbox = new CommunityMailbox(plugin as never);
+                mailbox.subscribe(() => undefined);
+                reconnect(plugin, mailbox);
+                await vi.waitFor(() => expect(mailbox.view().answer).toEqual(EMPTY));
+                old.reject(refused());
+                await old.promise.catch(() => undefined);
+                await Promise.resolve();
+                expect(row(mailbox).reconnect).toBeUndefined();
+                expect(mailbox.view().error).toBeNull();
+                mailbox.destroy();
+            });
         });
 
         it('leaves the row out with no books, and repaints with it when the first book arrives', () => {

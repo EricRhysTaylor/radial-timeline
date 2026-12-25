@@ -1261,7 +1261,6 @@ export const es: DeepPartial<TranslationKeys> = {
         done: 'Listo',
     },
     "notices": {
-        "aiTurnedOff": "Las funciones de IA están desactivadas. Active \"Habilitar funciones de AI LLM\" en Configuración → AI para usar esto.",
         "retiredPinSwapped": "Su modelo de IA pinned \"{{from}}\" se ha retirado. Radial Timeline Cambió el PIN a su sucesor, {{to}}."
     },
     "manuscriptModal": {
@@ -5136,7 +5135,6 @@ export const es: DeepPartial<TranslationKeys> = {
             setupNoScenesDetail: 'Comprueba la carpeta del libro activo y la propiedad Class de sus notas de escena.',
             setupOpenMaterialRules: 'Abrir las reglas de material',
             setupAiOffTitle: 'Las funciones de IA están desactivadas',
-            setupAiOffDetail: 'Activa las funciones de IA con modelos de lenguaje y elige el modelo que usará Inquiry.',
             setupEngineTitle: 'Conectar un modelo de IA',
             titleBarScope: 'Alcance de Inquiry · {{scope}}',
             titleBarBookShort: 'Libro {{book}}',

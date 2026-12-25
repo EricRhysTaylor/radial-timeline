@@ -88,6 +88,27 @@ describe('the model the author chose, and its feature certification', () => {
         expect(result.error).toBe(`Claude Haiku 5.5 isn’t certified for ${name} yet. Choose a model that is, such as ${alternative}, in AI settings.`);
     });
 
+    // Haiku 5.5 is cleared for Gossamer, so a refusal here is about the length alone.
+    it.each([
+        ['and another model can hold it', 1_020_000,
+            /^Claude Haiku 5\.5 can’t hold this much text for Gossamer\. Choose a model with a larger context window, such as [^{},]+, in AI settings\.$/],
+        ['and no model can hold it', 50_000_000,
+            /^Claude Haiku 5\.5 can’t hold this much text for Gossamer\. Choose a model with a larger context window in AI settings\.$/]
+    ] as const)('a request too long for the model says so, %s', async (_case, tokenEstimateInput, message) => {
+        const result = await new AIClient(makePlugin()).run({ ...gossamer, tokenEstimateInput });
+        expect(send).not.toHaveBeenCalled();
+        expect(result.aiStatus).toBe('unavailable');
+        expect(result.error).toMatch(message);
+    });
+
+    it('a model that is not certified keeps that reason, however long the request is', async () => {
+        const result = await new AIClient(makePlugin()).run({
+            ...gossamer, feature: 'SummaryRefresh', requiredCapabilities: featureRequiredCapabilities('SummaryRefresh'),
+            tokenEstimateInput: 50_000_000
+        });
+        expect(result.error).toBe('Claude Haiku 5.5 isn’t certified for Summary refresh yet. Choose another model in AI settings.');
+    });
+
     it('the setup check lets Gossamer begin on Haiku and stops Summary, by name', async () => {
         expect(await aiSetupProblem(makePlugin(), 'Gossamer')).toBeNull();
         expect(await aiSetupProblem(makePlugin(), 'SummaryRefresh'))

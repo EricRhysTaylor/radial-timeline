@@ -1276,7 +1276,6 @@ export const de: DeepPartial<TranslationKeys> = {
         done: 'Fertig',
     },
     notices: {
-        aiTurnedOff: 'KI-Funktionen sind ausgeschaltet. Schalten Sie "KI-LLM-Funktionen aktivieren" unter Einstellungen → AI ein, um dies zu nutzen.',
         retiredPinSwapped: 'Ihr fest gewähltes KI-Modell "{{from}}" wurde eingestellt. Radial Timeline hat die Auswahl auf den Nachfolger {{to}} umgestellt.',
     },
     manuscriptModal: {
@@ -5129,7 +5128,6 @@ export const de: DeepPartial<TranslationKeys> = {
             setupNoScenesDetail: 'Prüfe den Ordner des aktiven Buchs und die Eigenschaft Class in den Szenennotizen.',
             setupOpenMaterialRules: 'Materialregeln öffnen',
             setupAiOffTitle: 'KI-Funktionen sind deaktiviert',
-            setupAiOffDetail: 'Aktiviere die LLM-Funktionen und wähle das Modell für Inquiry.',
             setupEngineTitle: 'KI-Modell verbinden',
             titleBarScope: 'Inquiry-Umfang · {{scope}}',
             titleBarBookShort: 'Buch {{book}}',

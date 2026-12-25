@@ -1276,7 +1276,6 @@ export const ko: DeepPartial<TranslationKeys> = {
         done: '완료',
     },
     notices: {
-        aiTurnedOff: 'AI 기능이 꺼져 있습니다. 사용하려면 설정 → AI에서 "AI LLM 기능 활성화"를 켜세요.',
         retiredPinSwapped: '고정해 둔 AI 모델 "{{from}}"이(가) 지원 종료되었습니다. Radial Timeline이 고정 모델을 후속 모델 {{to}}(으)로 바꿨습니다.',
     },
     manuscriptModal: {
@@ -5129,7 +5128,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             setupNoScenesDetail: '활성 책의 폴더와 해당 장면 노트의 Class 속성을 확인하세요.',
             setupOpenMaterialRules: '자료 규칙 열기',
             setupAiOffTitle: 'AI 기능이 꺼져 있습니다',
-            setupAiOffDetail: 'AI LLM 기능을 켜고 Inquiry에서 사용할 모델을 선택하세요.',
             setupEngineTitle: 'AI 모델 연결',
             titleBarScope: 'Inquiry 범위 · {{scope}}',
             titleBarBookShort: '책 {{book}}',

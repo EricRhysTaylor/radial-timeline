@@ -21,13 +21,16 @@ export class PinnedModelCannotRunError extends Error {
     readonly missingCapabilities: Capability[];
     /** The model the router would use without the author's choice, if any. */
     readonly capableModel: ModelInfo | null;
+    /** The model is cleared for the feature, and only the request's text is too long for it. */
+    readonly tooSmall: boolean;
 
-    constructor(pinned: ModelInfo, missingCapabilities: Capability[], capableModel: ModelInfo | null) {
+    constructor(pinned: ModelInfo, missingCapabilities: Capability[], capableModel: ModelInfo | null, tooSmall: boolean) {
         super(`${pinned.label} cannot run this request${capableModel ? `; ${capableModel.label} can` : ''}.`);
         this.name = 'PinnedModelCannotRunError';
         this.pinned = pinned;
         this.missingCapabilities = missingCapabilities;
         this.capableModel = capableModel;
+        this.tooSmall = tooSmall;
     }
 }
 
@@ -131,11 +134,14 @@ export function selectModel(models: ModelInfo[], request: ModelSelectionRequest)
             : undefined;
         const chosen = inCatalog(pinnedAlias) ?? inCatalog(successorAlias);
         if (chosen && chosen.status !== 'deprecated' && !capable.includes(chosen)) {
-            if (fitsRequestSize(chosen, request) && isModelCertifiedFor(chosen, request.feature)) {
+            const certified = isModelCertifiedFor(chosen, request.feature);
+            if (fitsRequestSize(chosen, request) && certified) {
                 eligible = [...capable, chosen];
             } else {
                 const missing = request.requiredCapabilities.filter(cap => !chosen.capabilities.includes(cap));
-                throw new PinnedModelCannotRunError(chosen, missing, suggestAlternative(models, chosen, request));
+                const tooSmall = (certified || !missing.length)
+                    && (request.contextTokensNeeded ?? 0) > chosen.contextWindow;
+                throw new PinnedModelCannotRunError(chosen, missing, suggestAlternative(models, chosen, request), tooSmall);
             }
         }
     }

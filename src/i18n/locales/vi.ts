@@ -1261,7 +1261,6 @@ export const vi: DeepPartial<TranslationKeys> = {
         done: 'Xong',
     },
     "notices": {
-        "aiTurnedOff": "Các tính năng AI bị tắt. Bật \"Bật tính năng AI LLM\" trong Cài đặt → AI để sử dụng tính năng này.",
         "retiredPinSwapped": "Mô hình AI được ghim của bạn \"{{from}}\" đã nghỉ hưu. Radial Timeline đã chuyển mã PIN sang người kế nhiệm của nó, {{to}}."
     },
     "manuscriptModal": {
@@ -5137,7 +5136,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             setupNoScenesDetail: 'Kiểm tra thư mục của sách đang mở và thuộc tính Class trong các ghi chú cảnh của sách đó.',
             setupOpenMaterialRules: 'Mở quy tắc nội dung',
             setupAiOffTitle: 'Các tính năng AI đang tắt',
-            setupAiOffDetail: 'Bật tính năng AI LLM rồi chọn mô hình mà bạn muốn Inquiry sử dụng.',
             setupEngineTitle: 'Kết nối mô hình AI',
             titleBarScope: 'Phạm vi Inquiry · {{scope}}',
             titleBarBookShort: 'Sách {{book}}',

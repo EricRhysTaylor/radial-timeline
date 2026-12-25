@@ -33,7 +33,7 @@ describe('Chronologue hover with the planet calendar on', () => {
         }
         expect(controller).not.toContain('lightAltNumberSquare');
         const synopsisHover = handler(mode, 'pointerover');
-        expect(synopsisHover).toContain('if (view.chronologueState.shift || view.chronologueState.alien || isSubplotDragActive()) {');
+        expect(synopsisHover).toContain('if (view.chronologueState.shift || view.chronologueState.alien || dragging()) {');
     });
 
     it('still measures between two clicked scenes in Alt', () => {

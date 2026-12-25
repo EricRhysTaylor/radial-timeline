@@ -148,10 +148,20 @@ function isRunDate(date: string): boolean {
     });
 }
 
-/** Whether the part after "by" is a model the plugin knows by name: a cloud model, a recommended local one, or the author's own in Settings. So is what a run writes when it doesn't know its model. */
+/**
+ * What the AI jobs beta (7.6.3 to 8.10.0, removed 2026-12-11) wrote after "by":
+ * the name the author's Claude app gave itself, "Claude app · Opus 5.5", with a
+ * Claude model the plugin knows, or "local agent" when it gave none.
+ */
+function isAiJobClient(name: string): boolean {
+    const model = /^Claude app · ([A-Z][a-z]+ \d+(?:\.\d+)?)$/.exec(name)?.[1];
+    return name === 'local agent' || (model !== undefined && isKnownCloudModel(`Claude ${model}`));
+}
+
+/** Whether the part after "by" is a model the plugin knows by name: a cloud model, a recommended local one, or the author's own in Settings. So is what a run writes when it doesn't know its model, and what the AI jobs beta wrote. */
 function isKnownModel(model: string): boolean {
     const local = [stampSettings().aiSettings?.localLlm?.defaultModelId, ...getLocalModelList().models.flatMap(({ get }) => [get.ollama, get.huggingFace])];
-    return model === UNKNOWN_MODEL || isKnownCloudModel(model) || local.some(id => !!id && (model === id || model === describeAiRunModel('ollama', id)));
+    return model === UNKNOWN_MODEL || isKnownCloudModel(model) || isAiJobClient(model) || local.some(id => !!id && (model === id || model === describeAiRunModel('ollama', id)));
 }
 
 /**

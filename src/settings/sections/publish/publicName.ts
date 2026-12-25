@@ -82,8 +82,8 @@ function whenNoteReread(plugin: RadialTimelinePlugin, path: string, ms = 3000): 
     });
 }
 
-/** Per book: the name on its way to Community, or why the last send failed. `disconnected`: Community said the labelled book is disconnected there. */
-export type NameSendState = { kind: 'sending'; title: string } | { kind: 'failed'; reason: string; disconnected?: true };
+/** Per book: the name on its way to Community, or why the last send failed. `disconnected`: Community said the labelled book is disconnected there, in answer to this choice on this connection. */
+export type NameSendState = { kind: 'sending'; title: string } | { kind: 'failed'; reason: string; disconnected?: LabelChoice };
 
 const sendStates = new Map<string, NameSendState>();
 /** Per book: draw its Community line again in place. The latest render sets it. */
@@ -103,6 +103,7 @@ export function nameSendState(bookId: string): NameSendState | undefined {
 async function sendName(plugin: RadialTimelinePlugin, book: BookProfile, title: string, overLabel?: LabelChoice): Promise<boolean> {
     sendStates.set(book.id, { kind: 'sending', title });
     lineRedraws.get(book.id)?.();
+    const connectionId = connectionIdNow(plugin);
     let sent = false;
     try {
         await sendPublicTitle(plugin, book.id, title, overLabel);
@@ -112,11 +113,19 @@ async function sendName(plugin: RadialTimelinePlugin, book: BookProfile, title: 
         sendStates.set(book.id, {
             kind: 'failed',
             reason: communityShareErrorText(error, t('ui.communityShareSection.titleNotSynced')),
-            ...(overLabel && error instanceof CommunityShareError && error.code === 'book_disconnected' ? { disconnected: true } : {}),
+            ...(overLabel && error instanceof CommunityShareError && error.code === 'book_disconnected' ? { disconnected: { ...overLabel, connectionId } } : {}),
         });
     }
     lineRedraws.get(book.id)?.();
     return sent;
+}
+
+/** Whether the author was told that the book is disconnected, about this same connection, label, Title and note. */
+function toldDisconnected(plugin: RadialTimelinePlugin, seen: LabelChoice): boolean {
+    const last = sendStates.get(seen.bookId);
+    const told = last?.kind === 'failed' ? last.disconnected : undefined;
+    return told !== undefined && told.connectionId === connectionIdNow(plugin)
+        && told.label === seen.label && told.title === seen.title && told.path === seen.path;
 }
 
 /**
@@ -339,8 +348,8 @@ export function renderLegacyLabelRow(host: HTMLElement, plugin: RadialTimelinePl
             .onClick(async () => {
                 button.setDisabled(true);
                 // Told that the book is disconnected, a second click sends it as a new one: Keep timeline updated can't, with no name chosen.
-                const last = sendStates.get(book.id);
-                const sent = await sendName(plugin, book, title, last?.kind === 'failed' && last.disconnected ? { ...seen, asNewBook: true } : seen);
+                // Not when the connection, label, Title or note is another one since: then this click tells them again.
+                const sent = await sendName(plugin, book, title, toldDisconnected(plugin, seen) ? { ...seen, asNewBook: true } : seen);
                 redraw();
                 if (sent) new Notice(t('ui.publishSection.communityNameSent', { title }));
             }));

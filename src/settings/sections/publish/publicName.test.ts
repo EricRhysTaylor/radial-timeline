@@ -205,11 +205,11 @@ describe('a Title an old Public label is kept in front of', () => {
 
     describe('its row', () => {
         /** The row's buttons, by name. */
-        const row = (title: string | undefined, { connected = true, card = undefined as string | undefined, label = 'The Long Night', written = title as unknown } = {}) => {
+        const row = (title: string | undefined, { connected = true, card = undefined as string | undefined, label = 'The Long Night', written = title as unknown, connectionId = 'c-1', path = NOTE_PATH } = {}) => {
             const { book, plugin } = setup();
             book.publicLabel = label;
             Object.assign(plugin.app, bookDetailsVault({ 'Book 1': written as string }));
-            Object.assign(plugin.settings, { communityShare: { enabled: true, tier: 1, connection: { status: connected ? 'connected' : 'disconnected', connectionId: 'c-1', secretId: 's-1' } } });
+            Object.assign(plugin.settings, { communityShare: { enabled: true, tier: 1, connection: { status: connected ? 'connected' : 'disconnected', connectionId, secretId: 's-1' } } });
             vi.mocked(communityBookFor).mockReturnValue(card === undefined ? undefined : { projectId: 'p-1', title: card });
             const buttons = new Map<string, () => Promise<void>>();
             const add = vi.spyOn(Setting.prototype, 'addButton').mockImplementation(function (this: Setting, build: (button: never) => void) {
@@ -219,7 +219,7 @@ describe('a Title an old Public label is kept in front of', () => {
                 return this;
             } as never);
             const use = vi.fn(async () => undefined);
-            renderLegacyLabelRow({} as never, plugin as never, book as never, { title, path: NOTE_PATH }, use, () => undefined);
+            renderLegacyLabelRow({} as never, plugin as never, book as never, { title, path }, use, () => undefined);
             add.mockRestore();
             return { buttons, use, plugin };
         };
@@ -245,6 +245,25 @@ describe('a Title an old Public label is kept in front of', () => {
             expect(asNew()).toBe(true);
             await send();
             expect(asNew()).toBeUndefined();
+        });
+
+        it.each([
+            ['connection', { connectionId: 'c-2' }],
+            ['label', { label: 'Another Label' }],
+            ['Title', { title: 'Another Title' }],
+            ['note', { path: 'Book 1/Details.md' }],
+        ])('Send tells the author again, before it makes a new book, when the %s is another one since', async (_what, { title = 'My Real Title', ...since }: { title?: string; connectionId?: string; label?: string; path?: string }) => {
+            const asNew = () => (vi.mocked(sendPublicTitle).mock.calls.at(-1)![3] as { asNewBook?: true }).asNewBook;
+            const disconnected = () => vi.mocked(sendPublicTitle).mockRejectedValueOnce(new CommunityShareError('book_disconnected', 'Disconnected.'));
+            disconnected();
+            await row('My Real Title').buttons.get('Send “My Real Title”')!();
+            const send = row(title, since).buttons.get(`Send “${title}”`)!;
+            disconnected();
+            await send();
+            expect(asNew()).toBeUndefined();
+            // Told about this one now, so the next click is the author's yes.
+            await send();
+            expect(asNew()).toBe(true);
         });
 
         it('is not shown in a vault that is not connected', () => {

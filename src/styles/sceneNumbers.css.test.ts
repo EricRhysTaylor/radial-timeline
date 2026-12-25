@@ -170,6 +170,19 @@ describe('SVG indicators and scene overlays', () => {
         }
     });
 
+    it.each(['coloring', 'lens'])('keeps receded dense badges and missing dates quiet under %s', overlay => {
+        const svg = wheel({ 'data-mode': 'chronologue', 'data-ert-density': 'overview', 'data-timetable-overlay': overlay });
+        const badge = [container, svg, cascadeNode('g', 'ert-quiet-number')];
+        const square = { ...cascadeNode('rect', 'rt-number-square'), attributes: { 'data-timetable-recede': 'square' } };
+        const number = { ...cascadeNode('text', 'rt-number-text'), attributes: { 'data-timetable-recede': 'number' } };
+        expect(cascade([...badge, square], ['fill', 'stroke']).won)
+            .toEqual({ fill: 'var(--interactive-normal)', stroke: 'none' });
+        expect(cascade([...badge, number], ['fill']).won.fill).toBe('var(--text-muted)');
+        const group = { ...cascadeNode('g', 'rt-scene-group'), attributes: { 'data-ert-detail': 'overview', 'data-timetable-recede': 'scene' } };
+        const cell = { ...cascadeNode('path', 'rt-scene-path', 'ert-undated-slice'), attributes: { 'data-timetable-recede': 'cell' } };
+        expect(cascade([container, svg, group, cell], ['fill']).won.fill).toBe('var(--interactive-normal)');
+    });
+
     it('matches the Shift title to the neutral or accent surface', () => {
         const svg = wheel({ 'data-mode': 'chronologue', 'data-shift-mode': 'active' });
         const title = cascadeNode('use', 'rt-scene-title-use', 'rt-shift-active');

@@ -1293,13 +1293,13 @@ a.ert-pending-source:hover {
   stroke: none;
 
   /* The same overview paths can carry a missing-date warning at rest. */
-  &.ert-undated-slice:where(.radial-timeline-svg:not(.scene-hover, .ert-scene-spotlight, [data-search-active="true"], [data-shift-mode]) *) {
+  &.ert-undated-slice:not(.rt-non-selected):where(.radial-timeline-svg:not(.scene-hover, .ert-scene-spotlight, [data-search-active="true"], [data-shift-mode], [data-timetable-overlay]) *) {
     fill: var(--rt-color-due);
   }
 }
 
 /* A light dash keeps adjacent undated scenes countable, even on a red subplot. */
-.radial-timeline-svg:not(.scene-hover, .ert-scene-spotlight, [data-search-active="true"], [data-shift-mode]) .ert-scene-marks:not(.ert-hover-marks) .ert-undated-slice {
+.radial-timeline-svg:not(.scene-hover, .ert-scene-spotlight, [data-search-active="true"], [data-shift-mode], [data-timetable-overlay]) .ert-scene-marks:not(.ert-hover-marks) .ert-undated-slice {
   fill: var(--ert-color-white);
 }
 
@@ -1327,14 +1327,14 @@ a.ert-pending-source:hover {
   translate: var(--ert-rail-x, 0px) var(--ert-rail-y, 0px);
 }
 
-.radial-timeline-svg[data-ert-density] .ert-quiet-number:not(.ert-number-in-lens) .rt-number-text:not(.rt-scene-is-open, .rt-search-result, .rt-missing-when, .rt-selected, .rt-non-selected, .rt-shift-active) {
+.radial-timeline-svg[data-ert-density] .ert-quiet-number:not(.ert-number-in-lens) .rt-number-text:not(.rt-scene-is-open, .rt-search-result, .rt-missing-when, .rt-selected, .rt-non-selected, .rt-shift-active, [data-timetable-recede]) {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   stroke: none;
   fill: var(--text-normal);
 }
 
-.radial-timeline-svg[data-ert-density] .ert-quiet-number:not(.ert-number-in-lens) .rt-number-square:not(.rt-scene-is-open, .rt-search-result, .rt-missing-when, .rt-selected, .rt-non-selected, .rt-shift-active) {
+.radial-timeline-svg[data-ert-density] .ert-quiet-number:not(.ert-number-in-lens) .rt-number-square:not(.rt-scene-is-open, .rt-search-result, .rt-missing-when, .rt-selected, .rt-non-selected, .rt-shift-active, [data-timetable-recede]) {
   fill: var(--background-primary);
   stroke: var(--background-modifier-border);
   stroke-width: 1.5px;

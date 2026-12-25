@@ -41,7 +41,11 @@ export async function handleDominantSubplotSelection(
     if (!ring || !clickedGroup.getAttribute('data-path')) return;
     const label = Array.from(svgElement.querySelectorAll('.rt-subplot-ring-label-text'))
         .find(el => el.getAttribute('data-ring') === ring);
-    if (!label || label.getAttribute('data-subplot-index') === '0') return;
+    if (!label) return;
+    // Main Plot has no separate ring. Only a Main Plot coloured wedge
+    // on All Scenes can restore its priority over an earlier choice.
+    const main = label.getAttribute('data-subplot-index') === '0';
+    if (main && (clickedGroup.getAttribute('data-subplot-index') !== '0' || !view.plugin.settings.dominantSubplots)) return;
     const clickedSubplot = label.getAttribute('data-subplot-name');
     if (!clickedSubplot) return;
     
@@ -69,6 +73,8 @@ export async function handleDominantSubplotSelection(
     scenesInClickedSubplot.forEach(scene => {
         if (!scene.path) return;
         
+        // Main Plot is already the default on shared scenes without a preference.
+        if (main && !view.plugin.settings.dominantSubplots?.[scene.path]) return;
         const scenesWithSamePath = pathToScenes.get(scene.path) || [];
         if (scenesWithSamePath.length > 1 && view.plugin.settings.dominantSubplots?.[scene.path] !== clickedSubplot) {
             // This scene exists in multiple subplots - set dominant preference

@@ -128,10 +128,12 @@ describe('Pinned scene exchange', () => {
             vi.spyOn(readingPane, 'visibleCompanion').mockReturnValue({ leaf: view.leaf, file, pinned: false });
             const attrs = new Map([['d', 'arc Z pointer'], ['data-ert-painted-d', 'arc']]);
             const path = { getAttribute: (name: string) => attrs.get(name) };
-            const outline = { classList: { add: vi.fn() }, setAttribute: vi.fn() };
+            const outline = { classList: { add: vi.fn() }, setAttribute: vi.fn(), removeAttribute: vi.fn() };
             const layer = { appendChild: vi.fn(), replaceChildren: vi.fn() };
             const svg = { querySelector: () => layer, ownerDocument: { win: { createSvg: () => outline } } };
-            Object.assign(panel, { svg, groups: new Map([[file.path, [{ querySelector: () => path }]]]) });
+            let covered = false;
+            const group = { querySelector: () => path, getAttribute: (name: string) => name === 'display' && covered ? 'none' : null };
+            Object.assign(panel, { svg, groups: new Map([[file.path, [group]]]) });
             let sync = () => {};
             vi.stubGlobal('MutationObserver', class {
                 constructor(callback: () => void) { sync = callback; }
@@ -140,9 +142,18 @@ describe('Pinned scene exchange', () => {
             });
             view.sceneDetails.mark();
             expect(outline.setAttribute).toHaveBeenLastCalledWith('d', 'arc');
+            attrs.set('display', 'none');
+            sync();
+            expect(outline.setAttribute).toHaveBeenLastCalledWith('display', 'none');
+            attrs.delete('display');
+            covered = true;
+            sync();
+            expect(outline.setAttribute).toHaveBeenLastCalledWith('display', 'none');
+            covered = false;
             attrs.delete('data-ert-painted-d');
             attrs.set('d', 'resting arc');
             sync();
+            expect(outline.removeAttribute).toHaveBeenCalledWith('display');
             expect(outline.setAttribute).toHaveBeenLastCalledWith('d', 'resting arc');
         } finally {
             view.unload();

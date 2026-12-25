@@ -12,17 +12,24 @@ describe('Opening a scene on a wheel with All Scenes', () => {
         }));
         const svg = { querySelectorAll: () => labels } as unknown as SVGSVGElement;
         const scenes = ['Main Plot', 'Letters'].map(subplot => ({ path: 'a.md', subplot })) as TimelineItem[];
+        scenes.push({ path: 'main.md', subplot: 'Main Plot' } as TimelineItem);
         const saveSettings = vi.fn(async () => {});
         const plugin = { settings: { dominantSubplots: {} }, saveSettings };
-        const click = (ring: string) => handleDominantSubplotSelection({ plugin }, element({
-            'data-ring': ring, 'data-subplot-index': '1', 'data-path': 'a.md'
+        const click = (ring: string, index = '1') => handleDominantSubplotSelection({ plugin }, element({
+            'data-ring': ring, 'data-subplot-index': index, 'data-path': index === '0' ? 'main.md' : 'a.md'
         }), svg, scenes);
         await click('1');
+        await click('1', '0');
         expect(saveSettings).not.toHaveBeenCalled();
         expect(plugin.settings.dominantSubplots).toEqual({});
         await click('0');
         expect(plugin.settings.dominantSubplots).toEqual({ 'a.md': 'Letters' });
         await click('0');
+        await click('1');
         expect(saveSettings).toHaveBeenCalledTimes(1);
+        await click('1', '0');
+        expect(plugin.settings.dominantSubplots).toEqual({ 'a.md': 'Main Plot' });
+        await click('1', '0');
+        expect(saveSettings).toHaveBeenCalledTimes(2);
     });
 });

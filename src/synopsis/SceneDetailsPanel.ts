@@ -147,6 +147,17 @@ function highlight(parent: HTMLElement, text: string, terms: string[]) {
     parent.appendText(text.slice(end));
 }
 
+/** During hover a covered wedge can be hidden on the group or just its path.
+ * The separate foreground markers must follow both forms of suppression. */
+function markerVisible(marker: Element, group: Element, path: Element | null): boolean {
+    if (group.getAttribute('display') === 'none' || path?.getAttribute('display') === 'none') {
+        marker.setAttribute('display', 'none');
+        return false;
+    }
+    marker.removeAttribute('display');
+    return true;
+}
+
 /** One controller per view. Only the mounted nodes and listeners belong to a render. */
 export class SceneDetails {
     pinned?: TFile;
@@ -582,12 +593,16 @@ export class SceneDetails {
             if (!path) return;
             const outline = svg.ownerDocument.win.createSvg('path');
             outline.classList.add('ert-scene-companion');
-            const sync = () => outline.setAttribute('d', path.getAttribute('data-ert-painted-d') ?? path.getAttribute('d') ?? '');
+            const sync = () => {
+                if (!markerVisible(outline, group, path)) return;
+                outline.setAttribute('d', path.getAttribute('data-ert-painted-d') ?? path.getAttribute('d') ?? '');
+            };
             sync();
             layer.appendChild(outline);
             // Title expansion temporarily redistributes neighboring arcs.
             const observer = new MutationObserver(sync);
-            observer.observe(path, { attributeFilter: ['d'] });
+            observer.observe(path, { attributeFilter: ['d', 'display'] });
+            observer.observe(group, { attributeFilter: ['display'] });
             this.outlineObservers.push(observer);
         });
         if (!this.pinned) return;
@@ -607,10 +622,12 @@ export class SceneDetails {
                     `translate(${radius * Math.cos(angle)} ${radius * Math.sin(angle)}) rotate(42) scale(${scale})`);
             };
             layer.appendChild(pin);
-            const id = group.querySelector('.rt-scene-path')?.id;
+            const path = group.querySelector('.rt-scene-path');
+            const id = path?.id;
             const badgeGroup = id ? this.view.getSquareGroupForSceneId(svg, id) : null;
             const badgeRect = badgeGroup?.querySelector('rect');
             const sync = () => {
+                if (!markerVisible(pin, group, path)) return;
                 // The wedge, its title arc and its number square all move while a hovered title takes room.
                 const length = titleArc.getTotalLength();
                 const point = titleArc.getPointAtLength(length / 2);
@@ -636,6 +653,8 @@ export class SceneDetails {
             sync();
             const observer = new MutationObserver(sync);
             observer.observe(titleArc, { attributeFilter: ['d'] });
+            observer.observe(group, { attributeFilter: ['display'] });
+            if (path) observer.observe(path, { attributeFilter: ['display'] });
             if (badgeGroup) observer.observe(badgeGroup, { attributeFilter: ['transform'] });
             this.outlineObservers.push(observer);
         }

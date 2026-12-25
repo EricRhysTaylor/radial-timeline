@@ -529,7 +529,7 @@ it('traces the hovered scene in Progress, Narrative and Chronologue, and traces 
         const svg = {
             getAttribute: () => null,
             appendChild: vi.fn(),
-            classList: { add: vi.fn(), remove: vi.fn() },
+            classList: { add: vi.fn(), remove: vi.fn(), contains: () => false },
             querySelector: (selector: string) => selector === '#timeline-scene-layer' ? layer : null,
             querySelectorAll: (selector: string) => selector.startsWith('.rt-scene-group[data-path=') ? [group] : [],
             ownerDocument: { defaultView: win, win }
@@ -586,7 +586,7 @@ function hoverOverBands(mode: string, bands: Array<{ r: string; width: string; g
     const svg = {
         getAttribute: () => null,
         appendChild: vi.fn(),
-        classList: { add: vi.fn(), remove: vi.fn() },
+        classList: { add: vi.fn(), remove: vi.fn(), contains: () => false },
         querySelector: (selector: string) => selector === '#timeline-scene-layer' ? layer : null,
         querySelectorAll: (selector: string) => selector.startsWith('.rt-scene-group[data-path=') ? [group]
             : selector.includes('.rt-backdrop-ring-background') ? bandEls : [],
@@ -741,7 +741,7 @@ it("mutes Chronologue's title copies with their titles on hover, and lifts them 
     const svg = {
         getAttribute: () => null,
         appendChild: vi.fn(),
-        classList: { add: vi.fn(), remove: vi.fn() },
+        classList: classes(),
         querySelector: () => null,
         querySelectorAll: (selector: string) => selector.startsWith('.rt-scene-title-use') ? Object.values(copies)
             : selector.includes('.rt-scene-title') ? Object.values(titles) : [],
@@ -750,7 +750,13 @@ it("mutes Chronologue's title copies with their titles on hover, and lifts them 
     } as unknown as SVGSVGElement;
     Object.assign(view.plugin.settings, { enableSceneTitleAutoExpand: false });
     const manager = new SceneInteractionManager(view, svg, 3);
+    // Timetable left B lit. Entering A should retire the spotlight and its painted copy.
+    svg.classList.add('ert-scene-spotlight');
+    titles.b.classList.add('rt-selected');
+    copies.b.classList.add('rt-selected');
     manager.onSceneHover(group, 'a');
+    expect(svg.classList.contains('ert-scene-spotlight')).toBe(false);
+    expect(copies.b.classList.contains('rt-selected')).toBe(false);
     expect(copies.a.classList.contains('rt-non-selected')).toBe(false);
     expect(copies.b.classList.contains('rt-non-selected')).toBe(true);
     manager.onSceneLeave();
@@ -791,7 +797,7 @@ it('with a scene pinned, hovering another mutes the rest and keeps the pinned on
         const svg = {
             getAttribute: () => null,
             appendChild: vi.fn(),
-            classList: { add: vi.fn(), remove: vi.fn() },
+            classList: classes(),
             querySelector: () => null,
             querySelectorAll: (selector: string) => {
                 if (selector === '.rt-scene-group[data-path]') return scenes.map(s => s.group);

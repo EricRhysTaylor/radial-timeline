@@ -7804,6 +7804,7 @@ export const en = {
             moveFromTo: 'Move from {{from}} to…',
             moveFromSubplot: 'Move from subplot…',
             moveSceneFromPlaceholder: 'Move {{name}} from…',
+            resetSceneColor: 'Restore default subplot color',
             addToSubplot: 'Add to subplot…',
             addSceneToPlaceholder: 'Add {{name}} to…',
             removeFromThisSubplot: 'Remove from subplot',

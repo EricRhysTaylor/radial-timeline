@@ -196,6 +196,7 @@ async function roundTrip(
         items,
         bookMeta,
         book,
+        title: plan.title,
         actCount: settings.actCount,
         pluginVersion: '0.0.0-test',
         exportId: 'export-test',

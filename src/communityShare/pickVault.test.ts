@@ -40,7 +40,7 @@ function harness(options: { connected?: string } = {}) {
             saveLocalStorage: (key: string, value: unknown) => { local.set(key, value); },
             workspace: { layoutReady: true },
             // Every note read into Obsidian's metadata cache.
-            vault: { getFolderByPath: (path: string) => ({ path }), getMarkdownFiles: () => [] },
+            vault: { getFolderByPath: (path: string) => ({ path }), getMarkdownFiles: () => [{ path: 'Book 1/1 Opening.md' }, { path: 'Book 2/1.md' }] },
             metadataCache: { getFileCache: () => ({ frontmatter: {} }) }
         },
         settings: {
@@ -71,10 +71,11 @@ function harness(options: { connected?: string } = {}) {
 }
 
 /** Give books a Title in Settings → Publish: a Book Details note in each folder named. */
-function withBookDetails(plugin: ReturnType<typeof harness>['plugin'], titles: Record<string, string>): void {
+function withBookDetails(plugin: ReturnType<typeof harness>['plugin'], titles: Record<string, string | undefined>): void {
     const details = bookDetailsVault(titles);
-    plugin.app.vault = { ...plugin.app.vault, getMarkdownFiles: details.vault.getMarkdownFiles } as never;
-    plugin.app.metadataCache = details.metadataCache as never;
+    const scenes = plugin.app.vault.getMarkdownFiles();
+    plugin.app.vault = { ...plugin.app.vault, getMarkdownFiles: () => [...details.vault.getMarkdownFiles(), ...scenes] } as never;
+    plugin.app.metadataCache = { ...details.metadataCache, getFileCache: (file: { folder?: string }) => details.metadataCache.getFileCache(file) ?? { frontmatter: {} } } as never;
 }
 
 const look = (overrides: Partial<VaultLook> = {}): VaultLook => ({
@@ -358,7 +359,7 @@ describe('Is this book on Community?', () => {
         const request = vi.spyOn(obsidian, 'requestUrl')
             .mockImplementationOnce((async () => {
                 book.title = 'Edited meanwhile';
-                requestTitleChange(plugin as never, book as never);
+                requestTitleChange(plugin as never, book as never, book.title);
                 return answer(200, { ok: true, project: { id: ORIGINAL, title: match.title, plugin_book_key: key } });
             }) as never)
             .mockResolvedValueOnce(answer(200, { ok: true, created: 0, updated: 1, projects: [] }));
@@ -540,11 +541,13 @@ describe('Is this book on Community?', () => {
 
     it('a rename request left behind by a later title change is not sent when the title comes back', async () => {
         const { plugin } = harness({ connected: VAULT_A });
+        // Its note is here and has no Title: the Books name is the public one.
+        withBookDetails(plugin, { 'Book 1': undefined });
         const book = plugin.settings.books[0] as { title: string };
         vi.clearAllMocks();
         const request = vi.spyOn(obsidian, 'requestUrl').mockResolvedValue(answer(200, { ok: true, created: 0, updated: 1, projects: [] }));
         book.title = 'Asked for';
-        requestTitleChange(plugin as never, book as never);
+        requestTitleChange(plugin as never, book as never, book.title);
         // Another title arrives without a request (a settings file from another computer).
         book.title = 'Something else';
         await syncCommunityProjects(plugin as never);

@@ -31,11 +31,12 @@
 
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
-import { CommunityShareError, assertStillSendable, postCommunityFunction, requireActiveConnection, syncCommunityProjects, timelineScanHold } from './communityShareClient';
+import { CommunityShareError, assertStillSendable, postCommunityFunction, requireActiveConnection, syncCommunityProjects, timelineHeldNote, timelineScanHold } from './communityShareClient';
 import { COMMUNITY_UUID_RE } from './communityShareSettings';
 import { communityBookKeys, rememberCommunityBookKey } from './bookKeys';
 import { bookIfUnchanged, clearTitleChange, pluginBookTitle, requestTitleChange, type LabelChoice } from './bookTitle';
-import { readerName } from '../utils/publicBookTitle';
+import { ownPublicName, readerName } from '../utils/publicBookTitle';
+import { bookPublishTitle } from '../publishing/activeBookNotes';
 import { bookDisconnectedNote } from './sharingWords';
 import { bestMatchPerCard, bookCheckRequests, vaultBookSceneIds } from './pickVault';
 
@@ -276,11 +277,14 @@ export async function answerSameBook(plugin: RadialTimelinePlugin, match: BookMa
  */
 export async function sendPublicTitle(plugin: RadialTimelinePlugin, bookId: string, shown: string, overLabel?: LabelChoice): Promise<void> {
     const book = plugin.settings.books?.find(candidate => candidate.id === bookId);
-    const title = overLabel ? await bookIfUnchanged(plugin, overLabel) && readerName(overLabel.title) : book && pluginBookTitle(plugin, book);
-    if (!book || title !== shown || openBookMatchFor(plugin, bookId)) {
+    const title = overLabel ? await bookIfUnchanged(plugin, overLabel) && readerName(overLabel.title) : book && ownPublicName(book, bookPublishTitle(plugin, book));
+    if (!book || !title || title !== shown || openBookMatchFor(plugin, bookId)) {
         throw new CommunityShareError('book_changed', t('ui.communityShareSection.bookTitleChanged'));
     }
     if (!overLabel) requestTitleChange(plugin, book, title);
+    // The book list leaves the book out for now: say why, not that Community didn't answer.
+    const held = timelineHeldNote(plugin, book);
+    if (held) throw new CommunityShareError('book_held', held);
     const answer = await syncCommunityProjects(plugin, overLabel ? { titleOverLabel: overLabel } : {});
     // The answer names books by this vault's own ids (syncCommunityProjects).
     const disconnected = answer.disconnected?.find(row => row.book_key === bookId);

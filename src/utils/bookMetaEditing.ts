@@ -1,3 +1,5 @@
+import { isMap, isScalar, parseDocument } from 'yaml';
+import { applyFrontmatterEdits, frontmatterValues, insertFieldEdits, isBlankFrontmatterValue, readFrontmatterText, yamlScalar, type TextEdit } from './frontmatterText';
 import type { App, TFile } from 'obsidian';
 import { t } from '../i18n';
 
@@ -183,25 +185,77 @@ export function applyBookMetaFieldUpdate(
     }
 }
 
-/**
- * Write one field. `allowed` is asked with the file's own properties just before
- * they change, and a no leaves the note as it is.
- */
 export async function updateBookMetaField(
     app: App,
     file: TFile,
     field: EditableBookMetaFieldKey,
-    rawValue: string,
-    allowed?: (frontmatter: Record<string, unknown>) => boolean
+    rawValue: string
 ): Promise<BookMetaEditNormalizationResult> {
     const normalized = normalizeBookMetaEditValue(field, rawValue);
     if (!normalized.ok) return normalized;
 
     await app.fileManager.processFrontMatter(file, (frontmatter: Record<string, unknown>) => {
-        // Thrown, so Obsidian writes nothing at all.
-        if (allowed && !allowed(frontmatter)) throw new Error(t('ui.communityShareSection.bookTitleChanged'));
         applyBookMetaFieldUpdate(frontmatter, field, normalized.normalizedValue);
     });
 
     return normalized;
+}
+
+/** The note with this Title, and every other character as it was. Throws when the Title can't be changed that way. */
+export function withBookTitle(content: string, title: string): string {
+    const text = readFrontmatterText(content);
+    if (!text) throw new Error(t('ui.timetable.noteDropInvalidYaml'));
+    const value = yamlScalar(title);
+    const book = text.fields.find(field => field.key === 'Book');
+    let edit: TextEdit;
+    if (!book) {
+        [edit] = insertFieldEdits(text, [{ key: 'Book', lines: `Book:\n  title: ${value}` }]);
+    } else {
+        const root = parseDocument(text.raw).contents;
+        const group = isMap(root) ? root.get('Book', true) : undefined;
+        const pair = isMap(group) ? group.items.find(item => isScalar(item.key) && item.key.value === 'title') : undefined;
+        if (isMap(group) && pair && isScalar(pair.key) && isScalar(pair.value) && pair.value.range && pair.key.range) {
+            const [start] = pair.value.range;
+            // A Title over several lines ends with a line break that stays.
+            const end = start + text.raw.slice(start, pair.value.range[1]).trimEnd().length;
+            const colon = text.raw.indexOf(':', pair.key.range[1]) + 1;
+            // An empty title has no value to replace: it goes after the colon.
+            edit = end > start ? { start, end, text: value } : { start: colon, end: colon, text: ` ${value}` };
+        } else if (isMap(group) && !group.flow && !pair && group.range) {
+            const start = text.raw.lastIndexOf('\n', group.range[0] - 1) + 1;
+            edit = { start, end: start, text: `${text.raw.slice(start, group.range[0])}title: ${value}${text.newline}` };
+        } else if (isBlankFrontmatterValue(book.value)) {
+            edit = { start: book.colonEnd, end: book.colonEnd, text: `${text.newline}  title: ${value}` };
+        } else {
+            throw new Error(t('ui.timetable.timelineDropComplexProperty'));
+        }
+    }
+    const next = applyFrontmatterEdits(text, [edit]);
+    // Nothing but the Title may read differently.
+    const before = frontmatterValues(text);
+    const expected = { ...before, Book: { ...(isRecord(before.Book) ? before.Book : {}), title } };
+    const after = readFrontmatterText(next);
+    if (!after || !sameValues(frontmatterValues(after), expected)) throw new Error(t('ui.timetable.timelineDropComplexProperty'));
+    return next;
+}
+
+function sameValues(a: unknown, b: unknown): boolean {
+    if (isRecord(a) && isRecord(b)) {
+        const keys = Object.keys(a);
+        return keys.length === Object.keys(b).length && keys.every(key => key in b && sameValues(a[key], b[key]));
+    }
+    return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/**
+ * Change only the Title line of a Book Details note. `allowed` is asked with
+ * the file's own properties as it is written, and a no leaves the note as it is.
+ */
+export async function replaceBookTitle(app: App, file: TFile, title: string, allowed: (frontmatter: Record<string, unknown>) => boolean): Promise<void> {
+    await app.vault.process(file, content => {
+        const text = readFrontmatterText(content);
+        // Thrown, so Obsidian writes nothing at all.
+        if (!text || !allowed(frontmatterValues(text))) throw new Error(t('ui.communityShareSection.bookTitleChanged'));
+        return withBookTitle(content, title);
+    });
 }

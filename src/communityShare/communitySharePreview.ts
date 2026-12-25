@@ -15,8 +15,11 @@ import { buildProgressSnapshot } from '../progress/progressSnapshot';
 import { STAGE_ORDER, type Stage } from '../utils/constants';
 import { isSceneInBook } from '../utils/books';
 import { COMMUNITY_SHARE_FIELD_KEYS, normalizeCommunityShareSettings } from './communityShareSettings';
-import { bookPublishTitle } from '../publishing/activeBookNotes';
+import { bookNotesRead, bookPublishTitle } from '../publishing/activeBookNotes';
 import { chosenPublicName } from '../utils/publicBookTitle';
+import { nameToSend } from './bookTitle';
+// Used only inside functions, so the import cycle with the client is safe.
+import { loadBookCards } from './communityShareClient';
 import { formatLocalDateKey } from '../utils/date';
 
 export const COMMUNITY_SHARE_REPORT_SCHEMA_VERSION = 'community-share-report-v1';
@@ -285,7 +288,13 @@ export async function buildCommunitySharePreview(plugin: RadialTimelinePlugin): 
     // The public report names the book only by a name the author chose for
     // readers (chosenPublicName), the same name as the book card and the
     // shared timeline. Never by its Books name.
-    const title = book ? chosenPublicName(book, bookPublishTitle(plugin, book)) : undefined;
+    let title = book ? chosenPublicName(book, bookPublishTitle(plugin, book)) : undefined;
+    // With an old Public label the author may not have chosen: the name on the
+    // book's Community card, or none.
+    if (book?.publicLabel?.trim() && (!title || !bookNotesRead(plugin, book))) {
+        await loadBookCards(plugin, [book]);
+        title = nameToSend(plugin, book);
+    }
 
     const fieldManifest: CommunitySharePreviewBuild['fieldManifest'] = {};
     const payload: Record<string, unknown> = {};

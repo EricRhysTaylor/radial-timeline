@@ -64,7 +64,7 @@ function harness() {
     // note in it read into the metadata cache.
     const vault = {
         folders: new Set<string>(['Books/Private Path']),
-        files: [{ path: 'Books/Private Path/1 Scene.md' }],
+        files: [{ path: 'Books/Private Path/1 Scene.md' }, { path: 'Books/Private Path/000 Book Details.md' }],
         unread: new Set<string>(),
     };
     const plugin = {
@@ -87,7 +87,10 @@ function harness() {
             },
             metadataCache: {
                 on: () => ({}),
-                getFileCache: (file: { path: string }) => (vault.unread.has(file.path) ? null : { frontmatter: {} }),
+                getFileCache: (file: { path: string }) => {
+                    if (vault.unread.has(file.path)) return null;
+                    return { frontmatter: file.path.endsWith('Details.md') ? { Class: 'BookMeta', Book: { title: 'Public Name' } } : {} };
+                },
             },
         },
         settings: { activeBookId: 'book-1', books: [book], actCount: 3, communityShare: settings },
@@ -209,43 +212,41 @@ describe('Share timeline', () => {
     });
 
     it.each([
-        ['the label', 'The Label', 'The Label'],
-        ['the Title, once Community already shows it', 'Public Name', 'Public Name'],
-    ])('names a book with an old Public label by %s', async (_what, shown, expected) => {
+        ['the label', 'The Label'],
+        ['the Title', 'Public Name'],
+        ['another name', 'A Name Given On Community'],
+        ['no card at all', undefined],
+    ])('a book with an old Public label goes under the name Community shows: %s', async (_what, shown) => {
         const h = harness();
         await started(h);
         const book: { publicLabel?: string } = h.book;
         book.publicLabel = 'The Label';
-        // A new session: Community's book list has not been read yet.
+        // A new session: Community's cards have not been read yet.
         h.plugin.settings.communityShare.connection.connectionId = `conn-${shown}`;
-        h.vault.files.push({ path: 'Books/Private Path/000 Book Details.md' });
-        h.plugin.app.metadataCache.getFileCache = ((file: { path: string }) => ({
-            frontmatter: file.path.endsWith('Details.md') ? { Class: 'BookMeta', Book: { title: 'Public Name' } } : {}
-        })) as never;
-        Object.assign(h.plugin, { persistBookSettings: async () => undefined });
-        Object.assign(h.plugin.app.vault, {
-            getFileByPath: (path: string) => h.vault.files.find(file => file.path === path) ?? null,
-            read: async () => '---\nClass: BookMeta\nBook:\n  title: Public Name\n---\n',
-        });
-        const project = { id: PROJECT_ID, book_key: 'book-1', title: shown, visibility: 'private' };
         const request = vi.spyOn(obsidian, 'requestUrl');
         request.mockReset();
-        let listed = false;
+        let online = false;
         request.mockImplementation((async (options: { url: string }) => {
             if (isRecognize(options)) return RECOGNIZE_NONE;
-            const sync = options.url.endsWith('community-project-sync');
-            if (sync && !listed) { listed = true; return { status: 503, text: '{}' }; }
-            return { status: 200, text: JSON.stringify(sync ? { ok: true, created: 0, updated: 1, projects: [project] } : answer()) };
+            if (!options.url.endsWith('community-share-context')) return { status: 200, text: JSON.stringify(answer()) };
+            if (!online) return { status: 503, text: '{}' };
+            return { status: 200, text: JSON.stringify({ ok: true, connected_project_id: null, profile: null, projects: shown ? [{ id: PROJECT_ID, plugin_book_key: 'book-1', title: shown, visibility: 'private' }] : [] }) };
         }) as never);
         h.scenes[0].synopsis = 'A new synopsis.';
-        // Community can't be asked: nothing goes under either name.
+        // Community can't be asked: nothing goes under a guessed name.
         await syncCommunityTimelinesIfDue(h.plugin as never);
         expect(timelineCalls(request)).toHaveLength(0);
+        online = true;
         await syncCommunityTimelinesIfDue(h.plugin as never);
-        const [body] = timelineCalls(request);
-        const sent = JSON.stringify(body);
-        expect(sent).toContain(expected);
-        expect(sent).not.toContain(expected === 'The Label' ? 'Public Name' : 'The Label');
+        const sent = timelineCalls(request);
+        expect(book.publicLabel).toBe('The Label');
+        if (!shown) {
+            expect(sent).toHaveLength(0);
+            return;
+        }
+        expect(sent).toHaveLength(1);
+        expect(JSON.stringify(sent[0])).toContain(shown);
+        for (const name of ['The Label', 'Public Name', 'Private Title']) if (name !== shown) expect(JSON.stringify(sent[0])).not.toContain(name);
     });
 
     it('sends the public book name, no vault path, and no status of its own', async () => {
@@ -1099,6 +1100,7 @@ describe('Refusals say who and when', () => {
         const h = harness();
         h.plugin.settings.books = [h.book, { id: 'book-2', title: 'Other', sourceFolder: 'Books/Other' }] as never;
         h.vault.folders.add('Books/Other');
+        h.vault.files.push({ path: 'Books/Other/1 Scene.md' });
         const request = respondByAction({});
         await startTimelineSharing(h.plugin as never, h.book as never);
         const sync = calls(request).find(call => call.endpoint === 'community-project-sync')!;

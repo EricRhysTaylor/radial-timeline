@@ -25,7 +25,6 @@
 import type { BookMeta, BookProfile, TimelineItem } from '../types';
 import { TIMELINE_DATA_EXPORT_SCHEMA_VERSION, wallClockWhen } from '../services/export/timelineExportFormat';
 import { linkText } from '../utils/linkText';
-import { publicBookTitle } from '../utils/publicBookTitle';
 import { compareManuscriptTitles } from '../utils/sceneHelpers';
 import { isOpaqueSceneId } from '../utils/sceneIds';
 import { isNarrationValue } from '../utils/pov';
@@ -78,7 +77,9 @@ export interface BuildTimelineSharePayloadParams {
     items: TimelineItem[];
     bookMeta: BookMeta | null;
     /** `sourceFolder` and `chapterSource` give the book's Chapter source; without them, the `Chapter` property. */
-    book: Pick<BookProfile, 'title' | 'publicLabel'> & Partial<Pick<BookProfile, 'sourceFolder' | 'chapterSource'>>;
+    book: Pick<BookProfile, 'title'> & Partial<Pick<BookProfile, 'sourceFolder' | 'chapterSource'>>;
+    /** The book's public name (nameToSend). */
+    title: string;
     actCount?: number;
     pluginVersion: string;
     exportId: string;
@@ -250,7 +251,7 @@ export function buildTimelineSharePayload(params: BuildTimelineSharePayloadParam
     const holders = params.sceneIdHolders ?? sceneIdHolders(params.items);
     const chapters = chapterTitles(params.items, params.book);
     const items = scenesOf(params.items).map(rows => shareItem(rows, holders, chapters));
-    const title = publicBookTitle(params.book, params.bookMeta?.title);
+    const { title } = params;
     const subtitle = sharedText(params.bookMeta?.subtitle);
     const author = sharedText(params.bookMeta?.author);
     return {

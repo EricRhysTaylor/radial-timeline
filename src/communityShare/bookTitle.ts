@@ -1,12 +1,62 @@
 import type RadialTimelinePlugin from '../main';
-import { bookNotesRead, bookPublishTitle, getBookMetaStatus, readBookDetails } from '../publishing/activeBookNotes';
+import { bookNotesRead, bookPublishTitle, folderHasNotes, getBookMetaStatus, readBookDetails } from '../publishing/activeBookNotes';
 import type { BookProfile } from '../types/settings';
 import { frontmatterValues, readFrontmatterText } from '../utils/frontmatterText';
-import { chosenPublicName, hasOldLabel, knownPublicName, publicBookTitle, readerName, titleBehindLabel } from '../utils/publicBookTitle';
+import { chosenPublicName, labelUnsettled, labelWithoutTitle, ownPublicName, readerName, shownName } from '../utils/publicBookTitle';
+// Used only inside functions, so the import cycle with the client is safe.
+import { communityBookFor } from './communityShareClient';
 
-/** The public name of a book in this vault (publicBookTitle), read from its Book Details note. */
-export function pluginBookTitle(plugin: RadialTimelinePlugin, book: Pick<BookProfile, 'title' | 'publicLabel' | 'sourceFolder'>): string {
-    return publicBookTitle(book, bookPublishTitle(plugin, book));
+/** What this vault can call a book on Community. */
+interface VaultName {
+    /** This vault's own name for it. */
+    own?: string;
+    /**
+     * No name of its own: the one for a book Community has no card for yet. The
+     * book list may carry it without asking for the card first: with no rename,
+     * Community keeps the card's name.
+     */
+    newCard?: string;
+}
+
+/**
+ * This vault has no name of its own for a book while an old Public label is not
+ * settled (labelUnsettled), or while Obsidian has not read its notes. A Books
+ * name is not certain either while the book has no Book Details note: the note,
+ * with its Title, may still be on its way through Sync. It is certain once the
+ * author gave it (a rename in Books, or Send).
+ */
+function vaultName(plugin: RadialTimelinePlugin, book: BookProfile): VaultName {
+    if (!bookNotesRead(plugin, book)) return {};
+    const title = bookPublishTitle(plugin, book);
+    if (labelUnsettled(book, title)) return { newCard: labelWithoutTitle(book, title) };
+    const own = ownPublicName(book, title);
+    if (!book.sourceFolder?.trim() || getBookMetaStatus(plugin, book.sourceFolder).found) return { own };
+    const waiting = readerName(waitingTitle(plugin, book.id));
+    if (waiting) return waiting === own ? { own } : {};
+    // An empty folder may have come through Sync ahead of its notes.
+    return folderHasNotes(plugin, book.sourceFolder) ? { newCard: own } : {};
+}
+
+/**
+ * The name that may leave for Community, in the book list, a timeline and a
+ * report: this vault's own, else the one on the book's Community card. Undefined
+ * when there is neither, and then the book is held. Ask Community for the card
+ * first (loadBookCards).
+ */
+export function nameToSend(plugin: RadialTimelinePlugin, book: BookProfile): string | undefined {
+    const { own, newCard } = vaultName(plugin, book);
+    return own ?? shownName(communityBookFor(plugin, book.id)?.title) ?? newCard;
+}
+
+/** Whether the name on the book's Community card is needed to name it, in the book list or (`beyondList`) in what readers get. */
+export function needsCardName(plugin: RadialTimelinePlugin, book: BookProfile, beyondList: boolean): boolean {
+    const { own, newCard } = vaultName(plugin, book);
+    return own === undefined && (beyondList || newCard === undefined);
+}
+
+/** The book's public name as this vault shows it to its author. Never sent: see nameToSend. */
+export function pluginBookTitle(plugin: RadialTimelinePlugin, book: BookProfile): string {
+    return nameToSend(plugin, book) ?? readerName(book.publicLabel) ?? readerName(book.title) ?? 'Untitled book'; // SAFE: an unnamed book still needs words on screen
 }
 
 // An edit is intent on this computer. A second computer opening an older
@@ -19,19 +69,21 @@ function editKey(plugin: RadialTimelinePlugin, id: string): string | undefined {
 /**
  * After the author renames a book in Books: ask Community to take the new
  * name only while it is the public name. A Title in Publish names the book
- * instead. So does an old Public label until the author clicks Use as Title:
- * it is the name readers saw, and a Books name is a private working name
- * until the author chooses it. Until Obsidian has read the book's notes, a
- * Title may still name it, so the rename waits (askWaitingBooksRename).
+ * instead, and with an old Public label the author hasn't chosen yet. Until
+ * Obsidian has read the book's notes, a Title may still name it, so the rename
+ * waits (askWaitingBooksRename).
  */
 export function requestBooksRename(plugin: RadialTimelinePlugin, book: BookProfile): boolean {
-    if (hasOldLabel(book) || chosenPublicName(book, bookPublishTitle(plugin, book))) return false;
+    if (book.publicLabel?.trim()) return false;
+    const title = bookPublishTitle(plugin, book);
+    const name = ownPublicName(book, title);
+    if (!name || chosenPublicName(book, title)) return false;
     if (!bookNotesRead(plugin, book)) {
         const key = booksRenameKey(plugin, book.id);
         if (key) plugin.app.saveLocalStorage(key, true);
         return false;
     }
-    requestTitleChange(plugin, book);
+    requestTitleChange(plugin, book, name);
     return true;
 }
 
@@ -57,7 +109,7 @@ export function askWaitingBooksRename(plugin: RadialTimelinePlugin, book: BookPr
  * Ask Community to take this name for the book on the next book-list sync.
  * `title` is the name just saved: the note's cache may not hold it yet.
  */
-export function requestTitleChange(plugin: RadialTimelinePlugin, book: BookProfile, title: string = pluginBookTitle(plugin, book)): void {
+export function requestTitleChange(plugin: RadialTimelinePlugin, book: BookProfile, title: string): void {
     const key = editKey(plugin, book.id);
     if (key) plugin.app.saveLocalStorage(key, title);
 }
@@ -72,16 +124,17 @@ function waitingTitle(plugin: RadialTimelinePlugin, id: string): string | undefi
  * Whether this computer asked to rename the book to its current title. A
  * request for another title is stale (the title changed again without one) and
  * is dropped, so a title that later returns to it is not renamed by accident.
- * It is kept while Obsidian has not read the book's notes: the current title
- * is not known yet.
+ * It is kept while this vault has no name of its own for the book: the current
+ * title is not known yet, or the author hasn't chosen it.
  */
 export function hasTitleChange(plugin: RadialTimelinePlugin, book: BookProfile): boolean {
     const requested = waitingTitle(plugin, book.id);
     if (requested === undefined) return false;
+    const { own } = vaultName(plugin, book);
+    if (own === undefined) return false;
     // Read as readers may see it: an earlier version could store a name with a link in it.
-    const name = readerName(requested);
-    if (name && name === knownPublicName(book, bookPublishTitle(plugin, book))) return true;
-    if (bookNotesRead(plugin, book)) clearTitleChange(plugin, book.id);
+    if (own === readerName(requested)) return true;
+    clearTitleChange(plugin, book.id);
     return false;
 }
 
@@ -135,16 +188,9 @@ export async function bookIfUnchanged(plugin: RadialTimelinePlugin, seen: LabelC
     return current();
 }
 
-const chosenLabelKey = (id: string) => `rt.community-share.label-chosen:${id}`;
-
-/** Remember which label the author chose the Title over: only that one may be forgotten without a new click. */
-export function rememberLabelChoice(plugin: RadialTimelinePlugin, seen: LabelChoice): void {
-    plugin.app.saveLocalStorage?.(chosenLabelKey(seen.bookId), seen.label);
-}
-
 /**
- * The author chose the Title as the public name: the old Public label is no
- * longer kept. The only place that forgets one. Does nothing, and says so,
+ * The author clicked: the old Public label is no longer kept. The only place
+ * that forgets one, and only a click reaches it. Does nothing, and says so,
  * when anything differs from what the author saw. `rename` is a name to ask
  * Community for from now on.
  */
@@ -152,25 +198,7 @@ export async function forgetLabel(plugin: RadialTimelinePlugin, seen: LabelChoic
     const book = await bookIfUnchanged(plugin, seen);
     if (!book) return false;
     delete book.publicLabel;
-    rememberLabelChoice(plugin, seen);
     if (rename !== undefined) requestTitleChange(plugin, book, rename);
     await plugin.persistBookSettings();
     return true;
-}
-
-/**
- * Forget an old Public label when the author already chose the Title over it,
- * as a Title saved in 9.0.0 or later did: Community shows the Title
- * (`shown`), or a rename to it is waiting on this computer. That rename stays.
- * A label other than the one the author last chose the Title over stays too:
- * it came later, so only a new click settles it.
- */
-export async function forgetLabelIfChosen(plugin: RadialTimelinePlugin, book: BookProfile, shown: string | undefined): Promise<void> {
-    const title = titleBehindLabel(book, bookPublishTitle(plugin, book));
-    if (!title) return;
-    const chosenOver: unknown = plugin.app.loadLocalStorage?.(chosenLabelKey(book.id));
-    if (typeof chosenOver === 'string' && chosenOver !== book.publicLabel?.trim()) return;
-    const waiting = readerName(waitingTitle(plugin, book.id)) === title;
-    if (!waiting && readerName(shown) !== title) return;
-    await forgetLabel(plugin, labelChoiceNow(plugin, book), waiting ? title : undefined);
 }

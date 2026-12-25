@@ -41,7 +41,7 @@ import type RadialTimelinePlugin from '../main';
 import { getFormattingLocale, t } from '../i18n';
 import { tooltip as applyTooltip } from '../utils/tooltip';
 import type { CommunityShareSettings } from '../types/settings';
-import { fetchCommunityMailbox, syncCommunityProjects, type CommunityMailboxAnswer } from './communityShareClient';
+import { fetchCommunityMailbox, syncCommunityProjects, timelineHeldNote, type CommunityMailboxAnswer } from './communityShareClient';
 import { expectsBookListSync, hasCommunityConnection, normalizeCommunityShareSettings } from './communityShareSettings';
 
 export const COMMUNITY_SITE_URL = 'https://community.radialtimeline.com';
@@ -72,13 +72,14 @@ export const COMMUNITY_SYNC_OVERDUE_MS = 7 * 24 * 60 * 60e3;
  * the overdue window. `failed`: the latest attempt failed (the reason is the
  * stored error). `overdue`: no success for longer than the window. `pending`:
  * no sync has succeeded yet on a connection younger than the window.
- * `syncing`: a Sync now is on its way.
+ * `syncing`: a Sync now is on its way. `held` says why a book is left out of
+ * the list for now (timelineHeldNote).
  */
 export type CommunitySyncState =
-    | { status: 'healthy'; syncedAt: number }
+    | { status: 'healthy'; syncedAt: number; held?: string }
     | { status: 'failed'; error: string }
-    | { status: 'overdue'; syncedAt: number | null }
-    | { status: 'pending' }
+    | { status: 'overdue'; syncedAt: number | null; held?: string }
+    | { status: 'pending'; held?: string }
     | { status: 'syncing' };
 
 function parseTime(value: string | undefined): number | null {
@@ -145,15 +146,15 @@ export function communitySyncRow(state: CommunitySyncState, now: number): Commun
             }
             return { text: t('ui.communityMailbox.syncFailed'), detail: state.error, warning: true, canSync: true };
         case 'pending':
-            return { text: t('ui.communityMailbox.notSyncedYet'), warning: false, canSync: true };
+            return { text: t('ui.communityMailbox.notSyncedYet'), detail: state.held, warning: false, canSync: true };
         case 'healthy':
         case 'overdue': {
             const warning = state.status === 'overdue';
-            if (state.syncedAt === null) return { text: t('ui.communityMailbox.notSyncedYet'), warning, canSync: true };
+            if (state.syncedAt === null) return { text: t('ui.communityMailbox.notSyncedYet'), detail: state.held, warning, canSync: true };
             const text = now - state.syncedAt < 60_000
                 ? t('ui.communityMailbox.syncedJustNow')
                 : t('ui.communityMailbox.syncedAgo', { time: relativeTime(state.syncedAt, now) });
-            return { text, warning, canSync: true };
+            return { text, detail: state.held, warning, canSync: true };
         }
     }
 }
@@ -211,7 +212,7 @@ export function communitySyncNativeText(state: CommunitySyncState, nextAt: numbe
     const row = communitySyncRow(state, now);
     if (state.status === 'syncing') return row.text;
     if (row.reconnect) return t('ui.communityMailbox.reconnectNative');
-    const status = state.status === 'failed' ? t('ui.communityMailbox.syncFailedWithReason', { error: state.error }) : row.text;
+    const status = state.status === 'failed' ? t('ui.communityMailbox.syncFailedWithReason', { error: state.error }) : [row.text, row.detail].filter(Boolean).join(' · ');
     return nextAt === null
         ? t('ui.communityMailbox.syncRowNativeNoSchedule', { status })
         : t('ui.communityMailbox.syncRowNative', { status, time: formatAutoSyncTime(nextAt, now) });
@@ -450,7 +451,9 @@ export class CommunityMailbox {
         let sync: CommunitySyncState | null = null;
         if (visible) {
             sync = communitySyncState(normalizeCommunityShareSettings(this.plugin.settings.communityShare), now, this.hasBooks());
+            const held = this.heldNote();
             if (sync && this.syncing) sync = { status: 'syncing' };
+            else if (sync && held && sync.status !== 'failed' && sync.status !== 'syncing') sync = { ...sync, held };
         }
         const startedAt = this.plugin.communitySyncIntervalStartedAt;
         const nextAutoSync = sync && typeof startedAt === 'number' ? nextAutoSyncAt(startedAt, now) : null;
@@ -478,7 +481,7 @@ export class CommunityMailbox {
         this.syncKey = this.currentSyncKey();
         this.emit();
         new Notice(failure === null
-            ? t('ui.communityMailbox.syncedJustNow')
+            ? this.heldNote() ?? t('ui.communityMailbox.syncedJustNow')
             : t('ui.communityMailbox.syncFailedWithReason', { error: failure }));
     }
 
@@ -541,6 +544,15 @@ export class CommunityMailbox {
         const share = normalizeCommunityShareSettings(this.plugin.settings.communityShare);
         const { bookListSyncedAt, bookListSyncError, bookListSyncFailedAt, connectedAt } = share.connection;
         return JSON.stringify([expectsBookListSync(share), this.hasBooks(), bookListSyncedAt, bookListSyncError, bookListSyncFailedAt, connectedAt]);
+    }
+
+    /** Why the first held book is left out of the book list, if one is. */
+    private heldNote(): string | null {
+        for (const book of this.plugin.settings.books ?? []) { // SAFE: no books, none held
+            const note = timelineHeldNote(this.plugin, book);
+            if (note) return note;
+        }
+        return null;
     }
 
     /** Whether the Book Manager has a book list to sync. */

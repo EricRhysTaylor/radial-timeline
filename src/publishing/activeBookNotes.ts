@@ -57,6 +57,11 @@ export function unreadNoteIn(plugin: RadialTimelinePlugin, folder: string): TFil
     return vault.getMarkdownFiles().find(file => isPathInFolderScope(file.path, folder) && metadataCache.getFileCache(file) === null);
 }
 
+/** Whether any note is in this folder. An empty one may still be filling through Sync. */
+export function folderHasNotes(plugin: RadialTimelinePlugin, folder: string): boolean {
+    return plugin.app.vault.getMarkdownFiles().some(file => isPathInFolderScope(file.path, folder));
+}
+
 /**
  * Whether Obsidian has opened the vault and read this book's notes. Before
  * that, a missing Title proves nothing. A folder that isn't in the vault yet

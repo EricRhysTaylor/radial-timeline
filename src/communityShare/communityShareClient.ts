@@ -3,8 +3,8 @@ import { SCENE_AUTHOR_AGREEMENT_VERSION } from './sceneAgreement';
 import { apiVersion, normalizePath, Notice, Platform, requestUrl } from 'obsidian';
 import { communityBookKeys } from './bookKeys';
 import { finishDescriptionChange, pendingDescriptionChange } from './bookDescription';
-import { askWaitingBooksRename, bookIfUnchanged, clearTitleChange, forgetLabel, forgetLabelIfChosen, hasTitleChange, pluginBookTitle, rememberLabelChoice, requestTitleChange, type LabelChoice } from './bookTitle';
-import { hasOldLabel, readerName, titleBehindLabel } from '../utils/publicBookTitle';
+import { askWaitingBooksRename, bookIfUnchanged, clearTitleChange, forgetLabel, hasTitleChange, nameToSend, needsCardName, pluginBookTitle, requestTitleChange, type LabelChoice } from './bookTitle';
+import { chosenPublicName, readerName } from '../utils/publicBookTitle';
 import { bookNotesRead, bookPublishTitle, unreadNoteIn } from '../publishing/activeBookNotes';
 import { checkBookRecognitionQuietly, recognitionHoldFor } from './bookRecognition';
 import { clearKeyRefusedHere, recordKeyRefusedHere, warnIfCommunityNotConnectedHere } from './connectionHere';
@@ -600,7 +600,6 @@ export async function publishCommunityShareReport(
         throw new CommunityShareError('connection_secret_missing', t('ui.communityShareClient.secretMissing'));
     }
 
-    await settlePublicName(plugin, plugin.settings.activeBookId);
     const preview = await buildCommunitySharePreview(plugin);
     if (preview.previewHash !== current.preview.previewHash || preview.payloadHash !== current.preview.payloadHash) {
         throw new CommunityShareError('preview_stale', t('ui.communityShareClient.previewOutOfDate'));
@@ -1174,12 +1173,12 @@ let projectSyncQueue: Promise<unknown> = Promise.resolve();
 export const PROJECT_SYNC_TIMEOUT_MS = 60 * 1000;
 
 /** The book-list request, or a failure once Community has taken too long. A late answer is ignored. */
-function postCommunityProjectsInTime(plugin: RadialTimelinePlugin, edits: Map<string, string>, options: ProjectSyncOptions, held: ReadonlySet<string>): Promise<ProjectSyncSuccess | null> {
+function postCommunityProjectsInTime(plugin: RadialTimelinePlugin, edits: Map<string, string>, options: ProjectSyncOptions): Promise<SentBookList | null> {
     let timer: number | undefined;
     const timeout = new Promise<never>((_resolve, reject) => {
         timer = window.setTimeout(() => reject(new CommunityShareError('project_sync_timeout', t('ui.communityShareClient.projectSyncTimeout'))), PROJECT_SYNC_TIMEOUT_MS);
     });
-    return Promise.race([postCommunityProjects(plugin, edits, options, held), timeout])
+    return Promise.race([postCommunityProjects(plugin, edits, options), timeout])
         .finally(() => window.clearTimeout(timer));
 }
 
@@ -1191,22 +1190,20 @@ async function syncCommunityProjectsNow(
     const requestedAt = Date.now();
     const edits = new Map<string, string>();
     for (const book of plugin.settings.books ?? []) askWaitingBooksRename(plugin, book); // SAFE: a vault with no books has no renames
-    for (const book of plugin.settings.books ?? []) await forgetLabelIfChosen(plugin, book, communityBookFor(plugin, book.id)?.title); // SAFE: a vault with no books has no labels
     const chosen = options.titleOverLabel;
     if (chosen) {
         // Checked now: the Title may have changed while this sync waited its turn.
         const book = plugin.settings.books?.find(candidate => candidate.id === chosen.bookId);
         const title = readerName(chosen.title);
-        if (book && title && !hasOldLabel(book) && pluginBookTitle(plugin, book) === title) requestTitleChange(plugin, book, title);
+        if (book && title && chosenPublicName(book, bookPublishTitle(plugin, book)) === title) requestTitleChange(plugin, book, title);
         else if (!title || !(await bookIfUnchanged(plugin, chosen))) {
             throw new CommunityShareError('book_changed', t('ui.communityShareSection.bookTitleChanged'));
-        } else rememberLabelChoice(plugin, chosen);
+        }
     }
-    let parsed: ProjectSyncSuccess | null;
-    const held = booksHeldBack(plugin, chosen);
-    if (held.size) syncOnceNotesRead(plugin, held);
+    let sent: SentBookList | null;
+    syncOnceNotesRead(plugin);
     try {
-        parsed = await postCommunityProjectsInTime(plugin, edits, options, held);
+        sent = await postCommunityProjectsInTime(plugin, edits, options);
     } catch (error) {
         // A problem with this computer's key stops this computer only: the
         // connection record travels to the vault's other computers, so it
@@ -1218,28 +1215,20 @@ async function syncCommunityProjectsNow(
         }
         throw error;
     }
-    if (!parsed) return { ok: true, created: 0, updated: 0, projects: [] };
+    if (!sent) return { ok: true, created: 0, updated: 0, projects: [] };
+    const { answer: parsed, bookIds } = sent;
     if (plugin.settings.communityShare?.connection.connectionId === attemptConnectionId) {
         // A book held back keeps what Community showed for it before.
-        for (const id of [...communityBooks.keys()]) if (!held.has(id)) communityBooks.delete(id);
-        if (attemptConnectionId) {
-            const before = bookListAnswered.get(plugin);
-            const answered = before?.connectionId === attemptConnectionId ? before.books : new Set<string>();
-            for (const book of plugin.settings.books ?? []) if (!held.has(book.id)) answered.add(book.id); // SAFE: a vault with no books has none answered
-            bookListAnswered.set(plugin, { connectionId: attemptConnectionId, books: answered });
-        }
+        for (const id of bookIds) communityBooks.delete(id);
         for (const project of parsed.projects) {
             // postCommunityProjects already names books by this vault's own ids.
             const bookId = project.book_key;
             if (parsed.description_edits_supported === true) finishDescriptionChange(plugin, bookId, edits.get(bookId));
             communityBooks.set(bookId, { connectionId: attemptConnectionId, projectId: project.id, title: project.title });
             const book = plugin.settings.books?.find(candidate => candidate.id === bookId);
-            if (book && hasOldLabel(book)) {
-                // The Title may have changed since it was sent: then the label stays.
-                if (chosen?.bookId === bookId && readerName(chosen.title) === project.title) await forgetLabel(plugin, chosen);
-                else await forgetLabelIfChosen(plugin, book, project.title);
-            }
-            if (book && hasTitleChange(plugin, book) && pluginBookTitle(plugin, book) === project.title) {
+            // The author sent this Title over the label. Either may have changed since: then the label stays.
+            if (chosen?.bookId === bookId && readerName(chosen.title) === project.title) await forgetLabel(plugin, chosen);
+            if (book && hasTitleChange(plugin, book) && nameToSend(plugin, book) === project.title) {
                 clearTitleChange(plugin, book.id);
             }
         }
@@ -1260,20 +1249,6 @@ async function syncCommunityProjectsNow(
     return parsed;
 }
 
-/** The connection whose book list Community has answered in this session, and the books it was asked about. */
-const bookListAnswered = new WeakMap<RadialTimelinePlugin, { connectionId: string; books: Set<string> }>();
-
-/**
- * Books left out of the book list for now: Obsidian has not read their notes,
- * so their Title isn't known and no name may go. A Title the author is sending
- * from its row goes: it was just checked in the note.
- */
-function booksHeldBack(plugin: RadialTimelinePlugin, sending: LabelChoice | undefined): Set<string> {
-    return new Set((plugin.settings.books ?? []) // SAFE: a vault with no books holds none back
-        .filter(book => book.id !== sending?.bookId && !bookNotesRead(plugin, book))
-        .map(book => book.id));
-}
-
 const NOTES_READ_CHECK_MS = 2000;
 /** The books each plugin instance waits for. */
 const waitingForNotes = new WeakMap<RadialTimelinePlugin, Set<string>>();
@@ -1283,7 +1258,9 @@ const waitingForNotes = new WeakMap<RadialTimelinePlugin, Set<string>>();
  * opens a vault, Obsidian says `resolved` many times, so the notes are checked
  * at most once every NOTES_READ_CHECK_MS.
  */
-function syncOnceNotesRead(plugin: RadialTimelinePlugin, held: Set<string>): void {
+function syncOnceNotesRead(plugin: RadialTimelinePlugin): void {
+    const held = new Set((plugin.settings.books ?? []).filter(book => !bookNotesRead(plugin, book)).map(book => book.id)); // SAFE: a vault with no books holds none back
+    if (!held.size) return;
     const listening = waitingForNotes.has(plugin);
     waitingForNotes.set(plugin, held);
     if (listening) return;
@@ -1305,18 +1282,21 @@ function syncOnceNotesRead(plugin: RadialTimelinePlugin, held: Set<string>): voi
 }
 
 /**
- * Before a timeline or report names a book: an old Public label in front of a
- * different Title may already be settled (forgetLabelIfChosen). Only
- * Community's book list can say so, so it is asked for once a session. If it
- * can't be had, this throws and nothing goes under either name.
+ * Ask Community for the cards of books this vault can't name by itself, when
+ * the last book list didn't answer them. Only reads. If it can't be had, this
+ * throws and nothing goes under a guessed name.
  */
-async function settlePublicName(plugin: RadialTimelinePlugin, bookId: string | undefined): Promise<void> {
-    const book = plugin.settings.books?.find(candidate => candidate.id === bookId) ?? plugin.settings.books?.[0];
-    if (!book || !titleBehindLabel(book, bookPublishTitle(plugin, book))) return;
-    await forgetLabelIfChosen(plugin, book, communityBookFor(plugin, book.id)?.title);
-    const answered = bookListAnswered.get(plugin);
-    if (!hasOldLabel(book) || (answered?.connectionId === plugin.settings.communityShare?.connection.connectionId && answered?.books.has(book.id))) return;
-    await syncCommunityProjects(plugin);
+export async function loadBookCards(plugin: RadialTimelinePlugin, books: BookProfile[], beyondList = true): Promise<void> {
+    if (!expectsBookListSync(normalizeCommunityShareSettings(plugin.settings.communityShare))) return; // SAFE: with no connection to send on there is no card to read; every sender checks that itself
+    if (!books.some(book => needsCardName(plugin, book, beyondList) && !communityBookFor(plugin, book.id))) return;
+    const { connectionId } = plugin.settings.communityShare!.connection; // SAFE: expectsBookListSync is false without a connection
+    const { projects } = await fetchCommunityShareContext(plugin);
+    if (plugin.settings.communityShare?.connection.connectionId !== connectionId) return;
+    for (const project of projects) {
+        const bookId = project.plugin_book_key;
+        // A book list answered meanwhile is newer.
+        if (bookId && !communityBookFor(plugin, bookId)) communityBooks.set(bookId, { connectionId, projectId: project.id, title: project.title });
+    }
 }
 
 /** Suppress repeated background notices after naming the book this session. */
@@ -1405,17 +1385,33 @@ async function recordBookListSync(
     await plugin.saveSettings();
 }
 
+/** Community's answer to a book list, and the local ids of the books in it. */
+interface SentBookList {
+    answer: ProjectSyncSuccess;
+    bookIds: string[];
+}
+
 /**
- * Send the Book Manager list; null when there are no books, so nothing was
- * sent. `shareAsNewBookKey` marks the one book the author chose to send as a
+ * Send the Book Manager list; null when there are no books to send, so nothing
+ * was sent. A book is left out while Obsidian has not read its notes, or while
+ * there is no name for it (nameToSend). `shareAsNewBookKey` marks the one book the author chose to send as a
  * new book after it was disconnected on Community (syncCommunityProjects).
  */
-async function postCommunityProjects(plugin: RadialTimelinePlugin, edits: Map<string, string>, options: ProjectSyncOptions, held: ReadonlySet<string>): Promise<ProjectSyncSuccess | null> {
+async function postCommunityProjects(plugin: RadialTimelinePlugin, edits: Map<string, string>, options: ProjectSyncOptions): Promise<SentBookList | null> {
     const { shareAsNewBookKey, titleOverLabel } = options;
     const { connectionId, currentSecret, connection } = await requireActiveConnection(plugin);
 
     const listed = (plugin.settings.books ?? []).slice(0, 50); // SAFE: no books configured means nothing to sync; the empty-list branch below returns early
-    const books = listed.filter(book => !held.has(book.id));
+    await loadBookCards(plugin, listed.filter(book => bookNotesRead(plugin, book) && titleOverLabel?.bookId !== book.id), false);
+    // From here to the request nothing waits, so each name is the one the book has as it is sent.
+    const names = new Map<string, { title: string; rename: boolean }>();
+    for (const book of listed) {
+        if (!bookNotesRead(plugin, book)) continue;
+        const overLabel = titleOverLabel?.bookId === book.id && book.publicLabel?.trim() === titleOverLabel.label ? readerName(titleOverLabel.title) : undefined;
+        const title = overLabel ?? nameToSend(plugin, book);
+        if (title) names.set(book.id, { title, rename: overLabel !== undefined || hasTitleChange(plugin, book) });
+    }
+    const books = listed.filter(book => names.has(book.id));
     if (!books.length) return null;
 
     // Publishing targets are per book (BookProfile.stageTargetDates): every
@@ -1433,7 +1429,6 @@ async function postCommunityProjects(plugin: RadialTimelinePlugin, edits: Map<st
         const edit = pendingDescriptionChange(plugin, book);
         if (edit) edits.set(book.id, edit);
     }
-    const overLabel = (book: BookProfile) => titleOverLabel?.bookId === book.id && hasOldLabel(book) ? readerName(titleOverLabel.title) : undefined;
     const answer = await postCommunityFunction(
         plugin,
         'community-project-sync',
@@ -1442,8 +1437,8 @@ async function postCommunityProjects(plugin: RadialTimelinePlugin, edits: Map<st
             current_secret: currentSecret,
             projects: books.map(book => ({
                 book_key: keys.send(book.id),
-                title: overLabel(book) ?? pluginBookTitle(plugin, book),
-                rename_title: overLabel(book) !== undefined || hasTitleChange(plugin, book),
+                title: names.get(book.id)!.title, // SAFE: books holds only those with a name
+                rename_title: names.get(book.id)!.rename, // SAFE: as above
                 // An initial value can fill a new book or an empty first claim. Only edits can clear.
                 [edits.has(book.id) ? 'description_edit' : 'initial_description']: cleanPublicString(book.publicDescription, 500) ?? null,
                 // Book Manager array order — the website renders books in this order.
@@ -1465,7 +1460,7 @@ async function postCommunityProjects(plugin: RadialTimelinePlugin, edits: Map<st
     for (const rows of [answer.projects, answer.disconnected, answer.descriptions_refused]) {
         if (rows) for (const row of rows) row.book_key = keys.local(row.book_key);
     }
-    return answer;
+    return { answer, bookIds: books.map(book => book.id) };
 }
 
 /**
@@ -1873,7 +1868,6 @@ async function runShareSync(plugin: RadialTimelinePlugin): Promise<'synced' | 's
     await tellOwedResume(plugin);
 
     try {
-        await settlePublicName(plugin, plugin.settings.activeBookId);
         const preview = await buildCommunitySharePreview(plugin);
         if (preview.payloadHash === current.connection.lastSyncedPayloadHash) {
             // The report is unchanged, but a due one-time season backfill must
@@ -2119,6 +2113,7 @@ export function timelineScanHold(plugin: RadialTimelinePlugin, book: Pick<BookPr
  * Community, which is drawn only once the vault has opened.
  */
 export function timelineHeldNote(plugin: RadialTimelinePlugin, book: Pick<BookProfile, 'sourceFolder'>): string | null {
+    if (!book.sourceFolder?.trim()) return null;
     const hold = timelineScanHold(plugin, book);
     if (!hold || hold.kind === 'layout') return null;
     return hold.kind === 'folder'
@@ -2245,7 +2240,7 @@ async function pushTimeline(plugin: RadialTimelinePlugin, book: BookProfile, cre
             : t('ui.communityShareSection.bookMatchUnchecked'));
     }
 
-    await settlePublicName(plugin, book.id);
+    await loadBookCards(plugin, [book]);
 
     // This book's metadata comes from the same read as its scenes: the plugin-wide
     // BookMeta follows whichever book was read last.
@@ -2256,10 +2251,14 @@ async function pushTimeline(plugin: RadialTimelinePlugin, book: BookProfile, cre
         throw new CommunityShareError('ambiguous_scene_ids', t('ui.communityShareClient.timelineDuplicateSceneIds'));
     }
     const holders = sceneIdHolders(items, previous?.sceneIdPaths);
+    // Named as it is built: the label or the Title may have changed while the scenes were read.
+    const title = nameToSend(plugin, book);
+    if (!title) throw new CommunityShareError(TIMELINE_SCAN_HELD, t('ui.communityShareSection.publicNameInPublish', { title: pluginBookTitle(plugin, book) }));
     const payload = buildTimelineSharePayload({
         items,
         bookMeta,
         book,
+        title,
         actCount: plugin.settings.actCount,
         pluginVersion: plugin.manifest.version,
         exportId: crypto.randomUUID(),

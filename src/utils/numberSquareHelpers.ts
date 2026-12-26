@@ -189,7 +189,7 @@ export function generateNumberSquareGroup(
                 dominant-baseline="middle" 
                 class="${textClasses}"
                 data-scene-id="${escapeXml(sceneId)}"
-                dy="0.1em"
+                dy="0.04em"
             >${number}</text>
         </g>
     `;

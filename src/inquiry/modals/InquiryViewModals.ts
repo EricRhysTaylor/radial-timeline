@@ -1,3 +1,4 @@
+import { previewPrice, renderRunLine } from '../../ai/cost/runPreview';
 import { setTooltip } from '../../utils/domTooltip';
 import {
     App,
@@ -220,7 +221,7 @@ export class InquiryOmnibusModal extends Modal {
     private costLineEl?: HTMLDivElement;
     private suggestionNoteEl?: HTMLDivElement;
     private warmNoteEl?: HTMLDivElement;
-    private howSectionEl?: HTMLDivElement;
+    private howSectionEl?: HTMLDetailsElement;
     private skipControls = new Map<string, { btn: HTMLButtonElement; plain: HTMLSpanElement }>();
     /** Plain status pill for EVERY question row, for post-run outcome labels. */
     private statusPills = new Map<string, HTMLSpanElement>();
@@ -296,9 +297,9 @@ export class InquiryOmnibusModal extends Modal {
         this.statusPills.clear();
         this.scopePillButtons = [];
 
-        const howSection = this.configPanel.createDiv({ cls: 'ert-omnibus-how-section' });
+        const howSection = this.configPanel.createEl('details', { cls: 'ert-omnibus-how-section' });
         this.howSectionEl = howSection;
-        howSection.createDiv({ cls: 'ert-omnibus-how-title', text: t('ui.inquiryViewModals.howTitle') });
+        howSection.createEl('summary', { cls: 'ert-omnibus-how-title', text: t('ui.inquiryViewModals.howTitle') });
         const howList = howSection.createEl('ul', { cls: 'ert-omnibus-how-list' });
         if (this.options.combined) {
             howList.createEl('li', { text: t('ui.inquiryViewModals.howCombinedSend') });
@@ -309,6 +310,8 @@ export class InquiryOmnibusModal extends Modal {
             howList.createEl('li', { text: t('ui.inquiryViewModals.howSequentialSave') });
         }
         howList.createEl('li', { text: t('ui.inquiryViewModals.howStop') });
+
+        if (!this.options.logsEnabled) howList.createEl('li', { text: t('ui.inquiryViewModals.logsConciseNote') });
 
         const prior = this.options.priorProgress;
         if (prior) {
@@ -572,7 +575,6 @@ export class InquiryOmnibusModal extends Modal {
         }
 
         if (this.volumeLineEl) {
-            const logsDisabledNote = this.options.logsEnabled ? '' : ` ${t('ui.inquiryViewModals.logsConciseNote')}`;
             const skippedNote = effectiveQuestions === totalQuestions
                 ? ''
                 : ` ${t('ui.inquiryViewModals.skippedAsAnswered', { count: totalQuestions - effectiveQuestions })}`;
@@ -583,11 +585,26 @@ export class InquiryOmnibusModal extends Modal {
             this.volumeLineEl.setText(
                 effectiveQuestions === 0
                     ? t('ui.inquiryViewModals.volumeNothing')
-                    : `${volumeText}${logsDisabledNote}${skippedNote}`
+                    : [volumeText + skippedNote, !this.options.combined && !this.options.localModel
+                        ? t('ui.runPreview.stop') : ''].filter(Boolean).join(' ')
             );
         }
 
         this.renderCostLine(effectiveQuestions);
+        const prior = this.options.priorProgress;
+        const range = this.options.costRange;
+        if (this.options.resumeAvailable && prior && this.costLineEl && range && this.selectedScope === this.options.initialScope) {
+            const remaining = this.options.questions.filter(q => !prior.completedQuestionIds.includes(q.id) && !this.excludedIds.has(q.id));
+            if (remaining.length && remaining.length !== effectiveQuestions) {
+                const cost = estimateOmnibusRunCost({ ...range, questionCount: remaining.length });
+                this.costLineEl.createDiv({ text: t('ui.runPreview.resume', {
+                    count: remaining.length, cost: formatExactUsdCost(cost.uncachedUSD)
+                }) });
+            }
+        }
+        this.runButton?.setButtonText(this.selectedScope !== this.options.initialScope
+            ? t('ui.runPreview.review') : this.options.resumeAvailable
+                ? t('ui.inquiryViewModals.restartOmnibus') : t('ui.inquiryViewModals.runOmnibus'));
         this.runButton?.setDisabled(!!this.runDisabledReason || effectiveQuestions === 0);
 
         if (options?.flash) {
@@ -604,13 +621,23 @@ export class InquiryOmnibusModal extends Modal {
 
     private renderCostLine(effectiveQuestions: number): void {
         if (!this.costLineEl) return;
+        if (this.selectedScope !== this.options.initialScope) {
+            this.costLineEl.setText(t('ui.runPreview.scope'));
+            return;
+        }
         const costRange = this.options.costRange;
+        const container = this.costLineEl;
+        container.empty();
+        const show = (price: string) => {
+            if (this.options.runPreview) renderRunLine(container, this.options.runPreview, { price });
+            else container.setText(price);
+        };
         if (this.options.localModel) {
-            this.costLineEl.setText(t('ui.inquiryViewModals.costLocal'));
+            show(t('ui.runPreview.localCost'));
             return;
         }
         if (!costRange) {
-            this.costLineEl.setText(t('ui.inquiryViewModals.costUnavailable'));
+            show(t('ui.runPreview.unknown'));
             return;
         }
         if (effectiveQuestions === 0) {
@@ -629,31 +656,12 @@ export class InquiryOmnibusModal extends Modal {
             maxOutputTokensPerCall: costRange.maxOutputTokensPerCall,
             cacheAlreadyWarm: costRange.cacheAlreadyWarm
         });
-        const corpusTokens = Math.max(0, Math.round(costRange.corpusInputTokens)).toLocaleString();
-        const questionsLabel = tCount('question', effectiveQuestions);
-        if (costRange.combined) {
-            this.costLineEl.setText(t('ui.inquiryViewModals.costCombined', {
-                cost: formatExactUsdCost(range.uncachedUSD),
-                questions: questionsLabel,
-                tokens: corpusTokens
-            }));
-            return;
-        }
-        const reuseLabel = costRange.cacheAlreadyWarm ? t('ui.inquiryViewModals.reuseWarm') : t('ui.inquiryViewModals.reuseHealthy');
-        if (typeof range.cachedUSD === 'number') {
-            this.costLineEl.setText(t('ui.inquiryViewModals.costCached', {
-                cachedCost: formatExactUsdCost(range.cachedUSD),
-                reuse: reuseLabel,
-                uncachedCost: formatExactUsdCost(range.uncachedUSD),
-                questions: questionsLabel,
-                tokens: corpusTokens
-            }));
+        const cold = previewPrice(range.uncachedUSD);
+        if (!costRange.combined && typeof range.cachedUSD === 'number') {
+            const prices = t('ui.runPreview.priceRange', { warm: previewPrice(range.cachedUSD), cold });
+            show(prices);
         } else {
-            this.costLineEl.setText(t('ui.inquiryViewModals.costNoCachePrice', {
-                cost: formatExactUsdCost(range.uncachedUSD),
-                questions: questionsLabel,
-                tokens: corpusTokens
-            }));
+            show(cold);
         }
     }
 
@@ -687,7 +695,7 @@ export class InquiryOmnibusModal extends Modal {
                 createIndex: this.createIndex,
                 excludedQuestionIds: [...this.excludedIds]
             });
-            this.switchToRunning();
+            if (this.selectedScope === this.options.initialScope) this.switchToRunning();
         });
 
         if (canResume) {

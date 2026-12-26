@@ -71,17 +71,14 @@ export function passagePicker(parent: HTMLElement, plugin: RadialTimelinePlugin,
         const available = keys.filter(k => k.state === 'stored' || k.state === 'ready');
         if (selection && (local || available.some(k => k.model.provider === selection?.provider))) {
             select.createEl('option', {
-                value: 'pulse', text: t(local ? 'sceneAnalysis.processingModal.controls.passagesLocal'
-                    : 'sceneAnalysis.processingModal.controls.passagesCloud', { model: getModelDisplayName(selection.model.id) })
+                value: 'pulse', text: t('ui.runPreview.current', { model: local ? selection.model.id : getModelDisplayName(selection.model.id) })
             });
         }
         const suggested = suggestedLinker(keys);
         for (const { model } of available) {
             const label = getModelDisplayName(model.id);
             select.createEl('option', {
-                value: model.choice, text: t(model.choice === suggested
-                    ? 'sceneAnalysis.processingModal.controls.passagesRecommended'
-                    : 'sceneAnalysis.processingModal.controls.passagesPinned', { model: label, provider: CANONICAL_PROVIDER_LABELS[model.provider] })
+                value: model.choice, text: model.choice === suggested ? t('ui.runPreview.recommended', { model: label }) : label
             });
         }
         if (Array.from(select.options).some(option => option.value === target)) select.value = target;

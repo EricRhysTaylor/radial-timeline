@@ -6,6 +6,7 @@
  * Gossamer AI Processing Modal
  * Tracks progress of Gemini momentum analysis with manuscript details and status updates
  */
+import { previewRun, showRunPreview, type PreviewPlan } from '../ai/cost/runPreview';
 import { App, ButtonComponent, Notice, TFile, setIcon } from 'obsidian';
 import { ErtModal } from '../ui/ErtModal';
 import { confirmWithErtModal } from './ErtConfirmModal';
@@ -34,6 +35,7 @@ export interface ManuscriptInfo {
     totalScenes: number;
     totalWords: number;
     estimatedTokens: TokenEstimate;
+    previewPlan?: PreviewPlan;
     beatCount: number;
     beatSystem: string; // Beat system name (e.g., "Save The Cat", "Custom")
     evidenceMode?: string;
@@ -70,6 +72,8 @@ export class GossamerProcessingModal extends ErtModal {
     };
 
     // UI elements
+    private forecast?: HTMLElement;
+    private previewIdentity?: string;
     private confirmationView?: HTMLElement;
     private manuscriptInfoEl?: HTMLElement;
     private priorReadingEl?: HTMLElement;
@@ -135,7 +139,8 @@ export class GossamerProcessingModal extends ErtModal {
 
     private renderProcessingHero(parent: HTMLElement, subtitle: string, modelName?: string): void {
         const hero = createModalBar(parent, 'ert-modal-header');
-        hero.createSpan({ text: this.badgeText(modelName), cls: 'ert-modal-badge' });
+        const caption = modelName ? this.badgeText(modelName) : getActiveBookTitle(this.plugin.settings);
+        if (caption) hero.createSpan({ text: caption, cls: 'ert-modal-badge' });
         hero.createDiv({ text: t('gossamer.processingModal.title', { signal: this.signalLabel() }), cls: 'ert-modal-title' });
         parent.createDiv({ text: subtitle, cls: 'ert-modal-subtitle' });
     }
@@ -173,10 +178,7 @@ export class GossamerProcessingModal extends ErtModal {
         const { contentEl } = this;
         contentEl.empty();
 
-        const modelName = this.getActiveModelDisplayName();
-        const signal = this.plugin.gossamerSelectedSignal ?? DEFAULT_GOSSAMER_SIGNAL;
-        const signalLabelLower = GOSSAMER_SIGNAL_METADATA[signal].label.toLowerCase();
-        this.renderProcessingHero(contentEl, t('gossamer.processingModal.confirmSubtitle', { signal: signalLabelLower }), modelName);
+        this.renderProcessingHero(contentEl, t('ui.runPreview.score'));
 
         this.confirmationView = contentEl;
 
@@ -203,6 +205,7 @@ export class GossamerProcessingModal extends ErtModal {
         // switches as long as the prior run's window is still open.
         this.mountCacheTimer(card);
 
+        this.forecast = card.createDiv();
         const setup = card.createDiv();
 
         // Action buttons
@@ -216,11 +219,15 @@ export class GossamerProcessingModal extends ErtModal {
             .setButtonText(t('gossamer.processingModal.beginButton'))
             .setCta()
             .onClick(async () => {
+                if (this.previewIdentity !== previewRun(this.plugin, 'Gossamer')?.identity) {
+                    if (this.manuscriptInfo) this.setManuscriptInfo(this.manuscriptInfo);
+                    new Notice(t('ui.runPreview.changed'));
+                    return;
+                }
                 await this.startProcessing();
             });
         checkAiAction(this.plugin, 'Gossamer', setup, begin, () => {
-            const badge = contentEl.querySelector<HTMLElement>('.ert-modal-badge');
-            badge?.setText(this.badgeText(this.getActiveModelDisplayName()));
+            if (this.manuscriptInfo) this.setManuscriptInfo(this.manuscriptInfo);
         });
     }
 
@@ -394,6 +401,11 @@ export class GossamerProcessingModal extends ErtModal {
      */
     public setManuscriptInfo(info: ManuscriptInfo): void {
         this.manuscriptInfo = info;
+        if (this.forecast && info.previewPlan) {
+            const preview = previewRun(this.plugin, 'Gossamer', info.previewPlan);
+            this.previewIdentity = preview?.identity;
+            showRunPreview(this.forecast, [preview]);
+        }
 
         if (this.manuscriptInfoEl) {
             this.manuscriptInfoEl.empty();

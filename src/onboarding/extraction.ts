@@ -162,6 +162,8 @@ export function parseEntityEnrichment(raw: string | null | undefined): ParseResu
 export interface SplitProposal {
   /** 1-based paragraph numbers where each scene begins, in reading order. */
   starts: number[];
+  /** A subset of starts, empty for responses from the earlier schema. */
+  timeJumps: number[];
   /** Per-scene labels, aligned to `starts`. */
   labels: string[];
 }
@@ -174,6 +176,7 @@ export function parseSplitProposal(raw: string | null | undefined): ParseResult<
     return { ok: false, error: 'Split response was not an object with a scenes array.' };
   }
   const starts: number[] = [];
+  const timeJumps: number[] = [];
   const labels: string[] = [];
   for (const entry of obj.scenes) {
     if (typeof entry !== 'object' || entry === null) continue;
@@ -181,9 +184,10 @@ export function parseSplitProposal(raw: string | null | undefined): ParseResult<
     const start = typeof record.startParagraph === 'number' ? Math.floor(record.startParagraph) : NaN;
     if (!Number.isFinite(start)) continue;
     starts.push(start);
+    if (record.timeJump === true && start > 1) timeJumps.push(start);
     labels.push(typeof record.label === 'string' ? record.label.replace(/\s+/g, ' ').trim() : '');
   }
-  return { ok: true, value: { starts, labels } };
+  return { ok: true, value: { starts, timeJumps, labels } };
 }
 
 /** Split a carried list cell ("Mara; Ines, Oduya") into trimmed, non-empty names. */

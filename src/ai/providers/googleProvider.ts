@@ -189,7 +189,8 @@ export class GoogleProvider implements AIProvider {
             req.citationsEnabled,
             true,
             req.requestControl,
-            disableCacheWrite
+            disableCacheWrite,
+            req.reasoningEffort
         );
         const classification = classifyProviderError(result);
         const cacheResult = this.deriveCacheResult(result.responseData, cachedContentName, cacheStatus, implicitCache === true);
@@ -232,7 +233,8 @@ export class GoogleProvider implements AIProvider {
             req.citationsEnabled,
             true,
             req.requestControl,
-            disableCacheWrite
+            disableCacheWrite,
+            req.reasoningEffort
         );
         const classification = classifyProviderError(result);
         const cacheResult = this.deriveCacheResult(result.responseData, cachedContentName, cacheStatus, implicitCache === true);

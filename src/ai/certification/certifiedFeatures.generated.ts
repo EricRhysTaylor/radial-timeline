@@ -12,7 +12,7 @@ import type { CertificationResult } from './certifiedFeatures';
 
 export const FEATURE_CERTIFICATION_RESULTS: Record<string, CertificationResult> = {
     "anthropic/claude-fable-5-2": { book: "Pride & Prejudice", certifiedOn: "2026-11-19", passed: ['pulse', 'summary', 'gossamer', 'inquiry'] },
-    "anthropic/claude-haiku-5-5": { book: "Pride & Prejudice", certifiedOn: "2026-10-12", passed: ['pulse', 'gossamer', 'inquiry'] },
+    "anthropic/claude-haiku-5-5": { book: "Pride & Prejudice", certifiedOn: "2026-12-19", passed: ['pulse', 'summary', 'gossamer', 'inquiry', 'date-audit', 'runtime', 'onboarding'] },
     "anthropic/claude-opus-5-5": { book: "Pride & Prejudice", certifiedOn: "2026-09-25", passed: ['pulse', 'gossamer', 'inquiry'] },
     "anthropic/claude-opus-5-6": { book: "The Tidewater Ledger", certifiedOn: "2026-12-21", passed: ['pulse', 'summary', 'gossamer', 'inquiry'] },
     "anthropic/claude-sonnet-5-6": { book: "The Tidewater Ledger", certifiedOn: "2026-12-21", passed: ['pulse', 'summary', 'gossamer', 'inquiry'] },

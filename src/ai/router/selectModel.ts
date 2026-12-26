@@ -1,6 +1,7 @@
 import { computeCaps, effectiveInputCeiling } from '../caps/computeCaps';
 import type { Capability, ModelInfo, ModelSelectionRequest, ModelSelectionResult } from '../types';
 import { compareNewestModels, selectLatestModelByReleaseChannel } from '../registry/releaseChannels';
+import { recommendedAlias } from './featureModels';
 import { resolveRetiredAlias } from '../registry/retiredModels';
 import { isModelCertifiedFor } from '../certification/certifiedFeatures';
 import { resolveProviderModelPricing } from '../cost/providerPricing';
@@ -136,69 +137,49 @@ function shouldAvoidOpenAiPro(request: ModelSelectionRequest): boolean {
     return request.provider === 'openai' && request.requiredCapabilities.includes('jsonStrict');
 }
 
+export class ModelUnavailableError extends Error {
+    constructor(readonly alias: string) {
+        super(`Model ${alias} is unavailable. Choose an available model in AI settings.`);
+    }
+}
+
 export function selectModel(models: ModelInfo[], request: ModelSelectionRequest): ModelSelectionResult {
     const warnings: string[] = [];
-    const capable = filterEligible(models, request);
-    // The models a pin may land on: the capable ones, plus the chosen model
-    // when it passed this feature's certification.
-    let eligible = capable;
-
-    // A pin to a real model (or to the successor of a retired one) that this
-    // request rules out stops here, before any fallback: never a silent
-    // switch to another, usually costlier, model.
-    if (request.policy.type === 'pinned' && request.policy.pinnedAlias) {
-        const pinnedAlias = request.policy.pinnedAlias;
-        const successorAlias = resolveRetiredAlias(pinnedAlias);
-        const inCatalog = (alias: string | null | undefined) => alias
-            ? models.find(model => model.provider === request.provider && model.alias === alias)
-            : undefined;
-        const chosen = inCatalog(pinnedAlias) ?? inCatalog(successorAlias);
-        if (chosen && chosen.status !== 'deprecated' && !capable.includes(chosen)) {
-            const certified = isModelCertifiedFor(chosen, request.feature);
-            if (fitsRequestSize(chosen, request) && certified) {
-                eligible = [...capable, chosen];
-            } else {
-                const missing = request.requiredCapabilities.filter(cap => !chosen.capabilities.includes(cap));
-                const cleared = certified || !missing.length;
+    // Named choices and Auto recommendations have the same size and certification
+    // checks. Neither can silently switch a feature to a more expensive model.
+    const automatic = request.policy.type === 'latestStable';
+    const alias = request.policy.type === 'pinned' ? request.policy.pinnedAlias
+        : automatic ? recommendedAlias(request.provider, request.feature) : undefined;
+    if (alias) {
+        const find = (id?: string) => models.find(model => model.provider === request.provider
+            && model.alias === id && (automatic ? model.status === 'stable' : model.status !== 'deprecated'));
+        const successor = automatic ? undefined : resolveRetiredAlias(alias);
+        const chosen = find(alias) ?? (successor ? find(successor) : undefined);
+        if (chosen) {
+            const missing = request.requiredCapabilities.filter(cap => !chosen.capabilities.includes(cap));
+            const cleared = !missing.length || isModelCertifiedFor(chosen, request.feature);
+            if (!fitsRequestSize(chosen, request) || !cleared) {
                 if (cleared && !holdsRequestText(chosen, request)) throw modelTooSmallError(models, chosen, request);
                 throw new PinnedModelCannotRunError(chosen, missing, suggestAlternative(models, chosen, request), false);
             }
+            const retired = chosen.alias !== alias;
+            if (retired) warnings.push(`Pinned alias "${alias}" has retired; using its successor ${chosen.label}.`);
+            const reason = automatic ? `Auto selected ${chosen.label} for ${request.feature}.`
+                : retired ? `Pinned alias retired; using its successor: ${chosen.alias}.`
+                    : `Pinned alias selected: ${chosen.alias}.`;
+            return { provider: request.provider, model: chosen, warnings, reason };
         }
+        if (request.feature) throw new ModelUnavailableError(alias);
     }
 
+    const eligible = filterEligible(models, request);
     if (!eligible.length) {
         throw new Error(`No model satisfies capability floor for provider ${request.provider}.`);
     }
 
     if (request.policy.type === 'pinned') {
         const pinnedAlias = request.policy.pinnedAlias;
-        if (pinnedAlias) {
-            const pinned = eligible.find(model => model.alias === pinnedAlias);
-            if (pinned) {
-                return {
-                    provider: request.provider,
-                    model: pinned,
-                    warnings,
-                    reason: `Pinned alias selected: ${pinned.alias}.`
-                };
-            }
-            // A retired pin moves to its same-lane successor, never up to the
-            // latest-stable default: a cost-chosen pin must stay cheap.
-            const successorAlias = resolveRetiredAlias(pinnedAlias);
-            const successor = successorAlias
-                ? eligible.find(model => model.alias === successorAlias)
-                : undefined;
-            if (successor) {
-                warnings.push(`Pinned alias "${pinnedAlias}" has retired; using its successor ${successor.label}.`);
-                return {
-                    provider: request.provider,
-                    model: successor,
-                    warnings,
-                    reason: `Pinned alias retired; using its successor: ${successor.alias}.`
-                };
-            }
-        }
-        const fallback = selectLatestStable(capable, request);
+        const fallback = selectLatestStable(eligible, request);
         warnings.push(pinnedAlias
             ? `Pinned alias "${pinnedAlias}" unavailable; fallback to ${fallback.label}.`
             : 'Pinned policy had no alias; fallback to stable selection.');

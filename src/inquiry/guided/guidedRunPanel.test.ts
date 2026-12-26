@@ -1,5 +1,39 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { FakeElement } from '../../../tests/mocks/fakeDom';
+import { GuidedRun } from './guidedRun';
 import { GuidedRunPanel } from './guidedRunPanel';
+
+vi.mock('../../../tests/mocks/obsidian', async importOriginal => ({
+    ...await importOriginal<typeof import('obsidian')>(),
+    ButtonComponent: (await import('../../../tests/mocks/fakeDom')).FakeButton,
+    setIcon: vi.fn()
+}));
+vi.mock('../../utils/domTooltip', () => ({ setAccessibleLabel: vi.fn(), setTooltip: vi.fn() }));
+
+it('offers only the pending questions, or Close when every answer is current', () => {
+    const host = new FakeElement();
+    // SAFE: the fake host implements the Obsidian element helpers used by this panel.
+    const panel = new GuidedRunPanel(host as unknown as HTMLElement, {
+        start: vi.fn(), close: vi.fn(), startNow: vi.fn(), skip: vi.fn(), stop: vi.fn(), resume: vi.fn(),
+        openIndexNote: vi.fn(), openLog: vi.fn(), pointerEnter: vi.fn(), pointerLeave: vi.fn()
+    });
+    Object.assign(panel.el, { dataset: {}, ownerDocument: { activeElement: null } });
+    const questions = ['a', 'b', 'c'].map(id => ({ id, label: id, zone: 'setup' as const, text: id }));
+    const show = (current: string[]) => {
+        const run = new GuidedRun({
+            questions, currentIds: new Set(current), askQuestion: vi.fn(), cancelQuestion: vi.fn(),
+            canAsk: () => true, checkCache: true, countdownMs: 8000, onChange: vi.fn(), onFinished: vi.fn()
+        });
+        panel.render(run.getState(), {
+            modelLabel: 'Test', costKind: 'cached', currentCount: current.length, countdownSeconds: 8
+        });
+        return host.buttons.map(button => button.text);
+    };
+    expect(show([])).toEqual(['Cancel', 'Ask 3 questions']);
+    expect(show(['b'])).toEqual(['Cancel', 'Ask 2 questions']);
+    expect(show(['b', 'c'])).toEqual(['Cancel', 'Ask 1 question']);
+    expect(show(['a', 'b', 'c'])).toEqual(['Close']);
+});
 
 function rect(left: number, width: number, top = 0, height = 0): DOMRect {
     return { left, width, top, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) } as DOMRect;

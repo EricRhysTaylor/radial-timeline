@@ -754,8 +754,7 @@
   gap: var(--ert-gap-xs);
 }
 
-.ert-pulse-count-text,
-.ert-pulse-time-text {
+.ert-pulse-count-text {
   display: flex;
   align-items: center;
   gap: var(--ert-gap-sm);
@@ -768,14 +767,9 @@
 
 .ert-pulse-mode-title,
 .ert-synopsis-control-label,
-.ert-synopsis-preview-label,
-.ert-pulse-number {
+.ert-synopsis-preview-label {
   font-weight: 600;
   color: var(--text-normal);
-}
-
-.ert-pulse-number {
-  font-family: var(--font-monospace);
 }
 
 .ert-pulse-warning {

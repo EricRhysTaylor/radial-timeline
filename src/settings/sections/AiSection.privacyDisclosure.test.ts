@@ -492,6 +492,36 @@ describe('AI settings Provider privacy disclosure', () => {
     beforeEach(() => resetFakeDom());
     afterEach(() => vi.unstubAllGlobals());
 
+    it('offers Auto and the current public OpenAI models, including explicit premium and economy choices', async () => {
+        const view = await mountAiSection('openai', { enabled: true, key: 'fixture-key' });
+        await view.settle();
+        const row = view.container.querySelector('[data-ert-role="ai-setting:model-override"]')!;
+        const { dropdown } = row as typeof row & { dropdown: { options: Array<{ value: string }>; value: string } };
+        expect(dropdown.value).toBe('auto');
+        expect([...new Set(dropdown.options.map(option => option.value))]).toEqual([
+            'auto', 'gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6-luna'
+        ]);
+        view.lifecycle.dispose();
+    });
+
+    it('names Auto models by feature and never pins a provider default', async () => {
+        const view = await mountAiSection('anthropic', { enabled: true, key: 'fixture-key' });
+        await view.settle();
+        const row = view.container.querySelector('[data-ert-role="ai-setting:model-override"]')!;
+        expect(row.content).toContain('Claude Opus 5.6 at High');
+        expect(row.content).toContain('Claude Haiku 5.5');
+        const control = row as typeof row & { dropdown: { choose(value: string): Promise<void> } };
+        await control.dropdown.choose('claude-sonnet-5-6');
+        await view.settle();
+        expect(view.plugin.settings.aiSettings?.modelPolicy).toEqual({ type: 'pinned', pinnedAlias: 'claude-sonnet-5-6' });
+        await view.providerRow().dropdown!.choose('openai');
+        await view.settle();
+        expect(view.plugin.settings.aiSettings?.modelPolicy.type).toBe('latestStable');
+        expect(row.content).toContain('GPT-6.2 Sol at High');
+        expect(row.content).toContain('GPT-6 Luna');
+        view.lifecycle.dispose();
+    });
+
     it('shows the active cloud provider privacy disclosure on the AI tab when it opens', async () => {
         const view = await mountAiSection('anthropic');
         await view.settle();

@@ -6,6 +6,7 @@
  * Runtime Estimation Commands
  */
 
+import { recordPreview } from './ai/cost/recordPreview';
 import { TFile, Notice } from 'obsidian';
 import type RadialTimelinePlugin from './main';
 import { RuntimeProcessingModal, type RuntimeScope, type RuntimeStatusFilters, type RuntimeMode, type RuntimeProcessResult } from './modals/RuntimeProcessingModal';
@@ -279,10 +280,13 @@ export async function processScenes(
     const summary = errors > 0
         ? t('sceneAnalysis.runtime.notices.completeWithErrors', { mode: modeLabel, processed, errors })
         : t('sceneAnalysis.runtime.notices.completeSuccess', { mode: modeLabel, processed, total: formatRuntimeValue(totalRuntime) });
-    // The stop notice fades; the window keeps the reason the run stopped itself.
-    const message = changed ? t('sceneAnalysis.runtime.notices.contextChanged') : stopped ? `${stopped.message} ${summary}` : summary;
+    // Keep the stop reason in the window. announceBatchStop already showed its notice.
+    let message = summary;
+    if (changed) message = t('sceneAnalysis.runtime.notices.contextChanged');
+    else if (stopped) message = stopped.message;
+    else if (modal.isAborted()) message = t('sceneAnalysis.runtimeModal.completion.aborted');
 
-    new Notice(changed ? message : summary);
+    if (!stopped) new Notice(message);
 
     // Refresh timeline after processing
     plugin.getTimelineViews().forEach(v => v.refreshTimeline());
@@ -331,7 +335,7 @@ interface SceneAiResult {
  * Estimate a single scene's runtime using AI
  * Sends scene content along with local stats for AI to analyze
  */
-async function estimateSceneWithAi(
+export async function estimateSceneWithAi(
     plugin: RadialTimelinePlugin,
     scene: SceneToProcess,
     localResult: ReturnType<typeof estimateRuntime>,
@@ -412,6 +416,7 @@ Return JSON only: {"runtimeSeconds": number, "reasoning": "brief explanation"}`;
         const seconds = parsed?.runtimeSeconds ?? parsed?.estimatedSeconds ?? parsed?.totalSeconds ?? parsed?.seconds;
 
         if (typeof seconds === 'number' && Number.isFinite(seconds) && seconds >= 0) {
+            recordPreview(plugin, 'RuntimeAI', run);
             return {
                 success: true,
                 runtimeSeconds: Math.round(seconds),
@@ -431,7 +436,7 @@ Return JSON only: {"runtimeSeconds": number, "reasoning": "brief explanation"}`;
 }
 
 /**
- * Get count of scenes matching scope and filters
+ * Measure the selected scene bodies once for both count and price
  */
 async function getSceneCount(
     plugin: RadialTimelinePlugin,
@@ -439,9 +444,9 @@ async function getSceneCount(
     subplotFilter: string | undefined,
     overrideExisting: boolean,
     statusFilters: RuntimeStatusFilters
-): Promise<number> {
+): Promise<number[]> {
     const scenes = await getScenesForScope(plugin, scope, subplotFilter, overrideExisting, statusFilters);
-    return scenes.length;
+    return scenes.map(scene => scene.body.length);
 }
 
 /**

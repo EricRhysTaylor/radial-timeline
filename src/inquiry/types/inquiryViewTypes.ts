@@ -1,3 +1,4 @@
+import type { RunPreview } from '../../ai/cost/runPreview';
 import type { AIProviderId } from '../../ai/types';
 import type {
     SceneInclusion,
@@ -144,6 +145,7 @@ export type InquiryOmnibusModalOptions = {
     bookLabel: string;
     bookTitle?: string;
     questions: InquiryQuestion[];
+    runPreview?: RunPreview | null;
     providerSummary: string;
     providerLabel: string;
     /** One request asks every question (Gemini); otherwise one request per question. */

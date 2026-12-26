@@ -1,3 +1,4 @@
+import { previewAmount, previewPrice, previewRun, renderRunLine } from '../ai/cost/runPreview';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { openSettingsTab } from '../utils/obsidianInternals';
 import { sleep } from '../utils/sleep';
@@ -117,7 +118,8 @@ import { getLastAiAdvancedContext } from '../ai/runtime/aiClient';
 import { resolveCitationsEnabled } from '../ai/caps/computeCaps';
 import { BUILTIN_MODELS } from '../ai/registry/builtinModels';
 import { modelSupportsExplicitCache } from '../ai/registry/modelRequestProfiles';
-import { ANTHROPIC_REQUESTED_CACHE_TTL, buildDefaultAiSettings } from '../ai/settings/aiSettings';
+import { inquiryPreviewCost, inquiryPreviewTokens } from '../ai/cost/previewProfile';
+import { buildDefaultAiSettings } from '../ai/settings/aiSettings';
 import { validateAiSettings } from '../ai/settings/validateAiSettings';
 import type { AIProviderId, AiSettingsV1, RTCorpusTokenEstimate, AIRunAdvancedContext } from '../ai/types';
 import type { AiJobHandle, AiJobOutcome } from '../ai/activity/aiActivity';
@@ -203,9 +205,7 @@ import {
     estimateTokensFromChars as estimateTokensFromCharsHeuristic
 } from '../ai/tokens/inputTokenEstimate';
 import {
-    estimateCorpusCost,
-    formatExactUsdCost,
-    formatApproxUsdCost
+    formatExactUsdCost
 } from '../ai/cost/estimateCorpusCost';
 import {
     accumulateOmnibusPassCost,
@@ -3272,6 +3272,17 @@ export class InquiryView extends ItemView {
         return this._resolvedEngine;
     }
 
+    /** Settings can change while a view stays open. Price and submit the same engine. */
+    private async refreshRunEngine(): Promise<void> {
+        const previous = this._resolvedEngine;
+        this.invalidateRefreshCycleCaches();
+        const current = this.getResolvedEngine();
+        if (previous && !this.isInquiryReadOnly()
+            && (previous.modelId !== current.modelId || previous.provider !== current.provider)) {
+            await this.requestEstimateSnapshot();
+        }
+    }
+
     private getProviderCacheTtlLabel(provider: string): string {
         if (provider !== 'anthropic' && provider !== 'openai' && provider !== 'google') return '';
         const aiSettings = this.getCanonicalAiSettings();
@@ -5886,6 +5897,7 @@ export class InquiryView extends ItemView {
             skipAutoPopulate?: boolean;
         }
     ): Promise<InquirySingleRunOutcome> {
+        if (!options?.skipAutoPopulate) await this.refreshRunEngine();
         if (this.isInquiryReadOnly()) {
             // Never run while AI is off or unavailable, including force-rerun.
             // Open the saved answer without changing the author's AI settings.
@@ -5988,6 +6000,35 @@ export class InquiryView extends ItemView {
             if (readinessUi.readiness.state === 'blocked') {
                 this.enginePopover.show();
                 return { kind: 'not-run', reason: t('ui.inquiryGuided.engineNotReady') };
+            }
+        }
+
+        // Guided runs already showed their whole plan. Reopening a saved answer
+        // above is free. Confirm only a new single request, including a rerun.
+        if (!options?.skipAutoPopulate) {
+            const scope = this.getScopeKey();
+            const preview = previewRun(this.plugin, 'InquiryMode');
+            const identity = preview?.identity ?? engineSelection.modelLabel;
+            const price = preview?.local ? t('ui.runPreview.localCost') : this.getPreviewCostValue(undefined, undefined, true);
+            const accepted = await confirmWithErtModal(this.app, {
+                title: t('ui.runPreview.ask'),
+                message: preview ? parent => {
+                    renderRunLine(parent, preview, { price });
+                    if (preview.modelId === 'gemini-4-carbon') {
+                        parent.createEl('p', { text: t('ui.runPreview.carbonInquiryWarning') });
+                    }
+                } : identity + ' · ' + price,
+                confirmText: t('ui.runPreview.run'), cancelText: t('common.cancel')
+            });
+            if (!accepted) return { kind: 'not-run', reason: t('common.cancel') };
+            this.invalidateRefreshCycleCaches();
+            const current = this.resolveEngineSelectionForRun();
+            if (this.state.isRunning || this.isInquiryRunDisabled() || this.isInquiryReadOnly()
+                || current.modelId !== engineSelection.modelId || current.provider !== engineSelection.provider
+                || scope !== this.getScopeKey() || !this.containerEl.isConnected
+                || this.resolveQuestionRunIdentity(question, current.modelId, options?.promptOverride).manifest.fingerprint !== manifest.fingerprint) {
+                this.notifyInteraction(t('ui.runPreview.changed'));
+                return { kind: 'not-run', reason: t('ui.runPreview.changed') };
             }
         }
 
@@ -6252,6 +6293,7 @@ export class InquiryView extends ItemView {
             return;
         }
         this.closeGuidedRun();
+        await this.refreshRunEngine();
         if (this.state.scope === 'book' && this.corpus && !this.corpus.bookResolved) {
             this.notifyInteraction(t('inquiry.interaction.bookScopeUnresolved'));
             return;
@@ -6275,7 +6317,7 @@ export class InquiryView extends ItemView {
             ? this.buildOmnibusCostRangePlan(toAsk, { ...providerPlan, choice: { ...choice, useOmnibus: false } }, false)
             : undefined;
         this.guidedInfo = {
-            modelLabel: choice.modelLabel,
+            modelLabel: previewRun(this.plugin, 'InquiryMode')?.identity ?? choice.modelLabel,
             costKind,
             estimateUSD: range ? (costKind === 'cached' ? range.cachedUSD : range.uncachedUSD) : undefined,
             currentCount: currentIds.size,
@@ -6325,6 +6367,7 @@ export class InquiryView extends ItemView {
         if (this.getScopeKey() !== this.guidedScopeKey) {
             return { kind: 'blocked', reason: t('ui.inquiryGuided.bookChanged') };
         }
+        this.invalidateRefreshCycleCaches();
         const engine = this.resolveEngineSelectionForRun();
         // The cache rule and the cost were set for the model the run started with.
         if (`${engine.provider}|${engine.modelId}` !== this.guidedEngineKey) {
@@ -6452,6 +6495,7 @@ export class InquiryView extends ItemView {
     }
 
     public async runOmnibusPass(): Promise<void> {
+        if (!this.omnibusRunActive) await this.refreshRunEngine();
         if (this.isInquiryReadOnly()) {
             new Notice(this.getInquiryReadOnlyMessage());
             return;
@@ -6497,6 +6541,7 @@ export class InquiryView extends ItemView {
             bookLabel: this.getActiveBookLabel(),
             bookTitle: this.getActiveBookTitleForMessages() ?? undefined,
             questions,
+            runPreview: previewRun(this.plugin, 'InquiryMode'),
             providerSummary: providerPlan.summary,
             providerLabel: providerPlan.label,
             combined: providerPlan.choice?.useOmnibus === true,
@@ -6518,7 +6563,12 @@ export class InquiryView extends ItemView {
         }
 
         if (plan.scope !== this.state.scope) {
+            // Reprice the new corpus before the author approves the batch.
+            this.activeOmnibusModal?.close();
             this.handleScopeChange(plan.scope);
+            await this.requestEstimateSnapshot();
+            if (!this.state.isRunning && this.state.scope === plan.scope) await this.runOmnibusPass();
+            return;
         } else {
             this.refreshCorpus();
         }
@@ -6561,10 +6611,18 @@ export class InquiryView extends ItemView {
             }
         }
 
+        this.invalidateRefreshCycleCaches();
         const nextProviderPlan = this.buildOmnibusProviderPlan();
         if (!nextProviderPlan.choice) {
             const reason = nextProviderPlan.disabledReason || t('ui.inquiryView.providerUnavailable'); // SAFE: UX default when the provider plan carries no specific reason
             new Notice(t('inquiry.notice.omnibusUnavailable', { reason }));
+            return;
+        }
+
+        if (nextProviderPlan.choice.provider !== providerPlan.choice?.provider
+            || nextProviderPlan.choice.modelId !== providerPlan.choice.modelId) {
+            this.activeOmnibusModal?.close();
+            new Notice(t('ui.runPreview.changed'));
             return;
         }
 
@@ -7368,21 +7426,21 @@ export class InquiryView extends ItemView {
         // A local model has no price list: the window says it is free.
         if (!choice || choice.provider === 'ollama') return undefined;
         const snapshot = this.plugin.getInquiryEstimateService().getSnapshot();
-        if (!snapshot) return undefined;
+        if (!snapshot || snapshot.resolvedEngine.modelId !== choice.modelId
+            || this.getCurrentCorpusContext().requestTokens <= 0) return undefined;
         const corpusInputTokens = snapshot.estimate.estimatedInputTokens;
         if (typeof corpusInputTokens !== 'number' || !Number.isFinite(corpusInputTokens) || corpusInputTokens <= 0) {
             return undefined;
         }
-        // Each question returns a bounded findings JSON; the input corpus,
-        // not the output, dominates the sequential band, so a conservative
-        // fixed per-question output estimate is sufficient for a range.
-        const expectedOutputTokensPerQuestion = Math.min(INQUIRY_MAX_OUTPUT_TOKENS, 4000);
+        const predicted = inquiryPreviewTokens(choice.modelId, corpusInputTokens, snapshot.estimate.estimationMethod,
+            this.plugin.getOutputProfileStore().predictExpectedOutput(choice.provider, choice.modelId, corpusInputTokens),
+            snapshot.estimate.maxOutputTokens);
         const combined = choice.useOmnibus;
         const estimateInputs = {
             provider: choice.provider,
             modelId: choice.modelId,
-            corpusInputTokens,
-            expectedOutputTokensPerQuestion,
+            corpusInputTokens: predicted.inputTokens,
+            expectedOutputTokensPerQuestion: predicted.outputTokens,
             combined,
             maxOutputTokensPerCall: snapshot.estimate.maxOutputTokens,
             // A combined call's prefix is not the one a recent run cached.
@@ -11042,10 +11100,14 @@ export class InquiryView extends ItemView {
         return null;
     }
 
-    private getPreviewCostValue(zone?: InquiryZone, questionId?: string): string {
+    private getPreviewCostValue(zone?: InquiryZone, questionId?: string, upcoming = false): string {
         const estimateService = this.plugin.getInquiryEstimateService();
         const snapshot = estimateService.getSnapshot();
         const engine = this.getResolvedEngine();
+        if (engine.provider === 'ollama') return t('ui.runPreview.localCost');
+        if (upcoming && (!snapshot || this.getCurrentCorpusContext().requestTokens <= 0)) {
+            return t('ui.inquiryView.previewCostUnavailable');
+        }
         if (!engine.blocked && !snapshot && estimateService.getFailureMessage()) {
             return t('ui.inquiryView.previewCostUnavailable');
         }
@@ -11056,11 +11118,11 @@ export class InquiryView extends ItemView {
         }
         try {
             const previewQuestionActualCost = this.getLatestPreviewQuestionActualCost(zone, questionId);
-            if (previewQuestionActualCost !== null) {
+            if (!upcoming && previewQuestionActualCost !== null) {
                 return t('ui.inquiryView.previewPriorCost', { cost: formatExactUsdCost(previewQuestionActualCost) });
             }
             const sameCorpusActualCost = this.getLatestSameCorpusActualCostForResolvedEngine();
-            if (sameCorpusActualCost !== null) {
+            if (!upcoming && sameCorpusActualCost !== null) {
                 return t('ui.inquiryView.previewRecentCost', { cost: formatExactUsdCost(sameCorpusActualCost) });
             }
             // Refuse to compute a cost estimate when the input token count
@@ -11086,38 +11148,28 @@ export class InquiryView extends ItemView {
                 engine.modelId,
                 inputEstimate.tokens
             );
-            if (learnedOutputTokens === null) {
-                return t('ui.inquiryView.previewCostPending');
-            }
             const cacheSession = this.getLatestCacheSessionForResolvedEngine();
             const nextRunCanReuseCache = !!cacheSession?.cacheWindowExpiresAt
                 && cacheSession.cacheWindowExpiresAt > Date.now();
             const cacheReuseRatio = nextRunCanReuseCache && typeof cacheSession.cachedStableRatio === 'number' && Number.isFinite(cacheSession.cachedStableRatio)
                 ? Math.min(1, Math.max(0, cacheSession.cachedStableRatio))
                 : 0;
-            const cost = estimateCorpusCost(
-                engine.provider,
-                engine.modelId,
-                inputEstimate.tokens,
-                Math.min(learnedOutputTokens, snapshot.estimate.maxOutputTokens),
-                snapshot.estimate.expectedPassCount,
-                // Inquiry on Anthropic always primes a 1h cache; pass the
-                // matching write rate so the priming pass isn't priced as 5m.
-                {
-                    ...(engine.provider === 'anthropic' ? { cacheWriteTtl: ANTHROPIC_REQUESTED_CACHE_TTL } : {}),
-                    cacheReuseRatio
-                }
-            );
-            const freshLabel = formatApproxUsdCost(cost.freshCostUSD);
+            const cost = inquiryPreviewCost(engine.provider, engine.modelId, inputEstimate.tokens,
+                snapshot.estimate.estimationMethod, learnedOutputTokens, snapshot.estimate.maxOutputTokens,
+                snapshot.estimate.expectedPassCount, cacheReuseRatio);
+            if (upcoming) return cost.cacheReuseRatio > 0
+                ? previewPrice(cost.cachedCostUSD ?? null, cost.cachedRange)
+                : previewPrice(cost.freshCostUSD, cost.freshRange);
+            const freshLabel = previewAmount(cost.freshCostUSD, cost.freshRange);
             const cachedLabel = typeof cost.cachedCostUSD === 'number'
-                ? formatApproxUsdCost(cost.cachedCostUSD)
+                ? previewAmount(cost.cachedCostUSD, cost.cachedRange)
                 : '—';
             // Disclosure suffix when the underlying input was a local
             // heuristic (not the authoritative provider count). Keeps the
             // user from mistaking the estimate for an exact figure.
             const provenanceSuffix = inputEstimate.source === 'local_estimate' ? ` ${t('ui.inquiryView.previewLocalInputSuffix')}` : '';
             const corpusWasRun = snapshot.corpus.corpusFingerprint === this.state.corpusFingerprint;
-            if (nextRunCanReuseCache) {
+            if (cost.cacheReuseRatio > 0) {
                 return `${t('ui.inquiryView.previewCachedEst', { cached: cachedLabel })}${provenanceSuffix}`;
             }
             return (corpusWasRun

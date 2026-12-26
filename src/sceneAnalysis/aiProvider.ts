@@ -4,6 +4,7 @@
  * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
  */
 
+import { recordPreview } from '../ai/cost/recordPreview';
 import type { Vault } from 'obsidian';
 import { AiCallFailedError } from '../ai/runtime/batchGuard';
 import type RadialTimelinePlugin from '../main';
@@ -310,6 +311,7 @@ export async function callAiProvider(
         let parseFailure: string | null = null;
         try {
             parsedForLog = parsePulseAnalysisResponse(runResult.content);
+            recordPreview(plugin, 'PulseAnalysis', runResult);
         } catch (parseError) {
             parseFailure = parseError instanceof Error ? parseError.message : String(parseError);
         }

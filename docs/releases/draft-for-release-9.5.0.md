@@ -14,7 +14,7 @@ When a timeline gets crowded, point at a scene to read its title and see where i
 
 - **Feedback in Writing Studio.** Under **Get feedback**, send notes as Word comments or ask for AI feedback. With Editorialist 3.10.0, you can bring replies back to the passage and choose which suggestions to keep.
 
-<p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/5b8bbec51625481454597830c4ced007495b3005/wiki/images/release-9-5-studio.webp" alt="Get feedback in Writing Studio with Word and AI options" width="520"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/5b8bbec51625481454597830c4ced007495b3005/wiki/images/release-9-5-studio.webp" alt="Writing Studio showing the Get feedback button and an open comment on Bingley Arrives" width="520"></p>
 
 - **Marker folder.** Choose where new marker notes go for each book under **Advanced → Files & logs**, or open **Configure marker folder** from the Markers sidebar. Existing notes stay where they are. If you rename a custom folder, select it again.
 

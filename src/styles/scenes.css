@@ -1328,18 +1328,11 @@ a.ert-pending-source:hover {
   translate: var(--ert-rail-x, 0px) var(--ert-rail-y, 0px);
 }
 
+/* Density controls spacing and weight. Keep the ordinary Pulse and state colors. */
 .radial-timeline-svg[data-ert-density] .ert-quiet-number:not(.ert-number-in-lens) .rt-number-text:not(.rt-scene-is-open, .rt-search-result, .rt-missing-when, .rt-selected, .rt-non-selected, .rt-shift-active, [data-timetable-recede]) {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   stroke: none;
-  fill: var(--text-normal);
-}
-
-.radial-timeline-svg[data-ert-density] .ert-quiet-number:not(.ert-number-in-lens) .rt-number-square:not(.rt-scene-is-open, .rt-search-result, .rt-missing-when, .rt-selected, .rt-non-selected, .rt-shift-active, [data-timetable-recede]) {
-  fill: var(--background-primary);
-  stroke: var(--background-modifier-border);
-  stroke-width: 1.5px;
-  rx: 5px;
 }
 
 /* Keep the major dates and exceptional durations visible in dense Shift.

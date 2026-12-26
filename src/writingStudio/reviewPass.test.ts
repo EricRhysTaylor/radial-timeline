@@ -235,6 +235,32 @@ describe('A review file changed by another window or Sync', () => {
         expect(saved.passes[0].marks.map(m => m.id)).toEqual(['one', 'mine']);
         expect(saved.current).toBe('later');
     });
+    it('keeps reader questions on their original scene until withdrawn and rechecks after waiting', async () => {
+        const vault = fixture();
+        const store = vault.store();
+        await store.load();
+        const share = { id: 'q', project: 'book', release: 'r', version: 1, prompt: 'Why?', quote: mark.quote };
+        await store.change(pass => { pass.marks[0].readerShares = [share]; });
+        const list = vi.fn().mockResolvedValue({ project_id: 'book', questions: [{ id: 'q' }] });
+        const review = Object.assign(Object.create(StudioReview.prototype) as object, {
+            store, sending: false, host: { refresh: vi.fn() }, readerService: () => ({ list }),
+        }) as unknown as { reattach(id: string, place: Partial<ReviewMark>): Promise<void> };
+        await review.reattach('one', { sceneId: 'scene1', quote: 'Later.' });
+        expect(list).not.toHaveBeenCalled();
+        const target = { sceneId: 'scene2', path: 'Two.md', quote: 'Go.' };
+        const before = vault.raw();
+        await expect(review.reattach('one', target)).rejects.toThrow('Withdraw this question');
+        expect(vault.raw()).toBe(before);
+        list.mockImplementationOnce(async () => {
+            await store.change(pass => { pass.marks[0].readerShares!.push({ ...share, id: 'another' }); });
+            return { project_id: 'book', questions: [] };
+        });
+        await expect(review.reattach('one', target)).rejects.toThrow('changed elsewhere');
+        expect(store.pass?.marks[0].sceneId).toBe('scene1');
+        list.mockResolvedValue({ project_id: 'book', questions: [] });
+        await review.reattach('one', target);
+        expect(readReviewBook(vault.raw(), 'book').passes[0].marks[0]).toMatchObject(target);
+    });
     it('says so when the note being reattached is gone or was sent meanwhile', async () => {
         const vault = fixture();
         const store = vault.store();

@@ -7680,7 +7680,7 @@ export const en = {
             'aiUpdate': 'Update Editorialist to check these passages before sending.',
             'feedbackSaved': 'Your answers are in Editorialist. Studio could not save the conversation link.',
             'wordReplyInstall': 'Update Editorialist to reply in Word.',
-            'withdrawFirst': 'Withdraw this question in Reader feedback before removing the note or making it a reference.',
+            'withdrawFirst': 'Withdraw this question in Reader feedback before removing the note, moving it to another scene or making it a reference.',
             'aiInstall': 'You can copy replies. Importing them requires an updated version of Editorialist.',
             'wordExport': 'Export for Word',
             'wordReturn': 'Import replies',

@@ -361,9 +361,18 @@ export class StudioReview extends Component {
     private async reattach(id: string, place: Partial<ReviewMark>) {
         let moved = false;
         try {
+            const pass = this.store.pass;
+            const original = pass?.marks.find(m => m.id === id);
+            if (!original || original.receipt) throw new Error(label('conflict'));
+            const scene = original.sceneId;
+            const shares = JSON.stringify(original.readerShares);
+            if (place.sceneId && place.sceneId !== scene && original.readerShares?.length) {
+                await this.requireWithdrawn(original);
+            }
             await this.update(marks => {
                 const mark = marks.find(m => m.id === id);
-                if (!mark || mark.receipt) throw new Error(label('conflict'));
+                if (this.store.pass !== pass || !mark || mark.receipt || mark.sceneId !== scene ||
+                    JSON.stringify(mark.readerShares) !== shares) throw new Error(label('conflict'));
                 Object.assign(mark, place);
             });
             moved = true;

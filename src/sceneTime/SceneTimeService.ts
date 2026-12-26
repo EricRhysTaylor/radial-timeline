@@ -160,6 +160,17 @@ export class SceneTimeService extends Component {
 
     constructor(readonly plugin: RadialTimelinePlugin) { super(); }
 
+    private async backupStore(raw: string, version: number): Promise<void> {
+        const io = this.plugin.app.vault.adapter; // SAFE: preserve the original sidecar bytes before upgrading its schema.
+        const base = `${STORE_DIR}/decisions.schema-${version}`;
+        let path = `${base}.backup.json`;
+        for (let suffix = 2; await io.exists(path); suffix++) {
+            if (await io.read(path) === raw) return;
+            path = `${base}.${suffix}.backup.json`;
+        }
+        await io.write(path, raw);
+    }
+
     async initialize(): Promise<void> {
         try {
             const io = this.plugin.app.vault.adapter; // SAFE: JSON sidecar loads before the Vault index is ready.
@@ -189,12 +200,7 @@ export class SceneTimeService extends Component {
             if (unreadable.length) throw new Error(unreadable.join(', '));
 
             // Retain the original, including any records that cannot be safely attached.
-            const backupBase = `${STORE_DIR}/decisions.schema-${stored.schemaVersion}`;
-            let backupPath = `${backupBase}.backup.json`;
-            for (let suffix = 2; await io.exists(backupPath) && await io.read(backupPath) !== raw; suffix++) {
-                backupPath = `${backupBase}.${suffix}.backup.json`;
-            }
-            if (!(await io.exists(backupPath))) await io.write(backupPath, raw);
+            await this.backupStore(raw, stored.schemaVersion);
             await io.process(STORE_PATH, current => {
                 if (current !== raw) throw new Error(t('sceneTime.errors.storeChanged'));
                 return JSON.stringify(migrated, null, 2);
@@ -526,14 +532,22 @@ export class SceneTimeService extends Component {
             update(next);
             const io = this.plugin.app.vault.adapter; // SAFE: serialized JSON sidecar writes avoid file-index races; no note content is modified.
             // Read again before writing: another computer may have saved its decisions since.
-            const disk = (await io.exists(STORE_PATH)) ? parseTimeStore(await io.read(STORE_PATH)) : { schemaVersion: 3 as const, scenes: {} };
+            const raw = (await io.exists(STORE_PATH)) ? await io.read(STORE_PATH) : null;
+            const disk = raw !== null ? parseTimeStore(raw) : { schemaVersion: 3 as const, scenes: {} };
             if (disk.schemaVersion !== 3 && disk.schemaVersion !== 4 && disk.schemaVersion !== 5) throw new Error(t('sceneTime.errors.unsupportedFile'));
             verify?.(disk);
             const merged = mergeChanges(this.data, next, disk);
             const root = normalizePath('Radial Timeline');
             if (!(await io.exists(root))) await io.mkdir(root);
             if (!(await io.exists(STORE_DIR))) await io.mkdir(STORE_DIR);
-            await io.write(STORE_PATH, JSON.stringify(merged, null, 2));
+            const serialized = JSON.stringify(merged, null, 2);
+            if (raw !== null && (merged.schemaVersion === 5 || disk.schemaVersion === 5)) {
+                if (disk.schemaVersion !== 5) await this.backupStore(raw, disk.schemaVersion);
+                await io.process(STORE_PATH, current => {
+                    if (current !== raw) throw new Error(t('sceneTime.errors.storeChanged'));
+                    return serialized;
+                });
+            } else await io.write(STORE_PATH, serialized);
             const before = this.data;
             this.data = merged;
             // Every scene whose decisions changed, this computer's or another's that the file brought.

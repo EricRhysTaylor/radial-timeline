@@ -33,16 +33,19 @@ describe('scene time decision persistence', () => {
         f.setSource(source);
         const cue = f.service.snapshot(f.file, source)!.cues[0];
         await f.service.decide(f.file, cue.key, { action: 'add', minutes: 120 });
+        const path = 'Radial Timeline/Scene Time/decisions.json';
+        const original = f.files.get(path);
         const other = new SceneTimeService(f.plugin);
         await other.initialize();
         const place = { quote: 'The plane lands.', zone: 'Europe/London', name: 'London' };
         await f.service.setPlace(f.file, source, null, place);
         expect(f.source()).toBe(source);
-        const path = 'Radial Timeline/Scene Time/decisions.json';
+        const backup = 'Radial Timeline/Scene Time/decisions.schema-3.backup.json';
+        expect(f.files.get(backup)).toBe(original);
         const raw = f.files.get(path)!;
         expect(raw).not.toContain('Private text');
         expect(parseTimeStore(raw).schemaVersion).toBe(5);
-        expect(f.adapter.write.mock.calls.every(([file]) => file === path)).toBe(true);
+        expect(f.adapter.write.mock.calls.every(([file]) => file === path || file === backup)).toBe(true);
         await expect(other.setPlace(f.file, source, null, { ...place, zone: 'Asia/Tokyo' })).rejects.toThrow();
         expect(f.files.get(path)).toBe(raw);
         await other.initialize();
@@ -57,6 +60,32 @@ describe('scene time decision persistence', () => {
         await other.setPlace(f.file, f.source(), stop, null);
         expect(parseTimeStore(f.files.get(path)!).schemaVersion).toBe(3);
         expect(other.snapshot(f.file, source)?.cues[0].decision).toEqual({ action: 'add', minutes: 120 });
+    });
+
+    it('does not replace an earlier clock file when its backup fails or another device changes it', async () => {
+        const path = 'Radial Timeline/Scene Time/decisions.json';
+        const original = JSON.stringify({ schemaVersion: 4, scenes: { 'Other.md': { at: { action: 'clock', minutes: 720 } } } });
+        const f = fixture(original);
+        f.plugin.settings.books = [{ id: 'test', sourceFolder: 'Scenes', homeTimeZone: 'America/Chicago' }] as typeof f.plugin.settings.books;
+        f.plugin.app.metadataCache.getFileCache = () => ({ frontmatter: { Class: 'Scene', When: '2026-01-13T21:00:00' } });
+        await f.service.initialize();
+        const place = { quote: 'Two hours later, she arrives.', zone: 'Europe/London', name: 'London' };
+        f.adapter.write.mockRejectedValueOnce(new Error('Disk full'));
+        const save = () => f.service.setPlace(f.file, f.source(), null, place);
+        await expect(save()).rejects.toThrow('Disk full');
+        expect(f.files.get(path)).toBe(original);
+        expect(f.service.snapshot(f.file, f.source())?.journey).toBeUndefined();
+        const changed = original.replace('720', '600');
+        f.adapter.write.mockImplementationOnce(async (name, raw) => {
+            f.files.set(name, raw);
+            f.files.set(path, changed);
+        });
+        await expect(save()).rejects.toThrow();
+        expect(f.files.get(path)).toBe(changed);
+        expect(f.files.get('Radial Timeline/Scene Time/decisions.schema-4.backup.json')).toBe(original);
+        await save();
+        expect(f.files.get('Radial Timeline/Scene Time/decisions.schema-4.2.backup.json')).toBe(changed);
+        expect(parseTimeStore(f.files.get(path)!).scenes['Other.md'].at.minutes).toBe(600);
     });
 
     it('drops a cached scene snapshot when its class changes, regardless of timing fields', () => {

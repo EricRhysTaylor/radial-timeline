@@ -171,7 +171,7 @@ In **Writing Studio → Time**, choose **Change place** under **Timing**. Pick t
 
 Choose the marker or its pencil under **Timing** to move it, change the city or choose **Remove change**. Only distinct paragraphs with a single match in the rendered scene are offered. If a rewrite breaks the match, use **Reattach** under **Timing**.
 
-Scene Time keeps a copy of the place name, time zone and up to the first 120 characters of the paragraph in `Radial Timeline/Scene Time/decisions.json` in your vault. Keep this file private. The scene note, **When** and **Time zone** stay unchanged. **Older plugin versions cannot read any of the vault's saved Scene Time decisions while it contains place changes.** Remove every place change before downgrading.
+Scene Time keeps a copy of the place name, time zone and up to the first 120 characters of the paragraph in `Radial Timeline/Scene Time/decisions.json` in your vault. Keep this file private. The scene note, **When** and **Time zone** stay unchanged. **Older plugin versions cannot read any of the vault's saved Scene Time decisions while it contains place changes.** Before upgrading an existing decisions file, Scene Time keeps the previous version as a backup in the same folder. Remove every place change before downgrading.
 
 ## What Scene Time changes
 

@@ -648,6 +648,9 @@ export function resolveSceneTime(scan: SceneTimeScan, decisions: Record<string, 
             clock = startMinutes === null ? null : startMinutes + cue.suggestedMinutes;
             estimatedClock = true;
         } else estimatedClock = true;
+        // A suggested wall reading moves the provisional clock even before confirmation.
+        // Count its elapsed time on the continuous axis, independent of the local date.
+        if (axis && clock !== null) resolved.estimated = estimate = clock - axis.start;
         resolved.clockMinutes = clock === null ? null : local(clock);
         resolved.clockMoves = clock !== null && clock !== before;
         resolved.clockEstimated = estimatedClock || cueConflict;

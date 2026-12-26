@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { clockBefore, resolveSceneTime, scanSceneTime, type TimeDecision } from './model';
 import { journeyClock, renderedAnchors, zoneAnchors, zoneChanges, zoneKey, type ZoneChange } from './journeyClock';
+import { sceneTimeBadge } from '../services/SceneTimeHeader';
+import { sceneTimeLabel } from '../utils/sceneTimeLabel';
+import { storyTimeSpan } from './timeStrip';
 import { parseTimeZoneName } from '../utils/timeZones';
 
 const home = parseTimeZoneName('America/Chicago')!;
@@ -70,7 +73,23 @@ describe('changing place in the middle of a scene', () => {
         const scene = resolveSceneTime(scanSceneTime('Two hours later they left.\nLanded.\nAt 7 am she called.'), {}, start, undefined, { origin, changes: [london(1)] });
         expect(scene.journey?.changes[0]).toMatchObject({ label: 'Wed 5a', estimated: true });
         expect(scene.clock.endLabel).toBe('Wed 7a');
+        expect(scene.estimated).toBe(240);
+        expect(scene.cues[scene.cues.length - 1].estimated).toBe(240);
+        expect(sceneTimeBadge(sceneTimeLabel(start, undefined), scene).figure).toBe('Elapsed ~4h');
+        expect(storyTimeSpan(scene)).toBe('9p → ~Wed 7a');
         expect(scene.elapsed).toBe(0);
+    });
+    it('keeps both clocks when five elapsed hours leave the same local reading', () => {
+        const when = '2026-01-13T09:00:00';
+        const londonZone = parseTimeZoneName('Europe/London')!;
+        const scan = scanSceneTime('Five hours later she arrived.\nLanding.');
+        const scene = resolveSceneTime(scan, { [scan.cues[0].key]: { action: 'add', minutes: 300 } }, when, undefined, {
+            origin: { zone: londonZone, home: londonZone },
+            changes: [{ ...london(1), zone: 'America/New_York', name: 'New York' }],
+        });
+        expect(scene.elapsed).toBe(300);
+        expect(storyTimeSpan(scene)).toBe('9a → 9a');
+        expect(sceneTimeBadge(sceneTimeLabel(when, undefined), scene).detail).toBe('Written to 9a');
     });
     it('uses unique rendered paragraphs, including emphasis, never an earlier substring', () => {
         const blocks = ['Earlier: We landed.', 'We landed.', 'On the runway.'];

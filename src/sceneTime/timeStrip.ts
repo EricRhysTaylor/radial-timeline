@@ -187,7 +187,7 @@ export function storyTimeSpan(snapshot: SceneTimeSnapshot): string | null {
     const { startLabel, endLabel, endEstimated } = snapshot.clock;
     if (!endLabel) return startLabel;
     const end = `${endEstimated ? '~' : ''}${endLabel}`;
-    return startLabel && startLabel !== endLabel ? `${startLabel} → ${end}` : end;
+    return startLabel && (snapshot.journey || startLabel !== endLabel) ? `${startLabel} → ${end}` : end;
 }
 
 /**

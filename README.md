@@ -17,7 +17,7 @@
 <p align="center">
   <a href="https://github.com/EricRhysTaylor/radial-timeline/stargazers"><img src="https://img.shields.io/github/stars/EricRhysTaylor/radial-timeline?colorA=363a4f&colorB=e0ac00&style=for-the-badge" alt="GitHub star count"></a>
   <a href="https://obsidian.md/plugins?id=radial-timeline"><img src="https://img.shields.io/badge/dynamic/json?url=https://raw.githubusercontent.com/obsidianmd/obsidian-releases/master/community-plugin-stats.json&query=$.radial-timeline.downloads&label=Downloads&style=for-the-badge&colorA=363a4f&colorB=d53984" alt="Plugin downloads"></a>
-  <a href="https://github.com/EricRhysTaylor/radial-timeline/blob/main/LICENSE"><img src="https://img.shields.io/static/v1.svg?style=for-the-badge&label=LICENSE&message=NON-COMMERCIAL&colorA=363a4f&colorB=b7bdf8" alt="License — non-commercial software license"></a>
+  <a href="https://github.com/EricRhysTaylor/radial-timeline/blob/main/LICENSE"><img src="https://img.shields.io/static/v1.svg?style=for-the-badge&label=LICENSE&message=SOURCE-AVAILABLE&colorA=363a4f&colorB=b7bdf8" alt="Source-Available License"></a>
   <a href="https://github.com/EricRhysTaylor/radial-timeline/issues?q=is%3Aissue+is%3Aopen+label%3Aenhancement"><img src="https://img.shields.io/github/issues/EricRhysTaylor/radial-timeline/enhancement?colorA=363a4f&colorB=00bfa5&style=for-the-badge&label=enhancements" alt="Open enhancements on GitHub"></a>
   <a href="https://github.com/EricRhysTaylor/radial-timeline/issues?q=is%3Aclosed+label%3Aenhancement"><img src="https://img.shields.io/github/issues-closed/EricRhysTaylor/radial-timeline/enhancement?colorA=363a4f&colorB=4a90e2&style=for-the-badge&label=closed%20enhancements" alt="Closed enhancements on GitHub"></a>
   <a href="https://github.com/EricRhysTaylor/radial-timeline/issues?q=is%3Aissue+is%3Aopen+label%3Abug"><img src="https://img.shields.io/github/issues/EricRhysTaylor/radial-timeline/bug?colorA=363a4f&colorB=e93147&style=for-the-badge&label=bugs" alt="Open bugs on GitHub"></a>
@@ -219,15 +219,15 @@ Reviewed and approved for the Obsidian Community Plugins directory. Developed wi
 ## License & Intellectual Property
 
 Radial Timeline® © 2025 Eric Rhys Taylor
-Released under the **Radial Timeline Source-Available Non-Commercial License**.
 
-- You may install and use the software for personal, educational, or professional creative work.
-- You may use the software to create commercial creative works such as books, scripts, outlines, and related authored content.
-- Redistribution, public forks, hosted versions, and commercial exploitation of the software itself are prohibited without written permission.
-- Radial Timeline is protected by U.S. Copyright Registration TX0009593938 and U.S. Trademark Registration No. 8,251,843.
-- The Radial Timeline visualization system is the subject of a pending U.S. patent application and is marked Patent Pending.
+You can use Radial Timeline for free in your personal, educational, or professional creative work. You own what you write and can publish, license, and sell it.
 
-See the [Legal page](https://docs.radialtimeline.com/Legal/) in the docs for a plain-English permission table, the [License](https://github.com/EricRhysTaylor/radial-timeline/blob/main/LICENSE) text, and the [Notice](https://github.com/EricRhysTaylor/radial-timeline/blob/main/NOTICE) file.
+You may fork this repository on GitHub and [submit a pull request](CONTRIBUTING.md). You need written permission from Eric Rhys Taylor to redistribute the plugin, publish a separate edition, sell or host the software, or use it to build a competing product.
+
+Radial Timeline is protected by U.S. Copyright Registration TX0009593938 and U.S. Trademark Registration No. 8,251,843.
+The Radial Timeline visualization system is the subject of a pending U.S. patent application and is marked Patent Pending.
+
+See the [Legal page](https://docs.radialtimeline.com/Legal/) in the docs for a plain-English permission table, the [Radial Timeline Source-Available License](https://github.com/EricRhysTaylor/radial-timeline/blob/main/LICENSE), and the [Notice](https://github.com/EricRhysTaylor/radial-timeline/blob/main/NOTICE) file.
 
 ## Disclaimer & Limitation of Liability
 

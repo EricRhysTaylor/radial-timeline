@@ -12,6 +12,7 @@ import { buildDefaultCommunityShareSettings, normalizeCommunityShareSettings, ti
 import { formatCommunityDate } from './sharingWords';
 import { t } from '../i18n';
 import { openBookMatchFor } from './bookRecognition';
+import { CommunityMailbox } from './communityMailbox';
 import {
     fetchTimelineShareStatus,
     fetchVaultSharingState,
@@ -20,6 +21,7 @@ import {
     setTimelineShareDetails,
     startTimelineSharing,
     stopTimelineSharing,
+    syncCommunityProjects,
     syncCommunityProjectsIfConnected,
     syncCommunityTimelinesIfDue,
     timelineCatchUpDue,
@@ -203,6 +205,47 @@ describe('Share timeline', () => {
         const record = timelineShareFor(h.plugin.settings.communityShare, 'book-1');
         expect(record?.enabled).toBe(true);
         expect(record?.lastSentHash).toBeTruthy();
+    });
+
+    it.each([
+        ['the label', 'The Label'],
+        ['the Title', 'Public Name'],
+        ['another name', 'A Name Given On Community'],
+        ['no card at all', undefined],
+    ])('a book with an old Public label goes under the name Community shows: %s', async (_what, shown) => {
+        const h = harness();
+        await started(h);
+        const book: { publicLabel?: string } = h.book;
+        book.publicLabel = 'The Label';
+        h.vault.files.push({ path: 'Books/Private Path/000 Book Details.md' });
+        Object.assign(h.plugin.app.metadataCache, { getFileCache: (file: { path: string }) => ({ frontmatter: file.path.endsWith('Details.md') ? { Class: 'BookMeta', Book: { title: 'Public Name' } } : {} }) });
+        // A new session: Community's cards have not been read yet.
+        h.plugin.settings.communityShare.connection.connectionId = `conn-${shown}`;
+        const request = vi.spyOn(obsidian, 'requestUrl');
+        request.mockReset();
+        let online = false;
+        request.mockImplementation((async (options: { url: string }) => {
+            if (isRecognize(options)) return RECOGNIZE_NONE;
+            if (!options.url.endsWith('community-share-context')) return { status: 200, text: JSON.stringify(answer()) };
+            if (!online) return { status: 503, text: '{}' };
+            return { status: 200, text: JSON.stringify({ ok: true, connected_project_id: null, profile: null, projects: shown ? [{ id: PROJECT_ID, plugin_book_key: 'book-1', title: shown, visibility: 'private' }] : [] }) };
+        }) as never);
+        h.scenes[0].synopsis = 'A new synopsis.';
+        // Community can't be asked: nothing goes under a guessed name.
+        await syncCommunityTimelinesIfDue(h.plugin as never);
+        expect(timelineCalls(request)).toHaveLength(0);
+        online = true;
+        await syncCommunityTimelinesIfDue(h.plugin as never);
+        const sent = timelineCalls(request);
+        expect(book.publicLabel).toBe('The Label');
+        if (!shown) {
+            expect(sent).toHaveLength(0);
+            await expect(startTimelineSharing(h.plugin as never, h.book as never)).rejects.toThrow('Choose a public name in Publish.');
+            return;
+        }
+        expect(sent).toHaveLength(1);
+        expect(JSON.stringify(sent[0])).toContain(shown);
+        for (const name of ['The Label', 'Public Name', 'Private Title']) if (name !== shown) expect(JSON.stringify(sent[0])).not.toContain(name);
     });
 
     it('sends the public book name, no vault path, and no status of its own', async () => {
@@ -611,6 +654,147 @@ describe('Pause is a full outbound freeze', () => {
         const request = respondWith({ body: answer('active') });
         await resumeCommunitySharing(h.plugin as never);
         expect(timelineCalls(request)).toHaveLength(1);
+    });
+});
+
+describe('A book that changes while its timeline is read', () => {
+    beforeEach(() => vi.clearAllMocks());
+    type Harness = ReturnType<typeof harness>;
+    /** Another computer's settings, as Sync brings them: new objects, not the ones in use. */
+    const arrive = (h: Harness, change: Record<string, unknown>) => { h.plugin.settings.books = [{ ...h.book, ...change }]; };
+    const CHANGES: Array<[string, (h: Harness) => void]> = [
+        ['is removed', h => { h.plugin.settings.books = []; }],
+        ['gets another source folder', h => arrive(h, { sourceFolder: 'Books/Other' })],
+        ['gets another source folder in place', h => { h.book.sourceFolder = 'Books/Other'; }],
+        ['gets another Books name', h => arrive(h, { title: 'Another Name' })],
+        ['gets an old Public label', h => arrive(h, { publicLabel: 'A Label' })],
+        ['gets another Title', h => { h.plugin.app.metadataCache.getFileCache = () => ({ frontmatter: { Class: 'BookMeta', Book: { title: 'Another Title' } } }); }],
+    ];
+    const during = (h: Harness, change: (h: Harness) => void) => h.sceneData.mockImplementationOnce(async () => {
+        change(h);
+        return { items: h.scenes, bookMeta: { title: 'Public Name' } };
+    });
+
+    it.each(CHANGES)('an update sends nothing when the book %s, and records no failure', async (_what, change) => {
+        const h = harness();
+        await started(h);
+        h.scenes[0].synopsis = 'Changed.';
+        const request = respondWith({ body: answer() });
+        during(h, change);
+        await syncCommunityTimelinesIfDue(h.plugin as never);
+        expect(timelineCalls(request)).toEqual([]);
+        const record = timelineShareFor(h.plugin.settings.communityShare, 'book-1');
+        expect(record?.enabled).toBe(true);
+        expect(record?.lastError).toBeUndefined();
+    });
+
+    it('an update sends nothing when Keep timeline updated is turned off, and leaves it off', async () => {
+        const h = harness();
+        await started(h);
+        const request = respondWith({ body: answer() });
+        during(h, () => {
+            h.scenes[0].synopsis = 'Changed.';
+            // Another computer's settings, or this one's switch.
+            const live = h.plugin.settings.communityShare as { timelineShares?: Record<string, object> };
+            live.timelineShares = { ...live.timelineShares, 'book-1': { ...live.timelineShares?.['book-1'], enabled: false } };
+        });
+        await syncCommunityTimelinesIfDue(h.plugin as never);
+        expect(timelineCalls(request)).toEqual([]);
+        const record = timelineShareFor(h.plugin.settings.communityShare, 'book-1');
+        expect(record?.enabled).toBe(false);
+        expect(record?.lastError).toBeUndefined();
+    });
+
+    it.each(CHANGES)('turning it on says the book changed when it %s', async (_what, change) => {
+        const h = harness();
+        const request = respondToProjectSyncAndTimeline(answer());
+        during(h, change);
+        await expect(startTimelineSharing(h.plugin as never, h.book as never)).rejects.toMatchObject({ code: 'book_changed' });
+        expect(timelineCalls(request)).toEqual([]);
+    });
+
+    it('turning it on sends nothing when the source folder changed while the book list was sent', async () => {
+        const h = harness();
+        const request = respondToProjectSyncAndTimeline(answer());
+        const respond = request.getMockImplementation()!;
+        request.mockImplementation((async (options: { url: string }) => {
+            if (options.url.endsWith('community-project-sync')) h.book.sourceFolder = 'Books/Other';
+            return respond(options as never);
+        }) as never);
+        h.vault.folders.add('Books/Other');
+        await expect(startTimelineSharing(h.plugin as never, h.book as never)).rejects.toMatchObject({ code: 'book_changed' });
+        expect(timelineCalls(request)).toEqual([]);
+    });
+});
+
+describe('A click that waits behind another book-list sync', () => {
+    beforeEach(() => vi.clearAllMocks());
+    type Harness = ReturnType<typeof harness>;
+    const reconnect = (h: Harness, change: Record<string, unknown>) => {
+        h.plugin.settings.communityShare = { ...h.plugin.settings.communityShare, connection: { ...h.plugin.settings.communityShare.connection, ...change } };
+    };
+    const ELSEWHERE: Array<[string, Record<string, unknown>]> = [
+        ['another account', { connectionId: 'conn-2', profileId: 'profile-2' }],
+        ['the same account again', { connectionId: 'conn-2' }],
+    ];
+    const lists = (request: { mock: { calls: unknown[][] } }) => request.mock.calls.filter(([options]) => (options as { url: string }).url.endsWith('community-project-sync'));
+    /** Holds book list number `held` (from 0) until `release` is called. */
+    const holdList = (request: ReturnType<typeof respondToProjectSyncAndTimeline>, held: number) => {
+        const respond = request.getMockImplementation()!;
+        let release: () => void = () => undefined;
+        const gate = new Promise<void>(resolve => { release = resolve; });
+        request.mockImplementation((async (options: { url: string }) => {
+            if (options.url.endsWith('community-project-sync') && lists(request).length === held + 1) await gate;
+            return respond(options as never);
+        }) as never);
+        return () => release();
+    };
+
+    it.each(ELSEWHERE)('turning on Keep timeline updated sends and records nothing once the vault is connected to %s while it waits', async (_what, change) => {
+        const h = harness();
+        const request = respondToProjectSyncAndTimeline(answer());
+        const release = holdList(request, 0);
+        const earlier = syncCommunityProjects(h.plugin as never);
+        await vi.waitFor(() => expect(lists(request)).toHaveLength(1));
+        const start = startTimelineSharing(h.plugin as never, h.book as never).then(() => undefined, (error: unknown) => error);
+        reconnect(h, change);
+        release();
+        await earlier;
+        expect(await start).toMatchObject({ code: 'connection_changed', message: t('ui.communityShareClient.connectionChangedBeforeSend') });
+        expect(lists(request)).toHaveLength(1);
+        expect(timelineCalls(request)).toEqual([]);
+        expect(h.plugin.settings.communityShare.timelineShares?.['book-1']).toBeUndefined();
+        expect(h.plugin.settings.communityShare.connection.bookListSyncError).toBeUndefined();
+    });
+
+    it.each(ELSEWHERE)('nor once it is connected to %s while its own book list is out', async (_what, change) => {
+        const h = harness();
+        const request = respondToProjectSyncAndTimeline(answer());
+        const release = holdList(request, 0);
+        const start = startTimelineSharing(h.plugin as never, h.book as never).then(() => undefined, (error: unknown) => error);
+        await vi.waitFor(() => expect(lists(request)).toHaveLength(1));
+        reconnect(h, change);
+        release();
+        expect(await start).toMatchObject({ code: 'connection_changed' });
+        expect(timelineCalls(request)).toEqual([]);
+        expect(h.plugin.settings.communityShare.timelineShares?.['book-1']).toBeUndefined();
+    });
+
+    it.each(ELSEWHERE)('Sync now in the Mailbox sends nothing to %s', async (_what, change) => {
+        const h = harness();
+        const request = respondToProjectSyncAndTimeline(answer());
+        const release = holdList(request, 0);
+        const earlier = syncCommunityProjects(h.plugin as never);
+        await vi.waitFor(() => expect(lists(request)).toHaveLength(1));
+        const mailbox = new CommunityMailbox(h.plugin as never);
+        const syncing = mailbox.syncNow();
+        reconnect(h, change);
+        mailbox.settingsChanged();
+        release();
+        await earlier;
+        await syncing;
+        expect(lists(request)).toHaveLength(1);
+        mailbox.destroy();
     });
 });
 

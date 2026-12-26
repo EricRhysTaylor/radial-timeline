@@ -662,8 +662,9 @@ export interface BookProfile {
     fileStem?: string;
     /**
      * Retired 2026-12-14: the book's public name is its Title in Settings →
-     * Publish. Kept only until the author answers Publish's "Use as Title"
-     * row, which writes it to the Book Details note and removes it.
+     * Publish. While a label from before then differs from the Title, the
+     * name Community shows stays, until the author answers its row in Publish:
+     * "Use as Title" or Send. It goes once Community has that name.
      */
     publicLabel?: string;
     /** Shows on the book's Community page. Edited in Settings → Publish → Book details. */

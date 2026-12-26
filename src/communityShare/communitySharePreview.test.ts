@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import * as obsidian from 'obsidian';
 import { bookDetailsVault } from '../../tests/helpers/bookDetailsVault';
 import { buildCommunityShareModeUpdate, buildDefaultCommunityShareSettings } from './communityShareSettings';
 import {
@@ -8,8 +9,7 @@ import {
     buildCommunityHourModeMixEntries,
     buildCommunitySharePreview
 } from './communitySharePreview';
-import { pluginBookTitle } from './bookTitle';
-import { buildTimelineSharePayload } from './timelineSharePayload';
+import { loadBookCards } from './communityShareClient';
 
 const emptyWeek = {
     startDate: '2026-06-21', endDate: '2026-06-27', days: 7, targetMode: 'words', minutesLogged: 0, sessionsCompleted: 0,
@@ -90,65 +90,93 @@ describe('Community Share preview builder', () => {
         expect(preview.payload['project.genre']).toBeUndefined();
     });
 
-    it('an old Public label names the report until Use as Title, never the Books name', async () => {
-        const settings = buildDefaultCommunityShareSettings();
-        settings.enabled = true;
-        settings.tier = 3;
-        settings.audience = 'public';
-        settings.fieldPolicy['project.title'] = true;
-        settings.fieldPolicy['project.status'] = true;
-        const plugin = {
-            app: bookDetailsVault(),
-            settings: {
-                activeBookId: 'book-1',
-                books: [{ id: 'book-1', title: 'Working Title', publicLabel: 'Old Label', sourceFolder: 'Books/Old', projectStage: 'Querying' }],
-                communityShare: settings
-            },
-            getWritingSessionService: () => ({
-                getRangeStats: async () => ({
-                    startDate: '2026-06-21', endDate: '2026-06-27', days: 7, targetMode: 'words', minutesLogged: 0, sessionsCompleted: 0,
-                    wordsDrafted: 0, daysWithSessions: 0, daysGoalMet: 0,
-                    sessionCountByMode: { drafting: 0, revising: 0, editing: 0, planning: 0 },
-                    minutesByMode: { drafting: 0, revising: 0, editing: 0, planning: 0 },
-                    scenesCompletedByStage: { Zero: 0, Author: 0, House: 0, Press: 0 },
-                    freshScenesCompleted: 0, revisionScenesCompleted: 0, sceneCompletionEvents: []
-                })
-            }),
-            getSceneData: async () => []
-        };
-        const preview = await buildCommunitySharePreview(plugin as never);
-        expect(preview.payload['project.title']).toBe('Old Label');
-        expect(preview.payload['project.status']).toBeUndefined();
-        expect(JSON.stringify(preview.payload)).not.toContain('Working Title');
-    });
-
-    it('the shared timeline, the book card and the report give the book one name', async () => {
-        const settings = buildDefaultCommunityShareSettings();
-        settings.enabled = true;
-        settings.tier = 3;
-        settings.audience = 'public';
-        settings.fieldPolicy['project.title'] = true;
-        const names = async (publishTitle: string | undefined) => {
-            const book = { id: 'book-1', title: 'Working Title', publicLabel: 'Old Label', sourceFolder: 'Books/Old' };
+    describe('a book with an old Public label', () => {
+        let connection = 0;
+        /** The report's name for it, when Community shows `shown`, has no card (null), or can't be asked. */
+        const reportName = async (publishTitle: string | undefined, shown: string | null | 'offline', unreadNote = false, shareName = true, visibility = 'public', whileAsked: (settings: { books: Array<{ title: string; publicLabel?: string }>; communityShare: ReturnType<typeof buildDefaultCommunityShareSettings> }, plugin: unknown) => void | Promise<void> = () => undefined) => {
+            const settings = buildDefaultCommunityShareSettings();
+            Object.assign(settings, { enabled: true, tier: 3, audience: 'public' });
+            // Its own connection: the client remembers the names Community showed for each.
+            settings.connection = { status: 'connected', connectionId: `report-${++connection}`, profileId: 'profile-1', projectId: 'p-1', secretId: 'rt.community-share.connection-secret' };
+            settings.fieldPolicy['project.title'] = shareName;
+            const app = bookDetailsVault({ 'Books/Old': publishTitle });
+            if (unreadNote) {
+                const files = app.vault.getMarkdownFiles();
+                app.vault.getMarkdownFiles = () => [...files, { path: 'Books/Old/2 Scene.md', basename: '2 Scene', folder: 'elsewhere' }];
+            }
+            const vault = { activeBookId: 'book-1', books: [{ id: 'book-1', title: 'Working Title', publicLabel: 'Old Label', sourceFolder: 'Books/Old' }], communityShare: settings };
+            vi.spyOn(obsidian, 'requestUrl').mockImplementation((async () => {
+                await whileAsked(vault, plugin);
+                if (shown === 'offline') throw new Error('offline');
+                return { status: 200, text: JSON.stringify({ ok: true, connected_project_id: null, profile: null, projects: shown ? [{ id: 'p-1', plugin_book_key: 'book-1', title: shown, visibility }] : [] }) };
+            }) as never);
             const plugin = {
-                app: bookDetailsVault({ 'Books/Old': publishTitle }),
-                settings: { activeBookId: 'book-1', books: [book], communityShare: settings },
+                manifest: { version: '9.4.0' },
+                app: { ...app, loadLocalStorage: () => null, saveLocalStorage: () => undefined, secretStorage: { getSecret: () => 'rtcs_current-secret' } },
+                settings: vault,
                 getWritingSessionService: () => ({ getRangeStats: async () => emptyWeek }),
                 getSceneData: async () => []
             };
-            const card = pluginBookTitle(plugin as never, book);
-            // The share reads the same Book Details note: its Title, or none.
-            const bookMeta = publishTitle ? { title: publishTitle } : null;
-            const timeline = buildTimelineSharePayload({
-                items: [], bookMeta: bookMeta as never, book, actCount: 3, pluginVersion: '9.0.0', exportId: 'export-1', now: new Date('2026-12-15T00:00:00.000Z'),
-            }).bookMeta.title;
-            const report = (await buildCommunitySharePreview(plugin as never)).payload['project.title'];
-            return [card, timeline, report];
+            const { payload } = await buildCommunitySharePreview(plugin as never);
+            expect(JSON.stringify(payload)).not.toContain('Working Title');
+            return payload['project.title'];
         };
-        // With a Title, the Title everywhere: the old label is ignored.
-        expect(await names('The Real Title')).toEqual(['The Real Title', 'The Real Title', 'The Real Title']);
-        // With no Title, the old label everywhere, until Use as Title.
-        expect(await names(undefined)).toEqual(['Old Label', 'Old Label', 'Old Label']);
+
+        it.each(['Old Label', 'The Real Title', 'A Name Given On Community'])('goes under the name Community shows: %s', async shown => {
+            expect(await reportName('The Real Title', shown)).toBe(shown);
+            expect(await reportName(undefined, shown)).toBe(shown);
+            // While Obsidian is still reading its notes, too.
+            expect(await reportName('The Real Title', shown, true)).toBe(shown);
+        });
+
+        it('has no name in the report when Community has no card, or the label when there is no Title to choose', async () => {
+            expect(await reportName('The Real Title', null)).toBeUndefined();
+            expect(await reportName(undefined, null)).toBe('Old Label');
+        });
+
+        it.each(['private', 'circle', ''])('leaves out the name of a card that is not public (%s)', async visibility => {
+            expect(await reportName('The Real Title', 'A Name Given On Community', false, true, visibility)).toBeUndefined();
+            expect(await reportName(undefined, 'Old Label', false, true, visibility)).toBeUndefined();
+            // A Title that is the label too is the author's own choice.
+            expect(await reportName('Old Label', 'Old Label', false, true, visibility)).toBe('Old Label');
+        });
+
+        it('names the book as the settings have it once Community answered', async () => {
+            const forget = (vault: { books: Array<{ title: string; publicLabel?: string }> }) => { vault.books = vault.books.map(({ publicLabel: _gone, ...book }) => book); };
+            expect(await reportName('The Real Title', 'Old Label', false, true, 'public', forget)).toBe('The Real Title');
+            // Never the Books name.
+            expect(await reportName(undefined, 'Old Label', false, true, 'public', forget)).toBeUndefined();
+            expect(await reportName('The Real Title', 'Old Label', false, true, 'public', vault => { vault.books = []; })).toBeUndefined();
+        });
+
+        it.each([
+            ['private, and an older answer said public', 'private', { title: 'Old Label', visibility: 'public' }],
+            ['public, and another answer says private', 'public', { title: 'Old Label', visibility: 'private' }],
+            ['public, and another answer names it differently', 'public', { title: 'Another Name', visibility: 'public' }],
+        ])('has no name when Community says the card is %s', async (_what, visibility, other) => {
+            /** Another card lookup is answered while the report's own one is out. */
+            const overtake = async (vault: { books: unknown[]; communityShare: unknown }, plugin: unknown) => {
+                const own = vi.mocked(obsidian.requestUrl).getMockImplementation()!;
+                vi.mocked(obsidian.requestUrl).mockImplementation((async () => ({ status: 200, text: JSON.stringify({ ok: true, connected_project_id: null, profile: null, projects: [{ id: 'p-1', plugin_book_key: 'book-1', ...other }] }) })) as never);
+                await loadBookCards(plugin as never, vault.books as never, { askAgain: true });
+                vi.mocked(obsidian.requestUrl).mockImplementation(own);
+            };
+            expect(await reportName('The Real Title', 'Old Label', false, true, visibility, overtake)).toBeUndefined();
+            expect(await reportName(undefined, 'Old Label', false, true, visibility, overtake)).toBeUndefined();
+        });
+
+        it('has no name when the vault was connected elsewhere while Community was asked', async () => {
+            const reconnect = (vault: { communityShare: { connection: object } }) => { vault.communityShare.connection = { ...vault.communityShare.connection, connectionId: 'elsewhere' }; };
+            expect(await reportName(undefined, 'Old Label', false, true, 'public', reconnect)).toBeUndefined();
+        });
+
+        it('makes no report when Community can\'t be asked', async () => {
+            await expect(reportName('The Real Title', 'offline')).rejects.toThrow();
+        });
+
+        it('doesn\'t ask Community for the name when the report has none in it', async () => {
+            expect(await reportName('The Real Title', 'offline', false, false)).toBeUndefined();
+        });
     });
 
     it('publishes stage_mix as the current whole-book stage distribution, distinct from period completions', async () => {

@@ -41,7 +41,8 @@ import type RadialTimelinePlugin from '../main';
 import { getFormattingLocale, t } from '../i18n';
 import { tooltip as applyTooltip } from '../utils/tooltip';
 import type { CommunityShareSettings } from '../types/settings';
-import { CommunityShareError, connectionKeysStoredHere, fetchCommunityMailbox, isThisComputersKeyProblem, syncCommunityProjects, type CommunityMailboxAnswer } from './communityShareClient';
+import { CommunityShareError, connectionKeysStoredHere, fetchCommunityMailbox, heldBookNote, isThisComputersKeyProblem, syncCommunityProjects, type CommunityMailboxAnswer } from './communityShareClient';
+import { connectionIdNow } from './bookTitle';
 import { expectsBookListSync, hasCommunityConnection, normalizeCommunityShareSettings } from './communityShareSettings';
 
 export const COMMUNITY_SITE_URL = 'https://community.radialtimeline.com';
@@ -72,13 +73,14 @@ export const COMMUNITY_SYNC_OVERDUE_MS = 7 * 24 * 60 * 60e3;
  * the overdue window. `failed`: the latest attempt failed (the reason is the
  * stored error, or this computer has no connection key). `overdue`: no success for longer than the window. `pending`:
  * no sync has succeeded yet on a connection younger than the window.
- * `syncing`: a Sync now is on its way.
+ * `syncing`: a Sync now is on its way. `held` says why a book with an old
+ * Public label is left out of the list (heldBookNote).
  */
 export type CommunitySyncState =
-    | { status: 'healthy'; syncedAt: number }
+    | { status: 'healthy'; syncedAt: number; held?: string }
     | { status: 'failed'; error: string; keyMissing?: true }
-    | { status: 'overdue'; syncedAt: number | null }
-    | { status: 'pending' }
+    | { status: 'overdue'; syncedAt: number | null; held?: string }
+    | { status: 'pending'; held?: string }
     | { status: 'syncing' };
 
 function parseTime(value: string | undefined): number | null {
@@ -145,15 +147,15 @@ export function communitySyncRow(state: CommunitySyncState, now: number): Commun
             }
             return { text: t('ui.communityMailbox.syncFailed'), detail: state.error, warning: true, canSync: true };
         case 'pending':
-            return { text: t('ui.communityMailbox.notSyncedYet'), warning: false, canSync: true };
+            return { text: t('ui.communityMailbox.notSyncedYet'), detail: state.held, warning: false, canSync: true };
         case 'healthy':
         case 'overdue': {
             const warning = state.status === 'overdue';
-            if (state.syncedAt === null) return { text: t('ui.communityMailbox.notSyncedYet'), warning, canSync: true };
+            if (state.syncedAt === null) return { text: t('ui.communityMailbox.notSyncedYet'), detail: state.held, warning, canSync: true };
             const text = now - state.syncedAt < 60_000
                 ? t('ui.communityMailbox.syncedJustNow')
                 : t('ui.communityMailbox.syncedAgo', { time: relativeTime(state.syncedAt, now) });
-            return { text, warning, canSync: true };
+            return { text, detail: state.held, warning, canSync: true };
         }
     }
 }
@@ -211,7 +213,7 @@ export function communitySyncNativeText(state: CommunitySyncState, nextAt: numbe
     const row = communitySyncRow(state, now);
     if (state.status === 'syncing') return row.text;
     if (row.reconnect) return t('ui.communityMailbox.reconnectNative');
-    const status = state.status === 'failed' ? t('ui.communityMailbox.syncFailedWithReason', { error: state.error }) : row.text;
+    const status = state.status === 'failed' ? t('ui.communityMailbox.syncFailedWithReason', { error: state.error }) : [row.text, row.detail].filter(Boolean).join(' · ');
     return nextAt === null
         ? t('ui.communityMailbox.syncRowNativeNoSchedule', { status })
         : t('ui.communityMailbox.syncRowNative', { status, time: formatAutoSyncTime(nextAt, now) });
@@ -461,8 +463,10 @@ export class CommunityMailbox {
         let sync: CommunitySyncState | null = null;
         if (visible) {
             sync = communitySyncState(normalizeCommunityShareSettings(this.plugin.settings.communityShare), now, this.hasBooks());
+            const held = heldBookNote(this.plugin);
             if (sync && this.syncing) sync = { status: 'syncing' };
             else if (sync && this.keyMissing !== null) sync = { status: 'failed', error: this.keyMissing, keyMissing: true };
+            else if (held && sync && sync.status !== 'failed' && sync.status !== 'syncing') sync = { ...sync, held };
         }
         const startedAt = this.plugin.communitySyncIntervalStartedAt;
         const nextAutoSync = sync && typeof startedAt === 'number' ? nextAutoSyncAt(startedAt, now) : null;
@@ -483,7 +487,7 @@ export class CommunityMailbox {
         let failure: string | null = null;
         let keyMissing: string | null = null;
         try {
-            await syncCommunityProjects(this.plugin);
+            await syncCommunityProjects(this.plugin, { connectionId: connectionIdNow(this.plugin) });
         } catch (e) {
             keyMissing = keyMissingMessage(e);
             failure = e instanceof Error ? e.message : String(e);
@@ -495,7 +499,7 @@ export class CommunityMailbox {
         this.syncKey = this.currentSyncKey();
         this.emit();
         new Notice(failure === null
-            ? t('ui.communityMailbox.syncedJustNow')
+            ? heldBookNote(this.plugin) ?? t('ui.communityMailbox.syncedJustNow')
             : t('ui.communityMailbox.syncFailedWithReason', { error: failure }));
     }
 
@@ -561,7 +565,7 @@ export class CommunityMailbox {
     private currentSyncKey(): string {
         const share = normalizeCommunityShareSettings(this.plugin.settings.communityShare);
         const { bookListSyncedAt, bookListSyncError, bookListSyncFailedAt, connectedAt } = share.connection;
-        return JSON.stringify([expectsBookListSync(share), this.hasBooks(), bookListSyncedAt, bookListSyncError, bookListSyncFailedAt, connectedAt]);
+        return JSON.stringify([expectsBookListSync(share), this.hasBooks(), bookListSyncedAt, bookListSyncError, bookListSyncFailedAt, connectedAt, heldBookNote(this.plugin)]);
     }
 
     /** Whether the Book Manager has a book list to sync. */

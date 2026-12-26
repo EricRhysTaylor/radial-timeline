@@ -131,6 +131,7 @@ vi.mock('../../communityShare/communityShareClient', () => {
         fetchTimelineShareStatus: state.fetch,
         setTimelineShareDetails: state.save,
         timelineHeldNote: state.held,
+        communityBookFor: () => undefined,
     };
 });
 vi.mock('../../communityShare/communityShareSettings', async (importOriginal) => ({

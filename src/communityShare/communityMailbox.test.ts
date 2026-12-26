@@ -4,6 +4,7 @@ vi.mock('./communityShareClient', async importOriginal => ({
     ...await importOriginal<typeof import('./communityShareClient')>(),
     fetchCommunityMailbox: vi.fn(),
     syncCommunityProjects: vi.fn(),
+    heldBookNote: vi.fn(() => null),
     connectionKeysStoredHere: vi.fn(() => 0)
 }));
 
@@ -291,6 +292,15 @@ describe('Community sync row', () => {
         expect(rowFor(share({ bookListSyncedAt: iso(NOW - 10e3) }))?.text).toBe('Last synced with Community just now');
         expect(rowFor(share({ bookListSyncedAt: iso(NOW - 3 * 60 * MIN) }))?.text).toBe('Last synced with Community 3 hours ago');
         expect(rowFor(share({ bookListSyncedAt: iso(NOW - 30 * 60 * MIN) }))?.text).toBe('Last synced with Community yesterday');
+    });
+
+    it('says why a book is left out, under when the list last synced', () => {
+        const held = 'Choose a public name in Publish.';
+        for (const state of [{ status: 'healthy', syncedAt: NOW - 5 * MIN }, { status: 'overdue', syncedAt: NOW - 9 * DAY }, { status: 'overdue', syncedAt: null }, { status: 'pending' }] as const) {
+            const plain = communitySyncRow(state, NOW)!;
+            expect(communitySyncRow({ ...state, held }, NOW)).toEqual({ ...plain, detail: held });
+            expect(communitySyncNativeText({ ...state, held }, null, NOW)).toContain(`${plain.text} · ${held}`);
+        }
     });
 
     it('turns red with the reason when the latest attempt failed, even after a recent success', () => {

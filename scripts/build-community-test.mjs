@@ -33,6 +33,7 @@ const oldInstallation = 'rt.community-share.installation-id';
 const oldConnection = 'rt.community-share.connection-secret';
 const newInstallation = 'rt.community-test.installation-id';
 const newConnection = 'rt.community-test.connection-secret';
+const roundImport = process.env.RT_ROUND_IMPORT === '1';
 const seen = new Set();
 const rewrite = {
   name: 'isolate-community-test',
@@ -46,6 +47,13 @@ const rewrite = {
       for (const [before, after] of [[prodProject,testProject],[prodCommunity,testCommunity],
         [oldInstallation,newInstallation],[oldConnection,newConnection],['radial-timeline:','radial-timeline-community-test:']]) {
         if (text.includes(before)) { text = text.replaceAll(before, after); seen.add(before); changed = true; }
+      }
+      if (args.path === path.join(repo, 'src/communityShare/communityShareSettings.ts')) {
+        // Even copied settings must never point this build at another plugin's secret.
+        const field = 'secretId: connection.secretId,';
+        if (text.split(field).length !== 2) throw new Error('Review TEST connection isolation.');
+        text = text.replace(field, `secretId: connection.secretId === '${newConnection}' ? connection.secretId : undefined,`);
+        changed = true;
       }
       if (args.path === path.join(repo, 'src/main.ts')) {
         const start = '    async onload() {';
@@ -67,7 +75,9 @@ const result = await esbuild.build({
     '@codemirror/commands','@codemirror/language','@codemirror/lint','@codemirror/search',
     '@codemirror/state','@codemirror/view',...builtinModules,...builtinModules.map(x => `node:${x}`)],
   format: 'cjs', charset: 'utf8', target: 'es2018', treeShaking: true, keepNames: true,
-  define: { 'process.env.NODE_ENV': '"production"', 'process.env.RT_FONT_CATALOG': 'undefined', '__RT_DEV__': 'false' },
+  define: { 'process.env.NODE_ENV': '"production"', 'process.env.RT_FONT_CATALOG': 'undefined', '__RT_DEV__': 'false',
+    '__RT_ROUND_IMPORT__': String(roundImport),
+    '__RT_STUDIO_READERS__': String(process.env.RT_STUDIO_READERS === '1') },
 });
 const js = result.outputFiles[0].text;
 for (const value of [prodProject, prodCommunity, oldInstallation, oldConnection]) {
@@ -76,6 +86,7 @@ for (const value of [prodProject, prodCommunity, oldInstallation, oldConnection]
 for (const value of [testProject, testCommunity, newInstallation, newConnection, 'TEST COMMUNITY']) {
   if (!js.includes(value)) throw new Error(`Test bundle is missing ${value}`);
 }
+if (roundImport && !js.includes('round_batch')) throw new Error('Missing TEST-only batch import.');
 await bundleCSS({ quiet: true });
 const manifest = JSON.parse(fs.readFileSync(path.join(repo, 'src/manifest.json'), 'utf8'));
 manifest.id = 'radial-timeline-community-test';

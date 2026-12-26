@@ -1,16 +1,16 @@
 import { getFrontMatterInfo, Notice, parseYaml } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
-import { setAccessibleLabel } from '../utils/domTooltip';
+import { notePicker } from './notePicker';
 import { ensureManuscriptOutputFolder } from '../utils/aiOutput';
 import { getVaultAbsolutePath, runPandocOnContent } from '../utils/exportFormats';
 import { ensureManuscriptReferenceDocxInstalled } from '../utils/pandocBundledLayouts';
 import { sanitizeCompiledManuscriptForPdf } from '../utils/manuscriptSanitize';
 import { isOpaqueSceneId, readSceneId } from '../utils/sceneIds';
-import { ReviewDialog, dialogIntro, selectionCount } from './reviewDialogs';
+import { dialogIntro, ReviewDialog } from './reviewDialogs';
 import { editorialist, label, report } from './reviewStore';
 import type { ReviewMark, ReviewPass } from './reviewModel';
 import type { StudioBook } from './studioModel';
-import { addWordNotes, shareable, wordComment, type WordScene, type WordNote } from './wordNotes';
+import { addWordNotes, wordComment, type WordScene, type WordNote } from './wordNotes';
 
 async function writeCopy(plugin: RadialTimelinePlugin, book: StudioBook, author: string,
     selected: WordNote[], whole: boolean, current: () => boolean) {
@@ -70,61 +70,22 @@ export function wordDialog(plugin: RadialTimelinePlugin, book: StudioBook, pass:
     const modal = new ReviewDialog(plugin.app, 'wordExport');
     const el = modal.contentEl;
     dialogIntro(el, label('passLabel', { title: pass.title, author: pass.author }), label('wordPrivacy'));
-    const controls = el.createDiv({ cls: 'ert-review-actions ert-review-filters' });
-    const scope = setAccessibleLabel(controls.createEl('select', { cls: 'dropdown ert-review-select' }), label('wordScope'));
-    scope.createEl('option', { value: 'selected', text: label('wordSelectedScenes') });
-    scope.createEl('option', { value: 'all', text: label('wholeBook') });
-    const search = setAccessibleLabel(controls.createEl('input', { type: 'search', placeholder: label('wordSearch') }), label('wordSearch'));
-    const list = el.createDiv({ cls: 'ert-review-preview ert-review-word ert-review-choices' });
-    const choices = shareable(marks).map(mark => {
-        const scenes = book.scenes.filter(scene => scene.sceneId === mark.sceneId);
-        const title = scenes.length === 1 ? scenes[0].title : label('missing');
-        const row = list.createEl('label');
-        const box = row.createEl('input', { type: 'checkbox' });
-        box.disabled = scenes.length !== 1;
-        const detail = row.createDiv();
-        detail.createEl('strong', { text: title });
-        if (mark.quote) detail.createEl('blockquote', { text: mark.quote });
-        const text = wordComment(mark, label(mark.kind));
-        detail.createDiv({ text });
-        const terms = [title, text, mark.quote, ...mark.tags].join(' ').toLocaleLowerCase();
-        return { row, box, terms, note: { mark, text } };
-    });
-    const empty = list.createEl('p', { text: label('wordNoMatch') });
-    const only = controls.createEl('label');
-    const selectedOnly = only.createEl('input', { type: 'checkbox' });
-    only.createSpan({ text: label('wordSelected') });
-    const chosen = () => choices.filter(c => c.box.checked && !c.box.disabled).map(c => c.note);
+    const picker = notePicker(el, book, marks, false, count => { save.disabled = !count; });
     const save = modal.controls('wordSave', async () => {
-        const notes = chosen();
-        const whole = scope.value === 'all';
+        const notes = picker.chosen().map(mark => ({ mark, text: wordComment(mark, label(mark.kind)) }));
+        const whole = picker.expanded();
         if (!current()) throw new Error(label('conflict'));
-        const inputs = [scope, search, selectedOnly, ...choices.map(c => c.box)].filter(c => !c.disabled);
-        for (const input of inputs) input.disabled = true;
+        const unlock = picker.lock();
         save.setText(label('wordWorking'));
         try {
             const file = await writeCopy(plugin, book, pass.author, notes, whole, () => current() && el.isConnected);
             new Notice(label('wordSaved', { file }), 15000);
         } catch (error) {
-            for (const input of inputs) input.disabled = false;
+            unlock();
             save.setText(label('wordSave'));
             if (el.isConnected) throw error;
         }
     });
-    const count = selectionCount(save);
-    const update = () => {
-        const selected = chosen();
-        save.disabled = !selected.length;
-        for (const { row, box, terms } of choices) {
-            row.toggleClass('ert-review-choice-selected', box.checked);
-            row.toggleClass('is-hidden', selectedOnly.checked ? !box.checked : !terms.includes(search.value.trim().toLocaleLowerCase()));
-        }
-        empty.hidden = choices.some(c => !c.row.hasClass('is-hidden'));
-        const scenes = scope.value === 'all' ? book.scenes.length : new Set(selected.map(n => n.mark.sceneId)).size;
-        count.setText(label('wordCount', { marks: selected.length, scenes }));
-    };
-    search.oninput = scope.onchange = selectedOnly.onchange = update;
-    for (const choice of choices) choice.box.onchange = update;
-    update();
+    picker.update();
     modal.open();
 }

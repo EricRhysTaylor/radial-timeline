@@ -29,7 +29,7 @@ export function selectionCount(button: HTMLButtonElement) {
     const footer = button.parentElement!;
     const total = footer.createSpan({ cls: 'ert-review-selected', attr: { 'aria-live': 'polite' } });
     footer.prepend(total);
-    return total;
+    return (count: number) => total.setText(label('selectedCount', { count }));
 }
 
 export function dialogIntro(el: HTMLElement, title: string, text: string) {
@@ -157,10 +157,10 @@ export function previewDialog(app: App, pass: ReviewPass, items: CheckedItem[], 
     const button = modal.controls('send', async () => {
         try { await send(selected()); } finally { modal.close(); }
     });
-    const total = selectionCount(button);
+    const showCount = selectionCount(button);
     const update = () => {
         const count = selected().length;
-        total.setText(label('selectedCount', { count }));
+        showCount(count);
         button.disabled = !count;
     };
     choices.forEach(box => {
@@ -174,6 +174,7 @@ export function previewDialog(app: App, pass: ReviewPass, items: CheckedItem[], 
 
 export interface RevisionActions {
     word?: () => void;
+    ai?: () => void;
     begin?: () => void;
     resume?: () => void;
 }
@@ -199,10 +200,11 @@ export function summaryDialog(app: App, pass: ReviewPass, actions: RevisionActio
         pair.createEl('dd', { text: String(stats[key]) });
     }
     const closeThen = (fn: () => void) => () => { modal.close(); fn(); };
-    if (actions.word) {
+    if (actions.ai || actions.word) {
         const feedback = el.createDiv({ cls: 'ert-review-inline ert-review-route' });
         feedback.createEl('strong', { text: label('getFeedback') });
-        action(feedback, 'wordExport', closeThen(actions.word));
+        if (actions.ai) action(feedback, 'aiEditor', closeThen(actions.ai));
+        if (actions.word) action(feedback, 'wordExport', closeThen(actions.word));
     }
     const progress = el.createDiv({ cls: 'ert-review-progress' });
     if (stats.unsent.length) progress.createEl('strong', { text: label('ready', { count: stats.unsent.length }) });

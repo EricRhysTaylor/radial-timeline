@@ -11,7 +11,7 @@ import { setAccessibleLabel } from '../utils/domTooltip';
  * works like the website account chip, in the same colours: the admin support
  * inbox count (red while a request is unread, blue while requests only await
  * a reply), else a gold count of what waits on you (your requests with a team
- * reply, your questions with new replies, and Desk Lamp invites; the website
+ * reply, your questions with new replies, Studio notifications and Desk Lamp invites. The website
  * account chip counts the same). Clicking opens a menu like the website's
  * account menu: Requests, New replies, Desk Lamp invites, and the Support
  * inbox for admins, each with its own count.
@@ -24,7 +24,8 @@ import { setAccessibleLabel } from '../utils/domTooltip';
  * Shown on a vault connected to the Community at any sharing level, Private
  * included (it only reads; Eric, 2026-10-03). It checks only while a timeline
  * view shows it: when the first view opens, hourly after that, and when a
- * timeline window regains focus (the "I just read it on the website" return).
+ * timeline window regains focus. Studio also requests a refresh after a
+ * group of changes to answers or questions.
  * A failed check keeps the pill, drops the badge and says why in the tooltip;
  * it never raises a Notice.
  *
@@ -258,7 +259,9 @@ function inboxBadge(answer: CommunityMailboxAnswer | null): MailboxBadge | null 
 export function mailboxBadge(answer: CommunityMailboxAnswer | null, syncAttention = false): MailboxBadge | null {
     const inbox = inboxBadge(answer);
     if (inbox) return inbox;
-    const fresh = (answer ? answer.support_unread + answer.replies.count + answer.desk_lamp_invites : 0) + (syncAttention ? 1 : 0);
+    const studio = answer?.studio;
+    const waiting = studio ? studio.questions + studio.followups + studio.replies : 0;
+    const fresh = waiting + (answer ? answer.support_unread + answer.replies.count + answer.desk_lamp_invites : 0) + (syncAttention ? 1 : 0);
     return fresh > 0 ? { tone: 'new', count: fresh } : null;
 }
 
@@ -290,6 +293,7 @@ export function mailboxMenuEntries(answer: CommunityMailboxAnswer | null): Mailb
             badge: { tone: 'new', count: answer.replies.count }
         });
     }
+    entries.push(...studioEntries(answer));
     if (answer && answer.desk_lamp_invites > 0) {
         entries.push({
             label: t('ui.communityMailbox.menuDeskLampInvites'),
@@ -319,8 +323,20 @@ export function mailboxTooltip(view: MailboxView): string {
     else if (answer.replies.count > 1) notes.push(t('ui.communityMailbox.newRepliesToQuestions', { count: answer.replies.count }));
     if (answer.desk_lamp_invites === 1) notes.push(t('ui.communityMailbox.deskLampInviteWaiting'));
     else if (answer.desk_lamp_invites > 1) notes.push(t('ui.communityMailbox.deskLampInvitesWaiting', { count: answer.desk_lamp_invites }));
+    for (const entry of studioEntries(answer)) notes.push(nativeMenuEntryTitle(entry));
     if (syncNote) notes.push(syncNote);
     return notes.length ? t('ui.communityMailbox.tooltip', { notes: notes.join(' · ') }) : t('ui.communityMailbox.nothingNew');
+}
+
+function studioEntries(answer: CommunityMailboxAnswer | null): MailboxMenuEntry[] {
+    if (!answer?.studio) return [];
+    const { questions, followups, replies } = answer.studio;
+    const entries: MailboxMenuEntry[] = [];
+    for (const [key, count] of [['studioFollowups', followups], ['studioQuestions', questions], ['studioReplies', replies]] as const) {
+        if (count) entries.push({ label: t(`ui.communityMailbox.${key}`), icon: 'message-square-reply',
+            url: `${COMMUNITY_SITE_URL}/reading#studio-updates`, badge: { tone: 'new', count } });
+    }
+    return entries;
 }
 
 function badgeText(badge: MailboxBadge): string {
@@ -440,6 +456,8 @@ export class CommunityMailbox {
     private connectionKey: string | null = null;
     /** Bumped whenever the connection or its key here changes, so an older answer is dropped. */
     private generation = 0;
+    /** Invalidate mailbox reads independently of an active project sync. */
+    private refreshGeneration = 0;
     private inFlightGeneration: number | null = null;
     private lastAttemptAt = 0;
     private timer: number | null = null;
@@ -529,6 +547,7 @@ export class CommunityMailbox {
         this.connectionKey = key;
         this.syncKey = syncKey;
         this.generation++;
+        this.refreshGeneration++;
         this.answer = null;
         this.error = null;
         this.keyMissing = null;
@@ -536,6 +555,12 @@ export class CommunityMailbox {
         this.clearTimer();
         this.emit();
         if (key !== null && this.listeners.size > 0) void this.refresh();
+    }
+
+    studioChanged(): void {
+        if (this.destroyed || this.connectionKey === null || this.listeners.size === 0) return;
+        this.refreshGeneration++;
+        void this.refresh();
     }
 
     /** A timeline window regained focus or became visible. */
@@ -570,7 +595,7 @@ export class CommunityMailbox {
     }
 
     private async refresh(): Promise<void> {
-        const generation = this.generation;
+        const generation = this.refreshGeneration;
         if (this.inFlightGeneration === generation) return;
         this.inFlightGeneration = generation;
         this.lastAttemptAt = Date.now();
@@ -585,8 +610,8 @@ export class CommunityMailbox {
             error = e instanceof Error ? e.message : String(e);
         }
         if (this.inFlightGeneration === generation) this.inFlightGeneration = null;
-        // The connection changed (or the plugin unloaded) while this was out.
-        if (this.destroyed || generation !== this.generation) return;
+        // A Studio update or connection change superseded this read.
+        if (this.destroyed || generation !== this.refreshGeneration) return;
         this.answer = answer;
         this.error = error;
         this.keyMissing = keyMissing;

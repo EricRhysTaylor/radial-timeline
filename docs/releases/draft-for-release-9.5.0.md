@@ -16,7 +16,7 @@ When a timeline gets crowded, point at a scene to read its title and see where i
 
 <p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/5b8bbec51625481454597830c4ced007495b3005/wiki/images/release-9-5-studio.webp" alt="Writing Studio showing the Get feedback button and an open comment on Bingley Arrives" width="520"></p>
 
-- **Marker folder.** In a new book, the first marker you save creates a **Markers** folder inside the book. Update Radial Timeline on every device before choosing a different folder. Older versions may still save notes in the book folder. Choose where new marker notes go for each book under **Advanced → Files & logs**, or open **Configure marker folder** from the Markers sidebar. Existing notes stay where they are. If you rename a custom folder, select it again.
+- **Marker folder.** In a new book, the first marker you save creates a **Markers** folder inside the book. Update Radial Timeline on every device before saving your first marker in a new book or choosing a different folder. Older versions may still save notes in the book folder, leaving you with two copies. Choose where new marker notes go for each book under **Advanced → Files & logs**, or open **Configure marker folder** from the Markers sidebar. Existing notes stay where they are. If you rename a custom folder, select it again.
 
 - **Inquiry.** The pages representing your notes sit beside the question wheel in a wide pane and below it in a tall one. The list opens on the first page even when Obsidian loads the last scenes first.
 

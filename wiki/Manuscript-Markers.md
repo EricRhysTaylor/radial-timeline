@@ -102,7 +102,7 @@ In the **Markers** sidebar, open **⋯ → Configure marker folder**. This opens
 
 Existing books keep saving notes in the book folder until you choose another destination. Newly set up books start with **Markers**. The plugin creates this subfolder when you save your first marker. Existing notes stay where you put them. The same choice applies in Book Designer.
 
-If you move or rename a custom folder, choose its new location before capturing another marker. Update Radial Timeline on all devices before using custom folders. Older versions may still create a marker note in the book folder.
+If you move or rename a custom folder, choose its new location before capturing another marker. Update Radial Timeline on every device before saving your first marker in a new book or choosing a different folder. Older versions may still create a marker note in the book folder, leaving you with two copies.
 
 ## Your markers in Book Designer
 

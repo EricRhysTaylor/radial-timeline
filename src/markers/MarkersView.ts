@@ -618,13 +618,17 @@ export class MarkersView extends ItemView {
         }
         menuButton(title, t('markers.markerActions'), menu => {
             const provider = taskProvider(this.app);
-            if (source && provider && getActiveBook(this.plugin.settings)?.sourceFolder === marker.bookFolder) {
+            const inActiveBook = () => {
+                const book = getActiveBook(this.plugin.settings);
+                return !!book && normalizePath(book.sourceFolder) === marker.bookFolder;
+            };
+            if (source && provider && inActiveBook()) {
                 const openTask = async () => {
                     const link = { markerId: marker.id, bookFolder: marker.bookFolder };
                     const tasks = provider.markerTasksV1;
                     const check = () => {
                         if (taskProvider(this.app) !== provider || !sameMarker(this.store.list(), marker)
-                            || getActiveBook(this.plugin.settings)?.sourceFolder !== marker.bookFolder) {
+                            || !inActiveBook()) {
                             throw new Error(t('markers.taskChanged'));
                         }
                     };

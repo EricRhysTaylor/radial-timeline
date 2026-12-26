@@ -62,7 +62,7 @@ export function sceneTimeBadge(label: SceneTimeLabel, snapshot: SceneTimeSnapsho
     badge.timing = snapshot.conflict || (over && track?.confirmed) ? 'review' : over ? 'check' : track?.status === 'match' && !snapshot.pending ? 'match' : null;
     // Where the prose has reached on the story clock, once it differs from the start.
     const { endLabel, endEstimated, startLabel } = snapshot.clock;
-    const writtenTo = endLabel && endLabel !== startLabel ? `${endEstimated ? '~' : ''}${endLabel}` : null;
+    const writtenTo = endLabel && (snapshot.journey || endLabel !== startLabel) ? `${endEstimated ? '~' : ''}${endLabel}` : null;
     const cues = snapshot.pending ? tCount('cue', snapshot.pending) : null;
     if (track) {
         const share = (minutes: number): number => Math.min(1, minutes / track.planned);

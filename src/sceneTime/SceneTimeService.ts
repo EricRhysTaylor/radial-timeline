@@ -1,8 +1,11 @@
 import { Component, MarkdownView, Notice, TFile, normalizePath } from 'obsidian';
+import { chooseSceneZone, homeZoneOf, isZoneProblem, placeLinkTargets, TIME_ZONE_KEY, type PlaceZoneNote } from '../utils/sceneClock';
+import { parseTimeZoneName } from '../utils/timeZones';
+import { journeyClock, PlaceConflict, zoneAnchors, zoneChanges, zoneKey, zoneQuote, type ClockOrigin, type ZoneChange } from './journeyClock';
 import { attachManualTimes, manualTimeKey, manualTimeQuote } from './manualTime';
 import type RadialTimelinePlugin from '../main';
 import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
-import { resolveSceneTime, savedDecisionKey, scanSceneTime, type SceneTimeSnapshot, type TimeDecision } from './model';
+import { maskNonProse, resolveSceneTime, savedDecisionKey, scanSceneTime, type SceneTimeSnapshot, type TimeDecision } from './model';
 import { t } from '../i18n';
 import { closeCuePopover } from './SceneTimePopover';
 import { lineKinds } from './timeStrip';
@@ -16,6 +19,14 @@ const STORE_DIR = 'Radial Timeline/Scene Time';
 const STORE_PATH = `${STORE_DIR}/decisions.json`;
 /** Where a vault keeps its time marks; a sample story ships its own at the same place inside its archive. */
 export const SCENE_TIME_STORE_PATH = STORE_PATH;
+export interface SavedPlace {
+    path: string;
+    key: string;
+    quote: string;
+    name: string;
+    zone: string;
+    missing: boolean;
+}
 type LegacyVersion = 1 | 2;
 type DecisionMap = Record<string, TimeDecision>;
 /** Each scene's time marks, by the scene's path. */
@@ -24,9 +35,11 @@ export type SceneTimeMarks = Record<string, DecisionMap>;
  * Version 4 adds the `clock` decision ("Clock reads 3pm"). Version 3 files
  * carry the same keys and load unchanged. A file is stamped 4 only while it
  * holds a clock decision, so a computer still on 8.6.0 (which reads 3) can
- * read every file without one.
+ * read every file without one. Version 5 is used only while the vault contains
+ * explicit changes of place. Older readers reject it instead of silently
+ * treating destination readings as departure time.
  */
-interface TimeStore { schemaVersion: LegacyVersion | 3 | 4; scenes: Record<string, DecisionMap> }
+interface TimeStore { schemaVersion: LegacyVersion | 3 | 4 | 5; scenes: Record<string, DecisionMap> }
 
 /** Snapshots kept, least recently used dropped first: room for every scene of a long book in Writing Studio. */
 export const SNAPSHOT_CACHE_SIZE = 600;
@@ -49,7 +62,12 @@ interface CachedSnapshot {
     kinds: Map<number, ReaderMark['kind']> | null;
 }
 
-function currentVersion(scenes: Record<string, DecisionMap>): 3 | 4 {
+function hasChanges(decisions: DecisionMap | undefined): boolean {
+    return !!decisions && Object.values(decisions).some(item => item.action === 'zone');
+}
+
+function currentVersion(scenes: Record<string, DecisionMap>): 3 | 4 | 5 {
+    if (Object.values(scenes).some(hasChanges)) return 5;
     return Object.values(scenes).some(decisions => Object.values(decisions).some(decision => decision.action === 'clock')) ? 4 : 3;
 }
 
@@ -102,7 +120,7 @@ function migrateDecisionKeys(source: string | null, decisions: DecisionMap, vers
 
 export function parseTimeStore(raw: string): TimeStore {
     const value: unknown = JSON.parse(raw);
-    if (!value || typeof value !== 'object' || !('schemaVersion' in value) || (value.schemaVersion !== 1 && value.schemaVersion !== 2 && value.schemaVersion !== 3 && value.schemaVersion !== 4)
+    if (!value || typeof value !== 'object' || !('schemaVersion' in value) || (value.schemaVersion !== 1 && value.schemaVersion !== 2 && value.schemaVersion !== 3 && value.schemaVersion !== 4 && value.schemaVersion !== 5)
         || !('scenes' in value) || !value.scenes || typeof value.scenes !== 'object' || Array.isArray(value.scenes)) {
         throw new Error(t('sceneTime.errors.unsupportedFile'));
     }
@@ -110,12 +128,20 @@ export function parseTimeStore(raw: string): TimeStore {
     for (const decisions of Object.values(scenes)) {
         if (!decisions || typeof decisions !== 'object' || Array.isArray(decisions)) throw new Error(t('sceneTime.errors.invalidDecisions'));
         const entries = decisions as Record<string, unknown>; // SAFE: non-array object validated above.
-        for (const key of Object.keys(entries)) manualTimeQuote(key);
-        for (const decision of Object.values(entries)) {
+        for (const [key, decision] of Object.entries(entries)) {
+            manualTimeQuote(key);
+            if (zoneQuote(key) !== null) {
+                if (value.schemaVersion !== 5 || !decision || typeof decision !== 'object'
+                    || !('action' in decision) || decision.action !== 'zone' || !('minutes' in decision) || decision.minutes !== 0
+                    || !('zone' in decision) || typeof decision.zone !== 'string' || !decision.zone.trim()
+                    || !('name' in decision) || typeof decision.name !== 'string' || !decision.name.trim())
+                    throw new Error(t('sceneTime.errors.invalidContribution'));
+                continue;
+            }
             if (!decision || typeof decision !== 'object' || !('action' in decision) || typeof decision.action !== 'string'
                 || !['add', 'checkpoint', 'clock', 'exclude'].includes(decision.action) || !('minutes' in decision)
                 || typeof decision.minutes !== 'number' || !Number.isFinite(decision.minutes) || decision.minutes < 0
-                || (decision.action === 'clock' && (value.schemaVersion !== 4 || decision.minutes >= 1440))) {
+                || (decision.action === 'clock' && (value.schemaVersion < 4 || decision.minutes >= 1440))) {
                 throw new Error(t('sceneTime.errors.invalidContribution'));
             }
         }
@@ -132,6 +158,7 @@ export class SceneTimeService extends Component {
     private ringColors = new Map<string, Promise<Map<string, SubplotColor>>>();
     /** Each changed note's properties as last seen, so a prose-only save keeps the ring colors. A deleted or moved note's entry goes. */
     private propertiesSeen = new Map<string, string>();
+    private originNotes = new Set<string>();
     private listeners = new Set<(change: SceneTimeChange) => void>();
     /** Notes changed since the last notice; null once every note has. */
     private pending: Set<string> | null = new Set();
@@ -141,13 +168,24 @@ export class SceneTimeService extends Component {
 
     constructor(readonly plugin: RadialTimelinePlugin) { super(); }
 
+    private async backupStore(raw: string, version: number): Promise<void> {
+        const io = this.plugin.app.vault.adapter; // SAFE: preserve the original sidecar bytes before upgrading its schema.
+        const base = `${STORE_DIR}/decisions.schema-${version}`;
+        let path = `${base}.backup.json`;
+        for (let suffix = 2; await io.exists(path); suffix++) {
+            if (await io.read(path) === raw) return;
+            path = `${base}.${suffix}.backup.json`;
+        }
+        await io.write(path, raw);
+    }
+
     async initialize(): Promise<void> {
         try {
             const io = this.plugin.app.vault.adapter; // SAFE: JSON sidecar loads before the Vault index is ready.
             if (!(await io.exists(STORE_PATH))) return;
             const raw = await io.read(STORE_PATH);
             const stored = parseTimeStore(raw);
-            if (stored.schemaVersion === 3 || stored.schemaVersion === 4) {
+            if (stored.schemaVersion === 3 || stored.schemaVersion === 4 || stored.schemaVersion === 5) {
                 this.data = stored;
                 this.error = null;
                 return;
@@ -170,12 +208,7 @@ export class SceneTimeService extends Component {
             if (unreadable.length) throw new Error(unreadable.join(', '));
 
             // Retain the original, including any records that cannot be safely attached.
-            const backupBase = `${STORE_DIR}/decisions.schema-${stored.schemaVersion}`;
-            let backupPath = `${backupBase}.backup.json`;
-            for (let suffix = 2; await io.exists(backupPath) && await io.read(backupPath) !== raw; suffix++) {
-                backupPath = `${backupBase}.${suffix}.backup.json`;
-            }
-            if (!(await io.exists(backupPath))) await io.write(backupPath, raw);
+            await this.backupStore(raw, stored.schemaVersion);
             await io.process(STORE_PATH, current => {
                 if (current !== raw) throw new Error(t('sceneTime.errors.storeChanged'));
                 return JSON.stringify(migrated, null, 2);
@@ -194,6 +227,8 @@ export class SceneTimeService extends Component {
             // reading them again scans the whole book on the next keystroke (code review 2026-12-06).
             const properties = JSON.stringify(cache.frontmatter ?? null);
             if (this.propertiesSeen.get(file.path) !== properties) {
+                // A referenced Place can supply the scene's departure clock.
+                if (this.originNotes.has(file.path)) this.scheduleRefreshAll();
                 this.propertiesSeen.set(file.path, properties);
                 this.ringColors.clear();
             }
@@ -206,11 +241,13 @@ export class SceneTimeService extends Component {
         // open redraw only for their own note, so every strip is told to read its color again.
         this.registerEvent(this.plugin.app.vault.on('delete', file => {
             this.propertiesSeen.delete(file.path);
+            this.originNotes.delete(file.path);
             this.ringColors.clear();
             this.scheduleRefreshAll();
         }));
         this.registerEvent(this.plugin.app.vault.on('rename', (file, oldPath) => {
             this.propertiesSeen.delete(oldPath);
+            this.originNotes.delete(oldPath);
             this.ringColors.clear();
             this.scheduleRefreshAll();
             if (!(file instanceof TFile) || !this.data.scenes[oldPath]) return;
@@ -243,7 +280,40 @@ export class SceneTimeService extends Component {
     }
 
     private stampOf(file: TFile, metadata: Record<string, unknown>): string {
-        return JSON.stringify([metadata.When ?? null, metadata.Duration ?? null, this.data.scenes[file.path] ?? {}]); // SAFE: missing When, Duration or choices hash as null or empty so the key stays stable
+        const origin = hasChanges(this.data.scenes[file.path]) ? this.clockOrigin(file, metadata) : null;
+        return JSON.stringify([metadata.When ?? null, metadata.Duration ?? null, origin, this.data.scenes[file.path] ?? {}]); // SAFE: missing When, Duration or choices hash as null or empty so the key stays stable
+    }
+
+    /** Match the scene's own Time zone, linked Place and book precedence in Edit scene time. */
+    clockOrigin(file: TFile, metadata = this.metadata(file)): ClockOrigin | null {
+        if (!metadata) return null;
+        const { settings } = this.plugin;
+        const bookId = getBookIdForPath(settings.books, file.path);
+        const homeTimeZone = settings.books?.find(book => book.id === bookId)?.homeTimeZone;
+        const home = homeZoneOf(homeTimeZone, settings.planetaryProfiles);
+        if (!home || home.kind === 'floating') return null;
+        const places = this.linkedPlaces(file, metadata);
+        const choice = chooseSceneZone({ sceneZone: metadata[TIME_ZONE_KEY], places, homeTimeZone, worlds: settings.planetaryProfiles });
+        if (isZoneProblem(choice) || choice.world || choice.zone.kind === 'floating') return null;
+        return { zone: choice.zone, home, placeName: choice.placeName };
+    }
+
+    linkedPlaces(file: TFile, metadata = this.metadata(file)): PlaceZoneNote[] {
+        if (!metadata) return [];
+        const { settings, app } = this.plugin;
+        const places: PlaceZoneNote[] = [];
+        for (const link of placeLinkTargets(metadata.Place)) {
+            const note = app.metadataCache.getFirstLinkpathDest(link, file.path);
+            if (!note) continue;
+            this.originNotes.add(note.path);
+            const raw = app.metadataCache.getFileCache(note)?.frontmatter;
+            if (!raw) continue;
+            const fm = normalizeFrontmatterKeys(raw, getActiveFrontmatterMappings(settings));
+            const zone = fm[TIME_ZONE_KEY];
+            if (fm.Class === 'Place' && typeof zone === 'string' && zone.trim())
+                places.push({ path: note.path, name: note.basename, zoneText: zone.trim() });
+        }
+        return places;
     }
 
     /**
@@ -292,7 +362,11 @@ export class SceneTimeService extends Component {
         const decisions = this.data.scenes[file.path] || {};
         const scan = scanSceneTime(source);
         attachManualTimes(source, scan, decisions);
-        const entry: CachedSnapshot = { source, stamp, snapshot: resolveSceneTime(scan, decisions, metadata.When, metadata.Duration), kinds: null };
+        const travel = hasChanges(decisions) ? {
+            origin: this.clockOrigin(file, metadata),
+            changes: zoneChanges(maskNonProse(source), decisions),
+        } : undefined;
+        const entry: CachedSnapshot = { source, stamp, snapshot: resolveSceneTime(scan, decisions, metadata.When, metadata.Duration, travel), kinds: null };
         const oldest = this.cache.keys().next();
         if (this.cache.size >= SNAPSHOT_CACHE_SIZE && !oldest.done) this.cache.delete(oldest.value);
         this.cache.set(file.path, entry);
@@ -342,6 +416,88 @@ export class SceneTimeService extends Component {
         });
     }
 
+    get hasSavedPlaces(): boolean {
+        return Object.values(this.data.scenes).some(hasChanges);
+    }
+
+    /** Keep missing notes here too. They might return from the trash or sync. */
+    savedPlaces(): SavedPlace[] {
+        const rows: SavedPlace[] = [];
+        for (const [path, decisions] of Object.entries(this.data.scenes)) {
+            for (const [key, decision] of Object.entries(decisions)) {
+                if (decision.action !== 'zone') continue;
+                const quote = zoneQuote(key);
+                if (!quote) continue;
+                rows.push({ path, key, quote, name: decision.name, zone: decision.zone,
+                    missing: !this.plugin.app.vault.getAbstractFileByPath(path) });
+            }
+        }
+        return rows.sort((a, b) => Number(b.missing) - Number(a.missing) || a.path.localeCompare(b.path));
+    }
+
+    /** Explicit removal even without a current scene. Never clear a restored note's mark by mistake. */
+    async removeSavedPlace(place: SavedPlace): Promise<void> {
+        const { path, key } = place;
+        const previous = this.data.scenes[path] || {};
+        const checkFile = (): void => {
+            const missing = !this.plugin.app.vault.getAbstractFileByPath(path);
+            if (place.missing !== missing) throw new PlaceConflict();
+        };
+        await this.write(data => {
+            checkFile();
+            const saved = data.scenes[path]?.[key];
+            if (saved?.action !== 'zone' || saved.zone !== place.zone || saved.name !== place.name || zoneQuote(key) !== place.quote)
+                throw new PlaceConflict();
+            delete data.scenes[path][key];
+        }, disk => {
+            this.verifyPlaces(disk, path, previous, [key]);
+            checkFile();
+        }, checkFile);
+    }
+
+    private verifyPlaces(disk: TimeStore, path: string, previous: DecisionMap, keys: (string | null | undefined)[]): void {
+        for (const target of keys) {
+            if (target && JSON.stringify(previous[target]) !== JSON.stringify(disk.scenes[path]?.[target])) {
+                this.adoptStore(disk);
+                throw new PlaceConflict();
+            }
+        }
+    }
+
+    /** Saves only to the time-mark file. A location is independent of the paragraph's other decisions. */
+    async setPlace(file: TFile, source: string, old: ZoneChange | null, place: { quote: string; name: string; zone: string } | null): Promise<void> {
+        const path = file.path;
+        const key = place ? zoneKey(place.quote) : null;
+        if (key) zoneQuote(key);
+        const previous = this.data.scenes[path] || {};
+        if (old && (previous[old.key]?.action !== 'zone' || zoneQuote(old.key) !== old.quote)) throw new PlaceConflict();
+        if (place) {
+            const issue = journeyClock(this.metadata(file)?.When, this.clockOrigin(file), []).journey.issue;
+            if (issue) throw new Error(issue);
+            if (!place.name.trim() || !parseTimeZoneName(place.zone)) throw new Error(t('sceneTime.travel.unknown'));
+            if (zoneAnchors(maskNonProse(source)).get(place.quote) == null) throw new Error(t('sceneTime.errors.notUnique'));
+        }
+        let current = await this.plugin.app.vault.cachedRead(file);
+        this.plugin.app.workspace.iterateAllLeaves(leaf => {
+            if (leaf.view instanceof MarkdownView && leaf.view.file === file) current = leaf.view.getViewData();
+        });
+        if (source !== current || path !== file.path) throw new Error(t('sceneTime.errors.noteChanged'));
+        await this.write(data => {
+            const decisions = data.scenes[path] || {};
+            if (file.path !== path || !this.metadata(file)) throw new Error(t('sceneTime.errors.noteChanged'));
+            if (old) {
+                const saved = decisions[old.key];
+                if (saved?.action !== 'zone' || saved.zone !== old.zone || saved.name !== old.name) throw new PlaceConflict();
+                delete decisions[old.key];
+            }
+            if (place && key) {
+                if (decisions[key]) throw new Error(t('sceneTime.travel.taken'));
+                decisions[key] = { action: 'zone', name: place.name.trim(), zone: place.zone, minutes: 0 };
+            }
+            data.scenes[path] = decisions;
+        }, disk => this.verifyPlaces(disk, path, previous, [old?.key, key]));
+    }
+
     async removeManualTime(file: TFile, key: string): Promise<void> {
         if (manualTimeQuote(key) === null) throw new Error(t('sceneTime.errors.notManual'));
         await this.write(data => { if (data.scenes[file.path]) delete data.scenes[file.path][key]; });
@@ -382,7 +538,7 @@ export class SceneTimeService extends Component {
         });
         const source = openSource !== null ? openSource : await this.plugin.app.vault.cachedRead(file);
         const cue = this.snapshot(file, source)?.cues.find(item => item.key === key);
-        if (!cue) throw new Error(t('sceneTime.errors.markerChanged'));
+        if (!cue || decision?.action === 'zone') throw new Error(t('sceneTime.errors.markerChanged'));
         if (decision && (!Number.isFinite(decision.minutes) || decision.minutes < 0 || (decision.action === 'clock' && decision.minutes >= 1440))) throw new Error(t('sceneTime.errors.nonNegative'));
         await this.write(data => {
             const decisions = data.scenes[file.path] || {};
@@ -422,26 +578,48 @@ export class SceneTimeService extends Component {
         });
     }
 
-    private write(update: (data: TimeStore) => void): Promise<void> {
+    /** Also called when a stale edit is refused. The next attempt should see the other device's decisions. */
+    private adoptStore(store: TimeStore): void {
+        const before = this.data;
+        this.data = store;
+        for (const path of new Set([...Object.keys(before.scenes), ...Object.keys(store.scenes)])) {
+            if (JSON.stringify(before.scenes[path] ?? {}) !== JSON.stringify(store.scenes[path] ?? {})) this.scheduleRefresh(path); // SAFE: a scene with no saved choices compares as an empty record
+        }
+    }
+
+    private write(update: (data: TimeStore) => void, verify?: (disk: TimeStore) => void, beforeReplace?: () => void): Promise<void> {
         const operation = this.pendingWrite.then(async () => {
             if (this.error) throw new Error(this.error);
             const next = parseTimeStore(JSON.stringify(this.data));
             update(next);
             const io = this.plugin.app.vault.adapter; // SAFE: serialized JSON sidecar writes avoid file-index races; no note content is modified.
             // Read again before writing: another computer may have saved its decisions since.
-            const disk = (await io.exists(STORE_PATH)) ? parseTimeStore(await io.read(STORE_PATH)) : { schemaVersion: 3 as const, scenes: {} };
-            if (disk.schemaVersion !== 3 && disk.schemaVersion !== 4) throw new Error(t('sceneTime.errors.unsupportedFile'));
+            const raw = (await io.exists(STORE_PATH)) ? await io.read(STORE_PATH) : null;
+            const disk = raw !== null ? parseTimeStore(raw) : { schemaVersion: 3 as const, scenes: {} };
+            if (disk.schemaVersion !== 3 && disk.schemaVersion !== 4 && disk.schemaVersion !== 5) throw new Error(t('sceneTime.errors.unsupportedFile'));
+            verify?.(disk);
             const merged = mergeChanges(this.data, next, disk);
             const root = normalizePath('Radial Timeline');
             if (!(await io.exists(root))) await io.mkdir(root);
             if (!(await io.exists(STORE_DIR))) await io.mkdir(STORE_DIR);
-            await io.write(STORE_PATH, JSON.stringify(merged, null, 2));
-            const before = this.data;
-            this.data = merged;
-            // Every scene whose decisions changed, this computer's or another's that the file brought.
-            for (const path of new Set([...Object.keys(before.scenes), ...Object.keys(merged.scenes)])) {
-                if (JSON.stringify(before.scenes[path] ?? {}) !== JSON.stringify(merged.scenes[path] ?? {})) this.scheduleRefresh(path); // SAFE: a scene with no saved choices compares as an empty record
-            }
+            const serialized = JSON.stringify(merged, null, 2);
+            if (merged.schemaVersion === 5) parseTimeStore(serialized);
+            if (raw !== null && (merged.schemaVersion === 5 || disk.schemaVersion === 5)) {
+                if (disk.schemaVersion !== 5) await this.backupStore(raw, disk.schemaVersion);
+                await io.process(STORE_PATH, current => {
+                    if (current !== raw) {
+                        const latest = parseTimeStore(current);
+                        if (latest.schemaVersion === 3 || latest.schemaVersion === 4 || latest.schemaVersion === 5) {
+                            verify?.(latest);
+                            this.adoptStore(latest);
+                        }
+                        throw new Error(t('sceneTime.errors.storeChanged'));
+                    }
+                    beforeReplace?.();
+                    return serialized;
+                });
+            } else await io.write(STORE_PATH, serialized);
+            this.adoptStore(merged);
         });
         // The caller receives the failure; release the queue so a later explicit retry can run.
         this.pendingWrite = operation.catch(() => {}); // SAFE: failure is returned to the caller for a visible Notice.

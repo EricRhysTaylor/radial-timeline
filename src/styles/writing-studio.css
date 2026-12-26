@@ -839,6 +839,70 @@
   width: var(--ert-time-strip-w);
 }
 
+
+/* A place change belongs to the landing paragraph, including where the time margin is hidden. */
+.ert-studio__prose button.ert-studio__place {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2);
+  width: 100%;
+  height: auto;
+  margin-block: var(--size-4-4) var(--size-4-2);
+  padding: var(--size-4-2) var(--size-4-3);
+  border: 1px solid var(--ert-panel-border);
+  border-radius: var(--radius-m);
+  box-shadow: none;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  font: var(--font-ui-small) var(--font-interface);
+  font-weight: var(--font-medium);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  user-select: none;
+}
+.ert-studio__prose button.ert-studio__place:hover {
+  background: var(--background-modifier-hover);
+}
+.ert-studio__place svg {
+  display: block;
+  width: var(--icon-s);
+  height: var(--icon-s);
+  color: var(--text-muted);
+}
+.ert-studio__place-times {
+  display: grid;
+  margin-inline-start: auto;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.ert-studio__place-times small,
+.ert-studio__route {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  overflow-wrap: anywhere;
+}
+.ert-place-clock label {
+  display: grid;
+  gap: var(--size-4-1);
+  margin-block: var(--size-4-3);
+  font-size: var(--font-ui-small);
+}
+.ert-place-clock label :is(input, select) {
+  min-width: 0;
+  width: 100%;
+  text-overflow: ellipsis;
+}
+.ert-studio__time-strip .ert-time-clock small,
+.ert-studio__time-strip .ert-time-carry small {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--font-smallest);
+}
+.ert-studio__time-strip :is(.ert-time-clock, .ert-time-carry).has-setting-time {
+  line-height: calc(var(--ert-time-row-h) / 2);
+}
+
 .ert-studio__prose-empty,
 .ert-studio__prose-missing {
   text-align: center;

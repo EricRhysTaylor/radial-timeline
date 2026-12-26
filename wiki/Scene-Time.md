@@ -163,9 +163,21 @@ The **Scene time** window sets when and where a scene happens. To open it, right
 
 **Setting** and **Scene** are the two choices of the **TZ** switch in Chronologue. **Setting** shows every scene's time on the book's **Setting time zone**. **Scene** shows each scene's time on the clock of the place it happens. Chronologue keeps scenes in the order they happen either way. See [Scenes in different time zones](Chronologue-Mode#scenes-in-different-time-zones).
 
+## Changing place within a scene
+
+In **Writing Studio → Time**, choose **Change place** under **Timing**. Pick the paragraph where the new clock starts, choose a city or a linked Place from the suggestions, then choose **Set clock**. You can also type a time zone such as `Europe/London`. The book needs a **Setting time zone** and the scene needs a **When** with a date and time. For now both clocks must be on Earth.
+
+**Now in London** shows the local time at the start of that paragraph. The smaller clock underneath shows the same moment in the book's setting. The switch adds no travel time. Mark the flight itself as elapsed time, then read later clock phrases in London time. A January trip from Minneapolis at 9 pm Tuesday to London at 4 pm Wednesday takes 13 hours. The clocks account for daylight saving and can show different calendar days.
+
+Choose the marker or its pencil under **Timing** to move it, change the city or choose **Remove change**. Only distinct paragraphs with a single match in the rendered scene are offered. If a rewrite breaks the match, use **Reattach** under **Timing**.
+
+You can also open **Settings → Advanced → Chapters & scene notes → Saved place changes** and choose **Review changes**. Missing scenes appear first. Deleting a note keeps its markers in case the note returns through sync or from the trash. Choose **Remove change** and confirm to discard a single marker, even if no scene is open. This leaves the other decisions intact.
+
+Scene Time keeps a copy of the place name, time zone and up to the first 120 characters of the paragraph in `Radial Timeline/Scene Time/decisions.json` in your vault. Keep this file private. The scene note, **When** and **Time zone** stay unchanged. **Older plugin versions cannot read any of the vault's saved Scene Time decisions while it contains place changes.** Before upgrading an existing decisions file, Scene Time keeps the previous version as a backup in the same folder. Remove every place change before downgrading.
+
 ## What Scene Time changes
 
-Scene Time only affects the time notation bar and the elapsed total in the title bar. It does not change Date Audit, Date Scaffold, or your writing-session timer.
+Scene Time affects the time notation bar, the elapsed total in the title bar and the clocks in Writing Studio. It does not change Date Audit, Date Scaffold, or your writing-session timer.
 
 Your decisions are saved per scene in the `Radial Timeline/Scene Time` folder of your vault. Your notes and their properties are never edited. If you rewrite a paragraph, review its time phrase again.
 

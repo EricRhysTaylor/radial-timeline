@@ -131,7 +131,7 @@ export async function prepareDemoImport(
     const marksFile = source.get(SCENE_TIME_STORE_PATH);
     if (marksFile) {
         const store = parseTimeStore(strFromU8(marksFile));
-        if (store.schemaVersion !== 3 && store.schemaVersion !== 4) throw new Error('The demo\'s time marks use an older format.');
+        if (store.schemaVersion !== 3 && store.schemaVersion !== 4 && store.schemaVersion !== 5) throw new Error('The demo\'s time marks use an older format.');
         for (const [path, marks] of Object.entries(store.scenes)) {
             if (!path.endsWith('.md') || !paths.has(path)) throw new Error(`The demo's time marks name a note it does not bring: ${path}`);
             sceneTimeMarks[`${destination}/${path}`] = marks;

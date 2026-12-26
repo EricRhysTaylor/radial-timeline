@@ -5,6 +5,7 @@ import { normalizeReadability } from '../../utils/readability';
 import { clearFontMetricsCaches } from '../../renderer/utils/FontMetricsCache';
 import { getFormattingLocale, t, tCount } from '../../i18n';
 import { SETTINGS_SNAPSHOT_FOLDER, type SettingsSnapshot } from '../settingsSnapshots';
+import { SavedPlacesModal } from '../../sceneTime/SavedPlacesModal';
 import { confirmWithErtModal } from '../../modals/ErtConfirmModal';
 import { addPathChip } from '../pathChip';
 import { FolderLocationModal } from '../../modals/FolderLocationModal';
@@ -336,6 +337,19 @@ export function renderConfigurationSection(params: {
                 }));
         }
     });
+
+    const sceneTime = plugin.sceneTime;
+    if (sceneTime?.hasSavedPlaces) {
+        createDenseRow(chaptersNotesRows, {
+            title: t('sceneTime.travel.saved'),
+            description: t('sceneTime.travel.manageHelp'),
+            icon: 'map-pin',
+            control: setting => {
+                setting.addButton(button => button.setButtonText(t('sceneTime.travel.manage'))
+                    .onClick(() => new SavedPlacesModal(sceneTime).open()));
+            },
+        });
+    }
 
     const refreshChapterMarkerStatus = async (): Promise<void> => {
         if (disposed) return;

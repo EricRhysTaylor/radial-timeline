@@ -3,6 +3,7 @@ import { strFromU8 } from 'fflate';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import type { BonusVaultDef } from '../settings/bonusVaults';
+import { confirmWithErtModal } from '../modals/ErtConfirmModal';
 import { demoBookDefinitions, demoProjectFolder, prepareDemoImport } from './demoImportPlan';
 import { readSampleVaultManifest, registerSampleBookProfiles, addSampleWorlds } from '../utils/sampleVault';
 import { systemFolderPath } from '../utils/systemFolder';
@@ -128,6 +129,13 @@ export async function importDemoVault(
         const bookNumbers = new Map(registered.books.map((book, index) => [book.sourceFolder, index + 1]));
         report(t('ui.importDemoVault.statusChecking'));
         const plan = await prepareDemoImport(new Uint8Array(response.arrayBuffer), demo, bookNumbers);
+        const hasPlaces = Object.values(plan.sceneTimeMarks).some(marks => Object.values(marks).some(mark => mark.action === 'zone'));
+        if (hasPlaces && !await confirmWithErtModal(plugin.app, {
+            title: t('sceneTime.travel.demoTitle'),
+            message: t('sceneTime.travel.demoMessage'),
+            confirmText: t('sceneTime.travel.demoAccept'),
+            cancelText: t('common.cancel'),
+        })) throw new Error(t('sceneTime.travel.demoCancelled'));
         for (const file of plugin.app.vault.getMarkdownFiles()) {
             const fm: Record<string, unknown> | undefined = plugin.app.metadataCache.getFileCache(file)?.frontmatter
                 ?? readYamlHeader(await plugin.app.vault.read(file));

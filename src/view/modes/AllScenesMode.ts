@@ -10,7 +10,7 @@ import { isSubplotDragActive, wasRecentlyHandledBySubplotDrag } from '../interac
 import { setupSceneContextMenu } from '../interactions/SceneContextMenu';
 import { linkSceneHoverToTimetable } from '../interactions/TimetableLink';
 import { HoverLeave } from '../interactions/hoverLeave';
-import { pressMayClick } from '../interactions/pressHold';
+import { clearHoverOnDrag, pressMayClick } from '../interactions/pressHold';
 import { clearOnTapAway, firstTapShowsScene, isTouch } from '../interactions/touchTap';
 import type { RadialTimelineView } from '../TimeLineView';
 import { characterLaneNameBeside } from '../../renderer/components/CharacterLanes';
@@ -103,6 +103,11 @@ export function setupAllScenesDelegatedHover(view: RadialTimelineView, container
         currentGroup = null;
         updateLaneNameBeside(svg, null);
     };
+    clearHoverOnDrag(view.renderScope, svg, () => {
+        if (!currentGroup) return;
+        svg.classList.remove('scene-hover');
+        clearSelection();
+    });
 
     // Custom event name isn't part of HTMLElementEventMap, so register directly.
     // SAFE: listener removed via view.renderScope.register() (Component lifecycle cleanup).
@@ -209,12 +214,14 @@ export function setupAllScenesDelegatedHover(view: RadialTimelineView, container
         });
     });
     
-    // Cleanup on pointerout
-    view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointerout', () => {
-        if (rafId !== null) {
-            window.cancelAnimationFrame(rafId);
-            rafId = null;
-        }
+    const cancelMove = () => {
+        if (rafId !== null) window.cancelAnimationFrame(rafId);
+        rafId = null;
+    };
+    view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointerout', cancelMove);
+    // A hover queued before a press must not move the wheel under a click.
+    view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointerdown', (e: PointerEvent) => {
+        if (!isTouch(e)) cancelMove();
     });
 }
 

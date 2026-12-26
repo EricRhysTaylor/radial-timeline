@@ -5,7 +5,7 @@ import { setupSceneContextMenu } from '../interactions/SceneContextMenu';
 import { linkSceneHoverToTimetable } from '../interactions/TimetableLink';
 import { HoverLeave } from '../interactions/hoverLeave';
 import { isSubplotDragActive, wasRecentlyHandledBySubplotDrag } from '../interactions/SubplotRingDragController';
-import { pressMayClick } from '../interactions/pressHold';
+import { clearHoverOnDrag, pressMayClick } from '../interactions/pressHold';
 import { clearOnTapAway, firstTapShowsScene, isTouch } from '../interactions/touchTap';
 import type { RadialTimelineView } from '../TimeLineView';
 
@@ -59,6 +59,11 @@ export function setupMainPlotMode(view: RadialTimelineView, svg: SVGSVGElement):
         }
         return true;
     };
+    clearHoverOnDrag(view.renderScope, svg, suppressDragHover);
+    // A hover queued before a press must not move the wheel under a click.
+    view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointerdown', (e: PointerEvent) => {
+        if (!isTouch(e)) cancelMove();
+    });
 
     // A finger tap away from the scenes puts the tapped synopsis away.
     clearOnTapAway(view.renderScope, svg, target => target.closest('.rt-scene-group[data-item-type="Scene"]') !== null, () => {

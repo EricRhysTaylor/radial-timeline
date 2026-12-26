@@ -95,10 +95,12 @@ it.each(['pointermove', 'pointerout', 'frame'])('clears Progress hover on %s dur
         send('pointermove', scenes[0]);
         expect(frame).toBeDefined();
         subplotDrag = true;
+        classes.add('rt-dragging-subplot');
         if (event !== 'frame') send(event, scenes[0], scenes[0]);
         frame?.(0);
         expect(classes.has('scene-hover')).toBe(false);
         expect(calls).toEqual(['leave']);
+        classes.delete('rt-dragging-subplot');
         subplotDrag = false;
         send('pointerover', scenes[0]);
         expect(calls.at(-1)).toBe('hover');
@@ -133,6 +135,26 @@ describe('a mouse press that moves a pixel or two', () => {
         expect(calls).toEqual([]);
         expect(classes.has('scene-hover')).toBe(true);
     });
+
+    it.each([['narrative', 'outer'], ['narrative', 'subplot'], ['progress', 'subplot']] as const)(
+        'keeps the enlarged titles of %s for a click on the %s ring straight after a move', (mode, ring) => {
+            let frame: FrameRequestCallback | undefined;
+            vi.stubGlobal('window', {
+                requestAnimationFrame: (next: FrameRequestCallback) => { frame = next; return 1; },
+                cancelAnimationFrame: () => { frame = undefined; },
+            });
+            const { scenes, classes, press, send } = timeline(mode);
+            send('pointerover', scenes[0]);
+            calls.length = 0;
+            send('pointermove', scenes[0]);
+            expect(frame).toBeDefined();
+            press('pointerdown', scenes[0]);
+            if (ring === 'subplot') subplotDrag = true;
+            else outerPress = true;
+            frame?.(0);
+            expect(calls).toEqual([]);
+            expect(classes.has('scene-hover')).toBe(true);
+        });
 
     it.each(['narrative', 'progress', 'chronologue'] as const)('still clears %s once the press is a drag', mode => {
         const { scenes, classes, press, send } = timeline(mode);

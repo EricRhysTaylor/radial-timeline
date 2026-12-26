@@ -15,7 +15,7 @@ import { SceneInteractionManager } from '../interactions/SceneInteractionManager
 import { openSceneNote } from '../interactions/openSceneNote';
 import { setupSceneContextMenu } from '../interactions/SceneContextMenu';
 import { linkSceneHoverToTimetable } from '../interactions/TimetableLink';
-import { pressMayClick } from '../interactions/pressHold';
+import { clearHoverOnDrag, pressMayClick } from '../interactions/pressHold';
 import { clearOnTapAway, firstTapShowsScene, isTouch } from '../interactions/touchTap';
 import type { RadialTimelineView } from '../TimeLineView';
 
@@ -281,6 +281,7 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
     };
 
     manager.onHoverMiss = stopHover;
+    clearHoverOnDrag(view.renderScope, svg, stopHover);
 
     // A finger tap away from the scenes puts the tapped synopsis away.
     clearOnTapAway(view.renderScope, svg,

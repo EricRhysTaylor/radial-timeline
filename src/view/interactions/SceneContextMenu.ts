@@ -486,11 +486,36 @@ function pickSubplot(view: SceneMenuHost, names: string[], placeholder: string, 
     new SubplotPickerModal(view.plugin.app, names, placeholder, onChoose).open();
 }
 
+async function resetSceneColor(view: SceneMenuHost, file: TFile): Promise<void> {
+    const colors = view.plugin.settings.dominantSubplots;
+    const previous = colors?.[file.path];
+    if (!colors || !previous) return;
+    const path = file.path;
+    delete colors[path];
+    try {
+        await view.plugin.saveSettings();
+    } catch (error) {
+        if (colors[path] === undefined) colors[path] = previous;
+        console.error('[SceneContextMenu] Failed to reset scene color', error);
+        new Notice(t('ui.sceneContextMenu.updateFailed', { name: file.basename }), 7000);
+        return;
+    }
+    if (view.plugin.refreshTimelineIfNeeded) view.plugin.refreshTimelineIfNeeded(null);
+    else view.refreshTimeline?.();
+}
+
 function addSubplotMenuItems(menu: Menu, view: SceneMenuHost, target: SceneMenuTarget): void {
     const { file, ringSubplot } = target;
     const mappings = getActiveFrontmatterMappings(view.plugin.settings);
     const current = readSubplotMemberships(view.plugin.app, file, mappings);
     const effective = current.length > 0 ? current : [getMainPlotName()];
+    // No Main Plot wedge may remain when every scene has a saved subplot color.
+    if ((view.currentMode === 'narrative' || view.currentMode === 'chronologue') &&
+        view.plugin.settings.dominantSubplots?.[file.path]) {
+        menu.addItem(item => item.setIcon('rotate-ccw')
+            .setTitle(t('ui.sceneContextMenu.resetSceneColor'))
+            .onClick(() => { void resetSceneColor(view, file); }));
+    }
     const known = target.knownSubplots;
     const moveFrom = (from: string): void => pickSubplot(view, known.filter(name => name !== from), t('ui.sceneContextMenu.moveSceneFromToPlaceholder', { name: file.basename, from }),
         to => { void changeSubplotMembership(view, file, { kind: 'move', from, to }); });

@@ -1289,17 +1289,18 @@ a.ert-pending-source:hover {
   --ert-scene-line-opacity: var(--ert-compact-edge, 0.22);
 }
 
-.radial-timeline-container .rt-scene-group[data-ert-detail="overview"]:not([data-ert-preview-side="lens"]) .rt-scene-path:not(.rt-selected, .rt-search-result, .rt-scene-is-open, .rt-shift-locked) {
+/* Resting borders yield to reference endpoints and comparison hover. */
+:where(.radial-timeline-container) .rt-scene-group[data-ert-detail="overview"]:not([data-ert-preview-side="lens"], .ert-reference-source-scene, .ert-reference-destination-scene) .rt-scene-path:not(.rt-selected, .rt-search-result, .rt-scene-is-open, .rt-shift-locked) {
   stroke: none;
 
   /* The same overview paths can carry a missing-date warning at rest. */
-  &.ert-undated-slice:where(.radial-timeline-svg:not(.scene-hover, .ert-scene-spotlight, [data-search-active="true"], [data-shift-mode]) *) {
-    fill: var(--rt-color-due);
+  &.ert-undated-slice:where(.radial-timeline-svg:not(.scene-hover, .ert-scene-spotlight, [data-search-active="true"], [data-shift-mode], [data-timetable-overlay]) *) {
+    fill: var(--ert-undated-fill, var(--rt-color-due));
   }
 }
 
 /* A light dash keeps adjacent undated scenes countable, even on a red subplot. */
-.radial-timeline-svg:not(.scene-hover, .ert-scene-spotlight, [data-search-active="true"], [data-shift-mode]) .ert-scene-marks:not(.ert-hover-marks) .ert-undated-slice {
+.radial-timeline-svg:not(.scene-hover, .ert-scene-spotlight, [data-search-active="true"], [data-shift-mode], [data-timetable-overlay]) .ert-scene-marks:not(.ert-hover-marks) .ert-undated-slice {
   fill: var(--ert-color-white);
 }
 
@@ -1323,18 +1324,18 @@ a.ert-pending-source:hover {
   pointer-events: none;
 }
 
-.radial-timeline-svg[data-ert-density="overview"]:not(.scene-hover, .ert-scene-spotlight, [data-search-active="true"], [data-shift-mode], .rt-dragging-outer, .rt-dragging-subplot) .ert-quiet-number[data-outer-ring="true"] {
+.radial-timeline-svg[data-ert-density="overview"]:not(.scene-hover, .ert-scene-spotlight, [data-search-active="true"], [data-shift-mode], .ert-has-reference-selection, [data-timetable-overlay], .rt-dragging-outer, .rt-dragging-subplot) .ert-quiet-number[data-outer-ring="true"] {
   translate: var(--ert-rail-x, 0px) var(--ert-rail-y, 0px);
 }
 
-.radial-timeline-svg[data-ert-density] .ert-quiet-number:not(.ert-number-in-lens) .rt-number-text:not(.rt-scene-is-open, .rt-search-result, .rt-missing-when, .rt-selected, .rt-non-selected, .rt-shift-active) {
+.radial-timeline-svg[data-ert-density] .ert-quiet-number:not(.ert-number-in-lens) .rt-number-text:not(.rt-scene-is-open, .rt-search-result, .rt-missing-when, .rt-selected, .rt-non-selected, .rt-shift-active, [data-timetable-recede]) {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   stroke: none;
   fill: var(--text-normal);
 }
 
-.radial-timeline-svg[data-ert-density] .ert-quiet-number:not(.ert-number-in-lens) .rt-number-square:not(.rt-scene-is-open, .rt-search-result, .rt-missing-when, .rt-selected, .rt-non-selected, .rt-shift-active) {
+.radial-timeline-svg[data-ert-density] .ert-quiet-number:not(.ert-number-in-lens) .rt-number-square:not(.rt-scene-is-open, .rt-search-result, .rt-missing-when, .rt-selected, .rt-non-selected, .rt-shift-active, [data-timetable-recede]) {
   fill: var(--background-primary);
   stroke: var(--background-modifier-border);
   stroke-width: 1.5px;
@@ -1360,7 +1361,7 @@ a.ert-pending-source:hover {
 .radial-timeline-svg[data-mode="chronologue"][data-shift-mode] .rt-query-mark,
 .radial-timeline-svg:is(.scene-hover, .ert-scene-spotlight, .ert-show-lane-names, [data-runtime-view="true"]) .ert-lane-runs,
 .ert-character-lane.rt-non-selected .ert-lane-runs,
-.radial-timeline-svg:is(.scene-hover, .ert-scene-spotlight, [data-search-active="true"], [data-shift-mode], .rt-dragging-outer, .rt-dragging-subplot) .ert-density-rail,
+.radial-timeline-svg:is(.scene-hover, .ert-scene-spotlight, [data-search-active="true"], [data-shift-mode], .ert-has-reference-selection, [data-timetable-overlay], .rt-dragging-outer, .rt-dragging-subplot) .ert-density-rail,
 .ert-quiet-mark:not(.ert-mark-missing-when),
 .radial-timeline-svg[data-ert-density]:not([data-shift-mode], [data-search-active="true"]) .ert-inner-number:not(.ert-number-in-lens) :is(.rt-number-square, .rt-number-text):not(.rt-scene-is-open, .rt-search-result, .rt-missing-when, .rt-selected, .rt-shift-active),
 .radial-timeline-svg[data-shift-mode="active"] .ert-shift-gap-hidden,

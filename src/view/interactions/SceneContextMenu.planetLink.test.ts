@@ -114,3 +114,22 @@ describe('Link Mars through this scene… on the timeline’s right-click menu',
         return vi.waitFor(() => expect(opened).toHaveBeenCalledWith(view.plugin, { profileId: 'mars-template', scenePath: EDITION.path }));
     });
 });
+
+it.each(['narrative', 'chronologue'])('restores a shared scene when no Main Plot color remains in %s', async mode => {
+    const notes = [LETTER, HOUSTON].map(note => ({
+        ...note, frontmatter: { ...note.frontmatter, Subplot: ['Main Plot', 'Letters'] },
+    }));
+    const view = host(notes, []);
+    view.currentMode = mode;
+    view.plugin.saveSettings = vi.fn(async () => {});
+    view.plugin.refreshTimelineIfNeeded = vi.fn();
+    view.plugin.settings.dominantSubplots = { [LETTER.path]: 'Letters', [HOUSTON.path]: 'Letters' };
+    const label = 'Restore default subplot color';
+    expect(rightClick(view, LETTER.path)).toContain(label);
+    shown.items.find(item => item.title === label)!.click();
+    await vi.waitFor(() => expect(view.plugin.refreshTimelineIfNeeded).toHaveBeenCalledWith(null));
+    expect(view.plugin.settings.dominantSubplots).toEqual({ [HOUSTON.path]: 'Letters' });
+    expect(view.plugin.saveSettings).toHaveBeenCalledTimes(1);
+    expect(rightClick(view, LETTER.path)).not.toContain(label);
+    expect(rightClick(view, HOUSTON.path)).toContain(label);
+});

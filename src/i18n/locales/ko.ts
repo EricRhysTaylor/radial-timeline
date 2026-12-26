@@ -7622,7 +7622,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             clockLocal: '장면',
             radialTimelineCommands: '명령 팔레트',
             subNavCompressed: '시간 눈금',
-            subNavCompressedAria: '이야기 속 시간에 따라 바깥쪽 링의 크기를 조절합니다. 긴 시간을 다루는 장면은 링에서 더 많은 공간을 차지하고 짧은 장면은 더 적은 공간을 차지합니다. 날짜가 없는 장면은 별도 구역에 표시됩니다.',
             clockSwitchAria: '장면 시간을 표시하는 시간대',
             clockSwitchTab: '시간대',
             clockHome: '배경',

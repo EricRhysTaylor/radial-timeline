@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const calls: string[] = [];
+let subplotDrag = false;
+vi.mock('../interactions/SubplotRingDragController', () => ({
+    isSubplotDragActive: () => subplotDrag, wasRecentlyHandledBySubplotDrag: () => false,
+}));
 let stopChronologueHover: () => void;
 vi.mock('../interactions/SceneInteractionManager', () => ({
     SceneInteractionManager: class {
@@ -81,6 +85,49 @@ it.each(['touch', 'pen'] as const)('replaces a tapped Chronologue synopsis once 
     expect(calls).toEqual(['hover', 'leave', 'hover']);
     stopChronologueHover();
     expect(calls.at(-1)).toBe('leave');
+});
+
+it.each(['touch', 'pen'] as const)('clears a retained %s preview on lift during a subplot drag', pointer => {
+    const { scenes, classes, send } = timeline('progress', pointer);
+    send('pointerover', scenes[0]);
+    calls.length = 0;
+    subplotDrag = true;
+    try {
+        send('pointerout', scenes[0]);
+        expect(calls).toEqual(['leave']);
+        expect(classes.has('scene-hover')).toBe(false);
+    } finally {
+        subplotDrag = false;
+    }
+    send('pointerover', scenes[1]);
+    expect(calls.at(-1)).toBe('hover');
+});
+
+it.each(['pointermove', 'pointerout', 'frame'])('clears Progress hover on %s during subplot drag', event => {
+    const { scenes, classes, send } = timeline('progress');
+    let frame: FrameRequestCallback | undefined;
+    vi.stubGlobal('window', {
+        requestAnimationFrame: (next: FrameRequestCallback) => { frame = next; return 1; },
+        cancelAnimationFrame: () => { frame = undefined; },
+    });
+    try {
+        send('pointerover', scenes[0]);
+        calls.length = 0;
+        send('pointermove', scenes[0]);
+        expect(frame).toBeDefined();
+        subplotDrag = true;
+        if (event !== 'frame') send(event, scenes[0], scenes[0]);
+        frame?.(0);
+        expect(classes.has('scene-hover')).toBe(false);
+        expect(calls).toEqual(['leave']);
+        subplotDrag = false;
+        send('pointerover', scenes[0]);
+        expect(calls.at(-1)).toBe('hover');
+        expect(classes.has('scene-hover')).toBe(true);
+    } finally {
+        subplotDrag = false;
+        vi.unstubAllGlobals();
+    }
 });
 
 it('skips Chronologue hover across scenes during a date drag and resumes after release', () => {

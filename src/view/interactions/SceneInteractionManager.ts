@@ -12,6 +12,7 @@
  */
 
 import type { RadialTimelineView } from '../TimeLineView';
+import { clearExternalSpotlight } from '../../services/SceneHighlighter';
 import { measureInteraction } from '../../renderer/utils/Performance';
 import {
     SceneAngleData,
@@ -163,6 +164,7 @@ export class SceneInteractionManager {
         
         // Register cleanup for animation frames and pin-state callback
         const onPinStateChange = (state: 'pinned' | 'unpinned' | 'stepped', hovered?: Element) => {
+            if (clearExternalSpotlight(this.svg)) this.syncTitleCopies();
             if (state === 'stepped') {
                 // The arrow keys moved the pin: light the new pinned scene and
                 // mute the old one around the scene still under the pointer.
@@ -295,6 +297,7 @@ export class SceneInteractionManager {
         this.currentGroup = group;
         this.currentSceneId = sceneId;
         this.onHoverResolved?.(group, sceneId);
+        if (clearExternalSpotlight(this.svg)) this.syncTitleCopies();
         const lights = !view.sceneDetails.pinned || tracesHoveredScene(view.currentMode);
         // Lit before the details measure the page, so entering the wheel restyles it once, not three times.
         view.sceneDetails.hover(group, mouseEvent, () => {
@@ -313,6 +316,7 @@ export class SceneInteractionManager {
         // Trace the final geometry even when the title already fits.
         if (inLens) {
             this.openLensAt(group);
+            this.scheduleLens(group);
         } else if (this.isExpansionOn()) {
             const sceneTitle = group.querySelector('.rt-scene-title');
             if (sceneTitle) {
@@ -378,7 +382,7 @@ export class SceneInteractionManager {
             return;
         }
         // While sweeping, wait for a pause before magnifying another scene.
-        if (this.currentGroup && this.lensTimer !== null) this.scheduleLens(this.currentGroup);
+        if (this.currentGroup && (this.lensTimer !== null || this.lenses.size)) this.scheduleLens(this.currentGroup);
         if (this.rafId !== null) return;
 
         const win = this.svg.ownerDocument.defaultView;
@@ -444,6 +448,7 @@ export class SceneInteractionManager {
     // ========================================================================
     
     private clearSelection(): void {
+        if (clearExternalSpotlight(this.svg)) this.syncTitleCopies();
         if (this.shade) {
             this.shade.clear();
             return;
@@ -836,7 +841,14 @@ export class SceneInteractionManager {
             if (this.currentGroup !== group || !this.isExpansionOn()) return;
             // A slow frame held this timer up, and pointer moves may be waiting behind it.
             if (win.performance.now() - armed > LENS_DELAY_MS * 1.3) this.scheduleLens(group);
-            else {
+            else if (this.lenses.size) {
+                // Only a real pause starts a new sweep from the visible titles.
+                // Keep the boundary fixed through motion, including slow frames.
+                for (const lens of this.lenses.values()) {
+                    const { slices } = lens;
+                    lens.bounds = { startAngle: slices[0].startAngle, endAngle: slices[slices.length - 1].endAngle };
+                }
+            } else {
                 this.openLensAt(group);
                 this.showHoverOutline(group);
             }
@@ -1044,6 +1056,7 @@ export class SceneInteractionManager {
         this.shade?.clearBadgeOverlap();
         this.clearPointerAnchor();
         if (!this.lenses.size) return;
+        this.cancelLensTimer();
         for (const [stretch, lens] of this.lenses) {
             lens.covered.forEach(i => this.restoreLensMember(stretch.groups[i]));
         }

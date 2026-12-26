@@ -1052,6 +1052,7 @@ body.ert-modal-open .radial-timeline-container * {
 .radial-timeline-container .rt-scene-path.rt-non-selected:not(.rt-backdrop-segment),
 .radial-timeline-container .rt-scene-path.rt-scene-is-open.rt-non-selected:not(.rt-backdrop-segment),
 .rt-global-fade .rt-number-square:not(.rt-selected) {
+  --ert-undated-fill: var(--rt-color-empty-selected);
   fill: var(--rt-color-empty-selected);
 }
 

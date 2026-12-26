@@ -7629,7 +7629,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             clockLocal: 'Cảnh',
             radialTimelineCommands: 'Bảng lệnh',
             subNavCompressed: 'Thang thời gian',
-            subNavCompressedAria: 'Chia kích thước vòng ngoài theo thời gian trong truyện. Cảnh kéo dài chiếm phần lớn hơn trên vòng, còn cảnh ngắn chiếm phần nhỏ hơn. Cảnh chưa có ngày có khu vực riêng.',
             clockSwitchAria: 'Múi giờ dùng để hiển thị giờ của cảnh',
             clockSwitchTab: 'Múi giờ',
             clockHome: 'Nơi diễn ra truyện',

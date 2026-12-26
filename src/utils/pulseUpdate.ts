@@ -130,24 +130,6 @@ export function rememberPulseStamps(settings: StampSettings, stamps: string[]): 
     settings.pulseStamps = [...new Set([...(settings.pulseStamps ?? []), ...stamps])]; // SAFE: none saved before the first run
 }
 
-const spaced = (text: string) => text.replace(/\s+/g, ' ');
-/** Each saved time as a stamp has it, by language. Kept, as every scene is checked against every run's time. */
-const runDates = new Map<string | undefined, Map<string, string>>();
-
-/** Whether a run in this vault wrote its lines at this date and minute (a run's time is saved since 2026-12-12). */
-function isRunDate(date: string): boolean {
-    const text = spaced(date);
-    const times = Object.values(stampSettings().aiUpdateTimestamps ?? {}).flatMap(({ pulseUpdated }) => pulseUpdated ?? []); // SAFE: no runs yet means no times
-    return STAMP_LOCALES.filter(locale => stampDatePattern(locale).test(date)).some(locale => {
-        const known = runDates.get(locale) ?? new Map<string, string>();
-        runDates.set(locale, known);
-        return times.some(iso => {
-            if (!known.has(iso)) known.set(iso, spaced(new Date(iso).toLocaleString(locale, STAMP_DATE)));
-            return known.get(iso) === text;
-        });
-    });
-}
-
 /** Whether the part after "by" is a model the plugin knows by name: a cloud model, a recommended local one, or the author's own in Settings. So is what a run writes when it doesn't know its model. */
 function isKnownModel(model: string): boolean {
     const local = [stampSettings().aiSettings?.localLlm?.defaultModelId, ...getLocalModelList().models.flatMap(({ get }) => [get.ollama, get.huggingFace])];
@@ -155,21 +137,9 @@ function isKnownModel(model: string): boolean {
 }
 
 /**
- * What may follow the minute of a run whose text wasn't saved: a local model's
- * ID, or the path of a model file, which may have spaces but ends at its one file ending.
- */
-const MODEL_FILE = '\\.(?:gguf|ggml|bin|safetensors|llamafile)';
-const PATH_START = '(?:[/~]|[a-z]:[\\\\/])';
-const LOCAL_MODEL = new RegExp(`^Local model (?!${PATH_START}.*${MODEL_FILE}[^\\\\/])(?:[\\w./:@+-]+|${PATH_START}.+${MODEL_FILE})$`, 'i');
-
-/**
- * Whether a value is a stamp a run wrote, and nothing else. The text of every
- * stamp is saved, and the same text is the plugin's in any note: a renamed
- * scene or a copy of it carries it along. A stamp from before that is known by
- * its date and a model the plugin knows, or by the minute a run wrote when a
- * local model the plugin doesn't know follows. Once a stamp of that minute is
- * saved, only its exact text counts. Anything else, a stamp with words added
- * included, is the author's.
+ * A matching minute does not establish ownership of text in a scene. An
+ * unknown local model ID may include a reminder appended by the author.
+ * Require a saved stamp or a complete, known model name and date.
  */
 export function isPulseStamp(value: unknown): value is string {
     if (typeof value !== 'string') return false;
@@ -178,8 +148,7 @@ export function isPulseStamp(value: unknown): value is string {
     const by = value.indexOf(' by ');
     if (by <= 0) return false;
     const [date, model] = [value.slice(0, by), value.slice(by + 4)];
-    if (isKnownModel(model)) return STAMP_LOCALES.some(locale => stampDatePattern(locale).test(date));
-    return LOCAL_MODEL.test(model) && !saved.some(stamp => stamp.startsWith(value.slice(0, by + 4))) && isRunDate(date);
+    return isKnownModel(model) && STAMP_LOCALES.some(locale => stampDatePattern(locale).test(date));
 }
 
 /** Whether a Pulse Update value is a flag or a stamp (or empty), so replacing it loses none of the author's words. */

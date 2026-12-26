@@ -37,12 +37,13 @@ export async function handleDominantSubplotSelection(
     // Narrative and Chronologue use ring offset zero for All Scenes.
     // Its wedges carry the scene's subplot index for colour, so read
     // the actual ring label before treating a click as a subplot choice.
+    if (clickedGroup.getAttribute('data-item-type') !== 'Scene') return;
     const ring = clickedGroup.getAttribute('data-ring');
     if (!ring || !clickedGroup.getAttribute('data-path')) return;
     const label = Array.from(svgElement.querySelectorAll('.rt-subplot-ring-label-text'))
         .find(el => el.getAttribute('data-ring') === ring);
     if (!label) return;
-    // Main Plot has no separate ring. Only a Main Plot coloured wedge
+    // Main Plot has no separate ring. A Main Plot coloured wedge
     // on All Scenes can restore its priority over an earlier choice.
     const main = label.getAttribute('data-subplot-index') === '0';
     if (main && (clickedGroup.getAttribute('data-subplot-index') !== '0' || !view.plugin.settings.dominantSubplots)) return;

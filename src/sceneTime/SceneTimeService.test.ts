@@ -25,6 +25,40 @@ function fixture(initial?: string) {
 }
 
 describe('scene time decision persistence', () => {
+    it('protects the scene, existing marks and edits by another device when changing place', async () => {
+        const f = fixture();
+        f.plugin.settings.books = [{ id: 'test', sourceFolder: 'Scenes', homeTimeZone: 'America/Chicago' }] as typeof f.plugin.settings.books;
+        f.plugin.app.metadataCache.getFileCache = () => ({ frontmatter: { Class: 'Scene', When: '2026-01-13T21:00:00' } });
+        const source = 'Two hours later, she arrives.\nThe plane lands. %%Private text%%';
+        f.setSource(source);
+        const cue = f.service.snapshot(f.file, source)!.cues[0];
+        await f.service.decide(f.file, cue.key, { action: 'add', minutes: 120 });
+        const other = new SceneTimeService(f.plugin);
+        await other.initialize();
+        const place = { quote: 'The plane lands.', zone: 'Europe/London', name: 'London' };
+        await f.service.setPlace(f.file, source, null, place);
+        expect(f.source()).toBe(source);
+        const path = 'Radial Timeline/Scene Time/decisions.json';
+        const raw = f.files.get(path)!;
+        expect(raw).not.toContain('Private text');
+        expect(parseTimeStore(raw).schemaVersion).toBe(5);
+        expect(f.adapter.write.mock.calls.every(([file]) => file === path)).toBe(true);
+        await expect(other.setPlace(f.file, source, null, { ...place, zone: 'Asia/Tokyo' })).rejects.toThrow();
+        expect(f.files.get(path)).toBe(raw);
+        await other.initialize();
+        const result = other.snapshot(f.file, source)!;
+        const stop = result.journey!.changes[0];
+        expect(result.clock.endLabel).toBe('Wed 5a');
+        expect(result.elapsed).toBe(120);
+        f.plugin.settings.books[0].homeTimeZone = 'America/New_York';
+        expect(other.snapshot(f.file, source)?.clock.endLabel).toBe('Wed 4a');
+        f.setSource('Changed.');
+        await expect(other.setPlace(f.file, source, stop, null)).rejects.toThrow();
+        await other.setPlace(f.file, f.source(), stop, null);
+        expect(parseTimeStore(f.files.get(path)!).schemaVersion).toBe(3);
+        expect(other.snapshot(f.file, source)?.cues[0].decision).toEqual({ action: 'add', minutes: 120 });
+    });
+
     it('drops a cached scene snapshot when its class changes, regardless of timing fields', () => {
         const f = fixture();
         expect(f.service.snapshot(f.file, f.source())).not.toBeNull();
@@ -244,7 +278,7 @@ describe('scene time decision persistence', () => {
         expect(parseTimeStore('{"schemaVersion":2,"scenes":{}}')).toEqual({ schemaVersion: 2, scenes: {} });
         expect(parseTimeStore('{"schemaVersion":3,"scenes":{}}')).toEqual({ schemaVersion: 3, scenes: {} });
         expect(parseTimeStore('{"schemaVersion":4,"scenes":{"a":{"b":{"action":"clock","minutes":900}}}}').scenes.a.b).toEqual({ action: 'clock', minutes: 900 });
-        for (const raw of ['{}', '{"schemaVersion":5,"scenes":{}}', '{"schemaVersion":1,"scenes":[]}',
+        for (const raw of ['{}', '{"schemaVersion":6,"scenes":{}}', '{"schemaVersion":1,"scenes":[]}',
             '{"schemaVersion":1,"scenes":{"a":{"b":{"action":"add","minutes":-1}}}}',
             '{"schemaVersion":1,"scenes":{"a":{"b":{"action":"guess","minutes":3}}}}',
             // A clock reading needs version 4 and a time of day.

@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest';
+import { clockBefore, resolveSceneTime, scanSceneTime, type TimeDecision } from './model';
+import { journeyClock, renderedAnchors, zoneAnchors, zoneChanges, zoneKey, type ZoneChange } from './journeyClock';
+import { parseTimeZoneName } from '../utils/timeZones';
+
+const home = parseTimeZoneName('America/Chicago')!;
+const origin = { zone: home, home, placeName: 'Minneapolis' };
+const start = '2026-01-13T21:00:00';
+function london(line: number): ZoneChange {
+    return { key: zoneKey('Landed.'), quote: 'Landed.', name: 'London', zone: 'Europe/London', line };
+}
+
+describe('changing place in the middle of a scene', () => {
+    it('spends 13 hours from Minneapolis to the hotel, including no time for changing zones', () => {
+        const scan = scanSceneTime('At 9:30 pm she left.\n500 minutes later the plane landed.\nAt 11:50 am she turned her phone on.\nAt 2:50 pm she left customs.\nAt 4 pm she checked in.');
+        const readings = [1290, 500, 710, 890, 960];
+        const decisions: Record<string, TimeDecision> = {};
+        scan.cues.forEach((cue, i) => { decisions[cue.key] = { action: i === 1 ? 'add' : 'clock', minutes: readings[i] }; });
+        const saved = JSON.stringify(decisions);
+        const scene = resolveSceneTime(scan, decisions, start, '13 hours', { origin, changes: [london(2)] });
+        expect(scene.cues.map(cue => cue.elapsed)).toEqual([30, 530, 530, 710, 780]);
+        expect(scene.journey?.changes[0]).toMatchObject({ label: 'Wed 11:50a', setting: 'Wed 5:50a' });
+        expect(scene.clock.endLabel).toBe('Wed 4p');
+        expect(scene.cues[4].settingLabel).toBe('Wed 10a');
+        expect(scene.duration?.status).toBe('match');
+        expect(scene.elapsed).toBe(780);
+        expect(clockBefore(scene, 2)?.label).toBe('Wed 11:50a');
+        expect(JSON.stringify(decisions)).toBe(saved);
+        expect(resolveSceneTime(scan, decisions, start).elapsed).toBe(1140);
+    });
+    it('converts earlier calendar days west of the date line and a return without shifting time', () => {
+        const auckland = parseTimeZoneName('Pacific/Auckland')!;
+        const line = { ...london(0), zone: 'Pacific/Honolulu', name: 'Honolulu' };
+        const trip = { origin: { zone: auckland, home: auckland }, changes: [line] };
+        const scene = resolveSceneTime(scanSceneTime('Here.'), {}, '2026-01-14T08:00:00', undefined, trip);
+        expect(scene.clock.endTimeLabel).toBe('9a');
+        expect(scene.clock.endLabel).toBe('Tue 9a');
+        expect(scene.clock.endDateLabel).toContain('13');
+        expect(clockBefore(scene, 1)?.label).toBe('Tue 9a');
+        expect(scene.elapsed).toBe(0);
+        trip.changes.push({ ...london(1), zone: 'Pacific/Auckland', name: 'Auckland' });
+        const homeAgain = resolveSceneTime(scanSceneTime('Here.\nGone.'), {}, '2026-01-14T08:00:00', undefined, trip);
+        expect(homeAgain.clock.endLabel).toBe('8a');
+        expect(homeAgain.elapsed).toBe(0);
+    });
+    it('uses real elapsed minutes over the spring-forward gap and a repeated hour', () => {
+        const utc = parseTimeZoneName('UTC')!;
+        const at = (when: string, reading: number) => {
+            const { axis } = journeyClock(when, { zone: utc, home: utc }, [london(0)]);
+            axis!.change(london(0));
+            const next = axis!.next(axis!.start, reading);
+            return [next - axis!.start, axis!.local(next)];
+        };
+        expect(at('2026-03-29T00:30:00', 150)).toEqual([60, 150]);
+        expect(at('2026-03-29T00:30:00', 90)).toEqual([60, 150]);
+        expect(at('2026-10-25T00:45:00', 75)).toEqual([30, 75]);
+        expect(at('2026-10-25T00:15:00', 90)).toEqual([15, 90]);
+    });
+    it('does not invent an instant for an unknown starting clock, a missing place or another world', () => {
+        expect(journeyClock('2026-01-13', origin, [london(0)]).journey.issue).toBeTruthy();
+        expect(journeyClock(start, null, [london(0)]).journey.issue).toBeTruthy();
+        for (const zone of ['Mars / Tharsis Gate', 'Europe/Londn']) {
+            const scene = resolveSceneTime(scanSceneTime('At 4 pm she checked in.'), {}, start, undefined, { origin, changes: [{ ...london(0), zone }] });
+            expect(scene.journey?.issue).toBeTruthy();
+            expect(scene.clock.endLabel).toBeNull();
+            expect(scene.elapsed).toBe(0);
+        }
+    });
+    it('carries an unconfirmed clock into the new place without inventing confirmed time', () => {
+        const scene = resolveSceneTime(scanSceneTime('Two hours later they left.\nLanded.\nAt 7 am she called.'), {}, start, undefined, { origin, changes: [london(1)] });
+        expect(scene.journey?.changes[0]).toMatchObject({ label: 'Wed 5a', estimated: true });
+        expect(scene.clock.endLabel).toBe('Wed 7a');
+        expect(scene.elapsed).toBe(0);
+    });
+    it('uses unique rendered paragraphs, including emphasis, never an earlier substring', () => {
+        const blocks = ['Earlier: We landed.', 'We landed.', 'On the runway.'];
+        const source = 'Earlier: We landed.\n\nWe landed.\n\nOn the **runway**.';
+        const positions = renderedAnchors(source, blocks);
+        expect(positions.get('We landed.')).toBe(1);
+        expect(positions.get('On the **runway**.')).toBe(2);
+        expect(renderedAnchors(source, blocks.slice(0, 1)).has('We landed.')).toBe(false);
+        expect(renderedAnchors(source, [...blocks, blocks[1]]).has('We landed.')).toBe(false);
+        expect(renderedAnchors(source + '\n\n*We landed.*', blocks).has('We landed.')).toBe(false);
+        const long = 'a'.repeat(120);
+        expect(renderedAnchors(long + ' B.', [long + ' A.', long + ' B.']).get(long)).toBe(1);
+    });
+    it('anchors only once and follows a unique line when prose moves', () => {
+        const marks: Record<string, TimeDecision> = { [zoneKey('Landed.')]: { name: 'London', zone: 'Europe/London', action: 'zone', minutes: 0 } };
+        expect(zoneChanges('Taxi.\nLanded.', marks)[0].line).toBe(1);
+        expect(zoneChanges('Landed.\nTaxi.', marks)[0].line).toBe(0);
+        expect(zoneChanges('Landed.\nLanded.', marks)[0].line).toBeNull();
+        expect(zoneChanges('Landing.', marks)[0].line).toBeNull();
+        expect([...zoneAnchors('L'.repeat(200)).keys()][0].length).toBe(120);
+    });
+});

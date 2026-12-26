@@ -1,3 +1,4 @@
+import type { ZoneChange } from './journeyClock';
 import { setTooltip } from '../utils/domTooltip';
 import { paragraphMarkKind, isRuleLine, type ReaderMark } from '../timetable/readerRail';
 import { cueDescription, cueMarkerLabel, cueState, type ResolvedCue, type SceneTimeSnapshot } from './model';
@@ -11,7 +12,7 @@ import { t } from '../i18n';
 export type StripShows = 'both' | 'time' | 'clock';
 /** Paragraphs above the cursor are read, the cursor's is current, the rest unread. Without a cursor every tick is plain. */
 export type TickState = 'read' | 'current' | 'unread' | 'plain';
-export type Carry = { label: string; estimated: boolean } | null;
+export type Carry = { label: string; estimated: boolean; setting?: string } | null;
 
 /** Classes for the element holding a strip: its columns follow the "Time notation shows" setting. */
 export function stripClasses(shows: StripShows | undefined): string[] {
@@ -72,6 +73,7 @@ export function createSceneEnd(parent: HTMLElement, end: SceneEnd, top?: number)
 export function createCarryClock(parent: HTMLElement, carry: Carry, top?: number): HTMLElement | null {
     if (!carry) return null;
     const clock = parent.createSpan({ cls: 'ert-time-carry', text: carry.label });
+    if (carry.setting && parent.hasClass('ert-studio__time-strip')) clock.createEl('small', { text: carry.setting });
     clock.toggleClass('is-estimated', carry.estimated);
     if (top !== undefined) clock.style.setProperty('--ert-time-at', `${top}px`); // SAFE: measured paragraph position in a reading surface.
     return clock;
@@ -194,7 +196,7 @@ export function createRenderedStrip(parent: HTMLElement): HTMLElement {
 }
 
 /** A block of rendered prose beside which the strip draws a tick. */
-export interface StripBlock { el: HTMLElement; kind: ReaderMark['kind'] }
+export interface StripBlock { el: HTMLElement; kind: ReaderMark['kind']; arrival?: ZoneChange }
 
 /**
  * Draw the strip beside rendered prose (Reading view, Writing Studio): a tick at the top of each block, each
@@ -239,6 +241,9 @@ export function drawRenderedStrip(strip: HTMLElement, options: {
         next += before.length;
         const inside = placed.filter((item, at) => at >= next && item.top < bottom);
         createParagraphTick(strip, block.kind, index === 0 && options.capFirst, 'plain', top);
+        if (block.arrival) carry = block.arrival.label ? {
+            label: block.arrival.label, estimated: !!block.arrival.estimated, setting: block.arrival.setting,
+        } : null;
         if (!inside.some(item => keyClock(item.cue))) createCarryClock(strip, carry, top);
         if (index === 0 && options.capFirst && options.startDate) createStartDate(strip, options.startDate, top);
         const lanes = new Map<number, number>();
@@ -248,6 +253,9 @@ export function drawRenderedStrip(strip: HTMLElement, options: {
             lanes.set(row, lane + 1);
             const key = createTimeKey(strip.ownerDocument, item.cue, anchor => options.open(item.cue, anchor), lane);
             key.style.setProperty('--ert-time-at', `${item.top}px`); // SAFE: measured position of the phrase's words.
+            if (item.cue.settingLabel && keyClock(item.cue) && strip.hasClass('ert-studio__time-strip')) {
+                key.querySelector('.ert-time-clock')?.createEl('small', { text: item.cue.settingLabel });
+            }
             strip.appendChild(key);
             carry = carryAfter(carry, item.cue);
         }
@@ -258,5 +266,5 @@ export function drawRenderedStrip(strip: HTMLElement, options: {
 
 function carryAfter(carry: Carry, cue: ResolvedCue): Carry {
     if (cue.clockMinutes === undefined) return carry;
-    return cue.clockMinutes === null || !cue.clockLabel ? null : { label: cue.clockLabel, estimated: !!cue.clockEstimated };
+    return cue.clockMinutes === null || !cue.clockLabel ? null : { label: cue.clockLabel, estimated: !!cue.clockEstimated, setting: cue.settingLabel };
 }

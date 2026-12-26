@@ -1,0 +1,136 @@
+import { t } from '../i18n';
+import { parseWhenClock } from '../utils/date';
+import { whenTextHasClock } from '../utils/whenFormat';
+import { momentToWallClock, parseTimeZoneName, utcWallClock, wallClockAsUtc, wallClockToMoment, zoneOffsetMs, type StoryZone } from '../utils/timeZones';
+import { zoneCity } from '../utils/sceneClockLabel';
+import type { TimeDecision } from './model';
+
+const PREFIX = 'zone-start-v1:';
+const MINUTE = 60000;
+const DAY = 1440 * MINUTE;
+
+/** A separate anchor lets a paragraph change zones AND contain a normal cue. */
+export type PlaceDecision = { action: 'zone'; minutes: 0; name: string; zone: string };
+export interface ClockOrigin {
+    zone: StoryZone;
+    home: StoryZone;
+    placeName?: string;
+}
+export interface ZoneChange {
+    key: string;
+    quote: string;
+    name: string;
+    zone: string;
+    /** A missing or duplicated paragraph is never silently reassigned. */
+    line: number | null;
+    label?: string;
+    setting?: string;
+    estimated?: boolean;
+}
+export interface SceneJourney {
+    changes: ZoneChange[];
+    from: string;
+    issue?: string;
+}
+
+export function zoneKey(quote: string): string {
+    return PREFIX + JSON.stringify(quote);
+}
+
+export function zoneQuote(key: string): string | null {
+    if (!key.startsWith(PREFIX)) return null;
+    const quote: unknown = JSON.parse(key.slice(PREFIX.length));
+    if (typeof quote !== 'string' || !quote.trim() || quote.length > 120 || /[\r\n]/.test(quote) || zoneKey(quote) !== key)
+        throw new Error(t('sceneTime.errors.invalidAnchor'));
+    return quote;
+}
+
+/** Use the same prose mask as the clock scanner. Do not copy hidden comments or whole long paragraphs. */
+export function zoneAnchors(prose: string): Map<string, number | null> {
+    const lines = new Map<string, number | null>();
+    prose.split('\n').forEach((line, index) => {
+        const quote = line.trim().slice(0, 120).trimEnd();
+        if (quote) lines.set(quote, lines.has(quote) ? null : index);
+    });
+    return lines;
+}
+
+/** Match whole paragraphs, never the first substring in an earlier paragraph.
+ * Only offer a change when both the clipped anchor and the rendered match are unique.
+ * More complex Markdown (links, soft line breaks) can be left out safely. */
+export function renderedAnchors(prose: string, paragraphs: string[]): Map<string, number> {
+    const anchors = zoneAnchors(prose);
+    const normalize = (text: string): string => text.trim().replace(/\s+/g, ' ');
+    const unique = (texts: string[]): Map<string, number | null> => {
+        const index = new Map<string, number | null>();
+        texts.forEach((text, pos) => index.set(text, index.has(text) ? null : pos));
+        return index;
+    };
+    const rendered = unique(paragraphs.map(normalize));
+    const lines = prose.split('\n').map(line => normalize(line.replace(/(\*{1,3}|_{1,3}|~~|==)(.+?)\1/g, '$2')));
+    const source = unique(lines);
+    const result = new Map<string, number>();
+    for (const [quote, line] of anchors) {
+        if (line === null || source.get(lines[line]) !== line) continue;
+        const index = rendered.get(lines[line]);
+        if (index != null) result.set(quote, index);
+    }
+    return result;
+}
+
+export function zoneChanges(prose: string, decisions: Record<string, TimeDecision>): ZoneChange[] {
+    const lines = zoneAnchors(prose);
+    return Object.entries(decisions).flatMap(([key, decision]) => {
+        if (decision.action !== 'zone') return [];
+        const quote = zoneQuote(key);
+        if (!quote) return [];
+        return [{ key, quote, name: decision.name, zone: decision.zone, line: lines.get(quote) ?? null }];
+    }).sort((a, b) => (a.line ?? Infinity) - (b.line ?? Infinity));
+}
+
+/**
+ * One unbroken axis, in elapsed minutes plus the starting minute of day.
+ * Only the labels and the interpretation of a wall reading depend on the current place.
+ */
+export function journeyClock(when: unknown, origin: ClockOrigin | null, changes: ZoneChange[]) {
+    const wall = typeof when === 'string' && whenTextHasClock(when) ? parseWhenClock(when) : null;
+    const journey: SceneJourney = { changes, from: '' };
+    if (!origin || !wall || origin.zone.kind !== 'earth' || origin.home.kind !== 'earth') {
+        journey.issue = t('sceneTime.travel.needClock');
+        return { journey };
+    }
+    const start = wall.hour * 60 + wall.minute;
+    const zero = wallClockToMoment(wall, origin.zone) - start * MINUTE;
+    const midnight = wallClockAsUtc({ ...wall, hour: 0, minute: 0, second: 0 });
+    let active = origin.zone;
+    journey.from = origin.placeName || zoneCity(active);
+    if (changes.some(change => change.line === null)) journey.issue = t('sceneTime.travel.detached');
+    else if (changes.some(change => !parseTimeZoneName(change.zone))) journey.issue = t('sceneTime.travel.unknown');
+    if (journey.issue) return { journey };
+
+    function local(axis: number, zone: StoryZone = active): number {
+        const here = momentToWallClock(zero + axis * MINUTE, zone);
+        return (wallClockAsUtc({ ...here, second: 0 }) - midnight) / MINUTE;
+    }
+
+    function next(axis: number, minuteOfDay: number): number {
+        const now = zero + axis * MINUTE;
+        const here = momentToWallClock(now, active);
+        const day = wallClockAsUtc({ ...here, hour: 0, minute: 0, second: wall!.second });
+        const target = day + minuteOfDay * MINUTE;
+        const first = wallClockToMoment(utcWallClock(target), active);
+        if (first >= now) return (first - zero) / MINUTE;
+        // During a repeated hour, the second occurrence today may still be ahead.
+        const second = target - zoneOffsetMs(active, first + DAY);
+        if (second >= now && wallClockAsUtc(momentToWallClock(second, active)) === target) return (second - zero) / MINUTE;
+        return (wallClockToMoment(utcWallClock(target + DAY), active) - zero) / MINUTE;
+    }
+
+    return { journey, axis: {
+        start, local, next,
+        change(change: ZoneChange): void {
+            const zone = parseTimeZoneName(change.zone);
+            if (zone?.kind === 'earth') active = zone;
+        },
+    } };
+}

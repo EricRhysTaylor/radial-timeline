@@ -1,9 +1,10 @@
 import { parseDuration, parseWhenField } from '../utils/date';
 import { t } from '../i18n';
+import { journeyClock, type ClockOrigin, type PlaceDecision, type SceneJourney, type ZoneChange } from './journeyClock';
 
 export type CueKind = 'advance' | 'checkpoint' | 'clock' | 'uncertain' | 'backward' | 'manual';
 /** `clock` sets the story clock to a time of day (`minutes` after midnight, 0–1439), the next time that hour comes round. */
-export type TimeDecision = { action: 'add' | 'checkpoint' | 'clock' | 'exclude'; minutes: number };
+export type TimeDecision = { action: 'add' | 'checkpoint' | 'clock' | 'exclude'; minutes: number } | PlaceDecision;
 /** Abbreviated units, as the prose names them. */
 export type SpanUnit = 's' | 'm' | 'h' | 'd' | 'wk' | 'mo' | 'y';
 export interface TimeCue {
@@ -43,6 +44,7 @@ export interface ResolvedCue extends TimeCue {
     conflict: boolean;
     /** The story clock after this cue; for a backward reference, the moment it points to. */
     clockLabel?: string;
+    settingLabel?: string;
     clockEstimated?: boolean;
     /** Story clock after this cue in minutes from midnight of the When day; null once a vague anchor such as dawn loses it. Absent for backward and excluded cues. */
     clockMinutes?: number | null;
@@ -83,6 +85,7 @@ export interface SceneTimeSnapshot extends SceneTimeScan {
     /** Declared YAML Duration measured against the provisional running total; null without a positive Duration. */
     duration: SceneDurationTrack | null;
     clock: SceneClock;
+    journey?: SceneJourney;
 }
 export interface SceneDurationTrack {
     /** Declared duration in minutes. */
@@ -550,20 +553,43 @@ function nextAt(clock: number, minuteOfDay: number): number {
     return candidate >= clock - MINUTE_EPSILON ? candidate : candidate + 1440;
 }
 
-export function resolveSceneTime(scan: SceneTimeScan, decisions: Record<string, TimeDecision>, when?: unknown, duration?: unknown): SceneTimeSnapshot {
+export function resolveSceneTime(scan: SceneTimeScan, decisions: Record<string, TimeDecision>, when?: unknown, duration?: unknown,
+    travel?: { origin: ClockOrigin | null; changes: ZoneChange[] }): SceneTimeSnapshot {
+    const trip = travel && journeyClock(when, travel.origin, travel.changes);
+    const axis = trip?.axis;
+    const changes = trip?.journey.changes ?? [];
+    let stop = 0;
+    const local = (value: number): number => axis ? axis.local(value) : value;
+    const nextReading = (value: number, reading: number): number => axis ? axis.next(value, reading) : nextAt(value, reading);
     const parsedWhen = typeof when === 'string' ? parseWhenField(when) : null;
     const base = parsedWhen ? new Date(parsedWhen.getTime()) : null;
     base?.setHours(0, 0, 0, 0);
-    const startMinutes = parsedWhen && typeof when === 'string' && /\d:\d|\d\s*[ap]m\b/i.test(when)
+    const startMinutes = trip ? axis?.start ?? null : parsedWhen && typeof when === 'string' && /\d:\d|\d\s*[ap]m\b/i.test(when)
         ? parsedWhen.getHours() * 60 + parsedWhen.getMinutes() : null;
     let elapsed = 0;
     let estimate = 0;
     let confirmed = 0;
     let pending = 0;
-    let conflict = false;
+    let conflict = !!trip?.journey.issue;
     let clock: number | null = startMinutes;
     let estimatedClock = false;
+    function setting(value: number): string | undefined {
+        return axis && stop && travel?.origin ? storyClockLabel(axis.local(value, travel.origin.home), base) : undefined;
+    }
+    function arrive(line: number): void {
+        if (!axis) return;
+        while (stop < changes.length && (changes[stop].line ?? Infinity) <= line) {
+            const arrival = changes[stop++];
+            axis.change(arrival);
+            if (clock !== null) {
+                arrival.label = storyClockLabel(local(clock), base);
+                arrival.setting = setting(clock);
+                arrival.estimated = estimatedClock;
+            }
+        }
+    }
     const cues = scan.cues.map((cue): ResolvedCue => {
+        arrive(cue.line);
         const decision = savedDecision(cue, decisions);
         let cueConflict = false;
         if (!decision) {
@@ -578,7 +604,8 @@ export function resolveSceneTime(scan: SceneTimeScan, decisions: Record<string, 
             if (decision.action === 'add') { elapsed += decision.minutes; estimate += decision.minutes; }
             else if (decision.action === 'clock') {
                 // A confirmed clock reading accounts for the time since the clock before it.
-                if (clock !== null) { const delta = nextAt(clock, decision.minutes) - clock; elapsed += delta; estimate += delta; }
+                if (clock !== null) { const delta = nextReading(clock, decision.minutes) - clock; elapsed += delta; estimate += delta; }
+                else if (trip) { conflict = true; cueConflict = true; }
             }
             else if (decision.minutes < elapsed) { conflict = true; cueConflict = true; }
             else { elapsed = decision.minutes; estimate = Math.max(estimate, decision.minutes); }
@@ -589,7 +616,7 @@ export function resolveSceneTime(scan: SceneTimeScan, decisions: Record<string, 
         if (cue.kind === 'backward' && !decision) {
             // A memory points back in time; the scene's clock stays where it was.
             if (clock !== null && cue.suggestedMinutes !== null) {
-                resolved.clockLabel = storyClockLabel(clock - cue.suggestedMinutes, base, true);
+                resolved.clockLabel = storyClockLabel(local(clock - cue.suggestedMinutes), base, true);
                 resolved.clockEstimated = true;
             }
             return resolved;
@@ -601,16 +628,16 @@ export function resolveSceneTime(scan: SceneTimeScan, decisions: Record<string, 
         } else if (decision?.action === 'add') {
             if (clock !== null) clock += decision.minutes;
         } else if (decision?.action === 'clock') {
-            clock = clock === null ? decision.minutes : nextAt(clock, decision.minutes);
+            clock = clock === null ? (trip ? null : decision.minutes) : nextReading(clock, decision.minutes);
             estimatedClock = false;
         } else if (cue.kind === 'clock') {
             const reading = readClockQuote(cue.quote);
             if (!reading) clock = null;
-            else if (clock === null) clock = reading.ambiguous ? guessHalf(reading.minutes) : reading.minutes;
+            else if (clock === null) clock = trip ? null : reading.ambiguous ? guessHalf(reading.minutes) : reading.minutes;
             else {
                 const from = clock;
                 // "At nine" is whichever nine o'clock comes next.
-                clock = reading.ambiguous ? Math.min(nextAt(from, reading.minutes), nextAt(from, reading.minutes + 720)) : nextAt(from, reading.minutes);
+                clock = reading.ambiguous ? Math.min(nextReading(from, reading.minutes), nextReading(from, reading.minutes + 720)) : nextReading(from, reading.minutes);
             }
             estimatedClock = true;
         } else if ((cue.kind === 'advance' || cue.kind === 'uncertain') && cue.suggestedMinutes !== null) {
@@ -621,27 +648,35 @@ export function resolveSceneTime(scan: SceneTimeScan, decisions: Record<string, 
             clock = startMinutes === null ? null : startMinutes + cue.suggestedMinutes;
             estimatedClock = true;
         } else estimatedClock = true;
-        resolved.clockMinutes = clock;
+        resolved.clockMinutes = clock === null ? null : local(clock);
         resolved.clockMoves = clock !== null && clock !== before;
         resolved.clockEstimated = estimatedClock || cueConflict;
-        if (clock !== null) resolved.clockLabel = storyClockLabel(clock, base);
+        if (clock !== null) {
+            resolved.clockLabel = storyClockLabel(local(clock), base);
+            resolved.settingLabel = setting(clock);
+        }
         return resolved;
     });
+    arrive(Infinity);
+    const end = clock === null ? null : local(clock);
     const sceneClock: SceneClock = { base, start: startMinutes, startLabel: startMinutes === null ? null : storyClockLabel(startMinutes, base),
         startDateLabel: base ? sceneDayLabel(base, 0) : null,
-        end: clock, endLabel: clock === null ? null : storyClockLabel(clock, base),
+        end, endLabel: end === null ? null : storyClockLabel(end, base),
         endEstimated: cues.some(cue => cue.clockMinutes !== undefined && cue.clockEstimated),
-        endTimeLabel: clock === null ? null : clockOfDay(clock),
+        endTimeLabel: end === null ? null : clockOfDay(end),
         // A When with no time and no clock in the prose ends on its own day; a clock the prose lost has no end day.
-        endDateLabel: !base ? null : clock !== null ? sceneDayLabel(base, clock) : startMinutes === null ? sceneDayLabel(base, 0) : null };
-    return { ...scan, cues, elapsed, estimated: estimate, confirmed, pending, conflict, duration: durationTrack(cues, elapsed, estimate, duration), clock: sceneClock };
+        endDateLabel: !base || trip?.journey.issue ? null : end !== null ? sceneDayLabel(base, end) : startMinutes === null ? sceneDayLabel(base, 0) : null };
+    return { ...scan, ...(trip ? { journey: trip.journey } : {}), cues, elapsed, estimated: estimate, confirmed, pending, conflict, duration: durationTrack(cues, elapsed, estimate, duration), clock: sceneClock };
 }
 
 /** The clock a paragraph on `line` starts from: the last clock before it, or the scene's start. Null when unknown. */
 export function clockBefore(snapshot: SceneTimeSnapshot, line: number): { label: string; estimated: boolean } | null {
     let result = snapshot.clock.startLabel === null ? null : { label: snapshot.clock.startLabel, estimated: false };
+    const change = snapshot.journey?.changes.slice().reverse().find(item => item.line !== null && item.line <= line);
+    if (change) result = change.label ? { label: change.label, estimated: !!change.estimated } : null;
     for (const cue of snapshot.cues) {
         if (cue.line >= line) break;
+        if (change?.line != null && cue.line < change.line) continue;
         if (cue.clockMinutes === undefined) continue;
         result = cue.clockMinutes === null || !cue.clockLabel ? null : { label: cue.clockLabel, estimated: !!cue.clockEstimated };
     }

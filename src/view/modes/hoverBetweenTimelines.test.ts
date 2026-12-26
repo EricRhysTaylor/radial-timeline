@@ -53,9 +53,11 @@ function timeline(mode: 'narrative' | 'progress' | 'chronologue') {
     };
     const scenes = [scene('one'), scene('two')];
     const classes = new Set<string>();
+    const gap = { closest: () => null };
     const svg = {
+        ownerDocument: { defaultView: globalThis },
         classList: { add: (name: string) => classes.add(name), remove: (name: string) => classes.delete(name), contains: (name: string) => classes.has(name) },
-        contains: (node: unknown) => scenes.some(item => item === node),
+        contains: (node: unknown) => node === gap || scenes.some(item => item === node),
         getAttribute: () => null, addEventListener: () => {}, removeEventListener: () => {},
         querySelector: () => null, querySelectorAll: () => [],
     };
@@ -72,7 +74,7 @@ function timeline(mode: 'narrative' | 'progress' | 'chronologue') {
     const send = (type: string, target: unknown, relatedTarget: unknown = null, resting?: unknown, buttons = 0) =>
         handlers.filter(([name]) => name === type).forEach(([, handler]) => handler({ target, relatedTarget, resting, buttons, pointerType: 'mouse' }));
     const press = (type: string, target: unknown, relatedTarget: unknown = null) => send(type, target, relatedTarget, undefined, 1);
-    return { scenes, classes, press, send, view };
+    return { scenes, classes, press, send, view, gap };
 }
 
 it('enters Chronologue without restyling the wheel before the manager measures it', () => {
@@ -119,6 +121,24 @@ describe('a mouse press that moves a pixel or two', () => {
         });
     });
     afterEach(() => { subplotDrag = false; outerPress = false; vi.unstubAllGlobals(); });
+
+    it.each(['narrative', 'progress'] as const)('cancels a gap leave when a press returns to its %s scene', mode => {
+        vi.useFakeTimers();
+        try {
+            const { scenes, classes, press, send, gap } = timeline(mode);
+            send('pointerover', scenes[0]);
+            calls.length = 0;
+            press('pointerdown', scenes[0]);
+            press('pointerout', scenes[0], gap);
+            vi.advanceTimersByTime(35);
+            press('pointerover', scenes[0], gap);
+            vi.advanceTimersByTime(100);
+            expect(calls).toEqual([]);
+            expect(classes.has('scene-hover')).toBe(true);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
 
     it.each([
         ['narrative', 'outer'], ['narrative', 'subplot'], ['progress', 'subplot'],

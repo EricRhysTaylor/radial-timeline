@@ -80,7 +80,10 @@ export function setupMainPlotMode(view: RadialTimelineView, svg: SVGSVGElement):
     view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointerover', (e: PointerEvent) => {
         // A finger has no hover to go stale: each tap shows what it lands on.
         if (isTouch(e)) suspendHoverUntilPointerMove = false;
-        if (currentGroup?.contains(e.target as Element) && pressMayClick(svg, e)) return;
+        if (currentGroup?.contains(e.target as Element) && pressMayClick(svg, e)) {
+            hoverLeave.cancel();
+            return;
+        }
         if (suppressDragHover() || suspendHoverUntilPointerMove) return;
 
         const g = (e.target as Element).closest('.rt-scene-group[data-item-type="Scene"]');

@@ -133,7 +133,10 @@ export function setupAllScenesDelegatedHover(view: RadialTimelineView, container
         // A finger has no hover to go stale: each tap shows what it lands on.
         if (isTouch(e)) suspendHoverUntilPointerMove = false;
         if (suspendHoverUntilPointerMove) return;
-        if (currentGroup && pressMayClick(svg, e) && sceneGroupFor(svg, e.target as Element) === currentGroup) return;
+        if (currentGroup && pressMayClick(svg, e) && sceneGroupFor(svg, e.target as Element) === currentGroup) {
+            hoverLeave.cancel();
+            return;
+        }
 
         if (isDragInteractionActive() || isSubplotDragActive()) {
             if (currentGroup) {

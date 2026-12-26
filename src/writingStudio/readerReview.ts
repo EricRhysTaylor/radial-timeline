@@ -219,17 +219,22 @@ export async function followDialog(app: App, marks: ReviewMark[], mark: ReviewMa
         try {
             await check(guard);
             if (!el.isConnected) return;
-            await record(request.prompt, true);
-            await check(guard);
-            if (!el.isConnected) return;
+            // Revoked readers can still have historical answers with an unchanged revision.
             const latest = await service.list();
-            const current = latest.questions.find(entry => entry.id === q.id)?.replies.find(r => r.id === reply.id);
-            if (!current || latest.project_id !== data.project_id || current.revision !== request.revision) {
-                throw new Error(label('readerUnavailable'));
-            }
+            const question = latest.questions.find(entry => entry.id === q.id);
+            const current = question?.replies.find(r => r.id === reply.id);
+            if (!question || !current || latest.project_id !== data.project_id || current.handle !== reply.handle ||
+                current.revision !== request.revision || questionOwner(latest.project_id, question, marks)?.mark !== mark ||
+                current.prompt !== reply.prompt || question.replies.some(r => r.parent_id === current.id) ||
+                current.text !== reply.text || current.pasted !== reply.pasted) throw new Error(label('readerUnavailable'));
+            const verified = followRequest(latest.project_id, question, current, request.prompt);
+            if (!verified) throw new Error(label('readerUnavailable'));
             await check(guard);
             if (!el.isConnected) return;
-            await service.write(request);
+            await record(verified.prompt, true);
+            await check(guard);
+            if (!el.isConnected) return;
+            await service.write(verified);
             guard.refresh();
             try { await record(request.prompt, false); }
             catch { new Notice(label('readerLinkFailed')); return; }

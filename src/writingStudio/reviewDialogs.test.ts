@@ -260,6 +260,32 @@ describe('Studio feedback dialogs', () => {
         expect(bridge.importReaderFeedback.mock.calls[0][0].items).toMatchObject([{ answer: '@jane · Later' }]);
         expect(local[0].thread).toMatchObject([{ id, followUp: 'Where?', file: 'Old.md' }, { parent: id, file: 'New.md' }]);
     });
+    it.each(['revoked', 'different reader', 'waiting', 'answered', 'edited', 'new release'])(
+        'refuses a follow-up before saving or posting when the answer changes (%s)', async change => {
+            const { plugin, guard } = fixture();
+            const id = await replyKey('q', reply);
+            const local: ReviewMark = { ...owner, thread: [{ kind: 'reader', id, questionId: 'q', feedbackId: reply.id,
+                by: '@jane', text: reply.text, prompt: reply.prompt, quote: mark.quote, pasted: false, at: 1, file: 'Old.md' }] };
+            const service = readerService([reply]);
+            await followDialog(plugin.app, [local], local, id, service, guard);
+            const latest = structuredClone(await service.list());
+            const q = latest.questions[0];
+            if (change === 'revoked') q.recipients = [];
+            if (change === 'different reader') { q.recipients = ['liz']; q.replies[0].handle = 'liz'; }
+            if (change === 'waiting') q.replies[0].waiting = 'Already sent';
+            if (change === 'answered') q.replies.push({ ...reply, id: 'child', parent_id: reply.id });
+            if (change === 'edited') q.replies[0].text = 'Different answer';
+            if (change === 'new release') q.version++;
+            service.list.mockResolvedValue(latest);
+            const input = current().querySelector('textarea')!;
+            input.value = 'Where?';
+            (input as unknown as { oninput(): void }).oninput();
+            await press('readerSend');
+            expect(guard.record).not.toHaveBeenCalled();
+            expect(service.write).not.toHaveBeenCalled();
+            expect(input.disabled).toBe(false);
+            expect(input.value).toBe('Where?');
+        });
     it('persists a pending follow-up before posting and reconciles a lost response without posting twice', async () => {
         const { plugin, guard } = fixture();
         const id = await replyKey('q', reply);

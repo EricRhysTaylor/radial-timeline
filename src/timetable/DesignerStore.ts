@@ -2,7 +2,7 @@ import { normalizePath, stringifyYaml, type TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { type ManuscriptMarker, readMarker } from '../markers/model';
-import { captureDestination, markerDestination, prepareMarkerFolder } from '../markers/markerFolder';
+import { markerDestination, prepareMarkerFolder } from '../markers/markerFolder';
 import { booksForFile } from '../markers/sceneContext';
 import { getSagaBooks } from '../utils/books';
 import { generateSceneId, isOpaqueSceneId, readSceneId } from '../utils/sceneIds';
@@ -122,15 +122,18 @@ export class DesignerStore {
         return '---\n' + stringifyYaml({ [key('Class')]: kind, ID: id, [key('Synopsis')]: synopsis }).trimEnd() + '\n---\n\n';
     }
     create(book: string, kind: NoteClass, title: string, idea?: Idea, keep = false) {
-        const relative = kind === 'Marker' ? captureDestination(this.plugin, book).markerFolder ?? '' : '';
+        // Pin the preference now, but validate it inside the queue so errors reject the promise.
+        const relative = kind === 'Marker' ? this.plugin.settings.books.find(b => b.id === book)?.markerFolder ?? '' : '';
         return this.run(async () => {
             if (idea) requireCurrent((await this.load()).ideas.some(i => i.line === idea.line));
-            const folder = relative ? await prepareMarkerFolder(this.plugin, book, relative) : this.folder(book);
+            const folder = kind === 'Marker' ? markerDestination(this.plugin, book, relative, true) : this.folder(book);
             const path = this.unusedPath(this.noteBase(folder, title));
             this.checkPath(book, path);
             const id = generateSceneId(10);
             requireCurrent(!this.matches(id).length);
-            await this.vault.create(path, this.markdown(kind, id, idea?.text ?? title));
+            const markdown = this.markdown(kind, id, idea?.text ?? title);
+            if (relative) requireCurrent(await prepareMarkerFolder(this.plugin, book, relative) === folder);
+            await this.vault.create(path, markdown);
             if (idea && !keep) {
                 try {
                     await this.write(ideasFile, raw => { requireCurrent(raw !== null); return removeIdea(raw, idea); });
@@ -181,8 +184,8 @@ export class DesignerStore {
             if (item?.complete) return item.id;
             // The capture owns the destination, including on another device.
             // Records from before folder selection always belong to the book root.
-            const relative = marker.markerFolder ?? '';
-            const folder = await prepareMarkerFolder(this.plugin, book, relative);
+            const relative = marker.markerFolder === undefined ? '' : marker.markerFolder;
+            const folder = markerDestination(this.plugin, book, relative, true);
             const base = this.noteBase(folder, marker.note);
             if (!item) {
                 // Independent clients starting from the same legacy records must agree on identity.
@@ -216,7 +219,8 @@ export class DesignerStore {
             const existing = await this.read(pending.path);
             if (existing === null) {
                 requireCurrent(!this.matches(pending.id).length);
-                requireCurrent(markerDestination(this.plugin, book, relative) === folder && this.folder(book) === marker.bookFolder);
+                requireCurrent(this.folder(book) === marker.bookFolder);
+                requireCurrent(await prepareMarkerFolder(this.plugin, book, relative) === folder);
                 requireCurrent(!this.vault.getAllLoadedFiles().some(f => f.path.toLowerCase() === pending.path.toLowerCase()));
                 await this.vault.create(pending.path, pending.markdown);
             }

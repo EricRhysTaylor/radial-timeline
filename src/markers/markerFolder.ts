@@ -18,9 +18,14 @@ export function markerDestination(plugin: RadialTimelinePlugin, id: string, rela
     if (!book?.sourceFolder || typeof relative !== 'string') return unavailable();
     const root = normalizePath(book.sourceFolder);
     const path = relative ? root + '/' + relative : root;
-    const parts = path.split('/');
+    // Existing registered book names may contain punctuation that is legal on
+    // the author's device. Only the new relative preference has portable-name rules.
+    const parts = relative ? relative.split('/') : [];
     if (parts.some(p => !p || p.trim() !== p || p.startsWith('.') || p.endsWith('.') || /[\\:*?"<>|\r\n]/.test(p))
-        || parts[0].toLowerCase() === RT_SYSTEM_FOLDER.toLowerCase() || normalizePath(path) !== path
+        || /[\\\r\n]/.test(book.sourceFolder)
+        || root.split('/').some(part => !part || part === '.' || part === '..')
+        || (root.toLowerCase() === RT_SYSTEM_FOLDER.toLowerCase() && !!relative)
+        || normalizePath(path) !== path
         || !vault.getFolderByPath(root)) return unavailable();
     const owners = booksForFile(path + '/marker.md', books);
     if (owners.length !== 1 || owners[0].id !== id) return unavailable();

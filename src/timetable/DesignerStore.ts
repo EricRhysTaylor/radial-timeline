@@ -2,6 +2,7 @@ import { normalizePath, stringifyYaml, type TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { type ManuscriptMarker, readMarker } from '../markers/model';
+import { markerDestination, prepareMarkerFolder } from '../markers/markerFolder';
 import { booksForFile } from '../markers/sceneContext';
 import { getSagaBooks } from '../utils/books';
 import { generateSceneId, isOpaqueSceneId, readSceneId } from '../utils/sceneIds';
@@ -106,9 +107,9 @@ export class DesignerStore {
         const owners = booksForFile(path, this.plugin.settings.books);
         requireCurrent(owners.length === 1 && owners[0].id === bookId);
     }
-    private noteBase(book: string, title: string) {
+    private noteBase(folder: string, title: string) {
         const name = shortTitle(safeTitle(title)).replace(/^[. ]+|[. ]+$/g, '') || t('designer.marker');
-        return this.folder(book) + '/' + name;
+        return folder + '/' + name;
     }
     private unusedPath(base: string) {
         const existing = new Set(this.vault.getAllLoadedFiles().map(f => f.path.toLowerCase()));
@@ -116,22 +117,23 @@ export class DesignerStore {
         for (let i = 2; existing.has(path.toLowerCase()); i++) path = base + ' ' + i + '.md';
         return path;
     }
-    private path(book: string, title: string) {
-        const path = this.unusedPath(this.noteBase(book, title));
-        this.checkPath(book, path);
-        return path;
-    }
     private markdown(kind: NoteClass, id: string, synopsis: string) {
         const key = (name: string) => authorKeyFor(name, this.plugin.settings);
         return '---\n' + stringifyYaml({ [key('Class')]: kind, ID: id, [key('Synopsis')]: synopsis }).trimEnd() + '\n---\n\n';
     }
     create(book: string, kind: NoteClass, title: string, idea?: Idea, keep = false) {
+        // Pin the preference now, but validate it inside the queue so errors reject the promise.
+        const relative = kind === 'Marker' ? this.plugin.settings.books.find(b => b.id === book)?.markerFolder ?? '' : '';
         return this.run(async () => {
             if (idea) requireCurrent((await this.load()).ideas.some(i => i.line === idea.line));
-            const path = this.path(book, title);
+            const folder = kind === 'Marker' ? markerDestination(this.plugin, book, relative, true) : this.folder(book);
+            const path = this.unusedPath(this.noteBase(folder, title));
+            this.checkPath(book, path);
             const id = generateSceneId(10);
             requireCurrent(!this.matches(id).length);
-            await this.vault.create(path, this.markdown(kind, id, idea?.text ?? title));
+            const markdown = this.markdown(kind, id, idea?.text ?? title);
+            if (relative) requireCurrent(await prepareMarkerFolder(this.plugin, book, relative) === folder);
+            await this.vault.create(path, markdown);
             if (idea && !keep) {
                 try {
                     await this.write(ideasFile, raw => { requireCurrent(raw !== null); return removeIdea(raw, idea); });
@@ -180,6 +182,11 @@ export class DesignerStore {
             const raw = await this.read(continuityFile);
             let item = raw === null ? undefined : readContinuity(raw).adoptions.find(a => a.marker.id === marker.id);
             if (item?.complete) return item.id;
+            // The capture owns the destination, including on another device.
+            // Records from before folder selection always belong to the book root.
+            const relative = marker.markerFolder === undefined ? '' : marker.markerFolder;
+            const folder = markerDestination(this.plugin, book, relative, true);
+            const base = this.noteBase(folder, marker.note);
             if (!item) {
                 // Independent clients starting from the same legacy records must agree on identity.
                 // readMarker above verifies an 8- or 32-digit hexadecimal marker suffix.
@@ -187,7 +194,7 @@ export class DesignerStore {
                 const markdown = this.markdown('Marker', id, marker.note);
                 // The exact generated note can sync before its receipt or metadata cache.
                 // Never adopt an author edit or a different path based on ID alone.
-                const base = this.noteBase(book, marker.note);
+
                 const original = base + '.md';
                 const arrived = await this.read(original) === markdown;
                 requireCurrent(this.matches(id).every(f => arrived && f.path === original));
@@ -203,12 +210,18 @@ export class DesignerStore {
             const pending = item;
             requireCurrent(JSON.stringify(pending.marker) === JSON.stringify(marker));
             requireCurrent(pending.markdown === this.markdown('Marker', pending.id, marker.note));
-            requireCurrent(normalizePath(pending.path) === pending.path && pending.path.split('/').slice(0,-1).join('/') === this.folder(book));
+            // A reservation may include the collision suffix generated by unusedPath.
+            const suffix = pending.path.slice(base.length);
+            requireCurrent(pending.path.startsWith(base) && /^(?: (?:[2-9]|[1-9]\d+))?\.md$/.test(suffix));
+            requireCurrent(normalizePath(pending.path) === pending.path && pending.id === 'scn_' + marker.id.slice(4, 14));
             this.checkPath(book, pending.path);
             await verify();
             const existing = await this.read(pending.path);
             if (existing === null) {
                 requireCurrent(!this.matches(pending.id).length);
+                requireCurrent(this.folder(book) === marker.bookFolder);
+                requireCurrent(await prepareMarkerFolder(this.plugin, book, relative) === folder);
+                requireCurrent(!this.vault.getAllLoadedFiles().some(f => f.path.toLowerCase() === pending.path.toLowerCase()));
                 await this.vault.create(pending.path, pending.markdown);
             }
             requireCurrent(this.matches(pending.id).every(file => file.path === pending.path));

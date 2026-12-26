@@ -2,6 +2,7 @@ import { ButtonComponent, Notice, type App, type TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { capturePassage, locatePassage, type ManuscriptMarker, type PassageAnchor } from '../markers/model';
+import { captureDestination } from '../markers/markerFolder';
 import { booksForFile, describeError, proseBody } from '../markers/sceneContext';
 import { liveSceneSource } from '../sceneTime/SceneTimePopover';
 import { ErtModal } from '../ui/ErtModal';
@@ -69,12 +70,21 @@ export async function repairSetup(plugin: RadialTimelinePlugin, entry: Entry, no
         (note !== entry.source && !canMoveSetup(entry, note))) {
         throw new Error(msg('changed'));
     }
-    if (note !== entry.source) {
+    const changes: Pick<ManuscriptMarker, 'bookFolder' | 'sourceSceneId' | 'anchor' | 'markerFolder'> = {
+        bookFolder: book.sourceFolder, sourceSceneId: note.id, anchor,
+    };
+    if (note !== entry.source || marker.bookFolder !== book.sourceFolder) {
         const { data } = await plugin.designerStore.load();
         if (data.threads.find(thread => thread.key === entry.key)?.links.includes(note.id)) throw new Error(msg('changed'));
+        const reservation = data.adoptions.find(item => item.marker.id === marker.id);
+        // Do not invalidate an interrupted save or relocate an existing Markdown note.
+        if (reservation && !reservation.complete) throw new Error(msg('changed'));
+        if (!reservation && marker.bookFolder !== book.sourceFolder) {
+            changes.markerFolder = captureDestination(plugin, book.id).markerFolder;
+        }
     }
     if (anchor && !locatePassage(await readScene(plugin.app, note.file), anchor)) throw new Error(msg('ambiguousPassage'));
-    await plugin.markerStore.update(marker, { bookFolder: book.sourceFolder, sourceSceneId: note.id, anchor });
+    await plugin.markerStore.update(marker, changes);
 }
 
 class SetupDialog extends ErtModal {

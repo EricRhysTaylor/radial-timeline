@@ -270,7 +270,75 @@ export const en = {
                 loadModelsTooltip: 'Load models from the selected local server',
                 outsideCountryFilter: 'Outside your Developer country filter',
             },
+            modelTests: {
+                title: 'Model test results',
+                summary: 'Basic & advanced',
+                basic: 'Basic tasks',
+                advanced: 'Advanced analysis',
+                claude: {
+                    title: 'Claude 5.6 vs 5.5',
+                    model: 'Claude',
+                    faults: 'Issues found',
+                    elapsed: 'Time',
+                    seconds: '{{count}} s',
+                    cost: 'Cost',
+                    guide: 'Both 5.6 models found all three issues in each Inquiry run. Opus finished the test set faster than its predecessor. Sonnet took longer and cost more.',
+                    sample: 'The Tidewater Ledger. Each score is out of three, one per Inquiry run. Time and cost cover one set of seven tests. Sonnet 5.5 is retired.'
+                },
+                conflict: 'Date conflict',
+                tested: 'Tested',
+                cost: 'Test cost',
+                count: '{{count}} of {{total}}',
+                found: 'Found',
+                missed: 'Missed',
+                incomplete: 'Unfinished',
+                untested: 'Not tested',
+                summaries: {
+                    title: 'Summaries',
+                    guide: 'Start with Haiku. It kept all four story details at the lowest cost.',
+                    metric: 'Details kept',
+                    sample: 'Two scenes from The Tidewater Ledger. Costs include both summaries and synopses.'
+                },
+                links: {
+                    title: 'Pulse links',
+                    guide: 'For AI links, Luna found more exact passages. Haiku was faster.',
+                    metric: 'Direct links',
+                    sample: 'First click on 53 findings in Pride and Prejudice. Text search is free.'
+                },
+                runtime: {
+                    title: 'Runtime',
+                    guide: 'Luna cost the least. All three models included the timed shot.',
+                    metric: 'Estimates returned',
+                    sample: 'One novel scene, one audiobook scene and a screenplay with a 30-second shot.'
+                },
+                dates: {
+                    title: 'Date audit',
+                    guide: 'All three matched the expected dates. Luna cost the least.',
+                    metric: 'Correct',
+                    sample: 'Three scenes covering a wrong date, a missing date and a flashback.'
+                },
+                inquiry: {
+                    title: 'Inquiry',
+                    guide: 'Sol, Hydrogen and Opus 5.5 found all three issues. Sol cost the least of the three.',
+                    metric: 'Threads found',
+                    sample: 'The Tidewater Ledger · 12 scenes. Astra and Carbon ran only the first question. See Claude 5.6 vs 5.5 for the separate three-run test.'
+                },
+                pulse: {
+                    title: 'Pulse analysis',
+                    guide: 'All four flagged the skipped meeting. Only Opus 5.5 also flagged the forgotten brass key.',
+                    metric: 'Loose ends found',
+                    sample: 'Scene 6 of The Tidewater Ledger, read with the scenes on either side.'
+                },
+                gossamer: {
+                    title: 'Gossamer',
+                    guide: 'Sol cost the least. All six scored every beat.',
+                    metric: 'Beats scored',
+                    sample: 'One momentum analysis of The Tidewater Ledger.'
+                }
+            },
             localModels: {
+                studioImport: 'July 2026 · Qwen3-Next-80B-A3B-Instruct (MLX 4-bit) successfully imported a manuscript on our 64 GB Mac Studio M4 Max.',
+                writingComparison: 'Compare models on Lech Mazur’s creative writing leaderboard',
                 title: 'Recommended models',
                 desc: 'Models that fit your computer. Download one with Ollama or LM Studio, then choose it in Engine → Model.',
                 memoryName: "Your computer's memory",

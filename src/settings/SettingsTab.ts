@@ -71,6 +71,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             { name: t('ui.settingsTab.search.bookDetails'), tab: 'publishing', section: 'book-details' },
             { name: t('ui.settingsTab.search.bookPages'), tab: 'publishing', section: 'book-pages' },
             { name: t('ui.settingsTab.search.aiProvider'), tab: 'ai', section: 'ai' },
+            { name: t('settings.ai.modelTests.title'), tab: 'ai', section: 'ai' },
             { name: t('ui.settingsTab.search.advancedConfiguration'), tab: 'advanced', section: 'configuration' },
             { name: t('ui.settingsTab.search.authorProgress'), tab: 'social', section: 'social' },
             { name: t('ui.settingsTab.search.communitySharing'), tab: 'community', section: 'community' },

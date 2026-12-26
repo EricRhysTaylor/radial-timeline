@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "book": "The Tidewater Ledger",
-  "note": "Faults planted on purpose in the model onboarding test vault. The story was written for this vault and is unpublished, so a model cannot answer from memory. A planted fault counts as found when one Inquiry finding mentions any of its keywords (case-insensitive). Detection is a quality signal reported beside the pass/fail result, never a gate: models phrase findings differently. tests/model-onboarding-fixture.test.ts checks that each plant is still in the prose (plantText in the first plantedIn scene) and that an abandoned thread stays abandoned (no absentAfter term in any later scene).",
+  "note": "Faults planted on purpose in the model onboarding test vault. The story was written for this vault and is unpublished, so a model cannot answer from memory. Match only faults for the question asked. Check all required words in one finding and review its meaning before publishing. Detection is a quality signal reported beside the pass/fail result, never a gate: models phrase findings differently. tests/model-onboarding-fixture.test.ts checks that each plant is still in the prose (plantText in the first plantedIn scene) and that an abandoned thread stays abandoned (no absentAfter term in any later scene).",
   "faults": [
     {
       "id": "box-14-key",
@@ -53,7 +53,9 @@
         "scn_tw080008"
       ],
       "plantText": "the August night he drowned",
+      "requireAll": true,
       "keywords": [
+        "march",
         "august"
       ]
     }

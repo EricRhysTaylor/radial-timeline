@@ -7659,7 +7659,7 @@ export const en = {
             'aiSizeOne': 'One request · 1 note · about {{tokens}} input tokens',
             'aiSize': 'One request · {{count}} notes · about {{tokens}} input tokens',
             'aiCost': 'About {{amount}} USD. Your provider may charge more than this estimate.',
-            'aiLocal': 'Local model. No provider price.',
+            'aiLocal': 'Server: {{host}}.',
             'aiUnpriced': 'No estimate is available for this model. Your provider may still charge for this request.',
             'aiMinimal': 'Only these notes and passages will be shared with the editor. You can inspect the full prompt below.',
             'aiFull': 'This request includes the full prose of the selected scenes. Review it before sending.',

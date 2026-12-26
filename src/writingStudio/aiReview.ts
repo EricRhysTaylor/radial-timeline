@@ -1,5 +1,6 @@
 import { getFrontMatterInfo, Notice, parseYaml } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
+import { getLocalLlmSettings } from '../ai/localLlm/settings';
 import { getAIClient } from '../ai/runtime/aiClient';
 import { estimateCorpusCost, formatExactUsdCost } from '../ai/cost/estimateCorpusCost';
 import type { AIRunPreparedEstimate } from '../ai/types';
@@ -17,6 +18,8 @@ import type { StudioBook } from './studioModel';
 interface Guard {
     record(turns: { mark: ReviewMark; turn: Turn }[]): Promise<void>;
     current(): boolean;
+    sameBook(): boolean;
+    latestPass(): Promise<ReviewPass | undefined>;
     unchanged(): Promise<boolean>;
 }
 
@@ -38,8 +41,23 @@ async function readScenes(plugin: RadialTimelinePlugin, book: StudioBook, marks:
     return context;
 }
 
-function price(estimate: AIRunPreparedEstimate, count: number) {
-    if (estimate.provider === 'ollama') return label('aiLocal');
+export function matchesAiTarget(saved: ReviewMark | undefined, mark: ReviewMark, parent?: string): saved is ReviewMark {
+    if (!saved || saved.resolved || saved.id !== mark.id || saved.sceneId !== mark.sceneId ||
+        saved.quote !== mark.quote || saved.kind !== mark.kind || saved.note !== mark.note || saved.replacement !== mark.replacement) return false;
+    if (!parent) return true;
+    if (!saved.thread?.some(t => t.id === parent && t.kind === 'ai')) return false;
+    return JSON.stringify(aiBranch(saved, parent)) === JSON.stringify(aiBranch(mark, parent));
+}
+
+function price(estimate: AIRunPreparedEstimate, count: number, plugin: RadialTimelinePlugin) {
+    if (estimate.provider === 'ollama') {
+        // A custom OpenAI-compatible server may be remote and metered. Never display its credentials or path.
+        const ai = plugin.settings.aiSettings;
+        if (!ai) throw new Error(label('aiChanged'));
+        const host = new URL(getLocalLlmSettings(ai).baseUrl).host;
+        if (!host) throw new Error(label('aiChanged'));
+        return label('aiLocal', { host }) + ' ' + label('aiUnpriced');
+    }
     try {
         const output = Math.min(estimate.maxOutputTokens, count * 250 + (estimate.thinkingBudgetTokens ?? 0));
         // editorRequest bypasses provider reuse, including on follow-ups.
@@ -121,23 +139,26 @@ export function aiDialog(plugin: RadialTimelinePlugin, book: StudioBook, pass: R
             const config = () => {
                 const ai = plugin.settings.aiSettings;
                 const profile = ai?.featureProfiles?.[studioFeature];
-                return JSON.stringify([profile?.provider ?? ai?.provider, profile?.modelPolicy ?? ai?.modelPolicy]);
+                return JSON.stringify([profile?.provider ?? ai?.provider, profile?.modelPolicy ?? ai?.modelPolicy,
+                    ai?.localLlm?.backend, ai?.localLlm?.baseUrl, ai?.localLlm?.defaultModelId]);
             };
             const before = config();
-            const stale = () => !el.isConnected || !guard.current() || !plugin.settings.enableAiSceneAnalysis || before !== config();
+            const invalid = () => !el.isConnected || !guard.sameBook() || !plugin.settings.enableAiSceneAnalysis || before !== config();
+            const stale = () => invalid() || !guard.current();
             const request = editorRequest(chosen, question, context, parent);
             const plan = await client.prepareRunEstimate(request);
             if (!plan.ok) throw new Error(plan.result.error ?? label('aiOff'));
-            if (stale() || !await guard.unchanged()) throw new Error(label('aiChanged'));
+            if (stale() || !await guard.unchanged() || stale()) throw new Error(label('aiChanged'));
             const estimate = plan.estimate;
             if (estimate.tokenEstimateInput > estimate.effectiveInputCeiling || !estimate.tokenEstimateInput) throw new Error(label('aiLarge'));
             if (!request.userInput || !estimate.userPrompt.includes(request.userInput)) throw new Error(label('aiUnsafe'));
+            const cost = price(estimate, chosen.length, plugin);
             selection.hidden = true;
             modal.setTitle(label('aiPreview'));
             page.empty();
             const planInfo = dialogIntro(page, estimate.provider + ' · ' + estimate.model.id, '');
             planInfo.createDiv({ text: label(chosen.length === 1 ? 'aiSizeOne' : 'aiSize', { count: chosen.length, tokens: estimate.tokenEstimateInput }) });
-            planInfo.createDiv({ text: price(estimate, chosen.length) });
+            planInfo.createDiv({ text: cost });
             planInfo.createEl('p', { text: label(expanded ? 'aiFull' : 'aiMinimal') });
             const excerpts = page.createDiv({ cls: 'ert-review-preview ert-review-excerpts' });
             exchange(excerpts);
@@ -169,11 +190,12 @@ export function aiDialog(plugin: RadialTimelinePlugin, book: StudioBook, pass: R
                 let stopped = false;
                 let stopping: (() => void) | undefined;
                 const stop = () => { stopped = true; stopping?.(); modal.close(); };
-                const abort = () => stopped || stale();
+                // Once sent, unrelated review saves must not discard an already paid-for answer.
+                const abort = () => stopped || invalid();
                 const status = row.createSpan({ text: label('aiWorking') });
                 action(row, 'aiStop', stop);
                 const send = async () => {
-                    if (abort() || !await unchanged() || abort()) {
+                    if (stopped || stale() || !await unchanged() || stopped || stale()) {
                         throw new Error(label('aiChanged'));
                     }
                     const job = plugin.aiActivity.begin({ name: label('aiEditor'), features: [studioFeature], stop });
@@ -241,7 +263,10 @@ function showReplies(modal: ReviewDialog, plugin: RadialTimelinePlugin, book: St
         const items = selected();
         for (const { box } of choices) box.disabled = true;
         try {
-            if (!items.length || !guard.current() || !await guard.unchanged() || !el.isConnected) throw new Error(label('conflict'));
+            const latest = guard.sameBook() && await guard.latestPass();
+            if (!items.length || !latest || !el.isConnected || !guard.sameBook() ||
+                choices.some(({ box, mark }) => box.checked &&
+                    !matchesAiTarget(latest.marks.find(m => m.id === mark.id), mark, parent))) throw new Error(label('conflict'));
             const receipt = await bridge.importFeedback({ folder, reviewer, items });
             try {
                 if (!receipt?.key?.trim()) throw new Error(label('failed'));

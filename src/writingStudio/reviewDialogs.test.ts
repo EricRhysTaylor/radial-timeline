@@ -59,7 +59,8 @@ function fixture() {
         plugins: { plugins: { editorialist: { writingStudioV1: bridge } } },
         vault: { getFileByPath: () => ({}), read: async () => '---\nid: scn_1234abcd\n---\nA pause.' },
     } } as unknown as RadialTimelinePlugin;
-    const guard = { current: () => true, unchanged: vi.fn().mockResolvedValue(true), record: vi.fn(), refresh: vi.fn() };
+    const guard = { current: () => true, sameBook: () => true, latestPass: vi.fn().mockResolvedValue(pass),
+        unchanged: vi.fn().mockResolvedValue(true), record: vi.fn(), refresh: vi.fn() };
     const start = () => {
         aiDialog(plugin, book, pass, marks, 'Book', guard);
         expect(button('aiPreview').disabled).toBe(true);
@@ -79,7 +80,7 @@ describe('Studio feedback dialogs', () => {
     it.each([
         ['google', 'gemini-4-hydrogen', 'may charge more than this estimate'],
         ['google', 'unknown-custom-model', 'may still charge'],
-        ['ollama', 'local', 'Local model. No provider price.'],
+        ['ollama', 'local', 'may still charge'],
     ])('shows the cost disclosure before sending to %s / %s', async (provider, id, disclosure) => {
         const { start } = fixture();
         mocks.prepareRunEstimate.mockImplementationOnce(({ userInput }) => ({ ok: true, estimate: {
@@ -90,6 +91,21 @@ describe('Studio feedback dialogs', () => {
         await press('aiPreview');
         expect(current().all().some(el => el.text?.includes(disclosure))).toBe(true);
         expect(button('aiSend').disabled).toBe(false);
+        expect(mocks.run).not.toHaveBeenCalled();
+    });
+
+    it('names only the custom server host and blocks a changed endpoint before Send', async () => {
+        const { settings, start } = fixture();
+        const localLlm = { backend: 'openai-compatible', baseUrl: 'https://models.example.test:8443/private/v1', defaultModelId: 'local' };
+        Object.assign(settings.aiSettings, { localLlm });
+        start();
+        await press('aiPreview');
+        const preview = current().all().map(el => el.text).join(' ');
+        expect(preview).toContain('models.example.test:8443');
+        expect(preview).toContain('may still charge');
+        expect(preview).not.toContain('/private/v1');
+        localLlm.baseUrl = 'https://other.example.test/v1';
+        await press('aiSend');
         expect(mocks.run).not.toHaveBeenCalled();
     });
 
@@ -137,6 +153,42 @@ describe('Studio feedback dialogs', () => {
         const { userInput } = mocks.prepareRunEstimate.mock.calls[0][0];
         expect(userInput).toContain('Opening words.');
         expect(userInput).not.toMatch(/Private title|Hidden note|scn_1234abcd/);
+    });
+    it.each([false, true])('keeps a pending answer across a Word draft save and rechecks the target (changed %s)', async changed => {
+        const { start, guard, bridge } = fixture();
+        start();
+        await press('aiPreview');
+        let finish!: () => void;
+        mocks.run.mockImplementation(() => new Promise(resolve => {
+            finish = () => resolve({ aiStatus: 'success', content: JSON.stringify({ replies: [{ id: 'N1', answer: 'A reply' }] }) });
+        }));
+        await press('aiSend');
+        const latest = structuredClone(pass);
+        Object.assign(latest.marks[1], { thread: [{ kind: 'word', draft: 'A different note' }] });
+        if (changed) latest.marks[0].note = 'New question';
+        guard.current = () => false;
+        guard.unchanged.mockResolvedValue(false);
+        guard.latestPass.mockResolvedValue(latest);
+        expect(mocks.run.mock.calls[0][0].shouldAbort()).toBe(false);
+        finish();
+        await tick();
+        select();
+        await press('aiImport');
+        expect(bridge.importFeedback).toHaveBeenCalledTimes(changed ? 0 : 1);
+        expect(guard.record).toHaveBeenCalledTimes(changed ? 0 : 1);
+        if (changed) expect(button('aiCopy').disabled).toBe(false);
+    });
+    it('still aborts a pending request on a book change', async () => {
+        const { start, guard, job } = fixture();
+        start();
+        await press('aiPreview');
+        mocks.run.mockImplementation(async () => {
+            guard.sameBook = () => false;
+            return { aiStatus: 'success', content: 'late' };
+        });
+        await press('aiSend');
+        expect(job.end).toHaveBeenCalledWith('stopped');
+        expect(guard.record).not.toHaveBeenCalled();
     });
     it('marks a pending job as stopping and rejects a late reply', async () => {
         const { job, start, bridge } = fixture();

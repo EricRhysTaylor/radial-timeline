@@ -16,7 +16,7 @@ import type RadialTimelinePlugin from '../main';
 import { threadDialog } from './threadDialog';
 import { threadOwner } from './threadModel';
 import { followDialog, readerDialog, readerService, type Guard } from './readerReview';
-import { aiDialog } from './aiReview';
+import { aiDialog, matchesAiTarget } from './aiReview';
 import { importWord, wordDialog } from './wordReview';
 
 interface ReviewHost {
@@ -611,18 +611,27 @@ export class StudioReview extends Component {
         const book = this.host.book();
         if (!book) throw new Error(label('missing'));
         const folder = this.host.folder();
-        const current = () => this.host.enabled() && this.host.folder() === folder &&
-            this.host.plugin.getActiveBook()?.id === this.store.id && this.store.pass === pass && !this.sending;
+        const store = this.store;
+        const sameBook = () => this.host.enabled() && this.host.folder() === folder &&
+            this.host.plugin.getActiveBook()?.id === store.id && this.store === store;
         aiDialog(this.host.plugin, book, pass, marks, folder, {
-            current, unchanged: () => this.store.unchanged(pass),
+            sameBook,
+            current: () => sameBook() && store.pass === pass && !this.sending,
+            unchanged: () => store.unchanged(pass),
+            latestPass: async () => {
+                await store.reloadIfChanged();
+                const active = store.pass;
+                if (!active || !await store.unchanged(active) || this.sending || !sameBook()) return;
+                return store.book?.passes.find(p => p.id === pass.id);
+            },
             record: async entries => {
-                if (this.sending) throw new Error(label('busy'));
-                await this.store.change((_, data) => {
+                if (!sameBook() || this.sending) throw new Error(label('busy'));
+                await store.change((_, data) => {
                     const all = data.passes.find(p => p.id === pass.id)?.marks;
                     if (!all) throw new Error(label('passGone'));
                     for (const { mark, turn } of entries) {
                         const owner = all.find(m => m.id === mark.id);
-                        if (!owner || owner.sceneId !== mark.sceneId) throw new Error(label('conflict'));
+                        if (!matchesAiTarget(owner, mark, parent)) throw new Error(label('conflict'));
                         const thread = owner.thread ??= [];
                         if (!thread.some(t => t.id === turn.id)) thread.push(turn);
                     }

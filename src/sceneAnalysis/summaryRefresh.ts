@@ -284,9 +284,14 @@ export async function persistSummaryForScene(
         hour12: true
     } as Intl.DateTimeFormatOptions);
 
-    await snapshotFrontmatterFields(plugin.app, [file], {
+    const protectedField = /^(?:summary|synopsis)(?: ?update)?$/i;
+    let saved: Record<string, unknown> = {};
+    const snapshotPath = await snapshotFrontmatterFields(plugin.app, [file], {
         operation: 'scene-summary-refresh',
-        fields: ['Summary', 'Synopsis', 'Summary Update', 'SummaryUpdate', 'summaryupdate', 'Synopsis Update', 'SynopsisUpdate', 'synopsisupdate'],
+        selectFields: fields => {
+            saved = Object.fromEntries(Object.entries(fields).filter(([name]) => protectedField.test(name)));
+            return saved;
+        },
         meta: {
             scope: 'scene-note',
             path: file.path
@@ -296,6 +301,13 @@ export async function persistSummaryForScene(
     await plugin.app.fileManager.processFrontMatter(file, (fm) => {
         assertSourcesCurrent?.();
         const frontmatter = fm as Record<string, unknown>;
+
+        for (const [name, value] of Object.entries(frontmatter)) {
+            if (protectedField.test(name) && (!snapshotPath || !Object.prototype.hasOwnProperty.call(saved, name)
+                || JSON.stringify(value) !== JSON.stringify(saved[name]))) {
+                throw new Error(t('ui.runPreview.snapshotFailed'));
+            }
+        }
 
         // Write canonical keys and clean up case-variant duplicates.
         if (summary !== undefined) {

@@ -21,7 +21,7 @@ import type {
     ModelInfo,
     ModelPolicy
 } from '../../ai/types';
-import { PinnedModelCannotRunError, selectModel } from '../../ai/router/selectModel';
+import { ModelUnavailableError, PinnedModelCannotRunError, selectModel } from '../../ai/router/selectModel';
 import { describeModelCannotRun, featureRequiredCapabilities } from '../../ai/runtime/featureCapabilities';
 import { buildDefaultAiSettings } from '../../ai/settings/aiSettings';
 import { validateAiSettings } from '../../ai/settings/validateAiSettings';
@@ -239,6 +239,14 @@ export function resolveInquiryEngine(
     } catch (error) {
         // The author's model can't run Inquiry: block, by name, rather than
         // run a different (usually costlier) model in its place.
+        if (error instanceof ModelUnavailableError) {
+            return {
+                provider, providerLabel, policySource, hasCredential: true,
+                modelId: error.alias, modelAlias: error.alias, modelLabel: error.alias,
+                contextWindow: 0, maxOutput: 0, selectionReason: error.message,
+                blocked: true, blockReason: error.message
+            };
+        }
         if (error instanceof PinnedModelCannotRunError) {
             return {
                 provider,

@@ -108,7 +108,8 @@ async function summaryScenePaths(
     vault: Vault,
     mode: ProcessingMode,
     weakThreshold?: number,
-    sizes?: number[]
+    sizes?: number[],
+    replacements?: string[]
 ): Promise<string[]> {
     try {
         const scope = resolveSummaryRefreshScope(plugin);
@@ -117,7 +118,12 @@ async function summaryScenePaths(
         const threshold = weakThreshold ?? plugin.settings.synopsisWeakThreshold ?? 75;
 
         const selected = allScenes.sort(compareScenesByOrder).filter(scene => selectedForSummary(scene, plugin, mode, threshold));
-        if (sizes) for (const scene of selected) sizes.push(scene.body.length);
+        for (const scene of selected) {
+            sizes?.push(scene.body.length);
+            if (scene.frontmatter.Summary || (plugin.settings.alsoUpdateSynopsis && scene.frontmatter.Synopsis)) {
+                replacements?.push(scene.file.path);
+            }
+        }
         return selected.map(scene => scene.file.path);
     } catch (error) {
         console.error('Error calculating synopsis count:', error);
@@ -149,7 +155,7 @@ export async function processSynopsisByManuscriptOrder(
     const modal = new SceneAnalysisProcessingModal(
         plugin.app,
         plugin,
-        (mode, weakThreshold, sizes) => summaryScenePaths(plugin, vault, mode, weakThreshold, sizes),
+        (mode, weakThreshold, sizes, replacements) => summaryScenePaths(plugin, vault, mode, weakThreshold, sizes, replacements),
         async (mode, weakThreshold, targetWords, isResuming) => {
             await runSynopsisBatch(plugin, vault, mode, modal, weakThreshold, targetWords, isResuming);
         },

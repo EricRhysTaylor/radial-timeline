@@ -796,6 +796,7 @@ export class OnboardingModal extends Modal {
     if (!this.model) return;
     const { contentEl } = this;
     contentEl.empty();
+    this.extractModel = null;
     // One split plan per source file (built once; edits persist across re-render).
     const scenes = flattenScenes(this.model);
     if (this.splitPlans.size === 0) {
@@ -845,7 +846,7 @@ export class OnboardingModal extends Modal {
       this.refreshSpendLabel();
       const stages = readPrice && this.previewEngine ? this.forecastTokens(total).stages : null;
       if (readPrice) {
-        const calls = stages ? (this.survey ? [stages.extraction] : [stages.survey, stages.extraction]) : [];
+        const calls = stages ? this.remainingReadCalls(stages) : [];
         readPrice.setText(stages ? t('ui.runPreview.extract') + ' ' + this.stagePrice(calls) : '');
       }
 
@@ -891,6 +892,7 @@ export class OnboardingModal extends Modal {
     const readPrice = this.aiAvailable && this.engine === 'cloud'
       ? actions.createSpan({ cls: 'ert-section-desc ert-onb-read-price' })
       : null;
+    this.refreshSplitQuote = updateTotal;
     updateTotal();
     new ButtonComponent(actions).setButtonText(t('common.cancel')).onClick(() => {
       activeSession = null; // explicit cancel discards the run
@@ -1111,6 +1113,7 @@ export class OnboardingModal extends Modal {
     const model = applySplitsToModel(this.model, this.splitPlans);
 
     this.extractModel = model;
+    this.forecastSceneCount = flattenScenes(model).length;
 
     // Structure-only path (no local model): everything is deterministic and
     // instant — no survey, no per-scene calls, no entity summaries.
@@ -1572,8 +1575,8 @@ export class OnboardingModal extends Modal {
    * has to move then, not on the next stage.
    */
   private refreshSpendLabel(): void {
-    if (!this.spendEl) return;
     this.refreshStagePreview();
+    if (!this.spendEl) return;
     const spend = this.buildSpendLabel();
     if (!spend) {
       this.spendEl.setText('');
@@ -1671,9 +1674,22 @@ export class OnboardingModal extends Modal {
     return [local.defaultModelId, t('ui.runPreview.localEffort')].join(' · ');
   }
 
+  private refreshSplitQuote?: () => void;
+
+  private syncCostModel(): void {
+    if (!this.aiAvailable || this.engine !== 'cloud') return;
+    const current = previewRun(this.plugin, 'Onboarding');
+    this.costModelId = current?.modelId ?? null;
+    this.costProvider = current?.provider ?? null;
+    this.modelLabel = current && !current.local ? current.name : '';
+  }
+
   private engineStillCurrent(): boolean {
     if (!this.aiAvailable || (this.previewEngine && this.previewEngine === this.engineIdentity())) return true;
     new Notice(t('ui.runPreview.changed'));
+    // Keep the author's staged edits and update the action prices in place.
+    if (this.previewStage === 2 && this.refreshSplitQuote) this.refreshSplitQuote();
+    else this.refreshSpendLabel();
     return false;
   }
 
@@ -1682,6 +1698,7 @@ export class OnboardingModal extends Modal {
     if (!el) return;
     el.empty();
     if (!this.aiAvailable || this.previewStage >= 4) return;
+    this.syncCostModel();
     this.previewEngine = this.engineIdentity();
     el.createDiv({ text: this.previewEngine ?? t('ui.runPreview.unavailable') });
     if (this.engine !== 'cloud' || !this.previewEngine || this.previewStage !== 3) return;
@@ -1691,9 +1708,22 @@ export class OnboardingModal extends Modal {
     }
   }
 
-  private forecastTokens(sceneCount: number): ReturnType<typeof forecastOnboardingTokens> {
+  private remainingReadCalls(stages: ReturnType<typeof forecastOnboardingTokens>['stages']): OnboardingStageTokens[] {
+    const calls = this.survey ? [] : [stages.survey];
+    const reuse = new Set(this.proposals.filter(row => row.frontmatter).map(row => row.sourceRef));
+    if (!this.model || !reuse.size) return [...calls, stages.extraction];
+    const pending = flattenScenes(applySplitsToModel(this.model, this.splitPlans))
+      .filter(scene => !reuse.has(scene.sourceRef));
+    if (pending.length) {
+      const chars = pending.reduce((sum, scene) => sum + scene.rawText.length, 0);
+      calls.push(this.forecastTokens(pending.length, chars).stages.extraction);
+    }
+    return calls;
+  }
+
+  private forecastTokens(sceneCount: number, manuscriptChars = this.manuscriptChars): ReturnType<typeof forecastOnboardingTokens> {
     const splitInputs = this.splitPlans.size ? { chars: 0, calls: 0 } : undefined;
-    if (splitInputs) {
+    if (splitInputs && !this.extractModel) {
       for (const plan of this.splitPlans.values()) {
         if (!this.canSuggestBreaks(plan)) continue;
         splitInputs.chars += buildOnboardingSplitPrompt({ paragraphs: plan.paragraphs, labels: plan.labels }).length;
@@ -1702,7 +1732,7 @@ export class OnboardingModal extends Modal {
     }
     return forecastOnboardingTokens({
       modelId: this.costModelId ?? undefined, splitInputs,
-      manuscriptChars: this.manuscriptChars, chapterCount: this.chapterCount, sceneCount,
+      manuscriptChars, chapterCount: this.chapterCount, sceneCount,
       promptChars: this.measureStagePromptChars(), entityCount: this.estimateEntityCount(),
       generateSummaries: this.generateSummaries
     });
@@ -1715,12 +1745,8 @@ export class OnboardingModal extends Modal {
 
   private renderStageHeader(stage: number, title: string, subtitle?: string): void {
     const total = 4;
-    if (this.aiAvailable && this.engine === 'cloud') {
-      const current = previewRun(this.plugin, 'Onboarding');
-      this.costModelId = current?.modelId ?? null;
-      this.costProvider = current?.provider ?? null;
-      if (!current || current.local) this.modelLabel = '';
-    }
+    this.refreshSplitQuote = undefined;
+    this.syncCostModel();
 
     // The model appears once, alongside the stage estimate until completion.
     const topbar = createModalBar(this.contentEl, 'ert-onb-topbar');

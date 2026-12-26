@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { migrateSceneFrontmatterIds } from '../migrations/sceneIds';
 import { confirmWithErtModal } from '../modals/ErtConfirmModal';
 import { TFile } from 'obsidian';
 import { FakeElement, FakeWindow } from '../../tests/mocks/fakeDom';
@@ -80,6 +81,7 @@ class Node extends FakeElement {
     }
 }
 
+vi.mock('../migrations/sceneIds', () => ({ migrateSceneFrontmatterIds: vi.fn(async () => 0) }));
 vi.mock('../modals/ErtConfirmModal', () => ({ confirmWithErtModal: vi.fn() }));
 
 const pane = { width: 1200, height: 800 };
@@ -287,7 +289,10 @@ it('keeps the scenes a run sent, and reads them again when it ends', async () =>
 });
 
 it('never starts a single paid run when the price preview is cancelled', async () => {
-    const { view } = await openInquiry();
+    const { view, readNote, changeNote } = await openInquiry();
+    readNote.mockImplementation(() => ({ frontmatter: { Class: 'Scene', ID: '', Words: 1200, Summary: 'Penelope waits.' } }));
+    changeNote();
+    vi.mocked(migrateSceneFrontmatterIds).mockClear();
     const runWithTrace = vi.fn();
     Object.assign(view, {
         isInquiryReadOnly: () => false, isInquiryRunDisabled: () => false,
@@ -296,6 +301,7 @@ it('never starts a single paid run when the price preview is cancelled', async (
     vi.mocked(confirmWithErtModal).mockResolvedValueOnce(false);
     await view.runInquiry(view.getPromptOptions('setup')[0], { bypassTokenGuard: true });
     expect(confirmWithErtModal).toHaveBeenCalledOnce();
+    expect(migrateSceneFrontmatterIds).not.toHaveBeenCalled();
     expect(runWithTrace).not.toHaveBeenCalled();
 });
 

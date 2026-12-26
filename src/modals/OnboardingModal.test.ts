@@ -46,6 +46,7 @@ type PrepareHarness = {
   useAi: boolean;
   aiAvailable: boolean;
   engineIdentity(): string;
+  engineStillCurrent(): boolean;
   plugin: { settings: object };
   book: { title: string; sourceFolder: string } | null;
   selectSourceFolder(folder: string): Promise<void>;
@@ -53,6 +54,8 @@ type PrepareHarness = {
   showSplitCheckpoint(): void;
   showPreflight(): Promise<void>;
   runExtraction(): Promise<void>;
+  forecastSceneCount: number | null;
+  remainingReadCalls(stages: object): unknown[];
   showExistingBook(folder: string, registered: object | null, sceneCount: number): void;
   renderBusy(): void;
   renderStageHeader(): void;
@@ -111,6 +114,25 @@ describe('onboarding AI opt-in', () => {
     expect(runExtraction).toHaveBeenCalledOnce();
     expect(runSplitProposal).toHaveBeenCalledOnce();
   });
+  it('refreshes the quote on a model switch and allows the next click', () => {
+    const harness = modal();
+    const refreshSplitQuote = vi.fn(() => Object.assign(harness, { previewEngine: 'New' }));
+    Object.assign(harness, { previewStage: 2, aiAvailable: true, previewEngine: 'Old',
+      engineIdentity: () => 'New', refreshSplitQuote });
+    expect(harness.engineStillCurrent()).toBe(false);
+    expect(refreshSplitQuote).toHaveBeenCalledOnce();
+    expect(harness.engineStillCurrent()).toBe(true);
+  });
+  it('quotes only unfinished scenes after an interrupted read', () => {
+    const harness = modal();
+    const forecastTokens = vi.fn(() => ({ stages: { extraction: 'remaining read' } }));
+    Object.assign(harness, {
+      model: { chapters: [{ scenes: [{ sourceRef: 'one', rawText: 'Morning.' }, { sourceRef: 'two', rawText: 'Night.' }] }] },
+      survey: {}, proposals: [{ sourceRef: 'one', frontmatter: { Class: 'Scene' } }, { sourceRef: 'two' }], forecastTokens
+    });
+    expect(harness.remainingReadCalls({})).toEqual(['remaining read']);
+    expect(forecastTokens).toHaveBeenCalledWith(1, 6);
+  });
   it('keeps a stopped survey resumable without starting extraction', async () => {
     const harness = modal();
     const extractScenes = vi.fn();
@@ -122,10 +144,11 @@ describe('onboarding AI opt-in', () => {
     const activity = new AiActivity();
     Object.assign(harness, {
       plugin: { settings: {}, aiActivity: activity }, previewEngine: harness.engineIdentity(),
-      model: { chapters: [{ scenes: [{ rawText: 'A scene.' }] }] }, aiAvailable: true,
+      model: { chapters: [{ scenes: [{ rawText: 'A scene.' }, { rawText: 'A second.' }] }] }, aiAvailable: true,
       service: { survey, extractScenes }, persistSession, renderMessage: vi.fn()
     });
     await harness.runExtraction();
+    expect(harness.forecastSceneCount).toBe(2);
     expect(survey).toHaveBeenCalledOnce();
     expect(extractScenes).not.toHaveBeenCalled();
     expect(persistSession).toHaveBeenCalledWith('confirm');

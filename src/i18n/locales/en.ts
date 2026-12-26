@@ -2676,6 +2676,8 @@ export const en = {
             profiles: 'Summarize profiles',
             run: 'Ask',
             changed: 'The model or scope changed. Review the estimate again.',
+            replaces: 'Replaces existing text in {{scenes}}. A snapshot is saved in Recover before each replacement.',
+            snapshotFailed: 'Could not back up the old summary or synopsis. The note was left unchanged.',
             synopsis: 'Summary + Synopsis'
         },
         formatKey: {

@@ -5937,25 +5937,12 @@ export class InquiryView extends ItemView {
             this.handleEmptyCorpusRun();
             return { kind: 'not-run', reason: t('inquiry.interaction.corpusDisabled') };
         }
-        // Ensure scene files have canonical IDs before running.
-        // Migration only runs at startup, so scenes added later may lack IDs.
-        const scenesWithoutIds = manifest.entries.filter(entry => entry.class === 'scene' && !entry.sceneId);
-        if (scenesWithoutIds.length > 0) {
-            const migrated = await migrateSceneFrontmatterIds(this.plugin);
-            if (migrated > 0) {
-                // Rebuild manifest to pick up newly assigned IDs from the metadata cache.
-                manifest = this.buildCorpusManifest(question.id, {
-                    modelId: engineSelection.modelId,
-                    questionZone: question.zone
-                });
-            }
-        }
         // A normal run dedupes to one session per question+corpus (overwrites
         // in place). A force-rerun gets a unique key so it APPENDS a distinct
         // history entry instead of purging the prior run; `baseKey` (stored on
         // the session) still groups all runs of this question together.
         const canonicalKey = this.sessionStore.buildKey(baseKey, manifest.fingerprint);
-        const key = options?.forceRerun
+        let key = options?.forceRerun
             ? `${canonicalKey}::rerun-${Date.now()}`
             : canonicalKey;
         let cacheStatus: 'fresh' | 'stale' | 'missing' = 'missing';
@@ -6029,6 +6016,44 @@ export class InquiryView extends ItemView {
                 || this.resolveQuestionRunIdentity(question, current.modelId, options?.promptOverride).manifest.fingerprint !== manifest.fingerprint) {
                 this.notifyInteraction(t('ui.runPreview.changed'));
                 return { kind: 'not-run', reason: t('ui.runPreview.changed') };
+            }
+        }
+
+        // A cancelled request and a cache hit must never rewrite scene notes.
+        if (manifest.entries.some(entry => entry.class === 'scene' && !entry.sceneId)) {
+            const scope = this.getScopeKey();
+            const migrated = await migrateSceneFrontmatterIds(this.plugin);
+            if (migrated > 0) {
+                // Obsidian may deliver the metadata events after vault.process resolves.
+                const deadline = Date.now() + 2000;
+                const readIdentity = () => {
+                    this.invalidateRefreshCycleCaches();
+                    return this.resolveQuestionRunIdentity(question, engineSelection.modelId, options?.promptOverride);
+                };
+                let updated = readIdentity();
+                while (updated.manifest.entries.some(entry => entry.class === 'scene' && !entry.sceneId)
+                    && Date.now() < deadline && this.containerEl.isConnected) {
+                    await sleep(50);
+                    updated = readIdentity();
+                }
+                const current = this.resolveEngineSelectionForRun();
+                const unchanged = updated.manifest.entries.length === manifest.entries.length
+                    && updated.manifest.entries.every((entry, index) => {
+                        const before = manifest.entries[index];
+                        return entry.path === before.path && entry.mode === before.mode
+                            && entry.isTarget === before.isTarget && entry.class === before.class
+                            && (before.class === 'scene' && !before.sceneId ? !!entry.sceneId
+                                : entry.sceneId === before.sceneId && entry.mtime === before.mtime);
+                    });
+                if (!unchanged || this.state.isRunning || this.isInquiryRunDisabled() || this.isInquiryReadOnly()
+                    || !this.containerEl.isConnected || scope !== this.getScopeKey() || updated.baseKey !== baseKey
+                    || current.provider !== engineSelection.provider || current.modelId !== engineSelection.modelId) {
+                    this.notifyInteraction(t('ui.runPreview.changed'));
+                    return { kind: 'not-run', reason: t('ui.runPreview.changed') };
+                }
+                manifest = updated.manifest;
+                key = this.sessionStore.buildKey(baseKey, manifest.fingerprint);
+                if (options?.forceRerun) key += `::rerun-${Date.now()}`;
             }
         }
 

@@ -125,7 +125,7 @@ class ConfirmationModal extends Modal {
 export class SceneAnalysisProcessingModal extends Modal {
     private readonly plugin: RadialTimelinePlugin;
     private readonly onConfirm: ProcessingRun;
-    private readonly getSceneCount: (mode: ProcessingMode, weakThreshold?: number, sizes?: number[]) => Promise<number | string[]>;
+    private readonly getSceneCount: (mode: ProcessingMode, weakThreshold?: number, sizes?: number[], replacements?: string[]) => Promise<number | string[]>;
     /** A run started from the mode choice: Resume reruns it in this window with the same choice. */
     private readonly resumable: boolean;
     private readonly subplotName?: string; // Optional subplot name for resume (subplot processing only)
@@ -209,7 +209,7 @@ export class SceneAnalysisProcessingModal extends Modal {
     constructor(
         app: App,
         plugin: RadialTimelinePlugin,
-        getSceneCount: (mode: ProcessingMode, weakThreshold?: number, sizes?: number[]) => Promise<number | string[]>,
+        getSceneCount: (mode: ProcessingMode, weakThreshold?: number, sizes?: number[], replacements?: string[]) => Promise<number | string[]>,
         onConfirm: ProcessingRun,
         resumable: boolean = false,
         subplotName?: string,
@@ -783,9 +783,10 @@ export class SceneAnalysisProcessingModal extends Modal {
 
             try {
                 const sizes: number[] = [];
+                const replacements: string[] = [];
                 const scope = await this.getSceneCount(
                     this.selectedMode,
-                    this.taskType === 'synopsis' ? this.synopsisWeakThreshold : undefined, sizes
+                    this.taskType === 'synopsis' ? this.synopsisWeakThreshold : undefined, sizes, replacements
                 );
                 if (request !== revision) return;
                 displayed = scope;
@@ -805,6 +806,11 @@ export class SceneAnalysisProcessingModal extends Modal {
                     scopeText.createSpan({ text: '· ' + time, cls: 'ert-pulse-label' });
                     if (this.taskType === 'synopsis' && this.plugin.settings.alsoUpdateSynopsis) {
                         scopeText.createSpan({ text: '· ' + t('ui.runPreview.synopsis'), cls: 'ert-pulse-label' });
+                    }
+                    if (this.taskType === 'synopsis' && replacements.length) {
+                        countEl.createDiv({ cls: 'ert-section-desc', text: t('ui.runPreview.replaces', {
+                            scenes: tCount('scene', replacements.length)
+                        }) });
                     }
                     this.previewScope(forecast, sizes, sizes, picker ? { linker: picker.linker, total: countEl } : undefined);
                 }

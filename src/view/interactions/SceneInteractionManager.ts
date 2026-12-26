@@ -942,14 +942,17 @@ export class SceneInteractionManager {
                 this.prepareLensMember(member, !!slice, focus.has(i));
             }
             if (!slice) return;
+            // Keep the path itself current for hit testing, the companion
+            // editor outline, hover shade and the drag indicator.
+            this.placeSlice(member, slice.startAngle, slice.endAngle);
             if (!dense && !items[i].isScene) {
-                // Rotate the beat's hit path and its label together. The
-                // original transform is restored with the rest of the lens.
                 const degrees = (slice.startAngle - items[i].startAngle) * 180 / Math.PI;
-                setDisplayedCenter(member, (slice.startAngle + slice.endAngle) / 2);
-                this.setForLens(member, 'transform', `rotate(${degrees})`);
-            } else {
-                this.placeSlice(member, slice.startAngle, slice.endAngle);
+                for (const label of member.querySelectorAll('.rt-storybeat-title')) {
+                    // A separator already has its own translate and rotation.
+                    this.rememberForLens(label, 'transform');
+                    const original = this.lensAttributes.get(label)?.get('transform') ?? '';
+                    label.setAttribute('transform', `rotate(${degrees}) ${original}`.trim());
+                }
             }
         });
         const first = next.slices[0];
@@ -1056,7 +1059,8 @@ export class SceneInteractionManager {
             square.classList.remove('ert-number-in-lens');
         }
         for (const el of [member, square, this.foregroundTitle(member), this.sceneMark(member), member.querySelector('.rt-scene-path'),
-            member.querySelector('path[id^="textPath-"]'), member.querySelector('.rt-scene-title')]) {
+            member.querySelector('path[id^="textPath-"]'), member.querySelector('.rt-scene-title'),
+            ...member.querySelectorAll('.rt-storybeat-title')]) {
             if (!el) continue;
             this.lensAttributes.get(el)?.forEach((value, name) => {
                 if (value === null) el.removeAttribute(name);
@@ -1110,9 +1114,9 @@ export class SceneInteractionManager {
     }
 
     private showHoverOutline(group: Element): void {
+        this.removeHoverOutline();
         if (!tracesHoveredScene(this.view.currentMode) || group.getAttribute('data-item-type') !== 'Scene') return;
         this.shade?.draw(group, this.view.sceneDetails.pinned?.path, this.anchoredPaths);
-        this.removeHoverOutline();
         const groups = this.prepareOutline();
         if (!groups) return;
         const doc = this.svg.ownerDocument.win;

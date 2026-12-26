@@ -701,6 +701,17 @@ it("draws the hovered scene's edges on Narrative's character-lane band above the
     view.unload();
 });
 
+it('clears the scene outline when a displaced beat takes focus inside the same lens', () => {
+    const { view, manager, inLayer } = hoverOverBands('narrative', []);
+    const edges = inLayer[0].children.filter(edge => !edge.removed);
+    expect(edges.length).toBeGreaterThan(0);
+    // SAFE: isolate the outline transition without triggering the pointer timer.
+    const state = manager as unknown as { showHoverOutline(group: Element): void };
+    state.showHoverOutline({ getAttribute: () => 'Beat' } as unknown as Element);
+    expect(edges.every(edge => edge.removed)).toBe(true);
+    view.unload();
+});
+
 it('opens each shared Progress subplot independently within the hovered act', () => {
     const cell = (ring: number, act: number, path = 'shared.md') => ({
         getAttribute: (name: string) => ({ 'data-path': path, 'data-act': String(act), 'data-ring': String(ring) } as Record<string, string>)[name],

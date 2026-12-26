@@ -644,6 +644,12 @@ export function resolveSceneTime(scan: SceneTimeScan, decisions: Record<string, 
                 const from = clock;
                 // "At nine" is whichever nine o'clock comes next.
                 clock = reading.ambiguous ? Math.min(nextReading(from, reading.minutes), nextReading(from, reading.minutes + 720)) : nextReading(from, reading.minutes);
+                // Count only the added minutes on the continuous axis. Confirmed
+                // totals keep their original precision, even for seconds.
+                if (axis) {
+                    estimate += clock - from;
+                    resolved.estimated = estimate;
+                }
             }
             estimatedClock = true;
         } else if ((cue.kind === 'advance' || cue.kind === 'uncertain') && cue.suggestedMinutes !== null) {
@@ -651,12 +657,10 @@ export function resolveSceneTime(scan: SceneTimeScan, decisions: Record<string, 
             if (clock !== null) clock += cue.suggestedMinutes;
             estimatedClock = true;
         } else if (cue.kind === 'checkpoint' && cue.suggestedMinutes !== null) {
-            clock = startMinutes === null ? null : startMinutes + cue.suggestedMinutes;
+            // An unconfirmed earlier checkpoint cannot rewind a journey.
+            clock = startMinutes === null ? null : startMinutes + (axis ? estimate : cue.suggestedMinutes);
             estimatedClock = true;
         } else estimatedClock = true;
-        // A suggested wall reading moves the provisional clock even before confirmation.
-        // Count its elapsed time on the continuous axis, independent of the local date.
-        if (axis && clock !== null) resolved.estimated = estimate = clock - axis.start;
         resolved.clockMinutes = clock === null ? null : local(clock);
         resolved.clockMoves = clock !== null && clock !== before;
         resolved.clockEstimated = estimatedClock || cueConflict;

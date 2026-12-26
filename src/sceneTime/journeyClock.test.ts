@@ -83,6 +83,22 @@ describe('changing place in the middle of a scene', () => {
         expect(storyTimeSpan(scene)).toBe('9p → ~Wed 7a');
         expect(scene.elapsed).toBe(0);
     });
+    it('does not rewind confirmed time for an earlier unconfirmed checkpoint', () => {
+        const scan = scanSceneTime('Five hours later they arrived.\nOne hour had passed since departure.');
+        const scene = resolveSceneTime(scan, { [scan.cues[0].key]: { action: 'add', minutes: 300 } }, start, '4 hours', { origin, changes: [london(1)] });
+        expect(scan.cues[1].kind).toBe('checkpoint');
+        expect(scene.cues.map(cue => cue.estimated)).toEqual([300, 300]);
+        expect(scene.estimated).toBe(scene.elapsed);
+        expect(scene.clock.endLabel).toBe('Wed 8a');
+        expect(scene.duration).toMatchObject({ status: 'over', confirmed: true });
+    });
+    it('keeps an exact confirmed advance in seconds out of the estimated total label', () => {
+        const scan = scanSceneTime('Twenty seconds later they arrived.');
+        const scene = resolveSceneTime(scan, { [scan.cues[0].key]: { action: 'add', minutes: 1 / 3 } }, start, undefined, { origin, changes: [london(0)] });
+        expect(scene.estimated).toBe(scene.elapsed);
+        expect(scene.clock.endEstimated).toBe(false);
+        expect(sceneTimeBadge(sceneTimeLabel(start, undefined), scene).figure).toBe('Elapsed 20s');
+    });
     it('explains an unresolved earlier vague reading instead of claiming a backwards checkpoint', () => {
         const scan = scanSceneTime('Dawn.\nLanding.\nAt 7 am she called.');
         const scene = resolveSceneTime(scan, { [scan.cues[1].key]: { action: 'clock', minutes: 420 } }, start, undefined, { origin, changes: [london(1)] });

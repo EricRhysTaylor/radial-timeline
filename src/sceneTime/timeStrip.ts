@@ -73,7 +73,10 @@ export function createSceneEnd(parent: HTMLElement, end: SceneEnd, top?: number)
 export function createCarryClock(parent: HTMLElement, carry: Carry, top?: number): HTMLElement | null {
     if (!carry) return null;
     const clock = parent.createSpan({ cls: 'ert-time-carry', text: carry.label });
-    if (carry.setting && parent.hasClass('ert-studio__time-strip')) clock.createEl('small', { text: carry.setting });
+    if (carry.setting && parent.hasClass('ert-studio__time-strip')) {
+        clock.addClass('has-setting-time');
+        clock.createEl('small', { text: carry.setting });
+    }
     clock.toggleClass('is-estimated', carry.estimated);
     if (top !== undefined) clock.style.setProperty('--ert-time-at', `${top}px`); // SAFE: measured paragraph position in a reading surface.
     return clock;
@@ -254,7 +257,9 @@ export function drawRenderedStrip(strip: HTMLElement, options: {
             const key = createTimeKey(strip.ownerDocument, item.cue, anchor => options.open(item.cue, anchor), lane);
             key.style.setProperty('--ert-time-at', `${item.top}px`); // SAFE: measured position of the phrase's words.
             if (item.cue.settingLabel && keyClock(item.cue) && strip.hasClass('ert-studio__time-strip')) {
-                key.querySelector('.ert-time-clock')?.createEl('small', { text: item.cue.settingLabel });
+                const clock = key.querySelector('.ert-time-clock');
+                clock?.addClass('has-setting-time');
+                clock?.createEl('small', { text: item.cue.settingLabel });
             }
             strip.appendChild(key);
             carry = carryAfter(carry, item.cue);

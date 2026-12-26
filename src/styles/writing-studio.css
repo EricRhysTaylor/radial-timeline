@@ -899,7 +899,7 @@
   color: var(--text-muted);
   font-size: var(--font-smallest);
 }
-.ert-studio__time-strip :is(.ert-time-clock, .ert-time-carry):has(small) {
+.ert-studio__time-strip :is(.ert-time-clock, .ert-time-carry).has-setting-time {
   line-height: calc(var(--ert-time-row-h) / 2);
 }
 

@@ -41,6 +41,31 @@ export function selectBuildTargets(dests, exists) {
 	return { write, skipped };
 }
 
+/**
+ * A development build writes vault plugin folders only from `main`.
+ *
+ * On 2026-12-06 a build of a feature branch put unmerged code into the Author
+ * vault, with a `.hotreload` marker, so the open vault loaded it. `build-only`
+ * and the pre-push build gate did the same from every branch and worktree.
+ * From any other branch, a detached HEAD, or a folder git cannot read, only
+ * the destinations outside a vault (./release, ./build) are written.
+ *
+ * @param {Array<{ path: string, name: string }>} dests
+ * @param {string | null} branch the checked-out branch, or null when unknown
+ * @returns {{ write: Array<{ path: string, name: string }>, held: Array<{ path: string, name: string }> }}
+ */
+export function holdVaultsOffMain(dests, branch) {
+	if (branch === 'main') return { write: dests, held: [] };
+	const inVault = dest => dest.path.includes('/.obsidian/plugins/');
+	return { write: dests.filter(dest => !inVault(dest)), held: dests.filter(inVault) };
+}
+
+/** One console line for the vaults a build off `main` left alone. */
+export function describeHeldVaults(held, branch) {
+	const where = branch ? `on ${branch}` : 'not on a branch git can name';
+	return `This build is ${where}, not main: ${held.length} vault plugin folder${held.length === 1 ? ' was' : 's were'} left alone. Vaults take builds from main only.`;
+}
+
 /** One console line per skipped vault. */
 export function describeSkippedTarget({ dest, reason }) {
 	return reason === 'no_vault'

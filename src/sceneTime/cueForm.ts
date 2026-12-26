@@ -77,7 +77,7 @@ export function renderCueForm(parent: HTMLElement, service: SceneTimeService, fi
 
     // A phrase that points back in time ("three weeks ago") is usually a memory: Exclude is the main button.
     const pointsBack = cue.kind === 'backward' && !cue.decision;
-    let action: Exclude<TimeDecision['action'], 'exclude'> = cue.decision?.action === 'checkpoint' || cue.decision?.action === 'clock' || cue.decision?.action === 'add'
+    let action: Exclude<TimeDecision['action'], 'exclude' | 'zone'> = cue.decision?.action === 'checkpoint' || cue.decision?.action === 'clock' || cue.decision?.action === 'add'
         ? cue.decision.action : cue.kind === 'checkpoint' ? 'checkpoint' : cue.kind === 'clock' ? 'clock' : 'add';
     const minutes = cue.decision?.minutes ?? cue.suggestedMinutes;
     // A clock reading is typed as a time of day ("at nine" after an afternoon is 9p); a duration as an amount.

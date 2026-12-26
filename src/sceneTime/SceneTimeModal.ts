@@ -61,7 +61,7 @@ export class SceneTimeModal extends ErtModal {
                 ? t('sceneTime.modal.overDuration', { over: elapsedLabel(-remaining), duration: elapsedLabel(planned / 60000) })
                 : t('sceneTime.modal.remainingDuration', { duration: elapsedLabel(planned / 60000), remaining: elapsedLabel(remaining) }) });
         }
-        if (snapshot.conflict) summary.createDiv({ cls: 'ert-time-over', text: t('sceneTime.modal.conflict') });
+        if (snapshot.conflict) summary.createDiv({ cls: 'ert-time-over', text: snapshot.journey?.issue ?? t('sceneTime.modal.conflict') });
         const help = summary.createEl('details', { cls: 'ert-time-help' });
         help.createEl('summary', { text: t('sceneTime.modal.howCountedSummary') });
         help.createEl('p', { text: t('sceneTime.modal.howCountedBody') });

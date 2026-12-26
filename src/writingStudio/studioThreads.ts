@@ -21,8 +21,24 @@ export function studioThreads(plugin: RadialTimelinePlugin) {
         return plugin.app.workspace.getLeavesOfType(WRITING_STUDIO_VIEW_TYPE)
             .map(leaf => leaf.view).filter((v): v is WritingStudioView => v instanceof WritingStudioView);
     }
+    // Multiple response windows and imports can target the same book, even
+    // when no Studio view owns its store. Read the next draft only after the
+    // previous write settles. A failed write still rejects its own caller.
+    const updates = new Map<string, Promise<number>>();
     async function update(folder: string, change: (book: ReviewBook) => number) {
         const id = active(folder);
+        const run = () => applyUpdate(id, folder, change);
+        const previous = updates.get(id);
+        const next = previous ? previous.then(run, run) : run();
+        updates.set(id, next);
+        try {
+            return await next;
+        } finally {
+            if (updates.get(id) === next) updates.delete(id);
+        }
+    }
+    async function applyUpdate(id: string, folder: string, change: (book: ReviewBook) => number) {
+        if (active(folder) !== id) throw new Error(label('sameBook'));
         const reviews = () => views().flatMap(view => view.threadReview(id) ?? []);
         const deadline = Date.now() + 15000;
         while (reviews().some(review => review.threadBusy)) {

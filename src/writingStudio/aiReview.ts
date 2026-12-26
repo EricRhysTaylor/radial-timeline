@@ -42,8 +42,9 @@ function price(estimate: AIRunPreparedEstimate, count: number) {
     if (estimate.provider === 'ollama') return label('aiLocal');
     try {
         const output = Math.min(estimate.maxOutputTokens, count * 250 + (estimate.thinkingBudgetTokens ?? 0));
-        const cost = estimateCorpusCost(estimate.provider, estimate.model.id, estimate.tokenEstimateInput, output, 1);
-        const totalCostUSD = cost.effectiveCostUSD ?? cost.freshCostUSD;
+        // editorRequest bypasses provider reuse, including on follow-ups.
+        const { freshCostUSD: totalCostUSD } = estimateCorpusCost(estimate.provider, estimate.model.id,
+            estimate.tokenEstimateInput, output, 1, { cacheReuseRatio: 0 });
         if (typeof totalCostUSD === 'number' && Number.isFinite(totalCostUSD)) return label('aiCost', { amount: formatExactUsdCost(totalCostUSD) });
     } catch { /* A custom model may have no published rate. */ }
     return label('aiUnpriced');

@@ -45,6 +45,15 @@ describe('Passage conversations', () => {
         expect(threadOwner(book, 'repeated')?.mark).toBe(owner);
         expect(validThread(owner.thread)).toBe(true);
     });
+    it('keeps independent identical comments separate when a later return is ambiguous', () => {
+        const book = fixture();
+        attachWord(book, [reply, { ...reply, key: 'another' }], prompt);
+        const owner = threadOwner(book, reply.key)!.mark;
+        const before = owner.thread!.length;
+        attachWord(book, [{ ...reply, batch: 'second', key: 'later' }], prompt);
+        expect(owner.thread).toHaveLength(before + 1);
+        expect(owner.thread!.at(-1)).toMatchObject({ key: 'later' });
+    });
     it('refuses guessed Word links across scenes, prompts, quotations or multiple passes', () => {
         const book = fixture();
         for (const bad of [{ sceneId: 'other' }, { quote: 'Wait.' }, { prompt: 'New' }]) {

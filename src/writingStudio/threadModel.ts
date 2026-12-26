@@ -100,8 +100,13 @@ export function attachWord(book: ReviewBook, rows: WordTurn[], prompt: (m: Revie
         // against its own batch, with a link back from the repeated comment.
         const repeated = thread.filter(t => t.kind === 'word' && t.by === row.by &&
             t.prompt === row.prompt && t.text === row.text && t.quote === mark.quote);
-        const prior = repeated.length === 1 ? repeated[0] : undefined;
-        if (prior?.kind === 'word' && prior.batch !== row.batch) {
+        // Drafts in later files fork a copy of the same comment. Only link
+        // a repeat if every copy descends from one matching original.
+        const ids = new Set(repeated.map(turn => turn.id));
+        const prior = repeated[repeated.length - 1];
+        if (prior?.kind === 'word' && repeated.every((turn, index) =>
+            turn.kind === 'word' && turn.batch !== row.batch &&
+            (index === 0 || (turn.parent !== undefined && ids.has(turn.parent))))) {
             (prior.relatedKeys ??= []).push(row.key);
             matched++;
             continue;

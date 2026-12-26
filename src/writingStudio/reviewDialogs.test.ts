@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeElement, FakeModal, notices, resetFakeDom } from '../../tests/mocks/fakeDom';
 import type RadialTimelinePlugin from '../main';
 import { aiDialog } from './aiReview';
+import { estimateUsageCost, formatExactUsdCost } from '../ai/cost/estimateCorpusCost';
 import { wordDialog } from './wordReview';
 import { replyKey, type Reply } from './readerNotes';
 import { followDialog, readerDialog } from './readerReview';
@@ -89,6 +90,23 @@ describe('Studio feedback dialogs', () => {
         await press('aiPreview');
         expect(current().all().some(el => el.text?.includes(disclosure))).toBe(true);
         expect(button('aiSend').disabled).toBe(false);
+        expect(mocks.run).not.toHaveBeenCalled();
+    });
+
+    it('previews the uncached input rate when Studio bypasses provider reuse', async () => {
+        const { start } = fixture();
+        const id = 'claude-opus-5-5';
+        const inputTokens = 20_000;
+        mocks.prepareRunEstimate.mockImplementationOnce(({ userInput }) => ({ ok: true, estimate: {
+            provider: 'anthropic', model: { id }, tokenEstimateInput: inputTokens, effectiveInputCeiling: 50_000,
+            maxOutputTokens: 4096, userPrompt: userInput,
+        } }));
+        start();
+        await press('aiPreview');
+        expect(mocks.prepareRunEstimate.mock.calls[0][0].bypassProviderReuse).toBe(true);
+        const price = estimateUsageCost('anthropic', id, { inputTokens, outputTokens: 250 });
+        const expected = label('aiCost', { amount: formatExactUsdCost(price!.totalCostUSD!) });
+        expect(current().all().map(el => el.text)).toContain(expected);
         expect(mocks.run).not.toHaveBeenCalled();
     });
 

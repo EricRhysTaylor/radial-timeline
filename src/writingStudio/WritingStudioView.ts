@@ -866,6 +866,11 @@ export class WritingStudioView extends ItemView {
 
     private updateWindow(): void {
         if (!this.book) return;
+        // Inline markers can enter or leave the flow above the reading point.
+        // Allow the browser to anchor first, then compensate only if it didn't.
+        const anchor = this.mode === 'time' && this.current > 0 ? this.rendered.get(this.current)?.section : undefined;
+        const before = anchor?.getBoundingClientRect().top;
+        const scrollTop = this.mainEl.scrollTop;
         for (const [index, entry] of this.rendered) {
             if (!this.inTimeWindow(index)) {
                 if (entry.revision !== undefined) clearPlaceChanges(entry.prose);
@@ -877,6 +882,10 @@ export class WritingStudioView extends ItemView {
             if (entry.revision === this.marginRevision) continue;
             const file = this.app.vault.getAbstractFileByPath(this.book.scenes[index]?.path ?? '');
             if (file instanceof TFile && entry.source !== null) this.drawTimeStrip(file, entry);
+        }
+        if (anchor?.isConnected && before !== undefined) {
+            const shift = anchor.getBoundingClientRect().top - before;
+            if (shift && this.mainEl.scrollTop === scrollTop) this.mainEl.scrollTop = scrollTop + shift;
         }
     }
 

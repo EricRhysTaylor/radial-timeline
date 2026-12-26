@@ -8,6 +8,7 @@
  * Place; never fabricate When/Duration; flag guesses for review).
  */
 
+import { sanitizeFileName } from './paths';
 import { clampActNumber } from '../utils/acts';
 import type { Stage } from '../utils/constants';
 import { getSynopsisContentProblem } from '../utils/synopsisContent';
@@ -186,7 +187,11 @@ export function parseSplitProposal(raw: string | null | undefined): ParseResult<
   return { ok: true, value: { starts, labels } };
 }
 
-/** Split a carried list cell ("Mara; Ines, Oduya") into trimmed, non-empty names. */
+function splitCharacters(value: string): string[] {
+  // Only a complete wikilink protects commas. A lone bracket is part of the name.
+  return value.split(/(\[\[[^[\]\n]+\]\])/g).flatMap((part, i) => i % 2 ? [part] : splitList(part));
+}
+
 function splitList(value: string | undefined): string[] {
   return (value ?? '') // SAFE: an absent source column yields no names, and the filter drops the empty split result
     .split(/[;,\n]/)
@@ -209,7 +214,8 @@ export function deterministicExtraction(source: {
     title: '',
     synopsis: (source.knownSynopsis ?? source.knownMetadata['Synopsis'] ?? '').trim(), // SAFE: a scene the source gave no synopsis keeps an empty one for the author
     subplot: splitList(source.knownMetadata['Subplot']).map(sanitizeName),
-    character: splitList(source.knownMetadata['Character']),
+    // Keep a carried wikilink intact even if the name contains a comma.
+    character: splitCharacters(source.knownMetadata['Character'] ?? ''),
     place: splitList(source.knownMetadata['Place']),
     when: null, // a mapped When arrives via carriedMetadata gap-fill
     duration: null,
@@ -287,7 +293,7 @@ export function buildSceneFrontmatter(
     Subplot: options.subplotVocabulary
       ? enforceSubplotVocabulary(extraction.subplot, options.subplotVocabulary)
       : authoredSubplots(extraction.subplot),
-    Character: dedupe(extraction.character.map(toWikiLink)).slice(0, MAX_CHARACTERS),
+    Character: characterLinks(extraction),
     Place: dedupe(extraction.place.map(toWikiLink)).slice(0, MAX_PLACES),
     Status: 'Complete',
     'Publish Stage': options.publishStage ?? 'Zero', // SAFE: newly imported scenes start at the Zero stage
@@ -301,9 +307,25 @@ export function buildSceneFrontmatter(
   return fm;
 }
 
+// Already linked names can come from a mapped Character column. Preserve the
+// exact path and display spelling. Never invent a new local bio for a path.
+function characterLinks(extraction: SceneExtraction): string[] {
+  return dedupe(extraction.character.map(value => {
+    const name = value.trim();
+    if (/^\[\[[^[\]\n]+\]\]$/.test(name)) return name;
+    const display = sanitizeName(name).replace(/[[\]|]/g, ' ').replace(/\s+/g, ' ').trim();
+    const target = sanitizeFileName(display);
+    if (!target) return '';
+    return target === display ? toWikiLink(target) : '[[' + target + '|' + display + ']]';
+  })).slice(0, MAX_CHARACTERS);
+}
+
 /** Bare character names needing a stub note (deduped, sanitized, capped to match what was written). */
 export function linkedCharacters(extraction: SceneExtraction): string[] {
-  return dedupe(extraction.character.map(sanitizeName)).slice(0, MAX_CHARACTERS);
+  return dedupe(characterLinks(extraction).flatMap(link => {
+    const target = /^\[\[([^\]|/#]+)(?:\|[^\]]+)?\]\]$/.exec(link)?.[1];
+    return target ? [target] : [];
+  }));
 }
 
 /** Bare place names needing a stub note (deduped, sanitized, capped to match what was written). */

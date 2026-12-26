@@ -69,6 +69,8 @@ import { resolveSpendLabel } from '../onboarding/spendLabel';
 import { captureSpendFields, applySpendFields } from '../onboarding/sessionSpend';
 import type { EntityKind } from '../utils/entityNotes';
 import type { BookProfile } from '../types/settings';
+import { ImportCast, possibleMatches } from '../cast/castReview';
+import { renderCastReview } from './CastAuditModal';
 import { t, tCount } from '../i18n';
 import { createModalBar } from '../ui/modalBar';
 
@@ -174,6 +176,7 @@ interface OnboardingSession {
   splitOutcomes: Map<string, 'split' | 'failed' | 'fallback'> | null;
   survey: SurveyResult | null;
   proposals: SceneProposal[];
+  cast: ImportCast;
   entityProposals: EntityProposal[];
   /**
    * Spend-forecast inputs. Persisted because they are derived at ingest and
@@ -203,6 +206,7 @@ export class OnboardingModal extends Modal {
   private model: ManuscriptModel | null = null;
   private survey: SurveyResult | null = null;
   private proposals: SceneProposal[] = [];
+  private cast = new ImportCast([]);
   private entityProposals: EntityProposal[] = [];
   /** Per-file split proposals, keyed by sourceRef; edited at Checkpoint 1. */
   private splitPlans: Map<string, ScenePlan> = new Map();
@@ -297,6 +301,7 @@ export class OnboardingModal extends Modal {
       splitOutcomes: this.splitOutcomes,
       survey: this.survey,
       proposals: this.proposals,
+      cast: this.cast,
       entityProposals: this.entityProposals,
     };
   }
@@ -322,6 +327,7 @@ export class OnboardingModal extends Modal {
     this.splitOutcomes = session.splitOutcomes;
     this.survey = session.survey;
     this.proposals = session.proposals;
+    this.cast = session.cast;
     this.entityProposals = session.entityProposals;
   }
 
@@ -433,6 +439,7 @@ export class OnboardingModal extends Modal {
     this.extractModel = null;
     this.survey = null;
     this.proposals = [];
+    this.cast = new ImportCast([]);
     this.entityProposals = [];
     this.useAi = false;
     this.aiAvailable = false;
@@ -1133,6 +1140,7 @@ export class OnboardingModal extends Modal {
       this.entityProposals = kinds.length > 0
         ? await this.service.enrichEntities(this.proposals, { kinds, generateSummaries: false })
         : [];
+      this.cast = new ImportCast(this.proposals);
       this.persistSession('review');
       this.showReviewCheckpoint();
       return;
@@ -1211,6 +1219,7 @@ export class OnboardingModal extends Modal {
     // at apply time — this stage stays about the narrative only.
     this.entityProposals = [];
 
+    this.cast = new ImportCast(this.proposals);
     this.persistSession('review');
     this.showReviewCheckpoint();
   }
@@ -1248,11 +1257,30 @@ export class OnboardingModal extends Modal {
     // Accordion: one detailed card open, the rest collapsed in a scroll view.
     // The first successful scene starts expanded; bodies build lazily on open.
     const list = contentEl.createDiv({ cls: 'ert-onb-list' });
+    const redraw: Array<() => void> = [];
+    const members = this.cast.members;
     let firstOpenTaken = false;
+    if (members.length > 1) {
+      const review = list.createEl('details', { cls: 'ert-cast-review' });
+      review.createEl('summary', { text: t('ui.castReview.title', { count: tCount('character', members.length) }) });
+      review.open = members.some(person => possibleMatches(person, members).length > 0);
+      firstOpenTaken = review.open;
+      renderCastReview(review, members, {
+        cast: this.cast,
+        changed: indices => {
+          for (const index of indices) redraw[index]();
+          this.refreshSpendLabel();
+          this.persistSession('review');
+        }
+      });
+    }
     this.proposals.forEach((proposal, i) => {
       const openByDefault = !firstOpenTaken && !!proposal.frontmatter;
       if (openByDefault) firstOpenTaken = true;
-      this.renderReviewScene(list, proposal, i + 1, openByDefault);
+      const card = list.createDiv({ cls: 'ert-onb-scene' });
+      const render = (open: boolean) => this.renderReviewScene(card, this.cast.resolve(proposal), i + 1, open);
+      render(openByDefault);
+      redraw.push(() => render(card.hasClass('is-open')));
     });
 
     const destName = this.book ? this.service.destinationFor(this.book) : '';
@@ -1329,13 +1357,13 @@ export class OnboardingModal extends Modal {
 
   /** One accordion row: headline metadata always visible, detail lazily built on open. */
   private renderReviewScene(
-    list: HTMLElement,
+    scene: HTMLElement,
     proposal: SceneProposal,
     displayIndex: number,
     openByDefault: boolean
   ): void {
     const fm = proposal.frontmatter;
-    const scene = list.createDiv({ cls: 'ert-onb-scene' });
+    scene.empty();
     if (!fm) scene.addClass('is-failed');
 
     const head = scene.createEl('button', { cls: 'ert-onb-scene__head', attr: { type: 'button' } });
@@ -1392,7 +1420,7 @@ export class OnboardingModal extends Modal {
     if (fm.When) this.fmScalar(grid, 'When', frontmatterValueToText(fm.When));
     if (fm.Duration) this.fmScalar(grid, 'Duration', frontmatterValueToText(fm.Duration));
     this.fmPills(grid, 'Subplot', asStringList(fm.Subplot), 'ert-onb-pill--subplot');
-    this.fmPills(grid, 'Character', asStringList(fm.Character).map(stripWikiLink), 'ert-onb-pill--char');
+    this.fmPills(grid, 'Character', asStringList(fm.Character).map(link => stripWikiLink(link).replace('|', ' → ')), 'ert-onb-pill--char');
     this.fmPills(grid, 'Place', asStringList(fm.Place).map(stripWikiLink), 'ert-onb-pill--place');
 
     const synopsis = frontmatterValueToText(fm.Synopsis).trim(); // SAFE: preview of extracted frontmatter — a scene with no Synopsis previews an empty one
@@ -1437,6 +1465,7 @@ export class OnboardingModal extends Modal {
   }
 
   private async applyProposals(): Promise<void> {
+    const proposals = this.proposals.map(scene => this.cast.resolve(scene));
     // Profiles were chosen at Review; build them now, just before writing.
     const kinds: EntityKind[] = [];
     if (this.createCharacters) kinds.push('character');
@@ -1460,7 +1489,7 @@ export class OnboardingModal extends Modal {
 
       const signal = this.abortController.signal;
       const batchStop: { stopped: BatchStop | null } = { stopped: null };
-      this.entityProposals = await this.withAiJob(job => this.service.enrichEntities(this.proposals, {
+      this.entityProposals = await this.withAiJob(job => this.service.enrichEntities(proposals, {
         activityJobId: job.id,
         kinds,
         generateSummaries: true,
@@ -1477,17 +1506,20 @@ export class OnboardingModal extends Modal {
       }
     } else {
       // No AI — just plan the scaffolds.
-      this.entityProposals = await this.service.enrichEntities(this.proposals, {
+      this.entityProposals = await this.service.enrichEntities(proposals, {
         kinds,
         generateSummaries: false,
       });
     }
 
     if (!this.book) return;
+    for (const entity of this.entityProposals) {
+      if (entity.kind === 'character') entity.aliases = this.cast.aliasesFor(entity.name);
+    }
     this.renderBusy(t('ui.onboardingModal.writingSceneNotes'));
     let report: MaterializeReport;
     try {
-      report = await this.service.materialize(this.book, this.proposals, this.entityProposals);
+      report = await this.service.materialize(this.book, proposals, this.entityProposals);
       this.importReport = report;
     } catch (error) {
       this.renderMessage(t('ui.onboardingModal.onboardingFailed'), error instanceof Error ? error.message : String(error), true);
@@ -1664,6 +1696,12 @@ export class OnboardingModal extends Modal {
   private estimateEntityCount(): number {
     if (!this.generateSummaries) return 0;
     if (!this.createCharacters && !this.createPlaces) return 0;
+    if (this.proposals.length) {
+      const ready = this.proposals.filter(scene => scene.frontmatter).map(scene => this.cast.resolve(scene));
+      const count = (names: string[]) => new Set(names.map(name => name.toLowerCase())).size;
+      return (this.createCharacters ? count(ready.flatMap(scene => scene.characters)) : 0)
+        + (this.createPlaces ? count(ready.flatMap(scene => scene.places)) : 0);
+    }
     const scenes = this.forecastSceneCount ?? Math.max(1, this.chapterCount);
     // Observed on the Odyssey runs: ~1.2 characters and ~1.5 places per scene
     // survive as distinct entities. Used only when the real list is not yet

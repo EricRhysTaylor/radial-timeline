@@ -175,6 +175,7 @@ export interface EntityProposal {
   name: string;
   /** Scenes this entity is linked from. */
   sceneCount: number;
+  aliases?: string[];
   /** Grounded appositive for the character header line ('' = leave placeholder). */
   role: string;
   /** Grounded prose written into the note's YAML `Summary` ('' = leave blank). */
@@ -1041,9 +1042,16 @@ export class OnboardingService {
             role: entity.role,
           })
         );
-        if (entity.summary && file instanceof TFile) {
+        // A pre-existing sibling bio can belong to another book. Never
+        // register its filename as an alias for the newly imported character.
+        const aliases = entity.kind === 'character' ? entity.aliases?.filter(name =>
+          !vault.getAbstractFileByPath(normalizePath(entityFolder + '/' + name + '.md'))
+        ) : undefined;
+        if ((entity.summary || aliases?.length) && file instanceof TFile) {
           await this.plugin.app.fileManager.processFrontMatter(file, (frontmatter) => {
-            (frontmatter as Record<string, unknown>).Summary = entity.summary;
+            const fields = frontmatter as Record<string, unknown>;
+            if (entity.summary) fields.Summary = entity.summary;
+            if (aliases?.length) fields.aliases = aliases;
           });
         }
         created += 1;

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import * as obsidian from 'obsidian';
 import type { TimelineItem } from '../../types';
 import { STAGES_FOR_GRID, STATUSES_FOR_GRID } from '../../utils/constants';
 import { computeGridData } from '../utils/GridData';
@@ -67,6 +68,17 @@ describe('renderCenterGrid', () => {
         expect(grid).toContain('<rect x="0" y="100" width="174" height="26"');
         expect(grid).toContain('>Runtime</text>');
         expect(grid).toContain('y="148" text-anchor="middle"');
+    });
+
+    it('reserves full width for the Japanese estimator label on a long book', () => {
+        const language = vi.spyOn(obsidian, 'getLanguage').mockReturnValue('ja');
+        try {
+            const grid = renderGrid([scene('1.md', 'Zero', 'Todo')], 0, 1000);
+            expect(grid).toContain('>ランタイム</text>');
+            expect(grid).toContain('y="148" text-anchor="middle"');
+        } finally {
+            language.mockRestore();
+        }
     });
 
     it('offers the Runtime Estimator when the book has no runtimes, instead of "No Data"', () => {

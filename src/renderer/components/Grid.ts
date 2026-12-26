@@ -90,9 +90,10 @@ export function renderCenterGrid(params: {
   const hasRuntime = totalRuntimeSeconds > 0;
   const runtime = hasRuntime ? formatRuntimeValue(totalRuntimeSeconds) : t('timeline.grid.runtimeMissing');
   const sceneCount = `${currentYearLabel}//${estimatedTotalScenes}`;
-  // At 18px, budget ten SVG units per character and a gap between labels.
+  // Budget an 18px em for wide translated glyphs and ten units for digits.
   // A second baseline also clears the estimator's 26-unit hit area.
-  const stacked = (runtime.length + sceneCount.length) * 10 + 12 > gridWidth;
+  const runtimeWidth = Array.from(runtime).reduce((width, char) => width + (char.charCodeAt(0) > 127 ? 18 : 10), 0);
+  const stacked = runtimeWidth + sceneCount.length * 10 + 12 > gridWidth;
   const center = startXGrid + gridWidth / 2;
   const estimatorAttrs = hasRuntime ? '' : ` data-tooltip="${escapeXml(t('timeline.grid.runtimeMissingTooltip'))}" data-tooltip-placement="bottom"`;
 

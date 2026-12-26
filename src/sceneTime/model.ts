@@ -629,8 +629,12 @@ export function resolveSceneTime(scan: SceneTimeScan, decisions: Record<string, 
         }
         const before = clock;
         if (decision?.action === 'checkpoint') {
-            clock = startMinutes === null ? null : startMinutes + decision.minutes;
-            estimatedClock = false;
+            // A conflicting checkpoint needs review. Keep the last known
+            // instant so the next local reading cannot count those hours twice.
+            if (!axis || !cueConflict) {
+                clock = startMinutes === null ? null : startMinutes + decision.minutes;
+                estimatedClock = false;
+            }
         } else if (decision?.action === 'add') {
             if (clock !== null) clock += decision.minutes;
         } else if (decision?.action === 'clock') {

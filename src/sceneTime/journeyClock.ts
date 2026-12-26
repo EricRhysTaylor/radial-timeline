@@ -43,9 +43,9 @@ export function zoneQuote(key: string): string | null {
     if (!key.startsWith(PREFIX)) return null;
     let quote: unknown;
     try { quote = JSON.parse(key.slice(PREFIX.length)); }
-    catch { throw new Error(t('sceneTime.errors.invalidAnchor')); }
+    catch { throw new Error(t('sceneTime.travel.invalidPlace')); }
     if (typeof quote !== 'string' || !quote.trim() || quote.length > 120 || /[\r\n]/.test(quote) || zoneKey(quote) !== key)
-        throw new Error(t('sceneTime.errors.invalidAnchor'));
+        throw new Error(t('sceneTime.travel.invalidPlace'));
     return quote;
 }
 

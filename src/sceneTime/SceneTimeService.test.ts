@@ -66,7 +66,7 @@ describe('scene time decision persistence', () => {
         const f = fixture();
         const quote = 'Left.\rArrived.';
         f.setSource(quote);
-        await expect(f.service.setPlace(f.file, quote, null, { quote, zone: 'Europe/London', name: 'London' })).rejects.toThrow('Invalid scene time anchor');
+        await expect(f.service.setPlace(f.file, quote, null, { quote, zone: 'Europe/London', name: 'London' })).rejects.toThrow('Invalid place marker');
         expect(f.adapter.write).not.toHaveBeenCalled();
         expect(f.adapter.process).not.toHaveBeenCalled();
     });

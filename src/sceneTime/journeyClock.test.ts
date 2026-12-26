@@ -92,6 +92,18 @@ describe('changing place in the middle of a scene', () => {
         expect(scene.clock.endLabel).toBe('Wed 8a');
         expect(scene.duration).toMatchObject({ status: 'over', confirmed: true });
     });
+    it('keeps the real instant when a confirmed checkpoint conflicts with the journey', () => {
+        const scan = scanSceneTime('Three hours later they arrived.\nOne hour had passed since departure.\nAt 7 am she left.');
+        const scene = resolveSceneTime(scan, {
+            [scan.cues[0].key]: { action: 'add', minutes: 180 },
+            [scan.cues[1].key]: { action: 'checkpoint', minutes: 60 },
+            [scan.cues[2].key]: { action: 'clock', minutes: 420 },
+        }, start, '2 hours', { origin, changes: [london(1)] });
+        expect(scene.cues[1].conflict).toBe(true);
+        expect(scene.cues.map(cue => cue.estimated)).toEqual([180, 180, 240]);
+        expect(scene.elapsed).toBe(240);
+        expect(scene.duration).toMatchObject({ status: 'over', confirmed: true });
+    });
     it('keeps an exact confirmed advance in seconds out of the estimated total label', () => {
         const scan = scanSceneTime('Twenty seconds later they arrived.');
         const scene = resolveSceneTime(scan, { [scan.cues[0].key]: { action: 'add', minutes: 1 / 3 } }, start, undefined, { origin, changes: [london(0)] });
@@ -107,7 +119,7 @@ describe('changing place in the middle of a scene', () => {
         expect(cueDescription(scene.cues[1])).toBe(scene.journey?.issue);
     });
     it('rejects broken anchor records and skips bare carriage returns without losing CRLF support', () => {
-        expect(() => zoneQuote('zone-start-v1:broken')).toThrow('Invalid scene time anchor');
+        expect(() => zoneQuote('zone-start-v1:broken')).toThrow('Invalid place marker');
         expect(zoneAnchors('Taxi.\rLanding.').size).toBe(0);
         expect(zoneAnchors('Taxi.\r\nLanding.').get('Landing.')).toBe(1);
     });

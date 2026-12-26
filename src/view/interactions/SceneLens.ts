@@ -40,8 +40,8 @@ export function canGrowWindow(item: LensItem): boolean {
     return item.endAngle - item.startAngle < MAX_FOCUS_ANGLE * WIDTH[2];
 }
 
-export function lensWidth(item: LensItem, required: number, previous = 0): number {
-    return Math.min(MAX_FOCUS_ANGLE, Math.max(required, previous, (item.endAngle - item.startAngle) / WIDTH[2]));
+export function lensWidth(item: LensItem, required: number): number {
+    return Math.min(MAX_FOCUS_ANGLE, Math.max(required, (item.endAngle - item.startAngle) / WIDTH[2]));
 }
 
 export function needsLens(items: LensItem[], radius: number): boolean {
@@ -51,11 +51,69 @@ export function needsLens(items: LensItem[], radius: number): boolean {
     return span * radius / items.length < 30;
 }
 
+/**
+ * Fit one ordinary title without snapping its width to the five-scene bell.
+ * Only nearby scenes lend room. Keep at least half of each hit target and
+ * stop at gaps and act boundaries. Beats move intact. A neighbor can
+ * already be displaced, so keep the new focus under the pointer.
+ */
+export function fitTitle(items: LensItem[], index: number, required: number, pointer?: number): SceneLens {
+    const item = items[index];
+    const natural = item.endAngle - item.startAngle;
+    // An inner ring may have only a handful of wide wedges. The same title
+    // needs a much larger angle there. Cap those by the available space
+    // in that section, still leaving at least half of every other scene.
+    const narrow = canGrowWindow(item);
+    const target = narrow ? Math.min(required, MAX_FOCUS_ANGLE) : required;
+    const extra = Math.max(0, target - natural);
+    const at = pointer ?? (item.startAngle + item.endAngle) / 2;
+    const room = (dir: -1 | 1) => neighbors(items, index, dir, narrow ? 4 : items.length).reduce(
+        (space, i) => space + (items[i].endAngle - items[i].startAngle), 0);
+    const before = room(-1);
+    const after = room(1);
+    const width = natural + Math.min(extra, (before + after) / 2);
+    const min = item.startAngle - before / 2;
+    const max = item.endAngle + after / 2 - width;
+    // Keep the resting center unless the pointer or an edge requires a shift.
+    const centered = (item.startAngle + item.endAngle - width) / 2;
+    const inset = Math.min(width * 0.12, natural * 0.25);
+    const aim = at >= item.startAngle && at <= item.endAngle
+        ? centered : Math.min(at - inset, Math.max(at + inset - width, centered));
+    const start = before === 0 ? item.startAngle : after === 0 ? item.endAngle - width
+        : Math.max(min, Math.min(max, aim));
+    const end = start + width;
+    const slices: Slice[] = [];
+    const covered = new Set<number>();
+    const add = (i: number, startAngle: number, endAngle: number) => {
+        covered.add(i);
+        slices.push({ index: i, startAngle, endAngle });
+    };
+    // Work outward from the focus. The shift reaches zero at the
+    // original boundary. Beats are translated without taking any space.
+    const placeSide = (dir: -1 | 1, space: number, shift: number) => {
+        if (!space || Math.abs(shift) <= EPSILON) return;
+        let remaining = space;
+        for (let i = index + dir; items[i] && remaining > EPSILON; i += dir) {
+            const neighbor = items[i];
+            const near = shift * remaining / space;
+            if (neighbor.isScene !== false) remaining -= neighbor.endAngle - neighbor.startAngle;
+            const far = shift * remaining / space;
+            add(i, neighbor.startAngle + (dir < 0 ? far : near), neighbor.endAngle + (dir < 0 ? near : far));
+        }
+    };
+    placeSide(-1, before, start - item.startAngle);
+    slices.reverse();
+    add(index, start, end);
+    placeSide(1, after, end - item.endAngle);
+    const bounds = { startAngle: slices[0].startAngle, endAngle: slices[slices.length - 1].endAngle };
+    return { slices, covered, bounds, trail: [] };
+}
+
 /** Never borrow a neighbor from another act, even at twelve o'clock.
  * A beat can be covered but doesn't use a title slot. */
-function neighbors(items: LensItem[], hovered: number, dir: number): number[] {
+function neighbors(items: LensItem[], hovered: number, dir: number, count = 4): number[] {
     const result: number[] = [];
-    for (let i = hovered + dir; i >= 0 && i < items.length && result.length < 4; i += dir) {
+    for (let i = hovered + dir; i >= 0 && i < items.length && result.length < count; i += dir) {
         const gap = dir > 0 ? items[i].startAngle - items[i - 1].endAngle
             : items[i + 1].startAngle - items[i].endAngle;
         if (Math.abs(gap) > 1e-5) break;

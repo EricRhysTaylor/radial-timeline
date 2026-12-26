@@ -315,7 +315,7 @@ export function adjustBeatLabelsAfterRender(container: HTMLElement, attempt: num
         const fit = (scale: number) => {
             const visible = beatLabels(labels, scale);
             adjustments.forEach(({ data }, i) => {
-                data.element.parentElement?.classList.toggle('ert-beat-crowded', !visible[i]);
+                data.element.closest('.rt-scene-group')?.classList.toggle('ert-beat-crowded', !visible[i]);
             });
         };
         fitNames.set(svgRoot, fit);

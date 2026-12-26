@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { needsLens, openLens, withinLens, type LensItem, type SceneLens } from './SceneLens';
+import { fitTitle, lensWidth, needsLens, openLens, withinLens, type LensItem, type SceneLens } from './SceneLens';
 
 const RADIUS = 715;
 const WIDTH = 170 / RADIUS;
@@ -34,6 +34,100 @@ function checkRing(items: LensItem[], lens: SceneLens) {
     expect(all.slice(1).every((s, i) => Math.abs(s.startAngle - all[i].endAngle) < 1e-8)).toBe(true);
     expect(Math.min(...all.map(width))).toBeGreaterThan(0);
 }
+
+describe('Single-title fit on ordinary sections', () => {
+    const items = ring(66).slice(0, 22);
+    const radius = 736;
+    const required = 142.12 / radius;
+
+    it('borrows just the missing arc without enlarging neighbors or mutating resting positions', () => {
+        const lens = fitTitle(items, 17, required);
+        const focus = lens.slices.find(s => s.index === 17)!;
+        expect(width(focus) * radius).toBeCloseTo(142.12);
+        expect(middle(focus)).toBeCloseTo(middle(items[17]));
+        expect(lens.slices.filter(s => s !== focus).every(s => width(s) < width(items[s.index]))).toBe(true);
+        expect(items).toEqual(ring(66).slice(0, 22));
+        checkRing(items, lens);
+    });
+
+    it('keeps a fitting scene still, even at its edges', () => {
+        const item = items[10];
+        for (const at of [item.startAngle, middle(item), item.endAngle]) {
+            expect(fitTitle(items, 10, 0, at).slices).toEqual([{ ...item, index: 10 }]);
+        }
+    });
+
+    it('does not inherit a long neighbor’s width on a handoff', () => {
+        const prior = fitTitle(items, 16, 12);
+        const target = prior.slices.find(s => s.index === 17)!;
+        const next = fitTitle(items, 17, required, middle(target));
+        expect(at(next, middle(target))).toBe(17);
+        expect(width(next.slices.find(s => s.index === 17)!) * radius).toBeCloseTo(142.12);
+        expect(width(prior.slices.find(s => s.index === 16)!)).toBeLessThanOrEqual(0.48 + 1e-9);
+        checkRing(items, next);
+    });
+
+    it('keeps the visible target through forward and reverse handoffs, including both spokes', () => {
+        for (let i = 0; i < items.length; i++) {
+            const prior = fitTitle(items, i, 0.48);
+            checkRing(items, prior);
+            for (const s of prior.slices) {
+                if (s.index === i) continue;
+                for (const atPointer of [s.startAngle + 1e-6, middle(s), s.endAngle - 1e-6]) {
+                    for (const target of [0, required, 0.48]) {
+                        const next = fitTitle(items, s.index, target, atPointer);
+                        expect(at(next, atPointer)).toBe(s.index);
+                        expect(next.slices.every(t => width(t) >= width(items[t.index]) / 2 - 1e-9)).toBe(true);
+                    }
+                }
+            }
+        }
+    });
+
+    it.each([0, 3, 6])('fits a long title on a short-radius inner ring at %i', index => {
+        const inner = ring(21).slice(0, 7);
+        const radius = 240;
+        const targetArc = 223.65;
+        const lens = fitTitle(inner, index, targetArc / radius);
+        expect(width(lens.slices.find(s => s.index === index)!) * radius).toBeCloseTo(targetArc);
+        expect(lens.slices.every(s => width(s) >= width(inner[s.index]) / 2 - 1e-9)).toBe(true);
+        checkRing(inner, lens);
+    });
+
+    it('fits the first title next to an opening beat without crossing the act spoke', () => {
+        const first = ring(54).slice(0, 7);
+        first[1].isScene = false;
+        const lens = fitTitle(first, 0, 145.55 / radius);
+        expect(width(lens.slices[0]) * radius).toBeCloseTo(145.55);
+        expect(width(lens.slices[1])).toBeCloseTo(width(first[1]));
+        expect(lens.slices[0].startAngle).toBe(first[0].startAngle);
+        checkRing(first, lens);
+    });
+
+    it('moves a beat intact and stops at a time gap', () => {
+        const limited = items.map(s => ({ ...s }));
+        limited[8].isScene = false;
+        limited[12].startAngle += 0.01;
+        const lens = fitTitle(limited, 10, 1);
+        expect(lens.slices.map(s => s.index)).toEqual([5, 6, 7, 8, 9, 10, 11]);
+        expect(width(lens.slices[3])).toBeCloseTo(width(items[8]));
+        expect(lens.bounds.startAngle).toBeCloseTo(items[5].startAngle);
+        expect(lens.bounds.endAngle).toBeCloseTo(items[11].endAngle);
+    });
+
+    it('uses a five-scene window only where the same book has a crowded section', () => {
+        const crowded = ring(1000).slice(0, 333);
+        expect(needsLens(items, RADIUS)).toBe(false);
+        expect(needsLens(crowded, RADIUS)).toBe(true);
+        const previous = openLens(crowded, 62, middle(crowded[62]), lensWidth(crowded[62], 0.47));
+        const pointer = middle(previous.slices[3]);
+        const next = openLens(crowded, 63, pointer, lensWidth(crowded[63], WIDTH), previous);
+        expect(next.slices).toHaveLength(5);
+        expect(at(next, pointer)).toBe(63);
+        expect(width(next.slices[2])).toBeLessThan(0.26);
+        checkRing(crowded, next);
+    });
+});
 
 describe('Dense scene hover', () => {
     it.each([false, true])('keeps both shoulders open when a wide time gap snaps the edge (reverse %s)', reverse => {

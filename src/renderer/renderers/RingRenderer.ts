@@ -287,15 +287,17 @@ export function renderRings(ctx: RingRenderContext): string {
                                   fill="none"/>
                             <clipPath id="clip-${sceneId}"><use href="#${sceneId}"/></clipPath>
                             ${renderTitle(sceneId, `textPath-${act}-${ring}-outer-${idx}`, text, color, !!scene.path && plugin.openScenePaths.has(scene.path), titleFlipped)}` : isBeatNote(scene) ? `
-                            <path id="plot-label-arc-${act}-${ring}-outer-${idx}" 
-                                  d="M ${formatNumber(beatTextRadius * Math.cos(labelStartAngle))} ${formatNumber(beatTextRadius * Math.sin(labelStartAngle))} 
-                                     A ${formatNumber(beatTextRadius)} ${formatNumber(beatTextRadius)} 0 ${largeArcFlag} 1 ${formatNumber(beatTextRadius * Math.cos(labelEndAngle))} ${formatNumber(beatTextRadius * Math.sin(labelEndAngle))}" 
-                                  data-slice-start="${formatNumber(sceneStartAngle)}" data-radius="${formatNumber(beatTextRadius)}" fill="none"/>
-                            <text class="rt-storybeat-title" dy="-3" font-size="${ctx.beatLabelFontSize}"${beatLabelNameAttrs}>
-                                <textPath href="#plot-label-arc-${act}-${ring}-outer-${idx}" startOffset="2">
-                                    ${escapeXml(rawTitleFull)}
-                                </textPath>
-                            </text>
+                            <g class="ert-beat-label">
+                                <path id="plot-label-arc-${act}-${ring}-outer-${idx}"
+                                      d="M ${formatNumber(beatTextRadius * Math.cos(labelStartAngle))} ${formatNumber(beatTextRadius * Math.sin(labelStartAngle))}
+                                         A ${formatNumber(beatTextRadius)} ${formatNumber(beatTextRadius)} 0 ${largeArcFlag} 1 ${formatNumber(beatTextRadius * Math.cos(labelEndAngle))} ${formatNumber(beatTextRadius * Math.sin(labelEndAngle))}"
+                                      data-slice-start="${formatNumber(sceneStartAngle)}" data-radius="${formatNumber(beatTextRadius)}" fill="none"/>
+                                <text class="rt-storybeat-title" dy="-3" font-size="${ctx.beatLabelFontSize}"${beatLabelNameAttrs}>
+                                    <textPath href="#plot-label-arc-${act}-${ring}-outer-${idx}" startOffset="2">
+                                        ${escapeXml(rawTitleFull)}
+                                    </textPath>
+                                </text>
+                            </g>
                             ` : ``}
                         </g>`;
                 });

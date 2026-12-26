@@ -61,7 +61,8 @@ export function laneScenes(scenes: TimelineItem[]): TimelineItem[] {
 export function collectCharacterLaneEntries(
     scenes: TimelineItem[],
     positions: Map<string, { startAngle: number; endAngle: number }>,
-    settings: Pick<RadialTimelineSettings, 'books' | 'activeBookId'>
+    settings: Pick<RadialTimelineSettings, 'books' | 'activeBookId'>,
+    byScene?: Map<TimelineItem, SceneCharacters>
 ): CharacterLaneEntry[] {
     const entries: CharacterLaneEntry[] = [];
     laneScenes(scenes).forEach(scene => {
@@ -71,17 +72,29 @@ export function collectCharacterLaneEntries(
             scene,
             startAngle: position.startAngle,
             endAngle: position.endAngle,
-            characters: readSceneCharacters(scene, settings)
+            characters: byScene?.get(scene) ?? readSceneCharacters(scene, settings)
         });
     });
     return entries.sort((a, b) => a.startAngle - b.startAngle);
 }
 
 export function readSceneCharacters(
-    scene: Pick<TimelineItem, 'Character' | 'pov' | 'bookId'>,
-    settings: Pick<RadialTimelineSettings, 'books' | 'activeBookId'>
+    scene: Pick<TimelineItem, 'Character' | 'pov' | 'bookId' | 'rawFrontmatter'>,
+    settings: Pick<RadialTimelineSettings, 'books' | 'activeBookId'>,
+    resolve: (target: string, linked: boolean) => string = (target, linked) => linked ? target.slice(target.lastIndexOf('/') + 1).replace(/\.md$/i, '') : target
 ): SceneCharacters {
-    const names = (scene.Character ?? []).map(name => name.trim()); // SAFE: a scene with no Character list puts no one on the lanes
+    // The label can vary by scene. Trust the saved target only when its
+    // display still matches this entry at the same position.
+    const raw = scene.rawFrontmatter?.Character;
+    const links: unknown[] = Array.isArray(raw) ? raw : [raw];
+    const names = (scene.Character ?? []).map((name, index) => {
+        const saved = links[index];
+        const match = typeof saved === 'string' ? /^\[\[([^\]|]+)(?:\|([^\]]+))?\]\]$/.exec(saved.trim()) : null;
+        if (!match) return saved === name && name.trim() ? resolve(name.trim(), false) : name.trim();
+        if ((match[2] || match[1]).trim() !== name.trim()) return name.trim();
+        const target = match[1].split('#')[0].trim();
+        return target ? resolve(target, true) : name.trim();
+    });
     const present = [...new Set(names.filter(name => name.length > 0))];
     const pov = new Set<string>();
     resolveScenePov(scene, { narrationMode: bookNarrationMode(scene, settings) }).characterMarkers.forEach(marker => {
@@ -89,6 +102,41 @@ export function readSceneCharacters(
         if (name) pov.add(name);
     });
     return { present, pov };
+}
+
+/** Resolve relative links once for both lane ranking and drawing. Only show a
+ * folder when two different notes in this book actually share a name. */
+export function characterLaneCast(
+    scenes: TimelineItem[],
+    settings: Pick<RadialTimelineSettings, 'books' | 'activeBookId'>,
+    resolve: (link: string, source: string) => string | undefined
+): Map<TimelineItem, SceneCharacters> {
+    const people = new Map<TimelineItem, SceneCharacters>();
+    const paths = new Map<string, string>();
+    const ambiguous = new Set<string>();
+    const notePaths = new Set<string>();
+    const label = (path: string) => notePaths.has(path) ? path.slice(path.lastIndexOf('/') + 1) : path;
+    for (const scene of scenes) {
+        const cast = readSceneCharacters(scene, settings, (target, linked) => {
+            const resolved = resolve(target, scene.path || ''); // SAFE: a draft has no source directory yet.
+            if (!linked && !resolved) return target;
+            const path = (resolved || target).replace(/\.md$/i, '');
+            notePaths.add(path);
+            return path;
+        });
+        people.set(scene, cast);
+        for (const path of cast.present) {
+            const name = label(path);
+            if (paths.has(name) && paths.get(name) !== path) ambiguous.add(name);
+            paths.set(name, path);
+        }
+    }
+    const display = (path: string) => ambiguous.has(label(path)) ? path : label(path);
+    for (const cast of people.values()) {
+        cast.present = cast.present.map(display);
+        cast.pov = new Set([...cast.pov].map(display));
+    }
+    return people;
 }
 
 /**

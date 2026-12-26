@@ -193,6 +193,14 @@ describe('detectChanges', () => {
     expect(result.updateStrategy).toBe('full');
   });
 
+  it('redraws character lanes when only the note behind an alias changes', () => {
+    const snapshot = (target: string) => createSnapshot(
+      [{ path: 's.md', title: 'S', Character: ['D'], rawFrontmatter: { Character: ['[[' + target + '|D]]'] } } as never],
+      new Set(), createSearchState(), 'narrative', { books: [] } as never, null
+    );
+    expect(detectChanges(snapshot('People/Darcy'), snapshot('Other/Darcy')).updateStrategy).toBe('full');
+  });
+
   it('forces a full render when a scene Part marker changes', () => {
     // Without Part in the signature the hash is identical, the renderer skips
     // the redraw, and the badge never appears until something unrelated

@@ -66,6 +66,27 @@ describe('adding a book never overlaps a registered one', () => {
         expect(content).toContain('Prose.');
     });
 
+    it('writes approved links and aliases only to new scenes and bios', async () => {
+        const existing = '---\nClass: Character\n---\nExisting bio.';
+        const app = createInMemoryApp({ 'Character/Kit.md': existing });
+        const { service, plugin } = serviceWith([]);
+        Object.assign(plugin, { app, settings: { ...DEFAULT_SETTINGS, books: [] } });
+        const proposal = { title: 'Arrival', body: 'Prose.', flags: [], sourceRef: '1', characters: ['Kit', 'Mary'], places: [],
+            frontmatter: { Class: 'Scene', Act: 1, Character: ['[[Kit]]', '[[Mary|Molly]]'] } };
+        const result = await service.materialize({ id: 'source', title: 'Novel', sourceFolder: 'Export' }, [proposal], [
+            { name: 'Mary', kind: 'character', sceneCount: 1, aliases: ['Molly', 'KIT'], role: '', summary: '' },
+            { name: 'kit', kind: 'character', sceneCount: 1, aliases: ['New alias'], role: '', summary: 'Replacement' }
+        ]);
+        expect(result.errors).toEqual([]);
+        const files = app.vault.getMarkdownFiles();
+        expect(files).toHaveLength(3);
+        const bio = files.find(f => f.basename === 'Mary')!;
+        const scene = files.find(f => !f.path.startsWith('Character/'))!;
+        expect(app.metadataCache.getFileCache(scene)?.frontmatter?.Character).toEqual(proposal.frontmatter.Character);
+        expect(app.metadataCache.getFileCache(bio)?.frontmatter?.aliases).toEqual(['Molly']);
+        expect(await app.vault.read(files.find(f => f.basename === 'Kit')!)).toBe(existing);
+    });
+
     it('adds a sibling folder', async () => {
         const { service, plugin } = serviceWith(['Saga/Book 1']);
         await service.addBook({ title: 'Book 2', sourceFolder: 'Saga/Book 2' });

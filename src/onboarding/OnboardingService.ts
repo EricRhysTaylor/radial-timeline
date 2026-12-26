@@ -175,6 +175,7 @@ export interface EntityProposal {
   name: string;
   /** Scenes this entity is linked from. */
   sceneCount: number;
+  aliases?: string[];
   /** Grounded appositive for the character header line ('' = leave placeholder). */
   role: string;
   /** Grounded prose written into the note's YAML `Summary` ('' = leave blank). */
@@ -1014,6 +1015,7 @@ export class OnboardingService {
     if (entities.length === 0) return 0;
     const vault = this.plugin.app.vault;
     const ensuredFolders = new Set<string>();
+    const occupied = new Set(vault.getMarkdownFiles().map(note => note.path.toLowerCase()));
     let created = 0;
     for (const entity of entities) {
       const noteName = sanitizeFileName(entity.name);
@@ -1030,7 +1032,7 @@ export class OnboardingService {
         ensuredFolders.add(entityFolder);
       }
       const path = normalizePath(`${entityFolder}/${noteName}.md`);
-      if (vault.getAbstractFileByPath(path)) continue;
+      if (occupied.has(path.toLowerCase()) || vault.getAbstractFileByPath(path)) continue;
       try {
         const file = await vault.create(
           path,
@@ -1041,9 +1043,18 @@ export class OnboardingService {
             role: entity.role,
           })
         );
-        if (entity.summary && file instanceof TFile) {
+        occupied.add(path.toLowerCase());
+        // A pre-existing sibling bio can belong to another book. Never
+        // register its filename as an alias for the newly imported character.
+        const aliases = entity.kind === 'character' ? entity.aliases?.filter(name =>
+          !occupied.has(normalizePath(entityFolder + '/' + name + '.md').toLowerCase())
+          && !vault.getAbstractFileByPath(normalizePath(entityFolder + '/' + name + '.md'))
+        ) : undefined;
+        if ((entity.summary || aliases?.length) && file instanceof TFile) {
           await this.plugin.app.fileManager.processFrontMatter(file, (frontmatter) => {
-            (frontmatter as Record<string, unknown>).Summary = entity.summary;
+            const fields = frontmatter as Record<string, unknown>;
+            if (entity.summary) fields.Summary = entity.summary;
+            if (aliases?.length) fields.aliases = aliases;
           });
         }
         created += 1;

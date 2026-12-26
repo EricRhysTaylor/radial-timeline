@@ -22,7 +22,7 @@ Use these notes so Copilot stays aligned with the Radial Timeline Obsidian plugi
 - Do not add secrets/keys/tokens anywhere in the repo.
 
 ## Security & data
-- Never commit API keys; prefer settings/Keychain storage. Sanitize user input and escape SVG text. Respect the non-commercial license.
+- Never commit API keys; prefer settings/Keychain storage. Sanitize user input and escape SVG text. Respect the Radial Timeline Source-Available License in `LICENSE`.
 
 ## Context tips
 - Recent issue: Obsidian plugin list style bleed. Keep selectors namespace-safe (`rt-`/`radial-timeline-`) and avoid bare tag/class selectors that could touch core UI.

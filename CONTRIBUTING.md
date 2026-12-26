@@ -3,11 +3,11 @@
 Thanks for your interest in Radial Timeline. This page explains how to report
 problems, suggest features, and — within limits — contribute code.
 
-Radial Timeline is **source-available under a non-commercial license**, not an
-open-source project. Please read [`LICENSE`](LICENSE) before contributing. If you
-plan to submit code, the [Contributor License Agreement](CLA.md) governs what
-happens to the rights in it, and supersedes §5 of the LICENSE for anyone who signs.
-The summary below is plain English; those two files are the binding text.
+Please read the [Radial Timeline Source-Available License](LICENSE) before
+contributing. You may fork this repository on GitHub to prepare changes and
+submit a pull request. The [Contributor License Agreement](CLA.md) covers
+the rights to submitted code and supersedes §5 of the license for signers.
+The license and agreement are the binding terms.
 
 ---
 
@@ -109,7 +109,7 @@ To correct or improve a translation:
    and YAML field names such as `Act` or `Subplot` in English.
 3. Run `npm run i18n:coverage` to confirm nothing went missing.
 4. Open a pull request. A small PR fixing a handful of phrases is ideal. The
-   CLA below applies to translations too.
+   CLA above applies to translations too.
 
 To propose a new language, open an issue first.
 
@@ -118,8 +118,8 @@ To propose a new language, open an issue first.
 Radial Timeline is not for redistribution. Without written permission, you may
 not:
 
-- Redistribute the plugin, modified or unmodified (mirrors, bundles, forks
-  published for public use)
+- Distribute plugin builds, bundle the plugin, mirror it elsewhere, or publish
+  a separate edition
 - Sell, sublicense, rent, or otherwise commercially exploit the software
 - Publish a derivative or substantially similar plugin, product, or service
 - Offer it as a hosted, SaaS, or multi-user service

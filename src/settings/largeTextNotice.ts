@@ -1,7 +1,7 @@
 /*
  * Radial Timeline (tm) Plugin for Obsidian
  * Copyright (c) 2025 Eric Rhys Taylor
- * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
+ * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
  *
  * 9.3.0 replaced the Large text size with Follow Obsidian and said nothing in
  * the plugin. An author who had Large is told once (Eric, 2026-12-24).

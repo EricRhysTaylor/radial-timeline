@@ -1,7 +1,7 @@
 /**
  * Radial Timeline Plugin for Obsidian — Layout Constants
  * Copyright (c) 2025 Eric Rhys Taylor
- * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
+ * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
  * 
  * Central configuration for all timeline geometry and layout dimensions.
  * Adjust these values to tune the visual appearance and spacing of timeline elements.

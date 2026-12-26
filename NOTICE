@@ -2,16 +2,17 @@ Radial Timeline® — Copyright © 2025 Eric Rhys Taylor.
 
 U.S. Copyright Registration TX0009593938.
 
-This software is released under the Radial Timeline Source-Available Non-Commercial License.
+This software is released under the Radial Timeline Source-Available License.
 
 PERMITTED USES:
 - You may install and use the software for personal, educational, or professional creative work.
-- You may use the software to create commercial creative works such as novels, scripts, games, manuscripts, screenplays, outlines, and related authored content.
+- You own your creative work and may publish, license, and sell it.
+- You may fork the public repository on GitHub and submit changes by pull request.
+  See LICENSE and CONTRIBUTING.md for details.
 
-PROHIBITED USES:
-- Redistribution, public hosting, commercial exploitation of the software itself,
-  and competing or derivative software for public or commercial use are prohibited
-  without written permission from Eric Rhys Taylor.
+USES REQUIRING WRITTEN PERMISSION:
+- Redistributing the plugin or publishing a separate edition
+- Selling the plugin, using it to build a competing product, or providing it as a hosted service
 
 TRADEMARK:
 "Radial Timeline" is a registered trademark of Eric Rhys Taylor, U.S. Trademark

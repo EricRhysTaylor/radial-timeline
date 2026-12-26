@@ -1,7 +1,7 @@
 /*
  * Radial Timeline (tm) Plugin for Obsidian
  * Copyright (c) 2025 Eric Rhys Taylor
- * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
+ * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
  *
  * Curated subset of SVG motifs from Hero Patterns (https://heropatterns.com)
  * by Steve Schoger, used under CC BY 4.0. Shapes are stored as structured data

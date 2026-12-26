@@ -456,6 +456,8 @@ export class CommunityMailbox {
     private connectionKey: string | null = null;
     /** Bumped whenever the connection or its key here changes, so an older answer is dropped. */
     private generation = 0;
+    /** Invalidate mailbox reads independently of an active project sync. */
+    private refreshGeneration = 0;
     private inFlightGeneration: number | null = null;
     private lastAttemptAt = 0;
     private timer: number | null = null;
@@ -545,6 +547,7 @@ export class CommunityMailbox {
         this.connectionKey = key;
         this.syncKey = syncKey;
         this.generation++;
+        this.refreshGeneration++;
         this.answer = null;
         this.error = null;
         this.keyMissing = null;
@@ -556,7 +559,7 @@ export class CommunityMailbox {
 
     studioChanged(): void {
         if (this.destroyed || this.connectionKey === null || this.listeners.size === 0) return;
-        this.generation++;
+        this.refreshGeneration++;
         void this.refresh();
     }
 
@@ -592,7 +595,7 @@ export class CommunityMailbox {
     }
 
     private async refresh(): Promise<void> {
-        const generation = this.generation;
+        const generation = this.refreshGeneration;
         if (this.inFlightGeneration === generation) return;
         this.inFlightGeneration = generation;
         this.lastAttemptAt = Date.now();
@@ -607,8 +610,8 @@ export class CommunityMailbox {
             error = e instanceof Error ? e.message : String(e);
         }
         if (this.inFlightGeneration === generation) this.inFlightGeneration = null;
-        // The connection changed (or the plugin unloaded) while this was out.
-        if (this.destroyed || generation !== this.generation) return;
+        // A Studio update or connection change superseded this read.
+        if (this.destroyed || generation !== this.refreshGeneration) return;
         this.answer = answer;
         this.error = error;
         this.keyMissing = keyMissing;

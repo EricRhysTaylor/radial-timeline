@@ -31,7 +31,7 @@ async function readScenes(plugin: RadialTimelinePlugin, book: StudioBook, marks:
         if (!info.exists || readSceneId(parseYaml(info.frontmatter) as Record<string, unknown> | null) !== id) {
             throw new Error(label('conflict'));
         }
-        context.set(id, sanitizeCompiledManuscriptForPdf(cleanEvidenceBody(raw.slice(info.contentStart)), {
+        context.set(id, sanitizeCompiledManuscriptForPdf(cleanEvidenceBody(raw), {
             stripComments: true, stripAiComments: true, stripLinks: true, stripCallouts: true, stripBlockIds: true
         }));
     }
@@ -249,7 +249,7 @@ function showReplies(modal: ReviewDialog, plugin: RadialTimelinePlugin, book: St
                         quote: mark.quote, prompt: promptLabel(mark), by: reviewer, at: Date.now() },
                 })));
             } catch {
-                new Notice(label('feedbackSaved'));
+                new Notice([label('feedbackSaved'), receipt?.key].filter(Boolean).join('\n'), 12000);
                 return;
             }
             try { await bridge.open(receipt, items[0]); }

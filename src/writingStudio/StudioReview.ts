@@ -501,7 +501,7 @@ export class StudioReview extends Component {
         threadDialog(this.app, pass, mark, this.host.folder(), key, parent => {
             if (pass !== this.store.pass || !this.host.enabled()) throw new Error(label('conflict'));
             this.ask(pass, [mark], parent);
-        }, this.sharingEnabled() ? id => this.readers(pass, { mark, id }) : undefined, pass === this.store.pass, this.host.plugin.settings.enableAiSceneAnalysis === true);
+        }, this.sharingEnabled() ? id => this.readers(pass, { mark, id }) : undefined, pass === this.store.pass, hasDesktopFeatures() && this.host.plugin.settings.enableAiSceneAnalysis === true);
     }
 
     private alertButton?: HTMLButtonElement;
@@ -607,6 +607,7 @@ export class StudioReview extends Component {
     }
 
     private ask(pass: ReviewPass, marks: ReviewMark[], parent?: string) {
+        if (!hasDesktopFeatures() || this.host.plugin.settings.enableAiSceneAnalysis !== true) return;
         const book = this.host.book();
         if (!book) throw new Error(label('missing'));
         const folder = this.host.folder();

@@ -485,6 +485,8 @@ describe('Community sync row', () => {
             const done = mailbox.syncNow();
             expect(mailbox.view().sync).toEqual({ status: 'syncing' });
             expect(communitySyncRow({ status: 'syncing' }, NOW)).toEqual({ text: 'Syncing with Community…', warning: false, canSync: false });
+            mailbox.studioChanged(); // invalidate pending reads without orphaning the project sync
+            expect(mailbox.view().sync?.status).toBe('syncing');
             void mailbox.syncNow(); // a second click while one is out does nothing
             expect(syncMock).toHaveBeenCalledTimes(1);
 

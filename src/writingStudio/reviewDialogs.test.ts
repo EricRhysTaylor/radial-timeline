@@ -28,7 +28,6 @@ vi.mock('../../tests/mocks/obsidian', async original => {
         isConnected: { get() { return true; } },
     });
     return { ...await original<typeof import('obsidian')>(), Modal: Dialog, Notice: dom.FakeNotice,
-        getFrontMatterInfo: () => ({ exists: true, frontmatter: 'id', contentStart: 0 }),
         parseYaml: () => ({ id: 'scn_1234abcd' }) };
 });
 
@@ -57,7 +56,7 @@ function fixture() {
     const settings = { enableAiSceneAnalysis: true, aiSettings: { provider: 'ollama', unrelated: 1 } };
     const plugin = { settings, aiActivity: { begin: () => job }, app: {
         plugins: { plugins: { editorialist: { writingStudioV1: bridge } } },
-        vault: { getFileByPath: () => ({}), read: async () => 'A pause.' },
+        vault: { getFileByPath: () => ({}), read: async () => '---\nid: scn_1234abcd\n---\nA pause.' },
     } } as unknown as RadialTimelinePlugin;
     const guard = { current: () => true, unchanged: vi.fn().mockResolvedValue(true), record: vi.fn(), refresh: vi.fn() };
     const start = () => {
@@ -92,6 +91,18 @@ describe('Studio feedback dialogs', () => {
         await press('aiSend');
         expect(mocks.run).not.toHaveBeenCalled();
     });
+    it('keeps the opening between two rules in full-scene previews and omits private metadata', async () => {
+        const { plugin, start } = fixture();
+        vi.spyOn(plugin.app.vault, 'read').mockResolvedValue(
+            '---\nid: scn_1234abcd\ntitle: Private title\n---\n---\nOpening words.\n---\nA pause. %%Hidden note%%'
+        );
+        start();
+        current().find('ert-review-select')[0].value = 'all';
+        await press('aiPreview');
+        const { userInput } = mocks.prepareRunEstimate.mock.calls[0][0];
+        expect(userInput).toContain('Opening words.');
+        expect(userInput).not.toMatch(/Private title|Hidden note|scn_1234abcd/);
+    });
     it('marks a pending job as stopping and rejects a late reply', async () => {
         const { job, start, bridge } = fixture();
         start();
@@ -122,7 +133,7 @@ describe('Studio feedback dialogs', () => {
         guard.record.mockRejectedValueOnce(new Error('conflict'));
         await press('aiImport');
         expect(bridge.importFeedback.mock.calls[0][0].items).toMatchObject([{ note: expect.stringContaining('Second'), answer: 'Last' }]);
-        expect(notices).toContain(label('feedbackSaved'));
+        expect(notices).toContain(label('feedbackSaved') + '\nAI.md');
         expect(FakeModal.opened.at(-1)?.isOpen).toBe(false);
     });
     it('exports checked notes through the shared Word picker', async () => {

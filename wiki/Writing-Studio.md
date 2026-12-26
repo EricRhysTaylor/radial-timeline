@@ -85,7 +85,7 @@ Ask your editor to reply to each comment in Word and keep the scene headings. Wh
 1. Choose **Get feedback → Ask AI editor**. Check the notes you want to share and write your question.
 2. Leave **Quoted passages only** selected to share just those excerpts with your notes. Choose **Include full selected scenes** if the editor needs more context.
 3. Choose **Preview AI request**. Read the request and check the model before sending.
-4. Choose the replies to keep and select **Import into Editorialist**. Each saved reply stays with the original note. The mark stays open for you to decide.
+4. Choose the replies to keep and select **Import into Editorialist**. Editorialist creates a new Editorialism for the selected replies. Studio also saves them in the book’s review file with the original notes. The marks stay open. If Studio cannot save the conversation link, open the Editorialism at the path in the notice before trying again.
 
 ### Continue the conversation
 

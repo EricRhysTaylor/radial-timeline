@@ -344,8 +344,10 @@ export function renderConfigurationSection(params: {
             title: t('sceneTime.travel.saved'),
             description: t('sceneTime.travel.manageHelp'),
             icon: 'map-pin',
-            control: setting => setting.addButton(button => button.setButtonText(t('sceneTime.travel.manage'))
-                .onClick(() => new SavedPlacesModal(sceneTime).open())),
+            control: setting => {
+                setting.addButton(button => button.setButtonText(t('sceneTime.travel.manage'))
+                    .onClick(() => new SavedPlacesModal(sceneTime).open()));
+            },
         });
     }
 

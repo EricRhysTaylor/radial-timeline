@@ -84,6 +84,16 @@ describe('Single-title fit on ordinary sections', () => {
         }
     });
 
+    it.each([0, 3, 6])('fits a long title on a short-radius inner ring at %i', index => {
+        const inner = ring(21).slice(0, 7);
+        const radius = 240;
+        const targetArc = 223.65;
+        const lens = fitTitle(inner, index, targetArc / radius);
+        expect(width(lens.slices.find(s => s.index === index)!) * radius).toBeCloseTo(targetArc);
+        expect(lens.slices.every(s => width(s) >= width(inner[s.index]) / 2 - 1e-9)).toBe(true);
+        checkRing(inner, lens);
+    });
+
     it('fits the first title next to an opening beat without crossing the act spoke', () => {
         const first = ring(54).slice(0, 7);
         first[1].isScene = false;

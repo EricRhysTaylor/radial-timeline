@@ -60,11 +60,14 @@ export function needsLens(items: LensItem[], radius: number): boolean {
 export function fitTitle(items: LensItem[], index: number, required: number, pointer?: number): SceneLens {
     const item = items[index];
     const natural = item.endAngle - item.startAngle;
-    // Very wide wedges may already exceed the dense lens cap.
-    const limit = Math.max(MAX_FOCUS_ANGLE, natural * 1.5);
-    const extra = Math.max(0, Math.min(required, limit) - natural);
+    // An inner ring may have only a handful of wide wedges. The same title
+    // needs a much larger angle there. Cap those by the available space
+    // in that section, still leaving at least half of every other scene.
+    const narrow = canGrowWindow(item);
+    const target = narrow ? Math.min(required, MAX_FOCUS_ANGLE) : required;
+    const extra = Math.max(0, target - natural);
     const at = pointer ?? (item.startAngle + item.endAngle) / 2;
-    const room = (dir: -1 | 1) => neighbors(items, index, dir).reduce(
+    const room = (dir: -1 | 1) => neighbors(items, index, dir, narrow ? 4 : items.length).reduce(
         (space, i) => space + (items[i].endAngle - items[i].startAngle), 0);
     const before = room(-1);
     const after = room(1);
@@ -108,9 +111,9 @@ export function fitTitle(items: LensItem[], index: number, required: number, poi
 
 /** Never borrow a neighbor from another act, even at twelve o'clock.
  * A beat can be covered but doesn't use a title slot. */
-function neighbors(items: LensItem[], hovered: number, dir: number): number[] {
+function neighbors(items: LensItem[], hovered: number, dir: number, count = 4): number[] {
     const result: number[] = [];
-    for (let i = hovered + dir; i >= 0 && i < items.length && result.length < 4; i += dir) {
+    for (let i = hovered + dir; i >= 0 && i < items.length && result.length < count; i += dir) {
         const gap = dir > 0 ? items[i].startAngle - items[i - 1].endAngle
             : items[i + 1].startAngle - items[i].endAngle;
         if (Math.abs(gap) > 1e-5) break;

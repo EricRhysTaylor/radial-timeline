@@ -946,6 +946,7 @@ export class SceneInteractionManager {
                 // Rotate the beat's hit path and its label together. The
                 // original transform is restored with the rest of the lens.
                 const degrees = (slice.startAngle - items[i].startAngle) * 180 / Math.PI;
+                setDisplayedCenter(member, (slice.startAngle + slice.endAngle) / 2);
                 this.setForLens(member, 'transform', `rotate(${degrees})`);
             } else {
                 this.placeSlice(member, slice.startAngle, slice.endAngle);

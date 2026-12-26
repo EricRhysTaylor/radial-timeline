@@ -1,6 +1,7 @@
 /**
  * Live feature certification — runs the AI features (Pulse triplet analysis,
- * Summary and Synopsis, Gossamer, Inquiry) end-to-end against ONE real
+ * Summary and Synopsis, Gossamer, Inquiry, Date audit, Runtime and optional
+ * manuscript import) end-to-end against ONE real
  * provider model, on a manuscript read from an Obsidian vault on disk.
  *
  * The request builders, response parsers and validators are the production
@@ -28,7 +29,8 @@
  *   RT_CERT_BOOK       book folder inside the vault (default: The Tidewater Ledger)
  *                      Long run: RT_CERT_VAULT='../Test Vaults/Obsidian Vault AI Certification'
  *                      RT_CERT_BOOK='Pride & Prejudice'
- *   RT_CERT_FEATURES   comma list of pulse,summary,gossamer,inquiry (default: all four)
+ *   RT_CERT_FEATURES   comma list of pulse,summary,gossamer,inquiry,date-audit,runtime (default: all six)
+ *                      onboarding is opt-in and requires Pride & Prejudice
  *   RT_CERT_PULSE_TRIPLETS  how many Pulse triplets to run (default: 3)
  *   RT_CERT_SUMMARY_SCENES  how many scenes get a Summary + Synopsis (default: 2)
  *   RT_CERT_INQUIRY_QUESTION  canonical question id (default: payoff-abandoned-threads)
@@ -36,6 +38,9 @@
  *                      only when its book matches RT_CERT_BOOK)
  *   Keys: RT_<PROVIDER>_API_KEY or ANTHROPIC_API_KEY / OPENAI_API_KEY /
  *         GEMINI_API_KEY (GOOGLE_API_KEY)
+ *
+ * When adding a feature to a model, use the same book as its existing
+ * report. A different book starts a new report.
  *
  * Reports: docs/audits/feature-certification/<model>.json and .md
  */
@@ -51,8 +56,8 @@ const MODEL_ID = (process.env.RT_CERT_MODEL ?? '').trim();
 const FIXTURE_DIR = resolve(process.cwd(), 'tests', 'fixtures', 'model-onboarding');
 const VAULT_PATH = (process.env.RT_CERT_VAULT ?? '').trim() || join(FIXTURE_DIR, 'vault');
 const BOOK_FOLDER = (process.env.RT_CERT_BOOK ?? '').trim() || 'The Tidewater Ledger';
-const FEATURE_ORDER = ['pulse', 'summary', 'gossamer', 'inquiry'] as const;
-const FEATURES = new Set(((process.env.RT_CERT_FEATURES ?? '').trim() || FEATURE_ORDER.join(','))
+const FEATURE_ORDER = ['pulse', 'summary', 'gossamer', 'inquiry', 'date-audit', 'runtime', 'onboarding'] as const;
+const FEATURES = new Set(((process.env.RT_CERT_FEATURES ?? '').trim() || FEATURE_ORDER.filter(name => name !== 'onboarding').join(','))
     .split(',').map(entry => entry.trim().toLowerCase()).filter(Boolean));
 const PULSE_TRIPLETS = Math.max(1, Number.parseInt(process.env.RT_CERT_PULSE_TRIPLETS ?? '3', 10) || 3);
 const SUMMARY_SCENES = Math.max(1, Number.parseInt(process.env.RT_CERT_SUMMARY_SCENES ?? '2', 10) || 2);
@@ -84,6 +89,16 @@ import { getAIClient } from '../runtime/aiClient';
 import { bindAiNetworkGate } from '../runtime/aiNetworkGate';
 import { BUILTIN_MODELS } from '../registry/builtinModels';
 import type { AIRunRequest, AIRunResult } from '../types';
+import { OnboardingService, type SceneProposal } from '../../onboarding/OnboardingService';
+import type { ManuscriptModel, ManuscriptScene } from '../../onboarding/adapters/manuscriptModel';
+import { stripFrontmatter } from '../../onboarding/adapters/mdAdapter';
+import { parseSplitProposal, type SurveyResult } from '../../onboarding/extraction';
+import { planSceneSplit } from '../../onboarding/sceneSplitting';
+import { estimateSceneWithAi } from '../../RuntimeCommands';
+import { estimateRuntime, extractRuntimeBody, getRuntimeSettings } from '../../utils/runtimeEstimator';
+import { buildTimelineAuditSceneInputs, parseAuditAiResponse, runTimelineAuditFromInputs } from '../../timelineAudit/AuditPipeline';
+import type { TimelineAuditSceneInput } from '../../timelineAudit/types';
+import { parseWhenField } from '../../utils/date';
 import { getAllSceneData } from '../../sceneAnalysis/data';
 import { buildTripletsByIndex } from '../../sceneAnalysis/TripletBuilder';
 import { getActiveContextPrompt } from '../../sceneAnalysis/Processor';
@@ -98,6 +113,7 @@ import { buildUnifiedBeatAnalysisCacheParts, getUnifiedBeatAnalysisJsonSchema, t
 import { unwrapStructuredEnvelope } from '../structuredResponseUnwrap';
 import { countWords } from '../../utils/text';
 import { validateGossamerResponse } from '../gossamer/responseValidation';
+import { inquiryFailure } from './inquiryFailure';
 import { InquiryRunnerService } from '../../inquiry/runner/InquiryRunnerService';
 import { ALL_CANONICAL_QUESTIONS } from '../../inquiry/questions/canonicalQuestions';
 import type { CorpusManifestEntry, InquiryRunnerInput } from '../../inquiry/runner/types';
@@ -270,6 +286,271 @@ async function timed(
     }
 }
 
+// Only the live harness can try a candidate without the reasoning tag.
+// Keep the exact model pin, strict JSON and size checks. No transport or
+// JSON repair retries. Synopsis still has its production word-limit retry.
+function candidateRequest(request: AIRunRequest): AIRunRequest {
+    return {
+        ...request, ...pinned(), singleAttempt: true, bypassInMemoryCache: true,
+        requiredCapabilities: request.requiredCapabilities.filter(cap => cap !== 'reasoningStrong')
+    };
+}
+
+function answeredByCandidate(run: AIRunResult): boolean {
+    return run.provider === PROVIDER && run.modelResolved === MODEL_ID && run.aiStatus === 'success';
+}
+
+// Run the scan itself, including its prompt, JSON schema, parser and suggestion handling.
+async function certifyDateAudit(plugin: never): Promise<FeatureCase[]> {
+    const scenes = await buildTimelineAuditSceneInputs(plugin);
+    if (scenes.length < 3) throw new Error('Date audit needs at least three scenes.');
+    const client = getAIClient(plugin);
+    primeClient(client);
+    const send = client.run.bind(client);
+    const scan = vi.spyOn(client, 'run').mockImplementation(request => send(candidateRequest(request)));
+    const cases: FeatureCase[] = [];
+    const check = async (id: string, inputs: TimelineAuditSceneInput[], target: TimelineAuditSceneInput,
+        expected?: { when: string; role?: 'flashback' }) => {
+        scan.mockClear();
+        cases.push(await timed('date-audit:' + id, 'date-audit', async () => {
+            const result = await runTimelineAuditFromInputs(inputs, {
+                runAiInference: true, aiScope: { mode: 'flagged', paths: [target.path] }
+            }, plugin);
+            if (scan.mock.calls.length !== 1) throw new Error('Expected one Date audit request.');
+            const run: AIRunResult = await scan.mock.results[0].value;
+            const usage = extractTokenUsage(run.provider, run.responseData);
+            const costUSD = costOf(usage, run.validation?.providerCacheStatus);
+            const finding = result.findings.find(entry => entry.path === target.path);
+            const answer = run.content && parseAuditAiResponse(run.content);
+            if (!answeredByCandidate(run)
+                || !finding?.aiChecked || !answer || !answer.rationale.trim() || !usage) {
+                return { passed: false, summary: 'No validated answer from ' + MODEL_ID, error: run.error,
+                    refusal: refusalOf(run), usage, costUSD };
+            }
+            const when = answer.suggestedWhen;
+            const acceptedDate = !when || !!parseWhenField(when);
+            const passed = acceptedDate && (!expected || (when === expected.when
+                && (!expected.role || finding.aiTimelineRole === expected.role)
+                && (!expected.when || finding.aiSuggested)));
+            return { passed, usage, costUSD,
+                summary: passed ? (expected ? 'Matched the expected date and precision.' : 'The scan read the scene and validated the answer.')
+                    : 'Unexpected date, precision or timeline role.',
+                sample: { model: run.modelResolved, role: finding.aiTimelineRole, suggestedWhen: when, expected } };
+        }));
+        return cases[cases.length - 1].passed;
+    };
+
+    // These controls exist in memory only. Keep the book sample separate so
+    // none of these dates can influence a real scene or another control.
+    const control = (index: number, rawWhen: string | null, body: string): TimelineAuditSceneInput => {
+        const parsedWhen = rawWhen ? parseWhenField(rawWhen) : null;
+        return { ...scenes[index], manuscriptOrderIndex: index, title: 'Scene ' + (index + 1),
+            summary: '', synopsis: '', body, rawWhen, parsedWhen, homeWhen: parsedWhen, clock: null,
+            whenParseIssue: rawWhen ? null : 'missing_when' };
+    };
+    try {
+        const wrongDay = control(0, '1987-05-08', 'Today is May 7, 1987. I write the date on the first page of my new ledger.');
+        const undated = control(0, null, 'I fold the paper, put it in my pocket and leave.');
+        const present = control(0, '1987-05-07', 'On May 7, 1987 I opened the old ledger and remembered the day we left.');
+        const past = control(1, '1987-05-08', 'Ten years earlier. It was May 7, 1977. At exactly 9:15 a.m. we stepped aboard the ferry.');
+        if (!await check('day-only correction', [wrongDay], wrongDay, { when: '1987-05-07' })) return cases;
+        if (!await check('no date evidence', [undated], undated, { when: '' })) return cases;
+        if (!await check('flashback', [present, past], past, { when: '1977-05-07 09:15', role: 'flashback' })) return cases;
+        for (const fraction of [0.25, 0.5, 0.75]) {
+            const scene = scenes[Math.floor(scenes.length * fraction)];
+            if (!await check(scene.title, scenes, scene)) break;
+        }
+        return cases;
+    } finally {
+        scan.mockRestore();
+    }
+}
+
+// Test the same prompt, baseline calculation and answer parser as Runtime
+// estimator, without calling the command that writes Runtime into scene notes.
+async function certifyRuntime(plugin: never, app: ReturnType<typeof createInMemoryApp>): Promise<FeatureCase[]> {
+    const scenes = (await getAllSceneData(plugin, app.vault as never))
+        .sort((a, b) => placementOf(a.file.name) - placementOf(b.file.name));
+    if (scenes.length < 2) throw new Error('Runtime needs at least two scenes.');
+    const rates = getRuntimeSettings(DEFAULT_SETTINGS);
+    const client = getAIClient(plugin);
+    primeClient(client);
+    const send = client.run.bind(client);
+    const capture = vi.spyOn(client, 'run').mockImplementation(request => send(candidateRequest(request)));
+    const cases: FeatureCase[] = [];
+    try {
+        for (const contentType of ['novel', 'audiobook', 'screenplay'] as const) {
+            const index = Math.floor(scenes.length * (contentType === 'novel' ? 1 : 2) / 3);
+            const file = scenes[index].file;
+            const settings = { ...rates, contentType };
+            const title = contentType === 'screenplay' ? 'The crossing' : file.basename;
+            const text = contentType === 'screenplay'
+                ? 'EXT. FERRY LANDING - NIGHT\n"Wait here."\nA continuous shot of the empty dock. (30 seconds)\nA bell rings. "Now."'
+                : await app.vault.read(file);
+            const body = extractRuntimeBody(text);
+            const local = estimateRuntime(body, settings);
+            capture.mockClear();
+            const outcome = await timed(`runtime:${contentType} ${title}`, 'runtime', async () => {
+                const result = await estimateSceneWithAi(plugin, { file, path: file.path, title, body }, local, settings, () => false);
+                if (capture.mock.calls.length !== 1) throw new Error('Expected one Runtime request.');
+                const run: AIRunResult = await capture.mock.results[0].value;
+                const usage = extractTokenUsage(run.provider, run.responseData);
+                const costUSD = costOf(usage, run.validation?.providerCacheStatus);
+                const seconds = result.runtimeSeconds;
+                const passed = answeredByCandidate(run) && !!usage && result.success
+                    && typeof seconds === 'number' && Number.isSafeInteger(seconds) && seconds > 0
+                    && (contentType !== 'screenplay' || seconds >= 30);
+                return { passed, usage, costUSD, refusal: refusalOf(run), error: result.error,
+                    summary: passed ? `Estimated ${seconds}s against the local estimate of ${local.totalSeconds}s.`
+                        : 'Expected a positive estimate from the selected model including the timed action.',
+                    sample: { model: run.modelResolved, contentType, localSeconds: local.totalSeconds, seconds } };
+            });
+            cases.push(outcome);
+            if (!outcome.passed) break;
+        }
+        return cases;
+    } finally {
+        capture.mockRestore();
+    }
+}
+
+/**
+ * Opt-in literary checks against the same Pride & Prejudice edition as the other
+ * feature runs. Never send the vault's answers (titles, synopsis or metadata).
+ * Each case calls the real service once. A fallback split, empty profile or a
+ * response from another model cannot certify the import.
+ */
+async function certifyImport(plugin: never, app: ReturnType<typeof createInMemoryApp>): Promise<FeatureCase[]> {
+    if (BOOK_FOLDER !== 'Pride & Prejudice') throw new Error('Import certification requires the Pride & Prejudice certification vault.');
+    const files = (await getAllSceneData(plugin, app.vault as never))
+        .map(scene => scene.file).sort((a, b) => placementOf(a.name) - placementOf(b.name));
+    if (files.length !== 61 || files.some((file, i) => placementOf(file.name) !== i + 1)) {
+        throw new Error('Expected all 61 chapters in reading order.');
+    }
+    const chapters: ManuscriptScene[] = await Promise.all(files.map(async file => ({
+        sourceRef: file.path, title: null, knownMetadata: {}, knownSynopsis: null,
+        rawText: stripFrontmatter(await app.vault.read(file)).trim().replace(/^chapter\s+[ivxlcdm]+\.?\s+/i, '')
+    })));
+    const model = (scenes: ManuscriptScene[]): ManuscriptModel => ({
+        sourceKind: 'md', customFields: [], chapters: scenes.map(scene => ({ title: null, scenes: [scene] }))
+    });
+    const service = new OnboardingService(plugin);
+    service.setEngine('cloud');
+    const client = getAIClient(plugin);
+    primeClient(client);
+    const send = client.run.bind(client);
+    const capture = vi.spyOn(client, 'run').mockImplementation(request => send(candidateRequest(request)));
+    const cases: FeatureCase[] = [];
+    type Check = { passed: boolean; summary: string; sample: Record<string, unknown> };
+    async function check(task: string, label: string, inspect: () => Promise<Check>) {
+        capture.mockClear();
+        let validCall = false;
+        const outcome = await timed(task + ':' + label, 'onboarding', async () => {
+            const result = await inspect();
+            if (capture.mock.calls.length !== 1 || capture.mock.calls[0][0].task !== task) {
+                throw new Error('Expected one ' + task + ' request.');
+            }
+            const run: AIRunResult = await capture.mock.results[0].value;
+            const usage = extractTokenUsage(run.provider, run.responseData);
+            // SAFE: read only the optional thinking mode from the captured Anthropic request.
+            const payload = run.requestPayload as { requestBody?: { thinking?: { type?: string } } } | undefined;
+            const thinking = payload?.requestBody?.thinking?.type;
+            const correctEffort = MODEL_ID !== 'claude-haiku-5-5' || thinking === 'disabled';
+            validCall = answeredByCandidate(run) && !!usage && correctEffort;
+            const passed = result.passed && validCall;
+            if (task === 'OnboardingSplit') {
+                const raw = parseSplitProposal(run.content);
+                if (raw.ok) {
+                    result.sample.proposedStarts = raw.value.starts;
+                    result.sample.timeJumps = raw.value.timeJumps;
+                }
+            }
+            return { passed, usage, costUSD: costOf(usage, run.validation?.providerCacheStatus),
+                refusal: refusalOf(run), error: run.error, summary: result.summary,
+                sample: { model: run.modelResolved, thinking, ...result.sample } };
+        });
+        cases.push(outcome);
+        // Keep testing independent cases after a quality miss, but stop on
+        // dispatch failure or a different model/effort from the candidate.
+        return validCall;
+    }
+
+    try {
+        // Remove the chapter markers at two known transitions. Other natural
+        // scene changes within these chapters are allowed.
+        for (const n of [1, 34]) {
+            const left = chapters[n - 1];
+            const right = chapters[n];
+            const plan = planSceneSplit({ ...left, rawText: left.rawText + '\n\n' + right.rawText });
+            const boundary = planSceneSplit(left).paragraphs.length;
+            if (!await check('OnboardingSplit', 'chapters ' + n + ' and ' + (n + 1), async () => {
+                const outcome = (await service.proposeSplits([plan])).get(plan.sourceRef);
+                const passed = outcome === 'split' && plan.breaks.includes(boundary)
+                    && plan.labels.length === plan.breaks.length + 1 && plan.labels.every(label => label.length > 0);
+                return { passed, summary: (passed ? 'Recovered' : 'Missed') + ' the unmarked transition at paragraph ' + (boundary + 1) + '.',
+                    sample: { outcome, expectedStart: boundary + 1, starts: plan.breaks.map(index => index + 1), labels: plan.labels } };
+            })) return cases;
+        }
+
+        let survey: SurveyResult | null = null;
+        if (!await check('OnboardingSurvey', 'whole book', async () => {
+            survey = await service.survey(model(chapters));
+            const subplots = survey?.subplots ?? [];
+            const passed = subplots.length >= 4 && subplots.length <= 14 && subplots[0] === 'Main Plot'
+                && subplots.some(name => /Jane|Bingley|Wickham|Lydia|Collins|Charlotte/i.test(name));
+            return { passed, summary: 'Surveyed 61 chapters using the importer’s 30 openings. Returned ' + subplots.length + ' subplots.',
+                sample: { subplots } };
+        })) return cases;
+
+        const proposals = new Map<number, SceneProposal>();
+        const scenes = [
+            { n: 19, person: /Collins/i, event: /propos|marriage|marry|refus|reject/i },
+            { n: 34, person: /Darcy/i, event: /propos|marriage|refus|reject|declar/i },
+            { n: 43, person: /Darcy/i, event: /Pemberley/i },
+            { n: 46, person: /Elizabeth|Lizzy/i, event: /Lydia|Wickham|elop/i }
+        ];
+        for (const { n, person, event } of scenes) {
+            if (!await check('OnboardingScene', 'chapter ' + n, async () => {
+                const scene = chapters[n - 1];
+                const [proposal] = await service.extractScenes(model([scene]), survey);
+                const synopsis = String(proposal?.frontmatter?.Synopsis ?? '');
+                const passed = !!proposal?.frontmatter && proposal.body === scene.rawText
+                    && proposal.title !== files[n - 1].basename && event.test(synopsis)
+                    && proposal.characters.some(name => person.test(name))
+                    && (n !== 43 || proposal.places.some(name => /Pemberley/i.test(name)))
+                    && (n !== 46 || !proposal.characters.some(name => /Lydia|Wickham/i.test(name)));
+                if (proposal?.frontmatter) proposals.set(n, proposal);
+                return { passed, summary: passed ? 'Matched the key event and principal character. Source prose unchanged.'
+                    : proposal?.error ?? 'Missing scene details or incorrect extraction.',
+                    sample: { title: proposal?.title, synopsis, characters: proposal?.characters, places: proposal?.places } };
+            })) return cases;
+        }
+
+        // Limit enrichment to two actual links, one of each kind.
+        for (const kind of ['character', 'place'] as const) {
+            const isCharacter = kind === 'character';
+            const proposal = proposals.get(isCharacter ? 34 : 43);
+            if (!proposal) continue;
+            const names = isCharacter ? proposal.characters : proposal.places;
+            const name = names.find(value => (isCharacter ? /Darcy/i : /Pemberley/i).test(value));
+            if (!name) continue;
+            if (!await check('OnboardingEntity', kind + ' ' + name, async () => {
+                const linkedScene = { ...proposal, characters: isCharacter ? [name] : [], places: isCharacter ? [] : [name] };
+                const [profile] = await service.enrichEntities([linkedScene], { kinds: [kind], generateSummaries: true });
+                const text = profile?.summary ?? '';
+                const passed = profile?.kind === kind && profile.name === name && countWords(text) >= 20
+                    && (isCharacter ? !!profile.role && /Elizabeth|Bennet/i.test(text) && /propos|marriage|refus|reject|declar/i.test(text)
+                        : /Darcy/i.test(text) && /estate|grounds|park|house|woods|landscape/i.test(text));
+                return { passed, summary: 'Checked ' + kind + ' details in a ' + countWords(text) + '-word profile.',
+                    sample: { role: profile?.role, summary: text } };
+            })) return cases;
+        }
+        return cases;
+    } finally {
+        capture.mockRestore();
+    }
+}
+
 async function certifyPulse(plugin: never, app: ReturnType<typeof createInMemoryApp>): Promise<FeatureCase[]> {
     const client = getAIClient(plugin);
     primeClient(client);
@@ -327,15 +608,16 @@ async function certifySummary(plugin: never, app: ReturnType<typeof createInMemo
     const maxWords = getSynopsisGenerationWordLimit(settings);
     const scenes = (await getAllSceneData(plugin, app.vault as never))
         .sort((a, b) => placementOf(a.file.name) - placementOf(b.file.name));
+    if (!scenes.length) throw new Error('Summary needs scene text.');
     const step = Math.max(1, Math.floor(scenes.length / (SUMMARY_SCENES + 1)));
     const targets = Array.from({ length: Math.min(SUMMARY_SCENES, scenes.length) }, (_, index) => scenes[Math.min(scenes.length - 1, step * (index + 1))]);
     const cases: FeatureCase[] = [];
     for (const scene of targets) {
         cases.push(await timed(`summary:${scene.file.basename}`, 'summary', async () => {
-            const summaryRun = await client.run({ ...buildSummaryRunRequest(scene, targetWords), ...pinned() });
+            const summaryRun = await client.run(candidateRequest(buildSummaryRunRequest(scene, targetWords)));
             const summaryUsage = extractTokenUsage(summaryRun.provider, summaryRun.responseData);
             const summaryCost = costOf(summaryUsage, summaryRun.validation?.providerCacheStatus);
-            if (summaryRun.aiStatus !== 'success' || !summaryRun.content) {
+            if (!answeredByCandidate(summaryRun) || !summaryRun.content || !summaryUsage) {
                 return { passed: false, summary: `Summary run ${summaryRun.aiStatus}`, refusal: refusalOf(summaryRun), error: summaryRun.error, usage: summaryUsage, costUSD: summaryCost };
             }
             const summary = parseSummaryReply(summaryRun.content);
@@ -349,9 +631,9 @@ async function certifySummary(plugin: never, app: ReturnType<typeof createInMemo
             let synopsis: Awaited<ReturnType<typeof requestSynopsis>> | null = null;
             try {
                 synopsis = await requestSynopsis(async request => {
-                    const run = await client.run({ ...request, ...pinned() });
+                    const run = await client.run(candidateRequest(request));
                     synopsisRuns.push(run);
-                    if (run.aiStatus !== 'success' || !run.content) {
+                    if (!answeredByCandidate(run) || !run.content || !extractTokenUsage(run.provider, run.responseData)) {
                         failedRun = run;
                         throw new Error(`Synopsis run ${run.aiStatus}`);
                     }
@@ -377,9 +659,10 @@ async function certifySummary(plugin: never, app: ReturnType<typeof createInMemo
                 summary: `Summary ${summaryWords} words (target ${targetWords}); Synopsis ${synopsisWords} words (cap ${maxWords})${retried}; both passed the production parsers.`,
                 usage,
                 costUSD,
-                sample: { summary: summary.text, synopsis: synopsis.text }
+                sample: { model: summaryRun.modelResolved, synopsisModels: synopsisRuns.map(run => run.modelResolved), summary: summary.text, synopsis: synopsis.text }
             };
         }));
+        if (!cases[cases.length - 1].passed) break;
     }
     return cases;
 }
@@ -508,6 +791,7 @@ async function certifyInquiry(plugin: never, app: ReturnType<typeof createInMemo
         const usage = (trace as { usage?: TokenUsage }).usage ?? null;
         const findings = result.findings ?? [];
         const passed = result.aiStatus === 'success' && findings.length > 0;
+        const failure = passed ? undefined : inquiryFailure(trace, result.aiReason);
         const plantedFaults = passed ? scorePlantedFaults(findings) : undefined;
         const plantedNote = plantedFaults
             ? ` Planted faults found: ${plantedFaults.filter(fault => fault.found).length}/${plantedFaults.length}.`
@@ -516,9 +800,9 @@ async function certifyInquiry(plugin: never, app: ReturnType<typeof createInMemo
             passed,
             summary: passed
                 ? `Inquiry returned ${findings.length} finding(s) over ${entries.length} scenes; verdict and refs passed the production result builder.${plantedNote}`
-                : `Inquiry ${result.aiStatus ?? 'unknown'}: ${result.aiReason ?? ''}`,
+                : `Inquiry ${result.aiStatus ?? 'unknown'}: ${failure}`,
             plantedFaults,
-            error: passed ? undefined : (result as { aiError?: string }).aiError ?? result.aiReason,
+            error: failure,
             usage,
             costUSD: costOf(usage, trace.cacheStatus),
             sample: passed ? { verdict: result.verdict, summary: result.summary, firstFinding: findings[0] } : undefined
@@ -580,7 +864,10 @@ function writeReport(runCases: FeatureCase[]): void {
 }
 
 describe.skipIf(!LIVE_TRANSPORT || !PROVIDER || !MODEL_ID || !API_KEY)('Live feature certification', () => {
-    it(`certifies Pulse, Summary, Gossamer and Inquiry on ${PROVIDER}/${MODEL_ID}`, async () => {
+    it(`certifies the selected features on ${PROVIDER}/${MODEL_ID}`, async () => {
+        for (const feature of FEATURES) {
+            if (!FEATURE_ORDER.some(name => name === feature)) throw new Error('Unknown certification feature: ' + feature);
+        }
         resetPricingToBuiltin();
         const app = createInMemoryApp(loadBookFiles());
         const plugin = createPlugin(app);
@@ -593,6 +880,9 @@ describe.skipIf(!LIVE_TRANSPORT || !PROVIDER || !MODEL_ID || !API_KEY)('Live fea
             if (FEATURES.has('summary')) cases.push(...await certifySummary(plugin, app));
             if (FEATURES.has('gossamer')) cases.push(await certifyGossamer(plugin, app));
             if (FEATURES.has('inquiry')) cases.push(await certifyInquiry(plugin, app));
+            if (FEATURES.has('date-audit')) cases.push(...await certifyDateAudit(plugin));
+            if (FEATURES.has('runtime')) cases.push(...await certifyRuntime(plugin, app));
+            if (FEATURES.has('onboarding')) cases.push(...await certifyImport(plugin, app));
         } finally {
             unbindGate();
         }

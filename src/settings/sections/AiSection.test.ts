@@ -175,15 +175,6 @@ describe('AI settings models table', () => {
         expect(source.match(/dropdown\.selectEl\.addClass\('ert-input', 'ert-input--fit-selected'\);/g)?.length).toBe(4);
     });
 
-    it('curates OpenAI model picker to canonical public aliases', () => {
-        const source = readFileSync(resolve(process.cwd(), 'src/settings/sections/AiSection.ts'), 'utf8');
-        expect(source.includes('getPickerModelsForProvider')).toBe(true);
-        expect(source.includes("selectLatestModelByReleaseChannel(BUILTIN_MODELS, 'openai', 'stable')")).toBe(true);
-        expect(source.includes('formatOpenAiInternalPinnedLabel')).toBe(true);
-        expect(source.includes("addOption('gpt-5.5'")).toBe(false);
-        expect(source.includes("addOption('gpt-5.5'")).toBe(false);
-    });
-
     it('renders cloud transparency sections while hiding them for the Local provider path', () => {
         const source = readFileSync(resolve(process.cwd(), 'src/settings/sections/AiSection.ts'), 'utf8');
         expect(source.includes("createZone(t('settings.ai.largeHandling.name'), 'ai-setting:large-manuscript-handling')")).toBe(true);

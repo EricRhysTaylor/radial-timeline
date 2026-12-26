@@ -23,12 +23,12 @@ vi.mock('./sceneAnalysis/data', () => ({
 vi.mock('./modals/SceneAnalysisProcessingModal', () => ({
     SceneAnalysisProcessingModal: class {
         constructor(
-            _app: unknown, _plugin: unknown, public getSceneCount: () => Promise<number>,
+            _app: unknown, _plugin: unknown, public getSceneCount: () => Promise<string[]>,
             private confirm: (mode: string, weak: undefined, words: undefined, resume: boolean) => Promise<void>,
             private resumable: boolean,
         ) {}
-        open() { modalOpens(); }
-        openAndRun() { void this.confirm('all', undefined, undefined, false); }
+        open() { modalOpens(this); }
+        start() { void this.confirm('all', undefined, undefined, false); }
         resume() {
             if (this.resumable) return this.confirm('all', undefined, undefined, true);
         }
@@ -43,9 +43,12 @@ beforeEach(() => vi.clearAllMocks());
 describe('Pulse on an entire subplot', () => {
     it('resumes with the same modal that tracks which scenes were completed', async () => {
         await processEntireSubplotWithModal(plugin, vault, 'Romance');
-        const modal = runEntireSubplot.mock.calls[0][3];
+        expect(runEntireSubplot).not.toHaveBeenCalled();
+        const modal = modalOpens.mock.calls[0][0];
+        modal.start();
+        expect(runEntireSubplot.mock.calls[0][3]).toBe(modal);
         expect(runEntireSubplot.mock.calls[0][4]).toBe(false);
-        expect(await modal.getSceneCount()).toBe(2);
+        expect(await modal.getSceneCount()).toEqual(['1.md', '2.md']);
         await modal.resume();
         expect(runEntireSubplot).toHaveBeenCalledTimes(2);
         expect(runEntireSubplot.mock.calls[1].slice(2)).toEqual(['Romance', modal, true]);

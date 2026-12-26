@@ -3,7 +3,7 @@
  * Summary Refresh Command Helper
  * Handles logic for the "Summary refresh" command.
  *
- * Summary = extended AI-generated scene analysis (≈200–300 words, configurable) — primary artifact for Inquiry corpus.
+ * Summary = factual account of scene events at the selected length — primary artifact for Inquiry corpus.
  * Hover blurb = concise scene text (strict word-capped), persisted to the legacy `Synopsis` key when enabled.
  */
 
@@ -93,39 +93,41 @@ function explainSummaryRefreshFailure(
     return raw || t('sceneAnalysis.synopsis.aiErrors.unknownPassFailure', { pass: passLabel });
 }
 
-export async function calculateSynopsisSceneCount(
+function selectedForSummary(scene: SceneData, plugin: RadialTimelinePlugin, mode: ProcessingMode, threshold: number): boolean {
+    const quality = classifySynopsis(scene.frontmatter.Summary, threshold);
+    let selected = false;
+    if (mode === 'synopsis-flagged') selected = isFlaggedForSummaryRefresh(scene);
+    else if (mode === 'synopsis-missing-weak') selected = quality === 'missing' || quality === 'weak' || isSummaryStale(scene, plugin);
+    else if (mode === 'synopsis-missing') selected = quality === 'missing';
+    else if (mode === 'synopsis-all') selected = true;
+    return selected;
+}
+
+async function summaryScenePaths(
     plugin: RadialTimelinePlugin,
     vault: Vault,
     mode: ProcessingMode,
-    weakThreshold?: number
-): Promise<number> {
+    weakThreshold?: number,
+    sizes?: number[],
+    replacements?: string[]
+): Promise<string[]> {
     try {
         const scope = resolveSummaryRefreshScope(plugin);
-        if (scope.files.length === 0) return 0;
+        if (scope.files.length === 0) return [];
         const allScenes = await getAllSceneData(plugin, vault, { files: scope.files });
         const threshold = weakThreshold ?? plugin.settings.synopsisWeakThreshold ?? 75;
 
-        let count = 0;
-        for (const scene of allScenes) {
-            // Scene selection now targets the Summary field
-            const currentSummary = scene.frontmatter.Summary;
-            const quality = classifySynopsis(currentSummary, threshold);
-
-            if (mode === 'synopsis-flagged') {
-                if (isFlaggedForSummaryRefresh(scene)) count++;
-            } else if (mode === 'synopsis-missing-weak') {
-                // Enhanced: missing, weak, OR stale (Due date > last AI update)
-                if (quality === 'missing' || quality === 'weak' || isSummaryStale(scene, plugin)) count++;
-            } else if (mode === 'synopsis-missing') {
-                if (quality === 'missing') count++;
-            } else if (mode === 'synopsis-all') {
-                count++;
+        const selected = allScenes.sort(compareScenesByOrder).filter(scene => selectedForSummary(scene, plugin, mode, threshold));
+        for (const scene of selected) {
+            sizes?.push(scene.body.length);
+            if (scene.frontmatter.Summary || (plugin.settings.alsoUpdateSynopsis && scene.frontmatter.Synopsis)) {
+                replacements?.push(scene.file.path);
             }
         }
-        return count;
+        return selected.map(scene => scene.file.path);
     } catch (error) {
         console.error('Error calculating synopsis count:', error);
-        return 0;
+        return [];
     }
 }
 
@@ -153,7 +155,7 @@ export async function processSynopsisByManuscriptOrder(
     const modal = new SceneAnalysisProcessingModal(
         plugin.app,
         plugin,
-        (mode, weakThreshold) => calculateSynopsisSceneCount(plugin, vault, mode, weakThreshold),
+        (mode, weakThreshold, sizes, replacements) => summaryScenePaths(plugin, vault, mode, weakThreshold, sizes, replacements),
         async (mode, weakThreshold, targetWords, isResuming) => {
             await runSynopsisBatch(plugin, vault, mode, modal, weakThreshold, targetWords, isResuming);
         },
@@ -197,12 +199,7 @@ export async function runSynopsisBatch(
 
     // Scene selection targets Summary quality and freshness gates.
     const scenesToProcess = allScenes.filter(scene => {
-        const quality = classifySynopsis(scene.frontmatter.Summary, threshold);
-        let selected = false;
-        if (mode === 'synopsis-flagged') selected = isFlaggedForSummaryRefresh(scene);
-        else if (mode === 'synopsis-missing-weak') selected = quality === 'missing' || quality === 'weak' || isSummaryStale(scene, plugin);
-        else if (mode === 'synopsis-missing') selected = quality === 'missing';
-        else if (mode === 'synopsis-all') selected = true;
+        const selected = selectedForSummary(scene, plugin, mode, threshold);
         if (isResuming && modal.completedSceneInRun(scene.file.path)) return false;
         // A saved Summary may no longer match the original selection while its requested synopsis is pending.
         return selected || (isResuming && alsoUpdateSynopsis && modal.wroteSummaryInRun(scene.file.path));
@@ -280,6 +277,7 @@ export async function runSynopsisBatch(
                     continue;
                 }
                 batchGuard.recordSuccess();
+                sent.learn?.(target);
                 newSummary = parsed.text;
                 attribution = sent.attribution;
             }
@@ -289,14 +287,17 @@ export async function runSynopsisBatch(
             // Generate the hover blurb from the newly generated Summary, not the full scene text.
             if (alsoUpdateSynopsis && !synopsisStopped) {
                 try {
+                    let learn: ((units: number) => void) | undefined;
                     let synopsisAttribution: string | null = null;
                     const parsed = await requestSynopsis(async request => {
                         const sent = await sendSummaryRefreshRequest(plugin, { ...request, activityJobId: modal.activityJobId, shouldAbort: () => modal.isAborted() });
                         modal.setAiAdvancedContext(sent.advancedContext ?? null);
+                        learn = sent.learn;
                         synopsisAttribution = sent.attribution;
                         return sent.reply;
                     }, scene, newSummary, synopsisMaxWords);
                     if (!parsed.ok) throw new AiCallFailedError(parsed.problem, { aiStatus: 'rejected', aiReason: 'invalid_response' });
+                    if (parsed.attempts === 1) learn?.(synopsisMaxWords);
                     synopsisGuard.recordSuccess();
                     newSynopsis = parsed.text;
                     attribution ??= synopsisAttribution;

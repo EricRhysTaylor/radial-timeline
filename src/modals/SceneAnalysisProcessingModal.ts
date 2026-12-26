@@ -6,6 +6,7 @@
  * AI Scene Analysis Processing Modal
  * This processes scenes for LLM analysis, not story beats (timeline slices)
  */
+import { previewRun, sceneCalls, showRunPreview } from '../ai/cost/runPreview';
 import { App, Modal, ButtonComponent, Notice, setIcon, TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { resolvePulseContentLogsRoot } from '../ai/log';
@@ -14,7 +15,6 @@ import { summarizePulseUsage, type PulseUsageReport } from '../sceneAnalysis/usa
 import type { PassageChoice } from '../sceneAnalysis/passageModels';
 import { passagePicker } from '../sceneAnalysis/passagePicker';
 import { PassageBatch, pulsePermission, reservePulseRun } from '../sceneAnalysis/pulseRunGuard';
-import { PassageLinkModal } from '../sceneAnalysis/PassageLinkModal';
 import { featureRequiredCapabilities } from '../ai/runtime/featureCapabilities';
 import { getModelDisplayName } from '../utils/modelResolver';
 import type { LlmTimingStats } from '../types/settings';
@@ -23,12 +23,12 @@ import type { AIRunAdvancedContext } from '../ai/types';
 import type { AiJobHandle, AiJobOutcome } from '../ai/activity/aiActivity';
 import type { BatchStop } from '../ai/runtime/batchGuard';
 import { redactSensitiveValue } from '../ai/credentials/redactSensitive';
-import { getCanonicalAiSettings, resolveConfiguredProvider, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
+import { CANONICAL_PROVIDER_LABELS, getCanonicalAiSettings, resolveConfiguredProvider, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
 import { getLocalLlmSettings, LOCAL_LLM_BACKEND_LABELS } from '../ai/localLlm/settings';
 import { getActiveBookTitle } from '../utils/books';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import type { PulseGrade } from '../utils/sceneHelpers';
-import { t } from '../i18n';
+import { t, tCount } from '../i18n';
 import { createModalBar } from '../ui/modalBar';
 
 /** The work a mode choice starts. isResuming: Resume after a stop, so skip what the stopped run finished. */
@@ -125,7 +125,7 @@ class ConfirmationModal extends Modal {
 export class SceneAnalysisProcessingModal extends Modal {
     private readonly plugin: RadialTimelinePlugin;
     private readonly onConfirm: ProcessingRun;
-    private readonly getSceneCount: (mode: ProcessingMode, weakThreshold?: number) => Promise<number | string[]>;
+    private readonly getSceneCount: (mode: ProcessingMode, weakThreshold?: number, sizes?: number[], replacements?: string[]) => Promise<number | string[]>;
     /** A run started from the mode choice: Resume reruns it in this window with the same choice. */
     private readonly resumable: boolean;
     private readonly subplotName?: string; // Optional subplot name for resume (subplot processing only)
@@ -157,15 +157,13 @@ export class SceneAnalysisProcessingModal extends Modal {
     private confirmation?: ConfirmationModal;
     private approvedCount?: number;
     private approvedScenes?: Set<string>;
+    private previewSizes = new Map<string, number>();
     private runAiConfig?: string;
     private abortController: AbortController | null = null;
     /** This run's entry in the AI activity record, while it is going. */
     private aiJob: AiJobHandle | null = null;
     get activityJobId(): number | undefined { return this.aiJob?.id; }
     private stoppedItself: BatchStop | null = null;
-    /** Set by openAndRun: the work to start as soon as the modal opens, skipping confirmation. */
-    private skipConfirmation = false;
-
     // Summary-refresh controls
     private synopsisTargetWords: number = 200;
     private synopsisWeakThreshold: number = 75;
@@ -211,7 +209,7 @@ export class SceneAnalysisProcessingModal extends Modal {
     constructor(
         app: App,
         plugin: RadialTimelinePlugin,
-        getSceneCount: (mode: ProcessingMode, weakThreshold?: number) => Promise<number | string[]>,
+        getSceneCount: (mode: ProcessingMode, weakThreshold?: number, sizes?: number[], replacements?: string[]) => Promise<number | string[]>,
         onConfirm: ProcessingRun,
         resumable: boolean = false,
         subplotName?: string,
@@ -246,21 +244,9 @@ export class SceneAnalysisProcessingModal extends Modal {
         // If we're already processing (reopening), show progress view
         if (this.isProcessing) {
             this.showProgressView();
-        } else if (this.skipConfirmation) {
-            void this.startProcessing();
         } else {
             this.showConfirmationView();
         }
-    }
-
-    /**
-     * Open straight into the progress view and start the work at once. The
-     * subplot commands use this: the author has already chosen the scope,
-     * so there is nothing left to confirm.
-     */
-    public openAndRun(): void {
-        this.skipConfirmation = true;
-        this.open();
     }
 
     onClose(): void {
@@ -324,12 +310,12 @@ export class SceneAnalysisProcessingModal extends Modal {
     ): HTMLElement {
         // Use flat header style matching Book Designer (no border/background on header)
         const hero = createModalBar(parent, 'ert-modal-header');
-        const modelLabel = this.getActiveModelDisplayName();
+        const modelLabel = options?.trackStatus ? this.getActiveModelDisplayName() : undefined;
         const bookTitle = getActiveBookTitle(this.plugin.settings);
         const badgeLabel = this.taskType === 'synopsis'
             ? t('sceneAnalysis.processingModal.badgeAiSummary')
             : t('sceneAnalysis.processingModal.badgeAiPulseRun');
-        const parts = [badgeLabel, bookTitle, modelLabel].filter(Boolean);
+        const parts = (options?.trackStatus ? [badgeLabel, bookTitle, modelLabel] : [bookTitle]).filter(Boolean);
         const badgeText = parts.join(' · ');
         hero.createSpan({ text: badgeText, cls: 'ert-scene-analysis-badge' });
         hero.createDiv({ text: this.getProcessingTitle(), cls: 'ert-modal-title' });
@@ -559,6 +545,7 @@ export class SceneAnalysisProcessingModal extends Modal {
         this.ensureModalShell();
         titleEl.setText('');
 
+        getCanonicalAiSettings(this.plugin);
         this.renderProcessingHero(contentEl);
 
         // Summary-refresh controls (plus optional legacy Synopsis update).
@@ -585,6 +572,7 @@ export class SceneAnalysisProcessingModal extends Modal {
                 if (!isNaN(val) && val >= 75 && val <= 500) {
                     this.synopsisTargetWords = val;
                     this.plugin.settings.synopsisTargetWords = val;
+                    void updateCount();
                     void this.plugin.saveSettings();
                     this.checkThresholdWarning(warningEl);
                 }
@@ -683,6 +671,7 @@ export class SceneAnalysisProcessingModal extends Modal {
                 }
                 synopsisWordLimit = Math.round(val);
                 this.plugin.settings.synopsisGenerationMaxWords = synopsisWordLimit;
+                void updateCount();
                 void this.plugin.saveSettings();
                 renderSynopsisHelp();
             };
@@ -698,6 +687,7 @@ export class SceneAnalysisProcessingModal extends Modal {
 
             synopsisCheckbox.addEventListener('change', () => {
                 this.plugin.settings.alsoUpdateSynopsis = synopsisCheckbox.checked;
+                void updateCount();
                 void this.plugin.saveSettings();
             });
         }
@@ -735,7 +725,7 @@ export class SceneAnalysisProcessingModal extends Modal {
                 t('sceneAnalysis.processingModal.modeOptions.synopsisAllDesc'),
                 false
             );
-        } else {
+        } else if (!this.subplotName) {
             // Pulse Modes
             this.createModeOption(
                 modesSection,
@@ -771,9 +761,9 @@ export class SceneAnalysisProcessingModal extends Modal {
         const countSection = contentEl.createDiv({ cls: 'ert-pulse-count ert-glass-card' });
         const countEl = countSection.createDiv({ cls: 'ert-pulse-count-number' });
 
+        const forecast = countSection.createDiv();
         const picker = this.taskType === 'pulse'
             ? this.addPassageChoice(countSection, () => { void updateCount(); }) : undefined;
-
         // Show loading state initially
         countEl.setText(t('sceneAnalysis.processingModal.count.calculating'));
 
@@ -785,30 +775,45 @@ export class SceneAnalysisProcessingModal extends Modal {
         const updateCount = async () => {
             const request = ++revision;
             displayed = undefined;
+            forecast.empty();
+            picker?.linker.empty();
             startButton.setDisabled(true);
             countEl.empty();
             countEl.setText(t('sceneAnalysis.processingModal.count.calculating'));
 
             try {
+                const sizes: number[] = [];
+                const replacements: string[] = [];
                 const scope = await this.getSceneCount(
                     this.selectedMode,
-                    this.taskType === 'synopsis' ? this.synopsisWeakThreshold : undefined
+                    this.taskType === 'synopsis' ? this.synopsisWeakThreshold : undefined, sizes, replacements
                 );
                 if (request !== revision) return;
                 displayed = scope;
                 const count = typeof scope === 'number' ? scope : scope.length;
+                this.previewSizes.clear();
+                if (Array.isArray(scope)) scope.forEach((path, i) => this.previewSizes.set(path, sizes[i]));
                 startButton.setDisabled(false);
                 // ~6 seconds per scene (1.5s delay + 3-5s API call) = 0.1 minutes
                 const estimatedMinutes = this.estimatedMinutes(count);
                 countEl.empty();
 
-                const countText = countEl.createDiv({ cls: 'ert-pulse-count-text' });
-                countText.createSpan({ text: t('sceneAnalysis.processingModal.count.scenesToProcessLabel'), cls: 'ert-pulse-label' });
-                countText.createSpan({ text: `${count}`, cls: 'ert-pulse-number' });
-
-                const timeText = countEl.createDiv({ cls: 'ert-pulse-time-text' });
-                timeText.createSpan({ text: t('sceneAnalysis.processingModal.count.estimatedTimeLabel'), cls: 'ert-pulse-label' });
-                timeText.createSpan({ text: estimatedMinutes === 1 ? t('sceneAnalysis.processingModal.count.oneMinute') : t('sceneAnalysis.processingModal.count.estimatedTimeValue', { minutes: estimatedMinutes }), cls: 'ert-pulse-number' });
+                const scopeText = countEl.createDiv({ cls: 'ert-pulse-count-text' });
+                scopeText.createSpan({ text: tCount('scene', count) });
+                if (count) {
+                    const time = estimatedMinutes === 1 ? t('sceneAnalysis.processingModal.count.oneMinute')
+                        : t('sceneAnalysis.processingModal.count.estimatedTimeValue', { minutes: estimatedMinutes });
+                    scopeText.createSpan({ text: '· ' + time, cls: 'ert-pulse-label' });
+                    if (this.taskType === 'synopsis' && this.plugin.settings.alsoUpdateSynopsis) {
+                        scopeText.createSpan({ text: '· ' + t('ui.runPreview.synopsis'), cls: 'ert-pulse-label' });
+                    }
+                    if (this.taskType === 'synopsis' && replacements.length) {
+                        countEl.createDiv({ cls: 'ert-section-desc', text: t('ui.runPreview.replaces', {
+                            scenes: tCount('scene', replacements.length)
+                        }) });
+                    }
+                    this.previewScope(forecast, sizes, sizes, picker ? { linker: picker.linker, total: countEl } : undefined);
+                }
 
                 if (count > 50) {
                     const warning = countEl.createDiv({ cls: 'ert-pulse-warning' });
@@ -831,7 +836,7 @@ export class SceneAnalysisProcessingModal extends Modal {
         const buttonRow = contentEl.createDiv({ cls: 'ert-modal-actions' });
 
         // Only show purge button for pulse mode (not synopsis), safely separated left
-        if (this.taskType !== 'synopsis') {
+        if (this.taskType !== 'synopsis' && !this.subplotName) {
             const purgeBtn = new ButtonComponent(buttonRow)
                 .setButtonText(t('sceneAnalysis.processingModal.buttons.purge'))
                 .onClick(async () => {
@@ -851,18 +856,14 @@ export class SceneAnalysisProcessingModal extends Modal {
             purgeBtn.buttonEl.addClass('ert-modal-settings-btn', 'ert-btn--destructive');
         }
 
-        if (this.taskType === 'pulse' && !this.subplotName) {
-            new ButtonComponent(buttonRow).setButtonText(t('sceneAnalysis.links.existing')).onClick(() => {
-                this.close();
-                new PassageLinkModal(this.plugin).open();
-            });
-        }
         new ButtonComponent(buttonRow)
             .setButtonText(t('sceneAnalysis.processingModal.buttons.cancel'))
             .onClick(() => this.close());
 
         const startButton = new ButtonComponent(buttonRow)
-            .setButtonText(t('sceneAnalysis.processingModal.buttons.start'))
+            .setButtonText(t(this.taskType === 'pulse'
+                ? 'sceneAnalysis.processingModal.buttons.runPulse'
+                : 'sceneAnalysis.processingModal.buttons.refreshSummaries'))
             .setCta()
             .setDisabled(true)
             .onClick(() => {
@@ -870,12 +871,34 @@ export class SceneAnalysisProcessingModal extends Modal {
                 if (context !== JSON.stringify(this.plugin.settings.aiSettings) || book !== this.plugin.settings.activeBookId ||
                     source !== this.plugin.settings.sourcePath) {
                     new Notice(t('sceneAnalysis.processingModal.scopeChanged'));
+                    if (book === this.plugin.settings.activeBookId && source === this.plugin.settings.sourcePath) {
+                        this.showConfirmationView();
+                    }
                     return;
                 }
                 picker?.keepSelection();
                 return this.requestStart(displayed);
             });
         this.pendingRafId = window.requestAnimationFrame(() => { void updateCount(); });
+    }
+
+    private previewScope(el: HTMLElement, sizes: number[], summaries = sizes,
+        slots?: { linker: HTMLElement; total: HTMLElement }): void {
+        const rows = [previewRun(this.plugin, this.analysisFeature, modelId => {
+            const calls = sceneCalls(this.analysisFeature, this.taskType === 'synopsis' ? summaries : sizes,
+                this.synopsisTargetWords, modelId);
+            if (this.taskType === 'synopsis' && this.plugin.settings.alsoUpdateSynopsis) {
+                // The second call reads the new Summary.
+                calls.push(...sceneCalls('SummaryRefresh', sizes.map(() => this.synopsisTargetWords * 6),
+                    getSynopsisGenerationWordLimit(this.plugin.settings), modelId, true));
+            }
+            return calls;
+        })];
+        const choice = this.passageLookup?.model;
+        if (choice && choice !== 'script') {
+            rows.push(previewRun(this.plugin, 'PassageLookup', id => sceneCalls('PassageLookup', sizes, 0, id), choice));
+        }
+        showRunPreview(el, rows, slots);
     }
 
     private runConfiguration(): string {
@@ -1001,29 +1024,29 @@ export class SceneAnalysisProcessingModal extends Modal {
     }
 
     private addPassageChoice(parent: HTMLElement, onChange: () => void) {
-        const analysis = parent.createDiv({ cls: 'ert-pulse-count-number' });
-        analysis.createSpan({ cls: 'ert-pulse-mode-title', text: t('sceneAnalysis.links.analysisRun') });
-        analysis.createSpan({ text: this.getActiveModelDisplayName() });
-        const row = parent.createEl('label', { cls: 'ert-pulse-count-number' });
-        row.createSpan({ cls: 'ert-pulse-mode-title', text: t('sceneAnalysis.links.method') });
+        const row = parent.createEl('label', { cls: 'ert-run-line' });
+        row.createSpan({ cls: 'ert-run-label', text: t('ui.runPreview.links') });
         const help = parent.createDiv({ cls: 'ert-pulse-mode-desc' });
-        const config = JSON.stringify(this.plugin.settings.aiSettings);
+        const config = JSON.stringify(getCanonicalAiSettings(this.plugin));
         let initialized = false;
         const picker = passagePicker(row, this.plugin, () => !this.isProcessing, (model, local) => {
             this.passageLookup = model === 'script' ? { model } : { model, config };
-            help.setText(t(model === 'script' ? 'sceneAnalysis.processingModal.controls.scriptHelp'
-                : local ? 'sceneAnalysis.processingModal.controls.passagesLocalHelp'
-                    : 'sceneAnalysis.processingModal.controls.passagesCloudHelp'));
+            help.hidden = local || model === 'script';
+            const preview = help.hidden ? null : previewRun(this.plugin, 'PassageLookup', [], model);
+            help.setText(preview ? t('ui.runPreview.cloudLinks', { provider: CANONICAL_PROVIDER_LABELS[preview.provider] }) : '');
             if (initialized) onChange();
         });
+        setAccessibleLabel(picker.select, t('sceneAnalysis.links.method'));
+        const linker = row.createDiv({ cls: 'ert-run-link' });
         picker.apply();
         initialized = true;
         void picker.load(false).then(keys => {
             if (keys?.unavailable) {
+                help.hidden = false;
                 help.setText(t('sceneAnalysis.links.unavailable'));
             }
         });
-        return picker;
+        return { ...picker, linker };
     }
 
     public recordPassageResult(scene: string, linkCount: number | undefined, usedTextFallback = false): void {
@@ -1803,6 +1826,14 @@ export class SceneAnalysisProcessingModal extends Modal {
             } else {
                 // Standard completion: Resume and/or Close buttons
                 if (remainingScenes > 0 && this.resumable && !this.bookChangedSinceRunStart()) {
+                    const pending = this.queueData.filter(item => !this.completedSceneInRun(item.id));
+                    if (this.previewSizes.size && this.runAiConfig === this.runConfiguration()) {
+                        const resume = contentEl.createDiv();
+                        const size = (item: SceneQueueItem) => this.previewSizes.get(item.id) ?? Number.NaN;
+                        this.previewScope(resume, pending.map(size),
+                            pending.filter(item => !this.wroteSummaryInRun(item.id)).map(size));
+                        this.actionButtonContainer.before(resume);
+                    }
                     new ButtonComponent(this.actionButtonContainer)
                         .setButtonText(t('sceneAnalysis.processingModal.buttons.resume', { remaining: remainingScenes }))
                         .setCta()

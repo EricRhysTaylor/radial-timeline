@@ -1,3 +1,4 @@
+import { recordPreview } from '../ai/cost/recordPreview';
 import type { TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
@@ -194,6 +195,7 @@ async function runLookup(plugin: RadialTimelinePlugin, file: TFile, saved: Saved
             batch?.recordFailure(result);
             return await searchText();
         }
+        recordPreview(plugin, 'PassageLookup', result);
         batch?.recordSuccess();
         // NONE is a valid decision. Never backfill it with a keyword match.
         const count = Object.values(links).reduce((sum, refs) => sum + refs.length, 0);

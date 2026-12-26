@@ -298,7 +298,7 @@ export const BUILTIN_MODELS: ModelInfo[] = [
         // cache rates double and output is 1.5x. Request contract per
         // developers.openai.com/api/docs/models/gpt-6.2-sol (read 2026-12-11):
         // Responses, Chat Completions and Batch; reasoning effort (`none` is
-        // rejected; RT never sends an effort on this path); provider-managed
+        // rejected; editorial tasks request high effort); provider-managed
         // sampling; structured outputs, function calling, prompt caching;
         // 1.05M context (922K max input) / 128K output; cutoff 2026-06-01.
         provider: 'openai',
@@ -419,8 +419,8 @@ export const BUILTIN_MODELS: ModelInfo[] = [
         //     caching is on for prompts >= 4,096 tokens at 95% off. RT skips
         //     the cache manager and reads hits from cachedContentTokenCount.
         //   - temperature/top_p/top_k are ignored; sampling is provider-managed.
-        //   - thinking_level low/medium/high, default medium; RT sends no
-        //     thinkingConfig. maxOutputTokens caps thinking + answer together.
+        //   - thinking_level low/medium/high, default medium; editorial
+        //     tasks request high effort. maxOutputTokens caps thinking + answer together.
         // No releasedAt: Gemini 4 Hydrogen stays the Google latest-stable
         // default (the depth lane is an explicit pick, as 3.1 Pro was).
         // Standard pricing since 2026-12-01 (the launch price ended); see pricing.json.
@@ -449,6 +449,7 @@ export const BUILTIN_MODELS: ModelInfo[] = [
             supportsTemperature: false,
             supportsTopP: false,
             supportsExplicitCache: false,
+            supportsReasoningEffort: true,
             supportsCacheWriteOptOut: true
         }
     },
@@ -472,8 +473,8 @@ export const BUILTIN_MODELS: ModelInfo[] = [
         //     (2.5 / 3.x) does not match gemini-4-*, so the constraints below
         //     carry the sampling facts.
         //   - thinking_level low/medium/high/xhigh, default HIGH (3.8 Flash
-        //     defaulted to medium); 'minimal' returns an error. The plugin sends
-        //     no thinkingConfig, so every request thinks at high: more output
+        //     defaulted to medium); 'minimal' returns an error. The plugin requests
+        //     high for editorial tasks. The high default can mean more output
         //     tokens and latency per call than 3.8 Flash. maxOutputTokens caps
         //     thinking and answer together.
         //   - Thought signatures in client-managed histories must be returned
@@ -508,6 +509,7 @@ export const BUILTIN_MODELS: ModelInfo[] = [
             supportsTemperature: false,
             supportsTopP: false,
             supportsExplicitCache: false,
+            supportsReasoningEffort: true,
             supportsCacheWriteOptOut: true
         }
     },

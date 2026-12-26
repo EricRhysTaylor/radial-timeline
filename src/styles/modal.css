@@ -1462,7 +1462,7 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--text-muted);
-  margin-bottom: var(--ert-gap-xs);
+  cursor: pointer;
 }
 
 .ert-ui.ert-scope--modal .ert-omnibus-how-list {
@@ -2144,3 +2144,46 @@
 /* Modal section edges now use theme-native Obsidian border tokens directly
    (var(--background-modifier-border)), so dark and light themes render with
    consistent contrast without a separate .theme-light override block. */
+
+/* Run details share one reading order across the AI dialogs. Keep amounts intact. */
+.ert-ui .ert-run-line,
+.ert-ui .ert-run-info {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--size-4-1) var(--size-4-3);
+    min-width: 0;
+    color: var(--text-muted);
+    font-size: var(--font-ui-small);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+.ert-ui .ert-run-info--named {
+    flex: 1 1 12em;
+}
+.ert-ui .ert-run-line strong,
+.ert-ui .ert-run-price {
+    color: var(--text-normal);
+    font-weight: var(--font-semibold);
+}
+.ert-ui .ert-run-price {
+    margin-inline-start: auto;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--font-ui-small);
+    text-align: end;
+}
+.ert-ui .ert-run-label {
+    min-width: 4em;
+}
+.ert-ui .ert-run-line select {
+    max-width: 100%;
+    min-width: 0;
+    font-size: var(--font-ui-small);
+}
+.ert-ui .ert-run-link {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.ert-ui .ert-run-link:empty {
+    display: none;
+}

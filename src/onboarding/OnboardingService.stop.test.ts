@@ -127,6 +127,22 @@ describe('Onboarding AI stages and Stop', () => {
         expect(stopped).toContain('return;');
     });
 
+    it('keeps the correct scene label when a nearby beat merges into the previous scene', async () => {
+        const chapter = plan(1);
+        chapter.paragraphs = ['A'.repeat(3200), 'They said goodbye.', 'The next day. ' + 'B'.repeat(3200)];
+        run.mockResolvedValue({
+            aiStatus: 'success',
+            content: JSON.stringify({ scenes: [
+                { startParagraph: 1, label: 'Visit', timeJump: false },
+                { startParagraph: 2, label: 'Departure', timeJump: false },
+                { startParagraph: 3, label: 'Morning', timeJump: true }
+            ] })
+        } as AIRunResult); // SAFE: the split service consumes only status and content
+        await service().proposeSplits([chapter]);
+        expect(chapter.breaks).toEqual([2]);
+        expect(chapter.labels).toEqual(['Visit', 'Morning']);
+    });
+
     it('stops splitting after three failures in a row and still splits the rest evenly', async () => {
         run.mockResolvedValue(failed('timeout'));
         const onBatchStop = vi.fn();

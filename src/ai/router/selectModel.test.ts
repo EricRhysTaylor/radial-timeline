@@ -74,6 +74,20 @@ describe('selectModel', () => {
         expect(result.model.alias).toBe('claude-haiku-5-5');
     });
 
+    it('holds Carbon only for Google Auto Inquiry and fails closed without Hydrogen', () => {
+        const auto = (feature: string) => ({ provider: 'google' as const, feature,
+            policy: { type: 'latestStable' as const }, requiredCapabilities: [] });
+        for (const feature of ['Inquiry', 'InquiryMode']) {
+            expect(selectModel(BUILTIN_MODELS, auto(feature)).model.id).toBe('gemini-4-hydrogen');
+            expect(() => selectModel(BUILTIN_MODELS.filter(m => m.id !== 'gemini-4-hydrogen'), auto(feature))).toThrow();
+            expect(selectModel(BUILTIN_MODELS, { ...auto(feature), policy: { type: 'pinned', pinnedAlias: 'gemini-4-carbon' } }).model.id)
+                .toBe('gemini-4-carbon');
+        }
+        for (const feature of ['PulseAnalysis', 'Gossamer']) {
+            expect(selectModel(BUILTIN_MODELS, auto(feature)).model.id).toBe('gemini-4-carbon');
+        }
+    });
+
     it('runs a pinned Haiku 5.5 on Gossamer and Inquiry, which its certification passed', () => {
         for (const feature of ['Gossamer', 'InquiryMode']) {
             const result = selectModel(BUILTIN_MODELS, {
@@ -87,14 +101,14 @@ describe('selectModel', () => {
         }
     });
 
-    it('stops a pinned Haiku 5.5 on Summary, which it has not passed, and suggests the cheapest model that can', () => {
+    it('stops a pinned Haiku on an untested feature and suggests the cheapest capable model', () => {
         let refusal: PinnedModelCannotRunError | null = null;
         try {
             selectModel(BUILTIN_MODELS, {
                 provider: 'anthropic',
                 policy: { type: 'pinned', pinnedAlias: 'claude-haiku-5-5' },
                 requiredCapabilities: ['jsonStrict', 'reasoningStrong'],
-                feature: 'SummaryRefresh'
+                feature: 'UncertifiedFeature'
             });
         } catch (error) {
             refusal = error as PinnedModelCannotRunError;
@@ -113,7 +127,7 @@ describe('selectModel', () => {
                 provider: 'anthropic',
                 policy: { type: 'pinned', pinnedAlias: 'claude-haiku-5-5' },
                 requiredCapabilities: ['jsonStrict', 'reasoningStrong'],
-                feature: 'SummaryRefresh'
+                feature: 'UncertifiedFeature'
             });
         } catch (error) {
             refusal = error as PinnedModelCannotRunError;
@@ -153,6 +167,21 @@ describe('selectModel', () => {
                 }
             }
         }
+    });
+
+    it.each(['TimelineAuditAI', 'SummaryRefresh', 'RuntimeAI'])('uses Haiku for %s on Auto and respects a different pin and the context limit', feature => {
+        const request = {
+            provider: 'anthropic' as const, feature,
+            requiredCapabilities: ['jsonStrict', 'reasoningStrong'] as Capability[],
+            policy: { type: 'pinned' as const, pinnedAlias: 'claude-haiku-5-5' }
+        };
+        expect(selectModel(BUILTIN_MODELS, request).model.id).toBe('claude-haiku-5-5');
+        expect(() => selectModel(BUILTIN_MODELS, { ...request, contextTokensNeeded: 2_000_000 })).toThrow(PinnedModelCannotRunError);
+        const automatic = { ...request, policy: { type: 'latestStable' as const } };
+        expect(selectModel(BUILTIN_MODELS, automatic).model.id).toBe('claude-haiku-5-5');
+        expect(() => selectModel(BUILTIN_MODELS, { ...automatic, contextTokensNeeded: 2_000_000 })).toThrow(PinnedModelCannotRunError);
+        expect(() => selectModel(BUILTIN_MODELS.filter(m => m.alias !== 'claude-haiku-5-5'), automatic)).toThrow(/unavailable/);
+        expect(selectModel(BUILTIN_MODELS, { ...request, policy: { type: 'pinned', pinnedAlias: 'claude-sonnet-5-6' } }).model.id).toBe('claude-sonnet-5-6');
     });
 
     it('certification does not change automatic selection', () => {

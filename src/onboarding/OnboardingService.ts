@@ -85,8 +85,7 @@ import {
   type ScenePlan,
 } from './sceneSplitting';
 import { basename, openingWords, sanitizeFileName, suggestOnboardingFolderName } from './paths';
-import { selectModel } from '../ai/router/selectModel';
-import { BUILTIN_MODELS } from '../ai/registry/builtinModels';
+import { resolveConfiguredProvider, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
 import { buildEntityNoteContent, entityFolderFor, type EntityKind } from '../utils/entityNotes';
 import type { Stage } from '../utils/constants';
 
@@ -128,15 +127,7 @@ export interface CloudEngineStatus {
   modelId?: string;
   /** Author-facing label for that model. */
   modelLabel?: string;
-  /**
-   * Set when the resolved model is NOT the one policy asked for.
-   *
-   * `selectModel` does not throw on an unavailable pinned alias — it falls
-   * back to the provider's latest stable model and records a warning. That
-   * warning used to be dropped here, which meant a forecast could quote one
-   * model while the run used another. Surfacing it is the difference between
-   * an estimate and a guess.
-   */
+  /** A retired pin may move to a same-tier successor. */
   substitutedFromAlias?: string;
 }
 
@@ -284,7 +275,7 @@ export class OnboardingService {
   /** Can the configured Settings → AI provider serve as the cloud engine? */
   async cloudAvailability(): Promise<CloudEngineStatus> {
     const aiSettings = validateAiSettings(this.plugin.settings.aiSettings ?? null).value;
-    const provider = aiSettings.provider;
+    const provider = resolveConfiguredProvider(aiSettings, 'Onboarding');
     const label = CLOUD_PROVIDER_LABELS[provider] ?? '';
     if (this.plugin.settings.enableAiSceneAnalysis !== true) {
       return { ok: false, provider, label, reason: t('notices.aiTurnedOff') };
@@ -296,37 +287,15 @@ export class OnboardingService {
     if (!key) {
       return { ok: false, provider, label, reason: `${label} API key is not set.` };
     }
-    // Resolve the model the same way aiClient will: the Onboarding feature
-    // profile first, then the global policy.
-    //
-    // Two distinct outcomes, and they must not be conflated:
-    //   - selectModel THROWS only when no catalog model satisfies the
-    //     capability floor for this provider. Then there is no model, and
-    //     modelId stays undefined.
-    //   - selectModel SUBSTITUTES when a pinned alias is merely unavailable
-    //     (e.g. a Claude alias under an OpenAI provider). It returns a
-    //     different model and records a warning. That is not a failure, but
-    //     it is also not what was asked for, so it is reported.
-    let modelId: string | undefined;
-    let modelLabel: string | undefined;
-    let substitutedFromAlias: string | undefined;
+    // Price the same model and provider that will actually see the manuscript.
+    const selection = resolveConfiguredSelection(aiSettings, { feature: 'Onboarding', requiredCapabilities: ['jsonStrict'] });
+    if (!selection) return { ok: false, provider, label, reason: t('modalSetup.aiModel') };
     const policy = aiSettings.featureProfiles?.Onboarding?.modelPolicy ?? aiSettings.modelPolicy;
-    try {
-      const selection = selectModel(BUILTIN_MODELS, {
-        provider,
-        policy,
-        requiredCapabilities: ['jsonStrict']
-      });
-      modelId = selection.model.id;
-      modelLabel = selection.model.label;
-      const requestedAlias = policy.type === 'pinned' ? policy.pinnedAlias : undefined;
-      if (requestedAlias && selection.model.alias !== requestedAlias) {
-        substitutedFromAlias = requestedAlias;
-      }
-    } catch {
-      modelId = undefined;
-    }
-    return { ok: true, provider, label, modelId, modelLabel, substitutedFromAlias };
+    const alias = policy.type === 'pinned' ? policy.pinnedAlias : undefined;
+    return {
+      ok: true, provider, label, modelId: selection.model.id, modelLabel: selection.model.label,
+      substitutedFromAlias: alias && selection.model.alias !== alias ? alias : undefined
+    };
   }
 
   /**
@@ -759,10 +728,15 @@ export class OnboardingService {
               breaks = clampBreaksToCount(breaks, plan.labels.length);
             }
             // Scene-size floor: scenes are substantial units, not fragments.
-            plan.breaks = mergeShortSegments(plan.paragraphs, breaks, MIN_SCENE_CHARS);
+            const timeJumps = plan.labels.length ? [] : breaksFromStarts(parsed.value.timeJumps, plan.paragraphs.length);
+            plan.breaks = mergeShortSegments(plan.paragraphs, breaks, MIN_SCENE_CHARS, timeJumps);
             // Adopt AI labels only when the file had no argument beats of its own.
             if (plan.labels.length === 0) {
-              plan.labels = parsed.value.labels.filter((label) => label.length > 0);
+              // Merging a short scene drops its start. Keep each surviving
+              // label attached to its original paragraph, including blanks.
+              const { starts, labels } = parsed.value;
+              const byStart = new Map(starts.map((start, index) => [start, labels[index]]));
+              plan.labels = [0, ...plan.breaks].map(index => byStart.get(index + 1) ?? '');
             }
             outcomes.set(plan.sourceRef, 'split');
           }

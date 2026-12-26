@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { migrateSceneFrontmatterIds } from '../migrations/sceneIds';
+import { confirmWithErtModal } from '../modals/ErtConfirmModal';
 import { TFile } from 'obsidian';
 import { FakeElement, FakeWindow } from '../../tests/mocks/fakeDom';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
@@ -79,9 +81,13 @@ class Node extends FakeElement {
     }
 }
 
+vi.mock('../migrations/sceneIds', () => ({ migrateSceneFrontmatterIds: vi.fn(async () => 0) }));
+vi.mock('../modals/ErtConfirmModal', () => ({ confirmWithErtModal: vi.fn() }));
+
 const pane = { width: 1200, height: 800 };
 let letterWidth = 10;
 beforeEach(() => {
+    vi.mocked(confirmWithErtModal).mockReset().mockResolvedValue(true);
     letterWidth = 10;
     const doc = {
         createElementNS: (_: string, tag: string) => new Node(tag),
@@ -130,7 +136,7 @@ async function openInquiry() {
     const root = new Node('div');
     Object.assign(view, {
         contentEl: root,
-        containerEl: new Node('div'),
+        containerEl: Object.assign(new Node('div'), { isConnected: true }),
         getResolvedEngine: () => ({ provider: 'anthropic', modelId: 'claude', modelLabel: 'Claude', hasCredential: true, blocked: false })
     });
     view.onload();
@@ -280,6 +286,23 @@ it('keeps the scenes a run sent, and reads them again when it ends', async () =>
     expect(view.corpus.scenes).toHaveLength(390);
     nextPage(root).click();
     expect(root.find('ert-inquiry-cc-class-label')[0].content).toContain('390');
+});
+
+it('never starts a single paid run when the price preview is cancelled', async () => {
+    const { view, readNote, changeNote } = await openInquiry();
+    readNote.mockImplementation(() => ({ frontmatter: { Class: 'Scene', ID: '', Words: 1200, Summary: 'Penelope waits.' } }));
+    changeNote();
+    vi.mocked(migrateSceneFrontmatterIds).mockClear();
+    const runWithTrace = vi.fn();
+    Object.assign(view, {
+        isInquiryReadOnly: () => false, isInquiryRunDisabled: () => false,
+        runner: { runWithTrace }
+    });
+    vi.mocked(confirmWithErtModal).mockResolvedValueOnce(false);
+    await view.runInquiry(view.getPromptOptions('setup')[0], { bypassTokenGuard: true });
+    expect(confirmWithErtModal).toHaveBeenCalledOnce();
+    expect(migrateSceneFrontmatterIds).not.toHaveBeenCalled();
+    expect(runWithTrace).not.toHaveBeenCalled();
 });
 
 it('shows the scenes a run sends when a note changed just before it', async () => {

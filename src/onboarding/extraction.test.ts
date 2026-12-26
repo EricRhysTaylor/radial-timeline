@@ -183,6 +183,7 @@ describe('parseSplitProposal', () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.value.starts).toEqual([1, 9]);
+      expect(result.value.timeJumps).toEqual([]);
       expect(result.value.labels).toEqual(['The gods in council', "Minerva's visit"]);
     }
   });

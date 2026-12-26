@@ -63,6 +63,7 @@ export class FakeElement {
     value = '';
     placeholder = '';
     draggable = false;
+    dataset: Record<string, string> = {};
     private listeners = new Map<string, Array<(event?: unknown) => void>>();
     classList = {
         add: (...names: string[]): void => { this.cls = [this.cls, ...names].filter(Boolean).join(' '); },

@@ -161,6 +161,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         this.disposeActiveBookSections();
         this.publishScope?.unload();
         this.publishScope = undefined;
+        if (this.publishHost) this._openPublishTab = this.publishHost.dataset.workspace;
         this.publishHost = undefined;
         this.disposeAiSection();
         this._aiTabActivationHandler = null;
@@ -184,6 +185,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         window.setTimeout(() => {
             if (this._settingsShown) return;
             this._hasExplicitTabRequest = false;
+            this._openPublishTab = undefined;
             this.endSectionReveal();
         }, 0);
         this.disposeAsyncWork();
@@ -722,6 +724,8 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
     }
 
     private publishHost?: HTMLElement;
+    /** Publish's open tab, kept while Obsidian draws Settings again; forgotten when Settings closes (see hide). */
+    private _openPublishTab?: string;
     private publishScope?: Component;
 
     private renderPublishPanel(): void {
@@ -1087,6 +1091,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
 
         const publishingStack = publishingContent.createDiv({ cls: ERT_CLASSES.STACK });
         this.publishHost = publishingStack.createDiv({ cls: 'ert-publish-panel' });
+        if (this._openPublishTab) this.publishHost.dataset.workspace = this._openPublishTab;
         this.renderPublishPanel();
 
         const aiSection = aiContent.createDiv({ attr: { [ERT_DATA.SECTION]: 'ai' } });

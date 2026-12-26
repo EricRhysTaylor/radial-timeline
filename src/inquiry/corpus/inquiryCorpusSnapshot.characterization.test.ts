@@ -131,16 +131,16 @@ describe('characterization: refreshCorpus six-step shape (post Slice 1)', () => 
 });
 
 // ─────────────────────────────────────────────────────────────────────────
-//  Caller surface: refreshCorpus is invoked exactly three times today
-//  (general refresh + omnibus dual-call) — audit §5 #3 +
+//  Caller surface: refreshCorpus is invoked exactly four times today
+//  (general refresh + single run + omnibus dual-call) — audit §5 #3 +
 //  §2d + Risk #5
 // ─────────────────────────────────────────────────────────────────────────
 
 describe('characterization: refreshCorpus callers', () => {
-    it('refreshCorpus is invoked exactly 3 times in InquiryView today', () => {
-        // refreshDataDependencies (1) and the Omnibus refreshes before and after its prompt (2).
+    it('refreshCorpus is invoked exactly 4 times in InquiryView today', () => {
+        // refreshDataDependencies (1), a single run after a note changed (1) and the Omnibus refreshes before and after its prompt (2).
         const calls = INQUIRY_VIEW_SRC.match(/this\.refreshCorpus\(\);/g) ?? [];
-        expect(calls.length).toBe(3);
+        expect(calls.length).toBe(4);
     });
 
     it('runOmnibusInquiry calls refreshCorpus before AND after the plan prompt', () => {

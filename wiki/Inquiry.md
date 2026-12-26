@@ -101,7 +101,7 @@ Any Corpus Manager overrides applied in the view affect the current Inquiry sess
 <a name="corpus-pages"></a>
 ### Reading the corpus
 
-The corpus strip at the right of the view draws every note in the corpus as a page. One look tells you how each scene is sent, how far along it is, and how much material it holds.
+The corpus strip draws every note in the corpus as a page. In a wide pane it stands beside the glyph, and in a tall pane it lies under it. One look tells you how each scene is sent, how far along it is, and how much material it holds.
 
 <p align="center"><img src="images/inquiry-corpus-pages.webp" alt="The Odyssey's corpus strip beside its legend: green filled pages for full scenes, three faded red pages for excluded scenes, and six blue outlined pages with a red corner X for summary scenes with thin summaries" width="440"></p>
 <p align="center"><sub>The corpus strip and its legend. Hover the asterisk (*) above the strip to open the legend.</sub></p>

@@ -78,7 +78,8 @@ import { renderInquiryBriefingSessionItem } from './briefing/inquiryBriefingRend
 import { HoverPopoverController } from './dom/hoverPopoverController';
 import { anchorPanelNearTrigger } from './dom/panelAnchoring';
 import { createInquiryTitleBar, type InquiryTitleBar } from './dom/inquiryTitleBar';
-import { getDefaultMinimapWidth } from './minimap/inquiryMinimapLayout';
+import { getMinimapPageSize } from './minimap/inquiryMinimapLayout';
+import { BASE_SIZE, buildInquiryPaneLayout, floorLineHeight, type InquiryPaneLayout } from './inquiryPaneLayout';
 import { deriveBriefingArtifactClassFlags } from './briefing/briefingArtifactStatus';
 import { DisposableRegistry, clearTrackedTimer } from '../core/disposable';
 import { SceneDossierController } from './render/sceneDossierController';
@@ -188,6 +189,7 @@ import {
 import { createSvgElement, createSvgGroup, createSvgText, clearSvgChildren } from './minimap/svgUtils';
 import {
     InquiryMinimapRenderer,
+    MINIMAP_CLOCK_WIDTH,
     MIN_PROCESSING_MS,
     getExecutionColorValue,
 } from './minimap/InquiryMinimapRenderer';
@@ -248,11 +250,17 @@ import {
 } from './render/inquiryHudRenderer';
 import { buildInquiryContentLogContent, buildInquiryLogContent } from './render/inquiryLogBuilders';
 import {
+    CACHE_COUNTDOWN_SIZE,
     GLYPH_EMPTY_STATE_STUB,
     GLYPH_PLACEHOLDER_DEPTH,
     GLYPH_PLACEHOLDER_FLOW,
-    MODE_ICON_OFFSET_Y,
-    MODE_ICON_VIEWBOX,
+    LENS_BACKDROP_SIZE,
+    LENS_BACKDROP_VIEWBOX,
+    PREVIEW_RUNNING_NOTE_CLOCK_GAP,
+    PREVIEW_RUNNING_NOTE_LINE_HEIGHT,
+    PREVIEW_RUNNING_NOTE_MAX_LINES,
+    PREVIEW_RUNNING_NOTE_SIZE,
+    PREVIEW_RUNNING_NOTE_Y,
     SCENE_DOSSIER_CANVAS_Y,
     SCENE_DOSSIER_HIDE_DELAY_MS,
     SCENE_DOSSIER_HOVER_DELAY_MS,
@@ -379,7 +387,7 @@ import {
     getCorpusCcHeaderLabel as getCorpusCcHeaderLabelPure,
     getCorpusCcHeaderTooltip as getCorpusCcHeaderTooltipPure
 } from './utils/inquiryCorpusStripMinimap';
-import { buildIconSymbols, buildSceneDossierResources, buildZoneGradients } from './render/inquirySvgDefs';
+import { buildIconSymbols, buildLensBackdropMask, buildSceneDossierResources, buildZoneGradients } from './render/inquirySvgDefs';
 import { compareNatural } from '../utils/prefixOrder';
 
 const INQUIRY_PAYLOAD_STATS_REFRESH_DEBOUNCE_MS = 150;
@@ -401,7 +409,12 @@ type InquirySingleRunOutcome =
     | { kind: 'not-run'; reason: string };
 
 /** Wait between questions in Ask every question (Eric, 2026-12-10 mockup). */
+// The cache countdown sits under the left end of the minimap, clear of its 0.
+const HUD_OFFSET_X = 44;
+const HUD_OFFSET_Y = 50;
 const GUIDED_COUNTDOWN_MS = 8000;
+
+type CorpusEntryLists = Map<string, { entries: CorpusManifestEntry[]; resolvedRoots: string[] }>;
 
 export class InquiryView extends ItemView {
     static readonly viewType = INQUIRY_VIEW_TYPE;
@@ -479,7 +492,9 @@ export class InquiryView extends ItemView {
     // view instance can be reopened after onClose without leaking.
     private viewDisposables = new DisposableRegistry();
     /** Set only while the briefing bar lists the current briefs; see getCurrentBriefSequence. */
-    private corpusEntryMemo: Map<string, { entries: CorpusManifestEntry[]; resolvedRoots: string[] }> | null = null;
+    private corpusEntryMemo: CorpusEntryLists | null = null;
+    /** The notes behind the current drawing, for a resize to use again. Null once a note changes. */
+    private drawnCorpus: { lists: CorpusEntryLists; properties: Map<string, Record<string, unknown> | null>; wordCounts?: number[] } | null = null;
     private readonly briefingPurgeScanner = new InquiryBriefingPurgeScanner({
         getScenes: () => this.corpus?.scenes ?? [], // SAFE: corpus not loaded yet — purge scanner sees no scenes
         getScope: () => this.state.scope,
@@ -512,7 +527,16 @@ export class InquiryView extends ItemView {
     private activeOmnibusModal?: InquiryOmnibusModal;
     private activeCancelRunModal?: InquiryCancelRunModal;
     private readonly minimap = new InquiryMinimapRenderer();
-    private minimapPage = 0;
+    private paneLayout: InquiryPaneLayout = buildInquiryPaneLayout(BASE_SIZE, BASE_SIZE, { scenes: 0, corpus: [] });
+    private paneSize = { width: BASE_SIZE, height: BASE_SIZE };
+    private paneResizeFrame?: number;
+    private paneBackground?: SVGRectElement;
+    /** A hidden leaf measures all text as zero wide, so its drawing is laid out again once shown. */
+    private drawnWhileHidden = false;
+    /** The widths and text size the visible question or answer was wrapped for. */
+    private previewFit = '';
+    private hudGroup?: SVGGElement;
+    private minimapFirstIndex = 0;
     private minimapPageScope?: string;
     private wasRunning = false;
     /** This run's entry in the AI activity record, while a real run is going. */
@@ -538,7 +562,6 @@ export class InquiryView extends ItemView {
     private glyphHit?: SVGRectElement;
     private flowRingHit?: SVGCircleElement;
     private depthRingHit?: SVGCircleElement;
-    private modeIconToggleHit?: SVGRectElement;
     private findingsTitleEl?: SVGTextElement;
     private summaryEl?: SVGTextElement;
     private verdictEl?: SVGTextElement;
@@ -567,11 +590,14 @@ export class InquiryView extends ItemView {
     private previewHero?: SVGTextElement;
     private previewMeta?: SVGTextElement;
     private previewRunningNote?: SVGTextElement;
+    private runningNoteText = '';
+    private runningNoteGrowth = 0;
     private previewFooter?: SVGTextElement;
     private previewClickTarget?: SVGRectElement;
     private previewRows: InquiryPreviewRow[] = [];
     private previewRowDefaultLabels: string[] = [];
     private previewHideTimer?: number;
+    private previewContent?: Parameters<InquiryView['updatePromptPreview']>;
     private previewLast?: { zone: InquiryZone; question: string; questionId?: string };
     private previewLocked = false;
     private previewShimmerGroup?: SVGGElement;
@@ -596,10 +622,13 @@ export class InquiryView extends ItemView {
     private ccCorpusUnderline?: SVGLineElement;
     private ccLegendTrigger?: SVGGElement;
     private ccLegendPanel?: SVGGElement;
+    private ccCells?: SVGGElement;
     private ccLabelHint?: SVGGElement;
     private ccLabelHintIcon?: SVGUseElement;
     private ccPager?: InquiryCorpusStripRefs['ccPager'];
     private ccPage = 0;
+    private ccFirstEntryKey?: string;
+    private ccGroups: CorpusCcGroup[] = [];
     private ccPageScope?: string;
     private ccClassLabels: CorpusCcHeader[] = [];
     private ccEntries: CorpusCcEntry[] = [];
@@ -625,6 +654,8 @@ export class InquiryView extends ItemView {
     private freshModeTouchedBookIds = new Set<string>();
     /** The scenes to read again when the running question ends: the notes were read while it ran. */
     private refreshAfterRun?: () => void;
+    /** A note changed since the scenes were last read. Kept through a run, which keeps the scenes it sent. */
+    private scenesChanged = false;
     // lastTargetSceneIdsByBookId + targetPersistTimer moved into
     // InquirySelectionState (Slice 2b). See selection.* method calls.
     // Corpus snapshot lifecycle (Slice 1) — the InquiryCorpusSnapshotController
@@ -758,6 +789,18 @@ export class InquiryView extends ItemView {
         return 'ri-logo';
     }
 
+    onload(): void {
+        super.onload();
+        // A resize draws from the notes read last, so an edited note makes the next one read again.
+        const forgetDrawnCorpus = (): void => {
+            this.forgetDrawnCorpus();
+            this.scenesChanged = true;
+        };
+        this.registerEvent(this.app.metadataCache.on('changed', forgetDrawnCorpus));
+        this.registerEvent(this.app.vault.on('delete', forgetDrawnCorpus));
+        this.registerEvent(this.app.vault.on('rename', forgetDrawnCorpus));
+    }
+
     async onOpen(): Promise<void> {
         let ok = false;
         try {
@@ -806,6 +849,7 @@ export class InquiryView extends ItemView {
         // active-leaf-change re-render pattern in TimeLineView.
         this.registerEvent(this.app.workspace.on('active-leaf-change', () => {
             if (this.app.workspace.getActiveViewOfType(InquiryView) !== this) return;
+            this.fitPane();
             if (this.isResultsState() && this.state.activeResult) {
                 this.showResultsPreview(this.state.activeResult);
             }
@@ -888,6 +932,13 @@ export class InquiryView extends ItemView {
     }
 
     onResize(): void {
+        // Dragging a divider reports many sizes per frame.
+        if (this.rootSvg && this.paneResizeFrame === undefined) {
+            this.paneResizeFrame = window.requestAnimationFrame(() => {
+                this.paneResizeFrame = undefined;
+                this.fitPane();
+            });
+        }
         for (const [panel, trigger] of [
             [this.enginePanelEl, this.engineBadgeGroup],
             [this.briefingPanelEl, this.artifactButton],
@@ -896,6 +947,61 @@ export class InquiryView extends ItemView {
                 anchorPanelNearTrigger(panel, trigger, this.contentEl, 'right');
             }
         }
+    }
+
+    /** Lay the drawing out again when the pane has a new size. */
+    private fitPane(): void {
+        const size = this.measurePane();
+        const fits = size?.width === this.paneSize.width && size?.height === this.paneSize.height;
+        if (!size || (fits && !this.drawnWhileHidden)) return;
+        this.hideSceneDossier(true);
+        this.drawAgain();
+        this.positionGuidedPanel();
+    }
+
+    /** Null while the leaf is hidden and has no size. */
+    private measurePane(): { width: number; height: number } | null {
+        const rect = this.rootSvg?.getBoundingClientRect();
+        return rect?.width && rect.height ? { width: rect.width, height: rect.height } : null;
+    }
+
+    /** True while the leaf is hidden. fitPane then draws everything again once it is shown. */
+    private markHiddenDrawing(): boolean {
+        if (this.measurePane()) return false;
+        this.drawnWhileHidden = true;
+        this.previewFit = '';
+        return true;
+    }
+
+    private updatePaneLayout(scenes: number): void {
+        if (!this.rootSvg) return;
+        this.drawnWhileHidden = false;
+        if (!this.markHiddenDrawing()) this.paneSize = this.measurePane() ?? this.paneSize;
+        const layout = buildInquiryPaneLayout(this.paneSize.width, this.paneSize.height, {
+            scenes,
+            corpus: this.ccGroups.map(group => ({
+                count: group.items.length,
+                label: this.getCorpusCcHeaderLabel(group.className, group.count, group.headerLabel)
+            }))
+        });
+        this.paneLayout = layout;
+        const { x, y, width, height } = layout.viewBox;
+        this.rootSvg.setAttribute('viewBox', `${x} ${y} ${width} ${height}`);
+        this.rootSvg.style.setProperty('--ert-inquiry-text-floor', `${layout.textFloor.toFixed(2)}px`);
+        for (const [name, value] of Object.entries(layout.viewBox)) this.paneBackground?.setAttribute(name, String(value));
+        this.minimap.setPane(layout);
+    }
+
+    /** Wrap the visible question or answer again for the pane's new width. */
+    private reflowPreview(): void {
+        if (!this.previewContent || !this.previewGroup?.classList.contains('is-visible')) return;
+        // The caches know the wrap width but not the text size, which also follows the pane.
+        this.previewHero?.removeAttribute('data-rt-wrap-cache');
+        this.previewHero?.removeAttribute('data-rt-hero-cache');
+        this.wrapRunningNote();
+        this.updatePromptPreview(...this.previewContent);
+        if (!this.previewGroup.classList.contains('is-results')) return;
+        this.updateResultsFooterPosition();
     }
 
     async onClose(): Promise<void> {
@@ -941,6 +1047,10 @@ export class InquiryView extends ItemView {
         track('payloadStatsRefreshTimer');
         track('sourcesRefreshTimer');
         this.viewDisposables.add(() => this.minimap.stopRunningAnimations());
+        this.viewDisposables.add(() => {
+            if (this.paneResizeFrame !== undefined) window.cancelAnimationFrame(this.paneResizeFrame);
+            this.paneResizeFrame = undefined;
+        });
         this.viewDisposables.add(() => this.minimap.cancelFadeOut());
     }
 
@@ -973,12 +1083,15 @@ export class InquiryView extends ItemView {
                 this.svgDefs = defs;
                 buildIconSymbols(defs, (holder, icon) => this.createIconSymbol(holder, icon));
                 buildZoneGradients(defs, { styleSource: this.getStyleSource(), minimap: this.minimap });
+                buildLensBackdropMask(defs);
                 buildSceneDossierResources(defs);
             },
             getBackgroundHref: () => this.getInquiryAssetHref('images/radial_texture.png'),
             buildDebugOverlay: this.buildDebugOverlay.bind(this)
         });
         this.rootSvg = shell.rootSvg;
+        this.paneBackground = shell.background;
+        this.hudGroup = shell.hudGroup;
         this.buildTitleBar();
         this.setupPanel = createInquirySetupPanel(this.contentEl);
         this.registerDomEvent(this.setupPanel.sources.button, 'click', () => this.openInquirySetupSources());
@@ -990,8 +1103,7 @@ export class InquiryView extends ItemView {
         this.registerSvgEvent(this.engineTimerLabel, 'click', () => this.clearContextWindow());
 
         adoptSvgTooltips(this.rootSvg);
-        this.minimap.initElements(shell.minimapGroup, VIEWBOX_SIZE);
-        this.renderModeIcons(shell.minimapGroup);
+        this.minimap.initElements(shell.minimapGroup);
 
         this.glyphAnchor = shell.glyphAnchor;
         const glyphSeed = this.resolveGlyphSeed();
@@ -1008,6 +1120,7 @@ export class InquiryView extends ItemView {
         this.glyphHit = this.glyph.labelHit;
 
         this.buildPromptPreviewPanel(shell.canvasGroup);
+        this.renderLensBackdrop(shell.canvasGroup);
         this.buildSceneDossierLayer(this.rootSvg, SCENE_DOSSIER_CANVAS_Y);
         bindInquiryDesktopShellEvents({
             registerDomEvent: (element, event, handler, options) => this.registerBoundDomEvent(element, event, handler, options),
@@ -1016,7 +1129,6 @@ export class InquiryView extends ItemView {
             glyphHit: this.glyphHit,
             flowRingHit: this.flowRingHit,
             depthRingHit: this.depthRingHit,
-            modeIconToggleHit: this.modeIconToggleHit,
             onBackgroundClick: (event: MouseEvent) => {
                 if (!this.isErrorState()) return;
                 const backgroundTarget = elementOf(event.target)?.closest('.ert-inquiry-bg, .ert-inquiry-bg-image');
@@ -1034,26 +1146,6 @@ export class InquiryView extends ItemView {
             onDepthRingClick: () => {
                 if (this.isInquiryGuidanceLockout()) return;
                 this.handleRingClick('depth');
-            },
-            onModeIconClick: () => {
-                if (this.isInquiryGuidanceLockout() || this.isModeIconCovered()) return;
-                this.handleModeIconToggleClick();
-            },
-            onModeIconEnter: () => {
-                if (this.isInquiryGuidanceLockout() || this.state.isRunning || this.isModeIconCovered()) return;
-                this.setModeIconHoverState(true);
-                this.setHoverText(this.buildModeToggleHoverText());
-            },
-            onModeIconLeave: () => {
-                this.setModeIconHoverState(false);
-                if (this.isInquiryGuidanceLockout()) return;
-                this.clearHoverText();
-            },
-            onModeIconKeydown: (event: KeyboardEvent) => {
-                if (this.isInquiryGuidanceLockout() || this.isModeIconCovered()) return;
-                if (event.key !== 'Enter' && event.key !== ' ') return;
-                event.preventDefault();
-                this.handleModeIconToggleClick();
             },
             onGlyphEnter: () => {
                 if (this.isInquiryGuidanceLockout()) return;
@@ -1213,7 +1305,7 @@ export class InquiryView extends ItemView {
             menu.addItem(item => item.setTitle(this.getLensLabel(lens))
                 .setChecked(this.state.mode === lens)
                 .onClick(() => {
-                    if (this.state.mode !== lens) this.handleModeIconToggleClick();
+                    if (this.state.mode !== lens) this.toggleLens();
                 }));
         }
         const rect = anchor.getBoundingClientRect();
@@ -1738,6 +1830,7 @@ export class InquiryView extends ItemView {
     }
 
     private getSelectedSceneOverrideEntries(): Array<{ entryKey: string; mode: SceneInclusion }> {
+        if (this.corpusService.itemOverrideCount === 0) return [];
         const entries = this.getCorpusCcEntries().filter(entry => entry.classKey === 'scene');
         const selected: Array<{ entryKey: string; mode: SceneInclusion }> = [];
         entries.forEach(entry => {
@@ -2358,10 +2451,7 @@ export class InquiryView extends ItemView {
     private getCurrentBriefSequence(): InquiryBriefingNeighbor[] {
         const engine = this.resolveEngineSelectionForRun();
         const briefs: InquiryBriefingNeighbor[] = [];
-        // Every question reads the same notes, so the vault is listed once per
-        // kind of question here rather than once per question.
-        this.corpusEntryMemo = new Map();
-        try {
+        this.withCorpusListedOnce(() => {
             for (const question of this.getOmnibusQuestions()) {
                 const described = this.describeQuestionForRun(question, engine.modelId);
                 const session = described.session;
@@ -2374,10 +2464,22 @@ export class InquiryView extends ItemView {
                     zone: question.zone
                 });
             }
-        } finally {
-            this.corpusEntryMemo = null;
-        }
+        });
         return briefs;
+    }
+
+    /**
+     * Runs work that reads the same notes many times, listing the vault once per
+     * kind of question. The lists live only for this call unless the caller keeps them.
+     */
+    private withCorpusListedOnce(work: () => void, lists: CorpusEntryLists = new Map()): void {
+        const outer = this.corpusEntryMemo;
+        this.corpusEntryMemo = lists;
+        try {
+            work();
+        } finally {
+            this.corpusEntryMemo = outer;
+        }
     }
 
     /** Rebuilds a docked briefing after a reload, when the side panel has only its file path. */
@@ -2973,14 +3075,14 @@ export class InquiryView extends ItemView {
             onPromptHover: (zone, promptId, promptText) => {
                 if (this.isInquiryRunDisabled()) return;
                 const prompt = this.getPromptOptions(zone).find(item => item.id === promptId);
-                this.showPromptPreview(
+                this.withCorpusListedOnce(() => this.showPromptPreview(
                     zone,
                     this.state.mode,
                     prompt
                         ? this.resolveQuestionPromptForRun(prompt, this.getSelectionMode(this.getActiveTargetSceneIds()), this.getEffectivePromptOverride(promptId))
                         : promptText,
                     prompt?.id
-                );
+                ));
             },
             onPromptHoverEnd: () => {
                 if (this.isInquiryRunDisabled()) return;
@@ -3109,59 +3211,27 @@ export class InquiryView extends ItemView {
         label.setAttribute('dominant-baseline', 'middle');
     }
 
-    private renderModeIcons(parent: SVGGElement): void {
-        const iconOffsetY = MODE_ICON_OFFSET_Y;
-        const iconSize = Math.round(VIEWBOX_SIZE * 0.25 * 0.7);
-        const iconX = Math.round(-iconSize / 2);
-        const viewBoxHalf = MODE_ICON_VIEWBOX / 2;
-        const iconGroup = createSvgGroup(parent, 'ert-inquiry-mode-icons', 0, iconOffsetY);
-        parent.insertBefore(iconGroup, parent.querySelector('.ert-inquiry-minimap-ticks'));
-
-        const createIcon = (cls: string, paths: string[], rotateDeg = 0): SVGSVGElement => {
-            const group = createSvgElement('svg');
-            group.classList.add('ert-inquiry-mode-icon', 'ert-inquiry-mode-icon-btn', cls);
-            group.setAttribute('x', String(iconX));
-            group.setAttribute('y', '0');
-            group.setAttribute('width', String(iconSize));
-            group.setAttribute('height', String(iconSize));
-            group.setAttribute('viewBox', `${-viewBoxHalf} ${-viewBoxHalf} ${MODE_ICON_VIEWBOX} ${MODE_ICON_VIEWBOX}`);
-            group.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-            group.setAttribute('pointer-events', 'none');
-            const transformGroup = createSvgElement('g');
-            if (rotateDeg) {
-                transformGroup.setAttribute('transform', `rotate(${rotateDeg})`);
-            }
-            const pathGroup = createSvgElement('g');
-            pathGroup.setAttribute('transform', `translate(${-viewBoxHalf} ${-viewBoxHalf})`);
+    /** The lens in use, drawn large and faint behind the glyph. */
+    private renderLensBackdrop(parent: SVGGElement): void {
+        const half = LENS_BACKDROP_VIEWBOX / 2;
+        const scale = LENS_BACKDROP_SIZE / LENS_BACKDROP_VIEWBOX;
+        const backdrop = createSvgElement('g');
+        backdrop.classList.add('ert-inquiry-lens-backdrop');
+        backdrop.setAttribute('mask', 'url(#ert-inquiry-lens-backdrop-mask)');
+        const addLens = (cls: string, paths: string[], rotation: number): void => {
+            const group = createSvgElement('g');
+            group.classList.add('ert-inquiry-lens-backdrop-art', cls);
+            group.setAttribute('transform', `rotate(${rotation}) scale(${scale}) translate(${-half} ${-half})`);
             paths.forEach(d => {
                 const path = createSvgElement('path');
                 path.setAttribute('d', d);
-                pathGroup.appendChild(path);
+                group.appendChild(path);
             });
-            transformGroup.appendChild(pathGroup);
-            group.appendChild(transformGroup);
-            iconGroup.appendChild(group);
-            return group;
+            backdrop.appendChild(group);
         };
-
-        createIcon('ert-inquiry-mode-icon--flow', FLOW_ICON_PATHS);
-        createIcon('ert-inquiry-mode-icon--depth', DEPTH_ICON_PATHS, 90);
-
-        const hit = createSvgElement('rect');
-        hit.classList.add('ert-inquiry-mode-icon-hit');
-        const hitHeight = Math.round(iconSize * 0.4);
-        const hitY = Math.round((iconSize - hitHeight) / 2);
-        hit.setAttribute('x', String(iconX));
-        hit.setAttribute('y', String(hitY));
-        hit.setAttribute('width', String(iconSize));
-        hit.setAttribute('height', String(hitHeight));
-        hit.setAttribute('rx', String(Math.round(iconSize * 0.2)));
-        hit.setAttribute('ry', String(Math.round(iconSize * 0.2)));
-        hit.setAttribute('pointer-events', 'all');
-        hit.setAttribute('tabindex', '0');
-        hit.setAttribute('role', 'button');
-        iconGroup.appendChild(hit);
-        this.modeIconToggleHit = hit;
+        addLens('ert-inquiry-lens-backdrop-art--flow', FLOW_ICON_PATHS, 0);
+        addLens('ert-inquiry-lens-backdrop-art--depth', DEPTH_ICON_PATHS, 90);
+        parent.prepend(backdrop);
     }
 
     private buildSceneDossierLayer(parent: SVGElement, y: number): void {
@@ -3354,6 +3424,9 @@ export class InquiryView extends ItemView {
         }
         this.sourcesRefreshTimer = window.setTimeout(() => {
             this.sourcesRefreshTimer = undefined;
+            this.scenesChanged = true;
+            // A run keeps the scenes it sent. The refresh that ends it reads the new sources.
+            if (this.state.isRunning) return;
             this.refreshUI({ reason: 'sources settings changed' });
         }, 250);
     }
@@ -3367,7 +3440,12 @@ export class InquiryView extends ItemView {
         this.perfCounters.refreshUICalls++;
         this.invalidateRefreshCycleCaches();
         const projectChanged = this.syncProjectSelection();
-        this.refreshDataDependencies(projectChanged ? false : options?.skipCorpus);
+        if (this.state.isRunning && this.corpus) {
+            // A run keeps the scenes it sent. The refresh that ends it reads them again.
+            if (!options?.skipCorpus) this.scenesChanged = true;
+        } else {
+            this.refreshDataDependencies(!projectChanged && !this.scenesChanged && options?.skipCorpus);
+        }
         this.refreshDerivedViewState();
         this.refreshVisualChrome();
     }
@@ -3408,6 +3486,7 @@ export class InquiryView extends ItemView {
     private invalidateRefreshCycleCaches(): void {
         this._resolvedEngine = null;
         this._currentCorpusContext = null;
+        this.forgetDrawnCorpus();
     }
 
     private refreshDataDependencies(skipCorpus = false): void {
@@ -3458,6 +3537,7 @@ export class InquiryView extends ItemView {
     }
 
     private refreshCorpus(): void {
+        this.scenesChanged = false;
         this.briefingPurgeScanner.invalidate();
         // Controller resolves the snapshot, writes through to `this.corpus`,
         // and returns it. The local binding lets the reconcile chain below
@@ -3514,12 +3594,6 @@ export class InquiryView extends ItemView {
         this.rootSvg.classList.toggle('is-mode-flow', this.state.mode === 'flow');
         this.rootSvg.classList.toggle('is-mode-depth', this.state.mode === 'depth');
         if (this.titleBar) this.titleBar.modeLabel.textContent = this.getLensLabel(this.state.mode);
-    }
-
-    private setModeIconHoverState(active: boolean): void {
-        if (!this.rootSvg) return;
-        const canHover = !this.isInquiryGuidanceLockout() && !this.state.isRunning;
-        this.rootSvg.classList.toggle('is-mode-icon-hover', active && canHover);
     }
 
     private getZoneColorVar(zone: InquiryZone): string {
@@ -3647,7 +3721,7 @@ export class InquiryView extends ItemView {
         if (!filePath) return null;
         const file = this.app.vault.getAbstractFileByPath(filePath);
         if (!file || !this.isTFile(file)) return null;
-        const fm = this.getNormalizedFrontmatter(file);
+        const fm = this.getDrawnProperties(file);
         if (!fm) return null;
         const raw = fm['Words'] ?? fm['words'];
         if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
@@ -3718,11 +3792,8 @@ export class InquiryView extends ItemView {
     }
 
     private isSceneFile(file: TFile): boolean {
-        const frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter;
-        if (!frontmatter) return false;
-        const normalized = normalizeFrontmatterKeys(frontmatter, getActiveFrontmatterMappings(this.plugin.settings));
-        const classValues = this.extractClassValues(normalized);
-        return classValues.includes('scene');
+        const properties = this.getDrawnProperties(file);
+        return !!properties && this.extractClassValues(properties).includes('scene');
     }
 
     private async refreshMinimapEmptyStates(items: InquiryCorpusItem[]): Promise<void> {
@@ -3730,6 +3801,12 @@ export class InquiryView extends ItemView {
         if (!items.length) return;
         const thresholds = this.getCorpusThresholds();
         const emptyMax = thresholds.emptyMax;
+        const drawn = this.drawnCorpus;
+        if (drawn?.wordCounts) {
+            this.minimap.applyEmptyStates(drawn.wordCounts, emptyMax);
+            this.updateMinimapTargetStates(this.state.activeResult);
+            return;
+        }
         const markdownFiles = this.app.vault.getMarkdownFiles();
         const sceneFiles = markdownFiles.filter(file => this.isSceneFile(file));
         const scenePathsByRoot = new Map<string, string[]>();
@@ -3772,13 +3849,15 @@ export class InquiryView extends ItemView {
         }));
 
         if (!this.minimap.isCurrentEmptyUpdate(updateId)) return;
+        if (drawn) drawn.wordCounts = wordCounts;
 
         const emptySceneItems = items.filter((item, index) => (
             !!item.sceneId
             && typeof (item as { filePath?: string }).filePath === 'string'
             && wordCounts[index] <= emptyMax
         ));
-        const prunedEmptyTargets = this.removeEmptyTargetSceneItems(emptySceneItems);
+        // A run keeps the scenes it sent. The refresh that ends it checks them again.
+        const prunedEmptyTargets = !this.state.isRunning && this.removeEmptyTargetSceneItems(emptySceneItems);
         this.minimap.applyEmptyStates(wordCounts, emptyMax);
         this.updateMinimapTargetStates(this.state.activeResult);
         if (prunedEmptyTargets) {
@@ -3786,35 +3865,55 @@ export class InquiryView extends ItemView {
         }
     }
 
+    /** Reads the notes again, then draws. */
     private renderMinimapTicks(): void {
+        this.forgetDrawnCorpus();
+        this.drawMinimapAndCorpus();
+    }
+
+    /** For a new pane size or page: the same notes and answer, drawn on new scene icons. */
+    private drawAgain(): void {
+        if (this.scenesChanged && !this.state.isRunning) {
+            this.refreshUI({ reason: 'note changed' });
+            return;
+        }
+        this.drawMinimapAndCorpus();
+        this.updateFindingsIndicators();
+    }
+
+    /** Draws from the notes already read. */
+    private drawMinimapAndCorpus(): void {
+        const readNotes = !this.drawnCorpus;
+        this.drawnCorpus ??= { lists: new Map(), properties: new Map() };
+        this.withCorpusListedOnce(() => {
+            if (readNotes) this.ccGroups = this.buildCorpusCcGroups();
+            this.layOutMinimapAndCorpus();
+        }, this.drawnCorpus.lists);
+    }
+
+    private layOutMinimapAndCorpus(): void {
         const items = this.getCurrentItems();
         const scope = this.getCorpusCcScopeLabel();
         if (this.minimapPageScope !== scope) {
             this.minimapPageScope = scope;
-            this.minimapPage = 0;
+            this.minimapFirstIndex = 0;
         }
-        const result = this.minimap.renderTicks(items, this.state.scope, VIEWBOX_SIZE, this.buildMinimapRenderCallbacks(), this.minimapPage);
-        this.minimapPage = result?.page ?? 0;
-        this.updateModeIconOverlap(result?.topTickY);
+        this.updatePaneLayout(items.length);
+        const region = this.paneLayout.minimap;
+        const pageSize = getMinimapPageSize(region);
+        const page = Math.floor(this.minimapFirstIndex / pageSize);
+        const result = this.minimap.renderTicks(items, this.state.scope, region, this.buildMinimapRenderCallbacks(), page);
+        // A book that lost scenes can end before this page.
+        if (result && result.page !== page) this.minimapFirstIndex = result.page * pageSize;
+        this.hudGroup?.setAttribute('transform', `translate(${this.minimap.startX + HUD_OFFSET_X} ${this.paneLayout.minimapY + HUD_OFFSET_Y})`);
         this.applyMinimapRenderOutcome(items, result);
-    }
-
-    private isModeIconCovered(): boolean {
-        return this.rootSvg?.classList.contains('is-mode-icon-covered') ?? false;
-    }
-
-    private updateModeIconOverlap(topTickY: number | undefined): void {
-        const hit = this.modeIconToggleHit;
-        if (!hit || !this.rootSvg) return;
-        const hitBottom = MODE_ICON_OFFSET_Y + Number(hit.getAttribute('y')) + Number(hit.getAttribute('height'));
-        const covered = topTickY !== undefined && topTickY < hitBottom;
-        this.rootSvg.classList.toggle('is-mode-icon-covered', covered);
-        hit.setAttribute('tabindex', covered ? '-1' : '0');
-        hit.setAttribute('aria-disabled', covered ? 'true' : 'false');
-        if (covered && this.rootSvg.classList.contains('is-mode-icon-hover')) {
-            this.setModeIconHoverState(false);
-            this.clearHoverText();
-        }
+        // The scale follows the book as well as the pane, so a new corpus can change the wrap.
+        const { answerWidth, textFloor } = this.paneLayout;
+        const fit = [answerWidth, textFloor, this.minimap.layoutLength].join('|');
+        if (fit === this.previewFit) return;
+        this.previewFit = fit;
+        this.updateRunningHud();
+        this.reflowPreview();
     }
 
     private buildMinimapRenderCallbacks(): Parameters<InquiryMinimapRenderer['renderTicks']>[3] {
@@ -3867,8 +3966,9 @@ export class InquiryView extends ItemView {
             },
             onPageStep: delta => {
                 if (this.state.isRunning) return;
-                this.minimapPage += delta;
-                this.renderMinimapTicks();
+                const pageSize = getMinimapPageSize(this.paneLayout.minimap);
+                this.minimapFirstIndex = Math.max(0, (Math.floor(this.minimapFirstIndex / pageSize) + delta) * pageSize);
+                this.drawAgain();
             },
             onTickLeave: () => {
                 this.clearHoverText();
@@ -3917,14 +4017,17 @@ export class InquiryView extends ItemView {
     }
 
     private applyMinimapSubsetShading(items: InquiryCorpusItem[]): void {
-        const manifest = this.buildCorpusManifest('minimap-subset', {
-            questionZone: this.state.activeZone ?? undefined,
-            applyOverrides: true
-        });
-        this.minimap.applySubsetShading(items, this.state.scope, manifest);
+        const included = this.buildCorpusEntryList('minimap-subset', { questionZone: this.state.activeZone ?? undefined });
+        this.minimap.applySubsetShading(items, this.state.scope, included);
     }
 
     private updateMinimapPressureGauge(): void {
+        this.drawMinimapPressureGauge();
+        // A failed run keeps its red bar until the author dismisses it.
+        if (this.isErrorState()) this.minimap.showErrorState(this.getStyleSource());
+    }
+
+    private drawMinimapPressureGauge(): void {
         const readinessUi = this.buildReadinessUiState();
         const progress = this.state.isRunning ? this.currentRunProgress : null;
         // While the estimate is pending, reset the gauge — never show stale data.
@@ -3959,8 +4062,7 @@ export class InquiryView extends ItemView {
         this.minimap.updateReuseStatus(advanced);
     }
 
-    private renderCorpusCcStrip(): void {
-        if (!this.rootSvg) return;
+    private buildCorpusCcGroups(): CorpusCcGroup[] {
         const entries = this.getCorpusCcEntries();
         const entriesByClass = new Map<string, CorpusCcEntry[]>();
         entries.forEach(entry => {
@@ -3971,11 +4073,17 @@ export class InquiryView extends ItemView {
         entriesByClass.forEach(items => {
             items.sort((a, b) => this.compareCorpusCcEntries(a, b));
         });
-        const classGroups = this.getCorpusCcClassGroups(entriesByClass);
+        return this.getCorpusCcClassGroups(entriesByClass);
+    }
+
+    private renderCorpusCcStrip(pageStep = 0): void {
+        if (!this.rootSvg) return;
+        const classGroups = this.ccGroups;
         const scope = this.getCorpusCcScopeLabel();
         if (scope !== this.ccPageScope) {
             this.ccPageScope = scope;
             this.ccPage = 0;
+            this.ccFirstEntryKey = undefined;
         }
         const rendered = renderInquiryCorpusStrip({
             rootSvg: this.rootSvg,
@@ -3988,19 +4096,21 @@ export class InquiryView extends ItemView {
                 ccCorpusUnderline: this.ccCorpusUnderline,
                 ccLegendTrigger: this.ccLegendTrigger,
                 ccLegendPanel: this.ccLegendPanel,
+                ccCells: this.ccCells,
                 ccLabelHint: this.ccLabelHint,
                 ccLabelHintIcon: this.ccLabelHintIcon,
                 ccPager: this.ccPager,
                 ccClassLabels: this.ccClassLabels,
                 ccSlots: this.ccSlots
             },
-            entries,
             classGroups,
-            page: this.ccPage,
+            pane: this.paneLayout,
+            page: this.ccPage + pageStep,
+            keepEntryKey: pageStep ? undefined : this.ccFirstEntryKey,
             onPageStep: delta => {
                 if (this.state.isRunning) return;
-                this.ccPage += delta;
-                this.renderCorpusCcStrip();
+                if (!this.drawnCorpus || this.scenesChanged) this.drawAgain();
+                this.renderCorpusCcStrip(delta);
             },
             createIconUse: this.createIconUse.bind(this),
             registerDomEvent: this.registerBoundDomEvent.bind(this),
@@ -4036,10 +4146,12 @@ export class InquiryView extends ItemView {
         this.ccCorpusUnderline = rendered.ccCorpusUnderline;
         this.ccLegendTrigger = rendered.ccLegendTrigger;
         this.ccLegendPanel = rendered.ccLegendPanel;
+        this.ccCells = rendered.ccCells;
         this.ccLabelHint = rendered.ccLabelHint;
         this.ccLabelHintIcon = rendered.ccLabelHintIcon;
         this.ccPager = rendered.ccPager;
         this.ccPage = rendered.page;
+        if (pageStep || !this.ccFirstEntryKey) this.ccFirstEntryKey = rendered.visibleEntries[0]?.entryKey;
         this.ccClassLabels = rendered.ccClassLabels;
         this.ccSlots = rendered.ccSlots;
         this.ccEntries = classGroups.flatMap(group => group.items);
@@ -4883,7 +4995,7 @@ export class InquiryView extends ItemView {
         }
         const mtime = file.stat.mtime ?? 0; // SAFE: missing mtime treated as 0 — cache lookup simply misses
         const title = this.getDocumentTitle(file);
-        const frontmatter = this.getNormalizedFrontmatter(file) ?? {}; // SAFE: file without frontmatter — status fields read from an empty object
+        const frontmatter = this.getDrawnProperties(file) ?? {}; // SAFE: file without frontmatter — status fields read from an empty object
         const { statusRaw, due } = getDocumentStatusFields(frontmatter);
         const cached = this.ccWordCache.get(filePath);
         if (cached && cached.mtime === mtime && cached.statusRaw === statusRaw && cached.due === due && cached.title === title) {
@@ -4940,15 +5052,9 @@ export class InquiryView extends ItemView {
     }
 
     private getDocumentTitle(file: TFile): string {
-        const frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter;
-        if (frontmatter) {
-            const normalized = normalizeFrontmatterKeys(frontmatter, getActiveFrontmatterMappings(this.plugin.settings));
-            const rawTitle = normalized['Title'] ?? normalized['title'];
-            if (typeof rawTitle === 'string' && rawTitle.trim()) {
-                return rawTitle.trim();
-            }
-        }
-        return file.basename;
+        const properties = this.getDrawnProperties(file);
+        const rawTitle = properties?.['Title'] ?? properties?.['title'];
+        return typeof rawTitle === 'string' && rawTitle.trim() ? rawTitle.trim() : file.basename;
     }
 
     private getStyleSource(): Element {
@@ -5423,9 +5529,6 @@ export class InquiryView extends ItemView {
             this.rootSvg.classList.toggle('is-no-scenes', state === 'no-scenes');
             this.rootSvg.classList.toggle('is-guidance-lockout', lockout);
         }
-        if (lockout || running) {
-            this.setModeIconHoverState(false);
-        }
         this.contentEl.classList.toggle('is-inquiry-blocked', blocked);
         this.contentEl.classList.toggle('is-guidance-lockout', lockout);
         this.contentEl.classList.toggle('is-demo-browse', browsable);
@@ -5635,7 +5738,7 @@ export class InquiryView extends ItemView {
         this.setActiveLens(mode);
     }
 
-    private handleModeIconToggleClick(): void {
+    private toggleLens(): void {
         if (this.state.activeResult && !this.hasDistinctLensSummaries(this.state.activeResult)) {
             this.notifyInteraction(t('inquiry.interaction.onlyOneSummaryLens'));
             return;
@@ -5648,12 +5751,6 @@ export class InquiryView extends ItemView {
         const flow = getResultSummaryForMode(result, 'flow');
         const depth = getResultSummaryForMode(result, 'depth');
         return flow !== depth && !!flow && !!depth;
-    }
-
-    private buildModeToggleHoverText(): string {
-        return this.state.mode === 'flow'
-            ? t('inquiry.navTooltip.depthLens')
-            : t('inquiry.navTooltip.flowLens');
     }
 
     private handleGlyphClick(): void {
@@ -5687,6 +5784,7 @@ export class InquiryView extends ItemView {
      * status bar icon) follows Inquiry with its tab open or closed.
      */
     private setRunning(running: boolean, outcome: AiJobOutcome = 'finished'): void {
+        if (running) this.listCorpusForRun();
         this.state.isRunning = running;
         if (!running) {
             this.endAiJob(outcome);
@@ -5699,6 +5797,17 @@ export class InquiryView extends ItemView {
             stop: () => { void this.handleRunningPreviewCancelClick(); },
             openWindow: () => { void this.plugin.getInquiryService().activateView(); }
         });
+    }
+
+    /** Lists the corpus as this run sends it. */
+    private listCorpusForRun(): void {
+        this.drawnCorpus = { lists: new Map(), properties: new Map() };
+        this.withCorpusListedOnce(() => { this.ccGroups = this.buildCorpusCcGroups(); }, this.drawnCorpus.lists);
+    }
+
+    /** The next drawing reads the notes again. A run keeps drawing the notes it sent. */
+    private forgetDrawnCorpus(): void {
+        if (!this.state.isRunning) this.drawnCorpus = null;
     }
 
     /** Ends the run's AI activity entry. The first outcome given stands. */
@@ -5795,6 +5904,8 @@ export class InquiryView extends ItemView {
             this.notifyInteraction(t('inquiry.interaction.running'));
             return { kind: 'not-run', reason: t('inquiry.interaction.running') };
         }
+        // Start from the scenes as they are now. A full refresh would clear the estimate the run is checked against.
+        if (this.scenesChanged) this.refreshCorpus();
         if (this.state.scope === 'book' && this.corpus && !this.corpus.bookResolved) {
             this.notifyInteraction(t('inquiry.interaction.bookScopeUnresolved'));
             return { kind: 'not-run', reason: t('inquiry.interaction.bookScopeUnresolved') };
@@ -8877,6 +8988,7 @@ export class InquiryView extends ItemView {
             return;
         }
         renderInquirySceneDossier({
+            textFloor: this.paneLayout.textFloor,
             refs: {
                 group: this.sceneDossierGroup,
                 composition: this.sceneDossierComposition,
@@ -9014,7 +9126,9 @@ export class InquiryView extends ItemView {
 
         const best = solve(0, maxLines);
         textEl.textContent = '';
-        return best.lines.length ? best.lines : [words.join(' ')];
+        if (Number.isFinite(best.cost)) return best.lines;
+        // With a line limit, no lines tells the caller to shorten the text instead.
+        return options?.maxLines ? [] : [words.join(' ')];
     }
 
     private setPositionedDossierTextBlock(
@@ -9298,8 +9412,33 @@ export class InquiryView extends ItemView {
     private setPreviewRunningNoteText(text: string): void {
         if (!this.previewRunningNote) return;
         const note = text.trim();
-        this.setTextIfChanged(this.previewRunningNote, note, 'hudTextWrites');
+        if (note === this.runningNoteText) return;
+        this.runningNoteText = note;
         this.toggleClassIfChanged(this.previewRunningNote, 'ert-hidden', !note, 'hudAttrWrites');
+        this.wrapRunningNote();
+    }
+
+    /** The status shares its line with the run clock, so it wraps beside the clock in a narrow pane. */
+    private wrapRunningNote(): void {
+        const width = (this.minimap.layoutLength ?? 0) - MINIMAP_CLOCK_WIDTH - PREVIEW_RUNNING_NOTE_CLOCK_GAP; // SAFE: the minimap has no length until its first render, which wraps the note again
+        if (!this.previewRunningNote || width <= 0 || this.markHiddenDrawing()) return;
+        if (!this.runningNoteText) {
+            clearSvgChildren(this.previewRunningNote);
+            this.previewRunningNote.removeAttribute('data-rt-wrap-cache');
+            this.runningNoteGrowth = 0;
+            return;
+        }
+        const lineHeight = floorLineHeight(PREVIEW_RUNNING_NOTE_LINE_HEIGHT, PREVIEW_RUNNING_NOTE_SIZE, this.paneLayout.textFloor);
+        const drop = this.minimap.labelDrop;
+        this.previewRunningNote.setAttribute('y', String(PREVIEW_RUNNING_NOTE_Y + drop));
+        const lines = this.setWrappedSvgText(
+            this.previewRunningNote,
+            this.runningNoteText,
+            width,
+            PREVIEW_RUNNING_NOTE_MAX_LINES,
+            lineHeight
+        );
+        this.runningNoteGrowth = drop + lines * lineHeight - PREVIEW_RUNNING_NOTE_LINE_HEIGHT;
     }
 
     private updateRunProgress(progress: InquiryRunProgressEvent | null): void {
@@ -9322,7 +9461,9 @@ export class InquiryView extends ItemView {
     private applyRunningProgressPreviewState(progress: InquiryRunProgressEvent | null): void {
         this.reconcileRunningEstimate(progress);
         const questionText = this.previewLast?.question || this.getCurrentPromptQuestion() || ''; // SAFE: no question text available — running note renders without it
+        const growth = this.runningNoteGrowth;
         this.setPreviewRunningNoteText(this.buildRunningStatusNote(questionText));
+        if (this.runningNoteGrowth !== growth && this.previewContent) this.updatePromptPreview(...this.previewContent);
         this.setPreviewFooterText('');
     }
 
@@ -9620,7 +9761,8 @@ export class InquiryView extends ItemView {
 
     private buildContextCountdownLabel(): string | null {
         const session = this.getLatestCacheSessionForResolvedEngine();
-        return formatContextCountdownLabelPure(session, Date.now());
+        // Enlarged for a small pane, the words would run into the line that dismisses an answer.
+        return formatContextCountdownLabelPure(session, Date.now(), this.paneLayout.textFloor > CACHE_COUNTDOWN_SIZE);
     }
 
     private clearContextWindow(): void {
@@ -9768,7 +9910,9 @@ export class InquiryView extends ItemView {
         metaOverride?: string,
         layoutOptions?: { hideEmpty?: boolean }
     ): void {
+        this.previewContent = [zone, mode, question, rowsOverride, metaOverride, layoutOptions];
         this.syncHistoryRowLabel();
+        this.markHiddenDrawing();
         this.previewPanelHeight = renderInquiryPromptPreviewLayout({
             refs: {
                 previewGroup: this.previewGroup,
@@ -9789,8 +9933,11 @@ export class InquiryView extends ItemView {
             rows: rowsOverride ?? this.getPreviewPayloadRows(zone, this.previewLast?.questionId),
             metaOverride,
             hideEmpty: layoutOptions?.hideEmpty,
-            isRunning: this.state.isRunning,
-            minimapLayoutLength: getDefaultMinimapWidth(VIEWBOX_SIZE),
+            answerWidth: this.paneLayout.answerWidth,
+            footerDrop: this.paneLayout.footerDrop,
+            textFloor: this.paneLayout.textFloor,
+            // The status is set before the run starts, so its text says whether there is one.
+            runningNoteGrowth: this.runningNoteText ? this.runningNoteGrowth : null,
             setBalancedHeroText: this.setBalancedHeroText.bind(this),
             setWrappedSvgText: this.setWrappedSvgText.bind(this),
             onSvgClear: () => {
@@ -9835,21 +9982,21 @@ export class InquiryView extends ItemView {
         const emptyRows = Array(this.previewRows.length || 6).fill(''); // SAFE: rows not built yet — render six placeholder rows
         this.resetPreviewRowLabels();
         this.updatePromptPreview(zone, mode, hero, emptyRows, meta, { hideEmpty: true });
-        this.setPreviewHeroNormalizationTooltip(result);
+        this.setNormalizationTooltip(result);
         const scopeTypeLabel = result.scope === 'saga' ? t('settings.inquiry.classTable.saga') : t('settings.inquiry.classTable.book');
         const resultScopeLabel = result.scopeLabel || this.getScopeLabel();
         this.setPreviewFooterText(t('inquiry.findings.previewFooterDismiss', { scopeTypeLabel, resultScopeLabel }));
         this.updateResultsFooterPosition();
     }
 
-    private setPreviewHeroNormalizationTooltip(result: InquiryResult): void {
-        if (!this.previewHero) return;
-        const existing = this.previewHero.querySelector('title');
-        if (existing) existing.remove();
+    /** Explains the * after an answer. The click area over the answer is what the pointer meets. */
+    private setNormalizationTooltip(result: InquiryResult): void {
+        if (!this.previewClickTarget) return;
+        this.previewClickTarget.querySelector('title')?.remove();
         if ((result.refNormalizationCount ?? 0) > 0) { // SAFE: older results lack the count — 0 hides the normalization tooltip
-            const title = this.previewHero.ownerDocument.win.createSvg('title');
+            const title = createSvgElement('title');
             title.textContent = t('inquiry.findings.referencesNormalized');
-            this.previewHero.appendChild(title);
+            this.previewClickTarget.appendChild(title);
         }
     }
 
@@ -10186,7 +10333,8 @@ export class InquiryView extends ItemView {
                 previewShimmerMaskRect: this.previewShimmerMaskRect,
                 previewPanelHeight: this.previewPanelHeight
             },
-            isRunning: this.state.isRunning
+            isRunning: this.state.isRunning,
+            panelY: this.minimap.getPreviewPanelTargetY()
         });
     }
 
@@ -10208,8 +10356,10 @@ export class InquiryView extends ItemView {
                 previewPanelHeight: this.previewPanelHeight
             },
             isRunning: this.state.isRunning,
+            minimapY: this.paneLayout.minimapY,
             panelY,
-            backboneBottom: this.minimap.backboneBottomEdge
+            backboneBottom: this.minimap.backboneBottomEdge,
+            footerDrop: this.paneLayout.footerDrop
         });
     }
 
@@ -10418,18 +10568,24 @@ export class InquiryView extends ItemView {
         let tspan = getNextTspan(true);
         let truncated = false;
 
-        for (const word of words) {
-            const testLine = line ? `${line} ${word}` : word;
+        const width = (content: string): number => {
             this.perfCounters.svgTextWrites++;
-            tspan.textContent = testLine;
-            if (tspan.getComputedTextLength() > maxWidth && line) {
+            tspan.textContent = content;
+            return tspan.getComputedTextLength();
+        };
+        const pieces = words.flatMap(word => this.breakWideWord(word, maxWidth, width)
+            .map((piece, index) => ({ piece, gap: index ? '' : ' ' })));
+
+        for (const { piece, gap } of pieces) {
+            const testLine = line ? `${line}${gap}${piece}` : piece;
+            if (width(testLine) > maxWidth && line) {
                 tspan.textContent = line;
                 lineIndex += 1;
                 if (lineIndex >= maxLines) {
                     truncated = true;
                     break;
                 }
-                line = word;
+                line = piece;
                 tspan = getNextTspan(false);
             } else {
                 line = testLine;
@@ -10459,6 +10615,21 @@ export class InquiryView extends ItemView {
         });
 
         return stampWrapCache(Math.max(truncated ? maxLines : lineIndex + 1, 1));
+    }
+
+    /** Chinese and Japanese sentences have no spaces, so a word can be wider than its line. */
+    private breakWideWord(word: string, maxWidth: number, width: (content: string) => number): string[] {
+        if (width(word) <= maxWidth) return [word];
+        const pieces: string[] = [];
+        let piece = '';
+        for (const char of word) {
+            if (piece && width(piece + char) > maxWidth) {
+                pieces.push(piece);
+                piece = '';
+            }
+            piece += char;
+        }
+        return [...pieces, piece];
     }
 
     private applyEllipsis(tspan: SVGTSpanElement, maxWidth: number): void {
@@ -10692,7 +10863,7 @@ export class InquiryView extends ItemView {
     private getEntrySummary(path: string): string {
         const file = this.app.vault.getAbstractFileByPath(path);
         if (!file || !this.isTFile(file)) return '';
-        const frontmatter = this.getNormalizedFrontmatter(file);
+        const frontmatter = this.getDrawnProperties(file);
         if (!frontmatter) return '';
         return extractSummary(frontmatter);
     }
@@ -10743,6 +10914,16 @@ export class InquiryView extends ItemView {
             }
         })();
         this.entryBodyCharLoads.set(file.path, load);
+    }
+
+    /** A note's properties, read once for every drawing until a note changes. */
+    private getDrawnProperties(file: TFile): Record<string, unknown> | null {
+        const read = this.drawnCorpus?.properties;
+        const known = read?.get(file.path);
+        if (known !== undefined) return known;
+        const properties = this.getNormalizedFrontmatter(file);
+        read?.set(file.path, properties);
+        return properties;
     }
 
     private getNormalizedFrontmatter(file: TFile): Record<string, unknown> | null {

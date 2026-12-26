@@ -24,6 +24,12 @@ export const INQUIRY_PREVIEW_LAYOUT = {
     paddingX: 32,
     paddingY: 20,
     runningContentOffsetY: -3,
+    runningNoteY: -12,
+    runningNoteSize: 12,
+    runningNoteLineHeight: 15,
+    runningNoteMaxLines: 5,
+    runningNoteClockGap: 20,
+    heroSize: 22,
     heroLineHeight: 30,
     heroMaxLines: 4,
     resultsHeroMaxWidth: 1440,
@@ -32,6 +38,7 @@ export const INQUIRY_PREVIEW_LAYOUT = {
     metaLineHeight: 22,
     detailGap: 16,
     pillHeight: 26,
+    pillTextSize: 14,
     pillPaddingX: 16,
     pillGapX: 20,
     pillGapY: 14,
@@ -42,9 +49,11 @@ export const INQUIRY_PREVIEW_LAYOUT = {
     shimmerOverhang: 110
 } as const;
 
-export const INQUIRY_MODE_ICON_LAYOUT = {
+export const INQUIRY_LENS_BACKDROP_LAYOUT = {
     viewBox: 2048,
-    offsetY: -330
+    size: 1750,
+    /** Clear space around the glyph, which covers a zone's growth on hover. */
+    glyphMargin: 16
 } as const;
 
 export const INQUIRY_SCENE_DOSSIER_LAYOUT = {
@@ -115,8 +124,15 @@ export const PREVIEW_PANEL_Y = INQUIRY_PREVIEW_LAYOUT.panelY;
 export const PREVIEW_PANEL_MINIMAP_GAP = INQUIRY_PREVIEW_LAYOUT.minimapGap;
 export const PREVIEW_PANEL_PADDING_X = INQUIRY_PREVIEW_LAYOUT.paddingX;
 export const PREVIEW_PANEL_PADDING_Y = INQUIRY_PREVIEW_LAYOUT.paddingY;
+export const PREVIEW_RUNNING_NOTE_Y = INQUIRY_PREVIEW_LAYOUT.runningNoteY;
+export const PREVIEW_RUNNING_NOTE_SIZE = INQUIRY_PREVIEW_LAYOUT.runningNoteSize;
+export const PREVIEW_RUNNING_NOTE_LINE_HEIGHT = INQUIRY_PREVIEW_LAYOUT.runningNoteLineHeight;
+export const PREVIEW_RUNNING_NOTE_MAX_LINES = INQUIRY_PREVIEW_LAYOUT.runningNoteMaxLines;
+export const PREVIEW_RUNNING_NOTE_CLOCK_GAP = INQUIRY_PREVIEW_LAYOUT.runningNoteClockGap;
 export const PREVIEW_RUNNING_CONTENT_OFFSET_Y = INQUIRY_PREVIEW_LAYOUT.runningContentOffsetY;
+export const PREVIEW_HERO_SIZE = INQUIRY_PREVIEW_LAYOUT.heroSize;
 export const PREVIEW_HERO_LINE_HEIGHT = INQUIRY_PREVIEW_LAYOUT.heroLineHeight;
+export const CACHE_COUNTDOWN_SIZE = 18; // As in .ert-inquiry-engine-timer.
 export const PREVIEW_HERO_MAX_LINES = INQUIRY_PREVIEW_LAYOUT.heroMaxLines;
 export const PREVIEW_RESULTS_HERO_MAX_WIDTH = INQUIRY_PREVIEW_LAYOUT.resultsHeroMaxWidth;
 export const PREVIEW_RESULTS_HERO_MAX_LINES = INQUIRY_PREVIEW_LAYOUT.resultsHeroMaxLines;
@@ -124,6 +140,7 @@ export const PREVIEW_META_GAP = INQUIRY_PREVIEW_LAYOUT.metaGap;
 export const PREVIEW_META_LINE_HEIGHT = INQUIRY_PREVIEW_LAYOUT.metaLineHeight;
 export const PREVIEW_DETAIL_GAP = INQUIRY_PREVIEW_LAYOUT.detailGap;
 export const PREVIEW_PILL_HEIGHT = INQUIRY_PREVIEW_LAYOUT.pillHeight;
+export const PREVIEW_PILL_TEXT_SIZE = INQUIRY_PREVIEW_LAYOUT.pillTextSize;
 export const PREVIEW_PILL_PADDING_X = INQUIRY_PREVIEW_LAYOUT.pillPaddingX;
 export const PREVIEW_PILL_GAP_X = INQUIRY_PREVIEW_LAYOUT.pillGapX;
 export const PREVIEW_PILL_GAP_Y = INQUIRY_PREVIEW_LAYOUT.pillGapY;
@@ -132,8 +149,9 @@ export const PREVIEW_FOOTER_HEIGHT = INQUIRY_PREVIEW_LAYOUT.footerHeight;
 export const PREVIEW_RESULTS_FOOTER_OFFSET = INQUIRY_PREVIEW_LAYOUT.resultsFooterOffset;
 export const PREVIEW_SHIMMER_WIDTH = INQUIRY_PREVIEW_LAYOUT.shimmerWidth;
 export const PREVIEW_SHIMMER_OVERHANG = INQUIRY_PREVIEW_LAYOUT.shimmerOverhang;
-export const MODE_ICON_VIEWBOX = INQUIRY_MODE_ICON_LAYOUT.viewBox;
-export const MODE_ICON_OFFSET_Y = INQUIRY_MODE_ICON_LAYOUT.offsetY;
+export const LENS_BACKDROP_VIEWBOX = INQUIRY_LENS_BACKDROP_LAYOUT.viewBox;
+export const LENS_BACKDROP_GLYPH_MARGIN = INQUIRY_LENS_BACKDROP_LAYOUT.glyphMargin;
+export const LENS_BACKDROP_SIZE = INQUIRY_LENS_BACKDROP_LAYOUT.size;
 export const SCENE_DOSSIER_CANVAS_Y = INQUIRY_SCENE_DOSSIER_LAYOUT.canvasY;
 export const SCENE_DOSSIER_TEXT_GROUP_Y = INQUIRY_SCENE_DOSSIER_LAYOUT.textGroupY;
 export const SCENE_DOSSIER_CENTER_Y = INQUIRY_SCENE_DOSSIER_LAYOUT.centerY;

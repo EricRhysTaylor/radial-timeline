@@ -52,6 +52,7 @@ function omnibusView(modal: ReturnType<typeof omnibusModal>, runner: Record<stri
         getActiveTargetSceneIds: () => [],
         getSelectionMode: () => 'discover',
         beginRunTiming: vi.fn(),
+        listCorpusForRun: vi.fn(),
         predictNextRunDuration: () => ({ durationMs: 60_000 }),
         setApiStatus: vi.fn(),
         refreshUI: vi.fn(),

@@ -1421,10 +1421,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "noPreviousBook": "Không có cuốn sách trước.",
             "noNextBook": "Không có cuốn sách tiếp theo."
         },
-        "navTooltip": {
-            "flowLens": "Chuyển sang ống kính dòng chảy.",
-            "depthLens": "Chuyển sang ống kính chiều sâu."
-        },
         "runner": {
             "contactingProvider": "Inquiry: Liên hệ với nhà cung cấp AI.",
             "running": "đang chạy ngay bây giờ ({{evidenceMode}}). Eta {{estimateLabel}} thô.",

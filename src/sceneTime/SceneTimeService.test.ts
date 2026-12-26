@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
+import { zoneKey } from './journeyClock';
 import { cueMarkerLabel, cueState } from './model';
 import { SceneTimeService, parseTimeStore } from './SceneTimeService';
 
@@ -93,6 +94,63 @@ describe('scene time decision persistence', () => {
         expect(f.source()).toBe(source);
     });
 
+    it.each([3, 4])('removes only the selected missing scene marker and unlocks schema %i', async version => {
+        const path = 'Radial Timeline/Scene Time/decisions.json';
+        const key = zoneKey('The plane lands.');
+        const mark = { action: 'zone', minutes: 0, name: 'London', zone: 'Europe/London' };
+        const choice = { action: version === 4 ? 'clock' : 'add', minutes: 120 };
+        const f = fixture(JSON.stringify({ schemaVersion: 5, scenes: {
+            'Scenes/Test.md': { [key]: mark, existing: choice },
+            'Demo/Old.md': { [key]: mark },
+        } }));
+        let present = true;
+        f.plugin.app.vault.getAbstractFileByPath = p => p === f.file.path && present ? f.file : null;
+        await f.service.initialize();
+        expect(f.service.savedPlaces().map(item => item.missing)).toEqual([true, false]);
+        present = false;
+        expect(f.service.hasSavedPlaces).toBe(true);
+        const selected = f.service.savedPlaces().find(row => row.path === f.file.path)!;
+        expect(selected.missing).toBe(true);
+        present = true;
+        await expect(f.service.removeSavedPlace(selected)).rejects.toThrow('updated or removed');
+        expect(f.adapter.process).not.toHaveBeenCalled();
+        present = false;
+        f.adapter.process.mockImplementationOnce(async (name, transform) => {
+            present = true; // The note returned from sync after the author confirmed.
+            return transform(f.files.get(name)!);
+        });
+        await expect(f.service.removeSavedPlace(selected)).rejects.toThrow('updated or removed');
+        expect(f.service.savedPlaces()).toHaveLength(2);
+        present = false;
+        await f.service.removeSavedPlace(selected);
+        expect(f.service.savedPlaces()).toMatchObject([{ path: 'Demo/Old.md' }]);
+        expect(parseTimeStore(f.files.get(path)!).schemaVersion).toBe(5);
+        await f.service.removeSavedPlace(f.service.savedPlaces()[0]);
+        const final = parseTimeStore(f.files.get(path)!);
+        expect(f.service.hasSavedPlaces).toBe(false);
+        expect(final.schemaVersion).toBe(version);
+        expect(final.scenes[f.file.path]).toEqual({ existing: choice });
+        expect(f.files.get(path)).not.toContain('The plane lands.');
+    });
+
+    it('does not remove a missing-scene marker changed through sync while the list was open', async () => {
+        const path = 'Radial Timeline/Scene Time/decisions.json';
+        const original = JSON.stringify({ schemaVersion: 5, scenes: { 'Demo/Old.md': {
+            [zoneKey('Landing.')]: { action: 'zone', minutes: 0, name: 'London', zone: 'Europe/London' },
+        } } });
+        const f = fixture(original);
+        f.plugin.app.vault.getAbstractFileByPath = () => null;
+        await f.service.initialize();
+        const stale = f.service.savedPlaces()[0];
+        const newVersion = original.replaceAll('London', 'Paris');
+        f.files.set(path, newVersion);
+        await expect(f.service.removeSavedPlace(stale)).rejects.toThrow('updated or removed');
+        expect(f.files.get(path)).toBe(newVersion);
+        const fresh = f.service.savedPlaces()[0];
+        expect(fresh.name).toBe('Paris');
+        await f.service.removeSavedPlace(fresh);
+        expect(f.service.hasSavedPlaces).toBe(false);
+    });
     it('never writes a malformed paragraph key to the shared store', async () => {
         const f = fixture();
         const quote = 'Left.\rArrived.';

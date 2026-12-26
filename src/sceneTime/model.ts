@@ -644,7 +644,9 @@ export function resolveSceneTime(scan: SceneTimeScan, decisions: Record<string, 
             if (clock !== null) clock += decision.minutes;
         } else if (decision?.action === 'clock') {
             clock = clock === null ? (trip ? null : decision.minutes) : nextReading(clock, decision.minutes);
-            estimatedClock = false;
+            // A confirmed wall reading still depends on which day the journey
+            // reached. Only an elapsed checkpoint replaces preceding guesses.
+            if (!axis) estimatedClock = false;
         } else if (cue.kind === 'clock') {
             const reading = readClockQuote(cue.quote);
             if (!reading) clock = null;

@@ -124,6 +124,9 @@ export function journeyClock(when: unknown, origin: ClockOrigin | null, changes:
     function next(axis: number, minuteOfDay: number): number {
         const now = zero + axis * MINUTE;
         const here = momentToWallClock(now, active);
+        // A prose reading names the displayed minute. Before standard time two
+        // places' offsets could differ by a few seconds as well as hours.
+        if (here.hour * 60 + here.minute === minuteOfDay) return axis;
         const day = wallClockAsUtc({ ...here, hour: 0, minute: 0, second: wall!.second });
         const target = day + minuteOfDay * MINUTE;
         const first = wallClockToMoment(utcWallClock(target), active);

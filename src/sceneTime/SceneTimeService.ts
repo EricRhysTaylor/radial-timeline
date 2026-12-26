@@ -19,6 +19,14 @@ const STORE_DIR = 'Radial Timeline/Scene Time';
 const STORE_PATH = `${STORE_DIR}/decisions.json`;
 /** Where a vault keeps its time marks; a sample story ships its own at the same place inside its archive. */
 export const SCENE_TIME_STORE_PATH = STORE_PATH;
+export interface SavedPlace {
+    path: string;
+    key: string;
+    quote: string;
+    name: string;
+    zone: string;
+    missing: boolean;
+}
 type LegacyVersion = 1 | 2;
 type DecisionMap = Record<string, TimeDecision>;
 /** Each scene's time marks, by the scene's path. */
@@ -408,6 +416,54 @@ export class SceneTimeService extends Component {
         });
     }
 
+    get hasSavedPlaces(): boolean {
+        return Object.values(this.data.scenes).some(hasChanges);
+    }
+
+    /** Keep missing notes here too. They might return from the trash or sync. */
+    savedPlaces(): SavedPlace[] {
+        const rows: SavedPlace[] = [];
+        for (const [path, decisions] of Object.entries(this.data.scenes)) {
+            for (const [key, decision] of Object.entries(decisions)) {
+                if (decision.action !== 'zone') continue;
+                const quote = zoneQuote(key);
+                if (!quote) continue;
+                rows.push({ path, key, quote, name: decision.name, zone: decision.zone,
+                    missing: !this.plugin.app.vault.getAbstractFileByPath(path) });
+            }
+        }
+        return rows.sort((a, b) => Number(b.missing) - Number(a.missing) || a.path.localeCompare(b.path));
+    }
+
+    /** Explicit removal even without a current scene. Never clear a restored note's mark by mistake. */
+    async removeSavedPlace(place: SavedPlace): Promise<void> {
+        const { path, key } = place;
+        const previous = this.data.scenes[path] || {};
+        const checkFile = (): void => {
+            const missing = !this.plugin.app.vault.getAbstractFileByPath(path);
+            if (place.missing !== missing) throw new PlaceConflict();
+        };
+        await this.write(data => {
+            checkFile();
+            const saved = data.scenes[path]?.[key];
+            if (saved?.action !== 'zone' || saved.zone !== place.zone || saved.name !== place.name || zoneQuote(key) !== place.quote)
+                throw new PlaceConflict();
+            delete data.scenes[path][key];
+        }, disk => {
+            this.verifyPlaces(disk, path, previous, [key]);
+            checkFile();
+        }, checkFile);
+    }
+
+    private verifyPlaces(disk: TimeStore, path: string, previous: DecisionMap, keys: (string | null | undefined)[]): void {
+        for (const target of keys) {
+            if (target && JSON.stringify(previous[target]) !== JSON.stringify(disk.scenes[path]?.[target])) {
+                this.adoptStore(disk);
+                throw new PlaceConflict();
+            }
+        }
+    }
+
     /** Saves only to the time-mark file. A location is independent of the paragraph's other decisions. */
     async setPlace(file: TFile, source: string, old: ZoneChange | null, place: { quote: string; name: string; zone: string } | null): Promise<void> {
         const path = file.path;
@@ -439,14 +495,7 @@ export class SceneTimeService extends Component {
                 decisions[key] = { action: 'zone', name: place.name.trim(), zone: place.zone, minutes: 0 };
             }
             data.scenes[path] = decisions;
-        }, disk => {
-            for (const target of [old?.key, key]) {
-                if (target && JSON.stringify(previous[target]) !== JSON.stringify(disk.scenes[path]?.[target])) {
-                    this.adoptStore(disk);
-                    throw new PlaceConflict();
-                }
-            }
-        });
+        }, disk => this.verifyPlaces(disk, path, previous, [old?.key, key]));
     }
 
     async removeManualTime(file: TFile, key: string): Promise<void> {
@@ -538,7 +587,7 @@ export class SceneTimeService extends Component {
         }
     }
 
-    private write(update: (data: TimeStore) => void, verify?: (disk: TimeStore) => void): Promise<void> {
+    private write(update: (data: TimeStore) => void, verify?: (disk: TimeStore) => void, beforeReplace?: () => void): Promise<void> {
         const operation = this.pendingWrite.then(async () => {
             if (this.error) throw new Error(this.error);
             const next = parseTimeStore(JSON.stringify(this.data));
@@ -566,6 +615,7 @@ export class SceneTimeService extends Component {
                         }
                         throw new Error(t('sceneTime.errors.storeChanged'));
                     }
+                    beforeReplace?.();
                     return serialized;
                 });
             } else await io.write(STORE_PATH, serialized);

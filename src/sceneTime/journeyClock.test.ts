@@ -3,7 +3,7 @@ import { clockBefore, cueDescription, resolveSceneTime, scanSceneTime, type Time
 import { journeyClock, renderedAnchors, zoneAnchors, zoneChanges, zoneKey, zoneQuote, type ZoneChange } from './journeyClock';
 import { sceneTimeBadge } from '../services/SceneTimeHeader';
 import { sceneTimeLabel } from '../utils/sceneTimeLabel';
-import { storyTimeSpan } from './timeStrip';
+import { sceneEnd, storyTimeSpan } from './timeStrip';
 import { parseTimeZoneName } from '../utils/timeZones';
 
 const home = parseTimeZoneName('America/Chicago')!;
@@ -45,6 +45,17 @@ describe('changing place in the middle of a scene', () => {
         const homeAgain = resolveSceneTime(scanSceneTime('Here.\nGone.'), {}, '2026-01-14T08:00:00', undefined, trip);
         expect(homeAgain.clock.endLabel).toBe('8a');
         expect(homeAgain.elapsed).toBe(0);
+    });
+    it('keeps the instant when an 1875 arrival and the next reading show the same minute', () => {
+        const newYork = parseTimeZoneName('America/New_York')!;
+        const scan = scanSceneTime('Landing.\nAt 1:56 pm she arrived.');
+        const trip = { origin: { zone: newYork, home: newYork }, changes: [london(0)] };
+        const when = '1875-01-13T09:00:00';
+        const scene = resolveSceneTime(scan, { [scan.cues[0].key]: { action: 'clock', minutes: 836 } }, when, undefined, trip);
+        expect(scene.journey?.changes[0].label).toBe('1:56p');
+        expect(scene.clock.endLabel).toBe('1:56p');
+        expect(scene.elapsed).toBe(0);
+        expect(resolveSceneTime(scan, {}, when, undefined, trip).estimated).toBe(0);
     });
     it('uses real elapsed minutes over the spring-forward gap and a repeated hour', () => {
         const utc = parseTimeZoneName('UTC')!;
@@ -108,6 +119,21 @@ describe('changing place in the middle of a scene', () => {
         expect(trip.estimated).toBe(180);
         expect(trip.clock.endEstimated).toBe(false);
         expect(sceneTimeBadge(sceneTimeLabel(start, undefined), trip).figure).toBe('Elapsed 3h');
+    });
+    it('keeps an estimated calendar day when the next wall reading is confirmed', () => {
+        const scan = scanSceneTime('Twenty hours later they left.\nAt 4 pm she called.\nLanding.');
+        const decisions = { [scan.cues[1].key]: { action: 'clock' as const, minutes: 960 } };
+        const scene = resolveSceneTime(scan, decisions, start, undefined, { origin, changes: [london(2)] });
+        expect(scene.cues[1]).toMatchObject({ clockLabel: 'Thu 4p', clockEstimated: true });
+        expect(scene.journey?.changes[0]).toMatchObject({ label: 'Thu 10p', estimated: true });
+        expect(scene.clock.endEstimated).toBe(true);
+        expect(storyTimeSpan(scene)).toBe('9p → ~Thu 10p');
+        expect(sceneEnd(scene).estimated).toBe(true);
+        expect(sceneTimeBadge(sceneTimeLabel(start, undefined), scene).detail).toContain('Written to ~Thu 10p');
+        const confirmed = resolveSceneTime(scan, { ...decisions, [scan.cues[0].key]: { action: 'add', minutes: 1200 } },
+            start, undefined, { origin, changes: [london(2)] });
+        expect(confirmed.clock).toMatchObject({ endLabel: 'Thu 10p', endEstimated: false });
+        expect(confirmed.estimated).toBe(confirmed.elapsed);
     });
     it('does not rewind confirmed time for an earlier unconfirmed checkpoint', () => {
         const scan = scanSceneTime('Five hours later they arrived.\nOne hour had passed since departure.');

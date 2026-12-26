@@ -75,6 +75,23 @@ beforeEach(() => {
 });
 
 describe('Studio feedback dialogs', () => {
+    it.each([
+        ['google', 'gemini-4-hydrogen', 'may charge more than this estimate'],
+        ['google', 'unknown-custom-model', 'may still charge'],
+        ['ollama', 'local', 'Local model. No provider price.'],
+    ])('shows the cost disclosure before sending to %s / %s', async (provider, id, disclosure) => {
+        const { start } = fixture();
+        mocks.prepareRunEstimate.mockImplementationOnce(({ userInput }) => ({ ok: true, estimate: {
+            provider, model: { id }, tokenEstimateInput: 595, effectiveInputCeiling: 2000,
+            maxOutputTokens: 4096, userPrompt: userInput,
+        } }));
+        start();
+        await press('aiPreview');
+        expect(current().all().some(el => el.text?.includes(disclosure))).toBe(true);
+        expect(button('aiSend').disabled).toBe(false);
+        expect(mocks.run).not.toHaveBeenCalled();
+    });
+
     it('refuses AI off, an unlocatable note, and a review changed before Send', async () => {
         const { settings, guard, start, bridge } = fixture();
         start();

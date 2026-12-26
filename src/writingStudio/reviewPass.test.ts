@@ -44,6 +44,41 @@ describe('Finishing a review pass', () => {
         expect(numberPass([first, second]).numbers.get(second)).toBe(2);
     });
 
+    it('refuses malformed new conversation data before writing any bytes', async () => {
+        const vault = fixture();
+        const store = vault.store();
+        await store.open();
+        const before = vault.raw();
+        await expect(store.change(pass => {
+            pass.marks[0].thread = [{ id: 'id', kind: 'ai', by: 'AI', text: 'Yes', at: 1, file: '',
+                quote: '', question: '', prompt: '' }];
+        })).rejects.toThrow(/Invalid/);
+        expect(vault.raw()).toBe(before);
+        expect(store.pass?.marks[0].thread).toBeUndefined();
+    });
+
+    it('merges a Word turn received while a note is being edited without duplicating the note', async () => {
+        const store = fixture().store();
+        await store.open();
+        const baseline = store.pass!.marks[0];
+        await store.change(pass => {
+            pass.marks[0].thread = [{ id: 'id', kind: 'word', by: 'June', text: 'Yes', at: 1,
+                batch: 'a', key: 'k', quote: '', prompt: '' }];
+        });
+        await store.saveMark('first', baseline, { ...baseline, note: 'New wording' }, false);
+        expect(store.pass?.marks).toMatchObject([{ note: 'New wording', thread: [{ key: 'k' }] }]);
+    });
+    it('invalidates a sharing preview when another window changes the pass', async () => {
+        const vault = fixture();
+        const viewer = vault.store();
+        const writer = vault.store();
+        await viewer.load();
+        await writer.load();
+        const pass = viewer.pass!;
+        expect(await viewer.unchanged(pass)).toBe(true);
+        await writer.setFinished('first', true);
+        expect(await viewer.unchanged(pass)).toBe(false);
+    });
     it('persists completion for one pass, preserves the notes and supports reopening', async () => {
         const vault = fixture();
         const initial = vault.store();
@@ -199,6 +234,32 @@ describe('A review file changed by another window or Sync', () => {
         const saved = readReviewBook(vault.raw(), 'book');
         expect(saved.passes[0].marks.map(m => m.id)).toEqual(['one', 'mine']);
         expect(saved.current).toBe('later');
+    });
+    it('keeps reader questions on their original scene until withdrawn and rechecks after waiting', async () => {
+        const vault = fixture();
+        const store = vault.store();
+        await store.load();
+        const share = { id: 'q', project: 'book', release: 'r', version: 1, prompt: 'Why?', quote: mark.quote };
+        await store.change(pass => { pass.marks[0].readerShares = [share]; });
+        const list = vi.fn().mockResolvedValue({ project_id: 'book', questions: [{ id: 'q' }] });
+        const review = Object.assign(Object.create(StudioReview.prototype) as object, {
+            store, sending: false, host: { refresh: vi.fn() }, readerService: () => ({ list }),
+        }) as unknown as { reattach(id: string, place: Partial<ReviewMark>): Promise<void> };
+        await review.reattach('one', { sceneId: 'scene1', quote: 'Later.' });
+        expect(list).not.toHaveBeenCalled();
+        const target = { sceneId: 'scene2', path: 'Two.md', quote: 'Go.' };
+        const before = vault.raw();
+        await expect(review.reattach('one', target)).rejects.toThrow('Withdraw this question');
+        expect(vault.raw()).toBe(before);
+        list.mockImplementationOnce(async () => {
+            await store.change(pass => { pass.marks[0].readerShares!.push({ ...share, id: 'another' }); });
+            return { project_id: 'book', questions: [] };
+        });
+        await expect(review.reattach('one', target)).rejects.toThrow('changed elsewhere');
+        expect(store.pass?.marks[0].sceneId).toBe('scene1');
+        list.mockResolvedValue({ project_id: 'book', questions: [] });
+        await review.reattach('one', target);
+        expect(readReviewBook(vault.raw(), 'book').passes[0].marks[0]).toMatchObject(target);
     });
     it('says so when the note being reattached is gone or was sent meanwhile', async () => {
         const vault = fixture();

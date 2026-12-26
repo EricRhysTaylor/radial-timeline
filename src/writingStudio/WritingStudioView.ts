@@ -48,6 +48,8 @@ import type { SceneTimeChange } from '../sceneTime/SceneTimeService';
 
 import { StudioReview } from './StudioReview';
 import { inMarginWindow, type MarginMode } from './reviewModel';
+import { roundReplyDialog } from './roundReplyDialog';
+declare const __RT_ROUND_IMPORT__: boolean;
 import { label as reviewLabel } from './reviewStore';
 
 interface StudioState {
@@ -266,7 +268,8 @@ export class WritingStudioView extends ItemView {
             this.setDetailsOpen(false);
         });
         this.registerDomEvent(this.rootEl, 'keydown', (event: KeyboardEvent) => {
-            if (event.key !== 'Escape') return;
+            if (event.key !== 'Escape' || event.defaultPrevented ||
+                this.detailsEl.querySelector('[aria-haspopup="menu"][aria-expanded="true"]')) return;
             if (this.rootEl.dataset.navOpen === 'true') {
                 this.setNavOpen(false);
                 this.navEl.querySelector<HTMLButtonElement>('.ert-studio__strip')?.focus({ preventScroll: true });
@@ -888,6 +891,17 @@ export class WritingStudioView extends ItemView {
 
     // ── Header and details ───────────────────────────────────────────────
 
+    threadReview(id: string) {
+        return this.reviewBook === id ? this.review : undefined;
+    }
+
+    async openThread(id: string, key: string) {
+        if (!this.book || this.reviewBook !== id) await this.reload();
+        if (!this.book || this.reviewBook !== id) throw new Error(reviewLabel('sameBook'));
+        this.changeMode('review');
+        await this.review?.openThread(key);
+    }
+
     private startReview(): void {
         if (this.review) return;
         const id = this.reviewBook;
@@ -960,6 +974,7 @@ export class WritingStudioView extends ItemView {
             });
             events.registerDomEvent(button, 'click', () => { if (this.mode !== key) this.changeMode(key); });
         }
+        if (this.mode === 'review') this.review?.readerAlert(tools);
         const toggle = tools.createEl('button', { cls: 'clickable-icon ert-studio__details-toggle', attr: { type: 'button', 'aria-expanded': String(this.rootEl.dataset.detailsOpen === 'true'), 'data-studio-control': 'details' } });
         setIcon(toggle, 'panel-right');
         const details = this.mode === 'review' ? reviewLabel('reviewPanel') : t('ui.writingStudio.details');
@@ -1058,6 +1073,12 @@ export class WritingStudioView extends ItemView {
                 });
             }
             tabs.appendChild(close);
+            if (typeof __RT_ROUND_IMPORT__ !== 'undefined' && __RT_ROUND_IMPORT__ && !this.showFacts && scene.sceneId) {
+                const replies = card.createEl('button', { cls: 'ert-review-action', text: reviewLabel('roundReplies') });
+                events.registerDomEvent(replies, 'click', () => roundReplyDialog(this.plugin, this.reviewBook, scene, () =>
+                    this.rootEl.isConnected && this.mode === 'review' && this.book?.scenes[this.current] === scene &&
+                    book.scenes.filter(s => s.sceneId === scene.sceneId).length === 1));
+            }
             if (!this.showFacts) { this.review.render(card); return; }
         }
         card.addClass('ert-studio__scene-details');

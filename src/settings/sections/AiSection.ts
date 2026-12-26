@@ -2293,7 +2293,6 @@ export function renderAiSection(params: {
         modelOverrideSetting.setDesc(isOllama ? LOCAL_MODEL_STRATEGY_COPY : t('ui.aiSection.modelStrategyCopy'));
         fitAiSelect(localSetupDropdown);
 
-        checks.details.toggleClass('ert-settings-hidden', isOllama);
         apiKeysFold.toggleClass('ert-settings-hidden', isOllama);
         apiKeysFold.toggleClass('ert-settings-visible', !isOllama);
         apiKeysFold.toggleClass('is-setup-card', isCloudSetupNeeded);

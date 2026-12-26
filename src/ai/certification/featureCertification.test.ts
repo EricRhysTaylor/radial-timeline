@@ -586,10 +586,8 @@ function writeReport(runCases: FeatureCase[]): void {
 }
 
 describe.skipIf(!LIVE_TRANSPORT || !PROVIDER || !MODEL_ID || !API_KEY)('Live feature certification', () => {
-    it(`certifies the selected features on ${PROVIDER}/${MODEL_ID}`, async () => {
-        for (const feature of FEATURES) {
-            if (!FEATURE_ORDER.some(name => name === feature)) throw new Error('Unknown certification feature: ' + feature);
-        }
+    it(`certifies Pulse, Summary, Gossamer and Inquiry on ${PROVIDER}/${MODEL_ID}`, async () => {
+        resetPricingToBuiltin();
         if (INQUIRY_QUESTION_ID === continuityQuestion.id) expect(INQUIRY_CHECK).toBe('continuity');
         if (INQUIRY_CHECK) {
             expect(['threads', 'continuity']).toContain(INQUIRY_CHECK);
@@ -598,7 +596,6 @@ describe.skipIf(!LIVE_TRANSPORT || !PROVIDER || !MODEL_ID || !API_KEY)('Live fea
             expect(BOOK_FOLDER).toBe('The Tidewater Ledger');
             expect(ANSWER_KEY_PATH).toBe(join(FIXTURE_DIR, 'answer-key.json'));
         }
-        resetPricingToBuiltin();
         const app = createInMemoryApp(loadBookFiles());
         const plugin = createPlugin(app);
         // The plugin binds the AI network gate to its master switch on load

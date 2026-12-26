@@ -771,8 +771,13 @@ export class WritingStudioView extends ItemView {
         if (this.rendered.get(scene.index) !== entry || load !== entry.load) return;
         entry.source = raw;
         this.sceneObserver?.observe(entry.section);
-        if (this.mode === 'time' && inMarginWindow(scene.index, this.current, this.marginWidth, this.visibleScenes.has(scene.index))) this.drawTimeStrip(file, entry);
+        if (this.inTimeWindow(scene.index)) this.drawTimeStrip(file, entry);
         if (this.mode === 'review' && Math.abs(scene.index - this.current) <= 1) this.review?.paint();
+    }
+
+    /** Location markers fit inline even when the margin itself is hidden. */
+    private inTimeWindow(index: number): boolean {
+        return this.mode === 'time' && (this.visibleScenes.has(index) || Math.abs(index - this.current) <= 1);
     }
 
     /**
@@ -780,13 +785,20 @@ export class WritingStudioView extends ItemView {
      * left and the story clock on the right, as in the scene note. Clicking a time opens its review.
      */
     private drawTimeStrip(file: TFile, entry: RenderedScene): void {
-        if (this.mode !== 'time' || !inMarginWindow(Number(entry.section.dataset.sceneIndex), this.current, this.marginWidth, this.visibleScenes.has(Number(entry.section.dataset.sceneIndex)))) return;
+        const index = Number(entry.section.dataset.sceneIndex);
+        if (!this.inTimeWindow(index)) return;
         entry.revision = this.marginRevision;
         const service = this.plugin.sceneTime;
-        const snapshot = entry.source !== null && service && this.plugin.settings.showSceneTimeCueBar !== false ? service.snapshot(file, entry.source) : null;
+        const snapshot = entry.source !== null && service ? service.snapshot(file, entry.source) : null;
         entry.stamp = service?.stamp(file) ?? null;
         clearPlaceChanges(entry.prose);
-        if (!snapshot || !snapshot.proseLines.size) { entry.strip?.remove(); entry.strip = null; return; }
+        if (!snapshot || !snapshot.proseLines.size || this.plugin.settings.showSceneTimeCueBar === false
+            || !inMarginWindow(index, this.current, this.marginWidth, this.visibleScenes.has(index))) {
+            entry.strip?.remove();
+            entry.strip = null;
+            if (snapshot?.journey && service && entry.source !== null) placeChanges(entry.prose, [], snapshot, service, file, entry.source);
+            return;
+        }
         if (!entry.strip) entry.strip = createRenderedStrip(entry.prose);
         entry.strip.className = ['ert-studio__time-strip', ...stripClasses(this.plugin.settings.sceneTimeShows)].join(' ');
         const blocks: StripBlock[] = [];
@@ -855,8 +867,8 @@ export class WritingStudioView extends ItemView {
     private updateWindow(): void {
         if (!this.book) return;
         for (const [index, entry] of this.rendered) {
-            if (this.mode !== 'time' || !inMarginWindow(index, this.current, this.marginWidth, this.visibleScenes.has(index))) {
-                if (entry.strip) clearPlaceChanges(entry.prose);
+            if (!this.inTimeWindow(index)) {
+                if (entry.revision !== undefined) clearPlaceChanges(entry.prose);
                 entry.strip?.remove();
                 entry.strip = null;
                 entry.revision = undefined;

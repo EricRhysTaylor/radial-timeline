@@ -101,8 +101,8 @@ export function placeChanges(prose: HTMLElement, blocks: StripBlock[], snapshot:
     const matches = paragraphs(prose, source);
     for (const change of trip.changes) {
         if (change.line === null) continue;
-        const block = blocks.find(item => item.el === matches.get(change.quote));
-        if (!block) continue;
+        const paragraph = matches.get(change.quote);
+        if (!paragraph) continue;
         const button = prose.createEl('button', { cls: 'ert-studio__place', attr: { type: 'button' } });
         setIcon(button.createSpan(), 'map-pin');
         button.createSpan({ text: t('sceneTime.travel.change', { name: change.name }) });
@@ -112,8 +112,9 @@ export function placeChanges(prose: HTMLElement, blocks: StripBlock[], snapshot:
         if (change.setting) times.createEl('small', { text: t('sceneTime.travel.setting') + ' · ' + estimate + change.setting });
         setIcon(button.createSpan(), 'pencil');
         button.addEventListener('click', () => new ChangePlaceModal(service, file, source, change, '', prose).open());
-        block.el.before(button);
-        block.arrival = change;
+        paragraph.before(button);
+        const block = blocks.find(item => item.el === paragraph);
+        if (block) block.arrival = change;
     }
 }
 

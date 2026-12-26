@@ -649,7 +649,7 @@ export const th: DeepPartial<TranslationKeys> = {
             "classTable": {
                 "class": "ชั้น",
                 "book": "หนังสือ",
-                "saga": "นิยายเกี่ยวกับความกล้าหาญ",
+                "saga": "Saga",
                 "reference": "การอ้างอิง",
                 "matches": "คู่ควร",
                 "matchCount": "{{count}} ตรงกัน"
@@ -1420,10 +1420,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "welcome": "ยินดีต้อนรับสู่ Inquiry. {{weekday}} {{month}} {{day}}{{ordinal}}.",
             "noPreviousBook": "ไม่มีหนังสือเล่มก่อนหน้า",
             "noNextBook": "ไม่มีหนังสือเล่มต่อไป"
-        },
-        "navTooltip": {
-            "flowLens": "เปลี่ยนเป็นเลนส์ไหล",
-            "depthLens": "เปลี่ยนเป็นเลนส์ความลึก"
         },
         "runner": {
             "contactingProvider": "Inquiry: ติดต่อผู้ให้บริการ AI",
@@ -2757,7 +2753,7 @@ export const th: DeepPartial<TranslationKeys> = {
             "disclosureGoogleNote": " Gemini บริการที่ค้างชำระอาจใช้เนื้อหาสำหรับการปรับปรุงผลิตภัณฑ์และการตรวจสอบโดยมนุษย์ การรักษาแบบชำระเงินขึ้นอยู่กับการเรียกเก็บเงินโครงการคลาวด์ของคุณด้วย ข้อยกเว้นระดับภูมิภาค ประมาณการทั้งหมดอยู่ในท้องถิ่น",
             "disclosureEstimatesLocal": " ประมาณการทั้งหมดอยู่ในท้องถิ่น",
             "modelStrategyCopy": "ใช้อัตโนมัติสำหรับการเลือกที่เสถียรล่าสุดที่กำหนด หรือปักหมุดรุ่นเฉพาะ",
-            "scopeSaga": "นิยายเกี่ยวกับความกล้าหาญ",
+            "scopeSaga": "Saga",
             "scopeBook": "หนังสือ",
             "lastRunLabel": "วิ่งครั้งสุดท้าย",
             "lastRunDegraded": "เสื่อมโทรม · {{reason}}",
@@ -6384,7 +6380,7 @@ export const th: DeepPartial<TranslationKeys> = {
             "viewNotOnTimeline": "ไม่ได้อยู่บนไทม์ไลน์",
             "viewActBoard": "กระดานองก์",
             "viewStatusBoard": "บอร์ดสถานะ",
-            "sagaTitle": "นิยายเกี่ยวกับความกล้าหาญ",
+            "sagaTitle": "Saga",
             "thisBook": "หนังสือเล่มนี้",
             "optionRings": "คอลัมน์วงแหวน",
             "optionRingsPerLine": "วงแหวนต่อบรรทัด",
@@ -7604,7 +7600,7 @@ export const th: DeepPartial<TranslationKeys> = {
             "legendClickActLabelDetail": "แสดงองก์นั้นในตารางเวลา",
             "legendClickSceneTimetable": "คลิกที่เกิดเหตุ",
             "legendClickSceneTimetableDetail": "เปิดด้านล่างตารางเวลา",
-            "sagaOption": "นิยายเกี่ยวกับความกล้าหาญ",
+            "sagaOption": "Saga",
             "loadError": "ข้อผิดพลาด: {{message}}",
             "gossamerLoadFailed": "โหมด Gossamer ไม่สามารถโหลดได้ กลับสู่โหมดการเล่าเรื่อง",
             "recentMoves": "การเคลื่อนไหวล่าสุด",

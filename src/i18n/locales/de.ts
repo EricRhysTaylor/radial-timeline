@@ -1436,10 +1436,6 @@ export const de: DeepPartial<TranslationKeys> = {
             noPreviousBook: 'Kein vorheriges Buch.',
             noNextBook: 'Kein nächstes Buch.',
         },
-        navTooltip: {
-            flowLens: 'Zur Flow-Linse wechseln.',
-            depthLens: 'Zur Depth-Linse wechseln.',
-        },
         runner: {
             contactingProvider: 'Inquiry: Verbindung zum KI-Provider wird hergestellt.',
             running: 'Aktuell laufend ({{evidenceMode}}). Geschätzte ETA {{estimateLabel}}.',

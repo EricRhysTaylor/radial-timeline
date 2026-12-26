@@ -1438,10 +1438,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             noPreviousBook: '没有上一本书。',
             noNextBook: '没有下一本书。',
         },
-        navTooltip: {
-            flowLens: '切换到 Flow 视角。',
-            depthLens: '切换到 Depth 视角。',
-        },
         runner: {
             contactingProvider: 'Inquiry：正在连接 AI 提供商。',
             running: '当前运行中（{{evidenceMode}}）。预计完成 {{estimateLabel}}。',

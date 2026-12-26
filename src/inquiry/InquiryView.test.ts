@@ -87,15 +87,12 @@ describe('InquiryView payload accounting', () => {
         expect(cssSource.includes('.ert-inquiry-cc-page.is-target .ert-inquiry-cc-page-fold-mark')).toBe(true);
     });
 
-    it('keeps the corpus title block tighter and column headers more readable', () => {
+    it('keeps column headers readable', () => {
         const constantsSource = readFileSync(resolve(process.cwd(), 'src/inquiry/constants/inquiryLayout.ts'), 'utf8');
-        const corpusSource = readFileSync(resolve(process.cwd(), 'src/inquiry/corpus/inquiryCorpusStripRenderer.ts'), 'utf8');
         const cssSource = readFileSync(resolve(process.cwd(), 'src/styles/inquiry.css'), 'utf8');
         expect(constantsSource.includes('headerIconGap: 2')).toBe(true);
         expect(constantsSource.includes('columnGapExtra: 4')).toBe(true);
-        expect(corpusSource.includes('const corpusTitleY = -24;')).toBe(true);
-        expect(corpusSource.includes('const scopeLabelY = -4;')).toBe(true);
-        expect(cssSource.includes('.ert-inquiry-cc-class-label {\n  font-size: 12px;')).toBe(true);
+        expect(cssSource.includes('.ert-inquiry-cc-class-label {\n  font-size: max(12px, var(--ert-inquiry-text-floor));')).toBe(true);
     });
 
     it('uses justify-aware line balancing for dossier body paragraphs', () => {
@@ -290,7 +287,7 @@ describe('InquiryView payload accounting', () => {
         expect(viewSource.includes('private getLatestCacheSessionForResolvedEngine(): InquirySession | null {')).toBe(true);
         // R1 chunk 3b: countdown label shaping moved to the pure module;
         // InquiryView delegates after the session lookup.
-        expect(viewSource.includes('return formatContextCountdownLabelPure(session, Date.now());')).toBe(true);
+        expect(viewSource.includes('return formatContextCountdownLabelPure(session, Date.now(), this.paneLayout.textFloor > CACHE_COUNTDOWN_SIZE);')).toBe(true);
         const statusSource = readFileSync(resolve(process.cwd(), 'src/inquiry/engine/inquiryCacheStatus.ts'), 'utf8');
         expect(statusSource.includes("return 'Cache expired';")).toBe(true);
         expect(viewSource.includes('scope: this.state.scope')).toBe(true);

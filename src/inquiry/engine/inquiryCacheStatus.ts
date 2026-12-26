@@ -236,10 +236,12 @@ export function resolveActiveCacheWindowExpiry(
  */
 export function formatContextCountdownLabel(
     session: Pick<InquirySession, 'cacheWindowExpiresAt'> | null | undefined,
-    now: number
+    now: number,
+    clockOnly = false
 ): string | null {
     if (!session?.cacheWindowExpiresAt) return null;
     const remainingMs = session.cacheWindowExpiresAt - now;
+    if (clockOnly) return formatCacheCountdown(remainingMs);
     if (remainingMs > 0) {
         return `${formatCacheCountdown(remainingMs)} remaining`;
     }

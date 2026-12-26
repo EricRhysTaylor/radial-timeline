@@ -83,6 +83,32 @@ describe('changing place in the middle of a scene', () => {
         expect(storyTimeSpan(scene)).toBe('9p → ~Wed 7a');
         expect(scene.elapsed).toBe(0);
     });
+    it.each([
+        { follow: '', minutes: 180, end: 'Wed 6a', status: 'short', approximate: false },
+        { follow: 'One hour had passed since departure.', minutes: 180, end: 'Wed 6a', status: 'short', approximate: false },
+        { follow: 'Four hours had passed since departure.', minutes: 240, end: 'Wed 7a', status: 'match', approximate: true },
+        { follow: 'At 10 am she left.', minutes: 420, end: 'Wed 10a', status: 'over', approximate: true },
+    ])('a confirmed checkpoint replaces guesses before a change of place ($follow)', ({ follow, minutes, end, status, approximate }) => {
+        const scan = scanSceneTime('At 8 am she called.\nThree hours had passed since departure.\nLanding.\n' + follow);
+        const scene = resolveSceneTime(scan, { [scan.cues[1].key]: { action: 'checkpoint', minutes: 180 } }, start, '4 hours', { origin, changes: [london(2)] });
+        expect(scene.cues[0]).toMatchObject({ estimated: 660, elapsed: 0, clockMinutes: 1920 });
+        expect(scene.cues[1]).toMatchObject({ estimated: 180, elapsed: 180, clockMinutes: 1440, clockEstimated: false });
+        expect(scene.journey?.changes[0]).toMatchObject({ label: 'Wed 6a', estimated: false });
+        expect(scene.elapsed).toBe(180);
+        expect(scene.estimated).toBe(minutes);
+        expect(scene.clock).toMatchObject({ end: 1260 + minutes + 360, endLabel: end, endEstimated: approximate });
+        expect(scene.duration?.status).toBe(status);
+        expect(scene.duration?.stop?.line).toBe(status === 'over' ? 3 : undefined);
+    });
+    it('keeps the previous non-travel treatment of an estimate before an accepted checkpoint', () => {
+        const scan = scanSceneTime('Eleven hours later she called.\nThree hours had passed since departure.');
+        const decisions = { [scan.cues[1].key]: { action: 'checkpoint' as const, minutes: 180 } };
+        expect(resolveSceneTime(scan, decisions, start).estimated).toBe(660);
+        const trip = resolveSceneTime(scan, decisions, start, undefined, { origin, changes: [london(1)] });
+        expect(trip.estimated).toBe(180);
+        expect(trip.clock.endEstimated).toBe(false);
+        expect(sceneTimeBadge(sceneTimeLabel(start, undefined), trip).figure).toBe('Elapsed 3h');
+    });
     it('does not rewind confirmed time for an earlier unconfirmed checkpoint', () => {
         const scan = scanSceneTime('Five hours later they arrived.\nOne hour had passed since departure.');
         const scene = resolveSceneTime(scan, { [scan.cues[0].key]: { action: 'add', minutes: 300 } }, start, '4 hours', { origin, changes: [london(1)] });

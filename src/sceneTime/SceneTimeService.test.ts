@@ -48,7 +48,6 @@ describe('scene time decision persistence', () => {
         expect(f.adapter.write.mock.calls.every(([file]) => file === path || file === backup)).toBe(true);
         await expect(other.setPlace(f.file, source, null, { ...place, zone: 'Asia/Tokyo' })).rejects.toThrow();
         expect(f.files.get(path)).toBe(raw);
-        await other.initialize();
         const result = other.snapshot(f.file, source)!;
         const stop = result.journey!.changes[0];
         expect(result.clock.endLabel).toBe('Wed 5a');
@@ -60,6 +59,38 @@ describe('scene time decision persistence', () => {
         await other.setPlace(f.file, f.source(), stop, null);
         expect(parseTimeStore(f.files.get(path)!).schemaVersion).toBe(3);
         expect(other.snapshot(f.file, source)?.cues[0].decision).toEqual({ action: 'add', minutes: 120 });
+    });
+
+    it('refreshes a changed, moved or removed place on a second device and accepts a fresh retry', async () => {
+        const f = fixture();
+        f.plugin.settings.books = [{ id: 'test', sourceFolder: 'Scenes', homeTimeZone: 'America/Chicago' }] as typeof f.plugin.settings.books;
+        f.plugin.app.metadataCache.getFileCache = () => ({ frontmatter: { Class: 'Scene', When: '2026-01-13T21:00:00' } });
+        const path = 'Radial Timeline/Scene Time/decisions.json';
+        const source = 'Landing.\nTaxi.';
+        f.setSource(source);
+        const london = { quote: 'Landing.', zone: 'Europe/London', name: 'London' };
+        const tokyo = { ...london, zone: 'Asia/Tokyo', name: 'Tokyo' };
+        await f.service.setPlace(f.file, source, null, london);
+        const phone = new SceneTimeService(f.plugin);
+        await phone.initialize();
+        const refresh = vi.spyOn(phone, 'scheduleRefresh');
+        const stop = (service: SceneTimeService) => service.snapshot(f.file, source)?.journey?.changes[0];
+        const saved = stop(phone)!;
+        await f.service.setPlace(f.file, source, stop(f.service)!, tokyo);
+        const disk = f.files.get(path);
+        await expect(phone.setPlace(f.file, source, saved, null)).rejects.toThrow('updated or removed');
+        expect(f.files.get(path)).toBe(disk);
+        expect(refresh).toHaveBeenCalledWith(f.file.path);
+        expect(stop(phone)?.name).toBe('Tokyo');
+        await phone.setPlace(f.file, source, stop(phone)!, { ...london, quote: 'Taxi.' });
+        await expect(f.service.setPlace(f.file, source, stop(f.service)!, null)).rejects.toThrow('updated or removed');
+        expect(stop(f.service)?.quote).toBe('Taxi.');
+        await f.service.setPlace(f.file, source, stop(f.service)!, null);
+        await expect(phone.setPlace(f.file, source, stop(phone)!, tokyo)).rejects.toThrow('updated or removed');
+        expect(stop(phone)).toBeUndefined();
+        await phone.setPlace(f.file, source, null, london);
+        expect(stop(phone)?.name).toBe('London');
+        expect(f.source()).toBe(source);
     });
 
     it('never writes a malformed paragraph key to the shared store', async () => {

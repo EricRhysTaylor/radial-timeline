@@ -5,7 +5,7 @@ import { parseTimeZoneName } from '../utils/timeZones';
 import { zoneCity } from '../utils/sceneClockLabel';
 import { ZonePlaceSuggest } from './SceneWhenModal';
 import type { SceneTimeService } from './SceneTimeService';
-import { journeyClock, renderedAnchors, type ZoneChange } from './journeyClock';
+import { journeyClock, PlaceConflict, renderedAnchors, type ZoneChange } from './journeyClock';
 import { elapsedLabel, maskNonProse, type SceneTimeSnapshot } from './model';
 import { placeNotePlaces } from '../utils/zonePlaces';
 import type { StripBlock } from './timeStrip';
@@ -75,6 +75,7 @@ class ChangePlaceModal extends ErtModal {
                 this.close();
             } catch (error) {
                 new Notice(String(error));
+                if (error instanceof PlaceConflict) { this.close(); return; }
                 save.setDisabled(!!issue);
                 remove?.setDisabled(false);
             }

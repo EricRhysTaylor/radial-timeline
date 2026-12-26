@@ -2546,6 +2546,7 @@ export const en = {
             needClock: 'Set a scene date and time and a book home time zone first. Changes within a scene currently support Earth clocks only.',
             noTime: 'Time unknown',
             invalidPlace: 'Invalid place marker. Check the paragraph saved for this change.',
+            changed: 'This place change was updated or removed. Check the latest markers under Timing and try again.',
             lostClock: 'An earlier phrase such as “dawn” has no exact time. Set its time or exclude it before counting later clock readings.',
             demoTitle: 'Add a story with place changes?',
             demoMessage: 'Scene Time will save the sample’s places, zones and up to 120 characters per marked paragraph in this vault’s decisions file. Older plugin versions cannot read any saved time decisions in this vault until every place change is removed. An existing file is backed up before upgrading.',

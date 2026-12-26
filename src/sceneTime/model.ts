@@ -612,8 +612,13 @@ export function resolveSceneTime(scan: SceneTimeScan, decisions: Record<string, 
                     trip.journey.issue ??= t('sceneTime.travel.lostClock');
                 }
             }
-            else if (decision.minutes < elapsed) { conflict = true; cueConflict = true; }
-            else { elapsed = decision.minutes; estimate = Math.max(estimate, decision.minutes); }
+            else if (decision.minutes < elapsed - (axis ? MINUTE_EPSILON : 0)) { conflict = true; cueConflict = true; }
+            else {
+                // A confirmed journey checkpoint replaces prior guesses, matching
+                // the clock reset below. It cannot undo confirmed time.
+                elapsed = decision.minutes;
+                estimate = axis ? elapsed : Math.max(estimate, elapsed);
+            }
         }
         const resolved: ResolvedCue = { ...cue, decision, elapsed, estimated: estimate, conflict: cueConflict };
         if (cueConflict && decision?.action === 'clock' && trip) resolved.clockIssue = trip.journey.issue;
@@ -663,7 +668,7 @@ export function resolveSceneTime(scan: SceneTimeScan, decisions: Record<string, 
         } else if (cue.kind === 'checkpoint' && cue.suggestedMinutes !== null) {
             // An unconfirmed earlier checkpoint cannot rewind a journey.
             clock = startMinutes === null ? null : startMinutes + (axis ? estimate : cue.suggestedMinutes);
-            estimatedClock = true;
+            if (!axis || clock !== before) estimatedClock = true;
         } else estimatedClock = true;
         resolved.clockMinutes = clock === null ? null : local(clock);
         resolved.clockMoves = clock !== null && clock !== before;
@@ -679,7 +684,7 @@ export function resolveSceneTime(scan: SceneTimeScan, decisions: Record<string, 
     const sceneClock: SceneClock = { base, start: startMinutes, startLabel: startMinutes === null ? null : storyClockLabel(startMinutes, base),
         startDateLabel: base ? sceneDayLabel(base, 0) : null,
         end, endLabel: end === null ? null : storyClockLabel(end, base),
-        endEstimated: cues.some(cue => cue.clockMinutes !== undefined && cue.clockEstimated),
+        endEstimated: axis ? estimatedClock : cues.some(cue => cue.clockMinutes !== undefined && cue.clockEstimated),
         endTimeLabel: end === null ? null : clockOfDay(end),
         // A When with no time and no clock in the prose ends on its own day; a clock the prose lost has no end day.
         endDateLabel: !base || trip?.journey.issue ? null : end !== null ? sceneDayLabel(base, end) : startMinutes === null ? sceneDayLabel(base, 0) : null };
@@ -747,14 +752,20 @@ export function parseClockText(text: string): number | null {
 
 /** Prose within this fraction of the declared duration matches it; exact agreement is rare with rounded cues. */
 const DURATION_LEEWAY = 0.1;
-/** The running total never decreases, so the first cue past the declared duration is where the line stops. */
+/** A confirmed journey checkpoint can replace a prior guess and bring the scene back inside its duration. */
 function durationTrack(cues: ResolvedCue[], elapsed: number, estimate: number, duration: unknown): SceneDurationTrack | null {
     const ms = typeof duration === 'string' ? parseDuration(duration) : null;
     if (ms === null || !(ms > 0)) return null;
     const planned = ms / 60000;
     const limit = planned * (1 + DURATION_LEEWAY);
     // The leeway decides whether the prose runs over; the line still stops where the declared duration runs out.
-    const stop = estimate > limit ? cues.find(cue => cue.estimated > planned + MINUTE_EPSILON) : undefined;
+    let stop: ResolvedCue | undefined;
+    if (estimate > limit) {
+        for (const cue of cues) {
+            if (cue.estimated <= planned + MINUTE_EPSILON) stop = undefined;
+            else stop ??= cue;
+        }
+    }
     return { planned, reached: estimate,
         status: stop ? 'over' : estimate < planned * (1 - DURATION_LEEWAY) ? 'short' : 'match',
         confirmed: elapsed > limit, quantified: estimate > 0,

@@ -13,6 +13,9 @@ const DAY = 1440 * MINUTE;
 
 /** A separate anchor lets a paragraph change zones AND contain a normal cue. */
 export type PlaceDecision = { action: 'zone'; minutes: 0; name: string; zone: string };
+export class PlaceConflict extends Error {
+    constructor() { super(t('sceneTime.travel.changed')); }
+}
 export interface ClockOrigin {
     zone: StoryZone;
     home: StoryZone;

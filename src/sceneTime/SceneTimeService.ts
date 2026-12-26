@@ -1,7 +1,7 @@
 import { Component, MarkdownView, Notice, TFile, normalizePath } from 'obsidian';
 import { chooseSceneZone, homeZoneOf, isZoneProblem, placeLinkTargets, TIME_ZONE_KEY, type PlaceZoneNote } from '../utils/sceneClock';
 import { parseTimeZoneName } from '../utils/timeZones';
-import { journeyClock, zoneAnchors, zoneChanges, zoneKey, zoneQuote, type ClockOrigin, type ZoneChange } from './journeyClock';
+import { journeyClock, PlaceConflict, zoneAnchors, zoneChanges, zoneKey, zoneQuote, type ClockOrigin, type ZoneChange } from './journeyClock';
 import { attachManualTimes, manualTimeKey, manualTimeQuote } from './manualTime';
 import type RadialTimelinePlugin from '../main';
 import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
@@ -414,7 +414,7 @@ export class SceneTimeService extends Component {
         const key = place ? zoneKey(place.quote) : null;
         if (key) zoneQuote(key);
         const previous = this.data.scenes[path] || {};
-        if (old && (previous[old.key]?.action !== 'zone' || zoneQuote(old.key) !== old.quote)) throw new Error(t('sceneTime.errors.markerChanged'));
+        if (old && (previous[old.key]?.action !== 'zone' || zoneQuote(old.key) !== old.quote)) throw new PlaceConflict();
         if (place) {
             const issue = journeyClock(this.metadata(file)?.When, this.clockOrigin(file), []).journey.issue;
             if (issue) throw new Error(issue);
@@ -431,7 +431,7 @@ export class SceneTimeService extends Component {
             if (file.path !== path || !this.metadata(file)) throw new Error(t('sceneTime.errors.noteChanged'));
             if (old) {
                 const saved = decisions[old.key];
-                if (saved?.action !== 'zone' || saved.zone !== old.zone || saved.name !== old.name) throw new Error(t('sceneTime.errors.markerChanged'));
+                if (saved?.action !== 'zone' || saved.zone !== old.zone || saved.name !== old.name) throw new PlaceConflict();
                 delete decisions[old.key];
             }
             if (place && key) {
@@ -441,7 +441,10 @@ export class SceneTimeService extends Component {
             data.scenes[path] = decisions;
         }, disk => {
             for (const target of [old?.key, key]) {
-                if (target && JSON.stringify(previous[target]) !== JSON.stringify(disk.scenes[path]?.[target])) throw new Error(t('sceneTime.errors.markerChanged'));
+                if (target && JSON.stringify(previous[target]) !== JSON.stringify(disk.scenes[path]?.[target])) {
+                    this.adoptStore(disk);
+                    throw new PlaceConflict();
+                }
             }
         });
     }
@@ -526,6 +529,15 @@ export class SceneTimeService extends Component {
         });
     }
 
+    /** Also called when a stale edit is refused. The next attempt should see the other device's decisions. */
+    private adoptStore(store: TimeStore): void {
+        const before = this.data;
+        this.data = store;
+        for (const path of new Set([...Object.keys(before.scenes), ...Object.keys(store.scenes)])) {
+            if (JSON.stringify(before.scenes[path] ?? {}) !== JSON.stringify(store.scenes[path] ?? {})) this.scheduleRefresh(path); // SAFE: a scene with no saved choices compares as an empty record
+        }
+    }
+
     private write(update: (data: TimeStore) => void, verify?: (disk: TimeStore) => void): Promise<void> {
         const operation = this.pendingWrite.then(async () => {
             if (this.error) throw new Error(this.error);
@@ -546,16 +558,18 @@ export class SceneTimeService extends Component {
             if (raw !== null && (merged.schemaVersion === 5 || disk.schemaVersion === 5)) {
                 if (disk.schemaVersion !== 5) await this.backupStore(raw, disk.schemaVersion);
                 await io.process(STORE_PATH, current => {
-                    if (current !== raw) throw new Error(t('sceneTime.errors.storeChanged'));
+                    if (current !== raw) {
+                        const latest = parseTimeStore(current);
+                        if (latest.schemaVersion === 3 || latest.schemaVersion === 4 || latest.schemaVersion === 5) {
+                            verify?.(latest);
+                            this.adoptStore(latest);
+                        }
+                        throw new Error(t('sceneTime.errors.storeChanged'));
+                    }
                     return serialized;
                 });
             } else await io.write(STORE_PATH, serialized);
-            const before = this.data;
-            this.data = merged;
-            // Every scene whose decisions changed, this computer's or another's that the file brought.
-            for (const path of new Set([...Object.keys(before.scenes), ...Object.keys(merged.scenes)])) {
-                if (JSON.stringify(before.scenes[path] ?? {}) !== JSON.stringify(merged.scenes[path] ?? {})) this.scheduleRefresh(path); // SAFE: a scene with no saved choices compares as an empty record
-            }
+            this.adoptStore(merged);
         });
         // The caller receives the failure; release the queue so a later explicit retry can run.
         this.pendingWrite = operation.catch(() => {}); // SAFE: failure is returned to the caller for a visible Notice.

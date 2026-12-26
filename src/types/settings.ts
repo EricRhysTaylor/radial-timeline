@@ -647,6 +647,8 @@ export interface StageTargetDates {
 }
 
 export interface BookProfile {
+    /** Relative to this book. Empty or absent keeps new marker notes beside scenes. */
+    markerFolder?: string;
     id: string;
     title: string;
     sourceFolder: string;

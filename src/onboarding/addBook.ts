@@ -4,6 +4,7 @@
  * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
  */
 
+import { DEFAULT_MARKER_FOLDER } from '../markers/markerFolder';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import type { BookProfile } from '../types/settings';
@@ -26,7 +27,7 @@ export async function addBookToManager(
     // A book made from Community (it brings its id) starts with none, so its scene
     // times sync on the clock they went up on.
     const homeTimeZone = fields.id ? undefined : thisComputerZoneName();
-    const newBook = normalizeBookProfile({ ...fields, id: fields.id ?? createBookId(), homeTimeZone }); // SAFE: only a book Community already knows by id brings its own
+    const newBook = normalizeBookProfile({ ...fields, markerFolder: DEFAULT_MARKER_FOLDER, id: fields.id ?? createBookId(), homeTimeZone }); // SAFE: only a book Community already knows by id brings its own
     plugin.settings.books = [...(plugin.settings.books ?? []), newBook]; // SAFE: the first book seeds an empty list
     await plugin.persistBookSettings();
     await plugin.setActiveBookId(newBook.id);

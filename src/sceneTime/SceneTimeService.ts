@@ -412,6 +412,7 @@ export class SceneTimeService extends Component {
     async setPlace(file: TFile, source: string, old: ZoneChange | null, place: { quote: string; name: string; zone: string } | null): Promise<void> {
         const path = file.path;
         const key = place ? zoneKey(place.quote) : null;
+        if (key) zoneQuote(key);
         const previous = this.data.scenes[path] || {};
         if (old && (previous[old.key]?.action !== 'zone' || zoneQuote(old.key) !== old.quote)) throw new Error(t('sceneTime.errors.markerChanged'));
         if (place) {
@@ -541,6 +542,7 @@ export class SceneTimeService extends Component {
             if (!(await io.exists(root))) await io.mkdir(root);
             if (!(await io.exists(STORE_DIR))) await io.mkdir(STORE_DIR);
             const serialized = JSON.stringify(merged, null, 2);
+            if (merged.schemaVersion === 5) parseTimeStore(serialized);
             if (raw !== null && (merged.schemaVersion === 5 || disk.schemaVersion === 5)) {
                 if (disk.schemaVersion !== 5) await this.backupStore(raw, disk.schemaVersion);
                 await io.process(STORE_PATH, current => {

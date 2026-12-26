@@ -1,6 +1,6 @@
 import { parseDuration, parseWhenField } from '../utils/date';
 import { t } from '../i18n';
-import { journeyClock, type ClockOrigin, type PlaceDecision, type SceneJourney, type ZoneChange } from './journeyClock';
+import { journeyClock, MINUTE_EPSILON, type ClockOrigin, type PlaceDecision, type SceneJourney, type ZoneChange } from './journeyClock';
 
 export type CueKind = 'advance' | 'checkpoint' | 'clock' | 'uncertain' | 'backward' | 'manual';
 /** `clock` sets the story clock to a time of day (`minutes` after midnight, 0–1439), the next time that hour comes round. */
@@ -42,6 +42,7 @@ export interface ResolvedCue extends TimeCue {
     /** Provisional running total after this cue; see SceneTimeSnapshot.estimated. */
     estimated: number;
     conflict: boolean;
+    clockIssue?: string;
     /** The story clock after this cue; for a backward reference, the moment it points to. */
     clockLabel?: string;
     settingLabel?: string;
@@ -605,12 +606,17 @@ export function resolveSceneTime(scan: SceneTimeScan, decisions: Record<string, 
             else if (decision.action === 'clock') {
                 // A confirmed clock reading accounts for the time since the clock before it.
                 if (clock !== null) { const delta = nextReading(clock, decision.minutes) - clock; elapsed += delta; estimate += delta; }
-                else if (trip) { conflict = true; cueConflict = true; }
+                else if (trip) {
+                    conflict = true;
+                    cueConflict = true;
+                    trip.journey.issue ??= t('sceneTime.travel.lostClock');
+                }
             }
             else if (decision.minutes < elapsed) { conflict = true; cueConflict = true; }
             else { elapsed = decision.minutes; estimate = Math.max(estimate, decision.minutes); }
         }
         const resolved: ResolvedCue = { ...cue, decision, elapsed, estimated: estimate, conflict: cueConflict };
+        if (cueConflict && decision?.action === 'clock' && trip) resolved.clockIssue = trip.journey.issue;
         // A plan or a mention in dialogue leaves the clock where it is until the author confirms it.
         if (decision?.action === 'exclude' || (cue.dialogue && !decision)) return resolved;
         if (cue.kind === 'backward' && !decision) {
@@ -731,7 +737,6 @@ export function parseClockText(text: string): number | null {
     return (match[3] ? hour % 12 + (match[3] === 'p' ? 12 : 0) : hour) * 60 + minute;
 }
 
-const MINUTE_EPSILON = 1e-6;
 /** Prose within this fraction of the declared duration matches it; exact agreement is rare with rounded cues. */
 const DURATION_LEEWAY = 0.1;
 /** The running total never decreases, so the first cue past the declared duration is where the line stops. */
@@ -785,7 +790,7 @@ export function cueState(cue: ResolvedCue): string {
 /** What a phrase counts as. `withStatus` adds "Not confirmed" to an unconfirmed phrase, for a tooltip that stands alone. */
 export function cueDescription(cue: ResolvedCue, withStatus = true): string {
     const state = cueState(cue);
-    if (state === 'conflict') return t('sceneTime.cue.conflict');
+    if (state === 'conflict') return cue.clockIssue ?? t('sceneTime.cue.conflict');
     if (cue.decision?.action === 'exclude') return t('sceneTime.cue.excluded');
     if (cue.decision?.action === 'clock') return t('sceneTime.cue.clockSet', { clock: clockOfDay(cue.decision.minutes) });
     if (cue.kind === 'manual') return t('sceneTime.cue.manual', { duration: elapsedLabel(cue.decision?.minutes ?? 0), elapsed: elapsedLabel(cue.elapsed) });

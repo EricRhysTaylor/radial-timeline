@@ -62,6 +62,14 @@ describe('scene time decision persistence', () => {
         expect(other.snapshot(f.file, source)?.cues[0].decision).toEqual({ action: 'add', minutes: 120 });
     });
 
+    it('never writes a malformed paragraph key to the shared store', async () => {
+        const f = fixture();
+        const quote = 'Left.\rArrived.';
+        f.setSource(quote);
+        await expect(f.service.setPlace(f.file, quote, null, { quote, zone: 'Europe/London', name: 'London' })).rejects.toThrow('Invalid scene time anchor');
+        expect(f.adapter.write).not.toHaveBeenCalled();
+        expect(f.adapter.process).not.toHaveBeenCalled();
+    });
     it('does not replace an earlier clock file when its backup fails or another device changes it', async () => {
         const path = 'Radial Timeline/Scene Time/decisions.json';
         const original = JSON.stringify({ schemaVersion: 4, scenes: { 'Other.md': { at: { action: 'clock', minutes: 720 } } } });

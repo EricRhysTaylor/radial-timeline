@@ -6,7 +6,9 @@ import { zoneCity } from '../utils/sceneClockLabel';
 import type { TimeDecision } from './model';
 
 const PREFIX = 'zone-start-v1:';
+export const MINUTE_EPSILON = 1e-6;
 const MINUTE = 60000;
+const TOLERANCE = MINUTE_EPSILON * MINUTE;
 const DAY = 1440 * MINUTE;
 
 /** A separate anchor lets a paragraph change zones AND contain a normal cue. */
@@ -39,7 +41,9 @@ export function zoneKey(quote: string): string {
 
 export function zoneQuote(key: string): string | null {
     if (!key.startsWith(PREFIX)) return null;
-    const quote: unknown = JSON.parse(key.slice(PREFIX.length));
+    let quote: unknown;
+    try { quote = JSON.parse(key.slice(PREFIX.length)); }
+    catch { throw new Error(t('sceneTime.errors.invalidAnchor')); }
     if (typeof quote !== 'string' || !quote.trim() || quote.length > 120 || /[\r\n]/.test(quote) || zoneKey(quote) !== key)
         throw new Error(t('sceneTime.errors.invalidAnchor'));
     return quote;
@@ -49,6 +53,7 @@ export function zoneQuote(key: string): string | null {
 export function zoneAnchors(prose: string): Map<string, number | null> {
     const lines = new Map<string, number | null>();
     prose.split('\n').forEach((line, index) => {
+        if (line.trim().includes('\r')) return;
         const quote = line.trim().slice(0, 120).trimEnd();
         if (quote) lines.set(quote, lines.has(quote) ? null : index);
     });
@@ -119,10 +124,14 @@ export function journeyClock(when: unknown, origin: ClockOrigin | null, changes:
         const day = wallClockAsUtc({ ...here, hour: 0, minute: 0, second: wall!.second });
         const target = day + minuteOfDay * MINUTE;
         const first = wallClockToMoment(utcWallClock(target), active);
-        if (first >= now) return (first - zero) / MINUTE;
+        // A missing hour moves forward through a spring gap only while its wall
+        // reading is still ahead. After the jump, 1:30 means tomorrow's 1:30.
+        if (first >= now - TOLERANCE && target >= wallClockAsUtc(here) - TOLERANCE)
+            return Math.max(axis, (first - zero) / MINUTE);
         // During a repeated hour, the second occurrence today may still be ahead.
         const second = target - zoneOffsetMs(active, first + DAY);
-        if (second >= now && wallClockAsUtc(momentToWallClock(second, active)) === target) return (second - zero) / MINUTE;
+        if (second >= now - TOLERANCE && wallClockAsUtc(momentToWallClock(second, active)) === target)
+            return Math.max(axis, (second - zero) / MINUTE);
         return (wallClockToMoment(utcWallClock(target + DAY), active) - zero) / MINUTE;
     }
 

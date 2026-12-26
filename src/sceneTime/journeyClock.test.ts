@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { clockBefore, resolveSceneTime, scanSceneTime, type TimeDecision } from './model';
-import { journeyClock, renderedAnchors, zoneAnchors, zoneChanges, zoneKey, type ZoneChange } from './journeyClock';
+import { clockBefore, cueDescription, resolveSceneTime, scanSceneTime, type TimeDecision } from './model';
+import { journeyClock, renderedAnchors, zoneAnchors, zoneChanges, zoneKey, zoneQuote, type ZoneChange } from './journeyClock';
 import { sceneTimeBadge } from '../services/SceneTimeHeader';
 import { sceneTimeLabel } from '../utils/sceneTimeLabel';
 import { storyTimeSpan } from './timeStrip';
@@ -56,6 +56,10 @@ describe('changing place in the middle of a scene', () => {
         };
         expect(at('2026-03-29T00:30:00', 150)).toEqual([60, 150]);
         expect(at('2026-03-29T00:30:00', 90)).toEqual([60, 150]);
+        expect(at('2026-03-29T01:15:00', 90)).toEqual([1395, 1530]);
+        const { axis } = journeyClock(start, origin, [london(0)]);
+        const drift = axis!.start + 1e-8;
+        expect(axis!.next(drift, axis!.start)).toBe(drift);
         expect(at('2026-10-25T00:45:00', 75)).toEqual([30, 75]);
         expect(at('2026-10-25T00:15:00', 90)).toEqual([15, 90]);
     });
@@ -78,6 +82,18 @@ describe('changing place in the middle of a scene', () => {
         expect(sceneTimeBadge(sceneTimeLabel(start, undefined), scene).figure).toBe('Elapsed ~4h');
         expect(storyTimeSpan(scene)).toBe('9p → ~Wed 7a');
         expect(scene.elapsed).toBe(0);
+    });
+    it('explains an unresolved earlier vague reading instead of claiming a backwards checkpoint', () => {
+        const scan = scanSceneTime('Dawn.\nLanding.\nAt 7 am she called.');
+        const scene = resolveSceneTime(scan, { [scan.cues[1].key]: { action: 'clock', minutes: 420 } }, start, undefined, { origin, changes: [london(1)] });
+        expect(scene.conflict).toBe(true);
+        expect(scene.journey?.issue).toContain('dawn');
+        expect(cueDescription(scene.cues[1])).toBe(scene.journey?.issue);
+    });
+    it('rejects broken anchor records and skips bare carriage returns without losing CRLF support', () => {
+        expect(() => zoneQuote('zone-start-v1:broken')).toThrow('Invalid scene time anchor');
+        expect(zoneAnchors('Taxi.\rLanding.').size).toBe(0);
+        expect(zoneAnchors('Taxi.\r\nLanding.').get('Landing.')).toBe(1);
     });
     it('keeps both clocks when five elapsed hours leave the same local reading', () => {
         const when = '2026-01-13T09:00:00';

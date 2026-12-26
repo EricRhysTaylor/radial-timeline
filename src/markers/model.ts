@@ -8,6 +8,8 @@ export interface ManuscriptMarker {
     schemaVersion: 1;
     id: string;
     bookFolder: string;
+    /** Absent on older records, which always used the book folder. */
+    markerFolder?: string;
     sourceSceneId: string;
     linkedSceneId: string | null;
     note: string;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
+import { captureDestination } from '../markers/markerFolder';
 import { type ManuscriptMarker } from '../markers/model';
 import { DesignerStore, continuityFile, ideasFile, type Note } from './DesignerStore';
 import { bookWheel, characterFocus, focusColors, threadFocus } from './designerWheel';
@@ -56,8 +57,89 @@ function fixture() {
             } }
         }
     } as unknown as RadialTimelinePlugin;
-    return { files, handle, store: new DesignerStore(plugin), stop: (when: string) => { fail = when; }, reopen: () => new DesignerStore(plugin) };
+    return { files, handle, plugin, vault, store: new DesignerStore(plugin), stop: (when: string) => { fail = when; }, reopen: () => new DesignerStore(plugin) };
 }
+describe('Per-book marker folders', () => {
+    function setup() {
+        const f = fixture();
+        const folders = new Set(['First', 'First/Research', 'Second', 'Radial Timeline/Book Designer']);
+        f.vault.getFolderByPath = (path?: string) => !!path && folders.has(path);
+        Object.assign(f.vault, { createFolder: async (path: string) => { folders.add(path); } });
+        const book = f.plugin.settings.books[0];
+        book.markerFolder = 'Markers';
+        f.plugin.settings.books.push({ id: 'two', title: 'Other', sourceFolder: 'Second' });
+        return { ...f, book, folders };
+    }
+
+    it('creates Markers on the first write only, leaves other books and sketches alone and avoids collisions', async () => {
+        const f = setup();
+        expect(captureDestination(f.plugin, 'one')).toEqual({ markerFolder: 'Markers' });
+        expect(f.folders.has('First/Markers')).toBe(false);
+        await f.store.create('one', 'Marker', 'Bell');
+        expect(f.folders.has('First/Markers')).toBe(true);
+        await f.store.create('one', 'Marker', 'bell');
+        await f.store.create('two', 'Marker', 'Bell');
+        await f.store.create('one', 'Sketch', 'Aside');
+        expect([...f.files.keys()].filter(path => path.endsWith('.md'))).toEqual([
+            'First/Markers/Bell.md', 'First/Markers/bell 2.md', 'Second/Bell.md', 'First/Aside.md'
+        ]);
+    });
+
+    it.each(['create', 'complete'])('resumes in the original capture folder after %s even with different settings', async stage => {
+        const f = setup();
+        const captured = { ...marker, markerFolder: 'Research' };
+        f.files.set(sourcePath, JSON.stringify(captured));
+        f.stop(stage);
+        await expect(f.store.adopt(captured)).rejects.toThrow();
+        f.book.markerFolder = '';
+        f.stop('');
+        await f.reopen().adopt(captured);
+        expect([...f.files.keys()].filter(path => path.endsWith('.md'))).toEqual(['First/Research/Remember the key.md']);
+        expect(f.folders.has('First/Markers')).toBe(false);
+    });
+
+    it('keeps a historical capture at the root and never moves an existing note', async () => {
+        const f = setup();
+        await f.store.adopt(marker);
+        f.book.markerFolder = 'Research';
+        await f.store.create('one', 'Marker', 'Second detail');
+        await f.reopen().migrateMarkers([marker]);
+        expect([...f.files.keys()].filter(path => path.endsWith('.md'))).toEqual(['First/Remember the key.md', 'First/Research/Second detail.md']);
+    });
+
+    it.each(['../Second', '/Second', 'Research/..', '.obsidian', 'A//B', 'Missing', 'x\\y', 'Markers/'])('rejects %s with the capture intact', async markerFolder => {
+        const f = setup();
+        const record = { ...marker, markerFolder };
+        f.files.set(sourcePath, JSON.stringify(record));
+        await expect(f.store.adopt(record)).rejects.toThrow();
+        expect([...f.files.keys()]).toEqual([sourcePath]);
+    });
+
+    it('refuses nested books, missing directories and a file in place of the new folder', async () => {
+        const f = setup();
+        f.files.set('First/Markers', 'unrelated');
+        expect(() => captureDestination(f.plugin, 'one')).toThrow();
+        f.book.markerFolder = 'Research';
+        f.plugin.settings.books[1].sourceFolder = 'First/Research';
+        expect(() => captureDestination(f.plugin, 'one')).toThrow();
+        f.plugin.settings.books[1].sourceFolder = 'Second';
+        f.folders.delete('First/Research');
+        expect(() => captureDestination(f.plugin, 'one')).toThrow();
+    });
+
+    it('rejects a redirected pending note in the same folder', async () => {
+        const f = setup();
+        f.stop('create');
+        await expect(f.store.adopt(marker)).rejects.toThrow();
+        const data = (await f.store.load()).data;
+        data.adoptions[0].path = 'First/Different title.md';
+        f.files.set(continuityFile, JSON.stringify(data));
+        f.stop('');
+        await expect(f.reopen().adopt(marker)).rejects.toThrow();
+        expect(f.files.has('First/Different title.md')).toBe(false);
+    });
+});
+
 describe('Book Designer migration', () => {
     it('reads the index without triggering a write', async () => {
         const { files, store } = fixture();

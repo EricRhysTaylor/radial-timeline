@@ -1,3 +1,4 @@
+import { captureDestination } from '../markers/markerFolder';
 import { ButtonComponent, Component, FuzzySuggestModal, Notice, setIcon } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
@@ -864,7 +865,7 @@ export class DesignerPanel extends Component {
                     const book = this.books.find(b => b.id === note.book);
                     if (!book || !note.id || this.index.ids.get(note.id) !== note) throw new Error(msg('changed'));
                     const now = new Date().toISOString();
-                    await this.plugin.markerStore.capture({ schemaVersion: 1, id: createMarkerId(), bookFolder: book.sourceFolder,
+                    await this.plugin.markerStore.capture({ schemaVersion: 1, id: createMarkerId(), ...captureDestination(this.plugin, book.id), bookFolder: book.sourceFolder,
                         sourceSceneId: note.id, note: text, createdAt: now, updatedAt: now, linkedSceneId: null });
                     s.pick = undefined; s.matrix = true; s.filter = 'all'; this.schedule();
                 }, t('designer.newDetail', { title: note.file.basename })).open();

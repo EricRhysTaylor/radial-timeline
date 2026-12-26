@@ -15,6 +15,7 @@ import { SceneInteractionManager } from '../interactions/SceneInteractionManager
 import { openSceneNote } from '../interactions/openSceneNote';
 import { setupSceneContextMenu } from '../interactions/SceneContextMenu';
 import { linkSceneHoverToTimetable } from '../interactions/TimetableLink';
+import { pressMayClick } from '../interactions/pressHold';
 import { clearOnTapAway, firstTapShowsScene, isTouch } from '../interactions/touchTap';
 import type { RadialTimelineView } from '../TimeLineView';
 
@@ -318,6 +319,7 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
 
     view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointermove', (e: PointerEvent) => {
         if (!currentHoveredSceneId || isTouch(e) || view.chronologueState.shift || view.chronologueState.alien) return;
+        if (pressMayClick(svg, e)) return;
         if (dragging()) {
             stopHover();
             return;
@@ -335,6 +337,7 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
         if (!sid) return;
 
         const related = e.relatedTarget as Element | null;
+        if (related && g.contains(related) && pressMayClick(svg, e)) return;
 
         // Straight onto another scene or backdrop of this timeline: its pointerover swaps the two.
         // Shift, the planet calendar and a drag skip that handler, so clean up here.

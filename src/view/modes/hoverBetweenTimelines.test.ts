@@ -1,9 +1,14 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const calls: string[] = [];
 let subplotDrag = false;
 vi.mock('../interactions/SubplotRingDragController', () => ({
     isSubplotDragActive: () => subplotDrag, wasRecentlyHandledBySubplotDrag: () => false,
+}));
+let outerPress = false;
+vi.mock('../interactions/OuterRingDragController', async importOriginal => ({
+    ...await importOriginal<typeof import('../interactions/OuterRingDragController')>(),
+    isDragInteractionActive: () => outerPress,
 }));
 let stopChronologueHover: () => void;
 vi.mock('../interactions/SceneInteractionManager', () => ({
@@ -64,9 +69,10 @@ function timeline(mode: 'narrative' | 'progress' | 'chronologue') {
     if (mode === 'chronologue') setupChronologueMode(view, wheel);
     else if (mode === 'progress') setupMainPlotMode(view, wheel);
     else setupAllScenesDelegatedHover(view, { querySelector: () => svg } as unknown as HTMLElement, []); // SAFE: only finds the wheel
-    const send = (type: string, target: unknown, relatedTarget: unknown = null, resting?: unknown) =>
-        handlers.filter(([name]) => name === type).forEach(([, handler]) => handler({ target, relatedTarget, resting, pointerType: 'mouse' }));
-    return { scenes, classes, send, view };
+    const send = (type: string, target: unknown, relatedTarget: unknown = null, resting?: unknown, buttons = 0) =>
+        handlers.filter(([name]) => name === type).forEach(([, handler]) => handler({ target, relatedTarget, resting, buttons, pointerType: 'mouse' }));
+    const press = (type: string, target: unknown, relatedTarget: unknown = null) => send(type, target, relatedTarget, undefined, 1);
+    return { scenes, classes, press, send, view };
 }
 
 it('enters Chronologue without restyling the wheel before the manager measures it', () => {
@@ -101,6 +107,42 @@ it.each(['pointermove', 'pointerout', 'frame'])('clears Progress hover on %s dur
         subplotDrag = false;
         vi.unstubAllGlobals();
     }
+});
+
+describe('a mouse press that moves a pixel or two', () => {
+    beforeEach(() => {
+        calls.length = 0;
+        vi.stubGlobal('window', {
+            requestAnimationFrame: (next: FrameRequestCallback) => { next(0); return 1; }, cancelAnimationFrame: () => {},
+        });
+    });
+    afterEach(() => { subplotDrag = false; outerPress = false; vi.unstubAllGlobals(); });
+
+    it.each([
+        ['narrative', 'outer'], ['narrative', 'subplot'], ['progress', 'subplot'],
+        ['chronologue', 'outer'], ['chronologue', 'subplot'],
+    ] as const)('keeps the enlarged titles of %s in place, pressed on the %s ring', (mode, ring) => {
+        const { scenes, classes, press, send } = timeline(mode);
+        send('pointerover', scenes[0]);
+        calls.length = 0;
+        if (ring === 'subplot') subplotDrag = true;
+        else outerPress = true;
+        press('pointermove', scenes[0]);
+        press('pointerout', scenes[0], scenes[0]);
+        press('pointerover', scenes[0], scenes[0]);
+        expect(calls).toEqual([]);
+        expect(classes.has('scene-hover')).toBe(true);
+    });
+
+    it.each(['narrative', 'progress', 'chronologue'] as const)('still clears %s once the press is a drag', mode => {
+        const { scenes, classes, press, send } = timeline(mode);
+        send('pointerover', scenes[0]);
+        calls.length = 0;
+        subplotDrag = true;
+        classes.add('rt-dragging-subplot');
+        press('pointermove', scenes[0]);
+        expect(calls).toEqual(['leave']);
+    });
 });
 
 it('skips Chronologue hover across scenes during a date drag and resumes after release', () => {

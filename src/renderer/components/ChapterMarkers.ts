@@ -1,6 +1,6 @@
 import type { TimelineChapterMarker } from '../../utils/timelineChapters';
 import { escapeXml, formatNumber } from '../../utils/svg';
-import { NARRATIVE_CHAPTER_MARKER_RADIUS, SVG_SIZE } from '../layout/LayoutConstants';
+import { CHAPTER_MARKER_COMBINED_BADGE_WIDTH, NARRATIVE_CHAPTER_MARKER_RADIUS } from '../layout/LayoutConstants';
 
 export interface OuterRingChapterBoundaryGeometry {
     startAngle: number;
@@ -8,7 +8,6 @@ export interface OuterRingChapterBoundaryGeometry {
 }
 
 const CHAPTER_MARKER_BADGE_SIZE = 18;
-const CHAPTER_MARKER_COMBINED_BADGE_WIDTH = 34;
 const CHAPTER_MARKER_BADGE_CORNER_RADIUS = 3;
 
 export interface NarrativePartMarker {
@@ -29,15 +28,12 @@ function badgeWidthFor(marker: AggregatedBoundaryMarker): number {
     return marker.hasPart && marker.hasChapter ? CHAPTER_MARKER_COMBINED_BADGE_WIDTH : CHAPTER_MARKER_BADGE_SIZE;
 }
 
-/** A badge's centre: on the marker circle, kept inside the square viewport at all four edges. */
+// Project onto the same circle for collision checks and drawing. Clamping either
+// coordinate separately flattens consecutive badges near the four compass points.
 function badgeCentre(marker: AggregatedBoundaryMarker): { x: number; y: number } {
-    const clamp = (value: number, size: number) => {
-        const limit = SVG_SIZE / 2 - size / 2 - 1;
-        return Math.max(-limit, Math.min(limit, value));
-    };
     return {
-        x: clamp(NARRATIVE_CHAPTER_MARKER_RADIUS * Math.cos(marker.startAngle), badgeWidthFor(marker)),
-        y: clamp(NARRATIVE_CHAPTER_MARKER_RADIUS * Math.sin(marker.startAngle), CHAPTER_MARKER_BADGE_SIZE),
+        x: NARRATIVE_CHAPTER_MARKER_RADIUS * Math.cos(marker.startAngle),
+        y: NARRATIVE_CHAPTER_MARKER_RADIUS * Math.sin(marker.startAngle),
     };
 }
 

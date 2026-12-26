@@ -32,6 +32,7 @@ import { t } from './i18n';
 import { saveBookSetup } from './settings/sections/BookSetupModal';
 import type { SettingsFileHistory } from './settings/settingsFileHistory';
 import { SETTINGS_SNAPSHOT_FOLDER } from './settings/settingsSnapshots';
+import { getBookIdForPath } from './utils/books';
 
 const DATA = '.obsidian/plugins/radial-timeline/data.json';
 type Data = Record<string, any>; // SAFE: tests read and change plain JSON
@@ -135,6 +136,7 @@ const twoBooks = (): Data => ({
 });
 const savedOn = (text: string): Record<string, number> => JSON.parse(text).savedBy;
 const titles = (data: Data) => (data.books as Array<{ title: string }>).map(book => book.title);
+const folders = (data: Data) => (data.books as Array<{ sourceFolder: string }>).map(book => book.sourceFolder);
 /** The settings copies kept in the vault from before another computer's file. */
 const syncCopies = (vault: ReturnType<typeof makeVault>): Data[] => [...vault.files]
     .filter(([path]) => path.startsWith(SETTINGS_SNAPSHOT_FOLDER) && path.endsWith('before sync.json'))
@@ -892,6 +894,48 @@ describe('Sync brings another computer’s settings while this one saves', () =>
         expect(titles(plugin.settings)[0]).toBe('Named on the laptop');
         expect(notices).toContain(t('ui.main.settingsChangedElsewhere'));
         expect(syncCopies(vault).map(copy => titles(copy)[0])).toEqual(['Named here']);
+    });
+
+    it('each computer gave a different book the same folder: the arriving book keeps it, with a Notice and a copy of this computer’s', async () => {
+        const { vault, plugin } = await openVault();
+        const from = vault.read();
+        plugin.settings.books[0].sourceFolder = 'Third';
+        await plugin.saveSettings();
+        await vault.syncBrings(data => { data.books[1].sourceFolder = 'Third'; }, { from });
+        await plugin.onExternalSettingsChange();
+
+        for (const settings of [vault.read(), plugin.settings]) expect(folders(settings)).toEqual(['Book', 'Third']);
+        // A scene in that folder has one book again (Saga, the scene's book).
+        expect(getBookIdForPath(plugin.settings.books, 'Third/1 Opening.md')).toBe('book-2');
+        expect(notices).toEqual([t('ui.main.settingsChangedElsewhere')]);
+        expect(syncCopies(vault).map(folders)).toEqual([['Third', 'Second']]);
+    });
+
+    it('each computer gave a different book the same folder, and their files crossed: one book has it on both after the next save', async () => {
+        const sides = ['desktop', 'laptop'].map(name => {
+            const vault = makeVault(twoBooks());
+            return { vault, plugin: makePlugin(vault, {}, name) };
+        });
+        for (const { plugin } of sides) await plugin.loadSettings();
+        for (const [i, { plugin }] of sides.entries()) {
+            plugin.settings.books[i].sourceFolder = 'Third';
+            await plugin.saveSettings();
+        }
+        const bring = async (from: number) => {
+            sides[1 - from].vault.files.set(DATA, sides[from].vault.files.get(DATA)!);
+            await sides[1 - from].plugin.onExternalSettingsChange();
+        };
+        const [desktop, laptop] = sides.map(({ vault }) => vault.files.get(DATA)!);
+        sides[0].vault.files.set(DATA, laptop);
+        sides[1].vault.files.set(DATA, desktop);
+        for (const { plugin } of sides) await plugin.onExternalSettingsChange();
+        // Each took the other's book for that folder, and put its own back.
+        expect(sides.map(({ plugin }) => folders(plugin.settings))).toEqual([['Book', 'Third'], ['Third', 'Second']]);
+
+        sides[0].plugin.settings.sceneOpenDestination = 'current';
+        await sides[0].plugin.saveSettings();
+        for (let turn = 0; turn < 4; turn++) await bring(turn % 2);
+        for (const settings of sides.flatMap(({ vault, plugin }) => [vault.read(), plugin.settings])) expect(folders(settings)).toEqual(['Book', 'Third']);
     });
 
     it('on iPad, keeps the Mac’s AI choice that arrives while the iPad saves', async () => {

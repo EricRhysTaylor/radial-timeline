@@ -12,12 +12,9 @@
   pointer-events: none;
 }
 
-:is(.rt-gossamer-line, .rt-gossamer-spoke, .rt-gossamer-beat-outline) {
-  stroke: var(--rt-max-publish-stage-color);
-}
-
 :is(.rt-gossamer-line, .rt-gossamer-beat-outline) {
   fill: none;
+  stroke-width: 2px;
 }
 
 .rt-gossamer-line {
@@ -42,12 +39,8 @@
   stroke-dasharray: none;
 }
 
-.rt-gossamer-beat-outline,
 .rt-gossamer-spoke.rt-gossamer-spoke-hover {
   stroke-width: 2px;
-}
-
-.rt-gossamer-spoke.rt-gossamer-spoke-hover {
   stroke: var(--ert-color-white);
 }
 
@@ -55,6 +48,7 @@
 .rt-gossamer-beat-outline.rt-hover {
   stroke: var(--ert-color-white);
   stroke-width: 3px;
+  fill-opacity: 1;
 }
 
 :is(.rt-gossamer-ideal-range, .rt-gossamer-range-segment) {
@@ -78,15 +72,19 @@
   font-size: 12px;
   fill: var(--rt-color-muted-gray);
   stroke-width: 5px;
+  fill-opacity: var(--ert-range-detail, 1);
+  stroke-opacity: var(--ert-range-detail, 1);
 }
 
 /* The active beat's limits stay legible beside the enlarged score. */
 .rt-gossamer-range-value.ert-hidden {
   opacity: 0.7;
+  fill-opacity: 1;
+  stroke-opacity: 1;
 }
 
 .rt-gossamer-score-text {
-  font-size: 16px;
+  font-size: max(16px, var(--ert-score-size, 0px));
   pointer-events: all;
   cursor: pointer;
   fill: var(--rt-max-publish-stage-color);
@@ -94,14 +92,45 @@
 }
 
 .rt-gossamer-score-text:is(:hover, .rt-hover) {
-  font-size: 20px;
+  font-size: max(20px, calc(1.25 * var(--ert-score-size, 0px)));
 }
 
-.rt-gossamer-score-text.rt-gossamer-missing-data {
+/* Keep the original score text as the hit target even when drawn as a point. */
+.ert-score-dot {
+  fill: var(--rt-max-publish-stage-color);
+  stroke: var(--ert-color-white);
+  stroke-width: 2px;
+}
+
+.rt-gossamer-score-text.rt-gossamer-missing-data,
+.rt-gossamer-missing-data + .ert-score-dot {
   fill: var(--rt-gossamer-error-color);
 }
 
+.ert-score-point:is(:hover, .rt-hover) + .ert-score-dot,
+.ert-score-point:not(:hover, .rt-hover),
+.ert-beat-crowded:not(.rt-gossamer-hover) text {
+  fill-opacity: 0;
+  stroke-opacity: 0;
+}
+
+/* Historical samples recede before the current score. */
+:where([data-mode="gossamer"]) circle[data-beat] {
+  fill-opacity: calc(0.35 + 0.65 * var(--ert-range-detail, 1));
+}
+
+/* The backdrop must leave room for the beat outlines and the plot. */
+.radial-timeline-svg[data-mode="gossamer"] [data-item-type="Scene"][data-ert-detail] {
+  opacity: calc(0.14 + 0.86 * var(--ert-compact-edge, 0));
+}
+
+.radial-timeline-svg[data-mode="gossamer"] .ert-quiet-number,
+.radial-timeline-svg[data-mode="gossamer"][data-ert-density] .subplot-labels-fixed {
+  visibility: hidden;
+}
+
 /* Lines and the band span beats. Only individual marks can be highlighted. */
+.radial-timeline-svg.gossamer-hover .ert-score-dot,
 .radial-timeline-svg.gossamer-hover :is(.rt-gossamer-line, .rt-gossamer-band),
 .radial-timeline-svg.gossamer-hover .rt-gossamer-spoke:not(.rt-gossamer-spoke-hover),
 .radial-timeline-svg.gossamer-hover :is(.rt-gossamer-beat-outline, .rt-gossamer-range-segment, .rt-gossamer-ideal-range, .rt-gossamer-dot-historical, .rt-gossamer-score-text):not(.rt-hover),
@@ -142,6 +171,7 @@
 .theme-light .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-scene-group.rt-gossamer-hover .rt-storybeat-title {
   fill: var(--text-normal);
 }
+:is(.rt-gossamer-line, .rt-gossamer-spoke, .rt-gossamer-beat-outline),
 .theme-light .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-gossamer-beat-outline.rt-hover {
   stroke: var(--rt-max-publish-stage-color);
 }

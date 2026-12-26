@@ -13,6 +13,7 @@
  */
 
 import { BUILTIN_MODELS } from '../ai/registry/builtinModels';
+import { SHIPPED_CLOUD_MODELS } from '../ai/registry/shippedModels';
 import type { AIProviderId } from '../ai/types';
 
 // Static fallback mappings for "latest" aliases
@@ -95,6 +96,17 @@ export function getModelDisplayName(modelId: string, options?: { debug?: boolean
  */
 export function describeAiRunModel(provider: Exclude<AIProviderId, 'none'>, modelId: string): string {
     return provider === 'ollama' ? `Local model ${modelId}` : `${getModelDisplayName(modelId)} API`;
+}
+
+const KNOWN_CLOUD_MODELS = new Set([
+    ...BUILTIN_MODELS.filter(model => model.provider !== 'none' && model.provider !== 'ollama').flatMap(model => [model.id, model.label]),
+    ...Object.entries(LATEST_ALIAS_DISPLAY_NAMES).flat(),
+    ...SHIPPED_CLOUD_MODELS
+].flatMap(name => [name, `${name} (via latest)`]).flatMap(name => [name, `${name} API`]));
+
+/** Whether this is exactly a cloud model's ID or name, now or in an earlier version, as a stamp has it: with or without "API". */
+export function isKnownCloudModel(name: string): boolean {
+    return KNOWN_CLOUD_MODELS.has(name);
 }
 
 /**

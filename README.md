@@ -58,9 +58,9 @@ Hover a scene to read its synopsis, cast and Pulse findings. Press **P**, or cho
 
 Beside the timeline, the **[Timetable](https://docs.radialtimeline.com/Timetable/)** lays the same book out in an Obsidian Bases view: as rows, as Panels with character portraits, or as an Outline next to your planning documents, where you place scenes and sketches by dragging them. Right-click a column and the timeline takes its colors at once, with a key you can search. **Canvas subplot branches** give each subplot its own lane on an Obsidian Canvas, running across or down the page, and the Canvas lights up the scene you Shift-hover on the timeline. Drop text from any note onto a lane and it becomes a scene in that spot. When the manuscript moves on, the Canvas says so and builds an updated copy that carries your own cards along. Turn a mind map on a Canvas into numbered scenes in one step.
 
-**[Writing Studio](https://docs.radialtimeline.com/Writing-Studio/)** shows your book as one continuous text, every scene in order, so you can read it the way a reader will. A small wheel lights the scene you are reading, with the book's contents and the scene's details beside the text. Click **Open source note** to edit the scene as you read.
+**[Writing Studio](https://docs.radialtimeline.com/Writing-Studio/)** shows your book as one continuous text, every scene in order, so you can read it the way a reader will. In Review, mark passages with comments, questions and edits, send them to Editorialist to revise, or export them as comments in a Word copy for your editor. A small wheel lights the scene you are reading, with the book's contents and the scene's details beside the text. Click **Open source note** to edit the scene as you read.
 
-Share a book's timeline with the **[Radial Timeline Community](https://community.radialtimeline.com/go/readme-community)** from **[Settings → Community](https://docs.radialtimeline.com/Settings-Community/#share-your-timeline)**. It arrives private, you reveal scenes one by one, and a live timeline stays up to date as you write. When a scene is ready, ask for it on Community and send it from Radial Timeline, to the readers you name or to every Community member. The **Send** dialog shows exactly what they will read. You can update it or take it down at any time.
+Share a book's timeline with the **[Radial Timeline Community](https://community.radialtimeline.com/go/readme-community)** from **[Settings → Community](https://docs.radialtimeline.com/Settings-Community/#share-your-timeline)**. It arrives private, you reveal scenes one by one, and a live timeline stays up to date as you write. When a scene is ready, ask for it on Community and send it from Radial Timeline, to the readers you name or to every Community member. **Send scene to Community** shows exactly what they will read. You can update it or take it down at any time.
 
 **[Inquiry](https://docs.radialtimeline.com/Inquiry/)** asks AI questions about your whole book, in three zones: Setup, Pressure and Payoff. Ask one question, or click **Ask all** to ask every question in one run, with an index note that links every brief. It pins each finding to the scenes it cites, on a glyph beside the timeline, and saves the results as briefings you can read later.
 
@@ -68,7 +68,7 @@ Share a book's timeline with the **[Radial Timeline Community](https://community
 
 Export your manuscript to Word or PDF from **Settings → Publish**. Compare the built-in layouts on sample spreads, design a PDF style of your own, or import your own Pandoc LaTeX template. Radial Timeline builds a test PDF with it before you use it.
 
-The **Core**, **Social**, **Inquiry** and **Publish** settings tabs open with a title bar that names the active book. **Settings → Inquiry** opens on your **Questions**, with books and source rules under **Sources & corpus**. **Settings → Social** puts each Author Progress Report campaign on its own tab, beside **Default**. When a dialog needs something you haven't set up yet, such as Pandoc or a beat system, it says what is missing and links to the setting.
+The **AI**, **Core**, **Social**, **Inquiry** and **Publish** settings tabs open with a title bar that names the active book. **Settings → Inquiry** opens on your **Questions**, with books and source rules under **Sources & corpus**. **Settings → Social** puts each Author Progress Report campaign on its own tab, beside **Default**. When a dialog needs something you haven't set up yet, such as Pandoc or a beat system, it says what is missing and links to the setting.
 
 ## Docs (How-to & Setup)
 
@@ -144,7 +144,7 @@ Radial Timeline follows your Obsidian language, with interface catalogs for Engl
 
 - No telemetry or analytics SDKs are shipped with the plugin.
 - API keys use Obsidian secret storage when available.
-- AI ships **off by default** — new installs make no AI connection and transfer no data until you enable **Settings → AI → Enable AI LLM features** and configure either a cloud provider API key or a local AI server. Existing installs keep whatever choice they already made; upgrading never flips this setting for you.
+- AI ships **off by default** — new installs make no AI connection and transfer no data until you enable **Settings → AI → Enable AI features** and configure either a cloud provider API key or a local AI server. Existing installs keep whatever choice they already made; upgrading never flips this setting for you.
 - Vault content should only leave the vault when you explicitly use enabled external features.
 - Shell commands are run only to invoke Pandoc (and its LaTeX engine) when you export a manuscript, and to probe for those binaries with `which`/`where` during setup.
 - Files outside the vault are read or written only to save exports where you choose and to locate the Pandoc executable.

@@ -139,8 +139,9 @@ describe('compressed Chronologue boundary dates', () => {
         const labels = buildChronologueOuterLabels({ settings: {} } as never, scenes, 700, 760, true);
         expect(labels.some(label => label.isMajor && label.shortName.includes('1813'))).toBe(true);
     });
-    it('puts the first and last dates on opposite sides of the seam when all scenes are dated', () => {
+    it.each([true, false])('keeps boundary labels at the seam with an interior missing date of %s', missing => {
         const scenes = Array.from({ length: 15 }, (_, index) => {
+            if (missing && index === 7) return { path: '7.md', title: '7 Scene', itemType: 'Scene' as const, date: '' };
             const when = new Date(1811, 0, 1 + index * 7, 9);
             return { path: `${index}.md`, title: `${index} Scene`, itemType: 'Scene' as const, date: '', when, whenHasClock: true,
                 rawFrontmatter: { When: `${when.getFullYear()}-${String(when.getMonth()+1).padStart(2,'0')}-${String(when.getDate()).padStart(2,'0')} 09:00` } };

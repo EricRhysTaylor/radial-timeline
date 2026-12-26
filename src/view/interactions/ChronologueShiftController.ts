@@ -59,7 +59,7 @@ interface SceneGeometryInfo {
  * Setup Chronologue Shift Mode Controller
  * Handles the Shift and Alt keycaps and two-scene selection for elapsed time comparison
  */
-export function setupChronologueShiftController(view: RadialTimelineView, svg: SVGSVGElement): void {
+export function setupChronologueShiftController(view: RadialTimelineView, svg: SVGSVGElement, stopHover?: () => void): void {
     // Only available in Chronologue mode
     if (view.currentMode !== 'chronologue') {
         return;
@@ -174,6 +174,7 @@ export function setupChronologueShiftController(view: RadialTimelineView, svg: S
 
     const activateShiftMode = (enableAlien: boolean = false) => {
         if (!mode.shift) {
+            stopHover?.();
             mode.shift = true;
             updateShiftButtonState(shiftButton, true);
         }
@@ -372,6 +373,7 @@ export function setupChronologueShiftController(view: RadialTimelineView, svg: S
         }
 
         // Turn ON Alien Mode (exclusive)
+        stopHover?.();
         if (mode.shift) deactivateShiftMode();
         mode.shift = false;
 

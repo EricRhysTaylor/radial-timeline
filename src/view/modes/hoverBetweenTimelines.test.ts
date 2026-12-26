@@ -1,15 +1,28 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const calls: string[] = [];
+let subplotDrag = false;
+vi.mock('../interactions/SubplotRingDragController', () => ({
+    isSubplotDragActive: () => subplotDrag, wasRecentlyHandledBySubplotDrag: () => false,
+}));
+let stopChronologueHover: () => void;
 vi.mock('../interactions/SceneInteractionManager', () => ({
     SceneInteractionManager: class {
+        constructor(_: unknown, private readonly svg: SVGSVGElement) {}
         setTitleExpansionEnabled(): void {}
-        onSceneHover(): void { calls.push('hover'); }
+        onHoverResolved?: (group: Element, id: string) => void;
+        onSceneHover(group: Element, id: string, event: { resting?: Element }): void {
+            const resolved = event.resting ?? group;
+            this.onHoverResolved?.(resolved, resolved.querySelector('.rt-scene-path')?.id ?? id);
+            if (this.svg.classList.contains('rt-global-fade')) calls.push('early fade');
+            this.svg.classList.add('scene-hover');
+            calls.push('hover');
+        }
         onSceneLeave(): void { calls.push('leave'); }
-        onMouseMove(): void {}
+        onMouseMove(): void { calls.push('move'); }
     },
 }));
-vi.mock('../interactions/ChronologueShiftController', () => ({ setupChronologueShiftController: () => {} }));
+vi.mock('../interactions/ChronologueShiftController', () => ({ setupChronologueShiftController: (_view: unknown, _svg: unknown, stop: () => void) => { stopChronologueHover = stop; } }));
 vi.mock('../../chronologue/timeReferences/interactions', () => ({ setupTimeReferenceInteractions: () => {} }));
 vi.mock('../interactions/SceneContextMenu', () => ({ setupSceneContextMenu: () => {} }));
 vi.mock('../interactions/TimetableLink', () => ({ linkSceneHoverToTimetable: () => {} }));
@@ -51,10 +64,74 @@ function timeline(mode: 'narrative' | 'progress' | 'chronologue') {
     if (mode === 'chronologue') setupChronologueMode(view, wheel);
     else if (mode === 'progress') setupMainPlotMode(view, wheel);
     else setupAllScenesDelegatedHover(view, { querySelector: () => svg } as unknown as HTMLElement, []); // SAFE: only finds the wheel
-    const send = (type: string, target: unknown, relatedTarget: unknown = null) =>
-        handlers.filter(([name]) => name === type).forEach(([, handler]) => handler({ target, relatedTarget, pointerType: 'mouse' }));
-    return { scenes, classes, send };
+    const send = (type: string, target: unknown, relatedTarget: unknown = null, resting?: unknown) =>
+        handlers.filter(([name]) => name === type).forEach(([, handler]) => handler({ target, relatedTarget, resting, pointerType: 'mouse' }));
+    return { scenes, classes, send, view };
 }
+
+it('enters Chronologue without restyling the wheel before the manager measures it', () => {
+    const wheel = timeline('chronologue');
+    calls.length = 0;
+    wheel.send('pointerover', wheel.scenes[0]);
+    expect(calls).toEqual(['hover']);
+});
+
+it.each(['pointermove', 'pointerout', 'frame'])('clears Progress hover on %s during subplot drag', event => {
+    const { scenes, classes, send } = timeline('progress');
+    let frame: FrameRequestCallback | undefined;
+    vi.stubGlobal('window', {
+        requestAnimationFrame: (next: FrameRequestCallback) => { frame = next; return 1; },
+        cancelAnimationFrame: () => { frame = undefined; },
+    });
+    try {
+        send('pointerover', scenes[0]);
+        calls.length = 0;
+        send('pointermove', scenes[0]);
+        expect(frame).toBeDefined();
+        subplotDrag = true;
+        if (event !== 'frame') send(event, scenes[0], scenes[0]);
+        frame?.(0);
+        expect(classes.has('scene-hover')).toBe(false);
+        expect(calls).toEqual(['leave']);
+        subplotDrag = false;
+        send('pointerover', scenes[0]);
+        expect(calls.at(-1)).toBe('hover');
+        expect(classes.has('scene-hover')).toBe(true);
+    } finally {
+        subplotDrag = false;
+        vi.unstubAllGlobals();
+    }
+});
+
+it('skips Chronologue hover across scenes during a date drag and resumes after release', () => {
+    const { scenes, classes, send } = timeline('chronologue');
+    calls.length = 0;
+    classes.add('rt-dragging-outer');
+    for (const scene of scenes) {
+        send('pointerover', scene);
+        send('pointermove', scene);
+    }
+    expect(calls).toEqual([]);
+    classes.delete('rt-dragging-outer');
+    send('pointerover', scenes[0]);
+    expect(calls).toEqual(['hover']);
+});
+
+it.each(['shift', 'alien'] as const)('restores Chronologue before %s and resumes hover after it', key => {
+    const { scenes, classes, send, view } = timeline('chronologue');
+    calls.length = 0;
+    send('pointerover', scenes[0]);
+    send('pointermove', scenes[0]);
+    stopChronologueHover();
+    view.chronologueState[key] = true;
+    send('pointerover', scenes[1]);
+    send('pointermove', scenes[1]);
+    expect(calls).toEqual(['hover', 'move', 'leave']);
+    expect([...classes]).toEqual([]);
+    view.chronologueState[key] = false;
+    send('pointerover', scenes[0]);
+    expect(calls.at(-1)).toBe('hover');
+});
 
 describe.each(['narrative', 'progress', 'chronologue'] as const)('%s hover with two timelines open', mode => {
     beforeEach(() => { calls.length = 0; });
@@ -67,6 +144,14 @@ describe.each(['narrative', 'progress', 'chronologue'] as const)('%s hover with 
         here.send('pointerout', here.scenes[0], there.scenes[0]);
         expect(calls).toEqual(['leave']);
         expect([...here.classes]).toEqual([]);
+    });
+
+    it('can immediately re-enter a scene displaced by the previous lens', () => {
+        const { scenes, send } = timeline(mode);
+        send('pointerover', scenes[0], null, scenes[1]);
+        calls.length = 0;
+        send('pointerover', scenes[0]);
+        expect(calls).toEqual(['hover']);
     });
 
     it('swaps scenes in one timeline without leaving first', () => {

@@ -34,31 +34,21 @@ export async function handleDominantSubplotSelection(
     svgElement: SVGSVGElement,
     scenes: TimelineItem[]
 ): Promise<void> {
-    // Get the subplot index from the clicked scene group
-    const subplotIndexAttr = clickedGroup.getAttribute('data-subplot-index');
-    const encodedPath = clickedGroup.getAttribute('data-path');
-    
-    if (!subplotIndexAttr || !encodedPath) {
-        return;
-    }
-    
-    const subplotIndex = parseInt(subplotIndexAttr, 10);
-    
-    if (isNaN(subplotIndex)) {
-        return;
-    }
-    
-    // Get masterSubplotOrder from the SVG element
-    const subplotLabels = Array.from(svgElement.querySelectorAll('.rt-subplot-ring-label-text'));
-    const masterSubplotOrder = subplotLabels
-        .map(label => label.getAttribute('data-subplot-name'))
-        .filter((name): name is string => name !== null);
-    
-    if (subplotIndex >= masterSubplotOrder.length) {
-        return;
-    }
-    
-    const clickedSubplot = masterSubplotOrder[subplotIndex];
+    // Narrative and Chronologue use ring offset zero for All Scenes.
+    // Its wedges carry the scene's subplot index for colour, so read
+    // the actual ring label before treating a click as a subplot choice.
+    if (clickedGroup.getAttribute('data-item-type') !== 'Scene') return;
+    const ring = clickedGroup.getAttribute('data-ring');
+    if (!ring || !clickedGroup.getAttribute('data-path')) return;
+    const label = Array.from(svgElement.querySelectorAll('.rt-subplot-ring-label-text'))
+        .find(el => el.getAttribute('data-ring') === ring);
+    if (!label) return;
+    // Main Plot has no separate ring. A Main Plot coloured wedge
+    // on All Scenes can restore its priority over an earlier choice.
+    const main = label.getAttribute('data-subplot-index') === '0';
+    if (main && (clickedGroup.getAttribute('data-subplot-index') !== '0' || !view.plugin.settings.dominantSubplots)) return;
+    const clickedSubplot = label.getAttribute('data-subplot-name');
+    if (!clickedSubplot) return;
     
     // Find ALL scenes that belong to the clicked subplot
     const scenesInClickedSubplot = scenes.filter(s => s.subplot === clickedSubplot);
@@ -84,8 +74,10 @@ export async function handleDominantSubplotSelection(
     scenesInClickedSubplot.forEach(scene => {
         if (!scene.path) return;
         
+        // Main Plot is already the default on shared scenes without a preference.
+        if (main && !view.plugin.settings.dominantSubplots?.[scene.path]) return;
         const scenesWithSamePath = pathToScenes.get(scene.path) || [];
-        if (scenesWithSamePath.length > 1) {
+        if (scenesWithSamePath.length > 1 && view.plugin.settings.dominantSubplots?.[scene.path] !== clickedSubplot) {
             // This scene exists in multiple subplots - set dominant preference
             view.plugin.settings.dominantSubplots![scene.path] = clickedSubplot;
             updatedCount++;

@@ -7,6 +7,7 @@ import {
     type PluginRendererFacade,
     sceneKey
 } from '../../utils/sceneHelpers';
+import { sceneMoment } from '../../utils/timeZones';
 import { makeSceneId } from '../../utils/numberSquareHelpers';
 import {
     TEXTPATH_START_OFFSET_PX,
@@ -278,7 +279,7 @@ export function renderRings(ctx: RingRenderContext): string {
                             <path id="${sceneId}"
                                   d="${arcPathStr}" 
                                   fill="${color}" 
-                                  ${plotStrokeAttr}
+                                  ${plotStrokeAttr}${isChronologueMode && sceneMoment(scene) === null ? ' data-undated="true"' : ''}
                                   class="${sceneClasses}"/>
                             ${!isBeatNote(scene) ? `
                             <path id="textPath-${act}-${ring}-outer-${idx}" 

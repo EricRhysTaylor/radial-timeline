@@ -401,7 +401,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "resetModal": {
                 "badge": "Advertencia",
                 "title": "Restablecer propiedades de beat",
-                "subtitle": "Restablecer eliminará todas las propiedades personalizadas de beat, los iconos Lucide y restaurará los valores predeterminados.",
                 "confirmText": "¿Estás seguro de que deseas restablecer? Esto no se puede deshacer.",
                 "resetText": "Restablecer a valores predeterminados"
             },
@@ -1261,7 +1260,6 @@ export const es: DeepPartial<TranslationKeys> = {
         done: 'Listo',
     },
     "notices": {
-        "aiTurnedOff": "Las funciones de IA están desactivadas. Active \"Habilitar funciones de AI LLM\" en Configuración → AI para usar esto.",
         "retiredPinSwapped": "Su modelo de IA pinned \"{{from}}\" se ha retirado. Radial Timeline Cambió el PIN a su sucesor, {{to}}."
     },
     "manuscriptModal": {
@@ -5136,7 +5134,6 @@ export const es: DeepPartial<TranslationKeys> = {
             setupNoScenesDetail: 'Comprueba la carpeta del libro activo y la propiedad Class de sus notas de escena.',
             setupOpenMaterialRules: 'Abrir las reglas de material',
             setupAiOffTitle: 'Las funciones de IA están desactivadas',
-            setupAiOffDetail: 'Activa las funciones de IA con modelos de lenguaje y elige el modelo que usará Inquiry.',
             setupEngineTitle: 'Conectar un modelo de IA',
             titleBarScope: 'Alcance de Inquiry · {{scope}}',
             titleBarBookShort: 'Libro {{book}}',
@@ -7234,7 +7231,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "migrationCompleteNotice": "Migración completa. Alerta descartada.",
             "resetModalBadge": "Propiedades de la escena",
             "resetModalTitle": "Restablecer propiedades avanzadas",
-            "resetModalSubtitle": "Restablecer eliminará las propiedades avanzadas renombradas y personalizadas, borrará los iconos de desplazamiento y restaurará las propiedades avanzadas integradas.",
             "resetModalWarning": "Esto no se puede deshacer.",
             "resetButton": "Restablecer a valores predeterminados"
         },
@@ -7632,13 +7628,11 @@ export const es: DeepPartial<TranslationKeys> = {
             "legendTimeReferenceBothDetail": "un intervalo alrededor del tiempo propio de la escena, o fechas a ambos lados",
             radialTimelineCommands: 'Paleta de comandos',
             subNavCompressed: 'Escala temporal',
-            subNavCompressedAria: 'Ajusta el anillo exterior al tiempo de la historia. Las escenas que abarcan más tiempo ocupan una parte mayor del anillo y las breves, una menor. Las escenas sin fecha tienen su propia sección.',
             clockSwitchAria: 'Zona horaria usada para mostrar la hora de las escenas',
             clockSwitchTab: 'ZH',
             clockHome: 'Escenario',
             clockLocal: 'Escena',
             clockLocalAria: 'Muestra cada escena en la hora del lugar donde ocurre, según la zona horaria de la escena o la de su nota de lugar. Si no tiene ninguna de las dos, usa la zona horaria del escenario y nunca la del equipo. Las escenas conservan el orden en que ocurren.',
-            compressedUndated: 'Sin fecha',
             compressedUnavailable: 'La escala temporal necesita al menos dos posiciones con fechas distintas o un intervalo de fechas.',
             subNavHeatmap: 'Mapa de calor',
             subNavHeatmapAria: 'Colorea cada escena según su calificación en Pulse. A en verde, B en ámbar y C en rojo. Las escenas sin calificación quedan en gris.',

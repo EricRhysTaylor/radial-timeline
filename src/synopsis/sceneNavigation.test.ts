@@ -20,8 +20,22 @@ describe('pin placement beside the number square', () => {
         expect(side.angle * side.radius).toBeCloseTo(24);
     });
 
+    it('spans narrow neighbours on both rings without shifting the pinned scene', () => {
+        const start = -Math.PI / 2;
+        for (const radius of [350, 700]) {
+            const span = Math.PI * 2 / 1000;
+            const pin = pinBesideBadge(start, start + span, radius - 45, radius + 45, 38, 18);
+            if (!pin) throw Error('missing pin');
+            expect(pin.angle).toBeCloseTo(start + span / 2, 8);
+            expect(pin.scale).toBeGreaterThan(1.5);
+            expect(pin.radius - pin.scale * 10).toBeGreaterThan(radius + 9);
+            expect(pin.radius + pin.scale * 10).toBeLessThanOrEqual(radius + 45);
+        }
+    });
+
     it('moves outside the badge in a crowded slice and avoids invalid geometry', () => {
-        expect(pinBesideBadge(0, 0.04, 665, 750, 22, 18)).toEqual({ angle: 0, radius: 724.5, scale: 0.55 });
+        const pin = pinBesideBadge(0, 0.04, 665, 750, 22, 18);
+        expect(pin).toMatchObject({ angle: 0.02, radius: 735.25, scale: 1.475 });
         expect(pinBesideBadge(0, 0, 665, 750, 22, 18)).toBeUndefined();
     });
 });
@@ -128,6 +142,12 @@ describe('pin shortcut on the upper rim', () => {
         { kind: 'symbol', width: 16 }, { kind: 'word', width: 9 },
         { kind: 'symbol', width: 10 }, { kind: 'label', width: 47 }
     ];
+    it('keeps the shortcut on one track on either side, clear of the outer number squares', () => {
+        const upper = previewHintArc(500, true, parts);
+        const other = previewHintArc(500, false, parts);
+        expect(upper.track).toBe(other.track);
+        expect(upper.track).toBeLessThan(450);
+    });
     it('mirrors the arc while keeping the instruction in reading order and above the title', () => {
         for (const right of [false, true]) {
             const { track, angles } = previewHintArc(400, right, parts);

@@ -1,4 +1,4 @@
-import { ItemView, Notice, setIcon, type EventRef, type TFile, type WorkspaceLeaf } from 'obsidian';
+import { ItemView, MarkdownView, Notice, setIcon, type EventRef, type TFile, type WorkspaceLeaf } from 'obsidian';
 import type { RadialTimelineView } from '../view/TimeLineView';
 import type { TimelineItem } from '../types';
 import { t } from '../i18n';
@@ -147,6 +147,17 @@ function highlight(parent: HTMLElement, text: string, terms: string[]) {
     parent.appendText(text.slice(end));
 }
 
+/** During hover a covered wedge can be hidden on the group or just its path.
+ * The separate foreground markers must follow both forms of suppression. */
+function markerVisible(marker: Element, group: Element, path: Element | null): boolean {
+    if (group.getAttribute('display') === 'none' || path?.getAttribute('display') === 'none') {
+        marker.setAttribute('display', 'none');
+        return false;
+    }
+    marker.removeAttribute('display');
+    return true;
+}
+
 /** One controller per view. Only the mounted nodes and listeners belong to a render. */
 export class SceneDetails {
     pinned?: TFile;
@@ -176,6 +187,7 @@ export class SceneDetails {
     private toolbar?: HTMLButtonElement;
     private swapButton?: HTMLButtonElement;
     private outlineObservers: MutationObserver[] = [];
+    private markers?: { layer: Element; editor?: string; pin?: string };
     private watching?: { leaf: WorkspaceLeaf; event: EventRef };
     private resume?: { file: TFile; state: Record<string, unknown> };
     private swapping = false;
@@ -186,6 +198,25 @@ export class SceneDetails {
     private modifyTimer: number | null = null;
     private keydownDoc?: Document;
     private keydownHandler?: (event: KeyboardEvent) => void;
+    private previewHandler?: (side: 'left' | 'right' | 'pinned' | undefined) => void;
+
+    get onPreviewChange() { return this.previewHandler; }
+
+    // The shade can be installed after mount or replaced during a resize.
+    // A new shade needs the current state even when the callback is reused.
+    set onPreviewChange(handler: SceneDetails['previewHandler']) {
+        this.previewHandler = handler;
+        const host = this.root?.parentElement;
+        if (handler && host) delete host.dataset.ertPreview;
+        if (!handler) this.markRim();
+        this.syncHost();
+    }
+
+    // A discarded wheel needs no new host state or rim measurements.
+    releasePreviewHandler(handler: NonNullable<SceneDetails['previewHandler']>) {
+        if (this.previewHandler === handler) this.previewHandler = undefined;
+    }
+
     onPinStateChange?: (state: 'pinned' | 'unpinned' | 'stepped', hovered?: Element) => void;
 
     constructor(private view: RadialTimelineView) {}
@@ -244,7 +275,12 @@ export class SceneDetails {
             if (Number(group.getAttribute('data-ring')) === outer && group.getAttribute('data-item-type') === 'Scene') narrative.add(path);
         }
         this.narrative = [...narrative];
-        const resize = new ResizeObserver(() => this.layout());
+        const resize = new ResizeObserver(() => {
+            // The rim now has a layout. Measure it before the first pointer
+            // event, keeping refresh() as the fallback for a hidden view.
+            if (this.svg === svg) this.markRim();
+            this.layout();
+        });
         const onKeyDown = (event: KeyboardEvent) => {
             if (app.workspace.getActiveViewOfType(ItemView) !== this.view || event.defaultPrevented || event.isComposing ||
                 event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.repeat) return;
@@ -328,13 +364,15 @@ export class SceneDetails {
         this.refresh();
     }
 
-    hover(group: Element, event?: MouseEvent) {
-        if (group === this.hovered) return;
+    /** `light` marks the wheel: after the one read below, before the details lay out, so both share a restyle. */
+    hover(group: Element, event?: MouseEvent, light?: () => void) {
+        if (group === this.hovered) { light?.(); return; }
         this.hovered = group;
         this.byFinger = !!event && isTouch(event);
         this.hoverPath = decodeURIComponent(group.getAttribute('data-path') || '');
         const bounds = this.svg?.getBoundingClientRect();
         if (bounds && event) this.hoverRight = event.clientX < bounds.left + bounds.width / 2;
+        light?.();
         if (this.pinned) return;
         this.right = this.hoverRight;
         this.refresh();
@@ -354,6 +392,10 @@ export class SceneDetails {
         const host = root?.parentElement;
         if (!root || !host) return;
         const state = root.hidden ? undefined : this.pinned ? 'pinned' : this.right ? 'right' : 'left';
+        if (this.onPreviewChange) {
+            this.onPreviewChange(state);
+            return;
+        }
         if (host.dataset.ertPreview === state) return;
         if (state) host.dataset.ertPreview = state;
         else delete host.dataset.ertPreview;
@@ -369,7 +411,9 @@ export class SceneDetails {
         this.pinned = file;
         if (!tracesHoveredScene(this.view.currentMode)) this.hoverPath = undefined;
         this.svg?.classList.remove('rt-global-fade', 'scene-hover');
-        if (this.view.currentMode !== 'gossamer') {
+        // The dense calendar tracks the lit elements and clears them in
+        // onPinStateChange. Other wheels still use per-scene fading.
+        if (!this.onPreviewChange && this.view.currentMode !== 'gossamer') {
             this.svg?.querySelectorAll('.rt-non-selected, .rt-selected').forEach(el => el.classList.remove('rt-non-selected', 'rt-selected'));
         }
         this.onPinStateChange?.('pinned');
@@ -463,20 +507,51 @@ export class SceneDetails {
         if (!reference || !editor || this.swapping || this.swapBlock(editor)) return;
         const exchange = async () => {
             if (!this.root || this.pinned !== reference || this.swapping || !this.isScene(editor.file)) return;
+            const win = this.root.ownerDocument.win;
+            let frame: number | undefined;
+            let generation = this.pinGeneration;
+            let shown = false;
+            const current = () => this.root && this.pinGeneration === generation &&
+                this.pinned === (shown ? editor.file : reference);
+            const showPrevious = () => {
+                shown = true;
+                this.pinned = editor.file;
+                this.changeScene(false);
+                generation = this.pinGeneration;
+            };
+            // Obsidian can paint the new note long before openFile resolves.
+            // Follow the verified tab on that frame, without guessing whether
+            // a protected or redirected open will actually change the file.
+            const followEditor = () => {
+                if (!current()) return;
+                const view = editor.leaf.view;
+                if (view instanceof MarkdownView && view.file === reference) showPrevious();
+                else frame = win.requestAnimationFrame(followEditor);
+            };
             this.swapping = true;
             this.mark();
+            let success = false;
             try {
                 const resume = this.resume?.file === reference ? this.resume.state : undefined;
-                const previous = await exchangeCompanion(app, leaf, editor, reference, resume);
-                if (this.pinned !== reference) return;
-                if (!previous) { new Notice(t('ui.sceneDetails.swapFailed')); return; }
+                const opening = exchangeCompanion(app, leaf, editor, reference, resume);
+                followEditor();
+                const previous = await opening;
+                success = !!previous;
+                if (!previous || !current()) return;
                 this.resume = previous;
-                this.pinned = previous.file;
-                this.changeScene(false);
+                if (!shown) showPrevious();
             } catch {
-                new Notice(t('ui.sceneDetails.swapFailed'));
+                success = false;
             } finally {
+                if (frame !== undefined) win.cancelAnimationFrame(frame);
                 this.swapping = false;
+                if (!success && current()) {
+                    if (shown) {
+                        this.pinned = reference;
+                        this.changeScene(false);
+                    }
+                    new Notice(t('ui.sceneDetails.swapFailed'));
+                }
                 this.mark();
             }
         };
@@ -488,13 +563,13 @@ export class SceneDetails {
     private clearOutlines() {
         for (const observer of this.outlineObservers) observer.disconnect();
         this.outlineObservers = [];
-        this.svg?.querySelectorAll('.ert-scene-companion, .ert-reference-pin').forEach(el => el.remove());
+        this.markers?.layer.replaceChildren();
+        this.markers = undefined;
     }
 
     mark() {
         const svg = this.svg;
         if (!svg) return;
-        this.clearOutlines();
         const editor = visibleCompanion(this.view.app, this.view.leaf);
         const editorPath = editor?.file.path;
         this.watchEditor(this.pinned ? editor?.leaf : undefined);
@@ -505,20 +580,29 @@ export class SceneDetails {
             setAccessibleLabel(this.swapButton, label);
             setTooltip(this.swapButton, reason ?? t('ui.sceneDetails.swap'));
         }
+        // A swap can fire file-open, layout-change and active-leaf-change
+        // together. The button can change even when both markers stay put.
+        const pinPath = this.pinned?.path;
+        if (editorPath === this.markers?.editor && pinPath === this.markers?.pin) return;
+        const layer = this.markers?.layer ?? svg.querySelector('.ert-reference-markers');
+        this.clearOutlines();
+        if (!layer) return;
+        this.markers = { layer, editor: editorPath, pin: pinPath };
         if (editorPath) this.groups.get(editorPath)?.forEach(group => {
             const path = group.querySelector('.rt-scene-path');
-            const layer = group.parentElement;
-            if (!path || !layer) return;
-            // A later wedge covers half a shared edge if painted after this
-            // stroke. Draw above all the cells, keeping number badges on top.
+            if (!path) return;
             const outline = svg.ownerDocument.win.createSvg('path');
             outline.classList.add('ert-scene-companion');
-            const sync = () => outline.setAttribute('d', path.getAttribute('d') ?? '');
+            const sync = () => {
+                if (!markerVisible(outline, group, path)) return;
+                outline.setAttribute('d', path.getAttribute('data-ert-painted-d') ?? path.getAttribute('d') ?? '');
+            };
             sync();
-            layer.insertBefore(outline, layer.querySelector(':scope > .rt-number-squares'));
+            layer.appendChild(outline);
             // Title expansion temporarily redistributes neighboring arcs.
             const observer = new MutationObserver(sync);
-            observer.observe(path, { attributeFilter: ['d'] });
+            observer.observe(path, { attributeFilter: ['d', 'display'] });
+            observer.observe(group, { attributeFilter: ['display'] });
             this.outlineObservers.push(observer);
         });
         if (!this.pinned) return;
@@ -537,11 +621,13 @@ export class SceneDetails {
                 pin.setAttribute('transform',
                     `translate(${radius * Math.cos(angle)} ${radius * Math.sin(angle)}) rotate(42) scale(${scale})`);
             };
-            group.appendChild(pin);
-            const id = group.querySelector('.rt-scene-path')?.id;
+            layer.appendChild(pin);
+            const path = group.querySelector('.rt-scene-path');
+            const id = path?.id;
             const badgeGroup = id ? this.view.getSquareGroupForSceneId(svg, id) : null;
             const badgeRect = badgeGroup?.querySelector('rect');
             const sync = () => {
+                if (!markerVisible(pin, group, path)) return;
                 // The wedge, its title arc and its number square all move while a hovered title takes room.
                 const length = titleArc.getTotalLength();
                 const point = titleArc.getPointAtLength(length / 2);
@@ -561,14 +647,22 @@ export class SceneDetails {
                 // No room beside the square: under the middle of the title.
                 const angle = Math.atan2(point.y, point.x);
                 const radius = inner + Math.min(18, thickness * 0.42);
-                const scale = Math.min(1, thickness / 28, length / 32);
+                const scale = Math.min(1.65, thickness / 22);
                 place(angle, radius, scale);
             };
             sync();
             const observer = new MutationObserver(sync);
             observer.observe(titleArc, { attributeFilter: ['d'] });
+            observer.observe(group, { attributeFilter: ['display'] });
+            if (path) observer.observe(path, { attributeFilter: ['display'] });
             if (badgeGroup) observer.observe(badgeGroup, { attributeFilter: ['transform'] });
             this.outlineObservers.push(observer);
+        }
+    }
+
+    private markRim() {
+        if (!this.onPreviewChange && !this.rimMarked && this.svg?.isConnected && this.view.currentMode === 'chronologue') {
+            this.rimMarked = markChronologueSides(this.svg);
         }
     }
 
@@ -747,6 +841,8 @@ export class SceneDetails {
         }
         if (file && file === this.pendingRename) this.pendingRename = undefined;
         this.drawn = drawnProperties(sceneData, path);
+        root.hidden = false;
+        this.syncHost();
         const group = this.groups.get(path)?.[0];
         const color = group && resolveSubplotColorFromGroup(group);
         this.resetDetails();
@@ -754,14 +850,9 @@ export class SceneDetails {
         this.userScrolled = false;
         const focused = root.contains(root.ownerDocument.activeElement);
         root.empty();
-        // A pinned scene shows again while the new wheel is still off screen: measure once it is on.
-        if (!this.rimMarked && this.svg?.isConnected && this.view.currentMode === 'chronologue') {
-            this.rimMarked = markChronologueSides(this.svg);
-        }
-        root.hidden = false;
+        this.markRim();
         root.toggleClass('is-right', this.right);
         root.toggleClass('is-pinned', !!file);
-        this.syncHost();
         root.toggleClass('ert-follow-obsidian', plugin.settings.readabilityScale === 'follow');
         root.setCssProps({ '--ert-reference-color': color || 'var(--text-accent)' });
         if (file) {

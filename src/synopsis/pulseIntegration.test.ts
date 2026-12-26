@@ -4,6 +4,7 @@ import { makeFile } from '../../tests/helpers/obsidianFixtures';
 import type RadialTimelinePlugin from '../main';
 import { ChangeType, createSnapshot, detectChanges } from '../renderer/ChangeDetection';
 import { getFillForScene, PULSE_GRADE_FILLS } from '../renderer/utils/SceneFill';
+import { LOCAL_LLM_REVIEW_WARNING } from '../sceneAnalysis/safeWritePolicy';
 import { setSceneAnalysisReviewWarning, updateSceneAnalysis } from '../sceneAnalysis/FileUpdater';
 import { formatPulseLines } from '../sceneAnalysis/pulseLines';
 import { parsePulseAnalysisResponse } from '../sceneAnalysis/responseParsing';
@@ -80,7 +81,7 @@ describe('Pulse JSON through scene notes and timeline details', () => {
         await write('A');
         const initial = await snapshot();
         await expect(write('+')).rejects.toThrow(/schema/i);
-        await setSceneAnalysisReviewWarning(app.vault, file, plugin, 'Check the response');
+        await setSceneAnalysisReviewWarning(app.vault, file, plugin, LOCAL_LLM_REVIEW_WARNING);
         expect(readPulseGrade(await read())).toBe('A');
         const failed = await snapshot();
         expect(detectChanges(initial, failed).updateStrategy).toBe('selective');

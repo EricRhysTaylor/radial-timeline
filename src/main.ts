@@ -77,6 +77,7 @@ import { asStored, mergeSettings, sameRunningSession, savedByOf } from './settin
 import { sameHeld, SettingsFileHistory } from './settings/settingsFileHistory';
 import { DEFAULT_SETTINGS } from './settings/defaults';
 import { normalizeReadability } from './utils/readability';
+import { readStampsFrom } from './utils/pulseUpdate';
 import { owesLargeTextNotice } from './settings/largeTextNotice';
 import { migrateSceneTemplates } from './utils/yamlTemplateNormalize';
 import { LEGACY_KEY_FIELDS, LOCAL_KEY_SERVER_FIELD, localKeyOf, migrateAiSettings, stripLegacyAiSettings } from './ai/settings/migrateAiSettings';
@@ -722,6 +723,7 @@ export default class RadialTimelinePlugin extends Plugin {
         ensureButtonComponentCompatibility();
         this.settingsService = new SettingsService(this);
         await this.loadSettings();
+        readStampsFrom(() => this.settings);
         this.registerInterval(window.setInterval(() => void this.lookAtSettingsFile(), RadialTimelinePlugin.SETTINGS_FILE_LOOK_MS));
         // Every AI request (cloud, key check, local server, model data)
         // asserts this gate first: while AI is off, nothing leaves.

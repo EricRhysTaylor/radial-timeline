@@ -13,7 +13,7 @@
  * (`requestProvider`), the local server transport and the model-data fetches
  * all assert it first.
  *
- * The plugin binds it to Settings → AI → Enable AI LLM features on load.
+ * The plugin binds it to Settings → AI → Enable AI features on load.
  * Unbound, it refuses: a request that runs before the plugin has said AI is
  * on never leaves.
  */

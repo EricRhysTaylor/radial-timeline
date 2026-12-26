@@ -86,7 +86,7 @@ Only installed templates can be used for export. The export panel and **Settings
 
 ## Book Details and Matter Pages
 
-**Settings → Publish → Book details** shows the book name from **Books** in the heading and beside **Description**. Check that name before you type. Editing or clearing the description updates that book’s Community page on sync. Opening the same book on another computer leaves the published description alone. Update Radial Timeline on each computer before editing there.
+**Settings → Publish → Book details** shows the book name from **Books** in the heading and beside **Description**. Check that name before you type. Opening the same book on another computer leaves the published description alone. Update Radial Timeline on each computer before editing there.
 
 Open **Settings → Publish → Export tools**. In the **Templates and starter notes** row, click **Set up this book**. It finds Pandoc and LaTeX and installs the bundled PDF layouts and fonts in the vault. Then it asks whether to add starter notes: choose **Create starter notes** to add a Book Details note and sample pages.
 
@@ -330,6 +330,8 @@ If you're migrating a manuscript that already carries Pandoc/LaTeX markup, this 
 **Parts don't appear in my Signature export.** Parts emit where a scene carries a `Part:` field. Check that at least one exported scene has one, and that the value is not empty — an empty `Part:` is not a marker. If you are exporting a scene range, check a marked scene falls inside it.
 
 **I set a part but no badge appears on the timeline.** Turn on **Settings → Advanced → Chapters & scene notes → Show part and chapter markers**. The markers are saved either way; that toggle only controls whether the ring displays them.
+
+**I set a chapter and its badge is missing on a long book.** Where chapter badges would overlap, the timeline keeps one. Point at the nearest badge: its tooltip lists every chapter that starts there.
 
 **Chapter numbering is wrong.** The exporter numbers chapters by the order `Chapter:` values appear in the timeline. If a `Chapter:` value appears out of order, renumbering will reflect that. Check narrative order in [Narrative Mode](Narrative-Mode).
 

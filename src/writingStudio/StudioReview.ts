@@ -114,7 +114,11 @@ export class StudioReview extends Component {
         this.register(() => { this.clear(); window.clearTimeout(this.timer); });
         // Another window or Sync wrote this book's review file: read it, so the next
         // action here starts from what is on disk instead of being refused.
-        this.store.onReload = () => { if (this.host.enabled()) this.host.refresh(); };
+        this.store.onReload = () => {
+            // The note waiting for a new passage may have been removed or sent there.
+            if (this.attaching && !this.canMove(this.attaching)) { this.dismiss(); this.attaching = ''; }
+            if (this.host.enabled()) this.host.refresh();
+        };
         const reread = (file: { path: string }) => {
             // SAFE: a failed background reread is silent; the next write still checks the file and refuses
             if (file.path === this.store.path) void this.store.reloadIfChanged().catch(() => undefined);
@@ -355,16 +359,24 @@ export class StudioReview extends Component {
      * failed for another reason (a save under way) keeps it, for another try.
      */
     private async reattach(id: string, place: Partial<ReviewMark>) {
-        const leave = () => { if (this.attaching === id) this.attaching = ''; };
-        await this.update(marks => {
-            const mark = marks.find(m => m.id === id);
-            if (!mark || mark.receipt) {
-                leave();
-                throw new Error(label('conflict'));
-            }
-            Object.assign(mark, place);
-        });
-        leave();
+        let moved = false;
+        try {
+            await this.update(marks => {
+                const mark = marks.find(m => m.id === id);
+                if (!mark || mark.receipt) throw new Error(label('conflict'));
+                Object.assign(mark, place);
+            });
+            moved = true;
+        } finally {
+            // A write that another window's change refused has read the file again: the note may be gone only now.
+            if ((moved || !this.canMove(id)) && this.attaching === id) this.attaching = '';
+        }
+    }
+
+    /** The note is still in the pass and was not sent, so it can be given a new passage. */
+    private canMove(id: string): boolean {
+        const mark = this.store.pass?.marks.find(m => m.id === id);
+        return !!mark && !mark.receipt;
     }
 
     private focus(mark: ReviewMark, panel = false) {

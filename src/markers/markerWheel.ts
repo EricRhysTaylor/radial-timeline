@@ -19,7 +19,7 @@
 
 import { SVG_NS } from '../inquiry/minimap/svgUtils';
 import type { StudioBook } from '../writingStudio/studioModel';
-import { buildStudioWheel, STUDIO_WHEEL_HUB, STUDIO_WHEEL_RIM, wheelAngles } from '../writingStudio/studioWheel';
+import { buildStudioWheel, STUDIO_VIEW_DIAMETER, STUDIO_WHEEL_HUB, STUDIO_WHEEL_RIM, wheelAngles } from '../writingStudio/studioWheel';
 
 /** Obsidian's theme colors, in the order markers take them; every marker wears one (Eric, 2026-12-09). */
 const MARKER_HUES = ['purple', 'cyan', 'orange', 'green', 'pink', 'blue', 'yellow', 'red'] as const;
@@ -186,10 +186,11 @@ export function markerDot(doc: Document, number: number, x: number, y: number, e
 /** Draw the wheel with each marker's dots, and the selected marker's scenes and connection lit. */
 export function buildMarkerWheel(
     doc: Document, book: StudioBook, markers: readonly WheelMarker[], selectedId: string | null,
-): SVGSVGElement {
+) {
     const make = <K extends keyof SVGElementTagNameMap>(tag: K): SVGElementTagNameMap[K] => doc.createElementNS(SVG_NS, tag);
     // The marker's color lights the wedges; the Studio's subplot colors stay unused.
-    const { svg } = buildStudioWheel(doc, book, () => '');
+    const wheel = buildStudioWheel(doc, book, () => '', STUDIO_VIEW_DIAMETER, 'markers');
+    const { svg } = wheel;
     svg.classList.add('ert-marker-wheel-svg');
 
     const wedges = new Map<number, SVGPathElement[]>();
@@ -208,11 +209,15 @@ export function buildMarkerWheel(
     const spans = wheelAngles(book);
     const selected = selectedId ? markers.find(marker => marker.id === selectedId) : undefined;
 
+    const endpoints = new Set<number>();
     if (selected) {
         // Its own name, so the other dots never inherit the selected marker's color.
         svg.style.setProperty('--ert-marker-selected-hue', markerHue(selected.number)); // SAFE: CSS custom property carrying the selected marker's theme color to markers.css
         for (const end of [selected.source, selected.linked]) {
-            if (end !== null) for (const wedge of wedges.get(end) ?? []) wedge.classList.add('is-marker-end'); // SAFE: a scene with no drawn wedge has none to light
+            if (end === null || endpoints.has(end)) continue;
+            endpoints.add(end);
+            wheel.markEndpoint(end);
+            for (const wedge of wedges.get(end) ?? []) wedge.classList.add('is-marker-end'); // SAFE: a scene with no drawn wedge has none to light
         }
         // A marker linked to its own scene has no distance to draw: its two circles share that scene.
         if (selected.source !== null && selected.linked !== null && selected.source !== selected.linked) {
@@ -247,5 +252,13 @@ export function buildMarkerWheel(
         dots.appendChild(dot);
     }
     svg.appendChild(dots);
-    return svg;
+    return {
+        svg,
+        // The screen transform includes any extra lanes of marker dots.
+        layout(scale: number) {
+            if (wheel.resize(scale * STUDIO_VIEW_DIAMETER)) {
+                for (const end of endpoints) wheel.markEndpoint(end);
+            }
+        },
+    };
 }

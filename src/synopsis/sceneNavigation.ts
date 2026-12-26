@@ -13,12 +13,13 @@ export function pinBesideBadge(start: number, end: number, inner: number, outer:
     const sin = Math.abs(Math.sin(start)), cos = Math.abs(Math.cos(start));
     const halfBadge = (sin * width + cos * height) / 2;
     const scale = Math.min(1, (outer - inner) / 40, (halfArc - halfBadge - 2) / 10);
-    if (scale < 0.55) {
-        // In a narrow scene, tuck a small pin against the outer edge of the
-        // badge. Leave the date references on the inner edge unobstructed.
+    if (scale < 1) {
+        // Let the pin span adjacent slivers. Keep its centre on this scene
+        // and leave room for the upright badge and inner date references.
         const reach = (cos * width + sin * height) / 2;
-        if (radius + reach + 12 > outer) return undefined;
-        return { angle: start, radius: radius + reach + 6, scale: 0.55 };
+        const pinScale = Math.min(1.65, (outer - radius - reach - 2) / 20);
+        if (pinScale < 1) return undefined;
+        return { angle: (start + end) / 2, radius: radius + reach + 2 + 10 * pinScale, scale: pinScale };
     }
     const offset = Math.min(halfArc, halfBadge + 4 + 10 * scale);
     return { angle: start + offset / radius, radius, scale };
@@ -99,7 +100,8 @@ export function previewSection(radius: number, hub: number, right: boolean, top:
 // Lay words and key symbols on the upper rim. Measure in CSS pixels so the
 // keycap keeps its shape when a split changes the size of the wheel.
 export function previewHintArc(radius: number, right: boolean, parts: { width: number; kind: string }[]) {
-    const track = Math.max(1, radius - Math.max(13, radius * 0.065));
+    // Reserve the same track inside the number squares before and after magnification.
+    const track = Math.max(1, radius * 0.885);
     const gap = Math.max(3, Math.min(5, radius * 0.01));
     const limit = track * 0.48;
     const length = (widths: number[]) => widths.reduce((sum, width) => width ? sum + width + gap : sum, -gap);
@@ -109,7 +111,7 @@ export function previewHintArc(radius: number, right: boolean, parts: { width: n
     if (length(widths) > limit) widths = parts.map(part => part.kind === 'label' ? 0 : part.width);
     if (length(widths) > limit) widths = parts.map(part => part.kind === 'symbol' ? part.width : 0);
     const span = Math.max(0, length(widths)) / track;
-    const start = (right ? 0.36 : -0.36) - span / 2;
+    const start = (right ? 0.31 : -0.31) - span / 2;
     let angle = start;
     const angles = widths.map(width => {
         if (!width) return null;

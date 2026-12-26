@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeReadability, timelineTextSizes } from './readability';
+import { SVG_SIZE } from '../renderer/layout/LayoutConstants';
 import { renderNarrativeChapterMarkers } from '../renderer/components/ChapterMarkers';
 
 describe('timeline readability', () => {
@@ -41,8 +42,10 @@ describe('timeline readability', () => {
                 boundaryGeometryByScenePath: new Map([['1.md', { startAngle: angle, outerR: 758 }]])
             });
             expect(svg).toContain('P•C');
-            expect(svg).toContain('width="32" height="16"');
-            expect(svg).toContain('translate(' + (angle ? '-783' : '783') + ',');
+            const x = Number(/translate\(([-\d.]+),/.exec(svg)?.[1]);
+            const width = Number(/<rect [^>]*\bwidth="([\d.]+)"/.exec(svg)?.[1]);
+            expect(Math.sign(x)).toBe(angle ? -1 : 1);
+            expect(Math.abs(x) + width / 2).toBe(SVG_SIZE / 2 - 1);
         }
     });
 });

@@ -6,6 +6,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { Component, type TFile } from 'obsidian';
 import { en } from '../i18n/locales/en';
 import { RadialTimelineView } from './TimeLineView';
+import { SceneHoverShade } from './interactions/SceneHoverShade';
+import { openLens } from './interactions/SceneLens';
 import { SceneInteractionManager } from './interactions/SceneInteractionManager';
 import type { LegendSection } from './interactions/LegendPanel';
 import type RadialTimelinePlugin from '../main';
@@ -52,6 +54,40 @@ describe('RadialTimelineView render scope', () => {
         expect(second.narrativeState).toEqual({ runtime: false });
         first.unload();
         second.unload();
+    });
+
+    it.each([false, true])('opens Heatmap directly from Runtime with saved Heatmap %s', async saved => {
+        const view = makeView();
+        const refresh = vi.spyOn(view, 'refreshTimeline').mockImplementation(() => {});
+        const save = vi.fn().mockResolvedValue(undefined);
+        Object.assign(view.plugin, { saveSettings: save });
+        Object.assign(view.app, { workspace: { getLeavesOfType: () => [{ view }] } });
+        view.plugin.settings.pulseHeatmap = saved;
+        const button = () => ({ classList: { toggle: vi.fn() }, setAttribute: vi.fn() });
+        const heatmap = button();
+        Object.assign(view, { narrativeRuntimeBtn: button(), narrativeHeatmapBtn: heatmap });
+        view.narrativeState.runtime = true;
+        view.syncNarrativeSubNav(view.narrativeState);
+        expect(heatmap.setAttribute).toHaveBeenLastCalledWith('aria-pressed', 'false');
+        view.narrativeSubNav = {
+            toggleRuntime: ({ refresh: redraw = true } = {}) => {
+                view.narrativeState.runtime = !view.narrativeState.runtime;
+                view.syncNarrativeSubNav(view.narrativeState);
+                if (redraw) view.refreshTimeline();
+            }
+        };
+        // SAFE: exercise the private header action without creating a workspace tab.
+        const nav = view as unknown as { setPulseHeatmap(on: boolean): Promise<void> };
+        await nav.setPulseHeatmap(true);
+        expect(view.narrativeState.runtime).toBe(false);
+        expect(view.plugin.settings.pulseHeatmap).toBe(true);
+        expect(heatmap.setAttribute).toHaveBeenLastCalledWith('aria-pressed', 'true');
+        expect(save).toHaveBeenCalledTimes(saved ? 0 : 1);
+        expect(refresh).toHaveBeenCalledOnce();
+        await nav.setPulseHeatmap(false);
+        expect(heatmap.setAttribute).toHaveBeenLastCalledWith('aria-pressed', 'false');
+        expect(view.plugin.settings.pulseHeatmap).toBe(false);
+        view.unload();
     });
 
     it('exiting Narrative turns off only the departing view\'s runtime view', async () => {
@@ -286,6 +322,96 @@ it('keeps P (including CapsLock) and Escape working when a timeline header contr
     }
 });
 
+it('only measures the Chronologue rim on a live shade change, never on teardown', () => {
+    const view = makeView();
+    setMode(view, 'chronologue');
+    const getBBox = vi.fn(() => ({ x: 20, width: 5 }));
+    const tick = { getBBox, setAttribute: vi.fn() };
+    const win = { createSvg: () => ({ classList: { add: vi.fn() } }) };
+    const svg = {
+        isConnected: true, ownerDocument: { defaultView: win, win },
+        getAttribute: () => null, appendChild: vi.fn(), querySelector: () => null,
+        querySelectorAll: (selector: string) => selector.includes('.rt-chronological-outer-ticks') ? [tick] : []
+    } as unknown as SVGSVGElement; // SAFE: a connected wheel with one measurable rim tick
+    Object.assign(view.sceneDetails, { svg });
+    const create = vi.spyOn(SceneHoverShade, 'create').mockReturnValue({ preview: vi.fn() } as unknown as SceneHoverShade);
+    try {
+        new SceneInteractionManager(view, svg, 3);
+        expect(view.sceneDetails.onPreviewChange).toBeDefined();
+        resetRenderScope(view);
+        expect(view.sceneDetails.onPreviewChange).toBeUndefined();
+        expect(getBBox).not.toHaveBeenCalled();
+
+        new SceneInteractionManager(view, svg, 3);
+        view.sceneDetails.onPreviewChange = undefined;
+        expect(getBBox).toHaveBeenCalledTimes(1);
+    } finally {
+        view.unload();
+        create.mockRestore();
+    }
+});
+
+it.each(['sweep', 'pause', 'late timer'])('uses only a real pause to reset the sweep boundary (%s)', motion => {
+    const items = Array.from({ length: 1000 }, (_, i) => ({
+        startAngle: i * Math.PI / 500, endAngle: (i + 1) * Math.PI / 500,
+    }));
+    const groups = items.map(() => ({ contains: () => true }));
+    const stretch = { items, groups };
+    let angle = items[115].startAngle + Math.PI / 1000;
+    let lens = openLens(items, 115, angle, 0.18);
+    const lenses = new Map([[stretch, lens]]);
+    const reset = vi.fn();
+    let clock = 0;
+    let fire: (() => void) | undefined;
+    const win = {
+        performance: { now: () => clock },
+        setTimeout: (fn: () => void) => { fire = fn; return 1; },
+        clearTimeout: () => { fire = undefined; },
+    };
+    // SAFE: use the real pointer boundary check with a synthetic ring and no paint.
+    const manager = Object.assign(Object.create(SceneInteractionManager.prototype), {
+        svg: { ownerDocument: { defaultView: win } }, isExpansionOn: () => true,
+        lenses, ringStretch: () => stretch, pointerAngle: () => angle, rafId: 1, lensTimer: null,
+        resetAngularRedistribution: reset, restingScene: () => null,
+    }) as SceneInteractionManager;
+    for (const index of [115, 116, 117, 118, 117, 116, 115]) {
+        const target = lens.slices.find(s => s.index === index)!;
+        angle = (target.startAngle + target.endAngle) / 2;
+        Object.assign(manager, { currentGroup: groups[index] });
+        manager.onMouseMove({ timeStamp: clock } as MouseEvent);
+        if (reset.mock.calls.length) break;
+        lens = openLens(items, index, angle, 0.18, lens);
+        lenses.set(stretch, lens);
+        clock += motion === 'sweep' ? 20 : motion === 'pause' ? 120 : 300;
+        if (motion !== 'sweep') fire?.();
+    }
+    expect(reset).toHaveBeenCalledTimes(motion === 'pause' ? 0 : 1);
+});
+
+it('resolves a lane mark after a lens closes and leaves the highlight on an empty gap', () => {
+    const group = { querySelector: () => ({ id: 'scene-7' }) };
+    const lane = { getAttribute: () => '2' };
+    const mark = { getAttribute: () => '7.md', closest: (s: string): unknown =>
+        s === '.rt-scene-group' ? null : s === '.ert-character-lanes' ? lane : mark };
+    const hit = vi.fn().mockReturnValueOnce(mark).mockReturnValue(null);
+    const svg = {
+        ownerDocument: { elementFromPoint: hit },
+        contains: (el: unknown) => el === group || el === mark,
+        querySelector: (selector: string) => selector.includes('[data-ring="2"][data-path="7.md"]') ? group : null,
+    };
+    const onSceneHover = vi.fn(), onSceneLeave = vi.fn();
+    // SAFE: exercise the actual exit hit-test, with a lens already open, without painting the wheel.
+    const manager = Object.assign(Object.create(SceneInteractionManager.prototype), {
+        svg, currentGroup: { contains: () => true }, lenses: new Map([[1, {}]]), outsideLens: () => true,
+        resetAngularRedistribution: vi.fn(), onSceneHover, onSceneLeave,
+    }) as SceneInteractionManager;
+    const event = { clientX: 5, clientY: 4 } as MouseEvent;
+    manager.onMouseMove(event);
+    expect(onSceneHover).toHaveBeenCalledWith(group, 'scene-7', event);
+    manager.onMouseMove(event);
+    expect(onSceneLeave).toHaveBeenCalledOnce();
+});
+
 it('does not leak renderScope cleanups per pointermove frame in SceneInteractionManager', () => {
     const view = makeView();
     const registerSpy = vi.spyOn(view.renderScope, 'register');
@@ -302,6 +428,7 @@ it('does not leak renderScope cleanups per pointermove frame in SceneInteraction
     const svg = {
         getAttribute: () => null,
         appendChild: vi.fn(),
+        querySelector: () => null,
         querySelectorAll: () => [],
         ownerDocument: { defaultView: popoutWin, win: popoutWin }
     } as unknown as SVGSVGElement;
@@ -440,7 +567,7 @@ it('traces the hovered scene in Progress, Narrative and Chronologue, and traces 
         const svg = {
             getAttribute: () => null,
             appendChild: vi.fn(),
-            classList: { add: vi.fn(), remove: vi.fn() },
+            classList: { add: vi.fn(), remove: vi.fn(), contains: () => false },
             querySelector: (selector: string) => selector === '#timeline-scene-layer' ? layer : null,
             querySelectorAll: (selector: string) => selector.startsWith('.rt-scene-group[data-path=') ? [group] : [],
             ownerDocument: { defaultView: win, win }
@@ -497,7 +624,7 @@ function hoverOverBands(mode: string, bands: Array<{ r: string; width: string; g
     const svg = {
         getAttribute: () => null,
         appendChild: vi.fn(),
-        classList: { add: vi.fn(), remove: vi.fn() },
+        classList: { add: vi.fn(), remove: vi.fn(), contains: () => false },
         querySelector: (selector: string) => selector === '#timeline-scene-layer' ? layer : null,
         querySelectorAll: (selector: string) => selector.startsWith('.rt-scene-group[data-path=') ? [group]
             : selector.includes('.rt-backdrop-ring-background') ? bandEls : [],
@@ -506,7 +633,7 @@ function hoverOverBands(mode: string, bands: Array<{ r: string; width: string; g
     Object.assign(view.plugin.settings, { enableSceneTitleAutoExpand: false });
     const manager = new SceneInteractionManager(view, svg, 3);
     manager.onSceneHover(group, 'scene-1');
-    return { view, manager, inLayer };
+    return { view, manager, inLayer, group };
 }
 
 /** A band's group, which records what is placed right after it. */
@@ -574,6 +701,58 @@ it("draws the hovered scene's edges on Narrative's character-lane band above the
     view.unload();
 });
 
+it('opens each shared Progress subplot independently within the hovered act', () => {
+    const cell = (ring: number, act: number, path = 'shared.md') => ({
+        getAttribute: (name: string) => ({ 'data-path': path, 'data-act': String(act), 'data-ring': String(ring) } as Record<string, string>)[name],
+        querySelector: (selector: string) => selector === '.rt-scene-title' ? {} : null
+    });
+    const outer = cell(5, 2), inner = cell(0, 2), third = cell(3, 2);
+    const cells = [outer, inner, third, cell(1, 1), cell(4, 2, 'other.md')];
+    const drawLens = vi.fn();
+    const manager = Object.assign(Object.create(SceneInteractionManager.prototype), {
+        view: { currentMode: 'progress' },
+        svg: {
+            dataset: { mode: 'progress' },
+            querySelectorAll: (s: string) => s === '.rt-scene-group[data-path]' ? cells : []
+        },
+        anchoredPaths: new Map(), lenses: new Map(), drawLens,
+        ringStretch: (member: typeof outer) => member.getAttribute('data-ring'),
+        canMagnify: () => true
+    });
+    manager.openLensAt(outer);
+    expect(drawLens.mock.calls).toEqual([['5', outer, true], ['0', inner, false], ['3', third, false]]);
+    drawLens.mockClear();
+    manager.openLensAt(inner);
+    expect(drawLens.mock.calls).toEqual([['0', inner, true], ['5', outer, false], ['3', third, false]]);
+});
+
+it('traces only dense title slots under the focused outline, using the painted edge at a spoke', () => {
+    const { view, manager, inLayer, group } = hoverOverBands('progress', []);
+    const member = (d: string, dense = true) => {
+        const arc = { getAttribute: () => d };
+        return { hasAttribute: () => dense, querySelector: () => arc };
+    };
+    const displaced = member('hit target');
+    const groups = [member('trail'), member('left'), group, displaced, member('normal', false)];
+    // SAFE: supply the geometry normally settled by the delayed lens timer.
+    const state = manager as unknown as {
+        lenses: Map<unknown, unknown>;
+        anchoredPaths: Map<unknown, unknown>;
+        showHoverOutline(group: Element): void;
+    };
+    state.lenses.set({ groups }, { slices: [1, 2, 3, 4].map(index => ({ index })) });
+    state.anchoredPaths.set(displaced.querySelector(), { getAttribute: () => 'right' });
+    state.showHoverOutline(group);
+    const active = inLayer[0].children.filter(edge => !edge.removed);
+    expect(active.map(edge => edge.attrs.d)).toEqual(['left right', 'M 0 0 L 1 1']);
+    expect(active[0].attrs['data-ert-preview-side']).toBe('lens');
+    state.anchoredPaths.clear();
+    state.lenses.clear();
+    manager.onSceneLeave();
+    expect(active.every(edge => edge.removed)).toBe(true);
+    view.unload();
+});
+
 it('draws no copy in Progress, which has no band above its scenes', () => {
     const lanes = bandGroup();
     const { view, inLayer } = hoverOverBands('progress', [{ r: '658.33', width: '40', group: lanes.group }]);
@@ -600,7 +779,7 @@ it("mutes Chronologue's title copies with their titles on hover, and lifts them 
     const svg = {
         getAttribute: () => null,
         appendChild: vi.fn(),
-        classList: { add: vi.fn(), remove: vi.fn() },
+        classList: classes(),
         querySelector: () => null,
         querySelectorAll: (selector: string) => selector.startsWith('.rt-scene-title-use') ? Object.values(copies)
             : selector.includes('.rt-scene-title') ? Object.values(titles) : [],
@@ -609,7 +788,13 @@ it("mutes Chronologue's title copies with their titles on hover, and lifts them 
     } as unknown as SVGSVGElement;
     Object.assign(view.plugin.settings, { enableSceneTitleAutoExpand: false });
     const manager = new SceneInteractionManager(view, svg, 3);
+    // Timetable left B lit. Entering A should retire the spotlight and its painted copy.
+    svg.classList.add('ert-scene-spotlight');
+    titles.b.classList.add('rt-selected');
+    copies.b.classList.add('rt-selected');
     manager.onSceneHover(group, 'a');
+    expect(svg.classList.contains('ert-scene-spotlight')).toBe(false);
+    expect(copies.b.classList.contains('rt-selected')).toBe(false);
     expect(copies.a.classList.contains('rt-non-selected')).toBe(false);
     expect(copies.b.classList.contains('rt-non-selected')).toBe(true);
     manager.onSceneLeave();
@@ -650,7 +835,7 @@ it('with a scene pinned, hovering another mutes the rest and keeps the pinned on
         const svg = {
             getAttribute: () => null,
             appendChild: vi.fn(),
-            classList: { add: vi.fn(), remove: vi.fn() },
+            classList: classes(),
             querySelector: () => null,
             querySelectorAll: (selector: string) => {
                 if (selector === '.rt-scene-group[data-path]') return scenes.map(s => s.group);

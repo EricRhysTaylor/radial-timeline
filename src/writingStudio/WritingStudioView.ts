@@ -36,6 +36,7 @@ import { countWords } from '../utils/text';
 import { toRomanNumeral } from '../utils/romanNumerals';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { assignSubplotColors, bookOwnSubplotColors, subplotColorCss, subplotColorOn } from '../renderer/utils/subplotColors';
+import { createSceneTitleInk } from '../renderer/utils/sceneTitleInk';
 import { WRITING_STUDIO_VIEW_TYPE } from './constants';
 import { actStarts, beatAt, beatsInScene, buildOutline, buildStudioBook, chapterAt, chapterTitleIsNumber, scopeRange, stepTarget, type OutlineLeaf, type StudioBook, type StudioScene, type StudioScope, type StudioUnit } from './studioModel';
 import { buildStudioWheel, wheelSubplotOrder, type StudioWheelHandle } from './studioWheel';
@@ -124,6 +125,7 @@ export class WritingStudioView extends ItemView {
     private wheel: StudioWheelHandle | null = null;
     private hovered: number | null = null;
     /** A scene's wedge color: its primary subplot's timeline color. Set with the wheel. */
+    private chipInk = createSceneTitleInk();
     private sceneColor: (scene: StudioScene) => string = () => {
         throw new Error('Writing Studio: a scene color was read before the wheel was built.');
     };
@@ -229,11 +231,19 @@ export class WritingStudioView extends ItemView {
         const panel = this.navEl.createDiv({ cls: 'ert-studio__nav-panel' });
         this.wheelHostEl = panel.createDiv({ cls: 'ert-studio__wheel' });
         this.registerDomEvent(this.wheelHostEl, 'pointerover', event => {
+            if ((event as PointerEvent).pointerType !== 'touch') this.wheel?.previewScene(event.target as Element);
             const index = Number((event.target as Element).closest('[data-scene-index]')?.getAttribute('data-scene-index'));
-            this.hovered = Number.isInteger(index) ? index : null;
+            const hovered = Number.isInteger(index) ? index : null;
+            if (hovered === this.hovered) return;
+            this.hovered = hovered;
             this.renderCaption();
         });
-        this.registerDomEvent(this.wheelHostEl, 'pointerleave', () => { this.hovered = null; this.renderCaption(); });
+        this.registerDomEvent(this.wheelHostEl, 'pointermove', () => this.wheel?.continueCrossing());
+        this.registerDomEvent(this.wheelHostEl, 'pointerleave', () => {
+            this.wheel?.previewScene(null);
+            this.hovered = null;
+            this.renderCaption();
+        });
         this.registerDomEvent(this.wheelHostEl, 'click', (event: MouseEvent) => {
             const index = Number((event.target as Element).closest('[data-scene-index]')?.getAttribute('data-scene-index'));
             if (!Number.isInteger(index)) return;
@@ -382,6 +392,17 @@ export class WritingStudioView extends ItemView {
                 }
             });
             observer.observe(this.contentEl);
+            // The wheel follows panel height as well as width. Observe its
+            // actual CSS size, including when a folded navigator reopens.
+            const wheelObserver = new win.ResizeObserver(entries => {
+                const width = entries[0]?.contentRect.width;
+                if (width && this.wheel?.resize(width) && this.hovered !== null) {
+                    this.hovered = null;
+                    this.renderCaption();
+                }
+            });
+            wheelObserver.observe(this.wheelHostEl);
+            this.register(() => wheelObserver.disconnect());
             const contentsObserver = new win.ResizeObserver(() => this.keepCurrentInContents());
             contentsObserver.observe(this.contentsEl);
             this.register(() => contentsObserver.disconnect());
@@ -466,11 +487,12 @@ export class WritingStudioView extends ItemView {
         if (!book) return;
         const colors = assignSubplotColors(wheelSubplotOrder(book), bookOwnSubplotColors(profile));
         const colorFor = (subplot: string): string => subplotColorCss(subplotColorOn(colors, subplot));
+        this.chipInk = createSceneTitleInk(this.contentEl.ownerDocument);
         this.sceneColor = (scene: StudioScene): string => colorFor(scene.subplots[0]);
         this.paintSceneColor();
 
         this.wheelHostEl.empty();
-        this.wheel = buildStudioWheel(this.contentEl.ownerDocument, book, colorFor);
+        this.wheel = buildStudioWheel(this.contentEl.ownerDocument, book, colorFor, this.wheelHostEl.getBoundingClientRect().width || 275);
         this.wheel.svg.setAttribute('role', 'img');
         setAccessibleLabel(this.wheel.svg, t('ui.writingStudio.wheelLabel', { book: this.bookTitle }));
         this.wheelHostEl.appendChild(this.wheel.svg);
@@ -606,7 +628,11 @@ export class WritingStudioView extends ItemView {
         const scene = book.scenes[target ? this.hovered! : this.current]; // SAFE: target implies hovered is non-null
         if (!scene) return;
         this.captionEl.toggleClass('is-target', target);
-        this.captionEl.style.setProperty('--ert-studio-chip-color', this.sceneColor(scene)); // SAFE: CSS custom property carrying the scene's timeline color into writing-studio.css
+        const color = this.sceneColor(scene);
+        this.captionEl.setCssProps({
+            '--ert-studio-chip-color': target ? `color-mix(in srgb, ${color} 40%, var(--text-normal))` : color,
+            '--ert-studio-chip-ink': this.chipInk(color)
+        });
         this.captionEl.createSpan({ cls: 'ert-studio__caption-num', text: scene.prefix ?? String(scene.index + 1) });
         const body = this.captionEl.createSpan({ cls: 'ert-studio__caption-body' });
         body.createSpan({ cls: 'ert-studio__caption-title', text: scene.name });

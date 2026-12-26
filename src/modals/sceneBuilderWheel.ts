@@ -1,3 +1,4 @@
+import { watchWheelScale, wheelDetail } from '../renderer/utils/wheelPixels';
 import { t } from '../i18n';
 import { moveBreak, type BuilderChapter, type BuilderDraft, type BuilderEntry } from './sceneBuilderPlan';
 
@@ -44,6 +45,7 @@ export function drawBuilderWheel(host: HTMLElement, draft: BuilderDraft, rows: B
         caption.textContent = subplot.length > 15 ? subplot.slice(0,14) + '…' : subplot;
     };
     const angles = new Map<number,number>();
+    const layouts: ((scale: number) => void)[] = [];
     draft.selectedActs.forEach((act,index) => {
         const start = index * span;
         const p = point(224, start + span/2);
@@ -55,9 +57,18 @@ export function drawBuilderWheel(host: HTMLElement, draft: BuilderDraft, rows: B
             angles.set(row.number,a);
             const r = outer - row.subplotIndex * width;
             const color = plotColor(row.subplotIndex);
-            const gap = Math.min(.009,step*.055);
             const wedge = svg.createSvg('path', { cls:'ert-builder-wedge', attr: {
-                tabindex:0, role:'button', fill:color, d:slice(r-width*.96,r-width*.04,a+gap,a+step-gap) } });
+                tabindex:0, role:'button', fill:color } });
+            // Keep each drag target and its original center. Close the hairline
+            // gaps first on smaller rings, in steps too small to see.
+            let previous = -1;
+            layouts.push(scale => {
+                const detail = Math.round(24 * wheelDetail(step * (r - width / 2) * scale, 2.5, 8));
+                if (detail === previous) return;
+                previous = detail;
+                const gap = Math.min(.009, step * .055) * detail / 24;
+                wedge.setAttribute('d', slice(r-width*.96,r-width*.04,a+gap,a+step-gap));
+            });
             wedge.createSvg('title').textContent = row.number + ' ' + row.name + ' · ' + row.subplot + ' · ' + t('designer.act') + ' ' + act;
             const middle = r-width/2;
             if (width >= 15 && step*middle > String(row.number).length*7.5+2) {
@@ -121,6 +132,13 @@ export function drawBuilderWheel(host: HTMLElement, draft: BuilderDraft, rows: B
         count.textContent = String(number);
         caption.textContent = range;
     },reset);
+    const layout = (scale: number) => {
+        svg.style.setProperty('--ert-builder-number-detail', String(wheelDetail(12 * scale, 6, 10)));
+        for (const update of layouts) update(scale);
+    };
+    const observer = watchWheelScale(svg, layout);
+    if (!observer) layout(1);
+    return observer;
 }
 
 /** Keep the handles mounted during a drag. Angles come from the actual act wedges, not an equal-scene approximation. */

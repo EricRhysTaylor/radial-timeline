@@ -1,7 +1,7 @@
 /*
  * Radial Timeline Plugin for Obsidian
  * Copyright (c) 2025 Eric Rhys Taylor
- * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
+ * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
  *
  * Starter setup — the writes behind "Set up this book": find the
  * toolchain, make sure the Pandoc folder exists, install bundled layouts and

@@ -2,7 +2,7 @@ import { checkAiAction } from '../ui/aiSetup';
 /*
  * Radial Timeline (tm) Plugin for Obsidian
  * Copyright (c) 2025 Eric Rhys Taylor
- * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
+ * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
  *
  * Timeline Date Audit
  * Lists the scenes whose dates need a look. Without AI that is three certain

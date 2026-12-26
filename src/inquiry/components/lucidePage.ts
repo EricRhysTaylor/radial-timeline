@@ -1,7 +1,7 @@
 /*
  * Radial Timeline Plugin for Obsidian
  * Copyright (c) 2025 Eric Rhys Taylor
- * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
+ * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
  *
  * Lucide's page glyph (`file`, `file-text`, `file-x-corner`) as Obsidian
  * bundles it, in the icons' 24×24 space. The minimap draws the real icon

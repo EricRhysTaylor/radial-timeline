@@ -12,11 +12,11 @@ When a timeline gets crowded, point at a scene to read its title and see where i
 
 <p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/5b8bbec51625481454597830c4ced007495b3005/wiki/images/release-9-5-times.webp" alt="Writing Studio clocks for a scene that changes time zones" width="600"></p>
 
-- **Feedback in Writing Studio.** Under **Get feedback**, send notes as Word comments or ask for AI feedback. With Editorialist 3.10.0, you can bring replies back to the passage and choose which suggestions to keep.
+- **Feedback in Writing Studio.** Under **Get feedback**, send notes as Word comments or ask for AI feedback. With Editorialist 3.10.0, you can bring replies back to the passage and choose which suggestions to keep. Studio saves imported replies, quoted passages and your responses as you type in the book’s review file in your vault. AI answers you keep include the prompt and passage. These files may sync to other devices.
 
 <p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/5b8bbec51625481454597830c4ced007495b3005/wiki/images/release-9-5-studio.webp" alt="Writing Studio showing the Get feedback button and an open comment on Bingley Arrives" width="520"></p>
 
-- **Marker folder.** Choose where new marker notes go for each book under **Advanced → Files & logs**, or open **Configure marker folder** from the Markers sidebar. Existing notes stay where they are. If you rename a custom folder, select it again.
+- **Marker folder.** In a new book, the first marker you save creates a **Markers** folder inside the book. Update Radial Timeline on every device before choosing a different folder. Older versions may still save notes in the book folder. Choose where new marker notes go for each book under **Advanced → Files & logs**, or open **Configure marker folder** from the Markers sidebar. Existing notes stay where they are. If you rename a custom folder, select it again.
 
 - **Inquiry.** The pages representing your notes sit beside the question wheel in a wide pane and below it in a tall one. The list opens on the first page even when Obsidian loads the last scenes first.
 

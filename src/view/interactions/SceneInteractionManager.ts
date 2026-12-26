@@ -316,7 +316,7 @@ export class SceneInteractionManager {
         // Trace the final geometry even when the title already fits.
         if (inLens && group.querySelector('.rt-scene-title')) {
             this.openLensAt(group);
-            this.scheduleLens(group);
+            if (this.lenses.size) this.scheduleLens(group);
         } else if (this.isExpansionOn()) {
             const sceneTitle = group.querySelector('.rt-scene-title');
             if (sceneTitle) {
@@ -809,6 +809,9 @@ export class SceneInteractionManager {
         if (!stretch || !lens) return false;
         const slice = lens.slices.find(s => stretch.groups[s.index] === group);
         if (!slice) return lens.trail.some(s => stretch.groups[s.index] === group);
+        // A wide time interval can be a displaced neighbor, never the new
+        // focus. Restore the scale and hit-test at the resting pointer.
+        if (!canGrowWindow(stretch.items[slice.index]) && this.view.currentMode === 'chronologue') return true;
         // Avoid reading the SVG transform for motion wholly inside the original five.
         if (slice.startAngle >= lens.bounds.startAngle && slice.endAngle <= lens.bounds.endAngle) return false;
         return !withinLens(lens, this.pointerAngle(stretch.items, slice.index));
@@ -859,7 +862,10 @@ export class SceneInteractionManager {
     private openLensAt(group: Element): void {
         this.clearPointerAnchor();
         const active = this.ringStretch(group);
-        if (!active) return;
+        if (!active || !this.canMagnify(group, active)) {
+            this.closeLens();
+            return;
+        }
         const targets = new Map<RingStretch, Element>([[active, group]]);
         const path = group.getAttribute('data-path');
         if (path && this.linksSceneRings()) {

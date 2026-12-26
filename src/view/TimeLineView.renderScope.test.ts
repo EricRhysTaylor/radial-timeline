@@ -712,6 +712,31 @@ it('clears the scene outline when a displaced beat takes focus inside the same l
     view.unload();
 });
 
+it('restores the time scale when a displaced wide Chronologue neighbor takes focus', () => {
+    const groups = Array.from({ length: 301 }, () => ({ getAttribute: () => null }));
+    let angle = 0;
+    const items = groups.map((_, i) => {
+        const startAngle = angle;
+        angle += i === 151 ? 0.6 : (2 * Math.PI - 0.6) / 300;
+        return { startAngle, endAngle: angle };
+    });
+    const stretch = { items, groups, crowded: true };
+    const lens = openLens(items, 150, undefined, 0.2);
+    expect(lens.slices.some(slice => slice.index === 151)).toBe(true);
+    const closeLens = vi.fn(), drawLens = vi.fn();
+    const manager = Object.assign(Object.create(SceneInteractionManager.prototype), {
+        view: { currentMode: 'chronologue' }, svg: { dataset: { mode: 'chronologue' } },
+        lenses: new Map([[stretch, lens]]), ringStretch: () => stretch,
+        clearPointerAnchor: vi.fn(), closeLens, drawLens
+    });
+    expect(manager.outsideLens(groups[150])).toBe(false);
+    expect(manager.outsideLens(groups[151])).toBe(true);
+    // A timer or keyboard hover must respect the same boundary without a pointer.
+    manager.openLensAt(groups[151]);
+    expect(closeLens).toHaveBeenCalledOnce();
+    expect(drawLens).not.toHaveBeenCalled();
+});
+
 it('opens each shared Progress subplot independently within the hovered act', () => {
     const cell = (ring: number, act: number, path = 'shared.md') => ({
         getAttribute: (name: string) => ({ 'data-path': path, 'data-act': String(act), 'data-ring': String(ring) } as Record<string, string>)[name],

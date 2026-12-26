@@ -947,12 +947,9 @@ export class SceneInteractionManager {
             this.placeSlice(member, slice.startAngle, slice.endAngle);
             if (!dense && !items[i].isScene) {
                 const degrees = (slice.startAngle - items[i].startAngle) * 180 / Math.PI;
-                for (const label of member.querySelectorAll('.rt-storybeat-title')) {
-                    // A separator already has its own translate and rotation.
-                    this.rememberForLens(label, 'transform');
-                    const original = this.lensAttributes.get(label)?.get('transform') ?? '';
-                    label.setAttribute('transform', `rotate(${degrees}) ${original}`.trim());
-                }
+                // Shift can replace or reposition a separator while magnified.
+                // Rotate its container so label layout owns the child transforms.
+                this.setForLens(member.querySelector('.ert-beat-label'), 'transform', `rotate(${degrees})`);
             }
         });
         const first = next.slices[0];
@@ -1060,7 +1057,7 @@ export class SceneInteractionManager {
         }
         for (const el of [member, square, this.foregroundTitle(member), this.sceneMark(member), member.querySelector('.rt-scene-path'),
             member.querySelector('path[id^="textPath-"]'), member.querySelector('.rt-scene-title'),
-            ...member.querySelectorAll('.rt-storybeat-title')]) {
+            member.querySelector('.ert-beat-label')]) {
             if (!el) continue;
             this.lensAttributes.get(el)?.forEach((value, name) => {
                 if (value === null) el.removeAttribute(name);

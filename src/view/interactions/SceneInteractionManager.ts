@@ -27,7 +27,7 @@ import { applySceneTitleGeometry } from '../../renderer/dom/SceneTitleOrientatio
 import { SCENE_TITLE_INSET } from '../../renderer/layout/LayoutConstants';
 import { SceneHoverShade } from './SceneHoverShade';
 import { setWheelDensity, wheelScale } from './WheelDensity';
-import { canGrowWindow, lensWidth, needsLens, openLens, withinLens, type SceneLens } from './SceneLens';
+import { canGrowWindow, fitTitle, lensWidth, needsLens, openLens, withinLens, type SceneLens } from './SceneLens';
 import { beatStagePaths, type RingItem } from './beatStage';
 import { getOuterRingIndex, setDisplayedCenter } from './dragGeometry';
 import { sceneGroupFor, wheelIndex } from '../../renderer/dom/SceneDOMIndex';
@@ -82,7 +82,7 @@ export class SceneInteractionManager {
     private selectionApplied = false;
 
     private readonly stretches = new Map<string, RingStretch>();
-    private readonly lenses = new Map<RingStretch, SceneLens & { width: number }>();
+    private readonly lenses = new Map<RingStretch, SceneLens>();
     private readonly lensAttributes = new Map<Element, Map<string, string | null>>();
     private lensTimer: number | null = null;
     private pointer: { x: number; y: number } | null = null;
@@ -314,9 +314,9 @@ export class SceneInteractionManager {
         if (!lights) return;
 
         // Trace the final geometry even when the title already fits.
-        if (inLens) {
+        if (inLens && group.querySelector('.rt-scene-title')) {
             this.openLensAt(group);
-            this.scheduleLens(group);
+            if (this.lenses.size) this.scheduleLens(group);
         } else if (this.isExpansionOn()) {
             const sceneTitle = group.querySelector('.rt-scene-title');
             if (sceneTitle) {
@@ -775,7 +775,8 @@ export class SceneInteractionManager {
         const section = chronological ? '[data-item-type="Scene"]' : `[data-act="${act}"]`;
         const groups = Array.from(this.svg.querySelectorAll(`.rt-scene-group${section}[data-ring="${ring}"]`))
             .filter(member => member.querySelector('.rt-scene-path'));
-        if (chronological) groups.sort((a, b) =>
+        // Beats are painted before scenes, so DOM order is not angular order.
+        groups.sort((a, b) =>
             this.getAngleAttr(a, 'data-start-angle-raw', 'data-start-angle') -
             this.getAngleAttr(b, 'data-start-angle-raw', 'data-start-angle'));
         const stretch = this.describeStretch(groups);
@@ -808,6 +809,9 @@ export class SceneInteractionManager {
         if (!stretch || !lens) return false;
         const slice = lens.slices.find(s => stretch.groups[s.index] === group);
         if (!slice) return lens.trail.some(s => stretch.groups[s.index] === group);
+        // A wide time interval can be a displaced neighbor, never the new
+        // focus. Restore the scale and hit-test at the resting pointer.
+        if (!canGrowWindow(stretch.items[slice.index]) && this.view.currentMode === 'chronologue') return true;
         // Avoid reading the SVG transform for motion wholly inside the original five.
         if (slice.startAngle >= lens.bounds.startAngle && slice.endAngle <= lens.bounds.endAngle) return false;
         return !withinLens(lens, this.pointerAngle(stretch.items, slice.index));
@@ -858,7 +862,10 @@ export class SceneInteractionManager {
     private openLensAt(group: Element): void {
         this.clearPointerAnchor();
         const active = this.ringStretch(group);
-        if (!active) return;
+        if (!active || !this.canMagnify(group, active)) {
+            this.closeLens();
+            return;
+        }
         const targets = new Map<RingStretch, Element>([[active, group]]);
         const path = group.getAttribute('data-path');
         if (path && this.linksSceneRings()) {
@@ -895,11 +902,10 @@ export class SceneInteractionManager {
 
     private canMagnify(group: Element, stretch: RingStretch): boolean {
         if (!this.linksSceneRings() || group.getAttribute('data-aligned') === 'true') return false;
-        // Wide scenes and sparse, sequence-aligned rings have room to grow in
-        // place. Moving those would make the neighboring titles smaller.
+        // Time scale gaps must never be redistributed as ordinary scenes.
         const index = stretch.groups.indexOf(group);
         if (index < 0 || stretch.items.length < 2) return false;
-        return canGrowWindow(stretch.items[index]);
+        return this.view.currentMode !== 'chronologue' || canGrowWindow(stretch.items[index]);
     }
 
     private drawLens(stretch: RingStretch, group: Element, driven: boolean): void {
@@ -909,14 +915,19 @@ export class SceneInteractionManager {
         const { innerRadius, outerRadius } = items[index];
         const inset = Number(group.getAttribute('data-title-inset') ?? SCENE_TITLE_INSET);
         const radius = Math.max(innerRadius, outerRadius - inset);
-        // Keep a stable scale for short titles and enough room for a nearby
-        // three- or four-digit number. A longer focus title can grow further.
         const previous = this.lenses.get(stretch);
-        const required = calculateTargetSize(Math.max(150, 72 / this.scale, this.measureTitle(group) ?? 0), radius);
-        const width = lensWidth(items[index], required, previous?.width);
         const at = driven ? this.pointerAngle(items, index) : undefined;
-        const next = openLens(items, index, at, width, driven ? previous : undefined);
-        this.lenses.set(stretch, { ...next, width });
+        const item = items[index];
+        const text = this.measureTitle(group) ?? 0;
+        const arc = (item.endAngle - item.startAngle) * radius;
+        // Linked copies can have very different room. Only a crowded section
+        // needs the five-slot minimum. Never inherit another title’s width.
+        const dense = canGrowWindow(item) && (stretch.crowded || group.hasAttribute('data-ert-detail'));
+        const next = dense
+            ? openLens(items, index, at, lensWidth(item, calculateTargetSize(Math.max(150, 72 / this.scale, text), radius)),
+                driven ? previous : undefined)
+            : fitTitle(items, index, needsExpansion(text, arc) ? calculateTargetSize(text, radius) : 0, at);
+        this.lenses.set(stretch, next);
 
         // Only touch members that change roles. In particular, most of
         // the covered wedges stay hidden as the window walks the ring.
@@ -936,7 +947,16 @@ export class SceneInteractionManager {
                 if (previous?.covered.has(i)) this.restoreLensMember(member);
                 this.prepareLensMember(member, !!slice, focus.has(i));
             }
-            if (slice) this.placeSlice(member, slice.startAngle, slice.endAngle);
+            if (!slice) return;
+            // Keep the path itself current for hit testing, the companion
+            // editor outline, hover shade and the drag indicator.
+            this.placeSlice(member, slice.startAngle, slice.endAngle);
+            if (!dense && !items[i].isScene) {
+                const degrees = (slice.startAngle - items[i].startAngle) * 180 / Math.PI;
+                // Shift can replace or reposition a separator while magnified.
+                // Rotate its container so label layout owns the child transforms.
+                this.setForLens(member.querySelector('.ert-beat-label'), 'transform', `rotate(${degrees})`);
+            }
         });
         const first = next.slices[0];
         if (this.shade && first) {
@@ -1042,7 +1062,8 @@ export class SceneInteractionManager {
             square.classList.remove('ert-number-in-lens');
         }
         for (const el of [member, square, this.foregroundTitle(member), this.sceneMark(member), member.querySelector('.rt-scene-path'),
-            member.querySelector('path[id^="textPath-"]'), member.querySelector('.rt-scene-title')]) {
+            member.querySelector('path[id^="textPath-"]'), member.querySelector('.rt-scene-title'),
+            member.querySelector('.ert-beat-label')]) {
             if (!el) continue;
             this.lensAttributes.get(el)?.forEach((value, name) => {
                 if (value === null) el.removeAttribute(name);
@@ -1096,9 +1117,9 @@ export class SceneInteractionManager {
     }
 
     private showHoverOutline(group: Element): void {
+        this.removeHoverOutline();
         if (!tracesHoveredScene(this.view.currentMode) || group.getAttribute('data-item-type') !== 'Scene') return;
         this.shade?.draw(group, this.view.sceneDetails.pinned?.path, this.anchoredPaths);
-        this.removeHoverOutline();
         const groups = this.prepareOutline();
         if (!groups) return;
         const doc = this.svg.ownerDocument.win;

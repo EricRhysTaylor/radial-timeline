@@ -115,7 +115,7 @@ export function renderCastReview(parent: HTMLElement, members: CastMember[], rev
     const ordered = [...names.filter(person => suggestions.get(person)?.length),
         ...names.filter(person => !suggestions.get(person)?.length)];
     const counts = new Map<string, number>();
-    for (const person of names) counts.set(person.name, (counts.get(person.name) ?? 0) + 1);
+    for (const person of names) counts.set(person.name, (counts.get(person.name) ?? 0) + 1); // SAFE: first occurrence starts at zero.
     const label = (person: CastMember) => counts.get(person.name) !== 1
         ? person.bio?.path ?? person.key : person.name;
     const select = picker(panel, t('ui.castReview.character'));
@@ -128,7 +128,7 @@ export function renderCastReview(parent: HTMLElement, members: CastMember[], rev
         body.empty();
         const source = ordered[select.selectedIndex];
         if (!source) return;
-        const matches = suggestions.get(source) ?? [];
+        const matches = suggestions.get(source) ?? []; // SAFE: leave every candidate unranked without a suggestion.
         const targets = review ? review.cast.targets(source) : names.filter(person => person !== source);
         targets.sort((a, b) => Number(matches.includes(b)) - Number(matches.includes(a)) || a.name.localeCompare(b.name));
         if (matches.length && (review || matches.length > 1)) body.createDiv({ cls: 'ert-section-desc', text: t('ui.castReview.possible', {

@@ -144,8 +144,12 @@ export class ImportCast {
         // The first character carries POV. Keep that order and count each target
         // only once even when two names for the same person appear together.
         const seen = new Set<string>();
-        const characters = [...new Set(scene.characters.map(name =>
-            row.get(name.toLowerCase())?.choice?.target.name ?? name))];
+        const names = new Map<string, string>();
+        for (const name of scene.characters) {
+            const resolved = row.get(name.toLowerCase())?.choice?.target.name ?? name; // SAFE: preserve untouched names.
+            if (!names.has(resolved.toLowerCase())) names.set(resolved.toLowerCase(), resolved);
+        }
+        const characters = [...names.values()];
         const links: string[] = [];
         for (const link of original) {
             const target = /^\[\[([^\]|]+)(?:\|[^\]]+)?\]\]$/.exec(link)?.[1];

@@ -1015,6 +1015,7 @@ export class OnboardingService {
     if (entities.length === 0) return 0;
     const vault = this.plugin.app.vault;
     const ensuredFolders = new Set<string>();
+    const occupied = new Set(vault.getMarkdownFiles().map(note => note.path.toLowerCase()));
     let created = 0;
     for (const entity of entities) {
       const noteName = sanitizeFileName(entity.name);
@@ -1031,7 +1032,7 @@ export class OnboardingService {
         ensuredFolders.add(entityFolder);
       }
       const path = normalizePath(`${entityFolder}/${noteName}.md`);
-      if (vault.getAbstractFileByPath(path)) continue;
+      if (occupied.has(path.toLowerCase()) || vault.getAbstractFileByPath(path)) continue;
       try {
         const file = await vault.create(
           path,
@@ -1042,10 +1043,12 @@ export class OnboardingService {
             role: entity.role,
           })
         );
+        occupied.add(path.toLowerCase());
         // A pre-existing sibling bio can belong to another book. Never
         // register its filename as an alias for the newly imported character.
         const aliases = entity.kind === 'character' ? entity.aliases?.filter(name =>
-          !vault.getAbstractFileByPath(normalizePath(entityFolder + '/' + name + '.md'))
+          !occupied.has(normalizePath(entityFolder + '/' + name + '.md').toLowerCase())
+          && !vault.getAbstractFileByPath(normalizePath(entityFolder + '/' + name + '.md'))
         ) : undefined;
         if ((entity.summary || aliases?.length) && file instanceof TFile) {
           await this.plugin.app.fileManager.processFrontMatter(file, (frontmatter) => {

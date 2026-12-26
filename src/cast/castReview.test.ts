@@ -16,6 +16,15 @@ function scene(...characters: string[]): SceneProposal {
 }
 
 describe('Cast review', () => {
+    it('counts an alias and a differently cased target as one person', () => {
+        const draft = scene('Darcy', 'mr. darcy');
+        const cast = new ImportCast([scene('Mr. Darcy'), draft]);
+        const [target, source] = cast.members;
+        expect(cast.chooseAll(source, { mode: 'alias', target })).toBe(true);
+        expect(cast.resolve(draft).characters).toEqual(['Mr. Darcy']);
+        expect(cast.resolve(draft).frontmatter?.Character).toEqual(['[[Mr. Darcy|Darcy]]']);
+    });
+
     it('suggests only exact title differences and never decides between family members', () => {
         const draft = scene('Darcy', 'Mr. Darcy', 'Miss Darcy', 'Georgiana Darcy', 'Darcey');
         const cast = new ImportCast([draft]);
@@ -103,6 +112,7 @@ describe('Cast review', () => {
         const service = new OnboardingService({
             app: {
                 vault: {
+                    getMarkdownFiles: () => [{ path: 'Character/Darcy.md' }],
                     getAbstractFileByPath: (path: string) => path === 'Character/Darcy.md' ? {} : undefined,
                     createFolder: async () => {},
                     create: async (path: string) => {
@@ -161,12 +171,12 @@ describe('Cast review', () => {
 describe('Cast audit', () => {
     it('reads only the selected book, resolves labels relative to each scene and previews both notes without writing', () => {
         const settings = {
-            books: [{ id: 'one', sourceFolder: 'Book', title: 'First' }, { id: 'two', sourceFolder: 'Book/Other', title: 'Second' }],
+            books: [{ id: 'one', sourceFolder: 'Book/', title: 'First' }, { id: 'two', sourceFolder: 'Book/Other', title: 'Second' }],
             activeBookId: 'one', enableCustomMetadataMapping: true, frontmatterMappings: { Kind: 'Class' }
         } as unknown as RadialTimelineSettings; // SAFE: fixture only needs the book and mapping settings
         const notes: Record<string, unknown> = {
             'Book/1.md': { Kind: 'Scene', Character: ['[[Darcy|D]]', '[[People/Darcy]]'] },
-            'Book/2.md': { Kind: 'Scene', Character: '[[Darcy|D]]' },
+            'Book/2.md': { Kind: 'Scene', Character: '[[Darcy#Early life|D]]' },
             'Book/Other/3.md': { Kind: 'Scene', Character: '[[Outside]]' },
             'Book/4.md': { Kind: 'Beat', Character: '[[Skipped]]' },
             'People/Darcy.md': { Class: 'Character', aliases: ['D'], Book: 'First' },
@@ -177,7 +187,7 @@ describe('Cast audit', () => {
             vault: { getMarkdownFiles: () => Object.keys(notes).map(path => ({ path })) },
             metadataCache: {
                 getFileCache: ({ path }: { path: string }) => ({ frontmatter: notes[path] }),
-                getFirstLinkpathDest: (_name: string, path: string) => ({
+                getFirstLinkpathDest: (name: string, path: string) => name.includes('#') ? null : ({
                     basename: 'Darcy', path: path === 'Book/1.md' ? 'People/Darcy.md' : 'Elsewhere/Darcy.md'
                 })
             }
@@ -187,7 +197,9 @@ describe('Cast audit', () => {
         const [source, target] = audit.members;
         expect(source.bio).toMatchObject({ aliases: ['D'], book: 'First', character: true });
         expect(source.appearances).toHaveLength(2);
+        expect(source.appearances[0].title).toBe('1.md');
         expect(target.bio?.book).toBe('Second');
+        expect(target.appearances[0]).toMatchObject({ original: '[[Darcy#Early life|D]]', display: 'D' });
         expect(castLink(source.appearances[0], { mode: 'alias', target })).toBe('[[Elsewhere/Darcy|D]]');
         expect(castLink(source.appearances[0], { mode: 'merge', target })).toBe('[[Elsewhere/Darcy]]');
         expect(JSON.stringify(notes)).toBe(original);

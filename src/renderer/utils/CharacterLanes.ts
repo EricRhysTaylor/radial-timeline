@@ -81,7 +81,7 @@ export function collectCharacterLaneEntries(
 export function readSceneCharacters(
     scene: Pick<TimelineItem, 'Character' | 'pov' | 'bookId' | 'rawFrontmatter'>,
     settings: Pick<RadialTimelineSettings, 'books' | 'activeBookId'>,
-    resolve: (target: string) => string = target => target.split('/').pop()?.replace(/\.md$/i, '') || target
+    resolve: (target: string, linked: boolean) => string = (target, linked) => linked ? target.slice(target.lastIndexOf('/') + 1).replace(/\.md$/i, '') : target
 ): SceneCharacters {
     // The label can vary by scene. Trust the saved target only when its
     // display still matches this entry at the same position.
@@ -90,10 +90,10 @@ export function readSceneCharacters(
     const names = (scene.Character ?? []).map((name, index) => {
         const saved = links[index];
         const match = typeof saved === 'string' ? /^\[\[([^\]|]+)(?:\|([^\]]+))?\]\]$/.exec(saved.trim()) : null;
-        if (!match) return saved === name && name.trim() ? resolve(name.trim()) : name.trim();
+        if (!match) return saved === name && name.trim() ? resolve(name.trim(), false) : name.trim();
         if ((match[2] || match[1]).trim() !== name.trim()) return name.trim();
         const target = match[1].split('#')[0].trim();
-        return target ? resolve(target) : name.trim();
+        return target ? resolve(target, true) : name.trim();
     });
     const present = [...new Set(names.filter(name => name.length > 0))];
     const pov = new Set<string>();
@@ -114,10 +114,16 @@ export function characterLaneCast(
     const people = new Map<TimelineItem, SceneCharacters>();
     const paths = new Map<string, string>();
     const ambiguous = new Set<string>();
-    const label = (path: string) => path.split('/').pop() || path;
+    const notePaths = new Set<string>();
+    const label = (path: string) => notePaths.has(path) ? path.slice(path.lastIndexOf('/') + 1) : path;
     for (const scene of scenes) {
-        const cast = readSceneCharacters(scene, settings, target =>
-            (resolve(target, scene.path || '') || target).replace(/\.md$/i, ''));
+        const cast = readSceneCharacters(scene, settings, (target, linked) => {
+            const resolved = resolve(target, scene.path || ''); // SAFE: a draft has no source directory yet.
+            if (!linked && !resolved) return target;
+            const path = (resolved || target).replace(/\.md$/i, '');
+            notePaths.add(path);
+            return path;
+        });
         people.set(scene, cast);
         for (const path of cast.present) {
             const name = label(path);

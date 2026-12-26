@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { FakeElement } from '../../../tests/mocks/fakeDom';
+import { FakeElement } from '../../tests/mocks/fakeDom';
 import { ImportCast } from './castReview';
 import { renderCastReview } from '../modals/CastAuditModal';
 

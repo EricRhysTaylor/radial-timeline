@@ -215,7 +215,7 @@ export function deterministicExtraction(source: {
     synopsis: (source.knownSynopsis ?? source.knownMetadata['Synopsis'] ?? '').trim(), // SAFE: a scene the source gave no synopsis keeps an empty one for the author
     subplot: splitList(source.knownMetadata['Subplot']).map(sanitizeName),
     // Keep a carried wikilink intact even if the name contains a comma.
-    character: splitCharacters(source.knownMetadata['Character'] ?? ''),
+    character: splitCharacters(source.knownMetadata['Character'] ?? ''), // SAFE: an unmapped column has no carried names.
     place: splitList(source.knownMetadata['Place']),
     when: null, // a mapped When arrives via carriedMetadata gap-fill
     duration: null,

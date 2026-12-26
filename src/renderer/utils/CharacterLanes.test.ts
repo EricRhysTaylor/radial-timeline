@@ -39,6 +39,15 @@ describe('readSceneCharacters', () => {
         expect(chooseLaneCharacters([...split.values()])).toEqual(['Characters/Darcy', 'Other/Darcy']);
     });
 
+    it('keeps an unresolved slash in a plain name separate from a linked surname', () => {
+        const plain = { Character: ['Jekyll/Hyde'], rawFrontmatter: { Character: 'Jekyll/Hyde' } } as TimelineItem;
+        const linked = { Character: ['Hyde'], rawFrontmatter: { Character: '[[People/Hyde#Story|Hyde]]' } } as TimelineItem;
+        expect(readSceneCharacters(plain, narratedBy()).present).toEqual(['Jekyll/Hyde']);
+        const cast = characterLaneCast([plain, linked], narratedBy(), () => undefined);
+        expect(cast.get(plain)!.present).toEqual(['Jekyll/Hyde']);
+        expect(cast.get(linked)!.present).toEqual(['Hyde']);
+    });
+
     it('tracks one lane for a saved alias and its target without trusting stale labels', () => {
         const read = readSceneCharacters({
             Character: ['Lizzy', 'Elizabeth', 'Jane'],

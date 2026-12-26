@@ -1,4 +1,4 @@
-import type { App, TFile } from 'obsidian';
+import { normalizePath, type App, type TFile } from 'obsidian';
 import type { RadialTimelineSettings } from '../types';
 import { getActiveBook, getBookIdForPath } from '../utils/books';
 import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
@@ -16,8 +16,9 @@ export function auditCast(app: App, settings: RadialTimelineSettings) {
     if (!book?.sourceFolder) return null;
     const members = new Map<string, CastMember>();
     const mappings = getActiveFrontmatterMappings(settings);
-    const bioFolder = entityFolderFor(book.sourceFolder, 'character');
-    const fields = (file: TFile) => normalizeFrontmatterKeys(app.metadataCache.getFileCache(file)?.frontmatter ?? {}, mappings);
+    const folder = normalizePath(book.sourceFolder);
+    const bioFolder = entityFolderFor(folder, 'character');
+    const fields = (file: TFile) => normalizeFrontmatterKeys(app.metadataCache.getFileCache(file)?.frontmatter ?? {}, mappings); // SAFE: a file without metadata supplies no cast fields.
     const files = app.vault.getMarkdownFiles()
         .filter(file => getBookIdForPath(settings.books, file.path) === book.id)
         .sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }));
@@ -28,14 +29,14 @@ export function auditCast(app: App, settings: RadialTimelineSettings) {
         const links = strings(fm.Character);
         scene++;
         for (const original of links) {
-            const link = /^\[\[([^\]|#]+)(?:\|([^\]]+))?\]\]$/.exec(original.trim());
+            const link = /^\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]$/.exec(original.trim());
             if (!link && /[[\]|]/.test(original)) continue;
             const path = (link?.[1] ?? original).trim();
             // Resolve links from their own scene. Identical labels in different
             // folders can belong to entirely different people.
             if (!path) continue;
             const note = link ? app.metadataCache.getFirstLinkpathDest(path, file.path)
-                : app.vault.getFileByPath(bioFolder + '/' + path + '.md');
+                : app.vault.getFileByPath(normalizePath(bioFolder + '/' + path + '.md'));
             const target = note ? note.path.replace(/\.md$/i, '') : path;
             const key = note ? note.path : (link ? 'link:' : 'text:') + path;
             let person = members.get(key);
@@ -51,7 +52,7 @@ export function auditCast(app: App, settings: RadialTimelineSettings) {
                 }
                 members.set(key, person);
             }
-            person.appearances.push({ scene, title: file.path.slice(book.sourceFolder.length + 1),
+            person.appearances.push({ scene, title: file.path.slice(folder.length + 1),
                 original, display: link?.[2]?.trim() || person.name });
         }
     }

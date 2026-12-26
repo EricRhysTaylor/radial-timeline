@@ -119,3 +119,5 @@ Radial Timeline keeps the original marker records. If an update stops partway th
 If two devices created copies of the same marker while offline, let sync finish on both devices. In Book Designer, select **Choose a copy** on one device. Choose **Keep edited copy** if one version changed. If both changed, open each title to read the full note and choose **Keep this copy** below your preferred version. The other version moves to `Radial Timeline/Book Designer/Recovered copies`. You can copy passages from there into your book. Let the repair sync before continuing on another device.
 
 If you deleted a finished marker note, restore it from your backup. Radial Timeline won’t recreate a note you’ve already developed, moved or removed.
+
+If you rename or move a custom marker folder, select it again before adding another marker.

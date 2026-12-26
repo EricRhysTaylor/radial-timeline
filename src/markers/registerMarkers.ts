@@ -51,6 +51,7 @@ export function registerMarkers(plugin: RadialTimelinePlugin): MarkerStore {
         }
         try {
             const original = resolveCapture(plugin, file);
+            captureDestination(plugin, original.bookId);
             const anchor: PassageAnchor | undefined = editor && useSelection ? selectedPassage(editor) : undefined;
             const cm = editor ? findEditorView(plugin, editor) : null;
             const save = (note: string) => {

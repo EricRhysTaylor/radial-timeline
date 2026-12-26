@@ -78,7 +78,7 @@ To send your notes to an editor who works in Word:
 
 Tags, references and unchecked notes stay out of the copy. Creating it needs desktop Obsidian and Pandoc; see [Publishing](Publishing).
 
-Ask your editor to reply to each comment in Word and keep the scene headings. When the file comes back, choose **Get feedback → Import replies**. Editorialist shows each reply before it's added to its scene.
+Ask your editor to reply to each comment in Word and keep the scene headings. When the file comes back, choose **Get feedback → Import replies**. Editorialist shows each reply before it's added to its scene. Writing Studio also saves linked Word replies and your responses in the book’s review file. This includes drafts as you type in Editorialist.
 
 ### Ask an AI editor
 

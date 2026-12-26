@@ -588,10 +588,14 @@ describe('AI settings Instrument Panel', () => {
 
     it('keeps the offline model comparisons visible with Local LLM', async () => {
         const view = await mountAiSection('ollama', { enabled: true });
-        await view.settle();
-        const panel = view.container.querySelector('.ert-ai-defaults-fold--tests');
-        expect(panel?.classList.contains('ert-settings-hidden')).toBe(false);
-        expect(panel?.querySelectorAll('.ert-ai-model-tests')).toHaveLength(2);
+        try {
+            await view.settle();
+            const panel = view.container.querySelector('.ert-ai-defaults-fold--tests');
+            expect(panel?.classList.contains('ert-settings-hidden')).toBe(false);
+            expect(panel?.querySelectorAll('.ert-ai-model-tests')).toHaveLength(2);
+        } finally {
+            view.lifecycle.dispose();
+        }
     });
 
     it('asks the author to open Inquiry, naming the book, before the book is measured', async () => {

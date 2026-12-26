@@ -26,6 +26,7 @@ import { DRAG_DROP_ARC_RADIUS } from '../../renderer/layout/LayoutConstants';
 import { t } from '../../i18n';
 import { askAboutAttachedSketches, applyAttachedSketchMove, runSceneMoveWithSketches } from '../../timetable/sketchSceneMove';
 import { listenOnOwnerWindow } from '../../utils/pressListeners';
+import { clearHoverForDrag } from './pressHold';
 import { sameTimetableBeatOrder, timetableBeatDropIndex, timetableBeatKeepsOrder, type TimetableBeatOrder } from '../../timetable/timetablePlacement';
 import { showBeatOrderNotice } from '../../timetable/beatOrderNotice';
 
@@ -732,6 +733,7 @@ export class OuterRingDragController {
         dragInProgress = true;
         lastInteractionTime = Date.now(); // Mark start so click handler knows to skip
         this.svg.classList.add('rt-dragging-outer');
+        clearHoverForDrag(this.svg);
         this.sourceSceneGroup.classList.add('rt-drag-source');
         if (this.originColor) {
             this.sourceSceneGroup.style.setProperty('--rt-drag-stroke-color', this.originColor);

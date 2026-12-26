@@ -94,7 +94,15 @@ Click **⋯** at the top of the sidebar and choose **Export Markdown**. Radial T
 
 ## Where markers are kept
 
-Radial Timeline saves your markers in the `Radial Timeline/Markers` folder of your vault. Your scene's text and properties stay as you wrote them.
+Radial Timeline keeps its marker records in the `Radial Timeline/Markers` folder of your vault. Your scene's text and properties stay as you wrote them.
+
+## Choose a folder for new marker notes
+
+In the **Markers** sidebar, open **⋯ → Configure marker folder**. This opens **Settings → Advanced → Files & logs → Marker folder** for the book shown in the sidebar. Select the path to choose the book folder, the **Markers** subfolder or an existing folder inside that book.
+
+Existing books keep saving notes in the book folder until you choose another destination. Newly set up books start with **Markers**. The plugin creates this subfolder when you save your first marker. Existing notes stay where you put them. The same choice applies in Book Designer.
+
+If you move or rename a custom folder, choose its new location before capturing another marker. Update Radial Timeline on all devices before using custom folders. Older versions may still create a marker note in the book folder.
 
 ## Your markers in Book Designer
 

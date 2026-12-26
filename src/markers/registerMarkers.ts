@@ -1,3 +1,4 @@
+import { captureDestination } from '../markers/markerFolder';
 import { Editor, MarkdownView, Notice, TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
@@ -57,7 +58,7 @@ export function registerMarkers(plugin: RadialTimelinePlugin): MarkerStore {
                 if (bookId !== original.bookId || sourceSceneId !== original.sourceSceneId) throw new Error(t('markers.changed'));
                 const now = new Date().toISOString();
                 void store.capture({
-                    schemaVersion: 1, id: createMarkerId(), bookFolder, sourceSceneId, linkedSceneId: null, note, anchor,
+                    schemaVersion: 1, id: createMarkerId(), ...captureDestination(plugin, bookId), bookFolder, sourceSceneId, linkedSceneId: null, note, anchor,
                     createdAt: now, updatedAt: now,
                 });
             };

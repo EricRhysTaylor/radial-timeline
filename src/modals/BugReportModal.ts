@@ -2,7 +2,7 @@ import { setTooltip, withTooltip } from '../utils/domTooltip';
 /*
  * Radial Timeline Plugin for Obsidian — Bug Report Modal
  * Copyright (c) 2025 Eric Rhys Taylor
- * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
+ * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
  */
 
 import { App, ButtonComponent, Notice, Platform, setIcon } from 'obsidian';

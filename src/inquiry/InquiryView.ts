@@ -4151,7 +4151,9 @@ export class InquiryView extends ItemView {
         this.ccLabelHintIcon = rendered.ccLabelHintIcon;
         this.ccPager = rendered.ccPager;
         this.ccPage = rendered.page;
-        if (pageStep || !this.ccFirstEntryKey) this.ccFirstEntryKey = rendered.visibleEntries[0]?.entryKey;
+        // Only a page the author turned to is held. A tab restored at startup first draws
+        // whichever notes Obsidian has read so far, and those can be from the middle of the book.
+        if (pageStep) this.ccFirstEntryKey = rendered.visibleEntries[0]?.entryKey;
         this.ccClassLabels = rendered.ccClassLabels;
         this.ccSlots = rendered.ccSlots;
         this.ccEntries = classGroups.flatMap(group => group.items);

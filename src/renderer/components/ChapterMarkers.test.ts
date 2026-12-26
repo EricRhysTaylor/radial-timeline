@@ -14,6 +14,21 @@ function badges(count: number, parts: number[] = []) {
 }
 
 describe('chapter badges on a crowded wheel', () => {
+    it.each([72, 1000])('keeps %i chapter and part markers on one arc at all four edges', count => {
+        const { places } = badges(count, [0, Math.PI / 2, Math.PI, 3 * Math.PI / 2]);
+        const radius = Math.hypot(...places[0]);
+        expect(radius).toBeGreaterThan(770);
+        for (const [x, y] of places) {
+            expect(Math.abs(Math.hypot(x, y) - radius)).toBeLessThan(0.01);
+            expect(Math.abs(x) + 17).toBeLessThan(800);
+            expect(Math.abs(y) + 9).toBeLessThan(800);
+        }
+        for (const side of [-1, 1]) {
+            expect(places.filter(([, y]) => y === side * radius)).toHaveLength(1);
+            expect(places.filter(([x]) => x === side * radius)).toHaveLength(1);
+        }
+    });
+
     it('keeps every badge when they have room', () => {
         const { svg, places } = badges(72, [0]);
         expect(places).toHaveLength(72);

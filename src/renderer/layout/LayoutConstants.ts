@@ -176,8 +176,9 @@ export const MONTH_TICK_START = 764;
 /** Where act labels are positioned (px from center) */
 export const ACT_LABEL_RADIUS = 790;
 
-/** Narrative-mode chapter marker badge radius; 791 keeps a 16px badge inside the 800px SVG edge. */
-export const NARRATIVE_CHAPTER_MARKER_RADIUS = 791;
+export const CHAPTER_MARKER_COMBINED_BADGE_WIDTH = 34;
+/** One circle for all upright badges. Reserve half the widest badge and one unit for its edge. */
+export const NARRATIVE_CHAPTER_MARKER_RADIUS = SVG_SIZE / 2 - CHAPTER_MARKER_COMBINED_BADGE_WIDTH / 2 - 1;
 
 // =============================================================================
 // RADII - CHRONOLOGUE ARCS

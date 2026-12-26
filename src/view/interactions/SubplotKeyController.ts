@@ -290,6 +290,8 @@ export function setupSubplotKeyController(
         cancelHide();
         panel.classList.add('is-visible');
         svg.classList.add('ert-show-lane-names');
+        // Shift can expose individual character marks during an existing hover.
+        svg.querySelector('.ert-hover-tracks')?.classList.add('ert-hover-lanes');
         trigger.setAttribute('aria-expanded', 'true');
     };
     const hide = () => {

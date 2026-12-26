@@ -3,6 +3,7 @@ import type { TimelineItem } from '../../types';
 import { STAGES_FOR_GRID, STATUSES_FOR_GRID } from '../../utils/constants';
 import { computeGridData } from '../utils/GridData';
 import { renderCenterGrid } from './Grid';
+import { GRID_CELL_BASE, GRID_CELL_WIDTH_EXTRA, GRID_CELL_GAP_X, GRID_CELL_GAP_Y } from '../layout/LayoutConstants';
 
 const COLORS = {
     Zero: '#8b5cf6',
@@ -21,7 +22,7 @@ function scene(path: string, stage: string, status: string): TimelineItem {
     };
 }
 
-function renderGrid(scenes: TimelineItem[]): string {
+function renderGrid(scenes: TimelineItem[], hours = 0, count?: number): string {
     const data = computeGridData(scenes);
     return renderCenterGrid({
         statusesForGrid: [...STATUSES_FOR_GRID],
@@ -32,14 +33,14 @@ function renderGrid(scenes: TimelineItem[]): string {
         isBookComplete: data.isBookComplete,
         PUBLISH_STAGE_COLORS: COLORS,
         currentYearLabel: '2026',
-        estimatedTotalScenes: data.estimatedTotalScenes,
-        totalRuntimeSeconds: 0,
+        estimatedTotalScenes: count ?? data.estimatedTotalScenes,
+        totalRuntimeSeconds: hours * 3600,
         startXGrid: 0,
         startYGrid: 0,
-        cellWidth: 20,
-        cellHeight: 20,
-        cellGapX: 2,
-        cellGapY: 2,
+        cellWidth: Math.round(GRID_CELL_BASE * 1.5) + GRID_CELL_WIDTH_EXTRA,
+        cellHeight: GRID_CELL_BASE,
+        cellGapX: GRID_CELL_GAP_X,
+        cellGapY: GRID_CELL_GAP_Y,
         headerY: -10,
         stageTooltips: {},
         statusTooltips: {},
@@ -47,6 +48,27 @@ function renderGrid(scenes: TimelineItem[]): string {
 }
 
 describe('renderCenterGrid', () => {
+    it('keeps the footer on one row when the labels fit', () => {
+        const grid = renderGrid([scene('1.md', 'Zero', 'Todo')], 6, 61);
+        expect(grid).toMatch(/<text x="0" y="120" text-anchor="start"[^>]+>6:00:00</);
+        expect(grid).toMatch(/<text x="174" y="120" text-anchor="end"[^>]+>2026\/\/61</);
+    });
+
+    it.each([[100, 1000], [1089, 12345]])('separates %i hours from the %i scene count', (hours, count) => {
+        const grid = renderGrid([scene('1.md', 'Zero', 'Todo')], hours, count);
+        expect(grid).toContain('<text x="87" y="120" text-anchor="middle"');
+        expect(grid).toContain(`>${hours}:00:00</text>`);
+        expect(grid).toContain(`<text x="87" y="148" text-anchor="middle" dominant-baseline="alphabetic" class="center-key-text">2026//${count}</text>`);
+    });
+
+    it('keeps the estimator hit area on the runtime row of a crowded footer', () => {
+        const grid = renderGrid([scene('1.md', 'Zero', 'Todo')], 0, 1000);
+        expect(grid).toContain('rt-runtime-missing');
+        expect(grid).toContain('<rect x="0" y="100" width="174" height="26"');
+        expect(grid).toContain('>Runtime</text>');
+        expect(grid).toContain('y="148" text-anchor="middle"');
+    });
+
     it('offers the Runtime Estimator when the book has no runtimes, instead of "No Data"', () => {
         const svg = renderGrid([scene('1.md', 'Zero', 'Todo')]);
         expect(svg).toContain('rt-runtime-missing');

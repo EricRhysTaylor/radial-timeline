@@ -29,7 +29,7 @@
 /* Runtime keeps the resting tracks. Otherwise a scene spotlight from another
    view follows the pale slices in base.css. Local hover follows scenes.css. */
 .radial-timeline-svg:is(.scene-hover, .ert-scene-spotlight):not([data-runtime-view="true"]) .ert-character-lane-track,
-.ert-hover-lanes .ert-character-lane-track {
+.ert-hover-tracks .ert-character-lane-track {
   stroke-opacity: 1;
 }
 
@@ -46,7 +46,7 @@
 }
 
 .radial-timeline-svg.scene-hover:not([data-runtime-view="true"]) .ert-character-lane-hover-backdrop,
-.ert-hover-lanes .ert-character-lane-hover-backdrop {
+.ert-hover-tracks .ert-character-lane-hover-backdrop {
   stroke: var(--background-secondary);
 }
 

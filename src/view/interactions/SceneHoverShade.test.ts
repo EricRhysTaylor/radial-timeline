@@ -22,7 +22,7 @@ function node(attrs: Record<string, string> = {}) {
     };
 }
 
-function wheel(mode = 'chronologue', density = 'overview', gaps = false) {
+function wheel(mode = 'chronologue', density = 'overview', gaps = false, simplified = false) {
     const root = node(), key = node();
     const rail = node(), label = node(), lanes = node();
     const layers: ReturnType<typeof node>[] = [];
@@ -45,8 +45,13 @@ function wheel(mode = 'chronologue', density = 'overview', gaps = false) {
         parentElement: { querySelector: (selector: string) => selector.includes('ert-timeline-subplot-key') ? key : null },
         ...node({ 'data-mode': mode, 'data-ert-density': density }),
         ownerDocument: { win: { createSvg: (_tag: string, options: { attr: Record<string, string> }) => node(options.attr) } },
-        querySelector: (sel: string) => sel === '.ert-character-lanes' ? lanes : sel === '#timeline-root' ? root : (sel.includes('ert-reference-markers') || sel.includes('subplot-labels-fixed')) ? markers :
-            sel.includes('rt-void-cell') && gaps ? node() : null,
+        querySelector: (sel: string) => {
+            if (sel === '.ert-character-lanes') return lanes;
+            if (sel === '.ert-character-lane-mark:not(.ert-lane-detail)') return simplified ? null : node();
+            if (sel === '#timeline-root') return root;
+            if (sel.includes('ert-reference-markers') || sel.includes('subplot-labels-fixed')) return markers;
+            return sel.includes('rt-void-cell') && gaps ? node() : null;
+        },
         querySelectorAll: (sel: string) => {
             if (sel === '.rt-scene-group[data-path]') return cells.map(c => c.group);
             if (sel.startsWith('.rt-number-square,') || sel.startsWith('.rt-number-square:not')) return cells.map(c => c.square);
@@ -56,7 +61,7 @@ function wheel(mode = 'chronologue', density = 'overview', gaps = false) {
     } as unknown as SVGSVGElement; // SAFE: stub of a single mounted wheel
     const shade = SceneHoverShade.create(svg);
     const group = (i: number) => cells[i].group as unknown as Element;
-    return { layers, root, cells, shade, group, rail, label, key, lanes };
+    return { layers, root, cells, shade, group, rail, label, key, lanes, svg };
 }
 
 describe('Dense scene hover shading', () => {
@@ -69,6 +74,30 @@ describe('Dense scene hover shading', () => {
         }, title], ['stroke', 'stroke-width']).won;
         expect(paint().stroke).toBe('var(--rt-color-working)');
         expect(paint('ert-hover-neighbor')).toEqual({ stroke: 'none', 'stroke-width': '0' });
+    });
+
+    it('shades only the tracks when the marks are already transparent', () => {
+        const { shade, group, lanes, svg } = wheel('narrative', 'overview', false, true);
+        shade!.select(group(0), false);
+        expect(lanes.classList.contains('ert-hover-tracks')).toBe(true);
+        expect(lanes.classList.contains('ert-hover-lanes')).toBe(false);
+        const wheelNodes = [
+            { ...cascadeNode('svg', 'radial-timeline-svg', 'ert-shaded-wheel'), attributes: { 'data-runtime-view': 'false' } },
+            cascadeNode('g', 'ert-character-lanes', 'ert-hover-tracks')
+        ];
+        const mark = cascade([...wheelNodes, cascadeNode('g', 'ert-character-lane'),
+            cascadeNode('path', 'ert-character-lane-mark', 'ert-lane-detail')], ['fill']).won;
+        expect(mark.fill).toBe('transparent');
+        const track = cascade([...wheelNodes, cascadeNode('circle', 'ert-character-lane-track')],
+            ['stroke', 'stroke-opacity']).won;
+        expect(track).toEqual({ stroke: 'var(--background-modifier-border)', 'stroke-opacity': '1' });
+        shade!.clear();
+        expect(lanes.classList.contains('ert-hover-tracks')).toBe(false);
+        svg.classList.add('ert-show-lane-names');
+        shade!.select(group(1), false);
+        expect(lanes.classList.contains('ert-hover-lanes')).toBe(true);
+        shade!.clear();
+        expect(lanes.classList.contains('ert-hover-lanes')).toBe(false);
     });
 
     it('mutes character marks locally and restores their resting style on exit', () => {

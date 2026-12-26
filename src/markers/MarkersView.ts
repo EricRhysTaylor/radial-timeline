@@ -13,6 +13,7 @@ import { SVG_NS } from '../inquiry/minimap/svgUtils';
 import { watchWheelScale } from '../renderer/utils/wheelPixels';
 import { buildMarkerWheel, inBookOrder, markerColor, markerDot, type WheelMarker } from './markerWheel';
 import { createMarkerSketch } from './createMarkerSketch';
+import { privateTask, sameMarker, taskProvider } from './markerTask';
 import { MarkerStore } from './MarkerStore';
 import { formatMarkerExport, locatePassage, ManuscriptMarker, uniqueScene } from './model';
 import { bookNotes, callbackScenes, booksForFile, describeError, findEditorView, MarkerScene, proseBody, selectedPassage } from './sceneContext';
@@ -616,6 +617,38 @@ export class MarkersView extends ItemView {
             button(pending, t('markers.linkAction'), () => pick(false)).addClass('ert-marker-text-action');
         }
         menuButton(title, t('markers.markerActions'), menu => {
+            const provider = taskProvider(this.app);
+            if (source && provider && getActiveBook(this.plugin.settings)?.sourceFolder === marker.bookFolder) {
+                const openTask = async () => {
+                    const link = { markerId: marker.id, bookFolder: marker.bookFolder };
+                    const tasks = provider.markerTasksV1;
+                    const check = () => {
+                        if (taskProvider(this.app) !== provider || !sameMarker(this.store.list(), marker)
+                            || getActiveBook(this.plugin.settings)?.sourceFolder !== marker.bookFolder) {
+                            throw new Error(t('markers.taskChanged'));
+                        }
+                    };
+                    const existing = await tasks.lookup(link);
+                    check();
+                    if (existing) {
+                        if (existing.sceneId !== marker.sourceSceneId) throw new Error(t('markers.taskChanged'));
+                        if (existing.status === 'completed') new Notice(t('markers.taskDone'));
+                        else await provider.openPendingEditsPanel();
+                        return;
+                    }
+                    new MarkerNoteModal(this.app, '', async text => {
+                        check();
+                        const input = privateTask(marker, text);
+                        await tasks.create(input);
+                        const saved = await tasks.lookup(link);
+                        if (saved?.sceneId !== input.sceneId || saved.text !== input.text) throw new Error(t('markers.taskChanged'));
+                        try { await provider.openPendingEditsPanel(); }
+                        catch { new Notice(t('markers.taskSaved')); }
+                    }, t('markers.privateTask'), { label: t('markers.taskPrompt'), submit: t('markers.taskCreate') }).open();
+                };
+                menu.addItem(item => item.setTitle(t('markers.privateTask')).setIcon('list-checks')
+                    .onClick(() => this.perform(openTask())));
+            }
             menu.addItem(item => item.setTitle(t('markers.edit')).setIcon('pencil').onClick(() => {
                 new MarkerNoteModal(this.app, marker.note, note => this.store.update(marker, { note })).open();
             }));

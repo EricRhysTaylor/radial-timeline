@@ -333,7 +333,8 @@ export class ManuscriptOptionsModal extends Modal {
     private outlinePreset: OutlinePreset = 'beat-sheet';
     private outputFormat: ExportFormat = 'markdown';
     // On tablets a saved desktop profile must not turn an export into a vault edit.
-    private updateWordCounts = hasDesktopFeatures();
+    // Closing an unconfigured book saves this desktop preference even on a tablet.
+    private updateWordCounts = true;
     private tabletWordCounts = false;
 
     private get exportWordCounts(): boolean {
@@ -3789,8 +3790,9 @@ export class ManuscriptOptionsModal extends Modal {
      * on platforms without filesystem access (mobile).
      */
     private resolveAbsolutePath(vaultPath: string): string | null {
+        if (!this.desktop) return null;
         const adapter = this.app.vault.adapter; // SAFE: adapter required to compute absolute path for native Finder reveal
-        if (adapter instanceof FileSystemAdapter) {
+        if (typeof FileSystemAdapter === 'function' && adapter instanceof FileSystemAdapter) {
             return nodePath().join(adapter.getBasePath(), normalizePath(vaultPath));
         }
         return null;
@@ -3802,9 +3804,9 @@ export class ManuscriptOptionsModal extends Modal {
      * file explorer on mobile or when electron is unavailable.
      */
     private async revealInSystemFileManager(vaultPath: string, kind: 'file' | 'folder'): Promise<boolean> {
-        const absolute = this.resolveAbsolutePath(vaultPath);
-        if (!absolute) return false;
         try {
+            const absolute = this.resolveAbsolutePath(vaultPath);
+            if (!absolute) return false;
             // electron.shell is available in the desktop renderer process
             const electron = (window as unknown as { require?: (name: string) => { shell?: { showItemInFolder: (p: string) => void; openPath: (p: string) => Promise<string> } } }).require?.('electron');
             const shell = electron?.shell;

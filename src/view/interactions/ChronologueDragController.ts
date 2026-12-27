@@ -278,11 +278,12 @@ export class ChronologueDragController {
 
     private async onPointerUp(evt: PointerEvent): Promise<void> {
         if (this.committing) return;
-        if (this.subplots && Math.hypot(evt.clientX - this.startX, evt.clientY - this.startY) < MOVE_THRESHOLD_PX) {
+        // A refused hold still owns its trailing click, even when released in place.
+        if (this.subplots && !this.refusedPress && Math.hypot(evt.clientX - this.startX, evt.clientY - this.startY) < MOVE_THRESHOLD_PX) {
             this.reset();
             return;
         }
-        if (this.subplots && !this.dragging) this.beginDrag();
+        if (this.subplots && !this.refusedPress && !this.dragging) this.beginDrag();
 
         if (this.holdTimer !== null) {
             window.clearTimeout(this.holdTimer);

@@ -1,3 +1,4 @@
+import { Platform, type App } from 'obsidian';
 import { describe, expect, it, vi } from 'vitest';
 import { ManuscriptOptionsModal } from './ManuscriptOptionsModal';
 import type { RadialTimelineSettings } from '../types';
@@ -111,4 +112,43 @@ it('new tablet presets do not enable desktop writes, updating a preset preserves
     });
     expect(modal.createTemplateSnapshot('new').updateWordCounts).toBe(false);
     expect(modal.createTemplateSnapshot('old', 'id').updateWordCounts).toBe(true);
+});
+
+it('closing a new book on a tablet preserves the desktop word-count default without opting the tablet in', async () => {
+    const { settings, save } = harness();
+    Object.assign(settings, {
+        manuscriptOutputFolder: 'Export', bookPublishingPreferences: [], exportProfiles: [], lastUsedExportProfileId: undefined,
+    });
+    const mobile = Platform.isMobile;
+    try {
+        Object.assign(Platform, { isMobile: true });
+        const modal = new ManuscriptOptionsModal({} as App,
+            { settings, saveSettings: save } as unknown as ConstructorParameters<typeof ManuscriptOptionsModal>[1], vi.fn());
+        Object.assign(modal.contentEl, { empty: vi.fn() });
+        modal['refreshExportProfileState']();
+        await modal['restoreLastUsedTemplate']();
+        expect(modal['exportWordCounts']).toBe(false);
+        modal.onClose();
+        expect(save).toHaveBeenCalledOnce();
+        expect(settings.bookPublishingPreferences?.[0]?.lastUsedExportProfileSnapshot?.updateWordCounts).toBe(true);
+    } finally {
+        Object.assign(Platform, { isMobile: mobile });
+    }
+});
+
+it('opens the export folder inside Obsidian on tablets without asking for a desktop path', async () => {
+    const folder = { path: 'Export' };
+    const reveal = vi.fn(() => true);
+    const modal = Object.assign(Object.create(ManuscriptOptionsModal.prototype), {
+        desktop: false,
+        app: { vault: {
+            get adapter() { throw new Error('unexpected desktop path lookup'); },
+            getAbstractFileByPath: (path: string) => path === folder.path ? folder : null,
+        } },
+        getOutcomeFilePath: () => 'Export/Draft.md',
+        getOutcomeFolderPath: () => folder.path,
+        revealInFileExplorer: reveal,
+    });
+    await modal.openOutcomeFolder();
+    expect(reveal).toHaveBeenCalledExactlyOnceWith(folder);
 });

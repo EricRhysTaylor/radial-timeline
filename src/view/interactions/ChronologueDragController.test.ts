@@ -353,6 +353,20 @@ describe('a Chronologue timeline in a popout window follows each press there', (
         expect((drag as unknown as { refusedPress: boolean }).refusedPress).toBe(false);
     });
 
+    it('suppresses the click after a refused hold in a book with no subplot destinations', () => {
+        vi.advanceTimersByTime(1500);
+        const drag = press((scenes, controller) => {
+            onMars(scenes[0], '2025-12-11 08:00');
+            Object.assign(controller, { canChangePlots: false, subplots: { prepare: vi.fn(), clear: vi.fn() } });
+        });
+        vi.advanceTimersByTime(600);
+        expect(pending.notices).toHaveLength(1);
+        expect(wasRecentlyHandledByChronologueDrag()).toBe(false);
+        popout.dispatchEvent(pointer('pointerup'));
+        expect(wasRecentlyHandledByChronologueDrag()).toBe(true);
+        expect(drag.sourcePath).toBeNull();
+    });
+
     it('a refused press whose release was lost does not refuse the next press', () => {
         const drag = press((_scenes, controller) => Object.assign(controller, { refusedPress: true }));
         vi.spyOn(drag, 'findDropTarget').mockReturnValue(null);

@@ -40,7 +40,7 @@ async function changeScene<T>(before: Fields, mappings: Record<string, string>, 
 }
 
 const purge = (before: Fields, mappings: Record<string, string>) =>
-    changeScene(before, mappings, (plugin, file) => purgeScenesBeats(plugin, {} as never, [{ file } as SceneData])); // SAFE: a purge reads only the scene's file
+    changeScene(before, mappings, (plugin, file) => purgeScenesBeats(plugin, [{ file } as SceneData]));
 
 describe('the recovery copy of a Pulse run', () => {
     it.each<[string, Fields, Record<string, string>]>([
@@ -169,7 +169,7 @@ it.each(['', ' and the original was flagged again', ' and another model ran in t
                 fileManager: { processFrontMatter: async (file: TFile, change: (fm: Fields) => void) => change(notes[file.path]) } },
         } as unknown as RadialTimelinePlugin; // SAFE: only what a purge reads
         readStampsFrom(() => plugin.settings);
-        const { purgedCount } = await purgeScenesBeats(plugin, {} as never, order.map(path => ({ file: { path } } as SceneData))); // SAFE: a purge reads only the scene's file
+        const { purgedCount } = await purgeScenesBeats(plugin, order.map(path => ({ file: { path } } as SceneData)));
         readStampsFrom(() => ({}));
         const flagged = since.includes('flagged');
         expect(purgedCount).toBe(flagged ? 1 : 2);

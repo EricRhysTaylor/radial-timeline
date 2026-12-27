@@ -6,7 +6,7 @@ import { handleDominantSubplotSelection } from '../interactions/DominantSubplotH
 import { SceneInteractionManager } from '../interactions/SceneInteractionManager';
 import { OuterRingDragController, isDragInProgress, isDragInteractionActive, wasRecentlyHandledByDrag } from '../interactions/OuterRingDragController';
 import { openSceneNote } from '../interactions/openSceneNote';
-import { isSubplotDragActive, wasRecentlyHandledBySubplotDrag } from '../interactions/SubplotRingDragController';
+import { type SubplotRingDragController, isSubplotDragActive, wasRecentlyHandledBySubplotDrag } from '../interactions/SubplotRingDragController';
 import { setupSceneContextMenu } from '../interactions/SceneContextMenu';
 import { linkSceneHoverToTimetable } from '../interactions/TimetableLink';
 import { HoverLeave } from '../interactions/hoverLeave';
@@ -228,7 +228,7 @@ export function setupAllScenesDelegatedHover(view: RadialTimelineView, container
     });
 }
 
-export function setupOuterRingDrag(view: RadialTimelineView, svg: SVGSVGElement): void {
+export function setupOuterRingDrag(view: RadialTimelineView, svg: SVGSVGElement, subplots?: SubplotRingDragController): void {
     if (view.plugin.settings.timelineScope === 'saga') return;
 
     const controller = new OuterRingDragController(view, svg, {
@@ -239,6 +239,6 @@ export function setupOuterRingDrag(view: RadialTimelineView, svg: SVGSVGElement)
         enableDebug: view.plugin.settings.enableHoverDebugLogging,
         mode: view.currentMode,
     });
-    controller.attach();
+    controller.attach(subplots);
     view.renderScope.register(registerSceneDrop('narrative', (source, target) => controller.placeFromTimetable(source, target)));
 }

@@ -56,7 +56,7 @@
 }
 
 /* A move takes the destination color. Shift adds a membership and keeps the source color. */
-.radial-timeline-svg.rt-dragging-subplot .rt-scene-group.rt-drag-source .rt-scene-path {
+.radial-timeline-svg.rt-dragging-subplot .rt-scene-group:is(.rt-drag-source, .ert-subplot-source) .rt-scene-path {
   fill: var(--rt-membership-color, var(--interactive-accent));
   fill-opacity: 1;
 }

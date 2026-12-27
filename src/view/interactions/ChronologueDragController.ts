@@ -13,6 +13,7 @@
  * to show — so the only thing written is `When`.
  */
 
+import type { SubplotRingDragController } from './SubplotRingDragController';
 import { sleep } from '../../utils/sleep';
 import { t } from '../../i18n';
 import { Notice, TFile } from 'obsidian';
@@ -132,12 +133,17 @@ export class ChronologueDragController {
         this.label = new DragLabel(svg);
     }
 
-    attach(): void {
+    private subplots?: SubplotRingDragController;
+
+    attach(subplots?: SubplotRingDragController): void {
         this.outerRing = getOuterRingIndex(this.svg);
         const sources = Array.from(
             this.svg.querySelectorAll<SVGGElement>('.rt-scene-group[data-item-type="Scene"]')
         ).filter(group => this.isOnOuterRing(group));
-        if (sources.length < 2) return;
+        if (!sources.length || (sources.length < 2 && !subplots)) return;
+
+        this.subplots = subplots;
+        subplots?.connect(sources, (event, all, source) => this.startDrag(event, all, source));
 
         sources.forEach(group => {
             group.setAttribute('data-draggable', 'true');
@@ -150,6 +156,7 @@ export class ChronologueDragController {
             if (this.holdTimer !== null) window.clearTimeout(this.holdTimer);
             this.holdTimer = null;
             this.stopPressListeners();
+            this.subplots?.clear();
             this.label.hide();
         });
 
@@ -186,7 +193,8 @@ export class ChronologueDragController {
 
     // ── gesture ────────────────────────────────────────────────────────────
 
-    private startDrag(evt: PointerEvent, group: SVGGElement): void {
+    private startDrag(evt: PointerEvent, group: SVGGElement, source = group): void {
+        if (evt.isPrimary === false || this.endPress) return;
         if (evt.button !== 0 || this.subModeActive() || this.committing) return;
 
         const encodedPath = group.getAttribute('data-path');
@@ -195,6 +203,7 @@ export class ChronologueDragController {
 
         this.sourceGroup = group;
         this.sourcePath = path;
+        this.subplots?.prepare(source, path, evt);
         // A refused press whose release never reached this window must not refuse this one.
         this.refusedPress = false;
         this.startX = evt.clientX;
@@ -214,9 +223,10 @@ export class ChronologueDragController {
         // Follow the press on the timeline's own window, a popout's included.
         this.stopPressListeners();
         this.endPress = listenOnOwnerWindow(group, {
-            pointermove: (e) => this.onPointerMove(e),
-            pointerup: (e) => { void this.onPointerUp(e); },
-            pointercancel: () => { if (!this.committing) this.reset(); },
+            pointermove: (e) => { if (e.pointerId === evt.pointerId) this.onPointerMove(e); },
+            pointerup: (e) => { if (e.pointerId === evt.pointerId) void this.onPointerUp(e); },
+            pointercancel: (e) => { if (e.pointerId === evt.pointerId && !this.committing) this.reset(); },
+            keydown: (e) => { if (e.key === 'Escape' && !this.committing) this.reset(); },
         });
     }
 
@@ -228,7 +238,9 @@ export class ChronologueDragController {
     private beginDrag(): void {
         if (this.dragging || this.refusedPress || !this.sourceGroup) return;
         // Refused as the drag starts, not on release. The press stays followed so its release opens no note.
-        if (this.sourcePath && this.refuseUnplaced(this.sourcePath)) {
+        // With subplot destinations an unresolved date only blocks a date
+        // drop. commitDrop checks it before offering any time change.
+        if (!this.subplots && this.sourcePath && this.refuseUnplaced(this.sourcePath)) {
             this.refusedPress = true;
             this.overlays.hideIndicator();
             return;
@@ -246,6 +258,7 @@ export class ChronologueDragController {
 
     private onPointerMove(evt: PointerEvent): void {
         if (this.committing || this.refusedPress || !this.sourceGroup) return;
+        if (this.subModeActive()) { this.reset(); return; }
 
         if (!this.dragging) {
             const dx = evt.clientX - this.startX;
@@ -261,13 +274,23 @@ export class ChronologueDragController {
 
         // A finger that only drifts where it pressed is not over a drop target yet.
         if (isHoldingStill()) return;
-        this.setHighlight(this.findDropTarget(evt));
+        const membership = this.subplots?.preview(evt);
+        this.setHighlight(membership ? null : this.findDropTarget(evt));
+        if (this.subplots) {
+            if (this.currentTarget) this.subplots.showPlacement(evt);
+            return;
+        }
         this.showWhereToDrop(this.isOverInnerRing(evt) ? { x: evt.clientX, y: evt.clientY } : null);
     }
 
     private async onPointerUp(evt: PointerEvent): Promise<void> {
-        // A release while the placement dialog is open never opens another for the pending drop.
         if (this.committing) return;
+        if (this.subplots && Math.hypot(evt.clientX - this.startX, evt.clientY - this.startY) < MOVE_THRESHOLD_PX) {
+            this.reset();
+            return;
+        }
+        if (this.subplots && !this.dragging) this.beginDrag();
+
 
         if (this.holdTimer !== null) {
             window.clearTimeout(this.holdTimer);
@@ -290,6 +313,16 @@ export class ChronologueDragController {
             return;
         }
 
+        if (this.subModeActive()) { this.reset(); return; }
+        if (this.subplots) {
+            if (this.subplots.preview(evt)) {
+                this.setHighlight(null);
+                try { await this.subplots.drop(evt.shiftKey); }
+                finally { this.reset(); }
+                return;
+            }
+            this.setHighlight(this.findDropTarget(evt));
+        }
         const target = this.currentTarget;
         const sourcePath = this.sourcePath;
         if (!target || !sourcePath) {
@@ -312,7 +345,7 @@ export class ChronologueDragController {
     private findDropTarget(evt: PointerEvent): DropTarget | null {
         const fromPoint = this.svg.ownerDocument.elementFromPoint(evt.clientX, evt.clientY);
         const group = fromPoint?.closest<SVGGElement>('.rt-scene-group[data-item-type="Scene"]');
-        if (!group || !this.isOnOuterRing(group)) return null;
+        if (!group || !this.svg.contains(group) || !this.isOnOuterRing(group)) return null;
 
         const encodedPath = group.getAttribute('data-path');
         const path = encodedPath ? decodeURIComponent(encodedPath) : null;
@@ -470,7 +503,7 @@ export class ChronologueDragController {
             this.reset();
             return;
         }
-        // A wheel drag is refused as it starts; a Timetable drop is refused here, before its neighbours are judged.
+        // Timetable and wheel date drops share the same placement safeguards.
         if (this.refuseUnplaced(sourcePath)) {
             this.reset();
             return;
@@ -650,6 +683,7 @@ export class ChronologueDragController {
     }
 
     private reset(): void {
+        this.subplots?.clear();
         if (this.dragging) lastInteractionTime = Date.now();
         this.dragging = false;
         this.refusedPress = false;

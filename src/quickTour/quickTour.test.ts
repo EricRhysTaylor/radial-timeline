@@ -17,7 +17,7 @@ function pane(...hidden: string[]) {
         getBoundingClientRect: () => ({ width: 16, height: 24 }),
         ownerDocument: { defaultView: { getComputedStyle: () => ({ visibility: 'visible', opacity: '1' }) } }
     };
-    return { querySelectorAll: (s: string) => hidden.some(token => s.includes(token)) ? [] : [element], ...element } as unknown as HTMLElement;
+    return { querySelectorAll: (s: string) => s.includes('data-runtime-view') || hidden.some(token => s.includes(token)) ? [] : [element], ...element } as unknown as HTMLElement;
 }
 
 describe('Quick Tour', () => {
@@ -85,7 +85,7 @@ describe('Quick Tour', () => {
         const steps = timelineSteps(root, 'narrative', false, true);
         expect(steps.find(s => s.id === 'rings')?.panel).toBe(rings);
         expect(steps.find(s => s.id === 'keys')?.panel).toBe(legend);
-        expect(steps.find(s => s.id === 'rings')?.body).toContain('subplotDrag');
+        expect(steps.find(s => s.id === 'drag')?.gestures?.map(g => g.label)).toEqual(['orderDrop', 'subplotDrag']);
         const area = enclosingBox({ left: 1021, top: 84, width: 24, height: 24 },
             { left: 990, top: 124, width: 330, height: 760 });
         expect(area).toEqual({ left: 990, top: 84, width: 330, height: 800 });
@@ -95,7 +95,7 @@ describe('Quick Tour', () => {
 
     it('keeps the mode order in sync with the real keyboard mapping and explains separate keys', () => {
         const steps = timelineSteps(pane('welcome'), 'narrative', false, false);
-        expect(steps.map(s => s.id)).toEqual(['modes','scene','rings','keys','search','tools']);
+        expect(steps.map(s => s.id)).toEqual(['modes','scene','rings','keys','drag','search','tools']);
         expect(steps[0].keys?.map(k => k.hint)).toEqual(['progressHint','narrativeHint','chronologueHint','gossamerHint']);
         expect(steps[2].body).toContain('characters');
         expect(steps[2].body).toContain('shift');
@@ -110,6 +110,18 @@ describe('Quick Tour', () => {
         expect(timelineSteps(root, 'narrative', true, true)[0].keys).toBeUndefined();
         expect(timelineSteps(root, 'narrative', false, true)[1].body).toBe('sceneTouch');
         expect(timelineSteps(pane('welcome', 'scene-path'), 'narrative', false, false)[0].id).toBe('empty');
+    });
+
+    it('shows only gestures available in the current mode on tablets and desktop', () => {
+        for (const touch of [true, false]) {
+            const drag = (mode: string, saga = false) => timelineSteps(pane('welcome'), mode, saga, touch)
+                .find(step => step.id === 'drag');
+            expect(drag('narrative')?.gestures?.map(g => g.label)).toEqual(['orderDrop','subplotDrag']);
+            expect(drag('chronologue')?.gestures?.map(g => g.label)).toEqual(['dateDrop','subplotDrag']);
+            expect(drag('progress')?.gestures?.map(g => g.hint)).toEqual(['progressGesture']);
+            expect(drag('gossamer')).toBeUndefined();
+            expect(drag('narrative', true)).toBeUndefined();
+        }
     });
 
     it('guides Inquiry without calling the engine and offers setup on an empty book', () => {

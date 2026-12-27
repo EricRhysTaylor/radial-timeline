@@ -2917,6 +2917,10 @@ export class RadialTimelineView extends ItemView {
                     },
                     { icon: 'mouse-pointer-click', label: t('ui.timeLineView.legendClickScene'), detail: t('ui.timeLineView.legendClickSceneDetail') },
                     { icon: 'mouse', label: t('ui.timeLineView.legendRightClickScene'), detail: t('ui.timeLineView.legendRightClickSceneDetail') },
+                    ...(getTimelineScope(this.plugin.settings) === 'book' ? [{
+                        icon: 'layers', label: t('ui.quickTour.subplotDrag'),
+                        detail: t(mode === 'progress' ? 'ui.quickTour.progressGesture' : 'ui.quickTour.acrossGesture')
+                    }] : []),
                 ],
             },
             {
@@ -2948,6 +2952,9 @@ export class RadialTimelineView extends ItemView {
             sections.push({
                 title: t('ui.timeLineView.legendChronologueOnly'),
                 rows: [
+                    ...(getTimelineScope(this.plugin.settings) === 'book' ? [{
+                        icon: 'clock', label: t('ui.quickTour.dateDrop'), detail: t('ui.quickTour.dateGesture')
+                    }] : []),
                     { icon: 'arrow-left-right', label: t('ui.timeLineView.legendShiftCapsLock'), detail: t('ui.timeLineView.legendShiftCapsLockDetail') },
                     { icon: 'crosshair', label: t('ui.timeLineView.legendClickWhileComparing'), detail: t('ui.timeLineView.legendClickWhileComparingDetail') },
                     { timeReference: 'route', label: t('ui.timeLineView.legendTimeReference'), detail: t('ui.timeLineView.legendTimeReferenceDetail') },
@@ -3133,19 +3140,10 @@ export class RadialTimelineView extends ItemView {
         return wheelIndex(svg).byId.get(sceneId)?.numbers[0]?.closest<SVGGElement>('.number-square-group') ?? null;
     }
 
-    /**
-     * Move a number square. `atBaseSize` draws it at today's size while the
-     * scenes around it are squeezed (hover title expansion): a square grown to
-     * its ring's room (fitNumberSquareScales) would hit its neighbours.
-     */
-    public setNumberSquareGroupPosition(svg: SVGSVGElement, sceneId: string, x: number, y: number, atBaseSize = false): void {
+    /** Expansion moves a badge without changing the size fitted to its ring. */
+    public setNumberSquareGroupPosition(svg: SVGSVGElement, sceneId: string, x: number, y: number): void {
         const group = this.getSquareGroupForSceneId(svg, sceneId);
-        if (group) {
-            // Only translate on the outer group; orientation is handled by inner wrapper
-            const fitted = parseFloat(group.style.getPropertyValue('--rt-number-square-scale')) || 1;
-            const shrink = atBaseSize && fitted > 1 ? ` scale(${Number((1 / fitted).toFixed(4))})` : '';
-            group.setAttribute('transform', `translate(${x}, ${y})${shrink}`);
-        }
+        group?.setAttribute('transform', `translate(${x}, ${y})`);
     }
 
     /**

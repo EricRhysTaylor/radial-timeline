@@ -744,9 +744,8 @@ export class SceneInteractionManager {
         path.setAttribute('d', buildArcPath(innerR, outerR, startAngle, endAngle));
         setDisplayedCenter(group, (startAngle + endAngle) / 2);
         const squareRadius = (innerR + outerR) / 2;
-        // Today's size while the act is squeezed; the reset restores the fitted size.
         this.view.setNumberSquareGroupPosition(this.svg, path.id,
-            squareRadius * Math.cos(startAngle), squareRadius * Math.sin(startAngle), true);
+            squareRadius * Math.cos(startAngle), squareRadius * Math.sin(startAngle));
         wheelIndex(this.svg).byId.get(path.id)?.mark?.setAttribute('transform', sceneMarkTransform((startAngle + endAngle) / 2));
     }
 

@@ -184,6 +184,20 @@ export class QuickTour {
                 row.createEl('strong', { text: label });
                 row.createSpan({ text: hint });
             });
+            step.gestures?.forEach(({ across, label, hint }) => {
+                const row = live.createDiv({ cls: 'ert-tour-gesture' });
+                const diagram = row.createSvg('svg', { attr: { viewBox: '0 0 68 54', 'aria-hidden': 'true' } });
+                for (const y of [8, 26, 44]) {
+                    diagram.createSvg('path', { cls: 'ert-tour-band', attr: { d: 'M4 ' + (y + 4) + ' q30 -8 60 0' } });
+                }
+                diagram.createSvg('circle', { attr: { cx: across ? 34 : 9, cy: across ? 8 : 11, r: 4 } });
+                diagram.createSvg('path', { cls: 'ert-tour-motion', attr: { d: across
+                    ? 'M34 8 V44 M27 37 L34 44 L41 37'
+                    : 'M9 11 Q34 4 59 11 M53 3 L59 11 L50 16' } });
+                const words = row.createDiv();
+                words.createEl('strong', { text: label });
+                words.createDiv({ text: hint });
+            });
             back.disabled = index === 0;
             next.textContent = copy(index === total - 1 ? 'done' : 'next');
             if (back.disabled && doc.activeElement === back) next.focus();
@@ -204,7 +218,7 @@ export class QuickTour {
             index = Math.min(total - 1, Math.max(0, (found < 0 ? index : found) + delta));
             const step = steps[index];
             id = step.id;
-            const key = JSON.stringify([id, index, total, step.body, step.keys]);
+            const key = JSON.stringify([id, index, total, step.body, step.keys, step.gestures]);
             if (signature !== key) { render(step); signature = key; }
             showPanel(step.panel);
             const trigger = intersection(step.target.getBoundingClientRect(), bounds);

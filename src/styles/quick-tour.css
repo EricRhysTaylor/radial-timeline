@@ -113,3 +113,16 @@ dialog.ert-tour::backdrop { background: transparent; }
 .ert-tour-footer button:first-child { margin-right: auto; box-shadow: none; color: var(--text-muted); background: transparent; }
 .ert-tour-footer button:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 2px; }
 .is-mobile .ert-tour-footer button { width: auto; min-height: 44px; }
+
+.ert-tour-gesture {
+    display: grid;
+    grid-template-columns: 60px 1fr;
+    gap: var(--size-4-3);
+    align-items: center;
+    margin-top: var(--size-4-3);
+    font-size: var(--font-ui-small);
+}
+.ert-tour-gesture svg { width: 100%; fill: var(--text-accent); }
+.ert-tour-gesture path { fill: none; stroke-linecap: round; }
+.ert-tour-band { stroke: var(--text-muted); stroke-opacity: 0.25; stroke-width: 13; }
+.ert-tour-motion { stroke: var(--text-accent); stroke-width: 3; stroke-linejoin: round; }

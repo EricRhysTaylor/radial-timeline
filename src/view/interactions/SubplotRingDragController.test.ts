@@ -526,7 +526,43 @@ type OuterInternals = {
     isValidTarget(target: OuterTarget): boolean;
 };
 
-describe('the All Scenes ring reorders and never edits subplots', () => {
+describe('a scene grabbed from All Scenes', () => {
+    it.each(['narrative', 'chronologue'])('offers move and add from one membership in %s', async mode => {
+        await subplotDrag(mode).drag('14 Scene', OUTER, KEEPERS_RING, false);
+        expect(offered[0]?.chosen).toBe(0);
+        expect(offered[0]?.options.map(o => o.title)).toEqual(['Move', 'Add']);
+        expect(memberships[0].change).toEqual({ kind: 'move', from: SHIPWRECK, to: KEEPERS });
+        expect(renumbered).toHaveLength(0);
+    });
+
+    it.each([0, 1, 2])('defaults to Add and permits replacing only the selected membership (%i)', async index => {
+        confirmation.tap = index;
+        const plots = [SHIPWRECK, 'Main Plot'];
+        await subplotDrag('narrative', { ...lighthouseSubplots, [path('14 Scene')]: plots })
+            .drag('14 Scene', OUTER, KEEPERS_RING, false);
+        expect(offered[0]?.chosen).toBe(0);
+        expect(offered[0]?.options.map(o => o.title)).toEqual(['Add', ...plots.map(p => 'Replace ' + p)]);
+        expect(memberships[0].change).toEqual(index ? { kind: 'move', from: plots[index - 1], to: KEEPERS }
+            : { kind: 'add', to: KEEPERS });
+        expect(renumbered).toHaveLength(0);
+    });
+
+    it('does nothing when All Scenes lands on an existing subplot', async () => {
+        await subplotDrag('chronologue', { ...lighthouseSubplots, [path('14 Scene')]: [SHIPWRECK, KEEPERS] })
+            .drag('14 Scene', OUTER, KEEPERS_RING, false);
+        expect(shown).toHaveLength(0);
+        expect(memberships).toHaveLength(0);
+    });
+
+    it('understands implicit Main Plot and Shift without changing book order', async () => {
+        await subplotDrag('narrative').drag('13 Scene', OUTER, KEEPERS_RING, true);
+        expect(offered[0]?.chosen).toBe(1);
+        expect(memberships[0].change).toEqual({ kind: 'add', to: KEEPERS });
+        expect(renumbered).toHaveLength(0);
+    });
+});
+
+describe('only an outer destination may reorder', () => {
     function outer(plugin = makePlugin(lighthouseSubplots)) {
         const { svg, groups } = buildTimeline();
         const controller = new OuterRingDragController({ plugin, renderScope } as never, svg as never, { onRefresh: () => {}, mode: 'narrative' });
@@ -541,7 +577,7 @@ describe('the All Scenes ring reorders and never edits subplots', () => {
         return { internals, groups, grab };
     }
 
-    it('rejects drops on subplot rings', () => {
+    it('excludes subplot destinations from the reorder calculation', () => {
         const { internals, groups, grab } = outer();
         grab('14 Scene');
         const keepersScene = groups.get(`${KEEPERS_RING}:21 Scene`)!;

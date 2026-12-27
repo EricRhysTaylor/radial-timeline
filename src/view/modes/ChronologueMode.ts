@@ -8,7 +8,7 @@ import { setupTimeReferenceInteractions } from '../../chronologue/timeReferences
 import { TFile } from 'obsidian';
 import { setupChronologueShiftController } from '../interactions/ChronologueShiftController';
 import { ChronologueDragController, wasRecentlyHandledByChronologueDrag } from '../interactions/ChronologueDragController';
-import { isSubplotDragActive, wasRecentlyHandledBySubplotDrag } from '../interactions/SubplotRingDragController';
+import { type SubplotRingDragController, isSubplotDragActive, wasRecentlyHandledBySubplotDrag } from '../interactions/SubplotRingDragController';
 import { registerSceneDrop } from '../../timetable/timetableRegistry';
 import { handleDominantSubplotSelection } from '../interactions/DominantSubplotHandler';
 import { SceneInteractionManager } from '../interactions/SceneInteractionManager';
@@ -23,7 +23,7 @@ import type { RadialTimelineView } from '../TimeLineView';
  * Setup Chronologue Mode interactions
  * Handles scene hover/click interactions and integrates with shift mode
  */
-export function setupChronologueMode(view: RadialTimelineView, svg: SVGSVGElement): void {
+export function setupChronologueMode(view: RadialTimelineView, svg: SVGSVGElement, subplots?: SubplotRingDragController): void {
     // Only setup if in Chronologue mode
     if (view.currentMode !== 'chronologue') {
         return;
@@ -34,7 +34,7 @@ export function setupChronologueMode(view: RadialTimelineView, svg: SVGSVGElemen
     setupChronologueShiftController(view, svg, stopHover);
 
     // Drag-to-re-date on the outer ring. Writes only When — never renumbers.
-    setupChronologueDrag(view, svg);
+    setupChronologueDrag(view, svg, subplots);
 
     // Scene click interactions (will delegate to shift mode if active)
     setupSceneClickInteractions(view, svg);
@@ -50,13 +50,13 @@ export function setupChronologueMode(view: RadialTimelineView, svg: SVGSVGElemen
  * Saga scope spans multiple books and has no single chronology to place into,
  * so it is excluded — matching the narrative drag guard.
  */
-function setupChronologueDrag(view: RadialTimelineView, svg: SVGSVGElement): void {
+function setupChronologueDrag(view: RadialTimelineView, svg: SVGSVGElement, subplots?: SubplotRingDragController): void {
     if (view.plugin.settings.timelineScope === 'saga') return;
 
     const controller = new ChronologueDragController(view, svg, {
         onRefresh: () => view.refreshTimeline()
     });
-    controller.attach();
+    controller.attach(subplots);
     view.renderScope.register(registerSceneDrop('chronologue', (source, target) => controller.placeFromTimetable(source, target)));
 }
 

@@ -102,6 +102,7 @@ function harness(): DragHarness {
     } as TimelineItem));
     const controller = Object.assign(Object.create(ChronologueDragController.prototype), {
         view: {
+            chronologueState: { shift: false, alien: false },
             sceneData,
             plugin: { settings: { planetaryProfiles: [MARS_WORLD, ELLAR_WORLD] }, app: { vault: { getAbstractFileByPath: (path: string) => new TFile(path), getFileByPath: (path: string) => new TFile(path) } } },
         },

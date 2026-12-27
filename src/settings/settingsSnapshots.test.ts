@@ -321,10 +321,13 @@ describe('the portable recovery copy', () => {
 
 it('preserves old and damaged settings without offering invalid restores', async () => {
     const { api, files } = fakeFiles();
-    for (const data of [{ sourcePath: 'Before', localApiKey: 'secret' }, { books: [null], sourcePath: 'Before' }]) {
+    for (const data of [{ sourcePath: 'Before', bookTitle: 'First', manuscriptExportTemplates: [{ id: 'saved' }], localApiKey: 'secret' }, { books: [null], sourcePath: 'Before' }]) {
         const path = await takeDailySnapshot(api, data, at('2026-12-13'));
         expect(path).toContain('needs repair');
         expect(files.get(path!)).toContain('Before');
+        if (data.bookTitle) expect(JSON.parse(files.get(path!)!).project).toMatchObject({
+            bookTitle: 'First', manuscriptExportTemplates: [{ id: 'saved' }]
+        });
         expect(files.get(path!)).not.toContain('secret');
         expect(await listSnapshots(api)).toEqual([]);
         await expect(readSnapshot(api, path!)).rejects.toThrow();
@@ -339,4 +342,20 @@ it('recognizes the previous copy after Git converts line endings', async () => {
     await refreshCurrentSettings(api, settings('Next'), JSON.stringify(settings('First')));
     expect(await readSnapshot(api, CURRENT_SETTINGS)).toEqual(settings('Next'));
     expect(await listSnapshots(api)).toEqual([]);
+});
+
+it('bounds and deduplicates damaged daily and sync copies independently', async () => {
+    const { api, files } = fakeFiles();
+    const old = await takeDailySnapshot(api, settings('Good'), at('2026-12-01'));
+    for (let day = 2; day < 14; day++) {
+        const now = at('2026-12-' + String(day).padStart(2, '0'));
+        const bad = { books: [{ id: 'duplicate' }, { id: 'duplicate' }], bookTitle: String(day) };
+        for (const save of [takeDailySnapshot, takeSyncSnapshot]) {
+            const first = await save(api, bad, now);
+            expect(await save(api, bad, now)).toBe(first);
+        }
+    }
+    expect(files.has(old!)).toBe(true);
+    expect(await listSnapshots(api)).toHaveLength(1);
+    expect(files.size).toBe(1 + DAILY_SNAPSHOTS_KEPT + SYNC_SNAPSHOT_DAYS);
 });

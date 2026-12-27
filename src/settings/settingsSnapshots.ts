@@ -181,6 +181,43 @@ export async function listSnapshots(files: SnapshotFiles): Promise<SettingsSnaps
     return snapshots.sort((a, b) => (order(a) < order(b) ? 1 : order(a) > order(b) ? -1 : 0));
 }
 
+// Damaged input is for manual repair only. Use a separate retention budget so
+// repeated launches neither create identical files nor displace a usable copy.
+async function preserveRepairInput(files: SnapshotFiles, path: string, kind: 'daily' | 'before-sync' | 'before-restore' | 'before-replace',
+    data: Record<string, unknown>, now: Date): Promise<string> {
+    const project = snapshotData(data);
+    for (const field of ['sourcePath', 'bookTitle', 'manuscriptExportTemplates', 'lastUsedManuscriptExportTemplateId',
+        'lastUsedPandocLayoutByPreset', 'targetCompletionDate']) {
+        if (data[field] !== undefined) project[field] = data[field];
+    }
+    const text = JSON.stringify({ needsRepair: true, project }, null, 2);
+    const existing: { path: string; day: string; body: string }[] = [];
+    if (kind === 'daily' || kind === 'before-sync') {
+        for (const file of (await files.list(SETTINGS_HISTORY)).files.sort().reverse()) {
+            const original = file.replace(/ \(needs repair\)(?:-\d+)?\.json$/, '.json');
+            const entry = parseSnapshotPath(original);
+            if (file === original || entry?.kind !== kind) continue;
+            const body = await files.read(file);
+            if (!body.startsWith('{\n  "needsRepair": true,\n  "project": {')) continue;
+            existing.push({ path: file, day: entry.day, body });
+        }
+    }
+    const firstKept = snapshotDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (SYNC_SNAPSHOT_DAYS - 1)));
+    const same = existing.find(copy => copy.body === text && (kind !== 'before-sync' || copy.day >= firstKept));
+    if (same) return same.path;
+    const base = path.slice(0, -5) + ' (needs repair)';
+    let target = base + '.json';
+    for (let n = 1; await files.exists(target); n++) target = base + '-' + n + '.json';
+    await files.create(target, text);
+    if (await files.read(target) !== text) throw new Error(t('ui.main.settingsWriteNotConfirmed'));
+    const limit = kind === 'daily' ? DAILY_SNAPSHOTS_KEPT : SYNC_SNAPSHOTS_MAX;
+    for (const [index, copy] of existing.entries()) {
+        if ((index >= limit - 1 || (kind === 'before-sync' && copy.day < firstKept)) &&
+            await files.read(copy.path) === copy.body) await files.trash(copy.path);
+    }
+    return target;
+}
+
 async function writeSnapshot(files: SnapshotFiles, kind: Exclude<SettingsSnapshotKind, 'current'>, data: Record<string, unknown>, now: Date): Promise<string> {
     if (!(await files.exists(SETTINGS_SNAPSHOT_FOLDER))) await files.mkdir(SETTINGS_SNAPSHOT_FOLDER);
     if (!(await files.exists(SETTINGS_HISTORY))) await files.mkdir(SETTINGS_HISTORY);
@@ -201,10 +238,7 @@ async function writeSnapshot(files: SnapshotFiles, kind: Exclude<SettingsSnapsho
         if (kind === 'by-hand') throw error;
         // Preserve pre-books and damaged input before migration or repair. Never
         // offer it to Restore, or let it displace a usable daily copy.
-        const base = path.slice(0, -5) + ' (needs repair)';
-        path = base + '.json';
-        for (let n = 1; await files.exists(path); n++) path = base + '-' + n + '.json';
-        text = JSON.stringify({ needsRepair: true, project: { ...snapshotData(data), sourcePath: data.sourcePath } }, null, 2);
+        return preserveRepairInput(files, path, kind, data, now);
     }
     await files.write(path, text);
     if (await files.read(path) !== text) throw new Error(t('ui.main.settingsWriteNotConfirmed'));

@@ -5,6 +5,7 @@
  */
 
 import { ItemView, Notice, type App, type Command, type Menu, setIcon } from 'obsidian';
+import { noticeFragment } from '../utils/noticeFragment';
 import { setAccessibleLabel } from '../utils/domTooltip';
 import { t } from '../i18n';
 import { intersection, placeCard } from './tourLayout';
@@ -70,7 +71,8 @@ export class QuickTour {
             // A leaf may move to another window. Timer handles belong to their creator.
             const timer = win.setTimeout(() => {
                 this.cancelOffer = undefined;
-                if (this.root.ownerDocument.defaultView === win) this.offer();
+                // Release notes may be open, or the timeline not drawn yet. Try again until the offer is settled.
+                if (this.root.ownerDocument.defaultView !== win || !this.offer()) sync();
             }, 1500);
             this.cancelOffer = () => win.clearTimeout(timer);
         };
@@ -80,11 +82,18 @@ export class QuickTour {
 
     private get seenKey(): string { return 'radial-timeline.quick-tour.' + this.kind; }
 
-    private offer(): void {
+    /** False when something is in the way for now. */
+    private offer(): boolean {
         const app = this.view.app;
-        if (!this.active() || this.busy() || this.stop || this.invitation || app.loadLocalStorage(this.seenKey)
-            || this.root.ownerDocument.querySelector('.modal-container,dialog[open]') || this.readSteps().length < 3) return;
-        const fragment = this.root.ownerDocument.win.createFragment();
+        if (!this.active() || this.stop || this.invitation || app.loadLocalStorage(this.seenKey)) return true;
+        if (this.busy() || this.root.ownerDocument.querySelector('.modal-container,dialog[open]') || this.readSteps().length < 3) return false;
+        this.invite();
+        app.saveLocalStorage(this.seenKey, true);
+        return true;
+    }
+
+    private invite(): void {
+        const fragment = noticeFragment();
         const row = fragment.createDiv({ cls: 'ert-tour-offer' });
         const start = row.createEl('button', { text: copy('start'), cls: ['ert-tour-primary', 'mod-cta'] });
         const dismiss = row.createEl('button', { cls: ['ert-tour-dismiss', 'clickable-icon'] });
@@ -94,7 +103,6 @@ export class QuickTour {
         start.onclick = () => this.start();
         dismiss.onclick = () => this.invitation?.hide();
         this.invitation = new Notice(fragment, 10000);
-        app.saveLocalStorage(this.seenKey, true);
     }
 
     private dismiss(): void {

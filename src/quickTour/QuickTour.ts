@@ -30,8 +30,8 @@ export function tourCommand(app: App, kind: Kind): Command {
 export class QuickTour {
     private stop?: () => void;
     private invitation?: Notice;
-    private timer?: number;
-    private pending?: number;
+    private cancelOffer?: () => void;
+    private cancelStart?: () => void;
     private mounted = false;
 
     constructor(
@@ -42,7 +42,6 @@ export class QuickTour {
     ) {}
 
     private get root(): HTMLElement { return this.view.containerEl; }
-    private get win(): Window { return this.root.ownerDocument.defaultView!; }
     private active(): boolean {
         return this.mounted && this.view.app.workspace.getActiveViewOfType(ItemView) === this.view;
     }
@@ -61,12 +60,19 @@ export class QuickTour {
         if (!this.root?.ownerDocument?.defaultView) return;
         this.mounted = true;
         const sync = () => {
-            if (this.timer !== undefined) this.win.clearTimeout(this.timer);
-            if (!this.active()) {
+            this.cancelOffer?.();
+            this.cancelOffer = undefined;
+            const win = this.root.ownerDocument.defaultView;
+            if (!win || !this.active()) {
                 this.dismiss();
                 return;
             }
-            this.timer = this.win.setTimeout(() => this.offer(), 1500);
+            // A leaf may move to another window. Timer handles belong to their creator.
+            const timer = win.setTimeout(() => {
+                this.cancelOffer = undefined;
+                if (this.root.ownerDocument.defaultView === win) this.offer();
+            }, 1500);
+            this.cancelOffer = () => win.clearTimeout(timer);
         };
         this.view.registerEvent(this.view.app.workspace.on('active-leaf-change', sync));
         sync();
@@ -92,8 +98,8 @@ export class QuickTour {
     }
 
     private dismiss(): void {
-        if (this.pending !== undefined) this.win.cancelAnimationFrame(this.pending);
-        this.pending = undefined;
+        this.cancelStart?.();
+        this.cancelStart = undefined;
         this.invitation?.hide();
         this.invitation = undefined;
         this.stop?.();
@@ -102,7 +108,8 @@ export class QuickTour {
     close(): void {
         if (!this.mounted) return;
         this.mounted = false;
-        this.win.clearTimeout(this.timer);
+        this.cancelOffer?.();
+        this.cancelOffer = undefined;
         this.dismiss();
     }
 
@@ -111,10 +118,11 @@ export class QuickTour {
         this.invitation = undefined;
         const doc = this.root.ownerDocument;
         // Let the pane menu or command palette restore focus before opening a dialog.
-        if (this.pending !== undefined) return;
-        this.pending = this.win.requestAnimationFrame(() => { // SAFE: dismiss cancels this on pane change or close.
-            this.pending = undefined;
-            if (this.stop || !this.mounted) return;
+        const win = doc.defaultView;
+        if (!win || !this.mounted || this.cancelStart) return;
+        const frame = win.requestAnimationFrame(() => { // SAFE: dismiss cancels this on pane change or close.
+            this.cancelStart = undefined;
+            if (this.stop || !this.mounted || this.root.ownerDocument.defaultView !== win) return;
             if (!this.active() || this.busy() || doc.querySelector('.modal-container,dialog[open]') || !this.readSteps().length) {
                 new Notice(copy('unavailable'));
                 return;
@@ -122,12 +130,14 @@ export class QuickTour {
             this.view.app.saveLocalStorage(this.seenKey, true);
             this.open();
         });
+        this.cancelStart = () => win.cancelAnimationFrame(frame);
     }
 
     private open(): void {
         const root = this.root;
         const doc = root.ownerDocument;
-        const win = doc.defaultView!;
+        const win = doc.defaultView;
+        if (!win) return;
         const dialog = doc.win.createEl('dialog');
         dialog.className = 'ert-tour';
         setAccessibleLabel(dialog, copy(this.kind === 'timeline' ? 'titleTimeline' : 'titleInquiry'));

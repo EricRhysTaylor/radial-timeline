@@ -17,7 +17,7 @@ function pane(...hidden: string[]) {
         getBoundingClientRect: () => ({ width: 16, height: 24 }),
         ownerDocument: { defaultView: { getComputedStyle: () => ({ visibility: 'visible', opacity: '1' }) } }
     };
-    return { querySelector: (s: string) => hidden.some(token => s.includes(token)) ? null : element, ...element } as unknown as HTMLElement;
+    return { querySelectorAll: (s: string) => hidden.some(token => s.includes(token)) ? [] : [element], ...element } as unknown as HTMLElement;
 }
 
 describe('Quick Tour', () => {
@@ -42,6 +42,38 @@ describe('Quick Tour', () => {
         };
         tour.addMenu({ addItem: (add: (button: typeof item) => void) => add(item) } as unknown as Menu);
         expect(calls).toEqual(['activate', 'start']);
+    });
+
+    it('cancels pending work in its original window after a move or detachment', () => {
+        for (const next of [null, { clearTimeout: vi.fn(), cancelAnimationFrame: vi.fn() }]) {
+            const win = {
+                setTimeout: () => 7, requestAnimationFrame: () => 8,
+                clearTimeout: vi.fn(), cancelAnimationFrame: vi.fn()
+            };
+            const doc = { defaultView: win as object | null };
+            const view = {
+                containerEl: { ownerDocument: doc },
+                app: { workspace: { getActiveViewOfType: () => view, on: vi.fn() } },
+                registerEvent: vi.fn()
+            } as unknown as ItemView;
+            const tour = new QuickTour(view, 'timeline', () => []);
+            tour.mount();
+            tour.start();
+            doc.defaultView = next;
+            tour.close();
+            expect(win.clearTimeout).toHaveBeenCalledWith(7);
+            expect(win.cancelAnimationFrame).toHaveBeenCalledWith(8);
+            if (next) expect(next.clearTimeout).not.toHaveBeenCalled();
+        }
+    });
+
+    it('points to visible questions when earlier slots are hidden', () => {
+        const root = pane();
+        const hidden = { getBoundingClientRect: () => ({ width: 0, height: 0 }) };
+        const visible = { getBoundingClientRect: () => ({ width: 12, height: 12 }) };
+        const lookup = root.querySelectorAll;
+        Object.assign(root, { querySelectorAll: (s: string) => s === '.inq-zone-dot' ? [hidden, visible] : lookup(s) });
+        expect(inquirySteps(root, false, false).find(s => s.id === 'question')?.target).toBe(visible);
     });
 
     it('keeps the mode order in sync with the real keyboard mapping and explains separate keys', () => {

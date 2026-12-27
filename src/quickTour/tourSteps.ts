@@ -17,11 +17,14 @@ export interface TourStep {
 export const copy = (id: string): string => t('ui.quickTour.' + id);
 
 function visible(root: HTMLElement, selector: string): Element | undefined {
-    const el = root.querySelector(selector);
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const style = root.ownerDocument.defaultView?.getComputedStyle(el);
-    if (rect.width && rect.height && style?.visibility !== 'hidden' && style?.opacity !== '0') return el;
+    const matches = root.querySelectorAll(selector);
+    for (let i = 0; i < matches.length; i++) {
+        const el = matches[i];
+        const rect = el.getBoundingClientRect();
+        if (!rect.width || !rect.height) continue;
+        const style = root.ownerDocument.defaultView?.getComputedStyle(el);
+        if (style?.visibility !== 'hidden' && style?.opacity !== '0') return el;
+    }
 }
 
 export function timelineSteps(root: HTMLElement, mode: string, saga: boolean, touch: boolean): TourStep[] {

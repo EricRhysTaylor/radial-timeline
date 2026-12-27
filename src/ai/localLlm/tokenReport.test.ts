@@ -1,0 +1,39 @@
+import { expect, it } from 'vitest';
+import { beginTokenReport, clearTokenReport, previewTokenReport } from './tokenReport';
+
+it('keeps only fixed facts, separates retries, and distinguishes missing from zero', () => {
+    const owner = {};
+    const record = beginTokenReport(owner, 32768, 16377, 16384, 16384);
+    expect(previewTokenReport(owner)).toBeUndefined();
+    record('openaiCompatible', '/private/Qwen3-4B.gguf', 16384, {
+        choices: [{ finish_reason: 'length', message: { content: 'private' } }],
+        usage: { prompt_tokens: 24396, completion_tokens: 0, prompt_tokens_details: { cached_tokens: 20 },
+            completion_tokens_details: { reasoning_tokens: 0 }, other: 'private' }
+    }, false, 'private');
+    record('ollama', 'private', 4096, { usage: { prompt_tokens: 'private', completion_tokens: -1 } }, false, 'context length exceeded for private');
+    const text = previewTokenReport(owner)!;
+    expect(text).not.toContain('private');
+    expect(JSON.parse(text)).toMatchObject({ estimatedInput: 16377, attempts: [
+        { family: 'qwen', reportedInput: 24396, reportedOutput: 0, outcome: 'output limit', cachedInput: 20, reasoningOutput: 0 },
+        { family: 'other', reportedInput: null, reportedOutput: null, outcome: 'context error' }
+    ] });
+    expect(previewTokenReport({})).toBeUndefined();
+    clearTokenReport(owner);
+    expect(previewTokenReport(owner)).toBeUndefined();
+});
+
+it('shows the local stop without pretending the server measured that request', () => {
+    const owner = {};
+    beginTokenReport(owner, 32000, 17001, 17000, 4000);
+    expect(JSON.parse(previewTokenReport(owner)!)).toMatchObject({ blockedBeforeSend: true, attempts: [] });
+});
+
+it('never mixes concurrent calls or copies raw error keys or finish reasons', () => {
+    const owner = {};
+    const a = beginTokenReport(owner, 8192, 2200, 4000, 400);
+    const b = beginTokenReport(owner, 8192, 3000, 4000, 400);
+    b('lmStudio', 'not-a-real-model', 400, { choices: [{ finish_reason: 'private data' }] }, false, 'https://private');
+    expect(previewTokenReport(owner)).not.toContain('private');
+    a('ollama', 'model', 400, null, true);
+    expect(JSON.parse(previewTokenReport(owner)!)).toMatchObject({ estimatedInput: 2200, attempts: [{ reportedInput: null, outcome: 'response received' }] });
+});

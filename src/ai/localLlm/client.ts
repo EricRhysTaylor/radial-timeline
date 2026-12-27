@@ -79,11 +79,19 @@ export class LocalLlmClient {
         return promise;
     }
 
+    private async measuredCompletion(backend: ReturnType<typeof getLocalLlmBackend>,
+        params: Parameters<typeof backend.complete>[0]) {
+        const result = await backend.complete(params);
+        params.requestControl?.recordLocalTokens?.(backend.id, params.modelId, params.maxOutputTokens,
+            result.responseData, result.success, result.error);
+        return result;
+    }
+
     async generateText(req: GenerateTextRequest): Promise<ProviderExecutionResult> {
         req.requestControl?.assertActive();
         const { localLlm, backend, transport } = await this.buildTransport(undefined, req.requestControl);
         const modelId = localLlm.defaultModelId.trim() || req.modelId;
-        const result = await backend.complete({
+        const result = await this.measuredCompletion(backend, {
             ...transport,
             modelId,
             systemPrompt: req.systemPrompt ?? null,
@@ -118,7 +126,7 @@ export class LocalLlmClient {
             jsonMode: localLlm.jsonMode,
             maxRetries: localLlm.maxRetries,
             runner: {
-                run: ({ systemPrompt, userPrompt, useResponseFormat }) => backend.complete({
+                run: ({ systemPrompt, userPrompt, useResponseFormat }) => this.measuredCompletion(backend, {
                     ...transport,
                     modelId,
                     systemPrompt,

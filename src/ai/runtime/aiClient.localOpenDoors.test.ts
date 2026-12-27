@@ -7,6 +7,8 @@
  * fails with a message that says what went wrong.
  */
 import { describe, expect, it, vi } from 'vitest';
+import { requestProvider } from '../../api/providerTransport';
+import { previewTokenReport } from '../localLlm/tokenReport';
 import { TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import type { AIProvider, AIProviderId, AIRunRequest, Capability } from '../types';
@@ -116,4 +118,22 @@ describe('a Local model may try every feature', () => {
         expect(result.aiStatus).toBe('rejected');
         expect(result.error).toContain('Raise Context window or lower Answer limit in Settings → AI → Local LLM Configuration.');
     });
+});
+
+it('connects a local run to reported usage without an extra request or manuscript text', async () => {
+    const plugin = makeLocalPlugin();
+    const transport = vi.mocked(requestProvider);
+    transport.mockClear();
+    transport.mockResolvedValueOnce({
+        status: 200, headers: {}, text: '', retryCount: 0,
+        json: { choices: [{ message: { content: '{"ok":true}' }, finish_reason: 'stop' }],
+            usage: { prompt_tokens: 456, completion_tokens: 7 } }
+    });
+    const result = await new AIClient(plugin).run(requestFor('PulseAnalysis', ['jsonStrict']));
+    expect(result.aiStatus).toBe('success');
+    expect(transport).toHaveBeenCalledTimes(1);
+    const report = previewTokenReport(plugin)!;
+    expect(report).not.toMatch(/Fixture|Analyse|8091|qwen3|ok/);
+    expect(JSON.parse(report)).toMatchObject({ blockedBeforeSend: false, estimatedInput: expect.any(Number),
+        attempts: [{ family: 'qwen', reportedInput: 456, reportedOutput: 7, inputDifference: expect.any(Number) }] });
 });

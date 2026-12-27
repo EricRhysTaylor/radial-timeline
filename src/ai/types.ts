@@ -386,6 +386,7 @@ export interface EvidenceDocument {
 }
 
 export interface AIRequestControl {
+    recordLocalTokens?: ReturnType<typeof import('./localLlm/tokenReport').beginTokenReport>;
     /** Credential resolved once for this authorized run; never included in a provider payload or log. */
     credential?: string;
     assertActive: () => void;

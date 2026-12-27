@@ -131,6 +131,20 @@ describe('LocalLlmClient answer cut off at the Answer limit', () => {
         });
     });
 
+    it('records the actual response once per local completion without probing the server', async () => {
+        const { beginTokenReport, previewTokenReport } = await import('./tokenReport');
+        const { LocalLlmClient } = await import('./client');
+        const plugin = { settings: {} } as any; // SAFE: stand-in for a plugin with mocked settings
+        const client = new LocalLlmClient(plugin);
+        const recordLocalTokens = beginTokenReport(plugin, 32000, 57, 12000, 400);
+        complete.mockClear().mockResolvedValue({ success: true, content: 'private output', responseData: { usage: { prompt_tokens: 71 } } });
+        await client.generateText({ modelId: 'private', userPrompt: 'private input', maxOutputTokens: 400,
+            requestControl: { recordLocalTokens, assertActive: () => {}, timeoutMs: 1000, retryPolicy: { maxAttempts: 1, baseDelayMs: 0 } } });
+        expect(complete).toHaveBeenCalledTimes(1);
+        expect(previewTokenReport(plugin)).not.toContain('private');
+        expect(JSON.parse(previewTokenReport(plugin)!)).toMatchObject({ estimatedInput: 57, attempts: [{ reportedInput: 71, reportedOutput: null }] });
+    });
+
     it('says the model used its whole Answer limit, not that the JSON was wrong', async () => {
         // What Qwen3-4B on llama.cpp sent back for an Inquiry summary: 16,000 tokens
         // of thinking, then the limit, and no answer.

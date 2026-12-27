@@ -1,0 +1,68 @@
+/** A report lives only for the current plugin instance. No text from either side of a request is retained. */
+import type { LocalLlmBackendId } from '../types';
+
+function count(value: unknown): number | null {
+    return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
+function field(data: unknown, key: string): unknown {
+    return data && typeof data === 'object' && key in data ? Reflect.get(data, key) : undefined;
+}
+
+function family(model: string): string {
+    return ['qwen', 'llama', 'mistral', 'gemma', 'deepseek', 'phi', 'gpt-oss'].find(name => model.toLowerCase().includes(name)) ?? 'other';
+}
+
+function measure(backend: LocalLlmBackendId, model: string, reply: number | undefined,
+    data: unknown, success: boolean, error?: string) {
+    const usage = field(data, 'usage');
+    const reason = field(field(field(data, 'choices'), '0'), 'finish_reason');
+    const prompt = count(field(usage, 'prompt_tokens')) ?? count(field(usage, 'input_tokens'));
+    const completion = count(field(usage, 'completion_tokens')) ?? count(field(usage, 'output_tokens'));
+    const contextError = /context[_ ](?:length|window|size)|too many (?:input )?tokens|exceeds? .*token limit/i.test(error ?? '');
+    return {
+        backend: backend === 'ollama' || backend === 'lmStudio' || backend === 'openaiCompatible' ? backend : 'other',
+        family: family(model),
+        reservedOutput: count(reply),
+        reportedInput: prompt,
+        reportedOutput: completion,
+        cachedInput: count(field(field(usage, 'prompt_tokens_details'), 'cached_tokens')),
+        reasoningOutput: count(field(field(usage, 'completion_tokens_details'), 'reasoning_tokens')),
+        outcome: reason === 'length' ? 'output limit' : success ? 'response received' : contextError ? 'context error' : 'request failed'
+    };
+}
+
+interface TokenReport {
+    contextWindow: number | null;
+    estimatedInput: number | null;
+    inputCeiling: number | null;
+    plannedOutput: number | null;
+    blockedBeforeSend: boolean;
+    attempts: (ReturnType<typeof measure> & { inputDifference: number | null })[];
+}
+
+const reports = new WeakMap<object, TokenReport>();
+
+export function beginTokenReport(owner: object, context: number, estimate: number, ceiling: number, reply: number) {
+    const report: TokenReport = {
+        contextWindow: count(context), estimatedInput: count(estimate), inputCeiling: count(ceiling),
+        plannedOutput: count(reply), blockedBeforeSend: estimate > ceiling, attempts: []
+    };
+    if (report.blockedBeforeSend) reports.set(owner, report);
+    return (...args: Parameters<typeof measure>): void => {
+        const attempt = measure(...args);
+        const inputDifference = attempt.reportedInput === null || report.estimatedInput === null
+            ? null : attempt.reportedInput - report.estimatedInput;
+        report.attempts.push({ ...attempt, inputDifference });
+        reports.set(owner, report);
+    };
+}
+
+export function previewTokenReport(owner: object): string | undefined {
+    const report = reports.get(owner);
+    return report && JSON.stringify(report, null, 2);
+}
+
+export function clearTokenReport(owner: object): void {
+    reports.delete(owner);
+}

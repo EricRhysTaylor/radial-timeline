@@ -1,4 +1,5 @@
 import { setTooltip, withAccessibleLabel, withTooltip } from '../../utils/domTooltip';
+import { LocalTokenReportModal } from './LocalTokenReportModal';
 import { createLocalLlmDiscovery } from './LocalLlmDiscovery';
 import { buildLocalStatus, formatLocalLlmUiError, formatLocalTimestamp } from './aiLocalStatus';
 import { createLocalLlmModelPills, abbreviateLocalModelId, buildLocalFeatureLabels } from './AiLocalLlmModelPills';
@@ -3287,6 +3288,12 @@ export function renderAiSection(params: {
     // then the rarer JSON mode and key.
     [contextWindowSetting, answerLimitSetting, localWaitSetting, localLlmJsonModeSetting, localKeySetting]
         .forEach(setting => localLlmAdvancedBody.appendChild(setting.settingEl));
+
+    new Settings(localLlmAdvancedBody)
+        .setName(t('settings.ai.localLlmConfig.tokenReport'))
+        .setDesc(t('settings.ai.localLlmConfig.reportDesc'))
+        .addButton(button => button.setButtonText(t('settings.ai.localLlmConfig.reportPreview'))
+            .onClick(() => new LocalTokenReportModal(plugin).open()));
 
     const renderLocalLlmModelList = (): void => {
         localModelRecommendations?.render();

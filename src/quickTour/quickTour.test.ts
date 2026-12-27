@@ -1,0 +1,71 @@
+/*
+ * Radial Timeline (tm) Plugin for Obsidian
+ * Copyright (c) 2025 Eric Rhys Taylor
+ * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
+ */
+
+import { describe, expect, it, vi } from 'vitest';
+import { intersection, placeCard, type Box } from './tourLayout';
+import { inquirySteps, timelineSteps } from './tourSteps';
+
+vi.mock('../i18n', () => ({ t: (key: string) => key.split('.').pop() }));
+
+function pane(...hidden: string[]) {
+    const element = {
+        getBoundingClientRect: () => ({ width: 16, height: 24 }),
+        ownerDocument: { defaultView: { getComputedStyle: () => ({ visibility: 'visible', opacity: '1' }) } }
+    };
+    return { querySelector: (s: string) => hidden.some(token => s.includes(token)) ? null : element, ...element } as unknown as HTMLElement;
+}
+
+describe('Quick Tour', () => {
+    it('keeps the mode order in sync with the real keyboard mapping and explains separate keys', () => {
+        const steps = timelineSteps(pane('welcome'), 'narrative', false, false);
+        expect(steps.map(s => s.id)).toEqual(['modes','scene','rings','keys','search','tools']);
+        expect(steps[0].keys?.map(k => k.hint)).toEqual(['progressHint','narrativeHint','chronologueHint','gossamerHint']);
+        expect(steps[2].body).toContain('characters');
+        expect(steps[2].body).toContain('shift');
+    });
+
+    it('allows for hidden controls, Saga, and the change in Shift meaning', () => {
+        const root = pane('welcome');
+        const chrono = timelineSteps(root, 'chronologue', false, false);
+        expect(chrono[2].body).toBe('ringHint');
+        expect(chrono[3].body).toContain('chronoShift');
+        expect(timelineSteps(root, 'gossamer', false, false).map(s => s.id)).not.toContain('rings');
+        expect(timelineSteps(root, 'narrative', true, true)[0].keys).toBeUndefined();
+        expect(timelineSteps(root, 'narrative', false, true)[1].body).toBe('sceneTouch');
+        expect(timelineSteps(pane('welcome', 'scene-path'), 'narrative', false, false)[0].id).toBe('empty');
+    });
+
+    it('guides Inquiry without calling the engine and offers setup on an empty book', () => {
+        expect(inquirySteps(pane(), false, false).map(s => s.id)).toEqual(['book','source','engine','lenses','question','findings']);
+        expect(inquirySteps(pane(), true, false).map(s => s.id)).toEqual(['book','setup']);
+        expect(inquirySteps(pane('inq-zone-dot'), false, true).map(s => s.id)).not.toContain('question');
+    });
+
+    it('clips anchors to the visible part of a split', () => {
+        expect(intersection({ left: 48, top: 90, width: 80, height: 32 }, { left: 64, top: 40, width: 55, height: 54 }))
+            .toEqual({ left: 64, top: 90, width: 55, height: 4 });
+    });
+
+    it('keeps the card and arrow inside narrow, offset and zoomed panes', () => {
+        for (const width of [190, 370, 1100]) {
+            for (const height of [170, 410, 780]) {
+                const box = { left: 109, top: 42, width, height };
+                for (const x of [0, 0.5, 1]) for (const y of [0, 0.5, 1]) {
+                    const anchor: Box = { left: box.left + x * (width - 20), top: box.top + y * (height - 20), width: 20, height: 20 };
+                    const w = Math.min(365, width);
+                    const h = Math.min(280, height);
+                    const pos = placeCard(box, anchor, w, h);
+                    expect(pos.left).toBeGreaterThanOrEqual(box.left);
+                    expect(pos.left + w).toBeLessThanOrEqual(box.left + width);
+                    expect(pos.top).toBeGreaterThanOrEqual(box.top);
+                    expect(pos.top + Math.min(pos.maxHeight, h)).toBeLessThanOrEqual(box.top + height);
+                    expect(pos.tip).toBeGreaterThanOrEqual(15);
+                    expect(pos.tip).toBeLessThanOrEqual((['top','bottom'].includes(pos.edge) ? w : h) - 15);
+                }
+            }
+        }
+    });
+});

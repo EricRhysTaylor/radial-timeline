@@ -254,17 +254,13 @@ export class SceneTimeService extends Component {
             const newPath = file.path;
             // 9.5.0 and earlier left an empty record when a scene's last mark was removed. It holds nothing, so the name is free.
             const hasMarks = (data: TimeStore, path: string) => Object.keys(data.scenes[path] ?? {}).length > 0; // SAFE: a scene with no record has no marks
-            const conflict = () => new Error(t('sceneTime.errors.renameConflict'));
             void this.write(data => {
-                if (hasMarks(data, newPath)) throw conflict();
+                // Another device already made this move, or removed the marks.
+                if (!hasMarks(data, oldPath)) return false;
+                if (hasMarks(data, newPath)) throw new Error(t('sceneTime.errors.renameConflict'));
                 data.scenes[newPath] = data.scenes[oldPath];
                 delete data.scenes[oldPath];
-            }, disk => {
-                // Another device may have marked a scene of that name since.
-                if (hasMarks(disk, newPath) && hasMarks(disk, oldPath)) throw conflict();
-                // Only the new name has marks: that device made this same move, and may have edited them after it.
-                return !hasMarks(disk, newPath);
-            }).catch(error => new Notice(String(error)));
+            }, undefined, undefined, true).catch(error => new Notice(String(error)));
         }));
         this.register(() => { if (this.timer !== undefined) window.clearTimeout(this.timer); this.listeners.clear(); this.cache.clear(); });
         // A time mark's popover lives on document.body: it goes with the plugin.
@@ -595,18 +591,22 @@ export class SceneTimeService extends Component {
         }
     }
 
-    /** `verify` throws to refuse the change, or returns false when the file already has it. */
-    private write(update: (data: TimeStore) => void, verify?: (disk: TimeStore) => boolean | void, beforeReplace?: () => void): Promise<void> {
+    /**
+     * `update` returns false when there is nothing to save. With `fromDisk` it starts from the file as it is now,
+     * so a rename moves the marks another device saved, not this device's older copy of them.
+     */
+    private write(update: (data: TimeStore) => boolean | void, verify?: (disk: TimeStore) => void, beforeReplace?: () => void, fromDisk = false): Promise<void> {
         const operation = this.pendingWrite.then(async () => {
             if (this.error) throw new Error(this.error);
-            const next = parseTimeStore(JSON.stringify(this.data));
-            update(next);
             const io = this.plugin.app.vault.adapter; // SAFE: serialized JSON sidecar writes avoid file-index races; no note content is modified.
             // Read again before writing: another computer may have saved its decisions since.
             const raw = (await io.exists(STORE_PATH)) ? await io.read(STORE_PATH) : null;
             const disk = raw !== null ? parseTimeStore(raw) : { schemaVersion: 3 as const, scenes: {} };
             if (disk.schemaVersion !== 3 && disk.schemaVersion !== 4 && disk.schemaVersion !== 5) throw new Error(t('sceneTime.errors.unsupportedFile'));
-            if (verify?.(disk) === false) { this.adoptStore(disk); return; }
+            if (fromDisk) this.adoptStore(disk);
+            const next = parseTimeStore(JSON.stringify(this.data));
+            if (update(next) === false) return;
+            verify?.(disk);
             const merged = mergeChanges(this.data, next, disk);
             const root = normalizePath('Radial Timeline');
             if (!(await io.exists(root))) await io.mkdir(root);

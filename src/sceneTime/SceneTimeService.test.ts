@@ -212,7 +212,29 @@ describe('scene time decision persistence', () => {
         renames[0](f.file, testScene);
         await new Promise(resolve => setTimeout(resolve, 20));
         expect(f.files.get(storePath)).toBe(newer);
+        // It renamed the scene, then removed every mark: they do not come back.
+        f.service.unload();
+        f.files.set(storePath, file({ [testScene]: marks }));
+        const second = new SceneTimeService(f.plugin);
+        await second.initialize();
+        second.onload();
+        f.files.set(storePath, file({}));
+        renames[1](f.file, testScene);
+        await new Promise(resolve => setTimeout(resolve, 20));
+        expect(parseTimeStore(f.files.get(storePath)!).scenes).toEqual({});
+        second.unload();
+        // It only edited the marks: the rename here moves them as they are now.
+        f.files.set(storePath, file({ [testScene]: marks }));
+        const third = new SceneTimeService(f.plugin);
+        await third.initialize();
+        third.onload();
+        f.files.set(storePath, file({ [testScene]: { Bell: { action: 'add', minutes: 9 }, Tea: marks.Bell } }));
+        renames[2](f.file, testScene);
+        await vi.waitFor(() => expect(parseTimeStore(f.files.get(storePath)!).scenes)
+            .toEqual({ 'Scenes/Gone.md': { Bell: { action: 'add', minutes: 9 }, Tea: marks.Bell } }));
+        third.unload();
         // The next save here starts from what that device wrote.
+        f.files.set(storePath, newer);
         await f.service.addStoryMarks('Scenes/Other', { 'Scenes/Other/Kept.md': marks });
         expect(parseTimeStore(f.files.get(storePath)!).scenes).toEqual({
             'Scenes/Gone.md': { Bell: { action: 'add', minutes: 7 } }, 'Scenes/Other/Kept.md': marks });

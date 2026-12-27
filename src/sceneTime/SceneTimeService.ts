@@ -252,11 +252,16 @@ export class SceneTimeService extends Component {
             this.scheduleRefreshAll();
             if (!(file instanceof TFile) || !this.data.scenes[oldPath]) return;
             const newPath = file.path;
+            // 9.5.0 and earlier left an empty record when a scene's last mark was removed. It holds nothing, so the name is free.
+            const hasMarks = (data: TimeStore, path: string) => Object.keys(data.scenes[path] ?? {}).length > 0; // SAFE: a scene with no record has no marks
+            const conflict = () => new Error(t('sceneTime.errors.renameConflict'));
             void this.write(data => {
-                // 9.5.0 and earlier left an empty record when a scene's last mark was removed. It holds nothing, so the name is free.
-                if (data.scenes[newPath] && Object.keys(data.scenes[newPath]).length) throw new Error(t('sceneTime.errors.renameConflict'));
+                if (hasMarks(data, newPath)) throw conflict();
                 data.scenes[newPath] = data.scenes[oldPath];
                 delete data.scenes[oldPath];
+            }, disk => {
+                // Another device may have marked a scene of that name since. If only the new name has marks, it made this same move.
+                if (hasMarks(disk, newPath) && hasMarks(disk, oldPath)) throw conflict();
             }).catch(error => new Notice(String(error)));
         }));
         this.register(() => { if (this.timer !== undefined) window.clearTimeout(this.timer); this.listeners.clear(); this.cache.clear(); });

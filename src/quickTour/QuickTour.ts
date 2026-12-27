@@ -60,8 +60,7 @@ export class QuickTour {
     mount(): void {
         if (!this.root?.ownerDocument?.defaultView) return;
         this.mounted = true;
-        let looks = 0;
-        const look = () => {
+        const sync = () => {
             this.cancelOffer?.();
             this.cancelOffer = undefined;
             const win = this.root.ownerDocument.defaultView;
@@ -72,14 +71,17 @@ export class QuickTour {
             // A leaf may move to another window. Timer handles belong to their creator.
             const timer = win.setTimeout(() => {
                 this.cancelOffer = undefined;
-                // Release notes may be open, or the timeline not drawn yet: try again.
-                // An empty timeline stays undrawn, so stop after 15 seconds of that.
                 const result = this.root.ownerDocument.defaultView === win ? this.offer() : 'blocked';
-                if (result === 'blocked' || (result === 'undrawn' && ++looks < 10)) look();
+                // The release notes may be open: try again.
+                if (result === 'blocked') sync();
+                if (result !== 'undrawn') return;
+                // The timeline is empty or not drawn yet: look again when its content changes.
+                const changes = new win.MutationObserver(sync);
+                changes.observe(this.root, { childList: true, subtree: true, attributes: true }); // SAFE: cancelOffer disconnects it on the next look, pane change or close.
+                this.cancelOffer = () => changes.disconnect();
             }, 1500);
             this.cancelOffer = () => win.clearTimeout(timer);
         };
-        const sync = () => { looks = 0; look(); };
         this.view.registerEvent(this.view.app.workspace.on('active-leaf-change', sync));
         sync();
     }

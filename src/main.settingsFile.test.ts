@@ -84,6 +84,7 @@ function makePlugin(files: Map<string, string>, folders: Set<string>, { realSave
             saveLocalStorage: () => undefined,
             vault: {
                 adapter,
+                create: adapter.write,
                 configDir: '.obsidian',
                 getMarkdownFiles: () => [],
                 getFiles: () => [],

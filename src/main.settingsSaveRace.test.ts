@@ -100,6 +100,7 @@ function makePlugin(vault: ReturnType<typeof makeVault>, extra: Data = {}, name 
     Object.assign(plugin, {
         app: {
             vault: {
+                create: vault.adapter.write, // SAFE: the test vault
                 adapter: vault.adapter, // SAFE: the test's own fake adapter
                 configDir: '.obsidian',
                 getMarkdownFiles: () => [],
@@ -866,7 +867,7 @@ describe('Sync brings another computer’s settings while this one saves', () =>
         await plugin.saveSettings();
         expect(vault.read().sceneOpenDestination).toBe('current');
         expect(vault.read().backdropYamlTemplates.base).toContain('Context:');
-        expect(process).toHaveBeenCalledTimes(2);
+        expect(process.mock.calls.filter(([path]) => path === DATA)).toHaveLength(2);
     });
 
     it('keeps a file Sync brings while a missing data.json is being made again', async () => {
@@ -1066,7 +1067,7 @@ describe('an ordinary save', () => {
         const process = vi.spyOn(vault.adapter, 'process'); // SAFE: the test's own fake adapter
         plugin.settings.sceneOpenDestination = 'current';
         await plugin.saveSettings();
-        expect(process).toHaveBeenCalledTimes(1);
+        expect(process.mock.calls.filter(([path]) => path === DATA)).toHaveLength(1);
         expect(vault.read().sceneOpenDestination).toBe('current');
         expect(notices).toEqual([]);
     });
@@ -1497,8 +1498,8 @@ describe('an old field that moves to secret storage', () => {
             expect(vault.read()).toMatchObject({ [FIELD]: 'old-value', sceneOpenDestination: 'current' });
             // No copy in the vault ever holds it.
             const copies = [...vault.files].filter(([path]) => path.startsWith(SETTINGS_SNAPSHOT_FOLDER));
-            expect(copies).toHaveLength(1);
-            expect(copies[0][1]).not.toContain('old-value');
+            expect(copies).toHaveLength(2);
+            for (const [, text] of copies) expect(text).not.toContain('old-value');
         }
     );
 
@@ -1599,8 +1600,9 @@ describe('an old field that moves to secret storage', () => {
             it.each([['goes with its own server', ITS_OWN, ['old-value']], ['never goes to another server', ANOTHER, []]])('%s', async (_what, earlier, stored) => {
                 const setup = await waiting(earlier, oneLaunch);
                 await bringBack(setup);
-                expect(setup.vault.read()).toMatchObject({ sceneOpenDestination: 'beside', aiSettings: { localLlm: { baseUrl: earlier } } });
-                expect(await relaunch(setup.vault, setup.saved)).toEqual(stored);
+                expect(setup.vault.read()).toMatchObject({ sceneOpenDestination: 'beside', aiSettings: { localLlm: { baseUrl: oneLaunch ? earlier : ITS_OWN } } });
+                // Only replacing data.json changes the connection. A portable restore keeps the live server.
+                expect(await relaunch(setup.vault, setup.saved)).toEqual(oneLaunch ? stored : ['old-value']);
             });
         });
 
@@ -1618,7 +1620,7 @@ describe('an old field that moves to secret storage', () => {
             expect(await relaunch(vault, saved)).toEqual(['old-value']);
         });
 
-        it.each([[', which an arriving file stops', true, []], [', once that is done', false, ['old-value']]])('is moved for its own server by a restore%s', async (_what, stopped, stored) => {
+        it.each([true, false])('keeps the live server and never moves the wrong key on restore (interrupted: %s)', async stopped => {
             const { vault, plugin, saved, copy } = await waiting(ITS_OWN);
             plugin.settings.aiSettings!.localLlm.baseUrl = ANOTHER;
             await plugin.saveSettings();
@@ -1631,10 +1633,10 @@ describe('an old field that moves to secret storage', () => {
             const restore = plugin.restoreSettingsSnapshot(copy);
             if (stopped) await expect(restore).rejects.toThrow('changed');
             else await restore;
-            expect(plugin.settings.aiSettings!.localLlm.baseUrl).toBe(stopped ? ANOTHER : ITS_OWN);
+            expect(plugin.settings.aiSettings!.localLlm.baseUrl).toBe(ANOTHER);
             // Nothing is stored for a server that is not the one in use.
-            expect(Object.values(saved)).toEqual(iPad ? [] : stored);
-            expect(await relaunch(vault, saved)).toEqual(stored);
+            expect(Object.values(saved)).toEqual([]);
+            expect(await relaunch(vault, saved)).toEqual([]);
         });
 
         it.each([['', false], [', and a file arrives before that is saved', true]])('never goes to another server that is chosen here while it waits%s', async (_when, arrives) => {

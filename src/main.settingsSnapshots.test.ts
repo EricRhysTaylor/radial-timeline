@@ -74,6 +74,7 @@ function makePlugin(files: Map<string, string>, folders: Set<string>, { gone = [
             loadLocalStorage: () => 'here',
             saveLocalStorage: () => undefined,
             vault: {
+                create: adapter.write,
                 adapter,
                 configDir: '.obsidian',
                 getMarkdownFiles: () => [],
@@ -103,7 +104,7 @@ function settingsFile(bookTitle: string, extra: Record<string, unknown> = {}): s
     return JSON.stringify({ books: [{ id: 'book-1', title: bookTitle, sourceFolder: 'Book' }], activeBookId: 'book-1', sourcePath: 'Book', ...extra }, null, 2);
 }
 
-const copiesIn = (files: Map<string, string>) => [...files.keys()].filter(path => path.startsWith(`${SETTINGS_SNAPSHOT_FOLDER}/`));
+const copiesIn = (files: Map<string, string>) => [...files.keys()].filter(path => path.startsWith(`${SETTINGS_SNAPSHOT_FOLDER}/`) && !path.endsWith('/current.json'));
 const bookTitle = (text: string | undefined) => (JSON.parse(text ?? '{}') as { books?: Array<{ title: string }> }).books?.[0]?.title;
 
 beforeEach(() => {
@@ -529,4 +530,19 @@ describe('the notice that the Large text size is gone', () => {
         await launch(files);
         expect(told()).toBe(1);
     });
+});
+
+it('updates the portable copy only after a real save and checks the exact restore preview', async () => {
+    const files = new Map([[DATA, settingsFile('Original')]]);
+    const plugin = makePlugin(files, new Set());
+    await plugin.loadSettings();
+    const copy = await plugin.backUpSettingsNow();
+    const preview = await plugin.previewSettingsSnapshot(copy);
+    plugin.settings.books![0].title = 'Next';
+    await plugin.saveSettings();
+    const current = SETTINGS_SNAPSHOT_FOLDER + '/current.json';
+    expect(bookTitle(files.get(current))).toBe('Next');
+    files.set(copy, files.get(current)!);
+    await expect(plugin.restoreSettingsSnapshot(copy, preview)).rejects.toThrow();
+    expect(bookTitle(files.get(DATA))).toBe('Next');
 });

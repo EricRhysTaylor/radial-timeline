@@ -38,9 +38,14 @@ Obsidian's own guides explain how, and Obsidian keeps them up to date:
 
 ## Radial Timeline's Copies Of Your Settings
 
-Radial Timeline keeps its own copies of your settings file in `Radial Timeline/Recover/Settings`. It saves a copy before the first change each day and keeps the last 7 distinct daily copies. Copies omit legacy AI keys. If settings change while a restore is in progress, check the latest settings before trying again. It also saves one each time another computer's settings arrive through Sync, and keeps those for 7 days. Click **Back up now** in **Settings → Advanced → Back up settings** to save one yourself.
+Open **Settings → Advanced → Files & logs**. **Back up now** makes a permanent copy. **Restore settings** shows the book names for the copy you choose and saves your current settings before applying it. Earlier copies are still listed.
 
-If your settings go wrong, for example when another computer's older settings arrive through Sync, choose a copy in **Settings → Advanced → Restore settings** and click **Restore**. See [Settings → Advanced](Settings-Advanced#files--logs).
+All new copies use the same format under `Radial Timeline/Recover/Settings`.
+
+*   `current.json` tracks the latest saved project settings. If you use private version control, this is the single file to track. It can include book names, folder paths, custom prompts and other private text. Keep it private.
+*   `History` keeps seven distinct daily copies and up to 50 copies taken before sync changes for seven days. Manual copies, copies before restores and different versions of current.json found before replacement stay until you delete them.
+
+Use Restore settings to bring a copy back. Never replace the plugin's hidden data.json with a recovery file. Restoring keeps your current AI connections, Community settings and writing sessions. Sync can carry a restore to other devices.
 
 These copies live in your vault, so they are only as safe as your vault. Keep backing up the whole vault.
 

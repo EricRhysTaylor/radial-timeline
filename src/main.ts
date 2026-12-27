@@ -121,7 +121,7 @@ import { warnIfCommunityNotConnectedHere } from './communityShare/connectionHere
 import { executeCommandById } from './utils/obsidianInternals';
 import { noticeFragment } from './utils/noticeFragment';
 import { changesAuthorSettings, isSameAsLastPersisted, persistedJson, replaceSettingsInPlace, sceneTimeSettingsKey, withViewStateOf } from './settings/externalSettingsChange';
-import { cleanOldSnapshots, listSnapshots, readSnapshot, restoredSettings, snapshotDay, takeDailySnapshot, takeSnapshot, takeSyncSnapshot, type SettingsSnapshot, type SnapshotFiles } from './settings/settingsSnapshots';
+import { restoreLiveFile, CURRENT_SETTINGS, refreshCurrentSettings, cleanOldSnapshots, listSnapshots, readSnapshot, restoredSettings, snapshotDay, takeDailySnapshot, takeSnapshot, takeSyncSnapshot, type SettingsSnapshot, type SnapshotFiles } from './settings/settingsSnapshots';
 import { useSystemTrash } from './utils/logVaultOps';
 import { DisposableRegistry } from './core/disposable';
 import { systemFolderPath } from './utils/systemFolder';
@@ -326,6 +326,7 @@ export default class RadialTimelinePlugin extends Plugin {
     /** The day this session took, or tried, today's daily copy of data.json (settings/settingsSnapshots.ts). */
     private settingsSnapshotDay: string | null = null;
     private settingsSnapshotFailureShown = false;
+    private currentCopyFailureShown = false;
     // Rate limiter for the centralized save-failure Notice. A burst of failing
     // saves (rapid toggling against a read-only vault or a full disk) must
     // produce one Notice, not one per attempt.
@@ -1718,6 +1719,8 @@ export default class RadialTimelinePlugin extends Plugin {
             exists: path => adapter.exists(path),
             list: path => adapter.list(path),
             read: path => adapter.read(path),
+            create: async (path, text) => { await app.vault.create(path, text); },
+            process: (path, change) => adapter.process(path, change),
             write: (path, data) => adapter.write(path, data),
             mkdir: path => adapter.mkdir(path),
             // An old daily copy goes where the author's Obsidian sends deleted files.
@@ -1798,7 +1801,14 @@ export default class RadialTimelinePlugin extends Plugin {
 
     /** The copies of data.json in the vault, newest first, for Restore settings. */
     async listSettingsSnapshots(): Promise<SettingsSnapshot[]> {
-        return listSnapshots(this.snapshotFiles());
+        const files = this.snapshotFiles();
+        const history = await listSnapshots(files);
+        if (await files.exists(CURRENT_SETTINGS)) history.unshift({ path: CURRENT_SETTINGS, kind: 'current', day: '', time: null });
+        return history;
+    }
+
+    async previewSettingsSnapshot(path: string) {
+        return readSnapshot(this.snapshotFiles(), path);
     }
 
     /** Back up settings: a copy of data.json as it is now. Returns the copy's path. */
@@ -1818,10 +1828,11 @@ export default class RadialTimelinePlugin extends Plugin {
      * Throws, with the settings as they were, when the copy can't be restored. `saved` is false when the copy is
      * loaded here but data.json couldn't be written (notifySaveFailure has said why); the next save writes it.
      */
-    async restoreSettingsSnapshot(path: string): Promise<{ before: string; saved: boolean }> {
+    async restoreSettingsSnapshot(path: string, preview?: Record<string, unknown>): Promise<{ before: string; saved: boolean }> {
         if (this.settingsHold !== null) throw new Error(t('ui.main.settingsSnapshotHeld'));
         const files = this.snapshotFiles();
         const snapshot = await readSnapshot(files, path);
+        if (preview && JSON.stringify(snapshot) !== JSON.stringify(preview)) throw new Error(t('ui.main.settingsCopyChanged'));
         // Another computer's file that Obsidian said nothing about is taken in first. Else the restore would write over
         // what that file brought.
         await this.onExternalSettingsChange();
@@ -1858,7 +1869,7 @@ export default class RadialTimelinePlugin extends Plugin {
                     if (applied) {
                         // Loading the copy can change these, and a restore that stops puts them back.
                         const waitingKeys = Object.fromEntries([...LEGACY_KEY_FIELDS, LOCAL_KEY_SERVER_FIELD].map(key => [key, held[key]]));
-                        const rollback = restoredSettings(held, { ...plainCopy(this.settings), ...waitingKeys });
+                        const rollback = restoreLiveFile(held, { ...plainCopy(this.settings), ...waitingKeys });
                         await this.loadSettingsFromAnotherComputer({ kind: 'loaded', data: rollback }, 'restore');
                         this.lastPersistedJson = persistedJson(read.data);
                     }
@@ -2040,7 +2051,7 @@ export default class RadialTimelinePlugin extends Plugin {
             // settings from before the day's first change. One changed while the copy is written needs a new copy.
             for (let copied: string | null = null; ;) {
                 const own = this.settingsChangedHere();
-                arriving = putBack ? restoredSettings(plainCopy(read.data), own) : mergeSettings(base, own, plainCopy(read.data));
+                arriving = putBack ? restoreLiveFile(plainCopy(read.data), own) : mergeSettings(base, own, plainCopy(read.data));
                 noticeable = changesAuthorSettings(persistedJson(own), arriving);
                 settled = !putBack && this.settingsSettled !== null && sameHeld(this.settingsSettled, own);
                 if (!noticeable || ownPersisted === null || (copied !== null && !changesAuthorSettings(copied, own))) break;
@@ -2318,6 +2329,18 @@ export default class RadialTimelinePlugin extends Plugin {
             if (!isSameAsLastPersisted(written, now.data)) return now.data;
             this.settingsFileHistory.holds(written);
             this.unconfirmedJson = null;
+            // Only the verified disk value can advance the recovery copy. A failed
+            // backup never turns a successful settings save into a failed one.
+            try {
+                await refreshCurrentSettings(this.snapshotFiles(), now.data, before);
+                this.currentCopyFailureShown = false;
+            } catch (error) {
+                console.warn('[Radial Timeline] Could not refresh the settings recovery copy.', error);
+                if (!this.currentCopyFailureShown) {
+                    this.currentCopyFailureShown = true;
+                    new Notice(t('ui.main.currentCopyFailed'), 0);
+                }
+            }
             this.saveFailureTold = false;
             return null;
         }

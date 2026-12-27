@@ -87,7 +87,7 @@ export function readSceneCharacters(
     // display still matches this entry at the same position.
     const raw = scene.rawFrontmatter?.Character;
     const links: unknown[] = Array.isArray(raw) ? raw : [raw];
-    const names = (scene.Character ?? []).map((name, index) => {
+    const names = (scene.Character ?? []).map((name, index) => { // SAFE: a scene without Character has nobody to show on its lanes.
         const saved = links[index];
         const match = typeof saved === 'string' ? /^\[\[([^\]|]+)(?:\|([^\]]+))?\]\]$/.exec(saved.trim()) : null;
         if (!match) return saved === name && name.trim() ? resolve(name.trim(), false) : name.trim();

@@ -1252,6 +1252,8 @@ export const en = {
         emptyNotice: 'No scenes available to assemble.',
         rangeEmpty: 'Selected range is empty.',
         wordCountToggle: 'Update `Words` in scene `YAML`',
+        tabletCountsComputerOn: 'This switch applies to this export only. Saving a preset keeps word count updates on for your computer.',
+        tabletCountsComputerOff: 'This switch applies to this export only. Saving a preset keeps word count updates off for your computer.',
         includeSynopsis: 'Include scene synopsis',
         includeSynopsisNote: 'Adds the Synopsis field from each scene.',
     },

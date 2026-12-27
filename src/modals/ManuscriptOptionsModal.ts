@@ -337,6 +337,12 @@ export class ManuscriptOptionsModal extends Modal {
     private updateWordCounts = true;
     private tabletWordCounts = false;
 
+    private refreshTabletWordCountHelp(): void {
+        this.tabletWordCountHelp?.setText(this.updateWordCounts
+            ? t('manuscriptModal.tabletCountsComputerOn')
+            : t('manuscriptModal.tabletCountsComputerOff'));
+    }
+
     private get exportWordCounts(): boolean {
         return this.desktop ? this.updateWordCounts : this.tabletWordCounts;
     }
@@ -409,6 +415,7 @@ export class ManuscriptOptionsModal extends Modal {
     private manuscriptOptionsCard?: HTMLElement;
     private outlineOptionsCard?: HTMLElement;
     private wordCountCard?: HTMLElement;
+    private tabletWordCountHelp?: HTMLElement;
     private scopeCard?: HTMLElement;
     private orderingCard?: HTMLElement;
     private filterCard?: HTMLElement;
@@ -1604,6 +1611,11 @@ export class ManuscriptOptionsModal extends Modal {
                 this.updateTemplateActionButtonState();
             });
 
+        if (!this.desktop) {
+            this.tabletWordCountHelp = this.wordCountCard.createDiv({ cls: 'ert-sub-card-note' });
+            this.refreshTabletWordCountHelp();
+        }
+
         const sceneIdCard = publishingBody.createDiv({ cls: 'ert-manuscript-rule-block ert-manuscript-rule-block--separated' });
         this.sceneIdCard = sceneIdCard;
         this.createSectionHeading(sceneIdCard, t('ui.manuscriptOptionsModal.sceneId'));
@@ -2125,8 +2137,8 @@ export class ManuscriptOptionsModal extends Modal {
             includeSceneIdInHeading: this.includeSceneId,
             includeMatter: mode.showIncludeMatter ? this.includeMatterUserChoice : false,
             includeSynopsis: mode.isOutline ? this.includeSynopsisUserChoice : false,
-            // Preserve existing desktop presets. New tablet presets never silently opt in.
-            updateWordCounts: mode.showWordCount && (this.desktop || !!existingId) && this.updateWordCounts,
+            // Save the computer preference. The tablet toggle is only for this export.
+            updateWordCounts: mode.showWordCount && this.updateWordCounts,
             saveMarkdownArtifact: mode.showSavePrecompile ? this.saveMarkdownArtifact : false,
             lineBreaksAsParagraphs: mode.showLineBreaksAsParagraphs ? this.lineBreaksAsParagraphs : false,
             cleanup: mode.isManuscript
@@ -2278,7 +2290,6 @@ export class ManuscriptOptionsModal extends Modal {
         await this.persistTemplateList(current);
         this.selectedExportProfileId = template.id;
         this.selectedExportProfile = template;
-        if (!this.desktop && !existingId) this.updateWordCounts = false;
         await this.rememberLastUsedTemplate(template.id);
         this.refreshTemplateDropdown();
         this.updateExportProfileSummary();
@@ -2373,6 +2384,7 @@ export class ManuscriptOptionsModal extends Modal {
         this.subplot = template.subplot || 'All Subplots';
         this.updateWordCounts = !!template.updateWordCounts;
         this.tabletWordCounts = false;
+        this.refreshTabletWordCountHelp();
         this.includeSynopsisUserChoice = !!template.includeSynopsis;
         this.includeMatterUserChoice = !!template.includeMatter;
         this.includeMatter = this.includeMatterUserChoice;
@@ -3773,16 +3785,21 @@ export class ManuscriptOptionsModal extends Modal {
         return path.slice(0, idx);
     }
 
-    private revealInFileExplorer(target: TAbstractFile): boolean {
-        const explorerLeaf = this.app.workspace.getLeavesOfType('file-explorer')[0];
+    private async revealInFileExplorer(target: TAbstractFile): Promise<boolean> {
+        const workspace = this.app.workspace;
+        const explorerLeaf = workspace.getLeavesOfType('file-explorer')[0];
         if (!explorerLeaf) return false;
 
-        const explorerView = explorerLeaf.view as unknown as { revealInFolder?: (node: TAbstractFile) => void };
-        if (!explorerView.revealInFolder) return false;
-
-        explorerView.revealInFolder(target);
-        void this.app.workspace.revealLeaf(explorerLeaf);
-        return true;
+        try {
+            // On a tablet the explorer may still be a placeholder until its drawer opens.
+            await workspace.revealLeaf(explorerLeaf);
+            const explorerView = explorerLeaf.view as unknown as { revealInFolder?: (node: TAbstractFile) => void };
+            if (!explorerView.revealInFolder) return false;
+            explorerView.revealInFolder(target);
+            return true;
+        } catch {
+            return false;
+        }
     }
 
     /**
@@ -3847,8 +3864,10 @@ export class ManuscriptOptionsModal extends Modal {
             new Notice(t('ui.manuscriptOptionsModal.pathNotFound', { path: target }));
             return;
         }
-        if (!this.revealInFileExplorer(abstract)) {
+        if (!await this.revealInFileExplorer(abstract)) {
             new Notice(t('ui.manuscriptOptionsModal.unableToReveal'));
+        } else if (!this.desktop) {
+            this.close();
         }
     }
 

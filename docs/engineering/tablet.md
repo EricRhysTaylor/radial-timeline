@@ -8,8 +8,8 @@ Both manifests allow tablets. The release checks require this and verify that th
 - Writing Studio, Timetable and Canvas.
 - Adding a free story, and importing a Word document or Scrivener export. The import is structure only: its AI choice is not offered.
 - A first tap on a scene shows its synopsis. A second tap opens the scene.
-- Dragging a scene with a finger moves it: on Narrative's and Chronologue's outer rings, and between subplot rings. After a subplot drop, **Move** or **Add** replaces Shift.
-- Export to Markdown, and Writing Studio's notes as a Word file. The Markdown export writes the same files as on a computer: the export, its receipt, and each scene's `Words` once the export is saved. It asks before it replaces a file the author wrote, and archives that file first.
+- Drag any copy of a scene. Dropping on All Scenes changes book order in Narrative and the date in Chronologue. Dropping on a subplot offers membership choices, including Move and Add. In Progress, the outer ring is Main Plot.
+- Export to Markdown, and Writing Studio's notes as a Word file. A Markdown export writes the file and its receipt. Updating scene `Words` is off by default on tablets. If the author enables it for this export, only changed counts are written after the export is saved. Tablet presets keep the computer setting separate. It asks before it replaces a file the author wrote, and archives that file first.
 
 ## What an iPad does not get (Eric, 2026-12-21: "no AI support for now. No Inquiry View.")
 

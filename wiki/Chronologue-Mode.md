@@ -83,11 +83,11 @@ The red number-square indicator remains for undated `Working` or `Complete` scen
 
 ## Drag a scene to change its date
 
-In the regular Chronologue view, drag a scene on the **outer All Scenes ring** and drop it beside a dated scene. **Place scene in time** shows the neighboring scenes, available room, suggested dates, and a specific date-and-time option. Review the choice and click **Place** to write the scene’s `When`. At the top seam, choose whether you mean before the opening scene or after the closing scene. Narrative numbering and order stay unchanged.
+In the regular Chronologue view, start on any copy of a scene and drop it beside a dated scene on the **outer All Scenes ring**. **Place scene in time** shows the neighboring scenes, available room, suggested dates, and a specific date-and-time option. Review the choice and click **Place** to write the scene’s `When`. At the top seam, choose whether you mean before the opening scene or after the closing scene. Narrative numbering and order stay unchanged.
 
 If undated scenes follow the scene you are moving, the panel names them. Leave **Keep it where it is** / **Keep them where they are** off to let them travel with the moved scene while their `When` fields stay blank. Turn it on to leave them in place: this writes each follower a `When` date at its current displayed time. Review those dates before placing the scene.
 
-Date dragging works in the regular view; the Shift and planetary overlays use clicks to compare scenes. To change subplot membership, drag from a subplot ring instead; see [Move scenes between subplots](How-to#move-scenes-between-subplots).
+The Shift and planetary overlays use clicks to compare scenes. In the regular view, drop any copy on a **subplot ring** to move the scene or add it to that subplot. Review the choice before confirming. See [Move scenes between subplots](How-to#move-scenes-between-subplots).
 
 ### Why this matters
 Chronologue orders scenes by story time to help you find:

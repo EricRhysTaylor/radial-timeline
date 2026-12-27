@@ -105,13 +105,21 @@ it.each(['pdf', 'docx'])('protects a desktop-only %s default before any previous
     expect(modal.bookLastUsedBelongsToComputer()).toBe(false);
 });
 
-it('new tablet presets do not enable desktop writes, updating a preset preserves its choice', () => {
-    const modal = Object.assign(Object.create(ManuscriptOptionsModal.prototype), {
-        desktop: false, updateWordCounts: true, tabletWordCounts: true,
-        resolveLayoutIdForProfile: () => '', getUiMode: () => ({ showWordCount: true })
+it.each([true, false])('saving a tablet preset preserves desktop word counts set to %s', async enabled => {
+    const { settings, save } = harness();
+    Object.assign(settings, {
+        manuscriptOutputFolder: 'Export', bookPublishingPreferences: [], exportProfiles: [], lastUsedExportProfileId: undefined,
     });
-    expect(modal.createTemplateSnapshot('new').updateWordCounts).toBe(false);
-    expect(modal.createTemplateSnapshot('old', 'id').updateWordCounts).toBe(true);
+    const modal = new ManuscriptOptionsModal({} as App,
+        { settings, saveSettings: save } as unknown as ConstructorParameters<typeof ManuscriptOptionsModal>[1], vi.fn());
+    Object.assign(modal, { desktop: false, updateWordCounts: enabled, tabletWordCounts: !enabled });
+    Object.assign(modal.contentEl, { empty: vi.fn() });
+    modal['refreshExportProfileState']();
+    await modal['saveTemplate']('Tablet draft');
+    expect(modal['exportWordCounts']).toBe(!enabled);
+    modal.onClose();
+    expect(settings.exportProfiles?.[0]?.updateWordCounts).toBe(enabled);
+    expect(settings.bookPublishingPreferences?.[0]?.lastUsedExportProfileSnapshot?.updateWordCounts).toBe(enabled);
 });
 
 it('closing a new book on a tablet preserves the desktop word-count default without opting the tablet in', async () => {
@@ -138,17 +146,25 @@ it('closing a new book on a tablet preserves the desktop word-count default with
 
 it('opens the export folder inside Obsidian on tablets without asking for a desktop path', async () => {
     const folder = { path: 'Export' };
-    const reveal = vi.fn(() => true);
+    const reveal = vi.fn();
+    const leaf = { view: {} };
+    const close = vi.fn();
+    const workspace = {
+        getLeavesOfType: () => [leaf],
+        revealLeaf: vi.fn(async () => { leaf.view = { revealInFolder: reveal }; }),
+    };
     const modal = Object.assign(Object.create(ManuscriptOptionsModal.prototype), {
         desktop: false,
-        app: { vault: {
+        app: { workspace, vault: {
             get adapter() { throw new Error('unexpected desktop path lookup'); },
             getAbstractFileByPath: (path: string) => path === folder.path ? folder : null,
         } },
         getOutcomeFilePath: () => 'Export/Draft.md',
         getOutcomeFolderPath: () => folder.path,
-        revealInFileExplorer: reveal,
+        close,
     });
     await modal.openOutcomeFolder();
+    expect(workspace.revealLeaf).toHaveBeenCalledExactlyOnceWith(leaf);
     expect(reveal).toHaveBeenCalledExactlyOnceWith(folder);
+    expect(close).toHaveBeenCalledOnce();
 });

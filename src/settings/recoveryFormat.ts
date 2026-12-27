@@ -18,7 +18,7 @@ const portable = [
     'showCharacterLanes', 'readabilityScale', 'synopsisTargetWords', 'synopsisWeakThreshold', 'alsoUpdateSynopsis',
     'synopsisGenerationMaxWords', 'synopsisGenerationMaxLines', 'enablePlanetaryTime', 'planetaryProfiles',
     'activePlanetaryProfileId', 'frontmatterMappings', 'enableCustomMetadataMapping', 'enableAdvancedYamlEditor',
-    'sceneAdvancedPropertiesEnabled', 'sceneYamlTemplates', 'bookDesignerTemplates', 'exportProfiles',
+    'sceneAdvancedPropertiesEnabled', 'sceneYamlTemplates', 'bookDesignerTemplates', 'exportProfiles', 'lastUsedExportProfileId',
     'sceneTimeZoneTemplateVersion', 'manuscriptExportTemplates', 'lastUsedManuscriptExportTemplateId',
     'lastUsedPandocLayoutByPreset', 'targetCompletionDate',
     'savedManuscriptSources', 'bookPublishingPreferences', 'backdropYamlTemplate', 'backdropYamlTemplates',

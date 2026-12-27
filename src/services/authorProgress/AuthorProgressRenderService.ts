@@ -1,5 +1,6 @@
 import { fnv1a32Hex } from '../../utils/hash';
 import { App } from 'obsidian';
+import { t } from '../../i18n';
 import type RadialTimelinePlugin from '../../main';
 import { createAprSVG } from '../../renderer/apr/AprRenderer';
 import { getExportPreset } from '../../renderer/apr/aprPresets';
@@ -10,7 +11,7 @@ import { AprStyleService } from '../apr/AprStyleService';
 import { getTeaserThresholds, getTeaserRevealLevel, teaserLevelToRevealOptions } from '../../renderer/apr/AprConstants';
 import { isSceneItem } from '../../utils/sceneHelpers';
 import { buildReportEmbedPath, type AprExportFormat } from '../../utils/aprPaths';
-import { resolveBookTitle, resolveProjectPath } from '../../renderer/apr/aprHelpers';
+import { missingReportBook, resolveBookTitle, resolveProjectPath } from '../../renderer/apr/aprHelpers';
 import { writeManagedOutput } from '../../utils/logVaultOps';
 import { rasterizeSvgToPng } from '../export/svgToPng';
 import {
@@ -137,6 +138,10 @@ export class AuthorProgressRenderService {
 
     /** The scenes of the book a report tracks. */
     public async loadReportScenes(report: AuthorProgressCampaign): Promise<TimelineItem[]> {
+        // A settings restore can remove a scheduled report's book. Never substitute the active book.
+        if (missingReportBook(report, this.plugin.settings.books)) {
+            throw new Error(t('ui.authorProgressCampaignService.chooseReportBook'));
+        }
         const projectPath = resolveProjectPath(report, this.plugin.settings.books, this.plugin.settings.sourcePath);
         return (await this.plugin.getSceneData({ sourcePath: projectPath })).filter(isSceneItem);
     }

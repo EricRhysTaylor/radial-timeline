@@ -104,6 +104,13 @@ it('keeps live report destinations and ignores sharing choices in old copies', a
     expect(restoredSettings(old, settings('Now'))).not.toHaveProperty('authorProgress');
 });
 
+it('restores the last profile with its export list and clears stale ids for legacy copies', () => {
+    const live = settings('Now', { lastUsedExportProfileId: 'removed' });
+    const legacy = settings('Then', { lastUsedManuscriptExportTemplateId: 'saved' });
+    expect(restoredSettings(legacy, live)).toEqual(legacy);
+    expect(restoredSettings(live, legacy)).toEqual(live);
+});
+
 describe('settings copy names', () => {
     it('names a daily copy by its day, and others by day, time and why', () => {
         expect(snapshotFileName('daily', at('2026-12-16'))).toBe('settings 2026-12-16.json');

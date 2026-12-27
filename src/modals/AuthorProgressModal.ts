@@ -13,7 +13,7 @@ import type { AuthorProgressCampaign } from '../types/settings';
 import type { TimelineItem } from '../types/timeline';
 import { getTeaserThresholds, TEASER_LEVEL_INFO } from '../renderer/apr/AprConstants';
 import { DEFAULT_REPORT_ID } from '../utils/aprPaths';
-import { resolveBookTitle, resolveProjectPath } from '../renderer/apr/aprHelpers';
+import { missingReportBook, resolveBookTitle, resolveProjectPath } from '../renderer/apr/aprHelpers';
 import { aprReportLabel } from '../authorProgress/aprLabels';
 import { isSceneItem } from '../utils/sceneHelpers';
 import { mountSvgPreview } from '../utils/svgDom';
@@ -163,6 +163,7 @@ export class AuthorProgressModal extends ErtModal {
 
     private getBookTitle(report: AuthorProgressCampaign | undefined): string {
         if (!report) return this.plugin.getActiveBookTitle();
+        if (missingReportBook(report, this.plugin.settings.books)) return t('ui.authorProgressCampaignService.chooseReportBook');
         return resolveBookTitle(report, this.plugin.settings.books, this.plugin.getActiveBookTitle());
     }
 
@@ -239,7 +240,8 @@ export class AuthorProgressModal extends ErtModal {
         } | undefined;
 
         const reports = this.getReports();
-        const paths = new Set(reports.map(report => this.getProjectPath(report)));
+        const paths = new Set(reports.filter(report => !missingReportBook(report, this.plugin.settings.books))
+            .map(report => this.getProjectPath(report)));
         const books = Array.from(paths, async projectPath => {
             try {
                 const scenes = (await this.plugin.getSceneData({ sourcePath: projectPath })).filter(isSceneItem);
@@ -298,7 +300,11 @@ export class AuthorProgressModal extends ErtModal {
         this.preview = undefined;
         if (!selected) return;
 
-        this.renderComparisonHero(body, selected);
+        if (missingReportBook(selected, this.plugin.settings.books)) {
+            body.createDiv({ cls: 'ert-section-desc', text: t('ui.authorProgressCampaignService.chooseReportBook') });
+        } else {
+            this.renderComparisonHero(body, selected);
+        }
         this.publishButton?.setDisabled(this.isBusy || this.loading || !this.preview);
 
         // Omit the report picker completely when only Default exists.
@@ -580,7 +586,8 @@ export class AuthorProgressModal extends ErtModal {
             const isSelected = report.id === selected.id;
             const isOverdue = this.service.campaignNeedsRefresh(report);
             const label = aprReportLabel(report);
-            const snapshot = this.projectSnapshots.get(this.getProjectPath(report));
+            const snapshot = missingReportBook(report, this.plugin.settings.books)
+                ? undefined : this.projectSnapshots.get(this.getProjectPath(report));
             const hasValidPublish = isSelected
                 ? this.evaluateFileFreshness(report, snapshot?.latestSceneMtime ?? 0, this.preview?.fingerprint).tone === 'ok'
                 : parseValidTimestamp(report.lastPublishedDate) !== null && this.reportFileSnapshots.get(report.id)?.exists;

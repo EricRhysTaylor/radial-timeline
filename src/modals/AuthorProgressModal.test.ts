@@ -250,7 +250,19 @@ describe('AuthorProgressModal publisher workflow', () => {
         expect(content.content).not.toContain('Manual · 0 days');
     });
 
-    it.each(['paused', 'private', 'disconnected', 'deleted', 'conflict', 'unbound', 'no secret', 'no source'])('saves locally without sending or advertising success when %s', async state => {
+    it.each(['deleted', 'no source'])('prevents publishing the active book instead when the target is %s', async state => {
+        const fixture = makeFixture({ withCampaigns: true, communityOnKickstarter: true });
+        if (state === 'no source') fixture.plugin.settings.books[0].sourceFolder = '';
+        else fixture.kickstarter.targetBookId = 'missing';
+        const { modal, content } = publisher(fixture, fixture.kickstarter.id);
+        await modal.onOpen();
+        expect(content.buttonNamed('Publish').disabled).toBe(true);
+        expect(content.content).toContain('Choose a book');
+        expect(AuthorProgressRenderService.prototype.saveAprOutput).not.toHaveBeenCalled();
+        expect(uploadAprToCommunity).not.toHaveBeenCalled();
+    });
+
+    it.each(['paused', 'private', 'disconnected', 'conflict', 'unbound', 'no secret'])('saves locally without sending or advertising success when %s', async state => {
         const fixture = makeFixture({ withCampaigns: true, communityOnKickstarter: true });
         const { plugin, kickstarter, patreon } = fixture;
         const share = plugin.settings.communityShare;
@@ -259,8 +271,6 @@ describe('AuthorProgressModal publisher workflow', () => {
         if (state === 'disconnected') share.connection.status = 'disconnected';
         if (state === 'unbound') share.connection.projectId = '';
         if (state === 'no secret') share.connection.secretId = '';
-        if (state === 'no source') plugin.settings.books[0].sourceFolder = '';
-        if (state === 'deleted') kickstarter.targetBookId = 'missing';
         if (state === 'conflict') patreon.sendToCommunity = true;
         const { modal, content } = publisher(fixture, kickstarter.id);
         await modal.onOpen();
@@ -367,6 +377,20 @@ describe('AuthorProgressModal publisher workflow', () => {
         await content.buttonNamed('Publish').click();
         expect(AuthorProgressRenderService.prototype.saveAprOutput).not.toHaveBeenCalled();
         expect(notices.join(' ')).toContain('report changed');
+    });
+
+    it('skips a scheduled report whose book is absent after restoring settings', async () => {
+        const fixture = makeFixture({ withCampaigns: true, communityOnKickstarter: true });
+        const { plugin, kickstarter } = fixture;
+        plugin.settings.authorProgress!.campaigns = [kickstarter];
+        Object.assign(kickstarter, { isActive: true, updateFrequency: 'weekly', targetBookId: 'missing', lastPublishedDate: '2020-01-01' });
+        const host = plugin as unknown as RadialTimelinePlugin;
+        const render = new AuthorProgressRenderService(host, fixture.app);
+        await new AuthorProgressCampaignService(host, render).checkAutoUpdate();
+        expect(render.saveAprOutput).not.toHaveBeenCalled();
+        expect(uploadAprToCommunity).not.toHaveBeenCalled();
+        expect(kickstarter.lastPublishedDate).toBe('2020-01-01');
+        await expect(render.buildReport(kickstarter.id)).rejects.toThrow('Choose a book');
     });
 
     it('refuses a retry to a different book even when its title and artwork match', async () => {

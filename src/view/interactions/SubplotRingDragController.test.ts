@@ -714,6 +714,23 @@ describe('a timeline in a popout window follows each press there', () => {
         expect(isSubplotDragActive()).toBe(false);
     });
 
+    it.each(['touch', 'pen'])('uses the %s lift position even when the last move missed the ring', async (pointerType) => {
+        const { svg, groups } = buildTimeline();
+        const controller = new SubplotRingDragController({ plugin: makePlugin(lighthouseSubplots), renderScope, sceneData: [] } as never, svg as never, { mode: 'narrative', onRefresh: () => {} });
+        const internals = controller as unknown as SubplotPress;
+        internals.findTarget = event => (event as PointerEvent).clientX < 50 ? null : ({ ring: KEEPERS_RING, element: new FakeEl(['rt-void-cell'], { 'data-ring': String(KEEPERS_RING) }) });
+        internals.startDrag(pointer('pointerdown', 0, 0, { pointerType, pointerId: 1 }), groups.get(`${SHIPWRECK_RING}:14 Scene`)!);
+        expect(isSubplotDragActive()).toBe(true);
+        timelineWindow.dispatchEvent(pointer('pointermove', 30, 0, { pointerType, pointerId: 1 }));
+        expect(internals.dragging).toBe(true);
+        timelineWindow.dispatchEvent(pointer('pointercancel', 0, 0, { pointerId: 2 }));
+        expect(internals.dragging).toBe(true);
+        timelineWindow.dispatchEvent(pointer('pointerup', 60, 0, { pointerType, pointerId: 1 }));
+        await vi.runAllTimersAsync();
+        expect(memberships).toEqual([{ path: path('14 Scene'), change: { kind: 'move', from: SHIPWRECK, to: KEEPERS } }]);
+        expect(isSubplotDragActive()).toBe(false);
+    });
+
     it('a plain click on a subplot ring scene never leaves a subplot drag armed', () => {
         const { svg, groups } = buildTimeline();
         const controller = new SubplotRingDragController({ plugin: makePlugin(lighthouseSubplots), renderScope, sceneData: [] } as never, svg as never, { mode: 'narrative', onRefresh: () => {} });

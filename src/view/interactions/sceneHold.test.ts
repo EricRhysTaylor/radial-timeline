@@ -30,7 +30,7 @@ function makeTimeline() {
     return {
         press: (type: string, x = 100, y = 100, more = {}) => onSvg.get('pointerdown')?.(pointer(type, x, y, more)),
         move: (x: number, y: number) => send('pointermove', pointer('touch', x, y)),
-        lift: () => send('pointerup', pointer('touch', 100, 100)),
+        lift: (x = 100) => send('pointerup', pointer('touch', x, 100)),
         cancel: () => send('pointercancel', pointer('touch', 100, 100)),
         rightClick: () => onSvg.get('contextmenu')?.({ target: group, preventDefault() {}, stopPropagation() {} }),
         redraw: () => closing.forEach(cb => cb()),
@@ -40,6 +40,15 @@ function makeTimeline() {
 
 describe('the scene menu while a finger holds a scene', () => {
     beforeEach(() => { opened.length = 0; });
+
+    it('does not open a waiting menu when only the release reached another ring', () => {
+        const timeline = makeTimeline();
+        timeline.press('touch');
+        timeline.rightClick();
+        timeline.lift(168);
+        expect(opened).toHaveLength(0);
+        expect(timeline.followed()).toBe(0);
+    });
 
     for (const type of ['touch', 'pen']) {
         it(`waits until the ${type} lifts`, () => {

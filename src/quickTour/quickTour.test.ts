@@ -7,7 +7,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ItemView, Menu } from 'obsidian';
 import { QuickTour } from './QuickTour';
-import { intersection, placeCard, type Box } from './tourLayout';
+import { enclosingBox, intersection, placeCard, type Box } from './tourLayout';
 import { inquirySteps, timelineSteps } from './tourSteps';
 
 vi.mock('../i18n', () => ({ t: (key: string) => key.split('.').pop() }));
@@ -74,6 +74,23 @@ describe('Quick Tour', () => {
         const lookup = root.querySelectorAll;
         Object.assign(root, { querySelectorAll: (s: string) => s === '.inq-zone-dot' ? [hidden, visible] : lookup(s) });
         expect(inquirySteps(root, false, false).find(s => s.id === 'question')?.target).toBe(visible);
+    });
+
+    it('pairs each key with its own panel and keeps the tour beside a tall key', () => {
+        const root = pane('welcome');
+        const lookup = root.querySelectorAll;
+        const rings = {}, legend = {};
+        Object.assign(root, { querySelectorAll: (s: string) => s === '.ert-timeline-subplot-key' ? [rings]
+            : s === '.ert-timeline-legend' ? [legend] : lookup(s) });
+        const steps = timelineSteps(root, 'narrative', false, true);
+        expect(steps.find(s => s.id === 'rings')?.panel).toBe(rings);
+        expect(steps.find(s => s.id === 'keys')?.panel).toBe(legend);
+        expect(steps.find(s => s.id === 'rings')?.body).toContain('subplotDrag');
+        const area = enclosingBox({ left: 1021, top: 84, width: 24, height: 24 },
+            { left: 990, top: 124, width: 330, height: 760 });
+        expect(area).toEqual({ left: 990, top: 84, width: 330, height: 800 });
+        const card = placeCard({ left: 10, top: 80, width: 1356, height: 942 }, area, 365, 200);
+        expect(card.left + 365).toBeLessThan(area.left);
     });
 
     it('keeps the mode order in sync with the real keyboard mapping and explains separate keys', () => {

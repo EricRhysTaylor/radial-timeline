@@ -7,7 +7,7 @@
 import { ItemView, Notice, type App, type Command, type Menu, setIcon } from 'obsidian';
 import { setAccessibleLabel } from '../utils/domTooltip';
 import { t } from '../i18n';
-import { intersection, placeCard } from './tourLayout';
+import { enclosingBox, intersection, placeCard, type Box } from './tourLayout';
 import { copy, type TourStep } from './tourSteps';
 
 type Kind = 'timeline' | 'inquiry';
@@ -143,6 +143,23 @@ export class QuickTour {
         setAccessibleLabel(dialog, copy(this.kind === 'timeline' ? 'titleTimeline' : 'titleInquiry'));
         doc.body.appendChild(dialog);
         const halo = dialog.createDiv({ cls: 'ert-tour-target', attr: { 'aria-hidden': 'true' } });
+        const icon = halo.createDiv({ cls: 'ert-tour-icon' });
+        const keyPanel = halo.createDiv({ cls: 'ert-tour-panel' });
+        let preview: Element | undefined;
+        // Reveal the real rendered key without clicking, pinning, changing
+        // settings or taking over its normal hover and dismissal listeners.
+        const showPanel = (panel?: Element) => {
+            if (preview === panel) return;
+            if (preview) {
+                resize.unobserve(preview);
+                preview.classList.remove('ert-tour-preview');
+            }
+            preview = panel;
+            if (preview) {
+                preview.classList.add('ert-tour-preview');
+                resize.observe(preview);
+            }
+        };
         const box = dialog.createDiv({ cls: 'ert-tour-box' });
         const card = box.createDiv({ cls: 'ert-tour-card' });
         const live = card.createDiv({ attr: { 'aria-live': 'polite', 'aria-atomic': 'true' } });
@@ -189,7 +206,21 @@ export class QuickTour {
             id = step.id;
             const key = JSON.stringify([id, index, total, step.body, step.keys]);
             if (signature !== key) { render(step); signature = key; }
-            const target = intersection(step.target.getBoundingClientRect(), bounds);
+            showPanel(step.panel);
+            const trigger = intersection(step.target.getBoundingClientRect(), bounds);
+            const panel = preview && intersection(preview.getBoundingClientRect(), bounds);
+            const paired = panel && panel.width > 0 && panel.height > 0;
+            const target = paired ? enclosingBox(trigger, panel) : trigger;
+            halo.classList.toggle('ert-tour-pair', !!paired);
+            if (paired) {
+                const outline = (el: HTMLElement, rect: Box) => el.setCssProps({
+                    left: (rect.left - target.left) + 'px', top: (rect.top - target.top) + 'px',
+                    width: (rect.width + 8) + 'px', height: (rect.height + 8) + 'px'
+                });
+                outline(icon, trigger);
+                outline(keyPanel, panel);
+                icon.classList.toggle('ert-tour-from-right', trigger.left < bounds.left + 32);
+            }
             halo.setCssProps({
                 left: (target.left - 4) + 'px', top: (target.top - 4) + 'px',
                 width: (target.width + 8) + 'px', height: (target.height + 8) + 'px'
@@ -211,6 +242,7 @@ export class QuickTour {
         const resize = new win.ResizeObserver(schedule);
         const changes = new win.MutationObserver(schedule);
         const close = () => {
+            showPanel();
             resize.disconnect();
             changes.disconnect();
             win.cancelAnimationFrame(frame);

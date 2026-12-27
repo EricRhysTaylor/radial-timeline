@@ -156,7 +156,7 @@ export class SubplotRingDragController {
     }
 
     private startDrag(evt: PointerEvent, group: SVGGElement): void {
-        if (evt.button !== 0 || this.confirming) return;
+        if (evt.button !== 0 || evt.isPrimary === false || this.confirming || this.sourceGroup) return;
         const encodedPath = group.getAttribute('data-path');
         const ring = this.ringOf(group);
         const subplot = this.membershipOf(ring);
@@ -180,9 +180,9 @@ export class SubplotRingDragController {
         // Follow the press on the timeline's own window, a popout's included.
         this.stopPressListeners();
         this.endPress = listenOnOwnerWindow(group, {
-            pointermove: (e) => this.onPointerMove(e),
-            pointerup: (e) => { void this.onPointerUp(e); },
-            pointercancel: () => { if (!this.confirming) this.reset(); },
+            pointermove: (e) => { if (e.pointerId === evt.pointerId) this.onPointerMove(e); },
+            pointerup: (e) => { if (e.pointerId === evt.pointerId) void this.onPointerUp(e); },
+            pointercancel: (e) => { if (e.pointerId === evt.pointerId && !this.confirming) this.reset(); },
             keydown: (e) => this.onKey(e),
             keyup: (e) => this.onKey(e),
         });
@@ -220,6 +220,13 @@ export class SubplotRingDragController {
         this.holdTimer = null;
         // The press is over: a release on the confirmation that may follow is not part of it.
         this.stopPressListeners();
+        // A finger can cross the ring boundary between the last move and
+        // lift. Resolve the actual drop, including lifting off the timeline.
+        if (this.byTouch) {
+            const moved = Math.hypot(evt.clientX - this.startX, evt.clientY - this.startY) >= MOVE_THRESHOLD_PX;
+            if (moved && !this.dragging) this.beginDrag();
+            this.target = moved ? this.findTarget(evt) : null;
+        }
         if (this.dragging) {
             lastSubplotDragTime = Date.now();
             // Shift is read at the drop: releasing it first makes the drop a move.

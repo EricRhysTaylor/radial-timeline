@@ -2721,6 +2721,7 @@ export const en = {
             sceneTouch: 'Tap a scene to see its details. Tap it again to open the note.',
             rings: 'Find a subplot',
             ringHint: 'Click Layers to keep the ring key open. Hover a subplot to highlight its scenes.',
+            subplotDrag: 'Drag between inner rings to move or add a scene to a subplot. Drag on the outer ring to reorder.',
             touchRing: 'Tap Layers for a list of subplot rings, from the outside in.',
             shift: 'Hold Shift for a quick look.',
             characters: 'In Narrative, the eye shows or hides character lanes.',

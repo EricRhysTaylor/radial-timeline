@@ -20,6 +20,42 @@ dialog.ert-tour::backdrop { background: transparent; }
     outline: 2px solid var(--interactive-accent);
     box-shadow: 0 0 0 100vmax var(--background-modifier-cover);
 }
+/* Preview the pane's actual keys while the modal keeps them read-only. */
+.ert-timeline-subplot-key.ert-tour-preview,
+.ert-timeline-legend.ert-tour-preview {
+    display: block;
+    opacity: 1;
+    transform: none;
+    transition: none;
+    pointer-events: none;
+}
+.ert-tour-target.ert-tour-pair { outline: none; }
+.ert-tour-icon, .ert-tour-panel {
+    display: none;
+    position: absolute;
+    pointer-events: none;
+    border-radius: 8px;
+    outline: 2px solid var(--interactive-accent);
+}
+.ert-tour-pair :is(.ert-tour-icon, .ert-tour-panel) { display: block; }
+.ert-tour-icon::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: calc(100% + 8px);
+    transform: translateY(-50%);
+    border-block: 7px solid transparent;
+    border-left: 10px solid var(--interactive-accent);
+}
+.ert-tour-icon.ert-tour-from-right::before {
+    left: calc(100% + 8px);
+    right: auto;
+    transform: translateY(-50%) rotate(180deg);
+}
+@media (max-width: 760px), (max-height: 600px) {
+    .ert-timeline-subplot-key.ert-tour-preview .ert-timeline-subplot-key__surface,
+    .ert-timeline-legend.ert-tour-preview { max-height: 40vh; }
+}
 .ert-tour-box {
     position: absolute;
     --ert-tour-border: var(--background-modifier-border-hover);

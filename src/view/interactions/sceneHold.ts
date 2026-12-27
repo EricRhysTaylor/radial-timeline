@@ -83,7 +83,8 @@ export function followSceneHolds(scope: SceneHoldScope, svg: SVGSVGElement): voi
                 },
                 pointerup: (e) => {
                     if (!mine(e)) return;
-                    const open = hold?.menu;
+                    const open = hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) < STILL_PX
+                        ? hold.menu : null;
                     endHold();
                     open?.();
                 },

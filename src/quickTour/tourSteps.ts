@@ -11,6 +11,7 @@ export interface TourStep {
     id: string;
     target: Element;
     body: string;
+    panel?: Element;
     keys?: { label: string; hint: string }[];
 }
 
@@ -49,11 +50,12 @@ export function timelineSteps(root: HTMLElement, mode: string, saga: boolean, to
         const body = [copy(touch ? 'touchRing' : 'ringHint')];
         if (!touch && mode !== 'chronologue') body.push(copy('shift'));
         if (mode === 'narrative') body.push(copy('characters'));
-        steps.push({ id: 'rings', target: layers, body: body.join(' ') });
+        if (touch && mode === 'narrative') body.push(copy('subplotDrag'));
+        steps.push({ id: 'rings', target: layers, panel: root.querySelectorAll('.ert-timeline-subplot-key')[0], body: body.join(' ') });
     }
     const keys = anchor('.ert-timeline-legend__trigger');
     if (keys && mode !== 'gossamer') steps.push({
-        id: 'keys', target: keys,
+        id: 'keys', target: keys, panel: root.querySelectorAll('.ert-timeline-legend')[0],
         body: copy('keyHint') + (mode === 'chronologue' && !touch ? ' ' + copy('chronoShift') : '')
     });
     const search = anchor('.ert-timeline-search') ?? book;

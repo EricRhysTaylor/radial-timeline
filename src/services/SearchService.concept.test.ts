@@ -123,7 +123,7 @@ describe('concept search through the transaction', () => {
 
         expect([...h.plugin.searchState.hits.keys()]).toEqual(['real.md']);
         expect(h.plugin.searchState.droppedClaims).toBe(1);
-        const report = previewTokenReport(h.plugin)!;
+        const report = previewTokenReport(h.plugin, 'search')!;
         expect(report).not.toMatch(/homecoming|coast|real.md|fake.md|localhost/);
         expect(JSON.parse(report)).toMatchObject({ estimatedInput: expect.any(Number), blockedBeforeSend: false,
             attempts: [{ family: 'qwen', reportedInput: null }] });

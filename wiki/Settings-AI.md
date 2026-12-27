@@ -78,7 +78,7 @@ Cloud providers process submitted content under their own retention, caching, an
 
 **Advanced → Local token report → Preview report** compares the estimated input with the last local run. A positive input difference means the server counted more tokens. Each retry has its own entry and may include a changed prompt. A missing count appears as `null`. If the plugin stopped the request before sending, there is no server count.
 
-The report stays in memory until replaced, cleared or the plugin unloads. It contains counts, limits, model family, backend and outcomes. It excludes prompts, replies, book names, file paths, server addresses and keys. Review it before copying. Sharing it is optional. No report is sent automatically.
+The last local AI request and the last search request have separate reports. Use **View search** to switch when both exist. Search stops reading once it has an answer, so the server counts are usually unavailable. Each report stays in memory until replaced, cleared or the plugin unloads. It contains counts, limits, model family, backend and outcomes. It excludes prompts, replies, book names, file paths, server addresses and keys. Review it before copying. Sharing it is optional. No report is sent automatically.
 
 Choose **Provider → Local LLM** to use Ollama, LM Studio, or another OpenAI-compatible server. Select a model and run **Validate Local LLM** to check its readiness for the features you use.
 

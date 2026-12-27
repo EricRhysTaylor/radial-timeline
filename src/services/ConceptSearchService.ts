@@ -247,7 +247,7 @@ async function callJson<T>(input: JsonCallInput): Promise<{ ok: true; value: T }
     const size = requestSize(input.systemPrompt, input.userPrompt, input.schema, input.outputTokens);
     const reserve = input.outputTokens + SEARCH_MARGIN;
     const record = beginTokenReport(input.plugin, getDeclaredContextWindowForActiveModel(input.localLlm),
-        size - reserve, input.budget - reserve, input.outputTokens);
+        size - reserve, input.budget - reserve, input.outputTokens, 'search');
     if (size > input.budget) {
         throw new Error(t('ui.conceptSearchService.budgetTooSmall'));
     }

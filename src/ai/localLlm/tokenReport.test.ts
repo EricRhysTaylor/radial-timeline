@@ -37,3 +37,15 @@ it('never mixes concurrent calls or copies raw error keys or finish reasons', ()
     a('ollama', 'model', 400, null, true);
     expect(JSON.parse(previewTokenReport(owner)!)).toMatchObject({ estimatedInput: 2200, attempts: [{ reportedInput: null, outcome: 'response received' }] });
 });
+
+it('keeps the measured generation separate from a streamed search with no usage', () => {
+    const owner = {};
+    beginTokenReport(owner, 8192, 100, 2000, 500)('ollama', 'qwen', 500, { usage: { prompt_tokens: 140 } }, true);
+    const measured = previewTokenReport(owner);
+    beginTokenReport(owner, null, 120, 2000, 200, 'search')('ollama', 'qwen', 200, { clientCompletedJson: true }, true);
+    expect(JSON.parse(previewTokenReport(owner, 'search')!).attempts[0].reportedInput).toBeNull();
+    expect(previewTokenReport(owner)).toBe(measured);
+    clearTokenReport(owner, 'search');
+    expect(previewTokenReport(owner, 'search')).toBeUndefined();
+    expect(previewTokenReport(owner)).toBe(measured);
+});

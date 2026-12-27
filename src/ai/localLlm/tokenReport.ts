@@ -41,28 +41,32 @@ interface TokenReport {
     attempts: (ReturnType<typeof measure> & { inputDifference: number | null })[];
 }
 
-const reports = new WeakMap<object, TokenReport>();
+type Source = 'generation' | 'search';
+const reports = {
+    generation: new WeakMap<object, TokenReport>(),
+    search: new WeakMap<object, TokenReport>()
+};
 
-export function beginTokenReport(owner: object, context: number | null, estimate: number, ceiling: number, reply: number) {
+export function beginTokenReport(owner: object, context: number | null, estimate: number, ceiling: number, reply: number, source: Source = 'generation') {
     const report: TokenReport = {
         contextWindow: count(context), estimatedInput: count(estimate), inputCeiling: count(ceiling),
         plannedOutput: count(reply), blockedBeforeSend: estimate > ceiling, attempts: []
     };
-    if (report.blockedBeforeSend) reports.set(owner, report);
+    if (report.blockedBeforeSend) reports[source].set(owner, report);
     return (...args: Parameters<typeof measure>): void => {
         const attempt = measure(...args);
         const inputDifference = attempt.reportedInput === null || report.estimatedInput === null
             ? null : attempt.reportedInput - report.estimatedInput;
         report.attempts.push({ ...attempt, inputDifference });
-        reports.set(owner, report);
+        reports[source].set(owner, report);
     };
 }
 
-export function previewTokenReport(owner: object): string | undefined {
-    const report = reports.get(owner);
+export function previewTokenReport(owner: object, source: Source = 'generation'): string | undefined {
+    const report = reports[source].get(owner);
     return report && JSON.stringify(report, null, 2);
 }
 
-export function clearTokenReport(owner: object): void {
-    reports.delete(owner);
+export function clearTokenReport(owner: object, source: Source = 'generation'): void {
+    reports[source].delete(owner);
 }

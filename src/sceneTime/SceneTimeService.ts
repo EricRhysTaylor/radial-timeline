@@ -260,8 +260,10 @@ export class SceneTimeService extends Component {
                 data.scenes[newPath] = data.scenes[oldPath];
                 delete data.scenes[oldPath];
             }, disk => {
-                // Another device may have marked a scene of that name since. If only the new name has marks, it made this same move.
+                // Another device may have marked a scene of that name since.
                 if (hasMarks(disk, newPath) && hasMarks(disk, oldPath)) throw conflict();
+                // Only the new name has marks: that device made this same move, and may have edited them after it.
+                return !hasMarks(disk, newPath);
             }).catch(error => new Notice(String(error)));
         }));
         this.register(() => { if (this.timer !== undefined) window.clearTimeout(this.timer); this.listeners.clear(); this.cache.clear(); });
@@ -593,7 +595,8 @@ export class SceneTimeService extends Component {
         }
     }
 
-    private write(update: (data: TimeStore) => void, verify?: (disk: TimeStore) => void, beforeReplace?: () => void): Promise<void> {
+    /** `verify` throws to refuse the change, or returns false when the file already has it. */
+    private write(update: (data: TimeStore) => void, verify?: (disk: TimeStore) => boolean | void, beforeReplace?: () => void): Promise<void> {
         const operation = this.pendingWrite.then(async () => {
             if (this.error) throw new Error(this.error);
             const next = parseTimeStore(JSON.stringify(this.data));
@@ -603,7 +606,7 @@ export class SceneTimeService extends Component {
             const raw = (await io.exists(STORE_PATH)) ? await io.read(STORE_PATH) : null;
             const disk = raw !== null ? parseTimeStore(raw) : { schemaVersion: 3 as const, scenes: {} };
             if (disk.schemaVersion !== 3 && disk.schemaVersion !== 4 && disk.schemaVersion !== 5) throw new Error(t('sceneTime.errors.unsupportedFile'));
-            verify?.(disk);
+            if (verify?.(disk) === false) { this.adoptStore(disk); return; }
             const merged = mergeChanges(this.data, next, disk);
             const root = normalizePath('Radial Timeline');
             if (!(await io.exists(root))) await io.mkdir(root);

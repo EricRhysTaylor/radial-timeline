@@ -191,7 +191,7 @@ describe('scene time decision persistence', () => {
         const storePath = 'Radial Timeline/Scene Time/decisions.json';
         const marks = { Bell: { action: 'add', minutes: 5 } };
         const file = (scenes: object) => JSON.stringify({ schemaVersion: 3, scenes });
-        const f = fixture(file({ [testScene]: marks, 'Scenes/Gone.md': {} }));
+        const f = fixture(file({ [testScene]: { ...marks, Tea: { action: 'add', minutes: 3 } }, 'Scenes/Gone.md': {} }));
         const renames: ((file: TFile, oldPath: string) => void)[] = [];
         Object.assign(f.plugin.app.vault, { on: (name: string, run: (file: TFile, oldPath: string) => void) => { if (name === 'rename') renames.push(run); return {}; } });
         Object.assign(f.plugin.app.workspace, { on: () => ({}) });
@@ -206,11 +206,16 @@ describe('scene time decision persistence', () => {
         await new Promise(resolve => setTimeout(resolve, 20));
         expect(f.files.get(storePath)).toBe(both);
         expect(f.adapter.write).not.toHaveBeenCalled();
-        // The other device renamed the scene itself: its file already holds the move.
-        f.files.set(storePath, file({ 'Scenes/Gone.md': marks }));
+        // The other device renamed the scene itself, then changed one mark and removed another: its newer marks win.
+        const newer = file({ 'Scenes/Gone.md': { Bell: { action: 'add', minutes: 7 } } });
+        f.files.set(storePath, newer);
         renames[0](f.file, testScene);
-        await vi.waitFor(() => expect(f.adapter.write).toHaveBeenCalled());
-        expect(parseTimeStore(f.files.get(storePath)!).scenes).toEqual({ 'Scenes/Gone.md': marks });
+        await new Promise(resolve => setTimeout(resolve, 20));
+        expect(f.files.get(storePath)).toBe(newer);
+        // The next save here starts from what that device wrote.
+        await f.service.addStoryMarks('Scenes/Other', { 'Scenes/Other/Kept.md': marks });
+        expect(parseTimeStore(f.files.get(storePath)!).scenes).toEqual({
+            'Scenes/Gone.md': { Bell: { action: 'add', minutes: 7 } }, 'Scenes/Other/Kept.md': marks });
         f.service.unload();
     });
 

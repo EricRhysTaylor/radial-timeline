@@ -93,6 +93,17 @@ it('leaves the Community connection and writing sessions out of every copy, and 
     expect(restoredSettings(copy, live)).toEqual(live);
 });
 
+it('keeps live report destinations and ignores sharing choices in old copies', async () => {
+    const { api, files } = fakeFiles();
+    const optedIn = { campaigns: [{ id: 'report', sendToCommunity: true, lastCommunityUploadedAt: 'old' }] };
+    const optedOut = { campaigns: [{ id: 'report', sendToCommunity: false }] };
+    const old = settings('Then', { authorProgress: optedIn });
+    await takeSnapshot(api, 'by-hand', old, at('2026-12-17'));
+    expect(JSON.parse([...files.values()][0])).not.toHaveProperty('authorProgress');
+    expect(restoredSettings(old, settings('Now', { authorProgress: optedOut }))).toEqual(settings('Then', { authorProgress: optedOut }));
+    expect(restoredSettings(old, settings('Now'))).not.toHaveProperty('authorProgress');
+});
+
 describe('settings copy names', () => {
     it('names a daily copy by its day, and others by day, time and why', () => {
         expect(snapshotFileName('daily', at('2026-12-16'))).toBe('settings 2026-12-16.json');

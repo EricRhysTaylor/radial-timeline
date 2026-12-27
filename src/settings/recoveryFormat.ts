@@ -27,7 +27,8 @@ const portable = [
     'runtimeRateProfiles', 'defaultRuntimeProfileId', 'runtimeContentType', 'runtimeDialogueWpm', 'runtimeActionWpm',
     'runtimeNarrationWpm', 'runtimeBeatSeconds', 'runtimePauseSeconds', 'runtimeLongPauseSeconds',
     'runtimeMomentSeconds', 'runtimeSilenceSeconds', 'pandocLayouts', 'pdfBindingGutter', 'customPandocMetadata',
-    'customLatexPreamble', 'pandocTemplates', 'authorProgress',
+    // Keep report schedules, destinations and sharing consent together on the live vault.
+    'customLatexPreamble', 'pandocTemplates',
 ] as const satisfies readonly (keyof (RadialTimelineSettings & LegacyPersistedSettings))[];
 
 type Data = Record<string, unknown>;
@@ -41,6 +42,8 @@ export function recoveryData(data: Data): Data {
 
 export function restoreRecoveryData(data: Data, live: Data): Data {
     const result = { ...live };
+    // Loading an in-memory cache as legacy settings would re-import deleted sessions.
+    delete result.inquirySessionCache;
     for (const key of portable) delete result[key];
     return Object.assign(result, recoveryData(data));
 }

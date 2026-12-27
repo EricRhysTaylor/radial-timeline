@@ -1662,6 +1662,15 @@ describe('an old field that moves to secret storage', () => {
         });
     });
 
+    it('does not migrate deleted Inquiry sessions back from memory during restore', async () => {
+        const { vault, plugin } = await openVault();
+        const copy = await plugin.backUpSettingsNow();
+        Object.assign(plugin.settings, { inquirySessionCache: { sessions: [{ key: 'deleted' }], max: 10 } });
+        await plugin.restoreSettingsSnapshot(copy);
+        expect(plugin.settings.inquirySessionCache?.sessions).toEqual([]);
+        expect([...vault.files.keys()].some(path => path.endsWith('/sessions.json'))).toBe(false);
+    });
+
     it('stays through Restore settings', async () => {
         const { vault, plugin } = await openVault(withField());
         const copy = await plugin.backUpSettingsNow();

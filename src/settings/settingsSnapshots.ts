@@ -194,7 +194,18 @@ async function writeSnapshot(files: SnapshotFiles, kind: Exclude<SettingsSnapsho
             path = normalizePath(`${SETTINGS_HISTORY}/${snapshotFileName(kind, at)}`);
         }
     }
-    const text = formatRecovery(data);
+    let text: string;
+    try {
+        text = formatRecovery(data);
+    } catch (error) {
+        if (kind === 'by-hand') throw error;
+        // Preserve pre-books and damaged input before migration or repair. Never
+        // offer it to Restore, or let it displace a usable daily copy.
+        const base = path.slice(0, -5) + ' (needs repair)';
+        path = base + '.json';
+        for (let n = 1; await files.exists(path); n++) path = base + '-' + n + '.json';
+        text = JSON.stringify({ needsRepair: true, project: { ...snapshotData(data), sourcePath: data.sourcePath } }, null, 2);
+    }
     await files.write(path, text);
     if (await files.read(path) !== text) throw new Error(t('ui.main.settingsWriteNotConfirmed'));
     return path;
@@ -215,6 +226,7 @@ export async function takeDailySnapshot(files: SnapshotFiles, data: Record<strin
         if (previous && sameAuthorSettings(previous, snapshotData(data))) return null;
     }
     const path = await writeSnapshot(files, 'daily', data, now);
+    if (!parseSnapshotPath(path)) return path;
     for (const old of dailies.slice(DAILY_SNAPSHOTS_KEPT - 1)) await files.trash(old.path);
     return path;
 }
@@ -232,6 +244,7 @@ export async function takeSyncSnapshot(files: SnapshotFiles, data: Record<string
         if (previous && sameAuthorSettings(previous, snapshotData(data))) return null;
     }
     const path = await writeSnapshot(files, 'before-sync', data, now);
+    if (!parseSnapshotPath(path)) return path;
     const firstKept = snapshotDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (SYNC_SNAPSHOT_DAYS - 1)));
     for (const [i, old] of copies.entries()) {
         if (old.day < firstKept || i >= SYNC_SNAPSHOTS_MAX - 1) await files.trash(old.path);
@@ -289,12 +302,16 @@ export async function refreshCurrentSettings(files: SnapshotFiles, data: Record<
     const text = formatRecovery(data);
     const exists = await files.exists(CURRENT_SETTINGS);
     const old = exists ? await files.read(CURRENT_SETTINGS) : '';
-    if (old === text) return;
+    const normalized = old.replace(/\r\n/g, '\n');
+    if (normalized === text) return;
     if (exists) {
         if (!files.process) throw new Error(t('ui.main.settingsWriteNotConfirmed'));
         const other = parseRecovery(old, true);
-        if (old !== formatRecovery(other)) throw new Error(t('ui.main.settingsCopyNotSettings'));
-        if (!prior || !Array.isArray(JSON.parse(prior).books) || old !== formatRecovery(JSON.parse(prior))) {
+        if (normalized !== formatRecovery(other)) throw new Error(t('ui.main.settingsCopyNotSettings'));
+        let priorCopy: string | undefined;
+        try { if (prior) priorCopy = formatRecovery(JSON.parse(prior)); }
+        catch { /* Preserve the existing version if the previous settings needed repair. */ }
+        if (normalized !== priorCopy) {
             await writeSnapshot(files, 'before-replace', other, new Date());
         }
         await files.process(CURRENT_SETTINGS, value => {

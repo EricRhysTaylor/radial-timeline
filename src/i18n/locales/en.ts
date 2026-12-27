@@ -4284,7 +4284,7 @@ export const en = {
             backUpSettingsDone: 'Settings backed up to {{path}}.',
             backUpSettingsFailed: 'Radial Timeline couldn’t back up its settings: {{reason}}',
             restoreSettingsName: 'Restore settings',
-            restoreSettingsDesc: 'Preview a copy before restoring. AI connections, Community and writing sessions stay as they are.',
+            restoreSettingsDesc: 'Preview a copy before restoring. AI settings, title-page contact details, Community and writing sessions stay as they are.',
             restoreSettingsNone: 'No copies yet',
             restoreSettingsButton: 'Restore',
             restoreSettingsConfirmTitle: 'Restore settings from {{copy}}?',

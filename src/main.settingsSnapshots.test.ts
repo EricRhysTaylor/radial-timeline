@@ -74,7 +74,7 @@ function makePlugin(files: Map<string, string>, folders: Set<string>, { gone = [
             loadLocalStorage: () => 'here',
             saveLocalStorage: () => undefined,
             vault: {
-                create: adapter.write,
+                create: () => { throw Error('Vault index not ready'); },
                 adapter,
                 configDir: '.obsidian',
                 getMarkdownFiles: () => [],
@@ -545,4 +545,30 @@ it('updates the portable copy only after a real save and checks the exact restor
     files.set(copy, files.get(current)!);
     await expect(plugin.restoreSettingsSnapshot(copy, preview)).rejects.toThrow();
     expect(bookTitle(files.get(DATA))).toBe('Next');
+});
+
+it('can undo a restore that removed a book and its Canvas choices', async () => {
+    const memory = { schemaVersion: 1, canvases: { 'Ideas.canvas': [
+        { bookId: 'book-1', subplot: 'Letters', color: '#abcdef', cards: ['one'], created: true }
+    ] } };
+    const earlier = JSON.parse(settingsFile('Earlier'));
+    earlier.books[0].id = earlier.activeBookId = 'another';
+    const files = new Map([[DATA, settingsFile('Now', { canvasSubplotMemory: memory })], [COPY, JSON.stringify(earlier)]]);
+    const plugin = makePlugin(files, new Set([SETTINGS_SNAPSHOT_FOLDER]));
+    await plugin.loadSettings();
+    const { before } = await plugin.restoreSettingsSnapshot(COPY);
+    expect(plugin.settings.books[0].id).toBe('another');
+    await plugin.restoreSettingsSnapshot(before);
+    expect(plugin.settings.canvasSubplotMemory).toMatchObject(memory);
+});
+
+it('restores narration to unset even after recording a newer choice', async () => {
+    const files = new Map([[DATA, settingsFile('Now')]]);
+    const plugin = makePlugin(files, new Set());
+    await plugin.loadSettings();
+    const copy = await plugin.backUpSettingsNow();
+    plugin.settings.books[0].narrationMode = 'first';
+    await plugin.saveSettings();
+    await plugin.restoreSettingsSnapshot(copy);
+    expect(plugin.settings.books[0].narrationMode).toBeUndefined();
 });

@@ -1719,7 +1719,16 @@ export default class RadialTimelinePlugin extends Plugin {
             exists: path => adapter.exists(path),
             list: path => adapter.list(path),
             read: path => adapter.read(path),
-            create: async (path, text) => { await app.vault.create(path, text); },
+            create: async (path, text) => {
+                // The parent can be missing from the index during startup, or
+                // immediately after mkdir. Never retry over an arriving file.
+                if (await adapter.exists(path)) throw new Error(t('ui.main.settingsWriteNotConfirmed'));
+                if (app.vault.getFolderByPath(path.slice(0, path.lastIndexOf('/')))) {
+                    await app.vault.create(path, text);
+                } else {
+                    await adapter.write(path, text);
+                }
+            },
             process: (path, change) => adapter.process(path, change),
             write: (path, data) => adapter.write(path, data),
             mkdir: path => adapter.mkdir(path),

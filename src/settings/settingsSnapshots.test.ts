@@ -270,7 +270,7 @@ describe('the portable recovery copy', () => {
         const first = files.get(CURRENT_SETTINGS)!;
         expect(first).not.toContain('private');
         api.process = async () => { throw Error('unexpected write'); };
-        await refreshCurrentSettings(api, { ...live, cachedReleaseNotes: 999, subplotColors: { a: 1, b: 2 } }, JSON.stringify(live));
+        await refreshCurrentSettings(api, { ...live, activeBookId: 'another', timelineScope: 'saga', sourcePath: 'changed', cachedReleaseNotes: 999, subplotColors: { a: 1, b: 2 } }, JSON.stringify(live));
         expect(files.size).toBe(1);
         const restored = restoredSettings(await readSnapshot(api, CURRENT_SETTINGS), { ...live, cachedReleaseNotes: 'new' });
         expect(restored).toEqual({ ...live, cachedReleaseNotes: 'new' });
@@ -317,4 +317,26 @@ describe('the portable recovery copy', () => {
         await expect(refreshCurrentSettings(api, settings('Second'), JSON.stringify(settings('First')))).rejects.toThrow();
         expect(files.get(CURRENT_SETTINGS)).toBe('arrived meanwhile');
     });
+});
+
+it('preserves old and damaged settings without offering invalid restores', async () => {
+    const { api, files } = fakeFiles();
+    for (const data of [{ sourcePath: 'Before', localApiKey: 'secret' }, { books: [null], sourcePath: 'Before' }]) {
+        const path = await takeDailySnapshot(api, data, at('2026-12-13'));
+        expect(path).toContain('needs repair');
+        expect(files.get(path!)).toContain('Before');
+        expect(files.get(path!)).not.toContain('secret');
+        expect(await listSnapshots(api)).toEqual([]);
+        await expect(readSnapshot(api, path!)).rejects.toThrow();
+    }
+    expect(files.size).toBe(2);
+});
+
+it('recognizes the previous copy after Git converts line endings', async () => {
+    const { api, files } = fakeFiles();
+    await refreshCurrentSettings(api, settings('First'), null);
+    files.set(CURRENT_SETTINGS, files.get(CURRENT_SETTINGS)!.replace(/\n/g, '\r\n'));
+    await refreshCurrentSettings(api, settings('Next'), JSON.stringify(settings('First')));
+    expect(await readSnapshot(api, CURRENT_SETTINGS)).toEqual(settings('Next'));
+    expect(await listSnapshots(api)).toEqual([]);
 });

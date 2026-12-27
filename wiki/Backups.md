@@ -45,7 +45,9 @@ All new copies use the same format under `Radial Timeline/Recover/Settings`.
 *   `current.json` tracks the latest saved project settings. If you use private version control, this is the single file to track. It can include book names, folder paths, custom prompts and other private text. Keep it private.
 *   `History` keeps seven distinct daily copies and up to 50 copies taken before sync changes for seven days. Manual copies, copies before restores and different versions of current.json found before replacement stay until you delete them.
 
-Use Restore settings to bring a copy back. Never replace the plugin's hidden data.json with a recovery file. Restoring keeps your current AI connections, Community settings and writing sessions. Sync can carry a restore to other devices.
+A file marked “needs repair” preserves project fields from older or damaged settings for manual recovery. It stays out of the restore list.
+
+Use Restore settings to bring a copy back. Never replace the plugin's hidden data.json with a recovery file. Restoring keeps your current AI settings, Word title-page contact details, Community settings and writing sessions. Sync can carry a restore to other devices.
 
 These copies live in your vault, so they are only as safe as your vault. Keep backing up the whole vault.
 

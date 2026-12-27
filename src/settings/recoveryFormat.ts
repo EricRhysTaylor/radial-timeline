@@ -1,10 +1,11 @@
 import { t } from '../i18n';
-import type { RadialTimelineSettings } from '../types';
+import type { LegacyPersistedSettings, RadialTimelineSettings } from '../types';
 
 // A positive list is intentional. New caches, connection details and device state must
 // never start travelling with a copy just because a setting was added to data.json.
 const portable = [
-    'books', 'activeBookId', 'timelineScope', 'sourcePath', 'manuscriptOutputFolder',
+    'books', 'canvasSubplotMemory', 'canvasPendingSubplots', 'narrationDefaultsMigration', 'globalPovMode',
+    'pandocFolder', 'showSourcePathAsTitle', 'manuscriptOutputFolder',
     'storyMapProvenance', 'storyImageStrategy', 'storyImageChoices', 'storyCardImages', 'storyImageFocus',
     'inquirySources', 'inquiryProjectTarget', 'inquiryPromptConfig', 'inquiryQuestionSets',
     'inquiryCorpusThresholds', 'inquiryActionNotesAutoPopulate', 'briefingTheme',
@@ -25,7 +26,7 @@ const portable = [
     'runtimeNarrationWpm', 'runtimeBeatSeconds', 'runtimePauseSeconds', 'runtimeLongPauseSeconds',
     'runtimeMomentSeconds', 'runtimeSilenceSeconds', 'pandocLayouts', 'pdfBindingGutter', 'customPandocMetadata',
     'customLatexPreamble', 'pandocTemplates', 'authorProgress',
-] as const satisfies readonly (keyof RadialTimelineSettings)[];
+] as const satisfies readonly (keyof (RadialTimelineSettings & LegacyPersistedSettings))[];
 
 type Data = Record<string, unknown>;
 function invalid(): never { throw new Error(t('ui.main.settingsCopyNotSettings')); }

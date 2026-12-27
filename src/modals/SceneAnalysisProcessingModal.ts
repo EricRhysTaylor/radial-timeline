@@ -570,6 +570,7 @@ export class SceneAnalysisProcessingModal extends Modal {
             const saveTargetValue = () => {
                 const val = parseInt(targetInput.value, 10);
                 if (!isNaN(val) && val >= 75 && val <= 500) {
+                    if (val === this.synopsisTargetWords) return;
                     this.synopsisTargetWords = val;
                     this.plugin.settings.synopsisTargetWords = val;
                     void updateCount();
@@ -578,6 +579,9 @@ export class SceneAnalysisProcessingModal extends Modal {
                 }
             };
 
+            targetInput.addEventListener('input', () => {
+                if (targetInput.validity.valid && targetInput.value) saveTargetValue();
+            });
             targetInput.addEventListener('change', saveTargetValue);
             targetInput.addEventListener('blur', saveTargetValue);
             targetInput.addEventListener('keydown', (e) => {
@@ -608,6 +612,7 @@ export class SceneAnalysisProcessingModal extends Modal {
             const saveThresholdValue = () => {
                 const val = parseInt(thresholdInput.value, 10);
                 if (!isNaN(val) && val >= 10 && val <= 300) {
+                    if (val === this.synopsisWeakThreshold) return;
                     this.synopsisWeakThreshold = val;
                     this.plugin.settings.synopsisWeakThreshold = val;
                     void this.plugin.saveSettings();
@@ -616,6 +621,9 @@ export class SceneAnalysisProcessingModal extends Modal {
                 }
             };
 
+            thresholdInput.addEventListener('input', () => {
+                if (thresholdInput.validity.valid && thresholdInput.value) saveThresholdValue();
+            });
             thresholdInput.addEventListener('change', saveThresholdValue);
             thresholdInput.addEventListener('blur', saveThresholdValue);
             thresholdInput.addEventListener('keydown', (e) => {
@@ -669,6 +677,7 @@ export class SceneAnalysisProcessingModal extends Modal {
                     synopsisLengthInput.value = String(getSynopsisGenerationWordLimit(this.plugin.settings));
                     return;
                 }
+                if (val === synopsisWordLimit) return;
                 synopsisWordLimit = Math.round(val);
                 this.plugin.settings.synopsisGenerationMaxWords = synopsisWordLimit;
                 void updateCount();
@@ -676,6 +685,9 @@ export class SceneAnalysisProcessingModal extends Modal {
                 renderSynopsisHelp();
             };
 
+            synopsisLengthInput.addEventListener('input', () => {
+                if (synopsisLengthInput.validity.valid && synopsisLengthInput.value) saveSynopsisWordLimit();
+            });
             synopsisLengthInput.addEventListener('change', saveSynopsisWordLimit);
             synopsisLengthInput.addEventListener('blur', saveSynopsisWordLimit);
             synopsisLengthInput.addEventListener('keydown', (e) => {

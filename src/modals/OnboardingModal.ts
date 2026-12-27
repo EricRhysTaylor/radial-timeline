@@ -1669,7 +1669,10 @@ export class OnboardingModal extends Modal {
   private previewEngine?: string;
 
   private engineIdentity(): string | undefined {
-    if (this.engine === 'cloud') return previewRun(this.plugin, 'Onboarding')?.identity;
+    if (this.engine === 'cloud') {
+      const preview = previewRun(this.plugin, 'Onboarding');
+      return preview?.local ? undefined : preview?.identity;
+    }
     const local = getLocalLlmSettings(validateAiSettings(this.plugin.settings.aiSettings).value);
     return [local.defaultModelId, t('ui.runPreview.localEffort')].join(' · ');
   }
@@ -1680,7 +1683,7 @@ export class OnboardingModal extends Modal {
     if (!this.aiAvailable || this.engine !== 'cloud') return;
     const current = previewRun(this.plugin, 'Onboarding');
     this.costModelId = current?.modelId ?? null;
-    this.costProvider = current?.provider ?? null;
+    this.costProvider = current && !current.local ? current.provider : null;
     this.modelLabel = current && !current.local ? current.name : '';
   }
 
@@ -1740,7 +1743,7 @@ export class OnboardingModal extends Modal {
 
   private stagePrice(calls: OnboardingStageTokens[]): string {
     const preview = previewRun(this.plugin, 'Onboarding', calls.filter(call => call.inputTokens > 0));
-    return previewPrice(preview?.costUSD ?? null);
+    return preview?.local ? t('ui.runPreview.localCost') : previewPrice(preview?.costUSD ?? null);
   }
 
   private renderStageHeader(stage: number, title: string, subtitle?: string): void {

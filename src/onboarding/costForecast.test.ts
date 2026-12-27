@@ -81,6 +81,20 @@ describe('forecastOnboardingCost — single-source discipline', () => {
         expect(cost.freshCostUSD).toBeLessThan(6);
     });
 
+    it('uses the same tier for a book and a half book with the same average call size', () => {
+        const source = { ...ODYSSEY, chapterCount: 60, sceneCount: 96, modelId: 'claude-haiku-5-5' };
+        const book = forecastOnboardingTokens(source);
+        const half = forecastOnboardingTokens({ ...source, chapterCount: 30, sceneCount: 48, entityCount: 129,
+            manuscriptChars: source.manuscriptChars / 2 });
+        expect(book.stages.extraction.inputTokens).toBeGreaterThan(100_000);
+        const cost = (forecast: typeof book) => forecastOnboardingCost('anthropic', source.modelId, forecast).freshCostUSD;
+        // Each book has one fixed-size survey. The other stages scale with the number of calls.
+        const survey = forecastOnboardingTokens({ ...source, chapterCount: 0, sceneCount: 0, entityCount: 0 });
+        expect(cost(book)).toBeCloseTo(2 * cost(half) - cost(survey), 5);
+        const single = forecastOnboardingTokens({ ...source, chapterCount: 1, sceneCount: 1 });
+        expect(cost(single)).toBeGreaterThan(cost(book));
+    });
+
     it('prices the depth model above the economy model for identical work', () => {
         const f = forecastOnboardingTokens(ODYSSEY);
         const haiku = forecastOnboardingCost('anthropic', 'claude-haiku-5-5', f);

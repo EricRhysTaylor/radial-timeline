@@ -9,7 +9,7 @@ import {
     verifyFrontmatterRewrite,
 } from '../utils/frontmatterWriteSafety';
 
-export async function migrateSceneFrontmatterIds(plugin: RadialTimelinePlugin): Promise<number> {
+export async function migrateSceneFrontmatterIds(plugin: RadialTimelinePlugin, changedPaths?: Set<string>): Promise<number> {
     let migrated = 0;
     try {
         const scope = resolveBookScopedMarkdownFiles(plugin.app, plugin.settings);
@@ -60,7 +60,10 @@ export async function migrateSceneFrontmatterIds(plugin: RadialTimelinePlugin): 
                     changed = true;
                     return updated;
                 });
-                if (changed) migrated++;
+                if (changed) {
+                    changedPaths?.add(file.path);
+                    migrated++;
+                }
             } catch (error) {
                 console.warn('[Radial Timeline] Scene id migration skipped:', file.path, error instanceof Error ? error.message : String(error));
                 continue;

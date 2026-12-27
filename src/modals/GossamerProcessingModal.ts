@@ -13,7 +13,7 @@ import { confirmWithErtModal } from './ErtConfirmModal';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { DEFAULT_GOSSAMER_SIGNAL, GOSSAMER_SIGNAL_METADATA } from '../types/gossamerSignals';
-import { checkAiAction } from '../ui/aiSetup';
+import { aiSetupProblem, checkAiAction } from '../ui/aiSetup';
 import { getModelDisplayName } from '../utils/modelResolver';
 import { SimulatedProgress } from '../utils/simulatedProgress';
 import type { AIRunAdvancedContext } from '../ai/types';
@@ -219,7 +219,13 @@ export class GossamerProcessingModal extends ErtModal {
             .setButtonText(t('gossamer.processingModal.beginButton'))
             .setCta()
             .onClick(async () => {
-                if (this.previewIdentity !== previewRun(this.plugin, 'Gossamer')?.identity) {
+                begin.setDisabled(true);
+                const problem = await aiSetupProblem(this.plugin, 'Gossamer');
+                if (!begin.buttonEl.isConnected) return;
+                if (problem || !this.previewIdentity || this.previewIdentity !== previewRun(this.plugin, 'Gossamer')?.identity) {
+                    checkAiAction(this.plugin, 'Gossamer', setup, begin, () => {
+                        if (this.manuscriptInfo) this.setManuscriptInfo(this.manuscriptInfo);
+                    });
                     if (this.manuscriptInfo) this.setManuscriptInfo(this.manuscriptInfo);
                     new Notice(t('ui.runPreview.changed'));
                     return;

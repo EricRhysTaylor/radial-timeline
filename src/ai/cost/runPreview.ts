@@ -18,6 +18,8 @@ import { estimateCorpusCost, formatExactUsdCost } from './estimateCorpusCost';
 type Task = CapabilityCheckedFeature | 'Onboarding' | 'PassageLookup';
 
 export interface PreviewCall {
+    /** Onboarding gives stage totals. Other previews already describe one call. */
+    calls?: number;
     units?: number;
     synopsis?: boolean;
     inputTokens: number;
@@ -121,8 +123,9 @@ export function previewRun(plugin: RadialTimelinePlugin, task: Task, plan: Previ
             const history = plugin.getOutputProfileStore?.();
             const totals = { low: 0, high: 0, typical: 0 };
             for (const call of calls) {
+                const passes = task === 'Onboarding' && call.calls ? call.calls : 1;
                 const price = (out: number, input = call.inputTokens) =>
-                    estimateCorpusCost(provider, model.id, input, out, 1, pricing).freshCostUSD;
+                    estimateCorpusCost(provider, model.id, input / passes, out / passes, passes, pricing).freshCostUSD;
                 // Onboarding stages already have a separate volume forecast.
                 if (task === 'Onboarding' || task === 'InquiryMode') {
                     const cost = price(call.outputTokens);

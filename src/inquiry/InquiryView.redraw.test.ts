@@ -306,6 +306,32 @@ it('never starts a single paid run when the price preview is cancelled', async (
     expect(runWithTrace).not.toHaveBeenCalled();
 });
 
+it('continues after adding an ID when another scene could not be migrated', async () => {
+    const { view, readNote, files, changeNote } = await openInquiry();
+    files.length = 2;
+    let assigned = false;
+    readNote.mockImplementation((file: TFile) => ({ frontmatter: { Class: 'Scene',
+        ID: assigned && file === files[0] ? 'scn_aaaabbbb' : '', Words: 1200, Summary: 'Penelope waits.' } }));
+    changeNote();
+    vi.mocked(migrateSceneFrontmatterIds).mockImplementationOnce(async (_, changed) => {
+        changed?.add(files[0].path);
+        assigned = true;
+        changeNote();
+        return 1;
+    });
+    const runWithTrace = vi.fn(async () => {
+        view.cancelledByTest = true;
+        return { result: answer([]), trace: { notes: [] } };
+    });
+    Object.assign(view, { isInquiryReadOnly: () => false, isInquiryRunDisabled: () => false,
+        startRunningAnimations: () => undefined, runner: { runWithTrace },
+        shouldDiscardInquiryRunOutcome: () => view.cancelledByTest === true });
+    vi.mocked(confirmWithErtModal).mockResolvedValueOnce(true);
+    await view.runInquiry(view.getPromptOptions('setup')[0], { bypassTokenGuard: true });
+    expect(assigned).toBe(true);
+    expect(runWithTrace).toHaveBeenCalledOnce();
+});
+
 it('shows the scenes a run sends when a note changed just before it', async () => {
     Object.assign(pane, { width: 420, height: 800 });
     const { view, root, files, changeNote } = await openInquiry();

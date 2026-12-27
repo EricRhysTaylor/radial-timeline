@@ -6037,7 +6037,8 @@ export class InquiryView extends ItemView {
         // A cancelled request and a cache hit must never rewrite scene notes.
         if (manifest.entries.some(entry => entry.class === 'scene' && !entry.sceneId)) {
             const scope = this.getScopeKey();
-            const migrated = await migrateSceneFrontmatterIds(this.plugin);
+            const changedPaths = new Set<string>();
+            const migrated = await migrateSceneFrontmatterIds(this.plugin, changedPaths);
             if (migrated > 0) {
                 // Obsidian may deliver the metadata events after vault.process resolves.
                 const deadline = Date.now() + 2000;
@@ -6046,7 +6047,7 @@ export class InquiryView extends ItemView {
                     return this.resolveQuestionRunIdentity(question, engineSelection.modelId, options?.promptOverride);
                 };
                 let updated = readIdentity();
-                while (updated.manifest.entries.some(entry => entry.class === 'scene' && !entry.sceneId)
+                while (updated.manifest.entries.some(entry => changedPaths.has(entry.path) && !entry.sceneId)
                     && Date.now() < deadline && this.containerEl.isConnected) {
                     await sleep(50);
                     updated = readIdentity();
@@ -6057,7 +6058,7 @@ export class InquiryView extends ItemView {
                         const before = manifest.entries[index];
                         return entry.path === before.path && entry.mode === before.mode
                             && entry.isTarget === before.isTarget && entry.class === before.class
-                            && (before.class === 'scene' && !before.sceneId ? !!entry.sceneId
+                            && (before.class === 'scene' && !before.sceneId && changedPaths.has(before.path) ? !!entry.sceneId
                                 : entry.sceneId === before.sceneId && entry.mtime === before.mtime);
                     });
                 if (!unchanged || this.state.isRunning || this.isInquiryRunDisabled() || this.isInquiryReadOnly()

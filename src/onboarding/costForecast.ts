@@ -28,8 +28,8 @@
  *   that each carry DIFFERENT text. Scene 12's call shares nothing with scene
  *   13's.
  *
- * That difference is why `expectedPasses` must be 1. Passing the scene count
- * as `passes` would bill the whole manuscript once per scene (~95x too high).
+ * Apply pricing tiers to an average call for each stage. The total is still
+ * one pass through the staged workflow, with no assumed cache hits.
  *
  * `cacheReuseRatio` is an explicit 0 for a narrower and more literal reason:
  * ONBOARDING SENDS NO CACHE BREAKPOINT. No `cache_control` is emitted on any
@@ -54,6 +54,7 @@ import type { AIProviderId } from '../ai/types';
 export type OnboardingStageKey = 'splitting' | 'extraction' | 'survey' | 'entities';
 
 export interface OnboardingStageTokens {
+    calls: number;
     inputTokens: number;
     outputTokens: number;
 }
@@ -142,6 +143,7 @@ export function forecastOnboardingTokens(volume: OnboardingWorkVolume): Onboardi
     // Before the chapter plans exist, estimate from the whole manuscript.
     const splitCalls = volume.splitInputs?.calls ?? chapters;
     const splitting: OnboardingStageTokens = {
+        calls: splitCalls,
         inputTokens: tokens(volume.splitInputs?.chars ?? volume.manuscriptChars)
             + (splitPromptTokens + Math.round((profile?.extraInput ?? 0) / 2)) * splitCalls,
         outputTokens: (profile?.split ?? OUTPUT_TOKENS_PER_CHAPTER_SPLIT) * splitCalls
@@ -150,6 +152,7 @@ export function forecastOnboardingTokens(volume: OnboardingWorkVolume): Onboardi
     // Extraction reads every scene once — the same prose again, now divided
     // differently, so the manuscript is counted a second time on purpose.
     const extraction: OnboardingStageTokens = {
+        calls: scenes,
         inputTokens: manuscriptTokens + (scenePromptTokens + (profile?.extraInput ?? 0)) * scenes,
         outputTokens: (profile?.scene ?? OUTPUT_TOKENS_PER_SCENE) * scenes
     };
@@ -165,15 +168,17 @@ export function forecastOnboardingTokens(volume: OnboardingWorkVolume): Onboardi
     );
     const survey: OnboardingStageTokens = surveyRuns
         ? {
+            calls: 1,
             inputTokens: tokens(surveySampleChars) + surveyPromptTokens + Math.round((profile?.extraInput ?? 0) / 2),
             outputTokens: profile?.survey ?? SURVEY_OUTPUT_TOKENS
         }
-        : { inputTokens: 0, outputTokens: 0 };
+        : { calls: 0, inputTokens: 0, outputTokens: 0 };
 
     // Profiles without summaries need no model at all — the notes are written
     // from data already extracted, so this stage is genuinely free.
     const entityCalls = volume.generateSummaries ? entities : 0;
     const entities_: OnboardingStageTokens = {
+        calls: entityCalls,
         inputTokens: entityCalls * (tokens(ENTITY_GROUNDING_CHARS) + entityPromptTokens + (profile?.extraInput ?? 0) * 2),
         outputTokens: entityCalls * (profile?.entity ?? OUTPUT_TOKENS_PER_ENTITY)
     };
@@ -193,7 +198,7 @@ export function forecastOnboardingTokens(volume: OnboardingWorkVolume): Onboardi
 }
 
 /**
- * Cost for a forecast, delegated whole to the shared estimator.
+ * Cost of one complete workflow. The shared estimator prices each stage separately.
  *
  * `expectedPasses: 1` and `cacheReuseRatio: 0` are the load-bearing arguments
  * — see the module header for why neither may be left to default.
@@ -203,12 +208,13 @@ export function forecastOnboardingCost(
     modelId: string,
     forecast: OnboardingTokenForecast
 ): CorpusCostEstimate {
-    return estimateCorpusCost(
-        provider,
-        modelId,
-        forecast.inputTokens,
-        forecast.outputTokens,
-        1,
-        { cacheReuseRatio: 0 }
-    );
+    const stages = Object.values(forecast.stages).filter(stage => stage.calls > 0);
+    const prices = stages.map(stage => estimateCorpusCost(provider, modelId, stage.inputTokens / stage.calls,
+        stage.outputTokens / stage.calls, stage.calls, { cacheReuseRatio: 0 }));
+    const freshCostUSD = prices.reduce((sum, price) => sum + price.freshCostUSD, 0);
+    return {
+        provider, modelId, inputTokens: forecast.inputTokens, outputTokens: forecast.outputTokens,
+        expectedPasses: 1, cacheReuseRatio: 0, freshCostUSD, cachedCostUSD: freshCostUSD,
+        effectiveCostUSD: freshCostUSD
+    };
 }

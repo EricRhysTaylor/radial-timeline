@@ -1,5 +1,5 @@
 /** A report lives only for the current plugin instance. No text from either side of a request is retained. */
-import type { LocalLlmBackendId } from '../types';
+import type { AIRunPreparedEstimate, LocalLlmBackendId } from '../types';
 
 function count(value: unknown): number | null {
     return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
@@ -10,7 +10,7 @@ function field(data: unknown, key: string): unknown {
 }
 
 function family(model: string): string {
-    return ['qwen', 'llama', 'mistral', 'gemma', 'deepseek', 'phi', 'gpt-oss'].find(name => model.toLowerCase().includes(name)) ?? 'other';
+    return ['qwen', 'llama', 'mistral', 'gemma', 'deepseek', 'phi', 'gpt-oss'].find(name => new RegExp(`(?:^|[^a-z])${name}`, 'i').test(model)) ?? 'other';
 }
 
 function measure(backend: LocalLlmBackendId, model: string, reply: number | undefined,
@@ -46,6 +46,13 @@ const reports = {
     generation: new WeakMap<object, TokenReport>(),
     search: new WeakMap<object, TokenReport>()
 };
+
+/** Feature guards can reject a prepared request before it reaches AIClient.run. */
+export function beginGenerationReport(owner: object, estimate: AIRunPreparedEstimate) {
+    if (estimate.provider !== 'ollama') return undefined;
+    return beginTokenReport(owner, estimate.model.contextWindow, estimate.tokenEstimateInput,
+        estimate.effectiveInputCeiling, estimate.maxOutputTokens);
+}
 
 export function beginTokenReport(owner: object, context: number | null, estimate: number, ceiling: number, reply: number, source: Source = 'generation') {
     const report: TokenReport = {

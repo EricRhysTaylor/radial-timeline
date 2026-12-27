@@ -1,6 +1,13 @@
 import { expect, it } from 'vitest';
 import { beginTokenReport, clearTokenReport, previewTokenReport } from './tokenReport';
 
+it.each([['dolphin3', 'other'], ['dolphin-mixtral', 'other'], ['local/Phi-4', 'phi'], ['Qwen3', 'qwen']])(
+    'matches the family at a word boundary for %s', (name, family) => {
+        const owner = {};
+        beginTokenReport(owner, 4000, 100, 3000, 500)('ollama', name, 500, {}, true);
+        expect(JSON.parse(previewTokenReport(owner)!).attempts[0].family).toBe(family);
+    });
+
 it('keeps only fixed facts, separates retries, and distinguishes missing from zero', () => {
     const owner = {};
     const record = beginTokenReport(owner, 32768, 16377, 16384, 16384);

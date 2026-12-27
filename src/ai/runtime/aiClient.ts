@@ -20,7 +20,7 @@ import { describeModelCannotRun } from './featureCapabilities';
 import { resolveActiveRoleTemplate, buildNeutralRoleTemplate } from '../roleTemplate';
 import { buildDefaultAiSettings } from '../settings/aiSettings';
 import { validateAiSettings } from '../settings/validateAiSettings';
-import { beginTokenReport } from '../localLlm/tokenReport';
+import { beginGenerationReport } from '../localLlm/tokenReport';
 import { resolveLocalLlmSelection } from '../localLlm/settings';
 import type {
     AIProvider,
@@ -967,9 +967,7 @@ export class AIClient {
         };
         requestControl.assertActive();
 
-        const recordLocalTokens = provider === 'ollama'
-            ? beginTokenReport(this.plugin, modelSelection.model.contextWindow, tokenEstimateInput, effectiveInputCeiling, caps.maxOutputTokens)
-            : undefined;
+        const recordLocalTokens = beginGenerationReport(this.plugin, estimate);
         if (tokenEstimateInput > effectiveInputCeiling) {
             // Always expose the guard; Inquiry-specific chunking should happen in feature orchestration.
             const localAdvice = provider === 'ollama'

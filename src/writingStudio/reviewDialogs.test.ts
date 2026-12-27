@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeElement, FakeModal, notices, resetFakeDom } from '../../tests/mocks/fakeDom';
 import type RadialTimelinePlugin from '../main';
+import { previewTokenReport } from '../ai/localLlm/tokenReport';
 import { aiDialog } from './aiReview';
 import { estimateUsageCost, formatExactUsdCost } from '../ai/cost/estimateCorpusCost';
 import { wordDialog } from './wordReview';
@@ -77,6 +78,20 @@ beforeEach(() => {
 });
 
 describe('Studio feedback dialogs', () => {
+    it('reports the local size refusal without sending the private question', async () => {
+        const { plugin, start } = fixture();
+        mocks.prepareRunEstimate.mockResolvedValueOnce({ ok: true, estimate: {
+            provider: 'ollama', model: { id: 'private', contextWindow: 2048 }, tokenEstimateInput: 1800,
+            effectiveInputCeiling: 1400, maxOutputTokens: 512, userPrompt: 'private'
+        } });
+        start();
+        await press('aiPreview');
+        expect(mocks.run).not.toHaveBeenCalled();
+        const report = previewTokenReport(plugin)!;
+        expect(report).not.toContain('private');
+        expect(JSON.parse(report)).toMatchObject({ blockedBeforeSend: true, estimatedInput: 1800, attempts: [] });
+    });
+
     it.each([
         ['google', 'gemini-4-hydrogen', 'may charge more than this estimate'],
         ['google', 'unknown-custom-model', 'may still charge'],

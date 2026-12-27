@@ -1,7 +1,7 @@
 /*
  * Radial Timeline Plugin for Obsidian
  * Copyright (c) 2025 Eric Rhys Taylor
- * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
+ * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
  *
  * Non-cryptographic 32-bit FNV-1a. One algorithm; two hex spellings, because
  * both are persisted and compared across runs:

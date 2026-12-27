@@ -1,4 +1,4 @@
-Radial Timeline Source-Available Non-Commercial License
+Radial Timeline Source-Available License
 
 Copyright © 2025 Eric Rhys Taylor
 
@@ -13,12 +13,18 @@ By copying, accessing, installing, modifying, or using the Software, you agree t
 Subject to the restrictions below, you are granted a limited, non-exclusive, non-transferable, revocable license to:
 
 * Install and use the Software for personal, educational, or professional creative work.
-* Use the Software in the creation of commercial creative works, including novels, scripts, games, manuscripts, screenplays, outlines, and related authored content.
+* Publish, license, and sell anything you write or create with the Software, including novels, scripts, games, manuscripts, screenplays, and outlines. Your creative work belongs to you (section 4).
 * View, study, and privately modify the source code for your own internal or personal use.
+
+GitHub forks and contributions
+
+This license preserves your rights under the GitHub Terms of Service for public repositories, including the right to fork this repository on GitHub (section D.5). You may use a GitHub fork to prepare changes and submit them to this project through a pull request. See CONTRIBUTING.md and section 5 below.
+
+These permissions do not authorize distributing plugin builds, offering a separate edition or hosted service, or using the project's trademarks to brand a fork.
 
 2. Restrictions
 
-Except with prior written permission from Eric Rhys Taylor, you may not:
+Except as permitted above for GitHub forks and contributions or with prior written permission from Eric Rhys Taylor, you may not:
 
 * Sell, sublicense, rent, lease, distribute, or commercially exploit the Software.
 * Redistribute the Software, in whole or in part, whether modified or unmodified.

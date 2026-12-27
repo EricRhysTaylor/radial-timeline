@@ -3,6 +3,7 @@ import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { sanitizeFileName } from '../onboarding/paths';
 import { liveSceneSource } from '../sceneTime/SceneTimePopover';
+import { openSettingsTab } from '../utils/obsidianInternals';
 import { getActiveBook, getSagaBooks } from '../utils/books';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { openOrRevealFile, revealHighlight, type OpenMatchHighlight } from '../utils/fileUtils';
@@ -313,6 +314,16 @@ export class MarkersView extends ItemView {
         iconButton(tools, 'plus', t('markers.add'), () => { if (current) this.add(current); })
             .disabled = currentNote?.kind !== 'Scene';
         menuButton(tools, t('markers.options'), menu => {
+            menu.addItem(item => item.setTitle(t('markers.configureFolder')).setIcon('folder-cog')
+                .setDisabled(!book?.sourceFolder).onClick(async () => {
+                    if (!book || this.book?.id !== book.id) return;
+                    if (this.plugin.settings.activeBookId !== book.id) await this.plugin.setActiveBookId(book.id);
+                    if (getActiveBook(this.plugin.settings)?.id !== book.id) return;
+                    this.plugin.settingsTab?.setActiveTab('advanced');
+                    if (openSettingsTab(this.plugin.app)) {
+                        this.plugin.settingsTab?.revealSettingsSection('advanced', 'marker-folder', { force: true });
+                    }
+                }));
             menu.addItem(item => item.setTitle(t('markers.export')).setIcon('download')
                 .setDisabled(!markers.length).onClick(() => {
                     const bookTitle = book?.title || t('markers.title');

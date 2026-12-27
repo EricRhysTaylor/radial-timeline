@@ -15,7 +15,7 @@ export function quoteRange(el: HTMLElement, quote: string, occurrence: number): 
     let text = '';
     let node: Node | null;
     while ((node = walker.nextNode())) {
-        if (node.parentElement?.closest('.ert-time-reading-rail, .ert-time-strip, code, pre, a, h1, h2, h3, h4, h5, h6')) continue;
+        if (node.parentElement?.closest('.ert-time-reading-rail, .ert-time-strip, .ert-studio__place, code, pre, a, h1, h2, h3, h4, h5, h6')) continue;
         nodes.push(node as Text); // SAFE: SHOW_TEXT yields text nodes only.
         text += node.textContent;
     }

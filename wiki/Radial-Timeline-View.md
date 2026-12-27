@@ -7,6 +7,8 @@ The Radial Timeline View is the main workspace: you work with scenes, subplots, 
 
 ## Overview
 
+Choose **Quick Tour** from the pane’s three dots, or search the command palette for **Radial Timeline Quick Tour** while this pane is active. The tour points out the mode keys, scenes, lookup controls and tools available in your view. Choose **Next** or **Back** to move, or **End tour** to return to your timeline.
+
 A radial manuscript workspace with four modes:
 
 | Mode | Key | Focus |
@@ -110,3 +112,9 @@ Click the open-book button, first in the title bar, to read the active book as o
 When a book has more scenes than its numbers have room for, the timeline shows round numbers only: every 10th at 300 scenes, every 20th at 1,000. Where space allows, each scene keeps a small mark in its [Pulse](AI-Pulse-Analysis) grade color. In a crowded act the timeline hides overlapping titles, fine borders and grade marks so you can still see the shape of the story.
 
 Point at a scene to see its number. Pause there to read the nearby titles. Move to the next title and pause again to keep reading. Sweep across the ring to move farther away. Scenes you have open, and scenes a search finds, show theirs too.
+
+## Read a crowded ring
+
+Point at a clipped scene title to give it more room. Where several scenes are too narrow to read, nearby titles open together. Move along the ring to read the next scene. Move away to return to the full timeline. Chapter and part markers stay on the same circle around the beat names.
+
+![Reading Second Bell on a timeline with 1,000 scenes](images/release-9-5-titles.webp)

@@ -1,4 +1,6 @@
 import { previewAmount, previewPrice, previewRun, renderRunLine } from '../ai/cost/runPreview';
+import { QuickTour } from '../quickTour/QuickTour';
+import { inquirySteps } from '../quickTour/tourSteps';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { openSettingsTab } from '../utils/obsidianInternals';
 import { sleep } from '../utils/sleep';
@@ -417,6 +419,15 @@ const GUIDED_COUNTDOWN_MS = 8000;
 type CorpusEntryLists = Map<string, { entries: CorpusManifestEntry[]; resolvedRoots: string[] }>;
 
 export class InquiryView extends ItemView {
+    readonly quickTour = new QuickTour(this, 'inquiry', () => inquirySteps(
+        this.containerEl, this.guidanceState === 'not-configured' || this.guidanceState === 'no-scenes', this.isResultsState()
+    ), () => this.state.isRunning || !!this.guidedRun);
+
+    onPaneMenu(menu: Menu, source: string): void {
+        super.onPaneMenu(menu, source);
+        if (!Platform.isMobile) this.quickTour.addMenu(menu);
+    }
+
     static readonly viewType = INQUIRY_VIEW_TYPE;
 
     public readonly perfCounters = {
@@ -847,6 +858,7 @@ export class InquiryView extends ItemView {
         // Re-render the active result's hero when this view becomes active again
         // so the now-measurable text wraps correctly. Mirrors the
         // active-leaf-change re-render pattern in TimeLineView.
+        this.quickTour?.mount();
         this.registerEvent(this.app.workspace.on('active-leaf-change', () => {
             if (this.app.workspace.getActiveViewOfType(InquiryView) !== this) return;
             this.fitPane();
@@ -1005,6 +1017,7 @@ export class InquiryView extends ItemView {
     }
 
     async onClose(): Promise<void> {
+        this.quickTour?.close();
         // The run promise is owned by this instance but is NOT aborted on
         // close — it keeps running and persists its session. Tell the user
         // they can come back; the reopened view will pick it up.
@@ -4162,7 +4175,9 @@ export class InquiryView extends ItemView {
         this.ccLabelHintIcon = rendered.ccLabelHintIcon;
         this.ccPager = rendered.ccPager;
         this.ccPage = rendered.page;
-        if (pageStep || !this.ccFirstEntryKey) this.ccFirstEntryKey = rendered.visibleEntries[0]?.entryKey;
+        // Only a page the author turned to is held. A tab restored at startup first draws
+        // whichever notes Obsidian has read so far, and those can be from the middle of the book.
+        if (pageStep) this.ccFirstEntryKey = rendered.visibleEntries[0]?.entryKey;
         this.ccClassLabels = rendered.ccClassLabels;
         this.ccSlots = rendered.ccSlots;
         this.ccEntries = classGroups.flatMap(group => group.items);

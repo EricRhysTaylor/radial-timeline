@@ -1,7 +1,7 @@
 /*
  * Radial Timeline Plugin for Obsidian
  * Copyright (c) 2025 Eric Rhys Taylor
- * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
+ * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
  *
  * Active book notes — reads the active book's Book Details note and its
  * matter notes from the metadata cache. Read-only; creation lives in

@@ -1,7 +1,7 @@
 /*
  * Radial Timeline (tm) Plugin for Obsidian
  * Copyright (c) 2025 Eric Rhys Taylor
- * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
+ * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
  */
 
 /**
@@ -290,6 +290,8 @@ export function setupSubplotKeyController(
         cancelHide();
         panel.classList.add('is-visible');
         svg.classList.add('ert-show-lane-names');
+        // Shift can expose individual character marks during an existing hover.
+        svg.querySelector('.ert-hover-tracks')?.classList.add('ert-hover-lanes');
         trigger.setAttribute('aria-expanded', 'true');
     };
     const hide = () => {

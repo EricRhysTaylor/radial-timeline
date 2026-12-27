@@ -94,7 +94,15 @@ Click **⋯** at the top of the sidebar and choose **Export Markdown**. Radial T
 
 ## Where markers are kept
 
-Radial Timeline saves your markers in the `Radial Timeline/Markers` folder of your vault. Your scene's text and properties stay as you wrote them.
+Radial Timeline keeps its marker records in the `Radial Timeline/Markers` folder of your vault. Your scene's text and properties stay as you wrote them.
+
+## Choose a folder for new marker notes
+
+In the **Markers** sidebar, open **⋯ → Configure marker folder**. This opens **Settings → Advanced → Files & logs → Marker folder** for the book shown in the sidebar. Select the path to choose the book folder, the **Markers** subfolder or an existing folder inside that book.
+
+Existing books keep saving notes in the book folder until you choose another destination. Newly set up books start with **Markers**. The plugin creates this subfolder when you save your first marker. Existing notes stay where you put them. The same choice applies in Book Designer.
+
+If you move or rename a custom folder, choose its new location before capturing another marker. Update Radial Timeline on every device before saving your first marker in a new book or choosing a different folder. Older versions may still create a marker note in the book folder, leaving you with two copies.
 
 ## Your markers in Book Designer
 
@@ -111,3 +119,5 @@ Radial Timeline keeps the original marker records. If an update stops partway th
 If two devices created copies of the same marker while offline, let sync finish on both devices. In Book Designer, select **Choose a copy** on one device. Choose **Keep edited copy** if one version changed. If both changed, open each title to read the full note and choose **Keep this copy** below your preferred version. The other version moves to `Radial Timeline/Book Designer/Recovered copies`. You can copy passages from there into your book. Let the repair sync before continuing on another device.
 
 If you deleted a finished marker note, restore it from your backup. Radial Timeline won’t recreate a note you’ve already developed, moved or removed.
+
+If you rename or move a custom marker folder, select it again before adding another marker.

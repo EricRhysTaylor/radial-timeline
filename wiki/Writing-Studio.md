@@ -78,7 +78,18 @@ To send your notes to an editor who works in Word:
 
 Tags, references and unchecked notes stay out of the copy. Creating it needs desktop Obsidian and Pandoc; see [Publishing](Publishing).
 
-Ask your editor to reply to each comment in Word and keep the scene headings. When the file comes back, choose **Get feedback → Import replies**. Editorialist shows each reply before it's added to its scene.
+Ask your editor to reply to each comment in Word and keep the scene headings. When the file comes back, choose **Get feedback → Import replies**. Editorialist shows each reply before it's added to its scene. Writing Studio also saves linked Word replies and your responses in the book’s review file. This includes drafts as you type in Editorialist.
+
+### Ask an AI editor
+
+1. Choose **Get feedback → Ask AI editor**. Check the notes you want to share and write your question.
+2. Leave **Quoted passages only** selected to share just those excerpts with your notes. Choose **Include full selected scenes** if the editor needs more context.
+3. Choose **Preview AI request**. Check the text, model and estimated price. Your provider may charge more than the estimate, especially for longer answers or additional reasoning. Choose **Send to AI editor** to send the previewed request.
+4. Choose the replies to keep and select **Import into Editorialist**. Editorialist creates a new Editorialism for the selected replies. Studio also saves them in the book’s review file with the original notes. The marks stay open. If Studio cannot save the conversation link, open the Editorialism at the path in the notice before trying again.
+
+### Continue the conversation
+
+Open a note’s conversation to read earlier replies. Use **Reply in Word** for a human editor or **Follow up with AI** for an AI editor. Check the next export or request before sharing it.
 
 ## In a narrow pane
 

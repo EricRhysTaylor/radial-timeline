@@ -3,6 +3,7 @@
  * First-run prompt for users with no configured book. Asks for a name,
  * registers a BookProfile, sets it active, and creates the matching folder.
  */
+import { DEFAULT_MARKER_FOLDER } from '../markers/markerFolder';
 import { App, ButtonComponent, Notice, TFolder, normalizePath } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import type { BookProfile } from '../types/settings';
@@ -94,7 +95,7 @@ class FirstBookSetupModal extends ErtModal {
             const id = reuseExisting && existing ? existing.id : createBookId();
             // A new book starts on this computer's time zone; the author changes it on the book's card.
             const homeTimeZone = reuseExisting && existing?.homeTimeZone ? existing.homeTimeZone : thisComputerZoneName();
-            const next = normalizeBookProfile({ id, title: name, sourceFolder: folderPath, homeTimeZone });
+            const next = normalizeBookProfile({ id, title: name, sourceFolder: folderPath, homeTimeZone, markerFolder: DEFAULT_MARKER_FOLDER });
 
             const books = this.plugin.settings.books || [];
             this.plugin.settings.books = reuseExisting && existing

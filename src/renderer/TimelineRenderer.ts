@@ -4,7 +4,7 @@ import { isCompleteStatus } from '../progress/progressSnapshot';
 /**
  * Radial Timeline Plugin for Obsidian — Renderer
  * Copyright (c) 2025 Eric Rhys Taylor
- * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
+ * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
  */
 
 import { readSubplotColorValue, subplotColorOn, timelineOwnSubplotColors } from './utils/subplotColors';
@@ -43,6 +43,7 @@ import {
     ACT_LABEL_RADIUS,
     BEAT_TEXT_RADIUS,
     CHAPTER_LANE_INSET,
+    CHAPTER_BADGE_REACH,
     BEAT_LABEL_FONT_SIZE_PX,
     NARRATIVE_BEAT_LABEL_FONT_SIZE_PX,
     NARRATIVE_CHAPTER_MARKER_RADIUS,
@@ -589,7 +590,7 @@ export function createTimelineSVG(
         const rim = Math.max(
             DRAG_DROP_ARC_RADIUS,
             beatTextRadius + beatLabelFontSize + 3,
-            showChapterMarkers ? NARRATIVE_CHAPTER_MARKER_RADIUS + 16 : 0
+            showChapterMarkers ? NARRATIVE_CHAPTER_MARKER_RADIUS + CHAPTER_BADGE_REACH : 0
         ) + 5;
         svg += renderNarrativeActLabels({
             numActs, actLabels, maxStageColor, viewBoxHalf: size / 2, rim, document: options.doc

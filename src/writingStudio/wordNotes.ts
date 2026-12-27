@@ -9,6 +9,11 @@ export function shareable(marks: readonly ReviewMark[]) {
 // receipts and source Markdown have no place in a Word comment.
 export function wordComment(mark: ReviewMark, kind: string): string {
     if (mark.kind === 'reference' || isClosed(mark)) throw new Error('Private mark');
+    return printedComment(mark, kind);
+}
+
+// A reply may arrive after the author closed the mark.
+export function printedComment(mark: ReviewMark, kind: string) {
     // A bare Cut, Expand or Condense still needs a complete prompt.
     const detail = mark.kind === 'edit' ? mark.replacement : mark.note.trim() ? '' : mark.quote;
     return ['Studio', kind, detail, mark.note]

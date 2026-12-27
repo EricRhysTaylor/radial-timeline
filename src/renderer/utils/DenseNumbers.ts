@@ -1,8 +1,10 @@
 /*
  * Radial Timeline (tm) Plugin for Obsidian
  * Copyright (c) 2025 Eric Rhys Taylor
- * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
+ * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
  */
+
+import { NUMBER_SQUARE_HEIGHT_PX } from '../layout/LayoutConstants';
 
 /**
  * Which scene numbers a crowded wheel shows at rest (Eric, 2026-12-22).
@@ -40,8 +42,10 @@ export interface DenseNumberResult {
 }
 
 const TAU = 2 * Math.PI;
-/** Numbers left showing sit at least this many number widths apart. */
-const NUMBER_SPACING = 2.5;
+// Leave breathing room between badges. Cap only the extra gap so wider
+// tabular digits don't change a thousand-scene wheel from 20s to 50s.
+// The fit and collision checks still use the entire padded badge.
+const NUMBER_GAP_LIMIT = 2.5 * NUMBER_SQUARE_HEIGHT_PX;
 const MARK_SLICE_SHARE = 0.66;
 const MARK_MAX_WIDTH = 6;
 /** The outer ring's marks sit on their own track, clear of the numbers at mid-ring. */
@@ -111,7 +115,8 @@ export function thinDenseNumbers(inputs: DenseNumberInput[], options: {
         const isOuter = inputs[byAngle[0]].outer;
         const ringSlice = byAngle.reduce((sum, i) => sum + inputs[i].endAngle - inputs[i].angle, 0)
             * inputs[byAngle[0]].radius / byAngle.length;
-        const step = numberStep(NUMBER_SPACING * width / ringSlice);
+        const gap = Math.min(1.5 * width, NUMBER_GAP_LIMIT);
+        const step = numberStep((width + gap) / ringSlice);
         // Start on a round number where there is one: 20, 40, 60.
         const round = byAngle.slice(0, step).findIndex(i => Number(inputs[i].number) % step === 0);
         const first = round === -1 ? step - 1 : round;

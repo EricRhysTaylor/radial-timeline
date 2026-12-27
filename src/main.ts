@@ -10,7 +10,7 @@ import { registerWorldLinkRenames } from './services/worldLinkScenes';
 /*
  * Radial Timeline Plugin for Obsidian
  * Copyright (c) 2025 Eric Rhys Taylor
- * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
+ * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
  */
 
 import type { StageTargetDates } from './types/settings';
@@ -38,6 +38,7 @@ import { InquiryEstimateService } from './inquiry/services/inquiryEstimateServic
 import { OutputProfileStore } from './ai/cost/outputProfile';
 import { INQUIRY_BRIEFING_VIEW_TYPE, INQUIRY_VIEW_TYPE } from './inquiry/constants';
 import { WRITING_STUDIO_VIEW_TYPE } from './writingStudio/constants';
+import { studioThreads } from './writingStudio/studioThreads';
 import { WritingStudioView } from './writingStudio/WritingStudioView';
 import { InquiryBriefingPaneView } from './inquiry/briefing/InquiryBriefingPaneView';
 import { RendererService } from './services/RendererService';
@@ -511,6 +512,8 @@ export default class RadialTimelinePlugin extends Plugin {
         if (!this.syncGossamerRunFilterSettings()) return;
         await this.saveSettings();
     }
+
+    readonly studioThreadsV1 = studioThreads(this);
 
     public getActiveBook() {
         return getActiveBook(this.settings);

@@ -1,7 +1,7 @@
 /*
  * Radial Timeline (tm) Plugin for Obsidian
  * Copyright (c) 2025 Eric Rhys Taylor
- * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
+ * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
  */
 
 /**
@@ -27,6 +27,7 @@ export interface FontMetricsCacheConfig {
     fontWeight: string | number;
     letterSpacing: string;
     textTransform?: string;
+    fontVariantNumeric?: string;
 }
 
 interface CachedMetrics {
@@ -74,7 +75,9 @@ export function ensureNumberSquareCache(fontScale: number = 1): void {
     const config: FontMetricsCacheConfig = {
         fontFamily: "var(--font-interface)",
         fontSize: NUMBER_SQUARE_FONT_SIZE_PX,
-        fontWeight: 'normal',
+        // Reserve space for selection too, without resizing on hover.
+        fontWeight: 700,
+        fontVariantNumeric: 'tabular-nums',
         letterSpacing: `${NUMBER_SQUARE_LETTER_SPACING_EM}em`
     };
 
@@ -100,6 +103,9 @@ function measureWithTemporarySvg(config: FontMetricsCacheConfig, chars: string):
     text.style.fontSize = `${config.fontSize}px`; // SAFE: inline style used for dynamic font measurement
     text.style.fontWeight = String(config.fontWeight); // SAFE: inline style used for dynamic font measurement
     text.style.letterSpacing = config.letterSpacing; // SAFE: inline style used for dynamic font measurement
+    if (config.fontVariantNumeric) {
+        text.style.fontVariantNumeric = config.fontVariantNumeric; // SAFE: detached measurement style
+    }
     if (config.textTransform) {
         text.style.textTransform = config.textTransform; // SAFE: inline style used for dynamic font measurement
     }
@@ -171,7 +177,7 @@ export function estimateBeatLabelWidth(title: string, fontPx: number, paddingPx:
  * Get number square width using cached measurements.
  * Automatically initializes cache if needed.
  * 
- * The cache measures at base font size (13px), then we scale the result.
+ * The cache measures at base font size, then we scale the result.
  * This ensures consistent proportions across all scale factors.
  */
 export function getNumberSquareWidthFromCache(num: string, scale: number = 1): number {
@@ -179,18 +185,10 @@ export function getNumberSquareWidthFromCache(num: string, scale: number = 1): n
     ensureNumberSquareCache(1);
 
     if (!numberSquareCache) {
-        // Fallback to old heuristic
-        if (num.includes('.')) {
-            if (num.length <= 3) return 30 * scale;
-            if (num.length <= 4) return 36 * scale;
-            return 40 * scale;
-        }
-        if (num.length === 1) return 20 * scale;
-        if (num.length === 2) return 24 * scale;
-        return 32 * scale;
+        return (num.length * NUMBER_SQUARE_FONT_SIZE_PX * 0.68 + NUMBER_SQUARE_PADDING_PX) * scale;
     }
 
-    // Use cached measurements (measured at base 13px)
+    // Use cached measurements (measured at base size)
     let width = 0;
     for (const char of num) {
         const charWidth = numberSquareCache.charWidths.get(char);

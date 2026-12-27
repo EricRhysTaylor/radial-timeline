@@ -104,11 +104,12 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 /** A real InquiryView opened on a book of 400 scenes, with a spy on every way to write a note. */
-async function openInquiry() {
+async function openInquiry(isRead: (file: TFile) => boolean = () => true) {
     const files = Array.from({ length: 400 }, (_, i) => Object.assign(new TFile(`Book/${i + 1} Scene.md`), { basename: `${i + 1} Scene`, stat: { mtime: 1 } }));
-    const readNote = vi.fn((file: TFile) => ({ frontmatter: { Class: 'Scene', ID: file.path, Words: 1200, Summary: 'Penelope waits.' } }));
+    const readNote = vi.fn((file: TFile) => isRead(file) ? { frontmatter: { Class: 'Scene', ID: file.path, Words: 1200, Summary: 'Penelope waits.' } } : null);
     const write = vi.fn();
     let noteChanged = (): void => undefined;
+    let notesResolved = (): void => undefined;
     const app = {
         vault: {
             getMarkdownFiles: () => files,
@@ -118,7 +119,7 @@ async function openInquiry() {
             adapter: { exists: async () => false, mkdir: async () => undefined, write }, modify: write, process: write, append: write, create: write
         },
         fileManager: { processFrontMatter: write },
-        metadataCache: { getFileCache: readNote, on: (type: string, run: () => void) => { if (type === 'changed') noteChanged = run; }, offref: () => undefined },
+        metadataCache: { getFileCache: readNote, on: (type: string, run: () => void) => { if (type === 'changed') noteChanged = run; if (type === 'resolved') notesResolved = run; }, offref: () => undefined },
         workspace: { on: () => ({}), getActiveViewOfType: () => null, getLeavesOfType: () => [] }
     };
     const plugin = {
@@ -144,7 +145,7 @@ async function openInquiry() {
     await new Promise(settled => window.setTimeout(settled));
     readNote.mockClear();
     const resize = (width: number): void => { pane.width = width; view.onResize(); };
-    return { view, root, files, readNote, write, resize, changeNote: () => noteChanged() };
+    return { view, root, files, readNote, write, resize, changeNote: () => noteChanged(), finishReading: () => notesResolved() };
 }
 
 const finding = (refId: string) => ({
@@ -591,4 +592,21 @@ it('shortens the cache countdown to its clock in a narrow pane', async () => {
     expect(countdown()).toBe('01:00 remaining');
     resize(352);
     expect(countdown()).toBe('01:00');
+});
+
+it('opens the corpus on its first page when Obsidian reads late scenes first', async () => {
+    Object.assign(pane, { width: 420, height: 800 });
+    let allRead = false;
+    const { view, root, finishReading, resize } = await openInquiry(file => allRead || /^(390|391|392) /.test(file.basename));
+    expect(view.ccEntries).toHaveLength(3);
+    allRead = true;
+    finishReading();
+    expect(view.ccEntries).toHaveLength(400);
+    expect(view.ccPage).toBe(0);
+
+    // A page the author turned to is still kept through a resize.
+    root.find('ert-inquiry-cc-pager-frame')[0].find('ert-inquiry-pager')[0].children[2].click();
+    expect(view.ccPage).toBe(1);
+    resize(421);
+    expect(view.ccPage).toBe(1);
 });

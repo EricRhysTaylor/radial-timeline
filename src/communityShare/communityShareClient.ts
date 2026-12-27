@@ -40,6 +40,7 @@ import {
 import type { BookProfile, CommunityShareConnectionSettings, CommunityShareFieldKey, CommunitySharePublishHistoryEntry, CommunityShareSettings, CommunitySharingNoticeOwed, CommunityTimelineShareRecord, WritingSessionMode } from '../types/settings';
 import type { SessionFeedPost } from '../services/WritingSessionLog';
 
+// Only scripts/build-community-test.mjs may substitute the isolated test host.
 const FUNCTIONS_BASE_URL = 'https://gjffqdfjcjdmqxuqlzsj.supabase.co/functions/v1';
 const INSTALLATION_SECRET_ID = 'rt.community-share.installation-id';
 const CONNECTION_SECRET_ID = 'rt.community-share.connection-secret';
@@ -936,6 +937,7 @@ export interface CommunityMailboxAnswer {
     replies: { count: number; latest_post_id: string | null };
     /** Desk Lamp invites waiting on the member (answered on My Books). */
     desk_lamp_invites: number;
+    studio?: { questions: number; followups: number; replies: number };
     /** Community admins only: unread requests and requests awaiting a reply. */
     admin: { unread: number; awaiting: number } | null;
 }
@@ -952,6 +954,8 @@ export function isCommunityMailboxAnswer(value: unknown): value is CommunityMail
     return answer.ok === true
         && isCount(answer.support_unread)
         && isCount(answer.desk_lamp_invites)
+        && (answer.studio === undefined || !!answer.studio && isCount(answer.studio.questions)
+            && isCount(answer.studio.followups) && isCount(answer.studio.replies))
         && !!replies && isCount(replies.count)
         // The question id becomes part of a link: only a UUID is accepted.
         && (replies.count === 0
@@ -2593,7 +2597,8 @@ export interface SceneReleaseSummary {
     hold: SceneReleaseHold | null;
     released_at: string;
     updated_at: string;
-    /** How many readers the author named for this scene. A count, never who. */
+    /** This status contains a count. The separate Studio picker receives reader IDs and handles.
+     * Importing selected replies stores their handles in the review and Editorialism. */
     readers: number;
 }
 

@@ -1,3 +1,4 @@
+import { DEFAULT_MARKER_FOLDER } from '../../markers/markerFolder';
 import { requestBooksRename } from '../../communityShare/bookTitle';
 import { setAccessibleLabel, setTooltip, withAccessibleLabel, withTooltip } from '../../utils/domTooltip';
 import type { App } from 'obsidian';
@@ -136,7 +137,7 @@ export function renderGeneralSection(params: {
         let blank = books.find(book => !book.sourceFolder.trim());
         if (!blank) {
             // A new book starts on this computer's time zone; the author changes it on this card.
-            blank = normalizeBookProfile({ id: createBookId(), title: DEFAULT_BOOK_TITLE, sourceFolder: '', homeTimeZone: thisComputerZoneName() });
+            blank = normalizeBookProfile({ id: createBookId(), markerFolder: DEFAULT_MARKER_FOLDER, title: DEFAULT_BOOK_TITLE, sourceFolder: '', homeTimeZone: thisComputerZoneName() });
             plugin.settings.books = [...books, blank];
             if (books.length === 0) plugin.settings.activeBookId = blank.id;
             await plugin.persistBookSettings();

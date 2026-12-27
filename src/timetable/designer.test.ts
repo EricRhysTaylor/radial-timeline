@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
+import { captureDestination } from '../markers/markerFolder';
+import { repairSetup } from './designerSetup';
 import { type ManuscriptMarker } from '../markers/model';
 import { DesignerStore, continuityFile, ideasFile, type Note } from './DesignerStore';
 import { bookWheel, characterFocus, focusColors, threadFocus } from './designerWheel';
@@ -56,8 +58,149 @@ function fixture() {
             } }
         }
     } as unknown as RadialTimelinePlugin;
-    return { files, handle, store: new DesignerStore(plugin), stop: (when: string) => { fail = when; }, reopen: () => new DesignerStore(plugin) };
+    return { files, handle, plugin, vault, store: new DesignerStore(plugin), stop: (when: string) => { fail = when; }, reopen: () => new DesignerStore(plugin) };
 }
+describe('Per-book marker folders', () => {
+    function setup() {
+        const f = fixture();
+        const folders = new Set(['First', 'First/Research', 'Second', 'Radial Timeline/Book Designer']);
+        f.vault.getFolderByPath = (path?: string) => !!path && folders.has(path);
+        Object.assign(f.vault, { createFolder: async (path: string) => { folders.add(path); } });
+        const book = f.plugin.settings.books[0];
+        book.markerFolder = 'Markers';
+        f.plugin.settings.books.push({ id: 'two', title: 'Other', sourceFolder: 'Second' });
+        return { ...f, book, folders };
+    }
+
+    it.each(['Who killed Jane?', 'Smith Jr.', 'The "Good" Son', 'Radial Timeline/First'])('preserves a registered book named %s', async root => {
+        const f = setup();
+        f.book.sourceFolder = root;
+        f.folders.add(root);
+        delete f.book.markerFolder;
+        const existing = { ...marker, bookFolder: root };
+        f.files.set(sourcePath, JSON.stringify(existing));
+        await f.store.adopt(existing);
+        expect(f.files.has(root + '/Remember the key.md')).toBe(true);
+        f.book.markerFolder = 'Markers';
+        await f.store.create('one', 'Marker', 'New key');
+        expect(f.files.has(root + '/Markers/New key.md')).toBe(true);
+    });
+
+    it('creates Markers on the first write only, leaves other books and sketches alone and avoids collisions', async () => {
+        const f = setup();
+        expect(captureDestination(f.plugin, 'one')).toEqual({ markerFolder: 'Markers' });
+        expect(f.folders.has('First/Markers')).toBe(false);
+        await f.store.create('one', 'Marker', 'Bell');
+        expect(f.folders.has('First/Markers')).toBe(true);
+        await f.store.create('one', 'Marker', 'bell');
+        await f.store.create('two', 'Marker', 'Bell');
+        await f.store.create('one', 'Sketch', 'Aside');
+        expect([...f.files.keys()].filter(path => path.endsWith('.md'))).toEqual([
+            'First/Markers/Bell.md', 'First/Markers/bell 2.md', 'Second/Bell.md', 'First/Aside.md'
+        ]);
+    });
+
+    it.each(['create', 'complete'])('resumes in the original capture folder after %s even with different settings', async stage => {
+        const f = setup();
+        const captured = { ...marker, markerFolder: 'Research' };
+        f.files.set(sourcePath, JSON.stringify(captured));
+        f.stop(stage);
+        await expect(f.store.adopt(captured)).rejects.toThrow();
+        f.book.markerFolder = '';
+        f.stop('');
+        await f.reopen().adopt(captured);
+        expect([...f.files.keys()].filter(path => path.endsWith('.md'))).toEqual(['First/Research/Remember the key.md']);
+        expect(f.folders.has('First/Markers')).toBe(false);
+    });
+
+    it('keeps a historical capture at the root and never moves an existing note', async () => {
+        const f = setup();
+        await f.store.adopt(marker);
+        f.book.markerFolder = 'Research';
+        await f.store.create('one', 'Marker', 'Second detail');
+        await f.reopen().migrateMarkers([marker]);
+        expect([...f.files.keys()].filter(path => path.endsWith('.md'))).toEqual(['First/Remember the key.md', 'First/Research/Second detail.md']);
+    });
+
+    it.each(['../Second', '/Second', 'Research/..', '.obsidian', 'A//B', 'Missing', 'x\\y', 'Markers/'])('rejects %s with the capture intact', async markerFolder => {
+        const f = setup();
+        const record = { ...marker, markerFolder };
+        f.files.set(sourcePath, JSON.stringify(record));
+        await expect(f.store.adopt(record)).rejects.toThrow();
+        expect([...f.files.keys()]).toEqual([sourcePath]);
+    });
+
+    it('refuses nested books, missing directories and a file in place of the new folder', async () => {
+        const f = setup();
+        f.files.set('First/Markers', 'unrelated');
+        expect(() => captureDestination(f.plugin, 'one')).toThrow();
+        f.book.markerFolder = 'Research';
+        f.plugin.settings.books[1].sourceFolder = 'First/Research';
+        expect(() => captureDestination(f.plugin, 'one')).toThrow();
+        f.plugin.settings.books[1].sourceFolder = 'Second';
+        f.folders.delete('First/Research');
+        expect(() => captureDestination(f.plugin, 'one')).toThrow();
+    });
+
+    it('rejects a missing Designer destination asynchronously', async () => {
+        const f = setup();
+        f.book.markerFolder = 'Missing';
+        await expect(f.store.create('one', 'Marker', 'Key')).rejects.toThrow();
+        expect([...f.files.keys()]).toEqual([sourcePath]);
+    });
+
+    it.each([null, '', ' ', 5])('does not send an invalid capture folder %j to the book root', async markerFolder => {
+        const f = setup();
+        const record = { ...marker, markerFolder } as ManuscriptMarker;
+        f.files.set(sourcePath, JSON.stringify(record));
+        await expect(f.store.adopt(record)).rejects.toThrow('Invalid marker data');
+        expect([...f.files.keys()]).toEqual([sourcePath]);
+    });
+
+    it('leaves no empty folder when a conflicting identity prevents adoption', async () => {
+        const f = setup();
+        const record = { ...marker, markerFolder: 'Markers' };
+        f.files.set(sourcePath, JSON.stringify(record));
+        f.files.set('First/Other.md', '---\nClass: Marker\nID: scn_0123abcd\n---\n');
+        await expect(f.store.adopt(record)).rejects.toThrow();
+        expect(f.folders.has('First/Markers')).toBe(false);
+        expect(f.files.has(continuityFile)).toBe(false);
+    });
+
+    it.each(['', 'Markers'])('uses the new book destination %j for a setup moved before adoption', async destination => {
+        const f = setup();
+        f.plugin.settings.books[1].markerFolder = destination;
+        const captured = { ...marker, markerFolder: 'Research' };
+        const path = 'Second/1 New setup.md';
+        f.files.set(path, '---\nClass: Scene\nID: scn_34343434\n---\n');
+        const note = { file: f.handle(path), id: 'scn_34343434', kind: 'Scene', book: 'two' } as Note;
+        const entry = indexDesigner([], [captured], emptyContinuity()).threads[0];
+        Object.assign(f.plugin, { designerStore: f.store, sketchPlacements: new Map() });
+        Object.assign(f.plugin.markerStore, {
+            update: async (m: ManuscriptMarker, change: Partial<ManuscriptMarker>) => {
+                f.files.set(sourcePath, JSON.stringify({ ...m, ...change }));
+            },
+        });
+        await repairSetup(f.plugin, entry, note);
+        const moved = JSON.parse(f.files.get(sourcePath)!);
+        expect(moved.markerFolder).toBe(destination || undefined);
+        await f.store.adopt(moved);
+        expect(f.files.has(['Second', destination, 'Remember the key.md'].filter(Boolean).join('/'))).toBe(true);
+    });
+
+    it('rejects a redirected pending note in the same folder', async () => {
+        const f = setup();
+        f.stop('create');
+        await expect(f.store.adopt(marker)).rejects.toThrow();
+        const data = (await f.store.load()).data;
+        data.adoptions[0].path = 'First/Different title.md';
+        f.files.set(continuityFile, JSON.stringify(data));
+        f.stop('');
+        await expect(f.reopen().adopt(marker)).rejects.toThrow();
+        expect(f.files.has('First/Different title.md')).toBe(false);
+    });
+});
+
 describe('Book Designer migration', () => {
     it('reads the index without triggering a write', async () => {
         const { files, store } = fixture();

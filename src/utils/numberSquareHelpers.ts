@@ -1,7 +1,7 @@
 /*
  * Radial Timeline (tm) Plugin for Obsidian
  * Copyright (c) 2025 Eric Rhys Taylor
- * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
+ * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
  */
 import { escapeXml } from '../utils/svg';
 
@@ -169,6 +169,8 @@ export function generateNumberSquareGroup(
             .join(' ')
         : '';
     const dataAttrs = dataAttrString ? ` ${dataAttrString}` : '';
+    // Center lining digits on half their cap height. SVG "middle" uses the
+    // lowercase x-height instead, which puts numerals high in the square.
     const scaleAttr = scale !== 1 ? ` style="--rt-number-square-scale: ${Number(scale.toFixed(3))}"` : ''; // SAFE: inline style used for the fitted size, which the number's font follows
 
     return `
@@ -186,10 +188,10 @@ export function generateNumberSquareGroup(
                 x="0" 
                 y="0" 
                 text-anchor="middle" 
-                dominant-baseline="middle" 
+                dominant-baseline="alphabetic"
                 class="${textClasses}"
                 data-scene-id="${escapeXml(sceneId)}"
-                dy="0.1em"
+                dy="0.36em"
             >${number}</text>
         </g>
     `;

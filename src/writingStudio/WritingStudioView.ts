@@ -1,7 +1,7 @@
 /*
  * Radial Timeline (tm) Plugin for Obsidian
  * Copyright (c) 2025 Eric Rhys Taylor
- * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
+ * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
  *
  * Writing Studio: Reading View
  * ----------------------------
@@ -26,6 +26,7 @@
 import { Component, ItemView, Keymap, MarkdownRenderer, MarkdownView, TFile, getFrontMatterInfo, setIcon, type ViewStateResult, type WorkspaceLeaf } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
+import { clearPlaceChanges, placeChanges, placeControls } from '../sceneTime/ChangePlaceModal';
 import { openSceneWhen } from '../sceneTime/SceneWhenModal';
 import { getActiveBook } from '../utils/books';
 import { bookChapterContext } from '../utils/timelineChapters';
@@ -48,6 +49,8 @@ import type { SceneTimeChange } from '../sceneTime/SceneTimeService';
 
 import { StudioReview } from './StudioReview';
 import { inMarginWindow, type MarginMode } from './reviewModel';
+import { roundReplyDialog } from './roundReplyDialog';
+declare const __RT_ROUND_IMPORT__: boolean;
 import { label as reviewLabel } from './reviewStore';
 
 interface StudioState {
@@ -266,7 +269,8 @@ export class WritingStudioView extends ItemView {
             this.setDetailsOpen(false);
         });
         this.registerDomEvent(this.rootEl, 'keydown', (event: KeyboardEvent) => {
-            if (event.key !== 'Escape') return;
+            if (event.key !== 'Escape' || event.defaultPrevented ||
+                this.detailsEl.querySelector('[aria-haspopup="menu"][aria-expanded="true"]')) return;
             if (this.rootEl.dataset.navOpen === 'true') {
                 this.setNavOpen(false);
                 this.navEl.querySelector<HTMLButtonElement>('.ert-studio__strip')?.focus({ preventScroll: true });
@@ -770,8 +774,13 @@ export class WritingStudioView extends ItemView {
         if (this.rendered.get(scene.index) !== entry || load !== entry.load) return;
         entry.source = raw;
         this.sceneObserver?.observe(entry.section);
-        if (this.mode === 'time' && inMarginWindow(scene.index, this.current, this.marginWidth, this.visibleScenes.has(scene.index))) this.drawTimeStrip(file, entry);
+        if (this.inTimeWindow(scene.index)) this.drawTimeStrip(file, entry);
         if (this.mode === 'review' && Math.abs(scene.index - this.current) <= 1) this.review?.paint();
+    }
+
+    /** Location markers fit inline even when the margin itself is hidden. */
+    private inTimeWindow(index: number): boolean {
+        return this.mode === 'time' && (this.visibleScenes.has(index) || Math.abs(index - this.current) <= 1);
     }
 
     /**
@@ -779,12 +788,20 @@ export class WritingStudioView extends ItemView {
      * left and the story clock on the right, as in the scene note. Clicking a time opens its review.
      */
     private drawTimeStrip(file: TFile, entry: RenderedScene): void {
-        if (this.mode !== 'time' || !inMarginWindow(Number(entry.section.dataset.sceneIndex), this.current, this.marginWidth, this.visibleScenes.has(Number(entry.section.dataset.sceneIndex)))) return;
+        const index = Number(entry.section.dataset.sceneIndex);
+        if (!this.inTimeWindow(index)) return;
         entry.revision = this.marginRevision;
         const service = this.plugin.sceneTime;
-        const snapshot = entry.source !== null && service && this.plugin.settings.showSceneTimeCueBar !== false ? service.snapshot(file, entry.source) : null;
+        const snapshot = entry.source !== null && service ? service.snapshot(file, entry.source) : null;
         entry.stamp = service?.stamp(file) ?? null;
-        if (!snapshot || !snapshot.proseLines.size) { entry.strip?.remove(); entry.strip = null; return; }
+        clearPlaceChanges(entry.prose);
+        if (!snapshot || !snapshot.proseLines.size || this.plugin.settings.showSceneTimeCueBar === false
+            || !inMarginWindow(index, this.current, this.marginWidth, this.visibleScenes.has(index))) {
+            entry.strip?.remove();
+            entry.strip = null;
+            if (snapshot?.journey && service && entry.source !== null) placeChanges(entry.prose, [], snapshot, service, file, entry.source);
+            return;
+        }
         if (!entry.strip) entry.strip = createRenderedStrip(entry.prose);
         entry.strip.className = ['ert-studio__time-strip', ...stripClasses(this.plugin.settings.sceneTimeShows)].join(' ');
         const blocks: StripBlock[] = [];
@@ -799,6 +816,7 @@ export class WritingStudioView extends ItemView {
             afterRule = false;
         }
         const source = liveSceneSource(this.app, file, () => entry.source ?? '');
+        if (service && entry.source !== null) placeChanges(entry.prose, blocks, snapshot, service, file, entry.source);
         drawRenderedStrip(entry.strip, {
             blocks,
             cues: snapshot.cues,
@@ -851,8 +869,14 @@ export class WritingStudioView extends ItemView {
 
     private updateWindow(): void {
         if (!this.book) return;
+        // Inline markers can enter or leave the flow above the reading point.
+        // Allow the browser to anchor first, then compensate only if it didn't.
+        const anchor = this.mode === 'time' && this.current > 0 ? this.rendered.get(this.current)?.section : undefined;
+        const before = anchor?.getBoundingClientRect().top;
+        const scrollTop = this.mainEl.scrollTop;
         for (const [index, entry] of this.rendered) {
-            if (this.mode !== 'time' || !inMarginWindow(index, this.current, this.marginWidth, this.visibleScenes.has(index))) {
+            if (!this.inTimeWindow(index)) {
+                if (entry.revision !== undefined) clearPlaceChanges(entry.prose);
                 entry.strip?.remove();
                 entry.strip = null;
                 entry.revision = undefined;
@@ -861,6 +885,10 @@ export class WritingStudioView extends ItemView {
             if (entry.revision === this.marginRevision) continue;
             const file = this.app.vault.getAbstractFileByPath(this.book.scenes[index]?.path ?? '');
             if (file instanceof TFile && entry.source !== null) this.drawTimeStrip(file, entry);
+        }
+        if (anchor?.isConnected && before !== undefined) {
+            const shift = anchor.getBoundingClientRect().top - before;
+            if (shift && this.mainEl.scrollTop === scrollTop) this.mainEl.scrollTop = scrollTop + shift;
         }
     }
 
@@ -887,6 +915,17 @@ export class WritingStudioView extends ItemView {
     }
 
     // ── Header and details ───────────────────────────────────────────────
+
+    threadReview(id: string) {
+        return this.reviewBook === id ? this.review : undefined;
+    }
+
+    async openThread(id: string, key: string) {
+        if (!this.book || this.reviewBook !== id) await this.reload();
+        if (!this.book || this.reviewBook !== id) throw new Error(reviewLabel('sameBook'));
+        this.changeMode('review');
+        await this.review?.openThread(key);
+    }
 
     private startReview(): void {
         if (this.review) return;
@@ -960,6 +999,7 @@ export class WritingStudioView extends ItemView {
             });
             events.registerDomEvent(button, 'click', () => { if (this.mode !== key) this.changeMode(key); });
         }
+        if (this.mode === 'review') this.review?.readerAlert(tools);
         const toggle = tools.createEl('button', { cls: 'clickable-icon ert-studio__details-toggle', attr: { type: 'button', 'aria-expanded': String(this.rootEl.dataset.detailsOpen === 'true'), 'data-studio-control': 'details' } });
         setIcon(toggle, 'panel-right');
         const details = this.mode === 'review' ? reviewLabel('reviewPanel') : t('ui.writingStudio.details');
@@ -1058,6 +1098,12 @@ export class WritingStudioView extends ItemView {
                 });
             }
             tabs.appendChild(close);
+            if (typeof __RT_ROUND_IMPORT__ !== 'undefined' && __RT_ROUND_IMPORT__ && !this.showFacts && scene.sceneId) {
+                const replies = card.createEl('button', { cls: 'ert-review-action', text: reviewLabel('roundReplies') });
+                events.registerDomEvent(replies, 'click', () => roundReplyDialog(this.plugin, this.reviewBook, scene, () =>
+                    this.rootEl.isConnected && this.mode === 'review' && this.book?.scenes[this.current] === scene &&
+                    book.scenes.filter(s => s.sceneId === scene.sceneId).length === 1));
+            }
             if (!this.showFacts) { this.review.render(card); return; }
         }
         card.addClass('ert-studio__scene-details');
@@ -1096,6 +1142,9 @@ export class WritingStudioView extends ItemView {
             setIcon(editTime.createSpan({ cls: 'ert-studio__open-icon' }), 'clock');
             editTime.createSpan({ text: t('ui.sceneWhen.command') });
             events.registerDomEvent(editTime, 'click', () => openSceneWhen(this.plugin, sceneFile));
+            if (this.mode === 'time' && timing && this.plugin.sceneTime && rendered?.source != null) {
+                placeControls(time, rendered.prose, timing, this.plugin.sceneTime, sceneFile, rendered.source);
+            }
         }
 
         if (!clock.childElementCount && !(sceneFile instanceof TFile)) time.remove();

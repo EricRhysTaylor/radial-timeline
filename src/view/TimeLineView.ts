@@ -1,3 +1,5 @@
+import { QuickTour } from '../quickTour/QuickTour';
+import { timelineSteps } from '../quickTour/tourSteps';
 import { timelineTextSizes } from '../utils/readability';
 import { SceneDetails } from '../synopsis/SceneDetailsPanel';
 import { compressedRingLayout } from '../chronologue/compressedRingLayout';
@@ -13,7 +15,7 @@ import { showsHomeClock } from '../utils/sceneClock';
 /*
  * Radial Timeline (tm) Plugin for Obsidian
  * Copyright (c) 2025 Eric Rhys Taylor
- * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
+ * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
  */
 // --- Imports and constants added for standalone module ---
 import { executeCommandById, openSettingsTab } from '../utils/obsidianInternals';
@@ -124,6 +126,10 @@ const TIMELINE_LEGEND_MODES = new Set(['progress', 'narrative', 'chronologue']);
 
 // Timeline View implementation
 export class RadialTimelineView extends ItemView {
+    readonly quickTour = new QuickTour(this, 'timeline', () => timelineSteps(
+        this.containerEl, this.currentMode, getTimelineScope(this.plugin.settings) === 'saga', Platform.isMobile
+    ));
+
     static readonly viewType = TIMELINE_VIEW_TYPE;
     plugin: RadialTimelinePlugin;
     private rendererService?: RendererService;
@@ -528,6 +534,7 @@ export class RadialTimelineView extends ItemView {
      */
     onPaneMenu(menu: Menu, source: string): void {
         super.onPaneMenu(menu, source);
+        this.quickTour.addMenu(menu);
         menu.addItem(item => item
             .setTitle(t('commands.timelineDateScaffold'))
             .setIcon('calendar-plus')
@@ -3414,6 +3421,7 @@ export class RadialTimelineView extends ItemView {
         });
         this.syncBookHeader();
         await this.plugin.maybeShowReleaseNotesModal();
+        this.quickTour.mount();
         
         // Note: Workspace events (file-open, layout-change, active-leaf-change, quick-preview)
         // are handled by FileTrackingService at the plugin level to avoid duplicate handlers.
@@ -3506,6 +3514,7 @@ export class RadialTimelineView extends ItemView {
     }
     
     async onClose(): Promise<void> {
+        this.quickTour.close();
         // Search state is global, but closing one timeline must not wipe the
         // search another open timeline is still showing — the surviving view
         // would keep its highlighted squares and its term in the box while the

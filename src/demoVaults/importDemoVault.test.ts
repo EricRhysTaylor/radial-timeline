@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseYaml, TFile, TFolder } from 'obsidian';
 import * as obsidian from 'obsidian';
+import * as confirmation from '../modals/ErtConfirmModal';
 import * as importPlan from './demoImportPlan';
 import { strToU8 } from 'fflate';
 import { importDemoVault } from './importDemoVault';
@@ -146,6 +147,19 @@ describe('demo import orchestration', () => {
         expect(sceneTime.addStoryMarks).toHaveBeenCalledWith(destination, marks);
         expect(sceneTime.folderInPlace).toBe(false);
         expect(entries.has(scene)).toBe(true);
+    });
+    it('asks before importing a story with place changes and leaves a cancelled import untouched', async () => {
+        const { plugin, entries, sceneTime } = fixture();
+        const marks = { [scene]: { 'zone-start-v1:"Landed."': { action: 'zone', minutes: 0, name: 'London', zone: 'Europe/London' } } };
+        (await mocks.prepare()).sceneTimeMarks = marks;
+        const ask = vi.spyOn(confirmation, 'confirmWithErtModal').mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+        const before = [...entries.keys()];
+        await expect(importDemoVault(plugin as never, demo)).rejects.toThrow('Story not added');
+        expect([...entries.keys()]).toEqual(before);
+        expect(sceneTime.addStoryMarks).not.toHaveBeenCalled();
+        expect(ask.mock.calls[0][1].message).toContain('Older plugin versions');
+        await importDemoVault(plugin as never, demo);
+        expect(sceneTime.addStoryMarks).toHaveBeenCalledWith(destination, marks);
     });
     it('adds nothing, so Add story can run again, when the marks cannot be saved', async () => {
         const { plugin, entries, sceneTime, fileManager, authorWorld } = fixture();

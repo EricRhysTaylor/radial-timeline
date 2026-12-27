@@ -563,7 +563,7 @@ export class SceneAnalysisProcessingModal extends Modal {
             const targetInput = targetControl.createEl('input', {
                 type: 'number',
                 cls: 'ert-synopsis-control-input',
-                attr: { min: '75', max: '500', step: '25' }
+                attr: { min: '75', max: '500', step: '1' }
             });
             targetInput.value = String(this.synopsisTargetWords);
 
@@ -605,7 +605,7 @@ export class SceneAnalysisProcessingModal extends Modal {
             const thresholdInput = thresholdControl.createEl('input', {
                 type: 'number',
                 cls: 'ert-synopsis-control-input',
-                attr: { min: '10', max: '300', step: '5' }
+                attr: { min: '10', max: '300', step: '1' }
             });
             thresholdInput.value = String(this.synopsisWeakThreshold);
 
@@ -666,7 +666,7 @@ export class SceneAnalysisProcessingModal extends Modal {
             const synopsisLengthInput = synopsisControls.createEl('input', {
                 type: 'number',
                 cls: 'ert-synopsis-control-input',
-                attr: { min: '10', max: '300', step: '5' }
+                attr: { min: '10', max: '300', step: '1' }
             });
             synopsisLengthInput.value = String(synopsisWordLimit);
 

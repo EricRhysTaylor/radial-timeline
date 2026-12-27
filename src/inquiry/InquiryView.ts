@@ -6597,15 +6597,20 @@ export class InquiryView extends ItemView {
             warmCacheExpiresAt
         });
         if (!plan) return;
+        const closePlan = (): void => {
+            this.activeOmnibusModal?.close();
+            this.activeOmnibusModal = undefined;
+        };
 
         if (this.state.isRunning) {
+            closePlan();
             new Notice(t('inquiry.notice.running'));
             return;
         }
 
         if (plan.scope !== this.state.scope) {
             // Reprice the new corpus before the author approves the batch.
-            this.activeOmnibusModal?.close();
+            closePlan();
             this.handleScopeChange(plan.scope);
             await this.requestEstimateSnapshot();
             if (!this.state.isRunning && this.state.scope === plan.scope) await this.runOmnibusPass();
@@ -6613,17 +6618,20 @@ export class InquiryView extends ItemView {
         } else {
             this.refreshCorpus();
         }
+        this.invalidateRefreshCycleCaches();
         this.guidanceState = this.resolveGuidanceState();
         if (this.isInquiryRunDisabled()) {
             const message = this.isInquiryBlocked()
                 ? t('inquiry.runner.inquiryNotConfigured')
                 : t('inquiry.runner.noScenesAvailable');
+            closePlan();
             new Notice(message);
             return;
         }
 
         let nextQuestions = this.getOmnibusQuestions();
         if (!nextQuestions.length) {
+            closePlan();
             new Notice(t('inquiry.notice.noEnabledQuestions'));
             return;
         }
@@ -6633,12 +6641,10 @@ export class InquiryView extends ItemView {
             const completed = new Set(priorProgress.completedQuestionIds);
             nextQuestions = nextQuestions.filter(q => !completed.has(q.id));
             if (!nextQuestions.length) {
+                closePlan();
                 new Notice(t('inquiry.notice.omnibusResumeNothing'));
                 return;
             }
-        } else {
-            // Fresh run: clear any prior progress
-            this.clearOmnibusProgress();
         }
 
         // Drop questions the author chose to skip in the plan modal (already
@@ -6647,26 +6653,29 @@ export class InquiryView extends ItemView {
         if (excludedIds.size) {
             nextQuestions = nextQuestions.filter(q => !excludedIds.has(q.id));
             if (!nextQuestions.length) {
+                closePlan();
                 new Notice(t('inquiry.notice.omnibusAllSkipped'));
                 return;
             }
         }
 
-        this.invalidateRefreshCycleCaches();
         const nextProviderPlan = this.buildOmnibusProviderPlan();
         if (!nextProviderPlan.choice) {
             const reason = nextProviderPlan.disabledReason || t('ui.inquiryView.providerUnavailable'); // SAFE: UX default when the provider plan carries no specific reason
+            closePlan();
             new Notice(t('inquiry.notice.omnibusUnavailable', { reason }));
             return;
         }
 
         if (nextProviderPlan.choice.provider !== providerPlan.choice?.provider
             || nextProviderPlan.choice.modelId !== providerPlan.choice.modelId) {
-            this.activeOmnibusModal?.close();
+            closePlan();
             new Notice(t('ui.runPreview.changed'));
             return;
         }
 
+        // Only discard saved progress once this run can start.
+        if (!plan.resume || !priorProgress) this.clearOmnibusProgress();
         this.omnibusAbortRequested = false;
         this.omnibusRunActive = true;
         const allQuestions = this.getOmnibusQuestions();

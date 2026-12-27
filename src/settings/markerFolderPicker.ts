@@ -59,14 +59,15 @@ export function markerFolderControl(plugin: RadialTimelinePlugin, row: Setting, 
         };
         const pick = () => {
             if (!current()) return;
+            const defaultPath = available(DEFAULT_MARKER_FOLDER);
             const folders = plugin.app.vault.getAllFolders()
                 .filter(folder => folder.path.startsWith(root + '/'))
                 .map(folder => folder.path.slice(root.length + 1))
-                .filter(folder => folder !== DEFAULT_MARKER_FOLDER && available(folder))
+                .filter(folder => root + '/' + folder !== defaultPath && available(folder))
                 .sort((a, b) => a.localeCompare(b));
             const choices = [
                 { relative: '', label: t('markers.folderRoot') + ' · ' + root },
-                { relative: DEFAULT_MARKER_FOLDER, label: t('markers.folderDefault') + ' · ' + root + '/' + DEFAULT_MARKER_FOLDER }
+                { relative: DEFAULT_MARKER_FOLDER, label: t('markers.folderDefault') + ' · ' + (defaultPath ?? '') } // SAFE: an unavailable default is filtered out below
             ].filter(choice => available(choice.relative));
             choices.push(...folders.map(folder => ({ relative: folder, label: folder })));
             const picker = new MarkerFolderPicker(plugin, choices, folder => { void save(folder); });

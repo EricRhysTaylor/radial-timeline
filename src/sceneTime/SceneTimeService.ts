@@ -89,8 +89,8 @@ function mergeChanges(before: TimeStore, next: TimeStore, disk: TimeStore): Time
             if (value) scenes[path] = { ...scenes[path], [key]: value };
             else if (scenes[path]) delete scenes[path][key];
         }
-        // A scene this computer removed (a rename) goes once nothing else is kept for it.
-        if (!now && scenes[path] && Object.keys(scenes[path]).length === 0) delete scenes[path];
+        // A scene goes once nothing is kept for it: this computer renamed it, or removed its last mark.
+        if (scenes[path] && Object.keys(scenes[path]).length === 0) delete scenes[path];
     }
     return { schemaVersion: currentVersion(scenes), scenes };
 }
@@ -253,7 +253,8 @@ export class SceneTimeService extends Component {
             if (!(file instanceof TFile) || !this.data.scenes[oldPath]) return;
             const newPath = file.path;
             void this.write(data => {
-                if (data.scenes[newPath]) throw new Error(t('sceneTime.errors.renameConflict'));
+                // 9.5.0 and earlier left an empty record when a scene's last mark was removed. It holds nothing, so the name is free.
+                if (data.scenes[newPath] && Object.keys(data.scenes[newPath]).length) throw new Error(t('sceneTime.errors.renameConflict'));
                 data.scenes[newPath] = data.scenes[oldPath];
                 delete data.scenes[oldPath];
             }).catch(error => new Notice(String(error)));

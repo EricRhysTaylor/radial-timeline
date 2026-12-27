@@ -17,7 +17,7 @@ export function markerDestination(plugin: RadialTimelinePlugin, id: string, rela
     const vault = plugin.app.vault;
     if (!book?.sourceFolder || typeof relative !== 'string') return unavailable();
     const root = normalizePath(book.sourceFolder);
-    const path = relative ? root + '/' + relative : root;
+    let path = relative ? root + '/' + relative : root;
     // Existing registered book names may contain punctuation that is legal on
     // the author's device. Only the new relative preference has portable-name rules.
     const parts = relative ? relative.split('/') : [];
@@ -27,6 +27,11 @@ export function markerDestination(plugin: RadialTimelinePlugin, id: string, rela
         || (root.toLowerCase() === RT_SYSTEM_FOLDER.toLowerCase() && !!relative)
         || normalizePath(path) !== path
         || !vault.getFolderByPath(root)) return unavailable();
+    if (relative === DEFAULT_MARKER_FOLDER && !vault.getFolderByPath(path)) {
+        // The author's folder may already be there as "markers". Most disks treat the two names as one folder.
+        const sameName = vault.getAllLoadedFiles().filter(file => file.path.toLowerCase() === path.toLowerCase());
+        if (sameName.length === 1 && sameName[0].path.startsWith(root + '/') && vault.getFolderByPath(sameName[0].path)) path = sameName[0].path;
+    }
     const owners = booksForFile(path + '/marker.md', books);
     if (owners.length !== 1 || owners[0].id !== id) return unavailable();
     const folder = vault.getFolderByPath(path);

@@ -43,7 +43,7 @@ interface TokenReport {
 
 const reports = new WeakMap<object, TokenReport>();
 
-export function beginTokenReport(owner: object, context: number, estimate: number, ceiling: number, reply: number) {
+export function beginTokenReport(owner: object, context: number | null, estimate: number, ceiling: number, reply: number) {
     const report: TokenReport = {
         contextWindow: count(context), estimatedInput: count(estimate), inputCeiling: count(ceiling),
         plannedOutput: count(reply), blockedBeforeSend: estimate > ceiling, attempts: []

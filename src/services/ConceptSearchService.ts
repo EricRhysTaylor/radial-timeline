@@ -9,6 +9,7 @@ import { getLocalLlmBackend } from '../ai/localLlm/backends';
 import { getDeclaredContextWindowForActiveModel, LOCAL_LLM_BACKEND_LABELS } from '../ai/localLlm/settings';
 import { runStructuredJsonPipeline } from '../ai/localLlm/structuredJson';
 import { getCredential } from '../ai/credentials/credentials';
+import { beginTokenReport } from '../ai/localLlm/tokenReport';
 import { estimateHeuristicInputTokens } from '../ai/tokens/inputTokenEstimate';
 import type { LocalLlmSettings, AIRequestControl } from '../ai/types';
 import type { LocalLlmTransportRequest } from '../ai/localLlm/transport';
@@ -147,8 +148,9 @@ function renderScene(scene: ConceptSearchScene): string {
 export interface ConceptSearchPass { scene: ConceptSearchScene; text: string; sceneIndex: number }
 interface PassEnvelope { systemPrompt?: string; questions?: string; schema?: Record<string, unknown>; outputTokens?: number }
 function verdictUser(text: string, questions: string): string { return `Scene passage:\n${text}\n\nQuestions:\n${questions}`; }
+const SEARCH_MARGIN = 64;
 function requestSize(systemPrompt: string | undefined, userPrompt: string, schema: Record<string, unknown> | undefined, outputTokens: number): number {
-    return estimateHeuristicInputTokens({ systemPrompt, userPrompt, jsonSchema: schema }) + outputTokens + 64;
+    return estimateHeuristicInputTokens({ systemPrompt, userPrompt, jsonSchema: schema }) + outputTokens + SEARCH_MARGIN;
 }
 
 /** Every window fits the complete request, including Unicode, metadata and output. */
@@ -230,6 +232,7 @@ function verificationText(scene: ConceptSearchScene, quotes: string[], query: st
     throw new Error(t('ui.conceptSearchService.budgetTooSmall'));
 }
 interface JsonCallInput {
+    plugin: RadialTimelinePlugin;
     backend: ReturnType<typeof getLocalLlmBackend>;
     transport: LocalLlmTransportRequest;
     localLlm: LocalLlmSettings;
@@ -241,18 +244,27 @@ interface JsonCallInput {
     budget: number;
 }
 async function callJson<T>(input: JsonCallInput): Promise<{ ok: true; value: T } | { ok: false; error: string }> {
-    if (requestSize(input.systemPrompt, input.userPrompt, input.schema, input.outputTokens) > input.budget) {
+    const size = requestSize(input.systemPrompt, input.userPrompt, input.schema, input.outputTokens);
+    const reserve = input.outputTokens + SEARCH_MARGIN;
+    const record = beginTokenReport(input.plugin, getDeclaredContextWindowForActiveModel(input.localLlm),
+        size - reserve, input.budget - reserve, input.outputTokens);
+    if (size > input.budget) {
         throw new Error(t('ui.conceptSearchService.budgetTooSmall'));
     }
     input.transport.requestControl?.assertActive();
     const result = await runStructuredJsonPipeline({
         providerLabel: LOCAL_LLM_BACKEND_LABELS[input.localLlm.backend], schema: input.schema,
         jsonMode: input.localLlm.jsonMode, maxRetries: 0,
-        runner: { run: ({ systemPrompt, userPrompt, useResponseFormat }) => input.backend.complete({
-            ...input.transport, modelId: input.localLlm.defaultModelId, systemPrompt, userPrompt,
-            maxOutputTokens: input.outputTokens, temperature: 0, stream: true, expectedJsonSchema: input.schema,
-            responseFormat: useResponseFormat ? { type: 'json_object', schema: input.schema, schemaName: input.schemaName } : undefined
-        }) }, systemPrompt: input.systemPrompt, userPrompt: input.userPrompt
+        runner: { run: async ({ systemPrompt, userPrompt, useResponseFormat }) => {
+            const answer = await input.backend.complete({
+                ...input.transport, modelId: input.localLlm.defaultModelId, systemPrompt, userPrompt,
+                maxOutputTokens: input.outputTokens, temperature: 0, stream: true, expectedJsonSchema: input.schema,
+                responseFormat: useResponseFormat ? { type: 'json_object', schema: input.schema, schemaName: input.schemaName } : undefined
+            });
+            record(input.backend.id, input.localLlm.defaultModelId, input.outputTokens,
+                answer.responseData, answer.success, answer.error);
+            return answer;
+        } }, systemPrompt: input.systemPrompt, userPrompt: input.userPrompt
     });
     input.transport.requestControl?.assertActive();
     return result.ok ? { ok: true, value: JSON.parse(result.content) as T } : { ok: false, error: result.error };
@@ -298,7 +310,7 @@ export class ConceptSearchService {
             retryPolicy: { maxAttempts: 1, baseDelayMs: 0 } };
         const transport: LocalLlmTransportRequest = { baseUrl: localLlm.baseUrl, timeoutMs: localLlm.timeoutMs,
             apiKey, signal: cancel.signal, requestControl, allowUnencryptedNetwork: localLlm.allowUnencryptedNetwork };
-        const common = { backend, transport, localLlm, budget };
+        const common = { plugin: this.plugin, backend, transport, localLlm, budget };
         let failures = 0;
         const failed = (path: string, error: string) => {
             unreadable.set(path, error);

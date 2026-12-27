@@ -1,3 +1,4 @@
+import { previewTokenReport } from '../ai/localLlm/tokenReport';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { TFile } from 'obsidian';
 import type { TimelineItem } from '../types';
@@ -122,6 +123,10 @@ describe('concept search through the transaction', () => {
 
         expect([...h.plugin.searchState.hits.keys()]).toEqual(['real.md']);
         expect(h.plugin.searchState.droppedClaims).toBe(1);
+        const report = previewTokenReport(h.plugin)!;
+        expect(report).not.toMatch(/homecoming|coast|real.md|fake.md|localhost/);
+        expect(JSON.parse(report)).toMatchObject({ estimatedInput: expect.any(Number), blockedBeforeSend: false,
+            attempts: [{ family: 'qwen', reportedInput: null }] });
         expect(h.plugin.searchState.hits.get('real.md')?.evidence).toEqual(['at dawn']);
         // The reason is now derived from the verdict, not the model's prose:
         // it says which element held, so a match can be argued with.

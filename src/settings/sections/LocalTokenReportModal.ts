@@ -9,6 +9,8 @@ export class LocalTokenReportModal extends Modal {
     }
 
     onOpen(): void {
+        this.modalEl.addClass('ert-ui', 'ert-scope--modal', 'ert-modal-shell', 'ert-modal-shell--md');
+        this.contentEl.addClass('ert-modal-container', 'ert-stack');
         this.setTitle(t('settings.ai.localLlmConfig.tokenReport'));
         const report = previewTokenReport(this.plugin);
         if (!report) {

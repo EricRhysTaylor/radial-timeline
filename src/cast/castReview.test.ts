@@ -16,6 +16,16 @@ function scene(...characters: string[]): SceneProposal {
 }
 
 describe('Cast review', () => {
+    it('allows a later bulk choice after clearing a single-scene trial', () => {
+        const cast = new ImportCast([scene('Mr. Darcy'), scene('Darcy'), scene('Darcy')]);
+        const [target, source] = cast.members;
+        const row = source.appearances[0];
+        cast.choose(source, row, { mode: 'merge', target });
+        cast.choose(source, row);
+        expect(cast.chooseAll(source, { mode: 'alias', target })).toBe(true);
+        expect(cast.preview(row)).toBe('[[Mr. Darcy|Darcy]]');
+    });
+
     it('counts an alias and a differently cased target as one person', () => {
         const draft = scene('Darcy', 'mr. darcy');
         const cast = new ImportCast([scene('Mr. Darcy'), draft]);

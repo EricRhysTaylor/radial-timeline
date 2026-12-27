@@ -128,8 +128,8 @@ export function renderCastReview(parent: HTMLElement, members: CastMember[], rev
         body.empty();
         const source = ordered[select.selectedIndex];
         if (!source) return;
-        const matches = suggestions.get(source) ?? []; // SAFE: leave every candidate unranked without a suggestion.
         const targets = review ? review.cast.targets(source) : names.filter(person => person !== source);
+        const matches = (suggestions.get(source) ?? []).filter(person => targets.includes(person)); // SAFE: no suggestions leaves candidates unranked.
         targets.sort((a, b) => Number(matches.includes(b)) - Number(matches.includes(a)) || a.name.localeCompare(b.name));
         if (matches.length && (review || matches.length > 1)) body.createDiv({ cls: 'ert-section-desc', text: t('ui.castReview.possible', {
             names: matches.map(label).join(', ')

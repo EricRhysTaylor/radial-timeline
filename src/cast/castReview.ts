@@ -101,7 +101,7 @@ export class ImportCast {
     choose(source: CastMember, row: Appearance, choice?: CastChoice): boolean {
         if (!source.appearances.includes(row) || !this.members.includes(source)) return false;
         if (choice && !this.targets(source).includes(choice.target)) return false;
-        row.excluded = !choice;
+        row.excluded = !!source.bulk && !choice;
         row.choice = choice;
         return true;
     }

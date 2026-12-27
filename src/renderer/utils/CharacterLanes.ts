@@ -90,7 +90,7 @@ export function readSceneCharacters(
     const names = (scene.Character ?? []).map((name, index) => { // SAFE: a scene without Character has nobody to show on its lanes.
         const saved = links[index];
         const match = typeof saved === 'string' ? /^\[\[([^\]|]+)(?:\|([^\]]+))?\]\]$/.exec(saved.trim()) : null;
-        if (!match) return saved === name && name.trim() ? resolve(name.trim(), false) : name.trim();
+        if (!match) return typeof saved === 'string' && saved.trim() === name.trim() && name.trim() ? resolve(name.trim(), false) : name.trim();
         if ((match[2] || match[1]).trim() !== name.trim()) return name.trim();
         const target = match[1].split('#')[0].trim();
         return target ? resolve(target, true) : name.trim();

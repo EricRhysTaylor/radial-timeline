@@ -21,6 +21,8 @@ interface Guard {
     sameBook(): boolean;
     latestPass(): Promise<ReviewPass | undefined>;
     unchanged(): Promise<boolean>;
+    /** Take the review as it is now, when the chosen notes are still the ones on screen. */
+    accept(chosen: ReviewMark[]): Promise<boolean>;
 }
 
 async function readScenes(plugin: RadialTimelinePlugin, book: StudioBook, marks: ReviewMark[]) {
@@ -109,7 +111,7 @@ export function aiDialog(plugin: RadialTimelinePlugin, book: StudioBook, pass: R
 
     async function prepare() {
         if (plugin.settings.enableAiSceneAnalysis !== true) throw new Error(label('aiOff'));
-        if (!guard.current() || preview.disabled) throw new Error(label('conflict'));
+        if (!guard.sameBook() || preview.disabled) throw new Error(label('conflict'));
         if (parent && !focus.value.trim()) throw new Error(label('needsText'));
         const chosen = picker.chosen();
         const question = focus.value.trim();
@@ -117,6 +119,8 @@ export function aiDialog(plugin: RadialTimelinePlugin, book: StudioBook, pass: R
         const unlock = picker.lock();
         preview.disabled = focus.disabled = true;
         try {
+            if (!await guard.accept(chosen)) throw new Error(label('conflict'));
+            if (!el.isConnected) return;
             const bridge = editorialist(plugin.app);
             if (bridge?.importFeedback && !bridge.checkFeedback) throw new Error(label('aiUpdate'));
             if (bridge?.checkFeedback) {

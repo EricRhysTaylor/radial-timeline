@@ -729,7 +729,7 @@
 
 .ert-ui .ert-cast-review {
   border: 1px solid var(--background-modifier-border);
-  border-radius: var(--ert-radius-md);
+  border-radius: var(--ert-panel-radius);
 }
 
 .ert-ui .ert-cast-review > summary {

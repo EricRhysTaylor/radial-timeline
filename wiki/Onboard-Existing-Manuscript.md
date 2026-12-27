@@ -42,6 +42,8 @@ Metadata mappings are applied once when the imported notes are created. They do 
 
 ### Review cast
 
+Review cast is available for AI-assisted single-file and Word imports. Scrivener exports skip this step.
+
 When the scene preview contains at least two eligible character names, open **Review cast** above the proposed scenes. Select a character to see their scenes and the proposed `Character` links. A title difference such as Darcy and Mr. Darcy opens the review automatically. Each scene starts with **Keep separate**.
 
 - **Merge into Mr. Darcy** uses `[[Mr. Darcy]]`.

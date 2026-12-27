@@ -1,6 +1,6 @@
 # iPad and iPhone
 
-Status, 2026-12-22: being prepared for its own iPad release, after the December 24 release (Eric, 2026-12-22: "Yes, get it ready"). `manifest.json` still says `isDesktopOnly: true`, so Obsidian on an iPad won't load the plugin. The switch changes in that release, with the platform rules in `scripts/check-obsidian-review-readiness.mjs`.
+Both manifests allow tablets. The release checks require this and verify that the production bundle can load without desktop modules. Keep phone startup limited to the small-screen notice.
 
 ## What an iPad gets
 
@@ -63,4 +63,4 @@ Emulation is still Chromium with Node present. It can't show a WebKit difference
 
 ## Testing on a real iPad
 
-A test copy only, never a release: build with `CI=true`, set `isDesktopOnly` to `false` in the copy's `manifest.json`, and put `main.js`, `manifest.json` and `styles.css` in a test vault's `.obsidian/plugins/radial-timeline/` on the iPad.
+Use a dedicated test vault. Run `CI=true npm run build`, copy the three plugin files from `build/` and verify the loaded version after reload. Try the four modes, Quick Tour, tap to preview and open, hold for the menu, drag and cancel, orientation changes and Markdown export. A pointer replay alone cannot verify native swipe interception or Pencil hover.

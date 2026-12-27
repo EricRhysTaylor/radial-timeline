@@ -170,12 +170,24 @@ function stripTaskListMarkers(content: string): string {
 // within a line (display math opening a line is already masked), then inline
 // `$…$` by Pandoc's rule (no space inside either `$`, an unescaped opener, no
 // digit after the closer), so a price such as `$5` is not read as math.
-const INLINE_CODE_MATH_OR_HIGHLIGHT = /(`+)[^\n]*?\1|(\$\$[^\n]*?\$\$|(?<!\\)\$[^\s$](?:[^\n$]*?[^\s$\\])?\$(?!\d))|(^|[^=])==(?![\s=])([^\n]*?[^\s=])==(?!=)/gm;
+const INLINE_CODE_MATH_OR_HIGHLIGHT = /(`+)[^\n]*?\1|(\$\$[^\n]*?\$\$|\$[^\s$](?:[^\n$]*?[^\s$\\])?\$(?!\d))|(^|[^=])==(?![\s=])([^\n]*?[^\s=])==(?!=)/gm;
 const HIGHLIGHT_COLOR = /^[\u{1F534}\u{1F535}\u{1F7E0}-\u{1F7E3}]/u;
 
 function stripHighlightMarks(content: string): string {
-    return content.replace(INLINE_CODE_MATH_OR_HIGHLIGHT, (match: string, code: string | undefined, math: string | undefined, before: string, words: string) =>
-        code || math ? match : before + words.replace(HIGHLIGHT_COLOR, ''));
+    const tokens = new RegExp(INLINE_CODE_MATH_OR_HIGHLIGHT);
+    let result = '';
+    let start = 0;
+    for (let match = tokens.exec(content); match; match = tokens.exec(content)) {
+        const [token, code, math, before, words] = match;
+        if (code || math) {
+            // An escaped single dollar cannot mask a highlight inside the match.
+            if (math && !math.startsWith('$$') && content[match.index - 1] === '\\') tokens.lastIndex = match.index + 1;
+            continue;
+        }
+        result += content.slice(start, match.index) + before + words.replace(HIGHLIGHT_COLOR, '');
+        start = match.index + token.length;
+    }
+    return result + content.slice(start);
 }
 
 // ── Protected-segment masking ────────────────────────────────────────────────

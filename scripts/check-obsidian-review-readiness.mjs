@@ -79,8 +79,8 @@ const readme = readText('README.md');
 const privacyDoc = readText('docs/privacy-and-security.md');
 const eyeballDoc = readText('docs/releases/pre-release-eyeball-checklist.md');
 
-ensure(rootManifest.isDesktopOnly === true, 'Root manifest must set `isDesktopOnly` to true.', failures);
-ensure(srcManifest.isDesktopOnly === true, 'Source manifest must set `isDesktopOnly` to true.', failures);
+ensure(rootManifest.isDesktopOnly === false, 'Root manifest must set `isDesktopOnly` to false.', failures);
+ensure(srcManifest.isDesktopOnly === false, 'Source manifest must set `isDesktopOnly` to false.', failures);
 ensure(rootManifest.version === srcManifest.version, 'Root and source manifest versions must stay in sync.', failures);
 ensure(rootManifest.minAppVersion === srcManifest.minAppVersion, 'Root and source manifest minAppVersion must stay in sync.', failures);
 
@@ -156,7 +156,7 @@ if (failures.length > 0) {
 }
 
 console.log('[obsidian-review] PASS');
-console.log('- Desktop-only manifests are aligned.');
+console.log('- Tablet-enabled manifests are aligned.');
 console.log(`- versions.json maps ${rootManifest.version} to minAppVersion ${rootManifest.minAppVersion}.`);
 console.log('- README and privacy/security disclosures are present.');
 console.log('- Runtime network/platform/filesystem checks passed.');

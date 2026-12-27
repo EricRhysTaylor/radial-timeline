@@ -17,7 +17,7 @@ function project(raw: string) {
     const hidden = new Set<number>();
     // Plain inline links, wiki links, emphasis and strong. Leave unfamiliar
     // markup alone. No approximate matches or substitutions in the scene.
-    const tokens = /\[\[([^\]\n|]+)(?:\|([^\]\n]+))?\]\]|\[([^\]\n]+)\]\([^()\n]+\)|(\*{1,3}|_{1,3})(?=\S)([^\n*_]+?)(?<!\s)\4/g;
+    const tokens = /\[\[([^\]\n|]+)(?:\|([^\]\n]+))?\]\]|\[([^\]\n]+)\]\([^()\n]+\)|(\*{1,3}|_{1,3})(?=\S)([^\n*_]*?[^\s*_])\4/g;
     for (const m of raw.matchAll(tokens)) {
         const start = m.index;
         const end = start + m[0].length;

@@ -370,3 +370,7 @@ describe('countManuscriptComments', () => {
         expect(countManuscriptComments(queriesStripped)).toEqual({ authorQueries: 0, privateNotes: 2 });
     });
 });
+
+it('keeps actual math protected after an escaped dollar on tablets', () => {
+    expect(sanitizeCompiledManuscriptForPdf('Paid \\$5==today==$ and $a==b$.')).toBe('Paid \\$5today$ and $a==b$.');
+});

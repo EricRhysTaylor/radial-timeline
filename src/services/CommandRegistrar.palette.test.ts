@@ -27,10 +27,10 @@ function palette(betaFeatures: boolean) {
 }
 
 describe('Radial Timeline command palette', () => {
-    it.each([false, true])('keeps only guided questions and Inquiry open in the palette (development build %s)', async dev => {
+    it.each([false, true])('offers the Inquiry tour, open and guided questions in the palette (development build %s)', async dev => {
         const { commands, inquiry } = palette(dev);
         expect([...commands.keys()].filter(id => id.includes('inquiry'))).toEqual([
-            'open-inquiry-view', 'inquiry-ask-every-question',
+            'inquiry-quick-tour', 'open-inquiry-view', 'inquiry-ask-every-question',
         ]);
         await commands.get('inquiry-ask-every-question')?.callback?.();
         expect(inquiry.openAskEveryQuestion).toHaveBeenCalledOnce();
@@ -47,11 +47,12 @@ describe('Radial Timeline command palette', () => {
         try {
             const tablet = palette(false).commands;
             expect([...desktop.keys()].filter(id => !tablet.has(id))).toEqual([
-                'open-inquiry-view', 'inquiry-ask-every-question', 'show-ai-activity',
+                'inquiry-quick-tour', 'open-inquiry-view', 'inquiry-ask-every-question', 'show-ai-activity',
             ]);
             expect(tablet.has('open-timeline-view')).toBe(true);
             expect(desktop.get('manuscript-export')?.name).toBe('Export to PDF, Word, Markdown');
             expect(tablet.get('manuscript-export')?.name).toBe('Export to Markdown');
+            expect(tablet.has('timeline-quick-tour')).toBe(true);
         } finally {
             obsidian.Platform.isMobile = false;
         }

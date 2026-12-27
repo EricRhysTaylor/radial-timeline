@@ -6,6 +6,8 @@ Inquiry analyzes manuscript and worldbuilding material across a book or saga. As
 <a name="overview"></a>
 ## Overview
 
+Choose **Quick Tour** from the pane’s three dots, or search the command palette for **Inquiry Quick Tour** with this pane active. Follow the arrows to check your book, material, engine, lenses, questions and findings. The tour never asks a question or starts an AI run.
+
 Inquiry sends your selected manuscript material to your configured cloud provider or Local LLM endpoint and asks structured questions organized into three narrative zones. The AI returns findings with headlines, recommended actions, evidence quotes, and scene citations that are visualized in the Inquiry glyph.
 
 **Commands**:

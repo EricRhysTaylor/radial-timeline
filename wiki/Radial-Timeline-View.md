@@ -7,6 +7,8 @@ The Radial Timeline View is the main workspace: you work with scenes, subplots, 
 
 ## Overview
 
+Choose **Quick Tour** from the pane’s three dots, or search the command palette for **Radial Timeline Quick Tour** while this pane is active. The tour points out the mode keys, scenes, lookup controls and tools available in your view. Choose **Next** or **Back** to move, or **End tour** to return to your timeline.
+
 A radial manuscript workspace with four modes:
 
 | Mode | Key | Focus |

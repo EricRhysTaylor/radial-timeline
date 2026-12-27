@@ -48,6 +48,13 @@ describe('numbers on a crowded wheel', () => {
         expect(shownNumbers(ring(500)).slice(0, 3)).toEqual([10, 20, 30]);
     });
 
+    it('preserves the reading intervals with padded 16px tabular numerals', () => {
+        for (const [count, interval] of [[300, 10], [500, 10], [1000, 20]]) {
+            const scenes = ring(count).map(scene => ({ ...scene, width: 7 + 10.5 * scene.number.length }));
+            expect(shownNumbers(scenes)).toEqual(Array.from({ length: count / interval }, (_, i) => (i + 1) * interval));
+        }
+    });
+
     it('still shows every 20th number when 1000 itself is wider than the rest', () => {
         const scenes = ring(1000).map(scene => ({ ...scene, width: 12 + 7 * scene.number.length }));
         expect(shownNumbers(scenes)).toEqual(Array.from({ length: 50 }, (_, i) => (i + 1) * 20));

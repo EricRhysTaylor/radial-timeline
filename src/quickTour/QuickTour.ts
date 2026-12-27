@@ -72,7 +72,7 @@ export class QuickTour {
         const app = this.view.app;
         if (!this.active() || this.busy() || this.stop || this.invitation || app.loadLocalStorage(this.seenKey)
             || this.root.ownerDocument.querySelector('.modal-container,dialog[open]') || this.readSteps().length < 3) return;
-        const fragment = this.root.ownerDocument.createDocumentFragment();
+        const fragment = this.root.ownerDocument.win.createFragment();
         const row = fragment.createDiv({ cls: 'ert-tour-offer' });
         const start = row.createEl('button', { text: copy('start'), cls: ['ert-tour-primary', 'mod-cta'] });
         const dismiss = row.createEl('button', { cls: ['ert-tour-dismiss', 'clickable-icon'] });
@@ -118,7 +118,7 @@ export class QuickTour {
         const root = this.root;
         const doc = root.ownerDocument;
         const win = doc.defaultView!;
-        const dialog = doc.createElement('dialog');
+        const dialog = doc.win.createEl('dialog');
         dialog.className = 'ert-tour';
         setAccessibleLabel(dialog, copy(this.kind === 'timeline' ? 'titleTimeline' : 'titleInquiry'));
         doc.body.appendChild(dialog);

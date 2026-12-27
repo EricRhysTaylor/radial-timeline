@@ -2363,6 +2363,11 @@ export class ManuscriptOptionsModal extends Modal {
         template: ModalExportProfile,
         options?: { showNotice?: boolean }
     ): Promise<void> {
+        // Keep the computer preference even when the tablet cannot load the format.
+        this.updateWordCounts = !!template.updateWordCounts;
+        this.tabletWordCounts = false;
+        this.refreshTabletWordCountHelp();
+        this.updateWordCountsToggle?.setValue(this.exportWordCounts);
         // Last used on the computer for a Word or PDF file: start here as a new Markdown export.
         if (!this.isOffered(template)) {
             this.refreshTemplateDropdown();
@@ -2382,9 +2387,6 @@ export class ManuscriptOptionsModal extends Modal {
         this.sceneIdToggle?.setValue(this.includeSceneId);
         this.order = template.order;
         this.subplot = template.subplot || 'All Subplots';
-        this.updateWordCounts = !!template.updateWordCounts;
-        this.tabletWordCounts = false;
-        this.refreshTabletWordCountHelp();
         this.includeSynopsisUserChoice = !!template.includeSynopsis;
         this.includeMatterUserChoice = !!template.includeMatter;
         this.includeMatter = this.includeMatterUserChoice;
@@ -2407,7 +2409,6 @@ export class ManuscriptOptionsModal extends Modal {
         this.manuscriptPresetDropdown?.setValue(this.manuscriptPreset);
         this.outlinePresetDropdown?.setValue(this.outlinePreset);
         this.synopsisToggle?.setValue(this.includeSynopsisUserChoice);
-        this.updateWordCountsToggle?.setValue(this.exportWordCounts);
         this.syncExportTypePills();
 
         const requestedOpenScenes = this.subplot === OPEN_SCENES_FILTER;

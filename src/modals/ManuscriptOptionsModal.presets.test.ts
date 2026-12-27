@@ -105,21 +105,33 @@ it.each(['pdf', 'docx'])('protects a desktop-only %s default before any previous
     expect(modal.bookLastUsedBelongsToComputer()).toBe(false);
 });
 
-it.each([true, false])('saving a tablet preset preserves desktop word counts set to %s', async enabled => {
-    const { settings, save } = harness();
-    Object.assign(settings, {
-        manuscriptOutputFolder: 'Export', bookPublishingPreferences: [], exportProfiles: [], lastUsedExportProfileId: undefined,
+describe.each(['pdf', 'docx', 'markdown'] as const)('tablet preset after a %s export', outputFormat => {
+    it.each([true, false])('carries the computer preference (%s) through restore, save and close', async enabled => {
+        const { settings, save } = harness();
+        const snapshot = normalizeExportProfile({
+            id: 'snapshot', name: 'Computer', exportType: 'manuscript', outputFormat, updateWordCounts: enabled,
+        });
+        Object.assign(settings, {
+            manuscriptOutputFolder: 'Export', exportProfiles: [], lastUsedExportProfileId: undefined,
+            bookPublishingPreferences: [{ bookId: 'a', lastUsedExportProfileSnapshot: snapshot }],
+        });
+        const modal = new ManuscriptOptionsModal({} as App,
+            { settings, saveSettings: save } as unknown as ConstructorParameters<typeof ManuscriptOptionsModal>[1], vi.fn());
+        Object.assign(modal, { desktop: false, syncExportUi: vi.fn(), loadScenesForOrder: vi.fn() });
+        Object.assign(modal.contentEl, { empty: vi.fn() });
+        modal['refreshExportProfileState']();
+        await modal['restoreLastUsedTemplate']();
+        expect(modal['outputFormat']).toBe('markdown');
+        expect(modal['exportWordCounts']).toBe(false);
+        modal['exportWordCounts'] = !enabled;
+        await modal['saveTemplate']('Tablet draft');
+        expect(modal['exportWordCounts']).toBe(!enabled);
+        modal.onClose();
+        expect(settings.exportProfiles?.[0]?.updateWordCounts).toBe(enabled);
+        const saved = settings.bookPublishingPreferences?.[0]?.lastUsedExportProfileSnapshot;
+        expect(saved?.updateWordCounts).toBe(enabled);
+        expect(saved?.outputFormat).toBe(outputFormat);
     });
-    const modal = new ManuscriptOptionsModal({} as App,
-        { settings, saveSettings: save } as unknown as ConstructorParameters<typeof ManuscriptOptionsModal>[1], vi.fn());
-    Object.assign(modal, { desktop: false, updateWordCounts: enabled, tabletWordCounts: !enabled });
-    Object.assign(modal.contentEl, { empty: vi.fn() });
-    modal['refreshExportProfileState']();
-    await modal['saveTemplate']('Tablet draft');
-    expect(modal['exportWordCounts']).toBe(!enabled);
-    modal.onClose();
-    expect(settings.exportProfiles?.[0]?.updateWordCounts).toBe(enabled);
-    expect(settings.bookPublishingPreferences?.[0]?.lastUsedExportProfileSnapshot?.updateWordCounts).toBe(enabled);
 });
 
 it('closing a new book on a tablet preserves the desktop word-count default without opting the tablet in', async () => {

@@ -1,3 +1,4 @@
+import { tourCommand } from '../quickTour/QuickTour';
 import { addMarkdownContents, contentsDepth } from '../publishing/documentContents';
 /*
  * CommandRegistrar
@@ -124,6 +125,8 @@ export class CommandRegistrar {
     }
 
     private registerCommands(): void {
+        this.plugin.addCommand(tourCommand(this.app, 'timeline'));
+        if (hasDesktopFeatures()) this.plugin.addCommand(tourCommand(this.app, 'inquiry'));
         this.plugin.addCommand({
             id: 'open-timeline-view',
             name: t('commands.openTimeline'),

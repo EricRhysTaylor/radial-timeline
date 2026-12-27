@@ -46,6 +46,7 @@ const files = [
     'base.css',
     'apr-thumb.css',
     'timeline.css',
+    'quick-tour.css',
     'scenes.css',
     'scene-time-header.css',
     'scene-time-ruler.css',

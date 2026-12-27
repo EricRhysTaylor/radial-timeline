@@ -1,4 +1,4 @@
-import { TFile } from 'obsidian';
+import { Notice, TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import type { TimelineItem } from '../../types';
 import { DragConfirmModal, type DragConfirmChoices } from '../../modals/DragConfirmModal';
@@ -320,15 +320,18 @@ export class SubplotRingDragController {
             : t('ui.subplotRingDragController.detailHoldToAdd', { subplots });
     }
 
-    private async finishDrop(shift: boolean): Promise<void> {
+    private async finishDrop(shift: boolean, actual?: string[]): Promise<void> {
         const target = this.target;
         const asked = target ? this.changeFor(target.ring, shift) : null;
         const current = asked ? this.readCurrent() : null;
-        if (!target || !asked || !current || !planSubplotMembership(current.before, asked)) {
+        if (!target || !asked || !current || !planSubplotMembership(actual ?? current.before, asked)) {
+            // Never turn a stale Add into a Move. Sync may already have done the work.
+            if (actual) new Notice(t('ui.subplotRingDragController.changedMeanwhile'));
             this.reset();
             return;
         }
-        const { file, before } = current;
+        const { file } = current;
+        const before = actual ?? current.before;
         const itemLabel = describeSceneFile(file.basename);
         // The dialog wears the destination's colour: that is where the scene is going.
         const accent = this.ringColor(target.ring);
@@ -344,7 +347,7 @@ export class SubplotRingDragController {
             ? { label: t('ui.subplotRingDragController.confirmTitle'), options: drops, chosen: picked, onChoose: index => { picked = index; } }
             : undefined;
         this.confirming = true;
-        let askAgain = false;
+        let askAgain: string[] | undefined;
         const modal = new DragConfirmModal(this.view.plugin.app, drops[picked].move, [], undefined, accent, 'scene', choices);
         try {
             if (!(await modal.waitForBegin())) return;
@@ -365,9 +368,9 @@ export class SubplotRingDragController {
         } catch (error) {
             if (error instanceof SubplotsChangedError) {
                 modal.close();
-                // Obsidian's own record of the note follows the file by a moment.
-                await sleep(100);
-                askAgain = true;
+                // Use the live values read inside processFrontMatter. Sync may
+                // be ahead of the metadata cache for an arbitrary length of time.
+                askAgain = error.actual;
             } else {
                 console.error('Subplot membership change failed:', error);
                 await modal.finishWithDismiss(t('ui.subplotRingDragController.changeFailed'), true);
@@ -377,7 +380,7 @@ export class SubplotRingDragController {
             if (!askAgain) this.reset();
         }
         // The same drop, worked out from the subplots the scene has now.
-        if (askAgain) await this.finishDrop(drops[picked].change.kind === 'add');
+        if (askAgain) await this.finishDrop(drops[picked].change.kind === 'add', askAgain);
     }
 
     /** One thing a drop can do: its card and the summary the confirmation shows for it. */

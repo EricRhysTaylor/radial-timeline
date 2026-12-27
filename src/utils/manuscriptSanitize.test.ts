@@ -372,5 +372,6 @@ describe('countManuscriptComments', () => {
 });
 
 it('keeps actual math protected after an escaped dollar on tablets', () => {
+    expect(sanitizeCompiledManuscriptForPdf('Paid \\$==5== or US$ five.')).toBe('Paid \\$5 or US$ five.');
     expect(sanitizeCompiledManuscriptForPdf('Paid \\$5==today==$ and $a==b$.')).toBe('Paid \\$5today$ and $a==b$.');
 });

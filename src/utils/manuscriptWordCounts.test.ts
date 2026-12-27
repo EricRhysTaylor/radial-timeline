@@ -16,6 +16,12 @@ function makeApp(frontmatterByPath: Record<string, Record<string, unknown>>): Ap
 }
 
 describe('updateSceneWordCounts', () => {
+    it('skips an unchanged scene count, including a custom field casing', async () => {
+        const file = makeFile('Story/1 Scene.md');
+        const app = makeApp({ [file.path]: Object.freeze({ Class: 'Scene', words: 22 }) });
+        expect(await updateSceneWordCounts(app, [file], [{ title: 'scene', bodyText: '', wordCount: 22 }])).toBe(0);
+    });
+
     it('updates scene notes and skips matter/beat classes without deleting fields', async () => {
         const matterFile = makeFile('Story/0.01 Front Matter.md');
         const sceneFile = makeFile('Story/1 Scene.md');

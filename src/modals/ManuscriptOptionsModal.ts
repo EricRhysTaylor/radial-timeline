@@ -332,7 +332,8 @@ export class ManuscriptOptionsModal extends Modal {
     private manuscriptPreset: ManuscriptPreset = 'novel';
     private outlinePreset: OutlinePreset = 'beat-sheet';
     private outputFormat: ExportFormat = 'markdown';
-    private updateWordCounts: boolean = true;
+    // On tablets a saved desktop profile must not turn an export into a vault edit.
+    private updateWordCounts: boolean = hasDesktopFeatures();
     private includeMatter: boolean = true;
     private saveMarkdownArtifact: boolean = true;
     private lineBreaksAsParagraphs: boolean = false;
@@ -2355,7 +2356,7 @@ export class ManuscriptOptionsModal extends Modal {
         this.sceneIdToggle?.setValue(this.includeSceneId);
         this.order = template.order;
         this.subplot = template.subplot || 'All Subplots';
-        this.updateWordCounts = !!template.updateWordCounts;
+        this.updateWordCounts = this.desktop && !!template.updateWordCounts;
         this.includeSynopsisUserChoice = !!template.includeSynopsis;
         this.includeMatterUserChoice = !!template.includeMatter;
         this.includeMatter = this.includeMatterUserChoice;

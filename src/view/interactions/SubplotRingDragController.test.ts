@@ -60,7 +60,7 @@ vi.mock('../../services/SubplotMembership', async (importOriginal) => {
             const sync = confirmation.syncAtBegin;
             confirmation.syncAtBegin = null;
             sync?.();
-            if (JSON.stringify(real.readSubplotMemberships(app, file)) !== JSON.stringify(options.expected)) throw new real.SubplotsChangedError();
+            if (JSON.stringify(real.readSubplotMemberships(app, file)) !== JSON.stringify(options.expected)) throw new real.SubplotsChangedError(real.readSubplotMemberships(app, file));
             memberships.push({ path: file.path, change });
             return [];
         }),
@@ -357,6 +357,15 @@ describe('subplot ring drag — the Move and Add cards', () => {
         expect(offered[1]?.chosen).toBe(ADD);
         expect(shown[1].contextChange).toBe(`${SHIPWRECK}, The Storm → ${SHIPWRECK}, The Storm, ${KEEPERS}`);
         expect(memberships).toEqual([{ path: path('14 Scene'), change: { kind: 'add', to: KEEPERS } }]);
+    });
+
+    it('does not silently switch Add to Move if Sync already added the scene', async () => {
+        const subplots: Record<string, string | string[]> = { ...lighthouseSubplots };
+        confirmation.tap = ADD;
+        confirmation.syncAtBegin = () => { subplots[path('14 Scene')] = [SHIPWRECK, KEEPERS]; confirmation.tap = null; };
+        await subplotDrag('narrative', subplots).drag('14 Scene', SHIPWRECK_RING, KEEPERS_RING, false);
+        expect(shown).toHaveLength(1);
+        expect(memberships).toEqual([]);
     });
 
     it('opens on Move, and names what each card does', async () => {

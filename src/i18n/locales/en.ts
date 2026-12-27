@@ -8617,6 +8617,7 @@ export const en = {
         subplotRingDragController: {
             sceneNumberLabel: 'Scene {{number}} {{label}}',
             sceneNumber: 'Scene {{number}}',
+            changedMeanwhile: 'The scene’s subplots changed while you were deciding. Nothing was written. Check the scene before dragging again.',
             alreadyIn: 'Already in {{subplot}}',
             detailReleaseToMove: 'Subplots: {{subplots}} · release Shift to move',
             detailHoldToAdd: 'Subplots: {{subplots}} · hold Shift to add',

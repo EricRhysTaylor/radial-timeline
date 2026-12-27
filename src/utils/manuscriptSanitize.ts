@@ -178,12 +178,23 @@ function stripHighlightMarks(content: string): string {
     let result = '';
     let start = 0;
     for (let match = tokens.exec(content); match; match = tokens.exec(content)) {
-        const [token, code, math, before, words] = match;
-        if (code || math) {
-            // An escaped single dollar cannot mask a highlight inside the match.
-            if (math && !math.startsWith('$$') && content[match.index - 1] === '\\') tokens.lastIndex = match.index + 1;
+        const [, code, math] = match;
+        if (code) continue;
+        if (math) {
+            if (math.startsWith('$$') || content[match.index - 1] !== '\\') continue;
+            // The escaped dollar can also be the character before a highlight.
+            // Retry that alternative here instead of consuming the first equals sign.
+            const adjacent = /\$==(?![\s=])([^\n]*?[^\s=])==(?!=)/y;
+            adjacent.lastIndex = match.index;
+            const highlight = adjacent.exec(content);
+            tokens.lastIndex = highlight ? adjacent.lastIndex : match.index + 1;
+            if (highlight) {
+                result += content.slice(start, match.index + 1) + highlight[1].replace(HIGHLIGHT_COLOR, '');
+                start = tokens.lastIndex;
+            }
             continue;
         }
+        const [token, , , before, words] = match;
         result += content.slice(start, match.index) + before + words.replace(HIGHLIGHT_COLOR, '');
         start = match.index + token.length;
     }

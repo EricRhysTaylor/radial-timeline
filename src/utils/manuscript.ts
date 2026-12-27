@@ -1587,7 +1587,7 @@ export async function updateSceneWordCounts(
         const scene = hasPathMetadata
           ? scenesByPath.get(file.path)
           : scenes[i];
-        if (!scene) return;
+        if (!scene || fmObj[wordsKey] === scene.wordCount) return;
 
         fmObj[wordsKey] = scene.wordCount;
         didUpdate = true;

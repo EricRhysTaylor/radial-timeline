@@ -115,7 +115,9 @@ export function readSubplotMemberships(app: App, file: TFile, mappings?: Record<
 }
 
 /** The note's subplots changed, by Sync or in another pane, after the author was shown them. */
-export class SubplotsChangedError extends Error {}
+export class SubplotsChangedError extends Error {
+    constructor(readonly actual: string[]) { super('Subplots changed'); }
+}
 
 /** The Subplot field as it was, so an undo puts back exactly that. */
 export interface SubplotFieldSnapshot {
@@ -260,7 +262,7 @@ export async function applySubplotMembershipChange(
         await app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
             const key = findSubplotKey(fm, options.mappings);
             before = key ? subplotValueToList(fm[key]) : [];
-            if (options.expected && JSON.stringify(before) !== JSON.stringify(options.expected)) throw new SubplotsChangedError();
+            if (options.expected && JSON.stringify(before) !== JSON.stringify(options.expected)) throw new SubplotsChangedError([...before]);
             const planned = planSubplotMembership(before, change);
             if (!planned) throw SKIP_SUBPLOT_WRITE;
             after = planned;

@@ -132,6 +132,9 @@
 
 .rt-number-text {
   fill: var(--rt-legacy-black);
+  font-family: var(--font-interface);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
   /* --rt-number-square-scale: the square's fitted size (fitNumberSquareScales), set on its group */
   font-size: calc(16px * var(--rt-number-square-scale, 1));
 }
@@ -1330,7 +1333,6 @@ a.ert-pending-source:hover {
 
 /* Density controls spacing and weight. Keep the ordinary Pulse and state colors. */
 .radial-timeline-svg[data-ert-density] .ert-quiet-number:not(.ert-number-in-lens) .rt-number-text:not(.rt-scene-is-open, .rt-search-result, .rt-missing-when, .rt-selected, .rt-non-selected, .rt-shift-active, [data-timetable-recede]) {
-  font-variant-numeric: tabular-nums;
   font-weight: 600;
   stroke: none;
 }

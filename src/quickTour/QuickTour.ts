@@ -31,6 +31,7 @@ export class QuickTour {
     private stop?: () => void;
     private invitation?: Notice;
     private timer?: number;
+    private pending?: number;
     private mounted = false;
 
     constructor(
@@ -86,6 +87,8 @@ export class QuickTour {
     }
 
     private dismiss(): void {
+        if (this.pending !== undefined) this.win.cancelAnimationFrame(this.pending);
+        this.pending = undefined;
         this.invitation?.hide();
         this.invitation = undefined;
         this.stop?.();
@@ -103,7 +106,9 @@ export class QuickTour {
         this.invitation = undefined;
         const doc = this.root.ownerDocument;
         // Let the pane menu or command palette restore focus before opening a dialog.
-        this.win.requestAnimationFrame(() => {
+        if (this.pending !== undefined) return;
+        this.pending = this.win.requestAnimationFrame(() => { // SAFE: dismiss cancels this on pane change or close.
+            this.pending = undefined;
             if (this.stop || !this.active()) return;
             if (this.busy() || doc.querySelector('.modal-container,dialog[open]') || !this.readSteps().length) {
                 new Notice(copy('unavailable'));
@@ -186,7 +191,7 @@ export class QuickTour {
             card.setCssProps({ 'max-height': position.maxHeight + 'px' });
         };
         const schedule = () => {
-            if (!frame) frame = win.requestAnimationFrame(() => { frame = 0; draw(); });
+            if (!frame) frame = win.requestAnimationFrame(() => { frame = 0; draw(); }); // SAFE: close cancels any pending frame.
         };
         const resize = new win.ResizeObserver(schedule);
         const changes = new win.MutationObserver(schedule);
@@ -219,8 +224,8 @@ export class QuickTour {
         // SAFE: close disconnects both observers and removes both window/pane listeners.
         resize.observe(root);
         changes.observe(root, { childList: true, subtree: true });
-        win.addEventListener('resize', schedule);
-        root.addEventListener('scroll', schedule, true);
+        win.addEventListener('resize', schedule); // SAFE: close removes the listener when this temporary dialog ends.
+        root.addEventListener('scroll', schedule, true); // SAFE: close removes the capturing listener with the same flag.
         dialog.showModal();
         draw();
     }

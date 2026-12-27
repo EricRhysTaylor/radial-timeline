@@ -49,7 +49,12 @@ export class QuickTour {
 
     addMenu(menu: Menu): void {
         menu.addItem(item => item.setTitle(copy('name')).setIcon('route')
-            .setSection('pane').onClick(() => this.start()));
+            .setSection('pane').onClick(() => {
+                // A tab context menu can target a background pane. Activate that
+                // exact leaf first, so we always point at the chosen view.
+                if (!this.active()) this.view.app.workspace.setActiveLeaf(this.view.leaf, { focus: true });
+                this.start();
+            }));
     }
 
     mount(): void {
@@ -109,8 +114,8 @@ export class QuickTour {
         if (this.pending !== undefined) return;
         this.pending = this.win.requestAnimationFrame(() => { // SAFE: dismiss cancels this on pane change or close.
             this.pending = undefined;
-            if (this.stop || !this.active()) return;
-            if (this.busy() || doc.querySelector('.modal-container,dialog[open]') || !this.readSteps().length) {
+            if (this.stop || !this.mounted) return;
+            if (!this.active() || this.busy() || doc.querySelector('.modal-container,dialog[open]') || !this.readSteps().length) {
                 new Notice(copy('unavailable'));
                 return;
             }

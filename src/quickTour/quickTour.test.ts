@@ -5,6 +5,8 @@
  */
 
 import { describe, expect, it, vi } from 'vitest';
+import type { ItemView, Menu } from 'obsidian';
+import { QuickTour } from './QuickTour';
 import { intersection, placeCard, type Box } from './tourLayout';
 import { inquirySteps, timelineSteps } from './tourSteps';
 
@@ -19,6 +21,29 @@ function pane(...hidden: string[]) {
 }
 
 describe('Quick Tour', () => {
+    it('activates the chosen background tab before starting the pane menu tour', () => {
+        const leaf = {};
+        const calls: string[] = [];
+        const workspace = {
+            getActiveViewOfType: () => null,
+            setActiveLeaf: (target: unknown) => {
+                expect(target).toBe(leaf);
+                calls.push('activate');
+            }
+        };
+        const view = { leaf, app: { workspace } } as unknown as ItemView;
+        const tour = new QuickTour(view, 'inquiry', () => []);
+        vi.spyOn(tour, 'start').mockImplementation(() => { calls.push('start'); });
+        const item = {
+            setTitle: () => item,
+            setIcon: () => item,
+            setSection: () => item,
+            onClick: (action: () => void) => action()
+        };
+        tour.addMenu({ addItem: (add: (button: typeof item) => void) => add(item) } as unknown as Menu);
+        expect(calls).toEqual(['activate', 'start']);
+    });
+
     it('keeps the mode order in sync with the real keyboard mapping and explains separate keys', () => {
         const steps = timelineSteps(pane('welcome'), 'narrative', false, false);
         expect(steps.map(s => s.id)).toEqual(['modes','scene','rings','keys','search','tools']);

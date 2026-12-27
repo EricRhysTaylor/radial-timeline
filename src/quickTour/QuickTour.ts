@@ -60,7 +60,8 @@ export class QuickTour {
     mount(): void {
         if (!this.root?.ownerDocument?.defaultView) return;
         this.mounted = true;
-        const sync = () => {
+        let looks = 0;
+        const look = () => {
             this.cancelOffer?.();
             this.cancelOffer = undefined;
             const win = this.root.ownerDocument.defaultView;
@@ -71,25 +72,28 @@ export class QuickTour {
             // A leaf may move to another window. Timer handles belong to their creator.
             const timer = win.setTimeout(() => {
                 this.cancelOffer = undefined;
-                // Release notes may be open, or the timeline not drawn yet. Try again until the offer is settled.
-                if (this.root.ownerDocument.defaultView !== win || !this.offer()) sync();
+                // Release notes may be open, or the timeline not drawn yet: try again.
+                // An empty timeline stays undrawn, so stop after 15 seconds of that.
+                const result = this.root.ownerDocument.defaultView === win ? this.offer() : 'blocked';
+                if (result === 'blocked' || (result === 'undrawn' && ++looks < 10)) look();
             }, 1500);
             this.cancelOffer = () => win.clearTimeout(timer);
         };
+        const sync = () => { looks = 0; look(); };
         this.view.registerEvent(this.view.app.workspace.on('active-leaf-change', sync));
         sync();
     }
 
     private get seenKey(): string { return 'radial-timeline.quick-tour.' + this.kind; }
 
-    /** False when something is in the way for now. */
-    private offer(): boolean {
+    private offer(): 'settled' | 'blocked' | 'undrawn' {
         const app = this.view.app;
-        if (!this.active() || this.stop || this.invitation || app.loadLocalStorage(this.seenKey)) return true;
-        if (this.busy() || this.root.ownerDocument.querySelector('.modal-container,dialog[open]') || this.readSteps().length < 3) return false;
+        if (!this.active() || this.stop || this.invitation || app.loadLocalStorage(this.seenKey)) return 'settled';
+        if (this.busy() || this.root.ownerDocument.querySelector('.modal-container,dialog[open]')) return 'blocked';
+        if (this.readSteps().length < 3) return 'undrawn';
         this.invite();
         app.saveLocalStorage(this.seenKey, true);
-        return true;
+        return 'settled';
     }
 
     private invite(): void {

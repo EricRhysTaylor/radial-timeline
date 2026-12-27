@@ -99,6 +99,23 @@ describe('Quick Tour', () => {
         expect(timers).toHaveLength(0);
     });
 
+    it('stops looking at a timeline that stays empty, and looks again when the author returns to the pane', () => {
+        const timers: (() => void)[] = [];
+        const doc = { defaultView: { setTimeout: (run: () => void) => timers.push(run), clearTimeout: vi.fn() }, querySelector: () => null };
+        let returned = () => undefined as void;
+        const app = { workspace: { getActiveViewOfType: () => view, on: (_: string, run: () => void) => { returned = run; } }, loadLocalStorage: () => null };
+        const view = { containerEl: { ownerDocument: doc }, app, registerEvent: vi.fn() } as unknown as ItemView;
+        const steps = vi.fn(() => [{}] as TourStep[]);
+        new QuickTour(view, 'timeline', steps).mount();
+        for (let i = 0; i < 50 && timers.length; i++) timers.shift()!();
+        expect(timers).toHaveLength(0);
+        const looks = steps.mock.calls.length;
+        expect(looks).toBeLessThanOrEqual(10);
+        returned();
+        timers.shift()!();
+        expect(steps.mock.calls.length).toBe(looks + 1);
+    });
+
     it('builds the invitation in the main window, the only kind of content a notice accepts from a pop-out pane', () => {
         const button = () => ({ createEl: button, createDiv: button, setAttribute: vi.fn() });
         const main = button();

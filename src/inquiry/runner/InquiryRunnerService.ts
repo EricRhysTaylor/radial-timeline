@@ -22,6 +22,7 @@ import type {
     InquiryRunSubject
 } from './types';
 import { getAIClient } from '../../ai/runtime/aiClient';
+import { beginTokenReport } from '../../ai/localLlm/tokenReport';
 import type { AIRunPreparedEstimate, AIRunRequest, AIRunResult, AIProviderId } from '../../ai/types';
 import { extractTokenUsage } from '../../ai/usage/providerUsage';
 import { readSceneId } from '../../utils/sceneIds';
@@ -1720,6 +1721,11 @@ export class InquiryRunnerService implements InquiryRunner {
             }
             passOverheadTokens = overheadEstimate.tokenEstimateInput;
             if (chunkRoomTokens(safeInputTokens, passOverheadTokens) < MIN_CHUNK_TOKENS) {
+                // The full request was refused and no smaller pass will reach AIClient.
+                if (options.ai.provider === 'ollama' && options.executionPrecheck) {
+                    beginTokenReport(this.plugin, overheadEstimate.model.contextWindow,
+                        options.executionPrecheck.inputTokens, safeInputTokens, overheadEstimate.maxOutputTokens);
+                }
                 const noRoom = `The model's input budget (${safeInputTokens} tokens) leaves no room for book text: the question and instructions alone take ${passOverheadTokens}. ${budgetAdvice(options.ai.provider)}`;
                 return {
                     ok: false,

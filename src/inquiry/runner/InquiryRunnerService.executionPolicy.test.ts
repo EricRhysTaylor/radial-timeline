@@ -1266,11 +1266,12 @@ describe('InquiryRunnerService execution policy', () => {
         expect(without.error).toContain('did not receive valid structured output');
     });
 
-    it('stops before sending when the instructions leave no room for book text', async () => {
+    it.each(['ollama', 'openai'])('records only local preflight stops with no space for book text (%s)', async provider => {
+        const { previewTokenReport } = await import('../../ai/localLlm/tokenReport');
         // A small context: the question and instructions alone nearly fill the input budget.
         const service = createService();
         const runInquiryRequest = vi.fn();
-        const prepareInquiryRunEstimate = vi.fn().mockResolvedValue({ tokenEstimateInput: 3000 });
+        const prepareInquiryRunEstimate = vi.fn().mockResolvedValue({ tokenEstimateInput: 3000, model: { contextWindow: 9000 }, maxOutputTokens: 4000 });
         Object.assign(service, { runInquiryRequest, prepareInquiryRunEstimate });
 
         const result = await (service.runChunkedInquiry as (...args: unknown[]) => Promise<Record<string, unknown>>) (
@@ -1278,7 +1279,7 @@ describe('InquiryRunnerService execution policy', () => {
             {
                 systemPrompt: 'system',
                 userPrompt: `${EVIDENCE_PROMPT}\n\n${'## Scene B\nMore text. '.repeat(2000)}`,
-                ai: TEST_AI,
+                ai: { ...TEST_AI, provider },
                 jsonSchema: { type: 'object' },
                 temperature: 0.2,
                 maxTokens: 4000,
@@ -1289,6 +1290,10 @@ describe('InquiryRunnerService execution policy', () => {
         expect(result.ok).toBe(false);
         expect(result.failureStage).toBe('preflight');
         expect(String(result.failureReason)).toContain('leaves no room for book text');
+        const report = previewTokenReport(service.plugin as object);
+        if (provider === 'ollama') {
+            expect(JSON.parse(report ?? '{}')).toMatchObject({ estimatedInput: 20000, inputCeiling: 5000, blockedBeforeSend: true, attempts: [] });
+        } else expect(report).toBeUndefined();
         expect(runInquiryRequest).not.toHaveBeenCalled();
     });
 

@@ -5,7 +5,9 @@ import { normalizeReadability } from '../../utils/readability';
 import { clearFontMetricsCaches } from '../../renderer/utils/FontMetricsCache';
 import { getFormattingLocale, t, tCount } from '../../i18n';
 import { SETTINGS_SNAPSHOT_FOLDER, type SettingsSnapshot } from '../settingsSnapshots';
+import { SavedPlacesModal } from '../../sceneTime/SavedPlacesModal';
 import { confirmWithErtModal } from '../../modals/ErtConfirmModal';
+import { markerFolderControl } from '../markerFolderPicker';
 import { addPathChip } from '../pathChip';
 import { FolderLocationModal } from '../../modals/FolderLocationModal';
 import { DEFAULT_SETTINGS } from '../defaults';
@@ -337,6 +339,19 @@ export function renderConfigurationSection(params: {
         }
     });
 
+    const sceneTime = plugin.sceneTime;
+    if (sceneTime?.hasSavedPlaces) {
+        createDenseRow(chaptersNotesRows, {
+            title: t('sceneTime.travel.saved'),
+            description: t('sceneTime.travel.manageHelp'),
+            icon: 'map-pin',
+            control: setting => {
+                setting.addButton(button => button.setButtonText(t('sceneTime.travel.manage'))
+                    .onClick(() => new SavedPlacesModal(sceneTime).open()));
+            },
+        });
+    }
+
     const refreshChapterMarkerStatus = async (): Promise<void> => {
         if (disposed) return;
         const token = ++chapterMarkerGen;
@@ -471,6 +486,15 @@ export function renderConfigurationSection(params: {
         addPathChip(exportRow, app, folder, { onClick: openExportLocationModal });
     };
     refreshExportChip(resolveExportOutputFolder(plugin));
+
+    const markerRow = createDenseRow(filesLogsRows, {
+        title: t('markers.folder'),
+        description: '',
+        control: () => {}
+    });
+    markerRow.settingEl.setAttribute(ERT_DATA.SECTION, 'marker-folder');
+    const refreshMarkerFolder = markerFolderControl(plugin, markerRow, () => disposed);
+    refreshMarkerFolder();
 
     const apiLoggingSetting = createDenseRow(filesLogsRows, {
         title: t('ui.configurationSection.contentLogsName'),
@@ -610,6 +634,7 @@ export function renderConfigurationSection(params: {
         refreshActiveBook: (): void => {
             if (disposed) return;
             drawHeader();
+            refreshMarkerFolder();
             runBookReads();
         },
         dispose: (): void => {

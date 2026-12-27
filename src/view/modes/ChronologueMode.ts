@@ -2,7 +2,7 @@ import { setupTimeReferenceInteractions } from '../../chronologue/timeReferences
 /*
  * Radial Timeline (tm) Plugin for Obsidian
  * Copyright (c) 2025 Eric Rhys Taylor
- * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
+ * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
  */
 
 import { TFile } from 'obsidian';
@@ -16,6 +16,7 @@ import { openSceneNote } from '../interactions/openSceneNote';
 import { setupSceneContextMenu } from '../interactions/SceneContextMenu';
 import { linkSceneHoverToTimetable } from '../interactions/TimetableLink';
 import { clearOnTapAway, firstTapShowsScene, isPen, isTouch, leavesSynopsisUp } from '../interactions/touchTap';
+import { clearHoverOnDrag, pressMayClick } from '../interactions/pressHold';
 import type { RadialTimelineView } from '../TimeLineView';
 
 /**
@@ -280,6 +281,7 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
     };
 
     manager.onHoverMiss = stopHover;
+    clearHoverOnDrag(view.renderScope, svg, stopHover);
 
     // A finger tap away from the scenes puts the tapped synopsis away.
     clearOnTapAway(view.renderScope, svg,
@@ -318,6 +320,7 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
 
     view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointermove', (e: PointerEvent) => {
         if (!currentHoveredSceneId || isTouch(e) || view.chronologueState.shift || view.chronologueState.alien) return;
+        if (pressMayClick(svg, e)) return;
         if (dragging()) {
             stopHover();
             return;
@@ -335,6 +338,7 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
         if (!sid) return;
 
         const related = e.relatedTarget as Element | null;
+        if (related && g.contains(related) && pressMayClick(svg, e)) return;
 
         // Straight onto another scene or backdrop of this timeline: its pointerover swaps the two.
         // Shift, the planet calendar and a drag skip that handler, so clean up here.

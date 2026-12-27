@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
+import { zoneKey } from './journeyClock';
 import { cueMarkerLabel, cueState } from './model';
 import { SceneTimeService, parseTimeStore } from './SceneTimeService';
 
@@ -25,6 +26,165 @@ function fixture(initial?: string) {
 }
 
 describe('scene time decision persistence', () => {
+    it('protects the scene, existing marks and edits by another device when changing place', async () => {
+        const f = fixture();
+        f.plugin.settings.books = [{ id: 'test', sourceFolder: 'Scenes', homeTimeZone: 'America/Chicago' }] as typeof f.plugin.settings.books;
+        f.plugin.app.metadataCache.getFileCache = () => ({ frontmatter: { Class: 'Scene', When: '2026-01-13T21:00:00' } });
+        const source = 'Two hours later, she arrives.\nThe plane lands. %%Private text%%';
+        f.setSource(source);
+        const cue = f.service.snapshot(f.file, source)!.cues[0];
+        await f.service.decide(f.file, cue.key, { action: 'add', minutes: 120 });
+        const path = 'Radial Timeline/Scene Time/decisions.json';
+        const original = f.files.get(path);
+        const other = new SceneTimeService(f.plugin);
+        await other.initialize();
+        const place = { quote: 'The plane lands.', zone: 'Europe/London', name: 'London' };
+        await f.service.setPlace(f.file, source, null, place);
+        expect(f.source()).toBe(source);
+        const backup = 'Radial Timeline/Scene Time/decisions.schema-3.backup.json';
+        expect(f.files.get(backup)).toBe(original);
+        const raw = f.files.get(path)!;
+        expect(raw).not.toContain('Private text');
+        expect(parseTimeStore(raw).schemaVersion).toBe(5);
+        expect(f.adapter.write.mock.calls.every(([file]) => file === path || file === backup)).toBe(true);
+        await expect(other.setPlace(f.file, source, null, { ...place, zone: 'Asia/Tokyo' })).rejects.toThrow();
+        expect(f.files.get(path)).toBe(raw);
+        const result = other.snapshot(f.file, source)!;
+        const stop = result.journey!.changes[0];
+        expect(result.clock.endLabel).toBe('Wed 5a');
+        expect(result.elapsed).toBe(120);
+        f.plugin.settings.books[0].homeTimeZone = 'America/New_York';
+        expect(other.snapshot(f.file, source)?.clock.endLabel).toBe('Wed 4a');
+        f.setSource('Changed.');
+        await expect(other.setPlace(f.file, source, stop, null)).rejects.toThrow();
+        await other.setPlace(f.file, f.source(), stop, null);
+        expect(parseTimeStore(f.files.get(path)!).schemaVersion).toBe(3);
+        expect(other.snapshot(f.file, source)?.cues[0].decision).toEqual({ action: 'add', minutes: 120 });
+    });
+
+    it('refreshes a changed, moved or removed place on a second device and accepts a fresh retry', async () => {
+        const f = fixture();
+        f.plugin.settings.books = [{ id: 'test', sourceFolder: 'Scenes', homeTimeZone: 'America/Chicago' }] as typeof f.plugin.settings.books;
+        f.plugin.app.metadataCache.getFileCache = () => ({ frontmatter: { Class: 'Scene', When: '2026-01-13T21:00:00' } });
+        const path = 'Radial Timeline/Scene Time/decisions.json';
+        const source = 'Landing.\nTaxi.';
+        f.setSource(source);
+        const london = { quote: 'Landing.', zone: 'Europe/London', name: 'London' };
+        const tokyo = { ...london, zone: 'Asia/Tokyo', name: 'Tokyo' };
+        await f.service.setPlace(f.file, source, null, london);
+        const phone = new SceneTimeService(f.plugin);
+        await phone.initialize();
+        const refresh = vi.spyOn(phone, 'scheduleRefresh');
+        const stop = (service: SceneTimeService) => service.snapshot(f.file, source)?.journey?.changes[0];
+        const saved = stop(phone)!;
+        await f.service.setPlace(f.file, source, stop(f.service)!, tokyo);
+        const disk = f.files.get(path);
+        await expect(phone.setPlace(f.file, source, saved, null)).rejects.toThrow('updated or removed');
+        expect(f.files.get(path)).toBe(disk);
+        expect(refresh).toHaveBeenCalledWith(f.file.path);
+        expect(stop(phone)?.name).toBe('Tokyo');
+        await phone.setPlace(f.file, source, stop(phone)!, { ...london, quote: 'Taxi.' });
+        await expect(f.service.setPlace(f.file, source, stop(f.service)!, null)).rejects.toThrow('updated or removed');
+        expect(stop(f.service)?.quote).toBe('Taxi.');
+        await f.service.setPlace(f.file, source, stop(f.service)!, null);
+        await expect(phone.setPlace(f.file, source, stop(phone)!, tokyo)).rejects.toThrow('updated or removed');
+        expect(stop(phone)).toBeUndefined();
+        await phone.setPlace(f.file, source, null, london);
+        expect(stop(phone)?.name).toBe('London');
+        expect(f.source()).toBe(source);
+    });
+
+    it.each([3, 4])('removes only the selected missing scene marker and unlocks schema %i', async version => {
+        const path = 'Radial Timeline/Scene Time/decisions.json';
+        const key = zoneKey('The plane lands.');
+        const mark = { action: 'zone', minutes: 0, name: 'London', zone: 'Europe/London' };
+        const choice = { action: version === 4 ? 'clock' : 'add', minutes: 120 };
+        const f = fixture(JSON.stringify({ schemaVersion: 5, scenes: {
+            'Scenes/Test.md': { [key]: mark, existing: choice },
+            'Demo/Old.md': { [key]: mark },
+        } }));
+        let present = true;
+        f.plugin.app.vault.getAbstractFileByPath = p => p === f.file.path && present ? f.file : null;
+        await f.service.initialize();
+        expect(f.service.savedPlaces().map(item => item.missing)).toEqual([true, false]);
+        present = false;
+        expect(f.service.hasSavedPlaces).toBe(true);
+        const selected = f.service.savedPlaces().find(row => row.path === f.file.path)!;
+        expect(selected.missing).toBe(true);
+        present = true;
+        await expect(f.service.removeSavedPlace(selected)).rejects.toThrow('updated or removed');
+        expect(f.adapter.process).not.toHaveBeenCalled();
+        present = false;
+        f.adapter.process.mockImplementationOnce(async (name, transform) => {
+            present = true; // The note returned from sync after the author confirmed.
+            return transform(f.files.get(name)!);
+        });
+        await expect(f.service.removeSavedPlace(selected)).rejects.toThrow('updated or removed');
+        expect(f.service.savedPlaces()).toHaveLength(2);
+        present = false;
+        await f.service.removeSavedPlace(selected);
+        expect(f.service.savedPlaces()).toMatchObject([{ path: 'Demo/Old.md' }]);
+        expect(parseTimeStore(f.files.get(path)!).schemaVersion).toBe(5);
+        await f.service.removeSavedPlace(f.service.savedPlaces()[0]);
+        const final = parseTimeStore(f.files.get(path)!);
+        expect(f.service.hasSavedPlaces).toBe(false);
+        expect(final.schemaVersion).toBe(version);
+        expect(final.scenes[f.file.path]).toEqual({ existing: choice });
+        expect(f.files.get(path)).not.toContain('The plane lands.');
+    });
+
+    it('does not remove a missing-scene marker changed through sync while the list was open', async () => {
+        const path = 'Radial Timeline/Scene Time/decisions.json';
+        const original = JSON.stringify({ schemaVersion: 5, scenes: { 'Demo/Old.md': {
+            [zoneKey('Landing.')]: { action: 'zone', minutes: 0, name: 'London', zone: 'Europe/London' },
+        } } });
+        const f = fixture(original);
+        f.plugin.app.vault.getAbstractFileByPath = () => null;
+        await f.service.initialize();
+        const stale = f.service.savedPlaces()[0];
+        const newVersion = original.replaceAll('London', 'Paris');
+        f.files.set(path, newVersion);
+        await expect(f.service.removeSavedPlace(stale)).rejects.toThrow('updated or removed');
+        expect(f.files.get(path)).toBe(newVersion);
+        const fresh = f.service.savedPlaces()[0];
+        expect(fresh.name).toBe('Paris');
+        await f.service.removeSavedPlace(fresh);
+        expect(f.service.hasSavedPlaces).toBe(false);
+    });
+    it('never writes a malformed paragraph key to the shared store', async () => {
+        const f = fixture();
+        const quote = 'Left.\rArrived.';
+        f.setSource(quote);
+        await expect(f.service.setPlace(f.file, quote, null, { quote, zone: 'Europe/London', name: 'London' })).rejects.toThrow('Invalid place marker');
+        expect(f.adapter.write).not.toHaveBeenCalled();
+        expect(f.adapter.process).not.toHaveBeenCalled();
+    });
+    it('does not replace an earlier clock file when its backup fails or another device changes it', async () => {
+        const path = 'Radial Timeline/Scene Time/decisions.json';
+        const original = JSON.stringify({ schemaVersion: 4, scenes: { 'Other.md': { at: { action: 'clock', minutes: 720 } } } });
+        const f = fixture(original);
+        f.plugin.settings.books = [{ id: 'test', sourceFolder: 'Scenes', homeTimeZone: 'America/Chicago' }] as typeof f.plugin.settings.books;
+        f.plugin.app.metadataCache.getFileCache = () => ({ frontmatter: { Class: 'Scene', When: '2026-01-13T21:00:00' } });
+        await f.service.initialize();
+        const place = { quote: 'Two hours later, she arrives.', zone: 'Europe/London', name: 'London' };
+        f.adapter.write.mockRejectedValueOnce(new Error('Disk full'));
+        const save = () => f.service.setPlace(f.file, f.source(), null, place);
+        await expect(save()).rejects.toThrow('Disk full');
+        expect(f.files.get(path)).toBe(original);
+        expect(f.service.snapshot(f.file, f.source())?.journey).toBeUndefined();
+        const changed = original.replace('720', '600');
+        f.adapter.write.mockImplementationOnce(async (name, raw) => {
+            f.files.set(name, raw);
+            f.files.set(path, changed);
+        });
+        await expect(save()).rejects.toThrow();
+        expect(f.files.get(path)).toBe(changed);
+        expect(f.files.get('Radial Timeline/Scene Time/decisions.schema-4.backup.json')).toBe(original);
+        await save();
+        expect(f.files.get('Radial Timeline/Scene Time/decisions.schema-4.2.backup.json')).toBe(changed);
+        expect(parseTimeStore(f.files.get(path)!).scenes['Other.md'].at.minutes).toBe(600);
+    });
+
     it('drops a cached scene snapshot when its class changes, regardless of timing fields', () => {
         const f = fixture();
         expect(f.service.snapshot(f.file, f.source())).not.toBeNull();
@@ -244,7 +404,7 @@ describe('scene time decision persistence', () => {
         expect(parseTimeStore('{"schemaVersion":2,"scenes":{}}')).toEqual({ schemaVersion: 2, scenes: {} });
         expect(parseTimeStore('{"schemaVersion":3,"scenes":{}}')).toEqual({ schemaVersion: 3, scenes: {} });
         expect(parseTimeStore('{"schemaVersion":4,"scenes":{"a":{"b":{"action":"clock","minutes":900}}}}').scenes.a.b).toEqual({ action: 'clock', minutes: 900 });
-        for (const raw of ['{}', '{"schemaVersion":5,"scenes":{}}', '{"schemaVersion":1,"scenes":[]}',
+        for (const raw of ['{}', '{"schemaVersion":6,"scenes":{}}', '{"schemaVersion":1,"scenes":[]}',
             '{"schemaVersion":1,"scenes":{"a":{"b":{"action":"add","minutes":-1}}}}',
             '{"schemaVersion":1,"scenes":{"a":{"b":{"action":"guess","minutes":3}}}}',
             // A clock reading needs version 4 and a time of day.

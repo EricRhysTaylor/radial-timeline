@@ -1,7 +1,7 @@
 /*
  * Radial Timeline (tm) Plugin for Obsidian
  * Copyright (c) 2025 Eric Rhys Taylor
- * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
+ * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
  */
 
 import { wheelScale } from '../utils/wheelPixels';
@@ -315,7 +315,7 @@ export function adjustBeatLabelsAfterRender(container: HTMLElement, attempt: num
         const fit = (scale: number) => {
             const visible = beatLabels(labels, scale);
             adjustments.forEach(({ data }, i) => {
-                data.element.parentElement?.classList.toggle('ert-beat-crowded', !visible[i]);
+                data.element.closest('.rt-scene-group')?.classList.toggle('ert-beat-crowded', !visible[i]);
             });
         };
         fitNames.set(svgRoot, fit);

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { timelineTextSizes } from '../../utils/readability';
+import { BEAT_TEXT_RADIUS, CHAPTER_LANE_INSET, NARRATIVE_BEAT_LABEL_FONT_SIZE_PX } from '../layout/LayoutConstants';
 import { renderNarrativeChapterMarkers } from './ChapterMarkers';
 
 /** `count` chapters spread evenly round the wheel, with a part at the top if asked. */
@@ -14,6 +16,29 @@ function badges(count: number, parts: number[] = []) {
 }
 
 describe('chapter badges on a crowded wheel', () => {
+    it('clears large beat names even at the inside corner of a combined badge', () => {
+        const { places } = badges(72, [0]);
+        const innerEdge = Math.hypot(...places[0]) - Math.hypot(17, 9);
+        const baseline = BEAT_TEXT_RADIUS - CHAPTER_LANE_INSET + 3;
+        const size = NARRATIVE_BEAT_LABEL_FONT_SIZE_PX * timelineTextSizes('follow', 32).labelScale;
+        expect(innerEdge - baseline - size).toBeGreaterThan(2);
+    });
+
+    it.each([72, 1000])('keeps %i chapter and part markers on one arc at all four edges', count => {
+        const { places } = badges(count, [0, Math.PI / 2, Math.PI, 3 * Math.PI / 2]);
+        const radius = Math.hypot(...places[0]);
+        expect(radius).toBeGreaterThan(770);
+        for (const [x, y] of places) {
+            expect(Math.abs(Math.hypot(x, y) - radius)).toBeLessThan(0.01);
+            expect(Math.abs(x) + 17).toBeLessThan(800);
+            expect(Math.abs(y) + 9).toBeLessThan(800);
+        }
+        for (const side of [-1, 1]) {
+            expect(places.filter(([, y]) => y === side * radius)).toHaveLength(1);
+            expect(places.filter(([x]) => x === side * radius)).toHaveLength(1);
+        }
+    });
+
     it('keeps every badge when they have room', () => {
         const { svg, places } = badges(72, [0]);
         expect(places).toHaveLength(72);

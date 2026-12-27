@@ -1,15 +1,15 @@
 import type { SceneInclusion } from '../../types/settings';
 import { t } from '../../i18n';
 import { addTooltipData } from '../../utils/tooltip';
+import { pagerSize } from '../inquiryPaneLayout';
 import { createInquiryPager, updateInquiryPager, type InquiryPager } from '../dom/inquiryPager';
 import {
-    CC_BOTTOM_MARGIN,
     CC_HEADER_ICON_GAP,
     CC_HEADER_ICON_OFFSET,
     CC_HEADER_ICON_SIZE,
-    CC_PAGE_BASE_SIZE,
-    VIEWBOX_MAX
+    CC_PAGE_BASE_SIZE
 } from '../constants/inquiryLayout';
+import type { InquiryPaneLayout } from '../inquiryPaneLayout';
 import { createSvgElement, createSvgGroup, createSvgText } from '../minimap/svgUtils';
 import type {
     CorpusCcEntry,
@@ -17,7 +17,7 @@ import type {
     CorpusCcHeader,
     CorpusCcSlot
 } from '../types/inquiryViewTypes';
-import { buildCorpusStripLayout } from './inquiryCorpusStripLayout';
+import { buildCorpusStripLayout, findCorpusStripPage } from './inquiryCorpusStripLayout';
 import {
     CORPUS_PAGE_ASPECT,
     createCorpusPageGlyph,
@@ -38,6 +38,7 @@ export type InquiryCorpusStripRefs = {
     ccLabelHintIcon?: SVGUseElement;
     ccPager?: InquiryPager;
     ccClassLabels: CorpusCcHeader[];
+    ccCells?: SVGGElement;
     ccSlots: CorpusCcSlot[];
 };
 
@@ -55,24 +56,48 @@ type InquiryCorpusStripModeMeta = {
 const LEGEND_PANEL_MIN_WIDTH = 324;
 const LEGEND_PANEL_PADDING = 14;
 const LEGEND_BORDER_INSET = 2;
+const LEGEND_TOP = 14;
+const LEGEND_SMALLEST_TEXT = 12;
+const LEGEND_KEY_GAP = 5;
+const LEGEND_PANE_MARGIN = 10;
+const HEADING_LINE_GAP = 28;
 
 function fitCorpusLegendWidth(panel: SVGGElement): void {
     const bg = panel.querySelector<SVGRectElement>('.ert-inquiry-cc-legend-bg');
     const border = panel.querySelector<SVGRectElement>('.ert-inquiry-cc-legend-border');
-    if (!bg || !border || !panel.transform.baseVal.numberOfItems) return;
+    if (!bg || !border) return;
     let textRight = 0;
     panel.querySelectorAll<SVGTextElement>('.ert-inquiry-cc-legend-label, .ert-inquiry-cc-legend-section-title').forEach(label => {
         const bounds = label.getBBox();
         textRight = Math.max(textRight, bounds.x + bounds.width);
     });
     const width = Math.max(LEGEND_PANEL_MIN_WIDTH, Math.ceil(textRight + LEGEND_PANEL_PADDING));
-    const previousWidth = bg.width.baseVal.value;
-    if (width === previousWidth) return;
-    const { e: x, f: y } = panel.transform.baseVal.getItem(0).matrix;
     bg.setAttribute('width', String(width));
     border.setAttribute('width', String(width - LEGEND_BORDER_INSET * 2));
-    // Keep the panel's right edge beside the key as it grows leftward.
-    panel.setAttribute('transform', `translate(${x + previousWidth - width} ${y})`);
+}
+
+type LegendAnchor = { x: number; y: number; pane: InquiryPaneLayout };
+const legendAnchors = new WeakMap<SVGGElement, LegendAnchor>();
+
+/** Beside its key, enlarged so its smallest text stays readable, and always inside the pane. */
+function placeCorpusLegend(panel: SVGGElement): void {
+    const bg = panel.querySelector<SVGRectElement>('.ert-inquiry-cc-legend-bg');
+    const anchor = legendAnchors.get(panel);
+    if (!bg || !anchor) return;
+    const { viewBox, textFloor } = anchor.pane;
+    const width = bg.width.baseVal.value;
+    const height = bg.height.baseVal.value;
+    const scale = Math.min(
+        Math.max(1, textFloor / LEGEND_SMALLEST_TEXT),
+        (viewBox.width - 2 * LEGEND_PANE_MARGIN) / width,
+        (viewBox.height - 2 * LEGEND_PANE_MARGIN) / height
+    );
+    const x = Math.max(viewBox.x + LEGEND_PANE_MARGIN, anchor.x - LEGEND_KEY_GAP - width * scale);
+    const y = Math.max(
+        viewBox.y + LEGEND_PANE_MARGIN,
+        Math.min(anchor.y, viewBox.y + viewBox.height - LEGEND_PANE_MARGIN - height * scale)
+    );
+    panel.setAttribute('transform', `translate(${Math.round(x)} ${Math.round(y - LEGEND_TOP * scale)}) scale(${scale.toFixed(3)})`);
 }
 
 type LegendRow = {
@@ -329,7 +354,7 @@ function buildCorpusLegendPanel(
     const bg = createSvgElement('rect');
     bg.classList.add('ert-inquiry-cc-legend-bg');
     bg.setAttribute('x', String(panelLeft));
-    bg.setAttribute('y', '14');
+    bg.setAttribute('y', String(LEGEND_TOP));
     bg.setAttribute('width', String(panelWidth));
     bg.setAttribute('height', String(panelHeight));
     bg.setAttribute('rx', '5');
@@ -340,14 +365,14 @@ function buildCorpusLegendPanel(
     const border = createSvgElement('rect');
     border.classList.add('ert-inquiry-cc-legend-border');
     border.setAttribute('x', String(panelLeft + inset));
-    border.setAttribute('y', String(14 + inset));
+    border.setAttribute('y', String(LEGEND_TOP + inset));
     border.setAttribute('width', String(panelWidth - inset * 2));
     border.setAttribute('height', String(panelHeight - inset * 2));
     border.setAttribute('rx', '4');
     border.setAttribute('ry', '4');
     panel.appendChild(border);
 
-    let currentY = 14 + padding + titleHeight / 2;
+    let currentY = LEGEND_TOP + padding + titleHeight / 2;
     for (const section of sections) {
         // Section title
         const title = createSvgText(panel, 'ert-inquiry-cc-legend-section-title', section.title, panelLeft + padding, currentY);
@@ -367,12 +392,28 @@ function buildCorpusLegendPanel(
     }
 }
 
+/** Dims the trailing count of a label such as S89. */
+function setClassLabelText(text: SVGTextElement, label: string): void {
+    text.textContent = label;
+    const digitMatch = label.match(/^([A-Za-zΣ]+)(\d+)$/);
+    if (!digitMatch) return;
+    text.textContent = '';
+    const letters = createSvgElement('tspan');
+    letters.textContent = digitMatch[1];
+    const count = createSvgElement('tspan');
+    count.textContent = digitMatch[2];
+    count.classList.add('ert-inquiry-cc-class-label-count');
+    text.append(letters, count);
+}
+
 export function renderInquiryCorpusStrip(args: {
     rootSvg: SVGSVGElement;
     refs: InquiryCorpusStripRefs;
-    entries: CorpusCcEntry[];
     classGroups: CorpusCcGroup[];
+    pane: InquiryPaneLayout;
     page: number;
+    /** Show the page this entry is on, wherever a new layout has put it. */
+    keepEntryKey?: string;
     onPageStep: (delta: number) => void;
     createIconUse: (iconName: string, x: number, y: number, size: number) => SVGUseElement;
     registerDomEvent: (element: HTMLElement, event: 'click', handler: () => void) => void;
@@ -399,7 +440,7 @@ export function renderInquiryCorpusStrip(args: {
 }): InquiryCorpusStripRenderResult {
     const refs = args.refs;
 
-    if (!args.entries.length && args.classGroups.length === 0) {
+    if (args.classGroups.length === 0) {
         refs.ccGroup?.classList.add('ert-hidden');
         return {
             ...refs,
@@ -414,8 +455,16 @@ export function renderInquiryCorpusStrip(args: {
         refs.ccGroup.classList.remove('ert-hidden');
     }
 
-    const layout = buildCorpusStripLayout(args.classGroups, args.page);
-    refs.ccGroup.setAttribute('transform', `translate(0 ${layout.top})`);
+    const layoutArgs = {
+        classGroups: args.classGroups,
+        region: args.pane.corpus,
+        textFloor: args.pane.textFloor,
+        getLabel: (group: CorpusCcGroup) => args.getHeaderLabel(group.className, group.count, group.headerLabel),
+        requestedPage: args.page
+    };
+    const layout = buildCorpusStripLayout(args.keepEntryKey
+        ? { ...layoutArgs, requestedPage: findCorpusStripPage(layoutArgs, args.keepEntryKey) }
+        : layoutArgs);
 
     if (!refs.ccLabelGroup) {
         refs.ccLabelGroup = createSvgGroup(refs.ccGroup, 'ert-inquiry-cc-label-group', 0, 0);
@@ -485,6 +534,7 @@ export function renderInquiryCorpusStrip(args: {
         const legendTrigger = refs.ccLegendTrigger;
         args.registerSvgEvent(legendTrigger, 'mouseenter', () => {
             fitCorpusLegendWidth(legendPanel);
+            placeCorpusLegend(legendPanel);
             legendPanel.classList.add('is-legend-visible');
         });
         args.registerSvgEvent(legendTrigger, 'mouseleave', () => {
@@ -508,61 +558,103 @@ export function renderInquiryCorpusStrip(args: {
 
     // Arrow hint no longer rendered in subheader — moved into legend panel
 
+    const { heading } = layout;
+    const headingGroup = heading.arrangement === 'line' ? heading.group : undefined;
+    const classLabelCount = headingGroup ? 1 : layout.classLayouts.length;
+    while (refs.ccClassLabels.length < classLabelCount) {
+        const headerGroup = createSvgGroup(refs.ccGroup, 'ert-inquiry-cc-class');
+        const hit = createSvgElement('rect');
+        hit.classList.add('ert-inquiry-cc-class-hit');
+        headerGroup.appendChild(hit);
+        const icon = createSvgGroup(headerGroup, 'ert-inquiry-cc-class-icon');
+        const iconOuter = createSvgElement('circle');
+        iconOuter.classList.add('ert-inquiry-cc-class-icon-outer');
+        const iconInner = createSvgElement('circle');
+        iconInner.classList.add('ert-inquiry-cc-class-icon-inner');
+        icon.appendChild(iconOuter);
+        icon.appendChild(iconInner);
+        const label = createSvgText(headerGroup, 'ert-inquiry-cc-class-label', '', 0, 0);
+        label.setAttribute('text-anchor', 'start');
+        label.setAttribute('dominant-baseline', 'middle');
+        headerGroup.appendChild(label);
+        args.registerSvgEvent(headerGroup, 'click', () => {
+            const groupKey = headerGroup.getAttribute('data-group-key') ?? headerGroup.getAttribute('data-class');
+            if (groupKey) {
+                args.onGroupToggle(groupKey);
+            }
+        });
+        refs.ccClassLabels.push({ group: headerGroup, hit, icon, iconOuter, iconInner, text: label });
+    }
+
+    // A hidden header measures zero wide, so show the ones in use before measuring them.
+    refs.ccClassLabels.forEach((header, index) => header.group.classList.toggle('ert-hidden', index >= classLabelCount));
+
     // ── Position labels ──
     refs.ccLabel.textContent = args.getScopeLabel();
-    const stripCenterX = Math.round((layout.rightBlockLeft + layout.rightBlockRight) / 2);
-    const corpusTitleY = -24;
-    const scopeLabelY = -4;
-
-    // CORPUS text: manually centered via text-anchor: start + measured width.
-    // This avoids browser inconsistencies between text-anchor: middle and CSS letter-spacing.
-    const corpusTextW = refs.ccCorpusLabel.getComputedTextLength?.() ?? 76;
-    const corpusTextX = Math.round(stripCenterX - corpusTextW / 2);
+    // Letter spacing adds a trailing gap that text-anchor: middle counts, so the title is centered by hand.
+    const titleWidth = refs.ccCorpusLabel.getComputedTextLength();
+    const scopeWidth = refs.ccLabel.getComputedTextLength();
+    let titleX: number;
+    let titleY: number;
+    let scopeCenterX: number;
+    let scopeY: number;
+    let lineClassX = 0;
+    let legendAnchor: LegendAnchor;
+    if (heading.arrangement === 'stacked') {
+        titleX = heading.centerX - titleWidth / 2;
+        titleY = heading.titleY;
+        scopeCenterX = heading.centerX;
+        scopeY = heading.scopeY;
+        // A narrow column of icons can sit closer to the edge than its heading is wide.
+        const paneRight = args.pane.viewBox.x + args.pane.viewBox.width - LEGEND_PANE_MARGIN;
+        titleX = Math.min(titleX, paneRight - titleWidth);
+        scopeCenterX = Math.min(scopeCenterX, paneRight - scopeWidth / 2);
+        legendAnchor = { x: heading.legendX - layout.pageWidth / 2, y: heading.legendY - layout.pageHeight / 2, pane: args.pane };
+        refs.ccLegendTrigger.setAttribute('transform', `translate(${Math.round(heading.legendX)} ${Math.round(heading.legendY)})`);
+    } else {
+        let classWidth = 0;
+        if (headingGroup) {
+            const { text } = refs.ccClassLabels[0];
+            setClassLabelText(text, args.getHeaderLabel(headingGroup.className, headingGroup.count, headingGroup.headerLabel));
+            classWidth = CC_HEADER_ICON_SIZE + CC_HEADER_ICON_GAP + text.getComputedTextLength() + HEADING_LINE_GAP;
+        }
+        const legendWidth = layout.pageWidth;
+        const lineWidth = titleWidth + HEADING_LINE_GAP + scopeWidth + HEADING_LINE_GAP + classWidth + legendWidth;
+        titleX = -lineWidth / 2;
+        titleY = heading.y;
+        scopeCenterX = titleX + titleWidth + HEADING_LINE_GAP + scopeWidth / 2;
+        scopeY = heading.y;
+        lineClassX = scopeCenterX + scopeWidth / 2 + HEADING_LINE_GAP;
+        const legendX = lineWidth / 2 - legendWidth / 2;
+        legendAnchor = { x: legendX - layout.pageWidth / 2, y: heading.y - layout.pageHeight / 2, pane: args.pane };
+        refs.ccLegendTrigger.setAttribute('transform', `translate(${Math.round(legendX)} ${Math.round(heading.y)})`);
+    }
+    legendAnchors.set(refs.ccLegendPanel, legendAnchor);
+    placeCorpusLegend(refs.ccLegendPanel);
+    const corpusTextX = Math.round(titleX);
     refs.ccCorpusLabel.setAttribute('x', String(corpusTextX));
-    refs.ccCorpusLabel.setAttribute('y', String(corpusTitleY));
-    // Dashed underline spans the same range as the text
+    refs.ccCorpusLabel.setAttribute('y', String(Math.round(titleY)));
     if (refs.ccCorpusUnderline) {
-        const underlineY = corpusTitleY + 7;
+        const underlineY = Math.round(titleY + Math.max(7, args.pane.textFloor * 0.55));
         refs.ccCorpusUnderline.setAttribute('x1', String(corpusTextX));
-        refs.ccCorpusUnderline.setAttribute('x2', String(Math.round(corpusTextX + corpusTextW)));
+        refs.ccCorpusUnderline.setAttribute('x2', String(Math.round(corpusTextX + titleWidth)));
         refs.ccCorpusUnderline.setAttribute('y1', String(underlineY));
         refs.ccCorpusUnderline.setAttribute('y2', String(underlineY));
     }
 
-    // [?] page icon — rightmost corpus column center
-    const rightColCenterX = Math.round(layout.anchorRightX + layout.pageWidth / 2);
-    const qY = corpusTitleY - 40;
-    if (refs.ccLegendTrigger) {
-        refs.ccLegendTrigger.setAttribute('transform', `translate(${rightColCenterX} ${qY})`);
-    }
-
-    // Legend panel: top-right corner aligns to top-left of [?] icon minus 5px
-    if (refs.ccLegendPanel) {
-        const legendPanelW = refs.ccLegendPanel.querySelector<SVGRectElement>('.ert-inquiry-cc-legend-bg')?.width.baseVal.value
-            ?? LEGEND_PANEL_MIN_WIDTH;
-        const qTopLeftX = rightColCenterX - layout.pageWidth / 2;
-        const legendX = Math.round(qTopLeftX - 5 - legendPanelW);
-        const qTopY = qY - layout.pageHeight / 2;
-        refs.ccLegendPanel.setAttribute('transform', `translate(${legendX} ${Math.round(qTopY - 14)})`);
-    }
-
-    // BOOK B1 line: center independently on the strip
-    refs.ccLabelGroup?.setAttribute('transform', `translate(0 ${scopeLabelY})`);
-    refs.ccLabel.setAttribute('x', String(stripCenterX));
+    refs.ccLabelGroup?.setAttribute('transform', `translate(0 ${Math.round(scopeY)})`);
+    refs.ccLabel.setAttribute('x', String(Math.round(scopeCenterX)));
     refs.ccLabel.setAttribute('y', '0');
     if (refs.ccLabelGroup) {
         addTooltipData(refs.ccLabelGroup, t('ui.inquiryCorpusStripRenderer.cycleAllScopesTooltip'), 'top');
     }
     if (refs.ccLabelHit) {
-        const scopeW = refs.ccLabel?.getComputedTextLength?.() ?? 0;
         const hitPaddingX = 6;
-        const hitHeight = 20;
-        const hitStartX = Math.round(stripCenterX - (scopeW / 2) - hitPaddingX);
-        const hitWidth = Math.max(0, Math.round(scopeW + (hitPaddingX * 2)));
-        refs.ccLabelHit.setAttribute('x', String(hitStartX));
+        const hitHeight = Math.max(20, args.pane.textFloor * 1.3);
+        refs.ccLabelHit.setAttribute('x', String(Math.round(scopeCenterX - scopeWidth / 2 - hitPaddingX)));
         refs.ccLabelHit.setAttribute('y', String(-Math.round(hitHeight / 2)));
-        refs.ccLabelHit.setAttribute('width', String(hitWidth));
-        refs.ccLabelHit.setAttribute('height', String(hitHeight));
+        refs.ccLabelHit.setAttribute('width', String(Math.max(0, Math.round(scopeWidth + hitPaddingX * 2))));
+        refs.ccLabelHit.setAttribute('height', String(Math.round(hitHeight)));
     }
 
     if (layout.pageCount > 1 && !refs.ccPager) {
@@ -572,11 +664,65 @@ export function renderInquiryCorpusStrip(args: {
         }, args.onPageStep, args.registerDomEvent);
     }
     if (refs.ccPager) {
-        updateInquiryPager(refs.ccPager, layout.page, layout.pageCount, stripCenterX - 72, VIEWBOX_MAX - CC_BOTTOM_MARGIN - layout.top + 3);
+        const paneRight = args.pane.viewBox.x + args.pane.viewBox.width;
+        const { width } = pagerSize(args.pane.textFloor);
+        const pagerX = Math.min(layout.pagerX - width / 2, paneRight - width);
+        updateInquiryPager(refs.ccPager, layout.page, layout.pageCount, pagerX, layout.pagerY, args.pane.textFloor);
     }
 
+    const classLayouts = headingGroup
+        ? [{ group: headingGroup, x: lineClassX, y: scopeY, align: 'start' as const }]
+        : layout.classLayouts;
+    classLayouts.forEach((classLayout, index) => {
+        const header = refs.ccClassLabels[index];
+        const { group } = classLayout;
+        const modeMeta = args.getModeMeta(group.mode);
+        header.group.setAttribute('data-group-key', group.key);
+        header.group.setAttribute('data-class', group.className);
+        header.group.classList.toggle('is-excluded', !modeMeta.isActive);
+        header.group.classList.toggle('is-active', modeMeta.isActive);
+        header.group.classList.remove('is-mode-excluded', 'is-mode-summary', 'is-mode-full');
+        if (group.mode === 'summary') {
+            header.group.classList.add('is-mode-summary');
+        } else if (group.mode === 'full') {
+            header.group.classList.add('is-mode-full');
+        } else {
+            header.group.classList.add('is-mode-excluded');
+        }
+
+        setClassLabelText(header.text, args.getHeaderLabel(group.className, group.count, group.headerLabel));
+        const textWidth = header.text.getComputedTextLength();
+        const totalWidth = CC_HEADER_ICON_SIZE + CC_HEADER_ICON_GAP + textWidth;
+        const startX = classLayout.align === 'start' ? classLayout.x : classLayout.x - (totalWidth / 2);
+        const iconCenterX = startX + (CC_HEADER_ICON_SIZE / 2);
+        const iconCenterY = classLayout.y - CC_HEADER_ICON_OFFSET;
+        const outerRadius = Math.max(3, Math.round(CC_HEADER_ICON_SIZE * 0.45 * 10) / 10);
+        const innerRadius = Math.max(1.2, Math.round(outerRadius * 0.35 * 10) / 10);
+        header.icon.setAttribute('transform', `translate(${Math.round(iconCenterX)} ${Math.round(iconCenterY)})`);
+        header.iconOuter.setAttribute('cx', '0');
+        header.iconOuter.setAttribute('cy', '0');
+        header.iconOuter.setAttribute('r', String(outerRadius));
+        header.iconInner.setAttribute('cx', '0');
+        header.iconInner.setAttribute('cy', '0');
+        header.iconInner.setAttribute('r', String(innerRadius));
+        header.text.setAttribute('x', String(Math.round(startX + CC_HEADER_ICON_SIZE + CC_HEADER_ICON_GAP)));
+        header.text.setAttribute('y', String(Math.round(classLayout.y)));
+        const hitPaddingX = 4;
+        const hitHeight = Math.max(CC_HEADER_ICON_SIZE, args.pane.textFloor) + 8;
+        header.hit.setAttribute('x', String(Math.round(startX - hitPaddingX)));
+        header.hit.setAttribute('y', String(Math.round(classLayout.y - (hitHeight / 2))));
+        header.hit.setAttribute('width', String(Math.round(totalWidth + (hitPaddingX * 2))));
+        header.hit.setAttribute('height', String(Math.round(hitHeight)));
+        addTooltipData(
+            header.group,
+            args.getHeaderTooltip(group.className, group.mode, group.count, group.headerTooltipLabel),
+            'top'
+        );
+    });
+
+    refs.ccCells ??= createSvgGroup(refs.ccGroup, 'ert-inquiry-cc-cells');
     while (refs.ccSlots.length < layout.placements.length) {
-        const group = createSvgGroup(refs.ccGroup, 'ert-inquiry-cc-cell ert-inquiry-cc-page');
+        const group = createSvgGroup(refs.ccCells, 'ert-inquiry-cc-cell ert-inquiry-cc-page');
         const hit = createSvgElement('rect');
         hit.classList.add('ert-inquiry-cc-cell-hit');
         group.appendChild(hit);
@@ -634,102 +780,8 @@ export function renderInquiryCorpusStrip(args: {
         sizeCorpusPageGlyph(slot.page, layout.pageWidth);
     });
 
-    while (refs.ccClassLabels.length < layout.classLayouts.length) {
-        const headerGroup = createSvgGroup(refs.ccGroup, 'ert-inquiry-cc-class');
-        const hit = createSvgElement('rect');
-        hit.classList.add('ert-inquiry-cc-class-hit');
-        headerGroup.appendChild(hit);
-        const icon = createSvgGroup(headerGroup, 'ert-inquiry-cc-class-icon');
-        const iconOuter = createSvgElement('circle');
-        iconOuter.classList.add('ert-inquiry-cc-class-icon-outer');
-        const iconInner = createSvgElement('circle');
-        iconInner.classList.add('ert-inquiry-cc-class-icon-inner');
-        icon.appendChild(iconOuter);
-        icon.appendChild(iconInner);
-        const label = createSvgText(headerGroup, 'ert-inquiry-cc-class-label', '', 0, 0);
-        label.setAttribute('text-anchor', 'start');
-        label.setAttribute('dominant-baseline', 'middle');
-        headerGroup.appendChild(label);
-        args.registerSvgEvent(headerGroup, 'click', () => {
-            const groupKey = headerGroup.getAttribute('data-group-key') ?? headerGroup.getAttribute('data-class');
-            if (groupKey) {
-                args.onGroupToggle(groupKey);
-            }
-        });
-        refs.ccClassLabels.push({ group: headerGroup, hit, icon, iconOuter, iconInner, text: label });
-    }
-
-    layout.classLayouts.forEach((classLayout, index) => {
-        const header = refs.ccClassLabels[index];
-        const { group, centerX } = classLayout;
-        const modeMeta = args.getModeMeta(group.mode);
-        header.group.setAttribute('data-group-key', group.key);
-        header.group.setAttribute('data-class', group.className);
-        header.group.classList.toggle('is-excluded', !modeMeta.isActive);
-        header.group.classList.toggle('is-active', modeMeta.isActive);
-        header.group.classList.remove('is-mode-excluded', 'is-mode-summary', 'is-mode-full');
-        if (group.mode === 'summary') {
-            header.group.classList.add('is-mode-summary');
-        } else if (group.mode === 'full') {
-            header.group.classList.add('is-mode-full');
-        } else {
-            header.group.classList.add('is-mode-excluded');
-        }
-
-        const labelText = args.getHeaderLabel(group.className, group.count, group.headerLabel);
-        header.text.textContent = labelText;
-
-        // Split trailing digits into a dimmed tspan for the count portion
-        const digitMatch = labelText.match(/^([A-Za-zΣ]+)(\d+)$/);
-        if (digitMatch) {
-            header.text.textContent = '';
-            const doc = header.text.ownerDocument;
-            const letterSpan = doc.win.createSvg('tspan');
-            letterSpan.textContent = digitMatch[1];
-            const countSpan = doc.win.createSvg('tspan');
-            countSpan.textContent = digitMatch[2];
-            countSpan.classList.add('ert-inquiry-cc-class-label-count');
-            header.text.appendChild(letterSpan);
-            header.text.appendChild(countSpan);
-        }
-
-        const textWidth = header.text.getComputedTextLength();
-        const totalWidth = CC_HEADER_ICON_SIZE + CC_HEADER_ICON_GAP + textWidth;
-        const startX = centerX - (totalWidth / 2);
-        const iconCenterX = startX + (CC_HEADER_ICON_SIZE / 2);
-        const iconCenterY = layout.titleY - CC_HEADER_ICON_OFFSET;
-        const outerRadius = Math.max(3, Math.round(CC_HEADER_ICON_SIZE * 0.45 * 10) / 10);
-        const innerRadius = Math.max(1.2, Math.round(outerRadius * 0.35 * 10) / 10);
-        header.icon.setAttribute('transform', `translate(${Math.round(iconCenterX)} ${Math.round(iconCenterY)})`);
-        header.iconOuter.setAttribute('cx', '0');
-        header.iconOuter.setAttribute('cy', '0');
-        header.iconOuter.setAttribute('r', String(outerRadius));
-        header.iconInner.setAttribute('cx', '0');
-        header.iconInner.setAttribute('cy', '0');
-        header.iconInner.setAttribute('r', String(innerRadius));
-        header.text.setAttribute('x', String(Math.round(startX + CC_HEADER_ICON_SIZE + CC_HEADER_ICON_GAP)));
-        header.text.setAttribute('y', String(layout.titleY));
-        const hitPaddingX = 4;
-        const hitHeight = Math.max(CC_HEADER_ICON_SIZE, 12) + 8;
-        header.hit.setAttribute('x', String(Math.round(startX - hitPaddingX)));
-        header.hit.setAttribute('y', String(Math.round(layout.titleY - (hitHeight / 2))));
-        header.hit.setAttribute('width', String(Math.round(totalWidth + (hitPaddingX * 2))));
-        header.hit.setAttribute('height', String(Math.round(hitHeight)));
-        header.group.classList.remove('ert-hidden');
-        addTooltipData(
-            header.group,
-            args.getHeaderTooltip(group.className, group.mode, group.count, group.headerTooltipLabel),
-            'top'
-        );
-    });
-
-    refs.ccClassLabels.forEach((header, index) => {
-        if (index < layout.classLayouts.length) return;
-        header.group.classList.add('ert-hidden');
-    });
-
     // Ensure legend panel paints on top of corpus cells (SVG z-order = DOM order)
-    if (refs.ccLegendPanel && refs.ccGroup) {
+    if (refs.ccGroup.lastElementChild !== refs.ccLegendPanel) {
         refs.ccGroup.appendChild(refs.ccLegendPanel);
     }
 

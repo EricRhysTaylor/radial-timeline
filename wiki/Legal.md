@@ -5,7 +5,7 @@ See the [Privacy Policy](https://www.radialtimeline.com/legal) for plugin, websi
 
 Radial Timeline® © 2025 Eric Rhys Taylor
 
-This project is released under the **Radial Timeline Source-Available Non-Commercial License**.
+This project is released under the **Radial Timeline Source-Available License**.
 
 Radial Timeline is protected by U.S. Copyright Registration TX0009593938 and U.S. Trademark Registration No. 8,251,843. The Radial Timeline visualization system is the subject of a pending U.S. patent application and is marked Patent Pending.
 
@@ -13,7 +13,7 @@ For the canonical license text, see: [`LICENSE`](https://github.com/EricRhysTayl
 
 ### What the license means in practice
 
-The license is built around one idea: **the plugin is free for writers — including professional writers — but the software itself is not for resale or redistribution.** The table below is a plain-English summary; the LICENSE file is the legally binding text.
+You can use Radial Timeline for free in your personal, educational, or professional creative work. You own what you write and can publish, license, and sell it. The table summarizes the terms in the license.
 
 | You want to… | Allowed? |
 |---|---|
@@ -21,8 +21,9 @@ The license is built around one idea: **the plugin is free for writers — inclu
 | Write and **sell** novels, scripts, games, or any creative work made with it | ✅ Yes — your creative work is 100% yours (§4) |
 | Read the source code to understand how it works | ✅ Yes |
 | Modify the source code for your own private use | ✅ Yes |
-| Suggest features, report bugs, or submit pull requests | ✅ Yes (§5 governs contributions) |
-| Redistribute the plugin, modified or not (mirrors, bundles, forks for public use) | ❌ Not without written permission |
+| Fork this public repository on GitHub | ✅ Yes (§1) |
+| Suggest features, report bugs, or submit pull requests | ✅ Yes. See the [contribution guide](https://github.com/EricRhysTaylor/radial-timeline/blob/main/CONTRIBUTING.md) for the contributor agreement. |
+| Distribute plugin builds, mirror the plugin elsewhere, or publish a separate edition | ❌ Not without written permission |
 | Sell, sublicense, rent, or otherwise commercially exploit the software | ❌ Not without written permission |
 | Publish a derivative or substantially similar plugin, product, or service | ❌ Not without written permission |
 | Offer the software as a hosted/SaaS/multi-user service | ❌ Not without written permission |

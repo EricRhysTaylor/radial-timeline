@@ -1,7 +1,7 @@
 /*
  * Radial Timeline (tm) Plugin for Obsidian
  * Copyright (c) 2025 Eric Rhys Taylor
- * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
+ * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
  *
  * Shared scene-note collection for timeline tools.
  * This keeps Audit and Timeline Order aligned on the same scoped scene files.

@@ -69,6 +69,13 @@ export class ReviewStore {
         this.endIdle();
     }
 
+    /** Recheck the saved pass before any remote sharing, including edits in other windows. */
+    async unchanged(pass: ReviewPass): Promise<boolean> {
+        const file = this.app.vault.getFileByPath(this.path);
+        const saved = file ? await this.app.vault.read(file) : null;
+        return !this.busy && this.pass === pass && this.raw !== null && this.raw === saved;
+    }
+
     async load(): Promise<void> {
         const file = this.app.vault.getFileByPath(this.path);
         if (file) {
@@ -191,11 +198,17 @@ export class ReviewStore {
             if (pass.finishedAt !== undefined && !baseline) throw new Error(label('reopenFirst'));
             const i = pass.marks.findIndex(m => m.id === next.id);
             const existing = pass.marks[i];
-            if (JSON.stringify(existing) !== JSON.stringify(baseline)) {
+            // Merge conversation-only updates received while the edit form was open.
+            if (existing && baseline && JSON.stringify({ ...existing, thread: undefined }) === JSON.stringify({ ...baseline, thread: undefined })) {
+                next.thread = existing.thread;
+                pass.marks[i] = next;
+            } else if (JSON.stringify(existing) !== JSON.stringify(baseline)) {
                 // The author explicitly chose to retry. Keep both versions when
                 // the same note was edited, removed or sent in another window.
                 if (!retry) throw new ReviewConflict();
                 next.id = crypto.randomUUID();
+                delete next.thread;
+                delete next.readerShares;
                 pass.marks.push(next);
             } else if (i < 0) pass.marks.push(next);
             else pass.marks[i] = next;
@@ -216,6 +229,7 @@ export class ReviewStore {
             if (!pass) throw new Error(label('failed'));
             edit(pass, next);
             const content = JSON.stringify(next, null, 2);
+            readReviewBook(content, this.id);
             const vault = this.app.vault;
             const file = vault.getAbstractFileByPath(this.path);
             if (!file && base === null) {

@@ -86,6 +86,17 @@ export function renderCenterGrid(params: {
     `;
   };
 
+  const runtimeY = startYGrid + gridHeight + cellGapY + 16;
+  const hasRuntime = totalRuntimeSeconds > 0;
+  const runtime = hasRuntime ? formatRuntimeValue(totalRuntimeSeconds) : t('timeline.grid.runtimeMissing');
+  const sceneCount = `${currentYearLabel}//${estimatedTotalScenes}`;
+  // Budget an 18px em for wide translated glyphs and ten units for digits.
+  // A second baseline also clears the estimator's 26-unit hit area.
+  const runtimeWidth = Array.from(runtime).reduce((width, char) => width + (char.charCodeAt(0) > 127 ? 18 : 10), 0);
+  const stacked = runtimeWidth + sceneCount.length * 10 + 12 > gridWidth;
+  const center = startXGrid + gridWidth / 2;
+  const estimatorAttrs = hasRuntime ? '' : ` data-tooltip="${escapeXml(t('timeline.grid.runtimeMissingTooltip'))}" data-tooltip-placement="bottom"`;
+
   const header = `
     <g class="color-key-center rt-center-stage-grid">
       ${statusesForGrid.map((status, c) => {
@@ -104,22 +115,11 @@ export function renderCenterGrid(params: {
           </g>
         `;
       }).join('')}
-      ${(() => {
-        const runtimeY = startYGrid + gridHeight + (cellGapY + 16);
-        if (totalRuntimeSeconds > 0) {
-          return `<g class="rt-runtime-display">
-          <text x="${startXGrid}" y="${runtimeY}" text-anchor="start" dominant-baseline="alphabetic" class="center-key-text rt-runtime-total">${escapeXml(formatRuntimeValue(totalRuntimeSeconds))}</text>
-        </g>`;
-        }
-        // No runtimes yet: name what is missing and offer the estimator
-        // (TimeLineView wires the click to the Runtime Estimator).
-        const tip = escapeXml(t('timeline.grid.runtimeMissingTooltip'));
-        return `<g class="rt-runtime-display rt-runtime-missing rt-tooltip-target ert-cursor-pointer" data-tooltip="${tip}" data-tooltip-placement="bottom">
-          <rect x="${startXGrid - 4}" y="${runtimeY - 20}" width="${gridWidth / 2}" height="26" fill="transparent" pointer-events="all" />
-          <text x="${startXGrid}" y="${runtimeY}" text-anchor="start" dominant-baseline="alphabetic" class="center-key-text rt-runtime-total">${escapeXml(t('timeline.grid.runtimeMissing'))}</text>
-        </g>`;
-      })()}
-      <text x="${startXGrid + gridWidth}" y="${startYGrid + gridHeight + (cellGapY + 16)}" text-anchor="end" dominant-baseline="alphabetic" class="center-key-text">${currentYearLabel}//${estimatedTotalScenes}</text>
+      <g class="rt-runtime-display${hasRuntime ? '' : ' rt-runtime-missing rt-tooltip-target ert-cursor-pointer'}"${estimatorAttrs}>
+        ${hasRuntime ? '' : `<rect x="${stacked ? startXGrid : startXGrid - 4}" y="${runtimeY - 20}" width="${stacked ? gridWidth : gridWidth / 2}" height="26" fill="transparent" pointer-events="all" />`}
+        <text x="${stacked ? center : startXGrid}" y="${runtimeY}" text-anchor="${stacked ? 'middle' : 'start'}" dominant-baseline="alphabetic" class="center-key-text rt-runtime-total">${escapeXml(runtime)}</text>
+      </g>
+      <text x="${stacked ? center : startXGrid + gridWidth}" y="${stacked ? runtimeY + 28 : runtimeY}" text-anchor="${stacked ? 'middle' : 'end'}" dominant-baseline="alphabetic" class="center-key-text">${escapeXml(sceneCount)}</text>
     `;
 
   const rows = stagesForGrid.map((stage, r) => {

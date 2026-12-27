@@ -1,7 +1,7 @@
 /*
  * Radial Timeline Plugin for Obsidian
  * Copyright (c) 2025 Eric Rhys Taylor
- * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
+ * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
  *
  * The undocumented Obsidian surfaces the plugin reaches for: the settings
  * pane, the command manager, a leaf's tab header and a Bases view's own

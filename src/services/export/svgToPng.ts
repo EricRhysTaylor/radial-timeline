@@ -1,7 +1,7 @@
 /*
  * Radial Timeline Plugin for Obsidian
  * Copyright (c) 2025 Eric Rhys Taylor
- * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
+ * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
  *
  * Rasterise a self-contained SVG string to PNG bytes via an <img> and a
  * canvas. Shared by the timeline PNG export and the APR PNG export.

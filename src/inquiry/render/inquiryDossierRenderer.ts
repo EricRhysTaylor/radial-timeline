@@ -31,6 +31,7 @@ import {
     SCENE_DOSSIER_TITLE_MAX_WIDTH,
     SCENE_DOSSIER_WIDTH
 } from '../constants/inquiryLayout';
+import { floorLineHeight } from '../inquiryPaneLayout';
 import { createSvgElement, createSvgGroup, createSvgText, clearSvgChildren } from '../minimap/svgUtils';
 import type { InquirySceneDossier } from '../types/inquiryViewTypes';
 
@@ -141,8 +142,13 @@ export function createInquirySceneDossierLayer(parent: SVGElement, y: number): I
     };
 }
 
+/** The comment has only the wheel's room, so its text stops growing at this size, in drawing units. */
+const SCENE_DOSSIER_MAX_TEXT_FLOOR = 24;
+
 export function renderInquirySceneDossier(args: {
     refs: InquirySceneDossierRefs;
+    /** Smallest text size, in drawing units. */
+    textFloor: number;
     dossier: InquirySceneDossier;
     rootSvg?: SVGSVGElement;
     previewGroup?: SVGGElement;
@@ -162,6 +168,14 @@ export function renderInquirySceneDossier(args: {
     ) => number;
 }): void {
     const { refs, dossier } = args;
+    const textFloor = Math.min(args.textFloor, SCENE_DOSSIER_MAX_TEXT_FLOOR);
+    refs.group.style.setProperty('--ert-inquiry-text-floor', `${textFloor.toFixed(2)}px`);
+    const footerSize = floorLineHeight(SCENE_DOSSIER_FOOTER_SIZE, 12, textFloor);
+    const sourceLineHeight = floorLineHeight(SCENE_DOSSIER_SOURCE_LINE_HEIGHT, 12, textFloor);
+    const footerLineHeight = floorLineHeight(SCENE_DOSSIER_FOOTER_LINE_HEIGHT, 12, textFloor);
+    const secondaryLineHeight = floorLineHeight(SCENE_DOSSIER_BODY_SECONDARY_LINE_HEIGHT, 17, textFloor);
+    const bodyLineHeight = floorLineHeight(SCENE_DOSSIER_BODY_PRIMARY_LINE_HEIGHT, 21, textFloor);
+    const anchorLineHeight = floorLineHeight(SCENE_DOSSIER_ANCHOR_LINE_HEIGHT, 19, textFloor);
     const titleTextWidth = Math.min(
         SCENE_DOSSIER_TITLE_MAX_WIDTH,
         SCENE_DOSSIER_WIDTH - (SCENE_DOSSIER_SIDE_PADDING * 2)
@@ -221,24 +235,24 @@ export function renderInquirySceneDossier(args: {
     let contentHeight = SCENE_DOSSIER_PADDING_Y
         + (Math.max(titleLines, 1) * SCENE_DOSSIER_HEADER_LINE_HEIGHT)
         + SCENE_DOSSIER_TITLE_ANCHOR_GAP
-        + (Math.max(anchorLines, 1) * SCENE_DOSSIER_ANCHOR_LINE_HEIGHT);
+        + (Math.max(anchorLines, 1) * anchorLineHeight);
     if (hasBodyPrimary) {
         contentHeight += SCENE_DOSSIER_ANCHOR_BODY_GAP
-            + (Math.max(bodyPrimaryLines, 1) * SCENE_DOSSIER_BODY_PRIMARY_LINE_HEIGHT);
+            + (Math.max(bodyPrimaryLines, 1) * bodyLineHeight);
     }
     if (hasBodySecondary) {
         contentHeight += SCENE_DOSSIER_BODY_ROW_GAP
-            + (Math.max(bodySecondaryLines, 1) * SCENE_DOSSIER_BODY_SECONDARY_LINE_HEIGHT);
+            + (Math.max(bodySecondaryLines, 1) * secondaryLineHeight);
     }
     if (hasMeta) {
         contentHeight += SCENE_DOSSIER_FOOTER_GAP
-            + SCENE_DOSSIER_FOOTER_SIZE
-            + ((Math.max(metaLines, 1) - 1) * SCENE_DOSSIER_FOOTER_LINE_HEIGHT);
+            + footerSize
+            + ((Math.max(metaLines, 1) - 1) * footerLineHeight);
     }
     if (hasSource) {
         contentHeight += SCENE_DOSSIER_SOURCE_GAP
-            + SCENE_DOSSIER_SOURCE_LINE_HEIGHT
-            + ((Math.max(sourceLines, 1) - 1) * SCENE_DOSSIER_SOURCE_LINE_HEIGHT);
+            + sourceLineHeight
+            + ((Math.max(sourceLines, 1) - 1) * sourceLineHeight);
     }
     contentHeight += SCENE_DOSSIER_PADDING_Y;
     const dossierHeight = Math.max(SCENE_DOSSIER_MIN_HEIGHT, contentHeight);
@@ -247,20 +261,20 @@ export function renderInquirySceneDossier(args: {
     const anchorY = titleY
         + (Math.max(titleLines, 1) * SCENE_DOSSIER_HEADER_LINE_HEIGHT)
         + SCENE_DOSSIER_TITLE_ANCHOR_GAP;
-    let nextY = anchorY + (Math.max(anchorLines, 1) * SCENE_DOSSIER_ANCHOR_LINE_HEIGHT);
+    let nextY = anchorY + (Math.max(anchorLines, 1) * anchorLineHeight);
     const bodyPrimaryY = nextY + (hasBodyPrimary ? SCENE_DOSSIER_ANCHOR_BODY_GAP : 0);
     if (hasBodyPrimary) {
-        nextY = bodyPrimaryY + (Math.max(bodyPrimaryLines, 1) * SCENE_DOSSIER_BODY_PRIMARY_LINE_HEIGHT);
+        nextY = bodyPrimaryY + (Math.max(bodyPrimaryLines, 1) * bodyLineHeight);
     }
     const bodySecondaryY = nextY + (hasBodySecondary ? SCENE_DOSSIER_BODY_ROW_GAP : 0);
     if (hasBodySecondary) {
-        nextY = bodySecondaryY + (Math.max(bodySecondaryLines, 1) * SCENE_DOSSIER_BODY_SECONDARY_LINE_HEIGHT);
+        nextY = bodySecondaryY + (Math.max(bodySecondaryLines, 1) * secondaryLineHeight);
     }
     const metaY = nextY + (hasMeta ? SCENE_DOSSIER_FOOTER_GAP : 0);
     if (hasMeta) {
         nextY = metaY
-            + SCENE_DOSSIER_FOOTER_SIZE
-            + ((Math.max(metaLines, 1) - 1) * SCENE_DOSSIER_FOOTER_LINE_HEIGHT);
+            + footerSize
+            + ((Math.max(metaLines, 1) - 1) * footerLineHeight);
     }
     const sourceY = nextY + (hasSource ? SCENE_DOSSIER_SOURCE_GAP : 0);
 
@@ -278,7 +292,7 @@ export function renderInquirySceneDossier(args: {
         refs.anchor,
         dossier.anchorLine || 'Finding',
         anchorTextWidth,
-        SCENE_DOSSIER_ANCHOR_LINE_HEIGHT,
+        anchorLineHeight,
         anchorY,
         { align: 'center', preferFrontLoaded: true }
     );
@@ -287,7 +301,7 @@ export function renderInquirySceneDossier(args: {
             refs.body,
             bodyPrimaryText,
             contentTextWidth,
-            SCENE_DOSSIER_BODY_PRIMARY_LINE_HEIGHT,
+            bodyLineHeight,
             bodyPrimaryY,
             { align: 'start', justify: true, minNonFinalFillRatio: 0.7 }
         );
@@ -299,7 +313,7 @@ export function renderInquirySceneDossier(args: {
             refs.bodySecondary,
             bodySecondaryText,
             contentTextWidth,
-            SCENE_DOSSIER_BODY_SECONDARY_LINE_HEIGHT,
+            secondaryLineHeight,
             bodySecondaryY,
             { align: 'start', justify: true, minNonFinalFillRatio: 0.7 }
         );
@@ -325,7 +339,7 @@ export function renderInquirySceneDossier(args: {
             refs.footer,
             dossier.metaLine ?? '',
             contentTextWidth,
-            SCENE_DOSSIER_FOOTER_LINE_HEIGHT,
+            footerLineHeight,
             metaY + SCENE_DOSSIER_FOOTER_Y_OFFSET,
             { align: 'center' }
         );
@@ -337,7 +351,7 @@ export function renderInquirySceneDossier(args: {
             refs.source,
             dossier.sourceLabel ?? '',
             contentTextWidth,
-            SCENE_DOSSIER_SOURCE_LINE_HEIGHT,
+            sourceLineHeight,
             sourceY + SCENE_DOSSIER_SOURCE_Y_OFFSET,
             { align: 'center' }
         );

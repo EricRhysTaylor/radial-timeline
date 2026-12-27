@@ -1,7 +1,7 @@
 /*
  * Radial Timeline Plugin for Obsidian — Refactor Alerts System
  * Copyright (c) 2025 Eric Rhys Taylor
- * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
+ * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
  *
  * Centralized definitions for refactor alerts and field migrations.
  * Used by:

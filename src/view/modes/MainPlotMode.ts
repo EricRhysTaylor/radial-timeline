@@ -6,6 +6,7 @@ import { linkSceneHoverToTimetable } from '../interactions/TimetableLink';
 import { HoverLeave } from '../interactions/hoverLeave';
 import { isSubplotDragActive, wasRecentlyHandledBySubplotDrag } from '../interactions/SubplotRingDragController';
 import { clearOnTapAway, firstTapShowsScene, isPen, isTouch, leavesSynopsisUp } from '../interactions/touchTap';
+import { clearHoverOnDrag, pressMayClick } from '../interactions/pressHold';
 import type { RadialTimelineView } from '../TimeLineView';
 
 export function setupMainPlotMode(view: RadialTimelineView, svg: SVGSVGElement): void {
@@ -58,6 +59,11 @@ export function setupMainPlotMode(view: RadialTimelineView, svg: SVGSVGElement):
         }
         return true;
     };
+    clearHoverOnDrag(view.renderScope, svg, suppressDragHover);
+    // A hover queued before a press must not move the wheel under a click.
+    view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointerdown', (e: PointerEvent) => {
+        if (!isTouch(e)) cancelMove();
+    });
 
     // A finger tap away from the scenes puts the tapped synopsis away.
     clearOnTapAway(view.renderScope, svg, target => target.closest('.rt-scene-group[data-item-type="Scene"]') !== null, () => {
@@ -74,6 +80,10 @@ export function setupMainPlotMode(view: RadialTimelineView, svg: SVGSVGElement):
     view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointerover', (e: PointerEvent) => {
         // A finger or pen has no hover to go stale: each tap shows what it lands on.
         if (isTouch(e) || isPen(e)) suspendHoverUntilPointerMove = false;
+        if (currentGroup?.contains(e.target as Element) && pressMayClick(svg, e)) {
+            hoverLeave.cancel();
+            return;
+        }
         if (suppressDragHover() || suspendHoverUntilPointerMove) return;
 
         const g = (e.target as Element).closest('.rt-scene-group[data-item-type="Scene"]');
@@ -92,10 +102,11 @@ export function setupMainPlotMode(view: RadialTimelineView, svg: SVGSVGElement):
     });
 
     view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointerout', (e: PointerEvent) => {
+        const toEl = e.relatedTarget as Element | null;
+        if (toEl && currentGroup?.contains(toEl) && pressMayClick(svg, e)) return;
         // A lifted finger leaves the tapped synopsis up, to be read.
         if (suppressDragHover() || suspendHoverUntilPointerMove || leavesSynopsisUp(svg, e)) return;
 
-        const toEl = e.relatedTarget as Element | null;
         // Straight onto another scene of this timeline: its pointerover swaps the two.
         if (currentGroup && toEl && svg.contains(toEl) && (currentGroup.contains(toEl)
             || toEl.closest('.rt-scene-group[data-item-type="Scene"]'))) return;
@@ -104,6 +115,7 @@ export function setupMainPlotMode(view: RadialTimelineView, svg: SVGSVGElement):
     });
 
     view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointermove', (e: PointerEvent) => {
+        if (pressMayClick(svg, e)) return;
         if (suppressDragHover()) return;
         if (suspendHoverUntilPointerMove) {
             suspendHoverUntilPointerMove = false;

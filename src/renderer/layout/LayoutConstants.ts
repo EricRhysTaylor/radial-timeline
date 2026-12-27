@@ -1,7 +1,7 @@
 /**
  * Radial Timeline Plugin for Obsidian — Layout Constants
  * Copyright (c) 2025 Eric Rhys Taylor
- * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
+ * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
  * 
  * Central configuration for all timeline geometry and layout dimensions.
  * Adjust these values to tune the visual appearance and spacing of timeline elements.
@@ -176,8 +176,9 @@ export const MONTH_TICK_START = 764;
 /** Where act labels are positioned (px from center) */
 export const ACT_LABEL_RADIUS = 790;
 
-/** Narrative-mode chapter marker badge radius; 791 keeps a 16px badge inside the 800px SVG edge. */
-export const NARRATIVE_CHAPTER_MARKER_RADIUS = 791;
+export const CHAPTER_MARKER_COMBINED_BADGE_WIDTH = 34;
+/** One circle for all upright badges. Reserve half the widest badge and one unit for its edge. */
+export const NARRATIVE_CHAPTER_MARKER_RADIUS = SVG_SIZE / 2 - CHAPTER_MARKER_COMBINED_BADGE_WIDTH / 2 - 1;
 
 // =============================================================================
 // RADII - CHRONOLOGUE ARCS
@@ -240,10 +241,16 @@ export function sceneTitleInset(fontSize: number): number {
     return SCENE_TITLE_INSET + Math.max(0, fontSize - 19) * 0.5;
 }
 
+export const NARRATIVE_BEAT_LABEL_FONT_SIZE_PX = 16;
 /** Radius of the beat label path before reserving space for chapters */
 export const BEAT_TEXT_RADIUS = 769;
 /** Leave a separate lane for the chapter badges beyond the beat names. */
-export const CHAPTER_LANE_INSET = 8;
+export const CHAPTER_BADGE_REACH = Math.hypot(CHAPTER_MARKER_COMBINED_BADGE_WIDTH / 2, 9);
+// Allow the 3-unit baseline shift, the largest beat lettering and a 2-unit gap.
+export const CHAPTER_LANE_INSET = Math.ceil(
+    BEAT_TEXT_RADIUS + 3 + NARRATIVE_BEAT_LABEL_FONT_SIZE_PX * 1.15 + 2
+    - (NARRATIVE_CHAPTER_MARKER_RADIUS - CHAPTER_BADGE_REACH)
+);
 
 /** Small start nudge for text paths (radians) */
 /**
@@ -301,7 +308,6 @@ export const NUMBER_SQUARE_LETTER_SPACING_EM = 0.03;
 
 /** Base font sizes for beat labels, shared by SVG styling and arc measurement. */
 export const BEAT_LABEL_FONT_SIZE_PX = 13;
-export const NARRATIVE_BEAT_LABEL_FONT_SIZE_PX = 16;
 
 /** Letter spacing for beat labels (em) */
 export const BEAT_LABEL_LETTER_SPACING_EM = 0.07;

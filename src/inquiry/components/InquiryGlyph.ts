@@ -2,6 +2,7 @@ import { addTooltipData } from '../../utils/tooltip';
 import { movesOutOf } from '../../utils/eventTargets';
 import { polarToCartesian } from '../utils/inquiryGeometry';
 import type { InquiryZone } from '../state';
+import { createSvgElement } from '../minimap/svgUtils';
 import { ZONE_LAYOUT } from '../zoneLayout';
 
 export interface InquiryGlyphProps {
@@ -74,6 +75,20 @@ const ZONE_BASE_ANGLE = Math.PI;
 const ZONE_SEGMENT_AXIS_ROTATION_DEG = 90;
 const ZONE_CONTROL_SCALE = 1.05;
 const DEBUG_INQUIRY_ZONES = false;
+
+/** Outlines of the parts of the glyph that must hide what lies behind them, centred on the origin. */
+export function buildGlyphFootprint(): SVGElement[] {
+    const rings = createSvgElement('circle');
+    rings.setAttribute('r', String(FLOW_RADIUS + FLOW_STROKE / 2));
+    const zones = Object.values(ZONE_LAYOUT).map(({ x, y, axisRotationDeg }) => {
+        const zone = createSvgElement('path');
+        zone.setAttribute('d', ZONE_SEGMENT_PATH);
+        zone.setAttribute('transform', `translate(${x} ${y}) rotate(${axisRotationDeg}) scale(${ZONE_SEGMENT_SCALE}) `
+            + `translate(${-ZONE_SEGMENT_VIEWBOX_WIDTH / 2} ${-ZONE_SEGMENT_VIEWBOX_HEIGHT / 2})`);
+        return zone;
+    });
+    return [rings, ...zones];
+}
 
 export class InquiryGlyph {
     private props: InquiryGlyphProps;

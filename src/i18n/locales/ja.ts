@@ -1,7 +1,7 @@
 /*
  * Radial Timeline (tm) Plugin for Obsidian
  * Copyright (c) 2025 Eric Rhys Taylor
- * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
+ * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
  */
 
 /**
@@ -1436,10 +1436,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             welcome: 'Inquiry へようこそ。{{weekday}} {{month}} {{day}}{{ordinal}}。',
             noPreviousBook: '前の書籍はありません。',
             noNextBook: '次の書籍はありません。',
-        },
-        navTooltip: {
-            flowLens: 'Flow レンズに切り替え。',
-            depthLens: 'Depth レンズに切り替え。',
         },
         runner: {
             contactingProvider: 'Inquiry: AI プロバイダーに接続中。',

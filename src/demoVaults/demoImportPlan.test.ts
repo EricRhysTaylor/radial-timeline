@@ -52,6 +52,13 @@ describe('reviewed demo import plan', () => {
         expect(plan.sceneTimeMarks).toEqual({ 'Demo Projects/Test/Book/1 Start.md': marks });
         expect(plan.files.has('Radial Timeline/Scene Time/decisions.json')).toBe(false);
     });
+    it('preserves place changes when moving version 5 time marks', async () => {
+        const marks = { 'zone-start-v1:"Landed."': { action: 'zone', minutes: 0, name: 'London', zone: 'Europe/London' } };
+        const { bytes, demo, numbers } = await fixture({
+            'Demo/Radial Timeline/Scene Time/decisions.json': JSON.stringify({ schemaVersion: 5, scenes: { 'Book/1 Start.md': marks } })
+        });
+        expect((await prepareDemoImport(bytes, demo, numbers)).sceneTimeMarks).toEqual({ 'Demo Projects/Test/Book/1 Start.md': marks });
+    });
     it.each(['Author/Private.md', 'Radial Timeline/Inquiry/Sessions/sessions.json'])('rejects time marks for a note the story does not bring: %s', async path => {
         const { bytes, demo, numbers } = await fixture({
             'Demo/Radial Timeline/Scene Time/decisions.json': JSON.stringify({ schemaVersion: 3, scenes: { [path]: { k: { action: 'exclude', minutes: 0 } } } })

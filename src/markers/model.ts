@@ -8,6 +8,8 @@ export interface ManuscriptMarker {
     schemaVersion: 1;
     id: string;
     bookFolder: string;
+    /** Absent on older records, which always used the book folder. */
+    markerFolder?: string;
     sourceSceneId: string;
     linkedSceneId: string | null;
     note: string;
@@ -97,6 +99,7 @@ export function readMarker(raw: string, fileName: string): ManuscriptMarker {
     const nonempty = (field: unknown): field is string => typeof field === 'string' && field.trim().length > 0;
     const date = (field: unknown) => typeof field === 'string' && Number.isFinite(Date.parse(field));
     if (!value || value.schemaVersion !== 1 || value.id !== markerFilePattern.exec(fileName)?.[1]
+        || (value.markerFolder !== undefined && !nonempty(value.markerFolder))
         || !nonempty(value.id) || !nonempty(value.bookFolder) || !nonempty(value.sourceSceneId)
         || (value.linkedSceneId !== null && (!nonempty(value.linkedSceneId) || value.linkedSceneId === value.sourceSceneId))
         || !nonempty(value.note) || /[\r\n]/.test(value.note)

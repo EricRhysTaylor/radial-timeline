@@ -87,6 +87,19 @@ describe('SVG indicators and scene overlays', () => {
         ...cascadeNode('svg', 'radial-timeline-svg'), attributes,
     });
 
+    it.each(['compact', 'overview'])('keeps Pulse colors and semibold digits on %s badges', density => {
+        const parents = [container, wheel({ 'data-ert-density': density }), cascadeNode('g', 'ert-quiet-number')];
+        for (const grade of ['A', 'B', 'C', '']) {
+            const classes = grade ? ['rt-grade-' + grade] : [];
+            const rect = { ...cascadeNode('rect', 'rt-number-square', ...classes), attributes: {} };
+            const text = { ...cascadeNode('text', 'rt-number-text', ...classes), attributes: {} };
+            expect(cascade([...parents, rect], ['fill']).won.fill)
+                .toBe(grade ? `var(--rt-grade-${grade.toLowerCase()}-color)` : 'var(--rt-color-empty)');
+            expect(cascade([...parents, text], ['fill', 'font-weight']).won)
+                .toEqual({ fill: grade ? 'var(--rt-color-empty)' : 'var(--rt-legacy-black)', 'font-weight': '600' });
+        }
+    });
+
     it('keeps the Pulse grade on the numeral when the square shows an edit or missing date', () => {
         expect(numberPaint('rt-grade-B', 'rt-has-edits'))
             .toEqual(['var(--rt-color-muted-gray)', 'var(--rt-grade-b-color)']);

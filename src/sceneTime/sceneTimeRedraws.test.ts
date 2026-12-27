@@ -109,6 +109,34 @@ describe('Scene time strips redraw only where time changed', () => {
     const settle = (): void => { vi.advanceTimersByTime(200); };
     const reset = (): void => { counts.scans = 0; counts.kinds = 0; counts.strips = 0; };
 
+    it.each([false, true])('holds the current paragraph when a prior marker appears and leaves (native anchoring %s)', native => {
+        const b = book(3);
+        const viewport = { scrollTop: 500 };
+        let markerHeight = 0;
+        const setHeight = (height: number) => {
+            if (native) viewport.scrollTop += height - markerHeight;
+            markerHeight = height;
+        };
+        const top = () => 520 + markerHeight - viewport.scrollTop;
+        const visibleScenes = new Set<number>();
+        const above = { source: 'Landing.', revision: 0, prose: {
+            querySelectorAll: () => markerHeight ? [{ remove: () => setHeight(0) }] : [],
+        } };
+        const current = { section: { isConnected: true, getBoundingClientRect: () => ({ top: top() }) }, revision: 1 };
+        const view = Object.assign(Object.create(WritingStudioView.prototype), {
+            current: 2, mode: 'time', book: { scenes: b.files }, visibleScenes,
+            mainEl: viewport, app: b.plugin.app, marginRevision: 1,
+            rendered: new Map<number, unknown>([[0, above], [2, current]]),
+            drawTimeStrip: () => { above.revision = 1; setHeight(64); },
+        }) as { updateWindow(): void };
+        visibleScenes.add(0);
+        view.updateWindow();
+        expect([markerHeight, top(), viewport.scrollTop]).toEqual([64, 20, 564]);
+        visibleScenes.delete(0);
+        view.updateWindow();
+        expect([markerHeight, top(), viewport.scrollTop]).toEqual([0, 20, 500]);
+    });
+
     it('reads a 100-paragraph note once for all of its Reading view sections', async () => {
         const b = book(2);
         await readingView(b.service, b.files[0]);

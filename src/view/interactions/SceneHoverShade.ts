@@ -48,6 +48,7 @@ export class SceneHoverShade {
     private badges: Element[] = [];
     private readonly obscured = new Set<Element>();
     private readonly lanes: Element | null;
+    private readonly hasDetailedMarks: boolean;
     private readonly marks: Element | null;
     private warnings: Element[] = [];
     private readonly titles = new Map<string, Element>();
@@ -87,6 +88,7 @@ export class SceneHoverShade {
         this.regularBadges = Array.from(svg.querySelectorAll('.rt-number-square:not(.ert-number-thinned)')).flatMap(
             el => el.parentElement ? [el.parentElement] : []);
         this.lanes = svg.querySelector('.ert-character-lanes');
+        this.hasDetailedMarks = !!this.lanes && !!svg.querySelector('.ert-character-lane-mark:not(.ert-lane-detail)');
         this.marks = svg.querySelector('.ert-scene-marks');
     }
 
@@ -122,7 +124,11 @@ export class SceneHoverShade {
         else key?.removeAttribute('data-ert-key-muted');
         this.decorations.forEach(el => el.classList.toggle('ert-hover-hidden', on));
         this.spokes.forEach(el => el.classList.toggle('ert-hover-spoke', on));
-        this.lanes?.classList.toggle('ert-hover-lanes', on);
+        // Muted marks and their track use the same ink. On a fully simplified
+        // wheel let the track show through the transparent targets instead of
+        // restyling thousands of paths. The key exposes the individual marks.
+        this.lanes?.classList.toggle('ert-hover-tracks', on);
+        this.lanes?.classList.toggle('ert-hover-lanes', on && (this.hasDetailedMarks || this.svg.classList.contains('ert-show-lane-names')));
         this.marks?.classList.toggle('ert-hover-marks', on);
         if (on) {
             // Status edits, open notes and search results can change between visits.

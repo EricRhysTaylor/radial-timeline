@@ -19,6 +19,7 @@ import { membershipOfRing } from './subplotRings';
 import { t } from '../../i18n';
 import { listenOnOwnerWindow } from '../../utils/pressListeners';
 import { isHoldingStill, keepSwipeOffScene } from './sceneHold';
+import { clearHoverForDrag } from './pressHold';
 
 /**
  * Drag a scene from one subplot ring to another to change its subplots
@@ -192,6 +193,7 @@ export class SubplotRingDragController {
         this.dragging = true;
         lastSubplotDragTime = Date.now();
         this.svg.classList.add('rt-dragging-subplot');
+        clearHoverForDrag(this.svg);
         this.sourceGroup.classList.add('rt-drag-source');
         this.setSourceFill(this.ringColor(this.sourceRing));
         this.log('begin', { path: this.sourcePath, subplot: this.sourceSubplot });

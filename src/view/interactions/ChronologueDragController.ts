@@ -1,7 +1,7 @@
 /*
  * Radial Timeline (tm) Plugin for Obsidian
  * Copyright (c) 2025 Eric Rhys Taylor
- * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
+ * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
  *
  * Chronologue Drag Controller
  *
@@ -56,6 +56,7 @@ import {
 } from './dragGeometry';
 import { listenOnOwnerWindow } from '../../utils/pressListeners';
 import { isHoldingStill, keepSwipeOffScene } from './sceneHold';
+import { clearHoverForDrag } from './pressHold';
 
 export interface ChronologueDragViewAdapter {
     chronologueState: { shift: boolean; alien: boolean };
@@ -235,6 +236,7 @@ export class ChronologueDragController {
         this.dragging = true;
         lastInteractionTime = Date.now();
         this.svg.classList.add('rt-dragging-outer');
+        clearHoverForDrag(this.svg);
         this.sourceGroup.classList.add('rt-drag-source');
         if (this.accentColor) {
             this.sourceGroup.style.setProperty('--rt-drag-stroke-color', this.accentColor);

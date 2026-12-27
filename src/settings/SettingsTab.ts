@@ -87,6 +87,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             { name: t('ui.settingsTab.search.sceneTime'), tab: 'core', section: 'chronologue' },
             { name: t('ui.settingsTab.search.pov'), tab: 'core', section: 'pov' },
             { name: t('ui.settingsTab.search.bookSelection'), tab: 'core', section: 'general' },
+            { name: t('markers.folder'), tab: 'advanced', section: 'marker-folder' },
             { name: t('ui.settingsTab.search.aiLogging'), tab: 'advanced', section: 'configuration' },
         ];
         return [

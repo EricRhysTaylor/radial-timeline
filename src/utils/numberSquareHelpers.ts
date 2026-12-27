@@ -1,7 +1,7 @@
 /*
  * Radial Timeline (tm) Plugin for Obsidian
  * Copyright (c) 2025 Eric Rhys Taylor
- * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
+ * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
  */
 import { escapeXml } from '../utils/svg';
 
@@ -189,7 +189,7 @@ export function generateNumberSquareGroup(
                 dominant-baseline="middle" 
                 class="${textClasses}"
                 data-scene-id="${escapeXml(sceneId)}"
-                dy="0.1em"
+                dy="0.04em"
             >${number}</text>
         </g>
     `;

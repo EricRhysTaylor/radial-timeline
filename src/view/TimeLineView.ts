@@ -13,7 +13,7 @@ import { showsHomeClock } from '../utils/sceneClock';
 /*
  * Radial Timeline (tm) Plugin for Obsidian
  * Copyright (c) 2025 Eric Rhys Taylor
- * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
+ * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
  */
 // --- Imports and constants added for standalone module ---
 import { executeCommandById, openSettingsTab } from '../utils/obsidianInternals';

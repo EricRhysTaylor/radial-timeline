@@ -11,6 +11,7 @@ import { setupSceneContextMenu } from '../interactions/SceneContextMenu';
 import { linkSceneHoverToTimetable } from '../interactions/TimetableLink';
 import { HoverLeave } from '../interactions/hoverLeave';
 import { clearOnTapAway, firstTapShowsScene, isPen, isTouch, leavesSynopsisUp } from '../interactions/touchTap';
+import { clearHoverOnDrag, pressMayClick } from '../interactions/pressHold';
 import type { RadialTimelineView } from '../TimeLineView';
 import { characterLaneNameBeside } from '../../renderer/components/CharacterLanes';
 
@@ -102,6 +103,11 @@ export function setupAllScenesDelegatedHover(view: RadialTimelineView, container
         currentGroup = null;
         updateLaneNameBeside(svg, null);
     };
+    clearHoverOnDrag(view.renderScope, svg, () => {
+        if (!currentGroup) return;
+        svg.classList.remove('scene-hover');
+        clearSelection();
+    });
 
     // Custom event name isn't part of HTMLElementEventMap, so register directly.
     // SAFE: listener removed via view.renderScope.register() (Component lifecycle cleanup).
@@ -127,6 +133,10 @@ export function setupAllScenesDelegatedHover(view: RadialTimelineView, container
         // A finger or pen has no hover to go stale: each tap shows what it lands on.
         if (isTouch(e) || isPen(e)) suspendHoverUntilPointerMove = false;
         if (suspendHoverUntilPointerMove) return;
+        if (currentGroup && pressMayClick(svg, e) && sceneGroupFor(svg, e.target as Element) === currentGroup) {
+            hoverLeave.cancel();
+            return;
+        }
 
         if (isDragInteractionActive() || isSubplotDragActive()) {
             if (currentGroup) {
@@ -163,6 +173,8 @@ export function setupAllScenesDelegatedHover(view: RadialTimelineView, container
     view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointerout', (e: PointerEvent) => {
         // A lifted finger leaves the tapped synopsis up, to be read.
         if (suspendHoverUntilPointerMove || leavesSynopsisUp(svg, e)) return;
+        const toEl = e.relatedTarget as Element | null;
+        if (currentGroup && toEl && pressMayClick(svg, e) && sceneGroupFor(svg, toEl) === currentGroup) return;
 
         if (isDragInteractionActive() || isSubplotDragActive()) {
             if (currentGroup) {
@@ -176,7 +188,6 @@ export function setupAllScenesDelegatedHover(view: RadialTimelineView, container
         const svgMode = svg.getAttribute('data-mode');
         if (svgMode === 'gossamer') return;
         
-        const toEl = e.relatedTarget as Element | null;
         // Straight onto another scene: its pointerover swaps the two, so the
         // wheel isn't lit and muted again for every scene the pointer crosses.
         // Another open timeline's scene has its own handler, so leave this one.
@@ -189,6 +200,7 @@ export function setupAllScenesDelegatedHover(view: RadialTimelineView, container
             suspendHoverUntilPointerMove = false;
             return;
         }
+        if (pressMayClick(svg, e)) return;
 
         if (isDragInteractionActive() || isSubplotDragActive()) {
             if (currentGroup) {
@@ -205,12 +217,14 @@ export function setupAllScenesDelegatedHover(view: RadialTimelineView, container
         });
     });
     
-    // Cleanup on pointerout
-    view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointerout', () => {
-        if (rafId !== null) {
-            window.cancelAnimationFrame(rafId);
-            rafId = null;
-        }
+    const cancelMove = () => {
+        if (rafId !== null) window.cancelAnimationFrame(rafId);
+        rafId = null;
+    };
+    view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointerout', cancelMove);
+    // A hover queued before a press must not move the wheel under a click.
+    view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointerdown', (e: PointerEvent) => {
+        if (!isTouch(e)) cancelMove();
     });
 }
 

@@ -333,7 +333,17 @@ export class ManuscriptOptionsModal extends Modal {
     private outlinePreset: OutlinePreset = 'beat-sheet';
     private outputFormat: ExportFormat = 'markdown';
     // On tablets a saved desktop profile must not turn an export into a vault edit.
-    private updateWordCounts: boolean = hasDesktopFeatures();
+    private updateWordCounts = true;
+    private tabletWordCounts = false;
+
+    private get exportWordCounts(): boolean {
+        return this.desktop ? this.updateWordCounts : this.tabletWordCounts;
+    }
+
+    private set exportWordCounts(value: boolean) {
+        if (this.desktop) this.updateWordCounts = value;
+        else this.tabletWordCounts = value;
+    }
     private includeMatter: boolean = true;
     private saveMarkdownArtifact: boolean = true;
     private lineBreaksAsParagraphs: boolean = false;
@@ -1587,9 +1597,9 @@ export class ManuscriptOptionsModal extends Modal {
         const wordCountLabel = wordCountRow.createSpan({ cls: 'ert-manuscript-toggle-label' });
         this.appendInlineCodeText(wordCountLabel, t('manuscriptModal.wordCountToggle'));
         this.updateWordCountsToggle = new ToggleComponent(wordCountRow)
-            .setValue(this.updateWordCounts)
+            .setValue(this.exportWordCounts)
             .onChange((value) => {
-                this.updateWordCounts = value;
+                this.exportWordCounts = value;
                 this.updateTemplateActionButtonState();
             });
 
@@ -2356,7 +2366,8 @@ export class ManuscriptOptionsModal extends Modal {
         this.sceneIdToggle?.setValue(this.includeSceneId);
         this.order = template.order;
         this.subplot = template.subplot || 'All Subplots';
-        this.updateWordCounts = this.desktop && !!template.updateWordCounts;
+        this.updateWordCounts = !!template.updateWordCounts;
+        this.tabletWordCounts = false;
         this.includeSynopsisUserChoice = !!template.includeSynopsis;
         this.includeMatterUserChoice = !!template.includeMatter;
         this.includeMatter = this.includeMatterUserChoice;
@@ -2379,7 +2390,7 @@ export class ManuscriptOptionsModal extends Modal {
         this.manuscriptPresetDropdown?.setValue(this.manuscriptPreset);
         this.outlinePresetDropdown?.setValue(this.outlinePreset);
         this.synopsisToggle?.setValue(this.includeSynopsisUserChoice);
-        this.updateWordCountsToggle?.setValue(this.updateWordCounts);
+        this.updateWordCountsToggle?.setValue(this.exportWordCounts);
         this.syncExportTypePills();
 
         const requestedOpenScenes = this.subplot === OPEN_SCENES_FILTER;
@@ -2689,7 +2700,7 @@ export class ManuscriptOptionsModal extends Modal {
             this.exportType = 'manuscript';
             this.includeMatter = false;
             this.includeMatterUserChoice = false;
-            this.updateWordCounts = false;
+            this.exportWordCounts = false;
             this.includeSceneId = false;
             if (this.tocMode !== 'document') this.tocMode = 'none';
             this.order = 'narrative';
@@ -4258,7 +4269,7 @@ export class ManuscriptOptionsModal extends Modal {
             manuscriptPreset: this.exportType === 'manuscript' ? this.manuscriptPreset : undefined,
             outlinePreset: this.outlinePreset,
             outputFormat: mode.isOutline ? 'markdown' : this.outputFormat,
-            updateWordCounts: mode.showWordCount ? this.updateWordCounts : false,
+            updateWordCounts: mode.showWordCount ? this.exportWordCounts : false,
             includeSynopsis,
             includeMatter,
             saveMarkdownArtifact: mode.showSavePrecompile ? this.saveMarkdownArtifact : false,

@@ -77,3 +77,16 @@ describe('export preset persistence', () => {
         expect(modal.lastUsedPresetId).toBeNull();
     });
 });
+
+it('keeps a tablet export choice independent from the synced desktop preference', () => {
+    const modal = Object.assign(Object.create(ManuscriptOptionsModal.prototype), {
+        desktop: false, updateWordCounts: true, tabletWordCounts: false
+    });
+    expect(modal.exportWordCounts).toBe(false);
+    modal.exportWordCounts = true;
+    expect(modal.exportWordCounts).toBe(true);
+    modal.exportWordCounts = false;
+    expect(modal.updateWordCounts).toBe(true);
+    modal.desktop = true;
+    expect(modal.exportWordCounts).toBe(true);
+});

@@ -292,8 +292,8 @@ export const BEAT_IN_BOOK_LABEL_MAX_CHARS = 28;
 // =============================================================================
 // --- Number Squares ---
 
-/** Compact width measurement for number badges. Keep the existing footprint on crowded rings. */
-export const NUMBER_SQUARE_FONT_SIZE_PX = 13;
+/** Base size of .rt-number-text before the fitted ring scale. */
+export const NUMBER_SQUARE_FONT_SIZE_PX = 16;
 
 /** Base height of number squares (px) */
 export const NUMBER_SQUARE_HEIGHT_PX = 18;
@@ -302,7 +302,7 @@ export const NUMBER_SQUARE_HEIGHT_PX = 18;
 export const NUMBER_SQUARE_PADDING_PX = 7;
 
 /** Letter spacing for number square text (em) */
-export const NUMBER_SQUARE_LETTER_SPACING_EM = 0.03;
+export const NUMBER_SQUARE_LETTER_SPACING_EM = 0;
 
 // --- Beat Labels ---
 

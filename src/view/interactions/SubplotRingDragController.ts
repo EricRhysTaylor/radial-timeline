@@ -124,6 +124,11 @@ export class SubplotRingDragController {
     // In Narrative and Chronologue one controller follows the pointer for
     // both gestures. The outer copy supplies order/time, the pressed copy
     // identifies the membership. Progress owns its presses directly.
+    hasDestinations(): boolean {
+        return Array.from(this.svg.querySelectorAll('.rt-subplot-ring-label-text[data-ring]'))
+            .some(label => this.membershipOf(this.ringOf(label)) !== null);
+    }
+
     attach(route?: (event: PointerEvent, group: SVGGElement) => void): void {
         const labelled = Array.from(this.svg.querySelectorAll('.rt-subplot-ring-label-text[data-ring]'))
             .filter(label => this.membershipOf(this.ringOf(label)) !== null);
@@ -175,7 +180,7 @@ export class SubplotRingDragController {
     preview(evt: PointerEvent): boolean {
         if (!this.sourceGroup) return false;
         this.lastPointer = { x: evt.clientX, y: evt.clientY };
-        this.shiftHeld = evt.shiftKey;
+        this.shiftHeld = this.options.mode !== 'chronologue' && evt.shiftKey;
         this.target = this.findTarget(evt);
         this.svg.classList.toggle('rt-dragging-subplot', !!this.target);
         this.sourceGroup.classList.toggle('ert-subplot-source', !!this.target);
@@ -192,7 +197,7 @@ export class SubplotRingDragController {
 
     drop(shift: boolean): Promise<void> {
         lastSubplotDragTime = Date.now();
-        return this.finishDrop(shift);
+        return this.finishDrop(this.options.mode !== 'chronologue' && shift);
     }
 
     clear(): void {
@@ -211,7 +216,8 @@ export class SubplotRingDragController {
     }
 
     private startDrag(evt: PointerEvent, group: SVGGElement): void {
-        if (evt.button !== 0 || evt.isPrimary === false || this.confirming || this.sourceGroup) return;
+        if (evt.button !== 0 || evt.isPrimary === false || this.confirming) return;
+        if (this.endPress) this.reset();
         const encodedPath = group.getAttribute('data-path');
         const ring = this.ringOf(group);
         const subplot = this.membershipOf(ring);
@@ -238,6 +244,7 @@ export class SubplotRingDragController {
             pointermove: (e) => { if (e.pointerId === evt.pointerId) this.onPointerMove(e); },
             pointerup: (e) => { if (e.pointerId === evt.pointerId) void this.onPointerUp(e); },
             pointercancel: (e) => { if (e.pointerId === evt.pointerId && !this.confirming) this.reset(); },
+            blur: () => this.clear(),
             keydown: (e) => this.onKey(e),
             keyup: (e) => this.onKey(e),
         });
@@ -301,10 +308,14 @@ export class SubplotRingDragController {
             this.reset();
             return;
         }
-        if (evt.key === 'Shift') {
-            this.shiftHeld = evt.type === 'keydown';
-            if (this.dragging) this.updateFeedback();
-        }
+        if (evt.key === 'Shift') this.updateShift(evt.type === 'keydown');
+    }
+
+    /** A stationary pointer won't produce a move when the modifier changes. */
+    updateShift(held: boolean): void {
+        if (this.confirming || !this.sourceGroup || !this.target || this.shiftHeld === held) return;
+        this.shiftHeld = held;
+        this.updateFeedback();
     }
 
     /** Another subplot ring under the pointer: a scene on it or one of its empty cells. */
@@ -381,7 +392,7 @@ export class SubplotRingDragController {
         if (this.shiftHeld) return t('ui.subplotRingDragController.detailReleaseToMove', { subplots });
         // Already in the destination: there is nothing to add.
         if (!planSubplotMembership(before, { kind: 'add', to: change.to })) return t('ui.subplotRingDragController.detailSubplots', { subplots });
-        return this.byTouch
+        return this.byTouch || this.options.mode === 'chronologue'
             ? t('ui.subplotRingDragController.detailLetGo')
             : t('ui.subplotRingDragController.detailHoldToAdd', { subplots });
     }

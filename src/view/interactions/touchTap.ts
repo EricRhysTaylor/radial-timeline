@@ -119,6 +119,10 @@ export function clearOnTapAway(
     scope: Component, svg: SVGSVGElement, isScene: (target: Element) => boolean, clear: () => void
 ): void {
     notePointers(scope, svg.ownerDocument);
+    // A stationary Pencil hold can end in a menu without a move or click.
+    scope.registerDomEvent(svg as unknown as HTMLElement, 'pointerdown', (event: PointerEvent) => {
+        if (isPen(event) && penTapsLikeFinger && event.target && isScene(event.target as Element)) raisedByFinger.add(svg);
+    });
     scope.registerDomEvent(svg as unknown as HTMLElement, 'pointerover', (event: PointerEvent) => {
         const target = event.target as Element | null;
         if (isTouch(event) && target?.closest && isScene(target)) raisedByFinger.add(svg);

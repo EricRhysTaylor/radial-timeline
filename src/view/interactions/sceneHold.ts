@@ -88,6 +88,7 @@ export function followSceneHolds(scope: SceneHoldScope, svg: SVGSVGElement): voi
                     endHold();
                     open?.();
                 },
+                blur: endHold,
                 pointercancel: (e) => { if (mine(e)) endHold(); },
             }),
         };

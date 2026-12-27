@@ -90,3 +90,25 @@ it('keeps a tablet export choice independent from the synced desktop preference'
     modal.desktop = true;
     expect(modal.exportWordCounts).toBe(true);
 });
+
+it.each(['pdf', 'docx'])('protects a desktop-only %s default before any previous use', async outputFormat => {
+    const prefs = { bookId: 'b', defaultExportProfileId: 'work', lastUsedExportProfileSnapshot: undefined };
+    const modal = Object.assign(Object.create(ManuscriptOptionsModal.prototype), {
+        desktop: false, getActiveBookPublishingPreferences: () => prefs,
+        findTemplateById: (id?: string) => id === 'work' ? { outputFormat, exportType: 'manuscript' } : undefined,
+    });
+    expect(modal.bookLastUsedBelongsToComputer()).toBe(true);
+    await modal.persistCurrentSnapshot();
+    expect(prefs.lastUsedExportProfileSnapshot).toBeUndefined();
+    Object.assign(prefs, { lastUsedExportProfileSnapshot: { outputFormat: 'markdown' } });
+    expect(modal.bookLastUsedBelongsToComputer()).toBe(false);
+});
+
+it('new tablet presets do not enable desktop writes, updating a preset preserves its choice', () => {
+    const modal = Object.assign(Object.create(ManuscriptOptionsModal.prototype), {
+        desktop: false, updateWordCounts: true, tabletWordCounts: true,
+        resolveLayoutIdForProfile: () => '', getUiMode: () => ({ showWordCount: true })
+    });
+    expect(modal.createTemplateSnapshot('new').updateWordCounts).toBe(false);
+    expect(modal.createTemplateSnapshot('old', 'id').updateWordCounts).toBe(true);
+});

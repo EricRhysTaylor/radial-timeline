@@ -189,6 +189,14 @@ describe('touch tap: read first, open second', () => {
             return { svg, a, b, blank, clear, send, tap };
         };
 
+        it('clears a stationary pen hold after the menu consumes its click', () => {
+            const { a, blank, clear, send } = penTimeline();
+            send('pointerdown', a, 30000, 1);
+            send('pointerup', a, 31000);
+            send('pointerdown', blank, 33000, 1);
+            expect(clear).toHaveBeenCalledTimes(1);
+        });
+
         it('that does not hover reads first and opens second, and its synopsis stays up when it lifts', () => {
             const { a, b, tap } = penTimeline();
             expect(tap(a, 20000)).toEqual({ stays: true, first: true });

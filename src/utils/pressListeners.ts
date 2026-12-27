@@ -10,7 +10,7 @@
  * its elements with it), and stops listening when the press ends.
  */
 
-type PressEventMap = Pick<WindowEventMap, 'pointermove' | 'pointerup' | 'pointercancel' | 'keydown' | 'keyup'>;
+type PressEventMap = Pick<WindowEventMap, 'pointermove' | 'pointerup' | 'pointercancel' | 'blur' | 'keydown' | 'keyup'>;
 
 export type PressHandlers = { [K in keyof PressEventMap]?: (evt: PressEventMap[K]) => void };
 

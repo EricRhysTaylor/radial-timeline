@@ -214,7 +214,6 @@ export class OuterRingDragController {
     private originStartAngle?: number;
     private originOuterR?: number;
     private sourcePath: string | null = null;
-    private sourceScenePathEl: SVGPathElement | null = null;
     /** Stops the current press's listeners on its own window (see listenOnOwnerWindow). */
     private endPress: (() => void) | null = null;
     private readonly overlays: DragOverlays;
@@ -712,10 +711,6 @@ export class OuterRingDragController {
         this.sourcePath = null;
         this.sourceItemType = 'Scene';
         this.originModalColor = undefined;
-        if (this.sourceScenePathEl) {
-            this.sourceScenePathEl.style.removeProperty('fill');
-        }
-        this.sourceScenePathEl = null;
         if (this.sourceSceneGroup) {
             this.sourceSceneGroup.classList.remove('rt-drag-source');
             this.sourceSceneGroup.style.removeProperty('--rt-drag-stroke-color');
@@ -746,14 +741,8 @@ export class OuterRingDragController {
         this.sourceSceneGroup.classList.add('rt-drag-source');
         if (this.originColor) {
             this.sourceSceneGroup.style.setProperty('--rt-drag-stroke-color', this.originColor);
-            if (this.sourceScenePathEl) {
-                this.sourceScenePathEl.style.setProperty('fill', this.originColor);
-            }
         } else {
             this.sourceSceneGroup.style.removeProperty('--rt-drag-stroke-color');
-            if (this.sourceScenePathEl) {
-                this.sourceScenePathEl.style.removeProperty('fill');
-            }
         }
         this.hideDragIndicator(); // Hide tangent arrows during drag
         this.log('beginDrag', { sceneId: this.sourceSceneId, itemType: this.sourceItemType });
@@ -1190,8 +1179,12 @@ export class OuterRingDragController {
             if (this.subplots) {
                 if (this.subplots.preview(evt)) {
                     this.clearHighlight();
+                    this.confirming = true;
                     try { await this.subplots.drop(evt.shiftKey); }
-                    finally { this.resetState(); }
+                    finally {
+                        this.confirming = false;
+                        this.resetState();
+                    }
                     return;
                 }
                 this.setHighlight(this.findDropTarget(evt));
@@ -1217,6 +1210,7 @@ export class OuterRingDragController {
     }
 
     private onKey(evt: KeyboardEvent): void {
+        if (evt.key === 'Shift') this.subplots?.updateShift(true);
         // Escape cancels the drag; nothing changes.
         if (evt.key === 'Escape' && this.sourceSceneGroup && !this.confirming) this.resetState();
     }
@@ -1254,8 +1248,9 @@ export class OuterRingDragController {
     }
 
     private startDrag(evt: PointerEvent, group: SVGGElement, source = group): void {
-        if (evt.isPrimary === false || this.endPress) return;
-        if (evt.button !== 0 || this.confirming) return;
+        if (evt.isPrimary === false || evt.button !== 0 || this.confirming) return;
+        // A primary press supersedes a lost release, never a pending confirmation.
+        if (this.endPress) this.resetState();
         
         const sceneId = this.getSceneIdFromSceneGroup(group);
         if (!sceneId) return;
@@ -1276,7 +1271,6 @@ export class OuterRingDragController {
         
         this.sourceSceneId = sceneId;
         this.sourceSceneGroup = group;
-        this.sourceScenePathEl = group.querySelector<SVGPathElement>('.rt-scene-path');
         this.sourceItemType = (group.getAttribute('data-item-type') as 'Scene' | 'Beat') || 'Scene';
         this.sourcePath = filePath;
         if (this.sourceItemType === 'Scene') this.subplots?.prepare(source, filePath, evt);
@@ -1305,7 +1299,9 @@ export class OuterRingDragController {
             pointermove: (e) => { if (e.pointerId === evt.pointerId) this.onPointerMove(e); },
             pointerup: (e) => { if (e.pointerId === evt.pointerId) void this.onPointerUp(e); },
             pointercancel: (e) => { if (e.pointerId === evt.pointerId) this.onPointerCancel(); },
+            blur: () => this.onPointerCancel(),
             keydown: (e) => this.onKey(e),
+            keyup: (e) => { if (e.key === 'Shift') this.subplots?.updateShift(false); },
         });
 
         this.log('pointerdown', { sceneId, path: filePath });

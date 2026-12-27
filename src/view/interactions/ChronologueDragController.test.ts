@@ -305,67 +305,28 @@ describe('a Chronologue timeline in a popout window follows each press there', (
         expect(pending.writes).not.toHaveBeenCalled();
     });
 
-    /** Drag from the outer ring (4) with the timeline answering what is under the pointer. */
-    function dragOver(subplotDrag = true) {
-        const cell = (kind: string, ring: number | null) => ({
-            closest: (selector: string) => (ring !== null && selector.includes(`.${kind}[data-ring]`) ? { getAttribute: () => String(ring) } : null),
-        });
-        const under = { now: null as ReturnType<typeof cell> | null };
-        const outline = { show: vi.fn(), clear: vi.fn() };
-        const label = { show: vi.fn(), hide: vi.fn() };
-        const drag = press((_scenes, controller) => Object.assign(controller, {
-            outerRing: 4, outline, label,
-            svg: Object.assign(element(), {
-                ownerDocument: { elementFromPoint: () => under.now },
-                contains: () => true,
-                querySelector: () => (subplotDrag ? {} : null),
-            }),
-        }));
-        vi.spyOn(drag, 'findDropTarget').mockReturnValue(null);
-        const moveOver = (kind: string, ring: number | null) => {
-            under.now = cell(kind, ring);
-            [outline.show, outline.clear, label.show, label.hide].forEach(fn => fn.mockClear());
-            popout.dispatchEvent(pointer('pointermove', 30, 40));
-        };
-        return { drag, outline, label, moveOver };
-    }
-
-    it.each(['rt-scene-group', 'rt-void-cell'])('over an inner ring (%s) it says where to drop and outlines the outer ring', kind => {
-        const { outline, label, moveOver } = dragOver();
-        moveOver(kind, 2);
-        expect(outline.show).toHaveBeenCalledWith(4, expect.any(String));
-        expect(label.show).toHaveBeenCalledWith(
-            'Drop on the outer ring to change its date',
-            'To change its subplot, drag it from its subplot ring',
-            { x: 30, y: 40 },
-        );
-    });
-
-    it.each([['back on the outer ring', 'rt-scene-group', 4], ['off the rings', 'rt-scene-group', null]])('takes the sign away %s', (_label, kind, ring) => {
-        const { outline, label, moveOver } = dragOver();
-        moveOver('rt-scene-group', 2);
-        moveOver(kind, ring);
-        expect(label.show).not.toHaveBeenCalled();
-        expect(label.hide).toHaveBeenCalled();
-        expect(outline.clear).toHaveBeenCalled();
-    });
-
-    it('leaves out the subplot line where scenes can’t be dragged between subplot rings', () => {
-        const { label, moveOver } = dragOver(false);
-        moveOver('rt-scene-group', 2);
-        expect(label.show).toHaveBeenCalledWith('Drop on the outer ring to change its date', '', { x: 30, y: 40 });
-    });
-
-    it('letting go over an inner ring clears the sign and changes nothing', async () => {
-        const { drag, outline, label, moveOver } = dragOver();
-        moveOver('rt-scene-group', 2);
-        popout.dispatchEvent(pointer('pointerup', 30, 40));
-        await vi.runAllTimersAsync();
-        expect(label.hide).toHaveBeenCalled();
-        expect(outline.clear).toHaveBeenCalled();
+    it('abandons a missing release on blur and clears the timer', () => {
+        const drag = press();
+        popout.dispatchEvent(new Event('blur'));
+        vi.advanceTimersByTime(750);
         expect(drag.sourcePath).toBeNull();
         expect(pending.resolvers).toHaveLength(0);
-        expect(pending.writes).not.toHaveBeenCalled();
+    });
+
+    it('locks the source until a routed subplot confirmation finishes', async () => {
+        let finish!: () => void;
+        const waiting = new Promise<void>(resolve => { finish = resolve; });
+        const subplots = { prepare: vi.fn(), preview: () => true, drop: vi.fn(() => waiting), clear: vi.fn() };
+        const drag = press((_items, c) => Object.assign(c, { subplots }));
+        popout.dispatchEvent(pointer('pointermove', 32));
+        popout.dispatchEvent(pointer('pointerup', 32));
+        expect(drag.committing).toBe(true);
+        drag.startDrag(pointer('pointerdown'), drag.sourceGroup!);
+        expect(subplots.prepare).toHaveBeenCalledTimes(1);
+        finish();
+        await vi.runAllTimersAsync();
+        expect(drag.committing).toBe(false);
+        expect(drag.sourcePath).toBeNull();
     });
 
     it.each([['moving', 'move'], ['holding', 'hold']])('refuses a scene on a world with no link to Earth as the drag starts, by %s', (_label, how) => {

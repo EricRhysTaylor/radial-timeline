@@ -333,7 +333,7 @@ export class ManuscriptOptionsModal extends Modal {
     private outlinePreset: OutlinePreset = 'beat-sheet';
     private outputFormat: ExportFormat = 'markdown';
     // On tablets a saved desktop profile must not turn an export into a vault edit.
-    private updateWordCounts = true;
+    private updateWordCounts = hasDesktopFeatures();
     private tabletWordCounts = false;
 
     private get exportWordCounts(): boolean {
@@ -1983,6 +1983,8 @@ export class ManuscriptOptionsModal extends Modal {
         const preferences = this.getActiveBookPublishingPreferences();
         if (!preferences) return this.lastUsedBelongsToComputer();
         const lastUsed = [preferences.lastUsedExportProfileSnapshot, this.findTemplateById(preferences.lastUsedExportProfileId)];
+        // Without prior use, a tablet snapshot would outrank the book's desktop default.
+        if (!lastUsed.some(Boolean)) lastUsed.push(this.findTemplateById(preferences.defaultExportProfileId));
         return lastUsed.some(profile => !!profile && !this.isOffered(profile));
     }
 
@@ -2122,7 +2124,8 @@ export class ManuscriptOptionsModal extends Modal {
             includeSceneIdInHeading: this.includeSceneId,
             includeMatter: mode.showIncludeMatter ? this.includeMatterUserChoice : false,
             includeSynopsis: mode.isOutline ? this.includeSynopsisUserChoice : false,
-            updateWordCounts: mode.showWordCount ? this.updateWordCounts : false,
+            // Preserve existing desktop presets. New tablet presets never silently opt in.
+            updateWordCounts: mode.showWordCount && (this.desktop || !!existingId) && this.updateWordCounts,
             saveMarkdownArtifact: mode.showSavePrecompile ? this.saveMarkdownArtifact : false,
             lineBreaksAsParagraphs: mode.showLineBreaksAsParagraphs ? this.lineBreaksAsParagraphs : false,
             cleanup: mode.isManuscript
@@ -2274,6 +2277,7 @@ export class ManuscriptOptionsModal extends Modal {
         await this.persistTemplateList(current);
         this.selectedExportProfileId = template.id;
         this.selectedExportProfile = template;
+        if (!this.desktop && !existingId) this.updateWordCounts = false;
         await this.rememberLastUsedTemplate(template.id);
         this.refreshTemplateDropdown();
         this.updateExportProfileSummary();

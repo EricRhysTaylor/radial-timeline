@@ -19,8 +19,8 @@ You can open your Radial Timeline vault on an iPad. Read your timeline, move sce
 ## Using Your Fingers
 
 - Tap a scene to see its synopsis. Tap it again to open the scene.
-- To move a scene, drag it along the outer ring in Narrative.
-- To change a scene's subplot, drag it from its subplot ring to another ring. Then choose **Move** or **Add**.
+- Start on any copy of a scene. Drop on **All Scenes** to change book order in Narrative or scene time in Chronologue.
+- Drop on a subplot ring to **Move** or **Add**. From All Scenes, if the scene has several subplots, Add keeps them all. You can choose one to replace instead. In Progress, the outer ring is a plot too, usually Main Plot.
 - To reorder a list in Settings, press and hold the dotted grip until the row lifts. Then drag it.
 
 ## Setting Up

@@ -48,9 +48,7 @@ import type { FrontmatterUpdate } from '../../timelineRepair/types';
 import { fileStem } from '../../utils/paths';
 import { ELAPSED_ARC_RADIUS } from '../../renderer/layout/LayoutConstants';
 import {
-    DragLabel,
     DragOverlays,
-    RingOutline,
     getOuterRingIndex,
     resolvePublishStageColorFromGroup,
     resolveSubplotColorFromGroup
@@ -93,8 +91,6 @@ interface DropTarget {
 
 export class ChronologueDragController {
     private readonly overlays: DragOverlays;
-    private readonly outline: RingOutline;
-    private readonly label: DragLabel;
     private outerRing = 0;
 
     private dragging = false;
@@ -129,18 +125,18 @@ export class ChronologueDragController {
     ) {
         // The Shift elapsed-time lane: clear of the month and date labels.
         this.overlays = new DragOverlays(svg, ELAPSED_ARC_RADIUS);
-        this.outline = new RingOutline(svg);
-        this.label = new DragLabel(svg);
     }
 
     private subplots?: SubplotRingDragController;
+    private canChangePlots = false;
 
     attach(subplots?: SubplotRingDragController): void {
         this.outerRing = getOuterRingIndex(this.svg);
         const sources = Array.from(
             this.svg.querySelectorAll<SVGGElement>('.rt-scene-group[data-item-type="Scene"]')
         ).filter(group => this.isOnOuterRing(group));
-        if (!sources.length || (sources.length < 2 && !subplots)) return;
+        this.canChangePlots = subplots?.hasDestinations() ?? false;
+        if (!sources.length || (sources.length < 2 && !this.canChangePlots)) return;
 
         this.subplots = subplots;
         subplots?.connect(sources, (event, all, source) => this.startDrag(event, all, source));
@@ -157,7 +153,6 @@ export class ChronologueDragController {
             this.holdTimer = null;
             this.stopPressListeners();
             this.subplots?.clear();
-            this.label.hide();
         });
 
         sources.forEach(group => {
@@ -194,8 +189,9 @@ export class ChronologueDragController {
     // ── gesture ────────────────────────────────────────────────────────────
 
     private startDrag(evt: PointerEvent, group: SVGGElement, source = group): void {
-        if (evt.isPrimary === false || this.endPress) return;
-        if (evt.button !== 0 || this.subModeActive() || this.committing) return;
+        if (evt.isPrimary === false || evt.button !== 0 || this.committing) return;
+        if (this.endPress) this.reset();
+        if (this.subModeActive()) return;
 
         const encodedPath = group.getAttribute('data-path');
         const path = encodedPath ? decodeURIComponent(encodedPath) : null;
@@ -226,6 +222,7 @@ export class ChronologueDragController {
             pointermove: (e) => { if (e.pointerId === evt.pointerId) this.onPointerMove(e); },
             pointerup: (e) => { if (e.pointerId === evt.pointerId) void this.onPointerUp(e); },
             pointercancel: (e) => { if (e.pointerId === evt.pointerId && !this.committing) this.reset(); },
+            blur: () => { if (!this.committing) this.reset(); },
             keydown: (e) => { if (e.key === 'Escape' && !this.committing) this.reset(); },
         });
     }
@@ -240,7 +237,7 @@ export class ChronologueDragController {
         // Refused as the drag starts, not on release. The press stays followed so its release opens no note.
         // With subplot destinations an unresolved date only blocks a date
         // drop. commitDrop checks it before offering any time change.
-        if (!this.subplots && this.sourcePath && this.refuseUnplaced(this.sourcePath)) {
+        if (!this.canChangePlots && this.sourcePath && this.refuseUnplaced(this.sourcePath)) {
             this.refusedPress = true;
             this.overlays.hideIndicator();
             return;
@@ -276,11 +273,7 @@ export class ChronologueDragController {
         if (isHoldingStill()) return;
         const membership = this.subplots?.preview(evt);
         this.setHighlight(membership ? null : this.findDropTarget(evt));
-        if (this.subplots) {
-            if (this.currentTarget) this.subplots.showPlacement(evt);
-            return;
-        }
-        this.showWhereToDrop(this.isOverInnerRing(evt) ? { x: evt.clientX, y: evt.clientY } : null);
+        if (this.currentTarget) this.subplots?.showPlacement(evt);
     }
 
     private async onPointerUp(evt: PointerEvent): Promise<void> {
@@ -290,7 +283,6 @@ export class ChronologueDragController {
             return;
         }
         if (this.subplots && !this.dragging) this.beginDrag();
-
 
         if (this.holdTimer !== null) {
             window.clearTimeout(this.holdTimer);
@@ -317,8 +309,12 @@ export class ChronologueDragController {
         if (this.subplots) {
             if (this.subplots.preview(evt)) {
                 this.setHighlight(null);
-                try { await this.subplots.drop(evt.shiftKey); }
-                finally { this.reset(); }
+                this.committing = true;
+                try { await this.subplots.drop(false); }
+                finally {
+                    this.committing = false;
+                    this.reset();
+                }
                 return;
             }
             this.setHighlight(this.findDropTarget(evt));
@@ -354,32 +350,6 @@ export class ChronologueDragController {
         const startAngle = this.groupStartAngle(group);
         if (!Number.isFinite(startAngle)) return null;
         return { group, path, startAngle };
-    }
-
-    /** Over a scene or an empty cell of a ring that takes no drop from the outer ring. */
-    private isOverInnerRing(evt: PointerEvent): boolean {
-        const cell = this.svg.ownerDocument.elementFromPoint(evt.clientX, evt.clientY)?.closest('.rt-scene-group[data-ring], .rt-void-cell[data-ring]');
-        return !!cell && this.svg.contains(cell) && Number(cell.getAttribute('data-ring')) !== this.outerRing;
-    }
-
-    /**
-     * An inner ring takes no drop from this drag. While the pointer is over one,
-     * the outer ring is outlined and a label says what each ring is for. The
-     * subplot line shows only where scenes can be dragged between subplot rings.
-     */
-    private showWhereToDrop(pointer: { x: number; y: number } | null): void {
-        if (!pointer) {
-            this.outline.clear();
-            this.label.hide();
-            return;
-        }
-        this.outline.show(this.outerRing, this.accentColor);
-        const movesSubplots = this.svg.querySelector('.rt-scene-group[data-subplot-draggable="true"]') !== null;
-        this.label.show(
-            t('ui.chronologueDragController.dropOnOuterRing'),
-            movesSubplots ? t('ui.chronologueDragController.dragFromSubplotRing') : '',
-            pointer
-        );
     }
 
     private setHighlight(target: DropTarget | null): void {
@@ -710,7 +680,6 @@ export class ChronologueDragController {
 
         this.svg.classList.remove('rt-dragging-outer');
         this.overlays.clear();
-        this.showWhereToDrop(null);
     }
 }
 

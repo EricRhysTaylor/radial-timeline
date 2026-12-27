@@ -682,6 +682,39 @@ describe('a timeline in a popout window follows each press there', () => {
         return { svg, groups, internals };
     }
 
+    it('replaces a stale press with the new primary scene and ignores a second finger', () => {
+        const { groups, internals } = pressOuter();
+        vi.advanceTimersByTime(700);
+        const next = groups.get(`${OUTER}:12 Scene`)!;
+        internals.startDrag(pointer('pointerdown', 0, 0, { isPrimary: false }), next);
+        expect(internals.sourceSceneGroup).not.toBe(next);
+        internals.startDrag(pointer('pointerdown', 0, 0, { isPrimary: true }), next);
+        expect(internals.sourceSceneGroup).toBe(next);
+        expect(internals.dragging).toBe(false);
+        timelineWindow.dispatchEvent(new Event('blur'));
+        vi.advanceTimersByTime(700);
+        expect(internals.sourceSceneGroup).toBeNull();
+        expect(isDragInteractionActive()).toBe(false);
+    });
+
+    it('forwards stationary Shift changes and locks the routed source while choosing', async () => {
+        const { groups, internals } = pressOuter();
+        let finish!: () => void;
+        const waiting = new Promise<void>(resolve => { finish = resolve; });
+        const subplots = { preview: () => true, prepare: vi.fn(), updateShift: vi.fn(), drop: vi.fn(() => waiting), clear: vi.fn() };
+        Object.assign(internals, { subplots });
+        timelineWindow.dispatchEvent(pointer('pointermove', 32));
+        for (const type of ['keydown', 'keyup']) timelineWindow.dispatchEvent(pointer(type, 32, 0, { key: 'Shift' }));
+        expect(subplots.updateShift.mock.calls).toEqual([[true], [false]]);
+        timelineWindow.dispatchEvent(pointer('pointerup', 32));
+        internals.startDrag(pointer('pointerdown'), groups.get(`${OUTER}:12 Scene`)!);
+        expect(subplots.prepare).not.toHaveBeenCalled();
+        expect(subplots.drop).toHaveBeenCalledTimes(1);
+        finish();
+        await vi.runAllTimersAsync();
+        expect(internals.sourceSceneGroup).toBeNull();
+    });
+
     it('a plain click on a scene ends in that window and never leaves the timeline in drag mode', () => {
         const { svg, internals } = pressOuter();
         expect(isDragInteractionActive()).toBe(true);

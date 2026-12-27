@@ -19,6 +19,8 @@ const portable = [
     'synopsisGenerationMaxWords', 'synopsisGenerationMaxLines', 'enablePlanetaryTime', 'planetaryProfiles',
     'activePlanetaryProfileId', 'frontmatterMappings', 'enableCustomMetadataMapping', 'enableAdvancedYamlEditor',
     'sceneAdvancedPropertiesEnabled', 'sceneYamlTemplates', 'bookDesignerTemplates', 'exportProfiles',
+    'sceneTimeZoneTemplateVersion', 'manuscriptExportTemplates', 'lastUsedManuscriptExportTemplateId',
+    'lastUsedPandocLayoutByPreset', 'targetCompletionDate',
     'savedManuscriptSources', 'bookPublishingPreferences', 'backdropYamlTemplate', 'backdropYamlTemplates',
     'enableBackdropYamlEditor', 'backdropHoverMetadataFields', 'showBackdropRing', 'chronologueBackdropMicroRings',
     'hoverMetadataFields', 'enableBeatYamlEditor', 'beatSystemConfigs', 'beatYamlTemplates', 'savedBeatSystems',
@@ -61,7 +63,7 @@ export function parseRecovery(text: string, requireVersion = false): Data {
     let data: Data;
     try {
         data = JSON.parse(text, (key, value: unknown) => {
-            if (key === '__proto__' || key === 'constructor' || key === 'prototype') invalid();
+            if (key === '__proto__') invalid();
             return value;
         });
     } catch { return invalid(); }

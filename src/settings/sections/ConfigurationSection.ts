@@ -592,7 +592,9 @@ export function renderConfigurationSection(params: {
                         new Notice(t('ui.main.settingsCopyNotSettings'));
                         return;
                     }
-                    const titles = preview.books.slice(0, 4).map(book => String(book.title || book.id || '').slice(0, 65)).join(', ');
+                    const names = preview.books.slice(0, 4).map(book => String(book.title || book.id || '').slice(0, 65));
+                    if (preview.books.length > 4) names.push(t('ui.configurationSection.restoreMoreBooks', { count: preview.books.length - 4 }));
+                    const titles = names.length ? ' — ' + names.join(', ') : '';
                     const confirmed = await confirmWithErtModal(app, {
                         title: t('ui.configurationSection.restoreSettingsConfirmTitle', { copy: label }),
                         message: t('ui.configurationSection.restoreSettingsConfirmBody', { count: preview.books.length, titles }),

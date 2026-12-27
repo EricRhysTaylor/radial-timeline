@@ -261,6 +261,41 @@ describe('copies made before 9.2.0', () => {
 });
 
 describe('the portable recovery copy', () => {
+    it('retains pre-upgrade presets and restores the timezone stamp with its template', async () => {
+        const old = settings('Before', { manuscriptExportTemplates: [{ id: 'test' }],
+            lastUsedManuscriptExportTemplateId: 'test', lastUsedPandocLayoutByPreset: { novel: 'old' },
+            targetCompletionDate: '2027-01-20', sceneYamlTemplates: { base: 'When:' } });
+        const stamped = settings('After', { sceneYamlTemplates: { base: 'When:' }, sceneTimeZoneTemplateVersion: 1 });
+        const path = dailyPath('2026-12-13');
+        const { api } = fakeFiles({ [path]: JSON.stringify(old) });
+        await refreshCurrentSettings(api, old, null);
+        for (const source of [path, CURRENT_SETTINGS]) {
+            expect(restoredSettings(await readSnapshot(api, source), stamped)).toEqual(old);
+        }
+        expect(restoredSettings(stamped, old)).toEqual(stamped);
+    });
+
+    it('deduplicates alternating writers and expires only old replacement copies', async () => {
+        const { api, files } = fakeFiles();
+        const first = settings('Mac'), second = settings('iPad');
+        await refreshCurrentSettings(api, first, null);
+        const expired = SETTINGS_HISTORY + '/settings 2000-01-01 08.00.00 before replace.json';
+        const manual = expired.replace('before replace', 'by hand');
+        files.set(expired, files.get(CURRENT_SETTINGS)!);
+        files.set(manual, files.get(CURRENT_SETTINGS)!);
+        for (let i = 0; i < 4; i++) {
+            for (const next of [second, first]) await refreshCurrentSettings(api, next, JSON.stringify(next));
+        }
+        expect(files.has(expired)).toBe(false);
+        expect(files.has(manual)).toBe(true);
+        const history = (await listSnapshots(api)).filter(s => s.kind === 'before-replace');
+        expect(history).toHaveLength(2);
+        expect(await Promise.all(history.map(s => readSnapshot(api, s.path)))).toEqual(expect.arrayContaining([first, second]));
+        for (let i = 0; i < SYNC_SNAPSHOTS_MAX; i++) await refreshCurrentSettings(api, settings(String(i)), null);
+        expect((await listSnapshots(api)).filter(s => s.kind === 'before-replace')).toHaveLength(SYNC_SNAPSHOTS_MAX);
+        expect(files.has(manual)).toBe(true);
+    });
+
     it('ignores private and transient changes and preserves authored ordering', async () => {
         const { api, files } = fakeFiles();
         const live = settings('Book', { aiSettings: { credentials: { openaiSecretId: 'private' }, localLlm: { baseUrl: 'private' } },
@@ -342,6 +377,27 @@ it('recognizes the previous copy after Git converts line endings', async () => {
     await refreshCurrentSettings(api, settings('Next'), JSON.stringify(settings('First')));
     expect(await readSnapshot(api, CURRENT_SETTINGS)).toEqual(settings('Next'));
     expect(await listSnapshots(api)).toEqual([]);
+});
+
+it('keeps names that coincide with ordinary object properties', async () => {
+    const { api } = fakeFiles();
+    const data = settings('Test', { dominantSubplots: { constructor: 'one', prototype: 'two' } });
+    await refreshCurrentSettings(api, data, null);
+    expect(await readSnapshot(api, CURRENT_SETTINGS)).toEqual(data);
+});
+
+it('keeps the newest repair copies through double-digit suffixes and concurrent removal', async () => {
+    const { api, files } = fakeFiles();
+    const now = at('2026-12-10');
+    const paths = [];
+    for (let i = 0; i < 16; i++) paths.push(await takeDailySnapshot(api, { bookTitle: String(i) }, now));
+    expect([...files.keys()]).toEqual(paths.slice(-DAILY_SNAPSHOTS_KEPT));
+    const read = api.read;
+    api.read = async path => {
+        if (path === paths.at(-1)) throw Error('file has left this device');
+        return read(path);
+    };
+    await expect(takeDailySnapshot(api, { bookTitle: 'more' }, now)).resolves.toContain('needs repair');
 });
 
 it('bounds and deduplicates damaged daily and sync copies independently', async () => {

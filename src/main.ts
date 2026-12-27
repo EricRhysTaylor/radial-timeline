@@ -1900,7 +1900,10 @@ export default class RadialTimelinePlugin extends Plugin {
                 this.restoreUndecided = true;
                 // Kept as they are in memory, not in data.json: a running writing session saves its words only
                 // every 30 seconds.
-                await this.loadSettingsFromAnotherComputer({ kind: 'loaded', data: restoredSettings(snapshot, plainCopy(this.settings)) }, 'restore');
+                const live = plainCopy(this.settings);
+                // Tablets disable AI in memory only. Restore must preserve the desktop preference.
+                if (!hasDesktopFeatures() && this.desktopAiChoice !== undefined) live.enableAiSceneAnalysis = this.desktopAiChoice;
+                await this.loadSettingsFromAnotherComputer({ kind: 'loaded', data: restoredSettings(snapshot, live) }, 'restore');
                 await guard(true);
                 this.restoreUndecided = false;
                 loaded = true;

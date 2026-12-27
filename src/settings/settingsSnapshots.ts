@@ -186,34 +186,38 @@ export async function listSnapshots(files: SnapshotFiles): Promise<SettingsSnaps
 async function preserveRepairInput(files: SnapshotFiles, path: string, kind: 'daily' | 'before-sync' | 'before-restore' | 'before-replace',
     data: Record<string, unknown>, now: Date): Promise<string> {
     const project = snapshotData(data);
-    for (const field of ['sourcePath', 'bookTitle', 'manuscriptExportTemplates', 'lastUsedManuscriptExportTemplateId',
-        'lastUsedPandocLayoutByPreset', 'targetCompletionDate']) {
+    for (const field of ['sourcePath', 'bookTitle']) {
         if (data[field] !== undefined) project[field] = data[field];
     }
     const text = JSON.stringify({ needsRepair: true, project }, null, 2);
-    const existing: { path: string; day: string; body: string }[] = [];
+    const existing: { path: string; original: string; sequence: number; day: string; body: string }[] = [];
     if (kind === 'daily' || kind === 'before-sync') {
-        for (const file of (await files.list(SETTINGS_HISTORY)).files.sort().reverse()) {
+        for (const file of (await files.list(SETTINGS_HISTORY)).files) {
             const original = file.replace(/ \(needs repair\)(?:-\d+)?\.json$/, '.json');
             const entry = parseSnapshotPath(original);
             if (file === original || entry?.kind !== kind) continue;
-            const body = await files.read(file);
-            if (!body.startsWith('{\n  "needsRepair": true,\n  "project": {')) continue;
-            existing.push({ path: file, day: entry.day, body });
+            const body = await files.read(file).catch(() => null);
+            if (!body?.startsWith('{\n  "needsRepair": true,\n  "project": {')) continue;
+            const numbered = /-(\d+)\.json$/.exec(file);
+            existing.push({ path: file, original, sequence: numbered ? Number(numbered[1]) : 0, day: entry.day, body });
         }
     }
     const firstKept = snapshotDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (SYNC_SNAPSHOT_DAYS - 1)));
+    existing.sort((a, b) => b.original.localeCompare(a.original) || b.sequence - a.sequence);
     const same = existing.find(copy => copy.body === text && (kind !== 'before-sync' || copy.day >= firstKept));
     if (same) return same.path;
     const base = path.slice(0, -5) + ' (needs repair)';
-    let target = base + '.json';
-    for (let n = 1; await files.exists(target); n++) target = base + '-' + n + '.json';
+    // Do not reuse a lower suffix after the first copy has aged out.
+    const last = existing.find(copy => copy.original === path);
+    let sequence = last ? last.sequence + 1 : 0;
+    let target = base + (sequence ? '-' + sequence : '') + '.json';
+    while (await files.exists(target)) target = base + '-' + (++sequence) + '.json';
     await files.create(target, text);
     if (await files.read(target) !== text) throw new Error(t('ui.main.settingsWriteNotConfirmed'));
     const limit = kind === 'daily' ? DAILY_SNAPSHOTS_KEPT : SYNC_SNAPSHOTS_MAX;
     for (const [index, copy] of existing.entries()) {
         if ((index >= limit - 1 || (kind === 'before-sync' && copy.day < firstKept)) &&
-            await files.read(copy.path) === copy.body) await files.trash(copy.path);
+            await files.read(copy.path).catch(() => null) === copy.body) await files.trash(copy.path);
     }
     return target;
 }
@@ -330,6 +334,28 @@ export async function readSnapshot(files: SnapshotFiles, path: string): Promise<
 
 export const restoredSettings = restoreRecoveryData;
 
+// Two devices may sync current.json without syncing data.json. Keep one verified
+// copy per distinct displaced version, with an independent seven-day, 50-file limit.
+async function preserveDisplacedSettings(files: SnapshotFiles, data: Record<string, unknown>, now: Date) {
+    const copies = (await listSnapshots(files)).filter(s => s.kind === 'before-replace' && s.path.startsWith(SETTINGS_HISTORY + '/'));
+    const firstKept = snapshotDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (SYNC_SNAPSHOT_DAYS - 1)));
+    const expected = formatRecovery(data);
+    let found = false;
+    for (const copy of copies.slice(0, SYNC_SNAPSHOTS_MAX)) {
+        if (copy.day < firstKept) break;
+        if (await files.read(copy.path).catch(() => null) === expected) {
+            found = true;
+            break;
+        }
+    }
+    // Verify a new copy before retiring anything. Never touch restore or manual copies.
+    if (!found) await writeSnapshot(files, 'before-replace', data, now);
+    const keep = found ? SYNC_SNAPSHOTS_MAX : SYNC_SNAPSHOTS_MAX - 1;
+    for (const [index, copy] of copies.entries()) {
+        if (copy.day < firstKept || index >= keep) await files.trash(copy.path);
+    }
+}
+
 /** Never apply current.json automatically. Protect a different copy arriving through Git
  * or Sync before replacing it. A future format or an unrecognized file stays untouched. */
 export async function refreshCurrentSettings(files: SnapshotFiles, data: Record<string, unknown>, prior: string | null): Promise<void> {
@@ -346,7 +372,7 @@ export async function refreshCurrentSettings(files: SnapshotFiles, data: Record<
         try { if (prior) priorCopy = formatRecovery(JSON.parse(prior)); }
         catch { /* Preserve the existing version if the previous settings needed repair. */ }
         if (normalized !== priorCopy) {
-            await writeSnapshot(files, 'before-replace', other, new Date());
+            await preserveDisplacedSettings(files, other, new Date());
         }
         await files.process(CURRENT_SETTINGS, value => {
             if (value !== old) throw new Error(t('ui.main.settingsWriteNotConfirmed'));

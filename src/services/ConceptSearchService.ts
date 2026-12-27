@@ -146,7 +146,8 @@ function renderScene(scene: ConceptSearchScene): string {
         .filter(Boolean).join('\n');
 }
 export interface ConceptSearchPass { scene: ConceptSearchScene; text: string; sceneIndex: number }
-interface PassEnvelope { systemPrompt?: string; questions?: string; schema?: Record<string, unknown>; outputTokens?: number }
+type ReportBlocked = (size: number, output: number) => void;
+interface PassEnvelope { onBlocked?: ReportBlocked; systemPrompt?: string; questions?: string; schema?: Record<string, unknown>; outputTokens?: number }
 function verdictUser(text: string, questions: string): string { return `Scene passage:\n${text}\n\nQuestions:\n${questions}`; }
 const SEARCH_MARGIN = 64;
 function requestSize(systemPrompt: string | undefined, userPrompt: string, schema: Record<string, unknown> | undefined, outputTokens: number): number {
@@ -179,7 +180,10 @@ export function buildPasses(scenes: ConceptSearchScene[], budgetTokens = DEFAULT
             }
             let end = low;
             if (end < text.length && /[\uD800-\uDBFF]/.test(text[end - 1])) end -= 1;
-            if (end <= start) throw new Error(t('ui.conceptSearchService.budgetTooSmall'));
+            if (end <= start) {
+                if (envelope.outputTokens !== undefined) envelope.onBlocked?.(cost(render(text.slice(start))), envelope.outputTokens);
+                throw new Error(t('ui.conceptSearchService.budgetTooSmall'));
+            }
             passes.push({ scene, text: render(text.slice(start, end)), sceneIndex });
             if (end === text.length) break;
             const overlap = Math.floor((end - start) * 0.1);
@@ -209,12 +213,16 @@ export function verifyMatch(scene: ConceptSearchScene, quotes: string[]): { body
 }
 
 /** Prefer the whole scene; otherwise retain grounded excerpts and nearby context in scene order. */
-function verificationText(scene: ConceptSearchScene, quotes: string[], query: string, budget: number): string {
+function verificationText(scene: ConceptSearchScene, quotes: string[], query: string, budget: number, onBlocked: ReportBlocked): string {
     const whole = renderScene(scene);
     const user = (text: string) => `Request: ${query}\n\nScene evidence:\n${text}`;
     const fits = (text: string) => requestSize(VERIFY_PROMPT, user(text), VERIFY_SCHEMA, VERIFY_OUTPUT_TOKENS) <= budget;
     if (fits(whole)) return whole;
-    if (!quotes.length) throw new Error(t('ui.conceptSearchService.budgetTooSmall'));
+    let smallest = whole;
+    if (!quotes.length) {
+        onBlocked(requestSize(VERIFY_PROMPT, user(whole), VERIFY_SCHEMA, VERIFY_OUTPUT_TOKENS), VERIFY_OUTPUT_TOKENS);
+        throw new Error(t('ui.conceptSearchService.budgetTooSmall'));
+    }
     for (const padding of [240, 120, 0]) {
         const ranges = quotes.map(quote => {
             const at = whole.indexOf(quote);
@@ -228,7 +236,9 @@ function verificationText(scene: ConceptSearchScene, quotes: string[], query: st
         }
         const text = merged.map(([start, end]) => whole.slice(start, end)).join('\n[passage gap]\n');
         if (fits(text)) return text;
+        smallest = text;
     }
+    onBlocked(requestSize(VERIFY_PROMPT, user(smallest), VERIFY_SCHEMA, VERIFY_OUTPUT_TOKENS), VERIFY_OUTPUT_TOKENS);
     throw new Error(t('ui.conceptSearchService.budgetTooSmall'));
 }
 interface JsonCallInput {
@@ -247,7 +257,7 @@ async function callJson<T>(input: JsonCallInput): Promise<{ ok: true; value: T }
     const size = requestSize(input.systemPrompt, input.userPrompt, input.schema, input.outputTokens);
     const reserve = input.outputTokens + SEARCH_MARGIN;
     const record = beginTokenReport(input.plugin, getDeclaredContextWindowForActiveModel(input.localLlm),
-        size - reserve, input.budget - reserve, input.outputTokens, 'search');
+        size - reserve, Math.max(0, input.budget - reserve), input.outputTokens, 'search');
     if (size > input.budget) {
         throw new Error(t('ui.conceptSearchService.budgetTooSmall'));
     }
@@ -311,6 +321,12 @@ export class ConceptSearchService {
         const transport: LocalLlmTransportRequest = { baseUrl: localLlm.baseUrl, timeoutMs: localLlm.timeoutMs,
             apiKey, signal: cancel.signal, requestControl, allowUnencryptedNetwork: localLlm.allowUnencryptedNetwork };
         const common = { plugin: this.plugin, backend, transport, localLlm, budget };
+        // Window splitting and evidence selection can fail before callJson runs.
+        const onBlocked: ReportBlocked = (size, output) => {
+            const reserved = output + SEARCH_MARGIN;
+            beginTokenReport(this.plugin, getDeclaredContextWindowForActiveModel(localLlm),
+                size - reserved, Math.max(0, budget - reserved), output, 'search');
+        };
         let failures = 0;
         const failed = (path: string, error: string) => {
             unreadable.set(path, error);
@@ -323,7 +339,7 @@ export class ConceptSearchService {
             if (passages?.some(passage => !verifyMatch(scene, [passage.text]))) throw new Error('Indexed passage is absent from its selected source.');
             const evidence = passages
                 ? passages.map((passage, index) => `Passage ${index + 1} (${passage.source}):\n${passage.text}`).join('\n\n')
-                : verificationText(scene, quotes, query, budget);
+                : verificationText(scene, quotes, query, budget, onBlocked);
             const verification = await callJson<{ match: boolean; quotes?: string[]; evidenceIds?: number[] }>({ ...common,
                 schema: passages ? indexVerifySchema(passages.length) : VERIFY_SCHEMA, schemaName: 'query_match',
                 systemPrompt: passages ? INDEX_VERIFY_PROMPT : VERIFY_PROMPT,
@@ -375,7 +391,7 @@ export class ConceptSearchService {
                 if (stopped()) return outcome();
                 const support = questions.map(() => new Set<string>());
                 const passes = buildPasses([scene], budget, { systemPrompt: VERDICT_PROMPT,
-                    questions: questionText, schema, outputTokens });
+                    questions: questionText, schema, outputTokens, onBlocked });
                 for (const pass of passes) {
                     if (stopped()) return outcome();
                     onProgress({ chunk: sceneIndex + 1, chunkCount: ordered.length });

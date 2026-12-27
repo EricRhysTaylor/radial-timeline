@@ -1,3 +1,4 @@
+import { buildLocalLlmModelIdentity } from '../ai/localLlm/identity';
 import { previewTokenReport } from '../ai/localLlm/tokenReport';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { TFile } from 'obsidian';
@@ -104,6 +105,26 @@ beforeEach(() => {
 });
 
 describe('concept search through the transaction', () => {
+    it('reports an unsendable scene instead of the successful planning call', async () => {
+        const h = makeHarness();
+        const key = buildLocalLlmModelIdentity('ollama', LOCAL.baseUrl, LOCAL.defaultModelId);
+        h.plugin.settings.aiSettings = { localLlm: { ...LOCAL, contextWindowByModel: { [key]: 2048 } } };
+        h.plugin.searchState.options = { timelineFields: false, body: true, llmAssist: true };
+        h.bodies.set('private.md', 'A ship returned.');
+        const groups = Array.from({ length: 4 }, (_, n) =>
+            Array.from({ length: 4 }, (_, k) => `Is there a clue ${n * 4 + k}?`));
+        complete.mockResolvedValueOnce({ success: true, content: JSON.stringify({ groups }), responseData: {} });
+        h.service.performSearch('a homecoming');
+        h.resolve([scene('private.md', '')]);
+        await settle();
+        expect(h.plugin.searchState.error).toContain('context budget');
+        expect(complete).toHaveBeenCalledTimes(1);
+        const report = previewTokenReport(h.plugin, 'search')!;
+        expect(JSON.parse(report)).toMatchObject({ blockedBeforeSend: true, attempts: [],
+            inputCeiling: 0, plannedOutput: 2688, estimatedInput: expect.any(Number) });
+        expect(report).not.toMatch(/private|homecoming|clue|ship/);
+    });
+
     it('commits only the scenes whose quotes verify', async () => {
         const h = makeHarness();
         h.plugin.searchState.options = { timelineFields: false, body: true, llmAssist: true };
@@ -617,6 +638,7 @@ describe('indexed concepts preserve the transaction and literal options', () => 
         h.service.performSearch('a homecoming'); h.resolve([scene('a.md', text)]); await settle();
         expect(h.plugin.searchState.status).toBe('error'); expect(h.plugin.searchState.error).toContain('context budget');
         expect(verifyComplete).not.toHaveBeenCalled();
+        expect(JSON.parse(previewTokenReport(h.plugin, 'search')!)).toMatchObject({ blockedBeforeSend: true, attempts: [] });
     });
 });
 

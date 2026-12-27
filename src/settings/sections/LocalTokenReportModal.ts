@@ -45,7 +45,7 @@ export class LocalTokenReportModal extends ErtModal {
                     new Notice(t('settings.ai.localLlmConfig.copyFailed'));
                 }
             }));
-        this.contentEl.createEl('pre', { text: report });
+        this.contentEl.createEl('pre', { cls: 'ert-local-token-report', text: report });
     }
 
     onClose(): void { this.contentEl.empty(); }

@@ -563,6 +563,21 @@ it('keeps a tracked project through the first save in a clone without data.json'
     expect(JSON.parse(files.get(DATA)!)).not.toHaveProperty('pendingTrackedRestore');
 });
 
+it('refreshes the project when an existing session recreates a missing live file', async () => {
+    const current = SETTINGS_SNAPSHOT_FOLDER + '/current.json';
+    const files = new Map([[DATA, settingsFile('Original')]]);
+    const plugin = makePlugin(files, new Set());
+    await plugin.loadSettings();
+    plugin.settings.books![0].title = 'Original book';
+    await plugin.saveSettings();
+    expect(bookTitle(files.get(current))).toBe('Original book');
+    files.delete(DATA);
+    plugin.settings.books![0].title = 'Revised book';
+    await plugin.saveSettings();
+    expect(bookTitle(files.get(current))).toBe('Revised book');
+    expect(JSON.parse(files.get(DATA)!)).not.toHaveProperty('pendingTrackedRestore');
+});
+
 it('repairs a stale project copy after a local-only save in an existing vault', async () => {
     const current = SETTINGS_SNAPSHOT_FOLDER + '/current.json';
     const files = new Map([[DATA, settingsFile('Original')]]);

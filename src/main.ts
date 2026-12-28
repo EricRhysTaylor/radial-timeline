@@ -2326,7 +2326,8 @@ export default class RadialTimelinePlugin extends Plugin {
         const isNew = !(await adapter.exists(path));
         // If the recovery folder cannot be checked, do not replace a possible
         // tracked project and do not prevent the live settings from being saved.
-        const protectTracked = isNew && await adapter.exists(CURRENT_SETTINGS).catch(() => true);
+        const protectTracked = isNew && this.lastPersistedJson === null
+            && await adapter.exists(CURRENT_SETTINGS).catch(() => true);
         if (isNew) await adapter.append(path, '');
         const found = await writeOverKnownSettings(textOver, {
             process: change => adapter.process(path, change),

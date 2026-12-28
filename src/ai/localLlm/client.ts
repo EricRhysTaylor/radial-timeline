@@ -1,6 +1,7 @@
 import type RadialTimelinePlugin from '../../main';
 import { classifyProviderError } from '../../api/providerErrors';
 import { getCredential } from '../credentials/credentials';
+import { shouldRecordCompletion } from './transport';
 import { getLocalLlmBackend } from './backends';
 import { runLocalLlmDiagnostics } from './diagnostics';
 import {
@@ -82,8 +83,10 @@ export class LocalLlmClient {
     private async measuredCompletion(backend: ReturnType<typeof getLocalLlmBackend>,
         params: Parameters<typeof backend.complete>[0]) {
         const result = await backend.complete(params);
-        params.requestControl?.recordLocalTokens?.(backend.id, params.modelId, params.maxOutputTokens,
-            result.responseData, result.success, result.error);
+        if (params.requestControl?.recordLocalTokens && shouldRecordCompletion(params, result)) {
+            params.requestControl.recordLocalTokens(backend.id, params.modelId, params.maxOutputTokens,
+                result.responseData, result.success, result.error);
+        }
         return result;
     }
 

@@ -20,9 +20,17 @@ vi.mock('../credentials/credentials', () => ({
     getCredential
 }));
 
-vi.mock('./transport', () => ({
-    type: undefined
-}));
+it('excludes stopped requests but keeps completed local replies', async () => {
+    const { LOCAL_LLM_CANCELLED, shouldRecordCompletion } = await import('./transport');
+    const request = { baseUrl: 'http://localhost', timeoutMs: 1000 };
+    const stopped = { ...request, signal: AbortSignal.abort() };
+    expect(shouldRecordCompletion(stopped, { success: false })).toBe(false);
+    expect(shouldRecordCompletion(request, { success: false, error: LOCAL_LLM_CANCELLED })).toBe(false);
+    expect(shouldRecordCompletion(stopped, { success: true })).toBe(true);
+    const control = { assertActive: () => { throw new Error('replaced'); }, timeoutMs: 1000,
+        retryPolicy: { maxAttempts: 1, baseDelayMs: 0 } };
+    expect(() => shouldRecordCompletion({ ...request, requestControl: control }, { success: false })).toThrow('replaced');
+});
 
 vi.mock('./settings', () => ({
     LOCAL_LLM_BACKEND_LABELS: {

@@ -12,7 +12,7 @@ import { getCredential } from '../ai/credentials/credentials';
 import { beginTokenReport } from '../ai/localLlm/tokenReport';
 import { estimateHeuristicInputTokens } from '../ai/tokens/inputTokenEstimate';
 import type { LocalLlmSettings, AIRequestControl } from '../ai/types';
-import type { LocalLlmTransportRequest } from '../ai/localLlm/transport';
+import { shouldRecordCompletion, type LocalLlmTransportRequest } from '../ai/localLlm/transport';
 import type { SearchHitSource, TimelineSearchHit, TimelineSearchGap } from './searchState';
 import { t } from '../i18n';
 
@@ -271,8 +271,10 @@ async function callJson<T>(input: JsonCallInput): Promise<{ ok: true; value: T }
                 maxOutputTokens: input.outputTokens, temperature: 0, stream: true, expectedJsonSchema: input.schema,
                 responseFormat: useResponseFormat ? { type: 'json_object', schema: input.schema, schemaName: input.schemaName } : undefined
             });
-            record(input.backend.id, input.localLlm.defaultModelId, input.outputTokens,
-                answer.responseData, answer.success, answer.error);
+            if (shouldRecordCompletion(input.transport, answer)) {
+                record(input.backend.id, input.localLlm.defaultModelId, input.outputTokens,
+                    answer.responseData, answer.success, answer.error);
+            }
             return answer;
         } }, systemPrompt: input.systemPrompt, userPrompt: input.userPrompt
     });

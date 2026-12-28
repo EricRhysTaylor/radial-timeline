@@ -4295,7 +4295,7 @@ export const en = {
             restoreSettingsDone: 'Settings restored from {{copy}}. Your settings from before are backed up in {{folder}}.',
             restoreSettingsFailed: 'Radial Timeline couldn’t restore that copy: {{reason}}. Your settings are as they were.',
             restoreSettingsNotSaved: 'Settings from {{copy}} are in use on this computer, but Radial Timeline couldn’t save them. Your next change saves them.',
-            settingsCopyCurrent: 'Latest saved settings (current.json)',
+            settingsCopyCurrent: 'Project recovery copy (current.json)',
             settingsCopyDaily: '{{date}}',
             settingsCopyByHand: '{{date}}, {{time}}, backed up by hand',
             settingsCopyBeforeReplace: '{{date}}, {{time}}, different copy of current.json',

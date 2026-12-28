@@ -379,9 +379,6 @@ export async function refreshCurrentSettings(files: SnapshotFiles, data: Record<
         let priorCopy: string | undefined;
         try { if (prior) priorCopy = formatRecovery(JSON.parse(prior)); }
         catch { /* Preserve the existing version if the previous settings needed repair. */ }
-        // Switching tabs while recovering a clone changes only local state.
-        // Leave the tracked project intact until a project setting changes.
-        if (priorCopy === text) return;
         if (normalized !== priorCopy) {
             await preserveDisplacedSettings(files, other, new Date());
         }

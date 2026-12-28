@@ -62,6 +62,11 @@ export function formatRecovery(data: Data): string {
     return text;
 }
 
+export function sameProjectForRecovery(a: Data, b: Data): boolean {
+    try { return formatRecovery(a) === formatRecovery(b); }
+    catch { return true; } // SAFE: preserve the tracked file if comparison fails.
+}
+
 export function parseRecovery(text: string, requireVersion = false): Data {
     let data: Data;
     try {

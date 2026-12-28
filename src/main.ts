@@ -121,6 +121,7 @@ import { warnIfCommunityNotConnectedHere } from './communityShare/connectionHere
 import { executeCommandById } from './utils/obsidianInternals';
 import { noticeFragment } from './utils/noticeFragment';
 import { changesAuthorSettings, isSameAsLastPersisted, persistedJson, replaceSettingsInPlace, sceneTimeSettingsKey, withViewStateOf } from './settings/externalSettingsChange';
+import { sameProjectForRecovery } from './settings/recoveryFormat';
 import { restoreLiveFile, CURRENT_SETTINGS, refreshCurrentSettings, cleanOldSnapshots, listSnapshots, readSnapshot, restoredSettings, snapshotDay, takeDailySnapshot, takeSnapshot, takeSyncSnapshot, type SettingsSnapshot, type SnapshotFiles } from './settings/settingsSnapshots';
 import { useSystemTrash } from './utils/logVaultOps';
 import { DisposableRegistry } from './core/disposable';
@@ -2301,6 +2302,13 @@ export default class RadialTimelinePlugin extends Plugin {
         // damaged file the same settings count too, or they would look like an earlier file someone put back.
         const textOver = (data: Record<string, unknown> | null): string => {
             const next = JSON.parse(own) as Record<string, unknown>; // SAFE: the settings object written just above
+            // This marker lives only in data.json. Keep it across restarts and
+            // local preferences, but never propagate it into a project copy.
+            delete next.pendingTrackedRestore;
+            if (protectTracked || (data?.pendingTrackedRestore === true && sameProjectForRecovery(data, next))) {
+                next.pendingTrackedRestore = true;
+            }
+            written = persistedJson(next);
             if (!data || !isSameAsLastPersisted(written, data)) {
                 const saved = savedByOf(next);
                 const computer = this.settingsComputer();
@@ -2316,6 +2324,9 @@ export default class RadialTimelinePlugin extends Plugin {
         const adapter = this.app.vault.adapter; // SAFE: only this plugin's own settings file, which the Vault API can't reach
         // `process` needs a file. Adding nothing to it makes one, and leaves a file Sync brings meanwhile as it is.
         const isNew = !(await adapter.exists(path));
+        // If the recovery folder cannot be checked, do not replace a possible
+        // tracked project and do not prevent the live settings from being saved.
+        const protectTracked = isNew && await adapter.exists(CURRENT_SETTINGS).catch(() => true);
         if (isNew) await adapter.append(path, '');
         const found = await writeOverKnownSettings(textOver, {
             process: change => adapter.process(path, change),
@@ -2347,7 +2358,7 @@ export default class RadialTimelinePlugin extends Plugin {
                 const files = this.snapshotFiles();
                 // A clone may contain only the tracked recovery file. Creating
                 // data.json must leave it available for Restore settings.
-                if (!isNew || !(await files.exists(CURRENT_SETTINGS))) {
+                if (now.data.pendingTrackedRestore !== true || !(await files.exists(CURRENT_SETTINGS))) {
                     await refreshCurrentSettings(files, now.data, before);
                 }
                 this.currentCopyFailureShown = false;

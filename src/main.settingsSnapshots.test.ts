@@ -549,6 +549,9 @@ it('keeps a tracked project through the first save in a clone without data.json'
     await clone['startWithNewSettings']();
     expect(files.has(DATA)).toBe(true);
     expect(files.get(current)).toBe(tracked);
+    clone.settings.lastSettingsTab = 'advanced';
+    await clone.saveSettings();
+    expect(files.get(current)).toBe(tracked);
     const preview = await clone.previewSettingsSnapshot(current);
     await clone.restoreSettingsSnapshot(current, preview);
     expect(bookTitle(files.get(DATA))).toBe('Tracked book');

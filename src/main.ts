@@ -2354,7 +2354,12 @@ export default class RadialTimelinePlugin extends Plugin {
             // Only the verified disk value can advance the recovery copy. A failed
             // backup never turns a successful settings save into a failed one.
             try {
-                await refreshCurrentSettings(this.snapshotFiles(), now.data, before);
+                const files = this.snapshotFiles();
+                // A clone may contain only the tracked recovery file. Creating
+                // data.json must leave it available for Restore settings.
+                if (!isNew || !(await files.exists(CURRENT_SETTINGS))) {
+                    await refreshCurrentSettings(files, now.data, before);
+                }
                 this.currentCopyFailureShown = false;
             } catch (error) {
                 console.warn('[Radial Timeline] Could not refresh the settings recovery copy.', error);

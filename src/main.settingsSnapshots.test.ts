@@ -532,6 +532,28 @@ describe('the notice that the Large text size is gone', () => {
     });
 });
 
+it('keeps a tracked project through the first save in a clone without data.json', async () => {
+    const current = SETTINGS_SNAPSHOT_FOLDER + '/current.json';
+    const source = new Map([[DATA, settingsFile('Tracked')]]);
+    const original = makePlugin(source, new Set());
+    await original.loadSettings();
+    original.settings.books![0].title = 'Tracked book';
+    await original.saveSettings();
+    const tracked = source.get(current)!;
+    expect(bookTitle(tracked)).toBe('Tracked book');
+
+    const files = new Map([[current, tracked]]);
+    const clone = makePlugin(files, new Set(['Radial Timeline', SETTINGS_SNAPSHOT_FOLDER]));
+    await clone.loadSettings();
+    // SAFE: trigger the same explicit choice as the missing-settings notice.
+    await clone['startWithNewSettings']();
+    expect(files.has(DATA)).toBe(true);
+    expect(files.get(current)).toBe(tracked);
+    const preview = await clone.previewSettingsSnapshot(current);
+    await clone.restoreSettingsSnapshot(current, preview);
+    expect(bookTitle(files.get(DATA))).toBe('Tracked book');
+});
+
 it('updates the portable copy only after a real save and checks the exact restore preview', async () => {
     const files = new Map([[DATA, settingsFile('Original')]]);
     const plugin = makePlugin(files, new Set());

@@ -262,7 +262,7 @@ export class AuthorProgressModal extends ErtModal {
         const files = reports.map(async report => {
             // Inspect the actual output file on disk for the report's current settings path.
             let fileSnap: ReportFileSnapshot = { exists: false, mtime: 0 };
-            if (adapter) {
+            if (adapter && !missingReportBook(report, this.plugin.settings.books)) {
                 try {
                     const reportPath = normalizePath(this.service.getReportPath(report));
                     if (typeof adapter.stat === 'function') {
@@ -586,11 +586,12 @@ export class AuthorProgressModal extends ErtModal {
             const isSelected = report.id === selected.id;
             const isOverdue = this.service.campaignNeedsRefresh(report);
             const label = aprReportLabel(report);
-            const snapshot = missingReportBook(report, this.plugin.settings.books)
+            const unavailable = missingReportBook(report, this.plugin.settings.books);
+            const snapshot = unavailable
                 ? undefined : this.projectSnapshots.get(this.getProjectPath(report));
-            const hasValidPublish = isSelected
+            const hasValidPublish = !unavailable && (isSelected
                 ? this.evaluateFileFreshness(report, snapshot?.latestSceneMtime ?? 0, this.preview?.fingerprint).tone === 'ok'
-                : parseValidTimestamp(report.lastPublishedDate) !== null && this.reportFileSnapshots.get(report.id)?.exists;
+                : parseValidTimestamp(report.lastPublishedDate) !== null && this.reportFileSnapshots.get(report.id)?.exists);
             const rawPercent = snapshot?.percent ?? 0;
             const stage = this.getStageDisplay(report, rawPercent);
 
@@ -637,7 +638,7 @@ export class AuthorProgressModal extends ErtModal {
                     cls: 'ert-apr-modalRow__book',
                     text: this.getBookTitle(report)
                 });
-                setTooltip(bookSpan, t('ui.authorProgressModal.projectTooltip', { path: this.getProjectPath(report) }));
+                if (!unavailable) setTooltip(bookSpan, t('ui.authorProgressModal.projectTooltip', { path: this.getProjectPath(report) }));
             }
 
             const destination = aprDelivery(this.plugin.settings, report);

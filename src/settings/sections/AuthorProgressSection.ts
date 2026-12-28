@@ -252,7 +252,7 @@ export function renderAuthorProgressSection({ app, plugin, containerEl }: Author
         const selectedReport = getSelectedSocialReport(plugin);
         const bookTitle = selectedReport && missingReportBook(selectedReport, plugin.settings.books)
             ? t('ui.campaignManagerSection.unavailableBook')
-            : resolveBookTitle(selectedReport, plugin.settings.books, plugin.getActiveBookTitle());
+            : resolveBookTitle(selectedReport ?? null, plugin.settings.books, plugin.getActiveBookTitle());
         flowBookBadge.setText(t('ui.authorProgressSection.flowBookLabel', { book: bookTitle }));
 
         try {

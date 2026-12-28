@@ -254,8 +254,11 @@ describe('AuthorProgressModal publisher workflow', () => {
         const fixture = makeFixture({ withCampaigns: true, communityOnKickstarter: true });
         if (state === 'no source') fixture.plugin.settings.books[0].sourceFolder = '';
         else fixture.kickstarter.targetBookId = 'missing';
+        const paths = vi.spyOn(AuthorProgressRenderService.prototype, 'getReportPath');
         const { modal, content } = publisher(fixture, fixture.kickstarter.id);
         await modal.onOpen();
+        expect(paths).not.toHaveBeenCalledWith(fixture.kickstarter);
+        paths.mockRestore();
         expect(content.buttonNamed('Publish').disabled).toBe(true);
         expect(content.content).toContain('Choose a book');
         expect(AuthorProgressRenderService.prototype.saveAprOutput).not.toHaveBeenCalled();

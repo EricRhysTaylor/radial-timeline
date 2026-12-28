@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
     CURRENT_SETTINGS,
     SETTINGS_HISTORY,
@@ -293,6 +293,31 @@ describe('the portable recovery copy', () => {
         expect(restoredSettings(stamped, old)).toEqual(stamped);
     });
 
+    it('refreshes a displaced version on day six so it survives day seven', async () => {
+        const { api } = fakeFiles();
+        const a = settings('A'), b = settings('B');
+        vi.useFakeTimers({ toFake: ['Date'] });
+        try {
+            vi.setSystemTime(at('2026-12-01'));
+            await refreshCurrentSettings(api, a, null);
+            await refreshCurrentSettings(api, b, null);
+            vi.setSystemTime(at('2026-12-07'));
+            await refreshCurrentSettings(api, a, JSON.stringify(b));
+            await refreshCurrentSettings(api, b, null);
+            vi.setSystemTime(at('2026-12-08'));
+            await refreshCurrentSettings(api, settings('C'), null);
+            const history = (await listSnapshots(api)).filter(s => s.kind === 'before-replace');
+            expect(history.map(s => s.day)).toEqual(['2026-12-08', '2026-12-07']);
+            expect(await readSnapshot(api, history[1].path)).toEqual(a);
+        } finally { vi.useRealTimers(); }
+    });
+
+    it('restores Heatmap while leaving the executable and logging switch alone', () => {
+        const live = settings('New', { pulseHeatmap: false, pandocPath: 'local', logApiInteractions: false });
+        const old = settings('Old', { pulseHeatmap: true, pandocPath: 'other', logApiInteractions: true });
+        expect(restoredSettings(old, live)).toEqual({ ...live, books: old.books, pulseHeatmap: true });
+    });
+
     it('deduplicates alternating writers and expires only old replacement copies', async () => {
         const { api, files } = fakeFiles();
         const first = settings('Mac'), second = settings('iPad');
@@ -302,7 +327,7 @@ describe('the portable recovery copy', () => {
         files.set(expired, files.get(CURRENT_SETTINGS)!);
         files.set(manual, files.get(CURRENT_SETTINGS)!);
         for (let i = 0; i < 4; i++) {
-            for (const next of [second, first]) await refreshCurrentSettings(api, next, JSON.stringify(next));
+            for (const next of [second, first]) await refreshCurrentSettings(api, next, JSON.stringify(settings("Earlier local revision")));
         }
         expect(files.has(expired)).toBe(false);
         expect(files.has(manual)).toBe(true);

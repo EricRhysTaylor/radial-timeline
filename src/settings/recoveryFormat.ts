@@ -12,7 +12,7 @@ const portable = [
     'actCount', 'actLabelsRaw', 'publishStageColors', 'subplotColors', 'workingPatternId', 'customWorkingPatterns',
     'stageTargetDates', 'showCompletionEstimate', 'completionEstimateWindowDays', 'enableZeroDraftMode',
     'enableSceneTitleAutoExpand', 'sceneOpenDestination', 'showSceneTimeCueBar', 'sceneTimeShows',
-    'showChapterMarkers', 'showRecentMovesOverlay', 'enableManuscriptRippleRename', 'showFullTripletAnalysis',
+    'pulseHeatmap', 'showChapterMarkers', 'showRecentMovesOverlay', 'enableManuscriptRippleRename', 'showFullTripletAnalysis',
     'pulsePassageDefault', 'sortByWhenDate', 'subplotAlignment', 'chronologueDurationCapSelection',
     'chronologueClock', 'chronologueCalendarDefault', 'discontinuityThreshold', 'dominantSubplots', 'timetableFiles',
     'showCharacterLanes', 'readabilityScale', 'synopsisTargetWords', 'synopsisWeakThreshold', 'alsoUpdateSynopsis',

@@ -340,19 +340,27 @@ async function preserveDisplacedSettings(files: SnapshotFiles, data: Record<stri
     const copies = (await listSnapshots(files)).filter(s => s.kind === 'before-replace' && s.path.startsWith(SETTINGS_HISTORY + '/'));
     const firstKept = snapshotDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (SYNC_SNAPSHOT_DAYS - 1)));
     const expected = formatRecovery(data);
-    let found = false;
+    const today = snapshotDay(now);
+    const matches = new Set<string>();
+    let keptPath: string | undefined;
     for (const copy of copies.slice(0, SYNC_SNAPSHOTS_MAX)) {
         if (copy.day < firstKept) break;
-        if (await files.read(copy.path).catch(() => null) === expected) {
-            found = true;
-            break;
-        }
+        if (await files.read(copy.path).catch(() => null) !== expected) continue;
+        matches.add(copy.path);
+        if (copy.day === today) keptPath ??= copy.path;
     }
-    // Verify a new copy before retiring anything. Never touch restore or manual copies.
-    if (!found) await writeSnapshot(files, 'before-replace', data, now);
-    const keep = found ? SYNC_SNAPSHOTS_MAX : SYNC_SNAPSHOTS_MAX - 1;
-    for (const [index, copy] of copies.entries()) {
-        if (copy.day < firstKept || index >= keep) await files.trash(copy.path);
+    // Refresh the date before removing duplicates. Reserve one slot for this
+    // version even when it is today's oldest file and the folder is full.
+    if (!keptPath) await writeSnapshot(files, 'before-replace', data, now);
+    let slots = SYNC_SNAPSHOTS_MAX - 1;
+    for (const copy of copies) {
+        if (copy.path === keptPath) continue;
+        if (matches.has(copy.path)) {
+            if (await files.read(copy.path) === expected) await files.trash(copy.path);
+            continue;
+        }
+        if (copy.day < firstKept || slots === 0) await files.trash(copy.path);
+        else slots--;
     }
 }
 
@@ -371,6 +379,9 @@ export async function refreshCurrentSettings(files: SnapshotFiles, data: Record<
         let priorCopy: string | undefined;
         try { if (prior) priorCopy = formatRecovery(JSON.parse(prior)); }
         catch { /* Preserve the existing version if the previous settings needed repair. */ }
+        // Switching tabs while recovering a clone changes only local state.
+        // Leave the tracked project intact until a project setting changes.
+        if (priorCopy === text) return;
         if (normalized !== priorCopy) {
             await preserveDisplacedSettings(files, other, new Date());
         }

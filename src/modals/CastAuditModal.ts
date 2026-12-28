@@ -117,7 +117,10 @@ export function renderCastReview(parent: HTMLElement, members: CastMember[], rev
     const counts = new Map<string, number>();
     for (const person of names) counts.set(person.name, (counts.get(person.name) ?? 0) + 1); // SAFE: first occurrence starts at zero.
     const label = (person: CastMember) => counts.get(person.name) !== 1
-        ? person.bio?.path ?? person.key : person.name;
+        ? person.bio?.path ?? (person.key.startsWith('link:')
+            ? t('ui.castReview.unresolvedLink', { name: person.name })
+            : t('ui.castReview.plainText', { name: person.name }))
+        : person.name;
     const select = picker(panel, t('ui.castReview.character'));
     ordered.forEach((person, i) => {
         const count = new Set(person.appearances.map(row => row.scene)).size;

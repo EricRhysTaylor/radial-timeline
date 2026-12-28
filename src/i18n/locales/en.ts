@@ -6300,6 +6300,8 @@ export const en = {
             character: 'Character',
             possible: 'Possible match · {{names}}',
             allScenes: 'All scenes',
+            unresolvedLink: '{{name}} (link without a note)',
+            plainText: '{{name}} (plain text)',
             perScene: 'Choose per scene',
             clearAll: 'Keep all separate',
             included: '{{count}} of {{total}} included',

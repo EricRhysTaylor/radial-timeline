@@ -1561,6 +1561,8 @@ export async function updateSceneWordCounts(
   sceneFiles: TFile[],
   scenes: SceneContent[]
 ): Promise<number> {
+  // Returning normally would let Obsidian serialize unchanged YAML.
+  const skipWrite = Symbol('skip word count');
   let updatedCount = 0;
   const scenesByPath = new Map<string, SceneContent>();
   for (const scene of scenes) {
@@ -1582,18 +1584,19 @@ export async function updateSceneWordCounts(
         const wordsKey = Object.keys(fmObj).find(key => key.toLowerCase() === 'words') ?? 'Words';
 
         // Only scene notes should receive word-count writes.
-        if (classValue && classValue !== 'scene') return;
+        if (classValue && classValue !== 'scene') throw skipWrite;
 
         const scene = hasPathMetadata
           ? scenesByPath.get(file.path)
           : scenes[i];
-        if (!scene) return;
+        if (!scene || fmObj[wordsKey] === scene.wordCount) throw skipWrite;
 
         fmObj[wordsKey] = scene.wordCount;
         didUpdate = true;
       });
       if (didUpdate) updatedCount++;
     } catch (error) {
+      if (error === skipWrite) continue;
       console.error(`[updateSceneWordCounts] Error updating ${file.path}:`, error);
     }
   }

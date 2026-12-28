@@ -655,8 +655,7 @@ export class StudioReview extends Component {
         const stats = summarizePass(pass.marks);
         const actions: RevisionActions = {};
         const book = this.host.book();
-        // The Word file is written with Node: Mac or PC only.
-        if (book && hasDesktopFeatures() && stats.unsent.length + stats.linked.length) actions.word = () => {
+        if (book && stats.unsent.length + stats.linked.length) actions.word = () => {
             wordDialog(this.host.plugin, book, pass, this.ordered(),
                 () => this.host.enabled() && this.host.book() === book && this.store.pass?.id === pass.id);
         };

@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { App } from 'obsidian';
+import { Platform, type App } from 'obsidian';
 import { getVaultAbsolutePath } from '../utils/exportFormats';
 import { openExportedFile } from './openExportedFile';
 vi.mock('../utils/exportFormats', () => ({ getVaultAbsolutePath: vi.fn(() => '/vault/Out/One.docx') }));
-afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
+afterEach(() => { Platform.isMobile = false; vi.unstubAllGlobals(); vi.clearAllMocks(); });
 const fixture = (exists = true) => {
     const openLinkText = vi.fn(async () => {});
     return { openLinkText, app: { vault: { adapter: { exists: async () => exists } }, workspace: { openLinkText } } as unknown as App };
@@ -21,6 +21,13 @@ describe('open delivered files', () => {
         expect(openLinkText).not.toHaveBeenCalled();
         openPath.mockResolvedValue('No application');
         await expect(openExportedFile(app, 'Out/One.docx', 'docx')).rejects.toThrow('No application');
+    });
+    it('hands Word to the device on a tablet', async () => {
+        Platform.isMobile = true;
+        const { app, openLinkText } = fixture(); const openWithDefaultApp = vi.fn(async () => {});
+        await openExportedFile(Object.assign(app, { openWithDefaultApp }), 'Out/One.docx', 'docx');
+        expect(openWithDefaultApp).toHaveBeenCalledWith('Out/One.docx');
+        expect(getVaultAbsolutePath).not.toHaveBeenCalled(); expect(openLinkText).not.toHaveBeenCalled();
     });
     it('blocks a missing export rather than creating a new note', async () => {
         const { app, openLinkText } = fixture(false);

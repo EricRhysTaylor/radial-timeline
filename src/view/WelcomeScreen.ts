@@ -533,7 +533,7 @@ export function renderWelcomeScreen({ container, plugin, refreshTimeline, dismis
         ctaLabel: WELCOME_COPY.cards.design.cta,
         onActivate: () => { void openBookManagerFromWelcome(plugin); },
         secondaryLabel: WELCOME_COPY.cards.design.secondary,
-        onSecondaryActivate: () => { new BookDesignerModal(plugin.app, plugin).open(); }
+        onSecondaryActivate: () => { new BookDesignerModal(plugin.app, plugin, '', dismiss).open(); }
     });
 
     const onboardRefs = buildCard(cards, plugin, {
@@ -542,7 +542,7 @@ export function renderWelcomeScreen({ container, plugin, refreshTimeline, dismis
         title: WELCOME_COPY.cards.onboard.title,
         desc: WELCOME_COPY.cards.onboard.desc,
         ctaLabel: WELCOME_COPY.cards.onboard.cta,
-        onActivate: () => { new OnboardingModal(plugin.app, plugin).open(); }
+        onActivate: () => { new OnboardingModal(plugin.app, plugin, { onBookShown: dismiss }).open(); }
     });
 
     const websiteRefs = buildCard(cards, plugin, {

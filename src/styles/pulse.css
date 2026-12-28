@@ -477,6 +477,7 @@
   position: relative;
   height: 12px;
   border-radius: 999px;
+  touch-action: none; /* a finger moves the range, not the window behind it */
 }
 
 .ert-manuscript-range-fill {
@@ -498,6 +499,13 @@
   border: 2px solid rgba(255, 255, 255, 0.75);
   box-shadow: 0 8px 18px color-mix(in srgb, var(--rt-legacy-black) 35%, transparent);
   cursor: grab;
+}
+
+/* A finger needs more to hold than the knob it sees. */
+.is-mobile .ert-manuscript-range-handle::after {
+  content: '';
+  position: absolute;
+  inset: -15px;
 }
 
 /* Manage Subplots Modal */

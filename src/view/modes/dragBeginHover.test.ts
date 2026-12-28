@@ -51,6 +51,7 @@ function wheel(mode: Mode, ring: 'outer' | 'subplot') {
     };
     const classes = new Set<string>();
     const svg = {
+        ownerDocument: { elementFromPoint: () => null },
         classList: { add: (name: string) => classes.add(name), remove: (name: string) => classes.delete(name), contains: (name: string) => classes.has(name) },
         contains: (node: unknown) => node === scene, getAttribute: () => null,
         addEventListener: () => {}, removeEventListener: () => {}, querySelector: () => null, querySelectorAll: () => [],
@@ -71,7 +72,7 @@ function wheel(mode: Mode, ring: 'outer' | 'subplot') {
         view, svg, options: { mode, onRefresh: () => {} }, overlays: { hideIndicator: () => {}, clear: () => {} },
         CLICK_THRESHOLD_MS: 500, MOVE_THRESHOLD_PX: 7,
         dragging: false, confirming: false, committing: false, refusedPress: false, holdTimer: null, endPress: null,
-        sourceGroup: null, sourceSceneGroup: null, currentTarget: null, outline: null, preview: null, ringColors: new Map(),
+        sourceGroup: null, sourceSceneGroup: null, currentTarget: null, outline: { clear: () => {} }, label: { hide: () => {} }, preview: null, ringColors: new Map(),
         canDrag: () => true, captureOriginGeometry: () => {}, membershipOf: () => 'Letters Home', refuseUnplaced: () => false,
         findTarget: () => { calls.push('find target'); return null; }, findDropTarget: () => { calls.push('find target'); return null; },
         setHighlight: () => {}, clearHighlight: () => {}, updateFeedback: () => {}, setSourceFill: () => {}, ringColor: () => undefined,

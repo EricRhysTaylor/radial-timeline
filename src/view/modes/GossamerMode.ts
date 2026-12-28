@@ -3,7 +3,7 @@ import { TFile } from 'obsidian';
 import { openFromWheel } from '../../timetable/readingPane';
 import { buildSearchHighlight } from '../../services/searchHighlight';
 import { RadialTimelineView } from '../TimeLineView';
-import { clearOnTapAway, firstTapShowsScene, isTouch } from '../interactions/touchTap';
+import { clearOnTapAway, firstTapShowsScene, leavesSynopsisUp } from '../interactions/touchTap';
 
 export function setupGossamerMode(view: RadialTimelineView, svg: SVGSVGElement): void {
     if (svg.ownerDocument.defaultView) view.renderScope.register(watchGossamerDensity(svg));
@@ -52,7 +52,7 @@ export function setupGossamerMode(view: RadialTimelineView, svg: SVGSVGElement):
     const beatSliceOut = (e: PointerEvent) => {
         if (!currentGroup) return;
         // A lifted finger leaves the beat's details up to read; a tap elsewhere puts them away.
-        if (isTouch(e)) return;
+        if (leavesSynopsisUp(svg, e)) return;
         const to = e.relatedTarget as Element | null;
         if (to && (currentGroup.contains(to) || to.closest('.rt-gossamer-score-text'))) return;
         svg.classList.remove('scene-hover', 'gossamer-hover');
@@ -96,7 +96,7 @@ export function setupGossamerMode(view: RadialTimelineView, svg: SVGSVGElement):
     };
 
     const scoreOut = (e: PointerEvent) => {
-        if (isTouch(e)) return;
+        if (leavesSynopsisUp(svg, e)) return;
         const to = e.relatedTarget as Element | null;
         if (to?.closest('.rt-scene-group[data-item-type="Beat"], .rt-gossamer-score-text')) return;
         clearBeatHover();
@@ -172,15 +172,6 @@ export function setupGossamerMode(view: RadialTimelineView, svg: SVGSVGElement):
     view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointerout', beatSliceOut);
     view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointerover', scoreOver);
     view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointerout', scoreOut);
-
-    // Track for manual cleanup when switching modes
-    view.registerGossamerHandler('pointerover::svg', beatSliceOver);
-    view.registerGossamerHandler('pointerout::svg', beatSliceOut);
-    view.registerGossamerHandler('pointerover::score::svg', scoreOver);
-    view.registerGossamerHandler('pointerout::score::svg', scoreOut);
-    view.registerGossamerHandler('click::beat::svg', beatSliceClickListener);
-    view.registerGossamerHandler('click::score::svg', scoreClickListener);
-    view.registerGossamerHandler('click::bg::svg', backgroundClick);
 
     // Direct beat-group handlers for reliability
     const beatGroups = svg.querySelectorAll('.rt-scene-group[data-item-type="Beat"]');

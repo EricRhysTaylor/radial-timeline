@@ -4,6 +4,7 @@
     *   [Story Vault: Pride & Prejudice](Sample-Vault)
     *   [Story Vault: The Odyssey](Odyssey-Demo-Vault)
     *   [Writing on several computers](Writing-On-Several-Computers)
+    *   [iPad and tablets](iPad-And-Tablets)
     *   [Backups](Backups)
 *   [How to](How-to)
 *   [FAQ](FAQ)

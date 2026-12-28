@@ -1,5 +1,7 @@
 import type { App } from 'obsidian';
+import { hasDesktopFeatures } from '../platform/nodeModules';
 import { getVaultAbsolutePath } from '../utils/exportFormats';
+import { openWithDeviceApp } from '../utils/obsidianInternals';
 import { t } from '../i18n';
 import type { DeliveryFormat } from './exportDelivery';
 
@@ -10,6 +12,7 @@ export async function openExportedFile(app: App, vaultPath: string, format: Deli
         await app.workspace.openLinkText(vaultPath, '', 'tab');
         return;
     }
+    if (!hasDesktopFeatures() && await openWithDeviceApp(app, vaultPath)) return;
     const absolute = getVaultAbsolutePath({ app }, vaultPath);
     if (!absolute) throw new Error(t('ui.exportDeliveryReviewModal.openWithDeviceApp'));
     const shell = (window as unknown as { require?: (name: string) => { shell?: { openPath(path: string): Promise<string> } } }).require?.('electron').shell;

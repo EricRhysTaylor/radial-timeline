@@ -1,3 +1,4 @@
+import type { SubplotRingDragController } from './SubplotRingDragController';
 import { sleep } from '../../utils/sleep';
 import { Notice, TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
@@ -26,6 +27,7 @@ import { DRAG_DROP_ARC_RADIUS } from '../../renderer/layout/LayoutConstants';
 import { t } from '../../i18n';
 import { askAboutAttachedSketches, applyAttachedSketchMove, runSceneMoveWithSketches } from '../../timetable/sketchSceneMove';
 import { listenOnOwnerWindow } from '../../utils/pressListeners';
+import { isHoldingStill, keepSwipeOffScene } from './sceneHold';
 import { clearHoverForDrag } from './pressHold';
 import { sameTimetableBeatOrder, timetableBeatDropIndex, timetableBeatKeepsOrder, type TimetableBeatOrder } from '../../timetable/timetablePlacement';
 import { showBeatOrderNotice } from '../../timetable/beatOrderNotice';
@@ -167,7 +169,7 @@ export function isDragInteractionActive(): boolean {
     return dragInteractionActive;
 }
 
-/** A finger is pressed on an outer-ring scene: a long press lifts it to move. */
+/** A finger is pressed on an outer-ring scene, to tap it or to move it. */
 let touchPressActive = false;
 export function isTouchPressActive(): boolean {
     return touchPressActive;
@@ -212,7 +214,6 @@ export class OuterRingDragController {
     private originStartAngle?: number;
     private originOuterR?: number;
     private sourcePath: string | null = null;
-    private sourceScenePathEl: SVGPathElement | null = null;
     /** Stops the current press's listeners on its own window (see listenOnOwnerWindow). */
     private endPress: (() => void) | null = null;
     private readonly overlays: DragOverlays;
@@ -224,19 +225,26 @@ export class OuterRingDragController {
         this.overlays = new DragOverlays(svg, DRAG_DROP_ARC_RADIUS);
     }
 
-    attach(): void {
+    private subplots?: SubplotRingDragController;
+
+    attach(subplots?: SubplotRingDragController): void {
         if (this.options.mode !== 'narrative') return;
         
-        // Only the outer ring reorders. Scenes on subplot rings drag to change
-        // subplots (SubplotRingDragController); the All Scenes ring does not.
+        // Use the All Scenes copy for manuscript order, even for a drag from a subplot.
         const outerRing = this.getOuterRingIndex();
         const draggableGroups = Array.from(
             this.svg.querySelectorAll<SVGGElement>('.rt-scene-group[data-item-type="Scene"], .rt-scene-group[data-item-type="Beat"]')
         ).filter(g => Number(g.getAttribute('data-ring') ?? -1) === outerRing);
         if (!draggableGroups.length) return;
 
+        this.subplots = subplots;
+        subplots?.connect(draggableGroups, (event, all, source) => this.startDrag(event, all, source));
+
         // Mark outer ring groups so CSS can scope grab cursor to them only
-        draggableGroups.forEach(g => g.setAttribute('data-draggable', 'true'));
+        draggableGroups.forEach(g => {
+            g.setAttribute('data-draggable', 'true');
+            keepSwipeOffScene(g);
+        });
 
         // Create the tangent-aligned drag reorder indicator (move-horizontal arrows)
         this.overlays.createIndicator();
@@ -249,6 +257,7 @@ export class OuterRingDragController {
                 this.holdTimer = null;
             }
             this.stopPressListeners();
+            this.subplots?.clear();
         });
 
         draggableGroups.forEach(group => {
@@ -256,9 +265,8 @@ export class OuterRingDragController {
             const scenePath = group.querySelector('.rt-scene-path');
             if (scenePath) {
                 this.view.renderScope.registerDomEvent(scenePath as unknown as HTMLElement, 'pointerdown', (evt: PointerEvent) => this.startDrag(evt, group));
-                // A finger holding a scene moves the scene, not the page. Chromium
+                // A finger on a scene moves the scene, not the page. Chromium
                 // ignores touch-action on SVG shapes, so the move is held back here.
-                // A swipe that ends the press first (onPointerMove) still scrolls.
                 // (A touchmove listener on an element, not the window, can cancel.)
                 this.view.renderScope.registerDomEvent(scenePath as unknown as HTMLElement, 'touchmove', (evt: Event) => {
                     if (touchPressActive && evt.cancelable) evt.preventDefault();
@@ -291,7 +299,7 @@ export class OuterRingDragController {
 
     /**
      * Determine the outer ring index (the highest ring number among all scene groups).
-     * Only the outer ring supports drag reorder; inner subplot rings are read-only.
+     * Only an outer destination can change manuscript order.
      */
     private getOuterRingIndex(): number {
         return getOuterRingIndex(this.svg);
@@ -647,8 +655,7 @@ export class OuterRingDragController {
 
     /**
      * Reorder targets are on the outer ring only: its scenes and beats, and
-     * its empty acts. A drop on a subplot ring does nothing from here — the
-     * All Scenes ring is no subplot membership.
+     * its empty acts. Inner destinations go through the membership controller.
      */
     private isValidTarget(target: DropTarget): boolean {
         return target.type === 'void' ? target.isOuterRing : target.ring === this.getOuterRingIndex();
@@ -656,7 +663,7 @@ export class OuterRingDragController {
 
     private findDropTarget(evt: PointerEvent): DropTarget | null {
         const fromPoint = this.svg.ownerDocument.elementFromPoint(evt.clientX, evt.clientY);
-        if (!fromPoint) return null;
+        if (!fromPoint || !this.svg.contains(fromPoint)) return null;
         
         // First check for void cells (empty act areas or empty subplot rings)
         // Look for ANY void cell with data-act attribute (all rings)
@@ -690,6 +697,7 @@ export class OuterRingDragController {
 
 
     private resetState(): void {
+        this.subplots?.clear();
         // Only mark interaction time if a drag was actually in progress
         // Quick clicks should NOT block the click handler
         if (this.dragging) {
@@ -703,10 +711,6 @@ export class OuterRingDragController {
         this.sourcePath = null;
         this.sourceItemType = 'Scene';
         this.originModalColor = undefined;
-        if (this.sourceScenePathEl) {
-            this.sourceScenePathEl.style.removeProperty('fill');
-        }
-        this.sourceScenePathEl = null;
         if (this.sourceSceneGroup) {
             this.sourceSceneGroup.classList.remove('rt-drag-source');
             this.sourceSceneGroup.style.removeProperty('--rt-drag-stroke-color');
@@ -737,14 +741,8 @@ export class OuterRingDragController {
         this.sourceSceneGroup.classList.add('rt-drag-source');
         if (this.originColor) {
             this.sourceSceneGroup.style.setProperty('--rt-drag-stroke-color', this.originColor);
-            if (this.sourceScenePathEl) {
-                this.sourceScenePathEl.style.setProperty('fill', this.originColor);
-            }
         } else {
             this.sourceSceneGroup.style.removeProperty('--rt-drag-stroke-color');
-            if (this.sourceScenePathEl) {
-                this.sourceScenePathEl.style.removeProperty('fill');
-            }
         }
         this.hideDragIndicator(); // Hide tangent arrows during drag
         this.log('beginDrag', { sceneId: this.sourceSceneId, itemType: this.sourceItemType });
@@ -1147,13 +1145,6 @@ export class OuterRingDragController {
             const dx = evt.clientX - this.startX;
             const dy = evt.clientY - this.startY;
             if (Math.sqrt(dx * dx + dy * dy) >= this.MOVE_THRESHOLD_PX) {
-                // A finger must hold still before a scene lifts: a quick swipe
-                // moves nothing, and the tap that follows opens nothing.
-                if (touchPressActive) {
-                    lastInteractionTime = Date.now();
-                    this.resetState();
-                    return;
-                }
                 if (this.holdTimer !== null) {
                     window.clearTimeout(this.holdTimer);
                     this.holdTimer = null;
@@ -1161,14 +1152,21 @@ export class OuterRingDragController {
                 this.beginDrag();
             }
         }
-        if (this.dragging) {
-            const target = this.findDropTarget(evt);
+        // A finger that only drifts where it pressed is not over a drop target yet.
+        if (this.dragging && !isHoldingStill()) {
+            const target = this.subplots?.preview(evt) ? null : this.findDropTarget(evt);
             this.setHighlight(target);
+            if (target) this.subplots?.showPlacement(evt);
             this.log('drag move', { targetType: target?.type });
         }
     }
 
     private async onPointerUp(evt: PointerEvent): Promise<void> {
+        if (this.subplots && Math.hypot(evt.clientX - this.startX, evt.clientY - this.startY) < this.MOVE_THRESHOLD_PX) {
+            this.resetState();
+            return;
+        }
+        if (this.subplots && !this.dragging) this.beginDrag();
         if (this.holdTimer !== null) {
             window.clearTimeout(this.holdTimer);
             this.holdTimer = null;
@@ -1177,7 +1175,20 @@ export class OuterRingDragController {
         this.stopPressListeners();
 
         if (this.dragging) {
-            // Drag was in progress - finish it and prevent click handler from firing
+            // A quick lift can cross the last ring boundary without another move.
+            if (this.subplots) {
+                if (this.subplots.preview(evt)) {
+                    this.clearHighlight();
+                    this.confirming = true;
+                    try { await this.subplots.drop(evt.shiftKey); }
+                    finally {
+                        this.confirming = false;
+                        this.resetState();
+                    }
+                    return;
+                }
+                this.setHighlight(this.findDropTarget(evt));
+            }
             await this.finishDrag();
         } else {
             // No drag happened - just reset, let the click event fire naturally
@@ -1199,6 +1210,7 @@ export class OuterRingDragController {
     }
 
     private onKey(evt: KeyboardEvent): void {
+        if (evt.key === 'Shift') this.subplots?.updateShift(true);
         // Escape cancels the drag; nothing changes.
         if (evt.key === 'Escape' && this.sourceSceneGroup && !this.confirming) this.resetState();
     }
@@ -1235,8 +1247,10 @@ export class OuterRingDragController {
         return voidCount > 0;
     }
 
-    private startDrag(evt: PointerEvent, group: SVGGElement): void {
-        if (evt.button !== 0) return;
+    private startDrag(evt: PointerEvent, group: SVGGElement, source = group): void {
+        if (evt.isPrimary === false || evt.button !== 0 || this.confirming) return;
+        // A primary press supersedes a lost release, never a pending confirmation.
+        if (this.endPress) this.resetState();
         
         const sceneId = this.getSceneIdFromSceneGroup(group);
         if (!sceneId) return;
@@ -1257,9 +1271,9 @@ export class OuterRingDragController {
         
         this.sourceSceneId = sceneId;
         this.sourceSceneGroup = group;
-        this.sourceScenePathEl = group.querySelector<SVGPathElement>('.rt-scene-path');
         this.sourceItemType = (group.getAttribute('data-item-type') as 'Scene' | 'Beat') || 'Scene';
         this.sourcePath = filePath;
+        if (this.sourceItemType === 'Scene') this.subplots?.prepare(source, filePath, evt);
         dragInteractionActive = true;
         touchPressActive = evt.pointerType === 'touch';
         this.startX = evt.clientX;
@@ -1282,10 +1296,12 @@ export class OuterRingDragController {
         // Follow the press on the timeline's own window, a popout's included.
         this.stopPressListeners();
         this.endPress = listenOnOwnerWindow(group, {
-            pointermove: (e) => this.onPointerMove(e),
-            pointerup: (e) => { void this.onPointerUp(e); },
-            pointercancel: () => this.onPointerCancel(),
+            pointermove: (e) => { if (e.pointerId === evt.pointerId) this.onPointerMove(e); },
+            pointerup: (e) => { if (e.pointerId === evt.pointerId) void this.onPointerUp(e); },
+            pointercancel: (e) => { if (e.pointerId === evt.pointerId) this.onPointerCancel(); },
+            blur: () => this.onPointerCancel(),
             keydown: (e) => this.onKey(e),
+            keyup: (e) => { if (e.key === 'Shift') this.subplots?.updateShift(false); },
         });
 
         this.log('pointerdown', { sceneId, path: filePath });

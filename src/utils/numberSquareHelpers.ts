@@ -47,8 +47,7 @@ export const NUMBER_SQUARE_FIT = {
     /** Never more than this times today's size. */
     maxScale: 1.5,
     /**
-     * Sizes come in steps of this much (1×, 1.25×, 1.5×), so a ring shows at
-     * most three sizes rather than a slightly different one per square.
+     * Each ring chooses one base size in these steps (1×, 1.25×, 1.5×).
      */
     step: 0.25,
     /** Neighbouring squares on a ring keep this share of the arc between them. */
@@ -74,9 +73,8 @@ export interface NumberSquareFitInput {
 }
 
 /**
- * One scale per square: each square grows as far as its own room allows, so a
- * thin slice somewhere on the ring no longer holds every square on that ring
- * at today's size (Eric, 2026-12-08). The scale is the smallest of
+ * Every badge on a ring uses one font and height. Its width follows the
+ * measured digits. The ring uses the tightest safe scale across its badges:
  * - the ring-share limit (square height vs ring width),
  * - the room between the square and the scene title band (`titleClearance`
  *   from the ring's outer edge, so the square never reaches the titles),
@@ -115,10 +113,10 @@ export function fitNumberSquareScales(squares: NumberSquareFitInput[], titleClea
             if (k === count - 1) gap += 2 * Math.PI;
             return Math.min(p.radius, q.radius) * gap;
         };
+        let scale: number = maxScale * labelScale;
         byAngle.forEach((index, k) => {
             const sq = squares[index];
             const reach = halfDiagonal(sq);
-            let scale: number = maxScale * labelScale;
             scale = Math.min(scale, (ringShare * sq.ringWidth) / sq.height);
             const radialRoom = sq.ringInner + sq.ringWidth - titleClearance - sq.radius;
             scale = Math.min(scale, radialRoom / reach);
@@ -128,11 +126,12 @@ export function fitNumberSquareScales(squares: NumberSquareFitInput[], titleClea
                     scale = Math.min(scale, (arc / 2 - midMarkHalf) / reach);
                 }
             }
-            // Follow Obsidian can grow a fitted square only into remaining room.
-            const base = Math.min(scale, maxScale);
-            const stepped = 1 + Math.floor((base - 1) / step + 1e-9) * step;
-            scales[index] = Number.isFinite(stepped) ? Math.max(1, Math.min(scale, stepped * labelScale)) : 1;
         });
+        // Round once for the entire ring, including across act boundaries.
+        const base = Math.min(scale, maxScale);
+        const stepped = 1 + Math.floor((base - 1) / step + 1e-9) * step;
+        const fitted = Number.isFinite(stepped) ? Math.max(1, Math.min(scale, stepped * labelScale)) : 1;
+        for (const index of indices) scales[index] = fitted;
     });
     return scales;
 }

@@ -119,7 +119,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.ert-vault-picker__detail {
+:is(.ert-vault-picker__detail, .ert-drag-confirm-choice-detail) {
   font-size: var(--font-ui-small);
   color: var(--text-muted);
 }
@@ -518,7 +518,7 @@
 
 /* Shared move and note confirmations */
 
-:is(.ert-drag-confirm-list, .ert-drag-confirm-section, .ert-drag-confirm-history-list,
+:is(.ert-drag-confirm-list, .ert-drag-confirm-section, .ert-drag-confirm-move, .ert-drag-confirm-history-list,
     .ert-drag-confirm-impact-text, .ert-drag-confirm-history-item, .ert-drag-confirm-rename-list,
     .ert-place-body, .ert-place-section, .ert-place-list, .ert-place-row, .ert-place-keep-text) {
   display: flex;
@@ -547,7 +547,7 @@
   margin: 0;
 }
 
-:is(.ert-drag-confirm-section, .ert-place-section) {
+:is(.ert-drag-confirm-section, .ert-drag-confirm-move, .ert-place-section) {
   gap: var(--ert-gap-cozy);
 }
 
@@ -645,6 +645,18 @@
   display: flex;
   align-items: flex-start;
   gap: var(--ert-gap-md);
+}
+
+/* What one drop can do, as cards; the summary under them follows the chosen one. */
+.ert-drag-confirm-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--ert-gap-cozy);
+}
+
+.ert-ui.ert-scope--modal button.ert-drag-confirm-choice.is-chosen {
+  border-color: var(--ert-confirm-accent, var(--interactive-accent));
+  box-shadow: 0 0 0 1px var(--ert-confirm-accent, var(--interactive-accent));
 }
 
 /* A consequence to weigh before Begin, such as a subplot losing its last scene. */
@@ -812,6 +824,7 @@
 }
 
 .ert-ui.ert-scope--modal .ert-drag-confirm-modal .ert-modal-badge {
+  padding: var(--ert-gap-2xs) var(--ert-pad-xs);
   color: var(--ert-confirm-ink);
   border-color: color-mix(in srgb, var(--ert-confirm-accent, var(--interactive-accent)) 45%, var(--background-modifier-border));
   background: color-mix(in srgb, var(--ert-confirm-accent, var(--interactive-accent)) 12%, var(--background-secondary));
@@ -2097,6 +2110,7 @@
 }
 
 .ert-vault-picker__title,
+.ert-drag-confirm-choice-title,
 .ert-bookFromCommunity__label {
     font-weight: var(--font-semibold);
     color: var(--text-normal);

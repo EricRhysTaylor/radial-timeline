@@ -43,7 +43,7 @@ import type { RadialTimelineView } from '../TimeLineView';
 type Handler = (event: unknown) => void;
 
 /** A timeline with two scenes, and the pointer events its mode listens for. */
-function timeline(mode: 'narrative' | 'progress' | 'chronologue') {
+function timeline(mode: 'narrative' | 'progress' | 'chronologue', pointerType: 'mouse' | 'pen' | 'touch' = 'mouse') {
     const scene = (id: string) => {
         const group = {
             closest: () => group, contains: (node: unknown) => node === group,
@@ -72,7 +72,7 @@ function timeline(mode: 'narrative' | 'progress' | 'chronologue') {
     else if (mode === 'progress') setupMainPlotMode(view, wheel);
     else setupAllScenesDelegatedHover(view, { querySelector: () => svg } as unknown as HTMLElement, []); // SAFE: only finds the wheel
     const send = (type: string, target: unknown, relatedTarget: unknown = null, resting?: unknown, buttons = 0) =>
-        handlers.filter(([name]) => name === type).forEach(([, handler]) => handler({ target, relatedTarget, resting, buttons, pointerType: 'mouse' }));
+        handlers.filter(([name]) => name === type).forEach(([, handler]) => handler({ target, relatedTarget, resting, buttons, pointerType }));
     const press = (type: string, target: unknown, relatedTarget: unknown = null) => send(type, target, relatedTarget, undefined, 1);
     return { scenes, classes, press, send, view, gap };
 }
@@ -82,6 +82,33 @@ it('enters Chronologue without restyling the wheel before the manager measures i
     calls.length = 0;
     wheel.send('pointerover', wheel.scenes[0]);
     expect(calls).toEqual(['hover']);
+});
+
+it.each(['touch', 'pen'] as const)('replaces a tapped Chronologue synopsis once when a %s selects another scene', pointer => {
+    const { scenes, send } = timeline('chronologue', pointer);
+    calls.length = 0;
+    send('pointerover', scenes[0]);
+    // A lift can leave the synopsis on screen without sending pointerout.
+    send('pointerover', scenes[1]);
+    expect(calls).toEqual(['hover', 'leave', 'hover']);
+    stopChronologueHover();
+    expect(calls.at(-1)).toBe('leave');
+});
+
+it.each(['touch', 'pen'] as const)('clears a retained %s preview on lift during a subplot drag', pointer => {
+    const { scenes, classes, send } = timeline('progress', pointer);
+    send('pointerover', scenes[0]);
+    calls.length = 0;
+    subplotDrag = true;
+    try {
+        send('pointerout', scenes[0]);
+        expect(calls).toEqual(['leave']);
+        expect(classes.has('scene-hover')).toBe(false);
+    } finally {
+        subplotDrag = false;
+    }
+    send('pointerover', scenes[1]);
+    expect(calls.at(-1)).toBe('hover');
 });
 
 it.each(['pointermove', 'pointerout', 'frame'])('clears Progress hover on %s during subplot drag', event => {
@@ -219,6 +246,15 @@ it.each(['shift', 'alien'] as const)('restores Chronologue before %s and resumes
 
 describe.each(['narrative', 'progress', 'chronologue'] as const)('%s hover with two timelines open', mode => {
     beforeEach(() => { calls.length = 0; });
+
+    it('keeps the tapped synopsis visible when a finger lifts', () => {
+        const { scenes, send, classes } = timeline(mode, 'touch');
+        send('pointerover', scenes[0]);
+        calls.length = 0;
+        send('pointerout', scenes[0]);
+        expect(calls).toEqual([]);
+        expect(classes.has('scene-hover')).toBe(true);
+    });
 
     it('leaves a scene when the pointer jumps to a scene in the other timeline', () => {
         const here = timeline(mode), there = timeline(mode);

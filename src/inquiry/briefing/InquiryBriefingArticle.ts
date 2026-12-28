@@ -538,7 +538,7 @@ export class InquiryBriefingArticle extends Component {
     private appendStyledPlainText(container: HTMLElement, text: string, sceneRefStyle: 'callout' | 'headline'): void {
         const content = text || '';
         if (!content) return;
-        const regex = /"[^"\n]+"|(?<!\w)'[^'\n]+'(?!\w)|\bscn_[a-z0-9]+\b/gi;
+        const regex = /"[^"\n]+"|\B'[^'\n]+'(?!\w)|\bscn_[a-z0-9]+\b/gi;
         let cursor = 0;
         let match: RegExpExecArray | null = regex.exec(content);
         while (match) {

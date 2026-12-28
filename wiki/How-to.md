@@ -58,7 +58,7 @@ Always update both:
 ### Method 2: Drag & Drop (Narrative Mode Only)
 
 - Switch to **Narrative Mode**
-- Drag a **scene** or **beat note** on the **outer ring** (cursor becomes double arrow)
+- Start on any copy of a **scene** or on an outer-ring **beat note**. Drop on the **outer ring**.
 
 ![Drag scene start](images/ui-drag.png)
 
@@ -70,7 +70,7 @@ Always update both:
 
 This method automatically updates ordering for you.
 
-**Note:** Reordering works on the **outer ring only**. You can drag into an empty act by dropping onto one of the empty **void** cells for that act.
+**Note:** Drop on the **outer ring** to reorder. You can drag into an empty act by dropping onto one of the empty **void** cells for that act.
 
 ### Summary
 
@@ -81,13 +81,17 @@ This method automatically updates ordering for you.
 
 ## Move Scenes Between Subplots
 
-**Move a scene to another subplot** (Narrative, Chronologue and Progress modes): drag the scene where it sits on one subplot ring and drop it on another subplot's ring, on a scene or an empty cell. It leaves the subplot you grabbed it from and joins the one you dropped it on; its other subplots stay. Hold **Shift** as you drop to add the subplot and keep the one you grabbed. The ring you're over is outlined in its subplot color. On a move, the scene takes that color too; with Shift it keeps its own, since it stays where it is. A label by the pointer says what the drop will do, and the confirmation uses the destination's color. In Narrative and Chronologue the outer ring lists every scene and keeps its own drag (reorder, re-date), so start from the scene's subplot ring. In Progress mode the outer ring is Main Plot and works like any subplot ring. A scene with no Subplot is in Main Plot. Only the scene's Subplot field changes: nothing is renamed or reordered, and its act stays put even if you drop it in another act. Each change offers **Undo**, and right-clicking a scene gives the same Move, Add and Remove actions.
+**Move a scene to another subplot** in Narrative, Chronologue or Progress. Drag any copy of the scene onto a scene or empty cell in a different subplot ring. Review the destination before you confirm.
+
+- **Move** replaces the subplot you dragged from. **Add** keeps all existing subplots. On desktop in Narrative or Progress, hold Shift to preview Add. In Chronologue, Shift compares times. Release the scene and choose Add in the dialog.
+- From **All Scenes**, a scene with several subplots defaults to **Add**. Choose the specific subplot to replace if you want a move.
+- In **Progress**, the outer ring is a plot, usually Main Plot. Dropping there changes membership. A subplot change leaves the scene's order, act and date alone and offers **Undo**.
 
 ![Dragging a scene from Relationship to Investigation: the destination ring highlights and the pointer label previews the membership change](images/release-7-5-subplot-drag.png)
 
 ## Change a Scene’s Date
 
-Drag a scene on Chronologue’s outer All Scenes ring, then review its new date and whether undated followers should travel with it. See [Chronologue placement](Chronologue-Mode#drag-a-scene-to-change-its-date).
+Drag any copy of a scene onto Chronologue’s outer All Scenes ring, then review its new date and whether undated followers should travel with it. See [Chronologue placement](Chronologue-Mode#drag-a-scene-to-change-its-date).
 
 ## Manage Subplots in Bulk
 

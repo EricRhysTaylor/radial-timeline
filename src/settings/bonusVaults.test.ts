@@ -1,9 +1,19 @@
 import { describe, expect, it } from 'vitest';
+import { Platform } from 'obsidian';
 import { BONUS_VAULTS, ODYSSEY_OTHERWORLD } from './bonusVaults';
 import { cleanWorldZones, parseWorldWhen, resolveWorldZone, worldClockMoment, worldWhenTextAt } from '../utils/worldClock';
 import { WORLD_SCHEMA_VERSION } from '../utils/planetaryMars';
 import { isPlanetLook } from '../utils/planetLook';
 import { chooseSceneZone, homeZoneOf, readSceneTime } from '../utils/sceneClock';
+
+describe('what a story promises', () => {
+    it('names Inquiry on a computer and never on a tablet, which has no Inquiry', () => {
+        const naming = () => BONUS_VAULTS.filter(vault => /Inquiry/.test(vault.description)).map(vault => vault.id);
+        expect(naming()).toEqual(['pride-and-prejudice', 'odyssey']);
+        Platform.isMobile = true;
+        try { expect(naming()).toEqual([]); } finally { Platform.isMobile = false; }
+    });
+});
 
 describe('The Odyssey\'s invented world', () => {
     const worlds = [ODYSSEY_OTHERWORLD];

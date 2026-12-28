@@ -57,8 +57,7 @@ describe('fitNumberSquareScales', () => {
         expect(squares[0].radius + reach).toBeLessThanOrEqual(200 + 135 - 49.5 + 1e-9);
     });
 
-    it('grows squares in wide cells even when the same ring has thin ones', () => {
-        // Eric, 2026-12-08: one crowded stretch held every square on the ring at today's size.
+    it('keeps wide cells at the same height as narrow cells on one ring', () => {
         // Ten wide cells over half the ring, then forty thin cells over the other half.
         const ringInner = 300, ringWidth = 200, radius = ringInner + ringWidth / 2;
         const angles = [
@@ -67,20 +66,15 @@ describe('fitNumberSquareScales', () => {
         ];
         const squares = angles.map(angle => ({ ringInner, ringWidth, radius, angle, width: 24, height: 18 }));
         const scales = fitNumberSquareScales(squares, TITLE_CLEARANCE);
-        // Squares between two wide cells grow; squares beside a thin cell stay at today's size.
-        expect(scales.slice(1, 10)).toEqual(new Array(9).fill(1.5));
-        expect(scales.slice(11)).toEqual(new Array(39).fill(1));
-        // Every grown square still keeps clear of its neighbours and of each cell's middle.
-        const reach = (i: number) => (Math.hypot(24, 18) / 2) * scales[i];
-        squares.forEach((sq, i) => {
-            const j = (i + 1) % squares.length;
-            if (scales[i] === 1 && scales[j] === 1) return; // today's size, as before
-            let gap = squares[j].angle - sq.angle;
-            if (gap <= 0) gap += 2 * Math.PI;
-            const arc = radius * gap;
-            expect(reach(i) + reach(j)).toBeLessThanOrEqual(NUMBER_SQUARE_FIT.arcShare * arc + 1e-9);
-            expect(Math.max(reach(i), reach(j)) + NUMBER_SQUARE_FIT.midMarkHalf).toBeLessThanOrEqual(arc / 2 + 1e-9);
-        });
+        expect(scales).toEqual(squares.map(() => 1));
+    });
+
+    it('uses the widest digit run when fitting both sides of the seam', () => {
+        const mixed = ring(200, 150, 8);
+        mixed[0].width = 52;
+        const fitted = fitNumberSquareScales(mixed, 44, 1.15);
+        expect(new Set(fitted).size).toBe(1);
+        expect(fitted[0]).toBeLessThan(fitNumberSquareScales(ring(200, 150, 8), 44, 1.15)[0]);
     });
 
     it('uses only whole steps: 1×, 1.25× or 1.5×', () => {

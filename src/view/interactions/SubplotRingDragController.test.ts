@@ -1,28 +1,37 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TFile } from 'obsidian';
-import type { DragConfirmCurrentMoveSummary } from '../../modals/DragConfirmModal';
+import { Platform, TFile, type App } from 'obsidian';
+import type { DragConfirmChoices, DragConfirmCurrentMoveSummary } from '../../modals/DragConfirmModal';
 import type { SceneUpdate } from '../../services/SceneReorderService';
 import { describeSubplotMembershipChange, type SubplotMembershipChange } from '../../services/SubplotMembership';
 import { t } from '../../i18n';
 import { isDragInteractionActive, OuterRingDragController } from './OuterRingDragController';
-import { describeSceneFile, isSubplotDragActive, ringOutlinePath, SubplotRingDragController } from './SubplotRingDragController';
+import { ChronologueDragController } from './ChronologueDragController';
+import { ringOutlinePath } from './dragGeometry';
+import { describeSceneFile, isSubplotDragActive, SubplotRingDragController } from './SubplotRingDragController';
 
 // What the confirm dialog showed, what was renumbered, and which membership
 // edits were applied.
 const confirmation = vi.hoisted(() => ({
     hold: false,
     resolvers: [] as Array<(value: boolean) => void>,
+    /** The card the author taps before Begin. */
+    tap: null as number | null,
+    /** Runs at Begin, before the write: Sync brings another device's edit. */
+    syncAtBegin: null as (() => void) | null,
 }));
 const shown: DragConfirmCurrentMoveSummary[] = [];
 const accents: Array<string | undefined> = [];
+const offered: Array<DragConfirmChoices | undefined> = [];
 const renumbered: SceneUpdate[][] = [];
 const memberships: Array<{ path: string; change: SubplotMembershipChange }> = [];
 
 vi.mock('../../modals/DragConfirmModal', () => ({
     DragConfirmModal: class {
-        constructor(_app: unknown, summary: DragConfirmCurrentMoveSummary, _recent: unknown, _onHistory: unknown, accent?: string) {
+        constructor(_app: unknown, summary: DragConfirmCurrentMoveSummary, _recent: unknown, _onHistory: unknown, accent?: string, _item?: string, choices?: DragConfirmChoices) {
             shown.push(summary);
             accents.push(accent);
+            offered.push(choices);
+            if (confirmation.tap !== null) choices?.onChoose(confirmation.tap);
         }
         waitForBegin(): Promise<boolean> {
             return confirmation.hold
@@ -43,13 +52,20 @@ vi.mock('../../services/SceneReorderService', async (importOriginal) => ({
     }),
 }));
 
-vi.mock('../../services/SubplotMembership', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('../../services/SubplotMembership')>()),
-    applySubplotMembershipChange: vi.fn((_app: unknown, file: TFile, change: SubplotMembershipChange) => {
-        memberships.push({ path: file.path, change });
-        return Promise.resolve([]);
-    }),
-}));
+vi.mock('../../services/SubplotMembership', async (importOriginal) => {
+    const real = await importOriginal<typeof import('../../services/SubplotMembership')>();
+    return {
+        ...real,
+        applySubplotMembershipChange: vi.fn(async (app: App, file: TFile, change: SubplotMembershipChange, options: { expected?: string[] }) => {
+            const sync = confirmation.syncAtBegin;
+            confirmation.syncAtBegin = null;
+            sync?.();
+            if (JSON.stringify(real.readSubplotMemberships(app, file)) !== JSON.stringify(options.expected)) throw new real.SubplotsChangedError(real.readSubplotMemberships(app, file));
+            memberships.push({ path: file.path, change });
+            return [];
+        }),
+    };
+});
 
 vi.mock('../../utils/sleep', () => ({ sleep: () => Promise.resolve() }));
 
@@ -73,6 +89,7 @@ class FakeEl {
         setProperty: (name: string, value: string): void => { this.styles[name] = value; },
         removeProperty: (name: string): void => { delete this.styles[name]; },
     };
+    setCssProps(props: Record<string, string>): void { Object.assign(this.styles, props); }
     readonly children: FakeEl[] = [];
     parent: FakeEl | null = null;
 
@@ -217,6 +234,8 @@ type SubplotInternals = {
     updateFeedback(): void;
     reset(): void;
     finishDrop(shift: boolean): Promise<void>;
+    byTouch: boolean;
+    previewDetail(change: SubplotMembershipChange, after: string[], before: string[]): string;
     onPointerUp(event: PointerEvent): Promise<void>;
 };
 
@@ -262,6 +281,9 @@ beforeEach(() => {
     confirmation.resolvers.length = 0;
     shown.length = 0;
     accents.length = 0;
+    offered.length = 0;
+    confirmation.tap = null;
+    confirmation.syncAtBegin = null;
     renumbered.length = 0;
     memberships.length = 0;
 });
@@ -319,6 +341,85 @@ describe('subplot ring drag — the membership contract', () => {
         const added = subplotDrag('narrative', { ...lighthouseSubplots, [path('11 Scene')]: KEEPERS });
         await added.drag('14 Scene', SHIPWRECK_RING, KEEPERS_RING, true);
         expect(shown[1].warning).toBeUndefined();
+    });
+});
+
+describe('subplot ring drag — the Move and Add cards', () => {
+    const MOVE = 0;
+    const ADD = 1;
+
+    it('asks again, on the card already chosen, when the scene got another subplot while the window was open', async () => {
+        const subplots: Record<string, string | string[]> = { ...lighthouseSubplots };
+        confirmation.tap = ADD;
+        confirmation.syncAtBegin = () => { subplots[path('14 Scene')] = [SHIPWRECK, 'The Storm']; confirmation.tap = null; };
+        await subplotDrag('narrative', subplots).drag('14 Scene', SHIPWRECK_RING, KEEPERS_RING, false);
+        expect(shown).toHaveLength(2);
+        expect(offered[1]?.chosen).toBe(ADD);
+        expect(shown[1].contextChange).toBe(`${SHIPWRECK}, The Storm → ${SHIPWRECK}, The Storm, ${KEEPERS}`);
+        expect(memberships).toEqual([{ path: path('14 Scene'), change: { kind: 'add', to: KEEPERS } }]);
+    });
+
+    it('does not silently switch Add to Move if Sync already added the scene', async () => {
+        const subplots: Record<string, string | string[]> = { ...lighthouseSubplots };
+        confirmation.tap = ADD;
+        confirmation.syncAtBegin = () => { subplots[path('14 Scene')] = [SHIPWRECK, KEEPERS]; confirmation.tap = null; };
+        await subplotDrag('narrative', subplots).drag('14 Scene', SHIPWRECK_RING, KEEPERS_RING, false);
+        expect(shown).toHaveLength(1);
+        expect(memberships).toEqual([]);
+    });
+
+    it('opens on Move, and names what each card does', async () => {
+        await subplotDrag('narrative').drag('14 Scene', SHIPWRECK_RING, KEEPERS_RING, false);
+        expect(offered[0]?.chosen).toBe(MOVE);
+        expect(offered[0]?.options.map(({ title, detail }) => [title, detail])).toEqual([
+            ['Move', `Leaves ${SHIPWRECK} for ${KEEPERS}`],
+            ['Add', `Joins ${KEEPERS} and stays in ${SHIPWRECK}`],
+        ]);
+        expect(offered[0]?.options.map(option => option.move.contextChange)).toEqual([
+            `${SHIPWRECK} → ${KEEPERS}`,
+            `${SHIPWRECK} → ${SHIPWRECK}, ${KEEPERS}`,
+        ]);
+    });
+
+    it('a drop without Shift adds the subplot when the author taps Add', async () => {
+        confirmation.tap = ADD;
+        await subplotDrag('narrative').drag('14 Scene', SHIPWRECK_RING, KEEPERS_RING, false);
+        expect(memberships.map(entry => entry.change)).toEqual([{ kind: 'add', to: KEEPERS }]);
+    });
+
+    it('Shift opens on Add, and tapping Move moves the scene', async () => {
+        confirmation.tap = MOVE;
+        await subplotDrag('narrative').drag('14 Scene', SHIPWRECK_RING, KEEPERS_RING, true);
+        expect(offered[0]?.chosen).toBe(ADD);
+        expect(memberships.map(entry => entry.change)).toEqual([{ kind: 'move', from: SHIPWRECK, to: KEEPERS }]);
+    });
+
+    it('shows no cards for a scene already in both subplots: adding would do nothing', async () => {
+        await subplotDrag('narrative', { ...lighthouseSubplots, [path('14 Scene')]: [SHIPWRECK, KEEPERS] }).drag('14 Scene', SHIPWRECK_RING, KEEPERS_RING, false);
+        expect(shown).toHaveLength(1);
+        expect(offered[0]).toBeUndefined();
+    });
+
+    it('warns about the last scene on the Move card only', async () => {
+        await subplotDrag('narrative', { ...lighthouseSubplots, [path('11 Scene')]: KEEPERS }).drag('14 Scene', SHIPWRECK_RING, KEEPERS_RING, true);
+        expect(offered[0]?.options.map(option => Boolean(option.move.warning))).toEqual([true, false]);
+    });
+
+    it('the label under a finger never asks for Shift', () => {
+        const { internals } = subplotDrag('narrative');
+        const change = { kind: 'move', from: SHIPWRECK, to: KEEPERS } as const;
+        expect(internals.previewDetail(change, [KEEPERS], [SHIPWRECK])).toContain('hold Shift');
+        internals.byTouch = true;
+        expect(internals.previewDetail(change, [KEEPERS], [SHIPWRECK])).toBe('Let go to choose Move or Add');
+    });
+
+    it('the label offers no Add for a scene already in the destination', () => {
+        const { internals } = subplotDrag('narrative');
+        const change = { kind: 'move', from: SHIPWRECK, to: KEEPERS } as const;
+        for (const byTouch of [false, true]) {
+            internals.byTouch = byTouch;
+            expect(internals.previewDetail(change, [KEEPERS], [SHIPWRECK, KEEPERS])).toBe(`Subplots: ${KEEPERS}`);
+        }
     });
 });
 
@@ -425,7 +526,43 @@ type OuterInternals = {
     isValidTarget(target: OuterTarget): boolean;
 };
 
-describe('the All Scenes ring reorders and never edits subplots', () => {
+describe('a scene grabbed from All Scenes', () => {
+    it.each(['narrative', 'chronologue'])('offers move and add from one membership in %s', async mode => {
+        await subplotDrag(mode).drag('14 Scene', OUTER, KEEPERS_RING, false);
+        expect(offered[0]?.chosen).toBe(0);
+        expect(offered[0]?.options.map(o => o.title)).toEqual(['Move', 'Add']);
+        expect(memberships[0].change).toEqual({ kind: 'move', from: SHIPWRECK, to: KEEPERS });
+        expect(renumbered).toHaveLength(0);
+    });
+
+    it.each([0, 1, 2])('defaults to Add and permits replacing only the selected membership (%i)', async index => {
+        confirmation.tap = index;
+        const plots = [SHIPWRECK, 'Main Plot'];
+        await subplotDrag('narrative', { ...lighthouseSubplots, [path('14 Scene')]: plots })
+            .drag('14 Scene', OUTER, KEEPERS_RING, false);
+        expect(offered[0]?.chosen).toBe(0);
+        expect(offered[0]?.options.map(o => o.title)).toEqual(['Add', ...plots.map(p => 'Replace ' + p)]);
+        expect(memberships[0].change).toEqual(index ? { kind: 'move', from: plots[index - 1], to: KEEPERS }
+            : { kind: 'add', to: KEEPERS });
+        expect(renumbered).toHaveLength(0);
+    });
+
+    it('does nothing when All Scenes lands on an existing subplot', async () => {
+        await subplotDrag('chronologue', { ...lighthouseSubplots, [path('14 Scene')]: [SHIPWRECK, KEEPERS] })
+            .drag('14 Scene', OUTER, KEEPERS_RING, false);
+        expect(shown).toHaveLength(0);
+        expect(memberships).toHaveLength(0);
+    });
+
+    it('understands implicit Main Plot and Shift without changing book order', async () => {
+        await subplotDrag('narrative').drag('13 Scene', OUTER, KEEPERS_RING, true);
+        expect(offered[0]?.chosen).toBe(1);
+        expect(memberships[0].change).toEqual({ kind: 'add', to: KEEPERS });
+        expect(renumbered).toHaveLength(0);
+    });
+});
+
+describe('only an outer destination may reorder', () => {
     function outer(plugin = makePlugin(lighthouseSubplots)) {
         const { svg, groups } = buildTimeline();
         const controller = new OuterRingDragController({ plugin, renderScope } as never, svg as never, { onRefresh: () => {}, mode: 'narrative' });
@@ -440,7 +577,7 @@ describe('the All Scenes ring reorders and never edits subplots', () => {
         return { internals, groups, grab };
     }
 
-    it('rejects drops on subplot rings', () => {
+    it('excludes subplot destinations from the reorder calculation', () => {
         const { internals, groups, grab } = outer();
         grab('14 Scene');
         const keepersScene = groups.get(`${KEEPERS_RING}:21 Scene`)!;
@@ -545,6 +682,39 @@ describe('a timeline in a popout window follows each press there', () => {
         return { svg, groups, internals };
     }
 
+    it('replaces a stale press with the new primary scene and ignores a second finger', () => {
+        const { groups, internals } = pressOuter();
+        vi.advanceTimersByTime(700);
+        const next = groups.get(`${OUTER}:12 Scene`)!;
+        internals.startDrag(pointer('pointerdown', 0, 0, { isPrimary: false }), next);
+        expect(internals.sourceSceneGroup).not.toBe(next);
+        internals.startDrag(pointer('pointerdown', 0, 0, { isPrimary: true }), next);
+        expect(internals.sourceSceneGroup).toBe(next);
+        expect(internals.dragging).toBe(false);
+        timelineWindow.dispatchEvent(new Event('blur'));
+        vi.advanceTimersByTime(700);
+        expect(internals.sourceSceneGroup).toBeNull();
+        expect(isDragInteractionActive()).toBe(false);
+    });
+
+    it('forwards stationary Shift changes and locks the routed source while choosing', async () => {
+        const { groups, internals } = pressOuter();
+        let finish!: () => void;
+        const waiting = new Promise<void>(resolve => { finish = resolve; });
+        const subplots = { preview: () => true, prepare: vi.fn(), updateShift: vi.fn(), drop: vi.fn(() => waiting), clear: vi.fn() };
+        Object.assign(internals, { subplots });
+        timelineWindow.dispatchEvent(pointer('pointermove', 32));
+        for (const type of ['keydown', 'keyup']) timelineWindow.dispatchEvent(pointer(type, 32, 0, { key: 'Shift' }));
+        expect(subplots.updateShift.mock.calls).toEqual([[true], [false]]);
+        timelineWindow.dispatchEvent(pointer('pointerup', 32));
+        internals.startDrag(pointer('pointerdown'), groups.get(`${OUTER}:12 Scene`)!);
+        expect(subplots.prepare).not.toHaveBeenCalled();
+        expect(subplots.drop).toHaveBeenCalledTimes(1);
+        finish();
+        await vi.runAllTimersAsync();
+        expect(internals.sourceSceneGroup).toBeNull();
+    });
+
     it('a plain click on a scene ends in that window and never leaves the timeline in drag mode', () => {
         const { svg, internals } = pressOuter();
         expect(isDragInteractionActive()).toBe(true);
@@ -613,6 +783,23 @@ describe('a timeline in a popout window follows each press there', () => {
         expect(isSubplotDragActive()).toBe(false);
     });
 
+    it.each(['touch', 'pen'])('uses the %s lift position even when the last move missed the ring', async (pointerType) => {
+        const { svg, groups } = buildTimeline();
+        const controller = new SubplotRingDragController({ plugin: makePlugin(lighthouseSubplots), renderScope, sceneData: [] } as never, svg as never, { mode: 'narrative', onRefresh: () => {} });
+        const internals = controller as unknown as SubplotPress;
+        internals.findTarget = event => (event as PointerEvent).clientX < 50 ? null : ({ ring: KEEPERS_RING, element: new FakeEl(['rt-void-cell'], { 'data-ring': String(KEEPERS_RING) }) });
+        internals.startDrag(pointer('pointerdown', 0, 0, { pointerType, pointerId: 1 }), groups.get(`${SHIPWRECK_RING}:14 Scene`)!);
+        expect(isSubplotDragActive()).toBe(true);
+        timelineWindow.dispatchEvent(pointer('pointermove', 30, 0, { pointerType, pointerId: 1 }));
+        expect(internals.dragging).toBe(true);
+        timelineWindow.dispatchEvent(pointer('pointercancel', 0, 0, { pointerId: 2 }));
+        expect(internals.dragging).toBe(true);
+        timelineWindow.dispatchEvent(pointer('pointerup', 60, 0, { pointerType, pointerId: 1 }));
+        await vi.runAllTimersAsync();
+        expect(memberships).toEqual([{ path: path('14 Scene'), change: { kind: 'move', from: SHIPWRECK, to: KEEPERS } }]);
+        expect(isSubplotDragActive()).toBe(false);
+    });
+
     it('a plain click on a subplot ring scene never leaves a subplot drag armed', () => {
         const { svg, groups } = buildTimeline();
         const controller = new SubplotRingDragController({ plugin: makePlugin(lighthouseSubplots), renderScope, sceneData: [] } as never, svg as never, { mode: 'narrative', onRefresh: () => {} });
@@ -623,5 +810,43 @@ describe('a timeline in a popout window follows each press there', () => {
         expect(internals.dragging).toBe(false);
         expect(isSubplotDragActive()).toBe(false);
         expect(svg.classList.contains('rt-dragging-subplot')).toBe(false);
+    });
+});
+
+// Obsidian on a tablet opens a sidebar on a quick finger move, unless the touch
+// starts on an element whose own style says touch-action: none.
+describe('a finger drag is not a sidebar swipe', () => {
+    beforeEach(() => { Platform.isMobile = true; });
+    afterEach(() => { Platform.isMobile = false; });
+
+    const kept = (svg: FakeEl, ring: number): Array<string | undefined> =>
+        svg.querySelectorAll('.rt-scene-group[data-item-type="Scene"]')
+            .filter(group => group.getAttribute('data-ring') === String(ring))
+            .map(group => group.styles['touch-action']);
+
+    it("Narrative's outer ring keeps every scene's touch", () => {
+        const { svg } = buildTimeline();
+        new OuterRingDragController({ plugin: makePlugin(lighthouseSubplots), renderScope } as never, svg as never, { onRefresh: () => {}, mode: 'narrative' }).attach();
+        expect(new Set(kept(svg, OUTER))).toEqual(new Set(['none']));
+    });
+
+    it("Chronologue's outer ring keeps every scene's touch", () => {
+        const { svg } = buildTimeline();
+        new ChronologueDragController({ plugin: makePlugin(lighthouseSubplots), renderScope } as never, svg as never, { onRefresh: () => {} } as never).attach();
+        expect(new Set(kept(svg, OUTER))).toEqual(new Set(['none']));
+    });
+
+    it("the subplot rings keep every scene's touch", () => {
+        const { svg } = buildTimeline();
+        new SubplotRingDragController({ plugin: makePlugin(lighthouseSubplots), renderScope, sceneData: [] } as never, svg as never, { mode: 'narrative', onRefresh: () => {} }).attach();
+        expect(kept(svg, SHIPWRECK_RING)).toEqual(['none']);
+        expect(kept(svg, KEEPERS_RING)).toEqual(['none']);
+    });
+
+    it('a computer, which has no such swipe, is left as it was', () => {
+        Platform.isMobile = false;
+        const { svg } = buildTimeline();
+        new OuterRingDragController({ plugin: makePlugin(lighthouseSubplots), renderScope } as never, svg as never, { onRefresh: () => {}, mode: 'narrative' }).attach();
+        expect(new Set(kept(svg, OUTER))).toEqual(new Set(['']));
     });
 });

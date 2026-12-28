@@ -5,8 +5,8 @@ import { setupSceneContextMenu } from '../interactions/SceneContextMenu';
 import { linkSceneHoverToTimetable } from '../interactions/TimetableLink';
 import { HoverLeave } from '../interactions/hoverLeave';
 import { isSubplotDragActive, wasRecentlyHandledBySubplotDrag } from '../interactions/SubplotRingDragController';
+import { clearOnTapAway, firstTapShowsScene, isPen, isTouch, leavesSynopsisUp } from '../interactions/touchTap';
 import { clearHoverOnDrag, pressMayClick } from '../interactions/pressHold';
-import { clearOnTapAway, firstTapShowsScene, isTouch } from '../interactions/touchTap';
 import type { RadialTimelineView } from '../TimeLineView';
 
 export function setupMainPlotMode(view: RadialTimelineView, svg: SVGSVGElement): void {
@@ -78,8 +78,8 @@ export function setupMainPlotMode(view: RadialTimelineView, svg: SVGSVGElement):
 
     // Register handlers for Scene elements (main plot scenes)
     view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointerover', (e: PointerEvent) => {
-        // A finger has no hover to go stale: each tap shows what it lands on.
-        if (isTouch(e)) suspendHoverUntilPointerMove = false;
+        // A finger or pen has no hover to go stale: each tap shows what it lands on.
+        if (isTouch(e) || isPen(e)) suspendHoverUntilPointerMove = false;
         if (currentGroup?.contains(e.target as Element) && pressMayClick(svg, e)) {
             hoverLeave.cancel();
             return;
@@ -105,7 +105,7 @@ export function setupMainPlotMode(view: RadialTimelineView, svg: SVGSVGElement):
         const toEl = e.relatedTarget as Element | null;
         if (toEl && currentGroup?.contains(toEl) && pressMayClick(svg, e)) return;
         // A lifted finger leaves the tapped synopsis up, to be read.
-        if (suppressDragHover() || suspendHoverUntilPointerMove || isTouch(e)) return;
+        if (suppressDragHover() || suspendHoverUntilPointerMove || leavesSynopsisUp(svg, e)) return;
 
         // Straight onto another scene of this timeline: its pointerover swaps the two.
         if (currentGroup && toEl && svg.contains(toEl) && (currentGroup.contains(toEl)

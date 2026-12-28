@@ -8,6 +8,7 @@ import { FLOATING_ZONE } from '../../utils/timeZones';
 import { createMarsPlanetaryProfile } from '../../utils/planetaryMars';
 import type { PlacementResult } from '../../modals/ChronologuePlacementModal';
 import { ChronologueDragController, wasRecentlyHandledByChronologueDrag } from './ChronologueDragController';
+import { beside } from './dragGeometry';
 import { formatUpdateWhen } from '../../timelineRepair/frontmatterWriter';
 import { formatWorldWhen, parseWorldWhen, worldClockMoment, worldWhenAt } from '../../utils/worldClock';
 
@@ -101,11 +102,13 @@ function harness(): DragHarness {
     } as TimelineItem));
     const controller = Object.assign(Object.create(ChronologueDragController.prototype), {
         view: {
+            chronologueState: { shift: false, alien: false },
             sceneData,
             plugin: { settings: { planetaryProfiles: [MARS_WORLD, ELLAR_WORLD] }, app: { vault: { getAbstractFileByPath: (path: string) => new TFile(path), getFileByPath: (path: string) => new TFile(path) } } },
         },
         options: { onRefresh: vi.fn() },
         overlays: { clear: vi.fn(), showTick: vi.fn(), showArc: vi.fn() },
+        outline: { show: vi.fn(), clear: vi.fn() }, label: { show: vi.fn(), hide: vi.fn() },
         svg: element(),
         dragging: true,
         sourceGroup: element(), sourcePath: 'A.md', sourceStartAngle: 0,
@@ -255,6 +258,8 @@ describe('a Chronologue timeline in a popout window follows each press there', (
         Object.assign(view.plugin.app, { metadataCache: { getFileCache: () => null } });
         Object.assign(drag, { dragging: false, sourceGroup: null, sourcePath: null, currentTarget: null });
         Object.assign((drag as unknown as { overlays: object }).overlays, { hideIndicator: vi.fn() });
+        const { svg } = drag as unknown as { svg: { ownerDocument?: object } };
+        svg.ownerDocument ??= { elementFromPoint: () => null };
         const group = Object.assign(element(), {
             win: popout,
             ownerDocument: { documentElement: {} },
@@ -300,6 +305,30 @@ describe('a Chronologue timeline in a popout window follows each press there', (
         expect(pending.writes).not.toHaveBeenCalled();
     });
 
+    it('abandons a missing release on blur and clears the timer', () => {
+        const drag = press();
+        popout.dispatchEvent(new Event('blur'));
+        vi.advanceTimersByTime(750);
+        expect(drag.sourcePath).toBeNull();
+        expect(pending.resolvers).toHaveLength(0);
+    });
+
+    it('locks the source until a routed subplot confirmation finishes', async () => {
+        let finish!: () => void;
+        const waiting = new Promise<void>(resolve => { finish = resolve; });
+        const subplots = { prepare: vi.fn(), preview: () => true, drop: vi.fn(() => waiting), clear: vi.fn() };
+        const drag = press((_items, c) => Object.assign(c, { subplots }));
+        popout.dispatchEvent(pointer('pointermove', 32));
+        popout.dispatchEvent(pointer('pointerup', 32));
+        expect(drag.committing).toBe(true);
+        drag.startDrag(pointer('pointerdown'), drag.sourceGroup!);
+        expect(subplots.prepare).toHaveBeenCalledTimes(1);
+        finish();
+        await vi.runAllTimersAsync();
+        expect(drag.committing).toBe(false);
+        expect(drag.sourcePath).toBeNull();
+    });
+
     it.each([['moving', 'move'], ['holding', 'hold']])('refuses a scene on a world with no link to Earth as the drag starts, by %s', (_label, how) => {
         const drag = press(scenes => onMars(scenes[0], '2025-12-11 08:00'));
         const findTarget = vi.spyOn(drag, 'findDropTarget');
@@ -324,6 +353,20 @@ describe('a Chronologue timeline in a popout window follows each press there', (
         expect((drag as unknown as { refusedPress: boolean }).refusedPress).toBe(false);
     });
 
+    it('suppresses the click after a refused hold in a book with no subplot destinations', () => {
+        vi.advanceTimersByTime(1500);
+        const drag = press((scenes, controller) => {
+            onMars(scenes[0], '2025-12-11 08:00');
+            Object.assign(controller, { canChangePlots: false, subplots: { prepare: vi.fn(), clear: vi.fn() } });
+        });
+        vi.advanceTimersByTime(600);
+        expect(pending.notices).toHaveLength(1);
+        expect(wasRecentlyHandledByChronologueDrag()).toBe(false);
+        popout.dispatchEvent(pointer('pointerup'));
+        expect(wasRecentlyHandledByChronologueDrag()).toBe(true);
+        expect(drag.sourcePath).toBeNull();
+    });
+
     it('a refused press whose release was lost does not refuse the next press', () => {
         const drag = press((_scenes, controller) => Object.assign(controller, { refusedPress: true }));
         vi.spyOn(drag, 'findDropTarget').mockReturnValue(null);
@@ -336,6 +379,17 @@ describe('a Chronologue timeline in a popout window follows each press there', (
         popout.dispatchEvent(pointer('pointerup'));
         expect(pending.notices).toHaveLength(0);
         expect(drag.dragging).toBe(false);
+    });
+});
+
+describe('the drag label stays inside the window', () => {
+    it.each([
+        ['after the pointer when it fits', 100, 300, 1000, 116],
+        ['before the pointer when the window ends first', 900, 300, 1000, 584],
+        ['against the window’s start when neither side fits', 200, 300, 400, 0],
+        ['from the window’s start when it is wider than the window', 200, 500, 400, 0],
+    ])('%s', (_label, pointer, size, room, start) => {
+        expect(beside(pointer, size, room)).toBe(start);
     });
 });
 

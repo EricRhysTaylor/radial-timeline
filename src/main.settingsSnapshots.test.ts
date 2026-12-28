@@ -552,9 +552,37 @@ it('keeps a tracked project through the first save in a clone without data.json'
     clone.settings.lastSettingsTab = 'advanced';
     await clone.saveSettings();
     expect(files.get(current)).toBe(tracked);
-    const preview = await clone.previewSettingsSnapshot(current);
-    await clone.restoreSettingsSnapshot(current, preview);
+    const restarted = makePlugin(files, new Set(['Radial Timeline', SETTINGS_SNAPSHOT_FOLDER]));
+    await restarted.loadSettings();
+    restarted.settings.lastSettingsTab = 'core';
+    await restarted.saveSettings();
+    expect(files.get(current)).toBe(tracked);
+    const preview = await restarted.previewSettingsSnapshot(current);
+    await restarted.restoreSettingsSnapshot(current, preview);
     expect(bookTitle(files.get(DATA))).toBe('Tracked book');
+    expect(JSON.parse(files.get(DATA)!)).not.toHaveProperty('pendingTrackedRestore');
+});
+
+it('repairs a stale project copy after a local-only save in an existing vault', async () => {
+    const current = SETTINGS_SNAPSHOT_FOLDER + '/current.json';
+    const files = new Map([[DATA, settingsFile('Original')]]);
+    const plugin = makePlugin(files, new Set());
+    await plugin.loadSettings();
+    plugin.settings.books![0].title = 'Earlier';
+    await plugin.saveSettings();
+    const stale = files.get(current)!;
+    plugin.settings.books![0].title = 'Newer';
+    await plugin.saveSettings();
+    files.set(current, stale);
+    plugin.settings.lastSettingsTab = 'advanced';
+    await plugin.saveSettings();
+    expect(bookTitle(files.get(current))).toBe('Newer');
+    files.set(current, stale);
+    const restarted = makePlugin(files, new Set(['Radial Timeline', SETTINGS_SNAPSHOT_FOLDER]));
+    await restarted.loadSettings();
+    restarted.settings.lastSettingsTab = 'core';
+    await restarted.saveSettings();
+    expect(bookTitle(files.get(current))).toBe('Newer');
 });
 
 it('updates the portable copy only after a real save and checks the exact restore preview', async () => {

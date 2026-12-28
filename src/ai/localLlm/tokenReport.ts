@@ -10,7 +10,13 @@ function field(data: unknown, key: string): unknown {
     return data && typeof data === 'object' && key in data ? Reflect.get(data, key) : undefined;
 }
 
-function family(model: string): string {
+function family(id: string): string {
+    // Server paths and registry namespaces can name a different model family.
+    const parts = id.split(/[\\/]/);
+    const leaf = parts.at(-1) ?? '';
+    const parent = parts.at(-2) ?? '';
+    const model = /^model-\d+-of-\d+\.safetensors$/i.test(leaf) && /\.(gguf|safetensors)$/i.test(parent)
+        ? parent : leaf;
     if (/(?:^|[^a-z])codellama(?![a-z])/i.test(model)) return 'llama';
     return ['qwen', 'llama', 'mistral', 'gemma', 'deepseek', 'phi', 'gpt-oss'].find(name => new RegExp(`(?:^|[^a-z])${name}(?![a-z])`, 'i').test(model)) ?? 'other';
 }

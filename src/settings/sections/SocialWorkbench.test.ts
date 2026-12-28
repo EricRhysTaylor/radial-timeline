@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const bookPickers = vi.hoisted(() => [] as import('../../../tests/mocks/fakeDom').FakeDropdown[]);
+
 vi.mock('../../../tests/mocks/obsidian', async (original) => {
     const dom = await import('../../../tests/mocks/fakeDom');
     class FakeDropdownComponent extends dom.FakeDropdown {
         constructor(parent: InstanceType<typeof dom.FakeElement>) {
             super();
             parent.children.push(this.selectEl);
+            bookPickers.push(this);
         }
     }
     class FakeTextComponent {
@@ -140,6 +143,7 @@ function makePlugin(overrides?: { mode?: 'stage' | 'full' | 'date'; multiBook?: 
 }
 
 beforeEach(() => {
+    bookPickers.length = 0;
     resetFakeDom();
     setSelectedSocialReportId(DEFAULT_REPORT_ID);
 });
@@ -210,6 +214,27 @@ describe('Settings → Social Instrument Panel workbench', () => {
         await new Promise(resolve => setTimeout(resolve, 0));
 
         expect(containerEl.find('ert-apr-flowCard__book')[0].text).toBe('Book: The Iliad');
+    });
+
+    it('lets the author reconnect a missing report book when only one book remains', async () => {
+        const { plugin, campaign } = makePlugin();
+        campaign.targetBookId = 'removed';
+        campaign.sendToCommunity = true;
+        setSelectedSocialReportId(campaign.id);
+        const containerEl = makeFakeContainer();
+        renderAuthorProgressSection({ app: {} as App, plugin: plugin as unknown as RadialTimelinePlugin, containerEl: containerEl as unknown as HTMLElement });
+        await new Promise(resolve => setTimeout(resolve, 0));
+
+        expect(containerEl.find('ert-apr-flowCard__book')[0].text).toBe('Book: Book unavailable');
+        expect(containerEl.find('ert-apr-reportHero__pill')[0].text).toBe('Book unavailable');
+        expect(containerEl.find('ert-apr-preview-error')[0].text).toContain('Choose a book');
+        const picker = bookPickers.find(drop => drop.value === 'removed');
+        expect(picker?.options).toContainEqual({ value: 'removed', label: 'Book unavailable' });
+        await picker!.choose('');
+        expect(campaign.targetBookId).toBe('removed');
+        await picker!.choose('book-1');
+        expect(campaign.targetBookId).toBe('book-1');
+        expect(containerEl.find('ert-apr-flowCard__book')[0].text).toBe('Book: The Odyssey');
     });
 
     it('hides zero-count meter segments and keeps the remaining stage proportional', async () => {

@@ -3,7 +3,7 @@ import { formatDateRange, parseDateRange } from './authorProgress/dateRange';
 import { App, Setting, setIcon, DropdownComponent, TextComponent } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import { AuthorProgressService } from '../../services/AuthorProgressService';
-import { resolveBookTitle } from '../../renderer/apr/aprHelpers';
+import { missingReportBook, resolveBookTitle } from '../../renderer/apr/aprHelpers';
 import { getAllScenes } from '../../utils/manuscript';
 import { getSelectedSocialReport, renderCampaignManagerSection } from './CampaignManagerSection';
 import { ERT_CLASSES } from '../../ui/classes';
@@ -250,9 +250,9 @@ export function renderAuthorProgressSection({ app, plugin, containerEl }: Author
     const refreshTrackingState = async (): Promise<void> => {
         const run = ++trackingRun;
         const selectedReport = getSelectedSocialReport(plugin);
-        const bookTitle = selectedReport
-            ? resolveBookTitle(selectedReport, plugin.settings.books, plugin.getActiveBookTitle())
-            : plugin.getActiveBookTitle();
+        const bookTitle = selectedReport && missingReportBook(selectedReport, plugin.settings.books)
+            ? t('ui.campaignManagerSection.unavailableBook')
+            : resolveBookTitle(selectedReport, plugin.settings.books, plugin.getActiveBookTitle());
         flowBookBadge.setText(t('ui.authorProgressSection.flowBookLabel', { book: bookTitle }));
 
         try {

@@ -42,7 +42,7 @@ Open **Settings → Advanced → Files & logs**. **Back up now** makes a permane
 
 All new copies use the same format under `Radial Timeline/Recover/Settings`.
 
-*   `current.json` tracks the latest saved project settings. If you use private version control, this is the single file to track. It can include book names, folder paths, custom prompts and other private text. Keep it private.
+*   `current.json` tracks the latest saved project settings. If you use private version control, this is the single file to track. It can include book names, folder paths, custom prompts and other private text. Keep it private. These copies exclude AI settings, Word title-page contact details, Community settings, progress reports and their styles, and writing sessions. Back up the whole vault, including the hidden `.obsidian` folder, to keep those too.
 *   `History` keeps seven distinct daily copies and up to 50 copies taken before sync changes for seven days. When another device changes current.json, History saves the displaced version before replacing it. It keeps up to 50 of these copies for seven days and skips identical versions. Manual copies and copies before restores stay until you delete them.
 
 A file marked “needs repair” preserves project fields from older or damaged settings for manual recovery. It stays out of the restore list.

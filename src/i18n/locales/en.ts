@@ -3568,6 +3568,7 @@ export const en = {
             untitled: 'Untitled',
             bookName: 'Book',
             bookDesc: 'Which book this report tracks.',
+            unavailableBook: 'Book unavailable',
             activeBookOption: 'Active book ({{title}})',
             explicitBookNotice: 'A report that sends to Community needs an explicit book, so switching your active book cannot change what publishes.',
             bookConflictNotice: '"{{name}}" already sends that book\'s APR to Community. My Books keeps one APR per book.',

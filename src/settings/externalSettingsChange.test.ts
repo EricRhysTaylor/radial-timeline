@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { changesAuthorSettings, persistedJson, sceneTimeSettingsKey } from './externalSettingsChange';
 
+it('does not treat a pending clone restore as an author edit', () => {
+    const data = { books: [] };
+    expect(changesAuthorSettings(persistedJson(data), { ...data, pendingTrackedRestore: true })).toBe(false);
+});
+
 // Code fixes 2026-12-03 (CODEFIX-2026-12-03): a running writing session saves about every 30 seconds. Each save
 // reached the other computer as "Settings changed on another computer" and redrew it, and redrew the Scene time
 // strips here.

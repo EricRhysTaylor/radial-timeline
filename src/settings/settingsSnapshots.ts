@@ -334,6 +334,14 @@ export async function readSnapshot(files: SnapshotFiles, path: string): Promise<
 
 export const restoredSettings = restoreRecoveryData;
 
+async function trashDisplaced(files: SnapshotFiles, path: string): Promise<void> {
+    try { await files.trash(path); }
+    catch (error) {
+        // Another device may already have removed this duplicate.
+        if (await files.exists(path)) throw error;
+    }
+}
+
 // Two devices may sync current.json without syncing data.json. Keep one verified
 // copy per distinct displaced version, with an independent seven-day, 50-file limit.
 async function preserveDisplacedSettings(files: SnapshotFiles, data: Record<string, unknown>, now: Date) {
@@ -356,10 +364,10 @@ async function preserveDisplacedSettings(files: SnapshotFiles, data: Record<stri
     for (const copy of copies) {
         if (copy.path === keptPath) continue;
         if (matches.has(copy.path)) {
-            if (await files.read(copy.path) === expected) await files.trash(copy.path);
+            if (await files.read(copy.path).catch(() => null) === expected) await trashDisplaced(files, copy.path);
             continue;
         }
-        if (copy.day < firstKept || slots === 0) await files.trash(copy.path);
+        if (copy.day < firstKept || slots === 0) await trashDisplaced(files, copy.path);
         else slots--;
     }
 }

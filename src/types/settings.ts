@@ -1725,6 +1725,8 @@ export interface RadialTimelineSettings {
  * the deprecation tags stay on RadialTimelineSettings for everyone else.
  */
 export interface LegacyPersistedSettings {
+    /** Pre-book completion date, migrated into book targets. */
+    targetCompletionDate?: string;
     /** The first Canvas card menu record (new subplots by Canvas, no cards), carried into canvasSubplotMemory and then removed. */
     canvasPendingSubplots?: unknown;
     showSourcePathAsTitle?: boolean;

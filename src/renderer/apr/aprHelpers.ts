@@ -1,5 +1,11 @@
 import type { AuthorProgressCampaign, BookProfile } from '../../types/settings';
 
+/** A report bound to a missing book must never use the active manuscript. */
+export function missingReportBook(report: AuthorProgressCampaign, books: BookProfile[] | undefined): boolean {
+    return !!report.targetBookId && !books?.some(book =>
+        book.id === report.targetBookId && book.sourceFolder?.trim());
+}
+
 /**
  * Resolves the effective project path for a target.
  * If the campaign locks to a specific book, uses that book's sourceFolder.

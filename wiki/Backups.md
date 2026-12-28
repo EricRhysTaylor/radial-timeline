@@ -38,9 +38,16 @@ Obsidian's own guides explain how, and Obsidian keeps them up to date:
 
 ## Radial Timeline's Copies Of Your Settings
 
-Radial Timeline keeps its own copies of your settings file in `Radial Timeline/Recover/Settings`. It saves a copy before the first change each day and keeps the last 7 distinct daily copies. Copies omit legacy AI keys. If settings change while a restore is in progress, check the latest settings before trying again. It also saves one each time another computer's settings arrive through Sync, and keeps those for 7 days. Click **Back up now** in **Settings → Advanced → Back up settings** to save one yourself.
+Open **Settings → Advanced → Files & logs**. **Back up now** makes a permanent copy. **Restore settings** shows the book names for the copy you choose and saves your current settings before applying it. Earlier copies are still listed.
 
-If your settings go wrong, for example when another computer's older settings arrive through Sync, choose a copy in **Settings → Advanced → Restore settings** and click **Restore**. See [Settings → Advanced](Settings-Advanced#files--logs).
+All new copies use the same format under `Radial Timeline/Recover/Settings`.
+
+*   `current.json` tracks the latest saved project settings. If you use private version control, this is the single file to track. It can include book names, folder paths, custom prompts and other private text. Keep it private. These copies exclude AI settings, Word title-page contact details, Community settings, progress reports and their styles, and writing sessions. Back up the whole vault, including the hidden `.obsidian` folder, to keep those too.
+*   `History` keeps seven distinct daily copies and up to 50 copies taken before sync changes for seven days. When another device changes current.json, History saves the displaced version before replacing it. It keeps up to 50 of these copies for seven days and skips identical versions. Manual copies and copies before restores stay until you delete them.
+
+A file marked “needs repair” preserves project fields from older or damaged settings for manual recovery. It stays out of the restore list.
+
+Use Restore settings to bring a copy back. Never replace the plugin's hidden data.json with a recovery file. Restoring keeps your current AI settings, Word title-page contact details, Community settings, progress reports and their styles, and writing sessions. Inquiry history comes from the vault’s sessions file. Sync can carry a restore to other devices.
 
 These copies live in your vault, so they are only as safe as your vault. Keep backing up the whole vault.
 

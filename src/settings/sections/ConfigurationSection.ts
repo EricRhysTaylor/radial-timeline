@@ -512,10 +512,12 @@ export function renderConfigurationSection(params: {
 
     // Copies of the settings file (settings/settingsSnapshots.ts): one by hand now, or one put back.
     const copyLabel = (copy: SettingsSnapshot): string => {
+        if (copy.kind === 'current') return t('ui.configurationSection.settingsCopyCurrent');
         const [year, month, day] = copy.day.split('-').map(Number);
         const date = new Date(year, month - 1, day).toLocaleDateString(getFormattingLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
         if (copy.kind === 'daily') return t('ui.configurationSection.settingsCopyDaily', { date });
-        const key = copy.kind === 'by-hand' ? 'settingsCopyByHand'
+        const key = copy.kind === 'before-replace' ? 'settingsCopyBeforeReplace'
+            : copy.kind === 'by-hand' ? 'settingsCopyByHand'
             : copy.kind === 'before-sync' ? 'settingsCopyBeforeSync' : 'settingsCopyBeforeRestore';
         return t(`ui.configurationSection.${key}`, { date, time: copy.time ?? '' });
     };
@@ -585,15 +587,23 @@ export function renderConfigurationSection(params: {
                     const copy = copies.find(item => item.path === copyDropdown?.getValue());
                     if (!copy) return;
                     const label = copyLabel(copy);
+                    const preview = await plugin.previewSettingsSnapshot(copy.path).catch(() => null);
+                    if (!preview || !Array.isArray(preview.books)) {
+                        new Notice(t('ui.main.settingsCopyNotSettings'));
+                        return;
+                    }
+                    const names = preview.books.slice(0, 4).map(book => String(book.title || book.id || '').slice(0, 65));
+                    if (preview.books.length > 4) names.push(t('ui.configurationSection.restoreMoreBooks', { count: preview.books.length - 4 }));
+                    const titles = names.length ? ' — ' + names.join(', ') : '';
                     const confirmed = await confirmWithErtModal(app, {
                         title: t('ui.configurationSection.restoreSettingsConfirmTitle', { copy: label }),
-                        message: t('ui.configurationSection.restoreSettingsConfirmBody'),
+                        message: t('ui.configurationSection.restoreSettingsConfirmBody', { count: preview.books.length, titles }),
                         confirmText: t('ui.configurationSection.restoreSettingsButton'),
                     });
                     if (!confirmed) return;
                     button.setDisabled(true);
                     try {
-                        const { saved } = await plugin.restoreSettingsSnapshot(copy.path);
+                        const { saved } = await plugin.restoreSettingsSnapshot(copy.path, preview);
                         new Notice(saved
                             ? t('ui.configurationSection.restoreSettingsDone', { copy: label, folder: SETTINGS_SNAPSHOT_FOLDER })
                             : t('ui.configurationSection.restoreSettingsNotSaved', { copy: label }), saved ? 10000 : 0);

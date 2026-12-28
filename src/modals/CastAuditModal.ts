@@ -51,7 +51,7 @@ function importChoices(body: HTMLElement, review: ImportReview, source: CastMemb
 
     // A completely unchecked group may no longer have a legal target after
     // the author has reassigned a different name elsewhere in the review.
-    if (source.bulk && !targets.includes(source.bulk.target)) cast.editIndividually(source);
+    if (source.bulk && !targets.includes(source.bulk.target)) cast.chooseAll(source);
     if (rows.length > 1 && targets.length) {
         const bulk = picker(body, t('ui.castReview.allScenes'));
         bulk.createEl('option', { text: t('ui.castReview.perScene') }).value = '';

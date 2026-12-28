@@ -56,6 +56,19 @@ describe('Bulk review controls', () => {
             .toEqual(['[[Darcy]]', '[[Darcy]]']);
     });
 
+    it('starts a fresh bulk choice after the unchecked target is reassigned', () => {
+        const { cast, render } = review(['Darcy', 'Mr. Darcy', 'Darcy', 'Fitzwilliam']);
+        const [source, oldTarget, target] = cast.members;
+        cast.chooseAll(source, { mode: 'alias', target: oldTarget });
+        for (const row of source.appearances) cast.choose(source, row);
+        cast.choose(oldTarget, oldTarget.appearances[0], { mode: 'merge', target });
+        const panel = render();
+        expect(source.bulk).toBeUndefined();
+        expect(source.appearances.every(row => !row.choice)).toBe(true);
+        panel.all().filter(el => el.tag === 'select')[1].typeAndLeave('alias-0');
+        expect(cast.aliasesFor('Fitzwilliam')).toContain('Darcy');
+    });
+
     it('does not offer a bulk edit on a single occurrence', () => {
         const { render } = review(['Darcy', 'Mr. Darcy']);
         expect(render().textContent).not.toContain('All scenes');

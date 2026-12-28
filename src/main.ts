@@ -1221,7 +1221,9 @@ export default class RadialTimelinePlugin extends Plugin {
             this.settingsHold = 'missing_from_used_vault';
             this.showMissingSettingsNotice(absent);
         }
-        const loadedSettings = read.kind === 'loaded' ? read.data : {};
+        const loadedSettings = read.kind === 'loaded' ? { ...read.data } : {};
+        // A clone's restore marker belongs to the disk record only.
+        delete loadedSettings.pendingTrackedRestore;
         this.settings = Object.assign({}, DEFAULT_SETTINGS, loadedSettings);
         if (!hasDesktopFeatures()) {
             this.desktopAiChoice = this.settings.enableAiSceneAnalysis;

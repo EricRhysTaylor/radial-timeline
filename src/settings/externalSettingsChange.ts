@@ -58,6 +58,7 @@ export const BOOKKEEPING_PATHS: readonly string[] = [
     'communityShare.timelineShares.*.updatesNoticeOwed',
     // Which computers' saves the file includes (settingsFileHistory.ts).
     'savedBy',
+    'pendingTrackedRestore',
     // The one-time Large text size notice (largeTextNotice.ts).
     'largeTextNoticeSettled',
     // Beside a key that waits for secret storage: the server it is for (ai/settings/migrateAiSettings.ts).

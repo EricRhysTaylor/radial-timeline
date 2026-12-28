@@ -554,6 +554,7 @@ it('keeps a tracked project through the first save in a clone without data.json'
     expect(files.get(current)).toBe(tracked);
     const restarted = makePlugin(files, new Set(['Radial Timeline', SETTINGS_SNAPSHOT_FOLDER]));
     await restarted.loadSettings();
+    expect(restarted.settings).not.toHaveProperty('pendingTrackedRestore');
     restarted.settings.lastSettingsTab = 'core';
     await restarted.saveSettings();
     expect(files.get(current)).toBe(tracked);

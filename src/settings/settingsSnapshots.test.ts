@@ -318,6 +318,27 @@ describe('the portable recovery copy', () => {
         expect(restoredSettings(old, live)).toEqual({ ...live, books: old.books, pulseHeatmap: true });
     });
 
+    it('still updates the recovery file when Sync removes a duplicate during cleanup', async () => {
+        const { api, files } = fakeFiles();
+        await refreshCurrentSettings(api, settings('A'), null);
+        await api.mkdir(SETTINGS_HISTORY);
+        const path = SETTINGS_HISTORY + '/settings 2026-12-01 08.00.00 before replace.json';
+        files.set(path, files.get(CURRENT_SETTINGS)!);
+        const read = api.read;
+        let reads = 0;
+        api.read = async name => {
+            if (name === path && ++reads === 2) files.delete(path);
+            return read(name);
+        };
+        vi.useFakeTimers({ toFake: ['Date'] });
+        try {
+            vi.setSystemTime(at('2026-12-04'));
+            await refreshCurrentSettings(api, settings('B'), null);
+            expect(reads).toBe(2);
+            expect(await readSnapshot(api, CURRENT_SETTINGS)).toEqual(settings('B'));
+        } finally { vi.useRealTimers(); }
+    });
+
     it('deduplicates alternating writers and expires only old replacement copies', async () => {
         const { api, files } = fakeFiles();
         const first = settings('Mac'), second = settings('iPad');

@@ -1,7 +1,13 @@
 import { expect, it } from 'vitest';
 import { beginTokenReport, clearTokenReport, previewTokenReport } from './tokenReport';
 
-it.each([['dolphin3', 'other'], ['dolphin-mixtral', 'other'], ['local/Phi-4', 'phi'], ['Qwen3', 'qwen']])(
+it('matches Ollama answer limit reporting even without a choices array', () => {
+    const owner = {};
+    beginTokenReport(owner, 4000, 100, 3000, 500)('ollama', 'phi3', 500, { done_reason: 'length' }, false);
+    expect(JSON.parse(previewTokenReport(owner)!).attempts[0].outcome).toBe('output limit');
+});
+
+it.each([['phind-codellama', 'llama'], ['phi3', 'phi'], ['phind', 'other'], ['dolphin3', 'other'], ['dolphin-mixtral', 'other'], ['local/Phi-4', 'phi'], ['Qwen3', 'qwen']])(
     'matches the family at a word boundary for %s', (name, family) => {
         const owner = {};
         beginTokenReport(owner, 4000, 100, 3000, 500)('ollama', name, 500, {}, true);

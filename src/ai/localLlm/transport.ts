@@ -33,6 +33,15 @@ function assertAddressAllowed(request: LocalLlmTransportRequest): void {
 /** Raised when the caller cancelled, as distinct from a timeout. */
 export const LOCAL_LLM_CANCELLED = 'Local LLM request cancelled.';
 
+/** Keep completed replies even when a newer request has replaced them.
+ * A cancellation converted to a transport error is not a failed inference. */
+export function shouldRecordCompletion(request: LocalLlmTransportRequest, result: { success: boolean; error?: string }): boolean {
+    if (result.success) return true;
+    if (request.signal?.aborted || result.error === LOCAL_LLM_CANCELLED) return false;
+    request.requestControl?.assertActive();
+    return true;
+}
+
 export interface LocalLlmModelEntry {
     id: string;
     object?: string;

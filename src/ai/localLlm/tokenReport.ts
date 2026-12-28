@@ -1,4 +1,5 @@
 /** A report lives only for the current plugin instance. No text from either side of a request is retained. */
+import { stoppedAtAnswerLimit } from './structuredJson';
 import type { AIRunPreparedEstimate, LocalLlmBackendId } from '../types';
 
 function count(value: unknown): number | null {
@@ -10,13 +11,13 @@ function field(data: unknown, key: string): unknown {
 }
 
 function family(model: string): string {
-    return ['qwen', 'llama', 'mistral', 'gemma', 'deepseek', 'phi', 'gpt-oss'].find(name => new RegExp(`(?:^|[^a-z])${name}`, 'i').test(model)) ?? 'other';
+    if (/(?:^|[^a-z])codellama(?![a-z])/i.test(model)) return 'llama';
+    return ['qwen', 'llama', 'mistral', 'gemma', 'deepseek', 'phi', 'gpt-oss'].find(name => new RegExp(`(?:^|[^a-z])${name}(?![a-z])`, 'i').test(model)) ?? 'other';
 }
 
 function measure(backend: LocalLlmBackendId, model: string, reply: number | undefined,
     data: unknown, success: boolean, error?: string) {
     const usage = field(data, 'usage');
-    const reason = field(field(field(data, 'choices'), '0'), 'finish_reason');
     const prompt = count(field(usage, 'prompt_tokens')) ?? count(field(usage, 'input_tokens'));
     const completion = count(field(usage, 'completion_tokens')) ?? count(field(usage, 'output_tokens'));
     const contextError = /context[_ ](?:length|window|size)|too many (?:input )?tokens|exceeds? .*token limit/i.test(error ?? '');
@@ -28,7 +29,7 @@ function measure(backend: LocalLlmBackendId, model: string, reply: number | unde
         reportedOutput: completion,
         cachedInput: count(field(field(usage, 'prompt_tokens_details'), 'cached_tokens')),
         reasoningOutput: count(field(field(usage, 'completion_tokens_details'), 'reasoning_tokens')),
-        outcome: reason === 'length' ? 'output limit' : success ? 'response received' : contextError ? 'context error' : 'request failed'
+        outcome: stoppedAtAnswerLimit(data) ? 'output limit' : success ? 'response received' : contextError ? 'context error' : 'request failed'
     };
 }
 

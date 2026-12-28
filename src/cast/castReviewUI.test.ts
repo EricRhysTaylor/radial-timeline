@@ -69,6 +69,17 @@ describe('Bulk review controls', () => {
         expect(cast.aliasesFor('Fitzwilliam')).toContain('Darcy');
     });
 
+    it('describes duplicate audit entries without showing internal keys', () => {
+        const panel = new FakeElement();
+        // SAFE: the audit only uses element helpers supplied by the test DOM.
+        renderCastReview(panel as unknown as HTMLElement, ['link:Darcy', 'text:Darcy'].map(key => ({
+            key, name: 'Darcy', target: 'Darcy', appearances: []
+        })));
+        expect(panel.textContent).toContain('Darcy (link without a note)');
+        expect(panel.textContent).toContain('Darcy (plain text)');
+        expect(panel.textContent).not.toMatch(/(link|text):Darcy/);
+    });
+
     it('does not offer a bulk edit on a single occurrence', () => {
         const { render } = review(['Darcy', 'Mr. Darcy']);
         expect(render().textContent).not.toContain('All scenes');

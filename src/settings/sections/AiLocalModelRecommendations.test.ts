@@ -184,6 +184,17 @@ describe('Recommended model cards', () => {
         expect(badges).not.toContain('Not yet tested by us');
     });
 
+    it('shows only the dated import experience and keeps the independent comparison available', async () => {
+        const h = harness();
+        expect(h.container.textContent).toContain('July 2026');
+        expect(h.container.textContent).toContain('64 GB Mac Studio M4 Max');
+        h.chip('CN').click();
+        await h.settle();
+        expect(h.container.textContent).not.toContain('64 GB Mac Studio M4 Max');
+        const link = h.container.all().find(el => el.href === 'https://github.com/lechmazur/writing#leaderboard');
+        expect(link?.attributes.rel).toBe('noopener noreferrer');
+    });
+
     it('shows when we last tested a model we tested', async () => {
         const h = harness();
         // At 64 GB the tested Qwen3-Next is the fourth pick; hiding US models brings it into the three shown.

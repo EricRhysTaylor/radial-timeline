@@ -32,6 +32,7 @@
  *   RT_CERT_PULSE_TRIPLETS  how many Pulse triplets to run (default: 3)
  *   RT_CERT_SUMMARY_SCENES  how many scenes get a Summary + Synopsis (default: 2)
  *   RT_CERT_INQUIRY_QUESTION  canonical question id (default: payoff-abandoned-threads)
+ *   RT_INQUIRY_CHECK  threads or continuity, Inquiry only on the fixture, no certification update
  *   RT_CERT_ANSWER_KEY planted-fault answer key (default: the fixture's, used
  *                      only when its book matches RT_CERT_BOOK)
  *   Keys: RT_<PROVIDER>_API_KEY or ANTHROPIC_API_KEY / OPENAI_API_KEY /
@@ -56,7 +57,9 @@ const FEATURES = new Set(((process.env.RT_CERT_FEATURES ?? '').trim() || FEATURE
     .split(',').map(entry => entry.trim().toLowerCase()).filter(Boolean));
 const PULSE_TRIPLETS = Math.max(1, Number.parseInt(process.env.RT_CERT_PULSE_TRIPLETS ?? '3', 10) || 3);
 const SUMMARY_SCENES = Math.max(1, Number.parseInt(process.env.RT_CERT_SUMMARY_SCENES ?? '2', 10) || 2);
-const INQUIRY_QUESTION_ID = (process.env.RT_CERT_INQUIRY_QUESTION ?? '').trim() || 'payoff-abandoned-threads';
+const INQUIRY_CHECK = process.env.RT_INQUIRY_CHECK?.trim();
+const INQUIRY_QUESTION_ID = INQUIRY_CHECK === 'continuity' ? continuityQuestion.id
+    : INQUIRY_CHECK ? THREADS_ID : (process.env.RT_CERT_INQUIRY_QUESTION ?? '').trim() || THREADS_ID;
 const ANSWER_KEY_PATH = (process.env.RT_CERT_ANSWER_KEY ?? '').trim() || join(FIXTURE_DIR, 'answer-key.json');
 const LIVE_TRANSPORT = process.env.RT_USE_LIVE_OBSIDIAN_REQUEST === '1';
 
@@ -99,7 +102,7 @@ import { unwrapStructuredEnvelope } from '../structuredResponseUnwrap';
 import { countWords } from '../../utils/text';
 import { validateGossamerResponse } from '../gossamer/responseValidation';
 import { InquiryRunnerService } from '../../inquiry/runner/InquiryRunnerService';
-import { ALL_CANONICAL_QUESTIONS } from '../../inquiry/questions/canonicalQuestions';
+import { continuityQuestion, inquiryQuestion, matchInquiryFaults, THREADS_ID } from './inquiryChecks';
 import type { CorpusManifestEntry, InquiryRunnerInput } from '../../inquiry/runner/types';
 import { INQUIRY_SCHEMA_VERSION } from '../../inquiry/constants';
 import { hashString } from '../../inquiry/services/InquiryCorpusService';
@@ -130,7 +133,7 @@ type FeatureCase = {
 
 type AnswerKey = {
     book: string;
-    faults: { id: string; kind: string; description: string; keywords: string[] }[];
+    faults: { id: string; kind: string; description: string; keywords: string[]; requireAll?: boolean }[];
 };
 
 /** The answer key for the corpus under test, or null when the book has none. */
@@ -140,16 +143,13 @@ function loadAnswerKey(): AnswerKey | null {
     return key.book === BOOK_FOLDER ? key : null;
 }
 
-/** A planted fault counts as found when one finding mentions any of its keywords. */
+/** Never credit a different question for an incidental mention. */
 function scorePlantedFaults(findings: InquiryFinding[]): FeatureCase['plantedFaults'] {
     const key = loadAnswerKey();
     if (!key) return undefined;
     const texts = findings.map(finding => [finding.headline, ...(finding.bullets ?? []), finding.recommendedAction ?? '']
-        .join(' ').toLowerCase());
-    return key.faults.map(fault => ({
-        id: fault.id,
-        found: texts.some(text => fault.keywords.some(keyword => text.includes(keyword.toLowerCase())))
-    }));
+        .join(' '));
+    return matchInquiryFaults(INQUIRY_QUESTION_ID, key.faults, texts);
 }
 
 const REPORT_DIR = resolve(process.cwd(), 'docs', 'audits', 'feature-certification');
@@ -474,8 +474,8 @@ async function certifyInquiry(plugin: never, app: ReturnType<typeof createInMemo
             mode: 'full',
             isTarget: false
         }));
-        const question = ALL_CANONICAL_QUESTIONS.find(entry => entry.id === INQUIRY_QUESTION_ID);
-        if (!question) throw new Error(`Canonical question ${INQUIRY_QUESTION_ID} is missing.`);
+        const question = inquiryQuestion(INQUIRY_QUESTION_ID);
+        if (INQUIRY_CHECK) expect(entries).toHaveLength(12);
         const fingerprintSource = entries.map(entry => `${entry.path}:${entry.sceneId ?? ''}:${entry.mtime}:${entry.mode}`).sort().join('|');
         const input: InquiryRunnerInput = {
             scope: 'book',
@@ -504,6 +504,11 @@ async function certifyInquiry(plugin: never, app: ReturnType<typeof createInMemo
             citationsEnabled: false
         };
         const runner = new InquiryRunnerService(plugin, app.vault as never, app.metadataCache as never);
+        if (INQUIRY_CHECK) {
+            const send = client.run.bind(client);
+            vi.spyOn(client, 'run').mockImplementation(request =>
+                send({ ...request, singleAttempt: true, bypassInMemoryCache: true }));
+        }
         const { result, trace } = await runner.runWithTrace(input);
         const usage = (trace as { usage?: TokenUsage }).usage ?? null;
         const findings = result.findings ?? [];
@@ -521,7 +526,8 @@ async function certifyInquiry(plugin: never, app: ReturnType<typeof createInMemo
             error: passed ? undefined : (result as { aiError?: string }).aiError ?? result.aiReason,
             usage,
             costUSD: costOf(usage, trace.cacheStatus),
-            sample: passed ? { verdict: result.verdict, summary: result.summary, firstFinding: findings[0] } : undefined
+            sample: INQUIRY_CHECK ? { question: question.standardPrompt, findings }
+                : passed ? { verdict: result.verdict, summary: result.summary, firstFinding: findings[0] } : undefined
         };
     });
 }
@@ -580,8 +586,20 @@ function writeReport(runCases: FeatureCase[]): void {
 }
 
 describe.skipIf(!LIVE_TRANSPORT || !PROVIDER || !MODEL_ID || !API_KEY)('Live feature certification', () => {
-    it(`certifies Pulse, Summary, Gossamer and Inquiry on ${PROVIDER}/${MODEL_ID}`, async () => {
+    it(`certifies the selected features on ${PROVIDER}/${MODEL_ID}`, async () => {
+        for (const feature of FEATURES) {
+            if (!FEATURE_ORDER.some(name => name === feature)) throw new Error('Unknown certification feature: ' + feature);
+        }
         resetPricingToBuiltin();
+        if (!FEATURES.size) throw new Error('Select at least one certification feature.');
+        if (INQUIRY_QUESTION_ID === continuityQuestion.id) expect(INQUIRY_CHECK).toBe('continuity');
+        if (INQUIRY_CHECK) {
+            expect(['threads', 'continuity']).toContain(INQUIRY_CHECK);
+            expect([...FEATURES]).toEqual(['inquiry']);
+            expect(VAULT_PATH).toBe(join(FIXTURE_DIR, 'vault'));
+            expect(BOOK_FOLDER).toBe('The Tidewater Ledger');
+            expect(ANSWER_KEY_PATH).toBe(join(FIXTURE_DIR, 'answer-key.json'));
+        }
         const app = createInMemoryApp(loadBookFiles());
         const plugin = createPlugin(app);
         // The plugin binds the AI network gate to its master switch on load
@@ -596,7 +614,15 @@ describe.skipIf(!LIVE_TRANSPORT || !PROVIDER || !MODEL_ID || !API_KEY)('Live fea
         } finally {
             unbindGate();
         }
-        writeReport(cases);
+        if (INQUIRY_CHECK) {
+            // Keep comparisons separate from certification, which can affect routing.
+            const dir = resolve(process.cwd(), '.gate-logs', 'inquiry-checks');
+            mkdirSync(dir, { recursive: true });
+            const report = { provider: PROVIDER, modelId: MODEL_ID, book: BOOK_FOLDER, generatedAt: new Date().toISOString(), cases };
+            writeFileSync(join(dir, `${MODEL_ID}-${INQUIRY_CHECK}.json`), JSON.stringify(report, null, 2));
+        } else {
+            writeReport(cases);
+        }
         const failures = cases.filter(entry => !entry.passed);
         expect(failures, JSON.stringify(failures.map(({ id, summary, refusal, error }) => ({ id, summary, refusal, error })), null, 2)).toEqual([]);
     }, 30 * 60 * 1000);

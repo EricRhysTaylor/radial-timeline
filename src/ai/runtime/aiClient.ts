@@ -20,6 +20,7 @@ import { describeModelCannotRun } from './featureCapabilities';
 import { resolveActiveRoleTemplate, buildNeutralRoleTemplate } from '../roleTemplate';
 import { buildDefaultAiSettings } from '../settings/aiSettings';
 import { validateAiSettings } from '../settings/validateAiSettings';
+import { beginGenerationReport } from '../localLlm/tokenReport';
 import { resolveLocalLlmSelection } from '../localLlm/settings';
 import type {
     AIProvider,
@@ -972,6 +973,7 @@ export class AIClient {
         };
         requestControl.assertActive();
 
+        const recordLocalTokens = beginGenerationReport(this.plugin, estimate);
         if (tokenEstimateInput > effectiveInputCeiling) {
             // Always expose the guard; Inquiry-specific chunking should happen in feature orchestration.
             const localAdvice = provider === 'ollama'
@@ -1210,6 +1212,7 @@ export class AIClient {
             const requests: AiCallRequests = { ended: 0, connected: 0 };
             const control: AIRequestControl = {
                 ...requestControl,
+                recordLocalTokens,
                 onRequestEnded: connected => {
                     requests.ended++;
                     if (connected) requests.connected++;

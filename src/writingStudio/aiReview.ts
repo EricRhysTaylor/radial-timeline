@@ -1,5 +1,6 @@
 import { getFrontMatterInfo, Notice, parseYaml } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
+import { beginGenerationReport } from '../ai/localLlm/tokenReport';
 import { getLocalLlmSettings } from '../ai/localLlm/settings';
 import { getAIClient } from '../ai/runtime/aiClient';
 import { estimateCorpusCost, formatExactUsdCost } from '../ai/cost/estimateCorpusCost';
@@ -150,7 +151,10 @@ export function aiDialog(plugin: RadialTimelinePlugin, book: StudioBook, pass: R
             if (!plan.ok) throw new Error(plan.result.error ?? label('aiOff'));
             if (stale() || !await guard.unchanged() || stale()) throw new Error(label('aiChanged'));
             const estimate = plan.estimate;
-            if (estimate.tokenEstimateInput > estimate.effectiveInputCeiling || !estimate.tokenEstimateInput) throw new Error(label('aiLarge'));
+            if (estimate.tokenEstimateInput > estimate.effectiveInputCeiling || !estimate.tokenEstimateInput) {
+                beginGenerationReport(plugin, estimate);
+                throw new Error(label('aiLarge'));
+            }
             if (!request.userInput || !estimate.userPrompt.includes(request.userInput)) throw new Error(label('aiUnsafe'));
             const cost = price(estimate, chosen.length, plugin);
             selection.hidden = true;

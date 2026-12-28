@@ -1,4 +1,5 @@
 import { recordPreview } from '../ai/cost/recordPreview';
+import { beginGenerationReport } from '../ai/localLlm/tokenReport';
 import type { TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
@@ -172,7 +173,10 @@ async function runLookup(plugin: RadialTimelinePlugin, file: TFile, saved: Saved
         if (!plan?.ok) return await searchText();
         estimate = plan.estimate;
         if (estimate.provider !== request.providerOverride || (pinned && estimate.model.id !== pinned.id)) return await searchText();
-        if (!estimate.tokenEstimateInput || estimate.tokenEstimateInput > estimate.effectiveInputCeiling) return await searchText();
+        if (!estimate.tokenEstimateInput || estimate.tokenEstimateInput > estimate.effectiveInputCeiling) {
+            beginGenerationReport(plugin, estimate);
+            return await searchText();
+        }
         if (!await prepared.guard() || changed()) return;
         start = new Date();
         let links: PassageLinks | undefined;

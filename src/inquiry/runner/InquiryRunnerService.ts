@@ -22,6 +22,7 @@ import type {
     InquiryRunSubject
 } from './types';
 import { getAIClient } from '../../ai/runtime/aiClient';
+import { beginTokenReport } from '../../ai/localLlm/tokenReport';
 import type { AIRunPreparedEstimate, AIRunRequest, AIRunResult, AIProviderId } from '../../ai/types';
 import { extractTokenUsage } from '../../ai/usage/providerUsage';
 import { readSceneId } from '../../utils/sceneIds';
@@ -1703,6 +1704,7 @@ export class InquiryRunnerService implements InquiryRunner {
         const safeInputTokens = options.executionPrecheck?.safeInputTokens;
         const split = splitEvidencePrompt(options.userPrompt);
         let passOverheadTokens: number | undefined;
+        let reportBlockedSummary: ((estimate: number) => void) | undefined;
         if (split && typeof safeInputTokens === 'number' && Number.isFinite(safeInputTokens) && safeInputTokens > 0) {
             const overheadEstimate = await this.prepareInquiryRunEstimate(aiClient, {
                 task: 'MeasurePassOverhead',
@@ -1725,7 +1727,18 @@ export class InquiryRunnerService implements InquiryRunner {
                 };
             }
             passOverheadTokens = overheadEstimate.tokenEstimateInput;
+            if (options.ai.provider === 'ollama') {
+                reportBlockedSummary = estimate => {
+                    beginTokenReport(this.plugin, overheadEstimate.model.contextWindow,
+                        estimate, safeInputTokens, overheadEstimate.maxOutputTokens);
+                };
+            }
             if (chunkRoomTokens(safeInputTokens, passOverheadTokens) < MIN_CHUNK_TOKENS) {
+                // The full request was refused and no smaller pass will reach AIClient.
+                if (options.ai.provider === 'ollama' && options.executionPrecheck) {
+                    beginTokenReport(this.plugin, overheadEstimate.model.contextWindow,
+                        options.executionPrecheck.inputTokens, safeInputTokens, overheadEstimate.maxOutputTokens);
+                }
                 const noRoom = `The model's input budget (${safeInputTokens} tokens) leaves no room for book text: the question and instructions alone take ${passOverheadTokens}. ${budgetAdvice(options.ai.provider)}`;
                 return {
                     ok: false,
@@ -1874,10 +1887,13 @@ export class InquiryRunnerService implements InquiryRunner {
         // and summarize what remains. Results that fit go straight through.
         // Strictly under the budget: the request carries a newline between the
         // instructions and the results that the overhead count leaves out.
+        const summaryTokens = (outputs: string[]): number => (passOverheadTokens ?? 0)
+            + estimateHeuristicInputTokens({ userPrompt: synthesisEvidence(outputs) }) + 1;
         const fitsOneRequest = (results: string[]): boolean => passOverheadTokens === undefined
             || typeof safeInputTokens !== 'number'
-            || passOverheadTokens + estimateHeuristicInputTokens({ userPrompt: synthesisEvidence(results) }) < safeInputTokens;
-        const cannotSummarize = (reason: string): MultiPassExecutionResult => {
+            || summaryTokens(results) <= safeInputTokens;
+        const cannotSummarize = (reason: string, blocked: string[]): MultiPassExecutionResult => {
+            reportBlockedSummary?.(summaryTokens(blocked));
             // The final synthesis was never sent. Count only the calls actually made.
             const usageSummary = this.finalizeUsageAccumulator({ ...usageAccumulator, totalPasses: currentPass + priorCalls });
             return {
@@ -1894,11 +1910,12 @@ export class InquiryRunnerService implements InquiryRunner {
         let currentPass = chunkPlan.prompts.length;
         while (!fitsOneRequest(results)) {
             // The author approved only one summary. Grouping would add paid calls.
-            if (counted) return cannotSummarize(t('inquiry.runner.extraSummaryNeeded'));
+            if (counted) return cannotSummarize(t('inquiry.runner.extraSummaryNeeded'), results);
             // A result too long on its own can never be summarized: stop now,
             // before paying for passes that combine the others.
-            if (results.some(output => !fitsOneRequest([output]))) {
-                return cannotSummarize(`One pass result is too long to summarize within the model's ${safeInputTokens}-token input budget.`);
+            const oversized = results.find(output => !fitsOneRequest([output]));
+            if (oversized !== undefined) {
+                return cannotSummarize(`One pass result is too long to summarize within the model's ${safeInputTokens}-token input budget.`, [oversized]);
             }
             const groups: string[][] = [];
             for (const output of results) {
@@ -1907,7 +1924,7 @@ export class InquiryRunnerService implements InquiryRunner {
                 else groups.push([output]);
             }
             if (groups.every(group => group.length === 1)) {
-                return cannotSummarize(`Pass results cannot be combined: no result fits in one request with the next one, within the model's ${safeInputTokens}-token input budget.`);
+                return cannotSummarize(`Pass results cannot be combined: no result fits in one request with the next one, within the model's ${safeInputTokens}-token input budget.`, results.slice(0, 2));
             }
             totalPasses += groups.filter(group => group.length > 1).length;
             usageAccumulator.totalPasses = totalPasses + priorCalls;

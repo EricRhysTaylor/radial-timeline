@@ -1205,9 +1205,12 @@ describe('InquiryRunnerService execution policy', () => {
         expect((result.run as { advancedContext?: { executionPassCount?: number } }).advancedContext?.executionPassCount).toBe(7);
     });
 
-    it('stops before any combine pass when one pass result is too long to summarize', async () => {
-        // One result alone overflows the budget, so no grouping can help.
-        // The run must not pay for combining the others first.
+    it.each([
+        ['openai', 30000, 'One pass result is too long'],
+        ['ollama', 30000, 'One pass result is too long'],
+        ['ollama', 12000, 'Pass results cannot be combined']
+    ] as const)('records blocked summaries only for local runs (%s, %i)', async (provider, size, reason) => {
+        const { previewTokenReport, beginTokenReport } = await import('../../ai/localLlm/tokenReport');
         const service = createService();
         const buildEvidenceChunkPrompts = vi.fn().mockReturnValue({
             prompts: ['chunk-1', 'chunk-2', 'chunk-3', 'chunk-4'],
@@ -1219,22 +1222,24 @@ describe('InquiryRunnerService execution policy', () => {
         });
         const passResult = (n: number, size: number): string => JSON.stringify({ summaryFlow: `Pass ${n} flow`, findings: [{ headline: 'h'.repeat(size) }] });
         const runInquiryRequest = vi.fn()
-            .mockResolvedValueOnce(buildRunResult({ content: passResult(1, 30000) }))
-            .mockResolvedValueOnce(buildRunResult({ content: passResult(2, 7000) }))
-            .mockResolvedValueOnce(buildRunResult({ content: passResult(3, 7000) }))
-            .mockResolvedValueOnce(buildRunResult({ content: passResult(4, 7000) }));
+            .mockResolvedValueOnce(buildRunResult({ content: passResult(1, size) }))
+            .mockResolvedValueOnce(buildRunResult({ content: passResult(2, 12000) }))
+            .mockResolvedValueOnce(buildRunResult({ content: passResult(3, 12000) }))
+            .mockResolvedValueOnce(buildRunResult({ content: passResult(4, 12000) }));
         const prefix = EVIDENCE_PROMPT.slice(0, EVIDENCE_PROMPT.indexOf(INQUIRY_EVIDENCE_HEADING) + INQUIRY_EVIDENCE_HEADING.length + 1);
         const prepareInquiryRunEstimate = vi.fn().mockResolvedValue({
+            model: { contextWindow: 9000 }, maxOutputTokens: 4000,
             tokenEstimateInput: estimateHeuristicInputTokens({ systemPrompt: 'system', userPrompt: prefix, jsonSchema: { type: 'object' } })
         });
         Object.assign(service, { buildEvidenceChunkPrompts, runInquiryRequest, prepareInquiryRunEstimate });
 
+        if (provider === 'ollama') beginTokenReport(service.plugin as object, 9000, 5100, 5000, 4000);
         const result = await (service.runChunkedInquiry as (...args: unknown[]) => Promise<Record<string, unknown>>) (
             {} as never,
             {
                 systemPrompt: 'system',
                 userPrompt: EVIDENCE_PROMPT,
-                ai: TEST_AI,
+                ai: { ...TEST_AI, provider },
                 jsonSchema: { type: 'object' },
                 temperature: 0.2,
                 maxTokens: 4000,
@@ -1244,13 +1249,21 @@ describe('InquiryRunnerService execution policy', () => {
 
         expect(result.ok).toBe(false);
         expect(result.failureStage).toBe('synthesis');
-        expect(String(result.failureReason)).toContain('One pass result is too long to summarize');
-        // A cloud run is told to pick a larger model, not to edit Local settings.
-        expect(String(result.failureReason)).toContain('Pick a model with a larger context window');
-        expect(String(result.failureReason)).not.toContain('Local LLM');
+        expect(String(result.failureReason)).toContain(reason);
+        const report = previewTokenReport(service.plugin as object);
+        if (provider === 'ollama') {
+            const data = JSON.parse(report ?? '{}');
+            expect(data).toMatchObject({ contextWindow: 9000, inputCeiling: 5000, plannedOutput: 4000, blockedBeforeSend: true, attempts: [] });
+            expect(data.estimatedInput).toBeGreaterThan(5100);
+            expect(data.estimatedInput).toBeLessThan(10000);
+        } else {
+            expect(report).toBeUndefined();
+            expect(String(result.failureReason)).toContain('Pick a model with a larger context window');
+            expect(String(result.failureReason)).not.toContain('Local LLM');
+        }
         expect(runInquiryRequest).toHaveBeenCalledTimes(4);
         // The author's screen gets the reason, not a generic parsing message.
-        expect(String(result.authorMessage)).toContain('One pass result is too long to summarize');
+        expect(String(result.authorMessage)).toContain(reason);
     });
 
     it('shows the author why a multi-pass run stopped', () => {
@@ -1266,11 +1279,12 @@ describe('InquiryRunnerService execution policy', () => {
         expect(without.error).toContain('did not receive valid structured output');
     });
 
-    it('stops before sending when the instructions leave no room for book text', async () => {
+    it.each(['ollama', 'openai'])('records only local preflight stops with no space for book text (%s)', async provider => {
+        const { previewTokenReport } = await import('../../ai/localLlm/tokenReport');
         // A small context: the question and instructions alone nearly fill the input budget.
         const service = createService();
         const runInquiryRequest = vi.fn();
-        const prepareInquiryRunEstimate = vi.fn().mockResolvedValue({ tokenEstimateInput: 3000 });
+        const prepareInquiryRunEstimate = vi.fn().mockResolvedValue({ tokenEstimateInput: 3000, model: { contextWindow: 9000 }, maxOutputTokens: 4000 });
         Object.assign(service, { runInquiryRequest, prepareInquiryRunEstimate });
 
         const result = await (service.runChunkedInquiry as (...args: unknown[]) => Promise<Record<string, unknown>>) (
@@ -1278,7 +1292,7 @@ describe('InquiryRunnerService execution policy', () => {
             {
                 systemPrompt: 'system',
                 userPrompt: `${EVIDENCE_PROMPT}\n\n${'## Scene B\nMore text. '.repeat(2000)}`,
-                ai: TEST_AI,
+                ai: { ...TEST_AI, provider },
                 jsonSchema: { type: 'object' },
                 temperature: 0.2,
                 maxTokens: 4000,
@@ -1289,6 +1303,10 @@ describe('InquiryRunnerService execution policy', () => {
         expect(result.ok).toBe(false);
         expect(result.failureStage).toBe('preflight');
         expect(String(result.failureReason)).toContain('leaves no room for book text');
+        const report = previewTokenReport(service.plugin as object);
+        if (provider === 'ollama') {
+            expect(JSON.parse(report ?? '{}')).toMatchObject({ estimatedInput: 20000, inputCeiling: 5000, blockedBeforeSend: true, attempts: [] });
+        } else expect(report).toBeUndefined();
         expect(runInquiryRequest).not.toHaveBeenCalled();
     });
 

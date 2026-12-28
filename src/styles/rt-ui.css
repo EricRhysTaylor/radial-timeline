@@ -1849,6 +1849,13 @@
   height: 10px;
 }
 
+.ert-ui.ert-scope--modal pre.ert-local-token-report {
+  -webkit-user-select: text;
+  user-select: text;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .ert-ui.ert-scope--settings .ert-ai-resolved-preview-busy-dot {
   width: 8px;
   height: 8px;

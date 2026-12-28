@@ -47,6 +47,8 @@ All new copies use the same format under `Radial Timeline/Recover/Settings`.
 
 A file marked “needs repair” preserves project fields from older or damaged settings for manual recovery. It stays out of the restore list.
 
+If you cloned a vault without the plugin’s data.json, wait for Sync to finish first. If the settings are still missing and you have a tracked current.json, choose **Start with new settings**. This creates data.json and leaves current.json intact. Before changing other settings, go to **Settings → Advanced → Files & logs → Restore settings**, preview current.json and confirm the book names.
+
 Use Restore settings to bring a copy back. Never replace the plugin's hidden data.json with a recovery file. Restoring keeps your current AI settings, Word title-page contact details, Community settings, progress reports and their styles, and writing sessions. Inquiry history comes from the vault’s sessions file. Sync can carry a restore to other devices.
 
 These copies live in your vault, so they are only as safe as your vault. Keep backing up the whole vault.

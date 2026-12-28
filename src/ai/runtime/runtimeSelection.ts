@@ -1,5 +1,5 @@
 import type RadialTimelinePlugin from '../../main';
-import { selectModel } from '../router/selectModel';
+import { ModelUnavailableError, selectModel } from '../router/selectModel';
 import { BUILTIN_MODELS } from '../registry/builtinModels';
 import { buildDefaultAiSettings } from '../settings/aiSettings';
 import { validateAiSettings } from '../settings/validateAiSettings';
@@ -40,10 +40,15 @@ export function resolveConfiguredSelection(
     if (provider === 'none') return null;
     if (provider === 'ollama') return resolveLocalLlmSelection(aiSettings);
     const featureProfile = options?.feature ? aiSettings.featureProfiles?.[options.feature] : undefined;
-    return selectModel(BUILTIN_MODELS, {
-        provider,
-        policy: featureProfile?.modelPolicy ?? aiSettings.modelPolicy,
-        requiredCapabilities: options?.requiredCapabilities ?? [],
-        feature: options?.feature
-    });
+    try {
+        return selectModel(BUILTIN_MODELS, {
+            provider,
+            policy: featureProfile?.modelPolicy ?? aiSettings.modelPolicy,
+            requiredCapabilities: options?.requiredCapabilities ?? [],
+            feature: options?.feature
+        });
+    } catch (error) {
+        if (error instanceof ModelUnavailableError) return null;
+        throw error;
+    }
 }

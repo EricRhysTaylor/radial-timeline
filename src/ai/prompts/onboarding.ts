@@ -217,6 +217,8 @@ export function getOnboardingSceneInstructions(): string {
     'When a scene advances the CENTRAL storyline, assign "Main Plot" — reserve the named threads for',
     'scenes whose primary work is that specific thread. Main Plot is the spine, not a leftover bucket.',
     'BE SELECTIVE with entities — this is the difference between a usable vault and hundreds of junk notes:',
+    '- Link only people and settings in the action on the page. A letter or report about someone',
+    '  elsewhere does not put that person or location in the scene.',
     '- Character: only the PRINCIPAL people who appear, act, or speak in this scene. Exclude names that are',
     '  merely mentioned in passing, backstory, genealogy, or simile. Aim for fewer than 8.',
     '- Place: only NAMED geographic settings where the scene actually happens (city, island, region, named',
@@ -307,6 +309,10 @@ const ONBOARDING_SPLIT_SCHEMA = {
         type: 'object',
         additionalProperties: false,
         properties: {
+          timeJump: {
+            type: 'boolean',
+            description: 'True only when this paragraph advances story time to a later occasion. False for the opening, a recollection or a continuous action.',
+          },
           startParagraph: {
             type: 'number',
             description: 'The 1-based paragraph number where this scene begins (use the numbers shown).',
@@ -316,7 +322,7 @@ const ONBOARDING_SPLIT_SCHEMA = {
             description: 'A short scene label — reuse the matching argument beat verbatim when beats are given.',
           },
         },
-        required: ['startParagraph', 'label'],
+        required: ['timeJump', 'startParagraph', 'label'],
       },
     },
   },
@@ -334,10 +340,14 @@ export function getOnboardingSplitInstructions(): string {
     'The first scene always begins at paragraph 1. Never split inside a paragraph; boundaries fall between them.',
     'When the file lists "argument beats", those ARE the scenes in order — align each beat to the paragraph',
     'where it begins and reuse the beat text as the label. Return exactly that many scenes.',
-    'When no beats are given, find natural boundaries — a clear shift in location, time, viewpoint, or action.',
-    'Scenes are SUBSTANTIAL story units: a chapter typically holds 2-5 of them, each several hundred words',
-    'at minimum. Prefer fewer, well-justified scenes over many small ones — never split every exchange or',
-    'pause into its own scene. Do not rewrite any prose. Return only the schema.',
+    'For unmarked prose, identify only substantial, sustained scenes (typically 2–5 per chapter).',
+    'Keep a continuous encounter together: buildup, conversation, departure, reaction and closing',
+    'narrator commentary. A new speaker, topic, description or character sketch is NOT a new scene.',
+    'Mark timeJump true only at the first paragraph where the story moves forward to a later event.',
+    'A general description, habit, recollection or passage of time in backstory is NOT a time jump.',
+    'Copy the number printed beside the new event itself. Never attach the previous scene’s closing',
+    'paragraph to the new scene. When two possible breaks are close, prefer the change of time.',
+    'Check each scene spans several hundred words and its label fits the action. Return only the schema.',
   ].join('\n');
 }
 

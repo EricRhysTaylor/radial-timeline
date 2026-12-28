@@ -213,6 +213,7 @@ function buildProviderCandidates(
             const selection = selectModel(input.models, {
                 provider,
                 policy: { type: 'latestStable' },
+                feature: 'InquiryMode',
                 requiredCapabilities: INQUIRY_REQUIRED_CAPABILITIES
             });
             providerCandidates.push(buildCandidate(selection.model, input.estimatedInputTokens));

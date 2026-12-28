@@ -13,6 +13,7 @@
  * on correctly dated books. Reading the wording is the AI scan's job.
  */
 
+import { recordPreview } from '../ai/cost/recordPreview';
 import type { Vault } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { getAIClient } from '../ai/runtime/aiClient';
@@ -615,6 +616,7 @@ async function runAiInference(
                 continue;
             }
 
+            recordPreview(plugin, 'TimelineAuditAI', run);
             finding.aiChecked = true;
             finding.aiTimelineRole = parsed.timelineRole;
             summary.checked += 1;

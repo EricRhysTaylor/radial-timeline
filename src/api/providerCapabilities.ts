@@ -1,4 +1,5 @@
 import {
+    getModelRequestProfile,
     modelSupportsRequestTemperature,
     modelSupportsRequestTopP,
     modelSupportsThinkingBudget
@@ -117,6 +118,7 @@ export interface ProviderDispatchParams {
     jsonSchema?: Record<string, unknown>;
     jsonStrict?: boolean;
     thinkingBudgetTokens?: number;
+    reasoningEffort?: 'high';
     citationsEnabled?: boolean;
     evidenceDocuments?: { title: string; content: string }[];
     bypassProviderReuse?: boolean;
@@ -186,6 +188,11 @@ export function sanitizeDispatchParams(
     )) {
         notes.push(`Stripped thinkingBudgetTokens for ${modelLabel}: unsupported by model/provider`);
         sanitized.thinkingBudgetTokens = undefined;
+    }
+
+    if (sanitized.reasoningEffort && !getModelRequestProfile(provider, params.modelId).supportsReasoningEffort) {
+        notes.push(`Stripped reasoningEffort for ${modelLabel}: unsupported by model/provider`);
+        sanitized.reasoningEffort = undefined;
     }
 
     // --- citationsEnabled ---

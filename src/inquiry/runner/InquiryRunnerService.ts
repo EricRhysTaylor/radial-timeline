@@ -222,6 +222,7 @@ type RawOmnibusResponse = {
 };
 
 type ProviderResult = {
+    servedFromCache?: boolean;
     success: boolean;
     content: string | null;
     responseData: unknown;
@@ -424,7 +425,10 @@ export class InquiryRunnerService implements InquiryRunner {
 
             try {
                 const parsed = this.parseResponse(response.content);
-                return { result: this.buildResult(input, parsed, this.getAiMetaFromResponse(response), response.citations, evidenceDocMeta, trace.usage), trace };
+                const result = this.buildResult(input, parsed, this.getAiMetaFromResponse(response), response.citations, evidenceDocMeta, trace.usage);
+                if (result.aiStatus === 'success' && !response.servedFromCache && !response.retryCount
+                    && (response.executionPassCount ?? 1) === 1) this.recordOutputProfileSample(trace, response);
+                return { result, trace };
             } catch (parseError) {
                 const message = parseError instanceof Error ? parseError.message : String(parseError);
                 trace.notes.push(`Parse error: ${message}`);
@@ -1334,6 +1338,7 @@ export class InquiryRunnerService implements InquiryRunner {
             activityJobId: options.activityJobId,
             shouldAbort: options.shouldAbort,
             singleAttempt: options.singleAttempt,
+            policyOverride: this.resolvePolicyOverrideForAi(options.ai),
             providerOverride: options.ai.provider,
             overrides: {
                 temperature: options.temperature,
@@ -1635,6 +1640,7 @@ export class InquiryRunnerService implements InquiryRunner {
             ? undefined
             : (preflightBlocked ? 'preflight' : 'provider_response_parsing');
         return {
+            servedFromCache: run.servedFromCache,
             success: run.aiStatus === 'success' && !!run.content,
             content: run.content,
             responseData: run.responseData,
@@ -3510,7 +3516,6 @@ export class InquiryRunnerService implements InquiryRunner {
         }
         if (response.aiStatus === 'success' && response.success) {
             trace.failureStage = undefined;
-            this.recordOutputProfileSample(trace, response);
             return;
         }
         trace.failureStage = executionState === 'blocked_before_send'

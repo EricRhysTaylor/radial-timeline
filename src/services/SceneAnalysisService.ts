@@ -140,12 +140,12 @@ export class SceneAnalysisService {
 
     getActiveModelName(): string {
         const aiSettings = getCanonicalAiSettings(this.plugin);
-        return resolveConfiguredSelection(aiSettings)?.model.id || t('sceneAnalysis.service.aiDisabledLabel');
+        return resolveConfiguredSelection(aiSettings, { feature: 'PulseAnalysis' })?.model.id || t('sceneAnalysis.service.aiDisabledLabel');
     }
 
     isLocalLlmMode(): boolean {
         const aiSettings = getCanonicalAiSettings(this.plugin);
-        return resolveConfiguredSelection(aiSettings)?.provider === 'ollama';
+        return resolveConfiguredSelection(aiSettings, { feature: 'PulseAnalysis' })?.provider === 'ollama';
     }
 
     async processByManuscriptOrder(): Promise<void> {

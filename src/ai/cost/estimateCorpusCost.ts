@@ -35,6 +35,8 @@ export interface UsageCostEstimate {
 export interface EstimateCorpusCostOptions {
     /** 0-1 fraction of input expected to be served from provider cache on repeat/multi-pass execution. */
     cacheReuseRatio?: number;
+    /** Share written on a fresh run. Defaults to the planned repeat share for existing callers. */
+    cacheWriteRatio?: number;
     /**
      * Which TTL the run will request when priming the provider cache.
      * Anthropic charges 1h writes at ~2× input price and 5m writes at ~1.25×;
@@ -186,7 +188,8 @@ export function estimateCorpusCost(
     const passes = Math.max(1, Math.floor(expectedPasses));
     // A model whose cache is switched off writes and reads nothing, whatever
     // share the caller expected a repeat to reuse.
-    const cacheReuseRatio = cacheIsSwitchedOff(provider, modelId)
+    const switchedOff = cacheIsSwitchedOff(provider, modelId);
+    const cacheReuseRatio = switchedOff
         ? 0
         : resolveEstimatedCacheReuseRatio(passes, options?.cacheReuseRatio);
     const cacheWriteTtl: AnthropicCacheTtl = options?.cacheWriteTtl ?? '5m';
@@ -196,7 +199,7 @@ export function estimateCorpusCost(
         inputTokens,
         outputTokens,
         expectedPasses: passes,
-        cacheReuseRatio,
+        cacheReuseRatio: switchedOff ? 0 : (clampCacheReuseRatio(options?.cacheWriteRatio) ?? cacheReuseRatio),
         scenario: 'fresh',
         cacheWriteTtl
     });

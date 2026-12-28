@@ -79,7 +79,7 @@ describe('buildCostComparisonRows', () => {
             }),
             predictExpectedOutput: () => 40_000
         }));
-        expect(row.freshText).toBe('$1.28 (1h)');
+        expect(row.freshText).toBe('$1.76 (1h)');
     });
 
     it('refuses to price an unavailable input and says so instead of a fabricated figure', async () => {
@@ -92,7 +92,9 @@ describe('buildCostComparisonRows', () => {
     });
 
     it('asks for an output sample when nothing has been learned or run', async () => {
-        const [row] = await buildCostComparisonRows([anthropic], deps({ predictExpectedOutput: () => null }));
+        const unmeasured = { ...anthropic, modelId: 'claude-fable-5-2', modelLabel: 'Claude Fable 5.2' };
+        const [row, measured] = await buildCostComparisonRows([unmeasured, anthropic], deps({ predictExpectedOutput: () => null }));
+        expect(measured.freshText).toBe('$0.55 (1h)');
         expect(row.freshText).toBe('Output sample needed');
         expect(row.cachedText).toBe('Output sample needed');
     });

@@ -1,8 +1,11 @@
+import { createInMemoryApp } from '../../tests/helpers/inMemoryObsidian';
+import type RadialTimelinePlugin from '../main';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { TFile } from 'obsidian';
 import {
+    persistSummaryForScene,
     buildSummaryRunRequest,
     buildSynopsisRunRequest,
     parseSummaryReply,
@@ -108,6 +111,15 @@ describe('Summary refresh requests', () => {
         expect(buildSynopsisRunRequest(scene, 'A factual summary.', 30).bypassRoleTemplate).toBe(true);
     });
 
+    it.each([80, 200, 450])('uses the same %i-word target in the prompt and schema', target => {
+        const request = buildSummaryRunRequest(scene, target);
+        expect(request.userInput).toContain(`at most ${target} words`);
+        expect(request.responseSchema).toEqual(getSummaryJsonSchema(target));
+        expect(JSON.stringify(request.responseSchema)).toContain(`at most ${target} words`);
+        expect(JSON.stringify(request.responseSchema)).not.toContain('200–300');
+        expect(request.overrides?.reasoningDepth).toBe('standard');
+    });
+
     it('sends the summary schema with the Summary pass', () => {
         const request = buildSummaryRunRequest(scene, 200);
         expect(request.feature).toBe('SummaryRefresh');
@@ -149,4 +161,27 @@ describe('Summary refresh has one request, reply and write path', () => {
         expect(source).not.toContain("'synopsis'");
         expect(source).not.toContain('getSummaryJsonSchema');
     });
+});
+
+it('keeps the previous summary and synopsis recoverable on every scene', async () => {
+    const paths = ['Book/1.md', 'Book/2.md'];
+    const app = createInMemoryApp(Object.fromEntries(paths.map(path =>
+        [path, '---\nClass: Scene\nsummary: Old ' + path + '\nSynopsis: Earlier\n---\nProse.'])));
+    const plugin = { app, settings: {}, saveSettings: async () => {} } as unknown as RadialTimelinePlugin; // SAFE: copied vault and file manager only.
+    for (const path of paths) {
+        await persistSummaryForScene(plugin, path, { summary: 'Updated', synopsis: 'New' }, 'test');
+        const file = app.vault.getAbstractFileByPath(path) as TFile;
+        expect(await app.vault.read(file)).toContain('Summary: Updated');
+        const copies = app.vault.getFiles().filter(entry => entry.path.endsWith('.json'));
+        const records = await Promise.all(copies.map(async entry => JSON.parse(await app.vault.read(entry)).entries[0]));
+        const previous = records.find(row => row.path === path);
+        expect(previous.fields).toEqual({ summary: 'Old ' + path, Synopsis: 'Earlier' });
+        await app.fileManager.processFrontMatter(file, fields => {
+            delete fields.Summary;
+            Object.assign(fields, previous.fields);
+        });
+        expect(await app.vault.read(file)).toContain('summary: Old ' + path);
+        expect(await app.vault.read(file)).toContain('Synopsis: Earlier');
+        expect(await app.vault.read(file)).toContain('Prose.');
+    }
 });

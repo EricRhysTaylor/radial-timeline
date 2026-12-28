@@ -24,7 +24,7 @@ import { formatGossamerCacheClock, formatGossamerCacheCostHint, getGossamerCache
 import { validateAiSettings } from '../../ai/settings/validateAiSettings';
 import { renderModelTests } from './modelTestResults';
 import { BUILTIN_MODELS } from '../../ai/registry/builtinModels';
-import { getPickerModelsForProvider, PROVIDER_DISPLAY_LABELS, selectLatestModelByReleaseChannel } from '../../ai/registry/releaseChannels';
+import { getPickerModelsForProvider, PROVIDER_DISPLAY_LABELS } from '../../ai/registry/releaseChannels';
 import { resolveCitationsEnabled } from '../../ai/caps/computeCaps';
 import { getModelUiSignals } from '../../ai/caps/engineCapabilities';
 import { getAIClient } from '../../ai/runtime/aiClient';
@@ -56,7 +56,8 @@ import { InquirySessionStore } from '../../inquiry/InquirySessionStore';
 import { getFormattingLocale, t, tCount } from '../../i18n';
 import { addSettingDetails } from '../settingDetails';
 import { foldAfterLocalLlmCheck, isLocalLlmAdvancedOpen, localLlmAdvancedLimits, type LocalLlmAdvancedFold } from './localLlmAdvanced';
-import { getResolvedModelId } from '../../utils/modelResolver';
+import { FEATURE_MODELS } from '../../ai/router/featureModels';
+import { getModelDisplayName, getResolvedModelId } from '../../utils/modelResolver';
 import {
     buildLocalLlmModelIdentity,
     buildLocalLlmServerKey,
@@ -779,14 +780,6 @@ export function renderAiSection(params: {
         return t('ui.aiSection.pinnedInternalLabel', { model: model.label });
     };
 
-    const getProviderDefaultAlias = (provider: AIProviderId): string | undefined =>
-        (provider === 'openai'
-            ? selectLatestModelByReleaseChannel(BUILTIN_MODELS, 'openai', 'stable')?.alias
-            : undefined)
-        ?? getProviderPickerAliases(provider)[0]
-        ?? BUILTIN_MODELS.find(model => model.provider === provider && model.status === 'stable')?.alias
-        ?? BUILTIN_MODELS.find(model => model.provider === provider)?.alias;
-
     const resolveDisplayModelForLatestAlias = (models: ModelInfo[], selected: ModelInfo): {
         displayModel: ModelInfo;
         resolvedModelId: string | null;
@@ -975,7 +968,8 @@ export function renderAiSection(params: {
             if (aiSettings.modelPolicy.type === 'pinned') {
                 const allowed = new Set(getProviderAllowedAliases(nextProvider));
                 if (!aiSettings.modelPolicy.pinnedAlias || !allowed.has(aiSettings.modelPolicy.pinnedAlias)) {
-                    aiSettings.modelPolicy.pinnedAlias = getProviderDefaultAlias(nextProvider);
+                    // Switching providers must not create a pin the author never made.
+                    aiSettings.modelPolicy = { type: 'latestStable' };
                 }
             }
 
@@ -998,8 +992,7 @@ export function renderAiSection(params: {
     params.addAiRelatedElement(providerSetting.settingEl);
 
     const modelOverrideSetting = new Settings(quickSetupGrid)
-        .setName(t('settings.ai.modelOverride.name'))
-        .setDesc(t('ui.aiSection.modelStrategyCopy'));
+        .setName(t('settings.ai.modelOverride.name'));
     modelOverrideSetting.settingEl.setAttr('data-ert-role', 'ai-setting:model-override');
     let modelOverrideDropdown: DropdownComponent | null = null;
     modelOverrideSetting.addDropdown(dropdown => {
@@ -2211,16 +2204,7 @@ export function renderAiSection(params: {
         const superseded = (): boolean => refreshId !== routingRefreshId;
         const aiSettings = ensureCanonicalAiSettings();
         const provider = aiSettings.provider === 'none' ? 'openai' : aiSettings.provider;
-        const providerAllowedAliases = getProviderAllowedAliases(provider);
         const providerPickerAliases = getProviderPickerAliases(provider);
-
-        if (aiSettings.modelPolicy.type === 'pinned') {
-            const allowed = new Set(providerAllowedAliases);
-            if (!aiSettings.modelPolicy.pinnedAlias || !allowed.has(aiSettings.modelPolicy.pinnedAlias)) {
-                aiSettings.modelPolicy.pinnedAlias = getProviderDefaultAlias(provider);
-            }
-        }
-
         const policy = aiSettings.modelPolicy;
 
         const isOllama = provider === 'ollama';
@@ -2248,7 +2232,9 @@ export function renderAiSection(params: {
                     getProviderPickerModels(provider).forEach(model => {
                         modelOverrideDropdown?.addOption(model.alias, model.label);
                     });
-                    if (provider === 'openai'
+                    if (policy.type === 'pinned' && policy.pinnedAlias && !getProviderAllowedAliases(provider).includes(policy.pinnedAlias)) {
+                        modelOverrideDropdown.addOption(policy.pinnedAlias, t('ui.aiSection.noEligibleModel'));
+                    } else if (provider === 'openai'
                         && policy.type === 'pinned'
                         && policy.pinnedAlias
                         && isOpenAiInternalAlias(policy.pinnedAlias)
@@ -2290,7 +2276,10 @@ export function renderAiSection(params: {
         localSetupSetting.settingEl.toggleClass('ert-settings-hidden', !isOllama);
         localSetupSetting.settingEl.toggleClass('ert-settings-visible', isOllama);
 
-        modelOverrideSetting.setDesc(isOllama ? LOCAL_MODEL_STRATEGY_COPY : t('ui.aiSection.modelStrategyCopy'));
+        modelOverrideSetting.setDesc(provider === 'ollama' ? LOCAL_MODEL_STRATEGY_COPY : t(provider === 'google' ? 'ui.aiSection.googleAutoFeatureModelsDescription' : 'ui.aiSection.autoFeatureModelsDescription', {
+            editorial: getModelDisplayName(FEATURE_MODELS[provider].editorial),
+            utility: getModelDisplayName(FEATURE_MODELS[provider].utility)
+        }));
         fitAiSelect(localSetupDropdown);
 
         apiKeysFold.toggleClass('ert-settings-hidden', isOllama);

@@ -140,7 +140,9 @@ export function clampBreaksToCount(breaks: number[], sceneCount: number): number
  * short final segment merges backward. Keeps scenes substantial — a scene is a
  * unit of story, not a page.
  */
-export function mergeShortSegments(paragraphs: string[], breaks: number[], minChars: number): number[] {
+export function mergeShortSegments(
+  paragraphs: string[], breaks: number[], minChars: number, timeJumps: readonly number[] = []
+): number[] {
   const sizeBetween = (from: number, to: number): number =>
     paragraphs.slice(from, to).reduce((sum, paragraph) => sum + paragraph.length + 2, 0);
   const kept: number[] = [];
@@ -149,8 +151,13 @@ export function mergeShortSegments(paragraphs: string[], breaks: number[], minCh
     if (sizeBetween(segStart, b) >= minChars) {
       kept.push(b);
       segStart = b;
+    } else if (kept.length && timeJumps.includes(b) && !timeJumps.includes(segStart)
+      && sizeBetween(b, paragraphs.length) >= minChars) {
+      // Two proposed breaks are too close. Keep the change of story time
+      // over a nearby beat, unless that would leave a short final scene.
+      kept[kept.length - 1] = b;
+      segStart = b;
     }
-    // else: drop the break — the short segment merges forward into the next.
   }
   // A short tail merges backward into the previous scene.
   while (kept.length > 0 && sizeBetween(kept[kept.length - 1], paragraphs.length) < minChars) {

@@ -49,7 +49,8 @@ export class OpenAIProvider implements AIProvider {
             !req.bypassProviderReuse,
             req.promptCacheKey,
             true,
-            req.requestControl
+            req.requestControl,
+            req.reasoningEffort
         );
         const cacheResult = this.deriveCacheResult(result.responseData);
         return result.success
@@ -108,7 +109,8 @@ export class OpenAIProvider implements AIProvider {
             !req.bypassProviderReuse,
             req.promptCacheKey,
             true,
-            req.requestControl
+            req.requestControl,
+            req.reasoningEffort
         );
         const cacheResult = this.deriveCacheResult(result.responseData);
         return result.success

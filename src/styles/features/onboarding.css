@@ -425,6 +425,27 @@
   cursor: pointer;
 }
 
+.ert-ui .ert-onb-break-summary,
+.ert-ui .ert-onb-break-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ert-gap-cozy);
+}
+
+.ert-ui .ert-onb-break-copy {
+  margin-inline-end: auto;
+}
+
+.ert-ui .ert-onb-break-copy strong {
+  color: var(--text-normal);
+}
+
+.ert-ui .ert-onb-read-price {
+  margin-inline-end: auto;
+  align-self: center;
+}
+
 .ert-ui .ert-onb-list {
   display: flex;
   flex-direction: column;

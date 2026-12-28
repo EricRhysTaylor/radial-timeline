@@ -15,6 +15,7 @@ function guidedView() {
         trace: null
     });
     const view = Object.assign(Object.create(InquiryView.prototype), {
+        state: { isRunning: false },
         guidedScopeKey: 'book-1',
         guidedEngineKey: 'local|llama3',
         getScopeKey: () => 'book-1',

@@ -269,6 +269,8 @@ export interface PluginRendererFacade {
     _gossamerHistoricalRuns?: GossamerHistoricalRunOverlay[];
     /** Whether any Gossamer scores exist for the active signal; set by GossamerCommands. */
     _gossamerHasAnyScores?: boolean;
+    /** Resolve character links relative to the scene when a vault is present. */
+    app?: { metadataCache?: Pick<import('obsidian').MetadataCache, 'getFirstLinkpathDest'> };
 }
 
 export interface SceneState {

@@ -532,7 +532,7 @@ describe('the notice that the Large text size is gone', () => {
     });
 });
 
-it('keeps a tracked project through the first save in a clone without data.json', async () => {
+it.each([undefined, '', '  '])('keeps a tracked project in a clone with missing or blank data.json (%j)', async (initial) => {
     const current = SETTINGS_SNAPSHOT_FOLDER + '/current.json';
     const source = new Map([[DATA, settingsFile('Tracked')]]);
     const original = makePlugin(source, new Set());
@@ -543,6 +543,7 @@ it('keeps a tracked project through the first save in a clone without data.json'
     expect(bookTitle(tracked)).toBe('Tracked book');
 
     const files = new Map([[current, tracked]]);
+    if (initial !== undefined) files.set(DATA, initial);
     const clone = makePlugin(files, new Set(['Radial Timeline', SETTINGS_SNAPSHOT_FOLDER]));
     await clone.loadSettings();
     // SAFE: trigger the same explicit choice as the missing-settings notice.

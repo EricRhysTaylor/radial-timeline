@@ -7,7 +7,12 @@ it('matches Ollama answer limit reporting even without a choices array', () => {
     expect(JSON.parse(previewTokenReport(owner)!).attempts[0].outcome).toBe('output limit');
 });
 
-it.each([['phind-codellama', 'llama'], ['phi3', 'phi'], ['phind', 'other'], ['dolphin3', 'other'], ['dolphin-mixtral', 'other'], ['local/Phi-4', 'phi'], ['Qwen3', 'qwen']])(
+it.each([
+    ['/models/llama.cpp/gemma-3-4b.gguf', 'gemma'],
+    ['C:\\llama.cpp\\models\\phi4.gguf', 'phi'],
+    ['local/Qwen3.gguf/model-00001-of-00002.safetensors', 'qwen'],
+    ['llama.cpp/unknown.gguf', 'other'],
+    ['phind-codellama', 'llama'], ['phi3', 'phi'], ['phind', 'other'], ['dolphin3', 'other'], ['dolphin-mixtral', 'other'], ['local/Phi-4', 'phi'], ['Qwen3', 'qwen']])(
     'matches the family at a word boundary for %s', (name, family) => {
         const owner = {};
         beginTokenReport(owner, 4000, 100, 3000, 500)('ollama', name, 500, {}, true);

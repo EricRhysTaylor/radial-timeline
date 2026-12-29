@@ -55,7 +55,7 @@ beforeEach(() => {
 esac`);
     stub('npm', 'exit 0');
     stub('open', 'exit 0');
-    git(root, 'init', '-q', '--bare', origin);
+    git(root, 'init', '-q', '--bare', '-b', 'main', origin);
     git(repo, 'init', '-q', '-b', 'main');
     git(repo, 'remote', 'add', 'origin', origin);
     write('.gitignore', '.gate-logs/\n');

@@ -5,6 +5,7 @@ export interface CastMember {
     /** Resolved note path in the audit, or the proposed profile name during import. */
     key: string;
     name: string;
+    /** What a link to them holds before any "|": the note's name, or its path when notes share that name. */
     target: string;
     appearances: Appearance[];
     bulk?: CastChoice;
@@ -36,9 +37,9 @@ export function possibleMatches(person: CastMember, cast: CastMember[]): CastMem
 
 export function castLink(appearance: Appearance, choice?: CastChoice): string {
     if (!choice) return appearance.original;
-    const target = choice.target.target;
-    const alias = choice.mode === 'alias' && appearance.display !== target ? '|' + appearance.display : '';
-    return '[[' + target + alias + ']]';
+    const { target, name } = choice.target;
+    const shown = choice.mode === 'alias' ? appearance.display : name;
+    return '[[' + target + (shown === target ? '' : '|' + shown) + ']]';
 }
 
 function isLinkList(value: unknown): value is string[] {

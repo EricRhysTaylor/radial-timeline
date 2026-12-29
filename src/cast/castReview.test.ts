@@ -211,7 +211,35 @@ describe('Cast audit', () => {
         expect(target.bio?.book).toBe('Second');
         expect(target.appearances[0]).toMatchObject({ original: '[[Darcy#Early life|D]]', display: 'D' });
         expect(castLink(source.appearances[0], { mode: 'alias', target })).toBe('[[Elsewhere/Darcy|D]]');
-        expect(castLink(source.appearances[0], { mode: 'merge', target })).toBe('[[Elsewhere/Darcy]]');
+        expect(castLink(source.appearances[0], { mode: 'merge', target })).toBe('[[Elsewhere/Darcy|Darcy]]');
         expect(JSON.stringify(notes)).toBe(original);
+    });
+
+    it('suggests the links the importer writes: a note by its name, no folder path on show, none that is broken', () => {
+        const notes: Record<string, unknown> = {
+            'Book/1.md': { Class: 'Scene', Character: ['[[Lizzy]]', 'Agent #7', 'Jekyll/Hyde', 'Darcy, Jr', '[[Cast/Jane]]', '???'] },
+            'Character/Elizabeth.md': { Class: 'Character' },
+            'Character/Agent 7.md': { Class: 'Character' },
+            'Book/2.md': { Class: 'Scene', Character: ['[[Elizabeth]]'] },
+        };
+        const file = (path: string) => path in notes ? { path, basename: path.slice(path.lastIndexOf('/') + 1, -3) } : null;
+        const app = {
+            vault: { getMarkdownFiles: () => Object.keys(notes).map(file), getFileByPath: file },
+            metadataCache: {
+                getFileCache: ({ path }: { path: string }) => ({ frontmatter: notes[path] }),
+                getFirstLinkpathDest: (name: string) => file('Character/' + name + '.md'),
+            }
+        } as unknown as App; // SAFE: read-only fixture has no vault mutation APIs
+        const settings = { books: [{ id: 'one', sourceFolder: 'Book', title: 'First' }], activeBookId: 'one' } as unknown as RadialTimelineSettings; // SAFE: only the book is read
+        const { members } = auditCast(app, settings)!;
+        const lizzy = members.find(person => person.name === 'Lizzy')!.appearances[0];
+        const merged = members.map(target => castLink(lizzy, { mode: 'merge', target }));
+        expect(merged).toEqual(['[[Lizzy]]', '[[Agent 7]]', '[[Jekyll Hyde|Jekyll/Hyde]]', '[[Darcy Jr]]', '[[Cast/Jane|Jane]]', '[[Elizabeth]]']);
+        const extracted = deterministicExtraction({ knownSynopsis: null, knownMetadata: { Character: 'Agent #7; Jekyll/Hyde' } });
+        const target = members.find(person => person.name === 'Elizabeth')!;
+        const alias = (name: string) => castLink(members.find(person => person.appearances[0].original === name)!.appearances[0], { mode: 'alias', target });
+        expect(alias('Agent #7')).toBe('[[Elizabeth|Agent #7]]');
+        expect(buildSceneFrontmatter(extracted, { actCount: 3 }).Character).toEqual(['[[Agent 7|Agent #7]]', merged[2]]);
+        expect(alias('[[Cast/Jane]]')).toBe('[[Elizabeth|Jane]]');
     });
 });

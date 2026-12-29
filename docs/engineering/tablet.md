@@ -17,6 +17,8 @@ Both manifests allow tablets. The release checks require this and verify that th
 - **AI.** `enableAiSceneAnalysis` is held off in memory while the plugin runs on an iPad. That closes the network gate and hides every AI command. The AI Settings tab and the AI activity command are not offered.
 - **PDF and Word manuscripts, and the Publish settings.** They need Pandoc, LaTeX and the computer's files.
 
+**Scene IDs.** At startup the plugin gives scenes without an ID one. An iPad skips this when `savedBy` in `data.json` names another device, so a scene that hasn't synced yet never gets two IDs. An iPad that is the only device adds them.
+
 One `data.json` serves the Mac and the iPad through Sync. A save on the iPad writes the Mac's AI choice back unchanged (`desktopAiChoice` in `main.ts`), so an iPad never turns AI off on the Mac.
 
 ## Fingers and Obsidian's sidebars

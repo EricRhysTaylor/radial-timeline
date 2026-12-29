@@ -47,6 +47,9 @@ function fakeFragment() {
     };
 }
 
+const addIds = vi.hoisted(() => vi.fn(async () => 0));
+vi.mock('./migrations/sceneIds', () => ({ migrateSceneFrontmatterIds: addIds }));
+
 import RadialTimelinePlugin from './main';
 import { t } from './i18n';
 import { SETTINGS_SNAPSHOT_FOLDER } from './settings/settingsSnapshots';
@@ -132,6 +135,39 @@ beforeEach(() => {
     vi.stubGlobal('createFragment', fakeFragment);
     // The build defines this; the real save path reads it.
     vi.stubGlobal('__RT_DEV__', false);
+});
+
+describe('scenes without an ID, as the plugin starts', () => {
+    afterEach(() => { Platform.isMobile = false; });
+    // This device's name in the harness is "here".
+    const start = async (mobile: boolean, files: Map<string, string>, folders: string[] = []) => {
+        Platform.isMobile = mobile;
+        addIds.mockClear();
+        const { plugin } = makePlugin(files, new Set(folders));
+        await plugin.loadSettings();
+        await (plugin as unknown as { addMissingSceneIds(): Promise<void> }).addMissingSceneIds(); // SAFE: the private step onload runs once the vault is ready
+        return addIds.mock.calls.length;
+    };
+    const savedBy = (devices: Record<string, number>) => new Map([[DATA, JSON.stringify({ ...JSON.parse(settingsFile('Book')), savedBy: devices })]]);
+
+    it('get none from a tablet when another device also saves this vault', async () => {
+        expect(await start(true, savedBy({ here: 3, mac: 12 }))).toBe(0);
+        expect(await start(true, savedBy({ mac: 12 }))).toBe(0);
+    });
+
+    it('get theirs from a tablet that is the only device', async () => {
+        expect(await start(true, savedBy({ here: 3 }))).toBe(1);
+        expect(await start(true, new Map())).toBe(1);
+    });
+
+    it('get none from a tablet whose settings have not arrived or cannot be read', async () => {
+        expect(await start(true, new Map(), ['Radial Timeline'])).toBe(0);
+        expect(await start(true, new Map([[DATA, '{']]))).toBe(0);
+    });
+
+    it('get theirs from a computer, whoever else uses the vault', async () => {
+        expect(await start(false, savedBy({ here: 3, ipad: 12 }))).toBe(1);
+    });
 });
 
 describe('a missing data.json in a vault that has used Radial Timeline', () => {

@@ -1420,7 +1420,7 @@ export class OnboardingModal extends Modal {
     if (fm.When) this.fmScalar(grid, 'When', frontmatterValueToText(fm.When));
     if (fm.Duration) this.fmScalar(grid, 'Duration', frontmatterValueToText(fm.Duration));
     this.fmPills(grid, 'Subplot', asStringList(fm.Subplot), 'ert-onb-pill--subplot');
-    this.fmPills(grid, 'Character', asStringList(fm.Character).map(link => stripWikiLink(link).replace('|', ' → ')), 'ert-onb-pill--char');
+    this.fmPills(grid, 'Character', asStringList(fm.Character).map(link => stripWikiLink(link).replace(/\|/g, ' → ')), 'ert-onb-pill--char');
     this.fmPills(grid, 'Place', asStringList(fm.Place).map(stripWikiLink), 'ert-onb-pill--place');
 
     const synopsis = frontmatterValueToText(fm.Synopsis).trim(); // SAFE: preview of extracted frontmatter — a scene with no Synopsis previews an empty one

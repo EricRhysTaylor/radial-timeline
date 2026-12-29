@@ -54,6 +54,7 @@ type PrepareHarness = {
   showPreflight(): Promise<void>;
   runExtraction(): Promise<void>;
   showExistingBook(folder: string, registered: object | null, sceneCount: number): void;
+  buildSceneBody(body: object, proposal: { frontmatter: { Character: string[] }; flags: string[] }): void;
   renderBusy(): void;
   renderStageHeader(): void;
   renderStatusRow(): void;
@@ -78,6 +79,18 @@ function modal(app: App = vault(), settings: object = {}): PrepareHarness {
   harness.renderStatusRow = vi.fn();
   return harness;
 }
+it('renders all cast alias separators as arrows without changing source links', async () => {
+  const { FakeElement } = await import('../../tests/mocks/fakeDom');
+  const body = new FakeElement();
+  const links = ['[[Mara|M|The Keeper]]', '[[Ada|A]]', 'Jonah'];
+  const original = [...links];
+  modal().buildSceneBody(body, { frontmatter: { Character: links }, flags: [] });
+  expect(body.textContent).toContain('Mara → M → The Keeper');
+  expect(body.textContent).toContain('Ada → A');
+  expect(body.textContent).toContain('Jonah');
+  expect(links).toEqual(original);
+});
+
 describe('onboarding AI opt-in', () => {
   beforeEach(() => vi.clearAllMocks());
   it('keeps a stopped survey resumable without starting extraction', async () => {
